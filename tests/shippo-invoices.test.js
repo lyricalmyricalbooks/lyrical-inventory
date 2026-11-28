@@ -15,6 +15,9 @@ import {
   refundExpense,
   shippoInvoicePageUrl,
   attachInvoiceReceipts,
+  isShippoInvoiceReceipt,
+  matchShippoReceiptDraftToExpenses,
+  attachLocalShippoFiles,
 } from '../src/lib/carriers/shippo-invoices.js';
 
 describe('parsing invoices from a beta API', () => {
@@ -250,5 +253,133 @@ describe('the receipt straight from Shippo', () => {
     const src = appSource;
     expect(src).toContain('api.goshippo.com/invoice-items?');
     expect(src).not.toContain('api.goshippo.com/invoices/items/');
+  });
+});
+
+describe('Shippo email receipt matching and local file merging', () => {
+  it('identifies Shippo invoice receipt emails and drafts accurately', () => {
+    expect(isShippoInvoiceReceipt({ vendor: 'Shippo', description: 'Shippo invoice payment for 1 shipping transaction' })).toBe(true);
+    expect(isShippoInvoiceReceipt({ vendor: 'Billing' }, { from: 'noreply@shippo.com', subject: 'Your Shippo Invoice Receipt' })).toBe(true);
+    expect(isShippoInvoiceReceipt({ vendor: 'Canada Post', description: 'Shipping label' })).toBe(false);
+  });
+
+  it('matches a single-label USD Shippo email to a CAD Shippo label by purchase time', () => {
+    const labelExp = {
+      id: 1,
+      ref: 'shippo:f1ee8a8a91b54d12b1da229ef8a88f20',
+      date: '2026-11-28',
+      amount: 9.86,
+      currency: 'CAD',
+      origAmount: 9.86,
+      origCurrency: 'CAD',
+      labelCreatedAt: '2026-11-28T15:00:00Z',
+    };
+    const draft = {
+      messageId: '1a2236645d151151',
+      vendor: 'Shippo',
+      description: 'Shippo invoice payment for 1 shipping transaction',
+      date: '2026-11-28',
+      currency: 'USD',
+      amount: 6.91,
+      emailDate: '2026-11-28T15:00:12Z',
+    };
+    const res = matchShippoReceiptDraftToExpenses([labelExp], draft);
+    expect(res.kind).toBe('match');
+    expect(res.expenses).toEqual([labelExp]);
+  });
+
+  it('matches a single-label USD Shippo email to the only same-day CAD label when labelCreatedAt is missing', () => {
+    const labelExp = {
+      id: 2,
+      ref: 'shippo:abc12345',
+      date: '2026-11-28',
+      amount: 9.86,
+      currency: 'CAD',
+    };
+    const draft = {
+      messageId: 'msg_same_day',
+      vendor: 'Shippo',
+      description: 'Shippo invoice payment for 1 shipping transaction',
+      date: '2026-11-28',
+      currency: 'USD',
+      amount: 6.91,
+    };
+    const res = matchShippoReceiptDraftToExpenses([labelExp], draft);
+    expect(res.kind).toBe('match');
+    expect(res.expenses).toEqual([labelExp]);
+  });
+
+  it('matches a multi-label Shippo email to all matching labels by invoiceId or same-day count', () => {
+    const l1 = { id: 1, ref: 'shippo:tx1', date: '2026-11-28', amount: 10.0, currency: 'CAD', invoiceId: 'inv_multi' };
+    const l2 = { id: 2, ref: 'shippo:tx2', date: '2026-11-28', amount: 12.0, currency: 'CAD', invoiceId: 'inv_multi' };
+    const draft = {
+      messageId: 'msg_multi',
+      vendor: 'Shippo',
+      description: 'Shippo invoice payment for 2 shipping transactions',
+      date: '2026-11-28',
+      currency: 'USD',
+      amount: 16.0,
+      reference: 'inv_multi',
+    };
+    const res = matchShippoReceiptDraftToExpenses([l1, l2], draft);
+    expect(res.kind).toBe('match');
+    expect(res.expenses).toEqual([l1, l2]);
+  });
+
+  it('holds ambiguous or unmatched Shippo emails instead of creating duplicates', () => {
+    const l1 = { id: 1, ref: 'shippo:tx1', date: '2026-11-28', amount: 10.0, currency: 'CAD' };
+    const l2 = { id: 2, ref: 'shippo:tx2', date: '2026-11-28', amount: 12.0, currency: 'CAD' };
+    const draft = {
+      messageId: 'msg_ambig',
+      vendor: 'Shippo',
+      description: 'Shippo invoice payment for 1 shipping transaction',
+      date: '2026-11-28',
+      currency: 'USD',
+      amount: 7.5,
+    };
+    expect(matchShippoReceiptDraftToExpenses([l1, l2], draft).kind).toBe('hold');
+    expect(matchShippoReceiptDraftToExpenses([l1, l2], draft).reason).toBe('ambiguous');
+    expect(matchShippoReceiptDraftToExpenses([], draft).reason).toBe('unmatched');
+  });
+
+  it('returns already-attached when the same Shippo email was already merged', () => {
+    const l1 = { id: 1, ref: 'shippo:tx1', date: '2026-11-28', amount: 9.86, currency: 'CAD', emailMsgId: 'msg_1', shippoEmailReceiptAttached: true };
+    const draft = { messageId: 'msg_1', vendor: 'Shippo', description: 'Shippo invoice payment for 1 shipping transaction', date: '2026-11-28' };
+    expect(matchShippoReceiptDraftToExpenses([l1], draft).kind).toBe('already-attached');
+  });
+
+  it('attachLocalShippoFiles preserves CAD amount, puts local receipt + local label in receiptFiles, and drops expiring links', () => {
+    const exp = {
+      id: 1,
+      ref: 'shippo:tx1',
+      desc: 'Shippo shipping label #1028972467850340',
+      amount: 9.86,
+      origAmount: 9.86,
+      currency: 'CAD',
+      origCurrency: 'CAD',
+      baseAmount: 9.86,
+      receipt: 'https://apps.goshippo.com/settings/account/billing/invoices/inv123',
+      receiptFiles: [
+        'https://apps.goshippo.com/settings/account/billing/invoices/inv123',
+        'https://deliver.goshippo.com/tx1.pdf?Expires=1806787827',
+      ],
+      supportingFiles: ['https://deliver.goshippo.com/tx1.pdf?Expires=1806787827'],
+    };
+    attachLocalShippoFiles(exp, {
+      receiptFiles: ['local://2026/Shipping & Postage/2026-11-28_Shippo_6.91USD.html'],
+      labelFile: 'local://2026/Shipping & Postage/2026-11-28_Shippo_9.86CAD.pdf',
+      invoiceId: 'inv123',
+      msgId: 'msg_1',
+    });
+    expect(exp.amount).toBe(9.86);
+    expect(exp.currency).toBe('CAD');
+    expect(exp.receipt).toBe('local://2026/Shipping & Postage/2026-11-28_Shippo_6.91USD.html');
+    expect(exp.receiptFiles).toEqual([
+      'local://2026/Shipping & Postage/2026-11-28_Shippo_6.91USD.html',
+      'local://2026/Shipping & Postage/2026-11-28_Shippo_9.86CAD.pdf',
+    ]);
+    expect(exp.supportingFiles).toEqual(['local://2026/Shipping & Postage/2026-11-28_Shippo_9.86CAD.pdf']);
+    expect(exp.shippoEmailReceiptAttached).toBe(true);
+    expect(exp.emailMsgId).toBe('msg_1');
   });
 });

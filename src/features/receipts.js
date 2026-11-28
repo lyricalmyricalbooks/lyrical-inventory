@@ -149,7 +149,15 @@ import {
   receiptFolderPath,
   vendorFrom,
 } from '../lib/receipt-naming.js';
-import { isExpiringLabelUrl, isLabelUrlExpired, shippoTxIdFromRef } from '../lib/carriers/shippo-invoices.js';
+import {
+  attachLocalShippoFiles,
+  isExpiringLabelUrl,
+  isLabelUrlExpired,
+  isShippoInvoiceReceipt,
+  matchShippoReceiptDraftToExpenses,
+  shippoTxIdFromRef,
+} from '../lib/carriers/shippo-invoices.js';
+import { ensureShippoLabelSavedLocally } from './shipping.js';
 import { mountReceiptFinder, startReceiptFinder, stopReceiptFinder } from './receipt-finder.js';
 import { receiptTextForAi } from '../lib/receipt-finder-client.js';
 import { RECEIPT_QUERY, RECEIPT_NOISE, receiptWorthReading } from '../lib/receipt-finder.js';
@@ -171,7 +179,13 @@ function receiptFinderDependencies() {
     habitCategory: vendor => vendorFilingHabit(vendor, _receiptHabitIndex(), { allowed: EXPENSE_CATEGORIES })?.category || '',
     toast: showToast, confirm: confirmDialog,
     prepareFolder: ensureReceiptFolderPermission,
-    saveLocal: (file, meta) => saveReceiptToLocalFile(file, '', meta),
+    saveLocal: (file, meta) => saveReceiptToLocalFile(
+      file,
+      '',
+      meta && isShippoInvoiceReceipt({ vendor: meta.vendor, description: meta.desc })
+        ? { ...meta, vendor: 'Shippo', cat: 'Shipping & Postage' }
+        : meta,
+    ),
     formatEmailHtml: (email, draft) => _emailBodyToReceiptFile(email, draft || {}),
     upload: (file, path) => window._fbUploadReceipt(file, path),
     commit: (expense, draft) => window._fbCommitFoundReceipt(expense, draft),
@@ -192,14 +206,55 @@ function receiptFinderDependencies() {
   };
 }
 
+async function _attachShippoEmailToMatchedExpenses(matchedExpenses, receiptFiles, { invoiceId = '', msgId = '' } = {}) {
+  const cleanFiles = (Array.isArray(receiptFiles) ? receiptFiles : []).filter(Boolean);
+  const hasCloudReceipt = cleanFiles.some(isOurCloudReceipt);
+  for (const exp of matchedExpenses || []) {
+    let labelFile = '';
+    if (typeof ensureShippoLabelSavedLocally === 'function') {
+      try {
+        labelFile = await ensureShippoLabelSavedLocally(exp);
+      } catch (err) {
+        console.warn('Could not save Shippo label locally while attaching receipt', err);
+      }
+    }
+    const hasCloud = hasCloudReceipt || (!!labelFile && isOurCloudReceipt(labelFile));
+    attachLocalShippoFiles(exp, {
+      receiptFiles: cleanFiles,
+      labelFile,
+      invoiceId,
+      msgId,
+      hasCloud,
+    });
+  }
+}
+
 /**
  * What the Gmail finder does with a found receipt that belongs to a
- * subscription charge, instead of filing it as a new expense. Only a receipt
- * at the charge's own amount is kept with it here; anything the owner has to
- * answer for (which subscription, or what a different amount is) is held with
- * a reason, because the finder has no place to ask.
+ * subscription charge or a Shippo label expense, instead of filing it as a new
+ * expense.
  */
 async function _finderSubscriptionOutcome(draft, email) {
+  if (isShippoInvoiceReceipt(draft, email)) {
+    const match = matchShippoReceiptDraftToExpenses(TAX_CENTER.businessExpenses || [], draft, email);
+    if (match.kind === 'already-attached') return { kind: 'skip' };
+    if (match.kind === 'hold') {
+      return {
+        kind: 'hold',
+        message: match.reason === 'ambiguous'
+          ? 'This Shippo receipt could match more than one shipping label from that day. Sync Shippo invoices or attach it from the Shipping & Postage row so nothing is counted twice.'
+          : 'This is a Shippo payment receipt, but its shipping label is not in your expenses yet. Sync or buy the Shippo label first, then try again so you do not end up with two expenses.',
+      };
+    }
+    return {
+      kind: 'attach',
+      attach: async files => {
+        await _attachShippoEmailToMatchedExpenses(match.expenses, files, match);
+        if ((await saveTaxCenter()) === false) throw new Error('Could not save. Retry when connected.');
+        renderTaxCenter();
+      },
+    };
+  }
   const receipt = {
     vendor: draft.vendor, description: draft.description, date: draft.date,
     amount: draft.amount, currency: draft.currency, emailFrom: email?.from || '',
@@ -1165,12 +1220,22 @@ function _localReceiptCell(item) {
   // invoice — the actual receipt. Name each by what it is, and when only the
   // label is there, offer the lookup right on the row.
   const shippoRow = !!shippoTxIdFromRef(item.ref);
-  const hasShippoReceipt = shippoRow && (!!item.invoiceId || files.some(r => typeof r === 'string' && !r.startsWith('local://') && !isExpiringLabelUrl(r)));
+  const hasShippoReceipt = shippoRow && (
+    !!item.shippoEmailReceiptAttached
+    || !!item.emailMsgId
+    || !!item.invoiceId
+    || (files.length > 1 && files.some(r => typeof r === 'string' && r.startsWith('local://')))
+    || files.some(r => typeof r === 'string' && !r.startsWith('local://') && !isExpiringLabelUrl(r))
+  );
+  const support = Array.isArray(item.supportingFiles) ? item.supportingFiles : [];
   const cells = files.map((r, idx) => {
     if (typeof r === 'string' && r.startsWith('local://')) {
       const fn = r.replace('local://', '');
       const base = fn.split('/').pop();
-      const label = multi ? `View ${idx + 1}` : 'View Local';
+      const isLocalLabel = shippoRow && (support.includes(r) || (multi && /shippo[-_]?label|shippo_[a-f0-9]{16,}/i.test(base)));
+      const label = shippoRow && hasShippoReceipt
+        ? (isLocalLabel ? 'Label' : 'Receipt')
+        : (multi ? `View ${idx + 1}` : 'View Local');
       return `<a href="#" title="${escapeHtml(base)}" onclick="event.preventDefault(); viewLocalReceipt(${escapeHtml(JSON.stringify(fn))})" style="color:var(--gold3);text-decoration:underline;">${label}</a>`;
     }
     // A stored Shippo label link is signed and expires a year after the label
@@ -7053,9 +7118,34 @@ async function importDirectGmailEmails() {
           msgId,
           vendor,
           description: email.subject || listed.subject || `Email receipt from ${vendor}`,
+          emailFrom: email.from || listed.from || '',
+          emailSubject: email.subject || listed.subject || '',
+          emailDate: email.date || listed.date || '',
+          date,
           reference: `email-import:${msgId}`,
           selectedAtts: Array.isArray(email.fileParts) ? email.fileParts : []
         };
+        if (typeof isShippoInvoiceReceipt === 'function' && isShippoInvoiceReceipt(item, email)) {
+          const match = matchShippoReceiptDraftToExpenses(TAX_CENTER.businessExpenses || [], item, email);
+          if (match.kind === 'already-attached') continue;
+          if (match.kind === 'hold') {
+            failed.push(msgId);
+            continue;
+          }
+          const shippoReceiptFiles = await _saveDraftReceiptFiles(item, {
+            gmailSavedByMsg,
+            savedReceiptPaths: [],
+            draftIdx: imported,
+            meta: { date, vendor: 'Shippo', desc: item.description, cat: 'Shipping & Postage', amount: 0, currency: baseCurrency },
+          });
+          if (!shippoReceiptFiles.length) {
+            failed.push(msgId);
+            continue;
+          }
+          await _attachShippoEmailToMatchedExpenses(match.expenses, shippoReceiptFiles, match);
+          imported++;
+          continue;
+        }
         const receiptFiles = await _saveDraftReceiptFiles(item, {
           gmailSavedByMsg,
           savedReceiptPaths: [],
@@ -7287,6 +7377,41 @@ async function _fileReceiptDrafts(drafts, { fallbackCat = 'Other', attachedFiles
       amount,
       currency,
     };
+
+    const cachedEmail = (item.msgId && typeof _emailContentCache !== 'undefined') ? _emailContentCache[item.msgId] : null;
+    if (typeof isShippoInvoiceReceipt === 'function' && isShippoInvoiceReceipt(item, cachedEmail)) {
+      const match = matchShippoReceiptDraftToExpenses(TAX_CENTER.businessExpenses || [], item, cachedEmail);
+      if (match.kind === 'already-attached') {
+        skippedDup++;
+        draftIdx++;
+        continue;
+      }
+      if (match.kind === 'hold') {
+        item._attachError = match.reason === 'ambiguous'
+          ? 'This Shippo receipt could match more than one shipping label from that day. Sync Shippo invoices or attach it from the Shipping & Postage row so nothing is counted twice.'
+          : 'This is a Shippo payment receipt, but its shipping label is not in your expenses yet. Sync or buy the Shippo label first, then try again so you do not end up with two expenses.';
+        held.push(item);
+        continue;
+      }
+      const receiptFiles = await _saveDraftReceiptFiles(item, {
+        gmailSavedByMsg,
+        savedReceiptPaths,
+        draftIdx,
+        meta: { ...meta, vendor: 'Shippo', cat: 'Shipping & Postage' },
+        pastedText,
+      });
+      draftIdx++;
+      if (!receiptFiles.length) {
+        item._attachError = 'Could not save the receipt file locally or to cloud storage. Unlock your folder or reconnect and try again.';
+        held.push(item);
+        attachFailed++;
+        continue;
+      }
+      delete item._attachError;
+      await _attachShippoEmailToMatchedExpenses(match.expenses, receiptFiles, match);
+      attached++;
+      continue;
+    }
 
     // A receipt for a charge a subscription already counts is that charge's
     // proof, not an expense of its own. A paused subscription's receipt is

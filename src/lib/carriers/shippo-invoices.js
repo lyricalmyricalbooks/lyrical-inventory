@@ -429,3 +429,161 @@ export function attachEmailReceipts(expenses, receipts) {
   }
   return { changed, unmatched: open.length - changed.length };
 }
+
+/**
+ * True when a receipt draft or email is Shippo's own billing/invoice payment
+ * receipt ("Your Shippo Invoice Receipt"), which pays for labels that are
+ * already logged as `shippo:<txId>` expenses.
+ */
+export function isShippoInvoiceReceipt(draft, email = null) {
+  const from = String(email?.from || draft?.emailFrom || '').trim();
+  const subject = String(email?.subject || draft?.emailSubject || '').trim();
+  const body = String(email?.body || '').trim();
+  const desc = String(draft?.description || '').trim();
+  const vendor = String(draft?.vendor || '').toLowerCase().trim();
+
+  if (/shippo\s+invoice\s+receipt/i.test(subject)) return true;
+  if (/@(?:go)?shippo\.com\b/i.test(from) && /\b(?:invoice|receipt|payment|shipping\s+transactions?)\b/i.test(`${subject}\n${desc}\n${body.slice(0, 600)}`)) {
+    return true;
+  }
+  if (vendor === 'shippo' && /\b(?:invoice|shipping\s+transactions?|payment|billing)\b/i.test(desc)) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Match a Shippo invoice receipt email/draft to the existing `shippo:<txId>`
+ * label expense(s) it paid for, so the email receipt is merged onto them
+ * instead of creating a duplicate expense.
+ */
+export function matchShippoReceiptDraftToExpenses(expenses, draft, email = null) {
+  const msgId = String(draft?.messageId || draft?.msgId || email?.id || '').trim();
+  const parsed = email?.body
+    ? parseShippoReceiptEmail({ id: msgId, body: email.body, date: email.date || draft?.emailDate || draft?.date || '' })
+    : null;
+  const linkId = (email?.body ? shippoInvoiceLink(email.body) : shippoInvoiceLink(draft?.receiptLink || '')).split('/').pop() || '';
+  const draftRef = String(draft?.reference || '').trim();
+  const cleanRef = /^receipt-email:/i.test(draftRef) ? '' : draftRef;
+  const invoiceId = parsed?.invoiceNumber || linkId || cleanRef;
+  const date = parsed?.date || isoDate(draft?.date || email?.date || '');
+  const rawSent = email?.date || draft?.emailDate || '';
+  const sentAt = parsed?.sentAt || (/T\d{2}:\d{2}/.test(String(rawSent)) && !isNaN(Date.parse(rawSent)) ? new Date(rawSent).toISOString() : '');
+  const currency = String(parsed?.currency || draft?.currency || '').toUpperCase();
+  const parsedTotal = parsed?.total;
+  const draftTotal = draft?.amount !== null && draft?.amount !== undefined && Number.isFinite(Number(draft.amount))
+    ? Number(draft.amount)
+    : null;
+  const total = parsedTotal ?? draftTotal;
+  const descCountMatch = String(draft?.description || '').match(/\bfor\s+(\d+)\s+(?:shipping\s+)?transactions?\b/i);
+  const count = parsed?.count || (descCountMatch ? Number(descCountMatch[1]) : 1);
+
+  const shippoExpenses = (expenses || []).filter(e => shippoTxIdFromRef(e?.ref));
+  const already = shippoExpenses.filter(e =>
+    (msgId && e.emailMsgId === msgId) || (e.shippoEmailReceiptAttached && invoiceId && e.invoiceId === invoiceId)
+  );
+  if (already.length) {
+    return { kind: 'already-attached', expenses: already, invoiceId, msgId };
+  }
+
+  const available = shippoExpenses.filter(e => !e.shippoEmailReceiptAttached && !e.emailMsgId);
+  const cents = v => Math.round(Number(v) * 100);
+  const amountOf = e => cents(e.origAmount ?? e.amount);
+  const currencyOf = e => String(e.origCurrency || e.currency || '').toUpperCase();
+
+  // 1. Exact invoiceId match (e.g. from Shippo API invoice-items sync)
+  if (invoiceId) {
+    const byInvoice = available.filter(e => e.invoiceId && e.invoiceId === invoiceId);
+    if (byInvoice.length) {
+      return { kind: 'match', expenses: byInvoice, invoiceId, msgId };
+    }
+  }
+
+  // 2. Single-label purchase time match (works across USD email vs CAD label)
+  if (count === 1 && sentAt) {
+    const byTime = closestByPurchaseTime(available, sentAt);
+    if (byTime && (currencyOf(byTime) !== currency || (total !== null && amountOf(byTime) === cents(total)))) {
+      return { kind: 'match', expenses: [byTime], invoiceId, msgId };
+    }
+  }
+
+  // 3. Same-currency exact amount within +-1 day
+  const sameCurPool = currency && date
+    ? available.filter(e => currencyOf(e) === currency && dayGap(e.date, date) <= 1)
+    : [];
+  if (count === 1 && total !== null) {
+    const hits = sameCurPool.filter(e => amountOf(e) === cents(total));
+    if (hits.length) {
+      const closest = hits.sort((a, b) => dayGap(a.date, date) - dayGap(b.date, date))[0];
+      return { kind: 'match', expenses: [closest], invoiceId, msgId };
+    }
+  } else if (count > 1 && total !== null && sameCurPool.length === count
+    && sameCurPool.reduce((s, e) => s + amountOf(e), 0) === cents(total)) {
+    return { kind: 'match', expenses: sameCurPool, invoiceId, msgId };
+  }
+
+  // 4. Cross-currency same-day unambiguous count match
+  const sameDay = date ? available.filter(e => e.date === date) : [];
+  if (sameDay.length === count && count > 0) {
+    return { kind: 'match', expenses: sameDay, invoiceId, msgId };
+  }
+  if (sameDay.length > count) {
+    return { kind: 'hold', reason: 'ambiguous', invoiceId, msgId };
+  }
+
+  return { kind: 'hold', reason: 'unmatched', invoiceId, msgId };
+}
+
+/**
+ * Attach physically saved receipt file(s) and an optional locally-saved
+ * Shippo label file onto an existing `shippo:<txId>` expense, keeping its
+ * original CAD amount, order link, and tracking intact.
+ */
+export function attachLocalShippoFiles(expense, { receiptFiles = [], labelFile = '', invoiceId = '', msgId = '', hasCloud = false } = {}) {
+  if (!expense || typeof expense !== 'object') return expense;
+  const cleanReceipts = (Array.isArray(receiptFiles) ? receiptFiles : []).filter(r => typeof r === 'string' && r);
+  const existingFiles = Array.isArray(expense.receiptFiles) && expense.receiptFiles.length
+    ? expense.receiptFiles.filter(r => typeof r === 'string' && r)
+    : (expense.receipt ? [expense.receipt] : []);
+  const existingSupport = Array.isArray(expense.supportingFiles)
+    ? expense.supportingFiles.filter(r => typeof r === 'string' && r)
+    : [];
+
+  const isShippoInvoiceUrl = r => /^https:\/\/apps\.goshippo\.com\/settings\/account\/billing\/invoices\//i.test(String(r || ''));
+  const isLocalOrCloud = r => typeof r === 'string' && (r.startsWith('local://') || /firebasestorage/i.test(r));
+
+  let nextSupporting = existingSupport.slice();
+  if (labelFile) {
+    nextSupporting = nextSupporting.filter(r => !isExpiringLabelUrl(r));
+    if (!nextSupporting.includes(labelFile)) nextSupporting.unshift(labelFile);
+  }
+
+  const hasSavedLabel = Boolean(labelFile) || nextSupporting.some(isLocalOrCloud) || existingFiles.some((r, idx) => idx > 0 && isLocalOrCloud(r));
+  const ordered = [];
+  const pushUnique = (r) => {
+    if (typeof r === 'string' && r && !ordered.includes(r)) ordered.push(r);
+  };
+
+  cleanReceipts.forEach(pushUnique);
+  if (labelFile) pushUnique(labelFile);
+  existingFiles.forEach(r => {
+    if (cleanReceipts.length && isShippoInvoiceUrl(r)) return;
+    if (hasSavedLabel && isExpiringLabelUrl(r)) return;
+    pushUnique(r);
+  });
+  nextSupporting.forEach(r => {
+    if (hasSavedLabel && isExpiringLabelUrl(r)) return;
+    pushUnique(r);
+  });
+
+  expense.receiptFiles = ordered;
+  expense.receipt = ordered[0] || expense.receipt || '';
+  expense.supportingFiles = nextSupporting;
+  expense.shippoEmailReceiptAttached = true;
+  if (msgId) expense.emailMsgId = msgId;
+  if (invoiceId) expense.invoiceId = invoiceId;
+  if (hasCloud || ordered.some(r => /^https?:\/\//i.test(r) && /firebasestorage/i.test(r))) {
+    expense.receiptCloudAt = new Date().toISOString();
+  }
+  return expense;
+}

@@ -973,4 +973,42 @@ describe('physical receipt attachment filing and backfill', () => {
     expect(expenses[2].emailMsgId).toBe('m_miss2');
     expect(toasts.at(-1)).toMatchObject({ t: 'ok' });
   });
+
+  it('renders Receipt · Label and hides Find receipt when a Shippo row has both local files', () => {
+    const _localReceiptCell = buildHarness({
+      names: ['_localReceiptCell'],
+      deps: {
+        shippoTxIdFromRef: (ref) => (String(ref || '').match(/^shippo:([A-Za-z0-9]+)$/) || [])[1] || '',
+        isExpiringLabelUrl: () => false,
+        isLabelUrlExpired: () => false,
+        escapeHtml: (s) => String(s),
+        jsArg: (s) => JSON.stringify(s),
+        followableUrl: (u) => u,
+        isGratuityExpense: () => false,
+        isRentExpense: () => false,
+      },
+      returns: '_localReceiptCell',
+    });
+    const html = _localReceiptCell({
+      ref: 'shippo:f1ee8a8a91b54d12b1da229ef8a88f20',
+      shippoEmailReceiptAttached: true,
+      emailMsgId: 'msg_1',
+      receiptFiles: [
+        'local://2026/Shipping & Postage/2026-11-28_Shippo_6.91USD.html',
+        'local://2026/Shipping & Postage/2026-11-28_Shippo_9.86CAD.pdf',
+      ],
+      supportingFiles: ['local://2026/Shipping & Postage/2026-11-28_Shippo_9.86CAD.pdf'],
+    });
+    expect(html).toContain('>Receipt</a>');
+    expect(html).toContain('>Label</a>');
+    expect(html).not.toContain('Find receipt');
+  });
+
+  it('wires Shippo email merging across Gmail Finder, Review tab, and Direct Gmail Import', () => {
+    expect(receiptsSrc).toContain('isShippoInvoiceReceipt(draft, email)');
+    expect(receiptsSrc).toContain('isShippoInvoiceReceipt(item, cachedEmail)');
+    expect(receiptsSrc).toContain('isShippoInvoiceReceipt(item, email)');
+    expect(receiptsSrc).toContain('ensureShippoLabelSavedLocally');
+    expect(receiptsSrc).toContain('attachLocalShippoFiles');
+  });
 });

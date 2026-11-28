@@ -53,7 +53,8 @@ import {
   today,
 } from '../main.js';
 import { BOOKS, BOOK_LIST, states, activeBook, getState, getBook } from '../core/store.js';
-import { renderExpenses, saveReceiptToLocalFile, readShippingFieldsFromReceipt } from './receipts.js';
+import { renderExpenses, saveReceiptToLocalFile, readShippingFieldsFromReceipt, uploadReceiptToCloud } from './receipts.js';
+import { isOurCloudReceipt } from '../lib/receipt-storage.js';
 import { openReviewInbox } from './review-inbox.js';
 import { commitRecoveredWebsiteOrder, orders, renderOrders } from './website-orders.js';
 import { findExistingLabel, describeExistingLabel, websiteLabelWords } from '../lib/carriers/label-duplicate-guard.js';
@@ -673,7 +674,7 @@ async function openShippoLabel(ref) {
   }
 }
 
-async function saveShippoLabelLocally(labelUrl, txId) {
+async function saveShippoLabelLocally(labelUrl, txId, meta = null) {
   if (!labelUrl || typeof saveReceiptToLocalFile !== 'function') return null;
   try {
     const r = await fetch(labelUrl);
@@ -681,11 +682,66 @@ async function saveShippoLabelLocally(labelUrl, txId) {
     const blob = await r.blob();
     const ext = (blob.type && blob.type.includes('png')) ? 'png'
       : (/\.png(\?|$)/i.test(labelUrl) ? 'png' : 'pdf');
-    const file = new File([blob], `shippo_${txId}.${ext}`, { type: blob.type || 'application/pdf' });
-    return await saveReceiptToLocalFile(file, 'Shippo');
+    const file = new File([blob], `shippo-label_${txId}.${ext}`, { type: blob.type || 'application/pdf' });
+    const fileMeta = meta
+      ? { ...meta, vendor: meta.vendor || 'Shippo', cat: meta.cat || 'Shipping & Postage', desc: meta.desc || 'Shippo label' }
+      : null;
+    const localRef = await saveReceiptToLocalFile(file, 'Shippo', fileMeta, { promptOnError: false });
+    if (localRef) return localRef;
+    if (typeof uploadReceiptToCloud === 'function') {
+      try {
+        return await uploadReceiptToCloud(file, 'email-imports');
+      } catch (cloudErr) {
+        console.warn('Cloud fallback for Shippo label failed', cloudErr);
+      }
+    }
+    return null;
   } catch (_) {
     return null;
   }
+}
+
+/**
+ * Ensure a `shippo:<txId>` expense has its shipping label PDF/PNG physically
+ * saved in the local receipts folder (or cloud fallback), minting a fresh
+ * signed Shippo link first if the stored one expired.
+ */
+async function ensureShippoLabelSavedLocally(expense) {
+  const txId = shippoTxIdFromRef(expense?.ref);
+  if (!txId) return '';
+  const files = Array.isArray(expense.receiptFiles) && expense.receiptFiles.length
+    ? expense.receiptFiles.filter(r => typeof r === 'string' && r)
+    : (expense.receipt ? [expense.receipt] : []);
+  const support = Array.isArray(expense.supportingFiles)
+    ? expense.supportingFiles.filter(r => typeof r === 'string' && r)
+    : [];
+
+  const existingLocal = support.find(r => r.startsWith('local://'))
+    || files.find(r => r.startsWith('local://') && /shippo[-_]?label|shippo_[a-f0-9]{16,}/i.test(r));
+  if (existingLocal) return existingLocal;
+
+  let labelUrl = [...support, ...files].find(r => /deliver\.goshippo\.com/i.test(String(r || ''))) || '';
+  if (!labelUrl || isLabelUrlExpired(labelUrl)) {
+    const token = (TAX_CENTER.settings?.shippoKey || '').trim();
+    if (token) {
+      try {
+        const tx = await fetchShippoObject(token, 'transactions', txId);
+        if (tx?.label_url) labelUrl = tx.label_url;
+      } catch (err) {
+        console.warn('Could not refresh Shippo label URL for local save', err);
+      }
+    }
+  }
+  if (!labelUrl) return '';
+  const saved = await saveShippoLabelLocally(labelUrl, txId, {
+    date: expense.date || today(),
+    vendor: 'Shippo',
+    desc: expense.desc || 'Shippo label',
+    cat: expense.cat || 'Shipping & Postage',
+    amount: expense.origAmount ?? expense.amount ?? 0,
+    currency: expense.origCurrency || expense.currency || 'CAD',
+  });
+  return saved || '';
 }
 
 async function fetchShippoTransactionsPageAPI(token, page) {
@@ -1389,7 +1445,16 @@ async function processShippoTxToExpense(tx, token, txId, ref, importedCount, con
   const fxMissing = !fxRate;
 
   const labelUrl = tx.label_url || '';
-  const localReceipt = labelUrl ? await saveShippoLabelLocally(labelUrl, txId) : null;
+  const localReceipt = labelUrl
+    ? await saveShippoLabelLocally(labelUrl, txId, {
+      date,
+      vendor: 'Shippo',
+      desc: `Shippo label${tx.tracking_number ? ` #${tx.tracking_number}` : ''}`,
+      cat: 'Shipping & Postage',
+      amount,
+      currency,
+    })
+    : null;
   const label = localReceipt || labelUrl;
 
   // The label is supporting evidence, not the receipt of record. The invoice is
@@ -1415,6 +1480,7 @@ async function processShippoTxToExpense(tx, token, txId, ref, importedCount, con
     ...(invoiceUrl ? { receiptFiles: label ? [invoiceUrl, label] : [invoiceUrl] } : {}),
     // Kept separate so the ledger can show what each document actually is.
     supportingFiles: label ? [label] : [],
+    ...(localReceipt && isOurCloudReceipt(localReceipt) ? { receiptCloudAt: new Date().toISOString() } : {}),
     invoiceId: invoiceItem?.invoiceId || '',
     // To the second, so the receipt Shippo emails moments later can be matched to it.
     labelCreatedAt: tx.object_created || '',
@@ -7862,7 +7928,17 @@ async function purchaseShippoRate({ rateId, provider, serviceName, amount, curre
     }
     const fxMissing = !fxRate;
 
-    const localReceipt = labelUrl ? await saveShippoLabelLocally(labelUrl, transactionId) : null;
+    const localReceipt = labelUrl
+      ? await saveShippoLabelLocally(labelUrl, transactionId, {
+        date,
+        vendor: 'Shippo',
+        desc: `Shippo label${trackingNumber ? ` #${trackingNumber}` : ''}`,
+        cat: 'Shipping & Postage',
+        amount: purchaseAmount,
+        currency: purchaseCurrency,
+      })
+      : null;
+    const labelRef = localReceipt || labelUrl;
 
     const expense = {
       id: Date.now(),
@@ -7879,7 +7955,11 @@ async function purchaseShippoRate({ rateId, provider, serviceName, amount, curre
       fxMissing,
       date,
       ref,
-      receipt: localReceipt || labelUrl,
+      receipt: labelRef,
+      supportingFiles: labelRef ? [labelRef] : [],
+      ...(localReceipt && isOurCloudReceipt(localReceipt) ? { receiptCloudAt: new Date().toISOString() } : {}),
+      labelCreatedAt: data.object_created || new Date().toISOString(),
+      trackingNumber: normalizeTrackingNumber(trackingNumber),
       trackingUrl: data.tracking_url_provider || '',
       ...(shippoCarrierToken(provider) ? { shippoCarrier: shippoCarrierToken(provider) } : {}),
       trip: '',
@@ -12158,6 +12238,7 @@ export {
   shippingPurchaseRowPayload,
   getShippoTxCost,
   saveShippoLabelLocally,
+  ensureShippoLabelSavedLocally,
   fetchShippoTransactionsPageAPI,
   fetchShippoObject,
   fetchShippoContext,
