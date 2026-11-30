@@ -199,8 +199,8 @@ describe('the fortnightly sweep and the ledger', () => {
     expect(appSource).toContain("if (id === 'stripe-fees') return sweepStripeFees({ force: true });");
   });
 
-  it('marks the Tax Centre when Stripe stops answering', () => {
-    expect(indexContent.match(/data-health-badge="stripe-fees,receipt-scan"/g))
+  it('marks the Stripe screen when Stripe stops answering', () => {
+    expect(indexContent.match(/data-health-badge="stripe-fees"/g))
       .toHaveLength(1);
   });
 });

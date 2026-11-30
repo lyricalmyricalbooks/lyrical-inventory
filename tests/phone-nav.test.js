@@ -42,7 +42,7 @@ test('More sheet lists every sidebar tool not already on the bottom bar', () => 
   nav.openMoreSheet();
   expect(document.getElementById('more-sheet').hasAttribute('open')).toBe(true);
   const labels = moreLabels();
-  for (const tool of ['Dashboard', 'To-do', 'Tax Centre', 'Payments', 'Customers', 'Shipping', 'Backups', 'Manual entry', 'Expenses', 'Website orders']) {
+  for (const tool of ['Dashboard', 'To-do', 'Tax Centre', 'Stripe', 'Receipts', 'Customers', 'Shipping', 'Backups', 'Manual entry', 'Expenses', 'Website orders']) {
     expect(labels).toContain(tool);
   }
   for (const onBar of ['Event POS', 'History']) {

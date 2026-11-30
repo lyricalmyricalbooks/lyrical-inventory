@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   readQuickLog, readConfidently, readDate, readMoney, splitClauses, wordsToNumbers,
-  checkQuickLogEntry, entriesFromAi, describeEntry, gratuityUsed, quickLogAiPrompt,
+  checkQuickLogEntry, entriesFromAi, describeEntry, gratuityUsed, quickLogAiPrompt, findRefundableSale,
 } from '../src/lib/quick-log.js';
 
 const books = {
@@ -158,7 +158,7 @@ describe('the AI reader', () => {
     const out = entriesFromAi({ entries: [
       { type: 'gratuity', bookId: 'hound', qty: 2, pile: 'author', recipient: 'Ana' },
       { type: 'sale', bookId: 'not-a-book', qty: 1, price: 20, channel: 'Book Fair' },
-      { type: 'refund', bookId: 'hound' },
+      { type: 'raffle', bookId: 'hound' },
       { type: 'expense', amount: 9.999, description: 'Tape', category: 'Made up', date: '2030-01-01' },
     ] }, { books, today, categories: ['Office Supplies', 'Other'], categorize: () => 'Office Supplies' });
     expect(out).toHaveLength(3);
@@ -182,4 +182,125 @@ describe('the AI reader', () => {
 
 it('describes an entry in one readable line', () => {
   expect(describeEntry({ type: 'gratuity', bookId: 'hound', qty: 1, pile: 'publisher' }, books)).toBe("Gratuity · The Hound of Heaven · 1 copy · publisher's pile");
+});
+
+describe('round 2: sentences the first reader got wrong', () => {
+  it('reads a bare number as an expense amount', () => {
+    expect(read('spent 40 on a table fee at the fair').entries[0]).toMatchObject({ amount: 40, description: 'Table fee at the fair', missing: [] });
+    expect(read('paid 12.99 for tape and bubble wrap at staples').entries[0]).toMatchObject({ amount: 12.99, description: 'Tape and bubble wrap at staples' });
+  });
+
+  it('shares one total across several books by list price', () => {
+    const { entries } = read('sold three hound and two altrove for 100 total by e-transfer');
+    expect(entries.map(e => [e.bookId, e.qty, e.price, e.payment])).toEqual([['hound', 3, 21.43, 'e-Transfer'], ['altrove', 2, 17.86, 'e-Transfer']]);
+  });
+
+  it('gives each book its own price, without counting a book twice', () => {
+    expect(read('sold hound and altrove, hound for 30, altrove for 20').entries.map(e => [e.bookId, e.qty, e.price])).toEqual([['hound', 1, 30], ['altrove', 1, 20]]);
+    expect(read('sold 2 hound for 30 each and an altrove for 20').entries.map(e => [e.bookId, e.qty, e.price])).toEqual([['hound', 2, 30], ['altrove', 1, 20]]);
+    // A book given no price of its own stays at its list price.
+    expect(read('sold 2 hound for 30 each and an altrove').entries.map(e => [e.bookId, e.price])).toEqual([['hound', 30], ['altrove', null]]);
+  });
+
+  it('reads more ways to pay', () => {
+    expect(read('sold a hound by e-transfer').entries[0].payment).toBe('e-Transfer');
+    expect(read('sold a hound, tap').entries[0].payment).toBe('Card');
+    expect(read('sold a hound through paypal').entries[0].payment).toBe('PayPal');
+  });
+
+  it('reads a sentence with no verb', () => {
+    expect(read('two hound to sarah').entries[0]).toMatchObject({ type: 'gratuity', bookId: 'hound', qty: 2, recipient: 'sarah' });
+    expect(read('a hound, cash').entries[0]).toMatchObject({ type: 'sale', bookId: 'hound', payment: 'Cash' });
+    expect(read('two hound').unread).toEqual(['two hound']);
+  });
+});
+
+describe('round 2: shops, refunds and nicknames', () => {
+  const shops = [{ id: 's1', name: 'Type Books', bookId: 'hound' }, { id: 's2', name: 'Type Books', bookId: 'altrove' }, { id: 's3', name: 'Paper Moon', bookId: 'hound' }];
+  const withShops = text => read(text, { shops });
+
+  it('reads a drop-off, by the shop\'s whole name or its short one', () => {
+    expect(withShops('dropped off 5 hound at Type Books').entries[0]).toMatchObject({ type: 'dropoff', bookId: 'hound', qty: 5, shopName: 'Type Books', missing: [] });
+    expect(withShops('left 3 altrove at type').entries[0]).toMatchObject({ type: 'dropoff', bookId: 'altrove', qty: 3, shopName: 'Type Books' });
+    // "dropped off" needs no shop on the list to be a drop-off, but the card asks which.
+    expect(withShops('dropped off 2 hound at the library').entries[0]).toMatchObject({ type: 'dropoff', shopName: 'library', missing: [] });
+    expect(withShops('dropped off 2 hound').entries[0].missing).toEqual(['shop']);
+  });
+
+  it('reads a shop\'s sale and a shop\'s return, splitting damaged copies off', () => {
+    expect(withShops('Type Books sold 3 hound').entries[0]).toMatchObject({ type: 'shopsale', bookId: 'hound', qty: 3, shopName: 'Type Books', paid: 'pending' });
+    expect(withShops('sold a hound at type books').entries[0].type).toBe('shopsale');
+    const back = withShops('type books returned 2 hound, one damaged').entries;
+    expect(back.map(e => [e.type, e.qty, e.condition])).toEqual([['shopreturn', 1, 'Good — return to stock'], ['shopreturn', 1, 'Damaged — write off']]);
+    expect(withShops('got back 4 hound from Paper Moon').entries[0]).toMatchObject({ type: 'shopreturn', qty: 4, shopName: 'Paper Moon' });
+  });
+
+  it('splits two shops in one breath', () => {
+    const { entries } = withShops('dropped off 5 hound at Type Books and Paper Moon sold 2 hound');
+    expect(entries.map(e => [e.type, e.shopName, e.qty])).toEqual([['dropoff', 'Type Books', 5], ['shopsale', 'Paper Moon', 2]]);
+  });
+
+  it('reads a refund and the day of the sale', () => {
+    expect(read('refund a hound').entries[0]).toMatchObject({ type: 'refund', bookId: 'hound', qtySaid: false, saleDate: '', date: today });
+    expect(read('refund the hound I sold yesterday').entries[0]).toMatchObject({ type: 'refund', saleDate: '2026-11-25' });
+    expect(read('a customer returned 2 hound').entries[0]).toMatchObject({ type: 'refund', qty: 2, qtySaid: true });
+  });
+
+  it('reads a nickname the publisher taught it, and offers what it could not read as one', () => {
+    const nicknames = [{ words: 'hofh', bookId: 'hound' }];
+    expect(read('sold two hofh', { nicknames }).entries[0]).toMatchObject({ bookId: 'hound', qty: 2 });
+    expect(read('sold two hofh').entries[0]).toMatchObject({ bookId: '', bookWords: 'hofh', missing: ['book'] });
+    // A nickname for a book that is not in the catalogue is ignored.
+    expect(read('sold two hofh', { nicknames: [{ words: 'hofh', bookId: '__proto__' }] }).entries[0].bookId).toBe('');
+  });
+
+  it('checks a shop entry against that book\'s shelf', () => {
+    const states = {
+      hound: { stock: 4, hist: [], stores: [{ id: 's1', name: 'Type Books', outstanding: 2, rate: 40 }] },
+      altrove: { stock: 4, hist: [], stores: [] },
+    };
+    const ctx = { books, states, today };
+    expect(checkQuickLogEntry({ type: 'dropoff', bookId: 'hound', qty: 5, shopName: 'Type Books' }, ctx).blocking[0]).toMatch(/Only 4 copies on hand/);
+    expect(checkQuickLogEntry({ type: 'shopsale', bookId: 'hound', qty: 3, shopName: 'type books' }, ctx).blocking[0]).toMatch(/Type Books only has 2 copies/);
+    expect(checkQuickLogEntry({ type: 'shopreturn', bookId: 'hound', qty: 1, shopName: 'Type Books' }, { ...ctx, pendingQty: { 'shop:hound:s1': 2 } }).blocking[0]).toMatch(/only has 0 copies/);
+    expect(checkQuickLogEntry({ type: 'dropoff', bookId: 'altrove', qty: 1, shopName: 'Type Books' }, ctx).blocking[0]).toMatch(/isn't in Un Fantastico Altrove's consignment list/);
+    expect(checkQuickLogEntry({ type: 'dropoff', bookId: 'hound', qty: 1, shopName: '' }, ctx).blocking).toEqual(['Pick the shop.']);
+    expect(checkQuickLogEntry({ type: 'dropoff', bookId: 'hound', qty: 1, shopName: 'Type Books' }, ctx)).toMatchObject({ blocking: [], store: { id: 's1' } });
+  });
+
+  it('finds the sale a refund takes back, and never a gift, shop sale or website order', () => {
+    const hist = [
+      { num: 'G1', chan: 'Gratuity', gratuity: true, qty: 1, price: 0, date: '2026-11-26' },
+      { num: 'C1', chan: 'Consignment', consignmentLink: true, qty: 1, price: 20, date: '2026-11-26' },
+      { num: 'W1', chan: 'Website', webOrderId: 'w', qty: 1, price: 30, date: '2026-11-26' },
+      { num: 'S3', chan: 'In Person', qty: 2, price: 30, date: '2026-11-25' },
+      { num: 'S2', chan: 'In Person', qty: 1, price: 30, date: '2026-11-24' },
+      { num: 'S1', chan: 'In Person', qty: 1, price: 30, date: '2026-11-20', voided: true },
+    ];
+    expect(findRefundableSale(hist).num).toBe('S3');
+    expect(findRefundableSale(hist, { qty: 1, qtySaid: true }).num).toBe('S2');
+    expect(findRefundableSale(hist, { saleDate: '2026-11-24' }).num).toBe('S2');
+    expect(findRefundableSale(hist, { saleDate: '2026-11-20' })).toBeNull();
+    expect(findRefundableSale(hist, { skip: ['S3'] }).num).toBe('S2');
+    const states = { hound: { stock: 4, hist, stores: [] } };
+    const r = checkQuickLogEntry({ type: 'refund', bookId: 'hound', qty: 1, qtySaid: true, saleDate: '2026-11-25' }, { books, states, today });
+    expect(r.blocking[0]).toMatch(/The sale found was for 2 copies/);
+    expect(checkQuickLogEntry({ type: 'refund', bookId: 'hound', qty: 1, saleDate: '2026-11-25' }, { books, states, today })).toMatchObject({ blocking: [], sale: { num: 'S3' } });
+  });
+
+  it('keeps only shops on the list from the AI, and describes the new entries', () => {
+    const out = entriesFromAi({ entries: [
+      { type: 'dropoff', bookId: 'hound', qty: 3, shopName: 'Type Books' },
+      { type: 'shopsale', bookId: 'hound', qty: 1, shopName: 'Made Up Shop', paid: 'paid' },
+      { type: 'shopreturn', bookId: 'hound', qty: 1, shopName: 'Paper Moon', damaged: true },
+      { type: 'refund', bookId: 'hound', date: '2026-11-25' },
+    ] }, { books, today, shops });
+    expect(out.map(e => [e.type, e.shopName ?? '', e.missing])).toEqual([['dropoff', 'Type Books', []], ['shopsale', '', ['shop']], ['shopreturn', 'Paper Moon', []], ['refund', '', []]]);
+    expect(out[1].paid).toBe('paid');
+    expect(out[2].condition).toBe('Damaged — write off');
+    expect(out[3]).toMatchObject({ saleDate: '2026-11-25', date: today });
+    expect(describeEntry(out[0], books)).toBe('Drop-off · The Hound of Heaven · 3 copies · at Type Books');
+    expect(describeEntry({ type: 'refund', bookId: 'hound', qty: 1, saleDate: '2026-11-25' }, books)).toBe('Refund · The Hound of Heaven · sale on 2026-11-25');
+    expect(quickLogAiPrompt('x', { books, today, shops })).toContain('Shops (use the name exactly as written, or leave shopName empty): Type Books; Paper Moon.');
+  });
 });

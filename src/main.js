@@ -1088,6 +1088,7 @@ import {
   voidHistEntry,
   writeOrderToLedger,
 } from './features/sales-ledger.js';
+import { recordStoreReturn, recordStoreSale, shipToStore, syncLedgerVoid, voidStoreEntry } from './features/consignment-moves.js';
 import {
   applyAll,
   applyOne,
@@ -11399,7 +11400,7 @@ function addStore() {
   clearAddStoreForm();
   renderStores(); updateDash(); saveState(activeBook); showToast('✓ Store added');
 }
-function renderStores() {
+export function renderStores() {
   const s = getState(), el = $('stores-list'), book = getBook(), cur = book.currency;
   setConTabCount('stores', s.stores.length);
   if (!s.stores.length) {
@@ -11567,18 +11568,15 @@ function updateSendPreview() {
     : `Stock on hand ${s.stock} → ${s.stock - qty} · ${st.name}'s shelf ${st.outstanding} → ${st.outstanding + qty}`;
 }
 function confirmSend() {
-  const s = getState(), book = getBook(), st = storeById(activeId);
+  const s = getState(), st = storeById(activeId);
   if (!validateFields([
     { id: 'send-qty', test: v => (parseInt(v) || 0) > 0, msg: 'Enter a quantity greater than 0' },
     { id: 'send-qty', test: v => (parseInt(v) || 0) <= s.stock, msg: `Only ${s.stock} in stock` },
     { id: 'send-rate', test: v => { const n = parseFloat(v); return !isNaN(n) && n >= 0 && n <= 100; }, msg: 'Commission must be between 0 and 100' },
   ])) return;
   const qty = parseInt($('send-qty').value) || 0, date = $('send-date').value, rate = Number.isFinite(parseFloat($('send-rate').value)) ? parseFloat($('send-rate').value) : st.rate, notes = $('send-notes').value.trim();
-  s.stock -= qty; st.sent += qty; st.outstanding += qty;
-  const sheetsId = makeEventId();
-  s.ledger.push({ id: Date.now(), storeId: st.id, storeName: st.name, type: 'Shipment', date, qty, rate, amountDue: 0, paid: 'n/a', notes, status: 'sent', sheetsId });
-  closeM('send-books'); renderStores(); renderLedger(); updateDash(); saveState(activeBook);
-  syncToSheets({ type: 'consignment', book: book.title, date, store: st.name, event: 'Shipment', qty, rate, amountDue: 0, notes, status: 'sent', sheetsId, currency: getBookCurrencyCode(book) });
+  shipToStore(activeBook, st.id, { qty, rate, date, notes });
+  closeM('send-books'); renderStores(); renderLedger(); updateDash();
   showToast(`✓ ${qty} books sent to ${st.name}`);
 }
 
@@ -11642,7 +11640,7 @@ function updateBulkSendSummary() {
   if (totEl) totEl.style.color = total > stock ? 'var(--status-critical)' : '';
 }
 function confirmBulkSend() {
-  const s = getState(), book = getBook();
+  const s = getState();
   const rateRaw = $('bulk-rate').value.trim();
   const overrideRate = rateRaw === '' ? null : parseFloat(rateRaw);
   if (overrideRate !== null && (isNaN(overrideRate) || overrideRate < 0 || overrideRate > 100)) { showToast('Commission override must be between 0 and 100', 'err'); return; }
@@ -11658,11 +11656,7 @@ function confirmBulkSend() {
   const totalQty = picks.reduce((a, p) => a + p.qty, 0);
   if (totalQty > s.stock) { showToast(`Only ${s.stock} in stock — you selected ${totalQty}`, 'err'); return; }
   picks.forEach((p, i) => {
-    const st = p.st, qty = p.qty, rate = overrideRate !== null ? overrideRate : st.rate;
-    s.stock -= qty; st.sent += qty; st.outstanding += qty;
-    const sheetsId = makeEventId();
-    s.ledger.push({ id: Date.now() + i, storeId: st.id, storeName: st.name, type: 'Shipment', date, qty, rate, amountDue: 0, paid: 'n/a', notes, status: 'sent', sheetsId });
-    syncToSheets({ type: 'consignment', book: book.title, date, store: st.name, event: 'Shipment', qty, rate, amountDue: 0, notes, status: 'sent', sheetsId, currency: getBookCurrencyCode(book) });
+    shipToStore(activeBook, p.st.id, { qty: p.qty, rate: overrideRate !== null ? overrideRate : p.st.rate, date, notes, id: Date.now() + i, save: false });
   });
   closeM('bulk-send'); renderStores(); renderLedger(); updateDash(); saveState(activeBook);
   showToast(`✓ Sent ${totalQty} book${totalQty > 1 ? 's' : ''} to ${picks.length} store${picks.length > 1 ? 's' : ''}`);
@@ -11785,7 +11779,7 @@ function updateConsignSalePreview() {
     : `Store keeps ${st.rate}% · you’re owed ${fmt(a.due, bookCode)}`);
 }
 function confirmSale() {
-  const s = getState(), book = getBook(), cur = book.currency, st = storeById(activeId);
+  const book = getBook(), cur = book.currency, st = storeById(activeId);
   const bookCode = getBookCurrencyCode(book), saleCur = $('sale-cur').value || bookCode;
   if (!validateFields([
     { id: 'sale-qty', test: v => (parseInt(v) || 0) > 0, msg: 'Enter a quantity greater than 0' },
@@ -11800,35 +11794,18 @@ function confirmSale() {
   const makeInvoice = invoicesVisibleHere() && $('sale-makeinvoice') && $('sale-makeinvoice').checked;
   const invoiceStoreId = st.id;
   const pub = amounts.due;
-  // Not the shared sale step (addSaleToState): these copies left stock when
-  // they were shipped to the store, so a store sale moves revenue and the
-  // store's counts but never the stock on hand.
-  st.sold += qty; st.outstanding -= qty; st.amountOwed = roundCents((st.amountOwed || 0) + (paid === 'pending' ? pub : 0));
-  s.sold += qty; s.revenue += pub;
-  if (!s.chStats['Consignment']) s.chStats['Consignment'] = { txns: 0, units: 0, revenue: 0 };
-  s.chStats['Consignment'].txns++; s.chStats['Consignment'].units += qty; s.chStats['Consignment'].revenue += pub;
-  const num = 'CON-' + st.name.replace(/\s+/g, '').slice(0, 5).toUpperCase() + '-' + Date.now().toString().slice(-4);
-  // Share one sheetsId between the hist mirror and the ledger entry so they
-  // map to the SAME row in Sheets — editing or voiding either updates the
-  // single underlying row instead of producing duplicates.
-  const sheetsId = makeEventId();
-  const entry = { id: Date.now(), storeId: st.id, storeName: st.name, type: 'Sale', date, qty, rate: st.rate, amountDue: pub, paid, notes, status: paid, sheetsId, cur: bookCurrencyCode(book) };
   // Remember the store's currency for its next sale (cleared back to the
   // book's when a sale is recorded in the book's own currency).
   if (saleCur !== bookCode) st.currency = saleCur; else delete st.currency;
-  if (amounts.sale) entry.sale = amounts.sale;
   // Marked paid on the spot: the money came in the currency the shop sold in.
+  let payment = null;
   if (paid === 'paid') {
-    const exp = expectedConsignmentPayment(entry, bookCode);
+    const exp = expectedConsignmentPayment({ amountDue: pub, ...(amounts.sale ? { sale: amounts.sale } : {}) }, bookCode);
     const rec = consignmentPaymentRecord({ amountDue: pub, bookCur: bookCode, payCur: exp.currency, payAmount: exp.amount, fxRate: amounts.sale ? amounts.sale.rate : 1, date });
-    if (rec && rec.currency !== bookCode) entry.payment = rec;
+    if (rec && rec.currency !== bookCode) payment = rec;
   }
-  const histRow = { num, chan: 'Consignment', qty, price: pub / qty, after: s.stock, notes: st.name, date, sheetsId, consignmentLink: true, cur: bookCurrencyCode(book) };
-  s.hist.unshift(histRow);
-  s.ledger.push(entry);
-  recomputeAfters(s, book);
-  closeM('record-sale'); renderStores(); renderLedger(); renderHist(); updateDash(); saveState(activeBook);
-  syncToSheets({ type: 'consignment', book: book.title, date, store: st.name, event: 'Sale', qty, rate: st.rate, amountDue: pub, notes, status: paid, sheetsId, currency: getBookCurrencyCode(book) });
+  recordStoreSale(activeBook, st.id, { qty, amountDue: pub, paid, date, notes, sale: amounts.sale || null, payment });
+  closeM('record-sale'); renderStores(); renderLedger(); renderHist(); updateDash();
   showToast(amounts.sale
     ? `✓ Sale recorded — ${fmt(amounts.sale.due, amounts.sale.currency)} (≈ ${fmt(pub, cur)}) due to you`
     : `✓ Sale recorded — ${fmt(pub, cur)} due to you`);
@@ -11838,17 +11815,14 @@ function confirmSale() {
 }
 function openRet(id) { activeId = id; $('ret-sname').textContent = storeById(id).name; openM('return'); }
 function confirmReturn() {
-  const s = getState(), book = getBook(), st = storeById(activeId);
+  const st = storeById(activeId);
   if (!validateFields([
     { id: 'ret-qty', test: v => (parseInt(v) || 0) > 0, msg: 'Enter a quantity greater than 0' },
     { id: 'ret-qty', test: v => (parseInt(v) || 0) <= st.outstanding, msg: `Only ${st.outstanding} outstanding` },
   ])) return;
   const qty = parseInt($('ret-qty').value) || 0, date = $('ret-date').value, cond = $('ret-cond').value, notes = $('ret-notes').value.trim();
-  st.returned += qty; st.outstanding -= qty; const good = cond.startsWith('Good'); if (good) s.stock += qty;
-  const sheetsId = makeEventId();
-  s.ledger.push({ id: Date.now(), storeId: st.id, storeName: st.name, type: 'Return', date, qty, rate: st.rate, amountDue: 0, paid: 'n/a', notes: (notes ? notes + ' · ' : '') + cond, status: good ? 'restocked' : 'written off', sheetsId });
-  closeM('return'); renderStores(); renderLedger(); updateDash(); saveState(activeBook);
-  syncToSheets({ type: 'consignment', book: book.title, date, store: st.name, event: 'Return', qty, rate: st.rate, amountDue: 0, notes: cond, status: good ? 'restocked' : 'written off', sheetsId, currency: getBookCurrencyCode(book) });
+  const { good } = recordStoreReturn(activeBook, st.id, { qty, date, cond, notes });
+  closeM('return'); renderStores(); renderLedger(); updateDash();
   showToast(good ? `✓ ${qty} books returned to stock` : `✓ ${qty} books written off`);
 }
 // ── Invoice ↔ Ledger ↔ History consistency helpers ───────────────────────
@@ -12872,7 +12846,7 @@ function saveLedgerEntryEdit(s, book) {
   // Sync ledger edit to sheets. A voided entry is removed; otherwise upsert.
   if (sheetsUrl && e.sheetsId) {
     if (e.voided) {
-      syncLedgerVoid(e, true);
+      syncLedgerVoid(e, true, book);
     } else {
       syncToSheets(consignmentSyncPayload(book, e));
     }
@@ -12901,20 +12875,6 @@ function saveEntryEdit() {
     renderTaxCenter();
   }
   showToast('✓ Entry updated');
-}
-
-function syncLedgerVoid(e, isVoided, book = getBook()) {
-  if (!e || !sheetsUrl || !e.sheetsId) return;
-  if (isVoided) {
-    syncToSheets({
-      action: 'delete',
-      type: 'consignment',
-      book: book.title,
-      sheetsId: e.sheetsId
-    });
-  } else {
-    syncToSheets(consignmentSyncPayload(book, e));
-  }
 }
 
 // Keep the "Consignment" line in Sales by channel honest by deriving it from
@@ -13168,42 +13128,17 @@ function voidEntry() {
   } else {
     const e = s.ledger[editCtx.idx];
     if (!e) return;
-    const st = s.stores.find(st => st.id === e.storeId);
-    // Captured before the flip so the mirror can follow it either way — a
-    // voided sale that stayed live in the mirror kept counting as income in
-    // the Tax Center and as revenue in the Consignment channel total.
-    const mirror = histMirrorForLedger(s, e);
     if (!e.voided) {
-      // VOID consignment entry
-      if (e.type === 'Shipment' && st) { st.sent = Math.max(0, st.sent - e.qty); st.outstanding = Math.max(0, st.outstanding - e.qty); s.stock += e.qty; }
-      if (e.type === 'Sale' && st) { st.sold = Math.max(0, st.sold - e.qty); st.outstanding += e.qty; s.sold = Math.max(0, s.sold - e.qty); s.revenue = Math.max(0, s.revenue - e.amountDue); if (e.paid === 'pending') st.amountOwed = roundCents(Math.max(0, st.amountOwed - e.amountDue)); if (s.chStats['Consignment']) { s.chStats['Consignment'].txns = Math.max(0, s.chStats['Consignment'].txns - 1); s.chStats['Consignment'].units = Math.max(0, s.chStats['Consignment'].units - e.qty); s.chStats['Consignment'].revenue = Math.max(0, s.chStats['Consignment'].revenue - e.amountDue); } }
-      if (e.type === 'Return' && st) { st.returned = Math.max(0, st.returned - e.qty); st.outstanding += e.qty; if (e.status === 'restocked') s.stock = Math.max(0, s.stock - e.qty); }
-      // Written-off copies come back (a book with a print run re-derives this anyway).
-      if (e.type === 'Inventory Disposal') s.stock += e.qty;
-      e.voided = true;
-      e.voidedAt = Date.now();
+      voidStoreEntry(activeBook, e);
       // Decision #4: keep invoiceId/invoiceNum across the void (so unvoid restores
       // the link) and never auto-un-pay the invoice. maybeAutoPayInvoiceForLedger
       // already excludes voided sales from its "all paid?" check.
       if (e.type === 'Sale' && e.invoiceNum) showToast(`Sale was on invoice ${e.invoiceNum}`, 'warn', 4000);
-      syncLedgerVoid(e, true);
       showToast('Consignment entry voided — effects reversed (Sheets row delete queued)', 'warn');
     } else {
-      // UNVOID consignment entry
-      if (e.type === 'Shipment' && st) { st.sent += e.qty; st.outstanding += e.qty; s.stock = Math.max(0, s.stock - e.qty); }
-      if (e.type === 'Sale' && st) { st.sold += e.qty; st.outstanding = Math.max(0, st.outstanding - e.qty); s.sold += e.qty; s.revenue += e.amountDue; if (e.paid === 'pending') st.amountOwed = roundCents(st.amountOwed + e.amountDue); if (!s.chStats['Consignment']) s.chStats['Consignment'] = { txns: 0, units: 0, revenue: 0 }; s.chStats['Consignment'].txns++; s.chStats['Consignment'].units += e.qty; s.chStats['Consignment'].revenue += e.amountDue; }
-      if (e.type === 'Return' && st) { st.returned += e.qty; st.outstanding = Math.max(0, st.outstanding - e.qty); if (e.status === 'restocked') s.stock += e.qty; }
-      if (e.type === 'Inventory Disposal') s.stock = Math.max(0, s.stock - e.qty);
-      e.voided = false;
-      delete e.voidedAt;
-      syncLedgerVoid(e, false);
+      voidStoreEntry(activeBook, e, { undo: true });
       showToast('Consignment entry unvoided — effects restored (Sheets row restore queued)');
     }
-    syncHistMirrorFromLedger(s, e, mirror);
-    // The mirror's void state just moved, so re-derive the figures that are
-    // rebuilt from history (revenue, channel totals, stock-after). The hist
-    // branch above already does this inside each arm.
-    recomputeAfters(s, book);
   }
 
   closeM('edit-entry');

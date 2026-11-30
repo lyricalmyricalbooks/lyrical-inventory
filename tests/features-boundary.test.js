@@ -368,6 +368,10 @@ const MIN_EXPORTS = {
   // read a sentence, log what is on it and undo that, plus the card's state
   // for tests.
   'quick-log.js': 6,
+  // The consignment moves the Send, Record sale and Record return forms, the
+  // void button and Quick log share: one export each, plus the Sheet sync for
+  // a voided row that the ledger edit form still calls directly.
+  'consignment-moves.js': 5,
 };
 
 describe('feature modules are the only home of what they own', () => {

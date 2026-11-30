@@ -71,6 +71,7 @@
   .ql-read { grid-column: 1 / -1; min-height: var(--target-min); }
   .ql-fields { grid-template-columns: 1fr 1fr; }
   .ql-fields .ql-field:has(select[data-f="bookId"]),
+  .ql-fields .ql-field:has(select[data-f="shopName"]),
   .ql-fields .ql-field:has(input[data-f="description"]) { grid-column: 1 / -1; }
   #ql-foot .btn { min-height: var(--target-min); }
   #ql-foot .ql-full { flex-basis: 100%; margin-right: 0; order: 3; }
