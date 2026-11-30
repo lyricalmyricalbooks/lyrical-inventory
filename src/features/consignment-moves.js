@@ -19,10 +19,19 @@ import { bookCurrencyCode } from '../lib/currency-migration.js';
 import { getBookCurrencyCode, roundCents } from '../lib/money.js';
 import { makeEventId, syncToSheets } from './sheets-bridge.js';
 
+/**
+ * True when `key` names a book's own entry in both stores. Callers also refuse
+ * `__proto__` and friends inline, so the guard is plain where the writes happen.
+ */
+function isOwnBookKey(key) {
+  return Object.hasOwn(states, key) && Object.hasOwn(BOOKS, key);
+}
+
 /** The book's state, its catalogue entry and one of its shops, or a thrown error. Own keys only. */
 function bookAndShop(bookId, storeId) {
-  if (!Object.hasOwn(states, String(bookId)) || !Object.hasOwn(BOOKS, String(bookId))) throw new Error('Unknown book');
-  const s = states[bookId], book = BOOKS[bookId];
+  const key = String(bookId);
+  if (key === '__proto__' || key === 'constructor' || key === 'prototype' || !isOwnBookKey(key)) throw new Error('Unknown book');
+  const s = states[key], book = BOOKS[key];
   const st = (s.stores || []).find(x => x.id === storeId);
   if (!st) throw new Error('Unknown shop');
   return { s, book, st };
@@ -108,8 +117,11 @@ function syncLedgerVoid(e, isVoided, book) {
  * is queued for deletion (or restored). Callers save and repaint.
  */
 function voidStoreEntry(bookId, e, { undo = false } = {}) {
-  if (!Object.hasOwn(states, String(bookId)) || !Object.hasOwn(BOOKS, String(bookId))) throw new Error('Unknown book');
-  const s = states[bookId], book = BOOKS[bookId];
+  const key = String(bookId);
+  if (key === '__proto__' || key === 'constructor' || key === 'prototype' || !isOwnBookKey(key)) throw new Error('Unknown book');
+  const s = states[key], book = BOOKS[key];
+  // Only a row that really sits in this book's ledger can be voided.
+  if (!Array.isArray(s.ledger) || !s.ledger.includes(e)) throw new Error('Unknown ledger row');
   const st = (s.stores || []).find(x => x.id === e.storeId);
   // Captured before the flip so the mirror can follow it either way — a
   // voided sale that stayed live in the mirror kept counting as income in
