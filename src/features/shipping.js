@@ -173,6 +173,7 @@ import {
   attachInvoiceReceipts,
   describeInvoiceAvailability,
   invoiceIndexByTransaction,
+  isLabelUrlExpired,
   isSettledRefund,
   parseInvoiceItem,
   parseRefund,

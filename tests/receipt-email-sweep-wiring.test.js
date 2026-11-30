@@ -296,7 +296,7 @@ describe('health, boot, and the Check now button', () => {
     expect(appSource).toContain("if (id === 'receipt-scan') return sweepReceiptEmails({ force: true });");
   });
 
-  it('marks the Tax Centre tab for the receipt scan too', () => {
-    expect(indexContent.match(/data-health-badge="stripe-fees,receipt-scan"/g)).toHaveLength(1);
+  it('marks the Receipts screen when the receipt scan stops answering', () => {
+    expect(indexContent.match(/data-health-badge="receipt-scan"/g)).toHaveLength(1);
   });
 });

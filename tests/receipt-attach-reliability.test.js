@@ -60,6 +60,8 @@ describe('edit-expense receipt saving & UI', () => {
     expect(saved.receiptFiles).toHaveLength(2);
     expect(saved.receipt).toBe(saved.receiptFiles[0]);
     expect(saved.receiptCloudAt).toBeTruthy();
+    // The modal fades out before it is hidden (closeM's 240 ms fallback).
+    await new Promise(r => setTimeout(r, 300));
     expect(document.getElementById('m-edit-expense').style.display).toBe('none');
   });
 
@@ -113,6 +115,9 @@ describe('edit-expense receipt saving & UI', () => {
 
 describe('submitTaxExpense reliability', () => {
   it('restores the submit button and surfaces the error reason when receipt saving fails', async () => {
+    // The previous test's confirm is still fading out (closeM hides it 240 ms
+    // later); a confirm opened before then would be hidden by that timer.
+    await new Promise(r => setTimeout(r, 300));
     win._fbUploadReceipt = async () => {
       throw new Error('Only image (JPG, PNG, WebP, HEIC) and PDF receipts can be saved to the cloud.');
     };

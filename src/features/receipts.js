@@ -102,6 +102,7 @@ import {
   renderTaxCenter,
   saveTaxCenter,
   switchReceiptsSubTab,
+  switchTaxCenterSubTab,
   tcExpenseRowDrop,
 } from './taxcentre.js';
 import {
