@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   isEtransferOut, etransferRecipient, recipientLabel, bankSaysTransfer, transferPairs,
   findBankRule, addBankRule, changeBankRule, cleanBankRules, sortCharges, describeSort,
-  settledLineIds, mergeStamped, mergeBankData,
+  settledLineIds, mergeStamped, mergeBankData, chargesToFile,
 } from '../src/lib/bank-sort.js';
 import { plaidLines } from '../src/lib/bank-match.js';
 
@@ -133,6 +133,37 @@ describe('sorting charges into piles', () => {
   it('lists what needs no receipt hunt for the receipt finder', () => {
     const ids = settledLineIds({ lines: screenshot, answers: { bagel: { as: 'personal', at: 1 } }, links: {} });
     expect([...ids].sort()).toEqual(['bagel', 'cc']);
+  });
+});
+
+describe('business charges and the expense ledger', () => {
+  const lines = [line('adobe', 'Adobe', 37.28), line('canva', 'Canva', 16.99), line('paper', 'Paper Co', 37.28)];
+  const answers = { adobe: { as: 'business', at: 1 }, canva: { as: 'business', at: 1 } };
+
+  it('lists business charges with no ledger row yet', () => {
+    const r = sortCharges({ lines, answers, category: l => (l.id === 'adobe' ? 'Software' : '') });
+    expect(chargesToFile(r).map(x => [x.line.id, x.category])).toEqual([['adobe', 'Software'], ['canva', '']]);
+  });
+
+  it('shows the filed row, never offers it to another charge, and does not refile a row deleted by hand', () => {
+    const expenses = [{ id: 7, date: '2026-11-26', desc: 'Adobe', cat: 'Software', amount: 37.28, currency: 'CAD', bankLine: 'adobe' }];
+    const r = sortCharges({ lines, answers, expenses, links: { adobe: '7', canva: '8' } });
+    const adobe = r.done.find(x => x.line.id === 'adobe');
+    expect(adobe).toMatchObject({ as: 'business', filed: true, category: 'Software' });
+    expect(adobe.expense.id).toBe(7);
+    expect(r.done.find(x => x.line.id === 'canva')).toMatchObject({ filed: true, expense: undefined });
+    expect(chargesToFile(r)).toEqual([]);
+    // Paper Co costs the same as Adobe, but Adobe's ledger row is taken.
+    expect(r.review.map(x => x.line.id)).toEqual(['paper']);
+  });
+
+  it('files charges a rule or a remembered recipient calls business', () => {
+    const r = sortCharges({
+      lines: [line('a', 'Adobe', 37.28), line('e', 'SEND E-TFR ***dMb', 300)],
+      rules: [{ id: 'r', match: 'adobe', as: 'business', auto: true }],
+      who: { 'etfr:***dMb': { as: 'business', at: 1 } },
+    });
+    expect(chargesToFile(r).map(x => [x.line.id, x.by])).toEqual([['a', 'rule'], ['e', 'recipient']]);
   });
 });
 

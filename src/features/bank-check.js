@@ -11,8 +11,8 @@
 // each bank's sync cursor. No bank login or access token is ever in the app.
 
 import { escapeHtml as esc } from '../lib/html.js';
-import { parseStatement, mergeLines, BANK_LOCAL_KEY } from '../lib/bank-match.js';
-import { sortCharges, describeSort, addBankRule, changeBankRule, cleanBankRules, answerOf, recipientLabel, etransferRecipient, mergeBankData } from '../lib/bank-sort.js';
+import { parseStatement, mergeLines, bankSourceName, BANK_LOCAL_KEY } from '../lib/bank-match.js';
+import { sortCharges, chargesToFile, describeSort, addBankRule, changeBankRule, cleanBankRules, answerOf, recipientLabel, etransferRecipient, mergeBankData } from '../lib/bank-sort.js';
 import { plaidCall, syncBank, openPlaidLink } from '../lib/bank-link-client.js';
 import '../styles/bank-check.css';
 
@@ -104,6 +104,7 @@ async function mountBankCheck(element, dependencies) {
   }
   await load();
   render();
+  syncLedger().catch(error => console.warn('[bank-check] ledger filing', error));
   loadPlaid().then(render);
 }
 
@@ -126,7 +127,7 @@ function render() {
   const banks = plaid?.items || [];
   host.innerHTML = `
     <div class="bank-check">
-      <p class="email-panel-intro">Bring in your bank or card charges and give each one an answer: a business cost, a transfer between your own accounts, or personal. Charges that match a receipt you filed are done by themselves, and so are transfers and anything your rules cover.</p>
+      <p class="email-panel-intro">Bring in your bank or card charges and give each one an answer: a business cost, a transfer between your own accounts, or personal. Business charges go into your expense ledger. Charges that match a receipt you filed are done by themselves, and so are transfers and anything your rules cover.</p>
       <div class="bank-sources">
         <section class="bank-source" aria-labelledby="bank-file-title">
           <h4 id="bank-file-title">Statement file</h4>
@@ -161,11 +162,11 @@ function renderReview({ review, confirm }) {
   return `${suggested ? `<div class="bank-ready"><p>${suggested} charge${suggested === 1 ? ' has' : 's have'} a suggested answer from your rules or past filing.</p>
       <button type="button" class="btn sm gold" data-bank-accept-all>Accept ${suggested === 1 ? 'it' : `all ${suggested}`}</button></div>` : ''}
     ${confirm.length ? renderList('Receipts to confirm', 'The shop and the day agree but the amount differs, usually a purchase in another currency.', confirm.map(m => matchRow(m, true)), '', true) : ''}
-    ${renderList('Needs an answer', 'Is it a business cost, a transfer between your own accounts, or personal? Business charges with no receipt yet stay listed under Done, so you can still find the receipt.', review.map(reviewRow), 'Nothing to review in these dates. Every charge has an answer.', true)}`;
+    ${renderList('Needs an answer', 'Is it a business cost, a transfer between your own accounts, or personal? Business charges go straight into your expense ledger, and you can add the receipt there later.', review.map(reviewRow), 'Nothing to review in these dates. Every charge has an answer.', true)}`;
 }
 
 function renderDone({ done, unmatched }) {
-  return `${renderList('Done', 'Matched to a receipt you filed, or marked as a business cost.', done.map(doneRow), 'Nothing done in these dates yet.', true)}
+  return `${renderList('Done', 'Matched to a receipt you filed, or filed in your expense ledger as a business cost.', done.map(doneRow), 'Nothing done in these dates yet.', true)}
     ${unmatched.length ? renderList('Receipts with no charge', 'Filed receipts in these dates that no charge paid: cash, another card, or a statement that is not here yet.', unmatched.slice(0, 50).map(unmatchedRow), '', false, unmatched.length) : ''}`;
 }
 
@@ -223,14 +224,24 @@ function reviewRow({ line, suggest, recipient }) {
     ${answerButtons(line, suggest?.as || '')}</li>`;
 }
 
-function whyText({ as, by, rule, recipient, category }) {
+function ledgerText({ expense, filed, category }) {
+  if (expense) return `in your expense ledger under ${expense.cat || category || 'Other'}`;
+  if (filed) return 'taken out of your expense ledger by hand';
+  return 'goes into your expense ledger once the Tax Centre has loaded';
+}
+
+function whyText(item) {
+  const { as, by, rule, recipient } = item;
   const word = ANSWER_WORD[as] || '';
+  if (as === 'business') {
+    const who = by === 'recipient' ? `you said e-transfers to ${recipientLabel(recipient)} are business` : by === 'rule' ? `your rule for “${rule.match}”` : 'your answer';
+    return `Business, ${ledgerText(item)} · ${who}`;
+  }
   if (by === 'recipient') return `${word} · you said e-transfers to ${recipientLabel(recipient)} are ${word.toLowerCase()}`;
   if (by === 'rule') return `${word} · your rule for “${rule.match}”`;
   if (by === 'pair') return 'Transfer · the money arrived in another of your accounts';
   if (by === 'bank') return 'Transfer · your bank calls it a transfer or card payment';
   if (as === 'none') return 'Not needed · your earlier choice';
-  if (as === 'business') return `Business, no receipt yet${category ? ` · ${category}` : ''}`;
   return `${word} · your answer`;
 }
 
@@ -301,7 +312,57 @@ async function onChange(event) {
 }
 
 /** Show the change straight away, then save it. */
-async function commit() { render(); await save(); }
+async function commit() {
+  render();
+  await save();
+  const done = await syncLedger().catch(error => { console.warn('[bank-check] ledger filing', error); return null; });
+  if (done && (done.filed || done.removed)) {
+    const parts = [];
+    if (done.filed) parts.push(`${done.filed} charge${done.filed === 1 ? '' : 's'} filed in your expense ledger`);
+    if (done.removed) parts.push(`${done.removed} taken back out of it`);
+    message = [message, `${parts.join(', ')}.`].filter(Boolean).join(' ');
+    render();
+  }
+}
+
+let filing = false;
+
+/**
+ * Keep the expense ledger in step with the answers: every charge filed as
+ * Business (by you, a rule or a remembered recipient) gets a ledger row, and a
+ * row this screen made comes out again when its charge stops being Business
+ * (Move back, a removed rule). A row the publisher deleted from the ledger by
+ * hand is never filed again. Waits until the Tax Centre has loaded, so a
+ * device copy can't add rows twice.
+ */
+async function syncLedger() {
+  if (filing || !deps?.fileBankExpense || !deps.saveLedger || (deps.ledgerReady && !deps.ledgerReady())) return null;
+  filing = true;
+  try {
+    const result = sortCharges({ lines: data.lines, expenses: deps.expenses(), links: data.links, answers: data.answers, who: data.who, rules: data.rules, category: categoryFor });
+    const business = new Set(result.done.filter(item => item.as === 'business').map(item => item.line.id));
+    let filed = 0, removed = 0;
+    for (const item of chargesToFile(result)) {
+      const line = item.line;
+      const entry = await deps.fileBankExpense({
+        bankLine: line.id, desc: line.description || 'Bank charge', cat: item.category || 'Other',
+        currency: line.currency || 'CAD', amount: line.amount, date: line.date,
+        paidWith: line.account || bankSourceName(line.source),
+      });
+      if (entry) { setLink(line.id, String(entry.id)); filed++; }
+    }
+    const expenses = deps.expenses();
+    for (const [id, link] of Object.entries(data.links)) {
+      if (business.has(id) || !link || link === 'none' || link === 'nomatch') continue;
+      const row = expenses.find(e => e && String(e.id) === String(link) && e.bankLine === id);
+      if (row && deps.removeBankExpense?.(id, row.id)) { setLink(id, undefined); removed++; }
+    }
+    if (filed || removed) { await deps.saveLedger(); await save(); render(); }
+    return { filed, removed };
+  } finally {
+    filing = false;
+  }
+}
 
 function setLink(id, value) {
   if (value === undefined) delete data.links[id]; else data.links[id] = value;
@@ -430,7 +491,9 @@ async function onClick(event) {
         await save();
       }
       const added = data.lines.length - before;
-      return `${added > 0 ? `${added} new charge${added === 1 ? '' : 's'} came in.` : 'No new charges.'}${unfinished ? ' There are more: press Get new charges again.' : ''}`;
+      const ledger = await syncLedger().catch(() => null);
+      const filedNote = ledger?.filed ? ` ${ledger.filed} business charge${ledger.filed === 1 ? '' : 's'} filed in your expense ledger.` : '';
+      return `${added > 0 ? `${added} new charge${added === 1 ? '' : 's'} came in.` : 'No new charges.'}${filedNote}${unfinished ? ' There are more: press Get new charges again.' : ''}`;
     });
     return;
   }
