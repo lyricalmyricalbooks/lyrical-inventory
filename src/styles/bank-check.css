@@ -1,57 +1,135 @@
-/* Bank check tab (Tax Centre › Import from Email › Bank check). Folio tokens only. */
+/* Bank check tab (Tax Centre › Import from Email › Bank check). Folio tokens only:
+   white cards with hairline borders, one accent, quiet secondary actions. */
 .bank-check { display: grid; gap: var(--space-4); }
-.bank-check .email-panel-intro { margin: 0; }
+.bank-check .btn.quiet { background: none; border-color: transparent; box-shadow: none; color: var(--content-secondary); }
+.bank-check .btn.quiet:hover { color: var(--content-primary); background: var(--surface-sunken); }
+
+/* ── Head: how far through the sorting, and where charges come from ── */
+.bank-head {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3) var(--space-5);
+  padding: var(--space-4) var(--space-5); border: 1px solid var(--border-subtle); border-radius: var(--r3);
+  background: var(--surface-raised); box-shadow: var(--elev-1);
+}
+.bank-progress { flex: 1 1 260px; display: grid; gap: var(--space-2); min-width: 0; }
+.bank-progress-title { margin: 0; font-size: var(--text-lg); font-weight: 650; letter-spacing: var(--tracking-tight); color: var(--content-primary); }
+.bank-progress-sub { margin: 0; font-size: var(--text-sm); color: var(--content-muted); }
+.bank-bar { height: 6px; border-radius: var(--r-pill); background: var(--track-bg); overflow: hidden; max-width: 420px; }
+.bank-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--status-positive); transition: width var(--dur-base) ease; }
+.bank-head-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.bank-file-btn { cursor: pointer; }
+.bank-file-btn:focus-within { box-shadow: var(--focus-ring-halo); }
+
+.bank-message {
+  margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4); border: 1px solid var(--border-subtle); border-inline-start: 3px solid var(--status-positive);
+  border-radius: var(--r2); background: var(--surface-raised); font-size: var(--text-sm); color: var(--content-primary);
+}
+
+.bank-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
+.bank-count { margin-inline-start: var(--space-1); font-weight: 400; color: var(--content-muted); font-variant-numeric: tabular-nums; }
+.bank-periods .finder-period-btn { min-height: 32px; }
+
+/* ── Suggestions and the cash box ── */
+.bank-ready {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4); border: 1px solid var(--gold-line); border-radius: var(--r2); background: var(--gold-bg);
+}
+.bank-ready p { margin: 0; font-size: var(--text-sm); color: var(--content-primary); }
+.bank-cashbox { border-color: var(--border-subtle); background: var(--surface-raised); }
+.bank-cashbox p { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-2); }
+.bank-cashbox strong { font-size: var(--text-lg); font-variant-numeric: tabular-nums; }
+.bank-cashbox-label { flex-basis: 100%; font-size: var(--text-xs); font-weight: 600; color: var(--content-muted); }
+
+/* ── Sections of charges ── */
+.bank-section {
+  border: 1px solid var(--border-subtle); border-radius: var(--r3); background: var(--surface-raised); box-shadow: var(--elev-1); overflow: hidden;
+}
+.bank-section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-3); padding: var(--space-3) var(--space-4); border-block-end: 1px solid var(--border-subtle); }
+.bank-section-head h4 { margin: 0; font-size: var(--text-base); font-weight: 650; color: var(--content-primary); }
+.bank-section-head p { margin: 0; font-size: var(--text-sm); color: var(--content-muted); }
+.bank-rows { list-style: none; margin: 0; padding: 0; }
+.bank-list { margin: 0; }
+.bank-list-empty { padding: var(--space-3) var(--space-4); }
+
+/* One charge: the shop and amount on top, a short note, then the answers. */
+.bank-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--space-2) var(--space-4);
+  padding: var(--space-3) var(--space-4); border-block-start: 1px solid var(--border-subtle);
+}
+.bank-rows > .bank-row:first-child { border-block-start: 0; }
+.bank-line { display: grid; gap: 2px; min-width: 0; }
+.bank-shop { font-size: var(--text-base); font-weight: 600; color: var(--content-primary); overflow-wrap: anywhere; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.bank-meta { font-size: var(--text-sm); color: var(--content-muted); }
+.bank-amount { font-variant-numeric: tabular-nums; font-weight: 650; font-size: var(--text-base); color: var(--content-primary); text-align: end; white-space: nowrap; }
+.bank-note { grid-column: 1 / -1; font-size: var(--text-sm); color: var(--content-secondary); overflow-wrap: anywhere; }
+.bank-note .chip-status { vertical-align: middle; margin-inline-end: var(--space-1); }
+.bank-match { grid-column: 1 / -1; display: grid; gap: 2px; padding: var(--space-2) var(--space-3); border-radius: var(--r2); background: var(--surface-sunken); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.bank-match-receipt { color: var(--content-primary); font-weight: 600; }
+.bank-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.bank-actions-quiet { justify-content: flex-end; }
+
+/* The answers: one joined control, so the row reads as one question. */
+.bank-seg { display: inline-flex; border: 1px solid var(--border-default); border-radius: var(--r2); background: var(--surface-raised); overflow: hidden; }
+.bank-seg-btn {
+  min-height: 36px; padding: 0 var(--space-4); border: 0; border-inline-start: 1px solid var(--border-default);
+  background: none; color: var(--content-primary); font: inherit; font-size: var(--text-sm); font-weight: 600; cursor: pointer; white-space: nowrap;
+  transition: background-color var(--dur-fast) ease;
+}
+.bank-seg-btn:first-child { border-inline-start: 0; }
+.bank-seg-btn:hover { background: var(--surface-sunken); }
+.bank-seg-btn:active { background: var(--surface-inset); }
+.bank-seg-btn:focus-visible { outline: none; box-shadow: inset var(--focus-ring-halo); position: relative; z-index: 1; }
+.bank-seg-btn.is-suggested { background: var(--gold-bg); color: var(--gold-text); }
+.bank-seg-split { color: var(--content-secondary); font-weight: 500; }
+.bank-seg-split[aria-expanded="true"] { background: var(--surface-sunken); color: var(--content-primary); }
+/* The rules and "Banks and files" panels match the charge cards. */
+.bank-check .finder-failures { border: 1px solid var(--border-subtle); border-radius: var(--r3); box-shadow: var(--elev-1); overflow: hidden; }
+.bank-check .finder-failures[open] > summary { border-block-end: 1px solid var(--border-subtle); }
+
+.bank-split { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); padding: var(--space-3); border-radius: var(--r2); background: var(--surface-sunken); }
+.bank-group-list { grid-column: 1 / -1; }
+.bank-group-list > summary { cursor: pointer; min-height: 36px; display: inline-flex; align-items: center; font-size: var(--text-sm); font-weight: 600; color: var(--content-secondary); }
+.bank-group-list > summary:hover { color: var(--content-primary); }
+.bank-group-list > .bank-rows { margin-block-start: var(--space-2); border: 1px solid var(--border-subtle); border-radius: var(--r2); }
+
+.bank-empty { display: grid; gap: var(--space-1); justify-items: center; padding: var(--space-6, 32px) var(--space-4); text-align: center; border: 1px dashed var(--border-default); border-radius: var(--r3); }
+.bank-empty p { margin: 0; max-width: 46ch; }
+.bank-empty-title { font-size: var(--text-md); font-weight: 650; color: var(--content-primary); }
+
+/* ── Banks and files, rules ── */
+.bank-more-body { display: grid; gap: var(--space-3); padding: var(--space-3) var(--space-4) var(--space-4); }
 .bank-sources { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
 .bank-source {
   display: grid; align-content: start; gap: var(--space-2);
-  padding: var(--space-4); border: 1px solid var(--border-default); border-radius: var(--r2); background: var(--surface-sunken);
+  padding: var(--space-4); border: 1px solid var(--border-subtle); border-radius: var(--r2); background: var(--surface-sunken);
 }
 .bank-source h4 { margin: 0; font-size: var(--text-base); font-weight: 600; color: var(--content-primary); }
-.bank-file-btn { justify-self: start; cursor: pointer; }
-.bank-file-btn:focus-within { box-shadow: var(--focus-ring-halo); }
+.bank-source .bank-file-btn { justify-self: start; }
 .bank-plaid-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .bank-banks { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
 .bank-banks li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); font-size: var(--text-sm); color: var(--content-primary); }
 .bank-setup summary { cursor: pointer; font-size: var(--text-sm); font-weight: 600; color: var(--content-primary); min-height: 44px; display: flex; align-items: center; }
 .bank-setup ol { margin: 0 0 var(--space-2); padding-inline-start: var(--space-5); font-size: var(--text-sm); color: var(--content-primary); line-height: 1.6; }
-.bank-message { margin: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--border-default); border-radius: var(--r2); font-size: var(--text-sm); color: var(--content-primary); }
-.bank-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
-.bank-summary { margin: 0; font-size: var(--text-sm); color: var(--content-secondary); }
-.bank-list { margin: 0; }
-.bank-count { margin-inline-start: var(--space-1); font-weight: 400; color: var(--content-secondary); }
-.bank-list-empty { padding: var(--space-3) var(--space-4); }
-.bank-row .bank-line { flex: 1 1 220px; min-width: 0; font-size: var(--text-sm); overflow-wrap: anywhere; }
-.bank-row .bank-amount { font-variant-numeric: tabular-nums; font-weight: 600; font-size: var(--text-sm); color: var(--content-primary); }
-.bank-row .bank-match { flex: 1 1 100%; font-size: var(--text-sm); color: var(--content-primary); padding-inline-start: var(--space-3); overflow-wrap: anywhere; }
-.bank-empty { padding: var(--space-5) var(--space-4); text-align: center; border: 1px dashed var(--border-default); border-radius: var(--r2); }
-.bank-empty p { margin: 0 0 var(--space-1); }
 .bank-foot { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
-/* Round one of the bank feed: three piles, an answer on every charge, rules. */
-.bank-message { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
-.bank-piles { justify-self: start; }
-.bank-piles .bank-count { margin-inline-start: var(--space-1); }
-.bank-ready {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3);
-  padding: var(--space-3) var(--space-4); border: 1px solid var(--border-default); border-radius: var(--r2); background: var(--surface-sunken);
-}
-.bank-ready p { margin: 0; font-size: var(--text-sm); color: var(--content-primary); }
-.bank-row .bank-note { flex: 1 1 100%; order: 3; font-size: var(--text-sm); color: var(--content-secondary); overflow-wrap: anywhere; }
-.bank-row .bank-answers { display: flex; flex-wrap: wrap; gap: var(--space-2); order: 4; }
-.bank-row .bank-answers .btn, .bank-row > .btn { min-height: 44px; }
-.bank-row > [data-bank-back], .bank-row > [data-bank-find] { order: 4; }
-.bank-rule-add { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); padding: var(--space-3) var(--space-4); }
+.bank-rule-add { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); padding: var(--space-3) var(--space-4); border-block-start: 1px solid var(--border-subtle); }
 .bank-rule-field { display: grid; gap: var(--space-1); font-size: var(--text-sm); color: var(--content-secondary); }
-.bank-rule-field input, .bank-rule-field select { min-height: 44px; min-width: 0; }
+.bank-rule-field input, .bank-rule-field select { min-height: 40px; min-width: 0; }
 .bank-rule-field input { width: min(240px, 100%); }
-/* Round two: shop groups, split, cash box. */
-.bank-row .bank-split { flex: 1 1 100%; order: 5; display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); }
-.bank-row .bank-group-list { flex: 1 1 100%; order: 5; }
-.bank-group-list > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-size: var(--text-sm); font-weight: 600; color: var(--content-primary); }
-.bank-group-list > .finder-failures-list { border-inline-start: 2px solid var(--border-default); margin-inline-start: var(--space-1); }
+
+/* ── Phone: every answer a full-width 44px target ── */
 @media (max-width: 480px) {
-  .bank-row .bank-split, .bank-row .bank-split .btn { width: 100%; }
+  .bank-head { padding: var(--space-4); }
+  .bank-head-actions, .bank-head-actions .btn { width: 100%; }
+  .bank-head-actions .btn { min-height: 44px; justify-content: center; text-align: center; }
   .bank-piles { width: 100%; }
-  .bank-row .bank-answers { width: 100%; }
-  .bank-row .bank-answers .btn { flex: 1 1 0; }
-  .bank-rule-field, .bank-rule-field input { width: 100%; }
+  .bank-piles .finder-period-btn { flex: 1 1 0; }
+  .bank-periods { width: 100%; overflow-x: auto; }
+  .bank-seg { display: flex; width: 100%; }
+  .bank-seg-btn { flex: 1 1 0; min-height: 44px; padding: 0 var(--space-2); }
+  .bank-actions .btn { min-height: 44px; }
+  .bank-split, .bank-split .btn, .bank-rule-field, .bank-rule-field input { width: 100%; }
+  .bank-group-list > summary { min-height: 44px; }
 }
+/* A single quiet action (Move back, Undo) sits beside the note, not on a row of its own. */
+.bank-row:has(> .bank-note + .bank-actions-quiet > :only-child) > .bank-note { grid-column: 1; align-self: center; }
+.bank-row > .bank-note + .bank-actions-quiet:has(> :only-child) { grid-column: 2; align-self: center; }
