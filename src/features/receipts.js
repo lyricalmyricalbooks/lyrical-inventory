@@ -233,10 +233,11 @@ function receiptFinderDependencies() {
     // Not while the Tax Centre is still the device's copy from startup.
     ledgerReady: () => !TAX_CENTER._preview,
     saveLedger: async () => { const saved = await saveTaxCenter(); renderTaxCenter(); return saved !== false; },
-    // "Find the receipt" on a bank charge: open the Gmail finder next door with
+    // "Find the receipt" on a bank charge: open the Gmail finder (Email Receipt Import) with
     // the shop and the days around the charge filled in, and search. A receipt
     // filed from there replaces the bank's row (bank-check.js).
     findBankReceipt: async ({ query, from, to }) => {
+      if (typeof window.switchReceiptsSubTab === 'function') window.switchReceiptsSubTab('email-import');
       switchEmailImportTab('gmail');
       const panel = $('email-panel-gmail');
       let input = null;
@@ -3343,22 +3344,19 @@ function switchEmailImportTab(tab) {
   if (panelManual) panelManual.style.display = tab === 'manual' ? 'block' : 'none';
   if (panelDirect) panelDirect.style.display = tab === 'direct' ? 'block' : 'none';
   if (tab === 'direct' && !$('email-direct-chips')?.childElementCount) renderDirectGmailChips();
-  const tabBank = $('email-tab-bank');
-  const panelBank = $('email-panel-bank');
-  tabBank?.setAttribute('aria-selected', String(tab === 'bank'));
-  tabBank?.classList.toggle('active', tab === 'bank');
-  if (panelBank) panelBank.style.display = tab === 'bank' ? 'block' : 'none';
-  if (tab === 'bank' && panelBank) {
-    if ($('email-receipt-scan-btn')) $('email-receipt-scan-btn').hidden = true;
-    // Loaded on first use: most visits to this window never open it.
-    import('./bank-check.js').then(({ mountBankCheck }) => mountBankCheck(panelBank, {
-      ...receiptFinderDependencies(), confirm: confirmDialog,
-    })).catch(error => {
-      console.error('[bank-check] Could not open', error);
-      showToast('Could not open the bank check: ' + error.message, 'err');
-    });
-  }
   _updateEmailExtractButtonLabel();
+}
+
+/** Receipts › Bank check. Loaded on first use: most visits never open it. */
+function openBankCheck() {
+  const host = $('bank-check-host');
+  if (!host) return;
+  import('./bank-check.js').then(({ mountBankCheck }) => mountBankCheck(host, {
+    ...receiptFinderDependencies(), confirm: confirmDialog,
+  })).catch(error => {
+    console.error('[bank-check] Could not open', error);
+    showToast('Could not open the bank check: ' + error.message, 'err');
+  });
 }
 
 // Single source of truth for the quick-preset chips — this used to be
@@ -8998,6 +8996,7 @@ export {
   submitExpense,
   summarizeReceiptProblems,
   switchEmailImportTab,
+  openBankCheck,
   handleEmailImportPrimaryAction,
   toggleAllBatchExpenses,
   toggleAllEmailDrafts,

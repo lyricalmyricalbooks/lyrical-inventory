@@ -49,7 +49,7 @@
 .bank-section-head p { margin: 0; font-size: var(--text-sm); color: var(--content-muted); }
 .bank-rows { list-style: none; margin: 0; padding: 0; }
 .bank-list { margin: 0; }
-.bank-list-empty { padding: var(--space-3) var(--space-4); }
+.bank-list-note { padding: var(--space-3) var(--space-4); }
 
 /* One charge: the shop and amount on top, a short note, then the answers. */
 .bank-row {
@@ -94,7 +94,7 @@
 
 .bank-empty { display: grid; gap: var(--space-1); justify-items: center; padding: var(--space-6, 32px) var(--space-4); text-align: center; border: 1px dashed var(--border-default); border-radius: var(--r3); }
 .bank-empty p { margin: 0; max-width: 46ch; }
-.bank-empty-title { font-size: var(--text-md); font-weight: 650; color: var(--content-primary); }
+.bank-hello-title { font-size: var(--text-md); font-weight: 650; color: var(--content-primary); }
 
 /* ── Banks and files, rules ── */
 .bank-more-body { display: grid; gap: var(--space-3); padding: var(--space-3) var(--space-4) var(--space-4); }

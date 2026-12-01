@@ -144,7 +144,7 @@ function render() {
   if (!data.lines.length) {
     host.innerHTML = `<div class="bank-check">
       <div class="bank-empty">
-        <p class="bank-empty-title">Sort your bank charges</p>
+        <p class="bank-hello-title">Sort your bank charges</p>
         <p class="finder-note">Bring in your bank or card charges and give each one an answer. Business costs go into your expense ledger, and transfers, receipts you already filed and your rules sort themselves.</p>
       </div>
       ${renderMessage()}
@@ -239,7 +239,7 @@ function section(title, hint, rows) {
 }
 
 function emptyPile(title, text) {
-  return `<div class="bank-empty bank-empty-pile"><p class="bank-empty-title">${esc(title)}</p><p class="finder-note">${esc(text)}</p></div>`;
+  return `<div class="bank-empty bank-empty-pile"><p class="bank-hello-title">${esc(title)}</p><p class="finder-note">${esc(text)}</p></div>`;
 }
 
 function renderPlaid(banks) {
@@ -266,7 +266,7 @@ function renderPlaid(banks) {
 function renderList(title, hint, rows, empty, open, count = rows.length) {
   return `<details class="finder-failures bank-list" ${open ? 'open' : ''}>
     <summary><span class="finder-failures-sum">${esc(title)} <span class="bank-count">${count}</span></span>${hint ? `<span class="finder-failures-hint">${esc(hint)}</span>` : ''}</summary>
-    ${rows.length ? `<ul class="bank-rows">${rows.join('')}</ul>` : `<p class="finder-note bank-list-empty">${esc(empty)}</p>`}
+    ${rows.length ? `<ul class="bank-rows">${rows.join('')}</ul>` : `<p class="finder-note bank-list-note">${esc(empty)}</p>`}
   </details>`;
 }
 
@@ -403,7 +403,7 @@ function renderRules() {
     ${rules.length ? `<ul class="bank-rows">${rules.map(rule => `<li class="bank-row">
       <span class="bank-line"><strong class="bank-shop">${esc(rule.match)} → ${esc(ANSWER_WORD[rule.as])}</strong><span class="bank-meta">${rule.auto ? 'Files these charges by itself' : 'Only suggests, you confirm'}</span></span>
       <span class="bank-actions bank-actions-quiet"><button type="button" class="btn sm quiet" data-bank-rule-auto="${esc(rule.id)}">${rule.auto ? 'Only suggest' : 'File by itself'}</button>
-      <button type="button" class="btn sm quiet" data-bank-rule-remove="${esc(rule.id)}">Remove</button></span></li>`).join('')}</ul>` : '<p class="finder-note bank-list-empty">No rules yet. After you answer a charge, the app offers to remember the shop.</p>'}
+      <button type="button" class="btn sm quiet" data-bank-rule-remove="${esc(rule.id)}">Remove</button></span></li>`).join('')}</ul>` : '<p class="finder-note bank-list-note">No rules yet. After you answer a charge, the app offers to remember the shop.</p>'}
     <div class="bank-rule-add">
       <label class="bank-rule-field"><span>Words in the charge</span><input type="text" data-bank-rule-match maxlength="80" placeholder="e.g. Presto" autocomplete="off"></label>
       <label class="bank-rule-field"><span>File as</span><select data-bank-rule-as>${['personal', 'business', 'transfer'].map(as => `<option value="${as}">${ANSWER_WORD[as]}</option>`).join('')}</select></label>

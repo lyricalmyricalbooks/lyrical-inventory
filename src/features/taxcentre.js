@@ -3259,7 +3259,7 @@ function tcSubNavKeydown(e) {
 let activeReceiptsSubTab = 'vault';
 
 function switchReceiptsSubTab(subTabName) {
-  const subTabs = ['vault', 'email-import'];
+  const subTabs = ['vault', 'email-import', 'bank'];
   const leavingEmailImport = activeReceiptsSubTab === 'email-import' && subTabName !== 'email-import';
   activeReceiptsSubTab = subTabs.includes(subTabName) ? subTabName : 'vault';
   subTabs.forEach(tab => {
@@ -3294,10 +3294,11 @@ function switchReceiptsSubTab(subTabName) {
   if (activeReceiptsSubTab === 'email-import' && typeof window.openEmailReceiptImportModal === 'function') {
     window.openEmailReceiptImportModal();
   }
+  if (activeReceiptsSubTab === 'bank' && typeof window.openBankCheck === 'function') window.openBankCheck();
 }
 
 function receiptsSubNavKeydown(e) {
-  const subTabs = ['vault', 'email-import'];
+  const subTabs = ['vault', 'email-import', 'bank'];
   const currentIdx = subTabs.indexOf(activeReceiptsSubTab);
   if (currentIdx === -1) return;
 
