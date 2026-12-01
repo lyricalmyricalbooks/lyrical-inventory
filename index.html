@@ -3308,13 +3308,14 @@
 <div class="tab-panel" id="tab-receipts" style="display:none;">
   <div class="book-context" style="margin-bottom: 2rem;">
     <div class="book-context-dot"></div>
-    <div><div class="book-context-title">Receipts</div><div class="book-context-meta">Vault &amp; Email Import</div></div>
+    <div><div class="book-context-title">Receipts</div><div class="book-context-meta">Vault, email import &amp; bank check</div></div>
   </div>
 
   <!-- Receipts Sub-navigation -->
   <div class="settings-sub-nav receipts-sub-nav" role="tablist" aria-label="Receipts Navigation" onkeydown="receiptsSubNavKeydown(event)">
     <button class="settings-sub-tab active" id="btn-recptab-vault" role="tab" aria-selected="true" aria-controls="recp-sec-vault" tabindex="0" onclick="switchReceiptsSubTab('vault')"><span class="lead-emoji" aria-hidden="true">🗂️ </span>Receipts Vault</button>
     <button class="settings-sub-tab tc-email-import-tab" id="btn-recptab-email-import" role="tab" aria-selected="false" aria-controls="recp-sec-email-import" tabindex="-1" onclick="switchReceiptsSubTab('email-import')"><span class="lead-emoji" aria-hidden="true">📧 </span>Email Receipt Import<span id="email-inbox-badge" class="tc-email-import-badge" style="display:none;"></span></button>
+    <button class="settings-sub-tab" id="btn-recptab-bank" role="tab" aria-selected="false" aria-controls="recp-sec-bank" tabindex="-1" onclick="switchReceiptsSubTab('bank')"><span class="lead-emoji" aria-hidden="true">🏦 </span>Bank check</button>
   </div>
 
   <!-- 1. RECEIPTS VAULT SECTION -->
@@ -3408,6 +3409,11 @@
   </div> <!-- /#recp-sec-vault -->
 
   <!-- 2. EMAIL RECEIPT IMPORT SECTION -->
+  <!-- BANK CHECK SECTION: bank and card charges sorted against the ledger (src/features/bank-check.js). -->
+  <div id="recp-sec-bank" class="tc-section settings-section" role="tabpanel" aria-labelledby="btn-recptab-bank" style="display:none;">
+    <div id="bank-check-host"></div>
+  </div>
+
   <div id="recp-sec-email-import" class="tc-section settings-section" role="tabpanel" aria-labelledby="btn-recptab-email-import" style="display:none;">
     <div class="card tc-integrations-card email-import-workspace" id="m-email-receipt-import-modal">
       <div class="tc-integrations-head">
@@ -3439,14 +3445,7 @@
           <span class="email-tab-head"><span class="tab-icon" aria-hidden="true">✉️</span> Gmail Import <span class="email-no-ai-tag">No AI</span></span>
           <span class="email-tab-sub">Keep the original email as is</span>
         </button>
-        <button type="button" class="modal-tab-btn" id="email-tab-bank" onclick="switchEmailImportTab('bank')" role="tab" aria-selected="false" aria-controls="email-panel-bank">
-          <span class="email-tab-head"><span class="tab-icon" aria-hidden="true">🏦</span> Bank check</span>
-          <span class="email-tab-sub">Charges with no receipt</span>
-        </button>
       </div>
-
-      <!-- Bank check: statement lines and connected banks matched to filed receipts (src/features/bank-check.js). -->
-      <div id="email-panel-bank" role="tabpanel" aria-labelledby="email-tab-bank" style="display:none;"></div>
 
       <div id="email-panel-review" role="tabpanel" aria-labelledby="email-tab-review" style="display:none;">
         <p class="email-panel-intro">Review each found receipt and its source before filing. Discard receipts that do not belong in your records.</p>

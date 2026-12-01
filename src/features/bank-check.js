@@ -12,7 +12,7 @@
 
 import { escapeHtml as esc } from '../lib/html.js';
 import { parseStatement, mergeLines, bankSourceName, shopWords, BANK_LOCAL_KEY } from '../lib/bank-match.js';
-import { sortCharges, chargesToFile, describeSort, addBankRule, changeBankRule, cleanBankRules, answerOf, recipientLabel, etransferRecipient, mergeBankData, groupReview, receiptsForFiled, HAND_ANSWERS } from '../lib/bank-sort.js';
+import { sortCharges, chargesToFile, addBankRule, changeBankRule, cleanBankRules, answerOf, recipientLabel, etransferRecipient, mergeBankData, groupReview, receiptsForFiled, HAND_ANSWERS } from '../lib/bank-sort.js';
 import { plaidCall, syncBank, openPlaidLink } from '../lib/bank-link-client.js';
 import '../styles/bank-check.css';
 
@@ -131,63 +131,115 @@ function sorted() {
   return sortCharges({ lines: data.lines, expenses: deps.expenses(), links: data.links, answers: data.answers, who: data.who, rules: data.rules, category: categoryFor, ...range() });
 }
 
+/** Totals by currency, "$42.58" or "$42.58 + US$10.00". */
+function totalOf(lines) {
+  const sums = {};
+  for (const line of lines) sums[line.currency || 'CAD'] = (sums[line.currency || 'CAD'] || 0) + Math.round(line.amount * 100);
+  return Object.entries(sums).map(([currency, sum]) => money(sum / 100, currency)).join(' + ');
+}
+
 function render() {
   if (!host) return;
+  const banks = plaid?.items || [];
+  if (!data.lines.length) {
+    host.innerHTML = `<div class="bank-check">
+      <div class="bank-empty">
+        <p class="bank-hello-title">Sort your bank charges</p>
+        <p class="finder-note">Bring in your bank or card charges and give each one an answer. Business costs go into your expense ledger, and transfers, receipts you already filed and your rules sort themselves.</p>
+      </div>
+      ${renderMessage()}
+      ${renderSources(banks)}
+    </div>`;
+    return;
+  }
   const result = sorted();
   const counts = { review: result.review.length + result.confirm.length, done: result.done.length, aside: result.aside.length };
-  const banks = plaid?.items || [];
+  const total = counts.review + counts.done + counts.aside;
+  const sortedCount = counts.done + counts.aside;
+  const pct = total ? Math.round((sortedCount / total) * 100) : 100;
   host.innerHTML = `
     <div class="bank-check">
-      <p class="email-panel-intro">Bring in your bank or card charges and give each one an answer: a business cost, a transfer between your own accounts, or personal. Business charges go into your expense ledger. Charges that match a receipt you filed are done by themselves, and so are transfers and anything your rules cover.</p>
-      <div class="bank-sources">
-        <section class="bank-source" aria-labelledby="bank-file-title">
-          <h4 id="bank-file-title">Statement file</h4>
-          <p class="finder-note">On your bank’s website, download your account or card activity as a CSV file, then add it here. Works with any bank.</p>
-          <label class="btn gold bank-file-btn"><input type="file" accept=".csv,text/csv,text/plain" data-bank-file hidden ${busy ? 'disabled' : ''}>Add a statement file</label>
-        </section>
-        <section class="bank-source" aria-labelledby="bank-plaid-title">
-          <h4 id="bank-plaid-title">Connected banks</h4>
-          ${renderPlaid(banks)}
-        </section>
-      </div>
-      ${message || offer ? `<div class="bank-message" role="status"><span>${esc(message)}</span>${offer ? ` <button type="button" class="btn sm" data-bank-rule>Always file “${esc(offer.match)}” as ${esc(ANSWER_WORD[offer.as].toLowerCase())}</button>` : ''}</div>` : '<p class="sr-only" role="status"></p>'}
-      ${data.lines.length ? `
+      <section class="bank-head" aria-label="Bank charges">
+        <div class="bank-progress">
+          <p class="bank-progress-title">${counts.review ? `${counts.review} charge${counts.review === 1 ? '' : 's'} need${counts.review === 1 ? 's' : ''} an answer` : 'Every charge has an answer'}</p>
+          <div class="bank-bar" role="progressbar" aria-label="Charges sorted" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${sortedCount}"><span style="width:${pct}%"></span></div>
+          <p class="bank-progress-sub">${sortedCount} of ${total} sorted in these dates</p>
+        </div>
+        <div class="bank-head-actions">
+          ${banks.length ? `<button type="button" class="btn gold" data-bank-sync ${busy ? 'disabled' : ''}>${busy === 'sync' ? 'Getting charges…' : 'Get new charges'}</button>` : ''}
+          <label class="btn ${banks.length ? 'quiet' : 'gold'} bank-file-btn"><input type="file" accept=".csv,text/csv,text/plain" data-bank-file hidden ${busy ? 'disabled' : ''}>Add a statement file</label>
+        </div>
+      </section>
+      ${renderMessage()}
       <div class="bank-toolbar">
-        <div class="finder-period" role="group" aria-label="Which dates to show">
+        <div class="finder-period bank-piles" role="group" aria-label="Which charges to show">
+          ${PILES.map(([value, label]) => `<button type="button" class="finder-period-btn" data-bank-pile="${value}" aria-pressed="${pile === value}">${label} <span class="bank-count">${counts[value]}</span></button>`).join('')}
+        </div>
+        <div class="finder-period bank-periods" role="group" aria-label="Which dates to show">
           ${PERIODS.map(([value, label]) => `<button type="button" class="finder-period-btn" data-bank-period="${value}" aria-pressed="${period === value}">${label}</button>`).join('')}
         </div>
-        <p class="bank-summary">${esc(describeSort(result))}</p>
-      </div>
-      <div class="finder-period bank-piles" role="group" aria-label="Which charges to show">
-        ${PILES.map(([value, label]) => `<button type="button" class="finder-period-btn" data-bank-pile="${value}" aria-pressed="${pile === value}">${label} <span class="bank-count">${counts[value]}</span></button>`).join('')}
       </div>
       ${pile === 'review' ? renderReview(result) : pile === 'done' ? renderDone(result) : renderAside(result)}
       ${renderRules()}
-      <p class="bank-foot"><button type="button" class="btn sm" data-bank-clear ${busy ? 'disabled' : ''}>Remove statement lines</button> <span class="finder-note">${data.lines.length} line${data.lines.length === 1 ? '' : 's'} kept. Connected banks stay connected. Charges still pending at the bank arrive once they post.</span></p>`
-    : '<div class="bank-empty"><p><strong>No charges yet.</strong></p><p class="finder-note">Add a statement file or connect a bank to start.</p></div>'}
+      <details class="finder-failures bank-list bank-more">
+        <summary><span class="finder-failures-sum">Banks and statement files</span><span class="finder-failures-hint">${banks.length ? `${banks.length} bank${banks.length === 1 ? '' : 's'} connected` : 'Connect a bank so charges come in by themselves'} · ${data.lines.length} line${data.lines.length === 1 ? '' : 's'} kept</span></summary>
+        <div class="bank-more-body">
+          ${renderSources(banks)}
+          <p class="bank-foot"><button type="button" class="btn sm quiet" data-bank-clear ${busy ? 'disabled' : ''}>Remove statement lines</button> <span class="finder-note">Connected banks stay connected. Charges still pending at the bank arrive once they post.</span></p>
+        </div>
+      </details>
     </div>`;
+}
+
+function renderMessage() {
+  if (!message && !offer) return '<p class="sr-only" role="status"></p>';
+  return `<div class="bank-message" role="status"><span>${esc(message)}</span>${offer ? `<button type="button" class="btn sm" data-bank-rule>Always file “${esc(offer.match)}” as ${esc(ANSWER_WORD[offer.as].toLowerCase())}</button>` : ''}</div>`;
+}
+
+function renderSources(banks) {
+  return `<div class="bank-sources">
+    <section class="bank-source" aria-labelledby="bank-plaid-title">
+      <h4 id="bank-plaid-title">Connected banks</h4>
+      ${renderPlaid(banks)}
+    </section>
+    <section class="bank-source" aria-labelledby="bank-file-title">
+      <h4 id="bank-file-title">Statement file</h4>
+      <p class="finder-note">Download your account or card activity as a CSV file from your bank’s website. Works with any bank.</p>
+      ${data.lines.length ? '' : `<label class="btn gold bank-file-btn"><input type="file" accept=".csv,text/csv,text/plain" data-bank-file hidden ${busy ? 'disabled' : ''}>Add a statement file</label>`}
+    </section>
+  </div>`;
 }
 
 function renderReview({ review, confirm }) {
   const suggested = review.filter(item => item.suggest).length;
-  return `${suggested ? `<div class="bank-ready"><p>${suggested} charge${suggested === 1 ? ' has' : 's have'} a suggested answer from your rules or past filing.</p>
+  if (!review.length && !confirm.length) return emptyPile('All caught up', 'Every charge in these dates has an answer. New charges show up here.');
+  return `${suggested ? `<div class="bank-ready"><p><strong>${suggested} suggested answer${suggested === 1 ? '' : 's'}</strong> from your rules and past filing.</p>
       <button type="button" class="btn sm gold" data-bank-accept-all>Accept ${suggested === 1 ? 'it' : `all ${suggested}`}</button></div>` : ''}
-    ${confirm.length ? renderList('Receipts to confirm', 'The shop and the day agree but the amount differs, usually a purchase in another currency.', confirm.map(m => matchRow(m, true)), '', true) : ''}
-    ${renderList('Needs an answer', 'Is it a business cost, a transfer between your own accounts, or personal? Business charges go straight into your expense ledger, and you can add the receipt there later. Several charges from one shop are gathered, so one answer covers them all.', groupReview(review).map(group => (group.items.length > 1 ? groupRow(group) : reviewRow(group.items[0]))), 'Nothing to review in these dates. Every charge has an answer.', true)}`;
+    ${confirm.length ? section('Is this the receipt?', 'Same shop and day, different amount.', confirm.map(m => matchRow(m, true))) : ''}
+    ${review.length ? section('Needs an answer', 'Business charges go into your expense ledger.', groupReview(review).map(group => (group.items.length > 1 ? groupRow(group) : reviewRow(group.items[0])))) : ''}`;
 }
 
 function renderDone({ done, unmatched }) {
-  return `${renderList('Done', 'Matched to a receipt you filed, or filed in your expense ledger as a business cost.', done.map(doneRow), 'Nothing done in these dates yet.', true)}
-    ${unmatched.length ? renderList('Receipts with no charge', 'Filed receipts in these dates that no charge paid: cash, another card, or a statement that is not here yet.', unmatched.slice(0, 50).map(unmatchedRow), '', false, unmatched.length) : ''}`;
+  return `${done.length ? section('Done', 'Matched to a receipt, or filed as a business cost.', done.map(doneRow)) : emptyPile('Nothing done yet', 'Charges you answer as business, and charges that match a receipt, land here.')}
+    ${unmatched.length ? renderList('Receipts with no charge', 'Paid in cash, with another card, or the statement is not here yet.', unmatched.slice(0, 50).map(unmatchedRow), '', false, unmatched.length) : ''}`;
 }
 
 function renderAside({ aside }) {
+  if (!aside.length) return emptyPile('Nothing set aside', 'Transfers between your accounts, personal charges and business cash land here.');
   const cash = aside.filter(item => item.as === 'cash');
-  const byCurrency = {};
-  for (const item of cash) byCurrency[item.line.currency || 'CAD'] = (byCurrency[item.line.currency || 'CAD'] || 0) + Math.round(item.line.amount * 100);
-  const box = Object.entries(byCurrency).map(([currency, total]) => money(total / 100, currency)).join(' + ');
-  return `${cash.length ? `<div class="bank-ready bank-cashbox" role="note"><p><strong>Business cash: ${esc(box)}</strong> taken out in these dates (${cash.length} withdrawal${cash.length === 1 ? '' : 's'}). It is not an expense by itself: file a receipt for what you buy with it, and count what is left in the cash box.</p></div>` : ''}
-    ${renderList('Set aside', 'Transfers between your own accounts, personal charges and cash taken out for the business. They never need a receipt. Use Move back if one is wrong.', aside.map(asideRow), 'Nothing set aside in these dates.', true)}`;
+  return `${cash.length ? `<div class="bank-ready bank-cashbox" role="note"><p><span class="bank-cashbox-label">Cash box</span><strong>${esc(totalOf(cash.map(item => item.line)))}</strong> taken out for the business in these dates. Keep the receipts for what you buy with it.</p></div>` : ''}
+    ${section('Set aside', 'These never need a receipt.', aside.map(asideRow))}`;
+}
+
+function section(title, hint, rows) {
+  return `<section class="bank-section">
+    <header class="bank-section-head"><h4>${esc(title)} <span class="bank-count">${rows.length}</span></h4>${hint ? `<p>${esc(hint)}</p>` : ''}</header>
+    <ul class="bank-rows">${rows.join('')}</ul>
+  </section>`;
+}
+
+function emptyPile(title, text) {
+  return `<div class="bank-empty bank-empty-pile"><p class="bank-hello-title">${esc(title)}</p><p class="finder-note">${esc(text)}</p></div>`;
 }
 
 function renderPlaid(banks) {
@@ -203,10 +255,10 @@ function renderPlaid(banks) {
         <p class="finder-note">The keys stay in your script, never in the app. Your Sheet script must be the newest version.</p></details>`;
   }
   return `${banks.length ? `<ul class="bank-banks">${banks.map(item => `<li><span><strong>${esc(item.institution || 'Your bank')}</strong>${item.added ? `<br><span class="finder-note">Connected ${esc(shortDay(item.added))}</span>` : ''}</span>
-      <button type="button" class="btn sm" data-bank-disconnect="${esc(item.itemId)}" ${busy ? 'disabled' : ''}>Disconnect</button></li>`).join('')}</ul>` : '<p class="finder-note">No bank connected yet.</p>'}
+      <button type="button" class="btn sm quiet" data-bank-disconnect="${esc(item.itemId)}" ${busy ? 'disabled' : ''}>Disconnect</button></li>`).join('')}</ul>` : '<p class="finder-note">No bank connected yet.</p>'}
     <div class="bank-plaid-actions">
       <button type="button" class="btn ${banks.length ? '' : 'gold'}" data-bank-connect ${busy || banks.length >= 10 ? 'disabled' : ''}>Connect a bank</button>
-      ${banks.length ? `<button type="button" class="btn gold" data-bank-sync ${busy ? 'disabled' : ''}>${busy === 'sync' ? 'Getting charges…' : 'Get new charges'}</button>` : ''}
+      ${banks.length && !data.lines.length ? `<button type="button" class="btn gold" data-bank-sync ${busy ? 'disabled' : ''}>${busy === 'sync' ? 'Getting charges…' : 'Get new charges'}</button>` : ''}
     </div>
     ${plaid.env === 'sandbox' ? '<p class="finder-note">Test mode: these are Plaid’s sample banks, not real ones.</p>' : ''}`;
 }
@@ -214,13 +266,16 @@ function renderPlaid(banks) {
 function renderList(title, hint, rows, empty, open, count = rows.length) {
   return `<details class="finder-failures bank-list" ${open ? 'open' : ''}>
     <summary><span class="finder-failures-sum">${esc(title)} <span class="bank-count">${count}</span></span>${hint ? `<span class="finder-failures-hint">${esc(hint)}</span>` : ''}</summary>
-    ${rows.length ? `<ul class="finder-failures-list">${rows.join('')}</ul>` : `<p class="finder-note bank-list-empty">${esc(empty)}</p>`}
+    ${rows.length ? `<ul class="bank-rows">${rows.join('')}</ul>` : `<p class="finder-note bank-list-note">${esc(empty)}</p>`}
   </details>`;
 }
 
-function lineText(line) {
-  const where = line.account || (line.source.startsWith('bank:') ? line.source.slice(5) : 'Statement file');
-  return `<span class="bank-line"><strong>${esc(line.description || 'Charge')}</strong><br><span class="finder-setaside-why">${esc(shortDay(line.date))} · ${esc(where)}</span></span>
+function where(line) {
+  return line.account || (line.source.startsWith('bank:') ? line.source.slice(5) : 'Statement file');
+}
+
+function lineText(line, meta = '') {
+  return `<span class="bank-line"><strong class="bank-shop">${esc(line.description || 'Charge')}</strong><span class="bank-meta">${meta || `${esc(shortDay(line.date))} · ${esc(where(line))}`}</span></span>
     <span class="bank-amount">${esc(money(line.amount, line.currency))}</span>`;
 }
 
@@ -228,9 +283,11 @@ function lineText(line) {
 const choicesFor = cash => (cash ? ['cash', 'personal'] : ['business', 'personal', 'transfer']);
 
 function answerButtons(line, pick = '', cash = false) {
-  return `<span class="bank-answers" role="group" aria-label="What is ${esc(line.description || 'this charge')}?">
-    ${choicesFor(cash).map(as => `<button type="button" class="btn sm${pick === as ? ' gold' : ''}" data-bank-answer="${as}" data-line="${esc(line.id)}">${ANSWER_WORD[as]}</button>`).join('')}
-    ${cash ? '' : `<button type="button" class="btn sm" data-bank-split="${esc(line.id)}" aria-expanded="${splitOpen === line.id}">Split</button>`}
+  return `<span class="bank-actions">
+    <span class="bank-answers bank-seg" role="group" aria-label="What is ${esc(line.description || 'this charge')}?">
+      ${choicesFor(cash).map(as => `<button type="button" class="bank-seg-btn${pick === as ? ' is-suggested' : ''}" data-bank-answer="${as}" data-line="${esc(line.id)}">${ANSWER_WORD[as]}</button>`).join('')}
+      ${cash ? '' : `<button type="button" class="bank-seg-btn bank-seg-split" data-bank-split="${esc(line.id)}" aria-expanded="${splitOpen === line.id}">Split…</button>`}
+    </span>
   </span>`;
 }
 
@@ -240,7 +297,7 @@ function splitForm(line) {
     <label class="bank-rule-field"><span>Business part of ${esc(money(line.amount, line.currency))}</span>
       <input type="number" inputmode="decimal" step="0.01" min="0.01" max="${esc((line.amount - 0.01).toFixed(2))}" data-bank-split-amount="${esc(line.id)}" placeholder="e.g. ${esc((line.amount / 2).toFixed(2))}"></label>
     <button type="button" class="btn sm gold" data-bank-split-save="${esc(line.id)}">File the business part</button>
-    <button type="button" class="btn sm" data-bank-split-cancel>Cancel</button>
+    <button type="button" class="btn sm quiet" data-bank-split-cancel>Cancel</button>
   </span>`;
 }
 
@@ -248,31 +305,31 @@ function groupRow(group) {
   const { items, label, key } = group;
   const first = items[0];
   const cash = items.every(item => item.cash);
-  const totals = {};
-  for (const item of items) totals[item.line.currency || 'CAD'] = (totals[item.line.currency || 'CAD'] || 0) + Math.round(item.line.amount * 100);
-  const total = Object.entries(totals).map(([currency, sum]) => money(sum / 100, currency)).join(' + ');
   const picks = new Set(items.map(item => item.suggest?.as || ''));
   const pick = picks.size === 1 ? [...picks][0] : '';
-  const note = first.recipient ? `E-transfers to ${recipientLabel(first.recipient)}. Your answer is remembered for the next ones.` : 'One answer files them all. Open the list to answer one by one.';
-  return `<li class="finder-failure bank-row bank-group">
-    <span class="bank-line"><strong>${esc(label || 'Charges')}</strong><br><span class="finder-setaside-why">${items.length} charges · ${esc(shortDay(items[items.length - 1].line.date))} to ${esc(shortDay(first.line.date))}</span></span>
-    <span class="bank-amount">${esc(total)}</span>
-    <span class="bank-note">${esc(note)}</span>
-    <span class="bank-answers" role="group" aria-label="What are the ${items.length} charges from ${esc(label || 'this shop')}?">
-      ${choicesFor(cash).map(as => `<button type="button" class="btn sm${pick === as ? ' gold' : ''}" data-bank-group-answer="${as}" data-group="${esc(key)}">${ANSWER_WORD[as]} · all ${items.length}</button>`).join('')}
+  const meta = `${esc(shortDay(items[items.length - 1].line.date))} – ${esc(shortDay(first.line.date))} · one answer files all ${items.length}`;
+  return `<li class="bank-row bank-group">
+    <span class="bank-line"><strong class="bank-shop">${esc(label || 'Charges')} <span class="chip-status gray sm">${items.length} charges</span></strong><span class="bank-meta">${meta}</span></span>
+    <span class="bank-amount">${esc(totalOf(items.map(item => item.line)))}</span>
+    ${first.recipient ? `<span class="bank-note">E-transfers to ${esc(recipientLabel(first.recipient))}. Your answer is remembered for the next ones.</span>` : ''}
+    <span class="bank-actions">
+      <span class="bank-answers bank-seg" role="group" aria-label="What are the ${items.length} charges from ${esc(label || 'this shop')}?">
+        ${choicesFor(cash).map(as => `<button type="button" class="bank-seg-btn${pick === as ? ' is-suggested' : ''}" data-bank-group-answer="${as}" data-group="${esc(key)}">${ANSWER_WORD[as]}</button>`).join('')}
+      </span>
     </span>
-    <details class="bank-group-list"><summary>Answer one by one</summary><ul class="finder-failures-list">${items.map(reviewRow).join('')}</ul></details>
+    <details class="bank-group-list"><summary>Answer one by one</summary><ul class="bank-rows">${items.map(reviewRow).join('')}</ul></details>
   </li>`;
 }
 
 function reviewRow({ line, suggest, recipient, cash }) {
   let note = '';
-  if (cash) note = 'Cash taken out. For the business (fair change, small purchases) or personal? Business cash is counted in your cash box, not filed as an expense: what you buy with it gets its own receipt.';
-  if (suggest?.by === 'rule') note = `Suggested: ${ANSWER_WORD[suggest.as]} (your rule for “${suggest.rule.match}”)`;
-  else if (suggest?.by === 'sorting') note = `Suggested: Business, ${suggest.category}`;
-  if (recipient) note = [`Who is ${recipientLabel(recipient)}? Your answer is remembered for the next e-transfers to them.`, note].filter(Boolean).join(' ');
-  return `<li class="finder-failure bank-row">${lineText(line)}
-    ${note ? `<span class="bank-note">${esc(note)}</span>` : ''}
+  if (cash) note = 'Cash withdrawal. Business cash goes in your cash box, not your expenses.';
+  else if (recipient) note = `E-transfer to ${recipientLabel(recipient)}. Your answer is remembered for the next ones.`;
+  let chip = '';
+  if (suggest?.by === 'rule') chip = `Suggested: ${ANSWER_WORD[suggest.as]} · your rule`;
+  else if (suggest?.by === 'sorting') chip = `Suggested: Business · ${suggest.category}`;
+  return `<li class="bank-row">${lineText(line)}
+    ${note || chip ? `<span class="bank-note">${chip ? `<span class="chip-status gold sm">${esc(chip)}</span> ` : ''}${esc(note)}</span>` : ''}
     ${answerButtons(line, suggest?.as || '', cash)}${splitForm(line)}</li>`;
 }
 
@@ -282,25 +339,35 @@ function ledgerText({ expense, filed, category }) {
   return 'goes into your expense ledger once the Tax Centre has loaded';
 }
 
-function whyText(item) {
+/** A short status chip and the reason under it, for Done and Set aside. */
+function statusOf(item) {
   const { as, by, rule, recipient } = item;
-  const word = ANSWER_WORD[as] || '';
+  const reason = by === 'recipient' ? `You said e-transfers to ${recipientLabel(recipient)} are ${(ANSWER_WORD[as] || '').toLowerCase()}`
+    : by === 'rule' ? `Your rule for “${rule.match}”`
+      : by === 'pair' ? 'The money arrived in another of your accounts'
+        : by === 'bank' ? 'Your bank calls it a transfer or card payment'
+          : as === 'none' ? 'Your earlier choice' : 'Your answer';
   if (as === 'business') {
-    const who = by === 'recipient' ? `you said e-transfers to ${recipientLabel(recipient)} are business` : by === 'rule' ? `your rule for “${rule.match}”` : 'your answer';
-    if (item.split) return `Business part ${money(item.amount, item.line.currency)} of ${money(item.line.amount, item.line.currency)}, ${ledgerText(item)} · the rest is personal`;
-    return `Business, ${ledgerText(item)} · ${who}`;
+    const tone = item.expense ? 'emerald' : item.filed ? 'gray' : 'amber';
+    const label = item.expense ? `✓ In ledger · ${item.expense.cat || item.category || 'Other'}` : item.filed ? 'Taken out of the ledger' : '● Filing…';
+    // The chip says where it is; the sentence says why, or what is still to come.
+    const text = item.split ? `${money(item.amount, item.line.currency)} of ${money(item.line.amount, item.line.currency)} is business, the rest personal.`
+      : item.expense ? `${reason}.` : `Business, ${ledgerText(item)}.`;
+    return { tone, label: item.split && item.expense ? `✓ ${money(item.amount, item.line.currency)} in ledger` : label, text };
   }
-  if (as === 'cash') return 'Business cash · counted in your cash box';
-  if (by === 'recipient') return `${word} · you said e-transfers to ${recipientLabel(recipient)} are ${word.toLowerCase()}`;
-  if (by === 'rule') return `${word} · your rule for “${rule.match}”`;
-  if (by === 'pair') return 'Transfer · the money arrived in another of your accounts';
-  if (by === 'bank') return 'Transfer · your bank calls it a transfer or card payment';
-  if (as === 'none') return 'Not needed · your earlier choice';
-  return `${word} · your answer`;
+  if (as === 'cash') return { tone: 'gold', label: 'Business cash', text: 'Counted in your cash box.' };
+  return { tone: 'gray', label: ANSWER_WORD[as] || 'Set aside', text: `${reason}.` };
 }
 
 function backButton(line) {
-  return `<button type="button" class="btn sm" data-bank-back="${esc(line.id)}">Move back</button>`;
+  return `<button type="button" class="btn sm quiet" data-bank-back="${esc(line.id)}">Move back</button>`;
+}
+
+function statusRow(item, extra = '') {
+  const status = statusOf(item);
+  return `<li class="bank-row">${lineText(item.line)}
+    <span class="bank-note"><span class="chip-status ${status.tone} sm">${esc(status.label)}</span> ${esc(status.text)}</span>
+    <span class="bank-actions bank-actions-quiet">${extra}${backButton(item.line)}</span></li>`;
 }
 
 function doneRow(item) {
@@ -308,36 +375,35 @@ function doneRow(item) {
   // Only rows this screen made: a receipt found for one takes its place.
   const find = deps.findBankReceipt && !item.split && item.expense?.bankLine === item.line.id
     ? `<button type="button" class="btn sm" data-bank-find="${esc(item.line.id)}">Find the receipt</button>` : '';
-  return `<li class="finder-failure bank-row">${lineText(item.line)}<span class="bank-note">${esc(whyText(item))}</span>${find}${backButton(item.line)}</li>`;
+  return statusRow(item, find);
 }
 
-function asideRow(item) {
-  return `<li class="finder-failure bank-row">${lineText(item.line)}<span class="bank-note">${esc(whyText(item))}</span>${backButton(item.line)}</li>`;
-}
+function asideRow(item) { return statusRow(item); }
 
 function matchRow({ line, expense, why, subscription }, ask) {
-  if (subscription) why = `${why}. If it is, the bank charge is not filed a second time.`;
+  const short = subscription ? 'Your subscription in the ledger, at a slightly different amount. If it is, the charge is not filed twice.' : why;
   const receipt = `${expense.vendor || expense.desc || 'Receipt'} · ${money(Number(expense.amount), expense.currency)} · ${shortDay(expense.date)}`;
-  return `<li class="finder-failure bank-row">${lineText(line)}
-    <span class="bank-match"><span aria-hidden="true">↳</span> ${esc(receipt)}<br><span class="finder-setaside-why">${esc(why)}</span></span>
-    ${ask ? `<button type="button" class="btn sm gold" data-bank-confirm="${esc(line.id)}" data-expense="${esc(expense.id)}">That’s it</button>
-      <button type="button" class="btn sm" data-bank-reject="${esc(line.id)}">Not this one</button>`
-    : (data.links[line.id] && data.links[line.id] !== 'nomatch' ? `<button type="button" class="btn sm" data-bank-undo="${esc(line.id)}">Undo</button>` : '')}</li>`;
+  const undo = data.links[line.id] && data.links[line.id] !== 'nomatch';
+  return `<li class="bank-row">${lineText(line)}
+    <span class="bank-match"><span class="bank-match-receipt">${ask ? '' : '<span class="chip-status emerald sm">✓ Receipt</span> '}${esc(receipt)}</span><span class="bank-meta">${esc(short)}</span></span>
+    ${ask ? `<span class="bank-actions"><button type="button" class="btn sm gold" data-bank-confirm="${esc(line.id)}" data-expense="${esc(expense.id)}">That’s it</button>
+      <button type="button" class="btn sm quiet" data-bank-reject="${esc(line.id)}">Not this one</button></span>`
+    : (undo ? `<span class="bank-actions bank-actions-quiet"><button type="button" class="btn sm quiet" data-bank-undo="${esc(line.id)}">Undo</button></span>` : '')}</li>`;
 }
 
 function unmatchedRow(expense) {
-  return `<li class="finder-failure bank-row"><span class="bank-line"><strong>${esc(expense.vendor || expense.desc || 'Receipt')}</strong><br><span class="finder-setaside-why">${esc(shortDay(expense.date))}</span></span>
+  return `<li class="bank-row"><span class="bank-line"><strong class="bank-shop">${esc(expense.vendor || expense.desc || 'Receipt')}</strong><span class="bank-meta">${esc(shortDay(expense.date))}</span></span>
     <span class="bank-amount">${esc(money(Number(expense.amount), expense.currency))}</span></li>`;
 }
 
 function renderRules() {
   const rules = cleanBankRules(data.rules);
   return `<details class="finder-failures bank-list bank-rules" ${rulesOpen ? 'open' : ''}>
-    <summary><span class="finder-failures-sum">Your bank rules <span class="bank-count">${rules.length}</span></span><span class="finder-failures-hint">Words in a charge’s name and how to file it. Your own answer on a charge always wins.</span></summary>
-    ${rules.length ? `<ul class="finder-failures-list">${rules.map(rule => `<li class="finder-failure bank-row">
-      <span class="bank-line"><strong>${esc(rule.match)}</strong> → ${esc(ANSWER_WORD[rule.as])}<br><span class="finder-setaside-why">${rule.auto ? 'Files these charges by itself' : 'Only suggests, you confirm'}</span></span>
-      <button type="button" class="btn sm" data-bank-rule-auto="${esc(rule.id)}">${rule.auto ? 'Only suggest' : 'File by itself'}</button>
-      <button type="button" class="btn sm" data-bank-rule-remove="${esc(rule.id)}">Remove</button></li>`).join('')}</ul>` : '<p class="finder-note bank-list-empty">No rules yet. After you answer a charge, the app offers to remember the shop.</p>'}
+    <summary><span class="finder-failures-sum">Your bank rules <span class="bank-count">${rules.length}</span></span><span class="finder-failures-hint">Words in a charge and how to file it. Your own answer always wins.</span></summary>
+    ${rules.length ? `<ul class="bank-rows">${rules.map(rule => `<li class="bank-row">
+      <span class="bank-line"><strong class="bank-shop">${esc(rule.match)} → ${esc(ANSWER_WORD[rule.as])}</strong><span class="bank-meta">${rule.auto ? 'Files these charges by itself' : 'Only suggests, you confirm'}</span></span>
+      <span class="bank-actions bank-actions-quiet"><button type="button" class="btn sm quiet" data-bank-rule-auto="${esc(rule.id)}">${rule.auto ? 'Only suggest' : 'File by itself'}</button>
+      <button type="button" class="btn sm quiet" data-bank-rule-remove="${esc(rule.id)}">Remove</button></span></li>`).join('')}</ul>` : '<p class="finder-note bank-list-note">No rules yet. After you answer a charge, the app offers to remember the shop.</p>'}
     <div class="bank-rule-add">
       <label class="bank-rule-field"><span>Words in the charge</span><input type="text" data-bank-rule-match maxlength="80" placeholder="e.g. Presto" autocomplete="off"></label>
       <label class="bank-rule-field"><span>File as</span><select data-bank-rule-as>${['personal', 'business', 'transfer'].map(as => `<option value="${as}">${ANSWER_WORD[as]}</option>`).join('')}</select></label>

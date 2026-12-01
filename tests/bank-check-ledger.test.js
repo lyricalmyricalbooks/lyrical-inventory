@@ -63,7 +63,7 @@ describe('bank charges answered Business go into the expense ledger', () => {
     expect(host.querySelector('.bank-message').textContent).toContain('1 charge filed in your expense ledger');
 
     host.querySelector('[data-bank-pile="done"]').click();
-    expect(host.textContent).toContain('in your expense ledger under Software');
+    expect(host.textContent).toContain('In ledger · Software');
     host.querySelector('[data-bank-back="adobe"]').click();
     await settle(); await settle();
     expect(ledger).toEqual([]);
@@ -113,7 +113,7 @@ describe('bank charges answered Business go into the expense ledger', () => {
     host.querySelector('[data-bank-answer="cash"][data-line="atm"]').click();
     await settle(); await settle();
     host.querySelector('[data-bank-pile="aside"]').click();
-    expect(host.textContent).toContain('Business cash: $60.00');
+    expect(host.querySelector('.bank-cashbox').textContent).toContain('$60.00');
     expect(ledger).toHaveLength(1);
   });
 
