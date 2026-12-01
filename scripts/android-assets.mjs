@@ -24,6 +24,7 @@
 // graphic also needs a local Chromium and network access to Google Fonts.
 import sharp from 'sharp';
 import { chromium } from 'playwright-core';
+import { chromeLaunchOptions } from './chrome-path.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -54,10 +55,6 @@ await iconOnInk(512, 0.56, path.join(ROOT, 'public/maskable-icon-512x512.png'));
 // only needs to clear those corners, not a full circle.
 await iconOnInk(512, 0.74, path.join(ROOT, 'public/android-icon-512x512.png'));
 
-const chromePath = process.env.CHROME_PATH
-  || ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium/chrome-linux/chrome']
-    .find(p => fs.existsSync(p));
-if (!chromePath) throw new Error('android-assets: no Chromium found; set CHROME_PATH');
 
 const logoData = `data:image/png;base64,${fs.readFileSync(LOGO).toString('base64')}`;
 // Riso Press: ink ground, cream type, one flare-red block with a hard offset.
@@ -77,7 +74,7 @@ const html = `<!doctype html><html><head><meta charset="utf-8">
   <div class="tag">Stock, sales and shipping, even offline</div></div>
 </div></body></html>`;
 
-const browser = await chromium.launch({ executablePath: chromePath });
+const browser = await chromium.launch(chromeLaunchOptions());
 try {
   const page = await browser.newPage({ viewport: { width: 1024, height: 500 } });
   await page.setContent(html, { waitUntil: 'networkidle' });

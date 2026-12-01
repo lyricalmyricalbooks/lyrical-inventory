@@ -19,6 +19,7 @@
 // Dev-only: needs playwright-core (devDependency) and a local Chromium.
 import { createServer } from 'vite';
 import { chromium } from 'playwright-core';
+import { chromeLaunchOptions } from '../chrome-path.mjs';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -51,10 +52,6 @@ const modals = args.modals === 'none' ? [] : list(args.modals, args.only ? [] : 
 const outDir = path.resolve(ROOT, args.out || 'shots');
 const port = Number(args.port || 5199);
 const maxSlices = Number(args.slices || 6);
-const chromePath = process.env.CHROME_PATH
-  || ['/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium/chrome-linux/chrome']
-    .find(p => fs.existsSync(p));
-if (!chromePath) throw new Error('phone-shots: no Chromium found; set CHROME_PATH');
 
 // Web fonts are the one outside request worth making — the type is half the
 // design. Fetched with curl (which honours the environment's proxy and CA
@@ -77,7 +74,7 @@ function cachedFetch(url) {
 const server = await createServer({ configFile: path.join(HERE, 'vite.shots.config.js'), server: { port, strictPort: false } });
 await server.listen();
 const base = new URL('/', server.resolvedUrls?.local?.[0] || `http://localhost:${port}/`).href;
-const browser = await chromium.launch({ executablePath: chromePath });
+const browser = await chromium.launch(chromeLaunchOptions());
 const report = [];
 
 async function prepare(page) {

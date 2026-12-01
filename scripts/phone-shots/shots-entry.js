@@ -3,6 +3,7 @@
 // as the publisher, and offline. Sets window.__shotsReady when the books have
 // loaded; capture.mjs waits on it.
 import { createFakeCloud, installFakeFirebase, signInAsPublisher } from '../../tests/helpers/fake-cloud.js';
+import { installFakeWebsite } from './fake-website.js';
 import { demoBooks, demoStates, demoSettings, demoLocalStorage, demoLocalStorageExtra, demoReconPayments } from './seed.js';
 
 try {
@@ -36,6 +37,8 @@ window.__shotsCloud = cloud;
 const main = await import('../../src/main.js');
 window.__shotsMain = main;
 installFakeFirebase(window, cloud);
+// The shop's website, quiet until a script pushes an order (scripts/e2e/website-order.mjs).
+installFakeWebsite(window, cloud);
 await signInAsPublisher();
 
 const deadline = Date.now() + 15000;

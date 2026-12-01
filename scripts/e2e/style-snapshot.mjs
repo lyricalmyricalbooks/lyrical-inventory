@@ -18,6 +18,7 @@
 // reports no differences.
 import { createServer } from 'vite';
 import { chromium } from 'playwright-core';
+import { chromeLaunchOptions } from '../chrome-path.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,9 +33,6 @@ const args = Object.fromEntries(process.argv.slice(2).map(a => {
 const TABS = (args.only || 'today,pos,manual,dashboard,consignment,history,expenses,reconcile,customers,taxcenter,shipping,sheets,help').split(',');
 const WIDTHS = [390, 1280];
 const THEMES = ['light', 'dark'];
-const chromePath = process.env.CHROME_PATH
-  || ['/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium/chrome-linux/chrome']
-    .find(p => fs.existsSync(p));
 
 const server = await createServer({
   configFile: path.join(ROOT, 'scripts/phone-shots/vite.shots.config.js'),
@@ -42,7 +40,7 @@ const server = await createServer({
 });
 await server.listen();
 const base = new URL('/', server.resolvedUrls?.local?.[0]).href;
-const browser = await chromium.launch(chromePath ? { executablePath: chromePath } : {});
+const browser = await chromium.launch(chromeLaunchOptions());
 
 // Runs in the page: one entry per element, keyed by its position in the tree.
 function snapshot() {

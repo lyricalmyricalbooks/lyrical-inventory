@@ -73,6 +73,7 @@ Commands (`help` prints them):
 | `eval <js>` | run JS in the page and print JSON; `window.__shotsMain` is `src/main.js`'s exports |
 | `book <id>` | that book's stock and newest 3 History rows |
 | `size phone\|desktop\|WxH`, `theme light\|dark` | new context (fresh demo data) |
+| `toasts show\|hide` | keep pop-up notices in screenshots (hidden by default) |
 | `errors`, `wait <ms>`, `reload`, `quit` | |
 
 Env: `SIZE=desktop`, `THEME=dark`, `DPR=2` (for screenshots a person will see),
@@ -88,10 +89,25 @@ tmux capture-pane -pt li
 tmux send-keys -t li 'quit' Enter
 ```
 
+### A website order, from the shop's website
+
+The rig has a stand-in website (`scripts/phone-shots/fake-website.js`) on
+`window.__shotsWeb`: `connect()` (the website checks in), `push(order)` (a paid
+order lands in the inbox), `docs` (the inbox, with what the app marked
+imported) and `publishes`. The order shape is `webOrder()` in
+`scripts/e2e/website-order.mjs`; copy it into an `eval`. Then `tab website`
+shows the card with "1 added".
+
+### Offline
+
+`scripts/e2e/offline-sale.mjs` drops the connection with Playwright's
+`context.setOffline(true)` (real `navigator.onLine` and events). The driver
+has no command for it; copy from there.
+
 ## Other ready-made harnesses
 
 ```bash
-npm run e2e                                                   # fair-day walk-through, CI runs it
+npm run e2e        # fair day, website order, offline sale (scripts/e2e/, shared setup in rig.mjs); CI runs it
 npm run shots -- --only=history --widths=375 --themes=light --modals=none   # every screenful + layout report in shots/
 ```
 
@@ -132,19 +148,21 @@ from a CDN and needs a real Google account). Useless headless; use the driver.
 - **Splash fade.** The "Connecting to database" splash fades for 400ms after
   sign-in; the driver waits for it to be gone, or shots get ghost text.
 - **Toasts cover the bottom of shots** ("Daily system backup created", "Sale
-  complete"). `wait 3000` before `ss` if they're in the way.
+  complete"). `ss` taps them away and waits out their fade first; `toasts show`
+  keeps them.
+- **The website watch starts late.** `startWebsiteLink()` runs last in
+  sign-in, a moment after `__shotsReady`; the fake website replays what was
+  pushed before then, so `push()` right after `ready` still arrives.
 - **Everything outside the dev server is blocked** (offline phone), except
   Google Fonts, fetched once with curl through the proxy and cached in
   `node_modules/.cache/phone-shots-fonts`. Stripe, Shippo, Gemini and so on
   will show their offline states.
 - Demo data comes from `scripts/phone-shots/seed.js`; every `size`, `theme` or
   `reload` starts fresh from it. One sale is always waiting for approval.
-- **Which browser runs.** The cloud container sets `CHROME_PATH=/usr/bin/google-chrome`,
-  which the driver, `npm run e2e` and `npm run shots` all use first. Their
-  built-in fallbacks (`/opt/pw-browsers/chromium-1194/...`,
-  `/opt/pw-browsers/chromium/chrome-linux/chrome`) don't exist here, so on a
-  machine without `CHROME_PATH`, `npm run shots` throws "no Chromium found";
-  set `CHROME_PATH=/opt/pw-browsers/chromium` (a symlink to the real binary).
+- **Which browser runs.** One list for every script: `scripts/chrome-path.mjs`.
+  `CHROME_PATH` first (the cloud container sets it to Google Chrome), then the
+  `/opt/pw-browsers/chromium` symlink, then any versioned
+  `/opt/pw-browsers/chromium-NNNN`, then playwright-core's own lookup.
 
 ## Troubleshooting
 
