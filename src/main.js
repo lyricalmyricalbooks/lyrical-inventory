@@ -48,7 +48,6 @@ import { buildActivityFeed } from './lib/activity-feed.js';
 import { buildAttentionSignals, SIGNAL_GROUPS, GROUP_LABELS, GROUP_ICONS, isUrgent } from './lib/attention-signals.js';
 import { stripeChargeOfRow, findSaleForCharge, saleTrail } from './lib/money-trail.js';
 import { authorExpensesOwed, storesOwedTotals, moneyTotalText } from './lib/money-totals.js';
-import { renderMonthMoney } from './features/month-money.js';
 import { initMoneyLinks, registerMoneyOpener, setMoneyLinkNotifier, whenDrawn, spotlight, findByData, trailHtml, moneyLinkHtml, moneyWorkWaiting } from './features/money-links.js';
 import {
   RECEIPT_SCAN_SCHEMA,
@@ -6469,13 +6468,6 @@ function updateAllOverview() {
   // After the channel figures: the phone list ranks books by their revenue.
   renderPhoneBooks(allBooksVisible);
   renderCombinedConsignmentSummary(allBooksVisible);
-  renderMonthMoney($('month-money-host'), {
-    show: !!window.IS_PUBLISHER && !isAuthor(),
-    books: allBooksVisible.map(b => ({ id: b.id, title: b.title, currency: getBookCurrencyCode(b), state: states[b.id] })),
-    businessExpenses: TAX_CENTER.businessExpenses || [],
-    today: today(),
-    home: TAX_CENTER.settings?.baseCurrency || 'CAD',
-  });
   renderOverviewRail();
 }
 
