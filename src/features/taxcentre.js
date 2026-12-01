@@ -249,6 +249,40 @@ function postSubscriptionChargeEarly(subId, monthKey, { amount }) {
   return line;
 }
 
+/**
+ * A subscription set up from bank charges (Receipts › Bank check, "Make it a
+ * monthly bill"). An active subscription with the same name is used instead of
+ * adding a second one, and learns the bank's shop. The charges it owes up to
+ * today are posted, so the bank charges have their periods to go with. The
+ * caller saves. Returns the record, with `existing` set when it was already
+ * there, or null.
+ */
+function addSubscriptionFromBank(record) {
+  if (isAuthor() || !record || !record.desc || !(Number(record.amount) > 0) || !record.startDate) return null;
+  if (!TAX_CENTER.recurring) TAX_CENTER.recurring = [];
+  _tcEnsureRecurringIds();
+  const name = String(record.desc).trim().toLowerCase();
+  const same = TAX_CENTER.recurring.find(s => s && !s.paused && String(s.desc || '').trim().toLowerCase() === name);
+  if (same) {
+    if (!same.bankMatch && record.bankMatch) same.bankMatch = record.bankMatch;
+    processRecurringExpenses();
+    return { ...same, existing: true };
+  }
+  const sub = { ...normalizeRecurring(record), id: newRecurringId(), lastInjected: '' };
+  TAX_CENTER.recurring.push(sub);
+  processRecurringExpenses();
+  return sub;
+}
+
+/** Open one subscription in the Tax Centre, in its editor. */
+function openSubscriptionFromElsewhere(id) {
+  if (!_tcFindRecurring(id)) return false;
+  if (typeof window.switchTab === 'function') window.switchTab('taxcenter');
+  switchTaxCenterSubTab('ledger');
+  openRecurringEditor(id);
+  return true;
+}
+
 function tcExpenseRowDragOver(e, row) {
   e.preventDefault();
   e.stopPropagation();
@@ -5431,6 +5465,8 @@ export {
   openRecurringEditor,
   openTaxSeasonPreflightModal,
   postSubscriptionChargeEarly,
+  addSubscriptionFromBank,
+  openSubscriptionFromElsewhere,
   processRecurringExpenses,
   refreshRecurringCharges,
   removeRecurring,

@@ -133,3 +133,15 @@
 /* A single quiet action (Move back, Undo) sits beside the note, not on a row of its own. */
 .bank-row:has(> .bank-note + .bank-actions-quiet > :only-child) > .bank-note { grid-column: 1; align-self: center; }
 .bank-row > .bank-note + .bank-actions-quiet:has(> :only-child) { grid-column: 2; align-self: center; }
+
+/* A bill that comes back every month: what it looks like, and one tap to make it a subscription. */
+.bank-repeat {
+  grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3); border-radius: var(--r2); border: 1px dashed var(--border-default); font-size: var(--text-sm); color: var(--content-secondary);
+}
+.bank-repeat-text { min-width: 0; overflow-wrap: anywhere; }
+.bank-repeat .chip-status { vertical-align: middle; margin-inline-end: var(--space-1); }
+.bank-bill .bank-match .chip-status { vertical-align: middle; margin-inline-end: var(--space-1); }
+@media (max-width: 480px) {
+  .bank-repeat .btn { min-height: 44px; width: 100%; }
+}

@@ -109,7 +109,8 @@ function bankStep(prefix, line, fallbackId) {
 export function businessExpenseTrail(e, ctx = {}) {
   if (!e) return [];
   const steps = [];
-  if (e.bankLine) steps.push(bankStep('From a bank charge', bankLineById(ctx.bank, e.bankLine), e.bankLine));
+  // A subscription's charge holds the bank charge that paid it as its proof.
+  if (e.bankLine) steps.push(bankStep(e.recurringId ? 'Paid' : 'From a bank charge', bankLineById(ctx.bank, e.bankLine), e.bankLine));
   const feeYear = stripeFeeYearOf(e.ref);
   if (feeYear) {
     const billing = String(e.ref).startsWith('stripe-billing:');

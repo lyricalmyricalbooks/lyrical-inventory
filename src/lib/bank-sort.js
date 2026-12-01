@@ -22,6 +22,7 @@
 import { matchBankLines, mergeLines, shopWords } from './bank-match.js';
 import { textSimilarity } from './receipt-match.js';
 import { normalizeRuleText, ruleMatches, RULE_MIN_LENGTH } from './expense-rules.js';
+import { bankSubscriptionMatch } from './bank-recurring.js';
 
 export const BANK_ANSWERS = ['business', 'personal', 'transfer'];
 
@@ -163,7 +164,7 @@ export function changeBankRule(rules, id, change, now = Date.now()) {
 }
 
 // ── Sorting ─────────────────────────────────────────────────────────────────
-/** The answer given on a charge: 'business' | 'personal' | 'transfer' | 'cash' | 'split' | 'review' | ''. */
+/** The answer given on a charge: 'business' | 'personal' | 'transfer' | 'cash' | 'split' | 'subscription' | 'review' | ''. */
 export function answerOf(answers, id) {
   const entry = answers?.[id];
   return entry && typeof entry.as === 'string' ? entry.as : '';
@@ -179,16 +180,18 @@ export function answerOf(answers, id) {
  * @param {object} [input.answers]   line id → {as, at}
  * @param {object} [input.who]       recipient key → {as, at}
  * @param {Array}  [input.rules]     bank rules
+ * @param {Array}  [input.subscriptions]  the Tax Centre's recurring subscriptions
  * @param {string} [input.from] [input.to]  ISO days
  * @param {(line) => string} [input.category]  the Sorting rule's category for a charge
  * @returns {{review, confirm, done, aside, unmatched}}
- *   review:  [{line, suggest?: {as, by, rule?, category?}, recipient?, cash?}]
+ *   review:  [{line, suggest?: {as, by, rule?, category?}, recipient?, cash?, bill?}]
+ *            bill: the subscription charge this may pay for (bank-recurring.js)
  *   confirm: [{line, expense, why, subscription?}]   receipts that may match, to confirm
- *   done:    [{line, as: 'receipt'|'business', by, expense?, why?, category?, split?, amount?}]
+ *   done:    [{line, as: 'receipt'|'business'|'subscription', by, expense?, why?, category?, split?, amount?, subId?, sub?, period?}]
  *   aside:   [{line, as: 'personal'|'transfer'|'cash'|'none', by, rule?, recipient?}]
  *   by: 'you' | 'match' | 'recipient' | 'rule' | 'pair' | 'bank'
  */
-export function sortCharges({ lines = [], expenses = [], links = {}, answers = {}, who = {}, rules = [], from = '', to = '', category = () => '' } = {}) {
+export function sortCharges({ lines = [], expenses = [], links = {}, answers = {}, who = {}, rules = [], subscriptions = [], from = '', to = '', category = () => '' } = {}) {
   const all = Array.isArray(lines) ? lines : [];
   const inRange = all.filter(l => l && l.amount > 0 && (!from || l.date >= from) && (!to || l.date <= to));
   const pairs = transferPairs(all);
@@ -203,16 +206,32 @@ export function sortCharges({ lines = [], expenses = [], links = {}, answers = {
     const expense = link && link !== 'none' && link !== 'nomatch' ? allById.get(String(link)) : null;
     return { line, as: 'business', ...extra, category: expense?.cat || category(line), expense: expense || undefined, filed: !!expense || !!(link && link !== 'none' && link !== 'nomatch') };
   };
+  const subsById = new Map((Array.isArray(subscriptions) ? subscriptions : []).filter(s => s && s.id).map(s => [String(s.id), s]));
+  // A charge kept as a subscription's proof: the subscription's own ledger
+  // line for that period, once the bank screen has linked it.
+  const kept = (line, subId, extra) => {
+    const link = links[line.id];
+    const row = link && link !== 'none' && link !== 'nomatch' ? allById.get(String(link)) : null;
+    const expense = row && row.recurringId && String(row.recurringId) === String(subId) ? row : undefined;
+    return { line, as: 'subscription', ...extra, subId: String(subId || ''), sub: subsById.get(String(subId)) || null, expense, period: expense?.recurringPeriod || extra?.period || '' };
+  };
+  const paidPeriods = new Set();   // 'subId:period' already paid by a charge
   const review = [], done = [], aside = [];
   const matchable = [];
   for (const line of all) {
-    if (!['business', 'split'].includes(answerOf(answers, line.id))) continue;
+    const as = answerOf(answers, line.id);
+    if (!['business', 'split', 'subscription'].includes(as)) continue;
     const link = links[line.id];
-    if (link && byId.has(String(link))) byId.delete(String(link));   // not offered to another charge
+    if (link && byId.has(String(link))) {
+      const row = byId.get(String(link));
+      if (as === 'subscription' && row?.recurringId) paidPeriods.add(`${row.recurringId}:${row.recurringPeriod}`);
+      byId.delete(String(link));   // not offered to another charge
+    }
   }
   for (const line of inRange) {
     const as = answerOf(answers, line.id);
     if (as === 'personal' || as === 'transfer' || as === 'cash') aside.push({ line, as, by: 'you' });
+    else if (as === 'subscription') done.push(kept(line, answers[line.id]?.subId, { by: 'you' }));
     else if (as === 'business') done.push(business(line, { by: 'you' }));
     else if (as === 'split') {
       const part = Number(answers[line.id]?.amount);
@@ -221,7 +240,12 @@ export function sortCharges({ lines = [], expenses = [], links = {}, answers = {
     }
     else matchable.push(line);
   }
-  const matched = matchBankLines(matchable, [...byId.values()], { links });
+  // A subscription's own ledger lines are matched by billing period below
+  // (bankSubscriptionMatch), not as receipts by day: unless a charge was
+  // already linked to one by hand.
+  const linkedIds = new Set(Object.values(links || {}).map(String));
+  const receiptPool = [...byId.values()].filter(e => !(e.recurringId && subsById.has(String(e.recurringId)) && !linkedIds.has(String(e.id))));
+  const matched = matchBankLines(matchable, receiptPool, { links });
   const confirm = [];
   for (const m of matched.matched) {
     if (m.sure) done.push({ line: m.line, as: 'receipt', by: 'match', expense: m.expense, why: m.why });
@@ -237,10 +261,9 @@ export function sortCharges({ lines = [], expenses = [], links = {}, answers = {
   const taken = new Set(matched.matched.map(m => String(m.expense.id)));
   for (const [id] of byId) if (taken.has(id)) byId.delete(id);
 
+  const pending = [];
   for (const line of matched.missing) {
     const held = answerOf(answers, line.id) === 'review';
-    const sub = links[line.id] === 'nomatch' ? null : subscriptionFor(line, byId);
-    if (sub) { byId.delete(String(sub.id)); confirm.push({ line, expense: sub, why: 'Your subscription in the ledger, at a slightly different amount', subscription: true }); continue; }
     const recipient = etransferRecipient(line);
     const rule = findBankRule(rules, line);
     let auto = null;
@@ -251,6 +274,33 @@ export function sortCharges({ lines = [], expenses = [], links = {}, answers = {
       else if (pairs.has(line.id)) auto = { as: 'transfer', by: 'pair' };
       else if (bankSaysTransfer(line)) auto = { as: 'transfer', by: 'bank' };
     }
+    pending.push({ line, held, recipient, rule, auto });
+  }
+  // Subscription bills, oldest charge first so each takes its own period.
+  const bills = new Map();
+  if (subsById.size) {
+    for (const p of [...pending].sort((a, b) => (a.line.date < b.line.date ? -1 : a.line.date > b.line.date ? 1 : 0))) {
+      // A personal or transfer answer from a rule or a recipient still wins: only
+      // a business cost can be a subscription's.
+      if (links[p.line.id] === 'nomatch' || (p.auto && p.auto.as !== 'business')) continue;
+      const bill = bankSubscriptionMatch(p.line, [...subsById.values()], pool, { taken: paidPeriods });
+      if (!bill) continue;
+      paidPeriods.add(`${bill.sub.id}:${bill.period}`);
+      if (bill.line) byId.delete(String(bill.line.id));
+      bills.set(p.line.id, bill);
+    }
+  }
+  for (const { line, held, recipient, rule, auto } of pending) {
+    const bill = bills.get(line.id);
+    if (bill) {
+      // The shop this subscription was linked to before, at about its price:
+      // kept as proof without asking. Anything else is offered, never filed.
+      if (bill.auto && !held) done.push(kept(line, bill.sub.id, { by: 'match', period: bill.period }));
+      else review.push({ line, bill });
+      continue;
+    }
+    const sub = links[line.id] === 'nomatch' || (auto && auto.as !== 'business') ? null : subscriptionFor(line, byId);
+    if (sub) { byId.delete(String(sub.id)); confirm.push({ line, expense: sub, why: 'Your subscription in the ledger, at a slightly different amount', subscription: true }); continue; }
     if (auto?.as === 'business') { done.push(business(line, { by: auto.by, rule: auto.rule, recipient: auto.recipient })); continue; }
     if (auto) { aside.push({ line, ...auto }); continue; }
     const item = { line };
@@ -264,7 +314,11 @@ export function sortCharges({ lines = [], expenses = [], links = {}, answers = {
     review.push(item);
   }
   const newest = (a, b) => (a.line.date < b.line.date ? 1 : a.line.date > b.line.date ? -1 : 0);
-  return { review: review.sort(newest), confirm: confirm.sort(newest), done: done.sort(newest), aside: aside.sort(newest), unmatched: matched.unmatched };
+  // Subscription charges no bank charge paid still show as "no charge found".
+  const billed = new Set([...bills.values()].filter(b => b.line).map(b => String(b.line.id)));
+  const unpaid = [...byId.values()].filter(e => e.recurringId && subsById.has(String(e.recurringId)) && !linkedIds.has(String(e.id)) && !billed.has(String(e.id))
+    && (!from || String(e.date || '') >= from) && (!to || String(e.date || '') <= to));
+  return { review: review.sort(newest), confirm: confirm.sort(newest), done: done.sort(newest), aside: aside.sort(newest), unmatched: [...matched.unmatched, ...unpaid] };
 }
 
 /**
