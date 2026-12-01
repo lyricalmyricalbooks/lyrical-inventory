@@ -884,3 +884,29 @@ input[type=checkbox],input[type=radio],input[type=range]{accent-color:var(--foli
   .pub-shell .app-header #app-search-header-btn{grid-column:5;}
   .pub-shell .app-header #notif-header-btn{grid-column:6;}
 }
+
+/* ─────────────────────────────────────────────────────────────────────────
+   Money links and trails (features/money-links.js)
+   A quiet line under a money row says where the money came from and where it
+   went; each step opens that record. A row opened from another page is picked
+   out for a moment.
+   ───────────────────────────────────────────────────────────────────────── */
+/* One step per line: table cells are narrow, and a step that wraps mid-way
+   behind a dot separator is hard to read. */
+.money-trail{display:flex;flex-direction:column;align-items:flex-start;gap:2px;margin:4px 0 0;padding:0;list-style:none;font-size:var(--text-xs);line-height:1.4;color:var(--text3);}
+.money-trail > li{display:block;min-width:0;max-width:100%;}
+.money-link{appearance:none;display:inline;padding:0;margin:0;border:0;background:none;font:inherit;color:var(--gold-text);text-align:left;text-decoration:underline;text-decoration-color:var(--gold-line);text-underline-offset:2px;cursor:pointer;}
+.money-link:hover{color:var(--text);text-decoration-color:currentColor;}
+.money-link:focus-visible{outline:2px solid var(--folio-accent);outline-offset:2px;border-radius:2px;}
+.money-trail-text{color:var(--text3);}
+/* Fingers need room: on a touch screen each step is its own small chip. */
+@media (pointer: coarse){
+  .money-trail{flex-direction:row;flex-wrap:wrap;gap:6px;}
+  .money-trail .money-trail-link{display:inline-flex;align-items:center;min-height:36px;padding:0 10px;border:1px solid var(--border2);border-radius:var(--r-pill);background:var(--surface-card);text-decoration:none;}
+  .money-trail .money-trail-text{display:inline-flex;align-items:center;min-height:36px;}
+}
+.is-money-spotlit,
+tr.is-money-spotlit > td{background:var(--amber-bg) !important;transition:background-color .6s ease;}
+.is-money-spotlit{outline:2px solid var(--gold-line);outline-offset:2px;border-radius:var(--r);}
+tr.is-money-spotlit{outline-offset:-2px;}
+@media (prefers-reduced-motion: reduce){ .is-money-spotlit, tr.is-money-spotlit > td{transition:none;} }

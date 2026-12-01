@@ -46,6 +46,7 @@ import { registerActions } from '../lib/actions.js';
 import { anyAiReady } from '../lib/claude-chat.js';
 import { findExpenseRule } from '../lib/expense-rules.js';
 import { escapeHtml } from '../lib/html.js';
+import { moneyLinkHtml } from './money-links.js';
 import { closeM, openM } from '../lib/modal.js';
 import { consignmentSaleAmounts } from '../lib/consignment-fx.js';
 import { buildPaymentMeta, fmt, getBookCurrencyCode } from '../lib/money.js';
@@ -386,6 +387,13 @@ function entryHtml(e, i, check) {
   </section>`;
 }
 
+/** "Open" beside a logged line: the sale in History or the expense in the ledger. */
+function loggedLink(l) {
+  if ((l.kind === 'hist' || l.kind === 'refund') && l.bookId && l.num) return ` ${moneyLinkHtml({ to: 'sale', book: l.bookId, id: l.num }, 'Open', 'ql-open')}`;
+  if (l.kind === 'expense' && l.id != null) return ` ${moneyLinkHtml({ to: 'ledger', src: 'businessExpense', id: String(l.id) }, 'Open', 'ql-open')}`;
+  return '';
+}
+
 function render() {
   const body = $('ql-body');
   const foot = $('ql-foot');
@@ -410,7 +418,7 @@ function render() {
   if (QL.phase === 'logged') {
     body.innerHTML = `<div class="ql-done" role="status">
       <p class="ql-done-head">Logged ${QL.logged.length === 1 ? '1 entry' : `${QL.logged.length} entries`}.</p>
-      <ul class="ql-done-list">${QL.logged.map(l => `<li>${escapeHtml(l.line)}</li>`).join('')}</ul>
+      <ul class="ql-done-list">${QL.logged.map(l => `<li>${escapeHtml(l.line)}${loggedLink(l)}</li>`).join('')}</ul>
       <p class="ql-done-hint">Made a mistake? Undo takes it straight back out.</p>
     </div>`;
     foot.innerHTML = `<button type="button" class="btn" data-action="ql.undo"${QL.busy ? ' disabled' : ''}>Undo</button>

@@ -7,6 +7,7 @@ import { flushReceiptOutbox } from '../lib/receipt-finder-outbox.js';
 import { downloadBlob } from '../lib/download.js';
 import { localDayPlus } from '../lib/calendar-day.js';
 import { matchDraftsToBank, bankSourceName, BANK_LOCAL_KEY } from '../lib/bank-match.js';
+import { moneyLinkHtml } from './money-links.js';
 import { settledLineIds } from '../lib/bank-sort.js';
 import { withTimeLimit } from '../lib/time-limit.js';
 import '../styles/receipt-finder.css';
@@ -867,7 +868,7 @@ function bankLine(draft) {
   return `<p class="rf-bank ${hit.sure ? 'is-sure' : 'is-maybe'}">${hit.sure
     ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg>'
     : '<span class="finder-dot is-warn" aria-hidden="true"></span>'}
-    <span>${hit.sure ? 'Paid' : 'Maybe paid'} ${esc(shortDay(hit.line.date))} on ${esc(where)}${hit.sure ? ', same amount' : ` (${esc(hit.why.toLowerCase())})`}</span></p>`;
+    <span>${hit.sure ? 'Paid' : 'Maybe paid'} ${esc(shortDay(hit.line.date))} on ${esc(where)}${hit.sure ? ', same amount' : ` (${esc(hit.why.toLowerCase())})`}</span>${hit.line.id ? ` ${moneyLinkHtml({ to: 'bank', id: hit.line.id }, 'Open the charge', 'rf-bank-link')}` : ''}</p>`;
 }
 
 function renderDraft(draft, open) {

@@ -36,6 +36,7 @@ import { getBookCurrencyCode, roundCents } from '../lib/money.js';
 import { saleCadAmounts } from '../lib/sale-fx.js';
 import { downloadCsv } from '../lib/download.js';
 import { escapeHtml } from '../lib/html.js';
+import { moneyLinkHtml } from './money-links.js';
 import {
   buildStripeFeeReport, busiestMonth, compareWithPriorYear, describeAge, effectiveRate,
   ledgerFilingStatus, ledgerRowsFromReport, mergeReportYears, REPORT_VERSION, SALES_TYPES,
@@ -241,12 +242,23 @@ function _sfRateLine(cmp) {
   return `${pts > 0 ? '▲' : '▼'} ${Math.abs(pts).toFixed(2)} pts vs ${_sfPriorLabel(cmp)}`;
 }
 
-function _sfLedgerNote(status, entry, cur) {
+/** "Open it in your ledger" for the year's filed fee row (and billing row). */
+function _sfLedgerLink(year, cur) {
+  const refs = [`stripe-fees:${year}:${cur}`, `stripe-billing:${year}:${cur}`];
+  const row = (TAX_CENTER.businessExpenses || []).find(e => e && refs.includes(e.ref));
+  return row ? moneyLinkHtml({ to: 'ledger', src: 'businessExpense', id: String(row.id) }, 'Open it in your ledger') : '';
+}
+
+function _sfLedgerNote(status, entry, cur, year) {
+  const link = _sfLedgerLink(year, cur);
+  if (status.state === 'filed') {
+    return link ? `<p class="sf-note">Filed in your expense ledger as one yearly expense. ${link}</p>` : '';
+  }
   const what = entry.billing
     ? `${escapeHtml(_sfMoney(entry.sales.fee, cur))} in fees on sales plus ${escapeHtml(_sfMoney(entry.billing, cur))} of Stripe billing`
     : `${escapeHtml(_sfMoney(entry.sales.fee, cur))} in fees on sales`;
   if (status.state === 'stale') {
-    return `<p class="sf-note is-active">Your ledger holds ${escapeHtml(_stripeFmtMoney(status.ledgerAmount, cur))}; Stripe now says ${escapeHtml(_stripeFmtMoney(status.stripeAmount, cur))} (${what}). Filing again updates the same entries rather than adding new ones.</p>`;
+    return `<p class="sf-note is-active">Your ledger holds ${escapeHtml(_stripeFmtMoney(status.ledgerAmount, cur))}; Stripe now says ${escapeHtml(_stripeFmtMoney(status.stripeAmount, cur))} (${what}). Filing again updates the same entries rather than adding new ones. ${link}</p>`;
   }
   if (status.state === 'missing') {
     return `<p class="sf-note">Not in your ledger yet: ${what}. File it to claim it as a business expense.</p>`;
@@ -369,7 +381,7 @@ function _sfCurrencySection(report, year, cur, ledger) {
         ${_SF_LEDGER_PILLS[status.state]}
       </div>
       ${strip}
-      ${_sfLedgerNote(status, entry, cur)}
+      ${_sfLedgerNote(status, entry, cur, year)}
       ${_sfMonthChart(entry, year, cur)}
       ${_sfActivityTable(entry, cur)}
     </section>`;

@@ -86,6 +86,10 @@ const MAIN_IMPORT_BUDGET = {
   'receipt-finder.js': 0,
   // Opened on demand from the receipts window, with injected adapters.
   'bank-check.js': 0,
+  // Set at creation. The one way money pages open each other's records: each
+  // page hands main.js an opener, and links are data-only buttons. A leaf over
+  // src/lib, with nothing from main.js.
+  'money-links.js': 0,
   // The review inbox is a window over receipts.js and shipping.js, which hold its
   // data. From main.js it needs only the DOM lookup, the role check, the toast,
   // and the call that repaints the landing page after something is filed.
@@ -327,8 +331,13 @@ describe('feature module boundary', () => {
 const MIN_EXPORTS = {
   'intel.js': 12,
   'receipt-finder.js': 4,
-  // One tab in the receipts window: mount it.
-  'bank-check.js': 1,
+  // One tab in the receipts window: mount it, and show one charge from a link.
+  'bank-check.js': 2,
+  // Written as a feature module from the start: start it, the opener registry
+  // and its "not found" notice, open a record, the row helpers the openers
+  // share (wait for it, pick it out, find it), the bank copy the trail reads,
+  // and the three ways a page draws a link.
+  'money-links.js': 11,
   // Open it, read the queue, repaint it, ask whether it is showing.
   'review-inbox.js': 4,
   // The practice book's fake spreadsheet: one writer, one renderer and the

@@ -12,6 +12,8 @@ import { isWebsiteFulfilled } from '../src/lib/website-link.js';
 import { IN_PERSON_CHANNELS } from '../src/lib/channel-mix.js';
 import { plural } from '../src/lib/plural.js';
 import { bookFeeTotals } from '../src/lib/stripe-sale-fee.js';
+import { saleTrail } from '../src/lib/money-trail.js';
+import { trailHtml } from '../src/features/money-links.js';
 
 // Order History is where a mis-rendered row reads as a sale that didn't happen
 // or stock the publisher doesn't have, so this covers what it actually puts on
@@ -48,7 +50,7 @@ function makeHarness({ state, book = BOOK, isPublisher = true, author = false, s
       'renderHistSearchBar', 'histNoSearchMatchHtml',
       'histEmptyStateHtml', 'renderHistFilterBar',
       'histFeeNoteHtml', 'renderHistReconciliationPanel', 'scheduleHistVoidSweep',
-      'renderHistRowHtml', 'renderHist',
+      'stripeFeeExpenseId', 'histTrailHtml', 'renderHistRowHtml', 'renderHist',
     ],
     deps: {
       // Ambient state renderHist reads out of module scope.
@@ -64,7 +66,7 @@ function makeHarness({ state, book = BOOK, isPublisher = true, author = false, s
       buildOrderTimeline, inventoryBreakdown, isVoidStale,
       reconcileConsignmentMirrors, linkedShippingSummary,
       filterHistoryRows, historySearchIsActive, describeHistorySearch,
-      isWebsiteFulfilled, IN_PERSON_CHANNELS, bookFeeTotals,
+      isWebsiteFulfilled, IN_PERSON_CHANNELS, bookFeeTotals, saleTrail, trailHtml,
       isAuthor: () => author,
       // The website link's parcel line reads every book; none here is from the website.
       websiteShipmentNote: () => null,
@@ -908,5 +910,30 @@ describe('renderHist — linked postage', () => {
     });
     h.renderHist();
     expect(filters).toBe(0);
+  });
+});
+
+describe('renderHist — money trail', () => {
+  const stripeSale = { id: 's1', num: 'ST-1', chan: 'Direct', qty: 1, price: 20, date: '2026-07-20', sheetsId: 'stripe-ch_42', payment: { fee: 0.9, feeCurrency: 'cad' } };
+
+  it('links a card sale to its payment, its filed fee and its ledger row', () => {
+    const h = makeHarness({
+      state: { stock: 9, hist: [stripeSale], ledger: [], stores: [] },
+      taxCenter: { businessExpenses: [{ id: 77, ref: 'stripe-fees:2026:CAD' }] },
+    });
+    h.renderHist();
+    const refs = [...document.querySelectorAll('#hist-body [data-money-ref]')].map(el => JSON.parse(el.dataset.moneyRef));
+    expect(refs).toEqual([
+      { to: 'payment', id: 'ch_42' },
+      { to: 'ledger', src: 'businessExpense', id: '77' },
+      { to: 'ledger', src: 'sale', book: BOOK.id, id: 's1' },
+    ]);
+    expect(document.querySelector('#hist-body tr.hist-row').dataset.saleKey).toBe('s1');
+  });
+
+  it('shows an author no trail', () => {
+    const h = makeHarness({ author: true, isPublisher: false, state: { stock: 9, hist: [stripeSale], ledger: [], stores: [] } });
+    h.renderHist();
+    expect(document.querySelector('#hist-body [data-money-ref]')).toBeNull();
   });
 });
