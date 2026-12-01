@@ -19,7 +19,8 @@
 // Answers, remembered recipients and rules carry the time they were made, so
 // two devices that each made changes keep both (mergeBankData). Pure.
 
-import { matchBankLines, mergeLines } from './bank-match.js';
+import { matchBankLines, mergeLines, shopWords } from './bank-match.js';
+import { textSimilarity } from './receipt-match.js';
 import { normalizeRuleText, ruleMatches, RULE_MIN_LENGTH } from './expense-rules.js';
 
 export const BANK_ANSWERS = ['business', 'personal', 'transfer'];
@@ -35,6 +36,16 @@ function daysApart(a, b) {
 }
 
 // ── Kinds of charge ─────────────────────────────────────────────────────────
+/** Answers a charge can be given by hand. 'cash': money moved to the cash box. 'split': part business. */
+export const HAND_ANSWERS = ['business', 'personal', 'transfer', 'cash', 'split'];
+
+/** Cash taken out at a machine or counter. */
+export function isCashWithdrawal(line) {
+  if (!line || !(line.amount > 0)) return false;
+  if (/WITHDRAWAL|ATM/.test(String(line.kindDetail || ''))) return true;
+  return /\b(?:ATM|ABM)\b|\bW\/D\b|\bCASH (?:WITHDRAWAL|ADVANCE)\b|\bWITHDRAWAL\b/i.test(textOf(line));
+}
+
 const ETRANSFER = /\b(?:e-?tfr|e-?transfer|interac)\b/i;
 
 /** An Interac e-transfer sent to someone: could be personal or paying an author. */
@@ -152,7 +163,7 @@ export function changeBankRule(rules, id, change, now = Date.now()) {
 }
 
 // ── Sorting ─────────────────────────────────────────────────────────────────
-/** The answer given on a charge: 'business' | 'personal' | 'transfer' | 'review' | ''. */
+/** The answer given on a charge: 'business' | 'personal' | 'transfer' | 'cash' | 'split' | 'review' | ''. */
 export function answerOf(answers, id) {
   const entry = answers?.[id];
   return entry && typeof entry.as === 'string' ? entry.as : '';
@@ -171,10 +182,10 @@ export function answerOf(answers, id) {
  * @param {string} [input.from] [input.to]  ISO days
  * @param {(line) => string} [input.category]  the Sorting rule's category for a charge
  * @returns {{review, confirm, done, aside, unmatched}}
- *   review:  [{line, suggest?: {as, by, rule?, category?}, recipient?}]
- *   confirm: [{line, expense, why}]   receipts that may match, to confirm
- *   done:    [{line, as: 'receipt'|'business', by, expense?, why?, category?}]
- *   aside:   [{line, as: 'personal'|'transfer'|'none', by, rule?, recipient?}]
+ *   review:  [{line, suggest?: {as, by, rule?, category?}, recipient?, cash?}]
+ *   confirm: [{line, expense, why, subscription?}]   receipts that may match, to confirm
+ *   done:    [{line, as: 'receipt'|'business', by, expense?, why?, category?, split?, amount?}]
+ *   aside:   [{line, as: 'personal'|'transfer'|'cash'|'none', by, rule?, recipient?}]
  *   by: 'you' | 'match' | 'recipient' | 'rule' | 'pair' | 'bank'
  */
 export function sortCharges({ lines = [], expenses = [], links = {}, answers = {}, who = {}, rules = [], from = '', to = '', category = () => '' } = {}) {
@@ -195,14 +206,19 @@ export function sortCharges({ lines = [], expenses = [], links = {}, answers = {
   const review = [], done = [], aside = [];
   const matchable = [];
   for (const line of all) {
-    if (answerOf(answers, line.id) !== 'business') continue;
+    if (!['business', 'split'].includes(answerOf(answers, line.id))) continue;
     const link = links[line.id];
     if (link && byId.has(String(link))) byId.delete(String(link));   // not offered to another charge
   }
   for (const line of inRange) {
     const as = answerOf(answers, line.id);
-    if (as === 'personal' || as === 'transfer') aside.push({ line, as, by: 'you' });
+    if (as === 'personal' || as === 'transfer' || as === 'cash') aside.push({ line, as, by: 'you' });
     else if (as === 'business') done.push(business(line, { by: 'you' }));
+    else if (as === 'split') {
+      const part = Number(answers[line.id]?.amount);
+      if (part > 0 && part < line.amount) done.push(business(line, { by: 'you', split: true, amount: Math.round(part * 100) / 100 }));
+      else matchable.push(line);
+    }
     else matchable.push(line);
   }
   const matched = matchBankLines(matchable, [...byId.values()], { links });
@@ -216,8 +232,15 @@ export function sortCharges({ lines = [], expenses = [], links = {}, answers = {
   // leaves them out of both lists.
   for (const line of matchable) if (!placed.has(line.id)) aside.push({ line, as: 'none', by: 'you' });
 
+  // Expenses still free after matching: a subscription the Tax Centre posted by
+  // itself may be the same charge at a slightly different amount.
+  const taken = new Set(matched.matched.map(m => String(m.expense.id)));
+  for (const [id] of byId) if (taken.has(id)) byId.delete(id);
+
   for (const line of matched.missing) {
     const held = answerOf(answers, line.id) === 'review';
+    const sub = links[line.id] === 'nomatch' ? null : subscriptionFor(line, byId);
+    if (sub) { byId.delete(String(sub.id)); confirm.push({ line, expense: sub, why: 'Your subscription in the ledger, at a slightly different amount', subscription: true }); continue; }
     const recipient = etransferRecipient(line);
     const rule = findBankRule(rules, line);
     let auto = null;
@@ -232,6 +255,7 @@ export function sortCharges({ lines = [], expenses = [], links = {}, answers = {
     if (auto) { aside.push({ line, ...auto }); continue; }
     const item = { line };
     if (recipient) item.recipient = recipient;
+    if (isCashWithdrawal(line)) item.cash = true;
     if (rule) item.suggest = { as: rule.as, by: 'rule', rule };
     else {
       const cat = category(line);
@@ -241,6 +265,70 @@ export function sortCharges({ lines = [], expenses = [], links = {}, answers = {
   }
   const newest = (a, b) => (a.line.date < b.line.date ? 1 : a.line.date > b.line.date ? -1 : 0);
   return { review: review.sort(newest), confirm: confirm.sort(newest), done: done.sort(newest), aside: aside.sort(newest), unmatched: matched.unmatched };
+}
+
+/**
+ * A subscription charge the Tax Centre posted by itself that this bank charge
+ * pays: same shop, within a week, the amount within a few dollars or 15% (tax
+ * and exchange rates move it). Null when there is none.
+ */
+export function subscriptionFor(line, free) {
+  const words = shopWords(line.description);
+  if (!words) return null;
+  let best = null, bestScore = 0;
+  for (const e of free.values()) {
+    if (!e || !e.recurringId) continue;
+    const x = Date.parse(`${String(e.date || '').slice(0, 10)}T00:00:00Z`), y = Date.parse(`${line.date}T00:00:00Z`);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    const gap = Math.round((y - x) / 86400000);
+    if (gap < -3 || gap > 7) continue;
+    const name = textSimilarity(words, shopWords(e.vendor || e.desc || ''));
+    if (name < 0.5) continue;
+    const amount = Number(e.amount);
+    const sameCurrency = !e.currency || e.currency === line.currency;
+    if (sameCurrency && !(Math.abs(amount - line.amount) <= Math.max(2, line.amount * 0.15))) continue;
+    const score = name * 10 - Math.abs(gap);
+    if (score > bestScore) { best = e; bestScore = score; }
+  }
+  return best;
+}
+
+/**
+ * Review items gathered by shop (or e-transfer recipient), so one answer covers
+ * "Chipotle, 9 charges". Groups of one stay single rows. Order follows the
+ * newest charge in each group.
+ */
+export function groupReview(review) {
+  const groups = new Map();
+  for (const item of review || []) {
+    const key = item.recipient || `shop:${normalizeRuleText(shopWords(item.line.description) || item.line.description)}`;
+    if (!groups.has(key)) groups.set(key, { key, label: item.recipient ? recipientLabel(item.recipient) : item.line.description, items: [] });
+    groups.get(key).items.push(item);
+  }
+  // "CHIPOTLE 1234" and "CHIPOTLE 5678" are shown as "Chipotle".
+  for (const group of groups.values()) {
+    const names = new Set(group.items.map(item => item.line.description));
+    const words = shopWords(group.items[0].line.description);
+    if (!group.items[0].recipient && names.size > 1 && words) group.label = words.replace(/\b\p{L}/gu, c => c.toUpperCase());
+  }
+  return [...groups.values()];
+}
+
+/**
+ * Business charges whose ledger row this screen made, where a real receipt for
+ * the same charge has since been filed (the Gmail finder, a scan, the form).
+ * The receipt should replace the bank row so the cost is counted once.
+ */
+export function receiptsForFiled({ sorted, expenses = [], links = {} }) {
+  const linked = new Set(Object.values(links || {}).map(String));
+  const free = (expenses || []).filter(e => e && !e.deleted && !e.voided && !e.bankLine && !linked.has(String(e.id)));
+  const out = [];
+  for (const item of sorted?.done || []) {
+    if (item.as !== 'business' || item.split || !item.expense || item.expense.bankLine !== item.line.id) continue;
+    const found = matchBankLines([item.line], free, {}).matched.find(m => m.sure);
+    if (found) { out.push({ line: item.line, bankExpense: item.expense, receipt: found.expense }); free.splice(free.indexOf(found.expense), 1); }
+  }
+  return out;
 }
 
 /** Business charges not yet in the expense ledger: what the bank screen files next. */

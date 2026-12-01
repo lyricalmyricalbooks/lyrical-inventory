@@ -11,8 +11,8 @@
 // each bank's sync cursor. No bank login or access token is ever in the app.
 
 import { escapeHtml as esc } from '../lib/html.js';
-import { parseStatement, mergeLines, bankSourceName, BANK_LOCAL_KEY } from '../lib/bank-match.js';
-import { sortCharges, chargesToFile, describeSort, addBankRule, changeBankRule, cleanBankRules, answerOf, recipientLabel, etransferRecipient, mergeBankData } from '../lib/bank-sort.js';
+import { parseStatement, mergeLines, bankSourceName, shopWords, BANK_LOCAL_KEY } from '../lib/bank-match.js';
+import { sortCharges, chargesToFile, describeSort, addBankRule, changeBankRule, cleanBankRules, answerOf, recipientLabel, etransferRecipient, mergeBankData, groupReview, receiptsForFiled, HAND_ANSWERS } from '../lib/bank-sort.js';
 import { plaidCall, syncBank, openPlaidLink } from '../lib/bank-link-client.js';
 import '../styles/bank-check.css';
 
@@ -24,6 +24,7 @@ let deps = null, host = null;
 let data = { lines: [], links: {}, linkTimes: {}, answers: {}, who: {}, rules: [], cursors: {} };
 let pile = 'review';         // 'review' | 'done' | 'aside'
 let rulesOpen = false;
+let splitOpen = '';         // the charge whose "business part" form is open
 let offer = null;            // {match, as}: "Always file <shop> as personal?" after an answer
 let loadedFor = '';
 let plaid = null;            // {configured, env, items} from the script, or null when unknown
@@ -101,14 +102,24 @@ async function mountBankCheck(element, dependencies) {
     host = element;
     host.addEventListener('click', onClick);
     host.addEventListener('change', onChange);
+    host.addEventListener('keydown', event => {
+      const input = event.target.closest?.('[data-bank-split-amount]');
+      if (event.key !== 'Enter' || !input) return;
+      event.preventDefault();
+      if (saveSplit(input.dataset.bankSplitAmount)) commit();
+    });
   }
   await load();
   render();
-  syncLedger().catch(error => console.warn('[bank-check] ledger filing', error));
+  syncLedger().then(done => {
+    if (!done?.swapped) return;
+    message = `${done.swapped} receipt${done.swapped === 1 ? '' : 's'} you filed replaced the bank’s row in your expense ledger, so each cost is counted once.`;
+    render();
+  }).catch(error => console.warn('[bank-check] ledger filing', error));
   loadPlaid().then(render);
 }
 
-const ANSWER_WORD = { business: 'Business', personal: 'Personal', transfer: 'Transfer', none: 'Not needed' };
+const ANSWER_WORD = { business: 'Business', personal: 'Personal', transfer: 'Transfer', cash: 'Business cash', split: 'Part business', none: 'Not needed' };
 const PILES = [['review', 'To review'], ['done', 'Done'], ['aside', 'Set aside']];
 
 /** The category a business charge would file under: your Sorting rules, then how you filed that shop before. */
@@ -162,7 +173,7 @@ function renderReview({ review, confirm }) {
   return `${suggested ? `<div class="bank-ready"><p>${suggested} charge${suggested === 1 ? ' has' : 's have'} a suggested answer from your rules or past filing.</p>
       <button type="button" class="btn sm gold" data-bank-accept-all>Accept ${suggested === 1 ? 'it' : `all ${suggested}`}</button></div>` : ''}
     ${confirm.length ? renderList('Receipts to confirm', 'The shop and the day agree but the amount differs, usually a purchase in another currency.', confirm.map(m => matchRow(m, true)), '', true) : ''}
-    ${renderList('Needs an answer', 'Is it a business cost, a transfer between your own accounts, or personal? Business charges go straight into your expense ledger, and you can add the receipt there later.', review.map(reviewRow), 'Nothing to review in these dates. Every charge has an answer.', true)}`;
+    ${renderList('Needs an answer', 'Is it a business cost, a transfer between your own accounts, or personal? Business charges go straight into your expense ledger, and you can add the receipt there later. Several charges from one shop are gathered, so one answer covers them all.', groupReview(review).map(group => (group.items.length > 1 ? groupRow(group) : reviewRow(group.items[0]))), 'Nothing to review in these dates. Every charge has an answer.', true)}`;
 }
 
 function renderDone({ done, unmatched }) {
@@ -171,7 +182,12 @@ function renderDone({ done, unmatched }) {
 }
 
 function renderAside({ aside }) {
-  return renderList('Set aside', 'Transfers between your own accounts and personal charges. They never need a receipt. Use Move back if one is wrong.', aside.map(asideRow), 'Nothing set aside in these dates.', true);
+  const cash = aside.filter(item => item.as === 'cash');
+  const byCurrency = {};
+  for (const item of cash) byCurrency[item.line.currency || 'CAD'] = (byCurrency[item.line.currency || 'CAD'] || 0) + Math.round(item.line.amount * 100);
+  const box = Object.entries(byCurrency).map(([currency, total]) => money(total / 100, currency)).join(' + ');
+  return `${cash.length ? `<div class="bank-ready bank-cashbox" role="note"><p><strong>Business cash: ${esc(box)}</strong> taken out in these dates (${cash.length} withdrawal${cash.length === 1 ? '' : 's'}). It is not an expense by itself: file a receipt for what you buy with it, and count what is left in the cash box.</p></div>` : ''}
+    ${renderList('Set aside', 'Transfers between your own accounts, personal charges and cash taken out for the business. They never need a receipt. Use Move back if one is wrong.', aside.map(asideRow), 'Nothing set aside in these dates.', true)}`;
 }
 
 function renderPlaid(banks) {
@@ -208,20 +224,56 @@ function lineText(line) {
     <span class="bank-amount">${esc(money(line.amount, line.currency))}</span>`;
 }
 
-function answerButtons(line, pick = '') {
+/** The answers offered: cash taken out is business float or personal; anything else can also be split. */
+const choicesFor = cash => (cash ? ['cash', 'personal'] : ['business', 'personal', 'transfer']);
+
+function answerButtons(line, pick = '', cash = false) {
   return `<span class="bank-answers" role="group" aria-label="What is ${esc(line.description || 'this charge')}?">
-    ${['business', 'personal', 'transfer'].map(as => `<button type="button" class="btn sm${pick === as ? ' gold' : ''}" data-bank-answer="${as}" data-line="${esc(line.id)}">${ANSWER_WORD[as]}</button>`).join('')}
+    ${choicesFor(cash).map(as => `<button type="button" class="btn sm${pick === as ? ' gold' : ''}" data-bank-answer="${as}" data-line="${esc(line.id)}">${ANSWER_WORD[as]}</button>`).join('')}
+    ${cash ? '' : `<button type="button" class="btn sm" data-bank-split="${esc(line.id)}" aria-expanded="${splitOpen === line.id}">Split</button>`}
   </span>`;
 }
 
-function reviewRow({ line, suggest, recipient }) {
+function splitForm(line) {
+  if (splitOpen !== line.id) return '';
+  return `<span class="bank-split">
+    <label class="bank-rule-field"><span>Business part of ${esc(money(line.amount, line.currency))}</span>
+      <input type="number" inputmode="decimal" step="0.01" min="0.01" max="${esc((line.amount - 0.01).toFixed(2))}" data-bank-split-amount="${esc(line.id)}" placeholder="e.g. ${esc((line.amount / 2).toFixed(2))}"></label>
+    <button type="button" class="btn sm gold" data-bank-split-save="${esc(line.id)}">File the business part</button>
+    <button type="button" class="btn sm" data-bank-split-cancel>Cancel</button>
+  </span>`;
+}
+
+function groupRow(group) {
+  const { items, label, key } = group;
+  const first = items[0];
+  const cash = items.every(item => item.cash);
+  const totals = {};
+  for (const item of items) totals[item.line.currency || 'CAD'] = (totals[item.line.currency || 'CAD'] || 0) + Math.round(item.line.amount * 100);
+  const total = Object.entries(totals).map(([currency, sum]) => money(sum / 100, currency)).join(' + ');
+  const picks = new Set(items.map(item => item.suggest?.as || ''));
+  const pick = picks.size === 1 ? [...picks][0] : '';
+  const note = first.recipient ? `E-transfers to ${recipientLabel(first.recipient)}. Your answer is remembered for the next ones.` : 'One answer files them all. Open the list to answer one by one.';
+  return `<li class="finder-failure bank-row bank-group">
+    <span class="bank-line"><strong>${esc(label || 'Charges')}</strong><br><span class="finder-setaside-why">${items.length} charges · ${esc(shortDay(items[items.length - 1].line.date))} to ${esc(shortDay(first.line.date))}</span></span>
+    <span class="bank-amount">${esc(total)}</span>
+    <span class="bank-note">${esc(note)}</span>
+    <span class="bank-answers" role="group" aria-label="What are the ${items.length} charges from ${esc(label || 'this shop')}?">
+      ${choicesFor(cash).map(as => `<button type="button" class="btn sm${pick === as ? ' gold' : ''}" data-bank-group-answer="${as}" data-group="${esc(key)}">${ANSWER_WORD[as]} · all ${items.length}</button>`).join('')}
+    </span>
+    <details class="bank-group-list"><summary>Answer one by one</summary><ul class="finder-failures-list">${items.map(reviewRow).join('')}</ul></details>
+  </li>`;
+}
+
+function reviewRow({ line, suggest, recipient, cash }) {
   let note = '';
+  if (cash) note = 'Cash taken out. For the business (fair change, small purchases) or personal? Business cash is counted in your cash box, not filed as an expense: what you buy with it gets its own receipt.';
   if (suggest?.by === 'rule') note = `Suggested: ${ANSWER_WORD[suggest.as]} (your rule for “${suggest.rule.match}”)`;
   else if (suggest?.by === 'sorting') note = `Suggested: Business, ${suggest.category}`;
   if (recipient) note = [`Who is ${recipientLabel(recipient)}? Your answer is remembered for the next e-transfers to them.`, note].filter(Boolean).join(' ');
   return `<li class="finder-failure bank-row">${lineText(line)}
     ${note ? `<span class="bank-note">${esc(note)}</span>` : ''}
-    ${answerButtons(line, suggest?.as || '')}</li>`;
+    ${answerButtons(line, suggest?.as || '', cash)}${splitForm(line)}</li>`;
 }
 
 function ledgerText({ expense, filed, category }) {
@@ -235,8 +287,10 @@ function whyText(item) {
   const word = ANSWER_WORD[as] || '';
   if (as === 'business') {
     const who = by === 'recipient' ? `you said e-transfers to ${recipientLabel(recipient)} are business` : by === 'rule' ? `your rule for “${rule.match}”` : 'your answer';
+    if (item.split) return `Business part ${money(item.amount, item.line.currency)} of ${money(item.line.amount, item.line.currency)}, ${ledgerText(item)} · the rest is personal`;
     return `Business, ${ledgerText(item)} · ${who}`;
   }
+  if (as === 'cash') return 'Business cash · counted in your cash box';
   if (by === 'recipient') return `${word} · you said e-transfers to ${recipientLabel(recipient)} are ${word.toLowerCase()}`;
   if (by === 'rule') return `${word} · your rule for “${rule.match}”`;
   if (by === 'pair') return 'Transfer · the money arrived in another of your accounts';
@@ -251,14 +305,18 @@ function backButton(line) {
 
 function doneRow(item) {
   if (item.as === 'receipt') return matchRow(item, false);
-  return `<li class="finder-failure bank-row">${lineText(item.line)}<span class="bank-note">${esc(whyText(item))}</span>${backButton(item.line)}</li>`;
+  // Only rows this screen made: a receipt found for one takes its place.
+  const find = deps.findBankReceipt && !item.split && item.expense?.bankLine === item.line.id
+    ? `<button type="button" class="btn sm" data-bank-find="${esc(item.line.id)}">Find the receipt</button>` : '';
+  return `<li class="finder-failure bank-row">${lineText(item.line)}<span class="bank-note">${esc(whyText(item))}</span>${find}${backButton(item.line)}</li>`;
 }
 
 function asideRow(item) {
   return `<li class="finder-failure bank-row">${lineText(item.line)}<span class="bank-note">${esc(whyText(item))}</span>${backButton(item.line)}</li>`;
 }
 
-function matchRow({ line, expense, why }, ask) {
+function matchRow({ line, expense, why, subscription }, ask) {
+  if (subscription) why = `${why}. If it is, the bank charge is not filed a second time.`;
   const receipt = `${expense.vendor || expense.desc || 'Receipt'} · ${money(Number(expense.amount), expense.currency)} · ${shortDay(expense.date)}`;
   return `<li class="finder-failure bank-row">${lineText(line)}
     <span class="bank-match"><span aria-hidden="true">↳</span> ${esc(receipt)}<br><span class="finder-setaside-why">${esc(why)}</span></span>
@@ -316,10 +374,11 @@ async function commit() {
   render();
   await save();
   const done = await syncLedger().catch(error => { console.warn('[bank-check] ledger filing', error); return null; });
-  if (done && (done.filed || done.removed)) {
+  if (done && (done.filed || done.removed || done.swapped)) {
     const parts = [];
     if (done.filed) parts.push(`${done.filed} charge${done.filed === 1 ? '' : 's'} filed in your expense ledger`);
     if (done.removed) parts.push(`${done.removed} taken back out of it`);
+    if (done.swapped) parts.push(`${done.swapped} bank row${done.swapped === 1 ? '' : 's'} replaced by the receipt you filed`);
     message = [message, `${parts.join(', ')}.`].filter(Boolean).join(' ');
     render();
   }
@@ -339,14 +398,21 @@ async function syncLedger() {
   if (filing || !deps?.fileBankExpense || !deps.saveLedger || (deps.ledgerReady && !deps.ledgerReady())) return null;
   filing = true;
   try {
-    const result = sortCharges({ lines: data.lines, expenses: deps.expenses(), links: data.links, answers: data.answers, who: data.who, rules: data.rules, category: categoryFor });
+    let result = sortCharges({ lines: data.lines, expenses: deps.expenses(), links: data.links, answers: data.answers, who: data.who, rules: data.rules, category: categoryFor });
+    let filed = 0, removed = 0, swapped = 0;
+    // A receipt filed since (the Gmail finder, a scan, the form) takes the place
+    // of the row this screen made, so the cost is counted once.
+    for (const swap of receiptsForFiled({ sorted: result, expenses: deps.expenses(), links: data.links })) {
+      if (deps.removeBankExpense?.(swap.line.id, swap.bankExpense.id)) { setLink(swap.line.id, String(swap.receipt.id)); swapped++; }
+    }
+    if (swapped) result = sortCharges({ lines: data.lines, expenses: deps.expenses(), links: data.links, answers: data.answers, who: data.who, rules: data.rules, category: categoryFor });
     const business = new Set(result.done.filter(item => item.as === 'business').map(item => item.line.id));
-    let filed = 0, removed = 0;
     for (const item of chargesToFile(result)) {
       const line = item.line;
+      const desc = line.description || 'Bank charge';
       const entry = await deps.fileBankExpense({
-        bankLine: line.id, desc: line.description || 'Bank charge', cat: item.category || 'Other',
-        currency: line.currency || 'CAD', amount: line.amount, date: line.date,
+        bankLine: line.id, desc: item.split ? `${desc} (business part)` : desc, cat: item.category || 'Other',
+        currency: line.currency || 'CAD', amount: item.split ? item.amount : line.amount, date: line.date,
         paidWith: line.account || bankSourceName(line.source),
       });
       if (entry) { setLink(line.id, String(entry.id)); filed++; }
@@ -357,8 +423,8 @@ async function syncLedger() {
       const row = expenses.find(e => e && String(e.id) === String(link) && e.bankLine === id);
       if (row && deps.removeBankExpense?.(id, row.id)) { setLink(id, undefined); removed++; }
     }
-    if (filed || removed) { await deps.saveLedger(); await save(); render(); }
-    return { filed, removed };
+    if (filed || removed || swapped) { await deps.saveLedger(); await save(); render(); }
+    return { filed, removed, swapped };
   } finally {
     filing = false;
   }
@@ -374,9 +440,10 @@ function lineById(id) { return data.lines.find(line => line.id === id); }
 /** The publisher's answer on one charge, and what to offer next. */
 function answer(id, as) {
   const line = lineById(id);
-  if (!line || !['business', 'personal', 'transfer'].includes(as)) return;
+  if (!line || !HAND_ANSWERS.includes(as) || as === 'split') return;
   const now = Date.now();
   data.answers[id] = { as, at: now };
+  if (splitOpen === id) splitOpen = '';
   if (data.links[id] === 'none') setLink(id, undefined);   // the old "Not needed" gives way to the answer
   offer = null;
   const recipient = etransferRecipient(line);
@@ -386,6 +453,7 @@ function answer(id, as) {
     return;
   }
   message = `${line.description || 'The charge'} filed as ${ANSWER_WORD[as].toLowerCase()}.`;
+  if (as === 'cash') return;   // each withdrawal is asked about: no rule for cash
   const shop = String(line.description || '').trim().slice(0, 40);
   const existing = cleanBankRules(data.rules).find(r => r.match.toLowerCase() === shop.toLowerCase());
   if (shop.replace(/[^a-z]/gi, '').length >= 2 && !(existing && existing.as === as && existing.auto)) offer = { match: shop, as };
@@ -400,7 +468,7 @@ function moveBack(id) {
   const recipient = etransferRecipient(line);
   const own = answerOf(data.answers, id);
   if (data.links[id] === 'none') setLink(id, undefined);
-  if (own === 'business' || own === 'personal' || own === 'transfer') {
+  if (HAND_ANSWERS.includes(own)) {
     data.answers[id] = { as: '', at: now };
     if (recipient && answerOf(data.who, recipient) === own) data.who[recipient] = { as: '', at: now };
     message = `${line.description || 'The charge'} is back in To review.`;
@@ -416,6 +484,49 @@ function moveBack(id) {
   message = `${line.description || 'The charge'} is back in To review.`;
 }
 
+/** One answer for every charge in a shop group (or to one e-transfer recipient). */
+function answerGroup(key, as) {
+  const group = groupReview(sorted().review).find(g => g.key === key);
+  if (!group || !HAND_ANSWERS.includes(as) || as === 'split') return;
+  for (const item of group.items) answer(item.line.id, as);
+  if (group.items[0].recipient) return;
+  message = `${group.items.length} charges from ${group.label || 'this shop'} filed as ${ANSWER_WORD[as].toLowerCase()}.`;
+  // The words the charges share, so the rule covers every branch or order number.
+  const shop = shopWords(group.items[0].line.description).slice(0, 40);
+  offer = as !== 'cash' && shop.replace(/[^a-z]/gi, '').length >= 2 ? { match: shop, as } : null;
+}
+
+const splitInput = id => [...host.querySelectorAll('[data-bank-split-amount]')].find(el => el.dataset.bankSplitAmount === id) || null;
+
+/** "Part business": only the amount given goes into the ledger. */
+function saveSplit(id) {
+  const line = lineById(id);
+  const input = splitInput(id);
+  const part = Math.round(Number(String(input?.value || '').replace(',', '.')) * 100) / 100;
+  if (!line) return false;
+  if (!(part > 0 && part < line.amount)) {
+    message = `Type the business part: more than zero and less than ${money(line.amount, line.currency)}. If all of it is business, press Business.`;
+    render();
+    splitInput(id)?.focus();
+    return false;
+  }
+  data.answers[id] = { as: 'split', amount: part, at: Date.now() };
+  if (data.links[id] === 'none') setLink(id, undefined);
+  splitOpen = ''; offer = null;
+  message = `${money(part, line.currency)} of ${line.description || 'the charge'} filed as business. The rest is personal.`;
+  return true;
+}
+
+/** Search Gmail for a charge's receipt: the shop's name, a few days either side. */
+async function findReceipt(id) {
+  const line = lineById(id);
+  if (!line || !deps.findBankReceipt) return;
+  const day = offset => new Date(Date.parse(`${line.date}T12:00:00Z`) + offset * 86400000).toISOString().slice(0, 10);
+  const query = (shopWords(line.description) || line.description || '').split(' ').slice(0, 3).join(' ');
+  const opened = await deps.findBankReceipt({ query, from: day(-5), to: day(3) });
+  if (!opened) { message = 'Could not open the Gmail finder. Open the Gmail Finder tab and search for the shop there.'; render(); }
+}
+
 async function onClick(event) {
   if (event.target.closest('.bank-rules > summary')) { rulesOpen = !rulesOpen; return; }
   const target = event.target.closest('button');
@@ -427,6 +538,15 @@ async function onClick(event) {
   if (ds.bankReject) { setLink(ds.bankReject, 'nomatch'); message = 'That receipt is no longer offered for this charge. It is back in Needs an answer.'; offer = null; await commit(); return; }
   if (ds.bankUndo) { setLink(ds.bankUndo, undefined); message = ''; offer = null; await commit(); return; }
   if (ds.bankAnswer) { answer(ds.line, ds.bankAnswer); await commit(); return; }
+  if (ds.bankGroupAnswer) { answerGroup(ds.group, ds.bankGroupAnswer); await commit(); return; }
+  if (ds.bankSplit) {
+    splitOpen = splitOpen === ds.bankSplit ? '' : ds.bankSplit; render();
+    splitInput(ds.bankSplit)?.focus();
+    return;
+  }
+  if ('bankSplitCancel' in ds) { splitOpen = ''; render(); return; }
+  if (ds.bankSplitSave) { if (saveSplit(ds.bankSplitSave)) await commit(); return; }
+  if (ds.bankFind) { await findReceipt(ds.bankFind); return; }
   if (ds.bankBack) { moveBack(ds.bankBack); await commit(); return; }
   if ('bankAcceptAll' in ds) {
     const now = Date.now();

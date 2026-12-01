@@ -89,4 +89,54 @@ describe('bank charges answered Business go into the expense ledger', () => {
     expect(ready.deps.fileBankExpense.mock.calls.map(([arg]) => arg.bankLine)).toEqual(['adobe', 'canva']);
     expect(ready.ledger.map(row => row.bankLine)).toEqual(['canva']);
   });
+
+  it('answers a shop group at once, files only the business part of a split, and asks about cash', async () => {
+    const { deps, ledger } = ledgerDeps();
+    const host = await mount([line('c1', 'CHIPOTLE 1234', 14.46), line('c2', 'CHIPOTLE 5678', 12), line('costco', 'Costco', 120), line('atm', 'ATM W/D QUEEN ST', 60)], deps);
+    expect(host.querySelector('[data-bank-answer="cash"][data-line="atm"]')).not.toBeNull();
+    expect(host.querySelector('[data-bank-answer="business"][data-line="atm"]')).toBeNull();
+    host.querySelector('[data-bank-group-answer="personal"]').click();
+    await settle(); await settle();
+    expect(saved().answers.c1.as).toBe('personal');
+    expect(saved().answers.c2.as).toBe('personal');
+
+    host.querySelector('[data-bank-split="costco"]').click();
+    const input = host.querySelector('[data-bank-split-amount="costco"]');
+    input.value = '150';
+    host.querySelector('[data-bank-split-save="costco"]').click();
+    expect(host.querySelector('.bank-message').textContent).toContain('less than');
+    host.querySelector('[data-bank-split-amount="costco"]').value = '45';
+    host.querySelector('[data-bank-split-save="costco"]').click();
+    await settle(); await settle();
+    expect(ledger).toEqual([expect.objectContaining({ desc: 'Costco (business part)', amount: 45, bankLine: 'costco' })]);
+
+    host.querySelector('[data-bank-answer="cash"][data-line="atm"]').click();
+    await settle(); await settle();
+    host.querySelector('[data-bank-pile="aside"]').click();
+    expect(host.textContent).toContain('Business cash: $60.00');
+    expect(ledger).toHaveLength(1);
+  });
+
+  it('lets a receipt filed later take the place of the bank row', async () => {
+    const { deps, ledger } = ledgerDeps();
+    deps.findBankReceipt = vi.fn(async () => true);
+    const host = await mount([line('adobe', 'Adobe', 37.28)], deps);
+    host.querySelector('[data-bank-answer="business"][data-line="adobe"]').click();
+    await settle(); await settle();
+    host.querySelector('[data-bank-pile="done"]').click();
+    host.querySelector('[data-bank-find="adobe"]').click();
+    await settle();
+    expect(deps.findBankReceipt).toHaveBeenCalledWith({ query: 'adobe', from: '2026-11-21', to: '2026-11-29' });
+
+    ledger.push({ id: 500, vendor: 'Adobe', desc: 'Creative Cloud', cat: 'Software', amount: 37.28, currency: 'CAD', date: '2026-11-26' });
+    vi.resetModules();                                  // open the screen again, as after the Gmail finder
+    const { mountBankCheck } = await import('../src/features/bank-check.js');
+    const host2 = document.createElement('div');
+    document.body.replaceChildren(host2);
+    await mountBankCheck(host2, deps);
+    await settle(); await settle();
+    expect(ledger.map(row => row.id)).toEqual([500]);
+    expect(saved().links.adobe).toBe('500');
+    expect(host2.querySelector('.bank-message').textContent).toContain('replaced the bank’s row');
+  });
 });

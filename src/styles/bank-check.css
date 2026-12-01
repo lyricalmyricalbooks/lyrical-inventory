@@ -38,12 +38,18 @@
 .bank-row .bank-note { flex: 1 1 100%; order: 3; font-size: var(--text-sm); color: var(--content-secondary); overflow-wrap: anywhere; }
 .bank-row .bank-answers { display: flex; flex-wrap: wrap; gap: var(--space-2); order: 4; }
 .bank-row .bank-answers .btn, .bank-row > .btn { min-height: 44px; }
-.bank-row > [data-bank-back] { order: 4; }
+.bank-row > [data-bank-back], .bank-row > [data-bank-find] { order: 4; }
 .bank-rule-add { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); padding: var(--space-3) var(--space-4); }
 .bank-rule-field { display: grid; gap: var(--space-1); font-size: var(--text-sm); color: var(--content-secondary); }
 .bank-rule-field input, .bank-rule-field select { min-height: 44px; min-width: 0; }
 .bank-rule-field input { width: min(240px, 100%); }
+/* Round two: shop groups, split, cash box. */
+.bank-row .bank-split { flex: 1 1 100%; order: 5; display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); }
+.bank-row .bank-group-list { flex: 1 1 100%; order: 5; }
+.bank-group-list > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-size: var(--text-sm); font-weight: 600; color: var(--content-primary); }
+.bank-group-list > .finder-failures-list { border-inline-start: 2px solid var(--border-default); margin-inline-start: var(--space-1); }
 @media (max-width: 480px) {
+  .bank-row .bank-split, .bank-row .bank-split .btn { width: 100%; }
   .bank-piles { width: 100%; }
   .bank-row .bank-answers { width: 100%; }
   .bank-row .bank-answers .btn { flex: 1 1 0; }
