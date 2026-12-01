@@ -19,6 +19,8 @@
 // What moves is the screen: rendering, filtering, paging, the trips panel and
 // the exports. That is the part nothing else in the app reaches into.
 import { storageGet } from '../lib/safe-storage.js';
+import { matchBankLines } from '../lib/bank-match.js';
+import { answerOf } from '../lib/bank-sort.js';
 import {
   $,
   TAX_CENTER,
@@ -1056,12 +1058,31 @@ function _tcLedgerKey(sourceType, sourceId, itemId) {
 }
 
 /** What the trail lines read, gathered once per repaint rather than per row. */
+// Expenses not joined to a bank charge yet, each with the charge that looks
+// like the same purchase (same amount within a few days, as the Bank check
+// matches them). Charges already answered as personal, a transfer or "not
+// needed" are left out, and so is any pair the publisher turned down there.
+function bankSuggestionsFor(bank, expenses) {
+  if (!bank || !Array.isArray(bank.lines) || !bank.lines.length) return () => null;
+  const answers = bank.answers || {};
+  const aside = new Set(['personal', 'transfer', 'cash', 'none']);
+  const byExpense = new Map();
+  try {
+    matchBankLines(bank.lines, expenses.filter(e => e && !e.bankLine), { links: bank.links || {} }).matched
+      .filter(m => m.why !== 'You matched these' && !aside.has(answerOf(answers, m.line.id)))
+      .forEach(m => byExpense.set(String(m.expense.id), m.line));
+  } catch (_) { /* no suggestions */ }
+  return id => byExpense.get(String(id)) || null;
+}
+
 function _tcTrailContext() {
   const expenses = new Map((TAX_CENTER.businessExpenses || []).filter(Boolean).map(e => [String(e.id), e]));
   const subs = new Map((TAX_CENTER.recurring || []).filter(Boolean).map(sub => [String(sub.id), sub.desc || '']));
+  const bank = bankSnapshot();
   return {
     expenses,
-    bank: bankSnapshot(),
+    bank,
+    bankSuggestion: bankSuggestionsFor(bank, [...expenses.values()]),
     subscriptionName: id => subs.get(id) || '',
     safeUrl: url => (/^https:\/\/mail\.google\.com\//.test(url) ? followableUrl(url) : ''),
     feeExpenseId: (year, cur) => {

@@ -104,7 +104,7 @@ function bankStep(prefix, line, fallbackId) {
 /**
  * Where a business expense (Tax Centre) came from and what it is tied to.
  * @param {any} e the saved expense
- * @param {{bank?: any, subscriptionName?: (id: string) => string, safeUrl?: (url: string) => string}} [ctx]
+ * @param {{bank?: any, subscriptionName?: (id: string) => string, safeUrl?: (url: string) => string, bankSuggestion?: (expenseId: string) => any}} [ctx]
  */
 export function businessExpenseTrail(e, ctx = {}) {
   if (!e) return [];
@@ -126,6 +126,15 @@ export function businessExpenseTrail(e, ctx = {}) {
   if (!e.bankLine) {
     const matched = bankLineMatchedTo(ctx.bank, e.id);
     if (matched) steps.push(bankStep('Paid', matched.date ? matched : null, matched.id));
+    else {
+      // Not joined yet, but a bank charge looks like the same purchase: one tap
+      // opens it on the Bank check, where "That's it" joins the two.
+      const maybe = ctx.bankSuggestion ? ctx.bankSuggestion(String(e.id)) : null;
+      if (maybe && maybe.id) {
+        const where = [trailDay(maybe.date), bankWhere(maybe)].filter(Boolean).join(', ');
+        steps.push({ text: `Looks like your bank charge${where ? ` of ${where}` : ''} · check it`, ref: { to: 'bank', id: String(maybe.id) } });
+      }
+    }
   }
   return steps;
 }

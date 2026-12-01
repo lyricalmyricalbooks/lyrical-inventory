@@ -47,7 +47,9 @@ import { ensureXlsx, loadExternalScript } from './lib/external-scripts.js';
 import { buildActivityFeed } from './lib/activity-feed.js';
 import { buildAttentionSignals, SIGNAL_GROUPS, GROUP_LABELS, GROUP_ICONS, isUrgent } from './lib/attention-signals.js';
 import { stripeChargeOfRow, findSaleForCharge, saleTrail } from './lib/money-trail.js';
-import { initMoneyLinks, registerMoneyOpener, setMoneyLinkNotifier, whenDrawn, spotlight, findByData, trailHtml, moneyLinkHtml } from './features/money-links.js';
+import { authorExpensesOwed, storesOwedTotals, moneyTotalText } from './lib/money-totals.js';
+import { renderMonthMoney } from './features/month-money.js';
+import { initMoneyLinks, registerMoneyOpener, setMoneyLinkNotifier, whenDrawn, spotlight, findByData, trailHtml, moneyLinkHtml, moneyWorkWaiting } from './features/money-links.js';
 import {
   RECEIPT_SCAN_SCHEMA,
   _applyScanCategory,
@@ -5812,19 +5814,15 @@ function todayUnsentBooks(books) {
 // and how many store accounts that is. Today's ledger and the phone's All
 // Books strip both show it.
 function storesOwedSummary() {
-  let storesOwing = 0;
-  const owedByCur = new Map();
-  for (const [bid, s] of Object.entries(states)) {
-    if (isTestBook(BOOKS[bid])) continue;
-    const cur = BOOKS[bid]?.currency || '';
-    let owed = 0;
-    for (let i = 0; i < (s.stores || []).length; i++) {
-      const due = s.stores[i].amountOwed || 0;
-      if (due > 0) { owed += due; storesOwing += 1; }
-    }
-    if (owed > 0) owedByCur.set(cur, (owedByCur.get(cur) || 0) + owed);
-  }
-  return { text: [...owedByCur].map(([c, v]) => fmtWhole(v, c)).join(' + '), storesOwing };
+  const owing = [];
+  const books = Object.entries(states)
+    .filter(([bid]) => BOOKS[bid] && !isTestBook(BOOKS[bid]))
+    .map(([bid, s]) => {
+      if ((s.stores || []).some(st => (Number(st?.amountOwed) || 0) > 0.004)) owing.push(bid);
+      return { stores: s.stores, currency: getBookCurrencyCode(BOOKS[bid]) };
+    });
+  const totals = storesOwedTotals(books);
+  return { text: moneyTotalText(totals.byCurrency, '', { whole: true }), storesOwing: totals.count, books: owing };
 }
 
 function renderTodayLedger() {
@@ -5837,7 +5835,12 @@ function renderTodayLedger() {
     if (!isTestBook(BOOKS[bid])) stock += s.stock || 0;
   }
   const titles = Object.values(BOOKS).filter((b) => !isTestBook(b)).length;
-  const { text: owed, storesOwing } = storesOwedSummary();
+  const { text: owed, storesOwing, books: owingBooks } = storesOwedSummary();
+  // One book owing: straight to its stores. Several: the all-books view, which
+  // lists every store that owes.
+  const owedGo = owingBooks.length === 1
+    ? `switchBook(${JSON.stringify(String(owingBooks[0]))});switchTab('consignment')`
+    : owingBooks.length ? "switchBook('all')" : "switchTab('consignment')";
   const unsent = unsentSalesForDay(todayUnsentBooks(books), today()).sales;
   const soldSub = unsent
     ? `${unsent} ${unsent === 1 ? 'sale' : 'sales'} waiting to upload`
@@ -5846,9 +5849,9 @@ function renderTodayLedger() {
     { label: 'Sold today', value: String(day.units), sub: soldSub, tab: 'history', tone: unsent ? 'waiting' : '' },
     { label: 'Taken', value: day.sales ? fairTotalsText(day.totals) : '—', sub: 'Cash and card', tab: 'history' },
     { label: 'On hand', value: String(stock), sub: `Across ${titles} ${titles === 1 ? 'title' : 'titles'}`, tab: 'dashboard' },
-    { label: 'Stores owe', value: owed || '—', sub: storesOwing ? `From ${storesOwing} ${storesOwing === 1 ? 'store' : 'stores'}` : 'Nothing owed', tab: 'consignment', tone: owed ? 'owed' : '' },
+    { label: 'Stores owe', value: owed || '—', sub: storesOwing ? `From ${storesOwing} ${storesOwing === 1 ? 'store' : 'stores'}` : 'Nothing owed', go: owedGo, tone: owed ? 'owed' : '' },
   ];
-  el.innerHTML = figs.map((f) => `<button type="button" class="ledger-fig${f.tone ? ` is-${f.tone}` : ''}" onclick="switchTab('${f.tab}')">
+  el.innerHTML = figs.map((f) => `<button type="button" class="ledger-fig${f.tone ? ` is-${f.tone}` : ''}" onclick="${f.go ? escapeHtml(f.go) : `switchTab('${f.tab}')`}">
     <span class="ledger-label">${f.label}</span><span class="ledger-value tnum">${escapeHtml(f.value)}</span><span class="ledger-sub">${escapeHtml(f.sub)}</span></button>`).join('');
 }
 
@@ -6466,6 +6469,13 @@ function updateAllOverview() {
   // After the channel figures: the phone list ranks books by their revenue.
   renderPhoneBooks(allBooksVisible);
   renderCombinedConsignmentSummary(allBooksVisible);
+  renderMonthMoney($('month-money-host'), {
+    show: !!window.IS_PUBLISHER && !isAuthor(),
+    books: allBooksVisible.map(b => ({ id: b.id, title: b.title, currency: getBookCurrencyCode(b), state: states[b.id] })),
+    businessExpenses: TAX_CENTER.businessExpenses || [],
+    today: today(),
+    home: TAX_CENTER.settings?.baseCurrency || 'CAD',
+  });
   renderOverviewRail();
 }
 
@@ -6545,7 +6555,8 @@ function renderAllBooksStrips(allBooksVisible) {
   } else {
     list.innerHTML = allBooksVisible.map(book => {
     const s = states[book.id] || defaultState(book);
-    const owed = sumMoney(s.stores, st => st.amountOwed);
+    const owedNow = storesOwedTotals([{ stores: s.stores, currency: book.currency }], book.currency);
+    const owed = owedNow.byCurrency.reduce((n, b) => n + b.amount, 0);
     const pct = Math.max(0, s.stock / (book.maxPrint || 1) * 100);
     const stockClass = s.stock <= book.threshold ? 'danger' : s.stock <= book.threshold * 2 ? 'warn' : 'gold';
     const cost = book.productionCost || 0;
@@ -6639,7 +6650,7 @@ function renderAllBooksStrips(allBooksVisible) {
           <div class="bsk-label">Sold</div>
         </div>
         <div class="bsk">
-          <div class="bsk-val">${owed > 0 ? fmtWhole(owed, book.currency) : '—'}</div>
+          <div class="bsk-val">${owed > 0 ? escapeHtml(moneyTotalText(owedNow.byCurrency, '', { whole: true })) : '—'}</div>
           <div class="bsk-label">Owed</div>
         </div>
         <div class="bsk">
@@ -7370,7 +7381,10 @@ function automationTodoInput() {
   // The same list the review inbox shows, so a count here and the inbox itself
   // can never disagree about what is waiting.
   const review = safe(() => reviewQueueSnapshot().summary, { receipts: 0, labels: 0, ready: 0 });
+  const moneyWork = safe(() => moneyWorkWaiting(TAX_CENTER.businessExpenses || []), { bankToSort: 0, feeYears: [] });
   return {
+    bankChargesToSort: moneyWork.bankToSort,
+    stripeFeeYearsToFile: moneyWork.feeYears,
     websiteOrdersToReview: safe(() => bigCartelOrdersToReview(), 0),
     labelledOrderNums,
     cardPaymentsToMatch,
@@ -7580,6 +7594,8 @@ document.addEventListener('click', (event) => {
   // One invoice, or the Stripe payments waiting for a book: open the thing itself.
   if (fix === 'invoice' && fixNum) { openInvoiceFromAlert(fixNum); return; }
   if (fix === 'payments') { void window.openMoneyRecord?.({ to: 'payments' }); return; }
+  // Money work waiting: the bank check, or one year's Stripe fees.
+  if (fix === 'money' && fixTab) { void window.openMoneyRecord?.(fixNum ? { to: fixTab, year: fixNum } : { to: fixTab }); return; }
   if (fix === 'tab' && fixTab) { switchTab(fixTab); return; }
   if (fix === 'book' && fixBook) {
     // switchBook first: switchTab alone cannot leave the all-books screen.
@@ -7837,6 +7853,27 @@ function updateTodoBadge(result) {
   document.querySelectorAll('.todo-nav-badge').forEach(el => {
     el.textContent = count > 99 ? '99+' : String(count);
     el.hidden = count === 0;
+  });
+  updateMoneyBadges();
+}
+
+// Counts beside Receipts and Stripe in the menu: the same numbers the To-do
+// list words ("4 bank charges need an answer"), so the two never disagree.
+// The phone's More sheet copies the menu, badges included.
+function updateMoneyBadges() {
+  if (!window.IS_PUBLISHER || isAuthor()) {
+    document.querySelectorAll('[data-money-badge]').forEach(el => { el.hidden = true; });
+    return;
+  }
+  const input = (() => { try { return automationTodoInput(); } catch (_) { return {}; } })();
+  const counts = {
+    receipts: Number(input.bankChargesToSort) || 0,
+    stripe: (Number(input.cardPaymentsToMatch) || 0) + (Array.isArray(input.stripeFeeYearsToFile) ? input.stripeFeeYearsToFile.length : 0),
+  };
+  document.querySelectorAll('[data-money-badge]').forEach(el => {
+    const n = counts[el.dataset.moneyBadge] || 0;
+    el.textContent = n > 99 ? '99+' : String(n);
+    el.hidden = n === 0;
   });
 }
 
@@ -9548,14 +9585,9 @@ function renderArtistReimburseBanner() {
   const banner = $('artist-reimburse-banner');
   if (!banner) return;
   if (!isAuthor()) { banner.style.display = 'none'; return; }
-  const owed = [];
-  let total = 0;
-  for (const e of expensesWithSettlements(s)) {
-    if (!e.received && !isGratuityExpense(e)) {
-      owed.push(e);
-      total += (Number(e.amount) || 0);
-    }
-  }
+  // The same rows and total the publisher's dashboard and Settle up count.
+  const owedNow = authorExpensesOwed(s, cur);
+  const owed = owedNow.rows;
   if (!owed.length) { banner.style.display = 'none'; return; }
   // In a Settle up these come off the one net payment instead of being paid
   // to the link on their own.
@@ -9564,7 +9596,7 @@ function renderArtistReimburseBanner() {
   // Every one of them is a line on the money card, which says the rest.
   if (inSettle === owed.length && book.profitTiers?.length) { banner.style.display = 'none'; return; }
   banner.style.display = '';
-  $('arb-amount').textContent = fmt(total, cur);
+  $('arb-amount').textContent = moneyTotalText(owedNow.byCurrency, fmt(0, cur));
   $('arb-detail').textContent = `${owed.length} expense${owed.length !== 1 ? 's' : ''} your publisher will pay you back for`;
   const linkNote = s.artistPaymentLink ? 'Your publisher pays this to your saved payment link' : 'Add your payment link below so your publisher can pay you';
   const settleNote = n => settle.publisherPays
@@ -10722,7 +10754,7 @@ consumeTransferPaidReturn();
 // it) and leaves every other part of the address as it is.
 startAppSwitch();
 // One search box (top-bar 🔍, Ctrl/⌘ K, "/"): this app's books and the website's.
-startAppSearch();
+startAppSearch({ moneySources: () => ({ businessExpenses: TAX_CENTER.businessExpenses || [] }) });
 // The return lands in the tab Stripe opened; refresh any other open tab too.
 window.addEventListener('storage', e => { if (e.key === PAID_TAP_KEY) { try { renderArtistTransfers(); } catch (_) { /* still loading */ } } });
 
@@ -11163,12 +11195,7 @@ function markExpenseReceived(id) {
 
 export function renderPendingExpenses() {
   const s = getState(), book = getBook(), cur = book.currency;
-  const pending = [];
-  for (const e of expensesWithSettlements(s)) {
-    if (!e.received && !isGratuityExpense(e)) {
-      pending.push(e);
-    }
-  }
+  const pending = authorExpensesOwed(s, cur).rows.slice();
   const sect = $('d-pending-expenses-sect'), list = $('d-pending-expenses-list');
   if (!sect) return;
   // In the Settle up, one net payment covers these.
@@ -11631,15 +11658,18 @@ function renderStoresPhoneHead(stores, cur) {
   const head = $('stores-phone-head');
   const list = $('stores-list');
   if (!head || !list) return;
-  let owed = 0, shelf = 0, owing = 0, holding = 0;
+  let shelf = 0, holding = 0;
   for (const st of stores) {
-    owed += st.amountOwed || 0; shelf += st.outstanding || 0;
-    if (st.amountOwed > 0) owing += 1;
+    shelf += st.outstanding || 0;
     if (st.outstanding > 0) holding += 1;
   }
+  // The same rule as the dashboard and the Today ledger.
+  const owedNow = storesOwedTotals([{ stores, currency: cur }], cur);
+  const owing = owedNow.count;
+  const owedText = moneyTotalText(owedNow.byCurrency, '', { whole: true });
   const chip = (key, label, n) => `<button type="button" class="book-chip${storesPhoneFilter === key ? ' is-on' : ''}" aria-pressed="${storesPhoneFilter === key}" onclick="setStoresPhoneFilter('${key}')">${label} <span class="tnum">${n}</span></button>`;
   head.innerHTML = stores.length ? `<div class="phone-ledger is-three">
-      <div class="ledger-fig${owed > 0 ? ' is-owed' : ''}"><span class="ledger-label">Owed</span><span class="ledger-value tnum">${owed > 0 ? escapeHtml(fmtWhole(owed, cur)) : '—'}</span></div>
+      <div class="ledger-fig${owedText ? ' is-owed' : ''}"><span class="ledger-label">Owed</span><span class="ledger-value tnum">${owedText ? escapeHtml(owedText) : '—'}</span></div>
       <div class="ledger-fig"><span class="ledger-label">On shelves</span><span class="ledger-value tnum">${shelf}</span></div>
       <div class="ledger-fig"><span class="ledger-label">Stores</span><span class="ledger-value tnum">${stores.length}</span></div>
     </div>

@@ -90,6 +90,9 @@ const MAIN_IMPORT_BUDGET = {
   // page hands main.js an opener, and links are data-only buttons. A leaf over
   // src/lib, with nothing from main.js.
   'money-links.js': 0,
+  // Set at creation. "This month's money" on All books: main.js hands it the
+  // books and expenses, so it reads nothing from main.js.
+  'month-money.js': 0,
   // The review inbox is a window over receipts.js and shipping.js, which hold its
   // data. From main.js it needs only the DOM lookup, the role check, the toast,
   // and the call that repaints the landing page after something is filed.
@@ -336,8 +339,11 @@ const MIN_EXPORTS = {
   // Written as a feature module from the start: start it, the opener registry
   // and its "not found" notice, open a record, the row helpers the openers
   // share (wait for it, pick it out, find it), the bank copy the trail reads,
-  // and the three ways a page draws a link.
-  'money-links.js': 11,
+  // and the three ways a page draws a link, plus the money work waiting
+  // (bank charges to sort, Stripe fee years to file) the To-do list counts.
+  'money-links.js': 12,
+  // Written as a feature module from the start: one card, drawn in one call.
+  'month-money.js': 1,
   // Open it, read the queue, repaint it, ask whether it is showing.
   'review-inbox.js': 4,
   // The practice book's fake spreadsheet: one writer, one renderer and the

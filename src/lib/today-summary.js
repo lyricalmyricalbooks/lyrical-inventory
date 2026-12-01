@@ -17,12 +17,22 @@
  * @returns {{ sales: number, units: number, totals: Record<string, number> }}
  */
 export function salesForDay(books, day) {
+  return salesInPeriod(books, h => h.date === day);
+}
+
+/**
+ * The same count over any stretch of days: `inPeriod(row)` says whether a row's
+ * date is in it ("this month" on the all-books summary).
+ * @param {{ id: string, currency?: string, hist?: object[] }[]} books
+ * @param {(row: object) => boolean} inPeriod
+ */
+export function salesInPeriod(books, inPeriod) {
   const seen = new Set();
   const totals = {};
   let units = 0;
   for (const book of books || []) {
     for (const h of book.hist || []) {
-      if (!h || h.voided || h.gratuity || h.chan === 'Gratuity' || h.date !== day) continue;
+      if (!h || h.voided || h.gratuity || h.chan === 'Gratuity' || !inPeriod(h)) continue;
       const qty = Number(h.qty) || 0;
       if (qty <= 0) continue;
       const amount = qty * (Number(h.price) || 0);
