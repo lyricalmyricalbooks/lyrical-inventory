@@ -168,25 +168,51 @@ export function parseStatement(text, { currency = 'CAD', fileName = '' } = {}) {
 }
 
 // ── Plaid transactions ──────────────────────────────────────────────────────
-/** Plaid transactions → lines. Plaid already counts money out as positive. */
-export function plaidLines(transactions, institution = '') {
+/** "TD Visa ••1234" for one of the bank's accounts, or ''. */
+function accountLabel(account) {
+  if (!account) return '';
+  const name = String(account.name || '').trim().slice(0, 60);
+  const mask = String(account.mask || '').replace(/[^0-9A-Za-z]/g, '').slice(-4);
+  return [name, mask ? `••${mask}` : ''].filter(Boolean).join(' ');
+}
+
+/**
+ * Plaid transactions → lines. Plaid already counts money out as positive.
+ * `accounts` (from the same sync page) names the account each charge came
+ * from; a script older than v62 sends neither, and the lines simply go without.
+ */
+export function plaidLines(transactions, institution = '', accounts = []) {
+  const byId = new Map((accounts || []).filter(a => a && a.account_id).map(a => [a.account_id, a]));
   return (transactions || []).filter(t => t && typeof t.amount === 'number' && Number.isFinite(t.amount) && !t.pending)
-    .map(t => ({
-      id: `plaid:${String(t.transaction_id || '').slice(0, 80)}`,
-      date: statementDateValid(String(t.date || '')) ? t.date : '',
-      description: String(t.merchant_name || t.name || '').slice(0, 300),
-      amount: t.amount,
-      currency: /^[A-Z]{3}$/.test(String(t.iso_currency_code || '')) ? t.iso_currency_code : 'CAD',
-      source: `bank:${String(institution || 'Plaid').slice(0, 80)}`,
-    }))
+    .map(t => {
+      const line = {
+        id: `plaid:${String(t.transaction_id || '').slice(0, 80)}`,
+        date: statementDateValid(String(t.date || '')) ? t.date : '',
+        description: String(t.merchant_name || t.name || '').slice(0, 300),
+        amount: t.amount,
+        currency: /^[A-Z]{3}$/.test(String(t.iso_currency_code || '')) ? t.iso_currency_code : 'CAD',
+        source: `bank:${String(institution || 'Plaid').slice(0, 80)}`,
+      };
+      // The bank's own wording, kept when Plaid swapped in a cleaner shop
+      // name: "SEND E-TFR ***dMb" says more than the shop name ever will.
+      if (t.merchant_name && t.name && t.name !== t.merchant_name) line.bankText = String(t.name).slice(0, 300);
+      if (t.account_id) {
+        line.accountId = String(t.account_id).slice(0, 80);
+        const label = accountLabel(byId.get(t.account_id));
+        if (label) line.account = label;
+      }
+      if (/^[A-Z_]{2,60}$/.test(String(t.category || ''))) line.kind = t.category;
+      if (/^[A-Z_]{2,100}$/.test(String(t.category_detail || ''))) line.kindDetail = t.category_detail;
+      return line;
+    })
     .filter(line => line.date && line.id !== 'plaid:');
 }
 
 /** Keep `lines` up to date with one Plaid sync page: added, modified, removed. */
-export function applyPlaidSync(lines, { added = [], modified = [], removed = [] }, institution = '') {
+export function applyPlaidSync(lines, { added = [], modified = [], removed = [], accounts = [] }, institution = '') {
   const gone = new Set([...removed.map(r => `plaid:${r.transaction_id || r}`), ...plaidLines(modified, institution).map(l => l.id)]);
   const kept = (lines || []).filter(line => !gone.has(line.id));
-  return [...kept, ...plaidLines([...added, ...modified], institution)];
+  return [...kept, ...plaidLines([...added, ...modified], institution, accounts)];
 }
 
 /** Add newly read lines, skipping any already held (same id). Newest first. */
@@ -237,7 +263,8 @@ export function matchBankLines(lines, expenses, { links = {}, from = '', to = ''
   }
   const candidates = [];
   for (const line of out) {
-    if (usedLine.has(line.id)) continue;
+    // 'nomatch': the publisher turned down a suggested receipt for this line.
+    if (usedLine.has(line.id) || links[line.id] === 'nomatch') continue;
     const lineCents = cents(line.amount);
     const lineShop = shopWords(line.description);
     for (const expense of pool) {

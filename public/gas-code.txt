@@ -1,4 +1,4 @@
-/* Lyricalmyrical Inventory — Unified Backend (v61)
+/* Lyricalmyrical Inventory — Unified Backend (v62)
  * Features:
  *  1. Gmail scanner for Big Cartel order emails, including customer-paid shipping
  *  2. Sheets sync with:
@@ -322,6 +322,11 @@
  *      in Script Properties): status, link token, token exchange (the access
  *      token stays in Script Properties), transactions sync with the cursor
  *      held by the app, and disconnect. Bump flags v60-and-older as outdated.
+ *  60. v62: the 'plaid' sync also sends which account each charge came from
+ *      (with the bank's account names and last digits), Plaid's own label for
+ *      the kind of charge (transfer, card payment, food and drink...) and how
+ *      it was paid, so the app can set transfers aside by itself. Bump flags
+ *      v61-and-older as outdated.
  */
 
 const HEADERS = [
@@ -385,8 +390,8 @@ function doGet(e) {
   const receiptModel = receiptProps.getProperty('GEMINI_MODEL') || 'gemini-3.8-flash';
   const receiptModelValid = /^[a-zA-Z0-9.-]+$/.test(receiptModel);
   return jsonOut_({
-    service: 'lyrical-sheets-webhook-v61',
-    scriptVersion: 'v61',
+    service: 'lyrical-sheets-webhook-v62',
+    scriptVersion: 'v62',
     capabilities: { reset: true, voidDeletes: true, providerEmail: true, invoiceColumn: true, getBookData: true, captureThread: true, openCallIntake: true, bounceDetection: true, senderAlias: true, mailQuota: true, ocSchedule: true, batchSync: true, bigCartelShipping: true, proxyBigCartel: true, batchEmailContent: true, cheapReceiptList: true, proxyCanadaPost: true, proxyChitChats: true, proxyZonos: true, canadaPostTracking: true, canadaPostOAuth: true, canadaPostRefund: true, graphicalEmails: true, authorPaymentEmails: true, dateOrderedRows: true, receiptExtraction: true, receiptSelfTest: true, receiptDailySweep: true, receiptHourlySweep: true, receiptLinkFetch: true, plaidBank: true, receiptBackupAi: true, pruneOrphans: true, expenseRows: true, pruneDuplicates: true, renameBook: true, deferSummary: true },
     receiptAi: {
       geminiApiKey: !!receiptProps.getProperty('GEMINI_API_KEY'),
@@ -3992,10 +3997,19 @@ function plaidAction_(input) {
       if (input.cursor) body.cursor = String(input.cursor).slice(0, 2000);
       var page = plaidCall_(config, '/transactions/sync', body);
       var keep = function (t) {
+        var pfc = t.personal_finance_category || {};
         return { transaction_id: t.transaction_id, date: t.date, name: t.name, merchant_name: t.merchant_name,
-          amount: t.amount, iso_currency_code: t.iso_currency_code, pending: t.pending };
+          amount: t.amount, iso_currency_code: t.iso_currency_code, pending: t.pending,
+          account_id: t.account_id, payment_channel: t.payment_channel,
+          category: pfc.primary || '', category_detail: pfc.detailed || '' };
       };
-      return jsonOut_({ ok: true, added: (page.added || []).map(keep), modified: (page.modified || []).map(keep),
+      // Which of the bank's accounts each charge came from (name and last
+      // digits only), so the app can tell the card from the chequing account
+      // and spot money moving between them.
+      var accounts = (page.accounts || []).map(function (a) {
+        return { account_id: a.account_id, name: a.official_name || a.name || '', mask: a.mask || '', type: a.type || '', subtype: a.subtype || '' };
+      });
+      return jsonOut_({ ok: true, accounts: accounts, added: (page.added || []).map(keep), modified: (page.modified || []).map(keep),
         removed: (page.removed || []).map(function (r) { return r.transaction_id; }),
         nextCursor: page.next_cursor || '', hasMore: !!page.has_more });
     }
