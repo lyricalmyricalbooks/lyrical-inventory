@@ -96,9 +96,13 @@ import { toCsv } from '../lib/csv.js';
 import { downloadBlob } from '../lib/download.js';
 import { createZip, textEntry, uniqueZipPath, zipEntryName } from '../lib/zip.js';
 import { planFile } from '../lib/receipt-match.js';
+import { bankSubscriptionMatch } from '../lib/bank-recurring.js';
+import { shopWords } from '../lib/bank-match.js';
 import { bookExpenseTrail } from '../lib/money-trail.js';
 import { whenDrawn, spotlight, findByData, trailHtml } from './money-links.js';
 import {
+  addSubscriptionFromBank,
+  openSubscriptionFromElsewhere,
   postSubscriptionChargeEarly,
   refreshRecurringCharges,
   renderTaxCenter,
@@ -242,6 +246,49 @@ function receiptFinderDependencies() {
       list.splice(at, 1);
       return true;
     },
+    // A bank charge that pays a subscription goes with that subscription's
+    // charge for the period, as its proof, instead of being filed beside it
+    // (lib/bank-recurring.js). The bank's amount replaces the subscription's
+    // when it is close (tax, a roaming charge); one far off leaves it alone.
+    subscriptions: () => TAX_CENTER.recurring || [],
+    keepBankWithSubscription: async ({ line, subId }) => {
+      const sub = (TAX_CENTER.recurring || []).find(s => s && String(s.id) === String(subId));
+      if (!sub || !line) return null;
+      const list = TAX_CENTER.businessExpenses || (TAX_CENTER.businessExpenses = []);
+      const held = list.find(row => row && row.recurringId === sub.id && row.bankLine === line.id);
+      if (held) return held;
+      const match = bankSubscriptionMatch(line, [sub], list);
+      if (!match) return null;
+      let row = match.line;
+      if (!match.posted) {
+        row = postSubscriptionChargeEarly(sub.id, match.period, { amount: match.close ? line.amount : match.amount });
+        if (!row) return null;
+      } else if (match.close && Math.abs(Number(row.amount) - line.amount) >= 0.005) {
+        row.bankAmountBefore = Number(row.amount);
+        _setExpenseAmount(row, roundCents(line.amount));
+      }
+      row.bankLine = line.id;
+      row.bankDate = line.date;
+      row.bankAmount = line.amount;
+      // Its next charges link themselves once the shop is known.
+      if (!sub.bankMatch && match.close) sub.bankMatch = shopWords(line.description);
+      return row;
+    },
+    releaseBankFromSubscription: (bankLine, id) => {
+      const row = (TAX_CENTER.businessExpenses || []).find(r => r && r.recurringId && r.bankLine === bankLine && String(r.id) === String(id));
+      if (!row) return false;
+      if (row.bankAmountBefore != null) _setExpenseAmount(row, Number(row.bankAmountBefore));
+      delete row.bankLine; delete row.bankDate; delete row.bankAmount; delete row.bankAmountBefore;
+      return true;
+    },
+    addSubscriptionFromBank: async record => {
+      const sub = addSubscriptionFromBank(record);
+      if (!sub) return null;
+      if ((await saveTaxCenter()) === false) throw new Error('Could not save. Retry when connected.');
+      renderTaxCenter();
+      return sub;
+    },
+    openSubscription: id => openSubscriptionFromElsewhere(id),
     // Not while the Tax Centre is still the device's copy from startup.
     ledgerReady: () => !TAX_CENTER._preview,
     saveLedger: async () => { const saved = await saveTaxCenter(); renderTaxCenter(); return saved !== false; },
@@ -297,6 +344,15 @@ async function _attachShippoEmailToMatchedExpenses(matchedExpenses, receiptFiles
  * subscription charge or a Shippo label expense, instead of filing it as a new
  * expense.
  */
+/** Change a ledger line's amount and its value in the base currency with it. */
+function _setExpenseAmount(row, value) {
+  const baseCur = (TAX_CENTER.settings?.baseCurrency || 'CAD').toUpperCase();
+  row.amount = value;
+  if (row.fxRate) row.baseAmount = roundCents(value * row.fxRate);
+  else if (String(row.currency || baseCur).toUpperCase() === baseCur) row.baseAmount = value;
+  else { row.baseAmount = null; row.fxMissing = true; }
+}
+
 async function _finderSubscriptionOutcome(draft, email) {
   if (isShippoInvoiceReceipt(draft, email)) {
     const match = matchShippoReceiptDraftToExpenses(TAX_CENTER.businessExpenses || [], draft, email);

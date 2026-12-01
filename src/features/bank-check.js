@@ -14,6 +14,7 @@ import { escapeHtml as esc } from '../lib/html.js';
 import { parseStatement, mergeLines, bankSourceName, shopWords, BANK_LOCAL_KEY } from '../lib/bank-match.js';
 import { sortCharges, chargesToFile, addBankRule, changeBankRule, cleanBankRules, answerOf, recipientLabel, etransferRecipient, mergeBankData, groupReview, receiptsForFiled, HAND_ANSWERS } from '../lib/bank-sort.js';
 import { plaidCall, syncBank, openPlaidLink } from '../lib/bank-link-client.js';
+import { repeatSeries, subscriptionFromSeries, cadenceWord, periodName } from '../lib/bank-recurring.js';
 import { spotlight, findByData, trailHtml } from './money-links.js';
 import '../styles/bank-check.css';
 
@@ -27,6 +28,8 @@ let pile = 'review';         // 'review' | 'done' | 'aside'
 let rulesOpen = false;
 let splitOpen = '';         // the charge whose "business part" form is open
 let offer = null;            // {match, as}: "Always file <shop> as personal?" after an answer
+let madeSub = '';            // a subscription just set up from bank charges: "See it in the Tax Centre"
+const cannotKeep = new Set();   // charges answered "monthly bill" whose subscription has no period for them
 let loadedFor = '';
 let plaid = null;            // {configured, env, items} from the script, or null when unknown
 let period = '90';
@@ -120,7 +123,7 @@ async function mountBankCheck(element, dependencies) {
   loadPlaid().then(render);
 }
 
-const ANSWER_WORD = { business: 'Business', personal: 'Personal', transfer: 'Transfer', cash: 'Business cash', split: 'Part business', none: 'Not needed' };
+const ANSWER_WORD = { business: 'Business', personal: 'Personal', transfer: 'Transfer', cash: 'Business cash', split: 'Part business', subscription: 'Monthly bill', none: 'Not needed' };
 const PILES = [['review', 'To review'], ['done', 'Done'], ['aside', 'Set aside']];
 
 /** The category a business charge would file under: your Sorting rules, then how you filed that shop before. */
@@ -128,8 +131,17 @@ function categoryFor(line) {
   try { return deps.ruleCategory?.(line.description, line.bankText) || deps.habitCategory?.(line.description) || ''; } catch { return ''; }
 }
 
+/** The Tax Centre's subscriptions, so a bank charge can be kept as one's proof. */
+function subscriptions() {
+  try { return deps.subscriptions?.() || []; } catch { return []; }
+}
+
+function sortInput() {
+  return { lines: data.lines, expenses: deps.expenses(), links: data.links, answers: data.answers, who: data.who, rules: data.rules, subscriptions: subscriptions(), category: categoryFor };
+}
+
 function sorted() {
-  return sortCharges({ lines: data.lines, expenses: deps.expenses(), links: data.links, answers: data.answers, who: data.who, rules: data.rules, category: categoryFor, ...range() });
+  return sortCharges({ ...sortInput(), ...range() });
 }
 
 /** Totals by currency, "$42.58" or "$42.58 + US$10.00". */
@@ -194,7 +206,8 @@ function render() {
 
 function renderMessage() {
   if (!message && !offer) return '<p class="sr-only" role="status"></p>';
-  return `<div class="bank-message" role="status"><span>${esc(message)}</span>${offer ? `<button type="button" class="btn sm" data-bank-rule>Always file “${esc(offer.match)}” as ${esc(ANSWER_WORD[offer.as].toLowerCase())}</button>` : ''}</div>`;
+  const see = madeSub && deps.openSubscription ? `<button type="button" class="btn sm" data-bank-open-sub="${esc(madeSub)}">Check it in the Tax Centre</button>` : '';
+  return `<div class="bank-message" role="status"><span>${esc(message)}</span>${offer ? `<button type="button" class="btn sm" data-bank-rule>Always file “${esc(offer.match)}” as ${esc(ANSWER_WORD[offer.as].toLowerCase())}</button>` : ''}${see}</div>`;
 }
 
 function renderSources(banks) {
@@ -212,16 +225,20 @@ function renderSources(banks) {
 }
 
 function renderReview({ review, confirm }) {
-  const suggested = review.filter(item => item.suggest).length;
+  const bills = review.filter(item => item.bill);
+  const rest = review.filter(item => !item.bill);
+  const suggested = rest.filter(item => item.suggest).length;
   if (!review.length && !confirm.length) return emptyPile('All caught up', 'Every charge in these dates has an answer. New charges show up here.');
+  const series = repeatSeries(data.lines);
   return `${suggested ? `<div class="bank-ready"><p><strong>${suggested} suggested answer${suggested === 1 ? '' : 's'}</strong> from your rules and past filing.</p>
       <button type="button" class="btn sm gold" data-bank-accept-all>Accept ${suggested === 1 ? 'it' : `all ${suggested}`}</button></div>` : ''}
+    ${bills.length ? section('Is this your monthly bill?', 'Your subscription already counts this cost, so the charge is kept as its proof, not filed twice.', bills.map(billRow)) : ''}
     ${confirm.length ? section('Is this the receipt?', 'Same shop and day, different amount.', confirm.map(m => matchRow(m, true))) : ''}
-    ${review.length ? section('Needs an answer', 'Business charges go into your expense ledger.', groupReview(review).map(group => (group.items.length > 1 ? groupRow(group) : reviewRow(group.items[0])))) : ''}`;
+    ${rest.length ? section('Needs an answer', 'Business charges go into your expense ledger.', groupReview(rest).map(group => (group.items.length > 1 ? groupRow(group, series) : reviewRow(group.items[0], series)))) : ''}`;
 }
 
 function renderDone({ done, unmatched }) {
-  return `${done.length ? section('Done', 'Matched to a receipt, or filed as a business cost.', done.map(doneRow)) : emptyPile('Nothing done yet', 'Charges you answer as business, and charges that match a receipt, land here.')}
+  return `${done.length ? section('Done', 'Matched to a receipt or a monthly bill, or filed as a business cost.', done.map(doneRow)) : emptyPile('Nothing done yet', 'Charges you answer as business, and charges that match a receipt, land here.')}
     ${unmatched.length ? renderList('Receipts with no charge', 'Paid in cash, with another card, or the statement is not here yet.', unmatched.slice(0, 50).map(unmatchedRow), '', false, unmatched.length) : ''}`;
 }
 
@@ -302,7 +319,16 @@ function splitForm(line) {
   </span>`;
 }
 
-function groupRow(group) {
+/** "Comes every month: 4 charges since Aug 9, 2026" and the button that makes it a subscription. */
+function repeatNote(item, series) {
+  const found = item && !item.cash && !item.recipient && deps.addSubscriptionFromBank ? series?.get(item.line.id) : null;
+  if (!found) return '';
+  const word = cadenceWord(found.cadence).toLowerCase();
+  return `<span class="bank-repeat"><span class="bank-repeat-text"><span class="chip-status gold sm">↻ ${esc(cadenceWord(found.cadence))}</span> Looks like a ${esc(word === 'monthly' ? 'monthly' : 'regular')} bill: ${found.count} charge${found.count === 1 ? '' : 's'} since ${esc(shortDay(found.first))}.</span>
+    <button type="button" class="btn sm" data-bank-make-sub="${esc(item.line.id)}">Make it a ${esc(word === 'monthly' ? 'monthly' : 'recurring')} bill</button></span>`;
+}
+
+function groupRow(group, series) {
   const { items, label, key } = group;
   const first = items[0];
   const cash = items.every(item => item.cash);
@@ -313,16 +339,18 @@ function groupRow(group) {
     <span class="bank-line"><strong class="bank-shop">${esc(label || 'Charges')} <span class="chip-status gray sm">${items.length} charges</span></strong><span class="bank-meta">${meta}</span></span>
     <span class="bank-amount">${esc(totalOf(items.map(item => item.line)))}</span>
     ${first.recipient ? `<span class="bank-note">E-transfers to ${esc(recipientLabel(first.recipient))}. Your answer is remembered for the next ones.</span>` : ''}
+    ${repeatNote(items.find(item => series?.has(item.line.id)), series)}
     <span class="bank-actions">
       <span class="bank-answers bank-seg" role="group" aria-label="What are the ${items.length} charges from ${esc(label || 'this shop')}?">
         ${choicesFor(cash).map(as => `<button type="button" class="bank-seg-btn${pick === as ? ' is-suggested' : ''}" data-bank-group-answer="${as}" data-group="${esc(key)}">${ANSWER_WORD[as]}</button>`).join('')}
       </span>
     </span>
-    <details class="bank-group-list"><summary>Answer one by one</summary><ul class="bank-rows">${items.map(reviewRow).join('')}</ul></details>
+    <details class="bank-group-list"><summary>Answer one by one</summary><ul class="bank-rows">${items.map(item => reviewRow(item)).join('')}</ul></details>
   </li>`;
 }
 
-function reviewRow({ line, suggest, recipient, cash }) {
+function reviewRow(item, series = null) {
+  const { line, suggest, recipient, cash } = item;
   let note = '';
   if (cash) note = 'Cash withdrawal. Business cash goes in your cash box, not your expenses.';
   else if (recipient) note = `E-transfer to ${recipientLabel(recipient)}. Your answer is remembered for the next ones.`;
@@ -331,7 +359,22 @@ function reviewRow({ line, suggest, recipient, cash }) {
   else if (suggest?.by === 'sorting') chip = `Suggested: Business · ${suggest.category}`;
   return `<li class="bank-row" data-bank-line="${esc(line.id)}">${lineText(line)}
     ${note || chip ? `<span class="bank-note">${chip ? `<span class="chip-status gold sm">${esc(chip)}</span> ` : ''}${esc(note)}</span>` : ''}
-    ${answerButtons(line, suggest?.as || '', cash)}${splitForm(line)}</li>`;
+    ${repeatNote(item, series)}${answerButtons(line, suggest?.as || '', cash)}${splitForm(line)}</li>`;
+}
+
+/** A charge that looks like one of the subscription's charges: keep it as that charge's proof? */
+function billRow({ line, bill }) {
+  const name = bill.sub?.desc || 'your subscription';
+  const cur = bill.sub?.currency || line.currency;
+  const due = periodName(bill.period);
+  let why;
+  if (!bill.posted) why = `Due ${shortDay(bill.charge.date)}. This counts it now, at the bank’s amount, and it is not added again later.`;
+  else if (bill.close) why = `Already in your books for ${due}. The bank’s amount replaces the subscription’s guess.`;
+  else why = `Your subscription counts ${money(bill.amount, cur)} for ${due}. The charge is kept as its proof and that amount stays.`;
+  return `<li class="bank-row bank-bill" data-bank-line="${esc(line.id)}">${lineText(line)}
+    <div class="bank-match"><span class="bank-match-receipt"><span class="chip-status gold sm">↻ ${esc(name)}</span> ${esc(due)} · ${esc(money(bill.amount, cur))}</span><span class="bank-meta">${esc(why)}</span>${bill.line ? ledgerTrail(bill.line, 'See this charge in your ledger') : ''}</div>
+    <span class="bank-actions"><button type="button" class="btn sm gold" data-bank-bill="${esc(line.id)}" data-sub="${esc(bill.sub.id)}">Yes, it’s this bill</button>
+      <button type="button" class="btn sm quiet" data-bank-reject="${esc(line.id)}">Not this one</button></span></li>`;
 }
 
 function ledgerText({ expense, filed, category }) {
@@ -357,6 +400,14 @@ function statusOf(item) {
     return { tone, label: item.split && item.expense ? `✓ ${money(item.amount, item.line.currency)} in ledger` : label, text };
   }
   if (as === 'cash') return { tone: 'gold', label: 'Business cash', text: 'Counted in your cash box.' };
+  if (as === 'subscription') {
+    const name = item.sub?.desc || 'a subscription';
+    const due = periodName(item.period);
+    if (!item.sub) return { tone: 'gray', label: 'Subscription removed', text: 'The subscription this charge paid for is gone. Move it back to answer it again.' };
+    if (item.expense) return { tone: 'emerald', label: `✓ Paid ${name}`, text: `Kept as proof of ${due ? `the ${due} charge` : 'its charge'}, so the cost is counted once.${by === 'match' ? ' Linked by itself: this shop is linked to that subscription.' : ''}` };
+    if (cannotKeep.has(item.line.id)) return { tone: 'amber', label: `${name} has no charge here`, text: 'Its dates or amount do not cover this charge. Move it back and answer Business if it is a separate cost.' };
+    return { tone: 'amber', label: '● Linking…', text: `Goes with your ${name} subscription once the Tax Centre has loaded.` };
+  }
   return { tone: 'gray', label: ANSWER_WORD[as] || 'Set aside', text: `${reason}.` };
 }
 
@@ -371,7 +422,8 @@ function ledgerTrail(expense, text) {
 
 function statusRow(item, extra = '') {
   const status = statusOf(item);
-  const trail = item.as === 'business' ? ledgerTrail(item.expense, 'Open the expense in your ledger') : '';
+  const trail = item.as === 'business' ? ledgerTrail(item.expense, 'Open the expense in your ledger')
+    : item.as === 'subscription' ? ledgerTrail(item.expense, 'Open the charge in your ledger') : '';
   return `<li class="bank-row" data-bank-line="${esc(item.line.id)}">${lineText(item.line)}
     <div class="bank-note"><span class="chip-status ${status.tone} sm">${esc(status.label)}</span> ${esc(status.text)}${trail}</div>
     <span class="bank-actions bank-actions-quiet">${extra}${backButton(item.line)}</span></li>`;
@@ -380,7 +432,7 @@ function statusRow(item, extra = '') {
 function doneRow(item) {
   if (item.as === 'receipt') return matchRow(item, false);
   // Only rows this screen made: a receipt found for one takes its place.
-  const find = deps.findBankReceipt && !item.split && item.expense?.bankLine === item.line.id
+  const find = deps.findBankReceipt && item.as === 'business' && !item.split && item.expense?.bankLine === item.line.id
     ? `<button type="button" class="btn sm" data-bank-find="${esc(item.line.id)}">Find the receipt</button>` : '';
   return statusRow(item, find);
 }
@@ -447,9 +499,11 @@ async function commit() {
   render();
   await save();
   const done = await syncLedger().catch(error => { console.warn('[bank-check] ledger filing', error); return null; });
-  if (done && (done.filed || done.removed || done.swapped)) {
+  if (done && (done.filed || done.removed || done.swapped || done.kept)) {
     const parts = [];
     if (done.filed) parts.push(`${done.filed} charge${done.filed === 1 ? '' : 's'} filed in your expense ledger`);
+    // Said already when you just answered it; counted when the charges linked by themselves.
+    if (done.kept && !/kept as/.test(message)) parts.push(`${done.kept} kept as proof of ${done.kept === 1 ? 'a subscription charge' : 'subscription charges'}`);
     if (done.removed) parts.push(`${done.removed} taken back out of it`);
     if (done.swapped) parts.push(`${done.swapped} bank row${done.swapped === 1 ? '' : 's'} replaced by the receipt you filed`);
     message = [message, `${parts.join(', ')}.`].filter(Boolean).join(' ');
@@ -471,15 +525,40 @@ async function syncLedger() {
   if (filing || !deps?.fileBankExpense || !deps.saveLedger || (deps.ledgerReady && !deps.ledgerReady())) return null;
   filing = true;
   try {
-    let result = sortCharges({ lines: data.lines, expenses: deps.expenses(), links: data.links, answers: data.answers, who: data.who, rules: data.rules, category: categoryFor });
-    let filed = 0, removed = 0, swapped = 0;
+    let result = sortCharges(sortInput());
+    let filed = 0, removed = 0, swapped = 0, kept = 0;
     // A receipt filed since (the Gmail finder, a scan, the form) takes the place
     // of the row this screen made, so the cost is counted once.
     for (const swap of receiptsForFiled({ sorted: result, expenses: deps.expenses(), links: data.links })) {
       if (deps.removeBankExpense?.(swap.line.id, swap.bankExpense.id)) { setLink(swap.line.id, String(swap.receipt.id)); swapped++; }
     }
-    if (swapped) result = sortCharges({ lines: data.lines, expenses: deps.expenses(), links: data.links, answers: data.answers, who: data.who, rules: data.rules, category: categoryFor });
+    if (swapped) result = sortCharges(sortInput());
     const business = new Set(result.done.filter(item => item.as === 'business').map(item => item.line.id));
+    const bills = result.done.filter(item => item.as === 'subscription');
+    const billIds = new Set(bills.map(item => item.line.id));
+    // A charge that stopped being a monthly bill (Move back, Not this one) is
+    // let go by the subscription's charge, which stays: the subscription counts it.
+    for (const [id, link] of Object.entries(data.links)) {
+      if (billIds.has(id) || !link || link === 'none' || link === 'nomatch') continue;
+      const row = deps.expenses().find(e => e && String(e.id) === String(link) && e.bankLine === id && e.recurringId);
+      if (row && deps.releaseBankFromSubscription?.(id, row.id)) { setLink(id, undefined); removed++; }
+    }
+    // A monthly bill goes with its subscription's charge for that period. A row
+    // this screen filed for it before, as Business, gives way so it is counted once.
+    if (deps.keepBankWithSubscription) {
+      for (const item of bills) {
+        if (item.expense || !item.sub) continue;
+        const line = item.line;
+        const link = data.links[line.id];
+        const filedRow = link && link !== 'none' && link !== 'nomatch' ? deps.expenses().find(e => e && String(e.id) === String(link) && e.bankLine === line.id && !e.recurringId) : null;
+        const entry = await deps.keepBankWithSubscription({ line, subId: item.subId });
+        if (!entry) { cannotKeep.add(line.id); continue; }
+        cannotKeep.delete(line.id);
+        if (filedRow && deps.removeBankExpense?.(line.id, filedRow.id)) removed++;
+        setLink(line.id, String(entry.id));
+        kept++;
+      }
+    }
     for (const item of chargesToFile(result)) {
       const line = item.line;
       const desc = line.description || 'Bank charge';
@@ -492,12 +571,12 @@ async function syncLedger() {
     }
     const expenses = deps.expenses();
     for (const [id, link] of Object.entries(data.links)) {
-      if (business.has(id) || !link || link === 'none' || link === 'nomatch') continue;
-      const row = expenses.find(e => e && String(e.id) === String(link) && e.bankLine === id);
+      if (business.has(id) || billIds.has(id) || !link || link === 'none' || link === 'nomatch') continue;
+      const row = expenses.find(e => e && String(e.id) === String(link) && e.bankLine === id && !e.recurringId);
       if (row && deps.removeBankExpense?.(id, row.id)) { setLink(id, undefined); removed++; }
     }
-    if (filed || removed || swapped) { await deps.saveLedger(); await save(); render(); }
-    return { filed, removed, swapped };
+    if (filed || removed || swapped || kept) { await deps.saveLedger(); await save(); render(); }
+    return { filed, removed, swapped, kept };
   } finally {
     filing = false;
   }
@@ -510,10 +589,36 @@ function setLink(id, value) {
 
 function lineById(id) { return data.lines.find(line => line.id === id); }
 
+/** "This charge is that subscription's bill": kept as its proof, never filed beside it. */
+function answerBill(id, subId) {
+  const line = lineById(id);
+  const sub = subscriptions().find(s => s && String(s.id) === String(subId));
+  if (!line || !sub) return false;
+  data.answers[id] = { as: 'subscription', subId: String(sub.id), at: Date.now() };
+  if (data.links[id] === 'none' || data.links[id] === 'nomatch') setLink(id, undefined);
+  if (splitOpen === id) splitOpen = '';
+  offer = null; madeSub = '';
+  message = `${line.description || 'The charge'} is kept as proof of your ${sub.desc || 'subscription'} charge, so it is counted once.`;
+  return true;
+}
+
+/** The subscription charge a charge in To review looks like, or null. */
+function billFor(id) {
+  return sorted().review.find(item => item.line.id === id)?.bill || null;
+}
+
 /** The publisher's answer on one charge, and what to offer next. */
-function answer(id, as) {
+function answer(id, as, bill = billFor(id)) {
   const line = lineById(id);
   if (!line || !HAND_ANSWERS.includes(as) || as === 'split') return;
+  // Business on a subscription's bill would count it twice: keep it with the
+  // subscription instead, and say so. "Not this one" first files it on its own.
+  if (as === 'business' && bill) {
+    answerBill(id, bill.sub.id);
+    message = `${line.description || 'This charge'} is your ${bill.sub.desc || 'subscription'} bill, which the subscription already counts. It is kept as that charge’s proof instead of being filed twice. If it is a separate cost, Move it back and press Not this one.`;
+    return;
+  }
+  madeSub = '';
   const now = Date.now();
   data.answers[id] = { as, at: now };
   if (splitOpen === id) splitOpen = '';
@@ -541,7 +646,8 @@ function moveBack(id) {
   const recipient = etransferRecipient(line);
   const own = answerOf(data.answers, id);
   if (data.links[id] === 'none') setLink(id, undefined);
-  if (HAND_ANSWERS.includes(own)) {
+  if (HAND_ANSWERS.includes(own) || own === 'subscription') {
+    cannotKeep.delete(id);
     data.answers[id] = { as: '', at: now };
     if (recipient && answerOf(data.who, recipient) === own) data.who[recipient] = { as: '', at: now };
     message = `${line.description || 'The charge'} is back in To review.`;
@@ -561,7 +667,7 @@ function moveBack(id) {
 function answerGroup(key, as) {
   const group = groupReview(sorted().review).find(g => g.key === key);
   if (!group || !HAND_ANSWERS.includes(as) || as === 'split') return;
-  for (const item of group.items) answer(item.line.id, as);
+  for (const item of group.items) answer(item.line.id, as, item.bill || null);
   if (group.items[0].recipient) return;
   message = `${group.items.length} charges from ${group.label || 'this shop'} filed as ${ANSWER_WORD[as].toLowerCase()}.`;
   // The words the charges share, so the rule covers every branch or order number.
@@ -590,6 +696,36 @@ function saveSplit(id) {
   return true;
 }
 
+/**
+ * "Make it a monthly bill": a subscription in the Tax Centre from the shop's
+ * charges in the bank, starting on the first one, and every one of those
+ * charges kept as its proof. Charges already answered personal, a transfer,
+ * cash or split keep that answer: your own choice wins.
+ */
+async function makeSubscription(id) {
+  const series = repeatSeries(data.lines).get(id);
+  if (!series || !deps.addSubscriptionFromBank) return;
+  if (deps.ledgerReady && !deps.ledgerReady()) { message = 'The Tax Centre is still loading. Try again in a moment.'; render(); return; }
+  const record = subscriptionFromSeries(series, { cat: categoryFor(lineById(id)) });
+  let sub = null;
+  try { sub = await deps.addSubscriptionFromBank(record); } catch (error) { console.warn('[bank-check] subscription', error); }
+  if (!sub?.id) { message = 'Could not add the subscription. Check your connection and try again.'; render(); return; }
+  const now = Date.now();
+  let count = 0;
+  for (const lineId of series.ids) {
+    if (['personal', 'transfer', 'cash', 'split'].includes(answerOf(data.answers, lineId))) continue;
+    data.answers[lineId] = { as: 'subscription', subId: String(sub.id), at: now };
+    if (data.links[lineId] === 'none' || data.links[lineId] === 'nomatch') setLink(lineId, undefined);
+    count++;
+  }
+  offer = null; madeSub = String(sub.id);
+  const how = cadenceWord(sub.frequency || series.cadence).toLowerCase();
+  message = sub.existing
+    ? `${sub.desc} was already one of your subscriptions. ${count} bank charge${count === 1 ? ' is' : 's are'} now kept as its proof, so each is counted once.`
+    : `${sub.desc} is now a subscription in the Tax Centre (${how}, from ${shortDay(series.first)}). ${count} bank charge${count === 1 ? ' is' : 's are'} kept as its proof, so each is counted once.`;
+  await commit();
+}
+
 /** Search Gmail for a charge's receipt: the shop's name, a few days either side. */
 async function findReceipt(id) {
   const line = lineById(id);
@@ -606,9 +742,17 @@ async function onClick(event) {
   if (!target || target.disabled) return;
   const ds = target.dataset;
   if (ds.bankPeriod) { period = ds.bankPeriod; render(); return; }
-  if (ds.bankPile) { pile = ds.bankPile; message = ''; offer = null; render(); return; }
+  if (ds.bankPile) { pile = ds.bankPile; message = ''; offer = null; madeSub = ''; render(); return; }
   if (ds.bankConfirm) { setLink(ds.bankConfirm, ds.expense); message = ''; offer = null; await commit(); return; }
-  if (ds.bankReject) { setLink(ds.bankReject, 'nomatch'); message = 'That receipt is no longer offered for this charge. It is back in Needs an answer.'; offer = null; await commit(); return; }
+  if (ds.bankReject) {
+    const wasBill = !!target.closest('.bank-bill');
+    setLink(ds.bankReject, 'nomatch');
+    message = wasBill ? 'That subscription is no longer offered for this charge. It is back in Needs an answer.' : 'That receipt is no longer offered for this charge. It is back in Needs an answer.';
+    offer = null; await commit(); return;
+  }
+  if (ds.bankBill) { if (answerBill(ds.bankBill, ds.sub)) await commit(); return; }
+  if (ds.bankMakeSub) { await makeSubscription(ds.bankMakeSub); return; }
+  if (ds.bankOpenSub) { deps.openSubscription?.(ds.bankOpenSub); return; }
   if (ds.bankUndo) { setLink(ds.bankUndo, undefined); message = ''; offer = null; await commit(); return; }
   if (ds.bankAnswer) { answer(ds.line, ds.bankAnswer); await commit(); return; }
   if (ds.bankGroupAnswer) { answerGroup(ds.group, ds.bankGroupAnswer); await commit(); return; }
