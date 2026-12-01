@@ -36,7 +36,7 @@ import {
 } from '../main.js';
 import { BOOKS, states, activeBook, getState, getBook } from '../core/store.js';
 import { updateDash } from './dashboard.js';
-import { TAX_CATEGORIES, TC_CATEGORIES, _editingExpense, resetCategoryAutofill } from './tax-entries.js';
+import { TAX_CATEGORIES, TC_CATEGORIES, _editingExpense, resetCategoryAutofill, recordBusinessExpense } from './tax-entries.js';
 import { findExpenseRule } from '../lib/expense-rules.js';
 import { fetchSheetsCapabilities, notifyPublisherSubmission } from './sheets-bridge.js';
 import { escapeHtml, jsArg } from '../lib/html.js';
@@ -204,6 +204,35 @@ function receiptFinderDependencies() {
       renderTaxCenter();
     },
     subscription: _finderSubscriptionOutcome,
+    // Bank check: a charge answered "Business" goes into the expense ledger
+    // through the same function as the expense form, so it shares the dated
+    // exchange rate, the offline queue and the Sheet sync. The charge's id is
+    // kept on the row, so the bank screen can find it again (another device
+    // that filed it first, or Move back taking it out).
+    fileBankExpense: async ({ bankLine, desc, cat, currency, amount, date, paidWith }) => {
+      const list = TAX_CENTER.businessExpenses || [];
+      const held = list.find(row => row && row.bankLine === bankLine);
+      if (held) return held;
+      const { entry } = await recordBusinessExpense({ desc, cat, currency, amount, date }, { save: false });
+      // Ids are the time in milliseconds: several charges filed in one go
+      // would otherwise share one.
+      while (TAX_CENTER.businessExpenses.some(row => row !== entry && row && row.id === entry.id)) entry.id += 1;
+      entry.bankLine = bankLine;
+      // The Reference column shows this as typed, so only plain characters go in.
+      const via = String(paidWith || '').replace(/[^\w •.'-]/g, '').trim().slice(0, 60);
+      if (via) entry.ref = `Bank: ${via}`;
+      return entry;
+    },
+    removeBankExpense: (bankLine, id) => {
+      const list = TAX_CENTER.businessExpenses || [];
+      const at = list.findIndex(row => row && row.bankLine === bankLine && String(row.id) === String(id));
+      if (at === -1) return false;
+      list.splice(at, 1);
+      return true;
+    },
+    // Not while the Tax Centre is still the device's copy from startup.
+    ledgerReady: () => !TAX_CENTER._preview,
+    saveLedger: async () => { const saved = await saveTaxCenter(); renderTaxCenter(); return saved !== false; },
   };
 }
 

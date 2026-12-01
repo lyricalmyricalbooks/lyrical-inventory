@@ -181,15 +181,31 @@ export function sortCharges({ lines = [], expenses = [], links = {}, answers = {
   const all = Array.isArray(lines) ? lines : [];
   const inRange = all.filter(l => l && l.amount > 0 && (!from || l.date >= from) && (!to || l.date <= to));
   const pairs = transferPairs(all);
+  const pool = (Array.isArray(expenses) ? expenses : []).filter(e => e && !e.deleted && !e.voided);
+  const allById = new Map(pool.map(e => [String(e.id), e]));
+  const byId = new Map(allById);   // what is still free to match a receipt
+  // A business charge filed into the ledger is linked to its expense; the
+  // `filed` flag says a link was made, so a row the publisher later deleted
+  // from the ledger is not filed again.
+  const business = (line, extra) => {
+    const link = links[line.id];
+    const expense = link && link !== 'none' && link !== 'nomatch' ? allById.get(String(link)) : null;
+    return { line, as: 'business', ...extra, category: expense?.cat || category(line), expense: expense || undefined, filed: !!expense || !!(link && link !== 'none' && link !== 'nomatch') };
+  };
   const review = [], done = [], aside = [];
   const matchable = [];
+  for (const line of all) {
+    if (answerOf(answers, line.id) !== 'business') continue;
+    const link = links[line.id];
+    if (link && byId.has(String(link))) byId.delete(String(link));   // not offered to another charge
+  }
   for (const line of inRange) {
     const as = answerOf(answers, line.id);
     if (as === 'personal' || as === 'transfer') aside.push({ line, as, by: 'you' });
-    else if (as === 'business') done.push({ line, as: 'business', by: 'you', category: category(line) });
+    else if (as === 'business') done.push(business(line, { by: 'you' }));
     else matchable.push(line);
   }
-  const matched = matchBankLines(matchable, expenses, { links });
+  const matched = matchBankLines(matchable, [...byId.values()], { links });
   const confirm = [];
   for (const m of matched.matched) {
     if (m.sure) done.push({ line: m.line, as: 'receipt', by: 'match', expense: m.expense, why: m.why });
@@ -212,7 +228,7 @@ export function sortCharges({ lines = [], expenses = [], links = {}, answers = {
       else if (pairs.has(line.id)) auto = { as: 'transfer', by: 'pair' };
       else if (bankSaysTransfer(line)) auto = { as: 'transfer', by: 'bank' };
     }
-    if (auto?.as === 'business') { done.push({ line, ...auto, category: category(line) }); continue; }
+    if (auto?.as === 'business') { done.push(business(line, { by: auto.by, rule: auto.rule, recipient: auto.recipient })); continue; }
     if (auto) { aside.push({ line, ...auto }); continue; }
     const item = { line };
     if (recipient) item.recipient = recipient;
@@ -225,6 +241,11 @@ export function sortCharges({ lines = [], expenses = [], links = {}, answers = {
   }
   const newest = (a, b) => (a.line.date < b.line.date ? 1 : a.line.date > b.line.date ? -1 : 0);
   return { review: review.sort(newest), confirm: confirm.sort(newest), done: done.sort(newest), aside: aside.sort(newest), unmatched: matched.unmatched };
+}
+
+/** Business charges not yet in the expense ledger: what the bank screen files next. */
+export function chargesToFile(sorted) {
+  return (sorted?.done || []).filter(item => item.as === 'business' && !item.filed);
 }
 
 /** "12 to review, 40 done, 95 set aside." */
