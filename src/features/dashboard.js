@@ -74,7 +74,8 @@ import {
   roundCents,
   transferAmount,
 } from '../lib/money.js';
-import { expensesWithSettlements, isGratuityExpense } from '../lib/receipt-storage.js';
+import { expensesWithSettlements } from '../lib/receipt-storage.js';
+import { authorExpensesOwed, storesOwedTotals, moneyTotalText } from '../lib/money-totals.js';
 import {
   needsSettleUp,
   settlementPayoutSummary,
@@ -279,14 +280,14 @@ function updateDash() {
     : 'total collected';
   $('d-avg-sub').textContent = 'avg sale ' + (s.sold > 0 ? fmt(recognizedRev / s.sold, cur) : '—');
   // ⚡ Bolt Optimization: Calculate consigned and owed in a single loop
-  let consigned = 0, owed = 0;
-  for (let i = 0; i < s.stores.length; i++) {
-    consigned += s.stores[i].outstanding || 0;
-    owed += s.stores[i].amountOwed || 0;
-  }
+  let consigned = 0;
+  for (let i = 0; i < s.stores.length; i++) consigned += s.stores[i].outstanding || 0;
+  // The same rule as the Today ledger and the To-do list: stores in credit
+  // don't cancel what the others owe.
+  const owedNow = storesOwedTotals([{ stores: s.stores, currency: cur }], cur);
   animateCountValue('d-consigned', consigned); animateCountValue('h-consigned', consigned);
   $('d-stores').textContent = s.stores.length;
-  animateCountValue('d-owed', fmtWhole(owed, cur)); $('d-owed').className = 'kpi-value' + (owed > 0 ? ' warn' : '');
+  animateCountValue('d-owed', moneyTotalText(owedNow.byCurrency, fmtWhole(0, cur), { whole: true })); $('d-owed').className = 'kpi-value' + (owedNow.count ? ' warn' : '');
   const pendingTransfers = [...(s.artistTransfers || [])];
 
   // Merge pending sales where they collected payment
@@ -417,20 +418,16 @@ function renderStockAllocationBar(s, book, breakdown) {
 function renderExpensesSummaryBlock(s, cur) {
   renderPendingExpenses();
   const expenses = expensesWithSettlements(s);
-  const unreceivedExp = [];
-  let expTotal = 0;
-  for (const e of expenses) {
-    if (!e.received && !isGratuityExpense(e)) {
-      unreceivedExp.push(e);
-      expTotal += (e.amount || 0);
-    }
-  }
+  // The same count and total as the Settle up and the To-do list.
+  const owedNow = authorExpensesOwed(s, cur);
+  const unreceivedExp = owedNow.rows;
+  const expTotalText = moneyTotalText(owedNow.byCurrency, fmtWhole(0, cur), { whole: true });
   const expKpi = $('d-expenses-kpi');
   const expSect = $('d-expenses-sect');
   if (unreceivedExp.length) {
     // KPI tile
     if (expKpi) { expKpi.style.display = ''; }
-    animateCountValue('d-expenses-owed', fmtWhole(expTotal, cur));
+    animateCountValue('d-expenses-owed', expTotalText);
     $('d-expenses-owed-sub').textContent = `${unreceivedExp.length} expense${unreceivedExp.length !== 1 ? 's' : ''} outstanding`;
     // Detail table — dark banner style. On a profit-sharing book whose money
     // card lists every one of these, the card says it all.
@@ -439,7 +436,7 @@ function renderExpensesSummaryBlock(s, cur) {
     const onMoneyCard = inSettle === unreceivedExp.length && !!BOOKS[activeBook]?.profitTiers?.length;
     if (expSect) expSect.style.display = onMoneyCard ? 'none' : '';
     if (expSect && !onMoneyCard) {
-      animateCountValue('d-exp-total', fmtWhole(expTotal, cur));
+      animateCountValue('d-exp-total', expTotalText);
       $('d-exp-count').textContent = `${expenses.length} expense${expenses.length !== 1 ? 's' : ''} logged`;
       $('d-exp-body').innerHTML = unreceivedExp.map(e => `
         <tr>
@@ -447,7 +444,7 @@ function renderExpensesSummaryBlock(s, cur) {
           <td class="mb-desc">${escapeHtml(e.desc)}</td>
           <td><span class="metric-banner-cat">${escapeHtml(e.cat)}</span></td>
           <td>${escapeHtml(e.ref) || '—'}</td>
-          <td class="mb-amt">${fmt(e.amount, cur)}</td>
+          <td class="mb-amt">${fmt(e.amount, e.currency || cur)}</td>
         </tr>`).join('');
       // Payment button
       const safeLink = safeHttpUrl((s.artistPaymentLink || '').trim());

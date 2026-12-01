@@ -1,5 +1,5 @@
 import { escapeHtml as esc } from '../lib/html.js';
-import { emailDay, emailSenderName as senderName, receiptQuery, normalizeFoundReceipt, receiptProblems, receiptReviewStatus, receiptReviewReasons, receiptMoney, receiptSkipReason, receiptWaitReason, RECEIPT_STATUSES } from '../lib/receipt-finder.js';
+import { emailDay, emailSenderName as senderName, receiptQuery, normalizeFoundReceipt, receiptProblems, receiptReviewStatus, receiptReviewReasons, receiptDuplicate, receiptMoney, receiptSkipReason, receiptWaitReason, RECEIPT_STATUSES } from '../lib/receipt-finder.js';
 import { senderDomain, senderRule, normalizeSenderRules, withSenderRule, senderSuggestions, craRecordGaps, spotCheckAccuracy, sameOrderElsewhere } from '../lib/receipt-signals.js';
 import { createReceiptFinderClient, extractFoundReceipts, decodeGmailBase64, checkReceiptFinderService, testReceiptAiService, describeAiTest, systemicReceiptFailure, receiptDailySchedule, describeDailySweep, fetchReceiptLink } from '../lib/receipt-finder-client.js';
 import { createReceiptFinderStore } from '../lib/receipt-finder-store.js';
@@ -958,7 +958,15 @@ function duplicateNote(draft) {
   const why = other
     ? `Same order number as the receipt from ${esc(other.vendor || 'this store')}${other.date ? ` dated ${esc(other.date)}` : ''} in another email. Only one is filed.`
     : 'Matches a saved expense. This receipt will not be imported again.';
-  return `<div class="finder-warning finder-dup"><p>${why}</p><button type="button" class="btn sm" data-not-duplicate>It’s a different purchase</button></div>`;
+  // The saved expense has no email of its own: offer to join this one to it,
+  // so the ledger row opens the email and the receipt leaves this list.
+  const saved = other ? null : receiptDuplicate(draft, deps.expenses());
+  const canJoin = !!(saved && !saved.emailMsgId && draft.messageId && deps.linkEmail);
+  const join = canJoin
+    ? `<button type="button" class="btn sm gold" data-join-email="${esc(String(saved.id))}">Add this email to that expense</button>`
+    : '';
+  const open = saved ? moneyLinkHtml({ to: 'ledger', src: 'businessExpense', id: String(saved.id) }, 'See that expense') : '';
+  return `<div class="finder-warning finder-dup"><p>${why}${open ? ` ${open}` : ''}</p><div class="finder-dup-actions">${join}<button type="button" class="btn sm" data-not-duplicate>It’s a different purchase</button></div></div>`;
 }
 
 function craReminders(draft) {
@@ -1103,6 +1111,18 @@ async function onClick(event) {
       draft.status = 'draft'; draft.error = ''; draft.updatedAt = Date.now();
       await persist(); render();
       announce('Moved back to review so you can edit or dismiss it.');
+      return;
+    }
+    if (draft && button.dataset.joinEmail) {
+      const ok = await deps.linkEmail(button.dataset.joinEmail, {
+        emailMsgId: draft.messageId,
+        emailAccount: draft.account,
+        emailUrl: `https://mail.google.com/mail/u/?authuser=${encodeURIComponent(draft.account)}#all/${encodeURIComponent(draft.messageId)}`,
+      });
+      if (!ok) { deps.toast('Could not add the email. Try again when you are connected.', 'warn'); return; }
+      draft.status = 'imported'; draft.joinedTo = button.dataset.joinEmail; draft.selected = false; draft.updatedAt = Date.now();
+      await persist(); render();
+      announce('Added. That expense now opens this email, and the receipt is filed.');
       return;
     }
     if (draft && button.hasAttribute('data-not-duplicate')) {

@@ -88,6 +88,14 @@ describe('business expense trail', () => {
       .toBe('From your subscription “Shopify”');
   });
 
+  it('points an unjoined expense at the bank charge that looks like it', () => {
+    const line = { id: 'L7', date: '2026-11-20', account: 'TD Visa' };
+    const steps = businessExpenseTrail({ id: 8, desc: 'Tape' }, { bank, bankSuggestion: id => (id === '8' ? line : null) });
+    expect(steps).toEqual([{ text: 'Looks like your bank charge of Nov 20, TD Visa · check it', ref: { to: 'bank', id: 'L7' } }]);
+    // Already joined: no guess.
+    expect(businessExpenseTrail({ id: 900 }, { bank, bankSuggestion: () => line }).map(s => s.text)).toEqual(['Paid · Nov 14, RBC']);
+  });
+
   it('is empty for a plain hand-typed expense or none at all', () => {
     expect(businessExpenseTrail({ id: 6, desc: 'Tape' }, { bank })).toEqual([]);
     expect(businessExpenseTrail(undefined)).toEqual([]);

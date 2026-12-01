@@ -192,6 +192,16 @@ function receiptFinderDependencies() {
     formatEmailHtml: (email, draft) => _emailBodyToReceiptFile(email, draft || {}),
     upload: (file, path) => window._fbUploadReceipt(file, path),
     commit: (expense, draft) => window._fbCommitFoundReceipt(expense, draft),
+    // Join an emailed receipt to the expense it matches: only the email fields
+    // the expense doesn't have yet are filled in, nothing it holds is replaced.
+    linkEmail: async (expenseId, fields) => {
+      const expense = (TAX_CENTER.businessExpenses || []).find(row => row && String(row.id) === String(expenseId));
+      if (!expense) return false;
+      Object.entries(fields || {}).forEach(([key, value]) => { if (value && !expense[key]) expense[key] = value; });
+      const saved = await saveTaxCenter();
+      renderTaxCenter();
+      return saved !== false;
+    },
     // The rate published for the receipt's own date (else today's, else none) —
     // what the manual expense form uses — so a receipt filed weeks after its
     // invoice carries the CAD value it had on that day.

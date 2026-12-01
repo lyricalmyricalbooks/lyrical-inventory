@@ -910,3 +910,50 @@ tr.is-money-spotlit > td{background:var(--amber-bg) !important;transition:backgr
 .is-money-spotlit{outline:2px solid var(--gold-line);outline-offset:2px;border-radius:var(--r);}
 tr.is-money-spotlit{outline-offset:-2px;}
 @media (prefers-reduced-motion: reduce){ .is-money-spotlit, tr.is-money-spotlit > td{transition:none;} }
+
+/* ─────────────────────────────────────────────────────────────────────────
+   Money totals you can open (lib/money-totals.js)
+   A total tile is a button that opens the list behind the number.
+   ───────────────────────────────────────────────────────────────────────── */
+.kpi.kpi-link{appearance:none;display:block;width:100%;font:inherit;color:inherit;text-align:left;cursor:pointer;}
+.kpi.kpi-link:hover{border-color:var(--border2);box-shadow:var(--elev-2);}
+.kpi.kpi-link:focus-visible{outline:2px solid var(--folio-accent);outline-offset:2px;}
+.kpi.kpi-link .kpi-sub{color:var(--gold-text);}
+
+/* ─────────────────────────────────────────────────────────────────────────
+   This month's money (features/month-money.js), top of All books
+   ───────────────────────────────────────────────────────────────────────── */
+#month-money-host{margin:0 0 var(--space-5);}
+.month-money{background:var(--surface-card);border:1px solid var(--border);border-radius:var(--r2);box-shadow:var(--elev-2);padding:var(--space-5);}
+.mm-head{margin:0 0 var(--space-4);}
+.mm-kicker{margin:0 0 2px;font-size:var(--text-xs);color:var(--text3);}
+.mm-title{margin:0;font-size:var(--text-xl);line-height:1.2;color:var(--text);}
+.mm-figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-3);}
+.mm-fig,.mm-owed-row{appearance:none;font:inherit;color:inherit;text-align:left;cursor:pointer;background:var(--surface-page);border:1px solid var(--border);border-radius:var(--r);}
+.mm-fig{display:flex;flex-direction:column;gap:4px;min-width:0;min-height:44px;padding:var(--space-3) var(--space-4);}
+.mm-fig:hover,.mm-owed-row:hover{border-color:var(--border2);}
+.mm-fig:focus-visible,.mm-owed-row:focus-visible{outline:2px solid var(--folio-accent);outline-offset:2px;}
+.mm-label,.mm-owed-label{font-size:var(--text-sm);color:var(--text2);}
+.mm-value{font-size:var(--text-lg);font-weight:600;color:var(--text);overflow-wrap:anywhere;}
+.mm-fig.is-in .mm-value{color:var(--green);}
+.mm-sub{font-size:var(--text-xs);color:var(--text3);}
+.mm-owed-wrap{margin-top:var(--space-4);}
+.mm-owed-head{margin:0 0 var(--space-2);font-size:var(--text-sm);font-weight:600;color:var(--text2);}
+.mm-owed{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--space-2);}
+.mm-owed-row{display:flex;align-items:center;gap:var(--space-3);width:100%;min-height:48px;padding:var(--space-2) var(--space-4);}
+.mm-owed-copy{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0;}
+.mm-owed-value{font-weight:600;color:var(--text);text-align:right;}
+.mm-go{color:var(--text3);}
+.mm-none{margin:0;}
+@media (max-width: 480px){
+  .month-money{padding:var(--space-4);}
+  .mm-value{font-size:var(--text-md);}
+  /* Phone: the amount goes under its label so a long "CA$1,753.49 + US$58.00"
+     never squeezes the words into a narrow column. */
+  .mm-owed-row{display:grid;grid-template-columns:1fr auto;grid-template-areas:"copy go" "value go";column-gap:var(--space-3);row-gap:var(--space-1);}
+  .mm-owed-copy{grid-area:copy;}
+  .mm-owed-value{grid-area:value;text-align:left;}
+  .mm-go{grid-area:go;align-self:center;}
+}
+.money-nav-badge[hidden]{display:none !important;}
+.finder-dup-actions{display:flex;flex-wrap:wrap;gap:var(--space-2);margin-top:var(--space-2);}

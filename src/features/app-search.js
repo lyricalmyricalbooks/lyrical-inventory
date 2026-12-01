@@ -2,7 +2,7 @@
 //
 // Opened from the 🔍 button in the top bar, Ctrl/⌘ K, "/" (when not typing),
 // or a `#search=<text>` link from the website admin. It finds this app's own
-// books and, from what the app already holds, the website's books and website
+// books, its money records (expenses, invoices, sales) and, from what the app already holds, the website's books and website
 // orders, each opening where it lives; the last row always searches the
 // website itself (docs/website-link.md › "One search box"). Website rows open
 // through the app switch (src/features/app-switch.js), reusing the website's
@@ -16,13 +16,19 @@ import { openM, closeM } from '../lib/modal.js';
 import { registerActions } from '../lib/actions.js';
 import { WEBSITE_TAB_NAME, websiteAdmin } from '../lib/app-switch.js';
 import { cleanQuery, searchEverything } from '../lib/app-search.js';
+import { searchMoneyRecords } from '../lib/money-search.js';
+import { encodeMoneyRef, decodeMoneyRef } from '../lib/money-trail.js';
+import { fmt } from '../lib/money.js';
 import { isAuthor, isPublisherSession, isTestBook, switchBook } from '../main.js';
-import { BOOK_LIST } from '../core/store.js';
+import { BOOK_LIST, states } from '../core/store.js';
 import { websiteSearchSources } from './website-link.js';
 
 const MODAL = 'app-search';
 let _wired = false;
 let _active = -1;
+// Business expenses come from main.js, handed in at start so this window
+// doesn't reach into it for them.
+let _moneySources = () => ({ businessExpenses: [] });
 
 const $ = (id) => document.getElementById(id);
 
@@ -37,16 +43,29 @@ function isOpen() {
 
 function results(text) {
   const sources = websiteSearchSources();
-  return searchEverything(text, {
-    appBooks: BOOK_LIST.filter(b => b && !isTestBook(b)),
+  const realBooks = BOOK_LIST.filter(b => b && !isTestBook(b));
+  const found = searchEverything(text, {
+    appBooks: realBooks,
     shopBooks: sources.shopBooks,
     orders: sources.orders,
     admin: websiteAdmin(),
   });
+  let money = { expenses: [], invoices: [], sales: [] };
+  try {
+    money = searchMoneyRecords(text, {
+      businessExpenses: _moneySources().businessExpenses || [],
+      books: realBooks.map(b => ({ id: b.id, title: b.title, state: states[b.id] })),
+      money: (amount, cur) => fmt(amount, cur || 'CAD'),
+    });
+  } catch (_) { /* money rows are extra; books and orders still show */ }
+  return { ...found, money };
 }
 
-function rowHtml({ id, kind, title, sub, href, bookId }) {
+function rowHtml({ id, kind, title, sub, href, bookId, ref }) {
   const inner = `<span class="as-row-copy"><span class="as-row-title">${escapeHtml(title)}</span>${sub ? `<span class="as-row-sub">${escapeHtml(sub)}</span>` : ''}</span>`;
+  if (kind === 'money') {
+    return `<li role="none"><button type="button" class="as-row" role="option" id="${id}" aria-selected="false" data-as-money="${escapeHtml(encodeMoneyRef(ref))}">${inner}<span class="as-row-go" aria-hidden="true">→</span></button></li>`;
+  }
   if (kind === 'app') {
     return `<li role="none"><button type="button" class="as-row" role="option" id="${id}" aria-selected="false" data-as-book="${escapeHtml(bookId)}">${inner}<span class="as-row-go" aria-hidden="true">→</span></button></li>`;
   }
@@ -69,11 +88,18 @@ function render() {
   const mine = r.appBooks.map(b => ({ id: next(), kind: 'app', title: b.title, sub: b.sub, bookId: b.id }));
   const theirs = r.websiteBooks.map(b => ({ id: next(), kind: 'web', title: b.title, sub: b.sub ? `On the website · ${b.sub}` : 'On the website', href: b.href }));
   const orders = r.orders.map(o => ({ id: next(), kind: 'web', title: `Website order ${o.number}`, sub: 'Opens it on the website', href: o.href }));
+  const moneyRow = (m) => ({ id: next(), kind: 'money', title: m.title, sub: m.sub, ref: m.ref });
+  const expenses = r.money.expenses.map(moneyRow);
+  const invoices = r.money.invoices.map(moneyRow);
+  const sales = r.money.sales.map(moneyRow);
   const last = r.websiteSearch
     ? [{ id: next(), kind: 'web', title: `Search the website for “${r.websiteSearch.text}”`, sub: '', href: r.websiteSearch.href }]
     : [];
   list.innerHTML = [
     groupHtml('Books in this app', mine),
+    groupHtml('Expenses', expenses),
+    groupHtml('Invoices', invoices),
+    groupHtml('Sales', sales),
     groupHtml('Books on the website', theirs),
     groupHtml('Website orders', orders),
     groupHtml('On the website', last),
@@ -83,9 +109,9 @@ function render() {
   markActive();
   if (note) {
     note.textContent = !r.query
-      ? 'Type a title, an author, an ISBN or a website order number.'
-      : (mine.length || theirs.length || orders.length)
-        ? `${mine.length + theirs.length + orders.length} found. Use the arrow keys and Enter, or tap one.`
+      ? 'Type a title, an ISBN, a shop, an invoice or sale number, or an amount like 23.50.'
+      : (mine.length || theirs.length || orders.length || expenses.length || invoices.length || sales.length)
+        ? `${mine.length + theirs.length + orders.length + expenses.length + invoices.length + sales.length} found. Use the arrow keys and Enter, or tap one.`
         : `Nothing here matches “${r.query}”. The website may still have it.`;
   }
 }
@@ -151,6 +177,13 @@ function wire() {
     const t = event.target && event.target.closest ? event.target : null;
     const book = t && t.closest('[data-as-book]');
     if (book) { openBook(book.dataset.asBook); return; }
+    const money = t && t.closest('[data-as-money]');
+    if (money) {
+      const ref = decodeMoneyRef(money.dataset.asMoney);
+      close();
+      if (ref && typeof window.openMoneyRecord === 'function') window.openMoneyRecord(ref);
+      return;
+    }
     // A website row: the app switch's own click handler opens it (or lets the
     // link open by itself in an installed app); the window just gets out of the way.
     const web = t && t.closest('a[data-open-website]');
@@ -177,8 +210,9 @@ function openAppSearch(text = '') {
 }
 
 /** The top-bar button and the keyboard shortcuts. Once. */
-function startAppSearch() {
+function startAppSearch({ moneySources } = {}) {
   if (typeof document === 'undefined') return;
+  if (typeof moneySources === 'function') _moneySources = moneySources;
   registerActions({ 'search.open': () => openAppSearch(''), 'search.close': () => close() });
   document.addEventListener('keydown', (event) => {
     if (!publisherHere() || isOpen() || event.defaultPrevented) return;

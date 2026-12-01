@@ -26,8 +26,9 @@
 
 import { localDay } from './calendar-day.js';
 import { calcArtistEarnings } from './earnings.js';
-import { expenseMissingReceipt, expensesWithSettlements } from './receipt-storage.js';
+import { expenseMissingReceipt } from './receipt-storage.js';
 import { fmt, getBookCurrencyCode } from './money.js';
+import { authorExpensesOwed, storesOwedTotals, moneyTotalText } from './money-totals.js';
 import { findDeductionGaps } from './deduction-gaps.js';
 import { recurringStatus } from './recurring.js';
 import { unshippedOrders } from './order-followups.js';
@@ -104,6 +105,11 @@ function openInvoice(inv) {
   return { label: inv.num ? `Open ${inv.num}` : 'Open the invoice', kind: 'invoice', num: String(inv.id) };
 }
 
+/** Open a money page by its money-links destination ("bank", "stripeFees"). */
+function openMoney(to, year = '') {
+  return year ? { kind: 'money', tab: to, num: String(year) } : { kind: 'money', tab: to };
+}
+
 /** Open the Stripe payments list at the payments waiting for a book. */
 function openPayments() {
   return { kind: 'payments' };
@@ -160,20 +166,16 @@ function moneySignals(book, s, out, ctx) {
   // store: a publisher with eight partners does not want eight rows saying the
   // same thing, and amountOwed is already in the book's own currency so this
   // never adds two currencies together.
-  let owed = 0;
-  let owingStores = 0;
-  for (const st of (s.stores || [])) {
-    const due = num(st.amountOwed);
-    if (due > 0) { owed += due; owingStores++; }
-  }
-  if (owed > 0) {
+  const storesNow = storesOwedTotals([{ stores: s.stores, currency: cur }], cur);
+  const owingStores = storesNow.count;
+  if (owingStores > 0) {
     out.push({
       id: `money-consignment:${book.id}`,
       group: 'money',
       status: 'warn',
       icon: '🏪',
       label: 'A store owes you money',
-      detail: `${owingStores} ${owingStores === 1 ? 'store owes' : 'stores owe'} you ${fmt(owed, cur)} for copies of ${book.title} they've sold.`,
+      detail: `${owingStores} ${owingStores === 1 ? 'store owes' : 'stores owe'} you ${moneyTotalText(storesNow.byCurrency)} for copies of ${book.title} they've sold.`,
       bookId: book.id,
       fix: { label: 'Open consignment', ...openBook(book.id, 'consignment') },
     });
@@ -244,13 +246,9 @@ function moneySignals(book, s, out, ctx) {
   }
 
   // Expenses the artist paid for and hasn't been paid back.
-  let owedToArtist = 0;
-  let owedCount = 0;
-  for (const e of expensesWithSettlements(s)) {
-    if (!e || e.received || e.gratuity) continue;
-    owedToArtist += Math.abs(num(e.amount));
-    owedCount++;
-  }
+  // The same rows the dashboard and Settle up count (lib/money-totals.js).
+  const expensesNow = authorExpensesOwed(s, cur);
+  const owedCount = expensesNow.count;
   if (owedCount > 0) {
     out.push({
       id: `money-expenses:${book.id}`,
@@ -258,7 +256,7 @@ function moneySignals(book, s, out, ctx) {
       status: 'warn',
       icon: '🧾',
       label: 'Expenses waiting to be paid back',
-      detail: `${owedCount} ${owedCount === 1 ? 'expense' : 'expenses'} on ${book.title} totalling ${fmt(owedToArtist, cur)} ${owedCount === 1 ? 'has' : 'have'} not been reimbursed.`,
+      detail: `${owedCount} ${owedCount === 1 ? 'expense' : 'expenses'} on ${book.title} totalling ${moneyTotalText(expensesNow.byCurrency)} ${owedCount === 1 ? 'has' : 'have'} not been reimbursed.`,
       bookId: book.id,
       fix: { label: 'Open expenses', ...openBook(book.id, 'expenses') },
     });
@@ -707,6 +705,30 @@ function automationSignals(ctx, out) {
       label: `${cards} card ${plural(cards, 'payment needs', 'payments need')} a book picked`,
       detail: 'A card payment came in that the app couldn’t match to a book on its own. Until it’s matched, the sale isn’t in your stock or earnings.',
       fix: { label: 'Match them', ...openPayments() },
+    });
+  }
+
+  // Bank charges from the last 90 days with no answer, the same count the
+  // Bank check opens on.
+  const bank = Number(a.bankChargesToSort) || 0;
+  if (bank) {
+    out.push({
+      id: 'money-bank-sort', group: 'money', status: 'info', icon: '🏦',
+      label: `${bank} bank ${plural(bank, 'charge needs', 'charges need')} an answer`,
+      detail: 'Say whether each one is a business cost, personal, or a transfer. Business costs go into your expense ledger, so your tax figures are complete.',
+      fix: { label: 'Sort them', ...openMoney('bank') },
+    });
+  }
+
+  // Past years whose Stripe card fees aren't in the ledger (or are out of date).
+  const feeYears = Array.isArray(a.stripeFeeYearsToFile) ? a.stripeFeeYearsToFile.map(String) : [];
+  if (feeYears.length) {
+    const newest = feeYears.slice().sort().pop();
+    out.push({
+      id: 'money-stripe-fees', group: 'money', status: 'warn', icon: '💳',
+      label: feeYears.length === 1 ? `Stripe card fees for ${newest} aren’t filed` : `Stripe card fees for ${feeYears.length} years aren’t filed`,
+      detail: `What Stripe kept on your card sales is a business cost. Until it’s in your expense ledger, your tax figures for ${feeYears.length === 1 ? newest : feeYears.join(', ')} are missing it.`,
+      fix: { label: feeYears.length === 1 ? `File ${newest}` : 'Open Stripe fees', ...openMoney('stripeFees', feeYears.length === 1 ? newest : '') },
     });
   }
 

@@ -509,9 +509,9 @@
 
   <div class="o3-grouplabel">Money</div>
   <nav class="pub-nav" aria-label="Money">
-    <button type="button" class="snav" title="Stripe" onclick="switchTab('reconcile')"><span class="snav-ic" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-payments"/></svg></span><span class="snav-label">Stripe</span><span class="health-badge" data-health-badge="stripe-fees" aria-label="Stripe fees service is not answering" hidden></span></button>
+    <button type="button" class="snav" title="Stripe" onclick="switchTab('reconcile')"><span class="snav-ic" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-payments"/></svg></span><span class="snav-label">Stripe</span><span class="nav-badge money-nav-badge" data-money-badge="stripe" aria-label="Stripe items waiting for you" hidden></span><span class="health-badge" data-health-badge="stripe-fees" aria-label="Stripe fees service is not answering" hidden></span></button>
     <button type="button" class="snav" title="Expenses" onclick="switchTab('expenses')"><span class="snav-ic" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-expenses"/></svg></span><span class="snav-label">Expenses</span></button>
-    <button type="button" class="snav" title="Receipts" onclick="switchTab('receipts')"><span class="snav-ic" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-receipt"/></svg></span><span class="snav-label">Receipts</span><span class="health-badge" data-health-badge="receipt-scan" aria-label="Receipt scanner is not answering" hidden></span></button>
+    <button type="button" class="snav" title="Receipts" onclick="switchTab('receipts')"><span class="snav-ic" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-receipt"/></svg></span><span class="snav-label">Receipts</span><span class="nav-badge money-nav-badge" data-money-badge="receipts" aria-label="Bank charges waiting for an answer" hidden></span><span class="health-badge" data-health-badge="receipt-scan" aria-label="Receipt scanner is not answering" hidden></span></button>
     <button type="button" class="snav" title="Tax Centre" onclick="switchTab('taxcenter')"><span class="snav-ic" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-tax"/></svg></span><span class="snav-label">Tax Centre</span></button>
   </nav>
 
@@ -682,7 +682,7 @@
 
     <!-- One search box: this app's books and the website's (src/features/app-search.js). -->
     <button type="button" class="theme-toggle-btn hdr-search-btn" id="app-search-header-btn"
-            data-action="search.open" title="Search books and website orders (Ctrl K or /)" aria-label="Search books and website orders" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K /">
+            data-action="search.open" title="Search books, money and website orders (Ctrl K or /)" aria-label="Search books, money and website orders" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K /">
       <span class="ttb-ico" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-search"/></svg></span>
     </button>
 
@@ -1049,6 +1049,8 @@
   <div class="overview-shell">
   <div class="overview-main">
 
+  <div id="month-money-host" hidden></div>
+
   <div class="overview-section">
     <div class="sec-head">
       <div class="sec-head-titles">
@@ -1252,12 +1254,12 @@
   <details class="kpi-more">
     <summary>More metrics</summary>
     <div class="kpi-grid kpi-grid-secondary">
-      <div class="kpi"><div class="kpi-label">Owed to you</div><div class="kpi-value warn" id="d-owed">—</div><div class="kpi-sub">consignment pending</div></div>
+      <button type="button" class="kpi kpi-link" data-action="nav.tab" data-go="consignment" aria-label="Owed to you: open the stores that owe you"><div class="kpi-label">Owed to you</div><div class="kpi-value warn" id="d-owed">—</div><div class="kpi-sub">from stores · open the list</div></button>
       <div class="kpi"><div class="kpi-label">Artist transfers due</div><div class="kpi-value warn" id="d-artist-pending">—</div><div class="kpi-sub" id="d-artist-pending-sub">awaiting forwarding</div></div>
       <div class="kpi"><div class="kpi-label">Stock status</div><div class="kpi-value" id="d-low">—</div><div class="kpi-sub" id="d-thresh-sub">threshold: — units</div></div>
       <div class="kpi"><div class="kpi-label">Gratuity copies</div><div class="kpi-value" id="d-gratuities">—</div><div class="kpi-sub">given away</div></div>
       <div class="kpi" id="d-breakeven-kpi" style="display:none;"><div class="kpi-label">Break-even</div><div class="kpi-value" id="d-breakeven-val">—</div><div class="kpi-sub" id="d-breakeven-sub">of — production cost</div></div>
-      <div class="kpi" id="d-expenses-kpi" style="display:none;"><div class="kpi-label">Expenses owed</div><div class="kpi-value warn" id="d-expenses-owed">—</div><div class="kpi-sub" id="d-expenses-owed-sub">artist project costs</div></div>
+      <button type="button" class="kpi kpi-link" id="d-expenses-kpi" style="display:none;" data-action="nav.tab" data-go="expenses" aria-label="Expenses owed to the author: open the expenses"><div class="kpi-label">Expenses owed</div><div class="kpi-value warn" id="d-expenses-owed">—</div><div class="kpi-sub" id="d-expenses-owed-sub">artist project costs</div></button>
       <div class="kpi" id="d-reimburse-kpi" style="display:none;"><div class="kpi-label">Reimbursements due</div><div class="kpi-value warn" id="d-reimburse-val">—</div><div class="kpi-sub" id="d-reimburse-sub">awaiting approval</div></div>
     </div>
   </details>
@@ -6784,12 +6786,12 @@
     </div>
     <div class="as-body" data-autosave>
       <div class="form-group as-field">
-        <label for="as-input">Books, authors, ISBNs and website orders</label>
+        <label for="as-input">Books, money and website orders</label>
         <input type="search" id="as-input" autocomplete="off" spellcheck="false" maxlength="100" enterkeyhint="search"
                role="combobox" aria-expanded="true" aria-controls="as-results" aria-autocomplete="list" aria-describedby="as-note"
-               placeholder="Title, author, ISBN or order number">
+               placeholder="Title, shop, invoice, order or amount">
       </div>
-      <p class="as-note" id="as-note" role="status" aria-live="polite">Type a title, an author, an ISBN or a website order number.</p>
+      <p class="as-note" id="as-note" role="status" aria-live="polite">Type a title, an ISBN, a shop, an invoice or sale number, or an amount like 23.50.</p>
       <ul class="as-results" id="as-results" role="listbox" aria-label="Search results" hidden></ul>
     </div>
     <div class="modal-footer">

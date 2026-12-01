@@ -12,6 +12,8 @@
 
 import { cleanMoneyRef, encodeMoneyRef, decodeMoneyRef } from '../lib/money-trail.js';
 import { BANK_LOCAL_KEY } from '../lib/bank-match.js';
+import { sortCharges } from '../lib/bank-sort.js';
+import { ledgerFilingStatus, REPORT_VERSION } from '../lib/stripe-fees-report.js';
 import { closeM } from '../lib/modal.js';
 import { prefersReducedMotion } from '../lib/motion.js';
 
@@ -117,6 +119,42 @@ function bankSnapshot() {
   } catch { return null; }
 }
 
+// The Stripe fees screen keeps its last report on this device (stripe-fees.js).
+const STRIPE_FEES_REPORT_KEY = 'lm-stripe-fees-report';
+
+/**
+ * Money work waiting, for the To-do list and the menu counts:
+ *  - bankToSort: bank charges from the last 90 days with no answer yet, the
+ *    same count the Bank check opens on
+ *  - feeYears: past years whose Stripe card fees aren't in the ledger, or are
+ *    out of date ("2025"); the running year is left alone until it ends
+ * Reads only what this device saved; nothing reaches the network.
+ */
+function moneyWorkWaiting(businessExpenses = [], now = new Date()) {
+  let bankToSort = 0;
+  const bank = bankSnapshot();
+  if (bank && Array.isArray(bank.lines) && bank.lines.length) {
+    try {
+      const from = new Date(now.getTime() - 90 * 86400000).toISOString().slice(0, 10);
+      const r = sortCharges({ lines: bank.lines, expenses: businessExpenses, links: bank.links || {}, answers: bank.answers || {}, who: bank.who || {}, rules: bank.rules || [], from });
+      bankToSort = r.review.length + r.confirm.length;
+    } catch { bankToSort = 0; }
+  }
+  const feeYears = [];
+  try {
+    const report = JSON.parse(localStorage.getItem(STRIPE_FEES_REPORT_KEY) || 'null');
+    if (report && report.version === REPORT_VERSION && Array.isArray(report.years)) {
+      const thisYear = now.getFullYear();
+      report.years.filter(y => Number(y) < thisYear).forEach((year) => {
+        const late = Object.entries(report.byYear?.[year] || {})
+          .some(([cur, entry]) => ['missing', 'stale'].includes(ledgerFilingStatus(entry, year, cur, businessExpenses).state));
+        if (late) feeYears.push(String(year));
+      });
+    }
+  } catch { /* no report on this device */ }
+  return { bankToSort, feeYears };
+}
+
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 /** Attributes that make a button open a record: `<button type="button" ${moneyRefAttrs(ref)}>`. */
@@ -176,6 +214,7 @@ function initMoneyLinks() {
 }
 
 export {
+  moneyWorkWaiting,
   initMoneyLinks,
   registerMoneyOpener,
   setMoneyLinkNotifier,
