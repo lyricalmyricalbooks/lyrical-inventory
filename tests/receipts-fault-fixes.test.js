@@ -533,6 +533,7 @@ describe('email receipt import filing & Tax Centre save contract', () => {
     const h = buildHarness({
       names: ['importEmailReceiptDrafts'],
       deps: {
+        TAX_CENTER: { businessExpenses: [] },
         $: id => document.getElementById(id),
         showToast: (msg, type) => toasts.push({ msg, type }),
         ensureReceiptFolderPermission: async () => true,
@@ -563,7 +564,7 @@ describe('email receipt import filing & Tax Centre save contract', () => {
     expect(renderDrafts).toHaveBeenCalledWith([]);
     expect(h.getBusy()).toBe(false);
     expect(document.getElementById('email-receipt-results').textContent).toContain('Filed to your expenses');
-    expect(document.getElementById('email-receipt-results').textContent).toContain('View in Tax Centre Ledger');
+    expect(document.getElementById('email-receipt-results').textContent).toContain('Open in your ledger');
     expect(document.getElementById('email-receipt-source').value).toBe('');
     expect(renderFiles).toHaveBeenCalledOnce();
     expect(renderMeta).toHaveBeenCalledOnce();
@@ -581,6 +582,7 @@ describe('email receipt import filing & Tax Centre save contract', () => {
     const failedSave = buildHarness({
       names: ['importEmailReceiptDrafts'],
       deps: {
+        TAX_CENTER: { businessExpenses: [] },
         $: id => document.getElementById(id),
         showToast: (msg, type) => toasts.push({ msg, type }),
         ensureReceiptFolderPermission: async () => true,
@@ -614,6 +616,7 @@ describe('email receipt import filing & Tax Centre save contract', () => {
     const threw = buildHarness({
       names: ['importEmailReceiptDrafts'],
       deps: {
+        TAX_CENTER: { businessExpenses: [] },
         $: id => document.getElementById(id),
         showToast: (msg, type) => toasts.push({ msg, type }),
         ensureReceiptFolderPermission: async () => true,
@@ -651,6 +654,7 @@ describe('email receipt import filing & Tax Centre save contract', () => {
     const h = buildHarness({
       names: ['importEmailReceiptDrafts'],
       deps: {
+        TAX_CENTER: { businessExpenses: [] },
         $: id => document.getElementById(id),
         showToast: vi.fn(),
         ensureReceiptFolderPermission: async () => true,

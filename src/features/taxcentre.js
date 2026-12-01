@@ -82,6 +82,9 @@ import { findCategoryMismatches } from '../lib/category-fit.js';
 import { canonicalExpenseCategory } from '../lib/expense-categories.js';
 import { deductibleAmount, deductibleRate } from '../lib/deductibility.js';
 import { MAX_RECEIPT_PICKS } from '../lib/receipt-picks.js';
+import { followableUrl } from '../lib/receipt-links.js';
+import { businessExpenseTrail, bookExpenseTrail, saleTrail } from '../lib/money-trail.js';
+import { whenDrawn, spotlight, findByData, trailHtml, moneyLinkHtml, bankSnapshot } from './money-links.js';
 import { backfillableGmailExpenses, receiptOwners, summarizeReceiptStorage, isReceiptExemptExpense, receiptRefsOf, isWebReceiptLink, hasOnlyShippingLabels, settlementRepaidLookup } from '../lib/receipt-storage.js';
 import { testZonosConnection } from '../lib/zonos.js';
 import { friendlyOpenRouterError, openRouterAllowanceNote, testOpenRouterConnection } from '../lib/openrouter-chat.js';
@@ -1043,9 +1046,86 @@ function _tcRenderLedgerFoot(filteredLedger, baseCurrency) {
   }
 }
 
+// ── Money trail on ledger rows, and opening one row from another page ──────
+// Each ledger row says where it came from (a bank charge, an emailed receipt,
+// the year's Stripe fees, a book's Expenses tab, a card payment) with a link
+// that opens it. See lib/money-trail.js.
+
+function _tcLedgerKey(sourceType, sourceId, itemId) {
+  return `${sourceType || ''}:${sourceId || ''}:${itemId ?? ''}`;
+}
+
+/** What the trail lines read, gathered once per repaint rather than per row. */
+function _tcTrailContext() {
+  const expenses = new Map((TAX_CENTER.businessExpenses || []).filter(Boolean).map(e => [String(e.id), e]));
+  const subs = new Map((TAX_CENTER.recurring || []).filter(Boolean).map(sub => [String(sub.id), sub.desc || '']));
+  return {
+    expenses,
+    bank: bankSnapshot(),
+    subscriptionName: id => subs.get(id) || '',
+    safeUrl: url => (/^https:\/\/mail\.google\.com\//.test(url) ? followableUrl(url) : ''),
+    feeExpenseId: (year, cur) => {
+      for (const e of expenses.values()) if (e.ref === `stripe-fees:${year}:${cur}`) return String(e.id);
+      return '';
+    },
+  };
+}
+
+function _tcLedgerTrail(item, ctx) {
+  try {
+    if (item.sourceType === 'businessExpense') return businessExpenseTrail(ctx.expenses.get(String(item.itemId)), ctx);
+    if (item.sourceType === 'bookExpense') {
+      const e = (states[item.sourceId]?.expenses || []).find(x => x && String(x.id) === String(item.itemId));
+      return bookExpenseTrail(e, { bookId: item.sourceId, inExpenses: true });
+    }
+    if (item.sourceType === 'sale') {
+      const h = (states[item.sourceId]?.hist || []).find(x => x && String(x.id || x.num) === String(item.itemId));
+      return saleTrail(h, { bookId: item.sourceId, publisher: true, feeExpenseId: ctx.feeExpenseId, inHistory: !h?.consignmentLink });
+    }
+  } catch (err) {
+    console.warn('[taxcentre] trail', err);
+  }
+  return [];
+}
+
+/**
+ * Open the Master Ledger on one entry: the right year, filters cleared, the
+ * page it sits on, scrolled to and picked out. False when it is not there.
+ * @param {{src: string, book?: string, id: string}} ref
+ */
+async function tcOpenLedgerEntry(ref) {
+  if (isAuthor()) return false;
+  const matches = r => r.sourceType === ref.src && String(r.itemId) === String(ref.id) && (r.sourceId || '') === (ref.book || '');
+  const row = _tcBuildLedger('all').allLedger.find(matches);
+  if (!row) return false;
+  if (typeof window.switchTab === 'function' && !$('tab-taxcenter')?.classList.contains('active')) window.switchTab('taxcenter');
+  switchTaxCenterSubTab('ledger');
+  // A search or type filter left over from earlier would hide the row.
+  _tcLedgerSearch = '';
+  _tcLedgerType = 'all';
+  _tcLedgerSpecialFilter = '';
+  const sEl = $('tc-ledger-search'); if (sEl) sEl.value = '';
+  const tEl = $('tc-ledger-type'); if (tEl) tEl.value = 'all';
+  const year = String(row.date || '').slice(0, 4);
+  const offered = el => el && Array.from(el.options).some(o => o.value === year);
+  const target = offered($('tc-year')) ? year : 'all';
+  [$('tc-year'), $('tc-year-ledger')].forEach(el => { if (el && Array.from(el.options).some(o => o.value === target)) el.value = target; });
+  _tcLedgerPage = 0;
+  renderTaxCenter();
+  const at = (window._tcLedgerExport?.rows || []).findIndex(matches);
+  if (at >= TC_LEDGER_PAGE_SIZE) { _tcLedgerPage = Math.floor(at / TC_LEDGER_PAGE_SIZE); renderTaxCenter(); }
+  _tcSaveLedgerPrefs();
+  const key = _tcLedgerKey(ref.src, ref.book, ref.id);
+  const el = await whenDrawn(() => findByData($('tc-ledger-body'), 'tr[data-ledger-key]', 'ledgerKey', key));
+  if (!el) return false;
+  spotlight(el);
+  return true;
+}
+
 function _tcRenderLedgerTable(pageLedger, baseCurrency) {
   const ledTbody = $('tc-ledger-body');
   if (ledTbody) {
+    const trailCtx = _tcTrailContext();
     ledTbody.innerHTML = pageLedger.map(item => {
       // Build receipt/ref cell — receipt links AND the reference number
       // together; a ref must never hide the saved receipt files.
@@ -1085,10 +1165,10 @@ function _tcRenderLedgerTable(pageLedger, baseCurrency) {
       }
 
       return `
-        <tr class="tc-ledger-row" ondragover="tcExpenseRowDragOver(event, this)" ondragleave="tcExpenseRowDragLeave(event, this)" ondrop="tcExpenseRowDrop(event, this, ${jsArg(item.sourceType || '')}, ${jsArg(item.sourceId || '')}, ${jsArg(item.itemId || '')})">
+        <tr class="tc-ledger-row" data-ledger-key="${escapeHtml(_tcLedgerKey(item.sourceType, item.sourceId, item.itemId))}" ondragover="tcExpenseRowDragOver(event, this)" ondragleave="tcExpenseRowDragLeave(event, this)" ondrop="tcExpenseRowDrop(event, this, ${jsArg(item.sourceType || '')}, ${jsArg(item.sourceId || '')}, ${jsArg(item.itemId || '')})">
             <td style="font-size:var(--text-sm);">${item.date || '—'}</td>
             <td><span class="tag ${item.isIncome ? 'green' : 'amber'}">${escapeHtml(item.type)}</span></td>
-            <td style="font-size:var(--text-sm);">${descCell}</td>
+            <td style="font-size:var(--text-sm);">${descCell}${trailHtml(_tcLedgerTrail(item, trailCtx))}</td>
             <td style="font-size:var(--text-sm);">${catCell}</td>
             <td style="font-size:var(--text-sm);">${refCell}</td>
             <td class="r" style="font-size:var(--text-sm);color:var(--text3);">${origDisplay}</td>
@@ -4053,7 +4133,9 @@ function _tcRenderSelectedCashFlowBucket() {
   const rowHtml = (item) => `
     <tr>
       <td>${escapeHtml(item.date || '—')}</td>
-      <td>${escapeHtml(item.desc || item.type || 'Transaction')}</td>
+      <td>${item.itemId != null && item.itemId !== ''
+    ? moneyLinkHtml({ to: 'ledger', src: item.sourceType, book: item.sourceId || '', id: String(item.itemId) }, item.desc || item.type || 'Transaction')
+    : escapeHtml(item.desc || item.type || 'Transaction')}</td>
       <td>${escapeHtml(item.cat || (item.isIncome ? 'Income' : 'Expense'))}</td>
       <td class="r ${item.isIncome ? 'cf-detail-income' : 'cf-detail-expense'}">${escapeHtml(fmtSigned(item))}</td>
     </tr>`;
@@ -5355,6 +5437,7 @@ export {
   snoozePendingExpense,
   switchTaxCenterSubTab,
   switchReceiptsSubTab,
+  tcOpenLedgerEntry,
   receiptsSubNavKeydown,
   renderReceiptsPage,
   tcClearCashFlowBucket,

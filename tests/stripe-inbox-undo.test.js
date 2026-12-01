@@ -3,13 +3,14 @@
 // against the right book, and never again by the background check.
 import { describe, expect, it, vi } from 'vitest';
 import { buildHarness } from './helpers/extract-decl.js';
+import { stripeChargeOfRow } from '../src/lib/money-trail.js';
 
 const rowsFor = (...ids) => ids.map(([sheetsId, voided]) => ({ sheetsId, voided, qty: 1, price: 20 }));
 
 function ids(states) {
   return buildHarness({
     names: ['_reconChargeOfRow', '_reconRecordedChargeIds', '_reconLiveChargeIds', '_reconIsReopened', '_reconAlreadyRecorded', '_reconSaleKey'],
-    deps: { states, getReconMemory: () => ({ recorded: {}, dismissed: {}, reopened: {} }) },
+    deps: { stripeChargeOfRow, states, getReconMemory: () => ({ recorded: {}, dismissed: {}, reopened: {} }) },
     returns: '{ _reconChargeOfRow, _reconRecordedChargeIds, _reconLiveChargeIds, _reconIsReopened, _reconAlreadyRecorded, _reconSaleKey }',
   });
 }
@@ -58,7 +59,7 @@ describe('Undo in Done', () => {
       renderReconcile: vi.fn(), showToast: vi.fn(), confirmDialog: vi.fn(async () => confirm),
       _stripeFmtMoney: (a, c) => `${c} ${a}`,
       voidHistEntry: vi.fn((s, book, h) => { h.voided = true; }), saveState: vi.fn(),
-      activeBook: 'other', renderAll: vi.fn(), updateDash: vi.fn(), window: {},
+      activeBook: 'other', renderAll: vi.fn(), updateDash: vi.fn(), window: {}, stripeChargeOfRow,
     };
     const api = buildHarness({ names: ['reconcileUndo', '_reconChargeOfRow'], deps, returns: '{ reconcileUndo }' });
     return { ...api, deps, states };

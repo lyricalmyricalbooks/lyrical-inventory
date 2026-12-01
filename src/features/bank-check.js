@@ -14,6 +14,7 @@ import { escapeHtml as esc } from '../lib/html.js';
 import { parseStatement, mergeLines, bankSourceName, shopWords, BANK_LOCAL_KEY } from '../lib/bank-match.js';
 import { sortCharges, chargesToFile, addBankRule, changeBankRule, cleanBankRules, answerOf, recipientLabel, etransferRecipient, mergeBankData, groupReview, receiptsForFiled, HAND_ANSWERS } from '../lib/bank-sort.js';
 import { plaidCall, syncBank, openPlaidLink } from '../lib/bank-link-client.js';
+import { spotlight, findByData, trailHtml } from './money-links.js';
 import '../styles/bank-check.css';
 
 const LOCAL_KEY = BANK_LOCAL_KEY;
@@ -328,7 +329,7 @@ function reviewRow({ line, suggest, recipient, cash }) {
   let chip = '';
   if (suggest?.by === 'rule') chip = `Suggested: ${ANSWER_WORD[suggest.as]} · your rule`;
   else if (suggest?.by === 'sorting') chip = `Suggested: Business · ${suggest.category}`;
-  return `<li class="bank-row">${lineText(line)}
+  return `<li class="bank-row" data-bank-line="${esc(line.id)}">${lineText(line)}
     ${note || chip ? `<span class="bank-note">${chip ? `<span class="chip-status gold sm">${esc(chip)}</span> ` : ''}${esc(note)}</span>` : ''}
     ${answerButtons(line, suggest?.as || '', cash)}${splitForm(line)}</li>`;
 }
@@ -363,10 +364,16 @@ function backButton(line) {
   return `<button type="button" class="btn sm quiet" data-bank-back="${esc(line.id)}">Move back</button>`;
 }
 
+/** "Open in your ledger" under a charge that became an expense, or matched a receipt. */
+function ledgerTrail(expense, text) {
+  return expense?.id != null ? trailHtml([{ text, ref: { to: 'ledger', src: 'businessExpense', id: String(expense.id) } }], 'bank-trail') : '';
+}
+
 function statusRow(item, extra = '') {
   const status = statusOf(item);
-  return `<li class="bank-row">${lineText(item.line)}
-    <span class="bank-note"><span class="chip-status ${status.tone} sm">${esc(status.label)}</span> ${esc(status.text)}</span>
+  const trail = item.as === 'business' ? ledgerTrail(item.expense, 'Open the expense in your ledger') : '';
+  return `<li class="bank-row" data-bank-line="${esc(item.line.id)}">${lineText(item.line)}
+    <div class="bank-note"><span class="chip-status ${status.tone} sm">${esc(status.label)}</span> ${esc(status.text)}${trail}</div>
     <span class="bank-actions bank-actions-quiet">${extra}${backButton(item.line)}</span></li>`;
 }
 
@@ -384,8 +391,8 @@ function matchRow({ line, expense, why, subscription }, ask) {
   const short = subscription ? 'Your subscription in the ledger, at a slightly different amount. If it is, the charge is not filed twice.' : why;
   const receipt = `${expense.vendor || expense.desc || 'Receipt'} · ${money(Number(expense.amount), expense.currency)} · ${shortDay(expense.date)}`;
   const undo = data.links[line.id] && data.links[line.id] !== 'nomatch';
-  return `<li class="bank-row">${lineText(line)}
-    <span class="bank-match"><span class="bank-match-receipt">${ask ? '' : '<span class="chip-status emerald sm">✓ Receipt</span> '}${esc(receipt)}</span><span class="bank-meta">${esc(short)}</span></span>
+  return `<li class="bank-row" data-bank-line="${esc(line.id)}">${lineText(line)}
+    <div class="bank-match"><span class="bank-match-receipt">${ask ? '' : '<span class="chip-status emerald sm">✓ Receipt</span> '}${esc(receipt)}</span><span class="bank-meta">${esc(short)}</span>${ledgerTrail(expense, ask ? 'See this receipt in your ledger' : 'Open the receipt in your ledger')}</div>
     ${ask ? `<span class="bank-actions"><button type="button" class="btn sm gold" data-bank-confirm="${esc(line.id)}" data-expense="${esc(expense.id)}">That’s it</button>
       <button type="button" class="btn sm quiet" data-bank-reject="${esc(line.id)}">Not this one</button></span>`
     : (undo ? `<span class="bank-actions bank-actions-quiet"><button type="button" class="btn sm quiet" data-bank-undo="${esc(line.id)}">Undo</button></span>` : '')}</li>`;
@@ -695,4 +702,31 @@ async function onClick(event) {
   }
 }
 
-export { mountBankCheck };
+function pileOf(result, id) {
+  const has = list => list.some(item => item.line?.id === id);
+  if (has(result.review) || has(result.confirm)) return 'review';
+  if (has(result.done)) return 'done';
+  if (has(result.aside)) return 'aside';
+  return '';
+}
+
+/**
+ * Show one charge, from a link on another page: its pile, wider dates when
+ * it is older than the ones picked, scrolled to and picked out.
+ * @param {string} id
+ * @returns {boolean} false when the charge is not here
+ */
+function focusBankLine(id) {
+  if (!host || !lineById(id)) return false;
+  let where = pileOf(sorted(), id);
+  if (!where && period !== 'all') { period = 'all'; where = pileOf(sorted(), id); }
+  if (!where) return false;
+  pile = where; message = ''; offer = null;
+  render();
+  const el = findByData(host, '[data-bank-line]', 'bankLine', id);
+  if (!el) return false;
+  spotlight(el);
+  return true;
+}
+
+export { mountBankCheck, focusBankLine };

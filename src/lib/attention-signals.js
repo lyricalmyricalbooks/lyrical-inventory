@@ -99,6 +99,16 @@ function openTab(tab) {
   return { kind: 'tab', tab };
 }
 
+/** Open one invoice itself, by its id. */
+function openInvoice(inv) {
+  return { label: inv.num ? `Open ${inv.num}` : 'Open the invoice', kind: 'invoice', num: String(inv.id) };
+}
+
+/** Open the Stripe payments list at the payments waiting for a book. */
+function openPayments() {
+  return { kind: 'payments' };
+}
+
 /** Open the Tax Centre, optionally landing on one of its own sub-tabs. */
 function openTaxCenter(subTab) {
   return { kind: 'taxcenter', tab: subTab || '' };
@@ -180,16 +190,22 @@ function moneySignals(book, s, out, ctx) {
   let overdue = 0;
   let noDueDate = 0;
   let drafts = 0;
+  // The last invoice of each kind: when there is only one, the button opens
+  // that invoice rather than the list.
+  const one = { overdue: null, noDueDate: null, drafts: null };
   for (const inv of (s.invoices || [])) {
     if (!inv) continue;
     const status = inv.status || 'draft';
     if (status === 'sent') {
-      if (inv.dueDate) { if (inv.dueDate < today) overdue++; }
-      else noDueDate++;
+      if (inv.dueDate) { if (inv.dueDate < today) { overdue++; one.overdue = inv; } }
+      else { noDueDate++; one.noDueDate = inv; }
     } else if (status === 'draft') {
-      drafts++;
+      drafts++; one.drafts = inv;
     }
   }
+  const invoiceFix = (count, inv) => (count === 1 && inv?.id != null
+    ? openInvoice(inv)
+    : { label: 'Open invoices', ...openBook(book.id, 'consignment', 'invoices') });
   if (overdue > 0) {
     out.push({
       id: `money-invoice-overdue:${book.id}`,
@@ -199,7 +215,7 @@ function moneySignals(book, s, out, ctx) {
       label: 'Invoice past its due date',
       detail: `${overdue} ${overdue === 1 ? 'invoice' : 'invoices'} for ${book.title} ${overdue === 1 ? 'is' : 'are'} past the date you asked to be paid by.`,
       bookId: book.id,
-      fix: { label: 'Open invoices', ...openBook(book.id, 'consignment', 'invoices') },
+      fix: invoiceFix(overdue, one.overdue),
     });
   }
   if (noDueDate > 0) {
@@ -211,7 +227,7 @@ function moneySignals(book, s, out, ctx) {
       label: 'Invoice sent, no due date set',
       detail: `${noDueDate} ${noDueDate === 1 ? 'invoice was' : 'invoices were'} sent for ${book.title} with no due date, so nothing here can say when it is overdue — only that it hasn't been marked paid yet.`,
       bookId: book.id,
-      fix: { label: 'Open invoices', ...openBook(book.id, 'consignment', 'invoices') },
+      fix: invoiceFix(noDueDate, one.noDueDate),
     });
   }
   if (drafts > 0) {
@@ -223,7 +239,7 @@ function moneySignals(book, s, out, ctx) {
       label: 'Invoice never sent',
       detail: `${drafts} ${drafts === 1 ? 'invoice is' : 'invoices are'} still a draft for ${book.title} — nobody has been asked to pay ${drafts === 1 ? 'it' : 'them'} yet.`,
       bookId: book.id,
-      fix: { label: 'Open invoices', ...openBook(book.id, 'consignment', 'invoices') },
+      fix: invoiceFix(drafts, one.drafts),
     });
   }
 
@@ -690,7 +706,7 @@ function automationSignals(ctx, out) {
       id: 'orders-card-match', group: 'orders', status: 'warn', icon: '💳',
       label: `${cards} card ${plural(cards, 'payment needs', 'payments need')} a book picked`,
       detail: 'A card payment came in that the app couldn’t match to a book on its own. Until it’s matched, the sale isn’t in your stock or earnings.',
-      fix: { label: 'Match them', ...openTab('reconcile') },
+      fix: { label: 'Match them', ...openPayments() },
     });
   }
 

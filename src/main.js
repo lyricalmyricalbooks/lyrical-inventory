@@ -46,6 +46,8 @@ import { classifyImportRows, importBatches, importDateIssues, newImportId, parse
 import { ensureXlsx, loadExternalScript } from './lib/external-scripts.js';
 import { buildActivityFeed } from './lib/activity-feed.js';
 import { buildAttentionSignals, SIGNAL_GROUPS, GROUP_LABELS, GROUP_ICONS, isUrgent } from './lib/attention-signals.js';
+import { stripeChargeOfRow, findSaleForCharge, saleTrail } from './lib/money-trail.js';
+import { initMoneyLinks, registerMoneyOpener, setMoneyLinkNotifier, whenDrawn, spotlight, findByData, trailHtml, moneyLinkHtml } from './features/money-links.js';
 import {
   RECEIPT_SCAN_SCHEMA,
   _applyScanCategory,
@@ -128,6 +130,8 @@ import {
   openCloudReceiptsModal,
   openEmailReceiptImportModal,
   openBankCheck,
+  openBankCheckAt,
+  focusExpenseRow,
   openExpenseReceipts,
   openExportReceiptsModal,
   openReceiptCacheDb,
@@ -425,6 +429,7 @@ import {
   snoozePendingExpense,
   switchTaxCenterSubTab,
   switchReceiptsSubTab,
+  tcOpenLedgerEntry,
   receiptsSubNavKeydown,
   renderReceiptsPage,
   tcClearCashFlowBucket,
@@ -7572,6 +7577,9 @@ document.addEventListener('click', (event) => {
   if (todoBtn) { openTodoItem(todoBtn.dataset.openTodo); return; }
   const { fix, fixBook = '', fixTab = '', fixNum = '', fixSection = '' } = btn.dataset;
   if (fix === 'retry-sync') { retrySyncNow(); return; }
+  // One invoice, or the Stripe payments waiting for a book: open the thing itself.
+  if (fix === 'invoice' && fixNum) { openInvoiceFromAlert(fixNum); return; }
+  if (fix === 'payments') { void window.openMoneyRecord?.({ to: 'payments' }); return; }
   if (fix === 'tab' && fixTab) { switchTab(fixTab); return; }
   if (fix === 'book' && fixBook) {
     // switchBook first: switchTab alone cannot leave the all-books screen.
@@ -8896,6 +8904,110 @@ function copiesLabel(n) {
   return `${n} ${plural(Number(n), 'copy', 'copies')}`;
 }
 
+// ── Money links: History and Stripe rows (see features/money-links.js) ─────
+
+function stripeFeeExpenseId(year, cur) {
+  const row = (TAX_CENTER.businessExpenses || []).find(e => e && e.ref === `stripe-fees:${year}:${cur}`);
+  return row ? String(row.id) : '';
+}
+
+/** The quiet "paid by card · card fee filed · in your ledger" line under a sale. */
+function histTrailHtml(h) {
+  const publisher = !!window.IS_PUBLISHER && !isAuthor();
+  return trailHtml(saleTrail(h, { bookId: activeBook, publisher, feeExpenseId: stripeFeeExpenseId, inLedger: publisher }));
+}
+
+/** History on one sale: its book, no search or channel filter, every row shown, the row picked out. */
+async function openSaleRecord(ref) {
+  let bookId = ref.book || '';
+  let row = null;
+  if (ref.charge) {
+    const hit = findSaleForCharge(states, ref.charge, bookId);
+    if (hit) { bookId = hit.bookId; row = hit.row; }
+  } else {
+    const want = String(ref.id);
+    row = (states[bookId]?.hist || []).find(h => h && (String(h.id || h.num) === want || String(h.num) === want));
+  }
+  if (!row || !BOOKS[bookId]) return false;
+  if (activeBook !== bookId) switchBook(bookId);
+  switchTab('history');
+  histChanFilter = null;
+  _histSearch = '';
+  _histSearchBook = bookId;
+  _histLimit = Infinity;
+  _histPageSig = `${bookId}||`;
+  renderHist();
+  const key = String(row.id || row.num || '');
+  const find = () => findByData($('hist-body'), 'tr[data-sale-key]', 'saleKey', key);
+  let el = await whenDrawn(find, 10);
+  if (!el && row.num) {
+    // An old voided sale is folded out of the default view; a search shows it.
+    _histSearch = String(row.num);
+    renderHist();
+    el = await whenDrawn(find, 10);
+  }
+  if (!el) return false;
+  spotlight(el);
+  return true;
+}
+registerMoneyOpener('sale', openSaleRecord);
+
+/** The Stripe payments list on one payment: Needs you, Ready or Done. */
+async function openPaymentRecord(ref) {
+  switchTab('reconcile');
+  switchStripeSubTab('payments');
+  if (!(window._reconPayments || []).some(p => p.id === ref.id)) return false;
+  if (_reconFilter.q) reconClearFilters(); else renderReconcile();
+  const idSafe = String(ref.id).replace(/[^A-Za-z0-9_]/g, '');
+  const el = await whenDrawn(() => findByData($('tab-reconcile'), '[data-recon-id]', 'reconId', idSafe));
+  if (!el) return false;
+  spotlight(el);
+  return true;
+}
+registerMoneyOpener('payment', openPaymentRecord);
+
+registerMoneyOpener('payments', async () => {
+  switchTab('reconcile');
+  switchStripeSubTab('payments');
+  const el = await whenDrawn(() => $('recon-sec-need')?.closest('section') || null, 6);
+  if (el) el.scrollIntoView({ block: 'start', behavior: _prefersReducedMotion() ? 'auto' : 'smooth' });
+  return true;
+});
+
+registerMoneyOpener('stripeFees', async () => {
+  switchTab('reconcile');
+  switchStripeSubTab('fees');
+  return true;
+});
+
+registerMoneyOpener('invoice', async (ref) => { openInvoiceFromAlert(ref.id); return true; });
+
+registerMoneyOpener('ledger', tcOpenLedgerEntry);
+
+registerMoneyOpener('bookExpense', async (ref) => {
+  if (!BOOKS[ref.book] || !(states[ref.book]?.expenses || []).some(e => e && String(e.id) === String(ref.id))) return false;
+  if (activeBook !== ref.book) switchBook(ref.book);
+  switchTab('expenses');
+  return focusExpenseRow(ref.id);
+});
+
+registerMoneyOpener('bank', async (ref) => openBankCheckAt(ref.id));
+
+setMoneyLinkNotifier(text => showToast(text, 'warn'));
+initMoneyLinks();
+
+registerMoneyOpener('payout', async (ref) => {
+  if (!BOOKS[ref.book]) return false;
+  if (window.IS_PUBLISHER && !isAuthor() && (states[ref.book]?.artistPayouts || []).some(p => p && String(p.id) === String(ref.id))) {
+    openEditArtistPayout(ref.book, ref.id);
+    return true;
+  }
+  // An author sees the settlement on their own dashboard.
+  if (activeBook !== ref.book) switchBook(ref.book);
+  switchTab('dashboard');
+  return true;
+});
+
 function renderHistRowHtml(row, { cur, bookCode, book, formatChannelBadge, postage }) {
   if (row.type === 'consign') return renderConsignHistRow(row.e, row._after ?? row.after ?? '—');
   const h = row.h, i = row.i;
@@ -8946,11 +9058,11 @@ function renderHistRowHtml(row, { cur, bookCode, book, formatChannelBadge, posta
     paymentInfo ? `<span style="font-size:var(--text-xs);color:var(--text3);">${escapeHtml(paymentInfo)}</span>` : '',
     shippingInfo,
     websiteLink,
-  ].filter(Boolean).join('<br>');
+  ].filter(Boolean).join('<br>') + histTrailHtml(h);
   const enteredBy = h.enteredBy || (h.artistPending ? 'Artist' : 'Publisher');
   const enteredByPill = `<span class="chip-status gray">${escapeHtml(enteredBy)}</span>`;
   const stockAfterVal = row._after ?? row.after ?? '—';
-  return `<tr class="hist-row ${voided}"${rowStyle}><td class="mono mono-num">${escapeHtml(h.num)}${editBtn}</td><td>${chanCell}</td><td class="r mono-num" data-phone-qty="${escapeHtml(copiesLabel(h.qty))}">${h.voided ? '' : '-'}${h.qty}</td><td class="r mono-num">${priceCell}</td><td class="r mono-num money-cell">${totalCell}</td><td class="r mono-num">${stockAfterVal}</td><td style="font-size:var(--text-sm);color:var(--text3);">${notesCell || '—'}</td><td style="font-size:var(--text-sm);color:var(--text3);">${enteredByPill}</td><td style="font-size:var(--text-sm);color:var(--text3);">${fmtD(h.date)} ${voidPill}</td><td>${labelBtn}</td></tr>`;
+  return `<tr class="hist-row ${voided}"${rowStyle} data-sale-key="${escapeHtml(String(h.id || h.num || ''))}"><td class="mono mono-num">${escapeHtml(h.num)}${editBtn}</td><td>${chanCell}</td><td class="r mono-num" data-phone-qty="${escapeHtml(copiesLabel(h.qty))}">${h.voided ? '' : '-'}${h.qty}</td><td class="r mono-num">${priceCell}</td><td class="r mono-num money-cell">${totalCell}</td><td class="r mono-num">${stockAfterVal}</td><td style="font-size:var(--text-sm);color:var(--text3);">${notesCell || '—'}</td><td style="font-size:var(--text-sm);color:var(--text3);">${enteredByPill}</td><td style="font-size:var(--text-sm);color:var(--text3);">${fmtD(h.date)} ${voidPill}</td><td>${labelBtn}</td></tr>`;
 }
 
 export function renderHist() {
@@ -16344,8 +16456,7 @@ export async function fetchStripePaymentsForReconcile(maxPages = 3, { since = 0 
 // The charge a history row was recorded from. A card-reader sale split across
 // books adds "-2", "-3"; a sale recorded again after an Undo adds "-r1", "-r2".
 function _reconChargeOfRow(h) {
-  if (typeof h?.sheetsId !== 'string' || !h.sheetsId.startsWith('stripe-')) return '';
-  return h.sheetsId.slice('stripe-'.length).replace(/-r?\d+$/, '');
+  return stripeChargeOfRow(h);
 }
 
 // Every charge with a sale in history, voided or not, so a sale that was
@@ -16836,7 +16947,7 @@ function _reconNeedCard(p, c) {
     const goBtn = c.bookId
       ? `<button class="btn gold sm" onclick="reconcileOpenInvoice('${idSafe}')">Open invoice ${escapeHtml(c.ref)} →</button>`
       : `<span class="recon-warn">Invoice ${escapeHtml(c.ref)} not found in this app</span>`;
-    return `<div class="card recon-card">
+    return `<div class="card recon-card" data-recon-id="${idSafe}">
       <div class="recon-main recon-variant">
         ${_reconInfo(p, ` <span class="pill blue recon-pill">Invoice</span>${disputed}`)}
         <div class="recon-act">${_reconAmountBadge(p)}${goBtn}</div>
@@ -16846,7 +16957,7 @@ function _reconNeedCard(p, c) {
 
   // Big Cartel order that was scanned but not yet applied → one-click apply.
   if (c.kind === 'bigcartel' && c.scanned) {
-    return `<div class="card recon-card">
+    return `<div class="card recon-card" data-recon-id="${idSafe}">
       <div class="recon-main recon-variant">
         ${_reconInfo(p, ` <span class="pill green recon-pill">Big Cartel ${escapeHtml(c.ref)}</span>${disputed}`)}
         <div class="recon-act">${_reconAmountBadge(p)}
@@ -16861,7 +16972,7 @@ function _reconNeedCard(p, c) {
   const pickId = pick && BOOKS[pick.bookId] ? pick.bookId : '';
   const suggest = _reconSuggestPill(pick);
   const recDisabled = pickId ? '' : ' disabled';
-  return `<div class="card recon-card">
+  return `<div class="card recon-card" data-recon-id="${idSafe}">
     <div class="recon-main">
       ${_reconInfo(p, kindPill + disputed, suggest)}
       <div class="recon-fields recon-pick">
@@ -17076,11 +17187,14 @@ export function renderReconcile() {
   const rows = matched.map(({ p, c, label, tone, note }) => {
     const idSafe = p.id.replace(/[^A-Za-z0-9_]/g, '');
     const canUndo = mem2.dismissed[p.id] || (c.kind === 'recorded' && _reconLiveChargeIds().has(p.id));
-    return `<tr>
+    // A recorded payment opens the sale it became, wherever that book is.
+    const saleLink = c.kind === 'recorded' && findSaleForCharge(states, p.id, c.bookId)
+      ? ` ${moneyLinkHtml({ to: 'sale', charge: p.id, book: c.bookId || '' }, 'Open the sale')}` : '';
+    return `<tr data-recon-id="${idSafe}">
     <td class="recon-nowrap">${escapeHtml(p.date)}</td>
     <td class="r money-cell recon-nowrap">${_stripeFmtMoney(p.amount, p.currency)}</td>
     <td>${escapeHtml([p.customer, p.email].filter(Boolean).join(' · ') || p.description || '—')}</td>
-    <td><span class="pill ${tone} recon-pill">${label}</span> <span class="recon-status-note">${escapeHtml(note)}</span>${c.kind === 'recorded' && p.feeCurrency && p.fee > 0 ? ` <span class="recon-fee-note">Stripe kept ${escapeHtml(fmt(p.fee, p.feeCurrency))}</span>` : ''}</td>
+    <td><span class="pill ${tone} recon-pill">${label}</span> <span class="recon-status-note">${escapeHtml(note)}${saleLink}</span>${c.kind === 'recorded' && p.feeCurrency && p.fee > 0 ? ` <span class="recon-fee-note">Stripe kept ${escapeHtml(fmt(p.fee, p.feeCurrency))}</span>` : ''}</td>
     <td class="r">${canUndo ? `<button class="btn tag sm" data-action="recon.undo" data-id="${idSafe}">Undo</button>` : ''}</td>
   </tr>`;
   }).join('');

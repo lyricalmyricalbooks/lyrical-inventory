@@ -96,6 +96,8 @@ import { toCsv } from '../lib/csv.js';
 import { downloadBlob } from '../lib/download.js';
 import { createZip, textEntry, uniqueZipPath, zipEntryName } from '../lib/zip.js';
 import { planFile } from '../lib/receipt-match.js';
+import { bookExpenseTrail } from '../lib/money-trail.js';
+import { whenDrawn, spotlight, findByData, trailHtml } from './money-links.js';
 import {
   postSubscriptionChargeEarly,
   refreshRecurringCharges,
@@ -3348,15 +3350,32 @@ function switchEmailImportTab(tab) {
 }
 
 /** Receipts › Bank check. Loaded on first use: most visits never open it. */
+// A charge another page asked to open (a trail link). Picked out once the
+// bank screen has loaded, then forgotten.
+let _bankFocus = '';
 function openBankCheck() {
   const host = $('bank-check-host');
   if (!host) return;
-  import('./bank-check.js').then(({ mountBankCheck }) => mountBankCheck(host, {
+  import('./bank-check.js').then(({ mountBankCheck, focusBankLine }) => mountBankCheck(host, {
     ...receiptFinderDependencies(), confirm: confirmDialog,
+  }).then(() => {
+    if (!_bankFocus) return;
+    const id = _bankFocus;
+    _bankFocus = '';
+    const done = focusBankLine(id);
+    if (!done) showToast('That bank charge is no longer on the Bank check.', 'warn');
   })).catch(error => {
     console.error('[bank-check] Could not open', error);
     showToast('Could not open the bank check: ' + error.message, 'err');
   });
+}
+
+/** Receipts › Bank check on one charge, from a link on another page. */
+function openBankCheckAt(id) {
+  _bankFocus = String(id || '');
+  switchTab('receipts');
+  switchReceiptsSubTab('bank');
+  return true;
 }
 
 // Single source of truth for the quick-preset chips — this used to be
@@ -7271,6 +7290,7 @@ async function importEmailReceiptDrafts() {
 
   try {
     await ensureReceiptFolderPermission().catch(() => false);
+    const filedBefore = new Set((TAX_CENTER.businessExpenses || []).map(e => String(e?.id)));
     const counts = await _fileReceiptDrafts(drafts, {
       fallbackCat: $('email-receipt-default-cat')?.value || 'Other',
       attachedFiles: Array.from($('email-receipt-files')?.files || []),
@@ -7310,11 +7330,15 @@ async function importEmailReceiptDrafts() {
           <div style="font-weight:700;font-size:var(--text-base);color:var(--content-primary);margin-bottom:4px;">${filedAny ? '✓ Filed to your expenses' : 'Already in your expenses'}</div>
           <div style="font-size:var(--text-sm);color:var(--content-secondary);margin-bottom:12px;">${escapeHtml(summary)}</div>
           <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
-            <button type="button" class="btn gold sm" data-erd-done="ledger">View in Tax Centre Ledger</button>
+            <button type="button" class="btn gold sm" data-erd-done="ledger">${filedAny ? 'Open in your ledger' : 'View in Tax Centre Ledger'}</button>
             <button type="button" class="btn sm" data-erd-done="gmail">Check Gmail Finder</button>
           </div>
         </div>`;
-        wrap.querySelector('[data-erd-done="ledger"]')?.addEventListener('click', () => {
+        // Lands on the receipt just filed (the newest, when several were),
+        // not the top of the ledger.
+        const filedNow = (TAX_CENTER.businessExpenses || []).filter(e => e && !filedBefore.has(String(e.id)));
+        wrap.querySelector('[data-erd-done="ledger"]')?.addEventListener('click', async () => {
+          if (filedNow.length && await window.openMoneyRecord?.({ to: 'ledger', src: 'businessExpense', id: String(filedNow[0].id) })) return;
           switchTab('taxcenter');
           switchTaxCenterSubTab('ledger');
         });
@@ -8677,10 +8701,11 @@ function renderExpenses() {
       : '';
 
     const isSettledReimbursable = e.received && !isGratuity;
-    return `<tr style="${isSettledReimbursable ? 'opacity:.5;' : ''}">
+    const trail = trailHtml(bookExpenseTrail(e, { bookId: activeBook, publisher: !!window.IS_PUBLISHER && !isAuthor(), inLedger: true }));
+    return `<tr data-exp-id="${escapeHtml(String(e.id))}" style="${isSettledReimbursable ? 'opacity:.5;' : ''}">
       ${selectCell}
       <td class="date-cell">${fmtD(e.date) ?? '—'}</td>
-      <td class="lead-cell exp-desc">${escapeHtml(e.desc)}</td>
+      <td class="lead-cell exp-desc">${escapeHtml(e.desc)}${trail}</td>
       <td><span class="pill gray" style="font-size:var(--text-2xs);">${escapeHtml(e.cat)}</span></td>
       <td class="exp-ref">${escapeHtml(e.ref) || '—'}</td>
       <td>${receiptCell}</td>
@@ -8694,6 +8719,20 @@ function renderExpenses() {
 
   _hydrateReceiptThumbs(body);
   updateBulkReimburseButton();
+}
+
+/**
+ * Pick out one expense on the Expenses tab (main.js has already opened its
+ * book and the tab): the "no receipt" filter lifted, scrolled to, highlighted.
+ * @returns {Promise<boolean>} false when it is not there
+ */
+async function focusExpenseRow(id) {
+  _expMissingReceiptOnly = false;
+  renderExpenses();
+  const el = await whenDrawn(() => findByData($('exp-body'), 'tr[data-exp-id]', 'expId', String(id)));
+  if (!el) return false;
+  spotlight(el);
+  return true;
 }
 
 function toggleExpenseReimburseSelect(id, checked) {
@@ -8997,6 +9036,8 @@ export {
   summarizeReceiptProblems,
   switchEmailImportTab,
   openBankCheck,
+  openBankCheckAt,
+  focusExpenseRow,
   handleEmailImportPrimaryAction,
   toggleAllBatchExpenses,
   toggleAllEmailDrafts,
