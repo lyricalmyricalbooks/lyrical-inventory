@@ -483,7 +483,10 @@
   .pub-shell .phone-kpi.is-lead { background: var(--book-accent-fill, var(--gold)); color: var(--book-accent-contrast, var(--ink)); }
   .pub-shell .phone-kpi-label { font: 800 var(--text-3xs) var(--font-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--content-muted); }
   .pub-shell .phone-kpi.is-lead .phone-kpi-label { color: inherit; }
-  .pub-shell .phone-kpi-value { font: 400 24px / 1.05 var(--font-display); overflow-wrap: anywhere; }
+  /* Sized to its column, so "CA$366" or "CA$1,204" stays on one line instead of
+     breaking mid-number; two currencies still wrap at the "+". */
+  .pub-shell .phone-kpi { container-type: inline-size; }
+  .pub-shell .phone-kpi-value { font: 400 clamp(14px, 22cqi, 24px) / 1.05 var(--font-display); overflow-wrap: anywhere; }
   .pub-shell .phone-kpi.is-owed .phone-kpi-value { color: var(--gold-text); }
   .pub-shell .phone-mix { display: grid; gap: 6px; margin-top: 14px; }
   .pub-shell .phone-mix-bar { display: flex; height: 14px; border: var(--stroke) solid var(--rule-ink); background: var(--surface-card); }
