@@ -1,14 +1,18 @@
-// Bank check: match bank and card charges to the receipts already filed, and
-// list the charges that still have no receipt. Lines come from a statement
-// file the publisher downloads from their bank, or from banks connected
-// through Plaid with the publisher's own keys in the Sheet script.
+// Bank check: every bank or card charge gets an answer, the way bookkeeping
+// apps sort a bank feed. Charges sit in "To review" until they match a filed
+// receipt, are marked as a business cost, a transfer between the publisher's
+// own accounts, or personal. Transfers, remembered e-transfer recipients and
+// the publisher's bank rules file themselves (lib/bank-sort.js). Lines come
+// from a statement file or from banks connected through Plaid with the
+// publisher's own keys in the Sheet script.
 //
 // What is kept (settings/bankCheck, plus a copy on this device for offline):
-// the lines, the publisher's own match choices, and each bank's sync cursor.
-// No bank login or access token is ever in the app.
+// the lines, receipt links, answers, remembered recipients, bank rules and
+// each bank's sync cursor. No bank login or access token is ever in the app.
 
 import { escapeHtml as esc } from '../lib/html.js';
-import { parseStatement, mergeLines, matchBankLines, describeBankCheck, BANK_LOCAL_KEY } from '../lib/bank-match.js';
+import { parseStatement, mergeLines, BANK_LOCAL_KEY } from '../lib/bank-match.js';
+import { sortCharges, describeSort, addBankRule, changeBankRule, cleanBankRules, answerOf, recipientLabel, etransferRecipient, mergeBankData } from '../lib/bank-sort.js';
 import { plaidCall, syncBank, openPlaidLink } from '../lib/bank-link-client.js';
 import '../styles/bank-check.css';
 
@@ -17,7 +21,10 @@ const MAX_LINES = 3000;
 const PERIODS = [['30', '30 days'], ['90', '3 months'], ['year', 'This year'], ['all', 'Everything']];
 
 let deps = null, host = null;
-let data = { lines: [], links: {}, cursors: {} };
+let data = { lines: [], links: {}, linkTimes: {}, answers: {}, who: {}, rules: [], cursors: {} };
+let pile = 'review';         // 'review' | 'done' | 'aside'
+let rulesOpen = false;
+let offer = null;            // {match, as}: "Always file <shop> as personal?" after an answer
 let loadedFor = '';
 let plaid = null;            // {configured, env, items} from the script, or null when unknown
 let period = '90';
@@ -39,11 +46,16 @@ function readLocal(uid) {
 function writeLocal(uid) {
   try { localStorage.setItem(`${LOCAL_KEY}:${uid}`, JSON.stringify(data)); } catch { /* a full or blocked store keeps the copy in memory only */ }
 }
+const obj = value => (value && typeof value === 'object' && !Array.isArray(value) ? value : {});
 function clean(saved) {
   return {
     lines: Array.isArray(saved?.lines) ? saved.lines.slice(0, MAX_LINES) : [],
-    links: saved?.links && typeof saved.links === 'object' ? saved.links : {},
-    cursors: saved?.cursors && typeof saved.cursors === 'object' ? saved.cursors : {},
+    links: obj(saved?.links),
+    linkTimes: obj(saved?.linkTimes),
+    answers: obj(saved?.answers),
+    who: obj(saved?.who),
+    rules: Array.isArray(saved?.rules) ? saved.rules.slice(0, 500) : [],
+    cursors: obj(saved?.cursors),
   };
 }
 
@@ -54,7 +66,9 @@ async function load() {
   data = clean(readLocal(uid));
   try {
     const saved = typeof window._fbLoadSettings === 'function' ? await window._fbLoadSettings('bankCheck') : null;
-    if (saved && uidOf() === uid) { data = clean({ ...saved, lines: mergeLines(clean(saved).lines, data.lines) }); writeLocal(uid); }
+    // Put the saved copy and this device's together, so a choice made here
+    // offline survives another device's later save (and the other way round).
+    if (saved && uidOf() === uid) { data = clean(mergeBankData(clean(saved), data)); writeLocal(uid); }
   } catch { /* offline: the device copy is used */ }
 }
 
@@ -93,14 +107,26 @@ async function mountBankCheck(element, dependencies) {
   loadPlaid().then(render);
 }
 
+const ANSWER_WORD = { business: 'Business', personal: 'Personal', transfer: 'Transfer', none: 'Not needed' };
+const PILES = [['review', 'To review'], ['done', 'Done'], ['aside', 'Set aside']];
+
+/** The category a business charge would file under: your Sorting rules, then how you filed that shop before. */
+function categoryFor(line) {
+  try { return deps.ruleCategory?.(line.description, line.bankText) || deps.habitCategory?.(line.description) || ''; } catch { return ''; }
+}
+
+function sorted() {
+  return sortCharges({ lines: data.lines, expenses: deps.expenses(), links: data.links, answers: data.answers, who: data.who, rules: data.rules, category: categoryFor, ...range() });
+}
+
 function render() {
   if (!host) return;
-  const result = matchBankLines(data.lines, deps.expenses(), { links: data.links, ...range() });
-  const sure = result.matched.filter(m => m.sure), confirm = result.matched.filter(m => !m.sure);
+  const result = sorted();
+  const counts = { review: result.review.length + result.confirm.length, done: result.done.length, aside: result.aside.length };
   const banks = plaid?.items || [];
   host.innerHTML = `
     <div class="bank-check">
-      <p class="email-panel-intro">Bring in your bank or card charges and the app matches each one to a receipt you have filed. Charges with no receipt are listed, so nothing is missing at tax time.</p>
+      <p class="email-panel-intro">Bring in your bank or card charges and give each one an answer: a business cost, a transfer between your own accounts, or personal. Charges that match a receipt you filed are done by themselves, and so are transfers and anything your rules cover.</p>
       <div class="bank-sources">
         <section class="bank-source" aria-labelledby="bank-file-title">
           <h4 id="bank-file-title">Statement file</h4>
@@ -112,21 +138,39 @@ function render() {
           ${renderPlaid(banks)}
         </section>
       </div>
-      ${message ? `<p class="bank-message" role="status">${esc(message)}</p>` : '<p class="sr-only" role="status"></p>'}
+      ${message || offer ? `<div class="bank-message" role="status"><span>${esc(message)}</span>${offer ? ` <button type="button" class="btn sm" data-bank-rule>Always file “${esc(offer.match)}” as ${esc(ANSWER_WORD[offer.as].toLowerCase())}</button>` : ''}</div>` : '<p class="sr-only" role="status"></p>'}
       ${data.lines.length ? `
       <div class="bank-toolbar">
-        <div class="finder-period" role="group" aria-label="Which charges to check">
+        <div class="finder-period" role="group" aria-label="Which dates to show">
           ${PERIODS.map(([value, label]) => `<button type="button" class="finder-period-btn" data-bank-period="${value}" aria-pressed="${period === value}">${label}</button>`).join('')}
         </div>
-        <p class="bank-summary">${esc(describeBankCheck(result))}</p>
+        <p class="bank-summary">${esc(describeSort(result))}</p>
       </div>
-      ${renderList('No receipt yet', 'Charges the app could not match to a filed receipt. Find the receipt, or mark it as not needed (a transfer, a fee, a personal charge).', result.missing.map(missingRow), 'Every charge in this period has a receipt.', true)}
-      ${confirm.length ? renderList('To confirm', 'The shop and the day agree but the amount differs, usually a purchase in another currency.', confirm.map(m => matchRow(m, true)), '', true) : ''}
-      ${renderList('Matched', '', sure.map(m => matchRow(m, false)), 'Nothing matched yet.', false, sure.length)}
-      ${result.unmatched.length ? renderList('Receipts with no charge', 'Filed receipts in these dates that no charge paid: cash, another card, or a statement that is not here yet.', result.unmatched.slice(0, 50).map(unmatchedRow), '', false, result.unmatched.length) : ''}
-      <p class="bank-foot"><button type="button" class="btn sm" data-bank-clear ${busy ? 'disabled' : ''}>Remove statement lines</button> <span class="finder-note">${data.lines.length} line${data.lines.length === 1 ? '' : 's'} kept. Connected banks stay connected.</span></p>`
-    : '<div class="bank-empty"><p><strong>No charges yet.</strong></p><p class="finder-note">Add a statement file or connect a bank to start matching.</p></div>'}
+      <div class="finder-period bank-piles" role="group" aria-label="Which charges to show">
+        ${PILES.map(([value, label]) => `<button type="button" class="finder-period-btn" data-bank-pile="${value}" aria-pressed="${pile === value}">${label} <span class="bank-count">${counts[value]}</span></button>`).join('')}
+      </div>
+      ${pile === 'review' ? renderReview(result) : pile === 'done' ? renderDone(result) : renderAside(result)}
+      ${renderRules()}
+      <p class="bank-foot"><button type="button" class="btn sm" data-bank-clear ${busy ? 'disabled' : ''}>Remove statement lines</button> <span class="finder-note">${data.lines.length} line${data.lines.length === 1 ? '' : 's'} kept. Connected banks stay connected. Charges still pending at the bank arrive once they post.</span></p>`
+    : '<div class="bank-empty"><p><strong>No charges yet.</strong></p><p class="finder-note">Add a statement file or connect a bank to start.</p></div>'}
     </div>`;
+}
+
+function renderReview({ review, confirm }) {
+  const suggested = review.filter(item => item.suggest).length;
+  return `${suggested ? `<div class="bank-ready"><p>${suggested} charge${suggested === 1 ? ' has' : 's have'} a suggested answer from your rules or past filing.</p>
+      <button type="button" class="btn sm gold" data-bank-accept-all>Accept ${suggested === 1 ? 'it' : `all ${suggested}`}</button></div>` : ''}
+    ${confirm.length ? renderList('Receipts to confirm', 'The shop and the day agree but the amount differs, usually a purchase in another currency.', confirm.map(m => matchRow(m, true)), '', true) : ''}
+    ${renderList('Needs an answer', 'Is it a business cost, a transfer between your own accounts, or personal? Business charges with no receipt yet stay listed under Done, so you can still find the receipt.', review.map(reviewRow), 'Nothing to review in these dates. Every charge has an answer.', true)}`;
+}
+
+function renderDone({ done, unmatched }) {
+  return `${renderList('Done', 'Matched to a receipt you filed, or marked as a business cost.', done.map(doneRow), 'Nothing done in these dates yet.', true)}
+    ${unmatched.length ? renderList('Receipts with no charge', 'Filed receipts in these dates that no charge paid: cash, another card, or a statement that is not here yet.', unmatched.slice(0, 50).map(unmatchedRow), '', false, unmatched.length) : ''}`;
+}
+
+function renderAside({ aside }) {
+  return renderList('Set aside', 'Transfers between your own accounts and personal charges. They never need a receipt. Use Move back if one is wrong.', aside.map(asideRow), 'Nothing set aside in these dates.', true);
 }
 
 function renderPlaid(banks) {
@@ -158,13 +202,49 @@ function renderList(title, hint, rows, empty, open, count = rows.length) {
 }
 
 function lineText(line) {
-  return `<span class="bank-line"><strong>${esc(line.description || 'Charge')}</strong><br><span class="finder-setaside-why">${esc(shortDay(line.date))} · ${esc(line.source.startsWith('bank:') ? line.source.slice(5) : 'Statement file')}</span></span>
+  const where = line.account || (line.source.startsWith('bank:') ? line.source.slice(5) : 'Statement file');
+  return `<span class="bank-line"><strong>${esc(line.description || 'Charge')}</strong><br><span class="finder-setaside-why">${esc(shortDay(line.date))} · ${esc(where)}</span></span>
     <span class="bank-amount">${esc(money(line.amount, line.currency))}</span>`;
 }
 
-function missingRow(line) {
+function answerButtons(line, pick = '') {
+  return `<span class="bank-answers" role="group" aria-label="What is ${esc(line.description || 'this charge')}?">
+    ${['business', 'personal', 'transfer'].map(as => `<button type="button" class="btn sm${pick === as ? ' gold' : ''}" data-bank-answer="${as}" data-line="${esc(line.id)}">${ANSWER_WORD[as]}</button>`).join('')}
+  </span>`;
+}
+
+function reviewRow({ line, suggest, recipient }) {
+  let note = '';
+  if (suggest?.by === 'rule') note = `Suggested: ${ANSWER_WORD[suggest.as]} (your rule for “${suggest.rule.match}”)`;
+  else if (suggest?.by === 'sorting') note = `Suggested: Business, ${suggest.category}`;
+  if (recipient) note = [`Who is ${recipientLabel(recipient)}? Your answer is remembered for the next e-transfers to them.`, note].filter(Boolean).join(' ');
   return `<li class="finder-failure bank-row">${lineText(line)}
-    <button type="button" class="btn sm" data-bank-none="${esc(line.id)}">Not needed</button></li>`;
+    ${note ? `<span class="bank-note">${esc(note)}</span>` : ''}
+    ${answerButtons(line, suggest?.as || '')}</li>`;
+}
+
+function whyText({ as, by, rule, recipient, category }) {
+  const word = ANSWER_WORD[as] || '';
+  if (by === 'recipient') return `${word} · you said e-transfers to ${recipientLabel(recipient)} are ${word.toLowerCase()}`;
+  if (by === 'rule') return `${word} · your rule for “${rule.match}”`;
+  if (by === 'pair') return 'Transfer · the money arrived in another of your accounts';
+  if (by === 'bank') return 'Transfer · your bank calls it a transfer or card payment';
+  if (as === 'none') return 'Not needed · your earlier choice';
+  if (as === 'business') return `Business, no receipt yet${category ? ` · ${category}` : ''}`;
+  return `${word} · your answer`;
+}
+
+function backButton(line) {
+  return `<button type="button" class="btn sm" data-bank-back="${esc(line.id)}">Move back</button>`;
+}
+
+function doneRow(item) {
+  if (item.as === 'receipt') return matchRow(item, false);
+  return `<li class="finder-failure bank-row">${lineText(item.line)}<span class="bank-note">${esc(whyText(item))}</span>${backButton(item.line)}</li>`;
+}
+
+function asideRow(item) {
+  return `<li class="finder-failure bank-row">${lineText(item.line)}<span class="bank-note">${esc(whyText(item))}</span>${backButton(item.line)}</li>`;
 }
 
 function matchRow({ line, expense, why }, ask) {
@@ -173,12 +253,28 @@ function matchRow({ line, expense, why }, ask) {
     <span class="bank-match"><span aria-hidden="true">↳</span> ${esc(receipt)}<br><span class="finder-setaside-why">${esc(why)}</span></span>
     ${ask ? `<button type="button" class="btn sm gold" data-bank-confirm="${esc(line.id)}" data-expense="${esc(expense.id)}">That’s it</button>
       <button type="button" class="btn sm" data-bank-reject="${esc(line.id)}">Not this one</button>`
-    : (data.links[line.id] ? `<button type="button" class="btn sm" data-bank-undo="${esc(line.id)}">Undo</button>` : '')}</li>`;
+    : (data.links[line.id] && data.links[line.id] !== 'nomatch' ? `<button type="button" class="btn sm" data-bank-undo="${esc(line.id)}">Undo</button>` : '')}</li>`;
 }
 
 function unmatchedRow(expense) {
   return `<li class="finder-failure bank-row"><span class="bank-line"><strong>${esc(expense.vendor || expense.desc || 'Receipt')}</strong><br><span class="finder-setaside-why">${esc(shortDay(expense.date))}</span></span>
     <span class="bank-amount">${esc(money(Number(expense.amount), expense.currency))}</span></li>`;
+}
+
+function renderRules() {
+  const rules = cleanBankRules(data.rules);
+  return `<details class="finder-failures bank-list bank-rules" ${rulesOpen ? 'open' : ''}>
+    <summary><span class="finder-failures-sum">Your bank rules <span class="bank-count">${rules.length}</span></span><span class="finder-failures-hint">Words in a charge’s name and how to file it. Your own answer on a charge always wins.</span></summary>
+    ${rules.length ? `<ul class="finder-failures-list">${rules.map(rule => `<li class="finder-failure bank-row">
+      <span class="bank-line"><strong>${esc(rule.match)}</strong> → ${esc(ANSWER_WORD[rule.as])}<br><span class="finder-setaside-why">${rule.auto ? 'Files these charges by itself' : 'Only suggests, you confirm'}</span></span>
+      <button type="button" class="btn sm" data-bank-rule-auto="${esc(rule.id)}">${rule.auto ? 'Only suggest' : 'File by itself'}</button>
+      <button type="button" class="btn sm" data-bank-rule-remove="${esc(rule.id)}">Remove</button></li>`).join('')}</ul>` : '<p class="finder-note bank-list-empty">No rules yet. After you answer a charge, the app offers to remember the shop.</p>'}
+    <div class="bank-rule-add">
+      <label class="bank-rule-field"><span>Words in the charge</span><input type="text" data-bank-rule-match maxlength="80" placeholder="e.g. Presto" autocomplete="off"></label>
+      <label class="bank-rule-field"><span>File as</span><select data-bank-rule-as>${['personal', 'business', 'transfer'].map(as => `<option value="${as}">${ANSWER_WORD[as]}</option>`).join('')}</select></label>
+      <button type="button" class="btn sm" data-bank-rule-add>Add rule</button>
+    </div>
+  </details>`;
 }
 
 async function run(kind, task) {
@@ -204,19 +300,110 @@ async function onChange(event) {
   });
 }
 
+/** Show the change straight away, then save it. */
+async function commit() { render(); await save(); }
+
+function setLink(id, value) {
+  if (value === undefined) delete data.links[id]; else data.links[id] = value;
+  data.linkTimes[id] = Date.now();
+}
+
+function lineById(id) { return data.lines.find(line => line.id === id); }
+
+/** The publisher's answer on one charge, and what to offer next. */
+function answer(id, as) {
+  const line = lineById(id);
+  if (!line || !['business', 'personal', 'transfer'].includes(as)) return;
+  const now = Date.now();
+  data.answers[id] = { as, at: now };
+  if (data.links[id] === 'none') setLink(id, undefined);   // the old "Not needed" gives way to the answer
+  offer = null;
+  const recipient = etransferRecipient(line);
+  if (recipient) {
+    data.who[recipient] = { as, at: now };
+    message = `Filed as ${ANSWER_WORD[as].toLowerCase()}. E-transfers to ${recipientLabel(recipient)} will be filed the same way from now on. Use Move back to change that.`;
+    return;
+  }
+  message = `${line.description || 'The charge'} filed as ${ANSWER_WORD[as].toLowerCase()}.`;
+  const shop = String(line.description || '').trim().slice(0, 40);
+  const existing = cleanBankRules(data.rules).find(r => r.match.toLowerCase() === shop.toLowerCase());
+  if (shop.replace(/[^a-z]/gi, '').length >= 2 && !(existing && existing.as === as && existing.auto)) offer = { match: shop, as };
+}
+
+/** Put a filed charge back in "To review". */
+function moveBack(id) {
+  const line = lineById(id);
+  if (!line) return;
+  const now = Date.now();
+  offer = null;
+  const recipient = etransferRecipient(line);
+  const own = answerOf(data.answers, id);
+  if (data.links[id] === 'none') setLink(id, undefined);
+  if (own === 'business' || own === 'personal' || own === 'transfer') {
+    data.answers[id] = { as: '', at: now };
+    if (recipient && answerOf(data.who, recipient) === own) data.who[recipient] = { as: '', at: now };
+    message = `${line.description || 'The charge'} is back in To review.`;
+    return;
+  }
+  if (recipient && answerOf(data.who, recipient)) {
+    data.who[recipient] = { as: '', at: now };
+    message = `E-transfers to ${recipientLabel(recipient)} are back in To review, and the app will ask about them again.`;
+    return;
+  }
+  // Filed by a rule, a matching transfer or the bank's label: hold this one for an answer.
+  data.answers[id] = { as: 'review', at: now };
+  message = `${line.description || 'The charge'} is back in To review.`;
+}
+
 async function onClick(event) {
+  if (event.target.closest('.bank-rules > summary')) { rulesOpen = !rulesOpen; return; }
   const target = event.target.closest('button');
   if (!target || target.disabled) return;
   const ds = target.dataset;
   if (ds.bankPeriod) { period = ds.bankPeriod; render(); return; }
-  if (ds.bankNone) { data.links[ds.bankNone] = 'none'; await save(); render(); return; }
-  if (ds.bankConfirm) { data.links[ds.bankConfirm] = ds.expense; await save(); render(); return; }
-  if (ds.bankReject) { data.links[ds.bankReject] = 'none'; await save(); message = 'Left as a charge with no receipt. Use Undo on it in the list to change that.'; render(); return; }
-  if (ds.bankUndo) { delete data.links[ds.bankUndo]; await save(); render(); return; }
+  if (ds.bankPile) { pile = ds.bankPile; message = ''; offer = null; render(); return; }
+  if (ds.bankConfirm) { setLink(ds.bankConfirm, ds.expense); message = ''; offer = null; await commit(); return; }
+  if (ds.bankReject) { setLink(ds.bankReject, 'nomatch'); message = 'That receipt is no longer offered for this charge. It is back in Needs an answer.'; offer = null; await commit(); return; }
+  if (ds.bankUndo) { setLink(ds.bankUndo, undefined); message = ''; offer = null; await commit(); return; }
+  if (ds.bankAnswer) { answer(ds.line, ds.bankAnswer); await commit(); return; }
+  if (ds.bankBack) { moveBack(ds.bankBack); await commit(); return; }
+  if ('bankAcceptAll' in ds) {
+    const now = Date.now();
+    const items = sorted().review.filter(item => item.suggest);
+    for (const item of items) data.answers[item.line.id] = { as: item.suggest.as, at: now };
+    message = `${items.length} charge${items.length === 1 ? '' : 's'} filed as suggested. Use Move back on any that are wrong.`; offer = null;
+    await commit(); return;
+  }
+  if ('bankRule' in ds && offer) {
+    const added = addBankRule(data.rules, { match: offer.match, as: offer.as, auto: true });
+    if (added.error) message = added.error;
+    else { data.rules = added.rules; message = `Rule added: charges with “${added.rule.match}” are filed as ${ANSWER_WORD[added.rule.as].toLowerCase()} by themselves. Your rules are listed under the charges.`; }
+    offer = null; await commit(); return;
+  }
+  if ('bankRuleAdd' in ds) {
+    const match = host.querySelector('[data-bank-rule-match]')?.value || '';
+    const as = host.querySelector('[data-bank-rule-as]')?.value || '';
+    const added = addBankRule(data.rules, { match, as, auto: true });
+    rulesOpen = true; offer = null;
+    if (added.error) { message = added.error; render(); return; }
+    data.rules = added.rules;
+    message = `Rule added: charges with “${added.rule.match}” are filed as ${ANSWER_WORD[added.rule.as].toLowerCase()} by themselves.`;
+    await commit(); return;
+  }
+  if (ds.bankRuleAuto) {
+    const rule = cleanBankRules(data.rules).find(r => String(r.id) === ds.bankRuleAuto);
+    if (rule) data.rules = changeBankRule(data.rules, rule.id, { auto: !rule.auto });
+    rulesOpen = true; message = ''; offer = null; await commit(); return;
+  }
+  if (ds.bankRuleRemove) {
+    const rule = cleanBankRules(data.rules).find(r => String(r.id) === ds.bankRuleRemove);
+    if (rule) data.rules = changeBankRule(data.rules, rule.id, { removed: true });
+    rulesOpen = true; offer = null; message = rule ? `Rule for “${rule.match}” removed. Charges it filed are back in Needs an answer.` : ''; await commit(); return;
+  }
   if ('bankClear' in ds) {
-    if (deps.confirm && !(await deps.confirm('Remove every statement line? Your receipts are not touched, and connected banks can send their charges again.'))) return;
-    data = { lines: [], links: {}, cursors: {} };
-    await save(); message = 'Statement lines removed.'; render(); return;
+    if (deps.confirm && !(await deps.confirm('Remove every statement line? Your receipts are not touched, your bank rules stay, and connected banks can send their charges again.'))) return;
+    data = clean({ rules: data.rules, who: data.who });
+    offer = null; await save(); message = 'Statement lines removed.'; render(); return;
   }
   if ('bankConnect' in ds) {
     await run('connect', async () => {

@@ -26,3 +26,26 @@
 .bank-empty { padding: var(--space-5) var(--space-4); text-align: center; border: 1px dashed var(--border-default); border-radius: var(--r2); }
 .bank-empty p { margin: 0 0 var(--space-1); }
 .bank-foot { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+/* Round one of the bank feed: three piles, an answer on every charge, rules. */
+.bank-message { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.bank-piles { justify-self: start; }
+.bank-piles .bank-count { margin-inline-start: var(--space-1); }
+.bank-ready {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4); border: 1px solid var(--border-default); border-radius: var(--r2); background: var(--surface-sunken);
+}
+.bank-ready p { margin: 0; font-size: var(--text-sm); color: var(--content-primary); }
+.bank-row .bank-note { flex: 1 1 100%; order: 3; font-size: var(--text-sm); color: var(--content-secondary); overflow-wrap: anywhere; }
+.bank-row .bank-answers { display: flex; flex-wrap: wrap; gap: var(--space-2); order: 4; }
+.bank-row .bank-answers .btn, .bank-row > .btn { min-height: 44px; }
+.bank-row > [data-bank-back] { order: 4; }
+.bank-rule-add { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); padding: var(--space-3) var(--space-4); }
+.bank-rule-field { display: grid; gap: var(--space-1); font-size: var(--text-sm); color: var(--content-secondary); }
+.bank-rule-field input, .bank-rule-field select { min-height: 44px; min-width: 0; }
+.bank-rule-field input { width: min(240px, 100%); }
+@media (max-width: 480px) {
+  .bank-piles { width: 100%; }
+  .bank-row .bank-answers { width: 100%; }
+  .bank-row .bank-answers .btn { flex: 1 1 0; }
+  .bank-rule-field, .bank-rule-field input { width: 100%; }
+}

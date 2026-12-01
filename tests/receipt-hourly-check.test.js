@@ -234,7 +234,7 @@ describe('hourly receipt check (v60)', () => {
   });
 });
 
-describe('bank link through Plaid (v61)', () => {
+describe('bank link through Plaid (v61, accounts and kinds v62)', () => {
   const call = (s, payload) => s.ctx.doPost({ postData: { contents: JSON.stringify({ version: 2, action: 'plaid', payload }) } });
 
   it('says when the keys are missing, without calling Plaid', () => {
@@ -248,7 +248,9 @@ describe('bank link through Plaid (v61)', () => {
     const s = hourly({ properties: { PLAID_CLIENT_ID: 'cid', PLAID_SECRET: 'sec', PLAID_ENV: 'sandbox' }, plaid: (path, body) => {
       if (path === '/link/token/create') return { data: { link_token: 'link-sandbox-1' } };
       if (path === '/item/public_token/exchange') return { data: { item_id: 'item-1', access_token: 'access-sandbox-secret' } };
-      if (path === '/transactions/sync') return { data: { added: [{ transaction_id: 't1', date: '2026-11-20', name: 'PAPER CO', amount: 12, iso_currency_code: 'CAD', pending: false, account_id: 'hidden' }],
+      if (path === '/transactions/sync') return { data: { added: [{ transaction_id: 't1', date: '2026-11-20', name: 'PAPER CO', amount: 12, iso_currency_code: 'CAD', pending: false, account_id: 'acc-1',
+        payment_channel: 'in store', personal_finance_category: { primary: 'GENERAL_MERCHANDISE', detailed: 'GENERAL_MERCHANDISE_OFFICE_SUPPLIES' }, location: { address: 'kept out' } }],
+        accounts: [{ account_id: 'acc-1', name: 'TD Visa', mask: '1234', type: 'credit', subtype: 'credit card', balances: { current: 500 } }],
         modified: [], removed: [{ transaction_id: 't0' }], next_cursor: body.cursor ? 'c3' : 'c2', has_more: false } };
       return { code: 400, data: { error_code: 'INVALID' } };
     } });
@@ -261,7 +263,10 @@ describe('bank link through Plaid (v61)', () => {
     expect(JSON.parse(s.props.PLAID_ITEMS)[0].token).toBe('access-sandbox-secret');
     const page = call(s, { op: 'sync', itemId: 'item-1', cursor: 'c1' });
     expect(s.plaidCalls[2].body).toMatchObject({ access_token: 'access-sandbox-secret', cursor: 'c1' });
-    expect(page).toEqual({ ok: true, added: [{ transaction_id: 't1', date: '2026-11-20', name: 'PAPER CO', merchant_name: undefined, amount: 12, iso_currency_code: 'CAD', pending: false }],
+    expect(page).toEqual({ ok: true,
+      accounts: [{ account_id: 'acc-1', name: 'TD Visa', mask: '1234', type: 'credit', subtype: 'credit card' }],
+      added: [{ transaction_id: 't1', date: '2026-11-20', name: 'PAPER CO', merchant_name: undefined, amount: 12, iso_currency_code: 'CAD', pending: false,
+        account_id: 'acc-1', payment_channel: 'in store', category: 'GENERAL_MERCHANDISE', category_detail: 'GENERAL_MERCHANDISE_OFFICE_SUPPLIES' }],
       modified: [], removed: ['t0'], nextCursor: 'c3', hasMore: false });
     expect(call(s, { op: 'remove', itemId: 'item-1' })).toEqual({ ok: true, items: [] });
     expect(s.plaidCalls[3].url).toBe('https://sandbox.plaid.com/item/remove');

@@ -1,0 +1,288 @@
+// Sorting bank charges the way bookkeeping apps do.
+//
+// Every charge (money out) leaves "To review" in one of four ways: it matches
+// a receipt already filed, it is a business cost with no receipt, it is money
+// moving between the publisher's own accounts, or it is personal. The first two
+// land in "Done", the last two in "Set aside". Nothing is ever deleted, and any
+// charge can be moved back.
+//
+// Who decides, strongest first:
+//   1. the publisher's own answer on that charge
+//   2. a receipt that matches it (bank-match.js)
+//   3. what the publisher said about that e-transfer recipient before
+//   4. the publisher's bank rules that are set to file by themselves
+//   5. money that left one connected account and arrived in another
+//   6. the bank's own label ("transfer", "credit card payment")
+// A bank rule that only suggests, or a Sorting rule's category, pre-selects an
+// answer in "To review" but files nothing.
+//
+// Answers, remembered recipients and rules carry the time they were made, so
+// two devices that each made changes keep both (mergeBankData). Pure.
+
+import { matchBankLines, mergeLines } from './bank-match.js';
+import { normalizeRuleText, ruleMatches, RULE_MIN_LENGTH } from './expense-rules.js';
+
+export const BANK_ANSWERS = ['business', 'personal', 'transfer'];
+
+const cents = value => (typeof value === 'number' && Number.isFinite(value) ? Math.round(value * 100) : null);
+const time = entry => (entry && Number.isFinite(Number(entry.at)) ? Number(entry.at) : 0);
+const textOf = line => [line?.description, line?.bankText].filter(Boolean).join(' ');
+
+function daysApart(a, b) {
+  const x = Date.parse(`${String(a || '').slice(0, 10)}T00:00:00Z`);
+  const y = Date.parse(`${String(b || '').slice(0, 10)}T00:00:00Z`);
+  return Number.isFinite(x) && Number.isFinite(y) ? Math.abs(Math.round((y - x) / 86400000)) : Infinity;
+}
+
+// ── Kinds of charge ─────────────────────────────────────────────────────────
+const ETRANSFER = /\b(?:e-?tfr|e-?transfer|interac)\b/i;
+
+/** An Interac e-transfer sent to someone: could be personal or paying an author. */
+export function isEtransferOut(line) {
+  return !!line && line.amount > 0 && ETRANSFER.test(textOf(line));
+}
+
+/**
+ * Who an e-transfer went to, as a key the app can remember: the bank's masked
+ * code ("***dMb" → "etfr:***dMb") or the name it printed. '' when there is none.
+ */
+export function etransferRecipient(line) {
+  if (!isEtransferOut(line)) return '';
+  const text = textOf(line);
+  const masked = text.match(/\*{2,}\s*([A-Za-z0-9]{2,20})/);
+  if (masked) return `etfr:***${masked[1]}`;
+  const name = normalizeRuleText(text.replace(ETRANSFER, ' '))
+    .replace(/\b(?:send|sent|to|fee|e|tfr|transfer|interac|request|autodeposit)\b/g, ' ')
+    .replace(/\b\d+\b/g, ' ').replace(/\s+/g, ' ').trim();
+  return name.length >= RULE_MIN_LENGTH ? `etfr:${name.slice(0, 60)}` : '';
+}
+
+/** How the screen names a recipient: "***dMb" or "john smith". */
+export function recipientLabel(key) {
+  return String(key || '').replace(/^etfr:/, '');
+}
+
+const TRANSFER_WORDS = [
+  /\bTFR[- ]?(?:TO|FR|FROM)\b/i,             // TD: "TFR-TO C/C", "TFR-FR 1234"
+  /\bTRANSFER (?:TO|FROM)\b/i,
+  /\bPAYMENT\s*[-–]?\s*THANK\s*YOU\b/i,       // the card side of a card payment
+  /\bCREDIT CARD PAYMENT\b/i,
+  /\bVISA\b.*\b(?:PYMT|PAYMENT)\b|\b(?:PYMT|PAYMENT)\b.*\bVISA\b/i,
+  /\bMASTERCARD\b.*\b(?:PYMT|PAYMENT)\b|\b(?:PYMT|PAYMENT)\b.*\bMASTERCARD\b/i,
+];
+
+/**
+ * Whether the bank itself says this is money moving between accounts: Plaid's
+ * label, or the wording banks use. Cash withdrawals and e-transfers to people
+ * are not counted: either could be a business cost.
+ */
+export function bankSaysTransfer(line) {
+  if (!line || isEtransferOut(line)) return false;
+  const detail = String(line.kindDetail || '');
+  if (/WITHDRAWAL|ATM/.test(detail)) return false;
+  if (line.kind === 'TRANSFER_OUT' || line.kind === 'TRANSFER_IN') return true;
+  if (detail === 'LOAN_PAYMENTS_CREDIT_CARD_PAYMENT') return true;
+  const text = textOf(line);
+  return TRANSFER_WORDS.some(re => re.test(text));
+}
+
+/**
+ * Charges whose money arrived in another of the publisher's accounts: the same
+ * amount out of one account and into a different one within four days. Needs
+ * two accounts the app can tell apart (Plaid's account, or two statement files).
+ * Returns a Set of the money-out line ids.
+ */
+export function transferPairs(lines, maxDays = 4) {
+  const where = line => line.accountId || line.source || '';
+  const ins = (lines || []).filter(l => l && l.amount < 0 && where(l));
+  const used = new Set();
+  const out = new Set();
+  const outs = (lines || []).filter(l => l && l.amount > 0 && where(l) && !isEtransferOut(l))
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  for (const line of outs) {
+    const want = cents(line.amount);
+    let best = null, bestGap = Infinity;
+    for (const other of ins) {
+      if (used.has(other.id) || where(other) === where(line) || cents(-other.amount) !== want) continue;
+      if ((other.currency || 'CAD') !== (line.currency || 'CAD')) continue;
+      const gap = daysApart(line.date, other.date);
+      if (gap <= maxDays && gap < bestGap) { best = other; bestGap = gap; }
+    }
+    if (best) { used.add(best.id); out.add(line.id); }
+  }
+  return out;
+}
+
+// ── Bank rules ──────────────────────────────────────────────────────────────
+/** Live rules: words of two letters or more, a known answer, not removed. */
+export function cleanBankRules(rules) {
+  if (!Array.isArray(rules)) return [];
+  return rules.filter(r => r && typeof r === 'object' && r.id != null && !r.removed
+    && normalizeRuleText(r.match).length >= RULE_MIN_LENGTH && BANK_ANSWERS.includes(r.as));
+}
+
+/** The rule for a charge, or null. The longest words win, then the oldest rule. */
+export function findBankRule(rules, line) {
+  let best = null, bestLen = 0;
+  for (const rule of cleanBankRules(rules)) {
+    if (!(ruleMatches(rule, line?.description) || ruleMatches(rule, line?.bankText))) continue;
+    const len = normalizeRuleText(rule.match).length;
+    if (len > bestLen) { best = rule; bestLen = len; }
+  }
+  return best;
+}
+
+/** Add a rule, or re-point the one with the same words. Returns {rules, rule} or {error}. */
+export function addBankRule(rules, input, { id, now = Date.now() } = {}) {
+  const match = String(input?.match ?? '').trim().replace(/\s+/g, ' ').slice(0, 80);
+  if (normalizeRuleText(match).length < RULE_MIN_LENGTH) return { error: 'A rule needs a shop name or word of at least two letters.' };
+  if (!BANK_ANSWERS.includes(input?.as)) return { error: 'Pick what the rule should file these charges as.' };
+  const list = Array.isArray(rules) ? rules.filter(r => r && r.id != null) : [];
+  const key = normalizeRuleText(match);
+  const existing = list.find(r => normalizeRuleText(r.match) === key);
+  const rule = existing
+    ? { ...existing, match, as: input.as, auto: input.auto !== false, removed: false, at: now }
+    : { id: id || `bank-rule-${now.toString(36)}-${Math.random().toString(36).slice(2, 7)}`, match, as: input.as, auto: input.auto !== false, at: now };
+  return { rules: existing ? list.map(r => (r === existing ? rule : r)) : [...list, rule], rule };
+}
+
+/** Change one rule (removed, auto…), stamping the time so the change syncs. */
+export function changeBankRule(rules, id, change, now = Date.now()) {
+  return (Array.isArray(rules) ? rules : []).map(r => (r && String(r.id) === String(id) ? { ...r, ...change, at: now } : r));
+}
+
+// ── Sorting ─────────────────────────────────────────────────────────────────
+/** The answer given on a charge: 'business' | 'personal' | 'transfer' | 'review' | ''. */
+export function answerOf(answers, id) {
+  const entry = answers?.[id];
+  return entry && typeof entry.as === 'string' ? entry.as : '';
+}
+
+/**
+ * Sort the charges in a period into the three piles.
+ *
+ * @param {object} input
+ * @param {Array} input.lines        every line held (money in too: it pairs transfers)
+ * @param {Array} input.expenses     filed receipts
+ * @param {object} [input.links]     line id → receipt id | 'none' | 'nomatch'
+ * @param {object} [input.answers]   line id → {as, at}
+ * @param {object} [input.who]       recipient key → {as, at}
+ * @param {Array}  [input.rules]     bank rules
+ * @param {string} [input.from] [input.to]  ISO days
+ * @param {(line) => string} [input.category]  the Sorting rule's category for a charge
+ * @returns {{review, confirm, done, aside, unmatched}}
+ *   review:  [{line, suggest?: {as, by, rule?, category?}, recipient?}]
+ *   confirm: [{line, expense, why}]   receipts that may match, to confirm
+ *   done:    [{line, as: 'receipt'|'business', by, expense?, why?, category?}]
+ *   aside:   [{line, as: 'personal'|'transfer'|'none', by, rule?, recipient?}]
+ *   by: 'you' | 'match' | 'recipient' | 'rule' | 'pair' | 'bank'
+ */
+export function sortCharges({ lines = [], expenses = [], links = {}, answers = {}, who = {}, rules = [], from = '', to = '', category = () => '' } = {}) {
+  const all = Array.isArray(lines) ? lines : [];
+  const inRange = all.filter(l => l && l.amount > 0 && (!from || l.date >= from) && (!to || l.date <= to));
+  const pairs = transferPairs(all);
+  const review = [], done = [], aside = [];
+  const matchable = [];
+  for (const line of inRange) {
+    const as = answerOf(answers, line.id);
+    if (as === 'personal' || as === 'transfer') aside.push({ line, as, by: 'you' });
+    else if (as === 'business') done.push({ line, as: 'business', by: 'you', category: category(line) });
+    else matchable.push(line);
+  }
+  const matched = matchBankLines(matchable, expenses, { links });
+  const confirm = [];
+  for (const m of matched.matched) {
+    if (m.sure) done.push({ line: m.line, as: 'receipt', by: 'match', expense: m.expense, why: m.why });
+    else confirm.push({ line: m.line, expense: m.expense, why: m.why });
+  }
+  const placed = new Set([...matched.matched.map(m => m.line.id), ...matched.missing.map(l => l.id)]);
+  // Lines the old screen marked "Not needed" (links 'none'): matchBankLines
+  // leaves them out of both lists.
+  for (const line of matchable) if (!placed.has(line.id)) aside.push({ line, as: 'none', by: 'you' });
+
+  for (const line of matched.missing) {
+    const held = answerOf(answers, line.id) === 'review';
+    const recipient = etransferRecipient(line);
+    const rule = findBankRule(rules, line);
+    let auto = null;
+    if (!held) {
+      const remembered = recipient && answerOf(who, recipient);
+      if (BANK_ANSWERS.includes(remembered)) auto = { as: remembered, by: 'recipient', recipient };
+      else if (rule && rule.auto) auto = { as: rule.as, by: 'rule', rule };
+      else if (pairs.has(line.id)) auto = { as: 'transfer', by: 'pair' };
+      else if (bankSaysTransfer(line)) auto = { as: 'transfer', by: 'bank' };
+    }
+    if (auto?.as === 'business') { done.push({ line, ...auto, category: category(line) }); continue; }
+    if (auto) { aside.push({ line, ...auto }); continue; }
+    const item = { line };
+    if (recipient) item.recipient = recipient;
+    if (rule) item.suggest = { as: rule.as, by: 'rule', rule };
+    else {
+      const cat = category(line);
+      if (cat) item.suggest = { as: 'business', by: 'sorting', category: cat };
+    }
+    review.push(item);
+  }
+  const newest = (a, b) => (a.line.date < b.line.date ? 1 : a.line.date > b.line.date ? -1 : 0);
+  return { review: review.sort(newest), confirm: confirm.sort(newest), done: done.sort(newest), aside: aside.sort(newest), unmatched: matched.unmatched };
+}
+
+/** "12 to review, 40 done, 95 set aside." */
+export function describeSort({ review, confirm, done, aside }) {
+  const open = review.length + confirm.length;
+  return `${open} to review, ${done.length} done, ${aside.length} set aside.`;
+}
+
+/**
+ * Line ids that need no receipt hunt: set aside, or business answered without
+ * one. The receipt finder leaves these out of its "charges with no receipt".
+ */
+export function settledLineIds(saved, lines = saved?.lines) {
+  const sorted = sortCharges({ lines, expenses: [], links: saved?.links || {}, answers: saved?.answers || {}, who: saved?.who || {}, rules: saved?.rules || [] });
+  return new Set([...sorted.aside, ...sorted.done].map(x => x.line.id));
+}
+
+// ── Two devices ─────────────────────────────────────────────────────────────
+/** Keyed {at}-stamped entries: the later one wins, so both devices' changes stay. */
+export function mergeStamped(a, b) {
+  const out = { ...(a && typeof a === 'object' ? a : {}) };
+  for (const [key, entry] of Object.entries(b && typeof b === 'object' ? b : {})) {
+    if (!(key in out) || time(entry) > time(out[key])) out[key] = entry;
+  }
+  return out;
+}
+
+function mergeRules(a, b) {
+  const byId = new Map();
+  for (const rule of [...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])]) {
+    if (!rule || rule.id == null) continue;
+    const held = byId.get(String(rule.id));
+    if (!held || time(rule) > time(held)) byId.set(String(rule.id), rule);
+  }
+  return [...byId.values()];
+}
+
+/**
+ * The saved copy and this device's copy, put together. Answers, remembered
+ * recipients, rules and receipt links each keep whichever change was made last;
+ * an old link with no time keeps the saved copy's choice, as before.
+ */
+export function mergeBankData(saved, local) {
+  const s = saved || {}, l = local || {};
+  const links = {}, linkTimes = { ...(s.linkTimes || {}) };
+  const sl = s.links || {}, ll = l.links || {};
+  for (const [id, at] of Object.entries(l.linkTimes || {})) if (!(Number(linkTimes[id]) >= Number(at))) linkTimes[id] = at;
+  for (const id of new Set([...Object.keys(sl), ...Object.keys(ll), ...Object.keys(linkTimes)])) {
+    const localWins = Number(l.linkTimes?.[id] || 0) > Number(s.linkTimes?.[id] || 0);
+    const value = localWins ? ll[id] : (id in sl || s.linkTimes?.[id] ? sl[id] : ll[id]);
+    if (value !== undefined) links[id] = value;
+  }
+  return {
+    lines: mergeLines(Array.isArray(s.lines) ? s.lines : [], Array.isArray(l.lines) ? l.lines : []),
+    links, linkTimes,
+    answers: mergeStamped(s.answers, l.answers),
+    who: mergeStamped(s.who, l.who),
+    rules: mergeRules(s.rules, l.rules),
+    cursors: { ...(l.cursors || {}), ...(s.cursors || {}) },
+  };
+}

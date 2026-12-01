@@ -7,6 +7,7 @@ import { flushReceiptOutbox } from '../lib/receipt-finder-outbox.js';
 import { downloadBlob } from '../lib/download.js';
 import { localDayPlus } from '../lib/calendar-day.js';
 import { matchDraftsToBank, bankSourceName, BANK_LOCAL_KEY } from '../lib/bank-match.js';
+import { settledLineIds } from '../lib/bank-sort.js';
 import { withTimeLimit } from '../lib/time-limit.js';
 import '../styles/receipt-finder.css';
 
@@ -671,7 +672,10 @@ function loadBankMatches() {
   const lines = Array.isArray(saved?.lines) ? saved.lines : [];
   if (!lines.length) return null;
   const from = localDayPlus(-90);
-  const result = matchDraftsToBank(lines, cachedExpenses || deps.expenses(), state.drafts, { links: saved.links || {}, from });
+  // Transfers, personal charges and business costs already answered on the
+  // bank screen need no receipt, so they are not counted as missing one.
+  const settled = settledLineIds(saved, lines);
+  const result = matchDraftsToBank(lines.filter(line => !settled.has(line.id)), cachedExpenses || deps.expenses(), state.drafts, { links: saved.links || {}, from });
   return { ...result, lines: lines.length };
 }
 
