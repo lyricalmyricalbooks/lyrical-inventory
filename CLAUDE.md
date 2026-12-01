@@ -12,7 +12,7 @@ npm run lint:tokens    # design-token ratchet (scripts/token-baseline.json)
 npm run check:styles   # computed-style snapshot: --out=before.json, change CSS, --compare=before.json
 npm run typecheck      # tsc over the JS (JSDoc types)
 npm run build          # Vite production build; npm run check:size checks the bundle budget
-npm run e2e            # browser walk-through of a fair day (scripts/e2e/fair-day.mjs)
+npm run e2e            # browser walk-throughs: fair day, website order, offline sale (scripts/e2e/)
 npm run shots          # phone screenshots (scripts/phone-shots/)
 ```
 
@@ -127,6 +127,8 @@ Purely internal work (tests, refactors, docs, CI) is hidden automatically; leave
 
 ## Customizations & Style Guidelines
 - **UX comes with the code, not after it.** A code change isn't done when it's functionally correct if it touches something a user sees or interacts with — a screen, a form, a list, a modal, a new state. Look at what the change touched and apply what's relevant from [.agents/skills/ux-designer/SKILL.md](.agents/skills/ux-designer/SKILL.md) (spacing, empty/loading states, contrast, touch targets, etc.) as part of the same change, without being asked separately for "design polish." Backend-only, test-only, or database-only work is exempt — don't invent a UI concern where there isn't one.
+- **Raise the UX/UI at every point you can.** The owner's standing ask (2026-12-01): the experience and look are not good enough yet, so every change that touches a screen leaves that screen clearly better on phone and desktop (clearer wording, spacing, hierarchy, states, touch targets), within Folio and the existing layout.
+- **Show it before calling it done.** For any change the owner will see, open the changed screen with the run-lyrical-inventory skill ([driver](.claude/skills/run-lyrical-inventory/SKILL.md)), take a phone shot (`size phone`) and a desktop shot (`size desktop`) in day mode with `DPR=2`, look at both, and attach them to the reply or PR. Add a night-mode shot (`theme dark`) when colours changed.
 - **Design system — Folio** (replaced Riso Press on 2026-11-24). Calm, one accent colour, white cards and inputs with hairline borders, sentence-case labels, soft shadows; book cover colours don't tint the chrome. The desktop side menu stays black. The code is the source of truth: tokens in the first `:root` of `src/style.css`, scales in `src/styles/system.css`, night mode in `src/styles/theme-dark.css`, rule bodies in `src/styles/folio.css`. Use tokens, never raw colours, so night mode follows. Printed and emailed invoices and receipts use raw values on purpose; leave them. The ux-designer skill and the "Riso Press" artifact (https://claude.ai/artifact/MvJwSgL7vE4vExRKaC9Gph) still describe Riso Press: their spacing, state and accessibility rules hold, but where they describe the look, Folio wins.
 - **Restyles keep the layout.** A design-system restyle or mockup changes only the look: keep every screen's sections, order, navigation and phone layout. Mockups and design artifacts are in day (light) mode, and always check the phone layout.
 - **Guidelines:** the UX/UI rules and the Riso Press summary live in [.agents/skills/ux-designer/SKILL.md](.agents/skills/ux-designer/SKILL.md), the offline-first sync rules in [.agents/skills/backend-architect/SKILL.md](.agents/skills/backend-architect/SKILL.md), and the financial ledger precision and role-based security rules in [.agents/skills/ledger-auditor/SKILL.md](.agents/skills/ledger-auditor/SKILL.md).

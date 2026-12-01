@@ -17,6 +17,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { chromeLaunchOptions } from '../../../scripts/chrome-path.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const OUT = path.join(ROOT, 'shots/driver');
@@ -39,6 +40,7 @@ const HELP = `commands (one per line; # starts a comment):
   book <id>             print a book's stock and newest 3 History rows
   size phone|desktop|WxH   new browser context at that size (reloads the app)
   theme light|dark      new context in that colour scheme (reloads the app)
+  toasts show|hide      keep pop-up notices in screenshots (hidden by default)
   wait <ms>             sleep
   errors                print uncaught page errors so far
   reload                reload the app with fresh demo data
@@ -68,11 +70,11 @@ const server = await createServer({
 });
 await server.listen();
 const base = new URL('/', server.resolvedUrls?.local?.[0]).href;
-const chromePath = process.env.CHROME_PATH || ['/opt/pw-browsers/chromium'].find(p => fs.existsSync(p));
-const browser = await chromium.launch(chromePath ? { executablePath: chromePath } : {});
+const browser = await chromium.launch(chromeLaunchOptions());
 
 let size = SIZES[process.env.SIZE || 'phone'];
 let theme = process.env.THEME || 'light';
+let toasts = process.env.TOASTS === 'show';
 let context; let page; const errors = [];
 
 async function boot() {
@@ -102,6 +104,18 @@ async function boot() {
 }
 
 const shotName = (n) => path.join(OUT, `${(n || `shot-${Date.now()}`).replace(/[^\w.-]/g, '_').replace(/\.png$/, '')}.png`);
+// Notices ("Sale complete", "Daily system backup created") sit over the bottom
+// menu and the Sell button; hidden in screenshots unless `toasts show`.
+// Same as tapping the notice away; then wait out its 0.22s fade.
+const hideToast = async () => {
+  if (toasts) return;
+  const shown = await page.evaluate(() => {
+    const t = document.querySelector('#toast.show');
+    t?.classList.remove('show');
+    return !!t;
+  });
+  if (shown) await page.waitForTimeout(300);
+};
 const press = async (loc) => (size.mobile ? loc.tap() : loc.click());
 
 async function run(line) {
@@ -124,6 +138,7 @@ async function run(line) {
     }
     case 'ss': case 'full': {
       const file = shotName(arg);
+      await hideToast();
       await page.screenshot({ path: file, fullPage: cmd === 'full' });
       console.log('saved', path.relative(ROOT, file));
       break;
@@ -146,6 +161,7 @@ async function run(line) {
       await boot(); break;
     }
     case 'theme': theme = arg === 'dark' ? 'dark' : 'light'; await boot(); break;
+    case 'toasts': toasts = arg === 'show'; console.log(`notices ${toasts ? 'shown' : 'hidden'} in screenshots`); break;
     case 'wait': await page.waitForTimeout(Number(arg) || 500); break;
     case 'errors': console.log(errors.length ? errors.join('\n') : 'no page errors'); break;
     case 'reload': await boot(); break;

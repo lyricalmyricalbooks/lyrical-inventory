@@ -73,9 +73,12 @@ jobs:
       - name: Bundle size
         run: npm run check:size
 
-  # One fair day in a real browser (scripts/e2e/fair-day.mjs): sell at the
-  # phone register, undo, void from History, no page errors. The unit tests
-  # run in a simulated page; this catches what only breaks in a real one.
+  # Walk-throughs in a real browser (scripts/e2e): a fair day (sell at the
+  # phone register, undo, void from History), a website order (in, resent,
+  # refunded) and selling offline (uploads exactly once when back online),
+  # with no page errors. The unit tests run in a simulated page; this catches
+  # what only breaks in a real one. The job keeps its "Fair day" name so the
+  # required check on main still matches.
   fair-day:
     name: Fair day in a browser
     runs-on: ubuntu-latest
@@ -95,5 +98,5 @@ jobs:
       - name: Install Chromium
         run: npx playwright-core install --with-deps chromium
 
-      - name: Fair day
+      - name: Fair day, website order, offline sale
         run: npm run e2e
