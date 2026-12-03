@@ -59,7 +59,7 @@ describe('Undo in Done', () => {
       renderReconcile: vi.fn(), showToast: vi.fn(), confirmDialog: vi.fn(async () => confirm),
       _stripeFmtMoney: (a, c) => `${c} ${a}`,
       voidHistEntry: vi.fn((s, book, h) => { h.voided = true; }), saveState: vi.fn(),
-      activeBook: 'other', renderAll: vi.fn(), updateDash: vi.fn(), window: {}, stripeChargeOfRow,
+      activeBook: 'other', renderAll: vi.fn(), updateDash: vi.fn(), window: {}, stripeChargeOfRow, _reconConfirmedNow: new Map(),
     };
     const api = buildHarness({ names: ['reconcileUndo', '_reconChargeOfRow'], deps, returns: '{ reconcileUndo }' });
     return { ...api, deps, states };

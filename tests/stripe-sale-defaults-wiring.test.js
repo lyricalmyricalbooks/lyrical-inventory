@@ -263,7 +263,7 @@ describe('Confirm all in the Ready section', () => {
     const rows = [];
     const asked = [];
     const learned = [];
-    const api = buildHarness({ names: ['reconConfirmReady', '_reconRowPick', '_reconApplyPaymentToBook', '_reconMarkRecorded'], deps: {
+    const api = buildHarness({ names: ['reconConfirmReady', '_reconPicksFor', '_reconRecordPicks', '_reconRowPick', '_reconApplyPaymentToBook', '_reconMarkRecorded'], deps: {
       ...currencyDeps, window: { _reconPayments: payments, _reconReadyIds: payments.map(p => p.id) },
       document: { getElementById: id => fields[id] == null ? null : { value: fields[id], dataset: { source: 'Frankfurter' } } },
       _reconRecordedChargeIds: () => new Set(recorded), _reconAlreadyRecorded: id => recorded.includes(id),
@@ -272,7 +272,7 @@ describe('Confirm all in the Ready section', () => {
       resolveStripeRate: async () => rate || {}, _stripeFmtMoney: (a, c) => `${c} ${a}`,
       getReconMemory: () => mem, saveReconMemory: () => {}, _reconSession: { logged: 0 },
       _reconApplySaleToBook: (...args) => rows.push(args), showToast: () => {}, renderReconcile: () => {}, activeBook: 'other',
-      updateDash: () => {}, _reconRememberPicks: (pairs) => { learned.push(...pairs); },
+      updateDash: () => {}, _reconConfirmedNow: new Map(), _reconSuggestion: () => ({ pick: null }), _reconRememberPicks: (pairs) => { learned.push(...pairs); },
     }, returns: '{ reconConfirmReady }' });
     return { ...api, rows, mem, asked, learned };
   }

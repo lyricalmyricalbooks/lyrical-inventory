@@ -918,6 +918,8 @@ import {
   reconcileStripeAgainstSales,
   clearStoredStripeKey,
   downloadStripeFeesAuditCSV,
+  stripeFeesEditKey,
+  stripeFeesShowCompare,
 } from './features/stripe-fees.js';
 import {
   posBooksMap,
@@ -16384,6 +16386,8 @@ export function saveReconMemory(m) {
 // stores it), then the Invoice Settings key, then whatever is in the field.
 export function getReconStripeKey() {
   const field = document.getElementById('recon-key');
+  const typed = (field?.value || '').trim();
+  if (typed) return typed;
   return (TAX_CENTER?.settings?.stripeKey
     || getInvoiceSettings().stripeKey
     || (field && field.value)
@@ -16672,6 +16676,7 @@ async function reconcileSync() {
     mem.lastSync = new Date().toISOString();
     saveReconMemory(mem);
     _reconSession = { logged: 0, dismissed: 0 };
+    _reconConfirmedNow.clear();
     const krow = document.getElementById('recon-keyrow'); if (krow) delete krow.dataset.editing;
     if (statusEl && stripeSaleAutoEnabled()) statusEl.textContent = 'Recording the sales that are ready…';
     const auto = await recordReadyStripeSales(payments);
@@ -16862,11 +16867,18 @@ function reconRenderKeyRow(forceEdit) {
   const row = document.getElementById('recon-keyrow');
   if (!row) return;
   const saved = _reconSavedKey();
-  if (saved && !forceEdit && !row.dataset.editing) {
-    row.innerHTML = `<span class="recon-key-saved">Stripe key saved · <span class="recon-key-mask">••••${escapeHtml(saved.slice(-4))}</span></span>
-      <button class="btn tag sm" onclick="reconEditKey()">Change</button>`;
-  } else {
-    row.innerHTML = `<input type="password" id="recon-key" placeholder="rk_live_… or sk_live_… (reused from Tax Centre / Invoices if already saved)" autocomplete="off" value="${escapeHtml(saved)}">`;
+  const editing = forceEdit || !!row.dataset.editing;
+  if (saved) {
+    // "Stripe key saved · ••••HFG2" with Change; Change opens a field for a
+    // new key under it and turns into Cancel.
+    if (row.dataset.drawn === (editing ? 'edit' : 'saved') + saved.slice(-4)) return;
+    row.dataset.drawn = (editing ? 'edit' : 'saved') + saved.slice(-4);
+    row.innerHTML = `<div class="sp-key-line"><span class="recon-key-saved">Stripe key saved · <span class="recon-key-mask">••••${escapeHtml(saved.slice(-4))}</span></span>
+      <button type="button" class="btn sp-secondary" onclick="${editing ? 'reconCancelKey()' : 'reconEditKey()'}">${editing ? 'Cancel' : 'Change'}</button></div>
+      ${editing ? '<input type="password" id="recon-key" class="sp-key-input" placeholder="rk_live_… paste a new restricted key, then Sync" autocomplete="off">' : ''}`;
+  } else if (row.dataset.drawn !== 'empty') {
+    row.dataset.drawn = 'empty';
+    row.innerHTML = `<input type="password" id="recon-key" class="sp-key-input" placeholder="rk_live_… or sk_live_… paste your Stripe key, then Sync" autocomplete="off">`;
   }
 }
 
@@ -16878,9 +16890,9 @@ function reconRenderKeyRow(forceEdit) {
 function _reconWide() {
   return typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 769px)').matches;
 }
-function _reconInitFolds(hasKey) {
+function _reconInitFolds() {
   const wide = _reconWide();
-  [['recon-settings', wide || !hasKey], ['pm-settings', wide]].forEach(([id, open]) => {
+  [['pm-settings', wide]].forEach(([id, open]) => {
     const el = document.getElementById(id);
     if (!el || el.dataset.foldInit) return;
     el.dataset.foldInit = '1';
@@ -16892,6 +16904,11 @@ function reconEditKey() {
   if (row) row.dataset.editing = '1';
   reconRenderKeyRow(true);
   document.getElementById('recon-key')?.focus();
+}
+function reconCancelKey() {
+  const row = document.getElementById('recon-keyrow');
+  if (row) delete row.dataset.editing;
+  reconRenderKeyRow();
 }
 
 // ── Filter / sort plumbing
@@ -16924,137 +16941,147 @@ function _reconByDate(a, b) {
     || b.p.created - a.p.created;
 }
 
-// ── Card fragments shared by single + grouped rendering
-// Layout lives in CSS (.recon-fields / .recon-f-* / .recon-actions); the markup
-// only says which field is which.
-function _reconAmountBadge(p) {
-  return `<span class="recon-amount">${_stripeFmtMoney(p.amount, p.currency)}</span>`;
+// ── The two kinds of row on the Stripe page (2026-12-03 design)
+// "Worked out by the app": one line per payment whose book the app could tell,
+// with a Confirm button. "Needs a book": a card per payment, with the book,
+// copies, paid amount, currency and rate in one row, then Record sale and
+// Dismiss. The field ids stay recon-<field>-<id>: recording reads them.
+function _reconShortDate(d) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || ''));
+  if (!m) return String(d || '');
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
-function _reconMeta(p) {
-  const who = [p.customer, p.email].filter(Boolean).join(' · ') || '—';
-  const desc = p.description ? `<div class="recon-meta-desc">${escapeHtml(p.description)}</div>` : '';
-  return `<div class="recon-meta">${escapeHtml(p.date)} · ${escapeHtml(who)}</div>${desc}`;
-}
-// The "Not a book sale" button every row carries: a donation, a test charge,
-// anything that isn't a copy sold. It can be undone from Done.
-function _reconNotSaleBtn(idSafe) {
-  return `<button class="btn tag sm" data-action="recon.notSale" data-id="${idSafe}" title="A donation, a test charge or anything else that isn’t a copy sold">Not a book sale</button>`;
-}
-
-// One payment row. Every section draws the same row: who paid and when, the
-// book (with copies), then the amount and Record. "Not a book sale" sits under
-// it, and the order number, amount, currency and exchange rate fold away
-// under "Details".
-function _reconWho(p) {
-  return p.customer || p.email || p.description || 'Card payment';
-}
-function _reconSub(p) {
+// "Nov 24 · Marta Rossi · order #A-2291", "2026-11-17 · card reader · “thing for Giulia”".
+function _reconMetaLine(p, { short = false } = {}) {
   const order = stripeOrderNumber(p);
-  return [p.date, p.customer ? p.email : '', /^STRIPE-/.test(order) ? '' : order].filter(Boolean).join(' · ');
+  const parts = [short ? _reconShortDate(p.date) : p.date];
+  if (p.customer) parts.push(p.customer);
+  else if (p.cardPresent) parts.push('card reader');
+  if (p.email && (!short || !p.customer)) parts.push(p.email);
+  if (p.description && p.description !== p.customer) parts.push(`“${p.description}”`);
+  if (order && !/^STRIPE-/.test(order)) parts.push(`order ${order}`);
+  return parts.filter(Boolean).join(' · ');
 }
-function _reconInfo(p, pills, extra) {
-  const showDesc = p.description && p.description !== _reconWho(p);
-  return `<div class="recon-info">
-      <div class="recon-who">${escapeHtml(_reconWho(p))}${pills}</div>
-      <div class="recon-meta">${escapeHtml(_reconSub(p))}</div>
-      ${showDesc ? `<div class="recon-meta-desc">${escapeHtml(p.description)}</div>` : ''}${extra || ''}
-    </div>`;
+// How the app knew the book, as a short green pill.
+function _reconHowLabel(p, why, bookId) {
+  if (why === 'named') {
+    const code = String(saleCodes(BOOKS)[bookId] || '').toLowerCase();
+    const words = String(p.description || '').toLowerCase().split(/[^a-z0-9]+/);
+    return code && words.includes(code) ? 'Short code' : 'Reader title';
+  }
+  return { tag: 'Payment link', remembered: 'Picked before', price: 'Price match', yours: 'Your pick' }[why] || '';
+}
+function _reconDismissBtn(idSafe) {
+  return `<button type="button" class="btn sp-secondary" data-action="recon.notSale" data-id="${idSafe}" title="A donation, a test charge or anything else that isn’t a copy sold">Dismiss</button>`;
 }
 function _reconNeedCard(p, c) {
   const idSafe = p.id.replace(/[^A-Za-z0-9_]/g, '');
-  const disputed = p.disputed ? ` <span class="pill red recon-pill">Disputed</span>` : '';
+  const money = _stripeFmtMoney(p.amount, p.currency);
+  const flags = (p.disputed ? '<span class="sp-pill is-red">Disputed</span>' : '')
+    + (p.refunded ? '<span class="sp-pill is-gray">Part refunded</span>' : '');
+  const head = (kindPill, metaExtra = '') => `<div class="sp-need-head">
+      <div class="sp-need-top"><span class="sp-amt sp-amt-lg">${money}</span>${kindPill}${flags}</div>
+      <div class="sp-meta">${escapeHtml(_reconMetaLine(p) + metaExtra)}</div>
+    </div>`;
 
   // Invoice not yet marked paid → send her to the proper invoice flow.
   if (c.kind === 'invoice') {
-    const goBtn = c.bookId
-      ? `<button class="btn gold sm" onclick="reconcileOpenInvoice('${idSafe}')">Open invoice ${escapeHtml(c.ref)} →</button>`
-      : `<span class="recon-warn">Invoice ${escapeHtml(c.ref)} not found in this app</span>`;
-    return `<div class="card recon-card" data-recon-id="${idSafe}">
-      <div class="recon-main recon-variant">
-        ${_reconInfo(p, ` <span class="pill blue recon-pill">Invoice</span>${disputed}`)}
-        <div class="recon-act">${_reconAmountBadge(p)}${goBtn}</div>
-      </div>
-      <div class="recon-sub">${_reconNotSaleBtn(idSafe)}</div></div>`;
+    const found = !!c.bookId;
+    const go = found
+      ? `<button type="button" class="btn sp-primary" onclick="reconcileOpenInvoice('${idSafe}')">Open invoice ${escapeHtml(c.ref)} →</button>`
+      : '';
+    return `<div class="sp-need" data-recon-id="${idSafe}">
+      ${head('<span class="sp-pill is-blue">Invoice</span>', found ? ` · invoice ${c.ref} isn’t marked paid` : ` · invoice ${c.ref} isn’t in this app`)}
+      <div class="sp-need-actions">${go}${_reconDismissBtn(idSafe)}</div>
+    </div>`;
   }
 
   // Big Cartel order that was scanned but not yet applied → one-click apply.
   if (c.kind === 'bigcartel' && c.scanned) {
-    return `<div class="card recon-card" data-recon-id="${idSafe}">
-      <div class="recon-main recon-variant">
-        ${_reconInfo(p, ` <span class="pill green recon-pill">Big Cartel ${escapeHtml(c.ref)}</span>${disputed}`)}
-        <div class="recon-act">${_reconAmountBadge(p)}
-          <button class="btn gold sm" onclick="reconcileApplyBigCartel('${idSafe}')">Apply order</button></div>
-      </div>
-      <div class="recon-sub">${_reconNotSaleBtn(idSafe)}</div></div>`;
+    return `<div class="sp-need" data-recon-id="${idSafe}">
+      ${head(`<span class="sp-pill is-green">Big Cartel ${escapeHtml(c.ref)}</span>`)}
+      <div class="sp-need-actions"><button type="button" class="btn sp-primary" onclick="reconcileApplyBigCartel('${idSafe}')">Apply order</button>${_reconDismissBtn(idSafe)}</div>
+    </div>`;
   }
 
   // Direct sale (bare pi_…) or Big Cartel order we never scanned → pick a book.
-  const kindPill = c.kind === 'bigcartel' ? ` <span class="pill green recon-pill">Big Cartel ${escapeHtml(c.ref)}</span>` : '';
+  const kindPill = c.kind === 'bigcartel'
+    ? `<span class="sp-pill is-green">Big Cartel ${escapeHtml(c.ref)}</span>`
+    : '<span class="sp-pill is-amber">Direct sale</span>';
   const { pick, fits } = _reconSuggestion(p, c);
   const pickId = pick && BOOKS[pick.bookId] ? pick.bookId : '';
   const suggest = _reconSuggestPill(pick);
-  const recDisabled = pickId ? '' : ' disabled';
-  return `<div class="card recon-card" data-recon-id="${idSafe}">
-    <div class="recon-main">
-      ${_reconInfo(p, kindPill + disputed, suggest)}
-      <div class="recon-fields recon-pick">
-        <div class="form-group recon-f-book">
-          <label for="recon-book-${idSafe}">Book</label>
-          <select id="recon-book-${idSafe}" onchange="reconUpdateDefaults('${idSafe}', false, true)">${_reconBookOptions(pickId, !c.bookId, fits)}</select>
-        </div>
-        <div class="form-group recon-f-qty">
-          <label for="recon-qty-${idSafe}">Copies</label>
-          <input type="number" inputmode="numeric" id="recon-qty-${idSafe}" value="${_reconDefaultQty(p, pickId)}" min="1" oninput="this.dataset.manual='1'">
-        </div>
+  return `<div class="sp-need" data-recon-id="${idSafe}">
+    ${head(kindPill)}
+    <div class="sp-fields">
+      <div class="sp-field sp-f-book">
+        <label for="recon-book-${idSafe}">Book</label>
+        <select id="recon-book-${idSafe}" onchange="reconUpdateDefaults('${idSafe}', false, true)">${_reconBookOptions(pickId, !c.bookId, fits)}</select>
       </div>
-      <div class="recon-act">
-        ${_reconAmountBadge(p)}
-        <button class="btn gold sm recon-rec" id="recon-rec-${idSafe}"${recDisabled} aria-describedby="recon-hint-${idSafe}" onclick="reconcileRecordSale('${idSafe}')">Record sale</button>
+      <div class="sp-field sp-f-qty">
+        <label for="recon-qty-${idSafe}">Qty</label>
+        <input type="number" inputmode="numeric" id="recon-qty-${idSafe}" value="${_reconDefaultQty(p, pickId)}" min="1" oninput="this.dataset.manual='1'">
+      </div>
+      <div class="sp-field sp-f-paid">
+        <label for="recon-amount-${idSafe}">Paid</label>
+        <input type="number" id="recon-amount-${idSafe}" value="${Number(p.amount).toFixed(2)}" min="0.01" step="0.01" inputmode="decimal" oninput="reconUpdateDefaults('${idSafe}')">
+      </div>
+      <div class="sp-field sp-f-cur">
+        <label for="recon-currency-${idSafe}">Currency</label>
+        <input type="text" id="recon-currency-${idSafe}" value="${escapeHtml(p.currency)}" maxlength="3" pattern="[A-Za-z]{3}" autocapitalize="characters" autocomplete="off" onchange="reconUpdateDefaults('${idSafe}', false, true)">
+      </div>
+      <div class="sp-field sp-f-rate">
+        <label for="recon-rate-${idSafe}">Rate</label>
+        <input type="number" id="recon-rate-${idSafe}" data-recon-default="${idSafe}" min="0.000001" step="any" inputmode="decimal" placeholder="—" oninput="this.dataset.manual='1';reconUpdateDefaults('${idSafe}')" aria-describedby="recon-fx-${idSafe}">
       </div>
     </div>
-    <div class="recon-hint" id="recon-hint-${idSafe}"${pickId ? ' hidden' : ''}>Choose a book to record this sale.</div>
-    <div class="recon-sub">${_reconNotSaleBtn(idSafe)}</div>
-    <details class="recon-more">
-      <summary>Details · order number, amount, exchange rate</summary>
-      <div class="recon-fields recon-more-fields">
-        <div class="form-group recon-f-num">
-          <label for="recon-num-${idSafe}">Order #</label>
-          <input type="text" id="recon-num-${idSafe}" maxlength="80" value="${escapeHtml(stripeOrderNumber(p))}" autocomplete="off">
-        </div>
-        <div class="form-group recon-f-amt">
-          <label for="recon-amount-${idSafe}">Stripe amount paid</label>
-          <input type="number" id="recon-amount-${idSafe}" value="${Number(p.amount).toFixed(2)}" min="0.01" step="0.01" inputmode="decimal" oninput="reconUpdateDefaults('${idSafe}')">
-        </div>
-        <div class="form-group recon-f-cur">
-          <label for="recon-currency-${idSafe}">Currency</label>
-          <input type="text" id="recon-currency-${idSafe}" value="${escapeHtml(p.currency)}" maxlength="3" pattern="[A-Za-z]{3}" autocapitalize="characters" autocomplete="off" onchange="reconUpdateDefaults('${idSafe}', false, true)">
-        </div>
-        <div class="form-group recon-f-rate">
-          <label for="recon-rate-${idSafe}">Exchange rate</label>
-          <input type="number" id="recon-rate-${idSafe}" data-recon-default="${idSafe}" min="0.000001" step="any" inputmode="decimal" placeholder="Automatic" oninput="this.dataset.manual='1';reconUpdateDefaults('${idSafe}')" aria-describedby="recon-fx-${idSafe}">
-        </div>
+    ${suggest}
+    <div class="sp-fx" id="recon-hint-${idSafe}"${pickId ? ' hidden' : ''}>Choose a book to calculate the converted total.</div>
+    <div id="recon-fx-${idSafe}" class="sp-fx recon-fx" role="status" aria-live="polite">${pickId ? 'Preparing the exchange rate…' : ''}</div>
+    <div class="sp-need-foot">
+      <details class="sp-order">
+        <summary>Order number</summary>
+        <input type="text" id="recon-num-${idSafe}" maxlength="80" value="${escapeHtml(stripeOrderNumber(p))}" autocomplete="off" aria-label="Order number">
+      </details>
+      <div class="sp-need-actions">
+        <button type="button" class="btn sp-primary recon-rec" id="recon-rec-${idSafe}"${pickId ? '' : ' disabled'} aria-describedby="recon-hint-${idSafe}" onclick="reconcileRecordSale('${idSafe}')">Record sale</button>
+        ${_reconDismissBtn(idSafe)}
       </div>
-      <p class="recon-note">Stripe’s paid amount is kept. The rate is the payment day’s reference rate, which can differ from Stripe’s payout conversion.</p>
-    </details>
-    <div id="recon-fx-${idSafe}" class="recon-fx" role="status" aria-live="polite">Preparing the exchange rate…</div>
+    </div>
   </div>`;
 }
 
-// What got done in the last 7 days, for the summary card: how many payments
-// were settled, and the money recorded as sales (in the currency most of it
-// came in, since a sum across currencies would mean nothing).
-function _reconWeekStats(matched) {
-  const d = new Date(Date.now() - 7 * 86400000);
-  const since = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  const week = matched.filter(({ p }) => String(p.date) >= since);
-  const byCur = {};
-  week.forEach(({ p, c }) => {
-    if (c.kind === 'recorded' && !p.disputed) byCur[p.currency] = (byCur[p.currency] || 0) + Number(p.amount || 0);
-  });
-  const top = Object.entries(byCur).sort((a, b) => b[1] - a[1])[0];
-  return { done: week.length, recorded: top ? fmt(roundCents(top[1]), top[0]) : fmt(0, matched[0]?.p.currency || 'CAD') };
+// One line of "Worked out by the app". The line opens into the full card, so a
+// wrong book can still be changed before confirming.
+function _reconAutoRow(p, c) {
+  const idSafe = p.id.replace(/[^A-Za-z0-9_]/g, '');
+  const { pick } = _reconSuggestion(p, c);
+  const bookId = pick?.bookId || '';
+  const qty = _reconDefaultQty(p, bookId);
+  const how = _reconHowLabel(p, pick?.why, bookId);
+  return `<details class="sp-auto-row" data-recon-id="${idSafe}">
+    <summary>
+      <span class="sp-amt">${_stripeFmtMoney(p.amount, p.currency)}</span>
+      <span class="sp-auto-info"><span class="sp-auto-book">${escapeHtml(BOOKS[bookId]?.title || '')}${qty > 1 ? ` × ${qty}` : ''}</span><span class="sp-meta">${escapeHtml(_reconMetaLine(p, { short: true }))}</span></span>
+      ${how ? `<span class="sp-pill is-green">${how}</span>` : ''}
+      <button type="button" class="sp-confirm" data-action="recon.confirmOne" data-id="${idSafe}">Confirm</button>
+    </summary>
+    <div class="sp-auto-edit">${_reconNeedCard(p, c)}</div>
+  </details>`;
 }
-
+// A payment confirmed from the list stays in it, faded, until the next sync.
+function _reconConfirmedRow(p, done) {
+  const book = BOOKS[done.bookId]?.title || '';
+  const how = _reconHowLabel(p, done.why, done.bookId);
+  return `<div class="sp-auto-row is-done">
+    <div class="sp-auto-line">
+      <span class="sp-amt">${_stripeFmtMoney(p.amount, p.currency)}</span>
+      <span class="sp-auto-info"><span class="sp-auto-book">${escapeHtml(book)}${done.qty > 1 ? ` × ${done.qty}` : ''}</span><span class="sp-meta">${escapeHtml(_reconMetaLine(p, { short: true }))}</span></span>
+      ${how ? `<span class="sp-pill is-green">${how}</span>` : ''}
+      <span class="sp-confirm is-done">✓ Confirmed</span>
+    </div>
+  </div>`;
+}
 let activeStripeSubTab = 'payments';
 
 function switchStripeSubTab(subTabName) {
@@ -17107,24 +17134,20 @@ function stripeSubNavKeydown(e) {
   }
 }
 
+// Payments confirmed from "Worked out by the app" since the last sync:
+// payment id → { bookId, qty, why }. They stay in that list as "✓ Confirmed".
+const _reconConfirmedNow = new Map();
+
 export function renderReconcile() {
   switchStripeSubTab(activeStripeSubTab);
   _tcRenderStatusHeaders();
   const needsEl = document.getElementById('recon-needs');
-  // Remember whether the user opened or shut Ready, across redraws.
-  if (needsEl && !needsEl.dataset.readyWatch) {
-    needsEl.dataset.readyWatch = '1';
-    needsEl.addEventListener('toggle', (e) => {
-      if (e.target.classList?.contains('recon-ready')) _reconReadyOpen = e.target.open;
-    }, true);
-  }
   const matchedEl = document.getElementById('recon-matched');
-  const summaryEl = document.getElementById('recon-summary');
   const toolbarEl = document.getElementById('recon-toolbar');
   if (!needsEl) return;
 
   reconRenderKeyRow();
-  _reconInitFolds(!!_reconSavedKey());
+  _reconInitFolds();
   renderPaymentConfig();
   renderStripePaidNotifyToggle();
 
@@ -17134,19 +17157,20 @@ export function renderReconcile() {
 
   const payments = window._reconPayments || [];
   if (!payments.length) {
-    needsEl.innerHTML = '<div class="empty-state"><div class="e-icon">💳</div>Press <strong>Sync from Stripe</strong> to pull your payments and see which ones still need logging.</div>';
+    needsEl.innerHTML = '<div class="sp-empty"><span class="sp-empty-card" aria-hidden="true"></span><span>Press <b>Sync from Stripe</b> to pull your payments and see which ones still need logging.</span></div>';
     matchedEl.innerHTML = '';
-    if (summaryEl) summaryEl.innerHTML = '';
     if (toolbarEl) toolbarEl.style.display = 'none';
     return;
   }
 
   const needs = [];
   const matched = [];
+  const confirmedNow = [];
   // Nothing is recorded while the list is drawn, so one scan serves every row.
   const classifyCtx = { mem, recordedIds: _reconRecordedChargeIds(), logged: _reconLoggedPayments() };
   for (const p of payments) {
     const c = classifyStripePayment(p, classifyCtx);
+    if (c.kind === 'recorded' && _reconConfirmedNow.has(p.id)) confirmedNow.push({ p, done: _reconConfirmedNow.get(p.id) });
     if (c.kind === 'dismissed') { matched.push({ p, c, label: 'Not a book sale', tone: 'gray', note: 'You set it aside.' }); continue; }
     if (c.kind === 'recorded') { matched.push({ p, c, label: p.disputed ? 'Disputed' : 'Recorded', tone: p.disputed ? 'red' : 'green', note: (c.bookId && BOOKS[c.bookId] ? `Recorded against ${BOOKS[c.bookId].title}.` : 'Recorded in inventory.')
       + (p.disputed ? ' The customer disputed this payment: answer it in Stripe, and if you lose, undo this sale.' : '') }); continue; }
@@ -17165,9 +17189,9 @@ export function renderReconcile() {
   const shown = needs.filter(({ p, c }) => _reconMatchesFilter(p, c)).sort(_reconByDate);
   window._reconShownIds = shown.map(({ p }) => p.id);
 
-  // Two piles: payments whose book the app could tell ("Ready", one press for
-  // the lot) and the ones that need her. A refunded or disputed payment always
-  // waits for her, whatever the app guessed.
+  // Two piles: payments whose book the app could tell ("Worked out by the
+  // app", one tap each) and the ones that need a book. A refunded or disputed
+  // payment always waits for her, whatever the app guessed.
   const ready = [];
   const needYou = [];
   shown.forEach(it => {
@@ -17177,27 +17201,28 @@ export function renderReconcile() {
   });
   window._reconReadyIds = ready.map(({ p }) => p.id);
 
-  // Four figures over the list: what is left, what is waiting to confirm, and
-  // what the last week got done.
-  if (summaryEl) {
-    const wk = _reconWeekStats(matched);
-    const cell = (cls, label, fig) => `<div class="recon-stat${cls}"><span class="recon-stat-l">${label}</span><span class="recon-stat-n">${fig}</span></div>`;
-    const filtering = shown.length !== needs.length ? `<p class="recon-line">Showing ${shown.length} of ${needs.length}</p>` : '';
-    summaryEl.innerHTML = `<div class="recon-stats">${cell(' is-lead', 'Needs you', needYou.length)}${cell('', 'Ready', ready.length)}${cell('', 'Done this week', wk.done)}${cell(' is-money', 'Recorded', wk.recorded)}</div>${filtering}`;
-  }
-
-  // ── The inbox: Needs you, then Ready
-  if (!needs.length) {
-    needsEl.innerHTML = '<div class="empty-state"><div class="e-icon">✅</div>All caught up. Every Stripe payment is recorded or set aside.</div>';
-  } else if (!shown.length) {
-    needsEl.innerHTML = `<div class="empty-state"><div class="e-icon">🔍</div>No payments match your search. <button class="btn tag sm" onclick="reconClearFilters()">Clear search</button></div>`;
+  let html = '';
+  if (needs.length && !shown.length) {
+    html = `<div class="sp-empty sp-empty-short"><span>No payments match your search.</span><button type="button" class="btn sp-secondary" onclick="reconClearFilters()">Clear search</button></div>`;
   } else {
-    needsEl.innerHTML = _reconSection('need', 'Needs you', needYou.length,
-      'Pick the book for each payment, or mark it as not a book sale.', '', needYou)
-      + _reconSection('ready', 'Ready', ready.length,
-        'The app picked these books. Check them, change any that are wrong, then confirm.',
-        ready.length > 1 ? `<button class="btn sm" data-action="recon.confirmReady">Confirm all ${ready.length}</button>` : '', ready);
+    if (ready.length || confirmedNow.length) {
+      html += `<section class="sp-sec" aria-labelledby="recon-sec-ready">
+        <div class="sp-sec-head">
+          <h2 class="sp-sec-title" id="recon-sec-ready">Worked out by the app <span class="sp-sec-count">· ${ready.length} to confirm</span></h2>
+          ${ready.length > 1 ? `<button type="button" class="sp-link" data-action="recon.confirmReady">Confirm all ${ready.length}</button>` : ''}
+        </div>
+        <div class="sp-list">${ready.map(({ p, c }) => _reconAutoRow(p, c)).join('')}${confirmedNow.map(({ p, done }) => _reconConfirmedRow(p, done)).join('')}</div>
+      </section>`;
+    }
+    if (needYou.length) {
+      html += `<section class="sp-sec" aria-labelledby="recon-sec-need">
+        <div class="sp-sec-head"><h2 class="sp-sec-title" id="recon-sec-need">Needs a book <span class="sp-sec-count">· ${needYou.length} waiting</span></h2></div>
+        ${needYou.map(({ p, c }) => _reconNeedCard(p, c)).join('')}
+      </section>`;
+    }
+    if (!ready.length && !needYou.length) html += '<div class="sp-caught-up">All caught up — every payment is sorted.</div>';
   }
+  needsEl.innerHTML = html;
 
   needsEl.querySelectorAll('[data-recon-default]').forEach(input => {
     void reconUpdateDefaults(input.dataset.reconDefault, input.dataset.grouped === '1');
@@ -17222,50 +17247,12 @@ export function renderReconcile() {
   }).join('');
   const wasOpen = !!matchedEl.querySelector('details[open]');
   matchedEl.innerHTML = `<details class="recon-fold recon-done"${wasOpen ? ' open' : ''}>
-    <summary>Done · ${matched.length}</summary>
+    <summary>Done · ${matched.length}<span class="recon-fold-sub">recorded or set aside, with Undo</span></summary>
     <div class="recon-fold-body">
       <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Date</th><th class="r">Amount</th><th>Customer</th><th>Status</th><th></th></tr></thead><tbody id="recon-matched-body">${rows}</tbody></table></div>
     </div>
   </details>`;
 }
-
-// One section of the inbox: a head (name, count, one line on what to do, and
-// its button) over the payment rows. An empty section says so in one line.
-// Ready is a list of one-line rows (who, the book picked, the amount); each
-// opens into the full row so a wrong pick can still be changed.
-let _reconReadyOpen = null;
-function _reconReadyRow(p, c) {
-  const { pick } = _reconSuggestion(p, c);
-  return `<details class="recon-ready-row">
-    <summary><b>${escapeHtml(_reconWho(p))}</b><span class="recon-ready-book">${escapeHtml(BOOKS[pick?.bookId]?.title || '')}</span><span class="recon-amount">${_stripeFmtMoney(p.amount, p.currency)}</span></summary>
-    ${_reconNeedCard(p, c)}
-  </details>`;
-}
-function _reconSection(key, title, count, note, action, items) {
-  if (key === 'ready') {
-    if (!items.length) return '';
-    const open = _reconReadyOpen === null ? _reconWide() : _reconReadyOpen;
-    return `<details class="recon-sec recon-sec-ready recon-ready"${open ? ' open' : ''}>
-      <summary class="recon-sec-head">
-        <h3 class="recon-sec-title" id="recon-sec-ready">Ready <span class="pill green recon-pill">${count} matched</span></h3>
-        ${action ? `<span class="recon-sec-action">${action}</span>` : ''}
-      </summary>
-      <p class="recon-sec-note">${note}</p>
-      <div class="recon-ready-list">${items.map(({ p, c }) => _reconReadyRow(p, c)).join('')}</div>
-    </details>`;
-  }
-  const body = items.length
-    ? items.map(({ p, c }) => _reconNeedCard(p, c)).join('')
-    : `<p class="recon-sec-empty">Nothing needs you right now.</p>`;
-  return `<section class="recon-sec recon-sec-${key}" aria-labelledby="recon-sec-${key}">
-    <div class="recon-sec-head">
-      <h3 class="recon-sec-title" id="recon-sec-${key}">${title} <span class="pill ${count ? 'amber' : 'gray'} recon-pill">${count}</span></h3>
-      <p class="recon-sec-note">${note}</p>
-    </div>
-    ${body}
-  </section>`;
-}
-
 export function _reconFindPayment(idSafe) {
   return (window._reconPayments || []).find(p => p.id.replace(/[^A-Za-z0-9_]/g, '') === idSafe);
 }
@@ -19006,8 +18993,9 @@ function _reconRowPick(id) {
   };
 }
 
-async function reconConfirmReady() {
-  const ids = window._reconReadyIds || [];
+// The rows of these payments that can be recorded now, with the book and
+// copies each row shows (she may have changed one), and how the book was known.
+function _reconPicksFor(ids) {
   const mem = getReconMemory();
   const recordedIds = _reconRecordedChargeIds();
   const picks = [];
@@ -19019,24 +19007,21 @@ async function reconConfirmReady() {
     if ((c.kind !== 'direct' && c.kind !== 'bigcartel') || !_reconIsPickable(c)) return;
     const row = _reconRowPick(id);
     if (!row.bookId || !BOOKS[row.bookId]) { unpicked++; return; }
-    picks.push({ p, ...row });
+    const { pick } = _reconSuggestion(p, c);
+    picks.push({ p, ...row, why: pick?.bookId === row.bookId ? pick.why : 'yours' });
   });
-  if (!picks.length) {
-    showToast(unpicked ? 'Pick a book for at least one payment first' : 'These payments are already recorded', 'warn');
-    if (!unpicked) renderReconcile();
-    return;
-  }
-  const left = unpicked ? ` ${unpicked} without a book stay${unpicked === 1 ? 's' : ''} in the list.` : '';
-  const ok = await confirmDialog(`Each one takes its copies off stock and adds to your earnings. You can undo any of them from Done.${left}`, {
-    title: `Record ${picks.length} sale${picks.length === 1 ? '' : 's'}?`,
-    okLabel: `Record ${picks.length}`,
-    details: picks.map(r => [`${r.p.date} · ${_stripeFmtMoney(r.p.amount, r.p.currency)}`, `${r.qty} × ${BOOKS[r.bookId].title}`]),
-  });
-  if (!ok) return;
-  let n = 0;
+  return { picks, unpicked };
+}
+
+// Records the picked rows. Worked out again at the press, so a payment
+// recorded meanwhile (by the background check, or on another device) is not
+// recorded twice. A payment in another currency is converted at the row's
+// rate, or the payment day's rate when the row has none yet.
+async function _reconRecordPicks(picks) {
+  const mem = getReconMemory();
+  const done = [];
   let noRate = 0;
   const touched = new Set();
-  const learned = [];
   for (const row of picks) {
     const { p, bookId, qty } = row;
     if (_reconAlreadyRecorded(p.id)) continue;
@@ -19056,17 +19041,58 @@ async function reconConfirmReady() {
         ...(p.cardPresent ? { chan: 'Book Fair', notes: 'Card reader' } : {}),
       });
       _reconMarkRecorded(mem, p.id, bookId, num);
-      learned.push({ p, bookId });
-      _reconSession.logged++; n++;
+      _reconConfirmedNow.set(p.id, { bookId, qty, why: row.why });
+      done.push({ p, bookId, qty });
+      _reconSession.logged++;
       touched.add(bookId);
     } catch (e) { console.warn('Recording a Stripe sale from the list failed', e); }
   }
   saveReconMemory(mem);
-  _reconRememberPicks(learned);
+  _reconRememberPicks(done);
   if (touched.has(activeBook)) updateDash();
   if (typeof window.renderAllOverview === 'function') window.renderAllOverview();
+  return { done, noRate };
+}
+
+async function reconConfirmReady() {
+  const { picks, unpicked } = _reconPicksFor(window._reconReadyIds || []);
+  if (!picks.length) {
+    showToast(unpicked ? 'Pick a book for at least one payment first' : 'These payments are already recorded', 'warn');
+    if (!unpicked) renderReconcile();
+    return;
+  }
+  const left = unpicked ? ` ${unpicked} without a book stay${unpicked === 1 ? 's' : ''} in the list.` : '';
+  const ok = await confirmDialog(`Each one takes its copies off stock and adds to your earnings. You can undo any of them from Done.${left}`, {
+    title: `Record ${picks.length} sale${picks.length === 1 ? '' : 's'}?`,
+    okLabel: `Record ${picks.length}`,
+    details: picks.map(r => [`${r.p.date} · ${_stripeFmtMoney(r.p.amount, r.p.currency)}`, `${r.qty} × ${BOOKS[r.bookId].title}`]),
+  });
+  if (!ok) return;
+  const { done, noRate } = await _reconRecordPicks(picks);
+  const n = done.length;
   const rateNote = noRate ? ` ${noRate} in another currency wait${noRate === 1 ? 's' : ''} for the day’s exchange rate. Try again shortly.` : '';
   showToast(n ? `✓ Recorded ${n} sale${n === 1 ? '' : 's'}.${rateNote}` : `Nothing was recorded.${rateNote}`, n && !noRate ? 'ok' : 'warn', rateNote ? 6000 : undefined);
+  renderReconcile();
+}
+
+// Confirm on one line of "Worked out by the app": records that payment as
+// the line shows it, with no extra question (the line is the question).
+async function reconConfirmOne(idSafe) {
+  const p = _reconFindPayment(idSafe);
+  if (!p) return;
+  const { picks, unpicked } = _reconPicksFor([p.id]);
+  if (!picks.length) {
+    showToast(unpicked ? 'Pick a book first' : 'This payment is already recorded', 'warn');
+    if (!unpicked) renderReconcile();
+    return;
+  }
+  const { done, noRate } = await _reconRecordPicks(picks);
+  if (done.length) {
+    const { bookId, qty } = done[0];
+    showToast(`✓ Logged ${qty}× ${BOOKS[bookId].title} → stock ${states[bookId]?.stock ?? '—'}`);
+  } else {
+    showToast(noRate ? 'Waiting for the day’s exchange rate. Try again shortly.' : 'Nothing was recorded.', 'warn');
+  }
   renderReconcile();
 }
 
@@ -19108,6 +19134,7 @@ async function reconcileUndo(idSafe) {
   });
   touched.forEach(bookId => saveState(bookId));
   delete mem.recorded[p.id];
+  _reconConfirmedNow.delete(p.id);
   mem.reopened[p.id] = true;
   saveReconMemory(mem);
   if (touched.has(activeBook)) { renderAll(); updateDash(); }
@@ -19118,6 +19145,8 @@ async function reconcileUndo(idSafe) {
 
 registerActions({
   'recon.confirmReady': () => reconConfirmReady(),
+  // Inside a row's summary: the tap confirms, it doesn't open the row.
+  'recon.confirmOne': (el, e) => { e?.preventDefault(); void reconConfirmOne(el.dataset.id); },
   'recon.notSale': (el) => reconcileDismiss(el.dataset.id),
   'recon.undo': (el) => reconcileUndo(el.dataset.id),
 });
@@ -19239,9 +19268,9 @@ Object.assign(window, {
   setCustomerChannelFilter, setCustomerSpendFilter, setCustomerOrdersFilter, checkMailingEmailTypo, applyMailingEmailCorrection,
   switchCustomersSubTab, openCampaignWizard, closeCampaignWizard, insertTemplateTag, updateCampaignPreview,
   onCampaignSegmentChange, saveCampaignDraft, editCampaignDraft, deleteCampaign, sendTestEmailCampaign, sendCampaignLaunch, cancelCampaignSending, onForceMockChange, updateCampaignModeStatus, retryCampaignEmail,
-  fetchStripeFeesByYear, downloadStripeFeesAuditCSV, clearStoredStripeKey, insertStripeFeesIntoLedger, reconcileStripeAgainstSales,
+  fetchStripeFeesByYear, downloadStripeFeesAuditCSV, clearStoredStripeKey, insertStripeFeesIntoLedger, reconcileStripeAgainstSales, stripeFeesEditKey, stripeFeesShowCompare,
   reconcileSync, renderReconcile, reconcileRecordSale, reconcileApplyBigCartel, reconcileOpenInvoice, reconcileDismiss, reconcileUndo,
-  reconOnFilter, reconClearFilters, reconEditKey,
+  reconOnFilter, reconClearFilters, reconEditKey, reconCancelKey,
   toggleStripePaidNotify,
   generateBookStripeLink,
   logout, switchTab, filterHelp, setHelpAudience, toggleAllHelp, toggleBookDropdown, toggleHeaderMenu, closeHeaderMenus, toggleSideAccount, switchBook, forceSync, recalcOnHand,
@@ -20289,9 +20318,9 @@ function exposeLegacyInlineHandlers() {
     _reconRecordedChargeIds, _reconFindInvoice, _reconLikelyAlreadyLogged, _reconLoggedPayments, classifyStripePayment,
     _reconApplySaleToBook, reconcileSync, _reconBookOptions, reconRenderKeyRow, reconEditKey,
     reconOnFilter, reconClearFilters, _reconIsPickable, _reconMatchesFilter,
-    _reconAmountBadge, _reconMeta, _reconNeedCard, renderReconcile,
+    _reconNeedCard, _reconAutoRow, renderReconcile,
     _reconFindPayment, _reconApplyPaymentToBook, reconUpdateDefaults, reconcileRecordSale, reconcileApplyBigCartel,
-    reconcileOpenInvoice, reconcileDismiss, reconConfirmReady, reconcileUndo, createStripePaymentLinkForBook,
+    reconcileOpenInvoice, reconcileDismiss, reconConfirmReady, reconConfirmOne, reconcileUndo, createStripePaymentLinkForBook,
     createStripePaymentLinkForAmount, generateBookStripeLink, _isCustomerSuppressed,
     loadCustomerSuppression, _persistCustomerSuppression, toggleCustomerSuppress,
     setCustomerBookFilter, mailingSubsArray, mailingListHas, loadMailingList, _persistMailingList,

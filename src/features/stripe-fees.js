@@ -194,6 +194,8 @@ const _SF_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'Jul
 let _sfReport = null;
 let _sfYear = null;
 let _sfWired = false;
+let _sfKeyEditing = false;
+let _sfCompareOpen = false;
 
 function loadSavedStripeFeesReport() {
   try {
@@ -211,10 +213,10 @@ function _sfMoney(minor, cur) {
 }
 
 const _SF_LEDGER_PILLS = {
-  filed: '<span class="pill green">✓ In your ledger</span>',
-  stale: '<span class="pill amber">↻ Ledger out of date</span>',
-  missing: '<span class="pill gray">○ Not in ledger yet</span>',
-  none: '<span class="pill gray">— Nothing to file</span>',
+  filed: '<span class="sp-pill is-green">✓ In your ledger</span>',
+  stale: '<span class="sp-pill is-amber">↻ Ledger out of date</span>',
+  missing: '<span class="sp-pill is-gray">○ Not filed</span>',
+  none: '<span class="sp-pill is-gray">— Nothing to file</span>',
 };
 
 /** "2025", or "Jan–Oct 2025" when the year being compared is still running. */
@@ -252,16 +254,16 @@ function _sfLedgerLink(year, cur) {
 function _sfLedgerNote(status, entry, cur, year) {
   const link = _sfLedgerLink(year, cur);
   if (status.state === 'filed') {
-    return link ? `<p class="sf-note">Filed in your expense ledger as one yearly expense. ${link}</p>` : '';
+    return `<p class="sp-note">Filed in your expense ledger as one yearly expense. ${link}</p>`;
   }
   const what = entry.billing
     ? `${escapeHtml(_sfMoney(entry.sales.fee, cur))} in fees on sales plus ${escapeHtml(_sfMoney(entry.billing, cur))} of Stripe billing`
     : `${escapeHtml(_sfMoney(entry.sales.fee, cur))} in fees on sales`;
   if (status.state === 'stale') {
-    return `<p class="sf-note is-active">Your ledger holds ${escapeHtml(_stripeFmtMoney(status.ledgerAmount, cur))}; Stripe now says ${escapeHtml(_stripeFmtMoney(status.stripeAmount, cur))} (${what}). Filing again updates the same entries rather than adding new ones. ${link}</p>`;
+    return `<p class="sp-note is-warn">Your ledger holds ${escapeHtml(_stripeFmtMoney(status.ledgerAmount, cur))}; Stripe now says ${escapeHtml(_stripeFmtMoney(status.stripeAmount, cur))} (${what}). Filing again updates the same entries rather than adding new ones. ${link}</p>`;
   }
   if (status.state === 'missing') {
-    return `<p class="sf-note">Not in your ledger yet: ${what}. File it to claim it as a business expense.</p>`;
+    return `<p class="sp-note">Not in your ledger yet: ${what}. File it to claim it as a business expense.</p>`;
   }
   return '';
 }
@@ -344,40 +346,32 @@ function _sfCurrencySection(report, year, cur, ledger) {
   const cmp = _sfCompare(report, year, cur);
   const id = `sf-h-${year}-${String(cur).replace(/[^A-Za-z0-9]/g, '')}`;
 
+  // Three figures: what Stripe took, the rate, and what was left.
   const strip = s.count > 0 ? `
-    <div class="hist-recon-strip">
-      <div class="hist-kpi-container">
-        <div class="hist-kpi-card highlight-gold is-lead">
-          <div class="hist-kpi-icon" aria-hidden="true">💳</div>
-          <div class="hist-kpi-content">
-            <div class="hist-kpi-label">Fees on sales</div>
-            <div class="hist-kpi-val">${escapeHtml(_sfMoney(s.fee, cur))}</div>
-            <div class="hist-kpi-sub">on ${escapeHtml(_sfMoney(s.gross, cur))} from ${s.count} payment${s.count === 1 ? '' : 's'} · ${_sfChangeLine(cmp)}</div>
-          </div>
-        </div>
-        <div class="hist-kpi-card">
-          <div class="hist-kpi-icon" aria-hidden="true">％</div>
-          <div class="hist-kpi-content">
-            <div class="hist-kpi-label">Effective rate</div>
-            <div class="hist-kpi-val">${effectiveRate(s).toFixed(2)}%</div>
-            <div class="hist-kpi-sub">${_sfRateLine(cmp)}</div>
-          </div>
-        </div>
-        <div class="hist-kpi-card highlight-green">
-          <div class="hist-kpi-icon" aria-hidden="true">🏦</div>
-          <div class="hist-kpi-content">
-            <div class="hist-kpi-label">You kept</div>
-            <div class="hist-kpi-val">${escapeHtml(_sfMoney(s.net, cur))}</div>
-            <div class="hist-kpi-sub">after Stripe's cut${entry.billing ? ` · plus ${escapeHtml(_sfMoney(entry.billing, cur))} in Stripe billing` : ''}</div>
-          </div>
-        </div>
+    <div class="sp-kpis">
+      <div class="sp-kpi is-lead">
+        <div class="sp-kpi-l">Fees on sales</div>
+        <div class="sp-kpi-v">${escapeHtml(_sfMoney(s.fee, cur))}</div>
+        <div class="sp-kpi-s">on ${escapeHtml(_sfMoney(s.gross, cur))} from ${s.count} payment${s.count === 1 ? '' : 's'} · ${_sfChangeLine(cmp)}</div>
       </div>
-    </div>` : '<p class="sf-note">No customer payments this year, only other balance activity (listed below).</p>';
+      <div class="sp-kpi">
+        <div class="sp-kpi-l">Effective rate</div>
+        <div class="sp-kpi-v">${effectiveRate(s).toFixed(2)}%</div>
+        <div class="sp-kpi-s">${_sfRateLine(cmp)}</div>
+      </div>
+      <div class="sp-kpi is-kept">
+        <div class="sp-kpi-l">You kept</div>
+        <div class="sp-kpi-v">${escapeHtml(_sfMoney(s.net, cur))}</div>
+        <div class="sp-kpi-s">after Stripe’s cut${entry.billing ? ` · plus ${escapeHtml(_sfMoney(entry.billing, cur))} in Stripe billing` : ''}</div>
+      </div>
+    </div>` : '<p class="sp-note">No customer payments this year, only other balance activity (listed below).</p>';
 
   return `
     <section class="sf-cur" aria-labelledby="${id}">
-      <div class="sf-cur-head">
-        <h4 class="sf-cur-title" id="${id}">${year} <span class="pill gold">${escapeHtml(cur)}</span></h4>
+      <div class="sp-year-head">
+        <h2 class="sp-year-title" id="${id}">${year}</h2>
+        <span class="sp-pill is-amber sp-cur-pill">${escapeHtml(cur)}</span>
+        <span class="sp-grow"></span>
         ${_SF_LEDGER_PILLS[status.state]}
       </div>
       ${strip}
@@ -387,33 +381,47 @@ function _sfCurrencySection(report, year, cur, ledger) {
     </section>`;
 }
 
+// Ledger state as coloured words in the all-years table.
+const _SF_LEDGER_WORDS = {
+  filed: '<span class="sp-state is-ok">✓ In ledger</span>',
+  stale: '<span class="sp-state is-warn">↻ Out of date</span>',
+  missing: '<span class="sp-state">○ Not filed</span>',
+  none: '<span class="sp-state">— Nothing to file</span>',
+};
+
 function _sfOverview(report, ledger) {
   const rows = [];
+  const bare = (minor, cur) => _stripeFmtMoney(_stripeMinorToMajor(minor, cur), '');
   for (const year of report.years) {
     for (const cur of Object.keys(report.byYear[year]).sort()) {
       const entry = report.byYear[year][cur];
       const s = entry.sales;
-      const cmp = _sfCompare(report, year, cur);
       const status = ledgerFilingStatus(entry, year, cur, ledger);
       rows.push(`<tr>
         <td><button type="button" class="sf-year-link" data-sf-year="${year}" aria-label="Show ${year} in detail">${year}</button></td>
-        <td><span class="pill gold">${escapeHtml(cur)}</span></td>
+        <td>${escapeHtml(cur)}</td>
         <td class="r">${s.count}</td>
-        <td class="r">${_stripeFmtMoney(_stripeMinorToMajor(s.gross, cur), '')}</td>
-        <td class="r sf-fee">${_stripeFmtMoney(_stripeMinorToMajor(s.fee, cur), '')}</td>
+        <td class="r">${bare(s.gross, cur)}</td>
+        <td class="r sf-fee">${bare(s.fee, cur)}</td>
         <td class="r">${s.count ? effectiveRate(s).toFixed(2) + '%' : '—'}</td>
-        <td class="r sf-dim">${cmp ? _sfChangeLine(cmp).replace(/ vs .*$/, '') : '—'}</td>
-        <td>${_SF_LEDGER_PILLS[status.state]}</td>
+        <td class="r">${_SF_LEDGER_WORDS[status.state]}</td>
       </tr>`);
     }
   }
   return `
-    <div class="tbl-wrap">
-      <table class="tbl sf-overview">
-        <thead><tr><th>Year</th><th>Currency</th><th class="r">Payments</th><th class="r">Sales</th><th class="r">Stripe fees</th><th class="r">Rate</th><th class="r">Fees vs year before</th><th>Ledger</th></tr></thead>
+    <div class="sp-table">
+      <table class="sf-overview">
+        <thead><tr><th>Year</th><th>Cur.</th><th class="r">Pmts</th><th class="r">Sales</th><th class="r">Fees</th><th class="r">Rate</th><th class="r">Ledger</th></tr></thead>
         <tbody>${rows.join('')}</tbody>
       </table>
-    </div>`;
+    </div>
+    <section class="sp-compare" aria-labelledby="sf-recon-h">
+      <div class="sp-compare-head">
+        <h2 class="sp-compare-title" id="sf-recon-h">Stripe vs your recorded sales</h2>
+        <button type="button" class="btn sp-secondary sp-sm" data-sf-compare aria-expanded="${_sfCompareOpen}">${_sfCompareOpen ? 'Hide comparison' : 'Compare with sales'}</button>
+      </div>
+      <div id="stripe-fees-reconcile-wrap"${_sfCompareOpen ? '' : ' style="display:none;"'}></div>
+    </section>`;
 }
 
 /**
@@ -425,7 +433,7 @@ function renderStripeFeesCards(report, year, ledger = []) {
   if (!years.length) return { cardsHtml: '', years };
   const picker = [...years.map(y => String(y)), 'all'].map(y => {
     const on = String(year) === y;
-    return `<button type="button" class="filter-segmented-pill${on ? ' active' : ''}" data-sf-year="${y}" aria-pressed="${on}">${y === 'all' ? 'All years' : y}</button>`;
+    return `<button type="button" class="sp-seg-btn${on ? ' active' : ''}" data-sf-year="${y}" aria-pressed="${on}">${y === 'all' ? 'All years' : y}</button>`;
   }).join('');
   const body = year === 'all'
     ? _sfOverview(report, ledger)
@@ -433,13 +441,17 @@ function renderStripeFeesCards(report, year, ledger = []) {
   const fetched = report.fetchedAt ? new Date(report.fetchedAt) : null;
   const cardsHtml = `
     <div class="sf-report">
-      <div class="sf-toolbar">
-        <div class="filter-segmented-control sf-years" role="group" aria-label="Show year">${picker}</div>
+      <div class="sp-toolbar">
+        <div class="sp-seg sf-years" role="group" aria-label="Show year">${picker}</div>
         ${fetched ? `<span class="sf-fresh" title="${escapeHtml(fetched.toLocaleString())}">From Stripe ${describeAge(report.fetchedAt)} · ${Number(report.txnCount || 0).toLocaleString()} transactions</span>` : ''}
       </div>
       ${body}
     </div>`;
   return { cardsHtml, years };
+}
+
+function _sfSavedKey() {
+  return String(TAX_CENTER.settings?.stripeKey || '').trim();
 }
 
 /** Paint the report (restoring the saved one if this visit hasn't fetched). */
@@ -453,21 +465,61 @@ function renderStripeFeesReport() {
   if (!_sfWired) {
     _sfWired = true;
     wrap.addEventListener('click', (e) => {
+      if (e.target.closest('[data-sf-compare]')) {
+        _sfCompareOpen = !_sfCompareOpen;
+        renderStripeFeesReport();
+        if (_sfCompareOpen) void reconcileStripeAgainstSales();
+        return;
+      }
       const btn = e.target.closest('[data-sf-year]');
       if (!btn) return;
       _sfYear = btn.dataset.sfYear === 'all' ? 'all' : Number(btn.dataset.sfYear);
       renderStripeFeesReport();
+      if (_sfYear === 'all' && _sfCompareOpen) void reconcileStripeAgainstSales();
       wrap.querySelector(`.sf-years [data-sf-year="${_sfYear}"]`)?.focus();
     });
   }
   const report = _sfReport;
+  // Before the first fetch: the key and a dashed prompt. After it, the key
+  // card steps aside (Change key brings it back).
+  const keycard = document.getElementById('stripe-fees-keycard');
+  const empty = document.getElementById('stripe-fees-empty');
+  if (keycard) keycard.hidden = !!report && !!_sfSavedKey() && !_sfKeyEditing;
+  if (empty) empty.hidden = !!report;
   if (!report) { wrap.style.display = 'none'; _sfSyncActions(); return; }
   if (_sfYear !== 'all' && !report.years.includes(_sfYear)) _sfYear = report.years[0] ?? 'all';
 
   const { cardsHtml } = renderStripeFeesCards(report, _sfYear, TAX_CENTER.businessExpenses || []);
-  wrap.innerHTML = cardsHtml || `<div class="empty-state"><div class="e-icon">💳</div>Stripe has no balance activity on this account yet.</div>`;
+  wrap.innerHTML = cardsHtml || `<div class="sp-empty sp-empty-short"><span>Stripe has no balance activity on this account yet.</span></div>`;
   wrap.style.display = '';
   _sfSyncActions();
+}
+
+/** "Change key": show the key field again over the report. */
+function stripeFeesEditKey() {
+  _sfKeyEditing = !_sfKeyEditing;
+  renderStripeFeesReport();
+  if (_sfKeyEditing) document.getElementById('stripe-fees-key')?.focus();
+}
+
+/** "Compare with sales" from a year: the all-years view with the comparison open. */
+function stripeFeesShowCompare() {
+  _sfYear = 'all';
+  _sfCompareOpen = true;
+  renderStripeFeesReport();
+  void reconcileStripeAgainstSales();
+  document.getElementById('sf-recon-h')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+
+/** Has every currency of the years in view been filed, and is it up to date? */
+function _sfScopeFiled() {
+  const report = _sfReport;
+  if (!report?.years?.length) return false;
+  const years = _sfYear === 'all' ? report.years : [_sfYear];
+  const ledger = TAX_CENTER.businessExpenses || [];
+  const states = years.flatMap(y => Object.keys(report.byYear[y] || {})
+    .map(cur => ledgerFilingStatus(report.byYear[y][cur], y, cur, ledger).state));
+  return states.length > 0 && states.every(st => st === 'filed' || st === 'none') && states.includes('filed');
 }
 
 /** The buttons under the report follow what it holds and which year is showing. */
@@ -482,13 +534,17 @@ function _sfSyncActions() {
     el.style.display = on ? '' : 'none';
     if (label) el.textContent = label;
   };
-  show('stripe-fees-insert-btn', yearRows.length > 0, `➕ File ${scope} in ledger`);
-  show('stripe-fees-reconcile-btn', ledgerRows.length > 0);
+  const filed = yearRows.length > 0 && _sfScopeFiled();
+  show('stripe-fees-insert-btn', yearRows.length > 0, filed ? '✓ Filed in ledger' : `File ${scope} in ledger`);
+  document.getElementById('stripe-fees-insert-btn')?.classList.toggle('is-done', filed);
+  show('stripe-fees-reconcile-btn', ledgerRows.length > 0 && _sfYear !== 'all');
   show('stripe-fees-download-btn', (window._stripeFeesAudit || []).length > 0,
-    `⬇ Download ${_sfYear === 'all' ? 'all' : _sfYear} transactions (CSV)`);
+    `Download ${_sfYear === 'all' ? 'all' : _sfYear} transactions (CSV)`);
+  const keyHidden = !!document.getElementById('stripe-fees-keycard')?.hidden;
+  show('stripe-fees-key-btn', hasReport && (keyHidden || _sfKeyEditing), _sfKeyEditing ? 'Hide key' : 'Change key');
   show('stripe-fees-clear-btn', hasReport || !!TAX_CENTER.settings?.stripeKey);
   const fetchBtn = document.getElementById('stripe-fees-btn');
-  if (fetchBtn && !fetchBtn.disabled) fetchBtn.textContent = hasReport ? 'Refresh from Stripe' : 'Fetch Stripe fees';
+  if (fetchBtn && !fetchBtn.disabled) fetchBtn.textContent = hasReport ? '↻ Refresh from Stripe' : '↻ Fetch Stripe fees';
 }
 
 async function fetchStripeFeesByYear() {
@@ -496,8 +552,8 @@ async function fetchStripeFeesByYear() {
   const statusEl = document.getElementById('stripe-fees-status');
   const btn = document.getElementById('stripe-fees-btn');
   const wrap = document.getElementById('stripe-fees-results-wrap');
-  const key = (keyEl.value || '').trim();
-  if (!key) { statusEl.textContent = 'Paste a Stripe restricted key first.'; keyEl.focus(); return; }
+  const key = (keyEl.value || '').trim() || _sfSavedKey();
+  if (!key) { statusEl.textContent = 'Paste a Stripe restricted key first.'; _sfKeyEditing = true; renderStripeFeesReport(); keyEl.focus(); return; }
   if (!/^(rk|sk)_/.test(key)) { statusEl.innerHTML = '<span class="sf-error">That doesn\'t look like a Stripe secret or restricted key. It should start with rk_ or sk_.</span>'; keyEl.focus(); return; }
   if (navigator.onLine === false) {
     statusEl.textContent = _sfReport
@@ -515,10 +571,11 @@ async function fetchStripeFeesByYear() {
   } catch (e) { console.warn('Stripe key persist failed:', e); }
 
   btn.disabled = true;
-  btn.textContent = 'Fetching…';
+  btn.innerHTML = '<span class="spinner"></span>Fetching…';
   statusEl.textContent = 'Asking Stripe for your balance transactions…';
   const hadReport = !!_sfReport;
   if (!hadReport) {
+    const em = document.getElementById('stripe-fees-empty'); if (em) em.hidden = true;
     wrap.innerHTML = '<div class="sf-loading" aria-hidden="true"><div class="skeleton-line"></div><div class="skeleton-line"></div><div class="skeleton-line"></div></div>';
     wrap.style.display = '';
   } else {
@@ -540,6 +597,7 @@ async function fetchStripeFeesByYear() {
     saveStripeFeesReport(_sfReport);
     if (_sfYear == null || (_sfYear !== 'all' && !_sfReport.years.includes(_sfYear))) _sfYear = _sfReport.years[0] ?? 'all';
     btn.disabled = false;
+    _sfKeyEditing = false;
     renderStripeFeesReport();
 
     statusEl.innerHTML = `<span class="sf-ok">✓ ${allTxns.length.toLocaleString()} transactions across ${_sfReport.years.length} year${_sfReport.years.length === 1 ? '' : 's'}. Your key is saved for next time.</span>
@@ -551,7 +609,7 @@ async function fetchStripeFeesByYear() {
       hint = '<span class="sf-hint">Your browser couldn\'t reach Stripe. Check your connection; if it keeps happening, run <code>scripts/stripe-fees-by-year.js</code> on a computer instead.</span>';
     }
     statusEl.innerHTML = `<span class="sf-error">Couldn't fetch from Stripe: ${escapeHtml(msg)}</span>${hint}${hadReport ? '<span class="sf-hint">Still showing the last report.</span>' : ''}`;
-    if (!hadReport) { wrap.innerHTML = ''; wrap.style.display = 'none'; }
+    if (!hadReport) { wrap.innerHTML = ''; wrap.style.display = 'none'; const em = document.getElementById('stripe-fees-empty'); if (em) em.hidden = false; }
   } finally {
     btn.disabled = false;
     wrap.classList.remove('is-refreshing');
@@ -849,7 +907,7 @@ async function reconcileStripeAgainstSales() {
   const rows = window._stripeFeesLedgerData || [];
   const wrap = document.getElementById('stripe-fees-reconcile-wrap');
   if (!rows.length) { showToast('Fetch the report from Stripe first.', 'warn'); return; }
-  if (wrap) { wrap.style.display = ''; wrap.innerHTML = '<p class="sf-note" role="status">Comparing Stripe with your recorded sales…</p>'; }
+  if (wrap) { wrap.style.display = ''; wrap.innerHTML = '<p class="sp-foot" role="status">Comparing Stripe with your recorded sales…</p>'; }
   const currentYear = new Date().getFullYear();
 
   // Stripe gross customer payments per year, converted to CAD. A currency
@@ -886,7 +944,7 @@ async function reconcileStripeAgainstSales() {
   }
 
   const years = [...new Set([...Object.keys(stripeByYear), ...Object.keys(salesByYear)].map(Number))].sort((a, b) => b - a);
-  if (!years.length) { if (wrap) wrap.innerHTML = '<p class="sf-note">Neither Stripe nor your sales history has anything to compare yet.</p>'; return; }
+  if (!years.length) { if (wrap) wrap.innerHTML = '<p class="sp-foot">Neither Stripe nor your sales history has anything to compare yet.</p>'; return; }
 
   // Not fmt(): bare figures under a CAD column heading, in the viewer's own number style.
   const fmtCad = (n) => n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -899,26 +957,21 @@ async function reconcileStripeAgainstSales() {
       <td>${y}</td>
       <td class="r">${fmtCad(stripe)}</td>
       <td class="r">${fmtCad(recorded)}</td>
-      <td class="r ${aligned ? 'sf-ok' : 'sf-warn'}">${diff >= 0 ? '+' : ''}${fmtCad(diff)}</td>
-      <td class="r">${aligned ? '<span class="pill green">✓ Matches</span>' : '<span class="pill amber">! Worth a look</span>'}</td>
+      <td class="r"><span class="sp-state ${aligned ? 'is-ok' : 'is-warn'}">${diff >= 0 ? '+' : ''}${fmtCad(diff)}</span></td>
+      <td class="r">${aligned ? '<span class="sp-state is-ok">✓ Matches</span>' : '<span class="sp-state is-warn">! Worth a look</span>'}</td>
     </tr>`;
   }).join('');
 
+  // The heading and the Compare / Hide button sit over this in the all-years view.
   if (wrap) wrap.innerHTML = `
-    <section class="sf-recon" aria-labelledby="sf-recon-h">
-      <div class="sf-cur-head">
-        <h4 class="sf-cur-title" id="sf-recon-h">Stripe vs your recorded sales</h4>
-        <button type="button" class="card-x" aria-label="Close the comparison" title="Press Compare with sales again to bring it back" onclick="this.closest('#stripe-fees-reconcile-wrap').style.display='none'">✕</button>
-      </div>
-      <div class="tbl-wrap">
-        <table class="tbl">
-          <thead><tr><th>Year</th><th class="r">Stripe collected (CAD)</th><th class="r">Recorded sales (CAD)</th><th class="r">Difference</th><th class="r">Status</th></tr></thead>
+      <div class="sp-table">
+        <table>
+          <thead><tr><th>Year</th><th class="r">Stripe (CAD)</th><th class="r">Recorded (CAD)</th><th class="r">Difference</th><th class="r">Status</th></tr></thead>
           <tbody>${bodyRows}</tbody>
         </table>
       </div>
-      <p class="sf-foot"><strong>Stripe collected</strong> is what customers paid through Stripe, converted to CAD at the year-end rate. <strong>Recorded sales</strong> is quantity × price from your book history, converted to CAD at each sale's own date's rate as in the Tax Centre. A gap isn't always a mistake: cash and PayPal sales, refunds, and Stripe payments not yet logged as sales all show up here. Treat it as a pointer, not an exact tie-out.</p>
-      ${unconverted.length ? `<p class="sf-foot sf-warn">Left out of Stripe collected because no exchange rate to CAD could be found yet: ${escapeHtml(unconverted.join(', '))}. Try again when you're online.</p>` : ''}
-    </section>`;
+      <p class="sp-foot">A gap isn’t always a mistake: cash and PayPal sales, refunds, and payments not yet logged all show up here. Treat it as a pointer, not an exact tie-out. (Stripe’s side is converted to CAD at the year-end rate; your sales at each sale’s own date, as in the Tax Centre.)</p>
+      ${unconverted.length ? `<p class="sp-foot sp-state is-warn">Left out of Stripe collected because no exchange rate to CAD could be found yet: ${escapeHtml(unconverted.join(', '))}. Try again when you're online.</p>` : ''}`;
 }
 
 async function clearStoredStripeKey() {
@@ -979,4 +1032,6 @@ export {
   reconcileStripeAgainstSales,
   clearStoredStripeKey,
   downloadStripeFeesAuditCSV,
+  stripeFeesEditKey,
+  stripeFeesShowCompare,
 };
