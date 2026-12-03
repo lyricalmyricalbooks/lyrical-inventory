@@ -1559,43 +1559,38 @@
   </div>
 
   <div id="recon-status" class="recon-status"></div>
-  <div id="recon-summary" class="recon-summary"></div>
   <div id="recon-toolbar" class="recon-toolbar" style="display:none;">
     <input type="search" id="recon-search" class="recon-search" placeholder="Find a payment: name, email, note or amount" aria-label="Find a payment" autocomplete="off" oninput="reconOnFilter()">
   </div>
-  <div id="recon-needs"><div class="empty-state"><div class="e-icon">💳</div>Press <strong>Sync from Stripe</strong> to pull your payments.</div></div>
+  <div id="recon-needs"><div class="sp-empty"><span class="sp-empty-card" aria-hidden="true"></span><span>Press <b>Sync from Stripe</b> to pull your payments and see which ones still need logging.</span></div></div>
   <div id="recon-matched"></div>
 
-  <!-- Settings sit under the list: the Stripe key, the automatic recording,
-       the card-reader codes and alerts. Folded on a phone once a key is saved
-       (see _reconInitFolds). -->
-  <details class="recon-fold" id="recon-settings">
-    <summary>Payment settings<span class="recon-fold-sub"> · Stripe key, short codes, alerts</span></summary>
-    <div class="recon-fold-body">
-      <div id="recon-keyrow" class="recon-keyrow">
+  <!-- Payment settings: one open card under the worklist: the Stripe key, the
+       automatic recording, the card-reader codes and alerts. -->
+  <section class="sp-settings" id="recon-settings" aria-labelledby="recon-settings-h">
+    <h2 class="sp-settings-h" id="recon-settings-h">Payment settings</h2>
+    <div class="sp-settings-card">
+      <div id="recon-keyrow" class="recon-keyrow sp-set-row">
         <input type="password" id="recon-key" placeholder="rk_live_… or sk_live_… (reused from Tax Centre / Invoices if already saved)" autocomplete="off">
       </div>
-      <label class="toggle-row" id="stripe-sale-auto-wrap">
+      <label class="sp-set-row sp-toggle-row" id="stripe-sale-auto-wrap">
+        <span class="sp-set-text"><span class="sp-set-title">Record card payments for a book automatically</span><span class="sp-set-note">When someone pays with a book’s QR code or payment link, the sale goes into your ledger and the stock comes off by itself — in the background, and whenever you press Sync. A payment in another currency is converted at that day’s exchange rate. For a tap on a card reader, type the book’s title or its short code (listed below) in the payment’s description in the Stripe app and it’s recorded the same way; without a title it waits here for you. If a recorded payment is refunded, you’ll be offered to reverse the sale.</span></span>
         <span class="switch"><input type="checkbox" id="stripe-sale-auto-cb" checked onchange="toggleStripeSaleAuto()"><span class="track"></span></span>
-        <span><span class="toggle-title">Record card payments for a book automatically</span><span class="field-note recon-note-block">When someone pays with a book’s QR code or payment link, the sale goes into your ledger and the stock comes off by itself — in the background, and whenever you press Sync. A payment in another currency is converted at that day’s exchange rate. For a tap on a card reader, type the book’s title or its short code (listed below) in the payment’s description in the Stripe app and it’s recorded the same way; without a title it waits here for you. If a recorded payment is refunded, you’ll be offered to reverse the sale.</span></span>
       </label>
-      <!-- Always open: a folded list read as a plain heading and hid the codes. -->
-      <section class="sale-codes-box" aria-labelledby="sale-codes-title">
-        <div class="sale-codes-head">
-          <span class="toggle-title" id="sale-codes-title">Short codes for the card reader</span>
-          <span class="field-note">In the payment’s description, type the code or just part of the title — spelling slips and missing spaces are fine. For The Hound of Heaven, <strong>hou</strong>, <strong>hound</strong>, <strong>houn</strong>, <strong>thehound</strong> and <strong>hond</strong> all work. Put a number before or after for more copies (<strong>2 hound</strong>, <strong>hound x2</strong>), and separate books with a comma or + (<strong>2 hound, fan</strong>). A sale is only recorded when the books add up to what was paid, so a mistyped description never records the wrong sale — it waits here for you instead.</span>
-        </div>
+      <section class="sp-set-row sale-codes-box" aria-labelledby="sale-codes-title">
+        <span class="sp-set-title" id="sale-codes-title">Short codes for the card reader</span>
+        <span class="sp-set-note">In the payment’s description, type the code or just part of the title — spelling slips and missing spaces are fine. Put a number before or after for more copies (<b>2 hound</b>, <b>hound x2</b>), and separate books with a comma or + (<b>2 hound, fan</b>). A sale is only recorded when the books add up to what was paid, so a mistyped description never records the wrong sale — it waits here for you instead.</span>
         <ul class="sale-codes-list" id="stripe-sale-codes"><li class="sale-codes-empty">Your books’ codes appear here once your catalogue has loaded.</li></ul>
       </section>
-      <label class="toggle-row" id="stripe-paid-notify-wrap">
+      <label class="sp-set-row sp-toggle-row" id="stripe-paid-notify-wrap">
+        <span class="sp-set-text"><span class="sp-set-title">Notify me on this device when an invoice is paid or an author pays me</span><span class="sp-set-note" id="stripe-paid-notify-note" data-device-notify-note="payments"></span></span>
         <span class="switch"><input type="checkbox" id="stripe-paid-notify-cb" data-device-notify="payments" onchange="toggleStripePaidNotify()"><span class="track"></span></span>
-        <span><span class="toggle-title">Notify me on this device when an invoice is paid or an author pays me</span><span class="field-note recon-note-block" id="stripe-paid-notify-note" data-device-notify-note="payments"></span></span>
       </label>
     </div>
-  </details>
+  </section>
 
-  <!-- Accepted Payment Methods: folded like the settings above; open on a wide screen. -->
-  <div class="divider recon-divider"></div>
+  <!-- Accepted payment methods: not part of the Stripe mockup, kept as a quiet
+       fold under the settings card. -->
   <details class="recon-fold" id="pm-settings">
     <summary>Accepted payment methods</summary>
     <div id="payment-methods-config-container" class="recon-fold-body">
@@ -1640,46 +1635,32 @@
   </div> <!-- /#stripe-sec-payments -->
 
   <div id="stripe-sec-fees" class="stripe-section settings-section" role="tabpanel" aria-labelledby="btn-stripetab-fees" style="display:none;">
-    <div class="card tc-integrations-card" id="tc-stripe-card">
-      <div class="tc-integrations-list">
-        <div class="tc-integration-section" id="tc-integration-card-stripe">
-          <div class="oc-collapse-head" role="button" tabindex="0" aria-expanded="true" aria-controls="tc-integration-body-stripe" onclick="toggleIntegrationSection('stripe')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleIntegrationSection('stripe');}">
-            <div class="tc-service-header-left">
-              <div class="tc-service-badge badge-stripe" aria-hidden="true">💳</div>
-              <div class="tc-service-meta">
-                <strong class="tc-service-title">Stripe Processing Fees</strong>
-                <div class="tc-service-desc">What Stripe took from your sales each year, month by month, and whether your ledger has it.</div>
-              </div>
-            </div>
-            <div class="tc-service-header-right">
-              <span class="tc-service-status is-idle" id="tc-service-status-stripe">Not connected</span>
-              <span class="oc-collapse-chevron" id="tc-integration-chevron-stripe" aria-hidden="true">▾</span>
-            </div>
-          </div>
-          <div class="oc-collapse-body" id="tc-integration-body-stripe">
-            <div class="tc-form-grid">
-              <div class="tc-form-group">
-                <label class="tc-form-label" for="stripe-fees-key">Restricted Stripe API Key</label>
-                <input type="password" id="stripe-fees-key" class="tc-form-input" placeholder="rk_live_… or sk_live_…" autocomplete="off">
-                <div class="tc-form-hint">A read-only restricted key is enough. <a href="https://dashboard.stripe.com/apikeys/create" target="_blank" rel="noopener">Create one in Stripe →</a></div>
-              </div>
-            </div>
-            <div class="tc-form-actions-row">
-              <button class="btn gold" onclick="fetchStripeFeesByYear()" id="stripe-fees-btn">Fetch Stripe fees</button>
-            </div>
-            <div id="stripe-fees-status" class="tc-status-msg" role="status" aria-live="polite"></div>
-            <div id="stripe-fees-results-wrap" style="display:none;"></div>
-            <div id="stripe-fees-reconcile-wrap" style="display:none;"></div>
-            <div class="tc-form-actions-row">
-              <div class="tc-form-actions-buttons">
-                <button class="btn gold outline" id="stripe-fees-insert-btn" onclick="insertStripeFeesIntoLedger()" style="display:none;"><span class="lead-emoji" aria-hidden="true">➕ </span>File in ledger</button>
-                <button class="btn tag" id="stripe-fees-reconcile-btn" onclick="reconcileStripeAgainstSales()" style="display:none;"><span class="lead-emoji" aria-hidden="true">⚖ </span>Compare with sales</button>
-                <button class="btn tag" id="stripe-fees-download-btn" onclick="downloadStripeFeesAuditCSV()" style="display:none;">⬇ Download transactions (CSV)</button>
-                <button class="btn tag" id="stripe-fees-clear-btn" onclick="clearStoredStripeKey()" style="display:none;">Forget key</button>
-              </div>
-            </div>
-          </div>
+    <div class="sp-fees" id="tc-stripe-card">
+      <div class="sec-head sp-head">
+        <div class="sec-head-titles">
+          <div class="sec-kicker"><span class="sec-kicker-dot"></span>Stripe</div>
+          <div class="section-hed sec-head-title">Stripe fees by year</div>
+          <p class="section-subcopy">What Stripe took from each year’s sales, by currency — ready to file as a business expense.</p>
         </div>
+        <div class="sec-head-badges">
+          <button class="btn sp-sync" onclick="fetchStripeFeesByYear()" id="stripe-fees-btn">↻ Fetch Stripe fees</button>
+        </div>
+      </div>
+      <div id="stripe-fees-status" class="sp-status" role="status" aria-live="polite"></div>
+      <div class="sp-keycard" id="stripe-fees-keycard">
+        <label class="sp-set-title" for="stripe-fees-key">Stripe restricted key</label>
+        <input type="password" id="stripe-fees-key" placeholder="rk_live_… or sk_live_…" autocomplete="off">
+        <span class="sp-set-note">A read-only restricted key is enough. <a href="https://dashboard.stripe.com/apikeys/create" target="_blank" rel="noopener">Create one in Stripe →</a></span>
+      </div>
+      <div class="sp-empty sp-empty-short" id="stripe-fees-empty"><span>Press <b>Fetch Stripe fees</b> to see what Stripe has taken, year by year.</span></div>
+      <div id="stripe-fees-results-wrap" style="display:none;"></div>
+      <div class="sp-actions" id="stripe-fees-actions">
+        <button class="btn sp-primary" id="stripe-fees-insert-btn" onclick="insertStripeFeesIntoLedger()" style="display:none;">File in ledger</button>
+        <button class="btn sp-secondary" id="stripe-fees-reconcile-btn" onclick="stripeFeesShowCompare()" style="display:none;">Compare with sales</button>
+        <span class="sp-actions-gap"></span>
+        <button class="btn sp-quiet" id="stripe-fees-download-btn" onclick="downloadStripeFeesAuditCSV()" style="display:none;">Download transactions (CSV)</button>
+        <button class="btn sp-quiet" id="stripe-fees-key-btn" onclick="stripeFeesEditKey()" style="display:none;">Change key</button>
+        <button class="btn sp-quiet" id="stripe-fees-clear-btn" onclick="clearStoredStripeKey()" style="display:none;">Forget key</button>
       </div>
     </div>
   </div> <!-- /#stripe-sec-fees -->
