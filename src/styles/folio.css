@@ -681,7 +681,7 @@ input[type=checkbox],input[type=radio],input[type=range]{accent-color:var(--foli
    chart, all-years table and the cross-check with recorded sales). One column
    about 640px wide on a desktop, full width on a phone. Tokens only, so night
    mode follows. Classes start sp-; the old recon-* row styles are gone. */
-#tab-reconcile .recon-layout,#tab-reconcile .sp-fees{max-width:680px;display:flex;flex-direction:column;gap:22px;}
+#tab-reconcile .recon-layout,#tab-reconcile .sp-fees{max-width:none;display:flex;flex-direction:column;gap:22px;}
 #tab-reconcile .recon-layout>*,#tab-reconcile .sp-fees>*{margin:0;}
 #tab-reconcile .sp-fees [hidden]{display:none !important;}
 #tab-reconcile .sp-fees>.sp-head{order:-1;}
