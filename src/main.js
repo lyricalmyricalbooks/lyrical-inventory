@@ -29,6 +29,7 @@ import { TEST_PROFILE_FLAG, SAMPLE_BOOK_ID, clearTestStorage, isSampleDataSeeded
 import { installGasAuth } from './lib/gas-auth.js';
 installGasAuth(() => (typeof window._fbGetIdToken === 'function' ? window._fbGetIdToken() : ''));
 import { registerSW } from 'virtual:pwa-register';
+import { startUpdateChecks } from './lib/update-check.js';
 import { calcArtistEarnings, heldSaleShare, tierEffectiveCap } from './lib/earnings.js';
 import { planArtistSettlement, applyArtistSettlement, planSettlementForPayment, expensesInSettleUp, pricedExpensesTag, pricedExpensesFromTag } from './lib/artist-settlement.js';
 import { restoreRecords } from './lib/storage-mode.js';
@@ -1306,6 +1307,10 @@ document.addEventListener('firebase-ready', _flushClientErrors);
 window.addEventListener('online', _flushClientErrors);
 
 let updateSWFunc = null;
+// When "Later" was last pressed on the new-version prompt, and how long until
+// the same waiting version is offered again.
+let _updateDismissedAt = 0;
+const UPDATE_REOFFER_MS = 6 * 60 * 60 * 1000;
 
 // Runs one screen-drawing step so that, if it throws, the user hears about it
 // once and the steps after it still run (see lib/screen-guard.js).
@@ -1384,7 +1389,21 @@ const _updateSW = registerSW({
   },
   onOfflineReady() {
     showToast('✓ App is ready to work offline', 'ok');
-  }
+  },
+  // An app left open for days still hears about new versions: look hourly and
+  // when it comes back to the screen (lib/update-check.js). Never reloads.
+  onRegisteredSW(_url, registration) {
+    startUpdateChecks(registration, {
+      // A new version set aside with "Later" is offered again after a while,
+      // so a device doesn't stay on the old one for good.
+      onStillWaiting(now) {
+        const prompt = document.getElementById('pwa-update-prompt');
+        if (!prompt || !updateSWFunc || prompt.classList.contains('is-visible')) return;
+        if (now - _updateDismissedAt < UPDATE_REOFFER_MS) return;
+        prompt.classList.add('is-visible');
+      },
+    });
+  },
 });
 
 window.triggerPwaUpdate = function () {
@@ -1395,6 +1414,7 @@ window.triggerPwaUpdate = function () {
 
 window.dismissPwaUpdate = function (event) {
   if (event) event.stopPropagation();
+  _updateDismissedAt = Date.now();
   hideUpdatePrompt();
 };
 
