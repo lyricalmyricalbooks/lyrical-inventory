@@ -143,7 +143,9 @@ export default defineConfig({
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
             handler: 'StaleWhileRevalidate',
-            options: { cacheName: 'google-fonts-stylesheets' }
+            // Capped like the font files below, so years of font updates
+            // can't pile up on the device.
+            options: { cacheName: 'google-fonts-stylesheets', expiration: { maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 * 365 } }
           },
           {
             urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
