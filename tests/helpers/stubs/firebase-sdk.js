@@ -26,7 +26,8 @@ const emptySnap = () => ({
 export const initializeApp = () => handle('app');
 
 // firebase-auth
-export const getAuth = () => handle('auth');
+// One shared object, so a suite can sign someone in by setting currentUser.
+export const getAuth = () => (globalThis.__firebaseStub.auth ||= { __stub: 'auth', currentUser: null });
 export class GoogleAuthProvider { addScope() {} setCustomParameters() {} }
 export const signInWithPopup = async () => ({ user: null });
 export const reauthenticateWithPopup = async () => ({ user: null });
@@ -77,7 +78,7 @@ export const getDocFromServer = fsHook('getDocFromServer', async () => emptySnap
 export const getDocsFromServer = async () => emptySnap();
 export const getDocFromCache = async () => emptySnap();
 export const getDocsFromCache = async () => emptySnap();
-export const deleteDoc = async () => {};
+export const deleteDoc = fsHook('deleteDoc', async () => {});
 export const onSnapshot = fsHook('onSnapshot', () => noop);
 export const writeBatch = fsHook('writeBatch', () => ({ set: noop, update: noop, delete: noop, commit: async () => {} }));
 // Without a store-specific transaction, a transaction reads through the hooked

@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
-// Each part of a book (its sales history above all) is saved as one cloud
-// record with a hard size cap. Past it, every save for that book is refused,
+// Each part of a book (its sales history above all) goes up in one cloud save
+// with a hard size cap (a part past one document is stored in pieces, see
+// stored-chunks.test.js). Past the cap every save for that book is refused,
 // so the owner is warned at 70% and told plainly once it's over.
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { loadApp, makeBook } from './helpers/load-app.js';
 import {
   FIRESTORE_PART_LIMIT, RTDB_STRING_LIMIT, bookSizeMessage, bookSizeReport, partSizes,
+  settingSizeMessage, settingSizeReport,
 } from '../src/lib/book-size.js';
 
 // A website order with its shipping details, about 600 bytes stored.
@@ -31,7 +33,7 @@ describe('bookSizeReport', () => {
     expect(Object.keys(sizes)).toContain('metadata');
   });
 
-  it('warns at 70% of a Firestore record and flags a book past the cap', () => {
+  it('warns at 70% of the Firestore save cap and flags a book past the cap', () => {
     const rowBytes = partSizes({ hist: [webRow(1)] }).hist;
     const rowsFor = (share) => Math.ceil((FIRESTORE_PART_LIMIT * share) / rowBytes);
     expect(bookSizeReport({ hist: historyOf(rowsFor(0.6)) }).level).toBe('ok');
@@ -49,9 +51,9 @@ describe('bookSizeReport', () => {
   it('tells the owner which record, how full, and that their changes are safe', () => {
     expect(bookSizeMessage({ level: 'ok' }, 'Harbour Lights')).toBe('');
     expect(bookSizeMessage({ level: 'warn', part: 'hist', share: 0.734 }, 'Harbour Lights'))
-      .toBe('⚠ The sales history for Harbour Lights is 73% of what one cloud record holds. Older years need archiving before it fills.');
+      .toBe('⚠ The sales history for Harbour Lights is 73% of the most the cloud can save for one book. Older years need archiving before it fills.');
     expect(bookSizeMessage({ level: 'over', part: 'hist', share: 1.1 }, 'Harbour Lights'))
-      .toMatch(/too big for one cloud record, so it can't save\. Your changes are kept on this device/);
+      .toMatch(/too big for the cloud to take, so it can't save\. Your changes are kept on this device/);
   });
 });
 
@@ -78,5 +80,20 @@ describe('saving a nearly full book', () => {
     await app.main.saveState('harbour');
     expect(toast.textContent).toBe('');
     expect(app.cloud.lastSave('harbour').state.stock).toBe(8);
+  });
+});
+
+describe('a shared record such as the Tax Centre', () => {
+  const expenses = (n) => JSON.stringify({ businessExpenses: Array.from({ length: n }, (_, i) => ({ id: i, vendor: 'Staples', note: 'x'.repeat(400) })) });
+
+  it('says nothing while it is small, warns at 70% of one record and says when it is over', () => {
+    expect(settingSizeReport(expenses(10)).level).toBe('ok');
+    const warn = settingSizeReport(expenses(1900));
+    expect(warn.level).toBe('warn');
+    expect(settingSizeMessage(warn, 'taxCenter')).toMatch(/^⚠ Your Tax Centre is \d+% of what one cloud record holds/);
+    const over = settingSizeReport(expenses(2600));
+    expect(over.level).toBe('over');
+    expect(settingSizeMessage(over, 'taxCenter')).toMatch(/too big for one cloud record, so it can't save/);
+    expect(settingSizeMessage({ level: 'ok' }, 'taxCenter')).toBe('');
   });
 });

@@ -66,11 +66,26 @@ service cloud.firestore {
       allow read: if isPublisher() || isBookAuthor(bookId);
       allow write: if isPublisher();
 
+      // A part too big for one document is kept in pieces: the part's own
+      // document holds `chunks: N` and the text is in `<part>@1`…`<part>@N`
+      // (src/lib/stored-chunks.js). Pieces follow the same rule as their part.
+      //
+      // Every write from an app that knows about pieces names `chunks` (0 when
+      // the part fits). An older copy of the app doesn't, and if it wrote over
+      // a part kept in pieces it would replace the whole history with whatever
+      // it could read, so that one write is refused (an update over a part
+      // with chunks > 0 that doesn't name chunks). Its change stays queued on
+      // its device until it updates.
+      function canWritePart(bookId, part) {
+        return isPublisher()
+          || (isBookAuthor(bookId)
+              && part.matches('^(stores|ledger|hist|metadata)(@[0-9]+)?$'));
+      }
       match /data/{part} {
         allow read: if isPublisher() || isBookAuthor(bookId);
-        allow write: if isPublisher()
-          || (isBookAuthor(bookId)
-              && (part == 'stores' || part == 'ledger' || part == 'hist' || part == 'metadata'));
+        allow create, delete: if canWritePart(bookId, part);
+        allow update: if canWritePart(bookId, part)
+          && (resource.data.get('chunks', 0) == 0 || 'chunks' in request.resource.data);
       }
     }
 
@@ -113,7 +128,9 @@ service cloud.firestore {
     }
 
     // System backup snapshots — one doc per backup (keeps the settings manifest
-    // small and avoids the 1 MiB per-document limit). Publisher only.
+    // small and avoids the 1 MiB per-document limit). A backup too big for one
+    // document is kept in pieces under `<id>@1`, `<id>@2`… in this same
+    // collection (src/lib/stored-chunks.js). Publisher only.
     match /backups/{id} {
       allow read, write: if isPublisher();
     }
