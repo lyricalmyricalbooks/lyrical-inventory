@@ -18,6 +18,7 @@
 // Cycles with main.js, taxcentre.js and shipping.js. Safe for the reason
 // asserted in tests/features-boundary.test.js: nothing here runs at
 // module-evaluation time, so no import is read before it is initialised.
+import { startBankWatch } from '../lib/bank-watch.js';
 import {
   $,
   TAX_CENTER,
@@ -8078,6 +8079,9 @@ function startReceiptEmailSweep() {
   _receiptSweepStarted = true;
   updateEmailInboxBadge(); // paint the persisted pending count before the first tick
   startWatch(() => { sweepReceiptEmails(); }, { intervalMs: RECEIPT_SWEEP_INTERVAL_MS });
+  // The bank link runs through the same Sheet script: ask, twice a day,
+  // whether a linked bank wants the publisher to log in again.
+  startBankWatch(receiptFinderDependencies());
 }
 
 // ── EXPENSE FORM & LEDGER ───────────────────────────────────────────────

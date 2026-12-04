@@ -1258,7 +1258,7 @@ const WEB_LINK_PARTS = ['hist', 'ledger', 'metadata'];
 // transaction; they come back in `blocked` and nothing is published for them.
 window._fbPublishWebsiteLink = async ({ bookIds = [], marks = [], shipments = [], testShipments = [], heldOrders = [], build = '', device = '' } = {}) => {
   if (!auth.currentUser || !window.IS_PUBLISHER) throw new Error('Publisher access required');
-  const empty = { feeds: 0, accepted: [], refused: [], sent: [], current: [], blocked: [], unavailable: [] };
+  const empty = { feeds: 0, accepted: [], refused: [], sent: [], current: [], blocked: [], unavailable: [], unreadable: [] };
   if (!window._useFirestoreGlobal()) return { ok: false, reason: 'old-storage', ...empty };
   const orderIds = [...new Set([
     ...marks.map(m => m && m.orderId),
@@ -1295,6 +1295,7 @@ window._fbPublishWebsiteLink = async ({ bookIds = [], marks = [], shipments = []
     };
     const partSnaps = await Promise.all(readable.flatMap(id => WEB_LINK_PARTS.map(p => readPart(id, p))));
     const books = {};
+    const unreadable = [];
     readable.forEach((id, i) => {
       const snaps = partSnaps.slice(i * WEB_LINK_PARTS.length, (i + 1) * WEB_LINK_PARTS.length);
       // No documents at all: this book's data still lives in the old storage
@@ -1308,7 +1309,7 @@ window._fbPublishWebsiteLink = async ({ bookIds = [], marks = [], shipments = []
         const value = safeParse(s.text);
         if (value == null) ok = false; else parts[p] = value;
       });
-      if (ok) books[id] = parts;
+      if (ok) books[id] = parts; else unreadable.push(id);
     });
     const catalog = catalogSnap.exists() ? (safeParse((catalogSnap.data() || {}).data) || {}) : {};
 
@@ -1329,6 +1330,9 @@ window._fbPublishWebsiteLink = async ({ bookIds = [], marks = [], shipments = []
       current: plan.current,
       blocked,
       unavailable: readable.filter(id => !books[id]),
+      // Of those, the books whose saved copy is there but couldn't be read
+      // (not merely not moved to this storage yet): their stock isn't sent.
+      unreadable,
     };
   });
 };

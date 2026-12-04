@@ -1,4 +1,4 @@
-/* Lyricalmyrical Inventory — Unified Backend (v62)
+/* Lyricalmyrical Inventory — Unified Backend (v63)
  * Features:
  *  1. Gmail scanner for Big Cartel order emails, including customer-paid shipping
  *  2. Sheets sync with:
@@ -327,6 +327,12 @@
  *      the kind of charge (transfer, card payment, food and drink...) and how
  *      it was paid, so the app can set transfers aside by itself. Bump flags
  *      v61-and-older as outdated.
+ *  61. v63: the 'plaid' status says, per bank, whether the bank wants the
+ *      publisher to log in again and when its consent runs out (Plaid's
+ *      /item/get: item.error.error_code, item.consent_expiration_time), and
+ *      'linkToken' with an itemId opens Plaid's update mode for that bank,
+ *      so the app can offer "Reconnect" instead of a raw error. New
+ *      capability flag plaidReconnect. Bump flags v62-and-older as outdated.
  */
 
 const HEADERS = [
@@ -390,9 +396,9 @@ function doGet(e) {
   const receiptModel = receiptProps.getProperty('GEMINI_MODEL') || 'gemini-3.8-flash';
   const receiptModelValid = /^[a-zA-Z0-9.-]+$/.test(receiptModel);
   return jsonOut_({
-    service: 'lyrical-sheets-webhook-v62',
-    scriptVersion: 'v62',
-    capabilities: { reset: true, voidDeletes: true, providerEmail: true, invoiceColumn: true, getBookData: true, captureThread: true, openCallIntake: true, bounceDetection: true, senderAlias: true, mailQuota: true, ocSchedule: true, batchSync: true, bigCartelShipping: true, proxyBigCartel: true, batchEmailContent: true, cheapReceiptList: true, proxyCanadaPost: true, proxyChitChats: true, proxyZonos: true, canadaPostTracking: true, canadaPostOAuth: true, canadaPostRefund: true, graphicalEmails: true, authorPaymentEmails: true, dateOrderedRows: true, receiptExtraction: true, receiptSelfTest: true, receiptDailySweep: true, receiptHourlySweep: true, receiptLinkFetch: true, plaidBank: true, receiptBackupAi: true, pruneOrphans: true, expenseRows: true, pruneDuplicates: true, renameBook: true, deferSummary: true },
+    service: 'lyrical-sheets-webhook-v63',
+    scriptVersion: 'v63',
+    capabilities: { reset: true, voidDeletes: true, providerEmail: true, invoiceColumn: true, getBookData: true, captureThread: true, openCallIntake: true, bounceDetection: true, senderAlias: true, mailQuota: true, ocSchedule: true, batchSync: true, bigCartelShipping: true, proxyBigCartel: true, batchEmailContent: true, cheapReceiptList: true, proxyCanadaPost: true, proxyChitChats: true, proxyZonos: true, canadaPostTracking: true, canadaPostOAuth: true, canadaPostRefund: true, graphicalEmails: true, authorPaymentEmails: true, dateOrderedRows: true, receiptExtraction: true, receiptSelfTest: true, receiptDailySweep: true, receiptHourlySweep: true, receiptLinkFetch: true, plaidBank: true, plaidReconnect: true, receiptBackupAi: true, pruneOrphans: true, expenseRows: true, pruneDuplicates: true, renameBook: true, deferSummary: true },
     receiptAi: {
       geminiApiKey: !!receiptProps.getProperty('GEMINI_API_KEY'),
       model: receiptModelValid,
@@ -3964,6 +3970,21 @@ function plaidPublicItems_(items) {
   return items.map(function (item) { return { itemId: item.itemId, institution: item.institution || '', added: item.added || '' }; });
 }
 
+/**
+ * A bank's public record plus whether it needs the publisher, from the item
+ * /item/get returns: item.error.error_code and item.consent_expiration_time.
+ */
+function plaidItemHealth_(pub, item) {
+  var error = item.error || null;
+  var code = error ? String(error.error_code || '') : '';
+  var out = {};
+  for (var k in pub) out[k] = pub[k];
+  out.needsLogin = code === 'ITEM_LOGIN_REQUIRED' || code === 'PENDING_EXPIRATION' || code === 'PENDING_DISCONNECT';
+  out.problem = code && !out.needsLogin ? code : '';
+  out.consentExpires = item.consent_expiration_time ? String(item.consent_expiration_time) : '';
+  return out;
+}
+
 function plaidAction_(input) {
   try {
     var props = PropertiesService.getScriptProperties();
@@ -3971,14 +3992,36 @@ function plaidAction_(input) {
     var op = String((input && input.op) || 'status');
     var items = plaidItems_(props);
     if (op === 'status') {
-      return jsonOut_({ ok: true, configured: !!(config.clientId && config.secret), env: config.env, items: plaidPublicItems_(items) });
+      var configured = !!(config.clientId && config.secret);
+      var publicItems = plaidPublicItems_(items);
+      // Each bank's own health, so the app can say "log in again" before the
+      // charges stop arriving. A bank that can't be asked is left as it was.
+      if (configured) {
+        publicItems = publicItems.map(function (pub, i) {
+          try { return plaidItemHealth_(pub, plaidCall_(config, '/item/get', { access_token: items[i].token }).item || {}); }
+          catch (_) { return pub; }
+        });
+      }
+      return jsonOut_({ ok: true, configured: configured, env: config.env, items: publicItems });
     }
     if (op === 'linkToken') {
-      var token = plaidCall_(config, '/link/token/create', {
+      var request = {
         client_name: 'Lyrical Inventory', language: 'en', country_codes: ['CA', 'US'],
-        user: { client_user_id: 'publisher' }, products: ['transactions'],
-        transactions: { days_requested: 730 }
-      });
+        user: { client_user_id: 'publisher' }
+      };
+      if (input.itemId) {
+        // Update mode: the bank wants the publisher to log in again (or renew
+        // consent) for a bank already linked. Plaid takes the bank's access
+        // token and no products, and the access token stays the same, so
+        // there is nothing to exchange afterwards.
+        var linked = items.filter(function (x) { return x.itemId === input.itemId; })[0];
+        if (!linked) throw new Error('That bank is not connected any more');
+        request.access_token = linked.token;
+      } else {
+        request.products = ['transactions'];
+        request.transactions = { days_requested: 730 };
+      }
+      var token = plaidCall_(config, '/link/token/create', request);
       return jsonOut_({ ok: true, linkToken: token.link_token });
     }
     if (op === 'exchange') {

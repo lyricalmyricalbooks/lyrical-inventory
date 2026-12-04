@@ -31,6 +31,7 @@ import { deriveOnHand } from '../lib/inventory.js';
 import { confirmDialog } from '../lib/modal.js';
 import { countWebsiteOrdersNotSent, openOnWebsiteHtml, websiteAdmin } from '../lib/app-switch.js';
 import { isTestProfileActive } from '../lib/test-profile.js';
+import { noteIntegrationFailure, noteIntegrationSuccess } from '../lib/integration-watch.js';
 import {
   bookPrefill,
   buildAppTodo,
@@ -656,6 +657,9 @@ async function doPublish({ marks = [], books = [], testShipments = [] } = {}) {
       ? 'The website link isn’t allowed to save yet. Publish the new database rules (see the setup steps).'
       : 'Couldn’t reach the website link just now. It tries again after your next change.';
     _publishLasting = !!denied;
+    // A refusal won't fix itself, so it speaks at once (as a refused key does);
+    // anything else waits for a few failures in a row before it says so.
+    noteIntegrationFailure('website-link', denied ? { status: 403, message: e.message } : e, { online: online() });
     renderWebsiteLinkCard();
     return null;
   }
@@ -666,8 +670,20 @@ async function doPublish({ marks = [], books = [], testShipments = [] } = {}) {
     renderWebsiteLinkCard();
     return res;
   }
-  _publishError = '';
-  _publishLasting = false;
+  noteIntegrationSuccess('website-link');
+  // A book whose saved copy couldn't be read was left out of the feed, so the
+  // website keeps showing its old stock number until that's sorted. Said on
+  // the card and in the To-do list rather than left in the console.
+  const missing = (res.unreadable || []).filter(id => BOOKS[id]);
+  if (missing.length) {
+    const names = missing.map(bookTitle).join(', ');
+    _publishError = `The website still shows the old stock number for ${names}, because the app couldn’t read ${missing.length === 1 ? 'that book’s' : 'those books’'} saved copy in the cloud. It tries again after your next change.`;
+    _publishLasting = true;
+    missing.forEach(id => _publishBooks.add(id));
+  } else {
+    _publishError = '';
+    _publishLasting = false;
+  }
   const sent = sentMap();
   [...(res.sent || []), ...(res.current || [])].forEach(s => { sent[s.orderId] = s.hash; });
   writeJson(SENT_KEY, sent);

@@ -14,6 +14,8 @@ import { escapeHtml as esc } from '../lib/html.js';
 import { parseStatement, mergeLines, bankSourceName, shopWords, BANK_LOCAL_KEY } from '../lib/bank-match.js';
 import { sortCharges, chargesToFile, addBankRule, changeBankRule, cleanBankRules, answerOf, recipientLabel, etransferRecipient, mergeBankData, groupReview, receiptsForFiled, HAND_ANSWERS } from '../lib/bank-sort.js';
 import { plaidCall, syncBank, openPlaidLink } from '../lib/bank-link-client.js';
+import { banksNeedingYou, bankNeedText, bankWantsLogin, bankHealthAlert } from '../lib/bank-health.js';
+import { dismissAppAlert, pushAppAlert } from '../lib/app-alert.js';
 import { repeatSeries, subscriptionFromSeries, cadenceWord, periodName } from '../lib/bank-recurring.js';
 import { spotlight, findByData, trailHtml } from './money-links.js';
 import '../styles/bank-check.css';
@@ -96,7 +98,19 @@ async function idToken() { return deps.user()?.getIdToken?.(); }
 async function loadPlaid() {
   const endpoint = deps.service?.();
   if (!endpoint) { plaid = null; return; }
-  try { plaid = await plaidCall({ endpoint, idToken: await idToken(), op: 'status' }); } catch { plaid = null; }
+  try { plaid = await plaidCall({ endpoint, idToken: await idToken(), op: 'status' }); } catch { plaid = null; return; }
+  // The app-wide card says the same as this page, so fixing a bank here
+  // clears it, and a bank found wanting here is said everywhere.
+  if (plaid?.configured) {
+    const card = bankHealthAlert(banksNeedingYou(plaid.items));
+    if (card) pushAppAlert(card); else dismissAppAlert('bank-health');
+  }
+}
+
+/** Marks a bank as wanting its login again, from a failed "Get new charges". */
+function markNeedsLogin(itemId) {
+  if (!plaid?.items) return;
+  plaid = { ...plaid, items: plaid.items.map(item => (item.itemId === itemId ? { ...item, needsLogin: true } : item)) };
 }
 
 async function mountBankCheck(element, dependencies) {
@@ -169,6 +183,9 @@ function render() {
   const counts = { review: result.review.length + result.confirm.length, done: result.done.length, aside: result.aside.length };
   const total = counts.review + counts.done + counts.aside;
   const sortedCount = counts.done + counts.aside;
+  // A bank that wants its login again opens its section, so the fix is on
+  // screen when the app-wide card brings the publisher here.
+  const wanting = plaid?.configured ? banksNeedingYou(banks) : [];
   const pct = total ? Math.round((sortedCount / total) * 100) : 100;
   host.innerHTML = `
     <div class="bank-check">
@@ -194,8 +211,8 @@ function render() {
       </div>
       ${pile === 'review' ? renderReview(result) : pile === 'done' ? renderDone(result) : renderAside(result)}
       ${renderRules()}
-      <details class="finder-failures bank-list bank-more">
-        <summary><span class="finder-failures-sum">Banks and statement files</span><span class="finder-failures-hint">${banks.length ? `${banks.length} bank${banks.length === 1 ? '' : 's'} connected` : 'Connect a bank so charges come in by themselves'} · ${data.lines.length} line${data.lines.length === 1 ? '' : 's'} kept</span></summary>
+      <details class="finder-failures bank-list bank-more" ${wanting.length ? 'open' : ''}>
+        <summary><span class="finder-failures-sum">Banks and statement files</span><span class="finder-failures-hint">${wanting.length ? `<span class="bank-more-need">${esc(wanting.length === 1 ? `${wanting[0].institution} needs you` : `${wanting.length} banks need you`)}</span> · ` : ''}${banks.length ? `${banks.length} bank${banks.length === 1 ? '' : 's'} connected` : 'Connect a bank so charges come in by themselves'} · ${data.lines.length} line${data.lines.length === 1 ? '' : 's'} kept</span></summary>
         <div class="bank-more-body">
           ${renderSources(banks)}
           <p class="bank-foot"><button type="button" class="btn sm quiet" data-bank-clear ${busy ? 'disabled' : ''}>Remove statement lines</button> <span class="finder-note">Connected banks stay connected. Charges still pending at the bank arrive once they post.</span></p>
@@ -272,13 +289,31 @@ function renderPlaid(banks) {
         <li>Come back here and press Connect a bank.</li></ol>
         <p class="finder-note">The keys stay in your script, never in the app. Your Sheet script must be the newest version.</p></details>`;
   }
-  return `${banks.length ? `<ul class="bank-banks">${banks.map(item => `<li><span><strong>${esc(item.institution || 'Your bank')}</strong>${item.added ? `<br><span class="finder-note">Connected ${esc(shortDay(item.added))}</span>` : ''}</span>
-      <button type="button" class="btn sm quiet" data-bank-disconnect="${esc(item.itemId)}" ${busy ? 'disabled' : ''}>Disconnect</button></li>`).join('')}</ul>` : '<p class="finder-note">No bank connected yet.</p>'}
+  const needs = new Map(banksNeedingYou(banks).map(need => [need.itemId, need]));
+  return `${banks.length ? `<ul class="bank-banks">${banks.map(item => bankRow(item, needs.get(item.itemId))).join('')}</ul>` : '<p class="finder-note">No bank connected yet.</p>'}
     <div class="bank-plaid-actions">
       <button type="button" class="btn ${banks.length ? '' : 'gold'}" data-bank-connect ${busy || banks.length >= 10 ? 'disabled' : ''}>Connect a bank</button>
       ${banks.length && !data.lines.length ? `<button type="button" class="btn gold" data-bank-sync ${busy ? 'disabled' : ''}>${busy === 'sync' ? 'Getting charges…' : 'Get new charges'}</button>` : ''}
     </div>
     ${plaid.env === 'sandbox' ? '<p class="finder-note">Test mode: these are Plaid’s sample banks, not real ones.</p>' : ''}`;
+}
+
+/**
+ * One connected bank: its name, when it was connected or what it needs, and
+ * the one button that fixes it (logging in again through Plaid) ahead of
+ * Disconnect, so the fix is the obvious choice and not the drastic one.
+ */
+function bankRow(item, need) {
+  const name = esc(item.institution || 'Your bank');
+  const note = need
+    ? `<span class="bank-bank-need bank-bank-need--${need.kind}" role="status">${esc(bankNeedText(need))}</span>`
+    : item.added ? `<span class="finder-note">Connected ${esc(shortDay(item.added))}</span>` : '';
+  const fix = need && need.kind !== 'problem' ? (need.kind === 'expiring' ? 'Renew' : 'Log in again') : need ? 'Reconnect' : '';
+  return `<li class="${need ? 'bank-bank-wants' : ''}"><span class="bank-bank-text"><strong>${name}</strong>${note}</span>
+      <span class="bank-bank-actions">
+        ${fix ? `<button type="button" class="btn sm gold" data-bank-reconnect="${esc(item.itemId)}" ${busy ? 'disabled' : ''}>${busy === `reconnect:${item.itemId}` ? 'Opening…' : fix}</button>` : ''}
+        <button type="button" class="btn sm quiet" data-bank-disconnect="${esc(item.itemId)}" ${busy ? 'disabled' : ''}>Disconnect</button>
+      </span></li>`;
 }
 
 function renderList(title, hint, rows, empty, open, count = rows.length) {
@@ -820,17 +855,51 @@ async function onClick(event) {
       const token = await idToken();
       const before = data.lines.length;
       let unfinished = false;
+      const wantLogin = [];
       for (const item of plaid?.items || []) {
-        const got = await syncBank({ endpoint, idToken: token, item, cursor: data.cursors[item.itemId] || '', lines: data.lines });
+        let got;
+        try {
+          got = await syncBank({ endpoint, idToken: token, item, cursor: data.cursors[item.itemId] || '', lines: data.lines });
+        } catch (error) {
+          // One bank wanting its login again mustn't stop the others, nor
+          // come back as Plaid's code: say which bank, and show the fix.
+          if (!bankWantsLogin(error)) throw error;
+          markNeedsLogin(item.itemId);
+          wantLogin.push(item.institution || 'Your bank');
+          continue;
+        }
         data.lines = mergeLines([], got.lines);
         data.cursors[item.itemId] = got.cursor;
         unfinished ||= !got.done;
         await save();
       }
+      if (wantLogin.length) {
+        const card = bankHealthAlert(banksNeedingYou(plaid?.items));
+        if (card) pushAppAlert(card);
+      }
+      const loginNote = wantLogin.length ? ` ${wantLogin.join(' and ')} ${wantLogin.length === 1 ? 'wants' : 'want'} you to log in again first: press Log in again next to ${wantLogin.length === 1 ? 'it' : 'each'} above.` : '';
       const added = data.lines.length - before;
       const ledger = await syncLedger().catch(() => null);
       const filedNote = ledger?.filed ? ` ${ledger.filed} business charge${ledger.filed === 1 ? '' : 's'} filed in your expense ledger.` : '';
-      return `${added > 0 ? `${added} new charge${added === 1 ? '' : 's'} came in.` : 'No new charges.'}${filedNote}${unfinished ? ' There are more: press Get new charges again.' : ''}`;
+      return `${added > 0 ? `${added} new charge${added === 1 ? '' : 's'} came in.` : 'No new charges.'}${filedNote}${unfinished ? ' There are more: press Get new charges again.' : ''}${loginNote}`;
+    });
+    return;
+  }
+  if (ds.bankReconnect) {
+    const item = (plaid?.items || []).find(x => x.itemId === ds.bankReconnect);
+    const name = item?.institution || 'Your bank';
+    await run(`reconnect:${ds.bankReconnect}`, async () => {
+      const endpoint = deps.service();
+      // Plaid's update mode: the same bank link, logged in again. Nothing is
+      // exchanged afterwards and its charges carry on from where they were.
+      const { linkToken } = await plaidCall({ endpoint, idToken: await idToken(), op: 'linkToken', itemId: ds.bankReconnect });
+      const done = await openPlaidLink(linkToken);
+      if (!done) return '';
+      await loadPlaid();
+      const still = banksNeedingYou(plaid?.items).find(need => need.itemId === ds.bankReconnect);
+      return still && still.kind === 'login'
+        ? `${name} still wants you to log in. Try again, or Disconnect and connect it fresh.`
+        : `${name} is connected again. Press Get new charges to bring in what it missed.`;
     });
     return;
   }

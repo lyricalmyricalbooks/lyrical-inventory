@@ -21691,6 +21691,17 @@ a.notif-action:hover { text-decoration: underline; }
 .settings-home-sub { font-size: var(--text-sm); color: var(--content-muted); line-height: 1.35; }
 .settings-home-row .tc-service-status { flex: none; }
 .settings-home-chev { flex: none; color: var(--content-muted); font-size: var(--text-lg); line-height: 1; }
+/* Settings › Connections: same rows as the list above, but not a link each —
+   only a row that needs something carries a button. */
+.settings-conn { margin-top: var(--space-6); }
+.settings-conn-title { margin: 0 0 var(--space-1); font-size: var(--text-lg); font-weight: 700; color: var(--content-primary); }
+.settings-conn-row { cursor: default; flex-wrap: wrap; }
+.settings-conn-row:hover { background: transparent; }
+.settings-conn-row.is-wanting { box-shadow: inset 3px 0 0 var(--status-active); }
+.settings-conn-row .btn { min-height: 44px; flex: none; }
+@media (max-width: 768px) {
+  .settings-conn-row .btn { width: 100%; }
+}
 .settings-save-row { display: flex; justify-content: flex-end; padding: var(--space-4); border-top: var(--stroke-hair) solid var(--border-subtle); }
 .tc-moved-note { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: 0 0 var(--space-4); font-size: var(--text-sm); color: var(--content-secondary); }
 @media (max-width: 768px) {

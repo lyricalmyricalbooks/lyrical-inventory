@@ -108,6 +108,17 @@
 .bank-plaid-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .bank-banks { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
 .bank-banks li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); font-size: var(--text-sm); color: var(--content-primary); }
+/* A bank that wants the publisher: a calm warning stripe, the reason in words,
+   and the fix as the first button. Wraps on a phone so neither gets squeezed. */
+.bank-banks li.bank-bank-wants {
+  flex-wrap: wrap; padding: var(--space-3); border-radius: var(--r2);
+  background: var(--status-active-bg); box-shadow: inset 3px 0 0 var(--status-active);
+}
+.bank-bank-text { display: grid; gap: 2px; min-width: 0; flex: 1 1 200px; }
+.bank-bank-need { font-size: var(--text-sm); line-height: 1.45; color: var(--content-primary); }
+.bank-bank-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.bank-bank-actions .btn { min-height: 44px; }
+.bank-more-need { color: var(--content-primary); font-weight: 600; }
 .bank-setup summary { cursor: pointer; font-size: var(--text-sm); font-weight: 600; color: var(--content-primary); min-height: 44px; display: flex; align-items: center; }
 .bank-setup ol { margin: 0 0 var(--space-2); padding-inline-start: var(--space-5); font-size: var(--text-sm); color: var(--content-primary); line-height: 1.6; }
 .bank-foot { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }

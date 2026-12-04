@@ -206,9 +206,11 @@ describe('the card is raised once per fault, not once per failed check', () => {
     expect(watchSource).toContain('prior.category === folded.category');
   });
 
-  it('costs nothing at all while a service is healthy', () => {
-    // Runs after every successful check, on a timer.
-    expect(watchSource).toContain('if (!prior.attempts && !prior.announced) return prior;');
+  it('costs next to nothing while a service is healthy', () => {
+    // Runs after every successful check, on a timer: no card and no repaint,
+    // and the "last worked" time is written at most once an hour.
+    expect(watchSource).toContain('if (now - prior.succeededAt < LAST_WORKED_EVERY_MS) return prior;');
+    expect(watchSource).toContain('return writeHealthState(store(), key, { ...prior, succeededAt: now });');
   });
 
   it('repaints the alert stack only when an entry actually went', () => {
