@@ -15,7 +15,9 @@ import { chromeLaunchOptions } from '../chrome-path.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
-export async function startRig(name, { port = 5299 } = {}) {
+// `beforeLoad(context, page)` runs before the app is opened, e.g. to take
+// over the page's clock (scripts/e2e/long-day.mjs).
+export async function startRig(name, { port = 5299, beforeLoad = null } = {}) {
   const server = await createServer({
     configFile: path.join(ROOT, 'scripts/phone-shots/vite.shots.config.js'),
     server: { port, strictPort: false },
@@ -31,6 +33,7 @@ export async function startRig(name, { port = 5299 } = {}) {
   page.on('pageerror', (err) => pageErrors.push(err.message));
   // Only the dev server answers; everything else fails like a phone with no signal.
   await page.route('**/*', (route) => (route.request().url().startsWith(base) ? route.continue() : route.abort()));
+  if (beforeLoad) await beforeLoad(context, page);
   await page.goto(base);
   await page.waitForFunction(() => window.__shotsReady === true, null, { timeout: 30000 });
 

@@ -12,7 +12,7 @@ npm run lint:tokens    # design-token ratchet (scripts/token-baseline.json)
 npm run check:styles   # computed-style snapshot: --out=before.json, change CSS, --compare=before.json
 npm run typecheck      # tsc over the JS (JSDoc types)
 npm run build          # Vite production build; npm run check:size checks the bundle budget
-npm run e2e            # browser walk-throughs: fair day, website order, offline sale (scripts/e2e/)
+npm run e2e            # browser walk-throughs: fair day, website order, offline sale, a long day left open (scripts/e2e/)
 npm run shots          # phone screenshots (scripts/phone-shots/)
 ```
 
