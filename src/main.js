@@ -30,6 +30,7 @@ import { installGasAuth } from './lib/gas-auth.js';
 installGasAuth(() => (typeof window._fbGetIdToken === 'function' ? window._fbGetIdToken() : ''));
 import { registerSW } from 'virtual:pwa-register';
 import { startUpdateChecks } from './lib/update-check.js';
+import { startDeviceSpaceWatch } from './lib/device-space.js';
 import { calcArtistEarnings, heldSaleShare, tierEffectiveCap } from './lib/earnings.js';
 import { planArtistSettlement, applyArtistSettlement, planSettlementForPayment, expensesInSettleUp, pricedExpensesTag, pricedExpensesFromTag } from './lib/artist-settlement.js';
 import { restoreRecords } from './lib/storage-mode.js';
@@ -1418,6 +1419,9 @@ window.dismissPwaUpdate = function (event) {
   _updateDismissedAt = Date.now();
   hideUpdatePrompt();
 };
+
+// Twice a day: is this device running out of room for the app? (lib/device-space.js)
+startDeviceSpaceWatch();
 
 // ═══════════════════════════════════════════════════════
 //  BOOK CATALOGUE
