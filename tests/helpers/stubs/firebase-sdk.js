@@ -64,6 +64,7 @@ export const doc = (...parts) => handle('doc:' + parts.slice(1).join('/'));
 export const collection = (...parts) => handle('col:' + parts.slice(1).join('/'));
 export const query = (ref) => ref;
 export const where = () => handle('where');
+export const limit = () => handle('limit');
 // A suite that needs the real src/firebase.js read/write paths can set
 // globalThis.__firebaseStub.firestore = { getDocs, getDocFromServer, ... } to
 // answer them from its own in-memory store (see tests/helpers/fake-firestore.js).

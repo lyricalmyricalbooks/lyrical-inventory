@@ -31,6 +31,7 @@ installGasAuth(() => (typeof window._fbGetIdToken === 'function' ? window._fbGet
 import { registerSW } from 'virtual:pwa-register';
 import { startUpdateChecks } from './lib/update-check.js';
 import { startDeviceSpaceWatch } from './lib/device-space.js';
+import { refreshProblemsCard } from './lib/problem-report.js';
 import { calcArtistEarnings, heldSaleShare, tierEffectiveCap } from './lib/earnings.js';
 import { planArtistSettlement, applyArtistSettlement, planSettlementForPayment, expensesInSettleUp, pricedExpensesTag, pricedExpensesFromTag } from './lib/artist-settlement.js';
 import { restoreRecords } from './lib/storage-mode.js';
@@ -15319,6 +15320,7 @@ function renderSettingsHome() {
       <span class="settings-home-chev" aria-hidden="true">›</span>
     </button>`).join('');
   renderConnections();
+  void refreshProblemsCard();
 }
 
 /** Open Settings at one part, e.g. from the Shipping screen's "Change in Settings". */
