@@ -105,7 +105,7 @@ jobs:
       - name: Install Chromium
         run: npx playwright-core install --with-deps chromium
 
-      - name: Fair day, website order, offline sale
+      - name: Fair day, website order, offline sale, long day
         run: npm run e2e
 
   # Weekly only: what goes stale by the calendar (Node's end of support, the
