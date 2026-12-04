@@ -2,7 +2,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/fireba
 import { getDatabase, ref, set, onValue, get, push, remove } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-database.js";
 import { getAuth, signInWithPopup, reauthenticateWithPopup, GoogleAuthProvider, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
 import { getStorage, ref as sRef, uploadBytesResumable, getDownloadURL } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-storage.js";
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, setDoc, getDoc, getDocs, getDocFromServer, getDocsFromServer, getDocFromCache, getDocsFromCache, collection, onSnapshot, deleteDoc, writeBatch, runTransaction, query, where, deleteField } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, setDoc, getDoc, getDocs, getDocFromServer, getDocsFromServer, getDocFromCache, getDocsFromCache, collection, onSnapshot, deleteDoc, writeBatch, runTransaction, query, where, limit, deleteField } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import { receiptDuplicate } from './lib/receipt-finder.js';
 import { ALL_PARTS, LIST_PARTS, assembleParts, emptyPart, splitState, stitchState, mergePart, mergeSettingDoc, stableStringify } from './lib/merge-state.js';
 import { readOldCopyCached, oldCopyCache } from './lib/old-copy-cache.js';
@@ -755,6 +755,28 @@ window._fbLogClientError = async (entry) => {
     // Swallowed deliberately — see above. console only, no re-report.
     console.warn('[FB] client error report failed', e);
   }
+};
+
+// The publisher's read of the reports since `sinceMs` (Settings › Problems
+// this week). At most 500, newest kept: enough to see what keeps happening.
+window._fbReadClientErrors = async (sinceMs) => {
+  if (!window._useFirestoreGlobal()) return [];
+  const snap = await getDocs(query(collection(fs, 'clientErrors'), where('ts', '>=', Number(sinceMs) || 0), limit(500)));
+  const rows = [];
+  snap.forEach(d => rows.push(d.data()));
+  return rows;
+};
+
+// Reports older than `beforeMs` are deleted, up to 400 a run (one batch), so
+// the collection never grows without end. Run at most daily by the caller.
+window._fbPruneClientErrors = async (beforeMs) => {
+  if (!window._useFirestoreGlobal()) return 0;
+  const snap = await getDocs(query(collection(fs, 'clientErrors'), where('ts', '<', Number(beforeMs) || 0), limit(400)));
+  if (snap.empty) return 0;
+  const batch = writeBatch(fs);
+  snap.forEach(d => batch.delete(d.ref));
+  await batch.commit();
+  return snap.size;
 };
 
 // ─────────────────────────────────────────────
