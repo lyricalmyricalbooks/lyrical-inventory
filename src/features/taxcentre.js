@@ -92,6 +92,7 @@ import { testZonosConnection } from '../lib/zonos.js';
 import { friendlyOpenRouterError, openRouterAllowanceNote, testOpenRouterConnection } from '../lib/openrouter-chat.js';
 import { checkClaude, claudeMeterLine, claudeStatus, friendlyClaudeError } from '../lib/claude-chat.js';
 import { _geminiClearRest } from '../lib/gemini-quota.js';
+import { checkAiKeys } from '../lib/ai-key-check.js';
 import { testCanadaPostConnection, validateCanadaPostAccount, isValidCustomerNumber, getSavedSheetsUrl, diagnoseCanadaPostConnection, inspectCanadaPostCredentials, resolveCanadaPostCredentials, migrateCanadaPostCredentials, readCanadaPostCredentialSet, credentialSetIsConfigured, CANADAPOST_CREDENTIAL_FIELDS } from '../lib/carriers/canadapost.js';
 import {
   RECURRING_FREQUENCIES,
@@ -4435,6 +4436,37 @@ function readCredentialField(id) {
   return el.value.trim();
 }
 
+/** "Test Google key": the same free check the weekly test runs. */
+async function testGeminiKeyFromSettings() {
+  const btn = $('tc-test-gemini-btn');
+  const status = $('tc-gemini-test-status');
+  const geminiKey = readCredentialField('tc-api-key');
+  if (!geminiKey) {
+    if (status) status.textContent = 'Paste a Google AI key first.';
+    showToast('Paste a Google AI key first', 'warn');
+    return false;
+  }
+  const oldText = btn?.textContent || 'Test Google key';
+  if (btn) { btn.disabled = true; btn.textContent = 'Testing…'; }
+  if (status) status.textContent = 'Asking Google whether this key still works…';
+  try {
+    const { gemini } = await checkAiKeys({ geminiKey });
+    if (gemini === 'ok') {
+      if (status) status.textContent = 'This key works. The app tests it again by itself once a week.';
+      showToast('✓ Google AI key works', 'ok');
+      return true;
+    }
+    const msg = gemini === 'refused'
+      ? 'Google turned this key down. It may have expired or been deleted. Make a new one in Google AI Studio and paste it here.'
+      : 'Couldn’t reach Google just now. Check the internet connection and try again.';
+    if (status) status.textContent = msg;
+    showToast(gemini === 'refused' ? 'Google AI key refused' : 'Couldn’t reach Google', gemini === 'refused' ? 'err' : 'warn', 6000);
+    return false;
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = oldText; }
+  }
+}
+
 async function testOpenRouterConnectionFromSettings() {
   const btn = $('tc-test-backup-btn');
   const status = $('tc-backup-test-status');
@@ -5482,6 +5514,7 @@ export {
   saveTaxCenter,
   saveTaxCenterSettings,
   testOpenRouterConnectionFromSettings,
+  testGeminiKeyFromSettings,
   claudeSettingsActions,
   snoozeDeductionGap,
   testZonosConnectionHandler,

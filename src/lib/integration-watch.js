@@ -45,6 +45,7 @@ export const INTEGRATIONS = Object.freeze({
   // A refused AI key isn't fixed by asking again, so its card opens the
   // place where the key is entered instead of a "Check now".
   gemini: { id: 'gemini', label: 'Google AI key', fix: { label: 'Open AI settings', action: "openSettingsSection('ai')" } },
+  openrouter: { id: 'openrouter', label: 'Backup AI key', fix: { label: 'Open AI settings', action: "openSettingsSection('ai')" } },
 });
 
 const LAST_WORKED_EVERY_MS = 60 * 60 * 1000;
