@@ -14,6 +14,13 @@ on:
   # thing than a red PR.
   push:
     branches: [main]
+  # Once a week on main even when nothing changed, so a check that starts
+  # failing by itself (a new year, a retired tool, an outside change) shows up
+  # within days rather than on the next unrelated PR. Mondays, early morning
+  # in Toronto. Also runnable by hand from the Actions tab.
+  schedule:
+    - cron: '17 11 * * 1'
+  workflow_dispatch:
 
 # Superseded runs on the same PR are pointless — cancel them. (deploy.yml
 # deliberately does the opposite, because cancelling a half-finished Pages
@@ -100,3 +107,21 @@ jobs:
 
       - name: Fair day, website order, offline sale
         run: npm run e2e
+
+  # Weekly only: what goes stale by the calendar (Node's end of support, the
+  # Firebase SDK loaded from Google's CDN). Warnings, never a failure.
+  calendar:
+    name: Calendar check
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: What's going stale
+        run: node scripts/check-staleness.mjs

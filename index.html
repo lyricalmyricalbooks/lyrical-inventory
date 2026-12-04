@@ -4668,6 +4668,13 @@
       <p class="settings-home-intro">The links that run by themselves on this device, and when each last worked. A broken one also shows a card, so you don’t need to check here.</p>
       <div class="card settings-home-list" id="settings-connections"></div>
     </section>
+    <!-- Problems this week: the reports the app files when a screen breaks,
+         read back in plain words. Filled by lib/problem-report.js. -->
+    <section id="settings-problems-wrap" class="settings-conn" aria-labelledby="settings-problems-title" hidden>
+      <h3 id="settings-problems-title" class="settings-conn-title">Problems this week</h3>
+      <p class="settings-home-intro">When something in the app goes wrong, on any device, it’s noted here so a fault that keeps coming back gets noticed and fixed.</p>
+      <div class="card settings-home-list" id="settings-problems" aria-live="polite"><p class="settings-problems-empty">Checking…</p></div>
+    </section>
   </div>
 
   <!-- Shipping keys, typed once. The Shipping screen and the Tax Centre both read them. -->
