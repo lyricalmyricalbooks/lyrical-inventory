@@ -38,6 +38,7 @@ import {
   geminiModelRefused,
   rankFreeGeminiModels,
 } from './gemini-models.js';
+import { noteIntegrationFailure, noteIntegrationSuccess } from './integration-watch.js';
 
 // Gemini 2.0 Flash and 2.0 Flash-Lite were retired on 2026-06-01 — keeping them
 // in the fallback chain meant every escalation re-uploaded the whole payload to
@@ -315,7 +316,7 @@ export function _geminiClearRest() {
  * @param {Function} [o.fetchImpl] Injected for tests; the global fetch otherwise.
  * @param {AbortSignal} [o.signal]
  */
-export async function askGemini(apiKey, { body, read, ladder = null, singleAttemptBytes = Infinity, fetchImpl = null, signal } = {}) {
+async function askGemini(apiKey, { body, read, ladder = null, singleAttemptBytes = Infinity, fetchImpl = null, signal } = {}) {
   // The free-tier gate, enforced at the point of use: whatever the chain ends
   // up saying, a model that would be billed is never called.
   const free = _geminiModelChain(apiKey);
@@ -595,3 +596,30 @@ export function _friendlyScanError(e) {
   const body = lastSpace > 60 ? cut.slice(0, lastSpace) : cut;
   return `${body.replace(/[.,;:]$/, '')}…`;
 }
+
+/** True when Google turned down the key itself, not one model or one request. */
+export function geminiKeyRefused(error) {
+  const status = Number(error && error.status);
+  if (![400, 401, 403].includes(status)) return false;
+  return /API key (not valid|expired|invalid)|API_KEY_INVALID|API key.*(blocked|restricted|leaked)|unregistered callers/i.test(String((error && error.message) || ''));
+}
+
+/**
+ * askGemini as the app calls it: the same walk, and a word about the key.
+ * A key Google no longer accepts (deleted, expired, restricted) stops every
+ * reader in the app the same way, and quietly: the receipt scanner, quick log
+ * and the rest just fail. That is said once, app-wide, with the way to fix it,
+ * and taken back the next time a reader answers. Kept outside askGemini's own
+ * body so the transport the tests drive stays exactly what ships.
+ */
+async function askGeminiWatched(apiKey, options) {
+  try {
+    const out = await askGemini(apiKey, options);
+    noteIntegrationSuccess('gemini');
+    return out;
+  } catch (e) {
+    if (geminiKeyRefused(e)) noteIntegrationFailure('gemini', { status: 401, message: e.message });
+    throw e;
+  }
+}
+export { askGeminiWatched as askGemini };

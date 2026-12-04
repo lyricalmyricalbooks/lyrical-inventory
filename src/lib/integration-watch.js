@@ -11,7 +11,9 @@
 // other to say that it is not working.
 
 import { dismissAppAlert, pushAppAlert } from './app-alert.js';
+import { escapeHtml } from './html.js';
 import {
+  connectionRows,
   describeIntegrationHealth,
   describeIntegrationRecovery,
   healthBackoffMs,
@@ -37,8 +39,15 @@ export const INTEGRATIONS = Object.freeze({
   stripe: { id: 'stripe', label: 'Stripe' },
   'stripe-fees': { id: 'stripe-fees', label: 'Stripe fees' },
   'receipt-scan': { id: 'receipt-scan', label: 'Receipt inbox scan' },
+  // The bank check reloads every bank's status and shows the fix for each.
+  bank: { id: 'bank', label: 'Bank link', fix: { label: 'Open bank check', action: 'openBankCheck()' } },
+  'website-link': { id: 'website-link', label: 'Website link' },
+  // A refused AI key isn't fixed by asking again, so its card opens the
+  // place where the key is entered instead of a "Check now".
+  gemini: { id: 'gemini', label: 'Google AI key', fix: { label: 'Open AI settings', action: "openSettingsSection('ai')" } },
 });
 
+const LAST_WORKED_EVERY_MS = 60 * 60 * 1000;
 const store = () => (typeof localStorage === 'undefined' ? null : localStorage);
 const alertId = (id) => `health-${id}`;
 
@@ -57,6 +66,8 @@ function labelFor(id) {
  */
 export function renderIntegrationBadges() {
   if (typeof document === 'undefined') return;
+  // Settings' list of connections repaints from the same change.
+  renderConnections();
   // Records read once rather than per node: this runs after every successful
   // check, on a five-minute timer, and each service is marked in two places.
   const records = readHealthRecords(store());
@@ -115,8 +126,8 @@ export function noteIntegrationFailure(id, error, { online = true, configured = 
       title: said.title,
       detail: said.meta ? `${said.detail} ${said.meta}.` : said.detail,
       tone: said.tone,
-      actionLabel: said.action?.label || '',
-      action: `recheckIntegration('${key}')`,
+      actionLabel: INTEGRATIONS[key]?.fix?.label || said.action?.label || '',
+      action: INTEGRATIONS[key]?.fix?.action || `recheckIntegration('${key}')`,
     });
   }
   renderIntegrationBadges();
@@ -134,7 +145,13 @@ export function noteIntegrationSuccess(id) {
   // Nothing was wrong and nothing is wrong: no write, no card, no repaint. This
   // runs after every successful check on a five-minute timer, and the ordinary
   // case is by far the most common one.
-  if (!prior.attempts && !prior.announced) return prior;
+  // Only the "last worked" time is kept up, at most once an hour, so Settings
+  // can say when each connection last answered.
+  if (!prior.attempts && !prior.announced) {
+    const now = Date.now();
+    if (now - prior.succeededAt < LAST_WORKED_EVERY_MS) return prior;
+    return writeHealthState(store(), key, { ...prior, succeededAt: now });
+  }
 
   const healed = recordSuccess(prior);
   const next = writeHealthState(store(), key, healed);
@@ -164,4 +181,37 @@ export function noteIntegrationSuccess(id) {
  */
 export function integrationBackoffMs(id, baseMs) {
   return healthBackoffMs(readHealthState(store(), String(id || '').trim()).attempts, baseMs);
+}
+
+/** Settings' list of background connections on this device, worst first. */
+export function integrationConnectionRows(now = Date.now()) {
+  const labels = Object.fromEntries(Object.entries(INTEGRATIONS).filter(([id]) => id !== 'bigcartel').map(([id, v]) => [id, v.label]));
+  return connectionRows(readHealthRecords(store()), labels, now).map(row => ({
+    ...row,
+    fix: INTEGRATIONS[row.id]?.fix || { label: 'Check now', action: `recheckIntegration('${row.id}')` },
+  }));
+}
+
+const CONNECTION_PILL = { ok: 'is-ready', waiting: 'is-attention', failed: 'is-attention' };
+
+/**
+ * Settings › Connections: every link that runs by itself on this device,
+ * whether it is working and when it last answered, with the one button that
+ * fixes or rechecks it. A broken connection already raises a card and marks
+ * its tab; this is the place to look when nothing has said anything. Read from
+ * the same record the cards use, so the two never disagree. Hidden until
+ * something has run.
+ */
+export function renderConnections(doc = typeof document === 'undefined' ? null : document) {
+  const box = doc?.getElementById('settings-connections');
+  const wrap = doc?.getElementById('settings-connections-wrap');
+  if (!box || !wrap) return;
+  const rows = integrationConnectionRows();
+  wrap.hidden = !rows.length;
+  box.innerHTML = rows.map(row => `
+    <div class="settings-home-row settings-conn-row${row.tone === 'ok' ? '' : ' is-wanting'}">
+      <span class="settings-home-text"><span class="settings-home-title">${escapeHtml(row.label)}</span><span class="settings-home-sub">${escapeHtml(row.detail)}</span></span>
+      <span class="tc-service-status ${CONNECTION_PILL[row.tone]}">${escapeHtml(row.status)}</span>
+      ${row.tone === 'ok' ? '' : `<button type="button" class="btn sm${row.tone === 'failed' ? ' gold' : ''}" onclick="${escapeHtml(row.fix.action)}">${escapeHtml(row.fix.label)}</button>`}
+    </div>`).join('');
 }

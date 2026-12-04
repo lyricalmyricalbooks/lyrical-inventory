@@ -293,6 +293,7 @@ import {
   integrationBackoffMs,
   noteIntegrationFailure,
   noteIntegrationSuccess,
+  renderConnections,
   renderIntegrationBadges,
 } from './lib/integration-watch.js';
 import {
@@ -3846,7 +3847,7 @@ export let notifyUrl = storageGet('lm-notify-url');
 // The Apps Script `scriptVersion` the client expects. Bump this (and the value
 // in apps-script/Code.gs) whenever Code.gs gains behaviour that needs a fresh
 // deploy — the connection card flags any older deployed version as outdated.
-export const EXPECTED_SCRIPT_VERSION = 'v62';
+export const EXPECTED_SCRIPT_VERSION = 'v63';
 // What the connected spreadsheet last told us it was running. Null until a
 // version check has actually answered — an unknown version is not a mismatch,
 // so the To-do list stays quiet rather than inventing a problem.
@@ -15293,6 +15294,7 @@ function renderSettingsHome() {
       <span class="tc-service-status ${SETTINGS_PILL_TONE[r.tone]}">${escapeHtml(r.status)}</span>
       <span class="settings-home-chev" aria-hidden="true">›</span>
     </button>`).join('');
+  renderConnections();
 }
 
 /** Open Settings at one part, e.g. from the Shipping screen's "Change in Settings". */
@@ -20411,6 +20413,8 @@ window.recheckIntegration = (id) => {
   if (id === 'stripe') return sweepStripeInvoicePayments({ force: true });
   if (id === 'stripe-fees') return sweepStripeFees({ force: true });
   if (id === 'receipt-scan') return sweepReceiptEmails({ force: true });
+  if (id === 'bank') return import('./lib/bank-watch.js').then(m => m.checkBankHealth({ force: true }));
+  if (id === 'website-link') return import('./features/website-link.js').then(m => m.publishWebsiteLinkNow({ books: Object.keys(BOOKS) }));
   return undefined;
 };
 window.openReceiptSweepReviewFromAlert = openReceiptSweepReviewFromAlert;

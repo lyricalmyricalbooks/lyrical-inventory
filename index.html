@@ -4660,6 +4660,14 @@
   <div id="settings-sec-home" class="settings-section">
     <p class="settings-home-intro">Everything the app needs set up once, in one place.</p>
     <div class="card settings-home-list" id="settings-home-list"></div>
+    <!-- Connections: the links that run by themselves on this device and
+         whether each is working. Filled by renderConnections() in lib/integration-watch.js; hidden
+         until one has run. -->
+    <section id="settings-connections-wrap" class="settings-conn" aria-labelledby="settings-connections-title" hidden>
+      <h3 id="settings-connections-title" class="settings-conn-title">Connections</h3>
+      <p class="settings-home-intro">The links that run by themselves on this device, and when each last worked. A broken one also shows a card, so you don’t need to check here.</p>
+      <div class="card settings-home-list" id="settings-connections"></div>
+    </section>
   </div>
 
   <!-- Shipping keys, typed once. The Shipping screen and the Tax Centre both read them. -->

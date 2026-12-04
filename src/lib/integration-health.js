@@ -255,8 +255,9 @@ export function writeHealthState(store, id, state) {
   try {
     const records = readHealthRecords(store);
     // A cleared record is removed rather than stored as zeroes, so the key does
-    // not grow a row per integration that has never once failed.
-    if (!next.attempts && !next.announced) delete records[key];
+    // not grow a row per integration that has never once failed. One that has
+    // worked keeps its "last worked" time, for Settings' list of connections.
+    if (!next.attempts && !next.announced && !next.succeededAt) delete records[key];
     else records[key] = next;
     store?.setItem(HEALTH_STORAGE_KEY, JSON.stringify(records));
   } catch (_) { /* private mode, or storage full */ }
@@ -271,4 +272,35 @@ export function describeIntegrationRecovery(label = 'This service') {
     title: `${label} is working again`,
     detail: `Checks are running normally, and anything missed while it was down has been picked up.`,
   };
+}
+
+/**
+ * One row per background connection this device has used, for Settings:
+ * worst first, then by name. `labels` maps an id to the name the publisher is
+ * shown; ids without one (a retired service) are left out.
+ * Each: { id, label, tone: 'ok' | 'waiting' | 'failed', status, detail }.
+ */
+export function connectionRows(records, labels, now = Date.now()) {
+  const rows = [];
+  for (const [id, raw] of Object.entries(records && typeof records === 'object' ? records : {})) {
+    const label = labels && labels[id];
+    if (!label) continue;
+    const s = normalizeState(raw);
+    const worked = formatSyncAge(s.succeededAt, now);
+    if (!s.attempts) {
+      if (!s.succeededAt) continue;
+      rows.push({ id, label, tone: 'ok', status: 'Working', detail: `Last worked ${worked}` });
+      continue;
+    }
+    const failed = shouldAnnounceFailure(s) && s.category === 'auth';
+    const said = shouldAnnounceFailure(s);
+    rows.push({
+      id, label,
+      tone: failed ? 'failed' : said ? 'waiting' : 'ok',
+      status: failed ? 'Needs you' : said ? 'Not answering' : 'Retrying',
+      detail: worked ? `Last worked ${worked}` : 'Hasn’t worked on this device yet',
+    });
+  }
+  const rank = { failed: 0, waiting: 1, ok: 2 };
+  return rows.sort((a, b) => rank[a.tone] - rank[b.tone] || a.label.localeCompare(b.label));
 }
