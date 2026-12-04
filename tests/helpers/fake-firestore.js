@@ -49,6 +49,7 @@ export function createFakeFirestore() {
       if (!offline) { write(path, data); return Promise.resolve(); }
       return new Promise(resolve => waiting.push(() => { write(path, data); resolve(); }));
     },
+    deleteDoc: async ref => { const path = pathOf(ref); docs.delete(path); notify([path]); },
     writeBatch: () => {
       const ops = [];
       return {

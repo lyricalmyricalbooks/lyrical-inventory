@@ -10,6 +10,8 @@ import { planWebsitePublish } from './lib/website-link.js';
 import { adoptDecision, compareCopies, movedElsewhere } from './lib/storage-mode.js';
 import { isTestProfileActive, installSandboxBackend } from './lib/test-profile.js';
 import { storageSet, storageRead } from './lib/safe-storage.js';
+import { chunkCount, joinStored, pieceId, textsFromDocs, writesFor } from './lib/stored-chunks.js';
+import { settingSizeMessage, settingSizeReport } from './lib/book-size.js';
 
 const firebaseConfig = {
   apiKey:"AIzaSyB0BTOjfUFZKCVth9eR8iN0mvfkpRIFKSI",
@@ -154,8 +156,9 @@ window._fbAdoptBook = async (bookId) => {
   }
   const decision = adoptDecision({ ...base, hasFirestoreData });
   if (decision !== 'adopt') return { decision };
-  const partRefs = ALL_PARTS.map(p => doc(fs, 'books', bookId, 'data', p));
+  const partRefs = ALL_PARTS.map(p => bookPartRef(bookId, p));
   let wrote = false;
+  let written = [];
   try {
     const old = await get(ref(db, `lyrical/books/${bookId}`));
     const oldJson = old.exists() ? (old.val() || {}).data : null;
@@ -166,17 +169,15 @@ window._fbAdoptBook = async (bookId) => {
     }
     const oldState = JSON.parse(oldJson);
     const parts = splitState(oldState);
-    const ts = Date.now();
     wrote = await runTransaction(fs, async (tx) => {
       const snaps = await Promise.all(partRefs.map(r => tx.get(r)));
       if (snaps.some(s => s.exists())) return false;
-      partRefs.forEach((r, i) => tx.set(r, { data: JSON.stringify(parts[ALL_PARTS[i]]), ts }));
+      written = ALL_PARTS.flatMap(name => stageRecord(tx, id => bookPartRef(bookId, id), name, JSON.stringify(parts[name])));
       return true;
     });
     if (!wrote) return { decision: 'unknown' };
     const back = await getDocsFromServer(collection(fs, 'books', bookId, 'data'));
-    const raw = {};
-    back.forEach(d => { raw[d.id] = (d.data() || {}).data; });
+    const raw = bookTexts(back);
     const copy = stitchState(assembleParts(raw).parts);
     if (!compareCopies(oldState, copy).identical) throw new Error('the copy did not match the old records');
     if (!window._fsHashes) window._fsHashes = {};
@@ -204,7 +205,7 @@ window._fbAdoptBook = async (bookId) => {
     if (wrote) {
       try {
         const batch = writeBatch(fs);
-        partRefs.forEach(r => batch.delete(r));
+        written.forEach(id => batch.delete(bookPartRef(bookId, id)));
         await batch.commit();
       } catch (cleanup) { console.warn(`[FB] could not remove the unchecked copy of ${bookId}`, cleanup); }
     }
@@ -218,9 +219,7 @@ window._fbAdoptBook = async (bookId) => {
 window._fbReadNewBookCopy = async (bookId) => {
   const snap = await getDocsFromServer(collection(fs, 'books', bookId, 'data'));
   if (snap.empty) return null;
-  const raw = {};
-  snap.forEach(d => { raw[d.id] = (d.data() || {}).data; });
-  return stitchState(assembleParts(raw).parts);
+  return stitchState(assembleParts(bookTexts(snap)).parts);
 };
 
 // Record, once, when website orders started coming in. Read from the server in
@@ -273,6 +272,43 @@ const safeParse = (str) => {
   if (!str || typeof str !== 'string') return null;
   try { return JSON.parse(str); } catch (e) { return null; }
 };
+
+// ─────────────────────────────────────────────
+// RECORDS IN PIECES (lib/stored-chunks.js)
+// A book part or a backup too big for one Firestore document is kept as a
+// marker record plus `<name>@1`, `<name>@2`… pieces. These read and write
+// that form; everything above them sees the same single JSON text as before.
+// ─────────────────────────────────────────────
+const bookPartRef = (bookId, name) => doc(fs, 'books', bookId, 'data', name);
+
+// A book's `data` collection as { part: text }, pieces joined. Throws when a
+// piece is missing, like an unreadable part does: never read half a history.
+const bookTexts = (snap) => textsFromDocs(snap.docs.map(d => ({ id: d.id, fields: d.data() || {} })));
+
+// Reads one record and its pieces inside a transaction, so the merge sees
+// the whole text and the commit is refused if any piece changes meanwhile.
+async function readRecordTx(tx, recordRef, pieceRefFor) {
+  const head = await tx.get(recordRef);
+  if (!head.exists()) return { exists: false, text: null, chunks: 0 };
+  const fields = head.data() || {};
+  const n = chunkCount(fields);
+  const pieces = n ? await Promise.all(Array.from({ length: n }, (_, i) => tx.get(pieceRefFor(i + 1)))) : [];
+  const text = joinStored(fields, i => {
+    const p = pieces[i - 1];
+    return p && p.exists() ? (p.data() || {}).data : undefined;
+  });
+  return { exists: true, text, chunks: n };
+}
+
+// Queues the writes that store `text` as record `name` on a transaction or a
+// write batch (both have set/delete): the record, its pieces, and the delete
+// of pieces it no longer needs. Returns the ids it touched.
+function stageRecord(writer, refFor, name, text, oldChunks = 0) {
+  const { sets, deletes } = writesFor(name, text, { oldChunks });
+  sets.forEach(([id, fields]) => writer.set(refFor(id), fields));
+  deletes.forEach(id => writer.delete(refFor(id)));
+  return sets.map(([id]) => id);
+}
 
 // ─────────────────────────────────────────────
 // FILE STORAGE (Receipts)
@@ -433,8 +469,9 @@ window._fbSave = async (bookId, json, opts = {}) => {
       const base = opts.base || { ...hashes };
 
       // The merge, as a pure step over the server's copies (`snaps`, in the
-      // order of `dirty`): which parts to write, and the merged state if
-      // another device's change had to be folded in.
+      // order of `dirty`, each { exists, text } with any pieces joined): which
+      // parts to write, and the merged state if another device's change had
+      // to be folded in.
       const mergeForSave = (snaps) => {
         const emptyFor = emptyPart;
         const merged = { ...parts };
@@ -443,7 +480,7 @@ window._fbSave = async (bookId, json, opts = {}) => {
 
         dirty.forEach((p, i) => {
           const snap = snaps[i];
-          const remoteJson = snap.exists() ? snap.data().data : null;
+          const remoteJson = snap.exists ? snap.text : null;
           const baseJson = Object.prototype.hasOwnProperty.call(base, p) ? base[p] : null;
           if (remoteJson === baseJson) return; // nobody else touched it
 
@@ -477,7 +514,7 @@ window._fbSave = async (bookId, json, opts = {}) => {
         // before the other device's change), comparing with it skipped the
         // write and left the server's part out of step with the rest.
         const serverJson = {};
-        dirty.forEach((p, i) => { serverJson[p] = snaps[i].exists() ? snaps[i].data().data : null; });
+        dirty.forEach((p, i) => { serverJson[p] = snaps[i].exists ? snaps[i].text : null; });
         const finalParts = splitState(stitched);
         const pending = [];
         Object.keys(finalParts).forEach(p => {
@@ -501,11 +538,21 @@ window._fbSave = async (bookId, json, opts = {}) => {
       let result;
       try {
         result = await runTransaction(fs, async (tx) => {
-          const snaps = await Promise.all(dirty.map(p => tx.get(doc(fs, 'books', bookId, 'data', p))));
-          readDone = true;
+          const refFor = id => bookPartRef(bookId, id);
+          const read = p => readRecordTx(tx, refFor(p), i => refFor(pieceId(p, i)));
+          const snaps = await Promise.all(dirty.map(read));
           const outcome = mergeForSave(snaps);
+          // A part the merge changed without this device having changed it
+          // (say the recomputed totals) wasn't read above. Its piece count is
+          // needed to drop pieces it no longer uses, and every read has to
+          // come before the first write.
+          const pieceCounts = Object.fromEntries(dirty.map((p, i) => [p, snaps[i].chunks]));
+          const unread = outcome.pending.map(x => x.part).filter(p => !(p in pieceCounts));
+          const heads = await Promise.all(unread.map(p => tx.get(refFor(p))));
+          unread.forEach((p, i) => { pieceCounts[p] = heads[i].exists() ? chunkCount(heads[i].data()) : 0; });
+          readDone = true;
           outcome.pending.forEach(({ part, partJson }) => {
-            tx.set(doc(fs, 'books', bookId, 'data', part), { data: partJson, ts: Date.now() });
+            stageRecord(tx, refFor, part, partJson, pieceCounts[part]);
           });
           return outcome;
         });
@@ -563,8 +610,8 @@ window._fbLoad = async (bookId) => {
       // for every book at once, so the saving multiplies by the catalog size.
       const snaps = await getDocs(collection(fs, 'books', bookId, 'data'));
 
-      const raw = {};
-      snaps.forEach(d => { raw[d.id] = (d.data() || {}).data; });
+      // Pieces joined: a part too big for one record is stored in pieces.
+      const raw = bookTexts(snaps);
 
       const { parts, present } = assembleParts(raw);
       const hasData = present.length > 0;
@@ -657,8 +704,7 @@ window._fbWatch = (bookId, cb) => {
       const collRef = collection(fs, 'books', bookId, 'data');
       const unsub = onSnapshot(collRef, (snap) => {
         try {
-          const raw = {};
-          snap.forEach(d => { raw[d.id] = (d.data() || {}).data; });
+          const raw = bookTexts(snap);
 
           const { parts, present } = assembleParts(raw);
 
@@ -796,8 +842,13 @@ window._fbDeleteBook = async (bookId) => {
       // which is enough for the book to reappear with its stock counts intact
       // and no sales to explain them. Deleting a missing document is a no-op in
       // Firestore, so parts that were never written don't need tolerating.
+      // A part kept in pieces has more documents than ALL_PARTS names, so
+      // delete whatever the collection holds as well.
+      const ids = new Set(ALL_PARTS);
+      const stored = await getDocs(collection(fs, 'books', bookId, 'data')).catch(() => null);
+      if (stored) stored.forEach(d => ids.add(d.id));
       const batch = writeBatch(fs);
-      ALL_PARTS.forEach(name => batch.delete(doc(fs, 'books', bookId, 'data', name)));
+      ids.forEach(id => batch.delete(bookPartRef(bookId, id)));
       await batch.commit().catch(e => console.error('fbDeleteBook parts failed', e));
       for (const type of subTypes) {
         // A Firestore book's submissions live in Firestore, so list them there.
@@ -1000,7 +1051,20 @@ async function writeMergedSetting(key, data) {
   return value;
 }
 
+// Warn once per session per shared record when it passes 70% of one cloud
+// record, and again if it goes over (see settingSizeReport).
+const _settingSizeWarned = new Map();
+function checkSettingSize(key, data) {
+  let report;
+  try { report = settingSizeReport(JSON.stringify(data)); } catch (_) { return; }
+  if (report.level === 'ok' || _settingSizeWarned.get(key) === report.level) return;
+  _settingSizeWarned.set(key, report.level);
+  if (typeof window.showToast === 'function') window.showToast(settingSizeMessage(report, key), report.level === 'over' ? 'err' : 'warn', 9000);
+  window._fbLogClientError?.({ kind: 'setting-size', message: `${key} ${report.bytes}/${report.limit} bytes (${report.level})` });
+}
+
 window._fbSaveSettings = async (key, data) => {
+  checkSettingSize(key, data);
   // A Tax Centre still showing the device's copy from startup (main.js marks
   // it _preview) is not saved: it may be missing what another device added.
   if (key === 'taxCenter' && data && data._preview) {
@@ -1218,19 +1282,30 @@ window._fbPublishWebsiteLink = async ({ bookIds = [], marks = [], shipments = []
     const readable = [...involved].filter(id => window._useFirestoreForBook(id));
 
     const catalogSnap = await tx.get(doc(fs, 'settings', 'catalog'));
-    const partSnaps = await Promise.all(readable.flatMap(id => WEB_LINK_PARTS.map(p => tx.get(doc(fs, 'books', id, 'data', p)))));
+    // Each part with its pieces joined (a big sales history is kept in
+    // pieces, see lib/stored-chunks.js). A piece that can't be read leaves
+    // the book out, like an unreadable part always has.
+    const readPart = async (id, p) => {
+      try {
+        return await readRecordTx(tx, bookPartRef(id, p), i => bookPartRef(id, pieceId(p, i)));
+      } catch (e) {
+        console.warn(`[FB] website link: ${id}/${p} could not be read`, e);
+        return { exists: true, text: null, chunks: 0 };
+      }
+    };
+    const partSnaps = await Promise.all(readable.flatMap(id => WEB_LINK_PARTS.map(p => readPart(id, p))));
     const books = {};
     readable.forEach((id, i) => {
       const snaps = partSnaps.slice(i * WEB_LINK_PARTS.length, (i + 1) * WEB_LINK_PARTS.length);
       // No documents at all: this book's data still lives in the old storage
       // (see _fbLoad's fallback), so the server has nothing trustworthy yet.
-      if (!snaps.some(s => s.exists())) return;
+      if (!snaps.some(s => s.exists)) return;
       const parts = {};
       let ok = true;
       WEB_LINK_PARTS.forEach((p, j) => {
         const s = snaps[j];
-        if (!s.exists()) { parts[p] = emptyPart(p); return; }
-        const value = safeParse((s.data() || {}).data);
+        if (!s.exists) { parts[p] = emptyPart(p); return; }
+        const value = safeParse(s.text);
         if (value == null) ok = false; else parts[p] = value;
       });
       if (ok) books[id] = parts;
@@ -1318,21 +1393,41 @@ window._fbSaveBookOwners = async (owners) => {
 // used for settings. The SAVE intentionally THROWS on failure so callers can
 // surface a toast instead of losing the backup silently.
 // ─────────────────────────────────────────────
+// A backup holds every book at once, so it outgrows one Firestore document
+// long before any single book does. Past that it is kept in pieces
+// (`sb-…@1`, `sb-…@2`…, see lib/stored-chunks.js).
 window._fbSaveBackupSnapshot = async (id, snapshot) => {
-  const payload = { data: JSON.stringify(snapshot), ts: Date.now() };
+  const text = JSON.stringify(snapshot);
   await modeFlagsSettled();
   if (window._useFirestoreGlobal()) {
-    await setDoc(doc(fs, 'backups', id), payload);
+    // One batch, so a backup is never half-saved: its pieces and its record
+    // land together or not at all (a batch carries up to 10 MiB).
+    const batch = writeBatch(fs);
+    writesFor(id, text).sets.forEach(([docId, fields]) => batch.set(doc(fs, 'backups', docId), fields));
+    await batch.commit();
   } else {
-    await set(ref(db, `lyrical/backups/${id}`), payload);
+    await set(ref(db, `lyrical/backups/${id}`), { data: text, ts: Date.now() });
   }
 };
+
+// A backup's text from Firestore, pieces joined, or undefined when it has none.
+async function readBackupText(id) {
+  const s = await getDoc(doc(fs, 'backups', id));
+  if (!s.exists()) return undefined;
+  const fields = s.data() || {};
+  const n = chunkCount(fields);
+  const pieces = n ? await Promise.all(Array.from({ length: n }, (_, i) => getDoc(doc(fs, 'backups', pieceId(id, i + 1))))) : [];
+  return joinStored(fields, i => {
+    const p = pieces[i - 1];
+    return p && p.exists() ? (p.data() || {}).data : undefined;
+  });
+}
 
 window._fbLoadBackupSnapshot = async (id) => {
   try {
     if (window._useFirestoreGlobal()) {
-      const s = await getDoc(doc(fs, 'backups', id));
-      if (s.exists()) return safeParse(s.data().data);
+      const text = await readBackupText(id);
+      if (text !== undefined) return safeParse(text);
       // Fallback in case the snapshot predates a Firestore mode switch.
       const rt = await get(ref(db, `lyrical/backups/${id}`));
       return rt.exists() ? safeParse(rt.val().data) : null;
@@ -1344,7 +1439,26 @@ window._fbLoadBackupSnapshot = async (id) => {
 
 window._fbDeleteBackupSnapshot = async (id) => {
   // Best-effort delete from both stores so a pruned/old snapshot never orphans.
-  try { await deleteDoc(doc(fs, 'backups', id)); } catch (e) { /* missing / RTDB-only */ }
+  try {
+    let n = 0;
+    try {
+      const s = await getDoc(doc(fs, 'backups', id));
+      n = s.exists() ? chunkCount(s.data()) : 0;
+    } catch (_) { /* unread: delete the record anyway, and look for pieces below */ }
+    // Record and pieces in one batch, so none can be left behind unfindable.
+    // When the record couldn't be read, check for pieces one by one instead.
+    const batch = writeBatch(fs);
+    batch.delete(doc(fs, 'backups', id));
+    if (n) for (let i = 1; i <= n; i++) batch.delete(doc(fs, 'backups', pieceId(id, i)));
+    else {
+      for (let i = 1; i <= 64; i++) {
+        const p = await getDoc(doc(fs, 'backups', pieceId(id, i))).catch(() => null);
+        if (!p || !p.exists()) break;
+        batch.delete(doc(fs, 'backups', pieceId(id, i)));
+      }
+    }
+    await batch.commit();
+  } catch (e) { /* missing / RTDB-only */ }
   try { await remove(ref(db, `lyrical/backups/${id}`)); } catch (e) { /* ignore */ }
 };
 
@@ -1389,9 +1503,7 @@ window._fbPeekCachedBook = async (bookId) => {
   try {
     const snap = await getDocsFromCache(collection(fs, 'books', bookId, 'data'));
     if (snap.empty) return null;
-    const raw = {};
-    snap.forEach(d => { raw[d.id] = (d.data() || {}).data; });
-    const { parts, present } = assembleParts(raw);
+    const { parts, present } = assembleParts(bookTexts(snap));
     return present.length ? stitchState(parts) : null;
   } catch (_) { return null; }
 };
@@ -1421,8 +1533,10 @@ window._fbMassMigrate = async (BOOKS) => {
           parts.metadata = s;
 
           Object.keys(parts).forEach(partName => {
-            const dRef = doc(fs, 'books', bookId, 'data', partName);
-            promises.push(setDoc(dRef, { data: JSON.stringify(parts[partName]), ts: Date.now() }));
+            // Big parts go in pieces, like every other save (lib/stored-chunks.js).
+            const batch = writeBatch(fs);
+            stageRecord(batch, id => bookPartRef(bookId, id), partName, JSON.stringify(parts[partName]));
+            promises.push(batch.commit());
           });
         }
       }
