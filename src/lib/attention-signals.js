@@ -445,6 +445,29 @@ function setupSignals(ctx, out) {
     });
   }
 
+  // The start-of-year check-up: through January, one item for the few things
+  // that keep last year's books right and this year's running. Keyed by the
+  // year, so setting it aside lasts until next January and no longer.
+  const [yearText, monthText] = String(ctx.today || '').split('-');
+  if (monthText === '01' && /^\d{4}$/.test(yearText)) {
+    const last = Number(yearText) - 1;
+    out.push({
+      id: `setup-new-year:${yearText}`,
+      group: 'setup',
+      status: 'info',
+      icon: '🗓',
+      label: `Start-of-year check-up for ${yearText}`,
+      detail: `A few minutes now keeps ${last}’s books right for tax time and this year’s running smoothly. Tap ✕ when you’re done, and it comes back next January.`,
+      fix: { label: 'Open the Tax Centre', ...openTaxCenter() },
+      items: [
+        { label: 'Download a backup of everything (Backups)' },
+        { label: `Check ${last}’s sales, costs and Stripe fees look complete (Tax Centre)` },
+        { label: 'Look over Connections in Settings: each should say Working' },
+        { label: 'Renew any bank whose permission is running out (Expenses › Bank check)' },
+      ],
+    });
+  }
+
   for (const integration of (ctx.integrations || [])) {
     if (!integration || !integration.failing) continue;
     out.push({

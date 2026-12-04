@@ -14,7 +14,7 @@ root.
 
 ## Prerequisites
 
-Node 22 and a Chromium: `$CHROME_PATH` if set, else `/opt/pw-browsers/chromium`.
+Node 22 or newer (CI uses the version in .nvmrc) and a Chromium: `$CHROME_PATH` if set, else `/opt/pw-browsers/chromium`.
 Nothing to `apt-get`.
 
 ```bash
