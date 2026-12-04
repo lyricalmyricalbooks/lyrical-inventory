@@ -19,6 +19,7 @@
 // asserted in tests/features-boundary.test.js: nothing here runs at
 // module-evaluation time, so no import is read before it is initialised.
 import { startBankWatch } from '../lib/bank-watch.js';
+import { startAiKeyWatch } from '../lib/ai-key-check.js';
 import {
   $,
   TAX_CENTER,
@@ -8082,6 +8083,9 @@ function startReceiptEmailSweep() {
   // The bank link runs through the same Sheet script: ask, twice a day,
   // whether a linked bank wants the publisher to log in again.
   startBankWatch(receiptFinderDependencies());
+  // The AI keys are only used when something is read, so a dead one used to
+  // surface mid-scan. Test them quietly once a week instead.
+  startAiKeyWatch(() => TAX_CENTER?.settings);
 }
 
 // ── EXPENSE FORM & LEDGER ───────────────────────────────────────────────

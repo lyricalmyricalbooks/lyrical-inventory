@@ -4929,6 +4929,10 @@
                 <label class="tc-form-label" for="tc-api-key">Gemini API Key</label>
                 <input type="password" id="tc-api-key" class="tc-form-input" placeholder="AI Studio key (AI_KEY)…" autocomplete="off">
                 <div class="tc-form-hint">Paste the key from Google AI Studio. It is stored on your own account, never shared.</div>
+                <div class="tc-form-actions-row">
+                  <button type="button" id="tc-test-gemini-btn" class="btn sm" onclick="testGeminiKeyFromSettings()">Test Google key</button>
+                </div>
+                <div id="tc-gemini-test-status" class="tc-form-hint" role="status" aria-live="polite">The app also tests your AI keys by itself once a week, and tells you if one stops working.</div>
               </div>
               <div class="tc-form-group">
                 <label class="tc-form-label" for="tc-backup-key">Backup AI Key <span class="tc-form-optional">(optional)</span></label>
