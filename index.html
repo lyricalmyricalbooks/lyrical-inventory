@@ -4652,6 +4652,8 @@
     <button class="settings-sub-tab" id="btn-subtab-ai" onclick="switchSettingsSubTab('ai')"><span class="lead-emoji" aria-hidden="true">♊ </span>AI and receipts</button>
     <button class="settings-sub-tab" id="btn-subtab-sync" onclick="switchSettingsSubTab('sync')"><span class="lead-emoji" aria-hidden="true">📊 </span>Google Sheet</button>
     <button class="settings-sub-tab" id="btn-subtab-letterhead" onclick="switchSettingsSubTab('letterhead')"><span class="lead-emoji" aria-hidden="true">✉️ </span>Letterhead</button>
+    <!-- Cloud costs opens from its All settings row (like Backups and Stripe), so this strip stays one line. -->
+    <button class="settings-sub-tab" id="btn-subtab-cloudcosts" hidden data-action="settings.open" data-part="cloudcosts">Cloud costs</button>
   </div>
 
   <!-- All settings: one row per part, each with where it stands. A row opens
@@ -4975,6 +4977,16 @@
         </div>
       </div>
     </div>
+  </div>
+
+  <!-- Cloud costs: what Google charges for each project, from the summary the
+       website writes each morning (src/features/cloud-costs.js). -->
+  <div id="settings-sec-cloudcosts" class="settings-section" style="display:none;">
+    <div class="cc-lead">
+      <p class="settings-home-intro">What Google charges for each of your apps. Updated every morning.</p>
+      <label class="cc-month" id="cc-month-wrap" hidden><span class="sr-only">Month</span><select id="cc-month" aria-label="Month" data-on-change="cloudcosts.month"></select></label>
+    </div>
+    <div id="cc-body" aria-live="polite"></div>
   </div>
 
   <div id="settings-sec-letterhead" class="settings-section" style="display:none;">

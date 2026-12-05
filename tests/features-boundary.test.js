@@ -198,6 +198,9 @@ const MAIN_IMPORT_BUDGET = {
   // states, isTestBook, activeBook) and opens them (showHistoryOrder, or
   // switchBook + switchTab for the Website orders card).
   'app-switch.js': 7,
+  // Written as a feature module from the start: it reads one summary through
+  // window._fbReadCloudCosts and needs nothing from main.js.
+  'cloud-costs.js': 0,
 };
 
 const featureFiles = fs.existsSync(featureDir)
@@ -382,6 +385,9 @@ const MIN_EXPORTS = {
   // void button and Quick log share: one export each, plus the Sheet sync for
   // a voided row that the ledger edit form still calls directly.
   'consignment-moves.js': 5,
+  // Settings › Cloud costs, written as a feature module from the start: the
+  // All settings chip, open the tab, preload the totals, wire its buttons.
+  'cloud-costs.js': 4,
 };
 
 describe('feature modules are the only home of what they own', () => {

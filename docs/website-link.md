@@ -395,3 +395,18 @@ Request `op`:
 `meter` = `{ configured, choice, capDollars, spentMicros, requests, rest }`; `rest` is `""`, `"credits"`, `"limit"` or
 `"cap"`. A paused or capped Claude answers 402 with `{ error, rest, meter }` and nothing is sent to Anthropic; no key
 saved answers 412 with `needsKey: true`. `error` is always plain words the stockroom can show as it is.
+
+## Cloud costs (5 December 2026)
+
+**Settings › Cloud costs** (opened from its All settings row) shows what Google charges for each of the owner's
+projects. The website reads Google's billing export every morning (its `cloudCostsSync` job, 06:10 Toronto) and writes
+one document here, `websiteLink/cloudCosts`; the app only reads it (`window._fbReadCloudCosts`, publisher only).
+
+- Shape: `{ version: 1, status: "ok" | "waiting" | "error", checkedAt, updatedAt, error, currency, months: [{ month:
+  "YYYY-MM", current, billed, credits, forecast, projects: [{ id, name, note, billed, credits, items: [{ label, amount
+  }] }] }] }`, months newest first, amounts in whole cents. `billed` is what Google charges; `credits` is what its free
+  allowance covered. A `waiting` or `error` morning is merged, so the last good months stay on screen with a notice.
+- Rules: the existing `websiteLink/{docId}` rule already lets only the publisher read it and lets the app write
+  nothing but `websiteLink/app`, so no rule change was needed. The status watch ignores this document.
+- Screen: `src/features/cloud-costs.js`; what it shows is worked out in `src/lib/cloud-costs.js` (tested in
+  `tests/cloud-costs.test.js`). The website side is "Cloud costs" in its `docs/INVENTORY_LINK.md`.
