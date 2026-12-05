@@ -237,6 +237,14 @@ window._fbMarkLinkSwitchedOn = async (at) => {
   });
 };
 
+// Settings › Cloud costs: the summary the website writes each morning
+// (websiteLink/cloudCosts, which the publisher can already read), or null before the first one. Read-only here.
+window._fbReadCloudCosts = async () => {
+  if (!auth.currentUser || !window.IS_PUBLISHER) return null;
+  const snap = await getDoc(doc(fs, 'websiteLink', 'cloudCosts'));
+  return snap.exists() ? snap.data() : null;
+};
+
 // A book's old-storage (Realtime Database) copy, parsed, or null. Read-only:
 // the storage check compares it with the copy the app now uses. Only the
 // record's `ts` stamp is downloaded when this device already holds the copy

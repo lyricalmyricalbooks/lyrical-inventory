@@ -1139,6 +1139,7 @@ import {
 } from './features/website-link.js';
 import { STRIPE_CHARGE_PI_KEY, isWebsiteFulfilled, promisedPreorders, rememberChargeIntents } from './lib/website-link.js';
 import { startAppSearch } from './features/app-search.js';
+import { cloudCostsRow, preloadCloudCosts, renderCloudCosts, startCloudCosts } from './features/cloud-costs.js';
 import { appSwitchBooksReady, openWebsiteDetailDiffs, openWebsiteShopBooks, refreshAppSwitch, startAppSwitch } from './features/app-switch.js';
 import { WEBSITE_TAB_NAME, openOnWebsiteHtml, websiteOrderUrl } from './lib/app-switch.js';
 import { reviewTaskStillOpen } from './lib/review-queue.js';
@@ -10775,6 +10776,7 @@ consumeTransferPaidReturn();
 startAppSwitch();
 // One search box (top-bar 🔍, Ctrl/⌘ K, "/"): this app's books and the website's.
 startAppSearch({ moneySources: () => ({ businessExpenses: TAX_CENTER.businessExpenses || [] }) });
+startCloudCosts();
 // The return lands in the tab Stripe opened; refresh any other open tab too.
 window.addEventListener('storage', e => { if (e.key === PAID_TAP_KEY) { try { renderArtistTransfers(); } catch (_) { /* still loading */ } } });
 
@@ -15305,6 +15307,7 @@ function settingsHomeRows() {
     { title: 'Stripe', sub: 'Payments, card reader & Stripe fees, on the Stripe screen', status: 'Open', tone: 'plain', screen: 'reconcile' },
     { title: 'Notifications', sub: 'What the app tells you about, on this device', status: 'Open', tone: 'plain', screen: 'notifications' },
     { title: 'Backups', sub: 'Download or restore everything', status: 'Open', tone: 'plain', screen: 'backups' },
+    { title: 'Cloud costs', sub: 'What Google charges for each of your apps', ...cloudCostsRow(), part: 'cloudcosts' },
   ];
 }
 
@@ -15321,6 +15324,12 @@ function renderSettingsHome() {
     </button>`).join('');
   renderConnections();
   void refreshProblemsCard();
+  // Last month's total on the Cloud costs row, once it has loaded.
+  if (cloudCostsRow().status === 'Open') {
+    void preloadCloudCosts().then(() => {
+      if (activeSettingsSubTab === 'home' && cloudCostsRow().status !== 'Open') renderSettingsHome();
+    });
+  }
 }
 
 /** Open Settings at one part, e.g. from the Shipping screen's "Change in Settings". */
@@ -15346,7 +15355,7 @@ registerActions({
 
 function switchSettingsSubTab(subTabName) {
   activeSettingsSubTab = subTabName;
-  const subTabs = ['home', 'profit', 'catalog', 'shipping', 'ai', 'sync', 'letterhead'];
+  const subTabs = ['home', 'profit', 'catalog', 'shipping', 'ai', 'sync', 'letterhead', 'cloudcosts'];
   subTabs.forEach(tab => {
     const btn = document.getElementById('btn-subtab-' + tab);
     const sec = document.getElementById('settings-sec-' + tab);
@@ -15364,6 +15373,11 @@ function switchSettingsSubTab(subTabName) {
     updateSheetsTabUI();
   }
   if (subTabName === 'letterhead') loadLetterhead();
+  // Cloud costs has no tab of its own (it opens from All settings), so All settings stays lit as the way back.
+  if (subTabName === 'cloudcosts') {
+    document.getElementById('btn-subtab-home')?.classList.add('active');
+    void renderCloudCosts();
+  }
   if (subTabName === 'home') renderSettingsHome();
   if (subTabName === 'shipping' || subTabName === 'ai') _tcRenderStatusHeaders();
 }
