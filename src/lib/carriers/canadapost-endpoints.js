@@ -104,7 +104,7 @@ export const CANADAPOST_MANIFEST_API = {
 export const CANADAPOST_ARTIFACT_MEDIA_TYPE = 'application/pdf';
 
 /** OAuth token exchange. Tokens last 3600s; refresh before that, never per call. */
-export const CANADAPOST_TOKEN_PATH = '/oauth2/token';
+export const CANADAPOST_TOKEN_PATH = '/prod/devportal-portaildesdeveloppeurs/cpc-api-native-oauth-provider/oauth2/token';
 export const CANADAPOST_TOKEN_TTL_SECONDS = 3600;
 
 /**

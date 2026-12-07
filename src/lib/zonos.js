@@ -119,6 +119,7 @@ export async function executeZonosGraphQL({ query, variables = {}, apiKey = DEFA
     // If direct fetch fails (e.g. browser CORS block), fallback to proxies
 
     // A. Local dev proxy
+    let proxyErr = null;
     if (typeof window !== 'undefined') {
       try {
         const proxyResp = await fetch('/api/zonos/graphql', {
@@ -126,13 +127,20 @@ export async function executeZonosGraphQL({ query, variables = {}, apiKey = DEFA
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ query, variables, apiKey: token })
         });
-        if (proxyResp.ok) {
-          const json = await proxyResp.json();
+        const json = await proxyResp.json().catch(() => null);
+        if (json?.error) {
+          proxyErr = new Error(String(json.error));
+        } else if (json?.errors && json.errors.length > 0) {
+          proxyErr = new Error(`Zonos calculation error: ${json.errors.map(e => e.message).join('; ')}`);
+        } else if (proxyResp.ok && json) {
           if (json.data) return json;
           if (json.raw && json.raw.data) return json.raw;
-          if (json.errors) throw new Error(`Zonos calculation error: ${json.errors.map(e => e.message).join('; ')}`);
+        } else if (!proxyResp.ok && proxyResp.status !== 404) {
+          proxyErr = new Error(`Zonos proxy HTTP ${proxyResp.status}`);
         }
-      } catch (_) {}
+      } catch (e) {
+        proxyErr = e;
+      }
     }
 
     // B. Google Apps Script proxy (for GitHub Pages static deploy)
@@ -148,16 +156,24 @@ export async function executeZonosGraphQL({ query, variables = {}, apiKey = DEFA
             payload: { query, variables, apiKey: token }
           })
         });
-        if (gasResp.ok) {
-          const json = await gasResp.json();
-          if (json && json.data) return json;
-          if (json && json.raw && json.raw.data) return json.raw;
-          if (json && json.errors) throw new Error(`Zonos calculation error: ${json.errors.map(e => e.message).join('; ')}`);
+        const json = await gasResp.json().catch(() => null);
+        if (json?.error) {
+          proxyErr = new Error(String(json.error));
+        } else if (json?.errors && json.errors.length > 0) {
+          proxyErr = new Error(`Zonos calculation error: ${json.errors.map(e => e.message).join('; ')}`);
+        } else if (gasResp.ok && json) {
+          if (json.data) return json;
+          if (json.raw && json.raw.data) return json.raw;
+          if (json.ok === false) proxyErr = new Error(`Zonos HTTP ${json.status || gasResp.status}`);
+        } else if (!gasResp.ok) {
+          proxyErr = new Error(`Google Sheet Zonos relay HTTP ${gasResp.status}`);
         }
-      } catch (_) {}
+      } catch (e) {
+        proxyErr = e;
+      }
     }
 
-    throw err;
+    throw proxyErr || err;
   }
 }
 
@@ -204,7 +220,8 @@ export async function testZonosConnection(apiKey) {
 
     return { ok: true, timestamp: new Date().toISOString() };
   } catch (err) {
-    // If browser CORS failed, try Apps Script proxy fallback
+    // A. Google Apps Script proxy fallback (when configured)
+    let proxyError = '';
     const sheetsUrl = getSavedSheetsUrl();
     if (sheetsUrl && !sheetsUrl.includes('mock-test')) {
       try {
@@ -217,16 +234,36 @@ export async function testZonosConnection(apiKey) {
             payload: { query: 'query ZonosPing { __schema { queryType { name } } }', apiKey: token }
           })
         });
-        if (gasResp.ok) {
-          const json = await gasResp.json();
-          if (json && json.data) return { ok: true, timestamp: new Date().toISOString() };
-          if (json && json.raw && json.raw.data) return { ok: true, timestamp: new Date().toISOString() };
-          if (json && json.errors) return { ok: false, error: json.errors.map(e => e.message).join(', ') };
+        const json = await gasResp.json().catch(() => null);
+        if (gasResp.ok && json) {
+          if (json.data || json.raw?.data) return { ok: true, timestamp: new Date().toISOString() };
+          if (json.errors?.length) return { ok: false, error: json.errors.map(e => e.message).join(', ') };
+          if (json.error) return { ok: false, error: String(json.error) };
+          if (json.ok === false) return { ok: false, error: `Zonos HTTP ${json.status || gasResp.status}` };
         }
+      } catch (e) {
+        proxyError = e.message;
+      }
+    }
+
+    // B. Local dev proxy fallback
+    if (typeof window !== 'undefined') {
+      try {
+        const proxyResp = await fetch('/api/zonos/graphql', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query: 'query ZonosPing { __schema { queryType { name } } }', apiKey: token })
+        });
+        const json = await proxyResp.json().catch(() => null);
+        if (proxyResp.ok && (json?.data || json?.raw?.data)) {
+          return { ok: true, timestamp: new Date().toISOString() };
+        }
+        if (json?.errors?.length) proxyError = json.errors.map(e => e.message).join(', ');
+        else if (json?.error) proxyError = String(json.error);
       } catch (_) {}
     }
 
-    return { ok: false, error: err.message || 'Network error connecting to Zonos' };
+    return { ok: false, error: proxyError || err.message || 'Network error connecting to Zonos' };
   }
 }
 

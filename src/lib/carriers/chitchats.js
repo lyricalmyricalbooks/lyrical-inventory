@@ -18,23 +18,56 @@ export async function executeChitChatsProxy({ endpoint, method = 'GET', payload 
   if (!isChitChatsEndpoint(endpoint, artifact)) throw new Error('Invalid Chit Chats endpoint.');
   if (!token) throw new Error('Save your Chit Chats API token first.');
   if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('Connect to the internet to contact Chit Chats. No purchase was sent.');
-  const sheetsUrl = getSavedSheetsUrl();
-  if (!sheetsUrl) throw new Error('Connect your Google Sheet and deploy Apps Script v51 or later to use Chit Chats.');
-  const response = await fetch(sheetsUrl, {
-    method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ version: 2, action: 'proxychitchats', payload: { endpoint, method, apiKey: token, jsonPayload: payload, isArtifact: artifact } }),
-    signal: AbortSignal.timeout(45000),
-  });
-  if (!response.ok) throw new Error(`Shipping connection failed (${response.status}).`);
-  const result = await response.json();
-  if (result.error) throw new Error(String(result.error));
-  if (!result.ok) {
+
+  const sendViaRelay = async () => {
+    const sheetsUrl = getSavedSheetsUrl();
+    if (sheetsUrl) {
+      const response = await fetch(sheetsUrl, {
+        method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ version: 2, action: 'proxychitchats', payload: { endpoint, method, apiKey: token, jsonPayload: payload, isArtifact: artifact } }),
+        signal: AbortSignal.timeout(45000),
+      });
+      if (!response.ok) throw new Error(`Shipping connection failed (${response.status}).`);
+      return response.json();
+    }
+
+    // Local dev backend proxy fallback when no Google Sheet URL is configured
+    if (typeof window !== 'undefined') {
+      try {
+        const localResp = await fetch('/api/chitchats', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ endpoint, method, accessToken: token, body: payload, artifact }),
+          signal: AbortSignal.timeout(15000)
+        });
+        const localCt = localResp.headers?.get?.('content-type') || '';
+        if (localCt.includes('application/json')) {
+          const localJson = await localResp.json();
+          if (localJson && ('ok' in localJson || 'error' in localJson)) return localJson;
+        }
+      } catch (_) {
+        // Fall through to missing-sheet error
+      }
+    }
+
+    throw new Error('Connect your Google Sheet and deploy Apps Script v51 or later to use Chit Chats.');
+  };
+
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const result = await sendViaRelay();
+    if (result.error) throw new Error(String(result.error));
+    if (result.ok) return artifact ? result : result.data;
+    if (result.status === 429 && attempt < 2 && method === 'GET') {
+      const retrySec = Math.min(5, Math.max(1, Number(result.retryAfter) || (attempt + 1)));
+      await new Promise(resolve => setTimeout(resolve, retrySec * 1000));
+      continue;
+    }
     const error = new Error(result.status === 429 ? `Chit Chats is busy. Wait ${result.retryAfter || 'a few'} seconds before checking again.`
       : [401, 403].includes(result.status) ? 'Chit Chats did not accept this client ID and API token. Check them in Settings › Shipping, and that the staging switch matches the account.'
       : `Chit Chats (${result.status || 'proxy unavailable'}): ${chitChatsErrorMessage(result.data, result.text || 'Update your Apps Script deployment and check your account settings.')}`);
-    error.status = result.status; throw error;
+    error.status = result.status;
+    throw error;
   }
-  return artifact ? result : result.data;
 }
 // Chit Chats answers with Rails-style bodies: { error }, { errors: { field: [...] } } or { message }.
 export function chitChatsErrorMessage(data, fallback = '') {

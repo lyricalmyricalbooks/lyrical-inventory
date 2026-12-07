@@ -424,6 +424,7 @@ import {
   saveTaxCenterSettings,
   testOpenRouterConnectionFromSettings, testGeminiKeyFromSettings,
   claudeSettingsActions,
+  testShippoConnectionHandler,
   testZonosConnectionHandler,
   testChitChatsConnectionHandler,
   testCanadaPostConnectionHandler,
@@ -613,10 +614,18 @@ import {
   buyBatchLabels,
   toggleBatchRow,
   openBatchRowInForm,
+  toggleAllBatchRows,
   requestLabelRefund,
   markLabelRefundArrived,
   printBatchLabels,
   calculateShippoRates,
+  calculateAllShippingRates,
+  onShippoWeightUnitChange,
+  onShippoDimUnitChange,
+  reopenShipQueueCard,
+  toggleShipQueueShowAll,
+  renderShippingWalkthroughSteps,
+  transmitCanadaPostManifestHandler,
   calculateZonosDutiesHandler,
   renderZonosDutyCard,
   onZonosDeclarationIdInput,
@@ -3873,7 +3882,7 @@ export let notifyUrl = storageGet('lm-notify-url');
 // The Apps Script `scriptVersion` the client expects. Bump this (and the value
 // in apps-script/Code.gs) whenever Code.gs gains behaviour that needs a fresh
 // deploy — the connection card flags any older deployed version as outdated.
-export const EXPECTED_SCRIPT_VERSION = 'v64';
+export const EXPECTED_SCRIPT_VERSION = 'v65';
 // What the connected spreadsheet last told us it was running. Null until a
 // version check has actually answered — an unknown version is not a mismatch,
 // so the To-do list stays quiet rather than inventing a problem.
@@ -20410,7 +20419,7 @@ function exposeLegacyInlineHandlers() {
     updateManualShippingRates, applySmartShippingRates, onShipRecoWeightSelectChange, onShipRecoCustomWeightChange, onShipRecoModeChange, onShipInsightsToggle,
     getShipRecoPercentile, setShipRecoPercentile, onShipRecoPercentileChange, updateShippingSimulation,
     toggleIntegrationSection,
-    testOpenRouterConnectionFromSettings, testGeminiKeyFromSettings, testZonosConnectionHandler, calculateZonosDutiesHandler, renderZonosDutyCard,
+    testOpenRouterConnectionFromSettings, testGeminiKeyFromSettings, testShippoConnectionHandler, testZonosConnectionHandler, calculateZonosDutiesHandler, renderZonosDutyCard,
     testCanadaPostConnectionHandler, diagnoseCanadaPostHandler, renderCanadaPostKeySets, calculateCanadaPostRatesHandler, calculateChitChatsRatesHandler, renderCanadaPostRatesCard, buyCanadaPostLabelHandler,
     showCanadaPostLabelModal, retryFetchCanadaPostLabelArtifact, closeCanadaPostLabelModal, printCanadaPostLabelModal, downloadCanadaPostLabelModal, copyCanadaPostPin,
     checkLiveShippingReadinessHandler, renderLiveReadinessChecklist, renderZonosAccountKeyHint,
@@ -20518,6 +20527,7 @@ window.onShippoIncotermChange = onShippoIncotermChange;
 window.onShippoDestCountryChange = onShippoDestCountryChange;
 window.updateShippoCustomsTotalHint = updateShippoCustomsTotalHint;
 window.calculateZonosDutiesHandler = calculateZonosDutiesHandler;
+window.testShippoConnectionHandler = testShippoConnectionHandler;
 window.testZonosConnectionHandler = testZonosConnectionHandler;
 window.testChitChatsConnectionHandler = testChitChatsConnectionHandler;
 window.onZonosDeclarationIdInput = onZonosDeclarationIdInput;
@@ -20529,6 +20539,14 @@ window.reprintArchivedCanadaPostLabel = reprintArchivedCanadaPostLabel;
 window.openZonosPrepayAppHandler = openZonosPrepayAppHandler;
 window.calculateCanadaPostRatesHandler = calculateCanadaPostRatesHandler;
 window.calculateChitChatsRatesHandler = calculateChitChatsRatesHandler;
+window.calculateAllShippingRates = calculateAllShippingRates;
+window.onShippoWeightUnitChange = onShippoWeightUnitChange;
+window.onShippoDimUnitChange = onShippoDimUnitChange;
+window.reopenShipQueueCard = reopenShipQueueCard;
+window.toggleShipQueueShowAll = toggleShipQueueShowAll;
+window.renderShippingWalkthroughSteps = renderShippingWalkthroughSteps;
+window.transmitCanadaPostManifestHandler = transmitCanadaPostManifestHandler;
+window.toggleAllBatchRows = toggleAllBatchRows;
 window.importChitChatsShippingHandler = importChitChatsShippingHandler;
 window.testCanadaPostConnectionHandler = testCanadaPostConnectionHandler;
 window.diagnoseCanadaPostHandler = diagnoseCanadaPostHandler;
