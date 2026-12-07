@@ -650,6 +650,14 @@
 .theme-dark .pub-shell .more-sheet .app-switch-seg + .app-switch-seg { border-left-color: var(--border); }
 .theme-dark .pub-shell .more-sheet .app-switch-seg.is-current { background: var(--cream4); color: var(--text); }
 
+/* Shipping screen: step stamps, prediction summary, and purchased-label card */
+.theme-dark .ship-walkthrough-bar { background: var(--surface-card); border-color: var(--border-strong); }
+.theme-dark .ship-step.is-active { background: var(--surface-raised); }
+.theme-dark .ship-step.is-active .ship-step-num { background: var(--cream4); color: var(--text); border-color: var(--text2); }
+.theme-dark .ship-step.is-done .ship-step-num { background: var(--green); color: var(--on-inverse); border-color: var(--green); }
+.theme-dark .ship-bought-card { background: var(--surface-raised); border-color: var(--border-strong); }
+.theme-dark .shipping-prediction-card { background: var(--surface-card); border-color: var(--border-strong); }
+
 } /* end @media screen — component corrections */
 
 /* Belt and braces: the pre-paint bootstrap in index.html paints <html> inline

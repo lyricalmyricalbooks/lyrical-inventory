@@ -3349,15 +3349,15 @@ function renderShippingHealthStrip() {
     const zonosLabel = zonosKey ? 'Zonos: Ready' : 'Zonos: Off';
     const relayLabel = hasSheets ? 'Sheets Relay: Connected' : 'Sheets Relay: Off';
 
-    const pill = (ok, text, toneIfOk = 'green') =>
-      `<span class="pill ${ok ? toneIfOk : 'gray'} sm">${escapeHtml(text)}</span>`;
+    const pill = (ok, text, toneIfOk = 'green', glyphIfOk = '✓') =>
+      `<span class="pill ${ok ? toneIfOk : 'gray'} sm">${ok ? glyphIfOk : '○'} ${escapeHtml(text)}</span>`;
 
     strip.innerHTML = [
-      pill(connected.canadapost, cpLabel, cpEnv.isTest ? 'gold' : 'green'),
-      pill(connected.shippo, shippoLabel, isShippoTestKey(shippoKey) ? 'gold' : 'green'),
-      pill(connected.chitchats, ccLabel, settings.ccTestMode ? 'gold' : 'green'),
-      pill(!!zonosKey, zonosLabel, 'green'),
-      pill(hasSheets, relayLabel, 'green'),
+      pill(connected.canadapost, cpLabel, cpEnv.isTest ? 'gold' : 'green', cpEnv.isTest ? '●' : '✓'),
+      pill(connected.shippo, shippoLabel, isShippoTestKey(shippoKey) ? 'gold' : 'green', isShippoTestKey(shippoKey) ? '●' : '✓'),
+      pill(connected.chitchats, ccLabel, settings.ccTestMode ? 'gold' : 'green', settings.ccTestMode ? '●' : '✓'),
+      pill(!!zonosKey, zonosLabel, 'green', '✓'),
+      pill(hasSheets, relayLabel, 'green', '✓'),
     ].join('');
   }
 }
@@ -3367,8 +3367,12 @@ let _lastBoughtLabelState = null;
 function renderShippingWalkthroughSteps() {
   const host = $('ship-walkthrough-steps');
   if (!host) return;
-  const destReady = !!($('st-name')?.value.trim() && $('st-street1')?.value.trim() && $('st-city')?.value.trim() && $('st-zip')?.value.trim());
-  const parcelReady = (parseFloat($('sp-length')?.value) > 0 && parseFloat($('sp-width')?.value) > 0 && parseFloat($('sp-height')?.value) > 0 && parseFloat($('sp-weight')?.value) > 0);
+  const city = ($('st-city')?.value || '').trim();
+  const destReady = !!($('st-name')?.value.trim() && $('st-street1')?.value.trim() && city && $('st-zip')?.value.trim());
+  const weightVal = parseFloat($('sp-weight')?.value);
+  const weightUnit = $('sp-weight-unit')?.value || 'kg';
+  const qtyVal = Math.max(1, parseInt($('sp-qty')?.value, 10) || 1);
+  const parcelReady = (parseFloat($('sp-length')?.value) > 0 && parseFloat($('sp-width')?.value) > 0 && parseFloat($('sp-height')?.value) > 0 && weightVal > 0);
   const fingerprint = shippingFormFingerprint();
   const hasRates = Object.values(_carrierTilePrices).some(p => p && p.fingerprint === fingerprint)
     || ($('ship-results-list')?.style.display === 'flex')
@@ -3377,15 +3381,21 @@ function renderShippingWalkthroughSteps() {
   const bought = !!_lastBoughtLabelState;
 
   const steps = [
-    { num: 1, label: 'Order & Address', done: destReady },
-    { num: 2, label: 'Box & Weight', done: parcelReady },
-    { num: 3, label: 'Get Rates', done: hasRates },
-    { num: 4, label: 'Buy & Print', done: bought },
+    { num: 1, label: 'Order & Address', sub: destReady ? city : 'Pick order or type address', done: destReady },
+    { num: 2, label: 'Box & Weight', sub: parcelReady ? `${qtyVal}× · ${weightVal} ${weightUnit}` : 'Set size & weight', done: parcelReady },
+    { num: 3, label: 'Get Rates', sub: hasRates ? 'Rates loaded' : 'Compare carriers', done: hasRates },
+    { num: 4, label: 'Buy & Print', sub: bought ? (_lastBoughtLabelState.trackingNumber || 'Label ready') : 'Select a rate', done: bought },
   ];
   const currentIdx = steps.findIndex(s => !s.done);
   host.innerHTML = steps.map((s, i) => {
     const cls = s.done ? 'is-done' : (i === currentIdx ? 'is-active' : '');
-    return `<div class="ship-step ${cls}"><span class="ship-step-num tnum">${s.done ? '✓' : s.num}</span><span class="ship-step-label">${escapeHtml(s.label)}</span></div>`;
+    return `<button type="button" class="ship-step ${cls}" data-action="ship.jumpStep" data-step="${s.num}">
+      <span class="ship-step-num tnum">${s.done ? '✓' : s.num}</span>
+      <span class="ship-step-copy">
+        <span class="ship-step-label">${escapeHtml(s.label)}</span>
+        <span class="ship-step-sub">${escapeHtml(s.sub)}</span>
+      </span>
+    </button>`;
   }).join('');
 }
 
@@ -3435,6 +3445,16 @@ function initShippingTab() {
       'ship.dismissPostPurchase': () => {
         const p = $('ship-post-purchase-panel');
         if (p) { p.innerHTML = ''; p.style.display = 'none'; }
+      },
+      'ship.jumpStep': (el) => {
+        const step = Number(el.dataset.step);
+        const target = step === 1 ? ($('st-name') || $('custom-ship-dest-trigger'))
+          : step === 2 ? ($('sp-weight') || $('sp-length'))
+          : step === 3 ? $('ship-get-all-rates-btn')
+          : ($('ship-post-purchase-panel')?.style.display === 'block' ? $('ship-post-purchase-panel') : ($('canadapost-rates-card')?.style.display === 'block' ? $('canadapost-rates-card') : $('ship-results-list')));
+        if (target?.scrollIntoView) {
+          target.scrollIntoView({ behavior: _prefersReducedMotion() ? 'auto' : 'smooth', block: 'center' });
+        }
       },
     });
   }
@@ -6190,22 +6210,48 @@ function renderChitChatsPortal(message = '') {
   const stale = matches && !(Date.now() - Number(draft.quotedAt) < CHITCHATS_QUOTE_TTL_MS);
   const rates = matches && !stale ? draft.rates || [] : [];
   const archive = Object.values(state.shipments || {}).slice(-30).reverse();
-  card.innerHTML = `<div class="cp-rate-header"><strong>Chit Chats rates &amp; labels</strong><span class="pill ${account.isTest ? 'amber' : 'blue'}">${account.isTest ? '● Staging — not mailable' : '● Live account'}</span></div>
-    <p>${escapeHtml(message || (rates.length ? 'Choose a service below. Buying a label charges your Chit Chats balance.'
-      : stale ? 'Those prices are over an hour old. Choose the Chit Chats button again for today’s prices.' : 'Use the Chit Chats button to quote the address and parcel above.'))}</p>
-    ${pending.map(item => `<div class="cp-buy-blocked"><span>● Purchase ${escapeHtml(item.id)} needs checking. Do not buy another label for this parcel.</span><button class="btn lg" type="button" data-cc-check="${escapeHtml(item.id)}">Check purchase</button></div>`).join('')}
-    <div class="cp-rates-list">${rates.map((rate, index) => `<div class="cp-rate-row"><div><strong>${escapeHtml(rate.serviceName)}</strong><div>${escapeHtml(rate.delivery)} · ${escapeHtml(rate.tracking)}</div></div><div><strong class="tnum">${rate.totalPrice.toFixed(2)} CAD</strong><button class="btn gold lg" type="button" data-cc-buy="${index}" ${pending.length ? 'disabled' : ''}>Buy label</button></div></div>`).join('')}</div>
-    ${archive.length ? '<p><strong>Saved Chit Chats shipments</strong> — downloaded PDFs can be reprinted offline.</p>' : ''}
-    ${archive.map(shipment => {
+  const statusMsg = message || (rates.length ? 'Choose a service below. Buying a label charges your Chit Chats balance.'
+    : stale ? 'Those prices are over an hour old. Choose the Chit Chats button again for today’s prices.' : 'Use the Chit Chats button to quote the address and parcel above.');
+  const isErrMsg = !!message && !/^(Getting|✓)/.test(message);
+  card.innerHTML = `<div class="cp-rate-header">
+      <div class="cp-brand-badge">
+        <span class="cp-flag-icon" aria-hidden="true">💬</span>
+        <div>
+          <strong>Chit Chats rates &amp; labels</strong>
+          <div class="ship-rate-subhead">${rates.length ? `${rates.length} service${rates.length === 1 ? '' : 's'} available` : 'Drop-off rates &amp; PDF labels'}</div>
+        </div>
+      </div>
+      <span class="pill ${account.isTest ? 'amber' : 'blue'}">${account.isTest ? '● Staging — not mailable' : '● Live account'}</span>
+    </div>
+    <p class="${isErrMsg ? 'ship-inline-alert' : 'ship-cc-intro'}">${escapeHtml(statusMsg)}</p>
+    ${pending.map(item => `<div class="cp-buy-blocked"><span>● Purchase ${escapeHtml(item.id)} needs checking. Do not buy another label for this parcel.</span><button class="btn sm" type="button" data-cc-check="${escapeHtml(item.id)}">Check purchase</button></div>`).join('')}
+    <div class="cp-rates-list">${rates.map((rate, index) => `<div class="cp-rate-row">
+      <div class="ship-rate-info">
+        <div class="ship-rate-title">${escapeHtml(rate.serviceName)}</div>
+        <div class="ship-rate-meta">${escapeHtml([rate.delivery, rate.tracking].filter(Boolean).join(' · ') || 'Chit Chats')}</div>
+      </div>
+      <div class="ship-rate-cta">
+        <strong class="ship-rate-price tnum">${rate.totalPrice.toFixed(2)} CAD</strong>
+        <button class="btn gold sm cp-buy-btn" type="button" data-cc-buy="${index}" ${pending.length ? 'disabled' : ''}><span aria-hidden="true">🏷️</span><span>Buy Label</span></button>
+      </div>
+    </div>`).join('')}</div>
+    ${archive.length ? '<div class="sect ship-cc-archive-hed">Saved Chit Chats shipments — PDFs reprint offline</div>' : ''}
+    <div class="cp-rates-list">${archive.map(shipment => {
       const expense = normalizeChitChatsShipment(shipment, account);
       const row = (TAX_CENTER.businessExpenses || []).find(item => item.ref === expense?.ref);
       const refund = row && refundState(row, TAX_CENTER.businessExpenses);
-      return `<div class="cp-rate-row"><div><strong>${escapeHtml(shipment.to_name || shipment.id)}</strong><div>${escapeHtml(shipment.carrier_tracking_code || shipment.id)} · ${escapeHtml(shipment.status)}</div>${expense?.trackingUrl ? `<a href="${escapeHtml(expense.trackingUrl)}" target="_blank" rel="noopener noreferrer">Track parcel</a>` : ''}</div><div>
-        <button class="btn lg" type="button" data-cc-label="${escapeHtml(shipment.id)}">Download PDF</button>
-        ${row && refund === 'none' && !row.simulated && shipment.status !== 'voided' ? `<button class="btn lg" type="button" data-cc-refund="${escapeHtml(row.ref)}">Request refund</button>` : ''}
-        ${row && refund === 'requested' ? `<span class="pill amber">● Refund requested</span><button class="btn lg" type="button" data-cc-credit="${escapeHtml(row.ref)}">Refund arrived</button>` : ''}
-        </div></div>`;
-    }).join('')}`;
+      return `<div class="cp-rate-row">
+        <div class="ship-rate-info">
+          <div class="ship-rate-title">${escapeHtml(shipment.to_name || shipment.id)}</div>
+          <div class="ship-rate-meta">${escapeHtml(shipment.carrier_tracking_code || shipment.id)} · ${escapeHtml(shipment.status)}${expense?.trackingUrl ? ` · <a href="${escapeHtml(expense.trackingUrl)}" target="_blank" rel="noopener noreferrer">Track parcel</a>` : ''}</div>
+        </div>
+        <div class="ship-rate-cta">
+          <button class="btn sm outline" type="button" data-cc-label="${escapeHtml(shipment.id)}">Download PDF</button>
+          ${row && refund === 'none' && !row.simulated && shipment.status !== 'voided' ? `<button class="btn sm" type="button" data-cc-refund="${escapeHtml(row.ref)}">Request refund</button>` : ''}
+          ${row && refund === 'requested' ? `<span class="pill amber">● Refund requested</span><button class="btn sm" type="button" data-cc-credit="${escapeHtml(row.ref)}">Refund arrived</button>` : ''}
+        </div>
+      </div>`;
+    }).join('')}</div>`;
   card.querySelectorAll('[data-cc-buy]').forEach(button => button.addEventListener('click', () => buyChitChatsLabelHandler(Number(button.dataset.ccBuy))));
   card.querySelectorAll('[data-cc-check]').forEach(button => button.addEventListener('click', () => checkChitChatsPurchaseHandler(button.dataset.ccCheck)));
   card.querySelectorAll('[data-cc-label]').forEach(button => button.addEventListener('click', () => openChitChatsLabelHandler(button.dataset.ccLabel)));
@@ -8074,24 +8120,24 @@ function renderUnifiedPostPurchasePanel({
 
   host.style.display = 'block';
   host.innerHTML = `
-    <div class="card" style="border-color:${isTest ? 'var(--amber,var(--border))' : 'var(--green)'}; background:var(--surface-card); padding:14px;">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
+    <div class="ship-bought-card ${isTest ? 'is-test' : 'is-live'}">
+      <div class="ship-bought-head">
         <div>
-          <strong style="color:${isTest ? 'var(--amber,var(--text))' : 'var(--green)'};font-size:var(--text-base);">
+          <div class="ship-bought-title">
             ${isTest ? `Test ${escapeHtml(carrierTitle)} label created` : `${isReturn ? 'Return label' : 'Label'} purchased (${escapeHtml(carrierTitle)})`}
-          </strong>
-          <div style="font-size:var(--text-xs);color:var(--text3);margin-top:4px;">
-            ${serviceName ? `${escapeHtml(serviceName)} · ` : ''}Tracking: <strong class="tnum" style="color:var(--text);">${escapeHtml(cleanTrack || '—')}</strong>${priceText ? ` · ${priceText}` : ''}
+          </div>
+          <div class="ship-bought-meta">
+            ${serviceName ? `${escapeHtml(serviceName)} · ` : ''}Tracking: <strong class="tnum ship-bought-track">${escapeHtml(cleanTrack || '—')}</strong>${priceText ? ` · <span class="tnum">${priceText}</span>` : ''}
           </div>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <div class="ship-bought-actions">
           ${openBtnHtml}
           ${cleanTrack ? `<button class="btn sm tag" type="button" data-action="ship.copyTracking" data-tracking="${escapeHtml(cleanTrack)}">📋 Copy Tracking</button>` : ''}
-          ${trackUrl ? `<a class="btn sm tag" href="${escapeHtml(trackUrl)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">🔍 Track</a>` : ''}
+          ${trackUrl ? `<a class="btn sm tag" href="${escapeHtml(trackUrl)}" target="_blank" rel="noopener noreferrer">🔍 Track</a>` : ''}
           <button class="card-x" type="button" data-action="ship.dismissPostPurchase" aria-label="Dismiss">✕</button>
         </div>
       </div>
-      ${orderNumber ? `<div style="margin-top:8px;font-size:var(--text-xs);color:var(--text3);">Order <strong>${escapeHtml(orderNumber)}</strong> marked shipped locally. Remember to paste the tracking number in Big Cartel if you notify buyers there.</div>` : ''}
+      ${orderNumber ? `<p class="ship-bought-note">Order <strong>${escapeHtml(orderNumber)}</strong> marked shipped locally. Remember to paste the tracking number in Big Cartel if you notify buyers there.</p>` : ''}
       ${nextOrderCardHtml(orderNumber)}
     </div>
   `;
@@ -9338,8 +9384,10 @@ async function calculateShippoRates() {
               </div>
             </div>
             <div class="rate-price-area">
-              <div class="rate-price">${parseFloat(r.amount).toFixed(2)} ${escapeHtml(r.currency)}</div>
-              ${rateCoverageTagHtml(parseFloat(r.amount), customerPaid, r.currency)}
+              <div class="rate-price-stack">
+                <div class="rate-price">${parseFloat(r.amount).toFixed(2)} ${escapeHtml(r.currency)}</div>
+                ${rateCoverageTagHtml(parseFloat(r.amount), customerPaid, r.currency)}
+              </div>
               <button class="btn gold sm rate-buy-btn" type="button" onclick="buyShippoLabel(${jsArg(r.object_id)}, ${jsArg(r.provider)}, ${jsArg(r.servicelevel.name)}, ${parseFloat(r.amount)}, ${jsArg(r.currency)})"><span aria-hidden="true">🏷️</span><span>Buy Label</span></button>
             </div>
           </div>
