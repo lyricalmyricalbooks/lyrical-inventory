@@ -117,9 +117,21 @@ export function newRecurringId() {
  * modern shape; the writes in taxcentre.js persist the normalized record so a
  * record only needs migrating once.
  */
+export function normalizeSuggestionDismissals(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out = {};
+  for (const [key, val] of Object.entries(raw)) {
+    const k = String(key || '').trim();
+    const n = Number(val);
+    if (k && Number.isFinite(n) && n > 0) out[k] = n;
+  }
+  return out;
+}
+
 export function normalizeRecurring(sub) {
   const s = sub || {};
-  return {
+  const dismissals = normalizeSuggestionDismissals(s.suggestionDismissals);
+  const out = {
     ...s,
     rateChanges: normalizeRateChanges(s.rateChanges),
     id: s.id || '',
@@ -135,6 +147,9 @@ export function normalizeRecurring(sub) {
     notes: String(s.notes || '').trim(),
     lastInjected: s.lastInjected || '',
   };
+  if (Object.keys(dismissals).length) out.suggestionDismissals = dismissals;
+  else delete out.suggestionDismissals;
+  return out;
 }
 
 /**

@@ -20,7 +20,10 @@
 // the exports. That is the part nothing else in the app reaches into.
 import { storageGet } from '../lib/safe-storage.js';
 import { matchBankLines } from '../lib/bank-match.js';
-import { answerOf } from '../lib/bank-sort.js';
+import { answerOf, mergeBankData } from '../lib/bank-sort.js';
+import { registerActions, registeredActions } from '../lib/actions.js';
+import { subscriptionFromSeries } from '../lib/bank-recurring.js';
+import { buildSubscriptionSuggestions } from '../lib/subscription-suggestions.js';
 import {
   $,
   TAX_CENTER,
@@ -59,6 +62,7 @@ import {
   findSubscriptionDoubles,
   hasReceiptProof,
   ordinalDay,
+  priceChangeFrom,
   receiptDayHint,
   subscriptionLines,
 } from '../lib/subscription-receipts.js';
@@ -684,7 +688,7 @@ function tcShowRecurringCharges(id) {
   $('tc-ledger-search')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
-function _tcRecurringRowHtml(raw, now, baseCurrency) {
+function _tcRecurringRowHtml(raw, now, baseCurrency, rowSuggestions = []) {
   const s = normalizeRecurring(raw);
   const status = recurringStatus(s, now);
   const meta = REC_STATUS_META[status] || REC_STATUS_META.active;
@@ -773,6 +777,18 @@ function _tcRecurringRowHtml(raw, now, baseCurrency) {
        </div>`
     : '';
 
+  // Inline hint for the top actionable suggestion on this subscription (price
+  // change, stop, resume, cadence, or bank-detected day shift).
+  const topSug = (rowSuggestions || []).find(sug => !(dayHint && sug.kind === 'day-shift')) || null;
+  const rowHintHtml = topSug
+    ? `<div class="rec-meta rec-row-hint">
+         <span class="pill ${escapeHtml(topSug.pillTone)}">${escapeHtml(topSug.pillGlyph)} ${escapeHtml(topSug.pillLabel)}</span>
+         <span>${escapeHtml(topSug.detail)}</span>
+         <button type="button" class="rec-charge-link" data-action="tc.rec.apply" data-sug-id="${escapeHtml(topSug.id)}">${escapeHtml(topSug.primaryLabel)}</button>
+         <button type="button" class="rec-charge-link rec-dim" data-action="tc.rec.dismiss" data-sug-id="${escapeHtml(topSug.id)}">Dismiss</button>
+       </div>`
+    : '';
+
   const subline = [s.vendor, s.cat].filter(Boolean).map(escapeHtml).join(' · ');
 
   return `
@@ -781,7 +797,7 @@ function _tcRecurringRowHtml(raw, now, baseCurrency) {
         <div class="rec-name">${escapeHtml(s.desc || 'Untitled')}</div>
         <div class="rec-meta">${subline}</div>
         <div class="rec-meta">${chargeLink}</div>
-        ${dayHintHtml}
+        ${dayHintHtml}${rowHintHtml}
         ${s.notes ? `<div class="rec-note">${escapeHtml(s.notes)}</div>` : ''}
       </td>
       <td><span class="pill gray">${escapeHtml(frequencyLabel(s.frequency))}</span>
@@ -851,6 +867,252 @@ function _tcRenderRecurringSummary(subs, summary, baseCurrency) {
 }
 
 let _tcDoublesNoteClosed = false;
+let _tcBankCheckCache = null;
+let _tcBankCheckUid = '';
+let _tcBankCheckFetching = false;
+let _tcRecurringSuggestions = [];
+let _tcRecSugExpanded = false;
+
+/**
+ * Offline-first Bank Check reader: returns the local device snapshot
+ * synchronously, and lazily merges the cloud copy once per signed-in session.
+ */
+function _tcGetBankCheckData() {
+  const local = bankSnapshot();
+  const uid = window._fbAuth?.currentUser?.uid || '';
+  if (uid && _tcBankCheckUid !== uid && !_tcBankCheckFetching && typeof window._fbLoadSettings === 'function') {
+    _tcBankCheckFetching = true;
+    Promise.resolve(window._fbLoadSettings('bankCheck'))
+      .then(saved => {
+        if (saved && typeof saved === 'object') {
+          _tcBankCheckCache = mergeBankData(saved, bankSnapshot() || {});
+        } else {
+          _tcBankCheckCache = bankSnapshot();
+        }
+        _tcBankCheckUid = uid;
+        if ($('tc-recurring-suggestions')) _tcRenderRecurringSubscriptions();
+      })
+      .catch(() => { /* offline: device copy stays active */ })
+      .finally(() => { _tcBankCheckFetching = false; });
+  }
+  return (_tcBankCheckCache && _tcBankCheckUid === uid) ? _tcBankCheckCache : local;
+}
+
+function _tcFindSuggestion(id) {
+  return _tcRecurringSuggestions.find(s => s && s.id === id) || null;
+}
+
+function _tcWireRecurringSuggestionActions() {
+  if (registeredActions().includes('tc.rec.apply')) return;
+  registerActions({
+    'tc.rec.toggleMore': () => {
+      _tcRecSugExpanded = !_tcRecSugExpanded;
+      _tcRenderRecurringSubscriptions();
+    },
+    'tc.rec.apply': async (el) => {
+      const sug = _tcFindSuggestion(el.dataset.sugId);
+      if (!sug) return;
+      await loadTaxCenter();
+      if (!TAX_CENTER.recurring) TAX_CENTER.recurring = [];
+      _tcEnsureRecurringIds();
+
+      if (sug.kind === 'new-subscription') {
+        const record = subscriptionFromSeries(sug.payload?.series);
+        if (!record) return;
+        const created = addSubscriptionFromBank(record);
+        if (!created) { showToast('⚠ Could not add subscription', 'err'); return; }
+        if ((await saveTaxCenter()) === false) { showToast('⚠ Could not save subscription', 'err'); return; }
+        renderTaxCenter();
+        showToast(`✓ Added ${created.desc} to subscriptions`);
+        return;
+      }
+
+      const sub = _tcFindRecurring(sug.subId);
+      if (!sub) { showToast('⚠ Subscription not found', 'err'); return; }
+
+      if (sug.kind === 'price-change' || sug.kind === 'price-drift') {
+        const { effectiveFrom, newAmount, note } = sug.payload || {};
+        const patch = priceChangeFrom(sub, effectiveFrom, newAmount);
+        if (!patch) { showToast('⚠ Could not build price change', 'err'); return; }
+        if (patch.rateChanges && note) {
+          patch.rateChanges = patch.rateChanges.map(r => (r.effectiveFrom === effectiveFrom ? { ...r, note } : r));
+        }
+        const prevAmount = sub.amount;
+        const prevRates = sub.rateChanges;
+        Object.assign(sub, patch);
+        if ((await saveTaxCenter()) === false) {
+          sub.amount = prevAmount; sub.rateChanges = prevRates;
+          showToast('⚠ Could not save price update', 'err');
+          return;
+        }
+        renderTaxCenter();
+        showToast(`✓ ${sub.desc} updated to ${fmt(newAmount, sub.currency || 'CAD')}`);
+        return;
+      }
+
+      if (sug.kind === 'stop') {
+        const prev = sub.paused;
+        sub.paused = true;
+        if ((await saveTaxCenter()) === false) {
+          sub.paused = prev;
+          showToast('⚠ Could not pause subscription', 'err');
+          return;
+        }
+        renderTaxCenter();
+        showToast(`⏸ ${sub.desc} paused`);
+        return;
+      }
+
+      if (sug.kind === 'resume') {
+        if (sub.endDate) {
+          const prevEnd = sub.endDate;
+          sub.endDate = '';
+          if (!sub.paused) {
+            processRecurringExpenses();
+            if ((await saveTaxCenter()) === false) {
+              sub.endDate = prevEnd;
+              showToast('⚠ Could not resume subscription', 'err');
+              return;
+            }
+            renderTaxCenter();
+            showToast(`▶ ${sub.desc} resumed`);
+            return;
+          }
+        }
+        await toggleRecurringPause(sub.id);
+        return;
+      }
+
+      if (sug.kind === 'day-shift') {
+        if (sug.payload?.canAutoApply && Array.isArray(sug.payload.rateChanges)) {
+          const prev = sub.rateChanges;
+          sub.rateChanges = sug.payload.rateChanges;
+          if ((await saveTaxCenter()) === false) {
+            sub.rateChanges = prev;
+            showToast('⚠ Could not save the new charge day', 'err');
+            return;
+          }
+          renderTaxCenter();
+          showToast(`✓ ${sub.desc} now charges on ${ordinalDay(sug.payload.day)}, from ${sug.payload.nextDate}`);
+        } else {
+          openRecurringEditor(sub.id);
+        }
+        return;
+      }
+
+      if (sug.kind === 'cadence') {
+        openRecurringEditor(sub.id);
+        showToast(`Check the cadence and amount for ${sub.desc}`);
+      }
+    },
+    'tc.rec.secondary': (el) => {
+      const sug = _tcFindSuggestion(el.dataset.sugId);
+      if (!sug) return;
+      if (sug.kind === 'price-change' || sug.kind === 'price-drift') {
+        openRecurringEditor(sug.subId, 'rates', {
+          date: sug.payload?.effectiveFrom || '',
+          amount: sug.payload?.newAmount || '',
+          note: sug.payload?.note || '',
+        });
+        return;
+      }
+      if (sug.kind === 'stop') {
+        void (async () => {
+          await loadTaxCenter();
+          const sub = _tcFindRecurring(sug.subId);
+          if (!sub) return;
+          const prev = sub.endDate;
+          sub.endDate = sug.payload?.lastConfirmedDate || today();
+          if ((await saveTaxCenter()) === false) {
+            sub.endDate = prev;
+            showToast('⚠ Could not save end date', 'err');
+            return;
+          }
+          renderTaxCenter();
+          showToast(`✓ ${sub.desc} ended on ${sub.endDate}`);
+        })();
+      }
+    },
+    'tc.rec.dismiss': async (el) => {
+      const sug = _tcFindSuggestion(el.dataset.sugId);
+      if (!sug) return;
+      await loadTaxCenter();
+      if (sug.kind === 'new-subscription') {
+        if (!TAX_CENTER.settings) TAX_CENTER.settings = {};
+        const prev = TAX_CENTER.settings.dismissedRecurringSeries;
+        TAX_CENTER.settings.dismissedRecurringSeries = { ...(prev || {}), [sug.fingerprint]: Date.now() };
+        if ((await saveTaxCenter()) === false) {
+          TAX_CENTER.settings.dismissedRecurringSeries = prev;
+          showToast('⚠ Could not save dismissal', 'err');
+          return;
+        }
+        renderTaxCenter();
+        return;
+      }
+      const sub = _tcFindRecurring(sug.subId);
+      if (!sub) return;
+      const prev = sub.suggestionDismissals;
+      const prevDay = sub.dayHintDismissed;
+      sub.suggestionDismissals = { ...(prev || {}), [sug.fingerprint]: Date.now() };
+      if (sug.kind === 'day-shift' && sug.payload?.day) sub.dayHintDismissed = Number(sug.payload.day);
+      if ((await saveTaxCenter()) === false) {
+        sub.suggestionDismissals = prev;
+        sub.dayHintDismissed = prevDay;
+        showToast('⚠ Could not save dismissal', 'err');
+        return;
+      }
+      renderTaxCenter();
+    },
+  });
+}
+
+function _tcRenderRecurringSuggestions(result) {
+  const el = $('tc-recurring-suggestions');
+  if (!el) return;
+  const list = result?.suggestions || [];
+  _tcRecurringSuggestions = list;
+  if (!list.length) {
+    el.hidden = true;
+    el.innerHTML = '';
+    return;
+  }
+
+  const limit = _tcRecSugExpanded ? list.length : 3;
+  const visible = list.slice(0, limit);
+  const extra = list.length - visible.length;
+  const coverageNote = result.bankCoverageDate
+    ? `From bank checks through ${escapeHtml(result.bankCoverageDate)} and attached receipts`
+    : 'From attached receipts and ledger history';
+
+  el.innerHTML = `
+    <div class="rec-sug-head">
+      <div class="rec-sug-head-left">
+        <span class="rec-sug-title">Suggested adjustments</span>
+        <span class="pill gold">${list.length}</span>
+        <span class="rec-sug-cov">${coverageNote}</span>
+      </div>
+      ${list.length > 3 ? `<button type="button" class="rec-charge-link" data-action="tc.rec.toggleMore">${_tcRecSugExpanded ? 'Show fewer' : `Show ${extra} more →`}</button>` : ''}
+    </div>
+    <div class="rec-sug-list">
+      ${visible.map(sug => `
+        <div class="rec-sug-item is-${escapeHtml(sug.kind)}">
+          <div class="rec-sug-main">
+            <div class="rec-sug-top">
+              <span class="pill ${escapeHtml(sug.pillTone)}">${escapeHtml(sug.pillGlyph)} ${escapeHtml(sug.pillLabel)}</span>
+              <strong class="rec-sug-name">${escapeHtml(sug.title)}</strong>
+            </div>
+            <div class="rec-sug-detail">${escapeHtml(sug.detail)}</div>
+          </div>
+          <div class="rec-sug-actions">
+            <button type="button" class="btn sm ${sug.kind === 'resume' || sug.kind === 'price-change' || sug.kind === 'new-subscription' ? 'gold' : ''}" data-action="tc.rec.apply" data-sug-id="${escapeHtml(sug.id)}">${escapeHtml(sug.primaryLabel)}</button>
+            ${sug.secondaryLabel ? `<button type="button" class="btn sm" data-action="tc.rec.secondary" data-sug-id="${escapeHtml(sug.id)}">${escapeHtml(sug.secondaryLabel)}</button>` : ''}
+            <button type="button" class="btn sm" data-action="tc.rec.dismiss" data-sug-id="${escapeHtml(sug.id)}" aria-label="Dismiss suggestion for ${escapeHtml(sug.title)}">Dismiss</button>
+          </div>
+        </div>
+      `).join('')}
+    </div>`;
+  el.hidden = false;
+}
 
 /**
  * A note above the subscriptions when a receipt was filed on its own for a
@@ -947,9 +1209,20 @@ function _tcRenderRecurringSubscriptions() {
   const baseCurrency = TAX_CENTER.settings?.baseCurrency || 'CAD';
   const subs = TAX_CENTER.recurring || [];
 
+  _tcWireRecurringSuggestionActions();
+  const bankData = _tcGetBankCheckData();
+  const sugResult = buildSubscriptionSuggestions({
+    subscriptions: subs,
+    expenses: TAX_CENTER.businessExpenses || [],
+    bankData,
+    dismissedSeries: TAX_CENTER.settings?.dismissedRecurringSeries || {},
+    now,
+  });
+
   const summary = summarizeRecurring(subs, _fxRateCache, baseCurrency, now);
   _tcRenderRecurringSummary(subs, summary, baseCurrency);
   _tcRenderSubscriptionDoublesNote(subs);
+  _tcRenderRecurringSuggestions(sugResult);
   _tcRenderRecurringFilters({
     all: subs.length,
     active: summary.activeCount + summary.scheduledCount,
@@ -996,7 +1269,7 @@ function _tcRenderRecurringSubscriptions() {
   if (wrap) wrap.style.display = '';
   if (empty) { empty.style.display = 'none'; empty.innerHTML = ''; }
 
-  recBody.innerHTML = rows.map(r => _tcRecurringRowHtml(r.s, now, baseCurrency)).join('')
+  recBody.innerHTML = rows.map(r => _tcRecurringRowHtml(r.s, now, baseCurrency, sugResult.bySubId.get(r.s.id) || [])).join('')
     || `<tr><td colspan="7"><div class="empty-state" style="padding:1rem;">Nothing in this view. <button type="button" class="rec-charge-link" onclick="tcSetRecurringFilter('all')">Show all →</button></div></td></tr>`;
 }
 
@@ -4994,9 +5267,9 @@ function _tcReadRateRows() {
  * Add a blank change, dated at the next charge by default — a rent rise almost
  * always starts on a billing date, and typing the date is the fiddly part.
  */
-function addRecurringRateChange(prefillDate = '') {
+function addRecurringRateChange(prefillDate = '', prefillAmount = '', prefillNote = '') {
   const rows = _tcReadRateRows();
-  rows.push({ effectiveFrom: prefillDate || '', amount: '', note: '', movesCharge: false });
+  rows.push({ effectiveFrom: prefillDate || '', amount: prefillAmount || '', note: prefillNote || '', movesCharge: false });
   _tcRenderRateRows(rows);
   const dates = document.querySelectorAll('#rec-edit-rates .rec-rate-date');
   const last = dates[dates.length - 1];
@@ -5028,7 +5301,7 @@ function _tcSyncRateCurrency() {
  * price-change section with a fresh row ready — that's the path the "Adjust
  * price" link in the table takes.
  */
-function openRecurringEditor(id = '', focus = '') {
+function openRecurringEditor(id = '', focus = '', prefill = null) {
   const record = id ? _tcFindRecurring(id) : null;
   if (id && !record) {
     showToast('⚠ Subscription not found', 'err');
@@ -5084,8 +5357,8 @@ function openRecurringEditor(id = '', focus = '') {
   // "Adjust price" opens straight onto a new row, dated at the next charge —
   // the answer to "my rent goes up next month" in two fields.
   if (focus === 'rates' && sub) {
-    const suggested = nextRecurringDate(sub) || '';
-    addRecurringRateChange(suggested);
+    const suggested = prefill?.date || nextRecurringDate(sub) || '';
+    addRecurringRateChange(suggested, prefill?.amount ?? '', prefill?.note ?? '');
     requestAnimationFrame(() => {
       $('rec-edit-rates-wrap')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
