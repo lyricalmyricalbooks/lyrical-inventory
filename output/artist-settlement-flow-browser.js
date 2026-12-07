@@ -1,7 +1,11 @@
 async (page) => {
   await page.route('**/*', route => {
-    const url = route.request().url();
-    if (url.includes('firestore.googleapis.com') || url.includes('firebaseio.com') || url.includes('identitytoolkit.googleapis.com')) return route.abort();
+    try {
+      const host = new URL(route.request().url()).hostname.toLowerCase();
+      if (['firestore.googleapis.com', 'firebaseio.com', 'identitytoolkit.googleapis.com'].some(d => host === d || host.endsWith('.' + d))) {
+        return route.abort();
+      }
+    } catch { /* ignore */ }
     return route.continue();
   });
   await page.setViewportSize({ width: 1280, height: 1100 });

@@ -10243,6 +10243,7 @@ function getSmartShippingRecommendations(allOrders, shippoExpenses, optWeightOve
 }
 
 function updateManualShippingRates(region, type, val) {
+  if (!['ON', 'CA', 'US', 'intl'].includes(region) || !['base', 'addon'].includes(type)) return;
   const s = getState();
   if (!s.shippingRates) {
     s.shippingRates = {
@@ -10259,6 +10260,7 @@ function updateManualShippingRates(region, type, val) {
 }
 
 function applySmartShippingRates(region, base, addon) {
+  if (!['ON', 'CA', 'US', 'intl'].includes(region)) return;
   const s = getState();
   if (!s.shippingRates) {
     s.shippingRates = {
@@ -11966,7 +11968,7 @@ function updateShippingSimulation() {
         <div style="background:linear-gradient(135deg, rgba(26,77,46,0.07), rgba(26,77,46,0.02)); border:1.5px solid var(--green); border-radius:var(--r2); padding:16px; display:flex; justify-content:space-between; align-items:center; box-shadow:var(--elev-2);">
           <div>
             <div style="display:flex; align-items:center; gap:6px; margin-bottom:2px;">
-              <span style="font-size:var(--text-2xs); font-weight:800; text-transform:uppercase; letter-spacing:0.06em; color:var(--green);">Est. Postage Cost (${region})</span>
+              <span style="font-size:var(--text-2xs); font-weight:800; text-transform:uppercase; letter-spacing:0.06em; color:var(--green);">Est. Postage Cost (${escapeHtml(region)})</span>
               <span style="background:rgba(26,77,46,0.1); color:var(--green); font-size:var(--text-3xs); font-weight:700; padding:1px 6px; border-radius:var(--r-pill);">🚚 Tracked</span>
             </div>
             <div style="font-family:var(--font-mono); font-size:var(--text-2xl); font-weight:800; color:var(--text); line-height:1.1;">
@@ -12150,12 +12152,15 @@ function guessCarrier(trackingNumber, trackingUrl, parsedCarrier) {
   if (parsedCarrier && parsedCarrier !== 'Unknown' && parsedCarrier !== 'Shippo') {
     return parsedCarrier;
   }
-  const url = String(trackingUrl || '').toLowerCase();
-  if (url.includes('canadapost') || url.includes('canada-post')) return 'Canada Post';
-  if (url.includes('ups.com')) return 'UPS';
-  if (url.includes('fedex.com')) return 'FedEx';
-  if (url.includes('usps.com')) return 'USPS';
-  if (url.includes('dhl.com')) return 'DHL';
+  try {
+    const host = new URL(String(trackingUrl || '')).hostname.toLowerCase();
+    const matchesHost = (domain) => host === domain || host.endsWith('.' + domain);
+    if (matchesHost('canadapost-postescanada.ca') || matchesHost('canadapost.ca')) return 'Canada Post';
+    if (matchesHost('ups.com')) return 'UPS';
+    if (matchesHost('fedex.com')) return 'FedEx';
+    if (matchesHost('usps.com')) return 'USPS';
+    if (matchesHost('dhl.com')) return 'DHL';
+  } catch { /* ignore non-URL values */ }
 
   // The number's own shape, via the shared detector, so a Canada Post
   // "LE 055 214 725 CA" is not reported as Shippo just because it arrived

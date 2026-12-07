@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { validateCanadaPostUrl } from './canadapost-url.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -132,10 +133,14 @@ const server = http.createServer(async (req, res) => {
       const payload = jsonPayload || xmlPayload;
       const key = apiKey || process.env.CANADAPOST_API_KEY;
       const secret = apiSecret || process.env.CANADAPOST_API_SECRET;
-      const endpoint = targetEndpoint || 'https://api.canadapost-postescanada.ca/prod/devportal-portaildesdeveloppeurs/rating/v1/prices';
+      const rawEndpoint = targetEndpoint || 'https://api.canadapost-postescanada.ca/prod/devportal-portaildesdeveloppeurs/rating/v1/prices';
+      const endpoint = validateCanadaPostUrl(rawEndpoint);
 
       if (!key || !secret) {
         return sendJson(res, 400, { error: 'Missing Canada Post API key or secret' });
+      }
+      if (!endpoint) {
+        return sendJson(res, 400, { error: 'Invalid or disallowed Canada Post rating endpoint' });
       }
       if (!payload) {
         return sendJson(res, 400, { error: 'Missing Canada Post rating payload' });
@@ -145,6 +150,7 @@ const server = http.createServer(async (req, res) => {
         const auth = await canadaPostAuthHeader(key, secret, endpoint);
         const cpRes = await fetch(endpoint, {
           method: 'POST',
+          redirect: 'error',
           headers: {
             'Accept': 'application/json',
             'Content-Type': 'application/json',
@@ -194,13 +200,17 @@ const server = http.createServer(async (req, res) => {
       const key = apiKey || process.env.CANADAPOST_API_KEY;
       const secret = apiSecret || process.env.CANADAPOST_API_SECRET;
       const custNum = customerNumber || process.env.CANADAPOST_CUSTOMER_NUMBER || '';
-      const endpoint = targetEndpoint || (custNum ? `https://api.canadapost-postescanada.ca/prod/devportal-portaildesdeveloppeurs/shipping/v1/${encodeURIComponent(custNum)}/${encodeURIComponent(custNum)}/shipments` : '');
+      const rawEndpoint = targetEndpoint || (custNum ? `https://api.canadapost-postescanada.ca/prod/devportal-portaildesdeveloppeurs/shipping/v1/${encodeURIComponent(custNum)}/${encodeURIComponent(custNum)}/shipments` : '');
 
       if (!key || !secret) {
         return sendJson(res, 400, { error: 'Missing Canada Post API key or secret' });
       }
-      if (!endpoint) {
+      if (!rawEndpoint) {
         return sendJson(res, 400, { error: 'Missing Canada Post shipment endpoint — no label was created' });
+      }
+      const endpoint = validateCanadaPostUrl(rawEndpoint);
+      if (!endpoint) {
+        return sendJson(res, 400, { error: 'Invalid or disallowed Canada Post shipment endpoint — no label was created' });
       }
       if (!custNum) {
         return sendJson(res, 400, { error: 'Missing Canada Post customer number — a shipment cannot be attached to an account without it' });
@@ -225,7 +235,7 @@ const server = http.createServer(async (req, res) => {
           headers['X-CPC-Zonos-Key'] = zKey.trim();
         }
 
-        const cpRes = await fetch(endpoint, { method: 'POST', headers, body: payload });
+        const cpRes = await fetch(endpoint, { method: 'POST', redirect: 'error', headers, body: payload });
 
         const text = await cpRes.text();
         return sendJson(res, cpRes.status, { ok: cpRes.ok, status: cpRes.status, authMode: auth.mode, oauthNote: auth.oauthNote || '', json: text });
@@ -243,11 +253,14 @@ const server = http.createServer(async (req, res) => {
       const apiSecret = req.headers['x-cp-api-secret'] || process.env.CANADAPOST_API_SECRET;
 
       if (!artifactUrl) return sendJson(res, 400, { error: 'Missing artifact url parameter' });
+      const safeArtifactUrl = validateCanadaPostUrl(artifactUrl);
+      if (!safeArtifactUrl) return sendJson(res, 400, { error: 'Invalid or disallowed Canada Post artifact URL' });
       if (!apiKey || !apiSecret) return sendJson(res, 400, { error: 'Missing Canada Post credentials' });
 
       try {
-        const auth = await canadaPostAuthHeader(apiKey, apiSecret, artifactUrl);
-        const cpRes = await fetch(artifactUrl, {
+        const auth = await canadaPostAuthHeader(apiKey, apiSecret, safeArtifactUrl);
+        const cpRes = await fetch(safeArtifactUrl, {
+          redirect: 'error',
           headers: {
             'Accept': 'application/pdf',
             'Authorization': auth.header
@@ -277,10 +290,14 @@ const server = http.createServer(async (req, res) => {
       const key = apiKey || process.env.CANADAPOST_API_KEY;
       const secret = apiSecret || process.env.CANADAPOST_API_SECRET;
       const custNum = customerNumber || process.env.CANADAPOST_CUSTOMER_NUMBER || '';
-      const endpoint = targetEndpoint || `https://api.canadapost-postescanada.ca/prod/devportal-portaildesdeveloppeurs/shipping/v1/${encodeURIComponent(custNum)}/${encodeURIComponent(custNum)}/shipments/${encodeURIComponent(shipmentId || '')}/refund`;
+      const rawEndpoint = targetEndpoint || `https://api.canadapost-postescanada.ca/prod/devportal-portaildesdeveloppeurs/shipping/v1/${encodeURIComponent(custNum)}/${encodeURIComponent(custNum)}/shipments/${encodeURIComponent(shipmentId || '')}/refund`;
+      const endpoint = validateCanadaPostUrl(rawEndpoint);
 
       if (!key || !secret) {
         return sendJson(res, 400, { error: 'Missing Canada Post API key or secret' });
+      }
+      if (!endpoint) {
+        return sendJson(res, 400, { error: 'Invalid or disallowed Canada Post refund endpoint' });
       }
 
       try {
@@ -294,6 +311,7 @@ const server = http.createServer(async (req, res) => {
 
         const cpRes = await fetch(endpoint, {
           method: 'POST',
+          redirect: 'error',
           headers,
           body: JSON.stringify({ email: email || 'publisher@lyricalmyrical.com' })
         });

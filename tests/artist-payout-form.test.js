@@ -89,20 +89,20 @@ describe('describePayout', () => {
 // ---------------------------------------------------------------------------
 describe('record-payout form markup', () => {
   it('announces the verdict to assistive tech', () => {
-    expect(mainJs).toMatch(/id="ap-preview-\$\{bookId\}"[^>]*aria-live="polite"/);
+    expect(mainJs).toMatch(/id="ap-preview-\$\{(?:safeBookId|bookId)\}"[^>]*aria-live="polite"/);
   });
 
   it('labels every field instead of wrapping the input in bare text', () => {
     for (const f of ['amount', 'date', 'method', 'notes']) {
-      expect(mainJs).toContain(`<label for="ap-${f}-\${bookId}">`);
+      expect(mainJs).toMatch(new RegExp(`<label for="ap-${f}-\\$\\{(?:safeBookId|bookId)\\}">`));
     }
-    expect(mainJs).toContain('<label for="ap-cur-${bookId}">Currency</label>');
-    expect(mainJs).toContain('<label for="ap-rate-${bookId}">');
+    expect(mainJs).toMatch(/<label for="ap-cur-\$\{(?:safeBookId|bookId)\}">Currency<\/label>/);
+    expect(mainJs).toMatch(/<label for="ap-rate-\$\{(?:safeBookId|bookId)\}">/);
   });
 
   it('keeps the amount and date in tabular figures', () => {
-    expect(mainJs).toMatch(/id="ap-amount-\$\{bookId\}" class="ps-payout-num"/);
-    expect(mainJs).toMatch(/id="ap-date-\$\{bookId\}" class="ps-payout-num"/);
+    expect(mainJs).toMatch(/id="ap-amount-\$\{(?:safeBookId|bookId)\}" class="ps-payout-num"/);
+    expect(mainJs).toMatch(/id="ap-date-\$\{(?:safeBookId|bookId)\}" class="ps-payout-num"/);
     expect(styleCss).toMatch(/\.ps-payout-num\{[^}]*tnum/);
   });
 

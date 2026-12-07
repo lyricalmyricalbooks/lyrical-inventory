@@ -12,18 +12,28 @@
 /** @typedef {import('../types/ledger').Book} Book */
 /** @typedef {import('../types/ledger').BookState} BookState */
 
+export function isSafeKey(key) {
+  return typeof key === 'string' && key.length > 0 && key !== '__proto__' && key !== 'constructor' && key !== 'prototype';
+}
+
 /** The catalog, by book id. @type {Record<string, Book>} */
-export let BOOKS = {};
+export let BOOKS = Object.create(null);
 /** Object.values(BOOKS), kept in step by setBooks / refreshBookList. @type {Book[]} */
 export let BOOK_LIST = [];
 /** Each book's saved state, by book id. @type {Record<string, BookState>} */
-export let states = {};
+export let states = Object.create(null);
 /** The book on screen: a book id, 'all', or null before start-up picks one. @type {string | null} */
 export let activeBook = null;
 
 /** Replace the catalog. @param {Record<string, Book>} next */
 export function setBooks(next) {
-  BOOKS = next;
+  const safe = Object.create(null);
+  if (next && typeof next === 'object') {
+    for (const k of Object.keys(next)) {
+      if (isSafeKey(k)) safe[k] = next[k];
+    }
+  }
+  BOOKS = safe;
   BOOK_LIST = Object.values(BOOKS);
 }
 
@@ -34,6 +44,7 @@ export function refreshBookList() {
 
 /** @param {string | null} bookId */
 export function setActiveBook(bookId) {
+  if (bookId != null && !isSafeKey(bookId)) return;
   activeBook = bookId;
 }
 
@@ -44,14 +55,19 @@ export function defaultState(book) {
 
 /** The on-screen book's state, created empty the first time. @returns {BookState} */
 export function getState() {
-  if (!states[activeBook]) {
-    states[activeBook] = defaultState(BOOKS[activeBook] || BOOK_LIST[0]);
+  if (!isSafeKey(activeBook)) return defaultState(BOOK_LIST[0] || { maxPrint: 0 });
+  if (!Object.prototype.hasOwnProperty.call(states, activeBook)) {
+    states[activeBook] = defaultState(getBook());
   }
   return states[activeBook];
 }
 
 /** The on-screen book, or the first book when none is chosen. @returns {Book} */
-export function getBook() { return BOOKS[activeBook] || BOOK_LIST[0]; }
+export function getBook() {
+  return (isSafeKey(activeBook) && Object.prototype.hasOwnProperty.call(BOOKS, activeBook))
+    ? BOOKS[activeBook]
+    : BOOK_LIST[0];
+}
 
 /**
  * Run `fn` as if `bookId` were on screen. The void/unvoid Sheets sync names
@@ -59,6 +75,7 @@ export function getBook() { return BOOKS[activeBook] || BOOK_LIST[0]; }
  * @param {string} bookId @param {() => void} fn
  */
 export function withActiveBook(bookId, fn) {
+  if (bookId != null && !isSafeKey(bookId)) return;
   const prev = activeBook;
   activeBook = bookId;
   try { fn(); } finally { activeBook = prev; }

@@ -53,9 +53,10 @@ describe('a lost Canada Post purchase response', () => {
     expect(err.outcomeUnknown).toBe(true);
     expect(err.message).toMatch(/may have been purchased/i);
     expect(err.message).not.toMatch(/no label was purchased/i);
+    const hasHost = (u, h) => { try { return new URL(u).hostname === h; } catch { return false; } };
     const calls = fetchMock.mock.calls.map(c => String(c[0]));
-    expect(calls.filter(u => u.includes('script.google.com')).length).toBe(1);
-    expect(calls.some(u => u.includes('canadapost-postescanada'))).toBe(false);
+    expect(calls.filter(u => hasHost(u, 'script.google.com')).length).toBe(1);
+    expect(calls.some(u => hasHost(u, 'api.canadapost-postescanada.ca'))).toBe(false);
   });
 
   it('does not replay a purchase the local backend was still working on', async () => {
@@ -66,7 +67,8 @@ describe('a lost Canada Post purchase response', () => {
     vi.stubGlobal('fetch', fetchMock);
     const err = await buy().catch(e => e);
     expect(err.outcomeUnknown).toBe(true);
-    expect(fetchMock.mock.calls.some(c => String(c[0]).includes('script.google.com'))).toBe(false);
+    const hasHost = (u, h) => { try { return new URL(u).hostname === h; } catch { return false; } };
+    expect(fetchMock.mock.calls.some(c => hasHost(String(c[0]), 'script.google.com'))).toBe(false);
   });
 });
 

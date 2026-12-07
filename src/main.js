@@ -42,7 +42,7 @@ import { escapeHtml, safeHttpUrl, jsArg } from './lib/html.js';
 import { planSheetsConnectionSync } from './lib/sheets-url.js';
 import { legacyCopy } from './lib/clipboard.js';
 import { needsSettleUp, settleByHandMenu } from './lib/settle-up-view.js';
-import { normalizeLetterhead, renderLetterhead } from './lib/letterhead.js';
+import { normalizeLetterhead, renderLetterhead, renderLetterheadElement, sanitizeLetterheadNode } from './lib/letterhead.js';
 import { bookSizeMessage, bookSizeReport } from './lib/book-size.js';
 import { keepPreviewEdits } from './lib/tax-center-preview.js';
 import { classifyImportRows, importBatches, importDateIssues, newImportId, parseImportDate } from './lib/import-batch.js';
@@ -692,7 +692,7 @@ import {
 } from './features/shipping.js';
 import {
   BOOKS, BOOK_LIST, states, activeBook, setBooks, refreshBookList, setActiveBook,
-  defaultState, getState, getBook, withActiveBook,
+  defaultState, getState, getBook, withActiveBook, isSafeKey,
   announceBookChanged, announceBookSaved, onBookEvent,
 } from './core/store.js';
 import { lazyFeature } from './lib/lazy-feature.js';
@@ -4310,7 +4310,7 @@ async function saveStateNow(bookId, rebase) {
     setSyncState('ok', '<b>Firestore</b> · saved · live sync on');
     const ind = $('save-ind'); if (ind) { ind.classList.add('show'); setTimeout(() => ind.classList.remove('show'), 2000); }
   } catch (e) {
-    console.error(`Firebase Save Error [${bookId}]:`, e);
+    console.error('Firebase Save Error [%s]:', bookId, e);
     // The optimistic UI already shows this change, but the cloud write
     // failed. Queue it (with backoff retry) so the change is never lost
     // and reconciles automatically instead of silently diverging.
@@ -4569,6 +4569,7 @@ Object.assign(window, { openSyncConflicts, keepSyncConflict, restoreSyncConflict
 refreshSyncConflictUi();
 
 export async function loadBook(bookId) {
+  if (!isSafeKey(bookId)) return;
   setSyncState('syncing', '<b>Firestore</b> · loading…');
   try {
     if (!fbReady) throw new Error('not ready');
@@ -5686,6 +5687,7 @@ async function applySampleTestData(testBookId) {
 }
 
 export function switchBook(bookId) {
+  if (!isSafeKey(bookId)) return;
   // Author sessions are locked to a single book; never switch them.
   if (isAuthor() && bookId !== activeBook) return;
   // If a non-'all' bookId no longer exists (e.g. just deleted), fall back to 'all'.
@@ -15179,8 +15181,8 @@ function currentLetterhead() {
   const value = { logo: letterheadLogo };
   LETTERHEAD_FIELDS.forEach(field => { value[field] = $('lh-' + field)?.value || ''; });
   value.body = $('lh-body')?.innerText || '';
-  value.bodyHtml = $('lh-body')?.innerHTML || '';
-  return normalizeLetterhead(value);
+  value.bodyHtml = sanitizeLetterheadNode($('lh-body'));
+  return normalizeLetterhead(value, undefined, { bodyHtmlSanitized: true });
 }
 
 function loadLetterhead() {
@@ -15195,7 +15197,7 @@ function loadLetterhead() {
 
 function previewLetterhead() {
   const host = $('letterhead-preview');
-  if (host) host.innerHTML = renderLetterhead(currentLetterhead());
+  if (host) host.replaceChildren(renderLetterheadElement(currentLetterhead()));
 }
 
 function saveLetterhead() {
@@ -16742,7 +16744,7 @@ async function reconcileSync() {
     } else if (/Failed to fetch|NetworkError|CORS/i.test(msg)) {
       hint = '<br><span style="font-size:var(--text-xs);">Your browser may be blocking the direct Stripe call (CORS). Try again, or use a restricted key.</span>';
     }
-    if (statusEl) statusEl.innerHTML = `<span style="color:var(--red);">Error: ${msg}</span>${hint}`;
+    if (statusEl) statusEl.innerHTML = `<span style="color:var(--red);">Error: ${escapeHtml(msg)}</span>${hint}`;
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = '↻ Sync from Stripe'; }
   }

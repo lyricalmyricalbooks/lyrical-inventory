@@ -111,6 +111,7 @@ export function collectNativeAmounts(state, book) {
   const s = state || {};
 
   const push = (scope, label, record, key, date, holder, curKey) => {
+    if (key === '__proto__' || key === 'constructor' || key === 'prototype') return;
     const target = holder || record;
     const v = Number(target[key]);
     if (!Number.isFinite(v) || v === 0) return;
