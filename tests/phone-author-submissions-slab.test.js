@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 
 const phone = readFileSync('src/styles/phone.css', 'utf8');
-const rule = (sel) => phone.match(new RegExp(`\\n\\s*${sel.replace(/[.]/g, '\\.')}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
+const rule = (sel) => phone.match(new RegExp(`\\n\\s*${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
 
 describe('phone Author Submissions notice', () => {
   it('is an inked slab with the amber edge', () => {

@@ -60,7 +60,8 @@ describe('server-side receipt extraction boundary', () => {
       ],
     });
     expect(run()).toEqual({ ok: true, receipts: [] });
-    const aiUrls = fetch.mock.calls.map(([url]) => url).filter(url => url.includes('generativelanguage.googleapis.com'));
+    const hasHost = (u, h) => { try { return new URL(u).hostname === h; } catch { return false; } };
+    const aiUrls = fetch.mock.calls.map(([url]) => url).filter(url => hasHost(url, 'generativelanguage.googleapis.com'));
     expect(aiUrls).toHaveLength(2);
     expect(aiUrls[0]).toContain('gemini-3.8-flash');
     expect(aiUrls[1]).toContain('gemini-3.6-flash');
@@ -74,7 +75,8 @@ describe('server-side receipt extraction boundary', () => {
       ],
     });
     expect(run()).toEqual({ ok: true, receipts: [] });
-    const aiUrls = fetch.mock.calls.map(([url]) => url).filter(url => url.includes('generativelanguage.googleapis.com'));
+    const hasHost = (u, h) => { try { return new URL(u).hostname === h; } catch { return false; } };
+    const aiUrls = fetch.mock.calls.map(([url]) => url).filter(url => hasHost(url, 'generativelanguage.googleapis.com'));
     expect(aiUrls).toHaveLength(2);
     expect(aiUrls[1]).toContain('gemini-3.6-flash');
   });

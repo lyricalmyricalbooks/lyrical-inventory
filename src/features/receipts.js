@@ -2850,9 +2850,8 @@ function parseEmlOrText(raw) {
   }
   // Collapse HTML to text if present
   if (/<\w+[^>]*>/.test(body)) {
-    const tmp = document.createElement('div');
-    tmp.innerHTML = body;
-    body = tmp.textContent || tmp.innerText || body;
+    const doc = new DOMParser().parseFromString(body, 'text/html');
+    body = doc.body?.textContent || body;
   }
   return body.replace(/\r/g, '').replace(/[ \t]+\n/g, '\n').trim();
 }

@@ -152,7 +152,7 @@ window._fbAdoptBook = async (bookId) => {
     const snap = await getDocsFromServer(collection(fs, 'books', bookId, 'data'));
     hasFirestoreData = !snap.empty;
   } catch (e) {
-    console.warn(`[FB] could not check the new storage for ${bookId}; trying next time`, e);
+    console.warn('[FB] could not check the new storage for %s; trying next time', bookId, e);
   }
   const decision = adoptDecision({ ...base, hasFirestoreData });
   if (decision !== 'adopt') return { decision };
@@ -197,17 +197,17 @@ window._fbAdoptBook = async (bookId) => {
       const again = await get(ref(db, `lyrical/books/${bookId}`));
       const againJson = again.exists() ? (again.val() || {}).data : null;
       if (againJson && againJson !== oldJson) late = compareCopies(JSON.parse(againJson), copy).onlyInOld;
-    } catch (e) { console.warn(`[FB] could not re-read the old storage for ${bookId}; the Storage check will compare it`, e); }
-    console.info(`[FB] ${bookId} moved to the new storage and checked`);
+    } catch (e) { console.warn('[FB] could not re-read the old storage for %s; the Storage check will compare it', bookId, e); }
+    console.info('[FB] %s moved to the new storage and checked', bookId);
     return { decision: 'adopted', state: copy, late };
   } catch (e) {
-    console.warn(`[FB] could not move ${bookId} to the new storage; it stays where it was`, e);
+    console.warn('[FB] could not move %s to the new storage; it stays where it was', bookId, e);
     if (wrote) {
       try {
         const batch = writeBatch(fs);
         written.forEach(id => batch.delete(bookPartRef(bookId, id)));
         await batch.commit();
-      } catch (cleanup) { console.warn(`[FB] could not remove the unchecked copy of ${bookId}`, cleanup); }
+      } catch (cleanup) { console.warn('[FB] could not remove the unchecked copy of %s', bookId, cleanup); }
     }
     return { decision: 'unknown' };
   }

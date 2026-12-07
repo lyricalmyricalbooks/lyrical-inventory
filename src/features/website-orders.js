@@ -30,7 +30,7 @@ import {
   showToast,
   today,
 } from '../main.js';
-import { BOOKS, BOOK_LIST, states, activeBook, getBook } from '../core/store.js';
+import { BOOKS, BOOK_LIST, states, activeBook, getBook, isSafeKey } from '../core/store.js';
 import { localDay } from '../lib/calendar-day.js';
 import { escapeHtml } from '../lib/html.js';
 import { stockToReturn } from '../lib/inventory.js';
@@ -465,6 +465,7 @@ function applyOne(id, { deferRender = false } = {}) {
   if (alreadyDone) { showToast('Order already applied', 'warn'); return; }
   // Use the matched book if it differs from active
   const targetBook = orderBookId(o);
+  if (!isSafeKey(targetBook)) { showToast('Cannot find book for this order', 'err'); return; }
   const targetState = states[targetBook];
   const targetBk = BOOKS[targetBook];
   if (!targetState || !targetBk) { showToast('Cannot find book for this order', 'err'); return; }

@@ -25,7 +25,7 @@ const modifiers = [
 
 for (const { selector, token } of modifiers) {
   test(`${selector} derives its fill and border from --${token} instead of a frozen rgba()`, () => {
-    const escaped = selector.replace(/\./g, '\\.');
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const rule = styles.match(new RegExp(`${escaped}\\s*\\{([\\s\\S]*?)\\n\\}`));
     expect(rule).not.toBeNull();
     expect(rule[1]).toMatch(new RegExp(`background:\\s*color-mix\\(in srgb,\\s*var\\(--${token}\\)\\s*8%,\\s*transparent\\);`));

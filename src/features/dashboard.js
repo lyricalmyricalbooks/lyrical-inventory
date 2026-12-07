@@ -631,11 +631,11 @@ function getProfitTiersHtml(book, stats, cur) {
         border-left:var(--stroke) solid ${isCompleted ? 'var(--green)' : isActive ? 'var(--gold2)' : 'transparent'};">
         <span style="display:flex; align-items:center; gap:8px;">
           <span style="color:${iconColor}; font-size:var(--text-xs); width:12px; display:inline-block; text-align:center;">${icon}</span>
-          <span>${escapeHtml(t.label)}<br><span style="font-size:var(--text-2xs);opacity:.55;font-weight:400;">${threshold}</span></span>
+          <span>${escapeHtml(t.label)}<br><span style="font-size:var(--text-2xs);opacity:.55;font-weight:400;">${escapeHtml(threshold)}</span></span>
         </span>
-        <span style="text-align:right; font-family:var(--font-mono); font-size:var(--text-xs); opacity:.75;" title="Revenue captured in this tier">${tierCapText}</span>
-        <span style="text-align:right; font-family:var(--font-mono); color:${earned > 0 ? 'var(--green)' : 'var(--text3)'};" title="Artist payout earned in this tier">${fmt(earned, cur)}</span>
-        <span style="text-align:right; color:${isActive ? 'var(--gold2)' : 'var(--text3)'};">${t.artistPct}%</span>
+        <span style="text-align:right; font-family:var(--font-mono); font-size:var(--text-xs); opacity:.75;" title="Revenue captured in this tier">${escapeHtml(tierCapText)}</span>
+        <span style="text-align:right; font-family:var(--font-mono); color:${earned > 0 ? 'var(--green)' : 'var(--text3)'};" title="Artist payout earned in this tier">${escapeHtml(fmt(earned, cur))}</span>
+        <span style="text-align:right; color:${isActive ? 'var(--gold2)' : 'var(--text3)'};">${escapeHtml(String(t.artistPct))}%</span>
       </div>
     `;
   }).join('');
@@ -652,17 +652,17 @@ function getRevenueProgressHtml(stats, tiers, nextTier, effectiveCap, cur) {
     const pct = Math.min(100, (stats.cumulativeRevenue / target) * 100);
     const nextTierIdx = tiers.indexOf(nextTier);
     const enterTier = tiers[nextTierIdx + 1];
-    const label = isBreakEvenTier ? 'to break-even' : enterTier ? `until ${enterTier.label}` : `completing ${nextTier.label}`;
+    const label = isBreakEvenTier ? 'to break-even' : enterTier ? `until ${escapeHtml(enterTier.label)}` : `completing ${escapeHtml(nextTier.label)}`;
     progressHtml = `
       <div style="margin-top:1rem; padding:12px; background:var(--ink); border-radius:var(--r2); border:var(--stroke-hair) solid rgba(255,255,255,.05);">
         <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
           <span style="font-size:var(--text-2xs); text-transform:uppercase; color:rgba(255,255,255,.58); letter-spacing:.1em;">Revenue Progress</span>
-          <span style="font-size:var(--text-xs); color:var(--gold3); font-family:var(--font-mono);">${fmt(revenueLeft, cur)} ${label}</span>
+          <span style="font-size:var(--text-xs); color:var(--gold3); font-family:var(--font-mono);">${escapeHtml(fmt(revenueLeft, cur))} ${label}</span>
         </div>
         <div class="bar-track" style="height:5px; margin-bottom:0;">
           <div class="bar-fill" style="width:${pct}%; height:5px; border-radius:var(--r-pill);"></div>
         </div>
-        <div style="font-size:var(--text-2xs);color:rgba(255,255,255,.62);margin-top:6px;">${fmt(stats.cumulativeRevenue, cur)} of ${fmt(target, cur)} to reach ${enterTier ? enterTier.label : 'next tier'}</div>
+        <div style="font-size:var(--text-2xs);color:rgba(255,255,255,.62);margin-top:6px;">${escapeHtml(fmt(stats.cumulativeRevenue, cur))} of ${escapeHtml(fmt(target, cur))} to reach ${enterTier ? escapeHtml(enterTier.label) : 'next tier'}</div>
       </div>
     `;
   } else {
@@ -1000,6 +1000,7 @@ function pendingPayoutRequest(state, stats) {
 // framed as an outstanding obligation, plus any request the artist has sent.
 function getPayoutRequestHtml(bookId, stats, cur, owed) {
   if (!(owed > 0.01)) return '';
+  const safeBookId = escapeHtml(String(bookId));
   const authorView = isAuthor();
   const pending = pendingPayoutRequest(states[bookId], stats);
 
@@ -1011,8 +1012,8 @@ function getPayoutRequestHtml(bookId, stats, cur, owed) {
         background:var(--gold-bg); border:var(--stroke-hair) solid var(--gold-line); border-left:var(--stroke) solid var(--gold);
         border-radius:var(--r2); padding:12px 14px; margin-bottom:1.25rem;">
         <div>
-          <div style="font-weight:600; color:var(--text2); font-size:var(--text-base);">The artist requested a payout of ${fmt(pending.amount, cur)}</div>
-          <div style="font-size:var(--text-xs); color:var(--text3); margin-top:2px;">Requested ${escapeHtml(pending.requestedAt ? localDay(pending.requestedAt) : '—')} · ${fmt(owed, cur)} currently owed</div>
+          <div style="font-weight:600; color:var(--text2); font-size:var(--text-base);">The artist requested a payout of ${escapeHtml(fmt(pending.amount, cur))}</div>
+          <div style="font-size:var(--text-xs); color:var(--text3); margin-top:2px;">Requested ${escapeHtml(pending.requestedAt ? localDay(pending.requestedAt) : '—')} · ${escapeHtml(fmt(owed, cur))} currently owed</div>
         </div>
         <button class="btn gold" onclick="toggleArtistPayoutForm(${jsArg(bookId)})">Record payout</button>
       </div>`;
@@ -1020,7 +1021,7 @@ function getPayoutRequestHtml(bookId, stats, cur, owed) {
 
   const pendingHtml = pending ? `
         <div style="font-size:var(--text-xs); color:var(--text3); margin-top:6px;">
-          ✓ You requested ${fmt(pending.amount, cur)} on ${escapeHtml(pending.requestedAt ? localDay(pending.requestedAt) : '—')} — the publisher has been notified.
+          ✓ You requested ${escapeHtml(fmt(pending.amount, cur))} on ${escapeHtml(pending.requestedAt ? localDay(pending.requestedAt) : '—')} — the publisher has been notified.
         </div>` : '';
 
   return `
@@ -1029,10 +1030,10 @@ function getPayoutRequestHtml(bookId, stats, cur, owed) {
       <div style="display:flex; justify-content:space-between; align-items:center; gap:14px; flex-wrap:wrap;">
         <div>
           <div class="hs-label" style="color:var(--text3);">Available to request</div>
-          <div class="hs-val" style="color:var(--gold-text); font-size:24px; font-weight:700;">${fmt(owed, cur)}</div>
+          <div class="hs-val" style="color:var(--gold-text); font-size:24px; font-weight:700;">${escapeHtml(fmt(owed, cur))}</div>
           <div style="font-size:var(--text-xs); color:var(--text3); margin-top:2px;">your share of profit, not yet paid out</div>
         </div>
-        <button class="btn gold" id="request-payout-btn-${bookId}" style="padding:10px 18px; font-size:var(--text-sm);"
+        <button class="btn gold" id="request-payout-btn-${safeBookId}" style="padding:10px 18px; font-size:var(--text-sm);"
           onclick="requestArtistPayout(${jsArg(bookId)})">${pending ? 'Send reminder' : 'Request payout'}</button>
       </div>
       ${pendingHtml}
@@ -1040,6 +1041,7 @@ function getPayoutRequestHtml(bookId, stats, cur, owed) {
 }
 
 function getPayoutHistoryHtml(stats, bookId, cur) {
+  const safeBookId = escapeHtml(String(bookId));
   const payouts = stats.payouts || [];
   const issues = artistSettlementIssues(states[bookId] || {});
 
@@ -1049,7 +1051,7 @@ function getPayoutHistoryHtml(stats, bookId, cur) {
   if (_artistPayouts) {
     for (const p of _artistPayouts) {
       if (p.voided && p.settlement) {
-        undone += `<div class="ps-payout-row"><span class="ps-payout-row-main"><strong>Undone author settlement</strong><span class="ps-payout-row-meta">${fmtD(p.date)} · Original amount ${fmt(p.settlement.balance.amount, p.settlement.cur)} · balances recalculated</span></span></div>`;
+        undone += `<div class="ps-payout-row"><span class="ps-payout-row-main"><strong>Undone author settlement</strong><span class="ps-payout-row-meta">${escapeHtml(fmtD(p.date))} · Original amount ${escapeHtml(fmt(p.settlement.balance.amount, p.settlement.cur))} · balances recalculated</span></span></div>`;
       }
     }
   }
@@ -1076,8 +1078,8 @@ function getPayoutHistoryHtml(stats, bookId, cur) {
       return `<div class="ps-payout-form">
         ${issues.has(p.id) ? '<p class="ps-payout-preview is-warn">Needs review: this settlement overlaps another payment, or a sale or expense it covered changed. Check the actual payments and undo the incorrect record.</p>' : ''}
         <div class="ps-payout-row">
-          <span class="ps-payout-row-main"><strong>${summary.title}</strong><span class="ps-payout-row-meta">${fmtD(p.date)}${p.method ? ' · ' + escapeHtml(p.method) : ''}</span></span>
-          <span class="ps-payout-row-amt">${credit < 0 ? '−' : ''}${fmt(Math.abs(credit), cur)}</span>
+          <span class="ps-payout-row-main"><strong>${escapeHtml(summary.title)}</strong><span class="ps-payout-row-meta">${escapeHtml(fmtD(p.date))}${p.method ? ' · ' + escapeHtml(p.method) : ''}</span></span>
+          <span class="ps-payout-row-amt">${credit < 0 ? '−' : ''}${escapeHtml(fmt(Math.abs(credit), cur))}</span>
         </div>
         <p class="ps-payout-preview">${escapeHtml(summary.detail)} ${p.notes ? escapeHtml(p.notes) : ''}</p>
         <div class="ps-payout-actions">
@@ -1085,8 +1087,8 @@ function getPayoutHistoryHtml(stats, bookId, cur) {
           ${!isAuthor() ? `<button class="btn tx sys-target" onclick="undoRecordedArtistSettlement(${jsArg(bookId)}, ${jsArg(p.id)})">Undo settlement</button>` : ''}
         </div>
         <details><summary>View settlement explanation</summary>
-          <label for="artist-settlement-receipt-${bookId}-${pid}">Recorded explanation for the author</label>
-          <textarea id="artist-settlement-receipt-${bookId}-${pid}" rows="12" readonly>${escapeHtml(p.settlement.statement)}</textarea>
+          <label for="artist-settlement-receipt-${safeBookId}-${pid}">Recorded explanation for the author</label>
+          <textarea id="artist-settlement-receipt-${safeBookId}-${pid}" rows="12" readonly>${escapeHtml(p.settlement.statement)}</textarea>
         </details>
       </div>`;
     }
@@ -1104,14 +1106,14 @@ function getPayoutHistoryHtml(stats, bookId, cur) {
       p.method ? escapeHtml(p.method) : '',
       p.notes ? escapeHtml(p.notes) : '',
       fxNote ? escapeHtml(fxNote) : '',
-      netted > 0.005 ? `netted ${fmt(netted, cur)} owed to you` : '',
+      netted > 0.005 ? `netted ${escapeHtml(fmt(netted, cur))} owed to you` : '',
       p.editedAt ? 'edited' : '',
     ].filter(Boolean).join(' · ');
     return `
         <div class="ps-payout-row">
           <span class="ps-payout-row-main">
-            <span class="ps-payout-row-amt">${fmt(parseFloat(p.amount) || 0, cur)}</span>
-            <span class="ps-payout-row-meta">${fmtD(p.date) ?? '—'}${meta ? ' · ' + meta : ''}</span>
+            <span class="ps-payout-row-amt">${escapeHtml(fmt(parseFloat(p.amount) || 0, cur))}</span>
+            <span class="ps-payout-row-meta">${escapeHtml(fmtD(p.date) ?? '—')}${meta ? ' · ' + meta : ''}</span>
           </span>
           <span class="ps-payout-row-actions">
             <button class="btn tx sm sys-target ps-payout-edit"
@@ -1127,7 +1129,7 @@ function getPayoutHistoryHtml(stats, bookId, cur) {
   return `${rows}${undone}
         <div class="ps-payout-total">
           <span>${payouts.length} payout${payouts.length === 1 ? '' : 's'}</span>
-          <span class="ps-payout-total-val">${fmt(stats.totalPaidToArtist ?? 0, cur)}</span>
+          <span class="ps-payout-total-val">${escapeHtml(fmt(stats.totalPaidToArtist ?? 0, cur))}</span>
         </div>`;
 }
 function renderProfitSharingBreakdown(bookId) {
@@ -1159,7 +1161,7 @@ function renderProfitSharingBreakdown(bookId) {
     <div style="margin-bottom:1rem;">
        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">
          <span class="sect sect-inline">Payout Tiers</span>
-         <span style="font-size:var(--text-xs); color:var(--text3);">Publisher keeps: <strong style="color:var(--text); font-size:var(--text-base);">${fmt(stats.netPublisher, cur)}</strong></span>
+         <span style="font-size:var(--text-xs); color:var(--text3);">Publisher keeps: <strong style="color:var(--text); font-size:var(--text-base);">${escapeHtml(fmt(stats.netPublisher, cur))}</strong></span>
        </div>
        ${tierHeader}
        ${tierHtml}
@@ -1206,20 +1208,20 @@ function renderProfitSharingBreakdown(bookId) {
     <div class="ps-stat-grid ${statCols}">
       <div class="ps-stat-card">
         <div class="ps-stat-label">Artist earnings</div>
-        <div class="ps-stat-val is-positive">${fmt(stats.totalArtistEarned, cur)}</div>
+        <div class="ps-stat-val is-positive">${escapeHtml(fmt(stats.totalArtistEarned, cur))}</div>
         <div class="ps-stat-sub">lifetime total</div>
       </div>
       <div class="ps-stat-card">
         <div class="ps-stat-label">${hasSettlements ? 'Earnings settled' : 'Paid to artist'}</div>
-        <div class="ps-stat-val is-muted">${fmt(stats.totalPaidToArtist, cur)}</div>
+        <div class="ps-stat-val is-muted">${escapeHtml(fmt(stats.totalPaidToArtist, cur))}</div>
         <div class="ps-stat-sub">${stats.payouts?.length || 0} payout${(stats.payouts?.length || 0) !== 1 ? 's' : ''} recorded</div>
       </div>
       ${heldCardHtml}
       <div class="ps-stat-card is-lead tone-${owedTone}">
-        <div class="ps-stat-label">${owedLabel}</div>
-        <div class="ps-stat-val">${owedVal}</div>
+        <div class="ps-stat-label">${escapeHtml(owedLabel)}</div>
+        <div class="ps-stat-val">${escapeHtml(owedVal)}</div>
         ${owed > 0.01 ? owedFromSalesHtml(bookId, owed, cur) : ''}
-        <div class="ps-stat-sub">${owedSub}</div>
+        <div class="ps-stat-sub">${escapeHtml(owedSub)}</div>
       </div>
     </div>
     ${payoutRequestHtml}
@@ -1238,9 +1240,10 @@ function renderProfitSharingBreakdown(bookId) {
 function getPayoutFormHtml(bookId, cur, owed) {
   if (isAuthor()) return '';
 
+  const safeBookId = escapeHtml(String(bookId));
   const nativeCode = normalizeCurrencyCode(cur, 'CAD');
   const curOptions = Object.keys(CODE_TO_SYMBOL).map(code =>
-    `<option value="${code}"${code === nativeCode ? ' selected' : ''}>${getSym(code)} ${code}</option>`
+    `<option value="${code}"${code === nativeCode ? ' selected' : ''}>${escapeHtml(getSym(code))} ${code}</option>`
   ).join('');
 
   // Offer to net what the artist owes the shop against this payment. Only worth
@@ -1248,52 +1251,52 @@ function getPayoutFormHtml(bookId, cur, owed) {
   const st = states[bookId];
   const plan = planNetPayout(owed, st && st.artistReceivables, st && st.artistPayouts);
   const netHtml = plan.offset > 0.005 ? `
-        <label class="ps-payout-net" for="ap-net-${bookId}">
-          <input type="checkbox" id="ap-net-${bookId}" checked onchange="onArtistPayoutNetChange(${jsArg(bookId)})">
-          <span>Net against what the artist owes you — clears ${fmt(plan.offset, cur)}, so you send ${fmt(plan.cashToPay, cur)}</span>
+        <label class="ps-payout-net" for="ap-net-${safeBookId}">
+          <input type="checkbox" id="ap-net-${safeBookId}" checked onchange="onArtistPayoutNetChange(${jsArg(bookId)})">
+          <span>Net against what the artist owes you — clears ${escapeHtml(fmt(plan.offset, cur))}, so you send ${escapeHtml(fmt(plan.cashToPay, cur))}</span>
         </label>` : '';
 
   return `
-      <div id="artist-payout-form-${bookId}" class="ps-payout-form sys-container" hidden>
+      <div id="artist-payout-form-${safeBookId}" class="ps-payout-form sys-container" hidden>
         <div class="ps-payout-fields">
           <div class="form-group">
-            <label for="ap-amount-${bookId}">Amount</label>
-            <input type="number" id="ap-amount-${bookId}" class="ps-payout-num" step="0.01" min="0" inputmode="decimal"
+            <label for="ap-amount-${safeBookId}">Amount</label>
+            <input type="number" id="ap-amount-${safeBookId}" class="ps-payout-num" step="0.01" min="0" inputmode="decimal"
               placeholder="${owed > 0.01 ? owed.toFixed(2) : '0.00'}" oninput="previewArtistPayout(${jsArg(bookId)})">
           </div>
           <div class="form-group">
-            <label for="ap-cur-${bookId}">Currency</label>
-            <select id="ap-cur-${bookId}" class="ps-payout-num" onchange="onArtistPayoutCurrencyChange(${jsArg(bookId)})">${curOptions}</select>
+            <label for="ap-cur-${safeBookId}">Currency</label>
+            <select id="ap-cur-${safeBookId}" class="ps-payout-num" onchange="onArtistPayoutCurrencyChange(${jsArg(bookId)})">${curOptions}</select>
           </div>
           <div class="form-group">
-            <label for="ap-date-${bookId}">Date</label>
-            <input type="date" id="ap-date-${bookId}" class="ps-payout-num" value="${today()}">
+            <label for="ap-date-${safeBookId}">Date</label>
+            <input type="date" id="ap-date-${safeBookId}" class="ps-payout-num" value="${today()}">
           </div>
           <div class="form-group">
-            <label for="ap-method-${bookId}">Method (optional)</label>
-            <input type="text" id="ap-method-${bookId}" placeholder="e-Transfer, PayPal…">
+            <label for="ap-method-${safeBookId}">Method (optional)</label>
+            <input type="text" id="ap-method-${safeBookId}" placeholder="e-Transfer, PayPal…">
           </div>
           <div class="form-group">
-            <label for="ap-notes-${bookId}">Notes (optional)</label>
-            <input type="text" id="ap-notes-${bookId}" placeholder="Anything worth remembering">
+            <label for="ap-notes-${safeBookId}">Notes (optional)</label>
+            <input type="text" id="ap-notes-${safeBookId}" placeholder="Anything worth remembering">
           </div>
         </div>
         <!-- Shown only while the chosen currency differs from the book's. The rate
              is fetched live; when the lookup fails the publisher types one here
              rather than being blocked from recording a payment that did happen. -->
-        <div class="ps-payout-fx" id="ap-fx-row-${bookId}" hidden>
-          <label for="ap-rate-${bookId}">Rate to ${escapeHtml(nativeCode)}</label>
-          <input type="number" id="ap-rate-${bookId}" class="ps-payout-num" step="0.0001" min="0" inputmode="decimal"
+        <div class="ps-payout-fx" id="ap-fx-row-${safeBookId}" hidden>
+          <label for="ap-rate-${safeBookId}">Rate to ${escapeHtml(nativeCode)}</label>
+          <input type="number" id="ap-rate-${safeBookId}" class="ps-payout-num" step="0.0001" min="0" inputmode="decimal"
             oninput="previewArtistPayout(${jsArg(bookId)})">
-          <span class="ps-payout-fx-note" id="ap-fx-note-${bookId}"></span>
+          <span class="ps-payout-fx-note" id="ap-fx-note-${safeBookId}"></span>
         </div>
         ${netHtml}
         <!-- Live verdict on what the typed amount does to the balance. Announced
              politely so a screen reader hears the overpayment warning too. -->
-        <div class="ps-payout-preview" id="ap-preview-${bookId}" role="status" aria-live="polite"></div>
+        <div class="ps-payout-preview" id="ap-preview-${safeBookId}" role="status" aria-live="polite"></div>
         <div class="ps-payout-actions">
-          <button class="btn gold" id="ap-save-${bookId}" onclick="saveArtistPayout(${jsArg(bookId)})">Save payout</button>
-          ${owed > 0.01 ? `<button class="btn" onclick="fillArtistPayoutFull(${jsArg(bookId)})">Pay full balance (${fmt(plan.offset > 0.005 ? plan.cashToPay : owed, cur)})</button>` : ''}
+          <button class="btn gold" id="ap-save-${safeBookId}" onclick="saveArtistPayout(${jsArg(bookId)})">Save payout</button>
+          ${owed > 0.01 ? `<button class="btn" onclick="fillArtistPayoutFull(${jsArg(bookId)})">Pay full balance (${escapeHtml(fmt(plan.offset > 0.005 ? plan.cashToPay : owed, cur))})</button>` : ''}
           <button class="btn tx" onclick="toggleArtistPayoutForm(${jsArg(bookId)})">Cancel</button>
         </div>
       </div>`;

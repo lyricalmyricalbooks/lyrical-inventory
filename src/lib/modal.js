@@ -266,12 +266,17 @@ export function normalizeConfirmArgs(message, opts = {}) {
 export function htmlToPlainText(value) {
   const raw = String(value ?? '');
   if (!/[<&]/.test(raw)) return raw;
-  return raw
+  let out = raw
     .replace(/<\s*br\s*\/?\s*>/gi, '\n')
-    .replace(/<\s*\/\s*(p|div|li|tr|h[1-6])\s*>/gi, '\n')
+    .replace(/<\s*\/\s*(p|div|li|tr|h[1-6])\s*>/gi, '\n');
+  let prev;
+  do {
+    prev = out;
     // Only real tags: "Jane <jane@example.com>" or "I <3 it" is text, and
     // stripping it hid who a can't-be-unsent email was going to.
-    .replace(/<\/?[a-z][a-z0-9]*(\s[^<>]*)?\/?>/gi, '')
+    out = out.replace(/<\/?[a-z][a-z0-9]*([\s/][^<>]*)?\/?>/gi, '');
+  } while (out !== prev);
+  return out
     .replace(/&nbsp;/gi, ' ')
     .replace(/&lt;/gi, '<')
     .replace(/&gt;/gi, '>')

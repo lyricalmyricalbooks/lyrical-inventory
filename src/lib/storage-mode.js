@@ -118,7 +118,7 @@ export function missingFromNew(oldState, newState) {
 export function restoreRecords(state, onlyInOld = []) {
   let added = 0;
   for (const { part, row } of onlyInOld || []) {
-    if (!part || row == null) continue;
+    if (!part || part === '__proto__' || part === 'constructor' || part === 'prototype' || row == null) continue;
     if (!Array.isArray(state[part])) state[part] = [];
     insertRow(part, state[part], JSON.parse(JSON.stringify(row)));
     added += 1;
