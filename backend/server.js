@@ -56,9 +56,14 @@ function canadaPostUsesOAuth(endpoint) {
   }
 }
 
-async function canadaPostAuthHeader(key, secret, endpoint, scope = 'merchant') {
+function evictCanadaPostToken(key, scope = 'merchant') {
+  const wantScope = String(scope || '').trim() || 'merchant';
+  cpTokenCache.delete(`${String(key || '').trim()}::${wantScope}`);
+}
+
+async function canadaPostAuthHeader(key, secret, endpoint, scope = 'merchant', forceRefresh = false) {
   const basic = 'Basic ' + Buffer.from(`${key.trim()}:${secret.trim()}`).toString('base64');
-  if (!canadaPostUsesOAuth(endpoint)) return { header: basic, mode: 'basic' };
+  if (!canadaPostUsesOAuth(endpoint)) return { header: basic, mode: 'basic', fromCache: false };
 
   // Scope is per-API: Rating and Shipping are separate subscriptions and a token
   // minted for one is not necessarily accepted by the other. It is cached under
@@ -66,9 +71,13 @@ async function canadaPostAuthHeader(key, secret, endpoint, scope = 'merchant') {
   // the first one's token.
   const wantScope = String(scope || '').trim() || 'merchant';
   const cacheKey = `${key.trim()}::${wantScope}`;
-  const cached = cpTokenCache.get(cacheKey);
-  if (cached && cached.expiresAt > Date.now()) {
-    return { header: `Bearer ${cached.token}`, mode: 'oauth' };
+  if (forceRefresh) {
+    cpTokenCache.delete(cacheKey);
+  } else {
+    const cached = cpTokenCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return { header: `Bearer ${cached.token}`, mode: 'oauth', fromCache: true };
+    }
   }
 
   try {
@@ -96,14 +105,25 @@ async function canadaPostAuthHeader(key, secret, endpoint, scope = 'merchant') {
     const tokenJson = await tokenRes.json().catch(() => ({}));
     if (tokenJson && tokenJson.access_token) {
       cpTokenCache.set(cacheKey, { token: tokenJson.access_token, expiresAt: Date.now() + 55 * 60 * 1000 });
-      return { header: `Bearer ${tokenJson.access_token}`, mode: 'oauth' };
+      return { header: `Bearer ${tokenJson.access_token}`, mode: 'oauth', fromCache: false };
     }
     // Fall back to Basic rather than aborting: Canada Post's own status code is
     // a better error than one guessed here, and it reaches the client verbatim.
-    return { header: basic, mode: 'basic', oauthNote: tokenJson?.error_description || tokenJson?.error || '' };
+    return { header: basic, mode: 'basic', fromCache: false, oauthNote: tokenJson?.error_description || tokenJson?.error || '' };
   } catch (err) {
-    return { header: basic, mode: 'basic', oauthNote: err.message };
+    return { header: basic, mode: 'basic', fromCache: false, oauthNote: err.message };
   }
+}
+
+async function fetchCanadaPostWithRetry(key, secret, endpoint, scope, buildFetch) {
+  let auth = await canadaPostAuthHeader(key, secret, endpoint, scope, false);
+  let cpRes = await fetch(endpoint, buildFetch(auth));
+  if (cpRes.status === 401 && auth.mode === 'oauth' && auth.fromCache) {
+    evictCanadaPostToken(key, scope);
+    auth = await canadaPostAuthHeader(key, secret, endpoint, scope, true);
+    cpRes = await fetch(endpoint, buildFetch(auth));
+  }
+  return { cpRes, auth };
 }
 
 const server = http.createServer(async (req, res) => {
@@ -122,15 +142,13 @@ const server = http.createServer(async (req, res) => {
     if (route === 'GET /health') return sendJson(res, 200, { ok: true, uptime: process.uptime() });
     if (route === 'POST /api/auth/login') return handleLogin(req, res);
 
-    // Canada Post Direct API Proxy
+    // Canada Post Direct API Proxy (supports POST rating/manifest and GET shipment lookups)
     if (url.pathname === '/api/canadapost/rates' && req.method === 'POST') {
       const body = await readJson(req, res);
       if (!body) return;
-      // jsonPayload since the client moved to the JSON API; xmlPayload is read
-      // as a fallback so an older cached bundle keeps working rather than
-      // POSTing `undefined` as its body.
-      const { jsonPayload, xmlPayload, apiKey, apiSecret, targetEndpoint } = body;
+      const { jsonPayload, xmlPayload, apiKey, apiSecret, targetEndpoint, method: bodyMethod, scope } = body;
       const payload = jsonPayload || xmlPayload;
+      const upstreamMethod = String(bodyMethod || (payload ? 'POST' : 'GET')).toUpperCase();
       const key = apiKey || process.env.CANADAPOST_API_KEY;
       const secret = apiSecret || process.env.CANADAPOST_API_SECRET;
       const rawEndpoint = targetEndpoint || 'https://api.canadapost-postescanada.ca/prod/devportal-portaildesdeveloppeurs/rating/v1/prices';
@@ -142,22 +160,23 @@ const server = http.createServer(async (req, res) => {
       if (!endpoint) {
         return sendJson(res, 400, { error: 'Invalid or disallowed Canada Post rating endpoint' });
       }
-      if (!payload) {
+      if (upstreamMethod !== 'GET' && upstreamMethod !== 'DELETE' && !payload) {
         return sendJson(res, 400, { error: 'Missing Canada Post rating payload' });
       }
 
       try {
-        const auth = await canadaPostAuthHeader(key, secret, endpoint);
-        const cpRes = await fetch(endpoint, {
-          method: 'POST',
-          redirect: 'error',
-          headers: {
+        const { cpRes, auth } = await fetchCanadaPostWithRetry(key, secret, endpoint, scope, (a) => {
+          const headers = {
             'Accept': 'application/json',
-            'Content-Type': 'application/json',
-            'Authorization': auth.header,
+            'Authorization': a.header,
             'Accept-language': 'en-CA'
-          },
-          body: payload
+          };
+          const opts = { method: upstreamMethod, redirect: 'error', headers };
+          if (payload && upstreamMethod !== 'GET' && upstreamMethod !== 'DELETE') {
+            headers['Content-Type'] = 'application/json';
+            opts.body = payload;
+          }
+          return opts;
         });
 
         const text = await cpRes.text();
@@ -177,14 +196,14 @@ const server = http.createServer(async (req, res) => {
 
       try {
         const endpoint = `https://api.canadapost-postescanada.ca/prod/devportal-portaildesdeveloppeurs/tracking/v1/pins/${encodeURIComponent(pin)}/summaries`;
-        const auth = await canadaPostAuthHeader(apiKey, apiSecret, endpoint);
-        const cpRes = await fetch(endpoint, {
+        const { cpRes, auth } = await fetchCanadaPostWithRetry(apiKey, apiSecret, endpoint, 'merchant', (a) => ({
+          redirect: 'error',
           headers: {
             'Accept': 'application/json',
-            'Authorization': auth.header,
+            'Authorization': a.header,
             'Accept-language': 'en-CA'
           }
-        });
+        }));
         const text = await cpRes.text();
         return sendJson(res, cpRes.status, { ok: cpRes.ok, status: cpRes.status, authMode: auth.mode, json: text });
       } catch (err) {
@@ -195,8 +214,9 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/canadapost/shipment' && req.method === 'POST') {
       const body = await readJson(req, res);
       if (!body) return;
-      const { jsonPayload, xmlPayload, apiKey, apiSecret, targetEndpoint, customerNumber, zonosAccountKey, scope } = body;
+      const { jsonPayload, xmlPayload, apiKey, apiSecret, targetEndpoint, customerNumber, zonosAccountKey, scope, method: bodyMethod } = body;
       const payload = jsonPayload || xmlPayload;
+      const upstreamMethod = String(bodyMethod || 'POST').toUpperCase();
       const key = apiKey || process.env.CANADAPOST_API_KEY;
       const secret = apiSecret || process.env.CANADAPOST_API_SECRET;
       const custNum = customerNumber || process.env.CANADAPOST_CUSTOMER_NUMBER || '';
@@ -215,27 +235,28 @@ const server = http.createServer(async (req, res) => {
       if (!custNum) {
         return sendJson(res, 400, { error: 'Missing Canada Post customer number — a shipment cannot be attached to an account without it' });
       }
-      // A shipment request with no body would be answered by Canada Post with a
-      // schema error, which reads as "your address is wrong" rather than "this
-      // proxy dropped the payload". Catch it here instead.
-      if (!payload) {
+      if (upstreamMethod !== 'GET' && upstreamMethod !== 'DELETE' && !payload) {
         return sendJson(res, 400, { error: 'Missing Canada Post shipment payload — no label was created' });
       }
 
       try {
-        const auth = await canadaPostAuthHeader(key, secret, endpoint, scope);
-        const headers = {
-          'Accept': 'application/json',
-          'Content-Type': 'application/json',
-          'Authorization': auth.header,
-          'Accept-language': 'en-CA'
-        };
         const zKey = zonosAccountKey || process.env.CANADAPOST_ZONOS_KEY;
-        if (zKey && zKey.trim()) {
-          headers['X-CPC-Zonos-Key'] = zKey.trim();
-        }
-
-        const cpRes = await fetch(endpoint, { method: 'POST', redirect: 'error', headers, body: payload });
+        const { cpRes, auth } = await fetchCanadaPostWithRetry(key, secret, endpoint, scope, (a) => {
+          const headers = {
+            'Accept': 'application/json',
+            'Authorization': a.header,
+            'Accept-language': 'en-CA'
+          };
+          if (zKey && zKey.trim()) {
+            headers['X-CPC-Zonos-Key'] = zKey.trim();
+          }
+          const opts = { method: upstreamMethod, redirect: 'error', headers };
+          if (payload && upstreamMethod !== 'GET' && upstreamMethod !== 'DELETE') {
+            headers['Content-Type'] = 'application/json';
+            opts.body = payload;
+          }
+          return opts;
+        });
 
         const text = await cpRes.text();
         return sendJson(res, cpRes.status, { ok: cpRes.ok, status: cpRes.status, authMode: auth.mode, oauthNote: auth.oauthNote || '', json: text });
@@ -258,22 +279,22 @@ const server = http.createServer(async (req, res) => {
       if (!apiKey || !apiSecret) return sendJson(res, 400, { error: 'Missing Canada Post credentials' });
 
       try {
-        const auth = await canadaPostAuthHeader(apiKey, apiSecret, safeArtifactUrl);
-        const cpRes = await fetch(safeArtifactUrl, {
+        const { cpRes } = await fetchCanadaPostWithRetry(apiKey, apiSecret, safeArtifactUrl, 'merchant', (a) => ({
           redirect: 'error',
           headers: {
-            'Accept': 'application/pdf',
-            'Authorization': auth.header
+            'Accept': 'application/pdf, image/png, application/zpl, */*;q=0.5',
+            'Authorization': a.header
           }
-        });
+        }));
 
         if (!cpRes.ok) {
           return sendJson(res, cpRes.status, { error: `Artifact fetch failed: ${cpRes.statusText}` });
         }
 
         const buffer = await cpRes.arrayBuffer();
+        const contentType = cpRes.headers.get('content-type') || 'application/pdf';
         res.writeHead(200, {
-          'Content-Type': 'application/pdf',
+          'Content-Type': contentType,
           'Content-Disposition': 'inline; filename="canadapost-shipping-label.pdf"'
         });
         res.end(Buffer.from(buffer));
@@ -286,11 +307,13 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/canadapost/refund' && (req.method === 'POST' || req.method === 'DELETE')) {
       const body = await readJson(req, res);
       if (!body) return;
-      const { shipmentId, apiKey, apiSecret, targetEndpoint, customerNumber, email } = body;
+      const { shipmentId, apiKey, apiSecret, targetEndpoint, customerNumber, email, method: bodyMethod } = body;
+      const upstreamMethod = String(bodyMethod || req.method || 'POST').toUpperCase();
       const key = apiKey || process.env.CANADAPOST_API_KEY;
       const secret = apiSecret || process.env.CANADAPOST_API_SECRET;
       const custNum = customerNumber || process.env.CANADAPOST_CUSTOMER_NUMBER || '';
-      const rawEndpoint = targetEndpoint || `https://api.canadapost-postescanada.ca/prod/devportal-portaildesdeveloppeurs/shipping/v1/${encodeURIComponent(custNum)}/${encodeURIComponent(custNum)}/shipments/${encodeURIComponent(shipmentId || '')}/refund`;
+      const defaultTail = upstreamMethod === 'DELETE' ? '' : '/refund';
+      const rawEndpoint = targetEndpoint || `https://api.canadapost-postescanada.ca/prod/devportal-portaildesdeveloppeurs/shipping/v1/${encodeURIComponent(custNum)}/${encodeURIComponent(custNum)}/shipments/${encodeURIComponent(shipmentId || '')}${defaultTail}`;
       const endpoint = validateCanadaPostUrl(rawEndpoint);
 
       if (!key || !secret) {
@@ -301,25 +324,78 @@ const server = http.createServer(async (req, res) => {
       }
 
       try {
-        const auth = await canadaPostAuthHeader(key, secret, endpoint);
-        const headers = {
-          'Accept': 'application/json',
-          'Content-Type': 'application/json',
-          'Authorization': auth.header,
-          'Accept-language': 'en-CA'
-        };
-
-        const cpRes = await fetch(endpoint, {
-          method: 'POST',
-          redirect: 'error',
-          headers,
-          body: JSON.stringify({ email: email || 'publisher@lyricalmyrical.com' })
+        const { cpRes, auth } = await fetchCanadaPostWithRetry(key, secret, endpoint, 'merchant', (a) => {
+          const headers = {
+            'Accept': 'application/json',
+            'Authorization': a.header,
+            'Accept-language': 'en-CA'
+          };
+          const opts = { method: upstreamMethod, redirect: 'error', headers };
+          if (upstreamMethod !== 'DELETE') {
+            headers['Content-Type'] = 'application/json';
+            opts.body = email ? JSON.stringify({ email }) : '{}';
+          }
+          return opts;
         });
 
         const text = await cpRes.text();
         return sendJson(res, cpRes.status, { ok: cpRes.ok, status: cpRes.status, authMode: auth.mode, json: text });
       } catch (err) {
         return sendJson(res, 502, { error: `Canada Post refund proxy error: ${err.message}` });
+      }
+    }
+
+    if (url.pathname === '/api/chitchats' && req.method === 'POST') {
+      const body = await readJson(req, res);
+      if (!body) return;
+      const { endpoint, method: rawMethod, accessToken, body: ccBody, artifact } = body;
+      const method = String(rawMethod || 'GET').toUpperCase();
+      const token = String(accessToken || '').trim();
+      const allowedHosts = new Map([
+        ['chitchats.com', 'https://chitchats.com'],
+        ['staging.chitchats.com', 'https://staging.chitchats.com']
+      ]);
+      let parsedCc = null;
+      try { parsedCc = new URL(String(endpoint || '')); } catch { parsedCc = null; }
+      const ccOrigin = parsedCc && parsedCc.protocol === 'https:' && !parsedCc.username && !parsedCc.password && (!parsedCc.port || parsedCc.port === '443')
+        ? allowedHosts.get(parsedCc.hostname.toLowerCase())
+        : null;
+      const ccPathOk = parsedCc && (/^\/api\/v1\//.test(parsedCc.pathname) || (artifact && /^\/labels\/.*\.pdf$/i.test(parsedCc.pathname))) && !parsedCc.pathname.includes('..');
+      if (!ccOrigin || !ccPathOk) {
+        return sendJson(res, 400, { error: 'Disallowed Chit Chats endpoint' });
+      }
+      if (!['GET', 'POST', 'PATCH', 'DELETE'].includes(method)) {
+        return sendJson(res, 400, { error: 'Disallowed Chit Chats method' });
+      }
+      if (!token) {
+        return sendJson(res, 400, { error: 'Chit Chats API token required' });
+      }
+
+      try {
+        const targetUrl = `${ccOrigin}${parsedCc.pathname}${parsedCc.search}`;
+        const headers = { Authorization: token };
+        const opts = { method, redirect: 'error', headers };
+        if (ccBody && (method === 'POST' || method === 'PATCH')) {
+          headers['Content-Type'] = 'application/json';
+          opts.body = typeof ccBody === 'string' ? ccBody : JSON.stringify(ccBody);
+        }
+        const ccRes = await fetch(targetUrl, opts);
+        if (artifact && ccRes.ok) {
+          const buf = Buffer.from(await ccRes.arrayBuffer());
+          return sendJson(res, ccRes.status, { ok: true, status: ccRes.status, base64: buf.toString('base64') });
+        }
+        const text = await ccRes.text();
+        let data = null;
+        try { data = JSON.parse(text); } catch {}
+        return sendJson(res, ccRes.status, {
+          ok: ccRes.ok,
+          status: ccRes.status,
+          data,
+          retryAfter: ccRes.headers.get('retry-after') || '',
+          text: data ? '' : 'Chit Chats returned an unreadable response.'
+        });
+      } catch (err) {
+        return sendJson(res, 502, { error: `Chit Chats proxy error: ${err.message}` });
       }
     }
 
@@ -343,7 +419,12 @@ const server = http.createServer(async (req, res) => {
           body: JSON.stringify({ query, variables })
         });
 
-        const json = await zonosRes.json();
+        const rawText = await zonosRes.text();
+        let json = null;
+        try { json = JSON.parse(rawText); } catch { json = null; }
+        if (!json) {
+          return sendJson(res, zonosRes.status || 502, { error: `Zonos returned non-JSON response (HTTP ${zonosRes.status})` });
+        }
         return sendJson(res, zonosRes.status, json);
       } catch (err) {
         console.error('Zonos GraphQL proxy failed:', err);
@@ -565,7 +646,7 @@ if (process.env.NODE_ENV !== 'test') {
 
 function setCors(res) {
   res.setHeader('Access-Control-Allow-Origin', CORS_ORIGIN);
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-cp-api-key, x-cp-api-secret, credentialtoken');
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
 }
 

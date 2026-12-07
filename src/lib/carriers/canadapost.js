@@ -29,12 +29,16 @@ import {
   CANADAPOST_RATING_API,
   CANADAPOST_TRACKING_API,
   CANADAPOST_SHIPPING_API,
+  CANADAPOST_MANIFEST_API,
   resolveShipmentEndpoint,
+  resolveManifestEndpoint,
   resolveCanadaPostScope,
   resolveCanadaPostProduct,
 } from './canadapost-endpoints.js';
 import { parseShipmentResponse, describeNextStep, describeDeclarationStep } from './canadapost-shipment.js';
 import { describeShipmentRejection } from './canadapost-shipment-diagnosis.js';
+import { scheduleCanadaPostCall, noteCanadaPostThrottled } from './canadapost-throttle.js';
+import { classifyCanadaPostFailure, canadaPostBackoffMs } from './canadapost-errors.js';
 // Zonos issues the Declaration ID, so zonos.js owns its format rules; re-exported
 // here so label-purchase callers keep one import site.
 import { formatDeclarationId, validateDeclarationId } from '../zonos.js';
@@ -1067,7 +1071,11 @@ function unwrapProxyEnvelope(json, { endpoint = '', isTest = false } = {}) {
   const status = Number(json.status || 0);
   const failed = json.ok === false || (status >= 400);
   if (failed) {
-    throw new Error(describeCanadaPostFailure({ status, body: typeof json.json === 'string' ? json.json : (json.xml || JSON.stringify(json.json || {})), endpoint, isTest }));
+    const rawBody = typeof json.json === 'string' ? json.json : (json.xml || JSON.stringify(json.json || {}));
+    const err = new Error(describeCanadaPostFailure({ status, body: rawBody, endpoint, isTest }));
+    err.status = status;
+    err.body = rawBody;
+    throw err;
   }
   return json;
 }
@@ -1139,7 +1147,9 @@ function shouldSimulateSandboxShipment({ isTest, allowSimulation, error }) {
 
 export async function executeCanadaPostProxy({
   targetEndpoint,
-  jsonPayload,
+  jsonPayload = '',
+  method = '',
+  product = '',
   apiKey = DEFAULT_CP_API_KEY,
   apiSecret = DEFAULT_CP_API_SECRET,
   customerNumber = DEFAULT_CP_CUSTOMER_NUMBER,
@@ -1151,184 +1161,184 @@ export async function executeCanadaPostProxy({
 }) {
   const key = sanitizeCanadaPostCredential(apiKey || DEFAULT_CP_API_KEY).value;
   const secret = sanitizeCanadaPostCredential(apiSecret || DEFAULT_CP_API_SECRET).value;
+  const httpMethod = String(method || (jsonPayload ? 'POST' : 'GET')).toUpperCase();
   const isShipment = isShipmentCall === null
-    ? (targetEndpoint.indexOf('shipments') !== -1 || targetEndpoint.indexOf('ncshipment') !== -1)
+    ? (httpMethod === 'POST' && (targetEndpoint.indexOf('shipments') !== -1 || targetEndpoint.indexOf('ncshipment') !== -1))
     : !!isShipmentCall;
+  const productBucket = String(product || '').trim()
+    || (targetEndpoint.indexOf('tracking') !== -1 ? 'tracking' : (isShipment || targetEndpoint.indexOf('shipping') !== -1 ? 'shipping' : 'rating'));
   const localProxyUrl = isShipment ? '/api/canadapost/shipment' : '/api/canadapost/rates';
 
-  // 1. Try local dev / backend proxy first if running in browser.
-  // The body is read whatever the status code is: the backend mirrors Canada
-  // Post's own status, so treating a 401 as "no proxy here" (the old
-  // `if (proxyResp.ok)` guard) threw away the one answer that explains the
-  // failure and left the publisher staring at a generic parse error.
-  if (typeof window !== 'undefined') {
-    // A shipment call covers the OAuth exchange plus Canada Post's create call,
-    // so it gets a much longer window than a rate probe; an abort after the
-    // request left is an unknown outcome and is never replayed (see catch).
-    const probe = withTimeout(isShipment ? 60000 : 8000);
-    try {
-      const proxyResp = await fetch(localProxyUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          jsonPayload,
-          isTest,
-          apiKey: key,
-          apiSecret: secret,
-          targetEndpoint,
-          customerNumber,
-          zonosAccountKey,
-          scope
-        }),
-        signal: probe.signal
-      });
-      const local = await readProxyResponse(proxyResp);
-      if (local.kind === 'envelope') {
-        const data = local.json;
-        unwrapProxyEnvelope(data, { endpoint: targetEndpoint, isTest });
-        if (data.rates && Array.isArray(data.rates)) return { ok: true, rates: data.rates };
-        if (data.trackingPin && data.labelUrl) return { ok: true, ...data };
-        if (data.json) return { ok: true, json: data.json };
-        if (data.xml) return { ok: true, json: data.xml };
-      }
-      // Anything else here means there is no local backend (a static host
-      // answers this path with its own 404 page), so keep walking the chain.
-    } catch (localErr) {
-      // The backend may still be buying the label after the browser gave up:
-      // replaying the POST through the relay could buy a second one.
-      if (isShipment && localErr && localErr.name === 'AbortError') {
-        throw unknownPurchaseOutcomeError('the backend took too long to answer');
-      }
-      // A real answer from the proxy (bad credentials, Canada Post outage) is
-      // the end of the road — retrying the same request through another hop
-      // only produces the same rejection with a worse error message.
-      if (isDefinitiveProxyError(localErr)) {
-        if (isShipment && shouldSimulateSandboxShipment({ isTest, allowSimulation, error: localErr })) {
-          return createSimulatedShipment(localErr.message || 'Sandbox test mode simulation');
-        }
-        throw localErr;
-      }
-    } finally {
-      probe.done();
-    }
-  }
-
-  // 2. Try Google Apps Script proxy (bypasses browser CORS on GitHub Pages)
-  const sheetsUrl = getSavedSheetsUrl();
-  if (sheetsUrl && !sheetsUrl.includes('mock-test')) {
-    try {
-      const gasResp = await fetch(sheetsUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({
-          version: 2,
-          action: 'proxycanadapost',
-          payload: {
-            endpoint: targetEndpoint,
+  const runOnce = async () => {
+    // 1. Try local dev / backend proxy first if running in browser.
+    if (typeof window !== 'undefined') {
+      const probe = withTimeout(isShipment ? 60000 : 8000);
+      try {
+        const proxyResp = await fetch(localProxyUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
             jsonPayload,
+            method: httpMethod,
+            isTest,
             apiKey: key,
             apiSecret: secret,
+            targetEndpoint,
             customerNumber,
             zonosAccountKey,
-            isTest,
             scope
-          }
-        })
-      });
-      const relay = await readProxyResponse(gasResp);
-      if (relay.kind === 'envelope') {
-        const json = relay.json;
-        unwrapProxyEnvelope(json, { endpoint: targetEndpoint, isTest });
-        if (json.json) return { ok: true, json: json.json };
-        if (json.xml) return { ok: true, json: json.xml };
-      }
-      // The sheet answered, but not with a proxy envelope. Falling through to
-      // a direct browser fetch here can only produce a CORS error, which reads
-      // as "connect your Google Sheet" — advice that is wrong when a sheet is
-      // connected and is the thing actually failing. Report it instead.
-      throw new Error(describeAppsScriptProxyFailure(relay));
-    } catch (gasErr) {
-      if (isDefinitiveProxyError(gasErr)) {
-        if (isShipment && shouldSimulateSandboxShipment({ isTest, allowSimulation, error: gasErr })) {
-          return createSimulatedShipment(gasErr.message || 'Sandbox test mode simulation');
+          }),
+          signal: probe.signal
+        });
+        const local = await readProxyResponse(proxyResp);
+        if (local.kind === 'envelope') {
+          const data = local.json;
+          unwrapProxyEnvelope(data, { endpoint: targetEndpoint, isTest });
+          if (data.rates && Array.isArray(data.rates)) return { ok: true, rates: data.rates };
+          if (data.trackingPin && data.labelUrl) return { ok: true, ...data };
+          if (data.json) return { ok: true, json: data.json };
+          if (data.xml) return { ok: true, json: data.xml };
+          if (data.ok) return { ok: true, json: '' };
         }
-        throw gasErr;
+      } catch (localErr) {
+        if (isShipment && localErr && localErr.name === 'AbortError') {
+          throw unknownPurchaseOutcomeError('the backend took too long to answer');
+        }
+        if (isDefinitiveProxyError(localErr)) {
+          if (isShipment && shouldSimulateSandboxShipment({ isTest, allowSimulation, error: localErr })) {
+            return createSimulatedShipment(localErr.message || 'Sandbox test mode simulation');
+          }
+          throw localErr;
+        }
+      } finally {
+        probe.done();
       }
-      // The relay may have created and billed the label before the answer was
-      // lost. A direct browser POST cannot succeed (CORS, no token), so there
-      // is nothing left to try: report the outcome as unknown.
-      if (isShipment && !(allowSimulation === null ? isSimulationAllowed({ isTest }) : !!allowSimulation)) {
-        throw unknownPurchaseOutcomeError(gasErr && gasErr.message);
+    }
+
+    // 2. Try Google Apps Script proxy (bypasses browser CORS on GitHub Pages)
+    const sheetsUrl = getSavedSheetsUrl();
+    if (sheetsUrl && !sheetsUrl.includes('mock-test')) {
+      try {
+        const gasResp = await fetch(sheetsUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            version: 2,
+            action: 'proxycanadapost',
+            payload: {
+              endpoint: targetEndpoint,
+              method: httpMethod,
+              jsonPayload,
+              apiKey: key,
+              apiSecret: secret,
+              customerNumber,
+              zonosAccountKey,
+              isTest,
+              scope
+            }
+          })
+        });
+        const relay = await readProxyResponse(gasResp);
+        if (relay.kind === 'envelope') {
+          const json = relay.json;
+          unwrapProxyEnvelope(json, { endpoint: targetEndpoint, isTest });
+          if (json.json) return { ok: true, json: json.json };
+          if (json.xml) return { ok: true, json: json.xml };
+          if (json.ok) return { ok: true, json: '' };
+        }
+        throw new Error(describeAppsScriptProxyFailure(relay));
+      } catch (gasErr) {
+        if (isDefinitiveProxyError(gasErr)) {
+          if (isShipment && shouldSimulateSandboxShipment({ isTest, allowSimulation, error: gasErr })) {
+            return createSimulatedShipment(gasErr.message || 'Sandbox test mode simulation');
+          }
+          throw gasErr;
+        }
+        if (isShipment && !(allowSimulation === null ? isSimulationAllowed({ isTest }) : !!allowSimulation)) {
+          throw unknownPurchaseOutcomeError(gasErr && gasErr.message);
+        }
       }
     }
-  }
 
-  // 3. Direct fetch to Canada Post Gateway (handles serverless or browser CORS fallback)
-  try {
-    const headers = {
-      'Accept': 'application/json',
-      'Content-Type': 'application/json',
-      'Accept-language': 'en-CA'
-    };
-    if (zonosAccountKey && zonosAccountKey.trim()) {
-      headers['X-CPC-Zonos-Key'] = zonosAccountKey.trim();
-    }
-    
-    // We cannot reliably fetch an OAuth token in the browser directly without CORS issues on the token endpoint too.
-    // The direct fetch here is mostly a fallback. In the modern API, we'll request a token first if we can,
-    // but the backend proxy is the primary way.
-    // For direct fetch, we'd need an already retrieved token. Assuming direct fetch will fail gracefully due to CORS.
+    // 3. Direct fetch to Canada Post Gateway
+    try {
+      const headers = {
+        'Accept': 'application/json',
+        'Accept-language': 'en-CA'
+      };
+      if (httpMethod !== 'GET' && httpMethod !== 'DELETE') {
+        headers['Content-Type'] = 'application/json';
+      }
+      if (zonosAccountKey && zonosAccountKey.trim()) {
+        headers['X-CPC-Zonos-Key'] = zonosAccountKey.trim();
+      }
 
-    const resp = await fetch(targetEndpoint, {
-      method: 'POST',
-      headers,
-      body: jsonPayload
-    });
+      const fetchOpts = { method: httpMethod, headers };
+      if (jsonPayload && httpMethod !== 'GET' && httpMethod !== 'DELETE') {
+        fetchOpts.body = jsonPayload;
+      }
 
-    const text = await resp.text();
-    if (!resp.ok) {
-      throw new Error(describeCanadaPostFailure({
-        status: resp.status,
-        body: text,
-        endpoint: targetEndpoint,
-        isTest
-      }));
-    }
-    return { ok: true, json: text };
-  } catch (directErr) {
-    // A status Canada Post actually returned is a real answer, not an
-    // unreachable gateway: report it instead of simulating over it.
-    if (isDefinitiveProxyError(directErr)) throw directErr;
+      const resp = await fetch(targetEndpoint, fetchOpts);
 
-    // Browser CORS rejection or offline network disconnect.
-    // A simulated shipment produces a tracking PIN that does not exist at Canada Post.
-    // Handing that to a customer, billing it to the ledger, or marking an order shipped
-    // would all be wrong, so simulation is confined to sandbox/demo-credential runs.
-    if (isShipment && (allowSimulation === null ? isSimulationAllowed({ isTest }) : !!allowSimulation)) {
-      return createSimulatedShipment(directErr.message || 'Canada Post gateway unreachable');
-    }
+      const text = await resp.text();
+      if (!resp.ok) {
+        const err = new Error(describeCanadaPostFailure({
+          status: resp.status,
+          body: text,
+          endpoint: targetEndpoint,
+          isTest
+        }));
+        err.status = resp.status;
+        err.body = text;
+        throw err;
+      }
+      return { ok: true, json: text };
+    } catch (directErr) {
+      if (isDefinitiveProxyError(directErr)) throw directErr;
 
-    if (isShipment) {
-      throw new Error(
-        `Canada Post could not be reached, so no label was purchased and no shipment was created (${directErr.message}). ` +
-        'Check your connection, or run the local backend / Google Apps Script proxy, then try again.'
-      );
+      if (isShipment && (allowSimulation === null ? isSimulationAllowed({ isTest }) : !!allowSimulation)) {
+        return createSimulatedShipment(directErr.message || 'Canada Post gateway unreachable');
+      }
+
+      if (isShipment) {
+        throw new Error(
+          `Canada Post could not be reached, so no label was purchased and no shipment was created (${directErr.message}). ` +
+          'Check your connection, or run the local backend / Google Apps Script proxy, then try again.'
+        );
+      }
+      const isCors = /Failed to fetch|NetworkError|CORS|cross-origin/i.test(directErr.message || '');
+      if (isCors) {
+        throw new Error(
+          sheetsUrl
+            ? 'Canada Post connection: the request could not be routed through your Google Sheet, and Canada Post does not accept direct browser requests. ' +
+              'Open Settings, copy the latest script, and redeploy your Google Sheet web app with "Who has access" set to "Anyone".'
+            : 'Canada Post connection: Browser CORS restriction. Canada Post Web Services does not allow direct browser requests. ' +
+              'Please ensure your Google Sheet is connected in the Settings tab (or run the local backend proxy) so requests can be securely routed.'
+        );
+      }
+      throw new Error(`Canada Post connection: ${directErr.message}`);
     }
-    const isCors = /Failed to fetch|NetworkError|CORS|cross-origin/i.test(directErr.message || '');
-    if (isCors) {
-      // Only advise connecting a sheet when there genuinely is not one. With a
-      // sheet configured, reaching this point means the relay itself failed,
-      // and telling the publisher to connect what is already connected is what
-      // makes this error so hard to act on.
-      throw new Error(
-        sheetsUrl
-          ? 'Canada Post connection: the request could not be routed through your Google Sheet, and Canada Post does not accept direct browser requests. ' +
-            'Open Settings, copy the latest script, and redeploy your Google Sheet web app with "Who has access" set to "Anyone".'
-          : 'Canada Post connection: Browser CORS restriction. Canada Post Web Services does not allow direct browser requests. ' +
-            'Please ensure your Google Sheet is connected in the Settings tab (or run the local backend proxy) so requests can be securely routed.'
-      );
+  };
+
+  let attempt = 0;
+  while (true) {
+    try {
+      return await scheduleCanadaPostCall(productBucket, runOnce);
+    } catch (err) {
+      if (err?.unknownOutcome) throw err;
+      const status = Number(err?.status || 0);
+      const body = String(err?.body || err?.message || '');
+      const verdict = status ? classifyCanadaPostFailure({ status, body }) : null;
+      if (verdict?.category === 'throttled') {
+        noteCanadaPostThrottled(productBucket);
+      }
+      const safeToRetry = verdict && verdict.retryable && attempt < Math.min(2, verdict.retryLimit || 0)
+        && (!isShipment || status === 202 || status === 429);
+      if (!safeToRetry) throw err;
+      const waitMs = Math.max(verdict.retryAfterMs || 0, canadaPostBackoffMs(attempt));
+      await new Promise(resolve => setTimeout(resolve, Math.min(waitMs, 5000)));
+      attempt += 1;
     }
-    throw new Error(`Canada Post connection: ${directErr.message}`);
   }
 }
 
@@ -1508,9 +1518,6 @@ export function inspectCanadaPostCredentials({ apiKey = '', apiSecret = '', cust
   const kind = classifyCanadaPostKeyKind(key.value);
   if (kind === 'legacy-combined') {
     findings.push('Your API key still has the password joined onto it. Canada Post shows the pair as "key:password" — the part before the colon goes in the key box, the part after it in the password box. (The Diagnose button splits it for you automatically.)');
-  }
-  if (kind === 'portal-client-id') {
-    findings.push('This looks like a Client ID from the newer Canada Post Developer Portal, not a Developer Program API key. Canada Post runs two separate systems and this app uses the older one, which issues its key as two parts joined by a colon. A Developer Portal Client ID cannot sign in to it, which is why the password is refused no matter what else you change.');
   }
   if (key.value && secret.value && key.value === secret.value) {
     findings.push('The API key and the API password are identical. They are two different values from the Canada Post Developer Program.');
@@ -1766,6 +1773,10 @@ export function parseCanadaPostTrackingSummary(jsonText) {
     }
   }
 
+  if (Array.isArray(data.messages) && data.messages.length > 0) {
+    const msg = data.messages[0];
+    throw new Error(`Canada Post [${msg.code || 'ERROR'}]: ${msg.description || 'Tracking lookup failed'}`);
+  }
   if (data.messages && data.messages.message) {
     const msg = Array.isArray(data.messages.message) ? data.messages.message[0] : data.messages.message;
     const code = msg.code || 'ERROR';
@@ -1876,16 +1887,10 @@ export async function verifyCanadaPostTrackingPin({
     }
   }
 
-  // 3. Direct fetch (if bypassing local/AppsScript proxy or testing in Node)
-  // For OAuth endpoints, 'executeCanadaPostProxy' natively routes requests and gets a Bearer token.
-  // Direct fetch for tracking is mostly deprecated without an OAuth token generator in browser,
-  // but if needed, we assume it's routed through proxy.
-  // We'll set the Accept header to JSON just in case.
-  const authHeader = 'Basic ' + btoa(`${key}:${secret}`);
+  // 3. Direct fetch (only works if endpoint allows unauthenticated or CORS-enabled access)
   const resp = await fetch(targetEndpoint, {
     headers: {
       'Accept': 'application/json',
-      'Authorization': authHeader,
       'Accept-language': 'en-CA'
     }
   });
@@ -2143,17 +2148,12 @@ export function buildNonContractShipmentJson({
 
   const custNum = String(customerNumber || '').trim();
   if (custNum) {
+    deliverySpec.settlementInfo.paidByCustomer = paidByCustomer ? String(paidByCustomer).trim() : custNum;
     if (contractId && String(contractId).trim()) {
-      deliverySpec.settlementInfo = {
-        paidByCustomer: custNum,
-        contractId: String(contractId).trim(),
-        intendedMethodOfPayment: 'Account'
-      };
-    } else {
-      deliverySpec.settlementInfo = {
-        paidByCustomer: custNum,
-        intendedMethodOfPayment: 'CreditCard'
-      };
+      deliverySpec.settlementInfo.contractId = String(contractId).trim();
+      if (!intendedMethodOfPayment || intendedMethodOfPayment === 'CreditCard') {
+        deliverySpec.settlementInfo.intendedMethodOfPayment = 'Account';
+      }
     }
   }
 
@@ -2259,7 +2259,11 @@ export function parseCanadaPostShipmentResponse(jsonText) {
     }
   }
 
-  // Error check
+  // Error check (both Developer Portal flat messages[] and legacy messages.message)
+  if (Array.isArray(data.messages) && data.messages.length > 0) {
+    const msg = data.messages[0];
+    throw new Error(`Canada Post [${msg.code || 'ERROR'}]: ${msg.description || 'Shipment creation failed'}`);
+  }
   if (data.messages && data.messages.message) {
     const msg = Array.isArray(data.messages.message) ? data.messages.message[0] : data.messages.message;
     throw new Error(`Canada Post [${msg.code || 'ERROR'}]: ${msg.description || 'Shipment creation failed'}`);
@@ -2623,14 +2627,42 @@ export async function buyCanadaPostLabel({
  *
  * @returns {Promise<{blob: Blob, kind: 'pdf'|'svg', mailable: boolean, source: string, reason?: string}|null>}
  */
+function extractArtifactCacheKey(labelUrl, context) {
+  if (context?.trackingPin) return String(context.trackingPin).trim();
+  if (context?.shipmentId) return `cp-ship:${String(context.shipmentId).trim()}`;
+  const m = String(labelUrl || '').match(/\/shipping\/([A-Za-z0-9_-]+)/i);
+  if (m) return `cp-art:${m[1]}`;
+  return '';
+}
+
+async function isArtifactBlobValid(blob, mime) {
+  if (!blob || typeof blob.size !== 'number' || blob.size < 4) return false;
+  const type = String(mime || blob.type || '').toLowerCase();
+  if (type.includes('png') || type.includes('zpl') || type.includes('image/')) return true;
+  if (typeof blob.slice === 'function') {
+    try {
+      const headBuf = await blob.slice(0, 8).arrayBuffer();
+      const head = new TextDecoder().decode(new Uint8Array(headBuf));
+      if (head.startsWith('%PDF')) return true;
+      // Reject HTML/JSON error payloads disguised as PDFs
+      if (/^\s*(?:<|{|\[)/.test(head)) return false;
+      return true;
+    } catch {
+      return true;
+    }
+  }
+  return true;
+}
+
 export async function fetchCanadaPostLabelArtifact({
   labelUrl,
   apiKey = DEFAULT_CP_API_KEY,
   apiSecret = DEFAULT_CP_API_SECRET,
-  shipmentContext = null
+  shipmentContext = null,
+  forceRefresh = false
 } = {}) {
   const context = shipmentContext || getLastPurchasedShipmentContext();
-  const pin = context?.trackingPin || String(labelUrl || '').split('/').pop() || '';
+  const pin = extractArtifactCacheKey(labelUrl, context);
   const key = sanitizeCanadaPostCredential(apiKey || DEFAULT_CP_API_KEY).value;
   const secret = sanitizeCanadaPostCredential(apiSecret || DEFAULT_CP_API_SECRET).value;
   const url = String(labelUrl || context?.labelUrl || '');
@@ -2639,12 +2671,19 @@ export async function fetchCanadaPostLabelArtifact({
     return { blob: generateClientCanadaPostLabelBlob(context), kind: 'svg', mailable: false, source: 'preview', reason };
   };
 
+  if (forceRefresh && pin) {
+    await deleteCachedLabelPdf(pin).catch(() => {});
+  }
+
   // 0. Check local IndexedDB PDF cache first — gives zero-latency, full-fidelity offline reprints!
-  if (pin) {
+  if (pin && !forceRefresh) {
     try {
       const cached = await getCachedLabelPdf(pin);
-      if (cached && cached.blob) {
+      if (cached && cached.blob && await isArtifactBlobValid(cached.blob, cached.blob.type || 'application/pdf')) {
         return { blob: cached.blob, kind: 'pdf', mailable: true, source: 'cache' };
+      }
+      if (cached) {
+        await deleteCachedLabelPdf(pin).catch(() => {});
       }
     } catch {
       // Fall through to network fetch
@@ -2659,15 +2698,20 @@ export async function fetchCanadaPostLabelArtifact({
 
   const attempts = [];
 
-  const saveAndReturn = async (blob, source) => {
-    if (pin && blob) {
+  const saveAndReturn = async (blob, source, mime = '') => {
+    const resolvedMime = String(mime || blob?.type || 'application/pdf').toLowerCase();
+    if (!(await isArtifactBlobValid(blob, resolvedMime))) {
+      attempts.push('downloaded artifact was not a valid label document');
+      return null;
+    }
+    const kind = resolvedMime.includes('png') ? 'png' : (resolvedMime.includes('zpl') ? 'zpl' : 'pdf');
+    if (pin && blob && kind === 'pdf') {
       await storeCachedLabelPdf(pin, blob, { labelUrl: url, shipmentId: context?.shipmentId }).catch(() => {});
     }
-    return { blob, kind: 'pdf', mailable: true, source };
+    return { blob, kind, mailable: true, source };
   };
 
-  // 1. Local dev / backend proxy. Credentials travel in headers only: a key in
-  //    the query string is written verbatim into every access log it passes.
+  // 1. Local dev / backend proxy.
   if (typeof window !== 'undefined') {
     const probe = withTimeout(6000);
     try {
@@ -2677,8 +2721,9 @@ export async function fetchCanadaPostLabelArtifact({
       });
       if (proxyResp.ok) {
         const contentType = proxyResp.headers?.get?.('content-type') || '';
-        if (/pdf|octet-stream/i.test(contentType)) {
-          return await saveAndReturn(await proxyResp.blob(), 'backend');
+        if (/pdf|png|zpl|octet-stream/i.test(contentType)) {
+          const out = await saveAndReturn(await proxyResp.blob(), 'backend', contentType);
+          if (out) return out;
         }
       }
       attempts.push(`local proxy returned ${proxyResp.status}`);
@@ -2689,8 +2734,7 @@ export async function fetchCanadaPostLabelArtifact({
     }
   }
 
-  // 2. Google Apps Script relay — the path that works on GitHub Pages, where
-  //    there is no backend and Canada Post rejects direct browser requests.
+  // 2. Google Apps Script relay
   const sheetsUrl = getSavedSheetsUrl();
   if (sheetsUrl && !sheetsUrl.includes('mock-test')) {
     const probe = withTimeout(15000);
@@ -2707,14 +2751,18 @@ export async function fetchCanadaPostLabelArtifact({
       });
       if (gasResp.ok) {
         const json = await gasResp.json();
-        if (json && json.base64) {
+        const statusOk = json && json.ok !== false && (!json.status || (Number(json.status) >= 200 && Number(json.status) < 300));
+        if (statusOk && json.base64) {
           const byteChars = atob(json.base64);
           const bytes = new Uint8Array(byteChars.length);
           for (let i = 0; i < byteChars.length; i++) bytes[i] = byteChars.charCodeAt(i);
-          const blob = new Blob([bytes], { type: json.mime || 'application/pdf' });
-          return await saveAndReturn(blob, 'sheet');
+          const mime = json.mime || 'application/pdf';
+          const blob = new Blob([bytes], { type: mime });
+          const out = await saveAndReturn(blob, 'sheet', mime);
+          if (out) return out;
+        } else {
+          attempts.push(json?.error ? `Google Sheet relay: ${json.error}` : `Google Sheet relay returned HTTP ${json?.status || 'no label data'}`);
         }
-        attempts.push(json?.error ? `Google Sheet relay: ${json.error}` : 'Google Sheet relay returned no label data');
       } else {
         attempts.push(`Google Sheet relay returned ${gasResp.status}`);
       }
@@ -2727,15 +2775,17 @@ export async function fetchCanadaPostLabelArtifact({
     attempts.push('no Google Sheet connected to relay the download');
   }
 
-  // 3. Direct fetch, for a serverless host that permits it.
+  // 3. Direct fetch fallback (only for unauthenticated/CORS-enabled artifact hosts)
   try {
     const resp = await fetch(url, {
       headers: {
-        'Accept': 'application/pdf',
-        'Authorization': 'Basic ' + btoa(`${key}:${secret}`)
+        'Accept': 'application/pdf, image/png'
       }
     });
-    if (resp.ok) return await saveAndReturn(await resp.blob(), 'direct');
+    if (resp.ok) {
+      const out = await saveAndReturn(await resp.blob(), 'direct', resp.headers?.get?.('content-type') || '');
+      if (out) return out;
+    }
     attempts.push(`Canada Post returned ${resp.status}`);
   } catch (err) {
     attempts.push(`direct download blocked (${err.message})`);
@@ -2767,9 +2817,7 @@ export async function refundCanadaPostShipment({
   const env = resolveCanadaPostEnvironment({ isTest });
 
   const refundEndpoint = `${env.baseUrl}/prod/devportal-portaildesdeveloppeurs/shipping/v1/${encodeURIComponent(custNum)}/${encodeURIComponent(custNum)}/shipments/${encodeURIComponent(cleanId)}/refund`;
-  const refundPayload = JSON.stringify({
-    email: email || 'publisher@lyricalmyrical.com'
-  });
+  const refundPayload = email ? JSON.stringify({ email }) : '{}';
 
   let refundSuccess = false;
   let errorMsg = '';
@@ -2837,7 +2885,7 @@ export async function refundCanadaPostShipment({
     }
   }
 
-  if (!refundSuccess && !isTest) {
+  if (!refundSuccess) {
     // The label is still live and unrefunded: keep its offline-reprint copy.
     throw new Error(`Canada Post refund request failed: ${errorMsg || 'Unable to process refund'}`);
   }
@@ -2854,6 +2902,115 @@ export async function refundCanadaPostShipment({
     refunded: true,
     refundedAt: new Date().toISOString()
   };
+}
+
+/**
+ * Void an un-transmitted Canada Post shipment (`DELETE /{mailedBy}/{mobo}/shipments/{id}`).
+ */
+export async function voidCanadaPostShipment({
+  shipmentId,
+  trackingPin = '',
+  customerNumber = DEFAULT_CP_CUSTOMER_NUMBER,
+  apiKey = DEFAULT_CP_API_KEY,
+  apiSecret = DEFAULT_CP_API_SECRET,
+  isTest = false
+}) {
+  const cleanId = String(shipmentId || '').trim();
+  if (!cleanId) throw new Error('A Canada Post shipment ID is required to void a label.');
+  const key = sanitizeCanadaPostCredential(apiKey || DEFAULT_CP_API_KEY).value;
+  const secret = sanitizeCanadaPostCredential(apiSecret || DEFAULT_CP_API_SECRET).value;
+  const custNum = normalizeCustomerNumber(customerNumber || DEFAULT_CP_CUSTOMER_NUMBER);
+  const env = resolveCanadaPostEnvironment({ isTest });
+  const voidEndpoint = `${env.baseUrl}/prod/devportal-portaildesdeveloppeurs/shipping/v1/${encodeURIComponent(custNum)}/${encodeURIComponent(custNum)}/shipments/${encodeURIComponent(cleanId)}`;
+
+  await executeCanadaPostProxy({
+    targetEndpoint: voidEndpoint,
+    method: 'DELETE',
+    jsonPayload: '',
+    apiKey: key,
+    apiSecret: secret,
+    customerNumber: custNum,
+    isTest,
+    scope: resolveCanadaPostScope(CANADAPOST_SHIPPING_API),
+    product: resolveCanadaPostProduct(CANADAPOST_SHIPPING_API),
+    isShipment: false
+  });
+
+  if (trackingPin) {
+    await deleteCachedLabelPdf(trackingPin).catch(() => {});
+  }
+  return { ok: true, shipmentId: cleanId, trackingPin, voided: true, voidedAt: new Date().toISOString() };
+}
+
+/**
+ * Transmit pending Canada Post shipments (`POST /{mailedBy}/{mobo}/manifests`) to produce a manifest.
+ */
+export async function transmitCanadaPostShipments({
+  customerNumber = DEFAULT_CP_CUSTOMER_NUMBER,
+  mobo = '',
+  requestedShippingPoint = '',
+  groupIds = [],
+  cpcPickupIndicator = false,
+  apiKey = DEFAULT_CP_API_KEY,
+  apiSecret = DEFAULT_CP_API_SECRET,
+  isTest = false
+} = {}) {
+  const custNum = normalizeCustomerNumber(customerNumber || DEFAULT_CP_CUSTOMER_NUMBER);
+  if (!custNum) throw new Error('Canada Post customer number is required to transmit a manifest.');
+  const key = sanitizeCanadaPostCredential(apiKey || DEFAULT_CP_API_KEY).value;
+  const secret = sanitizeCanadaPostCredential(apiSecret || DEFAULT_CP_API_SECRET).value;
+  const env = resolveCanadaPostEnvironment({ isTest });
+  const endpoint = resolveManifestEndpoint({ baseUrl: env.baseUrl, customerNumber: custNum, mobo });
+
+  const bodyObj = {};
+  const cleanOriginZip = String(requestedShippingPoint || '').replace(/\s+/g, '').toUpperCase();
+  if (cleanOriginZip) bodyObj.requestedShippingPoint = cleanOriginZip;
+  if (Array.isArray(groupIds) && groupIds.length) bodyObj.groupIds = groupIds.map(g => String(g).trim()).filter(Boolean);
+  if (cpcPickupIndicator) bodyObj.cpcPickupIndicator = true;
+
+  const res = await executeCanadaPostProxy({
+    targetEndpoint: endpoint,
+    method: 'POST',
+    jsonPayload: JSON.stringify(bodyObj),
+    apiKey: key,
+    apiSecret: secret,
+    customerNumber: custNum,
+    isTest,
+    scope: resolveCanadaPostScope(CANADAPOST_MANIFEST_API),
+    product: resolveCanadaPostProduct(CANADAPOST_MANIFEST_API),
+    isShipment: false
+  });
+
+  const parsed = typeof res.json === 'string' ? JSON.parse(res.json || '{}') : (res.json || {});
+  const links = Array.isArray(parsed.links) ? parsed.links : (Array.isArray(parsed.manifests?.link) ? parsed.manifests.link : []);
+  const artifactLink = links.find(l => l && (l.rel === 'artifact' || l['@rel'] === 'artifact'));
+  const manifestLink = links.find(l => l && (l.rel === 'manifest' || l['@rel'] === 'manifest'));
+
+  return {
+    ok: true,
+    manifestId: parsed.manifestId || parsed.poNumber || '',
+    artifactUrl: artifactLink?.href || artifactLink?.['@href'] || '',
+    manifestUrl: manifestLink?.href || manifestLink?.['@href'] || '',
+    links,
+    raw: parsed
+  };
+}
+
+/**
+ * Fetch the printable manifest PDF artifact for a transmitted manifest.
+ */
+export async function fetchCanadaPostManifestArtifact({
+  artifactUrl,
+  apiKey = DEFAULT_CP_API_KEY,
+  apiSecret = DEFAULT_CP_API_SECRET
+} = {}) {
+  return fetchCanadaPostLabelArtifact({
+    labelUrl: artifactUrl,
+    apiKey,
+    apiSecret,
+    shipmentContext: null,
+    forceRefresh: true
+  });
 }
 
 /**

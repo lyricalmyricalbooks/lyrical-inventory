@@ -1,4 +1,4 @@
-/* Lyricalmyrical Inventory — Unified Backend (v64)
+/* Lyricalmyrical Inventory — Unified Backend (v65)
  * Features:
  *  1. Gmail scanner for Big Cartel order emails, including customer-paid shipping
  *  2. Sheets sync with:
@@ -339,8 +339,15 @@
  *      accountSelection: true enables Plaid's update.account_selection_enabled
  *      so a credit card or other account can be added to an existing bank
  *      without using another connection slot; new 'refresh' op calls
- *      /transactions/refresh best-effort. New capability flag plaidAccounts.
- *      Bump flags v63-and-older as outdated.
+ *      'refresh' op calls /transactions/refresh best-effort. New capability
+ *      flag plaidAccounts. Bump flags v63-and-older as outdated.
+ *  63. v65: Canada Post & Zonos proxy hardening. proxycanadapost validates the
+ *      target host against the Canada Post allowlist and disables redirects,
+ *      scopes its OAuth token cache by scope, evicts and retries once on HTTP
+ *      401, sends Accept: application/json on GET lookups, and stops
+ *      returning base64-encoded error bodies as PDF label artifacts.
+ *      proxyzonos guards JSON.parse on non-JSON 502/504 responses. Bump flags
+ *      v64-and-older as outdated.
  */
 
 const HEADERS = [
@@ -404,8 +411,8 @@ function doGet(e) {
   const receiptModel = receiptProps.getProperty('GEMINI_MODEL') || 'gemini-3.8-flash';
   const receiptModelValid = /^[a-zA-Z0-9.-]+$/.test(receiptModel);
   return jsonOut_({
-    service: 'lyrical-sheets-webhook-v64',
-    scriptVersion: 'v64',
+    service: 'lyrical-sheets-webhook-v65',
+    scriptVersion: 'v65',
     capabilities: { reset: true, voidDeletes: true, providerEmail: true, invoiceColumn: true, getBookData: true, captureThread: true, openCallIntake: true, bounceDetection: true, senderAlias: true, mailQuota: true, ocSchedule: true, batchSync: true, bigCartelShipping: true, proxyBigCartel: true, batchEmailContent: true, cheapReceiptList: true, proxyCanadaPost: true, proxyChitChats: true, proxyZonos: true, canadaPostTracking: true, canadaPostOAuth: true, canadaPostRefund: true, graphicalEmails: true, authorPaymentEmails: true, dateOrderedRows: true, receiptExtraction: true, receiptSelfTest: true, receiptDailySweep: true, receiptHourlySweep: true, receiptLinkFetch: true, plaidBank: true, plaidReconnect: true, plaidAccounts: true, receiptBackupAi: true, pruneOrphans: true, expenseRows: true, pruneDuplicates: true, renameBook: true, deferSummary: true },
     receiptAi: {
       geminiApiKey: !!receiptProps.getProperty('GEMINI_API_KEY'),
@@ -962,82 +969,80 @@ function doPost(e) {
       if (!endpoint) return jsonOut_({ error: 'Endpoint required' });
       if (!apiKey || !apiSecret) return jsonOut_({ error: 'Canada Post API Key & Secret required' });
 
+      const cpUrlStr = String(endpoint || '').trim();
+      const cpAllowedHosts = ['api.canadapost-postescanada.ca', 'soa-gw.canadapost.ca', 'ct.soa-gw.canadapost.ca'];
+      const cpUrlMatch = cpUrlStr.match(/^https:\/\/([a-z0-9.-]+)(?::443)?(\/.*)?$/i);
+      const cpHost = cpUrlMatch ? cpUrlMatch[1].toLowerCase() : '';
+      if (!cpUrlMatch || cpAllowedHosts.indexOf(cpHost) === -1 || cpUrlStr.indexOf('..') !== -1 || cpUrlStr.indexOf('@') !== -1) {
+        return jsonOut_({ error: 'Disallowed Canada Post endpoint' });
+      }
+
       try {
         let authHeader = '';
         let oauthError = '';
+        let usedCachedToken = false;
         const keyTrim = apiKey.trim();
         const secretTrim = apiSecret.trim();
+        const scopeVal = String(d.scope || 'merchant').trim() || 'merchant';
 
-        // Canada Post runs two unrelated auth systems and they are NOT
-        // interchangeable:
-        //   soa-gw.canadapost.ca / ct.soa-gw.canadapost.ca (Web Services:
-        //     rating, shipping, tracking, artifacts) -> HTTP Basic with the
-        //     Developer Program API username + password. Bearer tokens are
-        //     rejected outright.
-        //   api.canadapost-postescanada.ca (newer Developer Portal APIs)
-        //     -> OAuth 2.0 client-credentials Bearer token.
-        //
-        // Earlier versions guessed the scheme from the *shape* of the key
-        // (a 32-char hex string was assumed to be an OAuth client ID). A
-        // Developer Program API username is also hex, so ordinary, correct
-        // Web Services credentials were pushed into an OAuth exchange that
-        // can never succeed — and the request was then aborted with an
-        // "invalid client" error without ever calling Canada Post at all.
-        // Decide from the endpoint instead; that is unambiguous.
-        const endpointHost = String(endpoint).replace(/^https?:\/\//i, '').split('/')[0].toLowerCase();
+        const endpointHost = cpHost;
         const isOAuthHost = endpointHost === 'api.canadapost-postescanada.ca' ||
           endpointHost.indexOf('.api.canadapost-postescanada.ca') !== -1;
         const authType = String(d.authType || '').toLowerCase();
         const useOAuth = authType === 'oauth' || (isOAuthHost && authType !== 'basic');
 
+        const tokenDigestBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, keyTrim + '::' + scopeVal);
+        const tokenCacheKey = 'cp_oauth_token_' + Utilities.base64EncodeWebSafe(tokenDigestBytes).replace(/=+$/, '');
+        const tokenCache = CacheService.getScriptCache();
+
+        const mintOAuthToken = function(forceRefresh) {
+          usedCachedToken = false;
+          if (!forceRefresh) {
+            const cachedToken = tokenCache.get(tokenCacheKey);
+            if (cachedToken) {
+              usedCachedToken = true;
+              return 'Bearer ' + cachedToken;
+            }
+          } else {
+            tokenCache.remove(tokenCacheKey);
+          }
+          const basicAuth = Utilities.base64Encode(keyTrim + ':' + secretTrim);
+          const payloadStr = 'grant_type=client_credentials&client_id=' + encodeURIComponent(keyTrim) + '&client_secret=' + encodeURIComponent(secretTrim) + '&scope=' + encodeURIComponent(scopeVal);
+          const tokenResp = UrlFetchApp.fetch('https://api.canadapost-postescanada.ca/prod/devportal-portaildesdeveloppeurs/cpc-api-native-oauth-provider/oauth2/token', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/x-www-form-urlencoded',
+              'Accept': 'application/json',
+              'X-IBM-Client-Id': keyTrim,
+              'X-IBM-Client-Secret': secretTrim,
+              'Authorization': 'Basic ' + basicAuth
+            },
+            payload: payloadStr,
+            followRedirects: false,
+            muteHttpExceptions: true
+          });
+          const tokenJson = JSON.parse(tokenResp.getContentText() || '{}');
+          if (tokenJson && tokenJson.access_token) {
+            tokenCache.put(tokenCacheKey, tokenJson.access_token, 3300); // 55 minutes
+            return 'Bearer ' + tokenJson.access_token;
+          } else if (tokenJson && tokenJson.error_description) {
+            oauthError = tokenJson.error_description;
+          } else if (tokenJson && tokenJson.error) {
+            oauthError = tokenJson.error;
+          }
+          return '';
+        };
+
         if (useOAuth) {
           try {
-            const tokenUrl = 'https://api.canadapost-postescanada.ca/prod/devportal-portaildesdeveloppeurs/cpc-api-native-oauth-provider/oauth2/token';
-            const cacheKey = 'cp_oauth_token_' + Utilities.base64Encode(keyTrim).substring(0, 32);
-            const cache = CacheService.getScriptCache();
-            const cachedToken = cache.get(cacheKey);
-            
-            if (cachedToken) {
-              authHeader = 'Bearer ' + cachedToken;
-            } else {
-              const basicAuth = Utilities.base64Encode(keyTrim + ':' + secretTrim);
-              const scope = encodeURIComponent((d.scope || 'merchant').trim());
-              const payloadStr = 'grant_type=client_credentials&client_id=' + encodeURIComponent(keyTrim) + '&client_secret=' + encodeURIComponent(secretTrim) + '&scope=' + scope;
-              const tokenResp = UrlFetchApp.fetch(tokenUrl, {
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/x-www-form-urlencoded',
-                  'Accept': 'application/json',
-                  // The Authentication guide puts the client credentials in
-                  // these two headers. Basic is kept alongside because it is
-                  // what has actually been minting working tokens against this
-                  // gateway; whichever the gateway reads, both agree.
-                  'X-IBM-Client-Id': keyTrim,
-                  'X-IBM-Client-Secret': secretTrim,
-                  'Authorization': 'Basic ' + basicAuth
-                },
-                payload: payloadStr,
-                muteHttpExceptions: true
-              });
-              const tokenJson = JSON.parse(tokenResp.getContentText() || '{}');
-              if (tokenJson && tokenJson.access_token) {
-                authHeader = 'Bearer ' + tokenJson.access_token;
-                cache.put(cacheKey, tokenJson.access_token, 3300); // 55 minutes
-              } else if (tokenJson && tokenJson.error_description) {
-                oauthError = tokenJson.error_description;
-              } else if (tokenJson && tokenJson.error) {
-                oauthError = tokenJson.error;
-              }
-            }
+            authHeader = mintOAuthToken(false);
           } catch (e) {
             oauthError = String(e);
           }
         }
 
         // A failed token exchange is never the end of the road: fall back to
-        // Basic and let Canada Post's own gateway answer. Its status code is
-        // returned to the client, which turns it into an accurate message,
-        // rather than a guessed one invented here.
+        // Basic and let Canada Post's own gateway answer.
         if (!authHeader) {
           authHeader = 'Basic ' + Utilities.base64Encode(keyTrim + ':' + secretTrim);
         }
@@ -1046,34 +1051,19 @@ function doPost(e) {
           'Authorization': authHeader,
           'Accept-language': 'en-CA'
         };
-        // Canada Post versions its APIs through the media type, not the URL, and
-        // its documentation is explicit that a generic value is rejected: 406
-        // means "the interface version expected by the request is invalid —
-        // change the Accept header", and 415 is the same for Content-Type on a
-        // POST.
-        //
-        // This branch used to send a bare 'application/json' whenever OAuth was
-        // in play, bypassing the versioned types the very next line already
-        // knew about. On an Apigee gateway that routes by media type, an
-        // unroutable value does not always come back as a clean 406 or 415 — it
-        // can hang and surface as a 504, which is what the shipping card has
-        // been showing.
-        //
-        // The exact versioned string for the Developer Portal's Rating API is
-        // pinned only in its OpenAPI definition, which sits behind the portal
-        // login and is not reachable from here. Rather than guess one and
-        // hard-code it, try the plausible values in order and let Canada Post's
-        // own 406/415 pick the winner.
         var mediaCandidates = [];
         if (isArtifact) {
           headers['Accept'] = 'application/pdf';
         } else if (isTracking) {
           headers['Accept'] = 'application/json';
           mediaCandidates = ['application/json', 'application/vnd.cpc.track+json'];
+        } else if (method === 'GET') {
+          headers['Accept'] = 'application/json';
+          mediaCandidates = ['application/json'];
         } else if (method === 'POST' || method === 'PUT' || method === 'DELETE') {
           headers['Accept'] = 'application/json';
           headers['Content-Type'] = 'application/json';
-          mediaCandidates = endpoint.indexOf('ncshipment') !== -1 || endpoint.indexOf('shipments') !== -1
+          mediaCandidates = endpoint.indexOf('ncshipment') !== -1 || endpoint.indexOf('shipments') !== -1 || endpoint.indexOf('manifests') !== -1
             ? ['application/json', 'application/vnd.cpc.ncshipment-v4+json']
             : ['application/json', 'application/vnd.cpc.ship.rate-v4+json', 'application/vnd.cpc.rating-v4+json'];
         }
@@ -1086,32 +1076,59 @@ function doPost(e) {
         var usedMediaType = '';
         var attemptList = mediaCandidates.length ? mediaCandidates : [''];
 
-        for (var mi = 0; mi < attemptList.length; mi++) {
-          if (attemptList[mi]) {
-            headers['Accept'] = attemptList[mi];
-            if (method === 'POST' || method === 'PUT' || method === 'DELETE') headers['Content-Type'] = attemptList[mi];
-            usedMediaType = attemptList[mi];
+        var sendCpRequest = function() {
+          for (var mi = 0; mi < attemptList.length; mi++) {
+            if (attemptList[mi]) {
+              headers['Accept'] = attemptList[mi];
+              if (method === 'POST' || method === 'PUT' || method === 'DELETE') headers['Content-Type'] = attemptList[mi];
+              usedMediaType = attemptList[mi];
+            }
+
+            var options = {
+              method: method,
+              headers: headers,
+              followRedirects: false,
+              muteHttpExceptions: true
+            };
+            if (jsonPayload && method !== 'GET') {
+              options.payload = jsonPayload;
+            }
+
+            resp = UrlFetchApp.fetch(cpUrlStr, options);
+            code = resp.getResponseCode();
+
+            if (code !== 406 && code !== 415) break;
           }
+        };
 
-          var options = {
-            method: method,
-            headers: headers,
-            muteHttpExceptions: true
-          };
-          if (jsonPayload && method !== 'GET') {
-            options.payload = jsonPayload;
+        sendCpRequest();
+
+        // If a cached OAuth token was rejected with 401, evict and retry once.
+        if (code === 401 && useOAuth && usedCachedToken) {
+          try {
+            var refreshedAuth = mintOAuthToken(true);
+            if (refreshedAuth) {
+              authHeader = refreshedAuth;
+              headers['Authorization'] = refreshedAuth;
+              sendCpRequest();
+            }
+          } catch (refreshErr) {
+            oauthError = String(refreshErr);
           }
-
-          resp = UrlFetchApp.fetch(endpoint, options);
-          code = resp.getResponseCode();
-
-          if (code !== 406 && code !== 415) break;
         }
 
         if (isArtifact) {
+          if (code < 200 || code >= 300) {
+            return jsonOut_({
+              ok: false,
+              status: code,
+              authMode: authHeader.indexOf('Bearer ') === 0 ? 'oauth' : 'basic',
+              error: resp.getContentText() || ('Canada Post returned HTTP ' + code)
+            });
+          }
           const blob = resp.getBlob();
           return jsonOut_({
-            ok: code >= 200 && code < 300,
+            ok: true,
             status: code,
             authMode: authHeader.indexOf('Bearer ') === 0 ? 'oauth' : 'basic',
             base64: Utilities.base64Encode(blob.getBytes()),
@@ -1155,10 +1172,20 @@ function doPost(e) {
         };
 
         const resp = UrlFetchApp.fetch('https://api.zonos.com/graphql', options);
-        const json = JSON.parse(resp.getContentText());
+        const status = resp.getResponseCode();
+        const rawText = resp.getContentText() || '';
+        let json = null;
+        try { json = JSON.parse(rawText); } catch (_) { json = null; }
+        if (!json) {
+          return jsonOut_({
+            ok: false,
+            status: status,
+            error: 'Zonos returned non-JSON response (HTTP ' + status + ')'
+          });
+        }
         return jsonOut_({
-          ok: resp.getResponseCode() >= 200 && resp.getResponseCode() < 300,
-          status: resp.getResponseCode(),
+          ok: status >= 200 && status < 300,
+          status: status,
           data: json.data || null,
           errors: json.errors || null,
           raw: json

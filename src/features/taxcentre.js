@@ -905,6 +905,7 @@ function _tcFindSuggestion(id) {
 function _tcWireRecurringSuggestionActions() {
   if (registeredActions().includes('tc.rec.apply')) return;
   registerActions({
+    'tc.testShippoConnection': () => testShippoConnectionHandler(),
     'tc.rec.toggleMore': () => {
       _tcRecSugExpanded = !_tcRecSugExpanded;
       _tcRenderRecurringSubscriptions();
@@ -4923,6 +4924,52 @@ async function saveTaxCenterSettings() {
   if (btn) { btn.textContent = oldText; btn.disabled = false; }
 }
 
+async function testShippoConnectionHandler() {
+  const keyInput = $('tc-shippo-key');
+  const statusEl = $('tc-shippo-status');
+  const testBtn = $('tc-shippo-test-btn');
+  const rawVal = keyInput ? keyInput.value.trim() : '';
+  const apiKey = (rawVal && !rawVal.startsWith('••')) ? rawVal : (TAX_CENTER.settings?.shippoKey || '');
+
+  if (!apiKey) {
+    showToast('⚠ Please enter your Shippo API key first', 'warn');
+    if (keyInput) keyInput.focus();
+    return;
+  }
+
+  if (testBtn) { testBtn.disabled = true; testBtn.textContent = 'Testing…'; }
+  if (statusEl) {
+    statusEl.innerHTML = '<span style="color:var(--text2);">Testing connection to Shippo API…</span>';
+  }
+
+  try {
+    const resp = await fetch('https://api.goshippo.com/addresses/?results=1', {
+      headers: { Authorization: `ShippoToken ${apiKey}` }
+    });
+    if (!resp.ok) {
+      const text = await resp.text().catch(() => '');
+      throw new Error(`HTTP ${resp.status}${text ? `: ${text.slice(0, 120)}` : ''}`);
+    }
+    const isTestKey = apiKey.startsWith('shippo_test_');
+    const modeLabel = isTestKey ? 'Test mode (shippo_test_)' : 'Live mode';
+    if (statusEl) {
+      statusEl.innerHTML = `<span style="color:var(--green);font-weight:600;">✓ Connected to Shippo (${escapeHtml(modeLabel)})</span> <span style="color:var(--text3);font-size:var(--text-2xs);">(${new Date().toLocaleTimeString()})</span>`;
+    }
+    showToast(`✓ Shippo connected (${modeLabel})`);
+    if (!TAX_CENTER.settings) TAX_CENTER.settings = {};
+    TAX_CENTER.settings.shippoKey = apiKey;
+    TAX_CENTER.settings.shippoLastTestAt = new Date().toISOString();
+    await saveTaxCenter().catch(() => {});
+  } catch (err) {
+    if (statusEl) {
+      statusEl.innerHTML = `<span style="color:var(--red);font-weight:600;">⚠ Connection failed: ${escapeHtml(err.message)}</span>`;
+    }
+    showToast(`⚠ Shippo connection failed: ${err.message}`, 'err');
+  } finally {
+    if (testBtn) { testBtn.disabled = false; testBtn.textContent = 'Test Connection'; }
+  }
+}
+
 async function testZonosConnectionHandler() {
   const keyInput = $('tc-zonos-key');
   const statusEl = $('tc-zonos-status');
@@ -5790,6 +5837,7 @@ export {
   testGeminiKeyFromSettings,
   claudeSettingsActions,
   snoozeDeductionGap,
+  testShippoConnectionHandler,
   testZonosConnectionHandler,
   testChitChatsConnectionHandler,
   testCanadaPostConnectionHandler,
