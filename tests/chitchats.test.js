@@ -135,5 +135,31 @@ describe('Chit Chats shipping', () => {
     await listChitChatsShipments({ ...credentials, request, fromDate: '2026-06-01' });
     expect(request.mock.calls[0][0].endpoint).toMatch(/\?limit=500&page=1&from_date=2026-06-01$/);
   });
+  it('retries with ship_date "today" when Chit Chats rejects a specific ship_date as invalid', async () => {
+    const err = Object.assign(new Error('Chit Chats (400): ship_date field is invalid'), { status: 400 });
+    const request = vi.fn()
+      .mockRejectedValueOnce(err)
+      .mockResolvedValueOnce({ shipment: { id: 'CCDATE', status: 'pending', rates: [{ postage_type: 'chit_chats_select', payment_amount: '9.68' }] } });
+    const res = await getChitChatsRates({
+      ...credentials,
+      payload: { ...parcel, ship_date: '2026-12-07' },
+      request
+    });
+    expect(res.rates).toHaveLength(1);
+    expect(request.mock.calls[1][0].payload.ship_date).toBe('today');
+  });
+  it('retries without ship_date when Chit Chats rejects "today" as invalid', async () => {
+    const err = Object.assign(new Error('Chit Chats (400): ship_date field is invalid'), { status: 400 });
+    const request = vi.fn()
+      .mockRejectedValueOnce(err)
+      .mockResolvedValueOnce({ shipment: { id: 'CCNODATE', status: 'pending', rates: [{ postage_type: 'chit_chats_select', payment_amount: '9.68' }] } });
+    const res = await getChitChatsRates({
+      ...credentials,
+      payload: { ...parcel, ship_date: 'today' },
+      request
+    });
+    expect(res.rates).toHaveLength(1);
+    expect(request.mock.calls[1][0].payload).not.toHaveProperty('ship_date');
+  });
 });
 
