@@ -1,4 +1,4 @@
-/* Lyricalmyrical Inventory — Unified Backend (v63)
+/* Lyricalmyrical Inventory — Unified Backend (v64)
  * Features:
  *  1. Gmail scanner for Big Cartel order emails, including customer-paid shipping
  *  2. Sheets sync with:
@@ -333,6 +333,14 @@
  *      'linkToken' with an itemId opens Plaid's update mode for that bank,
  *      so the app can offer "Reconnect" instead of a raw error. New
  *      capability flag plaidReconnect. Bump flags v62-and-older as outdated.
+ *  62. v64: the 'plaid' status also reports accountSelection: true and each
+ *      healthy bank's linked accounts (name, last digits, type/subtype via
+ *      /accounts/get, never balances); 'linkToken' with an itemId and
+ *      accountSelection: true enables Plaid's update.account_selection_enabled
+ *      so a credit card or other account can be added to an existing bank
+ *      without using another connection slot; new 'refresh' op calls
+ *      /transactions/refresh best-effort. New capability flag plaidAccounts.
+ *      Bump flags v63-and-older as outdated.
  */
 
 const HEADERS = [
@@ -396,9 +404,9 @@ function doGet(e) {
   const receiptModel = receiptProps.getProperty('GEMINI_MODEL') || 'gemini-3.8-flash';
   const receiptModelValid = /^[a-zA-Z0-9.-]+$/.test(receiptModel);
   return jsonOut_({
-    service: 'lyrical-sheets-webhook-v63',
-    scriptVersion: 'v63',
-    capabilities: { reset: true, voidDeletes: true, providerEmail: true, invoiceColumn: true, getBookData: true, captureThread: true, openCallIntake: true, bounceDetection: true, senderAlias: true, mailQuota: true, ocSchedule: true, batchSync: true, bigCartelShipping: true, proxyBigCartel: true, batchEmailContent: true, cheapReceiptList: true, proxyCanadaPost: true, proxyChitChats: true, proxyZonos: true, canadaPostTracking: true, canadaPostOAuth: true, canadaPostRefund: true, graphicalEmails: true, authorPaymentEmails: true, dateOrderedRows: true, receiptExtraction: true, receiptSelfTest: true, receiptDailySweep: true, receiptHourlySweep: true, receiptLinkFetch: true, plaidBank: true, plaidReconnect: true, receiptBackupAi: true, pruneOrphans: true, expenseRows: true, pruneDuplicates: true, renameBook: true, deferSummary: true },
+    service: 'lyrical-sheets-webhook-v64',
+    scriptVersion: 'v64',
+    capabilities: { reset: true, voidDeletes: true, providerEmail: true, invoiceColumn: true, getBookData: true, captureThread: true, openCallIntake: true, bounceDetection: true, senderAlias: true, mailQuota: true, ocSchedule: true, batchSync: true, bigCartelShipping: true, proxyBigCartel: true, batchEmailContent: true, cheapReceiptList: true, proxyCanadaPost: true, proxyChitChats: true, proxyZonos: true, canadaPostTracking: true, canadaPostOAuth: true, canadaPostRefund: true, graphicalEmails: true, authorPaymentEmails: true, dateOrderedRows: true, receiptExtraction: true, receiptSelfTest: true, receiptDailySweep: true, receiptHourlySweep: true, receiptLinkFetch: true, plaidBank: true, plaidReconnect: true, plaidAccounts: true, receiptBackupAi: true, pruneOrphans: true, expenseRows: true, pruneDuplicates: true, renameBook: true, deferSummary: true },
     receiptAi: {
       geminiApiKey: !!receiptProps.getProperty('GEMINI_API_KEY'),
       model: receiptModelValid,
@@ -3970,6 +3978,12 @@ function plaidPublicItems_(items) {
   return items.map(function (item) { return { itemId: item.itemId, institution: item.institution || '', added: item.added || '' }; });
 }
 
+function plaidMapAccounts_(list) {
+  return (list || []).map(function (a) {
+    return { account_id: a.account_id, name: a.official_name || a.name || '', mask: a.mask || '', type: a.type || '', subtype: a.subtype || '' };
+  });
+}
+
 /**
  * A bank's public record plus whether it needs the publisher, from the item
  * /item/get returns: item.error.error_code and item.consent_expiration_time.
@@ -3998,11 +4012,21 @@ function plaidAction_(input) {
       // charges stop arriving. A bank that can't be asked is left as it was.
       if (configured) {
         publicItems = publicItems.map(function (pub, i) {
-          try { return plaidItemHealth_(pub, plaidCall_(config, '/item/get', { access_token: items[i].token }).item || {}); }
-          catch (_) { return pub; }
+          try {
+            var health = plaidItemHealth_(pub, plaidCall_(config, '/item/get', { access_token: items[i].token }).item || {});
+            if (!health.needsLogin) {
+              try {
+                var acctRes = plaidCall_(config, '/accounts/get', { access_token: items[i].token });
+                health.accounts = plaidMapAccounts_(acctRes.accounts || []);
+              } catch (_) {
+                health.accounts = [];
+              }
+            }
+            return health;
+          } catch (_) { return pub; }
         });
       }
-      return jsonOut_({ ok: true, configured: configured, env: config.env, items: publicItems });
+      return jsonOut_({ ok: true, configured: configured, env: config.env, accountSelection: true, items: publicItems });
     }
     if (op === 'linkToken') {
       var request = {
@@ -4017,6 +4041,7 @@ function plaidAction_(input) {
         var linked = items.filter(function (x) { return x.itemId === input.itemId; })[0];
         if (!linked) throw new Error('That bank is not connected any more');
         request.access_token = linked.token;
+        if (input.accountSelection) request.update = { account_selection_enabled: true };
       } else {
         request.products = ['transactions'];
         request.transactions = { days_requested: 730 };
@@ -4035,6 +4060,10 @@ function plaidAction_(input) {
     }
     var item = items.filter(function (x) { return x.itemId === input.itemId; })[0];
     if (!item) throw new Error('That bank is not connected any more');
+    if (op === 'refresh') {
+      try { plaidCall_(config, '/transactions/refresh', { access_token: item.token }); } catch (_) { /* best-effort */ }
+      return jsonOut_({ ok: true });
+    }
     if (op === 'sync') {
       var body = { access_token: item.token, count: 500 };
       if (input.cursor) body.cursor = String(input.cursor).slice(0, 2000);
@@ -4049,9 +4078,7 @@ function plaidAction_(input) {
       // Which of the bank's accounts each charge came from (name and last
       // digits only), so the app can tell the card from the chequing account
       // and spot money moving between them.
-      var accounts = (page.accounts || []).map(function (a) {
-        return { account_id: a.account_id, name: a.official_name || a.name || '', mask: a.mask || '', type: a.type || '', subtype: a.subtype || '' };
-      });
+      var accounts = plaidMapAccounts_(page.accounts || []);
       return jsonOut_({ ok: true, accounts: accounts, added: (page.added || []).map(keep), modified: (page.modified || []).map(keep),
         removed: (page.removed || []).map(function (r) { return r.transaction_id; }),
         nextCursor: page.next_cursor || '', hasMore: !!page.has_more });
