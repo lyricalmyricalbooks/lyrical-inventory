@@ -239,7 +239,7 @@ describe('bank link through Plaid (v61, accounts and kinds v62)', () => {
 
   it('says when the keys are missing, without calling Plaid', () => {
     const s = hourly();
-    expect(call(s, { op: 'status' })).toEqual({ ok: true, configured: false, env: 'production', items: [] });
+    expect(call(s, { op: 'status' })).toEqual({ ok: true, configured: false, env: 'production', accountSelection: true, items: [] });
     expect(call(s, { op: 'linkToken' })).toMatchObject({ ok: false, error: expect.stringContaining('PLAID_CLIENT_ID') });
     expect(s.plaidCalls).toHaveLength(0);
   });
@@ -276,5 +276,70 @@ describe('bank link through Plaid (v61, accounts and kinds v62)', () => {
     const s = hourly({ properties: { PLAID_CLIENT_ID: 'cid', PLAID_SECRET: 'sec' } });
     expect(call(s, { op: 'exchange', publicToken: 'nope' })).toMatchObject({ ok: false });
     expect(call(s, { op: 'sync', itemId: 'ghost' })).toEqual({ ok: false, error: 'That bank is not connected any more' });
+  });
+
+  it('lists linked accounts in status, enables account_selection_enabled in update mode, and refreshes best-effort (v64)', () => {
+    const s = hourly({
+      properties: {
+        PLAID_CLIENT_ID: 'cid',
+        PLAID_SECRET: 'sec',
+        PLAID_ENV: 'sandbox',
+        PLAID_ITEMS: JSON.stringify([
+          { itemId: 'item-ok', token: 'access-ok', institution: 'TD Bank', added: '2026-11-27' },
+          { itemId: 'item-login', token: 'access-login', institution: 'RBC', added: '2026-11-28' },
+        ]),
+      },
+      plaid: (path, body) => {
+        if (path === '/item/get') {
+          if (body.access_token === 'access-login') return { data: { item: { error: { error_code: 'ITEM_LOGIN_REQUIRED' } } } };
+          return { data: { item: { error: null, consent_expiration_time: '2027-05-01T00:00:00Z' } } };
+        }
+        if (path === '/accounts/get') {
+          return {
+            data: {
+              accounts: [
+                { account_id: 'acc-1', name: 'Chequing', official_name: 'TD Everyday Chequing', mask: '0011', type: 'depository', subtype: 'checking', balances: { current: 1000 } },
+                { account_id: 'acc-2', name: 'TD Visa', mask: '1234', type: 'credit', subtype: 'credit card', balances: { current: 250 } },
+              ],
+            },
+          };
+        }
+        if (path === '/link/token/create') return { data: { link_token: 'link-update-1' } };
+        if (path === '/transactions/refresh') return { code: 400, data: { error_code: 'PRODUCT_NOT_READY' } };
+        return { code: 400, data: { error_code: 'INVALID' } };
+      },
+    });
+
+    expect(s.ctx.doGet({ parameter: {} }).capabilities.plaidAccounts).toBe(true);
+
+    const status = call(s, { op: 'status' });
+    expect(status.ok).toBe(true);
+    expect(status.accountSelection).toBe(true);
+    expect(status.items[0]).toMatchObject({
+      itemId: 'item-ok',
+      needsLogin: false,
+      accounts: [
+        { account_id: 'acc-1', name: 'TD Everyday Chequing', mask: '0011', type: 'depository', subtype: 'checking' },
+        { account_id: 'acc-2', name: 'TD Visa', mask: '1234', type: 'credit', subtype: 'credit card' },
+      ],
+    });
+    expect(JSON.stringify(status)).not.toContain('balances');
+    expect(status.items[1]).toMatchObject({ itemId: 'item-login', needsLogin: true });
+    expect(status.items[1].accounts).toBeUndefined();
+    expect(s.plaidCalls.filter(c => c.url.endsWith('/accounts/get'))).toHaveLength(1);
+
+    expect(call(s, { op: 'linkToken', itemId: 'item-ok', accountSelection: true })).toEqual({ ok: true, linkToken: 'link-update-1' });
+    const updateWithAccounts = s.plaidCalls[s.plaidCalls.length - 1].body;
+    expect(updateWithAccounts.access_token).toBe('access-ok');
+    expect(updateWithAccounts.update).toEqual({ account_selection_enabled: true });
+    expect(updateWithAccounts.products).toBeUndefined();
+
+    expect(call(s, { op: 'linkToken', itemId: 'item-ok' })).toEqual({ ok: true, linkToken: 'link-update-1' });
+    const updatePlain = s.plaidCalls[s.plaidCalls.length - 1].body;
+    expect(updatePlain.access_token).toBe('access-ok');
+    expect(updatePlain.update).toBeUndefined();
+
+    expect(call(s, { op: 'refresh', itemId: 'item-ok' })).toEqual({ ok: true });
+    expect(s.plaidCalls[s.plaidCalls.length - 1].url).toBe('https://sandbox.plaid.com/transactions/refresh');
   });
 });

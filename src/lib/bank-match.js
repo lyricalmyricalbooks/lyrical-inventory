@@ -169,7 +169,7 @@ export function parseStatement(text, { currency = 'CAD', fileName = '' } = {}) {
 
 // ── Plaid transactions ──────────────────────────────────────────────────────
 /** "TD Visa ••1234" for one of the bank's accounts, or ''. */
-function accountLabel(account) {
+export function accountLabel(account) {
   if (!account) return '';
   const name = String(account.name || '').trim().slice(0, 60);
   const mask = String(account.mask || '').replace(/[^0-9A-Za-z]/g, '').slice(-4);

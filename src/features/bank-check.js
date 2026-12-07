@@ -11,7 +11,7 @@
 // each bank's sync cursor. No bank login or access token is ever in the app.
 
 import { escapeHtml as esc } from '../lib/html.js';
-import { parseStatement, mergeLines, bankSourceName, shopWords, BANK_LOCAL_KEY } from '../lib/bank-match.js';
+import { parseStatement, mergeLines, bankSourceName, shopWords, accountLabel, BANK_LOCAL_KEY } from '../lib/bank-match.js';
 import { sortCharges, chargesToFile, addBankRule, changeBankRule, cleanBankRules, answerOf, recipientLabel, etransferRecipient, mergeBankData, groupReview, receiptsForFiled, HAND_ANSWERS } from '../lib/bank-sort.js';
 import { plaidCall, syncBank, openPlaidLink } from '../lib/bank-link-client.js';
 import { banksNeedingYou, bankNeedText, bankWantsLogin, bankHealthAlert } from '../lib/bank-health.js';
@@ -230,7 +230,7 @@ function renderMessage() {
 function renderSources(banks) {
   return `<div class="bank-sources">
     <section class="bank-source" aria-labelledby="bank-plaid-title">
-      <h4 id="bank-plaid-title">Connected banks</h4>
+      <h4 id="bank-plaid-title">Connected banks and cards</h4>
       ${renderPlaid(banks)}
     </section>
     <section class="bank-source" aria-labelledby="bank-file-title">
@@ -286,13 +286,13 @@ function renderPlaid(banks) {
         <li>Sign up at plaid.com and choose the free Trial plan.</li>
         <li>In Plaid’s dashboard, request Production access for Transactions, then copy your client ID and Production secret.</li>
         <li>In your Google Sheet script, open Project settings › Script properties and add PLAID_CLIENT_ID and PLAID_SECRET with those values.</li>
-        <li>Come back here and press Connect a bank.</li></ol>
+        <li>Come back here and press Connect a bank or card.</li></ol>
         <p class="finder-note">The keys stay in your script, never in the app. Your Sheet script must be the newest version.</p></details>`;
   }
   const needs = new Map(banksNeedingYou(banks).map(need => [need.itemId, need]));
-  return `${banks.length ? `<ul class="bank-banks">${banks.map(item => bankRow(item, needs.get(item.itemId))).join('')}</ul>` : '<p class="finder-note">No bank connected yet.</p>'}
+  return `${banks.length ? `<ul class="bank-banks">${banks.map(item => bankRow(item, needs.get(item.itemId))).join('')}</ul>` : '<p class="finder-note">No bank or card connected yet.</p>'}
     <div class="bank-plaid-actions">
-      <button type="button" class="btn ${banks.length ? '' : 'gold'}" data-bank-connect ${busy || banks.length >= 10 ? 'disabled' : ''}>Connect a bank</button>
+      <button type="button" class="btn ${banks.length ? '' : 'gold'}" data-bank-connect ${busy || banks.length >= 10 ? 'disabled' : ''}>Connect a bank or card</button>
       ${banks.length && !data.lines.length ? `<button type="button" class="btn gold" data-bank-sync ${busy ? 'disabled' : ''}>${busy === 'sync' ? 'Getting charges…' : 'Get new charges'}</button>` : ''}
     </div>
     ${plaid.env === 'sandbox' ? '<p class="finder-note">Test mode: these are Plaid’s sample banks, not real ones.</p>' : ''}`;
@@ -305,13 +305,17 @@ function renderPlaid(banks) {
  */
 function bankRow(item, need) {
   const name = esc(item.institution || 'Your bank');
+  const accountsText = Array.isArray(item.accounts) && item.accounts.length
+    ? item.accounts.map(accountLabel).filter(Boolean).join(' · ')
+    : '';
   const note = need
     ? `<span class="bank-bank-need bank-bank-need--${need.kind}" role="status">${esc(bankNeedText(need))}</span>`
     : item.added ? `<span class="finder-note">Connected ${esc(shortDay(item.added))}</span>` : '';
   const fix = need && need.kind !== 'problem' ? (need.kind === 'expiring' ? 'Renew' : 'Log in again') : need ? 'Reconnect' : '';
-  return `<li class="${need ? 'bank-bank-wants' : ''}"><span class="bank-bank-text"><strong>${name}</strong>${note}</span>
+  return `<li class="${need ? 'bank-bank-wants' : ''}"><span class="bank-bank-text"><strong>${name}</strong>${accountsText ? `<span class="bank-bank-accounts">${esc(accountsText)}</span>` : ''}${note}</span>
       <span class="bank-bank-actions">
         ${fix ? `<button type="button" class="btn sm gold" data-bank-reconnect="${esc(item.itemId)}" ${busy ? 'disabled' : ''}>${busy === `reconnect:${item.itemId}` ? 'Opening…' : fix}</button>` : ''}
+        <button type="button" class="btn sm" data-bank-accounts="${esc(item.itemId)}" ${busy ? 'disabled' : ''}>${busy === `accounts:${item.itemId}` ? 'Opening…' : 'Add or change accounts'}</button>
         <button type="button" class="btn sm quiet" data-bank-disconnect="${esc(item.itemId)}" ${busy ? 'disabled' : ''}>Disconnect</button>
       </span></li>`;
 }
@@ -900,6 +904,26 @@ async function onClick(event) {
       return still && still.kind === 'login'
         ? `${name} still wants you to log in. Try again, or Disconnect and connect it fresh.`
         : `${name} is connected again. Press Get new charges to bring in what it missed.`;
+    });
+    return;
+  }
+  if (ds.bankAccounts) {
+    const item = (plaid?.items || []).find(x => x.itemId === ds.bankAccounts);
+    const name = item?.institution || 'Your bank';
+    if (!plaid?.accountSelection) {
+      message = 'Update your Google Sheet script to the newest version first (Tax Centre › Connect your Google Sheet) so you can add a credit card to an existing bank.';
+      render();
+      return;
+    }
+    await run(`accounts:${ds.bankAccounts}`, async () => {
+      const endpoint = deps.service();
+      const token = await idToken();
+      const { linkToken } = await plaidCall({ endpoint, idToken: token, op: 'linkToken', itemId: ds.bankAccounts, accountSelection: true });
+      const done = await openPlaidLink(linkToken);
+      if (!done) return '';
+      await plaidCall({ endpoint, idToken: token, op: 'refresh', itemId: ds.bankAccounts }).catch(() => {});
+      await loadPlaid();
+      return `Updated accounts for ${name}. Press Get new charges to bring in charges from any card or account you added (if a new card is still loading at the bank, try again in a minute).`;
     });
     return;
   }
