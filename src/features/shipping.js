@@ -6146,10 +6146,11 @@ function chitChatsFormPayload() {
   if (!country) throw new Error('Choose the recipient’s country before requesting rates.');
   const description = value('sp-customs-description');
   const { first, last } = chitChatsShipDateRange();
-  const shipDate = value('cc-ship-date') || first;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(shipDate) || shipDate < first || shipDate > last) {
+  const pickedDate = value('cc-ship-date');
+  if (pickedDate && (!/^\d{4}-\d{2}-\d{2}$/.test(pickedDate) || pickedDate < first || pickedDate > last)) {
     throw new Error('Set the drop-off date to today or a day within the next week.');
   }
+  const shipDate = !pickedDate || pickedDate === first ? 'today' : pickedDate;
   if (['CA', 'US'].includes(country) && (!value('st-state') || !value('st-zip'))) {
     throw new Error(`Fill in the ${country === 'US' ? 'state and ZIP code' : 'province and postal code'} before requesting rates.`);
   }
@@ -6333,8 +6334,15 @@ async function checkChitChatsPurchaseHandler(shipmentId) {
 
 async function openChitChatsLabelHandler(shipmentId) {
   if (isAuthor()) return;
-  try { downloadBlob(await fetchChitChatsLabelArtifact({ ...chitChatsAccount(), shipmentId }), `chitchats-${shipmentId}.pdf`); }
-  catch (error) { showToast(error.message, 'err', 9000); }
+  try {
+    const blob = await fetchChitChatsLabelArtifact({ ...chitChatsAccount(), shipmentId });
+    const url = URL.createObjectURL(blob);
+    const win = window.open(url, '_blank', 'noopener');
+    if (!win) {
+      downloadBlob(blob, `chitchats-${shipmentId}.pdf`);
+      showToast('Label downloaded (pop-up was blocked — open the PDF to print)', 'warn', 6000);
+    }
+  } catch (error) { showToast(error.message, 'err', 9000); }
 }
 
 // Keeps the unpaid draft, so topping up the balance and choosing Buy label

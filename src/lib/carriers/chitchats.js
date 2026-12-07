@@ -120,7 +120,35 @@ export async function getChitChatsRates({ clientId, token, isTest = false, paylo
     if (shipment) shipment = await refreshChitChatsRates({ clientId, token, isTest, shipment, shipDate: body.ship_date, request });
   }
   if (!shipment) {
-    shipment = unpack(await request({ endpoint: resolveShipmentEndpoint(clientId, '', isTest), token, method: 'POST', payload: body }));
+    const createShipment = async (reqBody) => unpack(await request({
+      endpoint: resolveShipmentEndpoint(clientId, '', isTest),
+      token,
+      method: 'POST',
+      payload: reqBody
+    }));
+    try {
+      shipment = await createShipment(body);
+    } catch (error) {
+      const isShipDateErr = error?.status === 400 && /ship_date/i.test(String(error.message || ''));
+      if (!isShipDateErr) throw error;
+      if (body.ship_date && body.ship_date !== 'today') {
+        try {
+          shipment = await createShipment({ ...body, ship_date: 'today' });
+        } catch (retryErr) {
+          if (retryErr?.status === 400 && /ship_date/i.test(String(retryErr.message || ''))) {
+            const { ship_date: _drop, ...withoutDate } = body;
+            shipment = await createShipment(withoutDate);
+          } else {
+            throw retryErr;
+          }
+        }
+      } else if (body.ship_date === 'today') {
+        const { ship_date: _drop, ...withoutDate } = body;
+        shipment = await createShipment(withoutDate);
+      } else {
+        throw error;
+      }
+    }
     if (!shipment?.id) throw new Error('Chit Chats did not return a shipment ID. Check your account before creating another draft.');
     // Rates can lag the new draft by a moment; one refresh asks for them again.
     if (!shipment.rates?.length) shipment = await refreshChitChatsRates({ clientId, token, isTest, shipment, shipDate: body.ship_date, request });
