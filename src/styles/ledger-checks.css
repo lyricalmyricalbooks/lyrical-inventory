@@ -103,3 +103,4 @@
   font-size: var(--text-xs);
 }
 .lc-undo > span { min-width: 0; overflow-wrap: anywhere; }
+.lc-row.lc-row-more { display: block; color: var(--content-muted); }
