@@ -201,6 +201,11 @@ export function plaidLines(transactions, institution = '', accounts = []) {
         const label = accountLabel(byId.get(t.account_id));
         if (label) line.account = label;
       }
+      // The day of the purchase (a card posts a day or three later), and the
+      // shop's own id: sharper matching than the posting day and the bank's wording.
+      if (t.authorized_date && t.authorized_date !== line.date && statementDateValid(String(t.authorized_date))) line.bought = t.authorized_date;
+      if (/^[A-Za-z0-9_-]{4,80}$/.test(String(t.merchant_entity_id || ''))) line.shopId = t.merchant_entity_id;
+      if (/^[A-Za-z0-9_-]{4,120}$/.test(String(t.pending_transaction_id || ''))) line.wasPending = `plaid:${t.pending_transaction_id}`;
       if (/^[A-Z_]{2,60}$/.test(String(t.category || ''))) line.kind = t.category;
       if (/^[A-Z_]{2,100}$/.test(String(t.category_detail || ''))) line.kindDetail = t.category_detail;
       return line;
@@ -269,8 +274,10 @@ export function matchBankLines(lines, expenses, { links = {}, from = '', to = ''
     const lineShop = shopWords(line.description);
     for (const expense of pool) {
       if (usedExpense.has(String(expense.id))) continue;
-      const gap = daysBetween(expense.date, line.date);
-      if (gap === null || gap < -MATCH_DAYS_BEFORE || gap > MATCH_DAYS_AFTER) continue;
+      // The day of the purchase when the bank sent it, else the day it posted.
+      const gap = [line.bought, line.date].map(day => (day ? daysBetween(expense.date, day) : null))
+        .find(g => g !== null && g >= -MATCH_DAYS_BEFORE && g <= MATCH_DAYS_AFTER) ?? null;
+      if (gap === null) continue;
       const name = textSimilarity(lineShop, shopWords(expenseShop(expense)));
       const sameCurrency = !expense.currency || expense.currency === line.currency;
       const amountCents = sameCurrency ? cents(Number(expense.amount))

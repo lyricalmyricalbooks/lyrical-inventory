@@ -266,7 +266,7 @@ describe('bank link through Plaid (v61, accounts and kinds v62)', () => {
     expect(page).toEqual({ ok: true,
       accounts: [{ account_id: 'acc-1', name: 'TD Visa', mask: '1234', type: 'credit', subtype: 'credit card' }],
       added: [{ transaction_id: 't1', date: '2026-11-20', name: 'PAPER CO', merchant_name: undefined, amount: 12, iso_currency_code: 'CAD', pending: false,
-        account_id: 'acc-1', payment_channel: 'in store', category: 'GENERAL_MERCHANDISE', category_detail: 'GENERAL_MERCHANDISE_OFFICE_SUPPLIES' }],
+        account_id: 'acc-1', payment_channel: 'in store', authorized_date: '', pending_transaction_id: '', merchant_entity_id: '', category: 'GENERAL_MERCHANDISE', category_detail: 'GENERAL_MERCHANDISE_OFFICE_SUPPLIES' }],
       modified: [], removed: ['t0'], nextCursor: 'c3', hasMore: false });
     expect(call(s, { op: 'remove', itemId: 'item-1' })).toEqual({ ok: true, items: [] });
     expect(s.plaidCalls[3].url).toBe('https://sandbox.plaid.com/item/remove');

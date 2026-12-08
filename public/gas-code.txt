@@ -1,4 +1,4 @@
-/* Lyricalmyrical Inventory — Unified Backend (v65)
+/* Lyricalmyrical Inventory — Unified Backend (v66)
  * Features:
  *  1. Gmail scanner for Big Cartel order emails, including customer-paid shipping
  *  2. Sheets sync with:
@@ -348,6 +348,12 @@
  *      returning base64-encoded error bodies as PDF label artifacts.
  *      proxyzonos guards JSON.parse on non-JSON 502/504 responses. Bump flags
  *      v64-and-older as outdated.
+ *  64. v66: the 'plaid' sync also sends each charge's purchase day
+ *      (authorized_date), the pending charge it replaced
+ *      (pending_transaction_id) and the shop's own id (merchant_entity_id), so
+ *      the Bank check matches on the day you bought it and spots one charge
+ *      held twice. New capability flag plaidPurchaseDay. Bump flags
+ *      v65-and-older as outdated.
  */
 
 const HEADERS = [
@@ -411,9 +417,9 @@ function doGet(e) {
   const receiptModel = receiptProps.getProperty('GEMINI_MODEL') || 'gemini-3.8-flash';
   const receiptModelValid = /^[a-zA-Z0-9.-]+$/.test(receiptModel);
   return jsonOut_({
-    service: 'lyrical-sheets-webhook-v65',
-    scriptVersion: 'v65',
-    capabilities: { reset: true, voidDeletes: true, providerEmail: true, invoiceColumn: true, getBookData: true, captureThread: true, openCallIntake: true, bounceDetection: true, senderAlias: true, mailQuota: true, ocSchedule: true, batchSync: true, bigCartelShipping: true, proxyBigCartel: true, batchEmailContent: true, cheapReceiptList: true, proxyCanadaPost: true, proxyChitChats: true, proxyZonos: true, canadaPostTracking: true, canadaPostOAuth: true, canadaPostRefund: true, graphicalEmails: true, authorPaymentEmails: true, dateOrderedRows: true, receiptExtraction: true, receiptSelfTest: true, receiptDailySweep: true, receiptHourlySweep: true, receiptLinkFetch: true, plaidBank: true, plaidReconnect: true, plaidAccounts: true, receiptBackupAi: true, pruneOrphans: true, expenseRows: true, pruneDuplicates: true, renameBook: true, deferSummary: true },
+    service: 'lyrical-sheets-webhook-v66',
+    scriptVersion: 'v66',
+    capabilities: { reset: true, voidDeletes: true, providerEmail: true, invoiceColumn: true, getBookData: true, captureThread: true, openCallIntake: true, bounceDetection: true, senderAlias: true, mailQuota: true, ocSchedule: true, batchSync: true, bigCartelShipping: true, proxyBigCartel: true, batchEmailContent: true, cheapReceiptList: true, proxyCanadaPost: true, proxyChitChats: true, proxyZonos: true, canadaPostTracking: true, canadaPostOAuth: true, canadaPostRefund: true, graphicalEmails: true, authorPaymentEmails: true, dateOrderedRows: true, receiptExtraction: true, receiptSelfTest: true, receiptDailySweep: true, receiptHourlySweep: true, receiptLinkFetch: true, plaidBank: true, plaidReconnect: true, plaidAccounts: true, plaidPurchaseDay: true, receiptBackupAi: true, pruneOrphans: true, expenseRows: true, pruneDuplicates: true, renameBook: true, deferSummary: true },
     receiptAi: {
       geminiApiKey: !!receiptProps.getProperty('GEMINI_API_KEY'),
       model: receiptModelValid,
@@ -4100,6 +4106,8 @@ function plaidAction_(input) {
         return { transaction_id: t.transaction_id, date: t.date, name: t.name, merchant_name: t.merchant_name,
           amount: t.amount, iso_currency_code: t.iso_currency_code, pending: t.pending,
           account_id: t.account_id, payment_channel: t.payment_channel,
+          authorized_date: t.authorized_date || '', pending_transaction_id: t.pending_transaction_id || '',
+          merchant_entity_id: t.merchant_entity_id || '',
           category: pfc.primary || '', category_detail: pfc.detailed || '' };
       };
       // Which of the bank's accounts each charge came from (name and last
