@@ -85,6 +85,7 @@ import {
   snoozeUntil,
 } from '../lib/deduction-gaps.js';
 import { findCategoryMismatches } from '../lib/category-fit.js';
+import { renderLedgerChecks, updateLedgerChecksBadge } from './ledger-checks.js';
 import { canonicalExpenseCategory } from '../lib/expense-categories.js';
 import { deductibleAmount, deductibleRate } from '../lib/deductibility.js';
 import { MAX_RECEIPT_PICKS } from '../lib/receipt-picks.js';
@@ -3475,6 +3476,7 @@ function _dedGapHtml(gap, cur) {
 function renderDeductionGaps() {
   const host = $('tc-deductions-body');
   if (!host || isAuthor()) return;
+  renderLedgerChecks();
   renderCategoryMismatches();
 
   const out = findDeductionGaps(_dedContext());
@@ -4223,6 +4225,8 @@ function renderTaxCenter() {
   if (TAX_CENTER?.settings?.geminiKey) _warmGeminiModelCache(TAX_CENTER.settings.geminiKey);
   // Preserve active subtab state
   switchTaxCenterSubTab(activeTaxCenterSubTab);
+  // The Checks tab's count, worked out after this paint so it never slows it.
+  setTimeout(updateLedgerChecksBadge, 0);
   if ($('tab-receipts')?.classList.contains('active') && activeReceiptsSubTab === 'vault') {
     if (_tcVaultViewMode === 'gallery') _tcRenderReceiptGallery();
     else _tcRenderReceiptStorage();

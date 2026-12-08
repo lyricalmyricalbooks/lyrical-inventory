@@ -16,7 +16,7 @@
 //
 // Pure: no DOM, no storage, no app state. Callers pass what they hold.
 
-const DESTINATIONS = new Set(['ledger', 'sale', 'bookExpense', 'bank', 'payment', 'payments', 'invoice', 'payout', 'stripeFees']);
+const DESTINATIONS = new Set(['ledger', 'sale', 'bookExpense', 'bank', 'payment', 'payments', 'invoice', 'payout', 'stripeFees', 'checks']);
 const REF_FIELDS = ['src', 'book', 'id', 'charge', 'year'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 

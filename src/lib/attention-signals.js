@@ -743,6 +743,22 @@ function automationSignals(ctx, out) {
     });
   }
 
+  // Likely mistakes in the books (Tax Centre › Checks): doubles, typing slips,
+  // prices the books missed. Only the near-certain ones make it a warning.
+  const checks = a.ledgerChecks || {};
+  const checkCount = Number(checks.total) || 0;
+  if (checkCount) {
+    const high = Number(checks.high) || 0;
+    out.push({
+      id: 'money-ledger-checks', group: 'money', status: high ? 'warn' : 'info', icon: '🔍',
+      label: high
+        ? `${high} likely ${plural(high, 'mistake', 'mistakes')} in your books`
+        : `${checkCount} ${plural(checkCount, 'entry', 'entries')} worth a second look`,
+      detail: 'A cost or sale that may be in twice, an amount or date that looks like a typing slip, or a price that changed without the books noticing. Each one says why it was flagged.',
+      fix: { label: 'Check them', ...openMoney('checks') },
+    });
+  }
+
   // Past years whose Stripe card fees aren't in the ledger (or are out of date).
   const feeYears = Array.isArray(a.stripeFeeYearsToFile) ? a.stripeFeeYearsToFile.map(String) : [];
   if (feeYears.length) {

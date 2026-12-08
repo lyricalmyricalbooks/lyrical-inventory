@@ -342,6 +342,9 @@ const MIN_EXPORTS = {
   // and the three ways a page draws a link, plus the money work waiting
   // (bank charges to sort, Stripe fee years to file) the To-do list counts.
   'money-links.js': 12,
+  // Written as a feature module from the start: start it, paint the list,
+  // open it (the To-do button), the To-do count, and the Checks tab's count.
+  'ledger-checks.js': 5,
   // Open it, read the queue, repaint it, ask whether it is showing.
   'review-inbox.js': 4,
   // The practice book's fake spreadsheet: one writer, one renderer and the

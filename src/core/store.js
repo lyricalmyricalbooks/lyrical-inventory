@@ -48,9 +48,9 @@ export function setActiveBook(bookId) {
   activeBook = bookId;
 }
 
-/** A new book's empty state. @param {Book} book @returns {BookState} */
+/** A new book's empty state. @param {{maxPrint?: number}} book @returns {BookState} */
 export function defaultState(book) {
-  return { stock: book.maxPrint, authorStock: 0, stockTransfers: [], sold: 0, revenue: 0, chStats: {}, hist: [], stores: [], ledger: [], doneIds: [], artistTransfers: [], artistPayouts: [], artistReceivables: [], payoutRequests: [], expenses: [], artistPaymentLink: '', invoices: [], invoiceSeq: 0, openCall: [] };
+  return { stock: book.maxPrint || 0, authorStock: 0, stockTransfers: [], sold: 0, revenue: 0, chStats: {}, hist: [], stores: [], ledger: [], doneIds: [], artistTransfers: [], artistPayouts: [], artistReceivables: [], payoutRequests: [], expenses: [], artistPaymentLink: '', invoices: [], invoiceSeq: 0, openCall: [] };
 }
 
 /** The on-screen book's state, created empty the first time. @returns {BookState} */
