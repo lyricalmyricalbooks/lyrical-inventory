@@ -235,7 +235,7 @@ export function sortCharges({ lines = [], expenses = [], links = {}, answers = {
   }
   for (const line of inRange) {
     const as = answerOf(answers, line.id);
-    if (!as && copies.has(line.id)) { aside.push({ line, as: 'copy', by: 'copy', of: copies.get(line.id) }); continue; }
+    if (copies.has(line.id)) { aside.push({ line, as: 'copy', by: 'copy', of: copies.get(line.id) }); continue; }
     if (as === 'personal' || as === 'transfer' || as === 'cash') aside.push({ line, as, by: 'you' });
     else if (as === 'subscription') done.push(kept(line, answers[line.id]?.subId, { by: 'you' }));
     else if (as === 'business') done.push(business(line, { by: 'you' }));

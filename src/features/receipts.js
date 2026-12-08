@@ -297,6 +297,15 @@ function receiptFinderDependencies() {
     openSubscription: id => openSubscriptionFromElsewhere(id),
     // Not while the Tax Centre is still the device's copy from startup.
     ledgerReady: () => !TAX_CENTER._preview,
+    // The latest books from the cloud before the bank files anything: a device
+    // left open since this morning would otherwise file a charge another
+    // device already filed, and the save merge keeps both rows. Offline the
+    // held copy is used (a failed read would hold every Tax Centre save).
+    refreshLedger: async () => {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+      await refreshRecurringCharges();
+      return !TAX_CENTER._preview;
+    },
     saveLedger: async () => { const saved = await saveTaxCenter(); renderTaxCenter(); return saved !== false; },
     // "Find the receipt" on a bank charge: open the Gmail finder (Email Receipt Import) with
     // the shop and the days around the charge filled in, and search. A receipt

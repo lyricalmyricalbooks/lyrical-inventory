@@ -12,7 +12,7 @@
 
 import { escapeHtml as esc } from '../lib/html.js';
 import { parseStatement, mergeLines, bankSourceName, shopWords, accountLabel, BANK_LOCAL_KEY } from '../lib/bank-match.js';
-import { forgetGone, bankCopies } from '../lib/bank-ledger.js';
+import { forgetGone, bankCopies, bankRowDoubles } from '../lib/bank-ledger.js';
 import { sortCharges, chargesToFile, addBankRule, changeBankRule, cleanBankRules, answerOf, recipientLabel, etransferRecipient, mergeBankData, groupReview, receiptsForFiled, HAND_ANSWERS } from '../lib/bank-sort.js';
 import { plaidCall, syncBank, openPlaidLink } from '../lib/bank-link-client.js';
 import { banksNeedingYou, bankNeedText, bankWantsLogin, bankHealthAlert } from '../lib/bank-health.js';
@@ -115,6 +115,11 @@ function markNeedsLogin(itemId) {
   plaid = { ...plaid, items: plaid.items.map(item => (item.itemId === itemId ? { ...item, needsLogin: true } : item)) };
 }
 
+/** "2 bank charges were in your expense ledger twice …" */
+function healedText(n) {
+  return `${n} bank charge${n === 1 ? ' was' : 's were'} in your expense ledger twice. The extra ${n === 1 ? 'copy is' : 'copies are'} taken out, so each cost is counted once.`;
+}
+
 async function mountBankCheck(element, dependencies) {
   deps = dependencies;
   if (!deps.publisher?.()) { element.innerHTML = '<p class="finder-note">Only the publisher can check the bank.</p>'; return; }
@@ -132,8 +137,11 @@ async function mountBankCheck(element, dependencies) {
   await load();
   render();
   syncLedger().then(done => {
-    if (!done?.swapped) return;
-    message = `${done.swapped} receipt${done.swapped === 1 ? '' : 's'} you filed replaced the bank’s row in your expense ledger, so each cost is counted once.`;
+    const parts = [];
+    if (done?.healed) parts.push(healedText(done.healed));
+    if (done?.swapped) parts.push(`${done.swapped} receipt${done.swapped === 1 ? '' : 's'} you filed replaced the bank’s row in your expense ledger, so each cost is counted once.`);
+    if (!parts.length) return;
+    message = parts.join(' ');
     render();
   }).catch(error => console.warn('[bank-check] ledger filing', error));
   loadPlaid().then(render);
@@ -587,13 +595,14 @@ async function commit() {
   render();
   await save();
   const done = await syncLedger().catch(error => { console.warn('[bank-check] ledger filing', error); return null; });
-  if (done && (done.filed || done.removed || done.swapped || done.kept)) {
+  if (done && (done.filed || done.removed || done.swapped || done.kept || done.healed)) {
     const parts = [];
     if (done.filed) parts.push(`${done.filed} charge${done.filed === 1 ? '' : 's'} filed in your expense ledger`);
     // Said already when you just answered it; counted when the charges linked by themselves.
     if (done.kept && !/kept as/.test(message)) parts.push(`${done.kept} kept as proof of ${done.kept === 1 ? 'a subscription charge' : 'subscription charges'}`);
     if (done.removed) parts.push(`${done.removed} taken back out of it`);
     if (done.swapped) parts.push(`${done.swapped} bank row${done.swapped === 1 ? '' : 's'} replaced by the receipt you filed`);
+    if (done.healed) parts.push(`${done.healed} extra ${done.healed === 1 ? 'copy' : 'copies'} of a bank charge taken out, so each cost is counted once`);
     message = [message, `${parts.join(', ')}.`].filter(Boolean).join(' ');
     render();
   }
@@ -614,7 +623,25 @@ async function syncLedger() {
   filing = true;
   try {
     let result = sortCharges(sortInput());
-    let filed = 0, removed = 0, swapped = 0, kept = 0;
+    let filed = 0, removed = 0, swapped = 0, kept = 0, healed = 0;
+    // About to add rows: read the latest books and bank answers first, so a
+    // charge another device filed since this one loaded is found, not filed again.
+    if ((chargesToFile(result).length || result.done.some(item => item.as === 'subscription' && !item.expense)) && deps.refreshLedger) {
+      try {
+        const fresh = await deps.refreshLedger();
+        if (fresh === false && deps.ledgerReady && !deps.ledgerReady()) return null;
+        loadedFor = '';
+        await load();
+        result = sortCharges(sortInput());
+      } catch (error) { console.warn('[bank-check] could not read the latest books', error); }
+    }
+    // One bank charge, one ledger row: take out rows filed twice for a charge.
+    for (const { lineId, keep, drop } of bankRowDoubles(ledgerCosts(), data.links)) {
+      for (const row of drop) if (deps.removeBankExpense?.(lineId, row.id)) healed++;
+      const link = data.links[lineId];
+      if (keep.bankLine === lineId && String(link) !== String(keep.id)) setLink(lineId, String(keep.id));
+    }
+    if (healed) result = sortCharges(sortInput());
     // A receipt filed since (the Gmail finder, a scan, the form) takes the place
     // of the row this screen made, so the cost is counted once.
     for (const swap of receiptsForFiled({ sorted: result, expenses: ledgerCosts(), links: data.links })) {
@@ -662,14 +689,16 @@ async function syncLedger() {
       if (entry) { setLink(line.id, String(entry.id)); filed++; }
     }
     const expenses = deps.expenses();
+    // A charge set aside as a copy of another: its row was the cost counted twice.
+    const copyIds = new Set(result.aside.filter(item => item.as === 'copy').map(item => item.line.id));
     for (const [id, link] of Object.entries(data.links)) {
       if (!judged(id)) continue;
       if (business.has(id) || billIds.has(id) || !link || link === 'none' || link === 'nomatch') continue;
       const row = expenses.find(e => e && String(e.id) === String(link) && e.bankLine === id && !e.recurringId);
-      if (row && deps.removeBankExpense?.(id, row.id)) { setLink(id, undefined); removed++; }
+      if (row && deps.removeBankExpense?.(id, row.id)) { setLink(id, undefined); if (copyIds.has(id)) healed++; else removed++; }
     }
-    if (filed || removed || swapped || kept) { await deps.saveLedger(); await save(); render(); }
-    return { filed, removed, swapped, kept };
+    if (filed || removed || swapped || kept || healed) { await deps.saveLedger(); await save(); render(); }
+    return { filed, removed, swapped, kept, healed };
   } finally {
     filing = false;
   }
@@ -736,6 +765,12 @@ function moveBack(id) {
   if (!line) return;
   const now = Date.now();
   offer = null;
+  // A charge set aside as a copy of another: you say it is a charge of its own.
+  if (bankCopies(data.lines, { answers: data.answers, links: data.links }).has(id)) {
+    data.answers[id] = { as: 'review', at: now, notCopy: true };
+    message = `${line.description || 'The charge'} is back in To review as a charge of its own.`;
+    return;
+  }
   const recipient = etransferRecipient(line);
   const own = answerOf(data.answers, id);
   if (data.links[id] === 'none') setLink(id, undefined);
