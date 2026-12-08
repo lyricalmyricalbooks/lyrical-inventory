@@ -203,6 +203,16 @@ function amountMatch(a, b) {
         return { score: 0.8, reason: `${money(hi, A.currency)} is ${money(lo, A.currency)} plus ${+(rate * 100).toFixed(3)}% tax` };
       }
     }
+    // A shipping label the app recorded and the card charge that paid it: the
+    // card adds its foreign-transaction fee (Shippo and Chit Chats bill in US$).
+    const pair = [sourceOf(a), sourceOf(b)];
+    if (pair.includes('bank') && pair.includes('label')) {
+      const fee = (hi - lo) / lo;
+      const bankHigher = (sourceOf(a) === 'bank' ? A.amount : B.amount) === hi;
+      if (bankHigher && fee >= 0.01 && fee <= 0.04) {
+        return { score: 0.85, reason: `${money(hi, A.currency)} is ${money(lo, A.currency)} plus the card's foreign-transaction fee (${(fee * 100).toFixed(1)}%)` };
+      }
+    }
     if (cents <= Math.max(50, Math.round(hi * 100 * 0.01))) {
       return { score: 0.6, reason: `nearly the same amount (${money(A.amount, A.currency)} and ${money(B.amount, B.currency)})` };
     }
@@ -228,7 +238,8 @@ function sameOrigin(a, b, uses) {
   const mail = str(a.emailMsgId);
   if (mail && mail === str(b.emailMsgId) && only('emailMsgId', mail)) return 'both came from the same email';
   const ref = str(a.ref);
-  if (ref && ref === str(b.ref) && !GENERIC_REFS.has(ref.toLowerCase()) && only('ref', ref)) return 'both carry the same reference';
+  // "Bank: <card>" names the card a bank charge was paid with, not one record.
+  if (ref && ref === str(b.ref) && !GENERIC_REFS.has(ref.toLowerCase()) && !/^bank:/i.test(ref) && only('ref', ref)) return 'both carry the same reference';
   return '';
 }
 

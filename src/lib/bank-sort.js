@@ -23,7 +23,7 @@ import { matchBankLines, mergeLines, shopWords } from './bank-match.js';
 import { textSimilarity } from './receipt-match.js';
 import { normalizeRuleText, ruleMatches, RULE_MIN_LENGTH } from './expense-rules.js';
 import { bankSubscriptionMatch } from './bank-recurring.js';
-import { bankCopies, nearReceipt, mergeGone } from './bank-ledger.js';
+import { bankCopies, nearReceipt, mergeGone, appCostFor } from './bank-ledger.js';
 
 export const BANK_ANSWERS = ['business', 'personal', 'transfer'];
 
@@ -311,6 +311,14 @@ export function sortCharges({ lines = [], expenses = [], links = {}, answers = {
     // the ledger (a bill entered weeks before it was paid, a tip, another
     // currency): ask, rather than file a second copy.
     if (links[line.id] !== 'nomatch' && (!auto || auto.as === 'business')) {
+      // A label the app bought and recorded itself is the receipt, even when
+      // the card added its foreign-transaction fee or billed a few together.
+      const own = appCostFor(line, [...byId.values()]);
+      if (own) {
+        for (const row of own.rows) byId.delete(String(row.id));
+        done.push({ line, as: 'receipt', by: 'match', expense: own.rows[0], rows: own.rows, why: own.why });
+        continue;
+      }
       const near = nearReceipt(line, [...byId.values()].filter(e => !(e.recurringId && subsById.has(String(e.recurringId)))));
       if (near) { byId.delete(String(near.expense.id)); confirm.push({ line, expense: near.expense, why: near.why, near: true }); continue; }
     }
@@ -384,16 +392,30 @@ export function groupReview(review) {
 /**
  * Business charges whose ledger row this screen made, where a real receipt for
  * the same charge has since been filed (the Gmail finder, a scan, the form).
- * The receipt should replace the bank row so the cost is counted once.
+ * The receipt should replace the bank row so the cost is counted once. A
+ * label the app bought and recorded itself (Shippo, Chit Chats, Canada Post)
+ * counts as that receipt even a few percent off (the card's foreign fee), and
+ * also stands in for a Business charge not filed yet (`bankExpense: null`).
  */
 export function receiptsForFiled({ sorted, expenses = [], links = {} }) {
   const linked = new Set(Object.values(links || {}).map(String));
   const free = (expenses || []).filter(e => e && !e.deleted && !e.voided && !e.bankLine && !linked.has(String(e.id)));
+  const take = rows => { for (const row of rows) { const i = free.indexOf(row); if (i >= 0) free.splice(i, 1); } };
   const out = [];
   for (const item of sorted?.done || []) {
-    if (item.as !== 'business' || item.split || !item.expense || item.expense.bankLine !== item.line.id) continue;
+    if (item.as !== 'business' || item.split) continue;
+    const ours = item.expense && item.expense.bankLine === item.line.id;
+    // Not filed yet: only a label the app recorded itself stands in for it.
+    if (!ours) {
+      if (item.expense || item.filed) continue;
+      const own = appCostFor(item.line, free);
+      if (own) { out.push({ line: item.line, bankExpense: null, receipt: own.rows[0], rows: own.rows, why: own.why, app: own.source }); take(own.rows); }
+      continue;
+    }
     const found = matchBankLines([item.line], free, {}).matched.find(m => m.sure);
-    if (found) { out.push({ line: item.line, bankExpense: item.expense, receipt: found.expense }); free.splice(free.indexOf(found.expense), 1); }
+    if (found) { out.push({ line: item.line, bankExpense: item.expense, receipt: found.expense }); take([found.expense]); continue; }
+    const own = appCostFor(item.line, free);
+    if (own) { out.push({ line: item.line, bankExpense: item.expense, receipt: own.rows[0], rows: own.rows, why: own.why, app: own.source }); take(own.rows); }
   }
   return out;
 }
