@@ -11,7 +11,7 @@
 
 import { $, TAX_CENTER, isAuthor, showToast, today, saveState, healExpenseRates } from '../main.js';
 import { BOOKS, states, withActiveBook } from '../core/store.js';
-import { runLedgerChecks, foldFields } from '../lib/ledger-checks.js';
+import { runLedgerChecks, foldFields, quietKey } from '../lib/ledger-checks.js';
 import { gapNoteState, snoozeUntil, DEFAULT_SNOOZE_DAYS } from '../lib/deduction-gaps.js';
 import { priceChangeFrom } from '../lib/subscription-receipts.js';
 import { registerActions } from '../lib/actions.js';
@@ -21,7 +21,7 @@ import { roundCents } from '../lib/money.js';
 import { moneyLinkHtml, bankSnapshot } from './money-links.js';
 import { saveTaxCenter, renderTaxCenter, switchTaxCenterSubTab } from './taxcentre.js';
 import { openEditExpense } from './tax-entries.js';
-import { _setExpenseAmount } from './receipts.js';
+import { _setExpenseAmount, openGmailFinder } from './receipts.js';
 import { voidHistEntry, unvoidHistEntry } from './sales-ledger.js';
 import { expensesRepaidBySettlement } from '../lib/receipt-storage.js';
 import '../styles/ledger-checks.css';
@@ -31,13 +31,18 @@ const FILTERS = [
   { id: 'all', label: 'All', kinds: null },
   { id: 'doubles', label: 'Doubles', kinds: ['double', 'bank-double', 'sale-double'] },
   { id: 'typos', label: 'Typos', kinds: ['amount', 'sale-price', 'currency', 'date', 'rate'] },
+  { id: 'receipts', label: 'Receipts and tax', kinds: ['receipt', 'tax'] },
   { id: 'prices', label: 'Price changes', kinds: ['price'] },
-  { id: 'suggest', label: 'Suggestions', kinds: ['category'] },
+  { id: 'unusual', label: 'Unusual', kinds: ['unusual', 'newshop'] },
+  { id: 'suggest', label: 'Categories', kinds: ['category', 'mixedcat'] },
 ];
 const PAGE = 8;
 
 let _filter = 'all';
 let _shown = PAGE;
+/** The card whose "Not a mistake" is asking "just this one, or never for this shop?". */
+let _asking = '';
+let _quietOpen = false;
 
 function notes() {
   if (!TAX_CENTER.deductionNotes || typeof TAX_CENTER.deductionNotes !== 'object' || Array.isArray(TAX_CENTER.deductionNotes)) {
@@ -51,9 +56,17 @@ function bankLines() {
   try { return bankSnapshot()?.lines || []; } catch { return []; }
 }
 
+/** Shops the owner said never to flag for one kind of check: { "receipt|canva": { name, kind, at } }. */
+function quietList() {
+  if (!TAX_CENTER.checkQuiet || typeof TAX_CENTER.checkQuiet !== 'object' || Array.isArray(TAX_CENTER.checkQuiet)) {
+    TAX_CENTER.checkQuiet = {};
+  }
+  return TAX_CENTER.checkQuiet;
+}
+
 /** Every finding, split into what is open and how many are put off or waved away. */
 function currentChecks() {
-  const out = runLedgerChecks({ taxCenter: TAX_CENTER, states, books: BOOKS, today: today(), bankLines: bankLines() });
+  const out = runLedgerChecks({ taxCenter: TAX_CENTER, states, books: BOOKS, today: today(), bankLines: bankLines(), quiet: quietList() });
   const n = notes();
   const todayStr = today();
   let hidden = 0;
@@ -150,6 +163,16 @@ function primaryAction(f) {
     }
     case 'rate':
       return `<button type="button" class="btn gold sm sys-target" data-action="lc.rates" data-id="${id}">Look up the rates</button>`;
+    case 'receipt':
+      return f.rows.length === 1 ? editBtn('Add the receipt') : '';
+    case 'unusual':
+    case 'newshop':
+      return editBtn('Check it');
+    case 'mixedcat': {
+      const n = f.rows.filter(x => x.scope === 'business').length;
+      return n ? `<button type="button" class="btn gold sm sys-target" data-action="lc.mixedcat" data-id="${id}">Move ${n === 1 ? 'it' : `all ${n}`} to ${escapeHtml(f.suggestedCategory)}</button>` : '';
+    }
+    case 'tax':
     case 'amount':
       if (f.suggested != null && r?.scope === 'business') {
         return `<button type="button" class="btn gold sm sys-target" data-action="lc.amount" data-id="${id}">Change to ${fmtMoney(f.suggested, f.currency)}</button>`;
@@ -176,29 +199,85 @@ function primaryAction(f) {
   }
 }
 
-const NOT_A_MISTAKE = { double: 'Not a double', 'bank-double': 'Not a double', 'sale-double': 'Not a double', category: 'Leave it as Other', price: 'Leave the price', rate: 'Leave them' };
+/** A second, quieter way to act, when a card has one. */
+function secondaryAction(f) {
+  if (f.kind === 'receipt' && f.search && f.rows.length === 1) {
+    return `<button type="button" class="btn ghost sm sys-target" data-action="lc.gmail" data-id="${escapeHtml(f.id)}">Search my email</button>`;
+  }
+  return '';
+}
+
+const NOT_A_MISTAKE = {
+  double: 'Not a double', 'bank-double': 'Not a double', 'sale-double': 'Not a double',
+  category: 'Leave it as Other', price: 'Leave the price', rate: 'Leave them',
+  receipt: 'No receipt needed', tax: 'No tax on this one', unusual: 'Looks right',
+  newshop: 'I know this shop', mixedcat: 'Leave as is',
+};
+
+/** What each kind of check is called when the owner turns it off for one shop. */
+const KIND_WORDS = {
+  double: 'possible doubles', amount: 'amounts that look off', tax: 'missing tax', currency: 'currency slips',
+  category: 'category suggestions', receipt: 'missing receipts', unusual: 'unusual amounts',
+  newshop: 'first payments', mixedcat: 'mixed categories',
+};
+
+/** How sure the check is, as a word and a calm marker: the same three steps on every card. */
+const LEVELS = {
+  high: { cls: 'is-high', label: 'Very likely', hint: 'The records make a strong case' },
+  check: { cls: 'is-check', label: 'Worth a look', hint: 'Some signs point this way' },
+  note: { cls: 'is-note', label: 'Just so you know', hint: 'Unusual, but often fine' },
+};
+
+function levelHtml(f) {
+  const lv = LEVELS[f.level] || LEVELS.check;
+  return `<span class="lc-level ${lv.cls}" title="${escapeHtml(lv.hint)}"><span class="lc-dot" aria-hidden="true"></span>${lv.label}</span>`;
+}
+
+/** The evidence in a few words each, so the reason is seen before it is read. */
+function whyHtml(f) {
+  const reasons = (f.reasons || []).filter(Boolean).slice(0, 4);
+  if (!reasons.length) return '';
+  return `<ul class="lc-why" aria-label="Why this was flagged">${reasons.map(r => `<li>${escapeHtml(r)}</li>`).join('')}</ul>`;
+}
+
+/** "Just this one, or never for this shop?" in place of the buttons, after Not a mistake. */
+function askHtml(f) {
+  const id = escapeHtml(f.id);
+  const shop = escapeHtml(f.shop.name);
+  return `<div class="lc-ask" role="group" aria-label="How far should this go?">
+      <p class="lc-ask-q">Got it. Should I stop checking <strong>${shop}</strong> for ${escapeHtml(KIND_WORDS[f.kind] || 'this')}?</p>
+      <div class="lc-ask-actions">
+        <button type="button" class="btn ghost sm sys-target" data-action="lc.dismiss" data-id="${id}">Just this one</button>
+        <button type="button" class="btn ghost sm sys-target" data-action="lc.quiet" data-id="${id}">Never for ${shop}</button>
+        <button type="button" class="btn ghost sm sys-target lc-ask-cancel" data-action="lc.ask" data-id="">Cancel</button>
+      </div>
+    </div>`;
+}
 
 function cardHtml(f) {
-  const level = f.level === 'high'
-    ? '<span class="pill amber lc-level">● Very likely</span>'
-    : '<span class="pill gray lc-level">○ Worth a look</span>';
   const id = escapeHtml(f.id);
+  const asking = _asking === f.id && f.shop;
+  const dismiss = f.shop
+    ? `<button type="button" class="btn ghost sm sys-target" data-action="lc.ask" data-id="${id}">${escapeHtml(NOT_A_MISTAKE[f.kind] || 'Not a mistake')}</button>`
+    : `<button type="button" class="btn ghost sm sys-target" data-action="lc.dismiss" data-id="${id}">${escapeHtml(NOT_A_MISTAKE[f.kind] || 'Not a mistake')}</button>`;
   return `<article class="ded-gap card lc-card" data-lc-id="${id}" data-level="${escapeHtml(f.level)}">
       <div class="ded-gap-top">
         <div class="ded-gap-head">
-          ${level}
+          ${levelHtml(f)}
           <strong class="ded-gap-title">${escapeHtml(f.title)}</strong>
         </div>
         ${f.amount ? `<span class="ded-amount intel-fig">${fmtMoney(f.amount, f.currency)}</span>` : ''}
       </div>
-      <p class="ded-gap-detail">${escapeHtml(f.detail)}</p>
+      ${whyHtml(f)}
+      <p class="ded-gap-detail">${escapeHtml(f.reasons?.length && f.lead ? f.lead : f.detail)}</p>
       ${rowsHtml(f)}
       <p class="ded-gap-prompt">${escapeHtml(f.prompt)}</p>
-      <div class="ded-gap-actions">
+      ${asking ? askHtml(f) : `<div class="ded-gap-actions">
         ${primaryAction(f)}
+        ${secondaryAction(f)}
         <button type="button" class="btn ghost sm sys-target" data-action="lc.snooze" data-id="${id}">Remind me later</button>
-        <button type="button" class="btn ghost sm sys-target" data-action="lc.dismiss" data-id="${id}">${escapeHtml(NOT_A_MISTAKE[f.kind] || 'Not a mistake')}</button>
-      </div>
+        ${dismiss}
+      </div>`}
     </article>`;
 }
 
@@ -234,10 +313,10 @@ function renderLedgerChecks() {
   }
   setTabCount(open.length);
 
-  const hiddenNote = hidden
+  const hiddenNote = (hidden
     ? `<p class="ded-hidden">${hidden} ${hidden === 1 ? 'check is' : 'checks are'} put off or waved away.
          <button type="button" class="btn ghost sm sys-target" data-action="lc.restore">Show them again</button></p>`
-    : '';
+    : '') + quietHtml();
 
   const undoBar = _undo
     ? `<div class="lc-undo" role="status"><span>✓ ${escapeHtml(_undo.message)}</span>
@@ -260,6 +339,23 @@ function renderLedgerChecks() {
     + shown.map(cardHtml).join('')
     + (more > 0 ? `<button type="button" class="btn ghost sys-target lc-more" data-action="lc.more">${more > PAGE ? `Show ${PAGE} more (${more} left)` : `Show ${more} more`}</button>` : '')
     + hiddenNote;
+}
+
+/** The shops the owner turned a check off for, each with a way to turn it back on. */
+function quietHtml() {
+  const entries = Object.entries(quietList()).sort((a, b) => String(a[1]?.name || a[0]).localeCompare(String(b[1]?.name || b[0])));
+  if (!entries.length) return '';
+  const items = entries.map(([key, q]) => {
+    const kind = key.split('|')[0];
+    return `<li class="lc-quiet-item">
+        <span><strong>${escapeHtml(q?.name || key.split('|')[1] || 'A shop')}</strong> · ${escapeHtml(KIND_WORDS[kind] || 'this check')}</span>
+        <button type="button" class="btn ghost sm sys-target" data-action="lc.unquiet" data-key="${escapeHtml(key)}">Check again</button>
+      </li>`;
+  }).join('');
+  return `<details class="lc-quiet"${_quietOpen ? ' open' : ''}>
+      <summary data-action="lc.quietopen">Not checked for ${entries.length} ${entries.length === 1 ? 'shop' : 'shops'}, as you asked</summary>
+      <ul class="lc-quiet-list">${items}</ul>
+    </details>`;
 }
 
 /** Re-find a finding by id, from the books as they are now, so a stale card can't act on something that changed. */
@@ -510,6 +606,55 @@ async function lookUpRates(btn) {
   showToast(n ? `✓ Filled in ${n} exchange rate${n === 1 ? '' : 's'}` : 'No rate could be found yet. It tries again by itself later.', n ? 'ok' : 'warn', 4200);
 }
 
+/** "Never for this shop": remember it, so the same kind of card never comes back for that shop. */
+function quietShop(id) {
+  const f = findingById(id);
+  if (!f?.shop) { rerender(); return; }
+  _asking = '';
+  const key = quietKey(f.kind, f.shop.key);
+  const q = quietList();
+  q[key] = { name: f.shop.name, kind: f.kind, at: new Date().toISOString() };
+  return commit({
+    message: `Won't check ${f.shop.name} for ${KIND_WORDS[f.kind] || 'this'} again.`,
+    undo: () => { delete quietList()[key]; },
+  });
+}
+
+function unquietShop(key) {
+  const q = quietList();
+  const was = q[key];
+  if (!was) { rerender(); return; }
+  delete q[key];
+  return commit({
+    message: `Checking ${was.name || 'that shop'} again.`,
+    undo: () => { quietList()[key] = was; },
+  });
+}
+
+/** Move a shop's odd-one-out costs to the category it nearly always has. */
+function applyMixedCategory(id) {
+  const f = findingById(id);
+  const rows = f?.kind === 'mixedcat' ? f.rows.filter(r => r.scope === 'business').map(r => businessRow(r.id)).filter(Boolean) : [];
+  if (!rows.length) { rerender(); return; }
+  const before = rows.map(r => r.cat);
+  rows.forEach(r => { r.cat = f.suggestedCategory; });
+  return commit({
+    message: `Moved ${rows.length === 1 ? (rows[0].desc || 'it') : `${rows.length} costs`} to ${f.suggestedCategory}.`,
+    undo: () => rows.forEach((r, i) => { r.cat = before[i]; }),
+  });
+}
+
+/** Search Gmail for a cost's receipt: the shop's name, a few days either side. */
+async function searchEmail(id) {
+  const f = findingById(id);
+  if (!f?.search) return;
+  const at = Date.parse(`${f.search.date}T12:00:00Z`);
+  const day = (offset) => (Number.isFinite(at) ? new Date(at + offset * 86400000).toISOString().slice(0, 10) : '');
+  if (typeof window.switchTab === 'function') window.switchTab('receipts');
+  const opened = await openGmailFinder({ query: f.search.query, from: day(-7), to: day(3) });
+  if (!opened) showToast('Could not open the Gmail finder. Open Receipts › Email Receipt Import and search for the shop there.', 'warn', 5000);
+}
+
 function applyCategory(id) {
   const f = findingById(id);
   const row = f?.rows?.[0]?.scope === 'business' ? businessRow(f.rows[0].id) : null;
@@ -538,7 +683,13 @@ function initLedgerChecks() {
     'lc.filter': (el) => { _filter = el.dataset.filter || 'all'; _shown = PAGE; renderLedgerChecks(); },
     'lc.more': () => { _shown += PAGE; renderLedgerChecks(); },
     'lc.snooze': (el) => saveNote(el.dataset.id, { status: 'snoozed', until: snoozeUntil(DEFAULT_SNOOZE_DAYS), at: new Date().toISOString() }, `Put off for ${DEFAULT_SNOOZE_DAYS} days`),
-    'lc.dismiss': (el) => saveNote(el.dataset.id, { status: 'dismissed', at: new Date().toISOString() }, 'Left alone from now on'),
+    'lc.dismiss': (el) => { _asking = ''; return saveNote(el.dataset.id, { status: 'dismissed', at: new Date().toISOString() }, 'Left alone from now on'); },
+    'lc.ask': (el) => { _asking = el.dataset.id || ''; renderLedgerChecks(); },
+    'lc.quiet': (el) => quietShop(el.dataset.id),
+    'lc.unquiet': (el) => unquietShop(el.dataset.key),
+    'lc.quietopen': () => { _quietOpen = !_quietOpen; },
+    'lc.mixedcat': (el) => applyMixedCategory(el.dataset.id),
+    'lc.gmail': (el) => searchEmail(el.dataset.id),
     'lc.restore': () => saveNote('', undefined, 'Showing everything again'),
     'lc.fold': (el) => foldDouble(el.dataset.id),
     'lc.amount': (el) => applyAmount(el.dataset.id),

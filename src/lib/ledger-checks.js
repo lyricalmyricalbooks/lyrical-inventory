@@ -19,6 +19,7 @@
 import { allCanonicalExpenses } from './expense-categories.js';
 import { findExpenseRule } from './expense-rules.js';
 import { findSubscriptionDoubles, isSubscriptionLine, hasReceiptProof } from './subscription-receipts.js';
+import { expenseMissingReceipt } from './receipt-storage.js';
 import { roundCents, getBookCurrencyCode, normalizeCurrencyCode } from './money.js';
 import { shopWords } from './bank-match.js';
 import { isCashWithdrawal, isEtransferOut, bankSaysTransfer } from './bank-sort.js';
@@ -326,6 +327,22 @@ function rowId(kind, e) {
   return `ledger-${kind}:${e._scope}:${e._bookId || ''}:${e.id}`;
 }
 
+/** The shop a finding is about, so "never flag this shop for this" can be remembered. */
+function shopOf(e) {
+  const key = vendorKey(e);
+  return key ? { key, name: str(e.vendor) || str(e.desc) || key } : null;
+}
+
+/** The sales-tax rate that turns `before` into `after`, or null when none fits to the cent. */
+function closestTaxRate(before, after) {
+  let best = null, gap = Infinity;
+  for (const rate of TAX_RATES) {
+    const d = Math.abs(before * (1 + rate) - after);
+    if (d < gap) { gap = d; best = rate; }
+  }
+  return gap <= Math.max(0.02, after * 0.003) ? best : null;
+}
+
 /**
  * The same cost entered twice. Copies are matched on shop name, money and
  * date together, and a match across sources (a bank charge and the emailed
@@ -402,8 +419,12 @@ export function findLikelyDoubles(expenses, { exclude = new Set() } = {}) {
       kind: 'double',
       level: c.score >= SURE ? 'high' : 'check',
       score: roundCents(c.score),
+      reasons: c.reasons,
+      shop: shopOf(keep),
       title: `${str(keep.desc) || 'A cost'} may be in your books twice`,
       detail: `Both look like one ${money(cur.amount, cur.currency)} payment: ${c.reasons.join(', ')}.`,
+      // The screen shows the reasons as chips, so its sentence needn't repeat them.
+      lead: `Both look like one ${money(cur.amount, cur.currency)} payment.`,
       prompt: canFold(keep, drop)
         ? `Keep "${str(keep.desc) || 'the first'}" and fold the other into it? Any receipt or bank link moves across.`
         : canRemove(drop)
@@ -484,6 +505,8 @@ export function findAmountSlips(expenses) {
       const base = {
         id: rowId('amount', e), kind: 'amount',
         amount: item.amount, currency: item.currency, rows: [rowRef(e)],
+        shop: shopOf(e),
+        reasons: [`${count} earlier costs from this shop`, `usually ${money(usual, item.currency)}`],
       };
       const usualText = `You've paid ${shop} about ${money(usual, item.currency)} the other ${count} times`;
       const slip = [10, 100, 0.1, 0.01].find(f => Math.abs(ratio / f - 1) <= 0.02);
@@ -494,6 +517,21 @@ export function findAmountSlips(expenses) {
           title: `${money(item.amount, item.currency)} may be ${money(fixed, item.currency)}`,
           detail: `${usualText}, and this one is ${slip >= 1 ? slip : `1/${Math.round(1 / slip)}`} times that, which is what a decimal point in the wrong place looks like.`,
           prompt: `Change it to ${money(fixed, item.currency)}?`,
+        });
+        continue;
+      }
+      // The shop's usual price with the tax taken off: entered before tax, so
+      // the tax actually paid is missing from the books.
+      const taxRate = ratio < 1 ? closestTaxRate(item.amount, usual) : null;
+      if (taxRate != null) {
+        const fixed = roundCents(item.amount * (1 + taxRate));
+        const pct = +(taxRate * 100).toFixed(3);
+        out.push({
+          ...base, id: rowId('tax', e), kind: 'tax', level: 'check', suggested: fixed,
+          reasons: [...base.reasons, `this one is ${pct}% less`],
+          title: `${money(item.amount, item.currency)} may be missing its tax`,
+          detail: `${usualText}. This one is that price before ${pct}% sales tax (GST/HST), so the tax you paid isn't counted in your costs.`,
+          prompt: `Check the receipt, and change it to ${money(fixed, item.currency)} if the tax was charged.`,
         });
         continue;
       }
@@ -619,6 +657,7 @@ export function findCurrencySlips(expenses) {
       detail: `The other ${others.length} costs from ${shop} were all in ${usualCur}, at about the same number (${money(usual, usualCur)}). This one is recorded as ${money(item.amount, item.currency)}, which changes what it counts for in your totals.`,
       prompt: `Check the receipt, and change the currency to ${usualCur} if that's how you paid.`,
       amount: item.amount, currency: item.currency, rows: [rowRef(item.e)], suggestedCurrency: usualCur,
+      shop: shopOf(item.e), reasons: [`${others.length} other costs in ${usualCur}`, `same number (${money(usual, usualCur)})`],
     });
   }
   return out;
@@ -643,10 +682,10 @@ export function suggestCategories(expenses, { rules = [] } = {}) {
   for (const e of expenses) {
     if (e._cat !== 'Other') continue;
     const name = str(e.desc) || str(e.vendor) || 'A cost';
-    const base = { id: rowId('category', e), kind: 'category', level: 'check', amount: Number(e.amount) || 0, currency: upper(e.currency || e._cur), rows: [rowRef(e)] };
+    const base = { id: rowId('category', e), kind: 'category', level: 'check', amount: Number(e.amount) || 0, currency: upper(e.currency || e._cur), rows: [rowRef(e)], shop: shopOf(e) };
     const rule = findExpenseRule(rules, { vendor: e.vendor, description: e.desc });
     if (rule && rule.category !== 'Other') {
-      out.push({ ...base, suggestedCategory: rule.category,
+      out.push({ ...base, suggestedCategory: rule.category, reasons: ['your sorting rule'],
         title: `File "${name}" under ${rule.category}?`,
         detail: `Your sorting rule for "${str(rule.rule.match)}" files it there, but this one was left as Other.`,
         prompt: `Move it to ${rule.category}?` });
@@ -657,7 +696,7 @@ export function suggestCategories(expenses, { rules = [] } = {}) {
     const total = [...m.values()].reduce((s, n) => s + n, 0);
     const [cat, count] = [...m.entries()].sort((x, y) => y[1] - x[1])[0];
     if (count < 2 || count / total < 2 / 3) continue;
-    out.push({ ...base, suggestedCategory: cat,
+    out.push({ ...base, suggestedCategory: cat, reasons: [`filed under ${cat} ${count} times`],
       title: `File "${name}" under ${cat}?`,
       detail: `You filed this shop under ${cat} ${count} ${count === 1 ? 'time' : 'times'} before${total > count ? ` (and somewhere else ${total - count})` : ''}. This one was left as Other.`,
       prompt: `Move it to ${cat}?` });
@@ -908,7 +947,239 @@ export function findSaleSlips({ states = {}, books = {} } = {}) {
   return out;
 }
 
-const KIND_ORDER = { double: 0, 'bank-double': 1, 'sale-double': 2, amount: 3, 'sale-price': 4, date: 5, currency: 6, rate: 7, price: 8, category: 9 };
+// ── Round 5: what is normal for each shop ───────────────────────────────
+
+/** Costs at or above this with nothing to back them up get their own card. */
+export const RECEIPT_MIN = 75;
+/** A first payment to a shop is worth a look from this much (and only if it is also one of the biggest). */
+const NEW_SHOP_MIN = 250;
+/** How far back the habit checks look: last year's books are filed, this year's are still open. */
+const HABIT_DAYS = 365;
+/** Missing receipts newer than this get a card each; older ones share one. */
+const RECENT_RECEIPT_DAYS = 90;
+/** Shops that sell everything, so costs from them rightly land in many categories. */
+const GENERAL_STORES = new Set([
+  'amazon', 'walmart', 'costco', 'staples', 'ebay', 'etsy', 'paypal', 'target', 'dollarama',
+  'canadian tire', 'best buy', 'shoppers', 'loblaws', 'london drugs', 'square', 'stripe', 'apple',
+]);
+
+/** The cost in the home currency, or NaN when it has no home-currency value yet. */
+function inBase(e, base) {
+  const b = baseOf(e);
+  if (Number.isFinite(b)) return b;
+  const cur = upper(e.currency || e._cur || base);
+  return cur === upper(base) ? num(e.amount) : NaN;
+}
+
+/** The rows a habit check may look at: real costs, dated, in the last year, not posted by a subscription. */
+function habitRows(expenses, today, base) {
+  const now = dayNumber(today);
+  return expenses
+    .filter(e => !e.amountUnknown && Number(e.amount) > 0 && !isSubscriptionLine(e))
+    .map(e => ({ e, day: dayNumber(e.date), value: inBase(e, base), key: vendorKey(e) }))
+    .filter(o => Number.isFinite(o.day) && Number.isFinite(o.value) && (!Number.isFinite(now) || (o.day <= now + 3 && now - o.day <= HABIT_DAYS)));
+}
+
+/** The value `share` of the way up a sorted list (0.9 = bigger than nine in ten). */
+function quantile(sorted, share) {
+  if (!sorted.length) return NaN;
+  return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * share))];
+}
+
+/**
+ * Costs of RECEIPT_MIN or more in the last year with nothing to back them up:
+ * no receipt file, no receipt link, no emailed receipt. Those from the last
+ * three months get a card each (the receipt is still easy to find); older ones
+ * share one card so a long backlog doesn't bury everything else.
+ */
+export function findMissingReceipts(expenses, { today, base = 'CAD', min = RECEIPT_MIN } = {}) {
+  const now = dayNumber(today);
+  const missing = habitRows(expenses, today, base)
+    .filter(({ e, value }) => value >= min
+      && (e._scope === 'business' || e._scope === 'book')
+      && !['label', 'stripe-fees', 'email'].includes(sourceOf(e))
+      && !e.gratuity && !str(e.settlementId)
+      && expenseMissingReceipt(e))
+    .sort((a, b) => b.day - a.day);
+  const out = [];
+  const older = [];
+  for (const o of missing) {
+    if (Number.isFinite(now) && now - o.day > RECENT_RECEIPT_DAYS) { older.push(o); continue; }
+    const e = o.e;
+    const c = charged(e, e._cur);
+    out.push({
+      id: rowId('receipt', e), kind: 'receipt', level: 'check',
+      shop: shopOf(e),
+      reasons: [`over ${money(min, base)}`, 'no receipt attached', SOURCE_WORDS[sourceOf(e)]],
+      title: `${str(e.desc) || 'A cost'} has no receipt`,
+      detail: 'Nothing is attached to show what it was for: no receipt, invoice or emailed copy. Costs this size are the ones a tax review asks to see.',
+      prompt: 'Add the receipt, or search your email for it.',
+      amount: c.amount, currency: c.currency, rows: [rowRef(e)],
+      search: { query: (shopWords(str(e.vendor) || str(e.desc)) || str(e.desc)).split(' ').slice(0, 3).join(' '), date: str(e.date) },
+    });
+  }
+  if (older.length) {
+    const total = older.reduce((s, o) => s + o.value, 0);
+    out.push({
+      // Waved away, it stays away until another old cost joins the list.
+      id: `ledger-receipts-old:${older.length}:${older.map(o => str(o.e.id)).sort().pop()}`,
+      kind: 'receipt', level: 'check',
+      reasons: [`${older.length} costs over ${money(min, base)}`, 'older than 3 months'],
+      title: `${older.length} older ${older.length === 1 ? 'cost has' : 'costs have'} no receipt`,
+      detail: `${money(total, base)} in costs from more than three months ago, each over ${money(min, base)}, with no receipt attached.`,
+      prompt: 'Open each one to add its receipt when you have a moment.',
+      amount: roundCents(total), currency: upper(base),
+      rows: older.slice(0, 6).map(o => rowRef(o.e)),
+      more: Math.max(0, older.length - 6),
+    });
+  }
+  return out;
+}
+
+/**
+ * A cost well above anything the same shop has charged before: three times
+ * its usual and half as much again as its biggest. A publisher's print run
+ * can look like this and be right, so it is only ever "worth a look".
+ * Shops with a steady price are left to findAmountSlips, which can say more.
+ */
+export function findUnusualAmounts(expenses, { today, base = 'CAD' } = {}) {
+  const now = dayNumber(today);
+  const all = expenses
+    .filter(e => !e.amountUnknown && Number(e.amount) > 0 && !isSubscriptionLine(e))
+    .map(e => ({ e, day: dayNumber(e.date), value: inBase(e, base), key: vendorKey(e) }))
+    .filter(o => o.key && Number.isFinite(o.value) && Number.isFinite(o.day));
+  const byShop = new Map();
+  for (const o of all) {
+    if (!byShop.has(o.key)) byShop.set(o.key, []);
+    byShop.get(o.key).push(o);
+  }
+  const out = [];
+  for (const list of byShop.values()) {
+    if (list.length < 6) continue;
+    for (const item of list) {
+      if (item.value < 50) continue;
+      if (Number.isFinite(now) && (item.day > now + 3 || now - item.day > HABIT_DAYS)) continue;
+      // Judged only against what came before it, as the owner saw it at the time.
+      const before = list.filter(o => o !== item && o.day <= item.day).map(o => o.value);
+      if (before.length < 5) continue;
+      const usual = median(before);
+      const top = Math.max(...before);
+      if (!(item.value >= usual * 3 && item.value >= top * 1.5)) continue;
+      const e = item.e;
+      const c = charged(e, e._cur);
+      const shop = str(e.vendor) || str(e.desc) || 'this shop';
+      out.push({
+        id: rowId('unusual', e), kind: 'unusual', level: 'note',
+        shop: shopOf(e),
+        reasons: [`usually ${money(usual, base)}`, `biggest before: ${money(top, base)}`, `${before.length} earlier costs`],
+        title: `${shop} cost much more than usual`,
+        detail: `You've paid ${shop} ${before.length} times before, usually about ${money(usual, base)} and never more than ${money(top, base)}. This one is ${money(c.amount, c.currency)}. A bigger order is fine; a typing slip or a wrong charge is worth catching.`,
+        prompt: 'Check it against the receipt.',
+        amount: c.amount, currency: c.currency, rows: [rowRef(e)],
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * A big first payment to a shop never paid before, in the last three months:
+ * at least NEW_SHOP_MIN and bigger than nine in ten of the year's costs.
+ * Usually a new supplier, sometimes a charge that isn't yours.
+ */
+export function findNewShopCharges(expenses, { today, base = 'CAD' } = {}) {
+  const now = dayNumber(today);
+  const seen = new Map();
+  for (const e of expenses) {
+    const k = vendorKey(e);
+    if (k) seen.set(k, (seen.get(k) || 0) + 1);
+  }
+  const rows = habitRows(expenses, today, base);
+  const big = quantile(rows.map(o => o.value).sort((x, y) => x - y), 0.9);
+  if (rows.length < 20) return []; // too few costs to know what "big" is
+  const out = [];
+  for (const o of rows) {
+    if (!o.key || seen.get(o.key) !== 1) continue;
+    if (Number.isFinite(now) && now - o.day > RECENT_RECEIPT_DAYS) continue;
+    if (o.value < NEW_SHOP_MIN || o.value < big) continue;
+    const e = o.e;
+    const c = charged(e, e._cur);
+    const shop = str(e.vendor) || str(e.desc) || 'A new shop';
+    out.push({
+      id: rowId('newshop', e), kind: 'newshop', level: 'note',
+      shop: shopOf(e),
+      reasons: ['first payment to this shop', `bigger than 9 in 10 of your costs`],
+      title: `First payment to ${shop}`,
+      detail: `You've never paid ${shop} before, and ${money(c.amount, c.currency)} is bigger than nine in ten of your costs this year. Worth a quick check that it's a real business cost${e._cat ? ` and belongs under ${e._cat}` : ''}.`,
+      prompt: 'If you know this shop, tap I know this shop and it won\'t ask again.',
+      amount: c.amount, currency: c.currency, rows: [rowRef(e)],
+    });
+  }
+  return out;
+}
+
+/**
+ * A shop nearly always filed under one category, with one to three of its
+ * business costs somewhere else: usually a slip, and a split category makes
+ * each tax line wrong. Shops that sell everything are left out. "Other" is
+ * suggestCategories' job.
+ */
+export function findMixedCategories(expenses) {
+  const byShop = new Map();
+  for (const e of expenses) {
+    if (e._scope !== 'business' || !e._cat || e._cat === 'Other' || isSubscriptionLine(e)) continue;
+    if (e.amountUnknown || !(Number(e.amount) > 0)) continue;
+    const k = vendorKey(e);
+    if (!k || GENERAL_STORES.has(k) || GENERAL_STORES.has(k.split(' ')[0])) continue;
+    if (!byShop.has(k)) byShop.set(k, []);
+    byShop.get(k).push(e);
+  }
+  const out = [];
+  for (const [key, list] of byShop) {
+    if (list.length < 4) continue;
+    const counts = new Map();
+    for (const e of list) counts.set(e._cat, (counts.get(e._cat) || 0) + 1);
+    if (counts.size < 2) continue;
+    const [top, n] = [...counts.entries()].sort((x, y) => y[1] - x[1])[0];
+    const odd = list.filter(e => e._cat !== top);
+    if (n < 3 || n / list.length < 0.7 || odd.length > 3) continue;
+    const first = list[0];
+    const shop = str(first.vendor) || str(first.desc) || key;
+    const elsewhere = [...new Set(odd.map(e => e._cat))].join(' and ');
+    odd.sort((a, b) => str(b.date).localeCompare(str(a.date)));
+    out.push({
+      // Changes when the odd rows change, so a new slip asks again.
+      id: `ledger-mixedcat:${key}:${odd.map(e => str(e.id)).sort().join(',')}`,
+      kind: 'mixedcat', level: 'check',
+      shop: { key, name: shop },
+      reasons: [`${n} of ${list.length} under ${top}`, `${odd.length} under ${elsewhere}`],
+      title: `${shop} is filed under ${counts.size} categories`,
+      detail: `${n} of your ${list.length} costs from ${shop} are under ${top}, but ${odd.length === 1 ? 'one is' : `${odd.length} are`} under ${elsewhere}. One shop in two places usually means one was picked by mistake, which puts it on the wrong tax line.`,
+      prompt: `Move ${odd.length === 1 ? 'it' : 'them'} to ${top}? If ${odd.length === 1 ? 'it really was' : 'they really were'} different, tap Leave as is.`,
+      amount: roundCents(odd.reduce((s, e) => s + (Number(e.amount) || 0), 0)),
+      currency: upper(first.currency || first._cur),
+      suggestedCategory: top,
+      rows: odd.map(rowRef),
+    });
+  }
+  return out;
+}
+
+/** The key a "never flag this shop for this" answer is kept under. */
+export function quietKey(kind, shopKey) {
+  return `${kind}|${shopKey}`;
+}
+
+/** Whether the owner asked never to be told this kind of thing about this shop. */
+export function isQuieted(finding, quiet = {}) {
+  const k = finding?.shop?.key;
+  return !!(k && quiet && typeof quiet === 'object' && quiet[quietKey(finding.kind, k)]);
+}
+
+const KIND_ORDER = { double: 0, 'bank-double': 1, 'sale-double': 2, amount: 3, tax: 4, 'sale-price': 5, date: 6, currency: 7, rate: 8, price: 9, receipt: 10, mixedcat: 11, category: 12, unusual: 13, newshop: 14 };
+const LEVEL_ORDER = { high: 0, check: 1, note: 2 };
+/** Softer checks that stay quiet about a row a stronger card already covers. */
+const SOFT_KINDS = new Set(['category', 'receipt', 'unusual', 'newshop']);
 
 /**
  * Costs in another currency that still have no value in the home currency
@@ -967,24 +1238,34 @@ export function runLedgerChecks(ctx = {}) {
     ...findBankDoubleCharges(ctx.bankLines || []),
     ...findPriceJumps({ lines: ctx.bankLines || [], subscriptions: ctx.taxCenter?.recurring || [], expenses: ctx.taxCenter?.businessExpenses || [] }),
     ...findSaleSlips({ states: ctx.states, books: ctx.books }),
+    ...findMissingReceipts(credits, { today: ctx.today, base }),
+    ...findMixedCategories(credits),
+    ...findUnusualAmounts(credits, { today: ctx.today, base }),
+    ...findNewShopCharges(credits, { today: ctx.today, base }),
   ];
 
   // One card per row per kind; a row in a "double" is not also nagged about by the softer checks.
   const inDouble = new Set(findings.filter(f => f.kind === 'double').flatMap(f => f.rows.map(r => `${r.scope}:${r.bookId || ''}:${r.id}`)));
+  // A row with a typing-slip card is not also called "unusual".
+  const slipped = new Set(findings.filter(f => f.kind === 'amount' || f.kind === 'tax').flatMap(f => f.rows.map(r => `${r.scope}:${r.bookId || ''}:${r.id}`)));
+  const quiet = ctx.quiet || ctx.taxCenter?.checkQuiet || {};
+  let quieted = 0;
   const seen = new Set();
   const kept = findings.filter(f => {
     if (seen.has(f.id)) return false;
     seen.add(f.id);
-    if (f.kind === 'category' && f.rows[0] && inDouble.has(`${f.rows[0].scope}:${f.rows[0].bookId || ''}:${f.rows[0].id}`)) return false;
+    const first = f.rows[0] && `${f.rows[0].scope}:${f.rows[0].bookId || ''}:${f.rows[0].id}`;
+    if (SOFT_KINDS.has(f.kind) && first && (inDouble.has(first) || (f.kind === 'unusual' && slipped.has(first)))) return false;
+    if (isQuieted(f, quiet)) { quieted += 1; return false; }
     return true;
   });
 
-  kept.sort((a, b) => (a.level === b.level ? 0 : a.level === 'high' ? -1 : 1)
+  kept.sort((a, b) => (LEVEL_ORDER[a.level] ?? 1) - (LEVEL_ORDER[b.level] ?? 1)
     || KIND_ORDER[a.kind] - KIND_ORDER[b.kind]
     || str(b.rows[0]?.date).localeCompare(str(a.rows[0]?.date)));
 
   const counts = kept.reduce((acc, f) => { acc[f.kind] = (acc[f.kind] || 0) + 1; return acc; }, {});
-  return { findings: kept, counts, checked: expenses.length };
+  return { findings: kept, counts, checked: expenses.length, quieted };
 }
 
 /**
