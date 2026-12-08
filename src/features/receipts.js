@@ -8962,6 +8962,7 @@ export {
   discardReviewedReceipt,
   subscriptionDoubleEntries,
   settleSubscriptionDouble,
+  _setExpenseAmount,
   calcExpenseFx,
   loadReceiptFileForScan,
   onExpenseCurrencyChange,

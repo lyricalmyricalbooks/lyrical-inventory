@@ -51,6 +51,7 @@ import { buildActivityFeed } from './lib/activity-feed.js';
 import { buildAttentionSignals, SIGNAL_GROUPS, GROUP_LABELS, GROUP_ICONS, isUrgent } from './lib/attention-signals.js';
 import { stripeChargeOfRow, findSaleForCharge, saleTrail } from './lib/money-trail.js';
 import { authorExpensesOwed, storesOwedTotals, moneyTotalText } from './lib/money-totals.js';
+import { ledgerCheckSummary, openLedgerChecks } from './features/ledger-checks.js';
 import { initMoneyLinks, registerMoneyOpener, setMoneyLinkNotifier, whenDrawn, spotlight, findByData, trailHtml, moneyLinkHtml, moneyWorkWaiting } from './features/money-links.js';
 import {
   RECEIPT_SCAN_SCHEMA,
@@ -7416,6 +7417,7 @@ function automationTodoInput() {
   const moneyWork = safe(() => moneyWorkWaiting(TAX_CENTER.businessExpenses || []), { bankToSort: 0, feeYears: [] });
   return {
     bankChargesToSort: moneyWork.bankToSort,
+    ledgerChecks: safe(() => ledgerCheckSummary(), { total: 0, high: 0 }),
     stripeFeeYearsToFile: moneyWork.feeYears,
     websiteOrdersToReview: safe(() => bigCartelOrdersToReview(), 0),
     labelledOrderNums,
@@ -9061,6 +9063,7 @@ registerMoneyOpener('bookExpense', async (ref) => {
 });
 
 registerMoneyOpener('bank', async (ref) => openBankCheckAt(ref.id));
+registerMoneyOpener('checks', openLedgerChecks);
 
 setMoneyLinkNotifier(text => showToast(text, 'warn'));
 initMoneyLinks();

@@ -2979,7 +2979,7 @@
   <!-- Tax Center Sub-navigation -->
   <div class="settings-sub-nav tc-sub-nav" role="tablist" aria-label="Tax Centre Navigation" onkeydown="tcSubNavKeydown(event)">
     <button class="settings-sub-tab active" id="btn-tctab-ledger" role="tab" aria-selected="true" aria-controls="tc-sec-ledger" tabindex="0" onclick="switchTaxCenterSubTab('ledger')"><span class="lead-emoji" aria-hidden="true">📊 </span>Expenses &amp; Ledger</button>
-    <button class="settings-sub-tab" id="btn-tctab-deductions" role="tab" aria-selected="false" aria-controls="tc-sec-deductions" tabindex="-1" onclick="switchTaxCenterSubTab('deductions')"><span class="lead-emoji" aria-hidden="true">🔎 </span>Missing Costs</button>
+    <button class="settings-sub-tab" id="btn-tctab-deductions" role="tab" aria-selected="false" aria-controls="tc-sec-deductions" tabindex="-1" onclick="switchTaxCenterSubTab('deductions')"><span class="lead-emoji" aria-hidden="true">🔎 </span>Checks <span class="tc-tab-count intel-fig" id="tc-checks-tab-count" hidden></span></button>
   </div>
 
   <!-- 1. EXPENSES & LEDGER SECTION -->
@@ -3258,7 +3258,24 @@
   <!-- MISSING COSTS — costs the business had with no record of them.
        Findings are gaps in the publisher's own records, never tax advice. -->
   <div id="tc-sec-deductions" role="tabpanel" aria-labelledby="btn-tctab-deductions" style="display:none;">
-    <div class="sec-head">
+    <!-- LEDGER CHECKS — mistakes in what IS in the books: the same cost or sale
+         twice, typing slips in amounts and dates, the bank charging twice,
+         prices that changed. Logic in src/lib/ledger-checks.js, screen in
+         src/features/ledger-checks.js. -->
+    <div class="sec-head" id="tc-ledgerchecks-head">
+      <div class="sec-head-titles">
+        <div class="sec-kicker"><span class="sec-kicker-dot"></span>Ledger checks</div>
+        <div class="section-hed sec-head-title">Mistakes and double charges</div>
+        <p class="section-subcopy">This reads your costs, sales and bank charges for the slips that are easy to miss: something entered twice, a decimal in the wrong place, a date in the wrong year, a shop that charged you twice, a bill whose price went up. Each one says why it was flagged, and nothing changes until you say so.</p>
+      </div>
+      <div class="sec-head-badges">
+        <span class="pill gray intel-fig" id="tc-ledgerchecks-total">&mdash;</span>
+      </div>
+    </div>
+    <p class="sr-only" id="tc-ledgerchecks-status" role="status" aria-live="polite"></p>
+    <div class="ded-list lc-list" id="tc-ledgerchecks-body"></div>
+
+    <div class="sec-head lc-next-head">
       <div class="sec-head-titles">
         <div class="sec-kicker"><span class="sec-kicker-dot"></span>Missing Costs</div>
         <div class="section-hed sec-head-title">Money you spent and never wrote down</div>
