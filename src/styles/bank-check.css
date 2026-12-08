@@ -4,15 +4,16 @@
 .bank-check .btn.quiet { background: none; border-color: transparent; box-shadow: none; color: var(--content-secondary); }
 .bank-check .btn.quiet:hover { color: var(--content-primary); background: var(--surface-sunken); }
 
-/* ── Head: how far through the sorting, and where charges come from ── */
+/* ── Head: how far through the sorting, and where charges come from ──
+   (not named "progress": Folio rounds and clips anything with that word) */
 .bank-head {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3) var(--space-5);
   padding: var(--space-4) var(--space-5); border: 1px solid var(--border-subtle); border-radius: var(--r3);
   background: var(--surface-raised); box-shadow: var(--elev-1);
 }
-.bank-progress { flex: 1 1 260px; display: grid; gap: var(--space-2); min-width: 0; }
-.bank-progress-title { margin: 0; font-size: var(--text-lg); font-weight: 650; letter-spacing: var(--tracking-tight); color: var(--content-primary); }
-.bank-progress-sub { margin: 0; font-size: var(--text-sm); color: var(--content-muted); }
+.bank-tally { flex: 1 1 260px; display: grid; gap: var(--space-2); min-width: 0; }
+.bank-tally-title { margin: 0; font-size: var(--text-lg); font-weight: 650; letter-spacing: var(--tracking-tight); color: var(--content-primary); }
+.bank-tally-sub { margin: 0; font-size: var(--text-sm); color: var(--content-muted); }
 .bank-bar { height: 6px; border-radius: var(--r-pill); background: var(--track-bg); overflow: hidden; max-width: 420px; }
 .bank-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--status-positive); transition: width var(--dur-base) ease; }
 .bank-head-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
@@ -35,29 +36,6 @@
   padding: var(--space-3) var(--space-4); border: 1px solid var(--gold-line); border-radius: var(--r2); background: var(--gold-bg);
 }
 .bank-ready p { margin: 0; font-size: var(--text-sm); color: var(--content-primary); }
-/* Suggested answers, shown one by one before Accept all. */
-.bank-suggest { display: block; }
-.bank-suggest > summary {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3);
-  min-height: 40px; cursor: pointer; list-style: none; font-size: var(--text-sm); color: var(--content-primary);
-}
-.bank-suggest > summary::-webkit-details-marker { display: none; }
-.bank-suggest-more { font-size: var(--text-xs); font-weight: 600; color: var(--gold-text); white-space: nowrap; }
-.bank-suggest-more::after { content: ' ▾'; }
-.bank-suggest[open] .bank-suggest-more { display: none; }
-.bank-suggest-rows {
-  list-style: none; margin: var(--space-3) 0 0; padding: 0;
-  border: 1px solid var(--border-subtle); border-radius: var(--r2); background: var(--surface-raised); overflow: hidden;
-}
-.bank-suggest-row {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-1) var(--space-3);
-  padding: var(--space-2) var(--space-3);
-}
-.bank-suggest-row + .bank-suggest-row { border-block-start: 1px solid var(--border-subtle); }
-.bank-suggest-as { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-width: 0; }
-.bank-suggest-row > .btn { min-height: 36px; }
-.bank-suggest-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); margin: var(--space-3) 0 0; }
-.bank-suggest-foot .finder-note { margin: 0; }
 .bank-cashbox { border-color: var(--border-subtle); background: var(--surface-raised); }
 .bank-cashbox p { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-2); }
 .bank-cashbox strong { font-size: var(--text-lg); font-variant-numeric: tabular-nums; }
@@ -180,3 +158,75 @@
 @media (max-width: 480px) {
   .bank-repeat .btn { min-height: 44px; width: 100%; }
 }
+
+/* ── The guess on a charge: how sure, what, and why ── */
+.bank-guess { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
+.bank-guess .chip-status { margin-inline-end: 0; }
+.bank-guess-as { font-weight: 600; color: var(--content-primary); }
+.bank-why { color: var(--content-muted); }
+.bank-why-extra { flex-basis: 100%; color: var(--content-secondary); }
+.bank-cat { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-self: start; max-width: 100%; gap: var(--space-1) var(--space-2); font-size: var(--text-sm); color: var(--content-secondary); }
+.bank-cat select { min-height: 36px; max-width: 100%; }
+
+/* ── Ready to file: the sure ones, checked and filed together ── */
+.bank-ready-card { border-color: var(--border-subtle); box-shadow: var(--elev-1), inset 3px 0 0 var(--status-positive); }
+.bank-ready-card .bank-section-head h4 { display: flex; align-items: center; gap: var(--space-2); }
+.bank-ready-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-1) var(--space-4);
+  padding: var(--space-3) var(--space-4); border-block-start: 1px solid var(--border-subtle);
+}
+.bank-ready-rows > .bank-ready-row:first-child { border-block-start: 0; }
+.bank-ready-row > .bank-note { grid-column: 1; }
+.bank-ready-row > .bank-actions-quiet { grid-column: 2; grid-row: 2; }
+.bank-ready-foot {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3);
+  padding: var(--space-3) var(--space-4); border-block-start: 1px solid var(--border-subtle); background: var(--surface-sunken);
+}
+.bank-ask-above { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-size: var(--text-sm); color: var(--content-secondary); }
+.bank-ask-input { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--content-muted); }
+.bank-ask-input input { width: 6.5em; min-height: 36px; font-variant-numeric: tabular-nums; }
+
+/* AI status inside Needs an answer. */
+.bank-ai-line {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-4); background: var(--surface-sunken); font-size: var(--text-sm); color: var(--content-secondary);
+}
+.bank-ai-line .spinner { vertical-align: middle; margin-inline-end: var(--space-1); }
+
+/* Several receipts for one charge, several charges for one receipt, money back. */
+.bank-match-list { margin: var(--space-1) 0 0; padding-inline-start: var(--space-5); color: var(--content-secondary); }
+.bank-amount-in { color: var(--status-positive); }
+
+/* ── Month check ── */
+.bank-month-body { display: grid; gap: var(--space-3); padding: var(--space-3) var(--space-4) var(--space-4); }
+.bank-month-body > .finder-note { margin: 0; }
+.bank-month-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); }
+.bank-month-form .bank-rule-field input { width: 9em; font-variant-numeric: tabular-nums; }
+.bank-month-form .btn { min-height: 40px; }
+.bank-month-result {
+  margin: 0; display: grid; gap: var(--space-1); padding: var(--space-3) var(--space-4); border-radius: var(--r2);
+  border: 1px solid var(--border-subtle); background: var(--surface-raised); font-size: var(--text-sm); color: var(--content-primary);
+}
+.bank-month-result strong { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-weight: 600; }
+.bank-month-result--ok { box-shadow: inset 3px 0 0 var(--status-positive); }
+.bank-month-result--warn { box-shadow: inset 3px 0 0 var(--status-active); }
+.bank-month-result .btn { justify-self: start; }
+.bank-month-causes { margin: var(--space-1) 0 0; padding-inline-start: var(--space-5); line-height: 1.5; }
+
+@media (max-width: 480px) {
+  .bank-ready-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .bank-ready-foot, .bank-ready-foot .btn { width: 100%; }
+  .bank-ready-foot .btn { min-height: 44px; justify-content: center; }
+  .bank-cat { flex-wrap: nowrap; justify-self: stretch; }
+  .bank-cat select { flex: 1 1 auto; min-width: 0; min-height: 44px; }
+  .bank-month-form, .bank-month-form .bank-rule-field, .bank-month-form .bank-rule-field input, .bank-month-form select, .bank-month-form .btn { width: 100%; }
+  .bank-month-form .btn { min-height: 44px; }
+  .bank-ai-line .btn { min-height: 44px; width: 100%; }
+}
+/* Typed amounts sit off the border like every other Folio input. */
+.bank-ask-input input, .bank-month-form input { padding-inline: var(--space-3); }
+/* "Category [Travel ▾]" on one line, the picker no wider than it needs. */
+.bank-check .bank-cat { flex-wrap: nowrap; }
+.bank-check .bank-cat > span { display: inline; margin: 0; white-space: nowrap; }
+.bank-check .bank-cat select { width: auto; min-width: 14em; }
+@media (max-width: 480px) { .bank-check .bank-cat select { width: 100%; min-width: 0; } }
