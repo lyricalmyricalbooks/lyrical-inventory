@@ -62,11 +62,12 @@ describe('the same charge held twice', () => {
     expect([...bankCopies([a, b]).entries()]).toEqual([['plaid:b1', 'plaid:a1']]);
   });
 
-  it('keeps the copy you already answered, and your own answer is never overridden', () => {
+  it('keeps the copy you already answered; only Move back makes a copy a charge of its own', () => {
     const a = plaid('abc', 'STAPLES #123', 42.5);
     const file = fileLines[0];
     expect(bankCopies([a, file], { links: { [file.id]: '55' } }).get('plaid:abc')).toBe(file.id);
-    expect(bankCopies([a, file], { answers: { [file.id]: { as: 'business', at: 1 } } }).get(file.id)).toBeUndefined();
+    expect(bankCopies([a, file], { answers: { [file.id]: { as: 'business', at: 1 } } }).get('plaid:abc')).toBe(file.id);
+    expect(bankCopies([a, file], { answers: { [file.id]: { as: 'review', at: 1, notCopy: true } } }).size).toBe(0);
   });
 });
 

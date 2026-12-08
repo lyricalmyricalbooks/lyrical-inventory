@@ -71,6 +71,8 @@ export function bookCostsForBank(states, books = {}) {
 // ── The same charge held twice ──────────────────────────────────────────────
 const fromFile = line => String(line?.id || '').startsWith('csv:') || String(line?.source || '').startsWith('file');
 const holder = line => line.accountId || line.source || '';
+const plainWords = text => String(text || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const sameWords = (x, y) => plainWords(x) !== '' && plainWords(x) === plainWords(y);
 
 /**
  * Whether two lines are one charge seen twice: the same money out, a day or
@@ -86,10 +88,13 @@ function sameCharge(a, b) {
   const fileA = fromFile(a), fileB = fromFile(b);
   if (fileA && fileB) return false;                 // two rows of statement files: kept apart by mergeLines already
   if (!fileA && !fileB) {
-    // Two connected-bank lines: only the same account connected twice
-    // (same name and last digits, different link) is one charge.
-    if (!a.account || a.account !== b.account || holder(a) === holder(b)) return false;
-    if (gap !== 0) return false;
+    // Two connected-bank lines: only the same account connected twice (a bank
+    // linked again, or a card added as a second link) is one charge. Same
+    // name and last digits, or, for a charge saved before the app kept the
+    // account's name, the bank's very same words on the very same day.
+    if (holder(a) === holder(b) || gap !== 0) return false;
+    if (a.account && b.account) { if (a.account !== b.account) return false; }
+    else return sameWords(a.description, b.description) || sameWords(a.bankText, b.bankText);
   }
   if (a.shopId && b.shopId) return a.shopId === b.shopId;
   const words = [shopWords([a.description, a.bankText].join(' ')), shopWords([b.description, b.bankText].join(' '))];
@@ -100,8 +105,9 @@ function sameCharge(a, b) {
 /**
  * Charges that are a copy of another charge held. Returns Map(copyId → keptId).
  * The kept one is the one you already answered or linked, else the connected
- * bank's, else the older id. A charge you answered yourself is never called a
- * copy: your answer stands (Move back is an answer too).
+ * bank's, else the older id. A copy is a copy even when it was answered (one
+ * answer on a shop group used to answer both copies and file the cost twice);
+ * only Move back on a copy (`notCopy`) says it is a charge of its own.
  */
 export function bankCopies(lines, { answers = {}, links = {} } = {}) {
   const out = new Map();
@@ -122,7 +128,7 @@ export function bankCopies(lines, { answers = {}, links = {} } = {}) {
       if (out.has(keep.id)) continue;
       for (let j = i + 1; j < group.length; j++) {
         const copy = group[j];
-        if (out.has(copy.id) || answers?.[copy.id]?.as) continue;
+        if (out.has(copy.id) || answers?.[copy.id]?.notCopy || answers?.[keep.id]?.notCopy) continue;
         if ([...out.values()].includes(copy.id)) continue;
         if (sameCharge(keep, copy)) { out.set(copy.id, keep.id); break; }
       }
@@ -217,5 +223,50 @@ export function forgetGone(gone, ids, now = Date.now()) {
 export function mergeGone(a, b) {
   const out = { ...(a && typeof a === 'object' ? a : {}) };
   for (const [id, at] of Object.entries(b && typeof b === 'object' ? b : {})) if (!(Number(out[id]) >= Number(at))) out[id] = at;
+  return out;
+}
+
+// ── One bank charge, one ledger row ─────────────────────────────────────────
+const receiptOn = row => !!(row.receipt || (Array.isArray(row.receiptFiles) && row.receiptFiles.length) || row.attachmentId || row.emailMsgId);
+
+/**
+ * Ledger rows the Bank check filed twice for one charge: two devices each
+ * filing it before they saw the other's row (the save merge keeps both), or a
+ * row left behind after the charge was linked to a receipt or a subscription
+ * on another device. Returns [{lineId, keep, drop}], `keep` the row the charge
+ * is linked to (else the one with a receipt, else the first filed) and `drop`
+ * the extra rows to take out. A subscription's own charge is never dropped,
+ * nor a row with a receipt on it.
+ *
+ * @param {object[]} expenses  the Tax Centre's business expenses
+ * @param {object} links       bank line id → the row or receipt it is linked to
+ */
+export function bankRowDoubles(expenses, links = {}) {
+  const live = (expenses || []).filter(e => e && !e.deleted && !e.voided);
+  const byId = new Map(live.map(e => [String(e.id), e]));
+  const groups = new Map();
+  for (const e of live) {
+    const line = String(e.bankLine || '');
+    if (!line || e.recurringId) continue;
+    if (!groups.has(line)) groups.set(line, []);
+    groups.get(line).push(e);
+  }
+  const out = [];
+  for (const [lineId, rows] of groups) {
+    const link = links?.[lineId];
+    const target = link && link !== 'none' && link !== 'nomatch' ? byId.get(String(link)) : null;
+    // Linked to something else that counts it (a receipt, a subscription's
+    // charge): every bank row of its own is extra.
+    if (target && !rows.includes(target)) {
+      const drop = rows.filter(r => !receiptOn(r));
+      if (drop.length) out.push({ lineId, keep: target, drop });
+      continue;
+    }
+    if (rows.length < 2) continue;
+    const ranked = [...rows].sort((a, b) => (b === target) - (a === target) || receiptOn(b) - receiptOn(a) || Number(a.id) - Number(b.id));
+    const keep = ranked[0];
+    const drop = ranked.slice(1).filter(r => !receiptOn(r));
+    if (drop.length) out.push({ lineId, keep, drop });
+  }
   return out;
 }
