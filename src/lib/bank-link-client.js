@@ -20,18 +20,21 @@ export async function plaidCall({ endpoint, idToken, fetchImpl = fetch, signal, 
 
 /**
  * Every new page of one bank's transactions since `cursor`, applied to
- * `lines`. Returns {lines, cursor}. Stops after `maxPages` so one call stays
+ * `lines`. Returns {lines, cursor, done, gone}: `gone` the transaction ids the bank removed. Stops after `maxPages` so one call stays
  * short; the cursor it returns picks up from there next time.
  */
 export async function syncBank({ endpoint, idToken, item, cursor = '', lines = [], maxPages = 20, fetchImpl, signal }) {
   let next = cursor, held = lines;
+  const gone = [];
   for (let page = 0; page < maxPages; page++) {
     const data = await plaidCall({ endpoint, idToken, fetchImpl, signal, op: 'sync', itemId: item.itemId, cursor: next });
     held = applyPlaidSync(held, data, item.institution);
+    // Charges the bank took back, remembered so another device can't restore them.
+    for (const r of data.removed || []) gone.push(String(r?.transaction_id || r));
     next = data.nextCursor || next;
-    if (!data.hasMore) return { lines: held, cursor: next, done: true };
+    if (!data.hasMore) return { lines: held, cursor: next, done: true, gone };
   }
-  return { lines: held, cursor: next, done: false };
+  return { lines: held, cursor: next, done: false, gone };
 }
 
 // Plaid Link must come from Plaid's own address; it is loaded only when the

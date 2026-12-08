@@ -171,6 +171,7 @@ import { mountReceiptFinder, startReceiptFinder, stopReceiptFinder } from './rec
 import { receiptTextForAi } from '../lib/receipt-finder-client.js';
 import { RECEIPT_QUERY, RECEIPT_NOISE, receiptWorthReading } from '../lib/receipt-finder.js';
 import { storageRead, storageSet } from '../lib/safe-storage.js';
+import { bookCostsForBank } from '../lib/bank-ledger.js';
 
 function receiptFinderDependencies() {
   return {
@@ -181,6 +182,9 @@ function receiptFinderDependencies() {
     // deploy, paste and keep up to date.
     service: () => sheetsUrl,
     expenses: () => TAX_CENTER.businessExpenses || [],
+    // Costs on each book's own Expenses page, so the Bank check can see a
+    // printing bill there and not file it a second time (lib/bank-ledger.js).
+    bookCosts: () => bookCostsForBank(states, BOOKS),
     hasAppAi: () => anyAiReady(TAX_CENTER.settings),
     readAi: (parts, opts) => _callAiForReceipts(TAX_CENTER.settings?.geminiKey, parts, opts),
     categories: EXPENSE_CATEGORIES, inferCategory: inferReceiptCategory,

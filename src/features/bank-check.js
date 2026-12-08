@@ -12,6 +12,7 @@
 
 import { escapeHtml as esc } from '../lib/html.js';
 import { parseStatement, mergeLines, bankSourceName, shopWords, accountLabel, BANK_LOCAL_KEY } from '../lib/bank-match.js';
+import { forgetGone, bankCopies } from '../lib/bank-ledger.js';
 import { sortCharges, chargesToFile, addBankRule, changeBankRule, cleanBankRules, answerOf, recipientLabel, etransferRecipient, mergeBankData, groupReview, receiptsForFiled, HAND_ANSWERS } from '../lib/bank-sort.js';
 import { plaidCall, syncBank, openPlaidLink } from '../lib/bank-link-client.js';
 import { banksNeedingYou, bankNeedText, bankWantsLogin, bankHealthAlert } from '../lib/bank-health.js';
@@ -25,7 +26,7 @@ const MAX_LINES = 3000;
 const PERIODS = [['30', '30 days'], ['90', '3 months'], ['year', 'This year'], ['all', 'Everything']];
 
 let deps = null, host = null;
-let data = { lines: [], links: {}, linkTimes: {}, answers: {}, who: {}, rules: [], cursors: {} };
+let data = { lines: [], links: {}, linkTimes: {}, answers: {}, who: {}, rules: [], cursors: {}, gone: {} };
 let pile = 'review';         // 'review' | 'done' | 'aside'
 let rulesOpen = false;
 let splitOpen = '';         // the charge whose "business part" form is open
@@ -63,6 +64,7 @@ function clean(saved) {
     who: obj(saved?.who),
     rules: Array.isArray(saved?.rules) ? saved.rules.slice(0, 500) : [],
     cursors: obj(saved?.cursors),
+    gone: obj(saved?.gone),
   };
 }
 
@@ -150,8 +152,15 @@ function subscriptions() {
   try { return deps.subscriptions?.() || []; } catch { return []; }
 }
 
+/** Every cost the bank can match: the Tax Centre's, and each book's own Expenses page. */
+function ledgerCosts() {
+  let books = [];
+  try { books = deps.bookCosts?.() || []; } catch { books = []; }
+  return [...deps.expenses(), ...books];
+}
+
 function sortInput() {
-  return { lines: data.lines, expenses: deps.expenses(), links: data.links, answers: data.answers, who: data.who, rules: data.rules, subscriptions: subscriptions(), category: categoryFor };
+  return { lines: data.lines, expenses: ledgerCosts(), links: data.links, answers: data.answers, who: data.who, rules: data.rules, subscriptions: subscriptions(), category: categoryFor };
 }
 
 function sorted() {
@@ -249,7 +258,7 @@ function renderReview({ review, confirm }) {
   const series = repeatSeries(data.lines);
   return `${suggested ? suggestionsBox(rest.filter(item => item.suggest)) : ''}
     ${bills.length ? section('Is this your monthly bill?', 'Your subscription already counts this cost, so the charge is kept as its proof, not filed twice.', bills.map(billRow)) : ''}
-    ${confirm.length ? section('Is this the receipt?', 'Same shop and day, different amount.', confirm.map(m => matchRow(m, true))) : ''}
+    ${confirm.length ? section('Is this the receipt?', 'This cost may already be in your books. Say yes and the charge is counted once; say no and it gets its own answer.', confirm.map(m => matchRow(m, true))) : ''}
     ${rest.length ? section('Needs an answer', 'Business charges go into your expense ledger.', groupReview(rest).map(group => (group.items.length > 1 ? groupRow(group, series) : reviewRow(group.items[0], series)))) : ''}`;
 }
 
@@ -464,6 +473,11 @@ function statusOf(item) {
       : item.expense ? `${reason}.` : `Business, ${ledgerText(item)}.`;
     return { tone, label: item.split && item.expense ? `✓ ${money(item.amount, item.line.currency)} in ledger` : label, text };
   }
+  if (as === 'copy') {
+    const other = data.lines.find(l => l && l.id === item.of);
+    const where = other ? (other.account || bankSourceName(other.source)) : 'another list';
+    return { tone: 'gray', label: 'Same charge twice', text: `This charge is also here from ${where}${other ? ` (${shortDay(other.date)})` : ''}, so it is counted once, there.` };
+  }
   if (as === 'cash') return { tone: 'gold', label: 'Business cash', text: 'Counted in your cash box.' };
   if (as === 'subscription') {
     const name = item.sub?.desc || 'a subscription';
@@ -482,6 +496,10 @@ function backButton(line) {
 
 /** "Open in your ledger" under a charge that became an expense, or matched a receipt. */
 function ledgerTrail(expense, text) {
+  if (expense?.bookCost) {
+    const label = expense.bookTitle ? `Open it in ${expense.bookTitle} › Expenses` : 'Open it in the book’s Expenses';
+    return trailHtml([{ text: label, ref: { to: 'bookExpense', book: String(expense.bookId), id: String(expense.rawId) } }], 'bank-trail');
+  }
   return expense?.id != null ? trailHtml([{ text, ref: { to: 'ledger', src: 'businessExpense', id: String(expense.id) } }], 'bank-trail') : '';
 }
 
@@ -555,7 +573,12 @@ async function onChange(event) {
     await save();
     const added = data.lines.length - before;
     period = 'all';
-    return added ? `Added ${added} charge${added === 1 ? '' : 's'} from ${file.name}.` : `Every line in ${file.name} was already here.`;
+    if (!added) return `Every line in ${file.name} was already here.`;
+    // Charges your connected bank already sent: set aside as copies, counted once.
+    const fresh = new Set(lines.map(l => l.id));
+    const copies = [...bankCopies(data.lines, { answers: data.answers, links: data.links }).keys()].filter(id => fresh.has(id)).length;
+    const note = copies ? ` ${copies} of them ${copies === 1 ? 'was' : 'were'} already here from your connected bank, so ${copies === 1 ? 'it is' : 'they are'} set aside as copies and counted once.` : '';
+    return `Added ${added} charge${added === 1 ? '' : 's'} from ${file.name}.${note}`;
   });
 }
 
@@ -594,17 +617,21 @@ async function syncLedger() {
     let filed = 0, removed = 0, swapped = 0, kept = 0;
     // A receipt filed since (the Gmail finder, a scan, the form) takes the place
     // of the row this screen made, so the cost is counted once.
-    for (const swap of receiptsForFiled({ sorted: result, expenses: deps.expenses(), links: data.links })) {
+    for (const swap of receiptsForFiled({ sorted: result, expenses: ledgerCosts(), links: data.links })) {
       if (deps.removeBankExpense?.(swap.line.id, swap.bankExpense.id)) { setLink(swap.line.id, String(swap.receipt.id)); swapped++; }
     }
     if (swapped) result = sortCharges(sortInput());
+    // Only a charge still held (or one the bank itself took back) can be
+    // unfiled: an old charge that aged off the end of the list keeps its row.
+    const held = new Set(data.lines.map(l => l && l.id));
+    const judged = id => held.has(id) || id in data.gone;
     const business = new Set(result.done.filter(item => item.as === 'business').map(item => item.line.id));
     const bills = result.done.filter(item => item.as === 'subscription');
     const billIds = new Set(bills.map(item => item.line.id));
     // A charge that stopped being a monthly bill (Move back, Not this one) is
     // let go by the subscription's charge, which stays: the subscription counts it.
     for (const [id, link] of Object.entries(data.links)) {
-      if (billIds.has(id) || !link || link === 'none' || link === 'nomatch') continue;
+      if (!judged(id) || billIds.has(id) || !link || link === 'none' || link === 'nomatch') continue;
       const row = deps.expenses().find(e => e && String(e.id) === String(link) && e.bankLine === id && e.recurringId);
       if (row && deps.releaseBankFromSubscription?.(id, row.id)) { setLink(id, undefined); removed++; }
     }
@@ -636,6 +663,7 @@ async function syncLedger() {
     }
     const expenses = deps.expenses();
     for (const [id, link] of Object.entries(data.links)) {
+      if (!judged(id)) continue;
       if (business.has(id) || billIds.has(id) || !link || link === 'none' || link === 'nomatch') continue;
       const row = expenses.find(e => e && String(e.id) === String(link) && e.bankLine === id && !e.recurringId);
       if (row && deps.removeBankExpense?.(id, row.id)) { setLink(id, undefined); removed++; }
@@ -899,6 +927,7 @@ async function onClick(event) {
           continue;
         }
         data.lines = mergeLines([], got.lines);
+        data.gone = forgetGone(data.gone, got.gone);
         data.cursors[item.itemId] = got.cursor;
         unfinished ||= !got.done;
         await save();

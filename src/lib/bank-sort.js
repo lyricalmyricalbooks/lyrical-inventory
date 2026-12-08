@@ -23,6 +23,7 @@ import { matchBankLines, mergeLines, shopWords } from './bank-match.js';
 import { textSimilarity } from './receipt-match.js';
 import { normalizeRuleText, ruleMatches, RULE_MIN_LENGTH } from './expense-rules.js';
 import { bankSubscriptionMatch } from './bank-recurring.js';
+import { bankCopies, nearReceipt, mergeGone } from './bank-ledger.js';
 
 export const BANK_ANSWERS = ['business', 'personal', 'transfer'];
 
@@ -186,15 +187,19 @@ export function answerOf(answers, id) {
  * @returns {{review, confirm, done, aside, unmatched}}
  *   review:  [{line, suggest?: {as, by, rule?, category?}, recipient?, cash?, bill?}]
  *            bill: the subscription charge this may pay for (bank-recurring.js)
- *   confirm: [{line, expense, why, subscription?}]   receipts that may match, to confirm
+ *   confirm: [{line, expense, why, subscription?, near?}]   receipts that may match, to confirm
+ *            near: found by the wider look (bank-ledger.js nearReceipt)
  *   done:    [{line, as: 'receipt'|'business'|'subscription', by, expense?, why?, category?, split?, amount?, subId?, sub?, period?}]
- *   aside:   [{line, as: 'personal'|'transfer'|'cash'|'none', by, rule?, recipient?}]
- *   by: 'you' | 'match' | 'recipient' | 'rule' | 'pair' | 'bank'
+ *   aside:   [{line, as: 'personal'|'transfer'|'cash'|'none'|'copy', by, rule?, recipient?, of?}]
+ *            copy: the same charge as line `of`, held twice (bank-ledger.js)
+ *   by: 'you' | 'match' | 'recipient' | 'rule' | 'pair' | 'bank' | 'copy'
  */
 export function sortCharges({ lines = [], expenses = [], links = {}, answers = {}, who = {}, rules = [], subscriptions = [], from = '', to = '', category = () => '' } = {}) {
   const all = Array.isArray(lines) ? lines : [];
   const inRange = all.filter(l => l && l.amount > 0 && (!from || l.date >= from) && (!to || l.date <= to));
   const pairs = transferPairs(all);
+  // The same charge held twice (a statement file and the connected bank) counts once.
+  const copies = bankCopies(all, { answers, links });
   const pool = (Array.isArray(expenses) ? expenses : []).filter(e => e && !e.deleted && !e.voided);
   const allById = new Map(pool.map(e => [String(e.id), e]));
   const byId = new Map(allById);   // what is still free to match a receipt
@@ -230,6 +235,7 @@ export function sortCharges({ lines = [], expenses = [], links = {}, answers = {
   }
   for (const line of inRange) {
     const as = answerOf(answers, line.id);
+    if (!as && copies.has(line.id)) { aside.push({ line, as: 'copy', by: 'copy', of: copies.get(line.id) }); continue; }
     if (as === 'personal' || as === 'transfer' || as === 'cash') aside.push({ line, as, by: 'you' });
     else if (as === 'subscription') done.push(kept(line, answers[line.id]?.subId, { by: 'you' }));
     else if (as === 'business') done.push(business(line, { by: 'you' }));
@@ -301,6 +307,13 @@ export function sortCharges({ lines = [], expenses = [], links = {}, answers = {
     }
     const sub = links[line.id] === 'nomatch' || (auto && auto.as !== 'business') ? null : subscriptionFor(line, byId);
     if (sub) { byId.delete(String(sub.id)); confirm.push({ line, expense: sub, why: 'Your subscription in the ledger, at a slightly different amount', subscription: true }); continue; }
+    // Before anything is filed as a new cost, look wider for one already in
+    // the ledger (a bill entered weeks before it was paid, a tip, another
+    // currency): ask, rather than file a second copy.
+    if (links[line.id] !== 'nomatch' && (!auto || auto.as === 'business')) {
+      const near = nearReceipt(line, [...byId.values()].filter(e => !(e.recurringId && subsById.has(String(e.recurringId)))));
+      if (near) { byId.delete(String(near.expense.id)); confirm.push({ line, expense: near.expense, why: near.why, near: true }); continue; }
+    }
     if (auto?.as === 'business') { done.push(business(line, { by: auto.by, rule: auto.rule, recipient: auto.recipient })); continue; }
     if (auto) { aside.push({ line, ...auto }); continue; }
     const item = { line };
@@ -440,8 +453,11 @@ export function mergeBankData(saved, local) {
     const value = localWins ? ll[id] : (id in sl || s.linkTimes?.[id] ? sl[id] : ll[id]);
     if (value !== undefined) links[id] = value;
   }
+  // A charge either device saw the bank take back stays gone.
+  const gone = mergeGone(s.gone, l.gone);
   return {
-    lines: mergeLines(Array.isArray(s.lines) ? s.lines : [], Array.isArray(l.lines) ? l.lines : []),
+    lines: mergeLines(Array.isArray(s.lines) ? s.lines : [], Array.isArray(l.lines) ? l.lines : []).filter(line => !(line && line.id in gone)),
+    gone,
     links, linkTimes,
     answers: mergeStamped(s.answers, l.answers),
     who: mergeStamped(s.who, l.who),

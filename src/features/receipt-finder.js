@@ -676,7 +676,7 @@ function loadBankMatches() {
   // Transfers, personal charges and business costs already answered on the
   // bank screen need no receipt, so they are not counted as missing one.
   const settled = settledLineIds(saved, lines);
-  const result = matchDraftsToBank(lines.filter(line => !settled.has(line.id)), cachedExpenses || deps.expenses(), state.drafts, { links: saved.links || {}, from });
+  const result = matchDraftsToBank(lines.filter(line => !settled.has(line.id)), [...(cachedExpenses || deps.expenses()), ...(deps.bookCosts?.() || [])], state.drafts, { links: saved.links || {}, from });
   return { ...result, lines: lines.length };
 }
 
