@@ -157,6 +157,18 @@ describe('odd dates', () => {
     const out = runLedgerChecks(ctx([exp({ id: typedOn, date: '2016-11-20' })]));
     expect(kinds(out, 'date')[0].title).toMatch(/long before/);
   });
+  it('offers the right year for a typed-in year slip, never a future date', () => {
+    const typedOn = Date.parse('2026-11-05T12:00:00Z');
+    const out = runLedgerChecks(ctx([
+      exp({ id: typedOn, date: '2062-11-04' }),
+      exp({ id: typedOn + 1, date: '2062-12-20' }),
+      exp({ id: 3, date: '1926-05-01' }),
+    ]));
+    const fix = Object.fromEntries(kinds(out, 'date').map(f => [f.rows[0].id, f.suggestedDate]));
+    expect(fix[typedOn]).toBe('2026-11-04');
+    expect(fix[typedOn + 1]).toBe('2025-12-20'); // Dec 20 2026 is still ahead of Dec 8
+    expect(fix[3]).toBe('2026-05-01');
+  });
   it('leaves a bank-filed or recent row alone', () => {
     const typedOn = Date.parse('2026-11-20T12:00:00Z');
     const out = runLedgerChecks(ctx([exp({ id: typedOn, date: '2026-04-01' }), exp({ id: typedOn + 1, date: '2016-04-01', bankLine: 'x' })]));
@@ -171,6 +183,35 @@ describe('currency slips', () => {
     const [c] = kinds(runLedgerChecks(ctx(rows)), 'currency');
     expect(c.level).toBe('high');
     expect(c.suggestedCurrency).toBe('USD');
+  });
+});
+
+describe('missing exchange rates', () => {
+  it('gathers foreign costs with no home-currency value into one card', () => {
+    const out = runLedgerChecks(ctx([
+      exp({ id: 1, desc: 'Squarespace', amount: 23, currency: 'USD', fxMissing: true, baseAmount: null }),
+      exp({ id: 2, desc: 'Etsy', amount: 10, currency: 'EUR', baseAmount: null }),
+      exp({ id: 3, desc: 'Canva', amount: 16.99, currency: 'USD', baseAmount: 23.1, fxRate: 1.36 }),
+    ]));
+    const [r] = kinds(out, 'rate');
+    expect(r.title).toBe('2 costs have no CAD value yet');
+    expect(r.detail).toMatch(/USD 23.00 and EUR 10.00/);
+  });
+});
+
+describe('removing a copy', () => {
+  it('offers to remove a subscription posted twice, but not a charge filed from the bank', () => {
+    const line = { desc: 'Adobe (Recurring)', amount: 24.99, date: '2026-10-01', ref: 'Auto-Injected', recurringId: 's1', recurringPeriod: '2026-10' };
+    const out = runLedgerChecks(ctx([
+      exp({ id: 1, ...line }),
+      exp({ id: 2, ...line }),
+      exp({ id: 3, desc: 'Uline boxes', amount: 88.4, date: '2026-10-12', bankLine: 'p1' }),
+      exp({ id: 4, desc: 'Uline boxes', amount: 88.4, date: '2026-10-12', bankLine: 'p2' }),
+    ]));
+    const d = kinds(out, 'double');
+    expect(d).toHaveLength(1);
+    expect(d[0].canRemove).toBe(true);
+    expect(d[0].prompt).toMatch(/Remove the copy/);
   });
 });
 

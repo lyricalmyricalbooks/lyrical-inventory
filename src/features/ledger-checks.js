@@ -9,8 +9,8 @@
 // Missing Costs cards (ids start "ledger-", so they never collide), which is
 // why "Show them again" on either list restores both.
 
-import { $, TAX_CENTER, isAuthor, showToast, today } from '../main.js';
-import { BOOKS, states } from '../core/store.js';
+import { $, TAX_CENTER, isAuthor, showToast, today, saveState, healExpenseRates } from '../main.js';
+import { BOOKS, states, withActiveBook } from '../core/store.js';
 import { runLedgerChecks, foldFields } from '../lib/ledger-checks.js';
 import { gapNoteState, snoozeUntil, DEFAULT_SNOOZE_DAYS } from '../lib/deduction-gaps.js';
 import { priceChangeFrom } from '../lib/subscription-receipts.js';
@@ -22,13 +22,15 @@ import { moneyLinkHtml, bankSnapshot } from './money-links.js';
 import { saveTaxCenter, renderTaxCenter, switchTaxCenterSubTab } from './taxcentre.js';
 import { openEditExpense } from './tax-entries.js';
 import { _setExpenseAmount } from './receipts.js';
+import { voidHistEntry, unvoidHistEntry } from './sales-ledger.js';
+import { expensesRepaidBySettlement } from '../lib/receipt-storage.js';
 import '../styles/ledger-checks.css';
 
 /** Groups the filter row offers, and the kinds in each. */
 const FILTERS = [
   { id: 'all', label: 'All', kinds: null },
   { id: 'doubles', label: 'Doubles', kinds: ['double', 'bank-double', 'sale-double'] },
-  { id: 'typos', label: 'Typos', kinds: ['amount', 'sale-price', 'currency', 'date'] },
+  { id: 'typos', label: 'Typos', kinds: ['amount', 'sale-price', 'currency', 'date', 'rate'] },
   { id: 'prices', label: 'Price changes', kinds: ['price'] },
   { id: 'suggest', label: 'Suggestions', kinds: ['category'] },
 ];
@@ -125,7 +127,8 @@ function rowsHtml(f) {
         ${ref ? moneyLinkHtml(ref, 'Open', 'lc-row-open') : ''}
       </li>`;
   }).join('');
-  return `<ul class="lc-rows" aria-label="The entries this is about">${items}</ul>`;
+  const more = f.more ? `<li class="lc-row lc-row-more">and ${f.more} more</li>` : '';
+  return `<ul class="lc-rows" aria-label="The entries this is about">${items}${more}</ul>`;
 }
 
 /** The main button for a finding, or '' when opening the rows is the fix. */
@@ -137,14 +140,29 @@ function primaryAction(f) {
     : '';
   switch (f.kind) {
     case 'double':
-      return f.canFold ? `<button type="button" class="btn gold sm sys-target" data-action="lc.fold" data-id="${id}">Keep one</button>` : '';
+      if (f.canFold) return `<button type="button" class="btn gold sm sys-target" data-action="lc.fold" data-id="${id}">Keep one</button>`;
+      return f.canRemove ? `<button type="button" class="btn gold sm sys-target" data-action="lc.remove" data-id="${id}">Remove the copy</button>` : '';
+    case 'sale-double':
+      return saleFor(f.rows?.[1]).locked ? '' : `<button type="button" class="btn gold sm sys-target" data-action="lc.void" data-id="${id}">Void the extra sale</button>`;
+    case 'sale-price': {
+      const ref = r && refFor(r);
+      return ref ? moneyLinkHtml(ref, 'Open the sale to fix it', 'btn gold sm sys-target lc-link-btn') : '';
+    }
+    case 'rate':
+      return `<button type="button" class="btn gold sm sys-target" data-action="lc.rates" data-id="${id}">Look up the rates</button>`;
     case 'amount':
       if (f.suggested != null && r?.scope === 'business') {
         return `<button type="button" class="btn gold sm sys-target" data-action="lc.amount" data-id="${id}">Change to ${fmtMoney(f.suggested, f.currency)}</button>`;
       }
       return editBtn(f.amount === 0 ? 'Add the amount' : 'Fix the amount');
-    case 'date': return editBtn('Fix the date');
-    case 'currency': return editBtn('Fix the currency');
+    case 'date':
+      return f.suggestedDate && r?.scope === 'business'
+        ? `<button type="button" class="btn gold sm sys-target" data-action="lc.date" data-id="${id}">Change to ${escapeHtml(shortDate(f.suggestedDate))}</button>`
+        : editBtn('Fix the date');
+    case 'currency':
+      return f.suggestedCurrency && r?.scope === 'business'
+        ? `<button type="button" class="btn gold sm sys-target" data-action="lc.currency" data-id="${id}">Change to ${escapeHtml(f.suggestedCurrency)}</button>`
+        : editBtn('Fix the currency');
     case 'category':
       return r?.scope === 'business'
         ? `<button type="button" class="btn gold sm sys-target" data-action="lc.category" data-id="${id}">Move to ${escapeHtml(f.suggestedCategory)}</button>`
@@ -158,7 +176,7 @@ function primaryAction(f) {
   }
 }
 
-const NOT_A_MISTAKE = { double: 'Not a double', 'bank-double': 'Not a double', 'sale-double': 'Not a double', category: 'Leave it as Other', price: 'Leave the price' };
+const NOT_A_MISTAKE = { double: 'Not a double', 'bank-double': 'Not a double', 'sale-double': 'Not a double', category: 'Leave it as Other', price: 'Leave the price', rate: 'Leave them' };
 
 function cardHtml(f) {
   const level = f.level === 'high'
@@ -256,14 +274,17 @@ function findingById(id) {
  * `undo` puts everything back, offered on a bar above the list.
  */
 let _undo = null;
-async function commit({ message, undo = null }) {
-  _undo = undo ? { message, undo } : null;
+async function commit({ message, undo = null, books = [] }) {
+  _undo = undo ? { message, undo, books } : null;
   rerender();
   try { renderTaxCenter(); } catch { /* screen not drawn */ }
   if (!undo) showToast(message, 'ok', 2800);
+  books.forEach(id => { try { saveState(id); } catch (e) { console.error('Could not save the book', e); } });
   // _fbSaveSettings shows its own warning when the upload fails; the change
   // stays on this device either way, as everywhere else in the Tax Centre.
-  try { await saveTaxCenter(); } catch (e) { console.error('Could not save that', e); }
+  if (!books.length) {
+    try { await saveTaxCenter(); } catch (e) { console.error('Could not save that', e); }
+  }
 }
 
 async function undoLast() {
@@ -271,10 +292,13 @@ async function undoLast() {
   _undo = null;
   if (!u) { rerender(); return; }
   u.undo();
+  (u.books || []).forEach(id => { try { saveState(id); } catch (e) { console.error('Could not save the book', e); } });
   rerender();
   try { renderTaxCenter(); } catch { /* screen not drawn */ }
   showToast('Put back as it was', 'ok', 2400);
-  try { await saveTaxCenter(); } catch (e) { console.error('Could not save the undo', e); }
+  if (!u.books?.length) {
+    try { await saveTaxCenter(); } catch (e) { console.error('Could not save the undo', e); }
+  }
 }
 
 function saveNote(id, note, message) {
@@ -361,6 +385,131 @@ async function applyPrice(id) {
   });
 }
 
+/** A book's expense list, and where one row sits in it. */
+function bookExpenseAt(bookId, id) {
+  const list = states[bookId]?.expenses || [];
+  return { list, at: list.findIndex(e => e && String(e.id) === String(id)) };
+}
+
+/** Delete the copy of a double: a business cost, or a book's own. */
+async function removeCopy(id) {
+  const f = findingById(id);
+  const drop = f?.kind === 'double' && f.canRemove ? f.drop : null;
+  if (!drop) { showToast('That has changed since. Have another look.', 'warn'); rerender(); return; }
+  if (drop.scope === 'book' && expensesRepaidBySettlement(states[drop.bookId]?.artistPayouts).has(String(drop.id))) {
+    showToast('An author settlement paid this cost back. Undo that settlement first, then remove the copy.', 'warn', 5000);
+    return;
+  }
+  const ok = await confirmDialog(
+    `Remove "${drop.desc || 'this cost'}" (${drop.currency} ${Number(drop.amount).toFixed(2)}, ${shortDate(drop.date)})? The other one stays.`,
+    { title: 'Remove the copy', okLabel: 'Remove the copy', danger: true },
+  );
+  if (!ok) return;
+  if (drop.scope === 'business') {
+    const list = TAX_CENTER.businessExpenses || [];
+    const at = list.findIndex(e => e && String(e.id) === String(drop.id));
+    if (at === -1) { rerender(); return; }
+    const [row] = list.splice(at, 1);
+    await commit({
+      message: `Removed the copy of ${row.desc || 'that cost'}.`,
+      undo: () => { const l = TAX_CENTER.businessExpenses || (TAX_CENTER.businessExpenses = []); l.splice(Math.min(at, l.length), 0, row); },
+    });
+    return;
+  }
+  const { list, at } = bookExpenseAt(drop.bookId, drop.id);
+  if (at === -1) { rerender(); return; }
+  const [row] = list.splice(at, 1);
+  await commit({
+    message: `Removed the copy of ${row.desc || 'that cost'} from ${BOOKS[drop.bookId]?.title || 'the book'}.`,
+    undo: () => { const l = bookExpenseAt(drop.bookId, '').list; l.splice(Math.min(at, l.length), 0, row); },
+    books: [drop.bookId],
+  });
+}
+
+/** The sale a sale row points at, with the reasons it can't simply be voided here. */
+function saleFor(r) {
+  const h = (states[r?.bookId]?.hist || []).find(x => x && String(x.id || x.num) === String(r.id) && !x.voided) || null;
+  const locked = !h || !BOOKS[r.bookId] || h.webOrderId || h.consignmentLink || h.artistSettlementId;
+  return { h, locked: !!locked };
+}
+
+/** Void the second of two copies of a sale: stock and money come back, exactly as the Void button does. */
+async function voidExtraSale(id) {
+  const f = findingById(id);
+  const r = f?.kind === 'sale-double' ? f.rows[1] : null;
+  const { h, locked } = saleFor(r);
+  if (!h || locked) { showToast('That has changed since. Have another look.', 'warn'); rerender(); return; }
+  const book = BOOKS[r.bookId];
+  const ok = await confirmDialog(
+    `Void the second sale (${saleWhere(r)}) of ${book.title || 'this book'}? Its ${h.qty} ${Number(h.qty) === 1 ? 'copy goes' : 'copies go'} back into stock and its money comes off your totals. The first sale stays.`,
+    { title: 'Void the extra sale', okLabel: 'Void it', danger: true },
+  );
+  if (!ok) return;
+  withActiveBook(r.bookId, () => voidHistEntry(states[r.bookId], book, h));
+  h.voidedReason = 'A copy, voided from Checks';
+  await commit({
+    message: `Voided the extra ${book.title || ''} sale.`.replace('  ', ' '),
+    undo: () => { withActiveBook(r.bookId, () => unvoidHistEntry(states[r.bookId], book, h)); delete h.voidedReason; },
+    books: [r.bookId],
+  });
+}
+
+/** A changed date or currency moves the cost's exchange rate: flag it and fetch the right one. */
+function needsNewRate(row) {
+  const base = String(TAX_CENTER.settings?.baseCurrency || 'CAD').toUpperCase();
+  if (String(row.currency || base).toUpperCase() === base) {
+    row.fxRate = null;
+    row.baseAmount = Number(row.amount) || 0;
+    delete row.fxMissing;
+    return false;
+  }
+  row.fxRate = null;
+  row.baseAmount = null;
+  row.fxMissing = true;
+  return true;
+}
+
+function lookUpRatesQuietly() {
+  healExpenseRates().then(n => { if (n) { rerender(); try { renderTaxCenter(); } catch { /* not drawn */ } } })
+    .catch(e => console.warn('Could not look up the rate yet', e));
+}
+
+async function applyDate(id) {
+  const f = findingById(id);
+  const row = f?.kind === 'date' && f.suggestedDate && f.rows?.[0]?.scope === 'business' ? businessRow(f.rows[0].id) : null;
+  if (!row) { rerender(); return; }
+  const before = { ...row };
+  row.date = f.suggestedDate;
+  const rate = needsNewRate(row);
+  await commit({ message: `Moved ${row.desc || 'that cost'} to ${shortDate(f.suggestedDate)}.`, undo: () => restore(row, before) });
+  if (rate) lookUpRatesQuietly();
+}
+
+async function applyCurrency(id) {
+  const f = findingById(id);
+  const row = f?.kind === 'currency' && f.suggestedCurrency && f.rows?.[0]?.scope === 'business' ? businessRow(f.rows[0].id) : null;
+  if (!row || row.origAmount != null) { rerender(); return; }
+  const before = { ...row };
+  row.currency = f.suggestedCurrency;
+  const rate = needsNewRate(row);
+  await commit({ message: `Changed ${row.desc || 'that cost'} to ${f.suggestedCurrency}.`, undo: () => restore(row, before) });
+  if (rate) lookUpRatesQuietly();
+}
+
+async function lookUpRates(btn) {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    showToast('You are offline. The rates are looked up by themselves once you are back online.', 'warn', 4200);
+    return;
+  }
+  if (btn) { btn.disabled = true; btn.textContent = 'Looking up…'; }
+  let n = 0;
+  try { n = await healExpenseRates(); } catch (e) { console.error('Rate lookup failed', e); }
+  _undo = null;
+  rerender();
+  try { renderTaxCenter(); } catch { /* screen not drawn */ }
+  showToast(n ? `✓ Filled in ${n} exchange rate${n === 1 ? '' : 's'}` : 'No rate could be found yet. It tries again by itself later.', n ? 'ok' : 'warn', 4200);
+}
+
 function applyCategory(id) {
   const f = findingById(id);
   const row = f?.rows?.[0]?.scope === 'business' ? businessRow(f.rows[0].id) : null;
@@ -396,6 +545,11 @@ function initLedgerChecks() {
     'lc.price': (el) => applyPrice(el.dataset.id),
     'lc.category': (el) => applyCategory(el.dataset.id),
     'lc.undo': () => undoLast(),
+    'lc.remove': (el) => removeCopy(el.dataset.id),
+    'lc.void': (el) => voidExtraSale(el.dataset.id),
+    'lc.date': (el) => applyDate(el.dataset.id),
+    'lc.currency': (el) => applyCurrency(el.dataset.id),
+    'lc.rates': (el) => lookUpRates(el),
     'lc.edit': (el) => openEditExpense(el.dataset.scope === 'book' ? 'bookExpense' : 'businessExpense', el.dataset.book || '', el.dataset.id),
   });
 }

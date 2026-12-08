@@ -295,6 +295,16 @@ function canFold(keep, drop) {
   return true;
 }
 
+/** Whether the copy can simply be deleted (nothing else hangs off it). */
+function canRemove(drop) {
+  if (drop._scope !== 'business' && drop._scope !== 'book') return false;
+  if (str(drop.bankLine) || str(drop.shipmentId) || str(drop.settlementId)) return false;
+  if (drop.gratuity === true) return false;
+  // A copy carrying a receipt would take the receipt with it: open both instead.
+  if (hasReceiptProof(drop)) return false;
+  return true;
+}
+
 /** Pair id: the same two rows always give the same id, whichever was found first. */
 function pairId(a, b) {
   const k = (e) => `${e._scope}:${e._bookId || ''}:${e.id}`;
@@ -385,13 +395,16 @@ export function findLikelyDoubles(expenses, { exclude = new Set() } = {}) {
       detail: `Both look like one ${money(cur.amount, cur.currency)} payment: ${c.reasons.join(', ')}.`,
       prompt: canFold(keep, drop)
         ? `Keep "${str(keep.desc) || 'the first'}" and fold the other into it? Any receipt or bank link moves across.`
-        : 'Open both and delete the one that is a copy.',
+        : canRemove(drop)
+          ? `Remove the copy dated ${plainDate(drop.date)}? You can undo it straight after.`
+          : 'Open both and delete the one that is a copy.',
       amount: cur.amount,
       currency: cur.currency,
       rows: [rowRef(keep), rowRef(drop)],
       keep: rowRef(keep),
       drop: rowRef(drop),
       canFold: canFold(keep, drop),
+      canRemove: !canFold(keep, drop) && canRemove(drop),
     });
   }
   return out;
@@ -496,6 +509,23 @@ export function findAmountSlips(expenses) {
   return out;
 }
 
+/**
+ * The date with its year put right: the year it was typed in (or this year),
+ * keeping the month and day, never landing in the future. '' when unsure.
+ */
+function yearFix(e, now) {
+  const m = /^\d{4}-(\d{2})-(\d{2})/.exec(str(e.date));
+  if (!m || !Number.isFinite(now)) return '';
+  const typed = enteredDay(e);
+  let y = new Date((Number.isFinite(typed) ? typed : now) * DAY_MS).getUTCFullYear();
+  for (let i = 0; i < 2; i++, y--) {
+    const ymd = `${y}-${m[1]}-${m[2]}`;
+    const d = dayNumber(ymd);
+    if (Number.isFinite(d) && d <= now + 3) return ymd;
+  }
+  return '';
+}
+
 /** Dates that can't be right: missing, in the future, or far from when the row was typed in. */
 export function findOddDates(expenses, { today } = {}) {
   const now = dayNumber(today);
@@ -512,9 +542,10 @@ export function findOddDates(expenses, { today } = {}) {
     }
     const year = Number(str(e.date).slice(0, 4));
     if (year < 2000) {
+      const fix = yearFix(e, now);
       out.push({ ...base, level: 'high', title: `${name} is dated ${year}`,
         detail: `That's before this business kept books, so it is probably a typing slip.`,
-        prompt: 'Fix the year.' });
+        prompt: fix ? `Change it to ${plainDate(fix)}?` : 'Fix the year.', suggestedDate: fix });
       continue;
     }
     if (Number.isFinite(now) && d > now + 3 && !isSubscriptionLine(e)) {
@@ -522,6 +553,10 @@ export function findOddDates(expenses, { today } = {}) {
       out.push({ ...base, level: 'high', title: `${name} is dated in the future`,
         detail: `It is dated ${plainDate(e.date)}, ${ahead > 730 ? `about ${Math.round(ahead / 365)} years` : ahead > 60 ? `about ${Math.round(ahead / 30)} months` : `${ahead} days`} from today${year > new Date(now * DAY_MS).getUTCFullYear() ? ', which counts it in the wrong tax year' : ''}.`,
         prompt: 'Fix the date.' });
+      if (year > new Date(now * DAY_MS).getUTCFullYear()) {
+        const fix = yearFix(e, now);
+        if (fix) Object.assign(out[out.length - 1], { prompt: `Change it to ${plainDate(fix)}?`, suggestedDate: fix });
+      }
       continue;
     }
     const typed = enteredDay(e);
@@ -862,7 +897,35 @@ export function findSaleSlips({ states = {}, books = {} } = {}) {
   return out;
 }
 
-const KIND_ORDER = { double: 0, 'bank-double': 1, 'sale-double': 2, amount: 3, 'sale-price': 4, date: 5, currency: 6, price: 7, category: 8 };
+const KIND_ORDER = { double: 0, 'bank-double': 1, 'sale-double': 2, amount: 3, 'sale-price': 4, date: 5, currency: 6, rate: 7, price: 8, category: 9 };
+
+/**
+ * Costs in another currency that still have no value in the home currency
+ * (saved offline, or no rate was found). They count as nothing in every total
+ * until a rate is filled in, so they come as one card with one button.
+ */
+export function findMissingRates(expenses, base = 'CAD') {
+  const rows = expenses.filter(e => !e.amountUnknown && Number(e.amount) > 0
+    && upper(e.currency || e._cur || base) !== upper(base)
+    && (e.fxMissing === true || e.baseAmount == null));
+  if (!rows.length) return [];
+  const n = rows.length;
+  const byCur = new Map();
+  for (const e of rows) byCur.set(upper(e.currency), (byCur.get(upper(e.currency)) || 0) + Number(e.amount));
+  const owed = [...byCur].map(([c, a]) => money(a, c)).join(' and ');
+  return [{
+    // Waved away, it stays away until another cost joins the list.
+    id: `ledger-rate:${n}:${rows.map(e => str(e.id)).sort().pop()}`,
+    kind: 'rate',
+    level: 'high',
+    title: `${n} ${n === 1 ? 'cost has' : 'costs have'} no ${upper(base)} value yet`,
+    detail: `${owed} in other currencies ${n === 1 ? 'is' : 'are'} left out of your totals until the exchange rate for ${n === 1 ? 'its' : 'each'} date is filled in.`,
+    prompt: 'Look up each date\'s rate now? This needs an internet connection.',
+    amount: 0, currency: upper(base),
+    rows: rows.slice(0, 6).map(rowRef),
+    more: Math.max(0, n - 6),
+  }];
+}
 
 /**
  * Every check over every live expense (business costs and each book's), most
@@ -888,6 +951,7 @@ export function runLedgerChecks(ctx = {}) {
     ...findAmountSlips(credits),
     ...findOddDates(expenses, { today: ctx.today }),
     ...findCurrencySlips(credits),
+    ...findMissingRates(credits, base),
     ...suggestCategories(credits, { rules: ctx.taxCenter?.expenseRules || [] }),
     ...findBankDoubleCharges(ctx.bankLines || []),
     ...findPriceJumps({ lines: ctx.bankLines || [], subscriptions: ctx.taxCenter?.recurring || [], expenses: ctx.taxCenter?.businessExpenses || [] }),
