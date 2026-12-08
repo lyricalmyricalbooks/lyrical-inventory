@@ -13,12 +13,14 @@
 import { escapeHtml as esc } from '../lib/html.js';
 import { parseStatement, mergeLines, bankSourceName, shopWords, accountLabel, BANK_LOCAL_KEY } from '../lib/bank-match.js';
 import { forgetGone, bankCopies, bankRowDoubles } from '../lib/bank-ledger.js';
-import { sortCharges, chargesToFile, addBankRule, changeBankRule, cleanBankRules, answerOf, recipientLabel, etransferRecipient, mergeBankData, groupReview, receiptsForFiled, HAND_ANSWERS } from '../lib/bank-sort.js';
+import { sortCharges, chargesToFile, findBankRule, addBankRule, changeBankRule, cleanBankRules, answerOf, recipientLabel, etransferRecipient, mergeBankData, groupReview, receiptsForFiled, HAND_ANSWERS } from '../lib/bank-sort.js';
 import { plaidCall, syncBank, openPlaidLink } from '../lib/bank-link-client.js';
 import { banksNeedingYou, bankNeedText, bankWantsLogin, bankHealthAlert } from '../lib/bank-health.js';
 import { dismissAppAlert, pushAppAlert } from '../lib/app-alert.js';
 import { repeatSeries, subscriptionFromSeries, cadenceWord, periodName } from '../lib/bank-recurring.js';
 import { spotlight, findByData, trailHtml } from './money-links.js';
+import { shopHistory, guessCharge, planReview, shopKey, bankAiPrompt, bankAiSchema, readBankAi, aiExamples, AI_BATCH, ASK_ABOVE_DEFAULT, RECEIPT_WAIT_DAYS } from '../lib/bank-brain.js';
+import { comboMatches, partMatches, refundPairs, accountsHeld, monthsHeld, monthCheck } from '../lib/bank-combine.js';
 import '../styles/bank-check.css';
 
 const LOCAL_KEY = BANK_LOCAL_KEY;
@@ -26,7 +28,7 @@ const MAX_LINES = 3000;
 const PERIODS = [['30', '30 days'], ['90', '3 months'], ['year', 'This year'], ['all', 'Everything']];
 
 let deps = null, host = null;
-let data = { lines: [], links: {}, linkTimes: {}, answers: {}, who: {}, rules: [], cursors: {}, gone: {} };
+let data = { lines: [], links: {}, linkTimes: {}, answers: {}, who: {}, rules: [], cursors: {}, gone: {}, ai: {}, combos: {}, parts: {}, refunds: {}, recon: {}, prefs: {} };
 let pile = 'review';         // 'review' | 'done' | 'aside'
 let rulesOpen = false;
 let splitOpen = '';         // the charge whose "business part" form is open
@@ -38,6 +40,12 @@ let plaid = null;            // {configured, env, items} from the script, or nul
 let period = '90';
 let busy = '';
 let message = '';
+let aiBusy = false;          // asking the AI about charges nothing else can guess
+let aiTried = false;         // asked once this visit (again only by the button)
+let aiNote = '';
+const pendingCat = new Map(); // a category picked on a charge before its answer
+let monthOpen = false;
+let month = null;            // the month check's form: {account, month, start, end, card, result}
 
 const money = (amount, currency) => {
   try { return new Intl.NumberFormat('en-CA', { style: 'currency', currency: currency || 'CAD' }).format(amount); } catch { return `${currency || ''} ${Number(amount).toFixed(2)}`; }
@@ -65,6 +73,12 @@ function clean(saved) {
     rules: Array.isArray(saved?.rules) ? saved.rules.slice(0, 500) : [],
     cursors: obj(saved?.cursors),
     gone: obj(saved?.gone),
+    ai: obj(saved?.ai),
+    combos: obj(saved?.combos),
+    parts: obj(saved?.parts),
+    refunds: obj(saved?.refunds),
+    recon: obj(saved?.recon),
+    prefs: obj(saved?.prefs),
   };
 }
 
@@ -127,6 +141,13 @@ async function mountBankCheck(element, dependencies) {
     host = element;
     host.addEventListener('click', onClick);
     host.addEventListener('change', onChange);
+    // Balances typed in the month check survive a redraw (an AI answer arriving).
+    host.addEventListener('input', event => {
+      const el = event.target;
+      if (!month || !el?.matches) return;
+      if (el.matches('[data-bank-month-start]')) month.start = el.value;
+      else if (el.matches('[data-bank-month-end]')) month.end = el.value;
+    });
     host.addEventListener('keydown', event => {
       const input = event.target.closest?.('[data-bank-split-amount]');
       if (event.key !== 'Enter' || !input) return;
@@ -145,14 +166,56 @@ async function mountBankCheck(element, dependencies) {
     render();
   }).catch(error => console.warn('[bank-check] ledger filing', error));
   loadPlaid().then(render);
+  askAiForLeftovers();
 }
 
-const ANSWER_WORD = { business: 'Business', personal: 'Personal', transfer: 'Transfer', cash: 'Business cash', split: 'Part business', subscription: 'Monthly bill', none: 'Not needed' };
+const ANSWER_WORD = { business: 'Business', personal: 'Personal', transfer: 'Transfer', cash: 'Business cash', split: 'Part business', subscription: 'Monthly bill', none: 'Not needed', refunded: 'Refunded' };
+const LEVEL_WORD = { sure: 'Sure', likely: 'Likely', guess: 'A guess' };
+const LEVEL_TONE = { sure: 'emerald', likely: 'gold', guess: 'amber' };
 const PILES = [['review', 'To review'], ['done', 'Done'], ['aside', 'Set aside']];
 
-/** The category a business charge would file under: your Sorting rules, then how you filed that shop before. */
+/** The publisher's expense categories, when the Tax Centre gave them. */
+const categories = () => (Array.isArray(deps?.categories) ? deps.categories : []);
+
+/**
+ * What the app knows about each shop, built once per sort: how the publisher
+ * answered it before (and how its ledger rows are filed now), for guesses.
+ */
+let brainCache = null;
+function buildBrain() {
+  const copies = bankCopies(data.lines, { answers: data.answers, links: data.links });
+  brainCache = { history: shopHistory({ lines: data.lines, answers: data.answers, links: data.links, expenses: ledgerCosts(), skip: new Set(copies.keys()) }) };
+  return brainCache;
+}
+const brain = () => brainCache || buildBrain();
+
+/** The best guess for one charge: your rule, your past answers, then hints (bank-brain.js). */
+function guessFor(line, rule = null) {
+  const allowed = categories().length ? categories() : null;
+  const safe = fn => l => { try { return fn(l) || ''; } catch { return ''; } };
+  return guessCharge(line, {
+    history: brain().history,
+    rule,
+    allowed,
+    sortingRule: safe(l => deps.ruleCategory?.(l.description, l.bankText)),
+    habit: safe(l => deps.habitCategory?.(l.description)),
+    // The app's word list: only a real category, never its "Other" fallback.
+    words: safe(l => { const cat = deps.inferCategory?.(l.description, l.bankText); return cat && cat !== 'Other' ? cat : ''; }),
+    ai: data.ai[line.id],
+  });
+}
+
+/** The category a business charge would file under: the best guess for the shop. */
 function categoryFor(line) {
+  const g = line ? guessFor(line) : null;
+  if (g?.as === 'business' && g.category) return g.category;
   try { return deps.ruleCategory?.(line.description, line.bankText) || deps.habitCategory?.(line.description) || ''; } catch { return ''; }
+}
+
+/** The amount above which a charge is always asked about, however sure the guess. */
+function askAbove() {
+  const n = Number(data.prefs?.main?.askAbove);
+  return Number.isFinite(n) && n >= 0 ? n : ASK_ABOVE_DEFAULT;
 }
 
 /** The Tax Centre's subscriptions, so a bank charge can be kept as one's proof. */
@@ -168,7 +231,8 @@ function ledgerCosts() {
 }
 
 function sortInput() {
-  return { lines: data.lines, expenses: ledgerCosts(), links: data.links, answers: data.answers, who: data.who, rules: data.rules, subscriptions: subscriptions(), category: categoryFor };
+  buildBrain();   // fresh for this sort: answers and the ledger may have changed
+  return { lines: data.lines, expenses: ledgerCosts(), links: data.links, answers: data.answers, who: data.who, rules: data.rules, subscriptions: subscriptions(), category: categoryFor, guess: guessFor, combos: data.combos, parts: data.parts, refunds: data.refunds };
 }
 
 function sorted() {
@@ -207,10 +271,10 @@ function render() {
   host.innerHTML = `
     <div class="bank-check">
       <section class="bank-head" aria-label="Bank charges">
-        <div class="bank-progress">
-          <p class="bank-progress-title">${counts.review ? `${counts.review} charge${counts.review === 1 ? '' : 's'} need${counts.review === 1 ? 's' : ''} an answer` : 'Every charge has an answer'}</p>
+        <div class="bank-tally">
+          <p class="bank-tally-title">${counts.review ? `${counts.review} charge${counts.review === 1 ? '' : 's'} need${counts.review === 1 ? 's' : ''} an answer` : 'Every charge has an answer'}</p>
           <div class="bank-bar" role="progressbar" aria-label="Charges sorted" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${sortedCount}"><span style="width:${pct}%"></span></div>
-          <p class="bank-progress-sub">${sortedCount} of ${total} sorted in these dates</p>
+          <p class="bank-tally-sub">${sortedCount} of ${total} sorted in these dates</p>
         </div>
         <div class="bank-head-actions">
           ${banks.length ? `<button type="button" class="btn gold" data-bank-sync ${busy ? 'disabled' : ''}>${busy === 'sync' ? 'Getting charges…' : 'Get new charges'}</button>` : ''}
@@ -228,6 +292,7 @@ function render() {
       </div>
       ${pile === 'review' ? renderReview(result) : pile === 'done' ? renderDone(result) : renderAside(result)}
       ${renderRules()}
+      ${renderMonth()}
       <details class="finder-failures bank-list bank-more" ${wanting.length ? 'open' : ''}>
         <summary><span class="finder-failures-sum">Banks and statement files</span><span class="finder-failures-hint">${wanting.length ? `<span class="bank-more-need">${esc(wanting.length === 1 ? `${wanting[0].institution} needs you` : `${wanting.length} banks need you`)}</span> · ` : ''}${banks.length ? `${banks.length} bank${banks.length === 1 ? '' : 's'} connected` : 'Connect a bank so charges come in by themselves'} · ${data.lines.length} line${data.lines.length === 1 ? '' : 's'} kept</span></summary>
         <div class="bank-more-body">
@@ -241,7 +306,8 @@ function render() {
 function renderMessage() {
   if (!message && !offer) return '<p class="sr-only" role="status"></p>';
   const see = madeSub && deps.openSubscription ? `<button type="button" class="btn sm" data-bank-open-sub="${esc(madeSub)}">Check it in the Tax Centre</button>` : '';
-  return `<div class="bank-message" role="status"><span>${esc(message)}</span>${offer ? `<button type="button" class="btn sm" data-bank-rule>Always file “${esc(offer.match)}” as ${esc(ANSWER_WORD[offer.as].toLowerCase())}</button>` : ''}${see}</div>`;
+  const as = offer ? (offer.as === 'business' && offer.cat ? `business · ${offer.cat}` : ANSWER_WORD[offer.as].toLowerCase()) : '';
+  return `<div class="bank-message" role="status"><span>${esc(message)}</span>${offer ? `<button type="button" class="btn sm" data-bank-rule>Always file “${esc(offer.match)}” as ${esc(as)}</button>` : ''}${see}</div>`;
 }
 
 function renderSources(banks) {
@@ -258,43 +324,141 @@ function renderSources(banks) {
   </div>`;
 }
 
-function renderReview({ review, confirm }) {
-  const bills = review.filter(item => item.bill);
-  const rest = review.filter(item => !item.bill);
-  const suggested = rest.filter(item => item.suggest).length;
-  if (!review.length && !confirm.length) return emptyPile('All caught up', 'Every charge in these dates has an answer. New charges show up here.');
-  const series = repeatSeries(data.lines);
-  return `${suggested ? suggestionsBox(rest.filter(item => item.suggest)) : ''}
-    ${bills.length ? section('Is this your monthly bill?', 'Your subscription already counts this cost, so the charge is kept as its proof, not filed twice.', bills.map(billRow)) : ''}
-    ${confirm.length ? section('Is this the receipt?', 'This cost may already be in your books. Say yes and the charge is counted once; say no and it gets its own answer.', confirm.map(m => matchRow(m, true))) : ''}
-    ${rest.length ? section('Needs an answer', 'Business charges go into your expense ledger.', groupReview(rest).map(group => (group.items.length > 1 ? groupRow(group, series) : reviewRow(group.items[0], series)))) : ''}`;
+/** Receipt matches past one-to-one, and money back from a shop, offered to confirm (bank-combine.js). */
+function extraMatches(result, rest) {
+  const pool = result.unmatched.filter(e => !e.recurringId);
+  const lines = rest.map(item => item.line);
+  const combos = comboMatches(lines.filter(l => !data.combos[l.id]?.no), pool);
+  const usedIds = new Set(combos.flatMap(c => c.expenses.map(e => String(e.id))));
+  const usedLines = new Set(combos.map(c => c.line.id));
+  const parts = partMatches(lines.filter(l => !usedLines.has(l.id)), pool.filter(e => !usedIds.has(String(e.id))))
+    .filter(p => !p.lines.some(l => String(data.parts[l.id]?.no || '') === String(p.expense.id)));
+  for (const p of parts) p.lines.forEach(l => usedLines.add(l.id));
+  // A cost in the books that money back could take out again.
+  const claimable = new Set(result.done.filter(item => item.as === 'business' || item.as === 'receipt').map(item => item.line.id));
+  const refunds = refundPairs(data.lines, claimable, data.refunds);
+  return { combos, parts, refunds, usedLines };
 }
 
-/** What a suggestion would file the charge as, in words: "Business · Software". */
-function suggestionWords(suggest) {
-  if (suggest.by === 'sorting') return `Business · ${suggest.category}`;
+function renderReview(result) {
+  const { review, confirm } = result;
+  const bills = review.filter(item => item.bill);
+  const rest0 = review.filter(item => !item.bill);
+  const extra = extraMatches(result, rest0);
+  const rest = rest0.filter(item => !extra.usedLines.has(item.line.id));
+  const plan = planReview(rest, { history: brain().history, askAbove: askAbove() });
+  const matches = confirm.length + extra.combos.length + extra.parts.length;
+  if (!review.length && !confirm.length && !extra.refunds.length) return emptyPile('All caught up', 'Every charge in these dates has an answer. New charges show up here.');
+  const series = repeatSeries(data.lines);
+  const ask = plan.ask;
+  return `${plan.ready.length ? readyCard(plan.ready) : ''}
+    ${bills.length ? section('Is this your monthly bill?', 'Your subscription already counts this cost, so the charge is kept as its proof, not filed twice.', bills.map(billRow)) : ''}
+    ${matches ? section('Is this the receipt?', 'This cost may already be in your books. Say yes and the charge is counted once; say no and it gets its own answer.', [...confirm.map(m => matchRow(m, true)), ...extra.combos.map(comboRow), ...extra.parts.map(partRow)]) : ''}
+    ${extra.refunds.length ? section('Money back from a shop', 'A refund of a cost in your books. Say yes and the cost comes out of your expenses.', extra.refunds.map(refundRow)) : ''}
+    ${ask.length ? section('Needs an answer', 'Business charges go into your expense ledger under the category shown.', [aiLine(ask), ...groupReview(ask).map(group => (group.items.length > 1 ? groupRow(group, series) : reviewRow(group.items[0], series)))].filter(Boolean)) : ''}
+    ${plan.waiting.length ? waitingList(plan.waiting) : ''}`;
+}
+
+/** "Business · Printing & Production", "Personal". */
+function guessWords(suggest) {
+  if (!suggest) return '';
+  if (suggest.as === 'business') return `Business${suggest.category ? ` · ${suggest.category}` : ''}`;
   return ANSWER_WORD[suggest.as] || suggest.as;
 }
 
+/** The guess on a charge: how sure (a coloured chip), what, and why in a few words. */
+function guessNote(suggest, extra = '') {
+  if (!suggest) return extra ? `<span class="bank-note">${esc(extra)}</span>` : '';
+  const level = suggest.level || (suggest.by === 'rule' ? 'sure' : 'likely');
+  const why = suggest.why || (suggest.by === 'rule' ? `Your rule for “${suggest.rule?.match || ''}”` : 'Your Sorting rules');
+  return `<span class="bank-note bank-guess"><span class="chip-status ${LEVEL_TONE[level]} sm" title="${esc(level === 'sure' ? 'Strong history: you answered this the same way before' : level === 'likely' ? 'Some history or your own rules' : 'Little history: check it')}">${esc(LEVEL_WORD[level])}</span>
+    <span class="bank-guess-as">→ ${esc(guessWords(suggest))}</span><span class="bank-why">${esc(why)}${suggest.alt ? ` · or ${esc(suggest.alt)}` : ''}</span>${extra ? `<span class="bank-why bank-why-extra">${esc(extra)}</span>` : ''}</span>`;
+}
+
+/** The category a business answer files under, picked before pressing Business. */
+function catPick(id, suggest, group = '') {
+  const list = categories();
+  if (!list.length) return '';
+  const chosen = pendingCat.get(group || id) || (suggest?.as === 'business' ? suggest.category : '') || '';
+  const attr = group ? `data-bank-cat-group="${esc(group)}"` : `data-bank-cat="${esc(id)}"`;
+  return `<label class="bank-cat"><span>Category</span><select ${attr} aria-label="Category if business">
+      <option value="">${chosen ? 'Pick one' : 'Pick a category'}</option>
+      ${list.map(cat => `<option value="${esc(cat)}"${cat === chosen ? ' selected' : ''}>${esc(cat)}</option>`).join('')}
+    </select></label>`;
+}
+
 /**
- * The suggested answers, each shown before anything is filed: the charge, what
- * it would be filed as and why, with Accept on each and Accept all for the lot.
+ * The charges sure enough to file together, like QuickBooks' Ready to post:
+ * each with what it would be filed as and why, one tap for all of them, and
+ * the amount above which the app always asks instead.
  */
-function suggestionsBox(items) {
+function readyCard(items) {
   const n = items.length;
-  const rows = items.map(({ line, suggest }) => `<li class="bank-suggest-row">
-      ${lineText(line)}
-      <span class="bank-suggest-as"><span class="chip-status gold sm">→ ${esc(suggestionWords(suggest))}</span>
-        <span class="bank-meta">${esc(suggest.by === 'rule' ? `Your rule for “${suggest.rule?.match || line.description}”` : 'Your Sorting rules')}</span></span>
-      <button type="button" class="btn sm" data-bank-answer="${esc(suggest.as)}" data-line="${esc(line.id)}">Accept</button>
+  const rows = items.map(item => `<li class="bank-ready-row" data-bank-line="${esc(item.line.id)}">
+      ${lineText(item.line)}
+      ${guessNote(item.suggest)}
+      <span class="bank-actions bank-actions-quiet"><button type="button" class="btn sm quiet" data-bank-ready-no="${esc(item.line.id)}">Not this</button></span>
     </li>`).join('');
-  return `<details class="bank-ready bank-suggest" ${n <= 6 ? 'open' : ''}>
-      <summary><span><strong>${n} suggested answer${n === 1 ? '' : 's'}</strong> from your rules and past filing. Check ${n === 1 ? 'it' : 'them'} before you accept.</span>
-        <span class="bank-suggest-more">${n === 1 ? 'Show it' : `Show all ${n}`}</span></summary>
-      <ul class="bank-suggest-rows">${rows}</ul>
-      <p class="bank-suggest-foot"><span class="finder-note">To answer one differently, use its buttons in the list below.</span>
-        <button type="button" class="btn sm gold" data-bank-accept-all>Accept ${n === 1 ? 'it' : `all ${n}`}</button></p>
-    </details>`;
+  return `<section class="bank-section bank-ready-card" aria-labelledby="bank-ready-title">
+    <header class="bank-section-head"><h4 id="bank-ready-title"><span class="chip-status emerald sm">Sure</span> Ready to file <span class="bank-count">${n}</span></h4>
+      <p>You answered these shops the same way before. Check the list, then file ${n === 1 ? 'it' : 'them all'} at once.</p></header>
+    <ul class="bank-rows bank-ready-rows">${rows}</ul>
+    <footer class="bank-ready-foot">
+      <label class="bank-ask-above"><span>Always ask about charges over</span><span class="bank-ask-input"><span aria-hidden="true">$</span><input type="number" inputmode="decimal" min="0" step="1" value="${esc(String(askAbove()))}" data-bank-ask-above aria-label="Always ask about charges over this amount"></span></label>
+      <button type="button" class="btn gold" data-bank-ready-all>File ${n === 1 ? 'it' : `all ${n}`}</button>
+    </footer>
+  </section>`;
+}
+
+/** New charges from shops that usually send a receipt: held a few days for it. */
+function waitingList(items) {
+  const rows = items.map(item => `<li class="bank-row" data-bank-line="${esc(item.line.id)}">${lineText(item.line)}
+      <span class="bank-note"><span class="chip-status gray sm">Waiting</span> This shop usually sends a receipt. ${item.waitDays ? `Asks again in ${item.waitDays} day${item.waitDays === 1 ? '' : 's'} if none comes.` : 'Asks again tomorrow if none comes.'}</span>
+      <span class="bank-actions">${deps.findBankReceipt ? `<button type="button" class="btn sm" data-bank-find="${esc(item.line.id)}">Find the receipt</button>` : ''}
+        <button type="button" class="btn sm quiet" data-bank-wait-file="${esc(item.line.id)}">File it now${item.suggest?.category ? ` as ${esc(item.suggest.category)}` : ''}</button></span></li>`);
+  return renderList('Waiting for a receipt', `These shops usually send a receipt, so a new charge waits up to ${RECEIPT_WAIT_DAYS} days for it instead of being filed twice.`, rows, '', false);
+}
+
+/** "Asking AI about 6 charges…", what it found, or how to switch it on. */
+function aiLine(ask) {
+  const blank = ask.filter(item => !item.suggest && !item.cash && !item.recipient).length;
+  let text = '', button = '';
+  if (aiBusy) text = '<span class="spinner" aria-hidden="true"></span> Asking AI to guess the charges with no answer yet…';
+  else if (aiNote) text = esc(aiNote);
+  else if (blank && deps.hasAppAi?.()) { text = `${blank} charge${blank === 1 ? ' has' : 's have'} no guess yet.`; button = '<button type="button" class="btn sm" data-bank-ask-ai>Ask AI to guess</button>'; }
+  else if (blank && deps.readAi) text = 'Add a free Google AI key in Settings › AI and receipts, and the app will guess these too.';
+  return text ? `<li class="bank-ai-line" role="status"><span>${text}</span>${button}</li>` : '';
+}
+
+/** One charge that paid two or three receipts from the same shop. */
+function comboRow({ line, expenses }) {
+  const list = expenses.map(e => `${e.vendor || e.desc || 'Receipt'} · ${money(Number(e.amount), e.currency)} · ${shortDay(e.date)}`);
+  return `<li class="bank-row" data-bank-line="${esc(line.id)}">${lineText(line)}
+    <div class="bank-match"><span class="bank-match-receipt">${expenses.length} receipts add up to this charge</span>
+      <ul class="bank-match-list">${list.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>
+    <span class="bank-actions"><button type="button" class="btn sm gold" data-bank-combo="${esc(line.id)}" data-ids="${esc(expenses.map(e => String(e.id)).join(','))}">That’s it</button>
+      <button type="button" class="btn sm quiet" data-bank-combo-no="${esc(line.id)}">Not these</button></span></li>`;
+}
+
+/** One receipt paid in two or three charges (a deposit and the balance). */
+function partRow({ expense, lines }) {
+  const receipt = `${expense.vendor || expense.desc || 'Receipt'} · ${money(Number(expense.amount), expense.currency)} · ${shortDay(expense.date)}`;
+  return `<li class="bank-row">
+    <span class="bank-line"><strong class="bank-shop">${esc(receipt)}</strong><span class="bank-meta">One receipt, paid in ${lines.length} charges</span></span>
+    <span class="bank-amount">${esc(money(Number(expense.amount), expense.currency))}</span>
+    <div class="bank-match"><ul class="bank-match-list">${lines.map(l => `<li>${esc(`${l.description || 'Charge'} · ${money(l.amount, l.currency)} · ${shortDay(l.date)}`)}</li>`).join('')}</ul></div>
+    <span class="bank-actions"><button type="button" class="btn sm gold" data-bank-part="${esc(String(expense.id))}" data-lines="${esc(lines.map(l => l.id).join(','))}">That’s it</button>
+      <button type="button" class="btn sm quiet" data-bank-part-no="${esc(String(expense.id))}" data-lines="${esc(lines.map(l => l.id).join(','))}">Not these</button></span></li>`;
+}
+
+/** Money back from a shop, beside the charge it gives back. */
+function refundRow({ refund, charge }) {
+  return `<li class="bank-row">
+    <span class="bank-line"><strong class="bank-shop">${esc(refund.description || 'Money back')}</strong><span class="bank-meta">${esc(shortDay(refund.date))} · ${esc(where(refund))}</span></span>
+    <span class="bank-amount bank-amount-in">+${esc(money(-refund.amount, refund.currency))}</span>
+    <div class="bank-match"><span class="bank-match-receipt">Gives back the ${esc(shortDay(charge.date))} charge · ${esc(money(charge.amount, charge.currency))}</span></div>
+    <span class="bank-actions"><button type="button" class="btn sm gold" data-bank-refund="${esc(charge.id)}" data-refund="${esc(refund.id)}">Yes, take the cost out</button>
+      <button type="button" class="btn sm quiet" data-bank-refund-no="${esc(charge.id)}" data-refund="${esc(refund.id)}">Not a refund</button></span></li>`;
 }
 
 function renderDone({ done, unmatched }) {
@@ -382,12 +546,12 @@ function lineText(line, meta = '') {
 /** The answers offered: cash taken out is business float or personal; anything else can also be split. */
 const choicesFor = cash => (cash ? ['cash', 'personal'] : ['business', 'personal', 'transfer']);
 
-function answerButtons(line, pick = '', cash = false) {
+function answerButtons(line, pick = '', cash = false, extra = '') {
   return `<span class="bank-actions">
     <span class="bank-answers bank-seg" role="group" aria-label="What is ${esc(line.description || 'this charge')}?">
       ${choicesFor(cash).map(as => `<button type="button" class="bank-seg-btn${pick === as ? ' is-suggested' : ''}" data-bank-answer="${as}" data-line="${esc(line.id)}">${ANSWER_WORD[as]}</button>`).join('')}
       ${cash ? '' : `<button type="button" class="bank-seg-btn bank-seg-split" data-bank-split="${esc(line.id)}" aria-expanded="${splitOpen === line.id}">Split…</button>`}
-    </span>
+    </span>${extra}
   </span>`;
 }
 
@@ -420,13 +584,15 @@ function groupRow(group, series) {
   return `<li class="bank-row bank-group">
     <span class="bank-line"><strong class="bank-shop">${esc(label || 'Charges')} <span class="chip-status gray sm">${items.length} charges</span></strong><span class="bank-meta">${meta}</span></span>
     <span class="bank-amount">${esc(totalOf(items.map(item => item.line)))}</span>
-    ${first.recipient ? `<span class="bank-note">E-transfers to ${esc(recipientLabel(first.recipient))}. Your answer is remembered for the next ones.</span>` : ''}
+    ${first.recipient ? `<span class="bank-note">E-transfers to ${esc(recipientLabel(first.recipient))}. Your answer is remembered for the next ones.</span>` : guessNote(first.suggest)}
     ${repeatNote(items.find(item => series?.has(item.line.id)), series)}
+    ${cash || (first.suggest && first.suggest.as !== 'business') ? '' : catPick(first.line.id, first.suggest, key)}
     <span class="bank-actions">
       <span class="bank-answers bank-seg" role="group" aria-label="What are the ${items.length} charges from ${esc(label || 'this shop')}?">
         ${choicesFor(cash).map(as => `<button type="button" class="bank-seg-btn${pick === as ? ' is-suggested' : ''}" data-bank-group-answer="${as}" data-group="${esc(key)}">${ANSWER_WORD[as]}</button>`).join('')}
       </span>
     </span>
+
     <details class="bank-group-list"><summary>Answer one by one</summary><ul class="bank-rows">${items.map(item => reviewRow(item)).join('')}</ul></details>
   </li>`;
 }
@@ -436,12 +602,12 @@ function reviewRow(item, series = null) {
   let note = '';
   if (cash) note = 'Cash withdrawal. Business cash goes in your cash box, not your expenses.';
   else if (recipient) note = `E-transfer to ${recipientLabel(recipient)}. Your answer is remembered for the next ones.`;
-  let chip = '';
-  if (suggest?.by === 'rule') chip = `Suggested: ${ANSWER_WORD[suggest.as]} · your rule`;
-  else if (suggest?.by === 'sorting') chip = `Suggested: Business · ${suggest.category}`;
+  else if (item.noReceipt) note = 'This shop usually sends a receipt, and none came.';
+  else if (item.held === 'amount') note = `Over ${money(askAbove(), line.currency)}, so the app asks first.`;
+  const find = item.noReceipt && deps.findBankReceipt ? `<button type="button" class="btn sm quiet" data-bank-find="${esc(line.id)}">Find the receipt</button>` : '';
   return `<li class="bank-row" data-bank-line="${esc(line.id)}">${lineText(line)}
-    ${note || chip ? `<span class="bank-note">${chip ? `<span class="chip-status gold sm">${esc(chip)}</span> ` : ''}${esc(note)}</span>` : ''}
-    ${repeatNote(item, series)}${answerButtons(line, suggest?.as || '', cash)}${splitForm(line)}</li>`;
+    ${guessNote(suggest, note)}
+    ${repeatNote(item, series)}${cash || (suggest && suggest.as !== 'business') ? '' : catPick(line.id, suggest)}${answerButtons(line, suggest?.as || '', cash, find)}${splitForm(line)}</li>`;
 }
 
 /** A charge that looks like one of the subscription's charges: keep it as that charge's proof? */
@@ -487,6 +653,7 @@ function statusOf(item) {
     return { tone: 'gray', label: 'Same charge twice', text: `This charge is also here from ${where}${other ? ` (${shortDay(other.date)})` : ''}, so it is counted once, there.` };
   }
   if (as === 'cash') return { tone: 'gold', label: 'Business cash', text: 'Counted in your cash box.' };
+  if (as === 'refunded') return { tone: 'gray', label: 'Refunded', text: `The shop gave it back on ${shortDay(item.refund?.date || '')}, so it is not a cost.` };
   if (as === 'subscription') {
     const name = item.sub?.desc || 'a subscription';
     const due = periodName(item.period);
@@ -530,9 +697,15 @@ function doneRow(item) {
 
 function asideRow(item) { return statusRow(item); }
 
-function matchRow({ line, expense, why, subscription }, ask) {
+function matchRow({ line, expense, expenses, why, subscription, combo, part }, ask) {
   const short = subscription ? 'Your subscription in the ledger, at a slightly different amount. If it is, the charge is not filed twice.' : why;
-  const receipt = `${expense.vendor || expense.desc || 'Receipt'} · ${money(Number(expense.amount), expense.currency)} · ${shortDay(expense.date)}`;
+  const receipt = combo ? expenses.map(e => `${e.vendor || e.desc || 'Receipt'} ${money(Number(e.amount), e.currency)}`).join(' + ')
+    : `${expense.vendor || expense.desc || 'Receipt'} · ${money(Number(expense.amount), expense.currency)} · ${shortDay(expense.date)}`;
+  if (combo || part) {
+    return `<li class="bank-row" data-bank-line="${esc(line.id)}">${lineText(line)}
+      <div class="bank-match"><span class="bank-match-receipt"><span class="chip-status emerald sm">✓ ${combo ? 'Receipts' : 'Part of a receipt'}</span> ${esc(receipt)}</span><span class="bank-meta">${esc(short)}</span>${ledgerTrail(expense, 'Open the receipt in your ledger')}</div>
+      <span class="bank-actions bank-actions-quiet"><button type="button" class="btn sm quiet" data-bank-undo-${combo ? 'combo' : 'part'}="${esc(line.id)}">Undo</button></span></li>`;
+  }
   const undo = data.links[line.id] && data.links[line.id] !== 'nomatch';
   return `<li class="bank-row" data-bank-line="${esc(line.id)}">${lineText(line)}
     <div class="bank-match"><span class="bank-match-receipt">${ask ? '' : '<span class="chip-status emerald sm">✓ Receipt</span> '}${esc(receipt)}</span><span class="bank-meta">${esc(short)}</span>${ledgerTrail(expense, ask ? 'See this receipt in your ledger' : 'Open the receipt in your ledger')}</div>
@@ -551,7 +724,7 @@ function renderRules() {
   return `<details class="finder-failures bank-list bank-rules" ${rulesOpen ? 'open' : ''}>
     <summary><span class="finder-failures-sum">Your bank rules <span class="bank-count">${rules.length}</span></span><span class="finder-failures-hint">Words in a charge and how to file it. Your own answer always wins.</span></summary>
     ${rules.length ? `<ul class="bank-rows">${rules.map(rule => `<li class="bank-row">
-      <span class="bank-line"><strong class="bank-shop">${esc(rule.match)} → ${esc(ANSWER_WORD[rule.as])}</strong><span class="bank-meta">${rule.auto ? 'Files these charges by itself' : 'Only suggests, you confirm'}</span></span>
+      <span class="bank-line"><strong class="bank-shop">${esc(rule.match)} → ${esc(ANSWER_WORD[rule.as])}${rule.cat ? ` · ${esc(rule.cat)}` : ''}</strong><span class="bank-meta">${rule.auto ? 'Files these charges by itself' : 'Only suggests, you confirm'}</span></span>
       <span class="bank-actions bank-actions-quiet"><button type="button" class="btn sm quiet" data-bank-rule-auto="${esc(rule.id)}">${rule.auto ? 'Only suggest' : 'File by itself'}</button>
       <button type="button" class="btn sm quiet" data-bank-rule-remove="${esc(rule.id)}">Remove</button></span></li>`).join('')}</ul>` : '<p class="finder-note bank-list-note">No rules yet. After you answer a charge, the app offers to remember the shop.</p>'}
     <div class="bank-rule-add">
@@ -569,6 +742,25 @@ async function run(kind, task) {
 }
 
 async function onChange(event) {
+  const t = event.target;
+  if (t.matches?.('[data-bank-cat]')) { if (t.value) pendingCat.set(t.dataset.bankCat, t.value); else pendingCat.delete(t.dataset.bankCat); return; }
+  if (t.matches?.('[data-bank-cat-group]')) { if (t.value) pendingCat.set(t.dataset.bankCatGroup, t.value); else pendingCat.delete(t.dataset.bankCatGroup); return; }
+  if (t.matches?.('[data-bank-ask-above]')) {
+    const n = Math.round(Number(t.value));
+    if (Number.isFinite(n) && n >= 0) { data.prefs.main = { askAbove: n, at: Date.now() }; message = `Charges over ${money(n)} are always asked about.`; await save(); render(); }
+    return;
+  }
+  if (t.matches?.('[data-bank-month-account], [data-bank-month-month], [data-bank-month-kind]')) {
+    const accountChanged = t.matches('[data-bank-month-account]');
+    readMonthInputs();
+    if (accountChanged) { const ms = monthsHeld(data.lines, month.account); if (!ms.includes(month.month)) month.month = ms[0] || month.month; }
+    // A month checked before brings its balances back.
+    const saved = data.recon[`${month.account}|${month.month}`];
+    if (!t.matches('[data-bank-month-kind]')) { month.start = saved?.start ?? ''; month.end = saved?.end ?? ''; if (saved) month.card = !!saved.card; }
+    month.result = null;
+    render();
+    return;
+  }
   const input = event.target.closest('[data-bank-file]');
   if (!input?.files?.length) return;
   const file = input.files[0];
@@ -600,7 +792,7 @@ async function commit() {
     if (done.filed) parts.push(`${done.filed} charge${done.filed === 1 ? '' : 's'} filed in your expense ledger`);
     // Said already when you just answered it; counted when the charges linked by themselves.
     if (done.kept && !/kept as/.test(message)) parts.push(`${done.kept} kept as proof of ${done.kept === 1 ? 'a subscription charge' : 'subscription charges'}`);
-    if (done.removed) parts.push(`${done.removed} taken back out of it`);
+    if (done.removed && !/refunded/.test(message)) parts.push(`${done.removed} taken back out of it`);
     if (done.swapped) parts.push(`${done.swapped} bank row${done.swapped === 1 ? '' : 's'} replaced by the receipt you filed`);
     if (done.healed) parts.push(`${done.healed} extra ${done.healed === 1 ? 'copy' : 'copies'} of a bank charge taken out, so each cost is counted once`);
     message = [message, `${parts.join(', ')}.`].filter(Boolean).join(' ');
@@ -711,6 +903,9 @@ function setLink(id, value) {
 
 function lineById(id) { return data.lines.find(line => line.id === id); }
 
+/** The publisher's bank rule for a charge, or null. */
+const findRuleFor = line => findBankRule(data.rules, line);
+
 /** "This charge is that subscription's bill": kept as its proof, never filed beside it. */
 function answerBill(id, subId) {
   const line = lineById(id);
@@ -730,9 +925,14 @@ function billFor(id) {
 }
 
 /** The publisher's answer on one charge, and what to offer next. */
-function answer(id, as, bill = billFor(id)) {
+function answer(id, as, bill = billFor(id), cat = pendingCat.get(id) || '') {
   const line = lineById(id);
   if (!line || !HAND_ANSWERS.includes(as) || as === 'split') return;
+  // What the app guessed before this answer: a different answer is a correction,
+  // and a correction is what a rule is offered for.
+  const guessed = as === 'business' || as === 'personal' || as === 'transfer' ? guessFor(line, findRuleFor(line)) : null;
+  if (as === 'business' && !cat && guessed?.as === 'business') cat = guessed.category || '';
+  pendingCat.delete(id);
   // Business on a subscription's bill would count it twice: keep it with the
   // subscription instead, and say so. "Not this one" first files it on its own.
   if (as === 'business' && bill) {
@@ -742,7 +942,7 @@ function answer(id, as, bill = billFor(id)) {
   }
   madeSub = '';
   const now = Date.now();
-  data.answers[id] = { as, at: now };
+  data.answers[id] = as === 'business' && cat ? { as, cat, at: now } : { as, at: now };
   if (splitOpen === id) splitOpen = '';
   if (data.links[id] === 'none') setLink(id, undefined);   // the old "Not needed" gives way to the answer
   offer = null;
@@ -752,11 +952,17 @@ function answer(id, as, bill = billFor(id)) {
     message = `Filed as ${ANSWER_WORD[as].toLowerCase()}. E-transfers to ${recipientLabel(recipient)} will be filed the same way from now on. Use Move back to change that.`;
     return;
   }
-  message = `${line.description || 'The charge'} filed as ${ANSWER_WORD[as].toLowerCase()}.`;
+  message = `${line.description || 'The charge'} filed as ${as === 'business' && cat ? `business, under ${cat}` : ANSWER_WORD[as].toLowerCase()}.`;
   if (as === 'cash') return;   // each withdrawal is asked about: no rule for cash
   const shop = String(line.description || '').trim().slice(0, 40);
   const existing = cleanBankRules(data.rules).find(r => r.match.toLowerCase() === shop.toLowerCase());
-  if (shop.replace(/[^a-z]/gi, '').length >= 2 && !(existing && existing.as === as && existing.auto)) offer = { match: shop, as };
+  const same = existing && existing.as === as && existing.auto && (as !== 'business' || !cat || existing.cat === cat);
+  if (shop.replace(/[^a-z]/gi, '').length >= 2 && !same) {
+    offer = { match: shop, as, cat: as === 'business' ? cat : '' };
+    // Said plainly when the app had it wrong, so the rule reads as the fix.
+    const corrected = guessed && (guessed.as !== as || (as === 'business' && cat && guessed.category && guessed.category !== cat));
+    if (corrected) message += ' The app guessed differently, so it will learn from this.';
+  }
 }
 
 /** Put a filed charge back in "To review". */
@@ -795,12 +1001,15 @@ function moveBack(id) {
 function answerGroup(key, as) {
   const group = groupReview(sorted().review).find(g => g.key === key);
   if (!group || !HAND_ANSWERS.includes(as) || as === 'split') return;
-  for (const item of group.items) answer(item.line.id, as, item.bill || null);
-  if (group.items[0].recipient) return;
-  message = `${group.items.length} charges from ${group.label || 'this shop'} filed as ${ANSWER_WORD[as].toLowerCase()}.`;
+  const first = group.items[0];
+  const cat = as === 'business' ? (pendingCat.get(key) || (first.suggest?.as === 'business' ? first.suggest.category : '') || '') : '';
+  pendingCat.delete(key);
+  for (const item of group.items) answer(item.line.id, as, item.bill || null, cat);
+  if (first.recipient) return;
+  message = `${group.items.length} charges from ${group.label || 'this shop'} filed as ${cat ? `business, under ${cat}` : ANSWER_WORD[as].toLowerCase()}.`;
   // The words the charges share, so the rule covers every branch or order number.
-  const shop = shopWords(group.items[0].line.description).slice(0, 40);
-  offer = as !== 'cash' && shop.replace(/[^a-z]/gi, '').length >= 2 ? { match: shop, as } : null;
+  const shop = shopWords(first.line.description).slice(0, 40);
+  offer = as !== 'cash' && shop.replace(/[^a-z]/gi, '').length >= 2 ? { match: shop, as, cat } : null;
 }
 
 const splitInput = id => [...host.querySelectorAll('[data-bank-split-amount]')].find(el => el.dataset.bankSplitAmount === id) || null;
@@ -864,8 +1073,160 @@ async function findReceipt(id) {
   if (!opened) { message = 'Could not open the Gmail finder. Open the Gmail Finder tab and search for the shop there.'; render(); }
 }
 
+/** The charges in Ready to file right now, as the screen shows them. */
+function readyItems() {
+  const result = sorted();
+  const rest = result.review.filter(item => !item.bill);
+  const extra = extraMatches(result, rest);
+  return planReview(rest.filter(item => !extra.usedLines.has(item.line.id)), { history: brain().history, askAbove: askAbove() }).ready;
+}
+
+/**
+ * Ask the AI (the publisher's own free Google key, or their backup) about the
+ * charges nothing else could guess: one question for up to 30 shops, each shop
+ * asked once and its answer used for all its charges. Only the shop's wording,
+ * the amount and the bank's shop type go out. A guess files nothing; it shows
+ * as "A guess" with the AI's reason. Skipped offline and without a key.
+ */
+async function askAiForLeftovers(force = false) {
+  if (aiBusy || (aiTried && !force) || !deps?.readAi || !deps.hasAppAi?.() || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
+  const list = categories();
+  if (!list.length || !data.lines.length) return;
+  const result = sorted();
+  const shops = new Map();
+  for (const item of result.review) {
+    if (item.bill || item.cash || item.recipient || data.ai[item.line.id]) continue;
+    if (item.suggest && !(item.suggest.level === 'guess' && item.suggest.by === 'words')) continue;
+    const key = shopKey(item.line) || item.line.id;
+    if (!shops.has(key)) shops.set(key, []);
+    shops.get(key).push(item.line);
+  }
+  if (!shops.size) { if (force) { aiNote = 'Every charge already has a guess.'; render(); } return; }
+  aiTried = true; aiBusy = true; render();
+  const groups = [...shops.values()].slice(0, AI_BATCH);
+  const asked = groups.map(g => g[0]);
+  try {
+    const out = await deps.readAi([{ text: bankAiPrompt(asked, { categories: list, examples: aiExamples(brain().history) }) }], { schema: bankAiSchema(list), maxOutputTokens: 4096 });
+    const found = readBankAi(out?.text ?? out, asked, list);
+    const now = Date.now();
+    let n = 0;
+    for (const group of groups) {
+      const g = found[group[0].id];
+      if (!g) continue;
+      for (const line of group) { data.ai[line.id] = { ...g, at: now }; n++; }
+    }
+    aiNote = n ? `AI guessed ${n} charge${n === 1 ? '' : 's'}. They are marked “A guess”: check each one before you answer.` : 'The AI had no guess for these charges.';
+    await save();
+  } catch (error) {
+    console.warn('[bank-check] AI guess', error);
+    aiNote = `The AI could not guess right now${error?.message ? ` (${String(error.message).slice(0, 120)})` : ''}. Your rules and past answers still work.`;
+  } finally {
+    aiBusy = false;
+    render();
+  }
+}
+
+/** The month check's form, filled with the newest account and last whole month. */
+function monthForm() {
+  const accounts = accountsHeld(data.lines);
+  if (!accounts.length) return null;
+  if (!month || !accounts.some(a => a.key === month.account)) {
+    const first = accounts[0];
+    const months = monthsHeld(data.lines, first.key);
+    const thisMonth = new Date().toISOString().slice(0, 7);
+    const pick = months.find(m => m < thisMonth) || months[0] || thisMonth;
+    const saved = data.recon[`${first.key}|${pick}`];
+    month = { account: first.key, month: pick, card: saved ? !!saved.card : first.card, start: saved?.start ?? '', end: saved?.end ?? '', result: null };
+  }
+  return { accounts, months: monthsHeld(data.lines, month.account) };
+}
+
+const monthName = ym => {
+  const t = new Date(`${ym}-15T12:00:00`);
+  return Number.isNaN(t.getTime()) ? ym : t.toLocaleDateString('en-CA', { month: 'long', year: 'numeric' });
+};
+
+function readMonthInputs() {
+  if (!month || !host) return;
+  const val = sel => host.querySelector(sel)?.value;
+  const acct = val('[data-bank-month-account]'); if (acct) month.account = acct;
+  const ym = val('[data-bank-month-month]'); if (ym) month.month = ym;
+  const kind = val('[data-bank-month-kind]'); if (kind) month.card = kind === 'card';
+  month.start = val('[data-bank-month-start]') ?? month.start;
+  month.end = val('[data-bank-month-end]') ?? month.end;
+}
+
+/** Does this month add up to the statement? Saved, so the month shows as checked. */
+function runMonthCheck() {
+  readMonthInputs();
+  if (!month) return;
+  const start = Number(String(month.start).replace(/[$,\s]/g, ''));
+  const end = Number(String(month.end).replace(/[$,\s]/g, ''));
+  if (String(month.start).trim() === '' || String(month.end).trim() === '' || !Number.isFinite(start) || !Number.isFinite(end)) {
+    month.result = { problem: 'Type the opening and closing balance from your statement.' };
+    render(); return;
+  }
+  const result = sorted();
+  const open = new Set([...result.review, ...result.confirm].map(item => item.line.id));
+  const copies = bankCopies(data.lines, { answers: data.answers, links: data.links });
+  month.result = monthCheck(data.lines, { account: month.account, month: month.month, start, end, card: month.card }, { copies, open });
+  data.recon[`${month.account}|${month.month}`] = { start, end, card: month.card, adds: month.result.adds, at: Date.now() };
+  monthOpen = true;
+  save();
+  render();
+}
+
+function monthResult(r, currency = 'CAD') {
+  if (!r) return '';
+  if (r.problem) return `<p class="bank-month-result bank-month-result--warn" role="status">${esc(r.problem)}</p>`;
+  const name = monthName(month.month);
+  if (r.adds) {
+    const left = r.open ? `<span>${r.open} charge${r.open === 1 ? '' : 's'} in ${esc(name)} still need${r.open === 1 ? 's' : ''} an answer.</span> <button type="button" class="btn sm" data-bank-month-review="1">Answer ${r.open === 1 ? 'it' : 'them'}</button>` : `<span>Every charge in ${esc(name)} has an answer.</span>`;
+    return `<div class="bank-month-result bank-month-result--${r.open ? 'warn' : 'ok'}" role="status"><strong><span class="chip-status ${r.open ? 'gold' : 'emerald'} sm">${r.open ? 'Adds up' : '✓ Checked'}</span> ${esc(name)} adds up to your statement.</strong> ${left}</div>`;
+  }
+  const off = money(Math.abs(r.difference), currency);
+  const lines = [];
+  for (const [i, cause] of r.causes.entries()) {
+    const l = r.suspects[i];
+    if (cause === 'extra' && l) lines.push(`The ${l.description || 'charge'} on ${shortDay(l.date)} (${money(Math.abs(l.amount), l.currency)}) may not be on this statement, or the app holds it twice.`);
+    else if (cause === 'date' && l) lines.push(`The ${l.description || 'charge'} on ${shortDay(l.date)} (${money(Math.abs(l.amount), l.currency)}) is just outside ${name}. Your statement may count it in this month.`);
+    else if (cause === 'missing') lines.push(`Your statement shows ${off} more going out than the app holds. A charge may be missing: press Get new charges, or add this month’s statement file.`);
+    else lines.push(`The app holds ${off} more going out than your statement. Look for money in that is missing here, such as a refund or a deposit, or a charge in the wrong month.`);
+  }
+  return `<div class="bank-month-result bank-month-result--warn" role="status"><strong><span class="chip-status amber sm">Off by ${esc(off)}</span> ${esc(name)} does not add up yet.</strong>
+    <span class="bank-meta">Statement: ${esc(money(r.expected, currency))} out · held here: ${esc(money(r.held, currency))} out, ${r.count} line${r.count === 1 ? '' : 's'}.</span>
+    <ul class="bank-month-causes">${lines.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>`;
+}
+
+/** The month check: a statement's opening and closing balance against what the app holds. */
+function renderMonth() {
+  const form = monthForm();
+  if (!form) return '';
+  const { accounts, months } = form;
+  const checked = Object.entries(data.recon).filter(([, v]) => v && v.adds).map(([k]) => k);
+  const acctName = key => accounts.find(a => a.key === key)?.name || 'Account';
+  const done = checked.slice(-6).reverse().map(k => { const [a, m] = [k.slice(0, k.lastIndexOf('|')), k.slice(k.lastIndexOf('|') + 1)]; return `${monthName(m)} · ${acctName(a)}`; });
+  return `<details class="finder-failures bank-list bank-month" ${monthOpen ? 'open' : ''}>
+    <summary><span class="finder-failures-sum">Month check</span><span class="finder-failures-hint">${done.length ? `✓ ${esc(done[0])}${done.length > 1 ? ` and ${done.length - 1} more` : ''}` : 'Does each month add up to your statement?'}</span></summary>
+    <div class="bank-month-body">
+      <p class="finder-note">Type the opening and closing balance from your statement. The app checks the charges it holds add up to the same change, and points at what is off.</p>
+      <div class="bank-month-form">
+        <label class="bank-rule-field"><span>Account</span><select data-bank-month-account>${accounts.map(a => `<option value="${esc(a.key)}"${a.key === month.account ? ' selected' : ''}>${esc(a.name)}</option>`).join('')}</select></label>
+        <label class="bank-rule-field"><span>Month</span><select data-bank-month-month>${months.map(m => `<option value="${esc(m)}"${m === month.month ? ' selected' : ''}>${esc(monthName(m))}</option>`).join('')}</select></label>
+        <label class="bank-rule-field"><span>Kind</span><select data-bank-month-kind><option value="bank"${month.card ? '' : ' selected'}>Bank account</option><option value="card"${month.card ? ' selected' : ''}>Credit card</option></select></label>
+        <label class="bank-rule-field"><span>${month.card ? 'Owing at the start' : 'Opening balance'}</span><input type="text" inputmode="decimal" data-bank-month-start value="${esc(String(month.start ?? ''))}" placeholder="0.00" autocomplete="off"></label>
+        <label class="bank-rule-field"><span>${month.card ? 'Owing at the end' : 'Closing balance'}</span><input type="text" inputmode="decimal" data-bank-month-end value="${esc(String(month.end ?? ''))}" placeholder="0.00" autocomplete="off"></label>
+        <button type="button" class="btn gold" data-bank-month-check>Check ${esc(monthName(month.month).split(' ')[0])}</button>
+      </div>
+      ${monthResult(month.result)}
+      <p class="finder-note">Charges still pending at the bank are counted once they post.</p>
+    </div>
+  </details>`;
+}
+
 async function onClick(event) {
   if (event.target.closest('.bank-rules > summary')) { rulesOpen = !rulesOpen; return; }
+  if (event.target.closest('.bank-month > summary')) { monthOpen = !monthOpen; return; }
   const target = event.target.closest('button');
   if (!target || target.disabled) return;
   const ds = target.dataset;
@@ -893,17 +1254,74 @@ async function onClick(event) {
   if (ds.bankSplitSave) { if (saveSplit(ds.bankSplitSave)) await commit(); return; }
   if (ds.bankFind) { await findReceipt(ds.bankFind); return; }
   if (ds.bankBack) { moveBack(ds.bankBack); await commit(); return; }
-  if ('bankAcceptAll' in ds) {
+  if ('bankReadyAll' in ds) {
     const now = Date.now();
-    const items = sorted().review.filter(item => item.suggest && !item.bill);
-    for (const item of items) data.answers[item.line.id] = { as: item.suggest.as, at: now };
-    message = `${items.length} charge${items.length === 1 ? '' : 's'} filed as suggested. Use Move back on any that are wrong.`; offer = null;
+    const items = readyItems();
+    for (const item of items) {
+      const { as, category } = item.suggest;
+      data.answers[item.line.id] = as === 'business' && category ? { as, cat: category, at: now } : { as, at: now };
+    }
+    message = `${items.length} charge${items.length === 1 ? '' : 's'} filed. Use Move back in Done on any that are wrong.`; offer = null;
     await commit(); return;
   }
+  if (ds.bankReadyNo) {
+    // Held for a closer look: it moves down to Needs an answer, with its guess.
+    data.answers[ds.bankReadyNo] = { as: 'review', at: Date.now() };
+    message = 'Moved to Needs an answer.'; offer = null;
+    await commit(); return;
+  }
+  if (ds.bankWaitFile) {
+    const item = sorted().review.find(x => x.line.id === ds.bankWaitFile);
+    answer(ds.bankWaitFile, 'business', null, item?.suggest?.as === 'business' ? item.suggest.category : '');
+    await commit(); return;
+  }
+  if (ds.bankCombo) {
+    const ids = String(ds.ids || '').split(',').filter(Boolean);
+    data.combos[ds.bankCombo] = { ids, at: Date.now() };
+    message = `Matched to ${ids.length} receipts, so the charge is counted once.`; offer = null;
+    await commit(); return;
+  }
+  if (ds.bankComboNo) { data.combos[ds.bankComboNo] = { no: true, at: Date.now() }; message = 'Those receipts are no longer offered for this charge.'; offer = null; await commit(); return; }
+  if (ds.bankUndoCombo) { data.combos[ds.bankUndoCombo] = { at: Date.now() }; message = 'Back in To review.'; offer = null; await commit(); return; }
+  if (ds.bankPart) {
+    const now = Date.now();
+    const ids = String(ds.lines || '').split(',').filter(Boolean);
+    for (const id of ids) data.parts[id] = { of: ds.bankPart, at: now };
+    message = `The ${ids.length} charges are matched to one receipt, so it is counted once.`; offer = null;
+    await commit(); return;
+  }
+  if (ds.bankPartNo) {
+    const now = Date.now();
+    for (const id of String(ds.lines || '').split(',').filter(Boolean)) data.parts[id] = { no: ds.bankPartNo, at: now };
+    message = 'That receipt is no longer offered for these charges.'; offer = null;
+    await commit(); return;
+  }
+  if (ds.bankUndoPart) {
+    const of = data.parts[ds.bankUndoPart]?.of;
+    const now = Date.now();
+    for (const [id, entry] of Object.entries(data.parts)) if (id === ds.bankUndoPart || (of && entry?.of === of)) data.parts[id] = { at: now };
+    message = 'Back in To review.'; offer = null;
+    await commit(); return;
+  }
+  if (ds.bankRefund) {
+    const charge = lineById(ds.bankRefund);
+    data.refunds[ds.bankRefund] = { by: ds.refund, at: Date.now() };
+    // A cost the publisher filed by hand stays theirs to change: say where it is.
+    const link = data.links[ds.bankRefund];
+    const row = link && link !== 'none' && link !== 'nomatch' ? ledgerCosts().find(e => String(e.id) === String(link)) : null;
+    message = row && row.bankLine !== ds.bankRefund
+      ? `${charge?.description || 'The charge'} is marked refunded. Your receipt for it is still in your expense ledger: open it there to remove it.`
+      : `${charge?.description || 'The charge'} is marked refunded and taken out of your expenses.`;
+    offer = null; await commit(); return;
+  }
+  if (ds.bankRefundNo) { data.refunds[ds.bankRefundNo] = { no: ds.refund, at: Date.now() }; message = 'Not offered as a refund again.'; offer = null; await commit(); return; }
+  if ('bankAskAi' in ds) { aiNote = ''; await askAiForLeftovers(true); return; }
+  if ('bankMonthCheck' in ds) { runMonthCheck(); return; }
+  if (ds.bankMonthReview) { pile = 'review'; period = 'all'; render(); host.querySelector('.bank-toolbar')?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }); return; }
   if ('bankRule' in ds && offer) {
-    const added = addBankRule(data.rules, { match: offer.match, as: offer.as, auto: true });
+    const added = addBankRule(data.rules, { match: offer.match, as: offer.as, cat: offer.cat, auto: true });
     if (added.error) message = added.error;
-    else { data.rules = added.rules; message = `Rule added: charges with “${added.rule.match}” are filed as ${ANSWER_WORD[added.rule.as].toLowerCase()} by themselves. Your rules are listed under the charges.`; }
+    else { data.rules = added.rules; message = `Rule added: charges with “${added.rule.match}” are filed as ${added.rule.cat ? `business, under ${added.rule.cat},` : ANSWER_WORD[added.rule.as].toLowerCase()} by themselves. Your rules are listed under the charges.`; }
     offer = null; await commit(); return;
   }
   if ('bankRuleAdd' in ds) {
@@ -974,6 +1392,7 @@ async function onClick(event) {
       const loginNote = wantLogin.length ? ` ${wantLogin.join(' and ')} ${wantLogin.length === 1 ? 'wants' : 'want'} you to log in again first: press Log in again next to ${wantLogin.length === 1 ? 'it' : 'each'} above.` : '';
       const added = data.lines.length - before;
       const ledger = await syncLedger().catch(() => null);
+      if (added > 0) { aiTried = false; setTimeout(() => askAiForLeftovers(), 0); }
       const filedNote = ledger?.filed ? ` ${ledger.filed} business charge${ledger.filed === 1 ? '' : 's'} filed in your expense ledger.` : '';
       return `${added > 0 ? `${added} new charge${added === 1 ? '' : 's'} came in.` : 'No new charges.'}${filedNote}${unfinished ? ' There are more: press Get new charges again.' : ''}${loginNote}`;
     });

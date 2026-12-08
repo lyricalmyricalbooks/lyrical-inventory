@@ -153,9 +153,11 @@ export function addBankRule(rules, input, { id, now = Date.now() } = {}) {
   const list = Array.isArray(rules) ? rules.filter(r => r && r.id != null) : [];
   const key = normalizeRuleText(match);
   const existing = list.find(r => normalizeRuleText(r.match) === key);
+  // A business rule can also say which category the cost goes under.
+  const cat = input.as === 'business' ? String(input.cat || '').trim().slice(0, 60) : '';
   const rule = existing
-    ? { ...existing, match, as: input.as, auto: input.auto !== false, removed: false, at: now }
-    : { id: id || `bank-rule-${now.toString(36)}-${Math.random().toString(36).slice(2, 7)}`, match, as: input.as, auto: input.auto !== false, at: now };
+    ? { ...existing, match, as: input.as, auto: input.auto !== false, removed: false, cat, at: now }
+    : { id: id || `bank-rule-${now.toString(36)}-${Math.random().toString(36).slice(2, 7)}`, match, as: input.as, auto: input.auto !== false, ...(cat ? { cat } : {}), at: now };
   return { rules: existing ? list.map(r => (r === existing ? rule : r)) : [...list, rule], rule };
 }
 
@@ -190,11 +192,19 @@ export function answerOf(answers, id) {
  *   confirm: [{line, expense, why, subscription?, near?}]   receipts that may match, to confirm
  *            near: found by the wider look (bank-ledger.js nearReceipt)
  *   done:    [{line, as: 'receipt'|'business'|'subscription', by, expense?, why?, category?, split?, amount?, subId?, sub?, period?}]
- *   aside:   [{line, as: 'personal'|'transfer'|'cash'|'none'|'copy', by, rule?, recipient?, of?}]
+ *   aside:   [{line, as: 'personal'|'transfer'|'cash'|'none'|'copy'|'refunded', by, rule?, recipient?, of?, refund?}]
  *            copy: the same charge as line `of`, held twice (bank-ledger.js)
+ *            refunded: the shop gave the money back (`refund` is the money-in line)
+ *   A receipt match can also be `combo` (one charge, several receipts in
+ *   `expenses`) or `part` (one of the charges that paid one receipt).
+ *
+ * Optional inputs from the smarter bank check (bank-brain.js, bank-combine.js):
+ *   guess(line, rule) → a suggestion {as, category, level, by, why} for a charge in review
+ *   combos {lineId: {ids:[expenseId…]}}, parts {lineId: {of: expenseId}},
+ *   refunds {chargeId: {by: refundLineId} | {no: refundLineId}}
  *   by: 'you' | 'match' | 'recipient' | 'rule' | 'pair' | 'bank' | 'copy'
  */
-export function sortCharges({ lines = [], expenses = [], links = {}, answers = {}, who = {}, rules = [], subscriptions = [], from = '', to = '', category = () => '' } = {}) {
+export function sortCharges({ lines = [], expenses = [], links = {}, answers = {}, who = {}, rules = [], subscriptions = [], from = '', to = '', category = () => '', guess = null, combos = {}, parts = {}, refunds = {} } = {}) {
   const all = Array.isArray(lines) ? lines : [];
   const inRange = all.filter(l => l && l.amount > 0 && (!from || l.date >= from) && (!to || l.date <= to));
   const pairs = transferPairs(all);
@@ -209,7 +219,10 @@ export function sortCharges({ lines = [], expenses = [], links = {}, answers = {
   const business = (line, extra) => {
     const link = links[line.id];
     const expense = link && link !== 'none' && link !== 'nomatch' ? allById.get(String(link)) : null;
-    return { line, as: 'business', ...extra, category: expense?.cat || category(line), expense: expense || undefined, filed: !!expense || !!(link && link !== 'none' && link !== 'nomatch') };
+    // The category: the ledger row's (it may have been changed there), the one
+    // picked with the answer, the rule's, else the best guess for the shop.
+    const picked = answers?.[line.id] && typeof answers[line.id] === 'object' ? answers[line.id].cat : '';
+    return { line, as: 'business', ...extra, category: expense?.cat || picked || extra?.rule?.cat || category(line), expense: expense || undefined, filed: !!expense || !!(link && link !== 'none' && link !== 'nomatch') };
   };
   const subsById = new Map((Array.isArray(subscriptions) ? subscriptions : []).filter(s => s && s.id).map(s => [String(s.id), s]));
   // A charge kept as a subscription's proof: the subscription's own ledger
@@ -233,9 +246,34 @@ export function sortCharges({ lines = [], expenses = [], links = {}, answers = {
       byId.delete(String(link));   // not offered to another charge
     }
   }
+  // Matches the publisher confirmed past one charge = one receipt.
+  const comboFor = id => {
+    const ids = Array.isArray(combos?.[id]?.ids) ? combos[id].ids.map(String) : [];
+    return ids.length >= 2 && ids.every(x => allById.has(x)) ? ids : null;
+  };
+  const partOf = id => (parts?.[id]?.of != null && allById.has(String(parts[id].of)) ? String(parts[id].of) : null);
+  const linesById = new Map(all.map(l => [l.id, l]));
+  for (const line of all) {
+    for (const x of comboFor(line.id) || []) byId.delete(x);
+    const p = partOf(line.id);
+    if (p) byId.delete(p);
+  }
   for (const line of inRange) {
     const as = answerOf(answers, line.id);
     if (copies.has(line.id)) { aside.push({ line, as: 'copy', by: 'copy', of: copies.get(line.id) }); continue; }
+    const refundId = refunds?.[line.id]?.by;
+    if (refundId && linesById.has(refundId)) { aside.push({ line, as: 'refunded', by: 'you', refund: linesById.get(refundId) }); continue; }
+    const combo = comboFor(line.id);
+    if (combo) {
+      const list = combo.map(x => allById.get(x));
+      done.push({ line, as: 'receipt', by: 'you', combo: true, expense: list[0], expenses: list, why: `${list.length} receipts that add up to this charge` });
+      continue;
+    }
+    const part = partOf(line.id);
+    if (part) {
+      done.push({ line, as: 'receipt', by: 'you', part: true, expense: allById.get(part), why: 'Part of this receipt, paid in more than one charge' });
+      continue;
+    }
     if (as === 'personal' || as === 'transfer' || as === 'cash') aside.push({ line, as, by: 'you' });
     else if (as === 'subscription') done.push(kept(line, answers[line.id]?.subId, { by: 'you' }));
     else if (as === 'business') done.push(business(line, { by: 'you' }));
@@ -317,10 +355,13 @@ export function sortCharges({ lines = [], expenses = [], links = {}, answers = {
     if (auto?.as === 'business') { done.push(business(line, { by: auto.by, rule: auto.rule, recipient: auto.recipient })); continue; }
     if (auto) { aside.push({ line, ...auto }); continue; }
     const item = { line };
+    if (held) item.hold = true;   // moved back by the publisher: asked, never filed in a batch
     if (recipient) item.recipient = recipient;
     if (isCashWithdrawal(line)) item.cash = true;
-    if (rule) item.suggest = { as: rule.as, by: 'rule', rule };
-    else {
+    const smart = typeof guess === 'function' && !item.cash ? guess(line, rule) : null;
+    if (smart) item.suggest = smart;
+    else if (rule) item.suggest = { as: rule.as, by: 'rule', rule };
+    else if (typeof guess !== 'function') {
       const cat = category(line);
       if (cat) item.suggest = { as: 'business', by: 'sorting', category: cat };
     }
@@ -414,7 +455,7 @@ export function describeSort({ review, confirm, done, aside }) {
  * one. The receipt finder leaves these out of its "charges with no receipt".
  */
 export function settledLineIds(saved, lines = saved?.lines) {
-  const sorted = sortCharges({ lines, expenses: [], links: saved?.links || {}, answers: saved?.answers || {}, who: saved?.who || {}, rules: saved?.rules || [] });
+  const sorted = sortCharges({ lines, expenses: [], links: saved?.links || {}, answers: saved?.answers || {}, who: saved?.who || {}, rules: saved?.rules || [], refunds: saved?.refunds || {} });
   return new Set([...sorted.aside, ...sorted.done].map(x => x.line.id));
 }
 
@@ -460,6 +501,14 @@ export function mergeBankData(saved, local) {
     gone,
     links, linkTimes,
     answers: mergeStamped(s.answers, l.answers),
+    // The smarter bank check's own keeps: AI guesses, confirmed combined and
+    // part matches, refunds, month checks and the always-ask amount.
+    ai: mergeStamped(s.ai, l.ai),
+    combos: mergeStamped(s.combos, l.combos),
+    parts: mergeStamped(s.parts, l.parts),
+    refunds: mergeStamped(s.refunds, l.refunds),
+    recon: mergeStamped(s.recon, l.recon),
+    prefs: mergeStamped(s.prefs, l.prefs),
     who: mergeStamped(s.who, l.who),
     rules: mergeRules(s.rules, l.rules),
     cursors: { ...(l.cursors || {}), ...(s.cursors || {}) },
