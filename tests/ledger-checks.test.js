@@ -3,6 +3,7 @@ import {
   vendorTokens, nameSimilarity, runLedgerChecks, foldFields,
   findBankDoubleCharges, findPriceJumps, findSaleSlips,
 } from '../src/lib/ledger-checks.js';
+import { priceChangeFrom } from '../src/lib/subscription-receipts.js';
 
 // The bar for every check: say something only when this ledger's own records
 // make the case, and stay quiet about ordinary books.
@@ -75,6 +76,37 @@ describe('likely doubles', () => {
       exp({ id: 2, desc: 'Michaels', amount: 20, date: '2026-11-01' }),
       exp({ id: 3, desc: 'Canva', amount: 16.99, date: '2026-10-01' }),
       exp({ id: 4, desc: 'Canva', amount: 16.99, date: '2026-11-01' }),
+    ]));
+    expect(kinds(out, 'double')).toEqual([]);
+  });
+
+  it('never pairs different subscriptions just because they share the auto-added marker', () => {
+    // The real books: every subscription line carries ref "Auto-Injected".
+    const subs = [['Adobe', 24.99], ['Canva', 16.99], ['Google Workspace', 8.4], ['Shopify', 39], ['Dropbox', 15.99]];
+    const rows = [];
+    let id = 1;
+    for (const month of ['2026-09', '2026-10', '2026-11']) {
+      for (const [name, amount] of subs) {
+        rows.push(exp({ id: id++, desc: `${name} (Recurring)`, amount, date: `${month}-01`, ref: 'Auto-Injected', recurringId: name, recurringPeriod: month }));
+      }
+    }
+    expect(kinds(runLedgerChecks(ctx(rows)), 'double')).toEqual([]);
+  });
+
+  it('catches one subscription added twice for the same month', () => {
+    const line = { desc: 'Adobe (Recurring)', amount: 24.99, date: '2026-11-01', ref: 'Auto-Injected', recurringId: 's1', recurringPeriod: '2026-11' };
+    const out = runLedgerChecks(ctx([exp({ id: 1, ...line }), exp({ id: 2, ...line }), exp({ id: 3, ...line, recurringPeriod: '2026-12', date: '2026-11-04' })]));
+    const [d] = kinds(out, 'double');
+    expect(d.level).toBe('high');
+    expect(d.detail).toMatch(/added twice for Nov 2026/);
+    expect(kinds(out, 'double')).toHaveLength(1);
+  });
+
+  it('only trusts a shared reference when no other row uses it', () => {
+    const out = runLedgerChecks(ctx([
+      exp({ id: 1, desc: 'Staples', amount: 12, date: '2026-11-03', ref: 'batch-7' }),
+      exp({ id: 2, desc: 'Canada Post', amount: 30, date: '2026-11-03', ref: 'batch-7' }),
+      exp({ id: 3, desc: 'Friesens', amount: 400, date: '2026-11-04', ref: 'batch-7' }),
     ]));
     expect(kinds(out, 'double')).toEqual([]);
   });
@@ -194,6 +226,20 @@ describe('price jumps', () => {
     const [p] = findPriceJumps({ subscriptions: [sub], expenses: lines });
     expect(p.level).toBe('high');
     expect(p.suggested).toBe(62.15);
+  });
+  it('goes away once updated, even when the bank took it days after the line date', () => {
+    // Julian's case: lines post on the 1st, the bank takes the money on the 3rd.
+    const sub = { id: 's1', desc: 'Apartment Insurance', amount: 26, currency: 'CAD', startDate: '2026-01-01', frequency: 'monthly' };
+    const lines = [
+      { id: 1, recurringId: 's1', date: '2026-11-01', amount: 26, bankLine: 'p1', bankAmount: 29.94, bankDate: '2026-11-03', cat: 'Insurance' },
+      { id: 2, recurringId: 's1', date: '2026-12-01', amount: 26, bankLine: 'p2', bankAmount: 29.94, bankDate: '2026-12-03', cat: 'Insurance' },
+    ];
+    const [p] = findPriceJumps({ subscriptions: [sub], expenses: lines });
+    expect(p.from).toBe('2026-11-01');
+    expect(p.rows.map(r => r.id)).toEqual([2, 1]);
+    expect(p.prompt).toMatch(/2 charges already in your books/);
+    const updated = { ...sub, ...priceChangeFrom(sub, p.from, p.suggested) };
+    expect(findPriceJumps({ subscriptions: [updated], expenses: lines })).toEqual([]);
   });
   it('flags a repeating bank bill that jumped', () => {
     const l = (m, amount) => ({ id: `l${m}`, date: `2026-${String(m).padStart(2, '0')}-12`, description: 'ROGERS', amount, currency: 'CAD' });

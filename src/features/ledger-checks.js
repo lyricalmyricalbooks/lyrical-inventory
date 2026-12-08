@@ -20,7 +20,7 @@ import { escapeHtml } from '../lib/html.js';
 import { roundCents } from '../lib/money.js';
 import { moneyLinkHtml, bankSnapshot } from './money-links.js';
 import { saveTaxCenter, renderTaxCenter, switchTaxCenterSubTab } from './taxcentre.js';
-import { changeExpenseCategory, openEditExpense } from './tax-entries.js';
+import { openEditExpense } from './tax-entries.js';
 import { _setExpenseAmount } from './receipts.js';
 import '../styles/ledger-checks.css';
 
@@ -221,8 +221,13 @@ function renderLedgerChecks() {
          <button type="button" class="btn ghost sm sys-target" data-action="lc.restore">Show them again</button></p>`
     : '';
 
+  const undoBar = _undo
+    ? `<div class="lc-undo" role="status"><span>✓ ${escapeHtml(_undo.message)}</span>
+         <button type="button" class="btn ghost sm sys-target" data-action="lc.undo">Undo</button></div>`
+    : '';
+
   if (!open.length) {
-    host.innerHTML = `<div class="empty-state sys-empty">
+    host.innerHTML = undoBar + `<div class="empty-state sys-empty">
         <div class="e-icon" aria-hidden="true">✓</div>
         <strong>Nothing looks wrong</strong>
         <span>No costs or sales entered twice, no amounts or dates that look like typing slips, and no price changes the books missed.
@@ -233,7 +238,7 @@ function renderLedgerChecks() {
 
   const shown = list.slice(0, _shown);
   const more = list.length - shown.length;
-  host.innerHTML = filterHtml(open)
+  host.innerHTML = undoBar + filterHtml(open)
     + shown.map(cardHtml).join('')
     + (more > 0 ? `<button type="button" class="btn ghost sys-target lc-more" data-action="lc.more">${more > PAGE ? `Show ${PAGE} more (${more} left)` : `Show ${more} more`}</button>` : '')
     + hiddenNote;
@@ -244,17 +249,46 @@ function findingById(id) {
   return currentChecks().open.find(f => f.id === id) || null;
 }
 
-async function saveNote(id, note, message) {
-  if (note === undefined) TAX_CENTER.deductionNotes = {};
-  else notes()[String(id)] = note;
-  try {
-    await saveTaxCenter({ rethrow: true });
-    showToast(message, 'ok', 2800);
-  } catch (e) {
-    console.error('Could not save that', e);
-    showToast('Could not save that — it is queued and will retry', 'warn', 4200);
-  }
+/**
+ * Carry out one answer: change the books, take the card away at once, then
+ * save. The save runs after the screen moves on, because a big Tax Centre can
+ * take a few seconds to upload and the card must not sit there meanwhile.
+ * `undo` puts everything back, offered on a bar above the list.
+ */
+let _undo = null;
+async function commit({ message, undo = null }) {
+  _undo = undo ? { message, undo } : null;
   rerender();
+  try { renderTaxCenter(); } catch { /* screen not drawn */ }
+  if (!undo) showToast(message, 'ok', 2800);
+  // _fbSaveSettings shows its own warning when the upload fails; the change
+  // stays on this device either way, as everywhere else in the Tax Centre.
+  try { await saveTaxCenter(); } catch (e) { console.error('Could not save that', e); }
+}
+
+async function undoLast() {
+  const u = _undo;
+  _undo = null;
+  if (!u) { rerender(); return; }
+  u.undo();
+  rerender();
+  try { renderTaxCenter(); } catch { /* screen not drawn */ }
+  showToast('Put back as it was', 'ok', 2400);
+  try { await saveTaxCenter(); } catch (e) { console.error('Could not save the undo', e); }
+}
+
+function saveNote(id, note, message) {
+  const n = notes();
+  if (note === undefined) {
+    const before = { ...n };
+    TAX_CENTER.deductionNotes = {};
+    return commit({ message, undo: () => { TAX_CENTER.deductionNotes = before; } });
+  }
+  const key = String(id);
+  const had = Object.prototype.hasOwnProperty.call(n, key);
+  const was = n[key];
+  n[key] = note;
+  return commit({ message, undo: () => { if (had) notes()[key] = was; else delete notes()[key]; } });
 }
 
 function rerender() {
@@ -263,77 +297,77 @@ function rerender() {
   try { window.renderDeductionGaps?.(); } catch { /* not drawn yet */ }
 }
 
+/** A business row by id, or null. */
+const businessRow = (id) => (TAX_CENTER.businessExpenses || []).find(e => e && String(e.id) === String(id)) || null;
+
+/** Restore an object's own fields to a saved copy, dropping any added since. */
+function restore(target, copy) {
+  Object.keys(target).forEach(k => { if (!(k in copy)) delete target[k]; });
+  Object.assign(target, copy);
+}
+
 /** Fold one copy of a cost into the other: receipts and bank link move across, the copy goes. */
 async function foldDouble(id) {
   const f = findingById(id);
   if (!f || f.kind !== 'double' || !f.canFold) { showToast('That has changed since. Have another look.', 'warn'); rerender(); return; }
-  const list = TAX_CENTER.businessExpenses || [];
-  const keep = list.find(e => e && String(e.id) === String(f.keep.id));
-  const drop = list.find(e => e && String(e.id) === String(f.drop.id));
-  if (!keep || !drop) return;
+  const keep = businessRow(f.keep.id);
+  const drop = businessRow(f.drop.id);
+  if (!keep || !drop) { rerender(); return; }
   const ok = await confirmDialog(
     `Keep "${keep.desc || 'this cost'}" (${f.keep.currency} ${Number(f.keep.amount).toFixed(2)}) and remove "${drop.desc || 'the copy'}"? Any receipt or bank link on the copy moves onto the one you keep.`,
     { title: 'Keep one copy', okLabel: 'Keep one' },
   );
   if (!ok) return;
-  const before = list.slice();
+  const before = (TAX_CENTER.businessExpenses || []).slice();
   const keepBefore = { ...keep };
   Object.assign(keep, foldFields(keep, drop));
-  TAX_CENTER.businessExpenses = list.filter(e => e !== drop);
-  try {
-    await saveTaxCenter({ rethrow: true });
-  } catch (e) {
-    console.error('Could not fold the double', e);
-    TAX_CENTER.businessExpenses = before;
-    Object.keys(keep).forEach(k => { if (!(k in keepBefore)) delete keep[k]; });
-    Object.assign(keep, keepBefore);
-    showToast('Could not save that. Nothing was changed.', 'err');
-    rerender();
-    return;
-  }
-  showToast('✓ Kept one copy', 'ok');
-  try { renderTaxCenter(); } catch { /* screen not drawn */ }
-  rerender();
+  TAX_CENTER.businessExpenses = before.filter(e => e !== drop);
+  await commit({
+    message: `Kept one copy of ${keep.desc || 'that cost'}.`,
+    undo: () => { restore(keep, keepBefore); TAX_CENTER.businessExpenses = before; },
+  });
 }
 
 async function applyAmount(id) {
   const f = findingById(id);
-  const row = f && f.rows?.[0]?.scope === 'business' ? (TAX_CENTER.businessExpenses || []).find(e => e && String(e.id) === String(f.rows[0].id)) : null;
+  const row = f && f.rows?.[0]?.scope === 'business' ? businessRow(f.rows[0].id) : null;
   if (!row || f.suggested == null) { rerender(); return; }
-  const was = Number(row.amount);
   if (row.origAmount != null) { openEditExpense('businessExpense', '', row.id); return; }
+  const before = { ...row };
   _setExpenseAmount(row, roundCents(f.suggested));
-  try {
-    await saveTaxCenter({ rethrow: true });
-    showToast(`✓ Changed to ${f.currency} ${Number(f.suggested).toFixed(2)}`, 'ok');
-  } catch (e) {
-    console.error('Could not change the amount', e);
-    _setExpenseAmount(row, was);
-    showToast('Could not save that. Nothing was changed.', 'err');
-  }
-  try { renderTaxCenter(); } catch { /* screen not drawn */ }
-  rerender();
+  await commit({
+    message: `Changed ${row.desc || 'that cost'} to ${f.currency} ${Number(f.suggested).toFixed(2)}.`,
+    undo: () => restore(row, before),
+  });
 }
 
+/** Move the subscription to the price the bank charges, and the charges already posted with it. */
 async function applyPrice(id) {
   const f = findingById(id);
   const sub = f?.subId ? (TAX_CENTER.recurring || []).find(s => s && s.id === f.subId) : null;
-  if (!sub) { rerender(); return; }
-  const before = JSON.parse(JSON.stringify(sub));
-  Object.assign(sub, priceChangeFrom(sub, f.from, f.suggested) || {});
-  const change = (sub.rateChanges || []).find(c => c && c.effectiveFrom === f.from);
-  if (change) change.note = 'New price, from your bank';
-  try {
-    await saveTaxCenter({ rethrow: true });
-    showToast(`✓ ${sub.desc || 'Subscription'} now ${f.currency} ${Number(f.suggested).toFixed(2)}`, 'ok');
-  } catch (e) {
-    console.error('Could not update the subscription', e);
-    Object.keys(sub).forEach(k => delete sub[k]);
-    Object.assign(sub, before);
-    showToast('Could not save that. Nothing was changed.', 'err');
-  }
-  try { renderTaxCenter(); } catch { /* screen not drawn */ }
-  rerender();
+  const change = sub && priceChangeFrom(sub, f.from, f.suggested);
+  if (!change) { showToast('That has changed since. Have another look.', 'warn'); rerender(); return; }
+  const subBefore = JSON.parse(JSON.stringify(sub));
+  Object.assign(sub, change);
+  const added = (sub.rateChanges || []).find(c => c && c.effectiveFrom === f.from);
+  if (added) added.note = 'New price, from your bank';
+  const lines = (f.rows || []).map(r => businessRow(r.id)).filter(row => row && row.origAmount == null);
+  const linesBefore = lines.map(row => ({ ...row }));
+  lines.forEach(row => _setExpenseAmount(row, roundCents(f.suggested)));
+  const fixed = lines.length ? ` and ${lines.length === 1 ? 'its charge' : `${lines.length} charges`}` : '';
+  await commit({
+    message: `Updated ${sub.desc || 'the subscription'}${fixed} to ${f.currency} ${Number(f.suggested).toFixed(2)}.`,
+    undo: () => { restore(sub, subBefore); lines.forEach((row, i) => restore(row, linesBefore[i])); },
+  });
+}
+
+function applyCategory(id) {
+  const f = findingById(id);
+  const row = f?.rows?.[0]?.scope === 'business' ? businessRow(f.rows[0].id) : null;
+  if (!row || !f.suggestedCategory) { rerender(); return; }
+  const was = row.cat;
+  row.cat = f.suggestedCategory;
+  return commit({ message: `Moved ${row.desc || 'that cost'} to ${f.suggestedCategory}.`, undo: () => { row.cat = was; } });
 }
 
 /** Open Tax Centre › Checks at this list (the To-do item's button). */
@@ -360,11 +394,8 @@ function initLedgerChecks() {
     'lc.fold': (el) => foldDouble(el.dataset.id),
     'lc.amount': (el) => applyAmount(el.dataset.id),
     'lc.price': (el) => applyPrice(el.dataset.id),
-    'lc.category': (el) => {
-      const f = findingById(el.dataset.id);
-      if (f?.rows?.[0]) changeExpenseCategory(f.rows[0].id, f.suggestedCategory);
-      rerender();
-    },
+    'lc.category': (el) => applyCategory(el.dataset.id),
+    'lc.undo': () => undoLast(),
     'lc.edit': (el) => openEditExpense(el.dataset.scope === 'book' ? 'bookExpense' : 'businessExpense', el.dataset.book || '', el.dataset.id),
   });
 }

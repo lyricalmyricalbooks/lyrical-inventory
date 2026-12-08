@@ -215,12 +215,55 @@ function amountMatch(a, b) {
   return { score: 0 };
 }
 
-/** Two rows that came from the same saved source are the same cost, whatever else differs. */
-function sameOrigin(a, b) {
-  if (str(a.bankLine) && str(a.bankLine) === str(b.bankLine)) return 'both were filed from the same bank charge';
-  if (str(a.emailMsgId) && str(a.emailMsgId) === str(b.emailMsgId)) return 'both came from the same email';
-  if (str(a.ref) && str(a.ref) === str(b.ref)) return 'both carry the same reference';
+/**
+ * Two rows that came from the same saved source are the same cost, whatever
+ * else differs. A source only proves that when it is unique to those two rows:
+ * a shared marker (every subscription line carries "Auto-Injected") or a
+ * reference reused across many rows is a label, not an identity.
+ */
+function sameOrigin(a, b, uses) {
+  const only = (field, v) => v && (uses.get(`${field}:${v}`) || 0) === 2;
+  const bank = str(a.bankLine);
+  if (bank && bank === str(b.bankLine) && only('bankLine', bank)) return 'both were filed from the same bank charge';
+  const mail = str(a.emailMsgId);
+  if (mail && mail === str(b.emailMsgId) && only('emailMsgId', mail)) return 'both came from the same email';
+  const ref = str(a.ref);
+  if (ref && ref === str(b.ref) && !GENERIC_REFS.has(ref.toLowerCase()) && only('ref', ref)) return 'both carry the same reference';
   return '';
+}
+
+/** References that mark a kind of row rather than one record. */
+const GENERIC_REFS = new Set(['auto-injected', 'manual', 'imported', 'import', 'bank', 'cash', 'n/a', 'na', '-']);
+
+/** How often each identity value occurs, so a shared label is never taken as one record. */
+function identityUses(expenses) {
+  const uses = new Map();
+  const bump = (k) => uses.set(k, (uses.get(k) || 0) + 1);
+  for (const e of expenses) {
+    if (str(e.bankLine)) bump(`bankLine:${str(e.bankLine)}`);
+    if (str(e.emailMsgId)) bump(`emailMsgId:${str(e.emailMsgId)}`);
+    if (str(e.ref)) bump(`ref:${str(e.ref)}`);
+  }
+  return uses;
+}
+
+/** One subscription posted twice for the same period: the only subscription pair that is a real double. */
+function samePeriodPost(a, b) {
+  if (!isSubscriptionLine(a) || !isSubscriptionLine(b)) return '';
+  const ia = str(a.recurringId), ib = str(b.recurringId);
+  const sameSub = ia || ib ? ia === ib : str(a.desc).toLowerCase() === str(b.desc).toLowerCase();
+  if (!sameSub) return '';
+  const pa = str(a.recurringPeriod), pb = str(b.recurringPeriod);
+  if (pa || pb) return pa === pb ? `the same subscription was added twice for ${periodWords(pa)}` : '';
+  // Older lines carry no period: the same charge date is the same charge.
+  return str(a.date) && str(a.date) === str(b.date) ? 'the same subscription was added twice on one day' : '';
+}
+
+/** "2026-11" → "Nov 2026"; anything else as it is. */
+function periodWords(p) {
+  const m = /^(\d{4})-(\d{2})$/.exec(p);
+  if (!m) return p;
+  return new Date(Date.UTC(+m[1], +m[2] - 1, 1)).toLocaleDateString('en-CA', { month: 'short', year: 'numeric', timeZone: 'UTC' });
 }
 
 /** Two rows that each came from a DIFFERENT record of one kind are two costs (two bank charges, two labels). */
@@ -228,7 +271,6 @@ function separateOrigins(a, b) {
   if (str(a.bankLine) && str(b.bankLine) && str(a.bankLine) !== str(b.bankLine)) return true;
   if (str(a.shipmentId) && str(b.shipmentId) && str(a.shipmentId) !== str(b.shipmentId)) return true;
   if (str(a.ref) && str(b.ref) && str(a.ref) !== str(b.ref) && sourceOf(a) === sourceOf(b) && sourceOf(a) !== 'email') return true;
-  if (isSubscriptionLine(a) && isSubscriptionLine(b)) return true;
   return false;
 }
 
@@ -274,6 +316,7 @@ export function findLikelyDoubles(expenses, { exclude = new Set() } = {}) {
     .filter(e => !e.amountUnknown && Number(e.amount) > 0 && Number.isFinite(dayNumber(e.date)) && !exclude.has(String(e.id)))
     .map(e => ({ e, day: dayNumber(e.date), names: nameTokens(e) }))
     .sort((x, y) => x.day - y.day);
+  const uses = identityUses(expenses);
 
   const candidates = [];
   for (let i = 0; i < rows.length; i++) {
@@ -282,7 +325,9 @@ export function findLikelyDoubles(expenses, { exclude = new Set() } = {}) {
       const B = rows[j];
       const a = A.e, b = B.e;
       if (a === b || (a._scope === b._scope && a._bookId === b._bookId && String(a.id) === String(b.id))) continue;
-      const origin = sameOrigin(a, b);
+      const subPair = isSubscriptionLine(a) && isSubscriptionLine(b);
+      const origin = subPair ? samePeriodPost(a, b) : sameOrigin(a, b, uses);
+      if (subPair && !origin) continue;
       if (!origin && separateOrigins(a, b)) continue;
 
       const reasons = [];
@@ -659,22 +704,36 @@ export function findPriceJumps({ lines = [], subscriptions = [], expenses = [] }
     proof.forEach(e => linked.add(str(e.bankLine)));
     const latest = proof[0];
     if (!latest) continue;
-    const set = Number(amountOnDate(sub, latest.date)) || sub.amount;
     const paid = Number(latest.bankAmount);
-    if (!(set > 0) || Math.abs(paid - set) <= Math.max(0.5, set * 0.02)) continue;
-    // Two bank charges in a row at the new price is a price change, not a one-off.
-    const second = proof[1];
-    const steady = second && Math.abs(Number(second.bankAmount) - paid) <= 0.01;
+    // Every recent bank charge at the new price, newest first: the price
+    // changed with the oldest of them, and each was posted at the old one.
+    const streak = [];
+    for (const e of proof) {
+      if (Math.abs(Number(e.bankAmount) - paid) > 0.01) break;
+      streak.push(e);
+    }
+    const first = streak[streak.length - 1];
+    // The change starts with the charge itself, whichever of its two dates
+    // comes first, so the period that charge paid for is at the new price too.
+    const from = [str(first.date), str(first.bankDate)].filter(d => Number.isFinite(dayNumber(d))).sort()[0];
+    const set = Number(amountOnDate(sub, from)) || sub.amount;
+    const setNow = Number(amountOnDate(sub, latest.date)) || sub.amount;
+    if (!(set > 0) || (Math.abs(paid - set) <= Math.max(0.5, set * 0.02) && Math.abs(paid - setNow) <= Math.max(0.5, setNow * 0.02))) continue;
+    const steady = streak.length >= 2;
     const cur = upper(sub.currency) || 'CAD';
+    const stale = streak.filter(e => Math.abs((Number(e.origAmount ?? e.amount) || 0) - paid) > 0.01);
+    const fixLines = stale.length
+      ? ` and change the ${stale.length === 1 ? 'charge' : `${stale.length} charges`} already in your books to match`
+      : '';
     out.push({
       id: `ledger-price:${sub.id}:${str(latest.date).slice(0, 7)}`,
       kind: 'price',
       level: steady ? 'high' : 'check',
       title: `${sub.desc || 'A subscription'} now costs ${money(paid, cur)}`,
-      detail: `Your bank paid ${money(paid, cur)} on ${plainDate(latest.bankDate || latest.date)}${steady ? ' and the time before' : ''}, but the subscription is set to ${money(set, cur)}, so it keeps posting the ${paid > set ? 'lower' : 'higher'} price.`,
-      prompt: `Update the subscription to ${money(paid, cur)} from ${plainDate(latest.bankDate || latest.date)}?`,
-      amount: paid, currency: cur, subId: sub.id, suggested: roundCents(paid), from: str(latest.bankDate || latest.date),
-      rows: [],
+      detail: `Your bank paid ${money(paid, cur)} on ${plainDate(latest.bankDate || latest.date)}${steady ? ` and ${streak.length === 2 ? 'the time before' : `the ${streak.length - 1} times before`}` : ''}, but the subscription is set to ${money(set, cur)}, so it keeps posting the ${paid > set ? 'lower' : 'higher'} price.`,
+      prompt: `Update the subscription to ${money(paid, cur)} from ${plainDate(from)}${fixLines}?`,
+      amount: paid, currency: cur, subId: sub.id, suggested: roundCents(paid), from,
+      rows: stale.map(e => rowRef({ ...e, _scope: 'business', _cat: e.cat })),
     });
   }
 
