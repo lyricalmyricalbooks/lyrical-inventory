@@ -12,7 +12,7 @@
 
 import { escapeHtml as esc } from '../lib/html.js';
 import { parseStatement, mergeLines, bankSourceName, shopWords, accountLabel, BANK_LOCAL_KEY } from '../lib/bank-match.js';
-import { forgetGone, bankCopies, bankRowDoubles } from '../lib/bank-ledger.js';
+import { forgetGone, bankCopies, bankRowDoubles, appCostSource } from '../lib/bank-ledger.js';
 import { sortCharges, chargesToFile, findBankRule, addBankRule, changeBankRule, cleanBankRules, answerOf, recipientLabel, etransferRecipient, mergeBankData, groupReview, receiptsForFiled, HAND_ANSWERS } from '../lib/bank-sort.js';
 import { plaidCall, syncBank, openPlaidLink } from '../lib/bank-link-client.js';
 import { banksNeedingYou, bankNeedText, bankWantsLogin, bankHealthAlert } from '../lib/bank-health.js';
@@ -24,6 +24,7 @@ import { comboMatches, partMatches, refundPairs, accountsHeld, monthsHeld, month
 import '../styles/bank-check.css';
 
 const LOCAL_KEY = BANK_LOCAL_KEY;
+const APP_NAMES = { shippo: 'Shippo label', chitchats: 'Chit Chats label', canadapost: 'Canada Post label' };
 const MAX_LINES = 3000;
 const PERIODS = [['30', '30 days'], ['90', '3 months'], ['year', 'This year'], ['all', 'Everything']];
 
@@ -134,6 +135,11 @@ function healedText(n) {
   return `${n} bank charge${n === 1 ? ' was' : 's were'} in your expense ledger twice. The extra ${n === 1 ? 'copy is' : 'copies are'} taken out, so each cost is counted once.`;
 }
 
+/** "2 shipping-label charges were also in your ledger as bank rows …" */
+function labelsText(n) {
+  return `${n} card charge${n === 1 ? '' : 's'} for shipping labels ${n === 1 ? 'is' : 'are'} now matched to the label${n === 1 ? '' : 's'} the app already recorded, so the postage is counted once (the card's foreign-transaction fee explains the few cents' difference).`;
+}
+
 async function mountBankCheck(element, dependencies) {
   deps = dependencies;
   if (!deps.publisher?.()) { element.innerHTML = '<p class="finder-note">Only the publisher can check the bank.</p>'; return; }
@@ -160,6 +166,7 @@ async function mountBankCheck(element, dependencies) {
   syncLedger().then(done => {
     const parts = [];
     if (done?.healed) parts.push(healedText(done.healed));
+    if (done?.labels) parts.push(labelsText(done.labels));
     if (done?.swapped) parts.push(`${done.swapped} receipt${done.swapped === 1 ? '' : 's'} you filed replaced the bank’s row in your expense ledger, so each cost is counted once.`);
     if (!parts.length) return;
     message = parts.join(' ');
@@ -639,6 +646,12 @@ function statusOf(item) {
       : by === 'pair' ? 'The money arrived in another of your accounts'
         : by === 'bank' ? 'Your bank calls it a transfer or card payment'
           : as === 'none' ? 'Your earlier choice' : 'Your answer';
+  if (as === 'business' && item.expense && !item.split && appCostSource(item.expense) && item.expense.bankLine !== item.line.id) {
+    // Paid a label the app recorded itself: the label is the cost, this charge its proof.
+    const fee = item.line.amount - Number(item.expense.amount);
+    const extra = fee > 0.05 ? ` The ${money(fee, item.line.currency)} difference is the card's foreign-transaction fee.` : '';
+    return { tone: 'emerald', label: `✓ Paid a ${APP_NAMES[appCostSource(item.expense)]}`, text: `Counted once, as the label already in your ledger.${extra}` };
+  }
   if (as === 'business') {
     const tone = item.expense ? 'emerald' : item.filed ? 'gray' : 'amber';
     const label = item.expense ? `✓ In ledger · ${item.expense.cat || item.category || 'Other'}` : item.filed ? 'Taken out of the ledger' : '● Filing…';
@@ -680,7 +693,7 @@ function ledgerTrail(expense, text) {
 
 function statusRow(item, extra = '') {
   const status = statusOf(item);
-  const trail = item.as === 'business' ? ledgerTrail(item.expense, 'Open the expense in your ledger')
+  const trail = item.as === 'business' ? ledgerTrail(item.expense, item.expense && appCostSource(item.expense) && item.expense.bankLine !== item.line.id ? 'Open the label in your ledger' : 'Open the expense in your ledger')
     : item.as === 'subscription' ? ledgerTrail(item.expense, 'Open the charge in your ledger') : '';
   return `<li class="bank-row" data-bank-line="${esc(item.line.id)}">${lineText(item.line)}
     <div class="bank-note"><span class="chip-status ${status.tone} sm">${esc(status.label)}</span> ${esc(status.text)}${trail}</div>
@@ -787,13 +800,14 @@ async function commit() {
   render();
   await save();
   const done = await syncLedger().catch(error => { console.warn('[bank-check] ledger filing', error); return null; });
-  if (done && (done.filed || done.removed || done.swapped || done.kept || done.healed)) {
+  if (done && (done.filed || done.removed || done.swapped || done.kept || done.healed || done.labels)) {
     const parts = [];
     if (done.filed) parts.push(`${done.filed} charge${done.filed === 1 ? '' : 's'} filed in your expense ledger`);
     // Said already when you just answered it; counted when the charges linked by themselves.
     if (done.kept && !/kept as/.test(message)) parts.push(`${done.kept} kept as proof of ${done.kept === 1 ? 'a subscription charge' : 'subscription charges'}`);
     if (done.removed && !/refunded/.test(message)) parts.push(`${done.removed} taken back out of it`);
     if (done.swapped) parts.push(`${done.swapped} bank row${done.swapped === 1 ? '' : 's'} replaced by the receipt you filed`);
+    if (done.labels) parts.push(labelsText(done.labels).replace(/\.$/, ''));
     if (done.healed) parts.push(`${done.healed} extra ${done.healed === 1 ? 'copy' : 'copies'} of a bank charge taken out, so each cost is counted once`);
     message = [message, `${parts.join(', ')}.`].filter(Boolean).join(' ');
     render();
@@ -836,10 +850,15 @@ async function syncLedger() {
     if (healed) result = sortCharges(sortInput());
     // A receipt filed since (the Gmail finder, a scan, the form) takes the place
     // of the row this screen made, so the cost is counted once.
+    let labels = 0;
     for (const swap of receiptsForFiled({ sorted: result, expenses: ledgerCosts(), links: data.links })) {
-      if (deps.removeBankExpense?.(swap.line.id, swap.bankExpense.id)) { setLink(swap.line.id, String(swap.receipt.id)); swapped++; }
+      if (!swap.bankExpense) { setLink(swap.line.id, String(swap.receipt.id)); labels++; continue; }
+      if (deps.removeBankExpense?.(swap.line.id, swap.bankExpense.id)) {
+        setLink(swap.line.id, String(swap.receipt.id));
+        if (swap.app) labels++; else swapped++;
+      }
     }
-    if (swapped) result = sortCharges(sortInput());
+    if (swapped || labels) result = sortCharges(sortInput());
     // Only a charge still held (or one the bank itself took back) can be
     // unfiled: an old charge that aged off the end of the list keeps its row.
     const held = new Set(data.lines.map(l => l && l.id));
@@ -889,8 +908,8 @@ async function syncLedger() {
       const row = expenses.find(e => e && String(e.id) === String(link) && e.bankLine === id && !e.recurringId);
       if (row && deps.removeBankExpense?.(id, row.id)) { setLink(id, undefined); if (copyIds.has(id)) healed++; else removed++; }
     }
-    if (filed || removed || swapped || kept || healed) { await deps.saveLedger(); await save(); render(); }
-    return { filed, removed, swapped, kept, healed };
+    if (filed || removed || swapped || kept || healed || labels) { await deps.saveLedger(); await save(); render(); }
+    return { filed, removed, swapped, kept, healed, labels };
   } finally {
     filing = false;
   }

@@ -270,3 +270,106 @@ export function bankRowDoubles(expenses, links = {}) {
   }
   return out;
 }
+
+// ── Costs the app recorded itself ───────────────────────────────────────────
+// A label bought through Shippo, Chit Chats or Canada Post is written into the
+// ledger by the app from the seller's own record: that row IS the receipt. The
+// card charge for it arrives a day or two later, often a little higher: Shippo
+// and Chit Chats bill in US dollars, so the card adds its foreign-transaction
+// fee (2.5% on most Canadian cards), and a few labels can be billed together.
+// QuickBooks calls this "find match" across several open costs at once.
+
+/** Where an app-recorded cost came from: 'shippo' | 'chitchats' | 'canadapost' | ''. */
+export function appCostSource(e) {
+  const ref = String(e?.ref || '').trim().toLowerCase();
+  if (ref.startsWith('shippo:')) return 'shippo';
+  if (ref.startsWith('chitchats:')) return 'chitchats';
+  if (ref.startsWith('canadapost:')) return 'canadapost';
+  return '';
+}
+
+const APP_SHOPS = {
+  shippo: /\bshippo\b|goshippo/i,
+  chitchats: /chit\s*chats/i,
+  canadapost: /canada\s*post|postes\s*canada|canadapost/i,
+};
+
+/** The app-recorded source a bank charge's wording names, or ''. */
+export function chargeAppSource(line) {
+  const text = [line?.description, line?.bankText, line?.merchant].filter(Boolean).join(' ');
+  for (const [source, re] of Object.entries(APP_SHOPS)) if (re.test(text)) return source;
+  return '';
+}
+
+// The card's fee on a foreign purchase, with room for the day's exchange rate.
+export const CARD_FX_MAX = 0.04;
+const APP_DAYS_BEFORE = 7;   // label bought up to a week before the charge
+const APP_DAYS_AFTER = 2;    // or recorded a day or two after it
+const APP_MAX_ROWS = 4;      // labels billed together in one charge
+
+/** The row's money in the charge's currency (a converted row keeps its base figure). */
+function moneyLike(e, line) {
+  const lineCur = currencyCode(line.currency, 'CAD');
+  const cur = currencyCode(e.currency, lineCur);
+  if (cur === lineCur) return Number(e.amount);
+  if (currencyCode(e.origCurrency, '') === lineCur && Number(e.origAmount) > 0) return Number(e.origAmount);
+  return lineCur === 'CAD' && Number(e.baseAmount) > 0 ? Number(e.baseAmount) : NaN;
+}
+
+/** How a charge of `charge` cents fits labels totalling `total` cents, or null. */
+export function appAmountFit(charge, total) {
+  if (!(charge > 0) || !(total > 0)) return null;
+  const diff = charge - total;
+  if (Math.abs(diff) <= 5) return { fee: false, diff };
+  if (diff > 0 && diff <= Math.ceil(total * CARD_FX_MAX) + 2) return { fee: true, diff };
+  return null;
+}
+
+/**
+ * The app-recorded cost(s) a bank charge paid: rows from the source the charge
+ * names, bought up to a week before it, whose total matches exactly or with
+ * the card's foreign-transaction fee on top. Returns {rows, why} or null.
+ * One label is preferred to a combination; the closest fit and nearest days win.
+ * `pool` holds only rows no other charge has claimed.
+ */
+export function appCostFor(line, pool) {
+  if (!line || !(line.amount > 0)) return null;
+  const source = chargeAppSource(line);
+  if (!source) return null;
+  const charge = Math.round(line.amount * 100);
+  const day = line.bought || line.date;
+  const near = [];
+  for (const e of pool || []) {
+    if (!e || e.deleted || e.voided || e.bankLine || appCostSource(e) !== source) continue;
+    const money = moneyLike(e, line);
+    const gap = dayGap(e.date, day);
+    if (!(money > 0) || gap === null || gap > APP_DAYS_BEFORE || gap < -APP_DAYS_AFTER) continue;
+    near.push({ e, c: Math.round(money * 100), gap: Math.abs(gap) });
+  }
+  if (!near.length) return null;
+  near.sort((a, b) => a.gap - b.gap);
+  const list = near.slice(0, 12);
+  let best = null;
+  const consider = picks => {
+    const total = picks.reduce((s, p) => s + p.c, 0);
+    const fit = appAmountFit(charge, total);
+    if (!fit) return;
+    // Several labels together must fit closely: exact, or the usual 1.5-3.5% fee.
+    if (picks.length > 1 && fit.fee && (fit.diff < total * 0.015 || fit.diff > Math.ceil(total * 0.035) + 1)) return;
+    const score = picks.length * 1000 + Math.abs(fit.diff) + picks.reduce((s, p) => s + p.gap, 0) * 10;
+    if (!best || score < best.score) best = { picks, fit, score };
+  };
+  const walk = (start, picks) => {
+    if (picks.length) consider(picks);
+    if (picks.length >= APP_MAX_ROWS || (best && best.picks.length < picks.length + 1)) return;
+    for (let i = start; i < list.length; i++) walk(i + 1, [...picks, list[i]]);
+  };
+  for (const p of list) consider([p]);
+  if (!best) walk(0, []);
+  if (!best) return null;
+  const name = { shippo: 'Shippo label', chitchats: 'Chit Chats label', canadapost: 'Canada Post label' }[source];
+  const many = best.picks.length > 1;
+  const what = many ? `${best.picks.length} ${name}s billed together` : `the ${name} already in your ledger`;
+  const why = best.fit.fee ? `${what}, plus the card's foreign-transaction fee` : what;
+  return { rows: best.picks.map(p => p.e), why: why.charAt(0).toUpperCase() + why.slice(1), source };
+}
