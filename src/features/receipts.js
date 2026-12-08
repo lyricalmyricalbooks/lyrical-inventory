@@ -310,25 +310,32 @@ function receiptFinderDependencies() {
     // "Find the receipt" on a bank charge: open the Gmail finder (Email Receipt Import) with
     // the shop and the days around the charge filled in, and search. A receipt
     // filed from there replaces the bank's row (bank-check.js).
-    findBankReceipt: async ({ query, from, to }) => {
-      if (typeof window.switchReceiptsSubTab === 'function') window.switchReceiptsSubTab('email-import');
-      switchEmailImportTab('gmail');
-      const panel = $('email-panel-gmail');
-      let input = null;
-      for (let tries = 0; tries < 30 && !(input = panel?.querySelector('#finder-query')); tries++) await new Promise(resolve => setTimeout(resolve, 100));
-      if (!input) return false;
-      const set = (el, value) => { if (el) { el.value = value; el.dispatchEvent(new Event('input', { bubbles: true })); } };
-      set(input, query || '');
-      set(panel.querySelector('#finder-from'), from || '');
-      set(panel.querySelector('#finder-to'), to || '');
-      const more = panel.querySelector('[data-more-filters]');
-      if (more) more.open = true;
-      const scan = panel.querySelector('[data-action="scan"]');
-      if (!scan || scan.disabled) return false;
-      scan.click();
-      return true;
-    },
+    findBankReceipt: openGmailFinder,
   };
+}
+
+/**
+ * Open the Gmail finder (Receipts › Email Receipt Import) with a search filled
+ * in and run it: the shop's name and the days around the cost. Used by "Find
+ * the receipt" on bank charges and on Checks cards. False when it couldn't open.
+ */
+async function openGmailFinder({ query, from, to } = {}) {
+  if (typeof window.switchReceiptsSubTab === 'function') window.switchReceiptsSubTab('email-import');
+  switchEmailImportTab('gmail');
+  const panel = $('email-panel-gmail');
+  let input = null;
+  for (let tries = 0; tries < 30 && !(input = panel?.querySelector('#finder-query')); tries++) await new Promise(resolve => setTimeout(resolve, 100));
+  if (!input) return false;
+  const set = (el, value) => { if (el) { el.value = value; el.dispatchEvent(new Event('input', { bubbles: true })); } };
+  set(input, query || '');
+  set(panel.querySelector('#finder-from'), from || '');
+  set(panel.querySelector('#finder-to'), to || '');
+  const more = panel.querySelector('[data-more-filters]');
+  if (more) more.open = true;
+  const scan = panel.querySelector('[data-action="scan"]');
+  if (!scan || scan.disabled) return false;
+  scan.click();
+  return true;
 }
 
 async function _attachShippoEmailToMatchedExpenses(matchedExpenses, receiptFiles, { invoiceId = '', msgId = '' } = {}) {
@@ -8966,6 +8973,7 @@ function readWithAppAi(parts, opts = {}) {
 }
 
 export {
+  openGmailFinder,
   readWithAppAi,
   applyBatchScanFix,
   clearReceiptScanReview,
