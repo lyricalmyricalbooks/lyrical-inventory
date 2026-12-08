@@ -88,3 +88,18 @@
   .lc-row-desc { grid-row: span 2; }
   .lc-row-open { grid-column: 2; justify-self: end; }
 }
+
+/* After a fix: what changed, with a way back. */
+.lc-undo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border: var(--stroke-hair) solid var(--border-subtle);
+  border-radius: var(--r2);
+  background: var(--surface-inset);
+  color: var(--content-primary);
+  font-size: var(--text-xs);
+}
+.lc-undo > span { min-width: 0; overflow-wrap: anywhere; }

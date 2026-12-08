@@ -247,11 +247,37 @@ function renderReview({ review, confirm }) {
   const suggested = rest.filter(item => item.suggest).length;
   if (!review.length && !confirm.length) return emptyPile('All caught up', 'Every charge in these dates has an answer. New charges show up here.');
   const series = repeatSeries(data.lines);
-  return `${suggested ? `<div class="bank-ready"><p><strong>${suggested} suggested answer${suggested === 1 ? '' : 's'}</strong> from your rules and past filing.</p>
-      <button type="button" class="btn sm gold" data-bank-accept-all>Accept ${suggested === 1 ? 'it' : `all ${suggested}`}</button></div>` : ''}
+  return `${suggested ? suggestionsBox(rest.filter(item => item.suggest)) : ''}
     ${bills.length ? section('Is this your monthly bill?', 'Your subscription already counts this cost, so the charge is kept as its proof, not filed twice.', bills.map(billRow)) : ''}
     ${confirm.length ? section('Is this the receipt?', 'Same shop and day, different amount.', confirm.map(m => matchRow(m, true))) : ''}
     ${rest.length ? section('Needs an answer', 'Business charges go into your expense ledger.', groupReview(rest).map(group => (group.items.length > 1 ? groupRow(group, series) : reviewRow(group.items[0], series)))) : ''}`;
+}
+
+/** What a suggestion would file the charge as, in words: "Business · Software". */
+function suggestionWords(suggest) {
+  if (suggest.by === 'sorting') return `Business · ${suggest.category}`;
+  return ANSWER_WORD[suggest.as] || suggest.as;
+}
+
+/**
+ * The suggested answers, each shown before anything is filed: the charge, what
+ * it would be filed as and why, with Accept on each and Accept all for the lot.
+ */
+function suggestionsBox(items) {
+  const n = items.length;
+  const rows = items.map(({ line, suggest }) => `<li class="bank-suggest-row">
+      ${lineText(line)}
+      <span class="bank-suggest-as"><span class="chip-status gold sm">→ ${esc(suggestionWords(suggest))}</span>
+        <span class="bank-meta">${esc(suggest.by === 'rule' ? `Your rule for “${suggest.rule?.match || line.description}”` : 'Your Sorting rules')}</span></span>
+      <button type="button" class="btn sm" data-bank-answer="${esc(suggest.as)}" data-line="${esc(line.id)}">Accept</button>
+    </li>`).join('');
+  return `<details class="bank-ready bank-suggest" ${n <= 6 ? 'open' : ''}>
+      <summary><span><strong>${n} suggested answer${n === 1 ? '' : 's'}</strong> from your rules and past filing. Check ${n === 1 ? 'it' : 'them'} before you accept.</span>
+        <span class="bank-suggest-more">${n === 1 ? 'Show it' : `Show all ${n}`}</span></summary>
+      <ul class="bank-suggest-rows">${rows}</ul>
+      <p class="bank-suggest-foot"><span class="finder-note">To answer one differently, use its buttons in the list below.</span>
+        <button type="button" class="btn sm gold" data-bank-accept-all>Accept ${n === 1 ? 'it' : `all ${n}`}</button></p>
+    </details>`;
 }
 
 function renderDone({ done, unmatched }) {
@@ -806,7 +832,7 @@ async function onClick(event) {
   if (ds.bankBack) { moveBack(ds.bankBack); await commit(); return; }
   if ('bankAcceptAll' in ds) {
     const now = Date.now();
-    const items = sorted().review.filter(item => item.suggest);
+    const items = sorted().review.filter(item => item.suggest && !item.bill);
     for (const item of items) data.answers[item.line.id] = { as: item.suggest.as, at: now };
     message = `${items.length} charge${items.length === 1 ? '' : 's'} filed as suggested. Use Move back on any that are wrong.`; offer = null;
     await commit(); return;
