@@ -990,6 +990,13 @@ function moveBack(id) {
   if (!line) return;
   const now = Date.now();
   offer = null;
+  // Marked refunded by mistake: undo the refund and leave the charge filed as before.
+  const refundId = data.refunds[id]?.by;
+  if (refundId) {
+    data.refunds[id] = { no: refundId, at: now };
+    message = `${line.description || 'The charge'} is no longer marked refunded and is back in your expenses.`;
+    return;
+  }
   // A charge set aside as a copy of another: you say it is a charge of its own.
   if (bankCopies(data.lines, { answers: data.answers, links: data.links }).has(id)) {
     data.answers[id] = { as: 'review', at: now, notCopy: true };

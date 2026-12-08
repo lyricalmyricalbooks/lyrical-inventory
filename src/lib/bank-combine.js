@@ -120,8 +120,8 @@ export function refundPairs(lines, claimable, refunds = {}) {
   const all = (lines || []).filter(Boolean);
   const answered = new Set();
   for (const [chargeId, entry] of Object.entries(refunds || {})) {
-    if (entry?.by) answered.add(String(entry.by));
-    answered.add(chargeId);
+    // Only a confirmed pairing settles the charge: a "no" turns down that one refund.
+    if (entry?.by) { answered.add(String(entry.by)); answered.add(chargeId); }
   }
   const turnedDown = new Set(Object.values(refunds || {}).filter(e => e?.no).map(e => `${e.no}`));
   const out = [];

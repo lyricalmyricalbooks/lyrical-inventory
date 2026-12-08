@@ -47,6 +47,11 @@ describe('refundPairs', () => {
     expect(refundPairs(lines, new Set(['c']), { c: { by: 'r', at: 1 } })).toEqual([]);
     expect(refundPairs(lines, new Set(['c']), { c: { no: 'r', at: 1 } })).toEqual([]);
   });
+
+  it('still offers a later refund for a charge after one was turned down', () => {
+    const later = [...lines, line('r2', 'STAPLES 123', -45.2, '2026-11-20')];
+    expect(refundPairs(later, new Set(['c']), { c: { no: 'r', at: 1 } })).toEqual([{ refund: later[3], charge: later[0] }]);
+  });
 });
 
 describe('sortCharges with combined, part and refund answers', () => {
