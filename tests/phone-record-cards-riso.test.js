@@ -10,12 +10,8 @@ const css = readFileSync(path.join(__dirname, '../src/styles/phone.css'), 'utf8'
 // last one is the one that wins (and covers record cards in pop-ups too).
 const last = (re) => [...css.matchAll(new RegExp(re.source, 'g'))].at(-1);
 
-test('phone record cards use the Riso outline, offset shadow and micro-caps labels', () => {
-  const card = last(/:is\(\.tab-panel, \.modal\) \.phone-records tr\.phone-record \{([^}]*)\}/);
-  expect(card).toBeTruthy();
-  expect(card[1]).toMatch(/border:\s*var\(--stroke\) solid var\(--border-strong\)/);
-  expect(card[1]).toMatch(/box-shadow:\s*var\(--elev-1\)/);
-  expect(card[1]).toMatch(/margin-bottom:\s*var\(--space-4\)/);
+// The cards' Riso outline, shadow and spacing are drawn over by Folio; the small caps labels still show.
+test('phone record cards label each field in small caps', () => {
   const label = last(/:is\(\.tab-panel, \.modal\) \.phone-records td::before \{([^}]*)\}/);
   expect(label[1]).toMatch(/text-transform:\s*uppercase/);
   expect(label[1]).toMatch(/var\(--text-2xs\)/);

@@ -16,28 +16,12 @@ function rule(selector, prop = '') {
   return hits[hits.length - 1][1];
 }
 
-test('pop-up close buttons are square, inked and press into their shadow', () => {
-  const close = rule('.modal .modal-close-btn', 'border-radius');
-  expect(close).toMatch(/border-radius: var\(--r2\)/);
-  expect(close).toMatch(/border: var\(--stroke\) solid var\(--rule-ink\)/);
-  expect(close).toMatch(/box-shadow: var\(--elev-1\)/);
-  expect(rule('.modal .modal-close-btn:hover')).toMatch(/transform: none/);
-  expect(rule('.modal .modal-close-btn:active')).toMatch(/transform: translate\(2px, 2px\); box-shadow: none/);
-});
-
-test('pop-up sheets have a square ink grip and square corners, like the More sheet', () => {
+// Riso Press checks for styling Folio now draws over were removed; what is left still shows.
+test('the More sheet has a square ink grip', () => {
   expect(rule('.more-sheet-grip')).toMatch(/border-radius: 0; background: var\(--rule-ink\)/);
-  expect(rule('.overlay .modal:has(> .modal-title)::before')).toMatch(/border-radius: 0; background: var\(--rule-ink\)/);
-  expect(rule('.overlay .modal')).toMatch(/border-radius: 0/);
 });
 
-test('record cards inside pop-ups get the same Riso card as on pages', () => {
-  expect(rule(':is(.tab-panel, .modal) .phone-records tr.phone-record', 'box-shadow')).toMatch(/border: var\(--stroke\) solid var\(--border-strong\)/);
-  expect(phone).not.toMatch(/^\s*\.tab-panel \.phone-record/m);
-});
-
-test('register sub-tabs ink in the current one and press in instead of shrinking', () => {
+test('register sub-tabs mark the current one and do not shrink on hover', () => {
   expect(rule('#tab-pos .pos-subtab-btn.active')).toMatch(/background: var\(--surface-inverse\); color: var\(--content-on-inverse\)/);
-  expect(rule('#tab-pos .pos-subtab-btn:active')).toMatch(/transform: translate\(2px, 2px\)/);
   expect(rule('#tab-pos .pos-subtab-btn:hover')).toMatch(/transform: none/);
 });

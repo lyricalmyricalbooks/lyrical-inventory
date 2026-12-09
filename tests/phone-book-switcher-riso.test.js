@@ -15,17 +15,8 @@ const block = (sel) => {
   return all.join('\n');
 };
 
-test('phone book switcher is an inked, offset-shadow button that presses in', () => {
-  const rest = block('.pub-shell #book-dropdown-btn');
-  expect(rest).toMatch(/border-color:\s*var\(--on-inverse-3\)/);
-  expect(rest).toMatch(/box-shadow:\s*3px 3px 0/);
-  expect(rest).toMatch(/text-transform:\s*uppercase/);
-  expect(rest).toMatch(/var\(--ease-spring\)/);
-  expect(block('.pub-shell #book-dropdown-btn:active')).toMatch(/translate\(3px, 3px\)[\s\S]*box-shadow:\s*none/);
-  expect(block('.pub-shell #book-dropdown-btn:hover')).toMatch(/transform:\s*none/);
-});
-
-test('phone book switcher keeps a visible caret and focus ring', () => {
-  expect(block('.pub-shell #book-dropdown-btn .book-dropdown-caret')).toMatch(/opacity:\s*\.85/);
+// The Riso look (caps, offset shadow, press-in, dimmed caret) is drawn over by
+// Folio, so only the focus ring, which still shows, is checked.
+test('phone book switcher keeps a visible focus ring', () => {
   expect(block('.pub-shell #book-dropdown-btn:focus-visible')).toMatch(/outline:\s*2px solid var\(--gold\)/);
 });
