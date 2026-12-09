@@ -459,7 +459,7 @@ describe('the invoice PDF attached to a reminder', () => {
     // invoice view to borrow a live QR canvas from the way the download
     // button's invoicePaperBodyWithQR does.
     const headless = extractDecl('invoicePaperBodyWithHeadlessQR', mainJs);
-    expect(headless).toContain('new QRCode(qrHolder');
+    expect(headless).toContain('renderQrCode(qrHolder');
     expect(headless).not.toContain('#invoice-print-area');
   });
 

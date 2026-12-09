@@ -49,6 +49,7 @@ import {
   stPresetMissingBooks,
   stPresetSummary,
 } from '../lib/sales-tracker-presets.js';
+import { qrToSvg } from '../lib/qrcode.js';
 
 // ── PRINTABLE SALES TRACKER ──
 let salesTrackerCustomBooks = [];
@@ -1408,7 +1409,7 @@ async function printPaymentQRCodes(opts = {}) {
     return `
       <div class="card">
         <div class="card-num">${String(i + 1).padStart(2, '0')}</div>
-        <div class="qr-frame"><div id="qr-${i}" data-url="${escapeHtml(book.url)}"></div></div>
+        <div class="qr-frame"><div id="qr-${i}" data-url="${escapeHtml(book.url)}">${qrToSvg(book.url, { size: qrRenderSize, colorDark: '#1c1814', colorLight: '#ffffff', correctLevel: 'M' })}</div></div>
         <div class="card-title">${escapeHtml(book.title)}</div>
         ${authorLine}
         ${pricesTable}
@@ -1422,7 +1423,6 @@ async function printPaymentQRCodes(opts = {}) {
 <head>
 <meta charset="UTF-8">
 <title>Lyricalmyrical Books — Payment QR Codes</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"><\/script>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -1555,15 +1555,6 @@ async function printPaymentQRCodes(opts = {}) {
 
 <script>
 document.getElementById('date-line').textContent = new Date().toLocaleDateString('en-GB', { year: 'numeric', month: 'long', day: 'numeric' });
-function renderQRs() {
-  if (typeof QRCode === 'undefined') { setTimeout(renderQRs, 120); return; }
-  document.querySelectorAll('[id^="qr-"]').forEach(function(el) {
-    const url = el.getAttribute('data-url');
-    if (!url) return;
-    new QRCode(el, { text: url, width: ${qrRenderSize}, height: ${qrRenderSize}, colorDark: "#1c1814", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.M });
-  });
-}
-renderQRs();
 <\/script>
 </body>
 </html>`;

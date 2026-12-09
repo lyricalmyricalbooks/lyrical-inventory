@@ -14,7 +14,6 @@ export default [
         ...globals.node,
         // Libraries loaded from <script> tags in index.html.
         XLSX: 'readonly',
-        QRCode: 'readonly',
         // Firebase compat-mode globals injected by /__/firebase scripts.
         firebase: 'readonly',
         Stripe: 'readonly',

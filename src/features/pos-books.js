@@ -31,6 +31,7 @@ import { posCart, renderPOS } from './pos.js';
 import { closeM, confirmDialog, openM } from '../lib/modal.js';
 import { setSelectCurrency } from '../lib/money.js';
 import { hexToRgba } from '../lib/color.js';
+import { renderQrCode } from '../lib/qrcode.js';
 
 // The register-only book the dialog is editing, or null when adding one.
 let editingPosBookId = null;
@@ -82,12 +83,8 @@ function renderPosBookModalQR() {
     if (note) note.textContent = '';
     return;
   }
-  if (typeof QRCode !== 'undefined') {
-    new QRCode(wrap, { text: url, width: 180, height: 180, colorDark: '#000', colorLight: '#fff', correctLevel: QRCode.CorrectLevel.H });
-    if (note) note.textContent = 'Customers scan this to pay via Stripe.';
-  } else {
-    wrap.innerHTML = '<div style="color:var(--text3);font-size:var(--text-xs);">QR library not ready.</div>';
-  }
+  renderQrCode(wrap, { text: url, width: 180, height: 180, colorDark: '#000', colorLight: '#fff', correctLevel: 'H' });
+  if (note) note.textContent = 'Customers scan this to pay via Stripe.';
 }
 
 async function generatePosBookStripeLink() {

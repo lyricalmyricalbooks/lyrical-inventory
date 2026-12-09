@@ -52,6 +52,7 @@ import { storageSet, storageRead } from '../lib/safe-storage.js';
 import { bareIsbn } from '../lib/app-search.js';
 import { bookForCode, cameraScanSupported, openCameraScanner } from '../lib/barcode-scan.js';
 import { registerActions } from '../lib/actions.js';
+import { renderQrCode } from '../lib/qrcode.js';
 
 // ── EVENT POS ──
 let posCart = {};
@@ -1059,10 +1060,10 @@ function _showPosQR(url, amountLabel, sub) {
   $('pos-qr-link').value = url || '';
   const wrap = $('pos-qr-canvas');
   wrap.innerHTML = '';
-  if (url && typeof QRCode !== 'undefined') {
-    new QRCode(wrap, { text: url, width: 220, height: 220, colorDark: '#000', colorLight: '#fff', correctLevel: QRCode.CorrectLevel.H });
+  if (url) {
+    renderQrCode(wrap, { text: url, width: 220, height: 220, colorDark: '#000', colorLight: '#fff', correctLevel: 'H' });
   } else {
-    wrap.innerHTML = '<div style="color:var(--text3);font-size:var(--text-sm);">QR library not ready.</div>';
+    wrap.innerHTML = '<div style="color:var(--text3);font-size:var(--text-sm);">No payment link available.</div>';
   }
   openM('pos-qr');
 }
