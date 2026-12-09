@@ -77,7 +77,8 @@ Commands (`help` prints them):
 | `errors`, `wait <ms>`, `reload`, `quit` | |
 
 Env: `SIZE=desktop`, `THEME=dark`, `DPR=2` (for screenshots a person will see),
-`PORT`. Exit code is 1 if any command failed in argv/stdin mode.
+`BIG=1` (a busy shop's volume: Harbour Lights then has ~2,500 History rows; use it to
+check long lists and speed), `PORT`. Exit code is 1 if any command failed in argv/stdin mode.
 
 Interactive, under tmux:
 
@@ -107,7 +108,8 @@ has no command for it; copy from there.
 ## Other ready-made harnesses
 
 ```bash
-npm run e2e        # fair day, website order, offline sale (scripts/e2e/, shared setup in rig.mjs); CI runs it
+npm run e2e        # fair day, website order, offline sale, a long day left open (scripts/e2e/, shared setup in rig.mjs); CI runs it
+npm run perf       # speed harness (scripts/perf/measure.mjs)
 npm run shots -- --only=history --widths=375 --themes=light --modals=none   # every screenful + layout report in shots/
 ```
 
@@ -123,7 +125,7 @@ node --input-type=module -e "import { lineTotal, sumMoney } from './src/lib/cent
 
 ```bash
 npx vitest run tests/bank-sort.test.js   # one file, under a second
-npm test                                  # all ~570 files
+npm test                                  # all ~600 files
 npm run lint && npm run typecheck
 ```
 
