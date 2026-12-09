@@ -47,6 +47,7 @@ import { bookSizeMessage, bookSizeReport } from './lib/book-size.js';
 import { keepPreviewEdits } from './lib/tax-center-preview.js';
 import { classifyImportRows, importBatches, importDateIssues, newImportId, parseImportDate } from './lib/import-batch.js';
 import { ensureXlsx, loadExternalScript } from './lib/external-scripts.js';
+import { renderQrCode } from './lib/qrcode.js';
 import { buildActivityFeed } from './lib/activity-feed.js';
 import { buildAttentionSignals, SIGNAL_GROUPS, GROUP_LABELS, GROUP_ICONS, isUrgent } from './lib/attention-signals.js';
 import { stripeChargeOfRow, findSaleForCharge, saleTrail } from './lib/money-trail.js';
@@ -2886,14 +2887,14 @@ function drawPaymentQR(url) {
   const canvasContainer = $('payment-qr-canvas');
   if (!canvasContainer) return;
   canvasContainer.innerHTML = '';
-  if (typeof QRCode !== 'undefined') {
-    new QRCode(canvasContainer, {
+  if (url) {
+    renderQrCode(canvasContainer, {
       text: url,
       width: 230,
       height: 230,
-      colorDark: "#000000",
-      colorLight: "#ffffff",
-      correctLevel: QRCode.CorrectLevel.H
+      colorDark: '#000000',
+      colorLight: '#ffffff',
+      correctLevel: 'H',
     });
   }
 }
@@ -3077,10 +3078,10 @@ function renderAllQRCodes() {
     qrWrap.appendChild(qrEl);
     card.appendChild(qrWrap);
 
-    if (typeof QRCode !== 'undefined') {
-      new QRCode(qrEl, { text: url, width: 168, height: 168, colorDark: '#000', colorLight: '#fff', correctLevel: QRCode.CorrectLevel.H });
-    } else {
-      qrEl.innerHTML = '<div class="qr-frame-message">QR library not ready</div>';
+    try {
+      renderQrCode(qrEl, { text: url, width: 168, height: 168, colorDark: '#000', colorLight: '#fff', correctLevel: 'H' });
+    } catch (e) {
+      qrEl.innerHTML = '<div class="qr-frame-message">Could not encode QR</div>';
     }
 
     // Actions column — url line above, buttons below. Download leads (gold),
@@ -3149,14 +3150,14 @@ function renderAuthorQRPage() {
   if (!canvas) return;
   canvas.innerHTML = '';
 
-  if (url && typeof QRCode !== 'undefined') {
-    new QRCode(canvas, {
+  if (url) {
+    renderQrCode(canvas, {
       text: url,
       width: 240,
       height: 240,
       colorDark: '#000000',
       colorLight: '#ffffff',
-      correctLevel: QRCode.CorrectLevel.H
+      correctLevel: 'H',
     });
     if (statusEl) statusEl.textContent = url;
     const dlBtn = $('myqr-dl-btn');
@@ -3164,9 +3165,7 @@ function renderAuthorQRPage() {
     if (dlBtn) dlBtn.disabled = false;
     if (cpBtn) cpBtn.disabled = false;
   } else {
-    if (statusEl) statusEl.innerHTML = url
-      ? 'QR library not loaded. Please refresh the page.'
-      : 'No payment link has been set for this book yet.<br>Ask your publisher to add the Stripe link.';
+    if (statusEl) statusEl.innerHTML = 'No payment link has been set for this book yet.<br>Ask your publisher to add the Stripe link.';
     const dlBtn = $('myqr-dl-btn');
     const cpBtn = $('myqr-copy-btn');
     if (dlBtn) dlBtn.disabled = true;

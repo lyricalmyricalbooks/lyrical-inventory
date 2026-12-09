@@ -38,6 +38,7 @@ import {
 import { BOOKS, BOOK_LIST, states, activeBook, getState, getBook } from '../core/store.js';
 import { localDay, localDayPlus } from '../lib/calendar-day.js';
 import { consignmentSyncPayload, stampLedgerInvoiceLink } from '../lib/consignment.js';
+import { renderQrCode } from '../lib/qrcode.js';
 import { downloadText } from '../lib/download.js';
 import { registerActions, registeredActions } from '../lib/actions.js';
 import { loadExternalScript } from '../lib/external-scripts.js';
@@ -1480,13 +1481,12 @@ function viewInvoice(id) {
     remindBtn.textContent = chased ? '⏰ Remind again' : '⏰ Remind now';
   }
   openM('invoice-view');
-  // Render QR if QRCode library is available
+  // Render QR
   setTimeout(() => {
     const qrEl = document.querySelector('#invoice-print-area .inv-qr');
     const url = invoiceShownPayLink(inv);
-    if (qrEl && url && typeof QRCode !== 'undefined') {
-      qrEl.innerHTML = '';
-      new QRCode(qrEl, { text: url, width: 104, height: 104, colorDark: '#0e0c0a', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M });
+    if (qrEl && url) {
+      renderQrCode(qrEl, { text: url, width: 104, height: 104, colorDark: '#0e0c0a', colorLight: '#ffffff', correctLevel: 'M' });
     }
   }, 30);
 }
@@ -2049,14 +2049,13 @@ function invoicePaperBodyWithQR(inv) {
 function invoicePaperBodyWithHeadlessQR(inv) {
   let bodyInner = renderInvoicePaperHTML(inv);
   const payUrl = invoiceShownPayLink(inv);
-  if (!payUrl || typeof QRCode === 'undefined') return bodyInner;
+  if (!payUrl) return bodyInner;
   let qrHolder;
   try {
     qrHolder = document.createElement('div');
     qrHolder.style.cssText = 'position:fixed;left:-9999px;top:0;';
     document.body.appendChild(qrHolder);
-    new QRCode(qrHolder, { text: payUrl, width: 104, height: 104, colorDark: '#0e0c0a', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M });
-    const canvas = qrHolder.querySelector('canvas');
+    const canvas = renderQrCode(qrHolder, { text: payUrl, width: 104, height: 104, colorDark: '#0e0c0a', colorLight: '#ffffff', correctLevel: 'M' });
     if (canvas) {
       bodyInner = bodyInner.replace(
         '<div class="inv-qr"></div>',
