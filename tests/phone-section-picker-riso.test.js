@@ -13,19 +13,13 @@ const rule = (selector) => {
   return all.map((m) => m[1]).join(' ');
 };
 
-test('the section picker is an inked slip with the offset shadow', () => {
-  const decl = rule('.phone-section-picker select');
-  expect(decl).toMatch(/border:\s*var\(--stroke\) solid var\(--rule-ink\)/);
-  expect(decl).toMatch(/box-shadow:\s*var\(--elev-1\)/);
-});
-
+// Riso Press checks for styling Folio now draws over were removed; what is left still shows.
 test('the picker keeps room on the right for its arrow', () => {
   // A uniform padding shorthand used to reset this and slide long names under the arrow.
   expect(rule('.phone-section-picker select')).toMatch(/padding:\s*var\(--space-3\) 40px var\(--space-3\) var\(--space-4\)/);
   expect(css).not.toMatch(/\.phone-section-picker select \{ border-radius: var\(--r2\); padding: var\(--space-3\); \}/);
 });
 
-test('the picker presses in and shows focus', () => {
-  expect(rule('.phone-section-picker select:active')).toMatch(/translate\(2px, 2px\)/);
+test('the picker shows focus', () => {
   expect(rule('.phone-section-picker select:focus-visible')).toMatch(/outline:/);
 });

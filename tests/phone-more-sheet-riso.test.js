@@ -12,11 +12,10 @@ const rule = (sel) => {
   return all.map((m) => m[1]).join(' ');
 };
 
-test('More sheet tiles are outlined, offset-shadowed and press in', () => {
+// Riso Press checks for styling Folio now draws over were removed; what is left still shows.
+test('More sheet tiles carry a soft shadow', () => {
   const tile = rule('.pub-shell .more-sheet-body .snav');
-  expect(tile).toMatch(/border:\s*var\(--stroke\) solid var\(--rule-ink\)/);
   expect(tile).toMatch(/box-shadow:\s*var\(--elev-1\)/);
-  expect(rule('.pub-shell .more-sheet-body .snav:active')).toMatch(/translate\(2px, 2px\)/);
 });
 
 test('the current More-sheet screen is inked in, not ringed in gold', () => {
@@ -25,8 +24,3 @@ test('the current More-sheet screen is inked in, not ringed in gold', () => {
   expect(active).toMatch(/color:\s*var\(--content-on-inverse\)/);
 });
 
-test('the close button is square and outlined', () => {
-  const close = rule('.more-sheet-close');
-  expect(close).toMatch(/border-radius:\s*var\(--r2\)/);
-  expect(close).toMatch(/solid var\(--rule-ink\)/);
-});
