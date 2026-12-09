@@ -3,14 +3,9 @@
    Cards reuse the .ded-gap layout of the Missing Costs list below them, so
    the two read as one page; this file only adds what is new. */
 
-/* The second block (Missing Costs) sits under a rule, like the third. */
-.lc-next-head {
-  margin-top: var(--space-6);
-  padding-top: var(--space-4);
-  border-top: var(--stroke-hair) solid var(--border-subtle);
-}
 
-.lc-filters { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.lc-filters { display: flex; gap: var(--space-2); flex-wrap: wrap; margin-block: var(--space-4) 0; }
+@media (max-width: 560px) { .lc-filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .lc-filter { flex: none; } }
 .lc-filter {
   min-height: 40px;
   padding: 0 var(--space-3);
@@ -28,38 +23,88 @@
 .lc-filter:focus-visible { outline: 2px solid var(--gold-text); outline-offset: 2px; }
 .lc-count { margin-left: 2px; font-family: var(--font-mono); font-variant-numeric: tabular-nums; opacity: 0.75; }
 
-.lc-level {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  align-self: flex-start;
-  padding: 2px 10px 2px 8px;
-  border: var(--stroke-hair) solid transparent;
-  border-radius: var(--r-pill);
-  font-size: var(--text-3xs);
-  font-weight: 600;
-  line-height: 1.6;
+/* ── Summary: how many, and how sure, before any card ── */
+.lc-summary {
+  display: grid; gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border: var(--stroke-hair) solid var(--border-subtle); border-radius: var(--r3);
+  background: var(--surface-card); box-shadow: var(--elev-1);
 }
-.lc-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
-/* Three calm steps of "how sure": filled amber, filled grey, hollow grey. */
-.lc-level.is-high { background: var(--amber-bg); color: var(--amber); }
-.lc-level.is-high .lc-dot { background: var(--amber); }
-.lc-level.is-check { background: var(--surface-inset); color: var(--content-secondary); }
-.lc-level.is-check .lc-dot { background: var(--content-muted); }
-.lc-level.is-note { border-color: var(--border-subtle); color: var(--content-muted); }
-.lc-level.is-note .lc-dot { border: 1.5px solid var(--content-muted); }
+.lc-summary-title { margin: 0; font-size: var(--text-xl); font-weight: 700; letter-spacing: var(--tracking-tight); color: var(--content-primary); }
+.lc-summary-text { margin: 0; font-size: var(--text-md); line-height: 1.45; color: var(--content-secondary); max-width: 60ch; }
+.lc-meter { display: flex; gap: 2px; height: 8px; border-radius: var(--r-pill); overflow: hidden; background: var(--surface-sunken); }
+.lc-meter i { display: block; height: 100%; }
+.lc-meter-high { background: var(--amber); }
+.lc-meter-check { background: var(--cream4); }
+.lc-meter-note { background: var(--cream3); }
+.lc-legend { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); font-size: var(--text-base); color: var(--content-secondary); }
+.lc-legend span::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-inline-end: 6px; border-radius: 50%; }
+.lc-legend-high::before { background: var(--amber); }
+.lc-legend-check::before { background: var(--cream4); }
+.lc-legend-note::before { border: 1.5px solid var(--content-muted); }
 
-/* Why it was flagged: the evidence in a few words each, read at a glance. */
-.lc-why { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); margin: 0; padding: 0; list-style: none; }
-.lc-why li {
-  padding: 2px var(--space-2);
-  border-radius: var(--r2);
-  background: var(--surface-inset);
-  color: var(--content-secondary);
-  font-size: var(--text-3xs);
-  line-height: 1.6;
+/* ── Groups, so one colour is not repeated on every card ── */
+.lc-group { margin-top: var(--space-5); display: grid; gap: var(--space-2); }
+.lc-group-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
+.lc-group-head h4 { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: var(--text-md); font-weight: 650; color: var(--content-primary); }
+.lc-group-head small { font-size: var(--text-base); color: var(--content-muted); }
+.lc-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.lc-dot-high { background: var(--amber); }
+.lc-dot-check { background: var(--cream4); }
+.lc-dot-note { border: 1.5px solid var(--content-muted); }
+
+/* ── A full card: a rail for how sure, title and amount, one reason line, one main button ── */
+.lc-card {
+  position: relative; gap: var(--space-2); padding: var(--space-4) var(--space-4) var(--space-3) calc(var(--space-4) + 3px);
+  overflow: hidden; border-radius: var(--r3);
 }
-.lc-why li::before { content: '✓ '; color: var(--content-muted); }
+.lc-card::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 0; width: 3px; background: var(--cream4); }
+.lc-card[data-level="high"]::before { background: var(--amber); }
+.lc-card[data-level="note"]::before { background: var(--cream3); }
+.lc-card .ded-gap-title { margin: 0; font-size: var(--text-md); font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
+.lc-card .ded-amount { color: var(--content-primary); font-family: var(--font-mono); font-size: var(--text-md); }
+.lc-card .ded-gap-detail { font-size: var(--text-base); }
+.lc-card .ded-gap-prompt { font-size: var(--text-base); }
+.lc-why { margin: 0; font-size: var(--text-base); font-weight: 600; color: var(--content-primary); line-height: 1.45; }
+.lc-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-2); }
+.lc-actions > .btn { min-height: 44px; }
+.lc-actions-quiet { display: flex; gap: var(--space-1); margin-inline-start: auto; }
+.lc-quiet-btn {
+  min-height: 44px; padding: 0 var(--space-3); border: 0; border-radius: var(--r2); background: none;
+  font: inherit; font-size: var(--text-base); font-weight: 600; color: var(--content-secondary); cursor: pointer;
+}
+.lc-quiet-btn:hover { background: var(--surface-sunken); color: var(--content-primary); }
+.lc-quiet-btn:focus-visible { outline: 2px solid var(--gold-text); outline-offset: 2px; }
+
+/* ── A less urgent check as one line; tap for the full card ── */
+.lc-line {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto 20px; gap: 2px var(--space-3); align-items: center;
+  width: 100%; min-height: 56px; padding: var(--space-3) var(--space-3) var(--space-3) calc(var(--space-4) + 3px); text-align: start;
+  border: var(--stroke-hair) solid var(--border-subtle); border-radius: var(--r3); background: var(--surface-card);
+  font: inherit; color: var(--content-primary); cursor: pointer; overflow: hidden; box-shadow: var(--elev-1);
+}
+.lc-line::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 0; width: 3px; background: var(--cream4); }
+.lc-line[data-level="note"]::before { background: var(--cream3); }
+.lc-line:hover { background: var(--surface-sunken); }
+.lc-line:focus-visible { outline: 2px solid var(--gold-text); outline-offset: 2px; }
+.lc-line-title { font-size: var(--text-base); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-line-amt { font-family: var(--font-mono); font-size: var(--text-base); white-space: nowrap; }
+.lc-line-sub { grid-column: 1; font-size: var(--text-sm); color: var(--content-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-line-chev { grid-row: 1 / 3; grid-column: 3; color: var(--content-muted); }
+
+/* ── Missing costs and miscategorizations: collapsed until asked for ── */
+.lc-acc { margin-top: var(--space-3); border: var(--stroke-hair) solid var(--border-subtle); border-radius: var(--r3); background: var(--surface-card); box-shadow: var(--elev-1); }
+.lc-acc.lc-next-head { margin-top: var(--space-6); padding-top: 0; border-top: var(--stroke-hair) solid var(--border-subtle); }
+.lc-acc-sum { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 56px; padding: var(--space-3) var(--space-4); cursor: pointer; list-style: none; }
+.lc-acc-sum::-webkit-details-marker { display: none; }
+.lc-acc-sum:focus-visible { outline: 2px solid var(--gold-text); outline-offset: 2px; }
+.lc-acc-text { display: grid; gap: 2px; min-width: 0; }
+.lc-acc-text strong { font-size: var(--text-md); font-weight: 650; color: var(--content-primary); }
+.lc-acc-text span { font-size: var(--text-base); color: var(--content-secondary); }
+.lc-acc[open] > .lc-acc-sum { border-block-end: var(--stroke-hair) solid var(--border-subtle); }
+.lc-acc > :not(summary) { margin-inline: var(--space-4); }
+.lc-acc > .ded-list { margin-block: var(--space-3); }
+.lc-acc > .ded-foot { margin-block-end: var(--space-4); }
 
 /* "Just this one, or never for this shop?" in place of the card's buttons. */
 .lc-ask {
@@ -120,7 +165,8 @@
 /* A money link drawn as the card's main button. */
 .lc-link-btn { text-decoration: none; }
 
-.lc-more { align-self: center; }
+.lc-more { width: 100%; min-height: 44px; }
+@media (min-width: 900px) { .lc-group { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } .lc-group-head, .lc-more { grid-column: 1 / -1; } .lc-more { width: auto; justify-self: start; } }
 
 .tc-tab-count {
   display: inline-block;
@@ -165,3 +211,6 @@
 }
 .lc-undo > span { min-width: 0; overflow-wrap: anywhere; }
 .lc-row.lc-row-more { display: block; color: var(--content-muted); }
+
+/* The count lives in the summary card and the tab, so the heading badge is not repeated. */
+#tc-ledgerchecks-head .sec-head-badges { display: none; }

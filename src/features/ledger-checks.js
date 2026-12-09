@@ -36,10 +36,18 @@ const FILTERS = [
   { id: 'unusual', label: 'Unusual', kinds: ['unusual', 'newshop'] },
   { id: 'suggest', label: 'Categories', kinds: ['category', 'mixedcat'] },
 ];
-const PAGE = 8;
+/** How many of each group show before "Show more": the sure ones open, the rest as one-line rows. */
+const GROUP_PAGE = { high: 4, check: 6, note: 6 };
+const GROUPS = [
+  { level: 'high', label: 'Very likely mistakes' },
+  { level: 'check', label: 'Worth a look' },
+  { level: 'note', label: 'Just so you know', hint: 'usually fine' },
+];
 
 let _filter = 'all';
-let _shown = PAGE;
+let _shown = { ...GROUP_PAGE };
+/** Worth-a-look rows the owner opened into full cards. */
+const _open = new Set();
 /** The card whose "Not a mistake" is asking "just this one, or never for this shop?". */
 let _asking = '';
 let _quietOpen = false;
@@ -245,23 +253,11 @@ const KIND_WORDS = {
   newshop: 'first payments', mixedcat: 'mixed categories',
 };
 
-/** How sure the check is, as a word and a calm marker: the same three steps on every card. */
-const LEVELS = {
-  high: { cls: 'is-high', label: 'Very likely', hint: 'The records make a strong case' },
-  check: { cls: 'is-check', label: 'Worth a look', hint: 'Some signs point this way' },
-  note: { cls: 'is-note', label: 'Just so you know', hint: 'Unusual, but often fine' },
-};
-
-function levelHtml(f) {
-  const lv = LEVELS[f.level] || LEVELS.check;
-  return `<span class="lc-level ${lv.cls}" title="${escapeHtml(lv.hint)}"><span class="lc-dot" aria-hidden="true"></span>${lv.label}</span>`;
-}
-
-/** The evidence in a few words each, so the reason is seen before it is read. */
+/** The evidence as one calm sentence, so the reason reads before the buttons do. */
 function whyHtml(f) {
   const reasons = (f.reasons || []).filter(Boolean).slice(0, 4);
   if (!reasons.length) return '';
-  return `<ul class="lc-why" aria-label="Why this was flagged">${reasons.map(r => `<li>${escapeHtml(r)}</li>`).join('')}</ul>`;
+  return `<p class="lc-why" aria-label="Why this was flagged">${escapeHtml(reasons.map((r, i) => (i ? r : r.charAt(0).toUpperCase() + r.slice(1))).join(' · '))}</p>`;
 }
 
 /** "Just this one, or never for this shop?" in place of the buttons, after Not a mistake. */
@@ -278,31 +274,42 @@ function askHtml(f) {
     </div>`;
 }
 
-function cardHtml(f) {
+function cardHtml(f, { closable = false } = {}) {
   const id = escapeHtml(f.id);
   const asking = _asking === f.id && f.shop;
-  const dismiss = f.shop
-    ? `<button type="button" class="btn ghost sm sys-target" data-action="lc.ask" data-id="${id}">${escapeHtml(NOT_A_MISTAKE[f.kind] || 'Not a mistake')}</button>`
-    : `<button type="button" class="btn ghost sm sys-target" data-action="lc.dismiss" data-id="${id}">${escapeHtml(NOT_A_MISTAKE[f.kind] || 'Not a mistake')}</button>`;
+  const dismissAction = f.shop ? 'lc.ask' : 'lc.dismiss';
+  const dismiss = `<button type="button" class="lc-quiet-btn" data-action="${dismissAction}" data-id="${id}">${escapeHtml(NOT_A_MISTAKE[f.kind] || 'Not a mistake')}</button>`;
+  const primary = primaryAction(f);
   return `<article class="ded-gap card lc-card" data-lc-id="${id}" data-level="${escapeHtml(f.level)}">
       <div class="ded-gap-top">
-        <div class="ded-gap-head">
-          ${levelHtml(f)}
-          <strong class="ded-gap-title">${escapeHtml(f.title)}</strong>
-        </div>
+        <h5 class="ded-gap-title">${escapeHtml(f.title)}</h5>
         ${f.amount ? `<span class="ded-amount intel-fig">${fmtMoney(f.amount, f.currency)}</span>` : ''}
       </div>
       ${whyHtml(f)}
       <p class="ded-gap-detail">${escapeHtml(f.reasons?.length && f.lead ? f.lead : f.detail)}</p>
       ${rowsHtml(f)}
       <p class="ded-gap-prompt">${escapeHtml(f.prompt)}</p>
-      ${asking ? askHtml(f) : `<div class="ded-gap-actions">
-        ${primaryAction(f)}
-        ${secondaryAction(f)}
-        <button type="button" class="btn ghost sm sys-target" data-action="lc.snooze" data-id="${id}">Remind me later</button>
-        ${dismiss}
+      ${asking ? askHtml(f) : `<div class="lc-actions">
+        ${primary}${secondaryAction(f)}
+        <span class="lc-actions-quiet">
+          <button type="button" class="lc-quiet-btn" data-action="lc.snooze" data-id="${id}">Later</button>
+          ${dismiss}
+          ${closable ? `<button type="button" class="lc-quiet-btn" data-action="lc.open" data-id="${id}">Close</button>` : ''}
+        </span>
       </div>`}
     </article>`;
+}
+
+/** A less urgent check as one line: what, why in a few words, the amount. Tap to open the full card. */
+function rowCardHtml(f) {
+  const id = escapeHtml(f.id);
+  const sub = f.reasons?.length ? f.reasons.slice(0, 2).join(' · ') : (f.lead || f.detail || '');
+  return `<button type="button" class="lc-line" data-level="${escapeHtml(f.level)}" data-action="lc.open" data-id="${id}" aria-expanded="false">
+      <span class="lc-line-title">${escapeHtml(f.title)}</span>
+      ${f.amount ? `<span class="lc-line-amt intel-fig">${fmtMoney(f.amount, f.currency)}</span>` : '<span></span>'}
+      <span class="lc-line-sub">${escapeHtml(sub)}</span>
+      <svg class="lc-line-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+    </button>`;
 }
 
 function filterHtml(open) {
@@ -357,12 +364,39 @@ function renderLedgerChecks() {
     return;
   }
 
-  const shown = list.slice(0, _shown);
-  const more = list.length - shown.length;
-  host.innerHTML = undoBar + filterHtml(open)
-    + shown.map(cardHtml).join('')
-    + (more > 0 ? `<button type="button" class="btn ghost sys-target lc-more" data-action="lc.more">${more > PAGE ? `Show ${PAGE} more (${more} left)` : `Show ${more} more`}</button>` : '')
-    + hiddenNote;
+  host.innerHTML = undoBar + summaryHtml(open) + filterHtml(open) + GROUPS.map(g => groupHtml(g, list)).join('') + hiddenNote;
+}
+
+/** How many things, and how sure, before any card: the page's answer to "is something wrong?". */
+function summaryHtml(open) {
+  const n = lv => open.filter(f => f.level === lv).length;
+  const counts = { high: n('high'), check: n('check'), note: n('note') };
+  const seg = (lv) => (counts[lv] ? `<i class="lc-meter-${lv}" style="flex:${counts[lv]}"></i>` : '');
+  const legend = [['high', 'very likely'], ['check', 'worth a look'], ['note', 'just so you know']]
+    .filter(([lv]) => counts[lv]).map(([lv, word]) => `<span class="lc-legend-${lv}">${counts[lv]} ${word}</span>`).join('');
+  return `<section class="lc-summary" aria-label="Summary">
+      <h3 class="lc-summary-title">${open.length} ${open.length === 1 ? 'thing' : 'things'} to check</h3>
+      <p class="lc-summary-text">Your costs, sales and bank charges, read for slips. Nothing changes until you say so, and every fix has an Undo.</p>
+      <div class="lc-meter" aria-hidden="true">${seg('high')}${seg('check')}${seg('note')}</div>
+      <div class="lc-legend">${legend}</div>
+    </section>`;
+}
+
+/** One group of the list: very likely first, each as a full card; the rest as lines that open on a tap. */
+function groupHtml(group, list) {
+  const items = list.filter(f => f.level === group.level);
+  if (!items.length) return '';
+  const limit = _shown[group.level] || GROUP_PAGE[group.level];
+  const shown = items.slice(0, limit);
+  const more = items.length - shown.length;
+  const full = group.level === 'high';
+  const body = shown.map(f => (full ? cardHtml(f) : _open.has(f.id) ? cardHtml(f, { closable: true }) : rowCardHtml(f))).join('');
+  const step = GROUP_PAGE[group.level];
+  return `<section class="lc-group" data-group="${group.level}" aria-label="${escapeHtml(group.label)}">
+      <header class="lc-group-head"><h4><i class="lc-dot lc-dot-${group.level}" aria-hidden="true"></i>${escapeHtml(group.label)}</h4><small>${items.length}${group.hint ? ` · ${escapeHtml(group.hint)}` : ''}</small></header>
+      ${body}
+      ${more > 0 ? `<button type="button" class="btn ghost sys-target lc-more" data-action="lc.more" data-group="${group.level}">${more > step ? `Show ${step} more (${more} left)` : `Show ${more} more`}</button>` : ''}
+    </section>`;
 }
 
 /** The shops the owner turned a check off for, each with a way to turn it back on. */
@@ -704,8 +738,9 @@ function initLedgerChecks() {
   if (wired) return;
   wired = true;
   registerActions({
-    'lc.filter': (el) => { _filter = el.dataset.filter || 'all'; _shown = PAGE; renderLedgerChecks(); },
-    'lc.more': () => { _shown += PAGE; renderLedgerChecks(); },
+    'lc.filter': (el) => { _filter = el.dataset.filter || 'all'; _shown = { ...GROUP_PAGE }; renderLedgerChecks(); },
+    'lc.more': (el) => { const g = el.dataset.group; _shown[g] = (_shown[g] || 0) + (GROUP_PAGE[g] || 6); renderLedgerChecks(); },
+    'lc.open': (el) => { const id = el.dataset.id; if (_open.has(id)) _open.delete(id); else _open.add(id); renderLedgerChecks(); },
     'lc.snooze': (el) => saveNote(el.dataset.id, { status: 'snoozed', until: snoozeUntil(DEFAULT_SNOOZE_DAYS), at: new Date().toISOString() }, `Put off for ${DEFAULT_SNOOZE_DAYS} days`),
     'lc.dismiss': (el) => { _asking = ''; return saveNote(el.dataset.id, { status: 'dismissed', at: new Date().toISOString() }, 'Left alone from now on'); },
     'lc.ask': (el) => { _asking = el.dataset.id || ''; renderLedgerChecks(); },
