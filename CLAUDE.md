@@ -3,7 +3,7 @@
 ## Commands
 
 ```bash
-npm ci                 # install (npm, package-lock.json)
+npm ci                 # install (Node 24 per .nvmrc; npm, package-lock.json)
 npm run dev            # Vite dev server
 npm test               # Vitest, once (tests/*.test.js); npm run test:watch to watch
 npm run lint           # ESLint over src
@@ -16,7 +16,8 @@ npm run e2e            # browser walk-throughs: fair day, website order, offline
 npm run shots          # phone screenshots (scripts/phone-shots/)
 ```
 
-CI (`.github/workflows/ci.yml`) runs lint, lint:contrast, typecheck, test, build, check:size and e2e on every PR.
+CI (`.github/workflows/ci.yml`) runs lint, lint:contrast, typecheck, test, build, check:size and e2e on every PR, plus a weekly
+"Calendar check" (`scripts/check-staleness.mjs`) that warns when Node or the CDN-loaded Firebase SDK goes stale.
 `deploy.yml` publishes `main` to GitHub Pages. It can fail silently after a merge ("artifact not found"), so check the deploy run after merging.
 
 ## Layout
@@ -29,7 +30,8 @@ src/features/           One file per screen or workflow (pos, receipts, invoices
 src/lib/                Shared helpers, mostly pure and tested (cents.js for money, csv, carriers/, consignment...)
 src/firebase.js         Firestore + Auth
 src/style.css           Colour tokens (first :root); src/styles/system.css scales, theme-dark.css night mode,
-                        folio.css the Folio rule bodies (imported last in main.js, so it wins)
+                        phone.css + phone-riso.css the phone layout, one sheet per busy feature (bank-check.css,
+                        ledger-checks.css...), folio.css the Folio rule bodies (imported last in main.js, so it wins)
 apps-script/            Google Apps Script (Code.gs; copy verbatim to public/gas-code.txt, see warning below)
 backend/server.js       Optional local Node helper for development (npm run dev:backend / dev:all); not deployed
 android/                Android wrapper assets
@@ -75,14 +77,16 @@ Angles worth scanning each time: bug/edge case the change introduced · the next
 > - **Layout:** feature code lives in `src/features/`, shared helpers in `src/lib/`; `src/main.js` is the wiring hub, so don't grow it.
 
 > [!WARNING]
-> **Apps Script ↔ client copy must stay in sync.** Whenever [Code.gs](apps-script/Code.gs) changes, copy it **verbatim** (no HTML-escaping) into [gas-code.txt](public/gas-code.txt) — the "Connect your Google Sheet" tab lazy-fetches that file via `loadGasCode()` in [sheets-bridge.js](src/features/sheets-bridge.js). Don't re-embed the script inline in [index.html](index.html).
+> **Apps Script ↔ client copy must stay in sync.** Whenever [Code.gs](apps-script/Code.gs) changes, copy it **verbatim** (no HTML-escaping) into [gas-code.txt](public/gas-code.txt) — the "Connect your Google Sheet" tab lazy-fetches that file via `loadGasCode()` in [sheets-bridge.js](src/features/sheets-bridge.js). Don't re-embed the script inline in [index.html](index.html). `npm test` fails if the two files differ.
 
 > [!WARNING]
-> **Bump the script version whenever `Code.gs`'s behavior changes** (new action, changed response shape, changed email/side-effect logic — not comment-only or pure-refactor edits), moving all three together in the same commit:
+> **Bump the script version whenever `Code.gs`'s behavior changes** (new action, changed response shape, changed email/side-effect logic — not comment-only or pure-refactor edits), moving all four together in the same commit:
 > 1. `scriptVersion`/`service` strings in the `doGet` capabilities response in [Code.gs](apps-script/Code.gs).
 > 2. `EXPECTED_SCRIPT_VERSION` in [main.js](src/main.js) (what flags an out-of-date deployment on the connection card).
-> 3. A new entry in the version-history comment block atop [Code.gs](apps-script/Code.gs).
-> Skipping this lets a publisher's deployed script silently diverge from what the client expects, with no warning surfaced anywhere.
+> 3. The `Unified Backend (vNN)` header on line 1 of [Code.gs](apps-script/Code.gs).
+> 4. A new entry in the version-history comment block atop [Code.gs](apps-script/Code.gs).
+> Skipping this lets a publisher's deployed script silently diverge from what the client expects, with no warning surfaced anywhere. `tests/apps-script.test.js` fails when 1–3 disagree (it can't check 4).
+> The owner's Google Sheet only runs the new script once they paste it in and redeploy, so say so in the PR and the reply ("paste the vNN Sheet script"); until then the connection card shows it as out of date.
 
 ## Pull Requests
 - When asked for "a new pull request", "new PR", or similar: **create it immediately** from the current branch.

@@ -29,20 +29,22 @@ Angles worth scanning each time: bug/edge case the change introduced · the next
 > - **Offline Resilience:** Must work fully offline (PWA) and synchronize local queue states later.
 
 > [!WARNING]
-> **Apps Script ↔ client copy must stay in sync.** Whenever [Code.gs](apps-script/Code.gs) changes, copy it **verbatim** (no HTML-escaping) into [gas-code.txt](public/gas-code.txt) — the "Connect your Google Sheet" tab lazy-fetches that file via `loadGasCode()` in [main.js](src/main.js). Don't re-embed the script inline in [index.html](index.html).
+> **Apps Script ↔ client copy must stay in sync.** Whenever [Code.gs](apps-script/Code.gs) changes, copy it **verbatim** (no HTML-escaping) into [gas-code.txt](public/gas-code.txt) — the "Connect your Google Sheet" tab lazy-fetches that file via `loadGasCode()` in [sheets-bridge.js](src/features/sheets-bridge.js). Don't re-embed the script inline in [index.html](index.html). `npm test` fails if the two files differ.
 
 > [!WARNING]
-> **Bump the script version whenever `Code.gs`'s behavior changes** (new action, changed response shape, changed email/side-effect logic — not comment-only or pure-refactor edits), moving all three together in the same commit:
+> **Bump the script version whenever `Code.gs`'s behavior changes** (new action, changed response shape, changed email/side-effect logic — not comment-only or pure-refactor edits), moving all four together in the same commit:
 > 1. `scriptVersion`/`service` strings in the `doGet` capabilities response in [Code.gs](apps-script/Code.gs).
 > 2. `EXPECTED_SCRIPT_VERSION` in [main.js](src/main.js) (what flags an out-of-date deployment on the connection card).
-> 3. A new entry in the version-history comment block atop [Code.gs](apps-script/Code.gs).
-> Skipping this lets a publisher's deployed script silently diverge from what the client expects, with no warning surfaced anywhere.
+> 3. The `Unified Backend (vNN)` header on line 1 of [Code.gs](apps-script/Code.gs).
+> 4. A new entry in the version-history comment block atop [Code.gs](apps-script/Code.gs).
+> Skipping this lets a publisher's deployed script silently diverge from what the client expects, with no warning surfaced anywhere. `tests/apps-script.test.js` fails when 1–3 disagree (it can't check 4).
+> The owner's Google Sheet only runs the new script once they paste it in and redeploy, so say so in the PR and the reply ("paste the vNN Sheet script"); until then the connection card shows it as out of date.
 
 ## Pull Requests
 - When asked for "a new pull request", "new PR", or similar: **create it immediately** from the current branch.
 - Do NOT investigate merge status, git history, or ask clarifying questions.
 - **Exception — merged branch:** if the current branch's PR is already merged, treat the request as fresh work: restart the branch from the latest default branch (`git fetch origin <default> && git checkout -B <branch> origin/<default>`) before pushing. Never stack new commits onto merged history.
-- Before pushing, run `npm test` (and `npm run build` if the change touches build config or entry points); fix failures before opening the PR rather than after.
+- Before pushing, run `npm test`, `npm run lint` and `npm run typecheck`; fix failures before opening the PR rather than after. CI also runs `lint:contrast`, `build`, `check:size` and `e2e`: run `lint:contrast` for style changes, and `build` + `check:size` when the change touches build config or entry points.
 - Action: Push branch with `git push -u origin <branch>` then create PR via GitHub MCP.
 - Use a descriptive PR title based on the feature/fix being implemented.
 - **After a PR is merged, start the next change on a brand-new branch and open a new PR** — never push commits onto a merged branch to revive it.
@@ -76,7 +78,8 @@ Purely internal work (tests, refactors, docs, CI) is hidden automatically; leave
 
 ## Customizations & Style Guidelines
 - **UX comes with the code, not after it.** A code change isn't done when it's functionally correct if it touches something a user sees or interacts with — a screen, a form, a list, a modal, a new state. Look at what the change touched and apply what's relevant from [.agents/skills/ux-designer/SKILL.md](.agents/skills/ux-designer/SKILL.md) (spacing, empty/loading states, contrast, touch targets, etc.) as part of the same change, without being asked separately for "design polish." Backend-only, test-only, or database-only work is exempt — don't invent a UI concern where there isn't one.
-- **Design system — Riso Press.** The app follows one design system: flat risograph inks, square corners, 2px ink outlines, hard offset shadows, Anton / Archivo / DM Mono, with a warm-grey night mode. Its source of truth is the code (the palette in the `:root` block of `src/style.css`, the shared scales in `src/styles/system.css`, night mode in `src/styles/theme-dark.css`); the browsable reference — tokens, principles and a live card per component — is the "Riso Press" Design System artifact on Codex.ai (https://Codex.ai/artifact/MvJwSgL7vE4vExRKaC9Gph). When a change adds or alters a token or a shared component class, update that artifact too so it doesn't drift from the app.
+- **Design system — Folio** (replaced Riso Press on 2026-11-24). Calm, one accent colour, white cards and inputs with hairline borders, sentence-case labels, soft shadows; book cover colours don't tint the chrome. The desktop side menu stays black. The code is the source of truth: tokens in the first `:root` of `src/style.css`, scales in `src/styles/system.css`, night mode in `src/styles/theme-dark.css`, rule bodies in `src/styles/folio.css`. Use tokens, never raw colours, so night mode follows. The ux-designer skill still describes Riso Press: its spacing, state and accessibility rules hold, but where it describes the look, Folio wins.
+- **Restyles keep the layout.** A design-system restyle or mockup changes only the look: keep every screen's sections, order, navigation and phone layout.
 - **Guidelines:** the UX/UI rules and the Riso Press summary live in [.agents/skills/ux-designer/SKILL.md](.agents/skills/ux-designer/SKILL.md), the offline-first sync rules in [.agents/skills/backend-architect/SKILL.md](.agents/skills/backend-architect/SKILL.md), and the financial ledger precision and role-based security rules in [.agents/skills/ledger-auditor/SKILL.md](.agents/skills/ledger-auditor/SKILL.md).
 - **Pattern Reference:** Before writing a new list, dropdown, button, pill, table, or empty state, read [.agents/UX_PATTERNS.md](.agents/UX_PATTERNS.md) to reuse existing classes and design patterns before inventing new ones.
 
@@ -97,7 +100,7 @@ Purely internal work (tests, refactors, docs, CI) is hidden automatically; leave
 > shipment/void/transmit behind a deliberate human-approved action.
 >
 > Never invent a path, field name, media type or scope — every path lives in
-> [src/lib/canadapost-endpoints.js](src/lib/canadapost-endpoints.js); anything else comes
+> [src/lib/carriers/canadapost-endpoints.js](src/lib/carriers/canadapost-endpoints.js); anything else comes
 > from the portal's guides or the downloaded OpenAPI spec.
 > Full standing rules: [docs/canada-post-rating-api.md](docs/canada-post-rating-api.md)
 > (rates) and [docs/canada-post-shipping-api.md](docs/canada-post-shipping-api.md) (labels).
