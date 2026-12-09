@@ -11,7 +11,7 @@ import { adoptDecision, compareCopies, movedElsewhere } from './lib/storage-mode
 import { isTestProfileActive, installSandboxBackend } from './lib/test-profile.js';
 import { storageSet, storageRead } from './lib/safe-storage.js';
 import { chunkCount, joinStored, pieceId, textsFromDocs, writesFor } from './lib/stored-chunks.js';
-import { settingSizeMessage, settingSizeReport } from './lib/book-size.js';
+import { settingSizeMessage, settingSizeReport, settingLabel } from './lib/book-size.js';
 
 const firebaseConfig = {
   apiKey:"AIzaSyB0BTOjfUFZKCVth9eR8iN0mvfkpRIFKSI",
@@ -1117,7 +1117,7 @@ window._fbSaveSettings = async (key, data) => {
         write.catch(e => {
           console.error('fbSaveSettings (sent after reconnect) failed', e);
           if (typeof window.showToast === 'function') {
-            window.showToast(`⚠ Could not save ${key} to the cloud — your change may be lost on reload`, 'err', 5000);
+            window.showToast(`⚠ Your ${settingLabel(key)} couldn’t be saved online, so this change may be gone after a reload. Check your connection and try again.`, 'err', 5000);
           }
         });
         return true;
@@ -1130,7 +1130,7 @@ window._fbSaveSettings = async (key, data) => {
   } catch (e) {
     console.error("fbSaveSettings failed", e);
     if (typeof window.showToast === 'function') {
-      window.showToast(`⚠ Could not save ${key} to the cloud — your change may be lost on reload`, 'err', 5000);
+      window.showToast(`⚠ Your ${settingLabel(key)} couldn’t be saved online, so this change may be gone after a reload. Check your connection and try again.`, 'err', 5000);
     }
     return false;
   }

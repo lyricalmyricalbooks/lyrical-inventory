@@ -83,7 +83,15 @@ export function bookSizeMessage(report, title) {
 const SETTING_LABELS = {
   taxCenter: 'Tax Centre', mailingList: 'mailing list', customerSuppress: 'unsubscribe list',
   campaigns: 'saved newsletters', openCalls: 'open calls', catalog: 'book list',
+  bankCheck: 'bank check',
 };
+
+/** A shared record's name in plain words: "bankCheckLines2" → "bank check". */
+export function settingLabel(key) {
+  const name = String(key || '');
+  if (/^bankCheckLines\d+$/.test(name)) return SETTING_LABELS.bankCheck;
+  return SETTING_LABELS[name] || name.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase() || 'your change';
+}
 
 /** { level, bytes, limit, share } for one shared record's saved text. */
 export function settingSizeReport(json, limit = FIRESTORE_DOC_LIMIT - 16 * 1024) {
@@ -97,7 +105,7 @@ export function settingSizeReport(json, limit = FIRESTORE_DOC_LIMIT - 16 * 1024)
 /** What to tell the owner about a shared record that is filling up, or ''. */
 export function settingSizeMessage(report, key) {
   if (!report || report.level === 'ok') return '';
-  const what = SETTING_LABELS[key] || key;
+  const what = settingLabel(key);
   if (report.level === 'over') return `⚠ Your ${what} is too big for one cloud record, so it can't save. Your change is kept on this device.`;
   return `⚠ Your ${what} is ${Math.round(report.share * 100)}% of what one cloud record holds. Ask Claude to split it before it fills.`;
 }

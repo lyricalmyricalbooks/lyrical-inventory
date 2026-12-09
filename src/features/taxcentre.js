@@ -21,6 +21,7 @@
 import { storageGet } from '../lib/safe-storage.js';
 import { matchBankLines } from '../lib/bank-match.js';
 import { answerOf, mergeBankData } from '../lib/bank-sort.js';
+import { loadBankCloud } from '../lib/bank-store.js';
 import { registerActions, registeredActions } from '../lib/actions.js';
 import { subscriptionFromSeries } from '../lib/bank-recurring.js';
 import { buildSubscriptionSuggestions } from '../lib/subscription-suggestions.js';
@@ -883,7 +884,7 @@ function _tcGetBankCheckData() {
   const uid = window._fbAuth?.currentUser?.uid || '';
   if (uid && _tcBankCheckUid !== uid && !_tcBankCheckFetching && typeof window._fbLoadSettings === 'function') {
     _tcBankCheckFetching = true;
-    Promise.resolve(window._fbLoadSettings('bankCheck'))
+    loadBankCloud(key => window._fbLoadSettings(key))
       .then(saved => {
         if (saved && typeof saved === 'object') {
           _tcBankCheckCache = mergeBankData(saved, bankSnapshot() || {});

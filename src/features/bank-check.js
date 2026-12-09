@@ -6,13 +6,14 @@
 // from a statement file or from banks connected through Plaid with the
 // publisher's own keys in the Sheet script.
 //
-// What is kept (settings/bankCheck, plus a copy on this device for offline):
+// What is kept (settings/bankCheck with its lines in settings/bankCheckLines1…, see lib/bank-store.js, plus a copy on this device for offline):
 // the lines, receipt links, answers, remembered recipients, bank rules and
 // each bank's sync cursor. No bank login or access token is ever in the app.
 
 import { escapeHtml as esc } from '../lib/html.js';
 import { parseStatement, mergeLines, bankSourceName, shopWords, accountLabel, BANK_LOCAL_KEY } from '../lib/bank-match.js';
 import { forgetGone, bankCopies, bankRowDoubles, appCostSource } from '../lib/bank-ledger.js';
+import { loadBankCloud, saveBankCloud } from '../lib/bank-store.js';
 import { sortCharges, chargesToFile, findBankRule, addBankRule, changeBankRule, cleanBankRules, answerOf, recipientLabel, etransferRecipient, mergeBankData, groupReview, receiptsForFiled, HAND_ANSWERS } from '../lib/bank-sort.js';
 import { plaidCall, syncBank, openPlaidLink } from '../lib/bank-link-client.js';
 import { banksNeedingYou, bankNeedText, bankWantsLogin, bankHealthAlert } from '../lib/bank-health.js';
@@ -89,7 +90,7 @@ async function load() {
   loadedFor = uid;
   data = clean(readLocal(uid));
   try {
-    const saved = typeof window._fbLoadSettings === 'function' ? await window._fbLoadSettings('bankCheck') : null;
+    const saved = typeof window._fbLoadSettings === 'function' ? await loadBankCloud(key => window._fbLoadSettings(key)) : null;
     // Put the saved copy and this device's together, so a choice made here
     // offline survives another device's later save (and the other way round).
     if (saved && uidOf() === uid) { data = clean(mergeBankData(clean(saved), data)); writeLocal(uid); }
@@ -99,7 +100,7 @@ async function load() {
 async function save() {
   data.lines = data.lines.slice(0, MAX_LINES);
   writeLocal(uidOf());
-  try { if (typeof window._fbSaveSettings === 'function') await window._fbSaveSettings('bankCheck', data); } catch { /* kept on this device; saved again with the next change */ }
+  try { if (typeof window._fbSaveSettings === 'function') await saveBankCloud(data, (key, value) => window._fbSaveSettings(key, value)); } catch { /* kept on this device; saved again with the next change */ }
 }
 
 function range() {
