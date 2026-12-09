@@ -95,7 +95,7 @@ async function boot() {
     }
     return route.abort();
   });
-  await page.goto(base);
+  await page.goto(process.env.BIG ? `${base}?big=1` : base); // BIG=1: a busy shop's volume (scripts/perf/big-seed.js)
   await page.waitForFunction(() => window.__shotsReady === true, null, { timeout: 30000 });
   // The "Connecting to database" splash fades for 400ms after sign-in; a shot
   // taken during the fade has ghost text over the screen.

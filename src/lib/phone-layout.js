@@ -264,20 +264,32 @@ function trackKeyboard(win) {
 // right, so the stylesheet can fade that edge as a "there's more" cue.
 function trackStripMore(strip) {
   const win = strip.ownerDocument.defaultView;
-  const update = () => {
+  const measure = () => {
     const hidden = strip.scrollWidth - strip.clientWidth - strip.scrollLeft;
     const more = hidden > 4;
     // Only write on a change: the observer below also sees this class.
     if (strip.classList.contains('has-more-right') !== more) strip.classList.toggle('has-more-right', more);
   };
-  strip.addEventListener('scroll', update, { passive: true });
+  // Measuring reads the strip's width, which makes the browser lay out the page
+  // there and then. Straight from the observer that happened in the middle of
+  // every tab switch, before the new screen had finished drawing, and again for
+  // each change. Once per frame, after the screen's own work, it costs nothing.
+  let frame = 0;
+  const update = () => {
+    if (frame) return;
+    const raf = win?.requestAnimationFrame;
+    if (!raf) { measure(); return; }
+    frame = raf.call(win, () => { frame = 0; measure(); });
+  };
+  strip.addEventListener('scroll', measure, { passive: true });
   win?.addEventListener('resize', update);
   // Tabs appear and disappear as the role or book changes.
   const observer = new MutationObserver(update);
   observer.observe(strip, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
-  update();
+  measure();
   return () => {
-    strip.removeEventListener('scroll', update);
+    if (frame) win?.cancelAnimationFrame?.(frame);
+    strip.removeEventListener('scroll', measure);
     win?.removeEventListener('resize', update);
     observer.disconnect();
   };
