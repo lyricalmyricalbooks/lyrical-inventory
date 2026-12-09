@@ -230,3 +230,48 @@
 .bank-check .bank-cat > span { display: inline; margin: 0; white-space: nowrap; }
 .bank-check .bank-cat select { width: auto; min-width: 14em; }
 @media (max-width: 480px) { .bank-check .bank-cat select { width: 100%; min-width: 0; } }
+
+/* ── A charge to review: plain name, one tap when there is a guess ── */
+.bank-shop { font-size: var(--text-md); }
+.bank-meta { font-size: var(--text-base); overflow-wrap: anywhere; }
+.bank-amount { font-size: var(--text-md); }
+.bank-note { font-size: var(--text-base); }
+.bank-actions-pick { gap: var(--space-2); }
+.bank-file-guess { min-height: 44px; }
+.bank-diff-cat { margin-inline-start: auto; }
+@media (max-width: 480px) {
+  .bank-actions-pick { flex-direction: column; align-items: stretch; }
+  .bank-file-guess { width: 100%; justify-content: center; }
+  .bank-diff-cat { margin-inline-start: 0; align-self: flex-start; }
+}
+
+/* The category strip after Business: a few chips instead of a dropdown on every row. */
+.bank-catstrip {
+  grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3);
+  padding: var(--space-3); border-radius: var(--r2); background: var(--surface-sunken);
+}
+.bank-catstrip-label { font-size: var(--text-base); font-weight: 600; color: var(--content-secondary); }
+.bank-catstrip-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); min-width: 0; }
+.bank-chip, .bank-chip-select {
+  min-height: 40px; padding: 0 var(--space-3); border: var(--stroke-hair) solid var(--border); border-radius: var(--r-pill);
+  background: var(--surface-card); color: var(--content-primary); font: inherit; font-size: var(--text-base); cursor: pointer;
+}
+.bank-chip:hover { background: var(--surface-inset); }
+.bank-chip:focus-visible, .bank-chip-select:focus-visible { outline: 2px solid var(--gold-text); outline-offset: 2px; }
+.bank-chip-quiet { border-color: transparent; background: none; color: var(--content-secondary); }
+
+/* Desktop: each charge on one line (name | guess | amount | answers); the strip and split form run underneath. */
+@media (min-width: 900px) {
+  .bank-row-review {
+    grid-template-columns: minmax(200px, 1.1fr) minmax(180px, 1fr) auto auto; align-items: center; gap: var(--space-2) var(--space-4);
+  }
+  .bank-row-review > .bank-line { grid-column: 1; grid-row: 1; }
+  .bank-row-review > .bank-amount { grid-column: 3; grid-row: 1; }
+  .bank-row-review > .bank-note { grid-column: 2; grid-row: 1; }
+  .bank-row-review > .bank-actions { grid-column: 4; grid-row: 1; flex-wrap: nowrap; justify-content: flex-end; }
+  .bank-row-review > .bank-actions-pick { flex-wrap: wrap; }
+  .bank-row-review > .bank-repeat { grid-column: 1 / -1; grid-row: 2; }
+  .bank-row-review > .bank-catstrip, .bank-row-review > .bank-split { grid-column: 1 / -1; grid-row: 3; }
+  .bank-row-review .bank-seg-btn, .bank-row-review .bank-file-guess { min-height: 36px; }
+  .bank-row-review .bank-diff-cat { display: none; }
+}

@@ -10,6 +10,7 @@
 // the lines, receipt links, answers, remembered recipients, bank rules and
 // each bank's sync cursor. No bank login or access token is ever in the app.
 
+import { prettyShop, sameShopText } from '../lib/bank-names.js';
 import { escapeHtml as esc } from '../lib/html.js';
 import { parseStatement, mergeLines, bankSourceName, shopWords, accountLabel, BANK_LOCAL_KEY } from '../lib/bank-match.js';
 import { forgetGone, bankCopies, bankRowDoubles, appCostSource } from '../lib/bank-ledger.js';
@@ -46,6 +47,7 @@ let aiBusy = false;          // asking the AI about charges nothing else can gue
 let aiTried = false;         // asked once this visit (again only by the button)
 let aiNote = '';
 const pendingCat = new Map(); // a category picked on a charge before its answer
+let catFor = '';             // the charge whose category strip is open (after Business, when nothing was guessed)
 let monthOpen = false;
 let month = null;            // the month check's form: {account, month, start, end, card, result}
 
@@ -547,7 +549,10 @@ function where(line) {
 }
 
 function lineText(line, meta = '') {
-  return `<span class="bank-line"><strong class="bank-shop">${esc(line.description || 'Charge')}</strong><span class="bank-meta">${meta || `${esc(shortDay(line.date))} · ${esc(where(line))}`}</span></span>
+  const raw = line.description || 'Charge';
+  const pretty = prettyShop(raw) || raw;
+  const bankText = sameShopText(raw, pretty) ? '' : ` · ${esc(raw)}`;
+  return `<span class="bank-line"><strong class="bank-shop" title="${esc(raw)}">${esc(pretty)}</strong><span class="bank-meta">${meta || `${esc(shortDay(line.date))} · ${esc(where(line))}${bankText}`}</span></span>
     <span class="bank-amount">${esc(money(line.amount, line.currency))}</span>`;
 }
 
@@ -555,12 +560,47 @@ function lineText(line, meta = '') {
 const choicesFor = cash => (cash ? ['cash', 'personal'] : ['business', 'personal', 'transfer']);
 
 function answerButtons(line, pick = '', cash = false, extra = '') {
+  const choices = choicesFor(cash);
+  const name = esc(line.description || 'this charge');
+  const split = cash ? '' : `<button type="button" class="bank-seg-btn bank-seg-split" data-bank-split="${esc(line.id)}" aria-expanded="${splitOpen === line.id}">Split…</button>`;
+  // A guess is one tap: the guessed answer is the main button, the others stay beside it.
+  if (pick && choices.includes(pick)) {
+    const others = choices.filter(as => as !== pick);
+    return `<span class="bank-actions bank-actions-pick">
+      <button type="button" class="btn gold bank-file-guess" data-bank-answer="${pick}" data-line="${esc(line.id)}">File as ${ANSWER_WORD[pick].toLowerCase()}</button>
+      <span class="bank-answers bank-seg" role="group" aria-label="Or answer ${name} differently">
+        ${others.map(as => `<button type="button" class="bank-seg-btn" data-bank-answer="${as}" data-line="${esc(line.id)}">${ANSWER_WORD[as]}</button>`).join('')}${split}
+      </span>${extra}
+    </span>`;
+  }
   return `<span class="bank-actions">
-    <span class="bank-answers bank-seg" role="group" aria-label="What is ${esc(line.description || 'this charge')}?">
-      ${choicesFor(cash).map(as => `<button type="button" class="bank-seg-btn${pick === as ? ' is-suggested' : ''}" data-bank-answer="${as}" data-line="${esc(line.id)}">${ANSWER_WORD[as]}</button>`).join('')}
-      ${cash ? '' : `<button type="button" class="bank-seg-btn bank-seg-split" data-bank-split="${esc(line.id)}" aria-expanded="${splitOpen === line.id}">Split…</button>`}
+    <span class="bank-answers bank-seg" role="group" aria-label="What is ${name}?">
+      ${choices.map(as => `<button type="button" class="bank-seg-btn" data-bank-answer="${as}" data-line="${esc(line.id)}">${ANSWER_WORD[as]}</button>`).join('')}${split}
     </span>${extra}
   </span>`;
+}
+
+/** After Business on a charge with no guess: the few categories most used, one tap to file under one. */
+function categoryStrip(id, suggest) {
+  if (catFor !== id) return '';
+  const list = categories();
+  const first = suggest?.category && list.includes(suggest.category) ? [suggest.category] : [];
+  const top = [...first, ...usualCategories().filter(c => !first.includes(c))].slice(0, 5);
+  const rest = list.filter(c => !top.includes(c));
+  return `<span class="bank-catstrip" role="group" aria-label="File under which category?">
+    <span class="bank-catstrip-label">File under</span>
+    <span class="bank-catstrip-chips">${top.map(c => `<button type="button" class="bank-chip" data-bank-file-cat="${esc(id)}" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}
+      ${rest.length ? `<select class="bank-chip-select" data-bank-file-cat-select="${esc(id)}" aria-label="Another category"><option value="">Another…</option>${rest.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select>` : ''}
+      <button type="button" class="bank-chip bank-chip-quiet" data-bank-file-cat="${esc(id)}" data-cat="">No category</button></span>
+  </span>`;
+}
+
+/** The categories used most on filed charges and in the ledger, for the strip. */
+function usualCategories() {
+  const count = new Map();
+  for (const e of ledgerCosts()) if (e?.cat) count.set(e.cat, (count.get(e.cat) || 0) + 1);
+  const known = new Set(categories());
+  return [...count.entries()].filter(([c]) => known.has(c) && c !== 'Other').sort((a, b) => b[1] - a[1]).map(([c]) => c);
 }
 
 function splitForm(line) {
@@ -613,9 +653,11 @@ function reviewRow(item, series = null) {
   else if (item.noReceipt) note = 'This shop usually sends a receipt, and none came.';
   else if (item.held === 'amount') note = `Over ${money(askAbove(), line.currency)}, so the app asks first.`;
   const find = item.noReceipt && deps.findBankReceipt ? `<button type="button" class="btn sm quiet" data-bank-find="${esc(line.id)}">Find the receipt</button>` : '';
-  return `<li class="bank-row" data-bank-line="${esc(line.id)}">${lineText(line)}
+  const differently = !cash && suggest?.as === 'business' && categories().length && catFor !== line.id
+    ? `<button type="button" class="btn sm quiet bank-diff-cat" data-bank-diff-cat="${esc(line.id)}">Different category</button>` : '';
+  return `<li class="bank-row bank-row-review" data-bank-line="${esc(line.id)}">${lineText(line)}
     ${guessNote(suggest, note)}
-    ${repeatNote(item, series)}${cash || (suggest && suggest.as !== 'business') ? '' : catPick(line.id, suggest)}${answerButtons(line, suggest?.as || '', cash, find)}${splitForm(line)}</li>`;
+    ${repeatNote(item, series)}${answerButtons(line, suggest?.as || '', cash, find + differently)}${categoryStrip(line.id, suggest)}${splitForm(line)}</li>`;
 }
 
 /** A charge that looks like one of the subscription's charges: keep it as that charge's proof? */
@@ -757,6 +799,11 @@ async function run(kind, task) {
 
 async function onChange(event) {
   const t = event.target;
+  if (t.matches?.('[data-bank-file-cat-select]')) {
+    const id = t.dataset.bankFileCatSelect;
+    if (t.value) { pendingCat.set(id, t.value); catFor = ''; answer(id, 'business'); await commit(); }
+    return;
+  }
   if (t.matches?.('[data-bank-cat]')) { if (t.value) pendingCat.set(t.dataset.bankCat, t.value); else pendingCat.delete(t.dataset.bankCat); return; }
   if (t.matches?.('[data-bank-cat-group]')) { if (t.value) pendingCat.set(t.dataset.bankCatGroup, t.value); else pendingCat.delete(t.dataset.bankCatGroup); return; }
   if (t.matches?.('[data-bank-ask-above]')) {
@@ -1270,7 +1317,17 @@ async function onClick(event) {
   if (ds.bankMakeSub) { await makeSubscription(ds.bankMakeSub); return; }
   if (ds.bankOpenSub) { deps.openSubscription?.(ds.bankOpenSub); return; }
   if (ds.bankUndo) { setLink(ds.bankUndo, undefined); message = ''; offer = null; await commit(); return; }
-  if (ds.bankAnswer) { answer(ds.line, ds.bankAnswer); await commit(); return; }
+  if (ds.bankFileCat !== undefined) { pendingCat.set(ds.bankFileCat, ds.cat || ''); if (!ds.cat) pendingCat.delete(ds.bankFileCat); catFor = ''; answer(ds.bankFileCat, 'business'); await commit(); return; }
+  if (ds.bankDiffCat) { catFor = catFor === ds.bankDiffCat ? '' : ds.bankDiffCat; render(); return; }
+  if (ds.bankAnswer) {
+    // Business with nothing guessed asks which category first, in one short strip, so the long dropdown is not on every row.
+    if (ds.bankAnswer === 'business' && categories().length && !billFor(ds.line)) {
+      const item = sorted().review.find(it => it.line.id === ds.line);
+      if (item && !item.cash && !item.suggest?.category && !pendingCat.get(ds.line)) { catFor = ds.line; render(); return; }
+    }
+    catFor = '';
+    answer(ds.line, ds.bankAnswer); await commit(); return;
+  }
   if (ds.bankGroupAnswer) { answerGroup(ds.group, ds.bankGroupAnswer); await commit(); return; }
   if (ds.bankSplit) {
     splitOpen = splitOpen === ds.bankSplit ? '' : ds.bankSplit; render();

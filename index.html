@@ -3266,7 +3266,6 @@
       <div class="sec-head-titles">
         <div class="sec-kicker"><span class="sec-kicker-dot"></span>Ledger checks</div>
         <div class="section-hed sec-head-title">Mistakes and double charges</div>
-        <p class="section-subcopy">This reads your costs, sales and bank charges for the slips that are easy to miss: something entered twice, a decimal in the wrong place, a date in the wrong year, a shop that charged you twice, a bill whose price went up. Each one says why it was flagged, and nothing changes until you say so.</p>
       </div>
       <div class="sec-head-badges">
         <span class="pill gray intel-fig" id="tc-ledgerchecks-total">&mdash;</span>
@@ -3275,30 +3274,29 @@
     <p class="sr-only" id="tc-ledgerchecks-status" role="status" aria-live="polite"></p>
     <div class="ded-list lc-list" id="tc-ledgerchecks-body"></div>
 
-    <div class="sec-head lc-next-head">
-      <div class="sec-head-titles">
-        <div class="sec-kicker"><span class="sec-kicker-dot"></span>Missing Costs</div>
-        <div class="section-hed sec-head-title">Money you spent and never wrote down</div>
-        <p class="section-subcopy">This looks for things that cost money &mdash; a fair you sold at, books you posted, a subscription that went out &mdash; and checks whether the cost is in your records. A table paid for in cash leaves no trace anywhere else.</p>
-      </div>
-      <div class="sec-head-badges">
-        <span class="pill gold intel-fig" id="tc-deductions-total">&mdash;</span>
-      </div>
-    </div>
+    <details class="lc-acc lc-next-head" id="tc-missing-acc">
+    <summary class="lc-acc-sum">
+      <span class="lc-acc-text"><strong>Costs you may have forgotten</strong>
+        <span>Things that cost money, like a fair, postage or a bill, with no record in your books.</span></span>
+      <span class="pill gold intel-fig" id="tc-deductions-total">&mdash;</span>
+    </summary>
     <p class="sr-only" id="tc-deductions-status" role="status" aria-live="polite"></p>
     <div class="ded-list" id="tc-deductions-body"></div>
     <p class="ded-foot">Amounts are the middle of what you have spent on similar things before, not an industry figure. Whether a cost can be claimed on a return is a question for your accountant &mdash; this only tells you what is missing from your own books.</p>
+    </details>
 
     <!-- POSSIBLE MISCATEGORIZATIONS — is a recorded cost filed under the right
          name, judged only against how this business has filed similar wording
          before. Logic lives in src/lib/category-fit.js. -->
-    <div class="ded-subsec-head">
-      <div class="sec-kicker"><span class="sec-kicker-dot"></span>Possible Miscategorizations</div>
+    <details class="lc-acc" id="tc-miscat-acc">
+    <summary class="lc-acc-sum">
+      <span class="lc-acc-text"><strong>Costs filed under another name</strong>
+        <span>Wording that matches how you filed something else before, never an outside idea of what a category means.</span></span>
       <span class="pill gray intel-fig" id="tc-catcheck-total">&mdash;</span>
-    </div>
-    <p class="section-subcopy">This checks each expense's own wording against how you've filed similar wording before &mdash; never against an outside idea of what a category should mean. A word you've used nine times under one category and once under another is worth a second look.</p>
+    </summary>
     <p class="sr-only" id="tc-catcheck-status" role="status" aria-live="polite"></p>
     <div class="ded-list" id="tc-catcheck-body"></div>
+    </details>
   </div>
 
 </div>
