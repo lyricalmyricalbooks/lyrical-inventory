@@ -18,6 +18,20 @@ test('remembers each page and book separately, with no desktop scrolling', () =>
   expect(win.scrollTo).not.toHaveBeenCalled();
 });
 
+test('keeps the position from scrolling, so leaving a page never measures it', () => {
+  let callback, onScroll;
+  const win = {
+    scrollY: 0, matchMedia: () => ({ matches: true }), requestAnimationFrame: fn => { callback = fn; return 1; },
+    cancelAnimationFrame: vi.fn(), scrollTo: vi.fn(), addEventListener: (type, fn) => { if (type === 'scroll') onScroll = fn; },
+  };
+  const pages = createPhonePageMemory(win);
+  win.scrollY = 420; onScroll();
+  // A page mid-change reports a different number; the saved one is where the person was.
+  win.scrollY = 9999;
+  pages.leave('history'); pages.enter('history'); callback();
+  expect(win.scrollTo).toHaveBeenLastCalledWith({ top: 420, left: 0, behavior: 'instant' });
+});
+
 test('rapid navigation cancels an old restoration and clearing drops saved positions', () => {
   const callbacks = new Map(); let id = 0;
   const win = { scrollY: 300, matchMedia: () => ({ matches: true }), requestAnimationFrame: fn => { callbacks.set(++id, fn); return id; }, cancelAnimationFrame: n => callbacks.delete(n), scrollTo: vi.fn() };

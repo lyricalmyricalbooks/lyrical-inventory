@@ -3582,8 +3582,18 @@ function renderCategoryMismatches() {
     return;
   }
 
-  host.innerHTML = findings.map(f => _catMismatchHtml(f, cur)).join('') + hiddenNote;
+  // A long list drew every card at once (hundreds on a busy year), which froze
+  // the Checks tab on a phone. Eight at a time, like the checks above it.
+  if (!registeredActions().includes('tc.cat.more')) registerActions({ 'tc.cat.more': () => { _catShown += CAT_PAGE; renderCategoryMismatches(); } });
+  const shown = findings.slice(0, _catShown);
+  const more = findings.length - shown.length;
+  host.innerHTML = shown.map(f => _catMismatchHtml(f, cur)).join('')
+    + (more > 0 ? `<button type="button" class="btn ghost sys-target lc-more" data-action="tc.cat.more">${more > CAT_PAGE ? `Show ${CAT_PAGE} more (${more} left)` : `Show ${more} more`}</button>` : '')
+    + hiddenNote;
 }
+
+const CAT_PAGE = 8;
+let _catShown = CAT_PAGE;
 
 async function _dedSaveNote(id, note, message) {
   _dedNotes()[String(id)] = note;

@@ -64,9 +64,33 @@ function quietList() {
   return TAX_CENTER.checkQuiet;
 }
 
+// The checks read every expense, sale and bank line, which takes most of a
+// second on a phone with a busy year. They ran on every visit to the Tax
+// Centre, on each Checks card lookup and after every sale (for the To-do
+// badge). Now they run again only when something they read has changed:
+// the key is the inputs written out, about a twentieth of the work.
+let _memo = { key: '', out: null };
+function checksKey(lines, todayStr) {
+  const parts = [todayStr, JSON.stringify(TAX_CENTER), String(lines.length), JSON.stringify(lines)];
+  for (const [id, s] of Object.entries(states || {})) {
+    parts.push(id, String(BOOKS?.[id]?.currency || ''), JSON.stringify(s?.expenses || []), JSON.stringify(s?.hist || []));
+  }
+  return parts.join('\u0001');
+}
+function runChecksCached() {
+  const lines = bankLines();
+  const todayStr = today();
+  quietList();
+  const key = checksKey(lines, todayStr);
+  if (_memo.out && _memo.key === key) return _memo.out;
+  const out = runLedgerChecks({ taxCenter: TAX_CENTER, states, books: BOOKS, today: todayStr, bankLines: lines, quiet: quietList() });
+  _memo = { key, out };
+  return out;
+}
+
 /** Every finding, split into what is open and how many are put off or waved away. */
 function currentChecks() {
-  const out = runLedgerChecks({ taxCenter: TAX_CENTER, states, books: BOOKS, today: today(), bankLines: bankLines(), quiet: quietList() });
+  const out = runChecksCached();
   const n = notes();
   const todayStr = today();
   let hidden = 0;

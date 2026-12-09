@@ -24,6 +24,7 @@
     "e2e": "node scripts/e2e/fair-day.mjs && node scripts/e2e/website-order.mjs && node scripts/e2e/offline-sale.mjs && node scripts/e2e/long-day.mjs",
     "check:styles": "node scripts/e2e/style-snapshot.mjs",
     "shots": "node scripts/phone-shots/capture.mjs",
+    "perf": "node scripts/perf/measure.mjs",
     "android:assets": "node scripts/android-assets.mjs"
   },
   "devDependencies": {

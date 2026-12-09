@@ -18,6 +18,7 @@
 // Cycles with main.js, taxcentre.js and shipping.js. Safe for the reason
 // asserted in tests/features-boundary.test.js: nothing here runs at
 // module-evaluation time, so no import is read before it is initialised.
+import { registerActions, registeredActions } from '../lib/actions.js';
 import { startBankWatch } from '../lib/bank-watch.js';
 import { startAiKeyWatch } from '../lib/ai-key-check.js';
 import {
@@ -8644,6 +8645,20 @@ async function removeReceiptFromExpense(index) {
   showToast('Receipt removed from this expense', 'ok');
 }
 
+// A busy book has hundreds of expenses, and drawing every row made opening
+// the tab take seconds on a phone. Fifty at a time, like History; the totals
+// underneath still count every row.
+const EXP_PAGE = 50;
+let _expLimit = EXP_PAGE;
+let _expPageSig = null;
+function wireExpenseActions() {
+  if (registeredActions().includes('exp.more')) return;
+  registerActions({
+    'exp.more': () => { _expLimit += EXP_PAGE; renderExpenses(); },
+    'exp.all': () => { _expLimit = Infinity; renderExpenses(); },
+  });
+}
+
 function renderExpenses() {
   // The expense screen is where the single "AI Scan" button lives. Opening it
   // is the idle moment to find out whether a newer reader has appeared —
@@ -8699,7 +8714,16 @@ function renderExpenses() {
     return;
   }
 
-  const visible = _expMissingReceiptOnly ? missingReceipt : combined;
+  const filtered = _expMissingReceiptOnly ? missingReceipt : combined;
+  const pageSig = `${activeBook}|${_expMissingReceiptOnly}`;
+  if (_expPageSig !== pageSig) { _expLimit = EXP_PAGE; _expPageSig = pageSig; }
+  const visible = filtered.slice(0, _expLimit);
+  const moreCount = filtered.length - visible.length;
+  if (moreCount > 0) wireExpenseActions();
+  const colCount = (showSelectCol ? 1 : 0) + 8 + (window.IS_PUBLISHER ? 1 : 0);
+  const moreRow = moreCount > 0
+    ? `<tr class="hist-more-row exp-more-row"><td colspan="${colCount}"><button type="button" class="btn sm" data-action="exp.more">Show ${Math.min(EXP_PAGE, moreCount)} more</button> <button type="button" class="btn sm quiet" data-action="exp.all">Show all ${filtered.length}</button> <span class="exp-more-count">Showing ${visible.length} of ${filtered.length}</span></td></tr>`
+    : '';
 
   // One running total per currency the ledger actually holds, rather than one
   // raw sum printed in the book's currency. The form offers six currencies and
@@ -8808,6 +8832,7 @@ function renderExpenses() {
       <td>${actionCell}</td>
     </tr>`;
   }).join('')
+    + moreRow
     + expenseTotalsFootHtml(expTotals, showSelectCol);
 
   _hydrateReceiptThumbs(body);
@@ -8821,6 +8846,7 @@ function renderExpenses() {
  */
 async function focusExpenseRow(id) {
   _expMissingReceiptOnly = false;
+  _expLimit = Infinity; _expPageSig = `${activeBook}|false`;
   renderExpenses();
   const el = await whenDrawn(() => findByData($('exp-body'), 'tr[data-exp-id]', 'expId', String(id)));
   if (!el) return false;

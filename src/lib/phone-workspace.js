@@ -3,9 +3,15 @@ export function createPhonePageMemory(win) {
   const positions = new Map();
   let frame = null;
   const phone = () => win.matchMedia?.('(max-width: 768px)').matches;
+  // Reading scrollY while the page is changing makes the browser lay it out
+  // there and then; at the start of a tab switch that cost a quarter of a
+  // second on a phone. The position is kept as the page scrolls instead.
+  let lastY = win.scrollY || 0;
+  const tracked = typeof win.addEventListener === 'function';
+  if (tracked) win.addEventListener('scroll', () => { lastY = win.scrollY; }, { passive: true });
   return {
     leave(key) {
-      if (phone() && key) positions.set(key, win.scrollY);
+      if (phone() && key) positions.set(key, tracked ? lastY : win.scrollY);
       if (frame !== null) win.cancelAnimationFrame(frame);
       frame = null;
     },

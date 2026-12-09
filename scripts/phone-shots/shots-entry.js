@@ -29,6 +29,14 @@ try {
 window.fetch = () => Promise.reject(new Error('network disabled in phone-shots'));
 window.open = () => null;
 
+// ?big=1: a busy shop's volume of rows for speed checks (npm run perf).
+const big = new URLSearchParams(location.search).has('big') ? await import('../perf/big-seed.js') : null;
+if (big) {
+  big.inflateStates(demoStates);
+  demoSettings.taxCenter = big.inflateTaxCenter(demoSettings.taxCenter);
+  try { localStorage.setItem('lyrical-bank-check-v1:publisher', JSON.stringify({ lines: big.bankLines() })); } catch { /* storage full */ }
+}
+
 const cloud = createFakeCloud(demoBooks, demoStates);
 // Tax Centre settings, read at sign-in by loadTaxCenter (src/main.js:4206).
 for (const [key, value] of Object.entries(demoSettings)) cloud.settings[key] = value;

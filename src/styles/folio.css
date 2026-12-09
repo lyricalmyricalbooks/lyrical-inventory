@@ -997,3 +997,12 @@ tr.is-money-spotlit{outline-offset:-2px;}
 
 .money-nav-badge[hidden]{display:none !important;}
 .finder-dup-actions{display:flex;flex-wrap:wrap;gap:var(--space-2);margin-top:var(--space-2);}
+
+/* Expenses: "Show 50 more" under a long ledger, like History. */
+.exp-more-row td { text-align: center; padding: var(--space-3) var(--space-2); }
+.exp-more-row .btn { min-height: var(--target-min); }
+.exp-more-count { color: var(--content-secondary); font-size: var(--text-sm); margin-left: var(--space-2); }
+@media (max-width: 768px) {
+  .exp-more-row td { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--space-2); }
+  .exp-more-count { width: 100%; margin-left: 0; }
+}
