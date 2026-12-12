@@ -13,7 +13,6 @@ import { $, TAX_CENTER, isAuthor, showToast, today, saveState, healExpenseRates 
 import { BOOKS, states, withActiveBook } from '../core/store.js';
 import { runLedgerChecks, foldFields, quietKey } from '../lib/ledger-checks.js';
 import { gapNoteState, snoozeUntil, DEFAULT_SNOOZE_DAYS } from '../lib/deduction-gaps.js';
-import { priceChangeFrom } from '../lib/subscription-receipts.js';
 import { registerActions } from '../lib/actions.js';
 import { confirmDialog } from '../lib/modal.js';
 import { escapeHtml } from '../lib/html.js';
@@ -523,12 +522,10 @@ async function applyAmount(id) {
 async function applyPrice(id) {
   const f = findingById(id);
   const sub = f?.subId ? (TAX_CENTER.recurring || []).find(s => s && s.id === f.subId) : null;
-  const change = sub && priceChangeFrom(sub, f.from, f.suggested);
+  const change = sub && f.pricePatch;
   if (!change) { showToast('That has changed since. Have another look.', 'warn'); rerender(); return; }
   const subBefore = JSON.parse(JSON.stringify(sub));
   Object.assign(sub, change);
-  const added = (sub.rateChanges || []).find(c => c && c.effectiveFrom === f.from);
-  if (added) added.note = 'New price, from your bank';
   const lines = (f.rows || []).map(r => businessRow(r.id)).filter(row => row && row.origAmount == null);
   const linesBefore = lines.map(row => ({ ...row }));
   lines.forEach(row => _setExpenseAmount(row, roundCents(f.suggested)));

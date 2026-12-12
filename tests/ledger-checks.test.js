@@ -258,6 +258,26 @@ describe('bank double charges', () => {
 });
 
 describe('price jumps', () => {
+  it('corrects later conflicting rates without changing the billing day or future prices', () => {
+    const sub = { id: 'net', amount: 51, startDate: '2026-09-01', currency: 'CAD', rateChanges: [
+      { effectiveFrom: '2026-10-01', amount: 56.5 },
+      { effectiveFrom: '2026-12-01', amount: 49.72 },
+      { effectiveFrom: '2026-12-03', amount: 49.72 },
+      { effectiveFrom: '2026-12-09', amount: 49.72, movesCharge: true, note: 'Bill day' },
+      { effectiveFrom: '2027-01-01', amount: 65 },
+    ] };
+    const expenses = ['10', '12'].map(m => ({
+      recurringId: 'net', date: '2026-' + m + '-01', bankDate: '2026-' + m + '-09', bankAmount: 56.5, amount: 56.5,
+    }));
+    const [p] = findPriceJumps({ subscriptions: [sub], expenses });
+    expect(p.from).toBe('2026-12-01');
+    expect(p.detail).toContain('49.72');
+    expect(p.pricePatch.rateChanges.map(r => r.amount)).toEqual([56.5, 56.5, 56.5, 56.5, 65]);
+    expect(p.pricePatch.rateChanges[3]).toMatchObject({ movesCharge: true, note: 'Bill day' });
+    expect(sub.rateChanges[1].amount).toBe(49.72);
+    expect(findPriceJumps({ subscriptions: [{ ...sub, ...p.pricePatch }], expenses })).toEqual([]);
+  });
+
   it('flags a subscription whose bank charges moved off its price', () => {
     const sub = { id: 's1', desc: 'Freedom Mobile', amount: 56.5, currency: 'CAD', startDate: '2026-01-05', frequency: 'monthly' };
     const lines = [
