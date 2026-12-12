@@ -18,7 +18,7 @@
 
 import { allCanonicalExpenses } from './expense-categories.js';
 import { findExpenseRule } from './expense-rules.js';
-import { findSubscriptionDoubles, isSubscriptionLine, hasReceiptProof } from './subscription-receipts.js';
+import { findSubscriptionDoubles, isSubscriptionLine, hasReceiptProof, priceChangeFrom } from './subscription-receipts.js';
 import { expenseMissingReceipt } from './receipt-storage.js';
 import { roundCents, getBookCurrencyCode, normalizeCurrencyCode } from './money.js';
 import { shopWords } from './bank-match.js';
@@ -797,13 +797,31 @@ export function findPriceJumps({ lines = [], subscriptions = [], expenses = [] }
       if (Math.abs(Number(e.bankAmount) - paid) > 0.01) break;
       streak.push(e);
     }
-    const first = streak[streak.length - 1];
-    // The change starts with the charge itself, whichever of its two dates
-    // comes first, so the period that charge paid for is at the new price too.
-    const from = [str(first.date), str(first.bankDate)].filter(d => Number.isFinite(dayNumber(d))).sort()[0];
-    const set = Number(amountOnDate(sub, from)) || sub.amount;
-    const setNow = Number(amountOnDate(sub, latest.date)) || sub.amount;
-    if (!(set > 0) || (Math.abs(paid - set) <= Math.max(0.5, set * 0.02) && Math.abs(paid - setNow) <= Math.max(0.5, setNow * 0.02))) continue;
+    // A matching first payment can be followed by a later rate override.
+    // Simulate the correction in order, only at evidenced charges and rate
+    // changes between each charge and its bank posting. Leave future rates alone.
+    const dates = new Set();
+    for (const e of streak) {
+      const [start, end] = [str(e.date), str(e.bankDate)].filter(d => Number.isFinite(dayNumber(d))).sort();
+      dates.add(start);
+      for (const r of sub.rateChanges) {
+        if (r.effectiveFrom >= start && r.effectiveFrom <= end) dates.add(r.effectiveFrom);
+      }
+    }
+    const planned = { ...sub };
+    const corrections = [];
+    for (const date of [...dates].sort()) {
+      const current = amountOnDate(planned, date);
+      if (!(current > 0) || Math.abs(paid - current) <= Math.max(0.5, current * 0.02)) continue;
+      const change = priceChangeFrom(planned, date, paid);
+      if (!change) continue;
+      const added = change.rateChanges?.find(r => r.effectiveFrom === date);
+      if (added && !sub.rateChanges.some(r => r.effectiveFrom === date && r.note)) added.note = 'New price, from your bank';
+      Object.assign(planned, change);
+      corrections.push({ date, current });
+    }
+    if (!corrections.length) continue;
+    const from = corrections[0].date;
     const steady = streak.length >= 2;
     const cur = upper(sub.currency) || 'CAD';
     const stale = streak.filter(e => Math.abs((Number(e.origAmount ?? e.amount) || 0) - paid) > 0.01);
@@ -815,8 +833,9 @@ export function findPriceJumps({ lines = [], subscriptions = [], expenses = [] }
       kind: 'price',
       level: steady ? 'high' : 'check',
       title: `${sub.desc || 'A subscription'} now costs ${money(paid, cur)}`,
-      detail: `Your bank paid ${money(paid, cur)} on ${plainDate(latest.bankDate || latest.date)}${steady ? ` and ${streak.length === 2 ? 'the time before' : `the ${streak.length - 1} times before`}` : ''}, but the subscription is set to ${money(set, cur)}, so it keeps posting the ${paid > set ? 'lower' : 'higher'} price.`,
-      prompt: `Update the subscription to ${money(paid, cur)} from ${plainDate(from)}${fixLines}?`,
+      detail: `Your bank paid ${money(paid, cur)} on ${plainDate(latest.bankDate || latest.date)}. The subscription has a different price on ${corrections.map(c => `${plainDate(c.date)} (${money(c.current, cur)})`).join(', ')}.`,
+      prompt: `Update ${corrections.length === 1 ? 'the subscription' : 'these ' + corrections.length + ' rates'} to ${money(paid, cur)} from ${plainDate(from)}${fixLines}?`,
+      pricePatch: { amount: planned.amount, rateChanges: planned.rateChanges },
       amount: paid, currency: cur, subId: sub.id, suggested: roundCents(paid), from,
       rows: stale.map(e => rowRef({ ...e, _scope: 'business', _cat: e.cat })),
     });
