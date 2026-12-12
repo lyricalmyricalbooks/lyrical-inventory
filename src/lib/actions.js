@@ -22,6 +22,17 @@
 // screen (`intel.`, `bc.`); registering a name twice is an error.
 
 const registry = new Map();
+const pending = new WeakSet();
+let reportFailure;
+
+export function onActionFailure(handler) {
+  reportFailure = handler;
+}
+
+function failed(name, error) {
+  console.error(`[actions] ${name} failed`, error);
+  try { reportFailure?.(name); } catch (_) { /* reporting must never block another action */ }
+}
 const EVENTS = { click: 'action', change: 'onChange', input: 'onInput' };
 let wired = false;
 
@@ -56,14 +67,33 @@ function run(event) {
   const name = el.dataset[key];
   const fn = registry.get(name);
   if (!fn) {
-    console.warn(`[actions] nothing registered for "${name}"`);
+    // Receipt Finder handles its own unqualified names inside its panel.
+    if (name?.includes('.')) failed(name, new Error('No registered action'));
     return;
   }
-  // An async handler's failure is reported rather than left unhandled.
+  // Deduplicate only clicks on the same button. Input events, other rows
+  // and separate Stop/Cancel buttons must remain responsive.
+  const button = event.type === 'click' && el.matches('button');
+  if (button && (pending.has(el) || el.matches(':disabled'))) return;
+  const busy = el.getAttribute('aria-busy');
   try {
     const out = fn(el, event);
-    if (out && typeof out.then === 'function') out.then(null, err => console.error(`[actions] ${name} failed`, err));
+    if (!out || typeof out.then !== 'function') return;
+    if (button) {
+      pending.add(el);
+      el.setAttribute('aria-busy', 'true');
+    }
+    const release = () => {
+      if (!button) return;
+      pending.delete(el);
+      if (busy === null) el.removeAttribute('aria-busy');
+      else el.setAttribute('aria-busy', busy);
+    };
+    Promise.resolve(out).then(release, err => {
+      release();
+      failed(name, err);
+    });
   } catch (err) {
-    console.error(`[actions] ${name} failed`, err);
+    failed(name, err);
   }
 }

@@ -707,7 +707,7 @@ import {
   announceBookChanged, announceBookSaved, onBookEvent,
 } from './core/store.js';
 import { lazyFeature } from './lib/lazy-feature.js';
-import { registerActions } from './lib/actions.js';
+import { onActionFailure, registerActions } from './lib/actions.js';
 import { OPEN_CALL_EXPORTS } from './lib/opencall-handlers.js';
 import { parseMarkdownToHtml } from './lib/markdown.js';
 import { readableSubmissions } from './lib/submissions.js';
@@ -745,6 +745,11 @@ export const quickLogFeature = lazyFeature(() => import('./features/quick-log.js
 const intelActionStubs = Object.fromEntries(INTEL_ACTION_NAMES.map(name => [
   name, (el, event) => intelScreen.get().then(m => m.intelActions[name](el, event), () => undefined),
 ]));
+
+onActionFailure(name => {
+  reportClientError('action', /^[\w.-]+$/.test(name) ? name : 'Unknown control');
+  showToast('The app couldn’t finish this action. Check whether it took effect before trying again.', 'err', 7000);
+});
 
 registerActions({
   ...intelActionStubs, ...bigCartelActions, ...claudeSettingsActions,

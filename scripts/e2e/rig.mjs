@@ -31,6 +31,11 @@ export async function startRig(name, { port = 5299, beforeLoad = null } = {}) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const page = await context.newPage();
   page.on('pageerror', (err) => pageErrors.push(err.message));
+  page.on('console', msg => {
+    if (msg.type() === 'error' && msg.text().startsWith('[actions]')) {
+      pageErrors.push(msg.text().split(' failed')[0] + ' failed');
+    }
+  });
   // Only the dev server answers; everything else fails like a phone with no signal.
   await page.route('**/*', (route) => (route.request().url().startsWith(base) ? route.continue() : route.abort()));
   if (beforeLoad) await beforeLoad(context, page);

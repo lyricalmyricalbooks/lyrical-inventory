@@ -4,7 +4,7 @@ import { describe, it, expect, vi, afterEach, beforeAll } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { registerActions, registeredActions } from '../src/lib/actions.js';
+import { onActionFailure, registerActions, registeredActions } from '../src/lib/actions.js';
 import { loadApp } from './helpers/load-app.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -21,6 +21,34 @@ describe('named actions', () => {
     const [el, event] = go.mock.calls[0];
     expect(el.dataset.id).toBe('it\'s "7"');
     expect(event.type).toBe('click');
+  });
+
+  it('blocks repeat clicks until settlement, reports failure and releases the button for retry', async () => {
+    const report = vi.fn();
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    onActionFailure(report);
+    try {
+      const save = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(true);
+      registerActions({ 'test.save': save });
+      document.body.innerHTML = '<button data-action="test.save">Save</button><button data-action="test.missing">Missing</button>';
+      const [button, missing] = document.querySelectorAll('button');
+      button.click();
+      button.click();
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(button.getAttribute('aria-busy')).toBe('true');
+      missing.click();
+      expect(report).toHaveBeenCalledWith('test.missing');
+      await Promise.resolve();
+      expect(report).toHaveBeenCalledWith('test.save');
+      expect(button.hasAttribute('aria-busy')).toBe(false);
+      button.click();
+      await Promise.resolve();
+      expect(save).toHaveBeenCalledTimes(2);
+      expect(button.hasAttribute('aria-busy')).toBe(false);
+    } finally {
+      onActionFailure(null);
+      err.mockRestore();
+    }
   });
 
   it('runs change and input actions on form fields', () => {
