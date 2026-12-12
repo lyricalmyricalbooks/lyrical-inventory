@@ -1,6 +1,7 @@
 // Reliability round 5: saying when a device is running out of room for the app.
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { QUICK_SAVE_LIMIT_BYTES, checkDeviceSpace, describeDeviceSpace, quickSaveBytes, sizeWords } from '../src/lib/device-space.js';
+import { logNotification, readNotificationLog } from '../src/lib/notification-log.js';
 import { appAlertEntries, clearAppAlerts } from '../src/lib/app-alert.js';
 
 const GB = 1024 ** 3;
@@ -26,9 +27,35 @@ describe('room for the app', () => {
     expect(full.detail).toMatch(/Connect to the internet so they upload/);
   });
 
-  it('watches the small quick-save space too', () => {
-    const card = describeDeviceSpace({ usage: MB, quota: 10 * GB, quickSave: 0.9 * QUICK_SAVE_LIMIT_BYTES });
-    expect(card.detail).toMatch(/quick-save space on this device is 90% full/);
+  it('checks actual headroom and cleans up only its own probe', async () => {
+    const data = { pending: 'x'.repeat(QUICK_SAVE_LIMIT_BYTES / 2) };
+    const storage = store(data);
+    storage.removeItem = key => { delete data[key]; };
+    let limit = Infinity;
+    storage.setItem = (key, value) => {
+      if (value.length > limit) throw Object.assign(new Error(), { name: 'QuotaExceededError' });
+      data[key] = value;
+    };
+    const check = () => checkDeviceSpace({ nav: null, store: storage });
+    limit = 0;
+    expect(await check()).toMatchObject({ tone: 'failed' });
+    limit = 10000;
+    expect(await check()).toMatchObject({ tone: 'offline' });
+    limit = Infinity;
+    expect(await check()).toBeNull();
+    expect(Object.keys(data)).toEqual(['pending']);
+    expect(data.pending.length).toBe(QUICK_SAVE_LIMIT_BYTES / 2);
+  });
+
+  it('retires stale storage notices without clearing other news', async () => {
+    const items = {};
+    vi.stubGlobal('localStorage', store(items));
+    try {
+      logNotification({ id: 'orders', title: 'An order' });
+      logNotification({ id: 'device-space', title: 'Old warning' });
+      await checkDeviceSpace({ nav: null, store: store() });
+      expect(readNotificationLog().map(item => item.kind)).toEqual(['orders']);
+    } finally { vi.unstubAllGlobals(); }
   });
 
   it('measures the quick-save space as the browser counts it', () => {

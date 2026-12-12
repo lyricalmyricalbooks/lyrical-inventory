@@ -5,13 +5,10 @@
 // itself. A phone that is nearly full can refuse to keep any more, and the
 // first sign used to be a change that silently didn't stick while offline.
 //
-// Twice a day this asks the browser how much room the app has and how much it
-// uses, and how full the small quick-save space (localStorage, about 5 MB in
-// every browser) is. Past four-fifths of either, one calm card says so in
-// plain words, and the browser is asked to keep the app's data rather than
-// clear it when space runs low. The card goes away by itself once there is
-// room again.
+// Check the browser quota separately from quick saves. Browsers account for
+// strings differently, so test spare capacity before warning about quick saves.
 
+import { readNotificationLog, removeNotification } from './notification-log.js';
 import { dismissAppAlert, pushAppAlert } from './app-alert.js';
 import { startWatch } from './watch-schedule.js';
 
@@ -20,7 +17,7 @@ export const SPACE_FULL = 0.95;
 // Browsers give a site about 5 MB of localStorage (counted in UTF-16 units).
 export const QUICK_SAVE_LIMIT_BYTES = 5 * 1024 * 1024;
 const CHECK_EVERY_MS = 12 * 60 * 60 * 1000;
-const STAMP_KEY = 'lm-device-space-checked';
+
 
 /** A size in words: "640 MB", "1.2 GB". */
 export function sizeWords(bytes) {
@@ -31,7 +28,7 @@ export function sizeWords(bytes) {
   return `${Math.max(1, Math.round(n / 1024))} KB`;
 }
 
-/** Bytes this site's localStorage holds (two per character, as browsers count it). */
+/** Bytes this site's localStorage holds (two per character, conservative estimate). */
 export function quickSaveBytes(store = typeof localStorage === 'undefined' ? null : localStorage) {
   if (!store) return 0;
   let chars = 0;
@@ -44,21 +41,43 @@ export function quickSaveBytes(store = typeof localStorage === 'undefined' ? nul
   return chars * 2;
 }
 
-/**
- * What to say about the room left, or null when there's plenty.
- * `usage`/`quota` from navigator.storage.estimate() (either may be missing);
- * `quickSave` from quickSaveBytes().
- */
-export function describeDeviceSpace({ usage = 0, quota = 0, quickSave = 0 } = {}) {
+// A temporary write tests room for another save without touching user keys.
+// Only quota failures indicate pressure. Restricted storage is inconclusive.
+function quickSavePressure(store) {
+  if (!store?.removeItem || quickSaveBytes(store) < SPACE_TIGHT * QUICK_SAVE_LIMIT_BYTES) return null;
+  const key = 'lm-space-probe-' + Math.random().toString(36).slice(2);
+  try {
+    if (store.getItem(key) !== null) return null;
+    for (const chars of [256 * 1024, 8192]) {
+      try {
+        store.setItem(key, 'x'.repeat(chars));
+      } catch (error) {
+        if (error?.name !== 'QuotaExceededError' && error?.code !== 22) return null;
+        continue;
+      }
+      store.removeItem(key);
+      return chars === 8192 ? 'low' : null;
+    }
+    return 'critical';
+  } catch (_) { return null; }
+}
+
+export function describeDeviceSpace({ usage = 0, quota = 0, pressure = null } = {}) {
   const overall = quota > 0 ? usage / quota : 0;
-  const quick = quickSave / QUICK_SAVE_LIMIT_BYTES;
-  const worst = Math.max(overall, quick);
-  if (worst < SPACE_TIGHT) return null;
-  const full = worst >= SPACE_FULL;
-  const pct = Math.min(100, Math.round(worst * 100));
-  const where = overall >= quick
-    ? `The app is using ${sizeWords(usage)} of the ${sizeWords(quota)} this browser lets it keep here (${pct}%).`
-    : `The app’s quick-save space on this device is ${pct}% full.`;
+  if (pressure === 'critical' || (pressure === 'low' && overall < SPACE_FULL)) {
+    const critical = pressure === 'critical';
+    return {
+      id: 'device-space',
+      icon: '⚠',
+      tone: critical ? 'failed' : 'offline',
+      title: critical ? 'Very little room for quick saves' : 'Room for quick saves is running low',
+      detail: 'This browser has limited room for offline changes. Stay online and check that changes have synced before closing the app. Avoid clearing site data while changes are pending.',
+    };
+  }
+  if (overall < SPACE_TIGHT) return null;
+  const full = overall >= SPACE_FULL;
+  const pct = Math.min(100, Math.round(overall * 100));
+  const where = `The app is using ${sizeWords(usage)} of the ${sizeWords(quota)} this browser lets it keep here (${pct}%).`;
   return {
     id: 'device-space',
     icon: '⚠',
@@ -81,25 +100,31 @@ export async function checkDeviceSpace({
     usage = Number(est?.usage) || 0;
     quota = Number(est?.quota) || 0;
   } catch (_) { /* unsupported: judge on the quick-save space alone */ }
-  const card = describeDeviceSpace({ usage, quota, quickSave: quickSaveBytes(store) });
+  const card = describeDeviceSpace({ usage, quota, pressure: quickSavePressure(store) });
+  // The home screen also reads persisted notifications after a reload.
+  const stale = readNotificationLog().filter(item => item.kind === 'device-space'
+    && (!card || item.title !== card.title || item.detail !== card.detail));
+  for (const item of stale) removeNotification(item.uid);
   if (card) {
     pushAppAlert(card);
     // Ask the browser not to clear the app's data when the device runs out.
     try { if (nav?.storage?.persist) await nav.storage.persist(); } catch (_) { /* not granted */ }
   } else {
     dismissAppAlert('device-space');
+    if (stale.length) {
+      try { globalThis.window?.onNotificationLogged?.(); } catch (_) { /* optional repaint */ }
+    }
   }
   return card;
 }
 
 /** Look now and then twice a day while the app is open. */
 export function startDeviceSpaceWatch({ store = typeof localStorage === 'undefined' ? null : localStorage, now = () => Date.now() } = {}) {
+  // Always revalidate on startup, even if another tab checked recently.
+  let last = -Infinity;
   return startWatch(() => {
-    try {
-      const last = Number(store?.getItem(STAMP_KEY)) || 0;
-      if (now() - last < CHECK_EVERY_MS) return;
-      store?.setItem(STAMP_KEY, String(now()));
-    } catch (_) { /* blocked storage: still look */ }
+    if (now() - last < CHECK_EVERY_MS) return;
+    last = now();
     void checkDeviceSpace({ store });
   }, { intervalMs: 60 * 60 * 1000 });
 }
