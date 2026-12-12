@@ -3438,8 +3438,10 @@ function saveSyncQueueToDevice() {
  */
 async function syncOverflowTakenByAnotherTab() {
   if (_syncOverflowState !== 'stored' || !syncQueue.some(item => !item.adopted)) return false;
-  const records = await overflowStep(() => _syncOverflow.readAll());
-  return _syncOverflowState === 'stored' && !records.some(r => r.key === SYNC_QUEUE_STORAGE_KEY);
+  const seq = _syncSaveSeq;
+  const present = await overflowStep(() => _syncOverflow.has(SYNC_QUEUE_STORAGE_KEY));
+  if (seq !== _syncSaveSeq || _syncOverflowState !== 'stored') return false;
+  return present === null ? null : !present;
 }
 
 // Changes kept in IndexedDB by this tab before a reload, or by a tab that is
@@ -3452,15 +3454,16 @@ export async function adoptOverflowSyncChanges() {
   // left behind). After that this tab writes and clears it itself, and a read
   // racing that clear must not bring back changes that already uploaded.
   const readOwn = !_ownOverflowRead;
-  _ownOverflowRead = true;
-  const records = await overflowStep(() => _syncOverflow.readAll());
-  if (readOwn && records.some(r => r.key === SYNC_QUEUE_STORAGE_KEY)) _syncOverflowUsed = true;
-  if (!records.length) return;
   const storage = getLocalStorage();
-  const now = Date.now();
-  const take = records.filter(r => r.key === SYNC_QUEUE_STORAGE_KEY
-    ? readOwn
-    : isOrphanQueueKey(storage, r.key, SYNC_TAB_ID, now));
+  const take = await overflowStep(async () => {
+    const now = Date.now();
+    const records = await _syncOverflow.readMatching(key => key === SYNC_QUEUE_STORAGE_KEY
+      ? readOwn && !_ownOverflowRead
+      : isOrphanQueueKey(storage, key, SYNC_TAB_ID, now));
+    if (records !== null) _ownOverflowRead = true;
+    return records || [];
+  });
+  if (take.some(r => r.key === SYNC_QUEUE_STORAGE_KEY)) _syncOverflowUsed = true;
   if (!take.length) return;
   const have = new Set(syncQueue.map(item => item.qid).filter(Boolean));
   const fresh = [];
@@ -3718,6 +3721,13 @@ async function processSyncQueue() {
   if (_syncOverflowState === 'stored') {
     _syncFlushing = true;
     try { takenFromOverflow = await syncOverflowTakenByAnotherTab(); } finally { _syncFlushing = false; }
+    if (takenFromOverflow === null) {
+      // An aborted read tells us nothing about ownership. Keep the queue
+      // intact and recheck before either uploading or dropping these rows.
+      clearTimeout(_syncRetryTimer);
+      _syncRetryTimer = setTimeout(processSyncQueue, 5000);
+      return;
+    }
     if (takenFromOverflow) _syncOverflowState = 'none';
   }
   if (takenFromOverflow || syncQueueTakenByAnotherTab()) {
