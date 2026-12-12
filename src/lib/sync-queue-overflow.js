@@ -52,19 +52,31 @@ export function createSyncOverflowStore(indexedDB = globalThis.indexedDB, dbName
     });
   }
 
+  // Filter keys before fetching values. Keep both steps in one transaction so
+  // a second tab cannot change the records between inspection and retrieval.
+  function readMatching(include) {
+    return run('readonly', store => {
+      const keys = store.getAllKeys();
+      const reads = [];
+      keys.onsuccess = () => {
+        for (const key of keys.result) {
+          if (include(key)) reads.push({ key, request: store.get(key) });
+        }
+      };
+      return reads;
+    }, reads => reads.map(({ key, request }) => ({
+      key: String(key), queue: Array.isArray(request.result) ? request.result : [],
+    })), null);
+  }
+
   return {
     /** Store one tab's queue. Resolves true once it has committed. */
-    put: (key, queue) => run('readwrite', store => store.put(JSON.parse(JSON.stringify(queue)), key), () => true, false),
+    put: (key, queue) => run('readwrite', store => store.put(queue, key), () => true, false),
     /** Resolves true once that key is gone. */
     remove: key => run('readwrite', store => store.delete(key), () => true, false),
-    /** Every stored queue, as `{ key, queue }`. */
-    readAll: () => run('readonly', store => {
-      const keys = store.getAllKeys();
-      const values = store.getAll();
-      return { keys, values };
-    }, ({ keys, values }) => (keys.result || []).map((key, i) => ({
-      key: String(key),
-      queue: Array.isArray(values.result?.[i]) ? values.result[i] : [],
-    })), []),
+    // Null means unreadable. Only a successful lookup can prove absence.
+    has: key => run('readonly', store => store.count(key), req => req.result > 0, null),
+    readMatching,
+    readAll: async () => await readMatching(() => true) ?? [],
   };
 }

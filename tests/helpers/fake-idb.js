@@ -23,17 +23,19 @@ export function createFakeIndexedDB() {
             const data = stores.get(store);
             const tx = {};
             const ops = [];
-            const request = (fn) => { const r = {}; ops.push(() => { r.result = fn(); }); return r; };
+            const request = (fn) => { const r = {}; ops.push(() => { r.result = fn(); r.onsuccess?.(); }); return r; };
             tx.objectStore = () => ({
               put: (value, key) => request(() => { data.set(key, structuredClone(value)); return key; }),
               delete: key => request(() => { data.delete(key); }),
+              count: key => request(() => Number(data.has(key))),
               get: key => request(() => structuredClone(data.get(key))),
               getAll: () => request(() => [...data.values()].map(v => structuredClone(v))),
               getAllKeys: () => request(() => [...data.keys()]),
             });
             setTimeout(() => {
               if (mode === 'readwrite' && fake.failWrites) { tx.onabort?.(); return; }
-              ops.forEach(op => op());
+              if (mode === 'readonly' && fake.failReads) { tx.onabort?.(); return; }
+              for (const op of ops) op();
               tx.oncomplete?.();
             }, 0);
             return tx;

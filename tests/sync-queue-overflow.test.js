@@ -7,6 +7,22 @@ import { createSyncOverflowStore } from '../src/lib/sync-queue-overflow.js';
 import { SYNC_TAB_PREFIX } from '../src/lib/sync-queue-store.js';
 
 describe('createSyncOverflowStore', () => {
+  it('checks ownership and skips active queues without cloning their values', async () => {
+    const db = createFakeIndexedDB();
+    const store = createSyncOverflowStore(db, 'db');
+    await store.put('gone', [{ bookId: 'x' }]);
+    const records = db.dbs.get('db').get('queues');
+    records.set('active', [{ bookId: 'y' }]);
+    const get = vi.spyOn(records, 'get');
+    expect(await store.has('active')).toBe(true);
+    expect(await store.has('missing')).toBe(false);
+    expect(await store.readMatching(key => key === 'gone')).toEqual([{ key: 'gone', queue: [{ bookId: 'x' }] }]);
+    expect(get.mock.calls).toEqual([['gone']]);
+    db.failReads = true;
+    expect(await store.has('active')).toBeNull();
+    expect(await store.readMatching(() => true)).toBeNull();
+  });
+
   it('stores, lists and removes queues', async () => {
     const store = createSyncOverflowStore(createFakeIndexedDB(), 'db');
     expect(await store.put('lm-sync-queue:a', [{ bookId: 'x', state: {} }])).toBe(true);
@@ -53,6 +69,27 @@ function fillLocalStorage() {
 }
 
 describe('a full phone', () => {
+  it('keeps a sale through a failed ownership check and uploads it once after recovery', async () => {
+    fillLocalStorage();
+    app.setOnline(false);
+    app.main.states[A].hist.unshift({ ...SALE, num: 'READ-RETRY' });
+    await app.main.saveState(A);
+    await vi.waitFor(() => expect(overflow().size).toBe(1));
+    idb.failReads = true;
+    try {
+      app.setOnline(true);
+      await app.settle(20);
+      expect(app.main.syncQueue).toHaveLength(1);
+      expect(app.cloud.savesFor(A)).toHaveLength(0);
+    } finally {
+      idb.failReads = false;
+    }
+    app.setOnline(false);
+    app.setOnline(true);
+    await vi.waitFor(() => expect(overflow().size).toBe(0));
+    expect(app.cloud.savesFor(A).map(s => s.state.hist[0].num)).toEqual(['READ-RETRY']);
+  });
+
   it('keeps an offline sale in IndexedDB, without the "could be lost" warning, and clears it once uploaded', async () => {
     fillLocalStorage();
     app.setOnline(false);
