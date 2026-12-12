@@ -21,6 +21,7 @@ import {
   showToast,
 } from '../main.js';
 import { BOOKS, states } from '../core/store.js';
+import { bulkModes, previewBulk } from '../lib/intel-bulk.js';
 import { recognizedRevenueOf } from './dashboard.js';
 import { escapeHtml } from '../lib/html.js';
 import { localDay } from '../lib/calendar-day.js';
@@ -303,6 +304,10 @@ function intelBatchHtml(b) {
         <strong>${escapeHtml(b.summary || 'Changes to your records')}</strong>
       </div>
 
+      ${!settled && b.items.length > 1 ? `<div class="intel-proposal-actions">
+        <button type="button" class="btn ghost sm sys-target" data-action="intel.select" data-batch="${escapeHtml(b.id)}" data-all="yes">Select all</button>
+        <button type="button" class="btn ghost sm sys-target" data-action="intel.select" data-batch="${escapeHtml(b.id)}">Select none</button>
+      </div>` : ''}
       <table class="intel-edits"><tbody>${rows}</tbody></table>
 
       ${money && !settled ? `<p class="intel-proposal-warn">${money === 1 ? 'One of these changes' : `${money} of these changes`} affects money — prices, shares, amounts or a shop's commission. Worth a second look.</p>` : ''}
@@ -428,7 +433,55 @@ function intelModelSwitchHtml() {
   return html;
 }
 
+function setupBulkEditor() {
+  const panel = $i('intel-bulk');
+  if (!panel) return;
+  panel.hidden = isAuthor();
+  if (panel.hidden || panel.dataset.ready) return;
+  const mode = $i('intel-operation');
+  const category = $i('intel-category');
+  const value = $i('intel-value');
+  for (const [key, [title]] of Object.entries(bulkModes)) mode.add(new Option(title, key));
+  category.add(new Option('Choose a category', ''));
+  for (const name of EXPENSE_CATEGORIES) category.add(new Option(name, name));
+  mode.onchange = () => {
+    const expense = mode.value === 'category';
+    value.hidden = expense;
+    value.value = category.value = '';
+    category.hidden = !expense;
+    $i('intel-search').value = '';
+    $i('intel-search').placeholder = expense ? 'Expense description' : 'Title, author, ISBN or all if blank';
+    $i('intel-value-label').textContent = bulkModes[mode.value][1];
+    $i('intel-value-label').htmlFor = expense ? category.id : value.id;
+    $i('intel-bulk-error').textContent = '';
+  };
+  mode.onchange();
+  panel.dataset.ready = 'true';
+}
+
+function previewIntelChanges() {
+  if (isAuthor()) return;
+  const error = $i('intel-bulk-error');
+  if (intelPending) { error.textContent = 'Wait for the answer or stop the chat first.'; return; }
+  const mode = $i('intel-operation').value;
+  const result = previewBulk({
+    mode, search: $i('intel-search').value,
+    value: $i(mode === 'category' ? 'intel-category' : 'intel-value').value,
+  }, { books: BOOKS, taxCenter: TAX_CENTER, expenseCategories: EXPENSE_CATEGORIES });
+  error.textContent = result.error || '';
+  if (!result.ok) return;
+  const id = 'b' + (++proposalSeq);
+  INTEL_PROPOSALS.set(id, { ...result.batch, id, status: 'open', skipped: [] });
+  INTEL_MESSAGES.push({ role: 'app', text: 'Local bulk edit', at: Date.now(), proposals: [id] });
+  $i('intel-bulk').open = false;
+  saveIntelThread();
+  renderIntel();
+  document.querySelector('[data-proposal="' + id + '"]')?.scrollIntoView({ block: 'start' });
+  setIntelStatus('Preview ready. Review the selected changes.');
+}
+
 function renderIntel() {
+  setupBulkEditor();
   const thread = $i('intel-thread');
   if (!thread) return;
   if (isAuthor()) {
@@ -841,12 +894,21 @@ async function applyIntelProposal(batchId) {
       ]).concat(live.length > 12 ? [['…and more', `${live.length - 12} further changes`]] : []),
     }
   );
-  if (!ok) return;
+  if (!ok || isAuthor() || b.status !== 'open' || INTEL_PROPOSALS.get(batchId) !== b) return;
 
   const groups = new Map();
   const missing = [];
   for (const it of live) {
     const rec = liveRecordFor(it);
+    if (it.snapshot) {
+      const current = !rec ? null : it.target === 'book'
+        ? [rec.title, rec.author, rec.currency]
+        : [rec.desc, rec.date, rec.amount, rec.currency, rec.voided];
+      if (!rec || (rec[it.field] ?? null) !== it.before || JSON.stringify(current) !== JSON.stringify(it.snapshot)) {
+        showToast('Records changed since this preview. Nothing saved. Create a fresh preview.', 'warn', 6000);
+        return;
+      }
+    }
     if (!rec) { missing.push(it); continue; }
     const g = saveGroupFor(it);
     const bucket = groups.get(g.key) || { ...g, items: [] };
@@ -876,9 +938,11 @@ async function applyIntelProposal(batchId) {
   let saved = 0;
   for (const g of groups.values()) {
     try {
-      if (g.kind === 'catalog') await saveCatalogWithDeletions();
-      else if (g.kind === 'taxCenter') await saveTaxCenter({ rethrow: true });
-      else await saveState(g.bookId);
+      if (g.kind === 'catalog') {
+        if (await saveCatalogWithDeletions() === false) throw new Error('Catalogue save refused');
+      } else if (g.kind === 'taxCenter') {
+        if (await saveTaxCenter({ rethrow: true }) === false) throw new Error('Expense save refused');
+      } else await saveState(g.bookId);
       saved += g.items.length;
     } catch (e) {
       console.error('Could not save changes for', g.key, e);
@@ -939,9 +1003,25 @@ loadIntelThread();
 const intelActions = {
   'intel.retry': (el) => retryIntelQuestion(el.dataset.question),
   'intel.copy': (el) => copyIntelAnswer(el),
-  'intel.toggle': (el) => toggleIntelEdit(el.dataset.batch, el.dataset.ref),
+  'intel.toggle': (el) => {
+    const thread = $i('intel-thread');
+    const top = thread.scrollTop;
+    const { batch, ref } = el.dataset;
+    toggleIntelEdit(batch, ref);
+    thread.scrollTop = top;
+    Array.from(thread.querySelectorAll('.intel-tick')).find(btn =>
+      btn.dataset.batch === batch && btn.dataset.ref === ref)?.focus({ preventScroll: true });
+  },
   'intel.apply': (el) => applyIntelProposal(el.dataset.batch),
   'intel.dismiss': (el) => dismissIntelProposal(el.dataset.batch),
+  'intel.preview': previewIntelChanges,
+  'intel.select': (el) => {
+    const b = INTEL_PROPOSALS.get(el.dataset.batch);
+    if (!b || isAuthor() || b.status !== 'open') return;
+    b.skipped = el.dataset.all ? [] : b.items.map(it => it.ref);
+    saveIntelThread();
+    renderIntel();
+  },
   'intel.starter': (el) => askIntelStarter(el),
   'intel.scrollTo': (el) => scrollToIntelMessage(el.dataset.target),
   'intel.provider': (el) => setIntelProviderPref(el.dataset.value),

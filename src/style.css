@@ -21867,3 +21867,21 @@ body.bc-off .bc-stop-row { display: none; }
 .ship-bought-track { padding: 2px 6px; background: var(--surface-inset); border: var(--stroke-hair) solid var(--border-default); border-radius: var(--r2); color: var(--content-primary); }
 .ship-bought-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }
 .ship-bought-note { margin: var(--space-2) 0 0; font-size: var(--text-xs); color: var(--content-muted); }
+
+#intel-bulk {
+  margin-bottom: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface-sunken);
+  border: var(--stroke) solid var(--rule-ink);
+}
+#intel-bulk summary { cursor: pointer; font-weight: 800; line-height: 1.5; }
+#intel-bulk p { font-size: var(--text-sm); margin: var(--space-2) 0; }
+#intel-bulk [hidden], #intel-bulk-error:empty { display: none; }
+.intel-bulk-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  align-items: end;
+  gap: var(--space-3);
+}
+.intel-bulk-fields .form-group { min-width: 0; margin: 0; }
+.intel-bulk-fields :is(input, select) { width: 100%; min-width: 0; min-height: 44px; }
