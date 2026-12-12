@@ -985,18 +985,30 @@
     </div>
   </div>
 
+  <details id="intel-bulk" hidden>
+    <summary class="sys-target">Bulk edits · Prices, stock alerts, authors and expenses</summary>
+    <p>Works offline without AI. Preview up to 40 records, then choose which changes to save.</p>
+    <div class="intel-bulk-fields">
+      <div class="form-group"><label for="intel-operation">Action</label><select id="intel-operation"></select></div>
+      <div class="form-group"><label for="intel-search">Match records</label><input id="intel-search" type="search"></div>
+      <div class="form-group"><label id="intel-value-label" for="intel-value">New value</label><input id="intel-value"><select id="intel-category" hidden></select></div>
+      <button type="button" class="btn gold sys-target" data-action="intel.preview">Preview changes</button>
+    </div>
+    <p id="intel-bulk-error" role="status"></p>
+  </details>
+
   <div class="intel-disclosure" id="intel-disclosure" hidden>
     <div class="intel-disclosure-ic" aria-hidden="true">🔒</div>
     <div class="intel-disclosure-body">
       <strong>Before you start — where your figures go</strong>
-      <p>To answer a question, this screen sends the rows it needs — your sales, costs and takings — to Google's Gemini service, using the key you saved in Settings. Nothing goes anywhere until you ask something, and only you can open this screen.</p>
+      <p>Chat can send relevant sales, costs and takings to Gemini, Claude or OpenRouter, depending on your model and fallback settings. Bulk edits run locally without sending records to AI.</p>
       <button type="button" class="btn gold sm sys-target" onclick="acceptIntelDisclosure()">I understand</button>
     </div>
   </div>
 
   <!-- Once the privacy note is acknowledged, this one line stands in for it (phone). -->
   <div class="intel-privacy-line" id="intel-privacy-line" hidden>
-    <span class="intel-privacy-text">Privacy: your figures go to Gemini only when you ask</span>
+    <span class="intel-privacy-text">Only chat sends figures to AI</span>
     <button type="button" class="btn ghost sm sys-target" id="intel-privacy-toggle" aria-expanded="false" aria-controls="intel-disclosure" onclick="toggleIntelPrivacyDetails()">Details</button>
   </div>
 

@@ -88,7 +88,7 @@ describe('Customers: filters and exports fold on phone', () => {
 describe('Intelligence: the acknowledged privacy note becomes one line', () => {
   it('adds a one-line summary with a Details toggle beside the full card', () => {
     expect(indexHtml).toMatch(/id="intel-privacy-line"[^>]*hidden/);
-    expect(indexHtml).toMatch(/Privacy: your figures go to Gemini only when you ask/);
+    expect(indexHtml).toMatch(/Only chat sends figures to AI/);
     expect(indexHtml).toMatch(/id="intel-privacy-toggle"[^>]*onclick="toggleIntelPrivacyDetails\(\)"/);
     expect(indexHtml).toContain('id="intel-disclosure"');
   });

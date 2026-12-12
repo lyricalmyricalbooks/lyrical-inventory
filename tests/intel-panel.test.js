@@ -234,6 +234,25 @@ describe('approving a batch of changes', () => {
   });
   const batch = (items) => ({ id: 'b1', summary: 's', status: 'open', skipped: [], items, rejected: [], warnings: [] });
 
+  it('stops a stale bulk edit before writing any selected rows', async () => {
+    const h = harness();
+    h.INTEL_PROPOSALS.set('b1', batch([item({
+      field: 'listPrice', before: 60, after: 75, snapshot: ['The Hound', null, null],
+    })]));
+    await h.apply('b1');
+    expect(h.BOOKS.hound.listPrice).toBe(65);
+    expect(h.saveCatalogWithDeletions).not.toHaveBeenCalled();
+  });
+
+  it('rolls back a refused catalogue save and keeps the proposal open', async () => {
+    const h = harness();
+    h.saveCatalogWithDeletions.mockResolvedValueOnce(false);
+    h.INTEL_PROPOSALS.set('b1', batch([item()]));
+    await h.apply('b1');
+    expect(h.BOOKS.hound.isbn).toBe('—');
+    expect(h.INTEL_PROPOSALS.get('b1').status).toBe('open');
+  });
+
   it('asks first, then writes through the app own save path', async () => {
     const h = harness();
     h.INTEL_PROPOSALS.set('b1', batch([item()]));

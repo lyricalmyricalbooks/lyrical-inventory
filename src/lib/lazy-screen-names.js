@@ -12,7 +12,7 @@ export const INTEL_WINDOW_NAMES = [
 
 // The Intelligence panel's named actions (data-action="intel.…").
 export const INTEL_ACTION_NAMES = [
-  'intel.retry', 'intel.copy', 'intel.toggle', 'intel.apply',
+  'intel.preview', 'intel.select', 'intel.retry', 'intel.copy', 'intel.toggle', 'intel.apply',
   'intel.dismiss', 'intel.starter', 'intel.scrollTo', 'intel.provider',
 ];
 
