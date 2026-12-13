@@ -247,7 +247,7 @@ export function bankRowDoubles(expenses, links = {}) {
   const groups = new Map();
   for (const e of live) {
     const line = String(e.bankLine || '');
-    if (!line || e.recurringId) continue;
+    if (!line || e.recurringId || e.bankSplitId) continue;
     if (!groups.has(line)) groups.set(line, []);
     groups.get(line).push(e);
   }
@@ -373,3 +373,96 @@ export function appCostFor(line, pool) {
   const why = best.fit.fee ? `${what}, plus the card's foreign-transaction fee` : what;
   return { rows: best.picks.map(p => p.e), why: why.charAt(0).toUpperCase() + why.slice(1), source };
 }
+
+/**
+ * Collect recorded artist/author royalty & settlement payouts across books
+ * in the flat shape used for Bank Check matching and the Find Match drawer.
+ */
+export function artistPayoutsForBank(states = {}, books = {}) {
+  const out = [];
+  for (const [bookId, s] of Object.entries(states || {})) {
+    const book = books?.[bookId] || {};
+    const bookTitle = book.title || bookId;
+    const defaultCur = currencyCode(book.currency, 'CAD');
+    for (const p of s?.artistPayouts || []) {
+      if (!p || p.voided) continue;
+      const amt = Math.abs(Number(p.amount) || 0);
+      if (!(amt > 0)) continue;
+      out.push({
+        id: `payout:${bookId}:${p.id || `${p.date}-${amt}`}`,
+        payoutId: p.id || '',
+        bookId,
+        bookTitle,
+        kind: 'artist_payout',
+        desc: p.note || `Author payout (${bookTitle})`,
+        author: book.author || '',
+        date: String(p.date || '').slice(0, 10),
+        amount: amt,
+        currency: currencyCode(p.currency || p.cur, defaultCur),
+        bankLine: p.bankLine || '',
+        raw: p,
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * Rank ledger expenses, book costs, subscriptions, and artist payouts for the
+ * manual "Find Match" drawer on any bank line (amount, date proximity, and text).
+ */
+export function manualMatchCandidates(line, pool = [], { query = '', limit = 40 } = {}) {
+  if (!line) return [];
+  const lineCents = Math.abs(Math.round((Number(line.amount) || 0) * 100));
+  const q = String(query || '').trim().toLowerCase();
+  const qWords = q ? q.split(/\s+/).filter(Boolean) : [];
+  const lineText = `${line.shop || ''} ${line.description || ''}`.toLowerCase();
+  const candidates = [];
+
+  for (const item of pool || []) {
+    if (!item || item.deleted || item.voided) continue;
+    const rawAmt = Number(item.baseAmount > 0 && currencyCode(line.currency, 'CAD') === 'CAD' ? item.baseAmount : item.amount) || 0;
+    const itemCents = Math.abs(Math.round(rawAmt * 100));
+    const diffCents = Math.abs(lineCents - itemCents);
+    const hay = `${item.desc || ''} ${item.cat || ''} ${item.bookTitle || ''} ${item.storeName || ''} ${item.author || ''} ${item.ref || ''}`.toLowerCase();
+
+    if (qWords.length && !qWords.every(w => hay.includes(w) || String(item.date || '').includes(w) || rawAmt.toFixed(2).includes(w))) {
+      continue;
+    }
+
+    const gap = dayGap(item.date, line.bought || line.date);
+    let score = 0;
+    if (diffCents === 0) score += 80;
+    else if (diffCents <= 5) score += 65;
+    else if (lineCents > 0 && diffCents <= Math.max(50, Math.round(lineCents * 0.05))) score += 45;
+    else if (lineCents > 0 && itemCents > 0 && itemCents <= lineCents) score += 20;
+
+    if (gap !== null) {
+      const absGap = Math.abs(gap);
+      if (absGap <= 2) score += 25;
+      else if (absGap <= 7) score += 15;
+      else if (absGap <= 21) score += 6;
+      else if (!qWords.length && absGap > 60 && diffCents > 5) continue;
+    }
+
+    // Simple vendor word overlap bonus
+    const shopTokens = lineText.split(/[^a-z0-9]+/).filter(w => w.length >= 3);
+    for (const tok of shopTokens) {
+      if (hay.includes(tok)) { score += 12; break; }
+    }
+
+    if (!qWords.length && score < 25) continue;
+
+    candidates.push({
+      ...item,
+      matchAmount: rawAmt,
+      diffCents,
+      dayGap: gap,
+      score,
+    });
+  }
+
+  candidates.sort((a, b) => (b.score - a.score) || (a.diffCents - b.diffCents) || (Math.abs(a.dayGap ?? 999) - Math.abs(b.dayGap ?? 999)));
+  return candidates.slice(0, limit);
+}
+
