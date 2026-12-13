@@ -42,11 +42,22 @@ import { BOOKS, BOOK_LIST, states, defaultState } from '../core/store.js';
 import { ensurePdfJs } from './invoices.js';
 import { dropFilesIntoInput, setDropzoneDrag } from '../lib/dropzone.js';
 import { TC_CATEGORIES, _tcOpenTripName, openArtistPayoutEditor, renderExpenseRules } from './tax-entries.js';
+import { saveBankCloud } from '../lib/bank-store.js';
+import { BANK_LOCAL_KEY } from '../lib/bank-match.js';
+import { checkSubscriptionsLive, readSubscriptionMonitorState } from '../lib/subscription-watch.js';
+import {
+  runLiveSubscriptionPass,
+  subscriptionHealthStatus,
+  undoSubscriptionLogEntry,
+} from '../lib/subscription-monitor.js';
+import { dismissAppAlert, pushAppAlert } from '../lib/app-alert.js';
 import {
   _localReceiptCell,
+  autoAttachLearnedSubscriptionReceipts,
   backfillMissingGmailReceipts,
   clearReceiptScanReview,
   getPendingWebcamReceipt,
+  getWaitingReceiptDrafts,
   loadReceiptFolderHandle,
   resolveLocalReceiptFile,
   saveReceiptBestEffort,
@@ -690,7 +701,7 @@ function tcShowRecurringCharges(id) {
   $('tc-ledger-search')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
-function _tcRecurringRowHtml(raw, now, baseCurrency, rowSuggestions = []) {
+function _tcRecurringRowHtml(raw, now, baseCurrency, rowSuggestions = [], healthStatus = null) {
   const s = normalizeRecurring(raw);
   const status = recurringStatus(s, now);
   const meta = REC_STATUS_META[status] || REC_STATUS_META.active;
@@ -792,6 +803,12 @@ function _tcRecurringRowHtml(raw, now, baseCurrency, rowSuggestions = []) {
     : '';
 
   const subline = [s.vendor, s.cat].filter(Boolean).map(escapeHtml).join(' · ');
+  const liveHtml = healthStatus
+    ? `<div class="rec-live-meta" title="${escapeHtml(healthStatus.detail || '')}">${escapeHtml(healthStatus.label)}${healthStatus.detail ? ` · ${escapeHtml(healthStatus.detail)}` : ''}</div>`
+    : '';
+  const modeHtml = s.monitorMode === 'alert' && healthStatus?.label !== 'Alert only'
+    ? '<div class="rec-live-mode">Alert only</div>'
+    : '';
 
   return `
     <tr class="rec-row${inactive ? ' is-inactive' : ''}">
@@ -811,7 +828,7 @@ function _tcRecurringRowHtml(raw, now, baseCurrency, rowSuggestions = []) {
       </td>
       <td class="r rec-amount-cell">${perMonthCell}</td>
       <td>${nextCell}</td>
-      <td><span class="pill ${meta.cls}">${meta.glyph} ${meta.label}</span></td>
+      <td><span class="pill ${meta.cls}">${meta.glyph} ${meta.label}</span>${liveHtml}${modeHtml}</td>
       <td class="r">
         <div class="rec-actions">
           <button class="btn sm" onclick="openRecurringEditor(${jsArg(s.id)})" title="Edit this subscription">Edit</button>
@@ -874,6 +891,8 @@ let _tcBankCheckUid = '';
 let _tcBankCheckFetching = false;
 let _tcRecurringSuggestions = [];
 let _tcRecSugExpanded = false;
+let _tcMonitorBusy = false;
+let _tcLogHistoryExpanded = false;
 
 /**
  * Offline-first Bank Check reader: returns the local device snapshot
@@ -897,7 +916,294 @@ function _tcGetBankCheckData() {
       .catch(() => { /* offline: device copy stays active */ })
       .finally(() => { _tcBankCheckFetching = false; });
   }
-  return (_tcBankCheckCache && _tcBankCheckUid === uid) ? _tcBankCheckCache : local;
+  return (_tcBankCheckCache && _tcBankCheckUid === uid)
+    ? (local ? mergeBankData(_tcBankCheckCache, local) : _tcBankCheckCache)
+    : local;
+}
+
+async function _tcPersistBankUpdates({ updates = null, releaseIds = [], freshBankData = null } = {}) {
+  const uid = window._fbAuth?.currentUser?.uid || '';
+  const hasRelease = Array.isArray(releaseIds) && releaseIds.length > 0;
+  const hasUpdates = !!(updates && (Object.keys(updates.links || {}).length || Object.keys(updates.answers || {}).length));
+
+  let base = (_tcBankCheckCache && _tcBankCheckUid === uid) ? _tcBankCheckCache : bankSnapshot();
+  if (freshBankData && typeof freshBankData === 'object') {
+    base = mergeBankData(base || {}, freshBankData);
+  }
+  if (!hasUpdates && !hasRelease) {
+    if (freshBankData && uid) {
+      _tcBankCheckCache = base;
+      _tcBankCheckUid = uid;
+    }
+    return false;
+  }
+
+  const next = {
+    lines: Array.isArray(base?.lines) ? base.lines.slice() : [],
+    links: { ...(base?.links || {}) },
+    linkTimes: { ...(base?.linkTimes || {}) },
+    answers: { ...(base?.answers || {}) },
+    who: { ...(base?.who || {}) },
+    rules: Array.isArray(base?.rules) ? base.rules.slice() : [],
+    cursors: { ...(base?.cursors || {}) },
+    gone: { ...(base?.gone || {}) },
+    ai: { ...(base?.ai || {}) },
+    combos: { ...(base?.combos || {}) },
+    parts: { ...(base?.parts || {}) },
+    refunds: { ...(base?.refunds || {}) },
+    recon: { ...(base?.recon || {}) },
+    prefs: { ...(base?.prefs || {}) },
+  };
+
+  if (updates) {
+    Object.assign(next.answers, updates.answers || {});
+    Object.assign(next.links, updates.links || {});
+    Object.assign(next.linkTimes, updates.linkTimes || {});
+  }
+  if (hasRelease) {
+    const nowMs = Date.now();
+    for (const rawId of releaseIds) {
+      const id = String(rawId || '');
+      if (!id) continue;
+      delete next.links[id];
+      next.linkTimes[id] = nowMs;
+      next.answers[id] = { as: '', at: nowMs };
+    }
+  }
+
+  _tcBankCheckCache = next;
+  _tcBankCheckUid = uid;
+  if (uid) {
+    try { localStorage.setItem(`${BANK_LOCAL_KEY}:${uid}`, JSON.stringify(next)); } catch (_) { /* ignore */ }
+  }
+  if (typeof window._fbSaveSettings === 'function') {
+    await saveBankCloud(next, (k, v) => window._fbSaveSettings(k, v)).catch(() => false);
+  }
+  return true;
+}
+
+async function reconcileSubscriptionsLive({ force = false, now = Date.now(), freshBankData = null, autoAttach = true } = {}) {
+  if (isAuthor() || TAX_CENTER._preview) return null;
+  if (!force && !(Array.isArray(TAX_CENTER.recurring) && TAX_CENTER.recurring.length)) {
+    return { changed: false, bankChanged: false, newLogs: [], linkedBankCount: 0, saved: true };
+  }
+  if (!Array.isArray(TAX_CENTER.recurring)) TAX_CENTER.recurring = [];
+  if (!Array.isArray(TAX_CENTER.businessExpenses)) TAX_CENTER.businessExpenses = [];
+  if (!Array.isArray(TAX_CENTER.subscriptionLog)) TAX_CENTER.subscriptionLog = [];
+  _tcEnsureRecurringIds();
+
+  const uid = window._fbAuth?.currentUser?.uid || '';
+  const localBank = bankSnapshot();
+  let bankData = (_tcBankCheckCache && _tcBankCheckUid === uid)
+    ? (localBank ? mergeBankData(_tcBankCheckCache, localBank) : _tcBankCheckCache)
+    : localBank;
+  if (freshBankData && typeof freshBankData === 'object') {
+    bankData = mergeBankData(bankData || {}, freshBankData);
+    _tcBankCheckCache = bankData;
+    _tcBankCheckUid = uid;
+  } else if ((force || !_tcBankCheckCache || _tcBankCheckUid !== uid) && uid && typeof window._fbLoadSettings === 'function') {
+    const cloudBank = await loadBankCloud(key => window._fbLoadSettings(key)).catch(() => null);
+    if (cloudBank && typeof cloudBank === 'object') {
+      bankData = mergeBankData(cloudBank, localBank || {});
+      _tcBankCheckCache = bankData;
+      _tcBankCheckUid = uid;
+    } else if (force && localBank) {
+      bankData = localBank;
+      _tcBankCheckCache = bankData;
+      _tcBankCheckUid = uid;
+    }
+  }
+
+  if (autoAttach && typeof autoAttachLearnedSubscriptionReceipts === 'function') {
+    await autoAttachLearnedSubscriptionReceipts().catch(() => ({ attached: 0 }));
+  }
+
+  const atDate = now instanceof Date ? now : new Date(now || Date.now());
+  const pass = runLiveSubscriptionPass({
+    subscriptions: TAX_CENTER.recurring,
+    expenses: TAX_CENTER.businessExpenses,
+    bankData,
+    receiptDrafts: getWaitingReceiptDrafts(),
+    subscriptionLog: TAX_CENTER.subscriptionLog,
+    dismissedSeries: TAX_CENTER.settings?.dismissedRecurringSeries || {},
+    baseCurrency: TAX_CENTER.settings?.baseCurrency || 'CAD',
+    fxRates: _fxRateCache,
+    now: atDate,
+  });
+
+  if (pass.changed) {
+    const prevRecurring = TAX_CENTER.recurring;
+    const prevExpenses = TAX_CENTER.businessExpenses;
+    const prevLog = TAX_CENTER.subscriptionLog;
+    TAX_CENTER.recurring = pass.subscriptions;
+    TAX_CENTER.businessExpenses = pass.expenses;
+    TAX_CENTER.subscriptionLog = pass.subscriptionLog;
+    const saved = await saveTaxCenter();
+    if (saved === false) {
+      TAX_CENTER.recurring = prevRecurring;
+      TAX_CENTER.businessExpenses = prevExpenses;
+      TAX_CENTER.subscriptionLog = prevLog;
+      return { ...pass, saved: false, newLogs: [] };
+    }
+    if (pass.bankChanged) {
+      await _tcPersistBankUpdates({ updates: pass.bankUpdates, freshBankData });
+    }
+    if (typeof calculateFinancials === 'function') calculateFinancials();
+    if (pass.newLogs.length) {
+      const count = pass.newLogs.length;
+      const summary = pass.newLogs.slice(0, 2).map(l => l.title).join(' · ')
+        + (count > 2 ? ` (+${count - 2} more)` : '')
+        + ' — review or undo anytime.';
+      pushAppAlert({
+        id: 'subscription-auto-adjust',
+        icon: '🔄',
+        title: count === 1 ? pass.newLogs[0].title : `Updated ${count} subscriptions automatically`,
+        detail: count === 1 ? `${pass.newLogs[0].detail} You can undo this anytime.` : summary,
+        tone: '',
+        actionLabel: 'Review',
+        action: 'tcOpenSubscriptionsFromAlert(event)',
+      });
+    }
+  } else if (freshBankData) {
+    await _tcPersistBankUpdates({ freshBankData });
+  }
+
+  if ($('tc-recurring-body')) renderTaxCenter();
+  return { ...pass, saved: true };
+}
+
+function tcOpenSubscriptionsFromAlert(event) {
+  if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
+  dismissAppAlert('subscription-auto-adjust');
+  if (typeof window.switchTab === 'function') window.switchTab('taxcenter');
+  switchTaxCenterSubTab('ledger');
+  const logEl = $('tc-recurring-log');
+  const target = (logEl && !logEl.hidden) ? logEl : $('tc-recurring-monitor-bar');
+  target?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+}
+
+function _tcFormatRelativeCheckTime(ms) {
+  const at = Number(ms);
+  if (!(at > 0)) return 'Not checked yet';
+  const diffMin = Math.max(0, Math.round((Date.now() - at) / 60000));
+  if (diffMin < 1) return 'Just now';
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.round(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  return localYmd(new Date(at));
+}
+
+function _tcRenderRecurringMonitorBar(subs, monitorState, sugResult) {
+  const el = $('tc-recurring-monitor-bar');
+  if (!el) return;
+  if (!subs.length) {
+    el.hidden = true;
+    el.innerHTML = '';
+    return;
+  }
+  el.hidden = false;
+  const normalized = subs.map(normalizeRecurring);
+  const autoCount = normalized.filter(s => s.monitorMode === 'auto').length;
+  const alertCount = normalized.filter(s => s.monitorMode === 'alert').length;
+  const manualCount = normalized.length - autoCount - alertCount;
+  const activeCount = autoCount + alertCount;
+  const lastErr = String(monitorState?.lastError || '').trim();
+  const dotCls = lastErr ? ' is-warn' : (!activeCount ? ' is-off' : '');
+  const headline = !activeCount
+    ? 'Live monitor paused (all subscriptions manual)'
+    : lastErr
+      ? 'Live monitor active · bank check needs attention'
+      : 'Live monitor active';
+
+  const sourceNames = [];
+  const rawSources = Array.isArray(monitorState?.sources) ? monitorState.sources : [];
+  if (rawSources.includes('bank') || monitorState?.bankConfigured || sugResult?.bankCoverageDate) sourceNames.push('Bank');
+  if (rawSources.includes('gmail')) sourceNames.push('Email receipts');
+  sourceNames.push('Ledger');
+
+  const counts = [];
+  if (autoCount) counts.push(`${autoCount} auto`);
+  if (alertCount) counts.push(`${alertCount} alert-only`);
+  if (manualCount) counts.push(`${manualCount} manual`);
+  const checkedStr = _tcFormatRelativeCheckTime(monitorState?.lastCheckedAt);
+  const errNote = lastErr ? ` · <span class="rec-dim">${escapeHtml(lastErr)}</span>` : '';
+
+  el.innerHTML = `
+    <div class="rec-monitor-left">
+      <span class="rec-monitor-dot${dotCls}" aria-hidden="true"></span>
+      <div>
+        <strong>${escapeHtml(headline)}</strong>
+        <div class="rec-monitor-meta">${escapeHtml(counts.join(' · '))} · ${escapeHtml(sourceNames.join(' + '))} · Last checked ${escapeHtml(checkedStr)}${errNote}</div>
+      </div>
+    </div>
+    <button type="button" class="btn sm" data-action="tc.rec.checkNow"${_tcMonitorBusy ? ' disabled' : ''}>${_tcMonitorBusy ? 'Checking…' : 'Check now'}</button>`;
+}
+
+function _tcRenderRecurringLog(logEntries) {
+  const el = $('tc-recurring-log');
+  if (!el) return;
+  const entries = (Array.isArray(logEntries) ? logEntries : []).filter(Boolean);
+  const active = entries.filter(e => !e.undone && !e.acknowledged);
+  const history = entries.filter(e => e.undone || e.acknowledged);
+  if (!active.length && !history.length) {
+    el.hidden = true;
+    el.innerHTML = '';
+    return;
+  }
+  el.hidden = false;
+
+  if (!active.length && !_tcLogHistoryExpanded) {
+    el.innerHTML = `
+      <div class="rec-log-head" style="border-bottom:none;">
+        <div class="rec-log-head-left">
+          <strong>Recent app adjustments</strong>
+          <span class="rec-meta rec-dim">${history.length} reviewed in history</span>
+        </div>
+        <button type="button" class="btn sm" data-action="tc.rec.toggleLogHistory">Show history (${history.length})</button>
+      </div>`;
+    return;
+  }
+
+  const shown = _tcLogHistoryExpanded ? entries.slice(0, 20) : active;
+  const rowsHtml = shown.map(entry => `
+    <div class="rec-log-item${entry.undone ? ' is-undone' : ''}">
+      <div class="rec-log-main">
+        <div class="rec-log-title">${escapeHtml(entry.title || 'Updated subscription')}</div>
+        <div class="rec-log-detail">${escapeHtml(entry.detail || '')}${entry.at ? ` · ${escapeHtml(_tcFormatRelativeCheckTime(entry.at))}` : ''}</div>
+      </div>
+      <div class="rec-log-actions">
+        ${entry.undone
+          ? '<span class="pill gray">Undone</span>'
+          : `<button type="button" class="btn sm" data-action="tc.rec.undoLog" data-log-id="${escapeHtml(entry.id)}">Undo</button>${!entry.acknowledged ? `<button type="button" class="btn sm" data-action="tc.rec.ackLog" data-log-id="${escapeHtml(entry.id)}">Got it</button>` : ''}`}
+      </div>
+    </div>`).join('');
+
+  el.innerHTML = `
+    <div class="rec-log-head">
+      <div class="rec-log-head-left">
+        <strong>Recent app adjustments</strong>
+        ${active.length ? `<span class="pill blue">${active.length} new</span>` : ''}
+      </div>
+      ${history.length ? `<button type="button" class="btn sm" data-action="tc.rec.toggleLogHistory">${_tcLogHistoryExpanded ? 'Hide history' : `Show history (${history.length})`}</button>` : ''}
+    </div>
+    <div class="rec-log-list">${rowsHtml}</div>`;
+}
+
+function _tcRenderRecurringSignals(sub) {
+  const el = $('rec-edit-signals');
+  if (!el) return;
+  const senders = Array.isArray(sub?.receiptSenders) ? sub.receiptSenders.filter(Boolean) : [];
+  const bankMatch = String(sub?.bankMatch || '').trim();
+  if (!sub?.id || (!bankMatch && !senders.length)) {
+    el.hidden = true;
+    el.innerHTML = '';
+    return;
+  }
+  el.hidden = false;
+  const parts = [];
+  if (bankMatch) parts.push(`<strong>Bank link:</strong> ${escapeHtml(bankMatch)}`);
+  if (senders.length) parts.push(`<strong>Email senders:</strong> ${senders.map(escapeHtml).join(', ')}`);
+  el.innerHTML = `<div>${parts.join(' · ')}</div><button type="button" class="btn sm" data-action="tc.rec.clearSignals" data-sub-id="${escapeHtml(sub.id)}">Clear learned links</button>`;
 }
 
 function _tcFindSuggestion(id) {
@@ -1066,6 +1372,119 @@ function _tcWireRecurringSuggestionActions() {
       }
       renderTaxCenter();
     },
+    'tc.rec.preview': () => updateRecurringPreview(),
+    'tc.rec.checkNow': async () => {
+      if (_tcMonitorBusy) return;
+      _tcMonitorBusy = true;
+      _tcRenderRecurringSubscriptions();
+      let res = null;
+      let rec = null;
+      try {
+        if (!TAX_CENTER._preview) await loadTaxCenter({ ratesInBackground: true });
+        res = await checkSubscriptionsLive({ force: true, syncBanks: true });
+        rec = res ? res.reconciled : await reconcileSubscriptionsLive({ force: true });
+        if (!res && rec && rec.saved !== false) {
+          try {
+            const prev = readSubscriptionMonitorState();
+            localStorage.setItem('lm-sub-monitor-state', JSON.stringify({
+              ...prev,
+              lastCheckedAt: Date.now(),
+              sources: [...new Set(['ledger', ...(Array.isArray(prev?.sources) ? prev.sources : [])])],
+              lastError: '',
+              lastAutoCount: Array.isArray(rec?.newLogs) ? rec.newLogs.length : 0,
+            }));
+          } catch (_) { /* ignore */ }
+        }
+      } finally {
+        _tcMonitorBusy = false;
+        _tcRenderRecurringSubscriptions();
+      }
+      const count = rec?.newLogs?.length || 0;
+      const linked = rec?.linkedBankCount || 0;
+      const bankErr = res?.bankError || '';
+      if (rec?.saved === false) {
+        showToast('⚠ Checked live, but could not save updates', 'err');
+      } else if (bankErr && !count && !linked) {
+        showToast(`⚠ Checked receipts & ledger · ${bankErr}`, 'warn', 4500);
+      } else if (count > 0) {
+        showToast(`✓ Checked live · ${count} automatic update${count === 1 ? '' : 's'} applied`);
+      } else if (linked > 0 || res?.bankAdded > 0) {
+        showToast('✓ Checked live · verified recent bank charges');
+      } else {
+        showToast('✓ Checked live · all subscriptions up to date');
+      }
+    },
+    'tc.rec.undoLog': async (el) => {
+      const entryId = el.dataset.logId;
+      if (!entryId) return;
+      await loadTaxCenter({ ratesInBackground: true });
+      const res = undoSubscriptionLogEntry({
+        entryId,
+        subscriptions: TAX_CENTER.recurring || [],
+        expenses: TAX_CENTER.businessExpenses || [],
+        subscriptionLog: TAX_CENTER.subscriptionLog || [],
+        baseCurrency: TAX_CENTER.settings?.baseCurrency || 'CAD',
+        fxRates: _fxRateCache,
+      });
+      if (!res?.ok) return;
+      const prevRecurring = TAX_CENTER.recurring;
+      const prevExpenses = TAX_CENTER.businessExpenses;
+      const prevLog = TAX_CENTER.subscriptionLog;
+      TAX_CENTER.recurring = res.subscriptions;
+      TAX_CENTER.businessExpenses = res.expenses;
+      TAX_CENTER.subscriptionLog = res.subscriptionLog;
+      if ((await saveTaxCenter()) === false) {
+        TAX_CENTER.recurring = prevRecurring;
+        TAX_CENTER.businessExpenses = prevExpenses;
+        TAX_CENTER.subscriptionLog = prevLog;
+        showToast('⚠ Could not save undo', 'err');
+        return;
+      }
+      await _tcPersistBankUpdates({ releaseIds: res.bankReleaseIds });
+      if (typeof calculateFinancials === 'function') calculateFinancials();
+      renderTaxCenter();
+      showToast(`↩ Undid automatic adjustment on ${res.entry?.subName || 'subscription'}`);
+    },
+    'tc.rec.ackLog': async (el) => {
+      const entryId = el.dataset.logId;
+      if (!entryId) return;
+      await loadTaxCenter({ ratesInBackground: true });
+      const list = Array.isArray(TAX_CENTER.subscriptionLog) ? TAX_CENTER.subscriptionLog : [];
+      const entry = list.find(e => e && String(e.id) === String(entryId));
+      if (!entry || entry.acknowledged) return;
+      const prevAck = entry.acknowledged;
+      entry.acknowledged = true;
+      if ((await saveTaxCenter()) === false) {
+        entry.acknowledged = prevAck;
+        showToast('⚠ Could not save confirmation', 'err');
+        return;
+      }
+      _tcRenderRecurringSubscriptions();
+    },
+    'tc.rec.toggleLogHistory': () => {
+      _tcLogHistoryExpanded = !_tcLogHistoryExpanded;
+      _tcRenderRecurringSubscriptions();
+    },
+    'tc.rec.clearSignals': async (el) => {
+      const subId = el.dataset.subId;
+      if (!subId) return;
+      await loadTaxCenter({ ratesInBackground: true });
+      const sub = _tcFindRecurring(subId);
+      if (!sub) return;
+      const prevBankMatch = sub.bankMatch;
+      const prevSenders = sub.receiptSenders;
+      delete sub.bankMatch;
+      delete sub.receiptSenders;
+      if ((await saveTaxCenter()) === false) {
+        if (prevBankMatch !== undefined) sub.bankMatch = prevBankMatch;
+        if (prevSenders !== undefined) sub.receiptSenders = prevSenders;
+        showToast('⚠ Could not clear learned links', 'err');
+        return;
+      }
+      _tcRenderRecurringSignals(sub);
+      _tcRenderRecurringSubscriptions();
+      showToast('Cleared learned bank & email links');
+    },
   });
 }
 
@@ -1218,13 +1637,16 @@ function _tcRenderRecurringSubscriptions() {
     subscriptions: subs,
     expenses: TAX_CENTER.businessExpenses || [],
     bankData,
+    receiptDrafts: getWaitingReceiptDrafts(),
     dismissedSeries: TAX_CENTER.settings?.dismissedRecurringSeries || {},
     now,
   });
 
   const summary = summarizeRecurring(subs, _fxRateCache, baseCurrency, now);
+  _tcRenderRecurringMonitorBar(subs, readSubscriptionMonitorState(), sugResult);
   _tcRenderRecurringSummary(subs, summary, baseCurrency);
   _tcRenderSubscriptionDoublesNote(subs);
+  _tcRenderRecurringLog(TAX_CENTER.subscriptionLog || []);
   _tcRenderRecurringSuggestions(sugResult);
   _tcRenderRecurringFilters({
     all: subs.length,
@@ -1272,7 +1694,14 @@ function _tcRenderRecurringSubscriptions() {
   if (wrap) wrap.style.display = '';
   if (empty) { empty.style.display = 'none'; empty.innerHTML = ''; }
 
-  recBody.innerHTML = rows.map(r => _tcRecurringRowHtml(r.s, now, baseCurrency, sugResult.bySubId.get(r.s.id) || [])).join('')
+  recBody.innerHTML = rows.map(r => {
+    const health = subscriptionHealthStatus(
+      r.s,
+      sugResult.evidenceBySubId?.get(r.s.id) || null,
+      { now, recentLogs: TAX_CENTER.subscriptionLog || [] },
+    );
+    return _tcRecurringRowHtml(r.s, now, baseCurrency, sugResult.bySubId.get(r.s.id) || [], health);
+  }).join('')
     || `<tr><td colspan="7"><div class="empty-state" style="padding:1rem;">Nothing in this view. <button type="button" class="rec-charge-link" onclick="tcSetRecurringFilter('all')">Show all →</button></div></td></tr>`;
 }
 
@@ -5389,6 +5818,7 @@ function openRecurringEditor(id = '', focus = '', prefill = null) {
     freqSel.value = sub?.frequency || 'monthly';
   }
 
+  _tcWireRecurringSuggestionActions();
   $('rec-edit-desc').value = sub?.desc || '';
   $('rec-edit-vendor').value = sub?.vendor || '';
   setSelectCurrency($('rec-edit-cur'), sub?.currency || 'CAD');
@@ -5396,6 +5826,9 @@ function openRecurringEditor(id = '', focus = '', prefill = null) {
   $('rec-edit-start').value = sub?.startDate || today();
   $('rec-edit-end').value = sub?.endDate || '';
   $('rec-edit-notes').value = sub?.notes || '';
+  const monEl = $('rec-edit-monitor');
+  if (monEl) monEl.value = sub ? normalizeRecurring(sub).monitorMode : 'auto';
+  _tcRenderRecurringSignals(sub || null);
   const pausedEl = $('rec-edit-paused');
   if (pausedEl) pausedEl.checked = !!sub?.paused;
 
@@ -5508,6 +5941,7 @@ function _tcReadRecurringForm() {
     startDate: $('rec-edit-start')?.value || '',
     endDate: $('rec-edit-end')?.value || '',
     frequency: $('rec-edit-freq')?.value || 'monthly',
+    monitorMode: $('rec-edit-monitor')?.value || 'auto',
     paused: !!$('rec-edit-paused')?.checked,
     notes: ($('rec-edit-notes')?.value || '').trim(),
     // normalizeRecurring sorts these, drops the blanks and de-duplicates dates,
@@ -5905,6 +6339,8 @@ export {
   tcCloseSubscriptionDoublesNote,
   tcKeepRecurringDay,
   tcMoveRecurringDay,
+  tcOpenSubscriptionsFromAlert,
+  reconcileSubscriptionsLive,
   tcReviewSubscriptionDoubles,
   tcSubNavKeydown,
   tcToggleTripDropdown,

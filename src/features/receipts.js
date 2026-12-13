@@ -20,6 +20,8 @@
 // module-evaluation time, so no import is read before it is initialised.
 import { registerActions, registeredActions } from '../lib/actions.js';
 import { startBankWatch } from '../lib/bank-watch.js';
+import { startSubscriptionMonitorWatch, checkSubscriptionsLive } from '../lib/subscription-watch.js';
+import { findAutoAttachableSubscriptionReceipts } from '../lib/subscription-monitor.js';
 import { startAiKeyWatch } from '../lib/ai-key-check.js';
 import {
   $,
@@ -107,6 +109,7 @@ import {
   addSubscriptionFromBank,
   openSubscriptionFromElsewhere,
   postSubscriptionChargeEarly,
+  reconcileSubscriptionsLive,
   refreshRecurringCharges,
   renderTaxCenter,
   saveTaxCenter,
@@ -321,6 +324,7 @@ function receiptFinderDependencies() {
       return !TAX_CENTER._preview;
     },
     saveLedger: async () => { const saved = await saveTaxCenter(); renderTaxCenter(); return saved !== false; },
+    onBankUpdated: () => { void checkSubscriptionsLive({ force: true, syncBanks: false }); },
     // "Find the receipt" on a bank charge: open the Gmail finder (Email Receipt Import) with
     // the shop and the days around the charge filled in, and search. A receipt
     // filed from there replaces the bank's row (bank-check.js).
@@ -3271,6 +3275,47 @@ async function syncShippoForReview() {
     console.warn('[review-inbox] Shippo sync failed', err);
     return { ok: false, imported: 0, reason: 'error' };
   }
+}
+
+/** Currently waiting email receipt drafts (from memory or persisted storage). */
+function getWaitingReceiptDrafts() {
+  if (!_emailReceiptDrafts.length) _emailReceiptDrafts = readPersistedEmailReceiptDrafts();
+  return _emailReceiptDrafts.filter(d => d && (d._inboxId || d._fromSweep)).slice();
+}
+
+/**
+ * Automatically attach waiting email receipts when they match an `auto`
+ * subscription cleanly from a previously-learned sender at its scheduled price.
+ */
+async function autoAttachLearnedSubscriptionReceipts() {
+  if (!_emailReceiptDrafts.length) _emailReceiptDrafts = readPersistedEmailReceiptDrafts();
+  const eligible = findAutoAttachableSubscriptionReceipts({
+    receiptDrafts: _emailReceiptDrafts,
+    subscriptions: TAX_CENTER.recurring || [],
+    expenses: TAX_CENTER.businessExpenses || [],
+  });
+  if (!eligible.length) return { attached: 0, attachedRefs: [], names: [] };
+
+  const targetDrafts = eligible.map(e => e.draft);
+  const counts = await _fileReceiptDrafts(targetDrafts, { fallbackCat: 'Other' });
+  const attached = (counts?.attached || 0) + (counts?.countedEarly || 0);
+  if (counts?.saved === false || attached <= 0) {
+    return { attached: 0, attachedRefs: [], names: [] };
+  }
+  const stillWaiting = new Set(_emailReceiptDrafts);
+  const settled = eligible.filter(e => !stillWaiting.has(e.draft));
+  const names = [...new Set(settled.map(e => e.match?.sub?.desc).filter(Boolean))];
+  const attachedRefs = settled.map(e => e.draft?.ref || e.draft?.msgId).filter(Boolean);
+  if (attached > 0 && names.length) {
+    pushAppAlert({
+      id: 'subscription-auto-receipts',
+      icon: '🧾',
+      source: 'Subscriptions',
+      title: `Attached ${attached} learned subscription receipt${attached === 1 ? '' : 's'}`,
+      detail: `Saved proof automatically for ${names.join(', ')} without counting charges twice.`,
+    });
+  }
+  return { attached, attachedRefs, names };
 }
 
 /** The drafted receipts waiting for a person, brought up to date, plus the ledger's duplicate check. */
@@ -8332,11 +8377,15 @@ async function sweepReceiptEmails({ force = false } = {}) {
       _emailReceiptDrafts = mergeReceiptDrafts(_emailReceiptDrafts, foundDrafts);
       writePersistedEmailReceiptDrafts(_emailReceiptDrafts);
       writeReceiptSweepPending([...pending, ...newPendingEntries]);
+      const autoRes = await autoAttachLearnedSubscriptionReceipts().catch(() => ({ attachedRefs: [] }));
+      const autoSet = new Set(autoRes?.attachedRefs || []);
+      const remainingFound = foundDrafts.filter(d => !autoSet.has(d.ref || d.msgId));
       if (_emailImportTabVisible() && !_emailDraftsHaveManualReview()) {
         renderEmailReceiptDrafts(_emailReceiptDrafts);
       }
       updateEmailInboxBadge();
-      _showReceiptSweepAlert(foundDrafts);
+      if (remainingFound.length) _showReceiptSweepAlert(remainingFound);
+      void checkSubscriptionsLive({ force: true, syncBanks: false });
     }
 
     // The run time paces the next check; the covered time only moves when every
@@ -8369,6 +8418,16 @@ function startReceiptEmailSweep() {
   // The bank link runs through the same Sheet script: ask, twice a day,
   // whether a linked bank wants the publisher to log in again.
   startBankWatch(receiptFinderDependencies());
+  // Keep subscriptions active and verified from connected bank feeds and receipts.
+  startSubscriptionMonitorWatch({
+    service: () => sheetsUrl,
+    publisher: () => !!window.IS_PUBLISHER && !isAuthor(),
+    ready: () => !TAX_CENTER._preview && Array.isArray(TAX_CENTER.recurring) && TAX_CENTER.recurring.length > 0,
+    user: () => window._fbAuth?.currentUser,
+    loadSetting: key => (typeof window._fbLoadSettings === 'function' ? window._fbLoadSettings(key) : null),
+    saveSetting: (key, value) => (typeof window._fbSaveSettings === 'function' ? window._fbSaveSettings(key, value) : false),
+    reconcileSubscriptions: reconcileSubscriptionsLive,
+  });
   // The AI keys are only used when something is read, so a dead one used to
   // surface mid-scan. Test them quietly once a week instead.
   startAiKeyWatch(() => TAX_CENTER?.settings);
@@ -9451,4 +9510,6 @@ export {
   fileReadyReceiptsFromAlert,
   startReceiptEmailSweep,
   sweepReceiptEmails,
+  getWaitingReceiptDrafts,
+  autoAttachLearnedSubscriptionReceipts,
 };
