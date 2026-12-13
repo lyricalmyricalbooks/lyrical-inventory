@@ -807,6 +807,13 @@
 .rf-check { padding: 12px 14px; border-radius: var(--r3); background: var(--status-active-bg); color: var(--content-primary); font-size: var(--text-sm); line-height: var(--leading-normal); }
 .rf-check strong { display: block; font-weight: 600; color: var(--status-active); margin-bottom: 2px; }
 .rf-check ul { margin: 0; padding-inline-start: 18px; }
+.rf-shippo { padding: 12px 14px; border-radius: var(--r3); background: var(--surface-sunken); border: 1px solid var(--border-default); color: var(--content-primary); font-size: var(--text-sm); line-height: var(--leading-normal); }
+.rf-shippo.is-hold { background: var(--status-active-bg); border-color: var(--status-active); }
+.rf-shippo strong { display: block; font-weight: 600; color: var(--content-primary); margin-bottom: 2px; }
+.rf-shippo.is-hold strong { color: var(--status-active); }
+.rf-shippo p { margin: 0; }
+.rf-shippo-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-2); }
+.rf-shippo-actions select { min-height: 44px; max-width: 100%; border-radius: var(--r2); font-size: var(--text-sm); }
 .rf .finder-dup { margin: 0; }
 .rf .rf-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--space-3); }
 .rf .rf-fields .rf-wide { grid-column: 1 / -1; }

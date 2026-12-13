@@ -871,9 +871,46 @@ function bankLine(draft) {
     <span>${hit.sure ? 'Paid' : 'Maybe paid'} ${esc(shortDay(hit.line.date))} on ${esc(where)}${hit.sure ? ', same amount' : ` (${esc(hit.why.toLowerCase())})`}</span>${hit.line.id ? ` ${moneyLinkHtml({ to: 'bank', id: hit.line.id }, 'Open the charge', 'rf-bank-link')}` : ''}</p>`;
 }
 
+function shippoInfoFor(draft, source) {
+  return deps.shippoInfo?.(draft, source || state.emails[`${draft?.account}:${draft?.messageId}`]) || null;
+}
+
+function shippoNeedsChoice(draft, shippo) {
+  return !!shippo && !['matched', 'already-attached', 'separate'].includes(shippo.status);
+}
+
+function shippoBlock(draft, shippo) {
+  if (!shippo) return '';
+  if (shippo.status === 'separate') {
+    return `<div class="rf-shippo is-separate"><p>Marked as a separate Shippo charge — will file as its own expense.</p><div class="rf-shippo-actions"><button type="button" class="btn sm" data-shippo-unsplit>Match to a Shippo label instead</button></div></div>`;
+  }
+  if (shippo.status === 'matched') {
+    const names = (shippo.expenses || []).map(e => e.label).join(', ');
+    return `<div class="rf-shippo is-matched"><p>Matches Shippo shipping label (${esc(names)}) — filing keeps this email as proof without counting postage twice.</p><div class="rf-shippo-actions"><button type="button" class="btn sm" data-shippo-separate>It’s a separate Shippo charge</button></div></div>`;
+  }
+  if (shippo.status === 'already-attached') {
+    return `<div class="rf-shippo is-matched"><p>Already attached to a Shippo shipping label in your books.</p><div class="rf-shippo-actions"><button type="button" class="btn sm" data-shippo-separate>It’s a separate Shippo charge</button></div></div>`;
+  }
+  const why = shippo.status === 'ambiguous'
+    ? 'Could match more than one Shippo label from around this day. Pick which label it pays for, or file it as a separate charge.'
+    : shippo.status === 'amount-mismatch'
+      ? 'This amount does not match the Shippo label from around this day. Pick a label if it belongs to one, or file it as a separate charge.'
+      : 'No matching Shippo shipping label was found yet. Sync Shippo labels, pick one below, or file it as a separate charge.';
+  const selectedRef = (shippo.selectedRefs && shippo.selectedRefs[0]) || '';
+  const picker = shippo.candidates?.length
+    ? `<select data-shippo-target aria-label="Shippo label this receipt is for"><option value="">Choose a Shippo label…</option>${shippo.candidates.map(c => `<option value="${esc(c.ref)}"${c.ref === selectedRef ? ' selected' : ''}>${esc(c.label)}</option>`).join('')}</select>`
+    : '';
+  const syncBtn = shippo.canSyncShippo && shippo.status === 'unmatched'
+    ? '<button type="button" class="btn sm" data-shippo-sync>Sync Shippo labels</button>'
+    : '';
+  return `<div class="rf-shippo is-hold" role="note"><strong>Shippo receipt</strong><p>${why}</p><div class="rf-shippo-actions">${picker}${syncBtn}<button type="button" class="btn sm" data-shippo-separate>File as a separate Shippo charge</button></div></div>`;
+}
+
 function renderDraft(draft, open) {
   const status = statusOf(draft), locked = ['imported', 'queued', 'ignored'].includes(status);
   const source = state.emails[`${draft.account}:${draft.messageId}`];
+  const shippo = shippoInfoFor(draft, source);
+  const needsShippoPick = !locked && shippoNeedsChoice(draft, shippo);
   const field = (key, label, type = 'text', wide = false) => {
     const warn = !locked && ((key === 'supplierTaxNumber' && craRecordGaps(draft).some(gap => gap.review && /GST/.test(gap.text)))
       || (key === 'amount' && (draft.amount === null || draft.amount === 0)) || (key === 'vendor' && !draft.vendor?.trim()));
@@ -885,7 +922,7 @@ function renderDraft(draft, open) {
   const canNever = domain && senderRule(draft.from, senderRules()) !== 'never';
   const files = (source?.fileParts || []).filter(file => file.base64);
   const total = money(draft.amount, draft.currency);
-  const fileable = !locked && status !== 'duplicate' && !receiptProblems(draft).length;
+  const fileable = !locked && status !== 'duplicate' && !receiptProblems(draft).length && !needsShippoPick;
   const vendor = draft.vendor || 'Shop needs a name';
   return `<details class="finder-draft is-${status}" name="rf-receipt" data-draft="${esc(draft.id)}" ${open ? 'open' : ''}>
     <summary class="rf-row"><span class="rf-ini" aria-hidden="true">${esc((draft.vendor || '?').trim().charAt(0).toUpperCase() || '?')}</span>
@@ -908,6 +945,7 @@ function renderDraft(draft, open) {
             <a class="btn sm" href="https://mail.google.com/mail/u/?authuser=${encodeURIComponent(draft.account)}#all/${encodeURIComponent(draft.messageId)}" target="_blank" rel="noopener noreferrer">Open in Gmail</a></span>
         </div>
         ${checks.length ? `<div class="rf-check finder-reasons" role="note"><strong>Check ${checks.length === 1 ? '1 thing' : `${checks.length} things`}</strong><ul>${checks.map(text => `<li>${esc(text)}</li>`).join('')}</ul></div>` : ''}
+        ${!locked ? shippoBlock(draft, shippo) : ''}
         ${status === 'duplicate' ? duplicateNote(draft) : ''}
         <div class="finder-edit-grid rf-fields">${field('vendor', 'Shop or supplier', 'text', true)}
           ${field('supplierTaxNumber', 'Seller’s GST/HST number', 'text', true)}
@@ -933,16 +971,17 @@ function renderDraft(draft, open) {
         ${draft.history?.length ? `<p class="finder-note">Changed by you: ${esc([...new Set(draft.history.map(h => FIELD_WORDS[h.field] || h.field))].join(', '))}</p>` : ''}
         <div class="finder-toolbar rf-meta">
           ${!locked ? `<label class="finder-select"><input type="checkbox" data-reviewed ${draft.reviewed ? 'checked' : ''}> I checked it against the receipt</label>` : ''}
-          <label class="finder-select"><input type="checkbox" data-select ${draft.selected ? 'checked' : ''} ${status !== 'ready' ? 'disabled' : ''}> Include in “File selected”</label>
+          <label class="finder-select"><input type="checkbox" data-select ${draft.selected ? 'checked' : ''} ${status !== 'ready' || needsShippoPick ? 'disabled' : ''}> Include in “File selected”</label>
           <span class="finder-meta">Read with ${Math.round(draft.confidence * 100)}% confidence · ${esc(draft.paymentStatus)} · ${esc(draft.documentType)}</span>
         </div>
       </div>
       ${!locked ? `<div class="rf-detail-foot">
         <button type="button" class="btn" data-dismiss>Not a receipt</button>
         ${canNever ? `<button type="button" class="btn quiet rf-never" data-never="${esc(domain)}" title="Never read emails from ${esc(domain)}">Never read this shop</button>` : ''}
-        <button type="button" class="btn gold rf-file" data-file-one ${fileable && !busy ? '' : 'disabled'} title="${fileable ? 'File this receipt as an expense' : 'Fix what is listed above first'}">Looks right, file it</button>
+        <button type="button" class="btn gold rf-file" data-file-one ${fileable && !busy ? '' : 'disabled'} title="${fileable ? 'File this receipt as an expense' : needsShippoPick ? 'Choose a Shippo label or File as a separate Shippo charge first' : 'Fix what is listed above first'}">Looks right, file it</button>
       </div>` : status === 'queued' && draft.error ? `<div class="rf-detail-foot">
         <button type="button" class="btn" data-unqueue>Edit again</button>
+        ${shippo && shippo.status !== 'separate' ? '<button type="button" class="btn" data-shippo-separate-retry>File as a separate Shippo charge</button>' : ''}
         <button type="button" class="btn gold" data-action="retry" ${busy || flushing ? 'disabled' : ''}>Try filing again</button>
       </div>` : status === 'ignored' ? `<div class="rf-detail-foot"><button type="button" class="btn" data-restore>Restore receipt</button>
         ${canNever ? `<button type="button" class="btn" data-never="${esc(domain)}">Never read emails from ${esc(domain)}</button>` : ''}</div>` : ''}
@@ -986,7 +1025,10 @@ async function onChange(event) {
     if (el.hasAttribute('data-daily-toggle')) { await setDailySweep(el.checked); return; }
     if (el.hasAttribute('data-select-all')) {
       withStatusCache(() => visibleDrafts().forEach(draft => {
-        if (statusOf(draft) === 'ready') { draft.selected = el.checked; draft.updatedAt = Date.now(); }
+        if (statusOf(draft) === 'ready' && !shippoNeedsChoice(draft, shippoInfoFor(draft))) {
+          draft.selected = el.checked;
+          draft.updatedAt = Date.now();
+        }
       }));
     } else {
       const id = el.closest('[data-draft]')?.dataset.draft;
@@ -994,6 +1036,17 @@ async function onChange(event) {
       if (!draft) return;
       if (['queued', 'imported', 'ignored'].includes(draft.status)) return;
       draft.updatedAt = Date.now();
+      if (el.hasAttribute('data-shippo-target')) {
+        const ref = el.value.trim();
+        if (ref) {
+          draft.shippoMode = 'attach';
+          draft.shippoTargetRefs = [ref];
+        } else {
+          delete draft.shippoMode;
+          delete draft.shippoTargetRefs;
+        }
+        draft.error = '';
+      }
       if (el.hasAttribute('data-select')) draft.selected = el.checked;
       if (el.hasAttribute('data-reviewed')) { draft.reviewed = el.checked; draft.selected = el.checked; }
       if (el.dataset.field) {
@@ -1129,6 +1182,41 @@ async function onClick(event) {
       draft.notDuplicate = true; draft.updatedAt = Date.now(); await persist(); render();
       announce('Kept as a separate purchase. It now waits with your other receipts.'); return;
     }
+    if (draft && button.hasAttribute('data-shippo-separate')) {
+      draft.shippoMode = 'separate';
+      delete draft.shippoTargetRefs;
+      draft.error = '';
+      draft.updatedAt = Date.now();
+      await persist(); render();
+      announce('Marked as a separate Shippo charge. Ready to file on its own.');
+      return;
+    }
+    if (draft && button.hasAttribute('data-shippo-unsplit')) {
+      delete draft.shippoMode;
+      delete draft.shippoTargetRefs;
+      draft.error = '';
+      draft.updatedAt = Date.now();
+      await persist(); render();
+      announce('Matching against your Shippo shipping labels.');
+      return;
+    }
+    if (draft && button.hasAttribute('data-shippo-separate-retry')) {
+      draft.shippoMode = 'separate';
+      delete draft.shippoTargetRefs;
+      draft.error = '';
+      draft.updatedAt = Date.now();
+      await persist(); render();
+      await deps.prepareFolder?.().catch(() => false);
+      await resumeReceiptImports();
+      return;
+    }
+    if (button.hasAttribute('data-shippo-sync')) {
+      const res = await deps.syncShippo?.();
+      if (res?.ok) deps.toast?.(res.imported ? `Synced ${res.imported} Shippo label${res.imported === 1 ? '' : 's'}.` : 'Shippo labels are up to date.', 'ok');
+      else deps.toast?.('Could not sync Shippo labels right now. You can still file as a separate Shippo charge.', 'warn');
+      render();
+      return;
+    }
     if (button.dataset.never) {
       // From an open receipt it also sets this one aside, which is what
       // "never read this shop" means for the receipt in front of you.
@@ -1182,7 +1270,9 @@ async function onClick(event) {
       case 'import':
         await deps.prepareFolder?.().catch(() => false);
         withStatusCache(() => state.drafts.forEach(draft => {
-          if (draft.selected && statusOf(draft) === 'ready') { draft.status = 'queued'; draft.selected = false; draft.updatedAt = Date.now(); }
+          if (draft.selected && statusOf(draft) === 'ready' && !shippoNeedsChoice(draft, shippoInfoFor(draft))) {
+            draft.status = 'queued'; draft.selected = false; draft.updatedAt = Date.now();
+          }
         }));
         await persist(); render(); announce('Selected receipts saved for import. They will sync when connected.');
         await resumeReceiptImports(); break;
@@ -1196,6 +1286,9 @@ async function onClick(event) {
 // the next receipt in the pile.
 async function fileOne(draft) {
   if (['queued', 'imported', 'ignored'].includes(draft.status)) return;
+  if (shippoNeedsChoice(draft, shippoInfoFor(draft))) {
+    throw new Error('Choose a Shippo label or “File as a separate Shippo charge” first.');
+  }
   draft.reviewed = true; draft.updatedAt = Date.now();
   if (statusOf(draft) !== 'ready') {
     await persist(); render();

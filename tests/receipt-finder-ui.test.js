@@ -954,4 +954,60 @@ describe('receipt finder reconnect pill, filing queue, and stuck draft recovery'
       'local://2026/Other/2_Printer.html',
     ]);
   });
+
+  it('blocks filing an unmatched Shippo receipt in Gmail Finder until marked a separate Shippo charge', async () => {
+    const shippoSource = {
+      id: 'm_shippo',
+      account: 'publisher@example.com',
+      from: 'Shippo <noreply@shippo.com>',
+      subject: 'Your Shippo Invoice Receipt',
+      date: 'Sat, 12 Dec 2026 15:00:00 +0000',
+      body: 'Shippo invoice payment. Total: USD 0.87',
+      fileParts: [],
+    };
+    const shippoDraft = normalizeFoundReceipt({
+      vendor: 'Shippo',
+      description: 'Shipping invoice receipt',
+      amount: 0.87,
+      currency: 'USD',
+      date: '2026-12-12',
+      category: 'Shipping & Postage',
+      confidence: 0.95,
+    }, shippoSource);
+    shippoDraft.reviewed = true;
+    mocks.saved.drafts = [shippoDraft];
+    mocks.saved.emails['publisher@example.com:m_shippo'] = shippoSource;
+
+    deps.categories = ['Other', 'Shipping & Postage'];
+    deps.inferCategory = () => 'Shipping & Postage';
+    deps.upload = vi.fn(async () => 'https://firebasestorage.googleapis.com/v0/b/x/o/shippo.txt');
+    deps.commit = vi.fn(async expense => ({ expense }));
+    deps.shippoInfo = vi.fn(draft => (
+      draft.shippoMode === 'separate'
+        ? { status: 'separate', candidates: [], canSyncShippo: false }
+        : { status: 'unmatched', candidates: [{ ref: 'shippo:tx1', label: '2026-12-11 · CA$12.00' }], canSyncShippo: false }
+    ));
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+
+    await mount();
+
+    expect(document.querySelector('.rf-shippo.is-hold')).not.toBeNull();
+    const fileBtn = document.querySelector('[data-file-one]');
+    expect(fileBtn.disabled).toBe(true);
+
+    document.querySelector('[data-shippo-separate]').click();
+    await settle();
+
+    expect(mocks.saved.drafts[0].shippoMode).toBe('separate');
+    expect(document.querySelector('.rf-shippo.is-hold')).toBeNull();
+    expect(document.querySelector('[data-file-one]').disabled).toBe(false);
+
+    document.querySelector('[data-file-one]').click();
+    await settle();
+    await settle();
+
+    expect(deps.upload).toHaveBeenCalledOnce();
+    expect(deps.commit).toHaveBeenCalledOnce();
+    expect(mocks.saved.drafts[0].status).toBe('imported');
+  });
 });

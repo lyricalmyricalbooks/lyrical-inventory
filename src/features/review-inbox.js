@@ -28,10 +28,12 @@ import {
   discardReviewedReceipt,
   editReviewedReceipt,
   fileReviewedReceipts,
+  hydrateReviewedReceiptEmail,
   openEmailReceiptImportModal,
   reviewableReceiptDrafts,
   settleSubscriptionDouble,
   subscriptionDoubleEntries,
+  syncShippoForReview,
 } from './receipts.js';
 import {
   discardImportedPostageExpense,
@@ -59,6 +61,7 @@ let _view = 'list';
 let _busy = false;
 let _returnToInbox = false;
 let _wired = false;
+const _hydratedMsgIds = new Set();
 // key → { item, draft?, entry?, pair? } for the render in front of the owner.
 let _rows = new Map();
 let _items = [];
@@ -74,10 +77,10 @@ function isNarrow() {
 
 /** What is waiting right now, for the inbox and for the landing page's counts. */
 function reviewQueueSnapshot({ refresh = false } = {}) {
-  const { drafts, isDuplicate, subscriptionMatch } = reviewableReceiptDrafts({ refresh });
+  const { drafts, isDuplicate, subscriptionMatch, shippoMatch } = reviewableReceiptDrafts({ refresh });
   const entries = labelReviewEntries();
   const doubles = subscriptionDoubleEntries();
-  const items = buildReviewQueue({ receiptDrafts: drafts, isDuplicate, subscriptionMatch, labels: entries, doubles });
+  const items = buildReviewQueue({ receiptDrafts: drafts, isDuplicate, subscriptionMatch, shippoMatch, labels: entries, doubles });
   // One pass per list into key → first match (what `.find` returned), instead
   // of rescanning every list for every item: the snapshot runs on each landing
   // page count and after every action, and a Gmail scan can bring hundreds of drafts.
@@ -240,6 +243,49 @@ function subscriptionFormHtml(item) {
     </section>`;
 }
 
+function shippoFormHtml(item) {
+  const shippo = item.shippo;
+  if (!shippo) return '';
+  const showPicker = shippo.needsChoice || shippo.manual || (shippo.status === 'matched' && shippo.candidates.length > 1);
+  if (!showPicker) return '';
+  const key = escapeHtml(item.key);
+  const selected = new Set(shippo.selectedRefs || []);
+  const blocks = [];
+  if (shippo.candidates.length) {
+    const itemsHtml = shippo.candidates.map(c => `<label class="ri-choice">
+        <input type="checkbox" value="${escapeHtml(c.ref)}" data-ri-shippo-ref="${escapeHtml(c.ref)}" data-ri-key="${key}"${selected.has(c.ref) ? ' checked' : ''}>
+        <span class="ri-choice-body">
+          <span class="ri-choice-title">${escapeHtml(c.date || '—')} · ${escapeHtml(c.money)}</span>
+          <span class="ri-choice-sub">${escapeHtml(c.desc)}</span>
+        </span>
+      </label>`).join('');
+    blocks.push(`<div class="ri-label-list" role="group" aria-label="Unreceipted Shippo labels">${itemsHtml}</div>`);
+  } else {
+    blocks.push('<p class="ri-plain">No unreceipted Shippo labels are in your books right now.</p>');
+  }
+  if (shippo.canSyncShippo && shippo.status === 'unmatched') {
+    blocks.push(`<div class="ri-form-row">
+        <div><strong>Look for missing Shippo labels</strong><span class="ri-hint">Pulls recent Shippo labels from your account before you file.</span></div>
+        <button type="button" class="btn sm" data-ri-action="syncShippo" data-ri-key="${key}">Sync Shippo labels</button>
+      </div>`);
+  }
+  blocks.push(`<button type="button" class="ri-choice ri-choice-btn" data-ri-action="shippoSeparate" data-ri-key="${key}">
+      <span class="ri-choice-body">
+        <span class="ri-choice-title">A separate Shippo charge</span>
+        <span class="ri-choice-sub">Carrier adjustment, surcharge, platform fee, or a label bought outside the app — files as its own Shipping &amp; Postage expense.</span>
+      </span>
+    </button>`);
+  return `<section class="ri-section" data-autosave>
+      <h4>What this Shippo receipt is</h4>
+      <div class="ri-choices">${blocks.join('')}</div>
+    </section>`;
+}
+
+function attachErrorHtml(item) {
+  if (!item?.attachError) return '';
+  return `<div class="ri-error" role="alert"><strong>Could not file yet:</strong> ${escapeHtml(item.attachError)}</div>`;
+}
+
 function labelFormHtml(item, entry) {
   const key = escapeHtml(item.key);
   const parts = [];
@@ -272,17 +318,25 @@ function labelFormHtml(item, entry) {
 
 function receiptActionsHtml(item) {
   const key = escapeHtml(item.key);
-  const blocked = item.state === REVIEW_STATE.needsYou;
+  let blocked = item.state === REVIEW_STATE.needsYou;
   const sub = item.subscription;
+  const shippo = item.shippo;
   let primary = item.duplicate ? 'Already in my books' : 'File this receipt';
   if (sub) primary = sub.covered ? 'Already in my books' : 'Attach as proof';
+  else if (shippo) {
+    primary = shippo.status === 'already-attached' ? 'Already in my books' : 'Attach as proof';
+    if (shippo.needsChoice) blocked = true;
+  }
   let hint = 'Fill in the missing details above to file it.';
   if (sub?.ambiguous) hint = 'Choose the subscription above first.';
   else if (sub?.needsAnswer) hint = 'Choose what this receipt is above first.';
+  else if (shippo?.needsChoice) hint = 'Pick the Shippo label(s) above, or choose “A separate Shippo charge”.';
   return `<div class="ri-actions">
       <button type="button" class="btn gold" data-ri-action="file" data-ri-key="${key}"${blocked ? ' disabled' : ''}>${primary}</button>
       ${sub && !sub.needsAnswer ? `<button type="button" class="btn" data-ri-action="separate" data-ri-key="${key}">It’s a separate purchase</button>` : ''}
       ${item.separateFrom ? `<button type="button" class="btn ghost" data-ri-action="unseparate" data-ri-key="${key}">It’s part of ${escapeHtml(item.separateFrom)}</button>` : ''}
+      ${shippo && !shippo.needsChoice ? `<button type="button" class="btn" data-ri-action="shippoSeparate" data-ri-key="${key}">It’s a separate Shippo charge</button>` : ''}
+      ${item.separateFromShippo ? `<button type="button" class="btn ghost" data-ri-action="shippoUnsplit" data-ri-key="${key}">Match to a Shippo label instead</button>` : ''}
       <button type="button" class="btn danger-btn" data-ri-action="discard" data-ri-key="${key}">Not needed</button>
       ${blocked ? `<span class="ri-hint" role="note">${hint}</span>` : ''}
     </div>`;
@@ -314,7 +368,7 @@ function detailHtml(item) {
   let form = '';
   let actions = '';
   if (item.kind === 'receipt') {
-    form = receiptFormHtml(item, row.draft || {}) + subscriptionFormHtml(item);
+    form = receiptFormHtml(item, row.draft || {}) + subscriptionFormHtml(item) + shippoFormHtml(item);
     actions = receiptActionsHtml(item);
   } else if (item.kind === 'double') {
     actions = doubleActionsHtml(item);
@@ -334,6 +388,7 @@ function detailHtml(item) {
     ${guideHtml(item)}
     ${form}
     ${factsHtml(item, row.draft)}
+    ${attachErrorHtml(item)}
     ${actions}`;
 }
 
@@ -346,6 +401,17 @@ function emptyDetailHtml(summary) {
     ? 'Nothing is waiting for review. New receipts and shipping labels the app finds will show up here.'
     : 'Choose a receipt or label to see what the app found and what to do with it.'}</span>
     </div>`;
+}
+
+function maybeHydrateSelectedShippoEmail(selected) {
+  if (!selected || selected.kind !== 'receipt' || !selected.shippo) return;
+  const draft = _rows.get(selected.key)?.draft;
+  const msgId = draft?.msgId || '';
+  if (!msgId || _hydratedMsgIds.has(msgId)) return;
+  _hydratedMsgIds.add(msgId);
+  hydrateReviewedReceiptEmail(draft).then(changed => {
+    if (changed && reviewInboxIsOpen()) renderReviewInbox({ focusDetail: false });
+  }).catch(() => {});
 }
 
 function renderReviewInbox({ focusDetail = false } = {}) {
@@ -389,6 +455,7 @@ function renderReviewInbox({ focusDetail = false } = {}) {
   const linkCertain = $('ri-link-certain');
   if (linkCertain) linkCertain.hidden = !_items.some(i => i.kind === 'label' && i.needsOrder);
   if (focusDetail && selected) $('ri-detail-title')?.focus({ preventScroll: false });
+  maybeHydrateSelectedShippoEmail(selected);
 }
 
 /** After a field is edited: refresh the list and the guidance, but leave the boxes being typed in alone. */
@@ -416,6 +483,13 @@ function renderAfterEdit() {
     holder.innerHTML = receiptActionsHtml(item);
     actions.replaceWith(holder.children[0]);
   }
+  const oldErr = detail.querySelector('.ri-error');
+  if (oldErr) {
+    if (item.attachError) oldErr.innerHTML = `<strong>Could not file yet:</strong> ${escapeHtml(item.attachError)}`;
+    else oldErr.remove();
+  } else if (item.attachError && detail.querySelector('.ri-actions')) {
+    detail.querySelector('.ri-actions').insertAdjacentHTML('beforebegin', attachErrorHtml(item));
+  }
 }
 
 // ── Actions ───────────────────────────────────────────────────────────────
@@ -426,6 +500,14 @@ function subscriptionShape(item) {
   return JSON.stringify([
     sub ? [sub.subId, sub.ambiguous, sub.needsAnswer, sub.amountDiffers, sub.canChangePrice, sub.covered, sub.posted] : null,
     item?.separateFrom || '',
+  ]);
+}
+
+function shippoShape(item) {
+  const sh = item?.shippo;
+  return JSON.stringify([
+    sh ? [sh.status, sh.needsChoice, sh.manual, sh.selectedRefs, (sh.candidates || []).map(c => c.ref)] : null,
+    !!item?.separateFromShippo,
   ]);
 }
 
@@ -445,13 +527,25 @@ async function afterChange(previousKey) {
   refreshAttentionSurfaces();
 }
 
-async function run(action, task) {
+async function run(action, task, btn = null) {
   if (_busy) return;
   _busy = true;
+  const prevText = btn ? btn.textContent : '';
+  const detailBtns = [...($('m-review-inbox')?.querySelectorAll('.ri-actions .btn, .ri-footer .btn') || [])];
+  const restoreDisabled = detailBtns.map(b => [b, b.disabled]);
+  detailBtns.forEach(b => { b.disabled = true; });
+  if (btn) {
+    if (action === 'file' || action === 'fileAllReady') btn.textContent = 'Filing…';
+    else if (action === 'syncShippo') btn.textContent = 'Syncing…';
+  }
   try { await task(); } catch (error) {
     console.error(`[review-inbox] ${action} failed`, error);
     showToast('That did not work. Please try again.', 'err');
-  } finally { _busy = false; }
+  } finally {
+    _busy = false;
+    restoreDisabled.forEach(([b, was]) => { if (b.isConnected) b.disabled = was; });
+    if (btn && btn.isConnected && btn.textContent !== prevText) btn.textContent = prevText;
+  }
 }
 
 function handOff(open) {
@@ -467,7 +561,10 @@ async function fileOne(key) {
   const sub = item.subscription;
   const counts = await fileReviewedReceipts([draft]);
   if (!counts) { showToast('That receipt is no longer waiting.', 'warn'); }
-  else if (counts.held) showToast('It is still waiting — choose what it is first.', 'warn');
+  else if (counts.saved === false) showToast('Could not save your books — nothing was removed. Please try again.', 'err');
+  else if (counts.attachFailed) showToast(draft._attachError || 'Could not save the receipt file locally or to cloud storage. Unlock your folder or reconnect and try again.', 'err');
+  else if (counts.held) showToast(draft._attachError || 'It is still waiting — choose what it is first.', 'warn');
+  else if (counts.shippoAttached) showToast('Kept as proof on your Shippo shipping label. Nothing was counted twice.', 'ok');
   else if (counts.attached) showToast(`Kept as proof for ${sub?.period || 'the charge'} of ${sub?.name || 'your subscription'}. Nothing was counted twice.`, 'ok');
   else if (counts.countedEarly) showToast(`Counted the ${sub?.name || 'subscription'} charge due ${sub?.dueDate || 'next'}, with this receipt as its proof.`, 'ok');
   else if (counts.imported) showToast(`Filed: ${item.title} — ${item.subtitle}`, 'ok');
@@ -481,15 +578,30 @@ async function fileAllReady() {
   if (!ready.length) return;
   const list = ready.map(i => `• ${i.title} — ${i.subtitle}`).join('\n');
   const forSubs = ready.some(i => i.subscription);
+  const forShippo = ready.some(i => i.shippo);
   const ok = await confirmDialog(
-    `File ${ready.length} receipts?\n\n${list}\n\nEach goes into your books under the category shown, with its email saved as proof.${forSubs ? ' A receipt for a subscription is kept with that charge instead, so nothing is counted twice.' : ''}`,
+    `File ${ready.length} receipts?\n\n${list}\n\nEach goes into your books under the category shown, with its email saved as proof.${forSubs || forShippo ? ' Receipts matched to a subscription or shipping label are kept as proof instead, so nothing is counted twice.' : ''}`,
     { title: 'File the ready receipts', okLabel: `File ${ready.length}` },
   );
   if (!ok) return;
   const drafts = ready.map(i => _rows.get(i.key)?.draft).filter(Boolean);
   const counts = await fileReviewedReceipts(drafts);
-  const done = counts ? counts.imported + counts.attached + counts.countedEarly : 0;
-  showToast(counts ? `Filed ${done} receipt${done === 1 ? '' : 's'}.` : 'Those receipts are no longer waiting.', done ? 'ok' : 'warn');
+  if (!counts) { showToast('Those receipts are no longer waiting.', 'warn'); }
+  else if (counts.saved === false) { showToast('Could not save your books — nothing was removed. Please try again.', 'err'); }
+  else {
+    const done = counts.imported + counts.attached + counts.countedEarly + counts.relinked;
+    if (counts.attachFailed) {
+      showToast(done
+        ? `Filed ${done} receipt${done === 1 ? '' : 's'}, but ${counts.attachFailed} could not save the receipt file.`
+        : 'Could not save the receipt file locally or to cloud storage. Unlock your folder or reconnect and try again.', 'err');
+    } else if (counts.held) {
+      showToast(done
+        ? `Filed ${done} receipt${done === 1 ? '' : 's'}; ${counts.held} still need${counts.held === 1 ? 's' : ''} a choice.`
+        : 'Those receipts are still waiting — open each one to choose what it is.', 'warn');
+    } else {
+      showToast(`Filed ${done} receipt${done === 1 ? '' : 's'}.`, done ? 'ok' : 'warn');
+    }
+  }
   await afterChange(_selectedKey);
 }
 
@@ -509,6 +621,27 @@ async function setSeparate(key, separate) {
   const draft = _rows.get(key)?.draft;
   if (!draft || !editReviewedReceipt(draft, 'notSubscription', separate)) return;
   renderReviewInbox({ focusDetail: true });
+  refreshAttentionSurfaces();
+}
+
+async function setShippoSeparate(key, separate) {
+  const draft = _rows.get(key)?.draft;
+  if (!draft || !editReviewedReceipt(draft, 'shippoMode', separate ? 'separate' : '')) return;
+  renderReviewInbox({ focusDetail: true });
+  refreshAttentionSurfaces();
+}
+
+async function syncShippo(key) {
+  const res = await syncShippoForReview();
+  if (!res.ok) {
+    const msg = res.reason === 'no-key' ? 'Connect Shippo in Settings first.'
+      : res.reason === 'offline' ? 'Reconnect to the internet to sync Shippo labels.'
+        : 'Could not sync Shippo labels right now. You can still file this as a separate Shippo charge.';
+    showToast(msg, 'warn');
+  } else {
+    showToast(res.imported ? `Synced ${res.imported} Shippo label${res.imported === 1 ? '' : 's'}.` : 'Shippo labels are up to date.', 'ok');
+  }
+  renderReviewInbox({ focusDetail: !!key });
   refreshAttentionSurfaces();
 }
 
@@ -560,10 +693,13 @@ const ACTIONS = {
     renderReviewInbox({ focusDetail: true });
   },
   back() { _view = 'list'; renderReviewInbox(); },
-  file: key => run('file', () => fileOne(key)),
-  discard: key => run('discard', () => discardOne(key)),
+  file: (key, btn) => run('file', () => fileOne(key), btn),
+  discard: (key, btn) => run('discard', () => discardOne(key), btn),
   separate: key => run('separate', () => setSeparate(key, true)),
   unseparate: key => run('unseparate', () => setSeparate(key, false)),
+  shippoSeparate: key => run('shippoSeparate', () => setShippoSeparate(key, true)),
+  shippoUnsplit: key => run('shippoUnsplit', () => setShippoSeparate(key, false)),
+  syncShippo: (key, btn) => run('syncShippo', () => syncShippo(key), btn),
   merge: key => run('merge', () => mergeDouble(key)),
   keepApart: key => run('keepApart', () => keepDoubleApart(key)),
   link: key => run('link', () => linkOne(key)),
@@ -577,7 +713,7 @@ const ACTIONS = {
     const ref = _rows.get(key)?.entry?.expense.ref;
     if (ref) handOff(() => openRecoverWebsiteOrder(ref));
   },
-  fileAllReady: () => run('fileAllReady', fileAllReady),
+  fileAllReady: (_key, btn) => run('fileAllReady', fileAllReady, btn),
   fullTable() { closeM('review-inbox'); openEmailReceiptImportModal({ review: true }); },
   linkCertain: () => run('linkCertain', async () => { await linkConfidentShippingMatchesNow(); await afterChange(_selectedKey); }),
   close() { closeM('review-inbox'); },
@@ -593,20 +729,37 @@ function wire() {
     const btn = event.target.closest('[data-ri-action]');
     if (!btn || btn.disabled) return;
     const action = ACTIONS[btn.dataset.riAction];
-    if (action) action(btn.dataset.riKey || '');
+    if (action) action(btn.dataset.riKey || '', btn);
   });
   host.addEventListener('change', event => {
+    const shippoCb = event.target.closest?.('[data-ri-shippo-ref]');
+    if (shippoCb) {
+      const key = shippoCb.dataset.riKey;
+      const draft = _rows.get(key)?.draft;
+      const refs = [...host.querySelectorAll(`[data-ri-shippo-ref][data-ri-key="${CSS.escape(key)}"]:checked`)]
+        .map(el => el.dataset.riShippoRef)
+        .filter(Boolean);
+      if (!draft || !editReviewedReceipt(draft, 'shippoTargetRefs', refs)) return;
+      renderReviewInbox();
+      const focusBack = host.querySelector(`[data-ri-shippo-ref="${CSS.escape(shippoCb.dataset.riShippoRef)}"][data-ri-key="${CSS.escape(key)}"]`) || $('ri-detail-title');
+      focusBack?.focus?.();
+      return;
+    }
     const field = event.target.closest?.('[data-ri-field]');
     if (!field) return;
     const key = field.dataset.riKey;
     const draft = _rows.get(key)?.draft;
-    const before = subscriptionShape(_rows.get(key)?.item);
+    const beforeSub = subscriptionShape(_rows.get(key)?.item);
+    const beforeShippo = shippoShape(_rows.get(key)?.item);
     if (!draft || !editReviewedReceipt(draft, field.dataset.riField, field.value)) return;
     // An edit can change what the receipt is — a typed amount that now differs
-    // from the subscription's, a subscription chosen. Then the whole pane is
-    // redrawn, and the cursor goes back to the box that was changed.
-    const after = subscriptionShape(reviewQueueSnapshot().rows.get(key)?.item);
-    if (after === before) { renderAfterEdit(); return; }
+    // from the subscription's, a subscription chosen, or a date matching a Shippo
+    // label. Then the whole pane is redrawn, and the cursor goes back to the box.
+    const nextItem = reviewQueueSnapshot().rows.get(key)?.item;
+    if (subscriptionShape(nextItem) === beforeSub && shippoShape(nextItem) === beforeShippo) {
+      renderAfterEdit();
+      return;
+    }
     renderReviewInbox();
     const sel = `[data-ri-field="${CSS.escape(field.dataset.riField)}"][data-ri-key="${CSS.escape(key)}"]`;
     const again = host.querySelector(`${sel}:checked`) || host.querySelector(sel) || $('ri-detail-title');

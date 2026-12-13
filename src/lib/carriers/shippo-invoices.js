@@ -453,11 +453,80 @@ export function isShippoInvoiceReceipt(draft, email = null) {
 }
 
 /**
+ * Whether a receipt's total is plausible against the candidate Shippo label(s)
+ * when their currencies differ (or exact when they share a currency).
+ *
+ * Prevents a tiny platform fee or adjustment (for example USD 0.87) from being
+ * silently matched to an unrelated shipping label on the same day.
+ */
+export function isCrossCurrencyAmountPlausible(receiptTotal, receiptCur, targetExpenses, { fxRate = 0 } = {}) {
+  const total = Number(receiptTotal);
+  if (!Number.isFinite(total) || total <= 0 || !Array.isArray(targetExpenses) || !targetExpenses.length) {
+    return false;
+  }
+  const rCur = String(receiptCur || '').toUpperCase();
+  const targetCurs = [...new Set(targetExpenses.map(e => String(e?.origCurrency || e?.currency || '').toUpperCase()).filter(Boolean))];
+  const singleTargetCur = targetCurs.length === 1 ? targetCurs[0] : '';
+  const labelSum = targetExpenses.reduce((s, e) => s + (Number(e?.origAmount ?? e?.amount) || 0), 0);
+  if (!(labelSum > 0)) return false;
+
+  if (rCur && singleTargetCur && rCur === singleTargetCur) {
+    return Math.round(labelSum * 100) === Math.round(total * 100);
+  }
+  if (Number(fxRate) > 0) {
+    const baseSum = targetExpenses.reduce((s, e) => s + (Number(e?.baseAmount ?? e?.origAmount ?? e?.amount) || 0), 0);
+    if (!(baseSum > 0)) return false;
+    const ratio = (total * Number(fxRate)) / baseSum;
+    return ratio >= 0.72 && ratio <= 1.38;
+  }
+  if (rCur === 'USD' && singleTargetCur === 'CAD') {
+    const ratio = labelSum / total;
+    return ratio >= 1.05 && ratio <= 1.85;
+  }
+  if (rCur === 'CAD' && singleTargetCur === 'USD') {
+    const ratio = total / labelSum;
+    return ratio >= 1.05 && ratio <= 1.85;
+  }
+  const ratio = labelSum / total;
+  return ratio >= 0.4 && ratio <= 2.5;
+}
+
+/**
+ * Unreceipted Shippo label expenses ordered nearest to the receipt date,
+ * so the owner can pick one or more when auto-matching holds.
+ */
+export function shippoLabelCandidates(expenses, draft = {}, { windowDays = 14, limit = 15 } = {}) {
+  const selectedRefs = new Set(Array.isArray(draft?.shippoTargetRefs) ? draft.shippoTargetRefs.filter(Boolean) : []);
+  const draftDate = isoDate(draft?.date || draft?.emailDate || '');
+  const list = (expenses || [])
+    .filter(e => shippoTxIdFromRef(e?.ref) && ((!e.shippoEmailReceiptAttached && !e.emailMsgId) || selectedRefs.has(e.ref)))
+    .map(e => ({
+      expense: e,
+      gap: draftDate && e?.date ? dayGap(e.date, draftDate) : Infinity,
+    }))
+    .sort((a, b) => {
+      const aSel = selectedRefs.has(a.expense.ref) ? 0 : 1;
+      const bSel = selectedRefs.has(b.expense.ref) ? 0 : 1;
+      if (aSel !== bSel) return aSel - bSel;
+      const aWin = a.gap <= windowDays ? 0 : 1;
+      const bWin = b.gap <= windowDays ? 0 : 1;
+      if (aWin !== bWin) return aWin - bWin;
+      if (a.gap !== b.gap) return a.gap - b.gap;
+      return String(b.expense.date || '').localeCompare(String(a.expense.date || ''));
+    });
+  return {
+    candidates: list.slice(0, limit).map(entry => entry.expense),
+    totalUnreceipted: list.length,
+    hasOlder: list.some(entry => entry.gap > windowDays),
+  };
+}
+
+/**
  * Match a Shippo invoice receipt email/draft to the existing `shippo:<txId>`
  * label expense(s) it paid for, so the email receipt is merged onto them
  * instead of creating a duplicate expense.
  */
-export function matchShippoReceiptDraftToExpenses(expenses, draft, email = null) {
+export function matchShippoReceiptDraftToExpenses(expenses, draft, email = null, { fxRate = 0 } = {}) {
   const msgId = String(draft?.messageId || draft?.msgId || email?.id || '').trim();
   const parsed = email?.body
     ? parseShippoReceiptEmail({ id: msgId, body: email.body, date: email.date || draft?.emailDate || draft?.date || '' })
@@ -478,6 +547,10 @@ export function matchShippoReceiptDraftToExpenses(expenses, draft, email = null)
   const descCountMatch = String(draft?.description || '').match(/\bfor\s+(\d+)\s+(?:shipping\s+)?transactions?\b/i);
   const count = parsed?.count || (descCountMatch ? Number(descCountMatch[1]) : 1);
 
+  if (draft?.shippoMode === 'separate') {
+    return { kind: 'separate', expenses: [], invoiceId, msgId };
+  }
+
   const shippoExpenses = (expenses || []).filter(e => shippoTxIdFromRef(e?.ref));
   const already = shippoExpenses.filter(e =>
     (msgId && e.emailMsgId === msgId) || (e.shippoEmailReceiptAttached && invoiceId && e.invoiceId === invoiceId)
@@ -487,6 +560,15 @@ export function matchShippoReceiptDraftToExpenses(expenses, draft, email = null)
   }
 
   const available = shippoExpenses.filter(e => !e.shippoEmailReceiptAttached && !e.emailMsgId);
+
+  if (draft?.shippoMode === 'attach' && Array.isArray(draft.shippoTargetRefs) && draft.shippoTargetRefs.length) {
+    const wanted = new Set(draft.shippoTargetRefs.filter(Boolean));
+    const picked = available.filter(e => wanted.has(e.ref));
+    if (picked.length) {
+      return { kind: 'match', expenses: picked, manual: true, invoiceId, msgId };
+    }
+  }
+
   const cents = v => Math.round(Number(v) * 100);
   const amountOf = e => cents(e.origAmount ?? e.amount);
   const currencyOf = e => String(e.origCurrency || e.currency || '').toUpperCase();
@@ -502,8 +584,14 @@ export function matchShippoReceiptDraftToExpenses(expenses, draft, email = null)
   // 2. Single-label purchase time match (works across USD email vs CAD label)
   if (count === 1 && sentAt) {
     const byTime = closestByPurchaseTime(available, sentAt);
-    if (byTime && (currencyOf(byTime) !== currency || (total !== null && amountOf(byTime) === cents(total)))) {
-      return { kind: 'match', expenses: [byTime], invoiceId, msgId };
+    if (byTime) {
+      const sameCur = currencyOf(byTime) === currency;
+      const plausible = sameCur
+        ? (total !== null && amountOf(byTime) === cents(total))
+        : (total === null || total <= 0 || !currency || isCrossCurrencyAmountPlausible(total, currency, [byTime], { fxRate }));
+      if (plausible) {
+        return { kind: 'match', expenses: [byTime], invoiceId, msgId };
+      }
     }
   }
 
@@ -522,16 +610,21 @@ export function matchShippoReceiptDraftToExpenses(expenses, draft, email = null)
     return { kind: 'match', expenses: sameCurPool, invoiceId, msgId };
   }
 
-  // 4. Cross-currency same-day unambiguous count match
+  // 4. Cross-currency unambiguous count match (exact day first, else +-1 day for timezone offset)
   const sameDay = date ? available.filter(e => e.date === date) : [];
-  if (sameDay.length === count && count > 0) {
-    return { kind: 'match', expenses: sameDay, invoiceId, msgId };
+  const nearDay = date ? available.filter(e => dayGap(e.date, date) <= 1) : [];
+  const pool = sameDay.length ? sameDay : nearDay;
+  if (pool.length === count && count > 0) {
+    if (isCrossCurrencyAmountPlausible(total, currency, pool, { fxRate })) {
+      return { kind: 'match', expenses: pool, invoiceId, msgId };
+    }
+    return { kind: 'hold', reason: 'amount-mismatch', candidates: pool, invoiceId, msgId };
   }
-  if (sameDay.length > count) {
-    return { kind: 'hold', reason: 'ambiguous', invoiceId, msgId };
+  if (pool.length > count) {
+    return { kind: 'hold', reason: 'ambiguous', candidates: pool, invoiceId, msgId };
   }
 
-  return { kind: 'hold', reason: 'unmatched', invoiceId, msgId };
+  return { kind: 'hold', reason: 'unmatched', candidates: [], invoiceId, msgId };
 }
 
 /**

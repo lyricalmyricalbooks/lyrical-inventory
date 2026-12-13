@@ -145,9 +145,17 @@ function capitalize(text) {
  * The reasons are the ways filing it untouched could put something wrong in
  * the books — the same conditions isReadyToFile() uses, said in words.
  */
-export function receiptReviewItem(draft = {}, { duplicate = false, index = 0, subscription = null, separateFrom = '' } = {}) {
+export function receiptReviewItem(draft = {}, {
+  duplicate = false,
+  index = 0,
+  subscription = null,
+  separateFrom = '',
+  shippo = null,
+  separateFromShippo = false,
+} = {}) {
   const sub = subscriptionDetails(draft, subscription);
   if (sub) return subscriptionReceiptItem(draft, sub, index);
+  if (shippo && shippo.status !== 'separate') return shippoReceiptItem(draft, shippo, index);
 
   const reasons = [];
   const amountMissing = !!draft.amountUnknown || !(Number(draft.amount) > 0);
@@ -155,6 +163,7 @@ export function receiptReviewItem(draft = {}, { duplicate = false, index = 0, su
   const paused = subscription?.match?.paused ? subscription.match.sub.desc : '';
   if (paused) reasons.push(`Your ${paused} subscription is paused, but this receipt says you were charged. Check that it was really cancelled. Filing this counts the charge on its own.`);
   if (separateFrom) reasons.push(`You said this is separate from your ${separateFrom} subscription, so filing it adds a new expense.`);
+  if (separateFromShippo) reasons.push(`You marked this as a separate Shippo charge, so filing it adds a new expense under ${category || 'Shipping & Postage'}.`);
   if (duplicate) reasons.push('It looks like an expense already in your books (same date and amount). Filing it again would count the cost twice.');
   if (amountMissing) reasons.push('The amount could not be read from the email. Type it in from the receipt.');
   if (!category || category === 'Other') reasons.push('No clear category was found. Pick the one that fits.');
@@ -209,12 +218,94 @@ export function receiptReviewItem(draft = {}, { duplicate = false, index = 0, su
     index,
     subscription: null,
     separateFrom,
+    shippo: null,
+    separateFromShippo: !!separateFromShippo,
+    attachError: String(draft._attachError || ''),
+  };
+}
+
+/** A Shippo invoice payment receipt: matches an existing label or is explicitly marked as a separate charge. */
+function shippoReceiptItem(draft, shippo, index) {
+  const amountMissing = !!draft.amountUnknown || !(Number(draft.amount) > 0);
+  const dateMissing = !String(draft.date || '').trim();
+  const needsChoice = ['ambiguous', 'amount-mismatch', 'unmatched'].includes(shippo.status);
+  const reasons = [];
+  const steps = [];
+  const matchedList = (shippo.expenses || []).map(e => e.label || `${e.date} · ${e.money}`).filter(Boolean).join(', ');
+
+  if (shippo.status === 'already-attached') {
+    reasons.push('This Shippo receipt is already kept on the shipping label(s) in your books.');
+    steps.push('Check the matched label under “What the app found”.');
+    steps.push('Press “Already in my books” to clear this item without adding anything.');
+    steps.push('If this is actually a different Shippo charge, press “It’s a separate Shippo charge”.');
+  } else if (shippo.status === 'matched') {
+    reasons.push(shippo.manual
+      ? `You matched this receipt to ${matchedList || 'the selected Shippo label(s)'}. Attaching it saves the email as proof without counting postage twice.`
+      : `This pays for the Shippo shipping label (${matchedList || 'already in your books'}). Filing it on its own would count that postage twice.`);
+    steps.push('Check the vendor, date and amount against the receipt.');
+    steps.push('Press “Attach as proof” to keep this email on that shipping label.');
+    steps.push('If it is not for those labels (a separate fee or surcharge), press “It’s a separate Shippo charge”.');
+  } else if (shippo.status === 'amount-mismatch') {
+    reasons.push('The receipt amount does not match the Shippo shipping label(s) from around this date. It may be a separate carrier adjustment, surcharge, or platform fee — or it may pay for different label(s).');
+    steps.push('Pick the Shippo label(s) this receipt pays for under “What this Shippo receipt is”, OR choose “A separate Shippo charge”.');
+    steps.push('Then press “Attach as proof” or “File this receipt”.');
+  } else if (shippo.status === 'ambiguous') {
+    reasons.push('More than one unreceipted Shippo shipping label from around this date could match this receipt. Picking the right label(s) avoids attaching proof to the wrong shipment.');
+    steps.push('Pick the Shippo label(s) this receipt pays for under “What this Shippo receipt is”, OR choose “A separate Shippo charge”.');
+    steps.push('Then press “Attach as proof” or “File this receipt”.');
+  } else {
+    reasons.push('No matching Shippo shipping label was found in your books yet. The label may not have been synced yet, or this may be a separate Shippo fee, adjustment, or label bought outside the app.');
+    steps.push(shippo.canSyncShippo
+      ? 'Press “Sync Shippo labels” to pull your latest labels, pick the label(s) below, or choose “A separate Shippo charge”.'
+      : 'Pick any unreceipted Shippo label(s) below, or choose “A separate Shippo charge” to file this as its own expense.');
+    steps.push('Then press “Attach as proof” or “File this receipt”.');
+  }
+
+  if (amountMissing) reasons.push('The amount could not be read from the email. Type it in from the receipt.');
+  if (dateMissing) reasons.push('No date was found. Add the date on the receipt.');
+
+  let state = REVIEW_STATE.ready;
+  if (amountMissing || dateMissing || needsChoice) state = REVIEW_STATE.needsYou;
+  else if (shippo.status === 'already-attached' || shippo.manual || draft._attachError) state = REVIEW_STATE.check;
+
+  const facts = [
+    ['Vendor', draft.vendor || '—'],
+    ['Date', draft.date || '—'],
+    ['Amount', amountMissing ? 'Not read' : money(draft.amount, draft.currency)],
+    ['Category', String(draft.category || '').trim() || '—'],
+  ];
+  if (matchedList && (shippo.status === 'matched' || shippo.status === 'already-attached')) {
+    facts.push([shippo.expenses.length > 1 ? 'Matched labels' : 'Matched label', matchedList]);
+  }
+  if (draft.emailFrom) facts.push(['From', draft.emailFrom]);
+  if (draft.emailSubject) facts.push(['Email subject', draft.emailSubject]);
+
+  return {
+    key: receiptKey(draft, index),
+    kind: 'receipt',
+    state,
+    icon: '🧾',
+    title: draft.vendor || draft.description || 'Shippo',
+    subtitle: amountMissing
+      ? 'Amount needed'
+      : `${money(draft.amount, draft.currency)} · ${shippo.status === 'matched' ? 'Shippo label proof' : shippo.status === 'already-attached' ? 'already attached' : 'Shippo receipt'}`,
+    reasons,
+    facts,
+    steps,
+    duplicate: false,
+    index,
+    subscription: null,
+    separateFrom: '',
+    shippo: { ...shippo, needsChoice },
+    separateFromShippo: false,
+    attachError: String(draft._attachError || ''),
   };
 }
 
 /** A receipt that belongs to a subscription charge: kept as its proof, not filed beside it. */
 function subscriptionReceiptItem(draft, sub, index) {
-  const { reasons, steps, state } = subscriptionReceiptWords(draft, sub);
+  const { reasons, steps, state: baseState } = subscriptionReceiptWords(draft, sub);
+  const state = (draft._attachError && baseState === REVIEW_STATE.ready) ? REVIEW_STATE.check : baseState;
   const amountMissing = sub.amountMissing;
   const facts = [
     ['Vendor', draft.vendor || '—'],
@@ -242,6 +333,9 @@ function subscriptionReceiptItem(draft, sub, index) {
     index,
     subscription: sub,
     separateFrom: '',
+    shippo: null,
+    separateFromShippo: false,
+    attachError: String(draft._attachError || ''),
   };
 }
 
@@ -345,6 +439,7 @@ export function buildReviewQueue({
   receiptDrafts = [],
   isDuplicate = () => false,
   subscriptionMatch = () => null,
+  shippoMatch = () => null,
   labels = [],
   doubles = [],
 } = {}) {
@@ -355,8 +450,17 @@ export function buildReviewQueue({
     // A receipt the owner set apart from a subscription says which one, so the
     // choice can be seen and taken back.
     const separateFrom = draft.notSubscription ? (subscriptionMatch({ ...draft, notSubscription: false })?.match?.sub?.desc || '') : '';
-    const keptWithCharge = !!subscription && !subscription.match?.paused;
-    items.push(receiptReviewItem(draft, { duplicate: !keptWithCharge && !!isDuplicate(draft), index, subscription, separateFrom }));
+    const shippo = subscription && !subscription.match?.paused ? null : shippoMatch(draft);
+    const separateFromShippo = !subscription && draft.shippoMode === 'separate' && !!shippoMatch({ ...draft, shippoMode: '' });
+    const keptWithCharge = (!!subscription && !subscription.match?.paused) || (!!shippo && shippo.status !== 'separate');
+    items.push(receiptReviewItem(draft, {
+      duplicate: !keptWithCharge && !!isDuplicate(draft),
+      index,
+      subscription,
+      separateFrom,
+      shippo,
+      separateFromShippo,
+    }));
   });
   (Array.isArray(doubles) ? doubles : []).forEach(pair => {
     if (pair?.expense) items.push(doubleReviewItem(pair));

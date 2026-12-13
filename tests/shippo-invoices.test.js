@@ -17,6 +17,8 @@ import {
   attachInvoiceReceipts,
   isShippoInvoiceReceipt,
   matchShippoReceiptDraftToExpenses,
+  shippoLabelCandidates,
+  isCrossCurrencyAmountPlausible,
   attachLocalShippoFiles,
 } from '../src/lib/carriers/shippo-invoices.js';
 
@@ -381,5 +383,104 @@ describe('Shippo email receipt matching and local file merging', () => {
     expect(exp.supportingFiles).toEqual(['local://2026/Shipping & Postage/2026-11-28_Shippo_9.86CAD.pdf']);
     expect(exp.shippoEmailReceiptAttached).toBe(true);
     expect(exp.emailMsgId).toBe('msg_1');
+  });
+
+  it('holds cross-currency Shippo receipts when the USD total is implausible for a CAD label', () => {
+    const label = {
+      id: 1,
+      ref: 'shippo:tx1',
+      date: '2026-12-12',
+      amount: 12.0,
+      currency: 'CAD',
+    };
+    const draft = {
+      messageId: 'msg_fee',
+      vendor: 'Shippo',
+      date: '2026-12-12',
+      amount: 0.87,
+      currency: 'USD',
+      emailSubject: 'Your Shippo Invoice Receipt',
+      description: 'Shippo invoice payment',
+    };
+    expect(isCrossCurrencyAmountPlausible(0.87, 'USD', [label], { fxRate: 1.4 })).toBe(false);
+    const res = matchShippoReceiptDraftToExpenses([label], draft, null, { fxRate: 1.4 });
+    expect(res.kind).toBe('hold');
+    expect(res.reason).toBe('amount-mismatch');
+  });
+
+  it('matches a cross-currency single label within +-1 day when the converted amount is plausible', () => {
+    const label = {
+      id: 2,
+      ref: 'shippo:tx2',
+      date: '2026-12-11',
+      amount: 12.0,
+      currency: 'CAD',
+    };
+    const draft = {
+      messageId: 'msg_tz',
+      vendor: 'Shippo',
+      date: '2026-12-12',
+      amount: 8.5,
+      currency: 'USD',
+      emailSubject: 'Your Shippo Invoice Receipt',
+      description: 'Shippo invoice payment',
+    };
+    expect(isCrossCurrencyAmountPlausible(8.5, 'USD', [label], { fxRate: 1.4 })).toBe(true);
+    const res = matchShippoReceiptDraftToExpenses([label], draft, null, { fxRate: 1.4 });
+    expect(res.kind).toBe('match');
+    expect(res.expenses).toEqual([label]);
+  });
+
+  it('supports manual separate Shippo charge and manual single/multi-label target overrides', () => {
+    const l1 = { id: 1, ref: 'shippo:tx1', date: '2026-12-10', amount: 12.0, currency: 'CAD' };
+    const l2 = { id: 2, ref: 'shippo:tx2', date: '2026-12-11', amount: 14.0, currency: 'CAD' };
+    const base = {
+      messageId: 'msg_manual',
+      vendor: 'Shippo',
+      date: '2026-12-12',
+      amount: 0.87,
+      currency: 'USD',
+      emailSubject: 'Your Shippo Invoice Receipt',
+    };
+
+    const sep = matchShippoReceiptDraftToExpenses([l1, l2], { ...base, shippoMode: 'separate' });
+    expect(sep.kind).toBe('separate');
+
+    const attachOne = matchShippoReceiptDraftToExpenses([l1, l2], {
+      ...base,
+      shippoMode: 'attach',
+      shippoTargetRefs: ['shippo:tx1'],
+    });
+    expect(attachOne.kind).toBe('match');
+    expect(attachOne.manual).toBe(true);
+    expect(attachOne.expenses).toEqual([l1]);
+
+    const attachMany = matchShippoReceiptDraftToExpenses([l1, l2], {
+      ...base,
+      shippoMode: 'attach',
+      shippoTargetRefs: ['shippo:tx1', 'shippo:tx2'],
+    });
+    expect(attachMany.kind).toBe('match');
+    expect(attachMany.manual).toBe(true);
+    expect(attachMany.expenses).toEqual([l1, l2]);
+  });
+
+  it('filters unreceipted Shippo label candidates and sorts by date proximity', () => {
+    const near = { id: 1, ref: 'shippo:near', date: '2026-12-11', amount: 10, currency: 'CAD' };
+    const sameDay = { id: 2, ref: 'shippo:same', date: '2026-12-12', amount: 11, currency: 'CAD' };
+    const far = { id: 3, ref: 'shippo:far', date: '2026-12-01', amount: 12, currency: 'CAD' };
+    const alreadyDone = { id: 4, ref: 'shippo:done', date: '2026-12-12', amount: 9, currency: 'CAD', shippoEmailReceiptAttached: true };
+    const nonShippo = { id: 5, ref: 'other:5', date: '2026-12-12', amount: 5, currency: 'CAD' };
+    const veryOld = { id: 6, ref: 'shippo:old', date: '2026-10-01', amount: 8, currency: 'CAD' };
+
+    const out = shippoLabelCandidates(
+      [far, alreadyDone, near, nonShippo, sameDay, veryOld],
+      { date: '2026-12-12' },
+    );
+    expect(out.candidates.map(e => e.ref)).toEqual(['shippo:same', 'shippo:near', 'shippo:far', 'shippo:old']);
+    expect(out.totalUnreceipted).toBe(4);
+    expect(out.hasOlder).toBe(true);
+    const capped = shippoLabelCandidates([far, alreadyDone, near, nonShippo, sameDay, veryOld], { date: '2026-12-12' }, { limit: 3 });
+    expect(capped.candidates.map(e => e.ref)).toEqual(['shippo:same', 'shippo:near', 'shippo:far']);
   });
 });
