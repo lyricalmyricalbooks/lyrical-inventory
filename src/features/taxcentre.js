@@ -426,14 +426,16 @@ function downloadTaxReport() {
     // price was corrected exports at its original amount.
     reconcileConsignmentMirrors(s);
 
-    // ⚡ Bolt Optimization: Use imperative loop to avoid array allocation from .filter()
     if (s.hist && s.hist.length > 0) {
+      const bookCur = getBookCurrencyCode(book);
       for (const h of s.hist) {
         if (h.voided || h.gratuity) continue;
 
         // ⚡ Bolt Optimization: Use string prefix matching for "YYYY-MM-DD" formatted dates to avoid expensive Date parsing inside loops
         if (h.date && h.date.startsWith(yearStr)) {
-          const gross = (h.qty * h.price).toFixed(2);
+          const { merchandiseCad, shippingCad } = saleCadAmounts(h, bookCur, _fxRateCache);
+          const cadTotal = roundCents(merchandiseCad + shippingCad);
+          const gross = cadTotal.toFixed(2);
           csv += csvRow([h.date, 'Order', book.title, 'Sale',
             `${h.chan} Order #${h.num}`, '', gross, 0, 0, 0, gross]) + '\n';
         }
@@ -441,12 +443,35 @@ function downloadTaxReport() {
     }
 
     (s.expenses || []).forEach(e => {
+      if (!e || e.voided || e.deleted || e.amountUnknown || e.amount == null) return;
       // ⚡ Bolt Optimization: Use string prefix matching for "YYYY-MM-DD" formatted dates to avoid expensive Date parsing inside loops
       if (e.date && e.date.startsWith(yearStr)) {
+        const cur = String(e.origCurrency || e.currency || getBookCurrencyCode(book) || 'CAD').toUpperCase();
+        const cadAmt = e.baseAmount != null
+          ? Number(e.baseAmount)
+          : (cur === 'CAD' ? Number(e.amount) : roundCents(Number(e.amount) * (datedCadRate(cur, e.date, _fxRateCache).rate || 0)));
+        if (!Number.isFinite(cadAmt)) return;
+        const amtStr = cadAmt.toFixed(2);
+        const negStr = (-cadAmt).toFixed(2);
         csv += csvRow([e.date, 'Expense', book.title, e.cat, e.desc, e.receipt || '',
-          0, 0, e.amount.toFixed(2), 0, -e.amount.toFixed(2)]) + '\n';
+          0, 0, amtStr, 0, negStr]) + '\n';
       }
     });
+  });
+
+  (TAX_CENTER.businessExpenses || []).forEach(e => {
+    if (!e || e.voided || e.deleted || e.amountUnknown || e.amount == null) return;
+    if (e.date && e.date.startsWith(yearStr)) {
+      const cur = String(e.origCurrency || e.currency || 'CAD').toUpperCase();
+      const cadAmt = e.baseAmount != null
+        ? Number(e.baseAmount)
+        : (cur === 'CAD' ? Number(e.amount) : roundCents(Number(e.amount) * (datedCadRate(cur, e.date, _fxRateCache).rate || 0)));
+      if (!Number.isFinite(cadAmt)) return;
+      const amtStr = cadAmt.toFixed(2);
+      const negStr = (-cadAmt).toFixed(2);
+      csv += csvRow([e.date, 'Business Expense', 'Lyricalmyrical', e.cat, e.desc, e.receipt || '',
+        0, 0, amtStr, 0, negStr]) + '\n';
+    }
   });
 
   // Summary lines for COGS and Shares

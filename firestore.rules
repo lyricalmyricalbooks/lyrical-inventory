@@ -29,6 +29,7 @@ service cloud.firestore {
     function isBookAuthor(bookId) {
       return request.auth != null
         && request.auth.token.email != null
+        && request.auth.token.email_verified == true
         && request.auth.token.email.lower() == bookOwnerEmail(bookId);
     }
 
@@ -40,6 +41,7 @@ service cloud.firestore {
     function isAnyAuthor() {
       return request.auth != null
         && request.auth.token.email != null
+        && request.auth.token.email_verified == true
         && exists(/databases/$(database)/documents/settings/bookOwners)
         && request.auth.token.email.lower().replace('\\.', ',')
            in get(/databases/$(database)/documents/settings/bookOwners).data.get('authorEmails', {});

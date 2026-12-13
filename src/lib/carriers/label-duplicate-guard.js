@@ -25,13 +25,18 @@ export function findExistingLabel(orderNumber, { hist = [], expenses = [] } = {}
   const wanted = normalizeShippingOrderNumber(orderNumber);
   if (!wanted) return null;
 
-  const order = hist.find(h => normalizeShippingOrderNumber(h?.num) === wanted && !h?.voided)
-    || hist.find(h => normalizeShippingOrderNumber(h?.num) === wanted);
+  const matching = hist.filter(h => normalizeShippingOrderNumber(h?.num) === wanted);
+  const active = matching.filter(h => !h?.voided);
+  const pool = active.length ? active : matching;
+  const order = pool.find(h => String(h?.trackingNumber || '').trim())
+    || pool.find(h => h?.webOrderId && WEBSITE_SHIPPED_STATES.has(h.webFulfillmentStatus))
+    || pool[0];
   const tracking = String(order?.trackingNumber || '').trim();
   const websiteTracking = String(order?.webTracking || '').trim();
-  const websiteShipped = !!order?.webOrderId && WEBSITE_SHIPPED_STATES.has(order.webFulfillmentStatus);
-  const fromWebsite = !!order?.webOrderId
-    && ((!!websiteTracking && tracking === websiteTracking) || websiteShipped);
+  const websiteShipped = pool.some(h => !!h?.webOrderId && WEBSITE_SHIPPED_STATES.has(h.webFulfillmentStatus));
+  const fromWebsite = pool.some(h => !!h?.webOrderId
+    && ((!!String(h?.webTracking || '').trim() && tracking === String(h?.webTracking || '').trim()) || WEBSITE_SHIPPED_STATES.has(h.webFulfillmentStatus)))
+    || (!!order?.webOrderId && !!websiteTracking && tracking === websiteTracking);
 
   // Test-mode rehearsals are stamped `simulated` and never cost anything.
   const labels = expenses

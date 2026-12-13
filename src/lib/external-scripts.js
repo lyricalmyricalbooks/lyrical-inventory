@@ -1,4 +1,5 @@
 const pendingScripts = new Map();
+const loadedScripts = new Set();
 
 /**
  * Loads a classic browser script once, even when several features request it
@@ -6,15 +7,26 @@ const pendingScripts = new Map();
  * retry after the connection recovers.
  */
 export function loadExternalScript(src) {
+  if (loadedScripts.has(src)) return Promise.resolve();
   if (pendingScripts.has(src)) return pendingScripts.get(src);
 
+  const existing = document.querySelector(`script[src="${src}"]`);
+  if (existing && existing.dataset.loaded === 'true') {
+    loadedScripts.add(src);
+    return Promise.resolve();
+  }
+
   const pending = new Promise((resolve, reject) => {
-    const existing = document.querySelector(`script[src="${src}"]`);
     const script = existing || document.createElement('script');
 
-    const loaded = () => resolve();
+    const loaded = () => {
+      script.dataset.loaded = 'true';
+      loadedScripts.add(src);
+      resolve();
+    };
     const failed = () => {
       pendingScripts.delete(src);
+      loadedScripts.delete(src);
       script.remove();
       reject(new Error(`Failed to load ${src}`));
     };
@@ -35,6 +47,7 @@ export function loadExternalScript(src) {
 
 function forgetExternalScript(src) {
   pendingScripts.delete(src);
+  loadedScripts.delete(src);
   document.querySelector(`script[src="${src}"]`)?.remove();
 }
 

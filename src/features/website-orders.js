@@ -419,7 +419,7 @@ function reapplyOne(id) {
   if (!state || !book) { showToast('Cannot find book for this order', 'err'); return; }
   const history = (state.hist || []).find(h => h.num === o.orderNum && h.chan === 'Website');
   if (!history) { showToast('Applied order history not found', 'warn'); return; }
-  const newPrice = Number(o.price) || Number(history.price) || Number(book.listPrice) || 0;
+  const newPrice = o.price != null ? Number(o.price) : (history.price != null ? Number(history.price) : (Number(book.listPrice) || 0));
   const newQty = Number(history.qty) || Number(o.qty) || 1;
   Object.assign(history, {
     price: newPrice,
@@ -427,7 +427,7 @@ function reapplyOne(id) {
     discountCode: o.discountCode || '',
     discountAmount: Number(o.discountAmount || 0) || 0,
     discountSource: o.discountSource || '',
-    merchandisePaid: Number(o.merchandisePaid || 0) || newQty * newPrice,
+    merchandisePaid: o.merchandisePaid != null ? Number(o.merchandisePaid) : newQty * newPrice,
     shippingMethod: o.shippingMethod || '',
     shippingPaid: Number(o.shippingPaid || 0) || 0,
     taxPaid: Number(o.taxPaid || 0) || 0,
@@ -470,7 +470,7 @@ function applyOne(id, { deferRender = false } = {}) {
   const targetBk = BOOKS[targetBook];
   if (!targetState || !targetBk) { showToast('Cannot find book for this order', 'err'); return; }
   // Use target book's price if not on order
-  const price = o.price || targetBk.listPrice;
+  const price = o.price ?? targetBk.listPrice;
   if (!targetState.doneIds) targetState.doneIds = [];
   targetState.doneIds.push(id);
   const extra = {

@@ -3589,14 +3589,14 @@ function retrySyncNow() {
 export async function adoptOrphanedSyncChanges() {
   const storage = getLocalStorage();
   if (!storage) return;
-  const adopt = () => {
+  const adopt = async () => {
     const { items, keys } = readOrphanQueues(storage, SYNC_TAB_ID);
     if (!keys.length) return;
     const have = new Set(syncQueue.map(item => item.qid).filter(Boolean));
     const fresh = items.filter(item => !have.has(item.qid));
     syncQueue.push(...fresh);
-    const res = persistSyncQueue(storage, syncQueue, SYNC_QUEUE_STORAGE_KEY);
-    if (!res.ok) {
+    const stored = saveSyncQueueToDevice() || await _syncOverflowWrite;
+    if (!stored) {
       // Couldn't store them here: leave them under the old key for a later pass.
       syncQueue = syncQueue.filter(item => !fresh.includes(item));
       return;
@@ -3612,7 +3612,7 @@ export async function adoptOrphanedSyncChanges() {
     if (typeof navigator !== 'undefined' && navigator.locks && typeof navigator.locks.request === 'function') {
       await navigator.locks.request('lm-sync-adopt', adopt);
     } else {
-      adopt();
+      await adopt();
     }
   } catch (e) {
     console.warn('[sync] could not adopt another tab\'s changes', e);
@@ -3764,6 +3764,23 @@ async function processSyncQueue() {
     // An item saved by an older build has no base: an empty one makes the merge a
     // union, which may keep a row another device deleted but never drops one.
     const res = await window._fbSave(item.bookId, JSON.stringify(item.state), { base: item.base || {} });
+    // Permanent Firestore rejections (permission-denied, invalid-argument, etc.)
+    // will never succeed on retry — drop the poison-pill item from the retry loop
+    // instead of spinning every 30s forever.
+    if (res && res.ok === false && res.permanent) {
+      console.error('[sync] permanently rejected by cloud, stopping retries for', item.bookId, res.code);
+      _syncInFlightItem = null;
+      const atPerm = syncQueue.indexOf(item);
+      if (atPerm !== -1) syncQueue.splice(atPerm, 1);
+      saveSyncQueueToDevice();
+      _syncFlushing = false;
+      _syncRetrying = syncQueue.some(other => other.retryAt && other.retryAt > Date.now());
+      updatePendingIndicator();
+      setSyncState('error', `<b>Firestore</b> · save rejected (${res.code || 'error'})`);
+      renderSyncChip();
+      if (syncQueue.length) processSyncQueue();
+      return;
+    }
     // The server copy couldn't be read, so nothing was written and the queued
     // change is still pending. Treat it exactly like a failed write: keep it
     // queued and let the backoff retry rather than dropping it.
@@ -5163,6 +5180,7 @@ function closeBookDropdown() {
 
 // ── HEADER CATEGORY MENUS (Money / Audience / Data) ──────────────────────────
 let _headerMenuOutsideHandler = null;
+let _headerMenuOutsideTimer = null;
 function toggleHeaderMenu(key) {
   const wrap = document.getElementById('hmenu-' + key);
   if (!wrap) return;
@@ -5172,13 +5190,16 @@ function toggleHeaderMenu(key) {
     wrap.classList.add('open');
     wrap.querySelector('.header-menu-trigger')?.setAttribute('aria-expanded', 'true');
     // Defer outside-click listener so it doesn't fire on the click that opened the menu
-    setTimeout(() => {
+    _headerMenuOutsideTimer = setTimeout(() => {
+      _headerMenuOutsideTimer = null;
       _headerMenuOutsideHandler = (e) => { if (!wrap.contains(e.target)) closeHeaderMenus(); };
       document.addEventListener('click', _headerMenuOutsideHandler, true);
     }, 0);
   }
 }
 function closeHeaderMenus() {
+  clearTimeout(_headerMenuOutsideTimer);
+  _headerMenuOutsideTimer = null;
   document.querySelectorAll('.header-menu.open').forEach((w) => {
     w.classList.remove('open');
     w.querySelector('.header-menu-trigger')?.setAttribute('aria-expanded', 'false');
@@ -5192,8 +5213,11 @@ function closeHeaderMenus() {
 // ── PUBLISHER APP-SHELL: sidebar footer account menu (opens UPWARD).
 // Self-contained so it never entangles with the header menu logic above.
 let _sideAcctOutsideHandler = null;
+let _sideAcctOutsideTimer = null;
 let _sideAcctKeyHandler = null;
 function closeSideAccount() {
+  clearTimeout(_sideAcctOutsideTimer);
+  _sideAcctOutsideTimer = null;
   const foot = document.getElementById('side-acct');
   if (foot) foot.classList.remove('open');
   document.getElementById('side-acct-trigger')?.setAttribute('aria-expanded', 'false');
@@ -5216,7 +5240,8 @@ function toggleSideAccount(ev) {
     foot.classList.add('open');
     document.getElementById('side-acct-trigger')?.setAttribute('aria-expanded', 'true');
     // Defer the outside-click listener so it doesn't fire on the opening click.
-    setTimeout(() => {
+    _sideAcctOutsideTimer = setTimeout(() => {
+      _sideAcctOutsideTimer = null;
       _sideAcctOutsideHandler = (e) => { if (!foot.contains(e.target)) closeSideAccount(); };
       document.addEventListener('click', _sideAcctOutsideHandler, true);
     }, 0);
@@ -13481,7 +13506,7 @@ async function restoreBookDataFromSheets() {
 
       let badge = type === 'order'
         ? '<span class="pill green" style="font-size:var(--text-2xs);">Direct</span>'
-        : `<span class="pill ${status === 'pending' ? 'amber' : 'blue'}" style="font-size:var(--text-2xs);">Consign: ${r['Event/Num']}</span>`;
+        : `<span class="pill ${status === 'pending' ? 'amber' : 'blue'}" style="font-size:var(--text-2xs);">Consign: ${escapeHtml(r['Event/Num'])}</span>`;
 
       if (isDuplicate) {
         badge += ' <span class="pill red" style="font-size:var(--text-2xs);margin-left:4px;" title="Duplicate record found in the sheet. Only the last occurrence will be kept.">⚠️ Duplicate</span>';
@@ -16136,6 +16161,10 @@ async function boot(forcedBook) {
         // Fire-and-forget: a stall with no signal must still finish booting,
         // so this isn't awaited and its own failures are swallowed silently.
         window.posConfigureRates({ silent: true });
+      }).catch(err => {
+        console.error('[boot] author load failed', err);
+        setSyncState('error', '<b>Firestore</b> · load failed');
+        showToast('⚠ Could not load your book from the cloud — check your connection and reload.', 'err', 7000);
       });
     } else {
       // Publisher. A book opened during the startup preview stays open.
@@ -16202,6 +16231,11 @@ async function boot(forcedBook) {
         // here so the mark is on the tab from the first render rather than
         // only after the next failed check.
         renderIntegrationBadges();
+      }).catch(err => {
+        console.error('[boot] publisher loadAllBooks failed', err);
+        setSyncState('error', '<b>Firestore</b> · load failed');
+        showToast('⚠ Could not finish loading books from the cloud — check your connection and reload.', 'err', 7000);
+        try { updateAllOverview(); } catch (_) {}
       });
       updateRoleToggleButton();
       syncRoleUI();

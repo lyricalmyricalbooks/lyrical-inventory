@@ -43,6 +43,8 @@ export function cameraScanSupported(win = globalThis) {
 
 const FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'];
 
+import { escapeHtml } from './html.js';
+
 /**
  * Opens a full-screen camera view and calls onCode with the first barcode it
  * reads, then closes. onError gets a plain-language message when the camera
@@ -57,7 +59,7 @@ export function openCameraScanner({ onCode, onError, title = 'Scan a book' }, wi
   wrap.setAttribute('aria-modal', 'true');
   wrap.setAttribute('aria-label', title);
   wrap.innerHTML = `<div class="scan-box">
-      <p class="scan-title">${title}</p>
+      <p class="scan-title">${escapeHtml(title)}</p>
       <video class="scan-video" playsinline muted></video>
       <p class="scan-hint">Hold the barcode on the back of the book inside the frame.</p>
       <button type="button" class="btn" data-scan-close>Cancel</button>

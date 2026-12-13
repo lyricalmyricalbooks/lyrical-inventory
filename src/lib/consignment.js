@@ -12,7 +12,7 @@
 // legacy rows whose sheetsId was backfilled independently — can be unit-tested
 // without a browser. main.js imports these and owns the rendering / sync glue.
 
-import { getBookCurrencyCode, normalizeCurrencyCode } from './money.js';
+import { getBookCurrencyCode, normalizeCurrencyCode, roundCents } from './money.js';
 
 /** @typedef {import('../types/ledger').BookState} BookState */
 /** @typedef {import('../types/ledger').Book} Book */
@@ -324,7 +324,7 @@ export function collectUniqueConsignmentStores(states, bookList) {
         existing.totalSold += Number(st.sold || 0);
         existing.totalReturned += Number(st.returned || 0);
         existing.totalOutstanding += Number(st.outstanding || 0);
-        existing.totalAmountOwed += Number(st.amountOwed || 0);
+        existing.totalAmountOwed = roundCents(existing.totalAmountOwed + Number(st.amountOwed || 0));
       }
     });
   });
@@ -364,8 +364,8 @@ export function consignmentLedgerTotals(ledger, bookCode) {
       bucket = { code, outstanding: 0, paid: 0, outstandingCount: 0, paidCount: 0 };
       byCurrency.set(code, bucket);
     }
-    if (e.status === 'paid') { bucket.paid += amount; bucket.paidCount += 1; }
-    else { bucket.outstanding += amount; bucket.outstandingCount += 1; }
+    if (e.status === 'paid') { bucket.paid = roundCents(bucket.paid + amount); bucket.paidCount += 1; }
+    else { bucket.outstanding = roundCents(bucket.outstanding + amount); bucket.outstandingCount += 1; }
   }
   // The book's own currency reads first; the rest alphabetically, so the order
   // is stable across renders rather than following ledger insertion order.

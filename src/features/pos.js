@@ -199,7 +199,7 @@ function buildPOSCartRows() {
       sourceUnit: unit,
       listUnit,
       overridden: hasOverride && unit !== listUnit,
-      sourceLine: unit * qty,
+      sourceLine: roundCents(unit * qty),
       convertedUnit,
       convertedLine: convertedUnit === null ? null : roundCents(convertedUnit * qty)
     });
@@ -885,7 +885,7 @@ async function fairUndoLastSale() {
         // before the log existed is taken back from the counts alone.
         if (!removeRegisterSale(pb, sale.saleNum)) {
           pb.sold = Math.max(0, (pb.sold || 0) - line.qty);
-          pb.revenue = Math.max(0, (pb.revenue || 0) - line.qty * line.unit);
+          pb.revenue = Math.max(0, roundCents((pb.revenue || 0) - line.qty * line.unit));
         }
       }
       try { await saveCatalogWithDeletions(); } catch (e) { console.warn('POS-only undo save failed', e); }
@@ -1491,7 +1491,7 @@ async function posConfirmSale() {
       const pb = posExtraBooks[row.book.id];
       if (!pb) continue;
       pb.sold = (pb.sold || 0) + row.qty;
-      pb.revenue = (pb.revenue || 0) + row.qty * row.sourceUnit;
+      pb.revenue = roundCents((pb.revenue || 0) + row.qty * row.sourceUnit);
       pb.lastSold = today();
       // What the customer handed over, in the currency they paid, so Today's
       // totals match the card reader for guest titles too.
