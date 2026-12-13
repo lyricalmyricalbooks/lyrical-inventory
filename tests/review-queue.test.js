@@ -116,6 +116,73 @@ describe('the queue as a whole', () => {
     expect(summarizeReviewQueue([])).toMatchObject({ total: 0, headline: 'Nothing to review' });
     expect(buildReviewQueue()).toEqual([]);
   });
+
+  it('handles Shippo receipt match states in buildReviewQueue', () => {
+    const unmatchedDraft = {
+      vendor: 'Shippo',
+      date: '2026-12-12',
+      amount: 0.87,
+      currency: 'USD',
+      category: 'Shipping & Postage',
+      confidence: 0.95,
+      emailSubject: 'Your Shippo Invoice Receipt',
+      emailFrom: 'Shippo <noreply@shippo.com>',
+    };
+    const [unmatched] = buildReviewQueue({
+      receiptDrafts: [unmatchedDraft],
+      shippoMatch: () => ({
+        status: 'unmatched',
+        expenses: [],
+        candidates: [{ ref: 'shippo:tx10', date: '2026-12-11', label: 'CA$12.00' }],
+      }),
+    });
+    expect(unmatched.state).toBe('needs-you');
+    expect(unmatched.shippo.needsChoice).toBe(true);
+
+    const [mismatch] = buildReviewQueue({
+      receiptDrafts: [unmatchedDraft],
+      shippoMatch: () => ({
+        status: 'amount-mismatch',
+        expenses: [{ ref: 'shippo:tx10', date: '2026-12-12', label: 'CA$12.00' }],
+        candidates: [{ ref: 'shippo:tx10', date: '2026-12-12', label: 'CA$12.00' }],
+      }),
+    });
+    expect(mismatch.state).toBe('needs-you');
+    expect(mismatch.shippo.needsChoice).toBe(true);
+
+    const [matched] = buildReviewQueue({
+      receiptDrafts: [{ ...unmatchedDraft, amount: 8.5 }],
+      shippoMatch: () => ({
+        status: 'matched',
+        expenses: [{ ref: 'shippo:tx11', date: '2026-12-12', label: 'CA$12.00' }],
+      }),
+    });
+    expect(matched.state).toBe('ready');
+    expect(matched.shippo.needsChoice).toBe(false);
+
+    const [separate] = buildReviewQueue({
+      receiptDrafts: [{ ...unmatchedDraft, shippoMode: 'separate' }],
+      shippoMatch: d => ({ status: d.shippoMode === 'separate' ? 'separate' : 'unmatched', expenses: [] }),
+    });
+    expect(separate.state).toBe('ready');
+    expect(separate.separateFromShippo).toBe(true);
+
+    const [already] = buildReviewQueue({
+      receiptDrafts: [unmatchedDraft],
+      shippoMatch: () => ({
+        status: 'already-attached',
+        expenses: [{ ref: 'shippo:tx11', date: '2026-12-12', label: 'CA$12.00' }],
+      }),
+    });
+    expect(already.state).toBe('check');
+
+    const [errored] = buildReviewQueue({
+      receiptDrafts: [{ ...unmatchedDraft, shippoMode: 'separate', _attachError: 'Could not save file' }],
+      shippoMatch: d => ({ status: d.shippoMode === 'separate' ? 'separate' : 'unmatched', expenses: [] }),
+    });
+    expect(errored.state).toBe('check');
+    expect(errored.attachError).toBe('Could not save file');
+  });
 });
 
 describe('notification history knows when the work is finished', () => {

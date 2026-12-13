@@ -23,8 +23,8 @@ export const READY_CONFIDENCE = 0.8;
  * confidence means the reader was unsure what it saw, and a likely duplicate
  * would put the same cost in the books twice.
  */
-export function isReadyToFile(draft = {}, { duplicate = false } = {}) {
-  if (!draft || duplicate) return false;
+export function isReadyToFile(draft = {}, { duplicate = false, shippoBlocked = false } = {}) {
+  if (!draft || duplicate || shippoBlocked || draft._attachError) return false;
   if (draft.amountUnknown || !(Number(draft.amount) > 0)) return false;
   const category = String(draft.category || '').trim();
   if (!category || category === 'Other') return false;

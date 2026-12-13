@@ -165,14 +165,16 @@ import {
   isLabelUrlExpired,
   isShippoInvoiceReceipt,
   matchShippoReceiptDraftToExpenses,
+  shippoLabelCandidates,
   shippoTxIdFromRef,
 } from '../lib/carriers/shippo-invoices.js';
-import { ensureShippoLabelSavedLocally } from './shipping.js';
+import { ensureShippoLabelSavedLocally, importShippoShippingFromApi } from './shipping.js';
 import { mountReceiptFinder, startReceiptFinder, stopReceiptFinder } from './receipt-finder.js';
 import { receiptTextForAi } from '../lib/receipt-finder-client.js';
 import { RECEIPT_QUERY, RECEIPT_NOISE, receiptWorthReading } from '../lib/receipt-finder.js';
 import { storageRead, storageSet } from '../lib/safe-storage.js';
 import { bookCostsForBank } from '../lib/bank-ledger.js';
+import { datedCadRate } from '../lib/sale-fx.js';
 
 function receiptFinderDependencies() {
   return {
@@ -227,6 +229,17 @@ function receiptFinderDependencies() {
       renderTaxCenter();
     },
     subscription: _finderSubscriptionOutcome,
+    shippoInfo: (draft, email) => {
+      if (!draft || !isShippoInvoiceReceipt(draft, email)) return null;
+      if (draft.shippoMode === 'separate') {
+        const base = _shippoMatchForReview({ ...draft, shippoMode: '' }, email);
+        return base
+          ? { ...base, status: 'separate' }
+          : { status: 'separate', expenses: [], candidates: [], selectedRefs: [], canSyncShippo: !!String(TAX_CENTER.settings?.shippoKey || '').trim() };
+      }
+      return _shippoMatchForReview(draft, email);
+    },
+    syncShippo: syncShippoForReview,
     // Bank check: a charge answered "Business" goes into the expense ledger
     // through the same function as the expense form, so it shares the dated
     // exchange rate, the offline queue and the Sheet sync. The charge's id is
@@ -378,14 +391,25 @@ function _setExpenseAmount(row, value) {
 
 async function _finderSubscriptionOutcome(draft, email) {
   if (isShippoInvoiceReceipt(draft, email)) {
-    const match = matchShippoReceiptDraftToExpenses(TAX_CENTER.businessExpenses || [], draft, email);
+    if (draft?.shippoMode === 'separate') return null;
+    const baseCur = String(TAX_CENTER.settings?.baseCurrency || 'CAD').toUpperCase();
+    const draftCur = String(draft?.currency || baseCur).toUpperCase();
+    let fxRate = 0;
+    if (draftCur === baseCur) fxRate = 1;
+    else if (baseCur === 'CAD' && draftCur && typeof datedCadRate === 'function') {
+      const fx = datedCadRate(draftCur, draft?.date || today(), _fxRateCache);
+      if (fx && !fx.missing && fx.rate > 0) fxRate = fx.rate;
+    }
+    const match = matchShippoReceiptDraftToExpenses(TAX_CENTER.businessExpenses || [], draft, email, { fxRate });
     if (match.kind === 'already-attached') return { kind: 'skip' };
     if (match.kind === 'hold') {
       return {
         kind: 'hold',
         message: match.reason === 'ambiguous'
-          ? 'This Shippo receipt could match more than one shipping label from that day. Sync Shippo invoices or attach it from the Shipping & Postage row so nothing is counted twice.'
-          : 'This is a Shippo payment receipt, but its shipping label is not in your expenses yet. Sync or buy the Shippo label first, then try again so you do not end up with two expenses.',
+          ? 'This Shippo receipt could match more than one shipping label from around that day. Pick the label(s) on this card, or choose “File as a separate Shippo charge”.'
+          : match.reason === 'amount-mismatch'
+            ? 'This Shippo receipt amount does not match the label from around that day. Pick the label(s) on this card if it belongs to one, or choose “File as a separate Shippo charge”.'
+            : 'No matching Shippo shipping label was found in your books yet. Sync Shippo labels, pick a label on this card, or choose “File as a separate Shippo charge”.',
       };
     }
     return {
@@ -1244,7 +1268,7 @@ async function uploadReceiptToCloud(file, subfolderName = 'General', { onProgres
   const stamp = new Date().getTime();
   const safeFolder = (subfolderName || 'General').replace(/[^a-zA-Z0-9.\-_]/g, '_');
   let uploadFile = file;
-  let contentType = _receiptMimeFor(file);
+  let contentType = String(_receiptMimeFor(file) || '').split(';')[0].trim().toLowerCase() || 'application/octet-stream';
   const allowText = safeFolder === 'email-imports';
   const isAllowedType = /^(image\/|application\/pdf$)/i.test(contentType)
     || (allowText && /^text\/plain$/i.test(contentType));
@@ -3155,6 +3179,100 @@ function receiptInboxCounts() {
 // the same drafts the table does, through the same filing routine, so a receipt
 // reviewed there and one reviewed in the table can never end up different.
 
+function _shippoFormatLabelEntry(exp) {
+  if (!exp) return null;
+  const money = fmtCode(exp.origAmount ?? exp.amount, exp.origCurrency || exp.currency || 'CAD');
+  const desc = String(exp.desc || 'Shippo label').trim();
+  return {
+    ref: exp.ref || '',
+    date: exp.date || '',
+    desc,
+    money,
+    label: `${exp.date || '—'} · ${money} · ${desc}`,
+  };
+}
+
+function _shippoMatchForReview(draft, email = null) {
+  if (!draft) return null;
+  const resolvedEmail = email || _emailContentCache[draft.msgId || draft.messageId] || null;
+  if (!isShippoInvoiceReceipt(draft, resolvedEmail)) return null;
+  if (draft.shippoMode === 'separate') return null;
+  const expenses = TAX_CENTER.businessExpenses || [];
+  const baseCur = String(TAX_CENTER.settings?.baseCurrency || 'CAD').toUpperCase();
+  const draftCur = String(draft.currency || baseCur).toUpperCase();
+  let fxRate = 0;
+  if (draftCur && draftCur === baseCur) fxRate = 1;
+  else if (baseCur === 'CAD' && draftCur && typeof datedCadRate === 'function') {
+    const fx = datedCadRate(draftCur, draft.date || today(), _fxRateCache);
+    if (fx && !fx.missing && fx.rate > 0) fxRate = fx.rate;
+  }
+  const match = matchShippoReceiptDraftToExpenses(expenses, draft, resolvedEmail, { fxRate });
+  const { candidates, totalUnreceipted, hasOlder } = shippoLabelCandidates(expenses, draft);
+  const status = match.kind === 'match'
+    ? 'matched'
+    : (match.kind === 'already-attached' ? 'already-attached' : (match.reason || 'unmatched'));
+  return {
+    status,
+    manual: !!match.manual,
+    reason: match.reason || '',
+    expenses: (match.expenses || []).map(_shippoFormatLabelEntry).filter(Boolean),
+    candidates: candidates.map(_shippoFormatLabelEntry).filter(Boolean),
+    totalUnreceipted,
+    hasOlder,
+    selectedRefs: Array.isArray(draft.shippoTargetRefs) ? draft.shippoTargetRefs.slice() : [],
+    canSyncShippo: !!String(TAX_CENTER.settings?.shippoKey || '').trim(),
+  };
+}
+
+function _findWaitingDraft(draft) {
+  if (!draft) return null;
+  if (_emailReceiptDrafts.includes(draft)) return draft;
+  return _emailReceiptDrafts.find(d =>
+    (draft.ref && d.ref === draft.ref)
+    || (draft._inboxId && d._inboxId === draft._inboxId)
+    || (!draft.ref && !draft._inboxId && draft.msgId && d.msgId === draft.msgId)
+  ) || null;
+}
+
+/** Hydrate a drafted email's full headers/body on demand so Shippo matching sees exact timestamps and links. */
+async function hydrateReviewedReceiptEmail(draft) {
+  const msgId = draft?.msgId || '';
+  if (!msgId || _emailContentCache[msgId] || !sheetsUrl) return false;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+  try {
+    const signal = typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined;
+    const email = await _fetchEmailContent(msgId, signal);
+    if (email?.date && !draft.emailDate) {
+      draft.emailDate = email.date;
+      writePersistedEmailReceiptDrafts(_emailReceiptDrafts);
+    }
+    return !!email;
+  } catch (_) {
+    return false;
+  }
+}
+
+/** Pull recent Shippo shipping labels so an unmatched Shippo receipt can match right inside the review flow. */
+async function syncShippoForReview() {
+  const token = String(TAX_CENTER.settings?.shippoKey || '').trim();
+  if (!token) return { ok: false, imported: 0, reason: 'no-key' };
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return { ok: false, imported: 0, reason: 'offline' };
+  try {
+    const res = await importShippoShippingFromApi({ silent: true, maxPages: 3 });
+    if (!res) return { ok: false, imported: 0, reason: 'unavailable' };
+    (_emailReceiptDrafts || []).forEach(d => {
+      if (d && d._attachError && isShippoInvoiceReceipt(d, _emailContentCache[d.msgId])) {
+        delete d._attachError;
+      }
+    });
+    writePersistedEmailReceiptDrafts(_emailReceiptDrafts);
+    return { ok: true, imported: Number(res.imported || 0) };
+  } catch (err) {
+    console.warn('[review-inbox] Shippo sync failed', err);
+    return { ok: false, imported: 0, reason: 'error' };
+  }
+}
+
 /** The drafted receipts waiting for a person, brought up to date, plus the ledger's duplicate check. */
 function reviewableReceiptDrafts({ refresh = true } = {}) {
   if (!_emailReceiptDrafts.length) _emailReceiptDrafts = readPersistedEmailReceiptDrafts();
@@ -3168,12 +3286,45 @@ function reviewableReceiptDrafts({ refresh = true } = {}) {
     drafts: _emailReceiptDrafts.slice(),
     isDuplicate: (draft) => _isLikelyDuplicateExpense(draft, dupIndex),
     subscriptionMatch: _subscriptionMatch,
+    shippoMatch: _shippoMatchForReview,
   };
 }
 
 /** Change one field of a drafted receipt, the way editing it in the table would. */
 function editReviewedReceipt(draft, field, value) {
-  if (!draft || !_emailReceiptDrafts.includes(draft)) return false;
+  const target = _findWaitingDraft(draft);
+  if (!target) return false;
+  delete target._attachError;
+  if (field === 'shippoMode') {
+    const mode = String(value || '');
+    if (mode === 'separate') {
+      target.shippoMode = 'separate';
+      delete target.shippoTargetRefs;
+    } else if (mode === 'attach') {
+      target.shippoMode = 'attach';
+    } else if (mode === '') {
+      delete target.shippoMode;
+      delete target.shippoTargetRefs;
+    } else {
+      return false;
+    }
+    writePersistedEmailReceiptDrafts(_emailReceiptDrafts);
+    return true;
+  }
+  if (field === 'shippoTargetRefs') {
+    const refs = (Array.isArray(value) ? value : String(value || '').split(','))
+      .map(v => String(v || '').trim())
+      .filter(Boolean);
+    if (refs.length) {
+      target.shippoMode = 'attach';
+      target.shippoTargetRefs = [...new Set(refs)];
+    } else {
+      delete target.shippoTargetRefs;
+      if (target.shippoMode === 'attach') delete target.shippoMode;
+    }
+    writePersistedEmailReceiptDrafts(_emailReceiptDrafts);
+    return true;
+  }
   let v = value;
   if (field === 'amount') v = Number(v) || 0;
   if (field === 'currency') v = String(v).toUpperCase();
@@ -3182,8 +3333,8 @@ function editReviewedReceipt(draft, field, value) {
   if (field === 'subscriptionAmount') {
     // "A separate purchase" is one of the answers to "what this receipt is".
     if (v === 'separate') {
-      draft.notSubscription = true;
-      delete draft.subscriptionAmount;
+      target.notSubscription = true;
+      delete target.subscriptionAmount;
       writePersistedEmailReceiptDrafts(_emailReceiptDrafts);
       return true;
     }
@@ -3191,17 +3342,18 @@ function editReviewedReceipt(draft, field, value) {
   }
   // An answer was given about the subscription it was asked about; a new
   // subscription asks again.
-  if (field === 'subscriptionId' && v !== draft.subscriptionId) delete draft.subscriptionAmount;
-  if (field === 'notSubscription' && !v) delete draft.subscriptionAmount;
-  draft[field] = v;
-  if (field === 'amount') draft.amountUnknown = needsReceiptAmount(draft);
+  if (field === 'subscriptionId' && v !== target.subscriptionId) delete target.subscriptionAmount;
+  if (field === 'notSubscription' && !v) delete target.subscriptionAmount;
+  target[field] = v;
+  if (field === 'amount') target.amountUnknown = needsReceiptAmount(target);
   writePersistedEmailReceiptDrafts(_emailReceiptDrafts);
   return true;
 }
 
 /** File drafted receipts into the books. Returns what happened, or null if none of them is still waiting. */
 async function fileReviewedReceipts(drafts) {
-  const waiting = (drafts || []).filter(draft => _emailReceiptDrafts.includes(draft));
+  await ensureReceiptFolderPermission().catch(() => false);
+  const waiting = (drafts || []).map(_findWaitingDraft).filter(Boolean);
   if (!waiting.length) return null;
   return _fileReceiptDrafts(waiting, { fallbackCat: 'Other' });
 }
@@ -3255,7 +3407,8 @@ async function settleSubscriptionDouble(expenseId, { merge }) {
 
 /** Discard one drafted receipt for good. */
 async function discardReviewedReceipt(draft) {
-  const i = _emailReceiptDrafts.indexOf(draft);
+  const target = _findWaitingDraft(draft);
+  const i = target ? _emailReceiptDrafts.indexOf(target) : -1;
   if (i < 0) return false;
   await dismissEmailReceiptDraft(i);
   return true;
@@ -6747,9 +6900,12 @@ function _findDuplicateExpense(draft, index) {
   // silently dropping a receipt rather than merely flagging it.
   if (draft?.amountUnknown) return null;
   const key = _duplicateExpenseKey(draft.date, draft.amount, draft.currency);
-  if (index) return index.get(key) || null;
   const list = TAX_CENTER.businessExpenses || [];
-  return list.find(e => _duplicateExpenseKey(e.date, e.amount, e.currency) === key) || null;
+  const match = index ? (index.get(key) || null) : (list.find(e => _duplicateExpenseKey(e.date, e.amount, e.currency) === key) || null);
+  if (match && draft?.shippoMode === 'separate' && typeof shippoTxIdFromRef === 'function' && shippoTxIdFromRef(match.ref)) {
+    return list.find(e => !shippoTxIdFromRef(e.ref) && _duplicateExpenseKey(e.date, e.amount, e.currency) === key) || null;
+  }
+  return match;
 }
 
 function _isLikelyDuplicateExpense(draft, index) {
@@ -6895,6 +7051,47 @@ function _subscriptionPickHtml(r, i) {
     .join('')}</select>`;
 }
 
+/**
+ * For a row that is a Shippo invoice receipt, let the owner confirm the matched
+ * label, pick one of the unreceipted Shippo labels, or mark it as a separate
+ * Shippo charge (fee/adjustment/external label) — mirroring _subscriptionPickHtml.
+ */
+function _shippoPickHtml(r, i) {
+  const shippo = _shippoMatchForReview({ ...r, shippoMode: '' });
+  if (!shippo) return '';
+  const opts = [];
+  if (shippo.status === 'already-attached') {
+    opts.push(['auto', 'Already in my books (attached to Shippo label) — skip it']);
+  } else if (shippo.status === 'matched' && !shippo.manual) {
+    const labelText = shippo.expenses.map(e => e.label).join(', ');
+    opts.push(['auto', `Proof for Shippo label (${labelText})`]);
+  }
+  if (r.shippoMode === 'attach' && Array.isArray(r.shippoTargetRefs) && r.shippoTargetRefs.length > 1) {
+    opts.push(['manual-multi', `Proof for ${r.shippoTargetRefs.length} selected Shippo labels`]);
+  }
+  const seenRefs = new Set();
+  (shippo.candidates || []).forEach(c => {
+    if (!c?.ref || seenRefs.has(c.ref)) return;
+    seenRefs.add(c.ref);
+    opts.push([`ref:${c.ref}`, `Attach to ${c.label}`]);
+  });
+  opts.push(['separate', 'A separate Shippo charge — file it on its own']);
+
+  let chosen = '';
+  if (r.shippoMode === 'separate') chosen = 'separate';
+  else if (r.shippoMode === 'attach' && Array.isArray(r.shippoTargetRefs) && r.shippoTargetRefs.length > 1) chosen = 'manual-multi';
+  else if (r.shippoMode === 'attach' && Array.isArray(r.shippoTargetRefs) && r.shippoTargetRefs.length === 1) {
+    chosen = `ref:${r.shippoTargetRefs[0]}`;
+  } else if (shippo.status === 'matched' || shippo.status === 'already-attached') {
+    chosen = 'auto';
+  }
+  if (chosen && !opts.some(([value]) => value === chosen)) chosen = '';
+  if (!chosen) opts.unshift(['', 'What is this Shippo receipt? Choose before filing']);
+  return `<select data-erd-field="shippoPick" data-erd-i="${i}" aria-label="What this Shippo receipt is" style="font-size:var(--text-xs);width:100%;margin-top:4px;">${opts
+    .map(([value, label]) => `<option value="${escapeHtml(value)}"${value === chosen ? ' selected' : ''}${value ? '' : ' disabled'}>${escapeHtml(label)}</option>`)
+    .join('')}</select>`;
+}
+
 function renderEmailReceiptDrafts(receipts) {
   const wrap = $('email-receipt-results');
   const bulkCatBar = $('email-bulk-category-bar');
@@ -6918,9 +7115,16 @@ function renderEmailReceiptDrafts(receipts) {
   // header count and once for the row.
   const dupIndex = _buildDuplicateExpenseIndex();
   const subByRow = receipts.map(r => subscriptionMatchLine(_subscriptionMatch(r)));
-  // A receipt kept with its subscription charge is not a duplicate to untick:
+  const shippoByRow = receipts.map((r, i) => {
+    if (subByRow[i]) return null;
+    if (r?.shippoMode === 'separate' && isShippoInvoiceReceipt(r, _emailContentCache[r.msgId || r.messageId])) {
+      return { status: 'separate', expenses: [] };
+    }
+    return _shippoMatchForReview(r);
+  });
+  // A receipt kept with its subscription charge or Shippo label is not a duplicate to untick:
   // filing it adds nothing, so it isn't counted or flagged as one.
-  const dupByRow = receipts.map((r, i) => !subByRow[i] && _isLikelyDuplicateExpense(r, dupIndex));
+  const dupByRow = receipts.map((r, i) => !subByRow[i] && (!shippoByRow[i] || shippoByRow[i].status === 'separate') && _isLikelyDuplicateExpense(r, dupIndex));
   const dupCount = dupByRow.filter(Boolean).length;
 
   wrap.innerHTML = `
@@ -6941,6 +7145,7 @@ function renderEmailReceiptDrafts(receipts) {
         <tbody>
         ${receipts.map((r, i) => {
     const dup = dupByRow[i];
+    const shippo = shippoByRow[i];
     const lowConf = (r.confidence ?? 1) < 0.5;
     return `<tr data-erd-row="${i}" style="${dup ? 'background:rgba(220,170,40,.06);' : ''}">
             <td><input type="checkbox" data-erd-include="${i}" ${r.include !== false ? 'checked' : ''}></td>
@@ -6951,6 +7156,8 @@ function renderEmailReceiptDrafts(receipts) {
               ${dup ? `<div style="font-size:var(--text-2xs);color:var(--amber);margin-top:2px;font-weight:600;">⚠ matches an existing expense</div>` : ''}
               ${subByRow[i] ? `<div style="font-size:var(--text-2xs);color:var(${subByRow[i].tone === 'warn' ? '--amber' : '--blue'});margin-top:2px;font-weight:600;">🔁 ${esc(subByRow[i].text)}</div>` : ''}
               ${_subscriptionPickHtml(r, i)}
+              ${!subByRow[i] && shippo ? `<div style="font-size:var(--text-2xs);color:var(${shippo.status === 'matched' || shippo.status === 'already-attached' || shippo.status === 'separate' ? '--blue' : '--amber'});margin-top:2px;font-weight:600;">${shippo.status === 'matched' ? `📦 Matches Shippo label (${esc(shippo.expenses.map(e => e.label).join(', '))})` : shippo.status === 'already-attached' ? '📦 Already kept on Shippo label' : shippo.status === 'separate' ? '📦 Marked as a separate Shippo charge — will file on its own' : '⚠ Shippo label not matched — pick a label or mark separate'}</div>` : ''}
+              ${!subByRow[i] ? _shippoPickHtml(r, i) : ''}
               ${r._attachError ? `<div style="font-size:var(--text-2xs);color:var(--red);margin-top:2px;font-weight:600;">⚠ ${esc(r._attachError)}</div>` : ''}
               ${r.amountUnknown ? `<div style="font-size:var(--text-2xs);color:var(--amber);margin-top:2px;font-weight:600;">⚠ no confident amount — check before importing</div>` : ''}
               ${lowConf ? `<div style="font-size:var(--text-2xs);color:var(--content-muted);margin-top:2px;">low confidence (${(r.confidence * 100 | 0)}%)</div>` : ''}
@@ -7026,6 +7233,7 @@ function renderEmailReceiptDrafts(receipts) {
       // Stored as the same answers the Review inbox stores, then redrawn: the
       // row's note and choices depend on them.
       const d = _emailReceiptDrafts[i];
+      delete d._attachError;
       d.notSubscription = v === 'separate';
       const [, subId, answer] = /^sub:(.+):(keep|receipt)$/.exec(v) || [];
       if (subId) { d.subscriptionId = subId; d.subscriptionAmount = answer; }
@@ -7034,6 +7242,24 @@ function renderEmailReceiptDrafts(receipts) {
       renderEmailReceiptDrafts(_emailReceiptDrafts);
       return;
     }
+    if (f === 'shippoPick') {
+      const d = _emailReceiptDrafts[i];
+      delete d._attachError;
+      if (v === 'separate') {
+        d.shippoMode = 'separate';
+        delete d.shippoTargetRefs;
+      } else if (v && v.startsWith('ref:')) {
+        d.shippoMode = 'attach';
+        d.shippoTargetRefs = [v.slice(4)];
+      } else if (v !== 'manual-multi') {
+        delete d.shippoMode;
+        delete d.shippoTargetRefs;
+      }
+      writePersistedEmailReceiptDrafts(_emailReceiptDrafts);
+      renderEmailReceiptDrafts(_emailReceiptDrafts);
+      return;
+    }
+    delete _emailReceiptDrafts[i]._attachError;
     if (f === 'amount') v = Number(v) || 0;
     if (f === 'currency') v = String(v).toUpperCase();
     if (f === 'date') v = normalizeReceiptDate(v) || v;
@@ -7061,7 +7287,7 @@ function deselectDuplicateEmailDrafts() {
   let n = 0;
   const dupIndex = _buildDuplicateExpenseIndex();
   _emailReceiptDrafts.forEach((d, i) => {
-    if (!_subscriptionMatch(d) && _isLikelyDuplicateExpense(d, dupIndex)) {
+    if (!_subscriptionMatch(d) && !_shippoMatchForReview(d) && _isLikelyDuplicateExpense(d, dupIndex)) {
       d.include = false;
       n++;
       const cb = document.querySelector(`[data-erd-include="${i}"]`);
@@ -7192,8 +7418,8 @@ async function _saveDraftReceiptFiles(item, ctx) {
             const byteChars = atob(entry.base64.replace(/\s/g, ''));
             const byteArray = new Uint8Array(byteChars.length);
             for (let i = 0; i < byteChars.length; i++) byteArray[i] = byteChars.charCodeAt(i);
-            const localFile = new File([byteArray], entry.name, { type: entry.mime });
             const bareMime = String(entry.mime || '').split(';')[0].trim();
+            const localFile = new File([byteArray], entry.name, { type: bareMime || entry.mime });
             const cloudFile = /^(text\/plain|image\/|application\/pdf)$/i.test(bareMime) ? localFile : null;
             const savedRef = await saveFileWithFallback(localFile, cloudFile, paths.length);
             if (savedRef) paths.push(savedRef);
@@ -7222,13 +7448,16 @@ async function _saveDraftReceiptFiles(item, ctx) {
   const fallback = item.receipt || paired || '';
   if (fallback) return [fallback];
 
-  // Text-only Paste & Upload receipt with no file attached: save a formatted
-  // HTML record (or plain text in cloud) so the expense still owns a file.
-  if (own != null && (canSaveLocal || canSaveCloud) && (pastedText || item.sourceSnippet || item.description)) {
+  // Text-only Paste & Upload receipt (or metadata-only inbox item without URLs/msgId):
+  // save a formatted HTML record (or plain text in cloud) so the expense still owns a file,
+  // while never masking a pasted row whose own attached file failed to save.
+  const hasMetadataBody = Boolean(pastedText || item.emailSubject || item.emailFrom || item.sourceSnippet || item.description || item.vendor);
+  const canSynthesizeBody = !item.msgId && (own != null ? (!savedReceiptPaths.length || !!pastedText) : (!!item._inboxId || !savedReceiptPaths.length));
+  if (canSynthesizeBody && (canSaveLocal || canSaveCloud) && hasMetadataBody) {
     const pair = buildBodyFiles({
-      subject: item.description || item.vendor || 'Receipt',
+      subject: item.emailSubject || item.description || item.vendor || 'Receipt',
       from: item.emailFrom || '',
-      date: item.date || '',
+      date: item.emailDate || item.date || '',
       body: pastedText || item.sourceSnippet || item.description || '',
     });
     if (pair) {
@@ -7260,6 +7489,8 @@ async function importDirectGmailEmails() {
   const fallbackCategory = $('email-receipt-default-cat')?.value || 'Other';
   const gmailSavedByMsg = {};
   const failed = [];
+  const shippoHeldMsgs = [];
+  let shippoHeld = 0;
   let imported = 0;
 
   try {
@@ -7284,7 +7515,8 @@ async function importDirectGmailEmails() {
           const match = matchShippoReceiptDraftToExpenses(TAX_CENTER.businessExpenses || [], item, email);
           if (match.kind === 'already-attached') continue;
           if (match.kind === 'hold') {
-            failed.push(msgId);
+            shippoHeld++;
+            shippoHeldMsgs.push(msgId);
             continue;
           }
           const shippoReceiptFiles = await _saveDraftReceiptFiles(item, {
@@ -7348,18 +7580,23 @@ async function importDirectGmailEmails() {
       saved = (await saveTaxCenter()) !== false;
       if (saved) {
         renderTaxCenter();
-        todo.filter(msgId => !failed.includes(msgId)).forEach(msgId => _directGmailSelectedIds.delete(msgId));
+        todo.filter(msgId => !failed.includes(msgId) && !shippoHeldMsgs.includes(msgId)).forEach(msgId => _directGmailSelectedIds.delete(msgId));
       }
     }
-    if (imported || failed.length) renderDirectGmailEmailsList();
+    if (imported || failed.length || shippoHeld) renderDirectGmailEmailsList();
     if (imported && !saved) {
       showToast('Could not save archived emails — please try again', 'err');
     } else {
+      const shippoNote = shippoHeld
+        ? ` ${shippoHeld} Shippo receipt${shippoHeld === 1 ? ' did' : 's did'} not match an existing label — sync Shippo labels or extract and file as a separate charge.`
+        : '';
       showToast(
         imported
-          ? `Archived ${imported} email${imported === 1 ? '' : 's'} — add the amount when you review the expense.${failed.length ? ` ${failed.length} could not save a receipt file.` : ''}`
-          : 'Could not save the receipt files locally or to cloud storage',
-        imported ? 'ok' : 'err'
+          ? `Archived ${imported} email${imported === 1 ? '' : 's'} — add the amount when you review the expense.${failed.length ? ` ${failed.length} could not save a receipt file.` : ''}${shippoNote}`
+          : (shippoHeld && !failed.length
+            ? `No matching Shippo shipping label found for ${shippoHeld} receipt${shippoHeld === 1 ? '' : 's'} — sync Shippo labels or extract and file as a separate charge.`
+            : `Could not save the receipt files locally or to cloud storage${shippoNote}`),
+        imported ? (failed.length || shippoHeld ? 'warn' : 'ok') : (shippoHeld && !failed.length ? 'warn' : 'err')
       );
     }
   } finally {
@@ -7384,17 +7621,22 @@ async function importEmailReceiptDrafts() {
       attachedFiles: Array.from($('email-receipt-files')?.files || []),
       pastedText: ($('email-receipt-source')?.value || '').trim(),
     });
-    const { imported, importedNeedsAmount, relinked, skippedDup, attachedLost, saved, attached, countedEarly, held, attachFailed = 0 } = counts;
+    const { imported, importedNeedsAmount, relinked, skippedDup, attachedLost, saved, attached, shippoAttached = 0, countedEarly, held, attachFailed = 0 } = counts;
+    const subAttached = Math.max(0, attached - shippoAttached);
 
     const msgParts = [];
     if (imported) msgParts.push(`✓ Imported ${imported} expense${imported > 1 ? 's' : ''}`);
     if (importedNeedsAmount) msgParts.push(`${importedNeedsAmount} need${importedNeedsAmount > 1 ? '' : 's'} an amount`);
     if (relinked) msgParts.push(`📎 ${relinked} receipt${relinked > 1 ? 's' : ''} linked to existing`);
-    if (attached) msgParts.push(`🔁 ${attached} kept as proof for subscription charges already counted`);
+    if (subAttached) msgParts.push(`🔁 ${subAttached} kept as proof for subscription charges already counted`);
+    if (shippoAttached) msgParts.push(`📦 ${shippoAttached} kept as proof on Shippo shipping label${shippoAttached > 1 ? 's' : ''}`);
     if (countedEarly) msgParts.push(`🔁 ${countedEarly} subscription charge${countedEarly > 1 ? 's' : ''} counted now`);
     if (skippedDup) msgParts.push(`${skippedDup} duplicate${skippedDup > 1 ? 's' : ''} skipped`);
     if (attachFailed) msgParts.push(`⚠ ${attachFailed} held — receipt file could not be saved locally or to cloud`);
-    else if (held) msgParts.push(`${held} left waiting — choose what ${held > 1 ? 'each one is' : 'it is'} in the list`);
+    else if (held) {
+      const heldReason = held === 1 ? (_emailReceiptDrafts || []).find(d => d && d._attachError)?._attachError : '';
+      msgParts.push(heldReason || `${held} left waiting — choose what ${held > 1 ? 'each one is' : 'it is'} in the list`);
+    }
     if (attachedLost) msgParts.push(`⚠ ${attachedLost} attached file${attachedLost > 1 ? 's' : ''} could not be saved — attach from the ledger row`);
     if (saved === false) msgParts.push('⚠ could not save — nothing was cleared, try again');
     const filedAny = imported || relinked || attached || countedEarly;
@@ -7504,9 +7746,11 @@ async function _fileReceiptDrafts(drafts, { fallbackCat = 'Other', attachedFiles
   // due, so a receipt for it is kept with that charge below.
   await refreshRecurringCharges();
   if (!TAX_CENTER.businessExpenses) TAX_CENTER.businessExpenses = [];
+  const expensesBefore = JSON.parse(JSON.stringify(TAX_CENTER.businessExpenses || []));
+  const recurringBefore = Array.isArray(TAX_CENTER.recurring) ? JSON.parse(JSON.stringify(TAX_CENTER.recurring)) : undefined;
 
   let imported = 0, skippedDup = 0, relinked = 0, importedNeedsAmount = 0;
-  let attached = 0, countedEarly = 0, attachFailed = 0;
+  let attached = 0, shippoAttached = 0, countedEarly = 0, attachFailed = 0;
   // Receipts that fit two subscriptions equally well wait for the owner to
   // say which — filing either way could count a cost twice or not at all.
   const held = [];
@@ -7538,9 +7782,19 @@ async function _fileReceiptDrafts(drafts, { fallbackCat = 'Other', attachedFiles
       currency,
     };
 
-    const cachedEmail = (item.msgId && typeof _emailContentCache !== 'undefined') ? _emailContentCache[item.msgId] : null;
-    if (typeof isShippoInvoiceReceipt === 'function' && isShippoInvoiceReceipt(item, cachedEmail)) {
-      const match = matchShippoReceiptDraftToExpenses(TAX_CENTER.businessExpenses || [], item, cachedEmail);
+    let cachedEmail = (item.msgId && typeof _emailContentCache !== 'undefined') ? _emailContentCache[item.msgId] : null;
+    if (typeof isShippoInvoiceReceipt === 'function' && isShippoInvoiceReceipt(item, cachedEmail) && item.shippoMode !== 'separate') {
+      if (!cachedEmail && item.msgId && typeof sheetsUrl === 'string' && sheetsUrl && typeof _fetchEmailContent === 'function' && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+        try {
+          const signal = typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined;
+          cachedEmail = await _fetchEmailContent(item.msgId, signal);
+          if (cachedEmail?.date && !item.emailDate) item.emailDate = cachedEmail.date;
+        } catch (_) { /* best-effort hydration for Shippo matching */ }
+      }
+      const fxForMatch = currency === baseCur
+        ? 1
+        : (datedRates.get(rateKeyOf(currency, item.date || today())) || 0);
+      const match = matchShippoReceiptDraftToExpenses(TAX_CENTER.businessExpenses || [], item, cachedEmail, { fxRate: fxForMatch });
       if (match.kind === 'already-attached') {
         skippedDup++;
         draftIdx++;
@@ -7548,8 +7802,10 @@ async function _fileReceiptDrafts(drafts, { fallbackCat = 'Other', attachedFiles
       }
       if (match.kind === 'hold') {
         item._attachError = match.reason === 'ambiguous'
-          ? 'This Shippo receipt could match more than one shipping label from that day. Sync Shippo invoices or attach it from the Shipping & Postage row so nothing is counted twice.'
-          : 'This is a Shippo payment receipt, but its shipping label is not in your expenses yet. Sync or buy the Shippo label first, then try again so you do not end up with two expenses.';
+          ? 'This Shippo receipt could match more than one shipping label from around that day. Pick the label(s) below or choose “A separate Shippo charge”.'
+          : match.reason === 'amount-mismatch'
+            ? 'This Shippo receipt amount does not match the shipping label(s) from around that day. Pick the label(s) below or choose “A separate Shippo charge”.'
+            : 'No matching Shippo shipping label was found in your books yet. Sync Shippo labels, pick a label, or choose “A separate Shippo charge”.';
         held.push(item);
         continue;
       }
@@ -7570,6 +7826,7 @@ async function _fileReceiptDrafts(drafts, { fallbackCat = 'Other', attachedFiles
       delete item._attachError;
       await _attachShippoEmailToMatchedExpenses(match.expenses, receiptFiles, match);
       attached++;
+      shippoAttached++;
       continue;
     }
 
@@ -7664,6 +7921,7 @@ async function _fileReceiptDrafts(drafts, { fallbackCat = 'Other', attachedFiles
       // The owner said it is separate from the subscription it resembles, so
       // it is never raised as that charge counted twice.
       ...(item.notSubscription ? { notSubscriptionDouble: true } : {}),
+      ...(item.shippoMode === 'separate' ? { notShippoLabelMatch: true } : {}),
     };
     // A receipt that could only be kept in the cloud is stamped so the Tax
     // Centre counts it as waiting to come down into the folder.
@@ -7680,6 +7938,10 @@ async function _fileReceiptDrafts(drafts, { fallbackCat = 'Other', attachedFiles
   }
 
   const saved = (await saveTaxCenter()) !== false;
+  if (!saved) {
+    TAX_CENTER.businessExpenses = expensesBefore;
+    if (recurringBefore !== undefined) TAX_CENTER.recurring = recurringBefore;
+  }
   // A held receipt is still waiting, so everything below leaves it alone.
   const done = drafts.filter(d => !held.includes(d));
 
@@ -7716,7 +7978,7 @@ async function _fileReceiptDrafts(drafts, { fallbackCat = 'Other', attachedFiles
   updateEmailInboxBadge();
 
   if (typeof renderTaxCenter === 'function') renderTaxCenter();
-  return { imported, importedNeedsAmount, relinked, skippedDup, attachedLost, saved, attached, countedEarly, held: held.length, attachFailed };
+  return { imported, importedNeedsAmount, relinked, skippedDup, attachedLost, saved, attached, shippoAttached, countedEarly, held: held.length, attachFailed };
 }
 
 /**
@@ -7934,7 +8196,11 @@ let _sweepReadyRefs = [];
  */
 function _showReceiptSweepAlert(foundDrafts) {
   const dupIndex = _buildDuplicateExpenseIndex();
-  const ready = foundDrafts.filter(d => isReadyToFile(d, { duplicate: _isLikelyDuplicateExpense(d, dupIndex) }));
+  const ready = foundDrafts.filter(d => {
+    const shippo = _shippoMatchForReview(d);
+    const shippoBlocked = Boolean(shippo && shippo.status !== 'matched' && shippo.status !== 'separate');
+    return isReadyToFile(d, { duplicate: (!shippo || shippo.status === 'separate') && _isLikelyDuplicateExpense(d, dupIndex), shippoBlocked });
+  });
   _sweepReadyRefs = ready.map(d => d.ref).filter(Boolean);
   const said = describeReceiptSweep({ found: foundDrafts, ready });
   pushAppAlert({
@@ -9004,6 +9270,8 @@ export {
   applyBatchScanFix,
   clearReceiptScanReview,
   reviewableReceiptDrafts,
+  hydrateReviewedReceiptEmail,
+  syncShippoForReview,
   editReviewedReceipt,
   fileReviewedReceipts,
   discardReviewedReceipt,

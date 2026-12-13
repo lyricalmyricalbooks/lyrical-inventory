@@ -144,6 +144,21 @@
 .ri-choice-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .ri-choice-title { font-size: var(--text-sm); font-weight: 700; color: var(--content-primary); font-variant-numeric: tabular-nums; }
 .ri-choice-sub { font-size: var(--text-xs); line-height: var(--leading-snug); color: var(--content-secondary); text-wrap: pretty; }
+.ri-choice-btn { width: 100%; font: inherit; text-align: left; }
+.ri-choice-btn:focus-visible { outline: 2px solid var(--gold-text); outline-offset: 2px; }
+.ri-label-list { display: flex; flex-direction: column; gap: var(--space-2); }
+.ri-error {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3);
+  background: var(--status-critical-bg);
+  border: var(--stroke-hair) solid var(--status-critical);
+  border-left: 3px solid var(--status-critical);
+  border-radius: var(--r2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-snug);
+  color: var(--content-primary);
+}
+.ri-error strong { color: var(--status-critical); }
 .ri-form-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; margin-bottom: var(--space-3); }
 .ri-form-row.is-stack { flex-direction: column; align-items: stretch; }
 .ri-form-row strong { display: block; font-size: var(--text-sm); }
