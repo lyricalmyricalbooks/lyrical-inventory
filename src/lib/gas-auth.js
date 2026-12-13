@@ -15,19 +15,24 @@ export function isGasUrl(input) {
 // Returns [input, init] with the token attached. Leaves non-Apps-Script
 // requests, token-less calls and bodies that already carry a token untouched.
 export function withGasToken(input, init, token) {
-  if (!token || typeof input !== 'string' || !isGasUrl(input)) return [input, init];
-  const method = String((init && init.method) || 'GET').toUpperCase();
+  if (!token || !isGasUrl(input)) return [input, init];
+  const urlStr = typeof input === 'string' ? input : (input && input.url ? String(input.url) : String(input));
+  const method = String((init && init.method) || (typeof input === 'object' && input && input.method) || 'GET').toUpperCase();
   if (method === 'GET') {
-    if (/[?&]idToken=/.test(input)) return [input, init];
+    if (/[?&]idToken=/.test(urlStr)) return [input, init];
     // The bare health/capabilities GET stays anonymous.
-    if (!/[?&]action=/.test(input)) return [input, init];
-    return [input + (input.includes('?') ? '&' : '?') + 'idToken=' + encodeURIComponent(token), init];
+    if (!/[?&]action=/.test(urlStr)) return [input, init];
+    const nextUrl = urlStr + (urlStr.includes('?') ? '&' : '?') + 'idToken=' + encodeURIComponent(token);
+    if (typeof input === 'string') return [nextUrl, init];
+    if (typeof Request !== 'undefined' && input instanceof Request) return [new Request(nextUrl, input), init];
+    return [nextUrl, init];
   }
   const body = init && init.body;
-  if (method === 'POST' && typeof body === 'string' && body.length > 2 && body[0] === '{' && body[1] === '"') {
+  const trimmed = typeof body === 'string' ? body.trimStart() : '';
+  if (method === 'POST' && trimmed.length > 2 && trimmed[0] === '{' && trimmed[1] === '"') {
     // Our key goes first, so a body that already carries its own idToken
     // (receipt finder) keeps it: JSON.parse takes the last duplicate.
-    return [input, { ...init, body: '{"idToken":' + JSON.stringify(token) + ',' + body.slice(1) }];
+    return [input, { ...init, body: '{"idToken":' + JSON.stringify(token) + ',' + trimmed.slice(1) }];
   }
   return [input, init];
 }
@@ -36,7 +41,7 @@ export function installGasAuth(getToken, target = globalThis) {
   if (!target.fetch || target.fetch.__gasAuth) return;
   const original = target.fetch.bind(target);
   const wrapped = async function (input, init) {
-    if (typeof input === 'string' && isGasUrl(input)) {
+    if (isGasUrl(input)) {
       let token = '';
       try { token = await getToken(); } catch (_) { token = ''; }
       [input, init] = withGasToken(input, init, token);

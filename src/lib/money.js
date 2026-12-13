@@ -170,7 +170,7 @@ export function paymentSummary(payment, book, entry = null) {
  * @returns {{ currency: string, amount: number, rate: number | null, convertedTotal: number }}
  */
 export function buildPaymentMeta({ book, qty, unitPrice, fxEnabled, fxCur, fxAmt, fxRate }) {
-  const total = (Number(qty) || 0) * (Number(unitPrice) || 0);
+  const total = roundCents((Number(qty) || 0) * (Number(unitPrice) || 0));
   if (fxEnabled) {
     return {
       currency: fxCur || 'EUR',

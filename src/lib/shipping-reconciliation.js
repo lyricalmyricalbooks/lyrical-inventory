@@ -394,6 +394,7 @@ export function linkedShippingSummary(order = {}, expenses = [], orderRateToBase
 
   if (orderNumber) {
     for (const expense of expenses) {
+      if (!expense || expense.voided || expense.deleted) continue;
       if (expense.shippingMatchStatus === 'matched' && normalizeShippingOrderNumber(expense.shippingOrderNumber) === orderNumber) {
         linkedCount++;
         if (expense.baseAmount == null || expense.fxMissing) {

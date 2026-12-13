@@ -117,11 +117,29 @@ let sheetsLog = (() => readStoredList(SHEETS_LOG_KEY))();
 // before it could release its lock, which stopped Sheets syncing altogether
 // until the tab was reloaded. Losing the on-disk copy of the queue is bad;
 // losing the ability to deliver anything at all is worse.
+let _sheetsQuotaWarned = false;
+function mergeForeignSheetsQueue() {
+  const stored = readStoredList(SHEETS_QUEUE_KEY);
+  if (!stored.length) return;
+  const knownIds = new Set(_sheetsQueue.map(x => x?.id || x?.sheetsId).filter(Boolean));
+  for (const item of stored) {
+    const key = item?.id || item?.sheetsId;
+    if (key && !knownIds.has(key)) {
+      _sheetsQueue.push(item);
+      knownIds.add(key);
+    }
+  }
+}
 function persistSheetsQueue() {
   try {
     localStorage.setItem(SHEETS_QUEUE_KEY, JSON.stringify(_sheetsQueue));
+    _sheetsQuotaWarned = false;
   } catch (e) {
     console.warn('Could not persist the Sheets queue', e);
+    if (!_sheetsQuotaWarned && typeof showToast === 'function') {
+      _sheetsQuotaWarned = true;
+      showToast('⚠ Browser storage is full — keep this tab open until Google Sheets finishes syncing', 'warn', 7000);
+    }
   }
 }
 function persistSheetsLog() {
@@ -579,6 +597,7 @@ function syncToSheets(payload, opts = {}) {
     ...(opts.bulk ? { bulk: true } : {}),
     ...sheetsDestination()
   });
+  mergeForeignSheetsQueue();
   persistSheetsQueue();
   addSheetsLog(payload.book, typeLabel, summary, 'queued');
   _processQueue();
@@ -610,6 +629,7 @@ function syncBatchToSheets(rows, label = 'Bulk sync', opts = {}) {
     ...(opts.bulk ? { bulk: true } : {}),
     ...sheetsDestination()
   });
+  mergeForeignSheetsQueue();
   persistSheetsQueue();
   addSheetsLog('All books', 'Batch', summary, 'queued');
   _processQueue();
@@ -771,6 +791,7 @@ function queueSheetsPrune(bookIds) {
     nextTryAt: Date.now(),
     ...sheetsDestination()
   });
+  mergeForeignSheetsQueue();
   persistSheetsQueue();
   addSheetsLog('All books', 'Tidy', summary, 'queued');
   _processQueue();
@@ -825,8 +846,13 @@ function rememberMoneyOutRows(rowsByBook) {
 }
 
 const _moneyOutTimers = new Map();
+let _moneyOutPagehideBound = false;
 function scheduleMoneyOutSheetSync(bid) {
   if (!bid || !realSheetsUrl() || !BOOKS || !BOOKS[bid]) return;
+  if (!_moneyOutPagehideBound && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    _moneyOutPagehideBound = true;
+    window.addEventListener('pagehide', flushMoneyOutSheetSyncTimers);
+  }
   if (_moneyOutTimers.has(bid)) clearTimeout(_moneyOutTimers.get(bid));
   _moneyOutTimers.set(bid, setTimeout(() => {
     _moneyOutTimers.delete(bid);
@@ -835,6 +861,13 @@ function scheduleMoneyOutSheetSync(bid) {
 }
 function scheduleMoneyOutSheetSyncAll() {
   Object.keys(BOOKS || {}).forEach(scheduleMoneyOutSheetSync);
+}
+function flushMoneyOutSheetSyncTimers() {
+  for (const [bid, timer] of _moneyOutTimers.entries()) {
+    clearTimeout(timer);
+    _moneyOutTimers.delete(bid);
+    syncMoneyOutRows(bid).catch(() => {});
+  }
 }
 
 async function syncMoneyOutRows(bid) {

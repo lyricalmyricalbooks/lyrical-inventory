@@ -52,7 +52,8 @@ export function saleCadRate(row, cur, cache = {}) {
   const stamped = Number(row && row.cadRate);
   if (stamped > 0) return { rate: stamped, estimated: false, missing: false };
   const pay = row && row.payment;
-  const nativeTotal = (Number(row?.price ?? row?.unitPrice) || 0) * (Number(row?.qty) || 1);
+  const qtyRaw = row?.qty != null ? Number(row.qty) : 1;
+  const nativeTotal = (Number(row?.price ?? row?.unitPrice) || 0) * (Number.isFinite(qtyRaw) ? qtyRaw : 1);
   if (pay && code(pay.currency) === 'CAD' && Number(pay.amount) > 0 && nativeTotal > 0) {
     return { rate: Number(pay.amount) / nativeTotal, estimated: false, missing: false };
   }
@@ -64,7 +65,8 @@ export function saleCadRate(row, cur, cache = {}) {
  * shipping is already CAD and is never converted.
  */
 export function saleCadAmounts(row, cur, cache = {}) {
-  const qty = row.qty || 1;
+  const qtyRaw = row?.qty != null ? Number(row.qty) : 1;
+  const qty = Number.isFinite(qtyRaw) ? qtyRaw : 1;
   const unit = row.price ?? row.unitPrice ?? 0;
   const merchandise = row.voided ? 0 : unit * qty;
   const shipping = row.voided ? 0 : (Number(row.shippingPaid) || 0);

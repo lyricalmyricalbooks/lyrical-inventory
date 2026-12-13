@@ -80,7 +80,7 @@ let _memo = { key: '', out: null };
 function checksKey(lines, todayStr) {
   const parts = [todayStr, JSON.stringify(TAX_CENTER), String(lines.length), JSON.stringify(lines)];
   for (const [id, s] of Object.entries(states || {})) {
-    parts.push(id, String(BOOKS?.[id]?.currency || ''), JSON.stringify(s?.expenses || []), JSON.stringify(s?.hist || []));
+    parts.push(id, String(BOOKS?.[id]?.currency || ''), String(BOOKS?.[id]?.listPrice ?? ''), String(BOOKS?.[id]?.price ?? ''), JSON.stringify(s?.expenses || []), JSON.stringify(s?.hist || []));
   }
   return parts.join('\u0001');
 }

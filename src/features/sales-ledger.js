@@ -68,7 +68,7 @@ function writeOrderToLedger(bookId, opts = {}) {
   saveState(bookId);
   const { num, chan, qty, price, notes, date, payment, sheetsId } = row;
   const nativeCur = normalizeCurrencyCode(getBookCurrencyCode(book), 'CAD');
-  const totalNative = qty * price;
+  const totalNative = roundCents(qty * price);
   const cadEquiv = cadEquivalentForSale({ nativeCurrency: nativeCur, totalNative, payment });
   syncToSheets({
     // The row's own running balance: a backdated sale (a Stripe payment from
@@ -103,9 +103,9 @@ function addSaleToState(s, book, { num = '', chan, qty, price, notes = '', payme
   const authorTaken = enteredBy === 'Artist' ? deductSaleFromStockBreakdown(s, qty, true) : null;
   const taken = {};
   takeSaleStock(s, taken, qty);
-  s.sold += qty; s.revenue += qty * price;
+  s.sold += qty; s.revenue = roundCents(s.revenue + qty * price);
   const cs = channelStats(s, chan);
-  cs.txns++; cs.units += qty; cs.revenue += qty * price;
+  cs.txns++; cs.units += qty; cs.revenue = roundCents(cs.revenue + qty * price);
   const row = {
     ...(stamp ? { recordedAt: new Date().toISOString() } : {}),
     ...extra,
@@ -139,11 +139,11 @@ function recordOrderPendingTransfer(num, chan, qty, price, notes, payment = null
   noteAuthorTaken(row, authorTaken);
   s.hist.unshift(row);
   // Add to artistTransfers queue (share sheetsId so receipt updates the same sheet row)
-  s.artistTransfers.push({ id: Date.now(), num, chan, qty, price, total: qty * price, notes: updatedNotes, date: when, payment, sheetsId, cur: bookCurrencyCode(book) });
+  s.artistTransfers.push({ id: Date.now(), num, chan, qty, price, total: roundCents(qty * price), notes: updatedNotes, date: when, payment, sheetsId, cur: bookCurrencyCode(book) });
   recomputeAfters(s, book);
   renderHist(); updateDash(); saveState(activeBook);
   const nativeCur = normalizeCurrencyCode(getBookCurrencyCode(book), 'CAD');
-  const totalNative = qty * price;
+  const totalNative = roundCents(qty * price);
   const cadEquiv = cadEquivalentForSale({ nativeCurrency: nativeCur, totalNative, payment });
   syncToSheets({
     type: 'order', book: book.title, date: when, num, chan, qty, price, total: totalNative, stockAfter: s.stock, notes: updatedNotes + ' [PENDING ARTIST TRANSFER]',
@@ -229,7 +229,7 @@ async function recordGratuity(bookId, { qty = 1, ref = '', notes = '', date, gra
   let expense = null;
   if (expVal) {
     if (!s.expenses) s.expenses = [];
-    const totalExp = qty * expVal;
+    const totalExp = roundCents(qty * expVal);
     expense = {
       id: Date.now(),
       desc: `Gratuity: ${ref || notes || 'Gifted copy'}`,
@@ -261,6 +261,7 @@ async function recordGratuity(bookId, { qty = 1, ref = '', notes = '', date, gra
  * hand-voided one is.
  */
 function voidHistEntry(s, book, h, { recompute = true } = {}) {
+  if (!h || h.voided) return;
   // A held-cash (direct-to-artist) sale never added revenue; it only sits in
   // the pending-transfer queue. Pull that transfer so the artist is not left
   // owing a cut (and a later "received" can't add revenue) for a voided sale.
@@ -275,13 +276,13 @@ function voidHistEntry(s, book, h, { recompute = true } = {}) {
   s.stock += stockToReturn(h);
   if (!h.gratuity) {
     s.sold = Math.max(0, s.sold - h.qty);
-    if (!pendingRev) s.revenue = Math.max(0, s.revenue - h.qty * h.price);
+    if (!pendingRev) s.revenue = Math.max(0, roundCents(s.revenue - h.qty * h.price));
   }
   const cs = hasOwnChannel(s, h.chan) ? s.chStats[h.chan] : null;
   if (cs) {
     cs.txns = Math.max(0, cs.txns - 1);
     cs.units = Math.max(0, cs.units - h.qty);
-    if (!pendingRev) cs.revenue = Math.max(0, cs.revenue - h.qty * h.price);
+    if (!pendingRev) cs.revenue = Math.max(0, roundCents(cs.revenue - h.qty * h.price));
     if (cs.txns <= 0) delete s.chStats[h.chan];
   }
   // A gratuity's (or comp's) marketing expense comes off with it, kept on the
@@ -301,17 +302,18 @@ function voidHistEntry(s, book, h, { recompute = true } = {}) {
 
 /** The exact reverse of voidHistEntry: the sale counts again. */
 function unvoidHistEntry(s, book, h) {
+  if (!h || !h.voided) return;
   // Re-take the copies against today's shelf, recording afresh how many
   // were actually there.
   takeSaleStock(s, h, h.qty);
   if (!h.gratuity) {
     s.sold += h.qty;
-    if (!h.artistPending) s.revenue += h.qty * h.price;
+    if (!h.artistPending) s.revenue = roundCents(s.revenue + h.qty * h.price);
   }
   const cs = channelStats(s, h.chan);
   cs.txns++;
   cs.units += h.qty;
-  if (!h.artistPending) cs.revenue += h.qty * h.price;
+  if (!h.artistPending) cs.revenue = roundCents(cs.revenue + h.qty * h.price);
   // The expense was spliced out of this state's expenses list, so the list
   // exists; if it somehow doesn't, the expense stays parked on the row.
   if (h.voidedExpense && Array.isArray(s.expenses)) {
