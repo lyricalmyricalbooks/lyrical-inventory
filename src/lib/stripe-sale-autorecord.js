@@ -266,7 +266,7 @@ export function refundsToRaise(refunds = [], sales = []) {
     if (!rows.length || seen.has(refund.chargeId)) return;
     seen.add(refund.chargeId);
     const paid = rows.reduce((sum, row) => sum + (Number(row.paidAmount) || 0), 0);
-    const earlier = prior.reduce((sum, row) => sum + (Number(row.refundedSoFar) || 0), 0);
+    const earlier = prior.reduce((max, row) => Math.max(max, Number(row.refundedSoFar) || 0), 0);
     const back = Number(refund.chargeRefundedTotal ?? (earlier + (Number(refund.amount) || 0))) || 0;
     const full = refund.fullyRefunded === true || (paid > 0 && back >= paid - 0.005);
     rows.forEach(row => {

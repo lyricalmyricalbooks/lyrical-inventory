@@ -722,6 +722,41 @@ export function listArchivedShipments() {
   return listArchivedLabels(readLabelArchive());
 }
 
+/** Mark archived labels as transmitted after a successful manifest transmit. */
+export function markArchivedShipmentsTransmitted() {
+  try {
+    if (typeof localStorage === 'undefined') return 0;
+    const archive = readLabelArchive();
+    let updated = 0;
+    const next = archive.map(entry => {
+      if (!entry || entry.isSimulated || (!entry.manifestRequired && entry.shipmentStatus !== 'created')) {
+        return entry;
+      }
+      updated += 1;
+      return {
+        ...entry,
+        manifestRequired: false,
+        shipmentStatus: 'transmitted',
+        transmittedAt: new Date().toISOString()
+      };
+    });
+    if (updated > 0) {
+      localStorage.setItem(LABEL_ARCHIVE_KEY, JSON.stringify(next));
+    }
+    if (lastPurchasedShipmentContext && !lastPurchasedShipmentContext.isSimulated && lastPurchasedShipmentContext.manifestRequired) {
+      lastPurchasedShipmentContext = {
+        ...lastPurchasedShipmentContext,
+        manifestRequired: false,
+        shipmentStatus: 'transmitted'
+      };
+      try { localStorage.setItem('lm_last_cp_shipment', JSON.stringify(lastPurchasedShipmentContext)); } catch (_) {}
+    }
+    return updated;
+  } catch (_) {
+    return 0;
+  }
+}
+
 export function getLastPurchasedShipmentContext() {
   if (lastPurchasedShipmentContext) return lastPurchasedShipmentContext;
   try {
@@ -1218,6 +1253,7 @@ export async function executeCanadaPostProxy({
     // 2. Try Google Apps Script proxy (bypasses browser CORS on GitHub Pages)
     const sheetsUrl = getSavedSheetsUrl();
     if (sheetsUrl && !sheetsUrl.includes('mock-test')) {
+      const gasProbe = withTimeout(isShipment ? 60000 : 15000);
       try {
         const gasResp = await fetch(sheetsUrl, {
           method: 'POST',
@@ -1236,7 +1272,8 @@ export async function executeCanadaPostProxy({
               isTest,
               scope
             }
-          })
+          }),
+          signal: gasProbe.signal
         });
         const relay = await readProxyResponse(gasResp);
         if (relay.kind === 'envelope') {
@@ -1254,9 +1291,14 @@ export async function executeCanadaPostProxy({
           }
           throw gasErr;
         }
-        if (isShipment && !(allowSimulation === null ? isSimulationAllowed({ isTest }) : !!allowSimulation)) {
+        // Once a shipment POST was sent to the relay and timed out or dropped,
+        // never fall through to direct CORS failure / simulated label — the relay
+        // may have already billed the credentialed account even if Sandbox Test Mode is toggled on.
+        if (isShipment) {
           throw unknownPurchaseOutcomeError(gasErr && gasErr.message);
         }
+      } finally {
+        gasProbe.done();
       }
     }
 
@@ -1325,7 +1367,7 @@ export async function executeCanadaPostProxy({
     try {
       return await scheduleCanadaPostCall(productBucket, runOnce);
     } catch (err) {
-      if (err?.unknownOutcome) throw err;
+      if (err?.outcomeUnknown) throw err;
       const status = Number(err?.status || 0);
       const body = String(err?.body || err?.message || '');
       const verdict = status ? classifyCanadaPostFailure({ status, body }) : null;
@@ -1333,7 +1375,7 @@ export async function executeCanadaPostProxy({
         noteCanadaPostThrottled(productBucket);
       }
       const safeToRetry = verdict && verdict.retryable && attempt < Math.min(2, verdict.retryLimit || 0)
-        && (!isShipment || status === 202 || status === 429);
+        && (!isShipment || status === 429);
       if (!safeToRetry) throw err;
       const waitMs = Math.max(verdict.retryAfterMs || 0, canadaPostBackoffMs(attempt));
       await new Promise(resolve => setTimeout(resolve, Math.min(waitMs, 5000)));
@@ -2498,8 +2540,14 @@ export async function buyCanadaPostLabel({
         body: result.json
       }));
     } else {
+      let extraFields = {};
+      try {
+        extraFields = parseCanadaPostShipmentResponse(result.json);
+      } catch (msgErr) {
+        extraFields = { nonFatalWarning: msgErr.message };
+      }
       responseData = {
-        ...parseCanadaPostShipmentResponse(result.json),
+        ...extraFields,
         ...shipment
       };
     }
@@ -2550,6 +2598,7 @@ export async function buyCanadaPostLabel({
     serviceName: CANADAPOST_SERVICES[serviceCode]?.name || 'Expedited Parcel',
     trackingPin: responseData.trackingPin,
     shipmentId: responseData.shipmentId,
+    shipmentStatus: responseData.shipmentStatus || '',
     // Kept so a reprint days later can re-fetch the official Canada Post PDF
     // instead of falling straight through to the redrawn preview.
     labelUrl: responseData.labelUrl || '',
@@ -2839,7 +2888,7 @@ export async function refundCanadaPostShipment({
         })
       });
       const data = await proxyResp.json().catch(() => ({}));
-      if (proxyResp.ok && (data.ok || data.status < 300)) {
+      if (proxyResp.ok && (data.ok || (Number(data.status) >= 200 && Number(data.status) < 300))) {
         refundSuccess = true;
       } else {
         errorMsg = data.error || (data.json ? String(data.json) : `Server returned ${proxyResp.status}`);

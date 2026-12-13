@@ -480,14 +480,18 @@ window._fbSave = async (bookId, json, opts = {}) => {
       // order of `dirty`, each { exists, text } with any pieces joined): which
       // parts to write, and the merged state if another device's change had
       // to be folded in.
+      const hasMetaDirty = dirty.includes('metadata');
+      const readParts = hasMetaDirty ? dirty : [...dirty, 'metadata'];
+
       const mergeForSave = (snaps) => {
         const emptyFor = emptyPart;
         const merged = { ...parts };
         const conflicts = [];
         let didMerge = false;
+        const snapByPart = Object.fromEntries(readParts.map((p, i) => [p, snaps[i]]));
 
-        dirty.forEach((p, i) => {
-          const snap = snaps[i];
+        dirty.forEach((p) => {
+          const snap = snapByPart[p];
           const remoteJson = snap.exists ? snap.text : null;
           const baseJson = Object.prototype.hasOwnProperty.call(base, p) ? base[p] : null;
           if (remoteJson === baseJson) return; // nobody else touched it
@@ -506,6 +510,22 @@ window._fbSave = async (bookId, json, opts = {}) => {
           res.conflicts.forEach(c => conflicts.push(c));
         });
 
+        // If another part diverged and metadata wasn't in `dirty`, three-way merge
+        // metadata too before _normalizeMergedState recomputes derived totals,
+        // so we never overwrite another device's invoices/payoutRequests/invoiceSeq.
+        if (didMerge && !hasMetaDirty) {
+          const metaSnap = snapByPart.metadata;
+          const remoteMetaJson = metaSnap && metaSnap.exists ? metaSnap.text : null;
+          const baseMetaJson = Object.prototype.hasOwnProperty.call(base, 'metadata') ? base.metadata : null;
+          if (remoteMetaJson !== baseMetaJson && remoteMetaJson != null) {
+            const remoteMetaVal = safeParse(remoteMetaJson) ?? emptyFor('metadata');
+            const baseMetaVal = baseMetaJson != null ? (safeParse(baseMetaJson) ?? emptyFor('metadata')) : emptyFor('metadata');
+            const metaRes = mergePart('metadata', baseMetaVal, remoteMetaVal, parts.metadata, { baseKnown: baseMetaJson != null });
+            merged.metadata = metaRes.value;
+            metaRes.conflicts.forEach(c => conflicts.push(c));
+          }
+        }
+
         let stitched = stitchState(merged);
 
         // Let the app recompute the values derived from the merged rows (stock,
@@ -522,7 +542,7 @@ window._fbSave = async (bookId, json, opts = {}) => {
         // before the other device's change), comparing with it skipped the
         // write and left the server's part out of step with the rest.
         const serverJson = {};
-        dirty.forEach((p, i) => { serverJson[p] = snaps[i].exists ? snaps[i].text : null; });
+        readParts.forEach((p, i) => { serverJson[p] = snaps[i].exists ? snaps[i].text : null; });
         const finalParts = splitState(stitched);
         const pending = [];
         Object.keys(finalParts).forEach(p => {
@@ -548,13 +568,13 @@ window._fbSave = async (bookId, json, opts = {}) => {
         result = await runTransaction(fs, async (tx) => {
           const refFor = id => bookPartRef(bookId, id);
           const read = p => readRecordTx(tx, refFor(p), i => refFor(pieceId(p, i)));
-          const snaps = await Promise.all(dirty.map(read));
+          const snaps = await Promise.all(readParts.map(read));
           const outcome = mergeForSave(snaps);
           // A part the merge changed without this device having changed it
           // (say the recomputed totals) wasn't read above. Its piece count is
           // needed to drop pieces it no longer uses, and every read has to
           // come before the first write.
-          const pieceCounts = Object.fromEntries(dirty.map((p, i) => [p, snaps[i].chunks]));
+          const pieceCounts = Object.fromEntries(readParts.map((p, i) => [p, snaps[i].chunks]));
           const unread = outcome.pending.map(x => x.part).filter(p => !(p in pieceCounts));
           const heads = await Promise.all(unread.map(p => tx.get(refFor(p))));
           unread.forEach((p, i) => { pieceCounts[p] = heads[i].exists() ? chunkCount(heads[i].data()) : 0; });
@@ -602,10 +622,17 @@ window._fbSave = async (bookId, json, opts = {}) => {
     return { ok: true, merged: false };
   } catch (e) {
     console.error("fbSave failed", e);
+    const permanent = !!(e && PERMANENT_WRITE_ERRORS.has(e.code));
     if (typeof window.showToast === 'function') {
-      window.showToast('⚠ Save to cloud failed — check connection', 'err', 4000);
+      window.showToast(
+        permanent
+          ? `⚠ Cloud save rejected (${e.code}) — check your permissions or data size`
+          : '⚠ Save to cloud failed — check connection',
+        'err',
+        permanent ? 6000 : 4000
+      );
     }
-    return { ok: false, merged: false, reason: 'write-failed' };
+    return { ok: false, merged: false, permanent, code: e?.code || '', reason: permanent ? e.code : 'write-failed' };
   }
 };
 
@@ -1122,7 +1149,7 @@ window._fbSaveSettings = async (key, data) => {
         });
         return true;
       }
-      await write;
+      await withTimeout(write, 12000, 'settings save timed out');
       return true;
     }
     await set(ref(db, `lyrical/settings/${key}`), { data: JSON.stringify(data), ts: Date.now() });

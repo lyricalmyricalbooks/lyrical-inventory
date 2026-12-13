@@ -58,7 +58,7 @@ import { isOurCloudReceipt } from '../lib/receipt-storage.js';
 import { openReviewInbox } from './review-inbox.js';
 import { commitRecoveredWebsiteOrder, orders, renderOrders } from './website-orders.js';
 import { findExistingLabel, describeExistingLabel, websiteLabelWords } from '../lib/carriers/label-duplicate-guard.js';
-import { toShippoParcel, shippoQuoteProblem, shippoCarrierToken, readShippoTrack, shippoLabelExtras } from '../lib/carriers/shippo-rules.js';
+import { SHIPPO_RATE_MAX_AGE_MS, toShippoParcel, shippoQuoteProblem, shippoCarrierToken, readShippoTrack, shippoLabelExtras } from '../lib/carriers/shippo-rules.js';
 import { isShippoTestKey, isWebsiteFulfilled } from '../lib/website-link.js';
 import { websiteShipmentNote } from './website-link.js';
 import {
@@ -228,6 +228,7 @@ import {
   resolveCanadaPostEnvironment,
   getArchivedShipmentContext,
   listArchivedShipments,
+  markArchivedShipmentsTransmitted,
   fetchCanadaPostLabelArtifact,
   resolveCanadaPostCredentials,
   refundCanadaPostShipment,
@@ -1517,16 +1518,35 @@ function applyShippoRefunds(refunds) {
     .filter(r => r.startsWith('shippo-refund:')));
 
   let added = 0;
+  const touchedBooks = new Set();
   refunds.forEach((refund, i) => {
     if (alreadyCredited.has(`shippo-refund:${refund.id}`)) return;
     const original = byRef.get(`shippo:${refund.transactionId}`);
     if (!original) return; // never imported the label, so nothing to reverse
+    if (refundState(original, expenses) === 'refunded') {
+      original.refundRequest = { ...(original.refundRequest || {}), id: refund.id, status: 'SUCCESS' };
+      return;
+    }
     const entry = refundCredit(original, { refundId: refund.id, date: refund.date || original.date }, Date.now() + 500000 + i);
     if (!entry) return;
     original.refundRequest = { ...(original.refundRequest || {}), id: refund.id, status: 'SUCCESS' };
     expenses.unshift(entry);
     added++;
+    const orderNum = normalizeShippingOrderNumber(original.shippingOrderNumber);
+    const tracking = original.trackingNumber || '';
+    if (orderNum) {
+      for (const [bookId, st] of Object.entries(states)) {
+        for (const h of (st?.hist || [])) {
+          if (normalizeShippingOrderNumber(h?.num) === orderNum && unshipOrderForRefund(h, tracking)) {
+            touchedBooks.add(bookId);
+          }
+        }
+      }
+    }
   });
+  for (const bookId of touchedBooks) {
+    saveState(bookId).catch(e => console.warn('Refund unship save failed', bookId, e));
+  }
   return added;
 }
 
@@ -1772,7 +1792,11 @@ async function sweepCanadaPostShipments({ force = false, pins = [] } = {}) {
       };
       // Details first: it carries the tracking number the ref is keyed on, so a
       // shipment already in the ledger costs one read rather than three.
-      const details = await cpRead(resolveShipmentDetailsEndpoint(args), credentials, isTest);
+      const details = await cpRead(resolveShipmentDetailsEndpoint(args), credentials, isTest).catch(err => {
+        console.warn('Canada Post shipment details read failed', shipmentId, err);
+        return null;
+      });
+      if (!details) continue;
       let candidate = normalizeCanadaPostShipment({ shipmentId }, details, {}, {});
       if (!candidate.trackingNumber || known.has(postageCandidateRef(candidate)) || tracked.has(candidate.trackingNumber)) continue;
 
@@ -1811,15 +1835,18 @@ async function sweepCanadaPostShipments({ force = false, pins = [] } = {}) {
       if (needsAmount(candidate)) blank++;
     }
 
-    writeCpSweepStamp(Date.now());
-    _cpSweepReachBackTo = 0;
     noteIntegrationSuccess('canadapost');
 
     if (filed) {
       const linked = applyConfidentShippingLinks();
       // The tracking number belongs on the order too, not only on the expense.
       const stamped = writeTrackingBackToOrders(TAX_CENTER.businessExpenses || []);
-      await saveTaxCenter().catch(e => console.warn('Canada Post sweep save failed', e));
+      let savedOk = true;
+      await saveTaxCenter().catch(e => { savedOk = false; console.warn('Canada Post sweep save failed', e); });
+      if (savedOk) {
+        writeCpSweepStamp(Date.now());
+        _cpSweepReachBackTo = 0;
+      }
       renderTaxCenter();
       renderShippingAnalysisHub();
       const needsReview = TAX_CENTER.businessExpenses
@@ -1829,6 +1856,8 @@ async function sweepCanadaPostShipments({ force = false, pins = [] } = {}) {
       showPostageSweepAlert({ filed, linked: linkedNow, blank, needsReview });
       return { filed, linked, blank, stamped };
     }
+    writeCpSweepStamp(Date.now());
+    _cpSweepReachBackTo = 0;
     return { filed: 0, linked: 0, blank: 0, stamped: 0 };
   } catch (error) {
     console.warn('Canada Post shipment sweep failed', error);
@@ -6313,7 +6342,7 @@ async function finishChitChatsPurchase(shipment, account) {
   if (state.draft?.id === shipment.id) delete state.draft;
   saveChitChatsState(account, state);
   await applyChitChatsShipment(shipment, account, intent?.orderNumber);
-  if (navigator.onLine) await saveTaxCenter();
+  if (navigator.onLine) await saveTaxCenter().catch(e => console.warn('Chit Chats expense save failed', e));
   // Say so when the charge differs from the confirmed quote; the books keep
   // what Chit Chats actually charged.
   const charged = chitChatsCharge(shipment); const quoted = Number(intent?.quotedTotal);
@@ -6855,11 +6884,21 @@ function showArchivedCanadaPostLabels() {
     </div>
   `).join('');
 
+  const unmanifestedCount = labels.filter(l => !l.isSimulated && l.manifestRequired && l.shipmentStatus !== 'transmitted').length;
+  const manifestBanner = unmanifestedCount > 0 ? `
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:6px 0 8px;padding:8px 10px;border-radius:var(--radius-sm);border:var(--stroke-hair) solid var(--amber);background:rgba(217,119,6,0.08);">
+      <span style="font-size:var(--text-xs);color:var(--text);"><strong>${unmanifestedCount}</strong> label${unmanifestedCount === 1 ? '' : 's'} waiting for manifest transmission</span>
+      <button class="btn sm gold cp-label-action-btn" type="button" data-action="ship.transmitManifest" title="Transmit pending shipments to Canada Post and print the manifest">
+        📑 Transmit Manifest
+      </button>
+    </div>` : '';
+
   out.innerHTML = `
     <div style="font-size:var(--text-xs);font-weight:700;color:var(--text);margin-bottom:4px;">
       ${labels.length} label${labels.length === 1 ? '' : 's'} stored on this device
     </div>
     <div style="font-size:var(--text-xs);color:var(--text3);margin-bottom:4px;">These reprint without internet — the postage is already paid.</div>
+    ${manifestBanner}
     ${rows}
   `;
 }
@@ -7156,6 +7195,8 @@ async function buyCanadaPostLabelHandler(serviceCode, serviceName, quotedPrice, 
     showToast('A label purchase is already running — give it a moment', 'warn');
     return;
   }
+  setCanadaPostPurchaseBusy(true, buttonEl);
+  try {
   if (!_cpRatesQuotedFor || _cpRatesQuotedFor !== canadaPostQuoteFingerprint()) {
     hideCanadaPostRatesCard();
     showToast('⚠ The parcel changed. Get fresh Canada Post rates before buying.', 'warn');
@@ -7410,10 +7451,6 @@ async function buyCanadaPostLabelHandler(serviceCode, serviceName, quotedPrice, 
 
   const orderNum = $('sp-order-num')?.value || `ORDER-${Date.now().toString().slice(-6)}`;
 
-  // Locked immediately before the try, so the matching finally always unlocks
-  // it — a stranded button would leave the publisher unable to ship at all.
-  setCanadaPostPurchaseBusy(true, buttonEl);
-
   try {
     const result = await buyCanadaPostLabel({
       serviceCode,
@@ -7494,31 +7531,27 @@ async function buyCanadaPostLabelHandler(serviceCode, serviceName, quotedPrice, 
       const selectedOrderNumber = normalizeShippingOrderNumber($('ship-prefill-dest')?.dataset.orderNumber || orderNum);
       if (selectedOrderNumber) {
         try {
-          // Every book, not just the open one: an order for another book used
-          // to stay "unshipped" after its label was bought.
-          const found = findOrderInAnyBook(states, selectedOrderNumber, normalizeShippingOrderNumber);
-          const histItem = found?.entry;
-          if (histItem) {
-            histItem.shipped = true;
-            histItem.shippedDate = today();
-            histItem.trackingNumber = result.trackingPin || '';
-            histItem.carrier = 'canadapost';
-            histItem.declarationId = declarationId || '';
-            // Whether the U.S. duty was actually prepaid, recorded on the order
-            // itself. Without it, an order with a blank Declaration ID cannot be
-            // told apart from a domestic one months later, when a customer asks
-            // why they were billed duty on delivery.
-            histItem.declarationSignal = result.declarationSignal || '';
-            histItem.postagePaid = chargedPrice;
-            // A test run's number will not scan at Canada Post. Flagging it on
-            // the order is what stops it being read out to a customer as a real
-            // tracking number, and lets a later sweep clear practice runs out.
-            histItem.simulated = isSim;
-            histItem.trackingSimulated = isSim;
-            saveState(found.bookId);
+          // Every book, not just the open one or first match: a multi-book order
+          // has a hist row in each book.
+          const touchedBooks = new Set();
+          for (const [bookId, st] of Object.entries(states)) {
+            for (const histItem of (st?.hist || [])) {
+              if (histItem?.voided || normalizeShippingOrderNumber(histItem?.num) !== selectedOrderNumber) continue;
+              histItem.shipped = true;
+              histItem.shippedDate = today();
+              histItem.trackingNumber = result.trackingPin || '';
+              histItem.carrier = 'canadapost';
+              histItem.declarationId = declarationId || '';
+              histItem.declarationSignal = result.declarationSignal || '';
+              histItem.postagePaid = chargedPrice;
+              histItem.simulated = isSim;
+              histItem.trackingSimulated = isSim;
+              touchedBooks.add(bookId);
+            }
+          }
+          if (touchedBooks.size) {
+            for (const bookId of touchedBooks) saveState(bookId);
             renderHist();
-            // Said now, while a cheaper service or a better website price can
-            // still make a difference. A practice label cost nothing.
             if (!isSim) checkNewPostageLosses({ justBought: { num: selectedOrderNumber, postage: chargedPrice } });
           }
         } catch (e) {
@@ -7756,6 +7789,7 @@ async function buyCanadaPostLabelHandler(serviceCode, serviceName, quotedPrice, 
       }
     }
     showToast(`⚠ Label purchase failed: ${err.message}`, 'err');
+  }
   } finally {
     setCanadaPostPurchaseBusy(false, buttonEl);
   }
@@ -7768,12 +7802,15 @@ async function voidCanadaPostLabelAction(pin) {
   const context = getArchivedShipmentContext(pin) || _cpLabelContext || { trackingPin: pin };
   const targetPin = context.trackingPin || pin;
   const shipmentId = context.shipmentId || targetPin;
+  const isSim = !!(context.isSimulated || String(shipmentId).startsWith('CP-SHIP-'));
 
   const userConfirmed = typeof confirmDialog === 'function'
     ? await confirmDialog({
         title: 'Void & Refund Canada Post Label?',
-        message: `Are you sure you want to request a refund for Canada Post label ${escapeHtml(targetPin)}? This will send a cancellation/refund request to Canada Post and remove the cached label from this device.`,
-        confirmText: 'Request Refund',
+        message: isSim
+          ? `Mark practice label ${escapeHtml(targetPin)} as voided on this device? (No live Canada Post request will be sent.)`
+          : `Are you sure you want to request a refund for Canada Post label ${escapeHtml(targetPin)}? This will send a cancellation/refund request to Canada Post and remove the cached label from this device.`,
+        confirmText: isSim ? 'Void Practice Label' : 'Request Refund',
         cancelText: 'Keep Label',
         danger: true
       })
@@ -7783,30 +7820,38 @@ async function voidCanadaPostLabelAction(pin) {
 
   const { apiKey, apiSecret, customerNumber, isTest } = resolveCanadaPostCredentials(TAX_CENTER.settings || {});
   try {
-    const useVoid = context.shipmentStatus === 'created';
-    showToast(useVoid ? 'Voiding un-transmitted Canada Post label…' : 'Submitting refund request to Canada Post…', 'info');
-    if (useVoid) {
-      await voidCanadaPostShipment({
-        shipmentId,
-        trackingPin: targetPin,
-        customerNumber: context.customerNumber || customerNumber,
-        apiKey,
-        apiSecret,
-        isTest
-      });
-    } else {
-      await refundCanadaPostShipment({
-        shipmentId,
-        trackingPin: targetPin,
-        customerNumber: context.customerNumber || customerNumber,
-        apiKey,
-        apiSecret,
-        isTest: !!TAX_CENTER.settings?.cpTestMode
-      });
+    if (!isSim) {
+      const useVoid = context.shipmentStatus === 'created';
+      showToast(useVoid ? 'Voiding un-transmitted Canada Post label…' : 'Submitting refund request to Canada Post…', 'info');
+      if (useVoid) {
+        await voidCanadaPostShipment({
+          shipmentId,
+          trackingPin: targetPin,
+          customerNumber: context.customerNumber || customerNumber,
+          apiKey,
+          apiSecret,
+          isTest
+        });
+      } else {
+        await refundCanadaPostShipment({
+          shipmentId,
+          trackingPin: targetPin,
+          customerNumber: context.customerNumber || customerNumber,
+          apiKey,
+          apiSecret,
+          isTest
+        });
+      }
     }
     const cpExpense = (TAX_CENTER.businessExpenses || []).find(e => e && e.ref === `canadapost:${targetPin}`);
-    if (cpExpense) await recordLabelRefundRequest(cpExpense, { status: 'REQUESTED', tracking: targetPin });
-    showToast('✓ Refund requested from Canada Post. The order is back on your to-ship list. Once the money shows up on your Canada Post account, press “Refund arrived” in the shipping ledger.', 'ok', 9000);
+    if (cpExpense) await recordLabelRefundRequest(cpExpense, { status: isSim ? 'VOIDED' : 'REQUESTED', tracking: targetPin });
+    showToast(
+      isSim
+        ? '✓ Practice label marked voided.'
+        : '✓ Refund requested from Canada Post. The order is back on your to-ship list. Once the money shows up on your Canada Post account, press “Refund arrived” in the shipping ledger.',
+      'ok',
+      9000
+    );
     closeCanadaPostLabelModal();
     showArchivedCanadaPostLabels();
   } catch (err) {
@@ -8061,6 +8106,8 @@ async function transmitCanadaPostManifestHandler() {
       apiSecret,
       isTest
     });
+    markArchivedShipmentsTransmitted();
+    if ($('cp-account-check-result')?.style.display === 'block') showArchivedCanadaPostLabels();
     showToast('✓ Manifest transmitted — opening proof of payment…', 'ok', 6000);
     if (manifest.artifactUrl) {
       const artifact = await fetchCanadaPostManifestArtifact({ artifactUrl: manifest.artifactUrl, apiKey, apiSecret });
@@ -8248,13 +8295,17 @@ async function purchaseShippoRate({ rateId, provider, serviceName, amount, curre
   const shippoKey = TAX_CENTER.settings?.shippoKey || '';
   if (!shippoKey) throw new Error('No Shippo API key saved.');
 
+  const txSignal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+    ? AbortSignal.timeout(30000)
+    : undefined;
   const resp = await fetch('https://api.goshippo.com/transactions/', {
     method: 'POST',
     headers: {
       'Authorization': `ShippoToken ${shippoKey}`,
       'Content-Type': 'application/json'
     },
-    body: JSON.stringify({ rate: rateId, async: false, ...(labelFileType ? { label_file_type: labelFileType } : {}) })
+    body: JSON.stringify({ rate: rateId, async: false, ...(labelFileType ? { label_file_type: labelFileType } : {}) }),
+    ...(txSignal ? { signal: txSignal } : {})
   });
 
   if (!resp.ok) {
@@ -8267,13 +8318,25 @@ async function purchaseShippoRate({ rateId, provider, serviceName, amount, curre
     for (let poll = 0; poll < 5; poll++) {
       await new Promise(resolve => setTimeout(resolve, 1500));
       const pollResp = await fetch(`https://api.goshippo.com/transactions/${encodeURIComponent(data.object_id)}`, {
-        headers: { 'Authorization': `ShippoToken ${shippoKey}` }
+        headers: { 'Authorization': `ShippoToken ${shippoKey}` },
+        ...(typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? { signal: AbortSignal.timeout(15000) } : {})
       });
       if (pollResp.ok) {
         data = await pollResp.json();
         if (data.status !== 'QUEUED' && data.status !== 'WAITING') break;
       }
     }
+  }
+  if (data.status === 'QUEUED' || data.status === 'WAITING') {
+    if (!TAX_CENTER.settings) TAX_CENTER.settings = {};
+    TAX_CENTER.settings.pendingShippoTx = {
+      objectId: data.object_id || '',
+      orderNumber: normalizeShippingOrderNumber(orderNumber),
+      rateId,
+      at: new Date().toISOString(),
+    };
+    saveTaxCenter().catch(() => {});
+    throw new Error(`Shippo is still processing this label (transaction ${data.object_id || 'pending'}). Check Shippo or run a Shippo sync before buying again so you aren't charged twice.`);
   }
   if (data.status !== 'SUCCESS') {
     const msgs = (data.messages || []).map(m => m.text).join('; ') || 'Transaction failed.';
@@ -8284,28 +8347,40 @@ async function purchaseShippoRate({ rateId, provider, serviceName, amount, curre
   const trackingNumber = data.tracking_number;
   const transactionId = data.object_id;
 
-  // Auto-mark the order as Shipped, in whichever book sold it.
+  // Auto-mark the order as Shipped, in every book that sold an item on it.
   const selectedOrderNumber = normalizeShippingOrderNumber(orderNumber);
-  const found = selectedOrderNumber ? findOrderAcrossBooks(selectedOrderNumber) : null;
-  if (found && isReturn) {
-    // A return label belongs to the order but is not its shipment: the order
-    // stays as shipped (or not) as it was, and the return is noted beside it.
-    found.entry.returnTrackingNumber = trackingNumber || '';
-    found.entry.returnLabelDate = today();
-    if (shippoCarrierToken(provider)) found.entry.returnCarrier = shippoCarrierToken(provider);
-    saveState(found.bookId);
+  const matchingOrders = [];
+  if (selectedOrderNumber) {
+    for (const [bookId, st] of Object.entries(states)) {
+      for (const entry of (st?.hist || [])) {
+        if (!entry?.voided && normalizeShippingOrderNumber(entry?.num) === selectedOrderNumber) {
+          matchingOrders.push({ bookId, entry });
+        }
+      }
+    }
+  }
+  if (matchingOrders.length && isReturn) {
+    const touched = new Set();
+    for (const { bookId, entry } of matchingOrders) {
+      entry.returnTrackingNumber = trackingNumber || '';
+      entry.returnLabelDate = today();
+      if (shippoCarrierToken(provider)) entry.returnCarrier = shippoCarrierToken(provider);
+      touched.add(bookId);
+    }
+    await Promise.all([...touched].map(bookId => saveState(bookId).catch(e => console.warn('Shippo return saveState failed', bookId, e))));
     renderHist();
-  } else if (found) {
-    found.entry.shipped = true;
-    found.entry.shippedDate = today();
-    found.entry.trackingNumber = trackingNumber || '';
-    // Kept so the parcel can be tracked through Shippo whatever the carrier.
-    if (shippoCarrierToken(provider)) found.entry.shippoCarrier = shippoCarrierToken(provider);
-    // A Shippo test key buys a label that never scans: say so on the order,
-    // so it is never treated (or sent to the website) as a real parcel.
-    if (isShippoTestKey(shippoKey)) found.entry.trackingSimulated = true;
-    else delete found.entry.trackingSimulated;
-    saveState(found.bookId);
+  } else if (matchingOrders.length) {
+    const touched = new Set();
+    for (const { bookId, entry } of matchingOrders) {
+      entry.shipped = true;
+      entry.shippedDate = today();
+      entry.trackingNumber = trackingNumber || '';
+      if (shippoCarrierToken(provider)) entry.shippoCarrier = shippoCarrierToken(provider);
+      if (isShippoTestKey(shippoKey)) entry.trackingSimulated = true;
+      else delete entry.trackingSimulated;
+      touched.add(bookId);
+    }
+    await Promise.all([...touched].map(bookId => saveState(bookId).catch(e => console.warn('Shippo saveState failed', bookId, e))));
     renderHist();
     if (String(currency || '').toUpperCase() === 'CAD') {
       checkNewPostageLosses({ justBought: { num: selectedOrderNumber, postage: Number(amount) || 0 } });
@@ -8648,6 +8723,7 @@ async function checkBatchOrders() {
       const rate = pickCheapestRate(await fetchBatchRates(shippoKey, origin, row, address));
       if (!rate) { batchHold(row, 'No carrier offered a rate for this parcel.'); continue; }
       row.rate = rate;
+      row.quotedAt = Date.now();
       row.status = 'ready';
       row.reason = describeParcelPlan(row.plan);
     } catch (err) {
@@ -8670,6 +8746,7 @@ async function buyBatchLabels() {
   const picked = _batch.rows.filter(r => r.selected && r.status === 'ready' && r.rate);
   if (!picked.length) return;
 
+  _batch.phase = 'buying';
   const shippoKey = TAX_CENTER.settings?.shippoKey || '';
   const isTest = isShippoTestKey(shippoKey);
   const hasUsOrder = picked.some(r => normalizeCountryCode(r.entry?.shipCountry || '') === 'US');
@@ -8693,12 +8770,20 @@ async function buyBatchLabels() {
       cancelLabel: 'Go back',
     },
   );
-  if (!confirmed || _batch.phase !== 'review') return;
+  if (!confirmed) {
+    _batch.phase = 'review';
+    return;
+  }
 
-  _batch.phase = 'buying';
   let bought = 0;
   let failed = 0;
   for (const row of picked) {
+    if (row.quotedAt && (Date.now() - row.quotedAt >= SHIPPO_RATE_MAX_AGE_MS)) {
+      row.status = 'failed';
+      row.reason = 'Skipped — this quote expired (older than 7 days). Re-check rates first.';
+      failed++;
+      continue;
+    }
     row.status = 'buying';
     renderBatchShipping();
     // Checked again right before spending: another device may have shipped it

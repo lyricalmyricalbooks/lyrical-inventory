@@ -17,6 +17,7 @@ service firebase.storage {
     function isBookAuthor(bookId) {
       return request.auth != null
         && request.auth.token.email != null
+        && request.auth.token.email_verified == true
         && firestore.exists(/databases/(default)/documents/settings/bookOwners)
         && request.auth.token.email.lower() ==
              firestore.get(/databases/(default)/documents/settings/bookOwners)

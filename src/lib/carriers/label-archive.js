@@ -101,5 +101,7 @@ export function listArchivedLabels(archive) {
     // Carried through so a picker can badge a test parcel rather than listing
     // it indistinguishably beside labels that were really bought.
     isSimulated: !!e.isSimulated,
+    manifestRequired: !!e.manifestRequired,
+    shipmentStatus: e.shipmentStatus || '',
   }));
 }
