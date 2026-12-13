@@ -29,10 +29,13 @@ import {
 } from './bank-recurring.js';
 import {
   hasReceiptProof,
+  matchReceiptToSubscription,
   ordinalDay,
+  receiptIdentity,
   receiptWindowDays,
   subscriptionLines,
 } from './subscription-receipts.js';
+import { shopWords } from './bank-match.js';
 import { answerOf, bankSaysTransfer, transferPairs } from './bank-sort.js';
 
 const CADENCE_DAYS = {
@@ -58,6 +61,8 @@ const PRIORITY_RANK = {
   'day-shift': 6,
   'new-subscription': 7,
 };
+
+const IDENTITY_SCORE = { bank: 3, name: 2, similar: 1 };
 
 const upper = (v, fallback = 'CAD') => String(v || fallback).toUpperCase();
 
@@ -99,11 +104,100 @@ function indexBankCoverage(bankData) {
   return { lines, globalLatest, byAccount };
 }
 
+function cyclicDayDistance(dateA, dateB) {
+  const dA = parseYmd(dateA)?.d;
+  const dB = parseYmd(dateB)?.d;
+  if (!dA || !dB) return 15;
+  const raw = Math.abs(dA - dB);
+  return Math.min(raw, Math.max(0, 30 - raw));
+}
+
+/**
+ * Exclusively assign each unlinked bank line to the single best matching
+ * subscription (avoiding cross-contamination when multiple bills share the same
+ * vendor, such as Internet vs. Phone Bill from Freedom Mobile).
+ */
+export function assignUnlinkedBankLines(subscriptions = [], bankData = null, expenses = [], now = new Date()) {
+  const subs = (subscriptions || []).map(normalizeRecurring).filter(s => s && s.id);
+  const bySubId = new Map(subs.map(s => [s.id, []]));
+  const lines = Array.isArray(bankData?.lines) ? bankData.lines : [];
+  if (!subs.length || !lines.length) return bySubId;
+
+  const linkedLineIds = new Set(
+    (expenses || []).map(e => (e && e.bankLine ? String(e.bankLine) : '')).filter(Boolean)
+  );
+  const answers = bankData?.answers || {};
+  const links = bankData?.links || {};
+
+  for (const line of lines) {
+    if (!line || !(line.amount > 0) || !parseYmd(line.date)) continue;
+    const lineId = String(line.id || '');
+    if (lineId && linkedLineIds.has(lineId)) continue;
+    const ans = answerOf(answers, line.id);
+    const link = links[line.id];
+    if (['personal', 'transfer', 'cash', 'none'].includes(ans) || link === 'none' || link === 'nomatch') continue;
+
+    const lineCur = upper(line.currency || 'CAD');
+    const scored = [];
+    for (const sub of subs) {
+      const identity = bankIdentity(line, sub);
+      if (!identity) continue;
+      const scheduled = amountOnDate(sub, line.date) || currentAmount(sub, now);
+      if (identity === 'similar' && !closeAmount(line.amount, scheduled)) continue;
+      const sameCurrency = upper(sub.currency) === lineCur;
+      const amtDiffRatio = scheduled > 0 ? Math.abs(line.amount - scheduled) / scheduled : 1;
+      const schedDate = firstUnpostedCharge(sub)?.date || sub.startDate;
+      const dayDiff = cyclicDayDistance(line.date, schedDate);
+      scored.push({
+        sub,
+        identity,
+        idRank: IDENTITY_SCORE[identity] || 0,
+        sameCurrency: sameCurrency ? 1 : 0,
+        amtDiffRatio,
+        dayDiff,
+      });
+    }
+    if (!scored.length) continue;
+
+    scored.sort((a, b) =>
+      (b.sameCurrency - a.sameCurrency)
+      || (b.idRank - a.idRank)
+      || (a.amtDiffRatio - b.amtDiffRatio)
+      || (a.dayDiff - b.dayDiff)
+    );
+
+    if (scored.length >= 2) {
+      const [first, second] = scored;
+      const firstVendor = shopWords(first.sub.vendor || first.sub.desc);
+      const secondVendor = shopWords(second.sub.vendor || second.sub.desc);
+      const sameVendor = !!firstVendor && firstVendor === secondVendor;
+      const tied = sameVendor
+        && first.sameCurrency === second.sameCurrency
+        && first.idRank === second.idRank
+        && Math.abs(first.amtDiffRatio - second.amtDiffRatio) <= 0.02
+        && Math.abs(first.dayDiff - second.dayDiff) <= 2;
+      if (tied) continue;
+    }
+
+    bySubId.get(scored[0].sub.id).push(line);
+  }
+
+  return bySubId;
+}
+
 /**
  * Gather deduplicated, chronological payment observations for one subscription
- * from linked ledger rows, raw Bank Check lines, and attached email receipts.
+ * from linked ledger rows, raw Bank Check lines, attached email receipts, and
+ * optionally waiting email receipt drafts.
  */
-export function collectSubscriptionEvidence(sub, { expenses = [], bankData = null, now = new Date(), coverage = null } = {}) {
+export function collectSubscriptionEvidence(sub, {
+  expenses = [],
+  bankData = null,
+  receiptDrafts = [],
+  now = new Date(),
+  coverage = null,
+  assignedBankLines = null,
+} = {}) {
   const s = normalizeRecurring(sub);
   const postedLines = subscriptionLines(s, expenses);
   const cov = coverage || indexBankCoverage(bankData);
@@ -157,7 +251,8 @@ export function collectSubscriptionEvidence(sub, { expenses = [], bankData = nul
     }
   }
 
-  for (const line of cov.lines) {
+  const bankPool = Array.isArray(assignedBankLines) ? assignedBankLines : cov.lines;
+  for (const line of bankPool) {
     if (!line || !(line.amount > 0) || !parseYmd(line.date)) continue;
     const lineId = String(line.id || '');
     if (lineId && seenLineIds.has(lineId)) continue;
@@ -184,6 +279,24 @@ export function collectSubscriptionEvidence(sub, { expenses = [], bankData = nul
     if (!existing || existing.source === 'receipt') {
       byPeriod.set(period, obs);
     }
+  }
+
+  for (const draft of Array.isArray(receiptDrafts) ? receiptDrafts : []) {
+    if (!draft || draft.notSubscription || draft.amountUnknown || !(Number(draft.amount) > 0) || !parseYmd(draft.date)) continue;
+    const identity = receiptIdentity(draft, s);
+    if (!identity) continue;
+    const period = String(draft.date).slice(0, 7);
+    if (!period || byPeriod.has(period)) continue;
+    byPeriod.set(period, {
+      date: draft.date,
+      amount: Number(draft.amount),
+      currency: upper(draft.currency || s.currency),
+      source: 'receipt',
+      period,
+      draftRef: String(draft.ref || ''),
+      identity,
+      accountKey: '',
+    });
   }
 
   const observations = [...byPeriod.values()].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
@@ -243,6 +356,7 @@ export function detectPriceChange(ev, now = new Date()) {
 
   const nextDate = nextRecurringDate(s, now) || firstUnpostedCharge(s)?.date || newest.date;
   const delta = roundCents(suggestedAmount - scheduled);
+  const pctDiff = scheduled > 0 ? Math.abs(suggestedAmount - scheduled) / scheduled : 0;
   const monthlyImpact = Math.abs(delta) / step;
   const sourceWord = newest.source === 'bank' ? 'Bank charged' : 'Receipts show';
   const dateText = recent.length >= 2
@@ -266,6 +380,8 @@ export function detectPriceChange(ev, now = new Date()) {
       newAmount: suggestedAmount,
       oldAmount: scheduled,
       delta,
+      pctDiff,
+      largeJump: pctDiff > 0.35,
       currency: cur,
       effectiveFrom: nextDate,
       firstObservedDate: recent[0].date,
@@ -301,6 +417,7 @@ export function detectPriceDrift(ev, now = new Date()) {
   const nextDate = nextRecurringDate(s, now) || firstUnpostedCharge(s)?.date || recent[2].date;
   const step = frequencyMonths(s.frequency);
   const delta = roundCents(med - scheduled);
+  const pctDiff = scheduled > 0 ? Math.abs(med - scheduled) / scheduled : 0;
 
   return {
     id: `price-drift:${s.id}:${med.toFixed(2)}`,
@@ -319,6 +436,8 @@ export function detectPriceDrift(ev, now = new Date()) {
       newAmount: med,
       oldAmount: scheduled,
       delta,
+      pctDiff,
+      largeJump: pctDiff > 0.35,
       currency: cur,
       effectiveFrom: nextDate,
       note: 'Adjusted to recent 3-charge average',
@@ -678,22 +797,44 @@ export function detectUntrackedSeries({ subscriptions = [], bankData = null, dis
 
 /**
  * Run all subscription intelligence detectors over the current ledger + Bank
- * Check data and return prioritized, non-dismissed suggestions.
+ * Check data and return prioritized, non-dismissed suggestions plus per-sub evidence.
  */
 export function buildSubscriptionSuggestions({
   subscriptions = [],
   expenses = [],
   bankData = null,
+  receiptDrafts = [],
   dismissedSeries = {},
   now = new Date(),
 } = {}) {
   const subs = (subscriptions || []).map(normalizeRecurring).filter(s => s && s.id);
   const cov = indexBankCoverage(bankData);
+  const assignedBankLines = assignUnlinkedBankLines(subs, bankData, expenses, now);
+  const draftsBySubId = new Map(subs.map(s => [s.id, []]));
+  for (const draft of Array.isArray(receiptDrafts) ? receiptDrafts : []) {
+    if (!draft || draft.notSubscription || draft.amountUnknown || !(Number(draft.amount) > 0) || !parseYmd(draft.date)) continue;
+    const res = matchReceiptToSubscription(draft, subs, expenses, { chosenId: draft.subscriptionId || '' });
+    if (res && !res.ambiguous && res.match?.subId && draftsBySubId.has(res.match.subId)) {
+      draftsBySubId.get(res.match.subId).push(draft);
+    }
+  }
+
   const suggestions = [];
   const bySubId = new Map();
+  const evidenceBySubId = new Map();
 
   for (const s of subs) {
-    const ev = collectSubscriptionEvidence(s, { expenses, bankData, now, coverage: cov });
+    const ev = collectSubscriptionEvidence(s, {
+      expenses,
+      bankData,
+      receiptDrafts: draftsBySubId.get(s.id) || [],
+      now,
+      coverage: cov,
+      assignedBankLines: assignedBankLines.get(s.id) || [],
+    });
+    evidenceBySubId.set(s.id, ev);
+    if (s.monitorMode === 'manual') continue;
+
     const dismissals = s.suggestionDismissals || {};
 
     const resume = detectResume(ev, now);
@@ -732,6 +873,7 @@ export function buildSubscriptionSuggestions({
   return {
     suggestions,
     bySubId,
+    evidenceBySubId,
     bankCoverageDate: cov.globalLatest,
   };
 }

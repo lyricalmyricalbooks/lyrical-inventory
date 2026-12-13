@@ -835,6 +835,7 @@ async function onChange(event) {
     const added = data.lines.length - before;
     period = 'all';
     if (!added) return `Every line in ${file.name} was already here.`;
+    deps.onBankUpdated?.();
     // Charges your connected bank already sent: set aside as copies, counted once.
     const fresh = new Set(lines.map(l => l.id));
     const copies = [...bankCopies(data.lines, { answers: data.answers, links: data.links }).keys()].filter(id => fresh.has(id)).length;
@@ -1476,7 +1477,7 @@ async function onClick(event) {
       const loginNote = wantLogin.length ? ` ${wantLogin.join(' and ')} ${wantLogin.length === 1 ? 'wants' : 'want'} you to log in again first: press Log in again next to ${wantLogin.length === 1 ? 'it' : 'each'} above.` : '';
       const added = data.lines.length - before;
       const ledger = await syncLedger().catch(() => null);
-      if (added > 0) { aiTried = false; setTimeout(() => askAiForLeftovers(), 0); }
+      if (added > 0) { aiTried = false; setTimeout(() => askAiForLeftovers(), 0); deps.onBankUpdated?.(); }
       const filedNote = ledger?.filed ? ` ${ledger.filed} business charge${ledger.filed === 1 ? '' : 's'} filed in your expense ledger.` : '';
       return `${added > 0 ? `${added} new charge${added === 1 ? '' : 's'} came in.` : 'No new charges.'}${filedNote}${unfinished ? ' There are more: press Get new charges again.' : ''}${loginNote}`;
     });

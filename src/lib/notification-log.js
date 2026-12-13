@@ -28,6 +28,7 @@ export function notificationSource(entry = {}) {
   if (id.startsWith('postage-sweep-')) return id.endsWith('canada-post') ? 'Canada Post' : id.endsWith('gmail') ? 'Gmail' : 'Postage import';
   if (id.startsWith('stripe-') || id.startsWith('author-paid-')) return 'Stripe';
   if (id.startsWith('todo:')) return 'To-do list';
+  if (id.startsWith('subscription-')) return 'Subscriptions';
   if (id === 'receipt-sweep') return 'Receipt finder';
   if (id === 'delivery-watch') return 'Parcel tracking';
   if (id === 'shippo-labels') return 'Shippo';

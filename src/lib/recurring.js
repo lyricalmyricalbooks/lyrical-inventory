@@ -44,6 +44,9 @@
 
 import { roundCents } from './money.js';
 
+/** Monitoring levels for each subscription: auto-adjust, alert-only, or manual. */
+export const RECURRING_MONITOR_MODES = ['auto', 'alert', 'manual'];
+
 /** Supported billing cadences, in the order the editor lists them. */
 export const RECURRING_FREQUENCIES = [
   { id: 'monthly', months: 1, label: 'Monthly', short: 'Monthly', per: '/mo' },
@@ -142,6 +145,7 @@ export function normalizeRecurring(sub) {
     startDate: s.startDate || '',
     endDate: s.endDate || '',
     frequency: FREQ_BY_ID.has(s.frequency) ? s.frequency : 'monthly',
+    monitorMode: RECURRING_MONITOR_MODES.includes(s.monitorMode) ? s.monitorMode : 'auto',
     paused: !!s.paused,
     vendor: String(s.vendor || '').trim(),
     notes: String(s.notes || '').trim(),
