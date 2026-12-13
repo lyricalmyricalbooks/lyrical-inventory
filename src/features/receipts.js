@@ -248,6 +248,162 @@ function receiptFinderDependencies() {
     // exchange rate, the offline queue and the Sheet sync. The charge's id is
     // kept on the row, so the bank screen can find it again (another device
     // that filed it first, or Move back taking it out).
+    fileBankSplitExpense: async ({
+      bankLine,
+      splitId,
+      desc,
+      cat,
+      currency,
+      amount,
+      date,
+      paidWith,
+      bookId,
+      trip,
+      receipt,
+      receiptStorage,
+    }) => {
+      const targetBook = String(bookId || '').trim();
+      const targetSplit = String(splitId || '').trim();
+      if (targetBook && states[targetBook]) {
+        const st = states[targetBook];
+        st.expenses = st.expenses || [];
+        const held = st.expenses.find(row =>
+          row && !row.deleted && !row.voided
+          && row.bankLine === bankLine
+          && String(row.bankSplitId || '') === targetSplit);
+        if (held) return held;
+        const amt = roundCents(Number(amount) || 0);
+        const cur = normalizeCurrencyCode(currency, getBookCurrencyCode(BOOKS[targetBook]));
+        const entry = {
+          id: Date.now() + Math.floor(Math.random() * 1000),
+          date: date || today(),
+          desc: String(desc || 'Bank expense'),
+          cat: String(cat || 'Other'),
+          amount: amt,
+          currency: cur,
+          paidWith: paidWith || '',
+          bankLine,
+          ...(targetSplit ? { bankSplitId: targetSplit } : {}),
+          ...(trip ? { trip: String(trip) } : {}),
+          ...(receipt ? { receipt, receiptStorage: receiptStorage || 'local' } : {}),
+          enteredBy: 'Bank Check',
+        };
+        if (cur === 'CAD') entry.baseAmount = amt;
+        st.expenses.push(entry);
+        await saveState(targetBook);
+        return entry;
+      }
+      TAX_CENTER.businessExpenses = TAX_CENTER.businessExpenses || [];
+      const list = TAX_CENTER.businessExpenses;
+      const held = list.find(row =>
+        row && !row.deleted && !row.voided
+        && row.bankLine === bankLine
+        && String(row.bankSplitId || '') === targetSplit);
+      if (held) return held;
+      const { entry } = await recordBusinessExpense(
+        { desc, cat, currency, amount, date, trip, receipt, receiptStorage },
+        { save: false },
+      );
+      entry.bankLine = bankLine;
+      if (paidWith) entry.paidWith = paidWith;
+      if (targetSplit) entry.bankSplitId = targetSplit;
+      if (trip) entry.trip = String(trip);
+      saveTaxCenter();
+      return entry;
+    },
+    removeBankSplitExpenses: async (bankLine) => {
+      let changedTax = false;
+      const biz = TAX_CENTER.businessExpenses || [];
+      for (let i = biz.length - 1; i >= 0; i--) {
+        if (biz[i]?.bankLine === bankLine) {
+          biz.splice(i, 1);
+          changedTax = true;
+        }
+      }
+      if (changedTax) saveTaxCenter();
+      for (const [bid, st] of Object.entries(states || {})) {
+        if (!st?.expenses?.length) continue;
+        let changedBook = false;
+        for (let i = st.expenses.length - 1; i >= 0; i--) {
+          if (st.expenses[i]?.bankLine === bankLine) {
+            st.expenses.splice(i, 1);
+            changedBook = true;
+          }
+        }
+        if (changedBook) await saveState(bid);
+      }
+    },
+    fileBankIncome: ({ bankLine, date, amount, desc, cat, account }) => {
+      TAX_CENTER.businessIncome = TAX_CENTER.businessIncome || [];
+      const held = TAX_CENTER.businessIncome.find(row => row && !row.voided && row.bankLine === bankLine);
+      if (held) return held;
+      const entry = {
+        id: Date.now() + Math.floor(Math.random() * 1000),
+        date: String(date || today()).slice(0, 10),
+        amount: roundCents(Math.abs(Number(amount) || 0)),
+        desc: String(desc || 'Other Business Income'),
+        cat: String(cat || 'Other Business Income'),
+        account: String(account || 'Bank account'),
+        currency: String(TAX_CENTER.settings?.baseCurrency || 'CAD').toUpperCase(),
+        bankLine,
+        source: 'bank',
+      };
+      TAX_CENTER.businessIncome.push(entry);
+      saveTaxCenter();
+      return entry;
+    },
+    removeBankIncome: (bankLine, id) => {
+      const list = TAX_CENTER.businessIncome || [];
+      let changed = false;
+      for (let i = list.length - 1; i >= 0; i--) {
+        const row = list[i];
+        if (!row) continue;
+        if ((bankLine && row.bankLine === bankLine) || (id && String(row.id) === String(id))) {
+          list.splice(i, 1);
+          changed = true;
+        }
+      }
+      if (changed) saveTaxCenter();
+    },
+    bankEnterpriseData: () => ({
+      books: BOOKS,
+      states,
+      baseCurrency: String(TAX_CENTER.settings?.baseCurrency || 'CAD').toUpperCase(),
+      businessIncome: TAX_CENTER.businessIncome || [],
+      taxCategories: TAX_CATEGORIES,
+    }),
+    attachBankReceiptFile: async ({ expenseId, bookId, bankLine }, file) => {
+      if (!file) return null;
+      let target = null;
+      let targetBook = '';
+      if (bookId && states[bookId]?.expenses) {
+        targetBook = bookId;
+        target = states[bookId].expenses.find(e => e && ((expenseId && String(e.id) === String(expenseId)) || (bankLine && e.bankLine === bankLine)));
+      }
+      if (!target) {
+        for (const [bid, st] of Object.entries(states || {})) {
+          const hit = (st?.expenses || []).find(e => e && !e.deleted && !e.voided && ((expenseId && String(e.id) === String(expenseId)) || (bankLine && e.bankLine === bankLine)));
+          if (hit) { target = hit; targetBook = bid; break; }
+        }
+      }
+      if (!target) {
+        target = (TAX_CENTER.businessExpenses || []).find(e => e && !e.deleted && !e.voided && ((expenseId && String(e.id) === String(expenseId)) || (bankLine && e.bankLine === bankLine)));
+      }
+      if (!target) return null;
+      const ref = await saveReceiptToLocalFile(file, 'bank-receipts', {
+        date: target.date || today(),
+        vendor: target.desc || 'Bank receipt',
+      });
+      if (!ref) return null;
+      const existing = receiptRefsOf(target);
+      if (!existing.includes(ref)) {
+        writeReceiptRefs(target, [...existing, ref]);
+        target.receiptStorage = 'local';
+      }
+      if (targetBook) await saveState(targetBook);
+      else saveTaxCenter();
+      return ref;
+    },
     fileBankExpense: async ({ bankLine, desc, cat, currency, amount, date, paidWith }) => {
       const list = TAX_CENTER.businessExpenses || [];
       const held = list.find(row => row && row.bankLine === bankLine);

@@ -1,55 +1,178 @@
-// Bank check: every bank or card charge gets an answer, the way bookkeeping
-// apps sort a bank feed. Charges sit in "To review" until they match a filed
-// receipt, are marked as a business cost, a transfer between the publisher's
-// own accounts, or personal. Transfers, remembered e-transfer recipients and
-// the publisher's bank rules file themselves (lib/bank-sort.js). Lines come
-// from a statement file or from banks connected through Plaid with the
-// publisher's own keys in the Sheet script.
-//
-// What is kept (settings/bankCheck with its lines in settings/bankCheckLines1…, see lib/bank-store.js, plus a copy on this device for offline):
-// the lines, receipt links, answers, remembered recipients, bank rules and
-// each bank's sync cursor. No bank login or access token is ever in the app.
+// Bank check: QuickBooks-grade enterprise transaction feed, money-in/deposits
+// matching, statement-cycle reconciliation with period lock, multi-condition
+// priority rules, multi-category/book splits, manual Find Match, and audit trail.
+// 100% client-side — uses Firebase chunked storage (lib/bank-store.js) and
+// localStorage offline cache with zero Google Sheet script changes.
 
 import { prettyShop, sameShopText } from '../lib/bank-names.js';
 import { escapeHtml as esc } from '../lib/html.js';
 import { parseStatement, mergeLines, bankSourceName, shopWords, accountLabel, BANK_LOCAL_KEY } from '../lib/bank-match.js';
-import { forgetGone, bankCopies, bankRowDoubles, appCostSource } from '../lib/bank-ledger.js';
+import { forgetGone, bankCopies, bankRowDoubles, appCostSource, artistPayoutsForBank, manualMatchCandidates } from '../lib/bank-ledger.js';
 import { loadBankCloud, saveBankCloud } from '../lib/bank-store.js';
-import { sortCharges, chargesToFile, findBankRule, addBankRule, changeBankRule, cleanBankRules, answerOf, recipientLabel, etransferRecipient, mergeBankData, groupReview, receiptsForFiled, HAND_ANSWERS } from '../lib/bank-sort.js';
+import {
+  sortCharges,
+  chargesToFile,
+  findBankRule,
+  addBankRule,
+  changeBankRule,
+  cleanBankRules,
+  answerOf,
+  recipientLabel,
+  etransferRecipient,
+  mergeBankData,
+  groupReview,
+  receiptsForFiled,
+  transferPairMap,
+  splitChargeEntries,
+  HAND_ANSWERS,
+} from '../lib/bank-sort.js';
+import {
+  previewBankRule,
+  addAdvancedBankRule,
+  moveBankRule,
+  setBankRuleEnabled,
+  orderedBankRules,
+} from '../lib/bank-rules.js';
+import {
+  buildDepositMatchPool,
+  sortDeposits,
+  depositsToFileIncome,
+  isMoneyInLine,
+  DEPOSIT_ANSWERS,
+} from '../lib/bank-deposits.js';
+import {
+  reconciledLineMap,
+  latestLockedReconciliation,
+  summarizeAccounts,
+  reconcilableLines,
+  autoSelectStatementLines,
+  computeReconciliation,
+  diagnoseReconDifference,
+  lockReconciliation,
+  reopenReconciliation,
+  appendAuditEntry,
+  accountKindOf,
+} from '../lib/bank-reconcile.js';
+import {
+  buildRegisterCsv,
+  buildReconciliationCsv,
+  buildReconciliationPrintHtml,
+} from '../lib/bank-export.js';
+import {
+  renderAccountCards,
+  renderEnterpriseToolbar,
+  renderBulkBar,
+  renderDepositsView,
+  renderRegisterView,
+  renderReconcileView,
+  renderEnterpriseRulesView,
+  renderInspectorDrawer,
+  renderAuditDrawer,
+} from '../lib/bank-enterprise-view.js';
+import { downloadBlob } from '../lib/download.js';
+import { toCents, fromCents } from '../lib/cents.js';
 import { plaidCall, syncBank, openPlaidLink } from '../lib/bank-link-client.js';
 import { banksNeedingYou, bankNeedText, bankWantsLogin, bankHealthAlert } from '../lib/bank-health.js';
 import { dismissAppAlert, pushAppAlert } from '../lib/app-alert.js';
 import { repeatSeries, subscriptionFromSeries, cadenceWord, periodName } from '../lib/bank-recurring.js';
 import { spotlight, findByData, trailHtml } from './money-links.js';
 import { shopHistory, guessCharge, planReview, shopKey, bankAiPrompt, bankAiSchema, readBankAi, aiExamples, AI_BATCH, ASK_ABOVE_DEFAULT, RECEIPT_WAIT_DAYS } from '../lib/bank-brain.js';
-import { comboMatches, partMatches, refundPairs, accountsHeld, monthsHeld, monthCheck } from '../lib/bank-combine.js';
+import { comboMatches, partMatches, refundPairs, accountsHeld, monthsHeld, monthCheck, accountOf } from '../lib/bank-combine.js';
 import '../styles/bank-check.css';
 
 const LOCAL_KEY = BANK_LOCAL_KEY;
 const APP_NAMES = { shippo: 'Shippo label', chitchats: 'Chit Chats label', canadapost: 'Canada Post label' };
 const MAX_LINES = 3000;
 const PERIODS = [['30', '30 days'], ['90', '3 months'], ['year', 'This year'], ['all', 'Everything']];
+const PILES = [
+  ['review', 'To review'],
+  ['done', 'Done'],
+  ['aside', 'Set aside'],
+  ['deposits', 'Money in'],
+  ['register', 'Register'],
+  ['reconcile', 'Reconcile'],
+  ['rules', 'Rules'],
+];
 
 let deps = null, host = null;
-let data = { lines: [], links: {}, linkTimes: {}, answers: {}, who: {}, rules: [], cursors: {}, gone: {}, ai: {}, combos: {}, parts: {}, refunds: {}, recon: {}, prefs: {} };
-let pile = 'review';         // 'review' | 'done' | 'aside'
+let data = {
+  lines: [], links: {}, linkTimes: {}, answers: {}, who: {}, rules: [], cursors: {},
+  gone: {}, ai: {}, combos: {}, parts: {}, refunds: {}, recon: {}, prefs: {},
+  splits: {}, memos: {}, depositAnswers: {}, depositLinks: {}, depositCats: {},
+  reconciliations: {}, accountMeta: {}, auditLog: [],
+};
+
+let pile = 'review'; // 'review' | 'done' | 'aside' | 'deposits' | 'register' | 'reconcile' | 'rules'
 let rulesOpen = false;
-let splitOpen = '';         // the charge whose "business part" form is open
-let offer = null;            // {match, as}: "Always file <shop> as personal?" after an answer
-let madeSub = '';            // a subscription just set up from bank charges: "See it in the Tax Centre"
-const cannotKeep = new Set();   // charges answered "monthly bill" whose subscription has no period for them
+let splitOpen = '';
+let offer = null;
+let madeSub = '';
+const cannotKeep = new Set();
 let loadedFor = '';
-let plaid = null;            // {configured, env, items} from the script, or null when unknown
+let plaid = null;
 let period = '90';
 let busy = '';
 let message = '';
-let aiBusy = false;          // asking the AI about charges nothing else can guess
-let aiTried = false;         // asked once this visit (again only by the button)
+let aiBusy = false;
+let aiTried = false;
 let aiNote = '';
-const pendingCat = new Map(); // a category picked on a charge before its answer
-let catFor = '';             // the charge whose category strip is open (after Business, when nothing was guessed)
+const pendingCat = new Map();
+let catFor = '';
 let monthOpen = false;
-let month = null;            // the month check's form: {account, month, start, end, card, result}
+let month = null;
+
+// Enterprise workspace state
+let selectedAccount = '';
+let openingEditFor = '';
+let filters = { search: '', dir: 'all', status: 'all', minAmt: '', maxAmt: '' };
+let sortState = { col: 'date', dir: 'desc' };
+let selectedIds = new Set();
+let showAudit = false;
+
+// Inspector Drawer state
+let inspectLineId = '';
+let inspectTab = 'details'; // 'details' | 'split' | 'match'
+let splitDraft = [];
+let matchQuery = '';
+let selectedMatchIds = new Set();
+
+// Enterprise Rule Builder draft
+let ruleDraft = {
+  id: '',
+  name: '',
+  direction: 'out',
+  logic: 'all',
+  conditions: [{ field: 'description', op: 'contains', value: '' }],
+  as: 'business',
+  cat: '',
+  bookId: '',
+  payee: '',
+  memo: '',
+  auto: true,
+  splitTemplate: [],
+};
+let rulePreview = null;
+
+// Active Statement Reconciliation state
+let reconDraft = null;
+let reconFilters = { mode: 'all', search: '' };
+
+function freshRuleDraft() {
+  return {
+    id: '',
+    name: '',
+    direction: 'out',
+    logic: 'all',
+    conditions: [{ field: 'description', op: 'contains', value: '' }],
+    as: 'business',
+    cat: '',
+    bookId: '',
+    payee: '',
+    memo: '',
+    auto: true,
+    splitTemplate: [],
+  };
+}
 
 const money = (amount, currency) => {
   try { return new Intl.NumberFormat('en-CA', { style: 'currency', currency: currency || 'CAD' }).format(amount); } catch { return `${currency || ''} ${Number(amount).toFixed(2)}`; }
@@ -83,7 +206,50 @@ function clean(saved) {
     refunds: obj(saved?.refunds),
     recon: obj(saved?.recon),
     prefs: obj(saved?.prefs),
+    splits: obj(saved?.splits),
+    memos: obj(saved?.memos),
+    depositAnswers: obj(saved?.depositAnswers),
+    depositLinks: obj(saved?.depositLinks),
+    depositCats: obj(saved?.depositCats),
+    reconciliations: obj(saved?.reconciliations),
+    accountMeta: obj(saved?.accountMeta),
+    auditLog: Array.isArray(saved?.auditLog) ? saved.auditLog.slice(0, 500) : [],
   };
+}
+
+function audit(action, summary, extra = {}) {
+  data.auditLog = appendAuditEntry(data.auditLog, { action, summary, ...extra });
+}
+
+function enterpriseContext() {
+  try {
+    return deps?.bankEnterpriseData?.() || { books: {}, states: {}, baseCurrency: 'CAD', businessIncome: [], taxCategories: [] };
+  } catch {
+    return { books: {}, states: {}, baseCurrency: 'CAD', businessIncome: [], taxCategories: [] };
+  }
+}
+
+function baseCurrency() {
+  return enterpriseContext().baseCurrency || 'CAD';
+}
+
+function memoTextOf(lineId) {
+  const m = data.memos?.[lineId];
+  return typeof m === 'string' ? m : (m?.value || '');
+}
+
+function setMemoValue(lineId, text) {
+  const trimmed = String(text || '').trim();
+  data.memos[lineId] = { value: trimmed, at: Date.now() };
+}
+
+function checkPeriodLock(id) {
+  const locked = reconciledLineMap(data.reconciliations).get(String(id));
+  if (!locked) return null;
+  message = `Locked by reconciliation (${locked.account} · ${shortDay(locked.statementDate)}). Reopen that period in Reconcile before making changes.`;
+  offer = null;
+  render();
+  return locked;
 }
 
 async function load() {
@@ -93,8 +259,6 @@ async function load() {
   data = clean(readLocal(uid));
   try {
     const saved = typeof window._fbLoadSettings === 'function' ? await loadBankCloud(key => window._fbLoadSettings(key)) : null;
-    // Put the saved copy and this device's together, so a choice made here
-    // offline survives another device's later save (and the other way round).
     if (saved && uidOf() === uid) { data = clean(mergeBankData(clean(saved), data)); writeLocal(uid); }
   } catch { /* offline: the device copy is used */ }
 }
@@ -119,26 +283,21 @@ async function loadPlaid() {
   const endpoint = deps.service?.();
   if (!endpoint) { plaid = null; return; }
   try { plaid = await plaidCall({ endpoint, idToken: await idToken(), op: 'status' }); } catch { plaid = null; return; }
-  // The app-wide card says the same as this page, so fixing a bank here
-  // clears it, and a bank found wanting here is said everywhere.
   if (plaid?.configured) {
     const card = bankHealthAlert(banksNeedingYou(plaid.items));
     if (card) pushAppAlert(card); else dismissAppAlert('bank-health');
   }
 }
 
-/** Marks a bank as wanting its login again, from a failed "Get new charges". */
 function markNeedsLogin(itemId) {
   if (!plaid?.items) return;
   plaid = { ...plaid, items: plaid.items.map(item => (item.itemId === itemId ? { ...item, needsLogin: true } : item)) };
 }
 
-/** "2 bank charges were in your expense ledger twice …" */
 function healedText(n) {
   return `${n} bank charge${n === 1 ? ' was' : 's were'} in your expense ledger twice. The extra ${n === 1 ? 'copy is' : 'copies are'} taken out, so each cost is counted once.`;
 }
 
-/** "2 shipping-label charges were also in your ledger as bank rows …" */
 function labelsText(n) {
   return `${n} card charge${n === 1 ? '' : 's'} for shipping labels ${n === 1 ? 'is' : 'are'} now matched to the label${n === 1 ? '' : 's'} the app already recorded, so the postage is counted once (the card's foreign-transaction fee explains the few cents' difference).`;
 }
@@ -150,19 +309,8 @@ async function mountBankCheck(element, dependencies) {
     host = element;
     host.addEventListener('click', onClick);
     host.addEventListener('change', onChange);
-    // Balances typed in the month check survive a redraw (an AI answer arriving).
-    host.addEventListener('input', event => {
-      const el = event.target;
-      if (!month || !el?.matches) return;
-      if (el.matches('[data-bank-month-start]')) month.start = el.value;
-      else if (el.matches('[data-bank-month-end]')) month.end = el.value;
-    });
-    host.addEventListener('keydown', event => {
-      const input = event.target.closest?.('[data-bank-split-amount]');
-      if (event.key !== 'Enter' || !input) return;
-      event.preventDefault();
-      if (saveSplit(input.dataset.bankSplitAmount)) commit();
-    });
+    host.addEventListener('input', onInput);
+    host.addEventListener('keydown', onKeydown);
   }
   await load();
   render();
@@ -182,15 +330,9 @@ async function mountBankCheck(element, dependencies) {
 const ANSWER_WORD = { business: 'Business', personal: 'Personal', transfer: 'Transfer', cash: 'Business cash', split: 'Part business', subscription: 'Monthly bill', none: 'Not needed', refunded: 'Refunded' };
 const LEVEL_WORD = { sure: 'Sure', likely: 'Likely', guess: 'A guess' };
 const LEVEL_TONE = { sure: 'emerald', likely: 'gold', guess: 'amber' };
-const PILES = [['review', 'To review'], ['done', 'Done'], ['aside', 'Set aside']];
 
-/** The publisher's expense categories, when the Tax Centre gave them. */
-const categories = () => (Array.isArray(deps?.categories) ? deps.categories : []);
+const categories = () => (Array.isArray(deps?.categories) ? deps.categories : (enterpriseContext().taxCategories || []));
 
-/**
- * What the app knows about each shop, built once per sort: how the publisher
- * answered it before (and how its ledger rows are filed now), for guesses.
- */
 let brainCache = null;
 function buildBrain() {
   const copies = bankCopies(data.lines, { answers: data.answers, links: data.links });
@@ -199,7 +341,6 @@ function buildBrain() {
 }
 const brain = () => brainCache || buildBrain();
 
-/** The best guess for one charge: your rule, your past answers, then hints (bank-brain.js). */
 function guessFor(line, rule = null) {
   const allowed = categories().length ? categories() : null;
   const safe = fn => l => { try { return fn(l) || ''; } catch { return ''; } };
@@ -209,47 +350,308 @@ function guessFor(line, rule = null) {
     allowed,
     sortingRule: safe(l => deps.ruleCategory?.(l.description, l.bankText)),
     habit: safe(l => deps.habitCategory?.(l.description)),
-    // The app's word list: only a real category, never its "Other" fallback.
     words: safe(l => { const cat = deps.inferCategory?.(l.description, l.bankText); return cat && cat !== 'Other' ? cat : ''; }),
     ai: data.ai[line.id],
   });
 }
 
-/** The category a business charge would file under: the best guess for the shop. */
 function categoryFor(line) {
   const g = line ? guessFor(line) : null;
   if (g?.as === 'business' && g.category) return g.category;
   try { return deps.ruleCategory?.(line.description, line.bankText) || deps.habitCategory?.(line.description) || ''; } catch { return ''; }
 }
 
-/** The amount above which a charge is always asked about, however sure the guess. */
 function askAbove() {
   const n = Number(data.prefs?.main?.askAbove);
   return Number.isFinite(n) && n >= 0 ? n : ASK_ABOVE_DEFAULT;
 }
 
-/** The Tax Centre's subscriptions, so a bank charge can be kept as one's proof. */
 function subscriptions() {
   try { return deps.subscriptions?.() || []; } catch { return []; }
 }
 
-/** Every cost the bank can match: the Tax Centre's, and each book's own Expenses page. */
 function ledgerCosts() {
   let books = [];
   try { books = deps.bookCosts?.() || []; } catch { books = []; }
-  return [...deps.expenses(), ...books];
+  return [...(deps?.expenses?.() || []), ...books];
 }
 
 function sortInput() {
-  buildBrain();   // fresh for this sort: answers and the ledger may have changed
-  return { lines: data.lines, expenses: ledgerCosts(), links: data.links, answers: data.answers, who: data.who, rules: data.rules, subscriptions: subscriptions(), category: categoryFor, guess: guessFor, combos: data.combos, parts: data.parts, refunds: data.refunds };
+  buildBrain();
+  return {
+    lines: data.lines,
+    expenses: ledgerCosts(),
+    links: data.links,
+    answers: data.answers,
+    who: data.who,
+    rules: data.rules,
+    subscriptions: subscriptions(),
+    splits: data.splits,
+    category: categoryFor,
+    guess: guessFor,
+    combos: data.combos,
+    parts: data.parts,
+    refunds: data.refunds,
+  };
 }
 
 function sorted() {
   return sortCharges({ ...sortInput(), ...range() });
 }
 
-/** Totals by currency, "$42.58" or "$42.58 + US$10.00". */
+function linesInPeriod() {
+  const { from, to } = range();
+  return (data.lines || []).filter(l => l && (!from || l.date >= from) && (!to || l.date <= to));
+}
+
+function computeDeposits() {
+  const ent = enterpriseContext();
+  const pairs = transferPairMap(data.lines);
+  const copies = new Set(bankCopies(data.lines, { answers: data.answers, links: data.links }).keys());
+  const claimable = new Set(sorted().done.filter(x => x.as === 'business' || x.as === 'receipt').map(x => x.line.id));
+  const refunds = new Map();
+  for (const r of refundPairs(data.lines, claimable, data.refunds)) {
+    if (r?.refund?.id && r?.charge?.id) refunds.set(r.refund.id, r.charge.id);
+  }
+  const pool = buildDepositMatchPool({
+    books: ent.books,
+    states: ent.states,
+    expenses: deps?.expenses?.() || [],
+    bookCosts: deps?.bookCosts?.() || [],
+  });
+  const incomeFiledIds = new Set((ent.businessIncome || []).filter(r => r && !r.voided && r.bankLine).map(r => r.bankLine));
+  return sortDeposits(linesInPeriod(), {
+    depositAnswers: data.depositAnswers,
+    depositLinks: data.depositLinks,
+    incomeFiledIds,
+    copyIds: copies,
+    transferInMap: pairs.inToOut,
+    refundMap: refunds,
+    rules: data.rules,
+    pool,
+  });
+}
+
+function lineMatchesFilters(line, meta = {}) {
+  if (!line) return false;
+  if (selectedAccount && accountOf(line).name !== selectedAccount) return false;
+  const dir = isMoneyInLine(line) ? 'in' : 'out';
+  if (filters.dir && filters.dir !== 'all' && filters.dir !== dir) return false;
+
+  const absAmt = Math.abs(Number(line.amount) || 0);
+  if (filters.minAmt !== '' && Number.isFinite(Number(filters.minAmt)) && absAmt < Number(filters.minAmt)) return false;
+  if (filters.maxAmt !== '' && Number.isFinite(Number(filters.maxAmt)) && absAmt > Number(filters.maxAmt)) return false;
+
+  const q = String(filters.search || '').trim().toLowerCase();
+  if (q) {
+    const hay = [
+      prettyShop(line.description),
+      line.description,
+      line.bankText,
+      accountOf(line).name,
+      memoTextOf(line.id),
+      meta.category,
+      meta.bookTitle,
+      absAmt.toFixed(2),
+    ].filter(Boolean).join(' ').toLowerCase();
+    if (!hay.includes(q)) return false;
+  }
+
+  const st = filters.status || 'all';
+  if (st !== 'all') {
+    const isRec = meta.reconMap?.has(String(line.id));
+    if (st === 'reconciled' && !isRec) return false;
+    if (st === 'unreconciled' && isRec) return false;
+    if (st === 'unreviewed' && !meta.unreviewed) return false;
+    if (st === 'matched' && meta.unreviewed) return false;
+    if (st === 'missing-receipt' && !meta.missingReceipt) return false;
+  }
+
+  return true;
+}
+
+function sortComparator(a, b) {
+  const la = a.line || a;
+  const lb = b.line || b;
+  const mul = sortState.dir === 'asc' ? 1 : -1;
+  if (sortState.col === 'amount') {
+    return (Math.abs(Number(la.amount) || 0) - Math.abs(Number(lb.amount) || 0)) * mul;
+  }
+  if (sortState.col === 'payee') {
+    const pa = (a.payee || prettyShop(la.description) || la.description || '').toLowerCase();
+    const pb = (b.payee || prettyShop(lb.description) || lb.description || '').toLowerCase();
+    return pa.localeCompare(pb) * mul;
+  }
+  const dc = String(la.date || '').localeCompare(String(lb.date || ''));
+  return (dc !== 0 ? dc : String(la.id || '').localeCompare(String(lb.id || ''))) * mul;
+}
+
+function filterChargesResult(result, reconMap) {
+  const filterList = (list, unreviewed, isDone = false) => list
+    .filter(item => {
+      const hasExpenseReceipt = Boolean(item.expense && (item.expense.receipt || (Array.isArray(item.expense.receipts) && item.expense.receipts.length) || appCostSource(item.expense)));
+      const missingReceipt = isDone && item.as === 'business' && !hasExpenseReceipt;
+      return lineMatchesFilters(item.line, {
+        reconMap,
+        unreviewed,
+        missingReceipt,
+        category: item.category || item.expense?.cat || '',
+      });
+    })
+    .slice()
+    .sort(sortComparator);
+
+  return {
+    ...result,
+    review: filterList(result.review, true, false),
+    confirm: filterList(result.confirm, true, false),
+    done: filterList(result.done, false, true),
+    aside: filterList(result.aside, false, false),
+  };
+}
+
+function filterDepositsResult(depResult, reconMap) {
+  const filterDepList = (list, unreviewed) => list
+    .filter(row => lineMatchesFilters(row.line, { reconMap, unreviewed, category: row.ans || '' }))
+    .slice()
+    .sort(sortComparator);
+
+  const ready = filterDepList(depResult.ready, true);
+  const review = filterDepList(depResult.review, true);
+  const matched = filterDepList(depResult.matched, false);
+  const filedIncome = filterDepList(depResult.filedIncome, false);
+  const transferIn = filterDepList(depResult.transferIn, false);
+  const ownerContrib = filterDepList(depResult.ownerContrib, false);
+  const skipped = filterDepList(depResult.skipped, false);
+  return {
+    ready, review, matched, filedIncome, transferIn, ownerContrib, skipped,
+    all: [...ready, ...review, ...matched, ...filedIncome, ...transferIn, ...ownerContrib, ...skipped].sort(sortComparator),
+  };
+}
+
+function buildRegisterRows(outResult, depResult, reconMap) {
+  const ent = enterpriseContext();
+  const books = ent.books || {};
+  const copies = bankCopies(data.lines, { answers: data.answers, links: data.links });
+  const byId = new Map();
+
+  const addOut = (item, status, unreviewed) => {
+    const l = item.line;
+    const bookId = item.splitRows?.[0]?.bookId || item.expense?.bookId || data.answers?.[l.id]?.bookId || '';
+    const bookTitle = bookId && books[bookId]?.title ? books[bookId].title : '';
+    const exp = item.expense;
+    const hasRec = Boolean(exp && (exp.receipt || (Array.isArray(exp.receipts) && exp.receipts.length) || appCostSource(exp) || item.as === 'receipt'));
+    byId.set(l.id, {
+      line: l,
+      direction: 'out',
+      account: accountOf(l).name,
+      payee: prettyShop(l.description) || l.description || 'Charge',
+      rawBankText: l.bankText || l.description || '',
+      memo: memoTextOf(l.id),
+      status,
+      category: item.category || item.suggest?.category || exp?.cat || '',
+      bookTitle,
+      receiptStatus: hasRec ? (appCostSource(exp) ? 'App label' : 'Matched') : '',
+      reconciled: reconMap.has(String(l.id)),
+      unreviewed,
+      missingReceipt: !unreviewed && item.as === 'business' && !hasRec,
+    });
+  };
+
+  for (const item of outResult.review) addOut(item, 'To review', true);
+  for (const item of outResult.confirm) addOut(item, 'Confirm match', true);
+  for (const item of outResult.done) addOut(item, item.as === 'receipt' ? 'Receipt match' : item.as === 'subscription' ? 'Subscription' : 'Filed business', false);
+  for (const item of outResult.aside) addOut(item, ANSWER_WORD[item.as] || item.as || 'Set aside', false);
+
+  for (const row of depResult.all) {
+    const l = row.line;
+    if (copies.has(l.id) || l.isCopy) continue;
+    const unreviewed = !row.ans && !row.linked && !row.transferOutId && !row.refundChargeId;
+    const status = row.isFiledIncome
+      ? 'Other income'
+      : row.ans === 'payout' ? 'Sales payout'
+        : row.ans === 'consignment' ? 'Consignment'
+          : row.ans === 'debt_repayment' ? 'Author debt'
+            : row.ans === 'owner_contrib' ? 'Owner funds'
+              : row.ans === 'transfer_in' || row.transferOutId ? 'Transfer in'
+                : row.ans === 'skip' ? 'Ignored'
+                  : (row.bestMatch ? 'Suggested match' : 'Deposit to review');
+    byId.set(l.id, {
+      line: l,
+      direction: 'in',
+      account: row.account || accountOf(l).name,
+      payee: row.payee || prettyShop(l.description) || l.description || 'Deposit',
+      rawBankText: l.bankText || l.description || '',
+      memo: memoTextOf(l.id),
+      status,
+      category: row.linked?.label || row.bestMatch?.label || '',
+      bookTitle: row.linked?.bookId && books[row.linked.bookId]?.title ? books[row.linked.bookId].title : '',
+      receiptStatus: row.linked || row.isFiledIncome ? 'Matched' : '',
+      reconciled: reconMap.has(String(l.id)),
+      unreviewed,
+      missingReceipt: false,
+    });
+  }
+
+  return [...byId.values()]
+    .filter(r => lineMatchesFilters(r.line, {
+      reconMap,
+      unreviewed: r.unreviewed,
+      missingReceipt: r.missingReceipt,
+      category: r.category,
+      bookTitle: r.bookTitle,
+    }))
+    .sort(sortComparator);
+}
+
+function visibleRowIdsForCurrentTab(filteredOut, filteredDep, registerRows) {
+  if (pile === 'review') return [...filteredOut.review, ...filteredOut.confirm].map(x => x.line.id);
+  if (pile === 'done') return filteredOut.done.map(x => x.line.id);
+  if (pile === 'aside') return filteredOut.aside.map(x => x.line.id);
+  if (pile === 'deposits') return filteredDep.all.map(x => x.line.id);
+  if (pile === 'register') return registerRows.map(x => x.line.id);
+  return [];
+}
+
+function ensureReconDraft(accountSummaries) {
+  const defaultAccount = (selectedAccount && accountSummaries.some(a => a.account === selectedAccount))
+    ? selectedAccount
+    : (reconDraft?.account && accountSummaries.some(a => a.account === reconDraft.account))
+      ? reconDraft.account
+      : (accountSummaries[0]?.account || '');
+
+  if (!reconDraft || (selectedAccount && selectedAccount !== reconDraft.account && reconDraft._autoSwitched !== selectedAccount)) {
+    const acc = defaultAccount;
+    const openRec = Object.values(data.reconciliations || {}).find(r => r && r.status === 'open' && r.account === acc);
+    const lastLocked = latestLockedReconciliation(data.reconciliations, acc);
+    const accLines = (data.lines || []).filter(l => l && !l.isCopy && accountOf(l).name === acc);
+    const latestDate = accLines.reduce((m, l) => (String(l.date || '') > m ? String(l.date).slice(0, 10) : m), '') || new Date().toISOString().slice(0, 10);
+
+    if (openRec) {
+      reconDraft = {
+        ...openRec,
+        clearedIds: Array.isArray(openRec.clearedIds) ? openRec.clearedIds.slice() : [],
+        _autoSwitched: selectedAccount || '',
+      };
+    } else {
+      const opening = lastLocked
+        ? Number(lastLocked.endingBalance || 0)
+        : Number(data.accountMeta?.[acc]?.openingBalance || 0);
+      reconDraft = {
+        id: '',
+        account: acc,
+        accountKind: accountKindOf(acc, data.accountMeta),
+        statementDate: latestDate,
+        openingBalance: opening,
+        endingBalance: opening,
+        clearedIds: [],
+        _autoSwitched: selectedAccount || '',
+      };
+    }
+  }
+  return reconDraft;
+}
+
 function totalOf(lines) {
   const sums = {};
   for (const line of lines) sums[line.currency || 'CAD'] = (sums[line.currency || 'CAD'] || 0) + Math.round(line.amount * 100);
@@ -258,33 +660,165 @@ function totalOf(lines) {
 
 function render() {
   if (!host) return;
+  const activeEl = document.activeElement;
+  const restoreAttr = activeEl?.dataset?.bankSearch !== undefined ? '[data-bank-search]'
+    : activeEl?.dataset?.bankReconSearch !== undefined ? '[data-bank-recon-search]'
+      : activeEl?.dataset?.bankMatchQuery !== undefined ? '[data-bank-match-query]'
+        : '';
+  const selStart = restoreAttr ? activeEl.selectionStart : null;
+
   const banks = plaid?.items || [];
   if (!data.lines.length) {
     host.innerHTML = `<div class="bank-check">
       <div class="bank-empty">
-        <p class="bank-hello-title">Sort your bank charges</p>
-        <p class="finder-note">Bring in your bank or card charges and give each one an answer. Business costs go into your expense ledger, and transfers, receipts you already filed and your rules sort themselves.</p>
+        <p class="bank-hello-title">Sort your bank charges &amp; deposits</p>
+        <p class="finder-note">Bring in your bank or card charges and deposits. Business costs and other income go into your ledger, transfers and receipts match themselves, and you can reconcile statements to $0.00.</p>
       </div>
       ${renderMessage()}
       ${renderSources(banks)}
     </div>`;
     return;
   }
-  const result = sorted();
-  const counts = { review: result.review.length + result.confirm.length, done: result.done.length, aside: result.aside.length };
-  const total = counts.review + counts.done + counts.aside;
-  const sortedCount = counts.done + counts.aside;
-  // A bank that wants its login again opens its section, so the fix is on
-  // screen when the app-wide card brings the publisher here.
+
+  const outRaw = sorted();
+  const depRaw = computeDeposits();
+  const reconMap = reconciledLineMap(data.reconciliations);
+  const copiesSet = new Set(bankCopies(data.lines, { answers: data.answers, links: data.links }).keys());
+
+  const unreviewedOutIds = new Set([...outRaw.review, ...outRaw.confirm].map(x => x.line.id));
+  const unreviewedInIds = new Set([...depRaw.ready, ...depRaw.review].map(x => x.line.id));
+  const accounts = summarizeAccounts(data.lines, data.reconciliations, data.accountMeta, {
+    unreviewedOutIds,
+    unreviewedInIds,
+    copyIds: copiesSet,
+  });
+
+  const filteredOut = filterChargesResult(outRaw, reconMap);
+  const filteredDep = filterDepositsResult(depRaw, reconMap);
+  const registerRows = buildRegisterRows(outRaw, depRaw, reconMap);
+
+  const counts = {
+    review: filteredOut.review.length + filteredOut.confirm.length,
+    done: filteredOut.done.length,
+    aside: filteredOut.aside.length,
+    deposits: filteredDep.ready.length + filteredDep.review.length,
+    register: registerRows.length,
+    reconcile: Object.values(data.reconciliations || {}).filter(r => r && r.status === 'locked').length,
+    rules: orderedBankRules(data.rules).length,
+  };
+
+  const totalOut = outRaw.review.length + outRaw.confirm.length + outRaw.done.length + outRaw.aside.length;
+  const sortedOutCount = outRaw.done.length + outRaw.aside.length;
   const wanting = plaid?.configured ? banksNeedingYou(banks) : [];
-  const pct = total ? Math.round((sortedCount / total) * 100) : 100;
+  const pct = totalOut ? Math.round((sortedOutCount / totalOut) * 100) : 100;
+  const cur = baseCurrency();
+
+  const activeSelTotalCents = [...selectedIds].reduce((s, id) => {
+    const l = lineById(id);
+    return s + (l ? Math.abs(toCents(l.amount)) : 0);
+  }, 0);
+
+  let workspaceHtml = '';
+  if (pile === 'review') workspaceHtml = renderReview(filteredOut);
+  else if (pile === 'done') workspaceHtml = renderDone(filteredOut);
+  else if (pile === 'aside') workspaceHtml = renderAside(filteredOut);
+  else if (pile === 'deposits') {
+    workspaceHtml = renderDepositsView({
+      deposits: filteredDep,
+      currency: cur,
+      memos: data.memos,
+      depositCats: data.depositCats,
+      reconciledMap: reconMap,
+      selectedIds,
+    });
+  } else if (pile === 'register') {
+    workspaceHtml = renderRegisterView({
+      rows: registerRows,
+      sort: sortState,
+      selectedIds,
+      currency: cur,
+    });
+  } else if (pile === 'reconcile') {
+    const active = ensureReconDraft(accounts);
+    const rRows = reconcilableLines(data.lines, active.account, active.statementDate, data.reconciliations, {
+      activeReconId: active.id,
+      copyIds: copiesSet,
+    });
+    const rSummary = computeReconciliation({
+      rows: rRows,
+      clearedIds: active.clearedIds || [],
+      openingBalance: active.openingBalance,
+      endingBalance: active.endingBalance,
+      accountKind: active.accountKind || accountKindOf(active.account, data.accountMeta),
+    });
+    const diags = diagnoseReconDifference(rSummary.differenceCents, rRows, active.clearedIds || []);
+    const history = Object.values(data.reconciliations || {})
+      .filter(r => r && r.account)
+      .sort((a, b) => String(b.statementDate || '').localeCompare(String(a.statementDate || '')));
+    workspaceHtml = renderReconcileView({
+      accounts,
+      activeRecon: active,
+      reconRows: rRows,
+      reconSummary: rSummary,
+      diagnostics: diags,
+      history,
+      reconFilters,
+      currency: cur,
+    });
+  } else if (pile === 'rules') {
+    const ent = enterpriseContext();
+    workspaceHtml = renderEnterpriseRulesView({
+      rules: data.rules,
+      draft: ruleDraft,
+      preview: rulePreview,
+      categories: categories(),
+      books: ent.books,
+      currency: cur,
+    });
+  }
+
+  const inspectLine = inspectLineId ? lineById(inspectLineId) : null;
+  let drawerHtml = '';
+  if (inspectLine) {
+    const ent = enterpriseContext();
+    const lockRecon = reconMap.get(String(inspectLine.id)) || null;
+    const isMoneyIn = isMoneyInLine(inspectLine);
+    const ansObj = isMoneyIn ? data.depositAnswers?.[inspectLine.id] : data.answers?.[inspectLine.id];
+    const pool = isMoneyIn
+      ? buildDepositMatchPool({ books: ent.books, states: ent.states, expenses: deps?.expenses?.() || [], bookCosts: deps?.bookCosts?.() || [] })
+      : [...ledgerCosts(), ...artistPayoutsForBank(ent.states, ent.books)];
+    const candidates = manualMatchCandidates(inspectLine, pool, { query: matchQuery });
+
+    drawerHtml = renderInspectorDrawer({
+      line: inspectLine,
+      tab: isMoneyIn && inspectTab === 'split' ? 'details' : inspectTab,
+      isLocked: Boolean(lockRecon),
+      lockRecon,
+      details: {
+        payee: prettyShop(inspectLine.description) || inspectLine.description,
+        memo: memoTextOf(inspectLine.id),
+        cat: (isMoneyIn ? data.depositCats?.[inspectLine.id]?.value : ansObj?.cat) || categoryFor(inspectLine) || '',
+        bookId: ansObj?.bookId || '',
+        trip: ansObj?.trip || '',
+      },
+      splitDraft,
+      matchQuery,
+      matchCandidates: candidates,
+      selectedMatchIds,
+      categories: categories(),
+      books: ent.books,
+      currency: cur,
+      isMoneyIn,
+    });
+  }
+
   host.innerHTML = `
     <div class="bank-check">
       <section class="bank-head" aria-label="Bank charges">
         <div class="bank-tally">
-          <p class="bank-tally-title">${counts.review ? `${counts.review} charge${counts.review === 1 ? '' : 's'} need${counts.review === 1 ? 's' : ''} an answer` : 'Every charge has an answer'}</p>
-          <div class="bank-bar" role="progressbar" aria-label="Charges sorted" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${sortedCount}"><span style="width:${pct}%"></span></div>
-          <p class="bank-tally-sub">${sortedCount} of ${total} sorted in these dates</p>
+          <p class="bank-tally-title">${outRaw.review.length + outRaw.confirm.length ? `${outRaw.review.length + outRaw.confirm.length} charge${outRaw.review.length + outRaw.confirm.length === 1 ? '' : 's'} need${outRaw.review.length + outRaw.confirm.length === 1 ? 's' : ''} an answer` : 'Every charge has an answer'}</p>
+          <div class="bank-bar" role="progressbar" aria-label="Charges sorted" aria-valuemin="0" aria-valuemax="${totalOut}" aria-valuenow="${sortedOutCount}"><span style="width:${pct}%"></span></div>
+          <p class="bank-tally-sub">${sortedOutCount} of ${totalOut} money-out sorted in these dates</p>
         </div>
         <div class="bank-head-actions">
           ${banks.length ? `<button type="button" class="btn gold" data-bank-sync ${busy ? 'disabled' : ''}>${busy === 'sync' ? 'Getting charges…' : 'Get new charges'}</button>` : ''}
@@ -292,17 +826,22 @@ function render() {
         </div>
       </section>
       ${renderMessage()}
+      ${renderAccountCards({ accounts, selectedAccount, openingEditFor, accountMeta: data.accountMeta, currency: cur })}
       <div class="bank-toolbar">
-        <div class="finder-period bank-piles" role="group" aria-label="Which charges to show">
+        <div class="finder-period bank-piles" role="group" aria-label="Which view to show">
           ${PILES.map(([value, label]) => `<button type="button" class="finder-period-btn" data-bank-pile="${value}" aria-pressed="${pile === value}">${label} <span class="bank-count">${counts[value]}</span></button>`).join('')}
         </div>
         <div class="finder-period bank-periods" role="group" aria-label="Which dates to show">
           ${PERIODS.map(([value, label]) => `<button type="button" class="finder-period-btn" data-bank-period="${value}" aria-pressed="${period === value}">${label}</button>`).join('')}
         </div>
       </div>
-      ${pile === 'review' ? renderReview(result) : pile === 'done' ? renderDone(result) : renderAside(result)}
-      ${renderRules()}
-      ${renderMonth()}
+      ${pile !== 'reconcile' && pile !== 'rules' ? renderEnterpriseToolbar({ filters, sort: sortState, auditCount: (data.auditLog || []).length, showAudit }) : ''}
+      ${renderAuditDrawer({ auditLog: data.auditLog, open: showAudit })}
+      ${renderBulkBar({ selectedIds, selectedTotal: fromCents(activeSelTotalCents), categories: categories(), currency: cur })}
+      ${drawerHtml}
+      ${workspaceHtml}
+      ${pile !== 'rules' ? renderRules() : ''}
+      ${pile !== 'reconcile' ? renderMonth() : ''}
       <details class="finder-failures bank-list bank-more" ${wanting.length ? 'open' : ''}>
         <summary><span class="finder-failures-sum">Banks and statement files</span><span class="finder-failures-hint">${wanting.length ? `<span class="bank-more-need">${esc(wanting.length === 1 ? `${wanting[0].institution} needs you` : `${wanting.length} banks need you`)}</span> · ` : ''}${banks.length ? `${banks.length} bank${banks.length === 1 ? '' : 's'} connected` : 'Connect a bank so charges come in by themselves'} · ${data.lines.length} line${data.lines.length === 1 ? '' : 's'} kept</span></summary>
         <div class="bank-more-body">
@@ -311,12 +850,22 @@ function render() {
         </div>
       </details>
     </div>`;
+
+  if (restoreAttr) {
+    const restored = host.querySelector(restoreAttr);
+    if (restored) {
+      restored.focus();
+      if (selStart != null && typeof restored.setSelectionRange === 'function') {
+        try { restored.setSelectionRange(selStart, selStart); } catch { /* ignore */ }
+      }
+    }
+  }
 }
 
 function renderMessage() {
   if (!message && !offer) return '<p class="sr-only" role="status"></p>';
   const see = madeSub && deps.openSubscription ? `<button type="button" class="btn sm" data-bank-open-sub="${esc(madeSub)}">Check it in the Tax Centre</button>` : '';
-  const as = offer ? (offer.as === 'business' && offer.cat ? `business · ${offer.cat}` : ANSWER_WORD[offer.as].toLowerCase()) : '';
+  const as = offer ? (offer.as === 'business' && offer.cat ? `business · ${offer.cat}` : (ANSWER_WORD[offer.as] || offer.as).toLowerCase()) : '';
   return `<div class="bank-message" role="status"><span>${esc(message)}</span>${offer ? `<button type="button" class="btn sm" data-bank-rule>Always file “${esc(offer.match)}” as ${esc(as)}</button>` : ''}${see}</div>`;
 }
 
@@ -334,7 +883,6 @@ function renderSources(banks) {
   </div>`;
 }
 
-/** Receipt matches past one-to-one, and money back from a shop, offered to confirm (bank-combine.js). */
 function extraMatches(result, rest) {
   const pool = result.unmatched.filter(e => !e.recurringId);
   const lines = rest.map(item => item.line);
@@ -344,7 +892,6 @@ function extraMatches(result, rest) {
   const parts = partMatches(lines.filter(l => !usedLines.has(l.id)), pool.filter(e => !usedIds.has(String(e.id))))
     .filter(p => !p.lines.some(l => String(data.parts[l.id]?.no || '') === String(p.expense.id)));
   for (const p of parts) p.lines.forEach(l => usedLines.add(l.id));
-  // A cost in the books that money back could take out again.
   const claimable = new Set(result.done.filter(item => item.as === 'business' || item.as === 'receipt').map(item => item.line.id));
   const refunds = refundPairs(data.lines, claimable, data.refunds);
   return { combos, parts, refunds, usedLines };
@@ -369,23 +916,20 @@ function renderReview(result) {
     ${plan.waiting.length ? waitingList(plan.waiting) : ''}`;
 }
 
-/** "Business · Printing & Production", "Personal". */
 function guessWords(suggest) {
   if (!suggest) return '';
   if (suggest.as === 'business') return `Business${suggest.category ? ` · ${suggest.category}` : ''}`;
   return ANSWER_WORD[suggest.as] || suggest.as;
 }
 
-/** The guess on a charge: how sure (a coloured chip), what, and why in a few words. */
 function guessNote(suggest, extra = '') {
   if (!suggest) return extra ? `<span class="bank-note">${esc(extra)}</span>` : '';
   const level = suggest.level || (suggest.by === 'rule' ? 'sure' : 'likely');
-  const why = suggest.why || (suggest.by === 'rule' ? `Your rule for “${suggest.rule?.match || ''}”` : 'Your Sorting rules');
+  const why = suggest.why || (suggest.by === 'rule' ? `Your rule for “${suggest.rule?.match || suggest.rule?.name || ''}”` : 'Your Sorting rules');
   return `<span class="bank-note bank-guess"><span class="chip-status ${LEVEL_TONE[level]} sm" title="${esc(level === 'sure' ? 'Strong history: you answered this the same way before' : level === 'likely' ? 'Some history or your own rules' : 'Little history: check it')}">${esc(LEVEL_WORD[level])}</span>
     <span class="bank-guess-as">→ ${esc(guessWords(suggest))}</span><span class="bank-why">${esc(why)}${suggest.alt ? ` · or ${esc(suggest.alt)}` : ''}</span>${extra ? `<span class="bank-why bank-why-extra">${esc(extra)}</span>` : ''}</span>`;
 }
 
-/** The category a business answer files under, picked before pressing Business. */
 function catPick(id, suggest, group = '') {
   const list = categories();
   if (!list.length) return '';
@@ -397,11 +941,6 @@ function catPick(id, suggest, group = '') {
     </select></label>`;
 }
 
-/**
- * The charges sure enough to file together, like QuickBooks' Ready to post:
- * each with what it would be filed as and why, one tap for all of them, and
- * the amount above which the app always asks instead.
- */
 function readyCard(items) {
   const n = items.length;
   const rows = items.map(item => `<li class="bank-ready-row" data-bank-line="${esc(item.line.id)}">
@@ -420,7 +959,6 @@ function readyCard(items) {
   </section>`;
 }
 
-/** New charges from shops that usually send a receipt: held a few days for it. */
 function waitingList(items) {
   const rows = items.map(item => `<li class="bank-row" data-bank-line="${esc(item.line.id)}">${lineText(item.line)}
       <span class="bank-note"><span class="chip-status gray sm">Waiting</span> This shop usually sends a receipt. ${item.waitDays ? `Asks again in ${item.waitDays} day${item.waitDays === 1 ? '' : 's'} if none comes.` : 'Asks again tomorrow if none comes.'}</span>
@@ -429,7 +967,6 @@ function waitingList(items) {
   return renderList('Waiting for a receipt', `These shops usually send a receipt, so a new charge waits up to ${RECEIPT_WAIT_DAYS} days for it instead of being filed twice.`, rows, '', false);
 }
 
-/** "Asking AI about 6 charges…", what it found, or how to switch it on. */
 function aiLine(ask) {
   const blank = ask.filter(item => !item.suggest && !item.cash && !item.recipient).length;
   let text = '', button = '';
@@ -440,7 +977,6 @@ function aiLine(ask) {
   return text ? `<li class="bank-ai-line" role="status"><span>${text}</span>${button}</li>` : '';
 }
 
-/** One charge that paid two or three receipts from the same shop. */
 function comboRow({ line, expenses }) {
   const list = expenses.map(e => `${e.vendor || e.desc || 'Receipt'} · ${money(Number(e.amount), e.currency)} · ${shortDay(e.date)}`);
   return `<li class="bank-row" data-bank-line="${esc(line.id)}">${lineText(line)}
@@ -450,7 +986,6 @@ function comboRow({ line, expenses }) {
       <button type="button" class="btn sm quiet" data-bank-combo-no="${esc(line.id)}">Not these</button></span></li>`;
 }
 
-/** One receipt paid in two or three charges (a deposit and the balance). */
 function partRow({ expense, lines }) {
   const receipt = `${expense.vendor || expense.desc || 'Receipt'} · ${money(Number(expense.amount), expense.currency)} · ${shortDay(expense.date)}`;
   return `<li class="bank-row">
@@ -461,7 +996,6 @@ function partRow({ expense, lines }) {
       <button type="button" class="btn sm quiet" data-bank-part-no="${esc(String(expense.id))}" data-lines="${esc(lines.map(l => l.id).join(','))}">Not these</button></span></li>`;
 }
 
-/** Money back from a shop, beside the charge it gives back. */
 function refundRow({ refund, charge }) {
   return `<li class="bank-row">
     <span class="bank-line"><strong class="bank-shop">${esc(refund.description || 'Money back')}</strong><span class="bank-meta">${esc(shortDay(refund.date))} · ${esc(where(refund))}</span></span>
@@ -515,11 +1049,6 @@ function renderPlaid(banks) {
     ${plaid.env === 'sandbox' ? '<p class="finder-note">Test mode: these are Plaid’s sample banks, not real ones.</p>' : ''}`;
 }
 
-/**
- * One connected bank: its name, when it was connected or what it needs, and
- * the one button that fixes it (logging in again through Plaid) ahead of
- * Disconnect, so the fix is the obvious choice and not the drastic one.
- */
 function bankRow(item, need) {
   const name = esc(item.institution || 'Your bank');
   const accountsText = Array.isArray(item.accounts) && item.accounts.length
@@ -552,35 +1081,44 @@ function lineText(line, meta = '') {
   const raw = line.description || 'Charge';
   const pretty = prettyShop(raw) || raw;
   const bankText = sameShopText(raw, pretty) ? '' : ` · ${esc(raw)}`;
-  return `<span class="bank-line"><strong class="bank-shop" title="${esc(raw)}">${esc(pretty)}</strong><span class="bank-meta">${meta || `${esc(shortDay(line.date))} · ${esc(where(line))}${bankText}`}</span></span>
+  const memo = memoTextOf(line.id);
+  const memoBit = memo ? ` · Memo: ${esc(memo)}` : '';
+  const locked = reconciledLineMap(data.reconciliations).get(String(line.id));
+  const reconChip = locked ? '<span class="chip-status emerald sm bank-recon-badge" title="Locked in reconciliation">R</span>' : '';
+  return `<span class="bank-line">
+      <strong class="bank-shop" title="${esc(raw)}">
+        <input type="checkbox" class="bank-row-chk" data-bank-select="${esc(line.id)}" aria-label="Select ${esc(pretty)}" ${selectedIds.has(line.id) ? 'checked' : ''}>
+        <span>${esc(pretty)}</span>
+        ${reconChip}
+      </strong>
+      <span class="bank-meta">${meta || `${esc(shortDay(line.date))} · ${esc(where(line))}${bankText}${memoBit}`}</span>
+    </span>
     <span class="bank-amount">${esc(money(line.amount, line.currency))}</span>`;
 }
 
-/** The answers offered: cash taken out is business float or personal; anything else can also be split. */
 const choicesFor = cash => (cash ? ['cash', 'personal'] : ['business', 'personal', 'transfer']);
 
 function answerButtons(line, pick = '', cash = false, extra = '') {
   const choices = choicesFor(cash);
   const name = esc(line.description || 'this charge');
   const split = cash ? '' : `<button type="button" class="bank-seg-btn bank-seg-split" data-bank-split="${esc(line.id)}" aria-expanded="${splitOpen === line.id}">Split…</button>`;
-  // A guess is one tap: the guessed answer is the main button, the others stay beside it.
+  const inspectBtn = `<button type="button" class="btn sm quiet" data-bank-inspect="${esc(line.id)}">Details / Match</button>`;
   if (pick && choices.includes(pick)) {
     const others = choices.filter(as => as !== pick);
     return `<span class="bank-actions bank-actions-pick">
       <button type="button" class="btn gold bank-file-guess" data-bank-answer="${pick}" data-line="${esc(line.id)}">File as ${ANSWER_WORD[pick].toLowerCase()}</button>
       <span class="bank-answers bank-seg" role="group" aria-label="Or answer ${name} differently">
         ${others.map(as => `<button type="button" class="bank-seg-btn" data-bank-answer="${as}" data-line="${esc(line.id)}">${ANSWER_WORD[as]}</button>`).join('')}${split}
-      </span>${extra}
+      </span>${inspectBtn}${extra}
     </span>`;
   }
   return `<span class="bank-actions">
     <span class="bank-answers bank-seg" role="group" aria-label="What is ${name}?">
       ${choices.map(as => `<button type="button" class="bank-seg-btn" data-bank-answer="${as}" data-line="${esc(line.id)}">${ANSWER_WORD[as]}</button>`).join('')}${split}
-    </span>${extra}
+    </span>${inspectBtn}${extra}
   </span>`;
 }
 
-/** After Business on a charge with no guess: the few categories most used, one tap to file under one. */
 function categoryStrip(id, suggest) {
   if (catFor !== id) return '';
   const list = categories();
@@ -595,7 +1133,6 @@ function categoryStrip(id, suggest) {
   </span>`;
 }
 
-/** The categories used most on filed charges and in the ledger, for the strip. */
 function usualCategories() {
   const count = new Map();
   for (const e of ledgerCosts()) if (e?.cat) count.set(e.cat, (count.get(e.cat) || 0) + 1);
@@ -609,11 +1146,11 @@ function splitForm(line) {
     <label class="bank-rule-field"><span>Business part of ${esc(money(line.amount, line.currency))}</span>
       <input type="number" inputmode="decimal" step="0.01" min="0.01" max="${esc((line.amount - 0.01).toFixed(2))}" data-bank-split-amount="${esc(line.id)}" placeholder="e.g. ${esc((line.amount / 2).toFixed(2))}"></label>
     <button type="button" class="btn sm gold" data-bank-split-save="${esc(line.id)}">File the business part</button>
+    <button type="button" class="btn sm quiet" data-bank-inspect="${esc(line.id)}" data-bank-open-split="1">Multi-category / Book split…</button>
     <button type="button" class="btn sm quiet" data-bank-split-cancel>Cancel</button>
   </span>`;
 }
 
-/** "Comes every month: 4 charges since Aug 9, 2026" and the button that makes it a subscription. */
 function repeatNote(item, series) {
   const found = item && !item.cash && !item.recipient && deps.addSubscriptionFromBank ? series?.get(item.line.id) : null;
   if (!found) return '';
@@ -640,7 +1177,6 @@ function groupRow(group, series) {
         ${choicesFor(cash).map(as => `<button type="button" class="bank-seg-btn${pick === as ? ' is-suggested' : ''}" data-bank-group-answer="${as}" data-group="${esc(key)}">${ANSWER_WORD[as]}</button>`).join('')}
       </span>
     </span>
-
     <details class="bank-group-list"><summary>Answer one by one</summary><ul class="bank-rows">${items.map(item => reviewRow(item)).join('')}</ul></details>
   </li>`;
 }
@@ -660,7 +1196,6 @@ function reviewRow(item, series = null) {
     ${repeatNote(item, series)}${answerButtons(line, suggest?.as || '', cash, find + differently)}${categoryStrip(line.id, suggest)}${splitForm(line)}</li>`;
 }
 
-/** A charge that looks like one of the subscription's charges: keep it as that charge's proof? */
 function billRow({ line, bill }) {
   const name = bill.sub?.desc || 'your subscription';
   const cur = bill.sub?.currency || line.currency;
@@ -681,32 +1216,34 @@ function ledgerText({ expense, filed, category }) {
   return 'goes into your expense ledger once the Tax Centre has loaded';
 }
 
-/** A short status chip and the reason under it, for Done and Set aside. */
 function statusOf(item) {
   const { as, by, rule, recipient } = item;
   const reason = by === 'recipient' ? `You said e-transfers to ${recipientLabel(recipient)} are ${(ANSWER_WORD[as] || '').toLowerCase()}`
-    : by === 'rule' ? `Your rule for “${rule.match}”`
+    : by === 'rule' ? `Your rule for “${rule.match || rule.name || ''}”`
       : by === 'pair' ? 'The money arrived in another of your accounts'
         : by === 'bank' ? 'Your bank calls it a transfer or card payment'
           : as === 'none' ? 'Your earlier choice' : 'Your answer';
-  if (as === 'business' && item.expense && !item.split && appCostSource(item.expense) && item.expense.bankLine !== item.line.id) {
-    // Paid a label the app recorded itself: the label is the cost, this charge its proof.
+  if (as === 'business' && item.expense && !item.split && !item.multiSplit && appCostSource(item.expense) && item.expense.bankLine !== item.line.id) {
     const fee = item.line.amount - Number(item.expense.amount);
     const extra = fee > 0.05 ? ` The ${money(fee, item.line.currency)} difference is the card's foreign-transaction fee.` : '';
     return { tone: 'emerald', label: `✓ Paid a ${APP_NAMES[appCostSource(item.expense)]}`, text: `Counted once, as the label already in your ledger.${extra}` };
   }
   if (as === 'business') {
+    if (item.multiSplit && item.splitRows?.length) {
+      const splitLabel = item.filed ? `✓ In ledger · ${item.splitRows.length} splits` : `● Filing ${item.splitRows.length} splits…`;
+      const summary = item.splitRows.map(s => `${s.cat || 'Other'} (${money(s.amount, item.line.currency)})`).join(', ');
+      return { tone: item.filed ? 'emerald' : 'amber', label: splitLabel, text: summary };
+    }
     const tone = item.expense ? 'emerald' : item.filed ? 'gray' : 'amber';
     const label = item.expense ? `✓ In ledger · ${item.expense.cat || item.category || 'Other'}` : item.filed ? 'Taken out of the ledger' : '● Filing…';
-    // The chip says where it is; the sentence says why, or what is still to come.
     const text = item.split ? `${money(item.amount, item.line.currency)} of ${money(item.line.amount, item.line.currency)} is business, the rest personal.`
       : item.expense ? `${reason}.` : `Business, ${ledgerText(item)}.`;
     return { tone, label: item.split && item.expense ? `✓ ${money(item.amount, item.line.currency)} in ledger` : label, text };
   }
   if (as === 'copy') {
     const other = data.lines.find(l => l && l.id === item.of);
-    const where = other ? (other.account || bankSourceName(other.source)) : 'another list';
-    return { tone: 'gray', label: 'Same charge twice', text: `This charge is also here from ${where}${other ? ` (${shortDay(other.date)})` : ''}, so it is counted once, there.` };
+    const whereName = other ? (other.account || bankSourceName(other.source)) : 'another list';
+    return { tone: 'gray', label: 'Same charge twice', text: `This charge is also here from ${whereName}${other ? ` (${shortDay(other.date)})` : ''}, so it is counted once, there.` };
   }
   if (as === 'cash') return { tone: 'gold', label: 'Business cash', text: 'Counted in your cash box.' };
   if (as === 'refunded') return { tone: 'gray', label: 'Refunded', text: `The shop gave it back on ${shortDay(item.refund?.date || '')}, so it is not a cost.` };
@@ -725,7 +1262,6 @@ function backButton(line) {
   return `<button type="button" class="btn sm quiet" data-bank-back="${esc(line.id)}">Move back</button>`;
 }
 
-/** "Open in your ledger" under a charge that became an expense, or matched a receipt. */
 function ledgerTrail(expense, text) {
   if (expense?.bookCost) {
     const label = expense.bookTitle ? `Open it in ${expense.bookTitle} › Expenses` : 'Open it in the book’s Expenses';
@@ -738,14 +1274,14 @@ function statusRow(item, extra = '') {
   const status = statusOf(item);
   const trail = item.as === 'business' ? ledgerTrail(item.expense, item.expense && appCostSource(item.expense) && item.expense.bankLine !== item.line.id ? 'Open the label in your ledger' : 'Open the expense in your ledger')
     : item.as === 'subscription' ? ledgerTrail(item.expense, 'Open the charge in your ledger') : '';
+  const inspectBtn = `<button type="button" class="btn sm quiet" data-bank-inspect="${esc(item.line.id)}">Details</button>`;
   return `<li class="bank-row" data-bank-line="${esc(item.line.id)}">${lineText(item.line)}
     <div class="bank-note"><span class="chip-status ${status.tone} sm">${esc(status.label)}</span> ${esc(status.text)}${trail}</div>
-    <span class="bank-actions bank-actions-quiet">${extra}${backButton(item.line)}</span></li>`;
+    <span class="bank-actions bank-actions-quiet">${inspectBtn}${extra}${backButton(item.line)}</span></li>`;
 }
 
 function doneRow(item) {
   if (item.as === 'receipt') return matchRow(item, false);
-  // Only rows this screen made: a receipt found for one takes its place.
   const find = deps.findBankReceipt && item.as === 'business' && !item.split && item.expense?.bankLine === item.line.id
     ? `<button type="button" class="btn sm" data-bank-find="${esc(item.line.id)}">Find the receipt</button>` : '';
   return statusRow(item, find);
@@ -780,7 +1316,7 @@ function renderRules() {
   return `<details class="finder-failures bank-list bank-rules" ${rulesOpen ? 'open' : ''}>
     <summary><span class="finder-failures-sum">Your bank rules <span class="bank-count">${rules.length}</span></span><span class="finder-failures-hint">Words in a charge and how to file it. Your own answer always wins.</span></summary>
     ${rules.length ? `<ul class="bank-rows">${rules.map(rule => `<li class="bank-row">
-      <span class="bank-line"><strong class="bank-shop">${esc(rule.match)} → ${esc(ANSWER_WORD[rule.as])}${rule.cat ? ` · ${esc(rule.cat)}` : ''}</strong><span class="bank-meta">${rule.auto ? 'Files these charges by itself' : 'Only suggests, you confirm'}</span></span>
+      <span class="bank-line"><strong class="bank-shop">${esc(rule.match)} → ${esc(ANSWER_WORD[rule.as] || rule.as)}${rule.cat ? ` · ${esc(rule.cat)}` : ''}</strong><span class="bank-meta">${rule.auto ? 'Files these charges by itself' : 'Only suggests, you confirm'}</span></span>
       <span class="bank-actions bank-actions-quiet"><button type="button" class="btn sm quiet" data-bank-rule-auto="${esc(rule.id)}">${rule.auto ? 'Only suggest' : 'File by itself'}</button>
       <button type="button" class="btn sm quiet" data-bank-rule-remove="${esc(rule.id)}">Remove</button></span></li>`).join('')}</ul>` : '<p class="finder-note bank-list-note">No rules yet. After you answer a charge, the app offers to remember the shop.</p>'}
     <div class="bank-rule-add">
@@ -797,8 +1333,220 @@ async function run(kind, task) {
   try { message = (await task()) || ''; } catch (error) { message = error?.message || 'Something went wrong. Try again.'; } finally { busy = ''; render(); }
 }
 
+function onInput(event) {
+  const el = event.target;
+  if (!el?.matches) return;
+  if (month) {
+    if (el.matches('[data-bank-month-start]')) { month.start = el.value; return; }
+    if (el.matches('[data-bank-month-end]')) { month.end = el.value; return; }
+  }
+  if (el.matches('[data-bank-search]')) { filters.search = el.value; render(); return; }
+  if (el.matches('[data-bank-filter-min]')) { filters.minAmt = el.value; render(); return; }
+  if (el.matches('[data-bank-filter-max]')) { filters.maxAmt = el.value; render(); return; }
+  if (el.matches('[data-bank-match-query]')) { matchQuery = el.value; render(); return; }
+  if (el.matches('[data-bank-recon-search]')) { reconFilters.search = el.value; render(); return; }
+  if (reconDraft) {
+    if (el.matches('[data-bank-recon-opening]')) { reconDraft.openingBalance = Number(el.value || 0); return; }
+    if (el.matches('[data-bank-recon-ending]')) { reconDraft.endingBalance = Number(el.value || 0); return; }
+  }
+  if (el.matches('[data-bank-erule-name]')) { ruleDraft.name = el.value; return; }
+  if (el.matches('[data-bank-erule-payee]')) { ruleDraft.payee = el.value; return; }
+  if (el.matches('[data-bank-erule-memo]')) { ruleDraft.memo = el.value; return; }
+  if (el.matches('[data-bank-erule-cval]')) {
+    const idx = Number(el.dataset.bankEruleCval);
+    if (ruleDraft.conditions[idx]) ruleDraft.conditions[idx].value = el.value;
+    return;
+  }
+  if (el.matches('[data-bank-erule-cval2]')) {
+    const idx = Number(el.dataset.bankEruleCval2);
+    if (ruleDraft.conditions[idx]) ruleDraft.conditions[idx].value2 = el.value;
+    return;
+  }
+  if (el.matches('[data-bank-erule-spct]')) {
+    const idx = Number(el.dataset.bankEruleSpct);
+    if (ruleDraft.splitTemplate[idx]) ruleDraft.splitTemplate[idx].pct = Number(el.value || 0);
+    return;
+  }
+  if (el.matches('[data-bank-ms-amt]')) {
+    const idx = Number(el.dataset.bankMsAmt);
+    if (splitDraft[idx]) splitDraft[idx].amount = el.value;
+    return;
+  }
+  if (el.matches('[data-bank-ms-memo]')) {
+    const idx = Number(el.dataset.bankMsMemo);
+    if (splitDraft[idx]) splitDraft[idx].memo = el.value;
+    return;
+  }
+  if (el.matches('[data-bank-ms-trip]')) {
+    const idx = Number(el.dataset.bankMsTrip);
+    if (splitDraft[idx]) splitDraft[idx].tripId = el.value;
+  }
+}
+
+function onKeydown(event) {
+  const input = event.target.closest?.('[data-bank-split-amount]');
+  if (event.key === 'Enter' && input) {
+    event.preventDefault();
+    if (saveSplit(input.dataset.bankSplitAmount)) commit();
+    return;
+  }
+  if (event.key === 'Escape' && inspectLineId) {
+    inspectLineId = '';
+    render();
+  }
+}
+
 async function onChange(event) {
   const t = event.target;
+
+  // Row selection checkbox
+  if (t.matches?.('[data-bank-select]')) {
+    const id = t.dataset.bankSelect;
+    if (t.checked) selectedIds.add(id);
+    else selectedIds.delete(id);
+    render();
+    return;
+  }
+  if (t.matches?.('[data-bank-select-all]')) {
+    const ids = visibleRowIdsForCurrentTab(
+      filterChargesResult(sorted(), reconciledLineMap(data.reconciliations)),
+      filterDepositsResult(computeDeposits(), reconciledLineMap(data.reconciliations)),
+      buildRegisterRows(sorted(), computeDeposits(), reconciledLineMap(data.reconciliations)),
+    );
+    if (t.checked) ids.forEach(id => selectedIds.add(id));
+    else ids.forEach(id => selectedIds.delete(id));
+    render();
+    return;
+  }
+
+  // Enterprise toolbar filters & sort
+  if (t.matches?.('[data-bank-filter-dir]')) { filters.dir = t.value; render(); return; }
+  if (t.matches?.('[data-bank-filter-status]')) { filters.status = t.value; render(); return; }
+  if (t.matches?.('[data-bank-sort]')) {
+    const [col, dir] = String(t.value || 'date-desc').split('-');
+    sortState = { col: col || 'date', dir: dir || 'desc' };
+    render();
+    return;
+  }
+
+  // Deposits Other Income category change
+  if (t.matches?.('[data-bank-dep-cat]')) {
+    const id = t.dataset.bankDepCat;
+    if (!checkPeriodLock(id)) {
+      data.depositCats[id] = { value: t.value, at: Date.now() };
+      await save();
+    }
+    return;
+  }
+
+  // Reconciliation check-off & setup changes
+  if (t.matches?.('[data-bank-recon-toggle]')) {
+    if (!reconDraft) return;
+    const id = String(t.dataset.bankReconToggle);
+    const set = new Set((reconDraft.clearedIds || []).map(String));
+    if (t.checked) set.add(id); else set.delete(id);
+    reconDraft.clearedIds = [...set];
+    render();
+    return;
+  }
+  if (t.matches?.('[data-bank-recon-account]')) {
+    reconDraft = null;
+    selectedAccount = t.value;
+    ensureReconDraft(summarizeAccounts(data.lines, data.reconciliations, data.accountMeta));
+    render();
+    return;
+  }
+  if (t.matches?.('[data-bank-recon-kind]') && reconDraft) { reconDraft.accountKind = t.value; render(); return; }
+  if (t.matches?.('[data-bank-recon-date]') && reconDraft) { reconDraft.statementDate = t.value; render(); return; }
+  if (t.matches?.('[data-bank-recon-opening]') && reconDraft) { reconDraft.openingBalance = Number(t.value || 0); render(); return; }
+  if (t.matches?.('[data-bank-recon-ending]') && reconDraft) { reconDraft.endingBalance = Number(t.value || 0); render(); return; }
+
+  // Enterprise rule builder selects & checkboxes
+  if (t.matches?.('[data-bank-erule-dir]')) { ruleDraft.direction = t.value; return; }
+  if (t.matches?.('[data-bank-erule-logic]')) { ruleDraft.logic = t.value; return; }
+  if (t.matches?.('[data-bank-erule-as]')) { ruleDraft.as = t.value; return; }
+  if (t.matches?.('[data-bank-erule-cat]')) { ruleDraft.cat = t.value; return; }
+  if (t.matches?.('[data-bank-erule-book]')) { ruleDraft.bookId = t.value; return; }
+  if (t.matches?.('[data-bank-erule-auto-input]')) { ruleDraft.auto = t.checked; return; }
+  if (t.matches?.('[data-bank-erule-cfield]')) {
+    const idx = Number(t.dataset.bankEruleCfield);
+    if (ruleDraft.conditions[idx]) {
+      ruleDraft.conditions[idx].field = t.value;
+      ruleDraft.conditions[idx].op = t.value === 'amount' ? 'equals' : t.value === 'direction' ? 'is' : 'contains';
+      ruleDraft.conditions[idx].value = t.value === 'direction' ? 'out' : '';
+      delete ruleDraft.conditions[idx].value2;
+      render();
+    }
+    return;
+  }
+  if (t.matches?.('[data-bank-erule-cop]')) {
+    const idx = Number(t.dataset.bankEruleCop);
+    if (ruleDraft.conditions[idx]) { ruleDraft.conditions[idx].op = t.value; render(); }
+    return;
+  }
+  if (t.matches?.('[data-bank-erule-cval]')) {
+    const idx = Number(t.dataset.bankEruleCval);
+    if (ruleDraft.conditions[idx]) ruleDraft.conditions[idx].value = t.value;
+    return;
+  }
+  if (t.matches?.('[data-bank-erule-scat]')) {
+    const idx = Number(t.dataset.bankEruleScat);
+    if (ruleDraft.splitTemplate[idx]) ruleDraft.splitTemplate[idx].cat = t.value;
+    return;
+  }
+  if (t.matches?.('[data-bank-erule-sbook]')) {
+    const idx = Number(t.dataset.bankEruleSbook);
+    if (ruleDraft.splitTemplate[idx]) ruleDraft.splitTemplate[idx].bookId = t.value;
+    return;
+  }
+
+  // Inspector Multi-split & Find Match changes
+  if (t.matches?.('[data-bank-ms-cat]')) {
+    const idx = Number(t.dataset.bankMsCat);
+    if (splitDraft[idx]) splitDraft[idx].cat = t.value;
+    return;
+  }
+  if (t.matches?.('[data-bank-ms-book]')) {
+    const idx = Number(t.dataset.bankMsBook);
+    if (splitDraft[idx]) splitDraft[idx].bookId = t.value;
+    return;
+  }
+  if (t.matches?.('[data-bank-ms-amt]')) {
+    const idx = Number(t.dataset.bankMsAmt);
+    if (splitDraft[idx]) splitDraft[idx].amount = t.value;
+    render();
+    return;
+  }
+  if (t.matches?.('[data-bank-match-pick]')) {
+    const cid = String(t.dataset.bankMatchPick);
+    if (t.checked) selectedMatchIds.add(cid); else selectedMatchIds.delete(cid);
+    render();
+    return;
+  }
+
+  // Inline Receipt Attachment
+  if (t.matches?.('[data-bank-attach-receipt]') && t.files?.length) {
+    const lineId = t.dataset.bankAttachReceipt;
+    const file = t.files[0];
+    if (!deps?.attachBankReceiptFile) {
+      message = 'Receipt storage is not available yet.';
+      render();
+      return;
+    }
+    const link = data.links[lineId];
+    const expenseId = link && link !== 'none' && link !== 'nomatch' ? String(link).split(',')[0] : '';
+    const ref = await deps.attachBankReceiptFile({ expenseId, bankLine: lineId }, file);
+    if (ref) {
+      audit('receipt_attach', `Attached receipt to ${lineById(lineId)?.description || lineId}`, { lineId });
+      await save();
+      message = `Attached ${file.name} to this expense.`;
+    } else {
+      message = 'File this charge as Business or match it to an expense first so the receipt has a row to attach to.';
+    }
+    render();
+    return;
+  }
+
   if (t.matches?.('[data-bank-file-cat-select]')) {
     const id = t.dataset.bankFileCatSelect;
     if (t.value) { pendingCat.set(id, t.value); catFor = ''; answer(id, 'business'); await commit(); }
@@ -815,7 +1563,6 @@ async function onChange(event) {
     const accountChanged = t.matches('[data-bank-month-account]');
     readMonthInputs();
     if (accountChanged) { const ms = monthsHeld(data.lines, month.account); if (!ms.includes(month.month)) month.month = ms[0] || month.month; }
-    // A month checked before brings its balances back.
     const saved = data.recon[`${month.account}|${month.month}`];
     if (!t.matches('[data-bank-month-kind]')) { month.start = saved?.start ?? ''; month.end = saved?.end ?? ''; if (saved) month.card = !!saved.card; }
     month.result = null;
@@ -831,12 +1578,12 @@ async function onChange(event) {
     if (problem) return problem;
     const before = data.lines.length;
     data.lines = mergeLines(data.lines, lines);
+    audit('statement_import', `Imported ${file.name} (${data.lines.length - before} new lines)`);
     await save();
     const added = data.lines.length - before;
     period = 'all';
     if (!added) return `Every line in ${file.name} was already here.`;
     deps.onBankUpdated?.();
-    // Charges your connected bank already sent: set aside as copies, counted once.
     const fresh = new Set(lines.map(l => l.id));
     const copies = [...bankCopies(data.lines, { answers: data.answers, links: data.links }).keys()].filter(id => fresh.has(id)).length;
     const note = copies ? ` ${copies} of them ${copies === 1 ? 'was' : 'were'} already here from your connected bank, so ${copies === 1 ? 'it is' : 'they are'} set aside as copies and counted once.` : '';
@@ -844,7 +1591,6 @@ async function onChange(event) {
   });
 }
 
-/** Show the change straight away, then save it. */
 async function commit() {
   render();
   await save();
@@ -852,7 +1598,6 @@ async function commit() {
   if (done && (done.filed || done.removed || done.swapped || done.kept || done.healed || done.labels)) {
     const parts = [];
     if (done.filed) parts.push(`${done.filed} charge${done.filed === 1 ? '' : 's'} filed in your expense ledger`);
-    // Said already when you just answered it; counted when the charges linked by themselves.
     if (done.kept && !/kept as/.test(message)) parts.push(`${done.kept} kept as proof of ${done.kept === 1 ? 'a subscription charge' : 'subscription charges'}`);
     if (done.removed && !/refunded/.test(message)) parts.push(`${done.removed} taken back out of it`);
     if (done.swapped) parts.push(`${done.swapped} bank row${done.swapped === 1 ? '' : 's'} replaced by the receipt you filed`);
@@ -865,22 +1610,12 @@ async function commit() {
 
 let filing = false;
 
-/**
- * Keep the expense ledger in step with the answers: every charge filed as
- * Business (by you, a rule or a remembered recipient) gets a ledger row, and a
- * row this screen made comes out again when its charge stops being Business
- * (Move back, a removed rule). A row the publisher deleted from the ledger by
- * hand is never filed again. Waits until the Tax Centre has loaded, so a
- * device copy can't add rows twice.
- */
 async function syncLedger() {
   if (filing || !deps?.fileBankExpense || !deps.saveLedger || (deps.ledgerReady && !deps.ledgerReady())) return null;
   filing = true;
   try {
     let result = sortCharges(sortInput());
     let filed = 0, removed = 0, swapped = 0, kept = 0, healed = 0;
-    // About to add rows: read the latest books and bank answers first, so a
-    // charge another device filed since this one loaded is found, not filed again.
     if ((chargesToFile(result).length || result.done.some(item => item.as === 'subscription' && !item.expense)) && deps.refreshLedger) {
       try {
         const fresh = await deps.refreshLedger();
@@ -890,15 +1625,12 @@ async function syncLedger() {
         result = sortCharges(sortInput());
       } catch (error) { console.warn('[bank-check] could not read the latest books', error); }
     }
-    // One bank charge, one ledger row: take out rows filed twice for a charge.
     for (const { lineId, keep, drop } of bankRowDoubles(ledgerCosts(), data.links)) {
       for (const row of drop) if (deps.removeBankExpense?.(lineId, row.id)) healed++;
       const link = data.links[lineId];
       if (keep.bankLine === lineId && String(link) !== String(keep.id)) setLink(lineId, String(keep.id));
     }
     if (healed) result = sortCharges(sortInput());
-    // A receipt filed since (the Gmail finder, a scan, the form) takes the place
-    // of the row this screen made, so the cost is counted once.
     let labels = 0;
     for (const swap of receiptsForFiled({ sorted: result, expenses: ledgerCosts(), links: data.links })) {
       if (!swap.bankExpense) { setLink(swap.line.id, String(swap.receipt.id)); labels++; continue; }
@@ -908,22 +1640,16 @@ async function syncLedger() {
       }
     }
     if (swapped || labels) result = sortCharges(sortInput());
-    // Only a charge still held (or one the bank itself took back) can be
-    // unfiled: an old charge that aged off the end of the list keeps its row.
     const held = new Set(data.lines.map(l => l && l.id));
     const judged = id => held.has(id) || id in data.gone;
     const business = new Set(result.done.filter(item => item.as === 'business').map(item => item.line.id));
     const bills = result.done.filter(item => item.as === 'subscription');
     const billIds = new Set(bills.map(item => item.line.id));
-    // A charge that stopped being a monthly bill (Move back, Not this one) is
-    // let go by the subscription's charge, which stays: the subscription counts it.
     for (const [id, link] of Object.entries(data.links)) {
       if (!judged(id) || billIds.has(id) || !link || link === 'none' || link === 'nomatch') continue;
       const row = deps.expenses().find(e => e && String(e.id) === String(link) && e.bankLine === id && e.recurringId);
       if (row && deps.releaseBankFromSubscription?.(id, row.id)) { setLink(id, undefined); removed++; }
     }
-    // A monthly bill goes with its subscription's charge for that period. A row
-    // this screen filed for it before, as Business, gives way so it is counted once.
     if (deps.keepBankWithSubscription) {
       for (const item of bills) {
         if (item.expense || !item.sub) continue;
@@ -940,23 +1666,112 @@ async function syncLedger() {
     }
     for (const item of chargesToFile(result)) {
       const line = item.line;
+      const customPayee = item.rule?.payee || '';
+      const baseDesc = customPayee || line.description || 'Bank charge';
+      const memo = memoTextOf(line.id) || item.rule?.memo || '';
+      const ansObj = data.answers?.[line.id] || {};
+      const bookId = ansObj.bookId || item.rule?.bookId || '';
+      const trip = ansObj.trip || '';
+
+      if (item.multiSplit && item.splitRows?.length && deps.fileBankSplitExpense) {
+        const segments = splitChargeEntries(line, item.splitRows, item.category);
+        const ids = [];
+        for (const seg of segments) {
+          const rowDesc = seg.memo ? `${baseDesc} — ${seg.memo}` : (memo ? `${baseDesc} — ${memo}` : baseDesc);
+          const entry = await deps.fileBankSplitExpense({
+            bankLine: line.id,
+            splitId: seg.splitId,
+            desc: rowDesc,
+            cat: seg.category || 'Other',
+            currency: line.currency || 'CAD',
+            amount: seg.amount,
+            date: line.date,
+            paidWith: line.account || bankSourceName(line.source),
+            bookId: seg.bookId || '',
+            trip: seg.tripId || '',
+          });
+          if (entry?.id != null) ids.push(String(entry.id));
+        }
+        if (ids.length) {
+          setLink(line.id, ids.join(','));
+          filed++;
+        }
+        continue;
+      }
+
+      if ((bookId || trip || memo || customPayee) && deps.fileBankSplitExpense) {
+        const descText = memo ? `${baseDesc} — ${memo}` : baseDesc;
+        const entry = await deps.fileBankSplitExpense({
+          bankLine: line.id,
+          desc: item.split ? `${descText} (business part)` : descText,
+          cat: item.category || 'Other',
+          currency: line.currency || 'CAD',
+          amount: item.split ? item.amount : line.amount,
+          date: line.date,
+          paidWith: line.account || bankSourceName(line.source),
+          bookId,
+          trip,
+        });
+        if (entry) { setLink(line.id, String(entry.id)); filed++; }
+        continue;
+      }
+
       const desc = line.description || 'Bank charge';
       const entry = await deps.fileBankExpense({
-        bankLine: line.id, desc: item.split ? `${desc} (business part)` : desc, cat: item.category || 'Other',
-        currency: line.currency || 'CAD', amount: item.split ? item.amount : line.amount, date: line.date,
+        bankLine: line.id,
+        desc: item.split ? `${desc} (business part)` : desc,
+        cat: item.category || 'Other',
+        currency: line.currency || 'CAD',
+        amount: item.split ? item.amount : line.amount,
+        date: line.date,
         paidWith: line.account || bankSourceName(line.source),
       });
       if (entry) { setLink(line.id, String(entry.id)); filed++; }
     }
+
     const expenses = deps.expenses();
-    // A charge set aside as a copy of another: its row was the cost counted twice.
     const copyIds = new Set(result.aside.filter(item => item.as === 'copy').map(item => item.line.id));
     for (const [id, link] of Object.entries(data.links)) {
       if (!judged(id)) continue;
       if (business.has(id) || billIds.has(id) || !link || link === 'none' || link === 'nomatch') continue;
+      const isSplitOrBook = String(link).includes(',') || Boolean(data.splits?.[id]?.rows?.length) || Boolean(data.answers?.[id]?.bookId);
+      if (isSplitOrBook && deps.removeBankSplitExpenses) {
+        await deps.removeBankSplitExpenses(id);
+        setLink(id, undefined);
+        if (copyIds.has(id)) healed++; else removed++;
+        continue;
+      }
       const row = expenses.find(e => e && String(e.id) === String(link) && e.bankLine === id && !e.recurringId);
       if (row && deps.removeBankExpense?.(id, row.id)) { setLink(id, undefined); if (copyIds.has(id)) healed++; else removed++; }
     }
+
+    // Sync Money-In Other Business Income into TAX_CENTER.businessIncome
+    if (deps.fileBankIncome && deps.bankEnterpriseData) {
+      const ent = deps.bankEnterpriseData();
+      const filedIncomeList = ent.businessIncome || [];
+      const filedIncomeMap = new Map(filedIncomeList.filter(r => r && !r.voided && r.bankLine).map(r => [r.bankLine, r]));
+      const allCopyIds = new Set(bankCopies(data.lines, { answers: data.answers, links: data.links }).keys());
+      const incomeRows = depositsToFileIncome(data.lines, data.depositAnswers, {
+        memos: data.memos,
+        categories: data.depositCats,
+        filedIds: new Set(filedIncomeMap.keys()),
+        copyIds: allCopyIds,
+      });
+      for (const inc of incomeRows) {
+        const entry = deps.fileBankIncome(inc);
+        if (entry) filed++;
+      }
+      for (const [bankLine, incRow] of filedIncomeMap.entries()) {
+        if (!judged(bankLine)) continue;
+        const ansObj = data.depositAnswers?.[bankLine];
+        const ansVal = typeof ansObj === 'string' ? ansObj : (ansObj?.value || ansObj?.as || '');
+        if (ansVal !== 'other_income') {
+          deps.removeBankIncome?.(bankLine, incRow.id);
+          removed++;
+        }
+      }
+    }
+
     if (filed || removed || swapped || kept || healed || labels) { await deps.saveLedger(); await save(); render(); }
     return { filed, removed, swapped, kept, healed, labels };
   } finally {
@@ -971,11 +1786,10 @@ function setLink(id, value) {
 
 function lineById(id) { return data.lines.find(line => line.id === id); }
 
-/** The publisher's bank rule for a charge, or null. */
 const findRuleFor = line => findBankRule(data.rules, line);
 
-/** "This charge is that subscription's bill": kept as its proof, never filed beside it. */
 function answerBill(id, subId) {
+  if (checkPeriodLock(id)) return false;
   const line = lineById(id);
   const sub = subscriptions().find(s => s && String(s.id) === String(subId));
   if (!line || !sub) return false;
@@ -987,22 +1801,17 @@ function answerBill(id, subId) {
   return true;
 }
 
-/** The subscription charge a charge in To review looks like, or null. */
 function billFor(id) {
   return sorted().review.find(item => item.line.id === id)?.bill || null;
 }
 
-/** The publisher's answer on one charge, and what to offer next. */
 function answer(id, as, bill = billFor(id), cat = pendingCat.get(id) || '') {
+  if (checkPeriodLock(id)) return;
   const line = lineById(id);
   if (!line || !HAND_ANSWERS.includes(as) || as === 'split') return;
-  // What the app guessed before this answer: a different answer is a correction,
-  // and a correction is what a rule is offered for.
   const guessed = as === 'business' || as === 'personal' || as === 'transfer' ? guessFor(line, findRuleFor(line)) : null;
   if (as === 'business' && !cat && guessed?.as === 'business') cat = guessed.category || '';
   pendingCat.delete(id);
-  // Business on a subscription's bill would count it twice: keep it with the
-  // subscription instead, and say so. "Not this one" first files it on its own.
   if (as === 'business' && bill) {
     answerBill(id, bill.sub.id);
     message = `${line.description || 'This charge'} is your ${bill.sub.desc || 'subscription'} bill, which the subscription already counts. It is kept as that charge’s proof instead of being filed twice. If it is a separate cost, Move it back and press Not this one.`;
@@ -1011,8 +1820,9 @@ function answer(id, as, bill = billFor(id), cat = pendingCat.get(id) || '') {
   madeSub = '';
   const now = Date.now();
   data.answers[id] = as === 'business' && cat ? { as, cat, at: now } : { as, at: now };
+  if (data.splits?.[id]?.rows?.length) data.splits[id] = { rows: [], at: now };
   if (splitOpen === id) splitOpen = '';
-  if (data.links[id] === 'none') setLink(id, undefined);   // the old "Not needed" gives way to the answer
+  if (data.links[id] === 'none') setLink(id, undefined);
   offer = null;
   const recipient = etransferRecipient(line);
   if (recipient) {
@@ -1021,32 +1831,30 @@ function answer(id, as, bill = billFor(id), cat = pendingCat.get(id) || '') {
     return;
   }
   message = `${line.description || 'The charge'} filed as ${as === 'business' && cat ? `business, under ${cat}` : ANSWER_WORD[as].toLowerCase()}.`;
-  if (as === 'cash') return;   // each withdrawal is asked about: no rule for cash
+  if (as === 'cash') return;
   const shop = String(line.description || '').trim().slice(0, 40);
   const existing = cleanBankRules(data.rules).find(r => r.match.toLowerCase() === shop.toLowerCase());
   const same = existing && existing.as === as && existing.auto && (as !== 'business' || !cat || existing.cat === cat);
   if (shop.replace(/[^a-z]/gi, '').length >= 2 && !same) {
     offer = { match: shop, as, cat: as === 'business' ? cat : '' };
-    // Said plainly when the app had it wrong, so the rule reads as the fix.
     const corrected = guessed && (guessed.as !== as || (as === 'business' && cat && guessed.category && guessed.category !== cat));
     if (corrected) message += ' The app guessed differently, so it will learn from this.';
   }
 }
 
-/** Put a filed charge back in "To review". */
 function moveBack(id) {
+  if (checkPeriodLock(id)) return;
   const line = lineById(id);
   if (!line) return;
   const now = Date.now();
   offer = null;
-  // Marked refunded by mistake: undo the refund and leave the charge filed as before.
+  if (data.splits?.[id]?.rows?.length) data.splits[id] = { rows: [], at: now };
   const refundId = data.refunds[id]?.by;
   if (refundId) {
     data.refunds[id] = { no: refundId, at: now };
     message = `${line.description || 'The charge'} is no longer marked refunded and is back in your expenses.`;
     return;
   }
-  // A charge set aside as a copy of another: you say it is a charge of its own.
   if (bankCopies(data.lines, { answers: data.answers, links: data.links }).has(id)) {
     data.answers[id] = { as: 'review', at: now, notCopy: true };
     message = `${line.description || 'The charge'} is back in To review as a charge of its own.`;
@@ -1055,7 +1863,7 @@ function moveBack(id) {
   const recipient = etransferRecipient(line);
   const own = answerOf(data.answers, id);
   if (data.links[id] === 'none') setLink(id, undefined);
-  if (HAND_ANSWERS.includes(own) || own === 'subscription') {
+  if (HAND_ANSWERS.includes(own) || own === 'subscription' || own === 'multi_split') {
     cannotKeep.delete(id);
     data.answers[id] = { as: '', at: now };
     if (recipient && answerOf(data.who, recipient) === own) data.who[recipient] = { as: '', at: now };
@@ -1067,12 +1875,10 @@ function moveBack(id) {
     message = `E-transfers to ${recipientLabel(recipient)} are back in To review, and the app will ask about them again.`;
     return;
   }
-  // Filed by a rule, a matching transfer or the bank's label: hold this one for an answer.
   data.answers[id] = { as: 'review', at: now };
   message = `${line.description || 'The charge'} is back in To review.`;
 }
 
-/** One answer for every charge in a shop group (or to one e-transfer recipient). */
 function answerGroup(key, as) {
   const group = groupReview(sorted().review).find(g => g.key === key);
   if (!group || !HAND_ANSWERS.includes(as) || as === 'split') return;
@@ -1082,15 +1888,14 @@ function answerGroup(key, as) {
   for (const item of group.items) answer(item.line.id, as, item.bill || null, cat);
   if (first.recipient) return;
   message = `${group.items.length} charges from ${group.label || 'this shop'} filed as ${cat ? `business, under ${cat}` : ANSWER_WORD[as].toLowerCase()}.`;
-  // The words the charges share, so the rule covers every branch or order number.
   const shop = shopWords(first.line.description).slice(0, 40);
   offer = as !== 'cash' && shop.replace(/[^a-z]/gi, '').length >= 2 ? { match: shop, as, cat } : null;
 }
 
 const splitInput = id => [...host.querySelectorAll('[data-bank-split-amount]')].find(el => el.dataset.bankSplitAmount === id) || null;
 
-/** "Part business": only the amount given goes into the ledger. */
 function saveSplit(id) {
+  if (checkPeriodLock(id)) return false;
   const line = lineById(id);
   const input = splitInput(id);
   const part = Math.round(Number(String(input?.value || '').replace(',', '.')) * 100) / 100;
@@ -1108,12 +1913,6 @@ function saveSplit(id) {
   return true;
 }
 
-/**
- * "Make it a monthly bill": a subscription in the Tax Centre from the shop's
- * charges in the bank, starting on the first one, and every one of those
- * charges kept as its proof. Charges already answered personal, a transfer,
- * cash or split keep that answer: your own choice wins.
- */
 async function makeSubscription(id) {
   const series = repeatSeries(data.lines).get(id);
   if (!series || !deps.addSubscriptionFromBank) return;
@@ -1125,7 +1924,7 @@ async function makeSubscription(id) {
   const now = Date.now();
   let count = 0;
   for (const lineId of series.ids) {
-    if (['personal', 'transfer', 'cash', 'split'].includes(answerOf(data.answers, lineId))) continue;
+    if (['personal', 'transfer', 'cash', 'split'].includes(answerOf(data.answers, lineId)) || reconciledLineMap(data.reconciliations).has(lineId)) continue;
     data.answers[lineId] = { as: 'subscription', subId: String(sub.id), at: now };
     if (data.links[lineId] === 'none' || data.links[lineId] === 'nomatch') setLink(lineId, undefined);
     count++;
@@ -1138,7 +1937,6 @@ async function makeSubscription(id) {
   await commit();
 }
 
-/** Search Gmail for a charge's receipt: the shop's name, a few days either side. */
 async function findReceipt(id) {
   const line = lineById(id);
   if (!line || !deps.findBankReceipt) return;
@@ -1148,7 +1946,6 @@ async function findReceipt(id) {
   if (!opened) { message = 'Could not open the Gmail finder. Open the Gmail Finder tab and search for the shop there.'; render(); }
 }
 
-/** The charges in Ready to file right now, as the screen shows them. */
 function readyItems() {
   const result = sorted();
   const rest = result.review.filter(item => !item.bill);
@@ -1156,13 +1953,6 @@ function readyItems() {
   return planReview(rest.filter(item => !extra.usedLines.has(item.line.id)), { history: brain().history, askAbove: askAbove() }).ready;
 }
 
-/**
- * Ask the AI (the publisher's own free Google key, or their backup) about the
- * charges nothing else could guess: one question for up to 30 shops, each shop
- * asked once and its answer used for all its charges. Only the shop's wording,
- * the amount and the bank's shop type go out. A guess files nothing; it shows
- * as "A guess" with the AI's reason. Skipped offline and without a key.
- */
 async function askAiForLeftovers(force = false) {
   if (aiBusy || (aiTried && !force) || !deps?.readAi || !deps.hasAppAi?.() || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
   const list = categories();
@@ -1201,7 +1991,29 @@ async function askAiForLeftovers(force = false) {
   }
 }
 
-/** The month check's form, filled with the newest account and last whole month. */
+function openInspector(id, initialTab = 'details') {
+  const line = lineById(id);
+  if (!line) return;
+  inspectLineId = id;
+  inspectTab = isMoneyInLine(line) && initialTab === 'split' ? 'details' : initialTab;
+  matchQuery = '';
+  selectedMatchIds = new Set();
+  const existing = data.splits?.[id]?.rows;
+  if (Array.isArray(existing) && existing.length >= 2) {
+    splitDraft = existing.map(r => ({ ...r, amount: Number(r.amount).toFixed(2) }));
+  } else {
+    const cents = Math.abs(toCents(line.amount));
+    const half = Math.floor(cents / 2);
+    const rem = cents - half;
+    const cat = data.answers?.[id]?.cat || categoryFor(line) || 'Other';
+    splitDraft = [
+      { cat, bookId: '', tripId: '', memo: '', amount: (half / 100).toFixed(2) },
+      { cat: 'Personal', bookId: '', tripId: '', memo: '', amount: (rem / 100).toFixed(2) },
+    ];
+  }
+  render();
+}
+
 function monthForm() {
   const accounts = accountsHeld(data.lines);
   if (!accounts.length) return null;
@@ -1231,7 +2043,6 @@ function readMonthInputs() {
   month.end = val('[data-bank-month-end]') ?? month.end;
 }
 
-/** Does this month add up to the statement? Saved, so the month shows as checked. */
 function runMonthCheck() {
   readMonthInputs();
   if (!month) return;
@@ -1273,7 +2084,6 @@ function monthResult(r, currency = 'CAD') {
     <ul class="bank-month-causes">${lines.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>`;
 }
 
-/** The month check: a statement's opening and closing balance against what the app holds. */
 function renderMonth() {
   const form = monthForm();
   if (!form) return '';
@@ -1299,14 +2109,490 @@ function renderMonth() {
   </details>`;
 }
 
+function triggerCsvDownload(csvText, filename) {
+  downloadBlob(new Blob(['\uFEFF' + csvText], { type: 'text/csv;charset=utf-8' }), filename);
+}
+
+function openPrintReport(html) {
+  try {
+    const win = typeof window.open === 'function' ? window.open('', '_blank', 'noopener,noreferrer') : null;
+    if (win?.document) {
+      win.document.open();
+      win.document.write(html);
+      win.document.close();
+      win.focus?.();
+      win.print?.();
+      return true;
+    }
+  } catch { /* fallback below */ }
+  downloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), `reconciliation-${reconDraft?.statementDate || 'report'}.html`);
+  return true;
+}
+
 async function onClick(event) {
   if (event.target.closest('.bank-rules > summary')) { rulesOpen = !rulesOpen; return; }
   if (event.target.closest('.bank-month > summary')) { monthOpen = !monthOpen; return; }
   const target = event.target.closest('button');
   if (!target || target.disabled) return;
   const ds = target.dataset;
-  if (ds.bankPeriod) { period = ds.bankPeriod; render(); return; }
+
+  if (ds.bankPeriod) { period = ds.bankPeriod; selectedIds.clear(); render(); return; }
   if (ds.bankPile) { pile = ds.bankPile; message = ''; offer = null; madeSub = ''; render(); return; }
+
+  // Account cards & Opening Balance editor
+  if ('bankAccountCard' in ds) {
+    selectedAccount = ds.bankAccountCard || '';
+    reconDraft = null;
+    selectedIds.clear();
+    render();
+    return;
+  }
+  if (ds.bankOpeningOpen) {
+    openingEditFor = openingEditFor === ds.bankOpeningOpen ? '' : ds.bankOpeningOpen;
+    render();
+    return;
+  }
+  if ('bankOpeningCancel' in ds) { openingEditFor = ''; render(); return; }
+  if (ds.bankOpeningSave) {
+    const acc = ds.bankOpeningSave;
+    const bal = Number(host.querySelector('[data-bank-opening-balance]')?.value || 0);
+    const dt = String(host.querySelector('[data-bank-opening-date]')?.value || '').trim();
+    const kind = String(host.querySelector('[data-bank-opening-kind]')?.value || 'checking');
+    if (!Number.isFinite(bal)) { message = 'Enter a valid opening balance.'; render(); return; }
+    data.accountMeta[acc] = {
+      openingBalance: Math.round(bal * 100) / 100,
+      openingDate: dt,
+      kind: kind === 'credit' ? 'credit' : 'checking',
+      at: Date.now(),
+    };
+    openingEditFor = '';
+    reconDraft = null;
+    audit('opening_balance', `Updated opening balance for ${acc} to ${money(bal, baseCurrency())}`, { account: acc });
+    await save();
+    message = `Saved opening balance for ${acc}.`;
+    render();
+    return;
+  }
+  if (ds.bankReconJump) {
+    selectedAccount = ds.bankReconJump;
+    reconDraft = null;
+    pile = 'reconcile';
+    render();
+    return;
+  }
+
+  // Enterprise Toolbar actions
+  if ('bankFilterClear' in ds) {
+    filters = { search: '', dir: 'all', status: 'all', minAmt: '', maxAmt: '' };
+    sortState = { col: 'date', dir: 'desc' };
+    selectedAccount = '';
+    render();
+    return;
+  }
+  if ('bankAuditToggle' in ds) { showAudit = !showAudit; render(); return; }
+  if (ds.bankSortCol) {
+    const col = ds.bankSortCol;
+    sortState = sortState.col === col
+      ? { col, dir: sortState.dir === 'asc' ? 'desc' : 'asc' }
+      : { col, dir: col === 'payee' ? 'asc' : 'desc' };
+    render();
+    return;
+  }
+  if ('bankExportCsv' in ds || 'bankExportSelected' in ds) {
+    const reconMap = reconciledLineMap(data.reconciliations);
+    const rows = buildRegisterRows(sorted(), computeDeposits(), reconMap)
+      .filter(r => !('bankExportSelected' in ds) || selectedIds.has(r.line.id));
+    const csv = buildRegisterCsv(rows.map(r => ({
+      date: r.line.date,
+      account: r.account,
+      direction: r.direction === 'in' ? 'In' : 'Out',
+      payee: r.payee,
+      description: r.rawBankText,
+      amount: r.line.amount,
+      status: r.status,
+      category: r.category,
+      bookTitle: r.bookTitle,
+      memo: r.memo,
+      receiptStatus: r.receiptStatus,
+      reconciled: r.reconciled,
+      id: r.line.id,
+    })));
+    triggerCsvDownload(csv, 'bank-check-register.csv');
+    message = `Exported ${rows.length} row${rows.length === 1 ? '' : 's'} to bank-check-register.csv.`;
+    render();
+    return;
+  }
+
+  // Batch Selection & Sticky Bulk Actions
+  if ('bankSelectAll' in ds) {
+    const reconMap = reconciledLineMap(data.reconciliations);
+    const ids = visibleRowIdsForCurrentTab(
+      filterChargesResult(sorted(), reconMap),
+      filterDepositsResult(computeDeposits(), reconMap),
+      buildRegisterRows(sorted(), computeDeposits(), reconMap),
+    );
+    ids.forEach(id => selectedIds.add(id));
+    render();
+    return;
+  }
+  if ('bankSelectClear' in ds) { selectedIds.clear(); render(); return; }
+  if (ds.bankBulk) {
+    const action = ds.bankBulk;
+    const bulkCat = host.querySelector('[data-bank-bulk-cat]')?.value || '';
+    const reconMap = reconciledLineMap(data.reconciliations);
+    let updated = 0, skippedLocked = 0;
+    const now = Date.now();
+    for (const id of [...selectedIds]) {
+      if (reconMap.has(String(id))) { skippedLocked++; continue; }
+      const line = lineById(id);
+      if (!line) continue;
+      if (isMoneyInLine(line)) {
+        if (action === 'back') {
+          data.depositAnswers[id] = { value: '', at: now };
+          delete data.depositLinks[id];
+        } else if (action === 'transfer') {
+          data.depositAnswers[id] = { value: 'transfer_in', at: now };
+        } else if (action === 'personal') {
+          data.depositAnswers[id] = { value: 'owner_contrib', at: now };
+        } else if (action === 'business') {
+          data.depositAnswers[id] = { value: 'other_income', at: now };
+          if (bulkCat) data.depositCats[id] = { value: bulkCat, at: now };
+        }
+        updated++;
+      } else {
+        if (action === 'back') moveBack(id);
+        else answer(id, action, null, bulkCat);
+        updated++;
+      }
+    }
+    selectedIds.clear();
+    audit('bulk_action', `Bulk "${action}" applied to ${updated} transaction(s)`, { detail: skippedLocked ? `${skippedLocked} locked skipped` : '' });
+    message = `Updated ${updated} transaction${updated === 1 ? '' : 's'}${skippedLocked ? ` (${skippedLocked} locked skipped)` : ''}.`;
+    await commit();
+    return;
+  }
+
+  // Money-In / Deposits actions
+  if (ds.bankDepAccept) {
+    const id = ds.bankDepAccept;
+    if (checkPeriodLock(id)) return;
+    const now = Date.now();
+    const depAns = ds.matchAnswer || 'payout';
+    data.depositAnswers[id] = { value: depAns, at: now };
+    data.depositLinks[id] = { id: ds.matchId || '', at: now };
+    audit('deposit_match', `Accepted deposit match (${depAns}) for ${lineById(id)?.description || id}`, { lineId: id });
+    message = 'Deposit matched.';
+    await commit();
+    return;
+  }
+  if (ds.bankDepAnswer) {
+    const id = ds.line;
+    if (checkPeriodLock(id)) return;
+    const val = ds.bankDepAnswer;
+    if (!DEPOSIT_ANSWERS.has(val)) return;
+    const now = Date.now();
+    data.depositAnswers[id] = { value: val, at: now };
+    if (val === 'other_income') {
+      const catEl = [...host.querySelectorAll('[data-bank-dep-cat]')].find(el => el.dataset.bankDepCat === id);
+      const catVal = catEl?.value || data.depositCats?.[id]?.value || 'Other Business Income';
+      data.depositCats[id] = { value: catVal, at: now };
+    }
+    audit('deposit_classify', `Classified deposit as ${val} (${lineById(id)?.description || id})`, { lineId: id });
+    message = val === 'other_income' ? 'Recorded as Other Business Income (filed to Tax Centre).' : `Deposit marked as ${val.replace('_', ' ')}.`;
+    await commit();
+    return;
+  }
+  if (ds.bankDepBack) {
+    const id = ds.bankDepBack;
+    if (checkPeriodLock(id)) return;
+    const now = Date.now();
+    data.depositAnswers[id] = { value: '', at: now };
+    delete data.depositLinks[id];
+    audit('deposit_back', `Moved deposit back to review (${id})`, { lineId: id });
+    message = 'Deposit moved back to review.';
+    await commit();
+    return;
+  }
+
+  // Transaction Inspector Drawer (Details / Multi-Split / Find Match)
+  if (ds.bankInspect) {
+    openInspector(ds.bankInspect, ds.bankOpenSplit ? 'split' : 'details');
+    return;
+  }
+  if ('bankInspectClose' in ds) { inspectLineId = ''; render(); return; }
+  if (ds.bankInspectTab) { inspectTab = ds.bankInspectTab; render(); return; }
+
+  if (ds.bankDetailsSave) {
+    const id = ds.bankDetailsSave;
+    if (checkPeriodLock(id)) return;
+    const line = lineById(id);
+    if (!line) return;
+    const memoVal = host.querySelector('[data-bank-memo-input]')?.value || '';
+    const catVal = host.querySelector('[data-bank-details-cat]')?.value || '';
+    const bookVal = host.querySelector('[data-bank-details-book]')?.value || '';
+    const tripVal = String(host.querySelector('[data-bank-details-trip]')?.value || '').trim();
+    const now = Date.now();
+    setMemoValue(id, memoVal);
+
+    if (isMoneyInLine(line)) {
+      if (catVal) data.depositCats[id] = { value: catVal, at: now };
+      if (!data.depositAnswers?.[id]?.value) data.depositAnswers[id] = { value: 'other_income', at: now };
+    } else {
+      const prev = data.answers?.[id] || {};
+      if (bookVal || tripVal || catVal || prev.as === 'business') {
+        data.answers[id] = {
+          ...prev,
+          as: prev.as && prev.as !== 'review' ? prev.as : 'business',
+          cat: catVal || prev.cat || '',
+          bookId: bookVal,
+          trip: tripVal,
+          at: now,
+        };
+      }
+    }
+    audit('details_save', `Updated details/memo for ${line.description || id}`, { lineId: id });
+    message = 'Saved transaction details.';
+    await commit();
+    return;
+  }
+
+  // Multi-Split editor buttons
+  if ('bankMsAdd' in ds) {
+    splitDraft.push({ cat: 'Other', bookId: '', tripId: '', memo: '', amount: '0.00' });
+    render();
+    return;
+  }
+  if ('bankMsDel' in ds) {
+    const idx = Number(ds.bankMsDel);
+    if (splitDraft.length > 2) splitDraft.splice(idx, 1);
+    render();
+    return;
+  }
+  if ('bankMsEven' in ds) {
+    const line = lineById(inspectLineId);
+    if (line) {
+      const totalCents = Math.abs(toCents(line.amount));
+      const n = Math.max(2, splitDraft.length);
+      const each = Math.floor(totalCents / n);
+      let rem = totalCents - each * n;
+      splitDraft = splitDraft.map((r, i) => {
+        const c = each + (i === n - 1 ? rem : 0);
+        return { ...r, amount: (c / 100).toFixed(2) };
+      });
+      render();
+    }
+    return;
+  }
+  if (ds.bankMsSave) {
+    const id = ds.bankMsSave;
+    if (checkPeriodLock(id)) return;
+    const line = lineById(id);
+    if (!line) return;
+    const targetCents = Math.abs(toCents(line.amount));
+    const parsedRows = splitDraft.map(r => ({
+      cat: String(r.cat || 'Other').trim(),
+      bookId: String(r.bookId || '').trim(),
+      tripId: String(r.tripId || '').trim(),
+      memo: String(r.memo || '').trim(),
+      amount: fromCents(Math.max(0, toCents(r.amount))),
+    })).filter(r => toCents(r.amount) > 0);
+    const sumCents = parsedRows.reduce((s, r) => s + toCents(r.amount), 0);
+    if (parsedRows.length < 2 || sumCents !== targetCents) {
+      message = `Split lines must add up to ${money(fromCents(targetCents), line.currency)} before saving.`;
+      render();
+      return;
+    }
+    const now = Date.now();
+    data.splits[id] = { rows: parsedRows, at: now };
+    data.answers[id] = { as: 'business', multiSplit: true, at: now };
+    if (data.links[id] === 'none' || data.links[id] === 'nomatch') setLink(id, undefined);
+    // Clear existing ledger rows for this line first so split rows write cleanly
+    if (deps.removeBankSplitExpenses) await deps.removeBankSplitExpenses(id);
+    audit('multi_split', `Split ${line.description || id} across ${parsedRows.length} lines`, { lineId: id });
+    message = `Saved ${parsedRows.length}-way split.`;
+    await commit();
+    return;
+  }
+
+  // Manual Find Match drawer apply
+  if (ds.bankMatchApply) {
+    const id = ds.bankMatchApply;
+    if (checkPeriodLock(id)) return;
+    const line = lineById(id);
+    if (!line || !selectedMatchIds.size) return;
+    const ids = [...selectedMatchIds];
+    const now = Date.now();
+    if (isMoneyInLine(line)) {
+      data.depositAnswers[id] = { value: 'payout', at: now };
+      data.depositLinks[id] = { ids, id: ids[0], label: `${ids.length} matched record${ids.length === 1 ? '' : 's'}`, at: now };
+    } else if (ids.length === 1) {
+      setLink(id, ids[0]);
+      delete data.combos[id];
+    } else {
+      data.combos[id] = { ids, at: now };
+    }
+    audit('manual_match', `Manually matched ${line.description || id} to ${ids.length} record(s)`, { lineId: id });
+    inspectLineId = '';
+    message = `Matched ${ids.length} record${ids.length === 1 ? '' : 's'} to this bank transaction.`;
+    await commit();
+    return;
+  }
+
+  // Reconciliation Tab actions
+  if ('bankReconSelectAll' in ds && reconDraft) {
+    const copiesSet = new Set(bankCopies(data.lines, { answers: data.answers, links: data.links }).keys());
+    const rows = reconcilableLines(data.lines, reconDraft.account, reconDraft.statementDate, data.reconciliations, {
+      activeReconId: reconDraft.id,
+      copyIds: copiesSet,
+    });
+    reconDraft.clearedIds = autoSelectStatementLines(rows);
+    render();
+    return;
+  }
+  if ('bankReconClearAll' in ds && reconDraft) { reconDraft.clearedIds = []; render(); return; }
+  if (ds.bankReconFilter) { reconFilters.mode = ds.bankReconFilter; render(); return; }
+  if ('bankReconLock' in ds && reconDraft) {
+    const copiesSet = new Set(bankCopies(data.lines, { answers: data.answers, links: data.links }).keys());
+    const rows = reconcilableLines(data.lines, reconDraft.account, reconDraft.statementDate, data.reconciliations, {
+      activeReconId: reconDraft.id,
+      copyIds: copiesSet,
+    });
+    const summary = computeReconciliation({
+      rows,
+      clearedIds: reconDraft.clearedIds || [],
+      openingBalance: reconDraft.openingBalance,
+      endingBalance: reconDraft.endingBalance,
+      accountKind: reconDraft.accountKind || accountKindOf(reconDraft.account, data.accountMeta),
+    });
+    const res = lockReconciliation(reconDraft, summary);
+    if (res.error) { message = res.error; render(); return; }
+    data.reconciliations[res.recon.id] = res.recon;
+    audit('recon_lock', `Locked ${res.recon.account} reconciliation through ${res.recon.statementDate} (${money(res.recon.endingBalance, baseCurrency())})`, {
+      account: res.recon.account,
+      reconId: res.recon.id,
+    });
+    reconDraft = null;
+    await save();
+    message = `Reconciliation locked for ${res.recon.account} (${shortDay(res.recon.statementDate)}).`;
+    render();
+    return;
+  }
+  if (ds.bankReconReopen) {
+    const rec = data.reconciliations?.[ds.bankReconReopen];
+    if (!rec) return;
+    const reopened = reopenReconciliation(rec, 'Owner reopened');
+    data.reconciliations[rec.id] = reopened;
+    reconDraft = { ...reopened };
+    selectedAccount = rec.account;
+    audit('recon_reopen', `Reopened reconciliation ${rec.account} (${rec.statementDate})`, { account: rec.account, reconId: rec.id });
+    await save();
+    message = `Reopened reconciliation for ${rec.account} (${shortDay(rec.statementDate)}).`;
+    render();
+    return;
+  }
+  if ('bankReconCsv' in ds || ds.bankReconHistCsv || 'bankReconPrint' in ds || ds.bankReconHistPrint) {
+    const histId = ds.bankReconHistCsv || ds.bankReconHistPrint;
+    const targetRecon = histId ? data.reconciliations?.[histId] : reconDraft;
+    if (!targetRecon) return;
+    const copiesSet = new Set(bankCopies(data.lines, { answers: data.answers, links: data.links }).keys());
+    const rows = reconcilableLines(data.lines, targetRecon.account, targetRecon.statementDate, data.reconciliations, {
+      activeReconId: targetRecon.id,
+      includeLockedOther: Boolean(histId),
+      copyIds: copiesSet,
+    });
+    const summary = computeReconciliation({
+      rows: histId ? rows.filter(r => (targetRecon.clearedIds || []).includes(r.line.id) || r.lockedRecon?.id === targetRecon.id) : rows,
+      clearedIds: targetRecon.clearedIds || [],
+      openingBalance: targetRecon.openingBalance,
+      endingBalance: targetRecon.endingBalance,
+      accountKind: targetRecon.accountKind || accountKindOf(targetRecon.account, data.accountMeta),
+    });
+    if ('bankReconCsv' in ds || ds.bankReconHistCsv) {
+      triggerCsvDownload(buildReconciliationCsv(targetRecon, summary), `reconciliation-${targetRecon.statementDate || 'draft'}.csv`);
+      message = 'Exported reconciliation CSV.';
+      render();
+    } else {
+      openPrintReport(buildReconciliationPrintHtml(targetRecon, summary, { currency: baseCurrency() }));
+    }
+    return;
+  }
+
+  // Enterprise Rules Tab actions
+  if ('bankEruleCadd' in ds) { ruleDraft.conditions.push({ field: 'description', op: 'contains', value: '' }); render(); return; }
+  if ('bankEruleCdel' in ds) {
+    const idx = Number(ds.bankEruleCdel);
+    if (ruleDraft.conditions.length > 1) ruleDraft.conditions.splice(idx, 1);
+    render();
+    return;
+  }
+  if ('bankEruleSadd' in ds) {
+    ruleDraft.splitTemplate.push({ pct: ruleDraft.splitTemplate.length ? 50 : 50, cat: 'Other', bookId: '' });
+    render();
+    return;
+  }
+  if ('bankEruleSdel' in ds) { ruleDraft.splitTemplate.splice(Number(ds.bankEruleSdel), 1); render(); return; }
+  if ('bankEruleReset' in ds) { ruleDraft = freshRuleDraft(); rulePreview = null; render(); return; }
+  if ('bankEruleTest' in ds) {
+    const copiesSet = new Set(bankCopies(data.lines, { answers: data.answers, links: data.links }).keys());
+    rulePreview = previewBankRule(ruleDraft, data.lines, { copyIds: copiesSet });
+    render();
+    return;
+  }
+  if ('bankEruleSave' in ds) {
+    const res = addAdvancedBankRule(data.rules, ruleDraft);
+    if (res.error) { message = res.error; render(); return; }
+    data.rules = res.rules;
+    audit('rule_save', `Saved priority rule "${res.rule.name || res.rule.match}"`);
+    ruleDraft = freshRuleDraft();
+    rulePreview = null;
+    message = `Saved rule “${res.rule.name || res.rule.match}”.`;
+    await commit();
+    return;
+  }
+  if (ds.bankEruleEdit) {
+    const found = orderedBankRules(data.rules).find(r => r.id === ds.bankEruleEdit);
+    if (found) {
+      ruleDraft = {
+        ...freshRuleDraft(),
+        ...found,
+        conditions: found.conditions?.length
+          ? found.conditions.map(c => ({ ...c }))
+          : [{ field: 'shop', op: 'word', value: found.match || '' }],
+        splitTemplate: Array.isArray(found.splitTemplate) ? found.splitTemplate.map(s => ({ ...s })) : [],
+      };
+      rulePreview = null;
+      render();
+    }
+    return;
+  }
+  if (ds.bankEruleMove) {
+    const dir = Number(ds.dir) || -1;
+    data.rules = moveBankRule(data.rules, ds.bankEruleMove, dir);
+    audit('rule_reorder', `Reordered rule ${ds.bankEruleMove}`);
+    await commit();
+    return;
+  }
+  if (ds.bankEruleToggle) {
+    data.rules = setBankRuleEnabled(data.rules, ds.bankEruleToggle);
+    audit('rule_toggle', `Toggled rule ${ds.bankEruleToggle}`);
+    await commit();
+    return;
+  }
+  if (ds.bankEruleAuto) {
+    const rule = orderedBankRules(data.rules).find(r => String(r.id) === ds.bankEruleAuto);
+    if (rule) data.rules = changeBankRule(data.rules, rule.id, { auto: !rule.auto });
+    message = ''; offer = null; await commit(); return;
+  }
+  if (ds.bankEruleRemove) {
+    const rule = orderedBankRules(data.rules).find(r => String(r.id) === ds.bankEruleRemove);
+    if (rule) data.rules = changeBankRule(data.rules, rule.id, { removed: true });
+    audit('rule_remove', `Removed rule "${rule?.name || rule?.match || ds.bankEruleRemove}"`);
+    offer = null; message = rule ? `Rule “${rule.name || rule.match}” removed.` : '';
+    await commit();
+    return;
+  }
+
+  // Legacy Bank Check actions (preserved 100%)
   if (ds.bankConfirm) { setLink(ds.bankConfirm, ds.expense); message = ''; offer = null; await commit(); return; }
   if (ds.bankReject) {
     const wasBill = !!target.closest('.bank-bill');
@@ -1321,7 +2607,6 @@ async function onClick(event) {
   if (ds.bankFileCat !== undefined) { pendingCat.set(ds.bankFileCat, ds.cat || ''); if (!ds.cat) pendingCat.delete(ds.bankFileCat); catFor = ''; answer(ds.bankFileCat, 'business'); await commit(); return; }
   if (ds.bankDiffCat) { catFor = catFor === ds.bankDiffCat ? '' : ds.bankDiffCat; render(); return; }
   if (ds.bankAnswer) {
-    // Business with nothing guessed asks which category first, in one short strip, so the long dropdown is not on every row.
     if (ds.bankAnswer === 'business' && categories().length && !billFor(ds.line)) {
       const item = sorted().review.find(it => it.line.id === ds.line);
       if (item && !item.cash && !item.suggest?.category && !pendingCat.get(ds.line)) { catFor = ds.line; render(); return; }
@@ -1331,6 +2616,7 @@ async function onClick(event) {
   }
   if (ds.bankGroupAnswer) { answerGroup(ds.group, ds.bankGroupAnswer); await commit(); return; }
   if (ds.bankSplit) {
+    if (checkPeriodLock(ds.bankSplit)) return;
     splitOpen = splitOpen === ds.bankSplit ? '' : ds.bankSplit; render();
     splitInput(ds.bankSplit)?.focus();
     return;
@@ -1342,15 +2628,20 @@ async function onClick(event) {
   if ('bankReadyAll' in ds) {
     const now = Date.now();
     const items = readyItems();
+    const reconMap = reconciledLineMap(data.reconciliations);
+    let filedCnt = 0;
     for (const item of items) {
+      if (reconMap.has(String(item.line.id))) continue;
       const { as, category } = item.suggest;
       data.answers[item.line.id] = as === 'business' && category ? { as, cat: category, at: now } : { as, at: now };
+      filedCnt++;
     }
-    message = `${items.length} charge${items.length === 1 ? '' : 's'} filed. Use Move back in Done on any that are wrong.`; offer = null;
+    audit('ready_all', `Filed ${filedCnt} ready charges at once`);
+    message = `${filedCnt} charge${filedCnt === 1 ? '' : 's'} filed. Use Move back in Done on any that are wrong.`; offer = null;
     await commit(); return;
   }
   if (ds.bankReadyNo) {
-    // Held for a closer look: it moves down to Needs an answer, with its guess.
+    if (checkPeriodLock(ds.bankReadyNo)) return;
     data.answers[ds.bankReadyNo] = { as: 'review', at: Date.now() };
     message = 'Moved to Needs an answer.'; offer = null;
     await commit(); return;
@@ -1361,17 +2652,18 @@ async function onClick(event) {
     await commit(); return;
   }
   if (ds.bankCombo) {
+    if (checkPeriodLock(ds.bankCombo)) return;
     const ids = String(ds.ids || '').split(',').filter(Boolean);
     data.combos[ds.bankCombo] = { ids, at: Date.now() };
     message = `Matched to ${ids.length} receipts, so the charge is counted once.`; offer = null;
     await commit(); return;
   }
   if (ds.bankComboNo) { data.combos[ds.bankComboNo] = { no: true, at: Date.now() }; message = 'Those receipts are no longer offered for this charge.'; offer = null; await commit(); return; }
-  if (ds.bankUndoCombo) { data.combos[ds.bankUndoCombo] = { at: Date.now() }; message = 'Back in To review.'; offer = null; await commit(); return; }
+  if (ds.bankUndoCombo) { if (checkPeriodLock(ds.bankUndoCombo)) return; data.combos[ds.bankUndoCombo] = { at: Date.now() }; message = 'Back in To review.'; offer = null; await commit(); return; }
   if (ds.bankPart) {
     const now = Date.now();
     const ids = String(ds.lines || '').split(',').filter(Boolean);
-    for (const id of ids) data.parts[id] = { of: ds.bankPart, at: now };
+    for (const id of ids) if (!reconciledLineMap(data.reconciliations).has(id)) data.parts[id] = { of: ds.bankPart, at: now };
     message = `The ${ids.length} charges are matched to one receipt, so it is counted once.`; offer = null;
     await commit(); return;
   }
@@ -1382,6 +2674,7 @@ async function onClick(event) {
     await commit(); return;
   }
   if (ds.bankUndoPart) {
+    if (checkPeriodLock(ds.bankUndoPart)) return;
     const of = data.parts[ds.bankUndoPart]?.of;
     const now = Date.now();
     for (const [id, entry] of Object.entries(data.parts)) if (id === ds.bankUndoPart || (of && entry?.of === of)) data.parts[id] = { at: now };
@@ -1389,9 +2682,9 @@ async function onClick(event) {
     await commit(); return;
   }
   if (ds.bankRefund) {
+    if (checkPeriodLock(ds.bankRefund)) return;
     const charge = lineById(ds.bankRefund);
     data.refunds[ds.bankRefund] = { by: ds.refund, at: Date.now() };
-    // A cost the publisher filed by hand stays theirs to change: say where it is.
     const link = data.links[ds.bankRefund];
     const row = link && link !== 'none' && link !== 'nomatch' ? ledgerCosts().find(e => String(e.id) === String(link)) : null;
     message = row && row.bankLine !== ds.bankRefund
@@ -1406,7 +2699,7 @@ async function onClick(event) {
   if ('bankRule' in ds && offer) {
     const added = addBankRule(data.rules, { match: offer.match, as: offer.as, cat: offer.cat, auto: true });
     if (added.error) message = added.error;
-    else { data.rules = added.rules; message = `Rule added: charges with “${added.rule.match}” are filed as ${added.rule.cat ? `business, under ${added.rule.cat},` : ANSWER_WORD[added.rule.as].toLowerCase()} by themselves. Your rules are listed under the charges.`; }
+    else { data.rules = added.rules; audit('rule_add', `Added quick rule for "${added.rule.match}"`); message = `Rule added: charges with “${added.rule.match}” are filed as ${added.rule.cat ? `business, under ${added.rule.cat},` : ANSWER_WORD[added.rule.as].toLowerCase()} by themselves. Your rules are listed under the charges.`; }
     offer = null; await commit(); return;
   }
   if ('bankRuleAdd' in ds) {
@@ -1416,6 +2709,7 @@ async function onClick(event) {
     rulesOpen = true; offer = null;
     if (added.error) { message = added.error; render(); return; }
     data.rules = added.rules;
+    audit('rule_add', `Added quick rule for "${added.rule.match}"`);
     message = `Rule added: charges with “${added.rule.match}” are filed as ${ANSWER_WORD[added.rule.as].toLowerCase()} by themselves.`;
     await commit(); return;
   }
@@ -1431,7 +2725,8 @@ async function onClick(event) {
   }
   if ('bankClear' in ds) {
     if (deps.confirm && !(await deps.confirm('Remove every statement line? Your receipts are not touched, your bank rules stay, and connected banks can send their charges again.'))) return;
-    data = clean({ rules: data.rules, who: data.who });
+    data = clean({ rules: data.rules, who: data.who, accountMeta: data.accountMeta, reconciliations: data.reconciliations });
+    audit('clear_lines', 'Removed statement lines');
     offer = null; await save(); message = 'Statement lines removed.'; render(); return;
   }
   if ('bankConnect' in ds) {
@@ -1457,8 +2752,6 @@ async function onClick(event) {
         try {
           got = await syncBank({ endpoint, idToken: token, item, cursor: data.cursors[item.itemId] || '', lines: data.lines });
         } catch (error) {
-          // One bank wanting its login again mustn't stop the others, nor
-          // come back as Plaid's code: say which bank, and show the fix.
           if (!bankWantsLogin(error)) throw error;
           markNeedsLogin(item.itemId);
           wantLogin.push(item.institution || 'Your bank');
@@ -1488,8 +2781,6 @@ async function onClick(event) {
     const name = item?.institution || 'Your bank';
     await run(`reconnect:${ds.bankReconnect}`, async () => {
       const endpoint = deps.service();
-      // Plaid's update mode: the same bank link, logged in again. Nothing is
-      // exchanged afterwards and its charges carry on from where they were.
       const { linkToken } = await plaidCall({ endpoint, idToken: await idToken(), op: 'linkToken', itemId: ds.bankReconnect });
       const done = await openPlaidLink(linkToken);
       if (!done) return '';
@@ -1538,21 +2829,15 @@ function pileOf(result, id) {
   if (has(result.review) || has(result.confirm)) return 'review';
   if (has(result.done)) return 'done';
   if (has(result.aside)) return 'aside';
-  return '';
+  return isMoneyInLine(lineById(id)) ? 'deposits' : '';
 }
 
-/**
- * Show one charge, from a link on another page: its pile, wider dates when
- * it is older than the ones picked, scrolled to and picked out.
- * @param {string} id
- * @returns {boolean} false when the charge is not here
- */
 function focusBankLine(id) {
   if (!host || !lineById(id)) return false;
-  let where = pileOf(sorted(), id);
-  if (!where && period !== 'all') { period = 'all'; where = pileOf(sorted(), id); }
-  if (!where) return false;
-  pile = where; message = ''; offer = null;
+  let wherePile = pileOf(sorted(), id);
+  if (!wherePile && period !== 'all') { period = 'all'; wherePile = pileOf(sorted(), id); }
+  if (!wherePile) return false;
+  pile = wherePile; message = ''; offer = null;
   render();
   const el = findByData(host, '[data-bank-line]', 'bankLine', id);
   if (!el) return false;

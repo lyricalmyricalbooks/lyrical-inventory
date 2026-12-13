@@ -24,6 +24,7 @@ import { textSimilarity } from './receipt-match.js';
 import { normalizeRuleText, ruleMatches, RULE_MIN_LENGTH } from './expense-rules.js';
 import { bankSubscriptionMatch } from './bank-recurring.js';
 import { bankCopies, nearReceipt, mergeGone, appCostFor } from './bank-ledger.js';
+import { findMatchingBankRule, isEnterpriseBankRule, computeRuleSplit } from './bank-rules.js';
 
 export const BANK_ANSWERS = ['business', 'personal', 'transfer'];
 
@@ -105,12 +106,13 @@ export function bankSaysTransfer(line) {
  * two accounts the app can tell apart (Plaid's account, or two statement files).
  * Returns a Set of the money-out line ids.
  */
-export function transferPairs(lines, maxDays = 4) {
-  const where = line => line.accountId || line.source || '';
-  const ins = (lines || []).filter(l => l && l.amount < 0 && where(l));
+export function transferPairMap(lines, maxDays = 4) {
+  const where = line => line.accountId || line.source || line.account || '';
+  const ins = (lines || []).filter(l => l && !l.isCopy && l.amount < 0 && where(l));
   const used = new Set();
-  const out = new Set();
-  const outs = (lines || []).filter(l => l && l.amount > 0 && where(l) && !isEtransferOut(l))
+  const outToIn = new Map();
+  const inToOut = new Map();
+  const outs = (lines || []).filter(l => l && !l.isCopy && l.amount > 0 && where(l) && !isEtransferOut(l))
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   for (const line of outs) {
     const want = cents(line.amount);
@@ -121,9 +123,17 @@ export function transferPairs(lines, maxDays = 4) {
       const gap = daysApart(line.date, other.date);
       if (gap <= maxDays && gap < bestGap) { best = other; bestGap = gap; }
     }
-    if (best) { used.add(best.id); out.add(line.id); }
+    if (best) {
+      used.add(best.id);
+      outToIn.set(line.id, best.id);
+      inToOut.set(best.id, line.id);
+    }
   }
-  return out;
+  return { outToIn, inToOut };
+}
+
+export function transferPairs(lines, maxDays = 4) {
+  return new Set(transferPairMap(lines, maxDays).outToIn.keys());
 }
 
 // ── Bank rules ──────────────────────────────────────────────────────────────
@@ -134,10 +144,14 @@ export function cleanBankRules(rules) {
     && normalizeRuleText(r.match).length >= RULE_MIN_LENGTH && BANK_ANSWERS.includes(r.as));
 }
 
-/** The rule for a charge, or null. The longest words win, then the oldest rule. */
+/** The rule for a charge, or null. Enterprise rules run in priority order; legacy rules pick longest words then oldest. */
 export function findBankRule(rules, line) {
+  const active = (Array.isArray(rules) ? rules : []).filter(r => r && typeof r === 'object' && r.id != null && !r.removed && r.enabled !== false);
+  if (active.some(r => isEnterpriseBankRule(r))) {
+    return findMatchingBankRule(active, line, { direction: 'out' });
+  }
   let best = null, bestLen = 0;
-  for (const rule of cleanBankRules(rules)) {
+  for (const rule of cleanBankRules(active)) {
     if (!(ruleMatches(rule, line?.description) || ruleMatches(rule, line?.bankText))) continue;
     const len = normalizeRuleText(rule.match).length;
     if (len > bestLen) { best = rule; bestLen = len; }
@@ -204,7 +218,7 @@ export function answerOf(answers, id) {
  *   refunds {chargeId: {by: refundLineId} | {no: refundLineId}}
  *   by: 'you' | 'match' | 'recipient' | 'rule' | 'pair' | 'bank' | 'copy'
  */
-export function sortCharges({ lines = [], expenses = [], links = {}, answers = {}, who = {}, rules = [], subscriptions = [], from = '', to = '', category = () => '', guess = null, combos = {}, parts = {}, refunds = {} } = {}) {
+export function sortCharges({ lines = [], expenses = [], links = {}, answers = {}, who = {}, rules = [], subscriptions = [], splits = {}, from = '', to = '', category = () => '', guess = null, combos = {}, parts = {}, refunds = {} } = {}) {
   const all = Array.isArray(lines) ? lines : [];
   const inRange = all.filter(l => l && l.amount > 0 && (!from || l.date >= from) && (!to || l.date <= to));
   const pairs = transferPairs(all);
@@ -222,7 +236,7 @@ export function sortCharges({ lines = [], expenses = [], links = {}, answers = {
     // The category: the ledger row's (it may have been changed there), the one
     // picked with the answer, the rule's, else the best guess for the shop.
     const picked = answers?.[line.id] && typeof answers[line.id] === 'object' ? answers[line.id].cat : '';
-    return { line, as: 'business', ...extra, category: expense?.cat || picked || extra?.rule?.cat || category(line), expense: expense || undefined, filed: !!expense || !!(link && link !== 'none' && link !== 'nomatch') };
+    return { line, as: 'business', ...extra, category: extra?.category || expense?.cat || picked || extra?.rule?.cat || category(line), expense: expense || undefined, filed: !!expense || !!(link && link !== 'none' && link !== 'nomatch') };
   };
   const subsById = new Map((Array.isArray(subscriptions) ? subscriptions : []).filter(s => s && s.id).map(s => [String(s.id), s]));
   // A charge kept as a subscription's proof: the subscription's own ledger
@@ -238,7 +252,7 @@ export function sortCharges({ lines = [], expenses = [], links = {}, answers = {
   const matchable = [];
   for (const line of all) {
     const as = answerOf(answers, line.id);
-    if (!['business', 'split', 'subscription'].includes(as)) continue;
+    if (!['business', 'split', 'multi_split', 'subscription'].includes(as)) continue;
     const link = links[line.id];
     if (link && byId.has(String(link))) {
       const row = byId.get(String(link));
@@ -274,12 +288,25 @@ export function sortCharges({ lines = [], expenses = [], links = {}, answers = {
       done.push({ line, as: 'receipt', by: 'you', part: true, expense: allById.get(part), why: 'Part of this receipt, paid in more than one charge' });
       continue;
     }
-    if (as === 'personal' || as === 'transfer' || as === 'cash') aside.push({ line, as, by: 'you' });
-    else if (as === 'subscription') done.push(kept(line, answers[line.id]?.subId, { by: 'you' }));
-    else if (as === 'business') done.push(business(line, { by: 'you' }));
+    if (as === 'personal' || as === 'transfer' || as === 'cash') { aside.push({ line, as, by: 'you' }); continue; }
+    if (as === 'subscription') { done.push(kept(line, answers[line.id]?.subId, { by: 'you' })); continue; }
+
+    const splitRec = splits?.[line.id];
+    const validSplitRows = Array.isArray(splitRec?.rows) ? splitRec.rows.filter(r => r && Number(r.amount) > 0) : [];
+    if (validSplitRows.length >= 2 && (as === 'business' || as === 'multi_split' || !as)) {
+      done.push(business(line, {
+        by: 'you',
+        multiSplit: true,
+        splitRows: validSplitRows,
+        category: `${validSplitRows.length} splits`,
+      }));
+      continue;
+    }
+
+    if (as === 'business') done.push(business(line, { by: 'you' }));
     else if (as === 'split') {
-      const part = Number(answers[line.id]?.amount);
-      if (part > 0 && part < line.amount) done.push(business(line, { by: 'you', split: true, amount: Math.round(part * 100) / 100 }));
+      const partAmt = Number(answers[line.id]?.amount);
+      if (partAmt > 0 && partAmt < line.amount) done.push(business(line, { by: 'you', split: true, amount: Math.round(partAmt * 100) / 100 }));
       else matchable.push(line);
     }
     else matchable.push(line);
@@ -360,7 +387,18 @@ export function sortCharges({ lines = [], expenses = [], links = {}, answers = {
       const near = nearReceipt(line, [...byId.values()].filter(e => !(e.recurringId && subsById.has(String(e.recurringId)))));
       if (near) { byId.delete(String(near.expense.id)); confirm.push({ line, expense: near.expense, why: near.why, near: true }); continue; }
     }
-    if (auto?.as === 'business') { done.push(business(line, { by: auto.by, rule: auto.rule, recipient: auto.recipient })); continue; }
+    if (auto?.as === 'business') {
+      const tpl = Array.isArray(auto.rule?.splitTemplate) && auto.rule.splitTemplate.length
+        ? computeRuleSplit(line.amount, auto.rule.splitTemplate).rows
+        : null;
+      done.push(business(line, {
+        by: auto.by,
+        rule: auto.rule,
+        recipient: auto.recipient,
+        ...(tpl?.length ? { multiSplit: true, splitRows: tpl, category: `${tpl.length} splits` } : {}),
+      }));
+      continue;
+    }
     if (auto) { aside.push({ line, ...auto }); continue; }
     const item = { line };
     if (held) item.hold = true;   // moved back by the publisher: asked, never filed in a batch
@@ -532,7 +570,71 @@ export function mergeBankData(saved, local) {
     recon: mergeStamped(s.recon, l.recon),
     prefs: mergeStamped(s.prefs, l.prefs),
     who: mergeStamped(s.who, l.who),
-    rules: mergeRules(s.rules, l.rules),
+    rules: mergeEnterpriseRuleArrays(mergeRules(s.rules, l.rules), s.rules, l.rules),
     cursors: { ...(l.cursors || {}), ...(s.cursors || {}) },
+    splits: mergeStamped(s.splits, l.splits),
+    memos: mergeStamped(s.memos, l.memos),
+    depositAnswers: mergeStamped(s.depositAnswers, l.depositAnswers),
+    depositLinks: mergeStamped(s.depositLinks, l.depositLinks),
+    depositCats: mergeStamped(s.depositCats, l.depositCats),
+    reconciliations: mergeStamped(s.reconciliations, l.reconciliations),
+    accountMeta: mergeStamped(s.accountMeta, l.accountMeta),
+    auditLog: mergeAuditArrays(s.auditLog, l.auditLog),
   };
 }
+
+function mergeEnterpriseRuleArrays(mergedLegacy, savedRules, localRules) {
+  const byId = new Map();
+  for (const r of mergedLegacy || []) {
+    if (r && r.id != null) byId.set(String(r.id), r);
+  }
+  const consider = (r) => {
+    if (!r || typeof r !== 'object' || r.id == null) return;
+    const isEnterprise = (Array.isArray(r.conditions) && r.conditions.length > 0)
+      || (Array.isArray(r.splitTemplate) && r.splitTemplate.length > 0)
+      || Number.isFinite(Number(r.priority));
+    if (!isEnterprise) return;
+    const id = String(r.id);
+    const prev = byId.get(id);
+    if (!prev || (Number(r.at) || 0) >= (Number(prev.at) || 0)) {
+      byId.set(id, r);
+    }
+  };
+  for (const r of Array.isArray(localRules) ? localRules : []) consider(r);
+  for (const r of Array.isArray(savedRules) ? savedRules : []) consider(r);
+  return [...byId.values()];
+}
+
+function mergeAuditArrays(a, b) {
+  const byId = new Map();
+  for (const item of [...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])]) {
+    if (!item || !item.id) continue;
+    const prev = byId.get(item.id);
+    if (!prev || (Number(item.at) || 0) >= (Number(prev.at) || 0)) {
+      byId.set(item.id, item);
+    }
+  }
+  return [...byId.values()]
+    .sort((x, y) => (Number(y.at) || 0) - (Number(x.at) || 0))
+    .slice(0, 500);
+}
+
+/**
+ * Expand multi-category / multi-book split rows for a business charge into
+ * filing-ready items keyed by bankSplitId ('s0', 's1', ...).
+ */
+export function splitChargeEntries(line, splitRows = [], fallbackCat = '') {
+  if (!line || !Array.isArray(splitRows) || !splitRows.length) return [];
+  return splitRows
+    .filter(r => r && Number(r.amount) > 0)
+    .map((r, idx) => ({
+      line,
+      splitId: `s${idx}`,
+      category: String(r.cat || fallbackCat || 'Other').trim(),
+      bookId: String(r.bookId || '').trim(),
+      tripId: String(r.tripId || '').trim(),
+      memo: String(r.memo || '').trim(),
+      amount: Math.round(Number(r.amount) * 100) / 100,
+    }));
+}
+

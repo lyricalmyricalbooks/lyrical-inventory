@@ -240,6 +240,9 @@ async function removeLedgerEntry(type, bid, id) {
   if (type === 'businessExpense') {
     TAX_CENTER.businessExpenses = (TAX_CENTER.businessExpenses || []).filter(e => String(e.id) !== String(id));
     saveTaxCenter();
+  } else if (type === 'businessIncome') {
+    TAX_CENTER.businessIncome = (TAX_CENTER.businessIncome || []).filter(e => String(e.id) !== String(id));
+    saveTaxCenter();
   } else if (type === 'bookExpense') {
     const s = states[bid];
     if (s && s.expenses) {

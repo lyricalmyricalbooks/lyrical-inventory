@@ -3509,6 +3509,37 @@ function _tcBuildLedger(selectedYear) {
     });
   });
 
+  if (Array.isArray(TAX_CENTER.businessIncome) && TAX_CENTER.businessIncome.length) {
+    TAX_CENTER.businessIncome.forEach(inc => {
+      if (!inc || inc.voided) return;
+      const iDate = String(inc.date || '');
+      const iYear = iDate ? iDate.substring(0, 4) : '';
+      if (selectedYear !== 'all' && iYear !== selectedYear) return;
+      const cur = String(inc.currency || TAX_CENTER.settings?.baseCurrency || 'CAD').toUpperCase();
+      const amt = roundCents(Number(inc.amount) || 0);
+      const fx = cur === 'CAD' ? { rate: 1, missing: false, estimated: false } : datedCadRate(cur, iDate, _fxRateCache);
+      const baseAmount = roundCents(amt * (fx?.rate || 1));
+      allLedger.push({
+        date: iDate,
+        type: 'Other Income',
+        desc: String(inc.desc || 'Other Business Income'),
+        cat: String(inc.cat || 'Other Business Income'),
+        ref: inc.account || (inc.bankLine ? 'Bank deposit' : ''),
+        origCurrency: cur,
+        origAmount: amt,
+        baseAmount,
+        hasRateError: Boolean(fx?.missing),
+        rateEstimated: Boolean(fx?.estimated && !fx?.missing),
+        isIncome: true,
+        receiptExempt: true,
+        sourceType: 'businessIncome',
+        sourceId: '',
+        itemId: inc.id,
+        bankLine: inc.bankLine || '',
+      });
+    });
+    allLedger.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  }
   return { totalGrossSales, totalOperatingExpenses, allLedger };
 }
 
