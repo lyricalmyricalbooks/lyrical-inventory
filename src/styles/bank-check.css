@@ -427,10 +427,22 @@
   .bank-multisplit-row { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 480px) {
-  .bank-piles { overflow-x: auto; }
-  .bank-piles .finder-period-btn { flex: 0 0 auto; min-height: 44px; }
-  .bank-ent-search, .bank-ent-filters, .bank-ent-ctl, .bank-ent-ctl select { width: 100%; }
+  .bank-check, .bank-controls, .bank-accounts { grid-template-columns: minmax(0, 1fr); min-width: 0; max-width: 100%; }
+  .bank-accounts-grid { grid-template-columns: 1fr; }
+  .bank-piles {
+    display: flex; flex-wrap: nowrap; overflow-x: auto; max-width: 100%; min-width: 0;
+    -webkit-overflow-scrolling: touch; scrollbar-width: none;
+  }
+  .bank-piles::-webkit-scrollbar { display: none; }
+  .bank-piles .finder-period-btn { flex: 0 0 auto; min-height: 44px; white-space: nowrap; }
+  .bank-ent-search { width: 100%; min-width: 0; }
+  .bank-ent-filters {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); width: 100%;
+  }
+  .bank-ent-ctl, .bank-ent-ctl select, .bank-ent-amt, .bank-ent-amt input { width: 100%; min-width: 0; }
+  .bank-ent-filters > .btn { width: 100%; justify-content: center; min-height: 40px; }
   .bank-bulk-actions .btn, .bank-recon-cta .btn, .bank-erule-foot .btn { min-height: 44px; flex: 1 1 auto; }
   .bank-multisplit-row { grid-template-columns: 1fr; }
 }
+
 

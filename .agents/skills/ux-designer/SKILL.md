@@ -164,22 +164,18 @@ On narrow viewports (< 768px), a bottom sheet (`padding-bottom: env(safe-area-in
 
 ---
 
-**Seeing a screen on a phone.** `npm run shots -- --only=<tab>` (scripts/phone-shots/) renders the
-real app at 375px and 414px, light and dark, signed in against demo data, and writes one PNG per
-screenful plus a report of sideways scroll, under-sized tap targets and sub-11px text. Use it before
-and after any change to what a phone shows; `--widths=1280` checks the desktop didn't move.
+**Seeing a screen on desktop and phone (required before merging UI upgrades).** Run `npm run shots -- --only=<tab>` (plus `--widths=1280` for desktop) to render the real app in light and dark mode against demo data. Open and inspect the actual PNGs — never ship a UI upgrade "blind" on DOM tests alone. For medium-to-large UI changes, share the rendered screenshots with the user before merging so they can sign off on the look and feel.
 
-## 7. A quick self-check, when it's worth running
+## 7. Dedicated visual critique pass (run after the feature works)
 
-For a new screen or a significant redesign:
+Treat visual polish as its own second pass after the logic and data work:
 
-- Is it Folio? Calm surfaces, one accent colour, white cards and inputs with hairline borders, sentence-case labels, soft shadows, black desktop side menu, and no book-cover tinting on chrome.
-- Does it read correctly in **night** mode too (switch themes and look — a `--cream` fill vanishes there)?
-- Tokens only — no raw hex, px font size, z-index or shadow (`check-tokens.mjs`); no invented token names.
-- Text meets WCAG AA in both themes (`check-contrast.mjs`).
-- Modal padding structure intact? Touch targets right for where it's pressed?
-- Money and quantities in DM Mono, tabular, right-aligned — and the underlying calculation untouched?
-- Keyboard, focus and `prefers-reduced-motion` all work?
-- Offline: what do pending, failed and conflict look like?
+- **Is it Folio?** Calm surfaces, one accent colour, white cards and inputs with hairline borders, sentence-case labels, soft shadows, black desktop side menu, and no book-cover tinting on chrome.
+- **Progressive disclosure & calm hierarchy?** One clear primary action per screen/panel; secondary filters, rules, and batch actions tucked cleanly away until needed; no competing buttons or cramped toolbars.
+- **Phone layout clean?** At 375px, non-essential columns collapse or stack cleanly, no sideways scroll, no squeezed titles, and full 44px touch targets on checkout/recovery actions.
+- **Night mode checked visually?** Switch themes and inspect the screenshot — a `--cream` fill vanishes at night, and borders/chips must stay legible.
+- **Tokens & contrast?** Tokens only — no raw hex, px font size, z-index or shadow (`check-tokens.mjs`), no invented token names, WCAG AA in both themes (`check-contrast.mjs`).
+- **Structure & math?** Modal padding structure intact; money and quantities in monospace, tabular, right-aligned — and underlying calculations untouched.
+- **Accessibility & offline?** Keyboard, `:focus-visible`, `prefers-reduced-motion`, and pending/failed/conflict states all hold up.
 
-If most of these don't apply (a copy tweak), skip it — it's here for when it's useful, not as paperwork.
+If most of these don't apply (a pure copy tweak), skip the heavy steps — they are here to catch real visual defects, not as paperwork.
