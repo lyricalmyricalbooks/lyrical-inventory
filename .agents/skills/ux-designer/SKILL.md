@@ -1,11 +1,11 @@
 ---
 name: ux-designer
-description: UX/UI design reference for this codebase — the Riso Press design system (flat inks, hard edges, Anton/Archivo/DM Mono, day newsprint and warm-grey night) plus the platform primitives, interaction and accessibility patterns that hold up here. Read before building, auditing or restyling any screen.
+description: UX/UI design reference for this codebase — the Folio design system (calm surfaces, one accent colour, white cards with hairline borders, sentence-case labels, soft shadows, black desktop side menu, and warm-grey night) plus the platform primitives, interaction and accessibility patterns that hold up here. Read before building, auditing or restyling any screen.
 ---
 
 # UX/UI Design Reference (/ux-designer)
 
-Reach for this when building, auditing, polishing, or refactoring user interfaces in this project. The app has ONE design system — **Riso Press** — and every screen follows it. The rest of this file is a toolbox of patterns that have worked well here.
+Reach for this when building, auditing, polishing, or refactoring user interfaces in this project. The app has ONE design system — **Folio** — and every screen follows it. The rest of this file is a toolbox of patterns that have worked well here.
 
 A few things below are real constraints rather than style preferences (marked), because getting them wrong causes an actual bug or harms someone's ability to use the app, not just a visual inconsistency.
 
@@ -15,12 +15,12 @@ A few things below are real constraints rather than style preferences (marked), 
 
 1. **Vanilla JS, no runtime dependencies.** No React/Vue/Svelte. Reach for native platform primitives (`<dialog>`, `popover="auto"`, `field-sizing: content`, `content-visibility: auto`, `inert`) before adding a JS library. Vite stays a thin bundler.
 
-2. **Use the tokens that actually exist — never invent one, never write a raw hex.** Palette in `src/style.css` `:root`, the semantic layer (surfaces, content, borders, status roles), elevation, motion, z-index and focus in `src/styles/system.css`, night values in `src/styles/theme-dark.css`. An undefined token silently falls back to nothing (a card has gone invisible that way); a literal hex is wrong in one of the two themes. `node scripts/check-tokens.mjs` ratchets raw values and `tests/no-undefined-tokens.test.js` catches invented names.
+2. **Use the tokens that actually exist — never invent one, never write a raw hex.** Palette in `src/style.css` `:root`, the semantic layer (surfaces, content, borders, status roles), elevation, motion, z-index and focus in `src/styles/system.css`, night values in `src/styles/theme-dark.css`, and Folio rule bodies in `src/styles/folio.css`. An undefined token silently falls back to nothing (a card has gone invisible that way); a literal hex is wrong in one of the two themes. `node scripts/check-tokens.mjs` ratchets raw values and `tests/no-undefined-tokens.test.js` catches invented names.
 
 3. **`.modal` owns `padding: 0 var(--space-6)` only** — no vertical padding on modal sub-classes. `.modal-title` and `.modal-footer` own the top/bottom padding. `tests/modal-shell-seams.test.js` enforces it; `UX_PATTERNS.md` has the mechanics.
 
 4. **Financial and data-integrity rules** (these protect against a wrong number reaching a customer or a ledger):
-   - Money, quantities and timestamps are DM Mono with tabular figures, right-aligned — but the number itself must come from the existing calculation, never recomputed for display.
+   - Money, quantities and timestamps are monospace with tabular figures, right-aligned — but the number itself must come from the existing calculation, never recomputed for display.
    - Don't rewrite or simplify the data-assembly functions (`buildOrderTimeline`, `deriveOnHand`, `inventoryBreakdown`, etc.) during a styling pass — style the output, leave the pipeline alone.
    - Wrap dynamic template output defensively (`${row.after ?? row._after ?? '—'}`) so a missing field renders a dash, not `undefined`.
    - Customer-paid shipping is natively CAD and never goes through FX conversion — see the ledger-auditor skill.
@@ -31,22 +31,20 @@ Section 6 (contrast, focus, reduced motion, live regions) is the same category �
 
 ---
 
-## 1. The design system — Riso Press
+## 1. The design system — Folio
 
-**Where it lives.** The code is the source of truth: the three stylesheets above. The brand book — every token with a usage note, both themes, the component kit with live previews, the marks — is the owner's claude.ai design system, *Riso Press* (https://claude.ai/artifact/MvJwSgL7vE4vExRKaC9Gph), built from these stylesheets. Component classes and when to reach for each are in [.agents/UX_PATTERNS.md](../../UX_PATTERNS.md). The redesign's history and landmines are in `docs/riso-redesign-handoff.md`.
+**Where it lives.** The code is the source of truth: tokens in the first `:root` of `src/style.css`, scales in `src/styles/system.css`, night mode in `src/styles/theme-dark.css`, and Folio rule bodies in `src/styles/folio.css`. Component classes and when to reach for each are in [.agents/UX_PATTERNS.md](../../UX_PATTERNS.md).
 
-**Day — newsprint.** Flat risograph inks on newsprint, hard edges, nothing soft. The rules that make it work:
+**Day — Folio.** Calm surfaces, one accent colour, white cards and inputs with hairline borders, sentence-case labels, and soft shadows. The rules that make it work:
 
-- **Two inks shout, four report.** Flare (`--gold`, which is red — the name is historical) marks the one action; press blue, settled green and needs-you yellow report state. Nothing else gets colour.
-- **A fill and its ink are different values.** Riso hues are fills, illegal as text (flare 3.7:1 on newsprint, green 3.1:1, yellow 1.4:1). Surfaces take the `-light` / `-bg` grade; text takes the base (`--gold-text`, `--green`, `--red`, `--amber`, `--blue`). Text on a flare fill is `--ink`. Swapping them caused 23 contrast failures in one sweep.
-- **Bold chrome, calm data.** The 2px ink outline (`--stroke` in `--rule-ink`, alias `--border-strong`) is for objects: cards, buttons, KPI tiles, tables, dialogs. Inside lists and forms, rules drop to the hairline (`--stroke-hair` in `--border` / `--border2`). Never an ink outline per table row.
-- **Squared.** `--r` / `--r2` are 0; `--r3` (4px) only on cards and dialogs; `--r-pill` only on status pills and the round close button.
-- **Depth is an offset, never a blur.** `--elev-1` … `--elev-4` and `--elev-hover` are flat blocks of ink offset down-right. Never write your own `box-shadow`, never a glow, never `backdrop-filter` (and never a full-viewport one — it measured 55ms/frame; `tests/no-fullviewport-blur.test.js`).
-- **Type split.** Anton (`--font-display`) for names and titles, always uppercase; Archivo (`--font-ui`) for the interface — buttons 800 uppercase, labels 9px uppercase tracked; DM Mono (`--font-mono`) for every figure. Sizes from `--text-3xs` … `--text-3xl`, never a raw px.
+- **One accent, calm chrome.** One accent colour marks primary actions; status hues (amber, green, red, blue) report state. Book cover colours do not tint the chrome. The desktop side menu stays black.
+- **A fill and its ink are different values.** Surfaces take the `-light` / `-bg` grade; text takes the base (`--gold-text`, `--green`, `--red`, `--amber`, `--blue`). Never swap surface tints and text inks.
+- **Hairline borders and soft depth.** White cards and inputs use hairline borders (`--border-subtle` / `--border-default`) and soft elevation tokens (`--elev-1` … `--elev-4`). Never write your own raw `box-shadow` or full-viewport `backdrop-filter` (`tests/no-fullviewport-blur.test.js`).
+- **Sentence-case labels, tabular figures.** Use sentence-case labels and the shared type scale (`--text-3xs` … `--text-3xl`, never a raw px); keep money, quantities, and timestamps in `--font-mono` with tabular numerals.
 - **Status mapping** (reuse, never add a hue): amber = active / needs you, green = settled, red = owed / voided / error, blue = info, grey = draft / pending. Every status carries a glyph and a word — green and red differ by hue alone.
 - **Role tokens first:** `--surface-page / -raised / -sunken / -inset / -inverse`, `--content-primary / -secondary / -muted / -faint / -on-inverse`, `--border-subtle / -default / -strong`, `--status-*`. Text on permanently dark chrome is `--on-inverse*`, never `--cream`.
 
-**Night — warm grey.** Night mode is its own quieter treatment, modelled on the Claude app's dark theme (PR #996): one warm-grey family that gets lighter as things rise (page → card → raised control), warm off-white text, flare warmed to clay, soft shadows, and a deliberately quiet outline ink. Same classes, same shapes. It lives entirely in `theme-dark.css`, keyed off `data-theme="dark"` plus the `.theme-dark` class on `<html>`. Never add a `prefers-color-scheme` block to `style.css` (`tests/tokens.test.js` blocks it). A component filled with `--cream` renders with no fill at night — `UX_PATTERNS.md` → "Working in a themed codebase" has the fix.
+**Night — warm grey.** Night mode is its own quieter treatment: one warm-grey family that gets lighter as things rise (page → card → raised control), warm off-white text, soft shadows, and quiet borders. Same classes, same layout. It lives entirely in `theme-dark.css`, keyed off `data-theme="dark"` plus the `.theme-dark` class on `<html>`. Never add a `prefers-color-scheme` block to `style.css` (`tests/tokens.test.js` blocks it). A component filled with `--cream` renders with no fill at night — `UX_PATTERNS.md` → "Working in a themed codebase" has the fix.
 
 **Documents stay light.** The printed invoice, the email preview, carrier logo plates and the sign-in poster are artwork, not chrome: they keep their own raw colours and sit on the `DOCUMENT_BUILDERS` list in `scripts/check-contrast.mjs`.
 
@@ -175,7 +173,7 @@ and after any change to what a phone shows; `--widths=1280` checks the desktop d
 
 For a new screen or a significant redesign:
 
-- Is it Riso? Square corners, 2px ink on objects and hairlines in data, offsets not blurs, Anton / Archivo / DM Mono in their places, flare spent once.
+- Is it Folio? Calm surfaces, one accent colour, white cards and inputs with hairline borders, sentence-case labels, soft shadows, black desktop side menu, and no book-cover tinting on chrome.
 - Does it read correctly in **night** mode too (switch themes and look — a `--cream` fill vanishes there)?
 - Tokens only — no raw hex, px font size, z-index or shadow (`check-tokens.mjs`); no invented token names.
 - Text meets WCAG AA in both themes (`check-contrast.mjs`).

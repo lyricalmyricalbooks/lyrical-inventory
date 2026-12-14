@@ -1,6 +1,6 @@
 ---
 name: ux
-description: Short alias of /ux-designer — the Riso Press design system (flat inks, hard edges, Anton/Archivo/DM Mono, day newsprint and warm-grey night) plus the interaction and accessibility patterns that hold up in this codebase. Read before building, auditing or restyling any screen.
+description: Short alias of /ux-designer — the Folio design system (calm surfaces, one accent colour, white cards with hairline borders, sentence-case labels, soft shadows, black desktop side menu, and warm-grey night) plus the interaction and accessibility patterns that hold up in this codebase. Read before building, auditing or restyling any screen.
 ---
 
 # UX/UI Design Reference (/ux)
