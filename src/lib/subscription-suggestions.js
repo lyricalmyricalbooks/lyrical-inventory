@@ -37,6 +37,7 @@ import {
 } from './subscription-receipts.js';
 import { shopWords } from './bank-match.js';
 import { answerOf, bankSaysTransfer, transferPairs } from './bank-sort.js';
+import { bankCopies } from './bank-ledger.js';
 
 const CADENCE_DAYS = {
   monthly: 30,
@@ -128,14 +129,19 @@ export function assignUnlinkedBankLines(subscriptions = [], bankData = null, exp
   );
   const answers = bankData?.answers || {};
   const links = bankData?.links || {};
+  const copies = bankCopies(lines, { answers, links });
+  const activeExpenseIds = new Set(
+    (expenses || []).filter(e => e && !e.deleted && !e.voided).map(e => String(e.id))
+  );
 
   for (const line of lines) {
     if (!line || !(line.amount > 0) || !parseYmd(line.date)) continue;
     const lineId = String(line.id || '');
-    if (lineId && linkedLineIds.has(lineId)) continue;
+    if (lineId && (linkedLineIds.has(lineId) || copies.has(line.id))) continue;
     const ans = answerOf(answers, line.id);
     const link = links[line.id];
-    if (['personal', 'transfer', 'cash', 'none'].includes(ans) || link === 'none' || link === 'nomatch') continue;
+    if (['personal', 'transfer', 'cash', 'none', 'business', 'split', 'multi_split', 'review'].includes(ans)) continue;
+    if (link === 'none' || link === 'nomatch' || (link && activeExpenseIds.has(String(link)))) continue;
 
     const lineCur = upper(line.currency || 'CAD');
     const scored = [];
@@ -251,11 +257,12 @@ export function collectSubscriptionEvidence(sub, {
     }
   }
 
+  const covCopies = bankCopies(cov.lines, { answers, links });
   const bankPool = Array.isArray(assignedBankLines) ? assignedBankLines : cov.lines;
   for (const line of bankPool) {
     if (!line || !(line.amount > 0) || !parseYmd(line.date)) continue;
     const lineId = String(line.id || '');
-    if (lineId && seenLineIds.has(lineId)) continue;
+    if (lineId && (seenLineIds.has(lineId) || covCopies.has(line.id))) continue;
     const ans = answerOf(answers, line.id);
     const link = links[line.id];
     if (['personal', 'transfer', 'cash', 'none'].includes(ans) || link === 'none' || link === 'nomatch') continue;

@@ -298,3 +298,135 @@ describe('Enterprise Bank Check UI integration', () => {
     expect(bookStates.hound.artistPayouts).toHaveLength(1);
   });
 });
+
+describe('Enterprise Bank Check persistence, selects, tombstones, and re-split regressions', () => {
+  it('renders valid select tags for opening balance kind and rule direction without trailing quotes', async () => {
+    const { renderEnterpriseRulesView, renderAccountCards } = await import('../src/lib/bank-enterprise-view.js');
+    const stripHtml = renderAccountCards({
+      accounts: [{
+        account: 'Visa',
+        accountKind: 'credit',
+        registerBalance: -550,
+        openingBalance: -500,
+        hasAnchor: true,
+        unreviewedCount: 1,
+        totalLines: 1,
+      }],
+      accountMeta: { Visa: { openingBalance: -500, kind: 'credit', openingDate: '2026-11-01' } },
+      openingEditFor: 'Visa',
+    });
+    const host = document.createElement('div');
+    host.innerHTML = stripHtml;
+    const kindSelect = host.querySelector('[data-bank-opening-kind]');
+    expect(kindSelect).toBeTruthy();
+    expect(kindSelect.value).toBe('credit');
+
+    const rulesHtml = renderEnterpriseRulesView({
+      rules: [],
+      draft: {
+        name: 'Payouts',
+        direction: 'in',
+        logic: 'all',
+        conditions: [{ field: 'description', op: 'contains', value: 'STRIPE' }],
+        as: 'payout',
+      },
+      categories: ['Shipping', 'Printing'],
+    });
+    host.innerHTML = rulesHtml;
+    const dirSelect = host.querySelector('[data-bank-erule-dir]');
+    expect(dirSelect).toBeTruthy();
+    expect(dirSelect.value).toBe('in');
+    expect(host.querySelector('[data-bank-erule-logic]')?.tagName).toBe('SELECT');
+    expect(host.querySelector('[data-bank-erule-as]')?.tagName).toBe('SELECT');
+    expect(host.querySelector('[data-bank-erule-cat]')?.tagName).toBe('SELECT');
+    expect(host.querySelector('[data-bank-erule-book]')?.tagName).toBe('SELECT');
+  });
+
+  it('preserves tombstoned depositLinks across mergeBankData and returns moved-back deposits to review', async () => {
+    const { mergeBankData } = await import('../src/lib/bank-sort.js');
+    const { sortDeposits } = await import('../src/lib/bank-deposits.js');
+    const cloudOlder = {
+      lines: [{ id: 'dep1', date: '2026-11-10', description: 'STRIPE TRANSFER', amount: -250, currency: 'CAD' }],
+      depositAnswers: { dep1: { value: 'payout', at: 100 } },
+      depositLinks: { dep1: { id: 'ord_1', at: 100 } },
+    };
+    const localNewerTombstone = {
+      lines: [{ id: 'dep1', date: '2026-11-10', description: 'STRIPE TRANSFER', amount: -250, currency: 'CAD' }],
+      depositAnswers: { dep1: { value: '', at: 200 } },
+      depositLinks: { dep1: { id: '', at: 200 } },
+    };
+    const merged = mergeBankData(cloudOlder, localNewerTombstone);
+    expect(merged.depositLinks.dep1.id).toBe('');
+    const sorted = sortDeposits(merged.lines, {
+      depositAnswers: merged.depositAnswers,
+      depositLinks: merged.depositLinks,
+    });
+    expect(sorted.review.some(item => item.line.id === 'dep1')).toBe(true);
+    expect(sorted.matched.some(item => item.line.id === 'dep1')).toBe(false);
+  });
+
+  it('clears prior links and writes new split rows when re-splitting an already-filed charge', async () => {
+    vi.resetModules();
+    localStorage.clear();
+    const { deps, businessExpenses } = enterpriseDeps();
+    businessExpenses.push({
+      id: 101,
+      bankLine: 'l_split',
+      desc: 'STAPLES',
+      cat: 'Office Supplies',
+      currency: 'CAD',
+      amount: 100,
+      date: '2026-11-04',
+      paidWith: 'TD Chequing',
+    });
+    localStorage.setItem('lyrical-bank-check-v1:u1', JSON.stringify({
+      lines: [lineOut('l_split', '2026-11-04', 'STAPLES', 100, 'TD Chequing')],
+      links: { l_split: '101' },
+      linkTimes: { l_split: 100 },
+      answers: { l_split: { as: 'business', cat: 'Office Supplies', at: 100 } },
+      who: {},
+      rules: [],
+      cursors: {},
+    }));
+
+    const { mountBankCheck } = await import('../src/features/bank-check.js');
+    const host = document.createElement('div');
+    document.body.replaceChildren(host);
+    await mountBankCheck(host, deps);
+    host.querySelector('[data-bank-period="all"]').click();
+    await settle();
+
+    host.querySelector('[data-bank-pile="done"]').click();
+    host.querySelector('[data-bank-inspect="l_split"]').click();
+    host.querySelector('[data-bank-inspect-tab="split"]').click();
+
+    const setSelect = (sel, val) => {
+      const el = host.querySelector(sel);
+      el.value = val;
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    const setAmount = (sel, val) => {
+      const el = host.querySelector(sel);
+      el.value = val;
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    setSelect('[data-bank-ms-cat="0"]', 'Office Supplies');
+    setAmount('[data-bank-ms-amt="0"]', '60.00');
+    setSelect('[data-bank-ms-cat="1"]', 'Shipping & Postage');
+    setAmount('[data-bank-ms-amt="1"]', '40.00');
+
+    const saveBtn = host.querySelector('[data-bank-ms-save="l_split"]');
+    expect(saveBtn?.disabled).toBe(false);
+    saveBtn.click();
+    await settle();
+
+    expect(deps.removeBankSplitExpenses).toHaveBeenCalledWith('l_split');
+    expect(deps.fileBankSplitExpense).toHaveBeenCalledTimes(2);
+    const updatedRows = businessExpenses.filter(e => e.bankLine === 'l_split');
+    expect(updatedRows).toHaveLength(2);
+    expect(updatedRows.reduce((s, r) => s + r.amount, 0)).toBe(100);
+    expect(saved().splits.l_split.rows).toHaveLength(2);
+    expect(saved().links.l_split).not.toBe('101');
+    expect(String(saved().links.l_split)).toContain(',');
+  });
+});

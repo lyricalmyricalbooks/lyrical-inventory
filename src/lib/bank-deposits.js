@@ -422,7 +422,10 @@ export function sortDeposits(lines, {
   for (const line of sortedLines) {
     const ansObj = depositAnswers?.[line.id];
     const ans = typeof ansObj === 'string' ? ansObj : (ansObj?.value || ansObj?.as || '');
-    const linked = depositLinks?.[line.id];
+    const rawLink = depositLinks?.[line.id];
+    const linked = rawLink && typeof rawLink === 'object'
+      ? ((rawLink.id || (Array.isArray(rawLink.ids) && rawLink.ids.some(Boolean))) ? rawLink : null)
+      : (rawLink || null);
     const isTransferIn = transferInMap instanceof Map ? transferInMap.has(line.id) : false;
     const isRefundPair = refundMap instanceof Map ? refundMap.has(line.id) : false;
     const proc = detectProcessorPayout(line);

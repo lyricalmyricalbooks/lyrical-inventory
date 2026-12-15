@@ -308,8 +308,18 @@ export function sortCharges({ lines = [], expenses = [], links = {}, answers = {
       const partAmt = Number(answers[line.id]?.amount);
       if (partAmt > 0 && partAmt < line.amount) done.push(business(line, { by: 'you', split: true, amount: Math.round(partAmt * 100) / 100 }));
       else matchable.push(line);
+    } else {
+      const hasAnswerEntry = Object.prototype.hasOwnProperty.call(answers || {}, line.id);
+      const link = !as && !hasAnswerEntry ? links[line.id] : '';
+      const linkedRow = link && link !== 'none' && link !== 'nomatch' ? allById.get(String(link)) : null;
+      if (linkedRow && linkedRow.recurringId && subsById.has(String(linkedRow.recurringId)) && linkedRow.bankLine === line.id) {
+        if (linkedRow.recurringPeriod) paidPeriods.add(`${linkedRow.recurringId}:${linkedRow.recurringPeriod}`);
+        byId.delete(String(linkedRow.id));
+        done.push(kept(line, linkedRow.recurringId, { by: 'match' }));
+      } else {
+        matchable.push(line);
+      }
     }
-    else matchable.push(line);
   }
   // A subscription's own ledger lines are matched by billing period below
   // (bankSubscriptionMatch), not as receipts by day: unless a charge was
@@ -537,6 +547,41 @@ function mergeRules(a, b) {
     if (!held || time(rule) > time(held)) byId.set(String(rule.id), rule);
   }
   return [...byId.values()];
+}
+
+const objMap = value => (value && typeof value === 'object' && !Array.isArray(value) ? { ...value } : {});
+
+/**
+ * Canonical 22-field normalizer for Bank Check state across every reader/writer
+ * so no sync path ever drops Enterprise fields (`splits`, `memos`, `deposit*`,
+ * `reconciliations`, `accountMeta`, `auditLog`).
+ */
+export function cleanBankData(saved, { maxLines = 3000 } = {}) {
+  const limit = Number.isFinite(Number(maxLines)) && Number(maxLines) > 0 ? Number(maxLines) : 3000;
+  return {
+    lines: Array.isArray(saved?.lines) ? saved.lines.slice(0, limit) : [],
+    links: objMap(saved?.links),
+    linkTimes: objMap(saved?.linkTimes),
+    answers: objMap(saved?.answers),
+    who: objMap(saved?.who),
+    rules: Array.isArray(saved?.rules) ? saved.rules.slice(0, 500) : [],
+    cursors: objMap(saved?.cursors),
+    gone: objMap(saved?.gone),
+    ai: objMap(saved?.ai),
+    combos: objMap(saved?.combos),
+    parts: objMap(saved?.parts),
+    refunds: objMap(saved?.refunds),
+    recon: objMap(saved?.recon),
+    prefs: objMap(saved?.prefs),
+    splits: objMap(saved?.splits),
+    memos: objMap(saved?.memos),
+    depositAnswers: objMap(saved?.depositAnswers),
+    depositLinks: objMap(saved?.depositLinks),
+    depositCats: objMap(saved?.depositCats),
+    reconciliations: objMap(saved?.reconciliations),
+    accountMeta: objMap(saved?.accountMeta),
+    auditLog: Array.isArray(saved?.auditLog) ? saved.auditLog.slice(0, 500) : [],
+  };
 }
 
 /**

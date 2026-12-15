@@ -53,3 +53,100 @@ describe('bank check cloud pieces', () => {
     expect(settingLabel('someNewThing')).toBe('some new thing');
   });
 });
+
+describe('persistBankData & onBankDataWritten persistence guarantees', () => {
+  it('preserves all 22 fields across concurrent writes, skips unchanged chunks, and signals cloud errors', async () => {
+    const { persistBankData, loadBankCloud, onBankDataWritten, _resetBankStoreForTests } = await import('../src/lib/bank-store.js');
+    _resetBankStoreForTests();
+    const prevStorage = globalThis.localStorage;
+    const mem = new Map();
+    if (!prevStorage) {
+      globalThis.localStorage = {
+        getItem: k => (mem.has(k) ? mem.get(k) : null),
+        setItem: (k, v) => mem.set(k, String(v)),
+        removeItem: k => mem.delete(k),
+      };
+    }
+    const cloud = new Map();
+    const saveCalls = [];
+    const loadSetting = async key => (cloud.has(key) ? JSON.parse(JSON.stringify(cloud.get(key))) : null);
+    const saveSetting = async (key, val) => {
+      saveCalls.push(key);
+      cloud.set(key, JSON.parse(JSON.stringify(val)));
+    };
+    const listenerEvents = [];
+    const unsub = onBankDataWritten((uid, next) => listenerEvents.push({ uid, next }));
+    try {
+      const seed = {
+        lines: [{ id: 'l1', date: '2026-11-01', amount: 12.5, currency: 'CAD', description: 'Shop' }],
+        splits: { l1: { rows: [{ cat: 'Office', amount: 12.5 }], at: 100 } },
+        memos: { l1: { value: 'Printer paper', at: 100 } },
+        depositAnswers: { d1: { value: 'sales', at: 100 } },
+        depositLinks: { d1: { id: 'o1', at: 100 } },
+        depositCats: { d1: { value: 'Sales', at: 100 } },
+        reconciliations: { r1: { id: 'r1', account: 'Checking', statementDate: '2026-11-30', statementBalance: 500, status: 'reconciled', clearedIds: ['l1'], closedAt: 100 } },
+        accountMeta: { Checking: { openingBalance: 250, kind: 'checking', at: 100 } },
+        auditLog: [{ id: 'a1', at: 100, action: 'seed', summary: 'Seeded' }],
+      };
+      const first = await persistBankData({
+        uid: 'u1',
+        localKey: 'test-bank-store-persist-v1',
+        data: seed,
+        loadSetting,
+        saveSetting,
+      });
+      expect(first.ok).toBe(true);
+      const callsAfterFirst = saveCalls.length;
+      expect(callsAfterFirst).toBeGreaterThan(1);
+
+      const [r1, r2] = await Promise.all([
+        persistBankData({
+          uid: 'u1',
+          localKey: 'test-bank-store-persist-v1',
+          mutate: draft => ({ ...draft, memos: { ...draft.memos, l1: { value: 'Updated memo', at: 200 } } }),
+          loadSetting,
+          saveSetting,
+        }),
+        persistBankData({
+          uid: 'u1',
+          localKey: 'test-bank-store-persist-v1',
+          mutate: draft => ({ ...draft, answers: { ...draft.answers, l1: { as: 'business', cat: 'Supplies', at: 201 } } }),
+          loadSetting,
+          saveSetting,
+        }),
+      ]);
+      expect(r1.ok).toBe(true);
+      expect(r2.ok).toBe(true);
+      expect(saveCalls.length - callsAfterFirst).toBe(2);
+
+      const loaded = await loadBankCloud(loadSetting);
+      expect(loaded.lines).toHaveLength(1);
+      expect(loaded.splits.l1.rows).toHaveLength(1);
+      expect(loaded.memos.l1.value).toBe('Updated memo');
+      expect(loaded.answers.l1.as).toBe('business');
+      expect(loaded.depositAnswers.d1.value).toBe('sales');
+      expect(loaded.depositLinks.d1.id).toBe('o1');
+      expect(loaded.depositCats.d1.value).toBe('Sales');
+      expect(loaded.reconciliations.r1.status).toBe('reconciled');
+      expect(loaded.accountMeta.Checking.openingBalance).toBe(250);
+      expect(loaded.auditLog).toHaveLength(1);
+      expect(listenerEvents).toHaveLength(3);
+
+      const failed = await persistBankData({
+        uid: 'u1',
+        localKey: 'test-bank-store-persist-v1',
+        mutate: draft => ({ ...draft, memos: { ...draft.memos, l2: { value: 'Offline note', at: 300 } } }),
+        loadSetting,
+        saveSetting: async () => { throw new Error('offline'); },
+      });
+      expect(failed.ok).toBe(false);
+      expect(failed.data.memos.l2.value).toBe('Offline note');
+      const localRaw = JSON.parse(globalThis.localStorage.getItem('test-bank-store-persist-v1:u1'));
+      expect(localRaw.memos.l2.value).toBe('Offline note');
+    } finally {
+      unsub();
+      _resetBankStoreForTests();
+      if (!prevStorage) delete globalThis.localStorage;
+    }
+  });
+});

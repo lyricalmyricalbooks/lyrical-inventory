@@ -8,7 +8,7 @@ import { prettyShop, sameShopText } from '../lib/bank-names.js';
 import { escapeHtml as esc } from '../lib/html.js';
 import { parseStatement, mergeLines, bankSourceName, shopWords, accountLabel, BANK_LOCAL_KEY } from '../lib/bank-match.js';
 import { forgetGone, bankCopies, bankRowDoubles, appCostSource, artistPayoutsForBank, manualMatchCandidates } from '../lib/bank-ledger.js';
-import { loadBankCloud, saveBankCloud } from '../lib/bank-store.js';
+import { loadBankCloud, onBankDataWritten, persistBankData } from '../lib/bank-store.js';
 import {
   sortCharges,
   chargesToFile,
@@ -19,6 +19,7 @@ import {
   answerOf,
   recipientLabel,
   etransferRecipient,
+  cleanBankData,
   mergeBankData,
   groupReview,
   receiptsForFiled,
@@ -189,32 +190,11 @@ function readLocal(uid) {
 function writeLocal(uid) {
   try { localStorage.setItem(`${LOCAL_KEY}:${uid}`, JSON.stringify(data)); } catch { /* a full or blocked store keeps the copy in memory only */ }
 }
-const obj = value => (value && typeof value === 'object' && !Array.isArray(value) ? value : {});
-function clean(saved) {
-  return {
-    lines: Array.isArray(saved?.lines) ? saved.lines.slice(0, MAX_LINES) : [],
-    links: obj(saved?.links),
-    linkTimes: obj(saved?.linkTimes),
-    answers: obj(saved?.answers),
-    who: obj(saved?.who),
-    rules: Array.isArray(saved?.rules) ? saved.rules.slice(0, 500) : [],
-    cursors: obj(saved?.cursors),
-    gone: obj(saved?.gone),
-    ai: obj(saved?.ai),
-    combos: obj(saved?.combos),
-    parts: obj(saved?.parts),
-    refunds: obj(saved?.refunds),
-    recon: obj(saved?.recon),
-    prefs: obj(saved?.prefs),
-    splits: obj(saved?.splits),
-    memos: obj(saved?.memos),
-    depositAnswers: obj(saved?.depositAnswers),
-    depositLinks: obj(saved?.depositLinks),
-    depositCats: obj(saved?.depositCats),
-    reconciliations: obj(saved?.reconciliations),
-    accountMeta: obj(saved?.accountMeta),
-    auditLog: Array.isArray(saved?.auditLog) ? saved.auditLog.slice(0, 500) : [],
-  };
+let savingSelf = false;
+function onExternalBankData(uid, next) {
+  if (!deps || savingSelf || uid !== uidOf()) return;
+  data = cleanBankData(mergeBankData(cleanBankData(next, { maxLines: MAX_LINES }), data), { maxLines: MAX_LINES });
+  if (host && !filing) render();
 }
 
 function audit(action, summary, extra = {}) {
@@ -254,19 +234,45 @@ function checkPeriodLock(id) {
 
 async function load() {
   const uid = uidOf();
-  if (loadedFor === uid) return;
+  if (loadedFor === uid) {
+    const local = readLocal(uid);
+    if (local) data = cleanBankData(mergeBankData(cleanBankData(local, { maxLines: MAX_LINES }), data), { maxLines: MAX_LINES });
+    return;
+  }
   loadedFor = uid;
-  data = clean(readLocal(uid));
+  data = cleanBankData(readLocal(uid), { maxLines: MAX_LINES });
   try {
     const saved = typeof window._fbLoadSettings === 'function' ? await loadBankCloud(key => window._fbLoadSettings(key)) : null;
-    if (saved && uidOf() === uid) { data = clean(mergeBankData(clean(saved), data)); writeLocal(uid); }
+    if (saved && uidOf() === uid) {
+      data = cleanBankData(mergeBankData(cleanBankData(saved, { maxLines: MAX_LINES }), data), { maxLines: MAX_LINES });
+      writeLocal(uid);
+    }
   } catch { /* offline: the device copy is used */ }
 }
 
-async function save() {
-  data.lines = data.lines.slice(0, MAX_LINES);
-  writeLocal(uidOf());
-  try { if (typeof window._fbSaveSettings === 'function') await saveBankCloud(data, (key, value) => window._fbSaveSettings(key, value)); } catch { /* kept on this device; saved again with the next change */ }
+async function save({ replace = false, dropCursor = '' } = {}) {
+  const uid = uidOf();
+  data = cleanBankData(data, { maxLines: MAX_LINES });
+  savingSelf = true;
+  try {
+    const res = await persistBankData({
+      uid,
+      localKey: LOCAL_KEY,
+      data,
+      loadSetting: typeof window._fbLoadSettings === 'function' ? key => window._fbLoadSettings(key) : null,
+      saveSetting: typeof window._fbSaveSettings === 'function' ? (key, value) => window._fbSaveSettings(key, value) : null,
+      replace,
+      dropCursor,
+      maxLines: MAX_LINES,
+    });
+    if (uidOf() === uid) data = cleanBankData(res.data, { maxLines: MAX_LINES });
+    if (!res.ok) {
+      message = 'Saved on this device, but cloud sync failed — your changes will retry on the next save.';
+    }
+    return res.ok;
+  } finally {
+    savingSelf = false;
+  }
 }
 
 function range() {
@@ -304,6 +310,7 @@ function labelsText(n) {
 
 async function mountBankCheck(element, dependencies) {
   deps = dependencies;
+  onBankDataWritten(onExternalBankData);
   if (!deps.publisher?.()) { element.innerHTML = '<p class="finder-note">Only the publisher can check the bank.</p>'; return; }
   if (host !== element) {
     host = element;
@@ -1593,7 +1600,8 @@ async function onChange(event) {
 
 async function commit() {
   render();
-  await save();
+  const saved = await save();
+  if (!saved) render();
   const done = await syncLedger().catch(error => { console.warn('[bank-check] ledger filing', error); return null; });
   if (done && (done.filed || done.removed || done.swapped || done.kept || done.healed || done.labels)) {
     const parts = [];
@@ -1648,7 +1656,8 @@ async function syncLedger() {
     for (const [id, link] of Object.entries(data.links)) {
       if (!judged(id) || billIds.has(id) || !link || link === 'none' || link === 'nomatch') continue;
       const row = deps.expenses().find(e => e && String(e.id) === String(link) && e.bankLine === id && e.recurringId);
-      if (row && deps.releaseBankFromSubscription?.(id, row.id)) { setLink(id, undefined); removed++; }
+      const shouldRelease = (id in data.gone) || Boolean(data.refunds?.[id]?.by) || answerOf(data.answers, id) !== 'subscription';
+      if (row && shouldRelease && deps.releaseBankFromSubscription?.(id, row.id)) { setLink(id, undefined); removed++; }
     }
     if (deps.keepBankWithSubscription) {
       for (const item of bills) {
@@ -1772,7 +1781,16 @@ async function syncLedger() {
       }
     }
 
-    if (filed || removed || swapped || kept || healed || labels) { await deps.saveLedger(); await save(); render(); }
+    if (filed || removed || swapped || kept || healed || labels) {
+      const ledgerOk = await deps.saveLedger();
+      const bankOk = await save();
+      if (ledgerOk === false) {
+        message = [message, 'Expense ledger save failed — your changes stay on this device and will retry on the next save.'].filter(Boolean).join(' ');
+      } else if (bankOk === false && !message) {
+        message = 'Saved on this device, but cloud sync failed — your changes will retry on the next save.';
+      }
+      render();
+    }
     return { filed, removed, swapped, kept, healed, labels };
   } finally {
     filing = false;
@@ -2043,7 +2061,7 @@ function readMonthInputs() {
   month.end = val('[data-bank-month-end]') ?? month.end;
 }
 
-function runMonthCheck() {
+async function runMonthCheck() {
   readMonthInputs();
   if (!month) return;
   const start = Number(String(month.start).replace(/[$,\s]/g, ''));
@@ -2058,7 +2076,7 @@ function runMonthCheck() {
   month.result = monthCheck(data.lines, { account: month.account, month: month.month, start, end, card: month.card }, { copies, open });
   data.recon[`${month.account}|${month.month}`] = { start, end, card: month.card, adds: month.result.adds, at: Date.now() };
   monthOpen = true;
-  save();
+  await save();
   render();
 }
 
@@ -2168,8 +2186,7 @@ async function onClick(event) {
     openingEditFor = '';
     reconDraft = null;
     audit('opening_balance', `Updated opening balance for ${acc} to ${money(bal, baseCurrency())}`, { account: acc });
-    await save();
-    message = `Saved opening balance for ${acc}.`;
+    if (await save()) message = `Saved opening balance for ${acc}.`;
     render();
     return;
   }
@@ -2249,7 +2266,7 @@ async function onClick(event) {
       if (isMoneyInLine(line)) {
         if (action === 'back') {
           data.depositAnswers[id] = { value: '', at: now };
-          delete data.depositLinks[id];
+          data.depositLinks[id] = { id: '', at: now };
         } else if (action === 'transfer') {
           data.depositAnswers[id] = { value: 'transfer_in', at: now };
         } else if (action === 'personal') {
@@ -2307,7 +2324,7 @@ async function onClick(event) {
     if (checkPeriodLock(id)) return;
     const now = Date.now();
     data.depositAnswers[id] = { value: '', at: now };
-    delete data.depositLinks[id];
+    data.depositLinks[id] = { id: '', at: now };
     audit('deposit_back', `Moved deposit back to review (${id})`, { lineId: id });
     message = 'Deposit moved back to review.';
     await commit();
@@ -2405,7 +2422,7 @@ async function onClick(event) {
     const now = Date.now();
     data.splits[id] = { rows: parsedRows, at: now };
     data.answers[id] = { as: 'business', multiSplit: true, at: now };
-    if (data.links[id] === 'none' || data.links[id] === 'nomatch') setLink(id, undefined);
+    if (data.links[id]) setLink(id, undefined);
     // Clear existing ledger rows for this line first so split rows write cleanly
     if (deps.removeBankSplitExpenses) await deps.removeBankSplitExpenses(id);
     audit('multi_split', `Split ${line.description || id} across ${parsedRows.length} lines`, { lineId: id });
@@ -2427,7 +2444,7 @@ async function onClick(event) {
       data.depositLinks[id] = { ids, id: ids[0], label: `${ids.length} matched record${ids.length === 1 ? '' : 's'}`, at: now };
     } else if (ids.length === 1) {
       setLink(id, ids[0]);
-      delete data.combos[id];
+      data.combos[id] = { at: now };
     } else {
       data.combos[id] = { ids, at: now };
     }
@@ -2694,7 +2711,7 @@ async function onClick(event) {
   }
   if (ds.bankRefundNo) { data.refunds[ds.bankRefundNo] = { no: ds.refund, at: Date.now() }; message = 'Not offered as a refund again.'; offer = null; await commit(); return; }
   if ('bankAskAi' in ds) { aiNote = ''; await askAiForLeftovers(true); return; }
-  if ('bankMonthCheck' in ds) { runMonthCheck(); return; }
+  if ('bankMonthCheck' in ds) { await runMonthCheck(); return; }
   if (ds.bankMonthReview) { pile = 'review'; period = 'all'; render(); host.querySelector('.bank-toolbar')?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }); return; }
   if ('bankRule' in ds && offer) {
     const added = addBankRule(data.rules, { match: offer.match, as: offer.as, cat: offer.cat, auto: true });
@@ -2725,9 +2742,12 @@ async function onClick(event) {
   }
   if ('bankClear' in ds) {
     if (deps.confirm && !(await deps.confirm('Remove every statement line? Your receipts are not touched, your bank rules stay, and connected banks can send their charges again.'))) return;
-    data = clean({ rules: data.rules, who: data.who, accountMeta: data.accountMeta, reconciliations: data.reconciliations });
+    data = cleanBankData({ rules: data.rules, who: data.who, accountMeta: data.accountMeta, reconciliations: data.reconciliations }, { maxLines: MAX_LINES });
     audit('clear_lines', 'Removed statement lines');
-    offer = null; await save(); message = 'Statement lines removed.'; render(); return;
+    offer = null;
+    if (await save({ replace: true })) message = 'Statement lines removed.';
+    render();
+    return;
   }
   if ('bankConnect' in ds) {
     await run('connect', async () => {
@@ -2818,7 +2838,7 @@ async function onClick(event) {
     await run('disconnect', async () => {
       plaid = { ...plaid, ...(await plaidCall({ endpoint: deps.service(), idToken: await idToken(), op: 'remove', itemId: ds.bankDisconnect })) };
       delete data.cursors[ds.bankDisconnect];
-      await save();
+      await save({ dropCursor: ds.bankDisconnect });
       return `${item?.institution || 'The bank'} is disconnected.`;
     });
   }

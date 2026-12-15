@@ -82,7 +82,7 @@ export function renderAccountCards({
       ? `<div class="bank-opening-form">
           <label class="bank-rule-field"><span>Opening balance</span><input type="number" inputmode="decimal" step="0.01" data-bank-opening-balance value="${esc(String(meta.openingBalance ?? acc.openingBalance ?? 0))}"></label>
           <label class="bank-rule-field"><span>As of date</span><input type="date" data-bank-opening-date value="${esc(String(meta.openingDate || acc.openingDate || ''))}"></label>
-          <label class="bank-rule-field"><span>Account type</span><select data-bank-opening-kind">
+          <label class="bank-rule-field"><span>Account type</span><select data-bank-opening-kind>
             <option value="checking" ${!isCredit ? 'selected' : ''}>Checking / Bank</option>
             <option value="credit" ${isCredit ? 'selected' : ''}>Credit Card</option>
           </select></label>
@@ -601,12 +601,12 @@ export function renderEnterpriseRulesView({
     <div class="bank-erule-form">
       <div class="bank-erule-row">
         <label class="bank-rule-field"><span>Rule name</span><input type="text" data-bank-erule-name value="${esc(draft.name || '')}" placeholder="e.g. Cloud Hosting 50/50 split"></label>
-        <label class="bank-rule-field"><span>Applies to</span><select data-bank-erule-dir">
+        <label class="bank-rule-field"><span>Applies to</span><select data-bank-erule-dir>
           <option value="out" ${(!draft.direction || draft.direction === 'out') ? 'selected' : ''}>Money out (Expenses)</option>
           <option value="in" ${draft.direction === 'in' ? 'selected' : ''}>Money in (Deposits)</option>
           <option value="both" ${draft.direction === 'both' ? 'selected' : ''}>Both directions</option>
         </select></label>
-        <label class="bank-rule-field"><span>Conditions match</span><select data-bank-erule-logic">
+        <label class="bank-rule-field"><span>Conditions match</span><select data-bank-erule-logic>
           <option value="all" ${draft.logic !== 'any' ? 'selected' : ''}>ALL conditions (AND)</option>
           <option value="any" ${draft.logic === 'any' ? 'selected' : ''}>ANY condition (OR)</option>
         </select></label>
@@ -616,7 +616,7 @@ export function renderEnterpriseRulesView({
         ${condRowsHtml}
       </div>
       <div class="bank-erule-row">
-        <label class="bank-rule-field"><span>Then file as</span><select data-bank-erule-as">
+        <label class="bank-rule-field"><span>Then file as</span><select data-bank-erule-as>
           <option value="business" ${(!draft.as || draft.as === 'business') ? 'selected' : ''}>Business expense</option>
           <option value="personal" ${draft.as === 'personal' ? 'selected' : ''}>Personal</option>
           <option value="transfer" ${draft.as === 'transfer' ? 'selected' : ''}>Transfer</option>
@@ -624,11 +624,11 @@ export function renderEnterpriseRulesView({
           <option value="other_income" ${draft.as === 'other_income' ? 'selected' : ''}>Other business income</option>
           <option value="owner_contrib" ${draft.as === 'owner_contrib' ? 'selected' : ''}>Owner contribution</option>
         </select></label>
-        <label class="bank-rule-field"><span>Category</span><select data-bank-erule-cat">
+        <label class="bank-rule-field"><span>Category</span><select data-bank-erule-cat>
           <option value="">Auto / none…</option>
           ${[...categories, ...OTHER_INCOME_CATEGORIES].map(c => `<option value="${esc(c)}" ${c === draft.cat ? 'selected' : ''}>${esc(c)}</option>`).join('')}
         </select></label>
-        <label class="bank-rule-field"><span>Book (optional)</span><select data-bank-erule-book">
+        <label class="bank-rule-field"><span>Book (optional)</span><select data-bank-erule-book>
           <option value="">General publisher ledger</option>
           ${bookEntries.map(([bid, b]) => `<option value="${esc(bid)}" ${bid === draft.bookId ? 'selected' : ''}>${esc(b.title || bid)}</option>`).join('')}
         </select></label>

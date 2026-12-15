@@ -20,8 +20,8 @@
 // the exports. That is the part nothing else in the app reaches into.
 import { storageGet } from '../lib/safe-storage.js';
 import { matchBankLines } from '../lib/bank-match.js';
-import { answerOf, mergeBankData } from '../lib/bank-sort.js';
-import { loadBankCloud } from '../lib/bank-store.js';
+import { answerOf, cleanBankData, mergeBankData } from '../lib/bank-sort.js';
+import { loadBankCloud, onBankDataWritten, persistBankData } from '../lib/bank-store.js';
 import { registerActions, registeredActions } from '../lib/actions.js';
 import { subscriptionFromSeries } from '../lib/bank-recurring.js';
 import { buildSubscriptionSuggestions } from '../lib/subscription-suggestions.js';
@@ -42,7 +42,6 @@ import { BOOKS, BOOK_LIST, states, defaultState } from '../core/store.js';
 import { ensurePdfJs } from './invoices.js';
 import { dropFilesIntoInput, setDropzoneDrag } from '../lib/dropzone.js';
 import { TC_CATEGORIES, _tcOpenTripName, openArtistPayoutEditor, renderExpenseRules } from './tax-entries.js';
-import { saveBankCloud } from '../lib/bank-store.js';
 import { BANK_LOCAL_KEY } from '../lib/bank-match.js';
 import { checkSubscriptionsLive, readSubscriptionMonitorState } from '../lib/subscription-watch.js';
 import {
@@ -919,11 +918,23 @@ let _tcRecSugExpanded = false;
 let _tcMonitorBusy = false;
 let _tcLogHistoryExpanded = false;
 
+function _tcOnBankDataWritten(uid, next) {
+  const cur = window._fbAuth?.currentUser?.uid || '';
+  if (uid && uid === cur) {
+    _tcBankCheckCache = cleanBankData(next);
+    _tcBankCheckUid = uid;
+  }
+}
+function _tcEnsureBankSyncSubscribed() {
+  onBankDataWritten(_tcOnBankDataWritten);
+}
+
 /**
  * Offline-first Bank Check reader: returns the local device snapshot
  * synchronously, and lazily merges the cloud copy once per signed-in session.
  */
 function _tcGetBankCheckData() {
+  _tcEnsureBankSyncSubscribed();
   const local = bankSnapshot();
   const uid = window._fbAuth?.currentUser?.uid || '';
   if (uid && _tcBankCheckUid !== uid && !_tcBankCheckFetching && typeof window._fbLoadSettings === 'function') {
@@ -931,9 +942,10 @@ function _tcGetBankCheckData() {
     loadBankCloud(key => window._fbLoadSettings(key))
       .then(saved => {
         if (saved && typeof saved === 'object') {
-          _tcBankCheckCache = mergeBankData(saved, bankSnapshot() || {});
+          _tcBankCheckCache = cleanBankData(mergeBankData(cleanBankData(saved), cleanBankData(bankSnapshot() || {})));
         } else {
-          _tcBankCheckCache = bankSnapshot();
+          const snap = bankSnapshot();
+          _tcBankCheckCache = snap ? cleanBankData(snap) : null;
         }
         _tcBankCheckUid = uid;
         if ($('tc-recurring-suggestions')) _tcRenderRecurringSubscriptions();
@@ -942,72 +954,64 @@ function _tcGetBankCheckData() {
       .finally(() => { _tcBankCheckFetching = false; });
   }
   return (_tcBankCheckCache && _tcBankCheckUid === uid)
-    ? (local ? mergeBankData(_tcBankCheckCache, local) : _tcBankCheckCache)
-    : local;
+    ? (local ? cleanBankData(mergeBankData(cleanBankData(_tcBankCheckCache), cleanBankData(local))) : cleanBankData(_tcBankCheckCache))
+    : (local ? cleanBankData(local) : local);
 }
 
 async function _tcPersistBankUpdates({ updates = null, releaseIds = [], freshBankData = null } = {}) {
+  _tcEnsureBankSyncSubscribed();
   const uid = window._fbAuth?.currentUser?.uid || '';
   const hasRelease = Array.isArray(releaseIds) && releaseIds.length > 0;
   const hasUpdates = !!(updates && (Object.keys(updates.links || {}).length || Object.keys(updates.answers || {}).length));
 
-  let base = (_tcBankCheckCache && _tcBankCheckUid === uid) ? _tcBankCheckCache : bankSnapshot();
-  if (freshBankData && typeof freshBankData === 'object') {
-    base = mergeBankData(base || {}, freshBankData);
-  }
+  const incomingFresh = freshBankData && typeof freshBankData === 'object' ? cleanBankData(freshBankData) : null;
   if (!hasUpdates && !hasRelease) {
-    if (freshBankData && uid) {
-      _tcBankCheckCache = base;
+    if (incomingFresh && uid) {
+      _tcBankCheckCache = cleanBankData(mergeBankData(cleanBankData(_tcBankCheckCache || {}), incomingFresh));
       _tcBankCheckUid = uid;
     }
     return false;
   }
 
-  const next = {
-    lines: Array.isArray(base?.lines) ? base.lines.slice() : [],
-    links: { ...(base?.links || {}) },
-    linkTimes: { ...(base?.linkTimes || {}) },
-    answers: { ...(base?.answers || {}) },
-    who: { ...(base?.who || {}) },
-    rules: Array.isArray(base?.rules) ? base.rules.slice() : [],
-    cursors: { ...(base?.cursors || {}) },
-    gone: { ...(base?.gone || {}) },
-    ai: { ...(base?.ai || {}) },
-    combos: { ...(base?.combos || {}) },
-    parts: { ...(base?.parts || {}) },
-    refunds: { ...(base?.refunds || {}) },
-    recon: { ...(base?.recon || {}) },
-    prefs: { ...(base?.prefs || {}) },
-  };
+  const baseSeed = (_tcBankCheckCache && _tcBankCheckUid === uid) ? cleanBankData(_tcBankCheckCache) : null;
+  const initialData = baseSeed && incomingFresh
+    ? cleanBankData(mergeBankData(baseSeed, incomingFresh))
+    : (incomingFresh || baseSeed);
 
-  if (updates) {
-    Object.assign(next.answers, updates.answers || {});
-    Object.assign(next.links, updates.links || {});
-    Object.assign(next.linkTimes, updates.linkTimes || {});
-  }
-  if (hasRelease) {
-    const nowMs = Date.now();
-    for (const rawId of releaseIds) {
-      const id = String(rawId || '');
-      if (!id) continue;
-      delete next.links[id];
-      next.linkTimes[id] = nowMs;
-      next.answers[id] = { as: '', at: nowMs };
-    }
-  }
+  const res = await persistBankData({
+    uid,
+    localKey: BANK_LOCAL_KEY,
+    data: initialData,
+    mutate: (draft) => {
+      if (updates) {
+        Object.assign(draft.answers, updates.answers || {});
+        Object.assign(draft.links, updates.links || {});
+        Object.assign(draft.linkTimes, updates.linkTimes || {});
+      }
+      if (hasRelease) {
+        const nowMs = Date.now();
+        for (const rawId of releaseIds) {
+          const id = String(rawId || '');
+          if (!id) continue;
+          delete draft.links[id];
+          draft.linkTimes[id] = nowMs;
+          draft.answers[id] = { as: '', at: nowMs };
+        }
+      }
+    },
+    loadSetting: typeof window._fbLoadSettings === 'function' ? key => window._fbLoadSettings(key) : null,
+    saveSetting: typeof window._fbSaveSettings === 'function' ? (k, v) => window._fbSaveSettings(k, v) : null,
+  });
 
-  _tcBankCheckCache = next;
-  _tcBankCheckUid = uid;
   if (uid) {
-    try { localStorage.setItem(`${BANK_LOCAL_KEY}:${uid}`, JSON.stringify(next)); } catch (_) { /* ignore */ }
+    _tcBankCheckCache = res.data;
+    _tcBankCheckUid = uid;
   }
-  if (typeof window._fbSaveSettings === 'function') {
-    await saveBankCloud(next, (k, v) => window._fbSaveSettings(k, v)).catch(() => false);
-  }
-  return true;
+  return res.ok !== false;
 }
 
 async function reconcileSubscriptionsLive({ force = false, now = Date.now(), freshBankData = null, autoAttach = true } = {}) {
+  _tcEnsureBankSyncSubscribed();
   if (isAuthor() || TAX_CENTER._preview) return null;
   if (!force && !(Array.isArray(TAX_CENTER.recurring) && TAX_CENTER.recurring.length)) {
     return { changed: false, bankChanged: false, newLogs: [], linkedBankCount: 0, saved: true };
@@ -1020,20 +1024,20 @@ async function reconcileSubscriptionsLive({ force = false, now = Date.now(), fre
   const uid = window._fbAuth?.currentUser?.uid || '';
   const localBank = bankSnapshot();
   let bankData = (_tcBankCheckCache && _tcBankCheckUid === uid)
-    ? (localBank ? mergeBankData(_tcBankCheckCache, localBank) : _tcBankCheckCache)
-    : localBank;
+    ? (localBank ? cleanBankData(mergeBankData(cleanBankData(_tcBankCheckCache), cleanBankData(localBank))) : cleanBankData(_tcBankCheckCache))
+    : (localBank ? cleanBankData(localBank) : localBank);
   if (freshBankData && typeof freshBankData === 'object') {
-    bankData = mergeBankData(bankData || {}, freshBankData);
+    bankData = cleanBankData(mergeBankData(cleanBankData(bankData || {}), cleanBankData(freshBankData)));
     _tcBankCheckCache = bankData;
     _tcBankCheckUid = uid;
   } else if ((force || !_tcBankCheckCache || _tcBankCheckUid !== uid) && uid && typeof window._fbLoadSettings === 'function') {
     const cloudBank = await loadBankCloud(key => window._fbLoadSettings(key)).catch(() => null);
     if (cloudBank && typeof cloudBank === 'object') {
-      bankData = mergeBankData(cloudBank, localBank || {});
+      bankData = cleanBankData(mergeBankData(cleanBankData(cloudBank), cleanBankData(localBank || {})));
       _tcBankCheckCache = bankData;
       _tcBankCheckUid = uid;
     } else if (force && localBank) {
-      bankData = localBank;
+      bankData = cleanBankData(localBank);
       _tcBankCheckCache = bankData;
       _tcBankCheckUid = uid;
     }
