@@ -308,19 +308,15 @@ function receiptFinderDependencies() {
       if (paidWith) entry.paidWith = paidWith;
       if (targetSplit) entry.bankSplitId = targetSplit;
       if (trip) entry.trip = String(trip);
-      saveTaxCenter();
       return entry;
     },
     removeBankSplitExpenses: async (bankLine) => {
-      let changedTax = false;
       const biz = TAX_CENTER.businessExpenses || [];
       for (let i = biz.length - 1; i >= 0; i--) {
         if (biz[i]?.bankLine === bankLine) {
           biz.splice(i, 1);
-          changedTax = true;
         }
       }
-      if (changedTax) saveTaxCenter();
       for (const [bid, st] of Object.entries(states || {})) {
         if (!st?.expenses?.length) continue;
         let changedBook = false;
@@ -349,21 +345,17 @@ function receiptFinderDependencies() {
         source: 'bank',
       };
       TAX_CENTER.businessIncome.push(entry);
-      saveTaxCenter();
       return entry;
     },
     removeBankIncome: (bankLine, id) => {
       const list = TAX_CENTER.businessIncome || [];
-      let changed = false;
       for (let i = list.length - 1; i >= 0; i--) {
         const row = list[i];
         if (!row) continue;
         if ((bankLine && row.bankLine === bankLine) || (id && String(row.id) === String(id))) {
           list.splice(i, 1);
-          changed = true;
         }
       }
-      if (changed) saveTaxCenter();
     },
     bankEnterpriseData: () => ({
       books: BOOKS,
@@ -396,12 +388,22 @@ function receiptFinderDependencies() {
       });
       if (!ref) return null;
       const existing = receiptRefsOf(target);
+      const prevStorage = target.receiptStorage;
       if (!existing.includes(ref)) {
         writeReceiptRefs(target, [...existing, ref]);
         target.receiptStorage = 'local';
       }
-      if (targetBook) await saveState(targetBook);
-      else saveTaxCenter();
+      if (targetBook) {
+        if ((await saveState(targetBook)) === false) {
+          writeReceiptRefs(target, existing);
+          target.receiptStorage = prevStorage;
+          return null;
+        }
+      } else if ((await saveTaxCenter()) === false) {
+        writeReceiptRefs(target, existing);
+        target.receiptStorage = prevStorage;
+        return null;
+      }
       return ref;
     },
     fileBankExpense: async ({ bankLine, desc, cat, currency, amount, date, paidWith }) => {

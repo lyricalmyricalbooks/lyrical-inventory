@@ -12,8 +12,8 @@
 import { plaidCall, syncBank } from './bank-link-client.js';
 import { BANK_LOCAL_KEY, mergeLines } from './bank-match.js';
 import { forgetGone } from './bank-ledger.js';
-import { loadBankCloud, saveBankCloud } from './bank-store.js';
-import { mergeBankData } from './bank-sort.js';
+import { loadBankCloud, persistBankData } from './bank-store.js';
+import { cleanBankData, mergeBankData } from './bank-sort.js';
 import { bankHealthAlert, banksNeedingYou, bankWantsLogin } from './bank-health.js';
 import { dismissAppAlert, pushAppAlert } from './app-alert.js';
 import { integrationBackoffMs, noteIntegrationFailure, noteIntegrationSuccess } from './integration-watch.js';
@@ -59,26 +59,6 @@ function writeSubscriptionMonitorState(state) {
   writeLocalJson(SUB_MONITOR_STATE_KEY, state);
 }
 
-function cleanBankObject(saved) {
-  const obj = value => (value && typeof value === 'object' && !Array.isArray(value) ? value : {});
-  return {
-    lines: Array.isArray(saved?.lines) ? saved.lines.slice(0, MAX_LINES) : [],
-    links: obj(saved?.links),
-    linkTimes: obj(saved?.linkTimes),
-    answers: obj(saved?.answers),
-    who: obj(saved?.who),
-    rules: Array.isArray(saved?.rules) ? saved.rules.slice(0, 500) : [],
-    cursors: obj(saved?.cursors),
-    gone: obj(saved?.gone),
-    ai: obj(saved?.ai),
-    combos: obj(saved?.combos),
-    parts: obj(saved?.parts),
-    refunds: obj(saved?.refunds),
-    recon: obj(saved?.recon),
-    prefs: obj(saved?.prefs),
-  };
-}
-
 /**
  * Quietly pull new transactions from connected Plaid banks into Bank Check
  * storage so live subscription monitoring sees fresh charges automatically.
@@ -101,12 +81,12 @@ export async function syncConnectedBanksInBackground({
   }
 
   const localKey = `${BANK_LOCAL_KEY}:${uid}`;
-  let data = cleanBankObject(readLocalJson(localKey));
+  let data = cleanBankData(readLocalJson(localKey), { maxLines: MAX_LINES });
   if (typeof loadSetting === 'function') {
     try {
       const remote = await loadBankCloud(loadSetting);
       if (remote && typeof remote === 'object') {
-        data = cleanBankObject(mergeBankData(cleanBankObject(remote), data));
+        data = cleanBankData(mergeBankData(cleanBankData(remote, { maxLines: MAX_LINES }), data), { maxLines: MAX_LINES });
       }
     } catch (_) { /* offline or unreadable cloud copy: keep local */ }
   }
@@ -142,10 +122,14 @@ export async function syncConnectedBanksInBackground({
 
     const prevCursor = data.cursors[item.itemId] || '';
     const prevGoneCount = Object.keys(data.gone || {}).length;
-    data.lines = mergeLines([], got.lines).slice(0, MAX_LINES);
+    const prevLines = data.lines;
+    const nextLines = mergeLines([], got.lines).slice(0, MAX_LINES);
+    const linesChanged = nextLines.length !== prevLines.length
+      || nextLines.some((line, idx) => line?.id !== prevLines[idx]?.id);
+    data.lines = nextLines;
     data.gone = forgetGone(data.gone, got.gone, now);
     data.cursors[item.itemId] = got.cursor;
-    if (got.cursor !== prevCursor || data.lines.length !== beforeCount || Object.keys(data.gone).length !== prevGoneCount || got.lines.length > 0) {
+    if (got.cursor !== prevCursor || linesChanged || Object.keys(data.gone).length !== prevGoneCount) {
       mutated = true;
     }
   }
@@ -159,10 +143,15 @@ export async function syncConnectedBanksInBackground({
 
   const added = Math.max(0, data.lines.length - beforeCount);
   if (mutated) {
-    writeLocalJson(localKey, data);
-    if (typeof saveSetting === 'function') {
-      await saveBankCloud(data, saveSetting).catch(() => false);
-    }
+    const persisted = await persistBankData({
+      uid,
+      localKey: BANK_LOCAL_KEY,
+      data,
+      loadSetting,
+      saveSetting,
+      maxLines: MAX_LINES,
+    });
+    data = persisted.data;
   }
 
   return { synced: true, configured: true, added, needsLogin: loginNeeded, data };

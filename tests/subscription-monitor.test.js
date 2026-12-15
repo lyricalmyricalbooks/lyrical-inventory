@@ -362,3 +362,79 @@ describe('findAutoAttachableSubscriptionReceipts', () => {
     expect(hits.map(h => h.draft.msgId)).toEqual(['m_good']);
   });
 });
+
+describe('dedupeSubscriptionLog & non-repeating live pass guards', () => {
+  it('collapses duplicate non-undone fingerprint entries, preserves acknowledged state, and keeps undone entries intact', async () => {
+    const { dedupeSubscriptionLog } = await import('../src/lib/subscription-monitor.js');
+    const entries = [
+      { id: 'log1', subId: 's1', kind: 'month-amount', fingerprint: 's1|2026-11|29.94', at: 100, acknowledged: false, msg: 'First' },
+      { id: 'log2', subId: 's1', kind: 'month-amount', fingerprint: 's1|2026-11|29.94', at: 200, acknowledged: true, msg: 'Second' },
+      { id: 'log3', subId: 's1', kind: 'month-amount', fingerprint: 's1|2026-11|29.94', at: 150, undone: true, msg: 'Undone earlier' },
+      { id: 'log4', subId: 's2', kind: 'month-amount', fingerprint: 's2|2026-11|49.72', at: 250, acknowledged: false, msg: 'Other' },
+    ];
+    const deduped = dedupeSubscriptionLog(entries);
+    expect(deduped).toHaveLength(3);
+    const active = deduped.filter(e => !e.undone);
+    expect(active).toHaveLength(2);
+    const collapsed = active.find(e => e.fingerprint === 's1|2026-11|29.94');
+    expect(collapsed.acknowledged).toBe(true);
+    expect(deduped.some(e => e.id === 'log3' && e.undone)).toBe(true);
+  });
+
+  it('skips duplicate bank copies, respects answered business lines, and avoids duplicate logs when repairing unlinked rows', async () => {
+    const { runLiveSubscriptionPass } = await import('../src/lib/subscription-monitor.js');
+    const sub = {
+      id: 'sub_ins',
+      desc: 'Apartment Insurance',
+      vendor: 'Duuo',
+      bankMatch: 'duuo',
+      amount: 26,
+      currency: 'CAD',
+      frequency: 'monthly',
+      billingDay: 1,
+      startDate: '2026-09-01',
+      lastInjected: '2026-11',
+      monitorMode: 'auto',
+      paused: false,
+      endedAt: '',
+    };
+    const expenses = [
+      { id: 801, recurringId: 'sub_ins', recurringPeriod: '2026-11', date: '2026-11-01', desc: 'Apartment Insurance', amount: 26, currency: 'CAD', cat: 'Insurance' },
+    ];
+    const primaryLine = { id: 'plaid:ins_1', source: 'plaid', date: '2026-11-01', description: 'DUUO INSURANCE', amount: 29.94, currency: 'CAD' };
+    const dupCopyLine = { id: 'csv:ins_1', source: 'file:nov.csv', date: '2026-11-01', description: 'DUUO INSURANCE', amount: 29.94, currency: 'CAD' };
+    const pass1 = runLiveSubscriptionPass({
+      subscriptions: [sub],
+      expenses,
+      bankData: {
+        lines: [primaryLine, dupCopyLine],
+        answers: {},
+        links: {},
+      },
+      subscriptionLog: [
+        { id: 'existing', subId: 'sub_ins', kind: 'charge-amount', fingerprint: 'charge:2026-11:plaid:ins_1', at: 1000 },
+      ],
+      now: new Date('2026-11-15T12:00:00Z'),
+    });
+    expect(pass1.expenses.find(e => e.id === 801).amount).toBe(29.94);
+    expect(pass1.expenses.find(e => e.id === 801).bankLine).toBe('plaid:ins_1');
+    expect(pass1.subscriptionLog.filter(l => !l.undone && l.fingerprint === 'charge:2026-11:plaid:ins_1')).toHaveLength(1);
+    expect(pass1.newLogs).toHaveLength(0);
+
+    // Explicitly answered 'business' line is never matched or adjusted as a subscription charge
+    const pass2 = runLiveSubscriptionPass({
+      subscriptions: [{ ...sub, id: 'sub_net', desc: 'Internet', bankMatch: 'rogers', amount: 56.61, startDate: '2026-11-01' }],
+      expenses: [{ id: 802, recurringId: 'sub_net', recurringPeriod: '2026-11', date: '2026-11-02', desc: 'Internet', amount: 56.61, currency: 'CAD', cat: 'Utilities' }],
+      bankData: {
+        lines: [{ id: 'b_biz', source: 'plaid', date: '2026-11-02', description: 'ROGERS CABLE', amount: 49.72, currency: 'CAD' }],
+        answers: { b_biz: { as: 'business', cat: 'Utilities', at: 500 } },
+        links: {},
+      },
+      now: new Date('2026-11-15T12:00:00Z'),
+    });
+    expect(pass2.linkedBankCount).toBe(0);
+    expect(pass2.newLogs).toHaveLength(0);
+    expect(pass2.pendingSuggestions).toHaveLength(0);
+    expect(pass2.expenses.find(e => e.id === 802).amount).toBe(56.61);
+  });
+});

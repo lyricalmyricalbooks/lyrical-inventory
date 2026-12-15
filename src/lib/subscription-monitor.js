@@ -288,6 +288,41 @@ function updateExpenseAmount(row, newAmount, baseCurrency, fxRates) {
 }
 
 /**
+ * Collapse duplicate active (non-undone) log entries sharing a fingerprint so
+ * an older repeat never keeps reappearing in "Recent app adjustments".
+ * Undone entries stay untouched as an audit trail.
+ */
+export function dedupeSubscriptionLog(entries = []) {
+  const byFingerprint = new Map();
+  for (const raw of Array.isArray(entries) ? entries : []) {
+    if (!raw || raw.undone || !raw.fingerprint) continue;
+    const fp = String(raw.fingerprint);
+    const prev = byFingerprint.get(fp);
+    if (!prev) {
+      byFingerprint.set(fp, { ...raw });
+      continue;
+    }
+    const keepNewer = Number(raw.at || 0) >= Number(prev.at || 0) ? { ...raw } : prev;
+    keepNewer.acknowledged = Boolean(prev.acknowledged || raw.acknowledged);
+    byFingerprint.set(fp, keepNewer);
+  }
+  const emitted = new Set();
+  const out = [];
+  for (const raw of Array.isArray(entries) ? entries : []) {
+    if (!raw) continue;
+    if (raw.undone || !raw.fingerprint) {
+      out.push(raw);
+      continue;
+    }
+    const fp = String(raw.fingerprint);
+    if (emitted.has(fp)) continue;
+    emitted.add(fp);
+    out.push(byFingerprint.get(fp));
+  }
+  return out;
+}
+
+/**
  * Run one complete live monitoring pass across subscriptions, bank data, and
  * waiting receipt drafts. Never mutates inputs in place — returns updated copies
  * plus `changed` / `bankChanged` flags so failed saves can discard cleanly.
@@ -306,7 +341,8 @@ export function runLiveSubscriptionPass({
   const nowMs = now instanceof Date ? now.getTime() : Number(now) || Date.now();
   const nextSubs = clone(Array.isArray(subscriptions) ? subscriptions : []);
   const nextExpenses = clone(Array.isArray(expenses) ? expenses : []);
-  const nextLog = clone(Array.isArray(subscriptionLog) ? subscriptionLog : []);
+  const rawLog = clone(Array.isArray(subscriptionLog) ? subscriptionLog : []);
+  const nextLog = dedupeSubscriptionLog(rawLog);
   const nextBank = bankData && typeof bankData === 'object'
     ? clone(bankData)
     : { lines: [], answers: {}, links: {}, linkTimes: {} };
@@ -315,9 +351,10 @@ export function runLiveSubscriptionPass({
   if (!nextBank.linkTimes) nextBank.linkTimes = {};
 
   const subById = new Map(nextSubs.filter(s => s && s.id).map(s => [String(s.id), s]));
+  const hasActiveFingerprint = fp => !!fp && nextLog.some(e => e && !e.undone && String(e.fingerprint || '') === String(fp));
   const newLogs = [];
   const bankUpdates = { answers: {}, links: {}, linkTimes: {} };
-  let changed = false;
+  let changed = nextLog.length !== rawLog.length;
   let bankChanged = false;
   let linkedBankCount = 0;
 
@@ -340,7 +377,7 @@ export function runLiveSubscriptionPass({
     let row = plan.posted
       ? nextExpenses.find(e => e && String(e.id) === String(plan.expenseId))
       : null;
-    if (row && row.bankLine && String(row.bankLine) !== lineId) continue;
+    if (row && row.bankLine) continue;
 
     let createdExpenseId = '';
     const prevLastInjected = sub.lastInjected || '';
@@ -381,7 +418,7 @@ export function runLiveSubscriptionPass({
     bankChanged = true;
     linkedBankCount++;
 
-    if (amountMoved) {
+    if (amountMoved && !hasActiveFingerprint(chargeFp)) {
       const cur = upper(sub.currency || 'CAD');
       const entry = {
         id: nextLogId(),
@@ -522,10 +559,10 @@ export function runLiveSubscriptionPass({
     }
   }
 
-  // Step D: Prepend new logs capped to SUBSCRIPTION_LOG_LIMIT.
-  const combinedLogs = newLogs.length
-    ? [...newLogs, ...nextLog].slice(0, SUBSCRIPTION_LOG_LIMIT)
-    : nextLog;
+  // Step D: Prepend new logs, deduplicated and capped to SUBSCRIPTION_LOG_LIMIT.
+  const combinedLogs = dedupeSubscriptionLog(
+    newLogs.length ? [...newLogs, ...nextLog] : nextLog,
+  ).slice(0, SUBSCRIPTION_LOG_LIMIT);
 
   // Step E: Recompute suggestions and row health after adjustments.
   if (scheduleChanged) {

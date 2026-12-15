@@ -356,3 +356,166 @@ describe('live subscription monitoring integration', () => {
     app.setOnline(true);
   });
 });
+
+describe('round-trip stability & enterprise bank field survival', () => {
+  it('keeps linked recurring charges matched across sortCharges and syncLedger without oscillation or duplicate logs', async () => {
+    const { sortCharges } = await import('../src/lib/bank-sort.js');
+    const { runLiveSubscriptionPass } = await import('../src/lib/subscription-monitor.js');
+    const sub = {
+      id: 'sub_ins',
+      desc: 'Apartment Insurance',
+      vendor: 'Duuo',
+      bankMatch: 'duuo',
+      amount: 26,
+      currency: 'CAD',
+      frequency: 'monthly',
+      billingDay: 1,
+      startDate: '2026-09-01',
+      lastInjected: '2026-11',
+      monitorMode: 'auto',
+      paused: false,
+      endedAt: '',
+    };
+    const expenses = [
+      { id: 901, recurringId: 'sub_ins', recurringPeriod: '2026-11', date: '2026-11-01', desc: 'Apartment Insurance', amount: 26, currency: 'CAD', cat: 'Insurance' },
+    ];
+    const bankData = {
+      lines: [
+        { id: 'plaid:ins_1', source: 'plaid', date: '2026-11-01', description: 'DUUO INSURANCE', amount: 29.94, currency: 'CAD', account: 'Checking' },
+        { id: 'csv:ins_1', source: 'file:nov.csv', date: '2026-11-01', description: 'DUUO INSURANCE', amount: 29.94, currency: 'CAD', account: 'Checking' },
+      ],
+      answers: {},
+      links: {},
+      splits: {},
+      memos: {},
+      depositAnswers: {},
+      depositLinks: {},
+      depositCats: {},
+      reconciliations: {},
+      accountMeta: {},
+      auditLog: [],
+    };
+    const pass1 = runLiveSubscriptionPass({
+      subscriptions: [sub],
+      expenses,
+      bankData,
+      subscriptionLog: [],
+      now: new Date('2026-11-15T12:00:00Z'),
+    });
+    expect(pass1.expenses[0].amount).toBe(29.94);
+    expect(pass1.expenses[0].bankLine).toBe('plaid:ins_1');
+    expect(pass1.newLogs).toHaveLength(1);
+
+    const updatedBank = { ...bankData, ...pass1.bankPatch, answers: { ...bankData.answers, ...(pass1.bankPatch?.answers || {}) }, links: { ...bankData.links, ...(pass1.bankPatch?.links || {}) } };
+    // Even if answer were missing, sortCharges keeps a linked recurring row in done as subscription
+    const sorted = sortCharges({
+      lines: updatedBank.lines,
+      links: { 'plaid:ins_1': '901' },
+      answers: {},
+      who: {},
+      rules: [],
+      expenses: pass1.expenses,
+      subscriptions: pass1.subscriptions,
+    });
+    expect(sorted.done.some(item => item.line.id === 'plaid:ins_1' && item.as === 'subscription')).toBe(true);
+
+    // Re-running live pass produces zero new logs and keeps amount steady
+    const pass2 = runLiveSubscriptionPass({
+      subscriptions: pass1.subscriptions,
+      expenses: pass1.expenses,
+      bankData: { ...updatedBank, answers: { 'plaid:ins_1': { as: 'subscription', subId: 'sub_ins', at: Date.now() } }, links: { 'plaid:ins_1': '901' } },
+      subscriptionLog: pass1.subscriptionLog,
+      now: new Date('2026-11-15T12:00:00Z'),
+    });
+    expect(pass2.newLogs).toHaveLength(0);
+    expect(pass2.expenses[0].amount).toBe(29.94);
+  });
+
+  it('preserves all 8 Enterprise Bank Check fields during background bank sync (0 lines and >0 lines) and persistBankData updates', async () => {
+    const { syncConnectedBanksInBackground } = await import('../src/lib/subscription-watch.js');
+    const { persistBankData, loadBankCloud, _resetBankStoreForTests } = await import('../src/lib/bank-store.js');
+    _resetBankStoreForTests();
+    const uid = 'u_bg_enterprise';
+    const localKey = `lyrical-bank-check-v1:${uid}`;
+    localStorage.removeItem(localKey);
+    const prevFetch = globalThis.fetch;
+    const cloud = new Map();
+    const loadSetting = async key => (cloud.has(key) ? JSON.parse(JSON.stringify(cloud.get(key))) : null);
+    const saveSetting = async (key, val) => { cloud.set(key, JSON.parse(JSON.stringify(val))); };
+    const mkRes = body => ({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify(body),
+      json: async () => body,
+    });
+
+    try {
+      const enterprise = {
+        lines: [{ id: 'base_1', date: '2026-11-01', description: 'HOSTING', amount: 15, currency: 'CAD' }],
+        cursors: { item_1: 'cursor_0' },
+        splits: { base_1: { rows: [{ cat: 'Hosting', amount: 15 }], at: 100 } },
+        memos: { base_1: { value: 'Server bill', at: 100 } },
+        depositAnswers: { dep_1: { value: 'sales', at: 100 } },
+        depositLinks: { dep_1: { id: 'ord_1', at: 100 } },
+        depositCats: { dep_1: { value: 'Sales', at: 100 } },
+        reconciliations: { rec_1: { id: 'rec_1', account: 'Checking', statementDate: '2026-11-30', statementBalance: 100, status: 'reconciled', clearedIds: ['base_1'], closedAt: 100 } },
+        accountMeta: { Checking: { openingBalance: 100, kind: 'checking', at: 100 } },
+        auditLog: [{ id: 'aud_1', at: 100, action: 'test', summary: 'Kept' }],
+      };
+      await persistBankData({ uid, localKey: 'lyrical-bank-check-v1', data: enterprise, loadSetting, saveSetting });
+
+      // 0-new-line sync must preserve all 8 Enterprise fields
+      globalThis.fetch = vi.fn(async (_url, init = {}) => {
+        const body = JSON.parse(init.body || '{}');
+        const op = body.payload?.op || body.op;
+        if (op === 'status') return mkRes({ ok: true, configured: true, items: [{ itemId: 'item_1', institution: 'TD' }] });
+        return mkRes({ ok: true, added: [], modified: [], removed: [], nextCursor: 'cursor_1', hasMore: false, accounts: [{ account_id: 'acc1', name: 'Checking' }] });
+      });
+      await syncConnectedBanksInBackground({
+        uid,
+        endpoint: 'https://script.google.com/macros/s/fake/exec',
+        idToken: 'tok',
+        loadSetting,
+        saveSetting,
+      });
+
+      // >0-new-line sync must preserve all 8 Enterprise fields too
+      globalThis.fetch = vi.fn(async (_url, init = {}) => {
+        const body = JSON.parse(init.body || '{}');
+        const op = body.payload?.op || body.op;
+        if (op === 'status') return mkRes({ ok: true, configured: true, items: [{ itemId: 'item_1', institution: 'TD' }] });
+        return mkRes({
+          ok: true,
+          added: [{ transaction_id: 'new_2', date: '2026-11-05', name: 'CANVA', amount: 17.5, iso_currency_code: 'CAD', account_id: 'acc1' }],
+          modified: [],
+          removed: [],
+          nextCursor: 'cursor_2',
+          hasMore: false,
+          accounts: [{ account_id: 'acc1', name: 'Checking' }],
+        });
+      });
+      await syncConnectedBanksInBackground({
+        uid,
+        endpoint: 'https://script.google.com/macros/s/fake/exec',
+        idToken: 'tok',
+        loadSetting,
+        saveSetting,
+      });
+
+      const finalBank = await loadBankCloud(loadSetting);
+      expect(finalBank.lines.some(l => l.id === 'plaid:new_2')).toBe(true);
+      expect(finalBank.splits.base_1.rows).toHaveLength(1);
+      expect(finalBank.memos.base_1.value).toBe('Server bill');
+      expect(finalBank.depositAnswers.dep_1.value).toBe('sales');
+      expect(finalBank.depositLinks.dep_1.id).toBe('ord_1');
+      expect(finalBank.depositCats.dep_1.value).toBe('Sales');
+      expect(finalBank.reconciliations.rec_1.status).toBe('reconciled');
+      expect(finalBank.accountMeta.Checking.openingBalance).toBe(100);
+      expect(finalBank.auditLog).toHaveLength(1);
+    } finally {
+      globalThis.fetch = prevFetch;
+      localStorage.removeItem(localKey);
+      _resetBankStoreForTests();
+    }
+  });
+});
