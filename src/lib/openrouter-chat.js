@@ -303,6 +303,7 @@ export async function runOpenRouterTurn({
   fetchImpl = (typeof fetch === 'function' ? fetch.bind(globalThis) : null),
   signal,
   maxRounds = MAX_TOOL_ROUNDS,
+  executeTool = runIntelTool, onToolStep, beforeRound,
 } = {}) {
   if (!apiKey?.trim()) throw new Error('No backup AI key is set');
   if (!model) throw new Error('No backup model is set');
@@ -317,6 +318,7 @@ export async function runOpenRouterTurn({
   const proposals = [];
 
   for (let round = 0; round < maxRounds; round++) {
+    await beforeRound?.();
     const body = {
       model,
       messages,
@@ -366,9 +368,10 @@ export async function runOpenRouterTurn({
     for (const c of calls) {
       const name = c.function?.name;
       const args = parseArgs(c.function?.arguments);
+      onToolStep?.(name);
       const result = args.__malformed
         ? { error: `Those arguments were not valid JSON, so ${name} did not run. Send them again as JSON.` }
-        : runIntelTool(name, args, ctx);
+        : await executeTool(name, args, ctx);
       toolCalls.push({ name, args });
       if (name === 'proposeEdits' && result && result.ok && result.batch) proposals.push(result.batch);
       messages.push({ role: 'tool', tool_call_id: c.id, content: JSON.stringify({ result }) });

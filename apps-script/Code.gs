@@ -1,4 +1,4 @@
-/* Lyricalmyrical Inventory — Unified Backend (v66)
+/* Lyricalmyrical Inventory — Unified Backend (v67)
  * Features:
  *  1. Gmail scanner for Big Cartel order emails, including customer-paid shipping
  *  2. Sheets sync with:
@@ -354,6 +354,7 @@
  *      the Bank check matches on the day you bought it and spots one charge
  *      held twice. New capability flag plaidPurchaseDay. Bump flags
  *      v65-and-older as outdated.
+ *  65. v67: Optional publisher-only Agent checks and findings inbox.
  */
 
 const HEADERS = [
@@ -417,9 +418,9 @@ function doGet(e) {
   const receiptModel = receiptProps.getProperty('GEMINI_MODEL') || 'gemini-3.8-flash';
   const receiptModelValid = /^[a-zA-Z0-9.-]+$/.test(receiptModel);
   return jsonOut_({
-    service: 'lyrical-sheets-webhook-v66',
-    scriptVersion: 'v66',
-    capabilities: { reset: true, voidDeletes: true, providerEmail: true, invoiceColumn: true, getBookData: true, captureThread: true, openCallIntake: true, bounceDetection: true, senderAlias: true, mailQuota: true, ocSchedule: true, batchSync: true, bigCartelShipping: true, proxyBigCartel: true, batchEmailContent: true, cheapReceiptList: true, proxyCanadaPost: true, proxyChitChats: true, proxyZonos: true, canadaPostTracking: true, canadaPostOAuth: true, canadaPostRefund: true, graphicalEmails: true, authorPaymentEmails: true, dateOrderedRows: true, receiptExtraction: true, receiptSelfTest: true, receiptDailySweep: true, receiptHourlySweep: true, receiptLinkFetch: true, plaidBank: true, plaidReconnect: true, plaidAccounts: true, plaidPurchaseDay: true, receiptBackupAi: true, pruneOrphans: true, expenseRows: true, pruneDuplicates: true, renameBook: true, deferSummary: true },
+    service: 'lyrical-sheets-webhook-v67',
+    scriptVersion: 'v67',
+    capabilities: { agentSweep: true, reset: true, voidDeletes: true, providerEmail: true, invoiceColumn: true, getBookData: true, captureThread: true, openCallIntake: true, bounceDetection: true, senderAlias: true, mailQuota: true, ocSchedule: true, batchSync: true, bigCartelShipping: true, proxyBigCartel: true, batchEmailContent: true, cheapReceiptList: true, proxyCanadaPost: true, proxyChitChats: true, proxyZonos: true, canadaPostTracking: true, canadaPostOAuth: true, canadaPostRefund: true, graphicalEmails: true, authorPaymentEmails: true, dateOrderedRows: true, receiptExtraction: true, receiptSelfTest: true, receiptDailySweep: true, receiptHourlySweep: true, receiptLinkFetch: true, plaidBank: true, plaidReconnect: true, plaidAccounts: true, plaidPurchaseDay: true, receiptBackupAi: true, pruneOrphans: true, expenseRows: true, pruneDuplicates: true, renameBook: true, deferSummary: true },
     receiptAi: {
       geminiApiKey: !!receiptProps.getProperty('GEMINI_API_KEY'),
       model: receiptModelValid,
@@ -896,6 +897,8 @@ function doPost(e) {
     } catch (authErr) {
       return jsonOut_({ error: authErrorMessage_(authErr) });
     }
+
+    if (action === 'agentschedule' || action === 'agentfindings') return agentRequest_(action, payload.payload || {});
 
     // ── Receipt AI: read invoices out of one scanned email (v44) ──
     // Folded in from the standalone Receipt Finder deployment so the publisher
@@ -5151,3 +5154,109 @@ function ocSendDigest_(freshRows, nameByEmail) {
   } catch (_) {}
 }
 
+
+
+// Existing receipt and Open Call schedules keep ownership of their scans.
+// Keep only aggregate checkpoints, never customer correspondence.
+function agentRequest_(action, data) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(2000)) return jsonOut_({error: 'A check is busy. Try again shortly.'});
+  try {
+    var p = PropertiesService.getScriptProperties();
+    var list = JSON.parse(p.getProperty('AGENT_INBOX') || '[]');
+    var last = p.getProperty('AGENT_LAST') || '';
+    if (action === 'agentfindings') {
+      if (data.op === 'ack' && Array.isArray(data.ids)) {
+        list = list.filter(function(row) { return data.ids.indexOf(row.id) < 0; });
+        p.setProperty('AGENT_INBOX', JSON.stringify(list));
+      }
+      return jsonOut_({ok:true, findings:list, full:list.length >= 40, last:last});
+    }
+    var triggers = ScriptApp.getProjectTriggers().filter(function(t) { return t.getHandlerFunction() === 'agentScheduledSweep'; });
+    var cadence = triggers.length ? p.getProperty('AGENT_CADENCE') : 'off';
+    if (data.op === 'set') {
+      if (['off','hourly','daily'].indexOf(data.cadence) < 0) return jsonOut_({error:'Invalid schedule'});
+      if (data.cadence !== cadence || triggers.length > 1 || data.cadence === 'off') {
+        var next = null;
+        // Install first. If the quota is exhausted, leave the working schedule alone.
+        if (data.cadence !== 'off') {
+          var t = ScriptApp.newTrigger('agentScheduledSweep').timeBased();
+          next = data.cadence === 'hourly' ? t.everyHours(1).create() : t.atHour(8).everyDays(1).create();
+        }
+        cadence = data.cadence;
+        p.setProperties({AGENT_CADENCE:cadence, AGENT_TRIGGER:next ? String(next.getUniqueId()) : ''});
+        triggers.forEach(function(old) { ScriptApp.deleteTrigger(old); });
+      }
+    }
+    return jsonOut_({ok:true, cadence:cadence || 'off', last:last, full:list.length >= 40});
+  } finally { lock.releaseLock(); }
+}
+
+// Reuse the latest completed receipt scan if it falls in this check.
+// Never expose its raw notes (which can include errors and private details).
+function agentReceiptCount_(p, since, end) {
+  var status = JSON.parse(p.getProperty('RECEIPT_DAILY_STATUS') || '{}');
+  var at = Date.parse(status.at);
+  if (!(at >= since && at < end)) return null;
+  if (typeof status.found === 'number') return status.found;
+  var match = /, found (\d+) receipts?\./.exec(status.text || '');
+  return match ? Number(match[1]) : null;
+}
+
+// Only read the detection timestamp column of the existing Open Call findings.
+// The scan owns its own deduplication and remains the only sender of digests.
+function agentOpenCallCount_(p, since, end) {
+  if (!p.getProperty('OC_LAST_SCHED_SCAN')) return 0;
+  var sheet = ocHiddenSheet_(OC_FINDINGS_SHEET, false);
+  var n = sheet && sheet.getLastRow() - 1;
+  if (!(n > 0)) return 0;
+  return sheet.getRange(2, 5, n, 1).getValues().filter(function(row) {
+    var at = new Date(row[0]).getTime();
+    return at >= since && at < end;
+  }).length;
+}
+
+function agentScheduledSweep(event) {
+  var p = PropertiesService.getScriptProperties();
+  var trigger = p.getProperty('AGENT_TRIGGER');
+  if (event && String(event.triggerUid) !== trigger) return;
+  if (p.getProperty('AGENT_CADENCE') === 'off') return;
+  var cursor = p.getProperty('AGENT_CURSOR');
+  var now = Math.floor(Date.now() / 1000) * 1000;
+  var since = Number(cursor || now - 86400000);
+  if (since >= now || JSON.parse(p.getProperty('AGENT_INBOX') || '[]').length >= 40) return;
+
+  // Bound each scan to a day. If the Gmail result limit is reached, shrink
+  // the interval rather than advancing over unexamined messages.
+  var end = Math.min(now, since + 86400000);
+  var deliveries, receipts, receiptScan, capped;
+  do {
+    if (Date.now() - now > 210000) return;
+    var range = 'in:anywhere -in:spam -in:trash -in:sent after:' + Math.floor(since/1000) + ' before:' + Math.floor(end/1000);
+    deliveries = GmailApp.search(range+' {subject:delivered subject:tracking subject:shipped}',0,51).length;
+    receipts = agentReceiptCount_(p, since, end);
+    receiptScan = receipts !== null;
+    if (!receiptScan) receipts = GmailApp.search(range+' {subject:receipt subject:invoice}',0,51).length;
+    capped = deliveries > 50 || (!receiptScan && receipts > 50);
+    if (!capped || end - since <= 1000) break;
+    end = Math.floor((since + end)/2000)*1000;
+  } while (true);
+  var openCall = agentOpenCallCount_(p, since, end);
+
+  // No network scans under the shop-wide write lock. A concurrent run,
+  // schedule change, or acknowledgement may have completed while we read.
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(2000)) return;
+  try {
+    if (cursor !== p.getProperty('AGENT_CURSOR') || trigger !== p.getProperty('AGENT_TRIGGER') ||
+        p.getProperty('AGENT_CADENCE') === 'off') return;
+    var list = JSON.parse(p.getProperty('AGENT_INBOX') || '[]');
+    if (list.length >= 40) return;
+    if (deliveries || receipts || openCall) {
+      list.push({id:String(since), through:end, deliveries:Math.min(50, deliveries),
+        receipts:receiptScan ? receipts : Math.min(50, receipts), receiptScan:receiptScan,
+        openCall:openCall, capped:capped});
+    }
+    p.setProperties({AGENT_INBOX:JSON.stringify(list), AGENT_CURSOR:String(end), AGENT_LAST:new Date(now).toISOString()});
+  } finally { lock.releaseLock(); }
+}

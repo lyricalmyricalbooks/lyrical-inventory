@@ -517,6 +517,21 @@ function openFairKitModal() {
   openM('fair-kit');
 }
 
+function reviewFairPacking({packing}) {
+  openFairKitModal();
+  if (packing) {
+    for (const el of document.querySelectorAll('.st-book-qty[data-book-id]')) {
+      if (!Object.hasOwn(packing, el.dataset.bookId)) continue;
+      el.value = String(packing[el.dataset.bookId]);
+      el.dispatchEvent(new Event('input', {bubbles:true}));
+    }
+    for (const box of document.querySelectorAll('.st-book-check[data-kind="inv"]'))
+      box.checked = Number(packing[box.value]) > 0;
+    fairKitSelectionChanged();
+    _stUpdatePackTotal();
+  }
+}
+
 // The two printables used to have a button each. Anything still pointing at
 // either one lands on the combined dialog rather than a modal that no longer
 // exists.
@@ -1612,6 +1627,7 @@ async function printFairKit() {
 }
 
 export {
+  reviewFairPacking,
   _stOnHandHint,
   _stUpdatePackTotal,
   renderFairKitBookList,

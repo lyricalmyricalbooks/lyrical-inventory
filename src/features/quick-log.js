@@ -151,7 +151,7 @@ async function askAi(text) {
  * phone's reading is unsure and an AI is set up and reachable. A failed AI
  * read falls back to whatever the phone made of it, so the card still opens.
  */
-async function readSentence(text) {
+async function readSentence(text, {localOnly=false} = {}) {
   const said = String(text || '').trim();
   if (!said) { QL.note = 'Say or type what happened first.'; render(); return; }
   QL.text = said;
@@ -161,7 +161,7 @@ async function readSentence(text) {
   if (!readConfidently(local)) {
     const aiReady = anyAiReady(TAX_CENTER.settings);
     const online = typeof navigator === 'undefined' || navigator.onLine !== false;
-    if (aiReady && online) {
+    if (!localOnly && aiReady && online) {
       QL.phase = 'reading'; QL.note = 'Working out the rest of that…'; render();
       try {
         const fromAi = await askAi(said);

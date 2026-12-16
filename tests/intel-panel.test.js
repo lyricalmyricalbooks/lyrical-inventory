@@ -213,7 +213,7 @@ describe('approving a batch of changes', () => {
       saveTaxCenter: mk('taxCenter'),
       saveState: mk('bookState'),
       showToast: vi.fn(),
-      isAuthor: () => author,
+      isAuthor: () => author, isPublisherSession: () => !author,
       confirmDialog: vi.fn().mockResolvedValue(confirm),
       setIntelStatus: vi.fn(), saveIntelThread: vi.fn(), renderIntel: vi.fn(),
       console: { error: vi.fn() },
