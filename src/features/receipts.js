@@ -8647,6 +8647,10 @@ async function submitExpense() {
 
 async function _submitExpenseNow() {
   if (!activeBook) { showToast('⚠ Error: No active book selected', 'err'); return; }
+  const bookId = activeBook;
+  const uid = window._fbAuth?.currentUser?.uid;
+  const author = isAuthor();
+  const publisher = window.IS_PUBLISHER;
   const desc = ($('exp-desc').value || '').trim();
   const cat = $('exp-cat').value;
   const date = $('exp-date').value || today();
@@ -8657,6 +8661,14 @@ async function _submitExpenseNow() {
   const rawAmount = parseFloat($('exp-amount').value) || 0;
   const cur = curField ? curField.value : book.currency;
   const native = getBookCurrencyCode(book);
+
+  function stillCurrent() {
+    if (activeBook === bookId && BOOKS[bookId] && states[bookId] &&
+        getBookCurrencyCode(BOOKS[bookId]) === native && uid === window._fbAuth?.currentUser?.uid &&
+        author === isAuthor() && publisher === window.IS_PUBLISHER) return true;
+    showToast('The book or account changed. Review the expense before trying again.', 'warn');
+    return false;
+  }
 
   let amount = rawAmount;
   let currency = native;
@@ -8685,18 +8697,19 @@ async function _submitExpenseNow() {
   if (!desc) { showToast('⚠ Please enter a description', 'warn'); $('exp-desc').focus(); return; }
   if (!rawAmount) { showToast('⚠ Please enter an amount', 'warn'); $('exp-amount').focus(); return; }
 
-  const existingExpenses = (getState().expenses || []);
-  const isDuplicate = existingExpenses.some(e =>
+  if (!stillCurrent()) return;
+  const matches = () => (states[bookId].expenses || []).filter(e =>
     e.date === date &&
-    e.desc.trim().toLowerCase() === desc.toLowerCase() &&
+    [desc, finalDesc].some(label => label.toLowerCase() === String(e.desc || '').trim().toLowerCase()) &&
     Math.abs((e.origAmount ?? e.amount) - rawAmount) < 0.005
   );
-  if (isDuplicate) {
+  const reviewed = new Set(matches().map(e => e.id ?? e));
+  if (reviewed.size) {
     const proceed = await confirmDialog(
       `An expense dated ${fmtD(date)} for "${desc}" (${fmt(rawAmount, cur)}) already exists. Log it again anyway?`,
       { title: 'Possible duplicate expense' }
     );
-    if (!proceed) return;
+    if (!proceed || !stillCurrent()) return;
   }
 
   const fileInput = $('exp-file');
@@ -8713,6 +8726,11 @@ async function _submitExpenseNow() {
     const oldText = submitBtn.textContent;
     submitBtn.disabled = true;
     for (let i = 0; i < picks.length; i++) {
+      if (!stillCurrent()) {
+        submitBtn.textContent = oldText;
+        submitBtn.disabled = false;
+        return;
+      }
       const file = picks[i];
       const of = picks.length > 1 ? ` ${i + 1} of ${picks.length}` : '';
       if (window.IS_PUBLISHER) {
@@ -8728,7 +8746,7 @@ async function _submitExpenseNow() {
       } else {
         submitBtn.textContent = `Uploading receipt${of}…`;
         try {
-          const url = await uploadReceiptToCloud(file, activeBook);
+          const url = await uploadReceiptToCloud(file, bookId);
           if (url) { receiptRefs.push(url); anyCloud = true; } else lost++;
         } catch (e) {
           console.error(e);
@@ -8745,9 +8763,6 @@ async function _submitExpenseNow() {
       showToast('Receipt saved to the cloud — it moves to your folder when it\'s available', 'warn', 5000);
     }
   }
-
-  const s = getState();
-  if (!s.expenses) s.expenses = [];
 
   // Store original payment info for ledger display
   const origAmount = rawAmount;
@@ -8769,9 +8784,15 @@ async function _submitExpenseNow() {
   // Starts the clock the Tax Centre reads when it counts what's waiting.
   if (receiptRefs.some(isOurCloudReceipt)) newExpense.receiptCloudAt = new Date().toISOString();
 
-  if (isAuthor()) {
+  if (!stillCurrent()) return;
+  if (matches().some(e => !reviewed.has(e.id ?? e))) {
+    showToast('A matching expense arrived while you were saving. Check the ledger before trying again.', 'warn', 6000);
+    return;
+  }
+  if (author) {
     try {
-      await window._fbSubmitActivity(activeBook, 'expenses', newExpense);
+      await window._fbSubmitActivity(bookId, 'expenses', newExpense);
+      if (activeBook !== bookId || uid !== window._fbAuth?.currentUser?.uid || !isAuthor()) return;
       addLog('log-expenses', `${cat}: ${desc} — ${fmt(amount, currency)} (Submitted)`, 'ok');
       showToast('✓ Expense submitted for approval');
       notifyPublisherSubmission('Expense', newExpense, `${cat}: ${desc} — ${fmt(amount, currency)}`);
@@ -8783,10 +8804,10 @@ async function _submitExpenseNow() {
         : '⚠ Could not submit the expense — nothing was recorded. Check your connection and try again.', 'err', 6000);
     }
   } else {
-    const s = getState();
+    const s = states[bookId];
     if (!s.expenses) s.expenses = [];
     s.expenses.unshift(newExpense);
-    saveState(activeBook);
+    saveState(bookId);
     addLog('log-expenses', `${cat}: ${desc} — ${fmt(amount, currency)}`, 'ok');
     showToast('✓ Expense logged');
   }

@@ -45,6 +45,22 @@ function shop() {
 }
 
 describe('Shop review', () => {
+  it('flags the same proof across book and business imports once without sharing source references', () => {
+    const ctx = shop();
+    const receipt = 'local://Harbour/private.pdf';
+    const row = { id: 8, amount: 12, currency: 'CAD', date: ctx.today, receipt };
+    ctx.input.taxCenter.businessExpenses.push({ ...row, ref: 'receipt-email:privateMail' });
+    ctx.states.one.expenses = [{ ...row, emailMsgId: 'privateMail' }, { ...row, id: 9, voided: true }];
+    const report = inspect(ctx, 'money');
+    expect(report.checks.sharedReceiptGroups).toBe(1);
+    expect(report.sharedReceiptEvidence[0].map(r => r.bookId)).toEqual(['', 'one']);
+    expect(JSON.stringify(report)).not.toMatch(/privateMail|private\.pdf/);
+    ctx.states.one.expenses[0].receipt = '';
+    expect(inspect(ctx, 'money').checks.sharedReceiptGroups).toBe(1);
+    ctx.states.one.expenses[0].emailMsgId = '';
+    expect(inspect(ctx, 'money').checks.sharedReceiptGroups).toBe(0);
+  });
+
   it('keeps author, store, promised and available copies distinct and recomputes after checkout', () => {
     const { books, states, today } = shop();
     const plan = {

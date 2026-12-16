@@ -9,7 +9,7 @@ import { summariseMarketDay } from '../lib/market-day.js';
 import { postageReport } from '../lib/order-followups.js';
 import { linkedShippingSummary, normalizeShippingOrderNumber } from '../lib/shipping-reconciliation.js';
 import { isPostageExpense } from '../lib/postage-matching.js';
-import { expenseMissingReceipt } from '../lib/receipt-storage.js';
+import { expenseMissingReceipt, gmailMessageIdOf, receiptRefsOf, isOurCloudReceipt, isLocalReceipt } from '../lib/receipt-storage.js';
 import { reminderBlockReason } from '../lib/payment-reminders.js';
 import { buildAttentionSignals } from '../lib/attention-signals.js';
 import { runIntelTool } from '../lib/publisher-intel-tools.js';
@@ -156,16 +156,46 @@ function storeEvidence(stores, ledger, today) {
   });
 }
 
+// A shared receipt can also be a legitimate split. Surface the rows together
+// without changing totals or sending mailbox IDs and file locations to a model.
+function sharedReceiptGroups(books, states, expenses) {
+  const sources = new Map();
+  function index(row, bookId) {
+    if (!row || row.voided || row.deleted || row.id == null) return;
+    const keys = new Set(receiptRefsOf(row).filter(ref => isLocalReceipt(ref) || isOurCloudReceipt(ref)));
+    const message = gmailMessageIdOf(row);
+    if (message) keys.add('mail:' + message);
+    const record = { id: row.id, bookId, scope: bookId ? 'book' : 'business' };
+    const identity = JSON.stringify([bookId, row.id]);
+    for (const key of keys) {
+      if (!sources.has(key)) sources.set(key, new Map());
+      sources.get(key).set(identity, record);
+    }
+  }
+  for (const row of expenses) index(row, '');
+  for (const id of Object.keys(books)) {
+    for (const row of states[id]?.expenses || []) index(row, id);
+  }
+  const groups = new Map();
+  for (const rows of sources.values()) {
+    if (rows.size > 1) groups.set(JSON.stringify([...rows.keys()]), [...rows.values()]);
+  }
+  return [...groups.values()];
+}
+
 function financialEvidence(ctx, expenses) {
   const { books, states, today, input } = ctx;
   const taxCenter = { ...input.taxCenter, businessExpenses: expenses };
   const { findings, counts } = runLedgerChecks({ books, states, today, taxCenter });
   const doubles = findSubscriptionDoubles(taxCenter.recurring, expenses);
+  const shared = sharedReceiptGroups(books, states, expenses);
   return {
+    sharedReceiptEvidence: shared.slice(0, 40).map(rows => rows.slice(0, 40)),
     checks: {
       ...Object.fromEntries(Object.entries(input.automation || {}).filter(([, v]) => typeof v === 'number')),
       duplicateExpenses: counts.double || 0,
       duplicateSubscriptions: doubles.length,
+      sharedReceiptGroups: shared.length,
       missingRates: counts.rate || 0,
     },
     // References only. Neither receipt text nor bank memos belong in a provider request.
