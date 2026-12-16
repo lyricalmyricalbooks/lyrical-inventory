@@ -188,6 +188,7 @@ export async function runClaudeTurn({
   systemInstruction = '',
   signal,
   maxRounds = MAX_TOOL_ROUNDS,
+  executeTool = runIntelTool, onToolStep, beforeRound,
   ...transport
 } = {}) {
   const contents = [...history, { role: 'user', parts: [{ text: String(userText || '') }] }];
@@ -198,6 +199,7 @@ export async function runClaudeTurn({
   let truncated = false;
 
   for (let round = 0; round < maxRounds; round++) {
+    await beforeRound?.();
     const data = await askStockroomClaude({
       op: 'message',
       system: systemInstruction || undefined,
@@ -223,7 +225,8 @@ export async function runClaudeTurn({
     contents.push({ role: 'model', parts });
     const responses = [];
     for (const call of calls) {
-      const result = runIntelTool(call.name, call.args, ctx);
+      onToolStep?.(call.name);
+      const result = await executeTool(call.name, call.args, ctx);
       toolCalls.push({ name: call.name, args: call.args });
       if (call.name === 'proposeEdits' && result && result.ok && result.batch) proposals.push(result.batch);
       responses.push({ functionResponse: { name: call.name, response: { result } } });

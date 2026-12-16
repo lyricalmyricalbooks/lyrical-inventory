@@ -899,7 +899,7 @@ import {
   switchPOSSubTab,
   fairKitSearchFilter,
   salesTrackerQtyInput,
-  openFairKitModal,
+  openFairKitModal, reviewFairPacking,
   fairKitSelectAll,
   fkFocusFirstGap,
   salesTrackerAddCustom,
@@ -3919,7 +3919,7 @@ export let notifyUrl = storageGet('lm-notify-url');
 // The Apps Script `scriptVersion` the client expects. Bump this (and the value
 // in apps-script/Code.gs) whenever Code.gs gains behaviour that needs a fresh
 // deploy — the connection card flags any older deployed version as outdated.
-export const EXPECTED_SCRIPT_VERSION = 'v66';
+export const EXPECTED_SCRIPT_VERSION = 'v67';
 // What the connected spreadsheet last told us it was running. Null until a
 // version check has actually answered — an unknown version is not a mismatch,
 // so the To-do list stays quiet rather than inventing a problem.
@@ -5354,6 +5354,7 @@ function bindKpiResize() {
 
 function syncRoleUI() {
   const authorNow = isAuthor();
+  window.dispatchEvent(new Event('inventory-role-change'));
   // Publisher app-shell (left sidebar): on only for a publisher session that is
   // NOT currently in author view. Scopes all sidebar CSS; authors/logged-out
   // see the unchanged header + tab bar. (Desktop only — CSS reverts < 861px.)
@@ -6262,6 +6263,17 @@ export function switchTab(name) {
     if (name === 'bigcartel') { renderBigCartelTab(); }
     if (name === 'todo') renderTodoTab();
     if (name === 'intel') intelScreen.call('renderIntel');
+    if (!TEST_PROFILE_ACTIVE && (name === 'intel' || window.shopAgent || storageGet('lm-agent-enabled') === '1')) {
+      if (isPublisherSession() && !isAuthor()) {
+        import('./agent/desk.js').then(({mount}) => mount({
+          allowed: () => isPublisherSession() && !isAuthor() && !window.isAuthor?.(),
+          ready: () => !catalogLoadFailed && !startupPreviewActive() && !TAX_CENTER?._preview,
+          context: () => ({books:BOOKS, states, today:today(), input:attentionInput(), activeBook}),
+          intel: () => intelScreen.get(), switchTab, switchBook, openTodoItem, openFairKitModal: reviewFairPacking,
+          sheets: () => sheetsUrl, quick: () => quickLogFeature.get(), showToast,
+        })).catch(e => console.warn('Agent unavailable',e));
+      } else window.shopAgent?.hide();
+    }
     if (name === 'backups') refreshSyncConflictUi();
     if (name === 'help') initHelpAudience();
   });
@@ -19609,6 +19621,7 @@ async function initStartup() {
   const publisherEmail = 'lyricalmyricalbooks@gmail.com';
 
   window._fbOnAuthStateChanged(async user => {
+    if (window.shopAgent && window.shopAgent.uid !== user?.uid) window.shopAgent.dispose();
     const dismissSplash = () => {
       const splash = document.getElementById('splash-screen');
       if (splash) {
