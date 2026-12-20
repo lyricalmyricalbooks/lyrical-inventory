@@ -15,7 +15,8 @@ describe('vertex-chat client', () => {
     expect(vertexOn({ aiProvider: 'vertex', vertexModel: VERTEX_DEFAULT_MODEL })).toBe(true);
     expect(anyAiReady({ aiProvider: 'vertex', vertexModel: VERTEX_DEFAULT_MODEL })).toBe(true);
     expect(vertexOn({ aiProvider: 'legacy', vertexModel: VERTEX_DEFAULT_MODEL })).toBe(false);
-    expect(shortVertexModelLabel(VERTEX_DEFAULT_MODEL)).toBe('DeepSeek V4.1 Flash (1214)');
+    expect(VERTEX_DEFAULT_MODEL).toBe('deepseek-ai/deepseek-v4.1-flash-maas');
+    expect(shortVertexModelLabel(VERTEX_DEFAULT_MODEL)).toBe('DeepSeek V4.1 Flash');
   });
 
   it('runs a receipt read through the money callable', async () => {

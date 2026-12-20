@@ -567,6 +567,68 @@ describe('the composer with only a backup key', () => {
   });
 });
 
+describe('Model Garden dropdown and default-first routing', () => {
+  it('renders a dropdown with DeepSeek V4.1 Flash selected first and calls it before backups', async () => {
+    const runVertexTurn = vi.fn(async () => ({
+      text: 'from deepseek', via: 'vertex', model: 'deepseek-ai/deepseek-v4.1-flash-maas',
+      toolCalls: [], proposals: [], history: [],
+    }));
+    const runIntelTurn = vi.fn(async () => ({ text: 'from gemini', toolCalls: [], proposals: [], history: [] }));
+    const runOpenRouterTurn = vi.fn(async () => ({ text: 'from backup', via: 'openrouter', toolCalls: [], proposals: [], history: [] }));
+    const settings = {
+      aiProvider: 'vertex',
+      vertexModel: 'deepseek-ai/deepseek-v4.1-flash-maas',
+      vertexLocation: 'global',
+      geminiKey: 'g',
+      openRouterKey: 'b',
+      openRouterModel: 'vendor/m:free',
+    };
+    const deps = {
+      TAX_CENTER: { settings },
+      vertexOn: (s) => s?.aiProvider === 'vertex' && Boolean(s?.vertexModel),
+      shortVertexModelLabel: () => 'DeepSeek V4.1 Flash',
+      runVertexTurn,
+      runIntelTurn,
+      runOpenRouterTurn,
+      runClaudeTurn: vi.fn(),
+      claudeOn,
+      withClaude,
+      escapeHtml: (s) => String(s ?? ''),
+      localStorage: { getItem: () => null },
+      PROVIDER_KEY: 'lm_intel_provider',
+      _geminiResting: () => false,
+      _geminiNoteSpent: vi.fn(),
+      INTEL_HISTORY: [],
+      INTEL_TOOL_SCHEMAS: [],
+      intelContext: () => ({}),
+      systemInstruction: () => 'sys',
+      intelAbort: { signal: undefined },
+      setIntelStatus: vi.fn(),
+      friendlyChatError: (e) => e.message,
+      friendlyOpenRouterError: (e) => e.message,
+      console: { warn: vi.fn() },
+    };
+    const html = buildHarness({
+      names: ['backupProvider', 'intelProviderPref', 'intelModelSwitchHtml'],
+      deps,
+      returns: 'intelModelSwitchHtml',
+    })();
+    expect(html).toContain('<select id="intel-provider-select"');
+    expect(html).toMatch(/<option value="vertex" selected>DeepSeek V4\.1 Flash \(Cloud\)<\/option>/);
+    expect(html).toContain('<option value="auto">');
+
+    const ask = buildHarness({
+      names: ['backupProvider', 'askWithFallback', 'askOthers', 'askGeminiOrBackup'],
+      deps,
+      returns: 'askWithFallback',
+    });
+    expect((await ask('hi', 'auto')).via).toBe('vertex');
+    expect(runVertexTurn).toHaveBeenCalledTimes(1);
+    expect(runIntelTurn).not.toHaveBeenCalled();
+    expect(runOpenRouterTurn).not.toHaveBeenCalled();
+  });
+});
+
 // ── Wiring the panel into the shell ─────────────────────────────────────────
 
 describe('the panel in the app shell', () => {

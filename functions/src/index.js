@@ -291,9 +291,9 @@ export const money = onCall(
     if (action === 'extractreceipt') {
       const cfg = await readCloudConfig();
       return extractReceipt(payload, {
-        aiProvider: cfg.aiProvider,
-        vertexModel: cfg.vertexModel,
-        vertexLocation: cfg.vertexLocation,
+        aiProvider: cfg.aiProvider || 'vertex',
+        vertexModel: cfg.vertexModel || DEFAULT_VERTEX_MODEL,
+        vertexLocation: cfg.vertexLocation || DEFAULT_VERTEX_LOCATION,
         vertexPdfFallback: cfg.vertexPdfFallback,
         geminiKey: GEMINI_API_KEY.value(),
         geminiModel: cfg.geminiModel,
@@ -305,9 +305,9 @@ export const money = onCall(
     if (action === 'testreceiptai') {
       const cfg = await readCloudConfig();
       return testReceiptAi({
-        aiProvider: cfg.aiProvider,
-        vertexModel: cfg.vertexModel,
-        vertexLocation: cfg.vertexLocation,
+        aiProvider: cfg.aiProvider || 'vertex',
+        vertexModel: cfg.vertexModel || DEFAULT_VERTEX_MODEL,
+        vertexLocation: cfg.vertexLocation || DEFAULT_VERTEX_LOCATION,
         geminiKey: GEMINI_API_KEY.value(),
         geminiModel: cfg.geminiModel,
         openRouterKey: OPENROUTER_API_KEY.value(),
@@ -368,13 +368,14 @@ export const money = onCall(
     if (action === 'aistatus') {
       const cfg = await readCloudConfig();
       const modelName = String(cfg.geminiModel || 'gemini-3.8-flash');
+      const aiProvider = cfg.aiProvider || 'vertex';
       const vertexModel = String(cfg.vertexModel || DEFAULT_VERTEX_MODEL);
       const vertexLocation = String(cfg.vertexLocation || DEFAULT_VERTEX_LOCATION);
       return {
         ok: true,
-        aiProvider: cfg.aiProvider || 'legacy',
+        aiProvider,
         vertex: {
-          enabled: cfg.aiProvider === 'vertex',
+          enabled: aiProvider === 'vertex',
           model: vertexModel,
           location: vertexLocation,
           pdfFallback: cfg.vertexPdfFallback !== false,

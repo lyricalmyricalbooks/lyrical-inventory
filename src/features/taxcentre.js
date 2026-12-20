@@ -3621,7 +3621,7 @@ function _tcRenderStatusHeaders() {
   const vertexPdfEl = $('tc-vertex-pdf-fallback');
   const savedVertexModel = String(TAX_CENTER.settings?.vertexModel || VERTEX_DEFAULT_MODEL).trim() || VERTEX_DEFAULT_MODEL;
   const savedVertexLoc = String(TAX_CENTER.settings?.vertexLocation || VERTEX_DEFAULT_LOCATION).trim() || VERTEX_DEFAULT_LOCATION;
-  if (vertexEnabledEl) vertexEnabledEl.checked = TAX_CENTER.settings?.aiProvider === 'vertex';
+  if (vertexEnabledEl) vertexEnabledEl.checked = TAX_CENTER.settings?.aiProvider !== 'legacy';
   if (vertexModelEl) vertexModelEl.value = savedVertexModel;
   if (vertexLocEl) vertexLocEl.value = savedVertexLoc;
   if (vertexPdfEl) vertexPdfEl.checked = TAX_CENTER.settings?.vertexPdfFallback !== false;

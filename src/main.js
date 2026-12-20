@@ -4931,6 +4931,24 @@ export async function loadTaxCenter({ ratesInBackground = false } = {}) {
       keptPreviewEdits = changed || (TAX_CENTER.businessExpenses || []).length > 0 || (TAX_CENTER.recurring || []).length > 0;
     }
     if (keptPreviewEdits) saveTaxCenter();
+    // Keep Google Cloud Model Garden synced across devices from cloudConfig.
+    if (typeof window !== 'undefined' && typeof window._fbReadCloudConfig === 'function') {
+      const cfg = await window._fbReadCloudConfig().catch(() => null);
+      if (cfg && (cfg.aiProvider || cfg.vertexModel)) {
+        if (!TAX_CENTER.settings) TAX_CENTER.settings = {};
+        const provider = cfg.aiProvider || 'vertex';
+        if (provider !== 'legacy') {
+          TAX_CENTER.settings.aiProvider = 'vertex';
+          TAX_CENTER.settings.vertexModel = String(cfg.vertexModel || TAX_CENTER.settings.vertexModel || 'deepseek-ai/deepseek-v4.1-flash-maas').trim();
+          TAX_CENTER.settings.vertexLocation = String(cfg.vertexLocation || TAX_CENTER.settings.vertexLocation || 'global').trim();
+          TAX_CENTER.settings.vertexPdfFallback = cfg.vertexPdfFallback !== undefined
+            ? cfg.vertexPdfFallback !== false
+            : TAX_CENTER.settings.vertexPdfFallback !== false;
+        } else {
+          TAX_CENTER.settings.aiProvider = 'legacy';
+        }
+      }
+    }
     if (TAX_CENTER.settings?.rates) Object.assign(_fxRateCache, TAX_CENTER.settings.rates);
     if (ratesInBackground) {
       const syncedBefore = TAX_CENTER.settings?.lastRateSync;

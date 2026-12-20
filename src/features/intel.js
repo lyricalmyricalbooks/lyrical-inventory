@@ -110,14 +110,16 @@ function disclosureAccepted() {
  * is treated as 'auto' rather than refusing to answer.
  */
 function intelProviderPref() {
+  const fallback = vertexOn(TAX_CENTER?.settings) ? 'vertex' : 'auto';
   try {
     const v = localStorage.getItem(PROVIDER_KEY);
-    return v === 'gemini' || v === 'backup' || v === 'claude' ? v : 'auto';
-  } catch (_) { return 'auto'; }
+    return v === 'vertex' || v === 'gemini' || v === 'backup' || v === 'claude' || v === 'auto' ? v : fallback;
+  } catch (_) { return fallback; }
 }
 
 function setIntelProviderPref(value) {
-  try { localStorage.setItem(PROVIDER_KEY, value === 'gemini' || value === 'backup' || value === 'claude' ? value : 'auto'); } catch (_) { /* still works this session */ }
+  const allowed = value === 'vertex' || value === 'gemini' || value === 'backup' || value === 'claude' || value === 'auto';
+  try { localStorage.setItem(PROVIDER_KEY, allowed ? value : (vertexOn(TAX_CENTER?.settings) ? 'vertex' : 'auto')); } catch (_) { /* still works this session */ }
   renderIntel();
 }
 
@@ -198,6 +200,8 @@ function intelText(raw) {
 function toolTrace(names, msg) {
   const backup = msg && msg.via === 'backup'
     ? `<span class="intel-via">answered by your backup model${msg.viaModel ? ` (${escapeHtml(msg.viaModel)})` : ''}</span>`
+    : msg && msg.via === 'vertex'
+    ? `<span class="intel-via">answered by ${escapeHtml(msg.viaModel ? shortVertexModelLabel(msg.viaModel) : 'DeepSeek V4.1 Flash')} (Cloud)</span>`
     : msg && msg.via === 'claude'
     ? '<span class="intel-via">answered by Claude</span>'
     : '';
@@ -419,22 +423,29 @@ function intelBlocker() {
  * question to one model until the publisher picks something else.
  */
 function intelModelSwitchHtml() {
-  if (vertexOn(TAX_CENTER?.settings)) return '';
+  const hasVertex = vertexOn(TAX_CENTER?.settings);
   const backup = backupProvider();
   const hasGemini = !!TAX_CENTER?.settings?.geminiKey;
   const hasClaude = claudeOn(TAX_CENTER?.settings);
-  if ([backup, hasGemini, hasClaude].filter(Boolean).length < 2) return '';
-  const pref = intelProviderPref();
-  const pill = (value, text, title) => `<button type="button" class="intel-model-pill ${pref === value ? 'is-active' : ''}"
-      role="radio" aria-checked="${pref === value}" title="${escapeHtml(title)}" data-action="intel.provider" data-value="${value}">${escapeHtml(text)}</button>`;
-  let html = pill('auto', 'Auto', 'Ask your saved AIs in turn, switching automatically if one can’t answer');
-  if (hasGemini) html += pill('gemini', 'Gemini', 'Always ask Gemini');
-  if (backup) {
-    const backupLabel = backup.model.length > 20 ? `${backup.model.slice(0, 19)}…` : backup.model;
-    html += pill('backup', backupLabel, `Always ask your backup model (${backup.model})`);
+  const count = [hasVertex, backup, hasGemini, hasClaude].filter(Boolean).length;
+  if (!count) return '';
+  if (!hasVertex && count < 2) return '';
+  const options = [];
+  if (hasVertex) {
+    const label = shortVertexModelLabel(TAX_CENTER.settings.vertexModel);
+    options.push({ value: 'vertex', text: `${label} (Cloud)` });
   }
-  if (hasClaude) html += pill('claude', 'Claude', 'Always ask Claude, on the credits set up on your website');
-  return html;
+  if (count >= 2) {
+    options.push({ value: 'auto', text: hasVertex ? `Auto (${shortVertexModelLabel(TAX_CENTER.settings.vertexModel)} first)` : 'Auto' });
+  }
+  if (hasGemini) options.push({ value: 'gemini', text: 'Gemini' });
+  if (backup) options.push({ value: 'backup', text: backup.model });
+  if (hasClaude) options.push({ value: 'claude', text: 'Claude' });
+  let pref = intelProviderPref();
+  if (!options.some(o => o.value === pref)) pref = hasVertex ? 'vertex' : 'auto';
+  return `<select id="intel-provider-select" class="intel-model-select" aria-label="Choose which AI model answers" data-on-change="intel.provider">${
+    options.map(o => `<option value="${escapeHtml(o.value)}"${o.value === pref ? ' selected' : ''}>${escapeHtml(o.text)}</option>`).join('')
+  }</select>`;
 }
 
 function setupBulkEditor() {
@@ -602,23 +613,38 @@ async function askWithFallback(question, pref = 'auto') {
     signal: intelAbort.signal,
     ...window.shopAgent?.turn(INTEL_TOOL_SCHEMAS, setIntelStatus),
   };
-  if (vertexOn(TAX_CENTER?.settings)) {
+  const hasVertex = vertexOn(TAX_CENTER?.settings);
+  const backup = backupProvider();
+  const hasGemini = !!TAX_CENTER?.settings?.geminiKey;
+  const hasClaude = claudeOn(TAX_CENTER?.settings);
+
+  // A pin to a provider that's no longer configured degrades cleanly.
+  if (pref === 'vertex' && !hasVertex) pref = 'auto';
+  if (pref === 'backup' && !backup) pref = hasVertex ? 'vertex' : 'auto';
+  if (pref === 'gemini' && !hasGemini) pref = hasVertex ? 'vertex' : 'auto';
+  if (pref === 'claude' && !hasClaude) pref = hasVertex ? 'vertex' : 'auto';
+
+  // Google Cloud Model Garden (DeepSeek V4.1 Flash) is always tried first
+  // whenever it is active — both when selected directly and in Auto mode.
+  const runVertexFirst = () => {
     setIntelStatus(`Asking ${shortVertexModelLabel(TAX_CENTER.settings.vertexModel)}…`);
     return runVertexTurn({
       ...shared,
       model: TAX_CENTER.settings.vertexModel,
       location: TAX_CENTER.settings.vertexLocation,
     });
+  };
+  if (pref === 'vertex' && hasVertex) return runVertexFirst();
+  if (pref === 'auto' && hasVertex) {
+    try {
+      return await runVertexFirst();
+    } catch (vErr) {
+      if (vErr?.name === 'AbortError') throw vErr;
+      if (!hasGemini && !backup && !hasClaude) throw vErr;
+      console.warn('Intelligence: Model Garden failed, trying fallback —', vErr && vErr.message);
+      setIntelStatus('Model Garden could not answer — trying your backup AI…');
+    }
   }
-  const backup = backupProvider();
-  const hasGemini = !!TAX_CENTER?.settings?.geminiKey;
-  const hasClaude = claudeOn(TAX_CENTER?.settings);
-
-  // A pin to a provider that's no longer configured (key removed since the
-  // publisher chose it) degrades to auto rather than refusing to answer.
-  if (pref === 'backup' && !backup) pref = 'auto';
-  if (pref === 'gemini' && !hasGemini) pref = 'auto';
-  if (pref === 'claude' && !hasClaude) pref = 'auto';
 
   // Claude (through the website, on prepaid credits) joins on auto: first when
   // the publisher chose that in Settings, otherwise only when the others can't
@@ -1084,7 +1110,7 @@ const intelActions = {
   },
   'intel.starter': (el) => askIntelStarter(el),
   'intel.scrollTo': (el) => scrollToIntelMessage(el.dataset.target),
-  'intel.provider': (el) => setIntelProviderPref(el.dataset.value),
+  'intel.provider': (el) => setIntelProviderPref(el.value ?? el.dataset.value),
 };
 
 export {

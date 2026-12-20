@@ -979,7 +979,7 @@
       <p class="section-subcopy">Clear answers from your own records, with every figure traced back to what it checked.</p>
     </div>
     <div class="sec-head-badges">
-      <div class="intel-model-switch" id="intel-model-switch" role="radiogroup" aria-label="Choose which AI model answers"></div>
+      <div class="intel-model-switch" id="intel-model-switch"></div>
       <button type="button" class="btn ghost sm sys-target" id="intel-clear" onclick="clearIntelThread()" hidden>Clear conversation</button>
     </div>
   </div>
@@ -4998,19 +4998,18 @@
               <div class="tc-form-group">
                 <label class="tc-form-label" for="tc-vertex-model-select">Model</label>
                 <select id="tc-vertex-model-select" class="tc-form-select" data-on-change="tc.vertexSelect">
-                  <option value="deepseek-ai/deepseek-v4.1-flash-1214-maas">DeepSeek V4.1 Flash (1214)</option>
+                  <option value="deepseek-ai/deepseek-v4.1-flash-maas">DeepSeek V4.1 Flash (Model Garden)</option>
                   <option value="deepseek-ai/deepseek-v4.1-flash-1017-maas">DeepSeek V4.1 Flash (1017)</option>
-                  <option value="deepseek-ai/deepseek-v4.1-flash-maas">DeepSeek V4.1 Flash (rolling)</option>
                   <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
                   <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash-Lite</option>
                   <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
                   <option value="__custom__">Custom Model Garden ID…</option>
                 </select>
-                <div class="tc-form-hint" id="tc-vertex-model-note">Pick a preset or click Refresh models to pull live Google models from your project.</div>
+                <div class="tc-form-hint" id="tc-vertex-model-note">Verified on this project · multimodal + parallel tools. Click Refresh models to pull live Google models.</div>
               </div>
               <div class="tc-form-group">
                 <label class="tc-form-label" for="tc-vertex-model">Model Garden ID</label>
-                <input type="text" id="tc-vertex-model" class="tc-form-input" placeholder="deepseek-ai/deepseek-v4.1-flash-1214-maas" autocomplete="off" spellcheck="false">
+                <input type="text" id="tc-vertex-model" class="tc-form-input" placeholder="deepseek-ai/deepseek-v4.1-flash-maas" autocomplete="off" spellcheck="false">
                 <div class="tc-form-hint">Copy the exact ID shown on the model card if Google uses a different snapshot name.</div>
               </div>
               <div class="tc-form-group">
