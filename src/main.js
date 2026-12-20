@@ -1160,7 +1160,7 @@ import {
 import { STRIPE_CHARGE_PI_KEY, isWebsiteFulfilled, promisedPreorders, rememberChargeIntents } from './lib/website-link.js';
 import { startAppSearch } from './features/app-search.js';
 import { cloudCostsRow, preloadCloudCosts, renderCloudCosts, startCloudCosts } from './features/cloud-costs.js';
-import { loadBackendRoutes } from './lib/cloud-api.js';
+import { callCloud, hasBackend, isCloudRoute, loadBackendRoutes } from './lib/cloud-api.js';
 import { appSwitchBooksReady, openWebsiteDetailDiffs, openWebsiteShopBooks, refreshAppSwitch, startAppSwitch } from './features/app-switch.js';
 import { WEBSITE_TAB_NAME, openOnWebsiteHtml, websiteOrderUrl } from './lib/app-switch.js';
 import { reviewTaskStillOpen } from './lib/review-queue.js';
@@ -13407,7 +13407,7 @@ function parseAndValidateDate(rawDate) {
 }
 
 async function restoreBookDataFromSheets() {
-  if (!sheetsUrl) {
+  if (!hasBackend('sheets', sheetsUrl)) {
     showToast('Connect Google Sheets first in the Sheets tab.', 'warn');
     return;
   }
@@ -13423,12 +13423,17 @@ async function restoreBookDataFromSheets() {
 
   showToast('Fetching data from Google Sheets...', 'ok', 10000);
   try {
-    const url = sheetsUrl + (sheetsUrl.includes('?') ? '&' : '?') + 'action=getBookData&book=' + encodeURIComponent(book.title);
-    const res = await fetch(url);
-    if (!res.ok) {
-      throw new Error(`HTTP error! status: ${res.status}`);
+    let data;
+    if (isCloudRoute('sheets')) {
+      data = await callCloud('sheets', 'getbookdata', { book: book.title });
+    } else {
+      const url = sheetsUrl + (sheetsUrl.includes('?') ? '&' : '?') + 'action=getBookData&book=' + encodeURIComponent(book.title);
+      const res = await fetch(url);
+      if (!res.ok) {
+        throw new Error(`HTTP error! status: ${res.status}`);
+      }
+      data = await res.json().catch(() => null);
     }
-    const data = await res.json().catch(() => null);
     if (!data) {
       throw new Error('Invalid JSON response from Google Sheets');
     }

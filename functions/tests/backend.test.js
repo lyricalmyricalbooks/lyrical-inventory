@@ -8,7 +8,7 @@ import { plaidAction } from '../src/plaid.js';
 import { extractReceipt, receiptModelChain, isModelRefused } from '../src/receipt-ai.js';
 import { buildMimeMessage, sendViaProvider } from '../src/mail/providers.js';
 import { buildNotifyEmailHtml, buildAuthorPaymentEmailHtml } from '../src/mail/templates.js';
-import { parseGmailPayload, extractBigCartelFinancials } from '../src/gmail.js';
+import { parseGmailPayload, extractBigCartelFinancials, getGmailProfile, listGmailMessages, getGmailMessage, getAttachment } from '../src/gmail.js';
 import { evaluateDueJobs } from '../src/scheduler.js';
 import { bookSheetName, normalizeCcy, rowSortKey, rowFingerprint, computeOverviewKpis, extractSpreadsheetId } from '../src/sheets.js';
 import { handleGmailAddonEvent } from '../src/gmail-addon.js';
@@ -387,5 +387,27 @@ describe('Phase 4 & 5 — Scheduler Tick, Sheets Helpers, Idempotency & Gmail Ad
       .toBe('https://us-central1-lyricalmyrical-37c46.cloudfunctions.net/gmailAddon');
     expect(resolveRuntimeServiceAccount({})).toBe('inventory-functions@lyricalmyrical-37c46.iam.gserviceaccount.com');
     expect(resolveRuntimeServiceAccount({ USE_DEDICATED_SA: 'false' })).toBe('448719824639-compute@developer.gserviceaccount.com');
+  });
+
+  it('exposes Gmail REST parity ops (profile, list, message, headers, attachmentId)', async () => {
+    const urls = [];
+    const fetchImpl = async (url) => {
+      urls.push(String(url));
+      if (url.endsWith('/profile')) return { ok: true, json: async () => ({ emailAddress: 'lyricalmyricalbooks@gmail.com' }) };
+      if (url.includes('/messages?')) return { ok: true, json: async () => ({ messages: [{ id: 'm1' }], nextPageToken: 'tok2' }) };
+      if (url.includes('/attachments/att-9')) return { ok: true, json: async () => ({ data: 'YWJj' }) };
+      return { ok: true, json: async () => ({ id: 'm1', payload: { headers: [{ name: 'Subject', value: 'Inv' }] } }) };
+    };
+    const deps = { accessToken: 'tok', fetchImpl };
+    await expect(getGmailProfile(deps)).resolves.toEqual({ emailAddress: 'lyricalmyricalbooks@gmail.com' });
+    await expect(listGmailMessages({ q: 'receipt', pageToken: 'tok1', maxResults: 25 }, deps))
+      .resolves.toEqual({ messages: [{ id: 'm1' }], nextPageToken: 'tok2' });
+    await expect(getGmailMessage('m1', { metadataOnly: true }, deps)).resolves.toMatchObject({ id: 'm1' });
+    await expect(getGmailMessage('m1', { metadataOnly: false }, deps)).resolves.toMatchObject({ id: 'm1' });
+    await expect(getAttachment({ messageId: 'm1', attachmentId: 'att-9' }, deps))
+      .resolves.toEqual({ ok: true, base64: 'YWJj', data: 'YWJj' });
+    expect(urls.some(u => u.includes('pageToken=tok1'))).toBe(true);
+    expect(urls.some(u => u.includes('format=metadata'))).toBe(true);
+    expect(urls.some(u => u.includes('/attachments/att-9'))).toBe(true);
   });
 });

@@ -57,6 +57,9 @@ import {
   getEmailContents,
   getThreadContent,
   getAttachment,
+  getGmailProfile,
+  listGmailMessages,
+  getGmailMessage,
   getSendAsAliases,
   scanOpenCallSubmissions,
   scanOpenCallReplies,
@@ -546,6 +549,10 @@ export const gmail = onCall(
     }
     if (action === 'getthreadcontent') return getThreadContent(payload.threadId, deps);
     if (action === 'getattachment') return getAttachment(payload, deps);
+    if (action === 'getprofile') return getGmailProfile(deps);
+    if (action === 'listmessages') return listGmailMessages(payload, deps);
+    if (action === 'getmessage') return getGmailMessage(payload.id, { metadataOnly: false }, deps);
+    if (action === 'getmessageheaders') return getGmailMessage(payload.id, { metadataOnly: true }, deps);
     if (action === 'scanopencallsubmissions') return scanOpenCallSubmissions(payload, deps);
     if (action === 'scanopencallreplies') return scanOpenCallReplies(payload.contributors || [], payload.daysBack || 120, deps);
 

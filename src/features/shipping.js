@@ -17,6 +17,7 @@
 // tests/features-boundary.test.js: nothing here runs at module-evaluation
 // time. eslint's no-undef, an error in CI, keeps the import list below honest.
 import { withAutoLocalPickup } from '../lib/local-pickup.js';
+import { callCloud, hasBackend, isCloudRoute } from '../lib/cloud-api.js';
 import { notifyDevice } from '../lib/device-notify.js';
 import { buildChitChatsShipment, getChitChatsRates, buyChitChatsLabel, normalizeChitChatsShipment,
   listChitChatsShipments, refundChitChatsShipment, fetchChitChatsLabelArtifact, deleteChitChatsDraft, chitChatsCharge } from '../lib/carriers/chitchats.js';
@@ -365,7 +366,7 @@ function renderOrderShippingSummary(order, expenses = linkablePostageExpenses())
 async function backfillShipping() {
   const log = 'log-web';
   const btn = $('backfill-shipping-btn');
-  if (!sheetsUrl) {
+  if (!hasBackend('gmail', sheetsUrl)) {
     showToast('Connect Google Sheets first to scan Gmail', 'warn');
     return;
   }
@@ -375,10 +376,14 @@ async function backfillShipping() {
   const daysBack = parseInt(storageRead('lm-scan-days') || '30');
   let parsed = null;
   try {
-    const destUrl = sheetsUrl + (sheetsUrl.includes('?') ? '&' : '?') + 'action=scanGmail&daysBack=' + daysBack;
-    const res = await fetch(destUrl, { method: 'GET', mode: 'cors' });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    parsed = await res.json();
+    if (isCloudRoute('gmail')) {
+      parsed = await callCloud('gmail', 'scangmail', { daysBack });
+    } else {
+      const destUrl = sheetsUrl + (sheetsUrl.includes('?') ? '&' : '?') + 'action=scanGmail&daysBack=' + daysBack;
+      const res = await fetch(destUrl, { method: 'GET', mode: 'cors' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      parsed = await res.json();
+    }
     if (!parsed || !parsed.ok) throw new Error(parsed?.error || 'Server returned failure');
   } catch (e) {
     addLog(log, `❌ Backfill scan failed: ${e.message}`, 'err');
@@ -2089,6 +2094,18 @@ function writeEmailSweepStamp(at) {
 }
 
 async function gmailJson(action, params) {
+  if (isCloudRoute('gmail')) {
+    const sp = new URLSearchParams(params || '');
+    const op = String(action || '').toLowerCase();
+    const payload = op === 'listreceiptemails'
+      ? { q: sp.get('q') || '', limit: Number(sp.get('limit')) || 50 }
+      : op === 'getemailcontents'
+        ? { ids: (sp.get('ids') || '').split(',').filter(Boolean) }
+        : Object.fromEntries(sp.entries());
+    const data = await callCloud('gmail', op, payload);
+    if (data && data.error) throw new Error(String(data.error));
+    return data || {};
+  }
   const url = `${sheetsUrl}${sheetsUrl.includes('?') ? '&' : '?'}action=${action}&${params}`;
   const res = await fetch(url, { method: 'GET', mode: 'cors' });
   if (!res.ok) {
@@ -2111,7 +2128,7 @@ async function gmailJson(action, params) {
  * and the Canada Post sweep filing the same Canada Post label twice.
  */
 async function sweepShippingEmails({ force = false, pins = [] } = {}) {
-  const configured = !!sheetsUrl;
+  const configured = hasBackend('gmail', sheetsUrl);
   const { online, visible } = browserWatchState();
   const due = force
     ? configured && online && !_emailSweeping

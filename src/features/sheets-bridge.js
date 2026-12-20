@@ -40,7 +40,7 @@ import { sheetLogLabel, sheetLogSummary, sortSheetPayloads } from '../lib/sheet-
 import { consignmentSyncPayload } from '../lib/consignment.js';
 import { diffSheetRows, isMoneyOutRow, moneyOutSheetRows } from '../lib/sheet-rows.js';
 import { readStoredList } from '../lib/stored-list.js';
-import { callCloud, isCloudRoute, makeIdempotencyKey, queueSheetsOutbox } from '../lib/cloud-api.js';
+import { callCloud, hasBackend, isCloudRoute, makeIdempotencyKey, queueSheetsOutbox } from '../lib/cloud-api.js';
 
 // Write one row and say what actually happened to it.
 //
@@ -51,6 +51,20 @@ import { callCloud, isCloudRoute, makeIdempotencyKey, queueSheetsOutbox } from '
 // could not fail, because it never sent anything. It posts directly now, waits
 // for the answer, and reports the sheet's own words when it refuses.
 async function testSheets() {
+  if (isCloudRoute('sheets')) {
+    const btn = document.querySelector('[onclick="testSheets()"]');
+    const prev = btn ? btn.textContent : '';
+    if (btn) { btn.textContent = 'Testing…'; btn.disabled = true; }
+    try {
+      const check = await callCloud('sheets', 'verify');
+      showToast(`✓ Cloud Sheet connected: "${check.sheetName || 'OK'}"`);
+    } catch (err) {
+      showToast(`⚠ Cloud Sheet test failed: ${err.message}`, 'err', 5000);
+    } finally {
+      if (btn) { btn.textContent = prev; btn.disabled = false; }
+    }
+    return;
+  }
   if (!sheetsUrl) { showToast('Connect your Google Sheet first', 'warn'); return; }
   const btn = document.querySelector('[onclick="testSheets()"]');
   const prev = btn ? btn.textContent : '';
@@ -191,7 +205,7 @@ async function backfillSheetsIds() {
 }
 
 async function backfillAndResync() {
-  if (!sheetsUrl) { showToast('Connect Google Sheets first', 'warn'); return; }
+  if (!hasBackend('sheets', sheetsUrl)) { showToast('Connect Google Sheets first', 'warn'); return; }
   if (!(await confirmDialog(
     'This repairs the Google Sheet in one pass:\n' +
     '1. Stamps a stable ID on every record missing one\n' +
@@ -338,6 +352,36 @@ async function notifyPublisherSubmission(kind, data, summary) {
 // email chain (Web App reachable + MailApp authorised + correct deployment) can
 // be confirmed end-to-end without staging a real submission.
 async function sendTestNotification() {
+  if (isCloudRoute('mail')) {
+    const btn = $('test-notify-btn');
+    const prev = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
+    try {
+      const res = await callCloud(
+        'mail',
+        'notifypublisher',
+        {
+          kind: 'Test Notification',
+          bookId: activeBook || '',
+          bookTitle: 'Test — please ignore',
+          submittedAt: new Date().toISOString(),
+          summary: 'This is a test of the approval-notification email. If it reached your inbox, alerts are working.',
+          data: { test: true },
+        },
+        { idempotencyKey: makeIdempotencyKey('notify-test') },
+      );
+      if (res && res.ok && res.notified) {
+        showToast('✓ Test email sent to lyricalmyricalbooks@gmail.com');
+      } else {
+        showToast('Sent — check lyricalmyricalbooks@gmail.com to confirm', 'warn', 4500);
+      }
+    } catch (e) {
+      showToast('⚠ Test failed: ' + (e.message || 'could not reach the notifier'), 'err', 5000);
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = prev; }
+    }
+    return;
+  }
   const url = sheetsUrl || notifyUrl;
   if (!url) { showToast('Connect your Google Sheet first', 'warn'); return; }
   const btn = $('test-notify-btn');
@@ -379,7 +423,7 @@ async function sendTestNotification() {
 async function emailArtistForPayment() {
   if (isAuthor()) { showToast('Publisher only', 'warn'); return; }
   if (!activeBook || activeBook === 'all') { showToast('Open a book first', 'warn'); return; }
-  if (!sheetsUrl) { showToast('Connect your Google Sheet first to send email', 'warn'); return; }
+  if (!hasBackend('mail', sheetsUrl)) { showToast('Connect your Google Sheet or Cloud mail first to send email', 'warn'); return; }
   const book = getBook();
   const to = (book.authorEmail || '').trim();
   if (!to) { showToast('No artist email on file for this book', 'warn'); return; }
@@ -403,12 +447,22 @@ async function emailArtistForPayment() {
   const prev = btn ? btn.textContent : '';
   if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
   try {
-    await postToSheets({
-      version: 2,
-      action: 'emailAuthor',
-      eventId: 'emailauthor-' + Date.now(),
-      payload: { action: 'emailAuthor', to, authorName, bookId: activeBook, bookTitle: title, subject, body, amountDue, currency }
-    });
+    if (isCloudRoute('mail')) {
+      const res = await callCloud(
+        'mail',
+        'emailauthor',
+        { to, authorName, bookId: activeBook, bookTitle: title, subject, body, amountDue, currency },
+        { idempotencyKey: makeIdempotencyKey('emailauthor') },
+      );
+      if (res?.error) throw new Error(res.error);
+    } else {
+      await postToSheets({
+        version: 2,
+        action: 'emailAuthor',
+        eventId: 'emailauthor-' + Date.now(),
+        payload: { action: 'emailAuthor', to, authorName, bookId: activeBook, bookTitle: title, subject, body, amountDue, currency }
+      });
+    }
     showToast('✓ Payment request sent to ' + to);
   } catch (e) {
     console.warn('emailAuthor failed', e);
@@ -638,7 +692,7 @@ function syncToSheets(payload, opts = {}) {
 }
 
 function syncBatchToSheets(rows, label = 'Bulk sync', opts = {}) {
-  if (!realSheetsUrl() || !Array.isArray(rows) || !rows.length) return;
+  if (!hasBackend('sheets', realSheetsUrl()) || !Array.isArray(rows) || !rows.length) return;
   const filteredRows = rows.filter(row => {
     if (!row) return false;
     const bId = row.book || row.bookId || row.id;
@@ -651,6 +705,14 @@ function syncBatchToSheets(rows, label = 'Bulk sync', opts = {}) {
   // before the backend's own sort runs.
   const rowsWithAccents = sortSheetPayloads(filteredRows.map(row => sheetPayloadWithBookAccent(row)));
   const summary = `${label} · ${rows.length} record${rows.length === 1 ? '' : 's'}`;
+  if (isCloudRoute('sheets')) {
+    const outboxId = 'batch-' + makeEventId();
+    addSheetsLog('All books', 'Batch', summary, 'queued');
+    void queueSheetsOutbox(outboxId, { action: 'batch', rows: rowsWithAccents, sheetsId: outboxId })
+      .then(() => addSheetsLog('All books', 'Batch', summary, 'ok'))
+      .catch((err) => addSheetsLog('All books', 'Batch', `${summary} [${err.message}]`, 'err'));
+    return;
+  }
   _sheetsQueue.push({
     id: 'batch-' + makeEventId(),
     payload: { action: 'batch', rows: rowsWithAccents },
@@ -684,11 +746,14 @@ const SHEETS_BULK_BATCH_SIZE = 60;
 // action. An out-of-date backend would otherwise mistake the control message
 // for a blank data row, so we only send it when support is confirmed.
 let _sheetsCaps = null;
+const CLOUD_SHEETS_CAPS = { reset: true, batchSync: true, expenseRows: true, prune: true, renameBook: true };
+const sheetsDestKey = () => (isCloudRoute('sheets') ? 'firebase-cloud-sheets' : realSheetsUrl());
 async function fetchSheetsCapabilities() {
   const isTest = isTestBookId(activeBook);
   if (isTest) {
     return { reset: true, batchSync: true };
   }
+  if (isCloudRoute('sheets')) return { ...CLOUD_SHEETS_CAPS };
   if (_sheetsCaps) return _sheetsCaps;
   if (!sheetsUrl) return {};
   // Only cache a backend that actually advertises capabilities. An older
@@ -728,6 +793,7 @@ const SHEETS_CAPS_RECHECK_MS = 10 * 60 * 1000;
 let _capsProbe = null;   // { url, promise } while a question is in flight
 let _capsAnswer = null;  // { url, at, caps } — the last answer that came back
 async function sheetsSupports(cap) {
+  if (isCloudRoute('sheets')) return !!CLOUD_SHEETS_CAPS[cap];
   const url = realSheetsUrl();
   if (!url) return false;
   const saved = savedSheetsCaps(url);
@@ -810,8 +876,18 @@ function liveSheetRowsForBook(bid, { moneyOut = false } = {}) {
 const PRUNE_MAX_AGE_MS = 15 * 60 * 1000;
 
 function queueSheetsPrune(bookIds) {
-  if (!realSheetsUrl() || !bookIds.length) return;
+  if (!hasBackend('sheets', realSheetsUrl()) || !bookIds.length) return;
   const summary = `Remove rows no longer in the app · ${bookIds.length} book${bookIds.length === 1 ? '' : 's'}`;
+  if (isCloudRoute('sheets')) {
+    const scope = pruneScope(bookIds);
+    if (!scope || !Array.isArray(scope.books) || !scope.books.length) return;
+    const outboxId = 'prune-' + makeEventId();
+    addSheetsLog('All books', 'Tidy', summary, 'queued');
+    void queueSheetsOutbox(outboxId, { action: 'prune', books: scope.books, keepIds: scope.keepIds, sheetsId: outboxId })
+      .then(() => addSheetsLog('All books', 'Tidy', summary, 'ok'))
+      .catch((err) => addSheetsLog('All books', 'Tidy', `${summary} [${err.message}]`, 'err'));
+    return;
+  }
   _sheetsQueue.push({
     id: 'prune-' + makeEventId(),
     payload: { action: 'prune', bookIds },
@@ -872,7 +948,7 @@ function writeMoneyOutSent(v) {
   try { localStorage.setItem(SHEETS_MONEY_OUT_KEY, JSON.stringify(v)); } catch (e) { console.warn('Could not remember the expense rows sent', e); }
 }
 function rememberMoneyOutRows(rowsByBook) {
-  const url = realSheetsUrl();
+  const url = sheetsDestKey();
   if (!url) return;
   const sent = readMoneyOutSent(url);
   Object.keys(rowsByBook).forEach(bid => { sent.books[bid] = diffSheetRows({}, rowsByBook[bid]).next; });
@@ -882,7 +958,7 @@ function rememberMoneyOutRows(rowsByBook) {
 const _moneyOutTimers = new Map();
 let _moneyOutPagehideBound = false;
 function scheduleMoneyOutSheetSync(bid) {
-  if (!bid || !realSheetsUrl() || !BOOKS || !BOOKS[bid]) return;
+  if (!bid || !sheetsDestKey() || !BOOKS || !BOOKS[bid]) return;
   if (!_moneyOutPagehideBound && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     _moneyOutPagehideBound = true;
     window.addEventListener('pagehide', flushMoneyOutSheetSyncTimers);
@@ -905,7 +981,7 @@ function flushMoneyOutSheetSyncTimers() {
 }
 
 async function syncMoneyOutRows(bid) {
-  const url = realSheetsUrl();
+  const url = sheetsDestKey();
   if (!url) return;
   const book = BOOKS[bid];
   const s = states[bid];
@@ -913,7 +989,7 @@ async function syncMoneyOutRows(bid) {
   // An older script would add these to its revenue table. Nothing is sent, or
   // remembered as sent, until the deployment says it understands them.
   if (!(await sheetsSupports('expenseRows'))) return;
-  if (realSheetsUrl() !== url) return;
+  if (sheetsDestKey() !== url) return;
   const sent = readMoneyOutSent(url);
   const { changed, removed, next } = diffSheetRows(sent.books[bid], moneyOutSheetRows(book, bid, s));
   if (!changed.length && !removed.length) return;
@@ -935,7 +1011,7 @@ async function syncMoneyOutRows(bid) {
 //     then rows the app no longer has are removed (see queueSheetsPrune).
 async function pushAllToSheets(opts = {}) {
   const { rebuild = false, skipConfirm = false } = opts;
-  if (!sheetsUrl) { showToast('Connect Google Sheets first', 'warn'); return; }
+  if (!hasBackend('sheets', sheetsUrl)) { showToast('Connect Google Sheets first', 'warn'); return; }
   if (!skipConfirm) {
     const msg = rebuild
       ? 'Rebuild the Google Sheet from the app: this clears the current rows, then re-adds every live record so duplicates disappear, CAD equivalents refill, and voided entries drop off. Continue?'
@@ -1046,7 +1122,7 @@ async function pushAllToSheets(opts = {}) {
 // the sheet saw only the newer one. The sheet now renames the tab and the rows
 // (v57). An older script cannot, so it is told nothing and the toast says why.
 async function queueSheetsRename(from, to, bookColor) {
-  if (!realSheetsUrl() || !from || !to || from === to) return;
+  if (!sheetsDestKey() || !from || !to || from === to) return;
   if (!(await sheetsSupports('renameBook'))) {
     showToast('Renamed. To move this book\'s older rows in your Google Sheet to the new name, update the sheet script on the Google Sheet screen, then tap Sync all data.', 'warn', 8000);
     return;

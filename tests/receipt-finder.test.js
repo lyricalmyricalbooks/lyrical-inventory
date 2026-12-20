@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
+import { setRoutesCacheForTest } from '../src/lib/cloud-api.js';
 import { receiptQuery, receiptMoney, receiptDate, normalizeFoundReceipt, receiptProblems, receiptDuplicate, receiptReviewStatus, receiptExpense, mergeFinderSnapshot, receiptSkipReason, emailSenderName, emailDay, receiptWaitReason } from '../src/lib/receipt-finder.js';
-import { createReceiptFinderClient, extractFoundReceipts, decodeGmailBase64, gmailMessage } from '../src/lib/receipt-finder-client.js';
+import { createReceiptFinderClient, extractFoundReceipts, decodeGmailBase64, gmailMessage, checkReceiptFinderService, testReceiptAiService } from '../src/lib/receipt-finder-client.js';
 import { flushReceiptOutbox } from '../src/lib/receipt-finder-outbox.js';
 
 const email = { id: 'mail1', account: 'publisher@example.com', fileParts: [{ attachmentId: 'pdf1' }] };
@@ -158,6 +159,54 @@ describe('read-only Gmail and protected extraction', () => {
     await expect(noContent.list('receipt', '')).rejects.toThrow('HTTP 204');
     const jsonOnly = createReceiptFinderClient({ token: () => 't', fetchImpl: async () => ({ ok: true, status: 200, json: async () => { throw new SyntaxError('Unexpected end of JSON input'); } }), pause });
     await expect(jsonOnly.list('receipt', '')).rejects.toThrow('incomplete or unreadable response');
+  });
+  it('routes Receipt Finder client calls through Cloud gmail when useCloud() is true', async () => {
+    const callSpy = vi.fn(async (_fn, req) => {
+      if (req.op === 'getprofile') return { emailAddress: 'shop@example.com' };
+      if (req.op === 'listmessages') return { messages: [{ id: 'm1' }], nextPageToken: 'p2' };
+      if (req.op === 'getmessageheaders') return { id: 'm1', payload: { headers: [{ name: 'Subject', value: 'Receipt' }] } };
+      if (req.op === 'getmessage') return { id: 'm1', payload: { headers: [{ name: 'Subject', value: 'Receipt' }], mimeType: 'text/plain', body: { data: '' } } };
+      if (req.op === 'getattachment') return { ok: true, base64: 'YWJj', data: 'YWJj' };
+      return {};
+    });
+    const fetchImpl = vi.fn();
+    window._fbCallCloud = callSpy;
+    try {
+      const client = createReceiptFinderClient({ token: () => '', fetchImpl, useCloud: () => true });
+      await expect(client.profile()).resolves.toEqual({ emailAddress: 'shop@example.com' });
+      await expect(client.list('after:2026/12/19', 'p1', undefined, 25)).resolves.toEqual({ messages: [{ id: 'm1' }], nextPageToken: 'p2' });
+      await expect(client.headers('m1', 'shop@example.com')).resolves.toMatchObject({ id: 'm1', subject: 'Receipt' });
+      await expect(client.message('m1', 'shop@example.com')).resolves.toMatchObject({ id: 'm1', subject: 'Receipt' });
+      const att = await client.attachment('m1', { name: 'inv.pdf', size: 100, attachmentId: 'att-1' });
+      expect(att.base64).toBe('YWJj');
+      expect(fetchImpl).not.toHaveBeenCalled();
+    } finally {
+      delete window._fbCallCloud;
+    }
+  });
+  it('checks Cloud AI status and guards Legacy Script testReceiptAiService against empty or HTML replies', async () => {
+    setRoutesCacheForTest({ receiptAi: 'cloud' });
+    const callSpy = vi.fn(async (_fn, req) => {
+      if (req.op === 'aistatus') return { receiptAi: { geminiApiKey: true, modelName: 'gemini-3.8-flash' } };
+      if (req.op === 'testreceiptai') return { ok: true, aiOk: true, model: 'gemini-3.8-flash' };
+      return {};
+    });
+    window._fbCallCloud = callSpy;
+    try {
+      const check = await checkReceiptFinderService({ endpoint: '' });
+      expect(check.level).toBe('ready');
+      expect(check.report.service).toBe('firebase-cloud');
+      const test = await testReceiptAiService({ endpoint: '' });
+      expect(test).toMatchObject({ ok: true, aiOk: true });
+      setRoutesCacheForTest({});
+      await expect(testReceiptAiService({
+        endpoint: 'https://script.google.com/macros/s/abc/exec',
+        fetchImpl: async () => ({ ok: true, json: async () => { throw new SyntaxError('Unexpected end of JSON input'); } }),
+      })).rejects.toThrow(/web page instead of an answer/);
+    } finally {
+      setRoutesCacheForTest({});
+      delete window._fbCallCloud;
+    }
   });
   it('reads the subject, sender and date whatever case Gmail writes the header names in', () => {
     // Gmail sends "Subject"; matching only "subject" left every email blank,

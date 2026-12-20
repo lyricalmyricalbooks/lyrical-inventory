@@ -32,7 +32,7 @@ import {
 import { BOOKS, states } from '../core/store.js';
 import { deviceNotifyPrefOn, notifyDevice, renderDeviceNotifySwitches, toggleDeviceNotify } from '../lib/device-notify.js';
 import { syncToSheets } from './sheets-bridge.js';
-import { callCloud, isCloudRoute } from '../lib/cloud-api.js';
+import { callCloud, hasBackend, isCloudRoute } from '../lib/cloud-api.js';
 import { applyOne, commitRecoveredWebsiteOrder, getScanMemory, saveScanMemory } from './website-orders.js';
 import { openM, closeM, confirmDialog } from '../lib/modal.js';
 import {
@@ -1656,7 +1656,7 @@ async function checkBigCartelLedgerGaps({ silent = false } = {}) {
     if (!silent) showToast('⚠️ Big Cartel is not configured. Add your credentials first.', 'warn');
     return null;
   }
-  if (!sheetsUrl) {
+  if (!hasBackend('shipping', sheetsUrl)) {
     if (!silent) showToast('Connect Google Sheets first — it proxies the Big Cartel API.', 'warn');
     return null;
   }
@@ -2136,7 +2136,7 @@ function reviewNewOrdersFromAlert(event) {
  */
 async function refreshBigCartelOrdersIfDue({ force = false } = {}) {
   const config = await loadBigCartelConfig().catch(() => null);
-  const ready = bigCartelConfigured(config) && !!sheetsUrl;
+  const ready = bigCartelConfigured(config) && hasBackend('shipping', sheetsUrl);
   const { online, visible } = browserWatchState();
   const due = force
     ? ready && !_bcGapChecking && online

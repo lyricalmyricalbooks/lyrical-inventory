@@ -3,6 +3,7 @@ import {
   BACKEND_FEATURES,
   callCloud,
   extractSpreadsheetId,
+  hasBackend,
   isCloudRoute,
   isRetryableCloudError,
   makeIdempotencyKey,
@@ -33,6 +34,9 @@ describe('cloud-api.js', () => {
     setRoutesCacheForTest({ shipping: 'cloud', mail: 'appsScript' });
     expect(isCloudRoute('shipping')).toBe(true);
     expect(isCloudRoute('mail')).toBe(false);
+    expect(hasBackend('shipping', '')).toBe(true);
+    expect(hasBackend('mail', '')).toBe(false);
+    expect(hasBackend('mail', 'https://script.google.com/macros/s/abc/exec')).toBe(true);
   });
 
   it('classifies permanent auth/validation errors as non-retryable', () => {

@@ -365,9 +365,45 @@ export async function getThreadContent(threadId, deps = {}) {
   return { ok: true, threadId: raw.id, messages };
 }
 
-export async function getAttachment({ messageId, idx, name }, deps = {}) {
-  if (!messageId || (idx === undefined && !name)) {
-    return { ok: false, error: 'messageId and (name or idx) are required' };
+export async function getGmailProfile(deps = {}) {
+  return gmailJson('/profile', deps);
+}
+
+export async function listGmailMessages({ q = '', pageToken = '', maxResults = 25 } = {}, deps = {}) {
+  const cap = Math.min(100, Math.max(1, parseInt(maxResults, 10) || 25));
+  const params = new URLSearchParams({
+    q: String(q || ''),
+    maxResults: String(cap),
+    fields: 'messages/id,nextPageToken',
+  });
+  if (pageToken) params.set('pageToken', String(pageToken));
+  return gmailJson(`/messages?${params.toString()}`, deps);
+}
+
+export async function getGmailMessage(id, { metadataOnly = false } = {}, deps = {}) {
+  if (!id) return { ok: false, error: 'Message ID is required' };
+  const path = metadataOnly
+    ? `/messages/${encodeURIComponent(id)}?${new URLSearchParams([
+      ['format', 'metadata'],
+      ['metadataHeaders', 'Subject'],
+      ['metadataHeaders', 'From'],
+      ['metadataHeaders', 'Date'],
+      ['fields', 'id,payload/headers'],
+    ])}`
+    : `/messages/${encodeURIComponent(id)}?format=full&fields=id,snippet,payload`;
+  return gmailJson(path, deps);
+}
+
+export async function getAttachment({ messageId, idx, name, attachmentId }, deps = {}) {
+  if (!messageId || (idx === undefined && !name && !attachmentId)) {
+    return { ok: false, error: 'messageId and (attachmentId, name or idx) are required' };
+  }
+  if (attachmentId) {
+    const data = await gmailJson(
+      `/messages/${encodeURIComponent(messageId)}/attachments/${encodeURIComponent(attachmentId)}?fields=data`,
+      deps,
+    );
+    return { ok: true, base64: toStdBase64(data.data || ''), data: data.data || '' };
   }
   const raw = await gmailJson(`/messages/${encodeURIComponent(messageId)}?format=full`, deps);
   const parsed = parseGmailPayload(raw);

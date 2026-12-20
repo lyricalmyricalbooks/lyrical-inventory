@@ -9,12 +9,12 @@ export const GOOGLE_AUTH_URL = `https://${CLOUD_REGION}-${CLOUD_PROJECT_ID}.clou
 export const RUNTIME_SERVICE_ACCOUNT = `inventory-functions@${CLOUD_PROJECT_ID}.iam.gserviceaccount.com`;
 
 export const BACKEND_FEATURES = [
-  { key: 'shipping', label: 'Shipping & store proxies', hint: 'Canada Post, Chit Chats, Zonos, Big Cartel, receipt links' },
+  { key: 'shipping', label: 'Shipping & store proxies', hint: 'Canada Post, Chit Chats, Zonos, Big Cartel API, receipt links' },
   { key: 'plaid', label: 'Bank connections (Plaid)', hint: 'Bank Check sync, connect, and disconnect' },
-  { key: 'receiptAi', label: 'Receipt AI extraction', hint: 'Gemini + OpenRouter invoice reader' },
-  { key: 'mail', label: 'Email delivery', hint: 'Publisher alerts, author payments, Open Call campaigns' },
-  { key: 'gmail', label: 'Gmail & Open Call scans', hint: 'Big Cartel emails, receipt finder, Open Call replies' },
-  { key: 'sheets', label: 'Google Sheets outbox sync', hint: 'Firestore outbox drained by the service account' },
+  { key: 'receiptAi', label: 'Receipt AI extraction', hint: 'Gemini + OpenRouter invoice reader and pre-scan self-test' },
+  { key: 'mail', label: 'Email delivery', hint: 'Publisher alerts, author payments, Open Call & mailing-list campaigns' },
+  { key: 'gmail', label: 'Gmail & Open Call scans', hint: 'Email Receipt Import, Receipts & Shippo searches, Big Cartel & Open Call scans' },
+  { key: 'sheets', label: 'Google Sheets sync', hint: 'Outbox writes, book-tab reads, reset, prune & rename' },
 ];
 
 const NON_RETRYABLE_CODES = new Set([
@@ -61,6 +61,10 @@ export function routeFor(feature) {
 
 export function isCloudRoute(feature) {
   return routeFor(feature) === 'cloud';
+}
+
+export function hasBackend(feature, legacyUrl = '') {
+  return isCloudRoute(feature) || Boolean(legacyUrl);
 }
 
 export function isRoutesLoaded() {

@@ -204,7 +204,7 @@ describe('Sheets delivery queue (features/sheets-bridge.js)', () => {
     expect(mainJs).toContain('return { url: realSheetsUrl(), simulated: false };');
     // And neither enqueue guard may test the swapped-out global.
     expect(mainJs).toContain('if (!realSheetsUrl()) return;');
-    expect(mainJs).toContain('if (!realSheetsUrl() || !Array.isArray(rows) || !rows.length) return;');
+    expect(mainJs).toContain("if (!hasBackend('sheets', realSheetsUrl()) || !Array.isArray(rows) || !rows.length) return;");
   });
 
   it('lets postToSheets be told whether to simulate rather than inferring it', () => {
