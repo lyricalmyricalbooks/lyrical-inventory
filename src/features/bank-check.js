@@ -80,7 +80,7 @@ import { banksNeedingYou, bankNeedText, bankWantsLogin, bankHealthAlert } from '
 import { dismissAppAlert, pushAppAlert } from '../lib/app-alert.js';
 import { repeatSeries, subscriptionFromSeries, cadenceWord, periodName } from '../lib/bank-recurring.js';
 import { spotlight, findByData, trailHtml } from './money-links.js';
-import { shopHistory, guessCharge, planReview, shopKey, bankAiPrompt, bankAiSchema, readBankAi, aiExamples, AI_BATCH, ASK_ABOVE_DEFAULT, RECEIPT_WAIT_DAYS } from '../lib/bank-brain.js';
+import { shopHistory, guessCharge, planReview, splitPersonalFirst, publishingWordCategory, shopKey, bankAiPrompt, bankAiSchema, readBankAi, aiExamples, AI_BATCH, ASK_ABOVE_DEFAULT, RECEIPT_WAIT_DAYS } from '../lib/bank-brain.js';
 import { comboMatches, partMatches, refundPairs, accountsHeld, monthsHeld, monthCheck, accountOf } from '../lib/bank-combine.js';
 import '../styles/bank-check.css';
 
@@ -114,6 +114,7 @@ let offer = null;
 let madeSub = '';
 let filtersOpen = false;
 let groupShops = true;
+let hidePersonal = false;
 let readyExpanded = false;
 let openMenuId = '';
 let activeLineId = '';
@@ -368,7 +369,7 @@ function guessFor(line, rule = null) {
     allowed,
     sortingRule: safe(l => deps.ruleCategory?.(l.description, l.bankText)),
     habit: safe(l => deps.habitCategory?.(l.description)),
-    words: safe(l => { const cat = deps.inferCategory?.(l.description, l.bankText); return cat && cat !== 'Other' ? cat : ''; }),
+    words: safe(l => publishingWordCategory(l, allowed)),
     ai: data.ai[line.id],
   });
 }
@@ -618,13 +619,17 @@ function buildRegisterRows(outResult, depResult, reconMap) {
   }
 
   return [...byId.values()]
-    .filter(r => lineMatchesFilters(r.line, {
-      reconMap,
-      unreviewed: r.unreviewed,
-      missingReceipt: r.missingReceipt,
-      category: r.category,
-      bookTitle: r.bookTitle,
-    }))
+    .filter(r => {
+      if (hidePersonal && r.direction === 'out' && r.status === 'Personal') return false;
+      if (hidePersonal && r.direction === 'in' && r.status === 'Ignored') return false;
+      return lineMatchesFilters(r.line, {
+        reconMap,
+        unreviewed: r.unreviewed,
+        missingReceipt: r.missingReceipt,
+        category: r.category,
+        bookTitle: r.bookTitle,
+      });
+    })
     .sort(sortComparator);
 }
 
@@ -867,7 +872,7 @@ function render() {
         </div>
       </div>
       ${pile !== 'reconcile' && pile !== 'rules' ? renderAccountChips({ accounts, selectedAccount }) : ''}
-      ${pile !== 'reconcile' && pile !== 'rules' ? renderEnterpriseToolbar({ filters, sort: sortState, auditCount: (data.auditLog || []).length, showAudit, filtersOpen, groupShops, showGroupToggle: pile === 'review' }) : ''}
+      ${pile !== 'reconcile' && pile !== 'rules' ? renderEnterpriseToolbar({ filters, sort: sortState, auditCount: (data.auditLog || []).length, showAudit, filtersOpen, groupShops, showGroupToggle: pile === 'review', hidePersonal, showHidePersonal: pile === 'register' }) : ''}
       ${renderAuditDrawer({ auditLog: data.auditLog, open: showAudit })}
       ${renderBulkBar({ selectedIds, selectedTotal: fromCents(activeSelTotalCents), categories: categories(), currency: cur })}
       ${workspaceHtml}
@@ -953,15 +958,23 @@ function renderReview(result) {
   if (!review.length && !confirm.length && !extra.refunds.length) return emptyPile('All caught up', 'Every charge in these dates has an answer. New charges show up here.');
   const series = repeatSeries(data.lines);
   const ask = plan.ask;
-  const askRows = groupShops
-    ? sortReviewGroups(groupReview(ask), sortState).map(group => (group.items.length > 1 ? groupRow(group, series) : reviewRow(group.items[0], series)))
-    : ask.map(item => reviewRow(item, series));
-  const kbHint = ask.length ? '<p class="bank-kb-hint">Shortcuts: J / K move · B / P / T sort · Enter details · U undo</p>' : '';
+  const { possibleBusiness, likelyPersonal } = splitPersonalFirst(ask);
+  const renderAskRows = list => (groupShops
+    ? sortReviewGroups(groupReview(list), sortState).map(group => (group.items.length > 1 ? groupRow(group, series) : reviewRow(group.items[0], series)))
+    : list.map(item => reviewRow(item, series)));
+  const kbHint = ask.length ? '<p class="bank-kb-hint">Shortcuts: J / K move · P / B / T sort · Enter details · U undo</p>' : '';
+  const sweepBtn = likelyPersonal.length
+    ? `<button type="button" class="btn sm" data-bank-sweep-personal>Mark ${likelyPersonal.length} as Personal</button>`
+    : '';
+  const bizRows = possibleBusiness.length ? [aiLine(ask), ...renderAskRows(possibleBusiness)].filter(Boolean) : [];
+  const personalRows = likelyPersonal.length ? [...(possibleBusiness.length ? [] : [aiLine(ask)]), ...renderAskRows(likelyPersonal)].filter(Boolean) : [];
   return `${plan.ready.length ? readyCard(plan.ready) : ''}
     ${bills.length ? section('Is this your monthly bill?', 'Your subscription already counts this cost, so the charge is kept as its proof, not filed twice.', bills.map(billRow)) : ''}
     ${matches ? section('Is this the receipt?', 'This cost may already be in your books. Say yes and the charge is counted once; say no and it gets its own answer.', [...confirm.map(m => matchRow(m, true)), ...extra.combos.map(comboRow), ...extra.parts.map(partRow)]) : ''}
     ${extra.refunds.length ? section('Money back from a shop', 'A refund of a cost in your books. Say yes and the cost comes out of your expenses.', extra.refunds.map(refundRow)) : ''}
-    ${ask.length ? `${section('Needs an answer', 'Business charges go into your expense ledger under the category shown. Click a row or ⋯ for split, match, or details.', [aiLine(ask), ...askRows].filter(Boolean))}${kbHint}` : ''}
+    ${bizRows.length ? section('Possible business', 'Review these carefully — guessed as business or transfer, cash withdrawals, e-transfers, or flagged for review.', bizRows, possibleBusiness.length) : ''}
+    ${personalRows.length ? sectionWithAction('Likely personal & uncategorized', 'Skips matched receipts, monthly bills, refunds, cash, and anything flagged above.', personalRows, sweepBtn, likelyPersonal.length) : ''}
+    ${ask.length ? kbHint : ''}
     ${plan.waiting.length ? waitingList(plan.waiting) : ''}`;
 }
 
@@ -1078,9 +1091,19 @@ function renderAside({ aside }) {
     ${section('Set aside', 'These never need a receipt.', aside.map(asideRow))}`;
 }
 
-function section(title, hint, rows) {
+function section(title, hint, rows, count = rows.length) {
   return `<section class="bank-section">
-    <header class="bank-section-head"><h4>${esc(title)} <span class="bank-count">${rows.length}</span></h4>${hint ? `<p>${esc(hint)}</p>` : ''}</header>
+    <header class="bank-section-head"><h4>${esc(title)} <span class="bank-count">${count}</span></h4>${hint ? `<p>${esc(hint)}</p>` : ''}</header>
+    <ul class="bank-rows">${rows.join('')}</ul>
+  </section>`;
+}
+
+function sectionWithAction(title, hint, rows, actionHtml = '', count = rows.length) {
+  return `<section class="bank-section">
+    <header class="bank-section-head bank-section-head-cta">
+      <div class="bank-ready-head-copy"><h4>${esc(title)} <span class="bank-count">${count}</span></h4>${hint ? `<p>${esc(hint)}</p>` : ''}</div>
+      ${actionHtml}
+    </header>
     <ul class="bank-rows">${rows.join('')}</ul>
   </section>`;
 }
@@ -1156,7 +1179,7 @@ function lineText(line, meta = '') {
     <span class="bank-amount">${esc(money(line.amount, line.currency))}</span>`;
 }
 
-const choicesFor = cash => (cash ? ['cash', 'personal'] : ['business', 'personal', 'transfer']);
+const choicesFor = cash => (cash ? ['cash', 'personal'] : ['personal', 'business', 'transfer']);
 
 function answerButtons(line, pick = '', cash = false, { noReceipt = false, extra = '' } = {}) {
   const choices = choicesFor(cash);
@@ -1553,6 +1576,7 @@ async function onChange(event) {
   // Enterprise toolbar filters & sort
   if (t.matches?.('[data-bank-filter-dir]')) { filters.dir = t.value; render(); return; }
   if (t.matches?.('[data-bank-filter-status]')) { filters.status = t.value; render(); return; }
+  if (t.matches?.('[data-bank-hide-personal]')) { hidePersonal = Boolean(t.checked); render(); return; }
   if (t.matches?.('[data-bank-sort]')) {
     const [col, dir] = String(t.value || 'date-desc').split('-');
     sortState = { col: col || 'date', dir: dir || 'desc' };
@@ -2046,7 +2070,7 @@ function answer(id, as, bill = billFor(id), cat = pendingCat.get(id) || '') {
     return;
   }
   message = `${line.description || 'The charge'} filed as ${as === 'business' && cat ? `business, under ${cat}` : ANSWER_WORD[as].toLowerCase()}.`;
-  if (as === 'cash') return;
+  if (as !== 'business' && as !== 'transfer') return;
   const shop = String(line.description || '').trim().slice(0, 40);
   const existing = cleanBankRules(data.rules).find(r => r.match.toLowerCase() === shop.toLowerCase());
   const same = existing && existing.as === as && existing.auto && (as !== 'business' || !cat || existing.cat === cat);
@@ -2110,7 +2134,7 @@ function answerGroup(key, as) {
   if (first.recipient) return;
   message = `${group.items.length} charges from ${group.label || 'this shop'} filed as ${cat ? `business, under ${cat}` : ANSWER_WORD[as].toLowerCase()}.`;
   const shop = shopWords(first.line.description).slice(0, 40);
-  offer = as !== 'cash' && shop.replace(/[^a-z]/gi, '').length >= 2 ? { match: shop, as, cat } : null;
+  offer = (as === 'business' || as === 'transfer') && shop.replace(/[^a-z]/gi, '').length >= 2 ? { match: shop, as, cat } : null;
 }
 
 const splitInput = id => [...host.querySelectorAll('[data-bank-split-amount]')].find(el => el.dataset.bankSplitAmount === id) || null;
@@ -2438,7 +2462,52 @@ async function onClick(event) {
     filters = { search: '', dir: 'all', status: 'all', minAmt: '', maxAmt: '' };
     sortState = { col: 'date', dir: 'desc' };
     selectedAccount = '';
+    hidePersonal = false;
     render();
+    return;
+  }
+  if ('bankSweepPersonal' in ds) {
+    const reconMap = reconciledLineMap(data.reconciliations);
+    const filteredOut = filterChargesResult(sorted(), reconMap);
+    const rest0 = filteredOut.review.filter(item => !item.bill);
+    const extra = extraMatches(filteredOut, rest0);
+    const plan = planReview(rest0.filter(item => !extra.usedLines.has(item.line.id)), { history: brain().history, askAbove: askAbove() });
+    const { likelyPersonal } = splitPersonalFirst(plan.ask);
+    const ids = likelyPersonal.map(item => item.line.id);
+    if (!ids.length) return;
+    recordUndoSnapshot(ids, `Mark ${ids.length} as Personal`);
+    const now = Date.now();
+    let count = 0;
+    for (const id of ids) {
+      if (reconMap.has(String(id))) continue;
+      data.answers[id] = { as: 'personal', at: now };
+      if (data.links[id] === 'none') setLink(id, undefined);
+      count++;
+    }
+    offer = null;
+    madeSub = '';
+    audit('sweep_personal', `Marked ${count} charge(s) as personal`);
+    message = `Marked ${count} charge${count === 1 ? '' : 's'} as personal.`;
+    await commit();
+    return;
+  }
+  if ('bankDepSweepPersonal' in ds) {
+    const reconMap = reconciledLineMap(data.reconciliations);
+    const filteredDep = filterDepositsResult(computeDeposits(), reconMap);
+    const ids = filteredDep.review.map(r => r.line.id);
+    if (!ids.length) return;
+    recordUndoSnapshot(ids, `Mark ${ids.length} deposits as Personal`);
+    const now = Date.now();
+    let count = 0;
+    for (const id of ids) {
+      if (reconMap.has(String(id))) continue;
+      data.depositAnswers[id] = { value: 'skip', at: now };
+      count++;
+    }
+    offer = null;
+    audit('dep_sweep_personal', `Marked ${count} deposit(s) as personal`);
+    message = `Marked ${count} deposit${count === 1 ? '' : 's'} as personal.`;
+    await commit();
     return;
   }
   if ('bankAuditToggle' in ds) { showAudit = !showAudit; render(); return; }
@@ -2559,7 +2628,9 @@ async function onClick(event) {
       data.depositCats[id] = { value: catVal, at: now };
     }
     audit('deposit_classify', `Classified deposit as ${val} (${lineById(id)?.description || id})`, { lineId: id });
-    message = val === 'other_income' ? 'Recorded as Other Business Income (filed to Tax Centre).' : `Deposit marked as ${val.replace('_', ' ')}.`;
+    message = val === 'other_income' ? 'Recorded as Other Business Income (filed to Tax Centre).'
+      : val === 'skip' ? 'Deposit marked as personal (ignored).'
+        : `Deposit marked as ${val.replace('_', ' ')}.`;
     await commit();
     return;
   }

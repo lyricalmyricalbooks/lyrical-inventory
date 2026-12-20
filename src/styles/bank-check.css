@@ -46,6 +46,7 @@
   border: 1px solid var(--border-subtle); border-radius: var(--r3); background: var(--surface-raised); box-shadow: var(--elev-1); overflow: visible;
 }
 .bank-section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-3); padding: var(--space-3) var(--space-4); border-block-end: 1px solid var(--border-subtle); border-radius: var(--r3) var(--r3) 0 0; }
+.bank-section-head-cta { align-items: center; }
 .bank-section-head h4 { margin: 0; font-size: var(--text-base); font-weight: 650; color: var(--content-primary); }
 .bank-section-head p { margin: 0; font-size: var(--text-sm); color: var(--content-muted); }
 .bank-rows { list-style: none; margin: 0; padding: 0; }
@@ -409,6 +410,8 @@
 }
 .bank-ent-amt { display: inline-flex; align-items: center; gap: var(--space-1); }
 .bank-ent-amt input { width: 5.5em; min-height: 36px; padding-inline: var(--space-2); font-variant-numeric: tabular-nums; }
+.bank-ent-check { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 36px; font-size: var(--text-sm); font-weight: 600; color: var(--content-primary); cursor: pointer; white-space: nowrap; }
+.bank-ent-check input[type="checkbox"] { width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0; accent-color: var(--gold-text); }
 .bank-ent-panel-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-inline-start: auto; }
 
 /* ── Sticky Batch Action Bar ── */
@@ -565,8 +568,8 @@
   .bank-ent-quick .btn, .bank-ent-panel-actions .btn { min-height: 40px; justify-content: center; }
   .bank-bulk-actions .btn, .bank-recon-cta .btn, .bank-erule-foot .btn { min-height: 44px; flex: 1 1 auto; }
   .bank-multisplit-row { grid-template-columns: 1fr; }
-  .bank-ready-head { flex-direction: column; align-items: stretch; }
-  .bank-ready-head .btn { min-height: 44px; justify-content: center; }
+  .bank-ready-head, .bank-section-head-cta { flex-direction: column; align-items: stretch; gap: var(--space-2); }
+  .bank-ready-head .btn, .bank-section-head-cta .btn { min-height: 44px; justify-content: center; }
 }
 
 
