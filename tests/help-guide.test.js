@@ -58,7 +58,7 @@ describe('Help page content', () => {
   test('"Open …" buttons point at real tabs and sit in their own row', () => {
     expect(goButtons.length).toBeGreaterThan(0);
     for (const btn of goButtons) {
-      expect(html).toContain(`switchTab('${btn.dataset.go}')`);
+      expect(html).toContain(`id="tab-${btn.dataset.go}"`);
       expect(btn.parentElement.classList.contains('help-go-row')).toBe(true);
       expect(btn.textContent).toMatch(/^Open .+ →$/);
     }

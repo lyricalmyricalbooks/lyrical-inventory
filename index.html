@@ -525,7 +525,6 @@
   <div class="o3-grouplabel">Settings and help</div>
   <nav class="pub-nav" aria-label="Settings and help">
     <button type="button" class="snav" id="sidebar-settings-btn" title="Settings" onclick="switchTab('sheets')"><span class="snav-ic" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-settings"/></svg></span><span class="snav-label">Settings</span><span class="health-badge" data-health-badge="shippo,canadapost,shipping-email" aria-label="A shipping service is not answering" hidden></span></button>
-    <button type="button" class="snav" title="Backups" onclick="switchTab('backups')"><span class="snav-ic" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-backups"/></svg></span><span class="snav-label">Backups</span></button>
     <button type="button" class="snav" title="Help" onclick="switchTab('help')"><span class="snav-ic" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-help"/></svg></span><span class="snav-label">Help</span></button>
   </nav>
 
@@ -927,8 +926,8 @@
     <section class="help-sec" id="help-safe" data-audience="publisher">
       <h3 class="help-sec-title">Keeping things safe</h3>
       <details class="help-q"><summary>Does an artist see my other books or the business totals?</summary><div class="help-a"><p>No. An artist only sees their own book. Business tabs like Stripe, Receipts, Tax Centre and Customers stay with you.</p></div></details>
-      <details class="help-q"><summary>How do I make a backup?</summary><div class="help-a"><p>Open <b>Backups</b> to save a copy of everything. Do this before big clean-ups, like deleting old sales or changing many prices at once.</p><p class="help-go-row"><button type="button" class="btn sm sys-target" data-go="backups">Open Backups →</button></p></div></details>
-      <details class="help-q"><summary>Two devices show different numbers.</summary><div class="help-a"><p>One of them may still be sending changes made offline. Get both online, wait a minute and refresh. If they still disagree, open <b>Backups</b> — when the same thing was changed on two devices, the other version is kept there so you can compare and bring it back.</p><p class="help-go-row"><button type="button" class="btn sm sys-target" data-go="backups">Open Backups →</button></p></div></details>
+      <details class="help-q"><summary>How do I make a backup?</summary><div class="help-a"><p>Automatic daily cloud backups run on their own, and you can open <b>Settings › Backups</b> anytime to download or restore a snapshot before big clean-ups.</p><p class="help-go-row"><button type="button" class="btn sm sys-target" data-go="backups">Open Backups →</button></p></div></details>
+      <details class="help-q"><summary>Two devices show different numbers.</summary><div class="help-a"><p>One of them may still be sending changes made offline. Get both online, wait a minute and refresh. If they still disagree, open <b>Settings › Backups</b> — when the same thing was changed on two devices, the other version is kept there so you can compare and bring it back.</p><p class="help-go-row"><button type="button" class="btn sm sys-target" data-go="backups">Open Backups →</button></p></div></details>
     </section>
     <section class="help-sec" id="help-trouble">
       <h3 class="help-sec-title">Trouble?</h3>
@@ -4714,12 +4713,11 @@
     <button class="settings-sub-tab" id="btn-subtab-cloudservices" hidden data-action="settings.open" data-part="cloudservices">Cloud services</button>
   </div>
 
-  <!-- All settings: one row per part, each with where it stands. A row opens
-       its part here, or the screen that part still lives on. Filled by
-       renderSettingsHome() in main.js. -->
+  <!-- All settings: grouped into calm Folio categories (Store & books, Connections & Cloud, Tools).
+       Filled by renderSettingsHome() in main.js. -->
   <div id="settings-sec-home" class="settings-section">
     <p class="settings-home-intro">Everything the app needs set up once, in one place.</p>
-    <div class="card settings-home-list" id="settings-home-list"></div>
+    <div id="settings-home-list" class="settings-home-groups"></div>
     <!-- Connections: the links that run by themselves on this device and
          whether each is working. Filled by renderConnections() in lib/integration-watch.js; hidden
          until one has run. -->
@@ -4954,7 +4952,7 @@
                 <button id="tc-cc-import-btn" class="btn outline" onclick="importChitChatsShippingHandler({ full: true })">Import paid shipments</button>
               </div>
             </div>
-            <p class="tc-form-hint">Requires the connected Google Sheet with Apps Script v51 or later. Staging uses a separate Chit Chats account and token. Your live purchases charge your Chit Chats balance.</p>
+            <p class="tc-form-hint">Uses Firebase Cloud (or a connected Google Sheet script if rolled back to legacy mode). Staging uses a separate Chit Chats account and token. Your live purchases charge your Chit Chats balance.</p>
             <div id="tc-cc-status" class="tc-status-msg" role="status" aria-live="polite"></div>
           </div>
         </div>
@@ -4967,7 +4965,11 @@
 
   <!-- The AI reader's keys: receipts, invoices, email and the assistant. -->
   <div id="settings-sec-ai" class="settings-section" style="display:none;">
-    <p class="settings-home-intro">The keys the AI reader uses for receipts, invoices, email and the assistant.</p>
+    <p class="settings-home-intro">Browser keys used by Intelligence chat and direct receipt scans on this device.</p>
+    <div class="settings-ai-callout">
+      <p>Automated email receipt scanning and outgoing mail use your server-side keys in Google Cloud Secret Manager, managed under <strong>Cloud services</strong>.</p>
+      <button type="button" class="btn sm" data-action="settings.open" data-part="cloudservices">Open Cloud services →</button>
+    </div>
     <div class="card tc-integrations-card" id="settings-ai-card">
       <div class="tc-integrations-list">
         <div class="tc-integration-section" id="tc-integration-card-gemini">
@@ -5048,10 +5050,10 @@
     <div id="cc-body" aria-live="polite"></div>
   </div>
 
-  <!-- Cloud services: Firebase Cloud Functions v2 routing, Google OAuth, Sheet
-       outbox, and safe Plaid migration (lazy-loaded src/features/cloud-services.js). -->
+  <!-- Cloud services: Firebase Cloud Functions v2 status, Google OAuth, Sheet
+       outbox, non-secret settings, and collapsed legacy rollback (lazy-loaded src/features/cloud-services.js). -->
   <div id="settings-sec-cloudservices" class="settings-section" style="display:none;">
-    <p class="settings-home-intro">Move features from the legacy Google Sheet script to Firebase Cloud Functions, one toggle at a time.</p>
+    <p class="settings-home-intro">Your Firebase Cloud connection, Google sign-in, Sheet link, and backend readiness in one place.</p>
     <div id="cs-body" aria-live="polite"></div>
   </div>
 
@@ -5163,176 +5165,218 @@
 
   <!-- 3. GOOGLE SHEETS CONNECTION SECTION -->
   <div id="settings-sec-sync" class="settings-section" style="display:none;">
-    <div class="sheets-setup" id="sheets-setup-card">
-      <div style="margin-bottom:1.5rem;">
-        <div style="font-family:var(--font-ui);font-size:var(--text-lg);margin-bottom:8px;">Connect Google Sheets</div>
-        <div style="font-size:var(--text-base);color:var(--text2);line-height:1.7;">Uses a Google Apps Script webhook — paste your Web App URL once and every order syncs automatically. One connection covers all books.</div>
-        <div style="font-size:var(--text-sm);color:var(--text3);line-height:1.6;margin-top:6px;">Already connected on your computer? Sign in here with the same publisher account and the connection copies over by itself, so there is nothing to paste.</div>
-      </div>
-
-      <!-- Connection Inputs at the Top -->
-      <div style="background:rgba(232, 64, 42,.05); border:var(--stroke-hair) solid rgba(232, 64, 42,.15); padding:1.25rem; border-radius:var(--r2); display:flex; flex-direction:column; gap:12px; margin-bottom:1.5rem;">
-        <div class="form-group" style="margin:0;">
-          <label for="sheets-url-input" style="font-size:var(--text-3xs); font-weight:700; color:var(--text2);">Web App URL *</label>
-          <input type="url" id="sheets-url-input" placeholder="https://script.google.com/macros/s/…/exec">
+    <div class="sheets-stack">
+      <!-- CLOUD SHEET CARD (shown when Cloud Sheet routing is active) -->
+      <div class="sheets-cloud-card is-needs-setup" id="sheets-cloud-connected-card" style="display:none;">
+        <div class="sheets-cloud-head">
+          <div>
+            <h3 class="sheets-cloud-title" id="sheets-cloud-title">Google Sheet connected via Firebase Cloud</h3>
+            <p class="sheets-cloud-sub" id="sheets-cloud-sub">Synced automatically through your Cloud outbox — no script needed.</p>
+          </div>
+          <span class="tc-service-status is-idle" id="sheets-cloud-pill">Checking…</span>
         </div>
-        <div class="form-group" style="margin:0;">
-          <label for="sheets-spreadsheet-input" style="font-size:var(--text-3xs); font-weight:700; color:var(--text2);">Google Sheet URL (for the Open link)</label>
-          <input type="url" id="sheets-spreadsheet-input" placeholder="https://docs.google.com/spreadsheets/d/…">
-        </div>
-        <div style="margin-top:4px;">
-          <button class="btn gold" onclick="connectSheets()" style="width:100%;">Connect Google Sheets</button>
+        <div class="sheets-cloud-actions">
+          <a id="cloud-open-sheet-link" href="#" target="_blank" rel="noopener" class="btn gold" style="text-decoration:none;display:none;">↗ Open sheet</a>
+          <button type="button" class="btn sm" id="cloud-test-sheets-btn" onclick="testSheets()">Test connection</button>
+          <button type="button" class="btn sm" id="cloud-test-notify-btn" onclick="sendTestNotification()" title="Send yourself a test approval-notification email to confirm alerts work end-to-end"><span class="lead-emoji" aria-hidden="true">✉ </span>Send test notification</button>
+          <button type="button" class="btn sm" data-action="settings.open" data-part="cloudservices">Manage in Cloud services →</button>
         </div>
       </div>
 
-      <!-- Collapsible Setup Instructions -->
-      <details class="sheets-instructions-details" style="border:var(--stroke-hair) solid var(--border); border-radius:var(--r2); padding:14px; background:rgba(0,0,0,.02);">
-        <summary style="cursor:pointer; font-weight:700; font-size:var(--text-base); color:var(--text2); display:flex; align-items:center; justify-content:space-between; list-style:none;">
-          <span style="display:flex; align-items:center; gap:8px;">📋 <span>Setup Instructions &amp; Google Apps Script Code</span></span>
-          <span style="font-size:var(--text-2xs); color:var(--text3); font-weight:400;">Click to toggle</span>
-        </summary>
-        <div style="margin-top:14px; display:flex; flex-direction:column; gap:18px; border-top:var(--stroke-hair) dashed var(--border); padding-top:14px;">
-          <div style="display:flex;gap:14px;align-items:flex-start;">
-            <div style="width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--gold3);font-family:var(--font-mono);font-size:var(--text-sm);display:flex;align-items:center;justify-content:center;flex-shrink:0;">1</div>
-            <div>
-              <div style="font-weight:700;font-size:var(--text-base);margin-bottom:4px;">Create a Google Sheet → Extensions → Apps Script</div>
-              <div style="font-size:var(--text-sm);color:var(--text3);">Go to <a href="https://sheets.new" target="_blank" style="color:var(--gold-text);">sheets.new</a>, then Extensions → Apps Script.</div>
+      <!-- MOCK SPREADSHEET SIMULATOR (TEST PROFILE) -->
+      <div class="sheets-setup" id="sheets-simulated-card" style="display:none; background:var(--ink2); border:var(--stroke-hair) solid var(--border); padding:1.5rem; border-radius:var(--r3); margin-bottom:0;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.25rem; flex-wrap:wrap; gap:10px;">
+          <div>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <div style="font-family:var(--font-ui); font-size:var(--text-lg); font-weight:700; color:var(--gold3);">📊 Google Sheets Sandbox Simulator</div>
+              <span style="background:linear-gradient(135deg, #a78bfa, #8b5cf6); color:white; font-size:var(--text-3xs); font-weight:700; padding:2px 8px; border-radius:var(--r); text-transform:uppercase; letter-spacing:0.05em; display:inline-block;">Test Mode Active</span>
+            </div>
+            <div style="font-size:var(--text-sm); color:rgba(255,255,255,0.7); margin-top:4px; line-height:1.5;">
+              Simulating synchronization in real-time. Transactions logged in the Test Profile are captured here in-memory.
             </div>
           </div>
-          <div style="display:flex;gap:14px;align-items:flex-start;">
-            <div style="width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--gold3);font-family:var(--font-mono);font-size:var(--text-sm);display:flex;align-items:center;justify-content:center;flex-shrink:0;">2</div>
-            <div style="flex:1;">
-              <div style="font-weight:700;font-size:var(--text-base);margin-bottom:8px;">Paste this code exactly → Deploy → <span style="color:var(--gold-text);">New deployment</span> → Web App → Execute as: Me → Who has access: Anyone</div>
-              <div style="font-size:11.5px;color:var(--on-status);background:var(--red);padding:6px 10px;border-radius:var(--r);margin-bottom:8px;font-weight:600;line-height:1.4;">⚠ Every code change needs a NEW deployment — not "Manage deployments". Copy the new URL each time.</div>
-              <div class="gas-code-container">
-                <div class="gas-code-header">
-                  <div class="gas-code-header-left">
-                    <span class="gas-code-lang">Google Apps Script</span>
-                    <span class="gas-version-tag" id="gas-script-ver-tag">v29</span>
-                  </div>
-                  <button id="copy-gas-code-btn" class="btn sm copy-gas-btn" onclick="copyGasCode()">
-                    <span class="copy-gas-btn-icon" aria-hidden="true">📋</span>
-                    <span class="copy-gas-btn-label">Copy Code</span>
-                  </button>
-                </div>
-                <pre id="gas-code" class="gas-code-pre">Loading the latest backend code…</pre>
-              </div>
-              <div style="font-size:var(--text-sm);color:var(--text3);margin-top:10px;line-height:1.6;">This <span id="gas-script-ver">v29</span> script syncs inventory events, scans Big Cartel order emails, and captures customer-paid shipping as separate Sheets rows for later shipping/postage analysis.</div>
-              <details style="margin-top:12px;font-size:var(--text-sm);color:var(--text3);line-height:1.6;border-top:var(--stroke-hair) dashed var(--border);padding-top:10px;">
-                <summary style="cursor:pointer;font-weight:700;color:var(--text2);">Optional: send "Email artist for payment" from the app, not your Gmail</summary>
-                <div style="margin-top:8px;">
-                  By default this email sends from the Google account that owns the script (your Gmail). To make it come from a neutral address instead, sign up for a transactional email provider — <b>Resend, Brevo, SendGrid, Mailgun,</b> or <b>Postmark</b> — and verify a sender address. Then in the Apps Script editor open <b>Project Settings → Script properties</b> and add:
-                  <ul style="margin:8px 0 0 18px;padding:0;">
-                    <li><code>MAIL_PROVIDER</code> — one of <code>resend</code>, <code>brevo</code>, <code>sendgrid</code>, <code>mailgun</code>, <code>postmark</code></li>
-                    <li><code>MAIL_API_KEY</code> — your provider's API key (stays on Google's servers, never in this app)</li>
-                    <li><code>MAIL_FROM</code> — the verified sender, e.g. <code>noreply@yourdomain</code></li>
-                    <li><code>MAIL_FROM_NAME</code> — display name (optional, e.g. <code>Lyricalmyrical Inventory</code>)</li>
-                    <li><code>MAIL_REPLY_TO</code> — where replies should go (optional; leave blank to keep your address hidden)</li>
-                  </ul>
-                  <div style="margin-top:6px;">Mailgun also needs <code>MAIL_DOMAIN</code> (and <code>MAIL_REGION=eu</code> for the EU region). Redeploy after saving. If these aren't set, the email still sends from your Gmail as before.</div>
-                </div>
-              </details>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <button class="btn sm gold" id="sim-push-all-btn" onclick="pushAllToSheets()">Sync all data</button>
+            <button class="btn sm" id="sim-backfill-btn" onclick="backfillAndResync()">Repair legacy rows</button>
+            <button class="btn sm danger-btn" onclick="clearSimulatedSheet()" title="Wipe simulated spreadsheet data" style="background:var(--red); border-color:var(--red); color:var(--on-status);">Clear Sheet</button>
+          </div>
+        </div>
+
+        <!-- Simulated Google Sheet Container -->
+        <div class="mock-sheets-viewport">
+          <!-- Sheet Toolbar / Info Bar -->
+          <div style="background:#1d1d26; border-bottom:var(--stroke-hair) solid rgba(255,255,255,0.08); padding:6px 12px; display:flex; align-items:center; justify-content:space-between; font-size:var(--text-xs); color:rgba(255,255,255,0.6);">
+            <div style="display:flex; align-items:center; gap:10px;">
+              <span style="font-weight:600; color:#34d399;">● Connected (Simulated)</span>
+              <span style="opacity:0.5;">|</span>
+              <span>File: <strong style="color:rgba(255,255,255,0.95);">Lyricalmyrical Inventory (Simulated)</strong></span>
             </div>
+            <div style="font-style:italic;" id="sim-sheet-row-count">0 rows synced</div>
+          </div>
+
+          <!-- The actual grid -->
+          <div class="mock-sheets-grid" id="sim-sheet-grid-scroll">
+            <table>
+              <thead>
+                <tr id="sim-sheet-headers">
+                  <!-- Headers will be injected dynamically -->
+                </tr>
+              </thead>
+              <tbody id="sim-sheet-rows">
+                <!-- Rows will be injected dynamically -->
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Sheet Tabs Selector at the Bottom -->
+          <div style="background:#1d1d26; border-top:var(--stroke-hair) solid rgba(255,255,255,0.08); padding:4px; display:flex; align-items:center; gap:2px; font-size:var(--text-xs);" id="sim-sheet-tabs">
+            <!-- Tabs will be injected dynamically -->
+          </div>
+        </div>
+      </div>
+
+      <!-- LEGACY APPS SCRIPT CONNECTED CARD (hidden when Cloud Sheet is active) -->
+      <div id="sheets-connected-card" style="display:none;">
+        <div class="sheets-setup connected" style="margin-bottom:0;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+            <div>
+              <div style="font-weight:700;font-size:14px;color:var(--green);margin-bottom:4px;">✓ Legacy Google Sheet script connected</div>
+              <div style="font-size:var(--text-sm);color:var(--text3);word-break:break-all;" id="sheets-url-display"></div>
+              <div id="sheets-version-warning" style="display:none;font-size:var(--text-sm);color:var(--amber);margin-top:6px;font-weight:600;line-height:1.4;">
+                ⚠ Outdated script version detected (running <span id="sheets-deployed-version"></span>, expected <span id="sheets-expected-version">—</span>). Please copy the latest code below and deploy a new version.
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <a id="open-sheet-link" href="#" target="_blank" class="btn gold" style="text-decoration:none;display:none;">↗ Open sheet</a>
+              <button class="btn sm" onclick="testSheets()">Test connection</button>
+              <button class="btn sm" id="test-notify-btn" onclick="sendTestNotification()" title="Send yourself a test approval-notification email to confirm alerts work end-to-end"><span class="lead-emoji" aria-hidden="true">✉ </span>Send test notification</button>
+              <button class="btn sm" id="verify-url-btn" onclick="verifyUrl()" style="font-size:var(--text-2xs);">↗ Verify URL</button>
+              <button class="btn sm danger-btn" onclick="disconnectSheets()">Disconnect</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SHARED FULL SYNC & PROGRESS (works on both Cloud Sheet and Legacy Script) -->
+      <div class="sheets-sync-card" id="sheets-sync-card" style="display:none;">
+        <div class="sheets-sync-head">
+          <div>
+            <div class="sheets-sync-title">Sync all existing records</div>
+            <div class="sheets-sync-sub">Send every book's sales, consignment, expenses and artist payments, and clear out rows for anything no longer in the app.</div>
+          </div>
+          <button class="btn ink sm" id="push-all-btn" onclick="pushAllToSheets()">Sync all data</button>
+        </div>
+        <div class="sync-progress-bar" id="sync-progress-bar"><div class="sync-progress-fill" id="sync-progress-fill"></div></div>
+        <div class="sync-stats" id="sync-stats">Ready to sync</div>
+        <p class="sheets-last-sync" id="sheets-last-sync" role="status" aria-live="polite"></p>
+      </div>
+
+      <!-- ADVANCED: Repair legacy rows tucked away -->
+      <details class="sheets-details" id="sheets-adv-details" style="display:none;">
+        <summary class="sheets-details-summary">
+          <span>Advanced maintenance</span>
+          <span class="sheets-details-chev" aria-hidden="true">›</span>
+        </summary>
+        <div class="sheets-details-body">
+          <div class="sheets-details-row">
+            <p>Stamp stable IDs on older records missing one, then rebuild the sheet cleanly so duplicates drop off and voided rows clear out. Your app data is untouched.</p>
+            <button class="btn sm" id="backfill-btn" onclick="backfillAndResync()" title="Stamp stable IDs on legacy records and re-sync so future edits/voids match cleanly">Repair legacy rows</button>
           </div>
         </div>
       </details>
-    </div>
 
-    <!-- MOCK SPREADSHEET SIMULATOR (TEST PROFILE) -->
-    <div class="sheets-setup" id="sheets-simulated-card" style="display:none; background:var(--ink2); border:var(--stroke-hair) solid var(--border); padding:1.5rem; border-radius:var(--r3); margin-bottom:1.5rem;">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.25rem; flex-wrap:wrap; gap:10px;">
-        <div>
-          <div style="display:flex; align-items:center; gap:8px;">
-            <div style="font-family:var(--font-ui); font-size:var(--text-lg); font-weight:700; color:var(--gold3);">📊 Google Sheets Sandbox Simulator</div>
-            <span style="background:linear-gradient(135deg, #a78bfa, #8b5cf6); color:white; font-size:var(--text-3xs); font-weight:700; padding:2px 8px; border-radius:var(--r); text-transform:uppercase; letter-spacing:0.05em; display:inline-block;">Test Mode Active</span>
-          </div>
-          <div style="font-size:var(--text-sm); color:rgba(255,255,255,0.7); margin-top:4px; line-height:1.5;">
-            Simulating synchronization in real-time. Transactions logged in the Test Profile are captured here in-memory.
+      <!-- LEGACY APPS SCRIPT SETUP & CODE (collapsed when Cloud or already connected) -->
+      <details class="sheets-details" id="sheets-legacy-details">
+        <summary class="sheets-details-summary">
+          <span>Legacy Apps Script setup &amp; code</span>
+          <span class="sheets-details-chev" aria-hidden="true">›</span>
+        </summary>
+        <div class="sheets-details-body">
+          <div class="sheets-setup" id="sheets-setup-card">
+            <div style="margin-bottom:1.25rem;">
+              <div style="font-family:var(--font-ui);font-size:var(--text-lg);margin-bottom:6px;">Connect legacy Google Sheet script</div>
+              <div style="font-size:var(--text-sm);color:var(--text2);line-height:1.6;">Only needed if a feature is rolled back to the legacy script in <strong>Cloud services</strong>. Paste your Web App URL once and orders sync through that script.</div>
+            </div>
+
+            <!-- Connection Inputs at the Top -->
+            <div class="sheets-setup-box">
+              <div class="form-group" style="margin:0;">
+                <label for="sheets-url-input">Web App URL *</label>
+                <input type="url" id="sheets-url-input" placeholder="https://script.google.com/macros/s/…/exec">
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label for="sheets-spreadsheet-input">Google Sheet URL (for the Open link)</label>
+                <input type="url" id="sheets-spreadsheet-input" placeholder="https://docs.google.com/spreadsheets/d/…">
+              </div>
+              <div>
+                <button class="btn gold" onclick="connectSheets()" style="width:100%;">Connect legacy script</button>
+              </div>
+            </div>
+
+            <!-- Collapsible Setup Instructions -->
+            <details class="sheets-instructions-details" style="border:var(--stroke-hair) solid var(--border); border-radius:var(--r2); padding:14px; background:var(--surface-inset);">
+              <summary style="cursor:pointer; font-weight:700; font-size:var(--text-base); color:var(--text2); display:flex; align-items:center; justify-content:space-between; list-style:none;">
+                <span style="display:flex; align-items:center; gap:8px;">📋 <span>Setup Instructions &amp; Google Apps Script Code</span></span>
+                <span style="font-size:var(--text-2xs); color:var(--text3); font-weight:400;">Click to toggle</span>
+              </summary>
+              <div style="margin-top:14px; display:flex; flex-direction:column; gap:18px; border-top:var(--stroke-hair) dashed var(--border); padding-top:14px;">
+                <div style="display:flex;gap:14px;align-items:flex-start;">
+                  <div style="width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--gold3);font-family:var(--font-mono);font-size:var(--text-sm);display:flex;align-items:center;justify-content:center;flex-shrink:0;">1</div>
+                  <div>
+                    <div style="font-weight:700;font-size:var(--text-base);margin-bottom:4px;">Create a Google Sheet → Extensions → Apps Script</div>
+                    <div style="font-size:var(--text-sm);color:var(--text3);">Go to <a href="https://sheets.new" target="_blank" style="color:var(--gold-text);">sheets.new</a>, then Extensions → Apps Script.</div>
+                  </div>
+                </div>
+                <div style="display:flex;gap:14px;align-items:flex-start;">
+                  <div style="width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--gold3);font-family:var(--font-mono);font-size:var(--text-sm);display:flex;align-items:center;justify-content:center;flex-shrink:0;">2</div>
+                  <div style="flex:1;">
+                    <div style="font-weight:700;font-size:var(--text-base);margin-bottom:8px;">Paste this code exactly → Deploy → <span style="color:var(--gold-text);">New deployment</span> → Web App → Execute as: Me → Who has access: Anyone</div>
+                    <div style="font-size:11.5px;color:var(--on-status);background:var(--red);padding:6px 10px;border-radius:var(--r);margin-bottom:8px;font-weight:600;line-height:1.4;">⚠ Every code change needs a NEW deployment — not "Manage deployments". Copy the new URL each time.</div>
+                    <div class="gas-code-container">
+                      <div class="gas-code-header">
+                        <div class="gas-code-header-left">
+                          <span class="gas-code-lang">Google Apps Script</span>
+                          <span class="gas-version-tag" id="gas-script-ver-tag">—</span>
+                        </div>
+                        <button id="copy-gas-code-btn" class="btn sm copy-gas-btn" onclick="copyGasCode()">
+                          <span class="copy-gas-btn-icon" aria-hidden="true">📋</span>
+                          <span class="copy-gas-btn-label">Copy Code</span>
+                        </button>
+                      </div>
+                      <pre id="gas-code" class="gas-code-pre">Loading the latest backend code…</pre>
+                    </div>
+                    <div style="font-size:var(--text-sm);color:var(--text3);margin-top:10px;line-height:1.6;">This <span id="gas-script-ver">—</span> script syncs inventory events, scans Big Cartel order emails, and captures customer-paid shipping as separate Sheets rows for later shipping/postage analysis.</div>
+                    <details style="margin-top:12px;font-size:var(--text-sm);color:var(--text3);line-height:1.6;border-top:var(--stroke-hair) dashed var(--border);padding-top:10px;">
+                      <summary style="cursor:pointer;font-weight:700;color:var(--text2);">Optional: send "Email artist for payment" from the app, not your Gmail</summary>
+                      <div style="margin-top:8px;">
+                        By default this email sends from the Google account that owns the script (your Gmail). To make it come from a neutral address instead, sign up for a transactional email provider — <b>Resend, Brevo, SendGrid, Mailgun,</b> or <b>Postmark</b> — and verify a sender address. Then in the Apps Script editor open <b>Project Settings → Script properties</b> and add:
+                        <ul style="margin:8px 0 0 18px;padding:0;">
+                          <li><code>MAIL_PROVIDER</code> — one of <code>resend</code>, <code>brevo</code>, <code>sendgrid</code>, <code>mailgun</code>, <code>postmark</code></li>
+                          <li><code>MAIL_API_KEY</code> — your provider's API key (stays on Google's servers, never in this app)</li>
+                          <li><code>MAIL_FROM</code> — the verified sender, e.g. <code>noreply@yourdomain</code></li>
+                          <li><code>MAIL_FROM_NAME</code> — display name (optional, e.g. <code>Lyricalmyrical Inventory</code>)</li>
+                          <li><code>MAIL_REPLY_TO</code> — where replies should go (optional; leave blank to keep your address hidden)</li>
+                        </ul>
+                        <div style="margin-top:6px;">Mailgun also needs <code>MAIL_DOMAIN</code> (and <code>MAIL_REGION=eu</code> for the EU region). Redeploy after saving. If these aren't set, the email still sends from your Gmail as before.</div>
+                      </div>
+                    </details>
+                  </div>
+                </div>
+              </div>
+            </details>
           </div>
         </div>
-        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-          <button class="btn sm gold" id="sim-push-all-btn" onclick="pushAllToSheets()">Sync all data</button>
-          <button class="btn sm" id="sim-backfill-btn" onclick="backfillAndResync()">Repair legacy rows</button>
-          <button class="btn sm danger-btn" onclick="clearSimulatedSheet()" title="Wipe simulated spreadsheet data" style="background:var(--red); border-color:var(--red); color:var(--on-status);">Clear Sheet</button>
-        </div>
-      </div>
+      </details>
 
-      <!-- Simulated Google Sheet Container -->
-      <div class="mock-sheets-viewport">
-        <!-- Sheet Toolbar / Info Bar -->
-        <div style="background:#1d1d26; border-bottom:var(--stroke-hair) solid rgba(255,255,255,0.08); padding:6px 12px; display:flex; align-items:center; justify-content:space-between; font-size:var(--text-xs); color:rgba(255,255,255,0.6);">
-          <div style="display:flex; align-items:center; gap:10px;">
-            <span style="font-weight:600; color:#34d399;">● Connected (Simulated)</span>
-            <span style="opacity:0.5;">|</span>
-            <span>File: <strong style="color:rgba(255,255,255,0.95);">Lyricalmyrical Inventory (Simulated)</strong></span>
-          </div>
-          <div style="font-style:italic;" id="sim-sheet-row-count">0 rows synced</div>
-        </div>
-
-        <!-- The actual grid -->
-        <div class="mock-sheets-grid" id="sim-sheet-grid-scroll">
-          <table>
-            <thead>
-              <tr id="sim-sheet-headers">
-                <!-- Headers will be injected dynamically -->
-              </tr>
-            </thead>
-            <tbody id="sim-sheet-rows">
-              <!-- Rows will be injected dynamically -->
-            </tbody>
+      <div>
+        <div class="sect">Sync log</div>
+        <div class="tbl-wrap">
+          <table class="sheets-log-tbl">
+            <thead><tr><th>Time</th><th>Book</th><th>Type</th><th>Summary</th><th>Status</th></tr></thead>
+            <tbody id="sheets-log-body"><tr><td colspan="5" style="text-align:center;padding:1.5rem;color:var(--text3);font-size:var(--text-sm);">No sync events yet.</td></tr></tbody>
           </table>
         </div>
-
-        <!-- Sheet Tabs Selector at the Bottom -->
-        <div style="background:#1d1d26; border-top:var(--stroke-hair) solid rgba(255,255,255,0.08); padding:4px; display:flex; align-items:center; gap:2px; font-size:var(--text-xs);" id="sim-sheet-tabs">
-          <!-- Tabs will be injected dynamically -->
-        </div>
       </div>
-    </div>
-
-    <div id="sheets-connected-card" style="display:none;">
-      <div class="sheets-setup connected" style="margin-bottom:1.5rem;">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-          <div>
-            <div style="font-weight:700;font-size:14px;color:var(--green);margin-bottom:4px;">✓ Google Sheets connected — all books sync here</div>
-            <div style="font-size:var(--text-sm);color:var(--text3);word-break:break-all;" id="sheets-url-display"></div>
-            <div id="sheets-version-warning" style="display:none;font-size:var(--text-sm);color:var(--amber);margin-top:6px;font-weight:600;line-height:1.4;">
-              ⚠ Outdated script version detected (running <span id="sheets-deployed-version"></span>, expected <span id="sheets-expected-version">v29</span>). Please copy the latest code below and deploy a new version.
-            </div>
-          </div>
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-            <a id="open-sheet-link" href="#" target="_blank" class="btn gold" style="text-decoration:none;display:none;">↗ Open sheet</a>
-            <button class="btn sm" onclick="testSheets()">Test connection</button>
-            <button class="btn sm" id="test-notify-btn" onclick="sendTestNotification()" title="Send yourself a test approval-notification email to confirm alerts work end-to-end"><span class="lead-emoji" aria-hidden="true">✉ </span>Send test notification</button>
-            <button class="btn sm" id="verify-url-btn" onclick="verifyUrl()" style="font-size:var(--text-2xs);">↗ Verify URL</button>
-            <button class="btn sm danger-btn" onclick="disconnectSheets()">Disconnect</button>
-          </div>
-        </div>
-        
-        <!-- FULL SYNC SECTION -->
-        <div style="margin-top:1.5rem;padding-top:1.5rem;border-top:var(--stroke-hair) solid rgba(42,99,72,.1);">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-            <div>
-              <div style="font-weight:700;font-size:var(--text-base);color:var(--text2);">Sync all existing records</div>
-              <div style="font-size:var(--text-xs);color:var(--text3);margin-top:2px;">Send every book's sales, consignment, expenses and artist payments, and clear out rows for anything no longer in the app.</div>
-            </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button class="btn ink sm" id="push-all-btn" onclick="pushAllToSheets()">Sync all data</button>
-              <button class="btn sm" id="backfill-btn" onclick="backfillAndResync()" title="Stamp stable IDs on legacy records and re-sync so future edits/voids match cleanly">Repair legacy rows</button>
-            </div>
-          </div>
-          <div class="sync-progress-bar" id="sync-progress-bar"><div class="sync-progress-fill" id="sync-progress-fill"></div></div>
-          <div class="sync-stats" id="sync-stats">Ready to sync</div>
-          <p class="sheets-last-sync" id="sheets-last-sync" role="status" aria-live="polite"></p>
-        </div>
-      </div>
-    </div>
-    <div class="sect">Sync log</div>
-    <div class="tbl-wrap">
-      <table class="sheets-log-tbl">
-        <thead><tr><th>Time</th><th>Book</th><th>Type</th><th>Summary</th><th>Status</th></tr></thead>
-        <tbody id="sheets-log-body"><tr><td colspan="5" style="text-align:center;padding:1.5rem;color:var(--text3);font-size:var(--text-sm);">No sync events yet.</td></tr></tbody>
-      </table>
     </div>
   </div>
 </div>

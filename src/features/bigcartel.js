@@ -422,7 +422,9 @@ async function fetchBigCartel(endpoint, accountId = '') {
   }
 
   if (data.code === undefined) {
-    throw new Error("Your Apps Script webhook is out of date. Please go to the 'Connect your Google Sheet' tab, copy the latest script (v20+), and redeploy your webhook in Google Sheets.");
+    throw new Error(isCloudRoute('shipping')
+      ? 'Could not reach the Firebase Cloud shipping proxy. Check Settings › Cloud services.'
+      : "Your legacy Google Sheet script is out of date. Open Settings › Google Sheet › Legacy Apps Script setup & code, copy the latest script, and deploy a new version.");
   }
 
   if (data.code !== 200) {

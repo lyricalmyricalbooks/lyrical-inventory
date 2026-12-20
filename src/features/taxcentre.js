@@ -19,6 +19,7 @@
 // What moves is the screen: rendering, filtering, paging, the trips panel and
 // the exports. That is the part nothing else in the app reaches into.
 import { storageGet } from '../lib/safe-storage.js';
+import { isCloudRoute } from '../lib/cloud-api.js';
 import { matchBankLines } from '../lib/bank-match.js';
 import { answerOf, cleanBankData, mergeBankData } from '../lib/bank-sort.js';
 import { loadBankCloud, onBankDataWritten, persistBankData } from '../lib/bank-store.js';
@@ -5712,11 +5713,17 @@ async function testCanadaPostConnectionHandler() {
         // Google Apps Script deployment older than v31, which guessed the
         // authentication method from the shape of the key and gave up before
         // it ever reached Canada Post.
-        extraHint = `
+        extraHint = isCloudRoute('shipping')
+          ? `
           <div style="margin-top:6px;padding:8px 10px;background:rgba(245,158,11,0.08);border-left:var(--stroke) solid var(--amber);border-radius:var(--r);font-size:var(--text-xs);color:var(--text2);line-height:1.45;">
-            <strong>Your Google Sheet script is out of date.</strong><br>
-            This error comes from the connection script itself, not from Canada Post — an older version misread your API key and stopped before contacting them.
-            Open <strong>Settings ➔ Connect your Google Sheet</strong>, copy the latest script and redeploy it, then test again — the card there shows which version you are running.
+            <strong>Check your Canada Post API credentials.</strong><br>
+            Make sure the OAuth Client ID and Secret match the selected environment (Sandbox vs Live) and that Rating and Shipping scopes are enabled.
+          </div>
+        `
+          : `
+          <div style="margin-top:6px;padding:8px 10px;background:rgba(245,158,11,0.08);border-left:var(--stroke) solid var(--amber);border-radius:var(--r);font-size:var(--text-xs);color:var(--text2);line-height:1.45;">
+            <strong>Your legacy Google Sheet script is out of date.</strong><br>
+            This error comes from the older script itself, not from Canada Post. Open <strong>Settings ➔ Google Sheet ➔ Legacy Apps Script setup &amp; code</strong>, copy the latest script and redeploy it, then test again.
           </div>
         `;
       } else if (isAuthFail) {
@@ -5736,10 +5743,17 @@ async function testCanadaPostConnectionHandler() {
           </div>
         `;
       } else if (isCors) {
-        extraHint = `
+        extraHint = isCloudRoute('shipping')
+          ? `
           <div style="margin-top:6px;padding:8px 10px;background:rgba(245,158,11,0.08);border-left:var(--stroke) solid var(--amber);border-radius:var(--r);font-size:var(--text-xs);color:var(--text2);line-height:1.45;">
-            <strong>Google Sheet Webhook Required:</strong><br>
-            Canada Post API blocks direct browser calls due to browser CORS policies. Please go to <strong>Settings ➔ Connect your Google Sheet</strong> and paste your Apps Script URL so requests can be proxied.
+            <strong>Cloud shipping proxy unavailable:</strong><br>
+            Canada Post blocks direct browser calls. Check that Firebase Cloud shipping is ready under <strong>Settings ➔ Cloud services</strong> and try again.
+          </div>
+        `
+          : `
+          <div style="margin-top:6px;padding:8px 10px;background:rgba(245,158,11,0.08);border-left:var(--stroke) solid var(--amber);border-radius:var(--r);font-size:var(--text-xs);color:var(--text2);line-height:1.45;">
+            <strong>Backend proxy required:</strong><br>
+            Canada Post blocks direct browser calls. Enable Firebase Cloud shipping in <strong>Settings ➔ Cloud services</strong> (or connect your legacy script under <strong>Settings ➔ Google Sheet</strong>).
           </div>
         `;
       }

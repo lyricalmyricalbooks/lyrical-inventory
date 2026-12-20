@@ -52,7 +52,7 @@ import { callCloud, hasBackend, isCloudRoute, makeIdempotencyKey, queueSheetsOut
 // for the answer, and reports the sheet's own words when it refuses.
 async function testSheets() {
   if (isCloudRoute('sheets')) {
-    const btn = document.querySelector('[onclick="testSheets()"]');
+    const btn = $('cloud-test-sheets-btn') || document.querySelector('[onclick="testSheets()"]');
     const prev = btn ? btn.textContent : '';
     if (btn) { btn.textContent = 'Testing…'; btn.disabled = true; }
     try {
@@ -353,7 +353,9 @@ async function notifyPublisherSubmission(kind, data, summary) {
 // be confirmed end-to-end without staging a real submission.
 async function sendTestNotification() {
   if (isCloudRoute('mail')) {
-    const btn = $('test-notify-btn');
+    const btn = (isCloudRoute('sheets') ? $('cloud-test-notify-btn') : $('test-notify-btn'))
+      || $('cloud-test-notify-btn')
+      || $('test-notify-btn');
     const prev = btn ? btn.textContent : '';
     if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
     try {

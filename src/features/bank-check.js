@@ -1036,16 +1036,16 @@ function emptyPile(title, text) {
 }
 
 function renderPlaid(banks) {
-  if (!deps.service?.()) return '<p class="finder-note">Connect your Google Sheet script first (Tax Centre › Gmail Finder shows how).</p>';
-  if (plaid === null) return '<p class="finder-note">Checking your Sheet script…</p>';
+  if (!deps.service?.()) return '<p class="finder-note">Connect Firebase Cloud in Settings › Cloud services (or your legacy Google Sheet script) first.</p>';
+  if (plaid === null) return '<p class="finder-note">Checking bank connection service…</p>';
   if (!plaid.configured) {
     return `<p class="finder-note">Links your bank through Plaid so new charges come in by themselves. Plaid’s Trial plan is free for up to 10 bank connections.</p>
       <details class="bank-setup"><summary>How to set it up</summary><ol>
         <li>Sign up at plaid.com and choose the free Trial plan.</li>
         <li>In Plaid’s dashboard, request Production access for Transactions, then copy your client ID and Production secret.</li>
-        <li>In your Google Sheet script, open Project settings › Script properties and add PLAID_CLIENT_ID and PLAID_SECRET with those values.</li>
+        <li>Save <code>PLAID_CLIENT_ID</code> and <code>PLAID_SECRET</code> in Google Cloud Secret Manager (or in your legacy script properties if rolled back).</li>
         <li>Come back here and press Connect a bank or card.</li></ol>
-        <p class="finder-note">The keys stay in your script, never in the app. Your Sheet script must be the newest version.</p></details>`;
+        <p class="finder-note">The keys stay on the backend, never in the browser.</p></details>`;
   }
   const needs = new Map(banksNeedingYou(banks).map(need => [need.itemId, need]));
   return `${banks.length ? `<ul class="bank-banks">${banks.map(item => bankRow(item, needs.get(item.itemId))).join('')}</ul>` : '<p class="finder-note">No bank or card connected yet.</p>'}
@@ -2816,7 +2816,7 @@ async function onClick(event) {
     const item = (plaid?.items || []).find(x => x.itemId === ds.bankAccounts);
     const name = item?.institution || 'Your bank';
     if (!plaid?.accountSelection) {
-      message = 'Update your Google Sheet script to the newest version first (Tax Centre › Connect your Google Sheet) so you can add a credit card to an existing bank.';
+      message = 'Update your backend service (or legacy Google Sheet script) first so you can add a credit card to an existing bank.';
       render();
       return;
     }

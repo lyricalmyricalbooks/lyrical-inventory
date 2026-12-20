@@ -1,0 +1,354 @@
+/* Settings › Cloud services (src/features/cloud-services.js).
+   Folio: calm white cards, hairline borders, one summary strip, progressive disclosure.
+   Tokens only, so night mode follows. */
+
+.cs-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* Status summary strip (4 tiles on desktop, 2x2 on narrow, 1 col on tiny phones) */
+.cs-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.cs-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  background: var(--surface-card);
+  border: var(--stroke-hair) solid var(--border-subtle);
+  border-radius: var(--r3);
+  min-width: 0;
+}
+.cs-tile.is-ok {
+  box-shadow: inset 0 -3px 0 var(--status-positive);
+}
+.cs-tile.is-warn {
+  box-shadow: inset 0 -3px 0 var(--status-active);
+}
+.cs-tile-label {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--content-muted);
+}
+.cs-tile-value {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  color: var(--content-primary);
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.cs-tile-sub {
+  font-size: var(--text-xs);
+  color: var(--content-muted);
+  line-height: 1.4;
+  margin-top: auto;
+  overflow-wrap: anywhere;
+}
+
+/* Cards & section headers */
+.cs-card {
+  margin: 0;
+  padding: var(--space-5);
+  border: var(--stroke-hair) solid var(--border-subtle);
+  border-radius: var(--r3);
+  background: var(--surface-card);
+}
+.cs-card h3 {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 700;
+  color: var(--content-primary);
+}
+.cs-card-lead {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-sm);
+  color: var(--content-muted);
+  line-height: 1.5;
+}
+.cs-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+.cs-head-copy {
+  min-width: 0;
+  flex: 1 1 240px;
+}
+.cs-head-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  flex: none;
+}
+
+/* Test mode / info banner (matches .cc-notice) */
+.cs-notice {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  padding: var(--space-4) var(--space-5);
+  background: var(--surface-card);
+  border: var(--stroke-hair) solid var(--border-subtle);
+  border-radius: var(--r3);
+  box-shadow: inset 3px 0 0 var(--status-active);
+}
+.cs-notice-icon {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r3);
+  display: grid;
+  place-items: center;
+  background: var(--amber-bg);
+  color: var(--amber);
+  font-size: var(--text-base);
+  font-weight: 700;
+}
+.cs-notice h3 {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-base);
+  font-weight: 700;
+  color: var(--content-primary);
+}
+.cs-notice p {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--content-muted);
+  line-height: 1.5;
+}
+
+/* Form layout inside cards */
+.cs-form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+.cs-form-stack .form-group,
+.cs-grid .form-group {
+  margin: 0;
+}
+.cs-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+.cs-input-row {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+.cs-input-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+.cs-actions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: var(--space-3);
+}
+.cs-actions-split {
+  justify-content: space-between;
+}
+.cs-error {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+  color: var(--red);
+  line-height: 1.45;
+}
+.cs-note {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-xs);
+  color: var(--content-muted);
+  line-height: 1.5;
+}
+.cs-note-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: var(--stroke-hair) solid var(--border-subtle);
+}
+.cs-note-row p {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--content-muted);
+  line-height: 1.45;
+  flex: 1 1 240px;
+}
+
+/* Embedded lists inside cards & collapsible drawer */
+.cs-list {
+  margin-top: var(--space-3);
+  border: var(--stroke-hair) solid var(--border-subtle);
+  border-radius: var(--r3);
+  overflow: hidden;
+  background: var(--surface-card);
+}
+.cs-list .settings-home-row {
+  cursor: default;
+}
+.cs-list .settings-home-row:hover {
+  background: transparent;
+}
+.cs-list .btn {
+  flex: none;
+}
+
+/* Conditional fields */
+.cs-field-hidden,
+[data-cs-mail-extra][hidden],
+[data-cs-mailgun-extra][hidden] {
+  display: none !important;
+}
+
+/* Collapsible Advanced / legacy section */
+.cs-details {
+  border: var(--stroke-hair) solid var(--border-subtle);
+  border-radius: var(--r3);
+  background: var(--surface-card);
+  overflow: hidden;
+}
+.cs-details-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  cursor: pointer;
+  list-style: none;
+  color: var(--content-primary);
+}
+.cs-details-summary::-webkit-details-marker {
+  display: none;
+}
+.cs-details-summary:hover {
+  background: var(--surface-inset);
+}
+.cs-details-summary:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: -2px;
+}
+.cs-details-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.cs-details-title strong {
+  font-size: var(--text-base);
+  font-weight: 700;
+}
+.cs-details-title span {
+  font-size: var(--text-sm);
+  color: var(--content-muted);
+  font-weight: 400;
+}
+.cs-details-chev {
+  flex: none;
+  display: inline-block;
+  line-height: 1;
+  color: var(--content-muted);
+  font-size: var(--text-lg);
+  transition: transform var(--dur-fast) var(--ease-standard);
+}
+.cs-details[open] .cs-details-chev {
+  transform: rotate(90deg);
+}
+.cs-details-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: 0 var(--space-5) var(--space-5);
+  border-top: var(--stroke-hair) solid var(--border-subtle);
+}
+.cs-subsection {
+  padding-top: var(--space-4);
+}
+.cs-subsection + .cs-subsection {
+  border-top: var(--stroke-hair) solid var(--border-subtle);
+}
+.cs-subsection h4 {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 700;
+  color: var(--content-primary);
+}
+.cs-subsection .cs-card-lead {
+  margin-top: var(--space-1);
+}
+.cs-details-body textarea {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  field-sizing: content;
+  min-height: 5lh;
+  max-height: 14lh;
+}
+
+@media (max-width: 900px) {
+  .cs-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .cs-grid {
+    grid-template-columns: 1fr;
+  }
+  .cs-tile {
+    padding: var(--space-3);
+  }
+  .cs-tile-value {
+    font-size: var(--text-base);
+  }
+  .cs-card,
+  .cs-notice {
+    padding: var(--space-4);
+  }
+  .cs-details-summary {
+    padding: var(--space-4);
+  }
+  .cs-details-body {
+    padding: 0 var(--space-4) var(--space-4);
+  }
+  .cs-input-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .cs-input-row .btn {
+    min-height: var(--target-min);
+  }
+  .cs-head-actions,
+  .cs-actions {
+    width: 100%;
+  }
+  .cs-head-actions .btn,
+  .cs-actions .btn {
+    flex: 1 1 auto;
+    min-height: var(--target-min);
+  }
+  .cs-list .settings-home-row {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .cs-list .settings-home-row .btn {
+    width: 100%;
+    min-height: var(--target-min);
+  }
+}

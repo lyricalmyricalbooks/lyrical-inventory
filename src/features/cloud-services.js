@@ -1,11 +1,12 @@
 // Lazy-loaded Folio screen: Settings › Cloud services
-// Manages the zero-Apps-Script Firebase Cloud Functions v2 backend:
-//   - Instant per-feature routing switches (Cloud vs legacy Apps Script)
+// Manages the Firebase Cloud Functions v2 backend:
+//   - Top status summary strip (Google account, Cloud Sheet, Email, Backend keys)
 //   - One-click Google Account OAuth for Gmail & Open Call
 //   - Google Sheet ID, service-account sharing email, and outbox controls
-//   - One-time PLAID_ITEMS migration (preserves itemIds so zero lines duplicate)
-//   - Non-secret Cloud Config (AI models, Plaid env, mail provider, promo rules)
+//   - Non-secret Cloud settings (server-side AI models, Plaid env, mail provider)
 //   - Secret Manager readiness checklist (never displays secret values)
+//   - Collapsed Advanced / legacy drawer: per-feature rollback switches & PLAID_ITEMS import
+import '../styles/cloud-services.css';
 import { escapeHtml } from '../lib/html.js';
 import { isTestProfileActive } from '../lib/test-profile.js';
 import {
@@ -20,8 +21,9 @@ function toast(msg, kind) {
   if (typeof window.showToast === 'function') window.showToast(msg, kind);
 }
 
-function pill(ok, yesLabel = 'Ready', noLabel = 'Not set') {
-  return `<span class="tc-service-status ${ok ? 'tc-status-ok' : 'tc-status-warn'}">${escapeHtml(ok ? yesLabel : noLabel)}</span>`;
+function pill(state, label) {
+  const tone = state === 'ok' ? 'is-ready' : state === 'warn' ? 'is-attention' : 'is-idle';
+  return `<span class="tc-service-status ${tone}">${escapeHtml(label)}</span>`;
 }
 
 async function fetchOAuthUrl(op = 'start') {
@@ -41,10 +43,23 @@ async function fetchOAuthUrl(op = 'start') {
   return data;
 }
 
+function syncMailFieldVisibility(host) {
+  const provider = host.querySelector('#cs-mail-provider')?.value || '';
+  const hasThirdParty = Boolean(provider);
+  const isMailgun = provider === 'mailgun';
+  host.querySelectorAll('[data-cs-mail-extra]').forEach((el) => {
+    el.hidden = !hasThirdParty;
+  });
+  host.querySelectorAll('[data-cs-mailgun-extra]').forEach((el) => {
+    el.hidden = !isMailgun;
+  });
+}
+
 async function renderCloudServices() {
   const host = document.getElementById('cs-body');
   if (!host) return;
-  host.innerHTML = '<div class="card"><p class="section-subcopy">Loading cloud status…</p></div>';
+  const wasAdvancedOpen = Boolean(host.querySelector('#cs-advanced-legacy')?.open);
+  host.innerHTML = '<div class="cs-card"><p class="cs-card-lead">Loading cloud status…</p></div>';
 
   const inTestProfile = isTestProfileActive();
   let aiError = '';
@@ -61,21 +76,65 @@ async function renderCloudServices() {
   const cfg = rawCfg && typeof rawCfg === 'object' ? rawCfg : {};
 
   const googleConnected = Boolean(oauthStatus?.connected);
+  const sheetLinked = Boolean(cfg.spreadsheetId || cfg.spreadsheetUrl);
   const activeSa = sheetStatus?.serviceAccount || '';
   const mailMode = aiStatus?.mailMode || 'gmail';
-  const mailStatusRow = mailMode === 'transactional'
-    ? `<div class="settings-home-row" style="cursor:default"><span class="settings-home-text"><span class="settings-home-title">Transactional mail key</span></span>${pill(Boolean(aiStatus?.mailConfigured))}</div>`
-    : `<div class="settings-home-row" style="cursor:default"><span class="settings-home-text"><span class="settings-home-title">Email delivery (Gmail OAuth)</span><span class="settings-home-sub">No MAIL_API_KEY needed — uses your connected shop Gmail account.</span></span>${inTestProfile ? pill(false, 'Connected', 'Test mode') : pill(googleConnected, 'Connected', 'Connect Google')}</div>`;
+  const mailProvider = cfg.mailProvider || '';
+  const showMailExtra = Boolean(mailProvider);
+  const showMailgunExtra = mailProvider === 'mailgun';
+  const cloudCount = BACKEND_FEATURES.filter((f) => routes[f.key] === 'cloud').length;
+
+  const readySecrets = [
+    Boolean(aiStatus),
+    Boolean(aiStatus?.receiptAi?.geminiApiKey),
+    Boolean(aiStatus?.receiptAi?.openRouterApiKey),
+    Boolean(aiStatus?.plaidConfigured),
+    mailMode === 'transactional' ? Boolean(aiStatus?.mailConfigured) : googleConnected,
+  ];
+  const readyCount = readySecrets.filter(Boolean).length;
+
+  const summaryHtml = `
+    <div class="cs-tiles" aria-label="Cloud status summary">
+      <div class="cs-tile ${inTestProfile ? '' : googleConnected ? 'is-ok' : 'is-warn'}">
+        <span class="cs-tile-label">Google account</span>
+        <span class="cs-tile-value">${inTestProfile ? 'Test mode' : googleConnected ? 'Connected' : 'Needs sign-in'}</span>
+        <span class="cs-tile-sub">${inTestProfile ? 'Paused in sandbox' : escapeHtml(googleConnected ? (oauthStatus?.email || 'Gmail & Open Call active') : 'Connect for Gmail & Open Call')}</span>
+      </div>
+      <div class="cs-tile ${inTestProfile ? '' : sheetLinked ? 'is-ok' : 'is-warn'}">
+        <span class="cs-tile-label">Cloud Sheet</span>
+        <span class="cs-tile-value">${inTestProfile ? 'Simulated' : sheetLinked ? 'Linked' : 'Not linked'}</span>
+        <span class="cs-tile-sub">${inTestProfile ? 'Using local mock sheet' : sheetStatus ? `${Number(sheetStatus.pending || 0)} pending · ${Number(sheetStatus.failed || 0)} failed` : (sheetLinked ? 'Saved in Cloud config' : 'Paste your Sheet URL below')}</span>
+      </div>
+      <div class="cs-tile ${inTestProfile ? '' : (mailMode === 'transactional' ? Boolean(aiStatus?.mailConfigured) : googleConnected) ? 'is-ok' : 'is-warn'}">
+        <span class="cs-tile-label">Email delivery</span>
+        <span class="cs-tile-value">${inTestProfile ? 'Test mode' : mailMode === 'transactional' ? escapeHtml(mailProvider || 'Transactional') : 'Gmail OAuth'}</span>
+        <span class="cs-tile-sub">${mailMode === 'transactional' ? 'Using Secret Manager mail key' : 'No extra mail key needed'}</span>
+      </div>
+      <div class="cs-tile ${inTestProfile ? '' : (aiStatus && readyCount === readySecrets.length) ? 'is-ok' : 'is-warn'}">
+        <span class="cs-tile-label">Backend keys</span>
+        <span class="cs-tile-value">${inTestProfile ? 'Test mode' : aiStatus ? `${readyCount} of ${readySecrets.length} ready` : 'Check failed'}</span>
+        <span class="cs-tile-sub">${inTestProfile ? 'Live checks skipped' : `${cloudCount} of ${BACKEND_FEATURES.length} features on Cloud`}</span>
+      </div>
+    </div>`;
+
   const testNoticeHtml = inTestProfile
-    ? `<div class="card" style="margin-bottom:14px">
-        <h3>Test Profile active</h3>
-        <p class="section-subcopy" style="margin:4px 0 0">Live Cloud Functions aren’t called in the Test Profile so your real shop stays safe. Switch back to your main shop profile to connect Google, share your Sheet, or check live Cloud status.</p>
+    ? `<div class="cs-notice">
+        <div class="cs-notice-icon" aria-hidden="true">!</div>
+        <div>
+          <h3>Test Profile active</h3>
+          <p>Live Cloud Functions aren’t called in the Test Profile so your real shop stays safe. Switch back to your main shop profile to connect Google, share your Sheet, or check live Cloud status.</p>
+        </div>
       </div>`
     : '';
+
+  const mailStatusRow = mailMode === 'transactional'
+    ? `<div class="settings-home-row"><span class="settings-home-text"><span class="settings-home-title">Transactional mail key</span><span class="settings-home-sub">Stored in Google Cloud Secret Manager.</span></span>${pill(inTestProfile ? 'idle' : aiStatus?.mailConfigured ? 'ok' : 'warn', inTestProfile ? 'Test mode' : aiStatus?.mailConfigured ? 'Ready' : 'Not set')}</div>`
+    : `<div class="settings-home-row"><span class="settings-home-text"><span class="settings-home-title">Email delivery (Gmail OAuth)</span><span class="settings-home-sub">No MAIL_API_KEY needed — uses your connected shop Gmail account.</span></span>${pill(inTestProfile ? 'idle' : googleConnected ? 'ok' : 'warn', inTestProfile ? 'Test mode' : googleConnected ? 'Connected' : 'Connect Google')}</div>`;
+
   const routesHtml = BACKEND_FEATURES.map((f) => {
     const onCloud = routes[f.key] === 'cloud';
     return `
-      <div class="settings-home-row" style="cursor:default">
+      <div class="settings-home-row">
         <span class="settings-home-text">
           <span class="settings-home-title">${escapeHtml(f.label)}</span>
           <span class="settings-home-sub">${escapeHtml(f.hint)}</span>
@@ -87,106 +146,142 @@ async function renderCloudServices() {
   }).join('');
 
   host.innerHTML = `
-    ${testNoticeHtml}
-    <div class="card" style="margin-bottom:14px">
-      <h3>Feature routing &amp; instant rollback</h3>
-      <p class="section-subcopy">Switch each part over to Firebase Cloud Functions once its keys are ready. You can switch any feature back to the legacy script at any time.</p>
-      <div class="settings-home-list" style="margin-top:10px">${routesHtml}</div>
-    </div>
+    <div class="cs-stack">
+      ${testNoticeHtml}
+      ${summaryHtml}
 
-    <div class="card" style="margin-bottom:14px">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
-        <div>
-          <h3 style="margin:0">Google account (Gmail &amp; Open Call)</h3>
-          <p class="section-subcopy" style="margin:4px 0 0">${googleConnected
-            ? `Connected as ${escapeHtml(oauthStatus.email || 'publisher')}`
-            : 'Not connected yet — connect once to replace browser Gmail popups and Apps Script sweeps.'}</p>
-          ${oauthStatus?.lastError ? `<p class="section-subcopy" style="color:var(--danger,#b91c1c);margin:4px 0 0">${escapeHtml(oauthStatus.lastError)}</p>` : ''}
-        </div>
-        <div style="display:flex;gap:8px;align-items:center">
-          ${pill(googleConnected, 'Connected', 'Disconnected')}
-          ${googleConnected
-            ? '<button type="button" class="btn sm" id="cs-google-disconnect">Disconnect</button>'
-            : '<button type="button" class="btn sm gold" id="cs-google-connect">Connect Google</button>'}
+      <div class="cs-card">
+        <div class="cs-head">
+          <div class="cs-head-copy">
+            <h3>Google account (Gmail &amp; Open Call)</h3>
+            <p class="cs-card-lead">${googleConnected
+              ? `Connected as ${escapeHtml(oauthStatus.email || 'publisher')}.`
+              : 'Not connected yet — connect once to run Gmail receipt scans, Open Call replies, and outgoing emails from the cloud.'}</p>
+            ${oauthStatus?.lastError ? `<p class="cs-error">${escapeHtml(oauthStatus.lastError)}</p>` : ''}
+          </div>
+          <div class="cs-head-actions">
+            ${pill(inTestProfile ? 'idle' : googleConnected ? 'ok' : 'warn', inTestProfile ? 'Test mode' : googleConnected ? 'Connected' : 'Disconnected')}
+            ${googleConnected
+              ? '<button type="button" class="btn sm" id="cs-google-disconnect">Disconnect</button>'
+              : '<button type="button" class="btn sm gold" id="cs-google-connect">Connect Google</button>'}
+          </div>
         </div>
       </div>
-    </div>
 
-    <div class="card" style="margin-bottom:14px">
-      <h3>Google Sheet &amp; outbox</h3>
-      <p class="section-subcopy">Share your spreadsheet as <strong>Editor</strong> with the service account below, then paste your Sheet URL. No script needs to be pasted into the Sheet.</p>
-      <div class="form-group" style="margin-top:10px">
-        <label for="cs-sa-email">Active runtime service account email</label>
-        <div style="display:flex;gap:8px">
-          <input id="cs-sa-email" readonly value="${escapeHtml(activeSa)}" placeholder="${escapeHtml(inTestProfile ? 'Switch to your main shop profile to view' : (sheetError ? `Could not load (${sheetError})` : 'Unavailable — deploy sheets function'))}">
-          <button type="button" class="btn sm" id="cs-copy-sa" ${activeSa ? '' : 'disabled'}>Copy</button>
+      <div class="cs-card">
+        <div class="cs-head">
+          <div class="cs-head-copy">
+            <h3>Google Sheet &amp; outbox</h3>
+            <p class="cs-card-lead">Share your spreadsheet as <strong>Editor</strong> with the service account below, then paste your Sheet URL. No script needs to be pasted into the Sheet.</p>
+          </div>
+          <button type="button" class="btn sm" data-action="settings.open" data-part="sync">Open Sync log →</button>
         </div>
-        ${activeSa && !sheetStatus?.dedicatedSaEnabled ? '<p class="section-subcopy" style="margin:4px 0 0">Currently using the default Compute Engine account. Switch to a dedicated least-privilege account later if you want tighter permissions.</p>' : ''}
+        <div class="cs-form-stack">
+          <div class="form-group">
+            <label for="cs-sa-email">Active runtime service account email</label>
+            <div class="cs-input-row">
+              <input id="cs-sa-email" readonly value="${escapeHtml(activeSa)}" placeholder="${escapeHtml(inTestProfile ? 'Switch to your main shop profile to view' : (sheetError ? `Could not load (${sheetError})` : 'Unavailable — deploy sheets function'))}">
+              <button type="button" class="btn sm" id="cs-copy-sa" ${activeSa ? '' : 'disabled'}>Copy</button>
+            </div>
+            ${activeSa && !sheetStatus?.dedicatedSaEnabled ? '<p class="cs-note">Currently using the default Compute Engine account. Switch to a dedicated least-privilege account later if you want tighter permissions.</p>' : ''}
+          </div>
+          <div class="form-group">
+            <label for="cs-sheet-url">Google Sheet URL or ID</label>
+            <input id="cs-sheet-url" placeholder="https://docs.google.com/spreadsheets/d/..." value="${escapeHtml(cfg.spreadsheetUrl || cfg.spreadsheetId || '')}">
+          </div>
+        </div>
+        <div class="cs-actions">
+          <button type="button" class="btn sm gold" id="cs-sheet-save">Save &amp; verify Sheet</button>
+          <button type="button" class="btn sm" id="cs-outbox-drain">Sync pending (${sheetStatus ? Number(sheetStatus.pending || 0) : '—'})</button>
+          <button type="button" class="btn sm" id="cs-outbox-retry">Retry failed (${sheetStatus ? Number(sheetStatus.failed || 0) : '—'})</button>
+        </div>
       </div>
-      <div class="form-group">
-        <label for="cs-sheet-url">Google Sheet URL or ID</label>
-        <input id="cs-sheet-url" placeholder="https://docs.google.com/spreadsheets/d/..." value="${escapeHtml(cfg.spreadsheetUrl || cfg.spreadsheetId || '')}">
-      </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-        <button type="button" class="btn sm gold" id="cs-sheet-save">Save &amp; verify Sheet</button>
-        <button type="button" class="btn sm" id="cs-outbox-drain">Sync pending (${sheetStatus ? Number(sheetStatus.pending || 0) : '—'})</button>
-        <button type="button" class="btn sm" id="cs-outbox-retry">Retry failed (${sheetStatus ? Number(sheetStatus.failed || 0) : '—'})</button>
-      </div>
-    </div>
 
-    <div class="card" style="margin-bottom:14px">
-      <h3>Move existing bank connections (one-time)</h3>
-      <p class="section-subcopy">Paste the <code>PLAID_ITEMS</code> value from Apps Script › Project Settings › Script Properties once. Existing bank IDs stay identical so no transactions are duplicated.</p>
-      <div class="form-group" style="margin-top:10px">
-        <label for="cs-plaid-json">PLAID_ITEMS JSON</label>
-        <textarea id="cs-plaid-json" rows="3" placeholder='[{"itemId":"...","token":"access-...","institution":"..."}]'></textarea>
+      <div class="cs-card">
+        <h3>Cloud settings (non-secret)</h3>
+        <p class="cs-card-lead">Controls automated server-side email scanning, bank checks, and outgoing email. Keys stay in Secret Manager.</p>
+        <div class="cs-grid">
+          <div class="form-group"><label for="cs-gemini-model">Server Gemini model</label><input id="cs-gemini-model" value="${escapeHtml(cfg.geminiModel || 'gemini-3.8-flash')}"></div>
+          <div class="form-group"><label for="cs-or-model">Server OpenRouter backup model</label><input id="cs-or-model" value="${escapeHtml(cfg.openRouterModel || 'openrouter/free')}"></div>
+          <div class="form-group"><label for="cs-plaid-env">Plaid environment</label>
+            <select id="cs-plaid-env">
+              <option value="production" ${cfg.plaidEnv !== 'sandbox' ? 'selected' : ''}>Production</option>
+              <option value="sandbox" ${cfg.plaidEnv === 'sandbox' ? 'selected' : ''}>Sandbox</option>
+            </select>
+          </div>
+          <div class="form-group"><label for="cs-mail-provider">Mail provider</label>
+            <select id="cs-mail-provider">
+              <option value="" ${!mailProvider ? 'selected' : ''}>Gmail API (default)</option>
+              ${['resend', 'brevo', 'sendgrid', 'mailgun', 'postmark'].map((p) => `<option value="${p}" ${mailProvider === p ? 'selected' : ''}>${p}</option>`).join('')}
+            </select>
+            ${mailMode !== 'transactional' ? '<p class="cs-note">Gmail OAuth is active. Pick a third-party provider only if <code>MAIL_API_KEY</code> and <code>USE_TRANSACTIONAL_MAIL=true</code> are configured on the backend.</p>' : ''}
+          </div>
+          <div class="form-group" data-cs-mail-extra ${showMailExtra ? '' : 'hidden'}><label for="cs-mail-from">From email</label><input id="cs-mail-from" value="${escapeHtml(cfg.mailFrom || '')}"></div>
+          <div class="form-group" data-cs-mail-extra ${showMailExtra ? '' : 'hidden'}><label for="cs-mail-name">From name</label><input id="cs-mail-name" value="${escapeHtml(cfg.mailFromName || 'Lyricalmyrical Inventory')}"></div>
+          <div class="form-group" data-cs-mailgun-extra ${showMailgunExtra ? '' : 'hidden'}><label for="cs-mail-domain">Mailgun domain</label><input id="cs-mail-domain" value="${escapeHtml(cfg.mailDomain || '')}"></div>
+          <div class="form-group" data-cs-mailgun-extra ${showMailgunExtra ? '' : 'hidden'}><label for="cs-mail-region">Mailgun region</label>
+            <select id="cs-mail-region">
+              <option value="" ${cfg.mailRegion !== 'eu' ? 'selected' : ''}>US</option>
+              <option value="eu" ${cfg.mailRegion === 'eu' ? 'selected' : ''}>EU</option>
+            </select>
+          </div>
+        </div>
+        <div class="cs-actions">
+          <button type="button" class="btn sm gold" id="cs-save-cfg">Save cloud settings</button>
+        </div>
+        <div class="cs-note-row">
+          <p>Looking for the browser keys used by Intelligence chat and direct receipt scans?</p>
+          <button type="button" class="btn sm" data-action="settings.open" data-part="ai">AI and receipts →</button>
+        </div>
       </div>
-      <button type="button" class="btn sm gold" id="cs-plaid-import">Move bank connections</button>
-    </div>
 
-    <div class="card" style="margin-bottom:14px">
-      <h3>Cloud settings (non-secret)</h3>
-      <div class="g2">
-        <div class="form-group"><label for="cs-gemini-model">Gemini model</label><input id="cs-gemini-model" value="${escapeHtml(cfg.geminiModel || 'gemini-3.8-flash')}"></div>
-        <div class="form-group"><label for="cs-or-model">OpenRouter backup model</label><input id="cs-or-model" value="${escapeHtml(cfg.openRouterModel || 'openrouter/free')}"></div>
-        <div class="form-group"><label for="cs-plaid-env">Plaid environment</label>
-          <select id="cs-plaid-env">
-            <option value="production" ${cfg.plaidEnv !== 'sandbox' ? 'selected' : ''}>Production</option>
-            <option value="sandbox" ${cfg.plaidEnv === 'sandbox' ? 'selected' : ''}>Sandbox</option>
-          </select>
-        </div>
-        <div class="form-group"><label for="cs-mail-provider">Mail provider</label>
-          <select id="cs-mail-provider">
-            <option value="" ${!cfg.mailProvider ? 'selected' : ''}>Gmail API (default)</option>
-            ${['resend', 'brevo', 'sendgrid', 'mailgun', 'postmark'].map((p) => `<option value="${p}" ${cfg.mailProvider === p ? 'selected' : ''}>${p}</option>`).join('')}
-          </select>
-          ${mailMode !== 'transactional' ? '<p class="section-subcopy" style="margin:4px 0 0">Gmail OAuth is active. Third-party providers only take effect if <code>MAIL_API_KEY</code> and <code>USE_TRANSACTIONAL_MAIL=true</code> are configured on the backend.</p>' : ''}
-        </div>
-        <div class="form-group"><label for="cs-mail-from">From email</label><input id="cs-mail-from" value="${escapeHtml(cfg.mailFrom || '')}"></div>
-        <div class="form-group"><label for="cs-mail-name">From name</label><input id="cs-mail-name" value="${escapeHtml(cfg.mailFromName || 'Lyricalmyrical Inventory')}"></div>
-        <div class="form-group"><label for="cs-mail-domain">Mailgun domain (optional)</label><input id="cs-mail-domain" value="${escapeHtml(cfg.mailDomain || '')}"></div>
-        <div class="form-group"><label for="cs-mail-region">Mailgun region</label>
-          <select id="cs-mail-region">
-            <option value="" ${cfg.mailRegion !== 'eu' ? 'selected' : ''}>US</option>
-            <option value="eu" ${cfg.mailRegion === 'eu' ? 'selected' : ''}>EU</option>
-          </select>
+      <div class="cs-card">
+        <h3>Secret Manager checklist</h3>
+        <p class="cs-card-lead">Keys live only in Google Cloud Secret Manager — never in this browser.</p>
+        <div class="cs-list">
+          <div class="settings-home-row"><span class="settings-home-text"><span class="settings-home-title">Functions deployed</span>${aiError ? `<span class="settings-home-sub">${escapeHtml(aiError)}</span>` : ''}</span>${pill(inTestProfile ? 'idle' : aiStatus ? 'ok' : 'warn', inTestProfile ? 'Test mode' : aiStatus ? 'Live' : 'Check failed')}</div>
+          <div class="settings-home-row"><span class="settings-home-text"><span class="settings-home-title">Gemini receipt AI key</span><span class="settings-home-sub">Used for automated email receipt scans.</span></span>${pill(inTestProfile ? 'idle' : aiStatus?.receiptAi?.geminiApiKey ? 'ok' : 'warn', inTestProfile ? 'Test mode' : aiStatus?.receiptAi?.geminiApiKey ? 'Ready' : 'Not set')}</div>
+          <div class="settings-home-row"><span class="settings-home-text"><span class="settings-home-title">OpenRouter backup key</span><span class="settings-home-sub">Fallback if Gemini is unavailable or out of quota.</span></span>${pill(inTestProfile ? 'idle' : aiStatus?.receiptAi?.openRouterApiKey ? 'ok' : 'warn', inTestProfile ? 'Test mode' : aiStatus?.receiptAi?.openRouterApiKey ? 'Ready' : 'Not set')}</div>
+          <div class="settings-home-row"><span class="settings-home-text"><span class="settings-home-title">Plaid credentials</span><span class="settings-home-sub">Used by Bank Check to pull new charges.</span></span>${pill(inTestProfile ? 'idle' : aiStatus?.plaidConfigured ? 'ok' : 'warn', inTestProfile ? 'Test mode' : aiStatus?.plaidConfigured ? 'Ready' : 'Not set')}</div>
+          ${mailStatusRow}
         </div>
       </div>
-      <button type="button" class="btn sm gold" id="cs-save-cfg">Save cloud settings</button>
-    </div>
 
-    <div class="card">
-      <h3>Secret Manager checklist</h3>
-      <p class="section-subcopy">Keys live only in Google Cloud Secret Manager — never in this browser.</p>
-      <div class="settings-home-list" style="margin-top:8px">
-        <div class="settings-home-row" style="cursor:default"><span class="settings-home-text"><span class="settings-home-title">Functions deployed</span>${aiError ? `<span class="settings-home-sub">${escapeHtml(aiError)}</span>` : ''}</span>${inTestProfile ? pill(false, 'Live', 'Test mode') : pill(Boolean(aiStatus), 'Live', 'Check failed')}</div>
-        <div class="settings-home-row" style="cursor:default"><span class="settings-home-text"><span class="settings-home-title">Gemini receipt AI key</span></span>${pill(Boolean(aiStatus?.receiptAi?.geminiApiKey))}</div>
-        <div class="settings-home-row" style="cursor:default"><span class="settings-home-text"><span class="settings-home-title">OpenRouter backup key</span></span>${pill(Boolean(aiStatus?.receiptAi?.openRouterApiKey))}</div>
-        <div class="settings-home-row" style="cursor:default"><span class="settings-home-text"><span class="settings-home-title">Plaid credentials</span></span>${pill(Boolean(aiStatus?.plaidConfigured))}</div>
-        ${mailStatusRow}
-      </div>
+      <details class="cs-details" id="cs-advanced-legacy" ${wasAdvancedOpen ? 'open' : ''}>
+        <summary class="cs-details-summary">
+          <span class="cs-details-title">
+            <strong>Advanced / legacy</strong>
+            <span>Feature routing, instant rollback (${cloudCount} of ${BACKEND_FEATURES.length} on Cloud), and one-time bank import</span>
+          </span>
+          <span class="cs-details-chev" aria-hidden="true">›</span>
+        </summary>
+        <div class="cs-details-body">
+          <div class="cs-subsection">
+            <h4>Feature routing &amp; instant rollback</h4>
+            <p class="cs-card-lead">Switch each part over to Firebase Cloud Functions once its keys are ready. You can roll any feature back to the legacy script at any time.</p>
+            <div class="cs-list">${routesHtml}</div>
+          </div>
+          <div class="cs-subsection">
+            <h4>Move existing bank connections (one-time)</h4>
+            <p class="cs-card-lead">Paste the <code>PLAID_ITEMS</code> value from your legacy script properties once. Existing bank IDs stay identical so no transactions are duplicated.</p>
+            <div class="cs-form-stack">
+              <div class="form-group">
+                <label for="cs-plaid-json">PLAID_ITEMS JSON</label>
+                <textarea id="cs-plaid-json" rows="3" placeholder='[{"itemId":"...","token":"access-...","institution":"..."}]'></textarea>
+              </div>
+            </div>
+            <div class="cs-actions">
+              <button type="button" class="btn sm gold" id="cs-plaid-import">Move bank connections</button>
+            </div>
+          </div>
+        </div>
+      </details>
     </div>
   `;
+
+  host.querySelector('#cs-mail-provider')?.addEventListener('change', () => {
+    syncMailFieldVisibility(host);
+  });
 
   host.querySelectorAll('[data-cs-route]').forEach((btn) => {
     btn.addEventListener('click', async () => {
@@ -195,6 +290,7 @@ async function renderCloudServices() {
       try {
         await window._fbSaveBackendRoutes({ [feature]: next });
         toast(`Switched ${feature} to ${next === 'cloud' ? 'Firebase Cloud' : 'Legacy Script'}`);
+        await window._refreshCloudStatus?.();
         void renderCloudServices();
       } catch (err) {
         toast(`Could not update route: ${err.message}`, 'err');
@@ -221,6 +317,7 @@ async function renderCloudServices() {
     try {
       await fetchOAuthUrl('disconnect');
       toast('Disconnected Google account');
+      await window._refreshCloudStatus?.();
       void renderCloudServices();
     } catch (err) { toast(err.message, 'err'); }
   });
@@ -233,6 +330,7 @@ async function renderCloudServices() {
       await window._fbSaveCloudConfig({ spreadsheetId, spreadsheetUrl: raw.trim() });
       const check = await callCloud('sheets', 'verify', { spreadsheetId });
       toast(`✓ Connected to "${check.sheetName}"`);
+      await window._refreshCloudStatus?.();
       void renderCloudServices();
     } catch (err) { toast(`Sheet check failed: ${err.message}`, 'err'); }
   });
@@ -278,6 +376,7 @@ async function renderCloudServices() {
         mailRegion: host.querySelector('#cs-mail-region')?.value || '',
       });
       toast('Saved cloud settings');
+      void window._refreshCloudStatus?.();
     } catch (err) { toast(err.message, 'err'); }
   });
 }
