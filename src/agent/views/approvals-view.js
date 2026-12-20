@@ -346,10 +346,15 @@ export function renderApprovalsView(vm = {}) {
     </details>
   </section>`;
 
-  return `<div class="ag-line">${topPrimaryHtml}</div>
+  const stockPanelHtml = vm.stockPanelHtml ? String(vm.stockPanelHtml) : '';
+  const monthEndPanelHtml = vm.monthEndPanelHtml ? String(vm.monthEndPanelHtml) : '';
+
+  return `<div class="ag-line">${topPrimaryHtml}${btn('month-end', 'Month-end review')}</div>
     ${prepareHtml}
     ${showInlineEdit ? renderInlineEditForm(vm.inlineEdit, { btn, esc }) : ''}
     ${showExpenseForm ? vm.expenseFormHtml || '' : ''}
+    ${monthEndPanelHtml}
+    ${stockPanelHtml}
     ${recoveryHtml}
     ${readySectionHtml}
     ${alertsHtml}`;

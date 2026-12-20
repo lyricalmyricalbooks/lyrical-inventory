@@ -28,9 +28,10 @@ import {
   normalizeGoal,
   reconcileWorkAgainstLive,
 } from './reconcile.js';
-import { buildStockProjection, isPackingListValid } from './stock-plan.js';
+import { buildStockProjection, isPackingListValid, replayPastFairs } from './stock-plan.js';
 import { extractActiveRecordContext, renderDrawerHtml, starterChipsForContext } from './drawer.js';
 import { renderApprovalsView, renderExpenseForm } from './views/approvals-view.js';
+import { renderStockPlanPanel } from './views/stock-panel.js';
 import { ACTIVITY_FILTERS, renderActivityView } from './views/activity-view.js';
 import { renderSettingsView } from './views/settings-view.js';
 import { stepLedgerHtml } from './ui-primitives.js';
@@ -123,7 +124,9 @@ export async function mount(app) {
     providerOutOfCredits = false,
     schedule,
     error = '',
-    approvalMap;
+    approvalMap,
+    monthEndPanelHtml = '';
+  const stockCaseMap = new Map();
   const isNumericField = (fieldName, value) => {
     if (typeof value === 'number') return Number.isFinite(value);
     if (typeof value === 'string' && value.trim() !== '' && !Number.isFinite(Number(value))) return false;
@@ -274,6 +277,8 @@ export async function mount(app) {
     inlineEdit = null;
     liveSteps = [];
     activityFilter = 'all';
+    monthEndPanelHtml = '';
+    stockCaseMap.clear();
     if (!authorized()) {
       intel?.stopIntelTurn();
       root.replaceChildren();
@@ -361,7 +366,37 @@ export async function mount(app) {
   }
   function review() {
     if (!ready()) return '<p>Waiting for current records.</p>';
-    report = inspect(app.context(), report?.area || 'overview', edit?.bookId || '', edit || {});
+    const ctx = app.context();
+    report = inspect(ctx, report?.area || 'overview', edit?.bookId || '', edit || {});
+    let stockPanelHtml = '';
+    if (report.area === 'inventory') {
+      const targetBookId =
+        (edit?.bookId && ctx.books[edit.bookId] ? edit.bookId : '') ||
+        (ctx.activeBook && ctx.activeBook !== 'all' && ctx.books[ctx.activeBook] ? ctx.activeBook : '') ||
+        Object.keys(ctx.books)[0] ||
+        '';
+      const targetBook = ctx.books[targetBookId];
+      const targetState = targetBookId ? ctx.states[targetBookId] : null;
+      if (targetBook) {
+        const projection = buildStockProjection(targetBook, targetState, today(), edit || {});
+        const fairHistory = Array.isArray(targetState?.fairHistory) && targetState.fairHistory.length
+          ? targetState.fairHistory
+          : Array.isArray(edit?.fairHistory) && edit.fairHistory.length
+            ? edit.fairHistory
+            : null;
+        const replay = fairHistory ? replayPastFairs(targetBook, targetState, fairHistory) : null;
+        stockPanelHtml = renderStockPlanPanel({
+          projection,
+          replay,
+          stockCase: stockCaseMap.get(targetBookId) || null,
+          bookTitle: targetBook.title || targetBookId,
+          currency: projection.currency || targetBook.currency || '',
+          esc,
+        });
+      } else {
+        stockPanelHtml = renderStockPlanPanel({ projection: { unavailable: true }, esc });
+      }
+    }
     const coverage = buildCoverageReport({
       lastSuccessAt,
       online: navigator.onLine,
@@ -374,12 +409,12 @@ export async function mount(app) {
       ready: true,
       report,
       edit,
-      books: app.context().books,
+      books: ctx.books,
       expenseDraft,
       expenseFormHtml: expenseDraft
         ? renderExpenseForm({
             draft: expenseDraft,
-            books: app.context().books,
+            books: ctx.books,
             categories: app.expenseCategories?.() || [],
             today: today(),
             btn,
@@ -387,6 +422,8 @@ export async function mount(app) {
           })
         : '',
       inlineEdit,
+      stockPanelHtml,
+      monthEndPanelHtml,
       records: all,
       openBatches: openBatches(),
       intelBatchHtml: (b) => intel.intelBatchHtml(b),
@@ -738,8 +775,32 @@ export async function mount(app) {
         expenseDraft = null;
         inlineEdit = null;
         report = null;
+        monthEndPanelHtml = '';
         navigate(id);
         return;
+      case 'month-end': {
+        if (!ready()) throw Error('Waiting for current records.');
+        const { loadAndRenderMonthEndPanel } = await import('./views/month-end-panel.js');
+        if (!authorized() || !ready()) return;
+        const currentUid = window._fbAuth?.currentUser?.uid || '';
+        monthEndPanelHtml = await loadAndRenderMonthEndPanel({
+          context: app.context(),
+          session: {
+            signedIn: Boolean(currentUid),
+            uid: currentUid,
+            isPublisher: Boolean(app.allowed()),
+            isAuthor: !app.allowed(),
+          },
+          expectedPublisherUid: uid,
+          esc,
+        });
+        if (!authorized()) {
+          monthEndPanelHtml = '';
+          return;
+        }
+        navigate('approvals');
+        return;
+      }
       case 'chip': {
         const req = el('ag-request');
         if (!req) return;
