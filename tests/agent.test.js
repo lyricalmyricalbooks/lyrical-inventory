@@ -468,6 +468,7 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
     await flush();
     expect(window.prompt).not.toHaveBeenCalled();
     const draftInput = document.querySelector('#ag-inline-value');
+    expect(draftInput.tagName).toBe('TEXTAREA');
     draftInput.focus();
     draftInput.setSelectionRange(3, 5);
     window.shopAgent.changed(new Map());
@@ -475,12 +476,167 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
     expect(document.activeElement).toBe(document.querySelector('#ag-inline-value'));
     expect(document.activeElement.selectionStart).toBe(3);
     expect(document.activeElement.selectionEnd).toBe(5);
-    document.querySelector('#ag-inline-value').value = 'Updated draft';
+    document.querySelector('#ag-inline-value').value = 'Updated line 1\nUpdated line 2';
+    document.querySelector('#ag-inline-value').dispatchEvent(new Event('input', { bubbles: true }));
     document.getElementById('ag-inline-edit').dispatchEvent(
       new Event('submit', { bubbles: true, cancelable: true }),
     );
     await flush();
-    expect(mockJournalStore.get('w-1').step.draft).toBe('Updated draft');
+    expect(mockJournalStore.get('w-1').step.draft).toBe('Updated line 1\nUpdated line 2');
+  });
+
+  it('preserves unsaved drafts in #ag-expense and #ag-inline-edit across background changed() redraws', async () => {
+    const work = {
+      id: 'w-draft',
+      kind: 'work',
+      name: 'Draft email',
+      status: 'open',
+      step: { area: 'customer', bookId: 'one', reason: 'Follow up', draft: 'Initial' },
+    };
+    const { intelApi } = await mountDesk({ records: [work] });
+    document.querySelector('[data-agent="page"][data-key="approvals"]').click();
+    await flush();
+
+    // Open expense form, type draft values, trigger background changed() redraw.
+    document.querySelector('[data-agent="new-expense"]').click();
+    await flush();
+    const desc = document.querySelector('#ag-expense [name="desc"]');
+    const amount = document.querySelector('#ag-expense [name="amount"]');
+    desc.value = 'Unsaved printer bill';
+    amount.value = '72.50';
+    window.shopAgent.changed(intelApi.INTEL_PROPOSALS);
+    await flush();
+    expect(document.querySelector('#ag-expense [name="desc"]').value).toBe('Unsaved printer bill');
+    expect(document.querySelector('#ag-expense [name="amount"]').value).toBe('72.50');
+
+    // Switching to inline edit clears expenseDraft (mutually exclusive) and keeps 1 primary button.
+    document.querySelector('[data-agent="rewrite"][data-key="w-draft"]').click();
+    await flush();
+    expect(document.getElementById('ag-expense')).toBeNull();
+    expect(document.getElementById('ag-inline-edit')).not.toBeNull();
+    expect(
+      [...document.querySelectorAll('.ag-root .btn.gold')].filter((b) => !b.closest('nav')),
+    ).toHaveLength(1);
+
+    // Background changed() preserves unsaved text in #ag-inline-value.
+    const ta = document.querySelector('#ag-inline-value');
+    ta.value = 'Line A\nLine B unsaved';
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+    window.shopAgent.changed(intelApi.INTEL_PROPOSALS);
+    await flush();
+    expect(document.querySelector('#ag-inline-value').value).toBe('Line A\nLine B unsaved');
+
+    // Switching back to new-expense clears inlineEdit.
+    document.querySelector('[data-agent="new-expense"]').click();
+    await flush();
+    expect(document.getElementById('ag-inline-edit')).toBeNull();
+    expect(document.getElementById('ag-expense')).not.toBeNull();
+  });
+
+  it('treats non-numeric string fields like discountType as text inputs in pg-edit', async () => {
+    const graph = {
+      id: 'pg-types',
+      kind: 'proposal-graph',
+      name: 'Discount proposal',
+      summary: 'Discount proposal',
+      status: 'open',
+      items: [
+        {
+          id: 'item-type',
+          kind: 'sale',
+          bookId: 'one',
+          status: 'selected',
+          before: { discountType: 'flat', qty: 1 },
+          after: { discountType: 'flat', invoiceId: '123', qty: 2 },
+          fieldVersions: { discountType: 0, invoiceId: 0, qty: 0 },
+        },
+      ],
+    };
+    await mountDesk({ records: [graph] });
+    document.querySelector('[data-agent="page"][data-key="approvals"]').click();
+    await flush();
+
+    document.querySelector('[data-agent="pg-edit"]').click();
+    await flush();
+    const firstInput = document.querySelector('#ag-inline-value');
+    expect(firstInput.getAttribute('type')).toBe('text');
+    expect(firstInput.getAttribute('inputmode')).toBeNull();
+
+    // Switching to invoiceId (numeric string with Id suffix) stays text.
+    const fieldSelect = document.querySelector('#ag-inline-edit select[name="field"]');
+    fieldSelect.value = 'invoiceId';
+    fieldSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    await flush();
+    expect(document.querySelector('#ag-inline-value').getAttribute('type')).toBe('text');
+
+    // Switching to qty switches cleanly to numeric decimal keypad.
+    document.querySelector('#ag-inline-edit select[name="field"]').value = 'qty';
+    document.querySelector('#ag-inline-edit select[name="field"]').dispatchEvent(new Event('change', { bubbles: true }));
+    await flush();
+    expect(document.querySelector('#ag-inline-value').getAttribute('type')).toBe('number');
+    expect(document.querySelector('#ag-inline-value').getAttribute('inputmode')).toBe('decimal');
+    expect(document.querySelector('#ag-inline-value').value).toBe('2');
+  });
+
+  it('supports Previous navigation, jumps to failing item index, and re-checks batch status on multi-item revise', async () => {
+    const ctx = shop();
+    ctx.books.one.listPrice = 15;
+    ctx.books.two.listPrice = 20;
+    const { batch } = previewBulk({ mode: 'listPrice', value: '22', search: '' }, ctx);
+    expect(batch.items.length).toBe(2);
+    batch.id = 'b-multi';
+    batch.agentId = 'ag-multi';
+    batch.status = 'open';
+    batch.skipped = [];
+
+    const { intelApi, approvalMap } = await mountDesk({ batch });
+    document.querySelector('[data-agent="page"][data-key="approvals"]').click();
+    await flush();
+
+    document.querySelector('[data-agent="revise"][data-key="b-multi"]').click();
+    await flush();
+    expect(document.getElementById('ag-inline-edit').textContent).toContain('Item 1 of 2');
+    expect(document.querySelector('[data-agent="inline-prev"]').disabled).toBe(true);
+
+    // Enter unchanged value (15) on item 0 so proposeEdits rejects index 0.
+    document.querySelector('#ag-inline-value').value = '15';
+    document.getElementById('ag-inline-edit').dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    await flush();
+    expect(document.getElementById('ag-inline-edit').textContent).toContain('Item 2 of 2');
+    expect(document.querySelector('[data-agent="inline-prev"]').disabled).toBe(false);
+
+    // Previous returns to item 1 preserving the typed value.
+    document.querySelector('[data-agent="inline-prev"]').click();
+    await flush();
+    expect(document.getElementById('ag-inline-edit').textContent).toContain('Item 1 of 2');
+    expect(document.querySelector('#ag-inline-value').value).toBe('15');
+
+    // Submit item 1 -> advance to item 2 -> submit item 2 -> error jumps back to failing item 1!
+    document.getElementById('ag-inline-edit').dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    await flush();
+    document.querySelector('#ag-inline-value').value = '26';
+    document.getElementById('ag-inline-edit').dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    await flush();
+    expect(document.getElementById('ag-inline-edit').textContent).toContain('Item 1 of 2');
+    expect(document.querySelector('#ag-inline-edit [role="alert"]').textContent).toBeTruthy();
+    expect(intelApi.stageAgentBatch).not.toHaveBeenCalled();
+
+    // Closing the batch before final submit refuses to stage or dismiss.
+    approvalMap.get('b-multi').status = 'dismissed';
+    document.getElementById('ag-inline-edit').dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    await flush();
+    expect(intelApi.stageAgentBatch).not.toHaveBeenCalled();
+    expect(intelApi.dismissIntelProposal).not.toHaveBeenCalled();
+    expect(document.getElementById('ag-inline-edit')).toBeNull();
+    expect(document.querySelector('.ag-root [role="status"]').textContent).toContain('no longer open');
   });
 
   it('fills #ag-request on drawer chip click without auto-sending AI and preserves disclosure/focus across redraws', async () => {

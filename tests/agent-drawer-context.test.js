@@ -345,6 +345,81 @@ describe('approvals view', () => {
     expect(frag.querySelectorAll('.btn.gold')).toHaveLength(1);
   });
 
+  it('keeps inlineEdit mutually exclusive with expenseDraft and renders textarea for rewrite or multiline values', () => {
+    const html = renderApprovalsView({
+      ready: true,
+      report: baseReport,
+      books: { b1: { title: 'Harbour Notes', currency: 'CAD' } },
+      expenseDraft: { operationId: 'op-1', bookId: 'b1', date: '2026-12-01' },
+      expenseFormHtml: '<form id="ag-expense"><button type="submit" class="btn gold">Review and approve</button></form>',
+      inlineEdit: {
+        mode: 'rewrite',
+        recordTitle: 'Customer follow-up',
+        fieldLabel: 'Proposed text',
+        fieldName: 'draft',
+        beforeValue: 'Line one\nLine two',
+        value: 'Line one\nLine two',
+        inputType: 'textarea',
+        error: '',
+      },
+      proposalBundles: [],
+      recoveryOps: [],
+      workItems: [],
+      openBatches: [],
+      findings: [],
+      coverage: { lastSuccessAt: null, gaps: [] },
+      routes: {},
+      btn,
+      esc,
+    });
+    const frag = parse(html);
+    expect(frag.querySelector('form#ag-inline-edit')).not.toBeNull();
+    expect(frag.querySelector('form#ag-expense')).toBeNull();
+    const ta = frag.querySelector('textarea#ag-inline-value[name="value"]');
+    expect(ta).not.toBeNull();
+    expect(ta.value).toBe('Line one\nLine two');
+    expect(frag.querySelectorAll('.btn.gold')).toHaveLength(1);
+  });
+
+  it('renders Item X of N progress and Previous button for multi-item intel edits', () => {
+    const makeHtml = (itemIndex) =>
+      renderApprovalsView({
+        ready: true,
+        report: baseReport,
+        books: {},
+        inlineEdit: {
+          mode: 'intel',
+          items: [{ id: 'a' }, { id: 'b' }],
+          values: ['10', '20'],
+          itemIndex,
+          recordTitle: 'Harbour Notes',
+          fieldLabel: 'List price',
+          fieldName: 'listPrice',
+          beforeValue: '15',
+          value: itemIndex === 0 ? '10' : '20',
+          inputType: 'number',
+          error: '',
+        },
+        proposalBundles: [],
+        recoveryOps: [],
+        workItems: [],
+        openBatches: [],
+        findings: [],
+        coverage: { lastSuccessAt: null, gaps: [] },
+        routes: {},
+        btn,
+        esc,
+      });
+
+    const first = parse(makeHtml(0));
+    expect(first.textContent).toContain('Item 1 of 2');
+    expect(first.querySelector('[data-agent="inline-prev"]').disabled).toBe(true);
+
+    const second = parse(makeHtml(1));
+    expect(second.textContent).toContain('Item 2 of 2');
+    expect(second.querySelector('[data-agent="inline-prev"]').disabled).toBe(false);
+  });
+
   it('shows Run shop review as the sole primary action and empty state when queue is clear', () => {
     const html = renderApprovalsView({
       ready: true,

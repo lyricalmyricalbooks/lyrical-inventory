@@ -124,12 +124,15 @@ export async function mount(app) {
     schedule,
     error = '',
     approvalMap;
-  const isNumericField = (fieldName, value) =>
-    typeof value === 'number' ||
-    (!/date$/i.test(String(fieldName || '')) &&
-      /(amount|price|cost|qty|rate|total|fee|tax|discount|maxPrint|threshold|pct|percent|commission|royalty|gratuity|printRun)/i.test(
-        String(fieldName || ''),
-      ));
+  const isNumericField = (fieldName, value) => {
+    if (typeof value === 'number') return Number.isFinite(value);
+    if (typeof value === 'string' && value.trim() !== '' && !Number.isFinite(Number(value))) return false;
+    const name = String(fieldName || '');
+    if (/(date|type|code|name|note|notes|label|reason|id|source|status|mode|currency)$/i.test(name)) return false;
+    return /(amount|price|cost|qty|rate|total|fee|tax|discount|maxPrint|threshold|pct|percent|commission|royalty|gratuity|printRun)/i.test(
+      name,
+    );
+  };
   const intelInlineState = (base, index) => {
     const it = base.items[index];
     return {
@@ -164,11 +167,26 @@ export async function mount(app) {
       throw err;
     }
   };
-  const patchView = (container, html) => {
+  const patchView = (container, html, { preserveDrafts = true } = {}) => {
     const foldKey = (d) => d.dataset?.fold || d.querySelector?.('summary')?.textContent?.trim() || '';
     const openFolds = new Set(
       [...container.querySelectorAll('details')].filter((d) => d.open).map(foldKey).filter(Boolean),
     );
+    const skipDraftTypes = new Set(['file', 'button', 'submit', 'reset']);
+    const drafts = preserveDrafts
+      ? [...container.querySelectorAll('input, textarea, select')]
+          .filter((n) => !skipDraftTypes.has((n.type || '').toLowerCase()) && (n.id || n.getAttribute?.('name')))
+          .map((n) => ({
+            id: n.id || '',
+            formId: n.form?.id || '',
+            name: n.getAttribute?.('name') || '',
+            tag: n.tagName,
+            type: (n.type || '').toLowerCase(),
+            value: n.value,
+            checked: Boolean(n.checked),
+            selectedIndex: n.selectedIndex,
+          }))
+      : [];
     const ae = document.activeElement;
     const focus = ae && container.contains(ae)
       ? {
@@ -184,11 +202,30 @@ export async function mount(app) {
     if (!authorized()) return;
     for (const d of container.querySelectorAll('details')) if (openFolds.has(foldKey(d))) d.open = true;
     const safeEscId = (s) => (typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(s) : s);
-    let target = focus?.id ? container.querySelector(`#${safeEscId(focus.id)}`) : null;
-    if (!target && focus?.name) {
-      const scope = (focus.formId && container.querySelector(`#${safeEscId(focus.formId)}`)) || container;
-      target = scope.querySelector(`[name="${focus.name.replace(/"/g, '\\"')}"]`);
+    const findControl = (ref) => {
+      if (ref?.id) {
+        const byId = container.querySelector(`#${safeEscId(ref.id)}`);
+        if (byId) return byId;
+      }
+      if (ref?.name) {
+        const scope = (ref.formId && container.querySelector(`#${safeEscId(ref.formId)}`)) || container;
+        return scope.querySelector(`[name="${ref.name.replace(/"/g, '\\"')}"]`);
+      }
+      return null;
+    };
+    for (const d of drafts) {
+      const ctrl = findControl(d);
+      if (!ctrl || ctrl.tagName !== d.tag) continue;
+      if (d.tag === 'SELECT') {
+        if ([...ctrl.options].some((o) => o.value === d.value)) ctrl.value = d.value;
+        else if (d.selectedIndex >= 0 && d.selectedIndex < ctrl.options.length) ctrl.selectedIndex = d.selectedIndex;
+      } else if (d.type === 'checkbox' || d.type === 'radio') {
+        ctrl.checked = d.checked;
+      } else if (!skipDraftTypes.has((ctrl.type || '').toLowerCase())) {
+        ctrl.value = d.value;
+      }
     }
+    const target = focus ? findControl(focus) : null;
     if (target?.focus) {
       target.focus({ preventScroll: true });
       if (focus.start != null && target.setSelectionRange) {
@@ -378,7 +415,7 @@ export async function mount(app) {
       card,
     });
   }
-  function draw() {
+  function draw({ preserveDrafts = true } = {}) {
     if (!authorized()) return hide();
     if (!active || !intel) return;
     el('tab-intel').classList.toggle('ag-secondary', page !== 'assistant');
@@ -401,6 +438,7 @@ export async function mount(app) {
           '',
         )}</nav><label class="ag-mobile">Agent workspace<select id="ag-view">${options(views, page)}</select></label>
       <p role="status">${esc(error || notice)}</p>${body}`,
+      { preserveDrafts },
     );
     briefing();
   }
@@ -718,6 +756,15 @@ export async function mount(app) {
       case 'cancel-inline-edit':
         inlineEdit = null;
         break;
+      case 'inline-prev': {
+        if (inlineEdit?.mode !== 'intel' || inlineEdit.itemIndex <= 0) return;
+        const values = [...inlineEdit.values];
+        const currentInput = el('ag-inline-value');
+        if (currentInput) values[inlineEdit.itemIndex] = currentInput.value;
+        inlineEdit = intelInlineState({ ...inlineEdit, values }, inlineEdit.itemIndex - 1);
+        draw({ preserveDrafts: false });
+        return;
+      }
       case 'new-plan': {
         const ctx = app.context();
         const bid = ctx.activeBook && ctx.activeBook !== 'all' && ctx.books[ctx.activeBook]
@@ -775,6 +822,7 @@ export async function mount(app) {
         const fieldChoices = Object.keys(it.after || {});
         const fieldName = fieldChoices[0] || 'qty';
         const beforeVal = it.after?.[fieldName] ?? '';
+        expenseDraft = null;
         inlineEdit = {
           mode: 'pg',
           graphId: gid,
@@ -802,6 +850,7 @@ export async function mount(app) {
         const defaultBook = ctx.activeBook && ctx.activeBook !== 'all' && ctx.books[ctx.activeBook]
           ? ctx.activeBook
           : Object.keys(ctx.books)[0] || '';
+        inlineEdit = null;
         expenseDraft = {
           operationId: crypto.randomUUID(),
           bookId: defaultBook,
@@ -835,6 +884,7 @@ export async function mount(app) {
       }
       case 'review-expense-op': {
         if (!x || x.opType !== BOOK_EXPENSE_OP_TYPE) return;
+        inlineEdit = null;
         expenseDraft = {
           operationId: x.operationId,
           bookId: x.bookId,
@@ -977,6 +1027,7 @@ export async function mount(app) {
         return;
       case 'rewrite': {
         if (!x?.step) return;
+        expenseDraft = null;
         inlineEdit = {
           mode: 'rewrite',
           workId: x.id,
@@ -985,7 +1036,7 @@ export async function mount(app) {
           fieldLabel: 'Proposed text',
           beforeValue: x.step.draft || '',
           value: String(x.step.draft || ''),
-          inputType: 'text',
+          inputType: 'textarea',
           error: '',
         };
         navigate('approvals');
@@ -1028,6 +1079,7 @@ export async function mount(app) {
         const b = approvalMap.get(id);
         const items = (b?.items || []).filter((it) => !b.skipped.includes(it.ref));
         if (!items.length) return;
+        expenseDraft = null;
         inlineEdit = intelInlineState(
           { mode: 'intel', batchId: id, agentId: b.agentId, items, values: items.map((it) => it.after), recordTitle: b.summary || 'Proposal' },
           0,
@@ -1283,6 +1335,13 @@ export async function mount(app) {
           button.disabled = false;
         });
     });
+  listen(root, 'input', (e) => {
+    if (!authorized() || !inlineEdit || e.target.id !== 'ag-inline-value') return;
+    inlineEdit.value = e.target.value;
+    if (inlineEdit.mode === 'intel' && Array.isArray(inlineEdit.values)) {
+      inlineEdit.values[inlineEdit.itemIndex] = e.target.value;
+    }
+  });
   listen(root, 'change', (e) => {
     if (e.target.id === 'ag-view') action('page', e.target.value).catch(warn);
     if (e.target.name === 'field' && e.target.form?.id === 'ag-inline-edit' && inlineEdit?.mode === 'pg') {
@@ -1300,7 +1359,7 @@ export async function mount(app) {
         inputType: isNumericField(nextField, beforeVal) ? 'number' : 'text',
         error: '',
       };
-      draw();
+      draw({ preserveDrafts: false });
     }
   });
   listen(root, 'submit', async (e) => {
@@ -1319,11 +1378,18 @@ export async function mount(app) {
           }
         }
         if (inlineEdit.mode === 'intel') {
+          const liveBatch = approvalMap?.get(inlineEdit.batchId);
+          if (!liveBatch || liveBatch.status !== 'open') {
+            inlineEdit = null;
+            error = 'This proposal is no longer open. Refresh approvals and try again.';
+            draw({ preserveDrafts: false });
+            return;
+          }
           const values = [...inlineEdit.values];
           values[inlineEdit.itemIndex] = rawValue;
           if (inlineEdit.itemIndex + 1 < inlineEdit.items.length) {
             inlineEdit = intelInlineState({ ...inlineEdit, values }, inlineEdit.itemIndex + 1);
-            draw();
+            draw({ preserveDrafts: false });
             return;
           }
           const edits = inlineEdit.items.map((it, idx) => ({
@@ -1334,20 +1400,29 @@ export async function mount(app) {
             value: values[idx],
           }));
           const out = runIntelTool('proposeEdits', { edits, summary: 'Revised changes' }, intel.intelContext());
-          if (
-            !out.ok ||
-            out.batch.items.length !== inlineEdit.items.length ||
-            out.batch.items.some(
-              (v, i) => v.before !== inlineEdit.items[i].before || v.bookId !== inlineEdit.items[i].bookId,
-            )
-          ) {
+          const mismatchIdx = out.batch?.items?.findIndex(
+            (v, i) => v.before !== inlineEdit.items[i].before || v.bookId !== inlineEdit.items[i].bookId,
+          ) ?? -1;
+          if (!out.ok || out.batch.items.length !== inlineEdit.items.length || mismatchIdx >= 0) {
+            const rejected = out.batch?.rejected?.[0] || out.rejected?.[0];
+            const failIdx =
+              Number.isInteger(rejected?.at) && rejected.at >= 0 && rejected.at < inlineEdit.items.length
+                ? rejected.at
+                : mismatchIdx >= 0
+                  ? mismatchIdx
+                  : inlineEdit.itemIndex;
             const reason =
-              out.batch?.rejected?.[0]?.reason ||
-              out.rejected?.[0]?.reason ||
+              rejected?.reason ||
               out.error ||
               'Records have changed. Review the current values before proceeding.';
-            inlineEdit = { ...inlineEdit, values, value: rawValue, error: reason };
-            draw();
+            inlineEdit = { ...intelInlineState({ ...inlineEdit, values }, failIdx), error: reason };
+            draw({ preserveDrafts: false });
+            return;
+          }
+          if (approvalMap?.get(inlineEdit.batchId)?.status !== 'open') {
+            inlineEdit = null;
+            error = 'This proposal is no longer open. Refresh approvals and try again.';
+            draw({ preserveDrafts: false });
             return;
           }
           intel.stageAgentBatch(out.batch, inlineEdit.agentId);
@@ -1496,6 +1571,7 @@ export async function mount(app) {
         const bid = ctx.activeBook && ctx.activeBook !== 'all' && ctx.books[ctx.activeBook]
           ? ctx.activeBook
           : Object.keys(ctx.books)[0] || '';
+        inlineEdit = null;
         expenseDraft = {
           operationId: crypto.randomUUID(),
           bookId: bid,

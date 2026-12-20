@@ -111,6 +111,10 @@ function toPlainObject(val, fallbackKey = 'value') {
 
 function renderInlineEditForm(ie, { btn, esc }) {
   const isNumeric = ie.inputType === 'number';
+  const isMultiline = !isNumeric && (ie.mode === 'rewrite' || String(ie.beforeValue ?? '').includes('\n'));
+  const totalItems = ie.mode === 'intel' && Array.isArray(ie.items) ? ie.items.length : 0;
+  const itemIndex = Number.isInteger(ie.itemIndex) ? ie.itemIndex : 0;
+  const progressHtml = totalItems > 1 ? `<p>Item ${itemIndex + 1} of ${totalItems}</p>` : '';
   const beforeDisplay =
     ie.beforeValue === null || ie.beforeValue === undefined || ie.beforeValue === ''
       ? '—'
@@ -126,15 +130,22 @@ function renderInlineEditForm(ie, { btn, esc }) {
       : '';
   const inputHtml = isNumeric
     ? `<input id="ag-inline-value" name="value" type="number" inputmode="decimal" step="any" value="${esc(ie.value ?? '')}">`
-    : `<input id="ag-inline-value" name="value" type="text" value="${esc(ie.value ?? '')}">`;
+    : isMultiline
+      ? `<textarea id="ag-inline-value" name="value" rows="4">${esc(ie.value ?? '')}</textarea>`
+      : `<input id="ag-inline-value" name="value" type="text" value="${esc(ie.value ?? '')}">`;
+  const prevBtn =
+    totalItems > 1
+      ? `<button type="button" class="btn sys-target ghost" data-agent="inline-prev" data-key=""${itemIndex <= 0 ? ' disabled' : ''}>Previous</button>`
+      : '';
 
   return `<form class="ag-card" id="ag-inline-edit" novalidate>
     <h3>Edit proposal · ${esc(ie.recordTitle || 'Record')}</h3>
+    ${progressHtml}
     <p>${esc(ie.fieldLabel || ie.fieldName || 'Field')} · Current value: <strong>${esc(beforeDisplay)}</strong></p>
     ${fieldSelector}
     <label>${esc(ie.fieldLabel || ie.fieldName || 'New value')}${inputHtml}</label>
     <p role="alert">${esc(ie.error || '')}</p>
-    <div class="ag-line"><button type="submit" class="btn gold sys-target">Stage revised proposal</button>${btn('cancel-inline-edit', 'Cancel')}</div>
+    <div class="ag-line">${prevBtn}<button type="submit" class="btn gold sys-target">Stage revised proposal</button>${btn('cancel-inline-edit', 'Cancel')}</div>
   </form>`;
 }
 
@@ -265,7 +276,9 @@ export function renderApprovalsView(vm = {}) {
     : allRecords.filter((x) => x && x.kind === 'finding' && x.status === 'open');
 
   const pendingCount = recoveryOps.length + bundles.length + workItems.length + openBatches.length + findings.length;
-  const hasActiveForm = Boolean(vm.inlineEdit || vm.expenseDraft);
+  const showInlineEdit = Boolean(vm.inlineEdit);
+  const showExpenseForm = !showInlineEdit && Boolean(vm.expenseDraft);
+  const hasActiveForm = showInlineEdit || showExpenseForm;
   const topPrimaryHtml = pendingCount
     ? btn('review-next', 'Review next item', '', !hasActiveForm)
     : btn('all', 'Run shop review', '', !hasActiveForm);
@@ -335,8 +348,8 @@ export function renderApprovalsView(vm = {}) {
 
   return `<div class="ag-line">${topPrimaryHtml}</div>
     ${prepareHtml}
-    ${vm.inlineEdit ? renderInlineEditForm(vm.inlineEdit, { btn, esc }) : ''}
-    ${vm.expenseDraft ? vm.expenseFormHtml || '' : ''}
+    ${showInlineEdit ? renderInlineEditForm(vm.inlineEdit, { btn, esc }) : ''}
+    ${showExpenseForm ? vm.expenseFormHtml || '' : ''}
     ${recoveryHtml}
     ${readySectionHtml}
     ${alertsHtml}`;
