@@ -290,10 +290,11 @@ describe('expenses and artist payments reach the sheet on their own', () => {
 });
 
 describe('the sheet itself', () => {
-  it('advertises v67 and the sync abilities', () => {
+  it('advertises v68 and the sync abilities', () => {
     const caps = gs.get({});
-    expect(caps.scriptVersion).toBe('v67');
+    expect(caps.scriptVersion).toBe('v68');
     expect(caps.capabilities.agentSweep).toBe(true);
+    expect(caps.capabilities.agentDigest).toBe(true);
     expect(caps.capabilities.pruneOrphans).toBe(true);
     expect(caps.capabilities.expenseRows).toBe(true);
   });

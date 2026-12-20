@@ -95,6 +95,9 @@ function render() {
   const last = r.websiteSearch
     ? [{ id: next(), kind: 'web', title: `Search the website for “${r.websiteSearch.text}”`, sub: '', href: r.websiteSearch.href }]
     : [];
+  const agentRow = window.shopAgent?.open
+    ? `<li role="none"><button type="button" class="as-row" role="option" id="${next()}" aria-selected="false" data-as-agent="1"><span class="as-row-copy"><span class="as-row-title">Open shop agent</span><span class="as-row-sub">Check stock, goals, receipts and approvals</span></span><span class="as-row-go" aria-hidden="true">→</span></button></li>`
+    : '';
   list.innerHTML = [
     groupHtml('Books in this app', mine),
     groupHtml('Expenses', expenses),
@@ -103,8 +106,9 @@ function render() {
     groupHtml('Books on the website', theirs),
     groupHtml('Website orders', orders),
     groupHtml('On the website', last),
+    agentRow,
   ].join('');
-  list.hidden = !r.query;
+  list.hidden = !r.query && !agentRow;
   _active = n ? 0 : -1;
   markActive();
   if (note) {
@@ -182,6 +186,12 @@ function wire() {
       const ref = decodeMoneyRef(money.dataset.asMoney);
       close();
       if (ref && typeof window.openMoneyRecord === 'function') window.openMoneyRecord(ref);
+      return;
+    }
+    const agent = t && t.closest('[data-as-agent]');
+    if (agent) {
+      close();
+      window.shopAgent?.open?.();
       return;
     }
     // A website row: the app switch's own click handler opens it (or lets the

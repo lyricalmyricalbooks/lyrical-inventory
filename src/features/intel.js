@@ -37,6 +37,18 @@ import { friendlyVertexError, runVertexTurn, shortVertexModelLabel, vertexOn } f
 import { closeIntelExchange, trimIntelHistory } from '../lib/intel-history.js';
 import { EXPENSE_CATEGORIES } from './receipts.js';
 import { _tcBuildLedger, _tcGetTripsSummaryAll, saveTaxCenter } from './taxcentre.js';
+import { BANK_LOCAL_KEY } from '../lib/bank-match.js';
+import { lockedBankPeriodFor } from '../lib/bank-reconcile.js';
+
+function readCurrentBankData() {
+  try {
+    const uid = window._fbAuth?.currentUser?.uid || '';
+    const parsed = JSON.parse(localStorage.getItem(`${BANK_LOCAL_KEY}:${uid}`) || 'null');
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
 
 const THREAD_KEY = 'lm_intel_thread';
 const DISCLOSURE_KEY = 'lm_intel_disclosure_v1';
@@ -956,12 +968,18 @@ async function applyIntelProposal(batchId) {
   }
   if (live.some(it => b.skipped.includes(it.ref)) || live.length !== b.items.filter(it=>!b.skipped.includes(it.ref)).length) return;
 
+  const bankData = readCurrentBankData();
   const groups = new Map();
   for (const it of live) {
     const rec = liveRecordFor(it);
     if (rec && ((Object.hasOwn(it, 'before') && (rec[it.mapKey || it.field] ?? null) !== it.before) || rec.voided || rec.webOrderId ||
         rec.artistSettlementId || rec.expensesRepaidBySettlement || rec.bankLine)) {
       showToast('A record changed or is protected. Review it in its original screen.', 'warn', 6000);
+      return;
+    }
+    const locked = rec && lockedBankPeriodFor(rec, bankData);
+    if (locked) {
+      showToast(locked.reason, 'warn', 6500);
       return;
     }
     if (it.snapshot) {

@@ -1,4 +1,4 @@
-import { areas, inspect, due, executeTool, shopTool } from './planner.js';
+import { areas, inspect, executeTool, shopTool } from './planner.js';
 import { buildAttentionSignals } from '../lib/attention-signals.js';
 import { journal } from './journal.js';
 import { escapeHtml } from '../lib/html.js';
@@ -7,6 +7,30 @@ import { buildReminderEmail, reminderBlockReason } from '../lib/payment-reminder
 import { invoiceAmountOwed } from '../lib/invoice-payments.js';
 import { confirmDialog } from '../lib/modal.js';
 import { workflows, workTool, prepareWork, evidenceForModel, validatePreview } from './work.js';
+import {
+  BOOK_EXPENSE_OP_TYPE,
+  buildBookExpenseOperation,
+  executeBookExpenseOp,
+  recoveryActionsForOp,
+  retryBookExpenseExport,
+  verifyBookExpenseOp,
+} from './expense-op.js';
+import {
+  applyFieldCorrection,
+  createProposalGraph,
+  irreversibilityInfo,
+  requireSeparateConfirmation,
+  setProposalItemStatus,
+} from './proposal-graph.js';
+import {
+  buildCoverageReport,
+  dedupeFindings,
+  goalDue,
+  isCreditExhaustedError,
+  normalizeGoal,
+  reconcileWorkAgainstLive,
+} from './reconcile.js';
+import { buildStockProjection, isPackingListValid } from './stock-plan.js';
 import './desk.css';
 
 const el = (id) => document.getElementById(id);
@@ -85,9 +109,12 @@ export async function mount(app) {
     page = 'assistant',
     report,
     edit,
+    expenseDraft,
     notice = '',
     syncing = false,
     running = false,
+    lastSuccessAt = null,
+    providerOutOfCredits = false,
     schedule,
     error = '',
     approvalMap;
@@ -127,6 +154,7 @@ export async function mount(app) {
       root.replaceChildren();
       for (const block of briefs) block.replaceChildren();
       edit=null;
+      expenseDraft=null;
       report=null;
       page='assistant';
     }
@@ -168,8 +196,8 @@ export async function mount(app) {
       <div class="ag-fields"><label>Check<select name="area">${options(areas, g.area)}</select></label>
       <label>Title<select name="bookId">${options({ '': 'All titles', ...books }, g.bookId)}</select></label>
       <label>Repeat<select name="cadence">${options({ daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly' }, g.cadence)}</select></label>
-      <label>Priority<select name="priority">${options({ normal: 'Normal', high: 'High' }, g.priority)}</select></label>
-      ${field('deadline', 'Deadline', g.deadline, 'date')}${field('store', 'Store name', g.store, 'text')}</div>
+      <label>Priority<select name="priority">${options({ normal: 'Normal', high: 'High', urgent: 'Urgent' }, g.priority)}</select></label>
+      ${field('deadline', 'Deadline', g.deadline, 'date')}${field('followUpDate', 'Follow-up date', g.followUpDate, 'date')}${field('store', 'Store name', g.store, 'text')}</div>
       ${field('success', 'What would count as done?', g.success, 'text')}
       <details ${g.area === 'inventory' ? 'open' : ''}><summary>Fair and reprint planning</summary>
       <p>Choose one title. Enter only commitments that have not already reduced stock. Incoming copies must have a confirmed arrival date.</p>
@@ -191,12 +219,12 @@ export async function mount(app) {
     return (
       (edit ? form() : btn('new', 'Add a goal', '', true)) +
       goals()
-        .sort((a, b) => Number(b.priority === 'high') - Number(a.priority === 'high'))
+        .sort((a, b) => ({ urgent: 2, high: 1, normal: 0 }[b.priority] || 0) - ({ urgent: 2, high: 1, normal: 0 }[a.priority] || 0))
         .map((g) =>
           card(
             g.name,
-            `<p>${esc(areas[g.area])} · ${esc(g.cadence)} · ${esc(g.status)} · ${esc(g.priority)} priority</p>
-      <p>${esc(g.success)} ${g.deadline ? 'Due ' + esc(g.deadline) : ''}</p><p>${esc(g.summary || 'Waiting for the first check')}</p>`,
+            `<p>${esc(areas[g.area])} · ${esc(g.cadence)} · ${esc(g.status)} · ${esc(g.priority)} priority${g.store ? ' · ' + esc(g.store) : ''}</p>
+      <p>${esc(g.success)} ${g.deadline ? 'Due ' + esc(g.deadline) : ''}${g.followUpDate ? ' · Follow up ' + esc(g.followUpDate) : ''}</p><p>${esc(g.summary || 'Waiting for the first check')}</p>`,
             btn('check', 'Check now', g.id) +
               btn('edit', 'Edit', g.id) +
               btn('pause', g.status === 'paused' ? 'Resume' : 'Pause', g.id) +
@@ -309,10 +337,144 @@ export async function mount(app) {
     if (bookId) app.switchBook(bookId);
     if (tab) app.switchTab(tab);
   }
+  function expenseForm() {
+    const d = expenseDraft || {};
+    const books = Object.fromEntries(Object.entries(app.context().books).map(([id, b]) => [id, b.title]));
+    const cats = app.expenseCategories?.() || [
+      'Printing & Production',
+      'Shipping & Postage',
+      'Marketing & Advertising',
+      'Software & Subscriptions',
+      'Editorial & Proofreading',
+      'Travel',
+      'Supplies',
+      'Other',
+    ];
+    const catOpts = Object.fromEntries(cats.map((c) => [c, c]));
+    return `<form class="ag-card" id="ag-expense"><h3>Log book expense</h3>
+      <p>Saves the expense and its completion record together where supported, then tracks receipt storage and Sheet export separately. Business expenses, refunds, splits and edits stay in their existing screens.</p>
+      <div class="ag-fields">
+        <label>Title<select name="bookId" required>${options(books, d.bookId)}</select></label>
+        <label>Date<input name="date" type="date" required value="${esc(d.date || today())}"></label>
+        <label>Amount<input name="amount" type="number" inputmode="decimal" step="0.01" min="0.01" required value="${esc(d.amount ?? '')}"></label>
+        <label>Category<select name="cat">${options(catOpts, d.cat || cats[0])}</select></label>
+      </div>
+      <label>Description<input name="desc" required maxlength="300" value="${esc(d.desc || '')}" placeholder="Paper stock for second printing"></label>
+      <div class="ag-fields">
+        <label>Reference (optional)<input name="ref" maxlength="160" value="${esc(d.ref || '')}"></label>
+        <label>Bank account (optional)<input name="bankAccount" maxlength="120" value="${esc(d.bankAccount || '')}" placeholder="TD Chequing"></label>
+        <label>Bank line ID (optional)<input name="bankLine" maxlength="120" value="${esc(d.bankLine || '')}"></label>
+        <label>Email message ID (optional)<input name="emailMsgId" maxlength="120" value="${esc(d.emailMsgId || '')}"></label>
+      </div>
+      <label>Receipt photo or PDF (optional)<input name="receiptFile" type="file" accept="image/*,application/pdf"></label>
+      <div class="ag-line"><button type="submit" class="btn gold sys-target">Review and approve</button>${btn('cancel-expense', 'Cancel')}</div></form>`;
+  }
+  async function hashFile(file) {
+    if (!file || !crypto?.subtle?.digest) return '';
+    try {
+      const buf = await file.arrayBuffer();
+      const digest = await crypto.subtle.digest('SHA-256', buf);
+      return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+    } catch {
+      return '';
+    }
+  }
+  function expenseDeps(uploadFile) {
+    return {
+      uid,
+      authorized,
+      ready,
+      getBooks: () => app.context().books,
+      getStates: () => app.context().states,
+      getBusinessExpenses: () => app.context().input?.taxCenter?.businessExpenses || [],
+      getBankData: () => app.bankData?.() || null,
+      supportsAtomic: !!(
+        window.agentCloud?.commitBookExpense &&
+        navigator.onLine &&
+        app.isFirestoreBook?.(expenseDraft?.bookId || '')
+      ),
+      hasSheets: !!app.hasSheets?.(),
+      commitAtomic: (args) => window.agentCloud.commitBookExpense(args),
+      verifyExpense: ({ uid: u, bookId, operationId }) => window.agentCloud.verifyBookExpense(u, bookId, operationId),
+      exportExpenseRow: app.exportExpenseRow,
+      uploadReceipt: uploadFile
+        ? async (op) => {
+            if (!app.saveReceipt) return { status: 'failed', error: 'Receipt saving is unavailable here.' };
+            const saved = await app.saveReceipt(uploadFile, op.bookTitle, {
+              date: op.approvedValues.date,
+              desc: op.approvedValues.desc,
+              cat: op.approvedValues.cat,
+              amount: op.approvedValues.amount,
+              currency: op.approvedValues.currency,
+              book: op.bookTitle,
+              index: 0,
+            });
+            return saved?.ref ? { refs: [saved.ref] } : { status: 'failed', error: 'Could not save the receipt.' };
+          }
+        : undefined,
+      onVerified: async (bookId, exp) => {
+        app.onExpenseSaved?.(bookId, exp);
+      },
+      persist: async (op) => {
+        await save(op);
+      },
+    };
+  }
+  function proposalBundleCard(g) {
+    const stockLines = Object.entries(g.stockDeltasByBook || {})
+      .map(([bid, d]) => line(`${app.context().books[bid]?.title || bid} stock`, (d > 0 ? '+' : '') + d))
+      .join('');
+    const moneyLines = Object.entries(g.moneyDeltasByCurrency || {})
+      .map(([cur, amt]) => line(`Money · ${cur}`, `${amt > 0 ? '+' : ''}${Number(amt).toFixed(2)} ${cur}`))
+      .join('');
+    const rows = g.items
+      .map((it) => {
+        const blocked = g.blockedReasons?.[it.id];
+        const irr = it.irreversibility || irreversibilityInfo(it.sensitiveKind || it.kind);
+        const isInv = it.kind === 'invoice';
+        const summary = isInv
+          ? `${it.after?.num || ''} · Owner: ${app.context().books[it.ownerBookId]?.title || it.ownerBookId} · ${Number(it.after?.total || 0).toFixed(2)} ${it.currency}${it.emptyDueToDeps ? ' (skipped — no sales selected)' : ''}`
+          : JSON.stringify(it.after || {});
+        const controls =
+          it.status === 'blocked'
+            ? ''
+            : btn('pg-toggle', it.status === 'selected' ? 'Deselect' : 'Select', JSON.stringify([g.id, it.id, it.status === 'selected' ? 'deselected' : 'selected'])) +
+              btn('pg-toggle', 'Postpone', JSON.stringify([g.id, it.id, 'postponed'])) +
+              (it.kind !== 'invoice' ? btn('pg-edit', 'Correct field', JSON.stringify([g.id, it.id])) : '');
+        return `<div class="ag-card">
+          <strong>${esc(it.kind)}${it.sensitiveKind ? ' · Separate confirmation required' : ''}</strong>
+          <p>Status: ${esc(it.effectiveStatus || it.status)}${it.sources?.length ? ' · Sources: ' + esc(it.sources.join(', ')) : ''}</p>
+          ${it.before != null ? `<p>Before: ${esc(typeof it.before === 'object' ? JSON.stringify(it.before) : it.before)}</p>` : ''}
+          <p>After: ${esc(summary)}</p>
+          <p>${esc(irr.cannotUndo)}</p>
+          ${blocked ? `<p><strong>Blocked:</strong> ${esc(blocked)}</p>` : ''}
+          <div class="ag-line">${controls}</div>
+        </div>`;
+      })
+      .join('');
+    return card(
+      g.summary || 'Linked proposal plan',
+      stockLines + moneyLines + rows,
+      btn('pg-drop', 'Dismiss plan', g.id),
+    );
+  }
   function review() {
     if (!ready()) return '<p>Waiting for current records.</p>';
     report = inspect(app.context(), report?.area || 'overview', edit?.bookId || '', edit || {});
-    return `<div class="ag-line">${btn('all', 'Review whole shop')}${btn('bulk', 'Preview bulk edits')}${btn('receipts', 'Review receipts')}</div>
+    const bundles = records()
+      .filter((x) => x.kind === 'proposal-graph' && x.status !== 'dismissed')
+      .map(proposalBundleCard)
+      .join('');
+    const coverage = buildCoverageReport({
+      lastSuccessAt,
+      online: navigator.onLine,
+      sheetsConnected: !!app.hasSheets?.(),
+      cappedCount: schedule?.full ? 50 : 0,
+      providerOutOfCredits,
+    });
+    const coverageCard = `<details class="ag-card"><summary>Check coverage · ${coverage.lastSuccessAt ? 'Last ok ' + esc(new Date(coverage.lastSuccessAt).toLocaleString()) : 'No completed check yet'}${coverage.gaps.length ? ' · ' + coverage.gaps.length + ' gap' + (coverage.gaps.length === 1 ? '' : 's') : ''}</summary>${coverage.gaps.length ? `<ul>${coverage.gaps.map((g) => `<li>${esc(g)}</li>`).join('')}</ul>` : '<p>All connected checks are up to date.</p>'}</details>`;
+    return `<div class="ag-line">${btn('all', 'Review whole shop')}${btn('new-expense', 'Log book expense')}${btn('new-plan', 'Plan linked changes')}${btn('bulk', 'Preview bulk edits')}${btn('receipts', 'Review receipts')}</div>
+      ${coverageCard}${expenseDraft ? expenseForm() : ''}${bundles}
       ${records()
         .filter((x) => x.kind === 'work' && x.status === 'open')
         .map(workCard)
@@ -363,20 +525,40 @@ export async function mount(app) {
     return (
       records()
         .filter((x) => x.kind !== 'settings')
-        .map((x) =>
-          card(
-            x.name || 'Shop check',
-            `<p>${esc(x.status)} · ${esc(new Date(x.updated).toLocaleString())} ${x.dirty ? '· On this device' : ''}</p><p>${esc(x.summary)}</p>
-       ${x.conflict ? '<p>Newer copy received. Your unsynced version is preserved below.</p><pre>' + esc(x.conflict) + '</pre>' : ''}`,
+        .map((x) => {
+          const isExpOp = x.opType === BOOK_EXPENSE_OP_TYPE;
+          const rec = isExpOp ? recoveryActionsForOp(x) : null;
+          const phases = isExpOp
+            ? line('Expense', x.expenseStatus) +
+              line('Receipt', x.receiptStatus) +
+              line('Sheet export', x.sheetExportStatus) +
+              (x.sheetExportError ? `<p>${esc(x.sheetExportError)}</p>` : '') +
+              (rec.checkItems.length
+                ? `<div><strong>What to check before retrying</strong><ul>${rec.checkItems.map((c) => `<li>${esc(c)}</li>`).join('')}</ul></div>`
+                : '')
+            : '';
+          const buttons =
             (x.conflict ? btn('accept', 'Keep newer version', x.id) : '') +
-              (x.kind === 'work' && x.status === 'postponed' ? btn('reopen', 'Return to approvals', x.id) : '') +
-              (x.kind === 'task' ? btn('resume', 'Continue', x.id) : '') +
-              (x.kind === 'proposal' && x.status === 'open' && x.items.length && !get('execution-' + x.agentId)
-                ? btn('restore', 'Review again', x.id)
-                : '') +
-              (x.kind === 'receipt' && x.items?.length ? btn('undo', 'Preview undo', x.id) : ''),
-          ),
-        )
+            (isExpOp && rec.canVerify ? btn('verify-op', 'Check saved records', x.id, true) : '') +
+            (isExpOp && rec.canRetryExport ? btn('retry-export', 'Retry export', x.id, true) : '') +
+            (isExpOp && rec.canRetryExpense ? btn('review-expense-op', 'Review and approve again', x.id) : '') +
+            (x.kind === 'work' && x.status === 'postponed' ? btn('reopen', 'Return to approvals', x.id) : '') +
+            (x.kind === 'task' && x.status === 'Investigating' ? btn('cancel-task', 'Stop', x.id) : '') +
+            (x.kind === 'task' && x.status !== 'cancelled' ? btn('resume', 'Continue', x.id) : '') +
+            (x.kind === 'proposal' && x.status === 'open' && x.items.length && !get('execution-' + x.agentId)
+              ? btn('restore', 'Review again', x.id)
+              : '') +
+            (!isExpOp && x.kind === 'receipt' && x.items?.length ? btn('undo', 'Preview undo', x.id) : '');
+          const origin = x.kind === 'finding'
+            ? 'Existing scheduled email check'
+            : (x.opType === BOOK_EXPENSE_OP_TYPE || x.kind === 'receipt' ? 'Agent-approved change' : 'Review record');
+          return card(
+            x.name || 'Shop check',
+            `<p><strong>${esc(origin)}</strong> · ${esc(x.status)} · ${esc(new Date(x.updated).toLocaleString())} ${x.dirty ? '· On this device' : ''}</p><p>${esc(x.summary)}</p>${phases}
+       ${x.conflict ? '<p>Newer copy received. Your unsynced version is preserved below.</p><pre>' + esc(x.conflict) + '</pre>' : ''}`,
+            buttons,
+          );
+        })
         .join('') || '<p>Completed checks and decisions will appear here.</p>'
     );
   }
@@ -392,11 +574,13 @@ export async function mount(app) {
       card(
         'Scheduled email checks',
         `<p>Use the connected Google Sheet to count likely receipts and deliveries. Existing scans keep their settings. No customer messages are sent.</p>
-        <p>${schedule ? esc(schedule.cadence + ' · Last check ' + (schedule.last || 'never')) : 'Requires the v67 Sheet script.'}</p>`,
+        <p>${schedule ? esc(schedule.cadence + ' · Last check ' + (schedule.last || 'never')) : 'Requires the v68 Sheet script. Older scripts still support local checks.'}</p>
+        ${schedule?.lastError ? `<p><strong>Last check issue:</strong> ${esc(schedule.lastError)}</p>` : ''}`,
         btn('schedule', 'Check status', 'status') +
           btn('schedule', 'Hourly', 'hourly') +
           btn('schedule', 'Daily around 8', 'daily') +
-          btn('schedule', 'Turn off', 'off'),
+          btn('schedule', 'Turn off', 'off') +
+          btn('digest', 'Send owner digest'),
       ) +
       card(
         'Private workspace',
@@ -436,11 +620,12 @@ export async function mount(app) {
       <p>${esc(subject)} · ${esc(routes[tab] || tab)}</p>
       <label>What would you like checked?<textarea id="ag-request" rows="4" placeholder="Review sales, expenses and outstanding invoices this month"></textarea></label>
       <div class="ag-line">${btn('ask', 'Ask assistant', '', true)}${btn('voice', 'Speak')}${btn('log', 'Preview Quick Log')}</div>
-      <p>Ask uses your configured AI. Quick Log opens a separate review before saving.</p>
+      <label>Attach receipt image, PDF, or CSV draft<input id="ag-file" type="file" accept="image/*,application/pdf,.csv,text/csv"></label>
+      <p>Ask uses your configured AI. Files become local review drafts and are never saved automatically.</p>
       <h3>Local checks</h3><div class="ag-line">${Object.entries(areas)
         .map(([k, v]) => btn('inspect', v, k))
         .join('')}</div>
-      <h3>Prepare work</h3><div class="ag-line">${btn('new', 'Plan a fair', 'inventory')}${btn('receipts', 'Receipt photo or PDF')}${btn('bank', 'Bank CSV')}${btn('page', 'Approvals', 'approvals')}${btn('page', 'Goals', 'goals')}</div>
+      <h3>Prepare work</h3><div class="ag-line">${btn('new-expense', 'Log book expense')}${btn('new', 'Plan a fair', 'inventory')}${btn('receipts', 'Receipt photo or PDF')}${btn('bank', 'Bank CSV')}${btn('page', 'Approvals', 'approvals')}${btn('page', 'Goals', 'goals')}</div>
       <p>Purchases, refunds, sending and other sensitive actions require review in their original screen.</p>`;
     if (!drawer.open) drawer.showModal();
     el('ag-request').focus();
@@ -461,7 +646,7 @@ export async function mount(app) {
       signal: AbortSignal.timeout(20000),
     });
     const out = await res.json();
-    if (!out.ok || !authorized()) throw Error(out.error || 'Paste the v67 Sheet script and redeploy it.');
+    if (!out.ok || !authorized()) throw Error(out.error || 'Paste the v68 Sheet script and redeploy it.');
     return out;
   }
   async function findings() {
@@ -470,21 +655,26 @@ export async function mount(app) {
     const { findings = [] } = inbox;
     schedule = { ...schedule, cadence: schedule?.cadence || 'Scheduled', last: inbox.last, full: inbox.full };
     if (inbox.full) notice = 'Checks paused. Review scheduled findings to free space.';
-    for (const f of findings) {
-      const id = 'mail-' + f.id;
-      if (!get(id))
-        await save({
-          id,
-          kind: 'finding',
-          name: 'Email check',
-          status: 'open',
-          receipts: f.receipts,
-          deliveries: f.deliveries,
-          openCall: f.openCall,
-          receiptScan: f.receiptScan,
-          capped: f.capped,
-          through: f.through,
-        });
+    const { fresh } = dedupeFindings(
+      records(),
+      findings.map((f) => ({ ...f, id: 'mail-' + f.id, source: 'mail', sourceId: f.id, revision: f.through || 0 })),
+    );
+    for (const f of fresh) {
+      await save({
+        id: f.id,
+        kind: 'finding',
+        source: 'mail',
+        sourceId: f.sourceId,
+        dedupeKey: f.dedupeKey,
+        name: 'Email check',
+        status: 'open',
+        receipts: f.receipts,
+        deliveries: f.deliveries,
+        openCall: f.openCall,
+        receiptScan: f.receiptScan,
+        capped: f.capped,
+        through: f.through,
+      });
     }
   }
   async function check(g) {
@@ -512,7 +702,12 @@ export async function mount(app) {
     if (!active || !intel || running || document.hidden) return;
     running = true;
     try {
-      if (ready()) for (const g of goals().filter((g) => due(g, today()) && !g.conflict)) await check(g);
+      if (ready()) {
+        const reconciled = reconcileWorkAgainstLive(records(), app.context());
+        for (const item of reconciled.resolved) await save(item);
+        for (const g of goals().filter((g) => goalDue(g, today()) && !g.conflict)) await check(g);
+        lastSuccessAt = new Date().toISOString();
+      }
       if (navigator.onLine) {
         await findings().catch((e) => {
           error = e.message;
@@ -542,7 +737,19 @@ export async function mount(app) {
     if (!text.trim()) throw Error('Enter a question first.');
     navigate('assistant');
     el('intel-input').value = text;
-    await intel.sendIntelMessage();
+    try {
+      await intel.sendIntelMessage();
+      providerOutOfCredits = false;
+    } catch (err) {
+      if (isCreditExhaustedError(err)) {
+        providerOutOfCredits = true;
+        notice = 'Approved AI provider is out of credits. Showing local checks instead.';
+        report = { area: 'overview' };
+        navigate('approvals');
+        return;
+      }
+      throw err;
+    }
   }
   async function restage(items, undo = false, revise = false, agentId) {
     const ctx = intel.intelContext();
@@ -606,9 +813,127 @@ export async function mount(app) {
         return;
       case 'page':
         edit = null;
+        expenseDraft = null;
         report = null;
         navigate(id);
         return;
+      case 'new-plan': {
+        const ctx = app.context();
+        const bid = ctx.activeBook && ctx.activeBook !== 'all' && ctx.books[ctx.activeBook]
+          ? ctx.activeBook
+          : Object.keys(ctx.books)[0] || '';
+        const book = ctx.books[bid];
+        if (!book) throw Error('Load a title before creating a linked proposal.');
+        const stores = ctx.states[bid]?.stores || [];
+        const unbilled = (ctx.states[bid]?.ledger || []).filter(e => e && !e.voided && e.type === 'Sale' && e.status === 'pending' && !e.invoiceId);
+        const items = unbilled.slice(0, 10).map((e) => ({
+          id: 'sale-' + e.id,
+          kind: 'consignmentMove',
+          bookId: bid,
+          moveType: 'Sale',
+          before: { status: e.status, invoiceId: null },
+          after: { type: 'Sale', storeName: e.storeName || stores.find(st => st.id === e.storeId)?.name || 'Store', qty: e.qty, amountDue: e.amountDue },
+          sources: ['ledger:' + e.id],
+        }));
+        if (items.length) {
+          items.push({
+            id: 'inv-draft-' + bid,
+            kind: 'invoice',
+            ownerBookId: bid,
+            dependsOn: items.map((x) => x.id),
+            after: { taxRate: 0 },
+          });
+        }
+        if (!items.length) throw Error('No unbilled pending consignment sales found on this title.');
+        const graph = createProposalGraph({
+          id: 'pg-' + crypto.randomUUID(),
+          summary: `Unbilled consignment sales & draft invoice · ${book.title}`,
+          items,
+          ctx: { ...ctx, bankData: app.bankData?.() || null },
+        });
+        await save({ ...graph, kind: 'proposal-graph', name: graph.summary, status: 'open' });
+        navigate('approvals');
+        return;
+      }
+      case 'pg-toggle': {
+        const [gid, itemId, nextStatus] = JSON.parse(id);
+        const g = get(gid);
+        if (!g) return;
+        const updated = setProposalItemStatus(g, itemId, nextStatus, {
+          ...app.context(),
+          bankData: app.bankData?.() || null,
+        });
+        await save({ ...updated, kind: 'proposal-graph', name: updated.summary, status: 'open' });
+        break;
+      }
+      case 'pg-edit': {
+        const [gid, itemId] = JSON.parse(id);
+        const g = get(gid);
+        const it = g?.items?.find((x) => x.id === itemId);
+        if (!g || !it) return;
+        const field = window.prompt('Which field would you like to correct?', Object.keys(it.after || {})[0] || 'qty');
+        if (!field) return;
+        const expectedFieldVersion = Number(it.fieldVersions?.[field] || 0);
+        const value = window.prompt(`New value for ${field}`, String(it.after?.[field] ?? ''));
+        if (value == null) return;
+        const updated = applyFieldCorrection(g, itemId, field, value, {
+          expectedFieldVersion,
+          ctx: { ...app.context(), bankData: app.bankData?.() || null },
+        });
+        await save({ ...updated, kind: 'proposal-graph', name: updated.summary, status: 'open' });
+        break;
+      }
+      case 'pg-drop': {
+        if (!x) return;
+        await save({ ...x, status: 'dismissed' });
+        break;
+      }
+      case 'new-expense': {
+        const ctx = app.context();
+        const defaultBook = ctx.activeBook && ctx.activeBook !== 'all' && ctx.books[ctx.activeBook]
+          ? ctx.activeBook
+          : Object.keys(ctx.books)[0] || '';
+        expenseDraft = {
+          operationId: crypto.randomUUID(),
+          bookId: defaultBook,
+          date: ctx.today,
+        };
+        navigate('approvals');
+        return;
+      }
+      case 'cancel-expense':
+        expenseDraft = null;
+        break;
+      case 'verify-op': {
+        if (!x || x.opType !== BOOK_EXPENSE_OP_TYPE) return;
+        if (!window.agentCloud?.verifyBookExpense || !navigator.onLine) {
+          throw Error('Reconnect to verify saved records on the server.');
+        }
+        const verified = await verifyBookExpenseOp(x, {
+          ...expenseDeps(null),
+          supportsAtomic: true,
+        });
+        notice = verified.summary;
+        break;
+      }
+      case 'retry-export': {
+        if (!x || x.opType !== BOOK_EXPENSE_OP_TYPE) return;
+        const retried = await retryBookExpenseExport(x, expenseDeps(null));
+        notice = retried.sheetExportStatus === 'exported'
+          ? 'Google Sheet export completed.'
+          : (retried.sheetExportError || retried.status);
+        break;
+      }
+      case 'review-expense-op': {
+        if (!x || x.opType !== BOOK_EXPENSE_OP_TYPE) return;
+        expenseDraft = {
+          operationId: x.operationId,
+          bookId: x.bookId,
+          ...x.approvedValues,
+        };
+        navigate('approvals');
+        return;
+      }
       case 'new':
         edit = {
           area: id || 'overview',
@@ -687,12 +1012,18 @@ export async function mount(app) {
         el('intel-bulk').open = true;
         return;
       case 'pack': {
-        const current = inspect(app.context(), 'inventory', id, edit || {}).rows[0]?.stock;
+        const ctx = app.context();
+        const book = ctx.books[id];
+        const state = ctx.states[id];
+        const prior = report?.rows?.find((r) => r.id === id)?.stock;
+        const proj = buildStockProjection(book, state, today(), edit || {});
+        const current = inspect(ctx, 'inventory', id, edit || {}).rows[0]?.stock;
         if (
           !ready() ||
           !current?.packed ||
           current.conflict ||
-          JSON.stringify(current) !== JSON.stringify(report.rows.find((r) => r.id === id)?.stock)
+          JSON.stringify(current) !== JSON.stringify(prior) ||
+          (prior?.packingFingerprint && !isPackingListValid({ fingerprint: prior.packingFingerprint, qty: current.packed }, proj).valid)
         ) {
           draw();
           throw Error('Stock changed. Review the new quantities.');
@@ -750,6 +1081,11 @@ export async function mount(app) {
           ...x,
           status: { done: 'reviewed', postpone: 'postponed', reject: 'rejected', reopen: 'open' }[a],
         });
+        break;
+      case 'cancel-task':
+        if (!x) return;
+        intel.stopIntelTurn();
+        await save({ ...x, status: 'cancelled', summary: 'Stopped by publisher. Remaining steps cancelled.' });
         break;
       case 'resume':
         await ask(
@@ -811,9 +1147,23 @@ export async function mount(app) {
         )
           return;
         schedule = await sheet('agentschedule', { op: id === 'status' ? 'status' : 'set', cadence: id });
-        if (!schedule.cadence) throw Error('Paste the v67 Sheet script and redeploy it.');
+        if (!schedule.cadence) throw Error('Paste the v68 Sheet script and redeploy it.');
         await save({ ...settings(), watch: schedule.cadence !== 'off' });
         await findings();
+        break;
+      }
+      case 'digest': {
+        const pending = openBatches().length + records().filter((r) => r.kind === 'work' && r.status === 'open').length;
+        const openFindings = records().filter((r) => r.kind === 'finding' && r.status === 'open').length;
+        const digestText = `Pending decisions: ${pending}\nScheduled email checks: ${openFindings}\nDate: ${today()}`;
+        const gate = await requireSeparateConfirmation(
+          'message',
+          { record: 'Owner-only shop digest', recipient: 'Your publisher email (Sheet owner)', timing: 'Send now' },
+          (opts) => confirmDialog(opts.message, opts),
+        );
+        if (!gate.confirmed) return;
+        await sheet('agentdigest', { summary: digestText });
+        notice = 'Owner digest sent to your publisher address.';
         break;
       }
       case 'ack':
@@ -874,6 +1224,7 @@ export async function mount(app) {
     uid,
     hide,
     show,
+    open,
     ready,
     dispose() {
       hide();
@@ -1020,7 +1371,70 @@ export async function mount(app) {
   });
   listen(root, 'submit', async (e) => {
     e.preventDefault();
-    if (e.target.id !== 'ag-goal' || !authorized()) return;
+    if (!authorized()) return;
+    if (e.target.id === 'ag-expense') {
+      try {
+        const fd = new FormData(e.target);
+        const bookId = String(fd.get('bookId') || '');
+        const ctx = app.context();
+        const book = ctx.books[bookId];
+        if (!book) throw Error('Select a loaded title.');
+        const file = fd.get('receiptFile');
+        const hasFile = file instanceof File && file.size > 0;
+        const fileHash = hasFile ? await hashFile(file) : '';
+        const op = buildBookExpenseOperation({
+          operationId: expenseDraft?.operationId || crypto.randomUUID(),
+          bookId,
+          book,
+          expense: {
+            desc: String(fd.get('desc') || '').trim(),
+            cat: String(fd.get('cat') || 'Other').trim(),
+            date: String(fd.get('date') || ''),
+            amount: Number(fd.get('amount') || 0),
+            ref: String(fd.get('ref') || '').trim(),
+          },
+          bankAccount: String(fd.get('bankAccount') || '').trim(),
+          bankLine: String(fd.get('bankLine') || '').trim(),
+          emailMsgId: String(fd.get('emailMsgId') || '').trim(),
+          fileHash,
+          hasFileToUpload: hasFile,
+        });
+        const supportsAtomic = !!(
+          window.agentCloud?.commitBookExpense &&
+          navigator.onLine &&
+          app.isFirestoreBook?.(bookId)
+        );
+        const ok = await confirmDialog(
+          `Save this book expense to ${book.title}?` +
+            (supportsAtomic ? ' The expense and its completion record save together.' : ' Atomic save is unavailable right now, so this will stop before writing.'),
+          {
+            title: 'Approve book expense',
+            okLabel: 'Save expense',
+            details: [
+              ['Book', book.title],
+              ['Date', op.approvedValues.date],
+              ['Description', op.approvedValues.desc],
+              ['Category', op.approvedValues.cat],
+              ['Amount', `${op.approvedValues.amount.toFixed(2)} ${op.approvedValues.currency}`],
+              ['Receipt', hasFile ? file.name : (op.approvedValues.emailMsgId ? 'Linked email ID' : 'None')],
+            ],
+          },
+        );
+        if (!ok || !authorized()) return;
+        const out = await executeBookExpenseOp(op, {
+          ...expenseDeps(hasFile ? file : null),
+          supportsAtomic,
+        });
+        expenseDraft = null;
+        notice = out.summary;
+        navigate('activity');
+        void sync();
+      } catch (err) {
+        warn(err);
+      }
+      return;
+    }
+    if (e.target.id !== 'ag-goal') return;
     try {
       const data = Object.fromEntries(new FormData(e.target));
       if (
@@ -1028,11 +1442,50 @@ export async function mount(app) {
         ['reserved', 'buffer', 'incoming', 'target', 'minimum', 'unit'].some((k) => Number(data[k]))
       )
         throw Error('Choose one title for your packing plan.');
-      const g = { ...data, kind: 'goal', id: edit?.id || crypto.randomUUID(), status: 'active' };
+      const g = normalizeGoal({ ...data, kind: 'goal', id: edit?.id || crypto.randomUUID(), status: 'active' });
       report = await check(g);
       edit = g;
       navigate('approvals');
       void sync();
+    } catch (err) {
+      warn(err);
+    }
+  });
+  listen(drawer, 'change', async (e) => {
+    if (e.target.id !== 'ag-file' || !authorized()) return;
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const name = String(file.name || 'upload');
+      if (/\.csv$/i.test(name) || file.type === 'text/csv') {
+        const text = await file.text();
+        const rows = text.split(/\r?\n/).filter(Boolean).length;
+        await save({
+          id: 'draft-' + crypto.randomUUID(),
+          kind: 'work',
+          name: 'CSV import draft',
+          status: 'open',
+          step: { area: 'bank', bookId: '', reason: `Review ${Math.max(0, rows - 1)} CSV rows from ${name}`, draft: '' },
+          summary: `Uploaded ${name} (${Math.max(0, rows - 1)} rows). Open Bank Check to import.`,
+        });
+        notice = `Saved CSV draft (${name}) in Approvals.`;
+        drawer.close();
+        navigate('approvals');
+      } else {
+        const ctx = app.context();
+        const bid = ctx.activeBook && ctx.activeBook !== 'all' && ctx.books[ctx.activeBook]
+          ? ctx.activeBook
+          : Object.keys(ctx.books)[0] || '';
+        expenseDraft = {
+          operationId: crypto.randomUUID(),
+          bookId: bid,
+          date: ctx.today,
+          desc: name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').slice(0, 120),
+        };
+        notice = `Prepared book-expense draft from ${name}. Attach and approve in Approvals.`;
+        drawer.close();
+        navigate('approvals');
+      }
     } catch (err) {
       warn(err);
     }

@@ -1160,7 +1160,7 @@ import {
 import { STRIPE_CHARGE_PI_KEY, isWebsiteFulfilled, promisedPreorders, rememberChargeIntents } from './lib/website-link.js';
 import { startAppSearch } from './features/app-search.js';
 import { cloudCostsRow, preloadCloudCosts, renderCloudCosts, startCloudCosts } from './features/cloud-costs.js';
-import { BACKEND_FEATURES, callCloud, hasBackend, isCloudRoute, loadBackendRoutes } from './lib/cloud-api.js';
+import { BACKEND_FEATURES, callCloud, hasBackend, isCloudRoute, loadBackendRoutes, queueSheetsOutbox } from './lib/cloud-api.js';
 import { appSwitchBooksReady, openWebsiteDetailDiffs, openWebsiteShopBooks, refreshAppSwitch, startAppSwitch } from './features/app-switch.js';
 import { WEBSITE_TAB_NAME, openOnWebsiteHtml, websiteOrderUrl } from './lib/app-switch.js';
 import { reviewTaskStillOpen } from './lib/review-queue.js';
@@ -3923,7 +3923,7 @@ export let notifyUrl = storageGet('lm-notify-url');
 // The Apps Script `scriptVersion` the client expects. Bump this (and the value
 // in apps-script/Code.gs) whenever Code.gs gains behaviour that needs a fresh
 // deploy — the connection card flags any older deployed version as outdated.
-export const EXPECTED_SCRIPT_VERSION = 'v67';
+export const EXPECTED_SCRIPT_VERSION = 'v68';
 // What the connected spreadsheet last told us it was running. Null until a
 // version check has actually answered — an unknown version is not a mismatch,
 // so the To-do list stays quiet rather than inventing a problem.
@@ -6292,7 +6292,47 @@ export function switchTab(name) {
           ready: () => !catalogLoadFailed && !startupPreviewActive() && !TAX_CENTER?._preview,
           context: () => ({books:BOOKS, states, today:today(), input:attentionInput(), activeBook}),
           intel: () => intelScreen.get(), switchTab, switchBook, openTodoItem, openFairKitModal: reviewFairPacking,
-          sheets: () => sheetsUrl, quick: () => quickLogFeature.get(), showToast,
+          sheets: () => sheetsUrl,
+          hasSheets: () => hasBackend('sheets', sheetsUrl),
+          isFirestoreBook: (bookId) => !!window._useFirestoreForBook?.(bookId),
+          bankData: () => {
+            try {
+              const uid = window._fbAuth?.currentUser?.uid || '';
+              return JSON.parse(localStorage.getItem(`lyrical-bank-check-v1:${uid}`) || 'null');
+            } catch { return null; }
+          },
+          saveReceipt: (file, bookTitle, meta) => saveReceiptBestEffort(file, bookTitle, meta),
+          exportExpenseRow: async (payload) => {
+            if (isTestBookId(payload?.book)) return { skipped: true };
+            if (isCloudRoute('sheets')) {
+              return queueSheetsOutbox(payload.sheetsId, payload);
+            }
+            if (!sheetsUrl) throw Object.assign(Error('No Google Sheet connected'), { definite: true });
+            try {
+              return await postToSheets({
+                version: 2,
+                eventId: payload.sheetsId,
+                action: 'add',
+                sentAt: new Date().toISOString(),
+                payload,
+              }, sheetsUrl, { simulate: false });
+            } catch (err) {
+              const msg = String(err?.message || '');
+              if (/rejected/i.test(msg)) err.definite = true;
+              throw err;
+            }
+          },
+          onExpenseSaved: (bookId, expense) => {
+            const st = states[bookId];
+            if (!st) return;
+            st.expenses ||= [];
+            if (!st.expenses.some(e => e && e.operationId === expense.operationId)) {
+              st.expenses.unshift(expense);
+            }
+            if (activeBook === bookId) renderExpenses();
+            updateDash();
+          },
+          quick: () => quickLogFeature.get(), showToast,
         })).catch(e => console.warn('Agent unavailable',e));
       } else window.shopAgent?.hide();
     }
@@ -12308,7 +12348,7 @@ function confirmConsignPayment() {
     t.rows.forEach((e, i) => { if (worthStamping(parts[i])) e.payment = parts[i]; });
     if (rec.currency !== bookCode || Math.abs(rec.amount - t.expected.amount) >= 0.01 || rec.currency !== t.expected.currency) t.inv.payment = rec;
     applyInvoicePaid(t.inv, t.bookId, s);
-    for (const e of t.rows) if (sheetsUrl && e.sheetsId) {
+    for (const e of t.rows) if (hasBackend('sheets', sheetsUrl) && e.sheetsId) {
       try { syncToSheets(consignmentSyncPayload(t.book, e)); } catch (err) { console.error(err); }
     }
     const after = _cpCtx && _cpCtx.after;
@@ -12328,7 +12368,7 @@ function confirmConsignPayment() {
   if (!settleLedgerSalePaid(s, e)) { closeM('consign-payment'); return; }
   if (worthStamping(rec)) e.payment = rec;
   maybeAutoPayInvoiceForLedger(s, e);
-  if (sheetsUrl && e.sheetsId) {
+  if (hasBackend('sheets', sheetsUrl) && e.sheetsId) {
     try { syncToSheets(consignmentSyncPayload(t.book, e)); } catch (err) { console.error(err); }
   }
   closeM('consign-payment');
@@ -12785,7 +12825,7 @@ async function convertKeptAllToReceived() {
   closeM('edit-entry');
   renderHist(); updateDash(); renderArtistTransfers(); await saveState(activeBook);
 
-  if (sheetsUrl && !h.consignmentLink) {
+  if (hasBackend('sheets', sheetsUrl) && !h.consignmentLink) {
     const nativeCur = normalizeCurrencyCode(getBookCurrencyCode(book), 'CAD');
     const totalNative = h.qty * h.price;
     const cadEquiv = cadEquivalentForSale({ nativeCurrency: nativeCur, totalNative, payment: h.payment });
@@ -12968,7 +13008,7 @@ function saveHistEntryEdit(s, book) {
 
   // Sync edit to sheets. Skip consignment-mirrored hist entries: the matching
   // ledger row is the canonical record and would just overwrite this write.
-  if (sheetsUrl && !h.consignmentLink) {
+  if (hasBackend('sheets', sheetsUrl) && !h.consignmentLink) {
     if (h.voided) {
       // A voided entry has no row in the sheet — remove any match, don't re-add.
       syncHistoryVoidDeletion(h, true);
@@ -12986,7 +13026,7 @@ function saveHistEntryEdit(s, book) {
  * their ledger row is the record that reaches the sheet.
  */
 export function syncHistRowToSheets(h, book, { order = true, shipping = true } = {}) {
-  if (!h || !book || !sheetsUrl || h.consignmentLink) return;
+  if (!h || !book || !hasBackend('sheets', sheetsUrl) || h.consignmentLink) return;
   const nativeCur = normalizeCurrencyCode(getBookCurrencyCode(book), 'CAD');
   if (order) {
     const totalNative = h.qty * h.price;
@@ -13102,13 +13142,13 @@ function saveLedgerEntryEdit(s, book) {
   syncHistMirrorFromLedger(s, e, mirror);
 
   // Sync ledger edit to sheets. A voided entry is removed; otherwise upsert.
-  if (sheetsUrl && e.sheetsId) {
+  if (hasBackend('sheets', sheetsUrl) && e.sheetsId) {
     if (e.voided) {
       syncLedgerVoid(e, true, book);
     } else {
       syncToSheets(consignmentSyncPayload(book, e));
     }
-  } else if (sheetsUrl) {
+  } else if (hasBackend('sheets', sheetsUrl)) {
     // No stable id means there's no row we can safely target: writing one
     // would append a duplicate instead of replacing the original. Say so,
     // rather than letting the sheet keep the old amount with no warning.
@@ -15488,6 +15528,7 @@ function cloudServicesRowStatus() {
 function settingsHomeGroups() {
   const ship = settingsPillState(['shippo', 'canadapost', 'chitchats', 'zonos']);
   const ai = settingsPillState(['gemini']);
+  const cloudAi = TAX_CENTER.settings?.aiProvider !== 'legacy' && isCloudRoute('receiptAi');
   const cloudSheetRoute = isCloudRoute('sheets');
   const cloudLinked = Boolean(_cloudStatusCache.spreadsheetId || _cloudStatusCache.spreadsheetUrl);
   const sheetOn = cloudSheetRoute ? cloudLinked : Boolean(sheetsUrl);
@@ -15510,14 +15551,14 @@ function settingsHomeGroups() {
     {
       label: 'Connections & Cloud',
       rows: [
-        { title: 'Cloud services', sub: 'Firebase Cloud, Google sign-in, Sheet link & backend keys', ...cloudServicesRowStatus(), part: 'cloudservices' },
+        { title: 'Cloud services', sub: 'Google sign-in, Sheet access and service checks', ...cloudServicesRowStatus(), part: 'cloudservices' },
         { title: 'Google Sheet', sub: cloudSheetRoute ? 'Sync status, full rebuild, and sync log' : 'A copy of every sale and expense',
           status: sheetStatus, tone: sheetOn ? 'ok' : (cloudSheetRoute ? 'need' : 'plain'), part: 'sync' },
         { title: 'Shipping', sub: 'Shippo, Canada Post, Chit Chats and Zonos keys',
           status: ship.total ? `${ship.ready} of ${ship.total} set` : 'Open',
           tone: ship.attention ? 'need' : ship.ready ? 'ok' : 'plain', part: 'shipping' },
-        { title: 'AI and receipts', sub: 'Browser keys for Intelligence chat and direct scans',
-          status: ai.ready ? 'Set' : 'Needs a key', tone: ai.ready ? 'ok' : 'need', part: 'ai' },
+        { title: 'AI and receipts', sub: 'Choose a model for Intelligence and receipt scans',
+          status: cloudAi ? 'Google Cloud' : ai.ready ? 'Set' : 'Needs a key', tone: cloudAi ? 'plain' : ai.ready ? 'ok' : 'need', part: 'ai' },
       ],
     },
     {
@@ -15582,6 +15623,8 @@ registerActions({
 
 function switchSettingsSubTab(subTabName) {
   activeSettingsSubTab = subTabName;
+  const sheetBadge = $('sheets-badge2');
+  if (sheetBadge) sheetBadge.hidden = subTabName === 'cloudservices';
   const subTabs = ['home', 'profit', 'catalog', 'shipping', 'ai', 'sync', 'letterhead', 'cloudcosts', 'cloudservices'];
   subTabs.forEach(tab => {
     const btn = document.getElementById('btn-subtab-' + tab);
@@ -18861,10 +18904,7 @@ export async function sweepPaymentReminders() {
   if (_reminderSweeping) return null;
   const cfg = reminderSettings(getInvoiceSettings());
   if (!cfg.auto) return null;
-  // The mail leaves through the connected Apps Script; without it there is
-  // nothing to send with, and the publisher already gets told the sheet is
-  // disconnected elsewhere.
-  if (!sheetsUrl) return null;
+  if (!hasBackend('mail', sheetsUrl)) return null;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return null;
   if (!canSendNow(new Date())) return null;
 
@@ -19061,7 +19101,7 @@ async function reminderReviewHoldOff(id) {
  * of the queue because it was previewed.
  */
 async function sendTestReminderEmail() {
-  if (!sheetsUrl) { showToast('Connect your Google Sheet first — that is what sends the mail', 'warn'); return; }
+  if (!hasBackend('mail', sheetsUrl)) { showToast('Connect email delivery in Settings first', 'warn'); return; }
 
   const stored = getInvoiceSettings();
   const cfg = reminderSettings({
@@ -19154,7 +19194,7 @@ async function chaseInvoiceNow(id) {
   if (inv.status === 'draft') { showToast(`${inv.num} has not been sent yet — send it before chasing it`, 'warn'); return { ok: false, error: 'draft' }; }
   const to = String(inv.storeEmail || '').trim();
   if (!to) { showToast('No email address on this invoice — add one to remind them', 'warn'); return { ok: false, error: 'no email address' }; }
-  if (!sheetsUrl) { showToast('Connect your Google Sheet first — that is what sends the mail', 'warn'); return { ok: false, error: 'sheet not connected' }; }
+  if (!hasBackend('mail', sheetsUrl)) { showToast('Connect email delivery in Settings first', 'warn'); return { ok: false, error: 'sheet not connected' }; }
 
   const state = invoiceReminderState(inv);
   const already = state.count
