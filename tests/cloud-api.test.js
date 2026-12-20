@@ -10,12 +10,17 @@ import {
   routeFor,
   setRoutesCacheForTest,
 } from '../src/lib/cloud-api.js';
+import { renderCloudServices } from '../src/features/cloud-services.js';
 
 describe('cloud-api.js', () => {
   beforeEach(() => {
     setRoutesCacheForTest({});
     delete window._fbCallCloud;
     delete window._fbWriteSheetsOutbox;
+    delete window._fbReadBackendRoutes;
+    delete window._fbReadCloudConfig;
+    delete window._fbReadOpsState;
+    document.body.innerHTML = '';
     sessionStorage.clear();
   });
 
@@ -79,5 +84,46 @@ describe('cloud-api.js', () => {
       .toBe('1AbCdEfGhIjKlMnOpQrStUvWxYz');
     expect(extractSpreadsheetId('1AbCdEfGhIjKlMnOpQrStUvWxYz')).toBe('1AbCdEfGhIjKlMnOpQrStUvWxYz');
     expect(extractSpreadsheetId('not-a-sheet')).toBe('');
+  });
+
+  it('renders Cloud services calmly in Test Profile without calling Cloud Functions', async () => {
+    document.body.innerHTML = '<div id="cs-body"></div>';
+    sessionStorage.setItem('lm-test-profile', '1');
+    const callSpy = vi.fn(async () => ({ ok: true }));
+    window._fbCallCloud = callSpy;
+
+    await renderCloudServices();
+
+    const html = document.getElementById('cs-body').innerHTML;
+    expect(callSpy).not.toHaveBeenCalled();
+    expect(html).toContain('Test Profile active');
+    expect(html).toContain('Feature routing');
+    expect(html).toContain('Test mode');
+    expect(html).not.toContain('Check failed');
+  });
+
+  it('renders live Cloud services status, active service account, and Gmail OAuth row', async () => {
+    document.body.innerHTML = '<div id="cs-body"></div>';
+    window._fbReadBackendRoutes = async () => ({ shipping: 'cloud' });
+    window._fbReadCloudConfig = async () => ({});
+    window._fbReadOpsState = async () => ({ connected: true, email: 'shop@example.com' });
+    window._fbCallCloud = async (fn, req) => {
+      if (fn === 'money' && req.op === 'aistatus') {
+        return { mailMode: 'gmail', plaidConfigured: true, receiptAi: { geminiApiKey: true, openRouterApiKey: true } };
+      }
+      if (fn === 'sheets' && req.op === 'status') {
+        return { serviceAccount: 'inventory-functions@lyricalmyrical-37c46.iam.gserviceaccount.com', dedicatedSaEnabled: true, pending: 0, failed: 0 };
+      }
+      return { ok: true };
+    };
+
+    await renderCloudServices();
+
+    const html = document.getElementById('cs-body').innerHTML;
+    expect(html).toContain('inventory-functions@lyricalmyrical-37c46.iam.gserviceaccount.com');
+    expect(html).toContain('Email delivery (Gmail OAuth)');
+    expect(html).toContain('Connected as shop@example.com');
+    expect(html).toContain('Firebase Cloud');
+    expect(html).not.toContain('Test Profile active');
   });
 });

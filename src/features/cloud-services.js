@@ -7,6 +7,7 @@
 //   - Non-secret Cloud Config (AI models, Plaid env, mail provider, promo rules)
 //   - Secret Manager readiness checklist (never displays secret values)
 import { escapeHtml } from '../lib/html.js';
+import { isTestProfileActive } from '../lib/test-profile.js';
 import {
   BACKEND_FEATURES,
   GOOGLE_AUTH_URL,
@@ -45,22 +46,32 @@ async function renderCloudServices() {
   if (!host) return;
   host.innerHTML = '<div class="card"><p class="section-subcopy">Loading cloud status…</p></div>';
 
+  const inTestProfile = isTestProfileActive();
   let aiError = '';
   let sheetError = '';
-  const [routes, cfg, oauthStatus, aiStatus, sheetStatus] = await Promise.all([
+  const [rawRoutes, rawCfg, oauthStatus, aiStatus, sheetStatus] = await Promise.all([
     loadBackendRoutes().catch(() => ({})),
     window._fbReadCloudConfig?.().catch(() => ({})) || {},
     window._fbReadOpsState?.('googleOAuthStatus').catch(() => null),
-    callCloud('money', 'aistatus').catch((err) => { aiError = err?.message || 'Unavailable'; return null; }),
-    callCloud('sheets', 'status').catch((err) => { sheetError = err?.message || 'Unavailable'; return null; }),
+    inTestProfile ? null : callCloud('money', 'aistatus').catch((err) => { aiError = err?.message || 'Unavailable'; return null; }),
+    inTestProfile ? null : callCloud('sheets', 'status').catch((err) => { sheetError = err?.message || 'Unavailable'; return null; }),
   ]);
+
+  const routes = rawRoutes && typeof rawRoutes === 'object' ? rawRoutes : {};
+  const cfg = rawCfg && typeof rawCfg === 'object' ? rawCfg : {};
 
   const googleConnected = Boolean(oauthStatus?.connected);
   const activeSa = sheetStatus?.serviceAccount || '';
   const mailMode = aiStatus?.mailMode || 'gmail';
   const mailStatusRow = mailMode === 'transactional'
     ? `<div class="settings-home-row" style="cursor:default"><span class="settings-home-text"><span class="settings-home-title">Transactional mail key</span></span>${pill(Boolean(aiStatus?.mailConfigured))}</div>`
-    : `<div class="settings-home-row" style="cursor:default"><span class="settings-home-text"><span class="settings-home-title">Email delivery (Gmail OAuth)</span><span class="settings-home-sub">No MAIL_API_KEY needed — uses your connected shop Gmail account.</span></span>${pill(googleConnected, 'Connected', 'Connect Google')}</div>`;
+    : `<div class="settings-home-row" style="cursor:default"><span class="settings-home-text"><span class="settings-home-title">Email delivery (Gmail OAuth)</span><span class="settings-home-sub">No MAIL_API_KEY needed — uses your connected shop Gmail account.</span></span>${inTestProfile ? pill(false, 'Connected', 'Test mode') : pill(googleConnected, 'Connected', 'Connect Google')}</div>`;
+  const testNoticeHtml = inTestProfile
+    ? `<div class="card" style="margin-bottom:14px">
+        <h3>Test Profile active</h3>
+        <p class="section-subcopy" style="margin:4px 0 0">Live Cloud Functions aren’t called in the Test Profile so your real shop stays safe. Switch back to your main shop profile to connect Google, share your Sheet, or check live Cloud status.</p>
+      </div>`
+    : '';
   const routesHtml = BACKEND_FEATURES.map((f) => {
     const onCloud = routes[f.key] === 'cloud';
     return `
@@ -76,6 +87,7 @@ async function renderCloudServices() {
   }).join('');
 
   host.innerHTML = `
+    ${testNoticeHtml}
     <div class="card" style="margin-bottom:14px">
       <h3>Feature routing &amp; instant rollback</h3>
       <p class="section-subcopy">Switch each part over to Firebase Cloud Functions once its keys are ready. You can switch any feature back to the legacy script at any time.</p>
@@ -106,7 +118,7 @@ async function renderCloudServices() {
       <div class="form-group" style="margin-top:10px">
         <label for="cs-sa-email">Active runtime service account email</label>
         <div style="display:flex;gap:8px">
-          <input id="cs-sa-email" readonly value="${escapeHtml(activeSa)}" placeholder="${escapeHtml(sheetError ? `Could not load (${sheetError})` : 'Unavailable — deploy sheets function')}">
+          <input id="cs-sa-email" readonly value="${escapeHtml(activeSa)}" placeholder="${escapeHtml(inTestProfile ? 'Switch to your main shop profile to view' : (sheetError ? `Could not load (${sheetError})` : 'Unavailable — deploy sheets function'))}">
           <button type="button" class="btn sm" id="cs-copy-sa" ${activeSa ? '' : 'disabled'}>Copy</button>
         </div>
         ${activeSa && !sheetStatus?.dedicatedSaEnabled ? '<p class="section-subcopy" style="margin:4px 0 0">Currently using the default Compute Engine account. Switch to a dedicated least-privilege account later if you want tighter permissions.</p>' : ''}
@@ -167,7 +179,7 @@ async function renderCloudServices() {
       <h3>Secret Manager checklist</h3>
       <p class="section-subcopy">Keys live only in Google Cloud Secret Manager — never in this browser.</p>
       <div class="settings-home-list" style="margin-top:8px">
-        <div class="settings-home-row" style="cursor:default"><span class="settings-home-text"><span class="settings-home-title">Functions deployed</span>${aiError ? `<span class="settings-home-sub">${escapeHtml(aiError)}</span>` : ''}</span>${pill(Boolean(aiStatus), 'Live', 'Check failed')}</div>
+        <div class="settings-home-row" style="cursor:default"><span class="settings-home-text"><span class="settings-home-title">Functions deployed</span>${aiError ? `<span class="settings-home-sub">${escapeHtml(aiError)}</span>` : ''}</span>${inTestProfile ? pill(false, 'Live', 'Test mode') : pill(Boolean(aiStatus), 'Live', 'Check failed')}</div>
         <div class="settings-home-row" style="cursor:default"><span class="settings-home-text"><span class="settings-home-title">Gemini receipt AI key</span></span>${pill(Boolean(aiStatus?.receiptAi?.geminiApiKey))}</div>
         <div class="settings-home-row" style="cursor:default"><span class="settings-home-text"><span class="settings-home-title">OpenRouter backup key</span></span>${pill(Boolean(aiStatus?.receiptAi?.openRouterApiKey))}</div>
         <div class="settings-home-row" style="cursor:default"><span class="settings-home-text"><span class="settings-home-title">Plaid credentials</span></span>${pill(Boolean(aiStatus?.plaidConfigured))}</div>

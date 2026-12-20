@@ -15456,7 +15456,7 @@ function switchSettingsSubTab(subTabName) {
   }
   if (subTabName === 'cloudservices') {
     document.getElementById('btn-subtab-home')?.classList.add('active');
-    void cloudServicesScreen.load().then((m) => m.renderCloudServices());
+    void cloudServicesScreen.call('renderCloudServices');
   }
   if (subTabName === 'home') renderSettingsHome();
   if (subTabName === 'shipping' || subTabName === 'ai') _tcRenderStatusHeaders();

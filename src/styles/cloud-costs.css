@@ -1,7 +1,8 @@
 /* Settings › Cloud costs (src/features/cloud-costs.js). Folio: white cards, hairline borders, one mint tile. Tokens
    only, so night mode follows. */
-/* Cloud costs opens from its All settings row; its tab stays out of the strip (Folio sets tabs to flex !important). */
-#btn-subtab-cloudcosts[hidden] { display: none !important; }
+/* Cloud costs and Cloud services open from All settings; their tabs stay out of the strip (Folio sets tabs to flex !important). */
+#btn-subtab-cloudcosts[hidden],
+#btn-subtab-cloudservices[hidden] { display: none !important; }
 .cc-lead { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
 .cc-lead .settings-home-intro { margin: 0; }
 /* Folio's field rule resets the whole background with !important (and outranks a class), which drops the arrow. */
