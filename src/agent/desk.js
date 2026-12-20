@@ -7,6 +7,14 @@ import { buildReminderEmail, reminderBlockReason } from '../lib/payment-reminder
 import { invoiceAmountOwed } from '../lib/invoice-payments.js';
 import { confirmDialog } from '../lib/modal.js';
 import { workflows, workTool, prepareWork, evidenceForModel, validatePreview } from './work.js';
+import {
+  BOOK_EXPENSE_OP_TYPE,
+  buildBookExpenseOperation,
+  executeBookExpenseOp,
+  recoveryActionsForOp,
+  retryBookExpenseExport,
+  verifyBookExpenseOp,
+} from './expense-op.js';
 import './desk.css';
 
 const el = (id) => document.getElementById(id);
@@ -85,6 +93,7 @@ export async function mount(app) {
     page = 'assistant',
     report,
     edit,
+    expenseDraft,
     notice = '',
     syncing = false,
     running = false,
@@ -127,6 +136,7 @@ export async function mount(app) {
       root.replaceChildren();
       for (const block of briefs) block.replaceChildren();
       edit=null;
+      expenseDraft=null;
       report=null;
       page='assistant';
     }
@@ -309,10 +319,94 @@ export async function mount(app) {
     if (bookId) app.switchBook(bookId);
     if (tab) app.switchTab(tab);
   }
+  function expenseForm() {
+    const d = expenseDraft || {};
+    const books = Object.fromEntries(Object.entries(app.context().books).map(([id, b]) => [id, b.title]));
+    const cats = app.expenseCategories?.() || [
+      'Printing & Production',
+      'Shipping & Postage',
+      'Marketing & Advertising',
+      'Software & Subscriptions',
+      'Editorial & Proofreading',
+      'Travel',
+      'Supplies',
+      'Other',
+    ];
+    const catOpts = Object.fromEntries(cats.map((c) => [c, c]));
+    return `<form class="ag-card" id="ag-expense"><h3>Log book expense</h3>
+      <p>Saves the expense and its completion record together where supported, then tracks receipt storage and Sheet export separately. Business expenses, refunds, splits and edits stay in their existing screens.</p>
+      <div class="ag-fields">
+        <label>Title<select name="bookId" required>${options(books, d.bookId)}</select></label>
+        <label>Date<input name="date" type="date" required value="${esc(d.date || today())}"></label>
+        <label>Amount<input name="amount" type="number" inputmode="decimal" step="0.01" min="0.01" required value="${esc(d.amount ?? '')}"></label>
+        <label>Category<select name="cat">${options(catOpts, d.cat || cats[0])}</select></label>
+      </div>
+      <label>Description<input name="desc" required maxlength="300" value="${esc(d.desc || '')}" placeholder="Paper stock for second printing"></label>
+      <div class="ag-fields">
+        <label>Reference (optional)<input name="ref" maxlength="160" value="${esc(d.ref || '')}"></label>
+        <label>Bank account (optional)<input name="bankAccount" maxlength="120" value="${esc(d.bankAccount || '')}" placeholder="TD Chequing"></label>
+        <label>Bank line ID (optional)<input name="bankLine" maxlength="120" value="${esc(d.bankLine || '')}"></label>
+        <label>Email message ID (optional)<input name="emailMsgId" maxlength="120" value="${esc(d.emailMsgId || '')}"></label>
+      </div>
+      <label>Receipt photo or PDF (optional)<input name="receiptFile" type="file" accept="image/*,application/pdf"></label>
+      <div class="ag-line"><button type="submit" class="btn gold sys-target">Review and approve</button>${btn('cancel-expense', 'Cancel')}</div></form>`;
+  }
+  async function hashFile(file) {
+    if (!file || !crypto?.subtle?.digest) return '';
+    try {
+      const buf = await file.arrayBuffer();
+      const digest = await crypto.subtle.digest('SHA-256', buf);
+      return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+    } catch {
+      return '';
+    }
+  }
+  function expenseDeps(uploadFile) {
+    return {
+      uid,
+      authorized,
+      ready,
+      getBooks: () => app.context().books,
+      getStates: () => app.context().states,
+      getBusinessExpenses: () => app.context().input?.taxCenter?.businessExpenses || [],
+      getBankData: () => app.bankData?.() || null,
+      supportsAtomic: !!(
+        window.agentCloud?.commitBookExpense &&
+        navigator.onLine &&
+        app.isFirestoreBook?.(expenseDraft?.bookId || '')
+      ),
+      hasSheets: !!app.hasSheets?.(),
+      commitAtomic: (args) => window.agentCloud.commitBookExpense(args),
+      verifyExpense: ({ uid: u, bookId, operationId }) => window.agentCloud.verifyBookExpense(u, bookId, operationId),
+      exportExpenseRow: app.exportExpenseRow,
+      uploadReceipt: uploadFile
+        ? async (op) => {
+            if (!app.saveReceipt) return { status: 'failed', error: 'Receipt saving is unavailable here.' };
+            const saved = await app.saveReceipt(uploadFile, op.bookTitle, {
+              date: op.approvedValues.date,
+              desc: op.approvedValues.desc,
+              cat: op.approvedValues.cat,
+              amount: op.approvedValues.amount,
+              currency: op.approvedValues.currency,
+              book: op.bookTitle,
+              index: 0,
+            });
+            return saved?.ref ? { refs: [saved.ref] } : { status: 'failed', error: 'Could not save the receipt.' };
+          }
+        : undefined,
+      onVerified: async (bookId, exp) => {
+        app.onExpenseSaved?.(bookId, exp);
+      },
+      persist: async (op) => {
+        await save(op);
+      },
+    };
+  }
   function review() {
     if (!ready()) return '<p>Waiting for current records.</p>';
     report = inspect(app.context(), report?.area || 'overview', edit?.bookId || '', edit || {});
-    return `<div class="ag-line">${btn('all', 'Review whole shop')}${btn('bulk', 'Preview bulk edits')}${btn('receipts', 'Review receipts')}</div>
+    return `<div class="ag-line">${btn('all', 'Review whole shop')}${btn('new-expense', 'Log book expense')}${btn('bulk', 'Preview bulk edits')}${btn('receipts', 'Review receipts')}</div>
+      ${expenseDraft ? expenseForm() : ''}
       ${records()
         .filter((x) => x.kind === 'work' && x.status === 'open')
         .map(workCard)
@@ -363,20 +457,36 @@ export async function mount(app) {
     return (
       records()
         .filter((x) => x.kind !== 'settings')
-        .map((x) =>
-          card(
-            x.name || 'Shop check',
-            `<p>${esc(x.status)} · ${esc(new Date(x.updated).toLocaleString())} ${x.dirty ? '· On this device' : ''}</p><p>${esc(x.summary)}</p>
-       ${x.conflict ? '<p>Newer copy received. Your unsynced version is preserved below.</p><pre>' + esc(x.conflict) + '</pre>' : ''}`,
+        .map((x) => {
+          const isExpOp = x.opType === BOOK_EXPENSE_OP_TYPE;
+          const rec = isExpOp ? recoveryActionsForOp(x) : null;
+          const phases = isExpOp
+            ? line('Expense', x.expenseStatus) +
+              line('Receipt', x.receiptStatus) +
+              line('Sheet export', x.sheetExportStatus) +
+              (x.sheetExportError ? `<p>${esc(x.sheetExportError)}</p>` : '') +
+              (rec.checkItems.length
+                ? `<div><strong>What to check before retrying</strong><ul>${rec.checkItems.map((c) => `<li>${esc(c)}</li>`).join('')}</ul></div>`
+                : '')
+            : '';
+          const buttons =
             (x.conflict ? btn('accept', 'Keep newer version', x.id) : '') +
-              (x.kind === 'work' && x.status === 'postponed' ? btn('reopen', 'Return to approvals', x.id) : '') +
-              (x.kind === 'task' ? btn('resume', 'Continue', x.id) : '') +
-              (x.kind === 'proposal' && x.status === 'open' && x.items.length && !get('execution-' + x.agentId)
-                ? btn('restore', 'Review again', x.id)
-                : '') +
-              (x.kind === 'receipt' && x.items?.length ? btn('undo', 'Preview undo', x.id) : ''),
-          ),
-        )
+            (isExpOp && rec.canVerify ? btn('verify-op', 'Check saved records', x.id, true) : '') +
+            (isExpOp && rec.canRetryExport ? btn('retry-export', 'Retry export', x.id, true) : '') +
+            (isExpOp && rec.canRetryExpense ? btn('review-expense-op', 'Review and approve again', x.id) : '') +
+            (x.kind === 'work' && x.status === 'postponed' ? btn('reopen', 'Return to approvals', x.id) : '') +
+            (x.kind === 'task' ? btn('resume', 'Continue', x.id) : '') +
+            (x.kind === 'proposal' && x.status === 'open' && x.items.length && !get('execution-' + x.agentId)
+              ? btn('restore', 'Review again', x.id)
+              : '') +
+            (!isExpOp && x.kind === 'receipt' && x.items?.length ? btn('undo', 'Preview undo', x.id) : '');
+          return card(
+            x.name || 'Shop check',
+            `<p>${esc(x.status)} · ${esc(new Date(x.updated).toLocaleString())} ${x.dirty ? '· On this device' : ''}</p><p>${esc(x.summary)}</p>${phases}
+       ${x.conflict ? '<p>Newer copy received. Your unsynced version is preserved below.</p><pre>' + esc(x.conflict) + '</pre>' : ''}`,
+            buttons,
+          );
+        })
         .join('') || '<p>Completed checks and decisions will appear here.</p>'
     );
   }
@@ -440,7 +550,7 @@ export async function mount(app) {
       <h3>Local checks</h3><div class="ag-line">${Object.entries(areas)
         .map(([k, v]) => btn('inspect', v, k))
         .join('')}</div>
-      <h3>Prepare work</h3><div class="ag-line">${btn('new', 'Plan a fair', 'inventory')}${btn('receipts', 'Receipt photo or PDF')}${btn('bank', 'Bank CSV')}${btn('page', 'Approvals', 'approvals')}${btn('page', 'Goals', 'goals')}</div>
+      <h3>Prepare work</h3><div class="ag-line">${btn('new-expense', 'Log book expense')}${btn('new', 'Plan a fair', 'inventory')}${btn('receipts', 'Receipt photo or PDF')}${btn('bank', 'Bank CSV')}${btn('page', 'Approvals', 'approvals')}${btn('page', 'Goals', 'goals')}</div>
       <p>Purchases, refunds, sending and other sensitive actions require review in their original screen.</p>`;
     if (!drawer.open) drawer.showModal();
     el('ag-request').focus();
@@ -606,9 +716,56 @@ export async function mount(app) {
         return;
       case 'page':
         edit = null;
+        expenseDraft = null;
         report = null;
         navigate(id);
         return;
+      case 'new-expense': {
+        const ctx = app.context();
+        const defaultBook = ctx.activeBook && ctx.activeBook !== 'all' && ctx.books[ctx.activeBook]
+          ? ctx.activeBook
+          : Object.keys(ctx.books)[0] || '';
+        expenseDraft = {
+          operationId: crypto.randomUUID(),
+          bookId: defaultBook,
+          date: ctx.today,
+        };
+        navigate('approvals');
+        return;
+      }
+      case 'cancel-expense':
+        expenseDraft = null;
+        break;
+      case 'verify-op': {
+        if (!x || x.opType !== BOOK_EXPENSE_OP_TYPE) return;
+        if (!window.agentCloud?.verifyBookExpense || !navigator.onLine) {
+          throw Error('Reconnect to verify saved records on the server.');
+        }
+        const verified = await verifyBookExpenseOp(x, {
+          ...expenseDeps(null),
+          supportsAtomic: true,
+        });
+        notice = verified.summary;
+        break;
+      }
+      case 'retry-export': {
+        if (!x || x.opType !== BOOK_EXPENSE_OP_TYPE) return;
+        const retried = await retryBookExpenseExport(x, expenseDeps(null));
+        notice = retried.sheetExportStatus === 'exported'
+          ? 'Google Sheet export completed.'
+          : (retried.sheetExportError || retried.status);
+        break;
+      }
+      case 'review-expense-op': {
+        if (!x || x.opType !== BOOK_EXPENSE_OP_TYPE) return;
+        expenseDraft = {
+          operationId: x.operationId,
+          bookId: x.bookId,
+          ...x.approvedValues,
+        };
+        navigate('approvals');
+        return;
+      }
       case 'new':
         edit = {
           area: id || 'overview',
@@ -1020,7 +1177,70 @@ export async function mount(app) {
   });
   listen(root, 'submit', async (e) => {
     e.preventDefault();
-    if (e.target.id !== 'ag-goal' || !authorized()) return;
+    if (!authorized()) return;
+    if (e.target.id === 'ag-expense') {
+      try {
+        const fd = new FormData(e.target);
+        const bookId = String(fd.get('bookId') || '');
+        const ctx = app.context();
+        const book = ctx.books[bookId];
+        if (!book) throw Error('Select a loaded title.');
+        const file = fd.get('receiptFile');
+        const hasFile = file instanceof File && file.size > 0;
+        const fileHash = hasFile ? await hashFile(file) : '';
+        const op = buildBookExpenseOperation({
+          operationId: expenseDraft?.operationId || crypto.randomUUID(),
+          bookId,
+          book,
+          expense: {
+            desc: String(fd.get('desc') || '').trim(),
+            cat: String(fd.get('cat') || 'Other').trim(),
+            date: String(fd.get('date') || ''),
+            amount: Number(fd.get('amount') || 0),
+            ref: String(fd.get('ref') || '').trim(),
+          },
+          bankAccount: String(fd.get('bankAccount') || '').trim(),
+          bankLine: String(fd.get('bankLine') || '').trim(),
+          emailMsgId: String(fd.get('emailMsgId') || '').trim(),
+          fileHash,
+          hasFileToUpload: hasFile,
+        });
+        const supportsAtomic = !!(
+          window.agentCloud?.commitBookExpense &&
+          navigator.onLine &&
+          app.isFirestoreBook?.(bookId)
+        );
+        const ok = await confirmDialog(
+          `Save this book expense to ${book.title}?` +
+            (supportsAtomic ? ' The expense and its completion record save together.' : ' Atomic save is unavailable right now, so this will stop before writing.'),
+          {
+            title: 'Approve book expense',
+            okLabel: 'Save expense',
+            details: [
+              ['Book', book.title],
+              ['Date', op.approvedValues.date],
+              ['Description', op.approvedValues.desc],
+              ['Category', op.approvedValues.cat],
+              ['Amount', `${op.approvedValues.amount.toFixed(2)} ${op.approvedValues.currency}`],
+              ['Receipt', hasFile ? file.name : (op.approvedValues.emailMsgId ? 'Linked email ID' : 'None')],
+            ],
+          },
+        );
+        if (!ok || !authorized()) return;
+        const out = await executeBookExpenseOp(op, {
+          ...expenseDeps(hasFile ? file : null),
+          supportsAtomic,
+        });
+        expenseDraft = null;
+        notice = out.summary;
+        navigate('activity');
+        void sync();
+      } catch (err) {
+        warn(err);
+      }
+      return;
+    }
+    if (e.target.id !== 'ag-goal') return;
     try {
       const data = Object.fromEntries(new FormData(e.target));
       if (
