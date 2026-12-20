@@ -8,6 +8,7 @@
 // Includes offline-first de minimis estimates when network/API is unavailable.
 
 import { getSavedSheetsUrl } from './sheets-url.js';
+import { callCloud, isCloudRoute } from './cloud-api.js';
 
 export const ZONOS_GRAPHQL_ENDPOINT = 'https://api.zonos.com/graphql';
 
@@ -143,9 +144,20 @@ export async function executeZonosGraphQL({ query, variables = {}, apiKey = DEFA
       }
     }
 
-    // B. Google Apps Script proxy (for GitHub Pages static deploy)
+    // B. Firebase Cloud Functions v2 (when routed) or legacy Google Apps Script proxy
+    if (isCloudRoute('shipping')) {
+      try {
+        const json = await callCloud('shipping', 'zonos', { query, variables, apiKey: token });
+        if (json?.error) proxyErr = new Error(String(json.error));
+        else if (json?.errors?.length) proxyErr = new Error(`Zonos calculation error: ${json.errors.map(e => e.message).join('; ')}`);
+        else if (json?.data) return json;
+        else if (json?.raw?.data) return json.raw;
+      } catch (e) {
+        proxyErr = e;
+      }
+    }
     const sheetsUrl = getSavedSheetsUrl();
-    if (sheetsUrl && !sheetsUrl.includes('mock-test')) {
+    if (!isCloudRoute('shipping') && sheetsUrl && !sheetsUrl.includes('mock-test')) {
       try {
         const gasResp = await fetch(sheetsUrl, {
           method: 'POST',
@@ -220,10 +232,20 @@ export async function testZonosConnection(apiKey) {
 
     return { ok: true, timestamp: new Date().toISOString() };
   } catch (err) {
-    // A. Google Apps Script proxy fallback (when configured)
+    // A. Firebase Cloud Functions v2 (when routed) or legacy Google Apps Script proxy fallback
     let proxyError = '';
+    if (isCloudRoute('shipping')) {
+      try {
+        const json = await callCloud('shipping', 'zonos', { query: 'query ZonosPing { __schema { queryType { name } } }', apiKey: token });
+        if (json?.data || json?.raw?.data) return { ok: true, timestamp: new Date().toISOString() };
+        if (json?.errors?.length) return { ok: false, error: json.errors.map(e => e.message).join(', ') };
+        if (json?.error) return { ok: false, error: String(json.error) };
+      } catch (e) {
+        proxyError = e.message;
+      }
+    }
     const sheetsUrl = getSavedSheetsUrl();
-    if (sheetsUrl && !sheetsUrl.includes('mock-test')) {
+    if (!isCloudRoute('shipping') && sheetsUrl && !sheetsUrl.includes('mock-test')) {
       try {
         const gasResp = await fetch(sheetsUrl, {
           method: 'POST',

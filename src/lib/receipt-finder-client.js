@@ -4,6 +4,7 @@
 import { receiptFileForAi } from './receipt-finder.js';
 import { receiptMarkup, receiptLinkOnly } from './receipt-signals.js';
 import { readScriptJson } from './script-reply.js';
+import { callCloud, isCloudRoute } from './cloud-api.js';
 
 // Exactly what the Apps Script accepts. Sending anything else makes the script
 // reject the whole email ("Unsupported attachment"), so an email carrying one
@@ -322,7 +323,8 @@ export function receiptBodyForAi(body, hasFile) {
 }
 
 export async function extractFoundReceipts({ endpoint, idToken, email, signal, fetchImpl = fetch, readAi }) {
-  if (!readAi && !FINDER_ENDPOINT_PATTERN.test(endpoint || '')) {
+  const useCloudAi = !readAi && isCloudRoute('receiptAi');
+  if (!readAi && !useCloudAi && !FINDER_ENDPOINT_PATTERN.test(endpoint || '')) {
     throw new Error('Connect your Google Sheet script before scanning for receipts');
   }
   // The same file attached twice — a common forwarding accident — is read once,
@@ -367,6 +369,36 @@ export async function extractFoundReceipts({ endpoint, idToken, email, signal, f
     }
     return { ok: true, receipts: data.receipts };
   }
+  if (useCloudAi) {
+    // Route files > 5 MB through Cloud Storage to stay well under onCall's 10 MB payload ceiling.
+    const cloudFiles = [];
+    for (const file of usable) {
+      const b64 = toStandardBase64(file.base64);
+      if (b64.length > 5 * 1024 * 1024 && typeof window !== 'undefined' && typeof window._fbUploadReceiptImport === 'function') {
+        const bytes = decodeGmailBase64(file.base64);
+        const blob = new File([bytes], file.name || 'receipt.pdf', { type: file.mime });
+        const storagePath = await window._fbUploadReceiptImport(blob, email.id || 'scan');
+        cloudFiles.push({ storagePath, mimeType: file.mime });
+      } else {
+        cloudFiles.push({ inlineData: { mimeType: file.mime, data: b64 } });
+      }
+    }
+    const parsedEmail = JSON.parse(body).email;
+    const data = await callCloud('money', 'extractreceipt', {
+      email: parsedEmail,
+      files: cloudFiles,
+      ...(email.markup ? { orderStructuredData: email.markup } : {}),
+    });
+    if (!data?.ok) {
+      const failure = classifyReceiptAiFailure(receiptAiStatus(data?.error));
+      throw Object.assign(
+        new Error(friendlyReceiptAiError(data?.error) || 'Receipt AI could not read this email'),
+        failure ? { systemic: `${failure.headline} ${failure.help}` } : {},
+      );
+    }
+    if (!Array.isArray(data.receipts)) throw new Error('Receipt AI returned an invalid response. Retry this email.');
+    return data;
+  }
   const res = await fetchImpl(endpoint, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body, signal, redirect: 'follow' });
   if (!res.ok) throw new Error(`Receipt AI request failed (${res.status})`);
   const data = await readScriptJson(res);
@@ -386,6 +418,11 @@ export async function extractFoundReceipts({ endpoint, idToken, email, signal, f
 // The script checks every action's sign-in (since v53), so the token goes with
 // it; without one the switch was refused and the hourly check never armed.
 export async function receiptDailySchedule({ endpoint, idToken, op = 'status', enabled, hour = 5, every = 'hour', fetchImpl = fetch, signal }) {
+  if (isCloudRoute('gmail')) {
+    const data = await callCloud('gmail', 'receiptdailyschedule', { op, enabled, hour, every });
+    if (!data?.ok) throw new Error(data?.error || 'Could not change the daily scan.');
+    return data;
+  }
   if (!FINDER_ENDPOINT_PATTERN.test(endpoint || '')) throw new Error('Connect your Google Sheet script first');
   const res = await fetchImpl(endpoint, {
     method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
@@ -404,6 +441,21 @@ export async function receiptDailySchedule({ endpoint, idToken, op = 'status', e
 // Gives {file:{mime, base64, size, name}} for a PDF or picture, {text} for a
 // receipt web page.
 export async function fetchReceiptLink({ endpoint, idToken, link, fetchImpl = fetch, signal }) {
+  if (isCloudRoute('shipping') && /^https:\/\//i.test(link || '')) {
+    try {
+      const data = await callCloud('shipping', 'receiptlinkfetch', { link });
+      if (!data?.ok) return { reason: data?.reason || data?.error || 'Could not download it' };
+      const file = data.file;
+      if (file && ATTACHMENT_MIMES.has(file.mimeType) && typeof file.data === 'string' && /^[A-Za-z0-9+/]*={0,2}$/.test(file.data)) {
+        return { file: { name: file.mimeType === 'application/pdf' ? 'linked-receipt.pdf' : 'linked-receipt', mime: file.mimeType,
+          base64: file.data, size: Math.floor(file.data.length * 3 / 4), attachmentId: '', partId: '' } };
+      }
+      if (typeof data.text === 'string' && data.text.trim()) return { text: data.text.slice(0, 20000) };
+      return { reason: 'Nothing came back from the link' };
+    } catch (error) {
+      return { reason: error?.message || 'Could not download it' };
+    }
+  }
   if (!FINDER_ENDPOINT_PATTERN.test(endpoint || '') || !/^https:\/\//i.test(link || '')) return { reason: 'No script to download it' };
   try {
     const res = await fetchImpl(endpoint, {

@@ -42,6 +42,7 @@ import { fmtD, getBookCurrencyCode, normalizeCurrencyCode } from '../lib/money.j
 import { describeCustomerFilters, joinFilterLabels } from '../lib/customer-segment.js';
 import { storageRead } from '../lib/safe-storage.js';
 import { unionById } from '../lib/unread-settings.js';
+import { callCloud, isCloudRoute, makeIdempotencyKey } from '../lib/cloud-api.js';
 
 // ── CUSTOMERS / MAILING LIST ────────────────────────────────────────────────
 // Aggregates every buyer we can identify into one de-duplicated contact list
@@ -1189,6 +1190,26 @@ async function sendSingleEmailViaBackend(to, subject, body, replyTo, htmlBody = 
     });
     if (!res.ok) throw new Error(await res.text());
     return await res.json();
+  } else if (isCloudRoute('mail')) {
+    const data = await callCloud(
+      'mail',
+      'sendcampaignemail',
+      {
+        to,
+        subject,
+        body: finalPlainBody,
+        htmlBody: finalHtmlBody,
+        replyTo,
+        threadId,
+        captureThread,
+        fromAlias,
+        fromName,
+        attachments: attachments && attachments.length ? attachments : undefined,
+      },
+      { idempotencyKey: makeIdempotencyKey('mail') },
+    );
+    if (data?.error) throw new Error(data.error);
+    return data;
   } else {
     if (!sheetsUrl) throw new Error('Google Sheets/Webhook not connected. Please connect your sheet first.');
     const payload = {

@@ -232,5 +232,67 @@ service cloud.firestore {
         && linkMapOk(request.resource.data, 'dismissedShopBooks');
       allow delete: if false;
     }
+
+    // Server-only private configuration (encrypted OAuth refresh tokens, Plaid
+    // access tokens, Canada Post OAuth token cache). Accessed exclusively via
+    // the Firebase Admin SDK in Cloud Functions.
+    match /privateConfig/{docId} {
+      allow read, write: if false;
+    }
+
+    // Operational state written by Cloud Functions / Cloud Scheduler and
+    // surfaced read-only in the publisher UI.
+    match /opsState/{docId} {
+      allow read: if isPublisher();
+      allow write: if false;
+    }
+
+    // Compatible timestamp/date check while the sheetsOutbox writer contract is
+    // finalized (Firestore Timestamp, epoch number, bounded ISO string, or null).
+    function sheetsOutboxTimeOk(data, field) {
+      return !(field in data)
+        || data[field] == null
+        || data[field] is timestamp
+        || data[field] is number
+        || (data[field] is string && data[field].size() <= 64);
+    }
+
+    // Optional-field type and size bounds for sheetsOutbox documents.
+    function isValidSheetsOutbox(data) {
+      return (!('sheetsId' in data) || (data.sheetsId is string && data.sheetsId.size() <= 500))
+        && (!('payload' in data)
+            || data.payload == null
+            || (data.payload is string && data.payload.size() <= 500000)
+            || (data.payload is map && data.payload.size() <= 200)
+            || (data.payload is list && data.payload.size() <= 500))
+        && (!('attempts' in data) || (data.attempts is int && data.attempts >= 0))
+        && sheetsOutboxTimeOk(data, 'nextTryAt')
+        && (!('lastError' in data)
+            || data.lastError == null
+            || (data.lastError is string && data.lastError.size() <= 4000))
+        && sheetsOutboxTimeOk(data, 'updatedAt')
+        && sheetsOutboxTimeOk(data, 'createdAt')
+        && (!('source' in data)
+            || data.source == null
+            || (data.source is string && data.source.size() <= 100));
+    }
+
+    // Google Sheets outbox — durable queue of pending Sheets row writes drained
+    // by a Cloud Function. Publisher-only: authors never write to the Sheets
+    // outbox, and only the publisher client queues rows or deletes failed ones.
+    match /sheetsOutbox/{sheetsId} {
+      allow read, delete: if isPublisher();
+      allow create, update: if isPublisher()
+        && request.resource.data.keys().hasOnly(['sheetsId', 'payload', 'status', 'attempts', 'nextTryAt', 'lastError', 'updatedAt', 'createdAt', 'source'])
+        && 'status' in request.resource.data
+        && request.resource.data.status in ['pending', 'processing', 'failed']
+        && isValidSheetsOutbox(request.resource.data);
+    }
+
+    // Server-only idempotency records (48h TTL) for money-spending/sending
+    // calls. Accessed exclusively via the Firebase Admin SDK in Cloud Functions.
+    match /idempotencyKeys/{key} {
+      allow read, write: if false;
+    }
   }
 }

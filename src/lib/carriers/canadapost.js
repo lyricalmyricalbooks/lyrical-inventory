@@ -38,6 +38,7 @@ import {
 import { parseShipmentResponse, describeNextStep, describeDeclarationStep } from './canadapost-shipment.js';
 import { describeShipmentRejection } from './canadapost-shipment-diagnosis.js';
 import { scheduleCanadaPostCall, noteCanadaPostThrottled } from './canadapost-throttle.js';
+import { callCloud, isCloudRoute, makeIdempotencyKey } from '../cloud-api.js';
 import { classifyCanadaPostFailure, canadaPostBackoffMs } from './canadapost-errors.js';
 // Zonos issues the Declaration ID, so zonos.js owns its format rules; re-exported
 // here so label-purchase callers keep one import site.
@@ -1250,9 +1251,33 @@ export async function executeCanadaPostProxy({
       }
     }
 
-    // 2. Try Google Apps Script proxy (bypasses browser CORS on GitHub Pages)
+    // 2. Try Firebase Cloud Functions v2 (when routed) or legacy Apps Script proxy
+    if (isCloudRoute('shipping')) {
+      try {
+        const spendy = httpMethod === 'POST' && /(?:shipments|manifests|refunds)/i.test(String(targetEndpoint || ''));
+        const json = await callCloud(
+          'shipping',
+          'canadapost',
+          { endpoint: targetEndpoint, method: httpMethod, jsonPayload, apiKey: key, apiSecret: secret, customerNumber, zonosAccountKey, isTest, scope },
+          spendy ? { idempotencyKey: makeIdempotencyKey('cp') } : {},
+        );
+        if (json) {
+          const fakeResp = { ok: true, status: json.status || 200, text: async () => JSON.stringify(json), json: async () => json };
+          const relay = await readProxyResponse(fakeResp);
+          if (relay.kind === 'envelope') {
+            unwrapProxyEnvelope(relay.json, { endpoint: targetEndpoint, isTest });
+            const respText = typeof relay.json.json === 'string' ? relay.json.json : JSON.stringify(relay.json.json || {});
+            return { ok: true, json: respText, authMode: relay.json.authMode, mediaType: relay.json.mediaType, via: 'cloud' };
+          }
+        }
+        throw new Error('Cloud Functions did not return a readable Canada Post reply.');
+      } catch (e) {
+        if (e && e.cpHandled) throw e;
+        throw e;
+      }
+    }
     const sheetsUrl = getSavedSheetsUrl();
-    if (sheetsUrl && !sheetsUrl.includes('mock-test')) {
+    if (!isCloudRoute('shipping') && sheetsUrl && !sheetsUrl.includes('mock-test')) {
       const gasProbe = withTimeout(isShipment ? 60000 : 15000);
       try {
         const gasResp = await fetch(sheetsUrl, {
@@ -1898,9 +1923,25 @@ export async function verifyCanadaPostTrackingPin({
     }
   }
 
-  // 2. Google Apps Script proxy (bypasses browser CORS on GitHub Pages)
+  // 2. Firebase Cloud Functions v2 (when routed) or legacy Google Apps Script proxy
+  if (isCloudRoute('shipping')) {
+    try {
+      const json = await callCloud('shipping', 'canadapost', {
+        endpoint: targetEndpoint,
+        apiKey: key,
+        apiSecret: secret,
+        isTracking: true,
+        isTest: env.isTest,
+      });
+      if (json) {
+        unwrapProxyEnvelope(json, { endpoint: targetEndpoint, isTest: env.isTest });
+        const respText = typeof json.json === 'string' ? json.json : JSON.stringify(json.json || {});
+        if (json.json || json.xml) return { ...parseCanadaPostTrackingSummary(respText || json.xml), environment: env };
+      }
+    } catch (_) { /* fall through to error/local */ }
+  }
   const sheetsUrl = getSavedSheetsUrl();
-  if (sheetsUrl && !sheetsUrl.includes('mock-test')) {
+  if (!isCloudRoute('shipping') && sheetsUrl && !sheetsUrl.includes('mock-test')) {
     try {
       const gasResp = await fetch(sheetsUrl, {
         method: 'POST',
@@ -2783,9 +2824,24 @@ export async function fetchCanadaPostLabelArtifact({
     }
   }
 
-  // 2. Google Apps Script relay
+  // 2. Firebase Cloud Functions v2 (when routed) or legacy Google Apps Script relay
+  if (isCloudRoute('shipping')) {
+    try {
+      const json = await callCloud('shipping', 'canadapost', { endpoint: url, apiKey: key, apiSecret: secret, isArtifact: true });
+      const statusOk = json && json.ok !== false && (!json.status || (Number(json.status) >= 200 && Number(json.status) < 300));
+      if (statusOk && json.base64) {
+        const byteChars = atob(json.base64);
+        const bytes = new Uint8Array(byteChars.length);
+        for (let i = 0; i < byteChars.length; i++) bytes[i] = byteChars.charCodeAt(i);
+        const mime = json.mime || 'application/pdf';
+        const blob = new Blob([bytes], { type: mime });
+        const out = await saveAndReturn(blob, 'cloud', mime);
+        if (out) return out;
+      }
+    } catch (_) { /* fall through */ }
+  }
   const sheetsUrl = getSavedSheetsUrl();
-  if (sheetsUrl && !sheetsUrl.includes('mock-test')) {
+  if (!isCloudRoute('shipping') && sheetsUrl && !sheetsUrl.includes('mock-test')) {
     const probe = withTimeout(15000);
     try {
       const gasResp = await fetch(sheetsUrl, {
@@ -2898,10 +2954,23 @@ export async function refundCanadaPostShipment({
     }
   }
 
-  // 2. Google Apps Script relay if local proxy didn't succeed
+  // 2. Firebase Cloud Functions v2 (when routed) or legacy Google Apps Script relay
+  if (!refundSuccess && isCloudRoute('shipping')) {
+    try {
+      const json = await callCloud(
+        'shipping',
+        'canadapost',
+        { endpoint: refundEndpoint, method: 'POST', jsonPayload: refundPayload, apiKey: key, apiSecret: secret, customerNumber: custNum, isTest },
+        { idempotencyKey: makeIdempotencyKey('cp-refund') },
+      );
+      if (json?.ok || (json?.status && json.status < 300)) {
+        refundSuccess = true;
+      }
+    } catch (_) { /* fall through */ }
+  }
   if (!refundSuccess) {
     const sheetsUrl = getSavedSheetsUrl();
-    if (sheetsUrl && !sheetsUrl.includes('mock-test')) {
+    if (!isCloudRoute('shipping') && sheetsUrl && !sheetsUrl.includes('mock-test')) {
       try {
         const gasResp = await fetch(sheetsUrl, {
           method: 'POST',

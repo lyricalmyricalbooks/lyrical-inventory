@@ -34,6 +34,7 @@ const AUTHOR_READS = [
 const PUBLISHER_ONLY = [
   'taxCenter', 'bigCartelConfig', 'systemBackups', 'bookOwners',
   'mailingList', 'customerSuppress', 'campaigns', 'openCalls', 'sheetsConnection', 'receiptSenders', 'bankCheck',
+  'backendRoutes', 'cloudConfig',
 ];
 
 function firestoreAllowlist() {
@@ -222,5 +223,21 @@ describe('website link rules', () => {
     expect(fb).toContain("const app = { build: String(build || '') };");
     expect(fb).toContain('if (plan.feeds.length) app.lastFeedAt = now;');
     expect(fb).toContain('if (plan.accepted.length) app.lastImportAt = now;');
+  });
+
+  it('privateConfig and opsState: server-managed collections lock down client writes', () => {
+    const priv = block('privateConfig');
+    expect(priv).toMatch(/allow read, write: if false;/);
+
+    const ops = block('opsState');
+    expect(ops).toMatch(/allow read: if isPublisher\(\);/);
+    expect(ops).toMatch(/allow write: if false;/);
+
+    const outbox = block('sheetsOutbox');
+    expect(outbox).toMatch(/allow read, delete: if isPublisher\(\);/);
+    expect(outbox).toMatch(/allow create, update: if isPublisher\(\)/);
+
+    const idem = block('idempotencyKeys');
+    expect(idem).toMatch(/allow read, write: if false;/);
   });
 });

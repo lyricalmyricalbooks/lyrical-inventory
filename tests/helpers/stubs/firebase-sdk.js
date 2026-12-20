@@ -54,6 +54,11 @@ export const uploadBytesResumable = () => ({ on: noop, snapshot: {} });
 export const getDownloadURL = async () => '';
 export const deleteObject = async () => {};
 
+// firebase-functions
+export const getFunctions = () => handle('functions');
+export const httpsCallable = () => async () => ({ data: null });
+export const connectFunctionsEmulator = noop;
+
 // firebase-firestore
 export const initializeFirestore = () => handle('firestore');
 export const getFirestore = () => handle('firestore');

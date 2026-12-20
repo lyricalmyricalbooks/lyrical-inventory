@@ -68,6 +68,12 @@ jobs:
       - name: Tests
         run: npm test
 
+      - name: Functions install & tests
+        run: |
+          node scripts/sync-functions-shared.mjs --check
+          npm --prefix functions ci
+          npm --prefix functions test
+
       # The build is part of CI and not just deploy: a broken build merged to
       # main takes the deployed site down, and finding that out on the PR is
       # considerably cheaper.
