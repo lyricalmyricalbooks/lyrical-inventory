@@ -264,16 +264,60 @@ export async function mount(app) {
     localStorage.setItem('lm-agent-count:' + uid + ':' + today(), String(usage() + 1));
     return fetch(...args);
   };
+  function clearTriggerBadge() {
+    trigger.replaceChildren();
+    trigger.setAttribute('aria-label', 'Open shop agent');
+    trigger.removeAttribute('data-pending');
+    trigger.removeAttribute('data-unknown');
+  }
+  function updateTriggerBadge() {
+    if (!active || !authorized()) {
+      clearTriggerBadge();
+      return { pendingCount: 0, hasUnknownOutcome: false };
+    }
+    const all = records();
+    const pendingCount =
+      openBatches().length +
+      all.filter((x) => x.kind === 'work' && x.status === 'open').length +
+      all.filter((x) => x.kind === 'finding' && x.status === 'open').length +
+      all.filter(
+        (x) => x.opType === BOOK_EXPENSE_OP_TYPE && (x.expenseStatus === 'unknown' || x.expenseStatus === 'failed'),
+      ).length;
+    const hasUnknownOutcome = all.some(
+      (x) => x.opType === BOOK_EXPENSE_OP_TYPE && x.expenseStatus === 'unknown',
+    );
+    if (pendingCount > 0) trigger.setAttribute('data-pending', String(pendingCount));
+    else trigger.removeAttribute('data-pending');
+    if (hasUnknownOutcome) trigger.setAttribute('data-unknown', 'true');
+    else trigger.removeAttribute('data-unknown');
+    const countLabel = pendingCount > 99 ? '99+' : String(pendingCount);
+    const parts = [];
+    if (pendingCount > 0) parts.push(`<span class="ag-trigger-count" aria-hidden="true">${countLabel}</span>`);
+    if (hasUnknownOutcome) parts.push('<span class="ag-trigger-dot" aria-hidden="true">!</span>');
+    trigger.innerHTML = parts.join('');
+    const details = [];
+    if (pendingCount > 0) details.push(`${pendingCount} pending`);
+    if (hasUnknownOutcome) details.push('outcome needs checking');
+    trigger.setAttribute('aria-label', details.length ? `Open shop agent (${details.join(', ')})` : 'Open shop agent');
+    return { pendingCount, hasUnknownOutcome };
+  }
   function briefing() {
-    if (!active || !ready()) return;
+    if (!active || !authorized()) {
+      clearTriggerBadge();
+      return;
+    }
+    const { pendingCount, hasUnknownOutcome } = updateTriggerBadge();
+    if (!ready()) return;
     const n = buildAttentionSignals(app.context().input).total;
+    const outcomeNote = hasUnknownOutcome ? ' · outcome needs checking' : '';
     for (const b of briefs)
-      b.innerHTML = `<div><strong>Shop briefing</strong><p>${n} checks to review · ${openBatches().length + records().filter((x) => x.kind === 'work' && x.status === 'open').length} proposals</p></div>${btn('page', 'Review', 'approvals')}`;
+      b.innerHTML = `<div><strong>Shop briefing</strong><p>${n} checks to review · ${pendingCount} pending${outcomeNote}</p></div>${btn('page', 'Review', 'approvals')}`;
   }
   function hide() {
     for (const n of nodes) n.hidden = true;
     drawer.close();
     drawer.replaceChildren();
+    clearTriggerBadge();
     inlineEdit = null;
     liveSteps = [];
     activityFilter = 'all';
@@ -462,6 +506,10 @@ export async function mount(app) {
     if (!active || !intel) return;
     el('tab-intel').classList.toggle('ag-secondary', page !== 'assistant');
     const ledgerHtml = liveSteps.length ? stepLedgerHtml(liveSteps) : '';
+    const returnBarHtml =
+      page !== 'assistant'
+        ? `<div class="ag-return-bar"><span>Looking for Intelligence chat or bulk editing?</span>${btn('page', 'Open Assistant', 'assistant')}</div>`
+        : '';
     const body =
       page === 'assistant'
         ? `<div class="ag-line ag-shortcuts">${btn('drawer', 'Open agent')}${btn('all', 'Run shop review')}${btn('new', 'Plan a fair', 'inventory')}</div>${ledgerHtml}`
@@ -479,9 +527,10 @@ export async function mount(app) {
         .join(
           '',
         )}</nav><label class="ag-mobile">Agent workspace<select id="ag-view">${options(views, page)}</select></label>
-      <p role="status">${esc(error || notice)}</p>${body}`,
+      ${returnBarHtml}<p role="status">${esc(error || notice)}</p>${body}`,
       { preserveDrafts },
     );
+    updateTriggerBadge();
     briefing();
   }
   function open() {

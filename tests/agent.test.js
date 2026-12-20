@@ -733,4 +733,121 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
       document.querySelector('[data-agent="act-filter"][data-key="all"]').getAttribute('aria-pressed'),
     ).toBe('true');
   });
+
+  it('shows pending count and aria-label on trigger and briefing for open batches, work, findings, and recovery ops', async () => {
+    const batch = { id: 'b-badge', status: 'open', summary: 'Price update', items: [], skipped: [] };
+    await mountDesk({
+      batch,
+      records: [
+        { id: 'w-badge', kind: 'work', name: 'Follow up', status: 'open', step: { area: 'customer', bookId: 'one', reason: 'Ping' } },
+        { id: 'f-badge', kind: 'finding', source: 'mail', name: 'Email check', status: 'open' },
+        { id: 'op-failed', opType: 'bookExpense', kind: 'receipt', name: 'Failed ink', expenseStatus: 'failed', status: 'Failed' },
+        { id: 'op-ok', opType: 'bookExpense', kind: 'receipt', name: 'Verified ink', expenseStatus: 'verified', status: 'Verified' },
+      ],
+    });
+
+    const trigger = document.querySelector('.ag-trigger');
+    expect(trigger.getAttribute('data-pending')).toBe('4');
+    expect(trigger.getAttribute('data-unknown')).toBeNull();
+    expect(trigger.querySelector('.ag-trigger-count').textContent).toBe('4');
+    expect(trigger.querySelector('.ag-trigger-count').getAttribute('aria-hidden')).toBe('true');
+    expect(trigger.querySelector('.ag-trigger-dot')).toBeNull();
+    expect(trigger.getAttribute('aria-label')).toBe('Open shop agent (4 pending)');
+    expect(document.querySelector('.ag-brief').textContent).toContain('4 pending');
+  });
+
+  it('caps trigger count visually at 99+ when pending items exceed 99', async () => {
+    const findings = Array.from({ length: 101 }, (_, i) => ({
+      id: `f-${i}`,
+      kind: 'finding',
+      source: 'mail',
+      name: `Email ${i}`,
+      status: 'open',
+    }));
+    await mountDesk({ records: findings });
+
+    const trigger = document.querySelector('.ag-trigger');
+    expect(trigger.getAttribute('data-pending')).toBe('101');
+    expect(trigger.querySelector('.ag-trigger-count').textContent).toBe('99+');
+    expect(trigger.getAttribute('aria-label')).toBe('Open shop agent (101 pending)');
+  });
+
+  it('shows warning dot and outcome-needs-checking aria-label for unknown expense outcome', async () => {
+    await mountDesk({
+      records: [
+        { id: 'op-unk', opType: 'bookExpense', kind: 'receipt', name: 'Unclear ink', expenseStatus: 'unknown', status: 'Unknown' },
+        { id: 'f-open', kind: 'finding', source: 'mail', name: 'Email check', status: 'open' },
+      ],
+    });
+
+    const trigger = document.querySelector('.ag-trigger');
+    expect(trigger.getAttribute('data-pending')).toBe('2');
+    expect(trigger.getAttribute('data-unknown')).toBe('true');
+    expect(trigger.querySelector('.ag-trigger-count').textContent).toBe('2');
+    const dot = trigger.querySelector('.ag-trigger-dot');
+    expect(dot).not.toBeNull();
+    expect(dot.textContent).toBe('!');
+    expect(dot.getAttribute('aria-hidden')).toBe('true');
+    expect(trigger.getAttribute('aria-label')).toBe('Open shop agent (2 pending, outcome needs checking)');
+  });
+
+  it('clears trigger badge, attributes, aria-label, and return bar on hide when unauthorized', async () => {
+    const allowedRef = { value: true };
+    await mountDesk({
+      allowedRef,
+      records: [
+        { id: 'op-unk', opType: 'bookExpense', kind: 'receipt', name: 'Unclear ink', expenseStatus: 'unknown', status: 'Unknown' },
+      ],
+    });
+
+    document.querySelector('[data-agent="page"][data-key="approvals"]').click();
+    await flush();
+    expect(document.querySelector('.ag-return-bar')).not.toBeNull();
+    expect(document.querySelector('.ag-trigger').getAttribute('data-pending')).toBe('1');
+    expect(document.querySelector('.ag-trigger').getAttribute('data-unknown')).toBe('true');
+
+    const agent = window.shopAgent;
+    try {
+      allowedRef.value = false;
+      window.dispatchEvent(new Event('inventory-role-change'));
+      await flush();
+
+      const trigger = document.querySelector('.ag-trigger');
+      expect(trigger.hidden).toBe(true);
+      expect(trigger.innerHTML).toBe('');
+      expect(trigger.getAttribute('data-pending')).toBeNull();
+      expect(trigger.getAttribute('data-unknown')).toBeNull();
+      expect(trigger.getAttribute('aria-label')).toBe('Open shop agent');
+      expect(document.querySelector('.ag-return-bar')).toBeNull();
+    } finally {
+      agent?.dispose();
+    }
+  });
+
+  it('renders a calm return bar on non-assistant views that returns to Assistant and preserves ag-secondary', async () => {
+    await mountDesk();
+    const tab = document.getElementById('tab-intel');
+
+    // Assistant view has no return bar and does not mark #tab-intel secondary.
+    expect(document.querySelector('.ag-return-bar')).toBeNull();
+    expect(tab.classList.contains('ag-secondary')).toBe(false);
+
+    // Non-assistant view renders return bar and marks #tab-intel secondary.
+    document.querySelector('[data-agent="page"][data-key="goals"]').click();
+    await flush();
+    const bar = document.querySelector('.ag-return-bar');
+    expect(bar).not.toBeNull();
+    expect(bar.textContent).toContain('Looking for Intelligence chat or bulk editing?');
+    expect(tab.classList.contains('ag-secondary')).toBe(true);
+
+    // Clicking Open Assistant returns to Assistant and clears return bar and ag-secondary.
+    const backBtn = bar.querySelector('[data-agent="page"][data-key="assistant"]');
+    expect(backBtn).not.toBeNull();
+    expect(backBtn.textContent).toBe('Open Assistant');
+    backBtn.click();
+    await flush();
+    expect(document.querySelector('.ag-return-bar')).toBeNull();
+    expect(tab.classList.contains('ag-secondary')).toBe(false);
+    expect(document.getElementById('ag-view').value).toBe('assistant');
+  });
 });
