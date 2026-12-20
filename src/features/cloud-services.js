@@ -84,10 +84,11 @@ async function renderCloudServices() {
   const showMailgunExtra = mailProvider === 'mailgun';
   const cloudCount = BACKEND_FEATURES.filter((f) => routes[f.key] === 'cloud').length;
 
+  const vertexActive = Boolean(aiStatus?.vertex?.enabled && aiStatus?.vertex?.model);
   const readySecrets = [
     Boolean(aiStatus),
-    Boolean(aiStatus?.receiptAi?.geminiApiKey),
-    Boolean(aiStatus?.receiptAi?.openRouterApiKey),
+    vertexActive || Boolean(aiStatus?.receiptAi?.geminiApiKey),
+    vertexActive || Boolean(aiStatus?.receiptAi?.openRouterApiKey),
     Boolean(aiStatus?.plaidConfigured),
     mailMode === 'transactional' ? Boolean(aiStatus?.mailConfigured) : googleConnected,
   ];
@@ -240,6 +241,7 @@ async function renderCloudServices() {
         <p class="cs-card-lead">Keys live only in Google Cloud Secret Manager — never in this browser.</p>
         <div class="cs-list">
           <div class="settings-home-row"><span class="settings-home-text"><span class="settings-home-title">Functions deployed</span>${aiError ? `<span class="settings-home-sub">${escapeHtml(aiError)}</span>` : ''}</span>${pill(inTestProfile ? 'idle' : aiStatus ? 'ok' : 'warn', inTestProfile ? 'Test mode' : aiStatus ? 'Live' : 'Check failed')}</div>
+          ${vertexActive ? `<div class="settings-home-row"><span class="settings-home-text"><span class="settings-home-title">Google Cloud Model Garden</span><span class="settings-home-sub">${escapeHtml(aiStatus.vertex.model)} (${escapeHtml(aiStatus.vertex.location || 'global')}) · no API key needed.</span></span>${pill('ok', 'Active')}</div>` : ''}
           <div class="settings-home-row"><span class="settings-home-text"><span class="settings-home-title">Gemini receipt AI key</span><span class="settings-home-sub">Used for automated email receipt scans.</span></span>${pill(inTestProfile ? 'idle' : aiStatus?.receiptAi?.geminiApiKey ? 'ok' : 'warn', inTestProfile ? 'Test mode' : aiStatus?.receiptAi?.geminiApiKey ? 'Ready' : 'Not set')}</div>
           <div class="settings-home-row"><span class="settings-home-text"><span class="settings-home-title">OpenRouter backup key</span><span class="settings-home-sub">Fallback if Gemini is unavailable or out of quota.</span></span>${pill(inTestProfile ? 'idle' : aiStatus?.receiptAi?.openRouterApiKey ? 'ok' : 'warn', inTestProfile ? 'Test mode' : aiStatus?.receiptAi?.openRouterApiKey ? 'Ready' : 'Not set')}</div>
           <div class="settings-home-row"><span class="settings-home-text"><span class="settings-home-title">Plaid credentials</span><span class="settings-home-sub">Used by Bank Check to pull new charges.</span></span>${pill(inTestProfile ? 'idle' : aiStatus?.plaidConfigured ? 'ok' : 'warn', inTestProfile ? 'Test mode' : aiStatus?.plaidConfigured ? 'Ready' : 'Not set')}</div>

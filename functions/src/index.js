@@ -42,6 +42,14 @@ import { proxyBigCartel } from './proxies/bigcartel.js';
 import { fetchReceiptLink } from './proxies/link-fetch.js';
 import { plaidAction } from './plaid.js';
 import { extractReceipt, testReceiptAi } from './receipt-ai.js';
+import {
+  DEFAULT_VERTEX_LOCATION,
+  DEFAULT_VERTEX_MODEL,
+  listVertexModels,
+  testVertexModel,
+  vertexGenerateChat,
+  vertexGenerateRead,
+} from './vertex-ai.js';
 import { buildNotifyEmailHtml, buildAuthorPaymentEmailHtml } from './mail/templates.js';
 import { sendViaProvider, sendViaGmailApi, readMailQuota, recordMailSent } from './mail/providers.js';
 import {
@@ -283,6 +291,10 @@ export const money = onCall(
     if (action === 'extractreceipt') {
       const cfg = await readCloudConfig();
       return extractReceipt(payload, {
+        aiProvider: cfg.aiProvider,
+        vertexModel: cfg.vertexModel,
+        vertexLocation: cfg.vertexLocation,
+        vertexPdfFallback: cfg.vertexPdfFallback,
         geminiKey: GEMINI_API_KEY.value(),
         geminiModel: cfg.geminiModel,
         openRouterKey: OPENROUTER_API_KEY.value(),
@@ -293,6 +305,9 @@ export const money = onCall(
     if (action === 'testreceiptai') {
       const cfg = await readCloudConfig();
       return testReceiptAi({
+        aiProvider: cfg.aiProvider,
+        vertexModel: cfg.vertexModel,
+        vertexLocation: cfg.vertexLocation,
         geminiKey: GEMINI_API_KEY.value(),
         geminiModel: cfg.geminiModel,
         openRouterKey: OPENROUTER_API_KEY.value(),
@@ -300,11 +315,71 @@ export const money = onCall(
       });
     }
 
+    if (action === 'listvertexmodels') {
+      const cfg = await readCloudConfig();
+      return listVertexModels({
+        location: payload.location || cfg.vertexLocation || DEFAULT_VERTEX_LOCATION,
+      });
+    }
+
+    if (action === 'testvertexmodel') {
+      const cfg = await readCloudConfig();
+      return testVertexModel({
+        model: payload.model || cfg.vertexModel || DEFAULT_VERTEX_MODEL,
+        location: payload.location || cfg.vertexLocation || DEFAULT_VERTEX_LOCATION,
+      });
+    }
+
+    if (action === 'vertexread') {
+      const cfg = await readCloudConfig();
+      try {
+        const out = await vertexGenerateRead({
+          model: payload.model || cfg.vertexModel || DEFAULT_VERTEX_MODEL,
+          location: payload.location || cfg.vertexLocation || DEFAULT_VERTEX_LOCATION,
+          parts: payload.parts,
+          schema: payload.schema,
+          maxOutputTokens: payload.maxOutputTokens,
+          pdfFallback: payload.pdfFallback !== undefined ? payload.pdfFallback : cfg.vertexPdfFallback,
+          enforceRateLimit: true,
+        });
+        return { ok: true, ...out };
+      } catch (err) {
+        return { ok: false, status: err?.status || 0, error: err?.message || 'Model Garden read failed.' };
+      }
+    }
+
+    if (action === 'vertexchat') {
+      const cfg = await readCloudConfig();
+      try {
+        return await vertexGenerateChat({
+          model: payload.model || cfg.vertexModel || DEFAULT_VERTEX_MODEL,
+          location: payload.location || cfg.vertexLocation || DEFAULT_VERTEX_LOCATION,
+          contents: payload.contents,
+          tools: payload.tools,
+          systemInstruction: payload.systemInstruction,
+          maxOutputTokens: payload.maxOutputTokens,
+          enforceRateLimit: true,
+        });
+      } catch (err) {
+        return { ok: false, status: err?.status || 0, error: err?.message || 'Model Garden chat failed.' };
+      }
+    }
+
     if (action === 'aistatus') {
       const cfg = await readCloudConfig();
       const modelName = String(cfg.geminiModel || 'gemini-3.8-flash');
+      const vertexModel = String(cfg.vertexModel || DEFAULT_VERTEX_MODEL);
+      const vertexLocation = String(cfg.vertexLocation || DEFAULT_VERTEX_LOCATION);
       return {
         ok: true,
+        aiProvider: cfg.aiProvider || 'legacy',
+        vertex: {
+          enabled: cfg.aiProvider === 'vertex',
+          model: vertexModel,
+          location: vertexLocation,
+          pdfFallback: cfg.vertexPdfFallback !== false,
+          configured: Boolean(vertexModel),
+        },
         receiptAi: {
           geminiApiKey: Boolean(GEMINI_API_KEY.value()),
           openRouterApiKey: Boolean(OPENROUTER_API_KEY.value()),

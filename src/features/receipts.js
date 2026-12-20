@@ -49,7 +49,8 @@ import { escapeHtml, jsArg } from '../lib/html.js';
 import { localDay } from '../lib/calendar-day.js';
 import { dropFilesIntoInput, setDropzoneDrag } from '../lib/dropzone.js';
 import { runOpenRouterRead, friendlyOpenRouterError } from '../lib/openrouter-chat.js';
-import { anyAiReady, claudeOn, runClaudeRead, withClaude } from '../lib/claude-chat.js';
+import { anyAiReady, runClaudeRead, withClaude } from '../lib/claude-chat.js';
+import { vertexOn, runVertexRead, friendlyVertexError } from '../lib/vertex-chat.js';
 import {
   _friendlyScanError,
   _warmGeminiModelCache,
@@ -2502,7 +2503,7 @@ async function chooseOrganizerSource() {
  */
 async function organizerReadUnclear() {
   const apiKey = TAX_CENTER.settings?.geminiKey || '';
-  if (!apiKey && !TAX_CENTER.settings?.openRouterKey?.trim() && !claudeOn(TAX_CENTER.settings)) { showToast('⚠ Add a Gemini or OpenRouter key in Config first', 'err', 5000); return; }
+  if (!anyAiReady(TAX_CENTER.settings)) { showToast('⚠ Choose a Google Cloud Model Garden model in Settings › AI and receipts first', 'err', 5000); return; }
 
   const todo = _organizerPlans.filter(p => p.needsOcr);
   if (!todo.length) { showToast('✓ Nothing needs reading — every file was understood from its name', 'ok'); return; }
@@ -4551,6 +4552,24 @@ function _geminiThinkingPatch(mode, budget) {
 // receipt in a batch. What stays here is how a receipt failure is worded.
 async function _callAiForReceipts(apiKey, parts, opts = {}) {
   if (opts.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+  if (vertexOn(TAX_CENTER.settings) && !opts.withoutVertex) {
+    try {
+      return await runVertexRead({
+        ...opts,
+        parts,
+        model: TAX_CENTER.settings.vertexModel,
+        location: TAX_CENTER.settings.vertexLocation,
+        pdfFallback: TAX_CENTER.settings.vertexPdfFallback !== false,
+      });
+    } catch (error) {
+      if (error?.name === 'AbortError') throw error;
+      throw Object.assign(new Error(friendlyVertexError(error)), {
+        __alreadyFriendly: true,
+        __viaVertex: true,
+        status: error?.status || 0,
+      });
+    }
+  }
   if (TAX_CENTER.settings?.claudeOn === true && !opts.withoutClaude) return _callAiWithClaude(apiKey, parts, opts);
   const key = TAX_CENTER.settings?.openRouterKey?.trim();
   if (!apiKey && !key) throw new Error('Add a Gemini or OpenRouter key in Settings › AI and receipts');
@@ -5141,7 +5160,7 @@ async function loadReceiptFileForScan(receiptRef) {
  */
 async function readShippingFieldsFromReceipt(receiptRef, { signal } = {}) {
   const apiKey = TAX_CENTER.settings?.geminiKey || '';
-  if (!apiKey && !TAX_CENTER.settings?.openRouterKey?.trim() && !claudeOn(TAX_CENTER.settings)) throw new Error('add your Gemini or OpenRouter key in Settings › AI and receipts first');
+  if (!anyAiReady(TAX_CENTER.settings)) throw new Error('choose a Google Cloud Model Garden model in Settings › AI and receipts first');
   const file = await loadReceiptFileForScan(receiptRef);
   if (!file) throw new Error('the receipt file could not be opened from your folder');
   const parsed = await _extractReceiptFromFile(apiKey, file, {
@@ -5394,7 +5413,7 @@ async function _runReceiptScan(cfg) {
   const apiKey = TAX_CENTER.settings?.geminiKey
     || (cfg.keyId && $(cfg.keyId)?.value.trim())
     || '';
-  if (!apiKey && !TAX_CENTER.settings?.openRouterKey?.trim() && !claudeOn(TAX_CENTER.settings)) { showToast('⚠ Gemini or OpenRouter API key required in Config', 'err'); return; }
+  if (!apiKey && !anyAiReady(TAX_CENTER.settings)) { showToast('⚠ Choose a Google Cloud Model Garden model in Settings › AI and receipts', 'err'); return; }
 
   // The Expenses tab reads every receipt picked for the expense together;
   // the other forms hold one file.
@@ -6229,7 +6248,7 @@ async function scanAllBatchExpenses(force) {
   if (!targets.length) { showToast('⚠ No receipts left to read', 'warn'); return; }
 
   const apiKey = TAX_CENTER.settings?.geminiKey || '';
-  if (!apiKey && !TAX_CENTER.settings?.openRouterKey?.trim() && !claudeOn(TAX_CENTER.settings)) { showToast('⚠ Gemini or OpenRouter API key required in Config', 'err'); return; }
+  if (!apiKey && !anyAiReady(TAX_CENTER.settings)) { showToast('⚠ Choose a Google Cloud Model Garden model in Settings › AI and receipts', 'err'); return; }
 
   const btn = $('bx-scan-btn');
   const ac = new AbortController();
@@ -6299,7 +6318,7 @@ async function rescanBatchExpenseRow(uid) {
   if (!row || !row.file) return;
   if (_batchScanAbort) { showToast('⚠ A scan is already running', 'warn'); return; }
   const apiKey = TAX_CENTER.settings?.geminiKey || '';
-  if (!apiKey && !TAX_CENTER.settings?.openRouterKey?.trim() && !claudeOn(TAX_CENTER.settings)) { showToast('⚠ Gemini or OpenRouter API key required in Config', 'err'); return; }
+  if (!apiKey && !anyAiReady(TAX_CENTER.settings)) { showToast('⚠ Choose a Google Cloud Model Garden model in Settings › AI and receipts', 'err'); return; }
 
   const ac = new AbortController();
   _batchScanAbort = ac;
@@ -6881,7 +6900,7 @@ function retryFailedEmailExtractions() {
 
 async function extractReceiptsFromEmailText() {
   const apiKey = TAX_CENTER.settings?.geminiKey;
-  if (!apiKey && !TAX_CENTER.settings?.openRouterKey?.trim() && !claudeOn(TAX_CENTER.settings)) { showToast('Gemini or OpenRouter API key required in Config', 'err'); return; }
+  if (!anyAiReady(TAX_CENTER.settings)) { showToast('Choose a Google Cloud Model Garden model in Settings › AI and receipts', 'err'); return; }
   if (!navigator.onLine) {
     showToast('Offline — reconnect to extract receipts', 'warn');
     return;
@@ -8459,7 +8478,7 @@ function fileReadyReceiptsFromAlert(event) {
  */
 async function sweepReceiptEmails({ force = false } = {}) {
   const apiKey = TAX_CENTER.settings?.geminiKey;
-  const configured = !!(hasBackend('gmail', sheetsUrl) && (apiKey || TAX_CENTER.settings?.openRouterKey?.trim() || claudeOn(TAX_CENTER.settings)));
+  const configured = !!(hasBackend('gmail', sheetsUrl) && anyAiReady(TAX_CENTER.settings));
   const { online, visible } = browserWatchState();
   const due = force
     ? configured && online && !_receiptSweeping

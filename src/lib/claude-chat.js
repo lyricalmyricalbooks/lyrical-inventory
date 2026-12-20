@@ -30,8 +30,13 @@ const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 /** True when the owner has switched Claude on in Settings › AI and receipts. */
 export const claudeOn = (settings) => settings?.claudeOn === true;
 
-/** True when any AI is ready to read or answer: Gemini, OpenRouter or Claude. */
-export const anyAiReady = (settings) => !!(settings?.geminiKey || settings?.openRouterKey?.trim() || claudeOn(settings));
+/** True when any AI is ready to read or answer: Model Garden, Gemini, OpenRouter or Claude. */
+export const anyAiReady = (settings) => !!(
+  (settings?.aiProvider === 'vertex' && String(settings?.vertexModel || '').trim())
+  || settings?.geminiKey
+  || settings?.openRouterKey?.trim()
+  || claudeOn(settings)
+);
 
 // The last meter the website sent, so screens can show it without asking again.
 let lastMeter = null;

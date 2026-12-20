@@ -3019,6 +3019,62 @@ button.email-connected-pill:focus-visible{outline:2px solid var(--gold);outline-
 }
 
 /* AI Assistant Callout Card */
+.tc-form-span-full {
+  grid-column: 1 / -1;
+}
+
+.tc-legacy-details {
+  margin-top: var(--space-4);
+  border: var(--stroke-hair) solid var(--border-subtle);
+  border-radius: var(--r2);
+  background: var(--surface-inset);
+}
+
+.tc-legacy-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  cursor: pointer;
+  list-style: none;
+  color: var(--content-primary);
+}
+
+.tc-legacy-summary::-webkit-details-marker {
+  display: none;
+}
+
+.tc-legacy-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tc-legacy-title strong {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.tc-legacy-title span {
+  font-size: var(--text-xs);
+  color: var(--content-secondary);
+}
+
+.tc-legacy-chev {
+  color: var(--content-secondary);
+  transition: transform 0.16s ease;
+}
+
+.tc-legacy-details[open] .tc-legacy-chev {
+  transform: rotate(90deg);
+}
+
+.tc-legacy-body {
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border-top: var(--stroke-hair) solid var(--border-subtle);
+}
+
 .email-ai-assistant-card {
   display: flex;
   align-items: flex-start;

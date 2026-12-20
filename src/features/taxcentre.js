@@ -108,6 +108,14 @@ import { backfillableGmailExpenses, receiptOwners, summarizeReceiptStorage, isRe
 import { testZonosConnection } from '../lib/zonos.js';
 import { friendlyOpenRouterError, openRouterAllowanceNote, testOpenRouterConnection } from '../lib/openrouter-chat.js';
 import { checkClaude, claudeMeterLine, claudeStatus, friendlyClaudeError } from '../lib/claude-chat.js';
+import {
+  VERTEX_DEFAULT_LOCATION,
+  VERTEX_DEFAULT_MODEL,
+  VERTEX_PRESET_MODELS,
+  friendlyVertexError,
+  listVertexModels,
+  testVertexModel,
+} from '../lib/vertex-chat.js';
 import { _geminiClearRest } from '../lib/gemini-quota.js';
 import { checkAiKeys } from '../lib/ai-key-check.js';
 import { testCanadaPostConnection, validateCanadaPostAccount, isValidCustomerNumber, getSavedSheetsUrl, diagnoseCanadaPostConnection, inspectCanadaPostCredentials, resolveCanadaPostCredentials, migrateCanadaPostCredentials, readCanadaPostCredentialSet, credentialSetIsConfigured, CANADAPOST_CREDENTIAL_FIELDS } from '../lib/carriers/canadapost.js';
@@ -3570,7 +3578,10 @@ function refreshIntegrationStatusPills() {
     if (!pill) return;
     total += 1;
     const values = spec.fields.map(id => ($(id)?.value || '').trim());
-    const filled = spec.requireAll ? values.every(Boolean) : values.some(Boolean);
+    const vertexReady = spec.key === 'gemini'
+      && !!$('tc-vertex-enabled')?.checked
+      && !!($('tc-vertex-model')?.value || '').trim();
+    const filled = vertexReady || (spec.requireAll ? values.every(Boolean) : values.some(Boolean));
     const partial = !filled && values.some(Boolean);
     const toggleEl = spec.toggle ? $(spec.toggle) : null;
     const turnedOff = !!toggleEl && !toggleEl.checked;
@@ -3604,6 +3615,17 @@ function wireIntegrationStatusPills() {
 }
 
 function _tcRenderStatusHeaders() {
+  const vertexEnabledEl = $('tc-vertex-enabled');
+  const vertexModelEl = $('tc-vertex-model');
+  const vertexLocEl = $('tc-vertex-location');
+  const vertexPdfEl = $('tc-vertex-pdf-fallback');
+  const savedVertexModel = String(TAX_CENTER.settings?.vertexModel || VERTEX_DEFAULT_MODEL).trim() || VERTEX_DEFAULT_MODEL;
+  const savedVertexLoc = String(TAX_CENTER.settings?.vertexLocation || VERTEX_DEFAULT_LOCATION).trim() || VERTEX_DEFAULT_LOCATION;
+  if (vertexEnabledEl) vertexEnabledEl.checked = TAX_CENTER.settings?.aiProvider === 'vertex';
+  if (vertexModelEl) vertexModelEl.value = savedVertexModel;
+  if (vertexLocEl) vertexLocEl.value = savedVertexLoc;
+  if (vertexPdfEl) vertexPdfEl.checked = TAX_CENTER.settings?.vertexPdfFallback !== false;
+  syncVertexModelSelect(savedVertexModel);
   if ($('tc-api-key') && TAX_CENTER.settings?.geminiKey) $('tc-api-key').value = TAX_CENTER.settings.geminiKey;
   hydrateCredentialField('tc-backup-key', TAX_CENTER.settings?.openRouterKey);
   if ($('tc-backup-model') && TAX_CENTER.settings?.openRouterModel) $('tc-backup-model').value = TAX_CENTER.settings.openRouterModel;
@@ -5338,11 +5360,128 @@ async function checkClaudeFromSettings() {
   }
 }
 
-// Claude's two controls in Settings › AI and receipts, by name (see lib/actions.js;
-// main.js registers them).
+let _vertexCatalog = VERTEX_PRESET_MODELS.map((m) => ({ ...m }));
+
+function syncVertexModelSelect(modelId) {
+  const sel = $('tc-vertex-model-select');
+  const note = $('tc-vertex-model-note');
+  if (!sel) return;
+  const id = String(modelId || '').trim();
+  const match = Array.from(sel.options).find((o) => o.value === id && o.value !== '__custom__');
+  sel.value = match ? id : '__custom__';
+  if (note) {
+    const info = _vertexCatalog.find((m) => m.id === id);
+    note.textContent = info?.note || 'Custom Model Garden ID. Click Test model to confirm it is enabled in this region.';
+  }
+}
+
+function handleVertexModelSelect() {
+  const sel = $('tc-vertex-model-select');
+  const input = $('tc-vertex-model');
+  if (!sel || !input) return;
+  if (sel.value !== '__custom__') {
+    input.value = sel.value;
+    const info = _vertexCatalog.find((m) => m.id === sel.value);
+    if (info?.defaultLocation && $('tc-vertex-location')) {
+      $('tc-vertex-location').value = info.defaultLocation;
+    }
+    syncVertexModelSelect(sel.value);
+  } else {
+    input.focus();
+  }
+  refreshIntegrationStatusPills();
+}
+
+async function refreshVertexModelsFromSettings() {
+  const btn = $('tc-vertex-refresh-btn');
+  const status = $('tc-vertex-status');
+  const sel = $('tc-vertex-model-select');
+  const location = $('tc-vertex-location')?.value || VERTEX_DEFAULT_LOCATION;
+  const oldText = btn?.textContent || 'Refresh models';
+  if (btn) { btn.disabled = true; btn.textContent = 'Refreshing…'; }
+  if (status) status.textContent = 'Checking Model Garden models on your Google Cloud project…';
+  try {
+    const out = await listVertexModels(location);
+    if (Array.isArray(out?.models) && out.models.length) {
+      _vertexCatalog = out.models;
+      if (sel) {
+        const current = $('tc-vertex-model')?.value.trim() || VERTEX_DEFAULT_MODEL;
+        sel.innerHTML = '';
+        for (const m of _vertexCatalog) {
+          const opt = document.createElement('option');
+          opt.value = m.id;
+          opt.textContent = m.label || m.id;
+          sel.appendChild(opt);
+        }
+        const custom = document.createElement('option');
+        custom.value = '__custom__';
+        custom.textContent = 'Custom Model Garden ID…';
+        sel.appendChild(custom);
+        syncVertexModelSelect(current);
+      }
+    }
+    if (status) {
+      status.textContent = out?.liveError
+        ? out.liveError
+        : `Loaded ${_vertexCatalog.length} models from Google Cloud Model Garden.`;
+    }
+    showToast(`✓ Loaded ${_vertexCatalog.length} Model Garden models`, 'ok');
+  } catch (err) {
+    const msg = friendlyVertexError(err);
+    if (status) status.textContent = `Could not refresh models: ${msg}`;
+    showToast(`Model Garden: ${msg}`, 'err', 5000);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = oldText; }
+  }
+}
+
+async function testVertexModelFromSettings() {
+  const btn = $('tc-vertex-test-btn');
+  const status = $('tc-vertex-status');
+  const model = $('tc-vertex-model')?.value.trim() || VERTEX_DEFAULT_MODEL;
+  const location = $('tc-vertex-location')?.value || VERTEX_DEFAULT_LOCATION;
+  const oldText = btn?.textContent || 'Test model';
+  if (btn) { btn.disabled = true; btn.textContent = 'Testing…'; }
+  if (status) status.textContent = `Testing ${model} in ${location}…`;
+  try {
+    const res = await testVertexModel({ model, location });
+    if (res?.ok) {
+      const ms = res.latencyMs ? ` (${res.latencyMs} ms)` : '';
+      if (status) {
+        status.textContent = `✓ Connected to ${res.model || model} in ${location}${ms}. No API key needed.`;
+        status.classList.remove('tc-status-warn');
+      }
+      showToast(`✓ ${res.model || model} is ready`, 'ok');
+      return true;
+    }
+    const msg = friendlyVertexError(res?.error || 'Test failed.');
+    if (status) {
+      status.textContent = msg;
+      status.classList.add('tc-status-warn');
+    }
+    showToast(msg, 'err', 6000);
+    return false;
+  } catch (err) {
+    const msg = friendlyVertexError(err);
+    if (status) {
+      status.textContent = msg;
+      status.classList.add('tc-status-warn');
+    }
+    showToast(`Model Garden: ${msg}`, 'err', 6000);
+    return false;
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = oldText; }
+  }
+}
+
+// Settings › AI and receipts action handlers (see lib/actions.js; main.js registers them).
 const claudeSettingsActions = {
   'tc.claudeOn': () => refreshClaudeSettings(),
   'tc.claudeCheck': () => checkClaudeFromSettings(),
+  'tc.vertexToggle': () => refreshIntegrationStatusPills(),
+  'tc.vertexSelect': () => handleVertexModelSelect(),
+  'tc.vertexTest': () => testVertexModelFromSettings(),
+  'tc.vertexRefresh': () => refreshVertexModelsFromSettings(),
 };
 
 async function saveTaxCenterSettings() {
@@ -5353,6 +5492,11 @@ async function saveTaxCenterSettings() {
   const oldText = btn ? btn.textContent : 'Save';
   if (btn) { btn.textContent = 'Saving...'; btn.disabled = true; }
 
+  const vertexEnabledEl = $('tc-vertex-enabled');
+  const aiProvider = vertexEnabledEl ? (vertexEnabledEl.checked ? 'vertex' : 'legacy') : undefined;
+  const vertexModel = $('tc-vertex-model')?.value.trim();
+  const vertexLocation = $('tc-vertex-location')?.value || VERTEX_DEFAULT_LOCATION;
+  const vertexPdfFallback = $('tc-vertex-pdf-fallback') ? $('tc-vertex-pdf-fallback').checked : undefined;
   const geminiKey = $('tc-api-key')?.value.trim() || '';
   const openRouterKey = readCredentialField('tc-backup-key');
   const openRouterModel = $('tc-backup-model')?.value.trim();
@@ -5388,6 +5532,10 @@ async function saveTaxCenterSettings() {
     // value stands; '' means it was deliberately emptied and must be cleared.
     const put = (key, value) => { if (value !== undefined) TAX_CENTER.settings[key] = value; };
     put('shippoKey', readCredentialField('tc-shippo-key'));
+    put('aiProvider', aiProvider);
+    put('vertexModel', vertexModel || VERTEX_DEFAULT_MODEL);
+    put('vertexLocation', vertexLocation);
+    put('vertexPdfFallback', vertexPdfFallback);
     put('openRouterKey', openRouterKey);
     put('openRouterModel', openRouterModel);
     if ($('tc-claude-on')) TAX_CENTER.settings.claudeOn = $('tc-claude-on').checked;
@@ -5415,6 +5563,14 @@ async function saveTaxCenterSettings() {
     TAX_CENTER.settings.cpEnabled = cpEnabled;
 
     await saveTaxCenter();
+    if (aiProvider && typeof window._fbSaveCloudConfig === 'function') {
+      await window._fbSaveCloudConfig({
+        aiProvider,
+        vertexModel: vertexModel || VERTEX_DEFAULT_MODEL,
+        vertexLocation,
+        ...(vertexPdfFallback !== undefined ? { vertexPdfFallback } : {}),
+      }).catch((err) => console.warn('Could not sync Model Garden settings to cloudConfig', err));
+    }
     // The split is persisted now, so the "your key moved" note has served its
     // purpose and should not reappear on every visit.
     _cpMigrationNotice = '';
