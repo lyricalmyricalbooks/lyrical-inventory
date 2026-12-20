@@ -15,12 +15,22 @@ function cloudCostsRow() {
   return loaded ? costsRowStatus(summary) : { status: 'Open', tone: 'plain' };
 }
 
-async function load() {
+let pending;
+let lastRead = 0;
+function load() {
+  if (window.IS_PUBLISHER && summary?.status === 'ok' && Date.now() - lastRead < 60000) return Promise.resolve(true);
+  pending ??= readSummary().finally(() => { pending = null; });
+  return pending;
+}
+
+async function readSummary() {
   try {
     summary = typeof window._fbReadCloudCosts === 'function' ? await window._fbReadCloudCosts() : null;
+    lastRead = Date.now();
     loaded = true;
     return true;
   } catch {
+    if (summary) summary = { ...summary, status: 'offline' };
     return false;
   }
 }
@@ -65,7 +75,7 @@ function draw() {
     const detailId = `cc-detail-${escapeHtml(r.id || r.name)}`;
     const items = r.items.length
       ? `<table class="cc-items">${r.items.map((it) => `<tr><td>${escapeHtml(it.label)}</td><td>${escapeHtml(it.amount)}</td></tr>`).join('')}</table>`
-      : '<p class="cc-none">Nothing charged this month.</p>';
+      : '<p class="cc-none">No separate charges of one cent or more.</p>';
     return `<div class="cc-row-wrap">
       <button type="button" class="cc-row" data-action="cloudcosts.toggle" aria-expanded="false" aria-controls="${detailId}">
         <span class="cc-dot cc-tone-${r.tone}" aria-hidden="true"></span>
@@ -77,7 +87,7 @@ function draw() {
       <div class="cc-detail" id="${detailId}" hidden>${items}</div>
     </div>`;
   }).join('');
-  body.innerHTML = `${view.problem ? notice({ icon: '!', tone: 'is-warn', title: 'This morning\'s update didn\'t come through', body: view.problem }) : ''}
+  body.innerHTML = `${view.problem ? notice({ icon: '!', tone: 'is-warn', title: 'Showing saved costs', body: view.problem }) : ''}
     <div class="cc-tiles cc-n${view.tiles.length}">${tiles}</div>
     <div class="card cc-card">
       <div class="cc-hd"><h3>By project</h3><span>${escapeHtml(view.rowLabel)}</span></div>
@@ -91,11 +101,11 @@ function draw() {
 async function renderCloudCosts() {
   const body = document.getElementById('cc-body');
   if (!body) return;
-  if (!loaded) body.innerHTML = skeleton();
+  if (!loaded || !window.IS_PUBLISHER) body.innerHTML = skeleton();
   else draw();
   const ok = await load();
-  if (ok) draw();
-  else if (!summary) body.innerHTML = notice({ icon: '!', tone: 'is-warn', title: 'Couldn\'t load the costs', body: 'Check the connection, then open this tab again.' });
+  if (ok || summary) draw();
+  else body.innerHTML = notice({ icon: '!', tone: 'is-warn', title: 'Couldn\'t load the costs', body: 'Check the connection, then open this tab again.' });
 }
 
 /** Loads the summary quietly so All settings can show last month's total. */
