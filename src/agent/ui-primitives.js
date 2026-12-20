@@ -141,7 +141,9 @@ function formatDuration(durationMs) {
 
 export function statusBadge(kind, customLabel) {
   const raw = String(kind ?? '').trim();
-  const entry = STATUS_MAP[raw.toLowerCase()] || {
+  const key = raw.toLowerCase();
+  const matched = Object.prototype.hasOwnProperty.call(STATUS_MAP, key) ? STATUS_MAP[key] : null;
+  const entry = matched || {
     tone: 'warn',
     icon: '!',
     label: raw || 'Unknown — verify first',

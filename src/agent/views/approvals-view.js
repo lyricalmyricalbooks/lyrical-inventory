@@ -199,7 +199,7 @@ function renderProposalBundle(g, { books, btn, esc, line }) {
         (it.sensitiveKind ? permissionTierBadge('separate-confirm') : '') +
         (it.status === 'blocked' || blocked ? permissionTierBadge('locked') : '');
       const controls =
-        it.status === 'blocked'
+        it.status === 'blocked' || blocked
           ? ''
           : btn(
               'pg-toggle',

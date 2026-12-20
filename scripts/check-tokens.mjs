@@ -33,6 +33,7 @@ export const SCANNED_FILES = [
   join(ROOT, 'src', 'style.css'),
   join(ROOT, 'src', 'styles', 'system.css'),
   join(ROOT, 'src', 'styles', 'theme-dark.css'),
+  join(ROOT, 'src', 'agent', 'desk.css'),
 ];
 export const BASELINE_JSON = join(__dirname, 'token-baseline.json');
 

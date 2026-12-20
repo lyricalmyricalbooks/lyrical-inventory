@@ -21,14 +21,13 @@ export function renderSettingsView(vm = {}) {
   const pct =
     limit <= 0 ? (usage > 0 ? 100 : 0) : Math.max(0, Math.min(100, Math.round((usage / limit) * 100)));
   const tone = pct >= 85 ? 'high' : pct >= 50 ? 'mid' : 'low';
-  const colorToken = tone === 'high' ? 'var(--red)' : tone === 'mid' ? 'var(--amber)' : 'var(--green)';
   const schedule = vm.schedule || null;
 
   return (
     card(
       'AI usage',
       line('Requests today on this device', usage) +
-        `<div class="ag-quota-bar" role="progressbar" aria-label="Daily AI usage" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span class="ag-quota-fill ag-quota-${tone}" style="width:${pct}%;background:${colorToken}"></span></div>` +
+        `<div class="ag-quota-bar" role="progressbar" aria-label="Daily AI usage" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span class="ag-quota-fill ag-quota-${tone}" style="width:${pct}%"></span></div>` +
         `<label>Daily request limit<input name="limit" type="number" inputmode="numeric" min="0" step="1" max="1000" value="${esc(limit)}"></label>` +
         '<p>Local reviews use no AI. Provider choices and consent stay in Assistant.</p>',
       btn('limit', 'Save limit'),

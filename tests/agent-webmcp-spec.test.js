@@ -265,6 +265,31 @@ describe('WebMCP spec alignment (document.modelContext)', () => {
       document: {},
     });
     await expect(unsupported.waitForReady(readyPromise)).resolves.toBe(false);
+
+    const guardedWait = vi.fn(() => Promise.resolve(true));
+    const optedOut = createWebMcpAdapter({
+      bridge,
+      enabled: false,
+      isPublisher: () => true,
+      document: { modelContext: { registerTool: vi.fn(), waitForToolsUntil: guardedWait } },
+    });
+    await expect(optedOut.waitForReady(readyPromise)).resolves.toBe(false);
+    expect(guardedWait).not.toHaveBeenCalled();
+
+    let isPub = false;
+    const nonPublisher = createWebMcpAdapter({
+      bridge,
+      enabled: true,
+      isPublisher: () => isPub,
+      document: { modelContext: { registerTool: vi.fn(), waitForToolsUntil: guardedWait } },
+    });
+    await expect(nonPublisher.waitForReady(readyPromise)).resolves.toBe(false);
+    expect(guardedWait).not.toHaveBeenCalled();
+
+    isPub = true;
+    await expect(nonPublisher.waitForReady(readyPromise)).resolves.toBe(true);
+    expect(guardedWait).toHaveBeenCalledTimes(1);
+    expect(guardedWait).toHaveBeenCalledWith(readyPromise);
   });
 
   it('honors an explicit navigator override even when global document is present', () => {

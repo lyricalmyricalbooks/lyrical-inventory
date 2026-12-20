@@ -318,6 +318,8 @@ export async function mount(app) {
     drawer.close();
     drawer.replaceChildren();
     clearTriggerBadge();
+    error = '';
+    notice = '';
     inlineEdit = null;
     liveSteps = [];
     activityFilter = 'all';
@@ -330,6 +332,9 @@ export async function mount(app) {
       edit = null;
       expenseDraft = null;
       report = null;
+      schedule = undefined;
+      lastSuccessAt = null;
+      providerOutOfCredits = false;
       page = 'assistant';
     }
     el('tab-intel').classList.remove('ag-secondary');
@@ -530,7 +535,6 @@ export async function mount(app) {
       ${returnBarHtml}<p role="status">${esc(error || notice)}</p>${body}`,
       { preserveDrafts },
     );
-    updateTriggerBadge();
     briefing();
   }
   function open() {
@@ -848,6 +852,10 @@ export async function mount(app) {
         navigate('approvals');
         return;
       }
+      case 'close-month-end':
+        monthEndPanelHtml = '';
+        draw();
+        return;
       case 'chip': {
         const req = el('ag-request');
         if (!req) return;
@@ -1032,6 +1040,7 @@ export async function mount(app) {
       case 'inspect':
       case 'all':
         edit = null;
+        monthEndPanelHtml = '';
         report = { area: id || 'overview' };
         navigate('approvals');
         return;

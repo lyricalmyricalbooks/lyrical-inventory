@@ -226,7 +226,7 @@ export function renderDrawerHtml({
 
   return `<div class="ag-grab" aria-hidden="true"></div>
     <div class="ag-line"><h2>Shop agent</h2>${safeBtn('close', 'Close')}</div>
-    <div class="ag-line"><span class="ag-badge ag-badge-muted" style="white-space:normal;max-width:100%">${pillParts.map((p) => safeEsc(p)).join(' · ')}</span></div>
+    <div class="ag-line"><span class="ag-badge ag-badge-muted ag-context-pill">${pillParts.map((p) => safeEsc(p)).join(' · ')}</span></div>
     ${chipHtml}
     <label>What would you like checked?<textarea id="ag-request" rows="4" placeholder="Review sales, expenses and outstanding invoices this month"></textarea></label>
     <div class="ag-line">${safeBtn('ask', 'Ask assistant', '', true)}${safeBtn('voice', 'Speak')}${safeBtn('log', 'Preview Quick Log')}</div>

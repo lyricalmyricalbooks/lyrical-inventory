@@ -50,6 +50,15 @@ describe('agent ui-primitives', () => {
       expect(empty).toContain('ag-badge-warn');
       expect(empty).toContain('Unknown — verify first');
     });
+
+    it('guards against Object.prototype keys like toString and constructor', () => {
+      for (const protoKey of ['toString', 'constructor']) {
+        const html = statusBadge(protoKey);
+        expect(html).toContain('ag-badge-warn');
+        expect(html).toContain('aria-hidden="true">!<');
+        expect(html).toContain(`<span class="ag-badge-label">${protoKey}</span>`);
+      }
+    });
   });
 
   describe('permissionTierBadge', () => {

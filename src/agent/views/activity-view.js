@@ -146,12 +146,13 @@ function renderEntryCard(x, { btn, esc, line, card, hasExecution }) {
       : '') +
     (!isExpOp && x.kind === 'receipt' && x.items?.length ? btn('undo', 'Preview undo', x.id) : '');
 
-  const timestamp = x.updated ? new Date(x.updated).toLocaleString() : 'Unknown time';
+  const parsedDate = x.updated ? new Date(x.updated) : null;
+  const timestamp = parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate.toLocaleString() : 'Unknown time';
   const contextLabel = [x.bookTitle || '', timestamp].filter(Boolean).join(' · ') + (x.dirty ? ' · On this device' : '');
   const content = `<p><strong>What changed:</strong> ${esc(x.summary || x.name || 'Shop check')}</p>
     <p><strong>Origin:</strong> ${esc(originLabel(x))}</p>
     <p><strong>Context:</strong> ${esc(contextLabel)}</p>
-    <div class="ag-line">${statusBadge(badgeKindForRecord(x), x.status)}<span>${esc(reversibilitySummary(x, isExpOp))}</span></div>
+    <div class="ag-line">${statusBadge(badgeKindForRecord(x), x.conflict ? 'Conflict' : x.status)}<span>${esc(reversibilitySummary(x, isExpOp))}</span></div>
     ${phases}
     ${x.conflict ? '<p>Newer copy received. Your unsynced version is preserved below.</p><pre>' + esc(x.conflict) + '</pre>' : ''}`;
   return card(x.name || 'Shop check', content, buttons);

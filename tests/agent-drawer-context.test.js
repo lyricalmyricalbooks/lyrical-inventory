@@ -187,6 +187,9 @@ describe('drawer context extraction and rendering', () => {
     });
     const frag = parse(html);
     expect(frag.querySelector('.ag-grab')).not.toBeNull();
+    const pill = frag.querySelector('.ag-context-pill');
+    expect(pill).not.toBeNull();
+    expect(pill.getAttribute('style')).toBeNull();
     expect(frag.textContent).toContain('Harbour Notes');
     expect(frag.textContent).toContain('Stores');
     expect(frag.textContent).toContain('Bay Books');
@@ -295,6 +298,7 @@ describe('approvals view', () => {
     expect(frag.querySelectorAll('.ag-diff').length).toBeGreaterThanOrEqual(2);
     expect(frag.querySelector('[data-tier="separate-confirm"]')).not.toBeNull();
     expect(frag.querySelector('[data-tier="locked"]')).not.toBeNull();
+    expect(frag.querySelectorAll('[data-agent="pg-toggle"]')).toHaveLength(4);
     expect(frag.textContent).not.toContain('{');
     expect(frag.textContent).not.toContain('}');
     expect(frag.querySelectorAll('.btn.gold')).toHaveLength(1);
@@ -441,6 +445,45 @@ describe('approvals view', () => {
     expect(primaries[0].textContent).toContain('Run shop review');
     expect(frag.querySelector('.ag-empty')).not.toBeNull();
   });
+
+  it('hides proposal bundle controls when blockedReasons marks a selected item blocked', () => {
+    const html = renderApprovalsView({
+      ready: true,
+      report: baseReport,
+      books: { b1: { title: 'Harbour Notes', currency: 'CAD' } },
+      proposalBundles: [
+        {
+          id: 'pg-blocked',
+          kind: 'proposal-graph',
+          summary: 'Blocked bundle',
+          status: 'open',
+          blockedReasons: { 'it-b': 'Locked period' },
+          items: [
+            {
+              id: 'it-b',
+              kind: 'bankDecision',
+              bookId: 'b1',
+              status: 'selected',
+              before: { category: 'Other' },
+              after: { category: 'Printing' },
+            },
+          ],
+        },
+      ],
+      recoveryOps: [],
+      workItems: [],
+      openBatches: [],
+      findings: [],
+      coverage: { lastSuccessAt: null, gaps: [] },
+      routes: {},
+      btn,
+      esc,
+    });
+    const frag = parse(html);
+    expect(frag.querySelector('[data-tier="locked"]')).not.toBeNull();
+    expect(frag.querySelector('[data-agent="pg-toggle"]')).toBeNull();
+    expect(frag.querySelector('[data-agent="pg-edit"]')).toBeNull();
+  });
 });
 
 describe('activity view and filters', () => {
@@ -557,6 +600,31 @@ describe('activity view and filters', () => {
     const frag = parse(html);
     expect(frag.querySelector('.ag-empty')).not.toBeNull();
   });
+
+  it('displays Conflict label on conflicted verified records and Unknown time on invalid timestamps', () => {
+    const html = renderActivityView({
+      items: [
+        {
+          id: 'op-conflict',
+          opType: 'bookExpense',
+          kind: 'receipt',
+          name: 'Conflicted receipt',
+          summary: 'Remote version received',
+          expenseStatus: 'verified',
+          status: 'Verified',
+          conflict: 'local-copy',
+          updated: 'not-a-valid-date',
+        },
+      ],
+      filter: 'all',
+      btn,
+      esc,
+    });
+    const frag = parse(html);
+    expect(frag.querySelector('.ag-badge-warn .ag-badge-label').textContent).toBe('Conflict');
+    expect(frag.textContent).toContain('Unknown time');
+    expect(frag.textContent).not.toContain('Invalid Date');
+  });
 });
 
 describe('settings view', () => {
@@ -569,7 +637,7 @@ describe('settings view', () => {
       esc,
     });
     const lowFrag = parse(lowHtml);
-    expect(lowFrag.querySelector('.ag-quota-fill').getAttribute('style')).toContain('width:10%');
+    expect(lowFrag.querySelector('.ag-quota-fill').getAttribute('style')).toBe('width:10%');
     expect(lowFrag.querySelector('.ag-quota-fill').className).toContain('ag-quota-low');
     expect(lowFrag.querySelector('input[name="limit"]').getAttribute('inputmode')).toBe('numeric');
     expect(lowFrag.textContent).toContain('v68');

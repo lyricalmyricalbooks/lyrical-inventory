@@ -80,7 +80,7 @@ function renderMissingEvidenceList(items, safeEsc) {
   return `<ul>${list.map((text) => `<li>${statusBadge('unknown', 'Missing evidence')} ${safeEsc(text)}</li>`).join('')}</ul>`;
 }
 
-export function renderMonthEndPanel(review, { esc = escapeHtml } = {}) {
+export function renderMonthEndPanel(review, { esc = escapeHtml, btn } = {}) {
   if (!review || typeof review !== 'object') {
     return emptyStateHtml(
       'Month-end review unavailable',
@@ -88,6 +88,11 @@ export function renderMonthEndPanel(review, { esc = escapeHtml } = {}) {
     );
   }
   const safeEsc = makeEsc(esc);
+  const safeBtn =
+    typeof btn === 'function'
+      ? btn
+      : (action, label, id = '', primary = false) =>
+          `<button type="button" class="btn sys-target ${primary ? 'gold' : 'ghost'}" data-agent="${safeEsc(action)}" data-key="${safeEsc(id)}">${safeEsc(label)}</button>`;
   const conflicts = Array.isArray(review.conflicts) ? review.conflicts : [];
   const fx = review.fx || {};
   const unconverted = Array.isArray(fx.unconverted) ? fx.unconverted : [];
@@ -113,7 +118,10 @@ export function renderMonthEndPanel(review, { esc = escapeHtml } = {}) {
           .map((item) => {
             if (typeof item === 'string') return `<li>${safeEsc(item)}</li>`;
             const text = item?.reason || item?.message || item?.summary || item?.detail || item?.id || 'Conflict detected';
-            const src = item?.sourceId ? ` (${item.sourceId})` : '';
+            const srcList = Array.isArray(item?.sources)
+              ? item.sources.filter((s) => s != null && String(s).trim() !== '')
+              : [];
+            const src = item?.sourceId ? ` (${item.sourceId})` : srcList.length ? ` (${srcList.join(', ')})` : '';
             return `<li>${safeEsc(text + src)}</li>`;
           })
           .join('')}</ul>
@@ -125,7 +133,7 @@ export function renderMonthEndPanel(review, { esc = escapeHtml } = {}) {
       ? `<div class="ag-card">
           <div class="ag-line"><h3>FX separation</h3>${statusBadge('unknown', 'Missing historical FX rate')}</div>
           <p>Currencies kept separate — no combined total shown until historical FX rates are supplied for every foreign-currency record.</p>
-          ${unconverted.length ? `<ul>${unconverted.map((item) => `<li>${safeEsc(item.from || item.currency || 'Foreign')} ${safeEsc(item.sourceId || '')}${item.date ? ` · ${safeEsc(item.date)}` : ''}</li>`).join('')}</ul>` : ''}
+          ${unconverted.length ? `<ul>${unconverted.map((item) => `<li>${safeEsc(item?.from || item?.currency || 'Foreign')} ${safeEsc(item?.sourceId || '')}${item?.date ? ` · ${safeEsc(item.date)}` : ''}</li>`).join('')}</ul>` : ''}
         </div>`
       : fx.status === 'complete' &&
           fx.consolidatedBaseTotal !== null &&
@@ -192,7 +200,7 @@ export function renderMonthEndPanel(review, { esc = escapeHtml } = {}) {
         .map(([key, sec]) => {
           const missing = Array.isArray(sec.missingEvidence) ? sec.missingEvidence : [];
           const missingBadge = missing.length
-            ? statusBadge('unknown', `${missing.length} missing evidence`)
+            ? statusBadge('unknown', `${missing.length} evidence gap${missing.length === 1 ? '' : 's'}`)
             : '';
           return `<article class="ag-card" data-me-section="${safeEsc(key)}">
             <div class="ag-line"><h3>${safeEsc(humanizeSection(key))}</h3>${missingBadge}</div>
@@ -208,7 +216,7 @@ export function renderMonthEndPanel(review, { esc = escapeHtml } = {}) {
   const totalSources = Array.isArray(review.sources) ? review.sources.length : 0;
 
   return `<section class="ag-card" aria-label="${safeEsc(title)}" data-ag-panel="month-end">
-    <div class="ag-line"><h3>${safeEsc(title)}</h3>${headlineBadge}</div>
+    <div class="ag-line"><h3>${safeEsc(title)}</h3>${headlineBadge}${safeBtn('close-month-end', 'Dismiss')}</div>
     ${review.conclusion ? `<p>${safeEsc(review.conclusion)}</p>` : ''}
     ${fxNoticeHtml}
     ${conflictsHtml}

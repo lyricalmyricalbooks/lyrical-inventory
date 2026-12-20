@@ -659,6 +659,8 @@ describe('External MCP bridge (Phase 2 Step 7)', () => {
           apiKey: 'AIzaSyShouldNeverLeak123456789012345',
         },
       ],
+      ['task-array', []],
+      ['task-empty-id', { id: '', status: 'open', updated: null, summary: 'Fallback id' }],
     ]);
     const bridge = createMcpBridge({
       mode: 'live',
@@ -692,12 +694,30 @@ describe('External MCP bridge (Phase 2 Step 7)', () => {
     );
     expect(missingId.error.code).toBe(JSON_RPC_ERRORS.INVALID_PARAMS);
 
-    // Not found (-32002) when task does not exist
+    // Not found (-32002) when task does not exist or lookup returns an array
     const notFound = await bridge.handleRequest(
       { jsonrpc: '2.0', id: 4, method: 'tasks/get', params: { taskId: 'does-not-exist' } },
       { credential: 'reader' },
     );
     expect(notFound.error.code).toBe(JSON_RPC_ERRORS.TASK_NOT_FOUND);
+
+    const arrayTask = await bridge.handleRequest(
+      { jsonrpc: '2.0', id: '4b', method: 'tasks/get', params: { taskId: 'task-array' } },
+      { credential: 'reader' },
+    );
+    expect(arrayTask.error.code).toBe(JSON_RPC_ERRORS.TASK_NOT_FOUND);
+
+    // Empty string task.id falls back to requested taskId
+    const emptyIdTask = await bridge.handleRequest(
+      { jsonrpc: '2.0', id: '4c', method: 'tasks/get', params: { taskId: 'task-empty-id' } },
+      { credential: 'reader' },
+    );
+    expect(emptyIdTask.result).toEqual({
+      id: 'task-empty-id',
+      status: 'input_required',
+      updated: null,
+      summary: 'Fallback id',
+    });
 
     // Found task is mapped and redacted
     const found = await bridge.handleRequest(

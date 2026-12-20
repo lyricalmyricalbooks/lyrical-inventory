@@ -134,9 +134,48 @@ describe('renderStockPlanPanel', () => {
     const frag = parse(renderStockPlanPanel({ projection, replay, bookTitle: baseBook.title }));
     expect(frag.textContent).toContain('Conflict — recount before packing');
     expect(frag.textContent).toContain('Past fair replay');
+    expect(frag.querySelectorAll('.ag-table-scroll table')).toHaveLength(2);
+    expect(frag.querySelector('.ag-table-scroll > table.ag-replay-table')).toBeTruthy();
     const rows = [...frag.querySelectorAll('table tr')].map((r) => r.textContent.replace(/\s+/g, ' ').trim());
     expect(rows.some((r) => /missed shortages/i.test(r) && r.includes('0') && r.includes('1'))).toBe(true);
     expect(rows.some((r) => /avg advance warning/i.test(r) && r.includes('14'))).toBe(true);
+  });
+
+  it('shows No reprint needed when suggestedQty is 0, preserves negative shelf totals, and omits duplicate Sparse history badge', () => {
+    const frag = parse(
+      renderStockPlanPanel({
+        projection: {
+          bookId: 'b1',
+          currency: 'CAD',
+          asOf: '2026-12-01',
+          locations: {
+            publisher: { onHand: 10, availableToPackToday: 10, buffer: 0, authorHeld: 0 },
+            stores: [{ id: 's1', name: 'Negative Shop', shelf: -2, discrepancy: 0 }],
+            incoming: { confirmedArrivingInHorizon: 0, items: [] },
+          },
+          conflict: false,
+          uncertain: true,
+          uncertaintyQuestions: ['Confirm shelf count.'],
+          options: {
+            reducePack: { packQty: 10, shortfall: 0 },
+            retrieveCopies: { retrievableCopies: 0, stores: [], remainingShortfall: 0 },
+            orderReprint: { suggestedQty: 0, minimumRun: 10, landedCostByCurrency: {} },
+          },
+          scenarios: {
+            typical: { projectedDemand: null, shortage: 0, suggestedQty: 0, likelyDepletionDate: null },
+          },
+        },
+        bookTitle: 'Calm Title',
+      }),
+    );
+    expect(frag.textContent).toContain('No reprint needed');
+    expect(frag.textContent).not.toContain('Add unit print cost to estimate');
+    expect(frag.textContent).toContain('-2 across 1 store');
+    const sparseBadges = [...frag.querySelectorAll('.ag-badge')].filter((el) =>
+      el.textContent?.includes('Sparse history'),
+    );
+    expect(sparseBadges).toHaveLength(1);
+    expect(frag.querySelector('.ag-table-scroll > table')).toBeTruthy();
   });
 
   it('escapes dynamic XSS payloads across book title, stores, notes, questions, case, and sources', () => {
@@ -233,6 +272,8 @@ describe('renderMonthEndPanel & loadAndRenderMonthEndPanel', () => {
     // Conflicts badge & list rendered cleanly
     expect(frag.querySelector('.ag-badge-bad')).toBeTruthy();
     expect(frag.textContent).toContain(`${review.conflicts.length} conflict`);
+    expect(frag.querySelector('[data-agent="close-month-end"]')?.classList.contains('ghost')).toBe(true);
+    expect(frag.textContent).toMatch(/\d+ evidence gap/);
 
     // Sections show conclusions and inline missing-evidence badges
     expect(frag.textContent).toContain(review.sections.tax.conclusion);
@@ -276,6 +317,43 @@ describe('renderMonthEndPanel & loadAndRenderMonthEndPanel', () => {
     expect(incompleteFrag.querySelector('.ag-badge-warn')).toBeTruthy();
     expect(incompleteFrag.querySelector('.ag-badge-bad')).toBeNull();
     expect(incompleteFrag.textContent).toContain('Incomplete FX rates');
+  });
+
+  it('handles conflict sources fallback, null fx.unconverted entries, and evidence gap pluralization', () => {
+    const html = renderMonthEndPanel({
+      month: '2026-11',
+      baseCurrency: 'CAD',
+      profitTrace: {},
+      fx: {
+        baseCurrency: 'CAD',
+        converted: [],
+        unconverted: [null, { from: 'USD', sourceId: 's-1', date: '2026-11-05' }],
+        consolidatedBaseTotal: null,
+        status: 'incomplete-missing-rates',
+        missingEvidence: [],
+      },
+      sections: {
+        tax: { conclusion: 'Check receipt.', missingEvidence: [{ id: 'm1', reason: 'One gap' }], sources: [] },
+        sync: {
+          conclusion: 'Two gaps.',
+          missingEvidence: [
+            { id: 'm2', reason: 'Gap A' },
+            { id: 'm3', reason: 'Gap B' },
+          ],
+          sources: [],
+        },
+      },
+      conflicts: [{ message: 'Shelf mismatch', sources: ['ldg-1', 'ldg-2'] }],
+      missingEvidence: [],
+      sources: [],
+      conclusion: 'Needs review.',
+    });
+    const frag = parse(html);
+    expect(frag.textContent).toContain('Shelf mismatch (ldg-1, ldg-2)');
+    expect(frag.textContent).toContain('1 evidence gap');
+    expect(frag.textContent).toContain('2 evidence gaps');
+    expect(frag.textContent).toContain('Foreign');
+    expect(frag.textContent).not.toContain('missing evidence');
   });
 
   it('surfaces unsectioned missingEvidence (e.g. failed book load) in Unresolved data gaps and never coerces null consolidatedBaseTotal to 0.00', () => {

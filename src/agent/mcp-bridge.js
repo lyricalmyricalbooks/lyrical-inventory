@@ -1086,11 +1086,13 @@ export function createMcpBridge({
       } catch {
         return jsonRpcError(id, -32603, 'Internal error: task lookup failed.');
       }
-      if (!task || typeof task !== 'object') {
+      if (!task || typeof task !== 'object' || Array.isArray(task)) {
         return jsonRpcError(id, JSON_RPC_ERRORS.TASK_NOT_FOUND, `Task not found: "${taskId}".`);
       }
+      const resolvedId =
+        task.id === undefined || task.id === null || String(task.id) === '' ? taskId : String(task.id);
       return jsonRpcResult(id, {
-        id: task.id !== undefined ? String(task.id) : taskId,
+        id: resolvedId,
         status: mapJournalStatusToMcpTask(task.status),
         updated: task.updated ?? task.updatedAt ?? null,
         summary: scrubString(task.summary ?? task.title ?? ''),

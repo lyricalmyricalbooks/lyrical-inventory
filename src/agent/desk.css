@@ -1,6 +1,6 @@
 .ag-root {
   color: var(--content-primary);
-  font-size: 14px;
+  font-size: var(--text-base);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -242,6 +242,10 @@
   color: var(--content-secondary);
   border-color: var(--border-default);
 }
+.ag-context-pill {
+  white-space: normal;
+  max-width: 100%;
+}
 .ag-tier-draft {
   border-style: dashed;
   border-color: var(--border-default);
@@ -449,6 +453,55 @@
   background: var(--gold);
   transition: width var(--dur-fast) var(--ease-standard);
 }
+.ag-quota-low {
+  background: var(--green);
+}
+.ag-quota-mid {
+  background: var(--amber);
+}
+.ag-quota-high {
+  background: var(--red);
+}
+
+/* ── Compact tabular data tables ────────────────────────────────────────── */
+.ag-table-scroll {
+  overflow-x: auto;
+  margin-block: var(--space-2);
+  max-width: 100%;
+}
+.ag-table-scroll table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.ag-table-scroll :is(th, td) {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border-subtle);
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+}
+.ag-table-scroll thead th {
+  color: var(--content-secondary);
+  font-weight: 600;
+  font-size: var(--text-xs);
+  border-bottom-color: var(--border-default);
+}
+.ag-table-scroll tbody th {
+  font-weight: 500;
+  color: var(--content-primary);
+}
+.ag-table-scroll :is(thead th:not(:first-child), tbody td) {
+  text-align: right;
+  font-family: var(--font-mono);
+}
+.ag-table-scroll thead th:not(:first-child) {
+  font-family: inherit;
+}
+.ag-table-scroll tbody tr:last-child :is(th, td) {
+  border-bottom: 0;
+}
 
 /* ── Coexistence return strip ───────────────────────────────────────────── */
 .ag-return-bar {
@@ -486,7 +539,7 @@
   }
   .ag-trigger::before {
     content: '✦';
-    font-size: 20px;
+    font-size: var(--text-lg);
     line-height: 1;
   }
   .ag-trigger:is([data-pending], [data-unknown])::before {

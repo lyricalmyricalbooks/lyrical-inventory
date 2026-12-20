@@ -789,6 +789,112 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
     expect(dot.textContent).toBe('!');
     expect(dot.getAttribute('aria-hidden')).toBe('true');
     expect(trigger.getAttribute('aria-label')).toBe('Open shop agent (2 pending, outcome needs checking)');
+    expect(document.querySelector('.ag-brief').textContent).toContain('outcome needs checking');
+  });
+
+  it('clears trigger badge to 0 while still authorized once pending items are resolved', async () => {
+    await mountDesk({
+      records: [
+        { id: 'w-clear', kind: 'work', name: 'Check invoice', status: 'open', step: { area: 'customer', bookId: 'one', reason: 'Ping' } },
+      ],
+    });
+    const trigger = document.querySelector('.ag-trigger');
+    expect(trigger.getAttribute('data-pending')).toBe('1');
+    expect(trigger.querySelector('.ag-trigger-count')).not.toBeNull();
+
+    document.querySelector('[data-agent="page"][data-key="approvals"]').click();
+    await flush();
+    document.querySelector('[data-agent="done"][data-key="w-clear"]').click();
+    await flush();
+
+    expect(trigger.hidden).toBe(false);
+    expect(trigger.getAttribute('data-pending')).toBeNull();
+    expect(trigger.getAttribute('data-unknown')).toBeNull();
+    expect(trigger.innerHTML).toBe('');
+    expect(trigger.getAttribute('aria-label')).toBe('Open shop agent');
+    expect(document.querySelector('.ag-brief').textContent).toContain('0 pending');
+  });
+
+  it('resets error, notice, schedule, lastSuccessAt, and providerOutOfCredits on same-uid role toggle', async () => {
+    const allowedRef = { value: true };
+    const prevFetch = globalThis.fetch;
+    Object.defineProperty(window.navigator, 'onLine', { value: true, configurable: true });
+    globalThis.fetch = vi.fn(async (_url, opts) => {
+      const body = JSON.parse(opts?.body || '{}');
+      if (body.action === 'agentschedule') {
+        return new Response(JSON.stringify({ ok: true, cadence: 'hourly', last: '2026-12-01 09:00', full: false }));
+      }
+      return new Response(JSON.stringify({ ok: true, findings: [], last: '2026-12-01 09:00', full: false }));
+    });
+    try {
+      const { app, intelApi } = await mountDesk({ allowedRef });
+      app.sheets = () => 'https://script.google.com/macros/s/abc123/exec';
+      app.hasSheets = () => true;
+
+      // Populate schedule via Settings > Check status
+      document.querySelector('[data-agent="page"][data-key="settings"]').click();
+      await flush();
+      document.querySelector('[data-agent="schedule"][data-key="status"]').click();
+      const workspace = () => document.querySelector('#tab-intel > .ag-root');
+      await vi.waitFor(() => {
+        expect(workspace().textContent).toContain('hourly');
+      });
+
+      // Populate providerOutOfCredits + notice via credit-exhausted ask()
+      intelApi.sendIntelMessage = vi.fn(async () => {
+        const err = new Error('Provider out of credits');
+        err.status = 402;
+        throw err;
+      });
+      window.shopAgent.open();
+      document.getElementById('ag-request').value = 'Check shop';
+      document.querySelector('.ag-drawer [data-agent="ask"]').click();
+      await vi.waitFor(() => {
+        expect(workspace().querySelector('[role="status"]').textContent).toContain('out of credits');
+      });
+      expect(document.querySelector('[data-fold="approvals-coverage"]').textContent).toContain('out of credits');
+      expect(document.querySelector('[data-fold="approvals-coverage"]').textContent).toContain('Last ok');
+
+      // Toggle unauthorized -> authorized with the same uid
+      allowedRef.value = false;
+      window.dispatchEvent(new Event('inventory-role-change'));
+      await flush();
+      allowedRef.value = true;
+      window.dispatchEvent(new Event('inventory-role-change'));
+      await flush();
+
+      expect(workspace().querySelector('[role="status"]').textContent).toBe('');
+      document.querySelector('[data-agent="page"][data-key="approvals"]').click();
+      await flush();
+      const coverageText = document.querySelector('[data-fold="approvals-coverage"]').textContent;
+      expect(coverageText).toContain('No completed check yet');
+      expect(coverageText).not.toContain('out of credits');
+
+      document.querySelector('[data-agent="page"][data-key="settings"]').click();
+      await flush();
+      expect(workspace().textContent).toContain('Requires the v68 Sheet script');
+      expect(workspace().textContent).not.toContain('hourly · Last check');
+    } finally {
+      globalThis.fetch = prevFetch;
+    }
+  });
+
+  it('dismisses the month-end panel via close-month-end', async () => {
+    await mountDesk();
+    document.querySelector('[data-agent="page"][data-key="approvals"]').click();
+    await flush();
+    document.querySelector('[data-agent="month-end"]').click();
+    let panel = null;
+    await vi.waitFor(() => {
+      panel = document.querySelector('[data-ag-panel="month-end"]');
+      expect(panel).not.toBeNull();
+    });
+    const dismissBtn = panel.querySelector('[data-agent="close-month-end"]');
+    expect(dismissBtn).not.toBeNull();
+    expect(dismissBtn.classList.contains('ghost')).toBe(true);
+    dismissBtn.click();
+    await flush();
+    expect(document.querySelector('[data-ag-panel="month-end"]')).toBeNull();
   });
 
   it('clears trigger badge, attributes, aria-label, and return bar on hide when unauthorized', async () => {

@@ -42,12 +42,16 @@ function statRow(safeEsc, label, value) {
   return `<div class="ag-stat"><span>${safeEsc(label)}</span><strong>${safeEsc(value)}</strong></div>`;
 }
 
-function renderCurrencyCosts(costMap, safeEsc) {
+function renderCurrencyCosts(costMap, safeEsc, suggestedQty = 0) {
   const entries = Object.entries(costMap || {})
     .filter(([, amount]) => Number.isFinite(Number(amount)) && Number(amount) > 0)
     .sort(([a], [b]) => a.localeCompare(b));
   if (!entries.length) {
-    return statRow(safeEsc, 'Estimated landed cost', 'Add unit print cost to estimate');
+    return statRow(
+      safeEsc,
+      'Estimated landed cost',
+      Number(suggestedQty) > 0 ? 'Add unit print cost to estimate' : 'No reprint needed',
+    );
   }
   return entries
     .map(([cur, amount]) => statRow(safeEsc, cur, `${cur} ${formatMoney(amount)}`))
@@ -93,6 +97,7 @@ function renderReplay(replay, safeEsc) {
 
   return `<div class="ag-card">
     <h3>Past fair replay</h3>
+    <div class="ag-table-scroll">
     <table class="ag-replay-table">
       <thead>
         <tr><th scope="col">Metric</th><th scope="col">Projection</th><th scope="col">Legacy threshold</th></tr>
@@ -103,6 +108,7 @@ function renderReplay(replay, safeEsc) {
         <tr><th scope="row">Avg advance warning</th><td>${safeEsc(avgText(proj.avgAdvanceWarningDays))}</td><td>${safeEsc(avgText(legacy.avgAdvanceWarningDays))}</td></tr>
       </tbody>
     </table>
+    </div>
     ${detailRows}
   </div>`;
 }
@@ -125,7 +131,7 @@ export function renderStockPlanPanel({
   const pub = projection.locations?.publisher || {};
   const stores = Array.isArray(projection.locations?.stores) ? projection.locations.stores : [];
   const incoming = projection.locations?.incoming || {};
-  const storeShelfTotal = stores.reduce((sum, st) => sum + Math.max(0, Number(st?.shelf) || 0), 0);
+  const storeShelfTotal = stores.reduce((sum, st) => sum + (Number(st?.shelf) || 0), 0);
   const discrepancyStores = stores.filter((st) => Number(st?.discrepancy) !== 0);
   const availableToday = pub.availableToPackToday ?? projection.availableToPackToday ?? 0;
   const authorHeld = pub.authorHeld ?? 0;
@@ -157,7 +163,7 @@ export function renderStockPlanPanel({
   const uncertaintyHtml =
     projection.uncertain || projection.demandRange || questions.length
       ? `<div class="ag-card">
-          <div class="ag-line"><h3>Planning notes</h3>${projection.uncertain ? statusBadge('unknown', 'Sparse history') : ''}</div>
+          <h3>Planning notes</h3>
           ${
             projection.demandRange &&
             Number.isFinite(Number(projection.demandRange.low)) &&
@@ -173,6 +179,7 @@ export function renderStockPlanPanel({
   const scenariosHtml = scenarioEntries.length
     ? `<div class="ag-card">
         <h3>Scenario comparison</h3>
+        <div class="ag-table-scroll">
         <table>
           <thead>
             <tr><th scope="col">Scenario</th><th scope="col">Projected demand</th><th scope="col">Shortage</th><th scope="col">Suggested run</th><th scope="col">Depletion</th></tr>
@@ -187,6 +194,7 @@ export function renderStockPlanPanel({
               .join('')}
           </tbody>
         </table>
+        </div>
       </div>`
     : '';
 
@@ -217,7 +225,7 @@ export function renderStockPlanPanel({
       <h3>Order reprint</h3>
       ${statRow(safeEsc, 'Suggested qty', reprintOpt.suggestedQty ?? 0)}
       ${statRow(safeEsc, 'Minimum run', reprintOpt.minimumRun ?? projection.minimumRun ?? 0)}
-      ${renderCurrencyCosts(reprintOpt.landedCostByCurrency, safeEsc)}
+      ${renderCurrencyCosts(reprintOpt.landedCostByCurrency, safeEsc, reprintOpt.suggestedQty)}
       ${statRow(safeEsc, 'Last order date', reprintOpt.lastOrderDate || projection.lastOrderDate || 'Not set')}
       ${reprintOpt.note ? `<p>${safeEsc(reprintOpt.note)}</p>` : ''}
     </article>

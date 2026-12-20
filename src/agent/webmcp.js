@@ -210,6 +210,7 @@ export function createWebMcpAdapter({
   }
 
   function waitForReady(promise) {
+    if (!publisherAuthorized().ok) return Promise.resolve(false);
     const ctx = activeCtx || resolveTarget().ctx;
     if (ctx && typeof ctx.waitForToolsUntil === 'function') {
       try {
