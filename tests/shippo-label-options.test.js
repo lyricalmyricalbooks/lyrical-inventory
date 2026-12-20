@@ -54,10 +54,16 @@ describe('on the Shipping tab', () => {
 
   afterEach(() => { vi.unstubAllGlobals(); });
 
+  async function requestShippoRates() {
+    const done = shipping.calculateShippoRates();
+    await app.answerConfirm(true);
+    await done;
+  }
+
   it('sends signature and insurance with the quote', async () => {
     $('so-signature').checked = true;
     $('so-insure').value = '60';
-    await shipping.calculateShippoRates();
+    await requestShippoRates();
     const call = fetchMock.mock.calls.find(([url]) => String(url).includes('/shipments/'));
     expect(JSON.parse(call[1].body).extra).toEqual({
       signature_confirmation: 'STANDARD',
@@ -66,7 +72,7 @@ describe('on the Shipping tab', () => {
   });
 
   it('asks for fresh prices when an option changes after the quote', async () => {
-    await shipping.calculateShippoRates();
+    await requestShippoRates();
     $('so-signature').checked = true;
     fetchMock.mockClear();
     await shipping.buyShippoLabel('rate_1', 'Canada Post', 'Expedited', 14.25, 'CAD');
@@ -79,7 +85,7 @@ describe('on the Shipping tab', () => {
     app.main.states.a.hist = [order];
     $('ship-prefill-dest').dataset.orderNumber = 'W-1';
     $('so-return').checked = true;
-    await shipping.calculateShippoRates();
+    await requestShippoRates();
     expect(JSON.parse(fetchMock.mock.calls.find(([u]) => String(u).includes('/shipments/'))[1].body).extra).toEqual({ is_return: true });
 
     const done = shipping.buyShippoLabel('rate_1', 'Canada Post', 'Expedited', 14.25, 'CAD');

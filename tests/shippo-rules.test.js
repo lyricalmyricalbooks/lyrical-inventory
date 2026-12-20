@@ -55,8 +55,14 @@ describe('the Shipping tab follows the rules', () => {
 
   afterEach(() => { vi.unstubAllGlobals(); });
 
+  async function requestShippoRates() {
+    const done = shipping.calculateShippoRates();
+    await app.answerConfirm(true);
+    await done;
+  }
+
   it('quotes the parcel with string sizes and weight', async () => {
-    await shipping.calculateShippoRates();
+    await requestShippoRates();
     const call = fetchMock.mock.calls.find(([url]) => String(url).includes('/shipments/'));
     expect(call).toBeTruthy();
     const parcel = JSON.parse(call[1].body).parcels[0];
@@ -65,7 +71,7 @@ describe('the Shipping tab follows the rules', () => {
   });
 
   it('refuses to buy a rate once the address changes, and clears the old prices', async () => {
-    await shipping.calculateShippoRates();
+    await requestShippoRates();
     expect($('ship-results-list').innerHTML).toContain('rate-buy-btn');
     $('st-street1').value = '9 Other St';
     fetchMock.mockClear();
@@ -77,7 +83,7 @@ describe('the Shipping tab follows the rules', () => {
   });
 
   it('still lets an unchanged quote go on to the address check', async () => {
-    await shipping.calculateShippoRates();
+    await requestShippoRates();
     fetchMock.mockClear();
     // Not awaited: past the guard it stops at a confirm dialog nobody answers here.
     shipping.buyShippoLabel('rate_1', 'Canada Post', 'Expedited', 14.25, 'CAD');
