@@ -19,6 +19,7 @@ import {
   applyFieldCorrection,
   createProposalGraph,
   irreversibilityInfo,
+  requireSeparateConfirmation,
   setProposalItemStatus,
 } from './proposal-graph.js';
 import {
@@ -548,9 +549,12 @@ export async function mount(app) {
               ? btn('restore', 'Review again', x.id)
               : '') +
             (!isExpOp && x.kind === 'receipt' && x.items?.length ? btn('undo', 'Preview undo', x.id) : '');
+          const origin = x.kind === 'finding'
+            ? 'Existing scheduled email check'
+            : (x.opType === BOOK_EXPENSE_OP_TYPE || x.kind === 'receipt' ? 'Agent-approved change' : 'Review record');
           return card(
             x.name || 'Shop check',
-            `<p>${esc(x.status)} · ${esc(new Date(x.updated).toLocaleString())} ${x.dirty ? '· On this device' : ''}</p><p>${esc(x.summary)}</p>${phases}
+            `<p><strong>${esc(origin)}</strong> · ${esc(x.status)} · ${esc(new Date(x.updated).toLocaleString())} ${x.dirty ? '· On this device' : ''}</p><p>${esc(x.summary)}</p>${phases}
        ${x.conflict ? '<p>Newer copy received. Your unsynced version is preserved below.</p><pre>' + esc(x.conflict) + '</pre>' : ''}`,
             buttons,
           );
@@ -570,11 +574,13 @@ export async function mount(app) {
       card(
         'Scheduled email checks',
         `<p>Use the connected Google Sheet to count likely receipts and deliveries. Existing scans keep their settings. No customer messages are sent.</p>
-        <p>${schedule ? esc(schedule.cadence + ' · Last check ' + (schedule.last || 'never')) : 'Requires the v67 Sheet script.'}</p>`,
+        <p>${schedule ? esc(schedule.cadence + ' · Last check ' + (schedule.last || 'never')) : 'Requires the v68 Sheet script. Older scripts still support local checks.'}</p>
+        ${schedule?.lastError ? `<p><strong>Last check issue:</strong> ${esc(schedule.lastError)}</p>` : ''}`,
         btn('schedule', 'Check status', 'status') +
           btn('schedule', 'Hourly', 'hourly') +
           btn('schedule', 'Daily around 8', 'daily') +
-          btn('schedule', 'Turn off', 'off'),
+          btn('schedule', 'Turn off', 'off') +
+          btn('digest', 'Send owner digest'),
       ) +
       card(
         'Private workspace',
@@ -614,7 +620,8 @@ export async function mount(app) {
       <p>${esc(subject)} · ${esc(routes[tab] || tab)}</p>
       <label>What would you like checked?<textarea id="ag-request" rows="4" placeholder="Review sales, expenses and outstanding invoices this month"></textarea></label>
       <div class="ag-line">${btn('ask', 'Ask assistant', '', true)}${btn('voice', 'Speak')}${btn('log', 'Preview Quick Log')}</div>
-      <p>Ask uses your configured AI. Quick Log opens a separate review before saving.</p>
+      <label>Attach receipt image, PDF, or CSV draft<input id="ag-file" type="file" accept="image/*,application/pdf,.csv,text/csv"></label>
+      <p>Ask uses your configured AI. Files become local review drafts and are never saved automatically.</p>
       <h3>Local checks</h3><div class="ag-line">${Object.entries(areas)
         .map(([k, v]) => btn('inspect', v, k))
         .join('')}</div>
@@ -639,7 +646,7 @@ export async function mount(app) {
       signal: AbortSignal.timeout(20000),
     });
     const out = await res.json();
-    if (!out.ok || !authorized()) throw Error(out.error || 'Paste the v67 Sheet script and redeploy it.');
+    if (!out.ok || !authorized()) throw Error(out.error || 'Paste the v68 Sheet script and redeploy it.');
     return out;
   }
   async function findings() {
@@ -1140,9 +1147,23 @@ export async function mount(app) {
         )
           return;
         schedule = await sheet('agentschedule', { op: id === 'status' ? 'status' : 'set', cadence: id });
-        if (!schedule.cadence) throw Error('Paste the v67 Sheet script and redeploy it.');
+        if (!schedule.cadence) throw Error('Paste the v68 Sheet script and redeploy it.');
         await save({ ...settings(), watch: schedule.cadence !== 'off' });
         await findings();
+        break;
+      }
+      case 'digest': {
+        const pending = openBatches().length + records().filter((r) => r.kind === 'work' && r.status === 'open').length;
+        const openFindings = records().filter((r) => r.kind === 'finding' && r.status === 'open').length;
+        const digestText = `Pending decisions: ${pending}\nScheduled email checks: ${openFindings}\nDate: ${today()}`;
+        const gate = await requireSeparateConfirmation(
+          'message',
+          { record: 'Owner-only shop digest', recipient: 'Your publisher email (Sheet owner)', timing: 'Send now' },
+          (opts) => confirmDialog(opts.message, opts),
+        );
+        if (!gate.confirmed) return;
+        await sheet('agentdigest', { summary: digestText });
+        notice = 'Owner digest sent to your publisher address.';
         break;
       }
       case 'ack':
@@ -1203,6 +1224,7 @@ export async function mount(app) {
     uid,
     hide,
     show,
+    open,
     ready,
     dispose() {
       hide();
@@ -1425,6 +1447,45 @@ export async function mount(app) {
       edit = g;
       navigate('approvals');
       void sync();
+    } catch (err) {
+      warn(err);
+    }
+  });
+  listen(drawer, 'change', async (e) => {
+    if (e.target.id !== 'ag-file' || !authorized()) return;
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const name = String(file.name || 'upload');
+      if (/\.csv$/i.test(name) || file.type === 'text/csv') {
+        const text = await file.text();
+        const rows = text.split(/\r?\n/).filter(Boolean).length;
+        await save({
+          id: 'draft-' + crypto.randomUUID(),
+          kind: 'work',
+          name: 'CSV import draft',
+          status: 'open',
+          step: { area: 'bank', bookId: '', reason: `Review ${Math.max(0, rows - 1)} CSV rows from ${name}`, draft: '' },
+          summary: `Uploaded ${name} (${Math.max(0, rows - 1)} rows). Open Bank Check to import.`,
+        });
+        notice = `Saved CSV draft (${name}) in Approvals.`;
+        drawer.close();
+        navigate('approvals');
+      } else {
+        const ctx = app.context();
+        const bid = ctx.activeBook && ctx.activeBook !== 'all' && ctx.books[ctx.activeBook]
+          ? ctx.activeBook
+          : Object.keys(ctx.books)[0] || '';
+        expenseDraft = {
+          operationId: crypto.randomUUID(),
+          bookId: bid,
+          date: ctx.today,
+          desc: name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').slice(0, 120),
+        };
+        notice = `Prepared book-expense draft from ${name}. Attach and approve in Approvals.`;
+        drawer.close();
+        navigate('approvals');
+      }
     } catch (err) {
       warn(err);
     }

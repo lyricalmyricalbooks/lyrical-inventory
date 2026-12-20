@@ -235,4 +235,44 @@ describe('Work plans', () => {
     expect(ctx.GmailApp.search).toHaveBeenCalled();
     expect(p.AGENT_CURSOR).toBeUndefined();
   });
+
+  it('deduplicates findings across repeated runs, records scan failures, and restricts digest to owner', () => {
+    const gs = loadAppsScript();
+    const ctx = gs.ctx;
+    const p = { AGENT_TRIGGER: '1', AGENT_CADENCE: 'daily' };
+    const sent = [];
+    ctx.PropertiesService = {
+      getScriptProperties: () => ({
+        getProperty: (k) => p[k],
+        setProperty: (k, v) => { p[k] = v; },
+        setProperties: (v) => Object.assign(p, v),
+      }),
+    };
+    ctx.LockService = { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} }) };
+    ctx.Session = { getEffectiveUser: () => ({ getEmail: () => 'owner@example.com' }) };
+    ctx.GmailApp = {
+      search: () => [{ id: '1' }],
+      sendEmail: (to, subject, body) => sent.push({ to, subject, body }),
+    };
+
+    // Simulate two runs with identical cursor
+    ctx.agentScheduledSweep({ triggerUid: '1' });
+    const firstList = JSON.parse(p.AGENT_INBOX);
+    expect(firstList).toHaveLength(1);
+    delete p.AGENT_CURSOR;
+    ctx.agentScheduledSweep({ triggerUid: '1' });
+    expect(JSON.parse(p.AGENT_INBOX)).toHaveLength(1);
+
+    // Digest must always go to owner, ignoring any attacker recipient in payload
+    const digestRes = gs.post({ action: 'agentdigest', payload: { to: 'evil@example.com', summary: 'All clear' } });
+    expect(digestRes.ok).toBe(true);
+    expect(sent).toHaveLength(1);
+    expect(sent[0].to).toBe('owner@example.com');
+
+    // Scan failure records aggregate error status without throwing out
+    delete p.AGENT_CURSOR;
+    ctx.GmailApp.search = () => { throw new Error('Quota exceeded'); };
+    ctx.agentScheduledSweep({ triggerUid: '1' });
+    expect(p.AGENT_LAST_ERROR).toMatch(/Quota exceeded/);
+  });
 });
