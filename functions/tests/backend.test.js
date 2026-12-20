@@ -413,7 +413,7 @@ describe('Phase 4 & 5 — Scheduler Tick, Sheets Helpers, Idempotency & Gmail Ad
 
   it('testReceiptAi falls back to OpenRouter when Gemini returns 402 and reports failure if both fail', async () => {
     const fetchFallback = async (url) => {
-      if (String(url).includes('generativelanguage.googleapis.com')) {
+      if (new URL(String(url)).hostname === 'generativelanguage.googleapis.com') {
         return { ok: false, status: 402 };
       }
       return { ok: true, status: 200 };
