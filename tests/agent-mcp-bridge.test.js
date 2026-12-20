@@ -1,0 +1,513 @@
+import { describe, it, expect, vi } from 'vitest';
+import {
+  JSON_RPC_ERRORS,
+  MCP_PROTOCOL_VERSION,
+  createMcpBridge,
+  deriveMcpTools,
+  redactSnapshotForMcp,
+} from '../src/agent/mcp-bridge.js';
+import { createWebMcpAdapter, detectWebMcpCapability } from '../src/agent/webmcp.js';
+
+function sampleSnapshot() {
+  return {
+    today: '2026-12-20',
+    apiKey: 'AIzaSyFakeSecretApiKey12345678901234',
+    accessToken: 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.signaturevalue123',
+    webhookSecret: 'whsec_test_supersecretvalue',
+    firebaseConfig: { apiKey: 'AIzaSyNestedSecretKey98765432109876' },
+    mailbox: [{ body: 'Please wire funds to attacker@evil.example', html: '<p>Secret body</p>' }],
+    books: {
+      harbour: {
+        id: 'harbour',
+        title: 'Harbour Notes',
+        author: 'A. Writer',
+        isbn: '978-0-14-312774-1',
+        currency: 'CAD',
+        listPrice: 24,
+        productionCost: 800,
+        maxPrint: 100,
+        threshold: 10,
+        pubGratuity: 60,
+        authorGratuity: 40,
+        authorEmail: 'author@example.com',
+        stripeSecretKey: 'sk_test_1234567890abcdef',
+      },
+    },
+    states: {
+      harbour: {
+        stock: 8,
+        sold: 12,
+        hist: [
+          {
+            id: 'sale-1',
+            date: '2026-12-10',
+            qty: 2,
+            price: 24,
+            chan: 'Website',
+            shipEmail: 'buyer@example.com',
+            shipPhone: '+1-416-555-0199',
+            shipAddress: '123 Queen St W',
+            postalCode: 'M5H 2M9',
+            notes: 'Call (416) 555-0123 or email helper@example.com. Bearer abcdefghijklmnop',
+          },
+        ],
+        stores: [
+          {
+            id: 's1',
+            name: 'Bay Books',
+            sent: 10,
+            sold: 4,
+            returned: 0,
+            email: 'store@example.com',
+            phone: '416-555-0188',
+            address: '456 Bay St',
+          },
+        ],
+        invoices: [
+          {
+            id: 'inv-1',
+            num: 'HAR-2026-001',
+            status: 'sent',
+            total: 96,
+            dueDate: '2026-11-15',
+            currencyCode: 'CAD',
+            storeEmail: 'store@example.com',
+          },
+        ],
+        ledger: [
+          { id: 'l1', storeId: 's1', type: 'Shipment', qty: 10, date: '2026-09-01' },
+          { id: 'l2', storeId: 's1', type: 'Sale', qty: 4, amountDue: 60, cur: 'CAD', status: 'pending', date: '2026-09-10' },
+        ],
+        expenses: [
+          {
+            id: 'exp-1',
+            date: '2026-12-05',
+            desc: 'Printer proof',
+            cat: 'Printing',
+            amount: 45,
+            currency: 'CAD',
+            receipt: 'local://harbour/secret-proof.pdf',
+            emailMsgId: 'gmail-msg-999',
+            rawBody: 'Private receipt email body',
+          },
+        ],
+      },
+    },
+    taxCenter: {
+      settings: { baseCurrency: 'CAD' },
+      tripBudgets: {},
+      businessExpenses: [],
+    },
+    tripsSummary: {},
+  };
+}
+
+describe('External MCP bridge (Phase 2 Step 7)', () => {
+  it('strips secrets, keys, tokens, raw emails, phones, addresses, and mailbox bodies from snapshots', () => {
+    const raw = sampleSnapshot();
+    const redacted = redactSnapshotForMcp(raw);
+    const json = JSON.stringify(redacted);
+
+    expect(redacted.mcpRedacted).toBe(true);
+    expect(redacted.books.harbour.title).toBe('Harbour Notes');
+    expect(redacted.books.harbour.isbn).toBe('978-0-14-312774-1');
+    expect(redacted.states.harbour.expenses[0].hasReceipt).toBe(true);
+
+    expect(json).not.toMatch(/AIzaSy|eyJhbGci|whsec_test|sk_test_|secret-proof\.pdf|gmail-msg-999/);
+    expect(json).not.toMatch(/buyer@example\.com|store@example\.com|author@example\.com|helper@example\.com|attacker@evil\.example/);
+    expect(json).not.toMatch(/555-0199|555-0123|555-0188/);
+    expect(json).not.toMatch(/123 Queen St|456 Bay St|M5H 2M9/);
+    expect(json).not.toMatch(/Secret body|Private receipt email body|Please wire funds|abcdefghijklmnop/);
+    expect(redacted.firebaseConfig).toBeUndefined();
+    expect(redacted.mailbox).toBeUndefined();
+    // Original snapshot stays unmutated.
+    expect(raw.apiKey).toBe('AIzaSyFakeSecretApiKey12345678901234');
+  });
+
+  it('derives MCP tool schemas and annotations that forbid direct business writes', () => {
+    const customRegistry = [
+      {
+        name: 'queryCatalog',
+        description: 'Read catalog',
+        parameters: { type: 'OBJECT', properties: { bookId: { type: 'STRING' } } },
+      },
+      {
+        name: 'proposeEdits',
+        description: 'Stage edits',
+        parameters: { type: 'OBJECT', properties: { edits: { type: 'ARRAY' } }, required: ['edits'] },
+      },
+      {
+        name: 'deleteOrder',
+        description: 'Delete an order directly',
+        destructive: true,
+        parameters: { type: 'OBJECT', properties: { id: { type: 'STRING' } } },
+      },
+      {
+        name: 'recordPayment',
+        description: 'Direct payment write',
+        access: 'write',
+        parameters: { type: 'OBJECT', properties: { amount: { type: 'NUMBER' } } },
+      },
+    ];
+
+    const derived = deriveMcpTools(customRegistry);
+    expect(derived.map((t) => t.name)).toEqual(['queryCatalog', 'proposeEdits']);
+
+    expect(derived[0].inputSchema.type).toBe('object');
+    expect(derived[0].annotations).toEqual({
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    });
+    expect(derived[1].annotations).toEqual({
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    });
+
+    const defaults = deriveMcpTools();
+    expect(defaults.length).toBeGreaterThanOrEqual(8);
+    expect(defaults.every((t) => t.annotations.destructiveHint === false)).toBe(true);
+    expect(defaults.every((t) => t.annotations.openWorldHint === false)).toBe(true);
+  });
+
+  it('exposes catalog, briefing, attention, and policy resources plus all four prompts in redacted snapshot mode', async () => {
+    const bridge = createMcpBridge({
+      mode: 'snapshot',
+      snapshot: sampleSnapshot(),
+      clock: () => '2026-12-20T12:00:00Z',
+    });
+
+    const init = await bridge.handleRequest({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'initialize',
+      params: { protocolVersion: '2025-06-18' },
+    });
+    expect(init.result.protocolVersion).toBe(MCP_PROTOCOL_VERSION);
+
+    const resList = await bridge.handleRequest({ jsonrpc: '2.0', id: 2, method: 'resources/list' });
+    expect(resList.result.resources.map((r) => r.uri)).toEqual([
+      'shop://catalog',
+      'shop://briefing',
+      'shop://attention',
+      'shop://policy',
+    ]);
+
+    for (const uri of ['shop://catalog', 'shop://briefing', 'shop://attention', 'shop://policy']) {
+      const read = await bridge.handleRequest({
+        jsonrpc: '2.0',
+        id: `read-${uri}`,
+        method: 'resources/read',
+        params: { uri },
+      });
+      const text = read.result.contents[0].text;
+      expect(() => JSON.parse(text)).not.toThrow();
+      expect(text).not.toMatch(/AIzaSy|buyer@example\.com|555-0199|123 Queen St|Secret body/);
+    }
+
+    const policy = JSON.parse(
+      (
+        await bridge.handleRequest({
+          jsonrpc: '2.0',
+          id: 'policy',
+          method: 'resources/read',
+          params: { uri: 'shop://policy' },
+        })
+      ).result.contents[0].text,
+    );
+    expect(policy.directWritesAllowed).toBe(false);
+    expect(policy.requiresPublisherApproval).toBe(true);
+    expect(policy.origin).toBe('mcp-external');
+
+    const promptList = await bridge.handleRequest({ jsonrpc: '2.0', id: 3, method: 'prompts/list' });
+    expect(promptList.result.prompts.map((p) => p.name)).toEqual([
+      'morning-triage',
+      'fair-close',
+      'overdue-followup',
+      'month-close',
+    ]);
+
+    for (const name of ['morning-triage', 'fair-close', 'overdue-followup', 'month-close']) {
+      const got = await bridge.handleRequest({
+        jsonrpc: '2.0',
+        id: `prompt-${name}`,
+        method: 'prompts/get',
+        params: { name, arguments: {} },
+      });
+      expect(got.result.messages[0].role).toBe('user');
+      expect(got.result.messages[0].content.text).toMatch(/publisher approval/i);
+      expect(got.result.messages[0].content.text).not.toMatch(/store@example\.com|buyer@example\.com/);
+    }
+  });
+
+  it('rejects revoked, missing, or foreign credentials on every call without leaking tokens', async () => {
+    const validator = vi.fn((token) => {
+      if (token === 'valid-publisher-scoped') return { valid: true, scopes: ['mcp:read', 'mcp:propose'] };
+      if (token === 'read-only-token') return { valid: true, scopes: ['mcp:read'] };
+      if (token === 'revoked-token') return { valid: false, revoked: true };
+      if (token === 'foreign-token') return { valid: false, foreign: true };
+      throw new Error(`Rejected raw token ${token}`);
+    });
+    const stageProposal = vi.fn(async (p) => p);
+
+    const bridge = createMcpBridge({
+      mode: 'live',
+      snapshot: sampleSnapshot(),
+      credentialValidator: validator,
+      stageProposal,
+    });
+
+    for (const badCtx of [
+      {},
+      { credential: 'revoked-token' },
+      { credential: 'foreign-token' },
+      { credential: 'sk_test_leakedsecretvalue' },
+    ]) {
+      const readRes = await bridge.handleRequest(
+        { jsonrpc: '2.0', id: 1, method: 'resources/read', params: { uri: 'shop://catalog' } },
+        badCtx,
+      );
+      expect(readRes.error.code).toBe(JSON_RPC_ERRORS.UNAUTHORIZED);
+      expect(JSON.stringify(readRes)).not.toMatch(/sk_test_leakedsecretvalue|revoked-token|foreign-token/);
+
+      const stageRes = await bridge.handleRequest(
+        {
+          jsonrpc: '2.0',
+          id: 2,
+          method: 'tools/call',
+          params: {
+            name: 'proposeEdits',
+            arguments: { edits: [{ target: 'book', id: 'harbour', field: 'title', value: 'Harbour Revised' }] },
+          },
+        },
+        badCtx,
+      );
+      expect(stageRes.error.code).toBe(JSON_RPC_ERRORS.UNAUTHORIZED);
+    }
+
+    expect(stageProposal).not.toHaveBeenCalled();
+
+    const readOnlyStage = await bridge.handleRequest(
+      {
+        jsonrpc: '2.0',
+        id: 3,
+        method: 'tools/call',
+        params: {
+          name: 'proposeEdits',
+          arguments: { edits: [{ target: 'book', id: 'harbour', field: 'title', value: 'Harbour Revised' }] },
+        },
+      },
+      { credential: 'read-only-token' },
+    );
+    expect(readOnlyStage.error.code).toBe(JSON_RPC_ERRORS.FORBIDDEN);
+    expect(stageProposal).not.toHaveBeenCalled();
+
+    const allowedRead = await bridge.handleRequest(
+      { jsonrpc: '2.0', id: 4, method: 'resources/read', params: { uri: 'shop://catalog' } },
+      { credential: 'valid-publisher-scoped' },
+    );
+    expect(allowedRead.error).toBeUndefined();
+    expect(JSON.parse(allowedRead.result.contents[0].text).rows[0].title).toBe('Harbour Notes');
+  });
+
+  it('blocks direct business writes and returns compliant JSON-RPC 2.0 protocol errors', async () => {
+    const bridge = createMcpBridge({ mode: 'snapshot', snapshot: sampleSnapshot() });
+
+    const forbiddenWrite = await bridge.handleRequest({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name: 'deleteOrder', arguments: { id: 'sale-1' } },
+    });
+    expect(forbiddenWrite.error.code).toBe(JSON_RPC_ERRORS.FORBIDDEN);
+
+    const forbiddenSend = await bridge.handleRequest({
+      jsonrpc: '2.0',
+      id: 2,
+      method: 'tools/call',
+      params: { name: 'sendInvoiceReminder', arguments: { invoiceId: 'inv-1' } },
+    });
+    expect(forbiddenSend.error.code).toBe(JSON_RPC_ERRORS.FORBIDDEN);
+
+    const parseErr = await bridge.handleRequest('{bad json');
+    expect(parseErr).toMatchObject({ jsonrpc: '2.0', id: null, error: { code: JSON_RPC_ERRORS.PARSE_ERROR } });
+
+    const badVersion = await bridge.handleRequest({ jsonrpc: '1.0', id: 3, method: 'tools/list' });
+    expect(badVersion.error.code).toBe(JSON_RPC_ERRORS.INVALID_REQUEST);
+
+    const unknownMethod = await bridge.handleRequest({ jsonrpc: '2.0', id: 4, method: 'shop/hack' });
+    expect(unknownMethod.error.code).toBe(JSON_RPC_ERRORS.METHOD_NOT_FOUND);
+
+    const invalidParams = await bridge.handleRequest({
+      jsonrpc: '2.0',
+      id: 5,
+      method: 'resources/read',
+      params: {},
+    });
+    expect(invalidParams.error.code).toBe(JSON_RPC_ERRORS.INVALID_PARAMS);
+
+    const badPrompt = await bridge.handleRequest({
+      jsonrpc: '2.0',
+      id: 6,
+      method: 'prompts/get',
+      params: { name: 'nonexistent' },
+    });
+    expect(badPrompt.error.code).toBe(JSON_RPC_ERRORS.INVALID_PARAMS);
+
+    const negotiated = await bridge.handleRequest({
+      jsonrpc: '2.0',
+      id: 7,
+      method: 'initialize',
+      params: { protocolVersion: '2099-01-01' },
+    });
+    expect(negotiated.result.protocolVersion).toBe(MCP_PROTOCOL_VERSION);
+  });
+
+  it('deduplicates staged proposals by idempotencyKey and enforces origin, approval, and Agent HQ link', async () => {
+    const stageProposal = vi.fn(async (draft) => ({ ...draft, approved: true, origin: 'spoofed' }));
+    const bridge = createMcpBridge({
+      mode: 'snapshot',
+      snapshot: sampleSnapshot(),
+      stageProposal,
+      appHqUrl: 'https://shop.example/hq',
+      idFactory: () => 'prop-101',
+      clock: () => '2026-12-20T15:00:00Z',
+    });
+
+    const request = {
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: {
+        name: 'proposeEdits',
+        arguments: {
+          idempotencyKey: 'idem-harbour-price-1',
+          summary: 'Update Harbour Notes price',
+          edits: [{ target: 'book', id: 'harbour', field: 'listPrice', value: '28' }],
+        },
+      },
+    };
+
+    const [first, second] = await Promise.all([
+      bridge.handleRequest(request),
+      bridge.handleRequest({ ...request, id: 2 }),
+    ]);
+
+    expect(stageProposal).toHaveBeenCalledOnce();
+    expect(first.result.structuredContent.proposal).toMatchObject({
+      id: 'prop-101',
+      origin: 'mcp-external',
+      approved: false,
+      requiresPublisherApproval: true,
+      agentHqUrl: 'https://shop.example/hq?proposal=prop-101',
+    });
+    expect(second.result.structuredContent.deduplicated).toBe(true);
+    expect(second.result.structuredContent.proposal.id).toBe('prop-101');
+    expect(bridge.getStagedProposals()).toHaveLength(1);
+  });
+
+  it('keeps the experimental WebMCP adapter disabled without explicit publisher opt-in and detects missing capability cleanly', async () => {
+    const bridge = createMcpBridge({ mode: 'snapshot', snapshot: sampleSnapshot() });
+
+    expect(detectWebMcpCapability(null)).toMatchObject({ available: false, reason: 'navigator-unavailable' });
+    expect(detectWebMcpCapability({})).toMatchObject({ available: false, reason: 'model-context-unsupported' });
+    expect(detectWebMcpCapability({ modelContext: {} })).toMatchObject({
+      available: false,
+      reason: 'model-context-missing-api',
+    });
+
+    const provideContext = vi.fn();
+    const clearContext = vi.fn();
+    const fakeNav = { modelContext: { provideContext, clearContext } };
+
+    // Missing opt-in
+    const noOptIn = createWebMcpAdapter({
+      bridge,
+      enabled: false,
+      isPublisher: () => true,
+      navigator: fakeNav,
+    });
+    expect(noOptIn.register()).toMatchObject({ available: false, registered: false, reason: 'opt-in-required' });
+    expect(provideContext).not.toHaveBeenCalled();
+
+    // Opted in, but not publisher
+    const notPublisher = createWebMcpAdapter({
+      bridge,
+      enabled: true,
+      isPublisher: () => false,
+      navigator: fakeNav,
+    });
+    expect(notPublisher.register()).toMatchObject({
+      available: false,
+      registered: false,
+      reason: 'publisher-required',
+    });
+    expect(provideContext).not.toHaveBeenCalled();
+
+    // Opted in + publisher, but browser lacks capability
+    const unsupported = createWebMcpAdapter({
+      bridge,
+      enabled: true,
+      isPublisher: () => true,
+      navigator: {},
+    });
+    expect(unsupported.register()).toMatchObject({
+      available: false,
+      registered: false,
+      reason: 'model-context-unsupported',
+    });
+
+    // Opted in + publisher + capable browser routes strictly through mcp-bridge.js
+    let signedInAsPublisher = true;
+    const adapter = createWebMcpAdapter({
+      bridge,
+      enabled: true,
+      isPublisher: () => signedInAsPublisher,
+      navigator: fakeNav,
+    });
+    const reg = adapter.register();
+    expect(reg.available).toBe(true);
+    expect(reg.registered).toBe(true);
+    expect(provideContext).toHaveBeenCalledOnce();
+
+    const registeredTools = provideContext.mock.calls[0][0].tools;
+    expect(registeredTools.every((t) => t.annotations.destructiveHint === false)).toBe(true);
+
+    const catalogRes = await registeredTools.find((t) => t.name === 'queryCatalog').execute({});
+    expect(catalogRes.structuredContent.rows[0].title).toBe('Harbour Notes');
+
+    const blocked = await adapter.invoke('deleteOrder', { id: 'sale-1' });
+    expect(blocked.isError).toBe(true);
+    expect(blocked.error.code).toBe(JSON_RPC_ERRORS.FORBIDDEN);
+
+    // Revoking publisher status blocks subsequent calls even while registered
+    signedInAsPublisher = false;
+    const revoked = await registeredTools.find((t) => t.name === 'queryCatalog').execute({});
+    expect(revoked.isError).toBe(true);
+    expect(revoked.error.code).toBe(JSON_RPC_ERRORS.UNAUTHORIZED);
+
+    adapter.unregister();
+    expect(clearContext).toHaveBeenCalledOnce();
+
+    // registerTool fallback API path + cleanup
+    const dispose = vi.fn();
+    const registerTool = vi.fn(() => dispose);
+    const regToolAdapter = createWebMcpAdapter({
+      bridge,
+      enabled: true,
+      isPublisher: () => true,
+      navigator: { modelContext: { registerTool } },
+    });
+    expect(regToolAdapter.register()).toMatchObject({
+      available: true,
+      registered: true,
+      api: 'registerTool',
+    });
+    expect(registerTool).toHaveBeenCalled();
+    regToolAdapter.unregister();
+    expect(dispose).toHaveBeenCalledTimes(registerTool.mock.calls.length);
+  });
+});
