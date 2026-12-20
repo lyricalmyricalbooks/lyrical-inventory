@@ -479,6 +479,71 @@ export function groupReview(review) {
 }
 
 /**
+ * Date span, total amount in cents, charge count, and primary account name for
+ * a review group — independent of the order items were pushed in.
+ */
+export function reviewGroupMeta(group) {
+  const items = Array.isArray(group?.items) ? group.items : [];
+  let minDate = '';
+  let maxDate = '';
+  let totalCents = 0;
+  let account = '';
+  for (const item of items) {
+    const line = item?.line || item;
+    if (!line) continue;
+    const d = String(line.date || '');
+    if (d && (!minDate || d < minDate)) minDate = d;
+    if (d && (!maxDate || d > maxDate)) maxDate = d;
+    totalCents += Math.round(Math.abs(Number(line.amount) || 0) * 100);
+    if (!account) account = String(line.account || line.source || '').trim();
+  }
+  return {
+    minDate,
+    maxDate,
+    totalCents,
+    count: items.length,
+    account,
+  };
+}
+
+/**
+ * Sort grouped review items so date ranges, group totals, shop names, charge
+ * counts, and accounts all obey the active sort order.
+ */
+export function sortReviewGroups(groups, sort = { col: 'date', dir: 'desc' }) {
+  const col = sort?.col || 'date';
+  const dir = sort?.dir || 'desc';
+  const mul = dir === 'asc' ? 1 : -1;
+  return (groups || [])
+    .map(group => ({ group, meta: reviewGroupMeta(group) }))
+    .sort((a, b) => {
+      if (col === 'amount') {
+        const diff = (a.meta.totalCents - b.meta.totalCents) * mul;
+        if (diff !== 0) return diff;
+      } else if (col === 'payee') {
+        const diff = String(a.group.label || '').toLowerCase().localeCompare(String(b.group.label || '').toLowerCase()) * mul;
+        if (diff !== 0) return diff;
+      } else if (col === 'count') {
+        const diff = (a.meta.count - b.meta.count) * mul;
+        if (diff !== 0) return diff;
+        const amt = b.meta.totalCents - a.meta.totalCents;
+        if (amt !== 0) return amt;
+      } else if (col === 'account') {
+        const diff = a.meta.account.toLowerCase().localeCompare(b.meta.account.toLowerCase()) * mul;
+        if (diff !== 0) return diff;
+      } else {
+        const da = dir === 'asc' ? a.meta.minDate : a.meta.maxDate;
+        const db = dir === 'asc' ? b.meta.minDate : b.meta.maxDate;
+        const diff = String(da || '').localeCompare(String(db || '')) * mul;
+        if (diff !== 0) return diff;
+      }
+      return String(b.meta.maxDate || '').localeCompare(String(a.meta.maxDate || ''))
+        || String(a.group.key || '').localeCompare(String(b.group.key || ''));
+    })
+    .map(({ group }) => group);
+}
+
+/**
  * Business charges whose ledger row this screen made, where a real receipt for
  * the same charge has since been filed (the Gmail finder, a scan, the form).
  * The receipt should replace the bank row so the cost is counted once. A
