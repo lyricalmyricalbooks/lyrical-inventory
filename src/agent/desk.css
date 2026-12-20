@@ -487,6 +487,7 @@
   .ag-drawer {
     inset: auto 0 0 0;
     width: 100%;
+    max-width: none;
     height: auto;
     max-height: 82dvh;
     margin: 0;
