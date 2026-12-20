@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isCashWithdrawal, sortCharges, subscriptionFor, groupReview, receiptsForFiled, chargesToFile } from '../src/lib/bank-sort.js';
+import { isCashWithdrawal, sortCharges, subscriptionFor, groupReview, reviewGroupMeta, sortReviewGroups, receiptsForFiled, chargesToFile } from '../src/lib/bank-sort.js';
 
 const line = (id, description, amount, extra = {}) => ({ id, date: '2026-11-26', description, amount, currency: 'CAD', source: 'bank:TD Canada Trust', ...extra });
 
@@ -48,6 +48,22 @@ describe('bank charges, round two', () => {
     const groups = groupReview(review);
     expect(groups.map(g => g.items.map(i => i.line.id))).toEqual(expect.arrayContaining([['a', 'b'], ['c', 'd'], ['e']]));
     expect(groups.find(g => g.items.length === 2 && g.items[0].recipient).label).toBe('***dMb');
+  });
+
+  it('computes group date spans and sorts groups by total, count, date, and account', () => {
+    const { review } = sortCharges({ lines: [
+      line('a1', 'CHIPOTLE 1234', 10, { date: '2026-11-20', account: 'Visa B' }),
+      line('a2', 'CHIPOTLE 5678', 12, { date: '2026-11-05', account: 'Visa B' }),
+      line('a3', 'CHIPOTLE 9999', 8, { date: '2026-11-12', account: 'Visa B' }),
+      line('b1', 'ADOBE', 80, { date: '2026-11-18', account: 'Chequing A' }),
+    ] });
+    const groups = groupReview(review);
+    const chipotle = groups.find(g => g.items.length === 3);
+    expect(reviewGroupMeta(chipotle)).toMatchObject({ minDate: '2026-11-05', maxDate: '2026-11-20', totalCents: 3000, count: 3, account: 'Visa B' });
+    expect(sortReviewGroups(groups, { col: 'amount', dir: 'desc' })[0].label).toBe('ADOBE');
+    expect(sortReviewGroups(groups, { col: 'count', dir: 'desc' })[0].items).toHaveLength(3);
+    expect(sortReviewGroups(groups, { col: 'date', dir: 'asc' })[0].items).toHaveLength(3);
+    expect(sortReviewGroups(groups, { col: 'account', dir: 'asc' })[0].label).toBe('ADOBE');
   });
 
   it('swaps the bank row for a receipt filed later, once', () => {

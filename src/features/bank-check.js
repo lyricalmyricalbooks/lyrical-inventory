@@ -22,6 +22,8 @@ import {
   cleanBankData,
   mergeBankData,
   groupReview,
+  reviewGroupMeta,
+  sortReviewGroups,
   receiptsForFiled,
   transferPairMap,
   splitChargeEntries,
@@ -61,6 +63,7 @@ import {
 } from '../lib/bank-export.js';
 import {
   renderAccountCards,
+  renderAccountChips,
   renderEnterpriseToolbar,
   renderBulkBar,
   renderDepositsView,
@@ -103,11 +106,19 @@ let data = {
   reconciliations: {}, accountMeta: {}, auditLog: [],
 };
 
+const READY_PREVIEW_COUNT = 5;
+
 let pile = 'review'; // 'review' | 'done' | 'aside' | 'deposits' | 'register' | 'reconcile' | 'rules'
-let rulesOpen = false;
 let splitOpen = '';
 let offer = null;
 let madeSub = '';
+let filtersOpen = false;
+let groupShops = true;
+let readyExpanded = false;
+let openMenuId = '';
+let activeLineId = '';
+let undoEntry = null;
+let inBatchAnswer = false;
 const cannotKeep = new Set();
 let loadedFor = '';
 let plaid = null;
@@ -482,15 +493,21 @@ function sortComparator(a, b) {
   const lb = b.line || b;
   const mul = sortState.dir === 'asc' ? 1 : -1;
   if (sortState.col === 'amount') {
-    return (Math.abs(Number(la.amount) || 0) - Math.abs(Number(lb.amount) || 0)) * mul;
-  }
-  if (sortState.col === 'payee') {
+    const diff = (Math.abs(Number(la.amount) || 0) - Math.abs(Number(lb.amount) || 0)) * mul;
+    if (diff !== 0) return diff;
+  } else if (sortState.col === 'payee') {
     const pa = (a.payee || prettyShop(la.description) || la.description || '').toLowerCase();
     const pb = (b.payee || prettyShop(lb.description) || lb.description || '').toLowerCase();
-    return pa.localeCompare(pb) * mul;
+    const diff = pa.localeCompare(pb) * mul;
+    if (diff !== 0) return diff;
+  } else if (sortState.col === 'account') {
+    const aa = (a.account || accountOf(la).name || '').toLowerCase();
+    const ab = (b.account || accountOf(lb).name || '').toLowerCase();
+    const diff = aa.localeCompare(ab) * mul;
+    if (diff !== 0) return diff;
   }
   const dc = String(la.date || '').localeCompare(String(lb.date || ''));
-  return (dc !== 0 ? dc : String(la.id || '').localeCompare(String(lb.id || ''))) * mul;
+  return (dc !== 0 ? dc : String(la.id || '').localeCompare(String(lb.id || ''))) * (sortState.col === 'date' ? mul : -1);
 }
 
 function filterChargesResult(result, reconMap) {
@@ -737,6 +754,8 @@ function render() {
       depositCats: data.depositCats,
       reconciledMap: reconMap,
       selectedIds,
+      openMenuId,
+      activeLineId,
     });
   } else if (pile === 'register') {
     workspaceHtml = renderRegisterView({
@@ -762,7 +781,13 @@ function render() {
     const history = Object.values(data.reconciliations || {})
       .filter(r => r && r.account)
       .sort((a, b) => String(b.statementDate || '').localeCompare(String(a.statementDate || '')));
-    workspaceHtml = renderReconcileView({
+    const accountsPanel = accounts.length
+      ? `<details class="finder-failures bank-list bank-accounts-panel" ${openingEditFor ? 'open' : ''}>
+          <summary><span class="finder-failures-sum">Account balances &amp; opening balance <span class="bank-count">${accounts.length}</span></span><span class="finder-failures-hint">Edit starting balances or jump to an account</span></summary>
+          <div class="bank-more-body">${renderAccountCards({ accounts, selectedAccount, openingEditFor, accountMeta: data.accountMeta, currency: cur })}</div>
+        </details>`
+      : '';
+    workspaceHtml = `${accountsPanel}${renderReconcileView({
       accounts,
       activeRecon: active,
       reconRows: rRows,
@@ -771,7 +796,7 @@ function render() {
       history,
       reconFilters,
       currency: cur,
-    });
+    })}${renderMonth()}`;
   } else if (pile === 'rules') {
     const ent = enterpriseContext();
     workspaceHtml = renderEnterpriseRulesView({
@@ -833,7 +858,6 @@ function render() {
         </div>
       </section>
       ${renderMessage()}
-      ${renderAccountCards({ accounts, selectedAccount, openingEditFor, accountMeta: data.accountMeta, currency: cur })}
       <div class="bank-toolbar">
         <div class="finder-period bank-piles" role="group" aria-label="Which view to show">
           ${PILES.map(([value, label]) => `<button type="button" class="finder-period-btn" data-bank-pile="${value}" aria-pressed="${pile === value}">${label} <span class="bank-count">${counts[value]}</span></button>`).join('')}
@@ -842,13 +866,12 @@ function render() {
           ${PERIODS.map(([value, label]) => `<button type="button" class="finder-period-btn" data-bank-period="${value}" aria-pressed="${period === value}">${label}</button>`).join('')}
         </div>
       </div>
-      ${pile !== 'reconcile' && pile !== 'rules' ? renderEnterpriseToolbar({ filters, sort: sortState, auditCount: (data.auditLog || []).length, showAudit }) : ''}
+      ${pile !== 'reconcile' && pile !== 'rules' ? renderAccountChips({ accounts, selectedAccount }) : ''}
+      ${pile !== 'reconcile' && pile !== 'rules' ? renderEnterpriseToolbar({ filters, sort: sortState, auditCount: (data.auditLog || []).length, showAudit, filtersOpen, groupShops, showGroupToggle: pile === 'review' }) : ''}
       ${renderAuditDrawer({ auditLog: data.auditLog, open: showAudit })}
       ${renderBulkBar({ selectedIds, selectedTotal: fromCents(activeSelTotalCents), categories: categories(), currency: cur })}
-      ${drawerHtml}
       ${workspaceHtml}
-      ${pile !== 'rules' ? renderRules() : ''}
-      ${pile !== 'reconcile' ? renderMonth() : ''}
+      ${drawerHtml}
       <details class="finder-failures bank-list bank-more" ${wanting.length ? 'open' : ''}>
         <summary><span class="finder-failures-sum">Banks and statement files</span><span class="finder-failures-hint">${wanting.length ? `<span class="bank-more-need">${esc(wanting.length === 1 ? `${wanting[0].institution} needs you` : `${wanting.length} banks need you`)}</span> · ` : ''}${banks.length ? `${banks.length} bank${banks.length === 1 ? '' : 's'} connected` : 'Connect a bank so charges come in by themselves'} · ${data.lines.length} line${data.lines.length === 1 ? '' : 's'} kept</span></summary>
         <div class="bank-more-body">
@@ -857,6 +880,20 @@ function render() {
         </div>
       </details>
     </div>`;
+
+  const dlg = host.querySelector('dialog.bank-drawer-backdrop');
+  if (dlg) {
+    if (typeof dlg.showModal === 'function' && !dlg.open) {
+      try { dlg.showModal(); } catch { dlg.setAttribute('open', ''); }
+    } else if (!dlg.hasAttribute('open')) {
+      dlg.setAttribute('open', '');
+    }
+    dlg.addEventListener('cancel', e => {
+      e.preventDefault();
+      inspectLineId = '';
+      render();
+    }, { once: true });
+  }
 
   if (restoreAttr) {
     const restored = host.querySelector(restoreAttr);
@@ -870,10 +907,11 @@ function render() {
 }
 
 function renderMessage() {
-  if (!message && !offer) return '<p class="sr-only" role="status"></p>';
+  if (!message && !offer && !undoEntry) return '<p class="sr-only" role="status"></p>';
   const see = madeSub && deps.openSubscription ? `<button type="button" class="btn sm" data-bank-open-sub="${esc(madeSub)}">Check it in the Tax Centre</button>` : '';
   const as = offer ? (offer.as === 'business' && offer.cat ? `business · ${offer.cat}` : (ANSWER_WORD[offer.as] || offer.as).toLowerCase()) : '';
-  return `<div class="bank-message" role="status"><span>${esc(message)}</span>${offer ? `<button type="button" class="btn sm" data-bank-rule>Always file “${esc(offer.match)}” as ${esc(as)}</button>` : ''}${see}</div>`;
+  const undoBtn = undoEntry ? '<button type="button" class="btn sm" data-bank-undo-last>Undo</button>' : '';
+  return `<div class="bank-message" role="status"><span>${esc(message)}</span>${undoBtn}${offer ? `<button type="button" class="btn sm" data-bank-rule>Always file “${esc(offer.match)}” as ${esc(as)}</button>` : ''}${see}</div>`;
 }
 
 function renderSources(banks) {
@@ -915,11 +953,15 @@ function renderReview(result) {
   if (!review.length && !confirm.length && !extra.refunds.length) return emptyPile('All caught up', 'Every charge in these dates has an answer. New charges show up here.');
   const series = repeatSeries(data.lines);
   const ask = plan.ask;
+  const askRows = groupShops
+    ? sortReviewGroups(groupReview(ask), sortState).map(group => (group.items.length > 1 ? groupRow(group, series) : reviewRow(group.items[0], series)))
+    : ask.map(item => reviewRow(item, series));
+  const kbHint = ask.length ? '<p class="bank-kb-hint">Shortcuts: J / K move · B / P / T sort · Enter details · U undo</p>' : '';
   return `${plan.ready.length ? readyCard(plan.ready) : ''}
     ${bills.length ? section('Is this your monthly bill?', 'Your subscription already counts this cost, so the charge is kept as its proof, not filed twice.', bills.map(billRow)) : ''}
     ${matches ? section('Is this the receipt?', 'This cost may already be in your books. Say yes and the charge is counted once; say no and it gets its own answer.', [...confirm.map(m => matchRow(m, true)), ...extra.combos.map(comboRow), ...extra.parts.map(partRow)]) : ''}
     ${extra.refunds.length ? section('Money back from a shop', 'A refund of a cost in your books. Say yes and the cost comes out of your expenses.', extra.refunds.map(refundRow)) : ''}
-    ${ask.length ? section('Needs an answer', 'Business charges go into your expense ledger under the category shown.', [aiLine(ask), ...groupReview(ask).map(group => (group.items.length > 1 ? groupRow(group, series) : reviewRow(group.items[0], series)))].filter(Boolean)) : ''}
+    ${ask.length ? `${section('Needs an answer', 'Business charges go into your expense ledger under the category shown. Click a row or ⋯ for split, match, or details.', [aiLine(ask), ...askRows].filter(Boolean))}${kbHint}` : ''}
     ${plan.waiting.length ? waitingList(plan.waiting) : ''}`;
 }
 
@@ -929,12 +971,17 @@ function guessWords(suggest) {
   return ANSWER_WORD[suggest.as] || suggest.as;
 }
 
-function guessNote(suggest, extra = '') {
+function guessNote(suggest, extra = '', { lineId = '', cash = false, compact = false } = {}) {
   if (!suggest) return extra ? `<span class="bank-note">${esc(extra)}</span>` : '';
   const level = suggest.level || (suggest.by === 'rule' ? 'sure' : 'likely');
   const why = suggest.why || (suggest.by === 'rule' ? `Your rule for “${suggest.rule?.match || suggest.rule?.name || ''}”` : 'Your Sorting rules');
-  return `<span class="bank-note bank-guess"><span class="chip-status ${LEVEL_TONE[level]} sm" title="${esc(level === 'sure' ? 'Strong history: you answered this the same way before' : level === 'likely' ? 'Some history or your own rules' : 'Little history: check it')}">${esc(LEVEL_WORD[level])}</span>
-    <span class="bank-guess-as">→ ${esc(guessWords(suggest))}</span><span class="bank-why">${esc(why)}${suggest.alt ? ` · or ${esc(suggest.alt)}` : ''}</span>${extra ? `<span class="bank-why bank-why-extra">${esc(extra)}</span>` : ''}</span>`;
+  const tip = `${level === 'sure' ? 'Strong history: you answered this the same way before' : level === 'likely' ? 'Some history or your own rules' : 'Little history: check it'} — ${why}${suggest.alt ? ` · or ${suggest.alt}` : ''}`;
+  const canPickCat = Boolean(lineId && !cash && suggest.as === 'business' && categories().length);
+  const destHtml = canPickCat
+    ? `<button type="button" class="bank-cat-trigger" data-bank-diff-cat="${esc(lineId)}" title="Change category">${esc(guessWords(suggest))} <span aria-hidden="true">▾</span></button>`
+    : `<span class="bank-guess-as">→ ${esc(guessWords(suggest))}</span>`;
+  return `<span class="bank-note bank-guess" title="${esc(tip)}"><span class="chip-status ${LEVEL_TONE[level]} sm">${esc(LEVEL_WORD[level])}</span>
+    ${destHtml}${compact ? '' : `<span class="bank-why">${esc(why)}${suggest.alt ? ` · or ${esc(suggest.alt)}` : ''}</span>`}${extra ? `<span class="bank-why bank-why-extra">${esc(extra)}</span>` : ''}</span>`;
 }
 
 function catPick(id, suggest, group = '') {
@@ -950,18 +997,25 @@ function catPick(id, suggest, group = '') {
 
 function readyCard(items) {
   const n = items.length;
-  const rows = items.map(item => `<li class="bank-ready-row" data-bank-line="${esc(item.line.id)}">
+  const hidden = !readyExpanded && n > READY_PREVIEW_COUNT ? n - READY_PREVIEW_COUNT : 0;
+  const shown = hidden ? items.slice(0, READY_PREVIEW_COUNT) : items;
+  const rows = shown.map(item => `<li class="bank-ready-row" data-bank-line="${esc(item.line.id)}">
       ${lineText(item.line)}
-      ${guessNote(item.suggest)}
+      ${guessNote(item.suggest, '', { compact: true })}
       <span class="bank-actions bank-actions-quiet"><button type="button" class="btn sm quiet" data-bank-ready-no="${esc(item.line.id)}">Not this</button></span>
     </li>`).join('');
   return `<section class="bank-section bank-ready-card" aria-labelledby="bank-ready-title">
-    <header class="bank-section-head"><h4 id="bank-ready-title"><span class="chip-status emerald sm">Sure</span> Ready to file <span class="bank-count">${n}</span></h4>
-      <p>You answered these shops the same way before. Check the list, then file ${n === 1 ? 'it' : 'them all'} at once.</p></header>
+    <header class="bank-section-head bank-ready-head">
+      <div class="bank-ready-head-copy">
+        <h4 id="bank-ready-title"><span class="chip-status emerald sm">Sure</span> Ready to file <span class="bank-count">${n}</span></h4>
+        <p>You answered these shops the same way before.</p>
+      </div>
+      <button type="button" class="btn gold" data-bank-ready-all>File ${n === 1 ? 'it' : `all ${n}`}</button>
+    </header>
     <ul class="bank-rows bank-ready-rows">${rows}</ul>
     <footer class="bank-ready-foot">
       <label class="bank-ask-above"><span>Always ask about charges over</span><span class="bank-ask-input"><span aria-hidden="true">$</span><input type="number" inputmode="decimal" min="0" step="1" value="${esc(String(askAbove()))}" data-bank-ask-above aria-label="Always ask about charges over this amount"></span></label>
-      <button type="button" class="btn gold" data-bank-ready-all>File ${n === 1 ? 'it' : `all ${n}`}</button>
+      ${n > READY_PREVIEW_COUNT ? `<button type="button" class="btn sm quiet" data-bank-ready-toggle aria-expanded="${readyExpanded}">${hidden ? `Show all ${n} (+${hidden} more)` : 'Show fewer'}</button>` : ''}
     </footer>
   </section>`;
 }
@@ -1095,8 +1149,7 @@ function lineText(line, meta = '') {
   return `<span class="bank-line">
       <strong class="bank-shop" title="${esc(raw)}">
         <input type="checkbox" class="bank-row-chk" data-bank-select="${esc(line.id)}" aria-label="Select ${esc(pretty)}" ${selectedIds.has(line.id) ? 'checked' : ''}>
-        <span>${esc(pretty)}</span>
-        ${reconChip}
+        <span class="bank-shop-text">${esc(pretty)}${reconChip ? ` ${reconChip}` : ''}</span>
       </strong>
       <span class="bank-meta">${meta || `${esc(shortDay(line.date))} · ${esc(where(line))}${bankText}${memoBit}`}</span>
     </span>
@@ -1105,24 +1158,33 @@ function lineText(line, meta = '') {
 
 const choicesFor = cash => (cash ? ['cash', 'personal'] : ['business', 'personal', 'transfer']);
 
-function answerButtons(line, pick = '', cash = false, extra = '') {
+function answerButtons(line, pick = '', cash = false, { noReceipt = false, extra = '' } = {}) {
   const choices = choicesFor(cash);
   const name = esc(line.description || 'this charge');
-  const split = cash ? '' : `<button type="button" class="bank-seg-btn bank-seg-split" data-bank-split="${esc(line.id)}" aria-expanded="${splitOpen === line.id}">Split…</button>`;
-  const inspectBtn = `<button type="button" class="btn sm quiet" data-bank-inspect="${esc(line.id)}">Details / Match</button>`;
+  const menuOpen = openMenuId === line.id;
+  const moreMenu = `<span class="bank-menu-wrap">
+    <button type="button" class="btn sm quiet bank-menu-trigger" data-bank-menu-toggle="${esc(line.id)}" aria-expanded="${menuOpen}" aria-haspopup="menu" aria-label="More actions for ${name}">⋯</button>
+    ${menuOpen ? `<div class="bank-more-menu" role="menu" aria-label="More actions">
+      ${cash ? '' : `<button type="button" class="bank-menu-item" role="menuitem" data-bank-split="${esc(line.id)}">Split business / personal…</button>`}
+      ${cash ? '' : `<button type="button" class="bank-menu-item" role="menuitem" data-bank-inspect="${esc(line.id)}" data-bank-open-split="1">Multi-category / Book split…</button>`}
+      ${!cash && categories().length ? `<button type="button" class="bank-menu-item" role="menuitem" data-bank-diff-cat="${esc(line.id)}">Change category…</button>` : ''}
+      ${noReceipt && deps.findBankReceipt ? `<button type="button" class="bank-menu-item" role="menuitem" data-bank-find="${esc(line.id)}">Find the receipt</button>` : ''}
+      <button type="button" class="bank-menu-item bank-menu-sep" role="menuitem" data-bank-inspect="${esc(line.id)}">Details / Match…</button>
+    </div>` : ''}
+  </span>`;
   if (pick && choices.includes(pick)) {
     const others = choices.filter(as => as !== pick);
     return `<span class="bank-actions bank-actions-pick">
-      <button type="button" class="btn gold bank-file-guess" data-bank-answer="${pick}" data-line="${esc(line.id)}">File as ${ANSWER_WORD[pick].toLowerCase()}</button>
+      <button type="button" class="btn sm gold bank-file-guess" data-bank-answer="${pick}" data-line="${esc(line.id)}">File as ${ANSWER_WORD[pick].toLowerCase()}</button>
       <span class="bank-answers bank-seg" role="group" aria-label="Or answer ${name} differently">
-        ${others.map(as => `<button type="button" class="bank-seg-btn" data-bank-answer="${as}" data-line="${esc(line.id)}">${ANSWER_WORD[as]}</button>`).join('')}${split}
-      </span>${inspectBtn}${extra}
+        ${others.map(as => `<button type="button" class="bank-seg-btn" data-bank-answer="${as}" data-line="${esc(line.id)}">${ANSWER_WORD[as]}</button>`).join('')}
+      </span>${moreMenu}${extra}
     </span>`;
   }
   return `<span class="bank-actions">
     <span class="bank-answers bank-seg" role="group" aria-label="What is ${name}?">
-      ${choices.map(as => `<button type="button" class="bank-seg-btn" data-bank-answer="${as}" data-line="${esc(line.id)}">${ANSWER_WORD[as]}</button>`).join('')}${split}
-    </span>${inspectBtn}${extra}
+      ${choices.map(as => `<button type="button" class="bank-seg-btn" data-bank-answer="${as}" data-line="${esc(line.id)}">${ANSWER_WORD[as]}</button>`).join('')}
+    </span>${moreMenu}${extra}
   </span>`;
 }
 
@@ -1172,11 +1234,23 @@ function groupRow(group, series) {
   const cash = items.every(item => item.cash);
   const picks = new Set(items.map(item => item.suggest?.as || ''));
   const pick = picks.size === 1 ? [...picks][0] : '';
-  const meta = `${esc(shortDay(items[items.length - 1].line.date))} – ${esc(shortDay(first.line.date))} · one answer files all ${items.length}`;
-  return `<li class="bank-row bank-group">
-    <span class="bank-line"><strong class="bank-shop">${esc(label || 'Charges')} <span class="chip-status gray sm">${items.length} charges</span></strong><span class="bank-meta">${meta}</span></span>
+  const gMeta = reviewGroupMeta(group);
+  const dateSpan = gMeta.minDate && gMeta.maxDate && gMeta.minDate !== gMeta.maxDate
+    ? `${esc(shortDay(gMeta.minDate))} – ${esc(shortDay(gMeta.maxDate))}`
+    : esc(shortDay(gMeta.maxDate || first.line.date));
+  const meta = `${dateSpan} · one answer files all ${items.length}`;
+  const allSelected = items.every(item => selectedIds.has(item.line.id));
+  const kbCls = items.some(item => item.line.id === activeLineId) ? ' is-kb-focus' : '';
+  return `<li class="bank-row bank-group${kbCls}" data-bank-group="${esc(key)}">
+    <span class="bank-line">
+      <strong class="bank-shop">
+        <input type="checkbox" class="bank-row-chk" data-bank-select-group="${esc(key)}" aria-label="Select all ${items.length} charges from ${esc(label || 'this shop')}" ${allSelected ? 'checked' : ''}>
+        <span class="bank-shop-text">${esc(label || 'Charges')} <span class="chip-status gray sm">${items.length} charges</span></span>
+      </strong>
+      <span class="bank-meta">${meta}</span>
+    </span>
     <span class="bank-amount">${esc(totalOf(items.map(item => item.line)))}</span>
-    ${first.recipient ? `<span class="bank-note">E-transfers to ${esc(recipientLabel(first.recipient))}. Your answer is remembered for the next ones.</span>` : guessNote(first.suggest)}
+    ${first.recipient ? `<span class="bank-note">E-transfers to ${esc(recipientLabel(first.recipient))}. Your answer is remembered for the next ones.</span>` : guessNote(first.suggest, '', { compact: true })}
     ${repeatNote(items.find(item => series?.has(item.line.id)), series)}
     ${cash || (first.suggest && first.suggest.as !== 'business') ? '' : catPick(first.line.id, first.suggest, key)}
     <span class="bank-actions">
@@ -1195,12 +1269,10 @@ function reviewRow(item, series = null) {
   else if (recipient) note = `E-transfer to ${recipientLabel(recipient)}. Your answer is remembered for the next ones.`;
   else if (item.noReceipt) note = 'This shop usually sends a receipt, and none came.';
   else if (item.held === 'amount') note = `Over ${money(askAbove(), line.currency)}, so the app asks first.`;
-  const find = item.noReceipt && deps.findBankReceipt ? `<button type="button" class="btn sm quiet" data-bank-find="${esc(line.id)}">Find the receipt</button>` : '';
-  const differently = !cash && suggest?.as === 'business' && categories().length && catFor !== line.id
-    ? `<button type="button" class="btn sm quiet bank-diff-cat" data-bank-diff-cat="${esc(line.id)}">Different category</button>` : '';
-  return `<li class="bank-row bank-row-review" data-bank-line="${esc(line.id)}">${lineText(line)}
-    ${guessNote(suggest, note)}
-    ${repeatNote(item, series)}${answerButtons(line, suggest?.as || '', cash, find + differently)}${categoryStrip(line.id, suggest)}${splitForm(line)}</li>`;
+  const kbCls = activeLineId === line.id ? ' is-kb-focus' : '';
+  return `<li class="bank-row bank-row-review${kbCls}" data-bank-line="${esc(line.id)}">${lineText(line)}
+    ${guessNote(suggest, note, { lineId: line.id, cash, compact: true })}
+    ${repeatNote(item, series)}${answerButtons(line, suggest?.as || '', cash, { noReceipt: Boolean(item.noReceipt) })}${categoryStrip(line.id, suggest)}${splitForm(line)}</li>`;
 }
 
 function billRow({ line, bill }) {
@@ -1318,22 +1390,6 @@ function unmatchedRow(expense) {
     <span class="bank-amount">${esc(money(Number(expense.amount), expense.currency))}</span></li>`;
 }
 
-function renderRules() {
-  const rules = cleanBankRules(data.rules);
-  return `<details class="finder-failures bank-list bank-rules" ${rulesOpen ? 'open' : ''}>
-    <summary><span class="finder-failures-sum">Your bank rules <span class="bank-count">${rules.length}</span></span><span class="finder-failures-hint">Words in a charge and how to file it. Your own answer always wins.</span></summary>
-    ${rules.length ? `<ul class="bank-rows">${rules.map(rule => `<li class="bank-row">
-      <span class="bank-line"><strong class="bank-shop">${esc(rule.match)} → ${esc(ANSWER_WORD[rule.as] || rule.as)}${rule.cat ? ` · ${esc(rule.cat)}` : ''}</strong><span class="bank-meta">${rule.auto ? 'Files these charges by itself' : 'Only suggests, you confirm'}</span></span>
-      <span class="bank-actions bank-actions-quiet"><button type="button" class="btn sm quiet" data-bank-rule-auto="${esc(rule.id)}">${rule.auto ? 'Only suggest' : 'File by itself'}</button>
-      <button type="button" class="btn sm quiet" data-bank-rule-remove="${esc(rule.id)}">Remove</button></span></li>`).join('')}</ul>` : '<p class="finder-note bank-list-note">No rules yet. After you answer a charge, the app offers to remember the shop.</p>'}
-    <div class="bank-rule-add">
-      <label class="bank-rule-field"><span>Words in the charge</span><input type="text" data-bank-rule-match maxlength="80" placeholder="e.g. Presto" autocomplete="off"></label>
-      <label class="bank-rule-field"><span>File as</span><select data-bank-rule-as>${['personal', 'business', 'transfer'].map(as => `<option value="${as}">${ANSWER_WORD[as]}</option>`).join('')}</select></label>
-      <button type="button" class="btn sm" data-bank-rule-add>Add rule</button>
-    </div>
-  </details>`;
-}
-
 async function run(kind, task) {
   if (busy) return;
   busy = kind; message = ''; render();
@@ -1390,6 +1446,14 @@ function onInput(event) {
   }
 }
 
+function visibleKeyboardLineIds() {
+  if (!host) return [];
+  if (pile === 'review' || pile === 'deposits') {
+    return [...host.querySelectorAll('.bank-row-review[data-bank-line]')].map(el => el.dataset.bankLine).filter(Boolean);
+  }
+  return [];
+}
+
 function onKeydown(event) {
   const input = event.target.closest?.('[data-bank-split-amount]');
   if (event.key === 'Enter' && input) {
@@ -1397,9 +1461,57 @@ function onKeydown(event) {
     if (saveSplit(input.dataset.bankSplitAmount)) commit();
     return;
   }
-  if (event.key === 'Escape' && inspectLineId) {
-    inspectLineId = '';
+  if (event.key === 'Escape') {
+    if (openMenuId) { openMenuId = ''; render(); return; }
+    if (inspectLineId) { inspectLineId = ''; render(); return; }
+    if (filtersOpen) { filtersOpen = false; render(); return; }
+    return;
+  }
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.target.closest?.('input, textarea, select, [contenteditable]')) return;
+  if (inspectLineId || (pile !== 'review' && pile !== 'deposits')) return;
+
+  const key = event.key.toLowerCase();
+  if (key === 'u' && undoEntry) {
+    event.preventDefault();
+    undoLast();
+    return;
+  }
+  const ids = visibleKeyboardLineIds();
+  if (!ids.length) return;
+
+  if (key === 'j' || key === 'k' || event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && !activeLineId) return;
+    event.preventDefault();
+    const step = (key === 'j' || event.key === 'ArrowDown') ? 1 : -1;
+    const curIdx = ids.indexOf(activeLineId);
+    const nextIdx = curIdx === -1 ? 0 : Math.max(0, Math.min(ids.length - 1, curIdx + step));
+    activeLineId = ids[nextIdx];
     render();
+    const el = findByData(host, '[data-bank-line]', 'bankLine', activeLineId);
+    el?.scrollIntoView?.({ block: 'nearest' });
+    return;
+  }
+
+  if (!activeLineId || !ids.includes(activeLineId)) return;
+  if (event.key === 'Enter' && !event.target.closest?.('button, a, summary')) {
+    event.preventDefault();
+    openInspector(activeLineId);
+    return;
+  }
+  if (pile === 'review' && (key === 'b' || key === 'p' || key === 't')) {
+    const map = { b: 'business', p: 'personal', t: 'transfer' };
+    const line = lineById(activeLineId);
+    if (!line) return;
+    const item = sorted().review.find(it => it.line.id === activeLineId);
+    if (item?.cash && key === 'b') return;
+    event.preventDefault();
+    const as = item?.cash && key === 't' ? 'cash' : map[key];
+    const nextIds = ids.filter(id => id !== activeLineId);
+    const oldIdx = ids.indexOf(activeLineId);
+    answer(activeLineId, as);
+    activeLineId = nextIds[Math.min(oldIdx, Math.max(0, nextIds.length - 1))] || '';
+    commit();
   }
 }
 
@@ -1412,6 +1524,18 @@ async function onChange(event) {
     if (t.checked) selectedIds.add(id);
     else selectedIds.delete(id);
     render();
+    return;
+  }
+  if (t.matches?.('[data-bank-select-group]')) {
+    const key = t.dataset.bankSelectGroup;
+    const grp = groupReview(sorted().review).find(g => g.key === key);
+    if (grp) {
+      for (const item of grp.items) {
+        if (t.checked) selectedIds.add(item.line.id);
+        else selectedIds.delete(item.line.id);
+      }
+      render();
+    }
     return;
   }
   if (t.matches?.('[data-bank-select-all]')) {
@@ -1823,10 +1947,83 @@ function billFor(id) {
   return sorted().review.find(item => item.line.id === id)?.bill || null;
 }
 
+function recordUndoSnapshot(ids, label) {
+  const reconMap = reconciledLineMap(data.reconciliations);
+  const snapshots = [];
+  const seenRecipients = new Set();
+  for (const rawId of ids) {
+    const id = String(rawId || '');
+    if (!id || reconMap.has(id)) continue;
+    const line = lineById(id);
+    const recipient = line ? etransferRecipient(line) : '';
+    const snap = {
+      id,
+      hasAnswer: Object.prototype.hasOwnProperty.call(data.answers, id),
+      answer: data.answers[id] ? { ...data.answers[id] } : null,
+      hasLink: Object.prototype.hasOwnProperty.call(data.links, id),
+      link: data.links[id],
+      hasSplit: Object.prototype.hasOwnProperty.call(data.splits, id),
+      split: data.splits[id] ? { ...data.splits[id], rows: Array.isArray(data.splits[id].rows) ? data.splits[id].rows.map(r => ({ ...r })) : [] } : null,
+      hasDepAnswer: Object.prototype.hasOwnProperty.call(data.depositAnswers, id),
+      depAnswer: data.depositAnswers[id] ? { ...data.depositAnswers[id] } : null,
+      hasDepLink: Object.prototype.hasOwnProperty.call(data.depositLinks, id),
+      depLink: data.depositLinks[id] ? { ...data.depositLinks[id] } : null,
+      hasDepCat: Object.prototype.hasOwnProperty.call(data.depositCats, id),
+      depCat: data.depositCats[id] ? { ...data.depositCats[id] } : null,
+      recipient: '',
+      hasWho: false,
+      who: null,
+    };
+    if (recipient && !seenRecipients.has(recipient)) {
+      seenRecipients.add(recipient);
+      snap.recipient = recipient;
+      snap.hasWho = Object.prototype.hasOwnProperty.call(data.who, recipient);
+      snap.who = data.who[recipient] ? { ...data.who[recipient] } : null;
+    }
+    snapshots.push(snap);
+  }
+  undoEntry = snapshots.length ? { label, snapshots } : null;
+}
+
+async function undoLast() {
+  if (!undoEntry?.snapshots?.length) return;
+  const { snapshots, label } = undoEntry;
+  const reconMap = reconciledLineMap(data.reconciliations);
+  const now = Date.now();
+  let restored = 0;
+  let skippedLocked = 0;
+  for (const s of snapshots) {
+    if (reconMap.has(s.id)) { skippedLocked++; continue; }
+    data.answers[s.id] = s.hasAnswer && s.answer ? { ...s.answer, at: now } : { as: '', at: now };
+    if (s.hasLink && s.link !== undefined) setLink(s.id, s.link);
+    else if (data.links[s.id] === 'none' || data.links[s.id] === 'nomatch') setLink(s.id, undefined);
+    // Keep any real filed expense link so syncLedger() deletes the ledger row and clears the link itself.
+    if (s.hasSplit && s.split) data.splits[s.id] = { ...s.split, at: now };
+    else if (data.splits[s.id]?.rows?.length) data.splits[s.id] = { rows: [], at: now };
+    if (s.hasDepAnswer && s.depAnswer) data.depositAnswers[s.id] = { ...s.depAnswer, at: now };
+    else if (data.depositAnswers[s.id]) data.depositAnswers[s.id] = { value: '', at: now };
+    if (s.hasDepLink && s.depLink) data.depositLinks[s.id] = { ...s.depLink, at: now };
+    else if (data.depositLinks[s.id]) data.depositLinks[s.id] = { id: '', at: now };
+    if (s.hasDepCat && s.depCat) data.depositCats[s.id] = { ...s.depCat, at: now };
+    if (s.recipient) {
+      data.who[s.recipient] = s.hasWho && s.who ? { ...s.who, at: now } : { as: '', at: now };
+    }
+    cannotKeep.delete(s.id);
+    restored++;
+  }
+  undoEntry = null;
+  offer = null;
+  madeSub = '';
+  audit('undo', `Undid: ${label || `${restored} change(s)`}`);
+  message = `Undid ${restored === 1 ? 'that change' : `${restored} changes`}${skippedLocked ? ` (${skippedLocked} locked skipped)` : ''}.`;
+  await commit();
+}
+
 function answer(id, as, bill = billFor(id), cat = pendingCat.get(id) || '') {
   if (checkPeriodLock(id)) return;
   const line = lineById(id);
   if (!line || !HAND_ANSWERS.includes(as) || as === 'split') return;
+  if (!inBatchAnswer) recordUndoSnapshot([id], line.description || 'charge');
   const guessed = as === 'business' || as === 'personal' || as === 'transfer' ? guessFor(line, findRuleFor(line)) : null;
   if (as === 'business' && !cat && guessed?.as === 'business') cat = guessed.category || '';
   pendingCat.delete(id);
@@ -1903,7 +2100,13 @@ function answerGroup(key, as) {
   const first = group.items[0];
   const cat = as === 'business' ? (pendingCat.get(key) || (first.suggest?.as === 'business' ? first.suggest.category : '') || '') : '';
   pendingCat.delete(key);
-  for (const item of group.items) answer(item.line.id, as, item.bill || null, cat);
+  recordUndoSnapshot(group.items.map(item => item.line.id), `${group.items.length} charges from ${group.label || 'shop'}`);
+  inBatchAnswer = true;
+  try {
+    for (const item of group.items) answer(item.line.id, as, item.bill || null, cat);
+  } finally {
+    inBatchAnswer = false;
+  }
   if (first.recipient) return;
   message = `${group.items.length} charges from ${group.label || 'this shop'} filed as ${cat ? `business, under ${cat}` : ANSWER_WORD[as].toLowerCase()}.`;
   const shop = shopWords(first.line.description).slice(0, 40);
@@ -2148,14 +2351,46 @@ function openPrintReport(html) {
 }
 
 async function onClick(event) {
-  if (event.target.closest('.bank-rules > summary')) { rulesOpen = !rulesOpen; return; }
   if (event.target.closest('.bank-month > summary')) { monthOpen = !monthOpen; return; }
+  if (event.target.matches?.('[data-bank-drawer-backdrop]')) {
+    inspectLineId = '';
+    render();
+    return;
+  }
+  const clickedMenuTrigger = event.target.closest('[data-bank-menu-toggle]');
+  const insideMenu = event.target.closest('.bank-more-menu');
+  if (openMenuId && !clickedMenuTrigger && !insideMenu) {
+    openMenuId = '';
+    render();
+  }
   const target = event.target.closest('button');
-  if (!target || target.disabled) return;
+  if (!target) {
+    const rowEl = event.target.closest('.bank-row[data-bank-line]');
+    if (rowEl && !event.target.closest('input, select, label, a, summary, details, .bank-more-menu, .bank-catstrip, .bank-split')) {
+      const id = rowEl.dataset.bankLine;
+      if (id && lineById(id) && (pile === 'review' || pile === 'done' || pile === 'aside' || pile === 'deposits')) {
+        activeLineId = id;
+        openInspector(id);
+      }
+    }
+    return;
+  }
+  if (target.disabled) return;
   const ds = target.dataset;
 
-  if (ds.bankPeriod) { period = ds.bankPeriod; selectedIds.clear(); render(); return; }
-  if (ds.bankPile) { pile = ds.bankPile; message = ''; offer = null; madeSub = ''; render(); return; }
+  if (ds.bankMenuToggle) {
+    openMenuId = openMenuId === ds.bankMenuToggle ? '' : ds.bankMenuToggle;
+    render();
+    return;
+  }
+  if (insideMenu) openMenuId = '';
+  if ('bankUndoLast' in ds) { await undoLast(); return; }
+  if ('bankFiltersToggle' in ds) { filtersOpen = !filtersOpen; render(); return; }
+  if ('bankGroupToggle' in ds) { groupShops = !groupShops; render(); return; }
+  if ('bankReadyToggle' in ds) { readyExpanded = !readyExpanded; render(); return; }
+
+  if (ds.bankPeriod) { period = ds.bankPeriod; selectedIds.clear(); openMenuId = ''; render(); return; }
+  if (ds.bankPile) { pile = ds.bankPile; message = ''; offer = null; madeSub = ''; undoEntry = null; openMenuId = ''; activeLineId = ''; render(); return; }
 
   // Account cards & Opening Balance editor
   if ('bankAccountCard' in ds) {
@@ -2257,30 +2492,37 @@ async function onClick(event) {
     const action = ds.bankBulk;
     const bulkCat = host.querySelector('[data-bank-bulk-cat]')?.value || '';
     const reconMap = reconciledLineMap(data.reconciliations);
+    const ids = [...selectedIds];
+    recordUndoSnapshot(ids, `bulk ${action} (${ids.length})`);
     let updated = 0, skippedLocked = 0;
     const now = Date.now();
-    for (const id of [...selectedIds]) {
-      if (reconMap.has(String(id))) { skippedLocked++; continue; }
-      const line = lineById(id);
-      if (!line) continue;
-      if (isMoneyInLine(line)) {
-        if (action === 'back') {
-          data.depositAnswers[id] = { value: '', at: now };
-          data.depositLinks[id] = { id: '', at: now };
-        } else if (action === 'transfer') {
-          data.depositAnswers[id] = { value: 'transfer_in', at: now };
-        } else if (action === 'personal') {
-          data.depositAnswers[id] = { value: 'owner_contrib', at: now };
-        } else if (action === 'business') {
-          data.depositAnswers[id] = { value: 'other_income', at: now };
-          if (bulkCat) data.depositCats[id] = { value: bulkCat, at: now };
+    inBatchAnswer = true;
+    try {
+      for (const id of ids) {
+        if (reconMap.has(String(id))) { skippedLocked++; continue; }
+        const line = lineById(id);
+        if (!line) continue;
+        if (isMoneyInLine(line)) {
+          if (action === 'back') {
+            data.depositAnswers[id] = { value: '', at: now };
+            data.depositLinks[id] = { id: '', at: now };
+          } else if (action === 'transfer') {
+            data.depositAnswers[id] = { value: 'transfer_in', at: now };
+          } else if (action === 'personal') {
+            data.depositAnswers[id] = { value: 'owner_contrib', at: now };
+          } else if (action === 'business') {
+            data.depositAnswers[id] = { value: 'other_income', at: now };
+            if (bulkCat) data.depositCats[id] = { value: bulkCat, at: now };
+          }
+          updated++;
+        } else {
+          if (action === 'back') moveBack(id);
+          else answer(id, action, null, bulkCat);
+          updated++;
         }
-        updated++;
-      } else {
-        if (action === 'back') moveBack(id);
-        else answer(id, action, null, bulkCat);
-        updated++;
       }
+    } finally {
+      inBatchAnswer = false;
     }
     selectedIds.clear();
     audit('bulk_action', `Bulk "${action}" applied to ${updated} transaction(s)`, { detail: skippedLocked ? `${skippedLocked} locked skipped` : '' });
@@ -2293,6 +2535,7 @@ async function onClick(event) {
   if (ds.bankDepAccept) {
     const id = ds.bankDepAccept;
     if (checkPeriodLock(id)) return;
+    recordUndoSnapshot([id], `deposit match (${lineById(id)?.description || id})`);
     const now = Date.now();
     const depAns = ds.matchAnswer || 'payout';
     data.depositAnswers[id] = { value: depAns, at: now };
@@ -2307,6 +2550,7 @@ async function onClick(event) {
     if (checkPeriodLock(id)) return;
     const val = ds.bankDepAnswer;
     if (!DEPOSIT_ANSWERS.has(val)) return;
+    recordUndoSnapshot([id], `deposit ${val}`);
     const now = Date.now();
     data.depositAnswers[id] = { value: val, at: now };
     if (val === 'other_income') {
@@ -2646,6 +2890,7 @@ async function onClick(event) {
     const now = Date.now();
     const items = readyItems();
     const reconMap = reconciledLineMap(data.reconciliations);
+    recordUndoSnapshot(items.map(item => item.line.id), `File all ${items.length}`);
     let filedCnt = 0;
     for (const item of items) {
       if (reconMap.has(String(item.line.id))) continue;
@@ -2654,7 +2899,7 @@ async function onClick(event) {
       filedCnt++;
     }
     audit('ready_all', `Filed ${filedCnt} ready charges at once`);
-    message = `${filedCnt} charge${filedCnt === 1 ? '' : 's'} filed. Use Move back in Done on any that are wrong.`; offer = null;
+    message = `${filedCnt} charge${filedCnt === 1 ? '' : 's'} filed.`; offer = null;
     await commit(); return;
   }
   if (ds.bankReadyNo) {
@@ -2723,7 +2968,7 @@ async function onClick(event) {
     const match = host.querySelector('[data-bank-rule-match]')?.value || '';
     const as = host.querySelector('[data-bank-rule-as]')?.value || '';
     const added = addBankRule(data.rules, { match, as, auto: true });
-    rulesOpen = true; offer = null;
+    offer = null;
     if (added.error) { message = added.error; render(); return; }
     data.rules = added.rules;
     audit('rule_add', `Added quick rule for "${added.rule.match}"`);
@@ -2733,12 +2978,12 @@ async function onClick(event) {
   if (ds.bankRuleAuto) {
     const rule = cleanBankRules(data.rules).find(r => String(r.id) === ds.bankRuleAuto);
     if (rule) data.rules = changeBankRule(data.rules, rule.id, { auto: !rule.auto });
-    rulesOpen = true; message = ''; offer = null; await commit(); return;
+    message = ''; offer = null; await commit(); return;
   }
   if (ds.bankRuleRemove) {
     const rule = cleanBankRules(data.rules).find(r => String(r.id) === ds.bankRuleRemove);
     if (rule) data.rules = changeBankRule(data.rules, rule.id, { removed: true });
-    rulesOpen = true; offer = null; message = rule ? `Rule for “${rule.match}” removed. Charges it filed are back in Needs an answer.` : ''; await commit(); return;
+    offer = null; message = rule ? `Rule for “${rule.match}” removed. Charges it filed are back in Needs an answer.` : ''; await commit(); return;
   }
   if ('bankClear' in ds) {
     if (deps.confirm && !(await deps.confirm('Remove every statement line? Your receipts are not touched, your bank rules stay, and connected banks can send their charges again.'))) return;
