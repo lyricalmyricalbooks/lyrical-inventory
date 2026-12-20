@@ -945,6 +945,14 @@ function updateCampaignModeStatus() {
       row.style.background = 'var(--surface-sunken)';
       row.style.borderColor = 'var(--status-active-border, var(--border-default))';
     }
+  } else if (isCloudRoute('mail')) {
+    dot.style.backgroundColor = 'var(--status-positive, var(--green))';
+    text.innerHTML = 'Live Mode: Emails will send via Firebase Cloud Functions';
+    if (row) {
+      row.classList.add('is-live');
+      row.style.background = 'var(--status-positive-bg)';
+      row.style.borderColor = 'var(--status-positive)';
+    }
   } else if (isDev && !sheetsUrl) {
     dot.style.backgroundColor = 'var(--status-active, var(--amber))';
     text.innerHTML = 'Mock Mode: No Google Sheet connected. Emails will be logged locally';

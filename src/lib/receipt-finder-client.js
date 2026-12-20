@@ -152,7 +152,23 @@ async function readGmailJson(res) {
   return parsed;
 }
 
-export function createReceiptFinderClient({ token, fetchImpl = fetch, onExpired = () => {}, pause = gmailPause }) {
+function normalizeCloudGmailError(err) {
+  const msg = String(err?.message || err || 'Cloud Gmail request failed');
+  const code = String(err?.code || '').toLowerCase();
+  const authIssue = /unauthenticated|permission-denied/.test(code) || /not connected|authorization expired|reconnect/i.test(msg);
+  return gmailError(msg, authIssue ? 401 : Number(err?.status) || 502, authIssue, false);
+}
+
+export function createReceiptFinderClient({ token, fetchImpl = fetch, onExpired = () => {}, pause = gmailPause, useCloud = () => false }) {
+  async function cloudGmail(op, payload = {}) {
+    try {
+      return await callCloud('gmail', op, payload);
+    } catch (err) {
+      const normalized = normalizeCloudGmailError(err);
+      if (normalized.status === 401) onExpired();
+      throw normalized;
+    }
+  }
   async function gmail(path, signal) {
     for (let attempt = 0; ; attempt++) {
       const accessToken = token();
@@ -193,15 +209,21 @@ export function createReceiptFinderClient({ token, fetchImpl = fetch, onExpired 
     }
   }
   return {
-    profile: signal => gmail('profile', signal),
-    list: (query, pageToken, signal, pageSize = 25) => gmail('messages?' + new URLSearchParams({
-      q: query, maxResults: String(pageSize), fields: 'messages/id,nextPageToken', ...(pageToken ? { pageToken } : {}) }), signal),
+    profile: signal => useCloud() ? cloudGmail('getprofile') : gmail('profile', signal),
+    list: (query, pageToken, signal, pageSize = 25) => useCloud()
+      ? cloudGmail('listmessages', { q: query, pageToken: pageToken || '', maxResults: pageSize })
+      : gmail('messages?' + new URLSearchParams({
+        q: query, maxResults: String(pageSize), fields: 'messages/id,nextPageToken', ...(pageToken ? { pageToken } : {}) }), signal),
     // Subject, sender and date only: no body, no attachments, no AI. Used to
     // label emails saved before those headers were read.
-    headers: async (id, account, signal) => gmailMessage(await gmail(`messages/${encodeURIComponent(id)}?${new URLSearchParams([
-      ['format', 'metadata'], ['metadataHeaders', 'Subject'], ['metadataHeaders', 'From'], ['metadataHeaders', 'Date'], ['fields', 'id,payload/headers'],
-    ])}`, signal), account),
-    message: async (id, account, signal) => gmailMessage(await gmail(`messages/${encodeURIComponent(id)}?format=full&fields=id,snippet,payload`, signal), account),
+    headers: async (id, account, signal) => gmailMessage(useCloud()
+      ? await cloudGmail('getmessageheaders', { id })
+      : await gmail(`messages/${encodeURIComponent(id)}?${new URLSearchParams([
+        ['format', 'metadata'], ['metadataHeaders', 'Subject'], ['metadataHeaders', 'From'], ['metadataHeaders', 'Date'], ['fields', 'id,payload/headers'],
+      ])}`, signal), account),
+    message: async (id, account, signal) => gmailMessage(useCloud()
+      ? await cloudGmail('getmessage', { id })
+      : await gmail(`messages/${encodeURIComponent(id)}?format=full&fields=id,snippet,payload`, signal), account),
     // One oversized attachment must not cost the publisher the rest of the
     // email: mark it skipped and let the body and the other files through.
     attachment: async (messageId, file, signal) => {
@@ -210,8 +232,10 @@ export function createReceiptFinderClient({ token, fetchImpl = fetch, onExpired 
         return file;
       }
       if (!file.base64 && file.attachmentId) {
-        const data = await gmail(`messages/${encodeURIComponent(messageId)}/attachments/${encodeURIComponent(file.attachmentId)}?fields=data`, signal);
-        file.base64 = data.data;
+        const data = useCloud()
+          ? await cloudGmail('getattachment', { messageId, attachmentId: file.attachmentId, name: file.name })
+          : await gmail(`messages/${encodeURIComponent(messageId)}/attachments/${encodeURIComponent(file.attachmentId)}?fields=data`, signal);
+        file.base64 = data?.data || data?.base64 || '';
       }
       if (!file.base64) file.skipped = `Could not download ${file.name}`;
       return file;
@@ -601,12 +625,15 @@ export function describeFinderSetup(report) {
 // Asks the deployment to actually call Gemini once. `idToken` is only needed
 // when the publisher turned on the optional publisher check.
 export async function testReceiptAiService({ endpoint, idToken = '', fetchImpl = fetch, signal }) {
+  if (isCloudRoute('receiptAi')) {
+    return callCloud('money', 'testreceiptai');
+  }
   const res = await fetchImpl(endpoint, {
     method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
     body: JSON.stringify({ version: 2, action: 'testReceiptAi', idToken }), signal, redirect: 'follow',
   });
   if (!res.ok) throw new Error(`The script did not answer the test (${res.status}).`);
-  return res.json();
+  return readScriptJson(res);
 }
 
 // Turns that live result into the same shape the setup panel already renders.
@@ -630,6 +657,38 @@ export function describeAiTest(result) {
 }
 
 export async function checkReceiptFinderService({ endpoint, fetchImpl = fetch, signal }) {
+  if (isCloudRoute('receiptAi')) {
+    try {
+      const status = await callCloud('money', 'aistatus');
+      const report = {
+        service: 'firebase-cloud',
+        capabilities: { receiptExtraction: true, receiptSelfTest: true, receiptDailySweep: true },
+        receiptAi: status?.receiptAi || {},
+      };
+      if (!status?.receiptAi?.geminiApiKey && !status?.receiptAi?.openRouterApiKey) {
+        return {
+          level: 'error',
+          headline: 'No receipt AI key is configured in Google Cloud Secret Manager.',
+          steps: ['Check Settings › All settings › Cloud services to confirm your Gemini or OpenRouter key is Ready.'],
+          blocksScan: true,
+          report,
+        };
+      }
+      return {
+        level: 'ready',
+        headline: `Ready to scan using Cloud AI (${status.receiptAi.modelName || 'default model'}).`,
+        steps: [],
+        report,
+      };
+    } catch (error) {
+      if (error?.name === 'AbortError') throw error;
+      return {
+        level: 'error',
+        headline: 'Could not reach Firebase Cloud AI.',
+        steps: [error?.message || 'Check your connection and try again.'],
+      };
+    }
+  }
   if (!FINDER_ENDPOINT_PATTERN.test(endpoint || '')) {
     return { level: 'error', headline: 'Connect your Google Sheet first.',
       steps: ['The address looks like https://script.google.com/macros/s/…/exec — the “Connect your Google Sheet” tab has yours.'] };

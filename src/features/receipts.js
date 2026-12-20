@@ -19,6 +19,7 @@
 // asserted in tests/features-boundary.test.js: nothing here runs at
 // module-evaluation time, so no import is read before it is initialised.
 import { registerActions, registeredActions } from '../lib/actions.js';
+import { callCloud, hasBackend, isCloudRoute } from '../lib/cloud-api.js';
 import { startBankWatch } from '../lib/bank-watch.js';
 import { startSubscriptionMonitorWatch, checkSubscriptionsLive } from '../lib/subscription-watch.js';
 import { findAutoAttachableSubscriptionReceipts } from '../lib/subscription-monitor.js';
@@ -3397,9 +3398,23 @@ function _findWaitingDraft(draft) {
 }
 
 /** Hydrate a drafted email's full headers/body on demand so Shippo matching sees exact timestamps and links. */
+async function _gmailAction(cloudOp, cloudPayload, querySuffix, { signal } = {}) {
+  if (isCloudRoute('gmail')) {
+    return callCloud('gmail', cloudOp, cloudPayload);
+  }
+  const destUrl = sheetsUrl + (sheetsUrl.includes('?') ? '&' : '?') + querySuffix;
+  const res = await fetch(destUrl, { method: 'GET', mode: 'cors', ...(signal ? { signal } : {}) });
+  if (!res.ok) {
+    const err = new Error(`HTTP ${res.status}`);
+    err.retryable = res.status >= 500;
+    throw err;
+  }
+  return res.json();
+}
+
 async function hydrateReviewedReceiptEmail(draft) {
   const msgId = draft?.msgId || '';
-  if (!msgId || _emailContentCache[msgId] || !sheetsUrl) return false;
+  if (!msgId || _emailContentCache[msgId] || !hasBackend('gmail', sheetsUrl)) return false;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
   try {
     const signal = typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined;
@@ -3859,7 +3874,7 @@ function applyGmailPresetQuery(index) {
 }
 
 async function searchGmailEmails() {
-  if (!sheetsUrl) {
+  if (!hasBackend('gmail', sheetsUrl)) {
     showToast('Connect Google Sheets first to scan Gmail', 'warn');
     return;
   }
@@ -3902,14 +3917,11 @@ async function searchGmailEmails() {
   while (attempt < MAX_RETRIES) {
     attempt++;
     try {
-      const destUrl = sheetsUrl + (sheetsUrl.includes('?') ? '&' : '?') + 'action=listReceiptEmails&limit=50&q=' + encodeURIComponent(query);
-      const res = await fetch(destUrl, { method: 'GET', mode: 'cors' });
-      if (!res.ok) {
-        const err = new Error(`HTTP ${res.status}`);
-        err.retryable = res.status >= 500;
-        throw err;
-      }
-      data = await res.json();
+      data = await _gmailAction(
+        'listreceiptemails',
+        { q: query, limit: 50 },
+        'action=listReceiptEmails&limit=50&q=' + encodeURIComponent(query),
+      );
       if (!data || !data.ok) {
         const err = new Error(data?.error || 'Server returned failure');
         err.retryable = false;
@@ -4192,7 +4204,7 @@ function _directGmailNotice(icon, title, sub) {
 }
 
 async function searchDirectGmailEmails() {
-  if (!sheetsUrl) {
+  if (!hasBackend('gmail', sheetsUrl)) {
     _directGmailNotice('🔌', 'Connect your Google Sheet first', 'This tab reads Gmail through the same Google script that keeps your sheet in sync. Set it up once in the “Connect your Google Sheet” tab.');
     return;
   }
@@ -4209,11 +4221,11 @@ async function searchDirectGmailEmails() {
   if (list) list.innerHTML = '<div class="email-zero-state"><div class="spinner"></div><div class="email-zero-state-sub">Reading your Gmail search…</div></div>';
 
   try {
-    const destUrl = sheetsUrl + (sheetsUrl.includes('?') ? '&' : '?')
-      + 'action=listReceiptEmails&limit=50&q=' + encodeURIComponent(query);
-    const response = await fetch(destUrl, { method: 'GET', mode: 'cors' });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const data = await response.json();
+    const data = await _gmailAction(
+      'listreceiptemails',
+      { q: query, limit: 50 },
+      'action=listReceiptEmails&limit=50&q=' + encodeURIComponent(query),
+    );
     if (!data?.ok) throw new Error(data?.error || 'Gmail search failed');
     _directGmailEmailsFetched = data.emails || [];
     _directGmailSearchMeta = {
@@ -4363,10 +4375,11 @@ async function toggleEmailPreview(msgId) {
         </div>`;
 
       try {
-        const destUrl = sheetsUrl + (sheetsUrl.includes('?') ? '&' : '?') + 'action=getEmailContent&id=' + msgId;
-        const res = await fetch(destUrl, { method: 'GET', mode: 'cors' });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
+        const data = await _gmailAction(
+          'getemailcontent',
+          { id: msgId },
+          'action=getEmailContent&id=' + msgId,
+        );
         if (!data || !data.ok) throw new Error(data.error || 'Failed to fetch content');
 
         _emailContentCache[msgId] = data.email;
@@ -6611,11 +6624,12 @@ async function _runExtractionPool(items, limit, worker) {
 
 async function _fetchEmailContent(msgId, signal) {
   if (_emailContentCache[msgId]) return _emailContentCache[msgId];
-  const destUrl = sheetsUrl + (sheetsUrl.includes('?') ? '&' : '?')
-    + 'action=getEmailContent&id=' + encodeURIComponent(msgId);
-  const res = await fetch(destUrl, { method: 'GET', mode: 'cors', signal });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const data = await res.json();
+  const data = await _gmailAction(
+    'getemailcontent',
+    { id: msgId },
+    'action=getEmailContent&id=' + encodeURIComponent(msgId),
+    { signal },
+  );
   if (!data || !data.ok) throw new Error(data.error || 'Failed to fetch content');
   _emailContentCache[msgId] = data.email;
   return data.email;
@@ -6634,11 +6648,12 @@ async function _batchFetchEmailContents(msgIds, signal) {
   for (let i = 0; i < need.length; i += 12) chunks.push(need.slice(i, i + 12));
   await Promise.all(chunks.map(async (chunk) => {
     try {
-      const destUrl = sheetsUrl + (sheetsUrl.includes('?') ? '&' : '?')
-        + 'action=getEmailContents&ids=' + encodeURIComponent(chunk.join(','));
-      const res = await fetch(destUrl, { method: 'GET', mode: 'cors', signal });
-      if (!res.ok) return; // fall back to per-message fetch for this chunk
-      const data = await res.json();
+      const data = await _gmailAction(
+        'getemailcontents',
+        { ids: chunk },
+        'action=getEmailContents&ids=' + encodeURIComponent(chunk.join(',')),
+        { signal },
+      );
       if (!data || !data.ok) return;
       (data.emails || []).forEach(email => { _emailContentCache[email.id] = email; });
     } catch (_) {
@@ -6700,13 +6715,14 @@ async function _hydrateSelectedAttachmentBytes(msgId, files, signal) {
   if (!missing.length) return;
   await Promise.all(missing.map(async (f) => {
     try {
-      const destUrl = sheetsUrl + (sheetsUrl.includes('?') ? '&' : '?')
-        + 'action=getAttachment&messageId=' + encodeURIComponent(msgId)
-        + '&idx=' + encodeURIComponent(f.idx != null ? f.idx : '')
-        + '&name=' + encodeURIComponent(f.name || '');
-      const res = await fetch(destUrl, { method: 'GET', mode: 'cors', signal });
-      if (!res.ok) return;
-      const data = await res.json();
+      const data = await _gmailAction(
+        'getattachment',
+        { messageId: msgId, idx: f.idx != null ? f.idx : '', name: f.name || '' },
+        'action=getAttachment&messageId=' + encodeURIComponent(msgId)
+          + '&idx=' + encodeURIComponent(f.idx != null ? f.idx : '')
+          + '&name=' + encodeURIComponent(f.name || ''),
+        { signal },
+      );
       if (data && data.ok && data.base64) f.base64 = data.base64;
     } catch (_) {
       // Leave f.base64 unset — the caller filters those out before uploading.
@@ -7584,7 +7600,7 @@ async function _saveDraftReceiptFiles(item, ctx) {
       emailFiles = gmailSavedByMsg[item.msgId];
     } else {
       let email = _emailContentCache[item.msgId];
-      if (!email && typeof sheetsUrl === 'string' && sheetsUrl && typeof _fetchEmailContent === 'function' && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+      if (!email && hasBackend('gmail', typeof sheetsUrl === 'string' ? sheetsUrl : '') && typeof _fetchEmailContent === 'function' && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
         try {
           const signal = typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined;
           email = await _fetchEmailContent(item.msgId, signal);
@@ -7987,7 +8003,7 @@ async function _fileReceiptDrafts(drafts, { fallbackCat = 'Other', attachedFiles
 
     let cachedEmail = (item.msgId && typeof _emailContentCache !== 'undefined') ? _emailContentCache[item.msgId] : null;
     if (typeof isShippoInvoiceReceipt === 'function' && isShippoInvoiceReceipt(item, cachedEmail) && item.shippoMode !== 'separate') {
-      if (!cachedEmail && item.msgId && typeof sheetsUrl === 'string' && sheetsUrl && typeof _fetchEmailContent === 'function' && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+      if (!cachedEmail && item.msgId && hasBackend('gmail', typeof sheetsUrl === 'string' ? sheetsUrl : '') && typeof _fetchEmailContent === 'function' && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
         try {
           const signal = typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined;
           cachedEmail = await _fetchEmailContent(item.msgId, signal);
@@ -8436,7 +8452,7 @@ function fileReadyReceiptsFromAlert(event) {
  */
 async function sweepReceiptEmails({ force = false } = {}) {
   const apiKey = TAX_CENTER.settings?.geminiKey;
-  const configured = !!(sheetsUrl && (apiKey || TAX_CENTER.settings?.openRouterKey?.trim() || claudeOn(TAX_CENTER.settings)));
+  const configured = !!(hasBackend('gmail', sheetsUrl) && (apiKey || TAX_CENTER.settings?.openRouterKey?.trim() || claudeOn(TAX_CENTER.settings)));
   const { online, visible } = browserWatchState();
   const due = force
     ? configured && online && !_receiptSweeping
@@ -8462,12 +8478,12 @@ async function sweepReceiptEmails({ force = false } = {}) {
       coldStartDays: RECEIPT_SWEEP_COLD_START_DAYS,
     });
 
-    const listUrl = sheetsUrl + (sheetsUrl.includes('?') ? '&' : '?')
-      + 'action=listReceiptEmails&limit=' + RECEIPT_SWEEP_LIST_LIMIT
-      + '&q=' + encodeURIComponent(_receiptSweepQuery(since));
-    const listRes = await fetch(listUrl, { method: 'GET', mode: 'cors' });
-    if (!listRes.ok) throw new Error(`HTTP ${listRes.status}`);
-    const listData = await listRes.json();
+    const listData = await _gmailAction(
+      'listreceiptemails',
+      { q: _receiptSweepQuery(since), limit: RECEIPT_SWEEP_LIST_LIMIT },
+      'action=listReceiptEmails&limit=' + RECEIPT_SWEEP_LIST_LIMIT
+        + '&q=' + encodeURIComponent(_receiptSweepQuery(since)),
+    );
     if (!listData || !listData.ok) throw new Error(listData?.error || 'Gmail search failed');
 
     const importedMsgIds = new Set(

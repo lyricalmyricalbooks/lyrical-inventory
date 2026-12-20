@@ -24,6 +24,7 @@ import {
   today,
 } from '../main.js';
 import { BOOKS } from '../core/store.js';
+import { callCloud, hasBackend, isCloudRoute } from '../lib/cloud-api.js';
 import {
   _isCustomerSuppressed,
   mailingListHas,
@@ -494,7 +495,7 @@ async function sendOcBulkEmails(_retryFailedOnly = false) {
     // Gmail enforces a daily send cap; if this batch exceeds what's left, the
     // overflow would silently fail mid-run. Warn up front. Best-effort — if the
     // quota can't be fetched (offline), don't block the send.
-    if (sheetsUrl) {
+    if (hasBackend('mail', sheetsUrl)) {
       try {
         const info = await ocFetchMailSenderInfo();
         const remaining = info.remainingQuota;
@@ -988,14 +989,14 @@ function renderOpenCall() {
   const now = Date.now();
   const scanStaleMs = sched.enabled ? 10 * 60 * 1000 : 60 * 60 * 1000;
   const lastScannedTime = lastScannedVal ? new Date(lastScannedVal).getTime() : 0;
-  if (sheetsUrl && total > 0 && (now - lastScannedTime > scanStaleMs)) {
+  if (hasBackend('gmail', sheetsUrl) && total > 0 && (now - lastScannedTime > scanStaleMs)) {
     setTimeout(() => ocScanReplies({ background: true }), 1000);
   }
 
   // Once per session, ask the backend whether the scheduled scan is actually
   // armed (the trigger lives in Apps Script — another device may have changed
   // it) and refresh the control if our cached view was stale.
-  if (sheetsUrl && !window._ocSchedStatusFetched) {
+  if (hasBackend('gmail', sheetsUrl) && !window._ocSchedStatusFetched) {
     window._ocSchedStatusFetched = true;
     ocRefreshScheduleStatus_();
   }
@@ -1009,7 +1010,7 @@ function ocTopbarHtml_(activeProj, { total, done, pct, sched, lastScannedVal }) 
 
   const checked = lastScannedVal
     ? `Replies last checked ${ocAgo_(lastScannedVal)}${sched.enabled ? ` · auto-check every ${sched.minutes === 30 ? '30 min' : 'hour'}` : ''}`
-    : (sheetsUrl ? 'Replies not checked yet' : 'Connect your Google Sheet to send emails and check replies');
+    : (hasBackend('gmail', sheetsUrl) ? 'Replies not checked yet' : 'Connect your Google Sheet to send emails and check replies');
 
   return `
     <div class="card oc-topbar">
@@ -1639,7 +1640,7 @@ function ocNextEmailPreviewHtml_(c, proj) {
 // The last two emails in the artist's conversation, newest first, with any
 // attachments ready to download.
 function ocLatestEmailsHtml_(c, cached, note = '') {
-  if (!sheetsUrl) return '<span class="oc-panel-meta">Connect your Google Sheet to see their emails here.</span>';
+  if (!hasBackend('gmail', sheetsUrl)) return '<span class="oc-panel-meta">Connect your Google Sheet to see their emails here.</span>';
   if (!cached) {
     return note
       ? `<span class="oc-panel-meta">${escapeHtml(note)}</span>`
@@ -1672,10 +1673,15 @@ function ocLatestEmailsHtml_(c, cached, note = '') {
 async function ocFetchThread_(threadId) {
   if (_ocThreadInflight.has(threadId)) return _ocThreadInflight.get(threadId);
   const job = (async () => {
-    const url = sheetsUrl + (sheetsUrl.includes('?') ? '&' : '?') + 'action=getThreadContent&threadId=' + encodeURIComponent(threadId);
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
+    let data;
+    if (isCloudRoute('gmail')) {
+      data = await callCloud('gmail', 'getthreadcontent', { threadId });
+    } else {
+      const url = sheetsUrl + (sheetsUrl.includes('?') ? '&' : '?') + 'action=getThreadContent&threadId=' + encodeURIComponent(threadId);
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      data = await res.json();
+    }
     if (data.error) throw new Error(data.error);
     const entry = { at: Date.now(), messages: Array.isArray(data.messages) ? data.messages : [] };
     _ocThreadCache.set(threadId, entry);
@@ -1690,7 +1696,7 @@ async function ocFetchThread_(threadId) {
 // re-asks Gmail. Offline, it says so instead of spinning.
 async function ocLoadLatestEmails_(c, force = false) {
   const threadId = c?.gmailThreadId;
-  if (!threadId || !sheetsUrl) return;
+  if (!threadId || !hasBackend('gmail', sheetsUrl)) return;
   const paint = (cached, note) => {
     const box = $(`oc-latest-${c.id}`);
     if (box) box.innerHTML = ocLatestEmailsHtml_(c, cached, note);
@@ -1755,7 +1761,7 @@ async function ocSendQuickReply(cId) {
     showToast('⚠ You’re offline — your message is kept here. Send it when you’re back online.', 'warn');
     return;
   }
-  if (!sheetsUrl) { showToast('⚠ Connect your Google Sheet first to send emails', 'warn'); return; }
+  if (!hasBackend('mail', sheetsUrl)) { showToast('⚠ Connect your Google Sheet or Cloud mail first to send emails', 'warn'); return; }
   const threadId = c.gmailThreadId || null;
   const subject = threadId ? `Re: ${proj.title}` : (($(`oc-reply-subject-${cId}`)?.value || '').trim() || proj.title);
   const ok = await confirmDialog(
@@ -1998,13 +2004,13 @@ function ocAutomationHtml_(sched, lastScannedVal) {
           </label>
           <label class="oc-field" title="Runs the Gmail reply check on Google's servers on a timer — findings wait in “Replies to confirm”, and the digest emails you a summary. Works even when this app is closed. Requires the latest Apps Script deployed.">
             <span>Check automatically (even with the app closed)</span>
-            <select id="oc-sched-interval" onchange="ocSetServerSchedule()" ${sheetsUrl ? '' : 'disabled'}>
+            <select id="oc-sched-interval" onchange="ocSetServerSchedule()" ${hasBackend('gmail', sheetsUrl) ? '' : 'disabled'}>
               <option value="0" ${!sched.enabled ? 'selected' : ''}>Off</option>
               <option value="30" ${sched.enabled && sched.minutes === 30 ? 'selected' : ''}>Every 30 minutes</option>
               <option value="60" ${sched.enabled && sched.minutes === 60 ? 'selected' : ''}>Every hour</option>
             </select>
           </label>
-          <label class="oc-check-line"><input type="checkbox" id="oc-sched-digest" ${sched.digest ? 'checked' : ''} ${sheetsUrl ? '' : 'disabled'} onchange="ocSetServerSchedule()"> Email me a summary when something is found <span id="oc-sched-status" class="oc-sched-status">${sched.enabled ? '● on' : ''}</span></label>
+          <label class="oc-check-line"><input type="checkbox" id="oc-sched-digest" ${sched.digest ? 'checked' : ''} ${hasBackend('gmail', sheetsUrl) ? '' : 'disabled'} onchange="ocSetServerSchedule()"> Email me a summary when something is found <span id="oc-sched-status" class="oc-sched-status">${sched.enabled ? '● on' : ''}</span></label>
           ${lastScannedVal ? `<div class="oc-last-scanned">Last checked: ${fmtDateTime(lastScannedVal)}</div>` : ''}
         </fieldset>
         <fieldset class="oc-fieldset">
@@ -2016,7 +2022,7 @@ function ocAutomationHtml_(sched, lastScannedVal) {
           <label class="oc-field"><span>Display name (optional)</span>
             <input id="oc-from-name" type="text" placeholder="e.g. Lyricalmyrical Books" value="${escapeHtml(ocFromName)}" oninput="ocSaveSenderConfig()">
           </label>
-          <button type="button" class="btn sm" onclick="ocLoadSenderAliases()" ${sheetsUrl ? '' : 'disabled'}>↻ Load my Gmail aliases</button>
+          <button type="button" class="btn sm" onclick="ocLoadSenderAliases()" ${hasBackend('mail', sheetsUrl) ? '' : 'disabled'}>↻ Load my Gmail aliases</button>
           <div class="oc-add-hint">Must be a verified Gmail “Send mail as” address (Gmail → Settings → Accounts). Sending from your own domain means fewer emails bounce or land in spam, and replies still thread. Leave blank to send from your Gmail.</div>
         </fieldset>
         <fieldset class="oc-fieldset">
@@ -2056,6 +2062,11 @@ function ocSaveSenderConfig() {
 }
 
 async function ocFetchMailSenderInfo() {
+  if (isCloudRoute('mail')) {
+    const data = await callCloud('mail', 'getmailsenderinfo');
+    if (data?.error) throw new Error(data.error);
+    return data;
+  }
   if (!sheetsUrl) throw new Error('Google Sheet not connected');
   const res = await fetch(sheetsUrl, {
     method: 'POST', mode: 'cors',
@@ -2078,6 +2089,11 @@ function _ocScheduleCacheSet(data) {
 }
 
 async function _ocScheduleRequest(op, extra = {}) {
+  if (isCloudRoute('gmail')) {
+    const data = await callCloud('gmail', 'ocschedule', { op, ...extra });
+    if (data?.error) throw new Error(data.error);
+    return data;
+  }
   const res = await fetch(sheetsUrl, {
     method: 'POST', mode: 'cors',
     body: JSON.stringify({ version: 2, action: 'ocschedule', payload: { op, ...extra } })
@@ -2108,6 +2124,11 @@ function ocSnapshotContributors_() {
 }
 
 async function ocPushSnapshot_() {
+  if (isCloudRoute('gmail')) {
+    const data = await callCloud('gmail', 'syncopencallsnapshot', { contributors: ocSnapshotContributors_() });
+    if (data?.error) throw new Error(data.error);
+    return data;
+  }
   const res = await fetch(sheetsUrl, {
     method: 'POST', mode: 'cors',
     body: JSON.stringify({ version: 2, action: 'syncopencallsnapshot', payload: { contributors: ocSnapshotContributors_() } })
@@ -2121,7 +2142,7 @@ async function ocPushSnapshot_() {
 let _ocSnapshotTimer = null;
 
 function ocScheduleSnapshotPush_() {
-  if (!sheetsUrl || !navigator.onLine || !_ocScheduleCache().enabled) return;
+  if (!hasBackend('gmail', sheetsUrl) || !navigator.onLine || !_ocScheduleCache().enabled) return;
   clearTimeout(_ocSnapshotTimer);
   _ocSnapshotTimer = setTimeout(() => {
     ocPushSnapshot_().catch(e => console.warn('Open call snapshot push failed (next change retries):', e));
@@ -2130,7 +2151,7 @@ function ocScheduleSnapshotPush_() {
 
 async function ocSetServerSchedule() {
   if (ocBlockedForAuthor_()) return;
-  if (!sheetsUrl) { showToast('Connect your Google Sheet first', 'warn'); return; }
+  if (!hasBackend('gmail', sheetsUrl)) { showToast('Connect your Google Sheet first', 'warn'); return; }
   const minutes = parseInt($('oc-sched-interval')?.value || '0', 10);
   const digest = $('oc-sched-digest')?.checked || false;
   const statusEl = $('oc-sched-status');
@@ -2164,7 +2185,7 @@ async function ocRefreshScheduleStatus_() {
 }
 
 async function ocLoadSenderAliases() {
-  if (!sheetsUrl) { showToast('Connect your Google Sheet first', 'warn'); return; }
+  if (!hasBackend('mail', sheetsUrl)) { showToast('Connect your Google Sheet or Cloud mail first', 'warn'); return; }
   const btn = $('oc-from-alias') ? document.querySelector('button[onclick="ocLoadSenderAliases()"]') : null;
   const prev = btn ? btn.innerHTML : '';
   if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Loading…'; }
@@ -2495,7 +2516,7 @@ async function ocOutboxSendAll() {
     const lines = held.slice(0, 5).map(h => `• ${h.c.name || h.c.email} — ${h.why}`).join('\n');
     msg += `\n\n⚠ ${held.length} will be held back:\n${lines}${held.length > 5 ? '\n…' : ''}\nUse each row's “Review & send” to fix and send those individually.`;
   }
-  if (sheetsUrl) {
+  if (hasBackend('mail', sheetsUrl)) {
     try {
       const info = await ocFetchMailSenderInfo();
       const remaining = info.remainingQuota;
@@ -3179,7 +3200,7 @@ function ocPreviewModalEditInWizard(cId, _stageKey) {
 }
 
 async function ocScanReplies(options = {}) {
-  if (!sheetsUrl) {
+  if (!hasBackend('gmail', sheetsUrl)) {
     if (!options.background) showToast('Connect your Google Sheet first to scan replies', 'warn');
     return;
   }
@@ -3216,14 +3237,19 @@ async function ocScanReplies(options = {}) {
       }
     };
 
-    const res = await fetch(sheetsUrl, {
-      method: 'POST',
-      mode: 'cors',
-      body: JSON.stringify(payload)
-    });
+    let data;
+    if (isCloudRoute('gmail')) {
+      data = await callCloud('gmail', 'scanopencallreplies', payload.payload);
+    } else {
+      const res = await fetch(sheetsUrl, {
+        method: 'POST',
+        mode: 'cors',
+        body: JSON.stringify(payload)
+      });
 
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      data = await res.json();
+    }
     if (data.error) throw new Error(data.error);
 
     const updates = data.updates || [];
@@ -3272,7 +3298,7 @@ async function ocScanReplies(options = {}) {
 let _ocSubmissionResults = [];
 
 function openOcImportGmailModal() {
-  if (!sheetsUrl) { showToast('Connect your Google Sheet first to import from Gmail', 'warn'); return; }
+  if (!hasBackend('gmail', sheetsUrl)) { showToast('Connect your Google Sheet first to import from Gmail', 'warn'); return; }
   const proj = OPENCALL_DATA.projects[OPENCALL_DATA.activeProjectId];
   if (!proj) { showToast('No active open call project', 'warn'); return; }
 
@@ -3376,9 +3402,14 @@ async function ocImportGmailSearch() {
         existingEmails: proj.contributors.map(c => c.email).filter(Boolean)
       }
     };
-    const res = await fetch(sheetsUrl, { method: 'POST', mode: 'cors', body: JSON.stringify(payload) });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
+    let data;
+    if (isCloudRoute('gmail')) {
+      data = await callCloud('gmail', 'scanopencallsubmissions', payload.payload);
+    } else {
+      const res = await fetch(sheetsUrl, { method: 'POST', mode: 'cors', body: JSON.stringify(payload) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      data = await res.json();
+    }
     if (data.error) throw new Error(data.error);
     _ocSubmissionResults = data.submissions || [];
     renderOcImportGmailModal();
@@ -3431,7 +3462,7 @@ async function ocImportGmailConfirm() {
 }
 
 async function ocScanRepliesSingle(cId) {
-  if (!sheetsUrl) {
+  if (!hasBackend('gmail', sheetsUrl)) {
     showToast('Connect your Google Sheet first to scan replies', 'warn');
     return;
   }
@@ -3470,14 +3501,19 @@ async function ocScanRepliesSingle(cId) {
       }
     };
 
-    const res = await fetch(sheetsUrl, {
-      method: 'POST',
-      mode: 'cors',
-      body: JSON.stringify(payload)
-    });
+    let data;
+    if (isCloudRoute('gmail')) {
+      data = await callCloud('gmail', 'scanopencallreplies', payload.payload);
+    } else {
+      const res = await fetch(sheetsUrl, {
+        method: 'POST',
+        mode: 'cors',
+        body: JSON.stringify(payload)
+      });
 
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      data = await res.json();
+    }
     if (data.error) throw new Error(data.error);
 
     const updates = data.updates || [];
@@ -3521,16 +3557,21 @@ async function ocToggleInlineThread(cId, threadId, title) {
       <span class="spinner"></span> Loading ${title}...
     </div>`;
 
-  if (!sheetsUrl) {
+  if (!hasBackend('gmail', sheetsUrl)) {
     container.innerHTML = `<div style="color:var(--red);padding:4px 0;">Connect Google Sheets first to preview Gmail threads.</div>`;
     return;
   }
 
   try {
-    const destUrl = sheetsUrl + (sheetsUrl.includes('?') ? '&' : '?') + 'action=getThreadContent&threadId=' + threadId;
-    const res = await fetch(destUrl);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
+    let data;
+    if (isCloudRoute('gmail')) {
+      data = await callCloud('gmail', 'getthreadcontent', { threadId });
+    } else {
+      const destUrl = sheetsUrl + (sheetsUrl.includes('?') ? '&' : '?') + 'action=getThreadContent&threadId=' + threadId;
+      const res = await fetch(destUrl);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      data = await res.json();
+    }
     if (data.error) throw new Error(data.error);
 
     if (!data.messages || data.messages.length === 0) {
@@ -3699,7 +3740,7 @@ async function saveOcContributor(cId) {
 }
 
 async function downloadOcAttachment(messageId, name, btnEl) {
-  if (!sheetsUrl) {
+  if (!hasBackend('gmail', sheetsUrl)) {
     showToast('Connect Google Sheets first to download attachments', 'warn');
     return;
   }
@@ -3709,10 +3750,15 @@ async function downloadOcAttachment(messageId, name, btnEl) {
   btnEl.innerHTML = '<span class="spinner" style="width:10px;height:10px;margin-right:4px;"></span> Downloading...';
 
   try {
-    const destUrl = sheetsUrl + (sheetsUrl.includes('?') ? '&' : '?') + 'action=getAttachment&messageId=' + encodeURIComponent(messageId) + '&name=' + encodeURIComponent(name);
-    const res = await fetch(destUrl);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
+    let data;
+    if (isCloudRoute('gmail')) {
+      data = await callCloud('gmail', 'getattachment', { messageId, name });
+    } else {
+      const destUrl = sheetsUrl + (sheetsUrl.includes('?') ? '&' : '?') + 'action=getAttachment&messageId=' + encodeURIComponent(messageId) + '&name=' + encodeURIComponent(name);
+      const res = await fetch(destUrl);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      data = await res.json();
+    }
     if (data.error) throw new Error(data.error);
 
     if (!data.base64) throw new Error('No file content received');

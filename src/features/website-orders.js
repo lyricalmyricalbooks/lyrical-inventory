@@ -39,6 +39,7 @@ import { updateDash } from './dashboard.js';
 import { addSaleToState, syncHistoryVoidDeletion } from './sales-ledger.js';
 import { syncToSheets } from './sheets-bridge.js';
 import { readScriptJson } from '../lib/script-reply.js';
+import { callCloud, hasBackend, isCloudRoute } from '../lib/cloud-api.js';
 import { linkablePostageExpenses, renderOrderShippingSummary, shippingPurchaseRowPayload } from './shipping.js';
 import { storageSet, storageRead } from '../lib/safe-storage.js';
 
@@ -639,13 +640,18 @@ async function scanGmailWithRetries(sheetsUrl, daysBack, onStatus, maxRetries = 
   while (attempt < maxRetries) {
     attempt++;
     try {
-      const destUrl = sheetsUrl + (sheetsUrl.includes('?') ? '&' : '?') + 'action=scanGmail&daysBack=' + daysBack;
-      const res = await fetch(destUrl, {
-        method: 'GET',
-        mode: 'cors'
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await readScriptJson(res);
+      let data;
+      if (isCloudRoute('gmail')) {
+        data = await callCloud('gmail', 'scangmail', { daysBack });
+      } else {
+        const destUrl = sheetsUrl + (sheetsUrl.includes('?') ? '&' : '?') + 'action=scanGmail&daysBack=' + daysBack;
+        const res = await fetch(destUrl, {
+          method: 'GET',
+          mode: 'cors'
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        data = await readScriptJson(res);
+      }
       if (!data.ok) throw new Error(data.error || 'Server returned failure');
       return { parsed: data };
     } catch (e) {
@@ -712,7 +718,7 @@ async function fetchOrders() {
   const btn = $('scan-btn');
   const log = 'log-web';
 
-  if (!sheetsUrl) {
+  if (!hasBackend('gmail', sheetsUrl)) {
     showToast('Connect Google Sheets first to scan Gmail', 'warn');
     return;
   }
@@ -733,11 +739,11 @@ async function fetchOrders() {
   // part of a minute. Until now the queue kept showing its pre-scan content for
   // all of it, which reads as "nothing happened".
   setWebScanning(true);
-  setStatus('Connecting to Google Apps Script…');
+  setStatus(isCloudRoute('gmail') ? 'Scanning Gmail via Firebase Cloud…' : 'Connecting to Google Apps Script…');
   const { parsed, lastError } = await scanGmailWithRetries(sheetsUrl, daysBack, setStatus);
 
   if (!parsed) {
-    addLog(log, `❌ Apps Script Scan failed: ${lastError?.message || 'Unknown error'}. Check URL or re-authorize Apps Script.`, 'err');
+    addLog(log, `❌ ${isCloudRoute('gmail') ? 'Cloud Gmail' : 'Apps Script'} Scan failed: ${lastError?.message || 'Unknown error'}.`, 'err');
     orders = [];
     setWebScanning(false);
     renderOrders();

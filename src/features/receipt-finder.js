@@ -10,6 +10,7 @@ import { matchDraftsToBank, bankSourceName, BANK_LOCAL_KEY } from '../lib/bank-m
 import { moneyLinkHtml } from './money-links.js';
 import { settledLineIds } from '../lib/bank-sort.js';
 import { withTimeLimit } from '../lib/time-limit.js';
+import { isCloudRoute } from '../lib/cloud-api.js';
 import '../styles/receipt-finder.css';
 
 const LABELS = { all: 'All', ready: 'Ready', review: 'Needs review', duplicate: 'Duplicates', queued: 'Waiting to file', imported: 'Filed', ignored: 'Dismissed' };
@@ -39,7 +40,7 @@ const SCAN_CONCURRENCY = 3;
 const READER_VERSION = 4;
 const RENDER_INTERVAL_MS = 200;
 
-let deps, host, state = emptyState(), uid = '', accessToken = '', tokenExpiresAt = 0;
+let deps, host, state = emptyState(), uid = '', accessToken = '', tokenExpiresAt = 0, cloudGmailEmail = '';
 let controller = null, busy = false, flushing = false, flushAgain = false, scanTotal = 0, scanDone = 0, scanSkipped = 0, scanCached = 0, scanFiled = 0;
 // Message ids this scan must not pay to read: already filed as an expense by
 // any route (this finder, the no-AI Gmail import, the Gmail add-on), or
@@ -56,9 +57,17 @@ let view = 'inbox', autoPick = true, bankMatches = null;
 // named to reach storage — see mergeFinderSnapshot.
 const removedEmails = new Set(), removedScans = new Set();
 const store = createReceiptFinderStore();
-const client = createReceiptFinderClient({ token: () => accessToken, onExpired: () => { forgetToken().catch(() => {}); } });
+const usingCloudGmail = () => isCloudRoute('gmail') && Boolean(cloudGmailEmail);
+const client = createReceiptFinderClient({
+  token: () => accessToken,
+  useCloud: usingCloudGmail,
+  onExpired: () => {
+    if (usingCloudGmail()) { cloudGmailEmail = ''; renderConnection(); return; }
+    forgetToken().catch(() => {});
+  },
+});
 const active = () => uid && deps?.user()?.uid === uid && deps.publisher();
-const tokenLive = () => !!accessToken && tokenExpiresAt > Date.now();
+const tokenLive = () => usingCloudGmail() || (!!accessToken && tokenExpiresAt > Date.now());
 
 // The receipt reader now lives in the same Apps Script the app already uses for
 // Google Sheets, so there is normally nothing to paste: fall back to that
@@ -144,6 +153,7 @@ async function forgetToken() {
 }
 
 function connectionLabel() {
+  if (usingCloudGmail()) return 'Cloud settings';
   // The address lives in the note underneath. Spelled out on the button it
   // made a banner-width, all-caps label that read as shouting.
   if (!tokenLive()) return state.account ? 'Reconnect Gmail' : 'Connect Gmail';
@@ -189,17 +199,38 @@ function renderConnection() {
   }
   const note = host?.querySelector('[data-conn-note]');
   if (note) {
-    note.textContent = tokenLive()
-      ? `Read-only, until ${new Date(tokenExpiresAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}. The app can never send, delete or change mail.`
-      : state.account
-        ? `Access for ${state.account} has run out. One click reconnects — Google will not ask you to approve it again.`
-        : 'Read-only: the app looks through your mail for receipts and can never send, delete or change anything.';
+    note.textContent = usingCloudGmail()
+      ? `Connected via Firebase Cloud (${cloudGmailEmail}) — no per-device popup needed.`
+      : tokenLive()
+        ? `Read-only, until ${new Date(tokenExpiresAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}. The app can never send, delete or change mail.`
+        : state.account
+          ? `Access for ${state.account} has run out. One click reconnects — Google will not ask you to approve it again.`
+          : 'Read-only: the app looks through your mail for receipts and can never send, delete or change anything.';
+  }
+}
+
+async function refreshCloudGmailStatus() {
+  if (!isCloudRoute('gmail') || typeof window._fbReadOpsState !== 'function') {
+    cloudGmailEmail = '';
+    return;
+  }
+  try {
+    const status = await window._fbReadOpsState('googleOAuthStatus');
+    cloudGmailEmail = status?.connected && status?.email ? String(status.email).toLowerCase() : '';
+    if (cloudGmailEmail) {
+      state.account = cloudGmailEmail;
+      if (/Gmail/.test(state.lastHalt)) state.lastHalt = '';
+    }
+  } catch {
+    cloudGmailEmail = '';
   }
 }
 
 async function restoreToken() {
   if (!active()) return;
   const owner = uid;
+  await refreshCloudGmailStatus();
+  if (usingCloudGmail() || uid !== owner) return;
   try {
     const saved = await store.loadToken?.(owner);
     if (!saved || uid !== owner) return;
@@ -222,7 +253,7 @@ async function startReceiptFinder(dependencies) {
   // Real sign-out arrives on the auth callback below, which still clears both.
   if (!nextUid && uid) return;
   if (nextUid !== uid) {
-    controller?.abort(); accessToken = ''; tokenExpiresAt = 0; state = emptyState(); uid = nextUid; resetRemovals();
+    controller?.abort(); accessToken = ''; tokenExpiresAt = 0; cloudGmailEmail = ''; state = emptyState(); uid = nextUid; resetRemovals();
     serviceReadyFor = ''; host?.replaceChildren(); host = null;
     if (active()) {
       restore = store.load(uid).then(async saved => {
@@ -240,7 +271,7 @@ async function startReceiptFinder(dependencies) {
     window._fbOnAuthStateChanged?.(user => {
       if (user?.uid !== uid) {
         const owner = uid;
-        controller?.abort(); accessToken = ''; tokenExpiresAt = 0; uid = ''; state = emptyState(); resetRemovals();
+        controller?.abort(); accessToken = ''; tokenExpiresAt = 0; cloudGmailEmail = ''; uid = ''; state = emptyState(); resetRemovals();
         serviceReadyFor = ''; host?.replaceChildren(); host = null;
         // Signing out must also drop the saved Gmail token from this device,
         // not just from memory.
@@ -256,6 +287,7 @@ async function startReceiptFinder(dependencies) {
 async function mountReceiptFinder(element, dependencies) {
   await startReceiptFinder(dependencies);
   if (!active()) throw new Error('Publisher access required');
+  await refreshCloudGmailStatus();
   if (host === element && element.querySelector('[data-finder-list]')) { render(); return; }
   host = element;
   host.removeEventListener('click', onClick);
@@ -1302,6 +1334,11 @@ async function fileOne(draft) {
 }
 
 async function toggleConnection() {
+  if (usingCloudGmail()) {
+    window.switchTab?.('sheets');
+    window.switchSettingsSubTab?.('cloudservices');
+    return;
+  }
   if (tokenLive()) {
     await forgetToken();
     announce('Gmail disconnected on this device. Saved receipts remain available.');
@@ -1331,7 +1368,7 @@ async function toggleConnection() {
 // The trigger lives in the publisher's Apps Script, so its own answer is the
 // only truthful source for whether the daily scan is armed.
 async function loadDailySweep(endpoint, report) {
-  if (report && !report.capabilities?.receiptDailySweep) { dailySweep = null; return; }
+  if (!isCloudRoute('gmail') && report && !report.capabilities?.receiptDailySweep) { dailySweep = null; return; }
   try {
     const idToken = await deps.user()?.getIdToken?.();
     dailySweep = await receiptDailySchedule({ endpoint, idToken, op: 'status' });
@@ -1368,7 +1405,7 @@ async function setSenderRule(domain, kind) {
 
 async function setDailySweep(enabled) {
   const endpoint = activeEndpoint();
-  if (!endpoint) throw new Error('Connect your Google Sheet script first');
+  if (!isCloudRoute('gmail') && !endpoint) throw new Error('Connect your Google Sheet script first');
   const idToken = await deps.user()?.getIdToken?.();
   dailySweep = await receiptDailySchedule({ endpoint, idToken, op: 'set', enabled, hour: dailySweep?.hour ?? 5, every: 'hour' });
   render();
@@ -1472,6 +1509,20 @@ async function dropFailuresFromOtherService(endpoint) {
 
 async function ensureServiceReady() {
   const endpoint = activeEndpoint();
+  if (isCloudRoute('receiptAi')) {
+    if (serviceReadyFor === 'cloud-ai') return endpoint;
+    announce('Checking your Cloud receipt reading service…');
+    let result = await checkReceiptFinderService({ endpoint });
+    if (result.level === 'ready' && result.report?.capabilities?.receiptSelfTest) {
+      result = describeAiTest(await testReceiptAiService({ endpoint }));
+    }
+    paintSetupCheck(result);
+    render();
+    if (result.level !== 'ready' && result.blocksScan !== false) throw new Error(`${result.headline} ${result.steps[0] || ''}`.trim());
+    serviceReadyFor = 'cloud-ai';
+    await loadDailySweep(endpoint, result.report);
+    return endpoint;
+  }
   if (!endpoint && deps.hasAppAi?.()) {
     serviceReadyFor = 'app-ai';
     paintSetupCheck({ level: 'ready', headline: 'App AI keys are saved. Scans use Gemini first, then OpenRouter.', steps: [] });
@@ -1614,8 +1665,8 @@ async function readCandidate(id, signal, endpoint, force = false) {
     state.emails[key] = email;
     await persist(); // Source bytes must survive before the AI result does.
     const useAppAi = deps.hasAppAi?.();
-    stage(key, useAppAi ? 'the AI is reading it' : 'your Sheet script’s AI is reading it', label);
-    const idToken = useAppAi ? undefined : await deps.user().getIdToken();
+    stage(key, useAppAi ? 'the AI is reading it' : isCloudRoute('receiptAi') ? 'Cloud AI is reading it' : 'your Sheet script’s AI is reading it', label);
+    const idToken = (useAppAi || isCloudRoute('receiptAi')) ? undefined : await deps.user().getIdToken();
     let result = await withTimeLimit(AI_LIMIT_MS, signal, TOO_SLOW_AI, child => extractFoundReceipts({ endpoint,
       idToken, email, signal: child, readAi: useAppAi ? deps.readAi : undefined }));
     if (signal.aborted || !active() || owner !== uid) throw new DOMException('Stopped', 'AbortError');
@@ -1623,7 +1674,7 @@ async function readCandidate(id, signal, endpoint, force = false) {
     // link points at through the Sheet script and read that. Only a link that
     // cannot be had (a sign-in page) is left on the list to open by hand.
     let linkMiss = '';
-    if (!result.receipts.length && !email.fileParts.length && email.receiptLink && endpoint) {
+    if (!result.receipts.length && !email.fileParts.length && email.receiptLink && (endpoint || isCloudRoute('shipping'))) {
       stage(key, 'downloading the receipt from its link', label);
       const linked = await withTimeLimit(GMAIL_LIMIT_MS * 2, signal, TOO_SLOW_GMAIL, async child => fetchReceiptLink({ endpoint,
         idToken: idToken || await deps.user().getIdToken(), link: email.receiptLink, signal: child }));
@@ -1734,7 +1785,7 @@ async function scanOneDay(offset) {
 async function scan(nextPage) {
   if (busy) return;
   if (!tokenLive()) throw new Error(state.account ? 'Reconnect Gmail to scan — it only takes a click.' : 'Connect Gmail first');
-  if (!state.endpoint && !deps.hasAppAi?.() && !deps.service?.()) throw new Error('Save an AI key or connect your Google Sheet script before scanning');
+  if (!isCloudRoute('receiptAi') && !state.endpoint && !deps.hasAppAi?.() && !deps.service?.()) throw new Error('Save an AI key or connect your Google Sheet script before scanning');
   if (!navigator.onLine) throw new Error('Reconnect to scan Gmail. Saved receipts are available offline.');
   const value = id => host.querySelector('#' + id).value;
   if (value('finder-from') && value('finder-to') && value('finder-from') > value('finder-to')) throw new Error('From date must be before the end date');
