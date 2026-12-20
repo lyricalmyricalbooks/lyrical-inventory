@@ -8,3 +8,9 @@ rtdb_backup.json
 # Phone screenshot rig output (npm run shots)
 /shots/
 /.claude/worktrees/
+
+# Firebase Cloud Functions & emulators
+functions/node_modules/
+functions/.env
+functions/.env.local
+firebase-debug*.log

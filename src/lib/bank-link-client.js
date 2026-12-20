@@ -5,8 +5,19 @@
 import { readScriptJson } from './script-reply.js';
 import { FINDER_ENDPOINT_PATTERN } from './receipt-finder-client.js';
 import { applyPlaidSync } from './bank-match.js';
+import { callCloud, isCloudRoute, makeIdempotencyKey } from './cloud-api.js';
 
 export async function plaidCall({ endpoint, idToken, fetchImpl = fetch, signal, ...payload }) {
+  if (isCloudRoute('plaid')) {
+    const data = await callCloud(
+      'money',
+      'plaid',
+      payload,
+      payload.op === 'exchange' ? { idempotencyKey: makeIdempotencyKey('plaid-ex') } : {},
+    );
+    if (!data?.ok) throw new Error(data?.error || 'The bank link failed. Try again.');
+    return data;
+  }
   if (!FINDER_ENDPOINT_PATTERN.test(endpoint || '')) throw new Error('Connect your Google Sheet script first');
   const res = await fetchImpl(endpoint, {
     method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' },

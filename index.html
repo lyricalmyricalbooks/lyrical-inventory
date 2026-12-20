@@ -4711,6 +4711,7 @@
     <button class="settings-sub-tab" id="btn-subtab-letterhead" onclick="switchSettingsSubTab('letterhead')"><span class="lead-emoji" aria-hidden="true">✉️ </span>Letterhead</button>
     <!-- Cloud costs opens from its All settings row (like Backups and Stripe), so this strip stays one line. -->
     <button class="settings-sub-tab" id="btn-subtab-cloudcosts" hidden data-action="settings.open" data-part="cloudcosts">Cloud costs</button>
+    <button class="settings-sub-tab" id="btn-subtab-cloudservices" hidden data-action="settings.open" data-part="cloudservices">Cloud services</button>
   </div>
 
   <!-- All settings: one row per part, each with where it stands. A row opens
@@ -5045,6 +5046,13 @@
       <label class="cc-month" id="cc-month-wrap" hidden><span class="sr-only">Month</span><select id="cc-month" aria-label="Month" data-on-change="cloudcosts.month"></select></label>
     </div>
     <div id="cc-body" aria-live="polite"></div>
+  </div>
+
+  <!-- Cloud services: Firebase Cloud Functions v2 routing, Google OAuth, Sheet
+       outbox, and safe Plaid migration (lazy-loaded src/features/cloud-services.js). -->
+  <div id="settings-sec-cloudservices" class="settings-section" style="display:none;">
+    <p class="settings-home-intro">Move features from the legacy Google Sheet script to Firebase Cloud Functions, one toggle at a time.</p>
+    <div id="cs-body" aria-live="polite"></div>
   </div>
 
   <div id="settings-sec-letterhead" class="settings-section" style="display:none;">

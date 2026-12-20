@@ -740,6 +740,9 @@ export const inventoryValuationTools = lazyFeature(() => import('./features/inve
   onError: lazyLoadFailed('Stock valuation'),
 });
 // Quick log (the header's microphone) loads on its first tap.
+const cloudServicesScreen = lazyFeature(() => import('./features/cloud-services.js'), [], {
+  onError: (e) => showToast(`Could not open Cloud services: ${e.message}`, 'err'),
+});
 export const quickLogFeature = lazyFeature(() => import('./features/quick-log.js'), [], {
   onError: lazyLoadFailed('Quick log'),
 });
@@ -1157,6 +1160,7 @@ import {
 import { STRIPE_CHARGE_PI_KEY, isWebsiteFulfilled, promisedPreorders, rememberChargeIntents } from './lib/website-link.js';
 import { startAppSearch } from './features/app-search.js';
 import { cloudCostsRow, preloadCloudCosts, renderCloudCosts, startCloudCosts } from './features/cloud-costs.js';
+import { loadBackendRoutes } from './lib/cloud-api.js';
 import { appSwitchBooksReady, openWebsiteDetailDiffs, openWebsiteShopBooks, refreshAppSwitch, startAppSwitch } from './features/app-switch.js';
 import { WEBSITE_TAB_NAME, openOnWebsiteHtml, websiteOrderUrl } from './lib/app-switch.js';
 import { reviewTaskStillOpen } from './lib/review-queue.js';
@@ -10847,6 +10851,7 @@ startAppSwitch();
 // One search box (top-bar 🔍, Ctrl/⌘ K, "/"): this app's books and the website's.
 startAppSearch({ moneySources: () => ({ businessExpenses: TAX_CENTER.businessExpenses || [] }) });
 startCloudCosts();
+document.addEventListener('firebase-ready', () => { void loadBackendRoutes(); }, { once: true });
 // The return lands in the tab Stripe opened; refresh any other open tab too.
 window.addEventListener('storage', e => { if (e.key === PAID_TAP_KEY) { try { renderArtistTransfers(); } catch (_) { /* still loading */ } } });
 
@@ -15378,6 +15383,7 @@ function settingsHomeRows() {
     { title: 'Notifications', sub: 'What the app tells you about, on this device', status: 'Open', tone: 'plain', screen: 'notifications' },
     { title: 'Backups', sub: 'Download or restore everything', status: 'Open', tone: 'plain', screen: 'backups' },
     { title: 'Cloud costs', sub: 'What Google charges for each of your apps', ...cloudCostsRow(), part: 'cloudcosts' },
+    { title: 'Cloud services', sub: 'Firebase Cloud Functions, Google OAuth, and outbox sync', status: 'Open', tone: 'plain', part: 'cloudservices' },
   ];
 }
 
@@ -15425,7 +15431,7 @@ registerActions({
 
 function switchSettingsSubTab(subTabName) {
   activeSettingsSubTab = subTabName;
-  const subTabs = ['home', 'profit', 'catalog', 'shipping', 'ai', 'sync', 'letterhead', 'cloudcosts'];
+  const subTabs = ['home', 'profit', 'catalog', 'shipping', 'ai', 'sync', 'letterhead', 'cloudcosts', 'cloudservices'];
   subTabs.forEach(tab => {
     const btn = document.getElementById('btn-subtab-' + tab);
     const sec = document.getElementById('settings-sec-' + tab);
@@ -15447,6 +15453,10 @@ function switchSettingsSubTab(subTabName) {
   if (subTabName === 'cloudcosts') {
     document.getElementById('btn-subtab-home')?.classList.add('active');
     void renderCloudCosts();
+  }
+  if (subTabName === 'cloudservices') {
+    document.getElementById('btn-subtab-home')?.classList.add('active');
+    void cloudServicesScreen.load().then((m) => m.renderCloudServices());
   }
   if (subTabName === 'home') renderSettingsHome();
   if (subTabName === 'shipping' || subTabName === 'ai') _tcRenderStatusHeaders();

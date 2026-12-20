@@ -3,6 +3,7 @@ import { getSavedSheetsUrl } from '../sheets-url.js';
 import { roundCents } from '../money.js';
 import { buildPostageExpense } from '../postage-intake.js';
 import { getCachedLabelPdf, storeCachedLabelPdf } from './label-cache.js';
+import { callCloud, isCloudRoute, makeIdempotencyKey } from '../cloud-api.js';
 
 const paidStatuses = new Set(['ready', 'in_transit', 'received', 'released', 'inducted', 'resolved', 'delivered', 'exception', 'voided', 'canceled']);
 // The documented state of a shipment whose postage was never bought.
@@ -20,6 +21,15 @@ export async function executeChitChatsProxy({ endpoint, method = 'GET', payload 
   if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('Connect to the internet to contact Chit Chats. No purchase was sent.');
 
   const sendViaRelay = async () => {
+    if (isCloudRoute('shipping')) {
+      const spendy = /\/(buy|refund)$/.test(String(endpoint || '').split('?')[0]);
+      return callCloud(
+        'shipping',
+        'chitchats',
+        { endpoint, method, apiKey: token, jsonPayload: payload, isArtifact: artifact },
+        spendy ? { idempotencyKey: makeIdempotencyKey('chitchats') } : {},
+      );
+    }
     const sheetsUrl = getSavedSheetsUrl();
     if (sheetsUrl) {
       const response = await fetch(sheetsUrl, {

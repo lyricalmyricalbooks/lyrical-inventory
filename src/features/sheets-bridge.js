@@ -40,6 +40,7 @@ import { sheetLogLabel, sheetLogSummary, sortSheetPayloads } from '../lib/sheet-
 import { consignmentSyncPayload } from '../lib/consignment.js';
 import { diffSheetRows, isMoneyOutRow, moneyOutSheetRows } from '../lib/sheet-rows.js';
 import { readStoredList } from '../lib/stored-list.js';
+import { callCloud, isCloudRoute, makeIdempotencyKey, queueSheetsOutbox } from '../lib/cloud-api.js';
 
 // Write one row and say what actually happened to it.
 //
@@ -282,6 +283,27 @@ async function postToSheets(body, urlOverride, opts = {}) {
 }
 
 async function notifyPublisherSubmission(kind, data, summary) {
+  if (isCloudRoute('mail')) {
+    try {
+      const book = (typeof getBook === 'function') ? getBook() : (BOOKS && BOOKS[activeBook]) || {};
+      await callCloud(
+        'mail',
+        'notifypublisher',
+        {
+          kind,
+          bookId: activeBook,
+          bookTitle: book.title || activeBook || '',
+          submittedAt: new Date().toISOString(),
+          summary: summary || '',
+          data,
+        },
+        { idempotencyKey: makeIdempotencyKey('notify') },
+      );
+      return;
+    } catch (e) {
+      console.warn('notifyPublisher via Cloud Functions failed', e);
+    }
+  }
   // Prefer the local Sheet URL (publisher device); fall back to the shared
   // endpoint loaded from cloud settings (artist devices that never set up the
   // Sheet) so the approval email fires no matter who submitted.
@@ -572,11 +594,23 @@ function sheetsDestination() {
 }
 
 function syncToSheets(payload, opts = {}) {
-  if (!realSheetsUrl() || !payload) return;
+  if (!payload) return;
   const bookIdent = payload.book || payload.bookId || payload.id;
   if ((bookIdent && isTestBookId(bookIdent)) || (payload.bookObj && isTestBook(payload.bookObj))) {
     return;
   }
+  if (isCloudRoute('sheets')) {
+    payload = sheetPayloadWithBookAccent(payload);
+    const outboxId = payload.sheetsId || makeEventId();
+    const typeLabel = sheetLogLabel(payload);
+    const summary = sheetLogSummary(payload);
+    addSheetsLog(payload.book, typeLabel, summary, 'queued');
+    void queueSheetsOutbox(outboxId, { ...payload, sheetsId: outboxId })
+      .then(() => addSheetsLog(payload.book, typeLabel, summary, 'ok'))
+      .catch((err) => addSheetsLog(payload.book, typeLabel, `${summary} [${err.message}]`, 'err'));
+    return;
+  }
+  if (!realSheetsUrl()) return;
   payload = sheetPayloadWithBookAccent(payload);
   // A postage row is not a consignment and a consignment is not a sale. The
   // single order/else ternary this replaced filed every non-order write under a

@@ -120,6 +120,7 @@ const FRIENDLY = [
   [/bigcartel\.com$/, 'Big Cartel'],
   [/zonos/, 'Zonos'],
   [/script\.google(usercontent)?\.com$/, 'your Google Sheet and emails'],
+  [/cloudfunctions\.net$|\.a\.run\.app$/, 'Cloud Functions'],
   [/gmail\.googleapis\.com$|mail\.google\.com$/, 'Gmail'],
   [/generativelanguage\.googleapis\.com$|openrouter\.ai$/, 'the AI assistant'],
   [/firestore\.googleapis\.com$|firebaseio\.com$|firebasestorage/, 'the cloud'],
@@ -295,6 +296,14 @@ export function createSandboxBackend(store) {
     },
     _fbConnectReceiptGmail: async () => { throw new Error('Gmail is not connected in the Test Profile'); },
     _fbPublishWebsiteLink: async () => { throw new Error('The website is not updated from the Test Profile'); },
+    _fbCallCloud: async () => { throw new Error('Cloud Functions are not called in the Test Profile'); },
+    _fbWriteSheetsOutbox: async () => ({ ok: true, simulated: true }),
+    _fbReadOpsState: async () => null,
+    _fbReadBackendRoutes: async () => ({}),
+    _fbSaveBackendRoutes: async (r) => { write(settingKey('backendRoutes'), r); return true; },
+    _fbReadCloudConfig: async () => read(settingKey('cloudConfig')) || {},
+    _fbSaveCloudConfig: async (c) => { write(settingKey('cloudConfig'), c); return true; },
+    _fbUploadReceiptImport: async () => { throw new Error('Receipts are not uploaded from the Test Profile'); },
   };
 }
 

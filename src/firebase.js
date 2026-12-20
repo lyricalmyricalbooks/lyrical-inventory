@@ -3,6 +3,7 @@ import { getDatabase, ref, set, onValue, get, push, remove } from "https://www.g
 import { getAuth, signInWithPopup, reauthenticateWithPopup, GoogleAuthProvider, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import { getStorage, ref as sRef, uploadBytesResumable, getDownloadURL } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js";
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, setDoc, getDoc, getDocs, getDocFromServer, getDocsFromServer, getDocFromCache, getDocsFromCache, collection, onSnapshot, deleteDoc, writeBatch, runTransaction, query, where, limit, deleteField } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+import { getFunctions, httpsCallable, connectFunctionsEmulator } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-functions.js";
 import { receiptDuplicate } from './lib/receipt-finder.js';
 import { ALL_PARTS, LIST_PARTS, assembleParts, emptyPart, splitState, stitchState, mergePart, mergeSettingDoc, stableStringify } from './lib/merge-state.js';
 import { readOldCopyCached, oldCopyCache } from './lib/old-copy-cache.js';
@@ -26,6 +27,10 @@ const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
 const auth = getAuth(app);
 const storage = getStorage(app);
+const fns = getFunctions(app, 'us-central1');
+if (typeof location !== 'undefined' && (location.hostname === 'localhost' || location.hostname === '127.0.0.1') && window.localStorage?.getItem('lm-use-fn-emulator') === '1') {
+  try { connectFunctionsEmulator(fns, '127.0.0.1', 5001); } catch (_) { /* already connected */ }
+}
 // Enable IndexedDB-backed offline persistence so Firestore reads/writes keep
 // working without a connection and sync when it returns — essential for the POS
 // at markets on flaky signal. Multi-tab manager keeps several open tabs in sync
@@ -1636,6 +1641,74 @@ window._fbMassMigrate = async (BOOKS) => {
 
   await Promise.all(promises);
   return true;
+};
+
+// ─────────────────────────────────────────────
+// CLOUD FUNCTIONS v2 & OUTBOX HELPERS
+// ─────────────────────────────────────────────
+window._fbCallCloud = async (fnName, data = {}) => {
+  const callable = httpsCallable(fns, fnName);
+  const res = await callable(data);
+  return res.data;
+};
+
+window._fbWriteSheetsOutbox = async (sheetsId, payload) => {
+  if (!auth.currentUser || !window.IS_PUBLISHER) return { skipped: true };
+  const id = String(sheetsId || '').trim();
+  if (!id) throw new Error('Missing sheetsId for outbox');
+  const now = Date.now();
+  await setDoc(doc(fs, 'sheetsOutbox', id), {
+    sheetsId: id,
+    payload,
+    status: 'pending',
+    attempts: 0,
+    nextTryAt: now,
+    lastError: '',
+    updatedAt: now,
+    createdAt: now,
+    source: 'client',
+  });
+  return { ok: true, id };
+};
+
+window._fbReadOpsState = async (docId) => {
+  if (!auth.currentUser || !window.IS_PUBLISHER) return null;
+  const snap = await getDoc(doc(fs, 'opsState', docId));
+  return snap.exists() ? (snap.data() || null) : null;
+};
+
+window._fbReadBackendRoutes = async () => {
+  if (!auth.currentUser || !window.IS_PUBLISHER) return {};
+  const snap = await getDoc(doc(fs, 'settings', 'backendRoutes'));
+  return snap.exists() ? (snap.data() || {}) : {};
+};
+
+window._fbSaveBackendRoutes = async (routes) => {
+  if (!auth.currentUser || !window.IS_PUBLISHER) throw new Error('Publisher access required');
+  await setDoc(doc(fs, 'settings', 'backendRoutes'), { ...routes, updatedAt: Date.now() }, { merge: true });
+  return true;
+};
+
+window._fbReadCloudConfig = async () => {
+  if (!auth.currentUser || !window.IS_PUBLISHER) return {};
+  const snap = await getDoc(doc(fs, 'settings', 'cloudConfig'));
+  return snap.exists() ? (snap.data() || {}) : {};
+};
+
+window._fbSaveCloudConfig = async (cfg) => {
+  if (!auth.currentUser || !window.IS_PUBLISHER) throw new Error('Publisher access required');
+  await setDoc(doc(fs, 'settings', 'cloudConfig'), { ...cfg, updatedAt: Date.now() }, { merge: true });
+  return true;
+};
+
+window._fbUploadReceiptImport = async (file, messageId = 'upload') => {
+  if (!auth.currentUser || !window.IS_PUBLISHER) throw new Error('Publisher access required');
+  const safeMsg = String(messageId).replace(/[^A-Za-z0-9_-]/g, '_');
+  const safeName = String(file.name || 'receipt.pdf').replace(/[\\/]/g, '_');
+  const path = `receipts/email-imports/${safeMsg}/${Date.now()}_${safeName}`;
+  const refObj = sRef(storage, path);
+  await uploadBytesResumable(refObj, file, { contentType: file.type || 'application/pdf' });
+  return path;
 };
 
 // The Test Profile never reads or writes the real cloud: every function above

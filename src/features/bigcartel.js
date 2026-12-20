@@ -32,6 +32,7 @@ import {
 import { BOOKS, states } from '../core/store.js';
 import { deviceNotifyPrefOn, notifyDevice, renderDeviceNotifySwitches, toggleDeviceNotify } from '../lib/device-notify.js';
 import { syncToSheets } from './sheets-bridge.js';
+import { callCloud, isCloudRoute } from '../lib/cloud-api.js';
 import { applyOne, commitRecoveredWebsiteOrder, getScanMemory, saveScanMemory } from './website-orders.js';
 import { openM, closeM, confirmDialog } from '../lib/modal.js';
 import {
@@ -371,7 +372,7 @@ async function fetchBigCartel(endpoint, accountId = '') {
     throw new Error('Big Cartel credentials are not fully configured.');
   }
 
-  if (!sheetsUrl) {
+  if (!isCloudRoute('shipping') && !sheetsUrl) {
     throw new Error('Google Sheets Connection is required to proxy Big Cartel API requests.');
   }
 
@@ -383,29 +384,39 @@ async function fetchBigCartel(endpoint, accountId = '') {
     ? `https://api.bigcartel.com/v1/accounts/${encodeURIComponent(accountId)}/${endpoint}`
     : `https://api.bigcartel.com/v1/accounts`;
 
-  const payload = {
-    version: 2,
-    action: 'proxybigcartel',
-    eventId: 'bigcartel-' + Date.now(),
-    payload: {
-      url: url,
+  let data;
+  if (isCloudRoute('shipping')) {
+    data = await callCloud('shipping', 'bigcartel', {
+      url,
       username: config.username,
       password: config.password,
-      method: 'GET'
+      method: 'GET',
+    });
+  } else {
+    const payload = {
+      version: 2,
+      action: 'proxybigcartel',
+      eventId: 'bigcartel-' + Date.now(),
+      payload: {
+        url: url,
+        username: config.username,
+        password: config.password,
+        method: 'GET'
+      }
+    };
+
+    const res = await fetch(sheetsUrl, {
+      method: 'POST',
+      mode: 'cors',
+      body: JSON.stringify(payload)
+    });
+
+    if (!res.ok) {
+      throw new Error(`HTTP error! status: ${res.status}`);
     }
-  };
 
-  const res = await fetch(sheetsUrl, {
-    method: 'POST',
-    mode: 'cors',
-    body: JSON.stringify(payload)
-  });
-
-  if (!res.ok) {
-    throw new Error(`HTTP error! status: ${res.status}`);
+    data = await res.json();
   }
-
-  const data = await res.json();
   if (data.error) {
     throw new Error(data.error);
   }
@@ -454,31 +465,36 @@ async function testBigCartelConnection() {
 
   try {
     const url = `https://api.bigcartel.com/v1/accounts`;
-    const payload = {
-      version: 2,
-      action: 'proxybigcartel',
-      eventId: 'bigcartel-test-' + Date.now(),
-      payload: {
-        url: url,
-        username: username,
-        password: password,
-        method: 'GET'
+    let data;
+    if (isCloudRoute('shipping')) {
+      data = await callCloud('shipping', 'bigcartel', { url, username, password, method: 'GET' });
+    } else {
+      const payload = {
+        version: 2,
+        action: 'proxybigcartel',
+        eventId: 'bigcartel-test-' + Date.now(),
+        payload: {
+          url: url,
+          username: username,
+          password: password,
+          method: 'GET'
+        }
+      };
+
+      if (!sheetsUrl) {
+        throw new Error('Google Sheets Connection URL is not set in Settings -> Sheets.');
       }
-    };
 
-    if (!sheetsUrl) {
-      throw new Error('Google Sheets Connection URL is not set in Settings -> Sheets.');
+      const res = await fetch(sheetsUrl, {
+        method: 'POST',
+        mode: 'cors',
+        body: JSON.stringify(payload)
+      });
+
+      if (!res.ok) throw new Error(`Webhook error: ${res.status}`);
+
+      data = await res.json();
     }
-
-    const res = await fetch(sheetsUrl, {
-      method: 'POST',
-      mode: 'cors',
-      body: JSON.stringify(payload)
-    });
-
-    if (!res.ok) throw new Error(`Webhook error: ${res.status}`);
-
-    const data = await res.json();
     if (!data || data.error) throw new Error(data ? data.error : 'Connection failed');
     if (data.code !== 200) throw new Error(`API error ${data.code}`);
 

@@ -201,6 +201,9 @@ const MAIN_IMPORT_BUDGET = {
   // Written as a feature module from the start: it reads one summary through
   // window._fbReadCloudCosts and needs nothing from main.js.
   'cloud-costs.js': 0,
+  // Lazy-loaded Settings › Cloud services screen: reads/writes through cloud-api.js
+  // and window._fb* helpers with zero imports from main.js.
+  'cloud-services.js': 0,
 };
 
 const featureFiles = fs.existsSync(featureDir)
@@ -391,6 +394,8 @@ const MIN_EXPORTS = {
   // Settings › Cloud costs, written as a feature module from the start: the
   // All settings chip, open the tab, preload the totals, wire its buttons.
   'cloud-costs.js': 4,
+  // Lazy-loaded Settings › Cloud services screen (single render entry point).
+  'cloud-services.js': 1,
 };
 
 describe('feature modules are the only home of what they own', () => {
