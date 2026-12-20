@@ -347,14 +347,11 @@
   .pub-shell #tab-pos .pos-subtab-btn.active { color: var(--content-primary); box-shadow: inset 0 -4px 0 var(--gold); }
   .pub-shell #tab-pos .pos-subtab-btn:active { transform: none; }
 
-  /* One status strip above the books: upload dot · fair · currency · today's total.
-     The fair name and currency are their own buttons (rename, pick a currency) and the
-     total opens today's register sales, as the two rows they replace did. The upload
-     state is a dot while all is well; with no signal or a failed upload its words take
-     a second line in the strip, so a stall never misses it. */
+  /* Keep event settings above the daily total. Warnings and missing
+     exchange rates each get a full row when present. */
   .pub-shell #tab-pos .pos-layout[data-mobile-view="books"] .fm-top {
-    display: grid; grid-template-columns: auto minmax(0, max-content) auto minmax(0, 1fr) auto; align-items: center;
-    column-gap: 6px; min-height: 44px; padding: 0 12px;
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center;
+    column-gap: 6px; min-height: 44px; padding: var(--space-1) 12px 0;
     border: var(--stroke) solid var(--rule-ink); background: var(--surface-card); color: var(--content-primary);
   }
   .pub-shell #tab-pos .fm-top .fm-row { display: contents; }
@@ -367,7 +364,7 @@
   .pub-shell #tab-pos .fm-top .fm-sync[data-tone="offline"]::before { background: var(--amber); }
   .pub-shell #tab-pos .fm-top .fm-sync[data-tone="failed"]::before { background: var(--red); }
   .pub-shell #tab-pos .fm-top .fm-sync:is([data-tone="offline"], [data-tone="failed"]) {
-    grid-column: 1 / -1; grid-row: 2; min-height: 36px; margin: 0 -12px; padding: 0 12px;
+    grid-column: 1 / -1; grid-row: 3; min-height: 36px; margin: 0 -12px; padding: 0 12px;
     border-top: var(--stroke-hair) solid var(--border2); background: var(--amber-bg);
     font: 600 var(--text-xs) var(--font-ui); white-space: normal;
   }
@@ -379,21 +376,22 @@
   .pub-shell #tab-pos .fm-top .fm-fair-btn > [aria-hidden="true"] { display: none; }
   .pub-shell #tab-pos .fm-top #fm-fair-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pub-shell #tab-pos .fm-top .fm-fair-btn:not(.is-set) #fm-fair-name { color: var(--content-muted); text-decoration: underline dotted; text-underline-offset: 3px; }
-  .pub-shell #tab-pos .fm-top .fm-ccy { grid-column: 3; grid-row: 1; display: flex; align-items: center; flex-wrap: nowrap; gap: 0; }
-  .pub-shell #tab-pos .fm-top .fm-ccy::before { content: "·"; padding-right: 2px; font: 600 var(--text-sm) var(--font-ui); color: var(--content-muted); }
+  .pub-shell #tab-pos .fm-top .fm-ccy { display: contents; }
   .pub-shell #tab-pos .fm-top .fm-ccy-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .pub-shell #tab-pos .fm-top .fm-ccy-select {
-    min-height: 44px; min-width: 0; width: auto; padding: 0 2px; border: 0; border-radius: 0; background: none; box-shadow: none;
-    color: var(--content-primary); font-weight: 600; font-family: var(--font-ui); appearance: none; -webkit-appearance: none; cursor: pointer;
+    grid-column: 3; grid-row: 1; min-height: 44px; width: auto; padding-inline: var(--space-2);
+    color: var(--content-primary); font-weight: 600; appearance: auto; cursor: pointer;
   }
-  .pub-shell #tab-pos .fm-top .fm-ccy-rates { grid-column: 1 / -1; grid-row: 3; margin-bottom: var(--space-2); }
+  .pub-shell #tab-pos .fm-top .fm-ccy-rates { grid-column: 1 / -1; grid-row: 4; margin-block: var(--space-2); }
   .pub-shell #tab-pos .fm-top .fm-today-btn {
-    grid-column: 5; grid-row: 1; display: flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: 0;
-    border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--content-primary);
+    grid-column: 1 / -1; grid-row: 2; display: flex; align-items: center; justify-content: space-between;
+    gap: var(--space-2); min-height: 44px; padding: var(--space-2) 0;
+    border: 0; border-top: var(--stroke-hair) solid var(--border-default); border-radius: 0;
+    background: none; box-shadow: none; color: var(--content-primary);
   }
   .pub-shell #tab-pos .fm-top .fm-today-btn > [aria-hidden="true"] { display: none; }
   .pub-shell #tab-pos .fm-top .fm-today-label { font: 800 var(--text-2xs) var(--font-ui); letter-spacing: .08em; color: var(--content-muted); }
-  .pub-shell #tab-pos .fm-top .fm-today-sum { font: 500 var(--text-base) var(--font-mono); white-space: nowrap; }
+  .pub-shell #tab-pos .fm-top .fm-today-sum { font: 500 var(--text-base) var(--font-mono); text-align: right; white-space: normal; overflow-wrap: anywhere; }
   .pub-shell #tab-pos .fm-top :is(.fm-fair-btn, .fm-ccy-select, .fm-today-btn):focus-visible { outline: 2px solid var(--gold-text); outline-offset: -2px; }
   .pub-shell #tab-pos .fm-top .fm-today-btn:active { transform: none; background: var(--surface-inset); }
 
@@ -441,7 +439,7 @@
     min-height: 56px; gap: 12px; padding: 0 8px 0 16px;
     border: var(--stroke) solid var(--rule-ink); border-radius: 0; background: var(--surface-card); box-shadow: 4px 4px 0 var(--rule-ink);
   }
-  .pub-shell #tab-pos .fm-bar-sum { flex: 1 1 auto; display: flex; align-items: baseline; gap: 12px; min-width: 0; }
+  .pub-shell #tab-pos .fm-bar-sum { flex: 1 1 auto; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-2); min-width: 0; }
   .pub-shell #tab-pos .fm-bar-count { font: 600 var(--text-sm) var(--font-ui); letter-spacing: 0; text-transform: none; color: var(--content-secondary); white-space: nowrap; }
   .pub-shell #tab-pos .fm-bar-total { font: 500 var(--text-lg) / 1.1 var(--font-mono); overflow-wrap: anywhere; }
   .pub-shell #tab-pos .fm-charge-btn {
