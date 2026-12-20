@@ -1,4 +1,4 @@
-import { areas, inspect, due, executeTool, shopTool } from './planner.js';
+import { areas, inspect, executeTool, shopTool } from './planner.js';
 import { buildAttentionSignals } from '../lib/attention-signals.js';
 import { journal } from './journal.js';
 import { escapeHtml } from '../lib/html.js';
@@ -21,6 +21,14 @@ import {
   irreversibilityInfo,
   setProposalItemStatus,
 } from './proposal-graph.js';
+import {
+  buildCoverageReport,
+  dedupeFindings,
+  goalDue,
+  isCreditExhaustedError,
+  normalizeGoal,
+  reconcileWorkAgainstLive,
+} from './reconcile.js';
 import './desk.css';
 
 const el = (id) => document.getElementById(id);
@@ -103,6 +111,8 @@ export async function mount(app) {
     notice = '',
     syncing = false,
     running = false,
+    lastSuccessAt = null,
+    providerOutOfCredits = false,
     schedule,
     error = '',
     approvalMap;
@@ -184,8 +194,8 @@ export async function mount(app) {
       <div class="ag-fields"><label>Check<select name="area">${options(areas, g.area)}</select></label>
       <label>Title<select name="bookId">${options({ '': 'All titles', ...books }, g.bookId)}</select></label>
       <label>Repeat<select name="cadence">${options({ daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly' }, g.cadence)}</select></label>
-      <label>Priority<select name="priority">${options({ normal: 'Normal', high: 'High' }, g.priority)}</select></label>
-      ${field('deadline', 'Deadline', g.deadline, 'date')}${field('store', 'Store name', g.store, 'text')}</div>
+      <label>Priority<select name="priority">${options({ normal: 'Normal', high: 'High', urgent: 'Urgent' }, g.priority)}</select></label>
+      ${field('deadline', 'Deadline', g.deadline, 'date')}${field('followUpDate', 'Follow-up date', g.followUpDate, 'date')}${field('store', 'Store name', g.store, 'text')}</div>
       ${field('success', 'What would count as done?', g.success, 'text')}
       <details ${g.area === 'inventory' ? 'open' : ''}><summary>Fair and reprint planning</summary>
       <p>Choose one title. Enter only commitments that have not already reduced stock. Incoming copies must have a confirmed arrival date.</p>
@@ -207,12 +217,12 @@ export async function mount(app) {
     return (
       (edit ? form() : btn('new', 'Add a goal', '', true)) +
       goals()
-        .sort((a, b) => Number(b.priority === 'high') - Number(a.priority === 'high'))
+        .sort((a, b) => ({ urgent: 2, high: 1, normal: 0 }[b.priority] || 0) - ({ urgent: 2, high: 1, normal: 0 }[a.priority] || 0))
         .map((g) =>
           card(
             g.name,
-            `<p>${esc(areas[g.area])} · ${esc(g.cadence)} · ${esc(g.status)} · ${esc(g.priority)} priority</p>
-      <p>${esc(g.success)} ${g.deadline ? 'Due ' + esc(g.deadline) : ''}</p><p>${esc(g.summary || 'Waiting for the first check')}</p>`,
+            `<p>${esc(areas[g.area])} · ${esc(g.cadence)} · ${esc(g.status)} · ${esc(g.priority)} priority${g.store ? ' · ' + esc(g.store) : ''}</p>
+      <p>${esc(g.success)} ${g.deadline ? 'Due ' + esc(g.deadline) : ''}${g.followUpDate ? ' · Follow up ' + esc(g.followUpDate) : ''}</p><p>${esc(g.summary || 'Waiting for the first check')}</p>`,
             btn('check', 'Check now', g.id) +
               btn('edit', 'Edit', g.id) +
               btn('pause', g.status === 'paused' ? 'Resume' : 'Pause', g.id) +
@@ -453,8 +463,16 @@ export async function mount(app) {
       .filter((x) => x.kind === 'proposal-graph' && x.status !== 'dismissed')
       .map(proposalBundleCard)
       .join('');
+    const coverage = buildCoverageReport({
+      lastSuccessAt,
+      online: navigator.onLine,
+      sheetsConnected: !!app.hasSheets?.(),
+      cappedCount: schedule?.full ? 50 : 0,
+      providerOutOfCredits,
+    });
+    const coverageCard = `<details class="ag-card"><summary>Check coverage · ${coverage.lastSuccessAt ? 'Last ok ' + esc(new Date(coverage.lastSuccessAt).toLocaleString()) : 'No completed check yet'}${coverage.gaps.length ? ' · ' + coverage.gaps.length + ' gap' + (coverage.gaps.length === 1 ? '' : 's') : ''}</summary>${coverage.gaps.length ? `<ul>${coverage.gaps.map((g) => `<li>${esc(g)}</li>`).join('')}</ul>` : '<p>All connected checks are up to date.</p>'}</details>`;
     return `<div class="ag-line">${btn('all', 'Review whole shop')}${btn('new-expense', 'Log book expense')}${btn('new-plan', 'Plan linked changes')}${btn('bulk', 'Preview bulk edits')}${btn('receipts', 'Review receipts')}</div>
-      ${expenseDraft ? expenseForm() : ''}${bundles}
+      ${coverageCard}${expenseDraft ? expenseForm() : ''}${bundles}
       ${records()
         .filter((x) => x.kind === 'work' && x.status === 'open')
         .map(workCard)
@@ -523,7 +541,8 @@ export async function mount(app) {
             (isExpOp && rec.canRetryExport ? btn('retry-export', 'Retry export', x.id, true) : '') +
             (isExpOp && rec.canRetryExpense ? btn('review-expense-op', 'Review and approve again', x.id) : '') +
             (x.kind === 'work' && x.status === 'postponed' ? btn('reopen', 'Return to approvals', x.id) : '') +
-            (x.kind === 'task' ? btn('resume', 'Continue', x.id) : '') +
+            (x.kind === 'task' && x.status === 'Investigating' ? btn('cancel-task', 'Stop', x.id) : '') +
+            (x.kind === 'task' && x.status !== 'cancelled' ? btn('resume', 'Continue', x.id) : '') +
             (x.kind === 'proposal' && x.status === 'open' && x.items.length && !get('execution-' + x.agentId)
               ? btn('restore', 'Review again', x.id)
               : '') +
@@ -628,21 +647,26 @@ export async function mount(app) {
     const { findings = [] } = inbox;
     schedule = { ...schedule, cadence: schedule?.cadence || 'Scheduled', last: inbox.last, full: inbox.full };
     if (inbox.full) notice = 'Checks paused. Review scheduled findings to free space.';
-    for (const f of findings) {
-      const id = 'mail-' + f.id;
-      if (!get(id))
-        await save({
-          id,
-          kind: 'finding',
-          name: 'Email check',
-          status: 'open',
-          receipts: f.receipts,
-          deliveries: f.deliveries,
-          openCall: f.openCall,
-          receiptScan: f.receiptScan,
-          capped: f.capped,
-          through: f.through,
-        });
+    const { fresh } = dedupeFindings(
+      records(),
+      findings.map((f) => ({ ...f, id: 'mail-' + f.id, source: 'mail', sourceId: f.id, revision: f.through || 0 })),
+    );
+    for (const f of fresh) {
+      await save({
+        id: f.id,
+        kind: 'finding',
+        source: 'mail',
+        sourceId: f.sourceId,
+        dedupeKey: f.dedupeKey,
+        name: 'Email check',
+        status: 'open',
+        receipts: f.receipts,
+        deliveries: f.deliveries,
+        openCall: f.openCall,
+        receiptScan: f.receiptScan,
+        capped: f.capped,
+        through: f.through,
+      });
     }
   }
   async function check(g) {
@@ -670,7 +694,12 @@ export async function mount(app) {
     if (!active || !intel || running || document.hidden) return;
     running = true;
     try {
-      if (ready()) for (const g of goals().filter((g) => due(g, today()) && !g.conflict)) await check(g);
+      if (ready()) {
+        const reconciled = reconcileWorkAgainstLive(records(), app.context());
+        for (const item of reconciled.resolved) await save(item);
+        for (const g of goals().filter((g) => goalDue(g, today()) && !g.conflict)) await check(g);
+        lastSuccessAt = new Date().toISOString();
+      }
       if (navigator.onLine) {
         await findings().catch((e) => {
           error = e.message;
@@ -700,7 +729,19 @@ export async function mount(app) {
     if (!text.trim()) throw Error('Enter a question first.');
     navigate('assistant');
     el('intel-input').value = text;
-    await intel.sendIntelMessage();
+    try {
+      await intel.sendIntelMessage();
+      providerOutOfCredits = false;
+    } catch (err) {
+      if (isCreditExhaustedError(err)) {
+        providerOutOfCredits = true;
+        notice = 'Approved AI provider is out of credits. Showing local checks instead.';
+        report = { area: 'overview' };
+        navigate('approvals');
+        return;
+      }
+      throw err;
+    }
   }
   async function restage(items, undo = false, revise = false, agentId) {
     const ctx = intel.intelContext();
@@ -1026,6 +1067,11 @@ export async function mount(app) {
           ...x,
           status: { done: 'reviewed', postpone: 'postponed', reject: 'rejected', reopen: 'open' }[a],
         });
+        break;
+      case 'cancel-task':
+        if (!x) return;
+        intel.stopIntelTurn();
+        await save({ ...x, status: 'cancelled', summary: 'Stopped by publisher. Remaining steps cancelled.' });
         break;
       case 'resume':
         await ask(
@@ -1367,7 +1413,7 @@ export async function mount(app) {
         ['reserved', 'buffer', 'incoming', 'target', 'minimum', 'unit'].some((k) => Number(data[k]))
       )
         throw Error('Choose one title for your packing plan.');
-      const g = { ...data, kind: 'goal', id: edit?.id || crypto.randomUUID(), status: 'active' };
+      const g = normalizeGoal({ ...data, kind: 'goal', id: edit?.id || crypto.randomUUID(), status: 'active' });
       report = await check(g);
       edit = g;
       navigate('approvals');
