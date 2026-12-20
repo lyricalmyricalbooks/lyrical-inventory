@@ -5,10 +5,14 @@ import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { OAuth2Client } from 'google-auth-library';
 import {
   REGION,
+  PROJECT_ID,
   CALLABLE_CORS_ORIGINS,
   PUBLISHER_EMAIL,
   APP_URL,
   RUNTIME_SERVICE_ACCOUNT,
+  DEFAULT_COMPUTE_SERVICE_ACCOUNT,
+  GOOGLE_AUTH_CALLBACK_URL,
+  GMAIL_ADDON_URL,
 } from './config.js';
 import {
   GEMINI_API_KEY,
@@ -70,15 +74,13 @@ import { handleGmailAddonEvent } from './gmail-addon.js';
 if (!getApps().length) {
   initializeApp();
 }
+const USE_TRANSACTIONAL_MAIL = process.env.USE_TRANSACTIONAL_MAIL === 'true';
 
-const globalOpts = {
+setGlobalOptions({
   region: REGION,
   maxInstances: 5,
-};
-if (process.env.USE_DEDICATED_SA === 'true') {
-  globalOpts.serviceAccount = RUNTIME_SERVICE_ACCOUNT;
-}
-setGlobalOptions(globalOpts);
+  serviceAccount: RUNTIME_SERVICE_ACCOUNT,
+});
 
 export const ALL_CAPABILITIES = {
   reset: true,
@@ -126,18 +128,33 @@ export const ALL_CAPABILITIES = {
   idempotency: true,
 };
 
-function googleRedirectUri(req) {
-  const host = req.headers?.['x-forwarded-host'] || req.headers?.host || `${REGION}-${process.env.GCLOUD_PROJECT || 'lyricalmyrical-37c46'}.cloudfunctions.net`;
-  const proto = req.headers?.['x-forwarded-proto'] || 'https';
-  const basePath = host.includes('localhost') || host.includes('127.0.0.1') ? '/lyricalmyrical-37c46/us-central1/googleAuth' : '';
-  return `${proto}://${host}${basePath}/callback`;
+export function resolveRuntimeServiceAccount(env = process.env) {
+  return env.USE_DEDICATED_SA === 'false' ? DEFAULT_COMPUTE_SERVICE_ACCOUNT : RUNTIME_SERVICE_ACCOUNT;
+}
+
+export function resolveGoogleRedirectUri(req) {
+  const host = String(req?.headers?.['x-forwarded-host'] || req?.headers?.host || '').toLowerCase();
+  if (host.startsWith('localhost') || host.startsWith('127.0.0.1')) {
+    const proto = req?.headers?.['x-forwarded-proto'] || 'http';
+    return `${proto}://${host}/${PROJECT_ID}/${REGION}/googleAuth/callback`;
+  }
+  return GOOGLE_AUTH_CALLBACK_URL;
+}
+
+export function resolveGmailAddonEndpoint(req) {
+  const host = String(req?.headers?.['x-forwarded-host'] || req?.headers?.host || '').toLowerCase();
+  if (host.startsWith('localhost') || host.startsWith('127.0.0.1')) {
+    const proto = req?.headers?.['x-forwarded-proto'] || 'http';
+    return `${proto}://${host}/${PROJECT_ID}/${REGION}/gmailAddon`;
+  }
+  return GMAIL_ADDON_URL;
 }
 
 async function resolveMailConfig() {
   const cfg = await readCloudConfig();
   return {
     provider: String(cfg.mailProvider || '').trim(),
-    apiKey: MAIL_API_KEY.value() || '',
+    apiKey: USE_TRANSACTIONAL_MAIL ? (MAIL_API_KEY.value() || '') : '',
     from: String(cfg.mailFrom || '').trim(),
     fromName: String(cfg.mailFromName || 'Lyricalmyrical Inventory').trim(),
     replyTo: String(cfg.mailReplyTo || '').trim(),
@@ -237,7 +254,7 @@ export const money = onCall(
     cors: CALLABLE_CORS_ORIGINS,
     timeoutSeconds: 120,
     memory: '512MiB',
-    secrets: [GEMINI_API_KEY, OPENROUTER_API_KEY, PLAID_CLIENT_ID, PLAID_SECRET, TOKEN_ENCRYPTION_KEY],
+    secrets: [...(USE_TRANSACTIONAL_MAIL ? [MAIL_API_KEY] : []), GEMINI_API_KEY, OPENROUTER_API_KEY, PLAID_CLIENT_ID, PLAID_SECRET, TOKEN_ENCRYPTION_KEY],
   },
   async (request) => {
     assertCallablePublisher(request);
@@ -290,7 +307,8 @@ export const money = onCall(
           modelName,
         },
         plaidConfigured: Boolean(PLAID_CLIENT_ID.value() && PLAID_SECRET.value()),
-        mailConfigured: Boolean(MAIL_API_KEY.value() && cfg.mailProvider && cfg.mailFrom),
+        mailMode: USE_TRANSACTIONAL_MAIL ? 'transactional' : 'gmail',
+        mailConfigured: USE_TRANSACTIONAL_MAIL && Boolean(MAIL_API_KEY.value() && cfg.mailProvider && cfg.mailFrom),
       };
     }
 
@@ -305,7 +323,7 @@ export const mail = onCall(
     cors: CALLABLE_CORS_ORIGINS,
     timeoutSeconds: 60,
     memory: '256MiB',
-    secrets: [MAIL_API_KEY, GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET, TOKEN_ENCRYPTION_KEY],
+    secrets: [...(USE_TRANSACTIONAL_MAIL ? [MAIL_API_KEY] : []), GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET, TOKEN_ENCRYPTION_KEY],
   },
   async (request) => {
     const { op, payload = {}, idempotencyKey = '' } = request.data || {};
@@ -370,7 +388,7 @@ export const mail = onCall(
         const mailCfg = await resolveMailConfig();
         if (mailCfg.provider && mailCfg.apiKey && mailCfg.from) {
           const sent = await sendViaProvider({ to, subject, body, htmlBody }, mailCfg);
-          await recordMailSent(1).catch(() => {});
+          await recordMailSent(1).catch(() => { });
           return { ok: true, emailed: true, via: sent.provider };
         }
         const accessToken = await getGmailAccess();
@@ -418,7 +436,7 @@ export const mail = onCall(
         const mailCfg = await resolveMailConfig();
         if (mailCfg.provider && mailCfg.apiKey && mailCfg.from) {
           const sent = await sendViaProvider(msgOpts, mailCfg);
-          await recordMailSent(1).catch(() => {});
+          await recordMailSent(1).catch(() => { });
           return { ok: true, emailed: true, via: sent.provider };
         }
         const accessToken = await getGmailAccess();
@@ -570,7 +588,8 @@ export const sheets = onCall(
         ok: true,
         pending: pendingSnap.data().count,
         failed: failedSnap.data().count,
-        serviceAccount: RUNTIME_SERVICE_ACCOUNT,
+        serviceAccount: resolveRuntimeServiceAccount(),
+        dedicatedSaEnabled: process.env.USE_DEDICATED_SA !== 'false',
         ...(statusSnap.exists ? statusSnap.data() : {}),
       };
     }
@@ -591,7 +610,7 @@ export const tick = onSchedule(
     secrets: [
       GEMINI_API_KEY,
       OPENROUTER_API_KEY,
-      MAIL_API_KEY,
+      ...(USE_TRANSACTIONAL_MAIL ? [MAIL_API_KEY] : []),
       GOOGLE_OAUTH_CLIENT_ID,
       GOOGLE_OAUTH_CLIENT_SECRET,
       TOKEN_ENCRYPTION_KEY,
@@ -637,7 +656,7 @@ export const googleAuth = onRequest(
           state,
           clientId: GOOGLE_OAUTH_CLIENT_ID.value(),
           clientSecret: GOOGLE_OAUTH_CLIENT_SECRET.value(),
-          redirectUri: googleRedirectUri(req),
+          redirectUri: resolveGoogleRedirectUri(req),
           encryptionKey: TOKEN_ENCRYPTION_KEY.value(),
         });
         res.status(200).send(`<!doctype html><html><body style="font-family:system-ui;padding:32px;max-width:480px;margin:40px auto">
@@ -690,8 +709,7 @@ export const gmailAddon = onRequest(
         res.status(401).json({ error: 'Missing Google Workspace authorization token' });
         return;
       }
-      const host = req.headers?.['x-forwarded-host'] || req.headers?.host || `${REGION}-lyricalmyrical-37c46.cloudfunctions.net`;
-      const endpointUrl = `https://${host}${req.originalUrl || '/gmailAddon'}`;
+      const endpointUrl = resolveGmailAddonEndpoint(req);
       const ticket = await addonOAuthClient.verifyIdToken({ idToken: token, audience: endpointUrl });
       const payload = ticket.getPayload();
       const email = String(payload?.email || '').toLowerCase();

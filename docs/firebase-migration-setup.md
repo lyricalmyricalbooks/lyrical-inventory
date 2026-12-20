@@ -34,7 +34,7 @@ Instead of the default Compute Engine Editor account, create `inventory-function
 - `roles/datastore.user`
 - `roles/logging.logWriter`
 - `roles/storage.objectAdmin` (for large receipt imports under `receipts/email-imports/`)
-- Grant your deploying account `roles/iam.serviceAccountUser` on it, then set `USE_DEDICATED_SA=true` in `functions/.env` when deploying.
+- Grant your deploying account `roles/iam.serviceAccountUser` on it. (This dedicated account is set as the default in `setGlobalOptions` in `functions/src/index.js`.)
 
 ### 3. Store Secrets in Secret Manager
 Run once (never committed, never in browser code):
@@ -43,11 +43,13 @@ firebase functions:secrets:set GEMINI_API_KEY
 firebase functions:secrets:set OPENROUTER_API_KEY
 firebase functions:secrets:set PLAID_CLIENT_ID
 firebase functions:secrets:set PLAID_SECRET
-firebase functions:secrets:set MAIL_API_KEY
+# firebase functions:secrets:set MAIL_API_KEY  # Transactional provider only
 firebase functions:secrets:set GOOGLE_OAUTH_CLIENT_ID
 firebase functions:secrets:set GOOGLE_OAUTH_CLIENT_SECRET
 firebase functions:secrets:set TOKEN_ENCRYPTION_KEY   # random 32+ char string
 ```
+Gmail OAuth is the default mail route and does not require MAIL_API_KEY. For a transactional provider, create MAIL_API_KEY, configure the provider and from address, and set USE_TRANSACTIONAL_MAIL=true in functions/.env before deploying.
+
 *(After rotating any secret later, run `firebase functions:secrets:prune` so old versions are destroyed and stop counting toward the 6-version billing-account free tier.)*
 
 ### 4. Configure Google OAuth Consent Screen
@@ -61,10 +63,14 @@ firebase functions:secrets:set TOKEN_ENCRYPTION_KEY   # random 32+ char string
 firebase deploy --only firestore:rules,firestore:indexes,functions
 firebase functions:artifacts:setpolicy --location=us-central1 --days=1 --project=lyricalmyrical-37c46
 ```
+If any Gen2 HTTP/callable function fails initial provisioning and succeeds on retry, verify Cloud Run invoker IAM includes `allUsers` (otherwise browser calls fail with HTTP 403):
+```bash
+gcloud run services get-iam-policy <service-name> --region=us-central1 --project=lyricalmyrical-37c46
+```
 
 ### 6. Activate in **Settings › Cloud services**
 1. Click **Connect Google** (sign in as `lyricalmyricalbooks@gmail.com`).
-2. Share your Google Sheet as **Editor** with the service account email shown, paste your Sheet URL, and click **Save & verify Sheet**.
+2. Share your Google Sheet as **Editor** with the **Active runtime service account email** shown on the screen (`inventory-functions@lyricalmyrical-37c46.iam.gserviceaccount.com`), paste your Sheet URL, and click **Save & verify Sheet**.
 3. Copy `PLAID_ITEMS` from Apps Script › Project Settings › Script Properties once and paste it into **Move existing bank connections** (preserves all `itemId`s & cursors — zero duplicate lines).
 4. Save your non-secret Cloud settings (AI models, Plaid environment, mail provider).
 5. Flip each feature switch from **Legacy Script** to **Firebase Cloud** one at a time and smoke-test.

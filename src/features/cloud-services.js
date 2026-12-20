@@ -10,7 +10,6 @@ import { escapeHtml } from '../lib/html.js';
 import {
   BACKEND_FEATURES,
   GOOGLE_AUTH_URL,
-  RUNTIME_SERVICE_ACCOUNT,
   callCloud,
   extractSpreadsheetId,
   loadBackendRoutes,
@@ -46,15 +45,22 @@ async function renderCloudServices() {
   if (!host) return;
   host.innerHTML = '<div class="card"><p class="section-subcopy">Loading cloud status…</p></div>';
 
+  let aiError = '';
+  let sheetError = '';
   const [routes, cfg, oauthStatus, aiStatus, sheetStatus] = await Promise.all([
     loadBackendRoutes().catch(() => ({})),
     window._fbReadCloudConfig?.().catch(() => ({})) || {},
     window._fbReadOpsState?.('googleOAuthStatus').catch(() => null),
-    callCloud('money', 'aistatus').catch(() => null),
-    callCloud('sheets', 'status').catch(() => null),
+    callCloud('money', 'aistatus').catch((err) => { aiError = err?.message || 'Unavailable'; return null; }),
+    callCloud('sheets', 'status').catch((err) => { sheetError = err?.message || 'Unavailable'; return null; }),
   ]);
 
   const googleConnected = Boolean(oauthStatus?.connected);
+  const activeSa = sheetStatus?.serviceAccount || '';
+  const mailMode = aiStatus?.mailMode || 'gmail';
+  const mailStatusRow = mailMode === 'transactional'
+    ? `<div class="settings-home-row" style="cursor:default"><span class="settings-home-text"><span class="settings-home-title">Transactional mail key</span></span>${pill(Boolean(aiStatus?.mailConfigured))}</div>`
+    : `<div class="settings-home-row" style="cursor:default"><span class="settings-home-text"><span class="settings-home-title">Email delivery (Gmail OAuth)</span><span class="settings-home-sub">No MAIL_API_KEY needed — uses your connected shop Gmail account.</span></span>${pill(googleConnected, 'Connected', 'Connect Google')}</div>`;
   const routesHtml = BACKEND_FEATURES.map((f) => {
     const onCloud = routes[f.key] === 'cloud';
     return `
@@ -98,11 +104,12 @@ async function renderCloudServices() {
       <h3>Google Sheet &amp; outbox</h3>
       <p class="section-subcopy">Share your spreadsheet as <strong>Editor</strong> with the service account below, then paste your Sheet URL. No script needs to be pasted into the Sheet.</p>
       <div class="form-group" style="margin-top:10px">
-        <label for="cs-sa-email">Service account email</label>
+        <label for="cs-sa-email">Active runtime service account email</label>
         <div style="display:flex;gap:8px">
-          <input id="cs-sa-email" readonly value="${escapeHtml(RUNTIME_SERVICE_ACCOUNT)}">
-          <button type="button" class="btn sm" id="cs-copy-sa">Copy</button>
+          <input id="cs-sa-email" readonly value="${escapeHtml(activeSa)}" placeholder="${escapeHtml(sheetError ? `Could not load (${sheetError})` : 'Unavailable — deploy sheets function')}">
+          <button type="button" class="btn sm" id="cs-copy-sa" ${activeSa ? '' : 'disabled'}>Copy</button>
         </div>
+        ${activeSa && !sheetStatus?.dedicatedSaEnabled ? '<p class="section-subcopy" style="margin:4px 0 0">Currently using the default Compute Engine account. Switch to a dedicated least-privilege account later if you want tighter permissions.</p>' : ''}
       </div>
       <div class="form-group">
         <label for="cs-sheet-url">Google Sheet URL or ID</label>
@@ -141,6 +148,7 @@ async function renderCloudServices() {
             <option value="" ${!cfg.mailProvider ? 'selected' : ''}>Gmail API (default)</option>
             ${['resend', 'brevo', 'sendgrid', 'mailgun', 'postmark'].map((p) => `<option value="${p}" ${cfg.mailProvider === p ? 'selected' : ''}>${p}</option>`).join('')}
           </select>
+          ${mailMode !== 'transactional' ? '<p class="section-subcopy" style="margin:4px 0 0">Gmail OAuth is active. Third-party providers only take effect if <code>MAIL_API_KEY</code> and <code>USE_TRANSACTIONAL_MAIL=true</code> are configured on the backend.</p>' : ''}
         </div>
         <div class="form-group"><label for="cs-mail-from">From email</label><input id="cs-mail-from" value="${escapeHtml(cfg.mailFrom || '')}"></div>
         <div class="form-group"><label for="cs-mail-name">From name</label><input id="cs-mail-name" value="${escapeHtml(cfg.mailFromName || 'Lyricalmyrical Inventory')}"></div>
@@ -159,11 +167,11 @@ async function renderCloudServices() {
       <h3>Secret Manager checklist</h3>
       <p class="section-subcopy">Keys live only in Google Cloud Secret Manager — never in this browser.</p>
       <div class="settings-home-list" style="margin-top:8px">
-        <div class="settings-home-row" style="cursor:default"><span class="settings-home-text"><span class="settings-home-title">Functions deployed</span></span>${pill(Boolean(aiStatus), 'Live', 'Not deployed')}</div>
+        <div class="settings-home-row" style="cursor:default"><span class="settings-home-text"><span class="settings-home-title">Functions deployed</span>${aiError ? `<span class="settings-home-sub">${escapeHtml(aiError)}</span>` : ''}</span>${pill(Boolean(aiStatus), 'Live', 'Check failed')}</div>
         <div class="settings-home-row" style="cursor:default"><span class="settings-home-text"><span class="settings-home-title">Gemini receipt AI key</span></span>${pill(Boolean(aiStatus?.receiptAi?.geminiApiKey))}</div>
         <div class="settings-home-row" style="cursor:default"><span class="settings-home-text"><span class="settings-home-title">OpenRouter backup key</span></span>${pill(Boolean(aiStatus?.receiptAi?.openRouterApiKey))}</div>
         <div class="settings-home-row" style="cursor:default"><span class="settings-home-text"><span class="settings-home-title">Plaid credentials</span></span>${pill(Boolean(aiStatus?.plaidConfigured))}</div>
-        <div class="settings-home-row" style="cursor:default"><span class="settings-home-text"><span class="settings-home-title">Transactional mail key</span></span>${pill(Boolean(aiStatus?.mailConfigured))}</div>
+        ${mailStatusRow}
       </div>
     </div>
   `;
@@ -183,8 +191,9 @@ async function renderCloudServices() {
   });
 
   host.querySelector('#cs-copy-sa')?.addEventListener('click', async () => {
+    if (!activeSa) return;
     try {
-      await navigator.clipboard.writeText(RUNTIME_SERVICE_ACCOUNT);
+      await navigator.clipboard.writeText(activeSa);
       toast('Copied service account email');
     } catch { toast('Copy the email manually from the box', 'warn'); }
   });

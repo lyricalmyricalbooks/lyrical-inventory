@@ -3,12 +3,16 @@
 // database, and every read/write would otherwise cross regions.
 export const REGION = 'us-central1';
 export const PROJECT_ID = 'lyricalmyrical-37c46';
+export const PROJECT_NUMBER = '448719824639';
 export const STORAGE_BUCKET = 'lyricalmyrical-37c46.firebasestorage.app';
 export const TIME_ZONE = 'America/Toronto';
 export const PUBLISHER_EMAIL = 'lyricalmyricalbooks@gmail.com';
 export const APP_URL = 'https://lyricalmyricalbooks.github.io/lyrical-inventory/';
 export const PLAID_VERSION = '2020-09-14';
 export const RUNTIME_SERVICE_ACCOUNT = `inventory-functions@${PROJECT_ID}.iam.gserviceaccount.com`;
+export const DEFAULT_COMPUTE_SERVICE_ACCOUNT = `${PROJECT_NUMBER}-compute@developer.gserviceaccount.com`;
+export const GOOGLE_AUTH_CALLBACK_URL = `https://${REGION}-${PROJECT_ID}.cloudfunctions.net/googleAuth/callback`;
+export const GMAIL_ADDON_URL = `https://${REGION}-${PROJECT_ID}.cloudfunctions.net/gmailAddon`;
 
 export const ALLOWED_ORIGINS = new Set([
   'https://lyricalmyricalbooks.github.io',
