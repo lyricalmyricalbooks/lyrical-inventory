@@ -61,6 +61,7 @@ import { commitRecoveredWebsiteOrder, orders, renderOrders } from './website-ord
 import { findExistingLabel, describeExistingLabel, websiteLabelWords } from '../lib/carriers/label-duplicate-guard.js';
 import { SHIPPO_RATE_MAX_AGE_MS, toShippoParcel, shippoQuoteProblem, shippoCarrierToken, readShippoTrack, shippoLabelExtras } from '../lib/carriers/shippo-rules.js';
 import { describePendingShippoTx, findMatchingShippoTransaction, isAmbiguousShippoError, pendingShippoBlock } from '../lib/carriers/shippo-recovery.js';
+import { carrierQuoteDisclosure } from '../lib/carriers/quote-disclosure.js';
 import { isShippoTestKey, isWebsiteFulfilled } from '../lib/website-link.js';
 import { websiteShipmentNote } from './website-link.js';
 import {
@@ -6163,6 +6164,18 @@ async function calculateChitChatsRatesHandler() {
     const state = readChitChatsState(account);
     const sameDraft = state.draft?.fingerprint === fingerprint && state.draft?.clientId === account.clientId;
     const replaced = sameDraft ? '' : state.draft?.id;
+    if (!sameDraft && typeof confirmDialog === 'function') {
+      const disc = carrierQuoteDisclosure('chitchats');
+      const proceed = await confirmDialog(disc.message, {
+        title: disc.title,
+        okLabel: 'Create draft & get rates',
+        cancelLabel: 'Cancel',
+      });
+      if (!proceed) {
+        renderChitChatsPortal('Cancelled — no temporary Chit Chats draft was created.');
+        return;
+      }
+    }
     let result;
     try { result = await getChitChatsRates({ ...account, payload, shipmentId: sameDraft ? state.draft.id : '' }); }
     catch (error) {
@@ -9501,6 +9514,20 @@ async function calculateShippoRates() {
 
     if (isInternational) {
       payload.customs_declaration = buildShippoCustomsDeclaration({ sfName, sfCountryCode, stCountryCode, spWeight, spWeightUnit });
+    }
+
+    if (typeof confirmDialog === 'function') {
+      const disc = carrierQuoteDisclosure('shippo');
+      const proceed = await confirmDialog(disc.message, {
+        title: disc.title,
+        okLabel: 'Get Shippo rates',
+        cancelLabel: 'Cancel',
+      });
+      if (!proceed) {
+        if (loading) loading.style.display = 'none';
+        if (placeholder) placeholder.style.display = 'flex';
+        return;
+      }
     }
 
     const resp = await fetch('https://api.goshippo.com/shipments/', {
