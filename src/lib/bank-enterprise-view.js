@@ -149,6 +149,8 @@ export function renderEnterpriseToolbar({
   filtersOpen = false,
   groupShops = true,
   showGroupToggle = false,
+  hidePersonal = false,
+  showHidePersonal = false,
 }) {
   const sortVal = `${sort.col || 'date'}-${sort.dir || 'desc'}`;
   const activeFilterCount = [
@@ -156,6 +158,7 @@ export function renderEnterpriseToolbar({
     filters.status && filters.status !== 'all',
     filters.minAmt !== '' && filters.minAmt != null,
     filters.maxAmt !== '' && filters.maxAmt != null,
+    showHidePersonal && hidePersonal,
   ].filter(Boolean).length;
   const hasFilters = Boolean(filters.search || activeFilterCount);
 
@@ -211,6 +214,7 @@ export function renderEnterpriseToolbar({
         <span class="bank-ent-lbl">Max $</span>
         <input type="number" inputmode="decimal" step="0.01" data-bank-filter-max value="${esc(filters.maxAmt || '')}" placeholder="Any" aria-label="Maximum amount">
       </label>
+      ${showHidePersonal ? `<label class="bank-ent-check"><input type="checkbox" data-bank-hide-personal ${hidePersonal ? 'checked' : ''}><span>Hide personal</span></label>` : ''}
       <div class="bank-ent-panel-actions">
         <button type="button" class="btn sm quiet" data-bank-export-csv>Export CSV</button>
         <button type="button" class="btn sm quiet" data-bank-audit-toggle aria-expanded="${showAudit}">Audit log <span class="bank-count">${auditCount}</span></button>
@@ -237,12 +241,12 @@ export function renderBulkBar({
       <button type="button" class="btn sm quiet" data-bank-select-clear>Clear</button>
     </div>
     <div class="bank-bulk-actions">
+      <button type="button" class="btn sm gold" data-bank-bulk="personal">Personal</button>
       <select data-bank-bulk-cat aria-label="Batch business category">
         <option value="">Category (optional)…</option>
         ${categories.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}
       </select>
-      <button type="button" class="btn sm gold" data-bank-bulk="business">File as Business</button>
-      <button type="button" class="btn sm" data-bank-bulk="personal">Personal</button>
+      <button type="button" class="btn sm" data-bank-bulk="business">File as Business</button>
       <button type="button" class="btn sm" data-bank-bulk="transfer">Transfer</button>
       <button type="button" class="btn sm quiet" data-bank-bulk="back">Move back</button>
       <button type="button" class="btn sm quiet" data-bank-export-selected>Export CSV</button>
@@ -307,7 +311,6 @@ export function renderDepositsView({
           </div>
           <button type="button" class="bank-menu-item" role="menuitem" data-bank-dep-answer="transfer_in" data-line="${esc(l.id)}">Transfer in</button>
           <button type="button" class="bank-menu-item" role="menuitem" data-bank-dep-answer="owner_contrib" data-line="${esc(l.id)}">Owner funds (non-taxable)</button>
-          <button type="button" class="bank-menu-item" role="menuitem" data-bank-dep-answer="skip" data-line="${esc(l.id)}">Ignore deposit</button>
           <button type="button" class="bank-menu-item bank-menu-sep" role="menuitem" data-bank-inspect="${esc(l.id)}">Find match / Memo…</button>
         </div>` : ''}
       </span>`;
@@ -315,13 +318,14 @@ export function renderDepositsView({
       if (row.bestMatch) {
         controls = `<div class="bank-actions bank-actions-pick">
           <button type="button" class="btn sm gold" data-bank-dep-accept="${esc(l.id)}" data-match-answer="${esc(row.bestMatch.answer || 'payout')}" data-match-id="${esc(row.bestMatch.id)}">Accept match</button>
+          <button type="button" class="btn sm" data-bank-dep-answer="skip" data-line="${esc(l.id)}">Personal</button>
           ${moreMenu}
         </div>`;
       } else {
         controls = `<div class="bank-actions">
           <span class="bank-answers bank-seg" role="group" aria-label="Classify ${esc(row.payee || 'deposit')}">
+            <button type="button" class="bank-seg-btn" data-bank-dep-answer="skip" data-line="${esc(l.id)}">Personal</button>
             <button type="button" class="bank-seg-btn" data-bank-dep-answer="payout" data-line="${esc(l.id)}">Sales payout</button>
-            <button type="button" class="bank-seg-btn" data-bank-dep-answer="other_income" data-line="${esc(l.id)}">Other income</button>
           </span>
           ${moreMenu}
         </div>`;
@@ -335,7 +339,7 @@ export function renderDepositsView({
           : row.ans === 'refund' || row.refundChargeId ? 'Expense refund'
           : row.ans === 'transfer_in' || row.transferOutId ? 'Transfer received'
           : row.ans === 'owner_contrib' ? 'Owner contribution (non-taxable)'
-          : 'Ignored');
+          : 'Personal / Ignored');
       controls = `<div class="bank-note"><span class="chip-status sm">${esc(statusLabel)}</span>${row.linked ? ` · Linked: ${esc(row.linked.label || row.linked.id || row.linked)}` : ''}</div>
         <div class="bank-actions bank-actions-quiet">
           <button type="button" class="btn sm quiet" data-bank-inspect="${esc(l.id)}">Details</button>
@@ -357,17 +361,24 @@ export function renderDepositsView({
     </li>`;
   };
 
-  const sec = (title, sub, list, mode) => (!list.length ? '' : `<section class="bank-section">
-    <div class="bank-section-head"><h4>${esc(title)} <span class="bank-count">${list.length}</span></h4><p>${esc(sub)}</p></div>
+  const sec = (title, sub, list, mode, headAction = '') => (!list.length ? '' : `<section class="bank-section">
+    <div class="bank-section-head${headAction ? ' bank-section-head-cta' : ''}">
+      <div class="bank-ready-head-copy"><h4>${esc(title)} <span class="bank-count">${list.length}</span></h4><p>${esc(sub)}</p></div>
+      ${headAction}
+    </div>
     <ul class="bank-rows">${list.map(r => rowHtml(r, mode)).join('')}</ul>
   </section>`);
 
+  const depSweepBtn = deposits.review.length
+    ? `<button type="button" class="btn sm" data-bank-dep-sweep-personal>Mark ${deposits.review.length} as Personal</button>`
+    : '';
+
   return `${summary}
     ${sec('Ready to accept or file', 'Suggested payout, consignment, or auto-rule matches.', deposits.ready, 'open')}
-    ${sec('Deposits to review', 'Match each deposit to a payout, other business income, or open ⋯ for consignment, author debt, and transfers.', deposits.review, 'open')}
+    ${sec('Deposits to review', 'Pick Personal for non-business deposits, Sales payout, or open ⋯ for other income, consignment, author debt, and owner funds.', deposits.review, 'open', depSweepBtn)}
     ${sec('Matched & filed income', 'Linked to payouts, consignment payments, or Tax Centre Other Income.', [...deposits.matched, ...deposits.filedIncome], 'done')}
     ${sec('Transfers & owner funds', 'Excluded from taxable revenue.', [...deposits.transferIn, ...deposits.ownerContrib], 'done')}
-    ${deposits.skipped.length ? `<details class="finder-failures bank-list"><summary><span class="finder-failures-sum">Ignored deposits <span class="bank-count">${deposits.skipped.length}</span></span></summary><ul class="bank-rows">${deposits.skipped.map(r => rowHtml(r, 'done')).join('')}</ul></details>` : ''}`;
+    ${deposits.skipped.length ? `<details class="finder-failures bank-list"><summary><span class="finder-failures-sum">Personal &amp; ignored deposits <span class="bank-count">${deposits.skipped.length}</span></span></summary><ul class="bank-rows">${deposits.skipped.map(r => rowHtml(r, 'done')).join('')}</ul></details>` : ''}`;
 }
 
 /**

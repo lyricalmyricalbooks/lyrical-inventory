@@ -535,4 +535,46 @@ describe('Enterprise Bank Check persistence, selects, tombstones, and re-split r
     host.querySelector('[data-bank-ready-toggle]').click();
     expect(host.querySelectorAll('.bank-ready-row').length).toBe(7);
   });
+
+  it('splits review into Possible business vs Likely personal, sweeps safely with Undo, hides personal on Register, and sweeps deposits', async () => {
+    const { deps } = enterpriseDeps();
+    const host = await mount([
+      lineOut('p1', '2026-11-10', 'METRO GROCERIES', 45.0, 'TD Visa ••1234'),
+      lineOut('p2', '2026-11-12', 'CORNER BAKERY', 12.0, 'TD Visa ••1234'),
+      lineOut('b1', '2026-11-14', 'CANADA POST SHIPPING', 28.0, 'TD Visa ••1234'),
+      lineOut('amz', '2026-11-15', 'AMAZON.CA MARKETPLACE', 35.0, 'TD Visa ••1234'),
+      lineIn('d1', '2026-11-16', 'E-TRANSFER MOM', 100.0, 'TD Chequing'),
+    ], deps);
+
+    // Section split: Canada Post -> Possible business (1); Metro, Bakery, Amazon -> Likely personal (3)
+    const heads = [...host.querySelectorAll('.bank-section-head h4')].map(el => el.textContent.replace(/\s+/g, ' ').trim());
+    expect(heads[0]).toBe('Possible business 1');
+    expect(heads[1]).toBe('Likely personal & uncategorized 3');
+
+    // Safe sweep marks Metro, Bakery, Amazon as Personal — skips Canada Post!
+    host.querySelector('[data-bank-sweep-personal]').click();
+    await settle();
+    expect(saved().answers.p1.as).toBe('personal');
+    expect(saved().answers.p2.as).toBe('personal');
+    expect(saved().answers.amz.as).toBe('personal');
+    expect(saved().answers.b1?.as || '').toBe('');
+    // No noisy rule offer after sweeping personal
+    expect(host.querySelector('[data-bank-rule]')).toBeNull();
+
+    // Register Hide personal toggle filters out the 3 swept personal charges
+    host.querySelector('[data-bank-pile="register"]').click();
+    expect(host.querySelectorAll('.bank-table tbody tr').length).toBe(5);
+    host.querySelector('[data-bank-filters-toggle]').click();
+    host.querySelector('[data-bank-hide-personal]').click();
+    expect(host.querySelectorAll('.bank-table tbody tr').length).toBe(2);
+
+    // Money in safe sweep marks d1 as non-taxable skip, with Undo
+    host.querySelector('[data-bank-pile="deposits"]').click();
+    host.querySelector('[data-bank-dep-sweep-personal]').click();
+    await settle();
+    expect(saved().depositAnswers.d1.value).toBe('skip');
+    host.querySelector('[data-bank-undo-last]').click();
+    await settle();
+    expect(saved().depositAnswers.d1.value).toBe('');
+  });
 });
