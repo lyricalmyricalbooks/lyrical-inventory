@@ -1,4 +1,4 @@
-// Phase Two · Step 7: External proposal access via standard MCP (2025-06-18).
+// Phase Two · Step 7: External proposal access via standard MCP (2025-11-25).
 //
 // Pure, dependency-injected MCP JSON-RPC 2.0 bridge usable in two modes:
 //   - `snapshot`: offline validation against a redacted backup snapshot.
@@ -20,9 +20,10 @@ import { buildAttentionSignals } from '../lib/attention-signals.js';
 import { INTEL_TOOL_SCHEMAS, runIntelTool } from '../lib/publisher-intel-tools.js';
 import { WRITE_TARGETS, fieldsForTarget } from '../lib/intel-write-registry.js';
 
-export const MCP_PROTOCOL_VERSION = '2025-06-18';
+export const MCP_PROTOCOL_VERSION = '2025-11-25';
 export const SUPPORTED_PROTOCOL_VERSIONS = Object.freeze([
   MCP_PROTOCOL_VERSION,
+  '2025-06-18',
   '2025-03-26',
   '2024-11-05',
 ]);
@@ -33,7 +34,20 @@ export const JSON_RPC_ERRORS = Object.freeze({
   METHOD_NOT_FOUND: -32601,
   INVALID_PARAMS: -32602,
   UNAUTHORIZED: -32001,
+  TASK_NOT_FOUND: -32002,
   FORBIDDEN: -32003,
+});
+
+const JOURNAL_STATUS_TO_MCP_TASK = Object.freeze({
+  investigating: 'working',
+  open: 'input_required',
+  unknown: 'input_required',
+  waiting: 'input_required',
+  verified: 'completed',
+  done: 'completed',
+  failed: 'failed',
+  blocked: 'failed',
+  cancelled: 'cancelled',
 });
 
 const DEFAULT_APP_HQ_URL = '/agent-hq';
@@ -339,6 +353,23 @@ export function buildAgentHqLink(appHqUrl, proposalId) {
   return `${base}${sep}proposal=${encodeURIComponent(String(proposalId))}`;
 }
 
+/** Maps an Agent HQ journal status string to an MCP 2025-11-25 task status. */
+export function mapJournalStatusToMcpTask(status) {
+  const key = String(status ?? '').trim().toLowerCase();
+  return Object.prototype.hasOwnProperty.call(JOURNAL_STATUS_TO_MCP_TASK, key)
+    ? JOURNAL_STATUS_TO_MCP_TASK[key]
+    : 'input_required';
+}
+
+/** Builds a URL-mode MCP 2025-11-25 approval elicitation pointing at Agent HQ. */
+export function buildApprovalElicitation(agentHqUrl, summary) {
+  return {
+    mode: 'url',
+    url: String(agentHqUrl || DEFAULT_APP_HQ_URL),
+    message: scrubString(summary || 'Review and approve this proposal in Agent HQ.'),
+  };
+}
+
 function jsonRpcResult(id, result) {
   return {
     jsonrpc: '2.0',
@@ -613,7 +644,7 @@ function toolResultPayload(payload, isError = false) {
 }
 
 /**
- * Creates a pure, dependency-injected MCP 2025-06-18 bridge backed either by a
+ * Creates a pure, dependency-injected MCP 2025-11-25 bridge backed either by a
  * redacted backup snapshot (`mode: 'snapshot'`) or a live scoped credential
  * validator (`mode: 'live'`).
  */
@@ -622,6 +653,7 @@ export function createMcpBridge({
   snapshot = null,
   credentialValidator = null,
   stageProposal = null,
+  getTask = null,
   appHqUrl = DEFAULT_APP_HQ_URL,
   registry = null,
   clock = () => new Date().toISOString(),
@@ -646,7 +678,16 @@ export function createMcpBridge({
   const stagedById = new Map();
   const stagedByKey = new Map();
   const inFlightByKey = new Map();
+  let negotiatedProtocolVersion = MCP_PROTOCOL_VERSION;
   let seq = 0;
+
+  function withApprovalElicitation(proposal) {
+    if (negotiatedProtocolVersion !== '2025-11-25') return proposal;
+    return {
+      ...proposal,
+      elicitation: buildApprovalElicitation(proposal.agentHqUrl, proposal.summary),
+    };
+  }
 
   const nextProposalId = () => {
     if (typeof idFactory === 'function') return String(idFactory());
@@ -830,7 +871,7 @@ export function createMcpBridge({
         toolResultPayload({
           staged: true,
           deduplicated: proposal.deduplicated,
-          proposal,
+          proposal: withApprovalElicitation(proposal),
         }),
       );
     }
@@ -859,7 +900,7 @@ export function createMcpBridge({
         toolResultPayload({
           staged: true,
           deduplicated: proposal.deduplicated,
-          proposal,
+          proposal: withApprovalElicitation(proposal),
         }),
       );
     }
@@ -942,6 +983,7 @@ export function createMcpBridge({
     if (method === 'initialize') {
       const requested = typeof params.protocolVersion === 'string' ? params.protocolVersion : MCP_PROTOCOL_VERSION;
       const negotiated = SUPPORTED_PROTOCOL_VERSIONS.includes(requested) ? requested : MCP_PROTOCOL_VERSION;
+      negotiatedProtocolVersion = negotiated;
       return jsonRpcResult(id, {
         protocolVersion: negotiated,
         capabilities: {
@@ -1024,6 +1066,36 @@ export function createMcpBridge({
             },
           },
         ],
+      });
+    }
+
+    if (method === 'tasks/get') {
+      if (!scopeAllows(access.scopes, 'read')) {
+        return jsonRpcError(id, JSON_RPC_ERRORS.FORBIDDEN, 'Forbidden: credential scope does not permit "tasks/get".');
+      }
+      const taskId = typeof params.taskId === 'string' ? params.taskId.trim() : '';
+      if (!taskId) {
+        return jsonRpcError(id, JSON_RPC_ERRORS.INVALID_PARAMS, 'Invalid params: "taskId" must be a non-empty string.');
+      }
+      if (typeof getTask !== 'function') {
+        return jsonRpcError(id, JSON_RPC_ERRORS.TASK_NOT_FOUND, `Task not found: "${taskId}".`);
+      }
+      let task = null;
+      try {
+        task = await getTask(taskId);
+      } catch {
+        return jsonRpcError(id, -32603, 'Internal error: task lookup failed.');
+      }
+      if (!task || typeof task !== 'object' || Array.isArray(task)) {
+        return jsonRpcError(id, JSON_RPC_ERRORS.TASK_NOT_FOUND, `Task not found: "${taskId}".`);
+      }
+      const resolvedId =
+        task.id === undefined || task.id === null || String(task.id) === '' ? taskId : String(task.id);
+      return jsonRpcResult(id, {
+        id: resolvedId,
+        status: mapJournalStatusToMcpTask(task.status),
+        updated: task.updated ?? task.updatedAt ?? null,
+        summary: scrubString(task.summary ?? task.title ?? ''),
       });
     }
 
