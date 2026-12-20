@@ -3967,9 +3967,11 @@ async function searchGmailEmails() {
     // almost always an outdated or unauthorized Apps Script deployment rather
     // than a bad query. Point the user at the real fix instead of a vague hint.
     const isNetwork = /failed to fetch|networkerror|load failed|cors/i.test(msg);
-    const hint = isNetwork
-      ? 'The Apps Script didn\'t return a readable response. Re-deploy the latest <code>Code.gs</code> as a Web App (Execute as: <b>Me</b> · Who has access: <b>Anyone</b>) and authorize Gmail access when prompted, then try again.'
-      : 'Check that the Apps Script Web App URL is correct and the latest code is deployed.';
+    const hint = isCloudRoute('gmail')
+      ? 'Check that your Google account is connected under <b>Settings › Cloud services</b> and try again.'
+      : isNetwork
+        ? 'The legacy script didn\'t return a readable response. Re-deploy the latest code from <b>Settings › Google Sheet</b> as a Web App (Execute as: <b>Me</b> · Who has access: <b>Anyone</b>) and authorize Gmail access when prompted, then try again.'
+        : 'Check that the legacy Web App URL is correct and the latest code is deployed.';
     if (listWrap) {
       listWrap.innerHTML = `
         <div class="empty-state" style="padding:20px;color:var(--red);">
@@ -3977,7 +3979,7 @@ async function searchGmailEmails() {
           <span style="font-size:var(--text-xs);color:var(--text3);margin-top:6px;display:block;">${hint}</span>
         </div>`;
     }
-    showToast(isNetwork ? 'Gmail search failed: Re-deploy Apps Script' : 'Gmail search failed', 'err');
+    showToast(isCloudRoute('gmail') ? 'Gmail search failed — check Cloud services' : (isNetwork ? 'Gmail search failed: re-deploy legacy script' : 'Gmail search failed'), 'err');
   }
 
   if (btn) {
@@ -4002,9 +4004,14 @@ function renderGmailEmailsList() {
         ? `Searched the Gmail account <b>${acct}</b> — no emails matched.`
         : 'No matching emails found.');
     const hint = allSkipped
-      ? `The deployed Apps Script hit an error on every email — copy the latest code from the <b>Connect your Google Sheet</b> tab and deploy a new version.${meta.skipError ? `<br>Error: <code>${escapeHtml(meta.skipError)}</code>` : ''}`
-      : `If your receipts are in a different Google account, re-deploy the Apps Script from that account.
-          Otherwise widen the window (try the <b>Past 30 Days</b> chip) or simplify the query.`;
+      ? (isCloudRoute('gmail')
+        ? `Cloud Gmail hit an error on every email — check <b>Settings › Cloud services</b> and reconnect Google if needed.${meta.skipError ? `<br>Error: <code>${escapeHtml(meta.skipError)}</code>` : ''}`
+        : `The legacy script hit an error on every email — copy the latest code from <b>Settings › Google Sheet › Legacy Apps Script setup &amp; code</b> and deploy a new version.${meta.skipError ? `<br>Error: <code>${escapeHtml(meta.skipError)}</code>` : ''}`)
+      : (isCloudRoute('gmail')
+        ? `If your receipts are in a different Google account, reconnect it in <b>Settings › Cloud services</b>.
+          Otherwise widen the window (try the <b>Past 30 Days</b> chip) or simplify the query.`
+        : `If your receipts are in a different Google account, re-deploy the legacy script from that account.
+          Otherwise widen the window (try the <b>Past 30 Days</b> chip) or simplify the query.`);
     const q = meta.query ? escapeHtml(meta.query) : '';
     listWrap.innerHTML = `
       <div class="empty-state" style="padding:26px 20px;font-size:var(--text-sm);color:var(--text3);text-align:center;line-height:1.6;">

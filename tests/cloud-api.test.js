@@ -129,5 +129,35 @@ describe('cloud-api.js', () => {
     expect(html).toContain('Connected as shop@example.com');
     expect(html).toContain('Firebase Cloud');
     expect(html).not.toContain('Test Profile active');
+    expect(document.getElementById('cs-advanced-legacy').open).toBe(false);
+    expect(document.querySelector('[data-cs-mail-extra]').hidden).toBe(true);
+    expect(document.querySelector('[data-cs-mailgun-extra]').hidden).toBe(true);
+    expect(html).toContain('tc-service-status is-ready');
+    expect(html).not.toContain('tc-status-ok');
+  });
+
+  it('reveals third-party email and Mailgun fields only when selected', async () => {
+    document.body.innerHTML = '<div id="cs-body"></div>';
+    window._fbReadBackendRoutes = async () => ({ mail: 'cloud' });
+    window._fbReadCloudConfig = async () => ({ mailProvider: 'resend' });
+    window._fbReadOpsState = async () => ({ connected: true, email: 'shop@example.com' });
+    window._fbCallCloud = async (fn, req) => (fn === 'money' && req.op === 'aistatus'
+      ? { mailMode: 'transactional', mailConfigured: true, receiptAi: {} }
+      : { serviceAccount: '', pending: 0, failed: 0 });
+
+    await renderCloudServices();
+
+    expect(document.querySelector('[data-cs-mail-extra]').hidden).toBe(false);
+    expect(document.querySelector('[data-cs-mailgun-extra]').hidden).toBe(true);
+
+    const sel = document.getElementById('cs-mail-provider');
+    sel.value = 'mailgun';
+    sel.dispatchEvent(new Event('change'));
+    expect(document.querySelector('[data-cs-mailgun-extra]').hidden).toBe(false);
+
+    sel.value = '';
+    sel.dispatchEvent(new Event('change'));
+    expect(document.querySelector('[data-cs-mail-extra]').hidden).toBe(true);
+    expect(document.querySelector('[data-cs-mailgun-extra]').hidden).toBe(true);
   });
 });

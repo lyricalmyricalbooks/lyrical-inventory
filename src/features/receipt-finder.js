@@ -473,7 +473,12 @@ function gateSteps() {
       body: 'Use the “Connect Gmail” button above to give the app read-only access, so it can look through your mail for receipts.' });
   }
   if (!activeEndpoint()) {
-    steps.push({ title: 'Connect your Google Sheet', body: 'The finder reads receipts through the same Google script that syncs your sheet. Set that up once in the “Connect your Google Sheet” tab and this step disappears.' });
+    steps.push({
+      title: isCloudRoute('gmail') ? 'Connect Google in Cloud services' : 'Connect your Google Sheet',
+      body: isCloudRoute('gmail')
+        ? 'The finder reads receipts through your connected Google account in Firebase Cloud. Connect Google once in Settings › Cloud services and this step disappears.'
+        : 'The finder reads receipts through the same Google script that syncs your sheet. Set that up once in Settings › Google Sheet and this step disappears.',
+    });
   } else if (serviceProblem && serviceProblem.level !== 'warn') {
     // A saved address that the app cannot read blocks every scan. Telling the
     // publisher to "clear this address" while the field itself sits inside a
@@ -1405,7 +1410,7 @@ async function setSenderRule(domain, kind) {
 
 async function setDailySweep(enabled) {
   const endpoint = activeEndpoint();
-  if (!isCloudRoute('gmail') && !endpoint) throw new Error('Connect your Google Sheet script first');
+  if (!isCloudRoute('gmail') && !endpoint) throw new Error('Connect Google in Settings › Cloud services (or your legacy Google Sheet script) first');
   const idToken = await deps.user()?.getIdToken?.();
   dailySweep = await receiptDailySchedule({ endpoint, idToken, op: 'set', enabled, hour: dailySweep?.hour ?? 5, every: 'hour' });
   render();
@@ -2082,10 +2087,10 @@ async function testReader() {
   if (busy) return;
   const useAppAi = !!deps.hasAppAi?.();
   const endpoint = activeEndpoint();
-  if (!useAppAi && !endpoint) throw new Error('Save an AI key in Settings › AI and receipts, or connect your Google Sheet script, then test again.');
+  if (!useAppAi && !endpoint) throw new Error('Save an AI key in Settings › AI and receipts, or enable Cloud receipt AI in Settings › Cloud services, then test again.');
   busy = true; render();
   const started = Date.now();
-  const who = useAppAi ? 'the app’s own AI key' : 'your Google Sheet script';
+  const who = useAppAi ? 'the app’s own AI key' : (isCloudRoute('receiptAi') ? 'Firebase Cloud AI' : 'your legacy Google Sheet script');
   announce(`Testing the reader with a sample receipt, using ${who}…`);
   try {
     const idToken = useAppAi ? undefined : await deps.user().getIdToken();

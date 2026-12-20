@@ -18,6 +18,7 @@ import {
 } from '../main.js';
 import { activeBook } from '../core/store.js';
 import { escapeHtml } from '../lib/html.js';
+import { isCloudRoute } from '../lib/cloud-api.js';
 
 let activeSimTab = 'Overview';
 
@@ -279,35 +280,110 @@ function httpsHref(raw) {
 function updateSheetsTabUI() {
   const isTest = isTestBookId(activeBook);
   const simCard = $('sheets-simulated-card');
-  const setupCard = $('sheets-setup-card');
+  const cloudCard = $('sheets-cloud-connected-card');
   const connectedCard = $('sheets-connected-card');
+  const syncCard = $('sheets-sync-card');
+  const advDetails = $('sheets-adv-details');
+  const legacyDetails = $('sheets-legacy-details');
+  const setupCard = $('sheets-setup-card');
+
+  const cloudRouteOn = isCloudRoute('sheets');
+  const cloudStatus = typeof window._getCloudStatus === 'function' ? window._getCloudStatus() : {};
+  const cloudSheetRaw = cloudStatus.spreadsheetUrl
+    || (cloudStatus.spreadsheetId ? `https://docs.google.com/spreadsheets/d/${cloudStatus.spreadsheetId}` : '');
+  const cloudSheetLink = httpsHref(cloudSheetRaw);
+  const cloudLinked = Boolean(cloudStatus.spreadsheetId || cloudStatus.spreadsheetUrl);
 
   if (isTest) {
     if (simCard) simCard.style.display = 'block';
-    if (setupCard) setupCard.style.display = 'none';
+    if (cloudCard) cloudCard.style.display = 'none';
     if (connectedCard) connectedCard.style.display = 'none';
+    if (syncCard) syncCard.style.display = 'none';
+    if (advDetails) advDetails.style.display = 'none';
+    if (legacyDetails) legacyDetails.style.display = 'none';
     renderMockSpreadsheet();
-  } else {
-    if (simCard) simCard.style.display = 'none';
-    if (sheetsUrl) {
-      if (setupCard) setupCard.style.display = 'none';
-      if (connectedCard) connectedCard.style.display = 'block';
-      const urlDisplay = $('sheets-url-display');
-      if (urlDisplay) urlDisplay.textContent = sheetsUrl;
-      const openBtn = $('open-sheet-link');
+    return;
+  }
+
+  if (simCard) simCard.style.display = 'none';
+
+  if (cloudRouteOn) {
+    if (connectedCard) connectedCard.style.display = 'none';
+    if (cloudCard) {
+      cloudCard.style.display = 'block';
+      cloudCard.classList.toggle('is-connected', cloudLinked);
+      cloudCard.classList.toggle('is-needs-setup', !cloudLinked);
+      const title = $('sheets-cloud-title');
+      const sub = $('sheets-cloud-sub');
+      const pillEl = $('sheets-cloud-pill');
+      const openBtn = $('cloud-open-sheet-link');
+      const testBtn = $('cloud-test-sheets-btn');
+      if (title) {
+        title.textContent = cloudLinked
+          ? 'Google Sheet connected via Firebase Cloud'
+          : 'Link your Google Sheet in Cloud services';
+      }
+      if (sub) {
+        sub.textContent = cloudLinked
+          ? `Synced automatically through your Cloud outbox — no script needed.${cloudStatus.spreadsheetId ? ` Sheet ID: ${cloudStatus.spreadsheetId}` : ''}`
+          : 'Cloud Sheet sync is turned on, but no spreadsheet URL is saved yet. Open Cloud services to share your Sheet and save its link.';
+      }
+      if (pillEl) {
+        pillEl.className = `tc-service-status ${cloudLinked ? 'is-ready' : 'is-attention'}`;
+        pillEl.textContent = cloudLinked ? 'Connected' : 'Not linked';
+      }
       if (openBtn) {
-        const sheetLink = httpsHref(sheetsSpreadsheetUrl);
-        if (sheetLink) {
-          openBtn.href = sheetLink;
+        if (cloudSheetLink) {
+          openBtn.href = cloudSheetLink;
           openBtn.style.display = 'inline-flex';
         } else {
           openBtn.style.display = 'none';
         }
       }
-    } else {
-      if (setupCard) setupCard.style.display = 'block';
-      if (connectedCard) connectedCard.style.display = 'none';
+      if (testBtn) testBtn.disabled = !cloudLinked;
     }
+    if (syncCard) syncCard.style.display = cloudLinked ? 'block' : 'none';
+    if (advDetails) advDetails.style.display = cloudLinked ? 'block' : 'none';
+    if (legacyDetails) {
+      legacyDetails.style.display = 'block';
+      legacyDetails.open = false;
+    }
+    if (setupCard) setupCard.style.display = 'block';
+    return;
+  }
+
+  // Legacy Apps Script mode
+  if (cloudCard) cloudCard.style.display = 'none';
+  if (sheetsUrl) {
+    if (connectedCard) connectedCard.style.display = 'block';
+    if (syncCard) syncCard.style.display = 'block';
+    if (advDetails) advDetails.style.display = 'block';
+    if (legacyDetails) {
+      legacyDetails.style.display = 'block';
+      legacyDetails.open = false;
+    }
+    if (setupCard) setupCard.style.display = 'block';
+    const urlDisplay = $('sheets-url-display');
+    if (urlDisplay) urlDisplay.textContent = sheetsUrl;
+    const openBtn = $('open-sheet-link');
+    if (openBtn) {
+      const sheetLink = httpsHref(sheetsSpreadsheetUrl);
+      if (sheetLink) {
+        openBtn.href = sheetLink;
+        openBtn.style.display = 'inline-flex';
+      } else {
+        openBtn.style.display = 'none';
+      }
+    }
+  } else {
+    if (connectedCard) connectedCard.style.display = 'none';
+    if (syncCard) syncCard.style.display = 'none';
+    if (advDetails) advDetails.style.display = 'none';
+    if (legacyDetails) {
+      legacyDetails.style.display = 'block';
+      legacyDetails.open = true;
+    }
+    if (setupCard) setupCard.style.display = 'block';
   }
 }
 

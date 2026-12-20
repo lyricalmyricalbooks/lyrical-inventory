@@ -2002,7 +2002,7 @@ function ocAutomationHtml_(sched, lastScannedVal) {
               <option value="120" ${scanDays === '120' ? 'selected' : ''}>Last 120 days</option>
             </select>
           </label>
-          <label class="oc-field" title="Runs the Gmail reply check on Google's servers on a timer — findings wait in “Replies to confirm”, and the digest emails you a summary. Works even when this app is closed. Requires the latest Apps Script deployed.">
+          <label class="oc-field" title="Runs the Gmail reply check on Google's servers on a timer — findings wait in “Replies to confirm”, and the digest emails you a summary. Works even when this app is closed.">
             <span>Check automatically (even with the app closed)</span>
             <select id="oc-sched-interval" onchange="ocSetServerSchedule()" ${hasBackend('gmail', sheetsUrl) ? '' : 'disabled'}>
               <option value="0" ${!sched.enabled ? 'selected' : ''}>Off</option>
@@ -2168,7 +2168,9 @@ async function ocSetServerSchedule() {
   } catch (e) {
     console.error('Failed to update the scheduled scan:', e);
     if (statusEl) statusEl.textContent = '';
-    showToast(`⚠ Could not update the schedule: ${e.message}. Make sure the latest Apps Script (v17) is deployed.`, 'err');
+    showToast(isCloudRoute('gmail')
+      ? `⚠ Could not update the schedule: ${e.message}. Check Settings › Cloud services.`
+      : `⚠ Could not update the schedule: ${e.message}. Update your legacy Google Sheet script and try again.`, 'err');
     renderOpenCall(); // snap the control back to the real cached state
   }
 }

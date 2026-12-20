@@ -1160,7 +1160,7 @@ import {
 import { STRIPE_CHARGE_PI_KEY, isWebsiteFulfilled, promisedPreorders, rememberChargeIntents } from './lib/website-link.js';
 import { startAppSearch } from './features/app-search.js';
 import { cloudCostsRow, preloadCloudCosts, renderCloudCosts, startCloudCosts } from './features/cloud-costs.js';
-import { callCloud, hasBackend, isCloudRoute, loadBackendRoutes } from './lib/cloud-api.js';
+import { BACKEND_FEATURES, callCloud, hasBackend, isCloudRoute, loadBackendRoutes } from './lib/cloud-api.js';
 import { appSwitchBooksReady, openWebsiteDetailDiffs, openWebsiteShopBooks, refreshAppSwitch, startAppSwitch } from './features/app-switch.js';
 import { WEBSITE_TAB_NAME, openOnWebsiteHtml, websiteOrderUrl } from './lib/app-switch.js';
 import { reviewTaskStillOpen } from './lib/review-queue.js';
@@ -6258,7 +6258,7 @@ export function switchTab(name) {
     if (name === 'customers') renderCustomers();
     if (name === 'receipts') renderReceiptsPage();
     if (name === 'taxcenter') { renderTaxCenter(); refreshTaxCentreRates(); }
-    if (name === 'sheets') { loadGasCode(); renderSheetsLog(); renderProfitSettings(); switchSettingsSubTab(activeSettingsSubTab); updateSheetsTabUI(); }
+    if (name === 'sheets') { loadGasCode(); renderSheetsLog(); renderProfitSettings(); updateSheetsBadge(); switchSettingsSubTab(activeSettingsSubTab); updateSheetsTabUI(); if (!_cloudStatusCache.loaded) void refreshCloudStatus(); }
     if (name === 'qrcodes') renderAllQRCodes();
     if (name === 'myqr') renderAuthorQRPage();
     if (name === 'pos') { renderPOS(); renderPOSFxStatus(); switchPOSSubTab(activePOSSubTab); }
@@ -10851,7 +10851,7 @@ startAppSwitch();
 // One search box (top-bar 🔍, Ctrl/⌘ K, "/"): this app's books and the website's.
 startAppSearch({ moneySources: () => ({ businessExpenses: TAX_CENTER.businessExpenses || [] }) });
 startCloudCosts();
-document.addEventListener('firebase-ready', () => { void loadBackendRoutes(); }, { once: true });
+document.addEventListener('firebase-ready', () => { void refreshCloudStatus(); }, { once: true });
 // The return lands in the tab Stripe opened; refresh any other open tab too.
 window.addEventListener('storage', e => { if (e.key === PAID_TAP_KEY) { try { renderArtistTransfers(); } catch (_) { /* still loading */ } } });
 
@@ -13440,12 +13440,12 @@ async function restoreBookDataFromSheets() {
     if (data.service && !data.rows) {
       if (syncBtn) { syncBtn.disabled = false; syncBtn.innerHTML = originalBtnHtml; }
       await confirmDialog(
-        'Outdated Google Apps Script detected. To restore data from Google Sheets, you must redeploy your Apps Script.\n\n' +
-        '1. Go to the Sheets tab.\n' +
-        '2. Copy the latest code.\n' +
+        'To restore data directly from Google Sheets in legacy script mode, update your deployed script first.\n\n' +
+        '1. Open Settings › Google Sheet.\n' +
+        '2. Expand Legacy Apps Script setup & code and copy the latest script.\n' +
         '3. Create a NEW deployment in Google Sheets.\n' +
-        '4. Paste the new Web App URL under the Sheets tab and try again.',
-        { title: 'Update Apps Script Required', okLabel: 'OK' }
+        '4. Paste the new Web App URL there and try again.',
+        { title: 'Legacy script update required', okLabel: 'OK' }
       );
       return;
     }
@@ -13815,17 +13815,106 @@ async function withButtonLoading(ev, busyLabel, fn) {
 window.withButtonLoading = withButtonLoading;
 export function addLog(lid, msg, type = '') { const el = $(lid); el.style.display = 'block'; const s = document.createElement('span'); s.className = 'log-line ' + type; s.textContent = new Date().toLocaleTimeString() + ' · ' + msg; el.appendChild(s); el.scrollTop = el.scrollHeight; }
 
-// ── GOOGLE SHEETS
+// ── GOOGLE SHEETS & CLOUD STATUS
+let _cloudStatusCache = {
+  loaded: false,
+  spreadsheetId: '',
+  spreadsheetUrl: '',
+  googleConnected: false,
+  googleEmail: '',
+  lastError: '',
+};
+
+function getCloudStatus() {
+  return { ..._cloudStatusCache };
+}
+
+function cloudSheetLinkUrl() {
+  const raw = _cloudStatusCache.spreadsheetUrl
+    || (_cloudStatusCache.spreadsheetId ? `https://docs.google.com/spreadsheets/d/${_cloudStatusCache.spreadsheetId}` : '');
+  return safeHttpUrl(raw);
+}
+
+async function refreshCloudStatus() {
+  await loadBackendRoutes().catch(() => ({}));
+  if (!TEST_PROFILE_ACTIVE) {
+    const [cfg, oauth] = await Promise.all([
+      window._fbReadCloudConfig?.().catch(() => ({})) || {},
+      window._fbReadOpsState?.('googleOAuthStatus').catch(() => null),
+    ]);
+    _cloudStatusCache = {
+      loaded: true,
+      spreadsheetId: String(cfg?.spreadsheetId || '').trim(),
+      spreadsheetUrl: String(cfg?.spreadsheetUrl || '').trim(),
+      googleConnected: Boolean(oauth?.connected),
+      googleEmail: String(oauth?.email || '').trim(),
+      lastError: String(oauth?.lastError || '').trim(),
+    };
+  } else {
+    _cloudStatusCache = {
+      loaded: true,
+      spreadsheetId: '',
+      spreadsheetUrl: '',
+      googleConnected: false,
+      googleEmail: '',
+      lastError: '',
+    };
+  }
+  updateSheetsBadge();
+  updateSheetsTabUI();
+  if (activeSettingsSubTab === 'home' && $('tab-sheets')?.classList.contains('active')) {
+    renderSettingsHome();
+  }
+  return getCloudStatus();
+}
+
+window._getCloudStatus = getCloudStatus;
+window._refreshCloudStatus = refreshCloudStatus;
+
 function updateSheetsBadge() {
-  [$('sheets-badge'), $('sheets-badge2')].forEach(b => {
-    if (!b) return;
-    b.textContent = sheetsUrl ? '📊 Sheets: live' : '📊 Sheets: not set up';
-    b.className = sheetsUrl ? 'sheets-badge' : 'sheets-badge off';
-  });
+  const cloudSheetRoute = isCloudRoute('sheets');
+  const cloudLinked = Boolean(_cloudStatusCache.spreadsheetId || _cloudStatusCache.spreadsheetUrl);
+  const anyCloudRoute = BACKEND_FEATURES.some((f) => isCloudRoute(f.key));
+
+  const headerBadge = $('sheets-badge');
+  if (headerBadge) {
+    if (cloudSheetRoute && cloudLinked) {
+      headerBadge.hidden = false;
+      headerBadge.textContent = '📊 Cloud Sheet: live';
+      headerBadge.className = 'sheets-badge';
+    } else if (sheetsUrl) {
+      headerBadge.hidden = false;
+      headerBadge.textContent = '📊 Sheets: live';
+      headerBadge.className = 'sheets-badge';
+    } else if (cloudSheetRoute || anyCloudRoute) {
+      // Cloud mode is active; avoid flashing a false "Sheets: not set up" banner in the header.
+      headerBadge.hidden = true;
+    } else {
+      headerBadge.hidden = false;
+      headerBadge.textContent = '📊 Sheets: not set up';
+      headerBadge.className = 'sheets-badge off';
+    }
+  }
+
+  const settingsBadge = $('sheets-badge2');
+  if (settingsBadge) {
+    if (cloudSheetRoute) {
+      settingsBadge.textContent = cloudLinked ? 'Cloud Sheet: live' : 'Cloud Sheet: not linked';
+      settingsBadge.className = cloudLinked ? 'sheets-badge' : 'sheets-badge off';
+    } else if (sheetsUrl) {
+      settingsBadge.textContent = 'Sheets: live';
+      settingsBadge.className = 'sheets-badge';
+    } else {
+      settingsBadge.textContent = 'Not connected';
+      settingsBadge.className = 'sheets-badge off';
+    }
+  }
+
   // Only a real web address becomes a link; anything else hides the button.
-  const sheetUrl = safeHttpUrl(sheetsSpreadsheetUrl);
+  const sheetUrl = (cloudSheetRoute ? cloudSheetLinkUrl() : '') || safeHttpUrl(sheetsSpreadsheetUrl);
   const openLink = $('sheets-open-link'); if (openLink) { if (sheetUrl) { openLink.href = sheetUrl; openLink.style.display = ''; } else openLink.style.display = 'none'; }
   const cardLink = $('open-sheet-link'); if (cardLink) { if (sheetUrl) { cardLink.href = sheetUrl; cardLink.style.display = ''; } else cardLink.style.display = 'none'; }
+  const cloudCardLink = $('cloud-open-sheet-link'); if (cloudCardLink) { if (sheetUrl) { cloudCardLink.href = sheetUrl; cloudCardLink.style.display = 'inline-flex'; } else cloudCardLink.style.display = 'none'; }
   // Sidebar footer "Open Google Sheet" (publisher app-shell) — mirror sheets-open-link.
   const sideLink = $('side-sheets-open'); if (sideLink) { if (sheetUrl) { sideLink.href = sheetUrl; sideLink.style.display = ''; } else sideLink.style.display = 'none'; }
 }
@@ -15364,31 +15453,64 @@ function settingsPillState(keys) {
   return { ready, total: pills.length, attention };
 }
 
-function settingsHomeRows() {
+function cloudServicesRowStatus() {
+  if (TEST_PROFILE_ACTIVE) return { status: 'Test mode', tone: 'plain' };
+  const cloudCount = BACKEND_FEATURES.filter((f) => isCloudRoute(f.key)).length;
+  const { loaded, googleConnected, spreadsheetId, spreadsheetUrl, lastError } = _cloudStatusCache;
+  if (lastError) return { status: 'Needs attention', tone: 'need' };
+  if (!loaded) return { status: 'Open', tone: 'plain' };
+  if (!googleConnected && !spreadsheetId && !spreadsheetUrl && cloudCount === 0) {
+    return { status: 'Not set up', tone: 'plain' };
+  }
+  if (!googleConnected) return { status: 'Needs Google', tone: 'need' };
+  if (isCloudRoute('sheets') && !spreadsheetId && !spreadsheetUrl) return { status: 'Needs Sheet', tone: 'need' };
+  return { status: cloudCount > 0 ? 'Connected' : 'Ready', tone: 'ok' };
+}
+
+function settingsHomeGroups() {
   const ship = settingsPillState(['shippo', 'canadapost', 'chitchats', 'zonos']);
   const ai = settingsPillState(['gemini']);
-  const sheetBadge = document.getElementById('sheets-badge2');
-  const sheetOn = !!sheetBadge && !sheetBadge.classList.contains('off');
+  const cloudSheetRoute = isCloudRoute('sheets');
+  const cloudLinked = Boolean(_cloudStatusCache.spreadsheetId || _cloudStatusCache.spreadsheetUrl);
+  const sheetOn = cloudSheetRoute ? cloudLinked : Boolean(sheetsUrl);
+  const sheetStatus = cloudSheetRoute
+    ? (cloudLinked ? 'Connected (Cloud)' : 'Not linked')
+    : (sheetOn ? 'Connected' : 'Not connected');
   const bookCount = BOOK_LIST.length;
   return [
-    { title: 'Books and profit', sub: 'Book list, print runs and author profit shares',
-      status: bookCount === 1 ? '1 book' : `${bookCount} books`, tone: 'plain', part: 'catalog' },
-    { title: 'Shipping', sub: 'Shippo, Canada Post, Chit Chats and Zonos keys',
-      status: ship.total ? `${ship.ready} of ${ship.total} set` : 'Open',
-      tone: ship.attention ? 'need' : ship.ready ? 'ok' : 'plain', part: 'shipping' },
-    { title: 'AI and receipts', sub: 'Gemini key, backup key and model',
-      status: ai.ready ? 'Set' : 'Needs a key', tone: ai.ready ? 'ok' : 'need', part: 'ai' },
-    { title: 'Google Sheet', sub: 'A copy of every sale and expense',
-      status: sheetOn ? 'Connected' : 'Not connected', tone: sheetOn ? 'ok' : 'plain', part: 'sync' },
-    { title: 'Letterhead', sub: 'Letters on your own stationery', status: 'Open', tone: 'plain', part: 'letterhead' },
-    document.body.classList.contains('bc-off')
-      ? { title: 'Big Cartel', sub: 'Switched off. Open it to connect a store again', status: 'Off', tone: 'plain', screen: 'bigcartel' }
-      : { title: 'Big Cartel', sub: 'Shop orders and stock, on the Big Cartel screen', status: 'Open', tone: 'plain', screen: 'bigcartel' },
-    { title: 'Stripe', sub: 'Payments, card reader & Stripe fees, on the Stripe screen', status: 'Open', tone: 'plain', screen: 'reconcile' },
-    { title: 'Notifications', sub: 'What the app tells you about, on this device', status: 'Open', tone: 'plain', screen: 'notifications' },
-    { title: 'Backups', sub: 'Download or restore everything', status: 'Open', tone: 'plain', screen: 'backups' },
-    { title: 'Cloud costs', sub: 'What Google charges for each of your apps', ...cloudCostsRow(), part: 'cloudcosts' },
-    { title: 'Cloud services', sub: 'Firebase Cloud Functions, Google OAuth, and outbox sync', status: 'Open', tone: 'plain', part: 'cloudservices' },
+    {
+      label: 'Store & books',
+      rows: [
+        { title: 'Books and profit', sub: 'Book list, print runs and author profit shares',
+          status: bookCount === 1 ? '1 book' : `${bookCount} books`, tone: 'plain', part: 'catalog' },
+        document.body.classList.contains('bc-off')
+          ? { title: 'Big Cartel', sub: 'Switched off. Open it to connect a store again', status: 'Off', tone: 'plain', screen: 'bigcartel' }
+          : { title: 'Big Cartel', sub: 'Shop orders and stock, on the Big Cartel screen', status: 'Open', tone: 'plain', screen: 'bigcartel' },
+        { title: 'Stripe', sub: 'Payments, card reader & Stripe fees, on the Stripe screen', status: 'Open', tone: 'plain', screen: 'reconcile' },
+      ],
+    },
+    {
+      label: 'Connections & Cloud',
+      rows: [
+        { title: 'Cloud services', sub: 'Firebase Cloud, Google sign-in, Sheet link & backend keys', ...cloudServicesRowStatus(), part: 'cloudservices' },
+        { title: 'Google Sheet', sub: cloudSheetRoute ? 'Sync status, full rebuild, and sync log' : 'A copy of every sale and expense',
+          status: sheetStatus, tone: sheetOn ? 'ok' : (cloudSheetRoute ? 'need' : 'plain'), part: 'sync' },
+        { title: 'Shipping', sub: 'Shippo, Canada Post, Chit Chats and Zonos keys',
+          status: ship.total ? `${ship.ready} of ${ship.total} set` : 'Open',
+          tone: ship.attention ? 'need' : ship.ready ? 'ok' : 'plain', part: 'shipping' },
+        { title: 'AI and receipts', sub: 'Browser keys for Intelligence chat and direct scans',
+          status: ai.ready ? 'Set' : 'Needs a key', tone: ai.ready ? 'ok' : 'need', part: 'ai' },
+      ],
+    },
+    {
+      label: 'Tools',
+      rows: [
+        { title: 'Letterhead', sub: 'Letters on your own stationery', status: 'Open', tone: 'plain', part: 'letterhead' },
+        { title: 'Notifications', sub: 'What the app tells you about, on this device', status: 'Open', tone: 'plain', screen: 'notifications' },
+        { title: 'Backups', sub: 'Download or restore snapshots (daily cloud backups run automatically)', status: 'Open', tone: 'plain', screen: 'backups' },
+        { title: 'Cloud costs', sub: 'What Google charges for each of your apps', ...cloudCostsRow(), part: 'cloudcosts' },
+      ],
+    },
   ];
 }
 
@@ -15397,12 +15519,18 @@ function renderSettingsHome() {
   if (!list) return;
   // Fill the key cards first so their pills, which the rows read, are current.
   _tcRenderStatusHeaders();
-  list.innerHTML = settingsHomeRows().map((r) => `
-    <button type="button" class="settings-home-row" data-action="settings.go" ${r.part ? `data-part="${r.part}"` : `data-screen="${r.screen}"`}>
-      <span class="settings-home-text"><span class="settings-home-title">${escapeHtml(r.title)}</span><span class="settings-home-sub">${escapeHtml(r.sub)}</span></span>
-      <span class="tc-service-status ${SETTINGS_PILL_TONE[r.tone]}">${escapeHtml(r.status)}</span>
-      <span class="settings-home-chev" aria-hidden="true">›</span>
-    </button>`).join('');
+  list.innerHTML = settingsHomeGroups().map((group) => `
+    <section class="settings-home-group" aria-label="${escapeHtml(group.label)}">
+      <h3 class="settings-home-group-label">${escapeHtml(group.label)}</h3>
+      <div class="card settings-home-list">
+        ${group.rows.map((r) => `
+          <button type="button" class="settings-home-row" data-action="settings.go" ${r.part ? `data-part="${r.part}"` : `data-screen="${r.screen}"`}>
+            <span class="settings-home-text"><span class="settings-home-title">${escapeHtml(r.title)}</span><span class="settings-home-sub">${escapeHtml(r.sub)}</span></span>
+            <span class="tc-service-status ${SETTINGS_PILL_TONE[r.tone]}">${escapeHtml(r.status)}</span>
+            <span class="settings-home-chev" aria-hidden="true">›</span>
+          </button>`).join('')}
+      </div>
+    </section>`).join('');
   renderConnections();
   void refreshProblemsCard();
   // Last month's total on the Cloud costs row, once it has loaded.

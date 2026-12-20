@@ -22,9 +22,10 @@ describe('the tools menu', () => {
       .map((b) => /switchTab\('([a-z]+)'\)/.exec(b.getAttribute('onclick') || '')?.[1]).filter(Boolean);
     expect(new Set(tabs).size).toBe(tabs.length);
     for (const tab of ['pos', 'manual', 'qrcodes', 'dashboard', 'history', 'consignment', 'todo', 'website', 'bigcartel',
-      'shipping', 'reconcile', 'expenses', 'taxcenter', 'customers', 'opencall', 'webanalytics', 'intel', 'sheets', 'backups', 'help']) {
+      'shipping', 'reconcile', 'expenses', 'taxcenter', 'customers', 'opencall', 'webanalytics', 'intel', 'sheets', 'help']) {
       expect(tabs).toContain(tab);
     }
+    expect(tabs).not.toContain('backups');
   });
 
   it('copies the same groups into the phone sheet', () => {
@@ -36,12 +37,14 @@ describe('the tools menu', () => {
 });
 
 describe('Settings', () => {
-  it('opens on the list of every part, each with its status', () => {
+  it('opens on the grouped list of every part, each with its status', () => {
     app.window.switchTab('sheets');
     expect(shown('settings-sec-home')).toBe(true);
+    const groups = [...document.querySelectorAll('#settings-home-list .settings-home-group-label')].map((el) => el.textContent);
+    expect(groups).toEqual(['Store & books', 'Connections & Cloud', 'Tools']);
     const rows = [...document.querySelectorAll('#settings-home-list .settings-home-row')];
     const titles = rows.map((r) => r.querySelector('.settings-home-title').textContent);
-    expect(titles).toEqual(expect.arrayContaining(['Books and profit', 'Shipping', 'AI and receipts', 'Google Sheet', 'Big Cartel', 'Backups']));
+    expect(titles).toEqual(expect.arrayContaining(['Books and profit', 'Shipping', 'AI and receipts', 'Google Sheet', 'Big Cartel', 'Backups', 'Cloud services']));
     const ship = rows.find((r) => r.textContent.includes('Shippo'));
     expect(ship.querySelector('.tc-service-status').textContent).toMatch(/of 4 set/);
   });
@@ -87,7 +90,7 @@ describe('Settings', () => {
     expect(shown('settings-sec-shipping')).toBe(true);
   });
 
-  it('opens Cloud services and renders its controls', async () => {
+  it('opens Cloud services and renders its controls with legacy toggles collapsed', async () => {
     app.window.switchTab('sheets');
     app.window.switchSettingsSubTab('cloudservices');
     await vi.waitFor(() => {
@@ -96,5 +99,7 @@ describe('Settings', () => {
     expect(shown('settings-sec-cloudservices')).toBe(true);
     expect($('btn-subtab-cloudservices').hidden).toBe(true);
     expect($('cs-body').innerHTML).toContain('Google account');
+    expect($('cs-advanced-legacy').open).toBe(false);
+    expect($('cs-body').querySelector('[data-cs-mail-extra]').hidden).toBe(true);
   });
 });
