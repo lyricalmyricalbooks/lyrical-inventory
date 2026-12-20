@@ -684,7 +684,7 @@ export const googleAuth = onRequest(
 
     const url = await createGoogleAuthUrl({
       clientId: GOOGLE_OAUTH_CLIENT_ID.value(),
-      redirectUri: googleRedirectUri(req),
+      redirectUri: resolveGoogleRedirectUri(req),
       encryptionKey: TOKEN_ENCRYPTION_KEY.value(),
     });
     res.status(200).json({ ok: true, url });

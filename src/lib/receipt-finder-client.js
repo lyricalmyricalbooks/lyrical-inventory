@@ -119,8 +119,37 @@ const gmailPause = (ms, signal) => new Promise((resolve, reject) => {
 // lapsed or refused grant, or a rate limit that outlasted the retries. Every
 // other email in the scan would fail the same way, so the scan stops instead of
 // recording it dozens of times as though the emails were at fault.
-function gmailError(message, status, stopsScan = false) {
-  return Object.assign(new Error(message), { status, stopsScan });
+function gmailError(message, status, stopsScan = false, retryable = false) {
+  return Object.assign(new Error(message), { status, stopsScan, retryable });
+}
+
+async function readGmailJson(res) {
+  const status = res.status || 200;
+  if (status === 204) {
+    throw gmailError('Gmail returned an empty response (HTTP 204). Try scanning again.', 204, false, true);
+  }
+  let parsed;
+  if (typeof res.text === 'function') {
+    const raw = await res.text();
+    if (!raw || !raw.trim()) {
+      throw gmailError(`Gmail returned an empty response (HTTP ${status}). Try scanning again.`, status, false, true);
+    }
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      throw gmailError(`Gmail returned an incomplete or unreadable response (HTTP ${status}, ${raw.length} chars). Try scanning again.`, status, false, true);
+    }
+  } else {
+    try {
+      parsed = await res.json();
+    } catch {
+      throw gmailError(`Gmail returned an incomplete or unreadable response (HTTP ${status}). Try scanning again.`, status, false, true);
+    }
+  }
+  if (!parsed || typeof parsed !== 'object') {
+    throw gmailError(`Gmail returned an unexpected response (HTTP ${status}). Try scanning again.`, status, false, true);
+  }
+  return parsed;
 }
 
 export function createReceiptFinderClient({ token, fetchImpl = fetch, onExpired = () => {}, pause = gmailPause }) {
@@ -131,7 +160,17 @@ export function createReceiptFinderClient({ token, fetchImpl = fetch, onExpired 
       const res = await fetchImpl('https://gmail.googleapis.com/gmail/v1/users/me/' + path, {
         headers: { Authorization: `Bearer ${accessToken}` }, signal,
       });
-      if (res.ok) return res.json();
+      if (res.ok) {
+        try {
+          return await readGmailJson(res);
+        } catch (err) {
+          if (err?.retryable && attempt < GMAIL_RETRIES) {
+            await pause(1000 * 2 ** attempt + Math.random() * 500, signal);
+            continue;
+          }
+          throw err;
+        }
+      }
       if (res.status === 401) { onExpired(); throw gmailError('Gmail access expired. Reconnect Gmail, then scan again.', 401, true); }
       // Gmail reports a per-user rate limit as 403 rateLimitExceeded as well as
       // 429, so a 403 is only a permission problem when it says so.
