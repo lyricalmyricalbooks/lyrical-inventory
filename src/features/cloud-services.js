@@ -85,14 +85,8 @@ async function renderCloudServices() {
   const cloudCount = BACKEND_FEATURES.filter((f) => routes[f.key] === 'cloud').length;
 
   const vertexActive = Boolean(aiStatus?.vertex?.enabled && aiStatus?.vertex?.model);
-  const readySecrets = [
-    Boolean(aiStatus),
-    vertexActive || Boolean(aiStatus?.receiptAi?.geminiApiKey),
-    vertexActive || Boolean(aiStatus?.receiptAi?.openRouterApiKey),
-    Boolean(aiStatus?.plaidConfigured),
-    mailMode === 'transactional' ? Boolean(aiStatus?.mailConfigured) : googleConnected,
-  ];
-  const readyCount = readySecrets.filter(Boolean).length;
+  const receiptReady = vertexActive || Boolean(aiStatus?.receiptAi?.geminiApiKey || aiStatus?.receiptAi?.openRouterApiKey);
+  const sheetProblem = Boolean(sheetError || sheetStatus?.failed || sheetStatus?.lastError);
 
   const summaryHtml = `
     <div class="cs-tiles" aria-label="Cloud status summary">
@@ -101,20 +95,20 @@ async function renderCloudServices() {
         <span class="cs-tile-value">${inTestProfile ? 'Test mode' : googleConnected ? 'Connected' : 'Needs sign-in'}</span>
         <span class="cs-tile-sub">${inTestProfile ? 'Paused in sandbox' : escapeHtml(googleConnected ? (oauthStatus?.email || 'Gmail & Open Call active') : 'Connect for Gmail & Open Call')}</span>
       </div>
-      <div class="cs-tile ${inTestProfile ? '' : sheetLinked ? 'is-ok' : 'is-warn'}">
+      <div class="cs-tile ${inTestProfile ? '' : sheetLinked && !sheetProblem ? 'is-ok' : 'is-warn'}">
         <span class="cs-tile-label">Cloud Sheet</span>
-        <span class="cs-tile-value">${inTestProfile ? 'Simulated' : sheetLinked ? 'Linked' : 'Not linked'}</span>
-        <span class="cs-tile-sub">${inTestProfile ? 'Using local mock sheet' : sheetStatus ? `${Number(sheetStatus.pending || 0)} pending · ${Number(sheetStatus.failed || 0)} failed` : (sheetLinked ? 'Saved in Cloud config' : 'Paste your Sheet URL below')}</span>
+        <span class="cs-tile-value">${inTestProfile ? 'Simulated' : sheetError ? 'Check failed' : sheetProblem ? 'Needs attention' : sheetLinked ? 'Linked' : 'Not linked'}</span>
+        <span class="cs-tile-sub">${inTestProfile ? 'Using local mock sheet' : sheetError ? 'Sync status unavailable' : sheetStatus?.lastError ? escapeHtml(sheetStatus.lastError) : sheetStatus ? `${Number(sheetStatus.pending || 0)} pending · ${Number(sheetStatus.failed || 0)} failed` : (sheetLinked ? 'Saved in Cloud config' : 'Paste your Sheet URL below')}</span>
       </div>
       <div class="cs-tile ${inTestProfile ? '' : (mailMode === 'transactional' ? Boolean(aiStatus?.mailConfigured) : googleConnected) ? 'is-ok' : 'is-warn'}">
         <span class="cs-tile-label">Email delivery</span>
-        <span class="cs-tile-value">${inTestProfile ? 'Test mode' : mailMode === 'transactional' ? escapeHtml(mailProvider || 'Transactional') : 'Gmail OAuth'}</span>
-        <span class="cs-tile-sub">${mailMode === 'transactional' ? 'Using Secret Manager mail key' : 'No extra mail key needed'}</span>
+        <span class="cs-tile-value">${inTestProfile ? 'Test mode' : mailMode === 'transactional' ? escapeHtml(mailProvider || 'Transactional') : 'Gmail'}</span>
+        <span class="cs-tile-sub">${mailMode === 'transactional' ? 'Using Secret Manager mail key' : 'Uses your Google account'}</span>
       </div>
-      <div class="cs-tile ${inTestProfile ? '' : (aiStatus && readyCount === readySecrets.length) ? 'is-ok' : 'is-warn'}">
-        <span class="cs-tile-label">Backend keys</span>
-        <span class="cs-tile-value">${inTestProfile ? 'Test mode' : aiStatus ? `${readyCount} of ${readySecrets.length} ready` : 'Check failed'}</span>
-        <span class="cs-tile-sub">${inTestProfile ? 'Live checks skipped' : `${cloudCount} of ${BACKEND_FEATURES.length} features on Cloud`}</span>
+      <div class="cs-tile ${inTestProfile ? '' : receiptReady ? 'is-ok' : 'is-warn'}">
+        <span class="cs-tile-label">Receipt scanning</span>
+        <span class="cs-tile-value">${inTestProfile ? 'Test mode' : !aiStatus ? 'Check failed' : vertexActive ? 'Google Cloud' : receiptReady ? 'Configured' : 'Setup needed'}</span>
+        <span class="cs-tile-sub">${inTestProfile ? 'Live checks skipped' : vertexActive ? escapeHtml(aiStatus.vertex.model) : 'AI and receipts'}</span>
       </div>
     </div>`;
 
@@ -154,7 +148,7 @@ async function renderCloudServices() {
       <div class="cs-card">
         <div class="cs-head">
           <div class="cs-head-copy">
-            <h3>Google account (Gmail &amp; Open Call)</h3>
+            <h3>Gmail and Open Call</h3>
             <p class="cs-card-lead">${googleConnected
               ? `Connected as ${escapeHtml(oauthStatus.email || 'publisher')}.`
               : 'Not connected yet — connect once to run Gmail receipt scans, Open Call replies, and outgoing emails from the cloud.'}</p>
@@ -172,14 +166,20 @@ async function renderCloudServices() {
       <div class="cs-card">
         <div class="cs-head">
           <div class="cs-head-copy">
-            <h3>Google Sheet &amp; outbox</h3>
-            <p class="cs-card-lead">Share your spreadsheet as <strong>Editor</strong> with the service account below, then paste your Sheet URL. No script needs to be pasted into the Sheet.</p>
+            <h3>Google Sheet sync</h3>
           </div>
           <button type="button" class="btn sm" data-action="settings.open" data-part="sync">Open Sync log →</button>
         </div>
+        <details class="cs-details" ${sheetLinked ? '' : 'open'}>
+          <summary class="cs-details-summary">
+            <span class="cs-details-title"><strong>${sheetLinked ? 'Check or change Sheet' : 'Connect a Sheet'}</strong></span>
+            <span class="cs-details-chev" aria-hidden="true">›</span>
+          </summary>
+          <div class="cs-details-body">
+          <p class="cs-card-lead">Give this address Editor access to your spreadsheet, then paste the Sheet link below.</p>
         <div class="cs-form-stack">
           <div class="form-group">
-            <label for="cs-sa-email">Active runtime service account email</label>
+            <label for="cs-sa-email">Share with this address</label>
             <div class="cs-input-row">
               <input id="cs-sa-email" readonly value="${escapeHtml(activeSa)}" placeholder="${escapeHtml(inTestProfile ? 'Switch to your main shop profile to view' : (sheetError ? `Could not load (${sheetError})` : 'Unavailable — deploy sheets function'))}">
               <button type="button" class="btn sm" id="cs-copy-sa" ${activeSa ? '' : 'disabled'}>Copy</button>
@@ -192,15 +192,22 @@ async function renderCloudServices() {
           </div>
         </div>
         <div class="cs-actions">
-          <button type="button" class="btn sm gold" id="cs-sheet-save">Save &amp; verify Sheet</button>
-          <button type="button" class="btn sm" id="cs-outbox-drain">Sync pending (${sheetStatus ? Number(sheetStatus.pending || 0) : '—'})</button>
-          <button type="button" class="btn sm" id="cs-outbox-retry">Retry failed (${sheetStatus ? Number(sheetStatus.failed || 0) : '—'})</button>
+          <button type="button" class="btn sm gold" id="cs-sheet-save">Verify &amp; save Sheet</button>
+        </div>
+          </div>
+        </details>
+        <div class="cs-actions">
+          <button type="button" class="btn sm" id="cs-outbox-drain" ${sheetStatus?.pending ? '' : 'hidden'}>Sync pending (${sheetStatus ? Number(sheetStatus.pending || 0) : '—'})</button>
+          <button type="button" class="btn sm" id="cs-outbox-retry" ${sheetStatus?.failed ? '' : 'hidden'}>Retry failed (${sheetStatus ? Number(sheetStatus.failed || 0) : '—'})</button>
         </div>
       </div>
 
-      <div class="cs-card">
-        <h3>Cloud settings (non-secret)</h3>
-        <p class="cs-card-lead">Controls automated server-side email scanning, bank checks, and outgoing email. Keys stay in Secret Manager.</p>
+      <details class="cs-details">
+        <summary class="cs-details-summary">
+          <span class="cs-details-title"><strong>Bank, email and AI settings</strong><span>Manage providers and backup models</span></span>
+          <span class="cs-details-chev" aria-hidden="true">›</span>
+        </summary>
+        <div class="cs-details-body">
         <div class="cs-grid">
           <div class="form-group"><label for="cs-gemini-model">Server Gemini model</label><input id="cs-gemini-model" value="${escapeHtml(cfg.geminiModel || 'gemini-3.8-flash')}"></div>
           <div class="form-group"><label for="cs-or-model">Server OpenRouter backup model</label><input id="cs-or-model" value="${escapeHtml(cfg.openRouterModel || 'openrouter/free')}"></div>
@@ -231,19 +238,20 @@ async function renderCloudServices() {
           <button type="button" class="btn sm gold" id="cs-save-cfg">Save cloud settings</button>
         </div>
         <div class="cs-note-row">
-          <p>Looking for the browser keys used by Intelligence chat and direct receipt scans?</p>
+          <p>Choose the model for Intelligence and receipt scans.</p>
           <button type="button" class="btn sm" data-action="settings.open" data-part="ai">AI and receipts →</button>
         </div>
-      </div>
+        </div>
+      </details>
 
       <div class="cs-card">
-        <h3>Secret Manager checklist</h3>
-        <p class="cs-card-lead">Keys live only in Google Cloud Secret Manager — never in this browser.</p>
+        <h3>Service checks</h3>
+
         <div class="cs-list">
-          <div class="settings-home-row"><span class="settings-home-text"><span class="settings-home-title">Functions deployed</span>${aiError ? `<span class="settings-home-sub">${escapeHtml(aiError)}</span>` : ''}</span>${pill(inTestProfile ? 'idle' : aiStatus ? 'ok' : 'warn', inTestProfile ? 'Test mode' : aiStatus ? 'Live' : 'Check failed')}</div>
-          ${vertexActive ? `<div class="settings-home-row"><span class="settings-home-text"><span class="settings-home-title">Google Cloud Model Garden</span><span class="settings-home-sub">${escapeHtml(aiStatus.vertex.model)} (${escapeHtml(aiStatus.vertex.location || 'global')}) · no API key needed.</span></span>${pill('ok', 'Active')}</div>` : ''}
-          <div class="settings-home-row"><span class="settings-home-text"><span class="settings-home-title">Gemini receipt AI key</span><span class="settings-home-sub">Used for automated email receipt scans.</span></span>${pill(inTestProfile ? 'idle' : aiStatus?.receiptAi?.geminiApiKey ? 'ok' : 'warn', inTestProfile ? 'Test mode' : aiStatus?.receiptAi?.geminiApiKey ? 'Ready' : 'Not set')}</div>
-          <div class="settings-home-row"><span class="settings-home-text"><span class="settings-home-title">OpenRouter backup key</span><span class="settings-home-sub">Fallback if Gemini is unavailable or out of quota.</span></span>${pill(inTestProfile ? 'idle' : aiStatus?.receiptAi?.openRouterApiKey ? 'ok' : 'warn', inTestProfile ? 'Test mode' : aiStatus?.receiptAi?.openRouterApiKey ? 'Ready' : 'Not set')}</div>
+          <div class="settings-home-row"><span class="settings-home-text"><span class="settings-home-title">Cloud connection</span>${aiError ? `<span class="settings-home-sub">${escapeHtml(aiError)}</span>` : ''}</span>${pill(inTestProfile ? 'idle' : aiStatus ? 'ok' : 'warn', inTestProfile ? 'Test mode' : aiStatus ? 'Live' : 'Check failed')}</div>
+          ${vertexActive ? `<div class="settings-home-row"><span class="settings-home-text"><span class="settings-home-title">Google Cloud Model Garden</span><span class="settings-home-sub">${escapeHtml(aiStatus.vertex.model)} (${escapeHtml(aiStatus.vertex.location || 'global')}) · no API key needed.</span></span>${pill('ok', 'Selected')}</div>` : ''}
+          ${vertexActive ? '' : `<div class="settings-home-row"><span class="settings-home-text"><span class="settings-home-title">Gemini receipt AI key</span><span class="settings-home-sub">Used for automated email receipt scans.</span></span>${pill(inTestProfile ? 'idle' : aiStatus?.receiptAi?.geminiApiKey ? 'ok' : 'warn', inTestProfile ? 'Test mode' : aiStatus?.receiptAi?.geminiApiKey ? 'Ready' : 'Not set')}</div>
+          <div class="settings-home-row"><span class="settings-home-text"><span class="settings-home-title">OpenRouter backup key</span><span class="settings-home-sub">Fallback if Gemini is unavailable or out of quota.</span></span>${pill(inTestProfile ? 'idle' : aiStatus?.receiptAi?.openRouterApiKey ? 'ok' : 'warn', inTestProfile ? 'Test mode' : aiStatus?.receiptAi?.openRouterApiKey ? 'Ready' : 'Not set')}</div>`}
           <div class="settings-home-row"><span class="settings-home-text"><span class="settings-home-title">Plaid credentials</span><span class="settings-home-sub">Used by Bank Check to pull new charges.</span></span>${pill(inTestProfile ? 'idle' : aiStatus?.plaidConfigured ? 'ok' : 'warn', inTestProfile ? 'Test mode' : aiStatus?.plaidConfigured ? 'Ready' : 'Not set')}</div>
           ${mailStatusRow}
         </div>
@@ -329,8 +337,9 @@ async function renderCloudServices() {
     const spreadsheetId = extractSpreadsheetId(raw);
     if (!spreadsheetId) { toast('Paste a valid Google Sheet URL or ID', 'warn'); return; }
     try {
-      await window._fbSaveCloudConfig({ spreadsheetId, spreadsheetUrl: raw.trim() });
       const check = await callCloud('sheets', 'verify', { spreadsheetId });
+      if (!check?.ok || check.spreadsheetId !== spreadsheetId) throw new Error('Could not confirm access to this Sheet.');
+      await window._fbSaveCloudConfig({ spreadsheetId, spreadsheetUrl: raw.trim() });
       toast(`✓ Connected to "${check.sheetName}"`);
       await window._refreshCloudStatus?.();
       void renderCloudServices();

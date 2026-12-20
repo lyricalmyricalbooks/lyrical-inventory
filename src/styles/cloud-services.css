@@ -352,3 +352,9 @@
     min-height: var(--target-min);
   }
 }
+
+#cs-body .btn[hidden],
+#cs-body .cs-actions:not(:has(button:not([hidden]))),
+#sheets-badge2[hidden] {
+  display: none;
+}
