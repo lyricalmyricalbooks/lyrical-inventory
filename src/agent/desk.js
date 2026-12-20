@@ -29,6 +29,7 @@ import {
   normalizeGoal,
   reconcileWorkAgainstLive,
 } from './reconcile.js';
+import { buildStockProjection, isPackingListValid } from './stock-plan.js';
 import './desk.css';
 
 const el = (id) => document.getElementById(id);
@@ -1004,12 +1005,18 @@ export async function mount(app) {
         el('intel-bulk').open = true;
         return;
       case 'pack': {
-        const current = inspect(app.context(), 'inventory', id, edit || {}).rows[0]?.stock;
+        const ctx = app.context();
+        const book = ctx.books[id];
+        const state = ctx.states[id];
+        const prior = report?.rows?.find((r) => r.id === id)?.stock;
+        const proj = buildStockProjection(book, state, today(), edit || {});
+        const current = inspect(ctx, 'inventory', id, edit || {}).rows[0]?.stock;
         if (
           !ready() ||
           !current?.packed ||
           current.conflict ||
-          JSON.stringify(current) !== JSON.stringify(report.rows.find((r) => r.id === id)?.stock)
+          JSON.stringify(current) !== JSON.stringify(prior) ||
+          (prior?.packingFingerprint && !isPackingListValid({ fingerprint: prior.packingFingerprint, qty: current.packed }, proj).valid)
         ) {
           draw();
           throw Error('Stock changed. Review the new quantities.');
