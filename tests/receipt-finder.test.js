@@ -131,6 +131,34 @@ describe('read-only Gmail and protected extraction', () => {
   it('decodes Gmail base64url correctly', () => {
     expect([...decodeGmailBase64('-_8')]).toEqual([251, 255]);
   });
+  it('retries an empty or truncated 200 response from Gmail and succeeds when the retry returns JSON', async () => {
+    const fetchImpl = vi.fn()
+      .mockResolvedValueOnce({ ok: true, status: 200, text: async () => '' })
+      .mockResolvedValueOnce({ ok: true, status: 200, text: async () => '{"messages":[{"id":"m1"}]}' });
+    const pause = vi.fn(async () => {});
+    const client = createReceiptFinderClient({ token: () => 't', fetchImpl, pause });
+    await expect(client.list('after:2026/12/19', '')).resolves.toEqual({ messages: [{ id: 'm1' }] });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(pause).toHaveBeenCalledTimes(1);
+  });
+  it('reports a plain error instead of raw JSON parser text if Gmail keeps returning empty or truncated bodies', async () => {
+    const fetchImpl = vi.fn(async () => ({ ok: true, status: 200, text: async () => '{"messages":[' }));
+    const pause = vi.fn(async () => {});
+    const client = createReceiptFinderClient({ token: () => 't', fetchImpl, pause });
+    const err = await client.list('after:2026/12/19', '').catch(e => e);
+    expect(fetchImpl).toHaveBeenCalledTimes(4);
+    expect(err.message).toContain('incomplete or unreadable response');
+    expect(err.message).toContain('HTTP 200');
+    expect(err.message).not.toContain('Unexpected end of JSON input');
+    expect(err.message).not.toContain('{"messages":[');
+  });
+  it('handles HTTP 204 and json()-only SyntaxError responses cleanly', async () => {
+    const pause = vi.fn(async () => {});
+    const noContent = createReceiptFinderClient({ token: () => 't', fetchImpl: async () => ({ ok: true, status: 204, text: async () => '' }), pause });
+    await expect(noContent.list('receipt', '')).rejects.toThrow('HTTP 204');
+    const jsonOnly = createReceiptFinderClient({ token: () => 't', fetchImpl: async () => ({ ok: true, status: 200, json: async () => { throw new SyntaxError('Unexpected end of JSON input'); } }), pause });
+    await expect(jsonOnly.list('receipt', '')).rejects.toThrow('incomplete or unreadable response');
+  });
   it('reads the subject, sender and date whatever case Gmail writes the header names in', () => {
     // Gmail sends "Subject"; matching only "subject" left every email blank,
     // so every set-aside row read "(no subject)".
