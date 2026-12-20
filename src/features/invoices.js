@@ -239,7 +239,7 @@ async function createStripePaymentLinkForInvoice(invoice) {
   if (!key) throw new Error('Stripe key not set — open Invoice Settings to add one');
   if (!/^(rk|sk)_/.test(key)) throw new Error("That doesn't look like a Stripe restricted/secret key (expected rk_… or sk_…)");
 
-  const book = BOOKS[activeBook] || getBook();
+  const book = invoiceOwnerBook(invoice);
   // prefer the stored ISO code; fall back to symbol→code lookup
   const curCode = (invoice.currencyCode || getBookCurrencyCode({ currency: invoice.currency || book.currency }) || 'EUR').toLowerCase();
   const isZeroDec = isZeroDecimalCurrency(curCode);
@@ -675,12 +675,14 @@ function invoicePrefixForBooks(bookIds) {
 }
 
 function nextInvoiceNumber(bookIds) {
-  const s = getState();
+  const ownerId = bookIds?.length === 1 ? bookIds[0] : activeBook;
+  const owner = BOOKS[ownerId] || getBook();
+  const s = states[ownerId] || getState();
   const year = new Date().getFullYear();
   const prefix = invoicePrefixForBooks(bookIds);
   // The per-book counter is a floor for that book's own prefix only; a shared
   // prefix is counted purely from the numbers already issued under it.
-  const seqFloor = prefix === ((getBook().id || 'BOOK').slice(0, 6).toUpperCase()) ? (s.invoiceSeq || 0) : 0;
+  const seqFloor = prefix === ((owner.id || 'BOOK').slice(0, 6).toUpperCase()) ? (s.invoiceSeq || 0) : 0;
   const seq = Math.max(seqFloor + 1, nextInvoiceSeq(allInvoicesEverywhere(), prefix, year));
   return buildInvoiceNumber(prefix, year, seq);
 }

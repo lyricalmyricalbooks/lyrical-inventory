@@ -47,6 +47,8 @@ window.__shotsMain = main;
 installFakeFirebase(window, cloud);
 // The shop's website, quiet until a script pushes an order (scripts/e2e/website-order.mjs).
 installFakeWebsite(window, cloud);
+window._fbAuth.currentUser = { uid: 'publisher' };
+window.agentCloud = undefined;
 await signInAsPublisher();
 
 const deadline = Date.now() + 15000;

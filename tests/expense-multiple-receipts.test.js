@@ -85,14 +85,15 @@ describe('Expenses tab form', () => {
 });
 
 describe('Several receipts on one expense (publisher)', () => {
-  let app, win, uploads;
+  let app, win, uploads, duringUpload;
   beforeAll(async () => {
     uploads = [];
     app = await loadApp({
-      books: [makeBook({ id: BOOK })],
+      books: [makeBook({ id: BOOK }), makeBook({ id: 'second' })],
       overrides: {
         _fbUploadReceipt: async (file, path) => {
           uploads.push(path);
+          duringUpload?.();
           return `https://firebasestorage.googleapis.com/v0/b/x/o/${encodeURIComponent(file.name)}`;
         },
       },
@@ -106,6 +107,7 @@ describe('Several receipts on one expense (publisher)', () => {
     await app.resetBook(BOOK, { expenses: [] });
     if (app.main.activeBook !== BOOK) win.switchBook(BOOK);
     uploads.length = 0;
+    duringUpload = null;
     win.expFileClear();
   });
 
@@ -124,6 +126,30 @@ describe('Several receipts on one expense (publisher)', () => {
     // Remove the first; the second stays.
     win.expFileClear(null, 0);
     expect([...document.querySelectorAll('#exp-file-list .dz-fname')].map(n => n.textContent.trim())).toEqual(['packing-slip.jpg']);
+  });
+
+  it('stops when the publisher switches books during a receipt upload', async () => {
+    await app.resetBook('second', { expenses: [] });
+    document.getElementById('exp-desc').value = 'Postage';
+    document.getElementById('exp-amount').value = '25';
+    pick('post.jpg');
+    duringUpload = () => win.switchBook('second');
+    await win.submitExpense();
+    expect(uploads).toHaveLength(1);
+    expect(app.main.states[BOOK].expenses).toHaveLength(0);
+    expect(app.main.states.second.expenses).toHaveLength(0);
+  });
+
+  it('keeps only the incoming matching row when it arrives during upload', async () => {
+    document.getElementById('exp-desc').value = 'Postage';
+    document.getElementById('exp-amount').value = '25';
+    document.getElementById('exp-date').value = '2026-03-10';
+    pick('post.jpg');
+    const incoming = { id: 72, desc: 'Postage', date: '2026-03-10', amount: 25, currency: 'CAD' };
+    duringUpload = () => app.main.states[BOOK].expenses.push(incoming);
+    await win.submitExpense();
+    expect(uploads).toHaveLength(1);
+    expect(app.main.states[BOOK].expenses).toEqual([incoming]);
   });
 
   it('saves every receipt on the logged expense, first one also in the single field', async () => {

@@ -138,6 +138,7 @@ export async function runIntelTurn({
   fetchImpl = (typeof fetch === 'function' ? fetch.bind(globalThis) : null),
   signal,
   maxRounds = MAX_TOOL_ROUNDS,
+  executeTool = runIntelTool, onToolStep, beforeRound,
 } = {}) {
   if (!apiKey) throw new Error('No AI key is set');
   if (typeof fetchImpl !== 'function') throw new Error('No way to reach the network');
@@ -149,6 +150,7 @@ export async function runIntelTurn({
   let truncated = false;
 
   for (let round = 0; round < maxRounds; round++) {
+    await beforeRound?.();
     const answer = await askChain(apiKey, model => buildChatRequest({ contents, tools, systemInstruction, model }), { fetchImpl, signal });
     model = answer.model;
     truncated = answer.truncated;
@@ -169,7 +171,8 @@ export async function runIntelTurn({
 
     const responses = [];
     for (const call of calls) {
-      const result = runIntelTool(call.name, call.args, ctx);
+      onToolStep?.(call.name);
+      const result = await executeTool(call.name, call.args, ctx);
       toolCalls.push({ name: call.name, args: call.args });
       // A staged batch of changes is lifted out for the panel to render as an
       // approve-or-dismiss card. It is still handed back to the model too, so

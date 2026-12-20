@@ -1718,3 +1718,29 @@ if (isTestProfileActive()) installSandboxBackend(window, window.localStorage);
 
 window._fbReady = true;
 document.dispatchEvent(new Event('firebase-ready'));
+
+// Keep task records independent of the book and settings merge queues.
+if (!isTestProfileActive()) window.agentCloud = {
+  async pull(uid) {
+    if (auth.currentUser?.uid !== uid || !window.IS_PUBLISHER) throw Error('Publisher required');
+    const result = await getDocsFromServer(collection(fs, 'agentDesks', uid, 'records'));
+    return result.docs.map(d => d.data());
+  },
+  async push(uid, record, proposal) {
+    if (auth.currentUser?.uid !== uid || !window.IS_PUBLISHER) throw Error('Publisher required');
+    const ref = doc(fs, 'agentDesks', uid, 'records', record.id);
+    return runTransaction(fs, async tx => {
+      const current = (await tx.get(ref)).data();
+      if ((current?.revision || 0) !== record.revision) return current;
+      if (proposal) {
+        const target = doc(fs, 'agentDesks', uid, 'records', proposal.id);
+        const live = (await tx.get(target)).data();
+        if (!live || live.revision !== proposal.revision || live.payload !== proposal.payload)
+          throw Error('Another device changed this proposal. Review the latest version.');
+      }
+      const next = { id: record.id, revision: record.revision + 1, payload: record.payload };
+      tx.set(ref, next);
+      return next;
+    });
+  },
+};

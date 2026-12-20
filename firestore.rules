@@ -123,6 +123,18 @@ service cloud.firestore {
 
     // Global settings — only the publisher writes anything; everyone else reads
     // just the allowlisted docs above.
+    // Agent journals are isolated from author-readable book data.
+    match /agentDesks/{owner}/records/{record} {
+      allow read: if isPublisher() && request.auth.uid == owner;
+      allow create, update: if isPublisher() && request.auth.uid == owner
+        && request.resource.data.keys().hasOnly(['id','revision','payload'])
+        && request.resource.data.id == record
+        && request.resource.data.payload is string
+        && request.resource.data.payload.size() <= 300000
+        && request.resource.data.revision is int
+        && (resource == null ? request.resource.data.revision == 1
+          : request.resource.data.revision == resource.data.revision + 1);
+    }
     match /settings/{document} {
       allow read: if isPublisher()
         || (isAnyAuthor() && isAuthorReadableSetting(document));
