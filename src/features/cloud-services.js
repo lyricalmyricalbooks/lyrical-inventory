@@ -49,13 +49,16 @@ async function renderCloudServices() {
   const inTestProfile = isTestProfileActive();
   let aiError = '';
   let sheetError = '';
-  const [routes, cfg, oauthStatus, aiStatus, sheetStatus] = await Promise.all([
+  const [rawRoutes, rawCfg, oauthStatus, aiStatus, sheetStatus] = await Promise.all([
     loadBackendRoutes().catch(() => ({})),
     window._fbReadCloudConfig?.().catch(() => ({})) || {},
     window._fbReadOpsState?.('googleOAuthStatus').catch(() => null),
     inTestProfile ? null : callCloud('money', 'aistatus').catch((err) => { aiError = err?.message || 'Unavailable'; return null; }),
     inTestProfile ? null : callCloud('sheets', 'status').catch((err) => { sheetError = err?.message || 'Unavailable'; return null; }),
   ]);
+
+  const routes = rawRoutes && typeof rawRoutes === 'object' ? rawRoutes : {};
+  const cfg = rawCfg && typeof rawCfg === 'object' ? rawCfg : {};
 
   const googleConnected = Boolean(oauthStatus?.connected);
   const activeSa = sheetStatus?.serviceAccount || '';

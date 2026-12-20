@@ -1,6 +1,4 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { resolve } from 'node:path';
-import { readFileSync } from 'node:fs';
 import {
   BACKEND_FEATURES,
   callCloud,
@@ -86,12 +84,6 @@ describe('cloud-api.js', () => {
       .toBe('1AbCdEfGhIjKlMnOpQrStUvWxYz');
     expect(extractSpreadsheetId('1AbCdEfGhIjKlMnOpQrStUvWxYz')).toBe('1AbCdEfGhIjKlMnOpQrStUvWxYz');
     expect(extractSpreadsheetId('not-a-sheet')).toBe('');
-  });
-
-  it('invokes cloudServicesScreen via lazyFeature.call() in src/main.js', () => {
-    const mainSrc = readFileSync(resolve(process.cwd(), 'src/main.js'), 'utf8');
-    expect(mainSrc).toContain("cloudServicesScreen.call('renderCloudServices')");
-    expect(mainSrc).not.toContain('cloudServicesScreen.load(');
   });
 
   it('renders Cloud services calmly in Test Profile without calling Cloud Functions', async () => {

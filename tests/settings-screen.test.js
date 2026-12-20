@@ -3,7 +3,7 @@
 // and again on the Shipping screen.
 //
 // Runs the real app (tests/helpers/load-app.js) and presses what the owner presses.
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { loadApp, makeBook } from './helpers/load-app.js';
 
 let app;
@@ -85,5 +85,16 @@ describe('Settings', () => {
     app.window.editShippoApiKey();
     expect($('tab-sheets').classList.contains('active')).toBe(true);
     expect(shown('settings-sec-shipping')).toBe(true);
+  });
+
+  it('opens Cloud services and renders its controls', async () => {
+    app.window.switchTab('sheets');
+    app.window.switchSettingsSubTab('cloudservices');
+    await vi.waitFor(() => {
+      expect($('cs-body').innerHTML).toContain('Feature routing');
+    }, { timeout: 5000 });
+    expect(shown('settings-sec-cloudservices')).toBe(true);
+    expect($('btn-subtab-cloudservices').hidden).toBe(true);
+    expect($('cs-body').innerHTML).toContain('Google account');
   });
 });
