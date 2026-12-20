@@ -101,7 +101,7 @@ describe('the sweep', () => {
   });
 
   it('needs somewhere to send from, and something to send over', () => {
-    expect(sweep()).toContain('if (!sheetsUrl) return null;');
+    expect(sweep()).toContain('if (!hasBackend(\'mail\', sheetsUrl)) return null;');
     expect(sweep()).toContain('navigator.onLine === false');
   });
 
@@ -187,7 +187,7 @@ describe('what the publisher can do by hand', () => {
       expect(extractDecl(caller, mainJs), `${caller} should go through chaseInvoiceNow`)
         .toContain('chaseInvoiceNow(id)');
     }
-    for (const guard of ["inv.status === 'paid'", "inv.status === 'cancelled'", 'if (!sheetsUrl)', 'No email address on this invoice']) {
+    for (const guard of ["inv.status === 'paid'", "inv.status === 'cancelled'", 'if (!hasBackend(\'mail\', sheetsUrl))', 'No email address on this invoice']) {
       expect(extractDecl('chaseInvoiceNow', mainJs)).toContain(guard);
     }
   });
@@ -429,8 +429,8 @@ describe('the test reminder', () => {
     expect(fn()).toContain('Nobody else receives it.');
   });
 
-  it('needs the sheet connected, and reports a failure', () => {
-    expect(fn()).toContain('if (!sheetsUrl)');
+  it('needs a mail connection, and reports a failure', () => {
+    expect(fn()).toContain('if (!hasBackend(\'mail\', sheetsUrl))');
     expect(fn()).toContain('Could not send the test');
   });
 

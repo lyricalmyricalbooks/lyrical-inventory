@@ -27,7 +27,6 @@ import {
   renderHist,
   resolveExpenseRate,
   saveState,
-  sheetsUrl,
   syncHistRowToSheets,
   today,
 } from '../main.js';
@@ -161,7 +160,7 @@ function recordOrderPendingTransfer(num, chan, qty, price, notes, payment = null
 // under the wrong title — and an un-void wrote it into the wrong book's tab, in
 // that book's currency.
 function syncHistoryVoidDeletion(h, isVoided, book = getBook()) {
-  if (!h || !sheetsUrl) return;
+  if (!h) return;
   // Consignment-mirrored hist entries are handled via the ledger row.
   if (h.consignmentLink) return;
   if (isVoided) {
