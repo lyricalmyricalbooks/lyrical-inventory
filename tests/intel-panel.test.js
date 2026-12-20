@@ -171,7 +171,7 @@ describe('when a question cannot be asked', () => {
   const blocker = (TAX_CENTER, onLine = true) => buildHarness({
     // intelBlocker now consults backupProvider(), so it has to come across too.
     names: ['backupProvider', 'intelBlocker'],
-    deps: { TAX_CENTER, navigator: { onLine }, claudeOn },
+    deps: { TAX_CENTER, navigator: { onLine }, claudeOn, vertexOn: () => false },
     returns: 'intelBlocker',
   })();
 
@@ -385,7 +385,7 @@ describe('when Google will not answer', () => {
       console: { warn: vi.fn() },
     };
     const ask = buildHarness({
-      names: ['backupProvider', 'askWithFallback', 'askOthers', 'askGeminiOrBackup'], deps: { claudeOn, withClaude, runClaudeTurn: vi.fn(), ...deps }, returns: 'askWithFallback',
+      names: ['backupProvider', 'askWithFallback', 'askOthers', 'askGeminiOrBackup'], deps: { claudeOn, withClaude, runClaudeTurn: vi.fn(), vertexOn: () => false, runVertexTurn: vi.fn(), shortVertexModelLabel: (m) => m, ...deps }, returns: 'askWithFallback',
     });
     return { ask, ...deps };
   }
@@ -506,7 +506,7 @@ describe('when the publisher picks a model themselves', () => {
       console: { warn: vi.fn() },
     };
     const ask = buildHarness({
-      names: ['backupProvider', 'askWithFallback', 'askOthers', 'askGeminiOrBackup'], deps: { claudeOn, withClaude, runClaudeTurn: vi.fn(), ...deps }, returns: 'askWithFallback',
+      names: ['backupProvider', 'askWithFallback', 'askOthers', 'askGeminiOrBackup'], deps: { claudeOn, withClaude, runClaudeTurn: vi.fn(), vertexOn: () => false, runVertexTurn: vi.fn(), shortVertexModelLabel: (m) => m, ...deps }, returns: 'askWithFallback',
     });
     return { ask, ...deps };
   }
@@ -551,7 +551,7 @@ describe('when the publisher picks a model themselves', () => {
 describe('the composer with only a backup key', () => {
   const blocker = (settings, onLine = true) => buildHarness({
     names: ['backupProvider', 'intelBlocker'],
-    deps: { TAX_CENTER: { settings }, navigator: { onLine }, claudeOn },
+    deps: { TAX_CENTER: { settings }, navigator: { onLine }, claudeOn, vertexOn: () => false },
     returns: 'intelBlocker',
   })();
 
@@ -562,7 +562,7 @@ describe('the composer with only a backup key', () => {
   });
 
   it('still asks for a key when neither is set up', () => {
-    expect(blocker({})).toMatch(/Add your AI key/i);
+    expect(blocker({})).toMatch(/Settings › AI and receipts/i);
     expect(blocker({ openRouterKey: 'b' })).toBe('');
   });
 });

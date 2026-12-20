@@ -56,7 +56,7 @@ describe('receipt fallback', () => {
   function reader(primary, settings = { geminiKey: 'g', openRouterKey: 'b' }, { resting = false } = {}) {
     const backup = vi.fn(async () => ({ text: '{"total":12}', via: 'openrouter' }));
     const noteSpent = vi.fn();
-    const call = buildHarness({ names: ['_callAiForReceipts', 'askGeminiOrBackup'], deps: { TAX_CENTER: { settings }, _callGeminiForReceipts: primary, runOpenRouterRead: backup, friendlyOpenRouterError: router.friendlyOpenRouterError, _friendlyScanError: e => `friendly(${e.message})`,
+    const call = buildHarness({ names: ['_callAiForReceipts', 'askGeminiOrBackup'], deps: { TAX_CENTER: { settings }, vertexOn: () => false, runVertexRead: vi.fn(), friendlyVertexError: (e) => e.message, _callGeminiForReceipts: primary, runOpenRouterRead: backup, friendlyOpenRouterError: router.friendlyOpenRouterError, _friendlyScanError: e => `friendly(${e.message})`,
       _geminiResting: () => resting, _geminiNoteSpent: noteSpent }, returns: '_callAiForReceipts' });
     return { call, backup, noteSpent };
   }
@@ -140,6 +140,7 @@ describe('provider boundary integration', () => {
     const read = buildHarness({
       names: ['_callAiForReceipts', 'askGeminiOrBackup', '_callGeminiForReceipts', 'askGemini', 'geminiModelRefused', 'geminiUsesThinkingLevel', 'geminiErrorBody', '_geminiNoModelError', 'GEMINI_THINKING_READ', 'GEMINI_THINKING_MODES', '_geminiThinkingMode', '_geminiThinkingPatch', 'GEMINI_SINGLE_ATTEMPT_BYTES'],
       deps: { TAX_CENTER: { settings: { openRouterKey: 'backup-test-key' } },
+        vertexOn: () => false, runVertexRead: vi.fn(), friendlyVertexError: (e) => e.message,
         fetch: fetchImpl, DOMException, _geminiModelChain: () => ['gemini-test'],
         _geminiUnavailable: new Set(), _geminiAwaitCooldown: async () => {}, _geminiNoteThrottle: () => {},
         _geminiResting: () => false, _geminiNoteSpent: () => 0,
@@ -186,7 +187,7 @@ describe('receipt scanning and the assistant share one Gemini reader', () => {
     return buildHarness({
       names: ['_callAiForReceipts', '_callGeminiForReceipts', 'GEMINI_THINKING_READ', 'GEMINI_THINKING_MODES', '_geminiThinkingMode', '_geminiThinkingPatch', 'GEMINI_SINGLE_ATTEMPT_BYTES'],
       deps: {
-        TAX_CENTER: { settings }, DOMException,
+        TAX_CENTER: { settings }, DOMException, vertexOn: () => false, runVertexRead: vi.fn(), friendlyVertexError: (e) => e.message,
         // The real shared module, not stand-ins: this is what the scanner runs.
         askGemini: quota.askGemini, askGeminiOrBackup: quota.askGeminiOrBackup, _friendlyScanError: quota._friendlyScanError,
         geminiUsesThinkingLevel, runOpenRouterRead: router.runOpenRouterRead, friendlyOpenRouterError: router.friendlyOpenRouterError,
@@ -200,7 +201,7 @@ describe('receipt scanning and the assistant share one Gemini reader', () => {
     const ask = buildHarness({
       names: ['backupProvider', 'askWithFallback', 'askOthers'],
       deps: {
-        claudeOn, withClaude, runClaudeTurn: vi.fn(),
+        claudeOn, withClaude, runClaudeTurn: vi.fn(), vertexOn: () => false, runVertexTurn: vi.fn(), shortVertexModelLabel: (m) => m,
         TAX_CENTER: { settings }, INTEL_HISTORY: [], INTEL_TOOL_SCHEMAS: [],
         intelContext: () => ({}), systemInstruction: () => 'sys', intelAbort: { signal: undefined },
         setIntelStatus, console: { warn: () => {} },

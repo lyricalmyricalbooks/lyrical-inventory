@@ -4963,11 +4963,11 @@
     </div>
   </div>
 
-  <!-- The AI reader's keys: receipts, invoices, email and the assistant. -->
+  <!-- AI connection: one Google Cloud Model Garden model for everything, with old keys tucked below. -->
   <div id="settings-sec-ai" class="settings-section" style="display:none;">
-    <p class="settings-home-intro">Browser keys used by Intelligence chat and direct receipt scans on this device.</p>
+    <p class="settings-home-intro">One Google Cloud Model Garden model powers receipt scans, automated email scans, and Intelligence chat — with no API keys to manage.</p>
     <div class="settings-ai-callout">
-      <p>Automated email receipt scanning and outgoing mail use your server-side keys in Google Cloud Secret Manager, managed under <strong>Cloud services</strong>.</p>
+      <p>Model Garden calls run through your <strong>Cloud services</strong> backend and bill to your existing Google Cloud project (<code>lyricalmyrical-37c46</code>).</p>
       <button type="button" class="btn sm" data-action="settings.open" data-part="cloudservices">Open Cloud services →</button>
     </div>
     <div class="card tc-integrations-card" id="settings-ai-card">
@@ -4975,10 +4975,10 @@
         <div class="tc-integration-section" id="tc-integration-card-gemini">
           <div class="oc-collapse-head" role="button" tabindex="0" aria-expanded="true" aria-controls="tc-integration-body-gemini" onclick="toggleIntegrationSection('gemini')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleIntegrationSection('gemini');}">
             <div class="tc-service-header-left">
-              <div class="tc-service-badge badge-gemini" aria-hidden="true">♊</div>
+              <div class="tc-service-badge badge-gemini" aria-hidden="true">✦</div>
               <div class="tc-service-meta">
-                <strong class="tc-service-title">AI Assistant</strong>
-                <div class="tc-service-desc">Gemini, OpenRouter and Claude for chat, receipts, invoices and email.</div>
+                <strong class="tc-service-title">Google Cloud Model Garden</strong>
+                <div class="tc-service-desc">One model for chat, receipts, invoices, and automated email scans — zero API keys.</div>
               </div>
             </div>
             <div class="tc-service-header-right">
@@ -4988,40 +4988,39 @@
           </div>
           <div class="oc-collapse-body" id="tc-integration-body-gemini">
             <div class="tc-form-grid">
-              <div class="tc-form-group">
-                <label class="tc-form-label" for="tc-api-key">Gemini API Key</label>
-                <input type="password" id="tc-api-key" class="tc-form-input" placeholder="AI Studio key (AI_KEY)…" autocomplete="off">
-                <div class="tc-form-hint">Paste the key from Google AI Studio. It is stored on your own account, never shared.</div>
-                <div class="tc-form-actions-row">
-                  <button type="button" id="tc-test-gemini-btn" class="btn sm" onclick="testGeminiKeyFromSettings()">Test Google key</button>
-                </div>
-                <div id="tc-gemini-test-status" class="tc-form-hint" role="status" aria-live="polite">The app also tests your AI keys by itself once a week, and tells you if one stops working.</div>
+              <div class="tc-form-group tc-form-span-full">
+                <label class="tc-toggle-wrap">
+                  <input type="checkbox" id="tc-vertex-enabled" data-on-change="tc.vertexToggle">
+                  <span>Use Google Cloud Model Garden for all AI features</span>
+                </label>
+                <div class="tc-form-hint">Uses your backend’s built-in Google Cloud sign-in instead of separate API keys.</div>
               </div>
               <div class="tc-form-group">
-                <label class="tc-form-label" for="tc-backup-key">Backup AI Key <span class="tc-form-optional">(optional)</span></label>
-                <input type="password" id="tc-backup-key" class="tc-form-input" placeholder="OpenRouter key (sk-or-v1-…)…" autocomplete="off">
-                <div class="tc-form-hint">Save your OpenRouter key here once. Intelligence chat, receipt and invoice scans, email extraction and postage readers use it automatically when Gemini cannot answer or runs out of quota. The key is saved in your app account settings.</div>
-                <div class="tc-form-actions-row">
-                  <button type="button" id="tc-test-backup-btn" class="btn sm" onclick="testOpenRouterConnectionFromSettings()">Test OpenRouter</button>
-                </div>
-                <div id="tc-backup-test-status" class="tc-form-hint" role="status" aria-live="polite">Tests your key and sends one tiny request through the selected model, or OpenRouter’s free router when the model is blank.</div>
+                <label class="tc-form-label" for="tc-vertex-model-select">Model</label>
+                <select id="tc-vertex-model-select" class="tc-form-select" data-on-change="tc.vertexSelect">
+                  <option value="deepseek-ai/deepseek-v4.1-flash-1214-maas">DeepSeek V4.1 Flash (1214)</option>
+                  <option value="deepseek-ai/deepseek-v4.1-flash-1017-maas">DeepSeek V4.1 Flash (1017)</option>
+                  <option value="deepseek-ai/deepseek-v4.1-flash-maas">DeepSeek V4.1 Flash (rolling)</option>
+                  <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
+                  <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash-Lite</option>
+                  <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
+                  <option value="__custom__">Custom Model Garden ID…</option>
+                </select>
+                <div class="tc-form-hint" id="tc-vertex-model-note">Pick a preset or click Refresh models to pull live Google models from your project.</div>
               </div>
               <div class="tc-form-group">
-                <label class="tc-form-label" for="tc-backup-model">Backup Model</label>
-                <input type="text" id="tc-backup-model" class="tc-form-input" placeholder="openrouter/free (automatic default)" autocomplete="off" spellcheck="false">
-                <div class="tc-form-hint">Optional. Leave blank to select an available free model automatically. A custom OpenRouter model uses that model’s pricing and must support tools for chat, and images and structured output for scans. Keep Intelligence on Auto for automatic fallback.</div>
+                <label class="tc-form-label" for="tc-vertex-model">Model Garden ID</label>
+                <input type="text" id="tc-vertex-model" class="tc-form-input" placeholder="deepseek-ai/deepseek-v4.1-flash-1214-maas" autocomplete="off" spellcheck="false">
+                <div class="tc-form-hint">Copy the exact ID shown on the model card if Google uses a different snapshot name.</div>
               </div>
-              <div class="tc-form-group" id="tc-claude-group">
-                <span class="tc-form-label">Claude <span class="tc-form-optional">(optional, set up on your website)</span></span>
-                <div class="tc-toggle-row">
-                  <label class="tc-toggle-wrap"><input type="checkbox" id="tc-claude-on" data-on-change="tc.claudeOn"><span>Use Claude</span></label>
-                  <label class="tc-toggle-wrap"><input type="checkbox" id="tc-claude-first"><span>Ask Claude first</span></label>
-                </div>
-                <div class="tc-form-hint">Claude uses the key, monthly limit and credits from your website (Settings › General › AI writing assistant), so it only spends credits you bought. If they run out, Claude pauses until you press Try again.</div>
-                <div class="tc-form-actions-row">
-                  <button type="button" id="tc-claude-check-btn" class="btn sm" data-action="tc.claudeCheck">Check Claude</button>
-                </div>
-                <div id="tc-claude-status" class="tc-form-hint" role="status" aria-live="polite"></div>
+              <div class="tc-form-group">
+                <label class="tc-form-label" for="tc-vertex-location">Region</label>
+                <select id="tc-vertex-location" class="tc-form-select">
+                  <option value="global">Global (recommended)</option>
+                  <option value="us-central1">us-central1</option>
+                  <option value="us-east5">us-east5</option>
+                </select>
+                <div class="tc-form-hint">DeepSeek V4.1 Flash and Gemini work best on Global.</div>
               </div>
               <div class="tc-form-group">
                 <label class="tc-form-label" for="tc-base-cur">Base Currency</label>
@@ -5030,7 +5029,70 @@
                 </select>
                 <div class="tc-form-hint">Every imported receipt is converted into this currency.</div>
               </div>
+              <div class="tc-form-group tc-form-span-full">
+                <label class="tc-toggle-wrap">
+                  <input type="checkbox" id="tc-vertex-pdf-fallback" checked>
+                  <span>Auto-use Gemini Flash-Lite on Google Cloud if the chosen model rejects a raw PDF receipt</span>
+                </label>
+                <div class="tc-form-hint">Same Google Cloud bill, still zero API keys. Images go straight to your chosen model.</div>
+              </div>
             </div>
+            <div class="tc-form-actions-row">
+              <button type="button" id="tc-vertex-test-btn" class="btn sm" data-action="tc.vertexTest">Test model</button>
+              <button type="button" id="tc-vertex-refresh-btn" class="btn sm" data-action="tc.vertexRefresh">Refresh models</button>
+              <a class="btn sm" href="https://console.cloud.google.com/vertex-ai/model-garden?project=lyricalmyrical-37c46" target="_blank" rel="noopener noreferrer">Open Model Garden →</a>
+            </div>
+            <div id="tc-vertex-status" class="tc-form-hint" role="status" aria-live="polite">Non-Google models like DeepSeek need a one-time click on Enable inside Model Garden.</div>
+
+            <details class="tc-legacy-details" id="tc-legacy-ai-details">
+              <summary class="tc-legacy-summary">
+                <span class="tc-legacy-title">
+                  <strong>Old / backup connections</strong>
+                  <span>AI Studio key, OpenRouter backup, and website Claude</span>
+                </span>
+                <span class="tc-legacy-chev" aria-hidden="true">›</span>
+              </summary>
+              <div class="tc-legacy-body">
+                <div class="tc-form-grid">
+                  <div class="tc-form-group">
+                    <label class="tc-form-label" for="tc-api-key">Gemini API Key</label>
+                    <input type="password" id="tc-api-key" class="tc-form-input" placeholder="AI Studio key (AI_KEY)…" autocomplete="off">
+                    <div class="tc-form-hint">Paste the key from Google AI Studio. It is stored on your own account, never shared.</div>
+                    <div class="tc-form-actions-row">
+                      <button type="button" id="tc-test-gemini-btn" class="btn sm" onclick="testGeminiKeyFromSettings()">Test Google key</button>
+                    </div>
+                    <div id="tc-gemini-test-status" class="tc-form-hint" role="status" aria-live="polite">The app also tests your AI keys by itself once a week, and tells you if one stops working.</div>
+                  </div>
+                  <div class="tc-form-group">
+                    <label class="tc-form-label" for="tc-backup-key">Backup AI Key <span class="tc-form-optional">(optional)</span></label>
+                    <input type="password" id="tc-backup-key" class="tc-form-input" placeholder="OpenRouter key (sk-or-v1-…)…" autocomplete="off">
+                    <div class="tc-form-hint">Save your OpenRouter key here once. Intelligence chat, receipt and invoice scans, email extraction and postage readers use it automatically when Gemini cannot answer or runs out of quota. The key is saved in your app account settings.</div>
+                    <div class="tc-form-actions-row">
+                      <button type="button" id="tc-test-backup-btn" class="btn sm" onclick="testOpenRouterConnectionFromSettings()">Test OpenRouter</button>
+                    </div>
+                    <div id="tc-backup-test-status" class="tc-form-hint" role="status" aria-live="polite">Tests your key and sends one tiny request through the selected model, or OpenRouter’s free router when the model is blank.</div>
+                  </div>
+                  <div class="tc-form-group">
+                    <label class="tc-form-label" for="tc-backup-model">Backup Model</label>
+                    <input type="text" id="tc-backup-model" class="tc-form-input" placeholder="openrouter/free (automatic default)" autocomplete="off" spellcheck="false">
+                    <div class="tc-form-hint">Optional. Leave blank to select an available free model automatically. A custom OpenRouter model uses that model’s pricing and must support tools for chat, and images and structured output for scans. Keep Intelligence on Auto for automatic fallback.</div>
+                  </div>
+                  <div class="tc-form-group" id="tc-claude-group">
+                    <span class="tc-form-label">Claude <span class="tc-form-optional">(optional, set up on your website)</span></span>
+                    <div class="tc-toggle-row">
+                      <label class="tc-toggle-wrap"><input type="checkbox" id="tc-claude-on" data-on-change="tc.claudeOn"><span>Use Claude</span></label>
+                      <label class="tc-toggle-wrap"><input type="checkbox" id="tc-claude-first"><span>Ask Claude first</span></label>
+                    </div>
+                    <div class="tc-form-hint">Claude uses the key, monthly limit and credits from your website (Settings › General › AI writing assistant), so it only spends credits you bought. If they run out, Claude pauses until you press Try again.</div>
+                    <div class="tc-form-actions-row">
+                      <button type="button" id="tc-claude-check-btn" class="btn sm" data-action="tc.claudeCheck">Check Claude</button>
+                    </div>
+                    <div id="tc-claude-status" class="tc-form-hint" role="status" aria-live="polite"></div>
+                  </div>
+                </div>
+              </div>
+            </details>
+
             <div class="tc-form-actions-row">
               <button id="tc-save-config-btn" class="btn gold" onclick="saveTaxCenterSettings()">Save AI settings</button>
             </div>

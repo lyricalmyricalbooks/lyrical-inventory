@@ -1,6 +1,12 @@
 import { getStorage } from 'firebase-admin/storage';
-import { STORAGE_BUCKET } from './config.js';
+import { PROJECT_ID, STORAGE_BUCKET } from './config.js';
 import { checkRateLimit, readAppBackupAiSettings } from './store.js';
+import {
+  DEFAULT_VERTEX_LOCATION,
+  DEFAULT_VERTEX_MODEL,
+  testVertexModel,
+  vertexGenerateRead,
+} from './vertex-ai.js';
 
 export const RECEIPT_MODEL_FALLBACKS = [
   'gemini-3.8-flash',
@@ -146,6 +152,19 @@ async function callOpenRouterBackup(backup, request, files, fetchImpl) {
 
 export async function runReceiptAiRead(request, files, opts = {}) {
   const fetchImpl = opts.fetchImpl || globalThis.fetch;
+  if (opts.aiProvider === 'vertex') {
+    const out = await vertexGenerateRead({
+      projectId: opts.vertexProjectId || PROJECT_ID,
+      model: opts.vertexModel || DEFAULT_VERTEX_MODEL,
+      location: opts.vertexLocation || DEFAULT_VERTEX_LOCATION,
+      parts: [{ text: `${receiptPrompt()}\n\n${JSON.stringify(request)}` }, ...files],
+      maxOutputTokens: 8192,
+      pdfFallback: opts.vertexPdfFallback !== false,
+      fetchImpl,
+      ...(opts.getVertexToken ? { getToken: opts.getVertexToken } : {}),
+    });
+    return { text: out.text, finished: Boolean(out.text), via: out.via, model: out.model };
+  }
   const geminiKey = String(opts.geminiKey || '').trim();
   const geminiModel = opts.geminiModel || DEFAULT_GEMINI_MODEL;
   const openRouterKey = String(opts.openRouterKey || '').trim();
@@ -272,7 +291,7 @@ export async function extractReceipt(input = {}, deps = {}) {
     return { ok: true, receipts, via: out.via, model: out.model };
   } catch (err) {
     const msg = String(err?.message || '');
-    const safe = /^(Receipt |Sign in|Publisher |Invalid |Too many|Unsupported |AI |The OpenRouter)/.test(msg)
+    const safe = /^(Receipt |Sign in|Publisher |Invalid |Too many|Unsupported |AI |The OpenRouter|Google Cloud|Model |Permission denied|Anthropic )/.test(msg)
       ? msg
       : 'Receipt extraction failed. Check setup and retry.';
     return { ok: false, error: safe };
@@ -281,6 +300,25 @@ export async function extractReceipt(input = {}, deps = {}) {
 
 export async function testReceiptAi(deps = {}) {
   const fetchImpl = deps.fetchImpl || globalThis.fetch;
+  if (deps.aiProvider === 'vertex') {
+    const v = await testVertexModel({
+      projectId: deps.vertexProjectId || PROJECT_ID,
+      model: deps.vertexModel || DEFAULT_VERTEX_MODEL,
+      location: deps.vertexLocation || DEFAULT_VERTEX_LOCATION,
+      fetchImpl,
+      ...(deps.getVertexToken ? { getToken: deps.getVertexToken } : {}),
+    });
+    return {
+      ok: true,
+      aiStatus: v.status || (v.ok ? 200 : 0),
+      aiOk: Boolean(v.ok),
+      via: 'vertex',
+      model: v.model,
+      location: v.location,
+      needsEnable: Boolean(v.needsEnable),
+      ...(v.error ? { error: v.error } : {}),
+    };
+  }
   const geminiKey = String(deps.geminiKey || '').trim();
   const openRouterKey = String(deps.openRouterKey || '').trim();
   const openRouterModel = OPENROUTER_MODEL_RE.test(deps.openRouterModel || '') ? deps.openRouterModel : 'openrouter/free';

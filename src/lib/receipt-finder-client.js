@@ -642,6 +642,26 @@ export function describeAiTest(result, { cloud = isCloudRoute('receiptAi') } = {
     return { level: 'error', headline: result?.error || 'The AI test did not run.',
       steps: [cloud ? 'Check Settings › All settings › Cloud services and try again.' : 'Redeploy your Google Sheet script as a new version, then test again.'] };
   }
+  if (result.aiOk && result.via === 'vertex') {
+    return {
+      level: 'ready',
+      blocksScan: false,
+      headline: `Ready to scan via Google Cloud Model Garden (${result.model || 'selected model'}).`,
+      steps: [],
+    };
+  }
+  if (!result.aiOk && result.via === 'vertex') {
+    return {
+      level: 'error',
+      blocksScan: true,
+      headline: result.error || 'Google Cloud Model Garden test failed.',
+      steps: [
+        result.needsEnable
+          ? 'Open Vertex AI Model Garden in Google Cloud Console, click Enable on that model card, then test again.'
+          : 'Check Settings › AI and receipts (Model Garden model & region), then test again.',
+      ],
+    };
+  }
   if (result.aiOk && result.fallback && result.via === 'openrouter') {
     const why = result.geminiStatus ? ` (HTTP ${result.geminiStatus})` : '';
     return {
@@ -683,6 +703,14 @@ export async function checkReceiptFinderService({ endpoint, fetchImpl = fetch, s
         capabilities: { receiptExtraction: true, receiptSelfTest: true, receiptDailySweep: true },
         receiptAi: status?.receiptAi || {},
       };
+      if (status?.vertex?.enabled && status?.vertex?.model) {
+        return {
+          level: 'ready',
+          headline: `Ready to scan via Google Cloud Model Garden (${status.vertex.model}).`,
+          steps: [],
+          report,
+        };
+      }
       if (!status?.receiptAi?.geminiApiKey && !status?.receiptAi?.openRouterApiKey) {
         return {
           level: 'error',

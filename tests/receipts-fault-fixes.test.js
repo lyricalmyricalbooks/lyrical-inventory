@@ -281,6 +281,7 @@ describe('the receipt sweep', () => {
       names: ['sweepReceiptEmails'],
       deps: {
         TAX_CENTER: { settings: { geminiKey: 'k' }, businessExpenses: [] },
+        anyAiReady: (st) => Boolean(st?.geminiKey || st?.openRouterKey || st?.claudeOn || (st?.aiProvider === 'vertex' && st?.vertexModel)),
         sheetsUrl: 'https://script.example/exec',
         hasBackend: (_f, url) => Boolean(url),
         _gmailAction: async () => ({ ok: true, emails: emails.map(id => ({ id })) }),

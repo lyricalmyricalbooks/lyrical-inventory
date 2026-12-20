@@ -33,6 +33,7 @@ import { friendlyChatError, runIntelTurn } from '../lib/gemini-chat.js';
 import { askGeminiOrBackup } from '../lib/gemini-quota.js';
 import { friendlyOpenRouterError, runOpenRouterTurn } from '../lib/openrouter-chat.js';
 import { claudeOn, friendlyClaudeError, runClaudeTurn, withClaude } from '../lib/claude-chat.js';
+import { friendlyVertexError, runVertexTurn, shortVertexModelLabel, vertexOn } from '../lib/vertex-chat.js';
 import { closeIntelExchange, trimIntelHistory } from '../lib/intel-history.js';
 import { EXPENSE_CATEGORIES } from './receipts.js';
 import { _tcBuildLedger, _tcGetTripsSummaryAll, saveTaxCenter } from './taxcentre.js';
@@ -402,8 +403,8 @@ function intelBlocker() {
   // Either provider is enough to answer a question. Requiring Google here would
   // mean a publisher whose Google key has been rotated or restricted cannot use
   // the panel at all, which is the exact situation the backup exists for.
-  if (!TAX_CENTER?.settings?.geminiKey && !backupProvider() && !claudeOn(TAX_CENTER?.settings)) {
-    return 'Add your AI key in Settings and this panel can start answering questions.';
+  if (!vertexOn(TAX_CENTER?.settings) && !TAX_CENTER?.settings?.geminiKey && !backupProvider() && !claudeOn(TAX_CENTER?.settings)) {
+    return 'Pick a Google Cloud Model Garden model in Settings › AI and receipts and this panel can start answering questions.';
   }
   if (typeof navigator !== 'undefined' && navigator && navigator.onLine === false) {
     return 'You are offline. Everything already asked is still here, but a new question needs a connection.';
@@ -418,6 +419,7 @@ function intelBlocker() {
  * question to one model until the publisher picks something else.
  */
 function intelModelSwitchHtml() {
+  if (vertexOn(TAX_CENTER?.settings)) return '';
   const backup = backupProvider();
   const hasGemini = !!TAX_CENTER?.settings?.geminiKey;
   const hasClaude = claudeOn(TAX_CENTER?.settings);
@@ -600,6 +602,14 @@ async function askWithFallback(question, pref = 'auto') {
     signal: intelAbort.signal,
     ...window.shopAgent?.turn(INTEL_TOOL_SCHEMAS, setIntelStatus),
   };
+  if (vertexOn(TAX_CENTER?.settings)) {
+    setIntelStatus(`Asking ${shortVertexModelLabel(TAX_CENTER.settings.vertexModel)}…`);
+    return runVertexTurn({
+      ...shared,
+      model: TAX_CENTER.settings.vertexModel,
+      location: TAX_CENTER.settings.vertexLocation,
+    });
+  }
   const backup = backupProvider();
   const hasGemini = !!TAX_CENTER?.settings?.geminiKey;
   const hasClaude = claudeOn(TAX_CENTER?.settings);
@@ -722,6 +732,7 @@ async function sendIntelMessage() {
       // and a figure from Google are not equally trustworthy, and the publisher
       // is entitled to know which one they are reading.
       ...(out.via === 'openrouter' ? { via: 'backup', viaModel: String(out.model || '') } : {}),
+      ...(out.via === 'vertex' ? { via: 'vertex', viaModel: String(out.model || '') } : {}),
       ...(out.via === 'claude' ? { via: 'claude' } : {}),
     });
     // The stored history always ends with the words the publisher actually saw,
@@ -738,7 +749,7 @@ async function sendIntelMessage() {
       setIntelStatus('Stopped.');
     } else {
       console.error('Intelligence turn failed', e);
-      const own = e?.__alreadyFriendly ? e.message : (e?.__viaOpenRouter ? friendlyOpenRouterError(e) : friendlyChatError(e));
+      const own = e?.__alreadyFriendly ? e.message : (e?.__viaVertex ? friendlyVertexError(e) : (e?.__viaOpenRouter ? friendlyOpenRouterError(e) : friendlyChatError(e)));
       const friendly = e?.claudeError ? `${own} — and Claude could not either: ${friendlyClaudeError(e.claudeError)}` : own;
       INTEL_MESSAGES.push({
         role: 'app', at: Date.now(), tools: [], isError: true, question,

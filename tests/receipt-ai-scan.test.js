@@ -575,7 +575,7 @@ describe('AI receipt scan — cancellation and recovery', () => {
     const noKey = scanHarness({ reply: okReply({}), apiKey: '' });
     await noKey.run(form.cfg);
     expect(noKey.calls).toHaveLength(0);
-    expect(noKey.toasts[0].msg).toMatch(/API Key/i);
+    expect(noKey.toasts[0].msg).toMatch(/Model Garden|Settings › AI and receipts/i);
   });
 });
 

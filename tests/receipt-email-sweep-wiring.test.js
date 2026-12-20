@@ -64,6 +64,7 @@ describe('the receipt sweep is gated like every other background watch', () => {
       names: ['sweepReceiptEmails'],
       deps: {
         TAX_CENTER: { settings: configured ? { geminiKey: 'k' } : {}, businessExpenses: [] },
+        anyAiReady: (st) => Boolean(st?.geminiKey || st?.openRouterKey || st?.claudeOn || (st?.aiProvider === 'vertex' && st?.vertexModel)),
         sheetsUrl: configured ? 'https://script.example/exec' : '',
         hasBackend: (_f, url) => Boolean(url),
         _gmailAction: async (_op, _payload, qs) => {
@@ -135,6 +136,7 @@ describe('the receipt sweep is gated like every other background watch', () => {
       names: ['sweepReceiptEmails'],
       deps: {
         TAX_CENTER: { settings: { geminiKey: 'k' }, businessExpenses: [] },
+        anyAiReady: (st) => Boolean(st?.geminiKey || st?.openRouterKey || st?.claudeOn || (st?.aiProvider === 'vertex' && st?.vertexModel)),
         sheetsUrl: 'https://script.example/exec',
         hasBackend: (_f, url) => Boolean(url),
         _gmailAction: async () => { throw new Error('network down'); },
