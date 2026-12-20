@@ -90,14 +90,23 @@ function isReceiptMedia(att) {
 }
 
 async function gmailJson(path, { accessToken, fetchImpl = globalThis.fetch }) {
-  const res = await fetchImpl(`${GMAIL_API}${path}`, {
+  // Only GET requests use this helper. Never replay a send.
+  const read = () => fetchImpl(`${GMAIL_API}${path}`, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
-  if (!res.ok) {
-    const errText = await res.text().catch(() => '');
-    throw new Error(`Gmail API HTTP ${res.status}: ${errText.slice(0, 200)}`);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const res = await read();
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      throw new Error(`Gmail API HTTP ${res.status}: ${errText.slice(0, 200)}`);
+    }
+    try {
+      return await res.json();
+    } catch (err) {
+      if (!(err instanceof SyntaxError)) throw err;
+    }
   }
-  return res.json();
+  throw new Error('Gmail returned an incomplete response twice. Please try again.');
 }
 
 async function mapConcurrent(items, limit, fn) {

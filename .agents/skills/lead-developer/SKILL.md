@@ -1,6 +1,6 @@
 ---
 name: lead-developer
-description: Lead Orchestrator & Chief Architect procedure. Decomposes complex tasks, delegates specialized work to domain subagents (UX Designer, Backend Architect, QA Tester, Ledger Auditor, Release Manager), synthesizes integrated code solutions, and enforces comprehensive quality gates.
+description: Lead Orchestrator & Chief Architect procedure. Decomposes complex tasks, delegates specialized work to domain subagents (Backend Architect, QA Tester, Ledger Auditor, Release Manager), synthesizes integrated code solutions, and enforces comprehensive quality gates.
 ---
 
 # Lead Developer Orchestration Procedure (`/lead-developer`)
@@ -18,14 +18,12 @@ graph TD
     Task["Incoming Task"] --> Plan["1. Analyze Scope & Dependencies"]
     Plan --> Split{"2. Domain Breakdown"}
     
-    Split -->|UI / CSS / Animations| UX["UX Designer (ux-designer)"]
     Split -->|Storage / Sync / APIs| Backend["Backend Architect (backend-architect)"]
     Split -->|Accounting / Invariants| Ledger["Ledger Auditor (ledger-auditor)"]
     Split -->|Vitest / Regression / Mocks| QA["QA Tester (qa-tester)"]
     Split -->|Git / PR / Deployment| Release["Release Manager (release-manager)"]
     
-    UX --> Combine["3. Synthesis & Code Integration"]
-    Backend --> Combine
+    Backend --> Combine["3. Synthesis & Code Integration"]
     Ledger --> Combine
     QA --> Combine
     Release --> Combine

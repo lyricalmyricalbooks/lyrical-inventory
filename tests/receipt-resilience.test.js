@@ -80,7 +80,7 @@ describe('filesystem-safe naming', () => {
 });
 
 describe('receipt filenames', () => {
-  const now = new Date('2026-08-13T00:00:00Z');
+  const now = new Date(2026, 7, 13);
 
   it('names a receipt after the expense, date first', () => {
     expect(receiptFileName({
@@ -129,7 +129,7 @@ describe('receipt filenames', () => {
 });
 
 describe('receipt folders', () => {
-  const now = new Date('2026-08-13T00:00:00Z');
+  const now = new Date(2026, 7, 13);
 
   it('files by tax year then category — the order the questions come in', () => {
     expect(receiptFolderPath({ date: '2026-05-10', cat: 'Office Supplies' }, now))
