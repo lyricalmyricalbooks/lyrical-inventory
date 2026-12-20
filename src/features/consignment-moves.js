@@ -12,7 +12,7 @@
 // arithmetic. Callers validate, repaint and toast; these change state, save and
 // queue the Sheet row. Nothing here runs at module-evaluation time.
 
-import { recomputeAfters, saveState, sheetsUrl } from '../main.js';
+import { recomputeAfters, saveState } from '../main.js';
 import { BOOKS, states } from '../core/store.js';
 import { consignmentSyncPayload, histMirrorForLedger, syncHistMirrorFromLedger } from '../lib/consignment.js';
 import { bookCurrencyCode } from '../lib/currency-migration.js';
@@ -103,7 +103,7 @@ function recordStoreReturn(bookId, storeId, { qty, date, cond, notes = '' }) {
 
 /** Keep the Sheet in step with a voided (or un-voided) consignment row. */
 function syncLedgerVoid(e, isVoided, book) {
-  if (!e || !sheetsUrl || !e.sheetsId) return;
+  if (!e || !e.sheetsId) return;
   if (isVoided) {
     syncToSheets({ action: 'delete', type: 'consignment', book: book.title, sheetsId: e.sheetsId });
   } else {

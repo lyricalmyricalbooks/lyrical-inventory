@@ -106,6 +106,41 @@ describe('cloud-api.js', () => {
     expect(html).not.toContain('Check failed');
   });
 
+  it('shows the selected cloud model without duplicate key warnings and flags failed rows', async () => {
+    document.body.innerHTML = '<div id="cs-body"></div>';
+    window._fbReadCloudConfig = async () => ({ spreadsheetId: 'linked' });
+    window._fbCallCloud = async fn => fn === 'money'
+      ? { vertex: { enabled: true, model: 'example-model' } }
+      : { pending: 0, failed: 2 };
+    await renderCloudServices();
+    expect(document.body.textContent).toContain('Needs attention');
+    expect(document.body.textContent).toContain('example-model');
+    expect(document.body.textContent).not.toContain('Gemini receipt AI key');
+    expect(document.querySelector('#cs-outbox-drain').hidden).toBe(true);
+    expect(document.querySelector('#cs-outbox-retry').hidden).toBe(false);
+    expect(document.querySelector('#cs-save-cfg').closest('details').open).toBe(false);
+  });
+
+  it('keeps the current Sheet until the new destination passes verification', async () => {
+    document.body.innerHTML = '<div id="cs-body"></div>';
+    const spreadsheetId = 'abcdefghij1234567890';
+    const save = vi.fn();
+    window._fbSaveCloudConfig = save;
+    window._fbCallCloud = async () => ({});
+    await renderCloudServices();
+    const input = document.querySelector('#cs-sheet-url');
+    input.value = spreadsheetId;
+    const button = document.querySelector('#cs-sheet-save');
+    window._fbCallCloud = async () => { throw new Error('Access denied'); };
+    button.click();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(save).not.toHaveBeenCalled();
+    window._fbCallCloud = async () => ({ ok: true, spreadsheetId });
+    button.click();
+    await vi.waitFor(() => expect(save).toHaveBeenCalledWith({ spreadsheetId, spreadsheetUrl: spreadsheetId }));
+    delete window._fbSaveCloudConfig;
+  });
+
   it('renders live Cloud services status, active service account, and Gmail OAuth row', async () => {
     document.body.innerHTML = '<div id="cs-body"></div>';
     window._fbReadBackendRoutes = async () => ({ shipping: 'cloud' });
