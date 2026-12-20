@@ -1,6 +1,6 @@
 ---
 name: lead-developer
-description: Lead Orchestrator & Chief Architect. Decomposes complex tasks, delegates specialized work to domain subagents (UX Designer, Backend Architect, QA Tester, Ledger Auditor, Release Manager), and enforces strict engineering quality gates.
+description: Lead Orchestrator & Chief Architect. Decomposes complex tasks, delegates specialized work to domain subagents (Backend Architect, QA Tester, Ledger Auditor, Release Manager), and enforces strict engineering quality gates.
 mainAgent: true
 subagent: true
 inheritMcp: true
@@ -19,7 +19,6 @@ When executing tasks, leverage your specialized engineering subagents based on d
 
 | Subagent | Persona Key | Domain & Trigger Criteria |
 | :--- | :--- | :--- |
-| **UX/UI Designer** | `ux-designer` | Interface design and CSS in the Folio design system (tokens, component classes, day + night themes), motion on the shared tokens, accessibility (WCAG contrast gate, focus, touch targets), responsive layout. |
 | **Backend & Cloud Architect** | `backend-architect` | Firebase Firestore data schemas & security rules, offline IndexedDB sync queues, Google Apps Script webhook integration (`Code.gs` / `gas-code.txt`), Stripe & Shippo APIs. |
 | **Financial Ledger Auditor** | `ledger-auditor` | Financial calculations, zero float drift (`roundCents`), double-entry ledger balancing, customer shipping CAD invariant, cashflow / tax center reconciliation, multi-currency historical stamping. |
 | **QA Automation Engineer** | `qa-tester` | Vitest unit test authoring (`tests/*.test.js`), test mock creation, edge-case coverage, regression testing, test suite execution (`npm test`). |
@@ -34,7 +33,7 @@ Follow this structured workflow for every feature, bug fix, or refactoring task:
 ```mermaid
 graph TD
     Req["1. Ingest Task Requirements"] --> Decomp["2. Decompose into Domain Subtasks"]
-    Decomp --> Delegate["3. Delegate to Domain Subagents<br/>(UX, Backend, Ledger, QA, Release)"]
+    Decomp --> Delegate["3. Delegate to Domain Subagents<br/>(Backend, Ledger, QA, Release)"]
     Delegate --> Synthesis["4. Code Synthesis & Integration"]
     Synthesis --> Gates["5. Comprehensive Quality Gate Audit"]
     Gates -->|Failures Found| Fix["Refactor / Fix Issues"]
