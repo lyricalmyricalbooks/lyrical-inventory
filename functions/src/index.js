@@ -295,6 +295,8 @@ export const money = onCall(
       return testReceiptAi({
         geminiKey: GEMINI_API_KEY.value(),
         geminiModel: cfg.geminiModel,
+        openRouterKey: OPENROUTER_API_KEY.value(),
+        openRouterModel: cfg.openRouterModel,
       });
     }
 

@@ -637,10 +637,19 @@ export async function testReceiptAiService({ endpoint, idToken = '', fetchImpl =
 }
 
 // Turns that live result into the same shape the setup panel already renders.
-export function describeAiTest(result) {
+export function describeAiTest(result, { cloud = isCloudRoute('receiptAi') } = {}) {
   if (!result?.ok) {
     return { level: 'error', headline: result?.error || 'The AI test did not run.',
-      steps: ['Redeploy your Google Sheet script as a new version, then test again.'] };
+      steps: [cloud ? 'Check Settings › All settings › Cloud services and try again.' : 'Redeploy your Google Sheet script as a new version, then test again.'] };
+  }
+  if (result.aiOk && result.fallback && result.via === 'openrouter') {
+    const why = result.geminiStatus ? ` (HTTP ${result.geminiStatus})` : '';
+    return {
+      level: 'warn',
+      blocksScan: false,
+      headline: `Gemini key was refused${why} — using OpenRouter backup (${result.model || 'openrouter/free'}).`,
+      steps: ['Replace GEMINI_API_KEY in Google Cloud Secret Manager whenever you want Gemini back as the primary reader.'],
+    };
   }
   if (result.aiOk) {
     return { level: 'ready', headline: `Ready to scan using ${result.model || 'the default model'}. Google accepted the key.`, steps: [] };
@@ -648,12 +657,21 @@ export function describeAiTest(result) {
   const failure = classifyReceiptAiFailure(result.aiStatus);
   if (!failure) {
     return { level: 'error', headline: `Google answered the test with an error (${result.aiStatus}).`,
-      steps: ['Try the test again in a few minutes. If it keeps happening, check the key in your script’s Script Properties.'] };
+      steps: [cloud ? 'Try the test again in a few minutes. If it keeps happening, check GEMINI_API_KEY and OPENROUTER_API_KEY in Google Cloud Secret Manager.' : 'Try the test again in a few minutes. If it keeps happening, check the key in your script’s Script Properties.'] };
   }
+  const headline = cloud
+    ? failure.headline.replace('in your script', 'in Google Cloud Secret Manager')
+    : failure.headline;
+  const help = cloud
+    ? failure.help
+      .replaceAll('in your Google Sheet script', 'in Google Cloud Secret Manager')
+      .replaceAll('in its Script Properties', 'in Google Cloud Secret Manager')
+      .replaceAll('in your Script Properties', 'in Google Cloud Secret Manager')
+    : failure.help;
   // Only a key problem is the publisher's to fix before scanning. A spent
   // allowance or an outage at Google's end is a wait, not a misconfiguration,
   // and must not be reported as a rejected key or block the button.
-  return { level: failure.blocksScan ? 'error' : 'warn', headline: failure.headline, steps: [failure.help], blocksScan: failure.blocksScan };
+  return { level: failure.blocksScan ? 'error' : 'warn', headline, steps: [help], blocksScan: failure.blocksScan };
 }
 
 export async function checkReceiptFinderService({ endpoint, fetchImpl = fetch, signal }) {

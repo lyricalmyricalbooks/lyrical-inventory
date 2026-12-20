@@ -5,7 +5,7 @@ import { proxyZonos } from '../src/proxies/zonos.js';
 import { proxyBigCartel, isValidBigCartelUrl } from '../src/proxies/bigcartel.js';
 import { fetchReceiptLink, isPrivateIp } from '../src/proxies/link-fetch.js';
 import { plaidAction } from '../src/plaid.js';
-import { extractReceipt, receiptModelChain, isModelRefused } from '../src/receipt-ai.js';
+import { extractReceipt, receiptModelChain, isModelRefused, testReceiptAi } from '../src/receipt-ai.js';
 import { buildMimeMessage, sendViaProvider } from '../src/mail/providers.js';
 import { buildNotifyEmailHtml, buildAuthorPaymentEmailHtml } from '../src/mail/templates.js';
 import { parseGmailPayload, extractBigCartelFinancials, getGmailProfile, listGmailMessages, getGmailMessage, getAttachment } from '../src/gmail.js';
@@ -409,5 +409,41 @@ describe('Phase 4 & 5 — Scheduler Tick, Sheets Helpers, Idempotency & Gmail Ad
     expect(urls.some(u => u.includes('pageToken=tok1'))).toBe(true);
     expect(urls.some(u => u.includes('format=metadata'))).toBe(true);
     expect(urls.some(u => u.includes('/attachments/att-9'))).toBe(true);
+  });
+
+  it('testReceiptAi falls back to OpenRouter when Gemini returns 402 and reports failure if both fail', async () => {
+    const fetchFallback = async (url) => {
+      if (String(url).includes('generativelanguage.googleapis.com')) {
+        return { ok: false, status: 402 };
+      }
+      return { ok: true, status: 200 };
+    };
+    const fallbackOut = await testReceiptAi({
+      geminiKey: 'gem-bad',
+      geminiModel: 'gemini-3.8-flash',
+      openRouterKey: 'or-good',
+      openRouterModel: 'openrouter/free',
+      fetchImpl: fetchFallback,
+    });
+    expect(fallbackOut).toMatchObject({
+      ok: true,
+      aiOk: true,
+      via: 'openrouter',
+      fallback: true,
+      geminiStatus: 402,
+      model: 'openrouter/free',
+    });
+
+    const bothFail = await testReceiptAi({
+      geminiKey: 'gem-bad',
+      openRouterKey: 'or-bad',
+      fetchImpl: async () => ({ ok: false, status: 402 }),
+    });
+    expect(bothFail).toMatchObject({
+      ok: true,
+      aiOk: false,
+      aiStatus: 402,
+      openRouterStatus: 402,
+    });
   });
 });

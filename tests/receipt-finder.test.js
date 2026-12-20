@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { setRoutesCacheForTest } from '../src/lib/cloud-api.js';
 import { receiptQuery, receiptMoney, receiptDate, normalizeFoundReceipt, receiptProblems, receiptDuplicate, receiptReviewStatus, receiptExpense, mergeFinderSnapshot, receiptSkipReason, emailSenderName, emailDay, receiptWaitReason } from '../src/lib/receipt-finder.js';
-import { createReceiptFinderClient, extractFoundReceipts, decodeGmailBase64, gmailMessage, checkReceiptFinderService, testReceiptAiService } from '../src/lib/receipt-finder-client.js';
+import { createReceiptFinderClient, extractFoundReceipts, decodeGmailBase64, gmailMessage, checkReceiptFinderService, testReceiptAiService, describeAiTest } from '../src/lib/receipt-finder-client.js';
 import { flushReceiptOutbox } from '../src/lib/receipt-finder-outbox.js';
 
 const email = { id: 'mail1', account: 'publisher@example.com', fileParts: [{ attachmentId: 'pdf1' }] };
@@ -207,6 +207,21 @@ describe('read-only Gmail and protected extraction', () => {
       setRoutesCacheForTest({});
       delete window._fbCallCloud;
     }
+  });
+  it('allows scans to continue on OpenRouter fallback and names Secret Manager on Cloud AI errors', () => {
+    const fallback = describeAiTest(
+      { ok: true, aiOk: true, via: 'openrouter', fallback: true, geminiStatus: 402, model: 'openrouter/free' },
+      { cloud: true },
+    );
+    expect(fallback.level).toBe('warn');
+    expect(fallback.blocksScan).toBe(false);
+    expect(fallback.headline).toContain('OpenRouter backup');
+    expect(fallback.steps[0]).toContain('Secret Manager');
+
+    const hardFail = describeAiTest({ ok: true, aiOk: false, aiStatus: 402 }, { cloud: true });
+    expect(hardFail.blocksScan).toBe(true);
+    expect(hardFail.headline).toContain('Secret Manager');
+    expect(hardFail.steps[0]).not.toContain('Script Properties');
   });
   it('reads the subject, sender and date whatever case Gmail writes the header names in', () => {
     // Gmail sends "Subject"; matching only "subject" left every email blank,
