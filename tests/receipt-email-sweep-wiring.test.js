@@ -59,11 +59,18 @@ describe('the receipt sweep is gated like every other background watch', () => {
     online = true, visible = true, configured = true, dueOverride = null,
   } = {}) {
     const calls = { noteSuccess: [], noteFailure: [], fetch: [] };
+    const depsFetch = async () => { calls.fetch.push(1); return { ok: true, json: async () => ({ ok: true, emails: [] }) }; };
     const harness = buildHarness({
       names: ['sweepReceiptEmails'],
       deps: {
         TAX_CENTER: { settings: configured ? { geminiKey: 'k' } : {}, businessExpenses: [] },
         sheetsUrl: configured ? 'https://script.example/exec' : '',
+        hasBackend: (_f, url) => Boolean(url),
+        _gmailAction: async (_op, _payload, qs) => {
+          const res = await depsFetch(`https://script.example/exec?${qs}`);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return res.json();
+        },
         browserWatchState: () => ({ online, visible }),
         dueForCheck: (opts) => (dueOverride !== null ? dueOverride : (opts.online && opts.configured && opts.visible && !opts.busy)),
         effectiveInterval: (base) => base,
@@ -129,6 +136,8 @@ describe('the receipt sweep is gated like every other background watch', () => {
       deps: {
         TAX_CENTER: { settings: { geminiKey: 'k' }, businessExpenses: [] },
         sheetsUrl: 'https://script.example/exec',
+        hasBackend: (_f, url) => Boolean(url),
+        _gmailAction: async () => { throw new Error('network down'); },
         browserWatchState: () => ({ online: true, visible: true }),
         dueForCheck: () => true,
         effectiveInterval: (b) => b,
