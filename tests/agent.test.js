@@ -639,6 +639,46 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
     expect(document.querySelector('.ag-root [role="status"]').textContent).toContain('no longer open');
   });
 
+  it('updates #ag-view on navigation and shows fresh values when replacing an open inline edit', async () => {
+    const workA = {
+      id: 'w-a',
+      kind: 'work',
+      name: 'Draft A',
+      status: 'open',
+      step: { area: 'customer', bookId: 'one', reason: 'First', draft: 'Alpha draft' },
+    };
+    const workB = {
+      id: 'w-b',
+      kind: 'work',
+      name: 'Draft B',
+      status: 'open',
+      step: { area: 'customer', bookId: 'one', reason: 'Second', draft: 'Beta draft' },
+    };
+    await mountDesk({ records: [workA, workB] });
+    expect(document.getElementById('ag-view').value).toBe('assistant');
+
+    document.querySelector('[data-agent="page"][data-key="approvals"]').click();
+    await flush();
+    expect(document.getElementById('ag-view').value).toBe('approvals');
+
+    // Open item A and edit its draft without submitting.
+    document.querySelector('[data-agent="rewrite"][data-key="w-a"]').click();
+    await flush();
+    const taA = document.querySelector('#ag-inline-value');
+    taA.value = 'Stale unsaved edit for A';
+    taA.dispatchEvent(new Event('input', { bubbles: true }));
+
+    // Replace item A with item B — must show item B's fresh value, not item A's stale draft.
+    document.querySelector('[data-agent="rewrite"][data-key="w-b"]').click();
+    await flush();
+    expect(document.querySelector('#ag-inline-value').value).toBe('Beta draft');
+
+    // Navigating to Activity updates #ag-view.value rather than keeping 'approvals'.
+    document.querySelector('[data-agent="page"][data-key="activity"]').click();
+    await flush();
+    expect(document.getElementById('ag-view').value).toBe('activity');
+  });
+
   it('fills #ag-request on drawer chip click without auto-sending AI and preserves disclosure/focus across redraws', async () => {
     const allowedRef = { value: true };
     const { intelApi } = await mountDesk({

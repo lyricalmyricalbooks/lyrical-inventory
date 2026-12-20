@@ -175,7 +175,12 @@ export async function mount(app) {
     const skipDraftTypes = new Set(['file', 'button', 'submit', 'reset']);
     const drafts = preserveDrafts
       ? [...container.querySelectorAll('input, textarea, select')]
-          .filter((n) => !skipDraftTypes.has((n.type || '').toLowerCase()) && (n.id || n.getAttribute?.('name')))
+          .filter(
+            (n) =>
+              n.id !== 'ag-view' &&
+              !skipDraftTypes.has((n.type || '').toLowerCase()) &&
+              (n.id || n.getAttribute?.('name')),
+          )
           .map((n) => ({
             id: n.id || '',
             formId: n.form?.id || '',
@@ -305,7 +310,7 @@ export async function mount(app) {
     drawer.close();
     page = next;
     app.switchTab('intel');
-    draw();
+    draw({ preserveDrafts: false });
     root.scrollIntoView({ block: 'nearest' });
   }
   function form() {
