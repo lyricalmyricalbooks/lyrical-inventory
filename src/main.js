@@ -1160,7 +1160,7 @@ import {
 import { STRIPE_CHARGE_PI_KEY, isWebsiteFulfilled, promisedPreorders, rememberChargeIntents } from './lib/website-link.js';
 import { startAppSearch } from './features/app-search.js';
 import { cloudCostsRow, preloadCloudCosts, renderCloudCosts, startCloudCosts } from './features/cloud-costs.js';
-import { BACKEND_FEATURES, callCloud, hasBackend, isCloudRoute, loadBackendRoutes } from './lib/cloud-api.js';
+import { BACKEND_FEATURES, callCloud, hasBackend, isCloudRoute, loadBackendRoutes, queueSheetsOutbox } from './lib/cloud-api.js';
 import { appSwitchBooksReady, openWebsiteDetailDiffs, openWebsiteShopBooks, refreshAppSwitch, startAppSwitch } from './features/app-switch.js';
 import { WEBSITE_TAB_NAME, openOnWebsiteHtml, websiteOrderUrl } from './lib/app-switch.js';
 import { reviewTaskStillOpen } from './lib/review-queue.js';
@@ -6292,7 +6292,47 @@ export function switchTab(name) {
           ready: () => !catalogLoadFailed && !startupPreviewActive() && !TAX_CENTER?._preview,
           context: () => ({books:BOOKS, states, today:today(), input:attentionInput(), activeBook}),
           intel: () => intelScreen.get(), switchTab, switchBook, openTodoItem, openFairKitModal: reviewFairPacking,
-          sheets: () => sheetsUrl, quick: () => quickLogFeature.get(), showToast,
+          sheets: () => sheetsUrl,
+          hasSheets: () => hasBackend('sheets', sheetsUrl),
+          isFirestoreBook: (bookId) => !!window._useFirestoreForBook?.(bookId),
+          bankData: () => {
+            try {
+              const uid = window._fbAuth?.currentUser?.uid || '';
+              return JSON.parse(localStorage.getItem(`lyrical-bank-check-v1:${uid}`) || 'null');
+            } catch { return null; }
+          },
+          saveReceipt: (file, bookTitle, meta) => saveReceiptBestEffort(file, bookTitle, meta),
+          exportExpenseRow: async (payload) => {
+            if (isTestBookId(payload?.book)) return { skipped: true };
+            if (isCloudRoute('sheets')) {
+              return queueSheetsOutbox(payload.sheetsId, payload);
+            }
+            if (!sheetsUrl) throw Object.assign(Error('No Google Sheet connected'), { definite: true });
+            try {
+              return await postToSheets({
+                version: 2,
+                eventId: payload.sheetsId,
+                action: 'add',
+                sentAt: new Date().toISOString(),
+                payload,
+              }, sheetsUrl, { simulate: false });
+            } catch (err) {
+              const msg = String(err?.message || '');
+              if (/rejected/i.test(msg)) err.definite = true;
+              throw err;
+            }
+          },
+          onExpenseSaved: (bookId, expense) => {
+            const st = states[bookId];
+            if (!st) return;
+            st.expenses ||= [];
+            if (!st.expenses.some(e => e && e.operationId === expense.operationId)) {
+              st.expenses.unshift(expense);
+            }
+            if (activeBook === bookId) renderExpenses();
+            updateDash();
+          },
+          quick: () => quickLogFeature.get(), showToast,
         })).catch(e => console.warn('Agent unavailable',e));
       } else window.shopAgent?.hide();
     }

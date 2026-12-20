@@ -8,6 +8,7 @@ import {
   lockReconciliation,
   reopenReconciliation,
   isLineReconciled,
+  lockedBankPeriodFor,
   appendAuditEntry,
   mergeAuditLog,
 } from '../src/lib/bank-reconcile.js';
@@ -81,6 +82,13 @@ describe('Statement-Cycle Reconciliation, Period Lock, and Exports', () => {
     // Reopening unlocks lines
     const reopened = reopenReconciliation(locked.recon, 'Need adjustment');
     expect(isLineReconciled('c2', { [reopened.id]: reopened })).toBe(false);
+
+    // Locked period helper checks both explicit line lock and account + statementDate
+    expect(lockedBankPeriodFor({ bankLine: 'c2', date: '2026-12-10' }, { reconciliations: recs })?.reason).toContain('TD Chequing · 2026-11-30');
+    expect(lockedBankPeriodFor({ bankAccount: 'TD Chequing', date: '2026-11-20' }, { reconciliations: recs })?.reason).toContain('2026-11-20');
+    expect(lockedBankPeriodFor({ bankAccount: 'TD Chequing', date: '2026-12-01' }, { reconciliations: recs })).toBeNull();
+    expect(lockedBankPeriodFor({ bankAccount: 'TD Visa', date: '2026-11-20' }, { reconciliations: recs })).toBeNull();
+    expect(lockedBankPeriodFor({ bankLine: 'c2', date: '2026-11-20' }, { reconciliations: { [reopened.id]: reopened } })).toBeNull();
   });
 
   it('computes checking vs credit card Register Balances anchored by locked reconciliations', () => {

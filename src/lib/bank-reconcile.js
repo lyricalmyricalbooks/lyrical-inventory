@@ -65,6 +65,57 @@ export function isLineReconciled(lineId, reconciliations = {}) {
 }
 
 /**
+ * Checks whether a record (expense, bank line, or proposed edit) falls inside
+ * a locked Bank Check reconciliation period.
+ *
+ * Matches either:
+ *   1. An explicit `bankLine` (or `id` when `isBankLine` is true) cleared in a
+ *      locked reconciliation; or
+ *   2. An explicit `bankAccount` / `account` whose latest locked statement date
+ *      is on or after the record's ISO `date`.
+ *
+ * Returns `{ recon, reason }` when blocked, or `null` when allowed.
+ * @param {Record<string, any>} record
+ * @param {{ reconciliations?: Record<string, any> } | null | undefined} bankData
+ * @param {{ isBankLine?: boolean }} [opts]
+ * @returns {{ recon: any, reason: string } | null}
+ */
+export function lockedBankPeriodFor(record, bankData, { isBankLine = false } = {}) {
+  if (!record || typeof record !== 'object') return null;
+  const reconciliations = bankData?.reconciliations;
+  if (!reconciliations || typeof reconciliations !== 'object') return null;
+
+  const reconMap = reconciledLineMap(reconciliations);
+  const lineId = record.bankLine || (isBankLine ? record.id : '');
+  if (lineId) {
+    const lockedRecon = reconMap.get(String(lineId));
+    if (lockedRecon) {
+      const label = [lockedRecon.account, lockedRecon.statementDate].filter(Boolean).join(' · ') || lockedRecon.id;
+      return {
+        recon: lockedRecon,
+        reason: `Locked bank reconciliation period (${label}). Reopen that period in Bank Check before changing this record.`,
+      };
+    }
+  }
+
+  const account = String(record.bankAccount || record.account || '').trim();
+  const date = String(record.date || '').slice(0, 10);
+  if (account && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    const latest = latestLockedReconciliation(reconciliations, account);
+    const stmtDate = String(latest?.statementDate || '').slice(0, 10);
+    if (latest && /^\d{4}-\d{2}-\d{2}$/.test(stmtDate) && date <= stmtDate) {
+      const label = [latest.account, stmtDate].filter(Boolean).join(' · ');
+      return {
+        recon: latest,
+        reason: `Date ${date} falls inside the locked bank reconciliation period (${label}). Reopen that period in Bank Check before recording this entry.`,
+      };
+    }
+  }
+
+  return null;
+}
+
+/**
  * Return the most recent locked reconciliation for an account, or null.
  * @param {Record<string, any>} reconciliations
  * @param {string} account

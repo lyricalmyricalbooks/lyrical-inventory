@@ -6,6 +6,7 @@ import { buildHarness, appSource } from './helpers/extract-decl.js';
 import { escapeHtml } from '../src/lib/html.js';
 import { PUBLISHER_ONLY_TABS } from '../src/lib/help-guide.js';
 import { claudeOn, withClaude } from '../src/lib/claude-chat.js';
+import { lockedBankPeriodFor } from '../src/lib/bank-reconcile.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const INDEX_HTML = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
@@ -193,7 +194,7 @@ describe('when a question cannot be asked', () => {
 // ── Approving a change actually writes, and writes the right way ────────────
 
 describe('approving a batch of changes', () => {
-  function harness({ confirm = true, author = false, failSave = null } = {}) {
+  function harness({ confirm = true, author = false, failSave = null, bankData = null } = {}) {
     const BOOKS = { hound: { title: 'The Hound', isbn: '—', listPrice: 65 }, other: { title: 'Other', isbn: '—' } };
     const TAX_CENTER = {
       businessExpenses: [{ id: 'b1', desc: 'Train', cat: 'travel', amount: 120, currency: 'CAD', baseAmount: 120 }],
@@ -213,6 +214,8 @@ describe('approving a batch of changes', () => {
       saveTaxCenter: mk('taxCenter'),
       saveState: mk('bookState'),
       showToast: vi.fn(),
+      readCurrentBankData: () => bankData,
+      lockedBankPeriodFor,
       isAuthor: () => author, isPublisherSession: () => !author,
       confirmDialog: vi.fn().mockResolvedValue(confirm),
       setIntelStatus: vi.fn(), saveIntelThread: vi.fn(), renderIntel: vi.fn(),
@@ -363,6 +366,24 @@ describe('approving a batch of changes', () => {
     h.INTEL_PROPOSALS.set('b1', { ...batch([item()]), status: 'applied' });
     await h.apply('b1');
     expect(h.confirmDialog).not.toHaveBeenCalled();
+  });
+
+  it('blocks editing an expense that falls in a locked bank reconciliation period', async () => {
+    const h = harness({
+      bankData: {
+        reconciliations: {
+          r1: { id: 'r1', account: 'TD Chequing', statementDate: '2026-11-30', status: 'locked', clearedIds: [] },
+        },
+      },
+    });
+    h.TAX_CENTER.businessExpenses.push({ id: 77, desc: 'Paper', date: '2026-11-15', bankAccount: 'TD Chequing', cat: 'Supplies', amount: 25, currency: 'CAD' });
+    h.INTEL_PROPOSALS.set('b1', batch([item({
+      target: 'businessExpense', id: 77, bookId: null, record: 'Paper', field: 'cat', fieldLabel: 'Category', before: 'Supplies', after: 'Other', beforeText: 'Supplies', afterText: 'Other',
+    })]));
+    await h.apply('b1');
+    expect(h.saveTaxCenter).not.toHaveBeenCalled();
+    expect(h.TAX_CENTER.businessExpenses.find(e => e.id === 77).cat).toBe('Supplies');
+    expect(h.showToast).toHaveBeenCalledWith(expect.stringContaining('TD Chequing · 2026-11-30'), 'warn', expect.any(Number));
   });
 });
 
