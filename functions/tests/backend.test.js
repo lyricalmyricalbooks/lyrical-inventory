@@ -13,6 +13,7 @@ import { evaluateDueJobs } from '../src/scheduler.js';
 import { bookSheetName, normalizeCcy, rowSortKey, rowFingerprint, computeOverviewKpis, extractSpreadsheetId } from '../src/sheets.js';
 import { handleGmailAddonEvent } from '../src/gmail-addon.js';
 import { runIdempotent } from '../src/idempotency.js';
+import { resolveGoogleRedirectUri, resolveGmailAddonEndpoint, resolveRuntimeServiceAccount } from '../src/index.js';
 
 function createFakeDb() {
   const store = new Map();
@@ -373,5 +374,18 @@ describe('Phase 4 & 5 — Scheduler Tick, Sheets Helpers, Idempotency & Gmail Ad
     const saved = db._store.get('emailReceiptInbox/gmail_msg99');
     expect(saved.source).toBe('gmail-addon');
     expect(JSON.parse(saved.data).amount).toBe(55.25);
+  });
+
+  it('resolves canonical OAuth callback, add-on endpoint, and active runtime SA', () => {
+    expect(resolveGoogleRedirectUri({ headers: { host: 'googleauth-bhfe23m4nq-uc.a.run.app' } }))
+      .toBe('https://us-central1-lyricalmyrical-37c46.cloudfunctions.net/googleAuth/callback');
+    expect(resolveGoogleRedirectUri({ headers: { host: 'us-central1-lyricalmyrical-37c46.cloudfunctions.net' } }))
+      .toBe('https://us-central1-lyricalmyrical-37c46.cloudfunctions.net/googleAuth/callback');
+    expect(resolveGoogleRedirectUri({ headers: { host: '127.0.0.1:5001' } }))
+      .toBe('http://127.0.0.1:5001/lyricalmyrical-37c46/us-central1/googleAuth/callback');
+    expect(resolveGmailAddonEndpoint({ headers: { host: 'gmailaddon-bhfe23m4nq-uc.a.run.app' } }))
+      .toBe('https://us-central1-lyricalmyrical-37c46.cloudfunctions.net/gmailAddon');
+    expect(resolveRuntimeServiceAccount({})).toBe('inventory-functions@lyricalmyrical-37c46.iam.gserviceaccount.com');
+    expect(resolveRuntimeServiceAccount({ USE_DEDICATED_SA: 'false' })).toBe('448719824639-compute@developer.gserviceaccount.com');
   });
 });
