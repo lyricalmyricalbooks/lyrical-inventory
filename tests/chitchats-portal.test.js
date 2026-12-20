@@ -17,6 +17,11 @@ beforeEach(async () => {
   for (const [id, value] of Object.entries({ 'st-name': 'Jane', 'st-street1': '1 Main St', 'st-city': 'Toronto', 'st-state': 'ON', 'st-zip': 'M1M1M1', 'st-country': 'CA', 'sp-qty': '1', 'sp-customs-value': '25', 'sp-customs-description': 'Books', 'sp-weight': '250', 'sp-weight-unit': 'g', 'sp-length': '20', 'sp-width': '15', 'sp-height': '2', 'sp-dim-unit': 'cm' })) document.getElementById(id).value = value;
 });
 function reply(data) { return { ok: true, json: async () => ({ ok: true, status: 200, data }) }; }
+async function requestChitChatsRates() {
+  const done = shipping.calculateChitChatsRatesHandler();
+  await app.answerConfirm(true);
+  await done;
+}
 describe('Chit Chats portal and accounts', () => {
   it('saves the credentials and staging switch through the real settings form', async () => {
     document.getElementById('tc-cc-client-id').value = '456';
@@ -32,7 +37,7 @@ describe('Chit Chats portal and accounts', () => {
   it('shows real rate buttons and refuses a changed parcel without a charge', async () => {
     const fetch = vi.fn(async () => reply({ shipment: { id: paid.id, status: 'unpaid', rates: [{ postage_type: 'chit_chats_select', postage_description: 'Select', payment_amount: '9.68' }] } }));
     vi.stubGlobal('fetch', fetch);
-    await shipping.calculateChitChatsRatesHandler();
+    await requestChitChatsRates();
     const card = document.getElementById('chitchats-rates-card');
     expect(card.hidden).toBe(false);
     expect(card.textContent).toContain('9.68 CAD');
@@ -86,12 +91,12 @@ describe('Chit Chats portal and accounts', () => {
     }));
     document.getElementById('st-country').value = 'US'; document.getElementById('st-state').value = 'NY'; document.getElementById('st-zip').value = '10001';
     document.getElementById('sp-customs-hs').value = '4901.99'; document.getElementById('cc-origin-country').value = 'ca';
-    await shipping.calculateChitChatsRatesHandler();
+    await requestChitChatsRates();
     const created = calls[0].jsonPayload;
     expect(created).not.toHaveProperty('order_store');
     expect(Object.keys(created.line_items[0]).sort()).toEqual(['currency_code', 'description', 'hs_tariff_code', 'origin_country', 'quantity', 'value_amount']);
     document.getElementById('sp-weight').value = '400';
-    await shipping.calculateChitChatsRatesHandler();
+    await requestChitChatsRates();
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(calls.map(call => call.method)).toEqual(['POST', 'POST', 'DELETE']);
     expect(calls[2].endpoint).toMatch(/\/shipments\/CCFIRST$/);
@@ -112,7 +117,7 @@ describe('Chit Chats portal and accounts', () => {
       if (call.method === 'POST') return reply({ shipment: { id: paid.id, status: 'pending', rates: [{ postage_type: 'chit_chats_select', postage_description: 'Select', payment_amount: '8.10' }] } });
       return reply(call.method === 'PATCH' ? {} : { shipment: bought });
     }));
-    await shipping.calculateChitChatsRatesHandler();
+    await requestChitChatsRates();
     const done = shipping.buyChitChatsLabelHandler(0);
     await app.answerConfirm(true); await done;
     expect(app.main.TAX_CENTER.businessExpenses[0]).toMatchObject({ amount: 8.61, amountConfirmed: true });
@@ -121,7 +126,7 @@ describe('Chit Chats portal and accounts', () => {
   });
   it('will not buy on prices more than an hour old', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => reply({ shipment: { id: paid.id, status: 'pending', rates: [{ postage_type: 'chit_chats_select', postage_description: 'Select', payment_amount: '9.68' }] } })));
-    await shipping.calculateChitChatsRatesHandler();
+    await requestChitChatsRates();
     const state = readChitChatsState(account); state.draft.quotedAt = Date.now() - 2 * 60 * 60 * 1000; saveChitChatsState(account, state);
     const fetch = vi.fn(); vi.stubGlobal('fetch', fetch);
     await shipping.buyChitChatsLabelHandler(0);
