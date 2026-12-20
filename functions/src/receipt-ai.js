@@ -282,27 +282,79 @@ export async function extractReceipt(input = {}, deps = {}) {
 export async function testReceiptAi(deps = {}) {
   const fetchImpl = deps.fetchImpl || globalThis.fetch;
   const geminiKey = String(deps.geminiKey || '').trim();
-  if (!geminiKey) {
-    return { ok: true, aiStatus: 0, aiOk: false, model: '', error: 'GEMINI_API_KEY is not configured' };
+  const openRouterKey = String(deps.openRouterKey || '').trim();
+  const openRouterModel = OPENROUTER_MODEL_RE.test(deps.openRouterModel || '') ? deps.openRouterModel : 'openrouter/free';
+  let geminiStatus = 0;
+  let geminiModel = '';
+
+  if (geminiKey) {
+    geminiModel = receiptModelChain(deps.geminiModel)[0];
+    try {
+      const res = await fetchImpl(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:generateContent`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': geminiKey,
+          },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: 'ping' }] }],
+            generationConfig: { maxOutputTokens: 1 },
+          }),
+        },
+      );
+      geminiStatus = res.status;
+      if (res.status === 200) {
+        return { ok: true, aiStatus: 200, aiOk: true, via: 'gemini', model: geminiModel };
+      }
+    } catch {
+      geminiStatus = 0;
+    }
   }
-  const model = receiptModelChain(deps.geminiModel)[0];
-  try {
-    const res = await fetchImpl(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-      {
+
+  // Match runReceiptAiRead(): if Gemini is missing or unavailable (e.g. 402/429),
+  // probe the OpenRouter backup before blocking the scan.
+  if (openRouterKey) {
+    try {
+      const orRes = await fetchImpl('https://openrouter.ai/api/v1/chat/completions', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-goog-api-key': geminiKey,
+          Authorization: `Bearer ${openRouterKey}`,
+          'X-OpenRouter-Title': 'Lyrical Inventory',
         },
         body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: 'ping' }] }],
-          generationConfig: { maxOutputTokens: 1 },
+          model: openRouterModel,
+          messages: [{ role: 'user', content: 'ping' }],
+          max_tokens: 1,
         }),
-      },
-    );
-    return { ok: true, aiStatus: res.status, aiOk: res.status === 200, model };
-  } catch {
-    return { ok: true, aiStatus: 0, aiOk: false, model };
+      });
+      if (orRes.ok) {
+        return {
+          ok: true,
+          aiStatus: 200,
+          aiOk: true,
+          via: 'openrouter',
+          fallback: true,
+          geminiStatus,
+          model: openRouterModel,
+        };
+      }
+      return {
+        ok: true,
+        aiStatus: geminiStatus || orRes.status,
+        aiOk: false,
+        model: geminiModel || openRouterModel,
+        openRouterStatus: orRes.status,
+      };
+    } catch {
+      return { ok: true, aiStatus: geminiStatus, aiOk: false, model: geminiModel || openRouterModel };
+    }
   }
+
+  if (!geminiKey) {
+    return { ok: true, aiStatus: 0, aiOk: false, model: '', error: 'GEMINI_API_KEY is not configured' };
+  }
+  return { ok: true, aiStatus: geminiStatus, aiOk: false, model: geminiModel };
 }
