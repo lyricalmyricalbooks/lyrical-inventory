@@ -15,6 +15,12 @@ import {
   retryBookExpenseExport,
   verifyBookExpenseOp,
 } from './expense-op.js';
+import {
+  applyFieldCorrection,
+  createProposalGraph,
+  irreversibilityInfo,
+  setProposalItemStatus,
+} from './proposal-graph.js';
 import './desk.css';
 
 const el = (id) => document.getElementById(id);
@@ -402,11 +408,53 @@ export async function mount(app) {
       },
     };
   }
+  function proposalBundleCard(g) {
+    const stockLines = Object.entries(g.stockDeltasByBook || {})
+      .map(([bid, d]) => line(`${app.context().books[bid]?.title || bid} stock`, (d > 0 ? '+' : '') + d))
+      .join('');
+    const moneyLines = Object.entries(g.moneyDeltasByCurrency || {})
+      .map(([cur, amt]) => line(`Money · ${cur}`, `${amt > 0 ? '+' : ''}${Number(amt).toFixed(2)} ${cur}`))
+      .join('');
+    const rows = g.items
+      .map((it) => {
+        const blocked = g.blockedReasons?.[it.id];
+        const irr = it.irreversibility || irreversibilityInfo(it.sensitiveKind || it.kind);
+        const isInv = it.kind === 'invoice';
+        const summary = isInv
+          ? `${it.after?.num || ''} · Owner: ${app.context().books[it.ownerBookId]?.title || it.ownerBookId} · ${Number(it.after?.total || 0).toFixed(2)} ${it.currency}${it.emptyDueToDeps ? ' (skipped — no sales selected)' : ''}`
+          : JSON.stringify(it.after || {});
+        const controls =
+          it.status === 'blocked'
+            ? ''
+            : btn('pg-toggle', it.status === 'selected' ? 'Deselect' : 'Select', JSON.stringify([g.id, it.id, it.status === 'selected' ? 'deselected' : 'selected'])) +
+              btn('pg-toggle', 'Postpone', JSON.stringify([g.id, it.id, 'postponed'])) +
+              (it.kind !== 'invoice' ? btn('pg-edit', 'Correct field', JSON.stringify([g.id, it.id])) : '');
+        return `<div class="ag-card">
+          <strong>${esc(it.kind)}${it.sensitiveKind ? ' · Separate confirmation required' : ''}</strong>
+          <p>Status: ${esc(it.effectiveStatus || it.status)}${it.sources?.length ? ' · Sources: ' + esc(it.sources.join(', ')) : ''}</p>
+          ${it.before != null ? `<p>Before: ${esc(typeof it.before === 'object' ? JSON.stringify(it.before) : it.before)}</p>` : ''}
+          <p>After: ${esc(summary)}</p>
+          <p>${esc(irr.cannotUndo)}</p>
+          ${blocked ? `<p><strong>Blocked:</strong> ${esc(blocked)}</p>` : ''}
+          <div class="ag-line">${controls}</div>
+        </div>`;
+      })
+      .join('');
+    return card(
+      g.summary || 'Linked proposal plan',
+      stockLines + moneyLines + rows,
+      btn('pg-drop', 'Dismiss plan', g.id),
+    );
+  }
   function review() {
     if (!ready()) return '<p>Waiting for current records.</p>';
     report = inspect(app.context(), report?.area || 'overview', edit?.bookId || '', edit || {});
-    return `<div class="ag-line">${btn('all', 'Review whole shop')}${btn('new-expense', 'Log book expense')}${btn('bulk', 'Preview bulk edits')}${btn('receipts', 'Review receipts')}</div>
-      ${expenseDraft ? expenseForm() : ''}
+    const bundles = records()
+      .filter((x) => x.kind === 'proposal-graph' && x.status !== 'dismissed')
+      .map(proposalBundleCard)
+      .join('');
+    return `<div class="ag-line">${btn('all', 'Review whole shop')}${btn('new-expense', 'Log book expense')}${btn('new-plan', 'Plan linked changes')}${btn('bulk', 'Preview bulk edits')}${btn('receipts', 'Review receipts')}</div>
+      ${expenseDraft ? expenseForm() : ''}${bundles}
       ${records()
         .filter((x) => x.kind === 'work' && x.status === 'open')
         .map(workCard)
@@ -720,6 +768,77 @@ export async function mount(app) {
         report = null;
         navigate(id);
         return;
+      case 'new-plan': {
+        const ctx = app.context();
+        const bid = ctx.activeBook && ctx.activeBook !== 'all' && ctx.books[ctx.activeBook]
+          ? ctx.activeBook
+          : Object.keys(ctx.books)[0] || '';
+        const book = ctx.books[bid];
+        if (!book) throw Error('Load a title before creating a linked proposal.');
+        const stores = ctx.states[bid]?.stores || [];
+        const unbilled = (ctx.states[bid]?.ledger || []).filter(e => e && !e.voided && e.type === 'Sale' && e.status === 'pending' && !e.invoiceId);
+        const items = unbilled.slice(0, 10).map((e) => ({
+          id: 'sale-' + e.id,
+          kind: 'consignmentMove',
+          bookId: bid,
+          moveType: 'Sale',
+          before: { status: e.status, invoiceId: null },
+          after: { type: 'Sale', storeName: e.storeName || stores.find(st => st.id === e.storeId)?.name || 'Store', qty: e.qty, amountDue: e.amountDue },
+          sources: ['ledger:' + e.id],
+        }));
+        if (items.length) {
+          items.push({
+            id: 'inv-draft-' + bid,
+            kind: 'invoice',
+            ownerBookId: bid,
+            dependsOn: items.map((x) => x.id),
+            after: { taxRate: 0 },
+          });
+        }
+        if (!items.length) throw Error('No unbilled pending consignment sales found on this title.');
+        const graph = createProposalGraph({
+          id: 'pg-' + crypto.randomUUID(),
+          summary: `Unbilled consignment sales & draft invoice · ${book.title}`,
+          items,
+          ctx: { ...ctx, bankData: app.bankData?.() || null },
+        });
+        await save({ ...graph, kind: 'proposal-graph', name: graph.summary, status: 'open' });
+        navigate('approvals');
+        return;
+      }
+      case 'pg-toggle': {
+        const [gid, itemId, nextStatus] = JSON.parse(id);
+        const g = get(gid);
+        if (!g) return;
+        const updated = setProposalItemStatus(g, itemId, nextStatus, {
+          ...app.context(),
+          bankData: app.bankData?.() || null,
+        });
+        await save({ ...updated, kind: 'proposal-graph', name: updated.summary, status: 'open' });
+        break;
+      }
+      case 'pg-edit': {
+        const [gid, itemId] = JSON.parse(id);
+        const g = get(gid);
+        const it = g?.items?.find((x) => x.id === itemId);
+        if (!g || !it) return;
+        const field = window.prompt('Which field would you like to correct?', Object.keys(it.after || {})[0] || 'qty');
+        if (!field) return;
+        const expectedFieldVersion = Number(it.fieldVersions?.[field] || 0);
+        const value = window.prompt(`New value for ${field}`, String(it.after?.[field] ?? ''));
+        if (value == null) return;
+        const updated = applyFieldCorrection(g, itemId, field, value, {
+          expectedFieldVersion,
+          ctx: { ...app.context(), bankData: app.bankData?.() || null },
+        });
+        await save({ ...updated, kind: 'proposal-graph', name: updated.summary, status: 'open' });
+        break;
+      }
+      case 'pg-drop': {
+        if (!x) return;
+        await save({ ...x, status: 'dismissed' });
+        break;
+      }
       case 'new-expense': {
         const ctx = app.context();
         const defaultBook = ctx.activeBook && ctx.activeBook !== 'all' && ctx.books[ctx.activeBook]
