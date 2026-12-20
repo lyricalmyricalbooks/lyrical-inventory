@@ -2,52 +2,108 @@
 //
 // Strictly gated behind:
 //   1. Explicit publisher opt-in (`enabled === true` AND `isPublisher() === true`).
-//   2. Browser capability detection (`navigator.modelContext` exposing
-//      `provideContext` and/or `registerTool`).
+//   2. Browser capability detection (`document.modelContext` preferred, with
+//      `navigator.modelContext` fallback, exposing `provideContext` and/or
+//      `registerTool`).
 //
 // Every exposed tool delegates straight through the read/propose-only
 // `mcp-bridge.js` JSON-RPC boundary — WebMCP never adds write privileges or
 // bypasses credential checks, redaction, idempotency, or approval rules.
 
-/**
- * Checks whether the current browser exposes the experimental WebMCP API.
- * Returns `{ available, reason }` so unsupported browsers stay on the standard
- * MCP bridge cleanly.
- */
-export function detectWebMcpCapability(nav = typeof navigator !== 'undefined' ? navigator : null) {
-  if (!nav || typeof nav !== 'object') {
+function isDocumentLike(target) {
+  return (
+    (typeof document !== 'undefined' && target === document) ||
+    target.nodeType === 9 ||
+    typeof target.createElement === 'function'
+  );
+}
+
+function resolveModelContext(doc, nav) {
+  const hasDocHost = Boolean(doc && typeof doc === 'object');
+  const hasNavHost = Boolean(nav && typeof nav === 'object');
+  if (!hasDocHost && !hasNavHost) {
+    return { ctx: null, namespace: null, hasHost: false };
+  }
+  if (hasDocHost && doc.modelContext && typeof doc.modelContext === 'object') {
+    return { ctx: doc.modelContext, namespace: 'document', hasHost: true };
+  }
+  if (hasNavHost && nav.modelContext && typeof nav.modelContext === 'object') {
+    return { ctx: nav.modelContext, namespace: 'navigator', hasHost: true };
+  }
+  return { ctx: null, namespace: null, hasHost: true };
+}
+
+function capabilityFromResolved({ ctx, namespace, hasHost }) {
+  if (!hasHost) {
     return {
       available: false,
       reason: 'navigator-unavailable',
+      namespace: null,
       hasProvideContext: false,
       hasRegisterTool: false,
+      hasWaitForToolsUntil: false,
     };
   }
-  const ctx = nav.modelContext;
-  if (!ctx || typeof ctx !== 'object') {
+  if (!ctx) {
     return {
       available: false,
       reason: 'model-context-unsupported',
+      namespace: null,
       hasProvideContext: false,
       hasRegisterTool: false,
+      hasWaitForToolsUntil: false,
     };
   }
   const hasProvideContext = typeof ctx.provideContext === 'function';
   const hasRegisterTool = typeof ctx.registerTool === 'function';
+  const hasWaitForToolsUntil = typeof ctx.waitForToolsUntil === 'function';
   if (!hasProvideContext && !hasRegisterTool) {
     return {
       available: false,
       reason: 'model-context-missing-api',
+      namespace,
       hasProvideContext: false,
       hasRegisterTool: false,
+      hasWaitForToolsUntil,
     };
   }
   return {
     available: true,
     reason: 'ok',
+    namespace,
     hasProvideContext,
     hasRegisterTool,
+    hasWaitForToolsUntil,
   };
+}
+
+/**
+ * Checks whether the current browser exposes the experimental WebMCP API.
+ * Prefers `document.modelContext` over `navigator.modelContext` when both are
+ * present while remaining compatible with direct navigator-like mocks.
+ */
+export function detectWebMcpCapability(docOrNav) {
+  if (docOrNav === undefined) {
+    return capabilityFromResolved(
+      resolveModelContext(
+        typeof document !== 'undefined' ? document : null,
+        typeof navigator !== 'undefined' ? navigator : null,
+      ),
+    );
+  }
+  if (!docOrNav || typeof docOrNav !== 'object') {
+    return capabilityFromResolved({ ctx: null, namespace: null, hasHost: false });
+  }
+  if (
+    (docOrNav.document && typeof docOrNav.document === 'object') ||
+    (docOrNav.navigator && typeof docOrNav.navigator === 'object')
+  ) {
+    return capabilityFromResolved(resolveModelContext(docOrNav.document, docOrNav.navigator));
+  }
+  if (isDocumentLike(docOrNav)) {
+    return capabilityFromResolved(resolveModelContext(docOrNav, null));
+  }
+  return capabilityFromResolved(resolveModelContext(null, docOrNav));
 }
 
 /**
@@ -59,6 +115,7 @@ export function createWebMcpAdapter({
   bridge,
   enabled = false,
   isPublisher = () => false,
+  document: doc,
   navigator: nav,
   getContext = () => ({}),
 } = {}) {
@@ -66,6 +123,9 @@ export function createWebMcpAdapter({
   let usedProvideContext = false;
   let registeredNames = [];
   let cleanups = [];
+  let abortController = null;
+  let activeCtx = null;
+  let activeNamespace = null;
   let callSeq = 0;
 
   const publisherAuthorized = () => {
@@ -78,8 +138,20 @@ export function createWebMcpAdapter({
     }
   };
 
+  function resolveTarget() {
+    const hasExplicitDoc = doc !== undefined;
+    const hasExplicitNav = nav !== undefined;
+    if (!hasExplicitDoc && !hasExplicitNav) {
+      return resolveModelContext(
+        typeof document !== 'undefined' ? document : null,
+        typeof navigator !== 'undefined' ? navigator : null,
+      );
+    }
+    return resolveModelContext(hasExplicitDoc ? doc : null, hasExplicitNav ? nav : null);
+  }
+
   function detectCapability() {
-    return detectWebMcpCapability(nav !== undefined ? nav : typeof navigator !== 'undefined' ? navigator : null);
+    return capabilityFromResolved(resolveTarget());
   }
 
   async function invoke(name, args = {}, callContext = {}) {
@@ -118,18 +190,47 @@ export function createWebMcpAdapter({
 
   function buildTools() {
     if (!bridge || typeof bridge.listTools !== 'function') return [];
-    return bridge.listTools().map((tool) => ({
-      name: tool.name,
-      description: tool.description,
-      inputSchema: tool.inputSchema,
-      annotations: { ...tool.annotations },
-      execute: (args, callContext) => invoke(tool.name, args, callContext),
-    }));
+    return bridge.listTools().map((tool) => {
+      const annotations = { ...tool.annotations, destructiveHint: false };
+      const readOnlyHint = annotations.readOnlyHint === true;
+      const consequentialHint = !readOnlyHint;
+      const untrustedContentHint =
+        annotations.untrustedContentHint !== undefined ? Boolean(annotations.untrustedContentHint) : true;
+      return {
+        name: tool.name,
+        description: tool.description,
+        inputSchema: tool.inputSchema,
+        readOnlyHint,
+        consequentialHint,
+        untrustedContentHint,
+        annotations,
+        execute: (args, callContext) => invoke(tool.name, args, callContext),
+      };
+    });
+  }
+
+  function waitForReady(promise) {
+    const ctx = activeCtx || resolveTarget().ctx;
+    if (ctx && typeof ctx.waitForToolsUntil === 'function') {
+      try {
+        return Promise.resolve(ctx.waitForToolsUntil(promise));
+      } catch {
+        return Promise.resolve(false);
+      }
+    }
+    return Promise.resolve(false);
   }
 
   function unregister() {
-    const targetNav = nav !== undefined ? nav : typeof navigator !== 'undefined' ? navigator : null;
-    const ctx = targetNav?.modelContext;
+    const ctx = activeCtx || resolveTarget().ctx;
+    if (abortController) {
+      try {
+        abortController.abort();
+      } catch {
+        // Ignore teardown failures on experimental browser APIs.
+      }
+      abortController = null;
+    }
     for (const fn of cleanups) {
       try {
         fn();
@@ -156,6 +257,8 @@ export function createWebMcpAdapter({
     registered = false;
     usedProvideContext = false;
     registeredNames = [];
+    activeCtx = null;
+    activeNamespace = null;
   }
 
   function register() {
@@ -163,7 +266,8 @@ export function createWebMcpAdapter({
     if (!auth.ok) {
       return { available: false, registered: false, reason: auth.reason, tools: [] };
     }
-    const cap = detectCapability();
+    const target = resolveTarget();
+    const cap = capabilityFromResolved(target);
     if (!cap.available) {
       return { available: false, registered: false, reason: cap.reason, tools: [] };
     }
@@ -171,12 +275,14 @@ export function createWebMcpAdapter({
       return { available: false, registered: false, reason: 'bridge-unavailable', tools: [] };
     }
 
-    const targetNav = nav !== undefined ? nav : typeof navigator !== 'undefined' ? navigator : null;
-    const ctx = targetNav.modelContext;
+    const ctx = target.ctx;
     const tools = buildTools();
     registeredNames = tools.map((t) => t.name);
+    activeCtx = ctx;
+    activeNamespace = target.namespace;
 
     if (cap.hasProvideContext) {
+      abortController = null;
       ctx.provideContext({ tools });
       usedProvideContext = true;
       registered = true;
@@ -191,8 +297,10 @@ export function createWebMcpAdapter({
 
     usedProvideContext = false;
     cleanups = [];
+    abortController = typeof AbortController === 'function' ? new AbortController() : null;
+    const registerOptions = abortController ? { signal: abortController.signal } : undefined;
     for (const tool of tools) {
-      const maybeDispose = ctx.registerTool(tool);
+      const maybeDispose = registerOptions ? ctx.registerTool(tool, registerOptions) : ctx.registerTool(tool);
       if (typeof maybeDispose === 'function') cleanups.push(maybeDispose);
     }
     registered = true;
@@ -210,11 +318,16 @@ export function createWebMcpAdapter({
     register,
     unregister,
     invoke,
-    status: () => ({
-      enabled: enabled === true,
-      registered,
-      capability: detectCapability(),
-      toolCount: registeredNames.length,
-    }),
+    waitForReady,
+    status: () => {
+      const capability = detectCapability();
+      return {
+        enabled: enabled === true,
+        registered,
+        namespace: registered ? activeNamespace : capability.namespace,
+        capability,
+        toolCount: registeredNames.length,
+      };
+    },
   };
 }

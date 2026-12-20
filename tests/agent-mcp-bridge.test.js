@@ -2,8 +2,11 @@ import { describe, it, expect, vi } from 'vitest';
 import {
   JSON_RPC_ERRORS,
   MCP_PROTOCOL_VERSION,
+  SUPPORTED_PROTOCOL_VERSIONS,
+  buildApprovalElicitation,
   createMcpBridge,
   deriveMcpTools,
+  mapJournalStatusToMcpTask,
   redactSnapshotForMcp,
 } from '../src/agent/mcp-bridge.js';
 import { createWebMcpAdapter, detectWebMcpCapability } from '../src/agent/webmcp.js';
@@ -186,7 +189,7 @@ describe('External MCP bridge (Phase 2 Step 7)', () => {
       method: 'initialize',
       params: { protocolVersion: '2025-06-18' },
     });
-    expect(init.result.protocolVersion).toBe(MCP_PROTOCOL_VERSION);
+    expect(init.result.protocolVersion).toBe('2025-06-18');
 
     const resList = await bridge.handleRequest({ jsonrpc: '2.0', id: 2, method: 'resources/list' });
     expect(resList.result.resources.map((r) => r.uri)).toEqual([
@@ -509,5 +512,204 @@ describe('External MCP bridge (Phase 2 Step 7)', () => {
     expect(registerTool).toHaveBeenCalled();
     regToolAdapter.unregister();
     expect(dispose).toHaveBeenCalledTimes(registerTool.mock.calls.length);
+  });
+
+  it('advertises MCP 2025-11-25 while retaining 2025-06-18 backward negotiation', async () => {
+    expect(MCP_PROTOCOL_VERSION).toBe('2025-11-25');
+    expect(SUPPORTED_PROTOCOL_VERSIONS).toEqual([
+      '2025-11-25',
+      '2025-06-18',
+      '2025-03-26',
+      '2024-11-05',
+    ]);
+
+    const bridge = createMcpBridge({ mode: 'snapshot', snapshot: sampleSnapshot() });
+
+    const latest = await bridge.handleRequest({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'initialize',
+      params: { protocolVersion: '2025-11-25' },
+    });
+    expect(latest.result.protocolVersion).toBe('2025-11-25');
+
+    const prev = await bridge.handleRequest({
+      jsonrpc: '2.0',
+      id: 2,
+      method: 'initialize',
+      params: { protocolVersion: '2025-06-18' },
+    });
+    expect(prev.result.protocolVersion).toBe('2025-06-18');
+  });
+
+  it('maps journal statuses to MCP 2025-11-25 task states and scrubs approval elicitations', () => {
+    expect(mapJournalStatusToMcpTask('Investigating')).toBe('working');
+    expect(mapJournalStatusToMcpTask('open')).toBe('input_required');
+    expect(mapJournalStatusToMcpTask('unknown')).toBe('input_required');
+    expect(mapJournalStatusToMcpTask('waiting')).toBe('input_required');
+    expect(mapJournalStatusToMcpTask('verified')).toBe('completed');
+    expect(mapJournalStatusToMcpTask('done')).toBe('completed');
+    expect(mapJournalStatusToMcpTask('failed')).toBe('failed');
+    expect(mapJournalStatusToMcpTask('blocked')).toBe('failed');
+    expect(mapJournalStatusToMcpTask('cancelled')).toBe('cancelled');
+    expect(mapJournalStatusToMcpTask('unexpected-state')).toBe('input_required');
+    expect(mapJournalStatusToMcpTask('')).toBe('input_required');
+
+    expect(
+      buildApprovalElicitation(
+        'https://shop.example/hq?proposal=prop-42',
+        'Approve edit for buyer@example.com\u200B Bearer abcdefghijklmnop',
+      ),
+    ).toEqual({
+      mode: 'url',
+      url: 'https://shop.example/hq?proposal=prop-42',
+      message: 'Approve edit for [redacted-email] Bearer [redacted-token]',
+    });
+  });
+
+  it('includes URL-mode approval elicitation on proposeEdits and prepareWork only when negotiated at 2025-11-25', async () => {
+    const bridge = createMcpBridge({
+      mode: 'snapshot',
+      snapshot: sampleSnapshot(),
+      appHqUrl: 'https://shop.example/hq',
+      idFactory: (() => {
+        let n = 0;
+        return () => `prop-${++n}`;
+      })(),
+      clock: () => '2026-12-20T15:00:00Z',
+    });
+
+    // Default (no initialize call yet) defaults to 2025-11-25.
+    const proposeLatest = await bridge.handleRequest({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: {
+        name: 'proposeEdits',
+        arguments: {
+          summary: 'Raise price for buyer@example.com',
+          edits: [{ target: 'book', id: 'harbour', field: 'listPrice', value: '28' }],
+        },
+      },
+    });
+    expect(proposeLatest.result.structuredContent.proposal).toMatchObject({
+      origin: 'mcp-external',
+      approved: false,
+      agentHqUrl: 'https://shop.example/hq?proposal=prop-1',
+      elicitation: {
+        mode: 'url',
+        url: 'https://shop.example/hq?proposal=prop-1',
+        message: 'Raise price for [redacted-email]',
+      },
+    });
+
+    const workLatest = await bridge.handleRequest({
+      jsonrpc: '2.0',
+      id: 2,
+      method: 'tools/call',
+      params: {
+        name: 'prepareWork',
+        arguments: {
+          steps: [{ area: 'stock', bookId: 'harbour', reason: 'Low stock review' }],
+        },
+      },
+    });
+    expect(workLatest.result.structuredContent.proposal).toMatchObject({
+      origin: 'mcp-external',
+      approved: false,
+      agentHqUrl: 'https://shop.example/hq?proposal=prop-2',
+      elicitation: {
+        mode: 'url',
+        url: 'https://shop.example/hq?proposal=prop-2',
+      },
+    });
+
+    // Downgraded to 2025-06-18 omits elicitation.
+    await bridge.handleRequest({
+      jsonrpc: '2.0',
+      id: 3,
+      method: 'initialize',
+      params: { protocolVersion: '2025-06-18' },
+    });
+    const proposeLegacy = await bridge.handleRequest({
+      jsonrpc: '2.0',
+      id: 4,
+      method: 'tools/call',
+      params: {
+        name: 'proposeEdits',
+        arguments: {
+          summary: 'Legacy client proposal',
+          edits: [{ target: 'book', id: 'harbour', field: 'listPrice', value: '26' }],
+        },
+      },
+    });
+    expect(proposeLegacy.result.structuredContent.proposal.agentHqUrl).toBe('https://shop.example/hq?proposal=prop-3');
+    expect(proposeLegacy.result.structuredContent.proposal.elicitation).toBeUndefined();
+  });
+
+  it('serves read-only tasks/get with auth, scope, param validation, redaction, and -32002 not-found semantics', async () => {
+    const tasks = new Map([
+      [
+        'task-1',
+        {
+          id: 'task-1',
+          status: 'Investigating',
+          updated: '2026-12-20T16:00:00Z',
+          summary: 'Checking invoice for store@example.com',
+          apiKey: 'AIzaSyShouldNeverLeak123456789012345',
+        },
+      ],
+    ]);
+    const bridge = createMcpBridge({
+      mode: 'live',
+      snapshot: sampleSnapshot(),
+      credentialValidator: (token) => {
+        if (token === 'reader') return { valid: true, scopes: ['mcp:read'] };
+        if (token === 'no-scope') return { valid: true, scopes: [] };
+        return { valid: false, revoked: true };
+      },
+      getTask: async (taskId) => tasks.get(taskId) || null,
+    });
+
+    // Unauthorized (-32001)
+    const unauth = await bridge.handleRequest(
+      { jsonrpc: '2.0', id: 1, method: 'tasks/get', params: { taskId: 'task-1' } },
+      {},
+    );
+    expect(unauth.error.code).toBe(JSON_RPC_ERRORS.UNAUTHORIZED);
+
+    // Forbidden when missing read scope (-32003)
+    const forbidden = await bridge.handleRequest(
+      { jsonrpc: '2.0', id: 2, method: 'tasks/get', params: { taskId: 'task-1' } },
+      { credential: 'no-scope' },
+    );
+    expect(forbidden.error.code).toBe(JSON_RPC_ERRORS.FORBIDDEN);
+
+    // Invalid params (-32602) when missing taskId
+    const missingId = await bridge.handleRequest(
+      { jsonrpc: '2.0', id: 3, method: 'tasks/get', params: {} },
+      { credential: 'reader' },
+    );
+    expect(missingId.error.code).toBe(JSON_RPC_ERRORS.INVALID_PARAMS);
+
+    // Not found (-32002) when task does not exist
+    const notFound = await bridge.handleRequest(
+      { jsonrpc: '2.0', id: 4, method: 'tasks/get', params: { taskId: 'does-not-exist' } },
+      { credential: 'reader' },
+    );
+    expect(notFound.error.code).toBe(JSON_RPC_ERRORS.TASK_NOT_FOUND);
+
+    // Found task is mapped and redacted
+    const found = await bridge.handleRequest(
+      { jsonrpc: '2.0', id: 5, method: 'tasks/get', params: { taskId: 'task-1' } },
+      { credential: 'reader' },
+    );
+    expect(found.result).toEqual({
+      id: 'task-1',
+      status: 'working',
+      updated: '2026-12-20T16:00:00Z',
+      summary: 'Checking invoice for [redacted-email]',
+    });
+    expect(JSON.stringify(found)).not.toMatch(/AIzaSy|store@example\.com/);
   });
 });
