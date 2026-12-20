@@ -783,7 +783,7 @@ export async function mount(app) {
         const { loadAndRenderMonthEndPanel } = await import('./views/month-end-panel.js');
         if (!authorized() || !ready()) return;
         const currentUid = window._fbAuth?.currentUser?.uid || '';
-        monthEndPanelHtml = await loadAndRenderMonthEndPanel({
+        const html = await loadAndRenderMonthEndPanel({
           context: app.context(),
           session: {
             signedIn: Boolean(currentUid),
@@ -794,10 +794,8 @@ export async function mount(app) {
           expectedPublisherUid: uid,
           esc,
         });
-        if (!authorized()) {
-          monthEndPanelHtml = '';
-          return;
-        }
+        if (!authorized() || !ready()) return;
+        monthEndPanelHtml = html;
         navigate('approvals');
         return;
       }

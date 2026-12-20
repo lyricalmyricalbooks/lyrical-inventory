@@ -278,6 +278,46 @@ describe('renderMonthEndPanel & loadAndRenderMonthEndPanel', () => {
     expect(incompleteFrag.textContent).toContain('Incomplete FX rates');
   });
 
+  it('surfaces unsectioned missingEvidence (e.g. failed book load) in Unresolved data gaps and never coerces null consolidatedBaseTotal to 0.00', () => {
+    const html = renderMonthEndPanel({
+      month: '2026-11',
+      baseCurrency: 'CAD',
+      profitTrace: {},
+      fx: {
+        baseCurrency: 'CAD',
+        converted: [],
+        unconverted: [],
+        consolidatedBaseTotal: null,
+        status: 'complete',
+        missingEvidence: [],
+      },
+      sections: {
+        sales: {
+          conclusion: '0 sales reviewed.',
+          missingEvidence: [{ id: 'sales-1', area: 'sales', reason: 'Already shown in sales section' }],
+          sources: [],
+        },
+      },
+      conflicts: [],
+      missingEvidence: [
+        { id: 'sales-1', area: 'sales', reason: 'Already shown in sales section' },
+        { id: 'missing-state:b2', area: 'books', reason: 'Book "Canal" did not load; excluded from month totals.' },
+        { id: 'unknown-1', area: 'mystery', reason: 'Unrecognized feed check failed.' },
+      ],
+      sources: [],
+      conclusion: 'Partial review.',
+    });
+    const frag = parse(html);
+    const gapsCard = frag.querySelector('[data-me-unresolved-gaps]');
+    expect(gapsCard).toBeTruthy();
+    expect(gapsCard.textContent).toContain('Unresolved data gaps');
+    expect(gapsCard.textContent).toContain('Book "Canal" did not load');
+    expect(gapsCard.textContent).toContain('Unrecognized feed check failed.');
+    expect(gapsCard.textContent).not.toContain('Already shown in sales section');
+    expect(frag.textContent).not.toContain('Consolidated CAD total');
+    expect(frag.textContent).not.toContain('CAD 0.00');
+  });
+
   it('escapes XSS payloads in conclusion, conflicts, sections, missing evidence, and sources', () => {
     const xss = '<script>alert(1)</script><img src=x onerror=alert(2)>';
     const html = renderMonthEndPanel({

@@ -127,7 +127,11 @@ export function renderMonthEndPanel(review, { esc = escapeHtml } = {}) {
           <p>Currencies kept separate — no combined total shown until historical FX rates are supplied for every foreign-currency record.</p>
           ${unconverted.length ? `<ul>${unconverted.map((item) => `<li>${safeEsc(item.from || item.currency || 'Foreign')} ${safeEsc(item.sourceId || '')}${item.date ? ` · ${safeEsc(item.date)}` : ''}</li>`).join('')}</ul>` : ''}
         </div>`
-      : fx.status === 'complete' && Number.isFinite(Number(fx.consolidatedBaseTotal))
+      : fx.status === 'complete' &&
+          fx.consolidatedBaseTotal !== null &&
+          fx.consolidatedBaseTotal !== undefined &&
+          fx.consolidatedBaseTotal !== '' &&
+          Number.isFinite(Number(fx.consolidatedBaseTotal))
         ? `<div class="ag-stat"><span>Consolidated ${safeEsc(fx.baseCurrency || review.baseCurrency || 'CAD')} total (gross sales)</span><strong>${safeEsc(fx.baseCurrency || review.baseCurrency || 'CAD')} ${safeEsc(formatMoney(fx.consolidatedBaseTotal))}</strong></div>`
         : '';
 
@@ -159,6 +163,30 @@ export function renderMonthEndPanel(review, { esc = escapeHtml } = {}) {
     : emptyStateHtml('No currency activity', 'No dated sales, expenses, or invoices were recorded for this month.');
 
   const sectionEntries = Object.entries(review.sections || {}).filter(([, sec]) => sec && typeof sec === 'object');
+  const renderedAreas = new Set(sectionEntries.map(([key]) => key));
+  const renderedMissingIds = new Set();
+  for (const [, sec] of sectionEntries) {
+    for (const item of Array.isArray(sec.missingEvidence) ? sec.missingEvidence : []) {
+      if (item && typeof item === 'object') {
+        if (item.id) renderedMissingIds.add(String(item.id));
+        if (item.area) renderedAreas.add(String(item.area));
+      }
+    }
+  }
+  const unsectionedMissing = (Array.isArray(review.missingEvidence) ? review.missingEvidence : []).filter((item) => {
+    if (!item) return false;
+    if (typeof item === 'object') {
+      if (item.id && renderedMissingIds.has(String(item.id))) return false;
+      if (item.area && renderedAreas.has(String(item.area))) return false;
+    }
+    return true;
+  });
+  const unresolvedGapsHtml = unsectionedMissing.length
+    ? `<div class="ag-card" data-me-unresolved-gaps>
+        <div class="ag-line"><h3>Unresolved data gaps</h3>${statusBadge('unknown', `${unsectionedMissing.length} gap${unsectionedMissing.length === 1 ? '' : 's'}`)}</div>
+        ${renderMissingEvidenceList(unsectionedMissing, safeEsc)}
+      </div>`
+    : '';
   const sectionsHtml = sectionEntries.length
     ? `<div class="ag-fields">${sectionEntries
         .map(([key, sec]) => {
@@ -184,6 +212,7 @@ export function renderMonthEndPanel(review, { esc = escapeHtml } = {}) {
     ${review.conclusion ? `<p>${safeEsc(review.conclusion)}</p>` : ''}
     ${fxNoticeHtml}
     ${conflictsHtml}
+    ${unresolvedGapsHtml}
     <h3>Profit trace by currency</h3>
     ${tracesHtml}
     ${sectionsHtml ? `<h3>Section summaries</h3>${sectionsHtml}` : ''}
