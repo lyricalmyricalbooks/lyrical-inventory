@@ -1,10 +1,25 @@
-import { describe, it, expect, vi } from 'vitest';
+// @vitest-environment jsdom
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { forecast, inspect, due, executeTool } from '../src/agent/planner.js';
 import { runIntelTool } from '../src/lib/publisher-intel-tools.js';
 import { previewBulk } from '../src/lib/intel-bulk.js';
 import { prepareWork, evidenceForModel, validatePreview } from '../src/agent/work.js';
 import { loadAppsScript } from './helpers/fake-spreadsheet.js';
 import { runIntelTurn } from '../src/lib/gemini-chat.js';
+
+const mockJournalStore = new Map();
+vi.mock('../src/agent/journal.js', () => ({
+  journal: () => ({
+    load: async () => {},
+    list: () => [...mockJournalStore.values()],
+    save: async (data) => {
+      mockJournalStore.set(data.id, { ...data, updated: data.updated || Date.now() });
+    },
+    sync: async () => {},
+    claim: async () => {},
+    acceptRemote: async () => {},
+  }),
+}));
 
 function shop() {
   const books = {
@@ -274,5 +289,252 @@ describe('Work plans', () => {
     ctx.GmailApp.search = () => { throw new Error('Quota exceeded'); };
     ctx.agentScheduledSweep({ triggerUid: '1' });
     expect(p.AGENT_LAST_ERROR).toMatch(/Quota exceeded/);
+  });
+});
+
+describe('Desk inline edit, focus preservation, drawer chips, and activity filters', () => {
+  let prevPrompt;
+  let prevOnLine;
+  let prevScrollTo;
+  let prevAuth;
+
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+
+  async function mountDesk({ allowedRef = { value: true }, batch = null, records = [] } = {}) {
+    mockJournalStore.clear();
+    for (const rec of records) mockJournalStore.set(rec.id, { ...rec, updated: rec.updated || Date.now() });
+    const ctx = shop();
+    ctx.books.one.listPrice = 15;
+    ctx.activeBook = 'one';
+
+    const approvalMap = new Map();
+    if (batch) approvalMap.set(batch.id, batch);
+
+    const intelApi = {
+      INTEL_PROPOSALS: approvalMap,
+      intelBatchHtml: (b) => `<p>${b.summary || ''}</p>`,
+      intelContext: () => ({ books: ctx.books, states: ctx.states, taxCenter: ctx.input.taxCenter }),
+      stageAgentBatch: vi.fn(),
+      dismissIntelProposal: vi.fn((id) => approvalMap.delete(id)),
+      stopIntelTurn: vi.fn(),
+      sendIntelMessage: vi.fn(async () => {}),
+    };
+
+    const app = {
+      allowed: () => allowedRef.value,
+      ready: () => true,
+      context: () => ctx,
+      switchTab: vi.fn(),
+      switchBook: vi.fn(),
+      showToast: vi.fn(),
+      sheets: () => '',
+      hasSheets: () => false,
+      intel: async () => intelApi,
+      quick: async () => ({ _quickLogState: { phase: 'idle' }, openQuickLog: vi.fn(), readSentence: vi.fn() }),
+    };
+
+    const { mount } = await import('../src/agent/desk.js');
+    await mount(app);
+    await flush();
+    return { app, intelApi, approvalMap, ctx };
+  }
+
+  beforeEach(() => {
+    document.body.innerHTML = `
+      <div class="today-next-head"></div>
+      <div class="overview-rail"></div>
+      <button id="app-search-header-btn"></button>
+      <section id="tab-intel" class="tab-panel active">
+        <details id="intel-bulk"></details>
+        <textarea id="intel-input"></textarea>
+      </section>
+    `;
+    window.HTMLDialogElement.prototype.showModal = function showModal() {
+      this.open = true;
+      this.setAttribute('open', '');
+    };
+    window.HTMLDialogElement.prototype.close = function close() {
+      this.open = false;
+      this.removeAttribute('open');
+    };
+    window.HTMLElement.prototype.scrollIntoView = function scrollIntoView() {};
+    prevScrollTo = window.scrollTo;
+    window.scrollTo = () => {};
+    prevPrompt = window.prompt;
+    window.prompt = vi.fn(() => {
+      throw new Error('window.prompt must not be called');
+    });
+    prevAuth = window._fbAuth;
+    window._fbAuth = { currentUser: { uid: 'pub-1', getIdToken: async () => 'tok' } };
+    prevOnLine = Object.getOwnPropertyDescriptor(window.navigator, 'onLine');
+    Object.defineProperty(window.navigator, 'onLine', { value: false, configurable: true });
+    localStorage.setItem('lm-agent-enabled', '1');
+    localStorage.setItem('lm-agent-owner', 'pub-1');
+  });
+
+  afterEach(() => {
+    window.shopAgent?.dispose();
+    window.prompt = prevPrompt;
+    window.scrollTo = prevScrollTo;
+    window._fbAuth = prevAuth;
+    if (prevOnLine) Object.defineProperty(window.navigator, 'onLine', prevOnLine);
+    localStorage.clear();
+    mockJournalStore.clear();
+  });
+
+  it('replaces window.prompt with inline edit for batch revise, validates numbers, and stages revised batch', async () => {
+    const ctx = shop();
+    ctx.books.one.listPrice = 15;
+    const { batch } = previewBulk({ mode: 'listPrice', value: '22', search: 'Harbour' }, ctx);
+    batch.id = 'b-1';
+    batch.agentId = 'ag-1';
+    batch.status = 'open';
+    batch.skipped = [];
+
+    const { intelApi } = await mountDesk({ batch });
+    document.querySelector('[data-agent="page"][data-key="approvals"]').click();
+    await flush();
+
+    document.querySelector('[data-agent="revise"][data-key="b-1"]').click();
+    await flush();
+
+    expect(window.prompt).not.toHaveBeenCalled();
+    const form = document.getElementById('ag-inline-edit');
+    expect(form).not.toBeNull();
+    const input = form.querySelector('#ag-inline-value');
+    expect(input.getAttribute('inputmode')).toBe('decimal');
+
+    // Invalid numeric value shows inline alert without dismissing or staging.
+    input.value = 'not-a-number';
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await flush();
+    expect(document.querySelector('#ag-inline-edit [role="alert"]').textContent).toContain('valid number');
+    expect(intelApi.stageAgentBatch).not.toHaveBeenCalled();
+
+    // Valid numeric value stages revised batch and dismisses prior batch.
+    document.querySelector('#ag-inline-value').value = '24';
+    document.getElementById('ag-inline-edit').dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    await flush();
+    expect(intelApi.stageAgentBatch).toHaveBeenCalledOnce();
+    expect(intelApi.stageAgentBatch.mock.calls[0][0].items[0].after).toBe(24);
+    expect(intelApi.dismissIntelProposal).toHaveBeenCalledWith('b-1');
+    expect(document.getElementById('ag-inline-edit')).toBeNull();
+  });
+
+  it('replaces window.prompt for pg-edit and rewrite inline edits', async () => {
+    const graph = {
+      id: 'pg-1',
+      kind: 'proposal-graph',
+      name: 'Store move',
+      summary: 'Store move',
+      status: 'open',
+      items: [
+        {
+          id: 'item-1',
+          kind: 'consignmentMove',
+          bookId: 'one',
+          status: 'selected',
+          before: { qty: 1 },
+          after: { qty: 2 },
+          fieldVersions: { qty: 0 },
+        },
+      ],
+    };
+    const work = {
+      id: 'w-1',
+      kind: 'work',
+      name: 'Draft email',
+      status: 'open',
+      step: { area: 'customer', bookId: 'one', reason: 'Follow up', draft: 'Initial text' },
+    };
+
+    await mountDesk({ records: [graph, work] });
+    document.querySelector('[data-agent="page"][data-key="approvals"]').click();
+    await flush();
+
+    document.querySelector('[data-agent="pg-edit"]').click();
+    await flush();
+    expect(window.prompt).not.toHaveBeenCalled();
+    document.querySelector('#ag-inline-value').value = '5';
+    document.getElementById('ag-inline-edit').dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    await flush();
+    expect(mockJournalStore.get('pg-1').items[0].after.qty).toBe(5);
+
+    document.querySelector('[data-agent="rewrite"][data-key="w-1"]').click();
+    await flush();
+    expect(window.prompt).not.toHaveBeenCalled();
+    const draftInput = document.querySelector('#ag-inline-value');
+    draftInput.focus();
+    draftInput.setSelectionRange(3, 5);
+    window.shopAgent.changed(new Map());
+    await flush();
+    expect(document.activeElement).toBe(document.querySelector('#ag-inline-value'));
+    expect(document.activeElement.selectionStart).toBe(3);
+    expect(document.activeElement.selectionEnd).toBe(5);
+    document.querySelector('#ag-inline-value').value = 'Updated draft';
+    document.getElementById('ag-inline-edit').dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    await flush();
+    expect(mockJournalStore.get('w-1').step.draft).toBe('Updated draft');
+  });
+
+  it('fills #ag-request on drawer chip click without auto-sending AI and preserves disclosure/focus across redraws', async () => {
+    const allowedRef = { value: true };
+    const { intelApi } = await mountDesk({
+      allowedRef,
+      records: [
+        { id: 'mail-1', kind: 'finding', source: 'mail', name: 'Email check', status: 'open', summary: '1 receipt' },
+        { id: 'op-1', opType: 'bookExpense', kind: 'receipt', name: 'Ink', expenseStatus: 'verified', status: 'Verified', summary: 'Ink' },
+      ],
+    });
+
+    window.shopAgent.open();
+    const chip = document.querySelector('.ag-drawer [data-agent="chip"]');
+    expect(chip).not.toBeNull();
+    chip.click();
+    await flush();
+    const req = document.getElementById('ag-request');
+    expect(req.value).toBe(chip.getAttribute('data-key'));
+    expect(document.activeElement).toBe(req);
+    expect(intelApi.sendIntelMessage).not.toHaveBeenCalled();
+    document.querySelector('.ag-drawer [data-agent="close"]').click();
+    await flush();
+
+    // Open Prepare work disclosure in Approvals and confirm it survives redraw.
+    document.querySelector('[data-agent="page"][data-key="approvals"]').click();
+    await flush();
+    document.querySelector('details[data-fold="approvals-prepare"]').open = true;
+    window.shopAgent.changed(intelApi.INTEL_PROPOSALS);
+    await flush();
+    expect(document.querySelector('details[data-fold="approvals-prepare"]').open).toBe(true);
+
+    // Filter Activity view and verify hide() resets activityFilter.
+    document.querySelector('[data-agent="page"][data-key="activity"]').click();
+    await flush();
+    document.querySelector('[data-agent="act-filter"][data-key="automations"]').click();
+    await flush();
+    expect(
+      document.querySelector('[data-agent="act-filter"][data-key="automations"]').getAttribute('aria-pressed'),
+    ).toBe('true');
+
+    allowedRef.value = false;
+    window.dispatchEvent(new Event('inventory-role-change'));
+    await flush();
+    expect(window.shopAgent).toBeUndefined();
+
+    // Re-authorize and show: Activity filter must be back on 'all'.
+    allowedRef.value = true;
+    window.dispatchEvent(new Event('inventory-role-change'));
+    await flush();
+    document.querySelector('[data-agent="page"][data-key="activity"]').click();
+    await flush();
+    expect(
+      document.querySelector('[data-agent="act-filter"][data-key="all"]').getAttribute('aria-pressed'),
+    ).toBe('true');
   });
 });
