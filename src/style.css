@@ -19937,34 +19937,26 @@ a.notif-action:hover { text-decoration: underline; }
    switch to — a lone Gemini key needs no picker. */
 .intel-model-switch {
   display: inline-flex;
-  gap: 3px;
-  padding: 3px;
-  border-radius:var(--r-pill);
-  background: var(--surface-sunken);
-  border:var(--stroke-hair) solid var(--border-default);
+  align-items: center;
 }
 .intel-model-switch:empty { display: none; }
-.intel-model-pill {
-  border: 0;
-  border-radius:var(--r-pill);
-  padding: 6px 12px;
-  font-family:var(--font-ui);
+.intel-model-select {
+  appearance: auto;
+  min-width: 170px;
+  max-width: 280px;
+  padding: 6px 10px;
+  border-radius: var(--r);
+  border: var(--stroke) solid var(--rule-ink);
+  background: var(--surface-card);
+  color: var(--content-primary);
+  font-family: var(--font-ui);
   font-size: var(--text-xs);
-  font-weight: 700;
-  color: var(--content-secondary);
-  background: transparent;
+  font-weight: 600;
   cursor: pointer;
-  white-space: nowrap;
-  /* Padded hit area rather than a literal 44px box — same trick as
-     .intel-tick — so three pills side by side stay pocket-sized. */
-  box-shadow: 0 0 0 6px transparent;
 }
-.intel-model-pill:hover { color: var(--content-primary); }
-/* A flat flare fill with ink on it (4.74:1) — the gradient it replaced is not
-   a Riso mark. */
-.intel-model-pill.is-active {
-  background: var(--gold);
-  color: var(--ink);
+.intel-model-select:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
 }
 /* #tab-intel's head isn't inside an .overview-section, so it doesn't pick up
    the @container overview-sec stacking every other section head gets. That
@@ -21471,7 +21463,7 @@ a.notif-action:hover { text-decoration: underline; }
 .activity-filter-btn.is-active{border-color:var(--rule-ink);}
 
 /* Segmented toggles: one ink-ruled bar, squared segments, ink fill = chosen */
-.ch-cur-toggle,.intel-model-switch{border-radius:var(--r);border:var(--stroke) solid var(--rule-ink);background:var(--surface-card);}
+.ch-cur-toggle{border-radius:var(--r);border:var(--stroke) solid var(--rule-ink);background:var(--surface-card);}
 .theme-seg,.theme-seg::before,.theme-seg-opt{border-radius:var(--r);}
 
 /* Search and select fields */

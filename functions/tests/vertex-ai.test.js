@@ -39,9 +39,10 @@ describe('vertex-ai URL and validation helpers', () => {
   it('rejects unsafe locations and model IDs', () => {
     expect(() => normalizeVertexLocation('global/../evil')).toThrow(/Invalid Google Cloud region/);
     expect(() => normalizeVertexModel('../secrets')).toThrow(/Invalid Model Garden model ID/);
-    expect(normalizeVertexModel('deepseek-ai/deepseek-v4.1-flash-1214-maas')).toBe(
-      'deepseek-ai/deepseek-v4.1-flash-1214-maas',
+    expect(normalizeVertexModel('deepseek-ai/deepseek-v4.1-flash-maas')).toBe(
+      'deepseek-ai/deepseek-v4.1-flash-maas',
     );
+    expect(DEFAULT_VERTEX_MODEL).toBe('deepseek-ai/deepseek-v4.1-flash-maas');
   });
 
   it('converts Gemini schemas and tool history to OpenAI format', () => {
@@ -190,7 +191,7 @@ describe('vertexGenerateChat', () => {
 describe('testVertexModel & listVertexModels & receipt-ai integration', () => {
   it('flags models that need one-click Enable in Model Garden', async () => {
     const fetchImpl = vi.fn(async () => jsonResponse({
-      error: { message: 'Publisher model deepseek-ai/deepseek-v4.1-flash-1214-maas is not enabled for this project.' },
+      error: { message: 'Publisher model deepseek-ai/deepseek-v4.1-flash-maas is not enabled for this project.' },
     }, 403));
 
     const res = await testVertexModel({

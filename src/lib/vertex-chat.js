@@ -5,18 +5,18 @@
 import { callCloud } from './cloud-api.js';
 import { runIntelTool } from './publisher-intel-tools.js';
 
-export const VERTEX_DEFAULT_MODEL = 'deepseek-ai/deepseek-v4.1-flash-1214-maas';
+export const VERTEX_DEFAULT_MODEL = 'deepseek-ai/deepseek-v4.1-flash-maas';
 export const VERTEX_DEFAULT_LOCATION = 'global';
 export const MAX_TOOL_ROUNDS = 6;
 
 export const VERTEX_PRESET_MODELS = [
   {
-    id: 'deepseek-ai/deepseek-v4.1-flash-1214-maas',
-    label: 'DeepSeek V4.1 Flash (1214)',
+    id: 'deepseek-ai/deepseek-v4.1-flash-maas',
+    label: 'DeepSeek V4.1 Flash (Model Garden)',
     kind: 'maas',
     defaultLocation: 'global',
-    needsEnable: true,
-    note: 'Multimodal + parallel tools · ~$0.30 in / $1.20 out per 1M tokens · enable once in Model Garden',
+    needsEnable: false,
+    note: 'Verified on this project · multimodal + parallel tools · ~$0.30 in / $1.20 out per 1M tokens',
   },
   {
     id: 'deepseek-ai/deepseek-v4.1-flash-1017-maas',
@@ -24,15 +24,7 @@ export const VERTEX_PRESET_MODELS = [
     kind: 'maas',
     defaultLocation: 'global',
     needsEnable: true,
-    note: 'Previous V4.1 Flash snapshot · enable once in Model Garden',
-  },
-  {
-    id: 'deepseek-ai/deepseek-v4.1-flash-maas',
-    label: 'DeepSeek V4.1 Flash (rolling)',
-    kind: 'maas',
-    defaultLocation: 'global',
-    needsEnable: true,
-    note: 'Rolling V4.1 Flash endpoint · enable once in Model Garden',
+    note: 'Previous V4.1 Flash snapshot · enable once in Model Garden if needed',
   },
   {
     id: 'gemini-2.5-flash',
@@ -68,7 +60,7 @@ export const vertexOn = (settings) => (
 export function shortVertexModelLabel(model) {
   const id = String(model || '').trim();
   const preset = VERTEX_PRESET_MODELS.find((m) => m.id === id);
-  if (preset) return preset.label;
+  if (preset) return preset.label.replace(/\s*\(Model Garden\)$/i, '');
   const tail = id.includes('/') ? id.split('/').pop() : id;
   return tail.length > 26 ? `${tail.slice(0, 25)}…` : (tail || 'Model Garden');
 }

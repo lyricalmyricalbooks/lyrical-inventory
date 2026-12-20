@@ -2,7 +2,7 @@ import { GoogleAuth } from 'google-auth-library';
 import { PROJECT_ID } from './config.js';
 import { checkRateLimit } from './store.js';
 
-export const DEFAULT_VERTEX_MODEL = 'deepseek-ai/deepseek-v4.1-flash-1214-maas';
+export const DEFAULT_VERTEX_MODEL = 'deepseek-ai/deepseek-v4.1-flash-maas';
 export const DEFAULT_VERTEX_LOCATION = 'global';
 export const DEFAULT_VERTEX_PDF_HELPER = 'gemini-2.5-flash-lite';
 
@@ -23,12 +23,12 @@ const TYPE_MAP = {
 
 export const VERTEX_PRESET_MODELS = [
   {
-    id: 'deepseek-ai/deepseek-v4.1-flash-1214-maas',
-    label: 'DeepSeek V4.1 Flash (1214)',
+    id: 'deepseek-ai/deepseek-v4.1-flash-maas',
+    label: 'DeepSeek V4.1 Flash (Model Garden)',
     kind: 'maas',
     defaultLocation: 'global',
-    needsEnable: true,
-    note: 'Multimodal + parallel tool calling · ~$0.30 in / $1.20 out per 1M tokens · click Enable once in Model Garden',
+    needsEnable: false,
+    note: 'Verified on this project · multimodal + parallel tool calling · ~$0.30 in / $1.20 out per 1M tokens',
   },
   {
     id: 'deepseek-ai/deepseek-v4.1-flash-1017-maas',
@@ -36,15 +36,7 @@ export const VERTEX_PRESET_MODELS = [
     kind: 'maas',
     defaultLocation: 'global',
     needsEnable: true,
-    note: 'Previous V4.1 Flash snapshot · click Enable once in Model Garden',
-  },
-  {
-    id: 'deepseek-ai/deepseek-v4.1-flash-maas',
-    label: 'DeepSeek V4.1 Flash (rolling)',
-    kind: 'maas',
-    defaultLocation: 'global',
-    needsEnable: true,
-    note: 'Rolling V4.1 Flash endpoint · click Enable once in Model Garden',
+    note: 'Previous V4.1 Flash snapshot · enable once in Model Garden if needed',
   },
   {
     id: 'gemini-2.5-flash',
