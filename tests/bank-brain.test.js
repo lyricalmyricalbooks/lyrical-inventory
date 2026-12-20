@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { shopHistory, guessCharge, planReview, plaidHint, bankAiPrompt, readBankAi, aiExamples, shopKey, SURE_AFTER } from '../src/lib/bank-brain.js';
+import { shopHistory, guessCharge, planReview, splitPersonalFirst, publishingWordCategory, plaidHint, bankAiPrompt, readBankAi, aiExamples, shopKey, SURE_AFTER } from '../src/lib/bank-brain.js';
 import { sortCharges } from '../src/lib/bank-sort.js';
 
 const CATS = ['Software & Subscriptions', 'Printing & Production', 'Shipping & Postage', 'Office Supplies', 'Meals & Entertainment', 'Travel', 'Other'];
@@ -109,6 +109,36 @@ describe('planReview', () => {
     expect(plan.waiting[0].waitDays).toBe(5);
     expect(plan.ask[0]).toMatchObject({ noReceipt: true, held: 'receipt' });
   });
+
+  it('does not hold back sure Personal charges over askAbove', () => {
+    const surePersonal = { as: 'personal', category: '', level: 'sure' };
+    const sureBiz = { as: 'business', category: 'Travel', level: 'sure' };
+    const plan = planReview([
+      { line: line('rent', 'LANDLORD RENT', 1800), suggest: surePersonal },
+      { line: line('flight', 'AIR CANADA', 600), suggest: sureBiz },
+    ], { askAbove: 150, today: '2026-11-12' });
+    expect(plan.ready.map(i => i.line.id)).toEqual(['rent']);
+    expect(plan.ask.map(i => i.line.id)).toEqual(['flight']);
+    expect(plan.ask[0].held).toBe('amount');
+  });
+
+  it('restricts keyword guesses to clearly publishing vendors and splits personal-first review', () => {
+    expect(publishingWordCategory(line('a', 'AMAZON.CA', 40), CATS)).toBe('');
+    expect(publishingWordCategory(line('b', 'COSTCO WHOLESALE', 180), CATS)).toBe('');
+    expect(publishingWordCategory(line('c', 'CANADA POST', 22), CATS)).toBe('Shipping & Postage');
+    expect(publishingWordCategory(line('d', 'INGRAM SPARK', 310), CATS)).toBe('Printing & Production');
+
+    const { possibleBusiness, likelyPersonal } = splitPersonalFirst([
+      { line: line('p1', 'LOBLAWS', 50) },
+      { line: line('p2', 'NETFLIX', 17), suggest: { as: 'personal', level: 'guess' } },
+      { line: line('b1', 'CANADA POST', 20), suggest: { as: 'business', category: 'Shipping & Postage', level: 'guess' } },
+      { line: line('t1', 'CREDIT PAYMENT', 300), suggest: { as: 'transfer', level: 'likely' } },
+      { line: line('c1', 'ATM W/D', 60), cash: true },
+      { line: line('h1', 'MARQUIS PRINT', 500), held: 'amount' },
+    ]);
+    expect(possibleBusiness.map(i => i.line.id)).toEqual(['b1', 't1', 'c1', 'h1']);
+    expect(likelyPersonal.map(i => i.line.id)).toEqual(['p1', 'p2']);
+  });
 });
 
 describe('plaidHint', () => {
@@ -125,6 +155,7 @@ describe('AI question and answer', () => {
     expect(text).toContain('"ADOBE *CREATIVE"');
     expect(text).toContain('29.99 CAD');
     expect(text).toContain('canva');
+    expect(text).toContain('PERSONAL');
     expect(text).not.toContain('1234');
     expect(text).not.toContain('2026-11-10');
   });
