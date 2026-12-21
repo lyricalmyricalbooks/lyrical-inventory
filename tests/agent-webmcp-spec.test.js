@@ -307,4 +307,48 @@ describe('WebMCP spec alignment (document.modelContext)', () => {
     expect(navProvideContext).toHaveBeenCalledOnce();
     expect(adapter.status().namespace).toBe('navigator');
   });
+
+  it('aborts prior AbortController on double register and cleans up on mid-loop registerTool throw', () => {
+    const bridge = createMcpBridge({ mode: 'snapshot', snapshot: sampleSnapshot() });
+    const signals = [];
+    const adapter = createWebMcpAdapter({
+      bridge,
+      enabled: true,
+      isPublisher: () => true,
+      document: {
+        modelContext: {
+          registerTool: vi.fn((_def, opts) => {
+            if (opts?.signal) signals.push(opts.signal);
+          }),
+        },
+      },
+    });
+    adapter.register();
+    const firstSignal = signals[0];
+    expect(firstSignal.aborted).toBe(false);
+    adapter.register();
+    expect(firstSignal.aborted).toBe(true);
+    expect(adapter.status().registered).toBe(true);
+
+    let failCount = 0;
+    let failSignal = null;
+    const flaky = createWebMcpAdapter({
+      bridge,
+      enabled: true,
+      isPublisher: () => true,
+      document: {
+        modelContext: {
+          registerTool: vi.fn((_def, opts) => {
+            failSignal = opts?.signal;
+            failCount += 1;
+            if (failCount === 2) throw new Error('boom');
+          }),
+        },
+      },
+    });
+    expect(() => flaky.register()).toThrow('boom');
+    expect(failSignal?.aborted).toBe(true);
+    expect(flaky.status().registered).toBe(false);
+    expect(flaky.status().toolCount).toBe(0);
+  });
 });

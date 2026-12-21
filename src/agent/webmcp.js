@@ -275,6 +275,7 @@ export function createWebMcpAdapter({
     if (!bridge || typeof bridge.handleRequest !== 'function' || typeof bridge.listTools !== 'function') {
       return { available: false, registered: false, reason: 'bridge-unavailable', tools: [] };
     }
+    if (registered) unregister();
 
     const ctx = target.ctx;
     const tools = buildTools();
@@ -284,7 +285,16 @@ export function createWebMcpAdapter({
 
     if (cap.hasProvideContext) {
       abortController = null;
-      ctx.provideContext({ tools });
+      try {
+        ctx.provideContext({ tools });
+      } catch (err) {
+        activeCtx = null;
+        activeNamespace = null;
+        registeredNames = [];
+        registered = false;
+        usedProvideContext = false;
+        throw err;
+      }
       usedProvideContext = true;
       registered = true;
       return {
@@ -300,9 +310,33 @@ export function createWebMcpAdapter({
     cleanups = [];
     abortController = typeof AbortController === 'function' ? new AbortController() : null;
     const registerOptions = abortController ? { signal: abortController.signal } : undefined;
-    for (const tool of tools) {
-      const maybeDispose = registerOptions ? ctx.registerTool(tool, registerOptions) : ctx.registerTool(tool);
-      if (typeof maybeDispose === 'function') cleanups.push(maybeDispose);
+    try {
+      for (const tool of tools) {
+        const maybeDispose = registerOptions ? ctx.registerTool(tool, registerOptions) : ctx.registerTool(tool);
+        if (typeof maybeDispose === 'function') cleanups.push(maybeDispose);
+      }
+    } catch (err) {
+      if (abortController) {
+        try {
+          abortController.abort();
+        } catch {
+          // Ignore teardown errors during failed registration rollback.
+        }
+      }
+      for (const fn of cleanups) {
+        try {
+          fn();
+        } catch {
+          // Ignore teardown errors during failed registration rollback.
+        }
+      }
+      abortController = null;
+      cleanups = [];
+      registeredNames = [];
+      activeCtx = null;
+      activeNamespace = null;
+      registered = false;
+      throw err;
     }
     registered = true;
     return {

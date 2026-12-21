@@ -33,6 +33,7 @@ export const JSON_RPC_ERRORS = Object.freeze({
   INVALID_REQUEST: -32600,
   METHOD_NOT_FOUND: -32601,
   INVALID_PARAMS: -32602,
+  INTERNAL_ERROR: -32603,
   UNAUTHORIZED: -32001,
   TASK_NOT_FOUND: -32002,
   FORBIDDEN: -32003,
@@ -363,10 +364,11 @@ export function mapJournalStatusToMcpTask(status) {
 
 /** Builds a URL-mode MCP 2025-11-25 approval elicitation pointing at Agent HQ. */
 export function buildApprovalElicitation(agentHqUrl, summary) {
+  const trimmed = String(summary ?? '').trim();
   return {
     mode: 'url',
     url: String(agentHqUrl || DEFAULT_APP_HQ_URL),
-    message: scrubString(summary || 'Review and approve this proposal in Agent HQ.'),
+    message: scrubString(trimmed || 'Review and approve this proposal in Agent HQ.'),
   };
 }
 
@@ -917,7 +919,7 @@ export function createMcpBridge({
         toolResultPayload({
           staged: true,
           deduplicated: proposal.deduplicated,
-          proposal,
+          proposal: withApprovalElicitation(proposal),
         }),
       );
     }
@@ -1084,7 +1086,7 @@ export function createMcpBridge({
       try {
         task = await getTask(taskId);
       } catch {
-        return jsonRpcError(id, -32603, 'Internal error: task lookup failed.');
+        return jsonRpcError(id, JSON_RPC_ERRORS.INTERNAL_ERROR, 'Internal error: task lookup failed.');
       }
       if (!task || typeof task !== 'object' || Array.isArray(task)) {
         return jsonRpcError(id, JSON_RPC_ERRORS.TASK_NOT_FOUND, `Task not found: "${taskId}".`);

@@ -732,4 +732,47 @@ describe('External MCP bridge (Phase 2 Step 7)', () => {
     });
     expect(JSON.stringify(found)).not.toMatch(/AIzaSy|store@example\.com/);
   });
+
+  it('trims whitespace in buildApprovalElicitation, returns INTERNAL_ERROR on lookup throw, and elicits on custom propose tools', async () => {
+    const { buildApprovalElicitation } = await import('../src/agent/mcp-bridge.js');
+    expect(buildApprovalElicitation('/agent-hq', '   ')).toEqual({
+      mode: 'url',
+      url: '/agent-hq',
+      message: 'Review and approve this proposal in Agent HQ.',
+    });
+
+    const bridge = createMcpBridge({
+      mode: 'live',
+      snapshot: sampleSnapshot(),
+      credentialValidator: () => ({ valid: true, scopes: ['mcp:read', 'mcp:propose'] }),
+      getTask: () => {
+        throw new Error('secret db failure');
+      },
+      registry: [
+        {
+          name: 'proposeCustomNote',
+          description: 'Stages a custom note proposal.',
+          role: 'propose',
+          inputSchema: { type: 'object', properties: { summary: { type: 'string' } } },
+        },
+      ],
+    });
+    const errRes = await bridge.handleRequest(
+      { jsonrpc: '2.0', id: 'err-1', method: 'tasks/get', params: { taskId: 't-1' } },
+      { credential: 'tok' },
+    );
+    expect(errRes.error.code).toBe(JSON_RPC_ERRORS.INTERNAL_ERROR);
+    expect(errRes.error.message).not.toMatch(/secret db/);
+
+    const customRes = await bridge.handleRequest(
+      {
+        jsonrpc: '2.0',
+        id: 'custom-1',
+        method: 'tools/call',
+        params: { name: 'proposeCustomNote', arguments: { summary: 'Custom draft' } },
+      },
+      { credential: 'tok' },
+    );
+    expect(customRes.result?.structuredContent?.proposal?.elicitation?.mode).toBe('url');
+  });
 });

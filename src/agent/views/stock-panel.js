@@ -119,15 +119,34 @@ export function renderStockPlanPanel({
   stockCase = null,
   bookTitle = '',
   currency = '',
+  bookOptions = [],
+  selectedBookId = '',
+  caseNotice = '',
+  ready = true,
   esc = escapeHtml,
 } = {}) {
+  const safeEsc = makeEsc(esc);
+  const validOptions = Array.isArray(bookOptions)
+    ? bookOptions.filter((b) => b && b.id)
+    : [];
+  const bookSwitcherHtml =
+    validOptions.length > 1
+      ? `<div class="ag-line"><label>Title<select id="ag-stock-book" name="stockBook">${validOptions
+          .map(
+            (b) =>
+              `<option value="${safeEsc(b.id)}"${String(b.id) === String(selectedBookId) ? ' selected' : ''}>${safeEsc(b.title || b.id)}</option>`,
+          )
+          .join('')}</select></label></div>`
+      : '';
   if (!projection || projection.unavailable) {
-    return emptyStateHtml(
-      'Stock plan unavailable',
-      'Open a book with current inventory records to compare pack, retrieval, and reprint options.',
+    return (
+      bookSwitcherHtml +
+      emptyStateHtml(
+        'Stock plan unavailable',
+        'Open a book with current inventory records to compare pack, retrieval, and reprint options.',
+      )
     );
   }
-  const safeEsc = makeEsc(esc);
   const pub = projection.locations?.publisher || {};
   const stores = Array.isArray(projection.locations?.stores) ? projection.locations.stores : [];
   const incoming = projection.locations?.incoming || {};
@@ -235,14 +254,47 @@ export function renderStockPlanPanel({
     ? `<p>Shelf count differs from the ledger at ${safeEsc(discrepancyStores.map((st) => st.name || st.id).join(', '))}. Discrepant stores are excluded from retrieval until recounted.</p>`
     : '';
 
+  const caseBookId = String(selectedBookId || projection.bookId || '');
+  const caseHistory = Array.isArray(stockCase?.history) ? stockCase.history.slice(-5) : [];
+  const disabledAttr = ready ? '' : ' disabled';
+  const caseBtn = (evType, label) =>
+    `<button type="button" class="btn sys-target ghost" data-agent="stock-case-event" data-key="${safeEsc(`${evType}:${caseBookId}`)}"${disabledAttr}>${safeEsc(label)}</button>`;
+  const caseHtml = caseBookId
+    ? `<div class="ag-card" data-stock-case="${safeEsc(stockCase?.caseId || '')}">
+        <div class="ag-line"><h3>Stock follow-up case</h3>${
+          stockCase?.caseId
+            ? statusBadge(
+                CASE_STATUS_MAP[String(stockCase.status || 'open').toLowerCase()] || 'open',
+                `Case ${stockCase.caseId} · ${stockCase.status || 'open'}`,
+              )
+            : statusBadge('open', 'No open case')
+        }</div>
+        ${stockCase?.openedAt ? `<p>Opened ${safeEsc(stockCase.openedAt)}${stockCase.closedAt ? ` · Closed ${safeEsc(stockCase.closedAt)}` : ''}</p>` : ''}
+        ${caseNotice ? `<p role="status">${safeEsc(caseNotice)}</p>` : ''}
+        ${
+          caseHistory.length
+            ? `<details class="ag-ledger" data-fold="stock-case-history"><summary>Case history (${caseHistory.length})</summary>${caseHistory
+                .map(
+                  (h) =>
+                    `<div class="ag-ledger-row"><span class="ag-ledger-name">${safeEsc(h.type || 'update')}</span><span class="ag-ledger-note">${safeEsc(h.note || '')}</span><span class="ag-ledger-dur">${safeEsc(h.at || '')}</span></div>`,
+                )
+                .join('')}</details>`
+            : ''
+        }
+        <div class="ag-line">${caseBtn('pickup_promised', 'Promise pickup')}${caseBtn('delivery_slipped', 'Delivery slipped')}${caseBtn('close', 'Verify count & close')}</div>
+      </div>`
+    : '';
+
   return `<section class="ag-card" aria-label="${safeEsc(displayTitle)}" data-ag-panel="stock-plan">
     <div class="ag-line"><h3>${safeEsc(displayTitle)}</h3>${badges.join('')}</div>
+    ${bookSwitcherHtml}
     ${metaParts.length ? `<p>${safeEsc(metaParts.join(' · '))}</p>` : ''}
     ${statRow(safeEsc, 'Publisher available to pack today', availableToday)}
     ${statRow(safeEsc, 'Author-held copies (kept separate)', authorHeld)}
     ${statRow(safeEsc, 'Store shelves', `${storeShelfTotal} across ${stores.length} store${stores.length === 1 ? '' : 's'}`)}
     ${statRow(safeEsc, 'Confirmed incoming (expected arrivals — not packable today)', incomingLabel)}
     ${discrepancyNote}
+    ${caseHtml}
     ${uncertaintyHtml}
     ${scenariosHtml}
     ${optionsHtml}
