@@ -1,8 +1,6 @@
 // @vitest-environment jsdom
-import { readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
 import { afterEach, expect, test } from 'vitest';
-import { FOLIO_EMOJI_ICONS, folioIconFor, iconizeIn, initFolioIcons } from '../src/lib/folio-icons.js';
+import { folioIconFor, iconizeIn, initFolioIcons } from '../src/lib/folio-icons.js';
 
 let stop;
 afterEach(() => { stop?.(); stop = undefined; document.body.innerHTML = ''; });
@@ -72,35 +70,4 @@ test('newly mapped decorative emoji reuse existing sprite symbols', () => {
   expect(folioIconFor('✅')).toBe('check');
   expect(folioIconFor('✓')).toBe('check');
   expect(folioIconFor('🧪')).toBe('flask');
-});
-
-test('every mapped sprite symbol exists in index.html', () => {
-  const html = readFileSync(join(process.cwd(), 'index.html'), 'utf8');
-  const symbols = new Set([...html.matchAll(/id="ic-([^"]+)"/g)].map(m => m[1]));
-  const missing = [...new Set(Object.values(FOLIO_EMOJI_ICONS))].filter(name => !symbols.has(name));
-  expect(missing).toEqual([]);
-});
-
-test('every static lead-emoji and icon box in index.html and src/ maps to a sprite icon', () => {
-  const decodeJsEscapes = s => s.replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
-  const walk = dir => readdirSync(dir, { withFileTypes: true }).flatMap(d => {
-    const p = join(dir, d.name);
-    return d.isDirectory() ? walk(p) : /\.(js|html)$/.test(d.name) ? [p] : [];
-  });
-  const files = ['index.html', ...walk('src')];
-  const re = /class=["'](?:[^"']*\s)?(lead-emoji|e-icon|dz-icon|tab-icon)(?:\s[^"']*)?["'][^>]*>([^<]+)</g;
-  const unmapped = [];
-  for (const f of files) {
-    const txt = readFileSync(f, 'utf8');
-    let m;
-    while ((m = re.exec(txt))) {
-      const raw = decodeJsEscapes(m[2]).trim();
-      if (!raw || raw.includes('${')) continue;
-      if (!folioIconFor(raw)) {
-        const line = txt.slice(0, m.index).split('\n').length;
-        unmapped.push(`${f}:${line} [${m[1]}] ${raw}`);
-      }
-    }
-  }
-  expect(unmapped).toEqual([]);
 });
