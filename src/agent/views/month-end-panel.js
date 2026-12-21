@@ -97,7 +97,7 @@ export function defaultReviewMonth(todayIso = '') {
   return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}`;
 }
 
-function renderFeedCoverageHtml(feedCoverage, safeEsc) {
+function renderFeedCoverageHtml(feedCoverage) {
   const list = Array.isArray(feedCoverage) ? feedCoverage : [];
   if (!list.length) return '';
   const chips = list
@@ -253,7 +253,7 @@ export function renderMonthEndPanel(
   const totalSources = Array.isArray(review.sources) ? review.sources.length : 0;
   const monthValue = selectedMonth || review.month || '';
   const monthPickerHtml = `<div class="ag-month-row"><label>Review month<input type="month" id="ag-me-month" name="reviewMonth" value="${safeEsc(monthValue)}"></label>${safeBtn('month-end-reload', 'Reload month')}</div>`;
-  const coverageHtml = renderFeedCoverageHtml(feedCoverage, safeEsc);
+  const coverageHtml = renderFeedCoverageHtml(feedCoverage);
   const authorPendingHtml =
     Number(authorSubmissionsPending) > 0
       ? `<div class="ag-stat"><span>Author submissions pending</span><strong>${safeEsc(authorSubmissionsPending)}</strong></div>`
