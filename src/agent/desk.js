@@ -28,7 +28,7 @@ import {
   normalizeGoal,
   reconcileWorkAgainstLive,
 } from './reconcile.js';
-import { buildStockProjection, isPackingListValid, replayPastFairs } from './stock-plan.js';
+import { buildStockProjection, isPackingListValid, replayPastFairs, updateStockCase } from './stock-plan.js';
 import { extractActiveRecordContext, renderDrawerHtml, starterChipsForContext } from './drawer.js';
 import { renderApprovalsView, renderExpenseForm } from './views/approvals-view.js';
 import { renderStockPlanPanel } from './views/stock-panel.js';
@@ -125,8 +125,15 @@ export async function mount(app) {
     schedule,
     error = '',
     approvalMap,
-    monthEndPanelHtml = '';
+    monthEndPanelHtml = '',
+    stockCaseNotice = '';
   const stockCaseMap = new Map();
+  const hydrateStockCases = () => {
+    stockCaseMap.clear();
+    for (const r of records()) {
+      if (r && r.kind === 'stock-case' && r.bookId) stockCaseMap.set(r.bookId, r);
+    }
+  };
   const isNumericField = (fieldName, value) => {
     if (typeof value === 'number') return Number.isFinite(value);
     if (typeof value === 'string' && value.trim() !== '' && !Number.isFinite(Number(value))) return false;
@@ -324,6 +331,7 @@ export async function mount(app) {
     liveSteps = [];
     activityFilter = 'all';
     monthEndPanelHtml = '';
+    stockCaseNotice = '';
     stockCaseMap.clear();
     if (!authorized()) {
       intel?.stopIntelTurn();
@@ -419,6 +427,11 @@ export async function mount(app) {
     report = inspect(ctx, report?.area || 'overview', edit?.bookId || '', edit || {});
     let stockPanelHtml = '';
     if (report.area === 'inventory') {
+      hydrateStockCases();
+      const bookOptions = Object.entries(ctx.books || {}).map(([id, b]) => ({
+        id,
+        title: b?.title || id,
+      }));
       const targetBookId =
         (edit?.bookId && ctx.books[edit.bookId] ? edit.bookId : '') ||
         (ctx.activeBook && ctx.activeBook !== 'all' && ctx.books[ctx.activeBook] ? ctx.activeBook : '') ||
@@ -440,10 +453,19 @@ export async function mount(app) {
           stockCase: stockCaseMap.get(targetBookId) || null,
           bookTitle: targetBook.title || targetBookId,
           currency: projection.currency || targetBook.currency || '',
+          bookOptions,
+          selectedBookId: targetBookId,
+          caseNotice: stockCaseNotice,
+          ready: ready(),
           esc,
         });
       } else {
-        stockPanelHtml = renderStockPlanPanel({ projection: { unavailable: true }, esc });
+        stockPanelHtml = renderStockPlanPanel({
+          projection: { unavailable: true },
+          bookOptions,
+          selectedBookId: targetBookId,
+          esc,
+        });
       }
     }
     const coverage = buildCoverageReport({
@@ -867,6 +889,47 @@ export async function mount(app) {
         monthEndPanelHtml = '';
         draw();
         return;
+      case 'stock-case-event': {
+        if (!ready()) throw Error('Waiting for current records.');
+        const sep = id.indexOf(':');
+        if (sep < 1) return;
+        const evType = id.slice(0, sep);
+        const bookId = id.slice(sep + 1);
+        const ctx = app.context();
+        const book = ctx.books[bookId];
+        if (!book) throw Error('Open a valid title before updating a stock case.');
+        const projection = buildStockProjection(book, ctx.states[bookId], today(), edit || {});
+        if (projection.unavailable) throw Error('Stock records are unavailable.');
+        hydrateStockCases();
+        const existing = stockCaseMap.get(bookId) || null;
+        const event =
+          evType === 'close'
+            ? { type: 'close', physicalCountVerified: true }
+            : evType === 'pickup_promised'
+              ? { type: 'pickup_promised', note: 'Store pickup promised' }
+              : evType === 'delivery_slipped'
+                ? { type: 'delivery_slipped', note: 'Printer delivery slipped' }
+                : null;
+        if (!event) return;
+        const nextCase = updateStockCase(existing, projection, event);
+        const stored = {
+          ...nextCase,
+          id: `stock-case-${bookId}`,
+          kind: 'stock-case',
+          name: `Stock case · ${book.title || bookId}`,
+          summary: `Status: ${nextCase.status}`,
+        };
+        await save(stored);
+        stockCaseMap.set(bookId, stored);
+        stockCaseNotice =
+          evType === 'close' && nextCase.status !== 'closed'
+            ? 'Case stays open — recount store shelves or clear shortage first.'
+            : '';
+        report = { ...(report || {}), area: 'inventory' };
+        edit = { ...(edit || {}), bookId, area: 'inventory' };
+        draw({ preserveDrafts: false });
+        return;
+      }
       case 'chip': {
         const req = el('ag-request');
         if (!req) return;
@@ -1477,6 +1540,13 @@ export async function mount(app) {
   });
   listen(root, 'change', (e) => {
     if (e.target.id === 'ag-view') action('page', e.target.value).catch(warn);
+    if (e.target.id === 'ag-stock-book') {
+      edit = { ...(edit || {}), bookId: e.target.value, area: 'inventory' };
+      stockCaseNotice = '';
+      report = { ...(report || {}), area: 'inventory' };
+      draw({ preserveDrafts: false });
+      return;
+    }
     if (e.target.name === 'field' && e.target.form?.id === 'ag-inline-edit' && inlineEdit?.mode === 'pg') {
       const g = get(inlineEdit.graphId);
       const it = g?.items?.find((row) => row.id === inlineEdit.itemId);

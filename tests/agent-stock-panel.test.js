@@ -506,3 +506,65 @@ describe('renderApprovalsView slots', () => {
     expect(frag.querySelector('[data-test-month-end="1"]')).toBeTruthy();
   });
 });
+
+describe('stock planner book switcher and persistent stock cases', () => {
+  it('renders a book switcher when multiple books exist and case actions + history + notice', () => {
+    const html = renderStockPlanPanel({
+      projection: {
+        bookId: 'b2',
+        currency: 'CAD',
+        asOf: '2026-12-21',
+        locations: {
+          publisher: { onHand: 10, availableToPackToday: 8, buffer: 2, authorHeld: 0 },
+          stores: [],
+          incoming: { confirmedArrivingInHorizon: 0, nextArrivalDate: null, items: [] },
+        },
+        scenarios: {},
+        options: {},
+        sources: {},
+      },
+      bookTitle: 'Second Book',
+      bookOptions: [
+        { id: 'b1', title: 'First Book' },
+        { id: 'b2', title: 'Second Book' },
+      ],
+      selectedBookId: 'b2',
+      stockCase: {
+        caseId: 'case-b2-2026-12-01',
+        status: 'pickup_promised',
+        openedAt: '2026-12-01T10:00:00Z',
+        history: [{ type: 'pickup_promised', note: 'Store pickup promised', at: '2026-12-02T10:00:00Z' }],
+      },
+      caseNotice: 'Case stays open — recount store shelves or clear shortage first.',
+      ready: true,
+    });
+    expect(html).toContain('id="ag-stock-book"');
+    expect(html).toContain('<option value="b2" selected>Second Book</option>');
+    expect(html).toContain('data-agent="stock-case-event"');
+    expect(html).toContain('data-key="pickup_promised:b2"');
+    expect(html).toContain('data-key="delivery_slipped:b2"');
+    expect(html).toContain('data-key="close:b2"');
+    expect(html).toContain('Store pickup promised');
+    expect(html).toContain('Case stays open — recount store shelves or clear shortage first.');
+  });
+
+  it('keeps the same caseId across pickup_promised and delivery_slipped and blocks close while shortage persists', async () => {
+    const { updateStockCase } = await import('../src/agent/stock-plan.js');
+    const proj = {
+      bookId: 'b1',
+      conflict: false,
+      locations: {
+        publisher: { onHand: 4, availableToPackToday: 4, buffer: 0, authorHeld: 0 },
+        stores: [{ id: 's1', name: 'Bay', shelf: 2, discrepancy: 0, retrievable: 0, sources: [] }],
+        incoming: { confirmedArrivingInHorizon: 0, nextArrivalDate: null, items: [] },
+      },
+      scenarios: { typical: { projectedDemand: 10, shortage: 6, suggestedQty: 6 } },
+    };
+    const c1 = updateStockCase(null, proj, { type: 'pickup_promised', at: '2026-12-01T10:00:00Z' });
+    const c2 = updateStockCase(c1, proj, { type: 'delivery_slipped', at: '2026-12-03T10:00:00Z' });
+    const c3 = updateStockCase(c2, proj, { type: 'close', physicalCountVerified: true, at: '2026-12-04T10:00:00Z' });
+    expect(c2.caseId).toBe(c1.caseId);
+    expect(c3.caseId).toBe(c1.caseId);
+    expect(c3.status).not.toBe('closed');
+  });
+});
