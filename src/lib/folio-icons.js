@@ -19,6 +19,8 @@ export const FOLIO_EMOJI_ICONS = {
   '🌐': 'globe', '🔒': 'lock', '🔐': 'lock', '💡': 'lightbulb', '🖼': 'image', '🏭': 'printer', '📒': 'order', '🟨': 'order',
   '▦': 'table', '⬇': 'download', '⬆': 'upload', '✎': 'pencil', '📱': 'smartphone', '💰': 'payments',
   '🔔': 'bell', '🗺': 'globe', '📍': 'pin', '🔌': 'zap',
+  '♊': 'sparkles', '⏳': 'clock', '⌛': 'clock', '🕘': 'clock',
+  '⚠': 'alert', '✅': 'check', '✓': 'check', '🧪': 'flask',
 };
 
 const EMOJI_KEY = s => s.replace(/[️‍\s]/g, '');
