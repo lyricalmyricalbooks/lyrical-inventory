@@ -31,6 +31,7 @@ import {
 import { buildStockProjection, isPackingListValid, replayPastFairs, updateStockCase } from './stock-plan.js';
 import { extractActiveRecordContext, renderDrawerHtml, starterChipsForContext } from './drawer.js';
 import { renderApprovalsView, renderExpenseForm } from './views/approvals-view.js';
+import { renderGoalsView } from './views/goals-view.js';
 import { renderStockPlanPanel } from './views/stock-panel.js';
 import { ACTIVITY_FILTERS, renderActivityView } from './views/activity-view.js';
 import { renderSettingsView } from './views/settings-view.js';
@@ -126,7 +127,8 @@ export async function mount(app) {
     error = '',
     approvalMap,
     monthEndPanelHtml = '',
-    stockCaseNotice = '';
+    stockCaseNotice = '',
+    reviewCursor = 0;
   const stockCaseMap = new Map();
   const hydrateStockCases = () => {
     stockCaseMap.clear();
@@ -157,16 +159,33 @@ export async function mount(app) {
       error: '',
     };
   };
+  const patchLiveSteps = () => {
+    if (!authorized() || !active) return;
+    const ledgerHtml = liveSteps.length ? stepLedgerHtml(liveSteps) : '';
+    if (drawer.open) {
+      const slot = drawer.querySelector('#ag-drawer-ledger');
+      if (slot) slot.innerHTML = ledgerHtml;
+      return;
+    }
+    if (page === 'assistant') {
+      const existing = root.querySelector('.ag-shortcuts + .ag-ledger');
+      if (existing) existing.outerHTML = ledgerHtml;
+      else draw({ preserveDrafts: true });
+    }
+  };
   const trackStep = async (name, fn) => {
     if (!authorized()) return fn();
     const start = Date.now();
     const entry = { name, status: 'Investigating', durationMs: 0, note: '' };
     liveSteps = [...liveSteps.slice(-19), entry];
+    patchLiveSteps();
     const settle = (status, note = '') => {
-      if (authorized())
+      if (authorized()) {
         liveSteps = liveSteps.map((s) =>
           s === entry ? { ...s, status, durationMs: Math.max(0, Date.now() - start), note } : s,
         );
+        patchLiveSteps();
+      }
     };
     try {
       const out = await fn();
@@ -332,6 +351,7 @@ export async function mount(app) {
     activityFilter = 'all';
     monthEndPanelHtml = '';
     stockCaseNotice = '';
+    reviewCursor = 0;
     stockCaseMap.clear();
     if (!authorized()) {
       intel?.stopIntelTurn();
@@ -371,55 +391,23 @@ export async function mount(app) {
   function navigate(next) {
     drawer.close();
     page = next;
+    reviewCursor = 0;
     app.switchTab('intel');
     draw({ preserveDrafts: false });
     root.scrollIntoView({ block: 'nearest' });
   }
-  function form() {
-    const g = edit || {};
-    const books = Object.fromEntries(Object.entries(app.context().books).map(([id, b]) => [id, b.title]));
-    return `<form class="ag-card" id="ag-goal"><h3>${g.id ? 'Edit goal' : 'New standing goal'}</h3>
-      <label>Goal<input name="name" required maxlength="160" placeholder="Protect stock for the Toronto fair" value="${esc(g.name)}"></label>
-      <div class="ag-fields"><label>Check<select name="area">${options(areas, g.area)}</select></label>
-      <label>Title<select name="bookId">${options({ '': 'All titles', ...books }, g.bookId)}</select></label>
-      <label>Repeat<select name="cadence">${options({ daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly' }, g.cadence)}</select></label>
-      <label>Priority<select name="priority">${options({ normal: 'Normal', high: 'High', urgent: 'Urgent' }, g.priority)}</select></label>
-      ${field('deadline', 'Deadline', g.deadline, 'date')}${field('followUpDate', 'Follow-up date', g.followUpDate, 'date')}${field('store', 'Store name', g.store, 'text')}</div>
-      ${field('success', 'What would count as done?', g.success, 'text')}
-      <details data-fold="goal-planning" ${g.area === 'inventory' ? 'open' : ''}><summary>Fair and reprint planning</summary>
-      <p>Choose one title. Enter only commitments that have not already reduced stock. Incoming copies must have a confirmed arrival date.</p>
-      <div class="ag-fields">${Object.entries({
-        target: 'Fair target',
-        reserved: 'Unrecorded commitments',
-        buffer: 'Keep in reserve',
-        incoming: 'Incoming copies',
-        lead: 'Printing days',
-        minimum: 'Minimum run',
-        unit: 'Cost per copy',
-        season: 'Seasonal multiplier',
-      })
-        .map(([k, l]) => field(k, l, g[k] ?? (k === 'season' ? 1 : '')))
-        .join('')}${field('arrival', 'Delivery date', g.arrival, 'date')}</div></details>
-      <div class="ag-line"><button type="submit" class="btn gold sys-target">Save and check</button>${btn('cancel-edit', 'Cancel')}</div></form>`;
-  }
   function goalView() {
-    return (
-      (edit ? form() : btn('new', 'Add a goal', '', true)) +
-      goals()
-        .sort((a, b) => ({ urgent: 2, high: 1, normal: 0 }[b.priority] || 0) - ({ urgent: 2, high: 1, normal: 0 }[a.priority] || 0))
-        .map((g) =>
-          card(
-            g.name,
-            `<p>${esc(areas[g.area])} · ${esc(g.cadence)} · ${esc(g.status)} · ${esc(g.priority)} priority${g.store ? ' · ' + esc(g.store) : ''}</p>
-      <p>${esc(g.success)} ${g.deadline ? 'Due ' + esc(g.deadline) : ''}${g.followUpDate ? ' · Follow up ' + esc(g.followUpDate) : ''}</p><p>${esc(g.summary || 'Waiting for the first check')}</p>`,
-            btn('check', 'Check now', g.id) +
-              btn('edit', 'Edit', g.id) +
-              btn('pause', g.status === 'paused' ? 'Resume' : 'Pause', g.id) +
-              btn('cancel', 'Cancel goal', g.id),
-          ),
-        )
-        .join('')
-    );
+    return renderGoalsView({
+      edit,
+      goals: goals(),
+      books: app.context().books,
+      areas,
+      esc,
+      options,
+      field,
+      btn,
+      card,
+    });
   }
   function review() {
     if (!ready()) return '<p>Waiting for current records.</p>';
@@ -942,10 +930,12 @@ export async function mount(app) {
         draw();
         return;
       case 'review-next': {
-        const next = root.querySelector('[data-ag-item]');
-        if (!next) return;
-        next.scrollIntoView?.({ block: 'nearest' });
-        next.focus?.({ preventScroll: true });
+        const items = [...root.querySelectorAll('[data-ag-item]')];
+        if (!items.length) return;
+        const target = items[reviewCursor % items.length];
+        reviewCursor = (reviewCursor + 1) % items.length;
+        target.scrollIntoView?.({ block: 'nearest' });
+        target.focus?.({ preventScroll: true });
         return;
       }
       case 'cancel-inline-edit':

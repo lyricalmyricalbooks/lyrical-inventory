@@ -956,4 +956,36 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
     expect(tab.classList.contains('ag-secondary')).toBe(false);
     expect(document.getElementById('ag-view').value).toBe('assistant');
   });
+
+  it('cycles review-next across multiple items and resets cursor in hide()', async () => {
+    await mountDesk({
+      records: [
+        { id: 'mail-1', kind: 'finding', source: 'mail', name: 'Email check 1', status: 'open', receipts: 1, deliveries: 0 },
+        { id: 'mail-2', kind: 'finding', source: 'mail', name: 'Email check 2', status: 'open', receipts: 2, deliveries: 0 },
+      ],
+    });
+    document.querySelector('[data-agent="page"][data-key="approvals"]').click();
+    await flush();
+    const items = [...document.querySelectorAll('[data-ag-item]')];
+    expect(items.length).toBeGreaterThanOrEqual(2);
+    const nextBtn = () => document.querySelector('[data-agent="review-next"]');
+    nextBtn().click();
+    await flush();
+    expect(document.activeElement).toBe(items[0]);
+    nextBtn().click();
+    await flush();
+    expect(document.activeElement).toBe(items[1]);
+    nextBtn().click();
+    await flush();
+    expect(document.activeElement).toBe(items[0]);
+    const api = window.shopAgent;
+    api.hide();
+    api.show();
+    document.querySelector('[data-agent="page"][data-key="approvals"]').click();
+    await flush();
+    const freshItems = [...document.querySelectorAll('[data-ag-item]')];
+    nextBtn().click();
+    await flush();
+    expect(document.activeElement).toBe(freshItems[0]);
+  });
 });

@@ -261,4 +261,19 @@ describe('agent ui-primitives', () => {
       expect(html).not.toContain('ag-empty-actions');
     });
   });
+
+  describe('diffBlockHtml explicit moneyKeys', () => {
+    it('formats only keys listed in moneyKeys when supplied', () => {
+      const html = diffBlockHtml({
+        before: { totalItems: 2, shipping: { rate: 10 } },
+        after: { totalItems: 5, shipping: { rate: 14.5 } },
+        currency: 'CAD',
+        moneyKeys: ['shipping.rate'],
+      });
+      expect(html).toContain('CAD 10.00');
+      expect(html).toContain('CAD 14.50');
+      expect(html).not.toContain('CAD 5.00');
+      expect(html).toContain('>5<');
+    });
+  });
 });

@@ -12,12 +12,21 @@ function cleanLabel(raw) {
 
 function isVisibleNode(node, doc) {
   if (!node || typeof node !== 'object') return false;
+  const getComputed = doc?.defaultView?.getComputedStyle;
   let cur = node;
   while (cur && cur !== doc) {
     if (cur.hasAttribute?.('hidden') || cur.hidden === true) return false;
     if (cur.getAttribute?.('aria-hidden') === 'true') return false;
     if (cur.tagName === 'DIALOG' && !cur.hasAttribute?.('open') && !cur.open) return false;
     if (cur.style?.display === 'none' || cur.style?.visibility === 'hidden') return false;
+    if (typeof getComputed === 'function') {
+      try {
+        const cs = getComputed.call(doc.defaultView, cur);
+        if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) return false;
+      } catch {
+        // Ignore nodes that cannot be measured in partial test DOMs.
+      }
+    }
     cur = cur.parentElement;
   }
   return true;
@@ -114,13 +123,21 @@ export function extractActiveRecordContext({
 
   for (const panel of doc.querySelectorAll('.tab-panel.active')) {
     if (!isVisibleNode(panel, doc)) continue;
-    const extracted = readRecordFromContainer(panel, doc, fallback.recordKind);
-    if (extracted && ['invoice', 'order', 'store'].includes(extracted.recordKind)) {
-      return {
-        subject: fallback.subject,
-        routeLabel: fallback.routeLabel,
-        ...extracted,
-      };
+    for (const [attr, kind] of [
+      ['data-invoice-num', 'invoice'],
+      ['data-order-num', 'order'],
+      ['data-store-name', 'store'],
+    ]) {
+      const direct = panel.getAttribute?.(attr);
+      if (direct) {
+        const cleaned = cleanLabel(direct);
+        if (cleaned) return { subject: fallback.subject, routeLabel: fallback.routeLabel, recordKind: kind, recordLabel: cleaned };
+      }
+      const found = [...(panel.querySelectorAll?.(`[${attr}]`) || [])].find((n) => isVisibleNode(n, doc));
+      if (found) {
+        const cleaned = cleanLabel(found.getAttribute(attr));
+        if (cleaned) return { subject: fallback.subject, routeLabel: fallback.routeLabel, recordKind: kind, recordLabel: cleaned };
+      }
     }
   }
 
@@ -232,7 +249,7 @@ export function renderDrawerHtml({
     <div class="ag-line">${safeBtn('ask', 'Ask assistant', '', true)}${safeBtn('voice', 'Speak')}${safeBtn('log', 'Preview Quick Log')}</div>
     <label>Attach receipt image, PDF, or CSV draft<input id="ag-file" type="file" accept="image/*,application/pdf,.csv,text/csv"></label>
     <p>Ask uses your configured AI. Files become local review drafts and are never saved automatically.</p>
-    ${recentStepLedgerHtml || ''}
+    <div id="ag-drawer-ledger">${recentStepLedgerHtml || ''}</div>
     <details data-fold="drawer-more"><summary>More checks &amp; drafts</summary>
       <h3>Local checks</h3><div class="ag-line">${areaButtons}</div>
       <h3>Prepare work</h3><div class="ag-line">${safeBtn('new-expense', 'Log book expense')}${safeBtn('new', 'Plan a fair', 'inventory')}${safeBtn('receipts', 'Receipt photo or PDF')}${safeBtn('bank', 'Bank CSV')}${safeBtn('page', 'Approvals', 'approvals')}${safeBtn('page', 'Goals', 'goals')}</div>
