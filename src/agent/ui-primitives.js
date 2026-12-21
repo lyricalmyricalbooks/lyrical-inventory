@@ -54,9 +54,13 @@ function isMoneyKey(rawKey) {
   return MONEY_KEY_RE.test(leaf) && !NON_MONEY_SUFFIX_RE.test(leaf);
 }
 
-function formatNumber(num, rawKey, currency) {
+function formatNumber(num, rawKey, currency, moneyKeySet = null) {
   if (!Number.isFinite(num)) return '—';
-  if (currency && isMoneyKey(rawKey)) {
+  const leaf = String(rawKey ?? '').split('.').pop() || '';
+  const treatAsMoney = moneyKeySet
+    ? moneyKeySet.has(rawKey) || moneyKeySet.has(leaf)
+    : isMoneyKey(rawKey);
+  if (currency && treatAsMoney) {
     const abs = Math.abs(num).toLocaleString('en-CA', {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
@@ -70,16 +74,16 @@ function formatNumber(num, rawKey, currency) {
     : num.toLocaleString('en-CA', { maximumFractionDigits: 4 });
 }
 
-function formatValue(value, rawKey = '', currency = '') {
+function formatValue(value, rawKey = '', currency = '', moneyKeySet = null) {
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
-  if (typeof value === 'number') return formatNumber(value, rawKey, currency);
+  if (typeof value === 'number') return formatNumber(value, rawKey, currency, moneyKeySet);
   if (value instanceof Date) {
     return Number.isNaN(value.getTime()) ? '' : value.toISOString().slice(0, 10);
   }
   if (Array.isArray(value)) {
     const parts = value
       .filter((item) => !isOmitted(item))
-      .map((item) => formatValue(item, rawKey, currency))
+      .map((item) => formatValue(item, rawKey, currency, moneyKeySet))
       .filter(Boolean);
     return parts.join(', ');
   }
@@ -87,7 +91,7 @@ function formatValue(value, rawKey = '', currency = '') {
     const pairs = [];
     for (const [k, v] of Object.entries(value)) {
       if (k.startsWith('_') || isOmitted(v)) continue;
-      const formatted = formatValue(v, k, currency);
+      const formatted = formatValue(v, k, currency, moneyKeySet);
       if (!formatted) continue;
       pairs.push(`${humanizeKey(k)}: ${formatted}`);
     }
@@ -96,7 +100,7 @@ function formatValue(value, rawKey = '', currency = '') {
   return String(value);
 }
 
-function flattenFields(obj, { currency = '' } = {}) {
+function flattenFields(obj, { currency = '', moneyKeySet = null } = {}) {
   if (!isPlainObject(obj)) return [];
   const entries = [];
 
@@ -111,7 +115,7 @@ function flattenFields(obj, { currency = '' } = {}) {
         const subLabel = humanizeKey(subKey);
         if (!subLabel) continue;
         const fullKey = `${key}.${subKey}`;
-        const formatted = formatValue(subValue, fullKey, currency);
+        const formatted = formatValue(subValue, fullKey, currency, moneyKeySet);
         if (!formatted) continue;
         entries.push({
           key: fullKey,
@@ -122,7 +126,7 @@ function flattenFields(obj, { currency = '' } = {}) {
       continue;
     }
 
-    const formatted = formatValue(value, key, currency);
+    const formatted = formatValue(value, key, currency, moneyKeySet);
     if (!formatted) continue;
     entries.push({ key, label, value: formatted });
   }
@@ -170,10 +174,16 @@ export function humanizeFields(obj) {
   return flattenFields(obj).map(({ label, value }) => ({ label, value }));
 }
 
-export function diffBlockHtml({ before, after, labelMap = {}, currency = '' } = {}) {
+export function diffBlockHtml({ before, after, labelMap = {}, currency = '', moneyKeys = null } = {}) {
   const safeCurrency = String(currency ?? '').trim();
-  const beforeEntries = flattenFields(before, { currency: safeCurrency });
-  const afterEntries = flattenFields(after, { currency: safeCurrency });
+  const moneyKeySet =
+    moneyKeys instanceof Set
+      ? moneyKeys
+      : Array.isArray(moneyKeys)
+        ? new Set(moneyKeys)
+        : null;
+  const beforeEntries = flattenFields(before, { currency: safeCurrency, moneyKeySet });
+  const afterEntries = flattenFields(after, { currency: safeCurrency, moneyKeySet });
   const beforeMap = new Map(beforeEntries.map((item) => [item.key, item]));
   const afterMap = new Map(afterEntries.map((item) => [item.key, item]));
 
