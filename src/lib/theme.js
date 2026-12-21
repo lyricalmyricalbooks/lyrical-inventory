@@ -26,10 +26,10 @@ export const THEME_STORAGE_KEY = 'lm-theme';
 /** Preferences the app will accept. Anything else falls back to 'system'. */
 export const THEME_PREFERENCES = ['system', 'light', 'dark'];
 
-/** The <meta name="theme-color"> value per resolved theme — this paints the
- *  browser/PWA chrome, so it has to match the app header's --ink, not the
- *  page background, or the status bar and the header disagree. */
-export const THEME_COLORS = { light: '#100F0D', dark: '#141413' };
+/** The <meta name="theme-color"> value per resolved theme — matches Folio's
+ *  header surface (--cream in light mode, --ink in dark mode) so the mobile
+ *  browser/PWA status bar blends seamlessly into the top bar. */
+export const THEME_COLORS = { light: '#F5F1E8', dark: '#141413' };
 
 /**
  * Narrows an arbitrary value (localStorage returns strings, null, or whatever

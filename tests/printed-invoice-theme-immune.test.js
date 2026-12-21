@@ -50,3 +50,11 @@ test('both invoice document builders are exempt from the colour sweep', () => {
   expect(contrastScript).toMatch(/'buildStandaloneInvoiceHTML',/);
   expect(contrastScript).toMatch(/'buildInvoiceJsPdf',/);
 });
+
+test('the in-app invoice preview stays white paper with dark ink in night mode', () => {
+  const indexHtml = readFileSync(path.join(__dirname, '../index.html'), 'utf8');
+  const rule = indexHtml.match(/\.invoice-paper\{([^}]*)\}/)?.[1] ?? '';
+  expect(rule).toMatch(/background:\s*#fff\b/);
+  expect(rule).toMatch(/color:\s*#100F0D\b/);
+  expect(rule).not.toMatch(/var\(--surface-card\)|var\(--text\)/);
+});

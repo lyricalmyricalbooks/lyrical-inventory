@@ -128,10 +128,10 @@
   /* ── DROPDOWN CHEVRON ───────────────────────────────────────────────────
      One chevron for every dropdown in the app. An SVG data URI cannot
      reference a custom property, so these two strokes are hand-synced
-     copies of --text3 (#5F5950) and --gold (#E8402A) and must be edited
-     whenever those change. There are FOUR copies in total — these two, and
-     two more in src/styles/theme-dark.css (its explicit-dark block and its
-     follow-the-OS duplicate). Miss one and half the dropdowns keep the old
+     copies of the light chevron (#6F6A63) and --folio-accent (#D93A22) and must
+     be edited whenever those change. There are FOUR copies in total — these
+     two, and two more in src/styles/theme-dark.css (its explicit-dark block and
+     its follow-the-OS duplicate). Miss one and half the dropdowns keep the old
      colour.
      These used to live in a SECOND :root block further down this file. They
      were merged up here because scripts/check-contrast.mjs and
@@ -15298,8 +15298,8 @@ button.email-connected-pill:focus-visible{outline:2px solid var(--gold);outline-
   font-size: var(--text-2xs);
 }
 .pos-search-empty kbd {
-  font-family: 'DM Mono', monospace;
-  font-size: var(--text-2xs);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
   padding: 1px 5px;
   border: 1px solid var(--border-default);
   border-radius: var(--r);
@@ -17400,7 +17400,7 @@ button[onclick="refreshUmamiStats()"]:active {
   text-transform:uppercase;color:var(--content-secondary);
 }
 .ps-settle-result .ps-stat-val{
-  font-family:var(--font-display,'Anton',Impact,sans-serif);font-weight:400;
+  font-family:var(--font-display);font-weight:400;
   font-size:clamp(44px,7vw,72px);line-height:.95;letter-spacing:.01em;
   color:var(--content-primary);margin:var(--space-1) 0;
 }

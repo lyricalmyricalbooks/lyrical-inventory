@@ -17,11 +17,11 @@ const block = (css, selector) => {
   return m[1];
 };
 
-test('filters are squared Riso tabs with an ink outline, not lozenges', () => {
+test('filters are calm Folio pills with a hairline outline', () => {
   const rule = block(inbox, '.ri-filter');
-  expect(rule).toMatch(/border-radius:\s*var\(--r2\)/);
-  expect(rule).toMatch(/border:\s*var\(--stroke\) solid var\(--border-strong\)/);
-  expect(rule).toMatch(/text-transform:\s*uppercase/);
+  expect(rule).toMatch(/border-radius:\s*var\(--r-pill\)/);
+  expect(rule).toMatch(/border:\s*var\(--stroke-hair\) solid var\(--border-default\)/);
+  expect(rule).not.toMatch(/text-transform:\s*uppercase/);
   expect(rule).not.toMatch(/999px/);
 });
 
@@ -36,13 +36,13 @@ test('night mode gives the filters their own quiet treatment', () => {
   expect(block(dark, '.theme-dark .ri-filter.is-active')).toMatch(/background:\s*var\(--cream4\)/);
 });
 
-test('the detail pane is a card and its title leads in the display face', () => {
+test('the detail pane is a hairline card and its title is sentence-case display', () => {
   const pane = block(inbox, '.ri-detail');
-  expect(pane).toMatch(/border:\s*var\(--stroke\) solid var\(--border-strong\)/);
-  expect(pane).toMatch(/box-shadow:\s*var\(--elev-2\)/);
+  expect(pane).toMatch(/border:\s*var\(--stroke-hair\) solid var\(--border-subtle\)/);
+  expect(pane).toMatch(/box-shadow:\s*var\(--elev-1\)/);
   const title = block(inbox, '.ri-detail-head h3');
   expect(title).toMatch(/font-family:\s*var\(--font-display\)/);
-  expect(title).toMatch(/text-transform:\s*uppercase/);
+  expect(title).not.toMatch(/text-transform:\s*uppercase/);
 });
 
 test('status chips use the pill token, not a raw radius', () => {

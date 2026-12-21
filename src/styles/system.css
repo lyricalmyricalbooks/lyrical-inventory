@@ -339,7 +339,7 @@ tbody.sys-long-list > tr {
 /* "Last upload 14 min ago" — a figure, so it gets the app's mono/tabular
    treatment rather than sitting in proportional type next to the prose. */
 .sync-chip-meta {
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   font-feature-settings: "tnum" 1, "zero" 1;
   font-size: var(--text-2xs);
   color: var(--content-muted);

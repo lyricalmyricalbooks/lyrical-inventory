@@ -158,7 +158,7 @@
 .lc-row.is-keep { background: var(--surface-inset); }
 .lc-row-date { color: var(--content-muted); font-variant-numeric: tabular-nums; }
 .lc-row-desc { min-width: 0; overflow-wrap: anywhere; }
-.lc-row-where { display: block; color: var(--content-muted); font-size: var(--text-3xs); }
+.lc-row-where { display: block; color: var(--content-muted); font-size: var(--text-xs); }
 .lc-row-amt { font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lc-row-open { min-height: 32px; }
 
@@ -176,8 +176,8 @@
   border-radius: var(--r-pill);
   background: var(--surface-inset);
   color: var(--content-secondary);
-  font-size: var(--text-3xs);
-  line-height: 1.6;
+  font-size: var(--text-xs);
+  line-height: 1.5;
   text-align: center;
 }
 .tc-tab-count[hidden] { display: none; }
@@ -185,13 +185,13 @@
 /* Narrow: the date on its own line, then what it was beside the amount and Open. */
 @container (max-width: 34rem) {
   .lc-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; }
-  .lc-row-date { grid-column: 1 / -1; font-size: var(--text-3xs); }
+  .lc-row-date { grid-column: 1 / -1; font-size: var(--text-xs); }
   .lc-row-desc { grid-row: span 2; }
   .lc-row-open { grid-column: 2; justify-self: end; }
 }
 @media (max-width: 560px) {
   .lc-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; }
-  .lc-row-date { grid-column: 1 / -1; font-size: var(--text-3xs); }
+  .lc-row-date { grid-column: 1 / -1; font-size: var(--text-xs); }
   .lc-row-desc { grid-row: span 2; }
   .lc-row-open { grid-column: 2; justify-self: end; }
 }

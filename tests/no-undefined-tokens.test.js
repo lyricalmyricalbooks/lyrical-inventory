@@ -27,7 +27,13 @@ const read = (p) => readFileSync(path.join(root, p), 'utf8');
 // one works the other way round: every reference must resolve to something
 // actually defined.
 
-const CSS_FILES = ['src/style.css', 'src/styles/system.css', 'src/styles/theme-dark.css', 'src/styles/phone.css'];
+const CSS_FILES = [
+  'src/style.css',
+  ...(existsSync(path.join(root, 'src', 'styles'))
+    ? readdirSync(path.join(root, 'src', 'styles')).filter(f => f.endsWith('.css')).sort().map(f => `src/styles/${f}`)
+    : []),
+  ...(existsSync(path.join(root, 'src', 'agent', 'desk.css')) ? ['src/agent/desk.css'] : []),
+];
 
 function definedTokens() {
   const defined = new Set();

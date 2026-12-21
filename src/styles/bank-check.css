@@ -4,8 +4,7 @@
 .bank-check .btn.quiet { background: none; border-color: transparent; box-shadow: none; color: var(--content-secondary); }
 .bank-check .btn.quiet:hover { color: var(--content-primary); background: var(--surface-sunken); }
 
-/* ── Head: how far through the sorting, and where charges come from ──
-   (not named "progress": Folio rounds and clips anything with that word) */
+/* ── Head: how far through the sorting, and where charges come from ── */
 .bank-head {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3) var(--space-5);
   padding: var(--space-4) var(--space-5); border: 1px solid var(--border-subtle); border-radius: var(--r3);
@@ -84,7 +83,7 @@
 .bank-seg-btn:first-child { border-inline-start: 0; }
 .bank-seg-btn:hover { background: var(--surface-sunken); }
 .bank-seg-btn:active { background: var(--surface-inset); }
-.bank-seg-btn:focus-visible { outline: none; box-shadow: inset var(--focus-ring-halo); position: relative; z-index: 1; }
+.bank-seg-btn:focus-visible { outline: none; box-shadow: inset var(--focus-ring-halo); position: relative; z-index: var(--z-base); }
 .bank-seg-btn.is-suggested { background: var(--gold-bg); color: var(--gold-text); }
 .bank-seg-split { color: var(--content-secondary); font-weight: 500; }
 .bank-seg-split[aria-expanded="true"] { background: var(--surface-sunken); color: var(--content-primary); }
@@ -98,7 +97,7 @@
 .bank-group-list > summary:hover { color: var(--content-primary); }
 .bank-group-list > .bank-rows { margin-block-start: var(--space-2); border: 1px solid var(--border-subtle); border-radius: var(--r2); }
 /* Desktop: grouped rows keep Category & answer buttons compact on one row */
-@media (min-width: 900px) {
+@media (min-width: 900px) { /* token-ok: 900px desktop grid for bank rows */
   .bank-group > .bank-cat { grid-column: 1; grid-row: 2; align-self: center; }
   .bank-group > .bank-actions { grid-column: 2; grid-row: 2; justify-self: end; align-self: center; }
   .bank-group > .bank-group-list { grid-column: 1 / -1; grid-row: 3; }
@@ -190,7 +189,7 @@
 .bank-ready-rows > .bank-ready-row:first-child { border-block-start: 0; }
 .bank-ready-row > .bank-note { grid-column: 1; }
 .bank-ready-row > .bank-actions-quiet { grid-column: 2; grid-row: 2; }
-@media (min-width: 900px) {
+@media (min-width: 900px) { /* token-ok: 900px desktop grid for bank rows */
   .bank-ready-row {
     grid-template-columns: minmax(220px, 1.2fr) minmax(160px, 1fr) auto auto; gap: var(--space-2) var(--space-4);
   }
@@ -328,7 +327,7 @@
 .bank-chip-quiet { border-color: transparent; background: none; color: var(--content-secondary); }
 
 /* Desktop: each charge on one line (name | guess | amount | answers); the strip and split form run underneath. */
-@media (min-width: 900px) {
+@media (min-width: 900px) { /* token-ok: 900px desktop grid for bank rows */
   .bank-row-review {
     grid-template-columns: minmax(200px, 1.15fr) minmax(160px, 0.95fr) auto auto; align-items: center; gap: var(--space-2) var(--space-4);
   }
@@ -416,7 +415,7 @@
 
 /* ── Sticky Batch Action Bar ── */
 .bank-bulk-bar {
-  position: sticky; top: var(--space-2); z-index: 20;
+  position: sticky; top: var(--space-2); z-index: var(--z-raised);
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4);
   padding: var(--space-3) var(--space-4); border: 1px solid var(--gold-line); border-radius: var(--r3);
   background: var(--gold-bg); box-shadow: var(--elev-2, var(--elev-1)); color: var(--content-primary);

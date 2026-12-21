@@ -55,13 +55,14 @@
  * suite (test/contrast.test.js).
  */
 import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { dirname, join, relative } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { dirname, join, relative, resolve } from 'node:path';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 export const INDEX_HTML = join(__dirname, '..', 'index.html');
 export const STYLE_CSS = join(__dirname, '..', 'src', 'style.css');
 export const THEME_DARK_CSS = join(__dirname, '..', 'src', 'styles', 'theme-dark.css');
+export const FOLIO_CSS = join(__dirname, '..', 'src', 'styles', 'folio.css');
 export const SYSTEM_CSS = join(__dirname, '..', 'src', 'styles', 'system.css');
 export const BASELINE_JSON = join(__dirname, 'contrast-baseline.json');
 
@@ -105,8 +106,17 @@ export function parseDarkVars(styleCss, darkCss) {
 }
 
 /** name -> value map for a theme, ready to hand to findLowContrastText. */
-export function paletteFor(theme, styleCss, darkCss) {
-  return theme === 'dark' ? parseDarkVars(styleCss, darkCss) : parseRootVars(styleCss);
+export function paletteFor(theme, styleCss, darkCss, folioCss = '') {
+  const vars = theme === 'dark' ? parseDarkVars(styleCss, darkCss) : parseRootVars(styleCss);
+  if (folioCss) {
+    const lightFolio = folioCss.match(/:root\s*\{([^}]*)\}/);
+    if (lightFolio) parseDeclarations(lightFolio[1], vars);
+    if (theme === 'dark') {
+      const darkFolio = folioCss.match(/:root\[data-theme="dark"\]\s*\{([^}]*)\}/);
+      if (darkFolio) parseDeclarations(darkFolio[1], vars);
+    }
+  }
+  return vars;
 }
 
 function resolveVarChain(name, vars, seen = new Set()) {
@@ -220,16 +230,17 @@ export function contrastRatio(c1, c2) {
 // went from permanently-ink blocks to Riso paper tiles — they sit on
 // --surface-card now, like .card, and checking them against --ink would be
 // checking a surface the app no longer renders.
-const DARK_BG_CLASSES = new Set(['app-header', 'gas-code-container']);
+const DARK_BG_CLASSES = new Set(['gas-code-container']);
 // Every entry is a TOKEN, never a literal — a literal would resolve to the same
 // colour in both palettes and quietly make the dark sweep check a fiction.
 const CLASS_BG = {
+  'app-header': 'var(--cream)',
   'gas-code-header': 'var(--ink2)',
   card: 'var(--surface-card)',
   kpi: 'var(--surface-card)',
   'metric-banner': 'var(--surface-card)',
   'sheets-setup': 'var(--surface-card)',
-  modal: 'var(--cream)',
+  modal: 'var(--surface-card)',
 };
 
 // className -> { color, modifiers: { modifierClass -> color } }
@@ -279,9 +290,9 @@ const CLASS_PAIRS = {
     blue: { background: 'var(--blue-bg)', color: 'var(--blue)' },
   },
   btn: {
-    gold: { background: 'var(--gold)', color: 'var(--ink)' },
-    ink: { background: 'var(--ink)', color: 'var(--on-inverse)' },
-    __default: { background: 'var(--cream2)', color: 'var(--text)' },
+    gold: { background: 'var(--folio-accent)', color: 'var(--on-folio-accent)' },
+    ink: { background: 'var(--surface-card)', color: 'var(--text)' },
+    __default: { background: 'var(--surface-card)', color: 'var(--text)' },
   },
 };
 
@@ -859,9 +870,9 @@ export function partitionFindings(findings, baselineKeys) {
  * and fail on charcoal with nothing to catch it. Findings are keyed by RESOLVED
  * colour, so the two sweeps produce disjoint keys and need separate baselines.
  */
-export function scanThemes(html, styleCss, darkCss, themes = THEMES, jsSources = jsRenderSources()) {
+export function scanThemes(html, styleCss, darkCss, themes = THEMES, jsSources = jsRenderSources(), folioCss = '') {
   return themes.map((theme) => {
-    const palette = paletteFor(theme, styleCss, darkCss);
+    const palette = paletteFor(theme, styleCss, darkCss, folioCss);
     return {
       theme,
       findings: [
@@ -888,12 +899,13 @@ function toAcceptedEntries(findings) {
 // CLI
 // ---------------------------------------------------------------------------
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const html = readFileSync(INDEX_HTML, 'utf8');
   const styleCss = readFileSync(STYLE_CSS, 'utf8');
   const darkCss = readFileSync(THEME_DARK_CSS, 'utf8');
+  const folioCss = existsSync(FOLIO_CSS) ? readFileSync(FOLIO_CSS, 'utf8') : '';
   const jsSources = jsRenderSources();
-  const sweeps = scanThemes(html, styleCss, darkCss, THEMES, jsSources);
+  const sweeps = scanThemes(html, styleCss, darkCss, THEMES, jsSources, folioCss);
 
   if (process.argv.includes('--write-baseline')) {
     const out = {
@@ -930,17 +942,23 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
 
   // Rule-level guard, dark palette only — that's the theme the misuse breaks in.
-  const darkVars = paletteFor('dark', styleCss, darkCss);
-  const misuse = [
-    ...findSurfaceTokenTextMisuse(styleCss, darkVars).map(f => ({ ...f, file: 'src/style.css' })),
-    ...findSurfaceTokenTextMisuse(darkCss, darkVars).map(f => ({ ...f, file: 'src/styles/theme-dark.css' })),
+  const darkVars = paletteFor('dark', styleCss, darkCss, folioCss);
+  const stylesDir = join(__dirname, '..', 'src', 'styles');
+  const extraCssFiles = [
+    ...(existsSync(stylesDir) ? readdirSync(stylesDir).filter(n => n.endsWith('.css')).sort().map(n => ({
+      file: `src/styles/${n}`,
+      source: readFileSync(join(stylesDir, n), 'utf8'),
+    })) : []),
+    ...(existsSync(join(__dirname, '..', 'src', 'agent', 'desk.css')) ? [{
+      file: 'src/agent/desk.css',
+      source: readFileSync(join(__dirname, '..', 'src', 'agent', 'desk.css'), 'utf8'),
+    }] : []),
   ];
+  const allCssFiles = [{ file: 'src/style.css', source: styleCss }, ...extraCssFiles];
+  const misuse = allCssFiles.flatMap(({ file, source }) =>
+    findSurfaceTokenTextMisuse(source, darkVars).map(f => ({ ...f, file })));
 
-  const faint = findFaintTierMisuse([
-    { file: 'src/style.css', source: styleCss },
-    { file: 'src/styles/theme-dark.css', source: darkCss },
-    ...jsSources,
-  ]);
+  const faint = findFaintTierMisuse([...allCssFiles, ...jsSources]);
   const themeBlind = findThemeBlindTextColours(jsSources, darkVars);
 
   let failed = misuse.length > 0 || faint.length > 0 || themeBlind.length > 0;

@@ -61,10 +61,10 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  font-family: var(--font-display);
+  font-family: var(--font-ui);
   font-size: var(--text-xl);
-  font-weight: 400;
-  text-transform: uppercase;
+  font-weight: 650;
+  letter-spacing: -.02em;
   color: var(--content-primary);
 }
 /* The strip's own bottom margin would stack on the section gap. */
@@ -72,10 +72,9 @@
 
 .sf-label {
   font-family: var(--font-ui);
-  font-size: var(--text-2xs);
-  font-weight: 800;
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0;
   color: var(--content-muted);
 }
 
@@ -131,13 +130,15 @@
 .sf-bar-track {
   position: relative;
   height: 88px;
+  border-radius: 6px 6px 0 0;
   background: var(--track-bg);
-  border-bottom: var(--stroke) solid var(--border-strong);
+  border-bottom: var(--stroke-hair) solid var(--border-default);
 }
 .sf-bar-fill {
   position: absolute;
   inset: auto 0 0;
   height: var(--sf-h, 0%);
+  border-radius: 6px 6px 0 0;
   background: var(--status-info);
   transition: height var(--dur-base) var(--ease-entrance);
 }
@@ -149,10 +150,10 @@
 .sf-bar-label {
   text-align: center;
   font-family: var(--font-mono);
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
   color: var(--content-muted);
 }
-.sf-bar.is-future .sf-bar-label { color: var(--content-faint); }
+.sf-bar.is-future .sf-bar-label { color: var(--content-muted); }
 
 /* ── Balance activity, folded away by default ── */
 .sf-details > summary {
@@ -163,9 +164,8 @@
   cursor: pointer;
   font-family: var(--font-ui);
   font-size: var(--text-sm);
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-caps);
+  font-weight: 600;
+  letter-spacing: 0;
   color: var(--content-primary);
 }
 .sf-details > summary::marker { color: var(--content-muted); }
@@ -180,7 +180,7 @@
 
 .sf-type {
   font-family: var(--font-mono);
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
   color: var(--content-muted);
 }
 .sf-row-lead td { background: var(--surface-sunken); }

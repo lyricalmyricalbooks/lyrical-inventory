@@ -1,8 +1,7 @@
 /* "From your website" — the website link card at the top of the Orders tab.
-   Riso Press: one object card with a 2px ink outline and a flat offset; rows
-   inside it on hairlines; figures in DM Mono; status is a glyph and a word.
-   Tokens only (surfaces, content, borders, status roles), so night mode
-   follows without a rule of its own. */
+   Folio: one calm card with a hairline border; rows inside on hairlines;
+   figures in Geist Mono; status is a glyph and a word. Tokens only, so night
+   mode follows without a rule of its own. */
 
 .wl-card {
   container-type: inline-size;
@@ -10,9 +9,9 @@
   margin: 0;
   padding: var(--space-4) var(--space-5);
   background: var(--surface-card);
-  border: var(--stroke) solid var(--border-strong);
+  border: var(--stroke-hair) solid var(--border-subtle);
   border-radius: var(--r3);
-  box-shadow: var(--elev-2);
+  box-shadow: var(--elev-1);
   color: var(--content-primary);
   min-width: 0;
 }
@@ -28,19 +27,17 @@
 .wl-head-titles { min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
 .wl-eyebrow {
   font-family: var(--font-ui);
-  font-size: var(--text-2xs);
-  font-weight: 800;
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0;
   color: var(--content-muted);
 }
 .wl-title {
   margin: 0;
-  font-family: var(--font-display);
+  font-family: var(--font-ui);
   font-size: var(--text-xl);
-  font-weight: 400;
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-tight);
+  font-weight: 650;
+  letter-spacing: -.02em;
   color: var(--content-primary);
   text-wrap: balance;
 }
@@ -59,8 +56,8 @@
   gap: var(--space-1);
   padding: 2px var(--space-2);
   border-radius: var(--r-pill);
-  font-size: var(--text-2xs);
-  font-weight: 700;
+  font-size: var(--text-xs);
+  font-weight: 600;
   white-space: nowrap;
   background: var(--status-neutral-bg);
   color: var(--content-primary);
@@ -91,10 +88,9 @@
   border-radius: var(--r2);
 }
 .wl-fact dt {
-  font-size: var(--text-2xs);
-  font-weight: 800;
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0;
   color: var(--content-muted);
 }
 .wl-fact dd { margin: var(--space-1) 0 0; }
@@ -116,9 +112,8 @@
   gap: var(--space-2);
   font-family: var(--font-ui);
   font-size: var(--text-xs);
-  font-weight: 800;
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
+  font-weight: 600;
+  letter-spacing: 0;
   color: var(--content-primary);
 }
 .wl-count { font-size: var(--text-xs); color: var(--content-secondary); }
@@ -220,14 +215,13 @@
 .wl-detail-copy { grid-area: copy; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .wl-detail-field {
   font-family: var(--font-ui);
-  font-size: var(--text-3xs);
-  font-weight: 800;
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0;
   color: var(--content-secondary);
   border: var(--stroke-hair) solid var(--border-default);
   padding: 1px var(--space-2);
-  border-radius: var(--r2);
+  border-radius: var(--r-pill);
 }
 .wl-detail-values { font-family: var(--font-mono); color: var(--content-primary); overflow-wrap: anywhere; }
 .wl-detail-item .wl-shop-actions { grid-area: actions; }
