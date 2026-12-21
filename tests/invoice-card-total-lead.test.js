@@ -57,13 +57,13 @@ test('invoice totals share one right edge so a column of them can be compared', 
   expect(narrow[1]).toMatch(/\.invoice-card \.inv-c-cell\.amt\{text-align:left;padding-right:0;\}/);
 });
 
-test('invoice captions sit on the Archivo micro-label scale, a step below their figures', () => {
+test('invoice captions sit on the Folio sentence-case label scale, a step below their figures', () => {
   const caption = rule('.invoice-card .inv-c-cell');
 
   expect(caption).toMatch(/font-family:\s*var\(--font-ui\)/);
-  expect(caption).toMatch(/font-size:\s*var\(--text-3xs\)/);
-  expect(caption).toMatch(/text-transform:\s*uppercase/);
-  expect(caption).toMatch(/letter-spacing:\s*var\(--tracking-caps\)/);
+  expect(caption).toMatch(/font-size:\s*var\(--text-xs\)/);
+  expect(caption).not.toMatch(/text-transform:\s*uppercase/);
+  expect(caption).toMatch(/letter-spacing:\s*0/);
 
   // The figure has to reset both, or a date inherits the caption's tracking.
   const figure = rule('.invoice-card .inv-c-cell strong');

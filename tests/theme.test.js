@@ -586,3 +586,23 @@ describe('one-tap theme toggle', () => {
     expect(after).toContain('var(--target-min)');
   });
 });
+
+describe('Folio dark-mode parity & accent contrast', () => {
+  const folioCss = readFileSync(join(root, 'src/styles/folio.css'), 'utf8');
+  const fDark = parseBlockVars(folioCss, ':root[data-theme="dark"]');
+  const fOs = parseBlockVars(folioCss, ':root:not([data-theme="light"])');
+
+  it('keeps explicit-dark and OS-dark Folio token blocks identical', () => {
+    expect([...fOs.keys()].sort()).toEqual([...fDark.keys()].sort());
+    for (const [name, value] of fDark) expect(fOs.get(name), name).toBe(value);
+  });
+
+  it('clears WCAG AA for --on-folio-accent on --folio-accent in both themes', () => {
+    const lightPalette = paletteFor('light', styleCss, darkCss, folioCss);
+    const darkPalette = paletteFor('dark', styleCss, darkCss, folioCss);
+    const rl = makeColorResolver(lightPalette);
+    const rd = makeColorResolver(darkPalette);
+    expect(contrastRatio(rl('var(--on-folio-accent)'), rl('var(--folio-accent)'))).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(rd('var(--on-folio-accent)'), rd('var(--folio-accent)'))).toBeGreaterThanOrEqual(4.5);
+  });
+});

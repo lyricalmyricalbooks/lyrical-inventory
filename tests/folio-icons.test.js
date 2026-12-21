@@ -51,3 +51,14 @@ test('lone-emoji picture boxes become icons, and later renders are caught too', 
 test('the Table switch uses a table icon', () => {
   expect(folioIconFor('▦')).toBe('table');
 });
+
+test('newly mapped decorative emoji reuse existing sprite symbols', () => {
+  expect(folioIconFor('✎')).toBe('pencil');
+  expect(folioIconFor('📱')).toBe('smartphone');
+  expect(folioIconFor('💰')).toBe('payments');
+  expect(folioIconFor('🔐')).toBe('lock');
+  expect(folioIconFor('🔔')).toBe('bell');
+  expect(folioIconFor('🗺')).toBe('globe');
+  expect(folioIconFor('📍')).toBe('pin');
+  expect(folioIconFor('🔌')).toBe('zap');
+});

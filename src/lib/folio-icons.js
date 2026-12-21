@@ -16,8 +16,9 @@ export const FOLIO_EMOJI_ICONS = {
   '📝': 'pencil', '✏': 'pencil', '✍': 'pencil', '👥': 'customers', '👤': 'user', '🏪': 'consignment',
   '🏬': 'consignment', '🏢': 'consignment', '🎯': 'target', '❓': 'help', '✈': 'plane', '⚙': 'settings',
   '⚖': 'tax', '🏷': 'sell', '📌': 'pin', '📎': 'paperclip', '🚚': 'truck', '🔄': 'rotate', '🔁': 'rotate',
-  '🌐': 'globe', '🔒': 'lock', '💡': 'lightbulb', '🖼': 'image', '🏭': 'printer', '📒': 'order', '🟨': 'order',
-  '▦': 'table', '⬇': 'download', '⬆': 'upload',
+  '🌐': 'globe', '🔒': 'lock', '🔐': 'lock', '💡': 'lightbulb', '🖼': 'image', '🏭': 'printer', '📒': 'order', '🟨': 'order',
+  '▦': 'table', '⬇': 'download', '⬆': 'upload', '✎': 'pencil', '📱': 'smartphone', '💰': 'payments',
+  '🔔': 'bell', '🗺': 'globe', '📍': 'pin', '🔌': 'zap',
 };
 
 const EMOJI_KEY = s => s.replace(/[️‍\s]/g, '');

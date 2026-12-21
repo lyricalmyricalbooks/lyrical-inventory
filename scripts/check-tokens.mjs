@@ -22,17 +22,27 @@
  *   node scripts/check-tokens.mjs                  # check (exit 1 on regression)
  *   node scripts/check-tokens.mjs --write-baseline # accept current counts
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, relative, resolve } from 'node:path';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
 
-export const SCANNED_FILES = [
+const CORE_FILES = [
   join(ROOT, 'src', 'style.css'),
   join(ROOT, 'src', 'styles', 'system.css'),
   join(ROOT, 'src', 'styles', 'theme-dark.css'),
+];
+const coreSet = new Set(CORE_FILES);
+const STYLES_DIR = join(ROOT, 'src', 'styles');
+const DESK_CSS = join(ROOT, 'src', 'agent', 'desk.css');
+export const SCANNED_FILES = [
+  ...CORE_FILES,
+  ...(existsSync(STYLES_DIR)
+    ? readdirSync(STYLES_DIR).filter((f) => f.endsWith('.css')).sort().map((f) => join(STYLES_DIR, f)).filter((f) => !coreSet.has(f))
+    : []),
+  ...(existsSync(DESK_CSS) ? [DESK_CSS] : []),
 ];
 export const BASELINE_JSON = join(__dirname, 'token-baseline.json');
 

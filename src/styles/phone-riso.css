@@ -581,7 +581,7 @@
     width: 32px; height: 32px; box-sizing: border-box; display: grid; place-items: center;
     border: var(--stroke) solid var(--rule-ink); background: var(--surface-card); font: 500 var(--text-xs) var(--font-mono);
   }
-  .pub-shell .store-row-tag.is-amber { background: #FFC93C; color: var(--ink); }
+  .pub-shell .store-row-tag.is-amber { background: var(--amber-bg); color: var(--amber); }
   .pub-shell .store-row-tag.is-red { background: var(--gold); color: var(--ink); }
   .pub-shell .store-row-txt { display: grid; min-width: 0; }
   .pub-shell .store-row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 var(--text-md) / 1.25 var(--font-ui); }

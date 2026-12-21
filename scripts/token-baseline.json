@@ -12,9 +12,9 @@
   "limits": {
     "raw-hex": 119,
     "raw-zindex": 39,
-    "raw-font-size": 96,
+    "raw-font-size": 175,
     "raw-easing": 0,
-    "off-scale-breakpoint": 42,
+    "off-scale-breakpoint": 10,
     "raw-shadow": 0
   }
 }

@@ -30,7 +30,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Lyricalmyrical Inventory">
-<meta name="theme-color" content="#100F0D">
+<meta name="theme-color" content="#F5F1E8">
 
 <!-- THEME BOOTSTRAP — must run before first paint, and before the module
      bundle loads, or a publisher on dark gets a full-screen cream flash on
@@ -119,7 +119,7 @@
      theme flip must never reach it — a customer's invoice looks the same
      whatever mode the publisher happens to be in. */
   .invoice-paper{
-    background:var(--surface-card);color:var(--text);
+    background:#fff;color:#100F0D;
     width:100%;max-width:780px;margin:0 auto;
     border-radius:0;
     border:2px solid #100F0D;
@@ -206,7 +206,7 @@
   .invoice-card .inv-c-num{font-family:var(--font-mono);font-size:var(--text-xs);color:var(--text2);font-weight:600;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1);}
   .invoice-card .inv-c-store{font-weight:700;color:var(--text);font-size:var(--text-base);min-width:0;}
   .invoice-card .inv-c-store .inv-c-store-meta{font-weight:400;font-size:var(--text-xs);color:var(--text3);margin-top:2px;}
-  .invoice-card .inv-c-cell{font-family:var(--font-ui);font-size:var(--text-3xs);font-weight:700;letter-spacing:var(--tracking-caps);text-transform:uppercase;color:var(--text3);min-width:0;}
+  .invoice-card .inv-c-cell{font-family:var(--font-ui);font-size:var(--text-xs);font-weight:600;letter-spacing:0;color:var(--text3);min-width:0;}
   /* The figure resets the caption's caps/tracking — a date or an amount must
      not inherit the label's letter-spacing. */
   .invoice-card .inv-c-cell strong{display:block;font-family:var(--font-mono);color:var(--text);font-weight:600;font-size:var(--text-base);letter-spacing:0;text-transform:none;margin-top:var(--space-1);}
@@ -226,7 +226,7 @@
   .invoice-card .inv-c-btns .btn:active{transform:scale(0.96);}
   /* Status pill — a themed sibling of .invoice-paper's print-only version above,
      so the printed invoice stays fixed-light while this list row follows dark mode. */
-  .invoice-card .inv-status{display:inline-block;font-size:9px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;padding:4px 10px;border-radius:var(--r-pill);text-align:center;}
+  .invoice-card .inv-status{display:inline-block;font-size:var(--text-xs);font-weight:600;letter-spacing:0;padding:4px 10px;border-radius:var(--r-pill);text-align:center;}
   .invoice-card .inv-status.draft{background:var(--status-neutral-bg);color:var(--status-neutral);}
   .invoice-card .inv-status.sent{background:var(--status-info-bg);color:var(--status-info);}
   .invoice-card .inv-status.paid{background:var(--status-positive-bg);color:var(--status-positive);}
@@ -612,7 +612,7 @@
       <div id="book-dropdown" style="position:relative;display:inline-block;">
         <button id="book-dropdown-btn" class="book-dropdown-btn" onclick="toggleBookDropdown()" aria-haspopup="listbox" aria-expanded="false">
           <div style="display:flex;align-items:center;gap:8px;">
-            <div id="book-dropdown-dot" style="width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.25);flex-shrink:0;"></div>
+            <div id="book-dropdown-dot" style="width:8px;height:8px;border-radius:50%;background:var(--border);flex-shrink:0;"></div>
             <span id="book-dropdown-label">All books</span>
           </div>
           <svg width="10" height="6" viewBox="0 0 10 6" fill="none" class="book-dropdown-caret"><path d="M0 0l5 6 5-6z" fill="white"/></svg>
@@ -629,7 +629,7 @@
       <button id="profile-tab-test" class="profile-tab" onclick="selectProfileTab('test')">Test Profile</button>
     </div>
 
-    <button id="role-toggle-btn" class="btn sm" onclick="toggleCurrentBookView()" style="display:none;font-size:var(--text-2xs);padding:4px 10px;background:transparent;color:rgba(255,255,255,.6);border-color:rgba(255,255,255,.18);">
+    <button id="role-toggle-btn" class="btn sm" onclick="toggleCurrentBookView()" style="display:none;font-size:var(--text-xs);padding:4px 10px;background:transparent;color:var(--text2);border-color:var(--border);">
       Author view
     </button>
   </div>
@@ -704,7 +704,7 @@
           <div class="acct-status-row">
             <span class="sync-time" id="sync-time"></span>
             <span class="sheets-badge off" id="sheets-badge">📊 Sheets: not set up</span>
-            <a id="sheets-open-link" href="#" target="_blank" style="display:none;font-family:var(--font-mono);font-size:var(--text-2xs);color:var(--gold3);text-decoration:none;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'">↗ Open</a>
+            <a id="sheets-open-link" href="#" target="_blank" style="display:none;font-family:var(--font-mono);font-size:var(--text-xs);color:var(--gold-text);text-decoration:none;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'">↗ Open</a>
           </div>
           <div class="acct-startup" id="acct-startup" hidden></div>
           <span class="author-watermark" id="author-watermark" style="display:none;"></span>
@@ -3783,7 +3783,7 @@
                 </div>
                 <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
                   <span id="custom-ship-dest-clear" style="display:none;font-size:var(--text-sm);color:var(--text3);padding:2px 5px;cursor:pointer;border-radius:var(--r);" onclick="clearShippoDestSelection(event)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();clearShippoDestSelection(event);}" tabindex="0" role="button" aria-label="Clear selected destination">✕</span>
-                  <span id="custom-ship-dest-arrow" style="font-size:var(--text-2xs);color:var(--text3);transition:transform 0.2s;" aria-hidden="true">▼</span>
+                  <span id="custom-ship-dest-arrow" style="display:inline-flex;align-items:center;color:var(--text3);transition:transform 0.2s;" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
                 </div>
               </div>
               <div id="custom-ship-dest-menu" class="custom-dest-menu" style="display:none;" onclick="event.stopPropagation()">
@@ -3871,9 +3871,9 @@
 
         <!-- Destination Card -->
         <div class="card" style="margin-bottom:0; height:100%;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-            <div style="font-size:var(--text-sm); font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--text3);">Destination (To)</div>
-            <button class="btn sm tag" id="ship-verify-btn" onclick="verifyDestinationAddress()" style="margin:0; padding:4px 10px; font-size:var(--text-2xs); font-weight:600;"><span class="lead-emoji" aria-hidden="true">🔍 </span>Verify Address</button>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+            <div style="font-size:var(--text-sm); font-weight:600; color:var(--text2); white-space:nowrap;">Destination (To)</div>
+            <button class="btn sm tag" id="ship-verify-btn" onclick="verifyDestinationAddress()" style="margin:0; padding:4px 10px; font-size:var(--text-xs); font-weight:600;"><span class="lead-emoji" aria-hidden="true">🔍 </span>Verify Address</button>
           </div>
           <div class="phone-address-grid" style="display:grid; grid-template-columns:1.4fr 1fr; gap:8px;">
             <div class="form-group" style="margin-bottom:8px;"><label for="st-name">Recipient Name</label><input type="text" id="st-name" placeholder="John Doe"></div>

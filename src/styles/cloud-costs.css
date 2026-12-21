@@ -5,11 +5,6 @@
 #btn-subtab-cloudservices[hidden] { display: none !important; }
 .cc-lead { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
 .cc-lead .settings-home-intro { margin: 0; }
-/* Folio's field rule resets the whole background with !important (and outranks a class), which drops the arrow. */
-#cc-month {
-  background-image: var(--select-arrow) !important; background-repeat: no-repeat !important;
-  background-position: right 12px center !important; background-size: 14px !important;
-}
 .cc-month select {
   min-height: 40px; padding: 0 36px 0 var(--space-4); border-radius: var(--r3);
   border: var(--stroke-hair) solid var(--border); background-color: var(--surface-card);
