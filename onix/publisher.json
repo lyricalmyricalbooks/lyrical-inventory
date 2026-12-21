@@ -1,0 +1,30 @@
+{
+  "publisher_name": "Lyricalmyrical Books",
+  "imprint_name": "Lyricalmyrical Books",
+  "sender_name": "Lyricalmyrical Books",
+  "contact_name": "Lyricalmyrical Books",
+  "email": "lyricalmyricalbooks@gmail.com",
+  "website": "https://lyricalmyricalbooks.com",
+  "city_of_publication": "Toronto",
+  "country_of_publication": "CA",
+  "record_reference_prefix": "com.lyricalmyricalbooks.onix",
+  "default_currency": "CAD",
+  "default_price_type": "01",
+  "default_returns_code_type": "02",
+  "default_returns_code": "N",
+  "default_wholesale_discount_pct": "",
+  "san": "",
+  "gln": "",
+  "default_sales_rights_regions": "WORLD",
+  "default_sales_rights_type": "01",
+  "default_market_territory_regions": "WORLD",
+  "supplier_name": "Lyricalmyrical Books",
+  "supplier_role": "01",
+  "last_message_number": 0,
+  "notes": [
+    "Fill in default_wholesale_discount_pct (for example 40) only if you offer a standard trade discount.",
+    "Leave san and gln blank until assigned (Bowker issues SANs in North America; GS1 issues GLNs globally).",
+    "default_price_type 01 = RRP excluding tax (standard in Canada and the US).",
+    "default_returns_code_type 02 = BISAC Returnable Indicator (N = non-returnable, Y = returnable, C = conditional)."
+  ]
+}
