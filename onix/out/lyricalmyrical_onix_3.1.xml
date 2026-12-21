@@ -7,7 +7,7 @@
       <EmailAddress>lyricalmyricalbooks@gmail.com</EmailAddress>
     </Sender>
     <MessageNumber>1</MessageNumber>
-    <SentDateTime>20261221T231039Z</SentDateTime>
+    <SentDateTime>20261221T232021Z</SentDateTime>
     <DefaultLanguageOfText>eng</DefaultLanguageOfText>
     <DefaultPriceType>01</DefaultPriceType>
     <DefaultCurrencyCode>CAD</DefaultCurrencyCode>
@@ -187,6 +187,9 @@
         <ProductAvailability>51</ProductAvailability>
         <Price>
           <PriceType>01</PriceType>
+          <Discount>
+            <DiscountPercent>40</DiscountPercent>
+          </Discount>
           <PriceStatus>02</PriceStatus>
           <PriceAmount>20.00</PriceAmount>
           <CurrencyCode>CAD</CurrencyCode>
@@ -366,6 +369,9 @@
         <ProductAvailability>51</ProductAvailability>
         <Price>
           <PriceType>01</PriceType>
+          <Discount>
+            <DiscountPercent>40</DiscountPercent>
+          </Discount>
           <PriceStatus>02</PriceStatus>
           <PriceAmount>30.00</PriceAmount>
           <CurrencyCode>CAD</CurrencyCode>
@@ -562,6 +568,9 @@
         <ProductAvailability>51</ProductAvailability>
         <Price>
           <PriceType>01</PriceType>
+          <Discount>
+            <DiscountPercent>40</DiscountPercent>
+          </Discount>
           <PriceStatus>02</PriceStatus>
           <PriceAmount>42.00</PriceAmount>
           <CurrencyCode>CAD</CurrencyCode>
@@ -758,6 +767,9 @@
         <ProductAvailability>21</ProductAvailability>
         <Price>
           <PriceType>01</PriceType>
+          <Discount>
+            <DiscountPercent>40</DiscountPercent>
+          </Discount>
           <PriceStatus>02</PriceStatus>
           <PriceAmount>64.00</PriceAmount>
           <CurrencyCode>CAD</CurrencyCode>
@@ -937,6 +949,9 @@
         <ProductAvailability>21</ProductAvailability>
         <Price>
           <PriceType>01</PriceType>
+          <Discount>
+            <DiscountPercent>40</DiscountPercent>
+          </Discount>
           <PriceStatus>02</PriceStatus>
           <PriceAmount>43.00</PriceAmount>
           <CurrencyCode>CAD</CurrencyCode>
@@ -1122,6 +1137,9 @@
         <ProductAvailability>21</ProductAvailability>
         <Price>
           <PriceType>01</PriceType>
+          <Discount>
+            <DiscountPercent>40</DiscountPercent>
+          </Discount>
           <PriceStatus>02</PriceStatus>
           <PriceAmount>70.00</PriceAmount>
           <CurrencyCode>CAD</CurrencyCode>
@@ -1301,6 +1319,9 @@
         <ProductAvailability>21</ProductAvailability>
         <Price>
           <PriceType>01</PriceType>
+          <Discount>
+            <DiscountPercent>40</DiscountPercent>
+          </Discount>
           <PriceStatus>02</PriceStatus>
           <PriceAmount>50.00</PriceAmount>
           <CurrencyCode>CAD</CurrencyCode>
@@ -1476,6 +1497,9 @@
         <ProductAvailability>21</ProductAvailability>
         <Price>
           <PriceType>01</PriceType>
+          <Discount>
+            <DiscountPercent>40</DiscountPercent>
+          </Discount>
           <PriceStatus>02</PriceStatus>
           <PriceAmount>65.00</PriceAmount>
           <CurrencyCode>CAD</CurrencyCode>
