@@ -100,7 +100,8 @@ describe('bank charges answered Business go into the expense ledger', () => {
     expect(saved().answers.c1.as).toBe('personal');
     expect(saved().answers.c2.as).toBe('personal');
 
-    host.querySelector('[data-bank-split="costco"]').click();
+    host.querySelector('[data-bank-menu-toggle="costco"]').click();
+    host.querySelector('.bank-more-menu [data-bank-split="costco"]').click();
     const input = host.querySelector('[data-bank-split-amount="costco"]');
     input.value = '150';
     host.querySelector('[data-bank-split-save="costco"]').click();

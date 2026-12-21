@@ -20,6 +20,8 @@ export function monthName(key, { short = false } = {}) {
 
 /** "Mostly: running code", from a project's biggest charge. */
 function mostly(project) {
+  if (project.subCent) return 'Less than one cent after credits';
+  if (project.billed < 0) return 'Net credit';
   if (!project.billed) return project.note || 'Inside Google\'s free allowance';
   const top = (project.items || [])[0];
   if (project.note) return project.note;
@@ -56,12 +58,13 @@ export function costsView(summary, { month = '', now = new Date() } = {}) {
   const money = (c) => costMoney(c, currency);
   const pick = months.find((m) => m.month === month) || months.find((m) => !m.current) || months[0];
   const current = months.find((m) => m.current);
+  const positive = pick.projects.reduce((sum, p) => sum + Math.max(0, p.billed), 0);
   const max = Math.max(1, ...pick.projects.map((p) => p.billed || 0));
   const tiles = [{
     key: 'billed', mint: true,
     label: pick.current ? `${monthName(pick.month, { short: false }).split(' ')[0]} so far` : `Billed for ${monthName(pick.month).split(' ')[0]}`,
     value: money(pick.billed),
-    note: pick.credits ? `Plus ${money(pick.credits)} that Google's free allowance covered.` : 'Nothing was covered by Google\'s free allowance.',
+    note: pick.credits ? `Google applied ${money(pick.credits)} in credits.` : 'No credits reported.',
   }];
   if (current && current !== pick) {
     tiles.push({
@@ -81,13 +84,20 @@ export function costsView(summary, { month = '', now = new Date() } = {}) {
     id: p.id,
     name: p.name,
     sub: mostly(p),
-    amount: money(p.billed),
-    share: p.billed ? share(p.billed, pick.billed) : 'free',
-    width: p.billed ? Math.max(1, Math.round((p.billed / max) * 100)) : 0,
+    amount: p.subCent ? `< ${money(1)}` : money(p.billed),
+    share: p.subCent || p.billed < 0 ? '' : p.billed ? share(p.billed, positive) : 'free',
+    width: p.billed > 0 ? Math.max(1, Math.round((p.billed / max) * 100)) : 0,
     tone: Math.min(i, 4),
     items: (p.items || []).map((it) => ({ label: it.label, amount: money(it.amount) })),
   }));
-  const stale = summary.status === 'error' || summary.status === 'waiting';
+  // BigQuery REST timestamps can arrive as Unix seconds.
+  const raw = summary.exportedAt;
+  const exported = raw && Number.isFinite(Number(raw)) ? Number(raw) * 1000 : raw;
+  const recent = (stamp) => {
+    const age = now.getTime() - new Date(stamp).getTime();
+    return age >= 0 && age <= 30 * 3600000;
+  };
+  const fresh = summary.status === 'ok' && recent(summary.updatedAt) && recent(exported);
   return {
     state: 'ready',
     month: pick.month,
@@ -95,12 +105,12 @@ export function costsView(summary, { month = '', now = new Date() } = {}) {
     options: months.map((m) => ({ value: m.month, label: monthName(m.month) + (m.current ? ' (so far)' : '') })),
     tiles,
     total: pick.billed,
-    stack: rows.filter((r) => r.width > 0).map((r) => ({ tone: r.tone, part: pick.billed ? (pick.projects.find((p) => p.id === r.id).billed / pick.billed) : 0 })),
+    stack: rows.filter((r) => r.width > 0).map((r) => ({ tone: r.tone, part: positive ? (pick.projects.find((p) => p.id === r.id).billed / positive) : 0 })),
     rows,
     rowLabel: pick.current ? `${monthName(pick.month)} so far, before tax` : `${monthName(pick.month)}, before tax`,
-    foot: `From Google's own billing${summary.updatedAt ? `, updated ${updatedWords(summary.updatedAt, now)}` : ''}. Prices in ${currency === 'CAD' ? 'Canadian' : currency === 'USD' ? 'US' : currency} dollars, before tax.`,
-    problem: stale && summary.status === 'error' ? 'This morning\'s update didn\'t come through. These are the last numbers Google sent; the app tries again tomorrow morning.' : '',
-    upToDate: summary.status === 'ok',
+    foot: `Google billing export: ${exported && updatedWords(exported, now) || 'time unavailable'}. ${currency} before tax. Totals and individual charges are rounded separately.`,
+    problem: summary.status === 'error' ? 'This morning\'s update didn\'t come through. These are the last numbers Google sent; the app tries again tomorrow morning.' : fresh ? '' : 'These are the last available figures. A recent Google billing export could not be confirmed.',
+    upToDate: fresh,
   };
 }
 

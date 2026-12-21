@@ -1,10 +1,25 @@
-import { describe, it, expect, vi } from 'vitest';
+// @vitest-environment jsdom
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { forecast, inspect, due, executeTool } from '../src/agent/planner.js';
 import { runIntelTool } from '../src/lib/publisher-intel-tools.js';
 import { previewBulk } from '../src/lib/intel-bulk.js';
 import { prepareWork, evidenceForModel, validatePreview } from '../src/agent/work.js';
 import { loadAppsScript } from './helpers/fake-spreadsheet.js';
 import { runIntelTurn } from '../src/lib/gemini-chat.js';
+
+const mockJournalStore = new Map();
+vi.mock('../src/agent/journal.js', () => ({
+  journal: () => ({
+    load: async () => {},
+    list: () => [...mockJournalStore.values()],
+    save: async (data) => {
+      mockJournalStore.set(data.id, { ...data, updated: data.updated || Date.now() });
+    },
+    sync: async () => {},
+    claim: async () => {},
+    acceptRemote: async () => {},
+  }),
+}));
 
 function shop() {
   const books = {
@@ -234,5 +249,711 @@ describe('Work plans', () => {
     ctx.agentScheduledSweep({ triggerUid: '1' });
     expect(ctx.GmailApp.search).toHaveBeenCalled();
     expect(p.AGENT_CURSOR).toBeUndefined();
+  });
+
+  it('deduplicates findings across repeated runs, records scan failures, and restricts digest to owner', () => {
+    const gs = loadAppsScript();
+    const ctx = gs.ctx;
+    const p = { AGENT_TRIGGER: '1', AGENT_CADENCE: 'daily' };
+    const sent = [];
+    ctx.PropertiesService = {
+      getScriptProperties: () => ({
+        getProperty: (k) => p[k],
+        setProperty: (k, v) => { p[k] = v; },
+        setProperties: (v) => Object.assign(p, v),
+      }),
+    };
+    ctx.LockService = { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} }) };
+    ctx.Session = { getEffectiveUser: () => ({ getEmail: () => 'owner@example.com' }) };
+    ctx.GmailApp = {
+      search: () => [{ id: '1' }],
+      sendEmail: (to, subject, body) => sent.push({ to, subject, body }),
+    };
+
+    // Simulate two runs with identical cursor
+    ctx.agentScheduledSweep({ triggerUid: '1' });
+    const firstList = JSON.parse(p.AGENT_INBOX);
+    expect(firstList).toHaveLength(1);
+    delete p.AGENT_CURSOR;
+    ctx.agentScheduledSweep({ triggerUid: '1' });
+    expect(JSON.parse(p.AGENT_INBOX)).toHaveLength(1);
+
+    // Digest must always go to owner, ignoring any attacker recipient in payload
+    const digestRes = gs.post({ action: 'agentdigest', payload: { to: 'evil@example.com', summary: 'All clear' } });
+    expect(digestRes.ok).toBe(true);
+    expect(sent).toHaveLength(1);
+    expect(sent[0].to).toBe('owner@example.com');
+
+    // Scan failure records aggregate error status without throwing out
+    delete p.AGENT_CURSOR;
+    ctx.GmailApp.search = () => { throw new Error('Quota exceeded'); };
+    ctx.agentScheduledSweep({ triggerUid: '1' });
+    expect(p.AGENT_LAST_ERROR).toMatch(/Quota exceeded/);
+  });
+});
+
+describe('Desk inline edit, focus preservation, drawer chips, and activity filters', () => {
+  let prevPrompt;
+  let prevOnLine;
+  let prevScrollTo;
+  let prevAuth;
+
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+
+  async function mountDesk({ allowedRef = { value: true }, batch = null, records = [] } = {}) {
+    mockJournalStore.clear();
+    for (const rec of records) mockJournalStore.set(rec.id, { ...rec, updated: rec.updated || Date.now() });
+    const ctx = shop();
+    ctx.books.one.listPrice = 15;
+    ctx.activeBook = 'one';
+
+    const approvalMap = new Map();
+    if (batch) approvalMap.set(batch.id, batch);
+
+    const intelApi = {
+      INTEL_PROPOSALS: approvalMap,
+      intelBatchHtml: (b) => `<p>${b.summary || ''}</p>`,
+      intelContext: () => ({ books: ctx.books, states: ctx.states, taxCenter: ctx.input.taxCenter }),
+      stageAgentBatch: vi.fn(),
+      dismissIntelProposal: vi.fn((id) => approvalMap.delete(id)),
+      stopIntelTurn: vi.fn(),
+      sendIntelMessage: vi.fn(async () => {}),
+    };
+
+    const app = {
+      allowed: () => allowedRef.value,
+      ready: () => true,
+      context: () => ctx,
+      switchTab: vi.fn(),
+      switchBook: vi.fn(),
+      showToast: vi.fn(),
+      sheets: () => '',
+      hasSheets: () => false,
+      intel: async () => intelApi,
+      quick: async () => ({ _quickLogState: { phase: 'idle' }, openQuickLog: vi.fn(), readSentence: vi.fn() }),
+    };
+
+    const { mount } = await import('../src/agent/desk.js');
+    await mount(app);
+    await flush();
+    return { app, intelApi, approvalMap, ctx };
+  }
+
+  beforeEach(() => {
+    document.body.innerHTML = `
+      <div class="today-next-head"></div>
+      <div class="overview-rail"></div>
+      <button id="app-search-header-btn"></button>
+      <section id="tab-intel" class="tab-panel active">
+        <details id="intel-bulk"></details>
+        <textarea id="intel-input"></textarea>
+      </section>
+    `;
+    window.HTMLDialogElement.prototype.showModal = function showModal() {
+      this.open = true;
+      this.setAttribute('open', '');
+    };
+    window.HTMLDialogElement.prototype.close = function close() {
+      this.open = false;
+      this.removeAttribute('open');
+    };
+    window.HTMLElement.prototype.scrollIntoView = function scrollIntoView() {};
+    prevScrollTo = window.scrollTo;
+    window.scrollTo = () => {};
+    prevPrompt = window.prompt;
+    window.prompt = vi.fn(() => {
+      throw new Error('window.prompt must not be called');
+    });
+    prevAuth = window._fbAuth;
+    window._fbAuth = { currentUser: { uid: 'pub-1', getIdToken: async () => 'tok' } };
+    prevOnLine = Object.getOwnPropertyDescriptor(window.navigator, 'onLine');
+    Object.defineProperty(window.navigator, 'onLine', { value: false, configurable: true });
+    localStorage.setItem('lm-agent-enabled', '1');
+    localStorage.setItem('lm-agent-owner', 'pub-1');
+  });
+
+  afterEach(() => {
+    window.shopAgent?.dispose();
+    window.prompt = prevPrompt;
+    window.scrollTo = prevScrollTo;
+    window._fbAuth = prevAuth;
+    if (prevOnLine) Object.defineProperty(window.navigator, 'onLine', prevOnLine);
+    localStorage.clear();
+    mockJournalStore.clear();
+  });
+
+  it('replaces window.prompt with inline edit for batch revise, validates numbers, and stages revised batch', async () => {
+    const ctx = shop();
+    ctx.books.one.listPrice = 15;
+    const { batch } = previewBulk({ mode: 'listPrice', value: '22', search: 'Harbour' }, ctx);
+    batch.id = 'b-1';
+    batch.agentId = 'ag-1';
+    batch.status = 'open';
+    batch.skipped = [];
+
+    const { intelApi } = await mountDesk({ batch });
+    document.querySelector('[data-agent="page"][data-key="approvals"]').click();
+    await flush();
+
+    document.querySelector('[data-agent="revise"][data-key="b-1"]').click();
+    await flush();
+
+    expect(window.prompt).not.toHaveBeenCalled();
+    const form = document.getElementById('ag-inline-edit');
+    expect(form).not.toBeNull();
+    const input = form.querySelector('#ag-inline-value');
+    expect(input.getAttribute('inputmode')).toBe('decimal');
+
+    // Invalid numeric value shows inline alert without dismissing or staging.
+    input.value = 'not-a-number';
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await flush();
+    expect(document.querySelector('#ag-inline-edit [role="alert"]').textContent).toContain('valid number');
+    expect(intelApi.stageAgentBatch).not.toHaveBeenCalled();
+
+    // Valid numeric value stages revised batch and dismisses prior batch.
+    document.querySelector('#ag-inline-value').value = '24';
+    document.getElementById('ag-inline-edit').dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    await flush();
+    expect(intelApi.stageAgentBatch).toHaveBeenCalledOnce();
+    expect(intelApi.stageAgentBatch.mock.calls[0][0].items[0].after).toBe(24);
+    expect(intelApi.dismissIntelProposal).toHaveBeenCalledWith('b-1');
+    expect(document.getElementById('ag-inline-edit')).toBeNull();
+  });
+
+  it('replaces window.prompt for pg-edit and rewrite inline edits', async () => {
+    const graph = {
+      id: 'pg-1',
+      kind: 'proposal-graph',
+      name: 'Store move',
+      summary: 'Store move',
+      status: 'open',
+      items: [
+        {
+          id: 'item-1',
+          kind: 'consignmentMove',
+          bookId: 'one',
+          status: 'selected',
+          before: { qty: 1 },
+          after: { qty: 2 },
+          fieldVersions: { qty: 0 },
+        },
+      ],
+    };
+    const work = {
+      id: 'w-1',
+      kind: 'work',
+      name: 'Draft email',
+      status: 'open',
+      step: { area: 'customer', bookId: 'one', reason: 'Follow up', draft: 'Initial text' },
+    };
+
+    await mountDesk({ records: [graph, work] });
+    document.querySelector('[data-agent="page"][data-key="approvals"]').click();
+    await flush();
+
+    document.querySelector('[data-agent="pg-edit"]').click();
+    await flush();
+    expect(window.prompt).not.toHaveBeenCalled();
+    document.querySelector('#ag-inline-value').value = '5';
+    document.getElementById('ag-inline-edit').dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    await flush();
+    expect(mockJournalStore.get('pg-1').items[0].after.qty).toBe(5);
+
+    document.querySelector('[data-agent="rewrite"][data-key="w-1"]').click();
+    await flush();
+    expect(window.prompt).not.toHaveBeenCalled();
+    const draftInput = document.querySelector('#ag-inline-value');
+    expect(draftInput.tagName).toBe('TEXTAREA');
+    draftInput.focus();
+    draftInput.setSelectionRange(3, 5);
+    window.shopAgent.changed(new Map());
+    await flush();
+    expect(document.activeElement).toBe(document.querySelector('#ag-inline-value'));
+    expect(document.activeElement.selectionStart).toBe(3);
+    expect(document.activeElement.selectionEnd).toBe(5);
+    document.querySelector('#ag-inline-value').value = 'Updated line 1\nUpdated line 2';
+    document.querySelector('#ag-inline-value').dispatchEvent(new Event('input', { bubbles: true }));
+    document.getElementById('ag-inline-edit').dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    await flush();
+    expect(mockJournalStore.get('w-1').step.draft).toBe('Updated line 1\nUpdated line 2');
+  });
+
+  it('preserves unsaved drafts in #ag-expense and #ag-inline-edit across background changed() redraws', async () => {
+    const work = {
+      id: 'w-draft',
+      kind: 'work',
+      name: 'Draft email',
+      status: 'open',
+      step: { area: 'customer', bookId: 'one', reason: 'Follow up', draft: 'Initial' },
+    };
+    const { intelApi } = await mountDesk({ records: [work] });
+    document.querySelector('[data-agent="page"][data-key="approvals"]').click();
+    await flush();
+
+    // Open expense form, type draft values, trigger background changed() redraw.
+    document.querySelector('[data-agent="new-expense"]').click();
+    await flush();
+    const desc = document.querySelector('#ag-expense [name="desc"]');
+    const amount = document.querySelector('#ag-expense [name="amount"]');
+    desc.value = 'Unsaved printer bill';
+    amount.value = '72.50';
+    window.shopAgent.changed(intelApi.INTEL_PROPOSALS);
+    await flush();
+    expect(document.querySelector('#ag-expense [name="desc"]').value).toBe('Unsaved printer bill');
+    expect(document.querySelector('#ag-expense [name="amount"]').value).toBe('72.50');
+
+    // Switching to inline edit clears expenseDraft (mutually exclusive) and keeps 1 primary button.
+    document.querySelector('[data-agent="rewrite"][data-key="w-draft"]').click();
+    await flush();
+    expect(document.getElementById('ag-expense')).toBeNull();
+    expect(document.getElementById('ag-inline-edit')).not.toBeNull();
+    expect(
+      [...document.querySelectorAll('.ag-root .btn.gold')].filter((b) => !b.closest('nav')),
+    ).toHaveLength(1);
+
+    // Background changed() preserves unsaved text in #ag-inline-value.
+    const ta = document.querySelector('#ag-inline-value');
+    ta.value = 'Line A\nLine B unsaved';
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+    window.shopAgent.changed(intelApi.INTEL_PROPOSALS);
+    await flush();
+    expect(document.querySelector('#ag-inline-value').value).toBe('Line A\nLine B unsaved');
+
+    // Switching back to new-expense clears inlineEdit.
+    document.querySelector('[data-agent="new-expense"]').click();
+    await flush();
+    expect(document.getElementById('ag-inline-edit')).toBeNull();
+    expect(document.getElementById('ag-expense')).not.toBeNull();
+  });
+
+  it('treats non-numeric string fields like discountType as text inputs in pg-edit', async () => {
+    const graph = {
+      id: 'pg-types',
+      kind: 'proposal-graph',
+      name: 'Discount proposal',
+      summary: 'Discount proposal',
+      status: 'open',
+      items: [
+        {
+          id: 'item-type',
+          kind: 'sale',
+          bookId: 'one',
+          status: 'selected',
+          before: { discountType: 'flat', qty: 1 },
+          after: { discountType: 'flat', invoiceId: '123', qty: 2 },
+          fieldVersions: { discountType: 0, invoiceId: 0, qty: 0 },
+        },
+      ],
+    };
+    await mountDesk({ records: [graph] });
+    document.querySelector('[data-agent="page"][data-key="approvals"]').click();
+    await flush();
+
+    document.querySelector('[data-agent="pg-edit"]').click();
+    await flush();
+    const firstInput = document.querySelector('#ag-inline-value');
+    expect(firstInput.getAttribute('type')).toBe('text');
+    expect(firstInput.getAttribute('inputmode')).toBeNull();
+
+    // Switching to invoiceId (numeric string with Id suffix) stays text.
+    const fieldSelect = document.querySelector('#ag-inline-edit select[name="field"]');
+    fieldSelect.value = 'invoiceId';
+    fieldSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    await flush();
+    expect(document.querySelector('#ag-inline-value').getAttribute('type')).toBe('text');
+
+    // Switching to qty switches cleanly to numeric decimal keypad.
+    document.querySelector('#ag-inline-edit select[name="field"]').value = 'qty';
+    document.querySelector('#ag-inline-edit select[name="field"]').dispatchEvent(new Event('change', { bubbles: true }));
+    await flush();
+    expect(document.querySelector('#ag-inline-value').getAttribute('type')).toBe('number');
+    expect(document.querySelector('#ag-inline-value').getAttribute('inputmode')).toBe('decimal');
+    expect(document.querySelector('#ag-inline-value').value).toBe('2');
+  });
+
+  it('supports Previous navigation, jumps to failing item index, and re-checks batch status on multi-item revise', async () => {
+    const ctx = shop();
+    ctx.books.one.listPrice = 15;
+    ctx.books.two.listPrice = 20;
+    const { batch } = previewBulk({ mode: 'listPrice', value: '22', search: '' }, ctx);
+    expect(batch.items.length).toBe(2);
+    batch.id = 'b-multi';
+    batch.agentId = 'ag-multi';
+    batch.status = 'open';
+    batch.skipped = [];
+
+    const { intelApi, approvalMap } = await mountDesk({ batch });
+    document.querySelector('[data-agent="page"][data-key="approvals"]').click();
+    await flush();
+
+    document.querySelector('[data-agent="revise"][data-key="b-multi"]').click();
+    await flush();
+    expect(document.getElementById('ag-inline-edit').textContent).toContain('Item 1 of 2');
+    expect(document.querySelector('[data-agent="inline-prev"]').disabled).toBe(true);
+
+    // Enter unchanged value (15) on item 0 so proposeEdits rejects index 0.
+    document.querySelector('#ag-inline-value').value = '15';
+    document.getElementById('ag-inline-edit').dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    await flush();
+    expect(document.getElementById('ag-inline-edit').textContent).toContain('Item 2 of 2');
+    expect(document.querySelector('[data-agent="inline-prev"]').disabled).toBe(false);
+
+    // Previous returns to item 1 preserving the typed value.
+    document.querySelector('[data-agent="inline-prev"]').click();
+    await flush();
+    expect(document.getElementById('ag-inline-edit').textContent).toContain('Item 1 of 2');
+    expect(document.querySelector('#ag-inline-value').value).toBe('15');
+
+    // Submit item 1 -> advance to item 2 -> submit item 2 -> error jumps back to failing item 1!
+    document.getElementById('ag-inline-edit').dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    await flush();
+    document.querySelector('#ag-inline-value').value = '26';
+    document.getElementById('ag-inline-edit').dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    await flush();
+    expect(document.getElementById('ag-inline-edit').textContent).toContain('Item 1 of 2');
+    expect(document.querySelector('#ag-inline-edit [role="alert"]').textContent).toBeTruthy();
+    expect(intelApi.stageAgentBatch).not.toHaveBeenCalled();
+
+    // Closing the batch before final submit refuses to stage or dismiss.
+    approvalMap.get('b-multi').status = 'dismissed';
+    document.getElementById('ag-inline-edit').dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    await flush();
+    expect(intelApi.stageAgentBatch).not.toHaveBeenCalled();
+    expect(intelApi.dismissIntelProposal).not.toHaveBeenCalled();
+    expect(document.getElementById('ag-inline-edit')).toBeNull();
+    expect(document.querySelector('.ag-root [role="status"]').textContent).toContain('no longer open');
+  });
+
+  it('updates #ag-view on navigation and shows fresh values when replacing an open inline edit', async () => {
+    const workA = {
+      id: 'w-a',
+      kind: 'work',
+      name: 'Draft A',
+      status: 'open',
+      step: { area: 'customer', bookId: 'one', reason: 'First', draft: 'Alpha draft' },
+    };
+    const workB = {
+      id: 'w-b',
+      kind: 'work',
+      name: 'Draft B',
+      status: 'open',
+      step: { area: 'customer', bookId: 'one', reason: 'Second', draft: 'Beta draft' },
+    };
+    await mountDesk({ records: [workA, workB] });
+    expect(document.getElementById('ag-view').value).toBe('assistant');
+
+    document.querySelector('[data-agent="page"][data-key="approvals"]').click();
+    await flush();
+    expect(document.getElementById('ag-view').value).toBe('approvals');
+
+    // Open item A and edit its draft without submitting.
+    document.querySelector('[data-agent="rewrite"][data-key="w-a"]').click();
+    await flush();
+    const taA = document.querySelector('#ag-inline-value');
+    taA.value = 'Stale unsaved edit for A';
+    taA.dispatchEvent(new Event('input', { bubbles: true }));
+
+    // Replace item A with item B — must show item B's fresh value, not item A's stale draft.
+    document.querySelector('[data-agent="rewrite"][data-key="w-b"]').click();
+    await flush();
+    expect(document.querySelector('#ag-inline-value').value).toBe('Beta draft');
+
+    // Navigating to Activity updates #ag-view.value rather than keeping 'approvals'.
+    document.querySelector('[data-agent="page"][data-key="activity"]').click();
+    await flush();
+    expect(document.getElementById('ag-view').value).toBe('activity');
+  });
+
+  it('fills #ag-request on drawer chip click without auto-sending AI and preserves disclosure/focus across redraws', async () => {
+    const allowedRef = { value: true };
+    const { intelApi } = await mountDesk({
+      allowedRef,
+      records: [
+        { id: 'mail-1', kind: 'finding', source: 'mail', name: 'Email check', status: 'open', summary: '1 receipt' },
+        { id: 'op-1', opType: 'bookExpense', kind: 'receipt', name: 'Ink', expenseStatus: 'verified', status: 'Verified', summary: 'Ink' },
+      ],
+    });
+
+    window.shopAgent.open();
+    const chip = document.querySelector('.ag-drawer [data-agent="chip"]');
+    expect(chip).not.toBeNull();
+    chip.click();
+    await flush();
+    const req = document.getElementById('ag-request');
+    expect(req.value).toBe(chip.getAttribute('data-key'));
+    expect(document.activeElement).toBe(req);
+    expect(intelApi.sendIntelMessage).not.toHaveBeenCalled();
+    document.querySelector('.ag-drawer [data-agent="close"]').click();
+    await flush();
+
+    // Open Prepare work disclosure in Approvals and confirm it survives redraw.
+    document.querySelector('[data-agent="page"][data-key="approvals"]').click();
+    await flush();
+    document.querySelector('details[data-fold="approvals-prepare"]').open = true;
+    window.shopAgent.changed(intelApi.INTEL_PROPOSALS);
+    await flush();
+    expect(document.querySelector('details[data-fold="approvals-prepare"]').open).toBe(true);
+
+    // Filter Activity view and verify hide() resets activityFilter.
+    document.querySelector('[data-agent="page"][data-key="activity"]').click();
+    await flush();
+    document.querySelector('[data-agent="act-filter"][data-key="automations"]').click();
+    await flush();
+    expect(
+      document.querySelector('[data-agent="act-filter"][data-key="automations"]').getAttribute('aria-pressed'),
+    ).toBe('true');
+
+    allowedRef.value = false;
+    window.dispatchEvent(new Event('inventory-role-change'));
+    await flush();
+    expect(window.shopAgent).toBeUndefined();
+
+    // Re-authorize and show: Activity filter must be back on 'all'.
+    allowedRef.value = true;
+    window.dispatchEvent(new Event('inventory-role-change'));
+    await flush();
+    document.querySelector('[data-agent="page"][data-key="activity"]').click();
+    await flush();
+    expect(
+      document.querySelector('[data-agent="act-filter"][data-key="all"]').getAttribute('aria-pressed'),
+    ).toBe('true');
+  });
+
+  it('shows pending count and aria-label on trigger and briefing for open batches, work, findings, and recovery ops', async () => {
+    const batch = { id: 'b-badge', status: 'open', summary: 'Price update', items: [], skipped: [] };
+    await mountDesk({
+      batch,
+      records: [
+        { id: 'w-badge', kind: 'work', name: 'Follow up', status: 'open', step: { area: 'customer', bookId: 'one', reason: 'Ping' } },
+        { id: 'f-badge', kind: 'finding', source: 'mail', name: 'Email check', status: 'open' },
+        { id: 'op-failed', opType: 'bookExpense', kind: 'receipt', name: 'Failed ink', expenseStatus: 'failed', status: 'Failed' },
+        { id: 'op-ok', opType: 'bookExpense', kind: 'receipt', name: 'Verified ink', expenseStatus: 'verified', status: 'Verified' },
+      ],
+    });
+
+    const trigger = document.querySelector('.ag-trigger');
+    expect(trigger.getAttribute('data-pending')).toBe('4');
+    expect(trigger.getAttribute('data-unknown')).toBeNull();
+    expect(trigger.querySelector('.ag-trigger-count').textContent).toBe('4');
+    expect(trigger.querySelector('.ag-trigger-count').getAttribute('aria-hidden')).toBe('true');
+    expect(trigger.querySelector('.ag-trigger-dot')).toBeNull();
+    expect(trigger.getAttribute('aria-label')).toBe('Open shop agent (4 pending)');
+    expect(document.querySelector('.ag-brief').textContent).toContain('4 pending');
+  });
+
+  it('caps trigger count visually at 99+ when pending items exceed 99', async () => {
+    const findings = Array.from({ length: 101 }, (_, i) => ({
+      id: `f-${i}`,
+      kind: 'finding',
+      source: 'mail',
+      name: `Email ${i}`,
+      status: 'open',
+    }));
+    await mountDesk({ records: findings });
+
+    const trigger = document.querySelector('.ag-trigger');
+    expect(trigger.getAttribute('data-pending')).toBe('101');
+    expect(trigger.querySelector('.ag-trigger-count').textContent).toBe('99+');
+    expect(trigger.getAttribute('aria-label')).toBe('Open shop agent (101 pending)');
+  });
+
+  it('shows warning dot and outcome-needs-checking aria-label for unknown expense outcome', async () => {
+    await mountDesk({
+      records: [
+        { id: 'op-unk', opType: 'bookExpense', kind: 'receipt', name: 'Unclear ink', expenseStatus: 'unknown', status: 'Unknown' },
+        { id: 'f-open', kind: 'finding', source: 'mail', name: 'Email check', status: 'open' },
+      ],
+    });
+
+    const trigger = document.querySelector('.ag-trigger');
+    expect(trigger.getAttribute('data-pending')).toBe('2');
+    expect(trigger.getAttribute('data-unknown')).toBe('true');
+    expect(trigger.querySelector('.ag-trigger-count').textContent).toBe('2');
+    const dot = trigger.querySelector('.ag-trigger-dot');
+    expect(dot).not.toBeNull();
+    expect(dot.textContent).toBe('!');
+    expect(dot.getAttribute('aria-hidden')).toBe('true');
+    expect(trigger.getAttribute('aria-label')).toBe('Open shop agent (2 pending, outcome needs checking)');
+    expect(document.querySelector('.ag-brief').textContent).toContain('outcome needs checking');
+  });
+
+  it('clears trigger badge to 0 while still authorized once pending items are resolved', async () => {
+    await mountDesk({
+      records: [
+        { id: 'w-clear', kind: 'work', name: 'Check invoice', status: 'open', step: { area: 'customer', bookId: 'one', reason: 'Ping' } },
+      ],
+    });
+    const trigger = document.querySelector('.ag-trigger');
+    expect(trigger.getAttribute('data-pending')).toBe('1');
+    expect(trigger.querySelector('.ag-trigger-count')).not.toBeNull();
+
+    document.querySelector('[data-agent="page"][data-key="approvals"]').click();
+    await flush();
+    document.querySelector('[data-agent="done"][data-key="w-clear"]').click();
+    await flush();
+
+    expect(trigger.hidden).toBe(false);
+    expect(trigger.getAttribute('data-pending')).toBeNull();
+    expect(trigger.getAttribute('data-unknown')).toBeNull();
+    expect(trigger.innerHTML).toBe('');
+    expect(trigger.getAttribute('aria-label')).toBe('Open shop agent');
+    expect(document.querySelector('.ag-brief').textContent).toContain('0 pending');
+  });
+
+  it('resets error, notice, schedule, lastSuccessAt, and providerOutOfCredits on same-uid role toggle', async () => {
+    const allowedRef = { value: true };
+    const prevFetch = globalThis.fetch;
+    Object.defineProperty(window.navigator, 'onLine', { value: true, configurable: true });
+    globalThis.fetch = vi.fn(async (_url, opts) => {
+      const body = JSON.parse(opts?.body || '{}');
+      if (body.action === 'agentschedule') {
+        return new Response(JSON.stringify({ ok: true, cadence: 'hourly', last: '2026-12-01 09:00', full: false }));
+      }
+      return new Response(JSON.stringify({ ok: true, findings: [], last: '2026-12-01 09:00', full: false }));
+    });
+    try {
+      const { app, intelApi } = await mountDesk({ allowedRef });
+      app.sheets = () => 'https://script.google.com/macros/s/abc123/exec';
+      app.hasSheets = () => true;
+
+      // Populate schedule via Settings > Check status
+      document.querySelector('[data-agent="page"][data-key="settings"]').click();
+      await flush();
+      document.querySelector('[data-agent="schedule"][data-key="status"]').click();
+      const workspace = () => document.querySelector('#tab-intel > .ag-root');
+      await vi.waitFor(() => {
+        expect(workspace().textContent).toContain('hourly');
+      });
+
+      // Populate providerOutOfCredits + notice via credit-exhausted ask()
+      intelApi.sendIntelMessage = vi.fn(async () => {
+        const err = new Error('Provider out of credits');
+        err.status = 402;
+        throw err;
+      });
+      window.shopAgent.open();
+      document.getElementById('ag-request').value = 'Check shop';
+      document.querySelector('.ag-drawer [data-agent="ask"]').click();
+      await vi.waitFor(() => {
+        expect(workspace().querySelector('[role="status"]').textContent).toContain('out of credits');
+      });
+      expect(document.querySelector('[data-fold="approvals-coverage"]').textContent).toContain('out of credits');
+      expect(document.querySelector('[data-fold="approvals-coverage"]').textContent).toContain('Last ok');
+
+      // Toggle unauthorized -> authorized with the same uid
+      allowedRef.value = false;
+      window.dispatchEvent(new Event('inventory-role-change'));
+      await flush();
+      allowedRef.value = true;
+      window.dispatchEvent(new Event('inventory-role-change'));
+      await flush();
+
+      expect(workspace().querySelector('[role="status"]').textContent).toBe('');
+      document.querySelector('[data-agent="page"][data-key="approvals"]').click();
+      await flush();
+      const coverageText = document.querySelector('[data-fold="approvals-coverage"]').textContent;
+      expect(coverageText).toContain('No completed check yet');
+      expect(coverageText).not.toContain('out of credits');
+
+      document.querySelector('[data-agent="page"][data-key="settings"]').click();
+      await flush();
+      expect(workspace().textContent).toContain('Requires the v68 Sheet script');
+      expect(workspace().textContent).not.toContain('hourly · Last check');
+    } finally {
+      globalThis.fetch = prevFetch;
+    }
+  });
+
+  it('dismisses the month-end panel via close-month-end', async () => {
+    await mountDesk();
+    document.querySelector('[data-agent="page"][data-key="approvals"]').click();
+    await flush();
+    document.querySelector('[data-agent="month-end"]').click();
+    let panel = null;
+    await vi.waitFor(() => {
+      panel = document.querySelector('[data-ag-panel="month-end"]');
+      expect(panel).not.toBeNull();
+    });
+    const dismissBtn = panel.querySelector('[data-agent="close-month-end"]');
+    expect(dismissBtn).not.toBeNull();
+    expect(dismissBtn.classList.contains('ghost')).toBe(true);
+    dismissBtn.click();
+    await flush();
+    expect(document.querySelector('[data-ag-panel="month-end"]')).toBeNull();
+  });
+
+  it('clears trigger badge, attributes, aria-label, and return bar on hide when unauthorized', async () => {
+    const allowedRef = { value: true };
+    await mountDesk({
+      allowedRef,
+      records: [
+        { id: 'op-unk', opType: 'bookExpense', kind: 'receipt', name: 'Unclear ink', expenseStatus: 'unknown', status: 'Unknown' },
+      ],
+    });
+
+    document.querySelector('[data-agent="page"][data-key="approvals"]').click();
+    await flush();
+    expect(document.querySelector('.ag-return-bar')).not.toBeNull();
+    expect(document.querySelector('.ag-trigger').getAttribute('data-pending')).toBe('1');
+    expect(document.querySelector('.ag-trigger').getAttribute('data-unknown')).toBe('true');
+
+    const agent = window.shopAgent;
+    try {
+      allowedRef.value = false;
+      window.dispatchEvent(new Event('inventory-role-change'));
+      await flush();
+
+      const trigger = document.querySelector('.ag-trigger');
+      expect(trigger.hidden).toBe(true);
+      expect(trigger.innerHTML).toBe('');
+      expect(trigger.getAttribute('data-pending')).toBeNull();
+      expect(trigger.getAttribute('data-unknown')).toBeNull();
+      expect(trigger.getAttribute('aria-label')).toBe('Open shop agent');
+      expect(document.querySelector('.ag-return-bar')).toBeNull();
+    } finally {
+      agent?.dispose();
+    }
+  });
+
+  it('renders a calm return bar on non-assistant views that returns to Assistant and preserves ag-secondary', async () => {
+    await mountDesk();
+    const tab = document.getElementById('tab-intel');
+
+    // Assistant view has no return bar and does not mark #tab-intel secondary.
+    expect(document.querySelector('.ag-return-bar')).toBeNull();
+    expect(tab.classList.contains('ag-secondary')).toBe(false);
+
+    // Non-assistant view renders return bar and marks #tab-intel secondary.
+    document.querySelector('[data-agent="page"][data-key="goals"]').click();
+    await flush();
+    const bar = document.querySelector('.ag-return-bar');
+    expect(bar).not.toBeNull();
+    expect(bar.textContent).toContain('Looking for Intelligence chat or bulk editing?');
+    expect(tab.classList.contains('ag-secondary')).toBe(true);
+
+    // Clicking Open Assistant returns to Assistant and clears return bar and ag-secondary.
+    const backBtn = bar.querySelector('[data-agent="page"][data-key="assistant"]');
+    expect(backBtn).not.toBeNull();
+    expect(backBtn.textContent).toBe('Open Assistant');
+    backBtn.click();
+    await flush();
+    expect(document.querySelector('.ag-return-bar')).toBeNull();
+    expect(tab.classList.contains('ag-secondary')).toBe(false);
+    expect(document.getElementById('ag-view').value).toBe('assistant');
   });
 });

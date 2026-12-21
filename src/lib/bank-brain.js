@@ -209,8 +209,90 @@ const dayNumber = iso => {
 };
 
 /**
+ * Clearly publishing/business-only vendor keywords for a mostly-personal card.
+ * Mixed/everyday shops (Amazon, Costco, Etsy, PayPal, Airbnb, rent, dining)
+ * are intentionally excluded so they don't falsely land in Possible business.
+ */
+const PUBLISHING_VENDOR_WORDS = [
+  ['canada post', 'Shipping & Postage'],
+  ['stallion', 'Shipping & Postage'],
+  ['chit chats', 'Shipping & Postage'],
+  ['chitchats', 'Shipping & Postage'],
+  ['shippo', 'Shipping & Postage'],
+  ['postage', 'Shipping & Postage'],
+  ['courier', 'Shipping & Postage'],
+  ['ingram', 'Printing & Production'],
+  ['lulu', 'Printing & Production'],
+  ['blurb', 'Printing & Production'],
+  ['vistaprint', 'Printing & Production'],
+  ['marquis', 'Printing & Production'],
+  ['printing', 'Printing & Production'],
+  ['printer', 'Printing & Production'],
+  ['booknet', 'Marketing & Advertising'],
+  ['bowker', 'Other'],
+  ['isbn', 'Other'],
+  ['book fair', 'Travel'],
+  ['tcaf', 'Travel'],
+  ['canzine', 'Travel'],
+  ['uline', 'Packaging Materials'],
+  ['canva', 'Software & Subscriptions'],
+  ['adobe', 'Software & Subscriptions'],
+  ['github', 'Software & Subscriptions'],
+  ['openai', 'Software & Subscriptions'],
+  ['anthropic', 'Software & Subscriptions'],
+  ['gemini', 'Software & Subscriptions'],
+  ['notion', 'Software & Subscriptions'],
+  ['staples', 'Office Supplies'],
+];
+
+/**
+ * Category for clearly publishing-related vendors only, or '' for everyday/mixed shops.
+ */
+export function publishingWordCategory(line, allowed = null) {
+  const hay = `${line?.description || ''} ${line?.bankText || ''}`.toLowerCase();
+  if (!hay.trim()) return '';
+  const ok = Array.isArray(allowed) && allowed.length ? cat => allowed.includes(cat) : () => true;
+  for (const [kw, cat] of PUBLISHING_VENDOR_WORDS) {
+    if (hay.includes(kw)) {
+      if (ok(cat)) return cat;
+      if (ok('Other')) return 'Other';
+      return allowed?.[0] || '';
+    }
+  }
+  return '';
+}
+
+/**
+ * Split unanswered review items for a personal-first triage flow:
+ * - possibleBusiness: anything worth checking carefully (business/transfer/cash
+ *   guesses, cash withdrawals, e-transfers, receipt-wait or over-limit flags).
+ * - likelyPersonal:   personal guesses and unguessed everyday charges, safe to
+ *   clear in one sweep with Undo.
+ */
+export function splitPersonalFirst(items) {
+  const possibleBusiness = [];
+  const likelyPersonal = [];
+  for (const item of items || []) {
+    const as = item?.suggest?.as || '';
+    const flag = Boolean(
+      item?.cash
+      || item?.recipient
+      || item?.noReceipt
+      || item?.held
+      || as === 'business'
+      || as === 'transfer'
+      || as === 'cash',
+    );
+    if (flag) possibleBusiness.push(item);
+    else likelyPersonal.push(item);
+  }
+  return { possibleBusiness, likelyPersonal };
+}
+
+/**
  * Split "To review" the way QuickBooks' Ready to post does:
- *  - ready:   sure guesses at or under the always-ask amount, to check and file together
+ *  - ready:   sure guesses (personal always included; non-personal only at or
+ *             under the always-ask amount), to check and file together
  *  - waiting: new charges from a shop that usually sends a receipt, held a few days for it
  *  - ask:     everything else, each with its guess (if any) shown
  * Each item keeps its own fields; `held` says why a sure guess was kept back.
@@ -229,7 +311,7 @@ export function planReview(items, { history = null, askAbove = ASK_ABOVE_DEFAULT
     const late = receiptShop && age > RECEIPT_WAIT_DAYS ? { noReceipt: true } : {};
     if (suggest?.level === 'sure' && !item.hold) {
       const limit = Number(askAbove);
-      if (Number.isFinite(limit) && limit >= 0 && line.amount > limit) { ask.push({ ...item, ...late, held: 'amount' }); continue; }
+      if (suggest.as !== 'personal' && Number.isFinite(limit) && limit >= 0 && line.amount > limit) { ask.push({ ...item, ...late, held: 'amount' }); continue; }
       if (late.noReceipt && suggest.as === 'business') { ask.push({ ...item, ...late, held: 'receipt' }); continue; }
       ready.push({ ...item, ...late });
       continue;
@@ -278,10 +360,11 @@ export function bankAiPrompt(lines, { categories = [], examples = [] } = {}) {
   }).join('\n');
   const shown = (examples || []).slice(0, 15).map(e => `- "${e.shop}" → ${e.as === 'business' ? `business, ${e.cat || 'Other'}` : e.as}`).join('\n');
   return `You help a one-person book publisher in Canada sort their bank and card charges.
-For each charge, say whether it is a business cost, personal, or a transfer between their own accounts.
+Most charges on this account are PERSONAL, not business. Default to "personal" for everyday, mixed, or uncertain charges (groceries, restaurants, clothes, pharmacies, gyms, streaming, travel, general retail like Amazon/Costco/Target unless clearly printing or publishing supplies).
+Only pick "business" when the charge clearly looks like a publishing cost (printers, editors, illustrators, postage, shipping/packaging supplies, ISBN agencies, book fairs, design/publishing software, ads).
 For a business cost, pick the best category from this list and a second-best one: ${categories.join('; ')}.
-Book publishers pay printers, editors, illustrators, postage, ISBN agencies, book fairs, software, ads and shipping supplies. Groceries, clothes, pharmacies, gyms and streaming are usually personal.
-When unsure, say so in "why" and still pick the most likely answer. Keep "why" under 12 words, in plain English.
+Use "transfer" only for transfers between the owner's own accounts or credit card payments.
+When unsure, lean "personal" and say so in "why". Keep "why" under 12 words, in plain English.
 ${shown ? `How they filed shops before:\n${shown}\n` : ''}
 Charges (answer each by its number "n"):
 ${list}`;

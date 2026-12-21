@@ -116,29 +116,79 @@ export function renderAccountCards({
 }
 
 /**
- * Search, filters, sort order, export CSV, and Audit Log toggle toolbar.
+ * Slim account filter chip strip shown above sorting views.
+ */
+export function renderAccountChips({
+  accounts = [],
+  selectedAccount = '',
+}) {
+  if (!accounts.length || accounts.length < 2) return '';
+  const totalUnreviewed = accounts.reduce((s, a) => s + (a.unreviewedCount || 0), 0);
+  const allChip = `<button type="button" class="bank-acct-chip" data-bank-account-card="" aria-pressed="${selectedAccount === ''}">
+    <span>All accounts</span>${totalUnreviewed ? `<span class="bank-count">${totalUnreviewed}</span>` : ''}
+  </button>`;
+  const chips = accounts.map(acc => {
+    const active = selectedAccount === acc.account;
+    const isCredit = acc.accountKind === 'credit';
+    return `<button type="button" class="bank-acct-chip${isCredit ? ' is-credit' : ''}" data-bank-account-card="${esc(acc.account)}" aria-pressed="${active}">
+      <span>${esc(acc.account)}</span>${acc.unreviewedCount ? `<span class="bank-count">${acc.unreviewedCount}</span>` : ''}
+    </button>`;
+  }).join('');
+  return `<div class="bank-account-chips" role="group" aria-label="Filter by account">${allChip}${chips}</div>`;
+}
+
+/**
+ * Search, sort, optional Group shops toggle, and collapsible Filters panel
+ * (direction, status, min/max $, Reset, Export CSV, Audit log).
  */
 export function renderEnterpriseToolbar({
   filters = {},
   sort = { col: 'date', dir: 'desc' },
   auditCount = 0,
   showAudit = false,
+  filtersOpen = false,
+  groupShops = true,
+  showGroupToggle = false,
+  hidePersonal = false,
+  showHidePersonal = false,
 }) {
   const sortVal = `${sort.col || 'date'}-${sort.dir || 'desc'}`;
-  const hasFilters = Boolean(
-    filters.search || (filters.dir && filters.dir !== 'all')
-    || (filters.status && filters.status !== 'all')
-    || filters.minAmt || filters.maxAmt,
-  );
+  const activeFilterCount = [
+    filters.dir && filters.dir !== 'all',
+    filters.status && filters.status !== 'all',
+    filters.minAmt !== '' && filters.minAmt != null,
+    filters.maxAmt !== '' && filters.maxAmt != null,
+    showHidePersonal && hidePersonal,
+  ].filter(Boolean).length;
+  const hasFilters = Boolean(filters.search || activeFilterCount);
 
   return `<section class="bank-ent-toolbar" aria-label="Search and filter bank transactions">
-    <label class="bank-ent-search">
-      <span class="sr-only">Search transactions</span>
-      <input type="search" data-bank-search value="${esc(filters.search || '')}" placeholder="Search payee, memo, bank text, or $amount…" autocomplete="off">
-    </label>
-    <div class="bank-ent-filters">
+    <div class="bank-ent-primary">
+      <label class="bank-ent-search">
+        <span class="sr-only">Search transactions</span>
+        <input type="search" data-bank-search value="${esc(filters.search || '')}" placeholder="Search shop, memo, or $amount…" autocomplete="off">
+      </label>
+      <div class="bank-ent-quick">
+        <label class="bank-ent-ctl">
+          <span class="sr-only">Sort order</span>
+          <select data-bank-sort aria-label="Sort order">
+            <option value="date-desc" ${sortVal === 'date-desc' ? 'selected' : ''}>Newest first</option>
+            <option value="date-asc" ${sortVal === 'date-asc' ? 'selected' : ''}>Oldest first</option>
+            <option value="amount-desc" ${sortVal === 'amount-desc' ? 'selected' : ''}>Largest first</option>
+            <option value="amount-asc" ${sortVal === 'amount-asc' ? 'selected' : ''}>Smallest first</option>
+            <option value="payee-asc" ${sortVal === 'payee-asc' ? 'selected' : ''}>Payee A–Z</option>
+            <option value="count-desc" ${sortVal === 'count-desc' ? 'selected' : ''}>Most charges</option>
+            <option value="account-asc" ${sortVal === 'account-asc' ? 'selected' : ''}>Account A–Z</option>
+          </select>
+        </label>
+        ${showGroupToggle ? `<button type="button" class="btn sm bank-toggle-btn" data-bank-group-toggle aria-pressed="${groupShops}">Group shops</button>` : ''}
+        <button type="button" class="btn sm bank-toggle-btn" data-bank-filters-toggle aria-expanded="${filtersOpen}">Filters${activeFilterCount ? ` <span class="bank-count">${activeFilterCount}</span>` : ''}</button>
+        ${hasFilters ? '<button type="button" class="btn sm quiet" data-bank-filter-clear>Reset</button>' : ''}
+      </div>
+    </div>
+    ${filtersOpen ? `<div class="bank-ent-filters-panel">
       <label class="bank-ent-ctl">
-        <span class="sr-only">Money direction</span>
+        <span class="bank-ent-lbl">Money</span>
         <select data-bank-filter-dir aria-label="Money direction">
           <option value="all" ${(!filters.dir || filters.dir === 'all') ? 'selected' : ''}>All money</option>
           <option value="out" ${filters.dir === 'out' ? 'selected' : ''}>Money out</option>
@@ -146,7 +196,7 @@ export function renderEnterpriseToolbar({
         </select>
       </label>
       <label class="bank-ent-ctl">
-        <span class="sr-only">Status filter</span>
+        <span class="bank-ent-lbl">Status</span>
         <select data-bank-filter-status aria-label="Status filter">
           <option value="all" ${(!filters.status || filters.status === 'all') ? 'selected' : ''}>All statuses</option>
           <option value="unreviewed" ${filters.status === 'unreviewed' ? 'selected' : ''}>Needs review</option>
@@ -157,27 +207,19 @@ export function renderEnterpriseToolbar({
         </select>
       </label>
       <label class="bank-ent-amt">
-        <span class="sr-only">Minimum amount</span>
-        <input type="number" inputmode="decimal" step="0.01" data-bank-filter-min value="${esc(filters.minAmt || '')}" placeholder="Min $" aria-label="Minimum amount">
+        <span class="bank-ent-lbl">Min $</span>
+        <input type="number" inputmode="decimal" step="0.01" data-bank-filter-min value="${esc(filters.minAmt || '')}" placeholder="0" aria-label="Minimum amount">
       </label>
       <label class="bank-ent-amt">
-        <span class="sr-only">Maximum amount</span>
-        <input type="number" inputmode="decimal" step="0.01" data-bank-filter-max value="${esc(filters.maxAmt || '')}" placeholder="Max $" aria-label="Maximum amount">
+        <span class="bank-ent-lbl">Max $</span>
+        <input type="number" inputmode="decimal" step="0.01" data-bank-filter-max value="${esc(filters.maxAmt || '')}" placeholder="Any" aria-label="Maximum amount">
       </label>
-      <label class="bank-ent-ctl">
-        <span class="sr-only">Sort order</span>
-        <select data-bank-sort aria-label="Sort order">
-          <option value="date-desc" ${sortVal === 'date-desc' ? 'selected' : ''}>Newest first</option>
-          <option value="date-asc" ${sortVal === 'date-asc' ? 'selected' : ''}>Oldest first</option>
-          <option value="amount-desc" ${sortVal === 'amount-desc' ? 'selected' : ''}>Largest first</option>
-          <option value="amount-asc" ${sortVal === 'amount-asc' ? 'selected' : ''}>Smallest first</option>
-          <option value="payee-asc" ${sortVal === 'payee-asc' ? 'selected' : ''}>Payee A–Z</option>
-        </select>
-      </label>
-      ${hasFilters ? '<button type="button" class="btn sm quiet" data-bank-filter-clear>Reset</button>' : ''}
-      <button type="button" class="btn sm quiet" data-bank-export-csv>Export CSV</button>
-      <button type="button" class="btn sm quiet" data-bank-audit-toggle aria-expanded="${showAudit}">Audit log <span class="bank-count">${auditCount}</span></button>
-    </div>
+      ${showHidePersonal ? `<label class="bank-ent-check"><input type="checkbox" data-bank-hide-personal ${hidePersonal ? 'checked' : ''}><span>Hide personal</span></label>` : ''}
+      <div class="bank-ent-panel-actions">
+        <button type="button" class="btn sm quiet" data-bank-export-csv>Export CSV</button>
+        <button type="button" class="btn sm quiet" data-bank-audit-toggle aria-expanded="${showAudit}">Audit log <span class="bank-count">${auditCount}</span></button>
+      </div>
+    </div>` : ''}
   </section>`;
 }
 
@@ -199,12 +241,12 @@ export function renderBulkBar({
       <button type="button" class="btn sm quiet" data-bank-select-clear>Clear</button>
     </div>
     <div class="bank-bulk-actions">
+      <button type="button" class="btn sm gold" data-bank-bulk="personal">Personal</button>
       <select data-bank-bulk-cat aria-label="Batch business category">
         <option value="">Category (optional)…</option>
         ${categories.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}
       </select>
-      <button type="button" class="btn sm gold" data-bank-bulk="business">File as Business</button>
-      <button type="button" class="btn sm" data-bank-bulk="personal">Personal</button>
+      <button type="button" class="btn sm" data-bank-bulk="business">File as Business</button>
       <button type="button" class="btn sm" data-bank-bulk="transfer">Transfer</button>
       <button type="button" class="btn sm quiet" data-bank-bulk="back">Move back</button>
       <button type="button" class="btn sm quiet" data-bank-export-selected>Export CSV</button>
@@ -222,17 +264,18 @@ export function renderDepositsView({
   depositCats = {},
   reconciledMap = new Map(),
   selectedIds = new Set(),
+  openMenuId = '',
+  activeLineId = '',
 }) {
   const totalIn = sumDeposits(deposits.all);
-  const kpi = `<div class="bank-kpi-grid">
-    <div class="bank-kpi"><span>Total Money In</span><strong>${esc(money(totalIn, currency))}</strong><small>${deposits.all.length} deposits</small></div>
-    <div class="bank-kpi"><span>Ready / Suggested</span><strong>${deposits.ready.length}</strong><small>${esc(money(sumDeposits(deposits.ready), currency))}</small></div>
-    <div class="bank-kpi"><span>Needs Review</span><strong>${deposits.review.length}</strong><small>${esc(money(sumDeposits(deposits.review), currency))}</small></div>
-    <div class="bank-kpi"><span>Matched &amp; Filed</span><strong>${deposits.matched.length + deposits.filedIncome.length}</strong><small>${esc(money(sumDeposits([...deposits.matched, ...deposits.filedIncome]), currency))}</small></div>
-  </div>`;
+  const matchedCnt = deposits.matched.length + deposits.filedIncome.length;
+  const summary = `<p class="bank-dep-summary" role="status">
+    <strong>${esc(money(totalIn, currency))}</strong> money in
+    <span class="bank-meta">· ${deposits.all.length} deposit${deposits.all.length === 1 ? '' : 's'} · ${deposits.ready.length} ready · ${deposits.review.length} to review · ${matchedCnt} matched</span>
+  </p>`;
 
   if (!deposits.all.length) {
-    return `${kpi}<div class="bank-empty"><p class="bank-hello-title">No money-in transactions in this view</p><p class="finder-note">Deposits, Stripe/Big Cartel payouts, consignment payments, author repayments, and vendor refunds show up here once imported.</p></div>`;
+    return `${summary}<div class="bank-empty"><p class="bank-hello-title">No money-in transactions in this view</p><p class="finder-note">Deposits, Stripe/Big Cartel payouts, consignment payments, author repayments, and vendor refunds show up here once imported.</p></div>`;
   }
 
   const rowHtml = (row, mode) => {
@@ -245,30 +288,48 @@ export function renderDepositsView({
     if (rawDesc && rawDesc !== row.payee) subParts.push(rawDesc);
 
     const matchNote = row.bestMatch
-      ? `<div class="bank-match"><span class="bank-match-receipt"><span class="chip-status emerald sm">Suggested match</span> ${esc(row.bestMatch.label)}</span><span class="bank-meta">${esc(row.bestMatch.sublabel || '')} · ${esc(money(row.bestMatch.amount, l.currency || currency))}</span></div>`
+      ? `<div class="bank-note bank-guess"><span class="chip-status emerald sm">Match</span><span class="bank-guess-as">${esc(row.bestMatch.label)}</span><span class="bank-why">${esc(row.bestMatch.sublabel || '')}${row.bestMatch.sublabel ? ' · ' : ''}${esc(money(row.bestMatch.amount, l.currency || currency))}</span></div>`
       : '';
-    const procChip = row.proc ? `<span class="chip-status sm">${esc(row.proc.label)}</span>` : '';
+    const procChip = row.proc ? `<span class="chip-status gray sm">${esc(row.proc.label)}</span>` : '';
     const reconChip = lockedRecon ? '<span class="chip-status emerald sm bank-recon-badge" title="Locked in reconciliation">R</span>' : '';
+    const menuOpen = openMenuId === l.id;
+    const kbCls = activeLineId === l.id ? ' is-kb-focus' : '';
 
     let controls = '';
     if (mode === 'open') {
-      const acceptBtn = row.bestMatch
-        ? `<button type="button" class="btn sm gold" data-bank-dep-accept="${esc(l.id)}" data-match-answer="${esc(row.bestMatch.answer || 'payout')}" data-match-id="${esc(row.bestMatch.id)}">Accept match</button>`
-        : '';
-      controls = `<div class="bank-actions">
-        ${acceptBtn}
-        <button type="button" class="btn sm" data-bank-dep-answer="payout" data-line="${esc(l.id)}">Sales payout</button>
-        <button type="button" class="btn sm" data-bank-dep-answer="consignment" data-line="${esc(l.id)}">Consignment</button>
-        <button type="button" class="btn sm" data-bank-dep-answer="debt_repayment" data-line="${esc(l.id)}">Author debt</button>
-        <span class="bank-dep-income-grp">
-          <select data-bank-dep-cat="${esc(l.id)}" aria-label="Other income category">${OTHER_INCOME_CATEGORIES.map(c => `<option value="${esc(c)}" ${c === catVal ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
-          <button type="button" class="btn sm" data-bank-dep-answer="other_income" data-line="${esc(l.id)}">Other income</button>
-        </span>
-        <button type="button" class="btn sm quiet" data-bank-dep-answer="transfer_in" data-line="${esc(l.id)}">Transfer</button>
-        <button type="button" class="btn sm quiet" data-bank-dep-answer="owner_contrib" data-line="${esc(l.id)}">Owner funds</button>
-        <button type="button" class="btn sm quiet" data-bank-dep-answer="skip" data-line="${esc(l.id)}">Ignore</button>
-        <button type="button" class="btn sm quiet" data-bank-inspect="${esc(l.id)}">Find match / Memo</button>
-      </div>`;
+      const moreMenu = `<span class="bank-menu-wrap">
+        <button type="button" class="btn sm quiet bank-menu-trigger" data-bank-menu-toggle="${esc(l.id)}" aria-expanded="${menuOpen}" aria-haspopup="menu" aria-label="More actions for ${esc(row.payee || 'deposit')}">⋯</button>
+        ${menuOpen ? `<div class="bank-more-menu" role="menu" aria-label="More deposit actions">
+          ${row.bestMatch ? `<button type="button" class="bank-menu-item" role="menuitem" data-bank-dep-answer="payout" data-line="${esc(l.id)}">Sales payout</button>` : ''}
+          <button type="button" class="bank-menu-item" role="menuitem" data-bank-dep-answer="consignment" data-line="${esc(l.id)}">Consignment payment</button>
+          <button type="button" class="bank-menu-item" role="menuitem" data-bank-dep-answer="debt_repayment" data-line="${esc(l.id)}">Author debt repayment</button>
+          <div class="bank-menu-cat">
+            <label><span>Other income category</span>
+              <select data-bank-dep-cat="${esc(l.id)}" aria-label="Other income category">${OTHER_INCOME_CATEGORIES.map(c => `<option value="${esc(c)}" ${c === catVal ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
+            </label>
+            <button type="button" class="bank-menu-item" role="menuitem" data-bank-dep-answer="other_income" data-line="${esc(l.id)}">File as other income</button>
+          </div>
+          <button type="button" class="bank-menu-item" role="menuitem" data-bank-dep-answer="transfer_in" data-line="${esc(l.id)}">Transfer in</button>
+          <button type="button" class="bank-menu-item" role="menuitem" data-bank-dep-answer="owner_contrib" data-line="${esc(l.id)}">Owner funds (non-taxable)</button>
+          <button type="button" class="bank-menu-item bank-menu-sep" role="menuitem" data-bank-inspect="${esc(l.id)}">Find match / Memo…</button>
+        </div>` : ''}
+      </span>`;
+
+      if (row.bestMatch) {
+        controls = `<div class="bank-actions bank-actions-pick">
+          <button type="button" class="btn sm gold" data-bank-dep-accept="${esc(l.id)}" data-match-answer="${esc(row.bestMatch.answer || 'payout')}" data-match-id="${esc(row.bestMatch.id)}">Accept match</button>
+          <button type="button" class="btn sm" data-bank-dep-answer="skip" data-line="${esc(l.id)}">Personal</button>
+          ${moreMenu}
+        </div>`;
+      } else {
+        controls = `<div class="bank-actions">
+          <span class="bank-answers bank-seg" role="group" aria-label="Classify ${esc(row.payee || 'deposit')}">
+            <button type="button" class="bank-seg-btn" data-bank-dep-answer="skip" data-line="${esc(l.id)}">Personal</button>
+            <button type="button" class="bank-seg-btn" data-bank-dep-answer="payout" data-line="${esc(l.id)}">Sales payout</button>
+          </span>
+          ${moreMenu}
+        </div>`;
+      }
     } else {
       const statusLabel = row.isFiledIncome
         ? `Filed in Other Income (${catVal})`
@@ -278,7 +339,7 @@ export function renderDepositsView({
           : row.ans === 'refund' || row.refundChargeId ? 'Expense refund'
           : row.ans === 'transfer_in' || row.transferOutId ? 'Transfer received'
           : row.ans === 'owner_contrib' ? 'Owner contribution (non-taxable)'
-          : 'Ignored');
+          : 'Personal / Ignored');
       controls = `<div class="bank-note"><span class="chip-status sm">${esc(statusLabel)}</span>${row.linked ? ` · Linked: ${esc(row.linked.label || row.linked.id || row.linked)}` : ''}</div>
         <div class="bank-actions bank-actions-quiet">
           <button type="button" class="btn sm quiet" data-bank-inspect="${esc(l.id)}">Details</button>
@@ -286,12 +347,11 @@ export function renderDepositsView({
         </div>`;
     }
 
-    return `<li class="bank-row" data-bank-line="${esc(l.id)}">
+    return `<li class="bank-row ${mode === 'open' ? 'bank-row-review' : ''}${kbCls}" data-bank-line="${esc(l.id)}">
       <div class="bank-line">
         <strong class="bank-shop">
           <input type="checkbox" class="bank-row-chk" data-bank-select="${esc(l.id)}" aria-label="Select ${esc(row.payee)}" ${selectedIds.has(l.id) ? 'checked' : ''}>
-          <span>${esc(row.payee || 'Deposit')}</span>
-          ${procChip}${reconChip}
+          <span class="bank-shop-text">${esc(row.payee || 'Deposit')} ${procChip}${reconChip}</span>
         </strong>
         <span class="bank-meta">${esc(subParts.filter(Boolean).join(' · '))}${memoVal ? ` · Memo: ${esc(memoVal)}` : ''}</span>
       </div>
@@ -301,17 +361,24 @@ export function renderDepositsView({
     </li>`;
   };
 
-  const sec = (title, sub, list, mode) => (!list.length ? '' : `<section class="bank-section">
-    <div class="bank-section-head"><h4>${esc(title)} <span class="bank-count">${list.length}</span></h4><p>${esc(sub)}</p></div>
+  const sec = (title, sub, list, mode, headAction = '') => (!list.length ? '' : `<section class="bank-section">
+    <div class="bank-section-head${headAction ? ' bank-section-head-cta' : ''}">
+      <div class="bank-ready-head-copy"><h4>${esc(title)} <span class="bank-count">${list.length}</span></h4><p>${esc(sub)}</p></div>
+      ${headAction}
+    </div>
     <ul class="bank-rows">${list.map(r => rowHtml(r, mode)).join('')}</ul>
   </section>`);
 
-  return `${kpi}
+  const depSweepBtn = deposits.review.length
+    ? `<button type="button" class="btn sm" data-bank-dep-sweep-personal>Mark ${deposits.review.length} as Personal</button>`
+    : '';
+
+  return `${summary}
     ${sec('Ready to accept or file', 'Suggested payout, consignment, or auto-rule matches.', deposits.ready, 'open')}
-    ${sec('Deposits to review', 'Match each deposit to a payout, consignment invoice, author repayment, or other business income.', deposits.review, 'open')}
+    ${sec('Deposits to review', 'Pick Personal for non-business deposits, Sales payout, or open ⋯ for other income, consignment, author debt, and owner funds.', deposits.review, 'open', depSweepBtn)}
     ${sec('Matched & filed income', 'Linked to payouts, consignment payments, or Tax Centre Other Income.', [...deposits.matched, ...deposits.filedIncome], 'done')}
     ${sec('Transfers & owner funds', 'Excluded from taxable revenue.', [...deposits.transferIn, ...deposits.ownerContrib], 'done')}
-    ${deposits.skipped.length ? `<details class="finder-failures bank-list"><summary><span class="finder-failures-sum">Ignored deposits <span class="bank-count">${deposits.skipped.length}</span></span></summary><ul class="bank-rows">${deposits.skipped.map(r => rowHtml(r, 'done')).join('')}</ul></details>` : ''}`;
+    ${deposits.skipped.length ? `<details class="finder-failures bank-list"><summary><span class="finder-failures-sum">Personal &amp; ignored deposits <span class="bank-count">${deposits.skipped.length}</span></span></summary><ul class="bank-rows">${deposits.skipped.map(r => rowHtml(r, 'done')).join('')}</ul></details>` : ''}`;
 }
 
 /**
@@ -767,22 +834,24 @@ export function renderInspectorDrawer({
     </div>`;
   }
 
-  return `<aside class="bank-drawer" aria-label="Transaction details">
-    <div class="bank-drawer-head">
-      <div>
-        <h4>${esc(title)} ${isLocked ? '<span class="chip-status emerald sm bank-recon-badge">R</span>' : ''}</h4>
-        <p class="bank-meta">${esc(shortDay(line.date))} · ${esc(accountOf(line).name)} · <strong>${esc(money(Math.abs(Number(line.amount) || 0), line.currency || currency))}</strong></p>
+  return `<dialog class="bank-drawer-backdrop" data-bank-drawer-backdrop aria-label="Transaction details">
+    <aside class="bank-drawer">
+      <div class="bank-drawer-head">
+        <div>
+          <h4>${esc(title)} ${isLocked ? '<span class="chip-status emerald sm bank-recon-badge">R</span>' : ''}</h4>
+          <p class="bank-meta">${esc(shortDay(line.date))} · ${esc(accountOf(line).name)} · <strong>${esc(money(Math.abs(Number(line.amount) || 0), line.currency || currency))}</strong></p>
+        </div>
+        <button type="button" class="btn sm quiet" data-bank-inspect-close>Close</button>
       </div>
-      <button type="button" class="btn sm quiet" data-bank-inspect-close>Close</button>
-    </div>
-    ${lockBanner}
-    <div class="finder-period bank-drawer-tabs" role="tablist">
-      <button type="button" class="finder-period-btn" data-bank-inspect-tab="details" aria-selected="${tab === 'details'}">Details</button>
-      ${!isMoneyIn ? `<button type="button" class="finder-period-btn" data-bank-inspect-tab="split" aria-selected="${tab === 'split'}">Multi-Split</button>` : ''}
-      <button type="button" class="finder-period-btn" data-bank-inspect-tab="match" aria-selected="${tab === 'match'}">Find Match</button>
-    </div>
-    ${bodyHtml}
-  </aside>`;
+      ${lockBanner}
+      <div class="finder-period bank-drawer-tabs" role="tablist">
+        <button type="button" class="finder-period-btn" data-bank-inspect-tab="details" role="tab" aria-selected="${tab === 'details'}">Details</button>
+        ${!isMoneyIn ? `<button type="button" class="finder-period-btn" data-bank-inspect-tab="split" role="tab" aria-selected="${tab === 'split'}">Multi-Split</button>` : ''}
+        <button type="button" class="finder-period-btn" data-bank-inspect-tab="match" role="tab" aria-selected="${tab === 'match'}">Find Match</button>
+      </div>
+      ${bodyHtml}
+    </aside>
+  </dialog>`;
 }
 
 /**

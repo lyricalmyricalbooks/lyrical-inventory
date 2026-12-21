@@ -3,7 +3,7 @@ import { costMoney, monthName, costsView, costsRowStatus } from '../src/lib/clou
 
 const project = (id, name, billed, items = [], note = '') => ({ id, name, note, billed, credits: 0, items });
 const summary = {
-  version: 1, status: 'ok', currency: 'CAD', updatedAt: '2026-12-05T11:10:00Z',
+  version: 1, exportedAt: '2026-12-05T10:00:00Z', status: 'ok', currency: 'CAD', updatedAt: '2026-12-05T11:10:00Z',
   months: [
     { month: '2026-12', current: true, billed: 162, credits: 40, forecast: 410, projects: [project('lmb-test-shop', 'Test shop', 162, [{ label: 'Running code', amount: 162 }])] },
     { month: '2026-11', current: false, billed: 1032, credits: 991, forecast: null, projects: [
@@ -67,4 +67,21 @@ describe('cloud costs screen', () => {
     expect(costsRowStatus({ status: 'waiting' }).status).toBe('Waiting for Google');
     expect(costsRowStatus(null).status).toBe('Open');
   });
+});
+
+it('only confirms freshness when both the read and the export are recent', () => {
+  const now = new Date('2026-12-05T15:00:00Z');
+  for (const exportedAt of [undefined, 'invalid', '2026-12-02T00:00:00Z']) {
+    expect(costsView({ ...summary, exportedAt }, { now }).upToDate).toBe(false);
+  }
+  expect(costsView(summary, { now: new Date('2026-12-07') }).upToDate).toBe(false);
+  expect(costsView({ ...summary, exportedAt: String(now.getTime() / 1000) }, { now }).upToDate).toBe(true);
+});
+
+it('distinguishes small charges and refunds from free projects', () => {
+  const projects = [{ billed: 0, subCent: true }, { billed: -2 }, { billed: 6 }];
+  const view = costsView({ ...summary, months: [{ month: '2026-12', projects, billed: 4 }] });
+  expect(view.rows[0].amount).toBe('< CA$0.01');
+  expect(view.rows[1].sub).toBe('Net credit');
+  expect(view.rows[2].share).toBe('100%');
 });

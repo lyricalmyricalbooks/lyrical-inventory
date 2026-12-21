@@ -60,6 +60,8 @@ import { openReviewInbox } from './review-inbox.js';
 import { commitRecoveredWebsiteOrder, orders, renderOrders } from './website-orders.js';
 import { findExistingLabel, describeExistingLabel, websiteLabelWords } from '../lib/carriers/label-duplicate-guard.js';
 import { SHIPPO_RATE_MAX_AGE_MS, toShippoParcel, shippoQuoteProblem, shippoCarrierToken, readShippoTrack, shippoLabelExtras } from '../lib/carriers/shippo-rules.js';
+import { describePendingShippoTx, findMatchingShippoTransaction, isAmbiguousShippoError, pendingShippoBlock } from '../lib/carriers/shippo-recovery.js';
+import { carrierQuoteDisclosure } from '../lib/carriers/quote-disclosure.js';
 import { isShippoTestKey, isWebsiteFulfilled } from '../lib/website-link.js';
 import { websiteShipmentNote } from './website-link.js';
 import {
@@ -6162,6 +6164,18 @@ async function calculateChitChatsRatesHandler() {
     const state = readChitChatsState(account);
     const sameDraft = state.draft?.fingerprint === fingerprint && state.draft?.clientId === account.clientId;
     const replaced = sameDraft ? '' : state.draft?.id;
+    if (!sameDraft && typeof confirmDialog === 'function') {
+      const disc = carrierQuoteDisclosure('chitchats');
+      const proceed = await confirmDialog(disc.message, {
+        title: disc.title,
+        okLabel: 'Create draft & get rates',
+        cancelLabel: 'Cancel',
+      });
+      if (!proceed) {
+        renderChitChatsPortal('Cancelled — no temporary Chit Chats draft was created.');
+        return;
+      }
+    }
     let result;
     try { result = await getChitChatsRates({ ...account, payload, shipmentId: sameDraft ? state.draft.id : '' }); }
     catch (error) {
@@ -8213,6 +8227,12 @@ async function buyShippoLabelOnce(rateId, provider, serviceName, amount, currenc
     showToast('⚠️ Please configure your Shippo API Key first', 'warn');
     return;
   }
+  const prefilledOrder = $('ship-prefill-dest')?.dataset.orderNumber || $('sp-order-num')?.value || '';
+  const blocked = pendingShippoBlock(TAX_CENTER.settings?.pendingShippoTx, prefilledOrder);
+  if (blocked) {
+    showToast(describePendingShippoTx(blocked), 'warn', 8000);
+    return;
+  }
   if (!shippoQuoteStillGood()) return;
 
   const { record: verification, error: verifyError } = await ensureDestinationVerified();
@@ -8233,7 +8253,6 @@ async function buyShippoLabelOnce(rateId, provider, serviceName, amount, currenc
   }
 
   const isReturn = !!_shippoRatesQuote?.isReturn;
-  const prefilledOrder = $('ship-prefill-dest')?.dataset.orderNumber || $('sp-order-num')?.value || '';
   if (!isReturn && prefilledOrder && !(await confirmNoExistingLabel(prefilledOrder))) return;
 
   const isTest = isShippoTestKey(shippoKey);
@@ -8312,25 +8331,67 @@ async function purchaseShippoRate({ rateId, provider, serviceName, amount, curre
   const shippoKey = TAX_CENTER.settings?.shippoKey || '';
   if (!shippoKey) throw new Error('No Shippo API key saved.');
 
+  const blocked = pendingShippoBlock(TAX_CENTER.settings?.pendingShippoTx, orderNumber);
+  if (blocked) {
+    throw new Error(describePendingShippoTx(blocked));
+  }
+
+  // Record durable intent BEFORE sending money-spending POST so a timeout or
+  // dropped tab forces a lookup before another purchase can be attempted.
+  if (!TAX_CENTER.settings) TAX_CENTER.settings = {};
+  const intent = {
+    objectId: '',
+    status: 'pending',
+    orderNumber: normalizeShippingOrderNumber(orderNumber),
+    rateId,
+    provider: provider || '',
+    serviceName: serviceName || '',
+    amount: Number(amount) || 0,
+    currency: String(currency || 'CAD').toUpperCase(),
+    isReturn: !!isReturn,
+    at: new Date().toISOString(),
+  };
+  TAX_CENTER.settings.pendingShippoTx = intent;
+  await saveTaxCenter().catch(e => console.warn('Shippo pending intent save failed', e));
+
   const txSignal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
     ? AbortSignal.timeout(30000)
     : undefined;
-  const resp = await fetch('https://api.goshippo.com/transactions/', {
-    method: 'POST',
-    headers: {
-      'Authorization': `ShippoToken ${shippoKey}`,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({ rate: rateId, async: false, ...(labelFileType ? { label_file_type: labelFileType } : {}) }),
-    ...(txSignal ? { signal: txSignal } : {})
-  });
+  let resp;
+  try {
+    resp = await fetch('https://api.goshippo.com/transactions/', {
+      method: 'POST',
+      headers: {
+        'Authorization': `ShippoToken ${shippoKey}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ rate: rateId, async: false, ...(labelFileType ? { label_file_type: labelFileType } : {}) }),
+      ...(txSignal ? { signal: txSignal } : {})
+    });
+  } catch (err) {
+    TAX_CENTER.settings.pendingShippoTx = { ...intent, status: 'unknown', error: String(err?.message || err) };
+    await saveTaxCenter().catch(() => {});
+    throw new Error(`${describePendingShippoTx(TAX_CENTER.settings.pendingShippoTx)} (${err?.message || 'network interrupted'})`);
+  }
 
   if (!resp.ok) {
     const err = await resp.json().catch(() => null);
-    throw new Error(err ? JSON.stringify(err) : `API Error ${resp.status}`);
+    const httpErr = Object.assign(new Error(err ? JSON.stringify(err) : `API Error ${resp.status}`), { status: resp.status });
+    if (isAmbiguousShippoError(httpErr)) {
+      TAX_CENTER.settings.pendingShippoTx = { ...intent, status: 'unknown', error: httpErr.message };
+      await saveTaxCenter().catch(() => {});
+      throw new Error(`${describePendingShippoTx(TAX_CENTER.settings.pendingShippoTx)} (${httpErr.message})`);
+    }
+    delete TAX_CENTER.settings.pendingShippoTx;
+    await saveTaxCenter().catch(() => {});
+    throw httpErr;
   }
 
   let data = await resp.json();
+  if (data.object_id) {
+    TAX_CENTER.settings.pendingShippoTx = { ...intent, objectId: data.object_id, status: data.status || 'pending' };
+    await saveTaxCenter().catch(() => {});
+  }
   if ((data.status === 'QUEUED' || data.status === 'WAITING') && data.object_id) {
     for (let poll = 0; poll < 5; poll++) {
       await new Promise(resolve => setTimeout(resolve, 1500));
@@ -8345,21 +8406,116 @@ async function purchaseShippoRate({ rateId, provider, serviceName, amount, curre
     }
   }
   if (data.status === 'QUEUED' || data.status === 'WAITING') {
-    if (!TAX_CENTER.settings) TAX_CENTER.settings = {};
     TAX_CENTER.settings.pendingShippoTx = {
-      objectId: data.object_id || '',
-      orderNumber: normalizeShippingOrderNumber(orderNumber),
-      rateId,
-      at: new Date().toISOString(),
+      ...intent,
+      objectId: data.object_id || intent.objectId,
+      status: 'pending',
     };
-    saveTaxCenter().catch(() => {});
-    throw new Error(`Shippo is still processing this label (transaction ${data.object_id || 'pending'}). Check Shippo or run a Shippo sync before buying again so you aren't charged twice.`);
+    await saveTaxCenter().catch(() => {});
+    throw new Error(`Shippo is still processing this label (transaction ${data.object_id || 'pending'}). Check the existing shipment before buying again so you aren't charged twice.`);
   }
   if (data.status !== 'SUCCESS') {
+    delete TAX_CENTER.settings.pendingShippoTx;
+    await saveTaxCenter().catch(() => {});
     const msgs = (data.messages || []).map(m => m.text).join('; ') || 'Transaction failed.';
     throw new Error(`Shippo returned status ${data.status}: ${msgs}`);
   }
 
+  const recorded = await recordShippoTransactionResult({
+    data, provider, serviceName, amount, currency, orderNumber, isReturn, shippoKey,
+  });
+  delete TAX_CENTER.settings.pendingShippoTx;
+  await saveTaxCenter().catch(e => console.warn('Shippo pending clear failed', e));
+  return recorded;
+}
+
+async function checkPendingShippoPurchase() {
+  const pending = TAX_CENTER.settings?.pendingShippoTx;
+  if (!pending) {
+    showToast('No unconfirmed Shippo purchase to check.', 'ok');
+    return { status: 'clear' };
+  }
+  const shippoKey = TAX_CENTER.settings?.shippoKey || '';
+  if (!shippoKey) throw new Error('No Shippo API key saved.');
+  const headers = { 'Authorization': `ShippoToken ${shippoKey}` };
+  const signal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+    ? AbortSignal.timeout(15000)
+    : undefined;
+
+  let tx = null;
+  if (pending.objectId) {
+    const resp = await fetch(`https://api.goshippo.com/transactions/${encodeURIComponent(pending.objectId)}`, {
+      headers,
+      ...(signal ? { signal } : {}),
+    });
+    if (!resp.ok) {
+      if (resp.status === 404) tx = null;
+      else throw new Error(`Could not verify Shippo transaction ${pending.objectId} (HTTP ${resp.status}).`);
+    } else {
+      tx = await resp.json();
+    }
+  } else {
+    const query = pending.rateId ? `?rate=${encodeURIComponent(pending.rateId)}&results=25` : '?results=25';
+    const resp = await fetch(`https://api.goshippo.com/transactions/${query}`, {
+      headers,
+      ...(signal ? { signal } : {}),
+    });
+    if (!resp.ok) throw new Error(`Could not look up recent Shippo transactions (HTTP ${resp.status}).`);
+    const body = await resp.json();
+    const list = Array.isArray(body?.results) ? body.results : (Array.isArray(body) ? body : []);
+    tx = findMatchingShippoTransaction(list, pending);
+  }
+
+  if (!tx) {
+    delete TAX_CENTER.settings.pendingShippoTx;
+    await saveTaxCenter().catch(() => {});
+    showToast('Checked Shippo: no matching label was created. You can try buying again.', 'ok', 6000);
+    return { status: 'not_found' };
+  }
+  if (tx.status === 'QUEUED' || tx.status === 'WAITING') {
+    TAX_CENTER.settings.pendingShippoTx = { ...pending, objectId: tx.object_id || pending.objectId, status: 'pending' };
+    await saveTaxCenter().catch(() => {});
+    showToast(`Shippo transaction ${tx.object_id || ''} is still processing. Check again shortly before buying another label.`, 'warn', 7000);
+    return { status: 'pending', transactionId: tx.object_id || '' };
+  }
+  if (tx.status !== 'SUCCESS') {
+    delete TAX_CENTER.settings.pendingShippoTx;
+    await saveTaxCenter().catch(() => {});
+    const msgs = (tx.messages || []).map(m => m.text).join('; ') || tx.status;
+    showToast(`Checked Shippo: previous attempt did not complete (${msgs}). You can try buying again.`, 'warn', 7000);
+    return { status: 'failed', reason: msgs };
+  }
+
+  const recorded = await recordShippoTransactionResult({
+    data: tx,
+    provider: pending.provider || '',
+    serviceName: pending.serviceName || '',
+    amount: pending.amount,
+    currency: pending.currency || 'CAD',
+    orderNumber: pending.orderNumber || '',
+    isReturn: !!pending.isReturn,
+    shippoKey,
+  });
+  delete TAX_CENTER.settings.pendingShippoTx;
+  await saveTaxCenter().catch(e => console.warn('Shippo pending clear failed', e));
+  renderUnifiedPostPurchasePanel({
+    carrier: 'shippo',
+    trackingNumber: recorded.trackingNumber,
+    labelUrl: recorded.labelUrl,
+    shipmentId: recorded.transactionId,
+    amount: pending.amount,
+    currency: pending.currency || 'CAD',
+    orderNumber: pending.orderNumber || '',
+    isTest: isShippoTestKey(shippoKey),
+    provider: pending.provider || '',
+    serviceName: pending.serviceName || '',
+    isReturn: !!pending.isReturn,
+  });
+  showToast(`✓ Found existing Shippo label (${recorded.trackingNumber || recorded.transactionId}). Saved without buying a duplicate.`, 'ok', 7000);
+  return { status: 'resolved', ...recorded };
+}
+
+async function recordShippoTransactionResult({ data, provider, serviceName, amount, currency, orderNumber = '', isReturn = false, shippoKey }) {
   const labelUrl = data.label_url;
   const trackingNumber = data.tracking_number;
   const transactionId = data.object_id;
@@ -9360,6 +9516,20 @@ async function calculateShippoRates() {
       payload.customs_declaration = buildShippoCustomsDeclaration({ sfName, sfCountryCode, stCountryCode, spWeight, spWeightUnit });
     }
 
+    if (typeof confirmDialog === 'function') {
+      const disc = carrierQuoteDisclosure('shippo');
+      const proceed = await confirmDialog(disc.message, {
+        title: disc.title,
+        okLabel: 'Get Shippo rates',
+        cancelLabel: 'Cancel',
+      });
+      if (!proceed) {
+        if (loading) loading.style.display = 'none';
+        if (placeholder) placeholder.style.display = 'flex';
+        return;
+      }
+    }
+
     const resp = await fetch('https://api.goshippo.com/shipments/', {
       method: 'POST',
       headers: {
@@ -9455,7 +9625,14 @@ async function calculateShippoRates() {
       const listNote = labelOptions.isReturn
         ? '<div class="tc-form-hint">Return label prices: the customer sends the parcel back to you.</div>'
         : rateCoverageNoteHtml(cadPrices, customerPaid);
-      list.innerHTML = listNote + ratesForDisplay.map(r => {
+      const activePendingShippo = pendingShippoBlock(
+        TAX_CENTER.settings?.pendingShippoTx,
+        $('ship-prefill-dest')?.dataset.orderNumber || $('sp-order-num')?.value || '',
+      );
+      const pendingBannerHtml = activePendingShippo
+        ? `<div class="cp-buy-blocked" role="alert"><span>${escapeHtml(describePendingShippoTx(activePendingShippo))}</span><button class="btn sm" type="button" data-shippo-check="1">Check existing shipment</button></div>`
+        : '';
+      list.innerHTML = pendingBannerHtml + listNote + ratesForDisplay.map(r => {
         const logoUrl = r.provider_image_75 || '';
         const isCheapest = r.object_id === cheapestId;
         const isFastest = r.object_id === fastestId && !isCheapest;
@@ -9490,11 +9667,32 @@ async function calculateShippoRates() {
                 <div class="rate-price">${parseFloat(r.amount).toFixed(2)} ${escapeHtml(r.currency)}</div>
                 ${rateCoverageTagHtml(parseFloat(r.amount), customerPaid, r.currency)}
               </div>
-              <button class="btn gold sm rate-buy-btn" type="button" onclick="buyShippoLabel(${jsArg(r.object_id)}, ${jsArg(r.provider)}, ${jsArg(r.servicelevel.name)}, ${parseFloat(r.amount)}, ${jsArg(r.currency)})"><span aria-hidden="true">🏷️</span><span>Buy Label</span></button>
+              <button class="btn gold sm rate-buy-btn" type="button" ${activePendingShippo ? 'disabled aria-disabled="true"' : ''} onclick="buyShippoLabel(${jsArg(r.object_id)}, ${jsArg(r.provider)}, ${jsArg(r.servicelevel.name)}, ${parseFloat(r.amount)}, ${jsArg(r.currency)})"><span aria-hidden="true">🏷️</span><span>Buy Label</span></button>
             </div>
           </div>
         `;
       }).join('');
+      list.querySelector('[data-shippo-check]')?.addEventListener('click', async (ev) => {
+        const button = ev.currentTarget;
+        button.disabled = true;
+        try {
+          const outcome = await checkPendingShippoPurchase();
+          if (outcome.status === 'resolved') {
+            const banner = list.querySelector('.cp-buy-blocked');
+            if (banner) banner.textContent = 'Existing label found and saved. Refresh rates if you need a separate parcel.';
+          } else if (outcome.status !== 'pending') {
+            list.querySelector('.cp-buy-blocked')?.remove();
+            list.querySelectorAll('.rate-buy-btn').forEach(b => {
+              b.disabled = false;
+              b.removeAttribute('aria-disabled');
+            });
+          }
+        } catch (e) {
+          showToast(e.message, 'warn', 8000);
+        } finally {
+          button.disabled = false;
+        }
+      });
       list.style.display = 'flex';
       _shippoRatesQuote = { fingerprint: shippoQuotedFor, at: Date.now(), isReturn: labelOptions.isReturn };
     }
@@ -12959,6 +13157,7 @@ export {
   calculateChitChatsRatesHandler,
   buyChitChatsLabelHandler,
   checkChitChatsPurchaseHandler,
+  checkPendingShippoPurchase,
   openChitChatsLabelHandler,
   importChitChatsShippingHandler,
   recoverChitChatsRecords,

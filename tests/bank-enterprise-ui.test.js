@@ -144,14 +144,23 @@ describe('Enterprise Bank Check UI integration', () => {
       lineIn('c1', '2026-11-15', 'STRIPE TRANSFER PAYOUT', 50.0, 'TD Chequing'),
     ], deps);
 
-    expect(host.querySelectorAll('.bank-account-card').length).toBe(3);
+    expect(host.querySelectorAll('.bank-account-card').length).toBe(0);
+    expect(host.querySelectorAll('.bank-acct-chip').length).toBe(3);
 
-    // Edit opening balance for TD Chequing to 1000.00 -> Register Balance = 1000 + 50 = 1050.00
+    // Edit opening balance inside Reconcile -> Account balances panel
+    host.querySelector('[data-bank-pile="reconcile"]').click();
+    expect(host.querySelectorAll('.bank-account-card').length).toBe(3);
     host.querySelector('[data-bank-opening-open="TD Chequing"]').click();
     host.querySelector('[data-bank-opening-balance]').value = '1000';
     host.querySelector('[data-bank-opening-save="TD Chequing"]').click();
     await settle();
     expect(host.textContent).toContain('$1,050.00');
+    host.querySelector('[data-bank-pile="review"]').click();
+
+    // Collapsible Filters panel starts closed, opens cleanly
+    expect(host.querySelector('[data-bank-filter-dir]')).toBeNull();
+    host.querySelector('[data-bank-filters-toggle]').click();
+    expect(host.querySelector('[data-bank-filter-dir]')).toBeTruthy();
 
     // Filter search for Adobe
     const search = host.querySelector('[data-bank-search]');
@@ -193,12 +202,13 @@ describe('Enterprise Bank Check UI integration', () => {
     await settle();
     expect(saved().depositAnswers['d-inv'].value).toBe('consignment');
 
-    // File grant as Other Business Income -> saved to businessIncome
+    // File grant as Other Business Income via overflow ⋯ menu -> saved to businessIncome
+    host.querySelector('[data-bank-menu-toggle="d-grant"]').click();
     const catSel = host.querySelector('[data-bank-dep-cat="d-grant"]');
     catSel.value = 'Grant / Funding';
     catSel.dispatchEvent(new Event('change', { bubbles: true }));
     await settle();
-    host.querySelector('[data-bank-dep-answer="other_income"][data-line="d-grant"]').click();
+    host.querySelector('.bank-more-menu [data-bank-dep-answer="other_income"][data-line="d-grant"]').click();
     await settle();
     expect(businessIncome).toHaveLength(1);
     expect(businessIncome[0]).toMatchObject({ bankLine: 'd-grant', amount: 800, cat: 'Grant / Funding' });
@@ -216,8 +226,9 @@ describe('Enterprise Bank Check UI integration', () => {
       lineIn('c2', '2026-11-16', 'STRIPE PAYOUT', 200.0, 'TD Chequing'),
     ], deps);
 
-    // Open Inspector Drawer -> Multi-Split tab
-    host.querySelector('[data-bank-inspect="c1"]').click();
+    // Open Inspector Drawer via overflow ⋯ menu -> Multi-Split tab
+    host.querySelector('[data-bank-menu-toggle="c1"]').click();
+    host.querySelector('.bank-more-menu [data-bank-inspect="c1"]').click();
     host.querySelector('[data-bank-inspect-tab="split"]').click();
     host.querySelector('[data-bank-ms-cat="0"]').value = 'Office Supplies';
     host.querySelector('[data-bank-ms-cat="0"]').dispatchEvent(new Event('change', { bubbles: true }));
@@ -273,7 +284,8 @@ describe('Enterprise Bank Check UI integration', () => {
     ], deps);
 
     // Manual Find Match to existing Author Payout ($80.00)
-    host.querySelector('[data-bank-inspect="r-pay"]').click();
+    host.querySelector('[data-bank-menu-toggle="r-pay"]').click();
+    host.querySelector('.bank-more-menu [data-bank-inspect="r-pay"]').click();
     host.querySelector('[data-bank-inspect-tab="match"]').click();
     expect(host.textContent).toContain('Autumn royalties');
     host.querySelector('[data-bank-match-pick="payout:hound:pay-1"]').click();
@@ -428,5 +440,141 @@ describe('Enterprise Bank Check persistence, selects, tombstones, and re-split r
     expect(saved().splits.l_split.rows).toHaveLength(2);
     expect(saved().links.l_split).not.toBe('101');
     expect(String(saved().links.l_split)).toContain(',');
+  });
+
+  it('supports Group toggle, Instant Undo, Keyboard shortcuts, Ready preview cap, and slide-over backdrop close', async () => {
+    const { deps, businessExpenses } = enterpriseDeps();
+    const host = await mount([
+      lineOut('c1', '2026-11-05', 'CHIPOTLE 1111', 12.0, 'TD Visa ••1234'),
+      lineOut('c2', '2026-11-20', 'CHIPOTLE 2222', 18.0, 'TD Visa ••1234'),
+      lineOut('a1', '2026-11-12', 'ADOBE CLOUD', 40.0, 'TD Chequing'),
+      lineOut('b1', '2026-11-14', 'BELL CANADA', 60.0, 'TD Visa ••1234'),
+    ], deps);
+
+    // No duplicate bottom Rules or Month check panels on To review
+    expect(host.querySelector('.bank-rules')).toBeNull();
+    expect(host.querySelector('.bank-month')).toBeNull();
+    // Group row date range always shows oldest – newest even when sorted Oldest/Largest
+    expect(host.querySelector('[data-bank-group]').textContent).toContain('Nov 5, 2026 – Nov 20, 2026');
+    const sortSel = host.querySelector('[data-bank-sort]');
+    sortSel.value = 'amount-desc';
+    sortSel.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(host.querySelector('[data-bank-group]').textContent).toContain('Nov 5, 2026 – Nov 20, 2026');
+
+    // Toggle Group shops off -> flat list shows c1 and c2 individually
+    host.querySelector('[data-bank-group-toggle]').click();
+    expect(host.querySelectorAll('[data-bank-group]').length).toBe(0);
+    expect(host.querySelectorAll('.bank-row-review[data-bank-line]').length).toBe(4);
+
+    // Keyboard J selects first row, P classifies as personal, U undoes
+    host.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', bubbles: true }));
+    expect(host.querySelector('.bank-row.is-kb-focus')).toBeTruthy();
+    const firstId = host.querySelector('.bank-row.is-kb-focus').dataset.bankLine;
+    host.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', bubbles: true }));
+    await settle();
+    expect(saved().answers[firstId].as).toBe('personal');
+    expect(host.querySelector('[data-bank-undo-last]')).toBeTruthy();
+
+    host.dispatchEvent(new KeyboardEvent('keydown', { key: 'u', bubbles: true }));
+    await settle();
+    expect(saved().answers[firstId].as).toBe('');
+    expect(host.querySelectorAll('.bank-row-review[data-bank-line]').length).toBe(4);
+
+    // Turn grouping back on, answer group, and undo entire group in one click
+    host.querySelector('[data-bank-group-toggle]').click();
+    host.querySelector('[data-bank-group-answer="business"]').click();
+    await settle();
+    expect(businessExpenses).toHaveLength(2);
+    host.querySelector('[data-bank-undo-last]').click();
+    await settle();
+    expect(businessExpenses).toHaveLength(0);
+
+    // Slide-over drawer opens and closes via backdrop click
+    host.querySelector('[data-bank-menu-toggle="a1"]').click();
+    host.querySelector('.bank-more-menu [data-bank-inspect="a1"]').click();
+    expect(host.querySelector('[data-bank-drawer-backdrop]')).toBeTruthy();
+    host.querySelector('[data-bank-drawer-backdrop]').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(host.querySelector('[data-bank-drawer-backdrop]')).toBeNull();
+
+    // Month check lives inside Reconcile
+    host.querySelector('[data-bank-pile="reconcile"]').click();
+    expect(host.querySelector('.bank-month')).toBeTruthy();
+  });
+
+  it('caps Ready to file preview to 5 rows with a Show all toggle and File all button in header', async () => {
+    const { deps } = enterpriseDeps();
+    const lines = [
+      lineOut('seed', '2026-10-01', 'NETFLIX STUDIO', 15.0, 'TD Visa ••1234'),
+      lineOut('seed2', '2026-10-02', 'NETFLIX STUDIO', 15.0, 'TD Visa ••1234'),
+      lineOut('seed3', '2026-10-03', 'NETFLIX STUDIO', 15.0, 'TD Visa ••1234'),
+      ...Array.from({ length: 7 }, (_, i) => lineOut(`r${i}`, `2026-11-0${i + 1}`, 'NETFLIX STUDIO', 15.0, 'TD Visa ••1234')),
+    ];
+    vi.resetModules();
+    localStorage.clear();
+    localStorage.setItem('lyrical-bank-check-v1:u1', JSON.stringify({
+      lines,
+      links: {},
+      answers: {
+        seed: { as: 'personal', at: 10 },
+        seed2: { as: 'personal', at: 11 },
+        seed3: { as: 'personal', at: 12 },
+      },
+      who: {},
+      rules: [],
+      cursors: {},
+    }));
+    const { mountBankCheck } = await import('../src/features/bank-check.js');
+    const host = document.createElement('div');
+    document.body.replaceChildren(host);
+    await mountBankCheck(host, deps);
+    host.querySelector('[data-bank-period="all"]').click();
+    await settle();
+
+    expect(host.querySelectorAll('.bank-ready-row').length).toBe(5);
+    expect(host.querySelector('.bank-ready-head [data-bank-ready-all]')).toBeTruthy();
+    host.querySelector('[data-bank-ready-toggle]').click();
+    expect(host.querySelectorAll('.bank-ready-row').length).toBe(7);
+  });
+
+  it('splits review into Possible business vs Likely personal, sweeps safely with Undo, hides personal on Register, and sweeps deposits', async () => {
+    const { deps } = enterpriseDeps();
+    const host = await mount([
+      lineOut('p1', '2026-11-10', 'METRO GROCERIES', 45.0, 'TD Visa ••1234'),
+      lineOut('p2', '2026-11-12', 'CORNER BAKERY', 12.0, 'TD Visa ••1234'),
+      lineOut('b1', '2026-11-14', 'CANADA POST SHIPPING', 28.0, 'TD Visa ••1234'),
+      lineOut('amz', '2026-11-15', 'AMAZON.CA MARKETPLACE', 35.0, 'TD Visa ••1234'),
+      lineIn('d1', '2026-11-16', 'E-TRANSFER MOM', 100.0, 'TD Chequing'),
+    ], deps);
+
+    // Section split: Canada Post -> Possible business (1); Metro, Bakery, Amazon -> Likely personal (3)
+    const heads = [...host.querySelectorAll('.bank-section-head h4')].map(el => el.textContent.replace(/\s+/g, ' ').trim());
+    expect(heads[0]).toBe('Possible business 1');
+    expect(heads[1]).toBe('Likely personal & uncategorized 3');
+
+    // Safe sweep marks Metro, Bakery, Amazon as Personal — skips Canada Post!
+    host.querySelector('[data-bank-sweep-personal]').click();
+    await settle();
+    expect(saved().answers.p1.as).toBe('personal');
+    expect(saved().answers.p2.as).toBe('personal');
+    expect(saved().answers.amz.as).toBe('personal');
+    expect(saved().answers.b1?.as || '').toBe('');
+    // No noisy rule offer after sweeping personal
+    expect(host.querySelector('[data-bank-rule]')).toBeNull();
+
+    // Register Hide personal toggle filters out the 3 swept personal charges
+    host.querySelector('[data-bank-pile="register"]').click();
+    expect(host.querySelectorAll('.bank-table tbody tr').length).toBe(5);
+    host.querySelector('[data-bank-filters-toggle]').click();
+    host.querySelector('[data-bank-hide-personal]').click();
+    expect(host.querySelectorAll('.bank-table tbody tr').length).toBe(2);
+
+    // Money in safe sweep marks d1 as non-taxable skip, with Undo
+    host.querySelector('[data-bank-pile="deposits"]').click();
+    host.querySelector('[data-bank-dep-sweep-personal]').click();
+    await settle();
+    expect(saved().depositAnswers.d1.value).toBe('skip');
+    host.querySelector('[data-bank-undo-last]').click();
+    await settle();
+    expect(saved().depositAnswers.d1.value).toBe('');
   });
 });

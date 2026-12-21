@@ -372,9 +372,12 @@ function posBookCardHtml(book) {
   const qty = posCart[book.id] || 0;
   const sourceCode = currencyToCode(book.currency);
   const converted = convertCurrency(book.listPrice || 0, sourceCode, posTransactionCurrency);
-  const convertedLabel = converted === null
-    ? `No FX rate → ${posFormat(book.listPrice || 0, sourceCode)}`
-    : `${posFormat(converted, posTransactionCurrency)} (${sourceCode})`;
+  const listPrice = posFormat(book.listPrice || 0, sourceCode);
+  const priceLabel = converted === null
+    ? `${listPrice} · No FX rate`
+    : sourceCode === posTransactionCurrency
+      ? listPrice
+      : `${listPrice} → ${posFormat(converted, posTransactionCurrency)} ${posTransactionCurrency}`;
   const posOnly = isPosOnlyBook(book.id);
   const badge = posOnly
     ? `<span style="display:inline-block;font-size:var(--text-3xs);font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--gold);background:var(--gold-bg);border:var(--stroke-hair) solid var(--gold-line);border-radius:var(--r);padding:2px 6px;margin-bottom:6px;">POS-only</span>`
@@ -400,7 +403,7 @@ function posBookCardHtml(book) {
         <div>
           ${badge}
           <div class="pos-card-title">${escapeHtml(book.title)}</div>
-          <div class="pos-card-sub">${posFormat(book.listPrice || 0, sourceCode)} &bull; ${convertedLabel}</div>
+          <div class="pos-card-sub">${priceLabel}</div>
           ${stockPill}
           ${soldNote}
         </div>
