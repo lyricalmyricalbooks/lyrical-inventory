@@ -7,7 +7,7 @@
       <EmailAddress>lyricalmyricalbooks@gmail.com</EmailAddress>
     </Sender>
     <MessageNumber>1</MessageNumber>
-    <SentDateTime>20261221T235522Z</SentDateTime>
+    <SentDateTime>20261221T235726Z</SentDateTime>
     <DefaultLanguageOfText>eng</DefaultLanguageOfText>
     <DefaultPriceType>01</DefaultPriceType>
     <DefaultCurrencyCode>CAD</DefaultCurrencyCode>
@@ -645,6 +645,16 @@
         <MeasureType>02</MeasureType>
         <Measurement>8.66</Measurement>
         <MeasureUnitCode>in</MeasureUnitCode>
+      </Measure>
+      <Measure>
+        <MeasureType>08</MeasureType>
+        <Measurement>450</Measurement>
+        <MeasureUnitCode>gr</MeasureUnitCode>
+      </Measure>
+      <Measure>
+        <MeasureType>08</MeasureType>
+        <Measurement>15.9</Measurement>
+        <MeasureUnitCode>oz</MeasureUnitCode>
       </Measure>
       <CountryOfManufacture>IT</CountryOfManufacture>
       <TitleDetail>
