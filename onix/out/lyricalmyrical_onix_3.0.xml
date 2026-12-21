@@ -7,7 +7,7 @@
       <EmailAddress>lyricalmyricalbooks@gmail.com</EmailAddress>
     </Sender>
     <MessageNumber>1</MessageNumber>
-    <SentDateTime>20261221T234601Z</SentDateTime>
+    <SentDateTime>20261221T235514Z</SentDateTime>
     <DefaultLanguageOfText>eng</DefaultLanguageOfText>
     <DefaultPriceType>01</DefaultPriceType>
     <DefaultCurrencyCode>CAD</DefaultCurrencyCode>
@@ -47,6 +47,16 @@
         <MeasureType>02</MeasureType>
         <Measurement>5.83</Measurement>
         <MeasureUnitCode>in</MeasureUnitCode>
+      </Measure>
+      <Measure>
+        <MeasureType>08</MeasureType>
+        <Measurement>280</Measurement>
+        <MeasureUnitCode>gr</MeasureUnitCode>
+      </Measure>
+      <Measure>
+        <MeasureType>08</MeasureType>
+        <Measurement>9.9</Measurement>
+        <MeasureUnitCode>oz</MeasureUnitCode>
       </Measure>
       <CountryOfManufacture>IT</CountryOfManufacture>
       <TitleDetail>
@@ -234,6 +244,16 @@
         <Measurement>5.51</Measurement>
         <MeasureUnitCode>in</MeasureUnitCode>
       </Measure>
+      <Measure>
+        <MeasureType>08</MeasureType>
+        <Measurement>218</Measurement>
+        <MeasureUnitCode>gr</MeasureUnitCode>
+      </Measure>
+      <Measure>
+        <MeasureType>08</MeasureType>
+        <Measurement>7.7</Measurement>
+        <MeasureUnitCode>oz</MeasureUnitCode>
+      </Measure>
       <CountryOfManufacture>CA</CountryOfManufacture>
       <TitleDetail>
         <TitleType>01</TitleType>
@@ -416,6 +436,16 @@
         <MeasureType>02</MeasureType>
         <Measurement>8.27</Measurement>
         <MeasureUnitCode>in</MeasureUnitCode>
+      </Measure>
+      <Measure>
+        <MeasureType>08</MeasureType>
+        <Measurement>300</Measurement>
+        <MeasureUnitCode>gr</MeasureUnitCode>
+      </Measure>
+      <Measure>
+        <MeasureType>08</MeasureType>
+        <Measurement>10.6</Measurement>
+        <MeasureUnitCode>oz</MeasureUnitCode>
       </Measure>
       <CountryOfManufacture>IT</CountryOfManufacture>
       <TitleDetail>
@@ -815,6 +845,16 @@
         <Measurement>5.79</Measurement>
         <MeasureUnitCode>in</MeasureUnitCode>
       </Measure>
+      <Measure>
+        <MeasureType>08</MeasureType>
+        <Measurement>220</Measurement>
+        <MeasureUnitCode>gr</MeasureUnitCode>
+      </Measure>
+      <Measure>
+        <MeasureType>08</MeasureType>
+        <Measurement>7.8</Measurement>
+        <MeasureUnitCode>oz</MeasureUnitCode>
+      </Measure>
       <CountryOfManufacture>IT</CountryOfManufacture>
       <TitleDetail>
         <TitleType>01</TitleType>
@@ -1001,6 +1041,16 @@
         <MeasureType>02</MeasureType>
         <Measurement>7.01</Measurement>
         <MeasureUnitCode>in</MeasureUnitCode>
+      </Measure>
+      <Measure>
+        <MeasureType>08</MeasureType>
+        <Measurement>460</Measurement>
+        <MeasureUnitCode>gr</MeasureUnitCode>
+      </Measure>
+      <Measure>
+        <MeasureType>08</MeasureType>
+        <Measurement>16.2</Measurement>
+        <MeasureUnitCode>oz</MeasureUnitCode>
       </Measure>
       <CountryOfManufacture>CA</CountryOfManufacture>
       <TitleDetail>
@@ -1190,6 +1240,16 @@
         <Measurement>11.02</Measurement>
         <MeasureUnitCode>in</MeasureUnitCode>
       </Measure>
+      <Measure>
+        <MeasureType>08</MeasureType>
+        <Measurement>400</Measurement>
+        <MeasureUnitCode>gr</MeasureUnitCode>
+      </Measure>
+      <Measure>
+        <MeasureType>08</MeasureType>
+        <Measurement>14.1</Measurement>
+        <MeasureUnitCode>oz</MeasureUnitCode>
+      </Measure>
       <CountryOfManufacture>IT</CountryOfManufacture>
       <TitleDetail>
         <TitleType>01</TitleType>
@@ -1376,6 +1436,16 @@
         <MeasureType>02</MeasureType>
         <Measurement>7.48</Measurement>
         <MeasureUnitCode>in</MeasureUnitCode>
+      </Measure>
+      <Measure>
+        <MeasureType>08</MeasureType>
+        <Measurement>308</Measurement>
+        <MeasureUnitCode>gr</MeasureUnitCode>
+      </Measure>
+      <Measure>
+        <MeasureType>08</MeasureType>
+        <Measurement>10.9</Measurement>
+        <MeasureUnitCode>oz</MeasureUnitCode>
       </Measure>
       <CountryOfManufacture>IT</CountryOfManufacture>
       <TitleDetail>
