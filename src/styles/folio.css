@@ -362,7 +362,7 @@ svg.ic { stroke-width:1.75; }
 .pub-shell .snav.active .snav-ic { opacity:1; }
 .ttb-ico, .tso-ico { display:inline-flex !important; align-items:center; justify-content:center; }
 .theme-toggle-btn:hover .ttb-ico { transform:none; }
-.lead-emoji.lead-ic { display:inline-flex !important; align-items:center; margin-right:6px; vertical-align:-3px; }
+.lead-emoji.lead-ic { display:inline-flex !important; align-items:center; gap:4px; margin-right:6px; vertical-align:-3px; }
 .lead-emoji.lead-ic .ic { width:16px; height:16px; }
 .fo-icon-box { font-size:0 !important; line-height:0; color:var(--text3); }
 .fo-icon-box .ic { width:22px; height:22px; }

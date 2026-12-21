@@ -10,7 +10,8 @@ test('known emoji map to sprite icons, with or without the variation selector', 
   expect(folioIconFor('🖨️')).toBe('printer');
   expect(folioIconFor('🖨 ')).toBe('printer');
   expect(folioIconFor('✉️')).toBe('mail');
-  expect(folioIconFor('♊')).toBeNull();
+  expect(folioIconFor('♊')).toBe('sparkles');
+  expect(folioIconFor('🦎')).toBeNull();
 });
 
 test('a lead emoji becomes a line icon and the words stay', () => {
@@ -30,10 +31,10 @@ test('a leading emoji typed straight into a button is wrapped and swapped', () =
 });
 
 test('status marks, unknown emoji and plain text are left alone', () => {
-  document.body.innerHTML = '<button id="a">✕ Cancel</button><button id="c"><span class="lead-emoji">♊ </span>Gemini</button><p id="p">📚 My poems</p>';
+  document.body.innerHTML = '<button id="a">✕ Cancel</button><button id="c"><span class="lead-emoji">🦎 </span>Gecko</button><p id="p">📚 My poems</p>';
   iconizeIn(document.body);
   expect(document.getElementById('a').textContent).toBe('✕ Cancel');
-  expect(document.getElementById('c').textContent).toBe('♊ Gemini');
+  expect(document.getElementById('c').textContent).toBe('🦎 Gecko');
   expect(document.getElementById('p').textContent).toBe('📚 My poems');
 });
 
@@ -61,4 +62,12 @@ test('newly mapped decorative emoji reuse existing sprite symbols', () => {
   expect(folioIconFor('🗺')).toBe('globe');
   expect(folioIconFor('📍')).toBe('pin');
   expect(folioIconFor('🔌')).toBe('zap');
+  expect(folioIconFor('♊')).toBe('sparkles');
+  expect(folioIconFor('⏳')).toBe('clock');
+  expect(folioIconFor('⌛')).toBe('clock');
+  expect(folioIconFor('🕘')).toBe('clock');
+  expect(folioIconFor('⚠️')).toBe('alert');
+  expect(folioIconFor('✅')).toBe('check');
+  expect(folioIconFor('✓')).toBe('check');
+  expect(folioIconFor('🧪')).toBe('flask');
 });

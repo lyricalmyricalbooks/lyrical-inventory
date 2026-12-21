@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
 import { LIB_PATHS } from './helpers/extract-decl.js';
+import { FOLIO_EMOJI_ICONS, folioIconFor } from '../src/lib/folio-icons.js';
 
 // Resolved via __dirname rather than `new URL(..., import.meta.url)` — jsdom's
 // global URL is not a node file URL and node:fs rejects it. Matches the rest
@@ -106,4 +107,35 @@ test('the guard would have caught the bugs that prompted it', () => {
   for (const dead of ['--emerald-text', '--surface-hover', '--shipping-pnl-r', '--r4', '--leading-relaxed']) {
     expect(defined.has(dead), `${dead} should not exist`).toBe(false);
   }
+});
+
+test('every mapped Folio sprite symbol exists in index.html', () => {
+  const html = read('index.html');
+  const symbols = new Set([...html.matchAll(/id="ic-([^"]+)"/g)].map(m => m[1]));
+  const missing = [...new Set(Object.values(FOLIO_EMOJI_ICONS))].filter(name => !symbols.has(name));
+  expect(missing).toEqual([]);
+});
+
+test('every static lead-emoji and icon box in index.html and src/ maps to a sprite icon', () => {
+  const decodeJsEscapes = s => s.replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+  const walk = dir => readdirSync(dir, { withFileTypes: true }).flatMap(d => {
+    const p = path.join(dir, d.name);
+    return d.isDirectory() ? walk(p) : /\.(js|html)$/.test(d.name) ? [p] : [];
+  });
+  const files = ['index.html', ...walk(path.join(root, 'src')).map(f => path.relative(root, f).split(path.sep).join('/'))];
+  const re = /class=["'](?:[^"']*\s)?(lead-emoji|e-icon|dz-icon|tab-icon)(?:\s[^"']*)?["'][^>]*>([^<]+)</g;
+  const unmapped = [];
+  for (const f of files) {
+    const txt = read(f);
+    let m;
+    while ((m = re.exec(txt))) {
+      const raw = decodeJsEscapes(m[2]).trim();
+      if (!raw || raw.includes('${')) continue;
+      if (!folioIconFor(raw)) {
+        const line = txt.slice(0, m.index).split('\n').length;
+        unmapped.push(`${f}:${line} [${m[1]}] ${raw}`);
+      }
+    }
+  }
+  expect(unmapped).toEqual([]);
 });
