@@ -831,13 +831,23 @@ export async function mount(app) {
         monthEndPanelHtml = '';
         navigate(id);
         return;
-      case 'month-end': {
+      case 'month-end':
+      case 'month-end-reload': {
         if (!ready()) throw Error('Waiting for current records.');
+        const requestedMonth = a === 'month-end-reload' ? String(el('ag-me-month')?.value || '').trim() : '';
+        if (a === 'month-end-reload' && requestedMonth && !/^\d{4}-\d{2}$/.test(requestedMonth)) {
+          throw Error('Choose a valid month (YYYY-MM).');
+        }
         const { loadAndRenderMonthEndPanel } = await import('./views/month-end-panel.js');
         if (!authorized() || !ready()) return;
         const currentUid = window._fbAuth?.currentUser?.uid || '';
+        const ctx = app.context();
         const html = await loadAndRenderMonthEndPanel({
-          context: app.context(),
+          context: {
+            ...ctx,
+            ...(typeof app.monthEndFeeds === 'function' ? { monthEndFeeds: () => app.monthEndFeeds() } : {}),
+          },
+          month: requestedMonth,
           session: {
             signedIn: Boolean(currentUid),
             uid: currentUid,
@@ -849,7 +859,8 @@ export async function mount(app) {
         });
         if (!authorized() || !ready()) return;
         monthEndPanelHtml = html;
-        navigate('approvals');
+        if (a === 'month-end-reload') draw({ preserveDrafts: false });
+        else navigate('approvals');
         return;
       }
       case 'close-month-end':

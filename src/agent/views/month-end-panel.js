@@ -1,5 +1,6 @@
 import { escapeHtml } from '../../lib/html.js';
 import { emptyStateHtml, statusBadge } from '../ui-primitives.js';
+import { buildLiveMonthEndFeeds } from '../month-end-live-feeds.js';
 
 const SECTION_LABELS = {
   sales: 'Sales',
@@ -80,7 +81,43 @@ function renderMissingEvidenceList(items, safeEsc) {
   return `<ul>${list.map((text) => `<li>${statusBadge('unknown', 'Missing evidence')} ${safeEsc(text)}</li>`).join('')}</ul>`;
 }
 
-export function renderMonthEndPanel(review, { esc = escapeHtml, btn } = {}) {
+export function defaultReviewMonth(todayIso = '') {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(todayIso || '').trim());
+  if (!m) return '';
+  let year = Number(m[1]);
+  let month = Number(m[2]);
+  const day = Number(m[3]);
+  if (day >= 1 && day <= 7) {
+    month -= 1;
+    if (month < 1) {
+      month = 12;
+      year -= 1;
+    }
+  }
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}`;
+}
+
+function renderFeedCoverageHtml(feedCoverage, safeEsc) {
+  const list = Array.isArray(feedCoverage) ? feedCoverage : [];
+  if (!list.length) return '';
+  const chips = list
+    .map((item) => {
+      if (!item || !item.feed) return '';
+      const tone = item.status === 'live' ? 'verified' : item.status === 'cached' ? 'open' : 'pending';
+      const detail = [item.status, item.asOf, item.note].filter(Boolean).join(' · ');
+      return statusBadge(tone, `${item.feed}: ${detail}`);
+    })
+    .filter(Boolean)
+    .join('');
+  return chips
+    ? `<details class="ag-ledger" data-fold="me-feed-coverage" open><summary>Feed coverage</summary><div class="ag-line">${chips}</div></details>`
+    : '';
+}
+
+export function renderMonthEndPanel(
+  review,
+  { esc = escapeHtml, btn, feedCoverage = [], authorSubmissionsPending = 0, selectedMonth = '' } = {},
+) {
   if (!review || typeof review !== 'object') {
     return emptyStateHtml(
       'Month-end review unavailable',
@@ -214,10 +251,20 @@ export function renderMonthEndPanel(review, { esc = escapeHtml, btn } = {}) {
 
   const title = review.month ? `Month-end review · ${review.month}` : 'Month-end review';
   const totalSources = Array.isArray(review.sources) ? review.sources.length : 0;
+  const monthValue = selectedMonth || review.month || '';
+  const monthPickerHtml = `<div class="ag-line"><label>Review month<input type="month" id="ag-me-month" name="reviewMonth" value="${safeEsc(monthValue)}"></label>${safeBtn('month-end-reload', 'Reload month')}</div>`;
+  const coverageHtml = renderFeedCoverageHtml(feedCoverage, safeEsc);
+  const authorPendingHtml =
+    Number(authorSubmissionsPending) > 0
+      ? `<div class="ag-stat"><span>Author submissions pending</span><strong>${safeEsc(authorSubmissionsPending)}</strong></div>`
+      : '';
 
   return `<section class="ag-card" aria-label="${safeEsc(title)}" data-ag-panel="month-end">
     <div class="ag-line"><h3>${safeEsc(title)}</h3>${headlineBadge}${safeBtn('close-month-end', 'Dismiss')}</div>
+    ${monthPickerHtml}
     ${review.conclusion ? `<p>${safeEsc(review.conclusion)}</p>` : ''}
+    ${authorPendingHtml}
+    ${coverageHtml}
     ${fxNoticeHtml}
     ${conflictsHtml}
     ${unresolvedGapsHtml}
@@ -238,7 +285,17 @@ export async function loadAndRenderMonthEndPanel({
 } = {}) {
   const ctx = context || {};
   const input = ctx.input || {};
-  const reviewMonth = month || (typeof ctx.today === 'string' ? ctx.today.slice(0, 7) : '');
+  const rawFeeds = typeof ctx.monthEndFeeds === 'function' ? ctx.monthEndFeeds() : ctx.monthEndFeeds || null;
+  const feeds =
+    rawFeeds && typeof rawFeeds === 'object'
+      ? Array.isArray(rawFeeds.feedCoverage)
+        ? rawFeeds
+        : buildLiveMonthEndFeeds(rawFeeds)
+      : null;
+  const reviewMonth =
+    /^\d{4}-\d{2}$/.test(String(month || '').trim())
+      ? String(month).trim()
+      : defaultReviewMonth(typeof ctx.today === 'string' ? ctx.today : '');
   const openCall = Array.isArray(input.openCall)
     ? input.openCall.map((c) => ({
         id: c?.bookId || c?.id || '',
@@ -247,6 +304,8 @@ export async function loadAndRenderMonthEndPanel({
       }))
     : null;
   const syncInput = input.sync;
+  const conflictCount =
+    Number(syncInput?.conflictCount ?? input.automation?.syncConflicts ?? feeds?.syncConflictCount) || 0;
   const sync = syncInput
     ? {
         online: Boolean(syncInput.online),
@@ -258,7 +317,7 @@ export async function loadAndRenderMonthEndPanel({
               ? 1
               : 0
             : Number(syncInput.failed ?? syncInput.failedCount) || 0,
-        conflictCount: Number(syncInput.conflictCount) || 0,
+        conflictCount,
         lastSuccessAt: syncInput.lastSuccessAt || null,
       }
     : null;
@@ -268,16 +327,16 @@ export async function loadAndRenderMonthEndPanel({
     books: ctx.books || {},
     states: ctx.states || {},
     taxCenter: input.taxCenter || {},
-    stripe: null,
-    website: null,
-    bigCartel: null,
-    subscriptions: null,
-    customers: null,
+    stripe: feeds?.stripe ?? null,
+    website: feeds?.website ?? null,
+    bigCartel: feeds?.bigCartel ?? null,
+    subscriptions: feeds?.subscriptions ?? null,
+    customers: feeds?.customers ?? null,
     submissions: null,
     openCall,
     sync,
-    backups: null,
-    fxRates: [],
+    backups: feeds?.backups ?? null,
+    fxRates: Array.isArray(feeds?.fxRates) ? feeds.fxRates : [],
     baseCurrency: ctx.baseCurrency || 'CAD',
     ...(session !== undefined ? { session } : {}),
     ...(expectedPublisherUid ? { expectedPublisherUid } : {}),
@@ -288,5 +347,10 @@ export async function loadAndRenderMonthEndPanel({
       ? runReviewFn
       : (await import('../month-end-review.js')).runMonthEndReview;
   const review = await runner(args);
-  return renderMonthEndPanel(review, { esc });
+  return renderMonthEndPanel(review, {
+    esc,
+    feedCoverage: feeds?.feedCoverage || [],
+    authorSubmissionsPending: Number(feeds?.authorSubmissionsPending) || 0,
+    selectedMonth: reviewMonth,
+  });
 }

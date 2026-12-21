@@ -462,7 +462,7 @@ describe('renderMonthEndPanel & loadAndRenderMonthEndPanel', () => {
     });
     expect(spy).toHaveBeenCalledTimes(1);
     const passed = spy.mock.calls[0][0];
-    expect(passed.month).toBe('2026-12');
+    expect(passed.month).toBe('2026-11');
     expect(passed.fxRates).toEqual([]);
     expect(passed.stripe).toBeNull();
     expect(passed.website).toBeNull();
@@ -471,7 +471,7 @@ describe('renderMonthEndPanel & loadAndRenderMonthEndPanel', () => {
     expect(passed.customers).toBeNull();
     expect(passed.submissions).toBeNull();
     expect(passed.backups).toBeNull();
-    expect(mockedHtml).toContain('Reviewed 2026-12');
+    expect(mockedHtml).toContain('Reviewed 2026-11');
 
     // Default lazy import path runs real runMonthEndReview cleanly
     const realHtml = await loadAndRenderMonthEndPanel({
@@ -483,7 +483,7 @@ describe('renderMonthEndPanel & loadAndRenderMonthEndPanel', () => {
       },
     });
     expect(realHtml).toContain('Month-end review');
-    expect(realHtml).toContain('2026-12');
+    expect(realHtml).toContain('2026-11');
   });
 });
 

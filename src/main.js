@@ -6291,6 +6291,18 @@ export function switchTab(name) {
           allowed: () => isPublisherSession() && !isAuthor() && !window.isAuthor?.(),
           ready: () => !catalogLoadFailed && !startupPreviewActive() && !TAX_CENTER?._preview,
           context: () => ({books:BOOKS, states, today:today(), input:attentionInput(), activeBook}),
+          monthEndFeeds: () => {
+            const safeRead = (fn, fallback) => { try { return fn(); } catch { return fallback; } };
+            const storage = safeRead(() => getLocalStorage(), null);
+            return {
+              systemBackups: Array.isArray(systemBackups) ? systemBackups : [],
+              fxHistory: safeRead(() => loadFxHistory(storage), {}),
+              bigCartelOrdersCache: safeRead(() => storage?.getItem?.('lm-bigcartel-orders-cache') || null, null),
+              stripeFeesReport: safeRead(() => storage?.getItem?.('lm-stripe-fees-report') || null, null),
+              authorSubmissions: window.authorSubmissions || null,
+              syncConflictCount: safeRead(() => listConflicts(syncConflictStorage()).length, 0),
+            };
+          },
           intel: () => intelScreen.get(), switchTab, switchBook, openTodoItem, openFairKitModal: reviewFairPacking,
           sheets: () => sheetsUrl,
           hasSheets: () => hasBackend('sheets', sheetsUrl),
