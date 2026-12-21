@@ -252,7 +252,7 @@ export function renderMonthEndPanel(
   const title = review.month ? `Month-end review · ${review.month}` : 'Month-end review';
   const totalSources = Array.isArray(review.sources) ? review.sources.length : 0;
   const monthValue = selectedMonth || review.month || '';
-  const monthPickerHtml = `<div class="ag-line"><label>Review month<input type="month" id="ag-me-month" name="reviewMonth" value="${safeEsc(monthValue)}"></label>${safeBtn('month-end-reload', 'Reload month')}</div>`;
+  const monthPickerHtml = `<div class="ag-month-row"><label>Review month<input type="month" id="ag-me-month" name="reviewMonth" value="${safeEsc(monthValue)}"></label>${safeBtn('month-end-reload', 'Reload month')}</div>`;
   const coverageHtml = renderFeedCoverageHtml(feedCoverage, safeEsc);
   const authorPendingHtml =
     Number(authorSubmissionsPending) > 0
