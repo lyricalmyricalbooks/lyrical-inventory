@@ -7,7 +7,7 @@ For independent bookstores (including Canadian **BookManager** stores) ordering 
 - **Website:** https://lyricalmyricalbooks.com
 - **Location:** Toronto, CA
 - **Returns Policy:** Non-returnable
-- **Standard Trade Discount:** TODO — set in publisher.json
+- **Standard Trade Discount:** 40%
 - **SAN / GLN:** Not assigned yet / Not assigned yet
 
 ## Catalog

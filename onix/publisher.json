@@ -12,7 +12,7 @@
   "default_price_type": "01",
   "default_returns_code_type": "02",
   "default_returns_code": "N",
-  "default_wholesale_discount_pct": "",
+  "default_wholesale_discount_pct": "40",
   "san": "",
   "gln": "",
   "default_sales_rights_regions": "WORLD",
