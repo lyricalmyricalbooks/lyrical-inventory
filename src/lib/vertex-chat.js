@@ -117,6 +117,13 @@ export async function runVertexRead({
   };
 }
 
+const isReview = (c) => c?.role === 'user' && String(c.parts?.[0]?.text || '').startsWith('(From the app, not the owner.)');
+function withoutReview(contents, reviewed) {
+  if (!reviewed) return contents;
+  const at = contents.findIndex(isReview);
+  return at < 1 ? contents : [...contents.slice(0, at - 1), ...contents.slice(at + 1)];
+}
+
 export async function runVertexTurn({
   history = [],
   userText,
@@ -130,6 +137,7 @@ export async function runVertexTurn({
   executeTool = runIntelTool,
   onToolStep,
   beforeRound,
+  review,
   callCloudFn = callCloud,
 } = {}) {
   const contents = [...history, { role: 'user', parts: [{ text: String(userText || '') }] }];
@@ -137,6 +145,9 @@ export async function runVertexTurn({
   const proposals = [];
   let resolvedModel = model || VERTEX_DEFAULT_MODEL;
   let truncated = false;
+  let costMicros = 0;
+  let meter = null;
+  let reviewed = false;
 
   for (let round = 0; round < maxRounds; round++) {
     await beforeRound?.();
@@ -147,7 +158,8 @@ export async function runVertexTurn({
       systemInstruction,
       ...(model ? { model } : {}),
       ...(location ? { location } : {}),
-      maxOutputTokens: 2048,
+      maxOutputTokens: 8192,
+      think: true,
     });
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
     if (!res?.ok) {
@@ -157,6 +169,8 @@ export async function runVertexTurn({
       );
     }
     resolvedModel = res.model || resolvedModel;
+    costMicros += Number(res.costMicros) || 0;
+    meter = res.meter || meter;
     truncated = Boolean(res.truncated);
     const parts = Array.isArray(res.parts) ? res.parts : [];
     const calls = parts.filter((p) => p && p.functionCall && p.functionCall.name)
@@ -164,9 +178,20 @@ export async function runVertexTurn({
 
     if (!calls.length) {
       const text = String(res.text || parts.filter((p) => p && p.text && !p.thought).map((p) => p.text).join('')).trim();
+      // One second look before the owner sees an answer that can't be right as it stands.
+      const note = !reviewed && round < maxRounds - 1 ? review?.(text) : '';
+      if (note) {
+        reviewed = true;
+        contents.push(
+          { role: 'model', parts: [{ text: text || '…' }] },
+          { role: 'user', parts: [{ text: `(From the app, not the owner.) ${note} Don't mention this note.` }] },
+        );
+        continue;
+      }
       return {
         text,
-        history: [...contents, { role: 'model', parts: parts.length ? parts : [{ text }] }],
+        // A finished question is carried on without the draft the second look replaced.
+        history: [...withoutReview(contents, reviewed), { role: 'model', parts: parts.length ? parts : [{ text }] }],
         toolCalls,
         proposals,
         model: resolvedModel,
@@ -174,6 +199,8 @@ export async function runVertexTurn({
         rounds: round,
         hitRoundCap: false,
         truncated,
+        costMicros,
+        meter,
       };
     }
 
@@ -201,5 +228,7 @@ export async function runVertexTurn({
     rounds: maxRounds,
     hitRoundCap: true,
     truncated: false,
+    costMicros,
+    meter,
   };
 }

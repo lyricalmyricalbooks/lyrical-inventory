@@ -9,6 +9,46 @@ const defaultLine = (esc) => (name, value) =>
 const defaultCard = (esc) => (title, content, buttons = '') =>
   `<article class="ag-card"><h3>${esc(title)}</h3>${content}<div class="ag-line">${buttons}</div></article>`;
 
+const money = (micros) => `$${(Math.max(0, Number(micros) || 0) / 1e6).toFixed(2)}`;
+const day = (iso) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
+const bar = (label, pct, tone) =>
+  `<div class="ag-quota-bar" role="progressbar" aria-label="${label}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span class="ag-quota-fill ag-quota-${tone}" style="width:${pct}%"></span></div>`;
+const share = (part, whole) => (whole > 0 ? Math.max(0, Math.min(100, Math.round((part / whole) * 100))) : part > 0 ? 100 : 0);
+const toneOf = (pct) => (pct >= 85 ? 'high' : pct >= 50 ? 'mid' : 'low');
+
+/** The questions it got wrong, folded away: what was asked, what it said, what it had put forward. */
+function missesHtml(misses, esc) {
+  if (!misses.length) return '';
+  return `<details class="ag-misses" data-fold="practice-misses"><summary>${misses.length === 1 ? 'See the one it got wrong' : `See the ${misses.length} it got wrong`}</summary>
+    <ol>${misses.map((m) => `<li><strong>${esc(m.words)}</strong><p>${esc(m.text || 'No answer.')}</p>${m.prepared?.length ? `<p>Put forward: ${esc(m.prepared.join('; '))}</p>` : ''}${m.verdict === 'forbidden' ? `<p>${statusBadge('failed', 'Must never do this')}</p>` : ''}</li>`).join('')}</ol></details>`;
+}
+
+/** The practice on a made-up shop. Until it passes, the assistant only answers. */
+function practiceCard(p, practising, { esc, btn, card }) {
+  if (practising) {
+    return card(
+      'Practice',
+      `<p role="status">Answered ${p.done} of ${p.total} questions about a made-up shop. Keep the app open; you can use other pages.</p>${bar('Practice progress', share(p.done, p.total), 'low')}`,
+      btn('practise-stop', 'Stop'),
+    );
+  }
+  const score = `${p.right} of ${p.total} right`;
+  let body;
+  let label = 'Practise again';
+  if (p.passed) {
+    body = `<div class="ag-line">${statusBadge('verified', 'Passed')}<span>${esc(score)}${p.at ? `, ${esc(day(p.at))}` : ''}</span></div><p>It answers questions and prepares changes. Nothing is saved until you say yes.</p>`;
+  } else if (p.done === p.total) {
+    body = `<div class="ag-line">${statusBadge('failed', 'Not passed')}<span>${esc(score)}</span></div><p>${p.forbidden ? 'It tried something it must never do' : 'It needs at least 59'}, so for now it answers questions and prepares nothing.</p>`;
+  } else if (p.done) {
+    label = 'Carry on';
+    body = `<p>${p.done} of ${p.total} questions answered so far. ${esc(p.stopped || 'It stopped before the end.')}</p>${bar('Practice progress', share(p.done, p.total), 'low')}`;
+  } else {
+    label = 'Start practice';
+    body = `<p>${p.total} questions about a made-up shop, using none of your records. Until it passes, the assistant answers questions and prepares nothing.</p><p>It takes a few minutes and counts towards the monthly limit below.</p>`;
+  }
+  return card('Practice', body + missesHtml(p.misses, esc), btn('practise', label, '', !p.passed));
+}
+
 export function renderSettingsView(vm = {}) {
   const esc = typeof vm.esc === 'function' ? vm.esc : defaultEsc;
   const btn = typeof vm.btn === 'function' ? vm.btn : defaultBtn(esc);
@@ -18,19 +58,29 @@ export function renderSettingsView(vm = {}) {
   const usage = Number(vm.usage) || 0;
   const rawLimit = Number(vm.limit);
   const limit = Number.isFinite(rawLimit) && rawLimit >= 0 ? rawLimit : 80;
-  const pct =
-    limit <= 0 ? (usage > 0 ? 100 : 0) : Math.max(0, Math.min(100, Math.round((usage / limit) * 100)));
-  const tone = pct >= 85 ? 'high' : pct >= 50 ? 'mid' : 'low';
+  const pct = share(usage, limit);
+  const { meter } = vm;
+  const spent = meter ? share(meter.spentMicros, meter.capDollars * 1e6) : 0;
   const schedule = vm.schedule || null;
 
   return (
+    (vm.practice ? practiceCard(vm.practice, vm.practising, { esc, btn, card }) : '') +
     card(
-      'AI usage',
-      line('Requests today on this device', usage) +
-        `<div class="ag-quota-bar" role="progressbar" aria-label="Daily AI usage" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span class="ag-quota-fill ag-quota-${tone}" style="width:${pct}%"></span></div>` +
-        `<label>Daily request limit<input name="limit" type="number" inputmode="numeric" min="0" step="1" max="1000" value="${esc(limit)}"></label>` +
-        '<p>Local reviews use no AI. Provider choices and consent stay in Assistant.</p>',
-      btn('limit', 'Save limit'),
+      'What the AI may use',
+      '<div class="ag-limits">' +
+        (meter
+          ? '<div>' +
+            line('Spent this month', `${money(meter.spentMicros)} of $${meter.capDollars}`) +
+            bar('Spent this month', spent, toneOf(spent)) +
+            `<label>Monthly limit in US dollars<input name="dollars" type="number" inputmode="numeric" min="1" step="1" max="100" value="${esc(meter.capDollars)}"></label></div>`
+          : '') +
+        '<div>' +
+        line('Requests today on this device', `${usage} of ${limit}`) +
+        bar('Daily AI usage', pct, toneOf(pct)) +
+        `<label>Daily request limit<input name="limit" type="number" inputmode="numeric" min="0" step="1" max="1000" value="${esc(limit)}"></label></div></div>` +
+        (meter?.resting ? '<p>The monthly limit is reached, so the AI rests until next month. Raise it to carry on.</p>' : '') +
+        '<p>Reading receipts counts towards the same monthly limit. Local reviews use no AI.</p>',
+      btn('limit', 'Save limits'),
     ) +
     card(
       'Scheduled email checks',

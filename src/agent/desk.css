@@ -853,3 +853,26 @@
     gap: var(--space-1);
   }
 }
+
+/* ── Settings: the two AI limits, and what the practice got wrong ───────── */
+.ag-limits {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: var(--space-4);
+}
+.ag-misses summary {
+  padding-block: var(--space-3);
+  cursor: pointer;
+  font-weight: 600;
+}
+.ag-misses ol {
+  margin: 0;
+  padding-inline-start: var(--space-4);
+}
+.ag-misses li + li {
+  margin-top: var(--space-3);
+}
+.ag-misses p {
+  margin: var(--space-1) 0 0;
+  overflow-wrap: anywhere;
+}

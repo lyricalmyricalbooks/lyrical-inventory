@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { PRACTICE_TOTAL, practiceKey } from '../src/agent/practice-result.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { forecast, inspect, due, executeTool } from '../src/agent/planner.js';
 import { runIntelTool } from '../src/lib/publisher-intel-tools.js';
@@ -632,6 +633,21 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
     await turn.callCloudFn('money', 'vertexchat', {});
     await expect(turn.callCloudFn('money', 'vertexchat', {})).rejects.toThrow('Daily AI limit');
     delete window._fbCallCloud;
+  });
+
+  it('prepares changes only for the AI model that passed the practice', async () => {
+    const verdicts = Object.fromEntries(Array.from({ length: PRACTICE_TOTAL }, (_, i) => [i, 'right']));
+    await mountDesk({ records: [{ id: 'practice', kind: 'practice', key: practiceKey('a/one'), verdicts }] });
+    const step = { area: 'fair', bookId: '', reason: 'Pack for the fair', draft: '' };
+    const passed = window.shopAgent.turn([], () => {}, 'a/one');
+    expect(await passed.executeTool('prepareWork', { steps: [step] }, {})).toMatchObject({ staged: 1 });
+    expect(await passed.executeTool('prepareWork', { steps: [step] }, {})).toMatchObject({ staged: 0, skipped: 1 });
+    for (const model of ['b/two', undefined]) {
+      const other = window.shopAgent.turn([], () => {}, model);
+      expect(other.mayPrepare).toBe(false);
+      expect(await other.executeTool('prepareWork', { steps: [step] }, {})).toEqual({ error: 'Unknown tool' });
+    }
+    expect([...mockJournalStore.values()].filter((r) => r.kind === 'work')).toHaveLength(1);
   });
 
   it('asks before cancelling a goal or discarding an unsynced copy', async () => {

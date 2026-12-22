@@ -1647,7 +1647,8 @@ window._fbMassMigrate = async (BOOKS) => {
 // CLOUD FUNCTIONS v2 & OUTBOX HELPERS
 // ─────────────────────────────────────────────
 window._fbCallCloud = async (fnName, data = {}) => {
-  const callable = httpsCallable(fns, fnName);
+  // The AI thinks before it answers, so `money` waits as long as the server allows (120 s).
+  const callable = httpsCallable(fns, fnName, fnName === 'money' ? { timeout: 125000 } : undefined);
   const res = await callable(data);
   return res.data;
 };

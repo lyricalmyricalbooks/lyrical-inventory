@@ -1,4 +1,4 @@
-import { areas, inspect, executeTool, shopTool } from './planner.js';
+import { areas, inspect } from './planner.js';
 import { buildAttentionSignals } from '../lib/attention-signals.js';
 import { journal } from './journal.js';
 import { escapeHtml } from '../lib/html.js';
@@ -7,7 +7,10 @@ import { buildReminderEmail, reminderBlockReason } from '../lib/payment-reminder
 import { invoiceAmountOwed } from '../lib/invoice-payments.js';
 import { confirmDialog } from '../lib/modal.js';
 import { callCloud } from '../lib/cloud-api.js';
-import { workflows, workTool, prepareWork, evidenceForModel, validatePreview } from './work.js';
+import { workflows, prepareWork, validatePreview } from './work.js';
+import { practiceFor } from './practice-result.js';
+import { questionTools } from './toolset.js';
+import { vertexOn } from '../lib/vertex-chat.js';
 import {
   BOOK_EXPENSE_OP_TYPE,
   buildBookExpenseOperation,
@@ -49,7 +52,7 @@ import {
   renderNeedsHtml,
 } from './views/home-view.js';
 import { renderInvoiceCard, renderPaymentCard, shortNote } from './money-card.js';
-import { fromWebsite, isWebsiteTool, runWebsiteTool, websiteEdits, websiteLinkOn, websiteTools } from './website.js';
+import { fromWebsite, websiteEdits, websiteLinkOn } from './website.js';
 import './desk.css';
 
 const el = (id) => document.getElementById(id);
@@ -571,10 +574,53 @@ export async function mount(app) {
       card,
     });
   }
+  // The AI the owner chose in Settings, when it is on.
+  const ai = () => {
+    const chosen = intel?.intelContext().taxCenter?.settings;
+    return vertexOn(chosen) ? { model: chosen.vertexModel, location: chosen.vertexLocation } : null;
+  };
+  async function loadMeter(change = {}) {
+    const out = await callCloud('money', 'aimeter', change);
+    if (!out?.ok) throw Error(out?.error || 'Could not reach the AI limit.');
+    meter = out.meter;
+  }
+  async function practise() {
+    if (practising) return;
+    const chosen = ai();
+    if (!chosen) throw Error('Turn on the AI first, in the app\'s Settings.');
+    if (!navigator.onLine) throw Error('Connect to the internet to practise.');
+    const stop = new AbortController();
+    practising = { stop, run: get('practice') };
+    draw();
+    // Not awaited by the button, so Stop and the rest of the page keep working while it runs.
+    import('./practice.js')
+      .then(({ practise: run }) => run({
+        ...chosen,
+        record: get('practice'),
+        signal: AbortSignal.any([stop.signal, abort.signal]),
+        callCloudFn: callCloud,
+        async onResult(run, saveNow) {
+          practising.run = run;
+          if (saveNow) await save(run);
+          if (page === 'settings') draw();
+        },
+      }))
+      .catch(warn)
+      .finally(() => {
+        practising = null;
+        if (!authorized()) return;
+        void loadMeter().catch(() => {}).finally(draw);
+        void sync();
+      });
+  }
   function preferences() {
+    const chosen = ai();
     return renderSettingsView({
       usage: usage(),
       limit: settings().limit,
+      meter,
+      practice: chosen && practiceFor(practising?.run || get('practice'), chosen.model),
+      practising: Boolean(practising),
       schedule,
       btn,
       esc,
@@ -588,7 +634,16 @@ export async function mount(app) {
       ? (app.attention?.() || buildAttentionSignals(app.context().input)).signals
       : [];
     const { books, states, today: day } = app.context();
-    return needsYou({ batches: openBatches(), records: records(), signals, books, states, today: day });
+    const rows = needsYou({ batches: openBatches(), records: records(), signals, books, states, today: day });
+    const chosen = ai();
+    if (chosen && !practising && !practiceFor(get('practice'), chosen.model).passed) {
+      rows.unshift({
+        title: 'Let the assistant practise',
+        detail: 'It answers questions now. It prepares changes for you once it passes.',
+        action: 'page', key: 'settings', label: 'Open',
+      });
+    }
+    return rows;
   }
   const needsHtml = () =>
     renderNeedsHtml({
@@ -1054,6 +1109,7 @@ export async function mount(app) {
         report = null;
         monthEndPanelHtml = '';
         navigate(id);
+        if (id === 'settings' && navigator.onLine) void loadMeter().then(() => page === 'settings' && draw()).catch(() => {});
         return;
       case 'month-end':
       case 'month-end-reload': {
@@ -1720,10 +1776,24 @@ export async function mount(app) {
       case 'limit': {
         const limit = Number(root.querySelector('[name=limit]').value);
         if (!Number.isInteger(limit) || limit < 0 || limit > 1000)
-          throw Error('Choose a limit between 0 and 1,000.');
+          throw Error('Choose a number of requests between 0 and 1,000.');
+        const dollars = root.querySelector('[name=dollars]');
+        if (dollars && Number(dollars.value) !== meter?.capDollars) {
+          const capDollars = Number(dollars.value);
+          if (!Number.isInteger(capDollars) || capDollars < 1 || capDollars > 100)
+            throw Error('Choose a whole number of dollars from 1 to 100.');
+          await loadMeter({ capDollars });
+        }
         await save({ ...settings(), limit });
+        notice = 'Limits saved.';
         break;
       }
+      case 'practise':
+        await practise();
+        return;
+      case 'practise-stop':
+        practising?.stop.abort();
+        return;
       case 'schedule': {
         if (
           id !== 'status' &&
@@ -1795,8 +1865,30 @@ export async function mount(app) {
     }
     return writing;
   }
+  // Puts prepared jobs in Approvals, leaving out any that already wait there.
+  async function stageWork(steps) {
+    let staged = 0;
+    for (const step of steps) {
+      const key = JSON.stringify(step);
+      const waiting = (x) => x.kind === 'work' && ['open', 'postponed'].includes(x.status) && JSON.stringify(x.step) === key;
+      if (records().some(waiting)) continue;
+      await save({
+        id: crypto.randomUUID(),
+        kind: 'work',
+        name: workflows[step.area],
+        status: 'open',
+        step,
+        task: investigation?.id,
+        summary: step.reason,
+      });
+      staged++;
+    }
+    return { staged, skipped: steps.length - staged, location: 'Approvals', executed: false };
+  }
   let timer;
   let websiteOn = false;
+  let meter = null;
+  let practising = null;
   async function init() {
     if (!intel) {
       db = journal(uid, authorized);
@@ -1831,11 +1923,10 @@ export async function mount(app) {
       if (page === 'approvals' || page === 'assistant') draw();
       else briefing();
     },
-    turn(tools, status) {
+    /** What one question may use. Changes are prepared only by the model that passed the practice. */
+    turn(tools, status, model) {
       let rounds = 0;
-      const offered = [...tools, shopTool, workTool, ...(websiteOn ? websiteTools : [])];
       return {
-        tools: offered,
         maxRounds: 10,
         fetchImpl: budget,
         callCloudFn: cloudBudget,
@@ -1843,49 +1934,19 @@ export async function mount(app) {
           if (++rounds > 10) throw Error('Investigation paused after ten rounds.');
         },
         onToolStep: (name) => status('Checking ' + name.replace(/([A-Z])/g, ' $1').toLowerCase() + '…'),
-        executeTool: async (name, args, ctx) => {
-          if (!ready()) throw Error('Wait for current records.');
-          if (!offered.some((t) => t.name === name)) return { error: 'Unknown tool' };
-          if (investigation) {
+        ...questionTools({
+          tools,
+          website: websiteOn,
+          mayPrepare: Boolean(model) && practiceFor(get('practice'), model).passed,
+          shop: app.context,
+          stage: stageWork,
+          async before(name) {
+            if (!ready()) throw Error('Wait for current records.');
+            if (!investigation) return;
             investigation.steps.push(name);
             await save(investigation);
-          }
-          if (name === 'prepareWork') {
-            let steps;
-            try {
-              steps = prepareWork(args?.steps, app.context());
-            } catch (e) {
-              return { error: e.message };
-            }
-            let staged = 0;
-            for (const step of steps) {
-              const key = JSON.stringify(step);
-              if (
-                records().some(
-                  (x) =>
-                    x.kind === 'work' &&
-                    ['open', 'postponed'].includes(x.status) &&
-                    JSON.stringify(x.step) === key,
-                )
-              )
-                continue;
-              await save({
-                id: crypto.randomUUID(),
-                kind: 'work',
-                name: workflows[step.area],
-                status: 'open',
-                step,
-                task: investigation?.id,
-                summary: step.reason,
-              });
-              staged++;
-            }
-            return { staged, skipped: steps.length - staged, location: 'Approvals', executed: false };
-          }
-          if (isWebsiteTool(name)) return evidenceForModel(await runWebsiteTool(name, args));
-          const result = executeTool(name, args, { ...ctx, agentContext: app.context });
-          return name === 'proposeEdits' ? result : evidenceForModel(result);
-        },
+          },
+        }),
       };
     },
     async start(name) {
@@ -1904,7 +1965,9 @@ export async function mount(app) {
     providerFailed(e) {
       if (!isCreditExhaustedError(e)) return;
       providerOutOfCredits = true;
-      notice = 'Your AI provider is out of credits. Showing local checks instead.';
+      notice = e.__viaVertex && e.status === 402
+        ? e.message
+        : 'Your AI provider is out of credits. Showing local checks instead.';
       report = { area: 'overview' };
       navigate('approvals');
     },
