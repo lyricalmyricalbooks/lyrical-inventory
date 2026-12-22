@@ -71,6 +71,10 @@ class OnixToolTests(unittest.TestCase):
         self.assertIn(("02", "178", "mm"), measures)
         self.assertIn(("02", "7.01", "in"), measures)
 
+        contributor = prod.find("o:DescriptiveDetail/o:Contributor", ns)
+        self.assertEqual(contributor.findtext("o:PersonName", "", ns), "Ian Willms")
+        self.assertEqual(contributor.findtext("o:PersonNameInverted", "", ns), "Willms, Ian")
+
         # ContributorPlace (08 + CA) for Ian Willms
         cp = prod.find("o:DescriptiveDetail/o:Contributor/o:ContributorPlace", ns)
         self.assertIsNotNone(cp)
@@ -108,6 +112,16 @@ class OnixToolTests(unittest.TestCase):
             cover_rv.findtext("o:ResourceLink", "", ns),
             "https://lyricalmyricalbooks.github.io/lyrical-inventory/onix/covers/9781069101150.jpg",
         )
+
+    def test_cover_files_fit_trade_size_limits(self):
+        from PIL import Image
+
+        covers = sorted(onix_tool.DEFAULT_COVERS_DIR.glob("*.jpg"))
+        self.assertTrue(covers)
+        for path in covers:
+            with self.subTest(cover=path.name), Image.open(path) as img:
+                self.assertGreaterEqual(min(img.size), 500)
+                self.assertLessEqual(max(img.size), onix_tool.MAX_COVER_PX)
 
     def test_rejects_bad_isbn_and_duplicates(self):
         bad_rows = [

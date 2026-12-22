@@ -47,20 +47,14 @@ python -m venv .venv
    .\.venv\Scripts\python.exe onix_tool.py validate out\lyricalmyrical_onix_3.1.xml --release 3.1
    ```
 
-## TODO Checklist (What Still Needs Your Real Specs)
+## Before the First Live Feed
 
-No ISBNs, dimensions, weights, or dates were invented. Before sending your first live trade feed, fill these in:
+Checked 2026-12-22: ISBNs, CAD prices and in-stock / sold-out state match `lyricalmyricalbooks.com`; subject codes match the BISG photography list and Thema 1.7. Schema validation does **not** check that a subject code means what you think, so look up any new code on [bisg.org](https://www.bisg.org/photography) or the Thema list first.
 
-- [ ] **Page counts (`pages`):** Add for *Archaeology of Presence*, *Sistema_non_autorizzato*, and *Lyricalmyrical Collections #1*.
-- [ ] **Trim size (`height_mm`, `width_mm`):** Add for *Lyricalmyrical Collections #1*.
-- [ ] **Optional physical specs (`thickness_mm`, `weight_gr`):** Needed by bookstores and distributors for shelving/shipping estimates (`onix_tool.py` automatically emits dual `mm`/`in` and `gr`/`oz` measures).
-- [ ] **Exact publication dates (`publication_date`):** Upgrade remaining year-only values (*Content Unaware*, *Cream Show*) to `YYYYMMDD` (or `YYYYMM`).
-- [ ] **Sold-out editions (`publishing_status` / `product_availability`):** *Content Unaware*, *Cream Show*, and *Oltre il Tempo* are currently set to `07` (Out of print) / `51` (Not available, publisher indicates OP). If you plan to reprint any of them, switch to `04` / `31` (Temporarily out of stock).
-- [ ] **`INJURED? Zine` ISBN:** Currently skipped (`include_in_feed = false`). Request a **free Canadian ISBN** from Library and Archives Canada (CISS), paste it into `isbn13`, and flip `include_in_feed` to `true`.
-- [ ] **Cover images:** All 8 live covers are already saved as RGB JPEGs in `../public/onix/covers/{ISBN}.jpg` and linked in `catalog.csv` at `https://lyricalmyricalbooks.github.io/lyrical-inventory/onix/covers/{ISBN}.jpg` (live once merged to `main`).
-- [ ] **Confirm `BISAC` & `Thema` subject codes:** Starter photography codes (`PHO016000`, `PHO023000`, `PHO000000`, `AJ`, `AJC`, `AJF`) and place qualifiers (`1DST`, `1K`, `1KBB-US-NV`, emitted under scheme `94`) are pre-filled — verify each matches the exact book before submission.
-- [ ] **Wholesale discount (`default_wholesale_discount_pct` in `publisher.json`):** Add your standard trade discount (often 40% for indie bookstores) if you want it included in `<Price>` and `out/wholesale_sheet.md`.
-- [ ] **USD / EUR prices (`price_usd`, `price_eur`):** Optional — when filled in, the script automatically scopes `CAD` to `CA` (and rest of world), `USD` to `US PR VI`, and `EUR` to Eurozone countries. (Note: update the Eurozone list in `onix_tool.py` if adding new Eurozone members like Bulgaria.)
+- [ ] **`INJURED? Zine`:** left out until it has an ISBN. Get a free one from Library and Archives Canada (CISS), paste it into `isbn13`, and set `include_in_feed` to `true`.
+- [ ] **Cover images:** several are photos of the book on a surface. Flat front-cover exports from the print files (JPEG, at least 1000 px on the short side, no more than 2500 px on the long side, named `{ISBN}.jpg`) would look better in retailer listings.
+- [ ] **Sold-out editions:** *Content Unaware*, *Cream Show* and *Oltre il Tempo* are `07` (Out of print) / `51`. If you plan to reprint one, switch it to `04` / `31` (Temporarily out of stock).
+- [ ] **USD / EUR prices (`price_usd`, `price_eur`):** optional. When filled in, `CAD` is scoped to `CA` and the rest of the world, `USD` to `US PR VI`, and `EUR` to Eurozone countries (update the list in `onix_tool.py` if a country joins).
 
 ## Free Distribution & Ordering Checklist
 

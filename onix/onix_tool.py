@@ -70,6 +70,9 @@ VALID_IMAGE_FORMATS = {
     ".jp2": "D506",
 }
 
+# BookNet Canada (BiblioShare) rejects cover images longer than this on either side.
+MAX_COVER_PX = 2500
+
 VALID_PRODUCT_FORMS = {"BB", "BC", "BG", "BH", "BZ", "EA", "EB", "AJ", "ZB"}
 VALID_NOTIFICATION_TYPES = {"01", "02", "03", "04", "05"}
 VALID_PUBLISHING_STATUS = {"00", "01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11"}
@@ -436,6 +439,10 @@ def build_product_element(row: Dict[str, str], config: Dict, release: str) -> ET
             cel = add_el(dd, "Contributor")
             add_el(cel, "SequenceNumber", str(seq))
             add_el(cel, "ContributorRole", c["role"])
+            # Retailers and aggregators display PersonName; the parts below drive sorting.
+            add_el(cel, "PersonName", f'{c["names_before"]} {c["key_names"]}'.strip())
+            inverted = f'{c["key_names"]}, {c["names_before"]}' if c["names_before"] else c["key_names"]
+            add_el(cel, "PersonNameInverted", inverted)
             if c["names_before"]:
                 add_el(cel, "NamesBeforeKey", c["names_before"])
             add_el(cel, "KeyNames", c["key_names"])
@@ -898,6 +905,7 @@ def fetch_covers(rows: List[Dict[str, str]], out_dir: Path) -> int:
                     rgb = bg
                 else:
                     rgb = img.convert("RGB")
+                rgb.thumbnail((MAX_COVER_PX, MAX_COVER_PX))  # only ever shrinks
                 dest = out_dir / f"{isbn}.jpg"
                 rgb.save(dest, format="JPEG", quality=92, optimize=True)
                 w, h = rgb.size
