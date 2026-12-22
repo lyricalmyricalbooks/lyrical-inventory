@@ -33,6 +33,31 @@ permissions:
   contents: read
 
 jobs:
+  # The browser walk-throughs open the app, so they are left out when every changed file is one the app never loads.
+  # Anything not named here, a diff git can't produce, the weekly run and a run by hand all include them. GitHub counts a
+  # skipped check as passed, which is why `ready to merge` below also needs this job to have worked.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      app: ${{ steps.files.outputs.app }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # A pull request is checked out as its merge with main, so the first parent is main and the diff is the PR.
+          fetch-depth: 2
+      - id: files
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          app=true
+          if [ "$EVENT" = pull_request ] && changed=$(git diff --name-only --no-renames HEAD^1 HEAD) && [ -n "$changed" ]; then
+            echo "$changed"
+            # tests/helpers/ is not on the list: the walk-throughs use it.
+            echo "$changed" | grep -qvE '^(docs|functions|onix|archive|output|\.agents|\.claude)/|^[^/]+\.(md|log)$|^tests/[^/]+$' || app=false
+          fi
+          echo "app=$app" | tee -a "$GITHUB_OUTPUT"
+
   check:
     name: Lint, test, build
     runs-on: ubuntu-latest
@@ -90,10 +115,11 @@ jobs:
   # phone register, undo, void from History), a website order (in, resent,
   # refunded) and selling offline (uploads exactly once when back online),
   # with no page errors. The unit tests run in a simulated page; this catches
-  # what only breaks in a real one. The job keeps its "Fair day" name so the
-  # required check on main still matches.
+  # what only breaks in a real one.
   fair-day:
     name: Fair day in a browser
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -109,7 +135,7 @@ jobs:
         run: npm ci
 
       - name: Install Chromium
-        run: npx playwright-core install --with-deps chromium
+        uses: ./.github/actions/chromium
 
       - name: Fair day, website order, offline sale, long day
         run: npm run e2e
@@ -131,3 +157,17 @@ jobs:
 
       - name: What's going stale
         run: node scripts/check-staleness.mjs
+
+  # The one check to wait for before merging: green only when the checks above passed (the walk-throughs may be skipped).
+  ready:
+    name: ready to merge
+    if: always() && github.event_name == 'pull_request'
+    needs: [changes, check, fair-day]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.value.result)\t\(.key)"' | sort
+          echo "$RESULTS" | jq -e '.changes.result == "success" and .check.result == "success" and (.["fair-day"].result == "success" or .["fair-day"].result == "skipped")' > /dev/null
