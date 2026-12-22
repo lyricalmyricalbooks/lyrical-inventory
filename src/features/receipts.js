@@ -9294,7 +9294,7 @@ function renderExpenses() {
   // moves these totals.
   const expTotals = expenseLedgerTotals(combined, getBookCurrencyCode(book));
 
-  $('exp-head-row').innerHTML = `<tr>${showSelectCol ? '<th></th>' : ''}<th>Date</th><th>Description</th><th>Category</th><th>Ref</th><th>Receipt</th><th class="r">Amount</th>${window.IS_PUBLISHER ? '<th class="r">Amount (CAD)</th>' : ''}<th>Reimbursement</th><th></th></tr>`;
+  $('exp-head-row').innerHTML = `<tr>${showSelectCol ? '<th class="exp-h-select"></th>' : ''}<th class="exp-h-date">Date</th><th class="exp-h-desc">Description</th><th class="exp-h-cat">Category</th><th class="exp-h-ref">Ref</th><th class="exp-h-receipt">Receipt</th><th class="r exp-h-amount">Amount</th>${window.IS_PUBLISHER ? '<th class="r exp-h-cad">Amount (CAD)</th>' : ''}<th class="exp-h-paid">Reimbursement</th><th></th></tr>`;
 
   body.innerHTML = visible.map(e => {
     if (e.pendingAuth) {
@@ -9355,7 +9355,7 @@ function renderExpenses() {
 
     if (window.IS_PUBLISHER) {
       if (isBase) {
-        baseAmountText = '-';
+        baseAmountText = '<span class="exp-same-currency">-</span>';
       } else if (e.baseAmount) {
         baseAmountText = fmt(e.baseAmount, 'CAD');
       } else if (Number(e.fxRate) > 0) {
@@ -9380,7 +9380,7 @@ function renderExpenses() {
 
     const isSettledReimbursable = e.received && !isGratuity;
     const trail = trailHtml(bookExpenseTrail(e, { bookId: activeBook, publisher: !!window.IS_PUBLISHER && !isAuthor(), inLedger: true }));
-    return `<tr data-exp-id="${escapeHtml(String(e.id))}" style="${isSettledReimbursable ? 'opacity:.5;' : ''}">
+    return `<tr data-exp-id="${escapeHtml(String(e.id))}"${e.ref ? '' : ' data-no-ref'} style="${isSettledReimbursable ? 'opacity:.5;' : ''}">
       ${selectCell}
       <td class="date-cell">${fmtD(e.date) ?? '—'}</td>
       <td class="lead-cell exp-desc">${escapeHtml(e.desc)}${trail}</td>
