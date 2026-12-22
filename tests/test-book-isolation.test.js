@@ -57,9 +57,9 @@ describe('Test Book Sandbox Isolation & Google Sheets Protection', () => {
     expect(taxReportMatch[1]).toContain('isTestBook(book)');
   });
 
-  it('displays the ISOLATED TEST SANDBOX badge in index.html', () => {
-    expect(indexContent).toContain('ISOLATED TEST SANDBOX');
-    expect(indexContent).toContain('Test book activity is strictly blocked from syncing to Google Sheets');
+  it('tells the owner test books never touch real sales in index.html', () => {
+    expect(indexContent).toContain('For practice. They never touch your real sales.');
+    expect(indexContent).toContain('id="test-catalog-list"');
   });
 
   it('executes function logic correctly for test books', () => {
@@ -92,8 +92,8 @@ describe('Test Book Sandbox Isolation & Google Sheets Protection', () => {
       { id: 'test', title: 'TEST PAGE', currency: '€', listPrice: 17 },
       { id: 'greatest', title: 'Greatest Hits', currency: 'CA$', listPrice: 20 },
     ];
-    const render = new Function('$', 'BOOK_LIST', 'escapeHtml', 'jsArg', `${extractDecl('isTestBook')}\n${extractDecl('catalogCardHtml')}\n${extractDecl('renderCatalogList')}\nreturn renderCatalogList;`)(
-      id => containers[id], books, text => String(text), jsArg,
+    const render = new Function('$', 'BOOK_LIST', 'escapeHtml', 'jsArg', 'coverHtml', `${extractDecl('isTestBook')}\n${extractDecl('catalogCardHtml')}\n${extractDecl('renderCatalogList')}\nreturn renderCatalogList;`)(
+      id => containers[id], books, text => String(text), jsArg, () => '',
     );
     render();
     const live = containers['catalog-list'].innerHTML;

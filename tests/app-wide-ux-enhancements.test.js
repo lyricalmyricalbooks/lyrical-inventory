@@ -41,9 +41,9 @@ describe('App-Wide 5 UX Enhancements Suite (/ux-designer)', () => {
   describe('3. Google Sheets: Zero Blank State & Webhook Connection CTA', () => {
     it('renders structured .sheets-empty-state with icon and test webhook CTA button', () => {
       expect(mainJs).toContain('sheets-empty-state');
-      expect(mainJs).toContain('No Sync Events Logged Yet');
+      expect(mainJs).toContain('Nothing sent yet');
       expect(mainJs).toContain('testSheets()');
-      expect(mainJs).toContain('Test Webhook Connection');
+      expect(mainJs).toContain('Test the link');
     });
 
     it('applies tabular monospace figures to sync log timestamps', () => {
@@ -77,8 +77,8 @@ describe('App-Wide 5 UX Enhancements Suite (/ux-designer)', () => {
     });
 
     it('formats book prices and IDs with tabular monospace DM Mono figures and adds test books empty state', () => {
-      expect(mainJs).toContain('class="tnum" style="font-family:var(--font-mono);font-size:var(--text-sm);"');
-      expect(mainJs).toContain('No Test Books Found');
+      expect(mainJs).toContain('<strong class="tnum">${b.currency}${b.listPrice}</strong>');
+      expect(mainJs).toContain('No test books');
     });
   });
 });

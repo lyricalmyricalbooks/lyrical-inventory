@@ -115,7 +115,7 @@ describe('Phone polish sweep (round 4)', () => {
 
   describe('#33 Web Analytics setup', () => {
     it('uses a shorter intro and a flat icon instead of the emoji', () => {
-      expect(html).toMatch(/class="wa-setup-intro">Connect a shared analytics dashboard/);
+      expect(html).toMatch(/class="wa-setup-intro">Link your Umami or Plausible page once/);
       const at = html.indexOf('id="webanalytics-setup-view"');
       expect(html.slice(at, at + 900)).not.toMatch(/📈/);
     });
@@ -151,10 +151,9 @@ describe('Phone polish sweep (round 4)', () => {
       expect(html.slice(at, at + 12000)).not.toMatch(/Firestore|Publisher mode/);
     });
 
-    it('explains each backup button in one line and moves restore detail behind a disclosure', () => {
-      expect(html).toMatch(/Copies are made by the app each day\. Use this to make one right away\./);
-      expect(html).toMatch(/Saves one file to this computer\. Keep it somewhere safe\./);
-      expect(html).toMatch(/<details class="bk-howto">\s*<summary>How restoring works<\/summary>/);
+    it('explains each backup button in one short line', () => {
+      expect(html).toMatch(/Keep it somewhere safe\./);
+      expect(html).not.toMatch(/class="bk-howto"/);
     });
 
     it('sets the system backup heading in the content colour, not the error red', () => {
@@ -167,9 +166,9 @@ describe('Phone polish sweep (round 4)', () => {
       expect(phoneSection).toMatch(/#tab-sheets \.catalog-card \{ flex-direction: column;[^}]*text-align: left;/);
     });
 
-    it('gives the Sandbox empty state a next-step button and a neutral tag', () => {
+    it('gives the Sandbox empty state a next-step button and no shouting tag', () => {
       expect(main).toMatch(/onclick="openAddBookModal\(\)">\+ Add a test book<\/button>/);
-      expect(html).toMatch(/<span class="chip-status gray sm">ISOLATED TEST SANDBOX<\/span>/);
+      expect(html).not.toMatch(/ISOLATED TEST SANDBOX/);
       expect(html).not.toMatch(/background:rgba\(109,40,217,0\.1\)/);
     });
   });

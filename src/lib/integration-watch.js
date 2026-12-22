@@ -193,8 +193,6 @@ export function integrationConnectionRows(now = Date.now()) {
   }));
 }
 
-const CONNECTION_PILL = { ok: 'is-ready', waiting: 'is-attention', failed: 'is-attention' };
-
 /**
  * Settings › Connections: every link that runs by itself on this device,
  * whether it is working and when it last answered, with the one button that
@@ -209,10 +207,16 @@ export function renderConnections(doc = typeof document === 'undefined' ? null :
   if (!box || !wrap) return;
   const rows = integrationConnectionRows();
   wrap.hidden = !rows.length;
-  box.innerHTML = rows.map(row => `
-    <div class="settings-home-row settings-conn-row${row.tone === 'ok' ? '' : ' is-wanting'}">
-      <span class="settings-home-text"><span class="settings-home-title">${escapeHtml(row.label)}</span><span class="settings-home-sub">${escapeHtml(row.detail)}</span></span>
-      <span class="tc-service-status ${CONNECTION_PILL[row.tone]}">${escapeHtml(row.status)}</span>
-      ${row.tone === 'ok' ? '' : `<button type="button" class="btn sm${row.tone === 'failed' ? ' gold' : ''}" onclick="${escapeHtml(row.fix.action)}">${escapeHtml(row.fix.label)}</button>`}
-    </div>`).join('');
+  const working = rows.filter(row => row.tone === 'ok');
+  const wanting = rows.filter(row => row.tone !== 'ok');
+  const tally = doc.getElementById('settings-connections-tally');
+  if (tally) {
+    tally.textContent = wanting.length ? `${working.length} of ${rows.length} working` : 'All working';
+    tally.className = `conn-tally${wanting.length ? ' is-wanting' : ''}`;
+  }
+  const text = row => `<span class="conn-text"><span class="conn-name">${escapeHtml(row.label)}</span><span class="conn-sub">${escapeHtml(row.detail)}</span></span>`;
+  box.innerHTML = `${wanting.length ? `<ul class="conn-wanting">${wanting.map(row => `
+    <li class="conn-card is-${row.tone}">${text(row)}<span class="conn-state">${escapeHtml(row.status)}</span><button type="button" class="btn sm" onclick="${escapeHtml(row.fix.action)}">${escapeHtml(row.fix.label)}</button></li>`).join('')}</ul>` : ''}
+    ${working.length ? `<ul class="conn-working">${working.map(row => `
+    <li class="conn-row"><span class="conn-dot" aria-hidden="true"></span>${text(row)}<span class="sr-only">${escapeHtml(row.status)}</span></li>`).join('')}</ul>` : ''}`;
 }

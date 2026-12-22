@@ -112,7 +112,7 @@ function ledgerEquation(model, cur) {
 // publisher: it takes that receipt out of the sum.
 function markReceivedButton(item, ctx) {
   return ctx.canAct && item.id != null
-    ? `<button type="button" class="btn sm outline ps-ledger-mark" data-action="settleUp.markExpenseReceived" data-id="${escapeHtml(String(item.id))}" title="Only if you paid this one back on its own. It then comes out of the sum.">✓ Mark received</button>`
+    ? `<button type="button" class="btn sm outline ps-ledger-mark" data-action="settleUp.markExpenseReceived" data-id="${escapeHtml(String(item.id))}" title="Only if you paid this one back on its own. It then comes out of the sum.">Mark received</button>`
     : '';
 }
 
@@ -153,7 +153,7 @@ function ledgerItems(r, model, cur, ctx, listId) {
 // Where a line stands, said once, as one pill.
 function lineState(r, model, ctx) {
   const n = r.key === 'held' ? (ctx.transfers || []).length : r.key === 'expenses' ? (r.items || []).length : 0;
-  const wait = (word, count) => `<span class="pill amber ps-ledger-wait">⏳ ${count > 1 ? `all ${count} ` : ''}${word}</span>`;
+  const wait = (word, count) => `<span class="pill amber ps-ledger-wait">${count > 1 ? `all ${count} ` : ''}${word}</span>`;
   if (r.key === 'held') return n ? wait('awaiting transfer', n) : '';
   if (r.key === 'expenses') return n ? wait('awaiting payment', n) : '';
   if (r.key === 'royalties') return model.author ? 'Accrued · nothing for you to do' : 'Accrued · nothing to confirm';
@@ -169,22 +169,35 @@ function ledgerBody(model, cur, ctx) {
     // One receipt reads as the line itself: its date and name under the
     // label, its button on the line, nothing left floating below.
     const single = r.key === 'expenses' && (r.items || []).length === 1 ? r.items[0] : null;
-    const sub = [single ? escapeHtml(single.label) : detail, lineState(r, model, ctx)].filter(Boolean).join(' · ');
+    const state = lineState(r, model, ctx);
+    const pill = state.startsWith('<');
+    const sub = [single ? escapeHtml(single.label) : detail, pill ? '' : state].filter(Boolean).join(' · ');
     const items = ledgerItems(r, model, cur, ctx, `artist-settlement-items-${ctx.id}-${k++}`);
     const act = single ? markReceivedButton(single, ctx) : '';
     return `<div class="ps-ledger-line">
         <span class="ps-ledger-sign" aria-hidden="true">${sign}</span>
-        <div class="ps-ledger-text"><span class="ps-ledger-label">${escapeHtml(r.label)}</span>${sub ? `<small class="ps-ledger-detail">${sub}</small>` : ''}</div>
+        <div class="ps-ledger-text"><span class="ps-ledger-label">${escapeHtml(r.label)}</span>${sub ? `<small class="ps-ledger-detail">${sub}</small>` : ''}${pill ? state : ''}</div>
         <span class="ps-ledger-amt is-line">${fmt(r.amount, cur)}</span>
         ${act ? `<div class="ps-ledger-act">${act}</div>` : ''}
       </div>${items ? `<div class="ps-ledger-records">${items}</div>` : ''}`;
   };
-  const group = (side, sign) => side.rows.length ? `<section class="ps-ledger-group" aria-label="${escapeHtml(side.title)}">
+  const group = (side, sign) => side.rows.length ? `<section class="ps-ledger-group ${sign === '+' ? 'is-owed' : 'is-off'}" aria-label="${escapeHtml(side.title)}">
         <div class="ps-ledger-group-head"><span>${escapeHtml(side.title)}</span><span class="ps-ledger-sub-total">${fmt(side.total, cur)}</span></div>
         ${side.rows.map(r => line(sign, r)).join('')}
       </section>` : '';
   const [first, second] = ledgerSides(model);
   return group(first, '+') + group(second, '−');
+}
+
+// The two sides drawn to scale: what is owed, and how much of it comes off.
+function balanceBar(model, cur) {
+  const [first, second] = ledgerSides(model);
+  if (!first.total || !second.total) return '';
+  const off = Math.min(100, Math.round(second.total / first.total * 100));
+  return `<div class="ps-balance" aria-hidden="true">
+        <div class="ps-balance-bar"><i style="width:${100 - off}%"></i><i class="is-off" style="width:${off}%"></i></div>
+        <div class="ps-balance-key"><span>${fmt(model.amount, cur)} to send</span><span>${fmt(second.total, cur)} taken off</span></div>
+      </div>`;
 }
 
 // The statement ledger: the answer first, as one big figure with the one
@@ -204,7 +217,7 @@ export function settleUpHtml(model, opts) {
   const equation = ledgerEquation(model, cur);
   const syncNote = pendingSync > 0
     ? `<p class="ps-payout-preview is-warn">${pendingSync} change${pendingSync === 1 ? '' : 's'} on this device ${pendingSync === 1 ? "hasn't" : "haven't"} synced yet. Let them sync before agreeing the amount.</p>`
-    : '<p class="ps-settle-note">Based on the records on this device. If another device has new sales or payments, let it sync first.</p>';
+    : '<p class="ps-settle-note">From the records on this device. Let your other devices sync first.</p>';
   const overpaidNote = model.overpaid && !model.author
     ? '<p class="ps-settle-note">This counts an earlier overpayment as money to recover. If you agreed to leave it as credit against future earnings, use the payout form instead.</p>'
     : '';
@@ -223,6 +236,7 @@ export function settleUpHtml(model, opts) {
         <div class="ps-stat-label">${escapeHtml(model.result)}</div>
         <div class="ps-stat-val">${fmt(model.amount, cur)}</div>
         <div class="ps-stat-sub">${equation} · ${model.direction === 'settled' ? 'the two sides cancel out' : 'one payment clears both sides'}</div>
+        ${balanceBar(model, cur)}
         ${notice ? `<p class="ps-ledger-notice">${notice}</p>` : ''}
       </div>
       <div class="ps-payout-actions ps-receipt-actions">

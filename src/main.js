@@ -15,9 +15,11 @@ import './styles/folio.css';
 // Colophon bento, the last layer: the same look as the website's admin (src/styles/colophon.css).
 import './styles/colophon.css';
 import './styles/colophon-pages.css';
-import { renderTodayBento, showOnlyTodo, storeBarHtml, todoBoardHtml } from './features/bento.js';
+import './styles/colophon-craft.css';
+import './styles/colophon-craft-pages.css';
+import { coverHtml, renderTodayBento, showOnlyTodo, storeBarHtml, todoBoardHtml } from './features/bento.js';
 import { plural } from './lib/plural.js';
-import { moreIconFor, moreIconHtml } from './lib/more-icons.js';
+import { moreIconFor, moreIconHtml, settingsIconFor } from './lib/more-icons.js';
 import { phoneBooksHtml, nextPhoneBooksSort } from './lib/phone-books.js';
 import { foldFooterActions, initPhoneLayouts } from './lib/phone-layout.js';
 import { initFolioIcons } from './lib/folio-icons.js';
@@ -2775,10 +2777,10 @@ function catalogCardHtml(b) {
   return `
       <div class="catalog-card">
          <div style="display:flex;align-items:center;gap:14px;">
-           <div class="catalog-dot" style="background:${b.accent}"></div>
+           ${coverHtml(b, BOOK_LIST.indexOf(b))}
            <div class="catalog-info">
              <h4>${escapeHtml(b.title)}</h4>
-             <p><span class="tnum" style="font-family:var(--font-mono);font-size:var(--text-sm);">${escapeHtml(b.id)}</span> · <strong class="tnum" style="font-family:var(--font-mono);">${b.currency}${b.listPrice}</strong></p>
+             <p>${escapeHtml(b.author || b.id)} · <strong class="tnum">${b.currency}${b.listPrice}</strong></p>
            </div>
          </div>
          <div class="catalog-actions">
@@ -2802,8 +2804,8 @@ function renderCatalogList() {
     container.innerHTML = `
       <div class="empty-state sys-empty" style="padding:var(--space-6); text-align:center;">
         <div class="e-icon" aria-hidden="true">📚</div>
-        <strong style="color:var(--content-primary); font-size:var(--text-base);">No Books in Production Catalogue</strong>
-        <p style="color:var(--content-secondary); font-size:var(--text-xs); max-width:440px; margin:var(--space-2) auto var(--space-4); line-height:var(--leading-snug);">Add your titles to establish inventory tracking, sales reporting, and consignment settlement ledgers.</p>
+        <strong style="color:var(--content-primary); font-size:var(--text-base);">No books yet</strong>
+        <p>Add your first title to start counting stock and sales.</p>
         <button class="btn gold lg" onclick="openAddBookModal()">+ Add your first book</button>
       </div>`;
   } else {
@@ -2815,9 +2817,8 @@ function renderCatalogList() {
       testContainer.innerHTML = `
         <div class="empty-state" style="padding:var(--space-4);text-align:center;">
           <div class="e-icon" aria-hidden="true">🧪</div>
-          <strong style="color:var(--content-primary);font-size:var(--text-sm);">No Test Books Found</strong>
-          <p style="color:var(--content-secondary);font-size:var(--text-xs);margin-top:2px;">Books created for sandbox and testing environments appear here, isolated from your live production catalogue.</p>
-          <p style="color:var(--content-muted);font-size:var(--text-xs);margin:var(--space-2) 0 var(--space-3);">To keep a book here, give it the title or ID “test”.</p>
+          <strong style="color:var(--content-primary);font-size:var(--text-sm);">No test books</strong>
+          <p>Put “test” in a book’s title to keep it here.</p>
           <button type="button" class="btn sm" onclick="openAddBookModal()">+ Add a test book</button>
         </div>`;
     } else {
@@ -7216,16 +7217,15 @@ export function renderCustomersStat(allCustomers) {
     <div class="audience-summary-copy">
       <div class="audience-summary-icon">👥</div>
       <div>
-        <div class="audience-kicker">Audience snapshot</div>
-        <h3>Know who bought, who came back, and who is ready to email.</h3>
+        <h3>Your readers</h3>
         <p>${buyers.length ? `${buyers.length} buyer${buyers.length === 1 ? '' : 's'} found across your sales channels.` : 'No buyers found yet — import sales, log POS orders, or pull Stripe payments to start building this list.'} ${conversion ? `${conversion}% are already on your mailing list.` : 'Add buyers to your mailing list when you are ready to send updates.'}</p>
       </div>
     </div>
     <div class="audience-stat-grid">
-      ${stat('Buyers on file', buyers.length, 'deduped by email', 'focus')}
-      ${stat('Repeat buyers', repeat, '2+ orders')}
-      ${stat('On mailing list', onList, `${mailable} currently mailable`)}
-      ${stat('Unsubscribed', unsubscribed, 'excluded from exports')}
+      ${stat('Buyers on file', buyers.length, 'each person once', 'focus')}
+      ${stat('Repeat buyers', repeat, '2 orders or more')}
+      ${stat('On mailing list', onList, `${mailable} can be emailed`)}
+      ${stat('Unsubscribed', unsubscribed, 'never emailed')}
     </div>
   </section>`;
 }
@@ -15584,8 +15584,9 @@ function renderSettingsHome() {
       <div class="card settings-home-list">
         ${group.rows.map((r) => `
           <button type="button" class="settings-home-row" data-action="settings.go" ${r.part ? `data-part="${r.part}"` : `data-screen="${r.screen}"`}>
+            <span class="settings-home-ic" aria-hidden="true">${moreIconHtml(settingsIconFor(r.part || r.screen))}</span>
             <span class="settings-home-text"><span class="settings-home-title">${escapeHtml(r.title)}</span><span class="settings-home-sub">${escapeHtml(r.sub)}</span></span>
-            <span class="tc-service-status ${SETTINGS_PILL_TONE[r.tone]}">${escapeHtml(r.status)}</span>
+            ${r.status === 'Open' ? '' : `<span class="tc-service-status ${SETTINGS_PILL_TONE[r.tone]}">${escapeHtml(r.status)}</span>`}
             <span class="settings-home-chev" aria-hidden="true">›</span>
           </button>`).join('')}
       </div>
@@ -15618,6 +15619,7 @@ registerActions({
     else if (screen) switchTab(screen);
   },
   'settings.open': (el) => openSettingsSection(el.dataset.part || 'home'),
+  'profit.pick': (el) => { psActiveBookId = el.dataset.book; psSimGross = null; renderProfitSettings(); },
   'bigcartel.stop': () => stopUsingBigCartel(),
 });
 
@@ -15731,11 +15733,7 @@ function renderProfitTierList() {
   if (!psActiveBookId || !BOOKS[psActiveBookId]) {
     if (actions) actions.style.display = 'none';
     list.innerHTML = `
-      <div class="empty-state" style="padding:2.5rem 1rem;">
-        <div class="e-icon">📊</div>
-        <div style="font-weight:600;color:var(--text2);margin-bottom:.35rem;">Choose a book to manage its profit tiers</div>
-        <div style="font-size:var(--text-sm);max-width:460px;margin:0 auto;line-height:1.6;">Pick a title from the dropdown above, then set the share an artist earns at each stage of recovering production costs.</div>
-      </div>`;
+      <div class="ps-pick">${BOOK_LIST.map((b, i) => `<button type="button" class="ps-pick-book" data-action="profit.pick" data-book="${escapeHtml(b.id)}">${coverHtml(b, i)}<span><strong>${escapeHtml(b.title)}</strong><small>${b.profitTiers?.length ? `${b.profitTiers.length} stage${b.profitTiers.length === 1 ? '' : 's'}` : 'Not set up'}</small></span></button>`).join('')}</div>`;
     return;
   }
 
@@ -15751,14 +15749,10 @@ function renderProfitTierList() {
   if (tiers.length === 0) {
     const pcText = productionCost > 0 ? fmt(productionCost, cur) : 'your production cost';
     list.innerHTML = `
-      <div style="text-align:center;padding:2rem 1.25rem;border:var(--stroke-hair) dashed var(--gold-line);border-radius:var(--r2);background:var(--cream2);">
-        <div style="font-size:30px;opacity:.55;margin-bottom:.5rem;">🎚️</div>
-        <div style="font-weight:600;color:var(--text2);margin-bottom:.4rem;">No tiers defined yet</div>
-        <div style="font-size:var(--text-sm);color:var(--text3);max-width:480px;margin:0 auto 1.1rem;line-height:1.6;">
-          Start with the recommended two-stage model: a lower share until <b>${pcText}</b> is recovered, then a higher share once you break even. You can fine-tune every number afterward.
-        </div>
-        <button class="btn gold" id="ps-quickstart-btn">✨ Use recommended template</button>
-        <div style="font-size:var(--text-xs);color:var(--text3);margin-top:.85rem;">…or build it up one stage at a time with <b>+ Add Tier</b> below.</div>
+      <div class="ps-start">
+        <h4>No stages yet</h4>
+        <p>Start with two: 15% until <b>${pcText}</b> is earned back, then 35%.</p>
+        <button class="btn gold" id="ps-quickstart-btn">Start with two stages</button>
       </div>`;
     const qs = $('ps-quickstart-btn');
     if (qs) qs.addEventListener('click', psApplyTemplate);
@@ -15853,8 +15847,8 @@ function renderProfitTierList() {
     threshWrap.appendChild(threshLbl);
     if (isLast) {
       const pill = document.createElement('div');
-      pill.style.cssText = 'height:44px;display:flex;align-items:center;gap:6px;font-family:var(--font-mono);font-size:12px;font-weight:600;color:var(--gold);';
-      pill.innerHTML = '<span style="font-size:16px;">∞</span> No ceiling';
+      pill.className = 'tier-open-end';
+      pill.textContent = 'No limit';
       threshWrap.appendChild(pill);
     } else {
       const inp = document.createElement('input');
@@ -15876,14 +15870,13 @@ function renderProfitTierList() {
 
     // Split bar: artist vs publisher share for this tier
     const split = document.createElement('div');
-    split.style.cssText = 'margin-top:12px;';
+    split.className = 'tier-split';
     const bar = document.createElement('div');
-    bar.style.cssText = 'display:flex;height:7px;border-radius:var(--r-pill);overflow:hidden;background:var(--cream4);';
-    const artistFill = document.createElement('div');
-    artistFill.style.cssText = 'height:100%;background:var(--gold);transition:width .15s;';
+    bar.className = 'tier-split-bar';
+    const artistFill = document.createElement('i');
     bar.appendChild(artistFill);
     const cap = document.createElement('div');
-    cap.style.cssText = 'display:flex;justify-content:space-between;font-size:10px;color:var(--text3);margin-top:5px;';
+    cap.className = 'tier-split-key';
     split.appendChild(bar);
     split.appendChild(cap);
     row.appendChild(split);
@@ -15894,7 +15887,7 @@ function renderProfitTierList() {
     rowRefreshers.push(() => {
       const pct = Math.max(0, Math.min(100, parseFloat(t.artistPct) || 0));
       artistFill.style.width = pct + '%';
-      cap.innerHTML = `<span style="color:var(--gold);font-weight:600;">Artist ${pct}%</span><span>Publisher ${Math.round((100 - pct) * 10) / 10}%</span>`;
+      cap.innerHTML = `<span>Author ${pct}%</span><span>You ${Math.round((100 - pct) * 10) / 10}%</span>`;
       const prevCap = i > 0 ? capOf(tiers[i - 1]) : 0;
       const from = i === 0 ? fmt(0, cur) : (prevCap != null ? fmt(prevCap, cur) : '—');
       const thisCap = capOf(t);
@@ -15905,8 +15898,8 @@ function renderProfitTierList() {
 
   // ── Legend
   const hint = document.createElement('div');
-  hint.style.cssText = 'font-size:11.5px;color:var(--text3);margin-top:4px;line-height:1.6;';
-  hint.innerHTML = '“Up to” is the cumulative gross revenue at which the <b>next</b> stage begins. A stage labelled “break-even” automatically caps at the book’s production cost. The final stage has no ceiling.';
+  hint.className = 'tier-hint';
+  hint.textContent = 'A stage called “break-even” ends when the book has paid for itself. The last stage has no limit.';
   list.appendChild(hint);
 
   // ── Validation + live preview live in #ps-summary so they redraw on every edit
@@ -15972,10 +15965,7 @@ function psRenderSummary(book, cur, productionCost) {
            <ul>${warnings.map(w => `<li>${w}</li>`).join('')}</ul>
          </div>
        </div>`
-    : `<div class="alert-card success">
-         <span style="font-size:var(--text-lg);line-height:1;">✓</span>
-         <div>Tiers look consistent.</div>
-       </div>`;
+    : '';
 
   // ── What-if simulator
   let defaultGross = productionCost > 0 ? Math.round(productionCost * 2) : 1000;
@@ -15991,9 +15981,9 @@ function psRenderSummary(book, cur, productionCost) {
     const label = escapeHtml(t.label || `Stage ${i + 1}`);
     const cTxt = c != null ? `up to ${fmt(c, cur)}` : 'no ceiling';
     return `<div class="preview-table-row">
-        <span>${label} <span style="color:var(--text3); font-size:var(--text-2xs);">· ${cTxt} · ${parseFloat(t.artistPct) || 0}%</span></span>
-        <span style="font-family:var(--font-mono);color:rgba(255,255,255,0.6);" title="Revenue falling in this stage">${fmt(r.revenue, cur)}</span>
-        <span style="font-family:var(--font-mono);color:var(--gold3);" title="Artist earns from this stage">${fmt(r.artist, cur)}</span>
+        <span>${label} <small>${cTxt} · ${parseFloat(t.artistPct) || 0}%</small></span>
+        <span title="Sales in this stage">${fmt(r.revenue, cur)}</span>
+        <span title="What the author earns from it">${fmt(r.artist, cur)}</span>
       </div>`;
   }).join('');
 
@@ -16001,25 +15991,22 @@ function psRenderSummary(book, cur, productionCost) {
     ${validationHtml}
     <div class="preview-container">
       <div class="preview-title-row">
-        <div class="settings-metric-label" style="color:rgba(255,255,255,.5);">Earnings split simulator</div>
-        <div style="display:flex;align-items:center;gap:8px;">
-          <span style="font-size:var(--text-xs);color:rgba(255,255,255,.55);">If gross revenue is</span>
-          <input id="ps-sim-input" type="number" inputmode="decimal" step="0.01" value="${gross}" style="width:120px;padding:6px 10px;font-size:var(--text-base);font-family:var(--font-mono);border:var(--stroke-hair) solid rgba(255,255,255,.14);border-radius:var(--r);background:rgba(255,255,255,.06);color:var(--on-inverse);outline:none;">
-          <span style="font-size:var(--text-xs);color:rgba(255,255,255,.55);">${escapeHtml(cur)}</span>
-        </div>
+        <h4>Try it out</h4>
+        <label class="ps-sim-field"><span>If the book earns ${escapeHtml(cur)}</span>
+          <input id="ps-sim-input" type="number" inputmode="decimal" step="0.01" value="${gross}"></label>
       </div>
       <div class="preview-bar">
         <div class="preview-bar-fill" style="width:${Math.max(0, Math.min(100, artistPct))}%;"></div>
       </div>
       <div class="preview-summary-values">
-        <span style="color:var(--gold3);font-family:var(--font-mono);">Artist ${fmt(sim.totalArtist, cur)} <span style="opacity:.65;">(${artistPct.toFixed(1)}%)</span></span>
-        <span style="color:rgba(255,255,255,.7);font-family:var(--font-mono);">Publisher ${fmt(sim.publisher, cur)}</span>
+        <span><small>Author, ${artistPct.toFixed(1)}%</small><strong>${fmt(sim.totalArtist, cur)}</strong></span>
+        <span><small>You</small><strong>${fmt(sim.publisher, cur)}</strong></span>
       </div>
       <div class="preview-table">
         <div class="preview-table-header">
-          <span>Stage</span><span>Revenue</span><span>Artist</span>
+          <span>Stage</span><span>Sales</span><span>Author</span>
         </div>
-        <div style="color:rgba(250,246,236,.85);">${tierRowsHtml || '<div style="font-size:var(--text-xs);color:rgba(255,255,255,.4);padding:6px 0;">Enter a revenue figure to preview the split.</div>'}</div>
+        <div>${tierRowsHtml || '<p class="tier-hint">Type an amount to see the split.</p>'}</div>
       </div>
     </div>`;
 

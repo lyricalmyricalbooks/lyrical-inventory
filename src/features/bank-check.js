@@ -6,6 +6,9 @@
 
 import { prettyShop, sameShopText } from '../lib/bank-names.js';
 import { escapeHtml as esc } from '../lib/html.js';
+import { moreIconHtml } from '../lib/more-icons.js';
+import { letterHtml } from '../lib/letter-tile.js';
+import { ringHtml } from './bento.js';
 import { parseStatement, mergeLines, bankSourceName, shopWords, accountLabel, BANK_LOCAL_KEY } from '../lib/bank-match.js';
 import { forgetGone, bankCopies, bankRowDoubles, appCostSource, artistPayoutsForBank, manualMatchCandidates } from '../lib/bank-ledger.js';
 import { loadBankCloud, onBankDataWritten, persistBankData } from '../lib/bank-store.js';
@@ -62,6 +65,7 @@ import {
   buildReconciliationPrintHtml,
 } from '../lib/bank-export.js';
 import {
+  bankWords,
   renderAccountCards,
   renderAccountChips,
   renderEnterpriseToolbar,
@@ -97,6 +101,8 @@ const PILES = [
   ['reconcile', 'Reconcile'],
   ['rules', 'Rules'],
 ];
+// The four piles are the big tiles; the rest are tools beside the dates.
+const PILE_ICON = { review: 'todo', done: 'check', aside: 'inbox', deposits: 'download' };
 
 let deps = null, host = null;
 let data = {
@@ -699,10 +705,11 @@ function render() {
   const banks = plaid?.items || [];
   if (!data.lines.length) {
     host.innerHTML = `<div class="bank-check">
-      <div class="bank-empty">
-        <p class="bank-hello-title">Sort your bank charges &amp; deposits</p>
-        <p class="finder-note">Bring in your bank or card charges and deposits. Business costs and other income go into your ledger, transfers and receipts match themselves, and you can reconcile statements to $0.00.</p>
-      </div>
+      <section class="bank-hello">
+        <span class="bank-hello-pic" aria-hidden="true"><i>${moreIconHtml('payments')}</i><i>${moreIconHtml('receipt-doc')}</i><i>${moreIconHtml('tax')}</i></span>
+        <h3 class="bank-hello-title">Sort your bank charges and deposits</h3>
+        <p>Business costs go into your books, and receipts match themselves.</p>
+      </section>
       ${renderMessage()}
       ${renderSources(banks)}
     </div>`;
@@ -740,6 +747,7 @@ function render() {
   const sortedOutCount = outRaw.done.length + outRaw.aside.length;
   const wanting = plaid?.configured ? banksNeedingYou(banks) : [];
   const pct = totalOut ? Math.round((sortedOutCount / totalOut) * 100) : 100;
+  const waitingCount = outRaw.review.length + outRaw.confirm.length;
   const cur = baseCurrency();
 
   const activeSelTotalCents = [...selectedIds].reduce((s, id) => {
@@ -851,11 +859,11 @@ function render() {
 
   host.innerHTML = `
     <div class="bank-check">
-      <section class="bank-head" aria-label="Bank charges">
+      <section class="bank-head${waitingCount ? '' : ' is-clear'}" aria-label="Bank charges">
+        ${ringHtml(pct, `${sortedOutCount} of ${totalOut} charges sorted`)}
         <div class="bank-tally">
-          <p class="bank-tally-title">${outRaw.review.length + outRaw.confirm.length ? `${outRaw.review.length + outRaw.confirm.length} charge${outRaw.review.length + outRaw.confirm.length === 1 ? '' : 's'} need${outRaw.review.length + outRaw.confirm.length === 1 ? 's' : ''} an answer` : 'Every charge has an answer'}</p>
-          <div class="bank-bar" role="progressbar" aria-label="Charges sorted" aria-valuemin="0" aria-valuemax="${totalOut}" aria-valuenow="${sortedOutCount}"><span style="width:${pct}%"></span></div>
-          <p class="bank-tally-sub">${sortedOutCount} of ${totalOut} money-out sorted in these dates</p>
+          <p class="bank-tally-title">${waitingCount ? `${waitingCount} charge${waitingCount === 1 ? ' needs' : 's need'} an answer` : 'Every charge has an answer'}</p>
+          <p class="bank-tally-sub">${sortedOutCount} of ${totalOut} sorted in these dates</p>
         </div>
         <div class="bank-head-actions">
           ${banks.length ? `<button type="button" class="btn gold" data-bank-sync ${busy ? 'disabled' : ''}>${busy === 'sync' ? 'Getting charges…' : 'Get new charges'}</button>` : ''}
@@ -863,16 +871,18 @@ function render() {
         </div>
       </section>
       ${renderMessage()}
+      <div class="bank-tiles" role="group" aria-label="Which charges to show">
+        ${PILES.filter(([value]) => PILE_ICON[value]).map(([value, label]) => `<button type="button" class="bank-tile" data-bank-pile="${value}" aria-pressed="${pile === value}"><span class="bank-tile-ic" aria-hidden="true">${moreIconHtml(PILE_ICON[value])}</span><strong>${counts[value]}</strong><span>${label}</span></button>`).join('')}
+      </div>
       <div class="bank-toolbar">
-        <div class="finder-period bank-piles" role="group" aria-label="Which view to show">
-          ${PILES.map(([value, label]) => `<button type="button" class="finder-period-btn" data-bank-pile="${value}" aria-pressed="${pile === value}">${label} <span class="bank-count">${counts[value]}</span></button>`).join('')}
+        <div class="bank-tools" role="group" aria-label="More bank views">
+          ${PILES.filter(([value]) => !PILE_ICON[value]).map(([value, label]) => `<button type="button" class="finder-period-btn" data-bank-pile="${value}" aria-pressed="${pile === value}">${label}</button>`).join('')}
         </div>
         <div class="finder-period bank-periods" role="group" aria-label="Which dates to show">
           ${PERIODS.map(([value, label]) => `<button type="button" class="finder-period-btn" data-bank-period="${value}" aria-pressed="${period === value}">${label}</button>`).join('')}
         </div>
       </div>
-      ${pile !== 'reconcile' && pile !== 'rules' ? renderAccountChips({ accounts, selectedAccount }) : ''}
-      ${pile !== 'reconcile' && pile !== 'rules' ? renderEnterpriseToolbar({ filters, sort: sortState, auditCount: (data.auditLog || []).length, showAudit, filtersOpen, groupShops, showGroupToggle: pile === 'review', hidePersonal, showHidePersonal: pile === 'register' }) : ''}
+      ${pile !== 'reconcile' && pile !== 'rules' ? renderEnterpriseToolbar({ accountChips: renderAccountChips({ accounts, selectedAccount }), filters, sort: sortState, auditCount: (data.auditLog || []).length, showAudit, filtersOpen, groupShops, showGroupToggle: pile === 'review', hidePersonal, showHidePersonal: pile === 'register' }) : ''}
       ${renderAuditDrawer({ auditLog: data.auditLog, open: showAudit })}
       ${renderBulkBar({ selectedIds, selectedTotal: fromCents(activeSelTotalCents), categories: categories(), currency: cur })}
       ${workspaceHtml}
@@ -972,8 +982,8 @@ function renderReview(result) {
     ${bills.length ? section('Is this your monthly bill?', 'Your subscription already counts this cost, so the charge is kept as its proof, not filed twice.', bills.map(billRow)) : ''}
     ${matches ? section('Is this the receipt?', 'This cost may already be in your books. Say yes and the charge is counted once; say no and it gets its own answer.', [...confirm.map(m => matchRow(m, true)), ...extra.combos.map(comboRow), ...extra.parts.map(partRow)]) : ''}
     ${extra.refunds.length ? section('Money back from a shop', 'A refund of a cost in your books. Say yes and the cost comes out of your expenses.', extra.refunds.map(refundRow)) : ''}
-    ${bizRows.length ? section('Possible business', 'Review these carefully — guessed as business or transfer, cash withdrawals, e-transfers, or flagged for review.', bizRows, possibleBusiness.length) : ''}
-    ${personalRows.length ? sectionWithAction('Likely personal & uncategorized', 'Skips matched receipts, monthly bills, refunds, cash, and anything flagged above.', personalRows, sweepBtn, likelyPersonal.length) : ''}
+    ${bizRows.length ? section('Possible business', 'Look at these one at a time.', bizRows, possibleBusiness.length) : ''}
+    ${personalRows.length ? sectionWithAction('Probably personal', 'Nothing here looks like a business cost.', personalRows, sweepBtn, likelyPersonal.length) : ''}
     ${ask.length ? kbHint : ''}
     ${plan.waiting.length ? waitingList(plan.waiting) : ''}`;
 }
@@ -991,7 +1001,7 @@ function guessNote(suggest, extra = '', { lineId = '', cash = false, compact = f
   const tip = `${level === 'sure' ? 'Strong history: you answered this the same way before' : level === 'likely' ? 'Some history or your own rules' : 'Little history: check it'} — ${why}${suggest.alt ? ` · or ${suggest.alt}` : ''}`;
   const canPickCat = Boolean(lineId && !cash && suggest.as === 'business' && categories().length);
   const destHtml = canPickCat
-    ? `<button type="button" class="bank-cat-trigger" data-bank-diff-cat="${esc(lineId)}" title="Change category">${esc(guessWords(suggest))} <span aria-hidden="true">▾</span></button>`
+    ? `<button type="button" class="bank-cat-trigger" data-bank-diff-cat="${esc(lineId)}" title="Change category">${esc(suggest.category || guessWords(suggest))} <span aria-hidden="true">▾</span></button>`
     : `<span class="bank-guess-as">→ ${esc(guessWords(suggest))}</span>`;
   return `<span class="bank-note bank-guess" title="${esc(tip)}"><span class="chip-status ${LEVEL_TONE[level]} sm">${esc(LEVEL_WORD[level])}</span>
     ${destHtml}${compact ? '' : `<span class="bank-why">${esc(why)}${suggest.alt ? ` · or ${esc(suggest.alt)}` : ''}</span>`}${extra ? `<span class="bank-why bank-why-extra">${esc(extra)}</span>` : ''}</span>`;
@@ -1080,8 +1090,8 @@ function refundRow({ refund, charge }) {
 }
 
 function renderDone({ done, unmatched }) {
-  return `${done.length ? section('Done', 'Matched to a receipt or a monthly bill, or filed as a business cost.', done.map(doneRow)) : emptyPile('Nothing done yet', 'Charges you answer as business, and charges that match a receipt, land here.')}
-    ${unmatched.length ? renderList('Receipts with no charge', 'Paid in cash, with another card, or the statement is not here yet.', unmatched.slice(0, 50).map(unmatchedRow), '', false, unmatched.length) : ''}`;
+  return `${done.length ? section('Done', 'In your books.', done.map(doneRow)) : emptyPile('Nothing done yet', 'Charges you answer as business, and charges that match a receipt, land here.')}
+    ${unmatched.length ? renderList('Receipts with no charge', 'Paid in cash or with another card.', unmatched.slice(0, 50).map(unmatchedRow), '', false, unmatched.length) : ''}`;
 }
 
 function renderAside({ aside }) {
@@ -1164,12 +1174,12 @@ function where(line) {
 function lineText(line, meta = '') {
   const raw = line.description || 'Charge';
   const pretty = prettyShop(raw) || raw;
-  const bankText = sameShopText(raw, pretty) ? '' : ` · ${esc(raw)}`;
+  const bankText = sameShopText(raw, pretty) || !bankWords(raw, pretty) ? '' : ` · ${esc(raw)}`;
   const memo = memoTextOf(line.id);
   const memoBit = memo ? ` · Memo: ${esc(memo)}` : '';
   const locked = reconciledLineMap(data.reconciliations).get(String(line.id));
   const reconChip = locked ? '<span class="chip-status emerald sm bank-recon-badge" title="Locked in reconciliation">R</span>' : '';
-  return `<span class="bank-line">
+  return `<span class="bank-line has-letter">${letterHtml(pretty)}
       <strong class="bank-shop" title="${esc(raw)}">
         <input type="checkbox" class="bank-row-chk" data-bank-select="${esc(line.id)}" aria-label="Select ${esc(pretty)}" ${selectedIds.has(line.id) ? 'checked' : ''}>
         <span class="bank-shop-text">${esc(pretty)}${reconChip ? ` ${reconChip}` : ''}</span>
@@ -1265,7 +1275,7 @@ function groupRow(group, series) {
   const allSelected = items.every(item => selectedIds.has(item.line.id));
   const kbCls = items.some(item => item.line.id === activeLineId) ? ' is-kb-focus' : '';
   return `<li class="bank-row bank-group${kbCls}" data-bank-group="${esc(key)}">
-    <span class="bank-line">
+    <span class="bank-line has-letter">${letterHtml(label || 'Charges')}
       <strong class="bank-shop">
         <input type="checkbox" class="bank-row-chk" data-bank-select-group="${esc(key)}" aria-label="Select all ${items.length} charges from ${esc(label || 'this shop')}" ${allSelected ? 'checked' : ''}>
         <span class="bank-shop-text">${esc(label || 'Charges')} <span class="chip-status gray sm">${items.length} charges</span></span>

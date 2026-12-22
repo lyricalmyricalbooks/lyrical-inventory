@@ -292,10 +292,9 @@ function renderMailingList() {
         <div class="empty-state sys-empty" style="padding: 2.5rem 1.5rem;">
           <div class="e-icon" aria-hidden="true">✉️</div>
           <strong>Your mailing list is empty</strong>
-          <span>Start building your reader list by adding subscribers manually above, or automatically populate it with every customer discovered across your sales channels.</span>
+          <span>Add readers above, or bring in everyone who has bought.</span>
           <div class="sys-empty-actions" style="margin-top: 1rem; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;">
-            <button class="btn gold lg" onclick="addAllBuyersToMailingList()">↓ Add all discovered buyers</button>
-            <button class="btn lg" onclick="focusMailingListAdd()">＋ Add manually</button>
+            <button class="btn gold lg" onclick="addAllBuyersToMailingList()">Add all buyers</button>
           </div>
         </div>
       </td></tr>`;
@@ -1504,10 +1503,7 @@ async function renderCampaigns() {
     : `<div class="empty-state sys-empty" style="padding:2rem 1.5rem;">
         <div class="e-icon" aria-hidden="true">📝</div>
         <strong>No saved drafts</strong>
-        <span>Draft campaigns to announce new book releases, discounts, or author events before sending them out.</span>
-        <div class="sys-empty-actions" style="margin-top:1rem;display:flex;justify-content:center;">
-          <button class="btn gold lg" onclick="openCampaignWizard()">＋ Create Campaign</button>
-        </div>
+        <span>Newsletters you start but don’t send wait here.</span>
       </div>`;
 
   sentList.innerHTML = sent.length
@@ -1537,10 +1533,7 @@ async function renderCampaigns() {
     : `<div class="empty-state sys-empty" style="padding:2rem 1.5rem;">
         <div class="e-icon" aria-hidden="true">📣</div>
         <strong>No sent campaigns yet</strong>
-        <span>Broadcast history and delivery statistics will appear here after your first newsletter or announcement send.</span>
-        <div class="sys-empty-actions" style="margin-top:1rem;display:flex;justify-content:center;">
-          <button class="btn gold lg" onclick="openCampaignWizard()">＋ Compose first campaign</button>
-        </div>
+        <span>Newsletters you send are listed here.</span>
       </div>`;
 }
 

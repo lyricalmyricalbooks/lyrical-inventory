@@ -1209,12 +1209,12 @@ function renderSheetsLog() {
         <td colspan="5" style="padding:0;border:none;">
           <div class="empty-state sheets-empty-state" style="padding:var(--space-6) var(--space-4);text-align:center;">
             <div class="e-icon" aria-hidden="true">📊</div>
-            <strong style="font-size:var(--text-base);font-weight:700;color:var(--content-primary);display:block;margin-bottom:var(--space-1);">No Sync Events Logged Yet</strong>
-            <p style="font-size:var(--text-xs);color:var(--content-secondary);max-width:400px;margin:0 auto var(--space-3);line-height:var(--leading-snug);">Connect your Google Sheet webhook to synchronize catalog stock, sales orders, and financial ledger events live to your spreadsheet.</p>
+            <strong style="font-size:var(--text-base);font-weight:700;color:var(--content-primary);display:block;margin-bottom:var(--space-1);">Nothing sent yet</strong>
+            <p style="font-size:var(--text-xs);color:var(--content-secondary);max-width:400px;margin:0 auto var(--space-3);line-height:var(--leading-snug);">Each sale and expense sent to your Google Sheet shows here.</p>
             <div style="display:flex;justify-content:center;gap:var(--space-2);flex-wrap:wrap;">
               <button type="button" class="btn sm gold" onclick="testSheets()" style="min-height:var(--target-min);display:inline-flex;align-items:center;gap:6px;" title="Test connection to Google Sheets">
                 <span aria-hidden="true">🔄</span>
-                <span>Test Webhook Connection</span>
+                <span>Test the link</span>
               </button>
             </div>
           </div>

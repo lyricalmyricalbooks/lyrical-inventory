@@ -11,7 +11,7 @@ test('Book Catalog settings cards no longer hand-roll a Playfair caption', () =>
   // The old one-off heading treatment (raw inline Playfair 17px div) must be
   // gone from both the live and the test-book catalog cards.
   expect(html).not.toMatch(/font-family:'Playfair Display',serif;font-size:17px;margin-bottom:4px;">Book Catalog</);
-  expect(html).not.toMatch(/<span>Test Book Catalog<\/span>/);
+  expect(html).not.toMatch(/<span>Test books<\/span>/);
 });
 
 test('.cat-settings-head only adds wrapping on top of the shared .sec-head layout', () => {
@@ -44,9 +44,8 @@ test('Book Catalog and Test Book Catalog markup use the sec-head titles/kicker/s
   expect(testEnd).toBeGreaterThan(testStart);
   const testBlock = html.slice(testStart, testEnd);
 
-  expect(testBlock).toMatch(/class="section-hed sec-head-title">Test Book Catalog</);
-  expect(testBlock).toMatch(/class="sec-head-badges"/);
-  // The "isolated sandbox" pill moved into the badges slot instead of being
-  // crammed into the same inline-styled row as the heading text.
-  expect(testBlock).toMatch(/ISOLATED TEST SANDBOX/);
+  expect(testBlock).toMatch(/class="section-hed sec-head-title">Test books</);
+  // One plain line says what the section is; no shouting badge beside it.
+  expect(testBlock).toMatch(/They never touch your real sales/);
+  expect(testBlock).not.toMatch(/SANDBOX/);
 });

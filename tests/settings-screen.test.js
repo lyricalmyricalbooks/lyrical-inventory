@@ -94,7 +94,7 @@ describe('Settings', () => {
     app.window.switchTab('sheets');
     app.window.switchSettingsSubTab('cloudservices');
     await vi.waitFor(() => {
-      expect($('cs-body').innerHTML).toContain('Feature routing');
+      expect($('cs-body').innerHTML).toContain('Older setup');
     }, { timeout: 5000 });
     expect(shown('settings-sec-cloudservices')).toBe(true);
     expect($('btn-subtab-cloudservices').hidden).toBe(true);

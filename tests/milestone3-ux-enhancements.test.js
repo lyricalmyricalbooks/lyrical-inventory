@@ -104,7 +104,7 @@ describe('Milestone 3 UX Enhancements (Features 18–25)', () => {
 
   describe('Feature 22: Settings Book Catalog Blank-State Resilience', () => {
     it('provides full-fidelity empty state in renderCatalogList when regularBooks is empty', () => {
-      expect(js).toContain('No Books in Production Catalogue');
+      expect(js).toContain('No books yet');
       expect(js).toContain('📚');
       expect(js).toContain('+ Add your first book');
       expect(js).toContain('openAddBookModal()');

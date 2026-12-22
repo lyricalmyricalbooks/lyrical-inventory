@@ -101,7 +101,7 @@ describe('cloud-api.js', () => {
     const html = document.getElementById('cs-body').innerHTML;
     expect(callSpy).not.toHaveBeenCalled();
     expect(html).toContain('Test Profile active');
-    expect(html).toContain('Feature routing');
+    expect(html).toContain('Older setup');
     expect(html).toContain('Test mode');
     expect(html).not.toContain('Check failed');
   });
@@ -160,9 +160,9 @@ describe('cloud-api.js', () => {
 
     const html = document.getElementById('cs-body').innerHTML;
     expect(html).toContain('inventory-functions@lyricalmyrical-37c46.iam.gserviceaccount.com');
-    expect(html).toContain('Email delivery (Gmail OAuth)');
+    expect(html).toContain('Sent from your shop’s Gmail.');
     expect(html).toContain('Connected as shop@example.com');
-    expect(html).toContain('Firebase Cloud');
+    expect(html).toContain('Online');
     expect(html).not.toContain('Test Profile active');
     expect(document.getElementById('cs-advanced-legacy').open).toBe(false);
     expect(document.querySelector('[data-cs-mail-extra]').hidden).toBe(true);

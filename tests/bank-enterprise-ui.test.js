@@ -549,7 +549,7 @@ describe('Enterprise Bank Check persistence, selects, tombstones, and re-split r
     // Section split: Canada Post -> Possible business (1); Metro, Bakery, Amazon -> Likely personal (3)
     const heads = [...host.querySelectorAll('.bank-section-head h4')].map(el => el.textContent.replace(/\s+/g, ' ').trim());
     expect(heads[0]).toBe('Possible business 1');
-    expect(heads[1]).toBe('Likely personal & uncategorized 3');
+    expect(heads[1]).toBe('Probably personal 3');
 
     // Safe sweep marks Metro, Bakery, Amazon as Personal — skips Canada Post!
     host.querySelector('[data-bank-sweep-personal]').click();
