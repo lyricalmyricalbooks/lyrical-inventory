@@ -1,6 +1,8 @@
 // The assistant home: one ask box, what needs you, what changed (with Undo),
 // and four buttons to the other agent pages. Pure string builders.
 import { BOOK_EXPENSE_OP_TYPE } from '../expense-op.js';
+import { invoiceAmountOwed } from '../../lib/invoice-payments.js';
+import { daysLate, invoiceReminderState } from '../../lib/payment-reminders.js';
 
 const NEEDS_SHOWN = 4;
 const DONE_SHOWN = 4;
@@ -17,8 +19,36 @@ const shortDate = (value) => {
   return d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '';
 };
 
+/** One row per late invoice, so it says who owes what and can be chased here. */
+function overdueRows(bookId, { books, states, today }) {
+  const late = (states?.[bookId]?.invoices || []).filter(
+    (i) => i?.status === 'sent' && i.dueDate && i.dueDate < today,
+  );
+  return late
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+    .map((inv) => {
+      const days = daysLate(inv, today);
+      const reminded = invoiceReminderState(inv);
+      const email = String(inv.storeEmail || '').trim();
+      const currency = inv.currencyCode || inv.currency || books?.[bookId]?.currency || '';
+      return {
+        title: `${inv.storeName || 'A customer'} owes ${[currency, Number(invoiceAmountOwed(inv)).toFixed(2)].filter(Boolean).join('\u00a0')}`,
+        detail: [
+          `${inv.num || 'Invoice'} · ${plural(days, 'day', 'days')} late`,
+          books?.[bookId]?.title,
+          reminded.snoozedUntil && today <= reminded.snoozedUntil ? 'promised to pay' : '',
+          reminded.count ? `reminded ${reminded.count === 1 ? 'once' : `${reminded.count} times`}` : '',
+          email ? '' : 'no email on file',
+        ].filter(Boolean).join(' · '),
+        action: email ? 'chase' : 'invoice',
+        key: String(inv.id),
+        label: email ? (reminded.count ? 'Chase again' : 'Remind') : 'Open',
+      };
+    });
+}
+
 /** Everything waiting on the publisher, most pressing first. */
-export function needsYou({ batches = [], records = [], signals = [] } = {}) {
+export function needsYou({ batches = [], records = [], signals = [], books = {}, states = {}, today = '' } = {}) {
   const rows = [];
   for (const x of records) {
     if (x.opType === BOOK_EXPENSE_OP_TYPE && (x.expenseStatus === 'unknown' || x.expenseStatus === 'failed')) {
@@ -48,7 +78,15 @@ export function needsYou({ batches = [], records = [], signals = [] } = {}) {
   }
   for (const s of signals) {
     if (s.status !== 'blocked' && s.status !== 'warn') continue;
-    rows.push({ title: s.label, detail: s.detail, action: 'signal', key: s.id, label: 'Look' });
+    if (s.id?.startsWith('money-invoice-overdue:')) {
+      const each = overdueRows(s.bookId, { books, states, today });
+      if (each.length) {
+        rows.push(...each);
+        continue;
+      }
+    }
+    // `fix` is the to-do list's own button, which goes straight to the job.
+    rows.push({ title: s.label, detail: s.detail, fix: s.fix, action: 'signal', key: s.id, label: 'Look' });
   }
   return rows;
 }
@@ -78,8 +116,10 @@ export function doneRecently({ records = [], step = '' } = {}) {
   return rows;
 }
 
-const rowHtml = (r, primary, esc, btn) =>
-  `<li class="ag-row"><div class="ag-row-what"><strong>${esc(r.title)}</strong>${r.detail ? `<span>${esc(r.detail)}</span>` : ''}</div>${btn(r.action, r.label, r.key, primary)}</li>`;
+const rowHtml = (r, primary, esc, btn, fixHtml) =>
+  `<li class="ag-row"><div class="ag-row-what"><strong>${esc(r.title)}</strong>${r.detail ? `<span>${esc(r.detail)}</span>` : ''}</div>${
+    r.fix && fixHtml ? fixHtml(r.fix, `btn sys-target ag-fix ${primary ? 'gold' : 'ghost'}`) : btn(r.action, r.label, r.key, primary)
+  }</li>`;
 
 export function renderAskHtml({ esc, btn, followUp = false }) {
   const questions = HOME_QUESTIONS.map(
@@ -95,7 +135,7 @@ export function renderAskHtml({ esc, btn, followUp = false }) {
   </div>`;
 }
 
-export function renderNeedsHtml({ rows = [], ready = true, esc, btn }) {
+export function renderNeedsHtml({ rows = [], ready = true, esc, btn, fixHtml }) {
   if (!ready) {
     return '<h2>Needs you</h2><div class="ag-list"><p class="ag-row-note" role="status">Loading your records…</p></div>';
   }
@@ -103,10 +143,10 @@ export function renderNeedsHtml({ rows = [], ready = true, esc, btn }) {
     return '<h2>Needs you</h2><div class="ag-list"><div class="ag-row-note"><strong>Nothing needs you right now</strong><span>Stock, invoices and receipts look fine.</span></div></div>';
   }
   const more = rows.length > NEEDS_SHOWN
-    ? `<div class="ag-list-more">${btn('route', `See your to-do list (${rows.length - NEEDS_SHOWN} more here)`, 'todo')}</div>`
+    ? `<div class="ag-list-more">${btn('route', 'See your whole to-do list', 'todo')}</div>`
     : '';
   return `<h2>Needs you <span class="ag-count">${rows.length}</span></h2>
-    <ul class="ag-list">${rows.slice(0, NEEDS_SHOWN).map((r, i) => rowHtml(r, i === 0, esc, btn)).join('')}</ul>${more}`;
+    <ul class="ag-list">${rows.slice(0, NEEDS_SHOWN).map((r, i) => rowHtml(r, i === 0, esc, btn, fixHtml)).join('')}</ul>${more}`;
 }
 
 export function renderDoneHtml({ rows = [], esc, btn }) {

@@ -560,8 +560,11 @@ export async function mount(app) {
     const signals = ready()
       ? (app.attention?.() || buildAttentionSignals(app.context().input)).signals
       : [];
-    return needsYou({ batches: openBatches(), records: records(), signals });
+    const { books, states, today: day } = app.context();
+    return needsYou({ batches: openBatches(), records: records(), signals, books, states, today: day });
   }
+  const needsHtml = () =>
+    renderNeedsHtml({ rows: needRows(), ready: ready(), esc, btn, fixHtml: app.fixControl });
   function draw({ preserveDrafts = true } = {}) {
     if (!authorized()) return hide();
     if (!active || !intel) return;
@@ -591,7 +594,7 @@ export async function mount(app) {
     patchView(
       below,
       home
-        ? renderNeedsHtml({ rows: needRows(), ready: ready(), esc, btn }) +
+        ? needsHtml() +
             renderDoneHtml({ rows: doneRecently({ records: records(), step: undo ? notice : '' }), esc, btn }) +
             renderLinksHtml({ btn }) +
             `<div id="ag-home-ledger">${homeLedger()}</div>`
@@ -608,7 +611,7 @@ export async function mount(app) {
     drawer.innerHTML = renderDrawerHtml({
       ctx,
       chips,
-      needsHtml: renderNeedsHtml({ rows: needRows(), ready: ready(), esc, btn }),
+      needsHtml: needsHtml(),
       recentStepLedgerHtml: liveSteps.length ? stepLedgerHtml(liveSteps) : '',
       areas,
       btn,
@@ -1199,6 +1202,12 @@ export async function mount(app) {
       case 'invoice':
         window.openMoneyRecord({ to: 'invoice', id });
         return;
+      case 'chase':
+        // The app's own reminder: it asks before anything is emailed. The
+        // panel closes first so that question is not hidden behind it.
+        drawer.close();
+        await app.remindInvoice(id);
+        break;
       case 'signal':
         drawer.close();
         app.openTodoItem(id);
@@ -1659,6 +1668,8 @@ export async function mount(app) {
   current = api;
   for (const node of nodes)
     listen(node, 'click', (e) => {
+      // To-do buttons are handled app-wide; get the panel out of their way.
+      if (e.target.closest('[data-fix]')) drawer.close();
       const button = e.target.closest('[data-agent]');
       if (!button || button.disabled) return;
       button.disabled = true;
