@@ -7,7 +7,7 @@
       <EmailAddress>lyricalmyricalbooks@gmail.com</EmailAddress>
     </Sender>
     <MessageNumber>1</MessageNumber>
-    <SentDateTime>20261221T235718Z</SentDateTime>
+    <SentDateTime>20261222T000607Z</SentDateTime>
     <DefaultLanguageOfText>eng</DefaultLanguageOfText>
     <DefaultPriceType>01</DefaultPriceType>
     <DefaultCurrencyCode>CAD</DefaultCurrencyCode>
@@ -46,6 +46,16 @@
       <Measure>
         <MeasureType>02</MeasureType>
         <Measurement>5.83</Measurement>
+        <MeasureUnitCode>in</MeasureUnitCode>
+      </Measure>
+      <Measure>
+        <MeasureType>03</MeasureType>
+        <Measurement>10</Measurement>
+        <MeasureUnitCode>mm</MeasureUnitCode>
+      </Measure>
+      <Measure>
+        <MeasureType>03</MeasureType>
+        <Measurement>0.39</Measurement>
         <MeasureUnitCode>in</MeasureUnitCode>
       </Measure>
       <Measure>
@@ -245,6 +255,16 @@
         <MeasureUnitCode>in</MeasureUnitCode>
       </Measure>
       <Measure>
+        <MeasureType>03</MeasureType>
+        <Measurement>10</Measurement>
+        <MeasureUnitCode>mm</MeasureUnitCode>
+      </Measure>
+      <Measure>
+        <MeasureType>03</MeasureType>
+        <Measurement>0.39</Measurement>
+        <MeasureUnitCode>in</MeasureUnitCode>
+      </Measure>
+      <Measure>
         <MeasureType>08</MeasureType>
         <Measurement>218</Measurement>
         <MeasureUnitCode>gr</MeasureUnitCode>
@@ -435,6 +455,16 @@
       <Measure>
         <MeasureType>02</MeasureType>
         <Measurement>8.27</Measurement>
+        <MeasureUnitCode>in</MeasureUnitCode>
+      </Measure>
+      <Measure>
+        <MeasureType>03</MeasureType>
+        <Measurement>10</Measurement>
+        <MeasureUnitCode>mm</MeasureUnitCode>
+      </Measure>
+      <Measure>
+        <MeasureType>03</MeasureType>
+        <Measurement>0.39</Measurement>
         <MeasureUnitCode>in</MeasureUnitCode>
       </Measure>
       <Measure>
@@ -647,6 +677,16 @@
         <MeasureUnitCode>in</MeasureUnitCode>
       </Measure>
       <Measure>
+        <MeasureType>03</MeasureType>
+        <Measurement>10</Measurement>
+        <MeasureUnitCode>mm</MeasureUnitCode>
+      </Measure>
+      <Measure>
+        <MeasureType>03</MeasureType>
+        <Measurement>0.39</Measurement>
+        <MeasureUnitCode>in</MeasureUnitCode>
+      </Measure>
+      <Measure>
         <MeasureType>08</MeasureType>
         <Measurement>450</Measurement>
         <MeasureUnitCode>gr</MeasureUnitCode>
@@ -856,6 +896,16 @@
         <MeasureUnitCode>in</MeasureUnitCode>
       </Measure>
       <Measure>
+        <MeasureType>03</MeasureType>
+        <Measurement>10</Measurement>
+        <MeasureUnitCode>mm</MeasureUnitCode>
+      </Measure>
+      <Measure>
+        <MeasureType>03</MeasureType>
+        <Measurement>0.39</Measurement>
+        <MeasureUnitCode>in</MeasureUnitCode>
+      </Measure>
+      <Measure>
         <MeasureType>08</MeasureType>
         <Measurement>220</Measurement>
         <MeasureUnitCode>gr</MeasureUnitCode>
@@ -1050,6 +1100,16 @@
       <Measure>
         <MeasureType>02</MeasureType>
         <Measurement>7.01</Measurement>
+        <MeasureUnitCode>in</MeasureUnitCode>
+      </Measure>
+      <Measure>
+        <MeasureType>03</MeasureType>
+        <Measurement>22</Measurement>
+        <MeasureUnitCode>mm</MeasureUnitCode>
+      </Measure>
+      <Measure>
+        <MeasureType>03</MeasureType>
+        <Measurement>0.87</Measurement>
         <MeasureUnitCode>in</MeasureUnitCode>
       </Measure>
       <Measure>
@@ -1251,6 +1311,16 @@
         <MeasureUnitCode>in</MeasureUnitCode>
       </Measure>
       <Measure>
+        <MeasureType>03</MeasureType>
+        <Measurement>10</Measurement>
+        <MeasureUnitCode>mm</MeasureUnitCode>
+      </Measure>
+      <Measure>
+        <MeasureType>03</MeasureType>
+        <Measurement>0.39</Measurement>
+        <MeasureUnitCode>in</MeasureUnitCode>
+      </Measure>
+      <Measure>
         <MeasureType>08</MeasureType>
         <Measurement>400</Measurement>
         <MeasureUnitCode>gr</MeasureUnitCode>
@@ -1445,6 +1515,16 @@
       <Measure>
         <MeasureType>02</MeasureType>
         <Measurement>7.48</Measurement>
+        <MeasureUnitCode>in</MeasureUnitCode>
+      </Measure>
+      <Measure>
+        <MeasureType>03</MeasureType>
+        <Measurement>10</Measurement>
+        <MeasureUnitCode>mm</MeasureUnitCode>
+      </Measure>
+      <Measure>
+        <MeasureType>03</MeasureType>
+        <Measurement>0.39</Measurement>
         <MeasureUnitCode>in</MeasureUnitCode>
       </Measure>
       <Measure>
