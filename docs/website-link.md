@@ -381,8 +381,8 @@ The stockroom can ask Claude without holding the key. It POSTs JSON to the websi
 (`https://us-central1-lyricalmyrical-web-v2.cloudfunctions.net/stockroomClaude`) with `Authorization: Bearer <stockroom
 ID token>`. The website checks that token against the inventory project (owner's verified email only), its own origin
 list (`STOCKROOM_ORIGINS`, kept apart from the shop's) and a rate limit. The key, the owner's Quick / Best writing choice,
-the monthly limit and the meter are the website's (Settings › General › AI writing assistant; `adminSecrets/ai` and
-`adminSecrets/claudeUsage`), so both apps share one budget and one out-of-credits pause.
+the monthly limit and the meter are the website's (Settings › General › AI writing assistant › Claude; `adminSecrets/ai` and
+`adminSecrets/claudeUsage`; for the inventory app alone since 22 December 2026: the website's own AI is DeepSeek).
 
 Request `op`:
 - `"status"`: `{ meter }` only, nothing sent to Anthropic.
