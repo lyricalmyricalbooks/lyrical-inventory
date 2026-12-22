@@ -202,7 +202,9 @@ describe('editor wiring', () => {
 
   it('never reopens a paid or cancelled invoice as owed when it is edited', () => {
     expect(app).toContain("if (old.status === 'paid' || old.status === 'cancelled') payload.status = old.status;");
-    expect(app).toContain("const shouldAutoStripe = payload.status === 'sent'");
+    // Only a finalised invoice gets a pay link.
+    expect(app).toContain('if (wantsStripeLink(payload)) {');
+    expect(app).toContain("return inv.status === 'sent' && settings.stripeAuto !== false");
   });
 
   it('has Save draft and Duplicate', () => {

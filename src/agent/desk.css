@@ -754,3 +754,102 @@
     animation: none;
   }
 }
+
+/* Checking an invoice or a payment before it is saved. */
+.ag-draft [data-draft='money'] {
+  scroll-margin-top: 76px;
+}
+.ag-money-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+}
+.ag-pill {
+  flex: none;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  border-radius: var(--r-pill);
+  padding: var(--space-1) var(--space-3);
+  color: var(--cl-on-tile);
+}
+.ag-pill-invoice {
+  background: var(--cl-sky);
+}
+.ag-pill-paid {
+  background: var(--cl-mint);
+}
+.ag-money-lines {
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+}
+.ag-money-lines li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+.ag-money-lines li div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ag-money-lines span,
+.ag-money-note {
+  font-size: var(--text-sm);
+  color: var(--text2);
+}
+.ag-money-lines b {
+  white-space: nowrap;
+}
+.ag-money-note:empty {
+  display: none;
+}
+.ag-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+.ag-field {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  min-width: 0;
+}
+.ag-field input,
+.ag-field select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+}
+.ag-pay-rate:not([hidden]) {
+  margin-top: var(--space-3);
+  max-width: 16rem;
+}
+.ag-money-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.ag-money-foot [data-agent='full-invoice'] {
+  margin-inline-start: auto;
+}
+.ag-row-acts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+@media (max-width: 768px) {
+  .ag-row-acts {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-1);
+  }
+}

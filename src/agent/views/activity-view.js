@@ -1,3 +1,4 @@
+import { INVOICE_KINDS } from './home-view.js';
 import { escapeHtml } from '../../lib/html.js';
 import { BOOK_EXPENSE_OP_TYPE, recoveryActionsForOp } from '../expense-op.js';
 import { emptyStateHtml, statusBadge } from '../ui-primitives.js';
@@ -71,6 +72,7 @@ function isAgentApprovedRecord(x) {
     x.opType === BOOK_EXPENSE_OP_TYPE ||
     x.kind === 'receipt' ||
     x.kind === 'quicklog' ||
+    INVOICE_KINDS.includes(x.kind) ||
     (x.kind === 'proposal' && ['applied', 'executed', 'done', 'verified'].includes(status))
   );
 }
@@ -105,6 +107,7 @@ function originLabel(x) {
     return 'Existing scheduled email check';
   }
   if (x.kind === 'quicklog') return 'Logged from the assistant';
+  if (INVOICE_KINDS.includes(x.kind)) return 'Done from the assistant';
   if (x.opType === BOOK_EXPENSE_OP_TYPE || x.kind === 'receipt') {
     return 'Agent-approved change';
   }
@@ -119,7 +122,7 @@ function reversibilitySummary(x, isExpOp) {
     if (x.expenseStatus === 'unknown') return 'Verify saved records before retrying.';
     if (x.expenseStatus === 'failed') return 'Not saved — safe to review and approve again.';
   }
-  if ((x.kind === 'receipt' && x.items?.length) || x.kind === 'quicklog') return 'You can undo this.';
+  if ((x.kind === 'receipt' && x.items?.length) || x.kind === 'quicklog' || INVOICE_KINDS.includes(x.kind)) return 'You can undo this.';
   if (x.kind === 'proposal' && x.status === 'open') return 'Draft only — not applied.';
   return 'Recorded for review history.';
 }
@@ -151,6 +154,8 @@ function renderEntryCard(x, { btn, esc, line, card, hasExecution }) {
       : '') +
     (isExpOp && x.expenseStatus === 'verified' ? btn('undo-expense', 'Undo', x.id) : '') +
     (x.kind === 'quicklog' && !x.undoneAt ? btn('undo-log', 'Undo', x.id) : '') +
+    (x.kind === 'invoice-made' && !x.undoneAt ? btn('undo-invoice', 'Undo', x.id) : '') +
+    (x.kind === 'invoice-paid' && !x.undoneAt ? btn('undo-payment', 'Undo', x.id) : '') +
     (!isExpOp && x.kind === 'receipt' && x.items?.length && !x.undoneAt
       ? x.items.every((i) => i.restore?.length)
         ? btn('undo-edits', 'Undo', x.id)

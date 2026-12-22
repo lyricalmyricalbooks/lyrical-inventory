@@ -48,6 +48,7 @@ import {
   renderLoggedHtml,
   renderNeedsHtml,
 } from './views/home-view.js';
+import { renderInvoiceCard, renderPaymentCard, shortNote } from './money-card.js';
 import { fromWebsite, isWebsiteTool, runWebsiteTool, websiteEdits, websiteLinkOn, websiteTools } from './website.js';
 import './desk.css';
 
@@ -118,6 +119,7 @@ export async function mount(app) {
   draft.hidden = true;
   draft.innerHTML = `<div data-draft="card" hidden><h2>Check before I log it</h2>
     <p class="ql-note" role="status" hidden></p><div class="ql-body"></div><div class="ql-inline-foot"></div></div>
+    <div data-draft="money" hidden></div>
     <div data-draft="logged"></div>`;
   root.after(draft);
   const drawer = document.createElement('dialog');
@@ -162,7 +164,10 @@ export async function mount(app) {
     reviewCursor = 0,
     quickLog = null,
     drafting = false,
-    justLogged = '';
+    justLogged = '',
+    // The invoice or payment being checked on the home screen.
+    moneyCard = null;
+  const invoicing = () => app.invoicing?.() || import('./invoice-actions.js');
   const stockCaseMap = new Map();
   const hydrateStockCases = () => {
     stockCaseMap.clear();
@@ -391,6 +396,7 @@ export async function mount(app) {
   function hide() {
     drafting = false;
     justLogged = '';
+    moneyCard = null;
     quickLog?.cancelInline?.();
     for (const n of nodes) n.hidden = true;
     drawer.close();
@@ -445,7 +451,10 @@ export async function mount(app) {
     briefing();
   }
   function navigate(next) {
-    if (next !== 'assistant') justLogged = '';
+    if (next !== 'assistant') {
+      justLogged = '';
+      moneyCard = null;
+    }
     drawer.close();
     page = next;
     reviewCursor = 0;
@@ -582,20 +591,28 @@ export async function mount(app) {
     return needsYou({ batches: openBatches(), records: records(), signals, books, states, today: day });
   }
   const needsHtml = () =>
-    renderNeedsHtml({ rows: needRows(), ready: ready(), esc, btn, fixHtml: app.fixControl });
+    renderNeedsHtml({
+      rows: needRows(), ready: ready(), esc, btn, fixHtml: app.fixControl,
+      quiet: Boolean(moneyCard || drafting || justLogged),
+    });
   // The card belongs to Quick log, which redraws it itself; this only shows or
   // hides it, and lists what was just logged with its Undo.
   function paintDraft() {
     const saved = !drafting && justLogged ? get(justLogged) : null;
-    const logged = saved && !saved.undoneAt ? saved : null;
-    draft.hidden = !active || page !== 'assistant' || (!drafting && !logged);
+    const logged = saved && !saved.undoneAt && !moneyCard ? saved : null;
+    draft.hidden = !active || page !== 'assistant' || (!drafting && !logged && !moneyCard);
     draft.querySelector('[data-draft="card"]').hidden = !drafting;
+    const money = draft.querySelector('[data-draft="money"]');
+    money.hidden = !moneyCard;
+    // Filled once when it opens, so a redraw never resets what he has typed.
+    if (!moneyCard) money.innerHTML = '';
     patchView(draft.querySelector('[data-draft="logged"]'), logged ? renderLoggedHtml({ record: logged, esc, btn }) : '');
   }
   async function startDraft(quick, said) {
     if (!ready()) throw Error('Waiting for current records.');
     quickLog = quick;
     justLogged = '';
+    moneyCard = null;
     drafting = true;
     // Already on the home screen: stay put, so switching tabs can't undo the scroll below.
     if (page === 'assistant' && el('tab-intel').classList.contains('active')) paintDraft();
@@ -620,6 +637,52 @@ export async function mount(app) {
     );
     // Bring the whole card up, so Log it is not hidden under the bottom bar.
     if (drafting) setTimeout(() => card.scrollIntoView?.({ block: 'start', behavior: 'smooth' }), 120);
+  }
+  function openMoneyCard(type, preview) {
+    quickLog?.cancelInline?.();
+    drafting = false;
+    justLogged = '';
+    drawer.close();
+    moneyCard = { type, preview };
+    if (page !== 'assistant' || !el('tab-intel').classList.contains('active')) navigate('assistant');
+    const money = draft.querySelector('[data-draft="money"]');
+    money.innerHTML = type === 'invoice'
+      ? renderInvoiceCard({ preview, esc, btn })
+      : renderPaymentCard({ preview, today: today(), esc, btn });
+    draw();
+    setTimeout(() => money.scrollIntoView?.({ block: 'start', behavior: 'smooth' }), 120);
+  }
+  // Kept in the journal like a logged entry, so Undo survives a reload.
+  async function recordMoney(record) {
+    const id = 'money-' + crypto.randomUUID();
+    moneyCard = null;
+    try {
+      await save({ id, status: 'done', name: record.title, summary: `${record.title} · ${record.detail}`, ...record });
+      justLogged = id;
+    } catch (err) {
+      warn(Error('Saved, but its Undo could not be kept here. Change it from the invoice instead.'));
+      console.error('Agent: could not keep the invoice record', err);
+    }
+  }
+  const amountText = (currency, amount) => `${currency}\u00a0${Number(amount).toFixed(2)}`;
+  // Keeps the rate box and the short-payment line in step with what is typed.
+  async function paymentTyped(lookUp) {
+    const card = moneyCard;
+    if (card?.type !== 'payment') return;
+    const { preview } = card;
+    const money = draft.querySelector('[data-draft="money"]');
+    const currency = el('ag-pay-cur').value;
+    money.querySelector('[data-short]').textContent = shortNote({ preview, amount: Number(el('ag-pay-amount').value), currency });
+    const foreign = currency !== preview.bookCurrency;
+    money.querySelector('.ag-pay-rate').hidden = !foreign;
+    if (!lookUp) return;
+    const input = el('ag-pay-rate');
+    input.value = '';
+    money.querySelector('[data-rate-label]').textContent = `1 ${currency} in ${preview.bookCurrency}`;
+    if (!foreign) return;
+    const rate = await (await invoicing()).lookupRate(currency, preview.bookCurrency, el('ag-pay-date').value);
+    // A rate typed meanwhile is his, and a stale answer is for another currency.
+    if (rate && moneyCard === card && el('ag-pay-cur').value === currency && !input.value) input.value = Number(rate).toFixed(4);
   }
   // What Log it saved is kept in the agent's journal, so it can still be taken
   // back after the screen is reloaded.
@@ -1484,6 +1547,104 @@ export async function mount(app) {
         notice = left.length ? 'Some changes could not be saved. Try Undo again.' : 'Undone.';
         break;
       }
+      case 'make-invoice': {
+        const [bookId, storeId] = JSON.parse(id);
+        if (!ready()) throw Error('Waiting for current records.');
+        openMoneyCard('invoice', (await invoicing()).previewShopInvoice(bookId, storeId));
+        return;
+      }
+      case 'mark-paid': {
+        if (!ready()) throw Error('Waiting for current records.');
+        const preview = (await invoicing()).previewPayment(id);
+        openMoneyCard('payment', preview);
+        // An invoice in another currency needs its rate straight away.
+        if (preview.currency !== preview.bookCurrency) await paymentTyped(true);
+        return;
+      }
+      case 'money-cancel':
+        moneyCard = null;
+        break;
+      case 'full-invoice': {
+        if (moneyCard?.type !== 'invoice') return;
+        const { bookId, storeId } = moneyCard.preview;
+        moneyCard = null;
+        draw();
+        app.switchBook(bookId);
+        if (app.context().activeBook !== bookId || !ready()) throw Error('Select the invoice owner first.');
+        window.openCreateInvoice(storeId);
+        return;
+      }
+      case 'save-invoice': {
+        if (moneyCard?.type !== 'invoice') return;
+        if (!ready()) throw Error('Waiting for current records.');
+        const { preview } = moneyCard;
+        const dueDate = el('ag-inv-due').value;
+        const email = el('ag-inv-email').value.trim();
+        const jobs = await invoicing();
+        if (!authorized() || moneyCard?.preview !== preview) return;
+        const { invoice } = jobs.createShopInvoice(preview, { dueDate, email });
+        await recordMoney({
+          kind: 'invoice-made',
+          title: `Invoice ${invoice.num} · ${amountText(preview.currency, invoice.total)}`,
+          detail: [preview.storeName, dueDate && 'due ' + new Date(dueDate + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' })].filter(Boolean).join(' · '),
+          made: { bookId: preview.bookId, invoiceId: invoice.id, num: invoice.num, updatedAt: invoice.updatedAt },
+        });
+        break;
+      }
+      case 'save-payment': {
+        if (moneyCard?.type !== 'payment') return;
+        if (!ready()) throw Error('Waiting for current records.');
+        const { preview } = moneyCard;
+        const entry = {
+          amount: el('ag-pay-amount').value,
+          currency: el('ag-pay-cur').value,
+          date: el('ag-pay-date').value,
+          rate: el('ag-pay-rate').value,
+          method: el('ag-pay-method').value,
+        };
+        const jobs = await invoicing();
+        if (!authorized() || moneyCard?.preview !== preview) return;
+        const snapshot = jobs.payInvoice(preview.invoiceId, entry);
+        await recordMoney({
+          kind: 'invoice-paid',
+          title: `${preview.num} marked paid · ${snapshot.received}`,
+          detail: [preview.storeName, entry.method].filter(Boolean).join(' · '),
+          snapshot,
+        });
+        break;
+      }
+      case 'email-invoice': {
+        if (!x || x.kind !== 'invoice-made' || x.undoneAt) return;
+        await (await invoicing()).emailMadeInvoice(x.made.invoiceId);
+        await save({ ...x, emailed: true });
+        break;
+      }
+      case 'undo-invoice':
+      case 'undo-payment': {
+        const kind = a === 'undo-invoice' ? 'invoice-made' : 'invoice-paid';
+        if (!x || x.kind !== kind || x.undoneAt) return;
+        if (!ready()) throw Error('Waiting for current records.');
+        if (x.conflict) throw Error('Choose which version of this record to keep first.');
+        const jobs = await invoicing();
+        const made = kind === 'invoice-made';
+        const question = made
+          ? `${x.made.num} is removed and its sales go back to not billed.${x.emailed ? ' You opened the email for it, so if you sent it, tell them it is cancelled.' : ''}`
+          : `${x.snapshot.num} goes back to unpaid and ${x.snapshot.storeName} owes it again.${x.snapshot.stripeLink ? ' Its Stripe pay link stays off; make a new one from the invoice.' : ''}`;
+        if (made && jobs.madeInvoiceBlock(x.made)) throw Error(jobs.madeInvoiceBlock(x.made));
+        if (!(await confirmDialog(question, {
+          title: made ? 'Delete this invoice?' : 'Undo this payment?',
+          okLabel: made ? 'Delete invoice' : 'Undo payment',
+          cancelLabel: 'Keep', danger: true,
+        }))) return;
+        // Read again: another tap or device may have undone it meanwhile.
+        const now = get(x.id);
+        if (!authorized() || !now || now.undoneAt) return;
+        if (made) jobs.removeMadeInvoice(now.made);
+        else jobs.undoPayment(now.snapshot);
+        await save({ ...now, status: 'Undone', undoneAt: Date.now() });
+        notice = made ? 'Invoice removed.' : 'Payment taken back.';
+        break;
+      }
       case 'undo-log': {
         if (!x || x.kind !== 'quicklog' || x.undoneAt) return;
         if (!ready()) throw Error('Waiting for current records.');
@@ -1814,6 +1975,12 @@ export async function mount(app) {
           button.disabled = false;
         });
     });
+  listen(draft, 'input', (e) => {
+    if (e.target.id === 'ag-pay-amount') void paymentTyped(false).catch(warn);
+  });
+  listen(draft, 'change', (e) => {
+    if (e.target.id === 'ag-pay-cur' || e.target.id === 'ag-pay-date') void paymentTyped(true).catch(warn);
+  });
   listen(root, 'input', (e) => {
     if (!authorized() || !inlineEdit || e.target.id !== 'ag-inline-value') return;
     inlineEdit.value = e.target.value;
