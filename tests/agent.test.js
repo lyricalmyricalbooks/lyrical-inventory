@@ -1061,6 +1061,18 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
     expect(pageTitle()).toBe('home');
   });
 
+  it('hands Remind to the app, which asks before anything is sent', async () => {
+    const { app } = await mountDesk();
+    app.remindInvoice = vi.fn(async () => {});
+    const b = document.createElement('button');
+    b.dataset.agent = 'chase';
+    b.dataset.key = 'inv-7';
+    document.querySelector('#tab-intel > .ag-root').append(b);
+    b.click();
+    await flush();
+    expect(app.remindInvoice).toHaveBeenCalledWith('inv-7');
+  });
+
   it('asks from the home box, and keeps the words when nothing could be sent', async () => {
     const { intelApi } = await mountDesk();
     const box = () => document.getElementById('ag-ask');

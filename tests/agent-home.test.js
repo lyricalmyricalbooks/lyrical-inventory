@@ -40,6 +40,32 @@ describe('assistant home', () => {
     expect(rows[3]).toMatchObject({ action: 'signal', key: 's1' });
   });
 
+  it('splits late invoices into one row each, with Remind only when there is an email', () => {
+    const inv = (id, extra) => ({ id, num: `INV-${id}`, status: 'sent', dueDate: '2026-12-01', total: 186, storeName: `Shop ${id}`, ...extra });
+    const rows = needsYou({
+      signals: [{ id: 'money-invoice-overdue:b1', bookId: 'b1', status: 'blocked', label: 'Invoice past its due date' }],
+      books: { b1: { title: 'Harbour', currency: 'CAD' } },
+      states: { b1: { invoices: [
+        inv(1, { storeEmail: 'a@example.com' }),
+        inv(2, { dueDate: '2026-11-01' }),
+        inv(3, { status: 'paid' }),
+      ] } },
+      today: '2026-12-11',
+    });
+    expect(rows.map((r) => [r.title, r.action, r.label])).toEqual([
+      ['Shop 2 owes CAD\u00a0186.00', 'invoice', 'Open'],
+      ['Shop 1 owes CAD\u00a0186.00', 'chase', 'Remind'],
+    ]);
+    expect(rows[1].detail).toBe('INV-1 · 10 days late · Harbour');
+  });
+
+  it('uses the to-do list\'s own button when a signal has one', () => {
+    const rows = needsYou({ signals: [{ id: 's', status: 'warn', label: 'No cost', fix: { label: 'Add cost', kind: 'edit-book' } }] });
+    const out = frag(renderNeedsHtml({ rows, esc: escapeHtml, btn, fixHtml: (f, cls) => `<button class="${cls}" data-fix="${f.kind}">${f.label}</button>` }));
+    expect(out.querySelector('[data-fix="edit-book"]').textContent).toBe('Add cost');
+    expect(out.querySelector('[data-agent]')).toBeNull();
+  });
+
   it('shows four rows with one primary button, and escapes record names', () => {
     const rows = Array.from({ length: 9 }, (_, i) => ({ title: `<b>${i}</b>`, detail: '', action: 'page', key: 'approvals', label: 'Review' }));
     const out = frag(renderNeedsHtml({ rows, esc: escapeHtml, btn }));
@@ -47,7 +73,7 @@ describe('assistant home', () => {
     expect(out.querySelectorAll('.gold')).toHaveLength(1);
     expect(out.querySelector('.ag-row b')).toBeNull();
     expect(out.querySelector('.ag-count').textContent).toBe('9');
-    expect(out.querySelector('[data-agent="route"]').textContent).toContain('5 more');
+    expect(out.querySelector('[data-agent="route"]').textContent).toContain('to-do list');
   });
 
   it('says when there is nothing to do, or records are still loading', () => {
