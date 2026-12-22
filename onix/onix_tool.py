@@ -80,6 +80,11 @@ VALID_AVAILABILITY = {"10", "11", "12", "20", "21", "22", "23", "30", "31", "32"
 VALID_MARKET_PUBLISHING_STATUS = {f"{i:02d}" for i in range(19)}
 VALID_RETURNS_CODES = {"Y", "N", "C", "S"}
 
+# Product forms that are digital, so a carton quantity makes no sense (and strict ONIX forbids it).
+DIGITAL_PRODUCT_FORMS = {"AJ", "EA", "EB"}
+# BookNet Canada (rule 701) expects a carton quantity on every physical book and accepts 1 when it is unknown.
+UNKNOWN_PACK_QUANTITY = "1"
+
 
 @dataclass
 class Issue:
@@ -283,6 +288,10 @@ def audit_row(row: Dict[str, str], seen_isbns: Dict[str, str], seen_refs: Dict[s
     elif not pages.isdigit() or int(pages) <= 0:
         issues.append(Issue("ERROR", label, "pages", f"Page count must be a positive integer, got '{pages}'."))
 
+    pack_qty = (row.get("pack_quantity") or "").strip()
+    if pack_qty and (not pack_qty.isdecimal() or int(pack_qty) <= 0):
+        issues.append(Issue("ERROR", label, "pack_quantity", f"Pack quantity must be a positive whole number, got '{pack_qty}'."))
+
     # Descriptions
     short_desc = (row.get("short_description") or "").strip()
     if len(short_desc) > 350:
@@ -427,7 +436,9 @@ def build_product_element(row: Dict[str, str], config: Dict, release: str) -> ET
         add_el(te, "TitlePrefix", prefix)
         add_el(te, "TitleWithoutPrefix", title)
     else:
-        add_el(te, "TitleText", title)
+        # TitleText is deprecated: say outright that there is no leading article instead.
+        add_el(te, "NoPrefix")
+        add_el(te, "TitleWithoutPrefix", title)
     if subtitle:
         add_el(te, "Subtitle", subtitle)
 
@@ -658,6 +669,8 @@ def build_product_element(row: Dict[str, str], config: Dict, release: str) -> ET
 
     avail = (row.get("product_availability") or "20").strip()
     add_el(sd, "ProductAvailability", avail)
+    if row["product_form"].strip().upper() not in DIGITAL_PRODUCT_FORMS:
+        add_el(sd, "PackQuantity", (row.get("pack_quantity") or "").strip() or UNKNOWN_PACK_QUANTITY)
 
     discount_raw = (row.get("wholesale_discount_pct") or config.get("default_wholesale_discount_pct") or "").strip()
     price_type = config.get("default_price_type", "01")

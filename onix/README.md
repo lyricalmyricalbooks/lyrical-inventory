@@ -54,6 +54,8 @@ Checked 2026-12-22: ISBNs, CAD prices and in-stock / sold-out state match `lyric
 - [ ] **`INJURED? Zine`:** left out until it has an ISBN. Get a free one from Library and Archives Canada (CISS), paste it into `isbn13`, and set `include_in_feed` to `true`.
 - [ ] **Cover images:** several are photos of the book on a surface. Flat front-cover exports from the print files (JPEG, at least 1000 px on the short side, no more than 2500 px on the long side, named `{ISBN}.jpg`) would look better in retailer listings.
 - [ ] **Sold-out editions:** *Content Unaware*, *Cream Show* and *Oltre il Tempo* are `07` (Out of print) / `51`. If you plan to reprint one, switch it to `04` / `31` (Temporarily out of stock).
+- [ ] **Carton quantity (`pack_quantity`):** how many copies come in one carton. Left blank, the feed says `1`, which BookNet Canada accepts when the number isn't known.
+- [ ] **Title articles (`title_prefix`):** put a leading article here (*The*, *Un*, *Il*) and keep the full title in `title`, so the book sorts correctly. Leave it blank when there is none.
 - [ ] **USD / EUR prices (`price_usd`, `price_eur`):** optional. When filled in, `CAD` is scoped to `CA` and the rest of the world, `USD` to `US PR VI`, and `EUR` to Eurozone countries (update the list in `onix_tool.py` if a country joins).
 
 ## Free Distribution & Ordering Checklist

@@ -20,7 +20,7 @@
   "default_market_territory_regions": "WORLD",
   "supplier_name": "Lyricalmyrical Books",
   "supplier_role": "01",
-  "last_message_number": 0,
+  "last_message_number": 2,
   "notes": [
     "Fill in default_wholesale_discount_pct (for example 40) only if you offer a standard trade discount.",
     "Leave san and gln blank until assigned (Bowker issues SANs in North America; GS1 issues GLNs globally).",
