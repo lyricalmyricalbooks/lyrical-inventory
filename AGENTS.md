@@ -23,7 +23,8 @@ npm run shots          # phone screenshots (scripts/phone-shots/)
 
 On Windows PowerShell, use `npm.cmd` in place of `npm` if scripts are blocked.
 
-CI (`.github/workflows/ci.yml`) runs lint, lint:contrast, typecheck, test, build, check:size and e2e on every PR, plus a weekly
+CI (`.github/workflows/ci.yml`) runs lint, lint:contrast, typecheck, test, build and check:size on every PR, and e2e when a changed file
+can affect the app (its `changes` job). `ready to merge` is green when all of them passed; a skipped e2e counts as passed. There is also a weekly
 "Calendar check" (`scripts/check-staleness.mjs`) that warns when Node or the CDN-loaded Firebase SDK goes stale.
 `deploy.yml` publishes `main` to GitHub Pages. It can fail silently after a merge ("artifact not found"), so check the deploy run after merging.
 
@@ -92,6 +93,7 @@ Tie suggestions to what just changed: lead with any edge case, offline-sync risk
 - **Exception — merged branch:** if the current branch's PR is already merged, treat the request as fresh work: restart the branch from the latest default branch (`git fetch origin <default> && git checkout -B <branch> origin/<default>`) before pushing. Never stack new commits onto merged history.
 - Before pushing, run `npm test`, `npm run lint` and `npm run typecheck`; fix failures before opening the PR rather than after. CI also runs `lint:contrast`, `build`, `check:size` and `e2e`: run `lint:contrast` for style changes, and `build` + `check:size` when the change touches build config or entry points.
 - Action: push the branch with `git push -u origin <branch>`, then create the PR (GitHub MCP or `gh`).
+- **When to merge:** wait for the check named `ready to merge`, then merge (pinned to the head SHA) if there is no conflict. Never merge while it is red, pending or missing.
 - Use a descriptive PR title based on the feature/fix being implemented.
 - **After a PR is merged, start the next change on a brand-new branch and open a new PR** — never push commits onto a merged branch to revive it.
 
