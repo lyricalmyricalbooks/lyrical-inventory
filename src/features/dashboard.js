@@ -14,6 +14,7 @@
 // honest: an identifier that isn't imported fails the build rather than
 // throwing at click time.
 import { localDay } from '../lib/calendar-day.js';
+import { renderDashBento } from './bento.js';
 import {
   $,
   animateCountValue,
@@ -360,6 +361,7 @@ function updateDash() {
 
   // ── PROFIT SHARING BREAKDOWN
   renderProfitSharingBreakdown(activeBook);
+  renderDashBento({ id: activeBook, book, state: s });
 }
 
 // The on-hand count is always worked out from the records now (syncStoredStock),

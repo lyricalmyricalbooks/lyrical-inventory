@@ -17,6 +17,7 @@
 // eslint's no-undef (an error, checked in CI) is what keeps the import list
 // honest: an identifier that isn't imported fails the build rather than
 // throwing at click time.
+import { renderCustomerTiles } from './bento.js';
 import {
   $,
   fetchStripePaymentsForReconcile,
@@ -789,6 +790,7 @@ function renderCustomersAudience() {
 
   const all = buildCustomerList();
   renderCustomersStat(all);
+  renderCustomerTiles(all, mailingListHas);
   _mailingAutoSync(all);
   const list = _custApplyFilter(all);
   // Use imperative counting to eliminate array allocation and reduce GC pressure

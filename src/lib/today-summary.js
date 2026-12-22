@@ -79,3 +79,23 @@ export function unsentSalesForDay(books, day) {
   }
   return { sales: seen.size, units };
 }
+
+/**
+ * Copies sold per step of time, for the small bar charts: `keyOf(row)` names the
+ * step a row falls in (a day, a month) and `keys` lists the steps to draw, oldest
+ * first. Counts the same rows as salesInPeriod.
+ * @param {{ hist?: object[] }[]} books
+ * @param {string[]} keys
+ * @param {(row: object) => string} keyOf
+ * @returns {number[]}
+ */
+export function unitsByStep(books, keys, keyOf) {
+  const at = new Map(keys.map((k, i) => [k, i]));
+  const out = keys.map(() => 0);
+  salesInPeriod(books, h => {
+    const i = at.get(keyOf(h));
+    if (i !== undefined) out[i] += Math.max(0, Number(h.qty) || 0);
+    return false;
+  });
+  return out;
+}

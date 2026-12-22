@@ -42,6 +42,8 @@ import {
 } from '../main.js';
 import { BOOKS, states, activeBook, getState, getBook } from '../core/store.js';
 import { updateDash } from './dashboard.js';
+import { renderExpenseTiles } from './bento.js';
+import { authorExpensesOwed, moneyTotalText } from '../lib/money-totals.js';
 import { TAX_CATEGORIES, TC_CATEGORIES, _editingExpense, resetCategoryAutofill, recordBusinessExpense } from './tax-entries.js';
 import { findExpenseRule } from '../lib/expense-rules.js';
 import { fetchSheetsCapabilities, notifyPublisherSubmission, syncToSheets } from './sheets-bridge.js';
@@ -9248,6 +9250,8 @@ function renderExpenses() {
   const missingReceipt = combined.filter(e => !e.pendingAuth && expenseMissingReceipt(e));
   if (!missingReceipt.length) _expMissingReceiptOnly = false;
   updateExpenseMissingReceiptButton(missingReceipt.length);
+  const owedBack = authorExpensesOwed(s, cur);
+  renderExpenseTiles({ expenses: expenses.filter(e => !e.voided), currency: cur, codeOf: c => normalizeCurrencyCode(c, 'CAD'), owed: moneyTotalText(owedBack.byCurrency), owedCount: owedBack.rows.length, money: fmt });
 
   if (!combined.length) {
     body.innerHTML = `

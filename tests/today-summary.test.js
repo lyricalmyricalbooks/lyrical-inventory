@@ -78,3 +78,10 @@ describe('unsentSalesForDay', () => {
     expect(unsentSalesForDay([{ id: 'a', hist: [plain], savedHist: [] }], day).sales).toBe(1);
   });
 });
+
+test('unitsByStep: copies per step, in the order asked for, ignoring days outside it', async () => {
+  const { unitsByStep } = await import('../src/lib/today-summary.js');
+  const sale = (date, qty) => ({ chan: 'Book Fair', num: `F-${date}-${qty}`, date, qty, price: 10 });
+  const books = [{ hist: [sale('2026-10-08', 2), sale('2026-10-08', 1), sale('2026-10-01', 9)] }, { hist: [sale('2026-10-09', 4)] }];
+  expect(unitsByStep(books, ['2026-10-07', '2026-10-08', '2026-10-09'], h => h.date)).toEqual([0, 3, 4]);
+});

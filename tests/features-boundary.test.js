@@ -15,6 +15,7 @@ const featureDir = path.join(root, 'src/features');
 // BOOK_LIST, states, activeBook and the getState/getBook/defaultState/
 // withActiveBook helpers come from there now, which imports nothing.
 const MAIN_IMPORT_BUDGET = {
+  'bento.js': 0,
   // 17 -> 8 when the Customers tab moved out to customers.js: the six
   // mailing-list / campaign names Open Call used now come from that sibling,
   // and the template-editor helpers (parseMarkdownToHtml and friends) moved in
@@ -335,6 +336,8 @@ describe('feature module boundary', () => {
 // description of the module rather than a better one. So it gets its own floor,
 // still high enough that the module cannot quietly decay into a stray helper.
 const MIN_EXPORTS = {
+  // The pictures in the Colophon tiles: only drawing, no records.
+  'bento.js': 8,
   'intel.js': 12,
   'receipt-finder.js': 4,
   // One tab in the receipts window: mount it, and show one charge from a link.
