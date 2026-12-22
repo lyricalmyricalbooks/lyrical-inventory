@@ -203,7 +203,7 @@ describe('receipt scanning and the assistant share one Gemini reader', () => {
       deps: {
         claudeOn, withClaude, runClaudeTurn: vi.fn(), vertexOn: () => false, runVertexTurn: vi.fn(), shortVertexModelLabel: (m) => m,
         TAX_CENTER: { settings }, INTEL_HISTORY: [], INTEL_TOOL_SCHEMAS: [],
-        intelContext: () => ({}), systemInstruction: () => 'sys', intelAbort: { signal: undefined },
+        intelContext: () => ({}), questionFor: () => ({ systemInstruction: 'sys' }), intelAbort: { signal: undefined },
         setIntelStatus, console: { warn: () => {} },
         askGeminiOrBackup: quota.askGeminiOrBackup, runIntelTurn, runOpenRouterTurn: router.runOpenRouterTurn,
         friendlyChatError: quota._friendlyScanError, friendlyOpenRouterError: router.friendlyOpenRouterError,

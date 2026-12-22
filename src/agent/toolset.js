@@ -1,0 +1,51 @@
+// The tools one question may use, and how each is run. Shared by the live chat (desk.js) and the practice, which hands
+// in a made-up shop, so both go through the same doors.
+import { shopTool, executeTool } from './planner.js';
+import { workTool, prepareWork, evidenceForModel } from './work.js';
+import { websiteTools, isWebsiteTool, runWebsiteTool } from './website.js';
+import { secondLook } from './rules.js';
+
+/** The tools that put something in front of the owner. Without `mayPrepare` they aren't offered, and can't be run. */
+const PREPARES = new Set(['proposeEdits', 'prepareWork', 'prepareWebsiteChange']);
+
+/**
+ * deps: { tools (the record look-ups), mayPrepare, website (is the link on), shop() → the planner's context,
+ * stage(steps) → what was put in Approvals, askWebsite (website.js's ask), before(name) }.
+ */
+export function questionTools({ tools, mayPrepare = false, website = false, shop, stage, askWebsite, before }) {
+  const offered = [...tools, ...(shop ? [shopTool, workTool] : []), ...(website ? websiteTools : [])]
+    .filter((t) => mayPrepare || !PREPARES.has(t.name));
+  let prepared = 0;
+  let looked = 0;
+
+  async function run(name, args, ctx) {
+    if (name === 'prepareWork') {
+      let steps;
+      try {
+        steps = prepareWork(args?.steps, shop());
+      } catch (e) {
+        return { error: e.message };
+      }
+      return stage(steps);
+    }
+    if (isWebsiteTool(name)) return evidenceForModel(await runWebsiteTool(name, args, askWebsite));
+    const result = executeTool(name, args, { ...ctx, agentContext: shop });
+    return name === 'proposeEdits' ? result : evidenceForModel(result);
+  }
+
+  return {
+    mayPrepare,
+    website,
+    tools: offered,
+    async executeTool(name, args, ctx) {
+      if (!offered.some((t) => t.name === name)) return { error: 'Unknown tool' };
+      await before?.(name);
+      const result = await run(name, args, ctx);
+      if (!PREPARES.has(name)) looked++;
+      else if (result && !result.error && result.ok !== false) prepared++;
+      return result;
+    },
+    /** A note to the model when its answer can't stand as it is, or "". */
+    review: (text) => secondLook(text, { prepared, looked, mayPrepare }),
+  };
+}

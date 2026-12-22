@@ -32,6 +32,16 @@ export function isIntelAnswer(entry) {
 }
 
 /**
+ * The AI's own thinking only matters while it works on a question. Kept after that, it would be paid for again with
+ * every later question. A turn that was nothing but thinking goes with it.
+ */
+const withoutThinking = (history) => history
+  .map((entry) => ((entry?.parts || []).some((p) => p?.thought)
+    ? { ...entry, parts: entry.parts.filter((p) => !p?.thought) }
+    : entry))
+  .filter((entry) => !Array.isArray(entry?.parts) || entry.parts.length);
+
+/**
  * Make sure a finished question ends on the words the publisher actually saw.
  *
  * Two answers leave the history without one: a model that ran out of lookup
@@ -40,7 +50,7 @@ export function isIntelAnswer(entry) {
  * panel shows its own wording for both, and that wording is what is stored.
  */
 export function closeIntelExchange(history, shownText) {
-  const list = Array.isArray(history) ? history.slice() : [];
+  const list = Array.isArray(history) ? withoutThinking(history) : [];
   const last = list[list.length - 1];
   if (isIntelAnswer(last)) return list;
   if (last && last.role === 'model' && !hasCalls(last)) list.pop();

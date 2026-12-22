@@ -78,7 +78,7 @@ function isAgentApprovedRecord(x) {
 }
 
 export function filterActivityRecords(items = [], filter = 'all') {
-  const base = (Array.isArray(items) ? items : []).filter((x) => x && x.kind !== 'settings' && x.kind !== 'removed');
+  const base = (Array.isArray(items) ? items : []).filter((x) => x && !['settings', 'practice', 'removed'].includes(x.kind));
   const key = ACTIVITY_FILTERS.includes(filter) ? filter : 'all';
   if (key === 'all') return base;
   if (key === 'needs-check') return base.filter(isNeedsCheckRecord);
