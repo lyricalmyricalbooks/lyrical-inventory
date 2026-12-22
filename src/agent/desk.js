@@ -6,12 +6,14 @@ import { runIntelTool } from '../lib/publisher-intel-tools.js';
 import { buildReminderEmail, reminderBlockReason } from '../lib/payment-reminders.js';
 import { invoiceAmountOwed } from '../lib/invoice-payments.js';
 import { confirmDialog } from '../lib/modal.js';
+import { callCloud } from '../lib/cloud-api.js';
 import { workflows, workTool, prepareWork, evidenceForModel, validatePreview } from './work.js';
 import {
   BOOK_EXPENSE_OP_TYPE,
   buildBookExpenseOperation,
   executeBookExpenseOp,
   retryBookExpenseExport,
+  settleQueuedExport,
   verifyBookExpenseOp,
 } from './expense-op.js';
 import {
@@ -284,11 +286,20 @@ export async function mount(app) {
   };
   const settings = () => get('settings') || { id: 'settings', kind: 'settings', limit: 80 };
   const usage = () => Number(localStorage.getItem('lm-agent-count:' + uid + ':' + today()) || 0);
-  const budget = async (...args) => {
+  const spendCall = () => {
     if (!ready() || usage() >= Number(settings().limit))
       throw Error('Daily AI limit reached. Local reviews are still available.');
     localStorage.setItem('lm-agent-count:' + uid + ':' + today(), String(usage() + 1));
+  };
+  // Two ways out to a model: plain fetch, and the cloud function Vertex uses.
+  // Both count against the same daily limit.
+  const budget = async (...args) => {
+    spendCall();
     return fetch(...args);
+  };
+  const cloudBudget = async (...args) => {
+    spendCall();
+    return callCloud(...args);
   };
   function clearTriggerBadge() {
     trigger.replaceChildren();
@@ -740,6 +751,7 @@ export async function mount(app) {
             error = e.message;
           });
           await sync(true);
+          await settleSheetExports();
         }
       });
       if (!edit && !inlineEdit && !expenseDraft && !root.contains(document.activeElement)) draw();
@@ -748,6 +760,12 @@ export async function mount(app) {
       error = e.message;
     } finally {
       running = false;
+    }
+  }
+  async function settleSheetExports() {
+    for (const op of records().filter((x) => x.sheetExportStatus === 'queued' && x.sheetsId && !x.conflict)) {
+      const next = settleQueuedExport(op, await app.sheetRowState?.(op.sheetsId)?.catch(() => null));
+      if (next) await save(next);
     }
   }
   async function sync(pull = false) {
@@ -765,19 +783,8 @@ export async function mount(app) {
     if (!text.trim()) throw Error('Enter a question first.');
     navigate('assistant');
     el('intel-input').value = text;
-    try {
-      await trackStep('Ask assistant', () => intel.sendIntelMessage());
-      providerOutOfCredits = false;
-    } catch (err) {
-      if (isCreditExhaustedError(err)) {
-        providerOutOfCredits = true;
-        notice = 'Approved AI provider is out of credits. Showing local checks instead.';
-        report = { area: 'overview' };
-        navigate('approvals');
-        return;
-      }
-      throw err;
-    }
+    providerOutOfCredits = false;
+    await trackStep('Ask assistant', () => intel.sendIntelMessage());
   }
   async function restage(items, undo = false, agentId) {
     const ctx = intel.intelContext();
@@ -1093,6 +1100,9 @@ export async function mount(app) {
         break;
       case 'pause':
       case 'cancel':
+        if (a === 'cancel' && !(await confirmDialog('The agent will stop checking this goal.', {
+          title: 'Cancel “' + (x.name || 'this goal') + '”?', okLabel: 'Cancel goal', cancelLabel: 'Keep goal', danger: true,
+        }))) return;
         await save({ ...x, status: a === 'cancel' ? 'cancelled' : x.status === 'active' ? 'paused' : 'active' });
         edit = null;
         break;
@@ -1326,6 +1336,9 @@ export async function mount(app) {
         await save({ ...x, status: 'reviewed' });
         break;
       case 'accept':
+        if (!(await confirmDialog('The version you changed on this device will be discarded.', {
+          title: 'Keep the newer version?', okLabel: 'Keep newer', cancelLabel: 'Not yet', danger: true,
+        }))) return;
         await db.acceptRemote(id);
         break;
     }
@@ -1401,6 +1414,7 @@ export async function mount(app) {
         tools: [...tools, shopTool, workTool],
         maxRounds: 10,
         fetchImpl: budget,
+        callCloudFn: cloudBudget,
         beforeRound() {
           if (++rounds > 10) throw Error('Investigation paused after ten rounds.');
         },
@@ -1461,6 +1475,14 @@ export async function mount(app) {
       await save({ ...task, status, summary });
       void sync();
     },
+    // Intelligence handles its own errors, so it reports a failed turn here.
+    providerFailed(e) {
+      if (!isCreditExhaustedError(e)) return;
+      providerOutOfCredits = true;
+      notice = 'Your AI provider is out of credits. Showing local checks instead.';
+      report = { area: 'overview' };
+      navigate('approvals');
+    },
     async claim(b, live) {
       if (operations.has(b) || !ready()) return false;
       b.agentId ||= crypto.randomUUID();
@@ -1486,7 +1508,12 @@ export async function mount(app) {
         )
           throw Error('Review this changed batch again.');
         await db.sync(false);
-        await db.claim(receipt,batch.id);
+        // The claim stops two devices approving one batch at once, which needs the
+        // server. Offline, the edit saves like any other offline edit and the
+        // receipt syncs later; holding it back would stop work at a fair.
+        if (navigator.onLine) await db.claim(receipt, batch.id);
+        else if (get(receipt.id)) throw Error('Check the existing execution in Activity.');
+        else await save(receipt);
         if(!ready() || !validatePreview(live,intel.intelContext(),runIntelTool)){
           await api.result(b,'Changed',[]);
           throw Error('The records changed while you were reviewing. Prepare a fresh proposal.');

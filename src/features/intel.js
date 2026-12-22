@@ -794,6 +794,7 @@ async function sendIntelMessage() {
         text: `I could not answer that — ${friendly}.`,
       });
       setIntelStatus('That question could not be answered.');
+      window.shopAgent?.providerFailed?.(e);
     }
   } finally {
     intelPending = false;

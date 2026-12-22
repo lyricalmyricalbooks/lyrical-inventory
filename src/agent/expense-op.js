@@ -514,7 +514,18 @@ async function runSheetExportStep(op, book, expense, deps, now, persist) {
   op.sheetsId = payload.sheetsId;
   try {
     const out = await deps.exportExpenseRow(payload);
-    if (out === 'unknown' || out?.status === 'unknown') {
+    if (out?.skipped) {
+      op.sheetExportStatus = 'skipped';
+      op.sheetExportError = '';
+      op.status = 'Verified';
+      op.checkItems = [];
+    } else if (out?.queued) {
+      // Waiting in the outbox. settleQueuedExport marks it once it has gone.
+      op.sheetExportStatus = 'queued';
+      op.sheetExportError = '';
+      op.status = 'Verified';
+      op.checkItems = [];
+    } else if (out === 'unknown' || out?.status === 'unknown') {
       op.sheetExportStatus = 'unknown';
       op.sheetExportError = 'Export sent, but the Sheet reply could not be read.';
       op.status = 'Check Sheet export';
@@ -594,6 +605,25 @@ export async function verifyBookExpenseOp(inputOp, deps = {}) {
   op.summary = 'Verification found mismatched or incomplete data. Check the book ledger before retrying.';
   await persist();
   return op;
+}
+
+/**
+ * Moves a queued Sheet export on once the outbox has dealt with its row.
+ * `row` is 'sent', 'failed' or 'pending'. Returns null when nothing changed.
+ */
+export function settleQueuedExport(op, row, now = Date.now()) {
+  if (op?.sheetExportStatus !== 'queued') return null;
+  if (row === 'sent')
+    return { ...op, sheetExportStatus: 'exported', sheetExportAt: new Date(now).toISOString(), updated: now };
+  if (row === 'failed')
+    return {
+      ...op,
+      sheetExportStatus: 'failed',
+      sheetExportError: 'The Google Sheet did not accept this row.',
+      status: 'Needs export retry',
+      updated: now,
+    };
+  return null;
 }
 
 /**

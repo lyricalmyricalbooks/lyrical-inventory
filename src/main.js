@@ -6317,7 +6317,8 @@ export function switchTab(name) {
           exportExpenseRow: async (payload) => {
             if (isTestBookId(payload?.book)) return { skipped: true };
             if (isCloudRoute('sheets')) {
-              return queueSheetsOutbox(payload.sheetsId, payload);
+              const out = await queueSheetsOutbox(payload.sheetsId, payload);
+              return out?.skipped ? out : { queued: true };
             }
             if (!sheetsUrl) throw Object.assign(Error('No Google Sheet connected'), { definite: true });
             try {
@@ -6334,6 +6335,7 @@ export function switchTab(name) {
               throw err;
             }
           },
+          sheetRowState: (id) => window._fbSheetsOutboxState?.(id),
           onExpenseSaved: (bookId, expense) => {
             const st = states[bookId];
             if (!st) return;
