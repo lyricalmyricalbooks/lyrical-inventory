@@ -8,6 +8,7 @@ import {
   receiptSourceKeys,
   recoveryActionsForOp,
   retryBookExpenseExport,
+  settleQueuedExport,
   verifyBookExpenseOp,
 } from '../src/agent/expense-op.js';
 
@@ -327,5 +328,30 @@ describe('Book expense safe execution (Phase 2 Step 1)', () => {
     expect(out.receiptStatus).toBe('saved');
     expect(out.expenseStatus).toBe('blocked');
     expect(env.commitAtomic).not.toHaveBeenCalled();
+  });
+});
+
+describe('Queued Sheet export', () => {
+  it('records a queued row as queued, not exported, and a skipped one as skipped', async () => {
+    for (const [reply, status] of [[{ queued: true }, 'queued'], [{ skipped: true }, 'skipped']]) {
+      const env = makeEnv();
+      env.exportExpenseRow.mockResolvedValueOnce(reply);
+      const op = buildBookExpenseOperation({
+        operationId: 'op-q', bookId: 'harbour', book: env.books.harbour,
+        expense: { desc: 'Riso master', cat: 'Printing', amount: 88, date: '2026-12-02' },
+      });
+      const done = await executeBookExpenseOp(op, env.deps);
+      expect(done.sheetExportStatus).toBe(status);
+      expect(done.status).toBe('Verified');
+    }
+  });
+
+  it('stays queued until the outbox has sent the row, and offers a retry if it failed', () => {
+    const op = { sheetExportStatus: 'queued', status: 'Verified' };
+    expect(settleQueuedExport(op, 'pending', 1)).toBeNull();
+    expect(settleQueuedExport(op, null, 1)).toBeNull();
+    expect(settleQueuedExport(op, 'sent', 1)).toMatchObject({ sheetExportStatus: 'exported' });
+    expect(settleQueuedExport(op, 'failed', 1)).toMatchObject({ sheetExportStatus: 'failed', status: 'Needs export retry' });
+    expect(settleQueuedExport({ sheetExportStatus: 'exported' }, 'failed', 1)).toBeNull();
   });
 });

@@ -8,6 +8,19 @@ import { loadAppsScript } from './helpers/fake-spreadsheet.js';
 import { runIntelTurn } from '../src/lib/gemini-chat.js';
 
 const mockJournalStore = new Map();
+// Real dialog unless a test sets an answer.
+const confirms = vi.hoisted(() => ({ answer: null, asked: [] }));
+vi.mock('../src/lib/modal.js', async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    confirmDialog: (message, opts) => {
+      if (confirms.answer === null) return actual.confirmDialog(message, opts);
+      confirms.asked.push(opts?.title || '');
+      return Promise.resolve(confirms.answer);
+    },
+  };
+});
 vi.mock('../src/agent/journal.js', () => ({
   journal: () => ({
     load: async () => {},
@@ -16,7 +29,10 @@ vi.mock('../src/agent/journal.js', () => ({
       mockJournalStore.set(data.id, { ...data, updated: data.updated || Date.now() });
     },
     sync: async () => {},
-    claim: async () => {},
+    // The real claim needs the server.
+    claim: async () => {
+      if (!navigator.onLine) throw Error('Reconnect to approve this shared change.');
+    },
     acceptRemote: async () => {},
   }),
 }));
@@ -380,6 +396,68 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
     if (prevOnLine) Object.defineProperty(window.navigator, 'onLine', prevOnLine);
     localStorage.clear();
     mockJournalStore.clear();
+  });
+
+  const bulkBatch = () => {
+    const ctx = shop();
+    ctx.books.one.listPrice = 15;
+    const { batch } = previewBulk({ mode: 'listPrice', value: '22', search: 'Harbour' }, ctx);
+    return { ...batch, id: 'b-1', agentId: 'ag-1', status: 'open', skipped: [] };
+  };
+
+  it('approves an edit with no connection and keeps a receipt to sync later', async () => {
+    const batch = bulkBatch();
+    await mountDesk({ batch });
+    expect(await window.shopAgent.claim(batch, batch.items)).toBe(true);
+    expect(mockJournalStore.get('execution-ag-1')?.status).toBe('Executing');
+    // The same batch cannot be approved twice.
+    await window.shopAgent.result(batch, 'Saved locally', []);
+    expect(await window.shopAgent.claim(batch, batch.items)).toBe(false);
+  });
+
+  it('shows local checks when the AI provider is out of credits, and not for other errors', async () => {
+    await mountDesk();
+    window.shopAgent.providerFailed(new Error('The network went away'));
+    expect(document.querySelector('.ag-workspace, #tab-intel').textContent).not.toContain('out of credits');
+    window.shopAgent.providerFailed(Object.assign(new Error('Payment required'), { status: 402 }));
+    expect(document.getElementById('tab-intel').textContent).toContain('out of credits');
+  });
+
+  it('counts cloud model calls against the daily limit', async () => {
+    const records = [{ id: 'settings', kind: 'settings', limit: 1 }];
+    await mountDesk({ records });
+    const turn = window.shopAgent.turn([], () => {});
+    window._fbCallCloud = vi.fn(async () => ({ ok: true }));
+    await turn.callCloudFn('money', 'vertexchat', {});
+    await expect(turn.callCloudFn('money', 'vertexchat', {})).rejects.toThrow('Daily AI limit');
+    delete window._fbCallCloud;
+  });
+
+  it('asks before cancelling a goal or discarding an unsynced copy', async () => {
+    const goal = { id: 'goal-1', kind: 'goal', name: 'Watch the fair', status: 'active', area: 'overview', every: 7 };
+    await mountDesk({ records: [goal] });
+    document.querySelector('[data-agent="page"][data-key="goals"]').click();
+    await flush();
+    const cancel = async () => {
+      document.querySelector('[data-agent="cancel"][data-key="goal-1"]').click();
+      await flush();
+      await flush();
+    };
+    confirms.answer = false;
+    await cancel();
+    expect(mockJournalStore.get('goal-1').status).toBe('active');
+    confirms.answer = true;
+    await cancel();
+    expect(mockJournalStore.get('goal-1').status).toBe('cancelled');
+    expect(confirms.asked.at(-1)).toContain('Watch the fair');
+    confirms.answer = null;
+  });
+
+  it('does not offer a linked-change plan that nothing can apply', async () => {
+    await mountDesk();
+    document.querySelector('[data-agent="page"][data-key="approvals"]').click();
+    await flush();
+    expect(document.querySelector('[data-agent="new-plan"]')).toBeNull();
   });
 
   it('replaces window.prompt with inline edit for batch revise, validates numbers, and stages revised batch', async () => {
@@ -842,9 +920,8 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
 
       // Populate providerOutOfCredits + notice via credit-exhausted ask()
       intelApi.sendIntelMessage = vi.fn(async () => {
-        const err = new Error('Provider out of credits');
-        err.status = 402;
-        throw err;
+        // Intelligence catches its own errors and reports them to the desk.
+        window.shopAgent.providerFailed(Object.assign(new Error('Provider out of credits'), { status: 402 }));
       });
       window.shopAgent.open();
       document.getElementById('ag-request').value = 'Check shop';

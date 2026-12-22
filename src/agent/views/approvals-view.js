@@ -284,7 +284,7 @@ export function renderApprovalsView(vm = {}) {
     : btn('all', 'Run shop review', '', !hasActiveForm);
 
   const prepareHtml = `<details data-fold="approvals-prepare"><summary>Prepare work</summary>
-    <div class="ag-line">${btn('all', 'Review whole shop')}${btn('new-expense', 'Log book expense')}${btn('new-plan', 'Plan linked changes')}${btn('bulk', 'Preview bulk edits')}${btn('receipts', 'Review receipts')}</div>
+    <div class="ag-line">${btn('all', 'Review whole shop')}${btn('new-expense', 'Log book expense')}${btn('bulk', 'Preview bulk edits')}${btn('receipts', 'Review receipts')}</div>
   </details>`;
 
   const recoveryHtml = recoveryOps.length

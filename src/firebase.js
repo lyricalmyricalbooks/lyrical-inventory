@@ -1671,6 +1671,15 @@ window._fbWriteSheetsOutbox = async (sheetsId, payload) => {
   return { ok: true, id };
 };
 
+// A sent row is deleted from the outbox, so a missing one has reached the Sheet.
+// Read from the server: an offline cache cannot tell "sent" from "never seen".
+window._fbSheetsOutboxState = async (sheetsId) => {
+  if (!auth.currentUser || !window.IS_PUBLISHER) return null;
+  const snap = await getDocFromServer(doc(fs, 'sheetsOutbox', String(sheetsId)));
+  if (!snap.exists()) return 'sent';
+  return snap.data()?.status === 'failed' ? 'failed' : 'pending';
+};
+
 window._fbReadOpsState = async (docId) => {
   if (!auth.currentUser || !window.IS_PUBLISHER) return null;
   const snap = await getDoc(doc(fs, 'opsState', docId));

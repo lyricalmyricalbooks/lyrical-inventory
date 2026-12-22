@@ -125,7 +125,7 @@ function renderEntryCard(x, { btn, esc, line, card, hasExecution }) {
   const phases = isExpOp
     ? line('Expense', x.expenseStatus) +
       line('Receipt', x.receiptStatus) +
-      line('Sheet export', x.sheetExportStatus) +
+      line('Sheet export', x.sheetExportStatus === 'queued' ? 'queued, sends by itself' : x.sheetExportStatus) +
       (x.sheetExportError ? `<p>${esc(x.sheetExportError)}</p>` : '') +
       (rec.checkItems.length
         ? `<div><strong>What to check before retrying</strong><ul>${rec.checkItems
