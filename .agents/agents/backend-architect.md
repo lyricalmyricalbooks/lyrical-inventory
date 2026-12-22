@@ -61,4 +61,4 @@ Whenever `Code.gs` behavior is updated (new action, changed response shape, new 
 
 1. **Verify Apps Script Parity:** Check that `apps-script/Code.gs` matches `public/gas-code.txt` exactly.
 2. **Verify Security Rules:** Inspect Firestore security rules and role guards.
-3. **Execute Backend Tests:** Run `npm.cmd test` to verify integration and data logic test suites.
+3. **Execute Backend Tests:** Run `npm test` to verify integration and data logic test suites.

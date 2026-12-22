@@ -40,8 +40,8 @@ Whenever `apps-script/Code.gs` is updated:
 
 Run the full pipeline:
 ```bash
-npm.cmd test
-npm.cmd run lint
-npm.cmd run build
+npm test
+npm run lint
+npm run build
 ```
 Confirm the `dist/` production bundle builds cleanly.

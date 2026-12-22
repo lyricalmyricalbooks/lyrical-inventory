@@ -99,3 +99,27 @@ describe('assistant home', () => {
     expect(renderDoneHtml({ rows: [], esc: escapeHtml, btn })).toBe('');
   });
 });
+
+describe('invoices on the home screen', () => {
+  const books = { one: { title: 'Harbour', currency: 'CA$' } };
+  const states = {
+    one: {
+      stores: [{ id: 1, name: 'Corner Books' }],
+      ledger: [{ id: 'l1', storeId: 1, type: 'Sale', status: 'pending', qty: 2, amountDue: 30, date: '2026-11-03' }],
+      invoices: [{ id: 'i1', num: 'ONE-1', status: 'sent', dueDate: '2026-10-01', total: 20, storeName: 'Hollow Oak', storeEmail: 'a@b.co' }],
+    },
+  };
+
+  it('offers to bill a shop with unbilled sales, and to mark a late invoice paid', () => {
+    const rows = needsYou({
+      books, states, today: '2026-12-22',
+      signals: [
+        { id: 'money-consignment:one', bookId: 'one', status: 'warn', label: 'A store owes you money' },
+        { id: 'money-invoice-overdue:one', bookId: 'one', status: 'warn', label: 'Overdue' },
+      ],
+    });
+    expect(rows[0]).toMatchObject({ title: 'Corner Books has not been billed', action: 'make-invoice', key: '["one",1]' });
+    expect(rows[1]).toMatchObject({ action: 'chase', also: { action: 'mark-paid', key: 'i1' } });
+    expect(rows).toHaveLength(2);
+  });
+});

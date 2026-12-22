@@ -316,7 +316,7 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
 
   const flush = () => new Promise((r) => setTimeout(r, 0));
 
-  async function mountDesk({ allowedRef = { value: true }, batch = null, records = [], quick = null } = {}) {
+  async function mountDesk({ allowedRef = { value: true }, batch = null, records = [], quick = null, invoicing = null } = {}) {
     mockJournalStore.clear();
     for (const rec of records) mockJournalStore.set(rec.id, { ...rec, updated: rec.updated || Date.now() });
     const ctx = shop();
@@ -346,6 +346,7 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
       sheets: () => '',
       hasSheets: () => false,
       intel: async () => intelApi,
+      invoicing: invoicing ? async () => invoicing : undefined,
       quick: async () => quick || { _quickLogState: { phase: 'idle' }, openQuickLog: vi.fn(), readSentence: vi.fn() },
     };
 
@@ -408,6 +409,107 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
     if (prevOnLine) Object.defineProperty(window.navigator, 'onLine', prevOnLine);
     localStorage.clear();
     mockJournalStore.clear();
+  });
+
+  describe('invoices and getting paid', () => {
+    const preview = { bookId: 'one', storeId: 1, storeName: 'Corner Books', email: 'a@b.co', currency: 'CAD', total: 72, due: '2026-12-31', ledgerIds: ['x'], lines: [{ title: 'Harbour', date: '2026-09-01', qty: 2, unitPrice: 36, amount: 72 }] };
+    const payment = { invoiceId: 'inv-1', num: 'ONE-1', storeName: 'Corner Books', currency: 'CAD', bookCurrency: 'CAD', total: 72, sales: 2 };
+    const fakeJobs = () => ({
+      previewShopInvoice: vi.fn(() => preview),
+      createShopInvoice: vi.fn(() => ({ invoice: { id: 'inv-1', num: 'ONE-1', total: 72, updatedAt: 5 } })),
+      madeInvoiceBlock: vi.fn(() => ''),
+      removeMadeInvoice: vi.fn(),
+      previewPayment: vi.fn(() => payment),
+      payInvoice: vi.fn(() => ({ invoiceId: 'inv-1', num: 'ONE-1', received: 'CA$70.00', storeName: 'Corner Books' })),
+      undoPayment: vi.fn(),
+      emailMadeInvoice: vi.fn(async () => {}),
+      lookupRate: vi.fn(async () => 1.4),
+    });
+    // The home screen's own buttons come from the books; these stand in for them.
+    const press = async (action, key = '') => {
+      const b = document.createElement('button');
+      b.dataset.agent = action;
+      b.dataset.key = key;
+      document.querySelector('#tab-intel > .ag-root').append(b);
+      b.click();
+      b.remove();
+      for (let i = 0; i < 4; i++) await flush();
+    };
+    const click = async (selector) => {
+      document.querySelector(selector).click();
+      for (let i = 0; i < 4; i++) await flush();
+    };
+    const money = () => document.querySelector('[data-draft="money"]');
+    const record = (kind) => [...mockJournalStore.values()].find((r) => r.kind === kind);
+
+    afterEach(() => { confirms.answer = null; confirms.asked.length = 0; });
+
+    it('saves nothing until Save invoice, then offers Email it and Undo', async () => {
+      const jobs = fakeJobs();
+      await mountDesk({ invoicing: jobs });
+      await press('make-invoice', JSON.stringify(['one', 1]));
+      expect(money().hidden).toBe(false);
+      expect(money().textContent).toContain('Corner Books');
+      expect(jobs.createShopInvoice).not.toHaveBeenCalled();
+
+      document.getElementById('ag-inv-email').value = 'new@b.co';
+      await click('[data-agent="save-invoice"]');
+      expect(jobs.createShopInvoice).toHaveBeenCalledWith(preview, { dueDate: '2026-12-31', email: 'new@b.co' });
+      expect(money().hidden).toBe(true);
+      expect(record('invoice-made').made).toEqual({ bookId: 'one', invoiceId: 'inv-1', num: 'ONE-1', updatedAt: 5 });
+
+      await click('[data-draft="logged"] [data-agent="email-invoice"]');
+      expect(jobs.emailMadeInvoice).toHaveBeenCalledWith('inv-1');
+      expect(record('invoice-made').emailed).toBe(true);
+    });
+
+    it('asks before Undo deletes the invoice, and keeps it on Keep', async () => {
+      const jobs = fakeJobs();
+      await mountDesk({ invoicing: jobs });
+      await press('make-invoice', JSON.stringify(['one', 1]));
+      await click('[data-agent="save-invoice"]');
+      confirms.answer = false;
+      await click('[data-draft="logged"] [data-agent="undo-invoice"]');
+      expect(confirms.asked).toHaveLength(1);
+      expect(jobs.removeMadeInvoice).not.toHaveBeenCalled();
+      confirms.answer = true;
+      await click('[data-draft="logged"] [data-agent="undo-invoice"]');
+      expect(jobs.removeMadeInvoice).toHaveBeenCalledTimes(1);
+      expect(record('invoice-made').undoneAt).toBeTruthy();
+    });
+
+    it('marks paid with what was typed, says when it is short, and can undo', async () => {
+      const jobs = fakeJobs();
+      await mountDesk({ invoicing: jobs });
+      await press('mark-paid', 'inv-1');
+      const amount = document.getElementById('ag-pay-amount');
+      amount.value = '70';
+      amount.dispatchEvent(new Event('input', { bubbles: true }));
+      expect(money().querySelector('[data-short]').textContent).toContain('less than the invoice');
+      expect(jobs.payInvoice).not.toHaveBeenCalled();
+
+      await click('[data-agent="save-payment"]');
+      expect(jobs.payInvoice).toHaveBeenCalledWith('inv-1', expect.objectContaining({ amount: '70', currency: 'CAD', method: 'E-transfer' }));
+      confirms.answer = true;
+      await click('[data-draft="logged"] [data-agent="undo-payment"]');
+      expect(jobs.undoPayment).toHaveBeenCalledTimes(1);
+      expect(record('invoice-paid').undoneAt).toBeTruthy();
+    });
+
+    it('asks for the rate when the money came in another currency, and Cancel changes nothing', async () => {
+      const jobs = fakeJobs();
+      await mountDesk({ invoicing: jobs });
+      await press('mark-paid', 'inv-1');
+      const currency = document.getElementById('ag-pay-cur');
+      currency.value = 'USD';
+      currency.dispatchEvent(new Event('change', { bubbles: true }));
+      for (let i = 0; i < 4; i++) await flush();
+      expect(money().querySelector('.ag-pay-rate').hidden).toBe(false);
+      expect(document.getElementById('ag-pay-rate').value).toBe('1.4000');
+      await click('[data-agent="money-cancel"]');
+      expect(money().hidden).toBe(true);
+      expect(jobs.payInvoice).not.toHaveBeenCalled();
+    });
   });
 
   describe('logging from the ask box', () => {

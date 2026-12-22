@@ -24,13 +24,8 @@ This file acts as a persistent memory of the project's architecture, patterns, k
 ### Accessibility (from `.jules/palette.md`)
 - **Icon-Only Buttons**: Always ensure that buttons showing only icons (e.g., trash icons, +/-) have descriptive `aria-label` attributes (e.g., `aria-label="Delete entry"`) so screen readers can interpret them correctly.
 
-### Role & UI/UX Guidelines (from `.agents/AGENTS.md`)
-- Adhere to the **Elite UX/UI Architect** guidelines **only when necessary** (when creating, editing, or enhancing user-facing screens and components):
-  - Curated HSL or Tailwind-like color systems (no raw defaults like `#ff0000`).
-  - Strict theme/dark-mode adaptability.
-  - Modern typography pairing (Inter/Outfit/etc. via Google Fonts) and strict font scales.
-  - Generous target sizing (at least 44px x 44px for primary interactive elements).
-  - Micro-transitions using custom bezier curves (e.g., `transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1)`).
+### UI/UX Guidelines
+- The current look (Colophon bento) and every design rule are in `AGENTS.md` › Customizations & Style Guidelines. Older design notes in this repository (Folio, Riso Press) are history.
 
 ---
 
@@ -73,7 +68,7 @@ The app stores global configurations via Firebase settings and local storage. **
    - Payments without direct matches are placed in the Reconciliation list.
    - Publishers manually select the corresponding book, adjust quantities, and record the sale (deducting stock and documenting earnings) or dismiss it.
 
-### Big Cartel ↔ Ledger Reconciliation
+### Big Cartel ↔ Ledger Reconciliation (retired, history only)
 - **Problem it solves**: the Gmail scan (`fetchOrders` → `applyOne`) was the only intake path for website orders. An order whose confirmation email was filtered, deleted, or older than the `daysBack` window never entered the app at all — no history row, no stock deduction, nothing for a paid shipping label to link to.
 - **Comparison**: `src/lib/bigcartel-ledger-gap.js` (pure) compares `fetchAllBigCartelOrders()` output against every order number the ledger knows (`getShippingReconciliationOrders()` + scan-memory `appliedNums`). Runs automatically once after `loadAllBooks()` resolves, cached in `localStorage` for 6 hours, and on demand from the Big Cartel tab.
 - **Review queue**: missing orders appear in a panel on the Big Cartel tab; each is added with one click via `commitRecoveredWebsiteOrder()` — the same ledger write path a scanned order takes. Entries carry the **real** storefront order number and the deterministic `bc-<number>` `sheetsId`, so an added order is indistinguishable downstream from a scanned one.
@@ -125,7 +120,6 @@ To ensure this repository remains clean, transparent, and easy to maintain for f
 - **Payment Methods Configuration**: Enabled configuring accepted payment methods (Stripe, PayPal, Interac, Cash/Card) globally for the website and per-book. Integrated this config with invoice templates, payment QR codes (all-books, single book, author views), backend validation and local-first persistence.
 - **Settings Enhancements**: Renamed settings tab to "Settings", simplified the Google Sheets connection flow, and removed obsolete cards.
 - **Inline Validation**: Added an unsaved changes indicator and inline validation for the artist payment link.
-- **Agent Guidelines**: Added `.agents/AGENTS.md` to define senior UX/UI design system specifications.
 
 ---
 

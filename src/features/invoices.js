@@ -38,6 +38,9 @@ import {
 import { BOOKS, BOOK_LIST, states, activeBook, getState, getBook } from '../core/store.js';
 import { localDay, localDayPlus } from '../lib/calendar-day.js';
 import { consignmentSyncPayload, stampLedgerInvoiceLink } from '../lib/consignment.js';
+import { splitConsignmentPayment } from '../lib/consignment-fx.js';
+import { consignmentSaleLine } from '../lib/invoice-actions.js';
+import { hasBackend } from '../lib/cloud-api.js';
 import { renderQrCode } from '../lib/qrcode.js';
 import { downloadText } from '../lib/download.js';
 import { registerActions, registeredActions } from '../lib/actions.js';
@@ -80,6 +83,7 @@ import {
   getSym,
   normalizeCurrencyCode,
   putCurrencyFirst,
+  roundCents,
   setSelectCurrency,
 } from '../lib/money.js';
 import { describeReminderArming, invoiceReminderState, reminderSettings } from '../lib/payment-reminders.js';
@@ -1137,18 +1141,94 @@ function prefillFromPendingSales(forceStoreId) {
     return;
   }
   // group by month
-  invoiceCtx.items = pending.map(e => ({
-    description: `${book.title} — consignment sale${e.date ? ' · ' + fmtD(e.date) : ''} (qty ${e.qty} @ ${(100 - e.rate).toFixed(0)}% net of ${book.currency}${book.listPrice} retail)`,
-    qty: e.qty,
-    unitPrice: e.qty ? (e.amountDue / e.qty) : 0,
-    _ledgerId: e.id,
-    // Stamp the title outright so the invoice's reach never depends on the
-    // description text still spelling the title the same way.
-    bookId: ownerBookId,
-  }));
+  invoiceCtx.items = pending.map(e => consignmentSaleLine(e, book, ownerBookId));
   renderInvoiceItems();
   recalcInvoiceTotals();
   showToast(`✓ Imported ${pending.length} pending sale${pending.length > 1 ? 's' : ''}`);
+}
+
+// Bump the book's own counter only for a number issued under that book's
+// prefix. A neutral, multi-title number belongs to the shared sequence, and
+// folding it in here would burn numbers out of this book's run.
+function bumpInvoiceSeq(s, book, num) {
+  const mt = /-(\d+)$/.exec(num);
+  if (mt && invoiceNumberPrefix(num) === ((book.id || 'BOOK').slice(0, 6).toUpperCase())) {
+    s.invoiceSeq = Math.max(s.invoiceSeq || 0, parseInt(mt[1], 10));
+  }
+}
+
+// Stamp ledger ↔ invoice back-links (covers create AND edit re-pointing).
+function linkInvoiceSales(s, book, payload, oldLedgerIds = []) {
+  // Clear links for ledger ids that were dropped from this invoice on edit…
+  const newLedgerIds = (payload.items || []).map(it => it._ledgerId).filter(Boolean);
+  for (const oldId of oldLedgerIds) {
+    if (!newLedgerIds.includes(oldId)) stampLedgerInvoiceLink(s, oldId, null);
+  }
+  // …then point each current line item's ledger sale at this invoice. Decision #3:
+  // if a sale is already on a DIFFERENT live invoice, warn but proceed (last writer
+  // wins — the ledger tracks the most-recent invoice link).
+  const ledger = ledgerById(s);
+  for (const id of newLedgerIds) {
+    const le = ledger.get(id);
+    if (le && le.invoiceId && le.invoiceId !== payload.id) {
+      const other = (s.invoices || []).find(i => i.id === le.invoiceId);
+      if (other && other.status !== 'cancelled')
+        showToast(`⚠ A sale was already on invoice ${other.num} — re-billing on ${payload.num}`, 'warn', 4000);
+    }
+    stampLedgerInvoiceLink(s, id, payload);
+  }
+  syncInvoiceLinksToSheet(book, ledger, new Set([...oldLedgerIds, ...newLedgerIds]));
+}
+
+// Push the now-current invoice number onto every consignment row that was touched
+// (newly linked, re-numbered, or just unlinked) so the Google Sheet's Invoice
+// column tracks the change. The mirror is canonicalised in the ledger, so one
+// upsert per affected ledger Sale keeps the sheet honest.
+function syncInvoiceLinksToSheet(book, ledger, ids) {
+  if (!sheetsUrl) return;
+  for (const id of ids) {
+    const le = ledger.get(id);
+    if (le && le.sheetsId && !le.voided) syncToSheets(consignmentSyncPayload(book, le));
+  }
+}
+
+// Take an invoice off the books: its sales are free to bill again and its Stripe
+// link stops taking money. The caller saves and repaints.
+function dropInvoice(s, book, inv) {
+  const ledger = ledgerById(s);
+  const freed = [];
+  for (const it of (inv.items || [])) {
+    const le = it._ledgerId && ledger.get(it._ledgerId);
+    if (le && (!le.invoiceId || le.invoiceId === inv.id)) {
+      stampLedgerInvoiceLink(s, it._ledgerId, null);
+      freed.push(it._ledgerId);
+    }
+  }
+  s.invoices = (s.invoices || []).filter(i => i.id !== inv.id);
+  if (inv.status !== 'paid' && inv.stripe?.paymentLinkId) deactivateStripePaymentLink(inv.stripe.paymentLinkId);
+  syncInvoiceLinksToSheet(book, ledger, freed);
+}
+
+function wantsStripeLink(inv) {
+  const settings = getInvoiceSettings();
+  return inv.status === 'sent' && settings.stripeAuto !== false && !!settings.stripeKey && !inv.stripe && !inv.hidePayLink;
+}
+
+// Create the exact-amount link and put it on the stored invoice.
+async function attachStripeLink(invoiceId) {
+  const before = locateInvoice(invoiceId);
+  if (!before) return null;
+  const stripe = await createStripePaymentLinkForInvoice(before.inv);
+  // Re-resolve by id: the publisher may have switched titles while the link was
+  // being created, and the invoice lives in its owning book either way.
+  const hit = locateInvoice(invoiceId);
+  // Undone meanwhile: a link for an invoice that no longer exists must not take money.
+  if (!hit) { deactivateStripePaymentLink(stripe.paymentLinkId); return null; }
+  hit.inv.stripe = stripe;
+  hit.inv.paymentLink = stripe.url; // also set as the primary payment link so QR/etc. use it
+  saveState(hit.ownerBookId);
+  renderInvoices();
+  return hit.inv;
 }
 
 function saveInvoice(status) {
@@ -1270,46 +1350,10 @@ function saveInvoice(status) {
   } else {
     s.invoices = s.invoices || [];
     s.invoices.push(payload);
-    // Bump the book's own counter only for a number issued under that book's
-    // prefix. A neutral, multi-title number belongs to the shared sequence, and
-    // folding it in here would burn numbers out of this book's run.
-    const mt = /-(\d+)$/.exec(num);
-    if (mt && invoiceNumberPrefix(num) === ((book.id || 'BOOK').slice(0, 6).toUpperCase())) {
-      s.invoiceSeq = Math.max(s.invoiceSeq || 0, parseInt(mt[1], 10));
-    }
+    bumpInvoiceSeq(s, book, num);
   }
 
-  // ── Stamp ledger ↔ invoice back-links (covers create AND edit re-pointing).
-  // Clear links for ledger ids that were dropped from this invoice on edit…
-  const newLedgerIds = (payload.items || []).map(it => it._ledgerId).filter(Boolean);
-  for (const oldId of oldLedgerIds) {
-    if (!newLedgerIds.includes(oldId)) stampLedgerInvoiceLink(s, oldId, null);
-  }
-  // …then point each current line item's ledger sale at this invoice. Decision #3:
-  // if a sale is already on a DIFFERENT live invoice, warn but proceed (last writer
-  // wins — the ledger tracks the most-recent invoice link).
-  const ledger = ledgerById(s);
-  for (const id of newLedgerIds) {
-    const le = ledger.get(id);
-    if (le && le.invoiceId && le.invoiceId !== payload.id) {
-      const other = (s.invoices || []).find(i => i.id === le.invoiceId);
-      if (other && other.status !== 'cancelled')
-        showToast(`⚠ A sale was already on invoice ${other.num} — re-billing on ${payload.num}`, 'warn', 4000);
-    }
-    stampLedgerInvoiceLink(s, id, payload);
-  }
-
-  // Push the now-current invoice number onto every consignment row this save
-  // touched (newly linked, re-numbered, or just-unlinked) so the Google Sheet's
-  // Invoice column tracks the change. The mirror is canonicalised in the ledger,
-  // so one upsert per affected ledger Sale keeps the sheet honest.
-  if (sheetsUrl) {
-    const affected = new Set([...oldLedgerIds, ...newLedgerIds]);
-    for (const id of affected) {
-      const le = ledger.get(id);
-      if (le && le.sheetsId && !le.voided) syncToSheets(consignmentSyncPayload(book, le));
-    }
-  }
+  linkInvoiceSales(s, book, payload, oldLedgerIds);
 
   saveState(ownerBookId);
   closeM('invoice-edit');
@@ -1320,22 +1364,12 @@ function saveInvoice(status) {
 
   // Stripe Payment Link: auto-create on finalize (or regenerate after edit).
   // Never for a draft, and never for an invoice that is already paid or cancelled.
-  const settings = getInvoiceSettings();
-  const shouldAutoStripe = payload.status === 'sent' && settings.stripeAuto !== false && !!settings.stripeKey && !payload.stripe && !payload.hidePayLink;
   if (oldStripeLinkId) deactivateStripePaymentLink(oldStripeLinkId);
 
-  if (shouldAutoStripe) {
+  if (wantsStripeLink(payload)) {
     showToast('Creating Stripe Payment Link…', 'ok', 1800);
-    createStripePaymentLinkForInvoice(payload).then(stripe => {
-      // Re-resolve by id: the publisher may have switched titles while the link
-      // was being created, and the invoice lives in its owning book either way.
-      const hit = locateInvoice(payload.id);
-      if (!hit) return;
-      const inv = hit.inv;
-      inv.stripe = stripe;
-      inv.paymentLink = stripe.url; // also set as the primary payment link so QR/etc. use it
-      saveState(hit.ownerBookId);
-      renderInvoices();
+    attachStripeLink(payload.id).then(inv => {
+      if (!inv) return;
       setTimeout(() => viewInvoice(payload.id), 60);
       showToast(`✓ Stripe link ready — ${fmt(payload.total, payload.currency)} owed`);
     }).catch(err => {
@@ -1387,14 +1421,7 @@ async function deleteInvoice() {
   const { inv, bookId, s } = invoiceHome(invoiceCtx.editingId);
   if (!inv) return;
   if (!(await confirmDialog(`Delete invoice ${inv.num}? This cannot be undone.`, { okLabel: 'Delete invoice', danger: true }))) return;
-  // Clear the back-links on every ledger sale this invoice billed, so the ledger
-  // and history no longer point at a deleted invoice.
-  for (const it of (inv.items || [])) {
-    if (it._ledgerId) stampLedgerInvoiceLink(s, it._ledgerId, null);
-  }
-  s.invoices = (s.invoices || []).filter(i => i.id !== invoiceCtx.editingId);
-  // A deleted invoice must not stay payable through its Stripe link.
-  if (inv.status !== 'paid' && inv.stripe?.paymentLinkId) deactivateStripePaymentLink(inv.stripe.paymentLinkId);
+  dropInvoice(s, BOOKS[bookId] || getBook(), inv);
   saveState(bookId);
   closeM('invoice-edit');
   renderInvoices();
@@ -1764,6 +1791,48 @@ function applyInvoicePaid(inv, bookId, s, { method = '', chargeId = '', paidAt =
   return true;
 }
 
+// What paying this invoice would settle: the book that holds it, the linked
+// sales still owed, and the figure they were recorded at.
+function invoicePaymentTarget(id) {
+  const { inv, bookId, s } = invoiceHome(id);
+  if (!inv) return null;
+  const book = BOOKS[bookId] || getBook(), bookCode = getBookCurrencyCode(book);
+  const invCode = normalizeCurrencyCode(inv.currencyCode || getBookCurrencyCode({ currency: inv.currency || book.currency }), bookCode);
+  const rows = [];
+  let sumAmountDue = 0;
+  const ledger = ledgerById(s);
+  for (const it of (inv.items || [])) {
+    const e = it._ledgerId && ledger.get(it._ledgerId);
+    if (e && e.status === 'pending' && !e.voided) {
+      rows.push(e);
+      sumAmountDue += (Number(e.amountDue) || 0);
+    }
+  }
+  // What the ledger expects in the book's currency: the linked sales it will
+  // clear, or — with none linked — the invoice total when it's already in
+  // the book's currency. Otherwise there's nothing to measure a shortfall by.
+  const baseDue = rows.length ? roundCents(sumAmountDue)
+    : (invCode === bookCode ? Number(inv.total) || 0 : null);
+  return { s, book, bookId, bookCode, inv, rows, baseDue, expected: { currency: invCode, amount: roundCents(Number(inv.total) || 0) }, name: inv.num || '' };
+}
+
+// Settle an invoice with what actually arrived: share it across the linked sales
+// BEFORE settling (settling is what takes them off the pending list), settle
+// through the one writer, then tell the sheet. The caller repaints.
+function recordInvoicePayment(t, rec, { method = '' } = {}) {
+  const { bookCode } = t;
+  // Only stamp a payment that tells you something the row doesn't already.
+  const parts = splitConsignmentPayment(rec, t.rows);
+  t.rows.forEach((e, i) => {
+    if (parts[i].currency !== bookCode || Math.abs(parts[i].difference) >= 0.01) e.payment = parts[i];
+  });
+  if (rec.currency !== bookCode || Math.abs(rec.amount - t.expected.amount) >= 0.01 || rec.currency !== t.expected.currency) t.inv.payment = rec;
+  applyInvoicePaid(t.inv, t.bookId, t.s, { method });
+  for (const e of t.rows) if (hasBackend('sheets', sheetsUrl) && e.sheetsId) {
+    try { syncToSheets(consignmentSyncPayload(t.book, e)); } catch (err) { console.error(err); }
+  }
+}
+
 // Asks what actually arrived (amount, currency, date, rate) — the same form
 // a single sale uses — then settles the invoice and its linked sales.
 async function markInvoicePaidFromView() {
@@ -1955,9 +2024,10 @@ async function copyInvoiceEmailToClipboard(inv) {
   throw new Error('Clipboard unavailable');
 }
 
-async function emailInvoice() {
-  if (!currentViewInvoiceId) return;
-  const inv = invoiceHome(currentViewInvoiceId).inv;
+async function emailInvoice(id) {
+  const invoiceId = typeof id === 'string' ? id : currentViewInvoiceId;
+  if (!invoiceId) return;
+  const inv = invoiceHome(invoiceId).inv;
   if (!inv) return;
   const settings = getInvoiceSettings();
   const subject = `Invoice ${inv.num} — ${settings.name || 'Lyricalmyrical Books'}`;
@@ -1970,7 +2040,7 @@ async function emailInvoice() {
   }
   // Still download the one-page invoice file as a backup attachment / PDF source,
   // but the email body itself is now the formatted invoice copied above.
-  downloadInvoiceHTML({ silent: true });
+  downloadInvoiceHTML({ silent: true, id: invoiceId });
   const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(to)}&su=${encodeURIComponent(subject)}`;
   const w = window.open(gmailUrl, '_blank');
   const msg = richCopied
@@ -2127,8 +2197,9 @@ function buildStandaloneInvoiceHTML(inv) {
 }
 
 function downloadInvoiceHTML(opts) {
-  if (!currentViewInvoiceId) return;
-  const inv = invoiceHome(currentViewInvoiceId).inv;
+  const invoiceId = opts?.id || currentViewInvoiceId;
+  if (!invoiceId) return;
+  const inv = invoiceHome(invoiceId).inv;
   if (!inv) return;
   const html = buildStandaloneInvoiceHTML(inv);
   downloadText(html, `${inv.num}.html`, 'text/html');
@@ -2329,6 +2400,14 @@ export {
   applyDiscountPreset,
   applyInvoiceDueTerm,
   applyInvoicePaid,
+  attachStripeLink,
+  bumpInvoiceSeq,
+  dropInvoice,
+  invoicePaymentTarget,
+  linkInvoiceSales,
+  recordInvoicePayment,
+  syncInvoiceLinksToSheet,
+  wantsStripeLink,
   buildInvoiceEmailHTML,
   buildInvoicePdfAttachment,
   buildStandaloneInvoiceHTML,
