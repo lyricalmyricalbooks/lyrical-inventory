@@ -564,7 +564,7 @@
       <button type="button" class="pub-side-item" id="sidebar-alert-toggle" role="menuitemcheckbox"
               aria-checked="false" onclick="toggleSidebarAlerts()"
               title="Hide the red notification badges in this menu">
-        <span class="pub-side-ico" aria-hidden="true">🔕</span><span id="sidebar-alert-toggle-label">Hide menu alerts</span>
+        <span class="pub-side-ico" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-bell"/></svg></span><span id="sidebar-alert-toggle-label">Hide menu alerts</span>
       </button>
       <div class="pub-side-msep"></div>
       <button type="button" class="pub-side-item" role="menuitem" onclick="forceSync()"><span class="pub-side-ico">↺</span>Refresh sync</button>
@@ -999,7 +999,7 @@
   </details>
 
   <div class="intel-disclosure" id="intel-disclosure" hidden>
-    <div class="intel-disclosure-ic" aria-hidden="true">🔒</div>
+    <div class="intel-disclosure-ic" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-lock"/></svg></div>
     <div class="intel-disclosure-body">
       <strong>Before you start — where your figures go</strong>
       <p>Chat can send relevant sales, costs and takings to Gemini, Claude or OpenRouter, depending on your model and fallback settings. Bulk edits run locally without sending records to AI.</p>
@@ -3780,7 +3780,7 @@
             <div id="custom-ship-dest-wrapper" class="custom-dest-wrapper">
               <div id="custom-ship-dest-trigger" class="custom-dest-trigger" onclick="toggleShippoDestDropdown(event)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleShippoDestDropdown(event);}" tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Search or select a destination">
                 <div style="display:flex;align-items:center;gap:8px;overflow:hidden;width:100%;">
-                  <span id="custom-ship-dest-icon" style="font-size:14px;color:var(--text3);flex-shrink:0;" aria-hidden="true">🔍</span>
+                  <span id="custom-ship-dest-icon" class="ship-dest-ico" style="color:var(--text3);flex-shrink:0;" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-search"/></svg></span>
                   <span id="custom-ship-dest-label" style="font-size:var(--text-base);color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;">— Search or select an address —</span>
                 </div>
                 <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
@@ -3790,7 +3790,7 @@
               </div>
               <div id="custom-ship-dest-menu" class="custom-dest-menu" style="display:none;" onclick="event.stopPropagation()">
                 <div class="custom-dest-search-bar">
-                  <span style="font-size:var(--text-base);">🔍</span>
+                  <span class="ship-dest-ico" style="color:var(--text3);flex-shrink:0;" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-search"/></svg></span>
                   <input type="text" id="custom-ship-dest-search" placeholder="Type to filter by name, order #, city..." oninput="filterShippoDestMenu()">
                 </div>
                 <div class="custom-dest-chips" id="custom-ship-dest-chips">
@@ -5518,7 +5518,7 @@
   <div class="phone-backup-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px;">
     <div class="sheets-setup" style="padding:1.5rem;">
       <div style="display:flex;align-items:center;gap:12px;margin-bottom:1rem;">
-        <div style="width:36px;height:36px;border-radius:var(--r);background:var(--gold-bg);color:var(--gold-text);display:flex;align-items:center;justify-content:center;font-size:var(--text-lg);">💾</div>
+        <div class="bk-card-ico" style="width:36px;height:36px;border-radius:var(--r2);background:var(--gold-bg);color:var(--gold-text);display:flex;align-items:center;justify-content:center;" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-save"/></svg></div>
         <h3 style="margin:0;font-family:var(--font-ui);font-size:16px;font-weight:700;color:var(--content-primary);">Save a backup copy</h3>
       </div>
       <p style="font-size:var(--text-sm);color:var(--content-secondary);line-height:1.6;margin-bottom:1.25rem;">Saves one file to your computer with <strong>everything</strong> in the app: your books, stock counts, sales history and settings. Keep it somewhere safe. If anything ever goes wrong, you can use it to bring your data back. Nothing in the app changes when you do this.</p>
@@ -5536,7 +5536,7 @@
 
     <div class="sheets-setup" style="padding:1.5rem;">
       <div style="display:flex;align-items:center;gap:12px;margin-bottom:1rem;">
-        <div style="width:36px;height:36px;border-radius:var(--r);background:var(--surface-inset);color:var(--content-primary);display:flex;align-items:center;justify-content:center;font-size:var(--text-lg);">📤</div>
+        <div class="bk-card-ico" style="width:36px;height:36px;border-radius:var(--r2);background:var(--surface-inset);color:var(--content-primary);display:flex;align-items:center;justify-content:center;" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-upload"/></svg></div>
         <h3 style="margin:0;font-family:var(--font-ui);font-size:16px;font-weight:700;color:var(--content-primary);">Bring back data from a backup</h3>
       </div>
       <details class="bk-howto">
@@ -5562,7 +5562,7 @@
 
     <div class="sheets-setup" style="padding:1.5rem;">
       <div style="display:flex;align-items:center;gap:12px;margin-bottom:1rem;">
-        <div style="width:36px;height:36px;border-radius:var(--r);background:var(--surface-inset);color:var(--content-primary);display:flex;align-items:center;justify-content:center;font-size:var(--text-lg);">📊</div>
+        <div class="bk-card-ico" style="width:36px;height:36px;border-radius:var(--r2);background:var(--surface-inset);color:var(--content-primary);display:flex;align-items:center;justify-content:center;" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-analytics"/></svg></div>
         <h3 style="margin:0;font-family:var(--font-ui);font-size:16px;font-weight:700;color:var(--content-primary);">Open in a spreadsheet</h3>
       </div>
       <p style="font-size:var(--text-sm);color:var(--content-secondary);line-height:1.6;margin-bottom:1.5rem;">Downloads your sales, consignments and expenses as one file you can open in Excel, Google Sheets or Numbers. Handy for your accountant or for taxes. <strong>This is not a backup</strong>: it can't be used to bring data back into the app.</p>
@@ -5879,7 +5879,7 @@
             <option value="EUR">EUR</option>
             <option value="MXN">MXN</option>
           </select>
-          <input id="edit-exp-amount" type="number" inputmode="decimal" step="0.01" min="0" style="flex:1;">
+          <input id="edit-exp-amount" type="number" inputmode="decimal" step="0.01" min="0" style="flex:1;min-width:0;">
         </div>
       </div>
       <div class="form-group"><label for="edit-exp-date">Date</label><input id="edit-exp-date" type="date"></div>

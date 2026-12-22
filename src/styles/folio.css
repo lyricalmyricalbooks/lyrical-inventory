@@ -1396,16 +1396,16 @@ tr.is-money-spotlit{outline-offset:-2px;}
     height: 16px;
   }
 
-  /* Keep the 769px–1100px narrow-desktop icon rail at 64px */
+  /* Keep the 769px–1100px narrow-desktop icon rail slightly roomier so Inventory never clips */
   @media (max-width: 1100px) {
-    .pub-shell #pub-sidebar { width: 64px; padding: 14px 4px; }
-    .pub-shell { padding-left: 64px; }
-    .pub-shell #pub-sidebar .app-switch { width: 56px; }
-    .pub-shell #pub-sidebar .app-switch-seg { padding: 4px 1px; letter-spacing: -.01em; }
+    .pub-shell #pub-sidebar { width: 72px; padding: 14px 6px; }
+    .pub-shell { padding-left: 72px; }
+    .pub-shell #pub-sidebar .app-switch { width: 60px; }
+    .pub-shell #pub-sidebar .app-switch-seg { padding: 4px 2px; letter-spacing: 0; }
   }
 }
 
-/* Narrow desktop (769px–1100px): let table columns breathe without overflowing Approve/Reject */
+/* Narrow desktop (769px–1100px): let table columns breathe without overflowing actions */
 @media (min-width: 769px) and (max-width: 1100px) {
   .tbl th,
   .tbl td { padding-inline: 10px; }
@@ -1418,6 +1418,10 @@ tr.is-money-spotlit{outline-offset:-2px;}
   .tbl.hist-ledger .approval-actions { gap: 4px; }
   .tbl.hist-ledger .appr-btn { padding-inline: 7px; font-size: var(--text-xs); }
   .tbl.hist-ledger .appr-btn.reject { width: 26px; padding: 0; }
+  .tbl.exp-ledger { font-size: var(--text-xs); }
+  .tbl.exp-ledger th,
+  .tbl.exp-ledger td { padding-inline: 6px; }
+  .tbl.exp-ledger td.exp-desc { min-width: 14ch; }
 }
 
 /* 4. Tables, section dividers, and History search panel */
@@ -1592,4 +1596,221 @@ tr.is-money-spotlit{outline-offset:-2px;}
 .wl-fact dt,
 .wl-subhead {
   text-transform: none !important;
+}
+
+/* ===== Desktop Folio visual polish — big round (all screens, modals & 1024px) ===== */
+
+/* 17. Folio line-icon sizing for newly iconised boxes */
+.ship-dest-ico,
+.bk-card-ico,
+.intel-disclosure-ic,
+.modal-title-badge.fo-icon-box,
+.pub-side-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.ship-dest-ico .ic,
+.pub-side-ico .ic { width: 16px; height: 16px; }
+.bk-card-ico .ic,
+.intel-disclosure-ic .ic,
+.modal-title-badge.fo-icon-box .ic { width: 18px; height: 18px; }
+.modal-title-badge.fo-icon-box { color: var(--text2); }
+
+/* 18. Desktop modals: neutral circular close button, calmer badges & headers */
+.modal-close-btn {
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  min-height: 36px !important;
+  padding: 0 !important;
+  border-radius: var(--r-pill) !important;
+  border: 1px solid var(--border) !important;
+  background: transparent !important;
+  color: var(--text2) !important;
+  box-shadow: none !important;
+  transition: background var(--dur-fast) var(--ease-standard),
+              color var(--dur-fast) var(--ease-standard),
+              border-color var(--dur-fast) var(--ease-standard);
+}
+.modal-close-btn:hover {
+  background: var(--cream2) !important;
+  color: var(--text) !important;
+  border-color: var(--border) !important;
+  transform: none !important;
+}
+.modal-close-btn:focus:not(:focus-visible) {
+  box-shadow: none !important;
+  border-color: var(--border) !important;
+}
+#m-edit-expense #edit-exp-cur {
+  flex: 0 0 88px !important;
+  width: 88px !important;
+  min-width: 88px !important;
+}
+#m-edit-expense #edit-exp-amount {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+}
+.edit-modal-type,
+.modal-kicker,
+.bm-eyebrow,
+.add-store-preset-title {
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  font-size: var(--text-xs) !important;
+  font-weight: 600 !important;
+}
+.modal .g2 { gap: var(--space-3); }
+.add-store-preset-box {
+  border: 1px solid var(--border2) !important;
+}
+
+/* 19. QR Codes: calm sentence-case author names */
+.qr-card-author {
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  font-size: var(--text-xs) !important;
+  font-weight: 500 !important;
+}
+
+/* 20. Big Cartel: calm status pill & tidy button alignment */
+.bc-connection-status {
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  font-family: var(--font-ui) !important;
+  font-size: var(--text-xs) !important;
+  font-weight: 600 !important;
+}
+
+/* 21. Receipts: sentence-case labels across overview & action cards */
+.tc-receipts-sub,
+.tc-action-title,
+.tc-receipts-card-kicker {
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+}
+.tc-action-title {
+  font-size: var(--text-sm) !important;
+  font-weight: 600 !important;
+}
+
+/* 22. Open Call: align lower list card to full width, calm empty state & dark mode */
+#tab-opencall .oc-list-card,
+#tab-opencall .oc-topbar,
+#tab-opencall .oc-settings-card {
+  width: 100%;
+  max-width: none;
+}
+#tab-opencall .oc-empty-state {
+  background: var(--surface-card) !important;
+  border-color: var(--border2) !important;
+}
+#tab-opencall .oc-empty-icon.fo-icon-box .ic {
+  width: 28px;
+  height: 28px;
+  color: var(--text3);
+}
+#tab-opencall .oc-section-label {
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  font-weight: 600 !important;
+}
+
+/* 23. Web Analytics: calm inner setup panel & sentence-case instructions label */
+.wa-setup-panel {
+  background: var(--surface-sunken) !important;
+  border: 1px solid var(--border2) !important;
+  border-radius: var(--r3) !important;
+}
+.wa-setup-help-title,
+#tab-webanalytics h4,
+#tab-webanalytics .wa-help-title {
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  font-size: var(--text-xs) !important;
+  font-weight: 600 !important;
+}
+
+/* 24. Intelligence: calm neutral notice bar & sentence-case rail heading */
+#tab-intel .intel-notice {
+  background: var(--surface-card) !important;
+  border: 1px solid var(--border2) !important;
+  color: var(--text2) !important;
+  border-radius: var(--r3) !important;
+}
+#tab-intel .intel-rail-title,
+#tab-intel .intel-rail-heading,
+#tab-intel .intel-rail-label {
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  font-size: var(--text-xs) !important;
+  font-weight: 600 !important;
+}
+
+/* 25. Help: soft Folio segmented control for For artists / For the publisher */
+.help-aud {
+  display: inline-flex !important;
+  gap: 2px;
+  padding: 4px;
+  background: var(--cream2);
+  border-radius: var(--r3);
+  border: 0 !important;
+}
+.help-aud-btn {
+  border: 0 !important;
+  border-radius: var(--r2) !important;
+  background: transparent !important;
+  color: var(--text2) !important;
+  font-family: var(--font-ui) !important;
+  font-size: var(--text-sm) !important;
+  font-weight: 600 !important;
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  box-shadow: none !important;
+  min-height: 36px !important;
+  padding: 6px 14px !important;
+}
+.help-aud-btn[aria-pressed="true"] {
+  background: var(--surface-card) !important;
+  color: var(--text) !important;
+  box-shadow: var(--elev-1), 0 0 0 1px var(--border2) !important;
+}
+.help-search-label,
+#tab-help label[for="help-search"] {
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  font-size: var(--text-xs) !important;
+  font-weight: 600 !important;
+}
+
+/* 26. Backups: sentence-case status kicker, tidy card rhythm & auto-width button */
+.sync-review-kicker {
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  font-size: var(--text-xs) !important;
+  font-weight: 600 !important;
+}
+#tab-backups .bk-action-note,
+#tab-backups .phone-backup-grid .sheets-setup > div {
+  text-align: left !important;
+}
+@media (min-width: 769px) {
+  #tab-backups .phone-backup-grid {
+    gap: var(--space-4) !important;
+  }
+}
+
+/* 27. Balanced editorial desktop density: neater card spacing above the fold */
+@media (min-width: 769px) {
+  .tab-panel {
+    padding-top: var(--space-5);
+    padding-inline: var(--space-5);
+  }
+  .pub-shell .publisher-action-banner {
+    margin: var(--space-4) var(--space-5) 0 !important;
+  }
+  .tab-panel .card {
+    padding: var(--space-5);
+  }
 }
