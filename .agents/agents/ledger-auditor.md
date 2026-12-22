@@ -76,7 +76,7 @@ Whenever auditing financial logic or verifying code changes, execute the followi
 
 ### Step 1: Execute Pure Financial Unit Tests
 ```bash
-npm.cmd test -- tests/money.test.js tests/consignment.test.js tests/shipping-reconciliation.test.js tests/earnings.test.js tests/cashflow.test.js tests/recompute-afters.test.js tests/artist-payout-request.test.js tests/taxcentre-ledger.test.js
+npm test -- tests/money.test.js tests/consignment.test.js tests/shipping-reconciliation.test.js tests/earnings.test.js tests/cashflow.test.js tests/recompute-afters.test.js tests/artist-payout-request.test.js tests/taxcentre-ledger.test.js
 ```
 
 ### Step 2: Audit Schema Alignment & Coalescing

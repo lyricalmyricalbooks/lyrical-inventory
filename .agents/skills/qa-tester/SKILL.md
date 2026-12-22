@@ -13,13 +13,13 @@ Use this skill when authoring unit tests, building mock services, validating edg
 
 ```bash
 # Run all tests once
-npm.cmd test
+npm test
 
 # Run tests in interactive watch mode
-npm.cmd run test:watch
+npm run test:watch
 
 # Run a specific test suite
-npm.cmd test -- tests/money.test.js
+npm test -- tests/money.test.js
 ```
 
 ---
@@ -56,4 +56,4 @@ describe('myModule', () => {
 
 ## 4. Verification Gate
 
-Ensure that `npm.cmd test` completes with 100% pass rate before approving any PR or commit.
+Ensure that `npm test` completes with 100% pass rate before approving any PR or commit.
