@@ -39,6 +39,7 @@ import { EXPENSE_CATEGORIES } from './receipts.js';
 import { _tcBuildLedger, _tcGetTripsSummaryAll, saveTaxCenter } from './taxcentre.js';
 import { BANK_LOCAL_KEY } from '../lib/bank-match.js';
 import { lockedBankPeriodFor } from '../lib/bank-reconcile.js';
+import { expensesRepaidBySettlement } from '../lib/receipt-storage.js';
 
 function readCurrentBankData() {
   try {
@@ -914,6 +915,102 @@ function liveRecordFor(item) {
   return list.find(e => e && String(e.id) === String(item.id)) || null;
 }
 
+/** Change one key, remembering what it held so a failed save can put it back. */
+function setKey(restore, rec, key, val, remove = false) {
+  restore.push([rec, key, Object.prototype.hasOwnProperty.call(rec, key), rec[key]]);
+  if (remove) delete rec[key]; else rec[key] = val;
+}
+
+/** Save each touched record family once. A family that fails goes back to how it was. */
+async function saveGroups(groups, restores) {
+  const failed = [];
+  for (const g of groups.values()) {
+    try {
+      if (g.kind === 'catalog') {
+        if (await saveCatalogWithDeletions() === false) throw new Error('Catalogue save refused');
+      } else if (g.kind === 'taxCenter') {
+        if (await saveTaxCenter({ rethrow: true }) === false) throw new Error('Expense save refused');
+      } else await saveState(g.bookId);
+    } catch (e) {
+      console.error('Could not save changes for', g.key, e);
+      for (const [rec, key, had, prev] of (restores.get(g) || []).reverse()) {
+        if (had) rec[key] = prev; else delete rec[key];
+      }
+      failed.push(g);
+    }
+  }
+  return failed;
+}
+
+/**
+ * What undoing these applied changes would write. Throws, in words the
+ * publisher can act on, unless every record still holds what was written.
+ */
+function planEditUndo(items) {
+  if (!items?.length || items.some(it => !it.restore?.length)) {
+    throw new Error('This change was made before Undo existed. Use Preview undo instead.');
+  }
+  const bankData = readCurrentBankData();
+  const keys = new Map();
+  for (const it of items) {
+    const rec = liveRecordFor(it);
+    if (!rec) throw new Error(`${it.record} is no longer there, so nothing was undone.`);
+    const repaid = it.target === 'bookExpense'
+      && expensesRepaidBySettlement(states[it.bookId]?.artistPayouts).has(String(it.id));
+    if (rec.voided || rec.webOrderId || rec.artistSettlementId || rec.bankLine || repaid) {
+      throw new Error(`${it.record} is now protected. Change it on its own screen.`);
+    }
+    const locked = lockedBankPeriodFor(rec, bankData);
+    if (locked) throw new Error(locked.reason);
+    const family = `${it.target}|${it.bookId || ''}|${it.target === 'tripBudget' ? '' : it.id}`;
+    for (const [key, had, prev, next] of it.restore) {
+      const slot = `${family}|${key}`;
+      if (keys.has(slot)) keys.get(slot).next = next;
+      else keys.set(slot, { item: it, rec, key, had, prev, next });
+    }
+  }
+  for (const k of keys.values()) {
+    if (JSON.stringify(k.rec[k.key] ?? null) !== JSON.stringify(k.next ?? null)) {
+      throw new Error(`${k.item.record} has changed since, so nothing was undone.`);
+    }
+  }
+  return [...keys.values()];
+}
+
+/**
+ * Put back exactly what an approved batch changed, and nothing else.
+ * Returns null if the publisher backs out, otherwise the items put back.
+ */
+async function undoAppliedEdits(items) {
+  if (!isPublisherSession() || isAuthor() || window.isAuthor?.()) return null;
+  planEditUndo(items);
+  const ok = await confirmDialog('Only the values this change wrote are put back.', {
+    title: items.length === 1 ? 'Undo this change?' : `Undo these ${items.length} changes?`,
+    okLabel: 'Undo',
+    cancelLabel: 'Keep',
+    danger: true,
+    details: items.slice(0, 12).map(it => [`${it.record} · ${it.fieldLabel}`, `${it.afterText} → ${it.beforeText}`])
+      .concat(items.length > 12 ? [['…and more', `${items.length - 12} further changes`]] : []),
+  });
+  if (!ok || !isPublisherSession() || isAuthor()) return null;
+  const groups = new Map();
+  const restores = new Map();
+  // Checked again: records can change while the question is on screen.
+  for (const k of planEditUndo(items)) {
+    const g = saveGroupFor(k.item);
+    const bucket = groups.get(g.key) || { ...g, items: [] };
+    if (!bucket.items.includes(k.item)) bucket.items.push(k.item);
+    groups.set(g.key, bucket);
+    if (!restores.has(bucket)) restores.set(bucket, []);
+    setKey(restores.get(bucket), k.rec, k.key, k.prev, !k.had);
+  }
+  const failed = await saveGroups(groups, restores);
+  try {
+    if (typeof window.updateDash === 'function') window.updateDash();
+  } catch (_) { /* a refresh that fails must not undo a save that worked */ }
+  return items.filter(it => !failed.includes(groups.get(saveGroupFor(it).key)));
+}
+
 /**
  * Apply every ticked change in a batch.
  *
@@ -945,7 +1042,8 @@ async function applyIntelProposal(batchId) {
   if (!live.length) return;
 
   const ok = await confirmDialog(
-    `This edits ${live.length === 1 ? 'a record' : 'records'} in your books. You can change ${live.length === 1 ? 'it' : 'them'} back any time from the screen ${live.length === 1 ? 'it lives' : 'they live'} on.`
+    `This edits ${live.length === 1 ? 'a record' : 'records'} in your books. `
+    + (window.shopAgent ? 'You can undo this afterwards in Activity.' : `You can change ${live.length === 1 ? 'it' : 'them'} back any time from the screen ${live.length === 1 ? 'it lives' : 'they live'} on.`)
     + (money.length ? `\n\n${money.length === 1 ? 'One change affects' : `${money.length} changes affect`} money — prices, shares, amounts or a shop's commission.` : ''),
     {
       title: live.length === 1 ? 'Make this change?' : `Make these ${live.length} changes?`,
@@ -1014,35 +1112,22 @@ async function applyIntelProposal(batchId) {
   for (const g of groups.values()) {
     const restore = [];
     undo.set(g, restore);
-    const set = (rec, key, val) => {
-      restore.push([rec, key, Object.prototype.hasOwnProperty.call(rec, key), rec[key]]);
-      rec[key] = val;
-    };
     for (const { item, rec } of g.items) {
-      if (item.target === 'tripBudget') set(rec, item.mapKey || item.id, item.after);
-      else set(rec, item.field, item.after);
-      if (item.sidePatch) for (const [k, v] of Object.entries(item.sidePatch)) set(rec, k, v);
+      // What each key held before, kept on the item so Activity can undo it later.
+      item.restore = [];
+      const set = (key, val) => {
+        const had = Object.prototype.hasOwnProperty.call(rec, key);
+        item.restore.push([key, had, had ? rec[key] : null, val]);
+        setKey(restore, rec, key, val);
+      };
+      if (item.target === 'tripBudget') set(item.mapKey || item.id, item.after);
+      else set(item.field, item.after);
+      if (item.sidePatch) for (const [k, v] of Object.entries(item.sidePatch)) set(k, v);
     }
   }
 
-  const failed = [];
-  let saved = 0;
-  for (const g of groups.values()) {
-    try {
-      if (g.kind === 'catalog') {
-        if (await saveCatalogWithDeletions() === false) throw new Error('Catalogue save refused');
-      } else if (g.kind === 'taxCenter') {
-        if (await saveTaxCenter({ rethrow: true }) === false) throw new Error('Expense save refused');
-      } else await saveState(g.bookId);
-      saved += g.items.length;
-    } catch (e) {
-      console.error('Could not save changes for', g.key, e);
-      for (const [rec, key, had, prev] of (undo.get(g) || []).reverse()) {
-        if (had) rec[key] = prev; else delete rec[key];
-      }
-      failed.push(g);
-    }
-  }
+  const failed = await saveGroups(groups, undo);
+  const saved = [...groups.values()].filter(g => !failed.includes(g)).reduce((t, g) => t + g.items.length, 0);
 
   if (operation) await operation.result(b, failed.length ? 'Check saved records' : 'Saved locally',
     live.filter(it => !failed.includes(groups.get(saveGroupFor(it).key)) && liveRecordFor(it)?.[it.mapKey || it.field] === it.after));
@@ -1134,6 +1219,7 @@ const intelActions = {
 
 export {
   stageAgentBatch,
+  undoAppliedEdits,
   INTEL_PROPOSALS,
   intelActions,
   acceptIntelDisclosure,

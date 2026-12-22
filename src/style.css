@@ -12337,7 +12337,8 @@ button.email-connected-pill:focus-visible{outline:2px solid var(--gold);outline-
    instead of being dragged into a monospace face with it. */
 .confirm-details {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  /* A long book title wraps in its own half instead of pushing the values out of view. */
+  grid-template-columns: fit-content(55%) minmax(0, 1fr);
   gap: var(--space-1) var(--space-4);
   margin: 0 0 var(--space-4);
   /* A panel here reads as an empty box: --surface-sunken and the dialog's own
@@ -12356,6 +12357,7 @@ button.email-connected-pill:focus-visible{outline:2px solid var(--gold);outline-
   color: var(--content-secondary);
   align-self: start;
   padding-top: 2px;
+  overflow-wrap: anywhere;
 }
 .confirm-details dd {
   margin: 0;
@@ -12367,6 +12369,7 @@ button.email-connected-pill:focus-visible{outline:2px solid var(--gold);outline-
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1, "zero" 1;
   white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 #m-confirm-body.has-details { white-space: normal; }
 .confirm-message { margin: 0; }
