@@ -162,7 +162,7 @@ async function setTripBudgetPrompt(tripName) {
   if (!tripName) return;
   if (!TAX_CENTER.tripBudgets) TAX_CENTER.tripBudgets = {};
   const currentBudget = TAX_CENTER.tripBudgets[tripName] || '';
-  const input = window.prompt(`Set Target Budget (CAD) for trip "${tripName}":\n(Leave blank to clear budget limit)`, currentBudget);
+  const input = await promptDialog(`How much do you plan to spend on “${tripName}”, in Canadian dollars? Leave it blank for no budget.`, currentBudget, { title: 'Trip budget', okLabel: 'Save', inputType: 'number' });
   if (input === null) return;
 
   const val = parseFloat(input.trim());
@@ -748,9 +748,9 @@ function showTripDetail(tripName) {
   openM('tc-trip-detail');
 }
 
-function renameTripPrompt() {
+async function renameTripPrompt() {
   if (!_tcOpenTripName) return;
-  const next = (window.prompt('Rename trip', _tcOpenTripName) || '').trim();
+  const next = (await promptDialog('What should this trip be called?', _tcOpenTripName, { title: 'Rename trip', okLabel: 'Rename' }) || '').trim();
   if (!next || next === _tcOpenTripName) return;
   let changed = 0;
   (TAX_CENTER.businessExpenses || []).forEach(e => {
