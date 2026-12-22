@@ -7,6 +7,7 @@ import {
   testVertexModel,
   vertexGenerateRead,
 } from './vertex-ai.js';
+import { withAiMeter } from './ai-meter.js';
 
 export const RECEIPT_MODEL_FALLBACKS = [
   'gemini-3.8-flash',
@@ -153,7 +154,8 @@ async function callOpenRouterBackup(backup, request, files, fetchImpl) {
 export async function runReceiptAiRead(request, files, opts = {}) {
   const fetchImpl = opts.fetchImpl || globalThis.fetch;
   if (opts.aiProvider === 'vertex') {
-    const out = await vertexGenerateRead({
+    const ask = (metered) => vertexGenerateRead({
+      ...metered,
       projectId: opts.vertexProjectId || PROJECT_ID,
       model: opts.vertexModel || DEFAULT_VERTEX_MODEL,
       location: opts.vertexLocation || DEFAULT_VERTEX_LOCATION,
@@ -163,6 +165,7 @@ export async function runReceiptAiRead(request, files, opts = {}) {
       fetchImpl,
       ...(opts.getVertexToken ? { getToken: opts.getVertexToken } : {}),
     });
+    const out = opts.aiConfig ? await withAiMeter(opts.aiConfig, ask, { db: opts.db }) : await ask({});
     return { text: out.text, finished: Boolean(out.text), via: out.via, model: out.model };
   }
   const geminiKey = String(opts.geminiKey || '').trim();
@@ -291,7 +294,7 @@ export async function extractReceipt(input = {}, deps = {}) {
     return { ok: true, receipts, via: out.via, model: out.model };
   } catch (err) {
     const msg = String(err?.message || '');
-    const safe = /^(Receipt |Sign in|Publisher |Invalid |Too many|Unsupported |AI |The OpenRouter|Google Cloud|Model |Permission denied|Anthropic )/.test(msg)
+    const safe = /^(Receipt |Sign in|Publisher |Invalid |Too many|Unsupported |AI |The AI |The OpenRouter|Google Cloud|Model |Permission denied|Anthropic )/.test(msg)
       ? msg
       : 'Receipt extraction failed. Check setup and retry.';
     return { ok: false, error: safe };

@@ -50,6 +50,7 @@ import {
   vertexGenerateChat,
   vertexGenerateRead,
 } from './vertex-ai.js';
+import { isAiCap, readAiMeter, withAiMeter } from './ai-meter.js';
 import { buildNotifyEmailHtml, buildAuthorPaymentEmailHtml } from './mail/templates.js';
 import { sendViaProvider, sendViaGmailApi, readMailQuota, recordMailSent } from './mail/providers.js';
 import {
@@ -291,6 +292,7 @@ export const money = onCall(
     if (action === 'extractreceipt') {
       const cfg = await readCloudConfig();
       return extractReceipt(payload, {
+        aiConfig: cfg,
         aiProvider: cfg.aiProvider || 'vertex',
         vertexModel: cfg.vertexModel || DEFAULT_VERTEX_MODEL,
         vertexLocation: cfg.vertexLocation || DEFAULT_VERTEX_LOCATION,
@@ -305,6 +307,7 @@ export const money = onCall(
     if (action === 'testreceiptai') {
       const cfg = await readCloudConfig();
       return testReceiptAi({
+        aiConfig: cfg,
         aiProvider: cfg.aiProvider || 'vertex',
         vertexModel: cfg.vertexModel || DEFAULT_VERTEX_MODEL,
         vertexLocation: cfg.vertexLocation || DEFAULT_VERTEX_LOCATION,
@@ -333,7 +336,8 @@ export const money = onCall(
     if (action === 'vertexread') {
       const cfg = await readCloudConfig();
       try {
-        const out = await vertexGenerateRead({
+        const out = await withAiMeter(cfg, ({ onUsage }) => vertexGenerateRead({
+          onUsage,
           model: payload.model || cfg.vertexModel || DEFAULT_VERTEX_MODEL,
           location: payload.location || cfg.vertexLocation || DEFAULT_VERTEX_LOCATION,
           parts: payload.parts,
@@ -341,7 +345,7 @@ export const money = onCall(
           maxOutputTokens: payload.maxOutputTokens,
           pdfFallback: payload.pdfFallback !== undefined ? payload.pdfFallback : cfg.vertexPdfFallback,
           enforceRateLimit: true,
-        });
+        }));
         return { ok: true, ...out };
       } catch (err) {
         return { ok: false, status: err?.status || 0, error: err?.message || 'Model Garden read failed.' };
@@ -351,18 +355,29 @@ export const money = onCall(
     if (action === 'vertexchat') {
       const cfg = await readCloudConfig();
       try {
-        return await vertexGenerateChat({
+        return await withAiMeter(cfg, ({ onUsage }) => vertexGenerateChat({
+          onUsage,
           model: payload.model || cfg.vertexModel || DEFAULT_VERTEX_MODEL,
           location: payload.location || cfg.vertexLocation || DEFAULT_VERTEX_LOCATION,
           contents: payload.contents,
           tools: payload.tools,
           systemInstruction: payload.systemInstruction,
           maxOutputTokens: payload.maxOutputTokens,
+          think: payload.think !== false,
           enforceRateLimit: true,
-        });
+        }));
       } catch (err) {
         return { ok: false, status: err?.status || 0, error: err?.message || 'Model Garden chat failed.' };
       }
+    }
+
+    if (action === 'aimeter') {
+      if (payload.capDollars !== undefined) {
+        const capDollars = Number(payload.capDollars);
+        if (!isAiCap(capDollars)) return { ok: false, error: 'Choose a whole number of dollars from 1 to 100.' };
+        await writeDoc('settings', 'cloudConfig', { aiMonthlyCap: capDollars });
+      }
+      return { ok: true, meter: await readAiMeter(await readCloudConfig()) };
     }
 
     if (action === 'aistatus') {
@@ -705,6 +720,7 @@ export const tick = onSchedule(
     const cfg = await readCloudConfig();
     await runTickJob({
       ownerEmail: PUBLISHER_EMAIL,
+      aiConfig: cfg,
       aiProvider: cfg.aiProvider || 'vertex',
       vertexModel: cfg.vertexModel || DEFAULT_VERTEX_MODEL,
       vertexLocation: cfg.vertexLocation || DEFAULT_VERTEX_LOCATION,
