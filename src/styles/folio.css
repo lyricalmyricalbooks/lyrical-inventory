@@ -1398,15 +1398,26 @@ tr.is-money-spotlit{outline-offset:-2px;}
 
   /* Keep the 769px–1100px narrow-desktop icon rail at 64px */
   @media (max-width: 1100px) {
-    .pub-shell #pub-sidebar { width: 64px; padding: 14px 8px; }
+    .pub-shell #pub-sidebar { width: 64px; padding: 14px 4px; }
     .pub-shell { padding-left: 64px; }
+    .pub-shell #pub-sidebar .app-switch { width: 56px; }
+    .pub-shell #pub-sidebar .app-switch-seg { padding: 4px 1px; letter-spacing: -.01em; }
   }
 }
 
-/* Narrow desktop (769px–1100px): let table columns breathe without overflowing Approve */
+/* Narrow desktop (769px–1100px): let table columns breathe without overflowing Approve/Reject */
 @media (min-width: 769px) and (max-width: 1100px) {
   .tbl th,
   .tbl td { padding-inline: 10px; }
+  .tbl.hist-ledger { font-size: var(--text-xs); }
+  .tbl.hist-ledger th,
+  .tbl.hist-ledger td { padding-inline: 5px; }
+  .tbl.hist-ledger :is(th, td):first-child { padding-left: 10px; }
+  .tbl.hist-ledger :is(th, td):last-child { padding-right: 10px; }
+  .tbl.hist-ledger tr.hist-row > td:nth-child(7) { min-width: 9ch; }
+  .tbl.hist-ledger .approval-actions { gap: 4px; }
+  .tbl.hist-ledger .appr-btn { padding-inline: 7px; font-size: var(--text-xs); }
+  .tbl.hist-ledger .appr-btn.reject { width: 26px; padding: 0; }
 }
 
 /* 4. Tables, section dividers, and History search panel */
@@ -1418,7 +1429,7 @@ tr.is-money-spotlit{outline-offset:-2px;}
 .pub-shell .tab-panel table tr:first-child th,
 .tbl thead th {
   background: var(--folio-subtle) !important;
-  padding: 11px 16px;
+  padding-block: 11px;
 }
 .sect {
   font-size: var(--text-sm) !important;
@@ -1519,4 +1530,66 @@ tr.is-money-spotlit{outline-offset:-2px;}
 #tab-website #web-orders-status .wl-stat-label,
 #tab-website .wl-item-sub {
   font-size: var(--text-xs);
+}
+
+/* ===== Desktop Folio visual polish — round two ===== */
+
+/* 12. Ledger filter bars (History, Consignment, Customers): crisp white Folio card */
+.ledger-filter-bar,
+.cust-filter-grid {
+  background: var(--surface-card) !important;
+  border: 1px solid var(--border2) !important;
+  border-radius: var(--r3) !important;
+  box-shadow: var(--folio-shadow-card) !important;
+}
+
+/* 13. Shipping carrier bar & form headers: calm sentence-case labels and round status dot */
+.ship-health-title {
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  font-weight: 600 !important;
+}
+.ship-health-dot { border-radius: var(--r-pill) !important; }
+#tab-shipping .ship-prefills-card > div:first-child,
+#tab-shipping .ship-prefills-card label,
+#tab-shipping .card > div:first-child > span:first-child {
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  font-weight: 600 !important;
+}
+
+/* 14. Event POS Checkout Review panel: sentence-case eyebrow and field labels */
+.pos-checkout-eyebrow {
+  font-size: var(--text-sm) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+.pos-checkout-label {
+  font-size: var(--text-xs) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+/* 15. Tax Centre Cash Flow card: sentence-case chart heading, single-line title on desktop */
+.cf-chart-title {
+  font-size: var(--text-xs) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+@media (min-width: 769px) {
+  #tab-taxcenter .cf-title { white-space: nowrap; }
+}
+
+/* 16. Website Orders status tiles: softer corners, padding, and sentence-case labels */
+.wl-fact {
+  border-radius: var(--r3);
+  padding: var(--space-3);
+}
+.wl-eyebrow,
+.wl-fact dt,
+.wl-subhead {
+  text-transform: none !important;
 }
