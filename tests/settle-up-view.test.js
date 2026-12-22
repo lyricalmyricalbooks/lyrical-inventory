@@ -81,7 +81,7 @@ describe('the sales behind the held line', () => {
     const t = { id: 7, num: 'S-2', date: '2026-03-01', chan: 'In Person', qty: 10, total: 400 };
     const html = render(settleUpModel(balance()), { transfers: [t] });
     // Where the sales stand is said once, on the line.
-    expect(html.querySelector('.ps-ledger-line .ps-ledger-wait').textContent).toBe('⏳ awaiting transfer');
+    expect(html.querySelector('.ps-ledger-line .ps-ledger-wait').textContent).toBe('awaiting transfer');
     const toggle = html.querySelector('.ps-ledger-toggle');
     expect(toggle.textContent).toContain('Show the sale');
     const list = html.querySelector(`#${toggle.getAttribute('aria-controls')}`);
@@ -122,7 +122,7 @@ describe('recording', () => {
   it('warns when this book has changes still waiting to sync', () => {
     const m = settleUpModel(balance());
     expect(render(m, { pendingSync: 2 }).textContent).toContain("2 changes on this device haven't synced yet");
-    expect(render(m).textContent).toContain('Based on the records on this device');
+    expect(render(m).textContent).not.toContain('synced yet');
   });
 });
 
@@ -175,7 +175,8 @@ describe('unpaid expenses on the slip', () => {
     // A single receipt is the line itself: its name and Mark received sit on it.
     const line = [...html.querySelectorAll('.ps-ledger-line')].at(-1);
     expect(line.querySelector('.ps-ledger-label').textContent).toBe('Expenses they paid, owed back');
-    expect(line.querySelector('.ps-ledger-detail').textContent).toBe('8 Oct 2025 · Shipping Cost (Paid EUR 17.85) · ⏳ awaiting payment');
+    expect(line.querySelector('.ps-ledger-detail').textContent).toBe('8 Oct 2025 · Shipping Cost (Paid EUR 17.85)');
+    expect(line.querySelector('.ps-ledger-wait').textContent).toBe('awaiting payment');
     expect(line.querySelector('[data-action="settleUp.markExpenseReceived"]').dataset.id).toBe('1');
     expect(html.querySelector('.ps-ledger-records')).toBeNull();
     // Every ledger figure appears in the sum under the big number.
@@ -199,8 +200,8 @@ describe('unpaid expenses on the slip', () => {
     expect(html.querySelector('.settle-chooser')).toBeNull();
     // Only the toggle that shows the sales behind the line.
     expect([...html.querySelectorAll('.ps-ledger button')].map(b => b.dataset.action)).toEqual(['settleUp.toggleItems']);
-    expect(html.textContent).toContain('⏳ awaiting transfer');
-    expect(html.textContent).toContain('⏳ awaiting payment');
+    expect(html.textContent).toContain('awaiting transfer');
+    expect(html.textContent).toContain('awaiting payment');
   });
 
   it('reverses when the expenses tip the balance toward the author', () => {

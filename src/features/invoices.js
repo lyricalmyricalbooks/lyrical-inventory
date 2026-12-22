@@ -394,7 +394,8 @@ function renderInvoices() {
   }
 
   list.innerHTML = rows.map(({ inv, ownerBookId }) => {
-    const statusLabel = overdueIds.has(inv.id) ? 'OVERDUE' : (inv.status || 'draft').toUpperCase();
+    const statusRaw = inv.status || 'draft';
+    const statusLabel = overdueIds.has(inv.id) ? 'Overdue' : statusRaw.charAt(0).toUpperCase() + statusRaw.slice(1);
     const statusCls = overdueIds.has(inv.id) ? 'overdue' : (inv.status || 'draft');
     const due = inv.dueDate ? fmtD(inv.dueDate) : '—';
     const stripeChip = isDynamicStripeLink(inv)

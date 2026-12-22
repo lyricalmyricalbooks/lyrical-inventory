@@ -7,6 +7,7 @@
 
 import { escapeHtml as esc } from './html.js';
 import { prettyShop } from './bank-names.js';
+import { letterHtml } from './letter-tile.js';
 import { toCents, fromCents } from './cents.js';
 import { accountOf } from './bank-combine.js';
 import {
@@ -34,6 +35,11 @@ const shortDay = iso => {
     ? String(iso)
     : t.toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' });
 };
+
+/** The bank's own words, only when they say more than the shop's name. */
+export const bankWords = (raw, payee) => (raw && !String(raw).toLowerCase().startsWith(String(payee || '').toLowerCase()) ? String(raw) : '');
+
+const statusTone = status => (/filed|matched|ledger|done|reconciled/i.test(status || '') ? 'emerald' : /review|missing/i.test(status || '') ? 'amber' : 'gray');
 
 const shortTime = ms => {
   const d = new Date(Number(ms) || 0);
@@ -151,6 +157,7 @@ export function renderEnterpriseToolbar({
   showGroupToggle = false,
   hidePersonal = false,
   showHidePersonal = false,
+  accountChips = '',
 }) {
   const sortVal = `${sort.col || 'date'}-${sort.dir || 'desc'}`;
   const activeFilterCount = [
@@ -168,6 +175,7 @@ export function renderEnterpriseToolbar({
         <span class="sr-only">Search transactions</span>
         <input type="search" data-bank-search value="${esc(filters.search || '')}" placeholder="Search shop, memo, or $amount…" autocomplete="off">
       </label>
+      ${accountChips}
       <div class="bank-ent-quick">
         <label class="bank-ent-ctl">
           <span class="sr-only">Sort order</span>
@@ -285,7 +293,7 @@ export function renderDepositsView({
     const catVal = (typeof depositCats?.[l.id] === 'string' ? depositCats[l.id] : depositCats?.[l.id]?.value) || 'Other Business Income';
     const rawDesc = l.bankText || l.description || '';
     const subParts = [shortDay(l.date), row.account || accountOf(l).name];
-    if (rawDesc && rawDesc !== row.payee) subParts.push(rawDesc);
+    if (bankWords(rawDesc, row.payee)) subParts.push(rawDesc);
 
     const matchNote = row.bestMatch
       ? `<div class="bank-note bank-guess"><span class="chip-status emerald sm">Match</span><span class="bank-guess-as">${esc(row.bestMatch.label)}</span><span class="bank-why">${esc(row.bestMatch.sublabel || '')}${row.bestMatch.sublabel ? ' · ' : ''}${esc(money(row.bestMatch.amount, l.currency || currency))}</span></div>`
@@ -348,7 +356,7 @@ export function renderDepositsView({
     }
 
     return `<li class="bank-row ${mode === 'open' ? 'bank-row-review' : ''}${kbCls}" data-bank-line="${esc(l.id)}">
-      <div class="bank-line">
+      <div class="bank-line has-letter">${letterHtml(row.payee || 'Deposit')}
         <strong class="bank-shop">
           <input type="checkbox" class="bank-row-chk" data-bank-select="${esc(l.id)}" aria-label="Select ${esc(row.payee)}" ${selectedIds.has(l.id) ? 'checked' : ''}>
           <span class="bank-shop-text">${esc(row.payee || 'Deposit')} ${procChip}${reconChip}</span>
@@ -374,8 +382,8 @@ export function renderDepositsView({
     : '';
 
   return `${summary}
-    ${sec('Ready to accept or file', 'Suggested payout, consignment, or auto-rule matches.', deposits.ready, 'open')}
-    ${sec('Deposits to review', 'Pick Personal for non-business deposits, Sales payout, or open ⋯ for other income, consignment, author debt, and owner funds.', deposits.review, 'open', depSweepBtn)}
+    ${sec('Ready to accept or file', 'These match something in your books.', deposits.ready, 'open')}
+    ${sec('Deposits to review', 'Other kinds of income are under ⋯.', deposits.review, 'open', depSweepBtn)}
     ${sec('Matched & filed income', 'Linked to payouts, consignment payments, or Tax Centre Other Income.', [...deposits.matched, ...deposits.filedIncome], 'done')}
     ${sec('Transfers & owner funds', 'Excluded from taxable revenue.', [...deposits.transferIn, ...deposits.ownerContrib], 'done')}
     ${deposits.skipped.length ? `<details class="finder-failures bank-list"><summary><span class="finder-failures-sum">Personal &amp; ignored deposits <span class="bank-count">${deposits.skipped.length}</span></span></summary><ul class="bank-rows">${deposits.skipped.map(r => rowHtml(r, 'done')).join('')}</ul></details>` : ''}`;
@@ -401,7 +409,7 @@ export function renderRegisterView({
     const l = r.line;
     const isIn = r.direction === 'in';
     const amtText = `${isIn ? '+' : '−'}${money(Math.abs(Number(l.amount) || 0), l.currency || currency)}`;
-    const subParts = [r.rawBankText && r.rawBankText !== r.payee ? r.rawBankText : '', r.memo ? `Memo: ${r.memo}` : ''].filter(Boolean);
+    const subParts = [bankWords(r.rawBankText, r.payee), r.memo ? `Memo: ${r.memo}` : ''].filter(Boolean);
     return `<tr data-bank-line="${esc(l.id)}">
       <td><input type="checkbox" class="bank-row-chk" data-bank-select="${esc(l.id)}" aria-label="Select ${esc(r.payee)}" ${selectedIds.has(l.id) ? 'checked' : ''}></td>
       <td class="bank-td-nowrap">${esc(shortDay(l.date))}</td>
@@ -410,27 +418,27 @@ export function renderRegisterView({
         <div class="bank-td-payee">${esc(r.payee)}</div>
         ${subParts.length ? `<div class="bank-meta">${esc(subParts.join(' · '))}</div>` : ''}
       </td>
-      <td><span class="chip-status sm">${esc(r.status)}</span>${r.category ? ` <span class="bank-meta">${esc(r.category)}</span>` : ''}${r.bookTitle ? ` <span class="chip-status sm">${esc(r.bookTitle)}</span>` : ''}</td>
+      <td><span class="chip-status ${statusTone(r.status)} sm">${esc(r.status)}</span>${r.category ? ` <span class="bank-meta">${esc(r.category)}</span>` : ''}${r.bookTitle ? ` <span class="chip-status sm">${esc(r.bookTitle)}</span>` : ''}</td>
       <td class="r bank-td-num ${isIn ? 'bank-amount-in' : ''}">${esc(amtText)}</td>
       <td>${r.receiptStatus ? `<span class="chip-status emerald sm">${esc(r.receiptStatus)}</span>` : '<span class="bank-meta">—</span>'}</td>
       <td>${r.reconciled ? '<span class="chip-status emerald sm bank-recon-badge">R</span>' : '<span class="bank-meta">—</span>'}</td>
-      <td class="r"><button type="button" class="btn sm quiet" data-bank-inspect="${esc(l.id)}">Inspect</button></td>
+      <td class="r"><button type="button" class="btn sm quiet" data-bank-inspect="${esc(l.id)}">Details</button></td>
     </tr>`;
   }).join('');
 
   return `<div class="bank-section bank-table-wrap">
-    <table class="bank-table">
+    <table class="bank-table is-register">
       <thead>
         <tr>
           <th><input type="checkbox" data-bank-select-all aria-label="Select all visible transactions"></th>
           <th scope="col" aria-sort="${ariaSort('date')}"><button type="button" class="bank-sort-btn" data-bank-sort-col="date">Date${arrow('date')}</button></th>
           <th scope="col">Account</th>
-          <th scope="col" aria-sort="${ariaSort('payee')}"><button type="button" class="bank-sort-btn" data-bank-sort-col="payee">Payee &amp; Bank Text${arrow('payee')}</button></th>
+          <th scope="col" aria-sort="${ariaSort('payee')}"><button type="button" class="bank-sort-btn" data-bank-sort-col="payee">Shop${arrow('payee')}</button></th>
           <th scope="col">Status / Category</th>
           <th scope="col" class="r" aria-sort="${ariaSort('amount')}"><button type="button" class="bank-sort-btn" data-bank-sort-col="amount">Amount${arrow('amount')}</button></th>
           <th scope="col">Receipt</th>
-          <th scope="col">Recon</th>
-          <th scope="col" class="r">Action</th>
+          <th scope="col">Locked</th>
+          <th scope="col"><span class="sr-only">Details</span></th>
         </tr>
       </thead>
       <tbody>${trs}</tbody>
@@ -459,8 +467,8 @@ export function renderReconcileView({
 
   const setupHtml = `<section class="bank-section bank-recon-setup">
     <div class="bank-section-head">
-      <h4>Statement Reconciliation</h4>
-      <p>Match your bank or credit card statement ending balance to $0.00 difference, then lock the period.</p>
+      <h4>Check a statement</h4>
+      <p>Tick what’s on your statement until the difference is zero, then lock it.</p>
     </div>
     <div class="bank-recon-form">
       <label class="bank-rule-field"><span>Account</span>
@@ -474,13 +482,13 @@ export function renderReconcileView({
           <option value="credit" ${isCredit ? 'selected' : ''}>Credit Card</option>
         </select>
       </label>
-      <label class="bank-rule-field"><span>Statement ending date</span>
+      <label class="bank-rule-field"><span>Statement date</span>
         <input type="date" data-bank-recon-date value="${esc(activeRecon.statementDate || '')}">
       </label>
-      <label class="bank-rule-field"><span>Beginning balance</span>
+      <label class="bank-rule-field"><span>Opening balance</span>
         <input type="number" inputmode="decimal" step="0.01" data-bank-recon-opening value="${esc(String(activeRecon.openingBalance ?? 0))}">
       </label>
-      <label class="bank-rule-field"><span>Statement ending balance</span>
+      <label class="bank-rule-field"><span>Statement balance</span>
         <input type="number" inputmode="decimal" step="0.01" data-bank-recon-ending value="${esc(String(activeRecon.endingBalance ?? 0))}">
       </label>
       <div class="bank-recon-setup-btns">
@@ -492,11 +500,11 @@ export function renderReconcileView({
 
   const eqHtml = `<section class="bank-recon-eq" aria-live="polite">
     <div class="bank-recon-eq-grid">
-      <div class="bank-recon-stat"><span>Beginning Balance</span><strong>${esc(money(reconSummary.openingBalance, currency))}</strong></div>
-      <div class="bank-recon-stat"><span>${isCredit ? 'Cleared Payments / Credits' : 'Cleared Deposits'}</span><strong>+${esc(money(reconSummary.clearedInflows, currency))}</strong></div>
-      <div class="bank-recon-stat"><span>${isCredit ? 'Cleared Charges' : 'Cleared Payments / Outflows'}</span><strong>${isCredit ? '+' : '−'}${esc(money(reconSummary.clearedOutflows, currency))}</strong></div>
-      <div class="bank-recon-stat"><span>Cleared Balance</span><strong>${esc(money(reconSummary.clearedBalance, currency))}</strong></div>
-      <div class="bank-recon-stat"><span>Statement Ending Balance</span><strong>${esc(money(reconSummary.endingBalance, currency))}</strong></div>
+      <div class="bank-recon-stat"><span>Opening balance</span><strong>${esc(money(reconSummary.openingBalance, currency))}</strong></div>
+      <div class="bank-recon-stat"><span>${isCredit ? 'Payments ticked' : 'Money in ticked'}</span><strong>+${esc(money(reconSummary.clearedInflows, currency))}</strong></div>
+      <div class="bank-recon-stat"><span>${isCredit ? 'Charges ticked' : 'Money out ticked'}</span><strong>${isCredit ? '+' : '−'}${esc(money(reconSummary.clearedOutflows, currency))}</strong></div>
+      <div class="bank-recon-stat"><span>Balance so far</span><strong>${esc(money(reconSummary.clearedBalance, currency))}</strong></div>
+      <div class="bank-recon-stat"><span>Statement balance</span><strong>${esc(money(reconSummary.endingBalance, currency))}</strong></div>
       <div class="bank-recon-stat bank-recon-diff ${balanced ? 'is-ok' : 'is-off'}">
         <span>Difference</span>
         <strong>${esc(money(reconSummary.difference, currency))}</strong>
@@ -504,9 +512,9 @@ export function renderReconcileView({
       </div>
     </div>
     <div class="bank-recon-cta">
-      <button type="button" class="btn gold" data-bank-recon-lock ${balanced ? '' : 'disabled'}>Finish &amp; Lock Reconciliation</button>
-      <button type="button" class="btn sm quiet" data-bank-recon-csv>Export Report CSV</button>
-      <button type="button" class="btn sm quiet" data-bank-recon-print>Print / PDF Report</button>
+      <button type="button" class="btn gold" data-bank-recon-lock ${balanced ? '' : 'disabled'}>Finish and lock</button>
+      <button type="button" class="btn sm quiet" data-bank-recon-csv>Spreadsheet</button>
+      <button type="button" class="btn sm quiet" data-bank-recon-print>Print</button>
     </div>
   </section>`;
 
@@ -534,16 +542,16 @@ export function renderReconcileView({
 
   const checklistHtml = `<section class="bank-section">
     <div class="bank-section-head">
-      <h4>Check off transactions through ${esc(shortDay(activeRecon.statementDate))} <span class="bank-count">${reconSummary.clearedCount || 0}/${reconRows.length}</span></h4>
+      <h4>Transactions to ${esc(shortDay(activeRecon.statementDate))} <span class="bank-count">${reconSummary.clearedCount || 0}/${reconRows.length}</span></h4>
       <div class="bank-recon-filters">
         <div class="finder-period" role="group" aria-label="Filter statement lines">
-          ${[['all', 'All'], ['out', 'Outflows'], ['in', 'Inflows'], ['uncleared', 'Uncleared']].map(([k, lbl]) => `<button type="button" class="finder-period-btn" data-bank-recon-filter="${k}" aria-pressed="${filterMode === k}">${lbl}</button>`).join('')}
+          ${[['all', 'All'], ['out', 'Out'], ['in', 'In'], ['uncleared', 'Not ticked']].map(([k, lbl]) => `<button type="button" class="finder-period-btn" data-bank-recon-filter="${k}" aria-pressed="${filterMode === k}">${lbl}</button>`).join('')}
         </div>
         <input type="search" class="bank-recon-search" data-bank-recon-search value="${esc(reconFilters.search || '')}" placeholder="Filter lines…">
       </div>
     </div>
-    ${visibleRows.length ? `<div class="bank-table-wrap"><table class="bank-table">
-      <thead><tr><th>Cleared</th><th>Date</th><th>Payee / Bank Text</th><th class="r">Outflow</th><th class="r">Inflow</th></tr></thead>
+    ${visibleRows.length ? `<div class="bank-table-wrap"><table class="bank-table is-recon">
+      <thead><tr><th><span class="sr-only">On the statement</span></th><th>Date</th><th>Shop</th><th class="r">Out</th><th class="r">In</th></tr></thead>
       <tbody>${visibleRows.map(({ line }) => {
         const isIn = Number(line.amount) < 0;
         const checked = clearedSet.has(String(line.id));
@@ -551,16 +559,16 @@ export function renderReconcileView({
         return `<tr>
           <td><input type="checkbox" data-bank-recon-toggle="${esc(line.id)}" ${checked ? 'checked' : ''} aria-label="Clear ${esc(prettyShop(line.description) || line.description)}"></td>
           <td class="bank-td-nowrap">${esc(shortDay(line.date))}</td>
-          <td><div class="bank-td-payee">${esc(line.shop || prettyShop(line.description) || line.description || '')}</div><div class="bank-meta">${esc(line.description || '')}</div></td>
+          <td><div class="bank-td-payee">${esc(line.shop || prettyShop(line.description) || line.description || '')}</div>${bankWords(line.description, line.shop || prettyShop(line.description)) ? `<div class="bank-meta">${esc(line.description)}</div>` : ''}</td>
           <td class="r bank-td-num">${!isIn ? esc(amt) : ''}</td>
           <td class="r bank-td-num bank-amount-in">${isIn ? esc(amt) : ''}</td>
         </tr>`;
       }).join('')}</tbody>
-    </table></div>` : '<p class="finder-note bank-list-note">No eligible unlocked lines on or before this statement date.</p>'}
+    </table></div>` : '<p class="finder-note bank-list-note">No charges up to this date.</p>'}
   </section>`;
 
   const historyHtml = `<section class="bank-section">
-    <div class="bank-section-head"><h4>Reconciliation History <span class="bank-count">${history.length}</span></h4><p>Locked periods protect cleared transactions from accidental edits.</p></div>
+    <div class="bank-section-head"><h4>Locked statements <span class="bank-count">${history.length}</span></h4><p>These can’t be changed by accident.</p></div>
     ${history.length ? `<ul class="bank-rows">${history.map(h => `<li class="bank-row">
       <div class="bank-line">
         <strong class="bank-shop"><span>${esc(h.account)} · ${esc(shortDay(h.statementDate))}</span><span class="chip-status emerald sm bank-recon-badge">${h.status === 'locked' ? 'R · Locked' : 'Reopened'}</span></strong>
@@ -571,7 +579,7 @@ export function renderReconcileView({
         <button type="button" class="btn sm quiet" data-bank-recon-hist-print="${esc(h.id)}">Print</button>
         ${h.status === 'locked' ? `<button type="button" class="btn sm quiet" data-bank-recon-reopen="${esc(h.id)}">Reopen period</button>` : ''}
       </div>
-    </li>`).join('')}</ul>` : '<p class="finder-note bank-list-note">No completed reconciliations yet.</p>'}
+    </li>`).join('')}</ul>` : '<p class="finder-note bank-list-note">No statement locked yet.</p>'}
   </section>`;
 
   return `<div class="bank-recon-wrap">${setupHtml}${eqHtml}${diagHtml}${checklistHtml}${historyHtml}</div>`;
@@ -597,7 +605,7 @@ export function renderEnterpriseRulesView({
   const bookEntries = Object.entries(books || {}).filter(([, b]) => b && !b.archived);
 
   const listHtml = `<section class="bank-section">
-    <div class="bank-section-head"><h4>Priority Bank Rules <span class="bank-count">${ordered.length}</span></h4><p>Rules run top to bottom; the first matching active rule wins.</p></div>
+    <div class="bank-section-head"><h4>Your rules <span class="bank-count">${ordered.length}</span></h4><p>The first rule that fits is used.</p></div>
     ${ordered.length ? `<ul class="bank-rows">${ordered.map((r, idx) => {
       const splitBadge = r.splitTemplate?.length ? `<span class="chip-status sm">${r.splitTemplate.length}-way auto split</span>` : '';
       return `<li class="bank-row">
@@ -664,7 +672,7 @@ export function renderEnterpriseRulesView({
     : '';
 
   const builderHtml = `<section class="bank-section bank-erule-builder">
-    <div class="bank-section-head"><h4>${draft.id ? 'Edit rule' : 'New rule builder'}</h4><p>Combine text, amount, account, and money direction rules with optional percentage splits.</p></div>
+    <div class="bank-section-head"><h4>${draft.id ? 'Edit rule' : 'New rule'}</h4><p></p></div>
     <div class="bank-erule-form">
       <div class="bank-erule-row">
         <label class="bank-rule-field"><span>Rule name</span><input type="text" data-bank-erule-name value="${esc(draft.name || '')}" placeholder="e.g. Cloud Hosting 50/50 split"></label>
@@ -674,8 +682,8 @@ export function renderEnterpriseRulesView({
           <option value="both" ${draft.direction === 'both' ? 'selected' : ''}>Both directions</option>
         </select></label>
         <label class="bank-rule-field"><span>Conditions match</span><select data-bank-erule-logic>
-          <option value="all" ${draft.logic !== 'any' ? 'selected' : ''}>ALL conditions (AND)</option>
-          <option value="any" ${draft.logic === 'any' ? 'selected' : ''}>ANY condition (OR)</option>
+          <option value="all" ${draft.logic !== 'any' ? 'selected' : ''}>All of these</option>
+          <option value="any" ${draft.logic === 'any' ? 'selected' : ''}>Any of these</option>
         </select></label>
       </div>
       <div class="bank-erule-block">
@@ -706,7 +714,7 @@ export function renderEnterpriseRulesView({
         <label class="bank-rule-check"><input type="checkbox" data-bank-erule-auto-input ${draft.auto ? 'checked' : ''}><span>Auto-file without confirmation</span></label>
       </div>
       <div class="bank-erule-block">
-        <div class="bank-erule-block-head"><strong>Percentage auto-split (optional${splits.length ? ` · Total ${pctTotal}%` : ''})</strong><button type="button" class="btn sm quiet" data-bank-erule-sadd>+ Add split %</button></div>
+        <div class="bank-erule-block-head"><strong>Split by percentage (optional${splits.length ? ` · Total ${pctTotal}%` : ''})</strong><button type="button" class="btn sm quiet" data-bank-erule-sadd>+ Add split %</button></div>
         ${splitRowsHtml}
       </div>
       ${previewHtml}

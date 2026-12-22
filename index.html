@@ -1443,7 +1443,7 @@
       <div class="web-orders-copy">
         <div class="eyebrow">From order to inventory</div>
         <h2>Orders</h2>
-        <p>Review your Big Cartel receipts, then record new orders in your inventory.</p>
+        <p>Orders found in your email.</p>
         <div class="web-order-steps" aria-label="Website order workflow">
           <span><b>1</b> Scan Gmail</span>
           <span><b>2</b> Review matches</span>
@@ -1476,7 +1476,7 @@
       <div class="web-stat web-stat-live"><span class="web-stat-label">Already applied</span><strong class="web-stat-value">0</strong><span class="web-stat-sub">None recorded from this scan</span></div>
       <div class="web-stat web-stat-live"><span class="web-stat-label">Last Gmail scan</span><strong class="web-stat-value">Never</strong><span class="web-stat-sub">Press Scan Gmail to check</span></div>
     </div>
-    <div id="orders-list" class="orders-list"><div class="empty-state web-empty"><div class="e-icon">📬</div><strong>Ready to scan for new orders</strong><span>Press “Scan Gmail” at the top of this screen to pull in recent Big Cartel receipts for this book.</span></div></div>
+    <div id="orders-list" class="orders-list"><div class="empty-state web-empty"><div class="e-icon">📬</div><strong>Ready to scan for new orders</strong><span>Press “Scan Gmail” to look for this book’s orders.</span></div></div>
     <button class="btn gold apply-all-cta" id="apply-all-btn" onclick="applyAll()" disabled aria-describedby="apply-all-hint">Apply all new orders</button>
     <p class="apply-all-hint" id="apply-all-hint">Scan Gmail first to find new orders.</p>
     <div class="log-console" id="log-web"></div>
@@ -1568,9 +1568,7 @@
       <div class="sec-kicker"><span class="sec-kicker-dot"></span>Stripe</div>
       <div class="section-hed sec-head-title">Stripe payments to reconcile</div>
       <p class="section-subcopy">
-        The app sorts every Stripe payment for you. Sales through a book’s own link, or with a title typed on the card reader,
-        are recorded by themselves. You only pick the book for the rest, and confirm the ones the app has already worked out.
-      </p>
+        Most payments are recorded by themselves. Pick the book for the rest.</p>
     </div>
     <div class="sec-head-badges">
       <button class="btn ink recon-sync" id="recon-sync-btn" onclick="reconcileSync()">↻ Sync from Stripe</button>
@@ -1594,16 +1592,16 @@
         <input type="password" id="recon-key" placeholder="rk_live_… or sk_live_… (reused from Tax Centre / Invoices if already saved)" autocomplete="off">
       </div>
       <label class="sp-set-row sp-toggle-row" id="stripe-sale-auto-wrap">
-        <span class="sp-set-text"><span class="sp-set-title">Record card payments for a book automatically</span><span class="sp-set-note">When someone pays with a book’s QR code or payment link, the sale goes into your ledger and the stock comes off by itself — in the background, and whenever you press Sync. A payment in another currency is converted at that day’s exchange rate. For a tap on a card reader, type the book’s title or its short code (listed below) in the payment’s description in the Stripe app and it’s recorded the same way; without a title it waits here for you. If a recorded payment is refunded, you’ll be offered to reverse the sale.</span></span>
+        <span class="sp-set-text"><span class="sp-set-title">Record card payments for a book automatically</span><span class="sp-set-note">Paid by QR code or link, the sale is recorded and the stock comes off. For the card reader, type the book’s short code in the description.</span></span>
         <span class="switch"><input type="checkbox" id="stripe-sale-auto-cb" checked onchange="toggleStripeSaleAuto()"><span class="track"></span></span>
       </label>
       <section class="sp-set-row sale-codes-box" aria-labelledby="sale-codes-title">
         <span class="sp-set-title" id="sale-codes-title">Short codes for the card reader</span>
-        <span class="sp-set-note">In the payment’s description, type the code or just part of the title — spelling slips and missing spaces are fine. Put a number before or after for more copies (<b>2 hound</b>, <b>hound x2</b>), and separate books with a comma or + (<b>2 hound, fan</b>). A sale is only recorded when the books add up to what was paid, so a mistyped description never records the wrong sale — it waits here for you instead.</span>
+        <span class="sp-set-note">Type the code or part of the title. Add a number for more copies (<b>2 hound</b>) and a comma between books.</span>
         <ul class="sale-codes-list" id="stripe-sale-codes"><li class="sale-codes-empty">Your books’ codes appear here once your catalogue has loaded.</li></ul>
       </section>
       <label class="sp-set-row sp-toggle-row" id="stripe-paid-notify-wrap">
-        <span class="sp-set-text"><span class="sp-set-title">Notify me on this device when an invoice is paid or an author pays me</span><span class="sp-set-note" id="stripe-paid-notify-note" data-device-notify-note="payments"></span></span>
+        <span class="sp-set-text"><span class="sp-set-title">Tell me when an invoice is paid or an author pays</span><span class="sp-set-note" id="stripe-paid-notify-note" data-device-notify-note="payments"></span></span>
         <span class="switch"><input type="checkbox" id="stripe-paid-notify-cb" data-device-notify="payments" onchange="toggleStripePaidNotify()"><span class="track"></span></span>
       </label>
     </div>
@@ -1614,19 +1612,19 @@
   <details class="recon-fold" id="pm-settings">
     <summary>Accepted payment methods</summary>
     <div id="payment-methods-config-container" class="recon-fold-body">
-      <p class="lead-note">Configure which payment methods are accepted globally for your website (lyricalmyricalbooks.com) and override them for individual books. This controls options displayed on invoices and QR payment pages.</p>
+      <p class="lead-note">What people can pay with on invoices and QR pages.</p>
       <div class="card payment-methods-card">
         <div class="payment-methods-grid">
           <!-- Global Website Settings -->
           <div class="payment-methods-col">
-            <h4 class="payment-methods-title">Website · lyricalmyricalbooks.com</h4>
+            <h4 class="payment-methods-title">Every book</h4>
             <div class="payment-methods-list" id="pm-global-list">
               <!-- Populated by JS -->
             </div>
           </div>
           <!-- Book-Level Settings -->
           <div class="payment-methods-col">
-            <h4 class="payment-methods-title">Individual book override</h4>
+            <h4 class="payment-methods-title">One book</h4>
             <div class="form-group" style="margin-bottom:14px;">
               <label for="pm-book-select">Select a book</label>
               <select id="pm-book-select" onchange="renderBookPaymentConfig()"></select>
@@ -1634,8 +1632,8 @@
             <div style="display:flex; flex-direction:column; gap:10px; margin-top:8px;">
               <label class="pm-toggle-row" id="pm-book-use-global-wrap">
                 <div class="pm-toggle-label">
-                  <span class="pm-toggle-title">Use Website settings</span>
-                  <span class="pm-toggle-desc">Inherit accepted payment methods from the website.</span>
+                  <span class="pm-toggle-title">Same as every book</span>
+                  <span class="pm-toggle-desc">Turn off to choose for this book only.</span>
                 </div>
                 <span class="pm-switch"><input type="checkbox" id="pm-book-use-global" onchange="toggleBookUseGlobal()"><span class="pm-track"></span></span>
               </label>
@@ -1645,7 +1643,7 @@
             </div>
           </div>
         </div>
-        <div class="card-actions" style="margin-top:1.5rem; padding-top:1rem; border-top:var(--stroke-hair) dashed var(--border); display:flex; justify-content:flex-end;">
+        <div class="card-actions pm-save">
           <button class="btn gold lg" onclick="savePaymentConfig()">Save payment methods</button>
         </div>
       </div>
@@ -1660,7 +1658,7 @@
         <div class="sec-head-titles">
           <div class="sec-kicker"><span class="sec-kicker-dot"></span>Stripe</div>
           <div class="section-hed sec-head-title">Stripe fees by year</div>
-          <p class="section-subcopy">What Stripe took from each year’s sales, by currency — ready to file as a business expense.</p>
+          <p class="section-subcopy">What Stripe took each year, ready to file as a cost.</p>
         </div>
         <div class="sec-head-badges">
           <button class="btn sp-sync" onclick="fetchStripeFeesByYear()" id="stripe-fees-btn">↻ Fetch Stripe fees</button>
@@ -1672,7 +1670,7 @@
         <input type="password" id="stripe-fees-key" placeholder="rk_live_… or sk_live_…" autocomplete="off">
         <span class="sp-set-note">A read-only restricted key is enough. <a href="https://dashboard.stripe.com/apikeys/create" target="_blank" rel="noopener">Create one in Stripe →</a></span>
       </div>
-      <div class="sp-empty sp-empty-short" id="stripe-fees-empty"><span>Press <b>Fetch Stripe fees</b> to see what Stripe has taken, year by year.</span></div>
+      <div class="sp-empty sp-empty-short" id="stripe-fees-empty"><span class="sp-empty-card" aria-hidden="true"></span><span>Press <b>Fetch Stripe fees</b> to see each year.</span></div>
       <div id="stripe-fees-results-wrap" style="display:none;"></div>
       <div class="sp-actions" id="stripe-fees-actions">
         <button class="btn sp-primary" id="stripe-fees-insert-btn" onclick="insertStripeFeesIntoLedger()" style="display:none;">File in ledger</button>
@@ -1690,7 +1688,7 @@
 <div class="tab-panel" id="tab-customers" style="display:none;">
   <div class="section-hed">Audience Management</div>
   <div style="font-size:var(--text-sm);color:var(--text3);max-width:620px;line-height:1.6;margin-bottom:1.25rem;">
-    Build, segment, and communicate with your audience. Collect buyer emails across all sales channels, run marketing campaigns, and keep track of customer interactions.
+    Everyone who bought from you, your mailing list and your newsletters.
   </div>
 
   <!-- Customers Page Sub-navigation -->
@@ -1707,7 +1705,7 @@
     <div class="row-between" style="align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:1rem;">
       <div>
         <div class="cust-buyers-title" style="font-family:var(--font-ui);font-size:17px;font-weight:700;">All Discovered Buyers</div>
-        <div style="font-size:var(--text-sm);color:var(--text3);max-width:560px;line-height:1.5;margin-top:2px;">Everyone who has purchased from you across your channels (Website, POS, Stripe, Consignment).</div>
+        <div style="font-size:var(--text-sm);color:var(--text3);max-width:560px;line-height:1.5;margin-top:2px;">From your website, fairs and Stripe.</div>
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
         <button class="btn ink" id="cust-stripe-btn" onclick="customerPullStripe()" title="Pull buyer names &amp; emails from your Stripe payments (needs internet + your saved Stripe key)">↻ Pull buyers from Stripe</button>
@@ -1721,7 +1719,7 @@
     <div class="cust-fold-body" id="cust-filter-body">
     <div class="cust-filter-grid">
       <div class="form-group" style="margin:0;">
-        <label for="cust-search">Search Text</label>
+        <label for="cust-search">Search</label>
         <input type="search" id="cust-search" oninput="filterCustomers(this.value)" placeholder="Search name or email…">
       </div>
       <div class="form-group" style="margin:0;">
@@ -1795,7 +1793,7 @@
     <div class="card" style="border-left:var(--stroke) solid var(--gold-line);margin-bottom:1.75rem;">
       <div class="row-between" style="align-items:flex-start;gap:12px;flex-wrap:wrap;">
         <div>
-          <div style="font-family:var(--font-ui);font-size:17px;font-weight:700;">Curated Mailing List</div>
+          <div style="font-family:var(--font-ui);font-size:17px;font-weight:700;">Mailing list</div>
           <div id="ml-count" style="font-size:var(--text-sm);color:var(--text3);margin-top:2px;">0 subscribers</div>
         </div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
@@ -1815,7 +1813,7 @@
         <button class="btn gold" style="min-height:var(--target-min);padding:8px 18px;" onclick="addManualSubscriber()">＋ Add</button>
       </div>
 
-      <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding-top:10px;border-top:var(--stroke-hair) dashed var(--border);">
+      <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding-top:10px;">
         <button class="btn ink" onclick="addAllBuyersToMailingList()" title="Add every buyer we found to your mailing list">↓ Add all buyers</button>
         <button class="btn outline cust-export-btn" onclick="exportMailingListCsv()" title="Export your mailing list to CSV"><span class="lead-emoji" aria-hidden="true">📥 </span>Export CSV</button>
         <label style="display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none;font-size:var(--text-sm);color:var(--text2);">
@@ -3356,8 +3354,8 @@
   <div id="recp-sec-vault" class="tc-section settings-section" role="tabpanel" aria-labelledby="btn-recptab-vault">
     <!-- View Switcher -->
     <div class="tc-vault-view-switch">
-      <button type="button" class="tc-vault-view-btn active" id="btn-vault-view-overview" onclick="tcSetVaultView('overview')">🗂 Overview &amp; Storage</button>
-      <button type="button" class="tc-vault-view-btn" id="btn-vault-view-gallery" onclick="tcSetVaultView('gallery')">🖼 Receipt Gallery (<span id="tc-vault-gallery-count">0</span>)</button>
+      <button type="button" class="tc-vault-view-btn active" id="btn-vault-view-overview" onclick="tcSetVaultView('overview')">Overview</button>
+      <button type="button" class="tc-vault-view-btn" id="btn-vault-view-gallery" onclick="tcSetVaultView('gallery')">Pictures <span id="tc-vault-gallery-count">0</span></button>
     </div>
 
     <!-- Overview View -->
@@ -3368,9 +3366,9 @@
           <div class="tc-receipts-head-info">
             <div class="rec-card-title tc-receipts-title">
               <span class="tc-receipts-title-icon">🗂</span>
-              <span>Receipts &amp; Proof of Payment</span>
+              <span>Your receipts</span>
             </div>
-            <div class="rec-card-sub tc-receipts-sub">Every expense should have a receipt for tax time. See where yours are kept, fix any that are missing, and download them all when you file.</div>
+            <div class="rec-card-sub tc-receipts-sub">Every cost needs one at tax time.</div>
           </div>
           <div class="tc-receipts-head-action">
             <button class="btn gold tc-hero-export-btn" type="button" onclick="openExportReceiptsModal()" id="tc-export-receipts-btn" style="display:none;" title="Download every receipt, sorted into folders by year and category, with a summary sheet">⬇ Download all receipts…</button>
@@ -3385,15 +3383,15 @@
         <div class="tc-receipts-actions" role="group" aria-label="Receipt tools">
           <button class="tc-action-card" type="button" onclick="cacheAllReceiptsNow()" id="tc-cache-btn">
             <span class="tc-action-title">Keep copies on this device</span>
-            <span class="tc-action-desc">So receipts still open when you have no internet.</span>
+            <span class="tc-action-desc">They open with no internet.</span>
           </button>
           <button class="tc-action-card" type="button" onclick="openCloudReceiptsModal()" id="tc-view-cloud-btn" style="display:none;">
             <span class="tc-action-title">Look through online receipts</span>
-            <span class="tc-action-desc">Browse every receipt that's backed up online.</span>
+            <span class="tc-action-desc">Everything backed up online.</span>
           </button>
           <button class="tc-action-card" type="button" onclick="openReceiptOrganizer()" id="tc-organize-btn">
             <span class="tc-action-title">Sort a messy receipt folder…</span>
-            <span class="tc-action-desc">Renames files and files them by year and category.</span>
+            <span class="tc-action-desc">Named and filed by year.</span>
           </button>
         </div>
 
@@ -3401,7 +3399,7 @@
           <summary class="tc-folder-summary">
             <span class="tc-folder-summary-left">
               <span class="tc-folder-summary-icon">📁</span>
-              <span>More options: change folder, repair links</span>
+              <span>Folder and repairs</span>
             </span>
             <span class="tc-folder-summary-chevron">▾</span>
           </summary>
@@ -3423,8 +3421,8 @@
       <div class="card" style="margin-bottom:1.5rem;">
         <div class="row-between" style="margin-bottom:1rem;flex-wrap:wrap;gap:10px;">
           <div>
-            <div class="section-hed">Visual Receipt Vault</div>
-            <div style="font-size:var(--text-xs);color:var(--text3);">Scan and audit all proof-of-payment receipts, invoices, and cloud documents across your books.</div>
+            <div class="section-hed">Receipt pictures</div>
+            <div style="font-size:var(--text-xs);color:var(--text3);">Every receipt and invoice, as pictures.</div>
           </div>
           <div class="tc-search-bar" style="margin-bottom:0;">
             <div class="tc-search-wrapper">
@@ -4573,12 +4571,12 @@
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
         <div style="display:flex; align-items:center; gap:8px;">
           <span style="font-size:var(--text-lg); color:var(--status-positive);">●</span>
-          <span style="font-weight:600; font-size:var(--text-base); color:var(--text);">Live Traffic Dashboard Connected</span>
+          <span style="font-weight:600; font-size:var(--text-base); color:var(--text);">Connected</span>
           <span id="webanalytics-domain-label" style="font-size:var(--text-xs); color:var(--text2); font-family:var(--font-mono); background:rgba(0,0,0,0.05); padding:2px 6px; border-radius:var(--r); margin-left:8px;">lyricalmyricalbooks.com</span>
         </div>
         <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-          <a id="webanalytics-external-link" href="#" target="_blank" class="btn sm" style="text-decoration:none;">↗ Open Dashboard</a>
-          <button class="btn sm" onclick="toggleAnalyticsHeight()" id="webanalytics-height-btn">↕ Expand</button>
+          <a id="webanalytics-external-link" href="#" target="_blank" class="btn sm" style="text-decoration:none;">Open</a>
+          <button class="btn sm" onclick="toggleAnalyticsHeight()" id="webanalytics-height-btn">Taller</button>
           <button class="btn sm danger-btn" onclick="disconnectAnalytics()">Disconnect</button>
         </div>
       </div>
@@ -4588,7 +4586,7 @@
     <div id="webanalytics-kpi-bar" style="margin-bottom: 1.5rem; display: none;">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; flex-wrap: wrap; gap: 8px;">
         <div style="font-size:var(--text-sm); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text2); display: flex; align-items: center; gap: 6px;">
-          <span>⚡ Real-Time Overview</span>
+          <span>Right now</span>
           <span style="font-size:var(--text-2xs); font-weight: 500; background: var(--bg2, var(--cream2)); border:var(--stroke-hair) solid var(--border); padding: 2px 8px; border-radius:var(--r); color: var(--text3);" id="webanalytics-timeframe-tag">Last 24 Hours</span>
         </div>
         <div style="display: flex; align-items: center; gap: 10px;">
@@ -4680,26 +4678,25 @@
     <div class="card wa-setup-card">
       <div class="wa-setup-hero">
         <span class="wa-setup-icon" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"><path d="M6 34h28M10 28v-8M18 28V12M26 28v-5M34 28V6"/></svg></span>
-        <h2 class="wa-setup-title" style="font-family:var(--font-display); font-size:24px; color:var(--text); margin:0 0 8px;">Monitor Website Traffic in Real-Time</h2>
-        <p class="wa-setup-intro">Connect a shared analytics dashboard, such as Umami or Plausible, to see visits and checkout activity here.</p>
+        <h2 class="wa-setup-title" style="font-family:var(--font-display); font-size:24px; color:var(--text); margin:0 0 8px;">See who visits your website</h2>
+        <p class="wa-setup-intro">Link your Umami or Plausible page once and the numbers show here.</p>
       </div>
 
       <div class="wa-setup-panel">
         <div class="form-group" style="margin-bottom:1.25rem;">
-          <label for="webanalytics-url-input" style="font-size:var(--text-3xs); font-weight:700; text-transform:uppercase; letter-spacing:0.1em; color:var(--text2); display:block; margin-bottom:6px;">Shareable Dashboard URL</label>
+          <label for="webanalytics-url-input" style="font-size:var(--text-3xs); font-weight:700; text-transform:uppercase; letter-spacing:0.1em; color:var(--text2); display:block; margin-bottom:6px;">Your share link</label>
           <input type="url" id="webanalytics-url-input" placeholder="https://cloud.umami.is/share/... ">
         </div>
         <button class="btn gold" onclick="saveAnalyticsUrl()" style="width:100%; font-weight:700; height:44px; display:flex; align-items:center; justify-content:center; gap:8px;">
-          <span>Connect Dashboard</span>
+          <span>Connect</span>
         </button>
       </div>
 
       <div style="border-top:var(--stroke-hair) dashed var(--border); padding-top:1.5rem;">
-        <div style="font-size:var(--text-xs); font-weight:700; text-transform:uppercase; color:var(--text3); margin-bottom:12px; letter-spacing:0.05em;">How to get your share URL:</div>
+        <div style="font-size:var(--text-xs); font-weight:700; text-transform:uppercase; color:var(--text3); margin-bottom:12px; letter-spacing:0.05em;">Where to find it</div>
         <ul style="font-size:var(--text-sm); color:var(--text3); line-height:1.8; margin:0; padding-left:1.25rem; display:flex; flex-direction:column; gap:8px;">
-          <li><b>Umami:</b> Go to your Umami Dashboard → Settings → Websites → Edit → Share. Enable the share link and copy the generated URL.</li>
-          <li><b>Plausible:</b> Open Site Settings → Visibility → Shareable Links. Create a link and copy the URL.</li>
-          <li>Ensure the URL starts with <code>https://</code> so it can load securely.</li>
+          <li><b>Umami:</b> Settings → Websites → Edit → Share, then copy the link.</li>
+          <li><b>Plausible:</b> Site settings → Visibility → Shared links.</li>
         </ul>
       </div>
     </div>
@@ -4735,22 +4732,22 @@
          whether each is working. Filled by renderConnections() in lib/integration-watch.js; hidden
          until one has run. -->
     <section id="settings-connections-wrap" class="settings-conn" aria-labelledby="settings-connections-title" hidden>
-      <h3 id="settings-connections-title" class="settings-conn-title">Connections</h3>
-      <p class="settings-home-intro">The links that run by themselves on this device, and when each last worked. A broken one also shows a card, so you don’t need to check here.</p>
-      <div class="card settings-home-list" id="settings-connections"></div>
+      <div class="conn-head"><h3 id="settings-connections-title" class="settings-conn-title">Connections</h3><span class="conn-tally" id="settings-connections-tally"></span></div>
+      <p class="settings-home-intro">These run by themselves on this device.</p>
+      <div id="settings-connections"></div>
     </section>
     <!-- Problems this week: the reports the app files when a screen breaks,
          read back in plain words. Filled by lib/problem-report.js. -->
     <section id="settings-problems-wrap" class="settings-conn" aria-labelledby="settings-problems-title" hidden>
       <h3 id="settings-problems-title" class="settings-conn-title">Problems this week</h3>
-      <p class="settings-home-intro">When something in the app goes wrong, on any device, it’s noted here so a fault that keeps coming back gets noticed and fixed.</p>
-      <div class="card settings-home-list" id="settings-problems" aria-live="polite"><p class="settings-problems-empty">Checking…</p></div>
+      <p class="settings-home-intro">Anything that went wrong in the app, on any device.</p>
+      <div class="card" id="settings-problems" aria-live="polite"><p class="settings-problems-empty">Checking…</p></div>
     </section>
   </div>
 
   <!-- Shipping keys, typed once. The Shipping screen and the Tax Centre both read them. -->
   <div id="settings-sec-shipping" class="settings-section" style="display:none;">
-    <p class="settings-home-intro">The shipping keys, entered here once. The Shipping screen and the Tax Centre both use them.</p>
+    <p class="settings-home-intro">Type each key once. Shipping and the Tax Centre both use it.</p>
     <div class="card tc-integrations-card" id="settings-shipping-card">
       <div class="tc-integrations-list">
         <div class="tc-integration-section" id="tc-integration-card-shippo">
@@ -4758,8 +4755,8 @@
             <div class="tc-service-header-left">
               <div class="tc-service-badge badge-shippo" aria-hidden="true">📦</div>
               <div class="tc-service-meta">
-                <strong class="tc-service-title">Shippo Live Import</strong>
-                <div class="tc-service-desc">Syncs non-refunded transaction rates straight into your Shipping &amp; Postage ledger.</div>
+                <strong class="tc-service-title">Shippo</strong>
+                <div class="tc-service-desc">Buys labels and brings your postage costs in.</div>
               </div>
             </div>
             <div class="tc-service-header-right">
@@ -4776,10 +4773,10 @@
               </div>
             </div>
             <div class="tc-form-actions-row">
-              <button class="btn gold outline" id="tc-shippo-btn" onclick="importShippoShippingFromApi()">Import Shippo Shipping</button>
+              <button class="btn outline" id="tc-shippo-btn" onclick="importShippoShippingFromApi()">Import postage costs</button>
               <button class="btn outline" id="tc-shippo-test-btn" type="button" data-action="tc.testShippoConnection">Test Connection</button>
             </div>
-            <div id="tc-shippo-status" class="tc-status-msg">Imports non-refunded transaction rates as Shipping &amp; Postage expenses.</div>
+            <div id="tc-shippo-status" class="tc-status-msg">Refunded labels are left out.</div>
 
           </div>
         </div>
@@ -4789,8 +4786,8 @@
             <div class="tc-service-header-left">
               <div class="tc-service-badge badge-zonos" aria-hidden="true">🌐</div>
               <div class="tc-service-meta">
-                <strong class="tc-service-title">Zonos Cross-Border Duties &amp; Taxes</strong>
-                <div class="tc-service-desc">Calculate real-time customs duties, import VAT/GST, carrier clearance fees, and landed costs for international orders.</div>
+                <strong class="tc-service-title">Zonos duties and taxes</strong>
+                <div class="tc-service-desc">Works out customs costs for orders abroad.</div>
               </div>
             </div>
             <div class="tc-service-header-right">
@@ -4811,33 +4808,32 @@
                 <div class="tc-form-hint" id="tc-zonos-account-key-hint">Optional Verified Account key sent on Canada Post requests. For every U.S. parcel, Canada Post Direct still requires a 13-character Declaration ID on the Shipping form before buying.</div>
               </div>
             </div>
-            <div class="tc-form-actions-row" style="flex-wrap:wrap;gap:12px;align-items:center;">
-              <div style="display:flex;flex-direction:column;gap:6px;">
+            <div class="tc-form-actions-row is-split">
+              <div class="tc-toggle-stack">
                 <label class="tc-toggle-wrap">
                   <input type="checkbox" id="tc-zonos-enabled" checked>
-                  <span>Enable Duties API</span>
+                  <span>Work out duties</span>
                 </label>
                 <label class="tc-toggle-wrap">
                   <input type="checkbox" id="tc-zonos-strict-prepay" checked disabled>
-                  <span>Require 13-character Zonos Declaration ID for all U.S. Canada Post labels (always enforced)</span>
+                  <span>Ask for a Declaration ID on every U.S. parcel (always on)</span>
                 </label>
               </div>
-              <div class="tc-form-actions-buttons" style="margin-left:auto;">
-                <button id="tc-zonos-test-btn" class="btn gold outline" onclick="testZonosConnectionHandler()">Test Connection</button>
+              <div class="tc-form-actions-buttons">
+                <button id="tc-zonos-test-btn" class="btn outline" onclick="testZonosConnectionHandler()">Test Connection</button>
               </div>
             </div>
-            <div class="tc-form-hint" style="margin-top:4px;">Always enforced: every U.S. Canada Post label purchase requires a 13-character Declaration ID from Zonos Prepay so no parcel crosses the border with unpaid duty.</div>
-            <div id="tc-zonos-status" class="tc-status-msg"></div>
+                        <div id="tc-zonos-status" class="tc-status-msg"></div>
           </div>
         </div>
 
         <div class="tc-integration-section" id="tc-integration-card-canadapost">
           <div class="oc-collapse-head" role="button" tabindex="0" aria-expanded="true" aria-controls="tc-integration-body-canadapost" onclick="toggleIntegrationSection('canadapost')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleIntegrationSection('canadapost');}">
             <div class="tc-service-header-left">
-              <div class="tc-service-badge badge-canadapost" aria-hidden="true">🇨🇦</div>
+              <div class="tc-service-badge badge-canadapost" aria-hidden="true">CP</div>
               <div class="tc-service-meta">
-                <strong class="tc-service-title">Canada Post Direct API</strong>
-                <div class="tc-service-desc">Official Canada Post Web Services for direct live rate quotes, Small Business / Contract pricing, and tracking.</div>
+                <strong class="tc-service-title">Canada Post</strong>
+                <div class="tc-service-desc">Live rates, labels and tracking on your own account.</div>
               </div>
             </div>
             <div class="tc-service-header-right">
@@ -4848,14 +4844,12 @@
           <div class="oc-collapse-body" id="tc-integration-body-canadapost">
             <div id="tc-cp-migration-note" class="tc-cp-migration-note"></div>
             <p class="tc-cp-sets-intro">
-              Canada Post issues you two separate sets of keys — one for testing and one for real shipping — and both
-              are used at the same web address. Keep both here, and the <strong>Sandbox keys</strong> switch below
-              decides which set every rate and label actually uses.
+              Canada Post gives you two sets of keys. The <strong>Practice keys</strong> switch picks which one is used.
             </p>
             <div class="tc-cp-sets">
               <section class="tc-cp-set" id="tc-cp-set-live" aria-labelledby="tc-cp-set-live-title">
                 <header class="tc-cp-set-head">
-                  <h4 class="tc-cp-set-title" id="tc-cp-set-live-title">🚀 Live keys</h4>
+                  <h4 class="tc-cp-set-title" id="tc-cp-set-live-title">Live keys</h4>
                   <span class="tc-cp-set-badge" id="tc-cp-set-live-badge"></span>
                 </header>
                 <p class="tc-cp-set-note">Real labels, charged to your Canada Post account.</p>
@@ -4880,7 +4874,7 @@
               </section>
               <section class="tc-cp-set" id="tc-cp-set-test" aria-labelledby="tc-cp-set-test-title">
                 <header class="tc-cp-set-head">
-                  <h4 class="tc-cp-set-title" id="tc-cp-set-test-title">🧪 Sandbox keys</h4>
+                  <h4 class="tc-cp-set-title" id="tc-cp-set-test-title">Practice keys</h4>
                   <span class="tc-cp-set-badge" id="tc-cp-set-test-badge"></span>
                 </header>
                 <p class="tc-cp-set-note">Rehearsing only. Nothing is charged and no label can be mailed.</p>
@@ -4907,16 +4901,16 @@
             <div class="tc-toggle-row">
               <label class="tc-toggle-wrap">
                 <input type="checkbox" id="tc-cp-enabled" checked>
-                <span>Enable Direct Canada Post API</span>
+                <span>Use Canada Post</span>
               </label>
               <label class="tc-toggle-wrap" title="Switches which of the two sets above every rate and label uses. Canada Post serves test and live from the same address, so the key is the only thing that decides.">
                 <input type="checkbox" id="tc-cp-test-mode" onchange="renderCanadaPostKeySets()">
-                <span>Sandbox keys (test account)</span>
+                <span>Practice keys</span>
               </label>
             </div>
             <div class="tc-form-actions-row">
               <div class="tc-form-actions-buttons">
-                <button id="tc-cp-test-btn" class="btn gold outline" onclick="testCanadaPostConnectionHandler()" title="Test whichever set of keys the Sandbox switch has selected">Test Connection</button>
+                <button id="tc-cp-test-btn" class="btn outline" onclick="testCanadaPostConnectionHandler()" title="Test whichever set of keys the Sandbox switch has selected">Test Connection</button>
                 <button id="tc-cp-diagnose-btn" class="btn outline" onclick="diagnoseCanadaPostHandler()" title="Try the selected set of keys against both Canada Post gateways, with and without the customer number, and report which combination works">Diagnose</button>
                 <button id="tc-cp-readiness-btn" class="btn outline" onclick="checkLiveShippingReadinessHandler()" title="Check everything needed to buy a real, mailable label">Check Live Readiness</button>
               </div>
@@ -4931,8 +4925,8 @@
             <div class="tc-service-header-left">
               <div class="tc-service-badge" aria-hidden="true">CC</div>
               <div class="tc-service-meta">
-                <strong class="tc-service-title">Chit Chats API</strong>
-                <div class="tc-service-desc">Buy Chit Chats labels, get tracking, and manage shipments.</div>
+                <strong class="tc-service-title">Chit Chats</strong>
+                <div class="tc-service-desc">Labels and tracking for small parcels.</div>
               </div>
             </div>
             <div class="tc-service-header-right">
@@ -4952,20 +4946,20 @@
                 <div class="tc-form-hint">Generated in Chit Chats under Settings &gt; Developer &gt; API Access Tokens.</div>
               </div>
             </div>
-            <div class="tc-form-actions-row" style="margin-top:12px;">
+            <div class="tc-toggle-row">
               <label class="tc-toggle-wrap">
                 <input type="checkbox" id="tc-cc-enabled" checked>
-                <span>Enable Chit Chats</span>
+                <span>Use Chit Chats</span>
               </label>
-              <label class="tc-toggle-wrap"><input type="checkbox" id="tc-cc-test-mode"><span>Use staging account — practice labels cannot be mailed</span></label>
+              <label class="tc-toggle-wrap"><input type="checkbox" id="tc-cc-test-mode"><span>Practice account (labels can’t be mailed)</span></label>
             </div>
             <div class="tc-form-actions-row">
               <div class="tc-form-actions-buttons">
-                <button id="tc-cc-test-btn" class="btn gold outline" onclick="testChitChatsConnectionHandler()">Test Connection</button>
+                <button id="tc-cc-test-btn" class="btn outline" onclick="testChitChatsConnectionHandler()">Test Connection</button>
                 <button id="tc-cc-import-btn" class="btn outline" onclick="importChitChatsShippingHandler({ full: true })">Import paid shipments</button>
               </div>
             </div>
-            <p class="tc-form-hint">Uses Firebase Cloud (or a connected Google Sheet script if rolled back to legacy mode). Staging uses a separate Chit Chats account and token. Your live purchases charge your Chit Chats balance.</p>
+            <p class="tc-form-hint">Labels are paid from your Chit Chats balance.</p>
             <div id="tc-cc-status" class="tc-status-msg" role="status" aria-live="polite"></div>
           </div>
         </div>
@@ -4978,9 +4972,9 @@
 
   <!-- AI connection: one Google Cloud Model Garden model for everything, with old keys tucked below. -->
   <div id="settings-sec-ai" class="settings-section" style="display:none;">
-    <p class="settings-home-intro">One Google Cloud Model Garden model powers receipt scans, automated email scans, and Intelligence chat — with no API keys to manage.</p>
+    <p class="settings-home-intro">One AI model reads your receipts and answers in Intelligence.</p>
     <div class="settings-ai-callout">
-      <p>Model Garden calls run through your <strong>Cloud services</strong> backend and bill to your existing Google Cloud project (<code>lyricalmyrical-37c46</code>).</p>
+      <p>Runs through <strong>Cloud services</strong> and is billed with your other Google costs.</p>
       <button type="button" class="btn sm" data-action="settings.open" data-part="cloudservices">Open Cloud services →</button>
     </div>
     <div class="card tc-integrations-card" id="settings-ai-card">
@@ -4991,7 +4985,7 @@
               <div class="tc-service-badge badge-gemini" aria-hidden="true">✦</div>
               <div class="tc-service-meta">
                 <strong class="tc-service-title">Google Cloud Model Garden</strong>
-                <div class="tc-service-desc">One model for chat, receipts, invoices, and automated email scans — zero API keys.</div>
+                <div class="tc-service-desc">Chat, receipts, invoices and email scans.</div>
               </div>
             </div>
             <div class="tc-service-header-right">
@@ -5006,7 +5000,7 @@
                   <input type="checkbox" id="tc-vertex-enabled" data-on-change="tc.vertexToggle">
                   <span>Use Google Cloud Model Garden for all AI features</span>
                 </label>
-                <div class="tc-form-hint">Uses your backend’s built-in Google Cloud sign-in instead of separate API keys.</div>
+                <div class="tc-form-hint">No separate keys needed.</div>
               </div>
               <div class="tc-form-group">
                 <label class="tc-form-label" for="tc-vertex-model-select">Model</label>
@@ -5018,12 +5012,12 @@
                   <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
                   <option value="__custom__">Custom Model Garden ID…</option>
                 </select>
-                <div class="tc-form-hint" id="tc-vertex-model-note">Verified on this project · multimodal + parallel tools. Click Refresh models to pull live Google models.</div>
+                <div class="tc-form-hint" id="tc-vertex-model-note">Refresh models shows the newest ones.</div>
               </div>
               <div class="tc-form-group">
                 <label class="tc-form-label" for="tc-vertex-model">Model Garden ID</label>
                 <input type="text" id="tc-vertex-model" class="tc-form-input" placeholder="deepseek-ai/deepseek-v4.1-flash-maas" autocomplete="off" spellcheck="false">
-                <div class="tc-form-hint">Copy the exact ID shown on the model card if Google uses a different snapshot name.</div>
+                <div class="tc-form-hint">The name on Google’s model page.</div>
               </div>
               <div class="tc-form-group">
                 <label class="tc-form-label" for="tc-vertex-location">Region</label>
@@ -5032,21 +5026,21 @@
                   <option value="us-central1">us-central1</option>
                   <option value="us-east5">us-east5</option>
                 </select>
-                <div class="tc-form-hint">DeepSeek V4.1 Flash and Gemini work best on Global.</div>
+                <div class="tc-form-hint">Global works best.</div>
               </div>
               <div class="tc-form-group">
                 <label class="tc-form-label" for="tc-base-cur">Base Currency</label>
                 <select id="tc-base-cur" class="tc-form-select" onchange="saveTaxCenterSettings()" disabled>
                   <option value="CAD">CAD (Default)</option>
                 </select>
-                <div class="tc-form-hint">Every imported receipt is converted into this currency.</div>
+                <div class="tc-form-hint">Receipts are converted to this.</div>
               </div>
               <div class="tc-form-group tc-form-span-full">
                 <label class="tc-toggle-wrap">
                   <input type="checkbox" id="tc-vertex-pdf-fallback" checked>
-                  <span>Auto-use Gemini Flash-Lite on Google Cloud if the chosen model rejects a raw PDF receipt</span>
+                  <span>Try Gemini when this model can’t open a PDF</span>
                 </label>
-                <div class="tc-form-hint">PDF receipts scanned in the app are converted into page images + text so DeepSeek reads them directly. This fallback only applies when a raw PDF cannot be converted (for example, during background sweeps).</div>
+                <div class="tc-form-hint">Only used when a PDF can’t be turned into pictures.</div>
               </div>
             </div>
             <div class="tc-form-actions-row">
@@ -5054,7 +5048,7 @@
               <button type="button" id="tc-vertex-refresh-btn" class="btn sm" data-action="tc.vertexRefresh">Refresh models</button>
               <a class="btn sm" href="https://console.cloud.google.com/vertex-ai/model-garden?project=lyricalmyrical-37c46" target="_blank" rel="noopener noreferrer">Open Model Garden →</a>
             </div>
-            <div id="tc-vertex-status" class="tc-form-hint" role="status" aria-live="polite">Non-Google models like DeepSeek need a one-time click on Enable inside Model Garden.</div>
+            <div id="tc-vertex-status" class="tc-form-hint" role="status" aria-live="polite">DeepSeek needs one click on Enable at Google first.</div>
 
             <details class="tc-legacy-details" id="tc-legacy-ai-details">
               <summary class="tc-legacy-summary">
@@ -5127,13 +5121,13 @@
   <!-- Cloud services: Firebase Cloud Functions v2 status, Google OAuth, Sheet
        outbox, non-secret settings, and collapsed legacy rollback (lazy-loaded src/features/cloud-services.js). -->
   <div id="settings-sec-cloudservices" class="settings-section" style="display:none;">
-    <p class="settings-home-intro">Your Firebase Cloud connection, Google sign-in, Sheet link, and backend readiness in one place.</p>
+    <p class="settings-home-intro">The parts of the app that run online for you.</p>
     <div id="cs-body" aria-live="polite"></div>
   </div>
 
   <div id="settings-sec-letterhead" class="settings-section" style="display:none;">
     <div class="sec-head">
-      <div><div class="section-hed">Letterhead</div><p class="section-subcopy">Create a letter on your own stationery. Saved in this browser.</p></div>
+      <div><div class="section-hed">Letterhead</div><p class="section-subcopy">A letter on your own stationery.</p></div>
       <div class="letterhead-actions"><button type="button" class="btn" onclick="saveLetterhead()">Save letter</button><button type="button" class="btn gold" onclick="printLetterhead()">Print / save PDF</button></div>
     </div>
     <div class="letterhead-layout">
@@ -5143,7 +5137,7 @@
         <div class="form-group"><label for="lh-address">Address</label><textarea id="lh-address" rows="3"></textarea></div>
         <div class="g2"><div class="form-group"><label for="lh-email">Email</label><input id="lh-email" type="email"></div><div class="form-group"><label for="lh-phone">Phone</label><input id="lh-phone" type="tel"></div></div>
         <div class="form-group"><label for="lh-website">Website</label><input id="lh-website" type="text"></div>
-        <div class="g2"><div class="form-group"><label for="lh-accent">Accent colour</label><input id="lh-accent" type="color" value="#a87042"></div><div class="form-group"><label for="lh-logo">Logo</label><input id="lh-logo" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange="loadLetterheadLogo(event)"><button type="button" class="btn sm" onclick="removeLetterheadLogo()">Remove logo</button></div></div>
+        <div class="g2"><div class="form-group"><label for="lh-accent">Accent colour</label><input id="lh-accent" type="color" value="#a87042"></div><div class="form-group"><label for="lh-logo">Logo</label><div class="lh-logo-row"><label class="btn sm lh-logo-pick"><input id="lh-logo" class="sr-only" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange="loadLetterheadLogo(event)">Choose picture</label><button type="button" class="btn sm" onclick="removeLetterheadLogo()">Remove</button></div></div></div>
         <h3>Letter</h3>
         <div class="form-group"><label for="lh-recipient">Recipient and address</label><textarea id="lh-recipient" rows="4"></textarea></div>
         <div class="form-group"><label for="lh-date">Date</label><input id="lh-date" type="date"></div>
@@ -5154,12 +5148,12 @@
             <button type="button" class="btn sm" aria-label="Italic" title="Italic" onclick="formatLetterhead('italic')"><em>I</em></button>
             <button type="button" class="btn sm" aria-label="Underline" title="Underline" onclick="formatLetterhead('underline')"><u>U</u></button>
             <span class="letterhead-toolbar-divider" aria-hidden="true"></span>
-            <button type="button" class="btn sm" aria-label="Bulleted list" title="Bulleted list" onclick="formatLetterhead('insertUnorderedList')">• List</button>
-            <button type="button" class="btn sm" aria-label="Numbered list" title="Numbered list" onclick="formatLetterhead('insertOrderedList')">1. List</button>
+            <button type="button" class="btn sm" aria-label="Bulleted list" title="Bulleted list" onclick="formatLetterhead('insertUnorderedList')"><span class="lh-fmt is-ul"></span></button>
+            <button type="button" class="btn sm" aria-label="Numbered list" title="Numbered list" onclick="formatLetterhead('insertOrderedList')"><span class="lh-fmt is-ol"></span></button>
             <span class="letterhead-toolbar-divider" aria-hidden="true"></span>
-            <button type="button" class="btn sm" aria-label="Align left" title="Align left" onclick="formatLetterhead('justifyLeft')">☰</button>
-            <button type="button" class="btn sm" aria-label="Align center" title="Align center" onclick="formatLetterhead('justifyCenter')">≡</button>
-            <button type="button" class="btn sm" aria-label="Align right" title="Align right" onclick="formatLetterhead('justifyRight')">☷</button>
+            <button type="button" class="btn sm" aria-label="Align left" title="Align left" onclick="formatLetterhead('justifyLeft')"><span class="lh-fmt is-left"></span></button>
+            <button type="button" class="btn sm" aria-label="Align center" title="Align center" onclick="formatLetterhead('justifyCenter')"><span class="lh-fmt is-mid"></span></button>
+            <button type="button" class="btn sm" aria-label="Align right" title="Align right" onclick="formatLetterhead('justifyRight')"><span class="lh-fmt is-right"></span></button>
             <button type="button" class="btn sm" aria-label="Clear formatting" title="Clear formatting" onclick="formatLetterhead('removeFormat')">Clear</button>
           </div>
           <div id="lh-body" class="letterhead-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="lh-body-label" onpaste="pasteLetterheadPlainText(event)"></div>
@@ -5178,7 +5172,7 @@
         <div class="sec-head-titles">
           <div class="sec-kicker"><span class="sec-kicker-dot"></span>Library Settings</div>
           <div class="section-hed sec-head-title">Book Catalog</div>
-          <p class="section-subcopy">Manage the books available in your library. Changes here update the switcher and dashboards.</p>
+          <p class="section-subcopy">Edit a book here and it changes everywhere.</p>
         </div>
         <div class="sec-head-badges">
           <button class="btn gold" onclick="openAddBookModal()">+ Add new book</button>
@@ -5192,12 +5186,10 @@
       <div class="sec-head cat-settings-head is-muted">
         <div class="sec-head-titles">
           <div class="sec-kicker"><span class="sec-kicker-dot"></span>Sandbox</div>
-          <div class="section-hed sec-head-title">Test Book Catalog</div>
-          <p class="section-subcopy">Manage test books in an isolated sandbox environment. Test book activity is strictly blocked from syncing to Google Sheets and excluded from financial ledgers.</p>
+          <div class="section-hed sec-head-title">Test books</div>
+          <p class="section-subcopy">For practice. They never touch your real sales.</p>
         </div>
-        <div class="sec-head-badges">
-          <span class="chip-status gray sm">ISOLATED TEST SANDBOX</span>
-        </div>
+        
       </div>
       <div id="test-catalog-list" style="display:flex;flex-direction:column;gap:12px;"></div>
     </div>
@@ -5207,16 +5199,10 @@
   <div id="settings-sec-profit" class="settings-section" style="display:none;">
     <!-- PROFIT SHARING SETTINGS (publisher only) -->
     <div class="card" id="profit-sharing-settings-card" style="margin-bottom:1.5rem;border-left:var(--stroke) solid var(--gold-line); display:none;">
-      <div style="margin-bottom:1.1rem;">
-        <div style="display:flex;align-items:center;gap:9px;margin-bottom:5px;">
-          <span style="font-size:19px;line-height:1;">🎚️</span>
-          <div style="font-family:var(--font-ui);font-size:17px;">Dynamic Profit Sharing</div>
-        </div>
-        <div style="font-size:var(--text-sm);color:var(--text3);line-height:1.6;max-width:760px;">Define payout tiers based on <b>production cost recovery</b>. Artists earn a lower % while costs are being recovered, and a higher % once break-even is reached. Tiers trigger at cumulative gross revenue thresholds — not units sold.</div>
-      </div>
+      <div class="ps-set-head"><h3>What each author earns</h3><p>A smaller share until the book has paid for itself, a bigger one after.</p></div>
 
       <!-- Book selector (full-width, labelled) -->
-      <div class="form-group" id="ps-book-selector-container" style="max-width:360px;margin-bottom:1.25rem;">
+      <div class="form-group" id="ps-book-selector-container" >
         <!-- populated by JS -->
       </div>
 
@@ -5362,14 +5348,14 @@
       <!-- LEGACY APPS SCRIPT SETUP & CODE (collapsed when Cloud or already connected) -->
       <details class="sheets-details" id="sheets-legacy-details">
         <summary class="sheets-details-summary">
-          <span>Legacy Apps Script setup &amp; code</span>
+          <span>Older Sheet script</span>
           <span class="sheets-details-chev" aria-hidden="true">›</span>
         </summary>
         <div class="sheets-details-body">
           <div class="sheets-setup" id="sheets-setup-card">
             <div style="margin-bottom:1.25rem;">
-              <div style="font-family:var(--font-ui);font-size:var(--text-lg);margin-bottom:6px;">Connect legacy Google Sheet script</div>
-              <div style="font-size:var(--text-sm);color:var(--text2);line-height:1.6;">Only needed if a feature is rolled back to the legacy script in <strong>Cloud services</strong>. Paste your Web App URL once and orders sync through that script.</div>
+              <div style="font-family:var(--font-ui);font-size:var(--text-lg);margin-bottom:6px;">Connect the older script</div>
+              <div style="font-size:var(--text-sm);color:var(--text2);line-height:1.6;">Only needed when <strong>Cloud services</strong> says “Old script”.</div>
             </div>
 
             <!-- Connection Inputs at the Top -->
@@ -5383,15 +5369,15 @@
                 <input type="url" id="sheets-spreadsheet-input" placeholder="https://docs.google.com/spreadsheets/d/…">
               </div>
               <div>
-                <button class="btn gold" onclick="connectSheets()" style="width:100%;">Connect legacy script</button>
+                <button class="btn gold" onclick="connectSheets()" >Connect</button>
               </div>
             </div>
 
             <!-- Collapsible Setup Instructions -->
             <details class="sheets-instructions-details" style="border:var(--stroke-hair) solid var(--border); border-radius:var(--r2); padding:14px; background:var(--surface-inset);">
               <summary style="cursor:pointer; font-weight:700; font-size:var(--text-base); color:var(--text2); display:flex; align-items:center; justify-content:space-between; list-style:none;">
-                <span style="display:flex; align-items:center; gap:8px;">📋 <span>Setup Instructions &amp; Google Apps Script Code</span></span>
-                <span style="font-size:var(--text-2xs); color:var(--text3); font-weight:400;">Click to toggle</span>
+                <span style="display:flex; align-items:center; gap:8px;">📋 <span>How to set it up</span></span>
+                
               </summary>
               <div style="margin-top:14px; display:flex; flex-direction:column; gap:18px; border-top:var(--stroke-hair) dashed var(--border); padding-top:14px;">
                 <div style="display:flex;gap:14px;align-items:flex-start;">
@@ -5484,7 +5470,7 @@
       <div class="sync-review-kicker" id="sync-review-kicker">All clear</div>
       <h3 class="sync-review-title" id="sync-review-title">Edits made on two devices at once</h3>
       <p class="sync-review-status" id="sync-review-status">Nothing needs review.</p>
-      <p class="sync-review-sub">If the same record is changed on two devices before they sync, this device's version is kept and the other one is saved here, so you can compare them and bring it back.</p>
+      <p class="sync-review-sub">This device’s version is kept. The other one waits here so you can compare.</p>
     </div>
     <button type="button" class="btn sm gold sys-target" id="sync-review-open" onclick="openSyncConflicts()" hidden>Review</button>
   </section>
@@ -5492,12 +5478,11 @@
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
       <div>
         <div style="font-weight:700;font-size:14px;color:var(--content-primary);margin-bottom:4px;">Automatic online copy (daily)</div>
-        <div style="font-size:var(--text-sm);color:var(--content-secondary);line-height:1.5;">The app keeps an automatic daily copy online, so you can go back to an earlier state without a file on your computer.</div>
+        <div style="font-size:var(--text-sm);color:var(--content-secondary);line-height:1.5;">The app saves everything online once a day.</div>
         <div id="system-backup-status" style="font-size:var(--text-xs);color:var(--content-muted);margin-top:8px;">Loading system backups…</div>
       </div>
       <div class="bk-action">
         <button class="btn sm" onclick="createSystemBackupNow()">Make an online copy now</button>
-        <p class="bk-action-note">Copies are made by the app each day. Use this to make one right away.</p>
       </div>
     </div>
     <div class="tbl-wrap" style="margin-top:12px;">
@@ -5532,14 +5517,14 @@
         <div class="bk-card-ico" style="width:36px;height:36px;border-radius:var(--r2);background:var(--gold-bg);color:var(--gold-text);display:flex;align-items:center;justify-content:center;" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-save"/></svg></div>
         <h3 style="margin:0;font-family:var(--font-ui);font-size:16px;font-weight:700;color:var(--content-primary);">Save a backup copy</h3>
       </div>
-      <p style="font-size:var(--text-sm);color:var(--content-secondary);line-height:1.6;margin-bottom:1.25rem;">Saves one file to your computer with <strong>everything</strong> in the app: your books, stock counts, sales history and settings. Keep it somewhere safe. If anything ever goes wrong, you can use it to bring your data back. Nothing in the app changes when you do this.</p>
+      <p style="font-size:var(--text-sm);color:var(--content-secondary);line-height:1.6;margin-bottom:1.25rem;">One file with <strong>everything</strong>: books, stock, sales and settings.</p>
       <div style="display:flex;flex-direction:column;gap:12px;">
         <div class="bk-action">
           <button class="btn gold" style="width:100%;" onclick="exportToJSON(event)">Save backup to my computer</button>
-          <p class="bk-action-note">Saves one file to this computer. Keep it somewhere safe.</p>
+          <p class="bk-action-note">Keep it somewhere safe.</p>
         </div>
         <button class="btn sm" style="width:100%;" onclick="chooseBackupFolder()">Change where backups are saved</button>
-        <div style="font-size:var(--text-xs);color:var(--content-muted);text-align:center;line-height:1.5;margin-top:-6px;">Optional: pick a folder once, and future backups go straight there.</div>
+        <div style="font-size:var(--text-xs);color:var(--content-muted);text-align:center;line-height:1.5;margin-top:-6px;">Pick a folder once and later backups go there.</div>
         <div id="backup-folder-display" style="font-size:var(--text-xs);color:var(--content-muted);text-align:center;">Backup folder: Browser Downloads (default)</div>
         <div id="last-backup-display" style="font-size:var(--text-xs);color:var(--content-muted);text-align:center;">Last backup: Never</div>
       </div>
@@ -5550,13 +5535,9 @@
         <div class="bk-card-ico" style="width:36px;height:36px;border-radius:var(--r2);background:var(--surface-inset);color:var(--content-primary);display:flex;align-items:center;justify-content:center;" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-upload"/></svg></div>
         <h3 style="margin:0;font-family:var(--font-ui);font-size:16px;font-weight:700;color:var(--content-primary);">Bring back data from a backup</h3>
       </div>
-      <details class="bk-howto">
-        <summary>How restoring works</summary>
-        <p>Use a backup file you saved earlier (from the card on the left) to undo mistakes or recover lost data. Choose the option that fits:</p>
-      </details>
       <div style="display:flex;flex-direction:column;gap:10px;">
         <div style="font-size:var(--text-sm);font-weight:700;color:var(--content-primary);">Fix just one book</div>
-        <div style="font-size:var(--text-xs);color:var(--content-muted);line-height:1.5;margin-bottom:2px;">Use this if one book's numbers look wrong. You pick a backup file, then pick the book. Only that book goes back to how it was. Everything else stays as it is now, and a safety copy is saved first.</div>
+        <div style="font-size:var(--text-xs);color:var(--content-muted);line-height:1.5;margin-bottom:2px;">Only the book you pick goes back. A safety copy is saved first.</div>
         <label for="import-one-book-file" class="btn sm gold restore-file-btn" style="width:100%;text-align:center;cursor:pointer;">Choose backup file, then pick a book…</label>
         <input type="file" id="import-one-book-file" accept=".json" style="display:none;" onchange="handleBookRestoreImportFile(event)">
         <div id="import-one-info" style="font-size:var(--text-xs);color:var(--content-muted);text-align:center;">Select a .json backup file</div>
@@ -5564,7 +5545,7 @@
         <div style="border-top:var(--stroke-hair) solid var(--border2);margin:8px 0 4px;"></div>
 
         <div style="font-size:var(--text-sm);font-weight:700;color:var(--content-primary);">Replace everything (use with care)</div>
-        <div style="font-size:var(--text-xs);color:var(--content-muted);line-height:1.5;margin-bottom:2px;">Only for emergencies, like setting up a new computer or recovering from a big mistake. <strong style="color:var(--red);">Every book, sale and setting will be replaced</strong> with what's in the file. Anything you added after that backup was made will be lost.</div>
+        <div style="font-size:var(--text-xs);color:var(--content-muted);line-height:1.5;margin-bottom:2px;">Only for a new computer or a big mistake. <strong style="color:var(--red);">Every book, sale and setting will be replaced</strong> with what’s in the file.</div>
         <label for="import-file" class="btn sm restore-file-btn" style="width:100%;text-align:center;cursor:pointer;">Choose backup file &amp; replace everything</label>
         <input type="file" id="import-file" accept=".json" style="display:none;" onchange="handleBackupImportFile(event)">
         <div id="import-info" style="font-size:var(--text-xs);color:var(--content-muted);text-align:center;">Select a .json backup file</div>
@@ -5576,7 +5557,7 @@
         <div class="bk-card-ico" style="width:36px;height:36px;border-radius:var(--r2);background:var(--surface-inset);color:var(--content-primary);display:flex;align-items:center;justify-content:center;" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-analytics"/></svg></div>
         <h3 style="margin:0;font-family:var(--font-ui);font-size:16px;font-weight:700;color:var(--content-primary);">Open in a spreadsheet</h3>
       </div>
-      <p style="font-size:var(--text-sm);color:var(--content-secondary);line-height:1.6;margin-bottom:1.5rem;">Downloads your sales, consignments and expenses as one file you can open in Excel, Google Sheets or Numbers. Handy for your accountant or for taxes. <strong>This is not a backup</strong>: it can't be used to bring data back into the app.</p>
+      <p style="font-size:var(--text-sm);color:var(--content-secondary);line-height:1.6;margin-bottom:1.5rem;">Sales, consignment and expenses in one file for Excel or Google Sheets. <strong>This is not a backup.</strong></p>
       <button class="btn sm" style="width:100%;" onclick="exportAllToCSV()">Download spreadsheet</button>
     </div>
   </div>

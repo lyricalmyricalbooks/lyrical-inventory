@@ -3885,10 +3885,10 @@ function _tcRenderReceiptStorage() {
   if (s.withoutReceipts && !dismissed.missing) {
     notices.push(`
       <div class="tc-receipt-alert is-warn" id="tc-notice-missing">
-        <span class="tc-alert-glyph">⚠️</span>
+        <span class="tc-alert-glyph" aria-hidden="true"><svg class="ic" focusable="false"><use href="#ic-alert"/></svg></span>
         <div class="tc-alert-info">
-          <strong>${s.withoutReceipts} expense${s.withoutReceipts === 1 ? '' : 's'} without a receipt attached.</strong>
-          <span>Attach digital receipts or supplier invoices to maintain full audit compliance for tax filing.</span>
+          <strong>${s.withoutReceipts} expense${s.withoutReceipts === 1 ? '' : 's'} without a receipt</strong>
+          <span>Add them before you file your taxes.</span>
           ${gmailMissing ? `<button type="button" class="btn gold sm tc-alert-cta" data-tc-action="backfill-gmail-receipts">Fetch ${gmailMissing} missing Gmail receipt${gmailMissing === 1 ? '' : 's'}</button>` : ''}
         </div>
         <button class="tc-alert-dismiss" type="button" onclick="dismissReceiptNotice('missing')" title="Dismiss this notice" aria-label="Dismiss notice">✕</button>
@@ -3898,10 +3898,10 @@ function _tcRenderReceiptStorage() {
   if (s.linkOnlyExpenses && !dismissed.shippo) {
     notices.push(`
       <div class="tc-receipt-alert is-info" id="tc-notice-shippo">
-        <span class="tc-alert-glyph">🏷️</span>
+        <span class="tc-alert-glyph" aria-hidden="true"><svg class="ic" focusable="false"><use href="#ic-link"/></svg></span>
         <div class="tc-alert-info">
           <strong>${s.linkOnlyExpenses} postage expense${s.linkOnlyExpenses === 1 ? ' has' : 's have'} a shipping label but no receipt.</strong>
-          <span>A label proves a parcel was sent, not that you paid. Shippo sends a receipt for your postage each week — fetch those and attach them here.</span>
+          <span>Shippo sends a receipt for postage each week. Fetch them here.</span>
           <button type="button" class="btn sm ink tc-alert-cta" onclick="findShippoReceipts(this)">Find my Shippo receipts</button>
         </div>
         <button class="tc-alert-dismiss" type="button" onclick="dismissReceiptNotice('shippo')" title="Dismiss this notice" aria-label="Dismiss notice">✕</button>
@@ -3914,7 +3914,7 @@ function _tcRenderReceiptStorage() {
   }
 
   el.className = (s.withoutReceipts || s.linkOnlyExpenses) ? 'tc-cloud-backlog is-stale' : 'tc-cloud-backlog';
-  el.innerHTML = `<div class="tc-receipt-stat-head">Where your receipts are <span>Tap a box to list those expenses below</span></div><div class="tc-receipt-stat-grid">${tiles.join('')}</div>`
+  el.innerHTML = `<div class="tc-receipt-stat-head">Where they are</div><div class="tc-receipt-stat-grid">${tiles.join('')}</div>`
     + (notices.length ? `<div class="tc-receipt-alert-stack">${notices.join('')}</div>` : '');
   el.style.display = '';
   const backfillBtn = el.querySelector('[data-tc-action="backfill-gmail-receipts"]');

@@ -18,3 +18,13 @@ export function moreIconFor(onclickText) {
 export function moreIconHtml(name) {
   return `<svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-${name}"/></svg>`;
 }
+
+const ICON_FOR_SETTING = {
+  catalog: 'books', bigcartel: 'cart', reconcile: 'payments', cloudservices: 'cloud', sync: 'table',
+  shipping: 'shipping', ai: 'sparkles', letterhead: 'mail', notifications: 'bell', backups: 'backups', cloudcosts: 'expenses',
+};
+
+/** The icon name for a row on Settings › All settings. */
+export function settingsIconFor(part) {
+  return ICON_FOR_SETTING[part] || 'settings';
+}

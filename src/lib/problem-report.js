@@ -87,13 +87,13 @@ export function problemsHtml(problems, now = Date.now()) {
     return '<p class="settings-problems-empty">Couldn’t load this week’s problems. They show here once you’re online.</p>';
   }
   if (!problems.length) {
-    return '<p class="settings-problems-empty"><span class="tc-service-status is-ready">All clear</span> Nothing went wrong in the app this week.</p>';
+    return '<p class="settings-problems-empty"><span class="conn-dot" aria-hidden="true"></span>Nothing went wrong in the app this week.</p>';
   }
   return `<ul class="settings-problems-list">${problems.slice(0, 8).map(p => `
-    <li class="settings-home-row settings-problem-row">
-      <span class="settings-home-text">
-        <span class="settings-home-title">${escapeHtml(p.title)}</span>
-        <span class="settings-home-sub">${escapeHtml(problemMeta(p, now))}</span>
+    <li class="settings-problem-row">
+      <span class="conn-text">
+        <span class="conn-name">${escapeHtml(p.title)}</span>
+        <span class="conn-sub">${escapeHtml(problemMeta(p, now))}</span>
         ${p.message ? `<span class="settings-problem-msg">${escapeHtml(p.message.slice(0, 160))}</span>` : ''}
       </span>
     </li>`).join('')}</ul>`;

@@ -9029,8 +9029,8 @@ function _canAddExpenseReceipt(e) {
 function _canManageExpenseReceipts(e) {
   return !!(e && !e.pendingAuth && window.IS_PUBLISHER && !isAuthor() && receiptRefsOf(e).length);
 }
-function _addExpenseReceiptButton(id) {
-  return `<button type="button" class="btn sm outline exp-add-receipt" onclick="addReceiptsToExpense(${Number(id)})" title="${isAuthor() ? 'Send another receipt for this expense to the publisher' : 'Attach another receipt to this expense'}" aria-label="Add a receipt to this expense">＋ Receipt</button>`;
+function _addExpenseReceiptButton(id, missing = false) {
+  return `<button type="button" class="btn sm outline exp-add-receipt${missing ? ' is-missing' : ''}" onclick="addReceiptsToExpense(${Number(id)})" title="${isAuthor() ? 'Send another receipt for this expense to the publisher' : 'Attach another receipt to this expense'}" aria-label="Add a receipt to this expense">${missing ? '＋ Add receipt' : '＋ Receipt'}</button>`;
 }
 function _manageExpenseReceiptsButton(id) {
   return `<button type="button" class="btn sm outline exp-add-receipt" onclick="openExpenseReceipts(${Number(id)})" title="See, add or remove this expense's receipts" aria-label="Manage this expense's receipts">Manage</button>`;
@@ -9333,12 +9333,12 @@ function renderExpenses() {
       : isRentExpense(e)
         ? `<span class="pill gray" style="font-size:var(--text-2xs);" title="Rent / lease payment (receipt exempt — verified via lease agreement & bank record)">Lease record</span>`
         // A gap in the paper trail is the one thing on this row that costs money
-        // later, so it gets the same amber needs-attention pill the rest of the
-        // app uses — not the faintest text in the row, which is what it was.
+        // later, so its Add button is amber (or an amber pill when
+        // this person can't add one).
         : (expenseMissingReceipt(e)
-          ? `<span class="pill amber" style="font-size:var(--text-2xs);" title="No receipt attached — this is the expense an accountant will ask you to produce at tax time">⚠ No receipt</span>`
+          ? _canAddExpenseReceipt(e) ? '' : `<span class="pill amber" style="font-size:var(--text-2xs);" title="No receipt attached — this is the expense an accountant will ask you to produce at tax time">⚠ No receipt</span>`
           : `<span class="pill gray" style="font-size:var(--text-2xs);" title="Backed by the reference in the Ref column">Ref on file</span>`)
-          + (_canAddExpenseReceipt(e) ? ` ${_addExpenseReceiptButton(e.id)}` : '');
+          + (_canAddExpenseReceipt(e) ? ` ${_addExpenseReceiptButton(e.id, expenseMissingReceipt(e))}` : '');
     // A tracking URL can arrive straight from a carrier API response, so it is
     // external text reaching an href — allow-listed and escaped like any other.
     const trackHref = followableUrl(e.trackingUrl);

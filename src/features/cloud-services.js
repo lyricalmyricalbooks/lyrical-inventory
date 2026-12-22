@@ -8,6 +8,7 @@
 //   - Collapsed Advanced / legacy drawer: per-feature rollback switches & PLAID_ITEMS import
 import '../styles/cloud-services.css';
 import { escapeHtml } from '../lib/html.js';
+import { moreIconHtml } from '../lib/more-icons.js';
 import { isTestProfileActive } from '../lib/test-profile.js';
 import {
   BACKEND_FEATURES,
@@ -91,22 +92,22 @@ async function renderCloudServices() {
   const summaryHtml = `
     <div class="cs-tiles" aria-label="Cloud status summary">
       <div class="cs-tile ${inTestProfile ? '' : googleConnected ? 'is-ok' : 'is-warn'}">
-        <span class="cs-tile-label">Google account</span>
+        <span class="cs-tile-ic" aria-hidden="true">${moreIconHtml('user')}</span><span class="cs-tile-label">Google account</span>
         <span class="cs-tile-value">${inTestProfile ? 'Test mode' : googleConnected ? 'Connected' : 'Needs sign-in'}</span>
         <span class="cs-tile-sub">${inTestProfile ? 'Paused in sandbox' : escapeHtml(googleConnected ? (oauthStatus?.email || 'Gmail & Open Call active') : 'Connect for Gmail & Open Call')}</span>
       </div>
       <div class="cs-tile ${inTestProfile ? '' : sheetLinked && !sheetProblem ? 'is-ok' : 'is-warn'}">
-        <span class="cs-tile-label">Cloud Sheet</span>
+        <span class="cs-tile-ic" aria-hidden="true">${moreIconHtml('table')}</span><span class="cs-tile-label">Google Sheet</span>
         <span class="cs-tile-value">${inTestProfile ? 'Simulated' : sheetError ? 'Check failed' : sheetProblem ? 'Needs attention' : sheetLinked ? 'Linked' : 'Not linked'}</span>
         <span class="cs-tile-sub">${inTestProfile ? 'Using local mock sheet' : sheetError ? 'Sync status unavailable' : sheetStatus?.lastError ? escapeHtml(sheetStatus.lastError) : sheetStatus ? `${Number(sheetStatus.pending || 0)} pending · ${Number(sheetStatus.failed || 0)} failed` : (sheetLinked ? 'Saved in Cloud config' : 'Paste your Sheet URL below')}</span>
       </div>
       <div class="cs-tile ${inTestProfile ? '' : (mailMode === 'transactional' ? Boolean(aiStatus?.mailConfigured) : googleConnected) ? 'is-ok' : 'is-warn'}">
-        <span class="cs-tile-label">Email delivery</span>
+        <span class="cs-tile-ic" aria-hidden="true">${moreIconHtml('mail')}</span><span class="cs-tile-label">Email</span>
         <span class="cs-tile-value">${inTestProfile ? 'Test mode' : mailMode === 'transactional' ? escapeHtml(mailProvider || 'Transactional') : 'Gmail'}</span>
         <span class="cs-tile-sub">${mailMode === 'transactional' ? 'Using Secret Manager mail key' : 'Uses your Google account'}</span>
       </div>
       <div class="cs-tile ${inTestProfile ? '' : receiptReady ? 'is-ok' : 'is-warn'}">
-        <span class="cs-tile-label">Receipt scanning</span>
+        <span class="cs-tile-ic" aria-hidden="true">${moreIconHtml('camera')}</span><span class="cs-tile-label">Receipt scanning</span>
         <span class="cs-tile-value">${inTestProfile ? 'Test mode' : !aiStatus ? 'Check failed' : vertexActive ? 'Google Cloud' : receiptReady ? 'Configured' : 'Setup needed'}</span>
         <span class="cs-tile-sub">${inTestProfile ? 'Live checks skipped' : vertexActive ? escapeHtml(aiStatus.vertex.model) : 'AI and receipts'}</span>
       </div>
@@ -124,7 +125,7 @@ async function renderCloudServices() {
 
   const mailStatusRow = mailMode === 'transactional'
     ? `<div class="settings-home-row"><span class="settings-home-text"><span class="settings-home-title">Transactional mail key</span><span class="settings-home-sub">Stored in Google Cloud Secret Manager.</span></span>${pill(inTestProfile ? 'idle' : aiStatus?.mailConfigured ? 'ok' : 'warn', inTestProfile ? 'Test mode' : aiStatus?.mailConfigured ? 'Ready' : 'Not set')}</div>`
-    : `<div class="settings-home-row"><span class="settings-home-text"><span class="settings-home-title">Email delivery (Gmail OAuth)</span><span class="settings-home-sub">No MAIL_API_KEY needed — uses your connected shop Gmail account.</span></span>${pill(inTestProfile ? 'idle' : googleConnected ? 'ok' : 'warn', inTestProfile ? 'Test mode' : googleConnected ? 'Connected' : 'Connect Google')}</div>`;
+    : `<div class="settings-home-row"><span class="settings-home-text"><span class="settings-home-title">Email</span><span class="settings-home-sub">Sent from your shop’s Gmail.</span></span>${pill(inTestProfile ? 'idle' : googleConnected ? 'ok' : 'warn', inTestProfile ? 'Test mode' : googleConnected ? 'Connected' : 'Connect Google')}</div>`;
 
   const routesHtml = BACKEND_FEATURES.map((f) => {
     const onCloud = routes[f.key] === 'cloud';
@@ -135,7 +136,7 @@ async function renderCloudServices() {
           <span class="settings-home-sub">${escapeHtml(f.hint)}</span>
         </span>
         <button type="button" class="btn sm ${onCloud ? 'gold' : ''}" data-cs-route="${escapeHtml(f.key)}" data-cs-next="${onCloud ? 'appsScript' : 'cloud'}">
-          ${onCloud ? 'Firebase Cloud' : 'Legacy Script'}
+          ${onCloud ? 'Online' : 'Old script'}
         </button>
       </div>`;
   }).join('');
@@ -148,10 +149,10 @@ async function renderCloudServices() {
       <div class="cs-card">
         <div class="cs-head">
           <div class="cs-head-copy">
-            <h3>Gmail and Open Call</h3>
+            <h3>Google account</h3>
             <p class="cs-card-lead">${googleConnected
               ? `Connected as ${escapeHtml(oauthStatus.email || 'publisher')}.`
-              : 'Not connected yet — connect once to run Gmail receipt scans, Open Call replies, and outgoing emails from the cloud.'}</p>
+              : 'Connect once to scan receipts, answer Open Call and send email.'}</p>
             ${oauthStatus?.lastError ? `<p class="cs-error">${escapeHtml(oauthStatus.lastError)}</p>` : ''}
           </div>
           <div class="cs-head-actions">
@@ -170,13 +171,13 @@ async function renderCloudServices() {
           </div>
           <button type="button" class="btn sm" data-action="settings.open" data-part="sync">Open Sync log →</button>
         </div>
-        <details class="cs-details" ${sheetLinked ? '' : 'open'}>
+        <details class="cs-details is-inner" ${sheetLinked ? '' : 'open'}>
           <summary class="cs-details-summary">
             <span class="cs-details-title"><strong>${sheetLinked ? 'Check or change Sheet' : 'Connect a Sheet'}</strong></span>
             <span class="cs-details-chev" aria-hidden="true">›</span>
           </summary>
           <div class="cs-details-body">
-          <p class="cs-card-lead">Give this address Editor access to your spreadsheet, then paste the Sheet link below.</p>
+          <p class="cs-card-lead">Share your sheet with this address as an Editor, then paste its link.</p>
         <div class="cs-form-stack">
           <div class="form-group">
             <label for="cs-sa-email">Share with this address</label>
@@ -249,10 +250,10 @@ async function renderCloudServices() {
 
         <div class="cs-list">
           <div class="settings-home-row"><span class="settings-home-text"><span class="settings-home-title">Cloud connection</span>${aiError ? `<span class="settings-home-sub">${escapeHtml(aiError)}</span>` : ''}</span>${pill(inTestProfile ? 'idle' : aiStatus ? 'ok' : 'warn', inTestProfile ? 'Test mode' : aiStatus ? 'Live' : 'Check failed')}</div>
-          ${vertexActive ? `<div class="settings-home-row"><span class="settings-home-text"><span class="settings-home-title">Google Cloud Model Garden</span><span class="settings-home-sub">${escapeHtml(aiStatus.vertex.model)} (${escapeHtml(aiStatus.vertex.location || 'global')}) · no API key needed.</span></span>${pill('ok', 'Selected')}</div>` : ''}
-          ${vertexActive ? '' : `<div class="settings-home-row"><span class="settings-home-text"><span class="settings-home-title">Gemini receipt AI key</span><span class="settings-home-sub">Used for automated email receipt scans.</span></span>${pill(inTestProfile ? 'idle' : aiStatus?.receiptAi?.geminiApiKey ? 'ok' : 'warn', inTestProfile ? 'Test mode' : aiStatus?.receiptAi?.geminiApiKey ? 'Ready' : 'Not set')}</div>
-          <div class="settings-home-row"><span class="settings-home-text"><span class="settings-home-title">OpenRouter backup key</span><span class="settings-home-sub">Fallback if Gemini is unavailable or out of quota.</span></span>${pill(inTestProfile ? 'idle' : aiStatus?.receiptAi?.openRouterApiKey ? 'ok' : 'warn', inTestProfile ? 'Test mode' : aiStatus?.receiptAi?.openRouterApiKey ? 'Ready' : 'Not set')}</div>`}
-          <div class="settings-home-row"><span class="settings-home-text"><span class="settings-home-title">Plaid credentials</span><span class="settings-home-sub">Used by Bank Check to pull new charges.</span></span>${pill(inTestProfile ? 'idle' : aiStatus?.plaidConfigured ? 'ok' : 'warn', inTestProfile ? 'Test mode' : aiStatus?.plaidConfigured ? 'Ready' : 'Not set')}</div>
+          ${vertexActive ? `<div class="settings-home-row"><span class="settings-home-text"><span class="settings-home-title">AI model</span><span class="settings-home-sub">${escapeHtml(aiStatus.vertex.model)} (${escapeHtml(aiStatus.vertex.location || 'global')})</span></span>${pill('ok', 'Selected')}</div>` : ''}
+          ${vertexActive ? '' : `<div class="settings-home-row"><span class="settings-home-text"><span class="settings-home-title">Receipt reading</span><span class="settings-home-sub">Reads receipts found in your email.</span></span>${pill(inTestProfile ? 'idle' : aiStatus?.receiptAi?.geminiApiKey ? 'ok' : 'warn', inTestProfile ? 'Test mode' : aiStatus?.receiptAi?.geminiApiKey ? 'Ready' : 'Not set')}</div>
+          <div class="settings-home-row"><span class="settings-home-text"><span class="settings-home-title">Backup reader</span><span class="settings-home-sub">Steps in when the first one is busy.</span></span>${pill(inTestProfile ? 'idle' : aiStatus?.receiptAi?.openRouterApiKey ? 'ok' : 'warn', inTestProfile ? 'Test mode' : aiStatus?.receiptAi?.openRouterApiKey ? 'Ready' : 'Not set')}</div>`}
+          <div class="settings-home-row"><span class="settings-home-text"><span class="settings-home-title">Bank link</span><span class="settings-home-sub">Brings new charges into Bank check.</span></span>${pill(inTestProfile ? 'idle' : aiStatus?.plaidConfigured ? 'ok' : 'warn', inTestProfile ? 'Test mode' : aiStatus?.plaidConfigured ? 'Ready' : 'Not set')}</div>
           ${mailStatusRow}
         </div>
       </div>
@@ -260,15 +261,15 @@ async function renderCloudServices() {
       <details class="cs-details" id="cs-advanced-legacy" ${wasAdvancedOpen ? 'open' : ''}>
         <summary class="cs-details-summary">
           <span class="cs-details-title">
-            <strong>Advanced / legacy</strong>
-            <span>Feature routing, instant rollback (${cloudCount} of ${BACKEND_FEATURES.length} on Cloud), and one-time bank import</span>
+            <strong>Older setup</strong>
+            <span>${cloudCount} of ${BACKEND_FEATURES.length} parts run online</span>
           </span>
           <span class="cs-details-chev" aria-hidden="true">›</span>
         </summary>
         <div class="cs-details-body">
           <div class="cs-subsection">
-            <h4>Feature routing &amp; instant rollback</h4>
-            <p class="cs-card-lead">Switch each part over to Firebase Cloud Functions once its keys are ready. You can roll any feature back to the legacy script at any time.</p>
+            <h4>Where each part runs</h4>
+            <p class="cs-card-lead">You can switch any part back at any time.</p>
             <div class="cs-list">${routesHtml}</div>
           </div>
           <div class="cs-subsection">

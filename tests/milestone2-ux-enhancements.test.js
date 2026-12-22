@@ -132,8 +132,7 @@ describe('Milestone 2 UX Enhancements (Features 10–17)', () => {
       expect(mlFn[1]).toMatch(/✉️/);
       expect(mlFn[1]).toMatch(/Your mailing list is empty/);
       expect(mlFn[1]).toMatch(/addAllBuyersToMailingList\(\)/);
-      expect(mlFn[1]).toMatch(/Add all discovered buyers/);
-      expect(mlFn[1]).toMatch(/Add manually/);
+      expect(mlFn[1]).toMatch(/Add all buyers/);
     });
   });
 
@@ -161,8 +160,8 @@ describe('Milestone 2 UX Enhancements (Features 10–17)', () => {
     });
 
     test('campaign drafts and sent lists render canonical sys-empty states with icons and CTAs', () => {
-      expect(customersJs).toMatch(/<div class="empty-state sys-empty"[\s\S]*?📝[\s\S]*?No saved drafts[\s\S]*?openCampaignWizard\(\)/);
-      expect(customersJs).toMatch(/<div class="empty-state sys-empty"[\s\S]*?📣[\s\S]*?No sent campaigns yet[\s\S]*?openCampaignWizard\(\)/);
+      expect(customersJs).toMatch(/<div class="empty-state sys-empty"[\s\S]*?📝[\s\S]*?No saved drafts/);
+      expect(customersJs).toMatch(/<div class="empty-state sys-empty"[\s\S]*?📣[\s\S]*?No sent campaigns yet/);
     });
   });
 

@@ -470,14 +470,14 @@ function gateSteps() {
   // three separate notices say "reconnect" on one screen.
   if (!tokenLive() && !state.account) {
     steps.push({ title: 'Connect Gmail',
-      body: 'Use the “Connect Gmail” button above to give the app read-only access, so it can look through your mail for receipts.' });
+      body: 'It looks for receipts and never sends, deletes or changes your mail.', action: 'connect', cta: 'Connect Gmail' });
   }
   if (!activeEndpoint()) {
     steps.push({
       title: isCloudRoute('gmail') ? 'Connect Google in Cloud services' : 'Connect your Google Sheet',
       body: isCloudRoute('gmail')
-        ? 'The finder reads receipts through your connected Google account in Firebase Cloud. Connect Google once in Settings › Cloud services and this step disappears.'
-        : 'The finder reads receipts through the same Google script that syncs your sheet. Set that up once in Settings › Google Sheet and this step disappears.',
+        ? 'Do this once in Settings › Cloud services.'
+        : 'Do this once in Settings › Google Sheet.',
     });
   } else if (serviceProblem && serviceProblem.level !== 'warn') {
     // A saved address that the app cannot read blocks every scan. Telling the
@@ -503,6 +503,7 @@ function renderGate() {
   // spell out a bigger number.
   const count = steps.length === 1 ? 'One quick thing' : 'Two quick things';
   const heading = `${count} before ${state.lastScan ? 'you scan again' : 'your first scan'}`;
+  gate.classList.toggle('is-start', steps[0].action === 'connect');
   gate.innerHTML = `<span class="finder-next-num" aria-hidden="true">${steps.length}</span><div class="finder-next-body"><h4 class="finder-gate-hed">${esc(heading)}</h4><ol class="finder-gate-steps">${steps.map(step => `
     <li><strong>${esc(step.title)}</strong><span>${esc(step.body)}</span>
       ${step.action ? `<button type="button" class="btn gold sm" data-action="${esc(step.action)}">${esc(step.cta)}</button>` : ''}</li>`).join('')}</ol></div>`;
@@ -870,7 +871,7 @@ function renderEmpty() {
       <button type="button" class="btn gold" data-preset="90">Widen to 3 months</button></div>`;
   }
   return `<div class="empty-state"><div class="e-icon" aria-hidden="true">🧾</div><h4>Your receipts will appear here</h4>
-    <p>Scan a period to pull invoices and receipts out of your mail — including the ones inside PDFs and photos.</p>
+    <p>Invoices and receipts from your mail, even inside PDFs and photos.</p>
     <button type="button" class="btn gold" data-action="scan-day">Scan yesterday</button></div>`;
 }
 

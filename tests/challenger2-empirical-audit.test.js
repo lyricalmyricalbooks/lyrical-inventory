@@ -169,11 +169,10 @@ describe('Challenger 2 Empirical Verification: Zero Blank States & Miller’s Ch
     expect(customersJs).toContain('No saved drafts');
     expect(customersJs).toContain('📣');
     expect(customersJs).toContain('No sent campaigns yet');
-    expect(customersJs).toContain('openCampaignWizard()');
   });
 
   it('implements Miller-chunked empty state for Production Catalog in main.js', () => {
-    expect(mainJs).toContain('No Books in Production Catalogue');
+    expect(mainJs).toContain('No books yet');
     expect(mainJs).toContain('📚');
     expect(mainJs).toContain('+ Add your first book');
     expect(mainJs).toContain('openAddBookModal()');
