@@ -410,3 +410,34 @@ one document here, `websiteLink/cloudCosts`; the app only reads it (`window._fbR
   nothing but `websiteLink/app`, so no rule change was needed. The status watch ignores this document.
 - Screen: `src/features/cloud-costs.js`; what it shows is worked out in `src/lib/cloud-costs.js` (tested in
   `tests/cloud-costs.test.js`). The website side is "Cloud costs" in its `docs/INVENTORY_LINK.md`.
+
+## Requests between the Assistants (22 December 2026)
+
+The website's Assistant and the inventory app's agent can each leave the other a request. A request never changes
+anything by itself: it waits for the owner's yes in the app it would change, which checks it again there. The one switch
+is the website's (Overview › Assistant); off stops both directions, and orders, stock and money keep flowing.
+
+**Website to inventory.** After the owner's yes on the website, one record in `agentDesks/{owner uid}/records/website-<change id>`
+= `{ id, revision, payload }`, `payload` being JSON:
+
+```js
+{ id, kind: "work", from: "website", name: "From the website", status: "open", askedAt: "ISO", updated: 0, summary,
+  step: { area: "catalog" | "stock" | "fair" | "book" | "other", bookId: "" | "<inventory book id>", reason: "plain words", draft: "" },
+  edits: [ { target: "book", id, bookId, field: "listPrice" | "title" | "isbn", value: "48", was: "45" } ] }   // price, name, ISBN only
+```
+
+- The app shows it in Approvals, **From the website**. One with `edits` becomes the app's own proposal, built from the
+  book as it is then (any other field or target is ignored); the card is then `reviewed` with `batchId`.
+- The website reads the answer back from the card's `status` (`open`, `postponed`, `rejected`, `reviewed`), then from
+  `batch-<batchId>` and `execution-<batchId>` (`Saved locally` = done). It never writes a card again, except to take an
+  unanswered one back: `status: "withdrawn"`, revision + 1.
+- The owner's uid is noted (`adminSecrets/assistant.inventoryUid`) when the app calls `stockroomClaude`, which it does
+  each time its agent opens. No agent desk there yet: the website says so and sends nothing.
+
+**Inventory to website.** On `stockroomClaude` with `op: "website"` (same sign-in, origins and rate limit; no Claude call):
+
+- `{ op }`: `{ on }`.
+- `{ op, look, input }`: `{ answer }`. `look` = `website_books`, `website_sales` (`from`, `to`), `book_words` (`id`), `discount_codes`. Counts and money only, no customer.
+- `{ op, change, input }`: `{ ready, waitingFor, lines }`. `change` = `change_books`, `start_sale`, `end_sale`, `make_code`,
+  `draft_book`. It waits on the website under **Needs your yes**, marked as asked from the inventory app; at most 20 wait at once.
+- Switched off: 409 with `off: true`. Refused: 409 with plain words in `error`. The website never passes a request back round.

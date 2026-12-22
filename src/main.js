@@ -1765,7 +1765,8 @@ function switchBookModalTab(tabName) {
   };
 
   if (typeof document !== 'undefined' && document.startViewTransition) {
-    document.startViewTransition(updateDom);
+    // A second switch right after the first skips its animation, never its change.
+    document.startViewTransition(updateDom).ready?.catch(() => {});
   } else {
     updateDom();
   }
@@ -6289,7 +6290,7 @@ export function switchTab(name) {
               syncConflictCount: safeRead(() => listConflicts(syncConflictStorage()).length, 0),
             };
           },
-          intel: () => intelScreen.get(), switchTab, switchBook, openTodoItem, openFairKitModal: reviewFairPacking, attention: visibleAttentionResult, remindInvoice: remindInvoiceFromList,
+          intel: () => intelScreen.get(), switchTab, switchBook, editBook: openEditBookField, openTodoItem, openFairKitModal: reviewFairPacking, attention: visibleAttentionResult, remindInvoice: remindInvoiceFromList,
           fixControl: (fix, cls) => fixControlHtml(fix, cls, { arrow: false }),
           sheets: () => sheetsUrl,
           hasSheets: () => hasBackend('sheets', sheetsUrl),
@@ -7891,7 +7892,7 @@ function notificationHtml(sig) {
 }
 
 /** The book-settings fields a to-do item can open straight onto. A fixed list: ids arrive as page data. */
-const EDIT_BOOK_FIELDS = { cost: 'nb-prod', isbn: 'nb-isbn', paylink: 'nb-payment-link' };
+const EDIT_BOOK_FIELDS = { cost: 'nb-prod', print: 'nb-max', isbn: 'nb-isbn', paylink: 'nb-payment-link' };
 
 /** Open a book's settings with the missing field in view and ready to type in. */
 function openEditBookField(bookId, field) {
@@ -7899,6 +7900,9 @@ function openEditBookField(bookId, field) {
   openEditBookModal(bookId);
   const input = $(EDIT_BOOK_FIELDS[field] || '');
   if (!input) return;
+  // The field may be on another tab than the one the window opens at.
+  const tab = input.closest('[id^="book-panel-"]')?.id.replace('book-panel-', '');
+  if (tab) switchBookModalTab(tab);
   setTimeout(() => {
     input.scrollIntoView({ block: 'center', behavior: _prefersReducedMotion() ? 'auto' : 'smooth' });
     try { input.focus({ preventScroll: true }); } catch (_) { input.focus(); }
