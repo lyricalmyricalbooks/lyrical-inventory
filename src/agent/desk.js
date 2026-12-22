@@ -45,6 +45,7 @@ import {
   renderAskHtml,
   renderDoneHtml,
   renderLinksHtml,
+  renderLoggedHtml,
   renderNeedsHtml,
 } from './views/home-view.js';
 import './desk.css';
@@ -110,6 +111,14 @@ export async function mount(app) {
   below.className = 'ag-root ag-below';
   el('tab-intel').querySelector('.intel-panel')?.after(below);
   if (!below.isConnected) root.after(below);
+  // A sentence about a sale or expense is checked here, right under the ask box.
+  const draft = document.createElement('section');
+  draft.className = 'ag-root ag-draft';
+  draft.hidden = true;
+  draft.innerHTML = `<div data-draft="card" hidden><h2>Check before I log it</h2>
+    <p class="ql-note" role="status" hidden></p><div class="ql-body"></div><div class="ql-inline-foot"></div></div>
+    <div data-draft="logged"></div>`;
+  root.after(draft);
   const drawer = document.createElement('dialog');
   drawer.className = 'ag-drawer ag-root';
   drawer.setAttribute('aria-label', 'Shop agent');
@@ -127,7 +136,7 @@ export async function mount(app) {
     else target?.before(b);
     return b;
   });
-  const nodes = [root, below, drawer, trigger, ...briefs];
+  const nodes = [root, draft, below, drawer, trigger, ...briefs];
   let active = localStorage.getItem('lm-agent-enabled') === '1' && localStorage.getItem('lm-agent-owner') === uid;
   let db,
     intel,
@@ -149,7 +158,10 @@ export async function mount(app) {
     approvalMap,
     monthEndPanelHtml = '',
     stockCaseNotice = '',
-    reviewCursor = 0;
+    reviewCursor = 0,
+    quickLog = null,
+    drafting = false,
+    justLogged = '';
   const stockCaseMap = new Map();
   const hydrateStockCases = () => {
     stockCaseMap.clear();
@@ -376,6 +388,9 @@ export async function mount(app) {
       b.innerHTML = `<div><strong>Shop briefing</strong><p>${n} checks to review · ${pendingCount} pending${outcomeNote}</p></div>${btn('page', 'Review', 'approvals')}`;
   }
   function hide() {
+    drafting = false;
+    justLogged = '';
+    quickLog?.cancelInline?.();
     for (const n of nodes) n.hidden = true;
     drawer.close();
     drawer.replaceChildren();
@@ -425,9 +440,11 @@ export async function mount(app) {
     window.shopAgent = api;
     el('tab-intel').classList.toggle('ag-secondary', page !== 'assistant');
     if (!root.children.length || root.querySelector('[data-agent="enable"]')) draw();
+    paintDraft();
     briefing();
   }
   function navigate(next) {
+    if (next !== 'assistant') justLogged = '';
     drawer.close();
     page = next;
     reviewCursor = 0;
@@ -565,6 +582,68 @@ export async function mount(app) {
   }
   const needsHtml = () =>
     renderNeedsHtml({ rows: needRows(), ready: ready(), esc, btn, fixHtml: app.fixControl });
+  // The card belongs to Quick log, which redraws it itself; this only shows or
+  // hides it, and lists what was just logged with its Undo.
+  function paintDraft() {
+    const saved = !drafting && justLogged ? get(justLogged) : null;
+    const logged = saved && !saved.undoneAt ? saved : null;
+    draft.hidden = !active || page !== 'assistant' || (!drafting && !logged);
+    draft.querySelector('[data-draft="card"]').hidden = !drafting;
+    patchView(draft.querySelector('[data-draft="logged"]'), logged ? renderLoggedHtml({ record: logged, esc, btn }) : '');
+  }
+  async function startDraft(quick, said) {
+    if (!ready()) throw Error('Waiting for current records.');
+    quickLog = quick;
+    justLogged = '';
+    drafting = true;
+    // Already on the home screen: stay put, so switching tabs can't undo the scroll below.
+    if (page === 'assistant' && el('tab-intel').classList.contains('active')) paintDraft();
+    else navigate('assistant');
+    const card = draft.querySelector('[data-draft="card"]');
+    await quick.draftInline(
+      {
+        note: card.querySelector('.ql-note'),
+        body: card.querySelector('.ql-body'),
+        foot: card.querySelector('.ql-inline-foot'),
+        onGone: () => {
+          drafting = false;
+          if (authorized()) paintDraft();
+        },
+        onAsk: async (question) => {
+          await ask(question);
+          draw();
+        },
+        onLogged: (logged, problem) => recordLog(logged, problem),
+      },
+      said,
+    );
+    // Bring the whole card up, so Log it is not hidden under the bottom bar.
+    if (drafting) setTimeout(() => card.scrollIntoView?.({ block: 'start', behavior: 'smooth' }), 120);
+  }
+  // What Log it saved is kept in the agent's journal, so it can still be taken
+  // back after the screen is reloaded.
+  async function recordLog(logged, problem) {
+    drafting = false;
+    const lines = logged.map((l) => l.line);
+    const id = 'log-' + crypto.randomUUID();
+    try {
+      await save({
+        id,
+        kind: 'quicklog',
+        name: 'Logged from the assistant',
+        summary: lines.join('; '),
+        status: 'done',
+        lines,
+        logged,
+      });
+      justLogged = id;
+      notice = problem || '';
+    } catch (err) {
+      warn(Error('Logged, but its Undo could not be kept here. Undo it from History or Expenses instead.'));
+      console.error('Agent: could not keep the log record', err);
+    }
+    if (authorized()) draw();
+  }
   function draw({ preserveDrafts = true } = {}) {
     if (!authorized()) return hide();
     if (!active || !intel) return;
@@ -595,11 +674,12 @@ export async function mount(app) {
       below,
       home
         ? needsHtml() +
-            renderDoneHtml({ rows: doneRecently({ records: records(), step: undo ? notice : '' }), esc, btn }) +
+            renderDoneHtml({ rows: doneRecently({ records: records(), step: undo ? notice : '', skip: justLogged }), esc, btn }) +
             renderLinksHtml({ btn }) +
             `<div id="ag-home-ledger">${homeLedger()}</div>`
         : '',
     );
+    paintDraft();
     briefing();
   }
   function open() {
@@ -1254,12 +1334,27 @@ export async function mount(app) {
       case 'ask': {
         if (id === 'home') {
           const said = el('ag-ask')?.value || '';
+          const quick = said.trim() ? await app.quick().catch(() => null) : null;
+          if (!authorized()) return;
+          if (quick?.looksLikeLog?.(said)) {
+            if (el('ag-ask')) el('ag-ask').value = '';
+            await startDraft(quick, said);
+            return;
+          }
+          justLogged = '';
           const asked = () => el('intel-thread')?.querySelectorAll('.intel-msg').length || 0;
           const before = asked();
           await ask(said);
           draw();
           // Nothing was sent (offline, no key): keep what was typed.
           if (asked() === before && el('ag-ask')) el('ag-ask').value = said;
+          return;
+        }
+        const quick = text.trim() ? await app.quick().catch(() => null) : null;
+        if (!authorized()) return;
+        if (quick?.looksLikeLog?.(text)) {
+          drawer.close();
+          await startDraft(quick, text);
           return;
         }
         const ctx = app.context();
@@ -1370,6 +1465,25 @@ export async function mount(app) {
         const left = x.items.filter((i) => !back.some((b) => b.ref === i.ref));
         await save(left.length ? { ...x, items: left } : { ...x, status: 'Undone', undoneAt: Date.now() });
         notice = left.length ? 'Some changes could not be saved. Try Undo again.' : 'Undone.';
+        break;
+      }
+      case 'undo-log': {
+        if (!x || x.kind !== 'quicklog' || x.undoneAt) return;
+        if (!ready()) throw Error('Waiting for current records.');
+        if (x.conflict) throw Error('Choose which version of this record to keep first.');
+        const quick = await app.quick();
+        if (!(await confirmDialog(
+          `${x.lines.join('\n')}\n\nOnly this is taken back. Stock and money go back to how they were.`,
+          { title: 'Undo this entry?', okLabel: 'Undo', cancelLabel: 'Keep', danger: true },
+        ))) return;
+        // Read again: another tap or device may have undone it meanwhile.
+        const now = get(x.id);
+        if (!authorized() || !now || now.undoneAt) return;
+        if (quick.missingRows(now.logged))
+          throw Error('Not all of this is on this device, so nothing was undone. Let the app sync, or remove it from History or Expenses.');
+        const back = quick.takeBack(now.logged);
+        await save({ ...now, status: 'Undone', undoneAt: Date.now() });
+        notice = back ? 'Taken back out of your books.' : 'Nothing left to undo. It had already been removed.';
         break;
       }
       case 'undo-expense': {

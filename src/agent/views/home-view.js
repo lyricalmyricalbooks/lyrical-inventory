@@ -91,12 +91,26 @@ export function needsYou({ batches = [], records = [], signals = [], books = {},
   return rows;
 }
 
+/** A logged batch as one row: what it was, then the rest of the line and when. */
+function logRow(record, when) {
+  const lines = record.lines || [];
+  if (lines.length > 1) {
+    return { title: `${lines.length} entries logged`, detail: [lines.join('; '), when].filter(Boolean).join(' · ') };
+  }
+  const parts = String(lines[0] || record.summary || '').split(' · ');
+  return { title: parts.slice(0, 3).join(' · '), detail: [...parts.slice(3), when].filter(Boolean).join(' · ') };
+}
+
 /** Agent changes that can still be taken back, newest first. */
-export function doneRecently({ records = [], step = '' } = {}) {
+export function doneRecently({ records = [], step = '', skip = '' } = {}) {
   const rows = step ? [{ title: step, detail: 'Just now', action: 'undo-step', key: '', label: 'Undo' }] : [];
   for (const x of records) {
     if (rows.length >= DONE_SHOWN) break;
-    if (x.undoneAt || x.conflict) continue;
+    if (x.undoneAt || x.conflict || x.id === skip) continue;
+    if (x.kind === 'quicklog') {
+      rows.push({ ...logRow(x, shortDate(x.updated)), action: 'undo-log', key: x.id, label: 'Undo' });
+      continue;
+    }
     if (x.opType === BOOK_EXPENSE_OP_TYPE && x.expenseStatus === 'verified') {
       const v = x.approvedValues || {};
       rows.push({
@@ -152,6 +166,12 @@ export function renderNeedsHtml({ rows = [], ready = true, esc, btn, fixHtml }) 
 export function renderDoneHtml({ rows = [], esc, btn }) {
   if (!rows.length) return '';
   return `<h2>Done recently</h2><ul class="ag-list">${rows.map((r) => rowHtml(r, false, esc, btn)).join('')}</ul>`;
+}
+
+/** What Log it just saved, under the ask box. */
+export function renderLoggedHtml({ record, esc, btn }) {
+  const row = { ...logRow(record, 'just now'), action: 'undo-log', key: record.id, label: 'Undo' };
+  return `<h2>Logged</h2><ul class="ag-list">${rowHtml(row, false, esc, btn)}</ul>`;
 }
 
 export function renderLinksHtml({ btn }) {

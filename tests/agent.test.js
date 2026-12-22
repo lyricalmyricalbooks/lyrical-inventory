@@ -316,7 +316,7 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
 
   const flush = () => new Promise((r) => setTimeout(r, 0));
 
-  async function mountDesk({ allowedRef = { value: true }, batch = null, records = [] } = {}) {
+  async function mountDesk({ allowedRef = { value: true }, batch = null, records = [], quick = null } = {}) {
     mockJournalStore.clear();
     for (const rec of records) mockJournalStore.set(rec.id, { ...rec, updated: rec.updated || Date.now() });
     const ctx = shop();
@@ -346,7 +346,7 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
       sheets: () => '',
       hasSheets: () => false,
       intel: async () => intelApi,
-      quick: async () => ({ _quickLogState: { phase: 'idle' }, openQuickLog: vi.fn(), readSentence: vi.fn() }),
+      quick: async () => quick || { _quickLogState: { phase: 'idle' }, openQuickLog: vi.fn(), readSentence: vi.fn() },
     };
 
     const { mount } = await import('../src/agent/desk.js');
@@ -408,6 +408,93 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
     if (prevOnLine) Object.defineProperty(window.navigator, 'onLine', prevOnLine);
     localStorage.clear();
     mockJournalStore.clear();
+  });
+
+  describe('logging from the ask box', () => {
+    const entry = { kind: 'hist', bookId: 'one', num: 'MAN-1', line: 'Sale · Harbour · 2 copies · CA$26.00 each · Book Fair · Cash' };
+    const fakeQuick = () => {
+      const q = {
+        card: null,
+        _quickLogState: { phase: 'idle' },
+        looksLikeLog: (t) => /^sold/i.test(t),
+        draftInline: vi.fn(async (target) => { q.card = target; target.body.textContent = 'the draft card'; }),
+        cancelInline: vi.fn(),
+        takeBack: vi.fn(() => 1),
+        missingRows: vi.fn(() => 0),
+      };
+      return q;
+    };
+    const say = async (text) => {
+      document.getElementById('ag-ask').value = text;
+      document.getElementById('ag-ask-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      for (let i = 0; i < 4; i++) await flush();
+    };
+    const card = () => document.querySelector('[data-draft="card"]');
+    const logged = () => document.querySelector('[data-draft="logged"]');
+    const undoRecord = () => [...mockJournalStore.values()].find((r) => r.kind === 'quicklog');
+
+    afterEach(() => { confirms.answer = null; confirms.asked.length = 0; });
+
+    it('shows a draft for a sale sentence and sends a question to the assistant', async () => {
+      const quick = fakeQuick();
+      const { intelApi } = await mountDesk({ quick });
+      await say('who owes me money?');
+      expect(quick.draftInline).not.toHaveBeenCalled();
+      expect(intelApi.sendIntelMessage).toHaveBeenCalledTimes(1);
+
+      await say('sold 2 harbour at the fair');
+      expect(quick.draftInline).toHaveBeenCalledTimes(1);
+      expect(intelApi.sendIntelMessage).toHaveBeenCalledTimes(1);
+      expect(card().hidden).toBe(false);
+      expect(undoRecord()).toBeUndefined();
+
+      quick.card.onGone();
+      expect(card().hidden).toBe(true);
+    });
+
+    it('keeps what was logged, and undoes only that after asking', async () => {
+      const quick = fakeQuick();
+      await mountDesk({ quick });
+      await say('sold 2 harbour at the fair');
+      await quick.card.onLogged([entry], '');
+      await flush();
+      expect(logged().textContent).toContain('Sale · Harbour · 2 copies');
+      expect(undoRecord().logged).toEqual([entry]);
+      // Shown under Logged, so not listed a second time under Done recently.
+      expect(document.querySelectorAll('[data-agent="undo-log"]')).toHaveLength(1);
+
+      const undo = async () => {
+        document.querySelector('[data-agent="undo-log"]').click();
+        for (let i = 0; i < 4; i++) await flush();
+      };
+      confirms.answer = false;
+      await undo();
+      expect(confirms.asked).toEqual(['Undo this entry?']);
+      expect(quick.takeBack).not.toHaveBeenCalled();
+
+      confirms.answer = true;
+      // Not synced to this device yet: nothing is touched and Undo stays.
+      quick.missingRows.mockReturnValueOnce(1);
+      await undo();
+      expect(quick.takeBack).not.toHaveBeenCalled();
+      expect(undoRecord().undoneAt).toBeFalsy();
+
+      await undo();
+      expect(quick.takeBack).toHaveBeenCalledWith([entry]);
+      expect(undoRecord().undoneAt).toBeTruthy();
+      expect(document.querySelector('[data-agent="undo-log"]')).toBeNull();
+    });
+
+    it('still offers the Undo under Done recently after the screen is reopened', async () => {
+      const quick = fakeQuick();
+      await mountDesk({
+        quick,
+        records: [{ id: 'log-1', kind: 'quicklog', status: 'done', lines: [entry.line], logged: [entry] }],
+      });
+      const done = document.querySelector('.ag-below [data-agent="undo-log"]');
+      expect(done).toBeTruthy();
+      expect(document.querySelector('.ag-below').textContent).toContain('Done recently');
+    });
   });
 
   const bulkBatch = () => {

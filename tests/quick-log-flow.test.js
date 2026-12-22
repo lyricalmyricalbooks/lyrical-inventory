@@ -224,3 +224,67 @@ it('the Send form still moves copies through the shared step', async () => {
   expect(state().stock).toBe(before - 4);
   expect(app.cloud.lastSave(HOUND).state.ledger.at(-1).qty).toBe(4);
 });
+
+describe('the card under the assistant ask box', () => {
+  const host = () => {
+    const box = document.createElement('div');
+    box.innerHTML = '<p></p><div></div><div></div>';
+    document.body.append(box);
+    const [note, body, foot] = box.children;
+    return { box, note, body, foot, logged: null, gone: 0, onLogged(l) { this.logged = l; }, onGone() { this.gone++; } };
+  };
+  const press = (h, action) => h.foot.querySelector(`[data-action="${action}"]`).click();
+
+  it('tells a thing that happened from a question', () => {
+    expect(ql.looksLikeLog('sold two hound at the fair for 25 each')).toBe(true);
+    expect(ql.looksLikeLog('spent 12 dollars on stamps')).toBe(true);
+    expect(ql.looksLikeLog('how many hound have I sold?')).toBe(false);
+    expect(ql.looksLikeLog('show me what I sold')).toBe(false);
+    expect(ql.looksLikeLog('what needs doing today')).toBe(false);
+  });
+
+  it('saves nothing until Log it, and takes back only what it saved', async () => {
+    ql.closeQuickLog();
+    const earlier = host();
+    await ql.draftInline(earlier, 'sold one hound for 20 cash');
+    press(earlier, 'ql.log');
+    await app.settle();
+
+    const h = host();
+    await ql.draftInline(h, 'sold two hound at the fair for 25 each cash');
+    expect(h.body.textContent).toContain('2 copies');
+    expect(state().hist).toHaveLength(1);
+    press(h, 'ql.log');
+    await app.settle();
+    expect(state().stock).toBe(start - 3);
+    expect(h.body.textContent).toBe('');
+
+    expect(ql.missingRows(h.logged)).toBe(0);
+    expect(ql.missingRows([{ kind: 'expense', id: 'not-here' }])).toBe(1);
+    expect(ql.takeBack(h.logged)).toBe(1);
+    await app.settle();
+    expect(state().stock).toBe(start - 1);
+    expect(state().hist.filter(r => !r.voided)).toHaveLength(1);
+    expect(state().revenue).toBe(20);
+    // A second go finds nothing left.
+    expect(ql.takeBack(h.logged)).toBe(0);
+    expect(state().stock).toBe(start - 1);
+    earlier.box.remove(); h.box.remove();
+  });
+
+  it('cancels without saving, and moves to the dialog if Quick log is opened', async () => {
+    ql.closeQuickLog();
+    const h = host();
+    await ql.draftInline(h, 'sold one hound for 20');
+    press(h, 'ql.close');
+    expect(h.gone).toBe(1);
+    expect(h.body.textContent).toBe('');
+    expect(state().hist).toHaveLength(0);
+
+    await ql.draftInline(h, 'sold one hound for 20');
+    ql.openQuickLog({ listen: false });
+    expect(h.gone).toBe(2);
+    expect($('ql-body').textContent).toContain('1 copy');
+    h.box.remove();
+  });
+});
