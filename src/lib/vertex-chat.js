@@ -3,6 +3,7 @@
 // model self-tests through the authenticated `money` Cloud Function so zero
 // API keys ever live in the browser.
 import { callCloud } from './cloud-api.js';
+import { expandPdfPartsForModel } from './pdf-to-parts.js';
 import { runIntelTool } from './publisher-intel-tools.js';
 
 export const VERTEX_DEFAULT_MODEL = 'deepseek-ai/deepseek-v4.1-flash-maas';
@@ -95,10 +96,14 @@ export async function runVertexRead({
   pdfFallback = true,
   signal,
   callCloudFn = callCloud,
+  expandPdfParts = expandPdfPartsForModel,
 } = {}) {
   if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+  const targetModel = model || VERTEX_DEFAULT_MODEL;
+  const preparedParts = await expandPdfParts(parts, { model: targetModel, signal });
+  if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
   const res = await callCloudFn('money', 'vertexread', {
-    parts,
+    parts: preparedParts,
     ...(schema ? { schema } : {}),
     maxOutputTokens,
     ...(model ? { model } : {}),

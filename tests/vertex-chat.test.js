@@ -42,6 +42,39 @@ describe('vertex-chat client', () => {
     }));
   });
 
+  it('expands PDF parts for the target model before calling money/vertexread', async () => {
+    const expanded = [
+      { text: '[PDF attachment text — 1 of 1 page(s)]\nStaples $24.10' },
+      { inlineData: { mimeType: 'image/jpeg', data: 'SlBFRw==' } },
+    ];
+    const expandPdfParts = vi.fn(async () => expanded);
+    const callCloudFn = vi.fn(async () => ({
+      ok: true,
+      text: '{"vendor":"Staples","amount":24.1}',
+      truncated: false,
+      model: VERTEX_DEFAULT_MODEL,
+      via: 'vertex',
+    }));
+
+    await runVertexRead({
+      parts: [{ inlineData: { mimeType: 'application/pdf', data: 'JVBERi0x' } }],
+      model: VERTEX_DEFAULT_MODEL,
+      location: 'global',
+      callCloudFn,
+      expandPdfParts,
+    });
+
+    expect(expandPdfParts).toHaveBeenCalledWith(
+      [{ inlineData: { mimeType: 'application/pdf', data: 'JVBERi0x' } }],
+      expect.objectContaining({ model: VERTEX_DEFAULT_MODEL }),
+    );
+    expect(callCloudFn).toHaveBeenCalledWith('money', 'vertexread', expect.objectContaining({
+      parts: expanded,
+      model: VERTEX_DEFAULT_MODEL,
+      location: 'global',
+    }));
+  });
+
   it('runs a multi-round Intelligence tool loop and collects proposals', async () => {
     const callCloudFn = vi.fn()
       .mockResolvedValueOnce({

@@ -52,6 +52,9 @@ function forgetExternalScript(src) {
 }
 
 export const XLSX_SCRIPT_URL = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+export const PDFJS_VERSION = '3.11.174';
+export const PDFJS_SCRIPT_URL = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${PDFJS_VERSION}/pdf.min.js`;
+export const PDFJS_WORKER_URL = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${PDFJS_VERSION}/pdf.worker.min.js`;
 
 export async function ensureXlsx() {
   if (!window.XLSX) await loadExternalScript(XLSX_SCRIPT_URL);
@@ -63,4 +66,20 @@ export async function ensureXlsx() {
     throw new Error('Excel support did not finish loading');
   }
   return window.XLSX;
+}
+
+// pdf.js, lazily, for rasterising PDFs in the browser (printable reports,
+// receipt previews, and sending PDF receipts as images + text to models like
+// DeepSeek that reject raw application/pdf file parts). Never fetched on load;
+// offline it rejects so callers can fall back cleanly.
+export async function ensurePdfJs() {
+  if (!window.pdfjsLib) await loadExternalScript(PDFJS_SCRIPT_URL);
+  if (!window.pdfjsLib) {
+    forgetExternalScript(PDFJS_SCRIPT_URL);
+    throw new Error('pdf.js unavailable');
+  }
+  try {
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER_URL;
+  } catch { /* worker src is best-effort; pdf.js falls back to the main thread */ }
+  return window.pdfjsLib;
 }

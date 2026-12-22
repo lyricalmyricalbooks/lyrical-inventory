@@ -705,6 +705,10 @@ export const tick = onSchedule(
     const cfg = await readCloudConfig();
     await runTickJob({
       ownerEmail: PUBLISHER_EMAIL,
+      aiProvider: cfg.aiProvider || 'vertex',
+      vertexModel: cfg.vertexModel || DEFAULT_VERTEX_MODEL,
+      vertexLocation: cfg.vertexLocation || DEFAULT_VERTEX_LOCATION,
+      vertexPdfFallback: cfg.vertexPdfFallback,
       geminiKey: GEMINI_API_KEY.value(),
       geminiModel: cfg.geminiModel,
       openRouterKey: OPENROUTER_API_KEY.value(),

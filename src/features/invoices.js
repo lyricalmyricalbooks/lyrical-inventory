@@ -41,7 +41,7 @@ import { consignmentSyncPayload, stampLedgerInvoiceLink } from '../lib/consignme
 import { renderQrCode } from '../lib/qrcode.js';
 import { downloadText } from '../lib/download.js';
 import { registerActions, registeredActions } from '../lib/actions.js';
-import { loadExternalScript } from '../lib/external-scripts.js';
+import { ensurePdfJs, loadExternalScript } from '../lib/external-scripts.js';
 import { escapeHtml, jsArg } from '../lib/html.js';
 import { isZeroDecimalCurrency } from '../lib/invoice-payments.js';
 import {
@@ -2147,23 +2147,6 @@ async function ensurePdfLibs() {
   if (!window.html2canvas) {
     await loadExternalScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
   }
-}
-
-// pdf.js, lazily, for the one job nothing else can do: rasterising a PDF
-// receipt so it can be *seen* in a printed report. Same CDN-on-demand pattern
-// as ensurePdfLibs — it is never fetched on load, and offline it simply
-// rejects, which callers treat as "list this receipt instead of showing it".
-const PDFJS_VERSION = '3.11.174';
-async function ensurePdfJs() {
-  if (!window.pdfjsLib) {
-    await loadExternalScript(`https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${PDFJS_VERSION}/pdf.min.js`);
-  }
-  if (!window.pdfjsLib) throw new Error('pdf.js unavailable');
-  try {
-    window.pdfjsLib.GlobalWorkerOptions.workerSrc =
-      `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${PDFJS_VERSION}/pdf.worker.min.js`;
-  } catch (e) { /* worker src is best-effort; pdf.js falls back to the main thread */ }
-  return window.pdfjsLib;
 }
 
 // The shared core of every invoice PDF this app produces: render `bodyInner`
