@@ -1,7 +1,8 @@
 /* ── Colophon bento, page by page (22 December 2026, second round) ───────────────────────────────────────────────
    colophon.css gives every part its look; this sheet lays each page out as a bento board and adds the pictures drawn
    by features/bento.js (ring, bars, covers, icon chips). One more `:not()` than colophon.css, so it always wins. */
-html:root:not(#_):not(#__):not(#___) {
+@scope (html) to (:is(#tab-opencall, #oc-bulk-modal, #oc-bulk-remove-modal, #oc-email-preview-modal, #oc-import-gmail-modal, #oc-edit-modal)) { /* the open call page and its pop-ups keep the owner's earlier look */
+html:scope:not(#_):not(#__):not(#___) {
   --cl-gap: 14px; --cl-r: 24px; --cl-small: 13px; --cl-huge: 40px; --cl-lift: var(--cl-paper); /* token-ok: this sheet's own scale */
   &.theme-dark, & body.theme-dark { --cl-lift: var(--cl-ground); }
 
@@ -204,4 +205,4 @@ html:root:not(#_):not(#__):not(#___) {
     .modal { padding: 22px 18px !important; } .modal .modal-title { font-size: 21px !important; } .modal .modal-title-badge { width: 42px !important; height: 42px !important; border-radius: 14px !important; } .modal .modal-footer { bottom: -22px !important; margin-bottom: -22px !important; padding-bottom: max(22px, env(safe-area-inset-bottom)) !important; } /* token-ok: Colophon type scale */
     .store-bar { margin: 0 4px 12px; } .bn-stats { grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; } #exp-tiles { grid-template-columns: 1fr 1fr; } .bn-split { grid-column: 1 / -1; } .bn-stat { padding: 16px; } .bn-mid { font-size: 21px; } .bn-big { font-size: 28px; } /* token-ok: Colophon type scale */
   }
-}
+}}
