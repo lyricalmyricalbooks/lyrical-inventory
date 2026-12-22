@@ -17,6 +17,7 @@
 // tests/features-boundary.test.js: nothing here runs at module-evaluation
 // time. eslint's no-undef, an error in CI, keeps the import list below honest.
 import { withAutoLocalPickup } from '../lib/local-pickup.js';
+import { folioIconFor } from '../lib/folio-icons.js';
 import { callCloud, hasBackend, isCloudRoute } from '../lib/cloud-api.js';
 import { notifyDevice } from '../lib/device-notify.js';
 import { buildChitChatsShipment, getChitChatsRates, buyChitChatsLabel, normalizeChitChatsShipment,
@@ -4137,7 +4138,11 @@ function selectShippoDestCustomItem(idx, e) {
     label.style.color = 'var(--text)';
     label.style.fontWeight = '600';
   }
-  if (icon) icon.textContent = item.icon;
+  if (icon) {
+    const icName = folioIconFor(item.icon);
+    icon.innerHTML = icName ? `<svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-${icName}"/></svg>` : '';
+    if (!icName) icon.textContent = item.icon;
+  }
   if (clearBtn) clearBtn.style.display = 'inline-block';
 
   // Close the dropdown first: the fill that follows reaches out for rates, and
@@ -4165,7 +4170,7 @@ function clearShippoDestSelection(e) {
     label.style.color = 'var(--text3)';
     label.style.fontWeight = 'normal';
   }
-  if (icon) icon.textContent = '🔍';
+  if (icon) icon.innerHTML = '<svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-search"/></svg>';
   if (clearBtn) clearBtn.style.display = 'none';
 
   // Clear inputs

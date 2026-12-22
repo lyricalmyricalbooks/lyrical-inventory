@@ -70,4 +70,13 @@ test('newly mapped decorative emoji reuse existing sprite symbols', () => {
   expect(folioIconFor('✅')).toBe('check');
   expect(folioIconFor('✓')).toBe('check');
   expect(folioIconFor('🧪')).toBe('flask');
+  expect(folioIconFor('🎨')).toBe('image');
+  expect(folioIconFor('🔕')).toBe('bell');
+  expect(folioIconFor('↩')).toBe('rotate');
+});
+
+test('modal title badges convert their emoji to line icons', () => {
+  document.body.innerHTML = '<span class="modal-title-badge" aria-hidden="true">📦</span>';
+  iconizeIn(document.body);
+  expect(document.querySelector('.modal-title-badge use').getAttribute('href')).toBe('#ic-shipping');
 });

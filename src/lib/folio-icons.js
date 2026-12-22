@@ -20,7 +20,7 @@ export const FOLIO_EMOJI_ICONS = {
   '▦': 'table', '⬇': 'download', '⬆': 'upload', '✎': 'pencil', '📱': 'smartphone', '💰': 'payments',
   '🔔': 'bell', '🗺': 'globe', '📍': 'pin', '🔌': 'zap',
   '♊': 'sparkles', '⏳': 'clock', '⌛': 'clock', '🕘': 'clock',
-  '⚠': 'alert', '✅': 'check', '✓': 'check', '🧪': 'flask',
+  '⚠': 'alert', '✅': 'check', '✓': 'check', '🧪': 'flask', '🎨': 'image', '🔕': 'bell', '↩': 'rotate',
 };
 
 const EMOJI_KEY = s => s.replace(/[️‍\s]/g, '');
@@ -28,7 +28,7 @@ export const folioIconFor = emoji => FOLIO_EMOJI_ICONS[EMOJI_KEY(String(emoji ||
 
 const SVG = name => `<svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-${name}"/></svg>`;
 // Lone-emoji picture boxes: empty states, drop zones, tile and tab icons.
-const ICON_BOXES = '.e-icon, .dz-icon, .tab-icon, [class*="-icon"]:not(.pab-icon):not(.theme-toggle-btn), [class*="kpi-ic"]';
+const ICON_BOXES = '.e-icon, .dz-icon, .tab-icon, .modal-title-badge, [class*="-icon"]:not(.pab-icon):not(.theme-toggle-btn), [class*="kpi-ic"]';
 
 /** Turns one .lead-emoji span into a line icon when the emoji is known. */
 export function iconizeLeadEmoji(span) {
