@@ -3,10 +3,10 @@
 The Shop Agent preview stays **opt-in and publisher-only** (`lm-agent-enabled`) until every item below is verified and signed off.
 
 ## 1. Security & Firestore Rules Boundary
-- [ ] Run the Cloud Firestore rules emulator suite and confirm foreign users, Author sessions, and signed-out clients cannot read or write `agentDesks/{uid}/**`.
-- [ ] Verify Author view toggle hides the header trigger, clears the pending badge and `aria-label`, closes any open drawer, clears `stockCaseMap`, and clears cached month-end/inline-edit state immediately.
+- [x] Run the Cloud Firestore rules emulator suite and confirm foreign users, Author sessions, and signed-out clients cannot read or write `agentDesks/{uid}/**`. _22 Dec 2026: `scripts/agent-desk-rules.mjs`, all 21 checks passed._
+- [x] Verify Author view toggle hides the header trigger, clears the pending badge and `aria-label`, closes any open drawer, clears `stockCaseMap`, and clears cached month-end/inline-edit state immediately. _22 Dec 2026: `tests/agent.test.js` (role change and hide) and `scripts/e2e/agent.mjs` passed; `stockCaseMap` and the month-end/inline-edit clearing were read in `hide()`._
 - [ ] Verify switching publisher accounts across two devices never displays the previous account's drafts, findings, or execution receipts.
-- [ ] Verify zero secrets, API keys, mailbox text, or raw customer contact strings appear in `agentDesks` or MCP outputs (`node scripts/mcp-snapshot-check.mjs`).
+- [x] Verify zero secrets, API keys, mailbox text, or raw customer contact strings appear in `agentDesks` or MCP outputs (`node scripts/mcp-snapshot-check.mjs`). _22 Dec 2026: passed on its made-up shop._
 
 ## 2. Google Sheet Script (`v68`)
 - [ ] Copy [gas-code.txt](../public/gas-code.txt) verbatim into Google Apps Script and redeploy as a Web App (`v68`).

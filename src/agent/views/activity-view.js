@@ -94,6 +94,7 @@ function badgeKindForRecord(x) {
   if (s === 'verified' || x.expenseStatus === 'verified') return 'verified';
   if (s === 'checked' || s === 'done' || s === 'reviewed' || s === 'resolved' || s === 'completed') return 'done';
   if (s === 'postponed') return 'postponed';
+  if (s === 'withdrawn') return 'cancelled';
   if (s === 'investigating') return 'investigating';
   if (s === 'open') return 'open';
   return s || 'pending';

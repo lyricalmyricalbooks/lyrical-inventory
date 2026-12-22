@@ -48,6 +48,7 @@ import {
   renderLoggedHtml,
   renderNeedsHtml,
 } from './views/home-view.js';
+import { fromWebsite, isWebsiteTool, runWebsiteTool, websiteEdits, websiteLinkOn, websiteTools } from './website.js';
 import './desk.css';
 
 const el = (id) => document.getElementById(id);
@@ -700,8 +701,24 @@ export async function mount(app) {
     if (!drawer.open) drawer.showModal();
     el('ag-request')?.focus();
   }
+  // The website's request opens where the job is done. A price, name or ISBN becomes this app's own proposal, built
+  // from the book as it is now.
+  async function openWebsiteRequest(x) {
+    const { area, bookId } = x.step || {};
+    if (area === 'book') return app.switchTab('website');
+    if (area === 'fair') return navigate('goals');
+    if (area === 'stock') return app.editBook(bookId, 'print');
+    const out = runIntelTool('proposeEdits', { edits: websiteEdits(x), summary: 'From the website' }, intel.intelContext());
+    if (!out.ok) throw Error(out.rejected?.[0]?.reason || out.error);
+    const batchId = crypto.randomUUID();
+    intel.stageAgentBatch(out.batch, batchId);
+    await save({ ...x, status: 'reviewed', batchId });
+    navigate('approvals');
+    void sync(false);
+  }
   async function openWork(x) {
     if (!ready() || x.conflict || x.status !== 'open') throw Error('Refresh the review first.');
+    if (fromWebsite(x)) return openWebsiteRequest(x);
     const [step] = prepareWork([x.step], app.context());
     const { bookId, area } = step;
     if (area === 'invoice') return action('bill', JSON.stringify([bookId, step.storeId]));
@@ -1618,6 +1635,7 @@ export async function mount(app) {
     return writing;
   }
   let timer;
+  let websiteOn = false;
   async function init() {
     if (!intel) {
       db = journal(uid, authorized);
@@ -1630,6 +1648,7 @@ export async function mount(app) {
     show();
     draw();
     void refresh();
+    if (navigator.onLine) void websiteLinkOn().then((on) => { websiteOn = on; });
   }
   const api = {
     uid,
@@ -1653,8 +1672,9 @@ export async function mount(app) {
     },
     turn(tools, status) {
       let rounds = 0;
+      const offered = [...tools, shopTool, workTool, ...(websiteOn ? websiteTools : [])];
       return {
-        tools: [...tools, shopTool, workTool],
+        tools: offered,
         maxRounds: 10,
         fetchImpl: budget,
         callCloudFn: cloudBudget,
@@ -1664,7 +1684,7 @@ export async function mount(app) {
         onToolStep: (name) => status('Checking ' + name.replace(/([A-Z])/g, ' $1').toLowerCase() + '…'),
         executeTool: async (name, args, ctx) => {
           if (!ready()) throw Error('Wait for current records.');
-          if (![...tools, shopTool, workTool].some((t) => t.name === name)) return { error: 'Unknown tool' };
+          if (!offered.some((t) => t.name === name)) return { error: 'Unknown tool' };
           if (investigation) {
             investigation.steps.push(name);
             await save(investigation);
@@ -1701,6 +1721,7 @@ export async function mount(app) {
             }
             return { staged, skipped: steps.length - staged, location: 'Approvals', executed: false };
           }
+          if (isWebsiteTool(name)) return evidenceForModel(await runWebsiteTool(name, args));
           const result = executeTool(name, args, { ...ctx, agentContext: app.context });
           return name === 'proposeEdits' ? result : evidenceForModel(result);
         },
