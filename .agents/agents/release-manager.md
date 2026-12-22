@@ -44,13 +44,13 @@ Execute the pre-release verification sequence:
 
 ```bash
 # 1. Run unit test suite
-npm.cmd test
+npm test
 
 # 2. Run ESLint checks
-npm.cmd run lint
+npm run lint
 
 # 3. Compile Vite production bundle
-npm.cmd run build
+npm run build
 ```
 
 ---

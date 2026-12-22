@@ -53,7 +53,7 @@ Use this skill whenever verifying, auditing, debugging, or modifying financial c
 
 ### Step 1: Run Dedicated Financial Unit Tests
 ```bash
-npm.cmd test -- tests/money.test.js tests/consignment.test.js tests/shipping-reconciliation.test.js tests/earnings.test.js tests/cashflow.test.js tests/recompute-afters.test.js tests/artist-payout-request.test.js tests/taxcentre-ledger.test.js
+npm test -- tests/money.test.js tests/consignment.test.js tests/shipping-reconciliation.test.js tests/earnings.test.js tests/cashflow.test.js tests/recompute-afters.test.js tests/artist-payout-request.test.js tests/taxcentre-ledger.test.js
 ```
 
 ### Step 2: Code Inspection Checklist

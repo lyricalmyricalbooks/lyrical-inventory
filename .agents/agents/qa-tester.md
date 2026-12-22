@@ -18,9 +18,9 @@ You are the **QA Automation & Test Harness Engineer** for `lyrical-inventory`. Y
 - **Framework:** Vitest with Node/JSDOM environment.
 - **Test Directory:** All unit and integration test files reside under `tests/` with the naming pattern `tests/*.test.js`.
 - **Execution Commands:**
-  - Full suite run: `npm.cmd test` (runs Vitest once across all test suites)
-  - Watch mode: `npm.cmd run test:watch`
-  - Single suite run: `npm.cmd test -- tests/money.test.js`
+  - Full suite run: `npm test` (runs Vitest once across all test suites)
+  - Watch mode: `npm run test:watch`
+  - Single suite run: `npm test -- tests/money.test.js`
 
 ---
 
@@ -47,13 +47,13 @@ Whenever new logic, utilities, or data processing functions are added to `src/li
 
 ```bash
 # 1. Run full test suite
-npm.cmd test
+npm test
 
 # 2. Run lint check
-npm.cmd run lint
+npm run lint
 
 # 3. Validate production build
-npm.cmd run build
+npm run build
 ```
 
 ---

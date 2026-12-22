@@ -46,5 +46,5 @@ if (!IS_PUBLISHER) {
 
 ## 4. Verification
 
-1. Run `npm.cmd test` to verify data layer tests.
+1. Run `npm test` to verify data layer tests.
 2. Check `git diff public/gas-code.txt apps-script/Code.gs` to confirm exact verbatim parity.
