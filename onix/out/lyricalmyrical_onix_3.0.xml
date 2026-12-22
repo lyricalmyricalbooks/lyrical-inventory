@@ -7,7 +7,7 @@
       <EmailAddress>lyricalmyricalbooks@gmail.com</EmailAddress>
     </Sender>
     <MessageNumber>1</MessageNumber>
-    <SentDateTime>20261222T000607Z</SentDateTime>
+    <SentDateTime>20261222T201431Z</SentDateTime>
     <DefaultLanguageOfText>eng</DefaultLanguageOfText>
     <DefaultPriceType>01</DefaultPriceType>
     <DefaultCurrencyCode>CAD</DefaultCurrencyCode>
@@ -79,6 +79,8 @@
       <Contributor>
         <SequenceNumber>1</SequenceNumber>
         <ContributorRole>A08</ContributorRole>
+        <PersonName>Domenico Pendino</PersonName>
+        <PersonNameInverted>Pendino, Domenico</PersonNameInverted>
         <NamesBeforeKey>Domenico</NamesBeforeKey>
         <KeyNames>Pendino</KeyNames>
         <Website>
@@ -103,20 +105,12 @@
       <Subject>
         <MainSubject />
         <SubjectSchemeIdentifier>10</SubjectSchemeIdentifier>
-        <SubjectCode>PHO000000</SubjectCode>
-      </Subject>
-      <Subject>
-        <SubjectSchemeIdentifier>10</SubjectSchemeIdentifier>
-        <SubjectCode>PHO023000</SubjectCode>
+        <SubjectCode>PHO011030</SubjectCode>
       </Subject>
       <Subject>
         <MainSubject />
         <SubjectSchemeIdentifier>93</SubjectSchemeIdentifier>
-        <SubjectCode>AJ</SubjectCode>
-      </Subject>
-      <Subject>
-        <SubjectSchemeIdentifier>93</SubjectSchemeIdentifier>
-        <SubjectCode>AJC</SubjectCode>
+        <SubjectCode>AJCD</SubjectCode>
       </Subject>
       <Subject>
         <SubjectSchemeIdentifier>20</SubjectSchemeIdentifier>
@@ -285,6 +279,8 @@
       <Contributor>
         <SequenceNumber>1</SequenceNumber>
         <ContributorRole>A08</ContributorRole>
+        <PersonName>Anthea Lasis</PersonName>
+        <PersonNameInverted>Lasis, Anthea</PersonNameInverted>
         <NamesBeforeKey>Anthea</NamesBeforeKey>
         <KeyNames>Lasis</KeyNames>
         <Website>
@@ -306,20 +302,24 @@
       <Subject>
         <MainSubject />
         <SubjectSchemeIdentifier>10</SubjectSchemeIdentifier>
-        <SubjectCode>PHO023000</SubjectCode>
+        <SubjectCode>PHO014000</SubjectCode>
       </Subject>
       <Subject>
         <SubjectSchemeIdentifier>10</SubjectSchemeIdentifier>
-        <SubjectCode>PHO016000</SubjectCode>
+        <SubjectCode>PHO011030</SubjectCode>
       </Subject>
       <Subject>
         <MainSubject />
         <SubjectSchemeIdentifier>93</SubjectSchemeIdentifier>
-        <SubjectCode>AJC</SubjectCode>
+        <SubjectCode>AJF</SubjectCode>
       </Subject>
       <Subject>
         <SubjectSchemeIdentifier>93</SubjectSchemeIdentifier>
-        <SubjectCode>AJ</SubjectCode>
+        <SubjectCode>AJCD</SubjectCode>
+      </Subject>
+      <Subject>
+        <SubjectSchemeIdentifier>94</SubjectSchemeIdentifier>
+        <SubjectCode>1KBC</SubjectCode>
       </Subject>
       <Subject>
         <SubjectSchemeIdentifier>20</SubjectSchemeIdentifier>
@@ -488,6 +488,8 @@
       <Contributor>
         <SequenceNumber>1</SequenceNumber>
         <ContributorRole>A08</ContributorRole>
+        <PersonName>Isabella Tortola</PersonName>
+        <PersonNameInverted>Tortola, Isabella</PersonNameInverted>
         <NamesBeforeKey>Isabella</NamesBeforeKey>
         <KeyNames>Tortola</KeyNames>
         <Website>
@@ -498,12 +500,16 @@
       <Contributor>
         <SequenceNumber>2</SequenceNumber>
         <ContributorRole>A01</ContributorRole>
+        <PersonName>Sara Papini</PersonName>
+        <PersonNameInverted>Papini, Sara</PersonNameInverted>
         <NamesBeforeKey>Sara</NamesBeforeKey>
         <KeyNames>Papini</KeyNames>
       </Contributor>
       <Contributor>
         <SequenceNumber>3</SequenceNumber>
         <ContributorRole>B06</ContributorRole>
+        <PersonName>Giulia Astolfi</PersonName>
+        <PersonNameInverted>Astolfi, Giulia</PersonNameInverted>
         <NamesBeforeKey>Giulia</NamesBeforeKey>
         <KeyNames>Astolfi</KeyNames>
       </Contributor>
@@ -525,16 +531,20 @@
       <Subject>
         <MainSubject />
         <SubjectSchemeIdentifier>10</SubjectSchemeIdentifier>
-        <SubjectCode>PHO023000</SubjectCode>
+        <SubjectCode>PHO023040</SubjectCode>
       </Subject>
       <Subject>
         <SubjectSchemeIdentifier>10</SubjectSchemeIdentifier>
-        <SubjectCode>PHO023070</SubjectCode>
+        <SubjectCode>PHO011030</SubjectCode>
       </Subject>
       <Subject>
         <MainSubject />
         <SubjectSchemeIdentifier>93</SubjectSchemeIdentifier>
-        <SubjectCode>AJC</SubjectCode>
+        <SubjectCode>AJCD</SubjectCode>
+      </Subject>
+      <Subject>
+        <SubjectSchemeIdentifier>93</SubjectSchemeIdentifier>
+        <SubjectCode>AGNL</SubjectCode>
       </Subject>
       <Subject>
         <SubjectSchemeIdentifier>94</SubjectSchemeIdentifier>
@@ -707,6 +717,8 @@
       <Contributor>
         <SequenceNumber>1</SequenceNumber>
         <ContributorRole>A08</ContributorRole>
+        <PersonName>Silvia Clo Di Gregorio</PersonName>
+        <PersonNameInverted>Di Gregorio, Silvia Clo</PersonNameInverted>
         <NamesBeforeKey>Silvia Clo</NamesBeforeKey>
         <KeyNames>Di Gregorio</KeyNames>
         <Website>
@@ -717,12 +729,16 @@
       <Contributor>
         <SequenceNumber>2</SequenceNumber>
         <ContributorRole>A01</ContributorRole>
+        <PersonName>Micaela Flenda</PersonName>
+        <PersonNameInverted>Flenda, Micaela</PersonNameInverted>
         <NamesBeforeKey>Micaela</NamesBeforeKey>
         <KeyNames>Flenda</KeyNames>
       </Contributor>
       <Contributor>
         <SequenceNumber>3</SequenceNumber>
         <ContributorRole>B06</ContributorRole>
+        <PersonName>Gabriella Pallone</PersonName>
+        <PersonNameInverted>Pallone, Gabriella</PersonNameInverted>
         <NamesBeforeKey>Gabriella</NamesBeforeKey>
         <KeyNames>Pallone</KeyNames>
       </Contributor>
@@ -744,20 +760,28 @@
       <Subject>
         <MainSubject />
         <SubjectSchemeIdentifier>10</SubjectSchemeIdentifier>
-        <SubjectCode>PHO023000</SubjectCode>
+        <SubjectCode>PHO011030</SubjectCode>
       </Subject>
       <Subject>
         <SubjectSchemeIdentifier>10</SubjectSchemeIdentifier>
-        <SubjectCode>PHO023050</SubjectCode>
+        <SubjectCode>PHO014000</SubjectCode>
       </Subject>
       <Subject>
         <MainSubject />
         <SubjectSchemeIdentifier>93</SubjectSchemeIdentifier>
-        <SubjectCode>AJC</SubjectCode>
+        <SubjectCode>AJCD</SubjectCode>
       </Subject>
       <Subject>
         <SubjectSchemeIdentifier>93</SubjectSchemeIdentifier>
-        <SubjectCode>JBFA</SubjectCode>
+        <SubjectCode>AJF</SubjectCode>
+      </Subject>
+      <Subject>
+        <SubjectSchemeIdentifier>98</SubjectSchemeIdentifier>
+        <SubjectCode>5PS</SubjectCode>
+      </Subject>
+      <Subject>
+        <SubjectSchemeIdentifier>94</SubjectSchemeIdentifier>
+        <SubjectCode>1DST</SubjectCode>
       </Subject>
       <Subject>
         <SubjectSchemeIdentifier>20</SubjectSchemeIdentifier>
@@ -926,6 +950,8 @@
       <Contributor>
         <SequenceNumber>1</SequenceNumber>
         <ContributorRole>A08</ContributorRole>
+        <PersonName>Ilaria De Benedetto</PersonName>
+        <PersonNameInverted>De Benedetto, Ilaria</PersonNameInverted>
         <NamesBeforeKey>Ilaria</NamesBeforeKey>
         <KeyNames>De Benedetto</KeyNames>
         <Website>
@@ -951,7 +977,7 @@
       <Subject>
         <MainSubject />
         <SubjectSchemeIdentifier>10</SubjectSchemeIdentifier>
-        <SubjectCode>PHO023000</SubjectCode>
+        <SubjectCode>PHO011030</SubjectCode>
       </Subject>
       <Subject>
         <SubjectSchemeIdentifier>10</SubjectSchemeIdentifier>
@@ -960,11 +986,11 @@
       <Subject>
         <MainSubject />
         <SubjectSchemeIdentifier>93</SubjectSchemeIdentifier>
-        <SubjectCode>AJ</SubjectCode>
+        <SubjectCode>AJCD</SubjectCode>
       </Subject>
       <Subject>
         <SubjectSchemeIdentifier>93</SubjectSchemeIdentifier>
-        <SubjectCode>AJG</SubjectCode>
+        <SubjectCode>AFKV</SubjectCode>
       </Subject>
       <Subject>
         <SubjectSchemeIdentifier>20</SubjectSchemeIdentifier>
@@ -1134,6 +1160,8 @@
       <Contributor>
         <SequenceNumber>1</SequenceNumber>
         <ContributorRole>A08</ContributorRole>
+        <PersonName>Ian Willms</PersonName>
+        <PersonNameInverted>Willms, Ian</PersonNameInverted>
         <NamesBeforeKey>Ian</NamesBeforeKey>
         <KeyNames>Willms</KeyNames>
         <Website>
@@ -1159,11 +1187,15 @@
       <Subject>
         <MainSubject />
         <SubjectSchemeIdentifier>10</SubjectSchemeIdentifier>
-        <SubjectCode>PHO016000</SubjectCode>
+        <SubjectCode>PHO014000</SubjectCode>
       </Subject>
       <Subject>
         <SubjectSchemeIdentifier>10</SubjectSchemeIdentifier>
-        <SubjectCode>PHO023000</SubjectCode>
+        <SubjectCode>PHO015000</SubjectCode>
+      </Subject>
+      <Subject>
+        <SubjectSchemeIdentifier>10</SubjectSchemeIdentifier>
+        <SubjectCode>PHO011030</SubjectCode>
       </Subject>
       <Subject>
         <MainSubject />
@@ -1171,8 +1203,12 @@
         <SubjectCode>AJF</SubjectCode>
       </Subject>
       <Subject>
+        <SubjectSchemeIdentifier>93</SubjectSchemeIdentifier>
+        <SubjectCode>AJCD</SubjectCode>
+      </Subject>
+      <Subject>
         <SubjectSchemeIdentifier>94</SubjectSchemeIdentifier>
-        <SubjectCode>1K</SubjectCode>
+        <SubjectCode>1KB</SubjectCode>
       </Subject>
       <Subject>
         <SubjectSchemeIdentifier>20</SubjectSchemeIdentifier>
@@ -1341,6 +1377,8 @@
       <Contributor>
         <SequenceNumber>1</SequenceNumber>
         <ContributorRole>A08</ContributorRole>
+        <PersonName>Maria Luna Tucci</PersonName>
+        <PersonNameInverted>Tucci, Maria Luna</PersonNameInverted>
         <NamesBeforeKey>Maria Luna</NamesBeforeKey>
         <KeyNames>Tucci</KeyNames>
         <Website>
@@ -1366,20 +1404,24 @@
       <Subject>
         <MainSubject />
         <SubjectSchemeIdentifier>10</SubjectSchemeIdentifier>
-        <SubjectCode>PHO023000</SubjectCode>
+        <SubjectCode>PHO001000</SubjectCode>
       </Subject>
       <Subject>
         <SubjectSchemeIdentifier>10</SubjectSchemeIdentifier>
-        <SubjectCode>PHO023010</SubjectCode>
+        <SubjectCode>PHO011030</SubjectCode>
       </Subject>
       <Subject>
         <MainSubject />
         <SubjectSchemeIdentifier>93</SubjectSchemeIdentifier>
-        <SubjectCode>AJ</SubjectCode>
+        <SubjectCode>AJCD</SubjectCode>
       </Subject>
       <Subject>
         <SubjectSchemeIdentifier>93</SubjectSchemeIdentifier>
-        <SubjectCode>AJC</SubjectCode>
+        <SubjectCode>AMVD</SubjectCode>
+      </Subject>
+      <Subject>
+        <SubjectSchemeIdentifier>93</SubjectSchemeIdentifier>
+        <SubjectCode>JBFL</SubjectCode>
       </Subject>
       <Subject>
         <SubjectSchemeIdentifier>20</SubjectSchemeIdentifier>
@@ -1549,12 +1591,16 @@
       <Contributor>
         <SequenceNumber>1</SequenceNumber>
         <ContributorRole>B01</ContributorRole>
+        <PersonName>Giuliano Iacobelli</PersonName>
+        <PersonNameInverted>Iacobelli, Giuliano</PersonNameInverted>
         <NamesBeforeKey>Giuliano</NamesBeforeKey>
         <KeyNames>Iacobelli</KeyNames>
       </Contributor>
       <Contributor>
         <SequenceNumber>2</SequenceNumber>
         <ContributorRole>B01</ContributorRole>
+        <PersonName>Ian Willms</PersonName>
+        <PersonNameInverted>Willms, Ian</PersonNameInverted>
         <NamesBeforeKey>Ian</NamesBeforeKey>
         <KeyNames>Willms</KeyNames>
         <ContributorPlace>
@@ -1565,12 +1611,16 @@
       <Contributor>
         <SequenceNumber>3</SequenceNumber>
         <ContributorRole>B01</ContributorRole>
+        <PersonName>Silvia Clo Di Gregorio</PersonName>
+        <PersonNameInverted>Di Gregorio, Silvia Clo</PersonNameInverted>
         <NamesBeforeKey>Silvia Clo</NamesBeforeKey>
         <KeyNames>Di Gregorio</KeyNames>
       </Contributor>
       <Contributor>
         <SequenceNumber>4</SequenceNumber>
         <ContributorRole>B01</ContributorRole>
+        <PersonName>Ilaria De Benedetto</PersonName>
+        <PersonNameInverted>De Benedetto, Ilaria</PersonNameInverted>
         <NamesBeforeKey>Ilaria</NamesBeforeKey>
         <KeyNames>De Benedetto</KeyNames>
       </Contributor>
@@ -1589,20 +1639,12 @@
       <Subject>
         <MainSubject />
         <SubjectSchemeIdentifier>10</SubjectSchemeIdentifier>
-        <SubjectCode>PHO023000</SubjectCode>
-      </Subject>
-      <Subject>
-        <SubjectSchemeIdentifier>10</SubjectSchemeIdentifier>
-        <SubjectCode>PHO000000</SubjectCode>
+        <SubjectCode>PHO004010</SubjectCode>
       </Subject>
       <Subject>
         <MainSubject />
         <SubjectSchemeIdentifier>93</SubjectSchemeIdentifier>
         <SubjectCode>AJC</SubjectCode>
-      </Subject>
-      <Subject>
-        <SubjectSchemeIdentifier>93</SubjectSchemeIdentifier>
-        <SubjectCode>AJ</SubjectCode>
       </Subject>
       <Subject>
         <SubjectSchemeIdentifier>20</SubjectSchemeIdentifier>
