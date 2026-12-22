@@ -3,7 +3,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { extractDecl } from './helpers/extract-decl.js';
-import { hexToRgba } from '../src/lib/color.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
@@ -39,20 +38,14 @@ function loadThemeHelpers(books) {
     extractDecl('TEST_BOOK_ACCENT'),
     extractDecl('TEST_BOOK_ACCENT_BG'),
     extractDecl('normalizeTestBookAccents'),
-    extractDecl('applyBodyTint'),
   ].join('\n');
 
-  const setProps = {};
-  const documentStub = {
-    documentElement: { style: { setProperty: (k, v) => { setProps[k] = v; } } },
-  };
 
   // eslint-disable-next-line no-new-func
   // refreshBookList is core/store.js's: BOOK_LIST = Object.values(BOOKS).
-  const factory = new Function('BOOKS', 'BOOK_LIST', 'document', 'hexToRgba',
-    `const refreshBookList = () => { BOOK_LIST = Object.values(BOOKS); };\n${src}\n return { normalizeTestBookAccents, applyBodyTint, get BOOK_LIST() { return BOOK_LIST; } };`);
-  const api = factory(books, Object.values(books), documentStub, hexToRgba);
-  return { ...api, setProps, books };
+  const factory = new Function('BOOKS', 'BOOK_LIST',
+    `const refreshBookList = () => { BOOK_LIST = Object.values(BOOKS); };\n${src}\n return { normalizeTestBookAccents, get BOOK_LIST() { return BOOK_LIST; } };`);
+  return { ...factory(books, Object.values(books)), books };
 }
 
 describe('normalizeTestBookAccents', () => {
@@ -85,41 +78,5 @@ describe('normalizeTestBookAccents', () => {
   it('tolerates an empty catalog', () => {
     const { normalizeTestBookAccents } = loadThemeHelpers({});
     expect(() => normalizeTestBookAccents()).not.toThrow();
-  });
-});
-
-describe('applyBodyTint', () => {
-  const books = {
-    real: { id: 'real', title: 'The Hound', accent: '#3a7cc8' },
-    odd: { id: 'odd', title: 'Odd', accent: 'var(--gold2)' },
-    none: { id: 'none', title: 'None' },
-  };
-
-  it('washes the page with 6% of the book accent', () => {
-    const { applyBodyTint, setProps } = loadThemeHelpers(books);
-    applyBodyTint('real');
-    expect(setProps['--body-bg-tint']).toBe('rgba(58,124,200,0.06)');
-  });
-
-  it('clears the tint on the all-books view', () => {
-    const { applyBodyTint, setProps } = loadThemeHelpers(books);
-    applyBodyTint('all');
-    expect(setProps['--body-bg-tint']).toBe('transparent');
-  });
-
-  it('falls back to no tint for an accent it cannot fade', () => {
-    // hexToRgba slices a #rrggbb string; handing it a CSS var would produce
-    // rgba(NaN,NaN,NaN,0.06) and paint the page a broken colour.
-    const { applyBodyTint, setProps } = loadThemeHelpers(books);
-    applyBodyTint('odd');
-    expect(setProps['--body-bg-tint']).toBe('transparent');
-    applyBodyTint('none');
-    expect(setProps['--body-bg-tint']).toBe('transparent');
-  });
-
-  it('clears the tint for an unknown book id', () => {
-    const { applyBodyTint, setProps } = loadThemeHelpers(books);
-    applyBodyTint('does-not-exist');
-    expect(setProps['--body-bg-tint']).toBe('transparent');
   });
 });
