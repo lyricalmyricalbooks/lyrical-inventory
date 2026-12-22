@@ -544,17 +544,30 @@ export async function vertexGenerateRead({
   if (!attempt.res.ok) {
     const errMsg = extractErrorMessage(attempt.data, attempt.rawText, attempt.res.status);
     if (hasPdf && pdfFallback !== false && isPdfUnsupportedError(attempt.res.status, errMsg)) {
-      const helperOut = await runGeminiVertexRead({
-        projectId,
-        model: normalizeVertexModel(pdfHelperModel || DEFAULT_VERTEX_PDF_HELPER),
-        location: normLoc,
-        parts,
-        schema,
-        maxOutputTokens,
-        fetchImpl,
-        getToken,
-      });
-      return { ...helperOut, via: 'vertex-gemini-pdf', fallbackFrom: normModel };
+      const helperModel = normalizeVertexModel(pdfHelperModel || DEFAULT_VERTEX_PDF_HELPER);
+      try {
+        const helperOut = await runGeminiVertexRead({
+          projectId,
+          model: helperModel,
+          location: normLoc,
+          parts,
+          schema,
+          maxOutputTokens,
+          fetchImpl,
+          getToken,
+        });
+        return { ...helperOut, via: 'vertex-gemini-pdf', fallbackFrom: normModel };
+      } catch (helperErr) {
+        if (isModelNotEnabledError(helperErr?.status, helperErr?.message)) {
+          throw Object.assign(
+            new Error(
+              `Model "${normModel}" could not read the raw PDF directly, and the fallback PDF helper "${helperModel}" is not enabled in "${normLoc}". Reload the app so PDFs are sent as page images + text to "${normModel}", or enable "${helperModel}" in Vertex AI Model Garden (${helperErr.status}).`,
+            ),
+            { status: helperErr.status },
+          );
+        }
+        throw helperErr;
+      }
     }
     throw Object.assign(new Error(friendlyStatusError(attempt.res.status, errMsg, normModel, normLoc)), { status: attempt.res.status });
   }

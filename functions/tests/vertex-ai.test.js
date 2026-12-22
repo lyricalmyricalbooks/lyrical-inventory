@@ -153,6 +153,27 @@ describe('vertexGenerateRead', () => {
     expect(out.model).toBe('gemini-2.5-flash-lite');
     expect(fetchImpl.mock.calls[1][0]).toContain('/publishers/google/models/gemini-2.5-flash-lite:generateContent');
   });
+
+  it('gives a clearer error when DeepSeek rejects a raw PDF and Gemini PDF helper returns 404', async () => {
+    const fetchImpl = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({ error: { message: 'Unsupported file media type: application/pdf' } }, 400))
+      .mockResolvedValueOnce(jsonResponse({ error: { message: 'Publisher model gemini-2.5-flash-lite not found' } }, 404));
+
+    await expect(vertexGenerateRead({
+      projectId: 'lyricalmyrical-37c46',
+      model: DEFAULT_VERTEX_MODEL,
+      location: 'global',
+      parts: [
+        { text: 'Extract PDF' },
+        { inlineData: { mimeType: 'application/pdf', data: 'JVBERi0x' } },
+      ],
+      pdfFallback: true,
+      fetchImpl,
+      getToken: fakeToken,
+    })).rejects.toThrow(
+      /Model "deepseek-ai\/deepseek-v4\.1-flash-maas" could not read the raw PDF directly, and the fallback PDF helper "gemini-2\.5-flash-lite" is not enabled in "global"/,
+    );
+  });
 });
 
 describe('vertexGenerateChat', () => {
