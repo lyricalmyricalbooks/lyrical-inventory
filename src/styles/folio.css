@@ -1226,3 +1226,297 @@ tr.is-money-spotlit{outline-offset:-2px;}
   .pub-shell #exp-body .money-trail .money-trail-link { border:0; background:none; padding:0; color:var(--gold-text); text-decoration:underline; text-underline-offset:3px; }
 }
 .pub-shell #book-context-con .book-context-title { font:600 13px/1.4 var(--font-ui) !important; letter-spacing:0 !important; color:var(--text2) !important; }
+
+/* ===== Desktop Folio visual polish =====
+   Refines desktop shell chrome, contrast, typography, and lingering pre-Folio
+   surfaces while keeping every screen's layout, order, black sidebar, and
+   phone layout intact. All colours use tokens so light and dark modes match. */
+
+/* 1. Header KPI cluster (On hand / Revenue / Consigned) & divider: light Folio surface */
+.app-header .kpi-cluster {
+  background: var(--surface-card) !important;
+  border: 1px solid var(--border2) !important;
+  border-radius: 10px !important;
+  padding: 2px 4px !important;
+  box-shadow: var(--folio-shadow-card) !important;
+}
+.app-header .header-stat {
+  border-right: 1px solid var(--border2) !important;
+  padding: 5px 11px;
+}
+.app-header .header-stat:last-child { border-right: none !important; }
+.app-header .hs-val {
+  color: var(--text) !important;
+  font-size: var(--text-md) !important;
+  font-weight: 600 !important;
+  font-variant-numeric: tabular-nums;
+}
+.app-header .hs-label {
+  color: var(--text3) !important;
+  font-size: var(--text-xs) !important;
+  font-weight: 500 !important;
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  margin-top: 2px !important;
+}
+.app-header #kpi-hsep { background: var(--border2) !important; }
+
+/* 2. Book switcher dropdown menu: Folio popover card (matches white trigger) */
+.book-dropdown-menu {
+  background: var(--surface-card) !important;
+  border: 1px solid var(--border2) !important;
+  border-radius: 12px !important;
+  box-shadow: var(--elev-4) !important;
+  padding: 4px !important;
+  min-width: 220px !important;
+}
+.book-dd-item {
+  color: var(--text2) !important;
+  border-bottom: 0 !important;
+  border-radius: 8px !important;
+  padding: 9px 12px !important;
+  font-size: var(--text-base) !important;
+  font-weight: 500 !important;
+}
+.book-dd-item:first-child { border-bottom: 0 !important; }
+.book-dd-item:hover {
+  background: var(--cream2) !important;
+  color: var(--text) !important;
+}
+.book-dd-item.active {
+  background: var(--gold-bg) !important;
+  color: var(--gold-text) !important;
+  font-weight: 600 !important;
+}
+
+/* 3. Desktop shell: sticky translucent top bar, aligned controls, refined black sidebar */
+@media (min-width: 769px) {
+  .app-header {
+    min-height: 58px;
+    padding: 10px 24px !important;
+    gap: 12px !important;
+    background: color-mix(in srgb, var(--cream) 88%, transparent) !important;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+  .app-header #shell-page-title {
+    font-size: var(--text-lg) !important;
+    font-weight: 650 !important;
+    letter-spacing: -.02em !important;
+  }
+  .app-header #book-dropdown-btn { min-height: 36px; }
+  .app-header .profile-toggle-group { min-height: 36px; display: inline-flex; align-items: center; }
+  .app-header #role-toggle-btn { min-height: 36px; padding: 6px 12px; font-size: var(--text-sm) !important; }
+  .app-header .theme-toggle-btn {
+    width: 36px !important;
+    height: 36px !important;
+    border-radius: 10px !important;
+    transition: background var(--dur-fast) var(--ease-standard),
+                border-color var(--dur-fast) var(--ease-standard),
+                color var(--dur-fast) var(--ease-standard),
+                transform var(--dur-fast) var(--ease-standard);
+  }
+  .app-header .theme-toggle-btn:hover {
+    background: var(--folio-subtle) !important;
+    border-color: var(--folio-accent) !important;
+    color: var(--text) !important;
+  }
+  .app-header .theme-toggle-btn:active { transform: scale(.96); }
+  .app-header .theme-toggle-btn:focus-visible {
+    box-shadow: var(--folio-halo) !important;
+    outline: none !important;
+  }
+
+  /* Black desktop sidebar (kept black): roomier width above 1100px, refined type */
+  .pub-shell #pub-sidebar {
+    width: 224px;
+    padding: 16px 12px 12px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, .14) transparent;
+  }
+  .pub-shell { padding-left: 224px; }
+  .pub-shell #pub-sidebar .header-mark {
+    background: var(--folio-accent) !important;
+    color: var(--on-accent) !important;
+    border-radius: 8px !important;
+    box-shadow: none !important;
+  }
+  .pub-shell #pub-sidebar .pub-brand {
+    padding: 4px 8px 14px;
+    gap: 10px;
+  }
+  .pub-shell #pub-sidebar .pub-wordmark {
+    font-size: var(--text-md);
+    font-weight: 650;
+    letter-spacing: -.015em;
+    line-height: 1.15;
+  }
+  .pub-shell #pub-sidebar .pub-tag {
+    font-size: var(--text-xs);
+    font-weight: 500;
+    text-transform: none;
+    letter-spacing: 0;
+    color: var(--on-inverse-3);
+  }
+  .pub-shell #pub-sidebar .o3-grouplabel {
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: .02em;
+    text-transform: none;
+    color: rgba(250, 246, 236, .46);
+    padding: 14px 10px 5px;
+  }
+  .pub-shell #pub-sidebar .snav {
+    font-size: var(--text-base);
+    font-weight: 500;
+    padding: 8px 10px;
+    gap: 10px;
+  }
+  .pub-shell #pub-sidebar .snav.active {
+    background: rgba(255, 255, 255, .11) !important;
+    color: var(--on-inverse) !important;
+    font-weight: 600;
+  }
+  .pub-shell #pub-sidebar .pub-side-live {
+    font-family: var(--font-ui);
+    font-size: var(--text-xs);
+  }
+  .pub-shell #pub-sidebar .pub-side-updated {
+    border-radius: 10px;
+    padding: 8px 10px;
+  }
+  .pub-shell #pub-sidebar .pub-upd-ic {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--gold3);
+  }
+  .pub-shell #pub-sidebar .pub-upd-ic .ic {
+    width: 16px;
+    height: 16px;
+  }
+
+  /* Keep the 769px–1100px narrow-desktop icon rail at 64px */
+  @media (max-width: 1100px) {
+    .pub-shell #pub-sidebar { width: 64px; padding: 14px 8px; }
+    .pub-shell { padding-left: 64px; }
+  }
+}
+
+/* Narrow desktop (769px–1100px): let table columns breathe without overflowing Approve */
+@media (min-width: 769px) and (max-width: 1100px) {
+  .tbl th,
+  .tbl td { padding-inline: 10px; }
+}
+
+/* 4. Tables, section dividers, and History search panel */
+.tbl-wrap {
+  background: var(--surface-card);
+}
+.pub-shell .tab-panel table thead tr,
+.pub-shell .tab-panel table thead th,
+.pub-shell .tab-panel table tr:first-child th,
+.tbl thead th {
+  background: var(--folio-subtle) !important;
+  padding: 11px 16px;
+}
+.sect {
+  font-size: var(--text-sm) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+  color: var(--text3) !important;
+}
+.sect::after { background: var(--border2) !important; }
+
+/* 5. All books progress-bar headers: prevent label clipping and use sentence case */
+.book-progress-header {
+  font-size: var(--text-xs) !important;
+  font-weight: 500 !important;
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  line-height: 1.35;
+}
+.book-progress-header > span:first-child {
+  font-weight: 600;
+}
+.book-progress-header span.progress-pct {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 6. History Approve button: calmer sentence case (matching Folio buttons) */
+.appr-btn {
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  font-weight: 600 !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+}
+.appr-btn.approve { border-color: transparent !important; }
+.appr-btn.reject { border-color: var(--folio-danger-line) !important; }
+
+/* 7. Shipping stepper & Event POS active subtab: crisp Folio look */
+.ship-step-label {
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  font-size: var(--text-sm) !important;
+  font-weight: 600 !important;
+}
+.ship-step-sub { font-size: var(--text-xs) !important; }
+.ship-step-num { border-radius: 999px !important; }
+.ship-step.is-active::after { height: 2px; background: var(--folio-accent); }
+.pos-subtab-btn.active {
+  border-color: var(--border2) !important;
+  box-shadow: var(--elev-1), 0 0 0 1px var(--border2) !important;
+}
+.pos-subtab-btn:hover { transform: none; }
+
+/* 8. Modals: crisp card surface in light and dark mode with matching scroll fades */
+.modal,
+.modal-title,
+.modal-footer {
+  background: var(--surface-card) !important;
+}
+.modal-title::after {
+  background: linear-gradient(to bottom, var(--surface-card), transparent) !important;
+}
+.modal-footer::before {
+  background: linear-gradient(to top, var(--surface-card), transparent) !important;
+}
+
+/* 9. Command search (Ctrl+K) & Review inbox filters */
+.as-results {
+  border-radius: 12px !important;
+  overflow: hidden;
+  border-color: var(--border2) !important;
+}
+.as-group-label {
+  font-size: var(--text-xs) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+.ri-filter {
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  font-weight: 600 !important;
+  border-radius: 10px !important;
+  border-color: var(--border2) !important;
+  box-shadow: none !important;
+}
+
+/* 10. All books & Website small-text floor (11px minimum on visible UI captions) */
+.book-strip-meta,
+.con-row-meta { font-size: var(--text-sm); }
+.web-stat-label { font-size: var(--text-xs) !important; }
+
+/* 11. Subtle hairline borders inside Website orders status tiles, History/Expenses
+   subtle refinements, and dark-mode consistency */
+#tab-website .web-stat,
+#tab-website #web-orders-status .web-stat {
+  border-color: var(--border2) !important;
+}
+#tab-website #web-orders-status .wl-stat-label,
+#tab-website .wl-item-sub {
+  font-size: var(--text-xs);
+}
