@@ -7,8 +7,10 @@ import { expect, test } from 'vitest';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const styles = readFileSync(path.join(__dirname, '../src/style.css'), 'utf8');
 
-test('book overview cards use each book accent as a subtle surface tint', () => {
-  expect(styles).toMatch(
-    /\.book-strip\s*\{[^}]*background:\s*color-mix\(in srgb, var\(--accent-color\) 7%, var\(--surface-raised\)\);/s,
-  );
+// Julian approved white book cards in the 2026-12-22 Folio pass: the book's
+// colour is only the thin edge now, never a wash over the card.
+test('book overview cards are plain cards with the book colour as an edge', () => {
+  expect(styles).toMatch(/\.book-strip\s*\{[^}]*background:\s*var\(--surface-raised\);/s);
+  expect(styles).not.toMatch(/\.book-strip\s*\{[^}]*color-mix\(in srgb, var\(--accent-color\)/s);
+  expect(styles).toMatch(/\.book-strip::before\s*\{[^}]*background:\s*var\(--accent-color/s);
 });

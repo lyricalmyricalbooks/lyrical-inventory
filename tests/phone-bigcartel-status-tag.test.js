@@ -31,11 +31,13 @@ describe('phone cards with a left accent stripe (Big Cartel store card, Settings
 });
 
 describe('phone To-do count tags', () => {
-  it('draws the total and each group count as square inked tags, not soft lozenges', () => {
-    const r = phone.match(/#tab-todo #todo-total-chip,\s*#tab-todo \.todo-group \.sec-head-badges > \.pill\s*\{([^}]*)\}/)?.[1] ?? '';
+  it('draws each group count as a square inked tag, and the total as a small pill', () => {
+    const r = phone.match(/#tab-todo \.todo-group \.sec-head-badges > \.pill\s*\{([^}]*)\}/)?.[1] ?? '';
     expect(r).toMatch(/border-radius:\s*var\(--r2\)/);
     expect(r).toMatch(/border:\s*var\(--stroke\)\s+solid\s+currentColor/);
     expect(r).toMatch(/font-variant-numeric:\s*tabular-nums/);
+    const total = readFileSync('src/styles/phone-riso.css', 'utf8').match(/#tab-todo #todo-total-chip\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(total).toMatch(/border-radius:\s*var\(--r-pill\)/);
   });
 });
 

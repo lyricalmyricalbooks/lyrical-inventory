@@ -749,10 +749,9 @@ input[type=checkbox], input[type=radio], input[type=range] { accent-color:var(--
 
   /* Headings & eyebrows. */
   .pub-shell .tab-panel :is(h1,.today-title,.phone-sell-head h1),
-  .pub-shell .tab-panel > .book-context:not(#book-context-dash):not(#book-context-con) .book-context-meta,
-  .pub-shell #book-context-con .book-context-title {
+  .pub-shell .tab-panel > .book-context:not(#book-context-dash):not(#book-context-con) .book-context-meta {
     font-family:var(--font-ui) !important; font-weight:650 !important; letter-spacing:-.025em !important;
-    text-transform:none !important; font-size:34px !important; line-height:1.08 !important;
+    text-transform:none !important; font-size:26px !important; line-height:1.15 !important;
   }
   .pub-shell .tab-panel .phone-eyebrow { letter-spacing:0 !important; text-transform:none !important; font-weight:600 !important; }
   .pub-shell .tab-panel .phone-eyebrow::before { border-radius:999px !important; }
@@ -1197,3 +1196,33 @@ tr.is-money-spotlit{outline-offset:-2px;}
   .sheets-details-row .btn,
   .settings-ai-callout .btn { width: 100%; min-height: var(--target-min); }
 }
+
+/* ── Round 5: one page header, red only for actions and problems ────────── */
+.tab-panel .book-context-title, .sec-kicker, .phone-kicker, .phone-eyebrow {
+  color:var(--text2) !important; font:600 13px/1.4 var(--font-ui) !important;
+  letter-spacing:0 !important; text-transform:none !important;
+}
+.section-hed.sec-head-title { font-size:24px !important; line-height:1.15 !important; }
+.sk-v, .bsk-val.warn, .bsk-val.gold { color:var(--text) !important; }
+.sk-v.is-off { color:var(--red) !important; }
+.pub-shell .store-row-tag, .pub-shell .store-row-tag:is(.is-amber,.is-red) { background:var(--cream2) !important; color:var(--text) !important; }
+
+@media (max-width:768px) {
+  .section-hed.sec-head-title,
+  .pub-shell .phone-masthead,
+  .pub-shell #book-context-con .book-context-masthead { font-size:26px !important; line-height:1.15 !important; text-transform:none !important; }
+
+  /* The approval banner is one slim line. */
+  .pub-shell .publisher-action-banner { margin-top:8px !important; padding:4px 6px 4px 12px !important; gap:8px !important; }
+  .pub-shell .publisher-action-banner .pab-short { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  .pub-shell .publisher-action-banner :is(.pab-short br, .pab-where) { display:none !important; }
+  .pub-shell .publisher-action-banner .pab-btn { min-height:40px; border:0 !important; background:none !important; box-shadow:none !important; color:var(--gold-text) !important; }
+
+  /* History: quiet figure tiles, so the orders start sooner. */
+  .pub-shell #tab-history .hist-kpi-card { padding:8px 10px !important; min-height:0 !important; background:var(--surface-card) !important; }
+  .pub-shell #tab-history .hist-kpi-sub { display:none; }
+
+  /* Expenses: the way into the Tax Centre is a quiet link, not a second button. */
+  .pub-shell #exp-body .money-trail .money-trail-link { border:0; background:none; padding:0; color:var(--gold-text); text-decoration:underline; text-underline-offset:3px; }
+}
+.pub-shell #book-context-con .book-context-title { font:600 13px/1.4 var(--font-ui) !important; letter-spacing:0 !important; color:var(--text2) !important; }

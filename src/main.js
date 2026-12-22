@@ -1514,19 +1514,6 @@ function normalizeTestBookAccents() {
   refreshBookList();
 }
 
-// A 6% wash of the active book's accent behind the whole page. Read by
-// `body{background:var(--body-bg-tint)}` in style.css.
-function applyBodyTint(bookId) {
-  const book = (bookId && bookId !== 'all') ? BOOKS[bookId] : null;
-  const accent = book && book.accent;
-  // hexToRgba expects #rrggbb; anything else (a CSS keyword, a var()) can't be
-  // faded, so fall back to no tint rather than emitting a broken colour.
-  const tint = (typeof accent === 'string' && /^#[0-9a-f]{6}$/i.test(accent))
-    ? hexToRgba(accent, 0.06)
-    : 'transparent';
-  document.documentElement.style.setProperty('--body-bg-tint', tint);
-}
-
 function ownersFromBooks() {
   const owners = {};
   Object.keys(BOOKS).forEach(id => {
@@ -5833,7 +5820,6 @@ export function switchBook(bookId) {
     const shellTitle = $('shell-page-title');
     if (shellTitle) shellTitle.textContent = 'All books';
     applyBookAccentTokens('all');
-    applyBodyTint('all');
     guardScreen('all-overview', updateAllOverview);
     guardScreen('header', updateHeader);
     syncMoreNavState('all-overview');
@@ -5842,7 +5828,6 @@ export function switchBook(bookId) {
     // Set CSS accent (reads BOOKS[bookId] itself, and re-derives the text
     // colour from the current theme).
     applyBookAccentTokens(bookId);
-    applyBodyTint(bookId);
     switchTab('dashboard');
     guardScreen('header', updateHeader);
   }
@@ -6826,7 +6811,7 @@ function renderAllBooksStrips(allBooksVisible) {
         </div>
       </div>
       <div class="book-strip-actions">
-        <button class="btn sm gold manage-btn" onclick="switchBook(${jsArg(book.id)})">
+        <button class="btn sm manage-btn" onclick="switchBook(${jsArg(book.id)})">
           <span>Manage</span>
           <svg class="manage-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
         </button>

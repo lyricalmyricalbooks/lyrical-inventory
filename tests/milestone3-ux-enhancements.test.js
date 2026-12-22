@@ -80,9 +80,9 @@ describe('Milestone 3 UX Enhancements (Features 18–25)', () => {
   });
 
   describe('Feature 21: Book Catalog Overview Strips Token Hygiene & Monospace Alignment', () => {
-    it('uses canonical semantic tokens var(--surface-raised) and var(--surface-sunken) on book strips', () => {
+    it('uses the canonical surface token on book strips', () => {
       expect(css).toMatch(/\.book-strip\s*\{[^}]*background:\s*var\(--surface-raised\)/);
-      expect(css).toMatch(/\.book-strip-kpis\s*\{[^}]*background:\s*var\(--surface-sunken\)/);
+      expect(css).toMatch(/\.book-strip-kpis\s*\{[^}]*background:\s*var\(--surface-raised\)/);
       expect(css).toMatch(/\.bsk\s*\{[^}]*background:\s*var\(--surface-raised\)/);
     });
 
