@@ -2,7 +2,8 @@
    Settings, receipts, Stripe, cloud services, web analytics, backups and expenses, laid out again: white tiles on the
    page, one grey at most inside a tile, text that fills its tile, and one black button. Same strength as
    colophon-craft.css, imported after it. */
-html:root:not(#_):not(#__):not(#___):not(#____) {
+@scope (html) to (:is(#tab-opencall, #oc-bulk-modal, #oc-bulk-remove-modal, #oc-email-preview-modal, #oc-import-gmail-modal, #oc-edit-modal)) { /* the open call page and its pop-ups keep the owner's earlier look */
+html:scope:not(#_):not(#__):not(#___):not(#____) {
   /* ── Parts ── */
   .empty-state:not(:where(#tab-shipping, #tab-taxcenter) *) { display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 36px 24px !important; border: 0 !important; background: none !important; text-align: center; }
   .empty-state:not(:where(#tab-shipping, #tab-taxcenter) *) :is(h4, strong) { margin: 0 !important; font: 600 16px/1.35 var(--font-ui) !important; color: var(--text) !important; } .empty-state:not(:where(#tab-shipping, #tab-taxcenter) *) p { margin: 0 !important; max-width: 46ch !important; font: 400 14px/1.5 var(--font-ui) !important; color: var(--text2) !important; } #tab-customers .empty-state .btn { background: var(--cl-panel) !important; color: var(--text) !important; } .empty-state:not(:where(#tab-shipping, #tab-taxcenter) *) .btn { width: auto !important; margin-top: 10px !important; }
@@ -133,7 +134,7 @@ html:root:not(#_):not(#__):not(#___):not(#____) {
     .cs-tiles { grid-template-columns: 1fr 1fr !important; gap: 10px !important; } .cs-tile { padding: 16px !important; } .cs-tile-value { font-size: 18px !important; } .catalog-card { flex-wrap: wrap; } .catalog-actions { width: 100%; padding-left: 66px; } .ps-sim-field { width: 100%; justify-content: space-between; } /* token-ok: Colophon type size */
     #tab-receipts .email-import-tabs button.modal-tab-btn { border-radius: 18px !important; overflow: hidden; } #tab-receipts .tc-receipt-stat-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; } .email-import-tabs { grid-template-columns: 1fr 1fr; gap: 10px !important; } .email-import-tabs .modal-tab-btn { padding: 14px !important; border-radius: 18px !important; justify-items: center !important; } #cust-sec-mailing > .card > .row-between { display: grid !important; grid-template-columns: minmax(0, 1fr) !important; } #cust-sec-mailing > .card > .row-between > :last-child { display: grid !important; grid-template-columns: 1fr 1fr; } #cust-sec-mailing > .card > .row-between > :last-child > :last-child { grid-column: 1 / -1; } #cust-sec-mailing > .card { padding: 18px !important; background: var(--cl-card) !important; } .email-import-tabs .email-tab-sub { display: none; } .finder-gate { padding: 20px !important; } .finder-gate .finder-gate-hed { font-size: 21px !important; } .wa-setup-card { grid-template-columns: minmax(0, 1fr); padding: 12px !important; } .wa-setup-hero { grid-row: auto; min-height: 220px; padding: 22px !important; } .wa-setup-panel, .wa-setup-card > div:last-child { padding: 20px 10px 10px !important; } .payment-methods-grid { grid-template-columns: minmax(0, 1fr) !important; } .tc-receipt-tile { flex-direction: column; gap: 12px !important; } .tc-receipt-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px !important; } .tc-receipt-tile { min-height: 124px !important; padding: 16px !important; } /* token-ok: Colophon type size */
   }
-}
+}}
 
 /* Cards rise into place without fading, so nothing is ever left half-visible. */
 @keyframes cardEntrance { from { transform: translateY(6px); } to { transform: none; } }

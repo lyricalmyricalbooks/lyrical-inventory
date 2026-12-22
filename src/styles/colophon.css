@@ -40,7 +40,8 @@ html:root.theme-dark:not(#_):not(#__), html:root:not(#_):not(#__) body.theme-dar
   --border: rgba(239, 237, 232, .14); --border2: #2f2d29; /* token-ok */
 }
 
-html:root:not(#_):not(#__) {
+@scope (html) to (:is(#tab-opencall, #oc-bulk-modal, #oc-bulk-remove-modal, #oc-email-preview-modal, #oc-import-gmail-modal, #oc-edit-modal)) { /* the open call page and its pop-ups keep the owner's earlier look */
+html:scope:not(#_):not(#__) {
   body, .app { background: var(--cl-ground) !important; color: var(--text) !important; font-family: var(--font-ui) !important; }
 
   /* ── Rail ── */
@@ -356,4 +357,4 @@ html:root:not(#_):not(#__) {
     .pos-card { border-radius: 18px !important; } .fm-tile { border: 0 !important; border-radius: 18px !important; background: var(--cl-card) !important; box-shadow: none !important; } .fm-tile * { font-family: var(--font-ui) !important; font-variant-numeric: tabular-nums !important; }
     .more-sheet, #more-sheet .modal { border-radius: 26px 26px 0 0 !important; }
   }
-}
+}}

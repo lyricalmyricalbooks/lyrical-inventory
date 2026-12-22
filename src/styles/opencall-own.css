@@ -1,0 +1,55 @@
+/* The Open Call page keeps the look it had before Colophon (owner, 22 December 2026: "put the open call design back").
+ * The four colophon sheets skip this page and its pop-ups through `@scope … to (…)`, so the older sheets style them. The
+ * page needs its older colours, sizes and fonts back too, which are pinned here. Never restyle it. */
+html:root :is(#tab-opencall, #oc-bulk-modal, #oc-bulk-remove-modal, #oc-email-preview-modal, #oc-import-gmail-modal, #oc-edit-modal) {
+  --text-3xs: 9px; --text-2xs: 10px; --text-xs: 11px; --text-sm: 12px; --text-base: 13px; --elev-1: 0 1px 2px rgba(23, 20, 15, .04); /* token-ok */
+  --elev-2: 0 1px 2px rgba(23, 20, 15, .05); --focus-ring-color: #E8402A; --surface-page: #F5F1E8; --surface-sunken: #EFEADD; /* token-ok */
+  --surface-raised: #FFFFFF; --surface-inset: #E7E1D3; --content-primary: #17140F; --content-secondary: #55504A; --content-muted: #625D56; /* token-ok */
+  --content-faint: #8F887C; --border-subtle: rgba(23,20,15,.09); --border-default: rgba(23,20,15,.2); --border-strong: rgba(23,20,15,.12); /* token-ok */
+  --status-active: #8A5A00; --status-active-bg: #FBF0D4; --status-positive: #1B6F4B; --status-positive-bg: #E4F2EA; --status-critical: #A52B17; /* token-ok */
+  --status-critical-bg: #FCEBE7; --status-info: #2F4FD0; --status-info-bg: #E6EAFB; --status-neutral: #625D56; --status-neutral-bg: #E7E1D3; /* token-ok */
+  --cream: #F5F1E8; --cream2: #EFEADD; --cream3: #E7E1D3; --cream4: #D8D0BF; --surface-card: #FFFFFF; --gold: #E8402A; --gold2: #FF6B55; /* token-ok */
+  --gold3: #FFB3A6; --gold-text: #A52B17; --gold-bg: rgba(232,64,42,.1); --gold-line: rgba(217,58,34,.35); --track-bg: #EFEADD; --text: #17140F; /* token-ok */
+  --text2: #55504A; --text3: #625D56; --text4: #8F887C; --green: #1B6F4B; --green-light: #12A06A; --green-bg: #E4F2EA; --red: #A52B17; /* token-ok */
+  --red-light: #D93A22; --red-bg: #FCEBE7; --amber: #8A5A00; --amber-bg: #FBF0D4; --blue: #2F4FD0; --blue-bg: #E6EAFB; --border: rgba(23,20,15,.2); /* token-ok */
+  --border2: rgba(23,20,15,.09); --rule-ink: rgba(23,20,15,.12); --emerald: #12A06A; --emerald-deep: #0A6B47; --rose: #E8402A; --rose-deep: #B4271A; /* token-ok */
+  --orange: #FF8A3C; --orange-deep: #B4521A; --orange-ink: #8A3D12; --violet: #6B4FE8; --violet-deep: #4A2FC4; --r: 8px; --r2: 8px; --r3: 12px; /* token-ok */
+  --font-display: 'Geist',system-ui,sans-serif; --font-ui: 'Geist',system-ui,-apple-system,'Helvetica Neue',sans-serif; /* token-ok */
+  --font-mono: 'Geist Mono',ui-monospace,monospace; --shadow: 0 1px 2px rgba(23, 20, 15, .05); --book-accent: #E8402A; --book-accent-bg: #EFEADD; /* token-ok */
+  --book-accent-light: #FFB3A6; --book-accent-text: #A52B17; --book-accent-contrast: #fff; --book-accent-fill: #E8402A; --folio-accent: #D93A22; /* token-ok */
+  --folio-accent-hover: #C23019; --on-folio-accent: #fff; --folio-field-bg: #FFFFFF; --folio-danger-line: #F0C9C2; --folio-subtle: #FBF9F3; /* token-ok */
+  --folio-line-btn: rgba(23,20,15,.18); --folio-shadow-card: 0 1px 2px rgba(23,20,15,.04); --folio-shadow-btn: 0 1px 0 rgba(23,20,15,.05); /* token-ok */
+  --folio-shadow-primary: 0 1px 0 rgba(0,0,0,.15),inset 0 1px 0 rgba(255,255,255,.18); /* token-ok */
+  --folio-shadow-modal: 0 24px 60px -12px rgba(23,20,15,.4),0 0 0 1px rgba(23,20,15,.06); /* token-ok */
+  --folio-seg-shadow: 0 1px 2px rgba(23,20,15,.10),0 0 0 1px rgba(23,20,15,.09); --folio-toast-shadow: 0 8px 24px rgba(23,20,15,.18); /* token-ok */
+  --folio-halo: 0 0 0 3px rgba(217,58,34,.18); /* token-ok */
+  --input-bg: initial;
+  font-family: var(--font-ui); font-variant-emoji: normal; color: var(--text);
+}
+html:is(.theme-dark, :has(> body.theme-dark)) :is(#tab-opencall, #oc-bulk-modal, #oc-bulk-remove-modal, #oc-email-preview-modal, #oc-import-gmail-modal, #oc-edit-modal) {
+  --ink: #141413; --folio-shadow-btn: none; --folio-shadow-primary: none; /* token-ok */
+  --text-3xs: 9px; --text-2xs: 10px; --text-xs: 11px; --text-sm: 12px; --text-base: 13px; --elev-1: 0 1px 2px rgba(0, 0, 0, .25); /* token-ok */
+  --elev-2: 0 1px 3px rgba(0, 0, 0, .30), 0 1px 2px rgba(0, 0, 0, .20); --focus-ring-color: #D97757; --surface-page: #262624; /* token-ok */
+  --surface-sunken: #2C2C29; --surface-raised: #30302E; --surface-inset: #3A3935; --content-primary: #F5F4EE; --content-secondary: #C9C7BE; /* token-ok */
+  --content-muted: #A8A59C; --content-faint: #85827A; --border-subtle: rgba(245, 244, 238, .07); --border-default: rgba(245, 244, 238, .13); /* token-ok */
+  --border-strong: #4A4843; --status-active: #E9BC5E; --status-active-bg: rgba(233, 188, 94, .15); --status-positive: #6CCB98; /* token-ok */
+  --status-positive-bg: rgba(108, 203, 152, .15); --status-critical: #F59C8B; --status-critical-bg: rgba(240, 140, 122, .15); --status-info: #93AEF2; /* token-ok */
+  --status-info-bg: rgba(147, 174, 242, .15); --status-neutral: #A8A59C; --status-neutral-bg: #3A3935; --cream: #262624; --cream2: #2C2C29; /* token-ok */
+  --cream3: #3A3935; --cream4: #4A4843; --surface-card: #30302E; --gold: #D97757; --gold2: #E08A6D; --gold3: #EBB09B; --gold-text: #EB9A7F; /* token-ok */
+  --gold-bg: rgba(217, 119, 87, .16); --gold-line: rgba(217, 119, 87, .45); --track-bg: rgba(245, 244, 238, .12); --text: #F5F4EE; --text2: #C9C7BE; /* token-ok */
+  --text3: #A8A59C; --text4: #85827A; --green: #6CCB98; --green-light: #8ED8B0; --green-bg: rgba(108, 203, 152, .15); --red: #F59C8B; /* token-ok */
+  --red-light: #F5AE9F; --red-bg: rgba(240, 140, 122, .15); --amber: #E9BC5E; --amber-bg: rgba(233, 188, 94, .15); --blue: #93AEF2; /* token-ok */
+  --blue-bg: rgba(147, 174, 242, .15); --border: rgba(245, 244, 238, .13); --border2: rgba(245, 244, 238, .07); --rule-ink: #4A4843; /* token-ok */
+  --emerald: #6CCB98; --emerald-deep: #8ED8B0; --rose: #F08C7A; --rose-deep: #F5AE9F; --orange: #EDA070; --orange-deep: #EDA070; /* token-ok */
+  --orange-ink: #F2BC98; --violet: #AD9BF5; --violet-deep: #BDAFF7; --r: 8px; --r2: 8px; --r3: 12px; --font-display: 'Geist',system-ui,sans-serif; /* token-ok */
+  --font-ui: 'Geist',system-ui,-apple-system,'Helvetica Neue',sans-serif; --font-mono: 'Geist Mono',ui-monospace,monospace; /* token-ok */
+  --shadow: 0 1px 3px rgba(0, 0, 0, .30), 0 1px 2px rgba(0, 0, 0, .20); --book-accent: #D97757; --book-accent-bg: #2C2C29; /* token-ok */
+  --book-accent-light: #EBB09B; --book-accent-text: #EB9A7F; --book-accent-contrast: #141413; --book-accent-fill: #D97757; --paper: #30302E; /* token-ok */
+  --paper2: #3A3935; --paper3: #4A4843; --on-paper: #F5F4EE; --on-paper2: #C9C7BE; --on-paper3: #A8A59C; --input-bg: #1F1E1D; /* token-ok */
+  --sticker-green: #6CCB98; --sticker-amber: #E9BC5E; --sticker-red: #F59C8B; --sticker-red-hover: #F5AE9F; --sticker-blue: #93AEF2; /* token-ok */
+  --folio-accent: #D97757; --folio-accent-hover: #E08A6D; --on-folio-accent: #141413; --folio-field-bg: #1F1E1D; /* token-ok */
+  --folio-danger-line: rgba(245, 244, 238, .13); --folio-subtle: #2B2A27; --folio-line-btn: rgba(245, 244, 238, .13); /* token-ok */
+  --folio-shadow-card: 0 1px 2px rgba(0, 0, 0, .25); --folio-shadow-modal: 0 12px 32px rgba(0, 0, 0, .45); /* token-ok */
+  --folio-seg-shadow: 0 1px 2px rgba(0,0,0,.35),0 0 0 1px rgba(245, 244, 238, .13); --folio-toast-shadow: 0 12px 32px rgba(0, 0, 0, .45); /* token-ok */
+  --folio-halo: 0 0 0 4px rgba(217, 119, 87, .30); /* token-ok */
+}
