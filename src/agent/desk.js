@@ -39,6 +39,14 @@ import { renderStockPlanPanel } from './views/stock-panel.js';
 import { ACTIVITY_FILTERS, renderActivityView } from './views/activity-view.js';
 import { renderSettingsView } from './views/settings-view.js';
 import { stepLedgerHtml } from './ui-primitives.js';
+import {
+  doneRecently,
+  needsYou,
+  renderAskHtml,
+  renderDoneHtml,
+  renderLinksHtml,
+  renderNeedsHtml,
+} from './views/home-view.js';
 import './desk.css';
 
 const el = (id) => document.getElementById(id);
@@ -70,6 +78,9 @@ const routes = {
   receipts: 'Receipts',
   opencall: 'Open Call',
   todo: 'To-do',
+  today: 'Today',
+  'all-overview': 'All books overview',
+  intel: 'Assistant',
   backups: 'Backups',
 };
 const card = (title, content, buttons = '') =>
@@ -93,6 +104,12 @@ export async function mount(app) {
   const root = document.createElement('section');
   root.className = 'ag-root';
   el('intel-bulk').before(root);
+  // What needs you and what changed sit under the conversation, so an answer
+  // appears right below the ask box.
+  const below = document.createElement('section');
+  below.className = 'ag-root ag-below';
+  el('tab-intel').querySelector('.intel-panel')?.after(below);
+  if (!below.isConnected) root.after(below);
   const drawer = document.createElement('dialog');
   drawer.className = 'ag-drawer ag-root';
   drawer.setAttribute('aria-label', 'Shop agent');
@@ -110,7 +127,7 @@ export async function mount(app) {
     else target?.before(b);
     return b;
   });
-  const nodes = [root, drawer, trigger, ...briefs];
+  const nodes = [root, below, drawer, trigger, ...briefs];
   let active = localStorage.getItem('lm-agent-enabled') === '1' && localStorage.getItem('lm-agent-owner') === uid;
   let db,
     intel,
@@ -163,6 +180,9 @@ export async function mount(app) {
       error: '',
     };
   };
+  // The home screen shows the step list only while something runs or if it failed.
+  const homeLedger = () =>
+    liveSteps.some((s) => s.status !== 'done') ? stepLedgerHtml(liveSteps) : '';
   const patchLiveSteps = () => {
     if (!authorized() || !active) return;
     const ledgerHtml = liveSteps.length ? stepLedgerHtml(liveSteps) : '';
@@ -171,11 +191,8 @@ export async function mount(app) {
       if (slot) slot.innerHTML = ledgerHtml;
       return;
     }
-    if (page === 'assistant') {
-      const existing = root.querySelector('.ag-shortcuts + .ag-ledger');
-      if (existing) existing.outerHTML = ledgerHtml;
-      else draw({ preserveDrafts: true });
-    }
+    const slot = below.querySelector('#ag-home-ledger');
+    if (slot) slot.innerHTML = homeLedger();
   };
   const trackStep = async (name, fn) => {
     if (!authorized()) return fn();
@@ -210,7 +227,6 @@ export async function mount(app) {
       ? [...container.querySelectorAll('input, textarea, select')]
           .filter(
             (n) =>
-              n.id !== 'ag-view' &&
               !skipDraftTypes.has((n.type || '').toLowerCase()) &&
               (n.id || n.getAttribute?.('name')),
           )
@@ -376,6 +392,7 @@ export async function mount(app) {
     if (!authorized()) {
       intel?.stopIntelTurn();
       root.replaceChildren();
+      below.replaceChildren();
       for (const block of briefs) block.replaceChildren();
       edit = null;
       expenseDraft = null;
@@ -385,7 +402,7 @@ export async function mount(app) {
       providerOutOfCredits = false;
       page = 'assistant';
     }
-    el('tab-intel').classList.remove('ag-secondary');
+    el('tab-intel').classList.remove('ag-secondary', 'ag-home');
     if (window.shopAgent === api) delete window.shopAgent;
   }
   function show() {
@@ -395,6 +412,8 @@ export async function mount(app) {
     trigger.hidden = !active;
     for (const b of briefs) b.hidden = !active;
     if (!active) {
+      el('tab-intel').classList.remove('ag-secondary', 'ag-home');
+      below.replaceChildren();
       root.innerHTML = card(
         'Shop agent preview',
         '<p>Plan fair stock, follow recurring goals and review proposed changes. You approve every shop edit. Private work syncs with your publisher account.</p>',
@@ -536,34 +555,47 @@ export async function mount(app) {
       card,
     });
   }
+  // The same list on the home screen and in the panel that opens from any page.
+  function needRows() {
+    const signals = ready()
+      ? (app.attention?.() || buildAttentionSignals(app.context().input)).signals
+      : [];
+    return needsYou({ batches: openBatches(), records: records(), signals });
+  }
   function draw({ preserveDrafts = true } = {}) {
     if (!authorized()) return hide();
     if (!active || !intel) return;
-    el('tab-intel').classList.toggle('ag-secondary', page !== 'assistant');
-    const ledgerHtml = liveSteps.length ? stepLedgerHtml(liveSteps) : '';
-    const returnBarHtml =
-      page !== 'assistant'
-        ? `<div class="ag-return-bar"><span>Looking for Intelligence chat or bulk editing?</span>${btn('page', 'Open Assistant', 'assistant')}</div>`
-        : '';
-    const body =
-      page === 'assistant'
-        ? `<div class="ag-line ag-shortcuts">${btn('drawer', 'Open agent')}${btn('all', 'Run shop review')}${btn('new', 'Plan a fair', 'inventory')}</div>${ledgerHtml}`
-        : page === 'goals'
-          ? goalView()
+    const home = page === 'assistant';
+    el('tab-intel').classList.toggle('ag-secondary', !home);
+    el('tab-intel').classList.toggle('ag-home', home);
+    const undo = stepBack && !error;
+    const status = `<div class="ag-line ag-status"><p role="status">${esc(error || (home && undo ? '' : notice))}</p>${undo && !home ? btn('undo-step', 'Undo') : ''}</div>`;
+    let body = '';
+    if (!home) {
+      body =
+        page === 'goals'
+          ? `<div class="ag-line">${btn('all', 'Run shop review')}${btn('new', 'Plan a fair', 'inventory')}</div>${goalView()}`
           : page === 'approvals'
             ? review()
             : page === 'activity'
               ? activity()
               : preferences();
+    }
     patchView(
       root,
-      `<nav aria-label="Agent workspace" class="ag-line">${Object.entries(views)
-        .map(([k, v]) => btn('page', v, k, k === page))
-        .join(
-          '',
-        )}</nav><label class="ag-mobile">Agent workspace<select id="ag-view">${options(views, page)}</select></label>
-      ${returnBarHtml}<div class="ag-line"><p role="status">${esc(error || notice)}</p>${stepBack && !error ? btn('undo-step', 'Undo') : ''}</div>${body}`,
+      home
+        ? status + renderAskHtml({ esc, btn, followUp: !!el('intel-thread')?.querySelector('.intel-msg') })
+        : `<div class="ag-line">${btn('page', '← Back to assistant', 'assistant')}<h2>${esc(views[page])}</h2></div>${status}${body}`,
       { preserveDrafts },
+    );
+    patchView(
+      below,
+      home
+        ? renderNeedsHtml({ rows: needRows(), ready: ready(), esc, btn }) +
+            renderDoneHtml({ rows: doneRecently({ records: records(), step: undo ? notice : '' }), esc, btn }) +
+            renderLinksHtml({ btn }) +
+            `<div id="ag-home-ledger">${homeLedger()}</div>`
+        : '',
     );
     briefing();
   }
@@ -576,6 +608,7 @@ export async function mount(app) {
     drawer.innerHTML = renderDrawerHtml({
       ctx,
       chips,
+      needsHtml: renderNeedsHtml({ rows: needRows(), ready: ready(), esc, btn }),
       recentStepLedgerHtml: liveSteps.length ? stepLedgerHtml(liveSteps) : '',
       areas,
       btn,
@@ -1137,6 +1170,7 @@ export async function mount(app) {
         app.switchTab('dashboard');
         return;
       case 'route':
+        drawer.close();
         app.switchTab(id);
         return;
       case 'bill': {
@@ -1166,6 +1200,7 @@ export async function mount(app) {
         window.openMoneyRecord({ to: 'invoice', id });
         return;
       case 'signal':
+        drawer.close();
         app.openTodoItem(id);
         return;
       case 'receipts':
@@ -1176,10 +1211,13 @@ export async function mount(app) {
         drawer.close();
         window.openBankCheck();
         return;
-      case 'bulk':
+      case 'bulk': {
+        const opening = page !== 'assistant' || !el('intel-bulk').open;
         navigate('assistant');
-        el('intel-bulk').open = true;
+        el('intel-bulk').open = opening;
+        if (opening) el('intel-bulk').scrollIntoView?.({ block: 'nearest' });
         return;
+      }
       case 'pack': {
         const ctx = app.context();
         const book = ctx.books[id];
@@ -1200,7 +1238,21 @@ export async function mount(app) {
         app.openFairKitModal({ packing: { [id]: current.packed } });
         return;
       }
+      case 'ask-question':
+        await ask(id);
+        draw();
+        return;
       case 'ask': {
+        if (id === 'home') {
+          const said = el('ag-ask')?.value || '';
+          const asked = () => el('intel-thread')?.querySelectorAll('.intel-msg').length || 0;
+          const before = asked();
+          await ask(said);
+          draw();
+          // Nothing was sent (offline, no key): keep what was typed.
+          if (asked() === before && el('ag-ask')) el('ag-ask').value = said;
+          return;
+        }
         const ctx = app.context();
         await ask(
           text +
@@ -1217,16 +1269,16 @@ export async function mount(app) {
         if (quick._quickLogState.phase === 'review' && text) throw Error('Finish the open Quick Log first.');
         drawer.close();
         quick.openQuickLog({ listen: false });
-        if (text) await quick.readSentence(text, { localOnly: true });
+        if (id !== 'home' && text) await quick.readSentence(text, { localOnly: true });
         return;
       }
       case 'voice': {
         const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!Speech) throw Error('Voice input is unavailable in this browser.');
         const speech = new Speech();
-        const input = el('ag-request');
+        const input = el(id === 'home' ? 'ag-ask' : 'ag-request');
         speech.onresult = (e) => {
-          if (authorized() && drawer.open) input.value = e.results[0][0].transcript;
+          if (authorized() && (id === 'home' || drawer.open)) input.value = e.results[0][0].transcript;
         };
         drawer.addEventListener('close', () => speech.abort(), { once: true });
         speech.start();
@@ -1473,7 +1525,7 @@ export async function mount(app) {
       if (!authorized() || !active) return;
       approvalMap = map;
       archiveBatches(map).then(() => sync());
-      if (page === 'approvals') draw();
+      if (page === 'approvals' || page === 'assistant') draw();
       else briefing();
     },
     turn(tools, status) {
@@ -1624,7 +1676,6 @@ export async function mount(app) {
     }
   });
   listen(root, 'change', (e) => {
-    if (e.target.id === 'ag-view') action('page', e.target.value).catch(warn);
     if (e.target.id === 'ag-stock-book') {
       edit = { ...(edit || {}), bookId: e.target.value, area: 'inventory' };
       stockCaseNotice = '';
@@ -1653,6 +1704,10 @@ export async function mount(app) {
   listen(root, 'submit', async (e) => {
     e.preventDefault();
     if (!authorized()) return;
+    if (e.target.id === 'ag-ask-form') {
+      action('ask', 'home').catch(warn);
+      return;
+    }
     if (e.target.id === 'ag-inline-edit' && inlineEdit) {
       try {
         const fd = new FormData(e.target);
@@ -1835,6 +1890,10 @@ export async function mount(app) {
     } catch (err) {
       warn(err);
     }
+  });
+  listen(drawer, 'submit', (e) => {
+    e.preventDefault();
+    action('ask', '').catch(warn);
   });
   listen(drawer, 'change', async (e) => {
     if (e.target.id !== 'ag-file' || !authorized()) return;

@@ -1,5 +1,6 @@
 import { escapeHtml } from '../lib/html.js';
 import { sanitizeImportedMessage } from './reconcile.js';
+import { MIC } from './views/home-view.js';
 
 const defaultEsc = (v) => escapeHtml(String(v ?? ''));
 const defaultBtn = (esc) => (action, label, id = '', primary = false) =>
@@ -219,6 +220,7 @@ export function renderDrawerHtml({
   chips = [],
   recentStepLedgerHtml = '',
   areas = {},
+  needsHtml = '',
   btn,
   esc,
 } = {}) {
@@ -229,28 +231,32 @@ export function renderDrawerHtml({
     pillParts.push(ctx.recordLabel);
   }
   const safeChips = (Array.isArray(chips) ? chips : []).slice(0, 4);
-  const chipHtml = safeChips.length
-    ? `<div class="ag-filter-bar" role="group" aria-label="Suggested checks">${safeChips
-        .map(
-          (c) =>
-            `<button type="button" class="ag-chip sys-target" data-agent="chip" data-key="${safeEsc(c.prompt)}">${safeEsc(c.label)}</button>`,
-        )
-        .join('')}</div>`
-    : '';
+  const chipHtml = safeChips
+    .map(
+      (c) =>
+        `<button type="button" class="ag-chip sys-target" data-agent="chip" data-key="${safeEsc(c.prompt)}">${safeEsc(c.label)}</button>`,
+    )
+    .join('');
   const areaButtons = Object.entries(areas || {})
     .map(([k, v]) => safeBtn('inspect', v, k))
     .join('');
 
   return `<div class="ag-grab" aria-hidden="true"></div>
-    <div class="ag-line"><h2>Shop agent</h2>${safeBtn('close', 'Close')}</div>
+    <div class="ag-line"><h2>Assistant</h2>${safeBtn('close', 'Close')}</div>
     <div class="ag-line"><span class="ag-badge ag-badge-muted ag-context-pill">${pillParts.map((p) => safeEsc(p)).join(' · ')}</span></div>
-    ${chipHtml}
-    <label>What would you like checked?<textarea id="ag-request" rows="4" placeholder="Review sales, expenses and outstanding invoices this month"></textarea></label>
-    <div class="ag-line">${safeBtn('ask', 'Ask assistant', '', true)}${safeBtn('voice', 'Speak')}${safeBtn('log', 'Preview Quick Log')}</div>
-    <label>Attach receipt image, PDF, or CSV draft<input id="ag-file" type="file" accept="image/*,application/pdf,.csv,text/csv"></label>
-    <p>Ask uses your configured AI. Files become local review drafts and are never saved automatically.</p>
+    <div class="ag-card ag-ask">
+      <form class="ag-ask-row" id="ag-drawer-ask">
+        <input id="ag-request" type="text" enterkeyhint="send" autocomplete="off" aria-label="Ask, or tell me what happened" placeholder="Ask, or tell me what happened">
+        <button type="button" class="btn ghost sys-target ag-mic" data-agent="voice" data-key="" aria-label="Speak" title="Speak">${MIC}</button>
+        ${safeBtn('ask', 'Ask', '', true)}
+      </form>
+      <div class="ag-filter-bar" role="group" aria-label="Suggested checks">${chipHtml}<button type="button" class="ag-chip sys-target" data-agent="log" data-key="">Log a sale or expense</button></div>
+    </div>
+    ${needsHtml}
     <div id="ag-drawer-ledger">${recentStepLedgerHtml || ''}</div>
     <details data-fold="drawer-more"><summary>More checks &amp; drafts</summary>
+      <label>Attach receipt image, PDF, or CSV draft<input id="ag-file" type="file" accept="image/*,application/pdf,.csv,text/csv"></label>
+      <p>Ask uses your configured AI. Files become local review drafts and are never saved automatically.</p>
       <h3>Local checks</h3><div class="ag-line">${areaButtons}</div>
       <h3>Prepare work</h3><div class="ag-line">${safeBtn('new-expense', 'Log book expense')}${safeBtn('new', 'Plan a fair', 'inventory')}${safeBtn('receipts', 'Receipt photo or PDF')}${safeBtn('bank', 'Bank CSV')}${safeBtn('page', 'Approvals', 'approvals')}${safeBtn('page', 'Goals', 'goals')}</div>
     </details>
