@@ -12677,7 +12677,7 @@ Object.assign(window, {
 function consignNotesCell(e) {
   const fx = consignmentFxSummary(e, bookCurrencyCode(getBook()));
   const notes = escapeHtml(e.notes || '');
-  if (!fx) return notes || '—';
+  if (!fx) return notes || '<span class="con-no-note">—</span>';
   return `${notes ? notes + '<br>' : ''}<span class="mono-num" style="font-size:var(--text-xs);">${escapeHtml(fx)}</span>`;
 }
 export function renderLedger() {
