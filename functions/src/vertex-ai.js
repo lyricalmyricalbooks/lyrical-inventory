@@ -4,7 +4,8 @@ import { checkRateLimit } from './store.js';
 
 export const DEFAULT_VERTEX_MODEL = 'deepseek-ai/deepseek-v4.1-flash-maas';
 export const DEFAULT_VERTEX_LOCATION = 'global';
-export const DEFAULT_VERTEX_PDF_HELPER = 'gemini-2.5-flash-lite';
+// Reads the PDFs DeepSeek refuses. Gemini 2.5 passed Google's retirement date in October 2026.
+export const DEFAULT_VERTEX_PDF_HELPER = 'gemini-3.5-flash-lite';
 
 const LOCATION_RE = /^(?:global|[a-z]+-[a-z]+\d)$/;
 const MODEL_RE = /^[a-zA-Z0-9][a-zA-Z0-9._:/@-]{0,120}$/;
@@ -39,28 +40,20 @@ export const VERTEX_PRESET_MODELS = [
     note: 'Previous V4.1 Flash snapshot · enable once in Model Garden if needed',
   },
   {
-    id: 'gemini-2.5-flash',
-    label: 'Gemini 2.5 Flash',
+    id: 'gemini-3.5-flash-lite',
+    label: 'Gemini 3.5 Flash-Lite',
     kind: 'gemini',
     defaultLocation: 'global',
     needsEnable: false,
-    note: 'Ready immediately · chat, tools, images & PDFs · ~$0.30 in / $2.50 out per 1M tokens',
+    note: 'Chat, tools, images & PDFs · ~$0.30 in / $2.50 out per 1M tokens',
   },
   {
-    id: 'gemini-2.5-flash-lite',
-    label: 'Gemini 2.5 Flash-Lite',
+    id: 'gemini-3.8-flash',
+    label: 'Gemini 3.8 Flash',
     kind: 'gemini',
     defaultLocation: 'global',
     needsEnable: false,
-    note: 'Ready immediately · lowest cost · ~$0.10 in / $0.40 out per 1M tokens',
-  },
-  {
-    id: 'gemini-2.5-pro',
-    label: 'Gemini 2.5 Pro',
-    kind: 'gemini',
-    defaultLocation: 'global',
-    needsEnable: false,
-    note: 'Ready immediately · deeper reasoning · ~$1.25 in / $10.00 out per 1M tokens (≤200K)',
+    note: 'Deeper reasoning · ~$1.50 in / $7.50 out per 1M tokens from January 2027',
   },
 ];
 
@@ -178,6 +171,9 @@ export function toOpenAIMessages(contents, systemInstruction) {
     if (entry?.role === 'model') {
       const msg = { role: 'assistant', content: text || null };
       if (calls.length) {
+        // The model must see its own thinking again beside the look-ups it led to.
+        const thinking = parts.filter((p) => p && p.thought && p.text).map((p) => p.text).join('');
+        if (thinking) msg.reasoning_content = thinking;
         msg.tool_calls = calls.map((p, i) => ({
           id: callId(turn, i, p.functionCall.name),
           type: 'function',
@@ -225,6 +221,12 @@ function toOpenAIContent(parts) {
     }
     return { type: 'image_url', image_url: { url } };
   });
+}
+
+/** A retired Gemini still named in saved settings is asked as its replacement, never as a model that is gone. */
+function currentModel(model) {
+  if (/^(?:google\/)?gemini-(?:1|2)\b/i.test(model)) return /pro/i.test(model) ? 'gemini-3.8-flash' : DEFAULT_VERTEX_PDF_HELPER;
+  return model;
 }
 
 function parseToolArgs(raw) {
@@ -355,7 +357,7 @@ export async function testVertexModel({
   getToken = getVertexAccessToken,
 } = {}) {
   const startedAt = Date.now();
-  const normModel = normalizeVertexModel(model);
+  const normModel = currentModel(normalizeVertexModel(model));
   const normLoc = normalizeVertexLocation(location);
 
   if (isAnthropicVertexModel(normModel)) {
@@ -443,7 +445,7 @@ export async function testVertexModel({
   }
 }
 
-async function runGeminiVertexRead({ projectId, model, location, parts, schema, maxOutputTokens, fetchImpl, getToken }) {
+async function runGeminiVertexRead({ projectId, model, location, parts, schema, maxOutputTokens, fetchImpl, getToken, onUsage }) {
   const wireParts = toGeminiWireParts(parts);
   const generationConfig = {
     responseMimeType: 'application/json',
@@ -467,6 +469,7 @@ async function runGeminiVertexRead({ projectId, model, location, parts, schema, 
     const errMsg = extractErrorMessage(data, rawText, res.status);
     throw Object.assign(new Error(friendlyStatusError(res.status, errMsg, model, location)), { status: res.status });
   }
+  onUsage?.(model, data?.usageMetadata);
   const candidate = data?.candidates?.[0];
   const text = (candidate?.content?.parts || [])
     .filter((p) => !p.thought && p.text)
@@ -494,14 +497,15 @@ export async function vertexGenerateRead({
   pdfHelperModel = DEFAULT_VERTEX_PDF_HELPER,
   enforceRateLimit = false,
   db,
+  onUsage,
   fetchImpl = globalThis.fetch,
   getToken = getVertexAccessToken,
 } = {}) {
   if (enforceRateLimit && db !== null) {
-    const allowed = await checkRateLimit('vertexAi', 60, 60_000, { db });
+    const allowed = await checkRateLimit('vertexAi', 120, 60_000, { db });
     if (!allowed) throw new Error('Model Garden rate limit reached. Wait a minute and retry.');
   }
-  const normModel = normalizeVertexModel(model);
+  const normModel = currentModel(normalizeVertexModel(model));
   const normLoc = normalizeVertexLocation(location);
   if (isAnthropicVertexModel(normModel)) {
     throw new Error('Anthropic Claude on Vertex uses a separate endpoint format not wired yet. Pick DeepSeek V4.1 Flash or a Google Gemini model.');
@@ -512,7 +516,7 @@ export async function vertexGenerateRead({
 
   if (isGoogleGeminiVertexModel(normModel)) {
     return runGeminiVertexRead({
-      projectId, model: normModel, location: normLoc, parts, schema, maxOutputTokens, fetchImpl, getToken,
+      projectId, model: normModel, location: normLoc, parts, schema, maxOutputTokens, fetchImpl, getToken, onUsage,
     });
   }
 
@@ -544,7 +548,7 @@ export async function vertexGenerateRead({
   if (!attempt.res.ok) {
     const errMsg = extractErrorMessage(attempt.data, attempt.rawText, attempt.res.status);
     if (hasPdf && pdfFallback !== false && isPdfUnsupportedError(attempt.res.status, errMsg)) {
-      const helperModel = normalizeVertexModel(pdfHelperModel || DEFAULT_VERTEX_PDF_HELPER);
+      const helperModel = currentModel(normalizeVertexModel(pdfHelperModel || DEFAULT_VERTEX_PDF_HELPER));
       try {
         const helperOut = await runGeminiVertexRead({
           projectId,
@@ -555,6 +559,7 @@ export async function vertexGenerateRead({
           maxOutputTokens,
           fetchImpl,
           getToken,
+          onUsage,
         });
         return { ...helperOut, via: 'vertex-gemini-pdf', fallbackFrom: normModel };
       } catch (helperErr) {
@@ -572,6 +577,7 @@ export async function vertexGenerateRead({
     throw Object.assign(new Error(friendlyStatusError(attempt.res.status, errMsg, normModel, normLoc)), { status: attempt.res.status });
   }
 
+  onUsage?.(normModel, attempt.data?.usage);
   const choice = attempt.data?.choices?.[0];
   const text = stripJsonFence(choice?.message?.content || '');
   if (!text) throw new Error(`Google Cloud Model Garden (${normModel}) returned no text.`);
@@ -590,17 +596,19 @@ export async function vertexGenerateChat({
   contents = [],
   tools = [],
   systemInstruction = '',
-  maxOutputTokens = 2048,
+  maxOutputTokens = 8192,
+  think = true,
   enforceRateLimit = false,
   db,
+  onUsage,
   fetchImpl = globalThis.fetch,
   getToken = getVertexAccessToken,
 } = {}) {
   if (enforceRateLimit && db !== null) {
-    const allowed = await checkRateLimit('vertexAi', 60, 60_000, { db });
+    const allowed = await checkRateLimit('vertexAi', 120, 60_000, { db });
     if (!allowed) throw new Error('Model Garden rate limit reached. Wait a minute and retry.');
   }
-  const normModel = normalizeVertexModel(model);
+  const normModel = currentModel(normalizeVertexModel(model));
   const normLoc = normalizeVertexLocation(location);
   if (isAnthropicVertexModel(normModel)) {
     throw new Error('Anthropic Claude on Vertex uses a separate endpoint format not wired yet. Pick DeepSeek V4.1 Flash or a Google Gemini model.');
@@ -609,13 +617,16 @@ export async function vertexGenerateChat({
     throw new Error('Invalid conversation history.');
   }
 
-  const outTokens = Math.min(Math.max(Number(maxOutputTokens) || 2048, 64), 8192);
+  // Thinking is spent from the same allowance as the answer, so it always gets the whole of it.
+  const outTokens = think ? 8192 : Math.min(Math.max(Number(maxOutputTokens) || 8192, 64), 8192);
 
   if (isGoogleGeminiVertexModel(normModel)) {
     const generationConfig = usesThinkingLevel(normModel)
-      ? { maxOutputTokens: outTokens, thinkingConfig: { thinkingLevel: 'low' } }
+      ? { maxOutputTokens: outTokens, thinkingConfig: { thinkingLevel: think ? 'medium' : 'low' } }
       : { temperature: 0.2, maxOutputTokens: outTokens, thinkingConfig: { thinkingBudget: 512 } };
-    const body = { contents, generationConfig };
+    // Another model's thinking means nothing to Gemini, and it checks its own.
+    const own = contents.map((entry) => ({ ...entry, parts: (entry?.parts || []).filter((p) => !p?.thought || p.thoughtSignature) }));
+    const body = { contents: own, generationConfig };
     if (systemInstruction) body.systemInstruction = { parts: [{ text: String(systemInstruction) }] };
     if (Array.isArray(tools) && tools.length) {
       body.tools = [{ functionDeclarations: tools }];
@@ -630,6 +641,7 @@ export async function vertexGenerateChat({
       const errMsg = extractErrorMessage(data, rawText, res.status);
       throw Object.assign(new Error(friendlyStatusError(res.status, errMsg, normModel, normLoc)), { status: res.status });
     }
+    onUsage?.(normModel, data?.usageMetadata);
     const cand = data?.candidates?.[0];
     const parts = Array.isArray(cand?.content?.parts) ? cand.content.parts : [];
     const text = parts.filter((p) => p && p.text && !p.thought).map((p) => p.text).join('').trim();
@@ -646,8 +658,10 @@ export async function vertexGenerateChat({
   const body = {
     model: normModel,
     messages: toOpenAIMessages(contents, systemInstruction),
-    temperature: 0.2,
+    temperature: think ? 0.6 : 0.2,
     max_tokens: outTokens,
+    // Without this, DeepSeek answers off the top of its head and skips look-ups.
+    ...(think ? { chat_template_kwargs: { thinking: true, enable_thinking: true } } : {}),
   };
   const openAiTools = toOpenAITools(tools);
   if (openAiTools.length) {
@@ -655,18 +669,29 @@ export async function vertexGenerateChat({
     body.tool_choice = 'auto';
   }
 
-  const { res, data, rawText } = await callVertexJson(vertexOpenAiUrl(projectId, normLoc), body, { fetchImpl, getToken });
+  let answer = await callVertexJson(vertexOpenAiUrl(projectId, normLoc), body, { fetchImpl, getToken });
+  // Google doesn't document the thinking switch for this model: if it stops being accepted, still ask.
+  if (answer.res.status === 400 && think) {
+    const { chat_template_kwargs: _off, ...plain } = body;
+    answer = await callVertexJson(vertexOpenAiUrl(projectId, normLoc), { ...plain, temperature: 0.2 }, { fetchImpl, getToken });
+  }
+  const { res, data, rawText } = answer;
   if (!res.ok) {
     const errMsg = extractErrorMessage(data, rawText, res.status);
     throw Object.assign(new Error(friendlyStatusError(res.status, errMsg, normModel, normLoc)), { status: res.status });
   }
+  onUsage?.(normModel, data?.usage);
   const choice = data?.choices?.[0];
   const msg = choice?.message;
   if (!msg) throw new Error(`Google Cloud Model Garden (${normModel}) returned nothing.`);
 
-  const calls = Array.isArray(msg.tool_calls) ? msg.tool_calls : [];
+  // An answer cut short never runs its tools: half a change is worse than none.
+  const cut = choice?.finish_reason === 'length';
+  const calls = !cut && Array.isArray(msg.tool_calls) ? msg.tool_calls : [];
   const text = String(msg.content || '').trim();
   const parts = [];
+  const thinking = String(msg.reasoning_content || msg.reasoning || '');
+  if (thinking && calls.length) parts.push({ text: thinking, thought: true });
   if (text) parts.push({ text });
   for (const c of calls) {
     if (!c?.function?.name) continue;

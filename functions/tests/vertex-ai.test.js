@@ -131,7 +131,7 @@ describe('vertexGenerateRead', () => {
     const fetchImpl = vi.fn()
       .mockResolvedValueOnce(jsonResponse({ error: { message: 'Unsupported file media type: application/pdf' } }, 400))
       .mockResolvedValueOnce(jsonResponse({
-        modelVersion: 'gemini-2.5-flash-lite',
+        modelVersion: 'gemini-3.5-flash-lite',
         candidates: [{ finishReason: 'STOP', content: { parts: [{ text: '{"vendor":"Shippo","amount":9.99}' }] } }],
       }));
 
@@ -150,8 +150,8 @@ describe('vertexGenerateRead', () => {
 
     expect(out.via).toBe('vertex-gemini-pdf');
     expect(out.fallbackFrom).toBe(DEFAULT_VERTEX_MODEL);
-    expect(out.model).toBe('gemini-2.5-flash-lite');
-    expect(fetchImpl.mock.calls[1][0]).toContain('/publishers/google/models/gemini-2.5-flash-lite:generateContent');
+    expect(out.model).toBe('gemini-3.5-flash-lite');
+    expect(fetchImpl.mock.calls[1][0]).toContain('/publishers/google/models/gemini-3.5-flash-lite:generateContent');
   });
 
   it('gives a clearer error when DeepSeek rejects a raw PDF and Gemini PDF helper returns 404', async () => {
@@ -171,7 +171,7 @@ describe('vertexGenerateRead', () => {
       fetchImpl,
       getToken: fakeToken,
     })).rejects.toThrow(
-      /Model "deepseek-ai\/deepseek-v4\.1-flash-maas" could not read the raw PDF directly, and the fallback PDF helper "gemini-2\.5-flash-lite" is not enabled in "global"/,
+      /Model "deepseek-ai\/deepseek-v4\.1-flash-maas" could not read the raw PDF directly, and the fallback PDF helper "gemini-3\.5-flash-lite" is not enabled in "global"/,
     );
   });
 });
@@ -206,6 +206,51 @@ describe('vertexGenerateChat', () => {
     expect(out.ok).toBe(true);
     expect(out.via).toBe('vertex');
     expect(out.parts).toEqual([{ functionCall: { name: 'getSales', args: { book: 'Poems' } } }]);
+  });
+
+  const chat = (over) => vertexGenerateChat({
+    contents: [{ role: 'user', parts: [{ text: 'Sales?' }] }], getToken: fakeToken, ...over,
+  });
+  const bodyOf = (fetchImpl, call = 0) => JSON.parse(fetchImpl.mock.calls[call][1].body);
+
+  it('thinks first, keeps the thinking beside the look-ups it led to, and hands it back next time', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse({
+      choices: [{ message: { reasoning_content: 'Look it up.', tool_calls: [{ function: { name: 'getSales', arguments: '{}' } }] } }],
+      usage: { prompt_tokens: 100, total_tokens: 150 },
+    }));
+    const onUsage = vi.fn();
+    const out = await chat({ fetchImpl, onUsage });
+    expect(bodyOf(fetchImpl).chat_template_kwargs).toEqual({ thinking: true, enable_thinking: true });
+    expect(out.parts[0]).toEqual({ text: 'Look it up.', thought: true });
+    expect(out.text).toBe('');
+    expect(onUsage).toHaveBeenCalledWith(DEFAULT_VERTEX_MODEL, { prompt_tokens: 100, total_tokens: 150 });
+    const back = toOpenAIMessages([{ role: 'model', parts: out.parts }], '');
+    expect(back[0]).toMatchObject({ content: null, reasoning_content: 'Look it up.' });
+  });
+
+  it('still answers when Google stops accepting the thinking switch', async () => {
+    const fetchImpl = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({ error: { message: 'unknown field' } }, 400))
+      .mockResolvedValueOnce(jsonResponse({ choices: [{ message: { content: 'Six.' } }] }));
+    expect((await chat({ fetchImpl })).text).toBe('Six.');
+    expect(bodyOf(fetchImpl, 1).chat_template_kwargs).toBeUndefined();
+  });
+
+  it('never runs the tools of an answer that was cut short', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse({
+      choices: [{ finish_reason: 'length', message: { tool_calls: [{ function: { name: 'proposeEdits', arguments: '{}' } }] } }],
+    }));
+    expect((await chat({ fetchImpl })).parts).toEqual([]);
+  });
+
+  it('asks the replacement when a retired Gemini is still saved, without another model\'s thinking', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse({ candidates: [{ content: { parts: [{ text: 'Six.' }] } }] }));
+    await chat({
+      fetchImpl, model: 'gemini-2.5-flash-lite',
+      contents: [{ role: 'model', parts: [{ text: 'Look it up.', thought: true }, { functionCall: { name: 'getSales', args: {} } }] }],
+    });
+    expect(fetchImpl.mock.calls[0][0]).toContain('/models/gemini-3.5-flash-lite:');
+    expect(bodyOf(fetchImpl).contents[0].parts).toEqual([{ functionCall: { name: 'getSales', args: {} } }]);
   });
 });
 
