@@ -33,7 +33,7 @@ import {
   suggestEmailTypo,
   switchCustomersSubTab,
 } from './customers.js';
-import { confirmDialog } from '../lib/modal.js';
+import { confirmDialog, promptDialog } from '../lib/modal.js';
 import { escapeHtml, hasHtmlTag, jsArg } from '../lib/html.js';
 import { fmtDateTime } from '../lib/dates.js';
 import { parseMarkdownToHtml } from '../lib/markdown.js';
@@ -2767,7 +2767,7 @@ async function migrateLegacyOpenCalls(bookStates = {}, saveBook = async () => {}
 }
 
 async function ocCreateProject() {
-  const title = prompt('Enter a title for the new Open Call project:');
+  const title = await promptDialog('What is this open call called?', '', { title: 'New open call', okLabel: 'Create' });
   if (!title || !title.trim()) return;
   const id = 'oc-proj-' + Date.now().toString(36);
   OPENCALL_DATA.projects[id] = {
@@ -2785,7 +2785,7 @@ async function ocCreateProject() {
 async function ocRenameProject() {
   const current = OPENCALL_DATA.projects[OPENCALL_DATA.activeProjectId];
   if (!current) return;
-  const title = prompt('Enter new project title:', current.title);
+  const title = await promptDialog('What should this open call be called?', current.title, { title: 'Rename open call', okLabel: 'Rename' });
   if (!title || !title.trim() || title.trim() === current.title) return;
   current.title = title.trim();
   await _persistOpenCalls();
@@ -3003,7 +3003,7 @@ function handleOcCsvDrop(e) {
   }
 }
 
-function ocComposeStageEmail(cId, stageKey) {
+async function ocComposeStageEmail(cId, stageKey) {
   const proj = OPENCALL_DATA.projects[OPENCALL_DATA.activeProjectId];
   if (!proj) return;
   const c = proj.contributors.find(x => x.id === cId);
@@ -3016,7 +3016,7 @@ function ocComposeStageEmail(cId, stageKey) {
   if (tmpl) {
     let dl = '';
     if (tmpl.subject.includes('{{date}}') || tmpl.body.includes('{{date}}')) {
-      dl = prompt('Enter a deadline date for this email (e.g. July 15th):', storageRead('lm-oc-last-deadline') || 'July 15th');
+      dl = await promptDialog('Which date should this email ask them to reply by? For example, July 15th.', storageRead('lm-oc-last-deadline') || 'July 15th', { title: 'Reply-by date', okLabel: 'Write the email' });
       if (dl === null) return; // Cancelled
       if (dl) storageSet('lm-oc-last-deadline', dl);
     }
@@ -3866,7 +3866,7 @@ function exportOpenCallCSV() {
 // Project Actions
 
 
-function insertFormattingTag(tag) {
+async function insertFormattingTag(tag) {
   const editor = $('oc-tmpl-body');
   if (!editor) return;
 
@@ -3891,8 +3891,13 @@ function insertFormattingTag(tag) {
   } else if (tag === 'underline') {
     document.execCommand('underline', false, null);
   } else if (tag === 'link') {
-    const url = prompt('Enter URL:', 'https://');
-    if (!url) return;
+    // The dialog takes the focus, so put the selection back before linking it.
+    const saved = range.cloneRange();
+    const url = await promptDialog('Where should this link go?', 'https://', { title: 'Add a link', okLabel: 'Add link', inputType: 'url' });
+    if (!url || url === 'https://') return;
+    editor.focus();
+    selection.removeAllRanges();
+    selection.addRange(saved);
     document.execCommand('createLink', false, url);
   } else if (tag === 'clear') {
     document.execCommand('removeFormat', false, null);
