@@ -17,6 +17,7 @@ import './styles/colophon.css';
 import './styles/colophon-pages.css';
 import './styles/colophon-craft.css';
 import './styles/colophon-craft-pages.css';
+import './styles/colophon-refine.css';
 import './styles/opencall-own.css';
 import { coverHtml, renderTodayBento, showOnlyTodo, storeBarHtml, todoBoardHtml } from './features/bento.js';
 import { plural } from './lib/plural.js';
