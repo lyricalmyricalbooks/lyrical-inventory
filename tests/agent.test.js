@@ -453,6 +453,28 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
     confirms.answer = null;
   });
 
+  it('takes back a paused goal from the notice, unless it changed since', async () => {
+    const goal = { id: 'g1', kind: 'goal', name: 'Watch the fair', area: 'overview', status: 'active', cadence: 'weekly' };
+    await mountDesk({ records: [goal] });
+    const tap = async (name, key = '') => {
+      const b = document.createElement('button');
+      b.dataset.agent = name;
+      b.dataset.key = key;
+      document.getElementById('ag-view').parentElement.parentElement.append(b);
+      b.click();
+      await flush();
+    };
+    await tap('pause', 'g1');
+    expect(mockJournalStore.get('g1').status).toBe('paused');
+    expect(document.querySelector('[data-agent="undo-step"]')).not.toBeNull();
+    await tap('undo-step');
+    expect(mockJournalStore.get('g1').status).toBe('active');
+    await tap('pause', 'g1');
+    mockJournalStore.set('g1', { ...mockJournalStore.get('g1'), name: 'Renamed elsewhere' });
+    await tap('undo-step');
+    expect(mockJournalStore.get('g1').status).toBe('paused');
+  });
+
   it('does not offer a linked-change plan that nothing can apply', async () => {
     await mountDesk();
     document.querySelector('[data-agent="page"][data-key="approvals"]').click();

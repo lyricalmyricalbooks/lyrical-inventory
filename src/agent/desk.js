@@ -16,6 +16,7 @@ import {
   settleQueuedExport,
   verifyBookExpenseOp,
 } from './expense-op.js';
+import { expenseToUndo } from './undo.js';
 import {
   applyFieldCorrection,
   createProposalGraph,
@@ -121,6 +122,7 @@ export async function mount(app) {
     activityFilter = 'all',
     liveSteps = [],
     notice = '',
+    stepBack = null,
     syncing = false,
     running = false,
     lastSuccessAt = null,
@@ -283,6 +285,13 @@ export async function mount(app) {
   const save = async (data) => {
     if (!active || !authorized()) throw Error('Publisher required');
     await db.save(data);
+  };
+  // Changes to the agent's own records (goals, drafts, stock cases) can be taken
+  // back from the notice, as long as nothing has touched the record since.
+  const bare = (r) => ({ ...r, updated: undefined, dirty: undefined, conflict: undefined });
+  const offerUndo = (before, id, said) => {
+    stepBack = { id, before: before && bare(before), after: JSON.stringify(bare(get(id))) };
+    notice = said;
   };
   const settings = () => get('settings') || { id: 'settings', kind: 'settings', limit: 80 };
   const usage = () => Number(localStorage.getItem('lm-agent-count:' + uid + ':' + today()) || 0);
@@ -553,7 +562,7 @@ export async function mount(app) {
         .join(
           '',
         )}</nav><label class="ag-mobile">Agent workspace<select id="ag-view">${options(views, page)}</select></label>
-      ${returnBarHtml}<p role="status">${esc(error || notice)}</p>${body}`,
+      ${returnBarHtml}<div class="ag-line"><p role="status">${esc(error || notice)}</p>${stepBack && !error ? btn('undo-step', 'Undo') : ''}</div>${body}`,
       { preserveDrafts },
     );
     briefing();
@@ -814,6 +823,8 @@ export async function mount(app) {
   }
   async function action(a, id) {
     if (!authorized()) return hide();
+    const last = stepBack;
+    stepBack = null;
     error = '';
     notice = '';
     if (a === 'enable') {
@@ -914,7 +925,9 @@ export async function mount(app) {
           name: `Stock case · ${book.title || bookId}`,
           summary: `Status: ${nextCase.status}`,
         };
+        const earlier = get(stored.id);
         await save(stored);
+        offerUndo(earlier, stored.id, 'Stock case updated.');
         stockCaseMap.set(bookId, stored);
         stockCaseNotice =
           evType === 'close' && nextCase.status !== 'closed'
@@ -1104,6 +1117,7 @@ export async function mount(app) {
           title: 'Cancel “' + (x.name || 'this goal') + '”?', okLabel: 'Cancel goal', cancelLabel: 'Keep goal', danger: true,
         }))) return;
         await save({ ...x, status: a === 'cancel' ? 'cancelled' : x.status === 'active' ? 'paused' : 'active' });
+        offerUndo(x, id, a === 'cancel' ? 'Goal cancelled.' : x.status === 'active' ? 'Goal paused.' : 'Goal resumed.');
         edit = null;
         break;
       case 'check':
@@ -1246,11 +1260,13 @@ export async function mount(app) {
           ...x,
           status: { done: 'reviewed', postpone: 'postponed', reject: 'rejected', reopen: 'open' }[a],
         });
+        offerUndo(x, id, { done: 'Marked done.', postpone: 'Postponed.', reject: 'Rejected.', reopen: 'Back in approvals.' }[a]);
         break;
       case 'cancel-task':
         if (!x) return;
         intel.stopIntelTurn();
         await save({ ...x, status: 'cancelled', summary: 'Stopped by publisher. Remaining steps cancelled.' });
+        offerUndo(x, id, 'Stopped.');
         break;
       case 'resume':
         await ask(
@@ -1271,6 +1287,58 @@ export async function mount(app) {
       case 'undo':
         await restage(x.items, true);
         return;
+      case 'undo-step': {
+        if (!last) return;
+        const now = get(last.id);
+        if (!now || JSON.stringify(bare(now)) !== last.after)
+          throw Error('This has changed since, so nothing was undone.');
+        // A record that did not exist before is retired: nothing lists this kind.
+        await save(last.before || { ...bare(now), kind: 'removed' });
+        hydrateStockCases();
+        edit = null;
+        notice = 'Undone.';
+        break;
+      }
+      case 'undo-edits': {
+        if (!x || x.kind !== 'receipt' || x.undoneAt) return;
+        if (!ready()) throw Error('Waiting for current records.');
+        if (x.conflict) throw Error('Choose which version of this record to keep first.');
+        const back = await intel.undoAppliedEdits(x.items);
+        if (!back) break;
+        if (!back.length) throw Error('Could not save, so nothing was undone.');
+        const left = x.items.filter((i) => !back.some((b) => b.ref === i.ref));
+        await save(left.length ? { ...x, items: left } : { ...x, status: 'Undone', undoneAt: Date.now() });
+        notice = left.length ? 'Some changes could not be saved. Try Undo again.' : 'Undone.';
+        break;
+      }
+      case 'undo-expense': {
+        if (!x || x.opType !== BOOK_EXPENSE_OP_TYPE) return;
+        if (!ready()) throw Error('Waiting for current records.');
+        if (x.conflict) throw Error('Choose which version of this record to keep first.');
+        const env = () => ({ state: app.context().states[x.bookId], bankData: app.bankData?.() });
+        const row = expenseToUndo(x, env());
+        const sent = ['exported', 'queued', 'unknown'].includes(x.sheetExportStatus);
+        if (!(await confirmDialog(
+          `“${row.desc}” comes off ${x.bookTitle}${sent ? ' and its row is removed from your Google Sheet' : ''}. The receipt file is kept.`,
+          { title: 'Undo this expense?', okLabel: 'Undo', cancelLabel: 'Keep', danger: true },
+        ))) return;
+        // Checked again: the books can change while the question is on screen.
+        expenseToUndo(x, env());
+        await app.removeExpense(x.bookId, row.id, { sheetsId: sent ? x.sheetsId : '' });
+        if (env().state.expenses?.some((e) => e?.operationId === x.operationId))
+          throw Error('The expense could not be removed. Check the Expenses tab.');
+        await save({
+          ...x,
+          expenseStatus: 'undone',
+          sheetExportStatus: sent ? 'removed' : 'not sent',
+          sheetExportError: '',
+          status: 'Undone',
+          undoneAt: Date.now(),
+          checkItems: [],
+        });
+        notice = 'Expense removed from your books.';
+        break;
+      }
       case 'revise': {
         const b = approvalMap.get(id);
         const items = (b?.items || []).filter((it) => !b.skipped.includes(it.ref));
@@ -1758,8 +1826,10 @@ export async function mount(app) {
       )
         throw Error('Choose one title for your packing plan.');
       const g = normalizeGoal({ ...data, kind: 'goal', id: edit?.id || crypto.randomUUID(), status: 'active' });
+      const earlier = get(g.id);
       report = await check(g);
       edit = g;
+      if (earlier) offerUndo(earlier, g.id, 'Goal saved.');
       navigate('approvals');
       void sync();
     } catch (err) {

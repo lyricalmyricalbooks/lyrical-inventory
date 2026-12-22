@@ -75,6 +75,7 @@ describe('intelligence panel', () => {
     const doneIdx = apply.indexOf("b.status = 'applied'");
     expect(failIdx).toBeGreaterThan(-1);
     expect(failIdx).toBeLessThan(doneIdx);
-    expect(apply).toMatch(/undo\.get\(g\)/);
+    expect(apply).toMatch(/saveGroups\(groups, undo\)/);
+    expect(intel).toMatch(/restores\.get\(g\)/);
   });
 });

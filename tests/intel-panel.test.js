@@ -218,14 +218,15 @@ describe('approving a batch of changes', () => {
       lockedBankPeriodFor,
       isAuthor: () => author, isPublisherSession: () => !author,
       confirmDialog: vi.fn().mockResolvedValue(confirm),
+      expensesRepaidBySettlement: () => new Set(),
       setIntelStatus: vi.fn(), saveIntelThread: vi.fn(), renderIntel: vi.fn(),
       console: { error: vi.fn() },
       window: {},
     };
     const api = buildHarness({
-      names: ['saveGroupFor', 'liveRecordFor', 'applyIntelProposal', 'toggleIntelEdit'],
+      names: ['saveGroupFor', 'liveRecordFor', 'setKey', 'saveGroups', 'planEditUndo', 'undoAppliedEdits', 'applyIntelProposal', 'toggleIntelEdit'],
       deps,
-      returns: '({ apply: applyIntelProposal, toggle: toggleIntelEdit })',
+      returns: '({ apply: applyIntelProposal, toggle: toggleIntelEdit, undo: undoAppliedEdits })',
     });
     return { ...api, ...deps };
   }
@@ -236,6 +237,43 @@ describe('approving a batch of changes', () => {
     beforeText: '—', afterText: '9780306406157', after: '9780306406157', ...over,
   });
   const batch = (items) => ({ id: 'b1', summary: 's', status: 'open', skipped: [], items, rejected: [], warnings: [] });
+
+  it('undoes only what the batch wrote, including a key that did not exist', async () => {
+    const h = harness();
+    const items = [item(), item({ ref: 'e2', target: 'store', id: 's1', bookId: 'hound', field: 'rate', before: 40, after: 45 }),
+      item({ ref: 'e3', field: 'subtitle', after: 'A case' })];
+    h.INTEL_PROPOSALS.set('b1', batch(items));
+    await h.apply('b1');
+    h.BOOKS.hound.title = 'Renamed since';
+    expect((await h.undo(items)).length).toBe(3);
+    expect(h.BOOKS.hound.isbn).toBe('—');
+    expect('subtitle' in h.BOOKS.hound).toBe(false);
+    expect(h.states.hound.stores[0].rate).toBe(40);
+    expect(h.BOOKS.hound.title).toBe('Renamed since');
+  });
+
+  it('refuses to undo over a later edit, and does nothing if the publisher says no', async () => {
+    const h = harness();
+    const items = [item()];
+    h.INTEL_PROPOSALS.set('b1', batch(items));
+    await h.apply('b1');
+    h.confirmDialog.mockResolvedValueOnce(false);
+    expect(await h.undo(items)).toBeNull();
+    expect(h.BOOKS.hound.isbn).toBe('9780306406157');
+    h.BOOKS.hound.isbn = 'typed by hand';
+    await expect(h.undo(items)).rejects.toThrow('has changed since');
+    expect(h.BOOKS.hound.isbn).toBe('typed by hand');
+  });
+
+  it('keeps the new value when the undo cannot be saved', async () => {
+    const h = harness();
+    const items = [item()];
+    h.INTEL_PROPOSALS.set('b1', batch(items));
+    await h.apply('b1');
+    h.saveCatalogWithDeletions.mockRejectedValueOnce(new Error('offline'));
+    expect(await h.undo(items)).toEqual([]);
+    expect(h.BOOKS.hound.isbn).toBe('9780306406157');
+  });
 
   it('stops a stale bulk edit before writing any selected rows', async () => {
     const h = harness();

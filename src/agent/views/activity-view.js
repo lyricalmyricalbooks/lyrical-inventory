@@ -75,7 +75,7 @@ function isAgentApprovedRecord(x) {
 }
 
 export function filterActivityRecords(items = [], filter = 'all') {
-  const base = (Array.isArray(items) ? items : []).filter((x) => x && x.kind !== 'settings');
+  const base = (Array.isArray(items) ? items : []).filter((x) => x && x.kind !== 'settings' && x.kind !== 'removed');
   const key = ACTIVITY_FILTERS.includes(filter) ? filter : 'all';
   if (key === 'all') return base;
   if (key === 'needs-check') return base.filter(isNeedsCheckRecord);
@@ -89,6 +89,7 @@ function badgeKindForRecord(x) {
   if (x.conflict || x.expenseStatus === 'unknown' || x.sheetExportStatus === 'unknown') return 'unknown';
   if (isFailedRecord(x)) return 'failed';
   const s = String(x.status || '').toLowerCase();
+  if (x.undoneAt) return 'done';
   if (s === 'verified' || x.expenseStatus === 'verified') return 'verified';
   if (s === 'checked' || s === 'done' || s === 'reviewed' || s === 'resolved' || s === 'completed') return 'done';
   if (s === 'postponed') return 'postponed';
@@ -109,12 +110,13 @@ function originLabel(x) {
 
 function reversibilitySummary(x, isExpOp) {
   if (x.conflict) return 'Conflict received — choose which version to keep.';
+  if (x.undoneAt) return 'Undone. Your books are back to how they were.';
   if (isExpOp) {
-    if (x.expenseStatus === 'verified') return 'Saved once — export and edits stay separate.';
+    if (x.expenseStatus === 'verified') return 'Saved once. You can undo this.';
     if (x.expenseStatus === 'unknown') return 'Verify saved records before retrying.';
     if (x.expenseStatus === 'failed') return 'Not saved — safe to review and approve again.';
   }
-  if (x.kind === 'receipt' && x.items?.length) return 'Preview undo available.';
+  if (x.kind === 'receipt' && x.items?.length) return 'You can undo this.';
   if (x.kind === 'proposal' && x.status === 'open') return 'Draft only — not applied.';
   return 'Recorded for review history.';
 }
@@ -144,7 +146,12 @@ function renderEntryCard(x, { btn, esc, line, card, hasExecution }) {
     (x.kind === 'proposal' && x.status === 'open' && x.items?.length && !hasExecution(x.agentId)
       ? btn('restore', 'Review again', x.id)
       : '') +
-    (!isExpOp && x.kind === 'receipt' && x.items?.length ? btn('undo', 'Preview undo', x.id) : '');
+    (isExpOp && x.expenseStatus === 'verified' ? btn('undo-expense', 'Undo', x.id) : '') +
+    (!isExpOp && x.kind === 'receipt' && x.items?.length && !x.undoneAt
+      ? x.items.every((i) => i.restore?.length)
+        ? btn('undo-edits', 'Undo', x.id)
+        : btn('undo', 'Preview undo', x.id)
+      : '');
 
   const parsedDate = x.updated ? new Date(x.updated) : null;
   const timestamp = parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate.toLocaleString() : 'Unknown time';

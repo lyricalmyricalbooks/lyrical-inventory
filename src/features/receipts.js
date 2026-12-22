@@ -44,7 +44,7 @@ import { BOOKS, states, activeBook, getState, getBook } from '../core/store.js';
 import { updateDash } from './dashboard.js';
 import { TAX_CATEGORIES, TC_CATEGORIES, _editingExpense, resetCategoryAutofill, recordBusinessExpense } from './tax-entries.js';
 import { findExpenseRule } from '../lib/expense-rules.js';
-import { fetchSheetsCapabilities, notifyPublisherSubmission } from './sheets-bridge.js';
+import { fetchSheetsCapabilities, notifyPublisherSubmission, syncToSheets } from './sheets-bridge.js';
 import { escapeHtml, jsArg } from '../lib/html.js';
 import { localDay } from '../lib/calendar-day.js';
 import { dropFilesIntoInput, setDropzoneDrag } from '../lib/dropzone.js';
@@ -8876,11 +8876,22 @@ async function voidExpense(id) {
     { title: 'Remove expense', okLabel: 'Remove', cancelLabel: 'Keep it', danger: true },
   );
   if (!ok) return;
-  s.expenses = (s.expenses || []).filter(e => e.id !== id);
-  renderExpenses();
-  updateDash();
-  saveState(activeBook);
+  removeBookExpense(activeBook, id);
   showToast('Expense removed', 'warn');
+}
+
+/**
+ * Take one expense off a book and save. The caller has already asked.
+ * `sheetsId` also removes a Google Sheet row this device has not tracked yet.
+ */
+async function removeBookExpense(bookId, id, { sheetsId } = {}) {
+  const s = states[bookId];
+  if (!s) return;
+  s.expenses = (s.expenses || []).filter(e => e.id !== id);
+  if (bookId === activeBook) renderExpenses();
+  updateDash();
+  await saveState(bookId);
+  if (sheetsId) await syncToSheets({ action: 'delete', type: 'expense', book: BOOKS[bookId]?.title, sheetsId });
 }
 // Rows the author can select for a bulk reimbursement request (unreceived,
 // approved, non-gratuity expenses). Persists selection across re-renders.
@@ -9725,6 +9736,7 @@ export {
   useReceiptPhoto,
   viewLocalReceipt,
   voidExpense,
+  removeBookExpense,
   dismissEmailReceiptDraft,
   openReceiptSweepReviewFromAlert,
   receiptInboxCounts,

@@ -214,6 +214,7 @@ import {
   useReceiptPhoto,
   viewLocalReceipt,
   voidExpense,
+  removeBookExpense,
   dismissEmailReceiptDraft,
   openReceiptSweepReviewFromAlert,
   fileReadyReceiptsFromAlert,
@@ -6336,6 +6337,7 @@ export function switchTab(name) {
             }
           },
           sheetRowState: (id) => window._fbSheetsOutboxState?.(id),
+          removeExpense: removeBookExpense,
           onExpenseSaved: (bookId, expense) => {
             const st = states[bookId];
             if (!st) return;
