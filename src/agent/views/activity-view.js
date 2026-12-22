@@ -89,7 +89,7 @@ function badgeKindForRecord(x) {
   if (x.conflict || x.expenseStatus === 'unknown' || x.sheetExportStatus === 'unknown') return 'unknown';
   if (isFailedRecord(x)) return 'failed';
   const s = String(x.status || '').toLowerCase();
-  if (x.undoneAt) return 'done';
+  if (x.undoneAt || s === 'applied' || s === 'saved locally') return 'done';
   if (s === 'verified' || x.expenseStatus === 'verified') return 'verified';
   if (s === 'checked' || s === 'done' || s === 'reviewed' || s === 'resolved' || s === 'completed') return 'done';
   if (s === 'postponed') return 'postponed';
@@ -110,7 +110,7 @@ function originLabel(x) {
 
 function reversibilitySummary(x, isExpOp) {
   if (x.conflict) return 'Conflict received — choose which version to keep.';
-  if (x.undoneAt) return 'Undone. Your books are back to how they were.';
+  if (x.undoneAt) return 'Your books are back to how they were.';
   if (isExpOp) {
     if (x.expenseStatus === 'verified') return 'Saved once. You can undo this.';
     if (x.expenseStatus === 'unknown') return 'Verify saved records before retrying.';
