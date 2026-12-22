@@ -115,6 +115,8 @@ export default defineConfig({
       // that tab working offline without bloating the initial HTML parse.
       includeAssets: ['favicon.ico', 'apple-touch-icon-180x180.png', 'maskable-icon-512x512.png', 'gas-code.txt', 'sw-notify.js', 'pwa-192x192.png'],
       workbox: {
+        // woff2: the app's own letters (Archivo, DM Mono), so the look holds with no network.
+        globPatterns: ['**/*.{js,css,html,woff2}'],
         // What happens when one of the app's phone/desktop notifications is
         // pressed. Android only shows notifications sent by the service worker,
         // so the press is handled there; see public/sw-notify.js.

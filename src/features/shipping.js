@@ -9726,7 +9726,7 @@ async function editPostageCost(bookId, orderIdentifier) {
   if (!h) return;
 
   const current = h.postagePaid || 0;
-  const input = prompt(`Enter postage cost (shipping cost you paid) for order ${h.num} (in CAD):`, current);
+  const input = await promptDialog(`What did you pay to ship order ${h.num}, in Canadian dollars?`, current, { title: 'Postage paid', okLabel: 'Save', inputType: 'number' });
   if (input === null) return;
 
   const val = Number(input);

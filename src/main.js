@@ -12,6 +12,8 @@ import './styles/phone.css';
 import './styles/phone-riso.css';
 // Folio, the visual layer, goes on top of everything (src/styles/folio.css).
 import './styles/folio.css';
+// Colophon bento, the last layer: the same look as the website's admin (src/styles/colophon.css).
+import './styles/colophon.css';
 import { plural } from './lib/plural.js';
 import { moreIconFor, moreIconHtml } from './lib/more-icons.js';
 import { phoneBooksHtml, nextPhoneBooksSort } from './lib/phone-books.js';
@@ -4831,7 +4833,7 @@ window.performFullMigration = async () => {
     { title: 'Mass migration', okLabel: 'Proceed', danger: true }
   ))) return;
 
-  if (prompt('Type "CONFIRM" to start massive data migration:') !== "CONFIRM") {
+  if ((await promptDialog('Type CONFIRM to start moving everything.', '', { title: 'One last check', okLabel: 'Start' })) !== "CONFIRM") {
     return showToast('Migration aborted.', 'warn');
   }
 

@@ -486,6 +486,9 @@
 
   <!-- Every tool, in six groups by the job it does. The phone's "All tools"
        sheet is copied from these, so the groups read the same on both. -->
+  <nav class="pub-nav pub-nav-today" aria-label="Today">
+    <button type="button" class="snav" title="Today" onclick="switchTab('today')"><span class="snav-ic" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-today"/></svg></span><span class="snav-label">Today</span></button>
+  </nav>
   <div class="o3-grouplabel">Sell</div>
   <nav class="pub-nav" aria-label="Sell">
     <button type="button" class="snav" title="Event POS" onclick="switchTab('pos')"><span class="snav-ic" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-sell"/></svg></span><span class="snav-label">Event POS</span></button>
@@ -1465,7 +1468,7 @@
     <div class="bc-gap-strip" id="web-bc-gap-strip" role="status" hidden>
       <span class="bc-gap-strip-icon" aria-hidden="true">⚠️</span>
       <span id="web-bc-gap-strip-text">Some Big Cartel orders are not in your ledger.</span>
-      <button class="btn sm" type="button" onclick="switchTab('bigcartel')">Review them</button>
+      <button class="btn sm" type="button" data-action="nav.tab" data-go="bigcartel">Review them</button>
     </div>
     <div class="web-orders-status sys-container" id="web-orders-status" aria-label="Order scan status">
       <div class="web-stat web-stat-live"><span class="web-stat-label">Ready to apply</span><strong class="web-stat-value">0</strong><span class="web-stat-sub">Nothing waiting on you</span></div>
