@@ -73,6 +73,13 @@ const QL = {
 
 let recognition = null;
 let wired = false;
+/**
+ * The card drawn inline on the assistant home instead of in the dialog:
+ * { body, foot, note, onLogged(logged, problem), onGone(), onAsk(text) }.
+ */
+let host = null;
+/** Bumped on every new or cleared card, so a slow AI answer can't come back to life. */
+let readTurn = 0;
 
 const $ = (id) => document.getElementById(id);
 
@@ -155,6 +162,7 @@ async function readSentence(text, {localOnly=false} = {}) {
   const said = String(text || '').trim();
   if (!said) { QL.note = 'Say or type what happened first.'; render(); return; }
   QL.text = said;
+  const turn = ++readTurn;
   const local = readQuickLog(said, readContext());
   let entries = local.entries;
   let note = '';
@@ -165,9 +173,11 @@ async function readSentence(text, {localOnly=false} = {}) {
       QL.phase = 'reading'; QL.note = 'Working out the rest of that…'; render();
       try {
         const fromAi = await askAi(said);
+        if (turn !== readTurn) return; // cancelled or replaced while reading
         if (fromAi.length) entries = fromAi;
         else if (!entries.length) note = 'Nothing to log was found in that. Try something like "gratuity for the Hound".';
       } catch (e) {
+        if (turn !== readTurn) return;
         console.warn('Quick log: the AI reader failed', e);
         note = entries.length ? 'The AI reader could not be reached, so check what was read below.' : 'That could not be read just now. Try saying it more simply, or open the full form.';
       }
@@ -395,6 +405,7 @@ function loggedLink(l) {
 }
 
 function render() {
+  if (host) { renderInline(); return; }
   const body = $('ql-body');
   const foot = $('ql-foot');
   if (!body || !foot) return;
@@ -451,6 +462,66 @@ function render() {
   foot.innerHTML = `${single ? '<button type="button" class="btn ql-full" data-action="ql.fullForm">Open full form</button>' : ''}
     <button type="button" class="btn" data-action="ql.close">Cancel</button>
     <button type="button" class="btn gold" data-action="ql.log"${(!chosen.length || blocked || QL.busy) ? ' disabled' : ''}>${QL.busy ? 'Logging…' : chosen.length > 1 ? `Log ${chosen.length}` : 'Log it'}</button>`;
+}
+
+/** The same card under the assistant's ask box: check it, Log it or Cancel. */
+function renderInline() {
+  const { body, foot, note } = host;
+  const reading = QL.phase === 'reading';
+  note.textContent = QL.note;
+  note.hidden = !QL.note;
+  const checks = checkAll();
+  const chosen = QL.entries.filter(e => e.include);
+  const blocked = checks.some(c => c.blocking.length);
+  body.innerHTML = reading ? '<p class="ql-empty" aria-busy="true">Reading…</p>' : QL.entries.map((e, i) => entryHtml(e, i, checks[i])).join('');
+  foot.innerHTML = `${reading ? '' : `<button type="button" class="btn gold" data-action="ql.log"${(!chosen.length || blocked || QL.busy) ? ' disabled' : ''}>${QL.busy ? 'Logging…' : chosen.length > 1 ? `Log ${chosen.length}` : 'Log it'}</button>`}
+    <button type="button" class="btn" data-action="ql.close"${QL.busy ? ' disabled' : ''}>Cancel</button>
+    ${reading ? '' : '<button type="button" class="btn tx ql-ask" data-action="ql.askInstead">This is a question</button>'}`;
+}
+
+/** Take the card out of the home screen, leaving its state for the caller. */
+function detach() {
+  const old = host;
+  host = null;
+  if (!old) return null;
+  old.body.innerHTML = '';
+  old.foot.innerHTML = '';
+  old.note.textContent = '';
+  old.note.hidden = true;
+  return old;
+}
+
+/** Words that open a question or a request, which the assistant answers instead. */
+const ASKING = /^\s*(who|what|how|when|where|why|which|do|does|did|can|could|is|are|am|was|were|will|would|should|show|list|tell|find|check|draft|remind|send|help|any|give me|please)\b/i;
+
+/** Whether a sentence in the ask box reads as something that happened, to be logged. */
+export function looksLikeLog(text) {
+  const said = String(text || '').trim();
+  if (isAuthor() || !said || /\?\s*$/.test(said) || ASKING.test(said)) return false;
+  return readQuickLog(said, readContext()).entries.length > 0;
+}
+
+/** Read a sentence and draw its card in `target`. Nothing is saved until Log it. */
+export async function draftInline(target, text) {
+  if (isAuthor()) return false;
+  if (QL.busy) throw Error('Still saving the last entry. Try again in a moment.');
+  wire();
+  // The dialog's copy of the card would share field ids with this one.
+  const modalBody = $('ql-body');
+  if (modalBody) modalBody.innerHTML = '';
+  detach();
+  resetCard();
+  host = target;
+  await readSentence(text);
+  return true;
+}
+
+/** Drop the home screen's card, if there is one. */
+export function cancelInline() {
+  const old = detach();
+  if (!old) return;
+  resetCard();
+  old.onGone?.();
 }
 
 // ── Saving and undoing ─────────────────────────────────────────────────────
@@ -544,19 +615,27 @@ async function logAll() {
   QL.logged = logged;
   QL.phase = 'logged';
   QL.note = failed.length ? `${failed.length} could not be logged: ${failed.join('; ')}.` : '';
-  render();
+  if (host) {
+    const { note } = QL;
+    const old = detach();
+    resetCard();
+    await old.onLogged?.(logged, note);
+  } else render();
   showToast(logged.length === 1 ? '✓ Logged' : `✓ ${logged.length} entries logged`);
 }
 
-async function undoAll() {
-  if (QL.busy || !QL.logged.length) return;
-  QL.busy = true; render();
+/**
+ * Take back exactly the rows a Log it saved (`logged`), the way the app always
+ * does, and nothing else. Returns how many came back out.
+ */
+export function takeBack(logged) {
+  if (isAuthor()) return 0;
   const touchedBooks = new Set();
   let expenses = false;
   let shops = false;
   let undone = 0;
   // Newest first, so a drop-off and a sale from the same shop come off in the reverse order they went on.
-  for (const l of [...QL.logged].reverse()) {
+  for (const l of [...(logged || [])].reverse()) {
     if (l.kind === 'ledger') {
       const row = states[l.bookId]?.ledger?.find(x => x.id === l.id && !x.voided);
       if (!row) continue;
@@ -592,8 +671,28 @@ async function undoAll() {
   }
   for (const id of touchedBooks) saveState(id);
   if (expenses) saveTaxCenter();
-  QL.busy = false;
   repaint({ expenses: true, tax: expenses, shops });
+  return undone;
+}
+
+/**
+ * How many of `logged`'s rows this device doesn't hold at all (voided ones still
+ * count as held): not synced yet, or removed by hand.
+ */
+export function missingRows(logged) {
+  const has = l => {
+    if (l.kind === 'ledger') return states[l.bookId]?.ledger?.some(x => x.id === l.id);
+    if (l.kind === 'expense') return (TAX_CENTER.businessExpenses || []).some(x => x && x.id === l.id);
+    return states[l.bookId]?.hist?.some(h => h.num === l.num);
+  };
+  return (logged || []).filter(l => !has(l)).length;
+}
+
+async function undoAll() {
+  if (QL.busy || !QL.logged.length) return;
+  QL.busy = true; render();
+  const undone = takeBack(QL.logged);
+  QL.busy = false;
   showToast(undone ? `Undone: ${undone === 1 ? '1 entry' : `${undone} entries`} taken back out` : 'Nothing left to undo', undone ? 'ok' : 'warn');
   // Back to the card as it was, so a misheard word can be fixed and logged again.
   QL.logged = [];
@@ -681,6 +780,7 @@ function wire() {
     'ql.again': () => resetCard({ focus: true }),
     'ql.fullForm': () => openFullForm(),
     'ql.close': () => closeQuickLog(),
+    'ql.askInstead': () => { const ask = host?.onAsk; const said = QL.text; cancelInline(); return ask?.(said); },
   });
   // Enter reads what was typed (Shift+Enter is a new line).
   $('ql-text')?.addEventListener('keydown', (ev) => {
@@ -690,6 +790,7 @@ function wire() {
 }
 
 function resetCard({ focus = false } = {}) {
+  readTurn++;
   QL.text = ''; QL.entries = []; QL.logged = []; QL.phase = 'idle'; QL.note = ''; QL.busy = false;
   const box = $('ql-text');
   if (box) box.value = '';
@@ -704,7 +805,10 @@ function resetCard({ focus = false } = {}) {
 function openQuickLog({ listen = true } = {}) {
   if (isAuthor()) return;
   wire();
+  // A card waiting on the assistant home moves into the dialog.
+  detach()?.onGone?.();
   if (QL.phase !== 'review') resetCard();
+  else render();
   openM(MODAL);
   const canListen = !!speechApi();
   const mic = $('ql-mic');
@@ -714,6 +818,7 @@ function openQuickLog({ listen = true } = {}) {
 }
 
 function closeQuickLog() {
+  if (host) { cancelInline(); return; }
   stopListening();
   closeM(MODAL);
   // A finished log starts fresh next time; an unfinished card is kept, so a

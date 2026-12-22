@@ -567,6 +567,14 @@
 .ag-root .ag-ask .ag-filter-bar {
   margin: var(--space-3) 0 0;
 }
+.ag-draft [data-draft='card'] {
+  scroll-margin-top: 76px;
+}
+.ag-root .ag-draft h2,
+.ag-root.ag-draft h2 {
+  font-size: var(--text-md);
+  margin-block: var(--space-4) var(--space-2);
+}
 .ag-root .ag-below h2,
 .ag-root.ag-below h2,
 .ag-drawer h2:not(:first-child) {

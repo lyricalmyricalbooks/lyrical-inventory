@@ -619,7 +619,9 @@ export function describeEntry(entry, books = {}, fmtMoney = (n, cur) => `${cur |
     return ['Gratuity', title, copies(entry.qty), entry.pile === 'author' ? "author's pile" : "publisher's pile", entry.recipient ? `to ${entry.recipient}` : ''].filter(Boolean).join(' · ');
   }
   if (entry.type === 'sale') {
-    return ['Sale', title, copies(entry.qty), `${fmtMoney(price(), book?.currency)} each`, entry.channel, entry.payment].filter(Boolean).join(' · ');
+    // With no book picked there is no currency to show yet.
+    const each = book ? fmtMoney(price(), book.currency) : Number(price()).toFixed(2);
+    return ['Sale', title, copies(entry.qty), `${each} each`, entry.channel, entry.payment].filter(Boolean).join(' · ');
   }
   if (entry.type === 'dropoff') return ['Drop-off', title, copies(entry.qty), entry.shopName ? `at ${entry.shopName}` : 'shop not picked'].join(' · ');
   if (entry.type === 'shopsale') return ['Shop sale', title, copies(entry.qty), entry.shopName || 'shop not picked', `${fmtMoney(price(), book?.currency)} each`].join(' · ');

@@ -70,6 +70,7 @@ function isAgentApprovedRecord(x) {
   return (
     x.opType === BOOK_EXPENSE_OP_TYPE ||
     x.kind === 'receipt' ||
+    x.kind === 'quicklog' ||
     (x.kind === 'proposal' && ['applied', 'executed', 'done', 'verified'].includes(status))
   );
 }
@@ -102,6 +103,7 @@ function originLabel(x) {
   if (x.kind === 'finding' || x.source === 'mail' || x.source === 'schedule') {
     return 'Existing scheduled email check';
   }
+  if (x.kind === 'quicklog') return 'Logged from the assistant';
   if (x.opType === BOOK_EXPENSE_OP_TYPE || x.kind === 'receipt') {
     return 'Agent-approved change';
   }
@@ -116,7 +118,7 @@ function reversibilitySummary(x, isExpOp) {
     if (x.expenseStatus === 'unknown') return 'Verify saved records before retrying.';
     if (x.expenseStatus === 'failed') return 'Not saved — safe to review and approve again.';
   }
-  if (x.kind === 'receipt' && x.items?.length) return 'You can undo this.';
+  if ((x.kind === 'receipt' && x.items?.length) || x.kind === 'quicklog') return 'You can undo this.';
   if (x.kind === 'proposal' && x.status === 'open') return 'Draft only — not applied.';
   return 'Recorded for review history.';
 }
@@ -147,6 +149,7 @@ function renderEntryCard(x, { btn, esc, line, card, hasExecution }) {
       ? btn('restore', 'Review again', x.id)
       : '') +
     (isExpOp && x.expenseStatus === 'verified' ? btn('undo-expense', 'Undo', x.id) : '') +
+    (x.kind === 'quicklog' && !x.undoneAt ? btn('undo-log', 'Undo', x.id) : '') +
     (!isExpOp && x.kind === 'receipt' && x.items?.length && !x.undoneAt
       ? x.items.every((i) => i.restore?.length)
         ? btn('undo-edits', 'Undo', x.id)
