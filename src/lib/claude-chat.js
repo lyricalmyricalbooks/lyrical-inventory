@@ -1,15 +1,15 @@
 // Claude, through the shop's website.
 //
 // The stockroom never holds a Claude key. The owner saves it once on the website
-// (Settings › General › AI writing assistant), together with Quick or Best
+// (Settings › General › AI writing assistant › Claude), together with Quick or Best
 // writing and a monthly limit, and this app asks the website's `stockroomClaude`
 // service with the owner's own sign-in. Contract: docs/website-link.md › Claude
 // for the stockroom.
 //
 // Why that matters for money: Claude only runs on credits bought ahead in the
 // Anthropic account. When they run out, Anthropic refuses and charges nothing,
-// and the website then pauses Claude for BOTH apps until the owner presses Try
-// again. The same happens at the owner's monthly limit. A paused Claude is never
+// and the website then pauses Claude until the owner presses Try again. (The
+// website's own AI is DeepSeek, so this key and its limit serve only this app.) The same happens at the owner's monthly limit. A paused Claude is never
 // asked, so an empty balance can't turn into a bill.
 //
 // Like openrouter-chat.js, this mirrors gemini-chat.js's interface and keeps the
