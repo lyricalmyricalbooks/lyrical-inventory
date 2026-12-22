@@ -3,6 +3,8 @@
 import { BOOK_EXPENSE_OP_TYPE } from '../expense-op.js';
 import { invoiceAmountOwed } from '../../lib/invoice-payments.js';
 import { daysLate, invoiceReminderState } from '../../lib/payment-reminders.js';
+import { unbilledSales } from '../../lib/invoice-actions.js';
+import { getBookCurrencyCode } from '../../lib/money.js';
 
 const NEEDS_SHOWN = 4;
 const DONE_SHOWN = 4;
@@ -43,8 +45,26 @@ function overdueRows(bookId, { books, states, today }) {
         action: email ? 'chase' : 'invoice',
         key: String(inv.id),
         label: email ? (reminded.count ? 'Chase again' : 'Remind') : 'Open',
+        also: { action: 'mark-paid', key: String(inv.id), label: 'Mark paid' },
       };
     });
+}
+
+/** One row per shop whose sales are on no invoice yet, so it can be billed here. */
+function unbilledRows(bookId, { books, states }) {
+  const currency = books?.[bookId] ? getBookCurrencyCode(books[bookId]) : '';
+  return unbilledSales(states?.[bookId]).map((shop) => ({
+    title: `${shop.store.name || 'A shop'} has not been billed`,
+    detail: [
+      plural(shop.qty, 'copy sold', 'copies sold'),
+      [currency, shop.amount.toFixed(2)].filter(Boolean).join('\u00a0'),
+      books?.[bookId]?.title,
+      shop.oldest ? `oldest sale ${shortDate(shop.oldest + 'T12:00:00')}` : '',
+    ].filter(Boolean).join(' · '),
+    action: 'make-invoice',
+    key: JSON.stringify([bookId, shop.storeId]),
+    label: 'Make invoice',
+  }));
 }
 
 /** Everything waiting on the publisher, most pressing first. */
@@ -85,11 +105,38 @@ export function needsYou({ batches = [], records = [], signals = [], books = {},
         continue;
       }
     }
+    if (s.id?.startsWith('money-consignment:')) {
+      const each = unbilledRows(s.bookId, { books, states });
+      if (each.length) {
+        rows.push(...each);
+        continue;
+      }
+    }
     // `fix` is the to-do list's own button, which goes straight to the job.
     rows.push({ title: s.label, detail: s.detail, fix: s.fix, action: 'signal', key: s.id, label: 'Look' });
   }
+  // Billing is one tap, so one shop is never buried under the late invoices.
+  const bill = rows.findIndex((r) => r.action === 'make-invoice');
+  const late = rows.findIndex((r) => r.also);
+  if (bill > late && late >= 0) rows.splice(late, 0, ...rows.splice(bill, 1));
   return rows;
 }
+
+/** An invoice made or marked paid here, with what can still be done about it. */
+function invoiceRow(record, when) {
+  const row = {
+    title: record.title,
+    detail: [record.detail, record.kind === 'invoice-made' ? (record.emailed ? 'email opened' : 'not sent yet') : '', when]
+      .filter(Boolean).join(' · '),
+    action: record.kind === 'invoice-made' ? 'undo-invoice' : 'undo-payment',
+    key: record.id,
+    label: 'Undo',
+  };
+  if (record.kind !== 'invoice-made' || record.emailed) return row;
+  return { ...row, action: 'email-invoice', label: 'Email it', also: { action: 'undo-invoice', key: record.id, label: 'Undo' } };
+}
+
+export const INVOICE_KINDS = ['invoice-made', 'invoice-paid'];
 
 /** A logged batch as one row: what it was, then the rest of the line and when. */
 function logRow(record, when) {
@@ -107,6 +154,10 @@ export function doneRecently({ records = [], step = '', skip = '' } = {}) {
   for (const x of records) {
     if (rows.length >= DONE_SHOWN) break;
     if (x.undoneAt || x.conflict || x.id === skip) continue;
+    if (INVOICE_KINDS.includes(x.kind)) {
+      rows.push(invoiceRow(x, shortDate(x.updated)));
+      continue;
+    }
     if (x.kind === 'quicklog') {
       rows.push({ ...logRow(x, shortDate(x.updated)), action: 'undo-log', key: x.id, label: 'Undo' });
       continue;
@@ -130,10 +181,12 @@ export function doneRecently({ records = [], step = '', skip = '' } = {}) {
   return rows;
 }
 
-const rowHtml = (r, primary, esc, btn, fixHtml) =>
-  `<li class="ag-row"><div class="ag-row-what"><strong>${esc(r.title)}</strong>${r.detail ? `<span>${esc(r.detail)}</span>` : ''}</div>${
-    r.fix && fixHtml ? fixHtml(r.fix, `btn sys-target ag-fix ${primary ? 'gold' : 'ghost'}`) : btn(r.action, r.label, r.key, primary)
+const rowHtml = (r, primary, esc, btn, fixHtml) => {
+  const main = r.fix && fixHtml ? fixHtml(r.fix, `btn sys-target ag-fix ${primary ? 'gold' : 'ghost'}`) : btn(r.action, r.label, r.key, primary);
+  return `<li class="ag-row"><div class="ag-row-what"><strong>${esc(r.title)}</strong>${r.detail ? `<span>${esc(r.detail)}</span>` : ''}</div>${
+    r.also ? `<div class="ag-row-acts">${main}${btn(r.also.action, r.also.label, r.also.key)}</div>` : main
   }</li>`;
+};
 
 export function renderAskHtml({ esc, btn, followUp = false }) {
   const questions = HOME_QUESTIONS.map(
@@ -149,7 +202,8 @@ export function renderAskHtml({ esc, btn, followUp = false }) {
   </div>`;
 }
 
-export function renderNeedsHtml({ rows = [], ready = true, esc, btn, fixHtml }) {
+// `quiet`: something else on the screen already holds the one black button.
+export function renderNeedsHtml({ rows = [], ready = true, esc, btn, fixHtml, quiet = false }) {
   if (!ready) {
     return '<h2>Needs you</h2><div class="ag-list"><p class="ag-row-note" role="status">Loading your records…</p></div>';
   }
@@ -160,7 +214,7 @@ export function renderNeedsHtml({ rows = [], ready = true, esc, btn, fixHtml }) 
     ? `<div class="ag-list-more">${btn('route', 'See your whole to-do list', 'todo')}</div>`
     : '';
   return `<h2>Needs you <span class="ag-count">${rows.length}</span></h2>
-    <ul class="ag-list">${rows.slice(0, NEEDS_SHOWN).map((r, i) => rowHtml(r, i === 0, esc, btn, fixHtml)).join('')}</ul>${more}`;
+    <ul class="ag-list">${rows.slice(0, NEEDS_SHOWN).map((r, i) => rowHtml(r, i === 0 && !quiet, esc, btn, fixHtml)).join('')}</ul>${more}`;
 }
 
 export function renderDoneHtml({ rows = [], esc, btn }) {
@@ -168,8 +222,11 @@ export function renderDoneHtml({ rows = [], esc, btn }) {
   return `<h2>Done recently</h2><ul class="ag-list">${rows.map((r) => rowHtml(r, false, esc, btn)).join('')}</ul>`;
 }
 
-/** What Log it just saved, under the ask box. */
+/** What was just saved, under the ask box. */
 export function renderLoggedHtml({ record, esc, btn }) {
+  if (INVOICE_KINDS.includes(record.kind)) {
+    return `<h2>Saved</h2><ul class="ag-list">${rowHtml(invoiceRow(record, ''), true, esc, btn)}</ul>`;
+  }
   const row = { ...logRow(record, 'just now'), action: 'undo-log', key: record.id, label: 'Undo' };
   return `<h2>Logged</h2><ul class="ag-list">${rowHtml(row, false, esc, btn)}</ul>`;
 }
