@@ -355,6 +355,18 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
     return { app, intelApi, approvalMap, ctx };
   }
 
+  // The home screen only links to some pages, so tests jump the rest directly.
+  const go = (page) => {
+    const b = document.createElement('button');
+    b.dataset.agent = 'page';
+    b.dataset.key = page;
+    document.querySelector('#tab-intel > .ag-root').append(b);
+    b.click();
+    b.remove();
+  };
+  const pageTitle = () =>
+    document.getElementById('ag-ask') ? 'home' : document.querySelector('#tab-intel > .ag-root h2')?.textContent;
+
   beforeEach(() => {
     document.body.innerHTML = `
       <div class="today-next-head"></div>
@@ -436,7 +448,7 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
   it('asks before cancelling a goal or discarding an unsynced copy', async () => {
     const goal = { id: 'goal-1', kind: 'goal', name: 'Watch the fair', status: 'active', area: 'overview', every: 7 };
     await mountDesk({ records: [goal] });
-    document.querySelector('[data-agent="page"][data-key="goals"]').click();
+    go('goals');
     await flush();
     const cancel = async () => {
       document.querySelector('[data-agent="cancel"][data-key="goal-1"]').click();
@@ -460,7 +472,7 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
       const b = document.createElement('button');
       b.dataset.agent = name;
       b.dataset.key = key;
-      document.getElementById('ag-view').parentElement.parentElement.append(b);
+      document.querySelector('#tab-intel > .ag-root').append(b);
       b.click();
       await flush();
     };
@@ -477,7 +489,7 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
 
   it('does not offer a linked-change plan that nothing can apply', async () => {
     await mountDesk();
-    document.querySelector('[data-agent="page"][data-key="approvals"]').click();
+    go('approvals');
     await flush();
     expect(document.querySelector('[data-agent="new-plan"]')).toBeNull();
   });
@@ -492,7 +504,7 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
     batch.skipped = [];
 
     const { intelApi } = await mountDesk({ batch });
-    document.querySelector('[data-agent="page"][data-key="approvals"]').click();
+    go('approvals');
     await flush();
 
     document.querySelector('[data-agent="revise"][data-key="b-1"]').click();
@@ -551,7 +563,7 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
     };
 
     await mountDesk({ records: [graph, work] });
-    document.querySelector('[data-agent="page"][data-key="approvals"]').click();
+    go('approvals');
     await flush();
 
     document.querySelector('[data-agent="pg-edit"]').click();
@@ -594,7 +606,7 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
       step: { area: 'customer', bookId: 'one', reason: 'Follow up', draft: 'Initial' },
     };
     const { intelApi } = await mountDesk({ records: [work] });
-    document.querySelector('[data-agent="page"][data-key="approvals"]').click();
+    go('approvals');
     await flush();
 
     // Open expense form, type draft values, trigger background changed() redraw.
@@ -653,7 +665,7 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
       ],
     };
     await mountDesk({ records: [graph] });
-    document.querySelector('[data-agent="page"][data-key="approvals"]').click();
+    go('approvals');
     await flush();
 
     document.querySelector('[data-agent="pg-edit"]').click();
@@ -690,7 +702,7 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
     batch.skipped = [];
 
     const { intelApi, approvalMap } = await mountDesk({ batch });
-    document.querySelector('[data-agent="page"][data-key="approvals"]').click();
+    go('approvals');
     await flush();
 
     document.querySelector('[data-agent="revise"][data-key="b-multi"]').click();
@@ -739,7 +751,7 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
     expect(document.querySelector('.ag-root [role="status"]').textContent).toContain('no longer open');
   });
 
-  it('updates #ag-view on navigation and shows fresh values when replacing an open inline edit', async () => {
+  it('updates the page title on navigation and shows fresh values when replacing an open inline edit', async () => {
     const workA = {
       id: 'w-a',
       kind: 'work',
@@ -755,11 +767,11 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
       step: { area: 'customer', bookId: 'one', reason: 'Second', draft: 'Beta draft' },
     };
     await mountDesk({ records: [workA, workB] });
-    expect(document.getElementById('ag-view').value).toBe('assistant');
+    expect(pageTitle()).toBe('home');
 
-    document.querySelector('[data-agent="page"][data-key="approvals"]').click();
+    go('approvals');
     await flush();
-    expect(document.getElementById('ag-view').value).toBe('approvals');
+    expect(pageTitle()).toBe('Approvals');
 
     // Open item A and edit its draft without submitting.
     document.querySelector('[data-agent="rewrite"][data-key="w-a"]').click();
@@ -773,10 +785,10 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
     await flush();
     expect(document.querySelector('#ag-inline-value').value).toBe('Beta draft');
 
-    // Navigating to Activity updates #ag-view.value rather than keeping 'approvals'.
-    document.querySelector('[data-agent="page"][data-key="activity"]').click();
+    // Navigating to Activity shows Activity rather than keeping Approvals.
+    go('activity');
     await flush();
-    expect(document.getElementById('ag-view').value).toBe('activity');
+    expect(pageTitle()).toBe('Activity');
   });
 
   it('fills #ag-request on drawer chip click without auto-sending AI and preserves disclosure/focus across redraws', async () => {
@@ -802,7 +814,7 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
     await flush();
 
     // Open Prepare work disclosure in Approvals and confirm it survives redraw.
-    document.querySelector('[data-agent="page"][data-key="approvals"]').click();
+    go('approvals');
     await flush();
     document.querySelector('details[data-fold="approvals-prepare"]').open = true;
     window.shopAgent.changed(intelApi.INTEL_PROPOSALS);
@@ -810,7 +822,7 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
     expect(document.querySelector('details[data-fold="approvals-prepare"]').open).toBe(true);
 
     // Filter Activity view and verify hide() resets activityFilter.
-    document.querySelector('[data-agent="page"][data-key="activity"]').click();
+    go('activity');
     await flush();
     document.querySelector('[data-agent="act-filter"][data-key="automations"]').click();
     await flush();
@@ -827,7 +839,7 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
     allowedRef.value = true;
     window.dispatchEvent(new Event('inventory-role-change'));
     await flush();
-    document.querySelector('[data-agent="page"][data-key="activity"]').click();
+    go('activity');
     await flush();
     expect(
       document.querySelector('[data-agent="act-filter"][data-key="all"]').getAttribute('aria-pressed'),
@@ -902,7 +914,7 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
     expect(trigger.getAttribute('data-pending')).toBe('1');
     expect(trigger.querySelector('.ag-trigger-count')).not.toBeNull();
 
-    document.querySelector('[data-agent="page"][data-key="approvals"]').click();
+    go('approvals');
     await flush();
     document.querySelector('[data-agent="done"][data-key="w-clear"]').click();
     await flush();
@@ -932,7 +944,7 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
       app.hasSheets = () => true;
 
       // Populate schedule via Settings > Check status
-      document.querySelector('[data-agent="page"][data-key="settings"]').click();
+      go('settings');
       await flush();
       document.querySelector('[data-agent="schedule"][data-key="status"]').click();
       const workspace = () => document.querySelector('#tab-intel > .ag-root');
@@ -963,13 +975,13 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
       await flush();
 
       expect(workspace().querySelector('[role="status"]').textContent).toBe('');
-      document.querySelector('[data-agent="page"][data-key="approvals"]').click();
+      go('approvals');
       await flush();
       const coverageText = document.querySelector('[data-fold="approvals-coverage"]').textContent;
       expect(coverageText).toContain('No completed check yet');
       expect(coverageText).not.toContain('out of credits');
 
-      document.querySelector('[data-agent="page"][data-key="settings"]').click();
+      go('settings');
       await flush();
       expect(workspace().textContent).toContain('Requires the v68 Sheet script');
       expect(workspace().textContent).not.toContain('hourly · Last check');
@@ -980,7 +992,7 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
 
   it('dismisses the month-end panel via close-month-end', async () => {
     await mountDesk();
-    document.querySelector('[data-agent="page"][data-key="approvals"]').click();
+    go('approvals');
     await flush();
     document.querySelector('[data-agent="month-end"]').click();
     let panel = null;
@@ -996,7 +1008,7 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
     expect(document.querySelector('[data-ag-panel="month-end"]')).toBeNull();
   });
 
-  it('clears trigger badge, attributes, aria-label, and return bar on hide when unauthorized', async () => {
+  it('clears trigger badge, attributes, aria-label, and agent page on hide when unauthorized', async () => {
     const allowedRef = { value: true };
     await mountDesk({
       allowedRef,
@@ -1005,9 +1017,9 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
       ],
     });
 
-    document.querySelector('[data-agent="page"][data-key="approvals"]').click();
+    go('approvals');
     await flush();
-    expect(document.querySelector('.ag-return-bar')).not.toBeNull();
+    expect(pageTitle()).toBe('Approvals');
     expect(document.querySelector('.ag-trigger').getAttribute('data-pending')).toBe('1');
     expect(document.querySelector('.ag-trigger').getAttribute('data-unknown')).toBe('true');
 
@@ -1023,37 +1035,50 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
       expect(trigger.getAttribute('data-pending')).toBeNull();
       expect(trigger.getAttribute('data-unknown')).toBeNull();
       expect(trigger.getAttribute('aria-label')).toBe('Open shop agent');
-      expect(document.querySelector('.ag-return-bar')).toBeNull();
+      expect(document.getElementById('tab-intel').classList.contains('ag-secondary')).toBe(false);
     } finally {
       agent?.dispose();
     }
   });
 
-  it('renders a calm return bar on non-assistant views that returns to Assistant and preserves ag-secondary', async () => {
+  it('offers a way back from the other agent pages', async () => {
     await mountDesk();
     const tab = document.getElementById('tab-intel');
-
-    // Assistant view has no return bar and does not mark #tab-intel secondary.
-    expect(document.querySelector('.ag-return-bar')).toBeNull();
+    expect(tab.classList.contains('ag-home')).toBe(true);
     expect(tab.classList.contains('ag-secondary')).toBe(false);
 
-    // Non-assistant view renders return bar and marks #tab-intel secondary.
-    document.querySelector('[data-agent="page"][data-key="goals"]').click();
+    document.querySelector('.ag-links [data-key="goals"]').click();
     await flush();
-    const bar = document.querySelector('.ag-return-bar');
-    expect(bar).not.toBeNull();
-    expect(bar.textContent).toContain('Looking for Intelligence chat or bulk editing?');
     expect(tab.classList.contains('ag-secondary')).toBe(true);
+    expect(document.querySelector('.ag-links')).toBeNull();
+    expect(document.querySelector('[data-agent="all"]')).not.toBeNull();
 
-    // Clicking Open Assistant returns to Assistant and clears return bar and ag-secondary.
-    const backBtn = bar.querySelector('[data-agent="page"][data-key="assistant"]');
-    expect(backBtn).not.toBeNull();
-    expect(backBtn.textContent).toBe('Open Assistant');
-    backBtn.click();
+    const back = document.querySelector('[data-agent="page"][data-key="assistant"]');
+    expect(back.textContent).toBe('← Back to assistant');
+    back.click();
     await flush();
-    expect(document.querySelector('.ag-return-bar')).toBeNull();
-    expect(tab.classList.contains('ag-secondary')).toBe(false);
-    expect(document.getElementById('ag-view').value).toBe('assistant');
+    expect(tab.classList.contains('ag-home')).toBe(true);
+    expect(pageTitle()).toBe('home');
+  });
+
+  it('asks from the home box, and keeps the words when nothing could be sent', async () => {
+    const { intelApi } = await mountDesk();
+    const box = () => document.getElementById('ag-ask');
+    const send = async (words) => {
+      box().value = words;
+      document.getElementById('ag-ask-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      await flush();
+      await flush();
+    };
+    await send('Who owes me money?');
+    expect(intelApi.sendIntelMessage).toHaveBeenCalledOnce();
+    expect(document.getElementById('intel-input').value).toBe('Who owes me money?');
+    // The stand-in sends nothing into the thread, as when offline.
+    expect(box().value).toBe('Who owes me money?');
+    document.querySelector('[data-agent="ask-question"]').click();
+    await flush();
+    await flush();
+    expect(intelApi.sendIntelMessage).toHaveBeenCalledTimes(2);
   });
 
   it('cycles review-next across multiple items and resets cursor in hide()', async () => {
@@ -1063,7 +1088,7 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
         { id: 'mail-2', kind: 'finding', source: 'mail', name: 'Email check 2', status: 'open', receipts: 2, deliveries: 0 },
       ],
     });
-    document.querySelector('[data-agent="page"][data-key="approvals"]').click();
+    go('approvals');
     await flush();
     const items = [...document.querySelectorAll('[data-ag-item]')];
     expect(items.length).toBeGreaterThanOrEqual(2);
@@ -1080,7 +1105,7 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
     const api = window.shopAgent;
     api.hide();
     api.show();
-    document.querySelector('[data-agent="page"][data-key="approvals"]').click();
+    go('approvals');
     await flush();
     const freshItems = [...document.querySelectorAll('[data-ag-item]')];
     nextBtn().click();

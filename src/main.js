@@ -6289,7 +6289,7 @@ export function switchTab(name) {
               syncConflictCount: safeRead(() => listConflicts(syncConflictStorage()).length, 0),
             };
           },
-          intel: () => intelScreen.get(), switchTab, switchBook, openTodoItem, openFairKitModal: reviewFairPacking,
+          intel: () => intelScreen.get(), switchTab, switchBook, openTodoItem, openFairKitModal: reviewFairPacking, attention: visibleAttentionResult,
           sheets: () => sheetsUrl,
           hasSheets: () => hasBackend('sheets', sheetsUrl),
           isFirestoreBook: (bookId) => !!window._useFirestoreForBook?.(bookId),
