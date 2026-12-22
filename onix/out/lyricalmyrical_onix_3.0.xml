@@ -6,8 +6,8 @@
       <ContactName>Lyricalmyrical Books</ContactName>
       <EmailAddress>lyricalmyricalbooks@gmail.com</EmailAddress>
     </Sender>
-    <MessageNumber>1</MessageNumber>
-    <SentDateTime>20261222T201431Z</SentDateTime>
+    <MessageNumber>2</MessageNumber>
+    <SentDateTime>20261222T232648Z</SentDateTime>
     <DefaultLanguageOfText>eng</DefaultLanguageOfText>
     <DefaultPriceType>01</DefaultPriceType>
     <DefaultCurrencyCode>CAD</DefaultCurrencyCode>
@@ -73,7 +73,8 @@
         <TitleType>01</TitleType>
         <TitleElement>
           <TitleElementLevel>01</TitleElementLevel>
-          <TitleText>Content Unaware</TitleText>
+          <NoPrefix />
+          <TitleWithoutPrefix>Content Unaware</TitleWithoutPrefix>
         </TitleElement>
       </TitleDetail>
       <Contributor>
@@ -200,6 +201,7 @@
           <ReturnsCode>N</ReturnsCode>
         </ReturnsConditions>
         <ProductAvailability>51</ProductAvailability>
+        <PackQuantity>1</PackQuantity>
         <Price>
           <PriceType>01</PriceType>
           <Discount>
@@ -273,7 +275,8 @@
         <TitleType>01</TitleType>
         <TitleElement>
           <TitleElementLevel>01</TitleElementLevel>
-          <TitleText>Cream Show</TitleText>
+          <NoPrefix />
+          <TitleWithoutPrefix>Cream Show</TitleWithoutPrefix>
         </TitleElement>
       </TitleDetail>
       <Contributor>
@@ -409,6 +412,7 @@
           <ReturnsCode>N</ReturnsCode>
         </ReturnsConditions>
         <ProductAvailability>51</ProductAvailability>
+        <PackQuantity>1</PackQuantity>
         <Price>
           <PriceType>01</PriceType>
           <Discount>
@@ -482,7 +486,8 @@
         <TitleType>01</TitleType>
         <TitleElement>
           <TitleElementLevel>01</TitleElementLevel>
-          <TitleText>Oltre il Tempo</TitleText>
+          <NoPrefix />
+          <TitleWithoutPrefix>Oltre il Tempo</TitleWithoutPrefix>
         </TitleElement>
       </TitleDetail>
       <Contributor>
@@ -638,6 +643,7 @@
           <ReturnsCode>N</ReturnsCode>
         </ReturnsConditions>
         <ProductAvailability>51</ProductAvailability>
+        <PackQuantity>1</PackQuantity>
         <Price>
           <PriceType>01</PriceType>
           <Discount>
@@ -711,7 +717,8 @@
         <TitleType>01</TitleType>
         <TitleElement>
           <TitleElementLevel>01</TitleElementLevel>
-          <TitleText>Un Fantastico Altrove</TitleText>
+          <TitlePrefix>Un</TitlePrefix>
+          <TitleWithoutPrefix>Fantastico Altrove</TitleWithoutPrefix>
         </TitleElement>
       </TitleDetail>
       <Contributor>
@@ -871,6 +878,7 @@
           <ReturnsCode>N</ReturnsCode>
         </ReturnsConditions>
         <ProductAvailability>21</ProductAvailability>
+        <PackQuantity>1</PackQuantity>
         <Price>
           <PriceType>01</PriceType>
           <Discount>
@@ -944,7 +952,8 @@
         <TitleType>01</TitleType>
         <TitleElement>
           <TitleElementLevel>01</TitleElementLevel>
-          <TitleText>Archaeology of Presence</TitleText>
+          <NoPrefix />
+          <TitleWithoutPrefix>Archaeology of Presence</TitleWithoutPrefix>
         </TitleElement>
       </TitleDetail>
       <Contributor>
@@ -1080,6 +1089,7 @@
           <ReturnsCode>N</ReturnsCode>
         </ReturnsConditions>
         <ProductAvailability>21</ProductAvailability>
+        <PackQuantity>1</PackQuantity>
         <Price>
           <PriceType>01</PriceType>
           <Discount>
@@ -1298,6 +1308,7 @@
           <ReturnsCode>N</ReturnsCode>
         </ReturnsConditions>
         <ProductAvailability>21</ProductAvailability>
+        <PackQuantity>1</PackQuantity>
         <Price>
           <PriceType>01</PriceType>
           <Discount>
@@ -1371,7 +1382,8 @@
         <TitleType>01</TitleType>
         <TitleElement>
           <TitleElementLevel>01</TitleElementLevel>
-          <TitleText>Sistema_non_autorizzato</TitleText>
+          <NoPrefix />
+          <TitleWithoutPrefix>Sistema_non_autorizzato</TitleWithoutPrefix>
         </TitleElement>
       </TitleDetail>
       <Contributor>
@@ -1511,6 +1523,7 @@
           <ReturnsCode>N</ReturnsCode>
         </ReturnsConditions>
         <ProductAvailability>21</ProductAvailability>
+        <PackQuantity>1</PackQuantity>
         <Price>
           <PriceType>01</PriceType>
           <Discount>
@@ -1584,7 +1597,8 @@
         <TitleType>01</TitleType>
         <TitleElement>
           <TitleElementLevel>01</TitleElementLevel>
-          <TitleText>Lyricalmyrical Collections #1</TitleText>
+          <NoPrefix />
+          <TitleWithoutPrefix>Lyricalmyrical Collections #1</TitleWithoutPrefix>
           <Subtitle>Collective Photobook</Subtitle>
         </TitleElement>
       </TitleDetail>
@@ -1734,6 +1748,7 @@
           <ReturnsCode>N</ReturnsCode>
         </ReturnsConditions>
         <ProductAvailability>21</ProductAvailability>
+        <PackQuantity>1</PackQuantity>
         <Price>
           <PriceType>01</PriceType>
           <Discount>

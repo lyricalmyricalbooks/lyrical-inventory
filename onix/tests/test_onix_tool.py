@@ -113,6 +113,41 @@ class OnixToolTests(unittest.TestCase):
             "https://lyricalmyricalbooks.github.io/lyrical-inventory/onix/covers/9781069101150.jpg",
         )
 
+    def _products(self, rows, release="3.0"):
+        tree, report = onix_tool.build_onix_tree(rows, self.config, release=release, message_number=1)
+        self.assertEqual(report.errors, [])
+        root = ET.fromstring(ET.tostring(tree.getroot(), encoding="utf-8"))
+        ns = {"o": onix_tool.NAMESPACES[release]}
+        return {p.findtext("o:RecordReference", "", ns).rsplit(".", 1)[-1]: p for p in root.findall("o:Product", ns)}, ns
+
+    def test_titles_never_use_deprecated_title_text(self):
+        for release in ("3.1", "3.0"):
+            products, ns = self._products(self.rows, release)
+            for ref, prod in products.items():
+                with self.subTest(release=release, book=ref):
+                    te = prod.find("o:DescriptiveDetail/o:TitleDetail/o:TitleElement", ns)
+                    self.assertIsNone(te.find("o:TitleText", ns))
+                    self.assertTrue(te.findtext("o:TitleWithoutPrefix", "", ns))
+                    self.assertNotEqual(te.find("o:TitlePrefix", ns) is None, te.find("o:NoPrefix", ns) is None)
+        te = products["un-fantastico-altrove"].find("o:DescriptiveDetail/o:TitleDetail/o:TitleElement", ns)
+        self.assertEqual(te.findtext("o:TitlePrefix", "", ns), "Un")
+        self.assertEqual(te.findtext("o:TitleWithoutPrefix", "", ns), "Fantastico Altrove")
+
+    def test_pack_quantity(self):
+        path = "o:ProductSupply/o:SupplyDetail/o:PackQuantity"
+        products, ns = self._products(self.rows)
+        self.assertEqual([p.findtext(path, "", ns) for p in products.values()], ["1"] * 8)
+
+        products, ns = self._products([dict(self.rows[0], pack_quantity="24")])
+        self.assertEqual(products["content-unaware"].findtext(path, "", ns), "24")
+
+        products, ns = self._products([dict(self.rows[0], product_form="EB")])
+        self.assertIsNone(products["content-unaware"].find(path, ns))
+
+        for bad in ("0", "-3", "a box"):
+            _, report = onix_tool.build_onix_tree([dict(self.rows[0], pack_quantity=bad)], self.config, release="3.0")
+            self.assertIn("pack_quantity", [e.field for e in report.errors])
+
     def test_cover_files_fit_trade_size_limits(self):
         from PIL import Image
 
