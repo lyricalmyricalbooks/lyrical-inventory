@@ -89,7 +89,7 @@ const steps = {
         says: [
           { label: 'In the file', text: plural(ready.length, 'book') },
           { label: 'Since the last one', text: f.changed === null ? 'This is the first from the app' : f.changed ? `${plural(f.changed, 'book')} changed` : 'Nothing has changed' },
-          ...(out.length ? [{ label: 'Left out', text: some(out.map((e) => `${named(e)} (${e.blocks[0].text.replace(/\.$/, '')})`), 5) }] : []),
+          ...(out.length ? [{ label: 'Left out, to fix', text: some(out.map((e) => `${named(e)} (${DETAILS[e.blocks[0].field]})`), 5) }] : []),
           ...(checks.length ? [{ label: 'Still to check', text: some(checks.map(named), 5) }] : []),
         ],
         warn: checks.length ? 'Where BookNet and the app disagree, the file keeps what BookNet has.' : '', state: sign([f.number, ready.map((e) => e.id)]), back: 'It is saved on this device. You send it to BookNet yourself, in FileZilla.',

@@ -611,7 +611,7 @@ describe('the BookNet file', () => {
   it('makes the file with the next number, once pressed and not before', async () => {
     const b = await stage('booknetStep', { do: 'booknet_file' });
     expect(files).toHaveLength(0);
-    expect(drawn(b).textContent).toContain('Old One (It has no ISBN yet');
+    expect(drawn(b).textContent).toContain('Old One (ISBN)');
     const after = await press(b);
     expect(files).toHaveLength(1);
     expect(after.textContent).toContain('onix folder');
