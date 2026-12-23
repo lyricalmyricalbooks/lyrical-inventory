@@ -119,7 +119,7 @@ describe('each change, saved and taken back', () => {
     const web = (over) => { state().invoices = [invoice({ webOrderId: 'T1', storeId: null, billTo: 'person', storeName: 'Dockside Books', storeContact: 'Rowan', ...over })]; return rules.lookUpRecords({ kind: 'invoice' }, rec.entriesContext()).records[0]; };
     expect(web({ storeName: 'Rowan' }).for).toBe('a bookshop');
     expect(web({})).toMatchObject({ for: 'Dockside Books', orderedOnWebsite: true });
-    const said = (change) => JSON.stringify(prepare({ id: 'invoice:night:inv7', ...change }).batch);
+    const said = (change) => { const b = prepare({ id: 'invoice:night:inv7', ...change }).batch; return entriesHtml({ ...b, id: 'x', status: 'open' }, rec.readCard(b), escapeHtml); };
     expect(said({ do: 'invoice_paid' })).toContain('mark it paid there too');
     expect(said({ do: 'change_invoice', taxPercent: 5 })).toContain('agreed to');
   });
