@@ -3858,7 +3858,7 @@ function _tcRenderReceiptStorage() {
         <div class="tc-tile-body">
           <div class="tc-tile-num">${s.withoutReceipts}</div>
           <div class="tc-tile-label">Missing receipt</div>
-        <div class="tc-tile-hint">Expenses with no receipt attached yet</div>
+        <div class="tc-tile-hint">Add them before you file your taxes</div>
         </div>
       </div>
     `);
@@ -3882,13 +3882,13 @@ function _tcRenderReceiptStorage() {
   const dismissed = getDismissedReceiptNotices();
 
   const gmailMissing = backfillableGmailExpenses(TAX_CENTER.businessExpenses || []).length;
-  if (s.withoutReceipts && !dismissed.missing) {
+  // The tile above already counts them; the notice is only worth its room when it can fetch some.
+  if (s.withoutReceipts && gmailMissing && !dismissed.missing) {
     notices.push(`
       <div class="tc-receipt-alert is-warn" id="tc-notice-missing">
         <span class="tc-alert-glyph" aria-hidden="true"><svg class="ic" focusable="false"><use href="#ic-alert"/></svg></span>
         <div class="tc-alert-info">
           <strong>${s.withoutReceipts} expense${s.withoutReceipts === 1 ? '' : 's'} without a receipt</strong>
-          <span>Add them before you file your taxes.</span>
           ${gmailMissing ? `<button type="button" class="btn gold sm tc-alert-cta" data-tc-action="backfill-gmail-receipts">Fetch ${gmailMissing} missing Gmail receipt${gmailMissing === 1 ? '' : 's'}</button>` : ''}
         </div>
         <button class="tc-alert-dismiss" type="button" onclick="dismissReceiptNotice('missing')" title="Dismiss this notice" aria-label="Dismiss notice">✕</button>
