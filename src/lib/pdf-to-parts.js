@@ -1,7 +1,7 @@
 // Converts inline PDF receipt parts into extracted text + JPEG page images
 // for non-Gemini Vertex Model Garden models (e.g. DeepSeek V4.1 Flash) that
 // accept text and image_url parts but reject raw application/pdf file parts.
-import { ensurePdfJs } from './external-scripts.js';
+import { ensurePdfJs, pdfSource } from './external-scripts.js';
 
 export function isGoogleGeminiVertexModel(model) {
   const id = String(model || '').trim().toLowerCase();
@@ -112,7 +112,7 @@ export async function expandPdfPartsForModel(parts, opts = {}) {
     let doc = null;
     try {
       const bytes = decodeBase64ToBytes(pdf.data);
-      doc = await pdfjsLib.getDocument({ data: bytes }).promise;
+      doc = await pdfjsLib.getDocument(pdfSource(bytes)).promise;
       const totalPages = Math.max(0, Number(doc?.numPages) || 0);
       const pageCount = Math.min(totalPages, maxPages);
 

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { proxyCanadaPost, validateCanadaPostUrl, clearCanadaPostMemCache } from '../src/proxies/canadapost.js';
 import { proxyChitChats, isValidChitChatsRequest } from '../src/proxies/chitchats.js';
 import { proxyZonos } from '../src/proxies/zonos.js';
@@ -13,7 +13,8 @@ import { evaluateDueJobs } from '../src/scheduler.js';
 import { bookSheetName, normalizeCcy, rowSortKey, rowFingerprint, computeOverviewKpis, extractSpreadsheetId } from '../src/sheets.js';
 import { handleGmailAddonEvent } from '../src/gmail-addon.js';
 import { runIdempotent } from '../src/idempotency.js';
-import { resolveGoogleRedirectUri, resolveGmailAddonEndpoint, resolveRuntimeServiceAccount } from '../src/index.js';
+import { ADDON_SERVICE_ACCOUNT, PUBLISHER_EMAIL } from '../src/config.js';
+import { isAllowedAddonCaller, resolveGoogleRedirectUri, resolveGmailAddonEndpoint, resolveRuntimeServiceAccount } from '../src/index.js';
 
 function createFakeDb() {
   const store = new Map();
@@ -376,13 +377,56 @@ describe('Phase 4 & 5 — Scheduler Tick, Sheets Helpers, Idempotency & Gmail Ad
     expect(JSON.parse(saved.data).amount).toBe(55.25);
   });
 
+  it("lets only this project's add-ons account, or the publisher, call the add-on endpoint", () => {
+    const allowed = (email, email_verified = true) => isAllowedAddonCaller({ email, email_verified });
+    expect(allowed(ADDON_SERVICE_ACCOUNT)).toBe(true);
+    expect(allowed(PUBLISHER_EMAIL)).toBe(true);
+    expect(allowed(PUBLISHER_EMAIL, false)).toBe(false);
+    // Anyone can make these in a Google Cloud project of their own.
+    expect(allowed('robot@somebody-else.iam.gserviceaccount.com')).toBe(false);
+    expect(allowed('service-123456789012@gcp-sa-gsuiteaddons.iam.gserviceaccount.com')).toBe(false);
+    expect(allowed('reader@example.com')).toBe(false);
+    expect(isAllowedAddonCaller(undefined)).toBe(false);
+  });
+
+  it('stores only real receipt files from the add-on, under a name and type of our own', async () => {
+    const saved = [];
+    const storageBucket = { file: (path) => ({ save: async (bytes, opts) => { saved.push({ path, type: opts.contentType }); } }) };
+    const base64 = Buffer.from('x').toString('base64');
+    await handleGmailAddonEvent({
+      commonEventObject: {
+        parameters: { addonAction: 'submit', messageId: '../../public/msg1' },
+        formInputs: { amount: { stringInputs: { value: ['5'] } }, currency: { stringInputs: { value: ['CAD'] } } },
+      },
+      attachments: [
+        { name: 'bill.pdf', mimeType: 'text/html', base64 },
+        { name: 'page.html', mimeType: 'text/html', base64 },
+        { name: 'drawing.svg', mimeType: 'image/svg+xml', base64 },
+        { name: '../photo', mimeType: 'image/jpeg', base64 },
+        { name: 'empty.pdf', mimeType: 'application/pdf', base64: '' },
+        ...Array.from({ length: 20 }, () => ({ name: 'more.png', mimeType: 'image/png', base64 })),
+      ],
+    }, { db: createFakeDb(), storageBucket });
+    expect(saved[0]).toEqual({ path: 'receipts/email-imports/publicmsg1/bill.pdf', type: 'application/pdf' });
+    expect(saved[1]).toEqual({ path: 'receipts/email-imports/publicmsg1/_photo', type: 'image/jpeg' });
+    expect(saved.slice(2).every((f) => f.type === 'image/png')).toBe(true);
+    expect(saved).toHaveLength(7);
+  });
+
   it('resolves canonical OAuth callback, add-on endpoint, and active runtime SA', () => {
     expect(resolveGoogleRedirectUri({ headers: { host: 'googleauth-bhfe23m4nq-uc.a.run.app' } }))
       .toBe('https://us-central1-lyricalmyrical-37c46.cloudfunctions.net/googleAuth/callback');
     expect(resolveGoogleRedirectUri({ headers: { host: 'us-central1-lyricalmyrical-37c46.cloudfunctions.net' } }))
       .toBe('https://us-central1-lyricalmyrical-37c46.cloudfunctions.net/googleAuth/callback');
+    // On the live server a made-up Host header changes nothing; only the emulator uses a local address.
+    expect(resolveGoogleRedirectUri({ headers: { host: '127.0.0.1:5001' } }))
+      .toBe('https://us-central1-lyricalmyrical-37c46.cloudfunctions.net/googleAuth/callback');
+    expect(resolveGmailAddonEndpoint({ headers: { 'x-forwarded-host': 'localhost.example.com' } }))
+      .toBe('https://us-central1-lyricalmyrical-37c46.cloudfunctions.net/gmailAddon');
+    vi.stubEnv('FUNCTIONS_EMULATOR', 'true');
     expect(resolveGoogleRedirectUri({ headers: { host: '127.0.0.1:5001' } }))
       .toBe('http://127.0.0.1:5001/lyricalmyrical-37c46/us-central1/googleAuth/callback');
+    vi.unstubAllEnvs();
     expect(resolveGmailAddonEndpoint({ headers: { host: 'gmailaddon-bhfe23m4nq-uc.a.run.app' } }))
       .toBe('https://us-central1-lyricalmyrical-37c46.cloudfunctions.net/gmailAddon');
     expect(resolveRuntimeServiceAccount({})).toBe('inventory-functions@lyricalmyrical-37c46.iam.gserviceaccount.com');
