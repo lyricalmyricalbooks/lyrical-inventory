@@ -17,7 +17,7 @@ const body = page.locator('#booknet-body');
 async function fits(where, root = '#tab-booknet') {
   const found = await page.evaluate(({ root, phone }) => {
     const seen = [...document.querySelectorAll(`${root} *`)].filter((el) => el.getClientRects().length && !el.closest('.bn-cover, svg'));
-    const name = (el) => `${el.className || el.tagName} "${(el.innerText || el.value || '').slice(0, 30)}"`;
+    const name = (el) => `${el.className || el.tagName} "${(el.innerText || el.value || '').slice(0, 90)}"`;
     const cut = seen.filter((el) => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline' && !el.matches('select, input, textarea')).map(name);
     const small = seen.filter((el) => el.matches('button, summary, select, input:not([type="checkbox"])') && el.getBoundingClientRect().height < (phone ? 44 : 36)).map(name);
     const over = [];
@@ -27,8 +27,8 @@ async function fits(where, root = '#tab-booknet') {
         if (Math.min(r.right, q.right) - Math.max(r.left, q.left) > 1 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 1) over.push(`${name(a)} / ${name(b)}`);
       }));
     }
-    const map = seen.filter((el) => el.matches('.bn-stat, .bn-stat > *, h3, .bk-list, .bk-row, .bk-row > *, .bk-item, .bk-item > *, .btn, .pill, .bk-steps, .bk-fold, .bk-fold > summary, .form-group, .form-group > *, .modal, .modal-title, .modal-footer, .bk-edit-lead, .section-subcopy, .sec-head'))
-      .slice(0, 90).map((el) => { const r = el.getBoundingClientRect(); const c = getComputedStyle(el); return `${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)} ${c.fontSize}/${c.fontWeight} ${c.color} on ${c.backgroundColor} ${name(el).replace(/\n/g, ' ')}`; });
+    const map = [...document.querySelectorAll(`${root} :is(.bn-stat, .bn-cover, .bk-item, .bk-row, .btn, .modal-title, .modal-footer, .bk-facts)`)].filter((el) => el.getClientRects().length)
+      .slice(0, 34).map((el) => { const r = el.getBoundingClientRect(); const c = getComputedStyle(el); return `${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)} ${c.fontSize}/${c.fontWeight} ${c.color} on ${c.backgroundColor} ${name(el).replace(/\n/g, ' ')}`; });
     return { cut, small, over, map };
   }, { root, phone: where.startsWith('phone') });
   console.log(`  [${where}]\n    ${found.map.join('\n    ')}`);
@@ -66,7 +66,7 @@ await rig.run(async () => {
   await wideShot('desktop');
   await size(1280, 900); await fits('desktop'); await shot('desktop-full', { fullPage: true });
   await page.evaluate(() => { document.documentElement.classList.add('theme-dark'); document.body.classList.add('theme-dark'); });
-  await page.waitForTimeout(250); await shot('desktop-night', { fullPage: true });
+  await page.waitForTimeout(250); await fits('desktop night'); await shot('desktop-night', { fullPage: true });
   await page.evaluate(() => { document.documentElement.classList.remove('theme-dark'); document.body.classList.remove('theme-dark'); });
   await size(390, 844);
 

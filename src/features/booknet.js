@@ -176,7 +176,10 @@ function tilesHtml({ inFile, out, checks, changes }) {
 const sectionHtml = (title, lead, body) => `<section class="bk-section"><h3>${title}</h3><p class="bk-lead-text">${lead}</p><div class="bk-list">${body}</div></section>`;
 const nameOf = (e) => e.title.title || 'Untitled book';
 const coverOf = (e) => coverHtml({ title: nameOf(e), author: peopleLine(e) }, e.at);
-const peopleLine = (e) => e.title.people.map((p) => `${p.first} ${p.last}`.trim())[0] || e.book?.author || '';
+const peopleLine = (e) => {
+  const names = e.title.people.map((p) => `${p.first} ${p.last}`.trim());
+  return names.length > 2 ? `${names[0]} and ${names.length - 1} others` : names.join(' and ') || e.book?.author || '';
+};
 
 const PILL_TONE = { 21: 'green', 31: 'amber', 10: 'blue' };
 
