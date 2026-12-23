@@ -361,6 +361,9 @@ function receiptFinderDependencies() {
         }
       }
     },
+    stripeKey: () => import('./bank-shop-paid.js').then(m => m.stripeKey()),
+    payShopSales: ids => import('./bank-shop-paid.js').then(m => m.payShopSales(ids)),
+    oweShopSales: rows => import('./bank-shop-paid.js').then(m => m.oweShopSales(rows)),
     bankEnterpriseData: () => ({
       books: BOOKS,
       states,

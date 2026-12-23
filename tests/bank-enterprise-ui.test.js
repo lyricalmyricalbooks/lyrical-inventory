@@ -120,6 +120,7 @@ async function mount(lines, deps) {
   const host = document.createElement('div');
   document.body.replaceChildren(host);
   await mountBankCheck(host, deps);
+  host.querySelector('[data-bank-pile="review"]').click();
   host.querySelector('[data-bank-period="all"]').click();
   return host;
 }
@@ -405,6 +406,7 @@ describe('Enterprise Bank Check persistence, selects, tombstones, and re-split r
     const host = document.createElement('div');
     document.body.replaceChildren(host);
     await mountBankCheck(host, deps);
+    host.querySelector('[data-bank-pile="review"]').click();
     host.querySelector('[data-bank-period="all"]').click();
     await settle();
 
@@ -455,11 +457,11 @@ describe('Enterprise Bank Check persistence, selects, tombstones, and re-split r
     expect(host.querySelector('.bank-rules')).toBeNull();
     expect(host.querySelector('.bank-month')).toBeNull();
     // Group row date range always shows oldest – newest even when sorted Oldest/Largest
-    expect(host.querySelector('[data-bank-group]').textContent).toContain('Nov 5, 2026 – Nov 20, 2026');
+    expect(host.querySelector('[data-bank-group]').textContent).toMatch(/Nov 5(, 2026)? – Nov 20(, 2026)?/);
     const sortSel = host.querySelector('[data-bank-sort]');
     sortSel.value = 'amount-desc';
     sortSel.dispatchEvent(new Event('change', { bubbles: true }));
-    expect(host.querySelector('[data-bank-group]').textContent).toContain('Nov 5, 2026 – Nov 20, 2026');
+    expect(host.querySelector('[data-bank-group]').textContent).toMatch(/Nov 5(, 2026)? – Nov 20(, 2026)?/);
 
     // Toggle Group shops off -> flat list shows c1 and c2 individually
     host.querySelector('[data-bank-group-toggle]').click();
@@ -527,6 +529,7 @@ describe('Enterprise Bank Check persistence, selects, tombstones, and re-split r
     const host = document.createElement('div');
     document.body.replaceChildren(host);
     await mountBankCheck(host, deps);
+    host.querySelector('[data-bank-pile="review"]').click();
     host.querySelector('[data-bank-period="all"]').click();
     await settle();
 

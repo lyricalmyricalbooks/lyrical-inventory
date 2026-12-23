@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { cleanBankData, mergeBankData } from '../src/lib/bank-sort.js';
 
-const ALL_22_FIELDS = [
+const ALL_FIELDS = [
   'lines',
   'links',
   'linkTimes',
@@ -21,6 +21,8 @@ const ALL_22_FIELDS = [
   'depositAnswers',
   'depositLinks',
   'depositCats',
+  'shopPaid',
+  'noReceipt',
   'reconciliations',
   'accountMeta',
   'auditLog',
@@ -58,6 +60,8 @@ function fullBankFixture() {
     depositAnswers: { d1: { v: 'sale', at: 100 } },
     depositLinks: { d1: { v: 'inv-1', at: 100 } },
     depositCats: { d1: { v: 'Book Sales', at: 100 } },
+    shopPaid: { d1: { key: 'consale:b:1', rows: [{ id: 'consale:b:1', owed: 48 }], at: 100 } },
+    noReceipt: { l1: { none: true, at: 100 } },
     reconciliations: {
       rec1: { id: 'rec1', account: 'TD Chequing', statementDate: '2026-11-30', status: 'locked', clearedIds: ['l1'], at: 100 },
     },
@@ -66,17 +70,17 @@ function fullBankFixture() {
   };
 }
 
-describe('Bank Check 22-field cleaner regression', () => {
-  it('preserves every single one of the 22 canonical fields through cleanBankData', () => {
+describe('Bank Check every-field cleaner regression', () => {
+  it('preserves every single one of the canonical fields through cleanBankData', () => {
     const raw = fullBankFixture();
     const cleaned = cleanBankData(raw);
-    expect(Object.keys(cleaned).sort()).toEqual([...ALL_22_FIELDS].sort());
-    for (const key of ALL_22_FIELDS) {
+    expect(Object.keys(cleaned).sort()).toEqual([...ALL_FIELDS].sort());
+    for (const key of ALL_FIELDS) {
       expect(cleaned[key]).toEqual(raw[key]);
     }
   });
 
-  it('merges concurrent device updates across all 22 fields without dropping locked reconciliations or Enterprise fields', () => {
+  it('merges concurrent device updates across all fields without dropping locked reconciliations or Enterprise fields', () => {
     const saved = fullBankFixture();
     const local = {
       ...fullBankFixture(),
@@ -93,7 +97,7 @@ describe('Bank Check 22-field cleaner regression', () => {
     };
 
     const merged = cleanBankData(mergeBankData(cleanBankData(saved), cleanBankData(local)));
-    expect(Object.keys(merged).sort()).toEqual([...ALL_22_FIELDS].sort());
+    expect(Object.keys(merged).sort()).toEqual([...ALL_FIELDS].sort());
     expect(merged.memos.l1.text).toBe('Updated memo');
     expect(merged.answers.l2.v).toBe('personal');
     expect(merged.depositCats.d2.v).toBe('Wholesale');

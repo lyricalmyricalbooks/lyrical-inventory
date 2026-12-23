@@ -355,6 +355,8 @@ const MIN_EXPORTS = {
   'receipt-finder.js': 4,
   // One tab in the receipts window: mount it, and show one charge from a link.
   'bank-check.js': 2,
+  // Mark a shop's sales paid, make them owed again, and the key to read payouts with.
+  'bank-shop-paid.js': 3,
   // Written as a feature module from the start: start it, the opener registry
   // and its "not found" notice, open a record, the row helpers the openers
   // share (wait for it, pick it out, find it), the bank copy the trail reads,
@@ -443,7 +445,7 @@ describe('feature modules are the only home of what they own', () => {
       // in tests/lazy-screens.test.js instead.
       const lazy = new RegExp(`lazyFeature\\(\\(\\) => import\\('\\./features/${file.replace('.', '\\.')}'\\)`).test(mainJs);
       // A tab loaded on demand by another feature (the bank check, by receipts.js).
-      const lazyInFeature = file === 'bank-check.js'
+      const lazyInFeature = ['bank-check.js', 'bank-shop-paid.js'].includes(file)
         && fs.readFileSync(path.join(featureDir, 'receipts.js'), 'utf8').includes(`import('./${file}')`);
 
       it('has everything main.js still uses imported back', () => {

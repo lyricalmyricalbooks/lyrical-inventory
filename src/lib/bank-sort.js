@@ -619,7 +619,7 @@ function mergeRules(a, b) {
 const objMap = value => (value && typeof value === 'object' && !Array.isArray(value) ? { ...value } : {});
 
 /**
- * Canonical 22-field normalizer for Bank Check state across every reader/writer
+ * Canonical normalizer for Bank Check state across every reader/writer
  * so no sync path ever drops Enterprise fields (`splits`, `memos`, `deposit*`,
  * `reconciliations`, `accountMeta`, `auditLog`).
  */
@@ -645,6 +645,8 @@ export function cleanBankData(saved, { maxLines = 3000 } = {}) {
     depositAnswers: objMap(saved?.depositAnswers),
     depositLinks: objMap(saved?.depositLinks),
     depositCats: objMap(saved?.depositCats),
+    shopPaid: objMap(saved?.shopPaid),
+    noReceipt: objMap(saved?.noReceipt),
     reconciliations: objMap(saved?.reconciliations),
     accountMeta: objMap(saved?.accountMeta),
     auditLog: Array.isArray(saved?.auditLog) ? saved.auditLog.slice(0, 500) : [],
@@ -689,6 +691,9 @@ export function mergeBankData(saved, local) {
     depositAnswers: mergeStamped(s.depositAnswers, l.depositAnswers),
     depositLinks: mergeStamped(s.depositLinks, l.depositLinks),
     depositCats: mergeStamped(s.depositCats, l.depositCats),
+    // Consignment sales a shop's payment marked paid, and costs that have no receipt to find.
+    shopPaid: mergeStamped(s.shopPaid, l.shopPaid),
+    noReceipt: mergeStamped(s.noReceipt, l.noReceipt),
     reconciliations: mergeStamped(s.reconciliations, l.reconciliations),
     accountMeta: mergeStamped(s.accountMeta, l.accountMeta),
     auditLog: mergeAuditArrays(s.auditLog, l.auditLog),

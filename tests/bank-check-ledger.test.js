@@ -42,6 +42,7 @@ async function mount(lines, deps) {
   const host = document.createElement('div');
   document.body.replaceChildren(host);
   await mountBankCheck(host, deps);
+  host.querySelector('[data-bank-pile="review"]').click();
   host.querySelector('[data-bank-period="all"]').click();
   return host;
 }
