@@ -36,4 +36,6 @@ export const OPEN_CALL_EXPORTS = [
   'closeOcEditModal', 'renderOcEditModalContent', 'ocClearUndeliverable', 'saveOcContributor',
   'downloadOcAttachment', 'ocUpdateBulkPreview', 'ocSaveTemplates', 'exportOpenCallCSV',
   'insertFormattingTag', 'serializeEditorHtml', 'deserializeHtmlToEditor',
+  'ocNow_', 'ocKeep_', 'ocEnsureTemplates_', 'ocBulkEligible_', 'ocSendStage_', 'ocScanFor_', 'ocFindSubmissions_',
+  'ocTakeSubmissions_', 'ocSaveSchedule_',
 ];

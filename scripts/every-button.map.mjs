@@ -66,7 +66,7 @@ export const LOOKS = names(`
   ocImportGmailSearch ocImportGmailSelectAll ocLoadSenderAliases ocMarkTmplDirty ocPreviewModalEditInWizard ocRefreshLatestEmails
   ocReplyDraft ocSearch ocSelectAllVisible ocSelectArtist ocSetSort ocSetTmplTab ocToggleAddPanel ocToggleColorPalette ocToggleImport
   ocToggleInlineThread ocTogglePhotoPick ocToggleResend ocToggleSection ocToggleSelect ocUpdateBulkPreview ocUpdateTmplPreview
-  addOcPhotoChip removeOcPhotoChip checkOcEmailTypo ocSwitchProject
+  addOcPhotoChip removeOcPhotoChip checkOcEmailTypo ocSwitchProject applyOcEmailCorrection ocApplyColor
 `);
 
 /**
@@ -126,6 +126,25 @@ export const BY = {
   approve_author_entry: names('approveSubmission'),
   reject_author_entry: names('rejectSubmission'),
   undo_settlement: names('undoRecordedArtistSettlement'),
+  // Open Call (src/agent/steps/open-call.js)
+  new_call: names('ocCreateProject'),
+  rename_call: names('ocRenameProject'),
+  delete_call: names('ocDeleteProject'),
+  add_people: names('ocAdd ocRunImport'),
+  bring_in_from_email: names('ocImportGmailConfirm'),
+  change_person: names('saveOcContributor ocAddPhotoToContributor ocRemovePhotoFromContributor'),
+  mark_stage: names('ocToggle'),
+  remove_people: names('ocDelete ocRemoveSelected executeOcBulkRemove'),
+  clear_bounce: names('ocClearUndeliverable'),
+  look_for_replies: names('ocScanReplies ocScanRepliesSingle'),
+  approve_answers: names('ocApproveProposal ocApproveAllProposals'),
+  dismiss_answers: names('ocDismissProposal'),
+  leave_out_emails: names('ocOutboxRemove'),
+  send_ready_emails: names('ocOutboxSendAll'),
+  email_people: names('ocPreviewModalSend sendOcBulkEmails'),
+  write_to_person: names('ocSendQuickReply'),
+  change_email_words: names('ocSaveTemplates'),
+  look_by_itself: names('ocSetServerSchedule'),
 };
 
 /** Not the assistant's, and why. Keys, passwords, signing in and connected accounts are always the owner's own (23 December 2026). */
@@ -154,11 +173,6 @@ export const OWN = {
 
 /** Not something to ask the assistant for yet, by screen. Shorten these: take a name out as soon as it can. */
 export const NOT_YET = {
-  'Open Call': names(`
-    applyOcEmailCorrection executeOcBulkRemove ocAdd ocAddPhotoToContributor ocApplyColor ocApproveAllProposals ocApproveProposal
-    ocClearUndeliverable ocCreateProject ocDelete ocDeleteProject ocDismissProposal ocImportGmailConfirm ocOutboxRemove ocOutboxSendAll
-    ocPreviewModalSend ocRemovePhotoFromContributor ocRemoveSelected ocRenameProject ocRunImport ocSaveTemplates ocScanReplies
-    ocScanRepliesSingle ocSendQuickReply ocSetServerSchedule ocToggle saveOcContributor sendOcBulkEmails`),
   'Mailing list': names(`
     addAllBuyersToMailingList addBuyerToMailingList addManualSubscriber applyMailingEmailCorrection removeFromMailingList
     toggleCustomerSuppress toggleMailingAutoAdd retryCampaignEmail saveCampaignDraft customerPullDeeper customerPullStripe`),

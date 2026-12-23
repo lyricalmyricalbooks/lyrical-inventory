@@ -36,10 +36,10 @@ import { READ_THIS, givenBlock, givenSentHtml, shortGiven } from '../agent/given
 import { FACE } from '../agent/views/note-view.js';
 import { entriesHtml } from '../agent/views/entries-view.js';
 import { pressHtml } from '../agent/views/press-view.js';
-import { planPress, pressGap, sign } from '../agent/press-rules.js';
+import { planPress, pressGap, pressLine, sign } from '../agent/press-rules.js';
 import { doPress, pressBlocked } from '../agent/press-saves.js';
 import { lineText, moneyOf } from '../agent/entries.js';
-import { bankFor, currentBankData, entriesContext, needsBank, readCard, readyBank, saveEntries, takeBackEntries, whyNotBack } from '../agent/record-entries.js';
+import { bankFor, currentBankData, entriesContext, needsBank, readCard, readyBank, readySteps, saveEntries, takeBackEntries, whyNotBack } from '../agent/record-entries.js';
 import { friendlyChatError, runIntelTurn } from '../lib/gemini-chat.js';
 import { askGeminiOrBackup } from '../lib/gemini-quota.js';
 import { friendlyOpenRouterError, runOpenRouterTurn } from '../lib/openrouter-chat.js';
@@ -402,7 +402,7 @@ function pressCard(b) {
 let wordsTimer;
 function typePressWords(el) {
   const b = INTEL_PROPOSALS.get(el.dataset.batch);
-  if (b?.kind !== 'press' || b.status !== 'open' || isAuthor() || !['words', 'subject'].includes(el.dataset.name)) return;
+  if (b?.kind !== 'press' || b.status !== 'open' || isAuthor() || !b.plan?.edit?.some((f) => f.name === el.dataset.name)) return;
   b.items[0].press[el.dataset.name] = el.value;
   clearTimeout(wordsTimer);
   wordsTimer = setTimeout(saveIntelThread, 800);
@@ -425,7 +425,7 @@ async function pressButton(b, mark) {
   const gap = pressGap(plan);
   if (gap) return again(gap);
   Object.assign(b, { plan, problem: '', summary: plan.title });
-  Object.assign(item, { record: plan.title, fieldLabel: plan.button, afterText: plan.summary });
+  Object.assign(item, pressLine(plan));
   if (!(await operation.claim(b, b.items))) return;
   // Kept before it is done: if the app closes half way, the card says to check instead of offering it again.
   Object.assign(b, { status: 'applied', how: 'pressing', step: '' });
@@ -1459,6 +1459,7 @@ export {
   entriesContext,
   bankFor,
   readyBank,
+  readySteps,
   readCard,
   markUndone,
   takeBackEntries,

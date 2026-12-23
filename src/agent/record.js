@@ -3,6 +3,7 @@
 // hands back its own part. Pure.
 import { BOOK_EXPENSE_OP_TYPE } from './expense-op.js';
 import { fromWebsite } from './website.js';
+import { STEP_TOOLS } from './steps/index.js';
 import { workflows } from './work.js';
 
 const PRIVATE = /contact|email|phone|address/i;
@@ -19,7 +20,7 @@ const LOOKED = {
   askWebsiteHelper: 'the website',
   planJob: 'both apps',
 };
-const PREPARES = new Set(['proposeEdits', 'recordEntries', 'changeRecords', 'sortBank', 'changeSettings', 'prepareButton', 'prepareWork', 'prepareWebsiteChange']);
+const PREPARES = new Set(['proposeEdits', 'recordEntries', 'changeRecords', 'sortBank', 'changeSettings', 'prepareButton', 'prepareWork', 'prepareWebsiteChange', ...STEP_TOOLS.map((t) => t.name)]);
 /** Tool names in the owner's words, each once. */
 export const lookedAt = (names = []) => [
   ...new Set(names.filter((n) => !PREPARES.has(n)).map((n) => LOOKED[n] || 'your records')),

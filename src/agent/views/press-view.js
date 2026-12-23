@@ -34,6 +34,6 @@ export function pressHtml(b, plan, mark, esc) {
     ${b.said ? `<p>${esc(b.said)}</p>` : ''}
     ${b.problem ? `<p class="ag-problem" role="alert">${esc(b.problem)}</p>` : ''}
     ${open ? `<div class="ag-answer">${stop ? '' : `<button type="button" class="ag-b ag-b-ink" data-action="intel.apply" data-batch="${esc(b.id)}" data-mark="${esc(mark)}">${esc(plan.button)}</button>`}<button type="button" class="ag-b" data-action="intel.dismiss" data-batch="${esc(b.id)}">${stop ? 'Put it away' : 'Leave it'}</button></div>
-    ${stop ? '' : '<small>There is no Undo after you press.</small>'}` : links ? `<div class="ag-answer">${links}</div>` : ''}
+    ${stop ? '' : `<small>${esc(plan.back || 'There is no Undo after you press.')}</small>`}` : links ? `<div class="ag-answer">${links}</div>` : ''}
   </section>`;
 }
