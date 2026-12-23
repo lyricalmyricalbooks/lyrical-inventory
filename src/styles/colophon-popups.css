@@ -118,6 +118,10 @@ html:scope:not(#_):not(#__):not(#___):not(#____):not(#_____) {
     .email-import-tabs .modal-tab-btn { min-height: 62px !important; padding: 10px 10px 10px 56px !important; } .email-import-tabs .modal-tab-btn .tab-icon { left: 10px; width: 36px !important; height: 36px !important; margin-top: -18px !important; }
     .inv-item-row { padding: 14px !important; } .inv-item-row .inv-item-nums { grid-template-columns: 1fr 1fr !important; }
     #inv-view-bar { grid-template-columns: minmax(0, 1fr) auto; padding: 18px; } #inv-view-bar .modal-close-btn { grid-column: 2; } #inv-view-bar .inv-view-actions { grid-column: 1 / -1; grid-row: 2; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); } #inv-view-bar .inv-view-actions .btn { padding-inline: 8px !important; justify-content: center; } #inv-view-bar #inv-mark-paid-btn { grid-column: 1 / -1; } .inv-view-scroll { padding: 12px !important; }
+    /* The one black button takes the phone's whole second row, so its words never touch its edges. */
+    #inv-view-bar #inv-send-btn { grid-column: 1 / -1; }
+    /* On a phone's preview the address takes its own row, so the amount due is never cut off (the PDF keeps three columns). */
+    #m-invoice-view .inv-meta-grid { grid-template-columns: 1fr 1fr !important; gap: 18px !important; } #m-invoice-view .inv-meta-grid > :first-child { grid-column: 1 / -1; }
     .cl-menu { position: fixed; inset: auto 10px 10px !important; position-area: none; width: auto; margin: 0; } .cl-menu-item { min-height: 50px; }
     .modal .book-modal-financial-strip, #m-add-book .preset-chips-wrap { grid-template-columns: 1fr 1fr !important; } .book-modal-stepper .modal-tab-btn { flex-direction: column; gap: 5px; padding: 8px 4px !important; } .accent-picker-wrap { flex-wrap: wrap !important; }
     .tcc-controls-bar { grid-template-columns: minmax(0, 1fr); } .tcc-quick-actions { justify-content: flex-start !important; } .tcc-modal-footer > div:last-child { flex: 1; justify-content: flex-end; }

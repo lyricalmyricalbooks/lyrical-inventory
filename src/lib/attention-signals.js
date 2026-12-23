@@ -33,6 +33,8 @@ import { findDeductionGaps } from './deduction-gaps.js';
 import { recurringStatus } from './recurring.js';
 import { unshippedOrders } from './order-followups.js';
 import { plural } from './plural.js';
+import { websiteOrderUrl } from './app-switch.js';
+import { isWebsiteInvoice, paidHereOnly } from './website-invoice.js';
 
 /** The four buckets the To-do tab groups by, in display order. */
 export const SIGNAL_GROUPS = ['orders', 'website', 'stock', 'money', 'catalogue', 'setup'];
@@ -192,6 +194,7 @@ function moneySignals(book, s, out, ctx) {
   let overdue = 0;
   let noDueDate = 0;
   let drafts = 0;
+  const fromWebsite = [];
   // The last invoice of each kind: when there is only one, the button opens
   // that invoice rather than the list.
   const one = { overdue: null, noDueDate: null, drafts: null };
@@ -201,6 +204,8 @@ function moneySignals(book, s, out, ctx) {
     if (status === 'sent') {
       if (inv.dueDate) { if (inv.dueDate < today) { overdue++; one.overdue = inv; } }
       else { noDueDate++; one.noDueDate = inv; }
+    } else if (status === 'draft' && isWebsiteInvoice(inv)) {
+      fromWebsite.push(inv);
     } else if (status === 'draft') {
       drafts++; one.drafts = inv;
     }
@@ -208,6 +213,33 @@ function moneySignals(book, s, out, ctx) {
   const invoiceFix = (count, inv) => (count === 1 && inv?.id != null
     ? openInvoice(inv)
     : { label: 'Open invoices', ...openBook(book.id, 'consignment', 'invoices') });
+  // A bookshop ordered on the website and is waiting for its bill.
+  for (const inv of fromWebsite) {
+    out.push({
+      id: `money-web-invoice:${inv.id}`,
+      group: 'money',
+      status: 'warn',
+      icon: '📄',
+      label: `${inv.storeName || 'A bookshop'}: invoice ready to send`,
+      detail: `They ordered on your website for ${fmt(inv.total || 0, inv.currency)}. Check the invoice, then send it.`,
+      bookId: book.id,
+      fix: { ...openInvoice(inv), label: 'Check and send' },
+    });
+  }
+  // Paid here, still owed there: the website decides, so it has to be told.
+  for (const inv of (s.invoices || [])) {
+    if (!paidHereOnly(inv, s.hist)) continue;
+    out.push({
+      id: `money-web-invoice-paid:${inv.id}`,
+      group: 'money',
+      status: 'warn',
+      icon: '🌐',
+      label: `${inv.storeName || 'A bookshop'}: mark the order paid on your website`,
+      detail: `Invoice ${inv.num} is paid here, but the website still counts the order as owed. Open the order there and mark it paid.`,
+      bookId: book.id,
+      fix: { label: 'Open on the website', kind: 'website', href: websiteOrderUrl(inv.webOrderId) },
+    });
+  }
   if (overdue > 0) {
     out.push({
       id: `money-invoice-overdue:${book.id}`,

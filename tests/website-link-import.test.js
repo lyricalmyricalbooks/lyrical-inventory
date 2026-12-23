@@ -7,6 +7,7 @@
 import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import { loadApp, makeBook } from './helpers/load-app.js';
 import { planWebsitePublish } from '../src/lib/website-link.js';
+import { tradeOrder } from './helpers/trade-order.js';
 
 const BOOK = 'harbour';
 const books = [makeBook({ id: BOOK, title: 'Harbour Lights', currency: 'CA$', listPrice: 40, maxPrint: 100 })];
@@ -109,7 +110,7 @@ beforeEach(async () => {
   link.serverConsentAt = '';
   setStatus(CONSENTED);
   deliver();
-  await app.resetBook(BOOK, { hist: [] });
+  await app.resetBook(BOOK, { hist: [], invoices: [] });
   if (app.main.activeBook !== BOOK) app.window.switchBook(BOOK);
 });
 
@@ -140,6 +141,59 @@ describe('a new website order', () => {
     await waitFor(() => expect(link.docs['WEB-TWICE'].pending).toBe(false));
     expect(state().hist.filter(h => h.webOrderId === 'WEB-TWICE')).toHaveLength(1);
     expect(state().stock).toBe(98);
+  });
+});
+
+describe('a bookshop’s order on invoice', () => {
+  const ID = 'TRADE-0A1B2C3D4E';
+  const later = (n) => `2026-12-2${n}T15:00:00.000Z`;
+  const invoices = () => state().invoices || [];
+  const bring = async (over) => {
+    push(tradeOrder(over));
+    await waitFor(() => expect(link.docs[ID].pending).toBe(false));
+  };
+
+  it('takes the copies out and drafts one invoice, saved with the sale', async () => {
+    await bring();
+    expect(state().hist.find(h => h.webOrderId === ID)).toMatchObject({ qty: 5, price: 24, webPaymentStatus: 'invoiced' });
+    expect(invoices()).toHaveLength(1);
+    expect(invoices()[0]).toMatchObject({ webOrderId: ID, status: 'draft', storeName: 'Harbour Books', total: 141.23, bookIds: [BOOK] });
+    expect(app.cloud.lastSave(BOOK).state.invoices).toHaveLength(1);
+
+    await bring({ hash: 'h2', sourceUpdatedAt: later(4), fulfillment: { ...tradeOrder().fulfillment, status: 'shipped' } });
+    expect(invoices()).toHaveLength(1);
+  });
+
+  it('a draft the owner deletes never comes back', async () => {
+    await bring();
+    await app.window.deleteInvoice(invoices()[0].id, { asked: true });
+    await bring({ hash: 'h2', sourceUpdatedAt: later(4) });
+    expect(invoices()).toHaveLength(0);
+  });
+
+  it('is settled when the website says the money arrived', async () => {
+    await bring();
+    await bring({ hash: 'h2', sourceUpdatedAt: later(5), paymentStatus: 'paid' });
+    expect(invoices()[0]).toMatchObject({ status: 'paid', paidMethod: 'Marked paid on the website' });
+    expect(state().hist.filter(h => h.webOrderId === ID)).toHaveLength(1);
+  });
+
+  it('is withdrawn, and the copies come back, when the order is called off', async () => {
+    const before = state().stock;
+    await bring();
+    await bring({ hash: 'h2', sourceUpdatedAt: later(5), paymentStatus: 'cancelled', books: { [BOOK]: { ...tradeOrder().books.harbour, net: 0, restocked: 5 } } });
+    expect(invoices()[0].status).toBe('cancelled');
+    expect(state().hist.find(h => h.webOrderId === ID)).toMatchObject({ voided: true, voidedReason: 'Cancelled on the website' });
+    expect(state().stock).toBe(before);
+  });
+
+  it('keeps its website order when the owner edits it', async () => {
+    await bring();
+    const { id, num } = invoices()[0];
+    app.window.openCreateInvoice(null, id);
+    app.window.saveInvoice('sent');
+    expect(invoices()).toHaveLength(1);
+    expect(invoices()[0]).toMatchObject({ id, num, status: 'sent', webOrderId: ID, storeContact: 'Robin Vale', total: 141.23 });
   });
 });
 

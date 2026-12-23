@@ -80,6 +80,7 @@ import {
   pruneKept,
 } from '../lib/link-details.js';
 import { coverHtml } from './bento.js';
+import { addWebsiteInvoice, updateWebsiteInvoice } from './invoices.js';
 import { unvoidHistEntry, voidHistEntry, writeOrderToLedger } from './sales-ledger.js';
 
 const SENT_KEY = 'lm-website-shipments-sent';
@@ -502,6 +503,11 @@ async function importOnce() {
       const result = applyAction(action, plan);
       if (result) { touched.add(action.bookId); counts[result]++; }
     });
+    const web = _docs.get(plan.orderId)?.web;
+    if (web && web.trade) {
+      const billed = invoiceForPlan(plan, web);
+      if (billed) touched.add(billed);
+    }
     marks.push({ orderId: plan.orderId, hash: plan.hash, effect: plan.effect, decisions: plan.decisions || {}, replyAt: plan.replyAt });
   });
   go.forEach(plan => { delete _decisions[plan.orderId]; });
@@ -525,6 +531,25 @@ async function importOnce() {
   }
   // The rest come in on the next run: marking these done changes the inbox,
   // and that snapshot starts it.
+}
+
+/**
+ * A bookshop's order on invoice: draft its invoice in the same save as its sale
+ * (so one the owner deletes never comes back), then follow what the website
+ * says about the money. Returns the book whose invoices changed, or ''.
+ */
+function invoiceForPlan(plan, web) {
+  const first = plan.actions.find(a => a.bookId === web.firstBook) || plan.actions[0];
+  if (first && (first.kind === 'new' || first.kind === 'adopt')) {
+    const bookId = addWebsiteInvoice({ ...web, orderId: plan.orderId }, first.bookId);
+    if (bookId) return bookId;
+  }
+  return updateWebsiteInvoice({ ...web, orderId: plan.orderId });
+}
+
+/** Why a website sale no longer counts, in the owner's words. */
+function voidReason(paymentStatus) {
+  return paymentStatus === 'cancelled' ? 'Cancelled on the website' : 'Refunded on the website';
 }
 
 /** Apply one planned change to the books. Returns what it counted as, or ''. */
@@ -561,7 +586,7 @@ function addWebsiteRow(bookId, row) {
   if (row.voided) {
     // Refunded with every copy back before it was ever brought in: kept as a
     // record, moves nothing, never sent to the sheet.
-    s.hist.unshift({ recordedAt: new Date().toISOString(), enteredBy: 'Website', voidedAt: Date.now(), ...row, voidedReason: 'Refunded on the website' });
+    s.hist.unshift({ recordedAt: new Date().toISOString(), enteredBy: 'Website', voidedAt: Date.now(), ...row, voidedReason: voidReason(row.webPaymentStatus) });
     recomputeAfters(s, book);
     return;
   }
@@ -577,7 +602,7 @@ function applyRowPatch(s, book, h, patch) {
   if (voided === true && !h.voided) {
     // Void with the copies it had, so the reversal matches what was taken off.
     voidHistEntry(s, book, h);
-    Object.assign(h, rest, { voidedReason: 'Refunded on the website' });
+    Object.assign(h, rest, { voidedReason: voidReason(rest.webPaymentStatus || h.webPaymentStatus) });
     recomputeAfters(s, book);
     return;
   }

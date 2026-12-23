@@ -9,6 +9,8 @@
 //   3. The buyer is refunded and both copies come back: the sale is voided and
 //      the stock returns.
 //   4. The Website orders screen says the order came in.
+//   5. A bookshop orders on invoice: the copies go out and one draft invoice
+//      waits at the top of Invoices with "Check and send". Paid on the website, it is settled.
 //
 // The website is the stand-in in scripts/phone-shots/fake-website.js: its
 // publish runs the real server rules (planWebsitePublish) against what the app
@@ -17,6 +19,7 @@
 //   npm run e2e
 //   node scripts/e2e/website-order.mjs
 import { startRig } from './rig.mjs';
+import { tradeOrder } from '../../tests/helpers/trade-order.js';
 
 const BOOK = 'harbour';
 const ID = 'WEB-E2E1';
@@ -95,4 +98,24 @@ await rig.run(async () => {
   await page.evaluate(() => window.switchTab('website'));
   const card = (await page.locator('#web-link-card').innerText()).replace(/\s+/g, ' ');
   check(/Up to date/i.test(card) && /just now/i.test(card), 'the card says up to date, last brought in just now', card.slice(0, 160));
+
+  step('A bookshop orders on invoice');
+  const before = (await rig.book(BOOK)).stock;
+  const shop = tradeOrder();
+  const inBooks = (hash) => page.waitForFunction(({ id, hash }) => window.__shotsWeb.docs[id]?.imported?.hash === hash, { id: shop.orderId, hash }, { timeout: 10000 });
+  await send(shop);
+  await inBooks('h1');
+  check((await rig.book(BOOK)).stock === before - 5, 'its five copies leave the count');
+  await page.evaluate((b) => { window.switchBook(b); window.switchTab('consignment'); window.setConSection('invoices'); }, BOOK);
+  const first = page.locator('#invoices-list .invoice-card').first();
+  const words = (await first.innerText()).replace(/\s+/g, ' ');
+  check(/INV-TRADE-2026-001/.test(words) && /From your website/.test(words) && /CA\$141\.23/.test(words) && /Draft/i.test(words), 'its draft invoice is first in the list, at the order’s exact total', words);
+  await first.getByRole('button', { name: 'Check and send' }).click();
+  check(await page.locator('#inv-send-btn').isVisible() && !(await page.locator('#inv-mark-paid-btn').isVisible()), 'opening it offers Send invoice as the one main button');
+  await page.evaluate(() => window.closeM('invoice-view'));
+  await send(tradeOrder({ hash: 'h2', sourceUpdatedAt: '2026-12-27T15:00:00.000Z', paymentStatus: 'paid' }));
+  await inBooks('h2');
+  await page.evaluate(() => window.renderInvoices());
+  const after = (await page.locator('#invoices-list .invoice-card').filter({ hasText: 'INV-TRADE-2026-001' }).innerText()).replace(/\s+/g, ' ');
+  check(/Paid/i.test(after) && !/Check and send/.test(after), 'marked paid on the website, the invoice is settled here', after);
 });

@@ -38,8 +38,12 @@ export const WEBSITE_IMPORT_BATCH = 50;
 export const WEAK_MATCH_DAYS = 3;
 /** Website fulfilment states that mean the parcel has left (or been collected). */
 export const WEBSITE_SHIPPED_STATES = new Set(['shipped', 'out_for_delivery', 'delivered', 'collected']);
-/** Payment states the website pushes. Anything else is held for a person. */
-const PAYMENT_STATES = new Set(['paid', 'refund_pending', 'refunded']);
+/**
+ * Payment states the website pushes. Anything else is held for a person.
+ * 'invoiced' is a bookshop's order still to be paid: its copies have left, so it
+ * is a sale from the day it was placed. 'cancelled' is one called off before it was paid.
+ */
+const PAYMENT_STATES = new Set(['paid', 'refund_pending', 'refunded', 'invoiced', 'cancelled']);
 /** Where a label can come from, as the website expects it. */
 const LABEL_SOURCES = new Set(['canadapost', 'chitchats', 'shippo', 'hand']);
 

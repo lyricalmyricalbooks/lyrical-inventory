@@ -114,7 +114,7 @@ export const BY = {
   remove_rule: names('rules.remove'),
   change_setting: names('saveInvoiceSettings saveLetterhead saveTaxCenterSettings toggleStripeSaleAuto'),
   email_reminder: names('remindInvoiceFromView remindInvoiceFromList'),
-  email_invoice: names('emailInvoice'),
+  email_invoice: names('emailInvoice sendInvoiceFromView'),
   send_newsletter: names('sendCampaignLaunch emailMailingList emailCustomerSegment'),
   ask_author_payment: names('emailArtistForPayment requestArtistPayout moneyCard.requestPayout'),
   buy_labels: names('buyBatchLabels'),
