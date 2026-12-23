@@ -11,6 +11,7 @@ import { prettyShop } from './bank-names.js';
 import { accountOf } from './bank-combine.js';
 import { findMatchingBankRule, bankLineDirection } from './bank-rules.js';
 import { cardSales, invoiceId, matchCardPayout, matchStorePayment, storeSales } from './bank-payouts.js';
+import { exactPayout } from './bank-stripe-payouts.js';
 import { depositHint, isCardPaymentIn, storeOnDeposit } from './bank-deposit-hints.js';
 
 export const DEPOSIT_ANSWERS = new Set([
@@ -343,10 +344,10 @@ function findPayoutBatch(targetCents, salesPool, lineDay, maxItems = 4) {
  * Find the best matching business income / refund candidates for a Money-In bank line.
  * @param {any} line
  * @param {any[]} pool
- * @param {{ maxDays?: number, usedIds?: Set<string> | null, limit?: number, store?: string }} [opts]
+ * @param {{ maxDays?: number, usedIds?: Set<string> | null, limit?: number, store?: string, payout?: any }} [opts]
  * @returns {{ candidates: any[], best: any | null }}
  */
-export function matchDepositCandidate(line, pool, { maxDays = 14, usedIds = null, limit = 8, store = '' } = {}) {
+export function matchDepositCandidate(line, pool, { maxDays = 14, usedIds = null, limit = 8, store = '', payout = null } = {}) {
   const targetCents = Math.abs(toCents(line?.amount));
   if (!line || targetCents <= 0) return { candidates: [], best: null };
 
@@ -356,6 +357,11 @@ export function matchDepositCandidate(line, pool, { maxDays = 14, usedIds = null
   const currency = String(line.currency || 'CAD').toUpperCase();
   const candidates = [];
 
+  // Stripe's own list of what is in the payout beats anything worked out from amounts.
+  if (payout) {
+    const exact = exactPayout(payout, pool, usedIds);
+    return { candidates: [exact], best: exact };
+  }
   // A Stripe payout is card sales less their fees and nothing else, so it is
   // matched to those alone: a cash sale for the same amount isn't it.
   if (proc?.processor === 'stripe' && (pool || []).some(p => p?.card)) {
@@ -458,6 +464,7 @@ export function sortDeposits(lines, {
   stores = [],
   rules = [],
   pool = [],
+  payouts = new Map(),
 } = {}) {
   const ready = [];
   const review = [];
@@ -483,7 +490,7 @@ export function sortDeposits(lines, {
     const ansObj = depositAnswers?.[line.id];
     const ans = typeof ansObj === 'string' ? ansObj : (ansObj?.value || ansObj?.as || '');
     // Put back by hand: it waits for an answer, and the app doesn't sort it again.
-    const movedBack = Boolean(ansObj && typeof ansObj === 'object' && !ans);
+    const movedBack = Boolean(ansObj && typeof ansObj === 'object' && !ans && !ansObj.undone);
     const rawLink = depositLinks?.[line.id];
     const linked = rawLink && typeof rawLink === 'object'
       ? ((rawLink.id || (Array.isArray(rawLink.ids) && rawLink.ids.some(Boolean))) ? rawLink : null)
@@ -541,7 +548,7 @@ export function sortDeposits(lines, {
   }
 
   const offer = row => {
-    const found = matchDepositCandidate(row.line, pool, { usedIds: used, store: row.store });
+    const found = matchDepositCandidate(row.line, pool, { usedIds: used, store: row.store, payout: payouts.get(row.line.id) || null });
     row.bestMatch = found.best;
     row.candidates = found.candidates;
   };

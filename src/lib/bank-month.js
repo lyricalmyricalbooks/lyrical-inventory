@@ -1,0 +1,141 @@
+// One month of the bank check, in the order it gets closed: say yes to what the
+// app is sure of, answer what only the owner knows, find the receipts that are
+// missing, then check the statement. Pure and tested: it only sorts what
+// bank-sort.js, bank-deposits.js and bank-brain.js already worked out.
+
+import { accountOf } from './bank-combine.js';
+import { appCostSource } from './bank-ledger.js';
+import { prettyShop } from './bank-names.js';
+import { toCents } from './cents.js';
+import { receiptRefsOf } from './receipt-storage.js';
+
+const isMonth = m => /^\d{4}-(0[1-9]|1[0-2])$/.test(m);
+export const monthOfLine = line => String(line?.date || '').slice(0, 7);
+
+/** The first and last day of "2026-12". */
+export function monthBounds(month) {
+  const [y, m] = month.split('-').map(Number);
+  return { from: `${month}-01`, to: new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10) };
+}
+
+/** "December", or "December 2025" when it isn't this year. */
+export function monthTitle(month, now = new Date()) {
+  const [y, m] = month.split('-').map(Number);
+  return new Date(y, m - 1, 1).toLocaleDateString('en-CA', { month: 'long', ...(y === now.getFullYear() ? {} : { year: 'numeric' }) });
+}
+
+/** Every month that holds a line, oldest first. */
+export function monthsOfLines(lines) {
+  return [...new Set((lines || []).map(monthOfLine).filter(isMonth))].sort();
+}
+
+/** The month to open on: the newest one with an answer still to give, or the newest. */
+export function monthToOpen(lines, openIds) {
+  const months = monthsOfLines(lines);
+  const open = monthsOfLines((lines || []).filter(l => l && openIds.has(l.id)));
+  return open.at(-1) || months.at(-1) || '';
+}
+
+/** Whether a cost has something to show for it: a file, or a label the app bought and keeps itself. */
+export function hasReceipt(expense) {
+  return Boolean(expense && (receiptRefsOf(expense).length || (Array.isArray(expense.receipts) && expense.receipts.length) || appCostSource(expense)));
+}
+
+/** A match that adds up to the cent from money the app knows, never one with a worked-out fee in it. */
+const sureMatch = m => Boolean(m && Array.isArray(m.items) && m.score >= 98 && m.diffCents <= 1 && m.complete !== false);
+
+/** The business costs among answered charges with nothing to show for them. */
+export function missingReceipts(done, noReceipt = {}) {
+  return (done || []).filter(item => ['business', 'receipt', 'subscription'].includes(item.as) && item.expense && !noReceipt[item.line.id]?.none
+    && ![item.expense, ...(item.rows || [])].some(hasReceipt)).map(item => ({
+    id: item.line.id, line: item.line, expense: item.expense, name: prettyShop(item.line.description) || 'Charge',
+    cat: item.expense.cat || item.category || 'Other', cents: Math.abs(toCents(item.amount ?? item.line.amount)),
+  }));
+}
+
+/**
+ * @param {object} o
+ * @param {string} o.month  "2026-12"
+ * @param {any[]} o.lines  every line held
+ * @param {any} o.charges  sortCharges() for the month
+ * @param {any} o.deposits  sortDeposits() for the month
+ * @param {{ ready: any[], waiting: any[], ask: any[] }} o.plan  planReview() of the charges nothing below claims
+ * @param {{ combos: any[], parts: any[], refunds: any[] }} o.extra
+ * @param {Record<string, any>} [o.depositAnswers]
+ * @param {Record<string, any>} [o.noReceipt]
+ * @param {Set<string>} [o.locked]  lines in a locked statement
+ * @param {Set<string>} [o.copies]
+ * @param {(account: string) => string} [o.matchedThrough]  the last statement date matched for an account
+ * @param {string} [o.today]
+ */
+export function planMonth({ month, lines, charges, deposits, plan, extra, depositAnswers = {}, noReceipt = {}, locked = new Set(), copies = new Set(), matchedThrough = () => '', today = new Date().toISOString().slice(0, 10) }) {
+  const { from, to } = monthBounds(month);
+  const inMonth = l => l && l.date >= from && l.date <= to;
+  const yes = [], depositsToTell = [];
+  const waitingDeposits = [...deposits.ready.filter(r => !r.ans), ...deposits.review];
+  for (const row of waitingDeposits) {
+    const { id } = row.line;
+    const putBack = Boolean(depositAnswers[id] && typeof depositAnswers[id] === 'object' && !depositAnswers[id].undone);
+    const kind = sureMatch(row.bestMatch) ? 'match' : !row.bestMatch && row.hint?.sure ? 'hint' : '';
+    if (kind && !putBack && !locked.has(id)) yes.push({ id, kind, line: row.line, name: row.payee || 'Deposit', row });
+    else depositsToTell.push(row);
+  }
+  for (const pair of extra.refunds) {
+    if (!inMonth(pair.refund) || locked.has(pair.charge.id) || locked.has(pair.refund.id)) continue;
+    yes.push({ id: pair.refund.id, kind: 'refund', line: pair.refund, name: prettyShop(pair.charge.description) || 'Refund', charge: pair.charge });
+  }
+  // A charge a refund on offer pays back is settled with it, so it isn't asked about twice.
+  const paidBack = new Set(yes.map(y => y.row?.hint?.chargeId).filter(Boolean));
+  const open = item => !paidBack.has(item.line.id);
+  const toAsk = plan.ask.filter(open);
+  for (const item of plan.ready.filter(open)) {
+    if (locked.has(item.line.id)) toAsk.push(item);
+    else yes.push({ id: item.line.id, kind: 'charge', line: item.line, name: prettyShop(item.line.description) || 'Charge', item });
+  }
+  yes.sort((a, b) => String(b.line.date).localeCompare(String(a.line.date)));
+
+  const bills = charges.review.filter(item => item.bill && open(item));
+  const confirm = charges.confirm.filter(open);
+  const waiting = plan.waiting.filter(open);
+  const tellCount = toAsk.length + bills.length + confirm.length + extra.combos.length + extra.parts.length + depositsToTell.length;
+
+  const receipts = missingReceipts(charges.done, noReceipt);
+  const held = (lines || []).filter(l => inMonth(l) && !copies.has(l.id));
+  const byAccount = new Map();
+  for (const line of held) {
+    const { name } = accountOf(line);
+    byAccount.set(name, (byAccount.get(name) || 0) + 1);
+  }
+  const accounts = [...byAccount].map(([name, count]) => ({ name, count, through: matchedThrough(name), matched: matchedThrough(name) >= to })).sort((a, b) => a.name.localeCompare(b.name));
+  const unanswered = new Set([...yes.map(y => y.id), ...[...toAsk, ...bills, ...confirm, ...waiting, ...extra.combos, ...depositsToTell].map(x => x.line.id), ...extra.parts.flatMap(p => p.lines.map(l => l.id))]);
+  const answered = held.filter(l => !unanswered.has(l.id)).length;
+  return {
+    month, from, to, ended: today > to,
+    yes, tell: { ask: toAsk, bills, confirm, combos: extra.combos, parts: extra.parts, deposits: depositsToTell, count: tellCount },
+    waiting, receipts, receiptCents: receipts.reduce((sum, r) => sum + r.cents, 0),
+    accounts, accountsOpen: accounts.filter(a => !a.matched).length,
+    total: held.length, answered, toGo: yes.length + tellCount,
+  };
+}
+
+/** The step to show when none was picked: the first with something left. */
+export function firstStep(plan) {
+  if (plan.yes.length) return 'yes';
+  if (plan.tell.count) return 'tell';
+  if (plan.receipts.length) return 'receipts';
+  return 'statement';
+}
+
+export const stepCount = (plan, step) => ({ yes: plan.yes.length, tell: plan.tell.count, receipts: plan.receipts.length, statement: plan.accountsOpen })[step];
+
+/** What the top of the page says about the month. */
+export function monthWords(plan, now = new Date()) {
+  const name = monthTitle(plan.month, now);
+  const n = (count, one, many) => `${count} ${count === 1 ? one : many}`;
+  const wait = plan.waiting.length ? ` ${n(plan.waiting.length, 'charge is', 'charges are')} still waiting for a receipt to arrive.` : '';
+  if (plan.toGo) return { title: `${name}: ${n(plan.toGo, 'line', 'lines')} to go`, sub: `Four short steps, then the month is closed.${wait}`, clear: false };
+  if (plan.receipts.length) return { title: `${name}: ${n(plan.receipts.length, 'receipt', 'receipts')} to find`, sub: `Every line has an answer.${wait}`, clear: false };
+  if (!plan.ended) return { title: `${name} is up to date`, sub: `Check it against the bank’s statement once the month ends.${wait}`, clear: true };
+  if (plan.accountsOpen) return { title: `${name}: ${n(plan.accountsOpen, 'statement', 'statements')} to check`, sub: `Every line has an answer and every cost has its receipt.${wait}`, clear: false };
+  return { title: `${name} is closed`, sub: `Every line has an answer and the statement matches.${wait}`, clear: !plan.waiting.length };
+}

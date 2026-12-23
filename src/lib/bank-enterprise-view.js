@@ -6,6 +6,7 @@
 // Uses Folio tokens only and delegated data-bank-* attributes (zero inline handlers).
 
 import { escapeHtml as esc } from './html.js';
+import { bankDay } from './bank-day.js';
 import { prettyShop } from './bank-names.js';
 import { letterHtml } from './letter-tile.js';
 import { toCents, fromCents } from './cents.js';
@@ -29,13 +30,7 @@ const money = (amount, currency = 'CAD') => {
   }
 };
 
-const shortDay = iso => {
-  if (!iso) return '—';
-  const t = new Date(`${String(iso).slice(0, 10)}T12:00:00`);
-  return Number.isNaN(t.getTime())
-    ? String(iso)
-    : t.toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' });
-};
+const shortDay = iso => (iso ? bankDay(iso) : '—');
 
 /** The bank's own words, only when they say more than the shop's name. */
 export const bankWords = (raw, payee) => (raw && !String(raw).toLowerCase().startsWith(String(payee || '').toLowerCase()) ? String(raw) : '');
@@ -368,9 +363,8 @@ export function renderDepositsView({
     }
 
     return `<li class="bank-row ${mode === 'open' ? 'bank-row-review' : ''}${kbCls}" data-bank-line="${esc(l.id)}">
-      <div class="bank-line has-letter">${letterHtml(row.payee || 'Deposit')}
+      <div class="bank-line has-letter"><input type="checkbox" class="bank-row-chk" data-bank-select="${esc(l.id)}" aria-label="Select ${esc(row.payee)}" ${selectedIds.has(l.id) ? 'checked' : ''}>${letterHtml(row.payee || 'Deposit')}
         <strong class="bank-shop">
-          <input type="checkbox" class="bank-row-chk" data-bank-select="${esc(l.id)}" aria-label="Select ${esc(row.payee)}" ${selectedIds.has(l.id) ? 'checked' : ''}>
           <span class="bank-shop-text">${esc(row.payee || 'Deposit')} ${procChip}${reconChip}</span>
         </strong>
         <span class="bank-meta">${esc(subParts.filter(Boolean).join(' · '))}${memoVal ? ` · Memo: ${esc(memoVal)}` : ''}</span>

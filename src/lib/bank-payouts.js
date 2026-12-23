@@ -94,6 +94,7 @@ export function cardSales(states, books, { currency = 'CAD', rowId }) {
       date: String(first.h.date || '').slice(0, 10),
       order: String(first.h.recordedAt || ''),
       ...money, currency,
+      charges: unique(rows.map(r => r.charge)), webOrder: String(first.h.webOrderId || ''),
       channel: String(first.h.chan || ''),
       label: unique([titles.join(', '), first.h.chan || 'Card sale', first.h.num]).join(' · '),
     });
@@ -108,7 +109,7 @@ export function cardSales(states, books, { currency = 'CAD', rowId }) {
         id, members: [id], kind: 'invoice', card: true, answer: 'payout', bookId,
         bookTitle: books?.[bookId]?.title || bookId,
         date: localDay(inv.paidAt) || String(inv.date || '').slice(0, 10), order: '',
-        ...workedOut(gross), currency, channel: 'Invoice',
+        ...workedOut(gross), currency, channel: 'Invoice', charges: [String(inv.stripeChargeId)],
         storeName: String(inv.storeName || ''), invoiceNum: String(inv.num || inv.invoiceNum || ''),
         label: unique([inv.num || inv.invoiceNum || 'Invoice', inv.storeName]).join(' · '),
       });
