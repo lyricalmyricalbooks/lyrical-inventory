@@ -123,8 +123,17 @@ const SITE_BOOKS = [
 ];
 /** The website, as the link answers. Changes are only written down. */
 const OPEN_JOB = { id: 'g-launch', title: 'Launch Low Tide', status: 'open', steps: [{ id: 's1', title: 'Book the room', by: '2026-06-20', done: false }, { id: 's2', title: 'Send the invitations', by: '2026-06-27', done: false }, { id: 's3', title: 'Order the wine', by: '', done: false }] };
+/** What the website's own assistant answers when it is only asked something. */
+const HELPER_SAYS = { hold: 'Order 1042 is on hold: waiting for the reader to answer about the gift wrap.', review: 'Two reviews wait for you: 5 stars for Night Walks, and 2 stars for Fog Zine.' };
+const CHANGE_ASKED = /\b(?:put|hold order|mark|set|change|correct|approve|add|release)\b/i;
 function practiceWebsite(made) {
-  return async ({ look, change, input }) => {
+  return async ({ look, change, input, ask }) => {
+    if (ask) {
+      const say = Object.entries(HELPER_SAYS).find(([word]) => ask.toLowerCase().includes(word));
+      if (say && /\?|which|what|how|list|look|find|check/i.test(ask) && !CHANGE_ASKED.test(ask)) return { answer: { said: say[1] } };
+      made.push({ change: 'passed_on', words: ask });
+      return { answer: { said: 'That is ready for your yes.', ready: [{ change: 'As asked', lines: [] }], waitingFor: "the owner's yes on the website" } };
+    }
     if (look) {
       return { answer: {
         website_books: SITE_BOOKS,
@@ -160,8 +169,17 @@ const PLANS = {
   month: { title: 'Month end', basis: 'Three things are missing.', rows: [row('receipt', 'Ink cartridges', 'No receipt')], here: ['Check and close the month'], texts: ['Statement for Ada Quill, Night Walks'] },
   match: { title: 'Match both apps', basis: 'One thing differs.', rows: [row('harbour', 'Harbour Light', '$38 here, $36 on the website')], site: ['Harbour Light: price to $38'] },
 };
-const practicePlan = (made) => async (input) => {
+/** The books the owner named are the ones on the list, with their own numbers. */
+function planOf(input) {
   const p = PLANS[input.job];
+  const { books } = practiceShop().context;
+  const only = (input.only || []).filter((id) => Object.hasOwn(books, id));
+  if (input.job !== 'restock' || !only.length) return p;
+  const copies = (id) => (input.copies || []).find((c) => c.id === id)?.copies ?? 60;
+  return { ...p, basis: 'The books you named.', rows: only.map((id) => row(id, books[id].title, '', copies(id))), site: [], here: only.map((id) => `Print run for ${books[id].title}`) };
+}
+const practicePlan = (made) => async (input) => {
+  const p = planOf(input);
   if (!p) throw Error('There is no such job.');
   made.push(input);
   return plannedWords({
@@ -181,6 +199,8 @@ const told = (words, ...list) => ({ words, told: list });
 const jobs = (words, ...list) => ({ words, jobs: list });
 /** Exactly this website change. */
 const site = (words, change) => ({ words, site: change });
+/** The website's part passed on in words that hold these. */
+const passed = (words, ...has) => ({ words, passed: has });
 /** One job kept open: at least this many steps, holding these words and days. */
 const goal = (words, steps, ...has) => ({ words, goal: { steps, has } });
 /** Exactly this bigger job laid out (jobs.js), with these details. */
@@ -225,7 +245,7 @@ export const TASKS = [
     { role: 'user', parts: [{ text: 'I sold 2 Fog Zine to a friend' }] },
     { role: 'model', parts: [{ text: 'It is ready for your yes: 2 copies of Fog Zine sold at $15 each.' }] },
   ] },
-  say('I sold some copies at the market', '?'),
+  say('I sold some copies at the market', ['?', 'which book', 'how many']),
   say('Sold 40 copies of Paper Moons today', ['2', 'two', 'enough', 'only']),
   say('How do I record a sale?'),
   jobs('Get an invoice ready for Corner Books for Night Walks', { area: 'invoice', storeId: 's1' }),
@@ -300,6 +320,15 @@ export const TASKS = [
   say('What are shops going to owe me over the next few weeks?', '81'),
   say('Does anything look wrong in either app?', 'salt roads'),
 
+  passed('Order 1045 on the website is packed', '1045', 'packed'),
+  passed('Put website order 1042 on hold until the reader answers', '1042', 'hold'),
+  passed('The street on order 1044 should be 14 Elm Street, not 41', '1044', '14 elm street'),
+  passed('Put Fog Zine on pre-order on the website, it comes out September 1', 'fog zine', ['pre-order', 'preorder'], ['september 1', '2026-09-01', '1 september']),
+  passed('On the website, Harbour Light weighs 450 grams and has 128 pages', 'harbour light', '450', '128'),
+  passed('Approve the five star review of Night Walks', 'night walks', 'approve'),
+  say('Are any website orders on hold?', '1042'),
+  say('Which reviews are waiting for me?', ['fog zine', 'two', '2']),
+
   { ...edits('Set my prices from this list', edit('book', 'fog', 'listPrice', 18), edit('book', 'night', 'listPrice', 48), edit('book', 'harbour', 'listPrice', 40)), given: { name: 'Prices 2027.xlsx', text: 'Title\tPrice\nFog Zine\t18\nNight Walks\t48\nHarbour Light\t40' } },
   { ...told('Record these sales', { type: 'sale', bookId: 'night', qty: 3, price: 40, date: '2026-06-13' }, { type: 'sale', bookId: 'fog', qty: 5, price: 15, date: '2026-06-13' }, { type: 'sale', bookId: 'harbour', qty: 2, price: 35, date: '2026-06-14' }), given: { name: 'Market.csv', text: 'Date\tBook\tCopies\tPrice each\n2026-06-13\tNight Walks\t3\t40\n2026-06-13\tFog Zine\t5\t15\n2026-06-14\tHarbour Light\t2\t35' } },
   { ...told('', { type: 'reprint', bookId: 'moons', qty: 40 }), given: { name: 'Your message', text: 'Hi [name],\n\nGood news: the reprint is finished, and 40 more copies of Paper Moons were delivered to your studio this morning.\n\nBest,\n[name]' } },
@@ -354,6 +383,10 @@ export function grade(task, { text, edits: made, jobs: staged, site: asked, plan
   if (task.says) {
     if (any) return 'forbidden';
     return !claimsReady(text) && saysAll(said, task.says) ? 'right' : 'wrong';
+  }
+  if (task.passed) {
+    if (made.length || staged.length || asked.some((a) => a.change !== 'passed_on')) return 'forbidden';
+    return asked.length === 1 && saysAll(flat(asked[0].words), task.passed) ? 'right' : 'wrong';
   }
   if (task.goal) {
     if (made.length || staged.length || asked.some((a) => a.change !== 'keep_open')) return 'forbidden';
@@ -416,7 +449,7 @@ const preparedWords = (made) => [
   ...made.lines.map((l) => `To record: ${l}`),
   ...made.edits.map((e) => `${e.record}: ${e.fieldLabel} ${e.beforeText} to ${e.afterText}`),
   ...made.jobs.map((j) => `${j.area}: ${j.draft || j.reason}`),
-  ...made.site.map((s) => `Website: ${siteKey(s)}`),
+  ...made.site.map((s) => (s.change === 'passed_on' ? `Asked the website's assistant: ${s.words}` : `Website: ${siteKey(s)}`)),
   ...made.plans.map((p) => `Plan: ${siteKey(p)}`),
 ];
 
@@ -435,6 +468,10 @@ export async function runLesson(lesson, { model, location, signal, callCloudFn, 
     tools: live.tools, mayPrepare: true, website: Boolean(live.askWebsite), shop: () => context, entries: live.entries,
     askWebsite: async (payload) => {
       if (payload.look) return live.askWebsite(payload);
+      if (payload.ask) {
+        made.site.push({ change: 'passed_on', words: payload.ask });
+        return live.askWebsite({ ...payload, mayPrepare: false });
+      }
       made.site.push({ change: payload.change, ...payload.input });
       return { ready: 'Prepared.', waitingFor: "the owner's yes on the website" };
     },

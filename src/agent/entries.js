@@ -28,8 +28,8 @@ export const entriesTool = {
           required: ['type'],
           properties: {
             type: { type: 'STRING', enum: ENTRY_TYPES },
-            bookId: S,
-            copies: WHOLE,
+            bookId: { ...S, description: 'new_shop: the book it is going to sell' },
+            copies: { ...WHOLE, description: '"A copy" is 1' },
             priceEach: { ...N, description: 'sale, shop_sold: what one copy sold for. new_book: its list price' },
             total: { ...N, description: 'sale, shop_sold: only when the owner gave the total and not the price of one' },
             amount: { ...N, description: 'cost: what was spent. reprint: what the print run cost. new_book: what it cost to make. new_fair: its budget' },
@@ -303,7 +303,10 @@ export function prepareEntries(args, ctx) {
     world = out.world;
     kept.push({ entry, line, notes: again ? [...extra, `${ALREADY} Leave this out if it is the same one.`] : extra });
   };
-  for (const raw of list) {
+  for (const said of list) {
+    // A new shop said without its book is there for the copies going to it in the same breath.
+    const going = said?.type === 'new_shop' && !said.bookId && list.find((e) => e !== said && e?.bookId && key(e.shop) === key(said.shop || said.name));
+    const raw = going ? { ...said, bookId: going.bookId } : said;
     const got = read(raw, world, ctx);
     if (!got.entry) { rejected.push({ at: '', reason: got.reason }); continue; }
     const e = got.entry;

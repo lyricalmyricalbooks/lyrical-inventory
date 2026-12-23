@@ -78,6 +78,13 @@ export const websiteTools = [
     },
   },
 ];
+/** The website's own Assistant, for all the rest of it: it has practised on every part, so nothing about it is repeated here. */
+export const websiteHelperTool = {
+  name: 'askWebsiteHelper',
+  description:
+    "Hand anything else about the website to the website's own assistant, in one plain request that holds everything the owner said about it: its orders (what each needs next, hold, packed, a corrected address or tracking, put away), what a customer's note or tags should say, reviews, collections, artist pages, website pages, changing a discount code, and every detail of a book's page beyond its price, name and words (size, weight, pages, format, tags, editions, pre-order, coming soon). It looks things up, or prepares the change, which then waits on the website for the owner's yes. It knows nothing of this conversation, so name the book, order or person. It can't see this app's records. Not for a sale, a new code, a price or a job kept open: those have their own tool.",
+  parameters: { type: 'OBJECT', required: ['request'], properties: { request: { type: 'STRING', description: 'The whole request, in plain words' } } },
+};
 export const isWebsiteTool = (name) => websiteTools.some((t) => t.name === name);
 
 /** Whether the website's Assistant is on. Asking also tells the website whose Approvals its requests belong in. */
@@ -89,17 +96,30 @@ export async function websiteLinkOn(ask = askStockroomClaude) {
   }
 }
 
+export async function askWebsiteHelper(args, mayPrepare, ask = askStockroomClaude) {
+  const request = String(args?.request || '').trim();
+  if (!request) return { error: 'Say what the website should look up or change.' };
+  return reach(() => ask({ op: 'website', ask: request.slice(0, 1500), mayPrepare: mayPrepare === true }));
+}
+
+async function reach(call) {
+  try {
+    return await call();
+  } catch (e) {
+    // askStockroomClaude's messages are already plain words.
+    return { error: e?.__alreadyFriendly ? e.message : 'The website could not be reached just now.' };
+  }
+}
+
+/** "20% off" comes in the way a code's does as often as in its own. */
+const saleOf = ({ type, value, ...input }) => (type === 'percentage' && value && !input.percentOff ? { ...input, percentOff: value } : input);
+
 export async function runWebsiteTool(name, args = {}, ask = askStockroomClaude) {
   const { look, change, ...input } = args || {};
   const table = name === 'lookAtWebsite' ? LOOKS : CHANGES;
   const wanted = name === 'lookAtWebsite' ? look : change;
   if (!Object.hasOwn(table, wanted)) return { error: 'The website cannot do that.' };
-  try {
-    return await ask({ op: 'website', [name === 'lookAtWebsite' ? 'look' : 'change']: table[wanted], input });
-  } catch (e) {
-    // askStockroomClaude's messages are already plain words.
-    return { error: e?.__alreadyFriendly ? e.message : 'The website could not be reached just now.' };
-  }
+  return reach(() => ask({ op: 'website', [name === 'lookAtWebsite' ? 'look' : 'change']: table[wanted], input: wanted === 'startSale' ? saleOf(input) : input }));
 }
 
 const FIELDS = { listPrice: 'Price', title: 'Name', isbn: 'ISBN' };
