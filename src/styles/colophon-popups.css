@@ -8,6 +8,10 @@ html:scope:not(#_):not(#__):not(#___):not(#____):not(#_____) {
 
   &:has(.overlay[style*="flex"] ~ .overlay[style*="flex"]) { background: color-mix(in srgb, var(--cl-ground) 8%, #11100e) !important; } /* token-ok: two pop-ups deep */
 
+  /* Hidden means hidden. The look sheets set display with !important, which beat the hidden attribute, so parts the
+     app had put away (the Stripe fees prompt, the key card) stayed on the page. */
+  &:not(#_______):not(#________):not(#_________) [hidden]:not([hidden="until-found"]) { display: none !important; }
+
   /* ── The shared top and bottom ── */
   .modal .modal-title-text { display: grid; gap: 2px; min-width: 0; } .modal .modal-title-sub { font: 400 14px/1.4 var(--font-ui) !important; letter-spacing: 0 !important; color: var(--text2) !important; } /* token-ok: Colophon type scale */
   .modal .modal-title { justify-content: space-between !important; gap: 14px; } .modal .modal-title > .modal-close-btn { flex: none; margin: 0 !important; }
