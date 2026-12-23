@@ -1270,13 +1270,13 @@
   <details class="kpi-more">
     <summary>More metrics</summary>
     <div class="kpi-grid kpi-grid-secondary">
-      <button type="button" class="kpi kpi-link" data-action="nav.tab" data-go="consignment" aria-label="Owed to you: open the stores that owe you"><div class="kpi-label">Owed to you</div><div class="kpi-value warn" id="d-owed">—</div><div class="kpi-sub">from stores · open the list</div></button>
-      <div class="kpi"><div class="kpi-label">Artist transfers due</div><div class="kpi-value warn" id="d-artist-pending">—</div><div class="kpi-sub" id="d-artist-pending-sub">awaiting forwarding</div></div>
-      <div class="kpi"><div class="kpi-label">Stock status</div><div class="kpi-value" id="d-low">—</div><div class="kpi-sub" id="d-thresh-sub">threshold: — units</div></div>
-      <div class="kpi"><div class="kpi-label">Gratuity copies</div><div class="kpi-value" id="d-gratuities">—</div><div class="kpi-sub">given away</div></div>
-      <div class="kpi" id="d-breakeven-kpi" style="display:none;"><div class="kpi-label">Break-even</div><div class="kpi-value" id="d-breakeven-val">—</div><div class="kpi-sub" id="d-breakeven-sub">of — production cost</div></div>
-      <button type="button" class="kpi kpi-link" id="d-expenses-kpi" style="display:none;" data-action="nav.tab" data-go="expenses" aria-label="Expenses owed to the author: open the expenses"><div class="kpi-label">Expenses owed</div><div class="kpi-value warn" id="d-expenses-owed">—</div><div class="kpi-sub" id="d-expenses-owed-sub">artist project costs</div></button>
-      <div class="kpi" id="d-reimburse-kpi" style="display:none;"><div class="kpi-label">Reimbursements due</div><div class="kpi-value warn" id="d-reimburse-val">—</div><div class="kpi-sub" id="d-reimburse-sub">awaiting approval</div></div>
+      <button type="button" class="kpi kpi-link" data-action="nav.tab" data-go="consignment" aria-label="Owed to you: open the stores that owe you"><span class="bn-cost is-apricot" aria-hidden="true"><svg class="ic" focusable="false"><use href="#ic-payments"/></svg></span><div class="kpi-label">Owed to you</div><div class="kpi-value warn" id="d-owed">—</div><div class="kpi-sub">from stores · open the list</div></button>
+      <div class="kpi"><span class="bn-cost is-lilac" aria-hidden="true"><svg class="ic" focusable="false"><use href="#ic-user"/></svg></span><div class="kpi-label">Artist transfers due</div><div class="kpi-value warn" id="d-artist-pending">—</div><div class="kpi-sub" id="d-artist-pending-sub">awaiting forwarding</div></div>
+      <div class="kpi"><span class="bn-cost is-mint" aria-hidden="true"><svg class="ic" focusable="false"><use href="#ic-books"/></svg></span><div class="kpi-label">Stock status</div><div class="kpi-value" id="d-low">—</div><div class="kpi-sub" id="d-thresh-sub">threshold: — units</div></div>
+      <div class="kpi"><span class="bn-cost is-sky" aria-hidden="true"><svg class="ic" focusable="false"><use href="#ic-send"/></svg></span><div class="kpi-label">Gratuity copies</div><div class="kpi-value" id="d-gratuities">—</div><div class="kpi-sub">given away</div></div>
+      <div class="kpi" id="d-breakeven-kpi" style="display:none;"><span class="bn-cost is-mint" aria-hidden="true"><svg class="ic" focusable="false"><use href="#ic-target"/></svg></span><div class="kpi-label">Break-even</div><div class="kpi-value" id="d-breakeven-val">—</div><div class="kpi-sub" id="d-breakeven-sub">of — production cost</div></div>
+      <button type="button" class="kpi kpi-link" id="d-expenses-kpi" style="display:none;" data-action="nav.tab" data-go="expenses" aria-label="Expenses owed to the author: open the expenses"><span class="bn-cost is-lilac" aria-hidden="true"><svg class="ic" focusable="false"><use href="#ic-expenses"/></svg></span><div class="kpi-label">Expenses owed</div><div class="kpi-value warn" id="d-expenses-owed">—</div><div class="kpi-sub" id="d-expenses-owed-sub">artist project costs</div></button>
+      <div class="kpi" id="d-reimburse-kpi" style="display:none;"><span class="bn-cost is-apricot" aria-hidden="true"><svg class="ic" focusable="false"><use href="#ic-receipt-doc"/></svg></span><div class="kpi-label">Reimbursements due</div><div class="kpi-value warn" id="d-reimburse-val">—</div><div class="kpi-sub" id="d-reimburse-sub">awaiting approval</div></div>
     </div>
   </details>
   <!-- PROFIT SHARING BREAKDOWN -->
@@ -1349,7 +1349,7 @@
     </div>
     <div class="stock-block">
       <div class="stock-head">
-        <div class="stock-head-titles"><div class="stock-title" id="d-book-title">—</div><div class="stock-author" id="d-book-author">—</div></div>
+        <span id="d-book-cover"></span><div class="stock-head-titles"><div class="stock-title" id="d-book-title">—</div><div class="stock-author" id="d-book-author">—</div></div>
         <span class="pill gold" id="d-book-isbn">—</span>
       </div>
       <div class="stock-stage">
@@ -5395,7 +5395,7 @@
                   <div style="width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--gold3);font-family:var(--font-mono);font-size:var(--text-sm);display:flex;align-items:center;justify-content:center;flex-shrink:0;">2</div>
                   <div style="flex:1;">
                     <div style="font-weight:700;font-size:var(--text-base);margin-bottom:8px;">Paste this code exactly → Deploy → <span style="color:var(--gold-text);">New deployment</span> → Web App → Execute as: Me → Who has access: Anyone</div>
-                    <div style="font-size:11.5px;color:var(--on-status);background:var(--red);padding:6px 10px;border-radius:var(--r);margin-bottom:8px;font-weight:600;line-height:1.4;">⚠ Every code change needs a NEW deployment — not "Manage deployments". Copy the new URL each time.</div>
+                    <div class="gas-heads-up">Every time the code changes, choose <strong>New deployment</strong>, not Manage deployments, and copy the new address.</div>
                     <div class="gas-code-container">
                       <div class="gas-code-header">
                         <div class="gas-code-header-left">

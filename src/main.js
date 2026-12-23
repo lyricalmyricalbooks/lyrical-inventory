@@ -21,6 +21,7 @@ import './styles/colophon-refine.css';
 import './styles/colophon-popups.css';
 import './styles/colophon-filled.css';
 import './styles/colophon-rooms.css';
+import './styles/colophon-lists.css';
 import './styles/opencall-own.css';
 import { coverHtml, moveHtml, personHtml, renderTodayBento, showOnlyTodo, storeBarHtml, todoBoardHtml } from './features/bento.js';
 import { plural } from './lib/plural.js';
@@ -6810,12 +6811,7 @@ function renderAllBooksStrips(allBooksVisible) {
     const promised = promisedPreorders(s.hist);
     const accentPair = getAccentFillPair(book.accent);
     return `<div class="book-strip" style="--accent-color: ${accent}; --accent-color-bg: ${escapeHtml(book.accentBg)}; --accent-color-light: ${escapeHtml(lightenColor(book.accent, 0.25))}; --accent-text: ${escapeHtml(getPaperSafeText(book.accent))}; --accent-fill: ${escapeHtml(accentPair.fill)}; --accent-contrast: ${escapeHtml(accentPair.label)};">
-      <div class="book-cover-3d" aria-hidden="true">
-        <div class="book-cover-spine"></div>
-        <div class="book-cover-front">
-          <div class="book-cover-deco"></div>
-        </div>
-      </div>
+      <div class="book-cover-3d" aria-hidden="true">${coverHtml(book, BOOK_LIST.indexOf(book))}</div>
       <div class="book-strip-info">
         <div class="book-strip-title">${escapeHtml(book.title)}</div>
         <div class="book-strip-meta">
@@ -7340,6 +7336,12 @@ function setChBookSearch(query) {
   renderChannelAnalytics();
 }
 
+/** "3 sales · 10 copies", in words rather than "txn" and "u". */
+function channelVolume(x) {
+  const sales = Number(x.txns) || 0, copies = Number(x.units) || 0;
+  return `${sales} ${sales === 1 ? 'sale' : 'sales'} · ${copies} ${copies === 1 ? 'copy' : 'copies'}`;
+}
+
 function renderChannelAnalytics() {
   const host = $('all-ch-analytics');
   if (!host) return;
@@ -7394,7 +7396,7 @@ function renderChannelAnalytics() {
     const share = grandRev > 0 ? x.revenue / grandRev * 100 : 0;
     const col = channelColor(x.chan);
     const name = escapeHtml(chanLabel(x.chan));
-    const volume = `${x.txns} txn · ${x.units} u`;
+    const volume = channelVolume(x);
     return `<div class="ch-row">
       <div class="ch-row-name"><span class="ch-dot" style="background:${escapeHtml(col)}"></span><span>${name}</span></div>
       <div class="ch-row-track" role="img" aria-label="${name} generated ${share.toFixed(0)}% of ${curCode} revenue"><div class="ch-row-fill" style="width:${share.toFixed(2)}%;background:${escapeHtml(col)};"></div></div>
@@ -7411,10 +7413,10 @@ function renderChannelAnalytics() {
         <div class="ch-summary-total mono-num">${fmt(grandRev, cur)}</div>
       </div>
       <div class="ch-summary-stats">
-        <div class="ch-stat"><span>Transactions</span><strong class="mono-num">${grandTxn}</strong></div>
-        <div class="ch-stat"><span>Units</span><strong class="mono-num">${grandU}</strong></div>
-        <div class="ch-stat"><span>Per transaction</span><strong class="mono-num">${fmt(avgOrder, cur)}</strong></div>
-        <div class="ch-stat"><span>Per unit</span><strong class="mono-num">${fmt(avgUnit, cur)}</strong></div>
+        <div class="ch-stat"><span>Sales</span><strong class="mono-num">${grandTxn}</strong></div>
+        <div class="ch-stat"><span>Copies</span><strong class="mono-num">${grandU}</strong></div>
+        <div class="ch-stat"><span>Per sale</span><strong class="mono-num">${fmt(avgOrder, cur)}</strong></div>
+        <div class="ch-stat"><span>Per copy</span><strong class="mono-num">${fmt(avgUnit, cur)}</strong></div>
       </div>
     </div>
     <div class="ch-insight">
@@ -7427,7 +7429,7 @@ function renderChannelAnalytics() {
         <div>Share of revenue</div>
         <div class="ch-row-pct">%</div>
         <div class="ch-row-rev">Revenue</div>
-        <div class="ch-row-vol">Volume</div>
+        <div class="ch-row-vol">What sold</div>
       </div>
       ${chartRows}
       <div class="ch-row ch-row-total">
@@ -7435,7 +7437,7 @@ function renderChannelAnalytics() {
         <div></div>
         <div class="ch-row-pct mono-num">100%</div>
         <div class="ch-row-rev mono-num">${fmt(grandRev, cur)}</div>
-        <div class="ch-row-vol mono-num">${grandTxn} txn · ${grandU} u</div>
+        <div class="ch-row-vol mono-num">${channelVolume({ txns: grandTxn, units: grandU })}</div>
       </div>
     </div>
   </div>`;
@@ -7446,7 +7448,6 @@ function renderChannelAnalytics() {
       `<div class="ch-seg" style="width:${b.total > 0 ? c.rev / b.total * 100 : 0}%;background:${escapeHtml(channelColor(c.chan))}" title="${escapeHtml(chanLabel(c.chan))}: ${fmt(c.rev, b.cur)}"></div>`
     ).join('') || `<div class="ch-seg" style="width:100%;background:var(--cream3)"></div>`;
     const legend = b.channels.map(c => {
-      const isTop = c.chan === b.bestChan;
       // Rows with real transactions drill into that book + channel's order history.
       const clickable = c.txns > 0;
       const jsChan = (c.chan || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
@@ -7459,14 +7460,14 @@ function renderChannelAnalytics() {
         : ` class="ch-leg-row"`;
       return `<div${tap}>
         <span class="ch-dot" style="background:${escapeHtml(channelColor(c.chan))}"></span>
-        <span class="ch-leg-name">${escapeHtml(chanLabel(c.chan))}${isTop ? ' <span class="pill gold ch-top">TOP</span>' : ''}</span>
+        <span class="ch-leg-name">${escapeHtml(chanLabel(c.chan))}</span>
         <span class="ch-leg-pct mono-num">${c.share.toFixed(0)}%</span>
         <span class="ch-leg-val mono-num">${fmt(c.rev, b.cur)}</span>
-        <span class="ch-leg-meta mono-num">${c.txns} txn · ${c.units} u${clickable ? ' <span class="ch-leg-go">›</span>' : ''}</span>
+        <span class="ch-leg-meta mono-num">${channelVolume(c)}${clickable ? ' <span class="ch-leg-go">›</span>' : ''}</span>
       </div>`;
     }).join('');
     return `<div class="ch-book-card">
-      <div class="ch-book-head"><span class="ch-book-title">${escapeHtml(b.title)}</span><span class="ch-book-total mono-num">${fmt(b.total, b.cur)}</span></div>
+      <div class="ch-book-head">${coverHtml(b, BOOK_LIST.findIndex(x => x.id === b.id))}<span class="ch-book-title">${escapeHtml(b.title)}</span><span class="ch-book-total mono-num">${fmt(b.total, b.cur)}</span></div>
       <div class="ch-stack">${segs}</div>
       <div class="ch-legend">${legend}</div>
     </div>`;

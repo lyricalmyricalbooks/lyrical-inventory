@@ -46,6 +46,7 @@ import { registerActions } from '../lib/actions.js';
 import { anyAiReady } from '../lib/claude-chat.js';
 import { findExpenseRule } from '../lib/expense-rules.js';
 import { escapeHtml } from '../lib/html.js';
+import { moreIconHtml } from '../lib/more-icons.js';
 import { moneyLinkHtml } from './money-links.js';
 import { closeM, openM } from '../lib/modal.js';
 import { consignmentSaleAmounts } from '../lib/consignment-fx.js';
@@ -297,6 +298,16 @@ function field(i, f, label, control) {
   return `<div class="form-group ql-field"><label for="${id}">${label}</label>${control.replace('{id}', id).replace('{attrs}', `data-on-change="ql.field" data-i="${i}" data-f="${f}"`)}</div>`;
 }
 
+const pic = (icon, tone) => `<span class="bn-cost is-${tone}" aria-hidden="true">${moreIconHtml(icon)}</span>`;
+// One of each kind of thing it understands.
+const EXAMPLES = [
+  ['cart', 'mint', 'Sold two Altrove at the fair for 25 each, cash'],
+  ['receipt-doc', 'apricot', 'Spent 18 dollars on postage yesterday'],
+  ['consignment', 'sky', 'Dropped off 5 Hound at Type Books'],
+  ['books', 'lilac', 'Gratuity for the Hound'],
+  ['rotate', 'plain', 'Refund the Hound I sold yesterday'],
+];
+
 function entryFields(e, i) {
   if (e.type === 'expense') {
     const curs = CURRENCIES.includes(e.currency) ? CURRENCIES : [e.currency, ...CURRENCIES];
@@ -397,7 +408,7 @@ function render() {
 
   if (QL.phase === 'logged') {
     body.innerHTML = `<div class="ql-done" role="status">
-      <p class="ql-done-head">Logged ${QL.logged.length === 1 ? '1 entry' : `${QL.logged.length} entries`}.</p>
+      <p class="ql-done-head">${pic('check', 'mint')}Logged ${QL.logged.length === 1 ? '1 entry' : `${QL.logged.length} entries`}.</p>
       <ul class="ql-done-list">${QL.logged.map(l => `<li>${escapeHtml(l.line)}${loggedLink(l)}</li>`).join('')}</ul>
       <p class="ql-done-hint">Made a mistake? Undo takes it straight back out.</p>
     </div>`;
@@ -411,11 +422,7 @@ function render() {
     body.innerHTML = reading ? '<p class="ql-empty" aria-busy="true">Reading…</p>' : `<div class="ql-empty">
       <p>Tap the microphone and say what happened, or type it. For example:</p>
       <ul class="ql-examples">
-        <li>Gratuity for the Hound</li>
-        <li>Sold two Altrove at the fair for 25 each, cash</li>
-        <li>Spent 18 dollars on postage yesterday</li>
-        <li>Dropped off 5 Hound at Type Books</li>
-        <li>Refund the Hound I sold yesterday</li>
+        ${EXAMPLES.map(([icon, tone, said]) => `<li>${pic(icon, tone)}${said}</li>`).join('\n        ')}
       </ul>
       <p class="ql-empty-foot">You'll see exactly what will be logged before anything is saved.</p>
     </div>`;
