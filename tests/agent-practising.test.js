@@ -29,8 +29,8 @@ describe('the bar with corrections', () => {
   it('waits for nothing still to be tried, and counts what was', () => {
     expect(practiceResult(all('right'), ['own-a-1']).passed).toBe(true);
     expect(practiceResult({ 0: 'right', 'own-a-1': 'right' }, ['own-a-1']).passed).toBe(false);
-    const wrong = { ...all('right'), 'own-a-1': 'wrong', 'own-b-1': 'wrong', 'own-c-1': 'wrong', 'own-d-1': 'wrong', 'own-e-1': 'wrong', 'own-f-1': 'wrong', 'own-g-1': 'wrong' };
-    expect(practiceResult(wrong, ['own-a-1', 'own-b-1', 'own-c-1', 'own-d-1', 'own-e-1', 'own-f-1', 'own-g-1']).passed).toBe(false);
+    const wrong = { ...all('right'), 'own-a-1': 'wrong', 'own-b-1': 'wrong', 'own-c-1': 'wrong', 'own-d-1': 'wrong', 'own-e-1': 'wrong', 'own-f-1': 'wrong', 'own-g-1': 'wrong', 'own-h-1': 'wrong' };
+    expect(practiceResult(wrong, ['own-a-1', 'own-b-1', 'own-c-1', 'own-d-1', 'own-e-1', 'own-f-1', 'own-g-1', 'own-h-1']).passed).toBe(false);
     expect(practiceResult(wrong, ['own-a-1']).passed).toBe(true);
   });
 });

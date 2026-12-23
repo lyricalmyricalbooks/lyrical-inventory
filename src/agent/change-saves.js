@@ -17,6 +17,8 @@ import { hasBackend } from '../lib/cloud-api.js';
 import { paymentUndoBlock } from '../lib/invoice-actions.js';
 import { getBookCurrencyCode, roundCents } from '../lib/money.js';
 import { newRecurringId, normalizeRecurring, resumedLastInjected } from '../lib/recurring.js';
+import { BANK_SAVES, takeBankBack, whyBankStays } from './change-bank-saves.js';
+import { SETTING_SAVES, takeSettingBack, whyRuleStays } from './change-settings-saves.js';
 import { findRecord, invoiceAfter, invoiceItems, invoiceTotals, lookChange, mark } from './change-rules.js';
 
 const plain = (v) => JSON.parse(JSON.stringify(v ?? null));
@@ -88,6 +90,7 @@ function renameFair(from, to) {
 }
 
 const SAVES = {
+  ...BANK_SAVES, ...SETTING_SAVES,
   async cancel(e, { rec }) { await flip(e, rec, true); return { shops: e.on === 'shop_entry' }; },
   async bring_back(e, { rec }) { await flip(e, rec, false); return { shops: e.on === 'shop_entry' }; },
   async correct(e, { rec }) { return { old: await correct(e, rec), shops: e.on === 'shop_entry' }; },
@@ -221,12 +224,15 @@ async function handOver(e, delta) {
   return { row: transfer.id };
 }
 
-/** Save one change. `ctx` is what the card was checked against, read again just before. Returns what Undo needs. */
-export async function saveChange(e, ctx) {
+/** Save one change. `fresh` reads the records as they are at that moment. Returns what Undo needs. */
+export async function saveChange(e, fresh) {
+  const ctx = fresh();
   const seen = lookChange(e, ctx);
   if (seen.stop) throw Error(seen.stop);
   const done = await SAVES[e.do](e, seen);
-  const now = e.id && findRecord(e.id, ctx);
+  // A bank line is saved with the others at the end of the card (settleBank), which marks how it was left. The context is
+  // read again, as a setting is kept once it has been looked at.
+  const now = e.id && e.on !== 'bank_line' && findRecord(e.id, fresh());
   return { kind: 'change', do: e.do, ...(e.bookId ? { bookId: e.bookId } : {}), ...(e.id ? { on: e.on, id: e.id } : {}), ...(now ? { after: mark(now.kind, now.rec) } : {}), ...done };
 }
 
@@ -244,6 +250,8 @@ const subOf = (l) => plans().find((x) => String(x.id) === String(l.do === 'new_s
 export function whyChangeStays(l, ctx) {
   const { s, book } = at(l);
   if (l.bookId && (!s || !book)) return GONE;
+  if (l.bank || l.receipt) return whyBankStays(l);
+  if (l.rule) return whyRuleStays(l);
   if (['cancel', 'bring_back', 'correct'].includes(l.do)) {
     const stop = lookChange(opposite(l), ctx).stop;
     return stop ? `${findRecord(l.id, ctx) ? (mark(l.on, findRecord(l.id, ctx).rec) === l.after ? stop : SINCE) : GONE}` : '';
@@ -251,7 +259,7 @@ export function whyChangeStays(l, ctx) {
   if (l.pay) return paymentUndoBlock(s, l.pay);
   if (l.made) return madeInvoiceBlock(l.made);
   // Everything that left a record in place: it has to be there, and as it was left.
-  if (['shop_paid', 'change_invoice', 'change_fair', 'change_subscription', 'pause_subscription', 'resume_subscription'].includes(l.do)) {
+  if (['change_setting', 'shop_paid', 'change_invoice', 'change_fair', 'change_subscription', 'pause_subscription', 'resume_subscription'].includes(l.do)) {
     const now = findRecord(l.id, ctx);
     if (!now) return GONE;
     if (mark(now.kind, now.rec) !== l.after) return SINCE;
@@ -291,6 +299,8 @@ export function whyChangeStays(l, ctx) {
 
 /** Take one saved change back. Call whyChangeStays first. */
 export async function takeChangeBack(l, ctx) {
+  if (l.bank || l.receipt) return takeBankBack(l);
+  if (l.group || l.rule) return takeSettingBack(l);
   const { s, book } = at(l);
   const now = l.id ? findRecord(l.id, ctx)?.rec : null;
   switch (l.do) {

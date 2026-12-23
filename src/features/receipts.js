@@ -73,7 +73,7 @@ import {
 import { dismissAppAlert, pushAppAlert } from '../lib/app-alert.js';
 import { describeReceiptSweep, isReadyToFile } from '../lib/receipt-ready.js';
 import { openReviewInbox } from './review-inbox.js';
-import { filterDismissedReceipts, rememberDismissedReceipt } from '../lib/receipt-dismissals.js';
+import { dismissalKey, filterDismissedReceipts, forgetDismissedReceipt, rememberDismissedReceipt } from '../lib/receipt-dismissals.js';
 import {
   integrationBackoffMs,
   noteIntegrationFailure,
@@ -3577,6 +3577,38 @@ async function fileReviewedReceipts(drafts) {
   const waiting = (drafts || []).map(_findWaitingDraft).filter(Boolean);
   if (!waiting.length) return null;
   return _fileReceiptDrafts(waiting, { fallbackCat: 'Other' });
+}
+
+/** A plain copy of a waiting receipt, small enough for the assistant's journal: no pictures or files in it. */
+function copyOfReceipt(draft) {
+  const target = _findWaitingDraft(draft);
+  if (!target) return null;
+  const light = (v) => (Array.isArray(v) ? v.map(light) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k, x]) => !/base64|dataUrl|selectedAtts/i.test(k) && typeof x !== 'function').map(([k, x]) => [k, light(x)])) : v);
+  return JSON.parse(JSON.stringify(light(target)));
+}
+
+/** Put a filed or discarded receipt back in the list to review (the assistant's Undo). */
+function returnReviewedReceipt(copy, savedFiles = []) {
+  if (!_emailReceiptDrafts.length) _emailReceiptDrafts = readPersistedEmailReceiptDrafts();
+  forgetDismissedReceipt(copy);
+  const { _inboxId, _cloudToDelete: _gone, ...draft } = copy;
+  // Its place in the inbox went when it was answered, so it waits here as a found one, under the name it had.
+  if (!draft.ref) draft.ref = dismissalKey(copy);
+  const waiting = _findWaitingDraft(copy);
+  if (waiting) {
+    // It never left: only what was filled in for it goes back.
+    for (const field of ['vendor', 'description', 'amount', 'amountUnknown', 'currency', 'date', 'category', 'notSubscription', 'shippoMode', 'shippoTargetRefs', 'subscriptionAmount', 'subscriptionId']) {
+      if (field in copy) waiting[field] = copy[field]; else delete waiting[field];
+    }
+  } else _emailReceiptDrafts.unshift({ ...draft, ...(savedFiles.length ? { savedFiles } : {}), _fromSweep: true });
+  writePersistedEmailReceiptDrafts(_emailReceiptDrafts);
+  updateEmailInboxBadge();
+}
+
+/** The bank check's own working, ready without its screen (bank-check.js bankDesk), or null. */
+async function openBankDesk() {
+  const { bankDesk } = await import('./bank-check.js');
+  return (await bankDesk.open({ ...receiptFinderDependencies(), confirm: confirmDialog })) ? bankDesk : null;
 }
 
 /**
@@ -7581,6 +7613,8 @@ function _pastedDraftFileIndex(item) {
 }
 
 async function _saveDraftReceiptFiles(item, ctx) {
+  // Filed once and taken back: its files are kept already.
+  if (item.savedFiles?.length) return item.savedFiles.slice();
   const { gmailSavedByMsg, savedReceiptPaths, draftIdx, meta = null, pastedText = '' } = ctx;
   const canSaveLocal = typeof saveReceiptToLocalFile === 'function';
   const canSaveCloud = typeof window !== 'undefined' && typeof window._fbUploadReceipt === 'function' && typeof uploadReceiptToCloud === 'function';
@@ -9569,6 +9603,9 @@ export {
   editReviewedReceipt,
   fileReviewedReceipts,
   discardReviewedReceipt,
+  copyOfReceipt,
+  returnReviewedReceipt,
+  openBankDesk,
   subscriptionDoubleEntries,
   settleSubscriptionDouble,
   _setExpenseAmount,

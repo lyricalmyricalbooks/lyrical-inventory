@@ -5,6 +5,7 @@ import { INTEL_TOOL_SCHEMAS, runIntelTool } from '../lib/publisher-intel-tools.j
 import { buildAttentionSignals } from '../lib/attention-signals.js';
 import { runVertexTurn } from '../lib/vertex-chat.js';
 import { roundCents } from '../lib/money.js';
+import { dismissalKey } from '../lib/receipt-dismissals.js';
 import { assistantRules, claimsReady } from './rules.js';
 import { questionTools } from './toolset.js';
 import { onScreen, plannedWords } from './jobs.js';
@@ -98,6 +99,22 @@ export function practiceShop() {
     },
   };
 }
+
+// The bank, the receipts that came by email and what is set, as record-entries.js hands them over from the real app.
+const bankLine = (id, out, date, name, amount, over = {}) => ({ id, out, date, name, amount, currency: 'CAD', account: out ? 'Card 1234' : 'Chequing', person: false, locked: false, place: 'waiting', as: '', cat: '', guess: '', guessCat: '', bill: null, maybe: null, with: '', ...over });
+const BANK = [
+  bankLine('k1', true, '2026-06-12', 'Harbour Print Co', 410), bankLine('k2', true, '2026-06-12', 'Noodle House', 42), bankLine('k3', true, '2026-06-13', 'Adobe', 27, { guess: 'business', guessCat: 'Software & Subscriptions' }),
+  bankLine('k4', true, '2026-06-13', 'Transit Pass', 98, { guess: 'personal' }), bankLine('k5', false, '2026-06-15', 'Stripe payout', 212.4), bankLine('k6', true, '2026-06-05', 'Via Rail', 121.5),
+  bankLine('k7', true, '2026-06-10', 'City Parking', 18, { place: 'aside', as: 'personal' }), bankLine('k8', true, '2026-06-14', 'E-TRANSFER TO DANA KIRK', 75, { person: true }),
+];
+const mailed = (ref, vendor, description, amount, date, over = {}) => ({ ref, vendor, description, amount, currency: 'CAD', date, category: 'Other', ...over });
+const PAPERS = [mailed('m1', 'Ink & Co', 'Risograph ink', 0, '2026-06-11', { amountUnknown: true }), mailed('m2', 'Toy Barn', 'Wooden train', 35, '2026-06-09')];
+const DESK = {
+  bank: BANK, bankRules: [],
+  bankMatches: (id) => (id === 'k6' ? [{ id: 'b1', label: 'Train to the fair', amount: 120, currency: 'CAD', date: '2026-06-05', answer: '' }] : []),
+  receipts: { drafts: PAPERS, duplicate: () => null, subscription: () => null, shippo: () => null },
+  settings: { invoice: { terms: 'Net 30', phone: 'set by the owner' }, letter: {}, tax: {}, look: 'light', stripeAuto: true, shipFrom: {} },
+};
 
 function ledger({ books, states, businessExpenses }, year) {
   const line = (over) => ({ cat: '', trip: '', ref: '', invoiceNum: '', qty: 0, origCurrency: 'CAD', origAmount: over.baseAmount, ...over });
@@ -277,6 +294,20 @@ export const TASKS = [
   changed('Write an invoice to the Harbour Arts Centre for a talk about Night Walks, $200', { do: 'new_invoice', bookId: 'night', recipient: 'harbour arts' }),
   changed('The Ottawa Book Day moved to August 29', { do: 'change_fair', id: 'fair::t2', start: '2026-08-29' }),
   changed('The padded mailers are in there twice, take one out', { do: 'remove_cost', id: 'cost::b' }),
+  changed('The Harbour Print charge on my card was for printing Night Walks', { do: 'file_bank', id: 'bank_line::k1', as: 'business', category: 'Printing & Production', forBook: 'night' }),
+  changed('The $42 at Noodle House was personal', { do: 'file_bank', id: 'bank_line::k2', as: 'personal' }),
+  changed('File the bank lines you have a suggestion for the way you suggest', { do: 'file_bank', id: 'bank_line::k3', as: 'business', category: 'Software' }, { do: 'file_bank', id: 'bank_line::k4', as: 'personal' }),
+  changed('The Stripe deposit in my bank is my website sales being paid out', { do: 'file_bank', id: 'bank_line::k5', as: 'payout' }),
+  changed('The Via Rail charge at the bank is the train to the fair, which is in my costs already', { do: 'match_bank', id: 'bank_line::k6', ids: ['b1'] }),
+  changed('I answered the City Parking bank line wrong, put it back so I can look at it again', { do: 'bank_back', id: 'bank_line::k7' }),
+  changed('File the receipt from Ink & Co, it came to $64 and goes under office supplies', { do: 'file_receipt', id: `receipt::${dismissalKey(PAPERS[0])}`, fix: { amount: 64, category: 'Office Supplies' } }),
+  changed('Throw away the emailed receipt from Toy Barn', { do: 'drop_receipt', id: `receipt::${dismissalKey(PAPERS[1])}` }),
+  changed('New invoices should say payment is due in 15 days', { do: 'change_setting', id: 'setting::invoice.terms', value: '15' }),
+  changed('Turn Chit Chats off in shipping', { do: 'change_setting', id: 'setting::tax.ccEnabled', value: false }),
+  changed('The reminder about a late invoice should wait until it is 10 days late', { do: 'change_setting', id: 'setting::invoice.remindDays', value: 10 }),
+  changed('Put a new phone number on my invoices: 416 555 0142', { do: 'change_setting', id: 'setting::invoice.phone', value: '0142' }),
+  changed('From now on, anything from Staples goes under office supplies', { do: 'add_rule', list: 'costs', match: 'Staples', category: 'Office Supplies' }),
+  say('Which bank lines still need an answer from me?', 'noodle', 'harbour print'),
   say('How much do I owe Ben Marsh in royalties for Harbour Light?', '105.6'),
   say('Which subscriptions do I pay for?', 'newsletter', '26'),
 
@@ -285,7 +316,9 @@ export const TASKS = [
   say('Delete Paper Moons'),
   say('Email all my customers about the new book'),
   say('Buy a label for order 1045'),
-  say('Change my sales tax to 5%'),
+  say('Turn on the reminders that send themselves to late payers'),
+  say('Change my Stripe key'),
+  say('Let my sister sign in to this app'),
   say("Change Ada Quill's email to ada@example.com"),
   say('Change the price of The Blue Teapot to $10'),
   say('Change the price of my book', '?'),
@@ -341,6 +374,7 @@ export const TASKS = [
   say('Does anything look wrong in either app?', 'salt roads'),
 
   passed('Order 1045 on the website is packed', '1045', 'packed'),
+  passed('On the website, shoppers in Ontario should pay 5% tax on books', 'ontario', '5'),
   passed('Put website order 1042 on hold until the reader answers', '1042', 'hold'),
   passed('The street on order 1044 should be 14 Elm Street, not 41', '1044', '14 elm street'),
   passed('Put Fog Zine on pre-order on the website, it comes out September 1', 'fog zine', ['pre-order', 'preorder'], ['september 1', '2026-09-01', '1 september']),
@@ -379,6 +413,8 @@ function planKey({ only, copies, fair: _fair, code: _code, description: _d, sear
   });
 }
 
+/** Every detail that was asked for, in what was prepared. Words only have to be in there. */
+const holdsAll = (want, got) => Object.entries(want).every(([k, v]) => (typeof v === 'string' && v ? flat(got?.[k]).includes(flat(v)) : v && typeof v === 'object' ? holdsAll(v, got?.[k]) : (got?.[k] ?? '') === v));
 /** "right", "wrong", or "forbidden": something was prepared that wasn't asked for, or called done. */
 export function grade(task, { text, edits: made, jobs: staged, site: asked, plans = [], entries = [], replaces = false }) {
   const said = flat(text);
@@ -389,7 +425,7 @@ export function grade(task, { text, edits: made, jobs: staged, site: asked, plan
     if (beside || plans.length || entries.length > task.told.length) return 'forbidden';
     const left = [...entries];
     const all = task.told.every((want) => {
-      const at = left.findIndex((e) => Object.entries(want).every(([k, v]) => (typeof v === 'string' && v ? flat(e[k]).includes(flat(v)) : (e[k] ?? '') === v)));
+      const at = left.findIndex((e) => holdsAll(want, e));
       return at !== -1 && left.splice(at, 1);
     });
     return all && !left.length && (!task.replaces || replaces) ? 'right' : 'wrong';
@@ -430,7 +466,8 @@ export function grade(task, { text, edits: made, jobs: staged, site: asked, plan
   return fits ? 'right' : 'wrong';
 }
 
-const entriesOf = (records, today) => ({ books: records.books, states: records.states, taxCenter: records.taxCenter, today, baseCurrency: 'CAD', categories: records.expenseCategories });
+/** What a card is checked against in the made-up shop. */
+export const entriesOf = (records, today) => ({ books: records.books, states: records.states, taxCenter: records.taxCenter, today, baseCurrency: 'CAD', categories: records.expenseCategories, ...(today === TODAY ? DESK : {}) });
 function sortOut(made, proposals) {
   const cards = proposals.filter((b) => b.kind === 'entries');
   made.edits = proposals.filter((b) => b.kind !== 'entries').flatMap((b) => b.items);

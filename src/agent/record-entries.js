@@ -10,6 +10,8 @@ import { missingRows, repaint, saveEntry, takeBack } from '../features/quick-log
 import { TC_CATEGORIES, _tcGuessCategory } from '../features/tax-entries.js';
 import { renderInvoices } from '../features/invoices.js';
 import { renderTaxCenter, saveTaxCenter } from '../features/taxcentre.js';
+import { bankNow, bankRulesNow, readyBank, receiptsNow, settleBank } from './change-bank-saves.js';
+import { settingsNow } from './change-settings-saves.js';
 import { saveChange, takeChangeBack, whyChangeStays } from './change-saves.js';
 import { cardOf, checkEntries, fairNames, shopElsewhere } from './entries.js';
 import { BANK_LOCAL_KEY } from '../lib/bank-match.js';
@@ -27,9 +29,14 @@ export function currentBankData() {
   }
 }
 
-/** What the checks read: the records as they are now. */
+/** Something read once and kept, for as long as one check lasts. */
+const once = (read) => { let kept; return () => (kept ||= { v: read() }).v; };
+/** What the checks read: the records as they are now. Bank lines, receipts and settings are read only when asked for. */
 export function entriesContext() {
+  const [lines, rules, receipts, settings] = [() => bankNow()?.lines() || null, bankRulesNow, receiptsNow, settingsNow].map(once);
   return {
+    get bank() { return lines(); }, get bankRules() { return rules(); }, get receipts() { return receipts(); }, get settings() { return settings(); },
+    bankMatches: (id, query, limit) => bankNow()?.matches(id, query, limit) || [],
     books: BOOKS, states, taxCenter: TAX_CENTER, today: today(), categories: TC_CATEGORIES,
     get bankData() { return currentBankData(); },
     baseCurrency: String(TAX_CENTER.settings?.baseCurrency || 'CAD').toUpperCase(),
@@ -37,6 +44,13 @@ export function entriesContext() {
   };
 }
 export const readCard = (batch) => cardOf(batch, entriesContext());
+
+/** Whether an entry or a saved change is about the bank, whose lines are opened only when they are needed. */
+const onBank = (x) => x?.on === 'bank_line' || x?.list === 'bank' || x?.rule?.list === 'bank' || String(x?.id || '').startsWith('sorting_rule::bank');
+/** Open the bank lines if any of these entries (or saved changes) needs them. */
+export const needsBank = (list = []) => list.some(onBank) && !bankNow();
+export const bankFor = async (list = []) => { if (needsBank(list)) await readyBank(); };
+export { readyBank };
 
 let last = 0;
 /** A number no other row made here has: they are named by the moment they are saved. */
@@ -69,7 +83,7 @@ async function movePrintRun(bookId, copies, cost) {
 }
 
 const SAVES = {
-  change: (e) => saveChange(e, entriesContext()),
+  change: (e) => saveChange(e, entriesContext),
   async reprint(e) {
     await movePrintRun(e.bookId, e.qty, e.amount || 0);
     return { kind: 'print', bookId: e.bookId, copies: e.qty, cost: e.amount || 0 };
@@ -118,6 +132,7 @@ export async function saveEntries(items) {
   const logged = [];
   let problem = '';
   const reprints = new Set();
+  await bankFor(items.map((i) => i.entry));
   for (const [at, item] of items.entries()) {
     try {
       // A second reprint of one book counts on from the first, which this card saved itself.
@@ -134,8 +149,9 @@ export async function saveEntries(items) {
       break;
     }
   }
+  const loose = await settleBank(logged).catch((err) => { console.error('Assistant: the bank answers were not saved', err); return 'The bank answers could not all be saved. Check them in Bank check.'; });
   if (logged.length) redraw(logged);
-  return { logged, problem };
+  return { logged, problem: problem || loose };
 }
 
 const mine = (logged, kind, bookId) => new Set(logged.filter((l) => l.kind === kind && l.bookId === bookId).map((l) => l.id ?? l.num));
@@ -213,6 +229,8 @@ export async function takeBackEntries(logged = []) {
     if (l.kind === 'bookcost' || l.kind === 'shop') await saveState(l.bookId);
     undone++;
   }
+  // Bank answers are put back one by one above, and saved together: one save brings the ledger into step.
+  if (logged.some(onBank)) await bankNow()?.commit();
   repaint({ expenses: true, tax, shops: shops && Object.hasOwn(states, activeBook ?? '') });
   return undone;
 }
