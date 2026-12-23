@@ -911,13 +911,13 @@ async function recordArtistSettlement(bookId) {
   } finally { artistSettlementBusy.delete(bookId); }
 }
 
-async function undoRecordedArtistSettlement(bookId, payoutId) {
+async function undoRecordedArtistSettlement(bookId, payoutId, { asked = false } = {}) {
   if (!isPublisherSession() || isAuthor() || artistSettlementBusy.has(bookId)) return;
   const record = findArtistPayout(bookId, payoutId);
   if (!record?.settlement || record.voided) return;
   artistSettlementBusy.add(bookId);
   try {
-    if (!(await confirmDialog('Undo this author settlement?\n\nThis removes its effect from the balances and restores any sales it settled. It changes the records only; it does not return any money.', { title: 'Undo settlement', okLabel: 'Undo settlement', danger: true }))) return;
+    if (!asked && !(await confirmDialog('Undo this author settlement?\n\nThis removes its effect from the balances and restores any sales it settled. It changes the records only; it does not return any money.', { title: 'Undo settlement', okLabel: 'Undo settlement', danger: true }))) return;
     const outcome = undoArtistSettlement(states[bookId], payoutId);
     if (!outcome.ok) { showToast('A linked sale changed. Review it before undoing this settlement.', 'warn'); return; }
     settlePayoutRequests(bookId);

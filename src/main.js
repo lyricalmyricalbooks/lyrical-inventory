@@ -2876,7 +2876,9 @@ async function deleteBook(id) {
 }
 
 /** Take a book off this device and the cloud. Whoever calls it has already asked. */
-export async function dropBookRecord(id) {
+export async function dropBookRecord(id, { fresh = false } = {}) {
+  if (fresh) await syncCatalog();
+  if (!BOOKS[id]) return;
   delete BOOKS[id];
   refreshBookList();
   delete states[id];
@@ -10356,28 +10358,31 @@ export function isSubmissionApproved(s, type, subKey) {
   return rows.some(r => r && r.fromSubmission === ref) || (type === 'expenses' && receiptAdditionApplied(rows, ref));
 }
 
-window.approveSubmission = async function (type, subKey) {
-  const queue = window.authorSubmissions[activeBook]?.[type] || {};
+// `asked`: agreed on the assistant's own button. The book may not be the one on
+// screen, and the screen stays where it is.
+window.approveSubmission = async function (type, subKey, { bookId = activeBook, asked = false } = {}) {
+  const queue = window.authorSubmissions[bookId]?.[type] || {};
   if (!queue[subKey]) return;
-  const flightKey = `${activeBook}:${type}:${subKey}`;
+  const flightKey = `${bookId}:${type}:${subKey}`;
   if (_submissionsInFlight.has(flightKey)) return;
+  const repaint = () => (asked ? renderCurrent() : updateDash());
   // Normally the ledger row itself proves a prior approval (handled below, which also
   // retries clearing the queue entry); this is only the fallback for a row we can't see.
-  if (_approvedSubmissionKeys.has(flightKey) && !isSubmissionApproved(getState(), type, subKey)) { showToast('⚠ Already added to the ledger - it just could not be cleared from the queue. Reload and reject it.', 'warn'); return; }
+  if (_approvedSubmissionKeys.has(flightKey) && !isSubmissionApproved(states[bookId] || getState(), type, subKey)) { showToast('⚠ Already added to the ledger - it just could not be cleared from the queue. Reload and reject it.', 'warn'); return; }
   _submissionsInFlight.add(flightKey);
   try {
     const raw = JSON.parse(queue[subKey].data);
-    const s = getState();
+    const s = states[bookId] || getState();
 
     if (isSubmissionApproved(s, type, subKey)) {
       // Recorded on an earlier approval whose queue entry could not be removed.
       // Never record it again; just try to clear the leftover entry.
       _approvedSubmissionKeys.add(flightKey);
-      const cleared = await window._fbDeleteSubmission(activeBook, type, subKey) !== false;
+      const cleared = await window._fbDeleteSubmission(bookId, type, subKey) !== false;
       showToast(cleared
         ? '\u2713 Already in the ledger - removed the leftover from the pending list'
         : '\u26a0 Already in the ledger, but it could not be cleared from the pending list. Do not approve it again.', cleared ? 'ok' : 'warn');
-      updateDash();
+      repaint();
       return;
     }
 
@@ -10391,24 +10396,25 @@ window.approveSubmission = async function (type, subKey) {
           : '⚠ This request has no receipts in it. Reject it instead.', 'warn', 6000);
         return;
       }
-      saveState(activeBook);
-      if (await window._fbDeleteSubmission(activeBook, type, subKey) === false) {
+      saveState(bookId);
+      if (await window._fbDeleteSubmission(bookId, type, subKey) === false) {
         _approvedSubmissionKeys.add(flightKey);
         showToast('⚠ Receipts added, but the request could not be cleared from the pending list. Do not approve it again.', 'warn');
       } else showToast(`✓ ${done.added} receipt${done.added === 1 ? '' : 's'} added to "${done.expense.desc}"`);
-      updateDash();
-      renderExpenses();
+      repaint();
+      if (!asked) renderExpenses();
     } else if (type === 'expenses') {
       if (!s.expenses) s.expenses = [];
 
       raw.fromSubmission = submissionRef(type, subKey);
       s.expenses.unshift(raw);
-      saveState(activeBook);
-      if (await window._fbDeleteSubmission(activeBook, type, subKey) === false) {
+      saveState(bookId);
+      if (await window._fbDeleteSubmission(bookId, type, subKey) === false) {
         _approvedSubmissionKeys.add(flightKey);
         showToast('⚠ Expense added, but it could not be cleared from the pending list. Do not approve it again.', 'warn');
       } else showToast('✓ Expense approved and added to ledger');
-      updateDash();
+      repaint();
+      if (asked) return;
       switchTab('dashboard');
       setTimeout(() => {
         const expBanner = $('d-expenses-sect');
@@ -10417,21 +10423,19 @@ window.approveSubmission = async function (type, subKey) {
     } else if (type === 'sales') {
       let pendingTransfer = false;
       if (isDirectToArtistSale(raw)) {
-        recordOrderPendingTransfer(raw.num, raw.chan, raw.qty, raw.price, raw.notes, raw.payment, raw.date, submissionRef(type, subKey));
+        withActiveBook(bookId, () => recordOrderPendingTransfer(raw.num, raw.chan, raw.qty, raw.price, raw.notes, raw.payment, raw.date, submissionRef(type, subKey)));
         pendingTransfer = true;
-        const newest = getState().artistTransfers.at(-1);
-        if (newest) {
-          const bookId = activeBook;
-          mintArtistTransferPayLink(bookId, newest.id, { quiet: true }).then(() => mintArtistTransferBundleLink(bookId));
-        }
+        const newest = s.artistTransfers.at(-1);
+        if (newest) mintArtistTransferPayLink(bookId, newest.id, { quiet: true }).then(() => mintArtistTransferBundleLink(bookId));
       } else {
-        recordOrder(raw.num, raw.chan, raw.qty, raw.price, raw.notes, raw.payment, { date: raw.date, enteredBy: 'Artist', extra: { fromSubmission: submissionRef(type, subKey) } });
+        withActiveBook(bookId, () => recordOrder(raw.num, raw.chan, raw.qty, raw.price, raw.notes, raw.payment, { date: raw.date, enteredBy: 'Artist', extra: { fromSubmission: submissionRef(type, subKey) } }));
       }
-      if (await window._fbDeleteSubmission(activeBook, type, subKey) === false) {
+      if (await window._fbDeleteSubmission(bookId, type, subKey) === false) {
         _approvedSubmissionKeys.add(flightKey);
         showToast('⚠ Sale added, but it could not be cleared from the pending list. Do not approve it again.', 'warn');
       } else showToast('✓ Sale approved and added to ledger');
-      updateDash();
+      repaint();
+      if (asked) return;
       if (pendingTransfer) {
         switchTab('dashboard');
         setTimeout(() => {
@@ -10447,16 +10451,22 @@ window.approveSubmission = async function (type, subKey) {
   }
 }
 
-window.rejectSubmission = async function (type, subKey) {
-  const flightKey = `${activeBook}:${type}:${subKey}`;
-  if (_submissionsInFlight.has(flightKey)) return;
-  if (!(await confirmDialog('Reject this submission from the author?', { okLabel: 'Reject', danger: true }))) return;
+/** True when the entry is gone from the author's waiting list. `asked` as above. */
+window.rejectSubmission = async function (type, subKey, { bookId = activeBook, asked = false } = {}) {
+  const flightKey = `${bookId}:${type}:${subKey}`;
+  if (_submissionsInFlight.has(flightKey)) return false;
+  if (!asked && !(await confirmDialog('Reject this submission from the author?', { okLabel: 'Reject', danger: true }))) return false;
   _submissionsInFlight.add(flightKey);
   try {
-    await window._fbDeleteSubmission(activeBook, type, subKey);
+    if (await window._fbDeleteSubmission(bookId, type, subKey) === false) {
+      showToast('⚠ Could not remove it. Check your connection and try again.', 'warn');
+      return false;
+    }
     showToast('Submission removed', 'warn');
-    if (activeBook === 'all') updateAllOverview();
+    if (asked) renderCurrent();
+    else if (activeBook === 'all') updateAllOverview();
     else { updateDash(); renderHist(); renderExpenses(); }
+    return true;
   } finally {
     _submissionsInFlight.delete(flightKey);
   }
@@ -18785,7 +18795,7 @@ function invoiceAmountLabel(inv) {
  * of that order is a reminder recorded as `failed` when the send throws, which
  * shows on the invoice and can be retried by hand — much the better failure.
  */
-async function sendInvoiceReminder(inv, bookId, { kind = 'auto' } = {}) {
+async function sendInvoiceReminder(inv, bookId, { kind = 'auto', message = '' } = {}) {
   const s = states[bookId];
   if (!s || !inv) return { ok: false, error: 'missing invoice' };
   const to = String(inv.storeEmail || '').trim();
@@ -18802,7 +18812,7 @@ async function sendInvoiceReminder(inv, bookId, { kind = 'auto' } = {}) {
   // the reminder going out, just stop it claiming an attachment it lacks.
   const attachment = await buildInvoicePdfAttachment(inv);
   const mail = buildReminderEmail(inv, {
-    settings: reminderSettings(settings),
+    settings: { ...reminderSettings(settings), ...(message ? { message } : {}) },
     payLink: invoiceShownPayLink(inv) || '',
     publisher: settings.name || 'Lyricalmyrical Books',
     amountLabel: invoiceAmountLabel(inv),
@@ -19105,8 +19115,11 @@ function startPaymentReminderWatch() {
  * cancelled, no email, no sheet — and is logged exactly the same way as one
  * sent from the invoice itself. Two copies of this would eventually differ,
  * and the way they would differ is an email chasing somebody who already paid.
+ *
+ * `asked`: agreed on the assistant's own button, which said the same things.
+ * `message` is that email's own middle paragraph, in place of the usual one.
  */
-async function chaseInvoiceNow(id) {
+export async function chaseInvoiceNow(id, { asked = false, message = '' } = {}) {
   const { inv, bookId } = invoiceHome(id);
   if (!inv) return { ok: false, error: 'missing invoice' };
   // Belt and braces with the hidden buttons above: this is callable from the
@@ -19132,13 +19145,13 @@ async function chaseInvoiceNow(id) {
   const promisedSaid = (state.snoozedUntil && today() <= state.snoozedUntil)
     ? `They promised to pay by ${fmtD(state.snoozedUntil)}. `
     : '';
-  if (!(await confirmDialog(
+  if (!asked && !(await confirmDialog(
     `${lateSaid}${earlySaid}${promisedSaid}${already}Email ${to} a reminder about ${inv.num}, with a link to pay it?`,
     { okLabel: 'Send reminder', title: 'Remind this customer' },
   ))) return { ok: false, error: 'cancelled by user' };
 
   showToast('Sending reminder…');
-  const res = await sendInvoiceReminder(inv, bookId, { kind: 'manual' });
+  const res = await sendInvoiceReminder(inv, bookId, { kind: 'manual', message });
   renderInvoices();
   if (res.ok) showToast(`✓ Reminder sent to ${to}`);
   else showToast(`Reminder failed: ${res.error}`, 'err', 5000);

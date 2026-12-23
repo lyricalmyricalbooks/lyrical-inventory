@@ -28,7 +28,8 @@ describe('campaign footer', () => {
   });
 
   it('every campaign send path (live, retry, test) goes through it', () => {
-    expect(customers.match(/withCampaignFooter\(personalizedBody/g).length).toBe(3);
+    expect(customers.match(/withCampaignFooter\(/g).length).toBe(2); // the test email, and the one sender below
+    expect(customers.match(/await sendCampaignEmail\(rec,/g).length).toBe(3); // the page, its retry, the assistant's button
     expect(customers).toMatch(/\$\{campaignFooterHtml\(/); // preview shows the same footer
   });
 });

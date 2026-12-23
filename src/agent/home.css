@@ -179,6 +179,21 @@ html:root:not(#_):not(#__):not(#___) {
   & .ag-entries-total { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 20px; padding-top: 12px !important; border-top: 1px solid var(--cl-hair); color: var(--ag-muted); }
   & .ag-entries-total b { color: var(--text); font-weight: 700; }
   & .ag-entries-left { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 14px; background: var(--ag-well); font-size: 13px; }
+  /* What can't be taken back, behind its own button */
+  & .ag-press { width: 100%; box-sizing: border-box; }
+  & .ag-press > header { align-items: flex-start; }
+  & .ag-press dl { display: grid; grid-template-columns: minmax(84px, max-content) minmax(0, 1fr); gap: 0 20px; margin: 0; }
+  & .ag-press dl > div { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; padding: 10px 0; border-top: 1px solid var(--cl-hair); }
+  & .ag-press dt { margin: 0; color: var(--ag-muted); font-weight: 400; }
+  & .ag-press dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+  & .ag-press .ag-form { gap: 14px; }
+  & .ag-press .ag-form label { display: flex; flex-direction: column; gap: 8px; }
+  & .ag-press .ag-form input { width: 100%; box-sizing: border-box; min-height: 46px; padding: 0 14px !important; border: 0 !important; border-radius: 16px !important; background: var(--ag-well) !important; color: var(--text); font: 400 15px/1.45 var(--font-ui) !important; }
+  & .ag-press .ag-form input:focus-visible { outline: 3px solid var(--cl-focus) !important; outline-offset: 2px; }
+  & .ag-press .ag-form textarea { field-sizing: content; max-height: 420px; }
+  & .ag-press .ag-press-warn { padding: 12px 14px; border-radius: 14px; background: var(--ag-well); }
+  & .ag-press .ag-b { height: auto; white-space: normal; text-align: center; text-decoration: none; }
+  & .ag-press > small { margin-top: -6px; font-size: 13px; color: var(--ag-muted); }
   & .ag-plan-draft p { margin: 0 0 12px; padding: 0; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
   & .ag-pack { margin: 0; padding: 0; list-style: none; font-size: 14px; }
   & .ag-pack li { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-top: 1px solid var(--cl-hair); }
@@ -303,7 +318,7 @@ html:root:not(#_):not(#__):not(#___) {
     & :is(.ag-given, .ag-given-text) { background: var(--ag-tile); }
     & .ag-given-icon { background: var(--ag-well); }
     & .ag-asks { border: 5px solid var(--ag-tile); border-radius: 34px; }
-    & .ag-asks textarea, & .ag-form textarea, & .ag-find :is(input, select) { font-size: 16px !important; }
+    & .ag-asks textarea, & .ag-form textarea, & .ag-press .ag-form input, & .ag-find :is(input, select) { font-size: 16px !important; }
     & .ag-desk:not([data-view="rules"]) .ag-side, & .ag-desk[data-view="rules"] .ag-chat, & .ag-side > .ag-yes { display: none !important; }
     & .ag-b { min-height: 44px; border-radius: 22px; }
     & .ag-round { width: 44px; height: 44px; }
@@ -320,6 +335,8 @@ html:root:not(#_):not(#__):not(#___) {
     & .ag-desk .intel-msg:has(.ag-plan, .ag-entries) { flex-direction: column; }
     & .ag-desk .intel-msg:has(.ag-plan, .ag-entries) .intel-msg-content { width: 100%; }
     & .ag-entries { padding: 16px; }
+    & .ag-press dl { grid-template-columns: minmax(56px, max-content) minmax(0, 1fr); gap: 0 14px; }
+    & .ag-press .ag-answer > * { flex: 1 1 auto; }
     & .ag-entered { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; gap: 6px 12px; }
     & .ag-entered-figures:empty { display: none; }
     & .ag-entered-figures { grid-column: 2; grid-row: 2; display: flex; align-items: baseline; gap: 12px; text-align: left; }

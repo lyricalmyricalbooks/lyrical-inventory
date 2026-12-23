@@ -37,7 +37,7 @@ import {
 } from './reconcile.js';
 import { buildStockProjection, isPackingListValid, replayPastFairs, updateStockCase } from './stock-plan.js';
 import { extractActiveRecordContext, renderDrawerHtml, starterChipsForContext } from './drawer.js';
-import { renderApprovalsView, renderExpenseForm } from './views/approvals-view.js';
+import { CARDS, renderApprovalsView, renderExpenseForm } from './views/approvals-view.js';
 import { renderGoalsView } from './views/goals-view.js';
 import { renderStockPlanPanel } from './views/stock-panel.js';
 import { ACTIVITY_FILTERS, renderActivityView } from './views/activity-view.js';
@@ -1616,8 +1616,8 @@ export async function mount(app) {
           navigate('approvals');
           return;
         }
-        if (x.of === 'entries') {
-          intel.stageAgentBatch({ kind: 'entries', summary: x.name, items: x.items, rejected: [], warnings: [] }, x.agentId);
+        if (x.of === 'entries' || x.of === 'press') {
+          intel.stageAgentBatch({ kind: x.of, summary: x.name, items: x.items, rejected: [], warnings: [] }, x.agentId);
           navigate('approvals');
         } else await restage(x.items, false, x.agentId);
         return;
@@ -1836,7 +1836,7 @@ export async function mount(app) {
           name: b.summary,
           status: 'open',
           items: b.items.filter((it) => !b.skipped.includes(it.ref)),
-          ...(b.kind === 'entries' ? { of: 'entries' } : {}),
+          ...(CARDS.has(b.kind) ? { of: b.kind } : {}),
         });
         intel.dismissIntelProposal(id);
         notice = 'Saved in Activity for later.';
@@ -1925,7 +1925,7 @@ export async function mount(app) {
         status: b.status,
         agentId: b.agentId,
         items: b.items.filter((it) => !b.skipped.includes(it.ref)),
-        ...(b.kind === 'entries' ? { of: 'entries' } : {}),
+        ...(CARDS.has(b.kind) ? { of: b.kind } : {}),
       };
       const key = JSON.stringify(data);
       if (recorded.get(id) === key || get(id)?.conflict) continue;
@@ -2090,9 +2090,10 @@ export async function mount(app) {
         name: b.summary || 'Reviewed edits',
         status: 'Executing',
         items: [],
-        summary: live.map((it) => (it.entry ? it.record : it.record + ' · ' + it.beforeText + ' → ' + it.afterText)).join('\n'),
+        ...(b.kind === 'press' ? { of: 'press' } : {}),
+        summary: live.map((it) => (it.press ? it.afterText : it.entry ? it.record : it.record + ' · ' + it.beforeText + ' → ' + it.afterText)).join('\n'),
       };
-      const holds = () => (b.kind === 'entries' ? !intel.readCard(b).blocked : validatePreview(live,intel.intelContext(),runIntelTool));
+      const holds = () => (b.kind === 'press' ? intel.pressStands(b) : b.kind === 'entries' ? !intel.readCard(b).blocked : validatePreview(live,intel.intelContext(),runIntelTool));
       operations.set(b, receipt);
       try {
         if(!holds())throw Error('Preview changed. Review fresh values before approving.');

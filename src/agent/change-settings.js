@@ -23,7 +23,7 @@ export const SETTINGS = [
   s('invoice.terms', 'Payment terms on new invoices', (c) => c.invoice.terms || 'Net 30. Payment via Stripe, PayPal, or bank transfer.', { kind: 'long', max: 600 }),
   s('invoice.footer', 'Closing line on invoices', (c) => c.invoice.footer || 'Thank you for stocking our books.', { kind: 'long' }),
   on('invoice.stripeAuto', 'A card payment link on each new invoice', (c) => c.invoice.stripeAuto !== false, { note: 'Customers can pay a new invoice by card only while this is on.' }),
-  on('invoice.remindAuto', 'Reminders for late invoices send themselves', (c) => reminderSettings(c.invoice).auto, { offOnly: 'Turning reminders on sends emails to customers, so that one is yours to press: Invoices, Settings.' }),
+  on('invoice.remindAuto', 'Reminders for late invoices send themselves', (c) => reminderSettings(c.invoice).auto, { offOnly: 'Turning reminders on sends emails to customers, so that has a button of its own: prepareButton, reminders_on.' }),
   s('invoice.remindDays', 'Days late before a reminder', (c) => reminderSettings(c.invoice).days, { kind: 'number', min: MIN_REMINDER_DAYS, max: MAX_REMINDER_DAYS }),
   s('invoice.remindMsg', 'Words in the reminder', (c) => reminderSettings(c.invoice).message, { kind: 'long', max: 1000 }),
   ...Object.entries(LETTER).map(([f, label]) => s(`letter.${f}`, `${label} on the letterhead`, (c) => c.letter[f], { kind: f === 'body' || f === 'signoff' ? 'long' : 'text', max: f === 'body' ? 8000 : 300 })),

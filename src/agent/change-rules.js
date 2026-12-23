@@ -17,6 +17,7 @@ import { SALE_CHANNELS, shopInBook } from '../lib/quick-log.js';
 import { change, day, given, key, money, shortDay, STOP, text, words } from './change-words.js';
 import { BANK_CHANGES, BANK_FIELDS, BANK_ON, bankLook, bankRecords, bankSeen, couldBe, OPENING, readBank, receiptRecords } from './change-bank.js';
 import { SETTING_CHANGES, SETTING_FIELDS, SETTING_ON, readSetting, settingLook, settingRecords, settingSeen } from './change-settings.js';
+import { PRESS_FIELDS, pressRecords, pressSeen } from './press-look.js';
 
 /** The reasons the write-off form offers, word for word. */
 export const WRITEOFF_REASONS = ['Damaged or defective inventory', 'Lost or missing inventory', 'Destroyed inventory', 'Obsolete edition or title', 'Slow-moving inventory'];
@@ -42,7 +43,7 @@ const FIELDS = {
   cost: ['desc', 'cat', 'amount', 'date', 'trip', 'bankLine', 'received'],
   subscription: ['desc', 'cat', 'amount', 'currency', 'frequency', 'startDate', 'endDate', 'paused', 'rateChanges'],
   fair: ['name', 'destination', 'startDate', 'endDate'],
-  ...BANK_FIELDS, ...SETTING_FIELDS,
+  ...BANK_FIELDS, ...SETTING_FIELDS, ...PRESS_FIELDS,
 };
 export const mark = (kind, rec) => JSON.stringify((FIELDS[kind] || []).map((f) => rec?.[f] ?? null));
 
@@ -53,6 +54,7 @@ export function recordsOf(kind, ctx) {
   if (kind === 'bank_line') return bankRecords(ctx);
   if (kind === 'receipt') return receiptRecords(ctx);
   if (kind === 'setting' || kind === 'sorting_rule') return settingRecords(kind, ctx);
+  if (PRESS_FIELDS[kind]) return pressRecords(kind, ctx);
   const inBooks = (list, of) => Object.entries(states).flatMap(([bookId, s]) => (s?.[list] || []).filter(Boolean).map((rec) => ({ id: `${kind}:${bookId}:${of(rec)}`, bookId, rec })));
   if (kind === 'sale') return inBooks('hist', saleKey).filter((r) => !r.rec.consignmentLink);
   if (kind === 'shop_entry') return inBooks('ledger', (r) => r.id);
@@ -78,6 +80,7 @@ function shown(kind, { id, bookId, rec }, ctx) {
   const cur = bookId ? getBookCurrencyCode(ctx.books[bookId] || {}) : '';
   if (BANK_FIELDS[kind]) return bankSeen(kind, id, rec, ctx);
   if (SETTING_FIELDS[kind]) return settingSeen(kind, id, rec);
+  if (PRESS_FIELDS[kind]) return pressSeen(kind, id, rec, ctx, bookId);
   switch (kind) {
     case 'sale': return { id, book, date: rec.date, copies: rec.qty, each: rec.price, currency: cur, channel: rec.chan, order: rec.num, ...(rec.gratuity ? { gift: true } : {}), ...(rec.webOrderId ? { fromWebsite: true } : {}), ...cancelled };
     case 'shop_entry': return { id, book, shop: rec.storeName, what: MOVES[rec.type] || rec.type, date: rec.date, copies: rec.qty, ...(rec.type === 'Sale' ? { owedToYou: rec.amountDue, currency: cur, paid: rec.status === 'paid', shopKeepsPercent: rec.rate, ...(rec.invoiceNum ? { invoice: rec.invoiceNum } : {}) } : {}), ...cancelled };
@@ -89,11 +92,11 @@ function shown(kind, { id, bookId, rec }, ctx) {
   }
 }
 
-const KINDS = ['sale', 'shop_entry', 'invoice', 'author_payment', 'author_balance', 'cost', 'subscription', 'fair', 'bank_line', 'receipt', 'setting', 'sorting_rule'];
+const KINDS = ['sale', 'shop_entry', 'invoice', 'author_payment', 'author_balance', 'cost', 'subscription', 'fair', 'bank_line', 'receipt', 'setting', 'sorting_rule', ...Object.keys(PRESS_FIELDS)];
 export const lookUpTool = {
   name: 'lookUpRecords',
   description:
-    'Finds single records with the id that changeRecords, sortBank and changeSettings need: sale (sold or given away by the publisher; order is its number), shop_entry (copies sent to, sold by or returned from a consignment shop, and copies written off), invoice, author_payment (what an author was paid), author_balance (royalties each author is owed, costs to pay them back and what they owe, worked out by the app), cost, subscription (a cost that repeats), fair, bank_line (one line of the bank or card statement, and where it stands: waiting for an answer, maybe matched, done or set aside), receipt (an emailed receipt waiting to be filed), setting (what is set in this app: invoices, reminders, letterhead, shipping companies, look), sorting_rule (what files costs and bank lines by itself). Cancelled ones are included and marked. Newest first.',
+    'Finds single records with the id that changeRecords, sortBank, changeSettings and prepareButton need: sale (sold or given away by the publisher; order is its number), shop_entry (copies sent to, sold by or returned from a consignment shop, and copies written off), invoice, author_payment (what an author was paid), author_balance (royalties each author is owed, costs to pay them back and what they owe, worked out by the app), cost, subscription (a cost that repeats), fair, bank_line (one line of the bank or card statement, and where it stands: waiting for an answer, maybe matched, done or set aside), receipt (an emailed receipt waiting to be filed), setting (what is set in this app: invoices, reminders, letterhead, shipping companies, look), sorting_rule (what files costs and bank lines by itself), newsletter (drafts and what went out), label (postage bought, and whether its money was asked back), author_entry (a sale or cost an author sent in, waiting to be added or turned down), order_to_ship (orders still waiting for a postage label). Cancelled ones are included and marked. Newest first.',
   parameters: {
     type: 'OBJECT',
     required: ['kind'],
@@ -447,7 +450,7 @@ const LOOK = {
   undo_author_payment(e, { s, book, rec }) {
     if (rec.voided) return STOP('That payment is undone already.');
     if (rec.sourceNum !== undefined) return STOP(`That payment belongs to sale ${rec.sourceNum}. Change it on the book’s page.`);
-    if (rec.settlement) return STOP('That payment settled everything between you. It is undone on the book’s page.');
+    if (rec.settlement) return STOP('That payment settled everything between you. Undoing it has a button of its own: prepareButton, undo_settlement.');
     if ((s.artistPayouts || []).some((p) => !p.voided && p.settlement?.priorPayoutIds?.includes(rec.id))) return STOP('A later settlement with the author counted that payment, so that comes off first, on the book’s page.');
     return { line: { title: `Take out a payment to ${book.author || 'the author'}`, sub: [book.title, words(rec.method, 40), shortDay(rec.date)].filter(Boolean).join(' · '), money: roundCents(rec.amount || 0), cur: book.currency }, notes: ['It changes the records only. No money comes back by itself.'] };
   },
