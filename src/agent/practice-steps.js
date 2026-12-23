@@ -16,7 +16,7 @@ const OTTAWA = newPlan({ id: 'f1', name: 'Ottawa Book Day', start: '2026-08-22',
 /** What each area is checked against, as its saves file hands it over in the real app. Nothing here is ever done. */
 export const PRACTICE_STEPS = {
   openCall: {
-    data: { activeProjectId: 'rivers', projects: { rivers: RIVERS } }, now: Date.parse('2026-06-16T15:00:00Z'), date: '', schedule: null, everyChoices: [0, 30, 60], canMail: true, canRead: true,
+    data: { activeProjectId: 'rivers', projects: { rivers: RIVERS } }, now: Date.parse('2026-06-16T15:00:00Z'), date: '', schedule: {}, everyChoices: [0, 30, 60], canMail: true, canRead: true,
     isSuppressed: () => false, templates: () => ({}), eligible: none, findSubmissions: async () => [], mailLeft: async () => 400,
   },
   readers: { readers: [reader('Dana Kirk', 'dana@example.com'), reader('Omar Lund', 'omar@example.com', { listed: false })], autoAdd: false, groups: {}, stripe: true },
