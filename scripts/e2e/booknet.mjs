@@ -27,11 +27,8 @@ async function fits(where, root = '#tab-booknet') {
         if (Math.min(r.right, q.right) - Math.max(r.left, q.left) > 1 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 1) over.push(`${name(a)} / ${name(b)}`);
       }));
     }
-    const map = [...document.querySelectorAll(`${root} :is(.bn-stat, .bn-cover, .bk-item, .bk-row, .btn, .modal-title, .modal-footer, .bk-facts)`)].filter((el) => el.getClientRects().length)
-      .slice(0, 34).map((el) => { const r = el.getBoundingClientRect(); const c = getComputedStyle(el); return `${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)} ${c.fontSize}/${c.fontWeight} ${c.color} on ${c.backgroundColor} ${name(el).replace(/\n/g, ' ')}`; });
-    return { cut, small, over, map };
+    return { cut, small, over };
   }, { root, phone: where.startsWith('phone') });
-  console.log(`  [${where}]\n    ${found.map.join('\n    ')}`);
   rig.check(!found.cut.length, `${where}: no words cut off`, found.cut.join('; '));
   rig.check(!found.over.length, `${where}: nothing overlaps`, found.over.join('; '));
   rig.check(!found.small.length, `${where}: buttons are big enough to press`, found.small.join('; '));

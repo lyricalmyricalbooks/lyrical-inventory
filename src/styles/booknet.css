@@ -1,7 +1,6 @@
 /* BookNet (src/features/booknet.js). Colophon: white tiles with large corners, no lines, pastel figure tiles from the
    shared .bn-stats, one black button. Tokens only, so night mode follows. */
 /* The shared look (colophon.css) is all !important and outranks a plain class, so what differs here says so. */
-html:root:not(#_):not(#__):not(#___) .bk-tiles { grid-template-columns: 1.5fr 1fr 1fr; }
 html:root:not(#_):not(#__):not(#___) :is(.bk-item, .bk-state) .btn { background: var(--cl-panel) !important; }
 html:root:not(#_):not(#__):not(#___) :is(.bk-item, .bk-state) .btn:hover { background: var(--cl-inset) !important; }
 html:root:not(#_):not(#__):not(#___) .bk-list .bn-cover { width: 44px; flex: none; padding: 6px 5px 6px 7px; border-radius: 3px 6px 6px 3px; }
@@ -60,7 +59,6 @@ html:root:not(#_):not(#__):not(#___) .bk-lead .bk-download { min-height: 44px !i
 .bk-person .bk-remove { grid-column: 4; grid-row: 1; min-height: 44px; }
 
 @media (max-width: 768px) {
-  html:root:not(#_):not(#__):not(#___) .bk-tiles { grid-template-columns: 1fr 1fr; }
   .bk-lead { grid-column: 1 / -1; }
   .bk-lead .bk-download { align-self: stretch; justify-content: center; }
   .bk-row, .bk-item { flex-wrap: wrap; align-items: flex-start; gap: 6px 12px; padding: 12px 10px; }

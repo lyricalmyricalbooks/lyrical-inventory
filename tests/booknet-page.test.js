@@ -24,6 +24,8 @@ beforeAll(async () => {
 }, 30000);
 
 beforeEach(async () => {
+  // A closing pop-up finishes its animation before the next test opens it.
+  await vi.waitFor(() => { if (document.querySelector('.overlay.closing')) throw new Error('still closing'); });
   files.length = 0;
   delete app.cloud.settings.booknetFeed;
   app.cloud.catalog.sistema.isbn = '—';

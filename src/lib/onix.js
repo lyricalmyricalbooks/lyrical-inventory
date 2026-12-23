@@ -239,7 +239,7 @@ export function checkTitle(t, { book = null, usedIsbns = new Map() } = {}) {
   const tip = (field, text) => tips.push({ field, text });
 
   if (!t.title) block('title', 'It has no title.');
-  if (!t.isbn13) block('isbn13', 'It has no ISBN yet. They are free from Library and Archives Canada.');
+  if (!t.isbn13) block('isbn13', 'It has no ISBN yet. You can get one free from Library and Archives Canada.');
   else if (!isbn13Valid(t.isbn13)) block('isbn13', `Its ISBN, ${t.isbn13}, has a typo or a missing digit.`);
   else if (usedIsbns.has(t.isbn13)) block('isbn13', `Its ISBN is already used by ${usedIsbns.get(t.isbn13)}.`);
   if (!FORM_CHOICES.some(([code]) => code === t.product_form)) block('product_form', 'It needs a format: paperback, hardcover or other.');
