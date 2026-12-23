@@ -48,6 +48,7 @@ import {
   DEPOSIT_ANSWERS,
   OTHER_INCOME_CATEGORIES,
   matchedIds,
+  detectProcessorPayout,
 } from '../lib/bank-deposits.js';
 import { storeNames } from '../lib/bank-deposit-hints.js';
 import {
@@ -90,7 +91,12 @@ import { repeatSeries, subscriptionFromSeries, cadenceWord, periodName } from '.
 import { spotlight, findByData, trailHtml } from './money-links.js';
 import { shopHistory, guessCharge, planReview, splitPersonalFirst, publishingWordCategory, shopKey, bankAiPrompt, bankAiSchema, readBankAi, aiExamples, AI_BATCH, ASK_ABOVE_DEFAULT, RECEIPT_WAIT_DAYS } from '../lib/bank-brain.js';
 import { comboMatches, partMatches, refundPairs, accountsHeld, monthsHeld, monthCheck, accountOf } from '../lib/bank-combine.js';
+import { bankDay } from '../lib/bank-day.js';
+import { firstStep, hasReceipt, monthBounds, monthTitle, monthToOpen, monthWords, monthsOfLines, planMonth, stepCount } from '../lib/bank-month.js';
+import { calm, monthActions, monthSteps, renderReceipts, renderStatements, renderStripeAsk, renderTellPreview, renderYes, yesLabel } from '../lib/bank-month-view.js';
+import { askStripe, assignPayouts } from '../lib/bank-stripe-payouts.js';
 import '../styles/bank-check.css';
+import '../styles/bank-month.css';
 
 const LOCAL_KEY = BANK_LOCAL_KEY;
 const APP_NAMES = { shippo: 'Shippo label', chitchats: 'Chit Chats label', canadapost: 'Canada Post label' };
@@ -112,13 +118,20 @@ let deps = null, host = null;
 let data = {
   lines: [], links: {}, linkTimes: {}, answers: {}, who: {}, rules: [], cursors: {},
   gone: {}, ai: {}, combos: {}, parts: {}, refunds: {}, recon: {}, prefs: {},
-  splits: {}, memos: {}, depositAnswers: {}, depositLinks: {}, depositCats: {},
+  splits: {}, memos: {}, depositAnswers: {}, depositLinks: {}, depositCats: {}, shopPaid: {}, noReceipt: {},
   reconciliations: {}, accountMeta: {}, auditLog: [],
 };
 
 const READY_PREVIEW_COUNT = 5;
 
-let pile = 'review'; // 'review' | 'done' | 'aside' | 'deposits' | 'register' | 'reconcile' | 'rules'
+// The page opens on one month; the piles below are under its More menu.
+let shownMonth = '';
+let step = '';
+let everyDate = false;
+const unticked = new Set();
+let payouts = [];
+let stripeProblem = '';
+let pile = 'month'; // 'month' | 'review' | 'done' | 'aside' | 'deposits' | 'register' | 'reconcile' | 'rules'
 let splitOpen = '';
 let offer = null;
 let madeSub = '';
@@ -200,10 +213,7 @@ function freshRuleDraft() {
 const money = (amount, currency) => {
   try { return new Intl.NumberFormat('en-CA', { style: 'currency', currency: currency || 'CAD' }).format(amount); } catch { return `${currency || ''} ${Number(amount).toFixed(2)}`; }
 };
-const shortDay = iso => {
-  const t = new Date(`${iso}T12:00:00`);
-  return Number.isNaN(t.getTime()) ? iso : t.toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' });
-};
+const shortDay = iso => bankDay(iso);
 const uidOf = () => deps?.user()?.uid || '';
 
 function readLocal(uid) {
@@ -298,6 +308,8 @@ async function save({ replace = false, dropCursor = '' } = {}) {
 }
 
 function range() {
+  if (everyDate) return {};
+  if (pile === 'month') return shownMonth ? monthBounds(shownMonth) : {};
   const today = new Date();
   const iso = d => d.toISOString().slice(0, 10);
   if (period === 'all') return {};
@@ -342,7 +354,9 @@ async function mountBankCheck(element, dependencies) {
     host.addEventListener('keydown', onKeydown);
   }
   await load();
+  payouts = readPayouts();
   render();
+  explainPayouts();
   syncLedger().then(done => {
     const parts = [];
     if (done?.healed) parts.push(healedText(done.healed));
@@ -461,6 +475,7 @@ function computeDeposits() {
     stores: storeNames(ent.states),
     rules: data.rules,
     pool,
+    payouts: assignPayouts(stripeDeposits(), payouts),
   });
 }
 
@@ -541,8 +556,7 @@ function sortComparator(a, b) {
 function filterChargesResult(result, reconMap) {
   const filterList = (list, unreviewed, isDone = false) => list
     .filter(item => {
-      const hasExpenseReceipt = Boolean(item.expense && (item.expense.receipt || (Array.isArray(item.expense.receipts) && item.expense.receipts.length) || appCostSource(item.expense)));
-      const missingReceipt = isDone && item.as === 'business' && !hasExpenseReceipt;
+      const missingReceipt = isDone && item.as === 'business' && !hasReceipt(item.expense);
       return lineMatchesFilters(item.line, {
         reconMap,
         unreviewed,
@@ -737,6 +751,7 @@ function render() {
     return;
   }
 
+  if (pile === 'month') openMonth();
   const outRaw = sorted();
   const depRaw = computeDeposits();
   const reconMap = reconciledLineMap(data.reconciliations);
@@ -778,7 +793,11 @@ function render() {
   }, 0);
 
   let workspaceHtml = '';
-  if (pile === 'review') workspaceHtml = renderReview(filteredOut);
+  let view = null;
+  if (pile === 'month') {
+    view = monthPlan(outRaw, depRaw, reconMap, copiesSet);
+    workspaceHtml = renderMonthView(view, { charges: outRaw, deposits: depRaw, reconMap });
+  } else if (pile === 'review') workspaceHtml = renderReview(filteredOut);
   else if (pile === 'done') workspaceHtml = renderDone(filteredOut);
   else if (pile === 'aside') workspaceHtml = renderAside(filteredOut);
   else if (pile === 'deposits') {
@@ -879,15 +898,23 @@ function render() {
     });
   }
 
+  const words = view ? monthWords(view) : null;
+  const top = view ? `<section class="bank-head bm-top${words.clear ? ' is-clear' : ''}" aria-label="${esc(monthTitle(shownMonth))}">
+        <div class="bm-ring">${ringHtml(view.total ? view.answered / view.total * 100 : 100, `${view.answered} of ${view.total} lines have an answer`)}<b aria-hidden="true">${view.answered} of ${view.total}</b></div>
+        <div class="bank-tally"><p class="bank-tally-title">${esc(words.title)}</p><p class="bank-tally-sub">${esc(words.sub)}</p></div>
+        <div class="bank-head-actions">${monthActions({ months: monthsOfLines(data.lines), month: shownMonth, name: monthTitle, canSync: banks.length > 0, busy, piles: PILES.map(([value, label]) => [value, label, PILE_NOTE[value]]) })}</div>
+      </section>
+      ${renderMessage()}` : '';
   host.innerHTML = `
-    <div class="bank-check">
-      <section class="bank-head${waitingCount || waitingIn ? '' : ' is-clear'}" aria-label="Bank charges">
+    <div class="bank-check${view ? ' is-month' : ''}">
+      ${view ? top : `<section class="bank-head${waitingCount || waitingIn ? '' : ' is-clear'}" aria-label="Bank charges">
         ${ringHtml(pct, `${sortedOutCount} of ${totalOut} charges sorted`)}
         <div class="bank-tally">
           <p class="bank-tally-title">${waitingCount ? `${waitingCount} charge${waitingCount === 1 ? ' needs' : 's need'} an answer` : waitingIn ? `${waitingIn} deposit${waitingIn === 1 ? ' needs' : 's need'} an answer` : 'Everything has an answer'}</p>
           <p class="bank-tally-sub">${sortedOutCount} of ${totalOut} charges sorted in these dates${waitingCount && waitingIn ? ` · ${waitingIn} deposit${waitingIn === 1 ? '' : 's'} waiting in Money in` : ''}</p>
         </div>
         <div class="bank-head-actions">
+          <button type="button" class="btn quiet" data-bank-pile="month">‹ Back to the month</button>
           ${banks.length ? `<button type="button" class="btn gold" data-bank-sync ${busy ? 'disabled' : ''}>${busy === 'sync' ? 'Getting charges…' : 'Get new charges'}</button>` : ''}
           <label class="btn ${banks.length ? 'quiet' : 'gold'} bank-file-btn"><input type="file" accept=".csv,text/csv,text/plain" data-bank-file hidden ${busy ? 'disabled' : ''}>Add a statement file</label>
         </div>
@@ -904,7 +931,7 @@ function render() {
           ${PERIODS.map(([value, label]) => `<button type="button" class="finder-period-btn" data-bank-period="${value}" aria-pressed="${period === value}">${label}</button>`).join('')}
         </div>
       </div>
-      ${pile !== 'reconcile' && pile !== 'rules' ? renderEnterpriseToolbar({ accountChips: renderAccountChips({ accounts, selectedAccount }), filters, sort: sortState, auditCount: (data.auditLog || []).length, showAudit, filtersOpen, groupShops, showGroupToggle: pile === 'review', hidePersonal, showHidePersonal: pile === 'register' }) : ''}
+      ${pile !== 'reconcile' && pile !== 'rules' ? renderEnterpriseToolbar({ accountChips: renderAccountChips({ accounts, selectedAccount }), filters, sort: sortState, auditCount: (data.auditLog || []).length, showAudit, filtersOpen, groupShops, showGroupToggle: pile === 'review', hidePersonal, showHidePersonal: pile === 'register' }) : ''}`}
       ${renderAuditDrawer({ auditLog: data.auditLog, open: showAudit })}
       ${renderBulkBar({ selectedIds, selectedTotal: fromCents(activeSelTotalCents), categories: categories(), currency: cur })}
       ${workspaceHtml}
@@ -979,7 +1006,8 @@ function extraMatches(result, rest) {
   return { combos, parts, refunds, usedLines };
 }
 
-function renderReview(result) {
+/** `inMonth`: the month's own step two, which has said yes to the sure ones already. */
+function renderReview(result, { inMonth = false } = {}) {
   const { review, confirm } = result;
   const bills = review.filter(item => item.bill);
   const rest0 = review.filter(item => !item.bill);
@@ -987,7 +1015,7 @@ function renderReview(result) {
   const rest = rest0.filter(item => !extra.usedLines.has(item.line.id));
   const plan = planReview(rest, { history: brain().history, askAbove: askAbove() });
   const matches = confirm.length + extra.combos.length + extra.parts.length;
-  if (!review.length && !confirm.length && !extra.refunds.length) return emptyPile('All caught up', 'Every charge in these dates has an answer. New charges show up here.');
+  if (!inMonth && !review.length && !confirm.length && !extra.refunds.length) return emptyPile('All caught up', 'Every charge in these dates has an answer. New charges show up here.');
   const series = repeatSeries(data.lines);
   const ask = plan.ask;
   const { possibleBusiness, likelyPersonal } = splitPersonalFirst(ask);
@@ -1000,10 +1028,10 @@ function renderReview(result) {
     : '';
   const bizRows = possibleBusiness.length ? [aiLine(ask), ...renderAskRows(possibleBusiness)].filter(Boolean) : [];
   const personalRows = likelyPersonal.length ? [...(possibleBusiness.length ? [] : [aiLine(ask)]), ...renderAskRows(likelyPersonal)].filter(Boolean) : [];
-  return `${plan.ready.length ? readyCard(plan.ready) : ''}
+  return `${plan.ready.length && !inMonth ? readyCard(plan.ready) : ''}
     ${bills.length ? section('Is this your monthly bill?', 'Your subscription already counts this cost, so the charge is kept as its proof, not filed twice.', bills.map(billRow)) : ''}
     ${matches ? section('Is this the receipt?', 'This cost may already be in your books. Say yes and the charge is counted once; say no and it gets its own answer.', [...confirm.map(m => matchRow(m, true)), ...extra.combos.map(comboRow), ...extra.parts.map(partRow)]) : ''}
-    ${extra.refunds.length ? section('Money back from a shop', 'A refund of a cost in your books. Say yes and the cost comes out of your expenses.', extra.refunds.map(refundRow)) : ''}
+    ${extra.refunds.length && !inMonth ? section('Money back from a shop', 'A refund of a cost in your books. Say yes and the cost comes out of your expenses.', extra.refunds.map(refundRow)) : ''}
     ${bizRows.length ? section('Possible business', 'Look at these one at a time.', bizRows, possibleBusiness.length) : ''}
     ${personalRows.length ? sectionWithAction('Probably personal', 'Nothing here looks like a business cost.', personalRows, sweepBtn, likelyPersonal.length) : ''}
     ${ask.length ? kbHint : ''}
@@ -1201,9 +1229,8 @@ function lineText(line, meta = '') {
   const memoBit = memo ? ` · Memo: ${esc(memo)}` : '';
   const locked = reconciledLineMap(data.reconciliations).get(String(line.id));
   const reconChip = locked ? '<span class="chip-status emerald sm bank-recon-badge" title="Locked in reconciliation">R</span>' : '';
-  return `<span class="bank-line has-letter">${letterHtml(pretty)}
+  return `<span class="bank-line has-letter"><input type="checkbox" class="bank-row-chk" data-bank-select="${esc(line.id)}" aria-label="Select ${esc(pretty)}" ${selectedIds.has(line.id) ? 'checked' : ''}>${letterHtml(pretty)}
       <strong class="bank-shop" title="${esc(raw)}">
-        <input type="checkbox" class="bank-row-chk" data-bank-select="${esc(line.id)}" aria-label="Select ${esc(pretty)}" ${selectedIds.has(line.id) ? 'checked' : ''}>
         <span class="bank-shop-text">${esc(pretty)}${reconChip ? ` ${reconChip}` : ''}</span>
       </strong>
       <span class="bank-meta">${meta || `${esc(shortDay(line.date))} · ${esc(where(line))}${bankText}${memoBit}`}</span>
@@ -1284,8 +1311,9 @@ function repeatNote(item, series) {
 }
 
 function groupRow(group, series) {
-  const { items, label, key } = group;
+  const { items, key } = group;
   const first = items[0];
+  const label = first.recipient ? group.label : prettyShop(group.label) || group.label;
   const cash = items.every(item => item.cash);
   const picks = new Set(items.map(item => item.suggest?.as || ''));
   const pick = picks.size === 1 ? [...picks][0] : '';
@@ -1297,9 +1325,8 @@ function groupRow(group, series) {
   const allSelected = items.every(item => selectedIds.has(item.line.id));
   const kbCls = items.some(item => item.line.id === activeLineId) ? ' is-kb-focus' : '';
   return `<li class="bank-row bank-group${kbCls}" data-bank-group="${esc(key)}">
-    <span class="bank-line has-letter">${letterHtml(label || 'Charges')}
+    <span class="bank-line has-letter"><input type="checkbox" class="bank-row-chk" data-bank-select-group="${esc(key)}" aria-label="Select all ${items.length} charges from ${esc(label || 'this shop')}" ${allSelected ? 'checked' : ''}>${letterHtml(label || 'Charges')}
       <strong class="bank-shop">
-        <input type="checkbox" class="bank-row-chk" data-bank-select-group="${esc(key)}" aria-label="Select all ${items.length} charges from ${esc(label || 'this shop')}" ${allSelected ? 'checked' : ''}>
         <span class="bank-shop-text">${esc(label || 'Charges')} <span class="chip-status gray sm">${items.length} charges</span></span>
       </strong>
       <span class="bank-meta">${meta}</span>
@@ -1503,7 +1530,7 @@ function onInput(event) {
 
 function visibleKeyboardLineIds() {
   if (!host) return [];
-  if (pile === 'review' || pile === 'deposits') {
+  if (pile === 'review' || pile === 'deposits' || pile === 'month') {
     return [...host.querySelectorAll('.bank-row-review[data-bank-line]')].map(el => el.dataset.bankLine).filter(Boolean);
   }
   return [];
@@ -1524,7 +1551,7 @@ function onKeydown(event) {
   }
   if (event.ctrlKey || event.metaKey || event.altKey) return;
   if (event.target.closest?.('input, textarea, select, [contenteditable]')) return;
-  if (inspectLineId || (pile !== 'review' && pile !== 'deposits')) return;
+  if (inspectLineId || !['review', 'deposits', 'month'].includes(pile)) return;
 
   const key = event.key.toLowerCase();
   if (key === 'u' && undoEntry) {
@@ -1554,11 +1581,12 @@ function onKeydown(event) {
     openInspector(activeLineId);
     return;
   }
-  if (pile === 'review' && (key === 'b' || key === 'p' || key === 't')) {
+  if (pile !== 'deposits' && (key === 'b' || key === 'p' || key === 't')) {
     const map = { b: 'business', p: 'personal', t: 'transfer' };
     const line = lineById(activeLineId);
     if (!line) return;
     const item = sorted().review.find(it => it.line.id === activeLineId);
+    if (!item && isMoneyInLine(line)) return;
     if (item?.cash && key === 'b') return;
     event.preventDefault();
     const as = item?.cash && key === 't' ? 'cash' : map[key];
@@ -1573,6 +1601,14 @@ function onKeydown(event) {
 async function onChange(event) {
   const t = event.target;
 
+  // What a yes to all leaves out. Only the button's words change, so the tick keeps its place.
+  if (t.matches?.('[data-bank-yes-pick]')) {
+    if (t.checked) unticked.delete(t.dataset.bankYesPick); else unticked.add(t.dataset.bankYesPick);
+    const on = host.querySelectorAll('[data-bank-yes-pick]:checked').length;
+    const button = host.querySelector('[data-bank-yes-all]');
+    if (button) { button.textContent = yesLabel(on); button.disabled = !on; }
+    return;
+  }
   // Row selection checkbox
   if (t.matches?.('[data-bank-select]')) {
     const id = t.dataset.bankSelect;
@@ -1721,8 +1757,9 @@ async function onChange(event) {
       return;
     }
     const link = data.links[lineId];
-    const expenseId = link && link !== 'none' && link !== 'nomatch' ? String(link).split(',')[0] : '';
-    const ref = await deps.attachBankReceiptFile({ expenseId, bankLine: lineId }, file);
+    const cost = sorted().done.find(item => item.line.id === lineId)?.expense;
+    const expenseId = cost ? String(cost.rawId ?? cost.id) : link && link !== 'none' && link !== 'nomatch' ? String(link).split(',')[0] : '';
+    const ref = await deps.attachBankReceiptFile({ expenseId, bookId: cost?.bookId || '', bankLine: lineId }, file);
     if (ref) {
       audit('receipt_attach', `Attached receipt to ${lineById(lineId)?.description || lineId}`, { lineId });
       await save();
@@ -1769,6 +1806,7 @@ async function onChange(event) {
     await save();
     const added = data.lines.length - before;
     period = 'all';
+    shownMonth = '';
     if (!added) return `Every line in ${file.name} was already here.`;
     deps.onBankUpdated?.();
     const fresh = new Set(lines.map(l => l.id));
@@ -1782,6 +1820,11 @@ async function commit() {
   render();
   const saved = await save();
   if (!saved) render();
+  const shops = await syncShopSales();
+  if (shops) {
+    message = [message, shops].filter(Boolean).join(' ');
+    render();
+  }
   const done = await syncLedger().catch(error => { console.warn('[bank-check] ledger filing', error); return null; });
   if (done && (done.filed || done.removed || done.swapped || done.kept || done.healed || done.labels)) {
     const parts = [];
@@ -2031,6 +2074,7 @@ function snapshotsOf(ids) {
       depAnswer: data.depositAnswers[id] ? { ...data.depositAnswers[id] } : null,
       hasDepLink: Object.prototype.hasOwnProperty.call(data.depositLinks, id),
       depLink: data.depositLinks[id] ? { ...data.depositLinks[id] } : null,
+      noReceipt: data.noReceipt[id] ? { ...data.noReceipt[id] } : null,
       hasDepCat: Object.prototype.hasOwnProperty.call(data.depositCats, id),
       depCat: data.depositCats[id] ? { ...data.depositCats[id] } : null,
       recipient: '',
@@ -2064,10 +2108,11 @@ function restoreSnapshots(snapshots) {
     if (s.hasSplit && s.split) data.splits[s.id] = { ...s.split, at: now };
     else if (data.splits[s.id]?.rows?.length) data.splits[s.id] = { rows: [], at: now };
     if (s.hasDepAnswer && s.depAnswer) data.depositAnswers[s.id] = { ...s.depAnswer, at: now };
-    else if (data.depositAnswers[s.id]) data.depositAnswers[s.id] = { value: '', at: now };
+    else if (data.depositAnswers[s.id]) data.depositAnswers[s.id] = { value: '', undone: true, at: now };
     if (s.hasDepLink && s.depLink) data.depositLinks[s.id] = { ...s.depLink, at: now };
     else if (data.depositLinks[s.id]) data.depositLinks[s.id] = { id: '', at: now };
     if (s.hasDepCat && s.depCat) data.depositCats[s.id] = { ...s.depCat, at: now };
+    if (data.noReceipt[s.id] || s.noReceipt) data.noReceipt[s.id] = { ...(s.noReceipt || {}), at: now };
     if (s.recipient) {
       data.who[s.recipient] = s.hasWho && s.who ? { ...s.who, at: now } : { as: '', at: now };
     }
@@ -2246,6 +2291,210 @@ function readyItems() {
   const rest = result.review.filter(item => !item.bill);
   const extra = extraMatches(result, rest);
   return planReview(rest.filter(item => !extra.usedLines.has(item.line.id)), { history: brain().history, askAbove: askAbove() }).ready;
+}
+
+// ── ONE MONTH AT A TIME ──────────────────────────────────────────────────────
+
+const PILE_NOTE = { review: 'Every charge with no answer', done: 'Costs in your books', aside: 'Personal, transfers and cash', deposits: 'Every deposit', register: 'The full list, with search', reconcile: 'Statements, month by month', rules: 'What gets filed by itself' };
+
+const withEveryDate = fn => { everyDate = true; try { return fn(); } finally { everyDate = false; } };
+
+/** Keeps the month on screen while it still has lines; otherwise picks the newest one with something left. */
+function openMonth() {
+  if (shownMonth && monthsOfLines(data.lines).includes(shownMonth)) return;
+  const open = withEveryDate(() => {
+    const charges = sorted(), deposits = computeDeposits();
+    return new Set([...charges.review, ...charges.confirm, ...deposits.ready.filter(r => !r.ans), ...deposits.review].map(x => x.line.id));
+  });
+  shownMonth = monthToOpen(data.lines, open);
+  step = '';
+  unticked.clear();
+}
+
+function showMonth(month) {
+  shownMonth = month;
+  step = ''; message = ''; offer = null; madeSub = ''; undoEntry = null; activeLineId = '';
+  unticked.clear(); selectedIds.clear();
+  render();
+  aiTried = false;
+  askAiForLeftovers();
+}
+
+function monthPlan(charges = sorted(), deposits = computeDeposits(), reconMap = reconciledLineMap(data.reconciliations), copies = new Set(bankCopies(data.lines, { answers: data.answers, links: data.links }).keys())) {
+  const rest = charges.review.filter(item => !item.bill);
+  const extra = extraMatches(charges, rest);
+  const plan = planReview(rest.filter(item => !extra.usedLines.has(item.line.id)), { history: brain().history, askAbove: askAbove() });
+  return planMonth({
+    month: shownMonth, lines: data.lines, charges, deposits, plan, extra, copies,
+    depositAnswers: data.depositAnswers, noReceipt: data.noReceipt, locked: new Set(reconMap.keys()),
+    matchedThrough: account => String(latestLockedReconciliation(data.reconciliations, account)?.statementDate || ''),
+  });
+}
+
+function renderMonthView(view, { charges, deposits, reconMap }) {
+  // A step picked by hand gives way to the next one once it is finished.
+  if (step && step === doneAt.step && doneAt.count > 0 && !stepCount(view, step)) step = '';
+  const active = step || firstStep(view);
+  doneAt = { step: active, count: stepCount(view, active) };
+  const currency = baseCurrency();
+  const canFind = Boolean(deps.findBankReceipt);
+  let body;
+  if (active === 'yes') {
+    const side = [renderTellPreview(named(view)), renderReceipts(view, { canFind, currency })].filter(Boolean);
+    body = `${renderYes(view, unticked)}${side.length ? `<div class="bm-two">${side.join('')}</div>` : ''}`;
+  } else if (active === 'tell') body = renderTell(view, charges, deposits, reconMap);
+  else if (active === 'receipts') body = renderReceipts(view, { all: true, canFind, currency });
+  else body = renderStatements(view);
+  const stuck = stripeProblem === 'permission' && deposits.all.some(r => r.proc?.processor === 'stripe' && !r.ans);
+  return `${monthSteps(view, active, currency)}${body}${stuck ? renderStripeAsk() : ''}`;
+}
+
+let doneAt = { step: '', count: 0 };
+
+/** The questions with the shop's name said properly. */
+function named(view) {
+  const name = x => ({ ...x, name: x.recipient ? recipientLabel(x.recipient) : prettyShop((x.line || x.lines[0]).description) || 'Charge' });
+  const { ask, bills, confirm, combos, parts } = view.tell;
+  return { ...view, tell: { ...view.tell, ask: ask.map(name), bills: bills.map(name), confirm: confirm.map(name), combos: combos.map(name), parts: parts.map(name) } };
+}
+
+function renderTell(view, charges, deposits, reconMap) {
+  if (!view.tell.count && !view.waiting.length) return calm('Nothing to tell', 'Every line this month has an answer.');
+  const settled = new Set(view.yes.flatMap(y => [y.row?.hint?.chargeId, y.id]).filter(Boolean));
+  const left = { ...charges, review: charges.review.filter(x => !settled.has(x.line.id) || x.hold), confirm: charges.confirm.filter(x => !settled.has(x.line.id)) };
+  const asked = new Set(view.tell.deposits.map(r => r.line.id));
+  const ready = deposits.ready.filter(r => asked.has(r.line.id)), review = deposits.review.filter(r => asked.has(r.line.id));
+  const none = { matched: [], filedIncome: [], transferIn: [], ownerContrib: [], skipped: [] };
+  const money = asked.size ? renderDepositsView({
+    deposits: { ...none, ready, review, all: [...ready, ...review] }, currency: baseCurrency(), memos: data.memos, depositCats: data.depositCats,
+    reconciledMap: reconMap, selectedIds, openMenuId, activeLineId,
+  }) : '';
+  return `${money}${renderReview(left, { inMonth: true })}`;
+}
+
+/** Everything ticked in step one, written down together so one Undo takes it all back. */
+async function sayYes() {
+  const now = Date.now();
+  const list = monthPlan().yes.filter(y => !unticked.has(y.id));
+  if (!list.length) return;
+  recordUndoSnapshot(list.flatMap(y => [y.id, y.charge?.id, y.row?.hint?.chargeId]).filter(Boolean), `yes to ${list.length}`);
+  for (const y of list) {
+    const { id } = y;
+    if (y.kind === 'refund') data.refunds[y.charge.id] = { by: id, at: now };
+    else if (y.kind === 'charge') {
+      const { as, category } = y.item.suggest;
+      data.answers[id] = as === 'business' && category ? { as, cat: category, at: now } : { as, at: now };
+    } else if (y.kind === 'match') {
+      const m = y.row.bestMatch;
+      data.depositAnswers[id] = { value: m.answer || 'payout', at: now };
+      data.depositLinks[id] = { id: m.id, ids: matchedIds(m), label: m.label, pay: true, at: now };
+    } else {
+      const { answer: value, cat, chargeId } = y.row.hint;
+      data.depositAnswers[id] = { value, at: now };
+      if (value === 'other_income') data.depositCats[id] = { value: cat || 'Other Business Income', at: now };
+      if (chargeId) data.refunds[chargeId] = { by: id, at: now };
+    }
+  }
+  audit('yes_all', `Said yes to ${list.length} line(s) in ${monthTitle(shownMonth)}`);
+  message = `${list.length} line${list.length === 1 ? '' : 's'} sorted.`; offer = null; madeSub = '';
+  await commit();
+}
+
+/** Out of the sure list, and asked about in step two. */
+async function notThis(id) {
+  if (checkPeriodLock(id)) return;
+  const y = monthPlan().yes.find(x => x.id === id);
+  if (!y) return;
+  const at = Date.now();
+  recordUndoSnapshot([id, y.charge?.id].filter(Boolean), y.name);
+  if (y.kind === 'charge') data.answers[id] = { as: 'review', at };
+  else {
+    if (y.kind === 'refund') data.refunds[y.charge.id] = { no: id, at };
+    data.depositAnswers[id] = { value: '', at };
+  }
+  unticked.delete(id);
+  message = `${y.name} is under Tell me now.`; offer = null;
+  await commit();
+}
+
+async function findAllReceipts() {
+  const { receipts, from, to } = monthPlan();
+  const shops = [...new Set(receipts.map(r => (shopWords(r.line.description) || r.name).split(' ').slice(0, 2).join(' ')).filter(Boolean))].slice(0, 20);
+  const near = (iso, days) => new Date(Date.parse(`${iso}T12:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
+  const opened = await deps.findBankReceipt({ query: `{${shops.map(s => `"${s.replace(/["{}]/g, '')}"`).join(' ')}}`, from: near(from, -5), to: near(to, 3) });
+  if (!opened) { message = 'Could not open the Gmail finder. Open the Gmail Finder tab and search for the shop there.'; render(); }
+}
+
+function matchStatement(account) {
+  selectedAccount = account;
+  reconDraft = null;
+  pile = 'reconcile';
+  message = '';
+  const { to } = monthBounds(shownMonth);
+  const draft = ensureReconDraft(summarizeAccounts(data.lines, data.reconciliations, data.accountMeta));
+  if (draft && !draft.id) draft.statementDate = to;
+  render();
+}
+
+// ── WHAT STRIPE SAYS IS IN EACH PAYOUT ───────────────────────────────────────
+
+const PAYOUT_KEY = 'lyrical-bank-payouts-v1';
+const stripeDeposits = () => data.lines.filter(l => isMoneyInLine(l) && detectProcessorPayout(l)?.processor === 'stripe');
+
+function readPayouts() {
+  try { return JSON.parse(localStorage.getItem(`${PAYOUT_KEY}:${uidOf()}`) || '[]') || []; } catch { return []; }
+}
+
+/** Asks once for each deposit still open. What Stripe said is kept on this device: a paid payout never changes. */
+async function explainPayouts() {
+  const open = stripeDeposits().filter(l => !data.depositAnswers[l.id]?.value);
+  if (!open.length || !deps?.stripeKey || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
+  const uid = uidOf();
+  const key = await Promise.resolve(deps.stripeKey()).catch(() => '');
+  if (!key) return;
+  const got = await askStripe(open, { key, known: payouts });
+  if (uid !== uidOf()) return;
+  const changed = got.payouts.length !== payouts.length || got.problem !== stripeProblem;
+  payouts = got.payouts.slice(-400);
+  stripeProblem = got.problem;
+  try { localStorage.setItem(`${PAYOUT_KEY}:${uid}`, JSON.stringify(payouts)); } catch { /* asked again next time */ }
+  if (changed && !filing) render();
+}
+
+// ── A SHOP'S PAYMENT MARKS ITS SALES PAID ────────────────────────────────────
+
+/** The consignment sales a deposit's yes stands for, or none once that yes is taken back. */
+function salesPaidBy(depositId) {
+  const link = data.depositLinks[depositId];
+  if (!link?.pay || answerOfDeposit(depositId) !== 'consignment') return [];
+  return matchedIds(link).filter(id => id.startsWith('consale:'));
+}
+const answerOfDeposit = id => data.depositAnswers[id]?.value || '';
+
+/** Brings the shops' sales into step with the answers, however an answer came or went. One run at a time, and safe to run again. */
+let shopSalesRun = null;
+function syncShopSales() {
+  shopSalesRun = (shopSalesRun || Promise.resolve()).then(markShopSales).catch(error => { console.warn('[bank-check] shop sales', error); return ''; });
+  return shopSalesRun;
+}
+
+async function markShopSales() {
+  if (!deps?.payShopSales) return '';
+  let paid = 0, owed = 0, changed = false;
+  for (const id of new Set([...Object.keys(data.depositLinks), ...Object.keys(data.shopPaid)])) {
+    const want = salesPaidBy(id);
+    const key = want.join('+');
+    const had = data.shopPaid[id];
+    if ((had?.key || '') === key) continue;
+    if (had?.rows?.length) owed += await deps.oweShopSales(had.rows);
+    const rows = want.length ? await deps.payShopSales(want) : [];
+    // Not on this device yet: the next save tries again.
+    data.shopPaid[id] = { key: rows ? key : '', rows: rows || [], at: Date.now() };
+    paid += rows?.length || 0;
+    changed = true;
+  }
+  if (changed) await save();
+  return [paid ? `${paid} consignment sale${paid === 1 ? '' : 's'} marked paid by the shop.` : '', owed ? `${owed} consignment sale${owed === 1 ? ' is' : 's are'} owed by the shop again.` : ''].filter(Boolean).join(' ');
 }
 
 async function askAiForLeftovers(force = false) {
@@ -2439,10 +2688,10 @@ async function onClick(event) {
   }
   const target = event.target.closest('button');
   if (!target) {
-    const rowEl = event.target.closest('.bank-row[data-bank-line]');
+    const rowEl = event.target.closest('.bank-row[data-bank-line], .bm-rows [data-bank-line]');
     if (rowEl && !event.target.closest('input, select, label, a, summary, details, .bank-more-menu, .bank-catstrip, .bank-split')) {
       const id = rowEl.dataset.bankLine;
-      if (id && lineById(id) && (pile === 'review' || pile === 'done' || pile === 'aside' || pile === 'deposits')) {
+      if (id && lineById(id) && ['month', 'review', 'done', 'aside', 'deposits'].includes(pile)) {
         activeLineId = id;
         openInspector(id);
       }
@@ -2464,7 +2713,21 @@ async function onClick(event) {
   if ('bankReadyToggle' in ds) { readyExpanded = !readyExpanded; render(); return; }
 
   if (ds.bankPeriod) { period = ds.bankPeriod; selectedIds.clear(); openMenuId = ''; render(); return; }
-  if (ds.bankPile) { pile = ds.bankPile; message = ''; offer = null; madeSub = ''; undoEntry = null; openMenuId = ''; activeLineId = ''; render(); return; }
+  if (ds.bankStep) { step = ds.bankStep; render(); return; }
+  if (ds.bankShowMonth) { showMonth(ds.bankShowMonth); return; }
+  if ('bankYesAll' in ds) { await sayYes(); return; }
+  if (ds.bankYesNo) { await notThis(ds.bankYesNo); return; }
+  if (ds.bankNoReceipt) {
+    const id = ds.bankNoReceipt;
+    recordUndoSnapshot([id], 'no receipt');
+    data.noReceipt[id] = { none: true, at: Date.now() };
+    message = `${prettyShop(lineById(id)?.description) || 'That cost'} is off the list. It stays in your books without a receipt.`;
+    offer = null;
+    await commit(); return;
+  }
+  if ('bankFindAll' in ds) { await findAllReceipts(); return; }
+  if (ds.bankMonthMatch) { matchStatement(ds.bankMonthMatch); return; }
+  if (ds.bankPile) { selectedIds.clear(); pile = ds.bankPile; message = ''; offer = null; madeSub = ''; undoEntry = null; openMenuId = ''; activeLineId = ''; render(); return; }
 
   // Account cards & Opening Balance editor
   if ('bankAccountCard' in ds) {
@@ -2661,7 +2924,7 @@ async function onClick(event) {
     const depAns = ds.matchAnswer || 'payout';
     data.depositAnswers[id] = { value: depAns, at: now };
     const label = computeDeposits().ready.find(r => r.line.id === id && r.bestMatch?.id === ds.matchId)?.bestMatch.label || '';
-    data.depositLinks[id] = { id: ds.matchId || '', ids: matchedIds(ds.matchId), label, at: now };
+    data.depositLinks[id] = { id: ds.matchId || '', ids: matchedIds(ds.matchId), label, pay: true, at: now };
     audit('deposit_match', `Accepted deposit match (${depAns}) for ${lineById(id)?.description || id}`, { lineId: id });
     message = 'Deposit matched.';
     await commit();
@@ -2832,7 +3095,7 @@ async function onClick(event) {
     if (isMoneyInLine(line)) {
       const picked = depositPool().filter(x => ids.includes(String(x.id)));
       data.depositAnswers[id] = { value: picked[0]?.answer || 'payout', at: now };
-      data.depositLinks[id] = { ids, id: ids[0], label: picked.length === 1 ? picked[0].label : `${ids.length} matched records`, at: now };
+      data.depositLinks[id] = { ids, id: ids[0], label: picked.length === 1 ? picked[0].label : `${ids.length} matched records`, ...(picked.length === ids.length && picked.reduce((sum, x) => sum + x.cents, 0) === Math.abs(toCents(line.amount)) ? { pay: true } : {}), at: now };
     } else if (ids.length === 1) {
       setLink(id, ids[0]);
       data.combos[id] = { at: now };
@@ -3134,7 +3397,7 @@ async function onClick(event) {
   }
   if ('bankClear' in ds) {
     if (deps.confirm && !(await deps.confirm('Remove every statement line? Your receipts are not touched, your bank rules stay, and connected banks can send their charges again.'))) return;
-    data = cleanBankData({ rules: data.rules, who: data.who, accountMeta: data.accountMeta, reconciliations: data.reconciliations }, { maxLines: MAX_LINES });
+    data = cleanBankData({ rules: data.rules, who: data.who, accountMeta: data.accountMeta, reconciliations: data.reconciliations, shopPaid: data.shopPaid }, { maxLines: MAX_LINES });
     audit('clear_lines', 'Removed statement lines');
     offer = null;
     if (await save({ replace: true })) message = 'Statement lines removed.';
@@ -3182,7 +3445,7 @@ async function onClick(event) {
       const loginNote = wantLogin.length ? ` ${wantLogin.join(' and ')} ${wantLogin.length === 1 ? 'wants' : 'want'} you to log in again first: press Log in again next to ${wantLogin.length === 1 ? 'it' : 'each'} above.` : '';
       const added = data.lines.length - before;
       const ledger = await syncLedger().catch(() => null);
-      if (added > 0) { aiTried = false; setTimeout(() => askAiForLeftovers(), 0); deps.onBankUpdated?.(); }
+      if (added > 0) { shownMonth = ''; explainPayouts(); aiTried = false; setTimeout(() => askAiForLeftovers(), 0); deps.onBankUpdated?.(); }
       const filedNote = ledger?.filed ? ` ${ledger.filed} business charge${ledger.filed === 1 ? '' : 's'} filed in your expense ledger.` : '';
       return `${added > 0 ? `${added} new charge${added === 1 ? '' : 's'} came in.` : 'No new charges.'}${filedNote}${unfinished ? ' There are more: press Get new charges again.' : ''}${loginNote}`;
     });
@@ -3246,6 +3509,7 @@ function pileOf(result, id) {
 
 function focusBankLine(id) {
   if (!host || !lineById(id)) return false;
+  if (pile === 'month') pile = 'review';
   let wherePile = pileOf(sorted(), id);
   if (!wherePile && period !== 'all') { period = 'all'; wherePile = pileOf(sorted(), id); }
   if (!wherePile) return false;
@@ -3261,8 +3525,7 @@ function focusBankLine(id) {
 
 /** Every line with where it stands, over every date and not only the ones on the screen. */
 function deskLines() {
-  const shownPeriod = period;
-  period = 'all';
+  everyDate = true;
   try {
     const charges = sorted();
     const deposits = computeDeposits();
@@ -3279,7 +3542,7 @@ function deskLines() {
       ...deposits.review.map(inFrom('waiting')), ...deposits.ready.map(row => inFrom(row.ans ? 'done' : 'waiting')(row)), ...[...deposits.matched, ...deposits.filedIncome, ...deposits.transferIn].map(inFrom('done')), ...[...deposits.ownerContrib, ...deposits.skipped].map(inFrom('aside')),
     ];
   } finally {
-    period = shownPeriod;
+    everyDate = false;
   }
 }
 

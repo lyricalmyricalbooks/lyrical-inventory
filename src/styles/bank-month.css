@@ -1,0 +1,55 @@
+/* ── The bank check, one month at a time (src/lib/bank-month-view.js) ────────────────────────────────────────────────
+   Colophon bento tiles. Loaded with bank-check.css; the !important ones answer an !important on every button, field or
+   heading in the older sheets. Also where every tick box on the bank check sits: first, on the left. */
+@scope (.bank-check) {
+html:not(#_):not(#__):not(#___):not(#____):not(#_____) :scope {
+  .bank-line.has-letter:has(> .bank-row-chk) { grid-template-columns: 20px 38px minmax(0, 1fr) !important; }
+  .bank-line.has-letter > .bank-row-chk { grid-row: 1 / 3; order: 0; opacity: 1; width: 18px !important; height: 18px !important; margin: 0 !important; accent-color: var(--cl-primary); }
+  .bank-line.has-letter > .bank-meta { grid-column: -2 / -1; }
+
+  @media (min-width: 769px) { .bank-group > :is(.bank-note, .bank-cat, .bank-repeat, .bank-group-list) { margin-inline-start: 86px; } }
+
+  .bm-ring { flex: none; display: grid; justify-items: center; }
+  .bm-top .bn-ring b { display: none; } .bm-ring { position: relative; } .bm-ring > b { position: absolute; inset: 0; display: grid; place-items: center; font: 700 15px/1 var(--font-ui); letter-spacing: -.02em; white-space: nowrap; } /* token-ok: Colophon type scale */
+  .bank-head.bm-top .bn-ring { width: 104px; height: 104px; }
+  .bank-head-actions { position: relative; align-items: center; } .bm-top .bank-head-actions .btn.quiet { background: color-mix(in srgb, var(--cl-card) 60%, transparent) !important; color: inherit !important; }
+
+  .bm-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--cl-gap); }
+  .bm-step { display: grid; align-content: start; gap: 6px; min-height: 0; padding: 18px 20px; border: 0; border-radius: var(--cl-r); background: var(--cl-card); color: var(--text); text-align: left; font: 400 13px/1.4 var(--font-ui); cursor: pointer; } /* token-ok: Colophon type scale */
+  .bm-step:hover { background: var(--cl-hover); } .bm-step[aria-pressed="true"] { background: var(--cl-primary); color: var(--cl-on-primary); }
+  .bm-step-name { font: 600 14px/1.3 var(--font-ui); } .bm-step strong { display: flex; align-items: center; height: 32px; font: 700 30px/1 var(--font-ui); letter-spacing: -.035em; font-variant-numeric: tabular-nums; } /* token-ok: Colophon type scale */
+  .bm-step-ok svg { width: 26px; height: 26px; } .bm-step-note { color: var(--text2); overflow-wrap: anywhere; } .bm-step[aria-pressed="true"] .bm-step-note { color: inherit; opacity: .8; }
+
+  .bm-card { min-width: 0; padding: 22px 0 10px; border-radius: var(--cl-r); background: var(--cl-card); container-type: inline-size; }
+  .bm-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 24px 10px; }
+  .bm-head > div { flex: 1 1 190px; min-width: 0; } .bm-head h4 { margin: 0 !important; font: 600 18px/1.3 var(--font-ui) !important; letter-spacing: -.015em !important; color: var(--text) !important; } .bm-head p { margin: 2px 0 0 !important; font: 400 14px/1.45 var(--font-ui) !important; color: var(--text2) !important; }
+  .bm-card .btn { flex: none; min-height: 40px !important; white-space: nowrap; } .bm-card .btn:not(.gold) { border: 0 !important; background: var(--cl-panel) !important; color: var(--text) !important; } .bm-card .btn:not(.gold):hover { background: var(--cl-inset) !important; }
+  .bm-stripe { padding-bottom: 12px; }
+
+  .bm-rows { display: grid; margin: 0; padding: 0; list-style: none; }
+  .bm-rows > li { display: grid; align-items: center; gap: 4px 14px; padding: 12px 24px; border-top: 1px solid var(--cl-hair); } .bm-rows > li:first-child { border-top: 0; }
+  .bm-yes > li { grid-template-columns: 20px 38px minmax(0, 1.1fr) minmax(0, 1.4fr) 100px auto; } .bm-short > li { grid-template-columns: 38px minmax(0, 1fr) auto; } .bm-short.is-wide > li { grid-template-columns: 38px minmax(0, 1fr) auto minmax(0, auto); }
+  .bm-yes input { width: 18px !important; height: 18px !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; accent-color: var(--cl-primary); cursor: pointer; }
+  .bm-yes input:not(:checked) ~ :is(.bn-letter, .bm-name, .bm-what, .bm-sum) { opacity: .5; }
+  .bm-name, .bm-what { display: grid; gap: 1px; min-width: 0; } :is(.bm-name, .bm-what) b { font: 600 15px/1.35 var(--font-ui); overflow-wrap: anywhere; } .bm-what b { font-weight: 500; } :is(.bm-name, .bm-what) small { font: 400 13px/1.4 var(--font-ui); color: var(--text2); overflow-wrap: anywhere; } /* token-ok: Colophon type scale */
+  .bm-sum { font: 600 15px/1.3 var(--font-ui); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; } .bm-sum.is-in { color: var(--green-text, var(--text)); } /* token-ok: Colophon type scale */
+  .bm-acts { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 6px; } .bm-short.is-wide .bm-acts { grid-column: 4; justify-content: flex-end; }
+  .bm-acts .btn { min-height: 36px !important; padding: 0 14px !important; font-size: 13px !important; } /* token-ok: Colophon type scale */
+  :is(.bm-acts, .cl-menu) .bank-file-btn { position: relative; } :is(.bm-acts, .cl-menu) .bank-file-btn input { position: absolute !important; width: 1px !important; height: 1px !important; min-height: 0 !important; padding: 0 !important; overflow: hidden; clip-path: inset(50%); }
+  &.is-month .bank-dep-summary { display: none; }
+  .bm-acts .bank-file-btn:focus-within, .cl-menu-item:focus-within { outline: 2px solid var(--cl-primary); outline-offset: 2px; }
+  .bm-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); align-items: start; gap: var(--cl-gap); } /* token-ok: tile width */
+  #bank-more-views { width: 280px; } .cl-menu small { display: block; font: 400 13px/1.4 var(--font-ui); color: var(--text2); } .cl-menu .cl-menu-item { padding-block: 8px !important; justify-content: flex-start; } /* token-ok: Colophon type scale */
+
+  @container (max-width: 720px) {
+    .bm-short.is-wide > li { grid-template-columns: 38px minmax(0, 1fr) auto; } .bm-short.is-wide .bm-acts { grid-column: 2 / -1; justify-content: flex-start; }
+    .bm-yes > li { grid-template-columns: 20px 38px minmax(0, 1fr) auto; } .bm-yes .bm-name { grid-column: 3; } .bm-yes .bm-sum { grid-column: 4; grid-row: 1; } .bm-yes .bm-what { grid-column: 3 / -1; } .bm-yes .btn { display: none; }
+  }
+  @media (max-width: 768px) {
+    .bank-line.has-letter > .bank-row-chk, .bm-yes input { width: 22px !important; height: 22px !important; } .bank-line.has-letter:has(> .bank-row-chk) { grid-template-columns: 22px 38px minmax(0, 1fr) !important; }
+    .bm-steps { grid-template-columns: 1fr 1fr; gap: 10px; } .bm-step { padding: 14px 16px; } .bank-head.bm-top .bn-ring { width: 84px; height: 84px; } .bm-ring > b { font-size: 13px; } /* token-ok: Colophon type scale */
+    .bm-card { padding-top: 18px; } .bm-head { flex-wrap: wrap; padding-inline: 16px; } .bm-head > .btn.gold { width: 100%; justify-content: center; } .bm-rows > li { padding-inline: 16px; } .bm-yes > li { gap: 4px 12px; grid-template-columns: 22px 38px minmax(0, 1fr) auto; }
+    .bm-acts .btn { min-height: 40px !important; } .bm-short.is-wide .bm-acts { grid-column: 1 / -1; } .bm-short.is-wide .bm-acts .btn { flex: 1 1 auto; justify-content: center; padding: 0 12px !important; } .bm-top .bank-head-actions { width: 100%; display: flex !important; flex-wrap: wrap; } .bm-top .bank-head-actions .btn { flex: 1 1 0; width: auto !important; }
+  }
+}
+}

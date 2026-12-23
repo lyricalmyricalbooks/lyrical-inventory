@@ -42,9 +42,10 @@ export function storeOnDeposit(line, stores) {
 const RULE_ANSWER = { business: 'other_income', personal: 'skip', transfer: 'transfer_in' };
 
 /**
+ * `sure` marks the ones that can be said yes to together with everything else.
  * @param {any} line
  * @param {{ proc?: any, rule?: any, store?: string, refundOf?: { charge: any, name: string, personal: boolean } | null, answers?: Set<string>, categories?: string[] }} known
- * @returns {{ answer: string, label: string, why: string, cat?: string, chargeId?: string } | null}
+ * @returns {{ answer: string, label: string, why: string, cat?: string, chargeId?: string, sure?: boolean } | null}
  */
 export function depositHint(line, { proc = null, rule = null, store = '', refundOf = null, answers = new Set(), categories = [] } = {}) {
   const text = textOf(line);
@@ -52,20 +53,20 @@ export function depositHint(line, { proc = null, rule = null, store = '', refund
     const answer = RULE_ANSWER[rule.as] || rule.as;
     if (answers.has(answer)) {
       const cat = answer === 'other_income' && categories.includes(rule.cat) ? rule.cat : '';
-      return { answer, label: HINT_WORDS[answer] || 'Your rule', why: 'From a rule you made', ...(cat ? { cat } : {}) };
+      return { answer, label: HINT_WORDS[answer] || 'Your rule', why: 'From a rule you made', sure: true, ...(cat ? { cat } : {}) };
     }
   }
   if (refundOf) {
     return refundOf.personal
-      ? { answer: 'skip', label: 'Refund of something personal', why: `${refundOf.name} gave back the same amount` }
-      : { answer: 'refund', chargeId: refundOf.charge.id, label: `Refund from ${refundOf.name}`, why: 'You paid them the same amount before. Saying yes clears both' };
+      ? { answer: 'skip', label: 'Refund of something personal', why: `${refundOf.name} gave back the same amount`, sure: true }
+      : { answer: 'refund', chargeId: refundOf.charge.id, label: `Refund from ${refundOf.name}`, why: 'You paid them the same amount before. Saying yes clears both', sure: true };
   }
   if (proc?.processor === 'stripe') return { answer: 'payout', label: 'Stripe payout', why: 'Your card sales are in your books already, so this isn’t counted twice' };
   if (proc && proc.processor !== 'interac') return { answer: 'payout', label: proc.label, why: 'Money from sales, not counted twice' };
   if (store) return { answer: 'consignment', label: `Payment from ${store}`, why: 'One of the shops that sells your books' };
   if (GRANT.test(text) || (!proc && GRANT_WORD.test(text))) return { answer: 'other_income', cat: 'Grant / Funding', label: 'Grant', why: 'Goes to your Tax Centre as Grant / Funding' };
-  if (!proc && INTEREST.test(text)) return { answer: 'other_income', cat: 'Interest & Bank Rebates', label: 'Interest or cash back', why: 'Goes to your Tax Centre as other income' };
-  if (!proc && /\bTRANSFER FROM\b|\bTFR[- ]?(?:FROM|FR)\b/i.test(text) && bankSaysTransfer(line)) return { answer: 'transfer_in', label: 'Transfer between your accounts', why: 'Not counted as income' };
+  if (!proc && INTEREST.test(text)) return { answer: 'other_income', cat: 'Interest & Bank Rebates', label: 'Interest or cash back', why: 'Goes to your Tax Centre as other income', sure: true };
+  if (!proc && /\bTRANSFER FROM\b|\bTFR[- ]?(?:FROM|FR)\b/i.test(text) && bankSaysTransfer(line)) return { answer: 'transfer_in', label: 'Transfer between your accounts', why: 'Not counted as income', sure: true };
   return null;
 }
 
