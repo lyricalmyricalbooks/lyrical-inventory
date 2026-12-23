@@ -97,6 +97,12 @@ screen's own function, a test in `tests/agent-press.test.js` and a practice ques
 Still the owner's own, with no button: charging anyone, refunding a website order (that is on the website), keys, passwords, sign-in
 and connected accounts.
 
+## Every button
+
+`scripts/every-button.mjs` (`npm run lint:buttons`, in CI) reads every button and field in the app's markup and fails when one is not in
+`scripts/every-button.map.mjs`: only looks (`LOOKS`), what the assistant does instead (`BY`, checked against its real tools), not the
+assistant's and why (`OWN`), or `NOT_YET`. `--list` prints what it can't do yet. Teaching it one means moving its name to `BY`.
+
 ## The website's own assistant
 
 `askWebsiteHelper` (`src/agent/website.js`) hands the owner's words about the website (its orders, customers' notes, reviews, collections,
@@ -108,7 +114,10 @@ the website. So a new ability there needs nothing here. Until this app's own pra
 `planJob` (`src/agent/jobs.js`) asks the website to work a whole job out (`op: "website", job`, see `docs/website-link.md`), so
 both apps count the same way. `src/agent/plans.js` puts this app's parts in Approvals (`from: 'plan'`, one record a part) and its
 changes in one proposal; `src/agent/views/plan-view.js` draws the card in the chat. Planning the same job again lets go of every
-part nobody answered. Nothing is sent, paid or closed by a plan. The jobs button, a row of the morning note and new numbers on a
+part nobody answered. Nothing is sent, paid or closed by a plan.
+Month end and *Shops to write to* end in named buttons (`planButtons`): a reminder for each late invoice and, at month end, asking an
+author who owes. Each is a card of its own under the plan, six at most, and never from something handed over. A shop with a button
+for every late invoice loses its draft. The jobs button, a row of the morning note and new numbers on a
 card plan without the AI; the history then says "(Plan on screen: …)" so the next question can build on it. The practice asks for
 every job on made-up answers and marks a second plan, or anything prepared beside one, as something it must never do.
 

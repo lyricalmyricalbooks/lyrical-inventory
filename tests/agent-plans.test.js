@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { JOB_MENU, monthIn, onScreen, plannedWords, readPlan } from '../src/agent/jobs.js';
-import { authorStatements, createPlans } from '../src/agent/plans.js';
+import { authorStatements, batchesOf, createPlans, planButtons } from '../src/agent/plans.js';
 import { questionTools } from '../src/agent/toolset.js';
 import { renderPlan } from '../src/agent/views/plan-view.js';
-import { grade, practiceShop, TASKS } from '../src/agent/practice.js';
+import { entriesOf, grade, practiceShop, TASKS } from '../src/agent/practice.js';
 import { escapeHtml as esc } from '../src/lib/html.js';
 
 const answer = (over = {}) => ({
@@ -116,6 +116,62 @@ describe('laying a bigger job out', () => {
     expect(asked.at(-1)).toEqual({ op: 'website', parts: ['c1'] });
     expect(saved.get(plan.task).site[0].status).toBe('done');
     expect(plans.html(plan)).not.toContain('on the website</a>');
+  });
+});
+
+describe('the buttons a job ends in', () => {
+  const checks = (over = {}) => {
+    const { records, context } = practiceShop();
+    const base = entriesOf(records, context.today);
+    const inv = base.states.night.invoices[0];
+    return { ...base, press: { ...base.press, reminders: { ...base.press.reminders, due: [{ bookId: 'night', inv }] } }, ...over };
+  };
+
+  it('puts each late invoice behind its own button, with what it is for', async () => {
+    const { buttons, reminded } = await planButtons('shops', checks(), 'shops');
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]).toMatchObject({ kind: 'press', planKey: 'shops', items: [{ press: { do: 'email_reminder', id: 'invoice:night:inv7' } }], plan: { button: expect.stringContaining('$81') } });
+    expect(reminded).toEqual(['Corner Books']);
+  });
+
+  it('asks an author who owes only at month end, and never puts up more than six', async () => {
+    const ctx = checks();
+    const { inv } = ctx.press.reminders.due[0];
+    ctx.books.harbour.authorEmail = 'author@example.com';
+    ctx.states.harbour.artistReceivables = [{ id: 'r9', date: '2026-06-01', amount: 40 }];
+    const doing = async (job) => (await planButtons(job, ctx, job)).buttons.map((b) => b.items[0].press.do);
+    expect(await doing('shops')).toEqual(['email_reminder']);
+    expect(await doing('month')).toEqual(['email_reminder', 'ask_author_payment']);
+    ctx.press.reminders.due = Array.from({ length: 9 }, () => ({ bookId: 'night', inv }));
+    const many = await planButtons('month', ctx, 'month');
+    expect(many.buttons).toHaveLength(6);
+    // Some of the shop's invoices have no button, so its draft stays.
+    expect(many.reminded).toEqual([]);
+  });
+
+  it('puts up none for another job, from something handed over, or without email', async () => {
+    expect((await planButtons('restock', checks(), 'k')).buttons).toEqual([]);
+    expect((await planButtons('shops', checks({ given: true }), 'k')).buttons).toEqual([]);
+    const ctx = checks();
+    ctx.press.canMail = false;
+    expect(await planButtons('shops', ctx, 'k')).toEqual({ buttons: [], reminded: [] });
+  });
+
+  it('drops the draft a button replaces, tells the AI only what the buttons say, and records each card', async () => {
+    const { context, records } = practiceShop();
+    const kept = new Map();
+    const own = createPlans({
+      esc, get: (id) => kept.get(id), records: () => [...kept.values()], save: async (r) => { kept.set(r.id, r); },
+      context: () => context, intelContext: () => records, intel: () => intel, task: () => null, online: () => true, redraw, entries: () => checks(),
+    }, { ask: async () => ({ plan: { ...answer().plan, job: 'shops', key: 'shops', edit: '', rows: [], texts: [{ title: 'Reminder to Corner Books', text: 'x' }, { title: 'Checking in with Pier Shop', text: 'y' }] }, changes: [], there: [] }) });
+    const words = await own.layOut({ job: 'shops' });
+    const [made] = own.take();
+    expect(made.plan.texts.map((t) => t.title)).toEqual(['Checking in with Pier Shop']);
+    expect(words.buttonsUnderIt).toEqual([made.buttons[0].plan.button]);
+    expect(JSON.stringify(words)).not.toContain('@');
+    expect(batchesOf(made)).toEqual([made.buttons[0].agentId]);
+    const { plan } = await own.fromButton({ job: 'shops' }, 'Shops to write to');
+    expect(kept.get(plan.task).batches).toHaveLength(1);
   });
 });
 

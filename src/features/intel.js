@@ -264,7 +264,7 @@ function intelMessageHtml(msg, i) {
           <button type="button" class="intel-msg-action" data-action="intel.copy" aria-label="Copy this answer" title="Copy">⧉</button>
         </div>`}`}
         ${(msg.plans || []).map(plan => intelPlanHtml(plan, i)).join('')}
-        ${(msg.proposals || []).filter(id => !(msg.plans || []).some(p => p.batch === id)).map(id => intelBatchHtml(INTEL_PROPOSALS.get(id))).join('')}
+        ${(msg.proposals || []).filter(id => !(msg.plans || []).some(p => p.batch === id || p.buttons?.includes(id))).map(id => intelBatchHtml(INTEL_PROPOSALS.get(id))).join('')}
       </div>
     </article>`;
 }
@@ -277,7 +277,8 @@ const findPlan = (key) => INTEL_MESSAGES[planAt(key)]?.plans.find((p) => p.key =
 function intelPlanHtml(plan, i) {
   const batch = INTEL_PROPOSALS.get(plan.batch);
   const old = planAt(plan.key) !== i;
-  return (window.shopAgent?.planHtml?.(plan, { old, batch }) || '') + (old ? '' : intelBatchHtml(batch));
+  return (window.shopAgent?.planHtml?.(plan, { old, batch }) || '')
+    + (old ? '' : intelBatchHtml(batch) + (plan.buttons || []).map((id) => intelBatchHtml(INTEL_PROPOSALS.get(id))).join(''));
 }
 
 function addProposal(batch) {
@@ -287,7 +288,7 @@ function addProposal(batch) {
   INTEL_PROPOSALS.set(id, { ...batch, id, status: 'open', skipped: batch.skipped || [] });
   return id;
 }
-const shownPlan = ({ plan, batch }) => ({ ...plan, batch: batch ? addProposal(batch) : '' });
+const shownPlan = ({ plan, batch, buttons = [] }) => ({ ...plan, batch: batch ? addProposal(batch) : '', buttons: buttons.map(addProposal) });
 
 /** What a button did, told to the AI as an exchange so "make that 50" still makes sense. */
 const tellPlan = (words, plan) => [
@@ -963,7 +964,7 @@ async function sendIntelMessage(given = null) {
       if (agent) {
         await agent.finish(task, out.hitRoundCap ? 'Incomplete' : 'Answered', out.text, {
           ai: AI_NAMES[out.via] || 'Gemini', costMicros: out.costMicros || 0,
-          batches: [...out.proposals, ...out.plans.map((p) => p.batch).filter(Boolean)].map((b) => b.agentId),
+          batches: [...out.proposals, ...out.plans.flatMap((p) => [p.batch, ...(p.buttons || [])]).filter(Boolean)].map((b) => b.agentId),
           ...(out.plans.length ? { site: out.plans.flatMap((p) => p.plan.site) } : {}),
         });
       }

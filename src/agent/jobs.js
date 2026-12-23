@@ -13,7 +13,7 @@ export const JOBS = [...AI_JOBS, 'check', 'ahead'];
 export const jobTool = {
   name: 'planJob',
   description:
-    "Lay out a whole job across both apps, ready for the owner's yes to each part: restock (which books run out and how many to print, with a note to the printer), orders (paid orders with a problem: waiting too long, an address with something missing, a refund only one app knows), fair (what to pack, and a discount code if wanted), fair_back (after a fair: count what came back against what was packed and sold), new_book (a hidden page on the website and the book in this app), shops (shops that owe or have gone quiet, with a draft to each), month (what is missing before a month is closed, and the author statements), match (everything the two apps disagree on, each with its fix). It works out every number, row and draft itself: pass on only what the owner said.",
+    "Lay out a whole job across both apps, ready for the owner's yes to each part: restock (which books run out and how many to print, with a note to the printer), orders (paid orders with a problem: waiting too long, an address with something missing, a refund only one app knows), fair (what to pack, and a discount code if wanted), fair_back (after a fair: count what came back against what was packed and sold), new_book (a hidden page on the website and the book in this app), shops (shops that owe or have gone quiet, with a draft to each and a button for each late invoice), month (what is missing before a month is closed, the author statements, and a button for each late invoice or author who owes), match (everything the two apps disagree on, each with its fix). It works out every number, row and draft itself: pass on only what the owner said. Getting the day's website orders packed and sent, and launching a book on a day, are asked for in the website's own Assistant, so for those say that and prepare nothing.",
   parameters: {
     type: 'OBJECT',
     required: ['job'],
@@ -116,9 +116,10 @@ export function readPlan(out) {
 }
 
 /** What the AI is told once a job is planned: enough to speak about it, never to repeat it. */
-export const plannedWords = (plan, waiting = []) => ({
+export const plannedWords = (plan, waiting = [], buttons = []) => ({
   planned: plan.title,
   onItsCard: { about: plan.basis, rows: plan.rows, waitingForAYes: [...plan.site.map((s) => s.summary), ...waiting], drafts: plan.texts.map((t) => t.title) },
+  ...(buttons.length ? { buttonsUnderIt: buttons } : {}),
   ...(plan.notes.length ? { notPrepared: plan.notes } : {}),
 });
 
