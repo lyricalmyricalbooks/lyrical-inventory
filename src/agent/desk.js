@@ -640,6 +640,7 @@ export async function mount(app) {
       practice: practising.shown(),
       practising: practising.on(),
       lessons: practising.lessons(),
+      hushed: home.shared.state.hushed,
       schedule,
       btn,
       esc,

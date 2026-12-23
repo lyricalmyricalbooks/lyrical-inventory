@@ -54,7 +54,7 @@ html:root:not(#_):not(#__):not(#___) {
 
   /* The morning note */
   & .ag-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; border-radius: 12px; }
-  & .ag-desk:is([data-talk="on"], [data-card="on"]) .ag-note, & .ag-desk:not([data-talk="on"]) .ag-talk-head { display: none; }
+  & .ag-desk:is([data-talk="on"], [data-card="on"]) :is(.ag-note, .ag-open-small), & .ag-desk:not([data-talk="on"]) .ag-talk-head { display: none; }
   & .ag-desk:is(:not([data-talk="on"]), [data-card="on"]) .intel-panel { display: none !important; }
   & .ag-note-top { display: flex; align-items: center; gap: 18px; padding: 4px 0 20px; }
   & .ag-note-top h2 { font-size: 25px; line-height: 1.2; letter-spacing: -0.7px; }
@@ -175,6 +175,28 @@ html:root:not(#_):not(#__):not(#___) {
   & .ag-rule-list div { min-width: 0; overflow-wrap: anywhere; }
   & .ag-rule-list strong { display: block; font-weight: 600; }
   & .ag-rule-list .ag-round { width: 36px; height: 36px; }
+  & .ag-hush { width: 34px; height: 34px; background: none; opacity: .6; }
+  & .ag-note > .ag-gone { margin-bottom: 12px; }
+  & .ag-open-small { padding: 22px 0 4px; }
+  & .ag-open-small .ag-tile-head { margin-bottom: 12px; }
+  & .ag-open-list, & .ag-open-body ul { margin: 0; padding: 0; list-style: none; }
+  & .ag-open-list > li { border-top: 1px solid var(--cl-hair); }
+  & .ag-open-top { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 0; border: 0; background: none; color: inherit; font: 400 14px/1.4 var(--font-ui); text-align: left; cursor: pointer; }
+  & .ag-open-top > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  & .ag-open-top strong { display: block; font-size: 15px; font-weight: 600; }
+  & .ag-open-top svg { flex: none; }
+  & .ag-open-body { padding: 0 0 14px; }
+  & .ag-step { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 8px 0; border: 0; background: none; color: inherit; font: 400 14px/1.4 var(--font-ui); text-align: left; cursor: pointer; }
+  & .ag-step > span:not(.ag-tick) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  & .ag-step[data-next] > span:not(.ag-tick) { font-weight: 600; }
+  & .ag-step[aria-checked="true"] > span:not(.ag-tick) { text-decoration: line-through; opacity: .65; }
+  & .ag-step small { flex: none; }
+  & .ag-step small[data-late] { color: var(--red); font-weight: 600; }
+  & .ag-step:disabled { cursor: default; }
+  & .ag-tick { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 24px; height: 24px; box-sizing: border-box; border: 2px solid var(--text2); border-radius: 50%; }
+  & .ag-step[aria-checked="true"] .ag-tick { border-color: var(--cl-mint); background: var(--cl-mint); color: var(--cl-on-tile); }
+  & :is(.ag-open-top, .ag-step):focus-visible { outline: 3px solid var(--cl-focus); outline-offset: 2px; border-radius: 12px; }
+  & .ag-open-body .ag-link { min-height: 32px; }
   & .ag-gone { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 16px; border-radius: 26px; background: var(--ag-well); font-size: 14px; }
   & .ag-gone .ag-b { background: var(--ag-tile); }
   & .ag-form { display: flex; flex-direction: column; gap: 10px; }
@@ -244,7 +266,7 @@ html:root:not(#_):not(#__):not(#___) {
   & .ag-was [data-long] strong { border-color: var(--cl-mint); }
   & .ag-detail-foot { flex: none; display: flex; flex-direction: column; gap: 14px; }
 
-  @media (min-width: 900px) { & .ag-phone-only { display: none; } } /* token-ok: the page's own two-column point */
+  @media (min-width: 900px) { & .ag-phone-only { display: none; } & .ag-chat { position: sticky; top: 12px; align-self: flex-start; } } /* token-ok: the page's own two-column point */
   @media (max-width: 1279px) { & .ag-side { flex-basis: 300px; } } /* token-ok */
   @media (max-width: 899px) { /* token-ok: one column */
     &:not(:has(.publisher-action-banner[style*="flex"])) #tab-intel.ag-home > .ag-root, & #tab-intel.ag-home > .ag-root { width: auto; margin: 0 0 12px; }

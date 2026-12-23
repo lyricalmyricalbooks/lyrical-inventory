@@ -24,6 +24,8 @@ const LOOKS = {
   orders: [TRUCK, 'apricot'], low: [BOX, 'sky'], owed: [SHOP, 'lilac'], match: [DIFFER, 'mint'],
   messages: ['<path d="M3 6h18v12H3zM3 7l9 7 9-7"/>', 'well'],
   reviews: ['<path d="m12 4 2.500 5.200 5.500.8-4 4 1 5.500-5-2.700-5 2.700 1-5.500-4-4 5.500-.8z"/>', 'well'],
+  goal: ['<path d="m4 6 1.500 1.500L8 5M4 13l1.500 1.500L8 12M12 6h8M12 13h8M12 19h8M4 19h3"/>', 'mint'],
+  trouble: ['<path d="M12 4 2.500 20h19zM12 10v4M12 17v.5"/>', 'apricot'],
   other: ['<path d="M5 5h14v14H5zM9 12l2 2 4-4"/>', 'well'],
 };
 
@@ -38,12 +40,21 @@ const looksOf = (row) => {
   return 'other';
 };
 
+/** A step done in this app is ticked here; something wrong with one of its books opens that book. */
+function inThisApp(i, goals) {
+  const step = i.action.goal || (i.id.startsWith('goal-') && { id: i.id.slice(5), step: goals.find((g) => `goal-${g.id}` === i.id)?.steps.find((s) => !s.done)?.id });
+  if (step?.step) return { action: 'goal-tick', key: JSON.stringify({ id: step.id, step: step.step, done: true }), label: 'Mark done', short: 'Done' };
+  const book = String(i.hush || '').split('|')[1];
+  return book ? { action: 'book', key: book, label: 'Open the book', short: 'Open' } : { action: 'route', key: 'all-overview', label: 'Open', short: 'Open' };
+}
+
 /**
  * Today's list: the note both apps share, then what only this app knows. The late and unbilled shops here can be
  * settled on the spot, so they stand in for the note's own line about them.
  */
-export function noteRows({ note = null, shop = [], websiteAdmin = '' } = {}) {
-  const shared = (note?.items || []).filter((i) => !i.action?.app);
+export function noteRows({ note = null, goals = [], shop = [], websiteAdmin = '' } = {}) {
+  // A line that only opens this app says nothing here, except what is still to do or looks wrong in it.
+  const shared = (note?.items || []).filter((i) => !i.action?.app || /^(goal|trouble)-/.test(i.id));
   const has = (kind) => shared.some((i) => i.id.split('-')[0] === kind);
   const mine = shop.filter((r) => {
     const look = looksOf(r);
@@ -56,7 +67,8 @@ export function noteRows({ note = null, shop = [], websiteAdmin = '' } = {}) {
     .filter((i) => kinds.includes(i.id.split('-')[0]) !== not && !(money.length && i.id.startsWith('owed')))
     .map((i) => ({
       look: i.id.split('-')[0], title: i.title, detail: i.sub, label: i.action.label, short: i.action.short,
-      ...(i.action.tab ? { href: `${websiteAdmin}#${i.action.tab}` } : i.action.job ? { action: 'job', key: JSON.stringify({ job: i.action.job, words: i.title }) } : { action: 'ask-question', key: i.action.ask }),
+      ...(i.hush ? { hush: JSON.stringify({ key: i.hush, title: i.title }) } : {}),
+      ...(i.action.goal || i.action.app ? inThisApp(i, goals) : i.action.tab ? { href: `${websiteAdmin}#${i.action.tab}` } : i.action.job ? { action: 'job', key: JSON.stringify({ job: i.action.job, words: i.title }) } : { action: 'ask-question', key: i.action.ask }),
     }));
   // Two of the late shops at most before the rest, so one long week of invoices never hides everything else.
   return [...theirs(['orders', 'low']), ...money.slice(0, 2), ...theirs(['orders', 'low'], true), ...rest, ...money.slice(2)];
@@ -80,7 +92,7 @@ export function renderNote(vm) {
       const [pic, tint] = LOOKS[looksOf(r)] || LOOKS.other;
       return `<li><span class="ag-note-icon" data-tint="${tint}">${icon(pic)}</span><div><strong>${esc(r.title)}</strong>${r.detail ? `<small>${esc(r.detail)}</small>` : ''}</div><span class="ag-note-acts">${goHtml(r, vm)}${
         r.also ? `<button type="button" class="ag-b ag-b-sm ag-b-quiet" data-agent="${esc(r.also.action)}" data-key="${esc(r.also.key)}" aria-label="${esc(`${r.also.label}: ${r.title}`)}">${esc(r.also.label)}</button>` : ''
-      }</span></li>`;
+      }${r.hush ? `<button type="button" class="ag-round ag-hush" data-agent="hush" data-key="${esc(r.hush)}" aria-label="${esc(`Stop mentioning: ${r.title}`)}" title="Stop mentioning this">${ICONS.close}</button>` : ''}</span></li>`;
     }).join('')}</ul>`
     : !vm.ready || vm.waiting ? '<div class="ag-note-wait" aria-hidden="true"><span></span><span></span><span></span></div>' : '';
   const small = [
@@ -92,7 +104,7 @@ export function renderNote(vm) {
     rows.length > SHOWN && '<button type="button" class="ag-link" data-agent="route" data-key="todo">See your whole to-do list</button>',
     vm.last && '<button type="button" class="ag-link" data-agent="talk">Back to your last chat</button>',
   ].filter(Boolean).join('');
-  return `<div class="ag-note-top">${FACE(58)}<div><h2>${esc(greeting(vm.now))}</h2><p role="status">${esc(line)}</p></div></div>${list}${small}${links ? `<div class="ag-note-links">${links}</div>` : ''}`;
+  return `<div class="ag-note-top">${FACE(58)}<div><h2>${esc(greeting(vm.now))}</h2><p role="status">${esc(line)}</p></div></div>${vm.quiet ? '<div class="ag-gone" role="status"><span>It won\'t mention this again.</span><button type="button" class="ag-b ag-b-sm" data-agent="hush-back">Put it back</button></div>' : ''}${vm.wrong ? `<p class="ag-problem" role="alert">${esc(vm.wrong)}</p>` : ''}${list}${small}${links ? `<div class="ag-note-links">${links}</div>` : ''}`;
 }
 
 /** What waits for a yes, beside the chat; one bar on a phone. */

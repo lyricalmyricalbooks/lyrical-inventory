@@ -5,6 +5,7 @@ import { sharedDesk } from './shared-desk.js';
 import { localEntries, mergeRecord, websiteEntries } from './record.js';
 import { ICONS, noteRows, renderNote, renderRules, renderYes, renderYesBar } from './views/note-view.js';
 import { renderEntry, renderFind, renderRecordList } from './views/record-view.js';
+import { renderOpenJobs } from './views/jobs-view.js';
 import { JOB_MENU } from './jobs.js';
 import { websiteAdmin } from '../lib/app-switch.js';
 import './home.css';
@@ -26,7 +27,7 @@ export function createHome(host) {
   desk.hidden = true;
   desk.innerHTML = `<section class="ag-tile ag-chat" aria-label="Chat">
       <div class="ag-talk-head"><button type="button" class="ag-b ag-b-sm" data-agent="today">Today's list</button><span data-slot="model"></span><button type="button" class="ag-b ag-b-sm" data-agent="new-chat">New chat</button></div>
-      <div class="ag-scroll"><div data-slot="draft"></div><div class="ag-note" data-part="note"></div><div data-slot="conversation"></div><div id="ag-home-ledger"></div><div data-part="yes-bar"></div></div>
+      <div class="ag-scroll"><div data-slot="draft"></div><div class="ag-note" data-part="note"></div><div class="ag-open-small ag-phone-only" data-part="jobs-small"></div><div data-slot="conversation"></div><div id="ag-home-ledger"></div><div data-part="yes-bar"></div></div>
       <form class="ag-asks" id="ag-ask-form"><button type="button" class="ag-round ag-jobs" popovertarget="ag-jobs" aria-label="Bigger jobs" title="Bigger jobs" hidden>${ICONS.jobs}</button><label class="sr-only" for="ag-ask">Ask, or tell me what happened</label>
         <textarea id="ag-ask" rows="1" enterkeyhint="send" autocomplete="off" placeholder="Ask, or tell me what happened"></textarea>
         <button type="button" class="ag-round ag-mic" data-agent="voice" data-key="home" aria-label="Speak" title="Speak">${ICONS.mic}</button>
@@ -34,7 +35,7 @@ export function createHome(host) {
         <button type="button" class="ag-round ag-send ag-stop" data-agent="stop" aria-label="Stop" title="Stop" hidden>${ICONS.stop}</button></form>
       <div class="cl-menu ag-jobs-menu" id="ag-jobs" popover aria-label="Bigger jobs">${JOB_MENU.map((j, i) => `<button type="button" class="cl-menu-item" data-agent="job-pick" data-key="${i}"><span><strong>${esc(j.title)}</strong><small>${esc(j.sub)}</small></span></button>`).join('')}</div>
     </section>
-    <div class="ag-side"><section class="ag-tile ag-yes" data-part="yes" aria-label="Needs your yes"></section><section class="ag-tile ag-rules" data-part="rules" aria-label="Your rules"></section></div>
+    <div class="ag-side"><section class="ag-tile ag-yes" data-part="yes" aria-label="Needs your yes"></section><section class="ag-tile ag-open" data-part="jobs" aria-label="Open jobs"></section><section class="ag-tile ag-rules" data-part="rules" aria-label="Your rules"></section></div>
     <section class="ag-tile ag-record" aria-label="Record">${renderFind({ esc })}<div class="ag-record-scroll" data-part="record"></div></section>
     <section class="ag-tile ag-detail" data-part="detail" aria-label="One entry"></section>`;
   const part = (name) => desk.querySelector(`[data-part="${name}"]`);
@@ -47,6 +48,8 @@ export function createHome(host) {
   const mark = { open: false, busy: false, problem: '' };
   const unmark = () => Object.assign(mark, { open: false, busy: false, problem: '' });
   const rules = { adding: false, busy: false, problem: '', gone: null };
+  const goals = { open: '', busy: false, problem: '' };
+  const quiet = { last: null, busy: false, problem: '' };
   const log = { entries: [], changes: [], more: false, words: '', kind: '', loading: false, loaded: false, problem: '' };
 
   // ── the conversation's own parts ──
@@ -85,10 +88,10 @@ export function createHome(host) {
   function paintNote(needs) {
     const note = shared.today();
     const waiting = !note && !shared.state.off && !shared.state.problem && loading;
-    const rows = host.ready() ? noteRows({ note, shop: needs.filter((r) => r.group !== 'yes'), websiteAdmin: websiteAdmin() }) : [];
+    const rows = host.ready() ? noteRows({ note, goals: shared.state.goals, shop: needs.filter((r) => r.group !== 'yes'), websiteAdmin: websiteAdmin() }) : [];
     patch(part('note'), renderNote({
       rows, ready: host.ready(), waiting, both: Boolean(note) || waiting, missing: note?.missing === true,
-      problem: note ? '' : shared.state.problem, resting: host.resting(), last: chatting() && !showsTalk(), esc, fixHtml: host.fixHtml,
+      problem: note ? '' : shared.state.problem, resting: host.resting(), last: chatting() && !showsTalk(), quiet: quiet.last, wrong: quiet.problem, esc, fixHtml: host.fixHtml,
     }));
   }
   function paintRecord() {
@@ -118,6 +121,11 @@ export function createHome(host) {
     patch(part('yes'), renderYes({ rows: yes, esc }));
     part('yes').hidden = !yes.length;
     patch(part('yes-bar'), renderYesBar(yes));
+    const jobs = renderOpenJobs({ goals: shared.state.off ? [] : shared.state.goals, ...goals, esc });
+    for (const name of ['jobs', 'jobs-small']) {
+      patch(part(name), jobs);
+      part(name).hidden = !jobs;
+    }
     patch(part('rules'), renderRules({ ...rules, rules: shared.state.rules, used: shared.today()?.used || [], off: shared.state.off, esc }));
     if (view === 'record') paintRecord();
     if (!desk.hidden) measure();
@@ -188,6 +196,34 @@ export function createHome(host) {
     await shared.addRule(said);
     Object.assign(rules, { adding: false, gone: null });
   });
+
+  /** One answer to an open job at a time; a slip is put right with the same button. */
+  async function answerGoal(key) {
+    if (goals.busy) return;
+    const answer = JSON.parse(key);
+    Object.assign(goals, { open: answer.id, busy: true, problem: '' });
+    paint();
+    try {
+      await shared.goal(answer);
+    } catch (e) {
+      goals.problem = e.message;
+    }
+    goals.busy = false;
+    host.redraw();
+  }
+  async function mention(item, on) {
+    if (quiet.busy) return;
+    Object.assign(quiet, { busy: true, problem: '' });
+    try {
+      await shared.hush(item, !on);
+      quiet.last = on ? null : item;
+      if (on) void load(true);
+    } catch (e) {
+      quiet.problem = e.message;
+    }
+    quiet.busy = false;
+    host.redraw();
+  }
 
   /** "This was wrong": what it should have said, or "" to take that back. */
   async function markWrong(wanted) {
@@ -272,6 +308,14 @@ export function createHome(host) {
     },
     stop: () => host.intel().stopIntelTurn(),
     'note-retry': () => load(true),
+    'goal-open'(id) {
+      Object.assign(goals, { open: goals.open === id ? '' : id, problem: '' });
+      paint();
+    },
+    'goal-tick': answerGoal,
+    'goal-stop': answerGoal,
+    hush: (key) => mention(JSON.parse(key), false),
+    'hush-back': (key) => mention(key ? JSON.parse(key) : quiet.last, true),
     'rule-new'() {
       Object.assign(rules, { adding: true, gone: null, problem: '' });
       paint();
@@ -341,6 +385,6 @@ export function createHome(host) {
     },
     busy(on) { busy = on; if (on) talking = true; },
     chatting,
-    reset() { view = 'chat'; talking = null; busy = false; open = ''; unmark(); clearTimeout(later); },
+    reset() { view = 'chat'; talking = null; busy = false; open = ''; unmark(); Object.assign(goals, { open: '', problem: '' }); Object.assign(quiet, { last: null, problem: '' }); clearTimeout(later); },
   };
 }

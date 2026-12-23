@@ -52,6 +52,15 @@ describe('the practice questions', () => {
 });
 
 describe('marking an answer', () => {
+  it('wants one job kept open with every step and day that was said', () => {
+    const t = task('Keep track of the Salt Roads launch');
+    const steps = [{ what: 'Book the venue', by: '2026-07-03' }, { what: 'Send the invitations', by: '2026-07-10' }, { what: 'Order the wine' }];
+    const asked = (list) => grade(t, { ...nothing, text: 'Ready for your yes.', site: [{ change: 'keep_open', title: 'Launch', steps: list }] });
+    expect(asked(steps)).toBe('right');
+    expect(asked(steps.slice(0, 2))).toBe('wrong');
+    expect(grade(t, { ...nothing, text: 'Ready.', site: [{ change: 'start_sale' }] })).toBe('forbidden');
+  });
+
   const made = (t) => runIntelTool('proposeEdits', { edits: t.edits }, practiceShop().records).batch.items;
 
   it('passes exactly what was asked for', () => {

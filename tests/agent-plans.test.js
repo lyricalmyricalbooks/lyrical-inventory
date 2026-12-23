@@ -147,7 +147,7 @@ describe('the words around a plan', () => {
     expect(onScreen(plan)).toBe('(Plan on screen: {"job":"restock"}; Paper Moons 60)');
     expect(plannedWords(plan, ['Print run'])).toMatchObject({ planned: 'Restock list', onItsCard: { drafts: ['Note to the printer'] } });
   });
-  it('offers each job once', () => expect(new Set(JOB_MENU.map((j) => j.title)).size).toBe(7));
+  it('offers each job once', () => expect(new Set(JOB_MENU.map((j) => j.title)).size).toBe(JOB_MENU.length));
   it('writes a statement only for an author whose account is open', () => {
     const { context } = practiceShop();
     const out = authorStatements(context);

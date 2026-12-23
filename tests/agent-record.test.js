@@ -4,8 +4,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { changeDid, editRows, entryTag, entryTitle, localEntries, mergeRecord, toKeep, websiteEntries } from '../src/agent/record.js';
 import { sharedDesk } from '../src/agent/shared-desk.js';
 import { noteRows, renderNote, renderRules, renderYes } from '../src/agent/views/note-view.js';
+import { renderOpenJobs } from '../src/agent/views/jobs-view.js';
 import { renderEntry, renderRecordList } from '../src/agent/views/record-view.js';
-import { costWords, noteLine, ruleLine, sayHtml, whenText } from '../src/agent/words.js';
+import { costWords, goalLine, noteLine, ruleLine, sayHtml, stepDay, whenText } from '../src/agent/words.js';
 import { assistantRules } from '../src/agent/rules.js';
 import { escapeHtml as esc } from '../src/lib/html.js';
 
@@ -197,6 +198,50 @@ describe('the note and the rules on screen', () => {
     expect(text.indexOf('- Reorder under 10')).toBeGreaterThan(0);
     expect(text.indexOf('- Reorder under 10')).toBeLessThan(text.indexOf('You cannot refund'));
     expect(assistantRules({ today: '2026-12-23' })).not.toContain('standing rules');
+  });
+});
+
+describe('open jobs and what looks wrong', () => {
+  const job = { id: 'g1', title: 'Montreal fair', status: 'open', steps: [{ id: 's1', title: 'Pack the books', by: '2026-12-26', done: false }, { id: 's2', title: 'Count them back in', by: '2027-01-04', done: false }] };
+  const items = [
+    { id: 'goal-g1', title: 'Pack the books', sub: 'Montreal fair', action: { label: 'Open', app: true } },
+    { id: 'trouble-0', title: 'Fog Zine sells below cost', sub: '', hush: 'cost|fog|3', action: { label: 'Open', app: true } },
+  ];
+  const kept = new Map();
+  const desk = (ask) => sharedDesk('u2', { ask, storage: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) }, now: () => NOW.getTime(), online: () => true });
+
+  it('ticks a step of this app here, and opens the book something is wrong with', () => {
+    const rows = noteRows({ note: { items }, goals: [job] });
+    expect(rows[0]).toMatchObject({ action: 'goal-tick', label: 'Mark done', key: JSON.stringify({ id: 'g1', step: 's1', done: true }) });
+    expect(rows[1]).toMatchObject({ action: 'book', key: 'fog', hush: JSON.stringify({ key: 'cost|fog|3', title: 'Fog Zine sells below cost' }) });
+    expect(renderNote({ rows, ready: true, both: true, now: NOW, esc })).toContain('Stop mentioning: Fog Zine sells below cost');
+  });
+
+  it('keeps a stopped job in sight, so a slip can be put right', async () => {
+    const ask = vi.fn(async (p) => (p.note ? { note: { at: NOW.toISOString(), items, used: [] }, rules: [], goals: ask.stopped ? [] : [job] } : { goals: [{ ...job, status: 'stopped' }] }));
+    const d = desk(ask);
+    await d.load({ force: true });
+    await d.goal({ id: 'g1', stop: true });
+    ask.stopped = true;
+    await d.load({ force: true });
+    expect(d.state.goals).toEqual([{ ...job, status: 'stopped' }]);
+    expect(renderOpenJobs({ goals: d.state.goals, open: 'g1', now: NOW, esc })).toContain('Open it again');
+  });
+
+  it('takes a hushed line off the list, and says plainly when that did not work', async () => {
+    const ask = vi.fn(async (p) => (p.note ? { note: { at: NOW.toISOString(), items, used: [] }, rules: [], goals: [job] } : { hushed: [p.hush] }));
+    const d = desk(ask);
+    await d.load({ force: true });
+    await d.hush({ key: 'cost|fog|3', title: 'Fog Zine' }, true);
+    expect(d.today().items.map((i) => i.id)).toEqual(['goal-g1']);
+    ask.mockImplementation(async () => { throw Error('ECONNRESET'); });
+    await expect(d.hush({ key: 'cost|fog|3', title: 'Fog Zine' }, false)).rejects.toThrow('could not be reached');
+  });
+
+  it('says what comes next and how late it is', () => {
+    expect(goalLine(job, NOW)).toBe('Next: pack the books, by 26 December. 0\u00a0of\u00a02\u00a0done');
+    expect(stepDay('2026-12-22', NOW)).toEqual({ text: '1 day late', late: true });
+    expect(renderOpenJobs({ goals: [job], open: 'g1', now: NOW, esc })).toContain('role="checkbox"');
   });
 });
 

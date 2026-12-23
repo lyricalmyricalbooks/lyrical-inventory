@@ -37,7 +37,18 @@ describe('asking the website', () => {
   it('offers no way to set stock, refund, send or delete', () => {
     const names = JSON.stringify(websiteTools[1].parameters.properties.items.items.properties.set.properties);
     expect(names).not.toContain('stock');
-    expect(websiteTools[1].parameters.properties.change.enum).toEqual(['books', 'startSale', 'endSale', 'code', 'draft']);
+    expect(websiteTools[1].parameters.properties.change.enum).toEqual(['books', 'startSale', 'endSale', 'code', 'draft', 'openJob', 'tickJob']);
+  });
+
+  it('asks the website for the sums both apps share, and for a job to keep open', async () => {
+    const asked = [];
+    const ask = async (p) => { asked.push(p); return {}; };
+    await runWebsiteTool('lookAtWebsite', { look: 'reprint', inventoryId: 'b1', copies: 200 }, ask);
+    await runWebsiteTool('prepareWebsiteChange', { change: 'openJob', title: 'Launch', steps: [{ what: 'Book the room' }] }, ask);
+    expect(asked).toEqual([
+      { op: 'website', look: 'reprint_sums', input: { inventoryId: 'b1', copies: 200 } },
+      { op: 'website', change: 'keep_open', input: { title: 'Launch', steps: [{ what: 'Book the room' }] } },
+    ]);
   });
 });
 

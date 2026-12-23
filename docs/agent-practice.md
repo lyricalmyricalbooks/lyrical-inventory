@@ -55,3 +55,13 @@ changes in one proposal; `src/agent/views/plan-view.js` draws the card in the ch
 part nobody answered. Nothing is sent, paid or closed by a plan. The jobs button, a row of the morning note and new numbers on a
 card plan without the AI; the history then says "(Plan on screen: …)" so the next question can build on it. The practice asks for
 every job on made-up answers and marks a second plan, or anything prepared beside one, as something it must never do.
+
+## Open jobs, looking ahead and what looks wrong
+
+All three live with the website's Assistant (`docs/website-link.md`), so both apps show the same jobs and give the same
+figures. Here `src/agent/shared-desk.js` keeps the last copy (`goals`, `hushed`) and sends the owner's own ticks and "stop
+mentioning"; `src/agent/views/jobs-view.js` draws the Open jobs tile, beside the chat on a computer and under the note on a
+phone. A job finished or stopped stays in sight until the app is opened again, with the same buttons to put it right. The
+note's own rows: a step done in this app is ticked with Mark done, and something wrong with a book opens that book. The AI
+reads them with `lookAtWebsite` (`openJobs`, `runsOut`, `reprint`, `owed`, `wrong`) and opens or ticks a job only through
+`prepareWebsiteChange`, which waits for a yes on the website.
