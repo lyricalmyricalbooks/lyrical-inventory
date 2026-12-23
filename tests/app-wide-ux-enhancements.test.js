@@ -27,9 +27,9 @@ describe('App-Wide 5 UX Enhancements Suite (/ux-designer)', () => {
   describe('2. Settings: Zero Blank State Architecture for System Backups', () => {
     it('renders semantic .sys-backup-empty-state with icon and primary snapshot CTA', () => {
       expect(mainJs).toContain('sys-backup-empty-state');
-      expect(mainJs).toContain('No System Backups Yet');
+      expect(mainJs).toContain('No online copies yet');
       expect(mainJs).toContain("createSystemBackup('manual')");
-      expect(mainJs).toContain('Create Snapshot Now');
+      expect(mainJs).toContain('Save a copy now');
     });
 
     it('formats backup timestamps and book counts with tabular monospace figures (tnum)', () => {

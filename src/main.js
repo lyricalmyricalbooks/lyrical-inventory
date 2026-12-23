@@ -22,7 +22,7 @@ import './styles/colophon-popups.css';
 import './styles/colophon-filled.css';
 import './styles/colophon-rooms.css';
 import './styles/opencall-own.css';
-import { coverHtml, personHtml, renderTodayBento, showOnlyTodo, storeBarHtml, todoBoardHtml } from './features/bento.js';
+import { coverHtml, moveHtml, personHtml, renderTodayBento, showOnlyTodo, storeBarHtml, todoBoardHtml } from './features/bento.js';
 import { plural } from './lib/plural.js';
 import { moreIconFor, moreIconHtml, settingsIconFor } from './lib/more-icons.js';
 import { phoneBooksHtml, nextPhoneBooksSort } from './lib/phone-books.js';
@@ -7096,7 +7096,7 @@ function renderConsignmentTable() {
   if (!body) return;
   const conBooks = window._allConBooks || [];
   if (!conBooks.length) {
-    body.innerHTML = '<tr><td colspan="8"><div class="empty-state con-empty-state"><div class="e-icon">🏪</div><p class="con-empty-msg">No consignment accounts found across the catalogue.</p></div></td></tr>';
+    body.innerHTML = '<tr class="sys-empty-row"><td colspan="8"><div class="empty-state con-empty-state"><div class="e-icon">🏪</div><strong>No stores yet</strong><p class="con-empty-msg">Open a book, then Consignment, to add the first shop that carries it.</p></div></td></tr>';
     return;
   }
 
@@ -7129,7 +7129,7 @@ function renderConsignmentTable() {
       });
     });
     if (!flat.length) {
-      body.innerHTML = '<tr><td colspan="8"><div class="empty-state con-empty-state"><div class="e-icon">🔍</div><p class="con-empty-msg">No consignment accounts matching filters.</p><button type="button" class="btn sm ink" onclick="clearConSearchAndFilter()">Reset filters</button></div></td></tr>';
+      body.innerHTML = '<tr class="sys-empty-row"><td colspan="8"><div class="empty-state con-empty-state"><div class="e-icon">🔍</div><p class="con-empty-msg">No consignment accounts matching filters.</p><button type="button" class="btn sm ink" onclick="clearConSearchAndFilter()">Reset filters</button></div></td></tr>';
       return;
     }
     flat.sort((a, b) => (b.r.isActive - a.r.isActive));
@@ -7155,7 +7155,7 @@ function renderConsignmentTable() {
   });
 
   if (!matchingBooks.length) {
-    body.innerHTML = '<tr><td colspan="8"><div class="empty-state con-empty-state"><div class="e-icon">🔍</div><p class="con-empty-msg">No consignment accounts matching filters.</p><button type="button" class="btn sm ink" onclick="clearConSearchAndFilter()">Reset filters</button></div></td></tr>';
+    body.innerHTML = '<tr class="sys-empty-row"><td colspan="8"><div class="empty-state con-empty-state"><div class="e-icon">🔍</div><p class="con-empty-msg">No consignment accounts matching filters.</p><button type="button" class="btn sm ink" onclick="clearConSearchAndFilter()">Reset filters</button></div></td></tr>';
     return;
   }
 
@@ -7343,7 +7343,7 @@ function renderChannelAnalytics() {
   const byCur = window._allChData || {};
   const curKeys = Object.keys(byCur);
   if (!curKeys.length) {
-    host.innerHTML = '<div class="empty-state" style="padding:1.5rem;">No sales yet.</div>';
+    host.innerHTML = '<div class="empty-state"><div class="e-icon">📊</div><strong>No sales yet</strong><p>Once copies sell, this shows where: online, in person or through stores.</p></div>';
     return;
   }
   let cur = window._allChCur;
@@ -8985,7 +8985,7 @@ function histEmptyStateHtml(chanFilter, totalCount) {
   return `<div class="empty-state sys-empty">
     <div class="e-icon" aria-hidden="true">📖</div>
     <strong>No orders recorded for this book yet</strong>
-    <span>Every copy that moves lands here — sold in person, ordered from the website, or shipped out to a consignment store — each with the stock count it left behind, so any book can be traced back to the order that moved it.</span>
+    <span>Every copy you sell, send to a store or give away is listed here, with the stock count it left behind.</span>
     <div class="sys-empty-actions">
       <button class="btn gold lg" onclick="switchTab('manual')">✎ Record a sale</button>
       <button class="btn lg" onclick="switchTab('pos')">💳 Open checkout</button>
@@ -11738,9 +11738,9 @@ export function renderStores() {
   setConTabCount('stores', s.stores.length);
   if (!s.stores.length) {
     el.innerHTML = `<div class="empty-state sys-empty">
-      <div class="empty-icon" aria-hidden="true">🏪</div>
+      <div class="e-icon" aria-hidden="true">🏪</div>
       <h3>No consignment stores yet</h3>
-      <p>Track partner bookstores, commission splits, stock shipments, and payment reconciliation all in one ledger.</p>
+      <p>Add a shop that carries this book. You’ll see what is on its shelf, what it sold and what it owes you.</p>
       <div class="empty-actions">
         <button class="btn gold" onclick="openM('add-store')">+ Add consignment store</button>
       </div>
@@ -11899,9 +11899,8 @@ function updateSendPreview() {
   const el = $('send-preview'); if (!el) return;
   const s = getState(), st = storeById(activeId), qty = parseInt($('send-qty').value) || 0;
   if (!st || qty <= 0) { el.textContent = ''; return; }
-  el.textContent = qty > s.stock
-    ? `Only ${s.stock} in stock`
-    : `Stock on hand ${s.stock} → ${s.stock - qty} · ${st.name}'s shelf ${st.outstanding} → ${st.outstanding + qty}`;
+  if (qty > s.stock) { el.textContent = `Only ${s.stock} in stock`; return; }
+  el.innerHTML = moveHtml([{ label: 'With you', from: s.stock, to: s.stock - qty, tone: 'mint' }, { label: 'On their shelf', from: st.outstanding, to: st.outstanding + qty, tone: 'sky' }]);
 }
 function confirmSend() {
   const s = getState(), st = storeById(activeId);
@@ -12109,10 +12108,10 @@ function updateConsignSalePreview() {
   if (!st || !a) { el.textContent = $('sale-cur').value !== bookCode ? 'Add an exchange rate to see what this is worth in ' + bookCode + '.' : ''; return; }
   if (!a.gross) { el.textContent = ''; return; }
   const qty = parseInt($('sale-qty').value) || 0;
-  const shelf = qty > 0 && qty <= st.outstanding ? `Shelf ${st.outstanding} → ${st.outstanding - qty} · ` : '';
-  el.textContent = shelf + (a.sale
-    ? `Store keeps ${st.rate}% · you’re owed ${fmt(a.sale.due, a.sale.currency)} ≈ ${fmt(a.due, bookCode)}`
-    : `Store keeps ${st.rate}% · you’re owed ${fmt(a.due, bookCode)}`);
+  el.innerHTML = moveHtml([
+    ...(qty > 0 && qty <= st.outstanding ? [{ label: 'On their shelf', from: st.outstanding, to: st.outstanding - qty, tone: 'sky' }] : []),
+    { label: `You’re owed, after their ${st.rate}%`, text: a.sale ? `${fmt(a.sale.due, a.sale.currency)} ≈ ${fmt(a.due, bookCode)}` : fmt(a.due, bookCode), tone: 'mint' },
+  ]);
 }
 function confirmSale() {
   const book = getBook(), cur = book.currency, st = storeById(activeId);
@@ -12149,7 +12148,16 @@ function confirmSale() {
   // unpaid sales (which now includes the one just recorded).
   if (makeInvoice) setTimeout(() => openCreateInvoice(invoiceStoreId), 160);
 }
-function openRet(id) { activeId = id; $('ret-sname').textContent = storeById(id).name; openM('return'); }
+function openRet(id) { activeId = id; $('ret-sname').textContent = storeById(id).name; openM('return'); updateReturnPreview(); }
+function updateReturnPreview() {
+  const el = $('ret-preview'), st = storeById(activeId), qty = parseInt($('ret-qty').value) || 0;
+  if (!el || !st || qty <= 0) { if (el) el.textContent = ''; return; }
+  if (qty > st.outstanding) { el.textContent = `Only ${st.outstanding} on their shelf`; return; }
+  const { stock } = getState();
+  el.innerHTML = moveHtml([{ label: 'On their shelf', from: st.outstanding, to: st.outstanding - qty, tone: 'sky' },
+    $('ret-cond').value.startsWith('Good') ? { label: 'With you', from: stock, to: stock + qty, tone: 'mint' } : { label: 'Written off', text: `${qty} ${plural(qty, 'copy', 'copies')}`, tone: 'apricot' }]);
+}
+$('m-return')?.addEventListener('input', updateReturnPreview); // the number typed and the condition picked
 function confirmReturn() {
   const st = storeById(activeId);
   if (!validateFields([
@@ -14529,18 +14537,16 @@ function renderSystemBackups() {
 
   if (!systemBackups.length) {
     body.innerHTML = `
-      <tr>
-        <td colspan="4" style="padding:0;border:none;">
-          <div class="empty-state sys-backup-empty-state" style="padding:var(--space-6) var(--space-4);text-align:center;">
+      <tr class="sys-empty-row">
+        <td colspan="4">
+          <div class="empty-state sys-backup-empty-state">
             <div class="e-icon" aria-hidden="true">💾</div>
-            <strong style="font-size:var(--text-base);font-weight:700;color:var(--content-primary);display:block;margin-bottom:var(--space-1);">No System Backups Yet</strong>
-            <p style="font-size:var(--text-xs);color:var(--content-secondary);max-width:400px;margin:0 auto var(--space-3);line-height:var(--leading-snug);">Automatic local snapshots run once daily. You can also generate an immediate point-in-time snapshot of all books, inventory, orders, and expenses.</p>
-            <div style="display:flex;justify-content:center;gap:var(--space-2);flex-wrap:wrap;">
-              <button type="button" class="btn sm gold" onclick="createSystemBackup('manual')" style="min-height:var(--target-min);display:inline-flex;align-items:center;gap:6px;" title="Create immediate system snapshot">
-                <span aria-hidden="true">💾</span>
-                <span>Create Snapshot Now</span>
-              </button>
-            </div>
+            <strong>No online copies yet</strong>
+            <p>The app saves everything once a day. You can also save a copy right now.</p>
+            <button type="button" class="btn sm gold" onclick="createSystemBackup('manual')" title="Save a copy of everything now">
+              <span aria-hidden="true">💾</span>
+              <span>Save a copy now</span>
+            </button>
           </div>
         </td>
       </tr>
@@ -19060,7 +19066,7 @@ function renderReminderReview() {
 
   if (!batch.length) {
     if (count) count.textContent = 'Nothing waiting';
-    host.innerHTML = `<div class="empty-state"><div class="e-icon">✅</div>Nothing to review — everyone due a reminder is squared away.<div style="margin-top:8px;font-size:var(--text-sm);color:var(--text3);">Invoices appear here the day before the app would chase them.</div></div>`;
+    host.innerHTML = `<div class="empty-state"><div class="e-icon">✅</div><strong>Nobody to chase</strong><p>Invoices appear here the day before the app would send a reminder.</p></div>`;
     return;
   }
 

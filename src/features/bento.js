@@ -243,7 +243,15 @@ function renderCustomerTiles(buyers, onList) {
   ]) : '';
 }
 
+/** What a send, sale or return will move, before it is saved: one tile per shelf (from, to) and one for the money.
+ * @param {Array<{ label: string, from?: number, to?: number, text?: string, tone: string }>} tiles */
+function moveHtml(tiles) {
+  return `<span class="bn-move">${tiles.map(t => `<span class="bn-move-tile is-${t.tone}"><small>${escapeHtml(t.label)}</small><b>${
+    t.text ? escapeHtml(t.text) : `<span>${t.from}</span><i aria-hidden="true">→</i><span class="sr-only"> to </span><span>${t.to}</span>`}</b></span>`).join('')}</span>`;
+}
+
 export {
+  moveHtml,
   personHtml,
   dayLeafHtml,
   ringHtml,

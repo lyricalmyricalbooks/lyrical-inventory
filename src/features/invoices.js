@@ -390,7 +390,7 @@ function renderInvoices() {
   }));
 
   if (!invs.length) {
-    list.innerHTML = '<div class="empty-state"><div class="e-icon">📄</div>No invoices yet. Click <strong>+ New invoice</strong> to bill a consignment store — or anyone else who owes you.<div style="margin-top:12px;"><button class="btn gold" onclick="openCreateInvoice()">+ New invoice</button></div></div>';
+    list.innerHTML = '<div class="empty-state"><div class="e-icon">📄</div><strong>No invoices yet</strong><p>Bill a store for the copies it sold, or anyone else who owes you.</p><button class="btn gold" onclick="openCreateInvoice()">+ New invoice</button></div>';
     return;
   }
 
