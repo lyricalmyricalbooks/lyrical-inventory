@@ -1,17 +1,16 @@
 // The BookNet file's rules (src/lib/onix.js), checked against the file the
 // command-line tool in onix/ writes from the same starting details.
-import fs from 'node:fs';
-import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   availability, buildOnix, changesSince, checkTitle, isbn13Valid, linkRecords, newRecord, onixDate, onixFileName,
   personFromName, readTitles, resolveTitle, showIsbn, startRecords,
 } from '../src/lib/onix.js';
 import { csvToObjects } from '../src/lib/csv.js';
+import catalogCsv from '../onix/catalog.csv?raw';
+import toolFile from '../onix/out/lyricalmyrical_onix_3.0.xml?raw';
 import publisher from '../onix/publisher.json';
 
-const file = (p) => fs.readFileSync(path.resolve(__dirname, '../onix', p), 'utf8');
-const rows = csvToObjects(file('catalog.csv'));
+const rows = csvToObjects(catalogCsv);
 const book = (id, title, extra = {}) => ({ id, title, author: '', isbn: '—', listPrice: 40, currency: 'CA$', maxPrint: 100, ...extra });
 const books = [
   book('altrove', 'Un Fantastico Altrove', { listPrice: 64 }), book('hound', 'The Hound', { isbn: '978-1-0691011-5-0', listPrice: 70 }),
@@ -24,7 +23,7 @@ const build = (entries, number = 3) => buildOnix({ titles: entries.filter((e) =>
 describe('the file', () => {
   it('is the same, line for line, as the one onix_tool.py writes from the same details', () => {
     const entries = readAll(startRecords(rows, books));
-    const tool = file('out/lyricalmyrical_onix_3.0.xml').replace(/\r/g, '');
+    const tool = toolFile.replace(/\r/g, '');
     const number = Number(/<MessageNumber>(\d+)</.exec(tool)[1]);
     const sent = (x) => x.replace(/<SentDateTime>[^<]*</, '<SentDateTime><').trim();
     expect(sent(build(entries, number).xml)).toBe(sent(tool));
