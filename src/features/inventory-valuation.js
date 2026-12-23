@@ -37,6 +37,7 @@ import { printPage, printTiles } from '../lib/print-look.js';
 import { getBookCurrencyCode, getSym, roundCents } from '../lib/money.js';
 import { deriveStockBreakdown, recordInventoryDisposal, stockAfterDisposal } from '../lib/inventory.js';
 import { createInventoryDisposalExpense, createSection10Adjustment, inventoryAdjustmentCsvRows } from '../lib/inventory-adjustment.js';
+import { unitCostOf } from '../lib/stock-count.js';
 import { consignmentSyncPayload } from '../lib/consignment.js';
 
 function calculateInventoryValuationData() {
@@ -112,12 +113,7 @@ function calculateInventoryValuationData() {
     const fxMissing = !isCAD && !fxRate;
 
     const listPrice = parseFloat(book.listPrice || 0);
-    const rawCost = parseFloat(book.productionCost || 0);
-
-    // Derive unit print/production cost. If book.productionCost is total print run cost, divide by printRun.
-    const unitCost = (rawCost > 0 && printRun > 1 && rawCost > (listPrice * 2))
-      ? (rawCost / printRun)
-      : rawCost;
+    const unitCost = unitCostOf(book, printRun).cost;
 
     const unitMargin = Math.max(0, listPrice - unitCost);
     const unitMarginPct = listPrice > 0 ? (unitMargin / listPrice) * 100 : 0;

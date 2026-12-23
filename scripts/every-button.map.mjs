@@ -49,7 +49,7 @@ export const LOOKS = names(`
   bulkCheckChanged bulkQtyChanged clearConLedgerFilter clearConSearchAndFilter clearHistChanFilter goToPayLinkSetup gotoSysBackupPage
   profit.pick reconCancelKey reconClearFilters reconEditKey reconUpdateDefaults reconcileOpenInvoice selectAllChCurrency
   setConLedgerStore setStoresPhoneFilter setThemePreference toggleConGroup toggleConLedgerType toggleConLedgerUnpaid toggleProdCostCalcExpense
-  toggleStoreRow next retry
+  toggleStoreRow next retry yearEnd.show yearEnd.excel yearEnd.change yearEnd.keep
   onBookTitleInput onCampaignSegmentChange onConSearchInput onConsignPaymentCurrencyChange onConsignSaleCurrencyChange onCurrencyModeChange
   onCurrencyRateModeChange onCustomAccentInput onDiscountInput onDiscountTypeChange onExpenseCurrencyChange onInvoiceCurrencyChange
   onInvoiceDueDateChange onInvoiceIssueDateChange onInvoiceStoreChange onManualCurrencyChange onRecoverWebsiteOrderBookChange
@@ -232,6 +232,7 @@ export const OWN = {
   'Keys and passwords': names('clearStoredStripeKey editShippoApiKey savePaymentConfig updateGlobalPaymentMethod toggleBookUseGlobal saveBigCartelSettings ocSaveResendConfig saveAnalyticsUrl'),
   'Signing in and connecting accounts': names('logout tryGoogleLogin connect connectSheets disconnectSheets disconnectAnalytics authorizeReceiptFolder chooseBackupFolder setupReceiptFolder ocSaveSenderConfig'),
   'Which AI answers': names('tc.claudeCheck tc.claudeOn tc.vertexRefresh tc.vertexSelect tc.vertexTest tc.vertexToggle'),
+  'Counting what is really on the shelf': names('yearEnd.count yearEnd.cost yearEnd.save'),
   'Only tries a connection': names(`
     testBigCartelConnection testCanadaPostConnectionHandler testChitChatsConnectionHandler testGeminiKeyFromSettings test-reader
     testOpenRouterConnectionFromSettings testSheets testZonosConnectionHandler tc.testShippoConnection notify.test sendTestNotification
