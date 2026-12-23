@@ -25,8 +25,8 @@ import { deriveStockBreakdown } from '../lib/inventory.js';
 import { attemptCloseModal, clearFieldErrors, closeM, fieldError, openM } from '../lib/modal.js';
 import { moreIconHtml } from '../lib/more-icons.js';
 import {
-  FORM_CHOICES, LANGUAGE_CHOICES, RETURN_CHOICES, ROLE_CHOICES, STATUS_CHOICES,
-  bareIsbn13, bookPrice, buildOnix, changesSince, checkTitle, onixDate, onixFileName, onixPrice, parsePeople,
+  FORM_CHOICES, LANGUAGE_CHOICES, RETURN_CHOICES, ROLE_CHOICES, STATUS_CHOICES, TIDY,
+  bareIsbn13, bookPrice, buildOnix, changesSince, checkTitle, onixFileName, parsePeople,
   readTitles, recordReference, resolveTitle, showDate, showIsbn, startRecords,
 } from '../lib/onix.js';
 import { isTestBook } from '../lib/test-book.js';
@@ -243,7 +243,8 @@ const stepsHtml = (open) => `<details class="bk-steps"${open ? ' open' : ''}>
 
 const nextNumber = (from = feed) => Math.max(Number(from.messageNumber) || 0, Number(publisher.last_message_number) || 0) + 1;
 
-async function download() {
+/** Make the file and save it here. `{ name, noted }`: no name when none was made, not noted when its number wasn’t kept. */
+export async function download() {
   const at = new Date();
   let name = '';
   const saved = await changeFeed((latest) => {
@@ -257,38 +258,49 @@ async function download() {
     return { ...latest, messageNumber: number, last: { n: number, at: at.toISOString(), file, count: titles.length, prints } };
   });
   draw();
-  if (!name) return;
+  if (!name) return { name, noted: false };
   if (saved) showToast(`Saved ${name}. Next, drag it into BookNet’s onix folder in FileZilla.`, 'ok', 7000);
   else showToast(`Saved ${name}, but its number couldn’t be noted. Reopen this page before you make another.`, 'warn', 8000);
+  return { name, noted: saved };
 }
 
 // ── Settling a disagreement ────────────────────────────────────────────────
 
 const entryFor = (id, from = feed) => read(from).find((e) => e.id === id);
 
-async function settle(el, patchFor, done) {
-  const { id, field } = el.dataset;
+const SETTLED = {
+  app: { patch: (_, diff) => ({ [diff.field]: '' }), said: 'BookNet now follows the app for that' },
+  keep: { patch: (entry, diff) => ({ kept: { ...entry.record.kept, [diff.field]: diff.sig } }), said: 'Kept. It won’t ask again unless one of them changes' },
+  toApp: { patch: () => ({ isbn13: '' }), said: 'ISBN added to the book in the app' },
+};
+
+/** Settle one disagreement: `use` is "app" (BookNet follows it) or "keep" (both stay). True when it was saved. */
+export async function settleDifference(id, field, use) {
+  const { patch, said } = SETTLED[use];
   const ok = await changeFeed((latest) => {
     const entry = entryFor(id, latest);
     const diff = entry?.diffs.find((d) => d.field === field);
-    return diff ? { ...latest, records: withRecord(latest.records, entry, patchFor(entry, diff)) } : null;
+    return diff ? { ...latest, records: withRecord(latest.records, entry, patch(entry, diff)) } : null;
   });
   draw();
-  if (ok) showToast(done, 'ok', 3500);
+  if (ok) showToast(said, 'ok', 3500);
+  return ok;
 }
 
-async function isbnToApp(el) {
-  const entry = entryFor(el.dataset.id);
-  if (!entry?.book) return;
+/** Give the app’s own book the ISBN BookNet has for it. True when it was saved. */
+export async function addIsbnToApp(id) {
+  const entry = entryFor(id);
+  if (!entry?.book) return false;
   const isbn = entry.record.isbn13;
   const res = await applyBookDetailFromWebsite(entry.book.id, { isbn: showIsbn(isbn) }, (now) => !bareIsbn13(now.isbn));
   if (!res.ok) {
     showToast(res.reason === 'changed' ? 'That book has an ISBN now. Have another look.' : 'The app’s book list couldn’t be read. Check your connection and try again.', 'warn', 5000);
     draw();
-    return;
+    return false;
   }
-  await settle(el, () => ({ isbn13: '' }), 'ISBN added to the book in the app');
-  draw();
+  // Once the app has it, BookNet follows the app, so there is nothing left to keep on the record.
+  await settleDifference(id, 'isbn13', 'toApp');
+  return true;
 }
 
 // ── One book's details ─────────────────────────────────────────────────────
@@ -394,8 +406,6 @@ function readPeople() {
   }).filter((p) => p.first || p.last || p.website);
 }
 
-const TIDY = { isbn13: bareIsbn13, publication_date: onixDate, price_cad: onixPrice, price_usd: onixPrice, price_eur: onixPrice };
-
 /** The form's values, tidied the way they are stored. A value that can't be read stays as typed, so the check can point at it. */
 function readForm() {
   const out = {};
@@ -420,6 +430,15 @@ function changedFields(form, record) {
   return Object.fromEntries(Object.entries(form).filter(([f]) => !same(f)));
 }
 
+/** Save changed details on one title, over what is stored now. True when it was saved. */
+export async function saveDetails(id, patch) {
+  const target = entryFor(id);
+  if (!target || !await changeFeed((latest) => ({ ...latest, records: withRecord(latest.records, target, patch) }))) return false;
+  showToast('Saved. It goes into your next BookNet file.', 'ok', 3500);
+  draw();
+  return true;
+}
+
 async function saveEditor() {
   if (!editing) return;
   const form = readForm();
@@ -440,14 +459,22 @@ async function saveEditor() {
   }
   const patch = changedFields(form, editing.record);
   if (Object.keys(patch).length) {
-    const target = editing;
-    const ok = await changeFeed((latest) => ({ ...latest, records: withRecord(latest.records, target, patch) }));
-    if (!ok) return;
-    showToast('Saved. It goes into your next BookNet file.', 'ok', 3500);
+    if (!await saveDetails(editing.id, patch)) return;
   }
   closeM('booknet-edit');
   editing = null;
   draw();
+}
+
+/** Read the saved details afresh, for the assistant. */
+export async function openBookNetDetails() { feed = await readFeed(); }
+/** Every title as it stands, the next file's number and how many changed since the last file (null before the first). */
+export function bookNetNow() {
+  if (!feed) return null;
+  const entries = read();
+  const { prints } = buildOnix({ titles: entries.filter((e) => e.included), publisher, number: 0, sentAt: new Date(0) });
+  const since = changesSince(feed.last?.prints, prints);
+  return { entries, number: nextNumber(), changed: since && since.added.length + since.changed.length + since.gone.length };
 }
 
 /** From the Edit book form: BookNet's page with that book's details open. */
@@ -465,9 +492,9 @@ function wire() {
     'booknet.reload': () => renderBookNet(),
     'booknet.download': () => download(),
     'booknet.edit': (el) => openEditor(el.dataset.id, el.dataset.at),
-    'booknet.useApp': (el) => settle(el, (_, diff) => ({ [diff.field]: '' }), 'BookNet now follows the app for that'),
-    'booknet.keep': (el) => settle(el, (entry, diff) => ({ kept: { ...entry.record.kept, [diff.field]: diff.sig } }), 'Kept. It won’t ask again unless one of them changes'),
-    'booknet.isbnToApp': (el) => isbnToApp(el),
+    'booknet.useApp': (el) => settleDifference(el.dataset.id, el.dataset.field, 'app'),
+    'booknet.keep': (el) => settleDifference(el.dataset.id, el.dataset.field, 'keep'),
+    'booknet.isbnToApp': (el) => addIsbnToApp(el.dataset.id),
     'booknet.addPerson': () => {
       $('bk-people-rows').insertAdjacentHTML('beforeend', personHtml({ role: 'A08' }));
       $('bk-people-rows').lastElementChild.querySelector('[data-p="first"]').focus();

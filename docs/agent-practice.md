@@ -100,7 +100,7 @@ and connected accounts.
 ## The small steps
 
 `src/agent/steps/` holds everything else a screen can do, one area a file: `open-call`, `readers`, `shipping`, `money`, `tidy` (taxes and
-checks) and `app` (copies, a book put back or emptied, two devices at odds, this device's switches). `frame.js` says what an area, a kind
+checks), `booknet` (the file bookshops order from and its details) and `app` (copies, a book put back or emptied, two devices at odds, this device's switches). `frame.js` says what an area, a kind
 of record and a step are; `*-saves.js` beside each does what was pressed, through the screen's own function. Each area is one tool, so a
 new step is a line in its tool's description, a plan, a doer and a test in `tests/agent-steps.test.js`.
 

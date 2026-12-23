@@ -579,3 +579,67 @@ describe('copies and this device', () => {
     expect(await refusal('appStep', { do: 'device_news', news: 'orders', on: false })).toContain('does not tell you');
   });
 });
+
+describe('the BookNet file', () => {
+  const saved = (title) => app.cloud.settings.booknetFeed?.records.find((r) => r.id === title);
+  const files = [];
+  beforeEach(async () => {
+    window._fbSaveSettings = async (key, value) => { app.cloud.settings[key] = structuredClone(value); return true; };
+    app.cloud.settings.booknetFeed = {
+      v: 1, messageNumber: 7, last: null,
+      records: [
+        { id: 'night-walks', bookId: 'night', isbn13: '9781069101150', price_cad: '40.00', product_form: 'BC', publication_date: '202604', people: 'A08|Ada|Quill|https://ada.example|CA', status: 'stock' },
+        { id: 'old-one', title: 'Old One', price_cad: '20.00', status: 'stock' },
+      ],
+    };
+    window._fbLoadSettings = async (key) => structuredClone(app.cloud.settings[key] ?? null);
+    files.length = 0;
+    window.URL.createObjectURL = (blob) => { files.push(blob); return 'blob:onix'; };
+    window.URL.revokeObjectURL = () => {};
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    await rec.readySteps('booknet');
+  });
+  const walks = 'booknet_title::night-walks';
+
+  it('says what BookNet has, what is missing and where the app disagrees', () => {
+    const { records } = find({ kind: 'booknet_title', find: 'night walks' });
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({ id: walks, inTheFile: true, details: { product_form: 'Paperback', isbn13: '978-1-0691011-5-0' } });
+    expect(records[0].disagree.map((d) => d.field)).toContain('price_cad');
+    expect(find({ kind: 'booknet_title', find: 'old one' }).records[0]).toMatchObject({ inTheFile: false, leftOut: expect.stringContaining('no ISBN') });
+  });
+  it('makes the file with the next number, once pressed and not before', async () => {
+    const b = await stage('booknetStep', { do: 'booknet_file' });
+    expect(files).toHaveLength(0);
+    expect(drawn(b).textContent).toContain('Old One (It has no ISBN yet');
+    const after = await press(b);
+    expect(files).toHaveLength(1);
+    expect(after.textContent).toContain('onix folder');
+    expect(app.cloud.settings.booknetFeed).toMatchObject({ messageNumber: 8, last: { n: 8, count: 1 } });
+  });
+  it('changes only the details asked for, and refuses what the page would', async () => {
+    expect(await refusal('booknetStep', { do: 'booknet_details', id: walks, details: [{ field: 'isbn13', value: '978-1-0691011-5-1' }] })).toContain('typo');
+    expect(await refusal('booknetStep', { do: 'booknet_details', id: walks, details: [{ field: 'product_form', value: 'Scroll' }] })).toContain('Paperback');
+    expect(await refusal('booknetStep', { do: 'booknet_details', id: walks, details: [{ field: 'product_form', value: 'paperback' }] })).toContain('already');
+    const b = await stage('booknetStep', { do: 'booknet_details', id: walks, details: [{ field: 'pages', value: '128' }, { field: 'status', value: 'Out of stock for now' }], people: [{ first: 'Ada', last: 'Quill' }, { role: 'Editor', first: 'Tom', last: 'Reed' }] });
+    expect(drawn(b).textContent).toContain('Follow my stock count becomes Out of stock for now');
+    await press(b);
+    expect(saved('night-walks')).toMatchObject({ pages: '128', status: 'no-stock', price_cad: '40.00', people: [{ role: 'A08', last: 'Quill', website: 'https://ada.example', country: 'CA' }, { role: 'B01', last: 'Reed' }] });
+    await doIt('booknetStep', { do: 'booknet_details', id: walks, details: [{ field: 'leaveOut', value: 'yes' }] });
+    expect(saved('night-walks').leaveOut).toBe(true);
+  });
+  it('settles a disagreement the way the owner said', async () => {
+    expect(await refusal('booknetStep', { do: 'booknet_settle', id: walks, field: 'price_cad' })).toContain('Which one is right');
+    await doIt('booknetStep', { do: 'booknet_settle', id: walks, field: 'price_cad', use: 'keep' });
+    expect(saved('night-walks')).toMatchObject({ price_cad: '40.00', kept: { price_cad: expect.any(String) } });
+    await doIt('booknetStep', { do: 'booknet_settle', id: walks, field: 'isbn13', use: 'booknet' });
+    expect(app.main.BOOKS.night.isbn).toBe('978-1-0691011-5-0');
+    expect(await refusal('booknetStep', { do: 'booknet_settle', id: walks, use: 'app' })).toContain('agree about that book');
+  });
+  it('says so when the details can’t be read', async () => {
+    window._fbSaveSettings = async () => false;
+    const b = await stage('booknetStep', { do: 'booknet_details', id: walks, details: [{ field: 'pages', value: '90' }] });
+    expect((await press(b)).textContent).toContain('could not be saved');
+    expect(saved('night-walks').pages).toBeUndefined();
+  });
+});

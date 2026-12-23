@@ -274,6 +274,9 @@ export function checkTitle(t, { book = null, usedIsbns = new Map() } = {}) {
   return { blocks, tips };
 }
 
+/** How a typed value is kept, for the details that have one way of being written. */
+export const TIDY = Object.freeze({ isbn13: bareIsbn13, publication_date: onixDate, price_cad: onixPrice, price_usd: onixPrice, price_eur: onixPrice });
+
 /**
  * Where the app and BookNet's details disagree, for the owner to settle.
  * Each: { field, booknet, app, sig, kept }. `kept` is true once the owner said
