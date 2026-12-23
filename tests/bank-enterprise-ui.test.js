@@ -373,7 +373,7 @@ describe('Enterprise Bank Check persistence, selects, tombstones, and re-split r
       depositAnswers: merged.depositAnswers,
       depositLinks: merged.depositLinks,
     });
-    expect(sorted.review.some(item => item.line.id === 'dep1')).toBe(true);
+    expect([...sorted.ready, ...sorted.review].some(item => item.line.id === 'dep1')).toBe(true);
     expect(sorted.matched.some(item => item.line.id === 'dep1')).toBe(false);
   });
 
@@ -568,13 +568,58 @@ describe('Enterprise Bank Check persistence, selects, tombstones, and re-split r
     host.querySelector('[data-bank-hide-personal]').click();
     expect(host.querySelectorAll('.bank-table tbody tr').length).toBe(2);
 
-    // Money in safe sweep marks d1 as non-taxable skip, with Undo
+    // One deposit has its own Personal button, so the sweep isn't offered as well
     host.querySelector('[data-bank-pile="deposits"]').click();
-    host.querySelector('[data-bank-dep-sweep-personal]').click();
+    expect(host.querySelector('[data-bank-dep-sweep-personal]')).toBeNull();
+    host.querySelector('[data-bank-dep-answer="skip"][data-line="d1"]').click();
     await settle();
     expect(saved().depositAnswers.d1.value).toBe('skip');
     host.querySelector('[data-bank-undo-last]').click();
     await settle();
     expect(saved().depositAnswers.d1.value).toBe('');
+  });
+
+  it('settles a refund and its charge with one yes, and brings both back together', async () => {
+    const { deps } = enterpriseDeps();
+    const host = await mount([
+      lineOut('buy', '2026-11-10', 'CURRYS ARTISTS MATERIALS', 54.18, 'TD Visa ••1234'),
+      lineIn('back', '2026-11-14', 'CURRYS ARTISTS MATERIALS', 54.18, 'TD Visa ••1234'),
+      lineIn('grant', '2026-11-15', 'CANADA COUNCIL FOR THE ARTS', 900, 'TD Chequing'),
+    ], deps);
+    host.querySelector('[data-bank-pile="deposits"]').click();
+    expect(host.querySelector('[data-bank-dep-sweep-personal]')).toBeNull();
+    host.querySelector('[data-bank-dep-yes="back"]').click();
+    await settle();
+    expect(saved().depositAnswers.back.value).toBe('refund');
+    expect(saved().refunds.buy.by).toBe('back');
+    host.querySelector('[data-bank-dep-back="back"]').click();
+    await settle();
+    expect(saved().refunds.buy.by).toBeUndefined();
+    host.querySelector('[data-bank-undo-last]').click();
+    await settle();
+    expect(saved().refunds.buy.by).toBe('back');
+    expect(saved().depositAnswers.back.value).toBe('refund');
+
+    host.querySelector('[data-bank-dep-yes="grant"]').click();
+    await settle();
+    expect(saved().depositCats.grant.value).toBe('Grant / Funding');
+    expect(host.querySelector('.bank-tally-title').textContent).toBe('Everything has an answer');
+  });
+
+  it('sweeps only the deposits it knows nothing about, with Undo', async () => {
+    const { deps } = enterpriseDeps();
+    const host = await mount([
+      lineIn('s1', '2026-11-10', 'E-TRANSFER MOM', 100, 'TD Chequing'),
+      lineIn('s2', '2026-11-11', 'DEPOSIT - CHEQUE', 240, 'TD Chequing'),
+      lineIn('s3', '2026-11-12', 'CANADA COUNCIL FOR THE ARTS', 900, 'TD Chequing'),
+      lineIn('s4', '2026-11-13', 'STRIPE PAYOUT', 77, 'TD Chequing'),
+    ], deps);
+    host.querySelector('[data-bank-pile="deposits"]').click();
+    host.querySelector('[data-bank-dep-sweep-personal]').click();
+    await settle();
+    expect(Object.keys(saved().depositAnswers).sort()).toEqual(['s1', 's2']);
+    host.querySelector('[data-bank-undo-last]').click();
+    await settle();
+    expect(saved().depositAnswers.s1.value).toBe('');
   });
 });

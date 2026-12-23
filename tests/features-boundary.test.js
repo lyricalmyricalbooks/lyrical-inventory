@@ -209,6 +209,11 @@ const MAIN_IMPORT_BUDGET = {
   // Lazy-loaded Settings › Cloud services screen: reads/writes through cloud-api.js
   // and window._fb* helpers with zero imports from main.js.
   'cloud-services.js': 0,
+  // Set at creation. The BookNet page reads the books from core/store.js; from
+  // main.js it needs the toast, the navigation (the Edit book form opens it),
+  // whether the start-up preview is still showing, and the catalogue save that
+  // puts a missing ISBN on a book.
+  'booknet.js': 4,
 };
 
 const featureFiles = fs.existsSync(featureDir)
@@ -407,6 +412,9 @@ const MIN_EXPORTS = {
   'cloud-costs.js': 4,
   // Lazy-loaded Settings › Cloud services screen (single render entry point).
   'cloud-services.js': 1,
+  // The BookNet page: draw it, repaint it when the books change, and open one
+  // book's details from the Edit book form.
+  'booknet.js': 3,
 };
 
 describe('feature modules are the only home of what they own', () => {

@@ -13,6 +13,7 @@ export const LOOKS = names(`
   batchExpenseFilesChosen bulkApplyQty clearAddStoreForm clearConSearch clearHistSearch clearIntelThread clearNotificationHistory
   clearShippoDestSelection lc.gmail tcPendingRemindIn removeLetterheadLogo cloudcosts.month cloudcosts.toggle deselectDuplicateBatchExpenses deselectDuplicateEmailDrafts dismissPwaUpdate
   editInvoiceFromView editCampaignDraft editArtistPayout expFileChosen expFileDrop expFileClear
+  bookForm.close nav.booknet booknet.addPerson booknet.cancel booknet.edit booknet.reload booknet.removePerson
   fair.step fair.search fair.print fair.cancel fair.done fair.details fair.addTo fair.editList fair.tidy
   fairOpenCharge fairOpenSummary fairOpenToday fairShareSummary fairShowQR fairSetName fairSetCurrency
   formatLetterhead handleSelectExistingStore histSearchInput insertTemplateTag invoice.togglePayBox
@@ -253,4 +254,6 @@ export const OWN = {
 };
 
 /** Not something to ask the assistant for yet, by screen. Shorten these: take a name out as soon as it can. */
-export const NOT_YET = {};
+export const NOT_YET = {
+  'The BookNet file': names('booknet.download booknet.keep booknet.save'),
+};

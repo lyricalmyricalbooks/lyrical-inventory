@@ -396,6 +396,10 @@ export function diagnoseReconDifference(differenceCents, rows = [], clearedIds =
   return hints.slice(0, 5);
 }
 
+/** Zero equals zero before anything is typed in or ticked, which isn't a checked statement. */
+export const nothingEntered = summary => !summary?.clearedCount && !summary?.openingCents && !summary?.endingCents;
+export const NOTHING_ENTERED = 'Type in the balances from your statement and tick what is on it first.';
+
 /**
  * Lock a reconciliation period. Refuses unless `summary.isBalanced` ($0.00 difference).
  * @param {any} recon
@@ -411,6 +415,7 @@ export function lockReconciliation(recon, summary, { now = Date.now(), by = 'own
     const diffStr = fromCents(summary?.differenceCents || 0).toFixed(2);
     return { error: `Difference must be $0.00 before finishing (currently $${diffStr}).` };
   }
+  if (nothingEntered(summary)) return { error: NOTHING_ENTERED };
   const locked = {
     ...recon,
     id: String(recon.id || `rec_${String(recon.account).replace(/[^a-z0-9]/gi, '_')}_${recon.statementDate}`),

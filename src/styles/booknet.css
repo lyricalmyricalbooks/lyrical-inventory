@@ -1,0 +1,77 @@
+/* BookNet (src/features/booknet.js). Colophon: white tiles with large corners, no lines, pastel figure tiles from the
+   shared .bn-stats, one black button. Tokens only, so night mode follows. */
+/* The shared look (colophon.css) is all !important and outranks a plain class, so what differs here says so. */
+html:root:not(#_):not(#__):not(#___) :is(.bk-item, .bk-state) .btn { background: var(--cl-panel) !important; }
+html:root:not(#_):not(#__):not(#___) :is(.bk-item, .bk-state) .btn:hover { background: var(--cl-inset) !important; }
+html:root:not(#_):not(#__):not(#___) .bk-list .bn-cover { width: 44px; flex: none; padding: 6px 5px 6px 7px; border-radius: 3px 6px 6px 3px; }
+html:root:not(#_):not(#__):not(#___) .bk-list .bn-cover b { font-size: 7px; -webkit-line-clamp: 5; } /* token-ok: a drawn book cover */
+html:root:not(#_):not(#__):not(#___) .bk-list .bn-cover small { display: none; }
+html:root:not(#_):not(#__):not(#___) .bk-lead .bk-download { min-height: 44px !important; }
+.bk-lead .bk-download { align-self: flex-start; display: inline-flex; align-items: center; gap: var(--space-2); margin-top: auto; }
+.bk-lead .bn-sub { margin-bottom: var(--space-4); }
+.bk-download .ic { width: 18px; height: 18px; flex: none; }
+.bn-stat .bn-mid { margin-top: 6px; }
+
+.bk-section { margin-top: 28px; }
+.bk-section h3, .bk-steps summary { margin: 0; font: 600 18px/1.3 var(--font-ui); letter-spacing: -.015em; color: var(--text); }
+.bk-lead-text { margin: 4px 0 12px; font: 400 14px/1.45 var(--font-ui); color: var(--text2); }
+.bk-list { display: grid; gap: 4px; padding: 8px; border-radius: var(--cl-r, 24px); background: var(--cl-card); }
+.bk-none { margin: 0; padding: 14px; color: var(--text2); }
+.bk-state { display: grid; justify-items: center; gap: 12px; padding: 36px 20px; text-align: center; }
+.bk-state p { margin: 0; }
+
+.bk-row, .bk-item { display: flex; align-items: center; gap: 16px; width: 100%; min-width: 0; padding: 12px 14px; border: 0; border-radius: 16px; background: transparent; color: var(--text); text-align: left; font: 400 14px/1.45 var(--font-ui); }
+.bk-row { cursor: pointer; }
+.bk-row:hover { background: var(--cl-hover); }
+.bk-row:focus-visible { outline: 2px solid var(--cl-focus); outline-offset: 2px; }
+.bk-main { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-width: 0; }
+.bk-main strong { font: 600 15px/1.35 var(--font-ui); overflow-wrap: anywhere; }
+.bk-facts { color: var(--text2); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.bk-quiet { font: 400 13px/1.4 var(--font-ui); color: var(--text3); }
+.bk-side, .bk-acts { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; flex: none; }
+.bk-go { flex: none; font: 400 22px/1 var(--font-ui); color: var(--text3); }
+
+.bk-steps { margin-top: 28px; padding: 4px 22px; border-radius: var(--cl-r, 24px); background: var(--cl-card); }
+.bk-steps summary { display: flex; align-items: center; justify-content: space-between; min-height: 56px; cursor: pointer; list-style: none; }
+.bk-steps summary::-webkit-details-marker, .bk-fold summary::-webkit-details-marker { display: none; }
+.bk-steps summary::after, .bk-fold summary::after { content: "+"; margin-left: auto; font: 400 22px/1 var(--font-ui); color: var(--text3); }
+.bk-steps[open] summary::after, .bk-fold[open] > summary::after { content: "\2212"; }
+.bk-steps ol { display: grid; gap: 8px; margin: 0; padding: 0 0 20px 20px; font: 400 14px/1.5 var(--font-ui); color: var(--text2); }
+
+/* One book's details */
+.modal.bk-modal { max-width: 720px; overflow-y: auto; }
+.bk-edit-lead { margin: 8px 0 18px; font: 400 14px/1.5 var(--font-ui); color: var(--text2); }
+.bk-fold { margin-bottom: 8px; padding: 0 18px; border-radius: 18px; background: var(--cl-hover); }
+.bk-fold > summary { display: flex; align-items: center; gap: 10px; min-height: 52px; cursor: pointer; list-style: none; font: 600 15px/1.3 var(--font-ui); color: var(--text); }
+.bk-fold[open] { padding-bottom: 18px; }
+.bk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 14px; padding-top: 4px; }
+.bk-grid .form-group { margin: 0; min-width: 0; padding: 0; border: 0; }
+.bk-wide { grid-column: 1 / -1; }
+.modal.bk-modal .bk-fold :is(input:not([type="checkbox"]), select, textarea):not(#_):not(#__) { background-color: var(--cl-card) !important; }
+.bk-modal legend { padding: 0; margin-bottom: 8px; font: 600 13px/1.4 var(--font-ui); color: var(--text); }
+.bk-hint { margin: 6px 0 0; font: 400 13px/1.4 var(--font-ui); color: var(--text2); }
+.bk-check { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.bk-check input { width: 20px; height: 20px; flex: none; margin: 0; }
+.bk-langs { display: flex; flex-wrap: wrap; gap: 0 22px; }
+.bk-person { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 8px; margin-bottom: 14px; }
+.bk-person [data-p="website"] { grid-column: 1 / 4; }
+.bk-person .bk-remove { grid-column: 4; grid-row: 1; min-height: 44px; }
+
+@media (max-width: 768px) {
+  .bk-lead { grid-column: 1 / -1; }
+  .bk-lead .bk-download { align-self: stretch; justify-content: center; }
+  .bk-row, .bk-item { flex-wrap: wrap; align-items: flex-start; gap: 6px 12px; padding: 12px 10px; }
+  .bk-main { flex: 1 1 0; }
+  .bk-side, .bk-acts { flex: 1 0 100%; justify-content: flex-start; padding-left: 56px; }
+  html:root:not(#_):not(#__):not(#___) :is(.bk-item, .bk-state, .bk-modal) .btn { min-height: 44px !important; }
+  html:root:not(#_):not(#__):not(#___) .bk-modal .modal-close-btn { width: 44px !important; }
+  .bk-row .bk-go { order: 2; } .bk-row .bk-side { order: 3; }
+  .bk-fold { padding: 0 14px; }
+  .bk-person { grid-template-columns: 1fr 1fr; }
+  .bk-person [data-p="role"] { grid-column: 1; }
+  .bk-person .bk-remove { grid-column: 2; }
+  .bk-person [data-p="website"] { grid-column: 1 / -1; }
+}
+@media (max-width: 480px) {
+  .bk-grid { grid-template-columns: minmax(0, 1fr); }
+}
