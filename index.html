@@ -2995,6 +2995,7 @@
   <div class="settings-sub-nav tc-sub-nav" role="tablist" aria-label="Tax Centre Navigation" onkeydown="tcSubNavKeydown(event)">
     <button class="settings-sub-tab active" id="btn-tctab-ledger" role="tab" aria-selected="true" aria-controls="tc-sec-ledger" tabindex="0" onclick="switchTaxCenterSubTab('ledger')"><span class="lead-emoji" aria-hidden="true">📊 </span>Expenses &amp; Ledger</button>
     <button class="settings-sub-tab" id="btn-tctab-deductions" role="tab" aria-selected="false" aria-controls="tc-sec-deductions" tabindex="-1" onclick="switchTaxCenterSubTab('deductions')"><span class="lead-emoji" aria-hidden="true">🔎 </span>Checks <span class="tc-tab-count intel-fig" id="tc-checks-tab-count" hidden></span></button>
+    <button class="settings-sub-tab" id="btn-tctab-yearend" role="tab" aria-selected="false" aria-controls="tc-sec-yearend" tabindex="-1" onclick="switchTaxCenterSubTab('yearend')"><span class="lead-emoji" aria-hidden="true">📦 </span>Year end</button>
   </div>
 
   <!-- 1. EXPENSES & LEDGER SECTION -->
@@ -3271,6 +3272,9 @@
   </table></div>
   <div id="tc-ledger-pagination"></div>
   </div> <!-- /#tc-sec-ledger -->
+
+  <!-- YEAR END: the stock count for the tax return, drawn by src/features/stock-count.js -->
+  <div id="tc-sec-yearend" role="tabpanel" aria-labelledby="btn-tctab-yearend" style="display:none;"><div id="yc-root"><p class="tc-field-hint" role="status">Working out your stock…</p></div></div>
 
   <!-- MISSING COSTS — costs the business had with no record of them.
        Findings are gaps in the publisher's own records, never tax advice. -->
