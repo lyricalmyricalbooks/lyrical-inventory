@@ -119,7 +119,7 @@ const PLANS = {
   ask_author_payment(r, ctx) {
     const book = ctx.books[r.bookId];
     if (!book) return STOP('That book is not in your list any more.');
-    const owed = calcArtistEarnings(book, ctx.states[r.bookId]).owedByArtist;
+    const owed = calcArtistEarnings(book, ctx.states[r.bookId])?.owedByArtist;
     if (!(owed > 0)) return STOP(`${book.author} owes you nothing for ${book.title}.`);
     const stop = mailStop(book.authorEmail, book.author, ctx);
     if (stop) return stop;

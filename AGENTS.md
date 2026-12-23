@@ -14,6 +14,7 @@ npm test               # Vitest, once (tests/*.test.js); npm run test:watch to w
 npm run lint           # ESLint over src
 npm run lint:contrast  # colour-contrast ratchet (scripts/contrast-baseline.json)
 npm run lint:tokens    # design-token ratchet (scripts/token-baseline.json)
+npm run lint:buttons   # every button is in scripts/every-button.map.mjs
 npm run check:styles   # computed-style snapshot: --out=before.json, change CSS, --compare=before.json
 npm run typecheck      # tsc over the JS (JSDoc types)
 npm run build          # Vite production build; npm run check:size checks the bundle budget
@@ -23,7 +24,7 @@ npm run shots          # phone screenshots (scripts/phone-shots/)
 
 On Windows PowerShell, use `npm.cmd` in place of `npm` if scripts are blocked.
 
-CI (`.github/workflows/ci.yml`) runs lint, lint:contrast, typecheck, test, build and check:size on every PR, and e2e when a changed file
+CI (`.github/workflows/ci.yml`) runs lint, lint:contrast, lint:buttons, typecheck, test, build and check:size on every PR, and e2e when a changed file
 can affect the app (its `changes` job). `ready to merge` is green when all of them passed; a skipped e2e counts as passed. There is also a weekly
 "Calendar check" (`scripts/check-staleness.mjs`) that warns when Node or the CDN-loaded Firebase SDK goes stale.
 `deploy.yml` publishes `main` to GitHub Pages. It can fail silently after a merge ("artifact not found"), so check the deploy run after merging.

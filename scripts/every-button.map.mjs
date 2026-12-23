@@ -1,0 +1,189 @@
+// What each button of the app is to the assistant. every-button.mjs fails when a button is in none of these, or a line is
+// about one that is gone. A new button: put it under the ability that does the same thing (give the assistant one if
+// there is none), or under OWN with the reason, or under NOT_YET. Never under LOOKS when it saves, sends or buys.
+
+const names = (s) => s.trim().split(/\s+/);
+
+/** Only opens, shows, finds, sorts or prints something. By how it is named… */
+export const LOOKS_LIKE = /^(open|close|switch|show|render|filter|print|preview|download|export|copy|calculate|recalc|calc|focus)(?=[A-Z])/;
+/** …or by name: choosing, typing or scrolling in a form that has its own Save. */
+export const LOOKS = names(`
+  acceptIntelDisclosure addInvoiceItem addProfitTier addRecurringRateChange applyAll applyBatchExpenseBulk applyBulkCategoryToEmailDrafts
+  applyCalculatedProdCost applyDiscountPreset applyInvoiceDueTerm attemptCloseModal batchExpenseAddBlankRow batchExpenseDrop
+  batchExpenseFilesChosen bulkApplyQty clearAddStoreForm clearConSearch clearHistSearch clearIntelThread clearNotificationHistory
+  clearShippoDestSelection cloudcosts.month cloudcosts.toggle deselectDuplicateBatchExpenses deselectDuplicateEmailDrafts dismissPwaUpdate
+  editInvoiceFromView editCampaignDraft editArtistPayout expFileChosen expFileDrop expFileClear fairKitModeChanged fairKitSearchFilter
+  fairKitSelectAll fairKitSelectionChanged fairOpenCharge fairOpenSummary fairOpenToday fairShareSummary fairShowQR fairSetName fairSetCurrency
+  fkPresetSelected fkFocusFirstGap formatLetterhead handleSelectExistingStore histSearchInput insertTemplateTag invoice.togglePayBox
+  invoice.webpage invoice.editBusinessDetails nav.book nav.more nav.tab phint posMobileView posPickPayment posPriceQuick posPricePreview
+  posResetPrice posSearchFilter posSetCurrency posSyncPaymentSeg posRemoveItem posUpdateQty posCheckout pos.scan ql.close ql.listen ql.read
+  ql.field ql.include ql.fullForm ql.askInstead ql.again quickLog.open receiptsSubNavKeydown reconOnFilter refreshCurrencyPreview
+  retakeReceiptPhoto captureReceiptPhoto snapReceipt snapReceiptChosen useReceiptPhoto search.close search.open selectBookAccentPreset selectProfileTab settings.open settings.go
+  setActivityFilter setConSection setConStatusFilter setCustomerBookFilter setCustomerChannelFilter setCustomerOrdersFilter
+  setCustomerSpendFilter setHelpAudience setInventoryAdjustmentMode setInvoiceBillToMode setManualMode setProdCostCalcFilter
+  setShippoDestCategoryFilter setStockTransferDirection ship.getAllRates ship.openArchive stepBookModal stepStockTransfer stripeSubNavKeydown
+  stopIntelTurn sendIntelMessage intelComposerKey tcExpFileChosen tcExpFileClear tcExpFileDrop tcFilterTripDropdown tcGalleryFilterChange
+  tcGallerySearchInput tcJumpToFixPreflightIssues tcLedgerSearchInput tcLedgerTypeFilter tcLightboxNav tcLightboxReset tcLightboxRotate
+  tcLightboxZoom tcNewTripValidate tcPendingValidate tcSetTripsView tcSetVaultView tcSubNavKeydown tcToggleTripDropdown tcYearChange
+  toggleAllBatchExpenses toggleAllConGroups toggleAllFilteredProdCost toggleAllHelp toggleAnalyticsHeight toggleBigCartelGapPanel
+  toggleBookDropdown toggleConGrouping toggleConLedgerFilter toggleCurrentBookView toggleCustFold toggleExpenseReceiptFilter toggleHeaderMenu
+  toggleIntegrationSection toggleIntelPrivacyDetails toggleShippoDestDropdown toggleSideAccount toggleSidebarAlerts toggleTheme
+  triggerPwaUpdate updateBookModalFinancials updateCampaignPreview updateConsignPaymentPreview updateConsignSalePreview
+  updateGratuityExpenseHint updateGratuitySourceHint updateRecurringPreview updateSendPreview updateShippoBaseSpecsFromInputs
+  updateShippoCustomsTotalHint updateSingleBookPaymentQR verifyUrl todo.only clearCustomerFilter clearCustomerFilters jsArg
+  fillArtistPayoutFull toggleArtistPayoutForm intel.apply intel.copy intel.dismiss intel.preview intel.provider intel.retry intel.scrollTo
+  intel.select intel.starter intel.toggle addInvoiceBookLine removeInvoiceItem updateInvoiceItem viewInvoice viewLocalReceipt lc.edit
+  lc.filter lc.fold lc.more lc.open lc.quietopen lc.amount lc.category lc.currency lc.date lc.price lc.ask organizerReadUnclear
+  chooseOrganizerSource toggleOrganizerSkip exp.all exp.more localRefPath applyDirectGmailPresetQuery applyGmailPresetQuery
+  toggleAllDirectGmailSelections toggleAllEmailDrafts toggleAllGmailSelections toggleDirectEmailPreview toggleDirectGmailSelection
+  toggleEmailPreview toggleEmailRowSelection toggleExpenseReimburseSelect _setEmailAttExcluded removeBatchExpenseRow selectSimSheetTab
+  clearSimulatedSheet changeShipAnalysisPage clearAllShipAnalysisFilters onShipAnalysisSearch setShipAnalysisMarginFilter ship.copyTracking
+  ship.dismissPostPurchase ship.jumpStep ship.openChitChatsLabel ship.pickSuggestion ship.reopenQueue ship.toggleQueueAll selectShippoDestCustomItem
+  toggleAllShipAnalysisOrders toggleBatchRow toggleShipAnalysisCarrierFilter toggleShipAnalysisRegionFilter toggleShipAnalysisWeightFilter
+  updateManualShippingRates updateShipAnalysisBatchActionUI updateShippingSimulation reprintArchivedCanadaPostLabel setTcGalleryPage
+  setTcLedgerPage tc.cat.more tc.rec.preview tc.rec.toggleLogHistory tc.rec.toggleMore tcClearCashFlowBucket tcClearLedgerFilters
+  tcClearSelectedTrip tcFilterLedgerByReceiptStorage tcSelectCashFlowBucket tcSelectTripOption tcSetCashFlowDetailType tcSetRecurringFilter
+  tcShowRecurringCharges tcReviewSubscriptionDoubles phoneBooks.channels phoneBooks.sort settleUp.toggleItems toggleArtistSettlementForm
+  bulkCheckChanged bulkQtyChanged clearConLedgerFilter clearConSearchAndFilter clearHistChanFilter goToPayLinkSetup gotoSysBackupPage
+  profit.pick reconCancelKey reconClearFilters reconEditKey reconUpdateDefaults reconcileOpenInvoice selectAllChCurrency
+  setConLedgerStore setStoresPhoneFilter setThemePreference toggleConGroup toggleConLedgerType toggleConLedgerUnpaid toggleProdCostCalcExpense
+  toggleStoreRow next retry
+  onBookTitleInput onCampaignSegmentChange onConSearchInput onConsignPaymentCurrencyChange onConsignSaleCurrencyChange onCurrencyModeChange
+  onCurrencyRateModeChange onCustomAccentInput onDiscountInput onDiscountTypeChange onExpenseCurrencyChange onInvoiceCurrencyChange
+  onInvoiceDueDateChange onInvoiceIssueDateChange onInvoiceStoreChange onManualCurrencyChange onRecoverWebsiteOrderBookChange
+  onShippoBookPresetChange onShippoDestCountryChange onShippoDimUnitChange onShippoIncotermChange onShippoPreFillDestChange
+  onShippoQuantityChange onShippoWeightUnitChange onStockTransferQtyChange onWriteOffBookChange onZonosDeclarationIdInput
+  onArtistPayoutCurrencyChange onArtistPayoutNetChange onInvoiceLineKey onPostageRecipientInput onShipAnalysisBookFilterChange
+  onShipRecoCustomWeightChange onShipRecoModeChange onShipRecoPercentileChange onShipRecoWeightSelectChange onOcBulkStageChange
+  applyBookParcelPreset checkMailingEmailTypo prefillFromPendingSales duplicateInvoiceFromView stripeFeesShowCompare stripeFeesEditKey
+  posGenerateSaleQR posGenerateLineQR posPrintReceipt pasteZonosDeclarationId loadLetterheadLogo salesTrackerQtyInput bc.copyAddress
+  postageExpenseKey dismissNewOrderAlert reviewNewOrdersFromAlert recordNewOrderFromAlert shipNewOrderFromAlert shipNextOrder shipQueuedOrder tcCloseSubscriptionDoublesNote
+  tcExpenseRowDrop dismissAppAlert markAppAlertReviewed dismissNotification reviewNotification import.closeNotice bc.load fetchOrders
+  loadBigCartelData refreshUmamiStats fetchStripeFeesByYear executeFullTaxSeasonExport runReceiptExport shareArtistSettlement
+  tc.rec.secondary tc.rec.ackLog scan scan-day show-all cancel searchDirectGmailEmails searchGmailEmails checkBatchOrders
+  handleOcPhotoKeydown insertFormattingTag ocBackToRow ocBulkRemoveFilter ocBulkRemoveSelectAll ocBulkRemoveUpdateCount ocBulkSelectAll
+  ocBulkUpdateCount ocClearFilters ocClearSelection ocComposeNudge ocComposeStageEmail ocCopyEmails ocEmailSelected ocFilterByStage
+  ocImportGmailSearch ocImportGmailSelectAll ocLoadSenderAliases ocMarkTmplDirty ocPreviewModalEditInWizard ocRefreshLatestEmails
+  ocReplyDraft ocSearch ocSelectAllVisible ocSelectArtist ocSetSort ocSetTmplTab ocToggleAddPanel ocToggleColorPalette ocToggleImport
+  ocToggleInlineThread ocTogglePhotoPick ocToggleResend ocToggleSection ocToggleSelect ocUpdateBulkPreview ocUpdateTmplPreview
+  addOcPhotoChip removeOcPhotoChip checkOcEmailTypo ocSwitchProject
+`);
+
+/**
+ * What the assistant does instead of each. The keys are its own words: a `do` of changeRecords, sortBank, changeSettings
+ * or prepareButton, an entry of recordEntries, a job of planJob, or proposeEdits (a detail put right where it stands).
+ */
+export const BY = {
+  sale: names('submitManual fairCharge posConfirmSale ql.log reconcileRecordSale'),
+  gift: names('submitGratuity toggleGratuityExpense backfillGratuityExpenses'),
+  cost: names('submitExpense submitTaxExpense submitBatchExpenses logExpenseForTrip'),
+  sent_to_shop: names('confirmSend confirmBulkSend'),
+  shop_sold: names('confirmSale approvePendingTransferSale'),
+  shop_returned: names('confirmReturn'),
+  new_shop: names('addStore'),
+  new_book: names('saveBookFromModal'),
+  new_fair: names('saveNewTrip'),
+  proposeEdits: names(`
+    saveExpenseEdit saveProfitTiers setTripBudgetPrompt confirmEditStore changeExpenseCategory saveTripAssignment
+    requestBulkReimbursement markExpenseReceived settleUp.markExpenseReceived`),
+  cancel: names('voidEntry fairVoidSale fairUndoLastSale ql.undo bc.voidDuplicate import.undo lc.void'),
+  correct: names('saveEntryEdit'),
+  shop_paid: names('confirmConsignPayment markPaid'),
+  invoice_paid: names('markInvoicePaidFromView reminderReviewMarkPaid'),
+  new_invoice: names('saveInvoice'),
+  write_off: names('submitInventoryWriteOff'),
+  to_author: names('submitStockTransfer'),
+  author_paid: names('saveArtistPayout'),
+  settle_author: names('recordArtistSettlement'),
+  undo_author_payment: names('deleteArtistPayout'),
+  remove_cost: names('voidExpense removeLedgerEntry'),
+  new_subscription: names('saveRecurringEditor'),
+  change_subscription: names('tcMoveRecurringDay removeRecurringRateChange'),
+  pause_subscription: names('toggleRecurringPause'),
+  stop_subscription: names('removeRecurring'),
+  change_fair: names('renameTripPrompt'),
+  remove_fair: names('deleteTripRecord'),
+  remove_shop: names('removeStore'),
+  match_bank: names('recon.confirmReady recon.confirmOne'),
+  file_bank: names('recon.notSale'),
+  bank_back: names('recon.undo'),
+  file_receipt: names('savePendingExpense confirmPendingExpense importEmailReceiptDrafts'),
+  drop_receipt: names('deletePendingExpense dismissEmailReceiptDraft'),
+  add_rule: names('rules.add rules.recat'),
+  remove_rule: names('rules.remove'),
+  change_setting: names('saveInvoiceSettings saveLetterhead saveTaxCenterSettings toggleStripeSaleAuto'),
+  email_reminder: names('remindInvoiceFromView remindInvoiceFromList'),
+  email_invoice: names('emailInvoice'),
+  send_newsletter: names('sendCampaignLaunch emailMailingList emailCustomerSegment'),
+  ask_author_payment: names('emailArtistForPayment requestArtistPayout moneyCard.requestPayout'),
+  buy_labels: names('buyBatchLabels'),
+  label_refund: names('requestLabelRefund voidCanadaPostLabelAction'),
+  refund_arrived: names('markLabelRefundArrived'),
+  canada_post_manifest: names('ship.transmitManifest'),
+  delete_invoice: names('deleteInvoice'),
+  delete_newsletter: names('deleteCampaign'),
+  delete_book: names('deleteBook'),
+  approve_author_entry: names('approveSubmission'),
+  reject_author_entry: names('rejectSubmission'),
+  undo_settlement: names('undoRecordedArtistSettlement'),
+};
+
+/** Not the assistant's, and why. Keys, passwords, signing in and connected accounts are always the owner's own (23 December 2026). */
+export const OWN = {
+  'Keys and passwords': names('clearStoredStripeKey editShippoApiKey savePaymentConfig updateGlobalPaymentMethod toggleBookUseGlobal saveBigCartelSettings ocSaveResendConfig saveAnalyticsUrl'),
+  'Signing in and connecting accounts': names('logout tryGoogleLogin connect connectSheets disconnectSheets disconnectAnalytics authorizeReceiptFolder chooseBackupFolder setupReceiptFolder ocSaveSenderConfig'),
+  'Which AI answers': names('tc.claudeCheck tc.claudeOn tc.vertexRefresh tc.vertexSelect tc.vertexTest tc.vertexToggle'),
+  'Only tries a connection': names(`
+    testBigCartelConnection testCanadaPostConnectionHandler testChitChatsConnectionHandler testGeminiKeyFromSettings test-reader
+    testOpenRouterConnectionFromSettings testSheets testZonosConnectionHandler tc.testShippoConnection notify.test sendTestNotification
+    sendTestEmailCampaign sendTestReminderEmail sendOcBulkTestEmail checkCanadaPostAccountAndPinHandler diagnoseCanadaPostHandler
+    checkLiveShippingReadinessHandler onForceMockChange resetTestProfile leaveTestProfile`),
+  'Big Cartel, retired': names(`
+    bigcartel.stop checkBigCartelLedgerGaps dismissAllBigCartelGaps restoreBigCartelGaps toggleBigCartelAutoRecord toggleBigCartelOrderNotify
+    bc.addToLedger bc.address bc.renumber bc.setAside bc.ship bc.undoSetAside reconcileApplyBigCartel triggerBigCartelShippingSync
+    applyOne cancelOrder reapplyOne restoreOrder unapplyOne`),
+  'Happens by itself; the button only hurries it': names(`
+    forceSync pushAllToSheets reconcileSync retrySyncNow backfillAndResync backfillShipping cacheAllReceiptsNow retry-failed clear-failures
+    retryFailedEmailExtractions rescanBatchExpenseRow cancelEmailReceiptExtraction cancelCampaignSending cancelOcBulkSend tc.rec.checkNow
+    handleEmailImportPrimaryAction retryFetchCanadaPostLabelArtifact`),
+  'A photo or a file from this device, read by the app itself': names(`
+    addReceiptsFromModal addReceiptsToExpense attachReceiptToExpenseRow relinkEditExpenseReceipt runReceiptOrganizer scanAllBatchExpenses
+    scanProjectReceiptWithAI scanReceiptWithAI applyBatchScanFix batchScanAndRelinkReceipts import removeEditExpenseReceipt
+    removeReceiptFromExpense handleOcCsvDrop handleOcCsvUpload triggerOcCsvUpload`),
+};
+
+/** Not something to ask the assistant for yet, by screen. Shorten these: take a name out as soon as it can. */
+export const NOT_YET = {
+  'Open Call': names(`
+    applyOcEmailCorrection executeOcBulkRemove ocAdd ocAddPhotoToContributor ocApplyColor ocApproveAllProposals ocApproveProposal
+    ocClearUndeliverable ocCreateProject ocDelete ocDeleteProject ocDismissProposal ocImportGmailConfirm ocOutboxRemove ocOutboxSendAll
+    ocPreviewModalSend ocRemovePhotoFromContributor ocRemoveSelected ocRenameProject ocRunImport ocSaveTemplates ocScanReplies
+    ocScanRepliesSingle ocSendQuickReply ocSetServerSchedule ocToggle saveOcContributor sendOcBulkEmails`),
+  'Mailing list': names(`
+    addAllBuyersToMailingList addBuyerToMailingList addManualSubscriber applyMailingEmailCorrection removeFromMailingList
+    toggleCustomerSuppress toggleMailingAutoAdd retryCampaignEmail saveCampaignDraft customerPullDeeper customerPullStripe`),
+  Shipping: names(`
+    applyLedgerAddressCorrections applySmartShippingRates applyVerifiedAddressCorrections autoMatchPostageReceipts
+    batchDismissShippingAnalysisOrders batchVerifyLedgerAddresses buyCanadaPostLabelHandler buyShippoLabel confirmSuggestedShippoLink
+    dismissAddressVerification dismissPostageExpense dismissShippingAnalysisOrder doManualShippoLink hideQueuedOrder linkPostageExpense
+    markShippingOrderLocalPickup onInlinePostageChange onInlineShippingPaidChange promptLedgerTracking scanAllPostageReceipts
+    scanPostageReceipt toggleShipQueueHidden toggleShipped unhideQueuedOrder unlinkManualPostage unlinkManualShippingPaid unlinkShippoExpense
+    unmarkShippingOrderLocalPickup verifyDestinationAddress verifyLedgerOrderAddress verifyShippedTrackingPinsHandler findShippoReceipts
+    importChitChatsShippingHandler importShippoShippingFromApi confirmSaveBookPreset onShippoAutoQuoteToggle`),
+  'Payment links and QR codes': names(`
+    askAuthorForPayLink generateBookStripeLink generatePosBookStripeLink generateSingleBookStripeQR mintArtistTransferPayLink
+    moneyCard.askPayLink moneyCard.setUpPayLink regenerateStripeLinkFromView saveArtistPaymentLink`),
+  'The till and fairs': names(`
+    fkDeleteFairPreset fkSaveFairPreset posConfigureRates removeCurrentPosBook removePosBook savePosBook savePosPrice
+    salesTrackerAddCustom salesTrackerRemoveCustom`),
+  'Taxes and tidying': names(`
+    convertKeptAllToReceived dismissDeductionGap dismissReceiptNotice insertStripeFeesIntoLedger lc.dismiss lc.gmail lc.mixedcat lc.quiet
+    lc.rates lc.remove lc.restore lc.snooze lc.undo lc.unquiet resetDismissedReceiptNotices restoreDeductionGaps restoreDismissedTodoSignals
+    snoozeDeductionGap snoozePendingExpense tcPendingRemindIn tcKeepRecurringDay tc.rec.apply tc.rec.clearSignals tc.rec.dismiss
+    tc.rec.undoLog`),
+  'Money with authors and late payers': names('markArtistTransferReceived settleArtistTransferKeepAll settleArtistTransferKeepShare reminderReviewHoldOff snoozeInvoiceFromView'),
+  'Backups and starting over': names(`
+    handleBackupImportFile handleBookRestoreImportFile handleImportFile confirmImport resetBookData restoreBookDataFromSheets applyBookRestore
+    restoreBookFromBackup restoreSystemBackup keepSyncConflict restoreSyncConflict import.dateOrder createSystemBackup createSystemBackupNow`),
+  'The app itself': names('notify.switch toggleStripePaidNotify reclaimCloudReceiptsNow restateBookCurrency saveRecoverWebsiteOrder removeLetterheadLogo'),
+};
