@@ -256,9 +256,9 @@ function renderWorkCard(x, { books, btn, esc, line }) {
     <p>${esc(step.reason || '')}</p>
     <p>${esc(books[step.bookId]?.title || '')} ${esc(step.storeName || step.number || '')}</p>
     ${step.draft ? `<p>${esc(step.draft)}</p>` : ''}
-    <p>Review in the original screen before saving or sending.</p>
+    <p>${step.area === 'rule' ? 'It follows this from then on, in both apps. You can remove it under Your rules.' : 'Review in the original screen before saving or sending.'}</p>
     <div class="ag-line">${
-      btn('work', 'Review', x.id) +
+      btn('work', step.area === 'rule' ? 'Follow this rule' : 'Review', x.id, step.area === 'rule') +
       (step.draft ? btn('rewrite', 'Edit draft', x.id) : '') +
       btn('postpone', 'Postpone', x.id) +
       btn('reject', 'Reject', x.id) +

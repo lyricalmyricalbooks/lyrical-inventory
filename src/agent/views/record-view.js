@@ -46,8 +46,20 @@ function answered(d, now) {
   return out;
 }
 
-/** vm: { entry, websiteAdmin, now, esc } */
-export function renderEntry({ entry: e, websiteAdmin = '', now, esc }) {
+/** "This was wrong", on this app's own questions. mark: { open, busy, problem }. */
+function wrongHtml(e, mark, esc) {
+  if (!e.local || e.kind !== 'question' || !e.ai) return '';
+  const problem = mark.problem ? `<p class="ag-problem" role="alert">${esc(mark.problem)}</p>` : '';
+  if (e.wrong) return `<div class="ag-learnt" role="status"><span>It practises this from now on.</span><button type="button" class="ag-b ag-b-sm" data-agent="wrong-back"${mark.busy ? ' disabled' : ''}>${mark.busy ? 'One moment…' : 'Take that back'}</button></div>${problem}`;
+  if (!mark.open) return '';
+  return `<form class="ag-form" id="ag-wrong-form"><label for="ag-wrong">What should it have said or done?</label>
+    <textarea id="ag-wrong" name="wanted" rows="2" maxlength="500" placeholder="Count the fairs too, not only the website"></textarea>${problem}
+    <div class="ag-answer"><button type="submit" class="ag-b ag-b-ink"${mark.busy ? ' disabled' : ''}>${mark.busy ? 'Saving…' : 'Teach it'}</button><button type="button" class="ag-b" data-agent="wrong-cancel">Cancel</button></div></form>`;
+}
+const canMark = (e, mark) => e.local && e.kind === 'question' && e.ai && !e.wrong && !mark.open;
+
+/** vm: { entry, websiteAdmin, mark, now, esc } */
+export function renderEntry({ entry: e, websiteAdmin = '', mark = {}, now, esc }) {
   const many = e.did.length > 1;
   const here = e.from === 'inventory';
   const asked = e.kind === 'question' || e.kind === 'reply' ? 'You asked' : e.kind === 'practice' ? 'It practised' : here ? 'This app asked' : 'The website asked';
@@ -66,6 +78,6 @@ export function renderEntry({ entry: e, websiteAdmin = '', now, esc }) {
     <ol class="ag-steps">${step(asked, `<p>${esc(e.words)}</p>`)}${e.looked?.length ? step('It looked at', `<p>${esc(e.looked.join(', '))}</p>`) : ''}${said}${
       e.did.flatMap((d) => answered(d, now).map(([title, words]) => step(esc(many ? `${title}: ${d.summary}` : title), `<p>${esc(words)}</p>`))).join('')
     }${e.wrong ? step('You marked it wrong', `<p>${esc(e.wrong.wanted)}</p>`) : ''}</ol>
-    <div class="ag-detail-foot"><div class="ag-answer">${[...new Set(acts)].join('')}${onWebsite ? `<a class="ag-b" data-open-website href="${esc(websiteAdmin)}#assistant" target="lm-website-admin">Open it on the website</a>` : ''}</div>
+    <div class="ag-detail-foot"><div class="ag-answer">${[...new Set(acts)].join('')}${onWebsite ? `<a class="ag-b" data-open-website href="${esc(websiteAdmin)}#assistant" target="lm-website-admin">Open it on the website</a>` : ''}${canMark(e, mark) ? '<button type="button" class="ag-b" data-agent="wrong">This was wrong</button>' : ''}</div>${wrongHtml(e, mark, esc)}
     <p class="ag-small">${esc([e.ai && `${e.ai}, ${costWords(e.costMicros)}.`, 'Customer details are never kept here.'].filter(Boolean).join(' '))}</p></div>`;
 }

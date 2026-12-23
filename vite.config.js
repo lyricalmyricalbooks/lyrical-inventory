@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import fs from 'fs';
 import path from 'path';
+import { createHash } from 'crypto';
 import { fileURLToPath } from 'url';
 import { execSync } from 'child_process';
 import { firebaseCdnPrecacheEntries } from './scripts/firebase-cdn-precache.mjs';
@@ -56,10 +57,19 @@ function syncAppsScriptPlugin() {
   };
 }
 
+// Changes when the assistant's own rules or tools do, not on every update, so it knows to practise again.
+const AGENT_FILES = ['agent/rules.js', 'agent/toolset.js', 'agent/work.js', 'agent/website.js', 'agent/planner.js', 'agent/practice.js', 'agent/practice-result.js', 'lib/vertex-chat.js', 'lib/publisher-intel-tools.js'];
+function agentPrint() {
+  const hash = createHash('sha256');
+  for (const file of AGENT_FILES) hash.update(fs.readFileSync(path.resolve(__dirname, 'src', file)));
+  return hash.digest('hex').slice(0, 16);
+}
+
 export default defineConfig({
   base: './',
   define: {
     __GIT_COMMIT_DATE__: JSON.stringify(commitDate),
+    __AGENT_PRINT__: JSON.stringify(agentPrint()),
   },
   server: {
     proxy: {

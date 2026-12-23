@@ -15,7 +15,7 @@ const wide = () => window.matchMedia?.('(min-width: 900px)').matches !== false;
 
 /**
  * host: { uid, esc, patch(node, html), listen, records(), needs(), ready(), resting(), busyWith() (a card is being
- * checked), fixHtml, intel(), warn, clearError, ask }.
+ * checked), fixHtml, intel(), warn, clearError, ask, teach(id, wanted), forget(id) }.
  */
 export function createHome(host) {
   const { esc, patch, listen } = host;
@@ -42,6 +42,8 @@ export function createHome(host) {
   let talking = null;
   let busy = false;
   let open = '';
+  const mark = { open: false, busy: false, problem: '' };
+  const unmark = () => Object.assign(mark, { open: false, busy: false, problem: '' });
   const rules = { adding: false, busy: false, problem: '', gone: null };
   const log = { entries: [], changes: [], more: false, words: '', kind: '', loading: false, loaded: false, problem: '' };
 
@@ -95,7 +97,7 @@ export function createHome(host) {
     }));
     const entry = entries.find((e) => e.key === open);
     desk.dataset.entry = entry ? 'open' : '';
-    patch(part('detail'), entry ? renderEntry({ entry, websiteAdmin: websiteAdmin(), esc }) : '');
+    patch(part('detail'), entry ? renderEntry({ entry, websiteAdmin: websiteAdmin(), mark, esc }) : '');
   }
   function paint() {
     const needs = host.needs();
@@ -184,7 +186,37 @@ export function createHome(host) {
     Object.assign(rules, { adding: false, gone: null });
   });
 
+  /** "This was wrong": what it should have said, or "" to take that back. */
+  async function markWrong(wanted) {
+    if (mark.busy) return;
+    const entry = list().find((e) => e.key === open);
+    Object.assign(mark, { busy: true, problem: '' });
+    paintRecord();
+    try {
+      await (wanted === null ? host.forget(entry.id) : host.teach(entry.id, wanted));
+      unmark();
+    } catch (e) {
+      Object.assign(mark, { busy: false, problem: e.message });
+    }
+    paintRecord();
+    if (!mark.problem) void tell().catch(() => {});
+  }
+
   const acts = {
+    wrong() {
+      mark.open = true;
+      paintRecord();
+      el('ag-wrong')?.focus();
+      el('ag-wrong-form')?.scrollIntoView?.({ block: 'center' });
+    },
+    'wrong-cancel'() {
+      const box = el('ag-wrong');
+      if (box) box.value = '';
+      unmark();
+      paintRecord();
+      part('detail').querySelector('[data-agent="wrong"]')?.focus();
+    },
+    'wrong-back': () => markWrong(null),
     view(id) {
       view = ['record', 'rules'].includes(id) ? id : 'chat';
       if (view !== 'record' || !wide()) open = '';
@@ -192,6 +224,7 @@ export function createHome(host) {
       if (view === 'record') return loadRecord();
     },
     entry(id) {
+      if (id !== open) unmark();
       open = id;
       paintRecord();
       if (!wide()) window.scrollTo?.(0, 0);
@@ -235,7 +268,7 @@ export function createHome(host) {
 
   listen(desk, 'intel-drawn', toLatest);
   listen(desk, 'keydown', (e) => {
-    if (e.key !== 'Enter' || e.shiftKey || e.isComposing || !['ag-ask', 'ag-rule'].includes(e.target.id)) return;
+    if (e.key !== 'Enter' || e.shiftKey || e.isComposing || !['ag-ask', 'ag-rule', 'ag-wrong'].includes(e.target.id)) return;
     e.preventDefault();
     e.target.form.requestSubmit();
   });
@@ -264,6 +297,7 @@ export function createHome(host) {
     tell,
     acts,
     addRule,
+    markWrong,
     /** Back to the chat, on the conversation when one was just asked for. */
     toChat({ talk } = {}) {
       view = 'chat';
@@ -271,6 +305,6 @@ export function createHome(host) {
     },
     busy(on) { busy = on; if (on) talking = true; },
     chatting,
-    reset() { view = 'chat'; talking = null; busy = false; open = ''; clearTimeout(later); },
+    reset() { view = 'chat'; talking = null; busy = false; open = ''; unmark(); clearTimeout(later); },
   };
 }

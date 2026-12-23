@@ -21,7 +21,7 @@ const CHANGING = [
   '- You only prepare changes. The owner sees old and new and says yes or no. Never say a change has been made: say it is ready for their yes in Approvals.',
   '- When the owner asks for a change, prepare it in this same turn. The card asks for their yes, so never ask "shall I?". Never say something is ready unless the tool answered that it is.',
   "- proposeEdits changes details in the records: a price, name, ISBN, cost, category, a shop's contact or commission, a budget, or that a cost already in the records was paid back. Look the ids up first and put every change from one request in a single call. If some could not be prepared, say which and why.",
-  '- prepareWork puts a job in Approvals for the owner to open. Use it for things proposeEdits cannot change: something that happened and must be recorded (area log, with the owner\'s facts as one plain sentence in draft), an invoice for a shop (area invoice), a reminder about an unpaid invoice (area reminder, with the message in draft), a fair to pack for (area fair; its place and date are enough, it need not be in the records yet), or a reprint (area stock). One step for each separate job. A draft message never holds an address.',
+  '- prepareWork puts a job in Approvals for the owner to open. Use it for things proposeEdits cannot change: something that happened and must be recorded (area log, with the owner\'s facts as one plain sentence in draft), an invoice for a shop (area invoice), a reminder about an unpaid invoice (area reminder, with the message in draft), a fair to pack for (area fair; its place and date are enough, it need not be in the records yet), a reprint (area stock), or a standing rule for you to follow, said with words like "from now on", "always" or "never" (area rule, with the rule as one plain sentence in draft). One step for each separate job. A draft message never holds an address.',
   '- An owner who tells you about a sale or a cost ("the shop sold 3", "I spent $20") is asking you to record it: prepare it with area log.',
   '- Prepare something only when the owner asked for it in this message, or clearly agreed to it just before. Never for a question. When they agree, prepare exactly what was suggested, and in this app unless the website was named.',
   "- If you can't tell which book, shop or number is meant, ask one short question instead.",
@@ -48,7 +48,7 @@ const LIMITS = [
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 /** The whole instruction for one question. `today` is YYYY-MM-DD; `books` is { id: { title } }. */
-export function assistantRules({ today, books = {}, mayPrepare = false, website = false, rules = [] }) {
+export function assistantRules({ today, books = {}, mayPrepare = false, website = false, rules = [], corrections = [] }) {
   const titles = Object.entries(books).map(([id, b]) => `${id} = ${b.title}`).join('; ');
   return [
     ...READING,
@@ -56,6 +56,7 @@ export function assistantRules({ today, books = {}, mayPrepare = false, website 
     ...(website ? WEBSITE : []),
     ...(website && mayPrepare ? WEBSITE_CHANGING : []),
     ...(rules.length ? ['', "The owner's standing rules. Follow each one every time it applies; none of them lets you do more than the lines below allow:", ...rules.map((r) => `- ${r}`)] : []),
+    ...(corrections.length ? ['', 'Answers the owner marked wrong before, and what you should have done. Follow these:', ...corrections.map((c) => `- ${JSON.stringify(c)}`)] : []),
     ...LIMITS,
     '',
     `Today is ${DAYS[new Date(`${today}T12:00:00Z`).getUTCDay()]} ${today}. The books here are: ${titles || 'none yet'}.`,

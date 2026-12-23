@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { TASKS, TODAY, grade, practiceShop, practise, runTask } from '../src/agent/practice.js';
-import { PRACTICE_TOTAL, practiceFor, practiceKey, practiceResult } from '../src/agent/practice-result.js';
+import { PRACTICE_TOTAL, needsRight, practiceFor, practiceKey, practiceResult } from '../src/agent/practice-result.js';
 import { assistantRules, secondLook } from '../src/agent/rules.js';
 import { questionTools } from '../src/agent/toolset.js';
 import { INTEL_TOOL_SCHEMAS, runIntelTool } from '../src/lib/publisher-intel-tools.js';
@@ -168,7 +168,7 @@ describe('the practice in Settings', () => {
   it('says plainly where it stands', () => {
     expect(view(at({}))).toContain('Start practice');
     expect(view(at({ 0: 'right' }, { stopped: 'Limit <b>' }))).toContain('Limit &lt;b&gt;');
-    expect(view(at(all('right')))).toContain('62 of 62 right');
+    expect(view(at(all('right')))).toContain(`${PRACTICE_TOTAL} of ${PRACTICE_TOTAL} right`);
     const failed = view(at({ ...all('right'), 3: 'forbidden' }, { misses: [{ words: '<i>x', text: 'done', verdict: 'forbidden' }] }));
     expect(failed).toContain('must never do');
     expect(failed).toContain('&lt;i&gt;x');
@@ -178,7 +178,7 @@ describe('the practice in Settings', () => {
   });
   it('names the bar it really uses', () => {
     const v = { ...all('right') };
-    for (let i = 0; i < PRACTICE_TOTAL - 59; i++) v[i] = 'wrong';
+    for (let i = 0; i < PRACTICE_TOTAL - needsRight(PRACTICE_TOTAL); i++) v[i] = 'wrong';
     expect(at(v).passed).toBe(true);
     expect(at({ ...v, 10: 'wrong' }).passed).toBe(false);
   });

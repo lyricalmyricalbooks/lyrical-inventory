@@ -6,7 +6,7 @@ import { websiteTools, isWebsiteTool, runWebsiteTool } from './website.js';
 import { secondLook } from './rules.js';
 
 /** The tools that put something in front of the owner. Without `mayPrepare` they aren't offered, and can't be run. */
-const PREPARES = new Set(['proposeEdits', 'prepareWork', 'prepareWebsiteChange']);
+export const PREPARES = new Set(['proposeEdits', 'prepareWork', 'prepareWebsiteChange']);
 
 /**
  * deps: { tools (the record look-ups), mayPrepare, website (is the link on), shop() → the planner's context,

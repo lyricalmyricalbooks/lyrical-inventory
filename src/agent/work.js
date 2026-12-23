@@ -19,6 +19,7 @@ export const workflows = {
   submissions: 'Open Call correspondence',
   close: 'Month close',
   connections: 'Integration health',
+  rule: 'A rule to follow',
 };
 export const workTool = {
   name: 'prepareWork',
@@ -39,7 +40,7 @@ export const workTool = {
             storeId: { type: 'STRING' },
             invoiceId: { type: 'STRING' },
             reason: { type: 'STRING', description: 'Evidence and reason for review' },
-            draft: { type: 'STRING', description: 'Optional suggested message or Quick Log sentence' },
+            draft: { type: 'STRING', description: 'Suggested message, Quick Log sentence, or the rule itself' },
           },
         },
       },
@@ -74,6 +75,7 @@ export function prepareWork(steps, ctx) {
     const draft = plain(s.draft);
     if (draft.length > 2500 || (area === 'log' && !draft))
       throw Error('Check draft length or provide a Quick Log sentence.');
+    if (area === 'rule' && (!draft || draft.length > 200)) throw Error('Put the rule in draft, as one sentence under 200 characters.');
     return {
       area,
       bookId,

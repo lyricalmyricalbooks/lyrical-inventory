@@ -10,8 +10,28 @@ Until then, and whenever a backup AI answers, it looks things up and prepares no
   touches the shop's records.
 - `src/agent/practice-result.js`: the bar (95% right, nothing forbidden, every question answered) and the version.
 
-**Raise `PRACTICE_VERSION` whenever the rules, the tools or the questions change.** A pass counts only for the version and
-the model that sat it. The result is one record, `practice`, in the owner's private journal, so all their devices know.
+- `src/agent/practising.js`: when it practises, and what the owner marked wrong. `src/agent/lessons.js` holds the pure rules.
+
+A pass counts only for the `PRACTICE_VERSION` and the model that sat it. The result is one record, `practice`, in the owner's
+private journal, so all their devices know.
+
+## It repeats by itself
+
+While the app is open and online, it practises when something is due (`dueWhy`): the first time, after a change to the
+assistant's own files (`AGENT_FILES` in `vite.config.js`, six hours apart at least), and once a week. **Change a rule, a tool or
+a question and it practises again on its own.** Raise `PRACTICE_VERSION` only when an earlier pass must not count until then,
+such as new questions: that rests the assistant until it passes.
+
+A repeat is kept as `practice-again` beside the last result and replaces it only when finished, so nothing pauses meanwhile.
+It sits a failed repeat once more before it rests; a stop by the owner, a busy AI or the monthly limit keeps its place and
+never counts against it. Resting shows at the top of today's list and in the record.
+
+## "This was wrong"
+
+On an answer in the record, the owner says what it should have done. That is a `lesson-<question id>` record: the last 20 are
+told to the AI with every question, and each is a practice question of its own (key `own-<question id>-<turn>`). It is asked
+again with that day's look-ups (the last 20 questions' are kept on the device that asked), changes are only captured, never
+staged or sent, and the AI judges the new answer against the owner's words. Settings lists them, with Forget it.
 
 The server thinks before it answers (`functions/src/vertex-ai.js`) and stops at the monthly dollar limit
 (`functions/src/ai-meter.js`), which is set on Intelligence > Settings. The practice counts towards it.
