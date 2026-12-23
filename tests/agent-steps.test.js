@@ -164,3 +164,49 @@ describe('Open Call', () => {
     expect(sent.find((x) => x.to)).toMatchObject({ to: 'mira@example.com', subject: 'Re: Rivers', threadId: 't1' });
   });
 });
+
+describe('readers', () => {
+  let customers;
+  const reader = (find) => look.lookUpRecords({ kind: 'reader', find }, rec.entriesContext()).records[0].id;
+  beforeEach(async () => {
+    customers = await import('../src/features/customers.js');
+    window._fbSaveSettings = async () => true;
+    window._fbLoadSettings = async () => null;
+    customers._setMailingList({ subs: { 'ann@example.com': { email: 'ann@example.com', name: 'Ann Lee', added: '2026-01-01' } }, autoAdd: false, removed: {} });
+    customers._setCustomerSuppress(new Set(['gone@example.com']));
+    await app.resetBook('night', { hist: [{ num: 'A1', qty: 2, price: 30, date: '2026-12-01', chan: 'Direct', customer: 'Bo Tan', shipName: 'Bo Tan', shipEmail: 'bo@example.com' }], ledger: [], stores: [], invoices: [], artistPayouts: [], expenses: [] });
+  });
+  it('are found by name, and only what they bought is told', () => {
+    const out = find({ kind: 'reader', find: 'bo tan' });
+    expect(out.records).toHaveLength(1);
+    expect(out.records[0]).toMatchObject({ orders: 1, copies: 2, books: ['Night Walks'], mailingList: 'not on it' });
+    expect(JSON.stringify(out)).not.toMatch(/Bo Tan|example/);
+  });
+  it('join and leave the list, never when they unsubscribed', async () => {
+    const card = drawn(await stage('readerStep', { do: 'add_readers', people: [{ name: 'New', email: 'new@example.com' }, { name: 'Gone', email: 'gone@example.com' }] }));
+    expect(card.textContent).toContain('1 reader who unsubscribed');
+    await doIt('readerStep', { do: 'add_readers', people: [{ name: 'New', email: 'new@example.com' }, { name: 'Gone', email: 'gone@example.com' }] });
+    await doIt('readerStep', { do: 'add_readers', everyoneWhoBought: true });
+    expect(customers.mailingSubsArray().map((s) => s.email).sort()).toEqual(['ann@example.com', 'bo@example.com', 'new@example.com']);
+    await doIt('readerStep', { do: 'take_off_list', ids: [reader('ann')] });
+    expect(customers.mailingListHas('ann@example.com')).toBe(false);
+  });
+  it('are unsubscribed and signed up again', async () => {
+    const id = reader('ann');
+    await doIt('readerStep', { do: 'unsubscribe_reader', ids: [id] });
+    expect(customers._isCustomerSuppressed('ann@example.com')).toBe(true);
+    expect(await refusal('readerStep', { do: 'unsubscribe_reader', ids: [id] })).toBe('They are unsubscribed already.');
+    await doIt('readerStep', { do: 'subscribe_again', ids: [id] });
+    expect(customers._isCustomerSuppressed('ann@example.com')).toBe(false);
+  });
+  it('join by themselves, and a newsletter is kept for later', async () => {
+    await doIt('readerStep', { do: 'new_buyers_join' });
+    expect(customers.MAILING_LIST.autoAdd).toBe(true);
+    expect(customers.mailingListHas('bo@example.com')).toBe(true);
+    await doIt('readerStep', { do: 'save_newsletter', subject: 'Spring', words: 'Soon.' });
+    const kept = customers.campaignsNow().find((c) => c.subject === 'Spring');
+    expect(kept).toMatchObject({ body: 'Soon.', status: 'draft', segment: 'all-curated' });
+    await doIt('readerStep', { do: 'save_newsletter', id: `newsletter::${kept.id}`, group: 'repeat_buyers' });
+    expect(customers.campaignsNow().filter((c) => c.subject === 'Spring')).toMatchObject([{ segment: 'repeat', body: 'Soon.' }]);
+  });
+});

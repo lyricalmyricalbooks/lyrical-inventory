@@ -105,7 +105,7 @@ export function pressBlocked() {
 export async function doPress(press, plan, more = {}) {
   const typed = Object.fromEntries((plan.edit || []).map((f) => [f.name, letter(f.value, f.max)]));
   try {
-    return await (DOES[press.do] || STEP_DOES[press.do])(press, typed, more);
+    return await (DOES[press.do] || STEP_DOES[press.do])(press, typed, { ...more, plan });
   } catch (e) {
     console.error('Assistant: a named button did not finish', e);
     return failed(e, e?.message);

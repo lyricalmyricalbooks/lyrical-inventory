@@ -1,7 +1,8 @@
 // What the small steps are checked against, and doing the one that was pressed. Each area is read only when it is asked for.
 import { openCallSaves } from './open-call-saves.js';
+import { readersSaves } from './readers-saves.js';
 
-const AREAS = { openCall: openCallSaves };
+const AREAS = { openCall: openCallSaves, readers: readersSaves };
 
 /** `{ area: its facts, or null while its screen is still opening }`, each read once. */
 export function stepFacts() {

@@ -66,7 +66,7 @@ export const LOOKS = names(`
   ocImportGmailSearch ocImportGmailSelectAll ocLoadSenderAliases ocMarkTmplDirty ocPreviewModalEditInWizard ocRefreshLatestEmails
   ocReplyDraft ocSearch ocSelectAllVisible ocSelectArtist ocSetSort ocSetTmplTab ocToggleAddPanel ocToggleColorPalette ocToggleImport
   ocToggleInlineThread ocTogglePhotoPick ocToggleResend ocToggleSection ocToggleSelect ocUpdateBulkPreview ocUpdateTmplPreview
-  addOcPhotoChip removeOcPhotoChip checkOcEmailTypo ocSwitchProject applyOcEmailCorrection ocApplyColor
+  addOcPhotoChip removeOcPhotoChip checkOcEmailTypo ocSwitchProject applyOcEmailCorrection ocApplyColor applyMailingEmailCorrection
 `);
 
 /**
@@ -145,6 +145,13 @@ export const BY = {
   write_to_person: names('ocSendQuickReply'),
   change_email_words: names('ocSaveTemplates'),
   look_by_itself: names('ocSetServerSchedule'),
+  // Readers and the mailing list (src/agent/steps/readers.js)
+  add_readers: names('addManualSubscriber addBuyerToMailingList addAllBuyersToMailingList'),
+  take_off_list: names('removeFromMailingList'),
+  unsubscribe_reader: names('toggleCustomerSuppress'),
+  new_buyers_join: names('toggleMailingAutoAdd'),
+  save_newsletter: names('saveCampaignDraft'),
+  find_buyers: names('customerPullStripe customerPullDeeper'),
 };
 
 /** Not the assistant's, and why. Keys, passwords, signing in and connected accounts are always the owner's own (23 December 2026). */
@@ -161,6 +168,7 @@ export const OWN = {
     bigcartel.stop checkBigCartelLedgerGaps dismissAllBigCartelGaps restoreBigCartelGaps toggleBigCartelAutoRecord toggleBigCartelOrderNotify
     bc.addToLedger bc.address bc.renumber bc.setAside bc.ship bc.undoSetAside reconcileApplyBigCartel triggerBigCartelShippingSync
     applyOne cancelOrder reapplyOne restoreOrder unapplyOne`),
+  'Only in a window that is open, to try one failed email again': names('retryCampaignEmail'),
   'Happens by itself; the button only hurries it': names(`
     forceSync pushAllToSheets reconcileSync retrySyncNow backfillAndResync backfillShipping cacheAllReceiptsNow retry-failed clear-failures
     retryFailedEmailExtractions rescanBatchExpenseRow cancelEmailReceiptExtraction cancelCampaignSending cancelOcBulkSend tc.rec.checkNow
@@ -173,9 +181,6 @@ export const OWN = {
 
 /** Not something to ask the assistant for yet, by screen. Shorten these: take a name out as soon as it can. */
 export const NOT_YET = {
-  'Mailing list': names(`
-    addAllBuyersToMailingList addBuyerToMailingList addManualSubscriber applyMailingEmailCorrection removeFromMailingList
-    toggleCustomerSuppress toggleMailingAutoAdd retryCampaignEmail saveCampaignDraft customerPullDeeper customerPullStripe`),
   Shipping: names(`
     applyLedgerAddressCorrections applySmartShippingRates applyVerifiedAddressCorrections autoMatchPostageReceipts
     batchDismissShippingAnalysisOrders batchVerifyLedgerAddresses buyCanadaPostLabelHandler buyShippoLabel confirmSuggestedShippoLink
