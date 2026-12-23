@@ -30,6 +30,7 @@ import {
   showToast,
   today,
 } from '../main.js';
+import { coverHtml } from './bento.js';
 import { BOOKS, BOOK_LIST, states, activeBook, getBook, isSafeKey } from '../core/store.js';
 import { localDay } from '../lib/calendar-day.js';
 import { escapeHtml } from '../lib/html.js';
@@ -298,6 +299,7 @@ function renderOrders() {
 
     return `<div class="${cardClass}">
       <div class="order-row order-card-top">
+        ${o.bookId && BOOKS[o.bookId] ? coverHtml(BOOKS[o.bookId], Object.keys(BOOKS).indexOf(o.bookId)) : ''}
         <div class="order-identity">
           <div class="order-num">${escapeHtml(o.orderNum)}</div>
           <div class="order-meta">${escapeHtml(o.customer) || '—'} · ${escapeHtml(o.date)}</div>

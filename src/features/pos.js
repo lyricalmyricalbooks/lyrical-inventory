@@ -66,7 +66,7 @@ let posPendingSale = null;
 const POS_FX_STORAGE_KEY = 'lm_pos_exchange_rates_v1';
 const POS_FX_FETCHED_AT_KEY = 'lm_pos_fx_fetched_at';
 // How many CAD one unit of each currency is worth. These are only the offline
-// seed values used until the seller taps "↻ FX Rates" — a stall with no signal
+// seed values used until the seller taps "Rates" — a stall with no signal
 // still totals a cart instead of showing "—" next to every price.
 const POS_DEFAULT_CAD_RATES = { CAD: 1, EUR: 1.47, USD: 1.36, GBP: 1.73, MXN: 0.075 };
 // Filled from this device's saved rates by initPos(), when main.js starts the
@@ -526,8 +526,8 @@ function renderPOS() {
   posSyncPaymentSeg();
   if (totalNoteEl) {
     totalNoteEl.textContent = hasMissingFx
-      ? 'Mixed currency total: configure FX rates or finish in native currencies.'
-      : `Transaction currency: ${posTransactionCurrency}`;
+      ? 'Two currencies in one sale. Press Rates to add them up.'
+      : '';
   }
 }
 
@@ -1164,7 +1164,7 @@ function fairSetCurrency(code) {
 // posExchangeRates and _fxRateCache so Tax Center conversions stay correct.
 // `silent` is set for the automatic fetch on app load (boot(), below) so a
 // closed stall with no signal doesn't get a toast on every open — manual
-// clicks on the "↻ FX Rates" button (no args, so silent defaults false) keep
+// clicks on the "Rates" button (no args, so silent defaults false) keep
 // their existing success/warning feedback.
 async function posConfigureRates({ silent = false } = {}) {
   const currencies = getPOSCurrencies().filter(c => c !== 'CAD');
@@ -1203,7 +1203,7 @@ async function posConfigureRates({ silent = false } = {}) {
   renderPOS();
   renderPOSFxStatus();
 
-  if (btn) { btn.disabled = false; btn.textContent = 'FX Rates'; }
+  if (btn) { btn.disabled = false; btn.textContent = '↻ Rates'; }
   if (silent) return;
   if (failed.length) {
     showToast(`Rates updated (${fetched} live · ${failed.join(', ')} unavailable — using cached)`, 'warn');
@@ -1218,7 +1218,7 @@ function renderPOSFxStatus() {
   if (!el) return;
   const ts = storageRead(POS_FX_FETCHED_AT_KEY);
   if (!ts) {
-    el.textContent = 'Using saved rates. Use ↻ FX Rates to refresh them.';
+    el.textContent = 'Using saved rates. Press Rates to refresh them.';
     el.style.color = 'var(--amber)';
   } else {
     const mins = Math.round((Date.now() - new Date(ts).getTime()) / 60000);

@@ -1476,7 +1476,7 @@ function downloadFullTaxSeasonExport() {
   // CAD rate was saved, so a wrong tax figure can't slip through unnoticed.
   if (rateWarnings.size) {
     csv += '\n--- ⚠ FX RATE WARNINGS ---\n';
-    csv += `${esc('No saved CAD exchange rate for these books — their amounts above were exported UNCONVERTED (rate 1.0) and are NOT correct. Refresh FX rates (POS cart → ↻ FX Rates), then re-export.')}\n`;
+    csv += `${esc('No saved CAD exchange rate for these books — their amounts above were exported UNCONVERTED (rate 1.0) and are NOT correct. Refresh FX rates (POS cart → Rates), then re-export.')}\n`;
     csv += 'Book Title,Currency,Rate Used\n';
     rateWarnings.forEach(w => { csv += `${esc(w.title)},${esc(w.cur)},1.00\n`; });
   }

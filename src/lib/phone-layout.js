@@ -108,7 +108,10 @@ function enhanceRecords(table) {
     button.textContent = 'Details';
     button.setAttribute('aria-expanded', 'false');
     button.setAttribute('aria-controls', details.join(' '));
-    button.setAttribute('aria-label', `Show details: ${row.cells[rowLead].textContent.trim()}`);
+    // A drawn initial or icon in the lead cell is decoration, not part of the name.
+    const spoken = row.cells[rowLead].cloneNode(true);
+    spoken.querySelectorAll('[aria-hidden="true"]').forEach(el => el.remove());
+    button.setAttribute('aria-label', `Show details: ${spoken.textContent.trim()}`);
     button.addEventListener('click', event => {
       event.stopPropagation();
       const open = row.classList.toggle('phone-record-open');

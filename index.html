@@ -4229,7 +4229,7 @@
     <div class="row-between" style="margin-bottom:1.25rem;align-items:flex-start;gap:12px;">
       <div>
         <div class="section-hed" style="font-size:24px;">Point of Sale</div>
-        <div style="font-size:var(--text-sm);color:var(--text3);">Fast checkout for in-person and online sales with controlled currency handling and itemized checkout review.</div>
+        <div style="font-size:var(--text-sm);color:var(--text3);">Tap the books, then take the payment.</div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
         <button class="btn gold outline" onclick="openFairKitModal()" style="white-space:nowrap;display:flex;align-items:center;gap:6px;">
@@ -4306,28 +4306,28 @@
       <div class="card pos-cart-panel" id="pos-mobile-checkout" style="position:sticky;top:88px;">
         <div class="pos-checkout-stage">
           <div class="pos-checkout-head">
-            <div class="pos-checkout-eyebrow">Checkout Review</div>
-            <button class="btn sm" onclick="posConfigureRates()">↻ FX Rates</button>
+            <div class="pos-checkout-eyebrow">This sale</div>
+            <button class="btn sm" onclick="posConfigureRates()">↻ Rates</button>
           </div>
-          <div id="pos-fx-status" class="pos-checkout-fx">Using saved rates. Use ↻ FX Rates to refresh them.</div>
+          <div id="pos-fx-status" class="pos-checkout-fx">Using saved rates. Press Rates to refresh them.</div>
         </div>
 
         <div class="pos-checkout-stage">
           <div class="pos-checkout-plate pos-checkout-ccy">
-            <label class="pos-checkout-label" for="pos-currency">Txn currency</label>
+            <label class="pos-checkout-label" for="pos-currency">Charging in</label>
             <select id="pos-currency" onchange="posSetCurrency(this.value)">
               <option value="EUR">EUR</option>
             </select>
           </div>
           <div id="pos-total" class="pos-checkout-total">€0.00</div>
-          <div id="pos-total-note" class="pos-checkout-total-note">Transaction currency: EUR</div>
+          <div id="pos-total-note" class="pos-checkout-total-note"></div>
         </div>
 
         <div class="pos-checkout-stage">
           <div class="pos-cart-scroll">
             <div id="pos-cart-items"></div>
           </div>
-          <div class="pos-checkout-label">Itemized subtotal</div>
+          <div class="pos-checkout-label">Books in this sale</div>
           <div id="pos-subtotal-lines" class="pos-checkout-plate pos-checkout-subtotal">—</div>
         </div>
 

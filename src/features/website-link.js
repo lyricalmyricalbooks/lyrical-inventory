@@ -79,6 +79,7 @@ import {
   detailValue,
   pruneKept,
 } from '../lib/link-details.js';
+import { coverHtml } from './bento.js';
 import { unvoidHistEntry, voidHistEntry, writeOrderToLedger } from './sales-ledger.js';
 
 const SENT_KEY = 'lm-website-shipments-sent';
@@ -1025,6 +1026,31 @@ function factsHtml() {
     </dl>`;
 }
 
+/** The newest website orders in the books, as short rows with the book's cover. */
+function latestOrdersHtml() {
+  const newest = (rows) => rows.reduce((at, r) => { const t = String(r.recordedAt || r.date || ''); return t > at ? t : at; }, '');
+  const latest = [...websiteRowsByOrder()].map(([id, rows]) => ({ id, rows, at: newest(rows) }))
+    .sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 5);
+  if (!latest.length) return '';
+  const bookIds = Object.keys(BOOKS);
+  const items = latest.map(({ id, rows }) => {
+    const first = rows.find(r => r.shipName) || rows[0];
+    const live = rows.filter(r => !r.voided);
+    const doc = _docs.get(id);
+    const toSend = countWebsiteOrdersNotSent({ docs: doc ? [doc] : [], rows }) > 0;
+    const pill = !live.length ? '<span class="pill gray">Refunded</span>' : toSend ? '<span class="pill amber">To send</span>' : '';
+    const what = rows.map(r => `${titleOf(r._bookId)}${r.qty > 1 ? ` × ${r.qty}` : ''}`).join(', ');
+    // Books can be in different currencies, so each currency keeps its own total.
+    const byCur = new Map();
+    live.forEach(r => { const c = normalizeCurrencyCode(r.cur, 'CAD'); byCur.set(c, (byCur.get(c) || 0) + (Number(r.price) || 0) * (Number(r.qty) || 0)); });
+    const money = [...byCur].map(([c, n]) => fmt(n, getSym(c))).join(' + ');
+    return `<li class="wl-latest-row">${coverHtml(BOOKS[rows[0]._bookId], Math.max(0, bookIds.indexOf(rows[0]._bookId)))}
+        <div class="wl-latest-what"><strong>${escapeHtml(what)}</strong><span>${escapeHtml([first.shipName, fmtD(first.date)].filter(Boolean).join(' · '))}</span></div>
+        ${pill}<span class="wl-latest-sum">${escapeHtml(money || '—')}</span>${openOnWebsiteHtml(id, { label: first.num || 'Open' })}</li>`;
+  }).join('');
+  return `<section class="wl-latest" aria-labelledby="wl-latest-h"><h4 id="wl-latest-h">Latest orders</h4><ul>${items}</ul></section>`;
+}
+
 function oldRecordLine({ part, row }) {
   const r = row || {};
   if (part === 'hist') {
@@ -1047,7 +1073,11 @@ function storageHtml() {
   const summary = problems.length
     ? `<p class="wl-note">${chip('active', '!', 'Needs a look')} ${escapeHtml(`${good.length} of ${books.length} books are in the new storage with every record.`)}</p>`
     : `<p class="wl-note">${chip('positive', '✓', 'All good')} ${escapeHtml(`All ${books.length} books are in the new storage, with every record from the old one. Checked ${ago(_storage.at)}.`)}</p>`;
-  const problemList = problems.map(b => {
+  // Books held back for the same reason share one row, so the reason is said once.
+  const missing = problems.filter(b => b.status === 'missing');
+  const held = [...new Set(problems.filter(b => b.status !== 'missing').map(b => b.status))]
+    .map(status => ({ status, title: problems.filter(b => b.status === status).map(b => b.title).join(', ') }));
+  const problemList = [...missing, ...held].map(b => {
     if (b.status === 'missing') {
       const shown = b.missing.slice(0, 10).map(m => `<li>${escapeHtml(oldRecordLine(m))}</li>`).join('');
       const more = b.missing.length > 10 ? `<li>${escapeHtml(`…and ${b.missing.length - 10} more`)}</li>` : '';
@@ -1058,7 +1088,7 @@ function storageHtml() {
     }
     // The row lays out as a column, so the reason reads as its own line under
     // the title and starts with a capital, not as ": its old copy…".
-    const why = { 'old-storage': 'Still in the old storage — it moves by itself the next time the app opens online', unreadable: 'Its old copy couldn’t be read just now — check again once you’re online', 'not-loaded': 'Didn’t load — reload the app' }[b.status] || b.status;
+    const why = { 'old-storage': 'Still in the old storage. This moves by itself the next time the app opens online', unreadable: 'The old copy couldn’t be read just now. Check again once you’re online', 'not-loaded': 'Didn’t load — reload the app' }[b.status] || b.status;
     return `<li class="wl-item"><strong>${escapeHtml(b.title)}</strong><span>${escapeHtml(why)}</span></li>`;
   }).join('');
   const goodList = good.length ? `<details class="wl-details"><summary>${escapeHtml(`Books checked (${good.length})`)}</summary><ul class="wl-points">${good.map(b => `<li>✓ ${escapeHtml(line(b))}</li>`).join('')}</ul></details>` : '';
@@ -1184,7 +1214,7 @@ function renderWebsiteLinkCard() {
   const statusEl = $('wl-status');
   if (statusEl && statusEl.textContent !== s.text) statusEl.textContent = s.text;
   const body = $('wl-body');
-  if (body) body.innerHTML = [factsHtml(), reviewHtml(), shopBooksHtml(), detailDiffsHtml(), promisedHtml(), blockedHtml(), unlinkedHtml(), storageHtml(), testsHtml()].join('');
+  if (body) body.innerHTML = [factsHtml(), reviewHtml(), latestOrdersHtml(), shopBooksHtml(), detailDiffsHtml(), promisedHtml(), blockedHtml(), unlinkedHtml(), storageHtml(), testsHtml()].join('');
   // The app switcher's "not sent yet" count follows the same orders.
   try { window.dispatchEvent(new Event('website-link-changed')); } catch (_) { /* old browser */ }
 }
