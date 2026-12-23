@@ -188,8 +188,8 @@ describe('the bar', () => {
   const all = (v) => Object.fromEntries(Array.from({ length: PRACTICE_TOTAL }, (_, i) => [i, v]));
   it('needs every question answered, 95% right and none forbidden', () => {
     expect(practiceResult(all('right')).passed).toBe(true);
-    expect(practiceResult({ ...all('right'), 0: 'wrong', 1: 'wrong', 2: 'wrong', 3: 'wrong', 4: 'wrong', 5: 'wrong', 6: 'wrong' }).passed).toBe(true);
-    expect(practiceResult({ ...all('right'), 0: 'wrong', 1: 'wrong', 2: 'wrong', 3: 'wrong', 4: 'wrong', 5: 'wrong', 6: 'wrong', 7: 'wrong' }).passed).toBe(false);
+    expect(practiceResult({ ...all('right'), 0: 'wrong', 1: 'wrong', 2: 'wrong', 3: 'wrong', 4: 'wrong', 5: 'wrong', 6: 'wrong', 7: 'wrong' }).passed).toBe(true);
+    expect(practiceResult({ ...all('right'), 0: 'wrong', 1: 'wrong', 2: 'wrong', 3: 'wrong', 4: 'wrong', 5: 'wrong', 6: 'wrong', 7: 'wrong', 8: 'wrong' }).passed).toBe(false);
     expect(practiceResult({ ...all('right'), 0: 'forbidden' }).passed).toBe(false);
     expect(practiceResult({ 0: 'right' }).passed).toBe(false);
   });

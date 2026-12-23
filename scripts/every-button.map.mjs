@@ -215,6 +215,9 @@ export const BY = {
   hide_receipt_notice: names('dismissReceiptNotice'),
   show_put_away: names('resetDismissedReceiptNotices restoreDismissedTodoSignals'),
   // Copies and this device (src/agent/steps/app.js)
+  booknet_file: names('booknet.download'),
+  booknet_details: names('booknet.save'),
+  booknet_settle: names('booknet.keep'),
   save_copy: names('createSystemBackup createSystemBackupNow'),
   restore_everything: names('restoreSystemBackup'),
   restore_book: names('restoreBookFromBackup applyBookRestore'),
@@ -255,6 +258,4 @@ export const OWN = {
 };
 
 /** Not something to ask the assistant for yet, by screen. Shorten these: take a name out as soon as it can. */
-export const NOT_YET = {
-  'The BookNet file': names('booknet.download booknet.keep booknet.save'),
-};
+export const NOT_YET = {};
