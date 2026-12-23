@@ -1,10 +1,11 @@
 // Being paid, for the helper: payment links, what an author owes from a sale they were paid for, holding off on a late
-// payer, books only sold at the table, and fairs kept to use again. Making a link never charges anyone. Pure;
+// payer, books only sold at the table, and what goes to a fair (fair.js). Making a link never charges anyone. Pure;
 // money-saves.js does what was pressed.
 import { heldSaleShare } from '../../lib/earnings.js';
 import { getBookCurrencyCode, heldSaleForTransfer, normalizeCurrencyCode, roundCents, transferAmount } from '../../lib/money.js';
 import { cash, day, shortDay, text } from '../change-words.js';
-import { BACK, EMAIL, N, NO_MAIL, S, STOP, plural, sign, some } from './frame.js';
+import { FAIR_WORDS, fairFields, fairKinds, fairSteps } from './fair.js';
+import { BACK, EMAIL, N, NO_MAIL, S, STOP, plural, sign } from './frame.js';
 
 const NO_STRIPE = STOP('Stripe is not connected in this app yet. Its key is added under Payments.');
 const price = (v) => (v !== null && v !== '' && v !== undefined && Number.isFinite(Number(v)) && Number(v) >= 0 ? roundCents(Number(v)) : null);
@@ -24,10 +25,7 @@ const kinds = {
     fields: ['title', 'author', 'listPrice', 'currency', 'stripeLink', 'accent'], about: 'table_book (something sold only at the till, not in the catalogue)', records: (f) => f.tableBooks,
     seen: (id, r) => ({ id, title: r.title, author: r.author, price: r.listPrice, currency: getBookCurrencyCode(r), sold: r.sold || 0, hasPaymentLink: !!r.stripeLink }),
   },
-  saved_fair: {
-    fields: ['name', 'st', 'qr'], about: 'saved_fair (a fair’s printed sheets kept to use again: which books, how many packed, door prices)', records: (f) => f.savedFairs,
-    seen: (id, r, ctx) => ({ id, name: r.name, currency: r.st?.currencyCode || r.qr?.baseCur, books: (r.st || r.qr).bookIds.filter((b) => ctx.books[b]).map((b) => ({ bookId: b, title: ctx.books[b].title, packed: r.st?.qtyBrought[b] || 0, ...(r.qr?.overrides[b] ? { doorPrice: r.qr.overrides[b] } : {}) })) }),
-  },
+  ...fairKinds,
 };
 
 /** What one held sale is worth, and to whom. `{ stop }` when it can not be worked out. */
@@ -157,28 +155,7 @@ const steps = {
     about: 'table_book', ask: 'Which one is it?',
     plan: (_r, _ctx, _f, [h]) => ({ button: `Remove ${text(h.rec.title, 60)}`, title: 'Take something off the till', summary: `“${h.rec.title}” removed from the till`, says: [{ label: 'Price', text: cash(h.rec.listPrice, getBookCurrencyCode(h.rec)) }, { label: 'Sold so far', text: plural(h.rec.sold || 0, 'copy', 'copies') }], warn: h.rec.sold ? 'The count of what it sold goes with it.' : '', state: sign(h.rec.sold || 0) }),
   },
-  keep_fair: {
-    read(press, args, ctx) {
-      press.name = text(args.name, 60);
-      if (!/[a-z0-9]/i.test(press.name)) return 'What is the fair called?';
-      const books = Array.isArray(args.books) ? args.books : [];
-      if (!books.length) return 'Which books go, and how many of each?';
-      if (books.some((b) => !Object.hasOwn(ctx.books || {}, String(b?.bookId ?? '')))) return 'One of those books is not in your list.';
-      press.books = [...new Map(books.map((b) => [String(b.bookId), { id: String(b.bookId), copies: Math.max(0, Math.floor(Number(b.copies) || 0)), price: price(b.price) || 0 }])).values()];
-      press.currency = args.currency ? code(args.currency) : '';
-      return args.currency && !press.currency ? 'Which currency? Give its three letters.' : press.books.some((b) => b.price) && !press.currency ? 'Which currency are the door prices in?' : '';
-    },
-    plan(r, ctx, f) {
-      const was = f.fairNamed(r.name);
-      const line = (b) => `${bookOf(ctx, b.id)?.title || 'A book'}${b.copies ? `, ${b.copies}` : ''}${b.price ? ` at ${cash(b.price, r.currency)}` : ''}`;
-      if (r.books.some((b) => !bookOf(ctx, b.id))) return STOP('One of those books is not in your list any more.');
-      return { button: was ? 'Replace the saved fair' : 'Save this fair', title: r.name, summary: `Fair “${r.name}” saved: ${plural(r.books.length, 'book')}`, says: [{ label: 'Books', text: some(r.books.map(line), 15) }, ...(r.currency ? [{ label: 'Currency', text: r.currency }] : [])], warn: was ? `It takes the place of the ${was.name} you saved before.` : '', state: sign(was || ''), back: 'It is kept on this device, under Fair, Print sheets.' };
-    },
-  },
-  delete_saved_fair: {
-    about: 'saved_fair', ask: 'Which saved fair is it?',
-    plan: (_r, _ctx, _f, [h]) => ({ button: `Delete ${h.rec.name}`, title: 'Delete a saved fair', summary: `Saved fair “${h.rec.name}” deleted`, says: [{ label: 'Books', text: String((h.rec.st || h.rec.qr).bookIds.length) }], warn: 'Its list of books, copies and door prices goes. Sales made there stay.', state: '' }),
-  },
+  ...fairSteps,
   till_rates: { plan: () => ({ button: 'Get today’s rates', title: 'Exchange rates at the till', summary: 'Exchange rates at the till brought up to date', says: [], warn: '', state: '', back: 'Prices in other currencies follow. Sales already made keep their own rate.' }) },
 };
 
@@ -186,12 +163,12 @@ export const moneySteps = {
   name: 'money', opening: 'Your books are still opening. Try again in a moment.', kinds, steps,
   tool: {
     name: 'moneyStep',
-    description: 'One step with being paid, on a card with one button only the owner presses. do: book_pay_link (a Stripe link at a book’s own price: bookId), amount_pay_link (for any amount: bookId, amount, currency), invoice_pay_link (an invoice id), author_pays_link (an author_transfer id: so the author can pay by card), ask_author_for_link (emails the author asking where to pay them: bookId), author_link (keeps that payment link or Interac email: bookId and link, or clear; only when the owner typed it), promised_to_pay (no reminders for an invoice until date, or clear: invoice id). When an author was paid by the customer (author_transfer id): author_sent_it_all, author_kept_share (they sent only the owner’s part), author_kept_all (the owner gives up their part); author_sent_it_after_all (a sale id that was settled as kept in full). table_book (something sold only at the till: title, author, price, currency, payLink true for a QR code; with its id to change it), remove_table_book (id), keep_fair (a fair’s sheets to use again: name, books with bookId, copies and door price, currency), delete_saved_fair (id), till_rates (today’s exchange rates).',
+    description: 'One step with being paid, on a card with one button only the owner presses. do: book_pay_link (a Stripe link at a book’s own price: bookId), amount_pay_link (for any amount: bookId, amount, currency), invoice_pay_link (an invoice id), author_pays_link (an author_transfer id: so the author can pay by card), ask_author_for_link (emails the author asking where to pay them: bookId), author_link (keeps that payment link or Interac email: bookId and link, or clear; only when the owner typed it), promised_to_pay (no reminders for an invoice until date, or clear: invoice id). When an author was paid by the customer (author_transfer id): author_sent_it_all, author_kept_share (they sent only the owner’s part), author_kept_all (the owner gives up their part); author_sent_it_after_all (a sale id that was settled as kept in full). table_book (something sold only at the till: title, author, price, currency, payLink true for a QR code; with its id to change it), remove_table_book (id), till_rates (today’s exchange rates). ' + FAIR_WORDS,
     parameters: {
       type: 'OBJECT', required: ['do'],
       properties: {
         do: { type: 'STRING', enum: Object.keys(steps) }, id: S, bookId: S, amount: N, currency: { ...S, description: 'Three letters' }, link: S, clear: { type: 'BOOLEAN' }, date: { ...S, description: 'YYYY-MM-DD' },
-        title: S, author: S, price: N, payLink: { type: 'BOOLEAN' }, name: S, books: { type: 'ARRAY', items: { type: 'OBJECT', required: ['bookId'], properties: { bookId: S, copies: { type: 'INTEGER' }, price: N } } },
+        title: S, author: S, price: N, payLink: { type: 'BOOLEAN' }, name: S, ...fairFields,
       },
     },
   },

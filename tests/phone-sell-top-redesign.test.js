@@ -18,7 +18,7 @@ test('the heading keeps its title and the Record another sale link on one line',
 });
 
 test('the fair-kit toggle shows a short phone label and keeps the full name for screen readers', () => {
-  expect(html).toMatch(/<span class="pos-subtab-full">Fair Print Kit &amp; Stall Prep<\/span><span class="pos-subtab-short" aria-hidden="true">Fair kit<\/span>/);
+  expect(html).toMatch(/<span class="pos-subtab-full">Fair set-up<\/span><span class="pos-subtab-short" aria-hidden="true">Fair kit<\/span>/);
   expect(phone).toMatch(/\.pos-subtab-short \{ display: none; \}/);
   expect(phone).toMatch(/#tab-pos \.pos-subtab-short \{ display: inline; \}/);
   // Hidden with clip, not display:none, so assistive tech still reads the full label.

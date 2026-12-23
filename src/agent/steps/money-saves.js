@@ -1,16 +1,16 @@
 // The steps with being paid (money.js), through the same functions as the buttons on their own pages.
 import {
   createStripePaymentLinkForAmount, createStripePaymentLinkForBook, findKeptAllPayout, getReconStripeKey, holdInvoiceReminders, keepArtistPaymentLink, markArtistTransferReceived, mintArtistTransferPayLink, posExtraBooks,
-  recordKeptAllAsReceived, saveCatalogWithDeletions, settleArtistTransferKeepAll, settleArtistTransferKeepShare, sheetsUrl, syncCatalog, transferPayUrl,
+  recordKeptAllAsReceived, saveCatalogWithDeletions, settleArtistTransferKeepAll, settleArtistTransferKeepShare, sheetsUrl, syncCatalog, TAX_CENTER, transferPayUrl,
 } from '../../main.js';
 import { BOOKS, states } from '../../core/store.js';
 import { _isCustomerSuppressed, sendSingleEmailViaBackend } from '../../features/customers.js';
-import { dropSavedFair, keepSavedFair, savedFairs } from '../../features/fair-kit.js';
+import { bookRows } from '../../features/fair-setup.js';
 import { getInvoiceSettings, renewInvoiceStripeLink } from '../../features/invoices.js';
 import { _posSlugId, keepPosBook, removePosBook } from '../../features/pos-books.js';
-import { posConfigureRates } from '../../features/pos.js';
+import { _getPosDefaultCurrency, posConfigureRates } from '../../features/pos.js';
 import { hasBackend } from '../../lib/cloud-api.js';
-import { presetIdFromName } from '../../lib/fair-presets.js';
+import { fairPlans, loadFairPlans, removeFairPlan, saveFairPlan } from '../../lib/fair-plan-store.js';
 import { getSym } from '../../lib/money.js';
 import { payLinkLetter } from '../../lib/pay-link-letter.js';
 import { findRecord } from '../change-rules.js';
@@ -21,8 +21,10 @@ const facts = () => ({
   stripe: isKey(getReconStripeKey()), invoiceStripe: isKey(getInvoiceSettings().stripeKey), canMail: hasBackend('mail', sheetsUrl), isSuppressed: _isCustomerSuppressed, linkLetter: payLinkLetter, payUrl: transferPayUrl,
   get transfers() { return Object.entries(states).flatMap(([bookId, s]) => (BOOKS[bookId] ? s?.artistTransfers || [] : []).map((rec) => ({ id: `author_transfer:${bookId}:${rec.id}`, bookId, rec }))); },
   get tableBooks() { return Object.values(posExtraBooks).filter(Boolean).map((rec) => ({ id: `table_book::${rec.id}`, bookId: '', rec })); },
-  get savedFairs() { return savedFairs().map((rec) => ({ id: `saved_fair::${rec.id}`, bookId: '', rec })); },
-  fairNamed: (name) => savedFairs().find((p) => p.id === presetIdFromName(name)),
+  get fairs() { return fairPlans().map((rec) => ({ id: `fair_setup::${rec.id}`, bookId: '', rec })); },
+  get tillCurrency() { return _getPosDefaultCurrency(); },
+  get trips() { return TAX_CENTER.trips || []; },
+  fairBooks: bookRows,
   authorLink: (bookId) => states[bookId]?.artistPaymentLink || BOOKS[bookId]?.artistPaymentLink || '',
   keptAll: (bookId, num) => { const s = states[bookId]; const at = findKeptAllPayout(s || {}, num); return at < 0 ? null : s.artistPayouts[at]; },
 });
@@ -39,6 +41,9 @@ async function link(make) {
   try { const url = await make(); if (url) return { url }; } catch (e) { console.error('Assistant: Stripe made no link', e); }
   return NO('Stripe did not make the link. Its key may not be allowed to make payment links: look under Payments.');
 }
+
+/** The fair as its card showed it. The page keeps it here at once and sends it to the other devices by itself. */
+async function keepFair(_p, _w, { plan }) { saveFairPlan(plan.next); return kept(fairPlans().some((x) => x.id === plan.next.id)); }
 
 const does = {
   async book_pay_link(p) {
@@ -76,17 +81,9 @@ const does = {
     return done('', made?.url);
   },
   async remove_table_book(p) { await removePosBook(keyOf(p.id), { asked: true }); return done(); },
-  async keep_fair(p) {
-    const was = savedFairs().find((x) => x.id === presetIdFromName(p.name));
-    const bookIds = p.books.map((b) => b.id); const savedAt = new Date().toISOString(); const having = (k) => Object.fromEntries(p.books.filter((b) => b[k]).map((b) => [b.id, b[k]]));
-    keepSavedFair(
-      { cols: 10, includeNotes: false, customBooks: [], ...was?.st, name: p.name, savedAt, bookIds, qtyBrought: having('copies'), currencyCode: p.currency || was?.st?.currencyCode || 'CAD' },
-      { cols: 3, fitOnePage: true, ...was?.qr, name: p.name, savedAt, bookIds, overrides: having('price'), baseCur: p.currency || was?.qr?.baseCur || 'auto', currencies: p.currency ? [p.currency] : was?.qr?.currencies || [] },
-    );
-    return kept(!!savedFairs().find((x) => x.id === presetIdFromName(p.name)));
-  },
-  async delete_saved_fair(p) { dropSavedFair(keyOf(p.id)); return done(); },
+  pack_fair: keepFair, fair_checklist: keepFair, fair_sheets: keepFair,
+  async delete_fair_setup(p) { removeFairPlan(keyOf(p.id)); return done(); },
   async till_rates() { const out = await posConfigureRates({ silent: true }); return out.fetched ? done(out.failed.length ? `Not found: ${out.failed.join(', ')}. Those keep the rate they had.` : '') : NO('The rates could not be reached. The till keeps the ones it has.'); },
 };
 
-export const moneySaves = { facts, does };
+export const moneySaves = { ready: () => loadFairPlans(), facts, does };

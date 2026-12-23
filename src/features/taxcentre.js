@@ -41,6 +41,7 @@ import {
 } from '../main.js';
 import { BOOKS, BOOK_LIST, states, defaultState } from '../core/store.js';
 import { ensurePdfJs } from './invoices.js';
+import { pdfSource } from '../lib/external-scripts.js';
 import { dropFilesIntoInput, setDropzoneDrag } from '../lib/dropzone.js';
 import { TC_CATEGORIES, _tcOpenTripName, openArtistPayoutEditor, renderExpenseRules } from './tax-entries.js';
 import { BANK_LOCAL_KEY } from '../lib/bank-match.js';
@@ -2903,7 +2904,7 @@ function _tcBlobToDataUrl(blob) {
 async function _tcPdfToImages(blob, maxPages = 3) {
   const pdfjsLib = await ensurePdfJs();
   const buf = await blob.arrayBuffer();
-  const doc = await pdfjsLib.getDocument({ data: buf }).promise;
+  const doc = await pdfjsLib.getDocument(pdfSource(buf)).promise;
   const pages = [];
   const count = Math.min(doc.numPages, maxPages);
   for (let n = 1; n <= count; n++) {
@@ -4704,7 +4705,7 @@ async function _tcRenderLightboxContent() {
       if (blob) {
         const pdfjsLib = await ensurePdfJs();
         const buf = await blob.arrayBuffer();
-        const doc = await pdfjsLib.getDocument({ data: buf }).promise;
+        const doc = await pdfjsLib.getDocument(pdfSource(buf)).promise;
         const page = await doc.getPage(1);
         const vp = page.getViewport({ scale: 1.5 });
         if (canvasEl) {

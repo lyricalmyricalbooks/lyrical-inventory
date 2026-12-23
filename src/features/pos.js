@@ -47,7 +47,9 @@ import { escapeHtml, jsArg } from '../lib/html.js';
 import { closeM, confirmDialog, openM, promptDialog } from '../lib/modal.js';
 import { buildPaymentMeta, getBookCurrencyCode, getSym, normalizeCurrencyCode, roundCents } from '../lib/money.js';
 import { posOversellSummary, posStockView } from '../lib/pos-stock.js';
-import { FAIR_SEARCH_OVER, FAIR_UNDO_MS, appendRegisterLog, compExpense, registerLogAsHist, removeRegisterSale, countLabel, isCompMethod, fairDaySummary, fairSyncPill, fairTileHtml, keepScreenAwake, readCurrentFair, readLastMethod, registerSalesForDay, rememberMethod, saveCurrentFair, soldLabel, undoOpen } from '../lib/fair-mode.js';
+import { FAIR_SEARCH_OVER, FAIR_UNDO_MS, appendRegisterLog, compExpense, registerLogAsHist, removeRegisterSale, countLabel, isCompMethod, fairDaySummary, fairNameOff, fairSyncPill, fairTileHtml, keepScreenAwake, readCurrentFair, readLastMethod, registerSalesForDay, rememberMethod, saveCurrentFair, soldLabel, undoOpen } from '../lib/fair-mode.js';
+import { fairPhase, fairSales } from '../lib/fair-plan.js';
+import { fairToday } from '../lib/fair-plan-store.js';
 import { storageSet, storageRead } from '../lib/safe-storage.js';
 import { bareIsbn } from '../lib/app-search.js';
 import { bookForCode, cameraScanSupported, openCameraScanner } from '../lib/barcode-scan.js';
@@ -101,6 +103,17 @@ function _getPosDefaultCurrency() {
 }
 // Seeded in initPos(): the default reads the catalog, which main.js fills first.
 let posTransactionCurrency = 'EUR';
+// True while the currency comes from the fair kit's fair rather than this device.
+let posFollowsFair = false;
+const FAIR_CURRENCY_KEY = 'lm-fair-currency';
+/** The fair's currency, unless the seller switched to another at this fair. */
+function fairCurrencyChoice(plan) {
+  try {
+    const v = JSON.parse(localStorage.getItem(FAIR_CURRENCY_KEY) || 'null');
+    if (v?.fair === plan.id && v.plan === plan.currency && v.code) return v.code;
+  } catch (_) { /* none chosen */ }
+  return plan.currency;
+}
 function posCurrencyChosenOnDevice() {
   try { return !!localStorage.getItem(POS_CURRENCY_KEY); } catch (_) { return false; }
 }
@@ -173,12 +186,51 @@ function convertCurrency(amount, fromCode, toCode) {
 // (MXN for Mexican fairs).
 function getPOSCurrencies() {
   const fromBooks = Object.values(posBooksMap()).map((b) => currencyToCode(b.currency));
-  const unique = Array.from(new Set([...fromBooks, 'EUR', 'CAD', 'USD', 'MXN']));
+  const here = fairHere()?.plan?.currency;
+  const unique = Array.from(new Set([...fromBooks, 'EUR', 'CAD', 'USD', 'MXN', ...(here ? [here] : [])]));
   return unique.filter(Boolean);
+}
+
+// ── THE FAIR SET UP IN THE FAIR KIT ───────────────────────────────────────
+// On its days the kit's fair names the sales, sets the currency and gives the
+// door prices, so nothing has to be typed at the table. A name typed on this
+// phone today wins; if it is another fair, that plan's prices don't apply.
+function fairHere() {
+  const day = today();
+  const plan = fairToday(day);
+  const typed = readCurrentFair(day);
+  if (typed) return { name: typed.name, plan: plan && plan.name.toLowerCase() === typed.name.toLowerCase() ? plan : null };
+  return plan && !fairNameOff(day) ? { name: plan.name, plan } : null;
+}
+
+// What one copy costs before any hand-set price: the fair's door price, else
+// the list price. `unit` is in the book's own currency, which is what the
+// ledger keeps; `exact` is the door price itself when the sale is charged in
+// the fair's currency, so CA$20 on the sign is never rung up as CA$19.99.
+function posBaseUnit(book, here = fairHere()) {
+  const list = book.listPrice || 0;
+  const plan = here?.plan;
+  const door = plan?.books[book.id]?.price;
+  if (!door) return { unit: list, exact: null };
+  const native = convertCurrency(door, plan.currency, currencyToCode(book.currency));
+  if (native === null) return { unit: list, exact: null };
+  return { unit: roundCents(native), exact: plan.currency === posTransactionCurrency ? door : null };
+}
+
+// Copies of each packed book still at the table: packed, less what the
+// register has sold since the fair opened. Null when no fair is on.
+function fairTableLeft(here = fairHere()) {
+  const plan = here?.plan;
+  if (!plan) return null;
+  const sold = fairSales(registerBooks(), plan.start, plan.end).byBook;
+  const left = {};
+  for (const [id, row] of Object.entries(plan.books)) if (row.qty) left[id] = row.qty - (sold[id] || 0);
+  return left;
 }
 
 function buildPOSCartRows() {
   const items = [];
+  const here = fairHere();
   for (const [bookId, qty] of Object.entries(posCart)) {
     if (!qty) continue;
     const book = posResolveBook(bookId);
@@ -186,11 +238,12 @@ function buildPOSCartRows() {
     const sourceCode = currencyToCode(book.currency);
     const listUnit = book.listPrice || 0;
     const hasOverride = Object.prototype.hasOwnProperty.call(posPriceOverrides, bookId);
-    const unit = hasOverride ? posPriceOverrides[bookId] : listUnit;
+    const base = posBaseUnit(book, here);
+    const unit = hasOverride ? posPriceOverrides[bookId] : base.unit;
     // Whole cents per copy and per line, so each copy costs what the screen
     // shows, the lines add up to the total charged, and the ledger stores
     // what the customer actually paid.
-    const rawConverted = convertCurrency(unit, sourceCode, posTransactionCurrency);
+    const rawConverted = !hasOverride && base.exact !== null ? base.exact : convertCurrency(unit, sourceCode, posTransactionCurrency);
     const convertedUnit = rawConverted === null ? null : roundCents(rawConverted);
     items.push({
       book,
@@ -198,7 +251,7 @@ function buildPOSCartRows() {
       sourceCode,
       sourceUnit: unit,
       listUnit,
-      overridden: hasOverride && unit !== listUnit,
+      overridden: hasOverride && unit !== base.unit,
       sourceLine: roundCents(unit * qty),
       convertedUnit,
       convertedLine: convertedUnit === null ? null : roundCents(convertedUnit * qty)
@@ -371,8 +424,9 @@ function posOnHandFor(bookId) {
 function posBookCardHtml(book) {
   const qty = posCart[book.id] || 0;
   const sourceCode = currencyToCode(book.currency);
-  const converted = convertCurrency(book.listPrice || 0, sourceCode, posTransactionCurrency);
-  const listPrice = posFormat(book.listPrice || 0, sourceCode);
+  const base = posBaseUnit(book);
+  const converted = base.exact ?? convertCurrency(base.unit, sourceCode, posTransactionCurrency);
+  const listPrice = posFormat(base.unit, sourceCode);
   const priceLabel = converted === null
     ? `${listPrice} · No FX rate`
     : sourceCode === posTransactionCurrency
@@ -463,7 +517,12 @@ function renderPOS() {
   // a device that never chose a currency was left on the EUR fallback. Until
   // one is chosen here, follow the books (only with an empty sale, so a sale
   // in progress never changes currency under the seller).
-  if (!posCurrencyChosenOnDevice() && !cartRows.length) posTransactionCurrency = _getPosDefaultCurrency();
+  // A fair set up in the fair kit brings its own currency for its days.
+  if (!cartRows.length) {
+    const plan = fairHere()?.plan;
+    if (plan) { posTransactionCurrency = fairCurrencyChoice(plan); posFollowsFair = true; }
+    else if (posFollowsFair || !posCurrencyChosenOnDevice()) { posTransactionCurrency = _getPosDefaultCurrency(); posFollowsFair = false; }
+  }
   const currencyOptions = getPOSCurrencies();
   if (!currencyOptions.includes(posTransactionCurrency)) posTransactionCurrency = currencyOptions[0] || 'EUR';
 
@@ -554,13 +613,16 @@ function renderFairMode(booksArr, titleCount, cartRows, totalText) {
   if (!tiles) return;
   // A short list is faster to tap than to search.
   document.querySelector('#pos-subpanel-register .pos-layout')?.classList.toggle('fm-searchable', titleCount > FAIR_SEARCH_OVER);
+  const here = fairHere();
+  const table = fairTableLeft(here);
   tiles.innerHTML = booksArr.map((book) => {
     const qty = posCart[book.id] || 0;
     const sourceCode = currencyToCode(book.currency);
-    const converted = convertCurrency(book.listPrice || 0, sourceCode, posTransactionCurrency);
-    const priceText = converted === null ? posFormat(book.listPrice || 0, sourceCode) : posFormat(converted, posTransactionCurrency);
+    const base = posBaseUnit(book, here);
+    const converted = base.exact ?? convertCurrency(base.unit, sourceCode, posTransactionCurrency);
+    const priceText = converted === null ? posFormat(base.unit, sourceCode) : posFormat(converted, posTransactionCurrency);
     const stock = posStockView({ onHand: posOnHandFor(book.id), inCart: qty });
-    return fairTileHtml({ id: book.id, title: book.title || 'Untitled', priceText, qty, stock, accent: book.accent });
+    return fairTileHtml({ id: book.id, title: book.title || 'Untitled', priceText, qty, stock, accent: book.accent, atTable: table && book.id in table ? Math.max(0, table[book.id] - qty) : null });
   }).join('') || '<p class="fm-empty">No books to sell yet. Add a book to your catalogue, or add a POS-only book on a larger screen.</p>';
   // Currency switch: same list and state as the full checkout's selector.
   const ccy = $('fm-currency');
@@ -648,7 +710,7 @@ function fairShowPrintedQr() {
 }
 
 // ── Today at the register ────────────────────────────────────────────────
-function fairTodaySales() {
+function registerBooks() {
   const books = Object.keys(BOOKS).map((id) => ({ id, title: BOOKS[id]?.title, currency: getBookCurrencyCode(BOOKS[id]), hist: states[id]?.hist }));
   // Guest and consignment titles keep their own register log (see posConfirmSale).
   for (const id of Object.keys(posExtraBooks)) {
@@ -656,7 +718,11 @@ function fairTodaySales() {
     const pb = posExtraBooks[id];
     books.push({ id, title: pb?.title, currency: getBookCurrencyCode(pb), hist: registerLogAsHist(pb?.registerLog) });
   }
-  return registerSalesForDay(books, today());
+  return books;
+}
+
+function fairTodaySales() {
+  return registerSalesForDay(registerBooks(), today());
 }
 
 function fairTotalsText(totals) {
@@ -726,17 +792,20 @@ async function fairVoidSale(saleNum) {
 function renderFairName() {
   const el = $('fm-fair-name');
   if (!el) return;
-  const fair = readCurrentFair(today());
-  el.textContent = fair ? fair.name : "Name today's fair";
+  const fair = fairHere();
+  const on = fair?.plan ? fairPhase(fair.plan, today()) : null;
+  el.textContent = fair ? `${fair.name}${on?.of > 1 ? ` · day ${on.dayNo} of ${on.of}` : ''}` : "Name today's fair";
   $('fm-fair-btn')?.classList.toggle('is-set', !!fair);
+  const where = $('pos-where');
+  if (where) where.textContent = fair?.plan ? `Selling at ${el.textContent}. Every sale is labelled with it.` : 'Tap the books, then take the payment.';
 }
 
 async function fairSetName() {
-  const fair = readCurrentFair(today());
+  const fair = fairHere();
   const name = await promptDialog("Which fair are you at today? Each sale will be labelled with it. Leave it empty to stop labelling.", fair?.name || '', { title: "Today's fair", okLabel: 'Save', placeholder: 'e.g. Toronto Art Book Fair' });
   if (name === null) return;
   const saved = saveCurrentFair(name, today());
-  renderFairName();
+  renderPOS();
   showToast(saved ? `📍 Sales today are labelled “${saved}”` : 'Sales are no longer labelled with a fair', 'ok');
 }
 
@@ -765,7 +834,7 @@ function fairSummaryText(sum, fair) {
 function fairOpenSummary() {
   closeM('fair-today');
   const sum = fairSummaryData();
-  const fair = readCurrentFair(today());
+  const fair = fairHere();
   $('fm-summary-title').textContent = fair ? `End of day · ${fair.name}` : 'End of day';
   const pill = fairSyncPill({
     online: navigator.onLine !== false, pending: syncQueue.length, retrying: _syncRetrying, atRisk: _syncQueueHeldInMemory,
@@ -786,7 +855,7 @@ function fairOpenSummary() {
 }
 
 async function fairShareSummary() {
-  const text = fairSummaryText(fairSummaryData(), readCurrentFair(today()));
+  const text = fairSummaryText(fairSummaryData(), fairHere());
   try {
     if (navigator.share) { await navigator.share({ title: 'Fair summary', text }); return; }
     await navigator.clipboard.writeText(text);
@@ -811,7 +880,7 @@ async function fairCharge(method, { printedQr = false } = {}) {
     // payment yet, so the sale says to check it arrived.
     if (printedQr) posPendingSale.method = 'Stripe QR (printed code, check it arrived in Stripe)';
     // Name the fair on every sale row, so History and the sheet say where.
-    const fair = readCurrentFair(today());
+    const fair = fairHere();
     if (fair) posPendingSale.method = `${posPendingSale.method} · ${fair.name}`;
     const totalText = posPendingSale.comp ? 'no charge' : posPendingSale.totalCharged;
     const count = posPendingSale.rows.reduce((n, row) => n + row.qty, 0);
@@ -968,13 +1037,13 @@ function openPosPriceModal(bookId) {
   const list = book.listPrice || 0;
   const current = Object.prototype.hasOwnProperty.call(posPriceOverrides, bookId)
     ? posPriceOverrides[bookId]
-    : list;
+    : posBaseUnit(book).unit;
   $('pp-title').textContent = book.title;
   $('pp-list').textContent = posFormat(list, code);
   $('pp-cur-sym').textContent = codeToSymbol(code);
   const input = $('pp-price');
   input.value = (current || 0).toFixed(2);
-  $('pp-reset-btn').style.display = (current !== list) ? '' : 'none';
+  $('pp-reset-btn').style.display = (current !== posBaseUnit(book).unit) ? '' : 'none';
   window.posPricePreview();
   openM('pos-price');
   // Select the field so a one-handed edit is immediate.
@@ -1014,10 +1083,9 @@ function savePosPrice() {
   if (!book) return;
   const val = parseFloat($('pp-price').value);
   if (!(val >= 0) || isNaN(val)) { showToast('Enter a valid price (0 or more)', 'warn'); return; }
-  const list = book.listPrice || 0;
   // Make sure the line is actually in the cart (Adjust implies selling one).
   if (!posCart[_posPriceEditId]) posCart[_posPriceEditId] = 1;
-  if (val === list) delete posPriceOverrides[_posPriceEditId];
+  if (val === posBaseUnit(book).unit) delete posPriceOverrides[_posPriceEditId];
   else posPriceOverrides[_posPriceEditId] = Math.round(val * 100) / 100;
   closeM('pos-price');
   _posPriceEditId = null;
@@ -1030,7 +1098,7 @@ function posResetPrice() {
   closeM('pos-price');
   _posPriceEditId = null;
   renderPOS();
-  showToast('Reset to list price');
+  showToast(fairHere()?.plan ? 'Back to the fair’s price' : 'Reset to list price');
 }
 
 // Quick keyboard shortcuts for POS price override modal:
@@ -1151,7 +1219,11 @@ async function posGenerateLineQR(bookId) {
 
 function posSetCurrency(code) {
   posTransactionCurrency = code || posTransactionCurrency;
-  try { localStorage.setItem(POS_CURRENCY_KEY, posTransactionCurrency); } catch (_) { /* private mode */ }
+  const plan = fairHere()?.plan;
+  try {
+    if (plan) localStorage.setItem(FAIR_CURRENCY_KEY, JSON.stringify({ fair: plan.id, plan: plan.currency, code: posTransactionCurrency }));
+    else localStorage.setItem(POS_CURRENCY_KEY, posTransactionCurrency);
+  } catch (_) { /* private mode */ }
   renderPOS();
 }
 
@@ -1319,6 +1391,9 @@ function posPreparePendingSale() {
 
 function posCheckout() {
   if (!posPreparePendingSale()) return;
+  // Same label the phone's Charge sheet puts on a sale at a planned fair.
+  const fair = fairHere();
+  if (fair?.plan) posPendingSale.method = `${posPendingSale.method} · ${fair.name}`;
   const { rows, method, totalCharged, timestampLabel: localeTs } = posPendingSale;
 
   $('pos-confirm-items').innerHTML = rows.map((row) => {
@@ -1409,7 +1484,7 @@ async function posConfirmSale() {
         }
 
         // Record a price adjustment (custom price / discount) in the ledger note.
-        const priceNote = row.overridden
+        const priceNote = row.sourceUnit !== row.listUnit
           ? `Price ${posFormat(row.listUnit, row.sourceCode)}→${posFormat(row.sourceUnit, row.sourceCode)}`
           : null;
 
@@ -1427,7 +1502,7 @@ async function posConfirmSale() {
         withActiveBook(book.id, () => recordOrder(num, chan, qty, basePrice, notes, payment, { extra }));
         // A comp is a marketing expense, at what the copies cost to print.
         if (comp) {
-          const expense = compExpense(book, { qty, date: today(), num, fair: readCurrentFair(today())?.name || '' });
+          const expense = compExpense(book, { qty, date: today(), num, fair: fairHere()?.name || '' });
           const st = states[book.id];
           if (expense && st) {
             if (!Array.isArray(st.expenses)) st.expenses = [];
@@ -1564,6 +1639,8 @@ function initPos() {
 }
 
 export {
+  fairHere,
+  registerBooks,
   posCadRate,
   posCart,
   posBooksMap,

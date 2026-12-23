@@ -315,8 +315,8 @@ describe('being paid', () => {
   beforeEach(async () => {
     window._fbSaveSettings = async () => true;
     window._fbSaveCatalog = async () => true;
-    localStorage.removeItem('lm_sales_tracker_fair_presets_v1');
-    localStorage.removeItem('lm_qr_fair_presets_v1');
+    (await import('../src/lib/fair-plan-store.js')).resetFairPlans();
+    for (const k of Object.keys(localStorage)) if (k.startsWith('lm-fair-plans')) localStorage.removeItem(k);
     Object.assign(app.main.BOOKS.night, { listPrice: 40, stripeLink: '', authorEmail: 'ada@example.com', profitTiers: [{ upTo: null, artistPct: 50 }] });
     await app.resetBook('night', {
       hist: ['#A-1', '#A-2', '#A-3'].map((num, i) => ({ num, qty: 1, price: 40, date: `2026-12-0${i + 1}`, chan: 'Direct', artistPending: true, sheetsId: `s${i}` })),
@@ -394,15 +394,35 @@ describe('being paid', () => {
     await doIt('moneyStep', { do: 'remove_table_book', id: zine });
     expect(now()).toBeUndefined();
   });
-  it('keeps a fair, replaces it and deletes it', async () => {
-    const fair = { do: 'keep_fair', name: 'Mexico City', currency: 'MXN', books: [{ bookId: 'night', copies: 12, price: 700 }] };
-    await doIt('moneyStep', fair);
-    expect(find({ kind: 'saved_fair' }).records[0]).toMatchObject({ name: 'Mexico City', currency: 'MXN', books: [{ bookId: 'night', packed: 12, doorPrice: 700 }] });
-    const again = await doIt('moneyStep', { ...fair, books: [{ bookId: 'night', copies: 20 }] });
-    expect(again.textContent).toContain('Done');
-    expect(find({ kind: 'saved_fair' }).records).toHaveLength(1);
-    await doIt('moneyStep', { do: 'delete_saved_fair', id: id('saved_fair') });
-    expect(find({ kind: 'saved_fair' }).records || []).toHaveLength(0);
+  it('sets up a fair, changes only what was asked, and deletes it', async () => {
+    await doIt('moneyStep', { do: 'pack_fair', name: 'Mexico City', start: '2027-02-03', end: '2027-02-05', currency: 'MXN', amount: 500, books: [{ bookId: 'night', copies: 12, price: 700 }], extras: [{ title: 'Poster', copies: 5, price: 90 }] });
+    const now = () => find({ kind: 'fair_setup' }).records;
+    expect(now()[0]).toMatchObject({ name: 'Mexico City', start: '2027-02-03', end: '2027-02-05', currency: 'MXN', cashFloat: 500, copies: 17, books: [{ bookId: 'night', copies: 12, doorPrice: 700 }] });
+    await doIt('moneyStep', { do: 'pack_fair', name: 'mexico city', books: [{ bookId: 'night', copies: 20 }] });
+    expect(now()).toHaveLength(1);
+    expect(now()[0]).toMatchObject({ name: 'Mexico City', copies: 25, cashFloat: 500, books: [{ copies: 20, doorPrice: 700 }] });
+    const dollars = await stage('moneyStep', { do: 'pack_fair', id: id('fair_setup'), currency: 'USD' });
+    expect(drawn(dollars).textContent).toContain('cleared');
+    await press(dollars);
+    expect(now()[0]).toMatchObject({ currency: 'USD', cashFloat: 0, books: [{ copies: 20 }] });
+    expect(now()[0].books[0].doorPrice).toBeUndefined();
+    expect(await refusal('moneyStep', { do: 'pack_fair', id: id('fair_setup'), currency: 'USD' })).toContain('already');
+    await doIt('moneyStep', { do: 'delete_fair_setup', id: id('fair_setup') });
+    expect(now() || []).toHaveLength(0);
+  });
+  it('ticks a fair’s checklist, picks its sheets and copies it for the next one', async () => {
+    await doIt('moneyStep', { do: 'pack_fair', name: 'Ghent', currency: 'EUR', books: [{ bookId: 'night', copies: 8, price: 30 }] });
+    const ghent = id('fair_setup', 'ghent'); const now = (words) => find({ kind: 'fair_setup', find: words }).records[0];
+    expect(await refusal('moneyStep', { do: 'fair_checklist', id: ghent, ready: ['A parrot'] })).toContain('not on that checklist');
+    await doIt('moneyStep', { do: 'fair_checklist', id: ghent, ready: ['banner'], add: ['Lamp'], remove: ['Bags'] });
+    expect(now('ghent').checklist).toEqual(expect.arrayContaining([{ item: 'Banner', ready: true }, { item: 'Lamp', ready: false }]));
+    expect(now('ghent').checklist.some((c) => c.item === 'Bags')).toBe(false);
+    await doIt('moneyStep', { do: 'fair_sheets', id: ghent, sheets: ['packing', 'tally'], tallyBoxes: 20 });
+    expect(now('ghent').sheets).toEqual(['packing', 'tally']);
+    await doIt('moneyStep', { do: 'pack_fair', name: 'Oslo', currency: 'CAD', sameAs: ghent });
+    expect(now('oslo')).toMatchObject({ currency: 'CAD', copies: 8, books: [{ bookId: 'night', copies: 8 }] });
+    expect(now('oslo').books[0].doorPrice).toBeUndefined();
+    expect(now('oslo').checklist.find((c) => c.item === 'Banner').ready).toBe(false);
   });
 });
 

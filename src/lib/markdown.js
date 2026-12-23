@@ -6,6 +6,15 @@
 // use it without pulling the whole Open Call screen into the first download.
 import { escapeHtml } from './html.js';
 
+// Contributors' own words are merged into these templates, so a link may only
+// open a web page, an email or a phone number, never run code in the app.
+// Browsers skip spaces and control characters in a scheme, so they go first.
+function linkAddress(url) {
+  // eslint-disable-next-line no-control-regex
+  const scheme = url.replace(/[\u0000-\u0020]/g, '').match(/^([a-z][a-z0-9+.-]*):/i);
+  return !scheme || /^(https?|mailto|tel)$/i.test(scheme[1]) ? url : '#';
+}
+
 export function parseMarkdownToHtml(text) {
   let html = escapeHtml(text);
 
@@ -36,7 +45,7 @@ export function parseMarkdownToHtml(text) {
   html = applyEmphasis(html);
   html = html.replace(/\u0000(\d+)\u0000/g, (_, i) => {
     const { label, url } = links[Number(i)];
-    return `<a href="${url}" target="_blank" style="color:var(--gold2);text-decoration:underline;">${applyEmphasis(label)}</a>`;
+    return `<a href="${linkAddress(url)}" target="_blank" style="color:var(--gold2);text-decoration:underline;">${applyEmphasis(label)}</a>`;
   });
   // line breaks
   html = html.replace(/\n/g, '<br>');

@@ -2024,7 +2024,8 @@ export async function mount(app) {
         async before(name, args) {
           if (!ready()) throw Error('Wait for current records.');
           if (usesBank(name, args)) await intel.readyBank();
-          await intel.readySteps(usesSteps(name, args));
+          const area = usesSteps(name, args);
+          if (area) await intel.readySteps(area);
           if (!investigation) return;
           investigation.steps.push(name);
           await save(investigation);

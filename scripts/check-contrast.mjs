@@ -781,9 +781,10 @@ export const DOCUMENT_BUILDERS = new Set([
   'sendOcBulkEmails',             // open-call email body + send log
   'exportTripPDF',                // printed trip report
   'printInventoryValuationReport',// printed valuation report
-  'printSalesTracker',            // printed fair tally sheet
-  'printPaymentQRCodes',          // printed payment QR sheet
-  '_fkOpenQrPrintWindow',         // the QR sheet's print window while it loads
+  'tallySheetHtml',               // printed fair tally sheet
+  'payCodesHtml',                 // printed payment QR sheet
+  'packingListHtml',              // printed fair packing list
+  'openPrintWindow',              // the fair sheets' print window, its own document
   'renderOpenCall',               // fixed-dark diagnostics console
   'sendNextCampaignEmail',        // fixed-dark send log
   'buildStandaloneInvoiceHTML',   // downloaded/printed invoice — its own document, no :root

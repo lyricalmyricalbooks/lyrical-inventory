@@ -273,7 +273,8 @@ describe('rendered HTML carries no theme-blind dark text', () => {
     // nothing, while the PDF holder sits in the app page and resolved to the
     // DARK card, baking a dark ground into a printed invoice. Both are real
     // documents, which is what this list is for.
-    expect(DOCUMENT_BUILDERS.size).toBeLessThanOrEqual(15);
+    // 15 -> 16: the fair kit prints a packing list too.
+    expect(DOCUMENT_BUILDERS.size).toBeLessThanOrEqual(16);
     expect(DOCUMENT_BUILDERS.has('buildInvoiceEmailHTML')).toBe(true);
   });
 });

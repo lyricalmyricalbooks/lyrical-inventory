@@ -351,7 +351,8 @@ describe('the review list', () => {
   it('holds off on the date they gave, and can be cleared', () => {
     const fn = extractDecl('reminderReviewHoldOff', mainJs);
     expect(fn).toContain("inputType: 'date'");
-    expect(fn).toContain('inv.remindAfter = value;');
+    expect(fn).toContain('holdInvoiceReminders(inv, bookId, value)');
+    expect(extractDecl('holdInvoiceReminders', mainJs)).toContain('inv.remindAfter = day;');
     expect(fn).toContain('back in the chasing list');
   });
 

@@ -119,6 +119,7 @@ describe('googleAuth HTTP handler', () => {
   });
 
   it('keeps localhost emulator callback URLs on localhost', async () => {
+    vi.stubEnv('FUNCTIONS_EMULATOR', 'true');
     const req = {
       method: 'POST',
       path: '/',
@@ -138,5 +139,6 @@ describe('googleAuth HTTP handler', () => {
     expect(mocks.createGoogleAuthUrl).toHaveBeenCalledWith(expect.objectContaining({
       redirectUri: 'http://127.0.0.1:5001/lyricalmyrical-37c46/us-central1/googleAuth/callback',
     }));
+    vi.unstubAllEnvs();
   });
 });

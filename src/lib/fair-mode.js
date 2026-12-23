@@ -99,17 +99,18 @@ export function countLabel(count) {
  * One register row. The row itself adds a copy; beside it a − / count / +
  * stepper (the − only once something is in the cart) changes the count in
  * place. `stock` is a posStockView() result; `accent` is the book's colour,
- * drawn as a small cover swatch.
+ * drawn as a small cover swatch. `atTable` is how many of the copies packed for
+ * this fair are left once this sale is done, or null when none were counted in.
  */
-export function fairTileHtml({ id, title, priceText, qty = 0, stock = null, accent = '' }) {
+export function fairTileHtml({ id, title, priceText, qty = 0, stock = null, accent = '', atTable = null }) {
   const idJs = esc(JSON.stringify(String(id)));
   const left = stock && stock.tracked ? Math.max(0, stock.remaining) : null;
   const out = left === 0 && qty === 0 && stock?.onHand === 0;
   // Records say every copy is already sold or in this sale: ask before adding.
   const noneLeft = left !== null && left <= 0;
   const add = noneLeft ? `fairTileNoneLeft(${idJs})` : `posUpdateQty(${idJs}, 1)`;
-  const stockText = left === null ? '' : out ? 'Sold out' : left === 1 ? 'Last copy' : `${left} left`;
-  const cls = ['fm-tile', qty > 0 ? 'is-in-cart' : '', out ? 'is-out' : '', stock?.level === 'short' ? 'is-short' : '', stock?.level === 'low' || stock?.level === 'last' ? 'is-low' : ''].filter(Boolean).join(' ');
+  const stockText = atTable !== null && !noneLeft ? (atTable > 0 ? `${atTable} at the table` : 'None at the table') : left === null ? '' : out ? 'Sold out' : left === 1 ? 'Last copy' : `${left} left`;
+  const cls = ['fm-tile', qty > 0 ? 'is-in-cart' : '', out ? 'is-out' : '', stock?.level === 'short' ? 'is-short' : '', stock?.level === 'low' || stock?.level === 'last' || (atTable !== null && atTable <= 3) ? 'is-low' : ''].filter(Boolean).join(' ');
   // Only a plain colour value reaches the style attribute.
   const cover = /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\))$/i.test(String(accent).trim()) ? String(accent).trim() : '';
   return `<div class="${cls}" role="listitem">
@@ -326,8 +327,17 @@ export function readCurrentFair(dayStr, storage = globalThis.localStorage) {
 export function saveCurrentFair(name, dayStr, storage = globalThis.localStorage) {
   const clean = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 80);
   try {
-    if (clean) storage?.setItem(FAIR_KEY, JSON.stringify({ name: clean, day: dayStr }));
-    else storage?.removeItem(FAIR_KEY);
+    // An empty name is kept too: it says "not at a fair today" even when the
+    // fair kit has one planned for this day (fairNameOff below).
+    storage?.setItem(FAIR_KEY, JSON.stringify({ name: clean, day: dayStr }));
   } catch { /* private mode: the name just isn't remembered */ }
   return clean || null;
+}
+
+/** Did the seller clear the fair's name on this phone today? */
+export function fairNameOff(dayStr, storage = globalThis.localStorage) {
+  try {
+    const v = JSON.parse(storage?.getItem(FAIR_KEY) || 'null');
+    return !!v && v.day === dayStr && v.name === '';
+  } catch { return false; }
 }

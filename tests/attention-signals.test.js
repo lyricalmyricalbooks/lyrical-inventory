@@ -149,6 +149,18 @@ describe('money signals', () => {
     expect(two.signals.find(s => s.id === 'money-invoice-overdue:hound').fix).toMatchObject({ kind: 'book', tab: 'consignment', section: 'invoices' });
   });
 
+  it('names a bookshop’s website order waiting for its invoice, and one paid only here', () => {
+    const inv = { id: 'inv-web-T1', webOrderId: 'T1', num: 'INV-TRADE-2026-001', storeName: 'Harbour Books', total: 141.23, currency: 'CA$' };
+    const draft = scan({ state: { invoices: [{ ...inv, status: 'draft' }] } });
+    expect(draft.signals.find(s => s.id === 'money-web-invoice:inv-web-T1')).toMatchObject({
+      label: 'Harbour Books: invoice ready to send', fix: { label: 'Check and send', kind: 'invoice', num: 'inv-web-T1' },
+    });
+    expect(ids(draft)).not.toContain('money-invoice-draft:hound');
+    const hist = [{ webOrderId: 'T1', qty: 5, price: 24, date: '2026-01-01', webPaymentStatus: 'invoiced' }];
+    const paid = scan({ state: { hist, invoices: [{ ...inv, status: 'paid' }] } });
+    expect(paid.signals.find(s => s.id === 'money-web-invoice-paid:inv-web-T1').fix.href).toMatch(/#orders\/T1$/);
+  });
+
   it('does not call an invoice overdue before its due date', () => {
     const result = scan({ state: { invoices: [{ id: 1, status: 'sent', dueDate: '2026-03-20' }] } });
     expect(ids(result)).not.toContain('money-invoice-overdue:hound');

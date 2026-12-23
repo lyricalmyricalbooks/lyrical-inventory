@@ -103,7 +103,7 @@ export function clearTestStorage(real, prefix = TEST_STORAGE_PREFIX) {
 // code and fonts it loads, and two public exchange-rate feeds. Nothing on this
 // list stores, sends or charges anything.
 const ALLOWED_HOSTS = new Set([
-  'www.gstatic.com', 'cdnjs.cloudflare.com', 'cdn.jsdelivr.net',
+  'www.gstatic.com', 'cdnjs.cloudflare.com', 'cdn.sheetjs.com', 'cdn.jsdelivr.net',
   'fonts.googleapis.com', 'fonts.gstatic.com',
   'identitytoolkit.googleapis.com', 'securetoken.googleapis.com',
   'apis.google.com', 'accounts.google.com', 'lyricalmyrical-37c46.firebaseapp.com',

@@ -83,7 +83,7 @@ export function bookSizeMessage(report, title) {
 const SETTING_LABELS = {
   taxCenter: 'Tax Centre', mailingList: 'mailing list', customerSuppress: 'unsubscribe list',
   campaigns: 'saved newsletters', openCalls: 'open calls', catalog: 'book list',
-  bankCheck: 'bank check',
+  bankCheck: 'bank check', fairPlans: 'fair set-up',
 };
 
 /** A shared record's name in plain words: "bankCheckLines2" → "bank check". */
