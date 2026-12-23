@@ -1,0 +1,174 @@
+// Planning a bigger job from the chat: asks the website to work it out, puts this app's parts in Approvals, and keeps the
+// card in the chat true to what became of each part. Nothing here is sent, paid or closed.
+import { askStockroomClaude } from '../lib/claude-chat.js';
+import { runIntelTool } from '../lib/publisher-intel-tools.js';
+import { artistSettlementStatement, planArtistSettlement } from '../lib/artist-settlement.js';
+import { needsSettleUp } from '../lib/settle-up-view.js';
+import { websiteAdmin } from '../lib/app-switch.js';
+import { readPlan, plannedWords } from './jobs.js';
+import { changeDid } from './record.js';
+import { renderPlan } from './views/plan-view.js';
+
+const DAYS_WATCHED = 30;
+const MAX_STATEMENTS = 8;
+
+/** A statement for every author whose account isn't settled, in the words the settle-up screen uses. */
+export function authorStatements({ books = {}, states = {}, today = '' }) {
+  return Object.entries(books).flatMap(([id, book]) => {
+    const settle = states[id] ? planArtistSettlement(book, states[id]) : null;
+    if (!settle?.hasWork || !needsSettleUp(settle.balance)) return [];
+    return [{ title: `Statement for ${book.author || 'the author'}, ${book.title}`, text: artistSettlementStatement(book, settle.balance, today) }];
+  }).slice(0, MAX_STATEMENTS);
+}
+
+const said = (e) => {
+  const words = e?.__alreadyFriendly ? String(e.message || '').trim() : '';
+  return words ? `${words[0].toUpperCase()}${words.slice(1)}${/[.!?]$/.test(words) ? '' : '.'}` : 'The website could not be reached just now, so this was not planned.';
+};
+
+/** host: { esc, get, records, save, context(), intelContext(), intel(), task() (the question being answered), online(), redraw() } */
+export function createPlans(host, { ask = askStockroomClaude } = {}) {
+  const { esc, get } = host;
+  let made = [];
+  const typed = new Map();
+  let busy = '';
+  let trouble = { key: '', text: '' };
+
+  /** The same job planned before: the parts nobody has answered are let go, as the website does with its own. */
+  async function letGo(key) {
+    for (const x of host.records()) {
+      if (x.kind === 'work' && x.from === 'plan' && x.plan === key && ['open', 'postponed'].includes(x.status)) await host.save({ ...x, status: 'cancelled' });
+    }
+    host.intel().dropPlanned(key);
+  }
+
+  async function layOut(input, task = host.task()?.id) {
+    let out;
+    try {
+      out = await ask({ op: 'website', job: input });
+    } catch (e) {
+      throw Error(said(e));
+    }
+    const { plan, steps, edits } = readPlan(out);
+    await letGo(plan.key);
+    plan.task = task || '';
+    let batch = null;
+    if (edits.length) {
+      const res = runIntelTool('proposeEdits', { edits, summary: plan.title }, host.intelContext());
+      if (res.ok) batch = { ...res.batch, agentId: crypto.randomUUID(), planKey: plan.key };
+      else plan.notes.push(res.rejected?.[0]?.reason || res.error);
+    }
+    for (const { step, summary } of steps) {
+      const id = crypto.randomUUID();
+      await host.save({ id, kind: 'work', from: 'plan', plan: plan.key, name: summary, status: 'open', step, task, summary: step.reason });
+      plan.here.push(id);
+    }
+    if (plan.job === 'month') plan.texts.push(...authorStatements(host.context()));
+    return { plan, batch, words: plannedWords(plan, [...steps.map((s) => s.summary), ...(batch ? batch.items.map((i) => `${i.record}: ${i.fieldLabel} to ${i.afterText}`) : [])]) };
+  }
+
+  const said_ = (plan) => [`${plan.title}. ${plan.basis}`, ...plan.rows.map((r) => `${r.title}${r.copies == null ? '' : `, ${r.copies}`}: ${r.sub}`)].join('\n').slice(0, 4000);
+  /** A job from a button, without the AI: written down like any other question. */
+  async function fromButton(input, words) {
+    const id = crypto.randomUUID();
+    const made_ = await layOut(input, id);
+    await host.save({
+      id, kind: 'task', name: words, status: 'Answered', summary: said_(made_.plan), steps: ['planJob'], askedAt: Date.now(),
+      batches: made_.batch ? [made_.batch.agentId] : [], site: made_.plan.site,
+    });
+    return made_;
+  }
+
+  async function again(key, input) {
+    if (busy) return;
+    const old = host.intel().findPlan(key);
+    if (!old) return;
+    busy = key;
+    trouble = { key: '', text: '' };
+    host.redraw();
+    try {
+      const next = await layOut(input, old.task || undefined);
+      const task = get(old.task);
+      if (task) await host.save({ ...task, summary: said_(next.plan), site: next.plan.site, batches: next.batch ? [...(task.batches || []), next.batch.agentId] : task.batches });
+      typed.delete(key);
+      host.intel().swapPlan(key, next);
+    } catch (e) {
+      trouble = { key, text: e.message };
+    }
+    busy = '';
+    host.redraw();
+  }
+
+  const siteOf = (plan) => {
+    const kept = new Map((get(plan.task)?.site || []).map((s) => [s.id, s]));
+    return plan.site.map((s) => kept.get(s.id) || s);
+  };
+
+  return {
+    fromButton,
+    /** For the AI's own call: the plan is held until its answer is shown. */
+    async layOut(input) {
+      const one = await layOut(input);
+      made = [...made.filter((m) => m.plan.key !== one.plan.key), one];
+      return one.words;
+    },
+    take() {
+      const out = made;
+      made = [];
+      return out;
+    },
+    html(plan, { old = false, batch = null } = {}) {
+      return renderPlan({
+        plan, old, typed: typed.get(plan.key), busy: busy === plan.key, problem: trouble.key === plan.key ? trouble.text : '',
+        parts: plan.here.map(get).filter(Boolean), site: siteOf(plan), books: host.context().books,
+        edits: batch?.status === 'open' ? batch.items.length : 0, answered: Boolean(batch && batch.status !== 'open'),
+        websiteAdmin: websiteAdmin(), esc,
+      });
+    },
+    type(key, id, value) {
+      typed.set(key, { ...typed.get(key), [id]: value });
+    },
+    acts: {
+      'plan-numbers'(key) {
+        const plan = host.intel().findPlan(key);
+        const now = typed.get(key) || {};
+        if (Object.values(now).some((n) => !/^\d{1,6}$/.test(String(n).trim()))) {
+          trouble = { key, text: 'Use whole numbers.' };
+          return host.redraw();
+        }
+        const copies = new Map((plan.input.copies || []).map((c) => [c.id, c.copies]));
+        for (const [id, n] of Object.entries(now)) copies.set(id, Number(n));
+        return again(key, { ...plan.input, copies: [...copies].map(([id, n]) => ({ id, copies: n })) });
+      },
+      'plan-back'(key) {
+        typed.delete(key);
+        trouble = { key: '', text: '' };
+        host.redraw();
+      },
+      'plan-side'(id) {
+        const [key, side] = JSON.parse(id);
+        const plan = host.intel().findPlan(key);
+        return plan?.choice?.value === side ? undefined : again(key, { ...plan.input, side });
+      },
+    },
+    /** What became of the parts waiting on the website. An older website answers without them, and they stay as they were. */
+    async watch() {
+      if (!host.online()) return;
+      const since = Date.now() - DAYS_WATCHED * 86400000;
+      const tasks = host.records().filter((x) => x.kind === 'task' && (x.askedAt || 0) > since && x.site?.some((s) => s.status === 'waiting'));
+      const ids = tasks.flatMap((t) => t.site.filter((s) => s.status === 'waiting').map((s) => s.id)).slice(0, 40);
+      if (!ids.length) return;
+      const { changes } = await ask({ op: 'website', parts: ids });
+      if (!Array.isArray(changes)) return;
+      const now = new Map(changes.map((c) => [c.id, changeDid(c).status]));
+      let moved = false;
+      for (const t of tasks) {
+        const site = t.site.map((s) => (now.has(s.id) ? { ...s, status: now.get(s.id) } : s));
+        if (JSON.stringify(site) === JSON.stringify(t.site)) continue;
+        await host.save({ ...get(t.id), site });
+        moved = true;
+      }
+      if (moved) host.redraw();
+    },
+  };
+}

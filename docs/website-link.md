@@ -422,10 +422,13 @@ is the website's (Overview › Assistant); off stops both directions, and orders
 
 ```js
 { id, kind: "work", from: "website", name: "From the website", status: "open", askedAt: "ISO", updated: 0, summary,
-  step: { area: "catalog" | "stock" | "fair" | "book" | "other", bookId: "" | "<inventory book id>", reason: "plain words", draft: "" },
+  step: { area: "catalog" | "stock" | "fair" | "book" | "close" | "other", bookId: "" | "<inventory book id>", reason: "plain words",
+          draft: "" | "a note for the owner to send", pack: [{ id: "<inventory book id>", copies: 12 }] },   // pack: fairs only, may be left out
   edits: [ { target: "book", id, bookId, field: "listPrice" | "title" | "isbn", value: "48", was: "45" } ] }   // price, name, ISBN only
 ```
 
+- `area: "stock"` with a `draft` is a reprint to get going (the draft is the note to the printer); `area: "close"` opens the
+  month end. The app never sends a draft; the owner copies it.
 - The app shows it in Approvals, **From the website**. One with `edits` becomes the app's own proposal, built from the
   book as it is then (any other field or target is ignored); the card is then `reviewed` with `batchId`.
 - The website reads the answer back from the card's `status` (`open`, `postponed`, `rejected`, `reviewed`), then from
@@ -440,9 +443,19 @@ is the website's (Overview › Assistant); off stops both directions, and orders
 - `{ op, look, input }`: `{ answer }`. `look` = `website_books`, `website_sales` (`from`, `to`), `book_words` (`id`), `discount_codes`. Counts and money only, no customer.
 - `{ op, change, input }`: `{ ready, waitingFor, lines }`. `change` = `change_books`, `start_sale`, `end_sale`, `make_code`,
   `draft_book`. It waits on the website under **Needs your yes**, marked as asked from the inventory app; at most 20 wait at once.
+- `{ op, job: { job, … } }`: `{ plan, changes, there }`, a bigger job (`functions/assistantJobs.js`). `job.job` = `restock`, `orders`,
+  `fair` (`fair`, `from`, `to`, `code`, `codePercent`), `new_book` (`title`, `author`, `price`, `stock`, `description`, `searchTitle`,
+  `searchDescription`), `shops`, `month` (`month: "YYYY-MM"`) or `match` (`side: "inventory" | "website"`); any may carry `only: [ids]` and
+  `copies: [{ id, copies }]`.
+  - `plan` = `{ job, key, title, basis, input, rows: [{ id, title, sub, copies?, part? }], edit, choice?, texts: [{ title, text }], links: [{ label,
+    tab } | { label, app }], changeIds, replaced, notes }`. Send `input` back with new `copies` or `side` to plan it again: the parts nobody
+    has answered (`replaced`) are let go. `edit` names what the rows' numbers are, "" when there are none.
+  - `changes` wait on the website under **Needs your yes**. `there` = the parts that are the inventory app's own to prepare, `{ summary, area,
+    bookId, reason, pack?, draft?, edits? }`, meant as in `step` and `edits` above. Nothing is written on its desk for them.
+- `{ op, parts: [ids] }`: `{ changes: [{ id, summary, status, … }] }`, what became of up to 40 of a plan's `changes`. Ids it doesn't know are left out.
 - The owner's own pages, shared by both apps (never offered to the inventory app's AI):
   - `{ op, note: true }`: `{ note: { at, items: [{ id, title, sub, action }], used, missing }, rules: [{ id, at, text }] }`. `action` =
-    `{ label, short }` with `tab` (a website admin page), `ask` (words for the chat) or `app: true` (the inventory app).
+    `{ label, short }` with `tab` (a website admin page), `ask` (words for the chat, with `job` when a bigger job answers it) or `app: true` (the inventory app).
   - `{ op, addRule: "words" }` and `{ op, dropRule: "<id>" }`: `{ rules }`. One list for both apps, 20 at most.
   - `{ op, keep: { key, kind: "question" | "request" | "practice", at, words, say, looked, ai, costMicros, wrong: { at, wanted } | null, did: [{ summary, status, answeredAt, rows }] } }`:
     `{ id }`. Sending the same `key` again updates that entry. `status` = `waiting`, `done`, `undone` or `no`. Contact details are taken out on arrival.

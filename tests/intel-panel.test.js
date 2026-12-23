@@ -710,7 +710,7 @@ describe('the panel in the app shell', () => {
     // A textarea rebuilt by innerHTML on every render drops the caret
     // mid-word. The composer is permanent markup and is only enabled/disabled.
     expect(INDEX_HTML).toMatch(/<div class="intel-composer"[\s\S]*?<textarea id="intel-input"/);
-    const render = appSource.slice(appSource.indexOf('function renderIntel()'));
+    const render = appSource.slice(appSource.indexOf('function renderIntel('));
     const body = render.slice(0, render.indexOf('\n}'));
     expect(body).toContain("innerHTML");
     expect(body).not.toContain('intel-input"');   // never re-rendered, only referenced by id

@@ -2,7 +2,7 @@
    for what needs a yes. The website's Assistant looks the same (its assistant.css). Loaded after the Colophon sheets,
    whose rules are !important, so the few here that meet one are too. */
 html:root:not(#_):not(#__):not(#___) {
-  & .ag-desk, & .ag-bar {
+  & .ag-desk, & .ag-bar, & .ag-plan-draft, & .ag-pack {
     --ag-ink: var(--cl-primary); --ag-ink-on: var(--cl-on-primary); --ag-muted: var(--text2); --ag-well: var(--cl-panel); --ag-tile: var(--cl-card); --ag-line: var(--cream4);
     color: var(--text); font-family: var(--font-ui);
   }
@@ -100,6 +100,43 @@ html:root:not(#_):not(#__):not(#___) {
   & .ag-asks .ag-round { width: 44px; height: 44px; }
   & .ag-asks .ag-mic { background: none; }
   & .ag-asks .ag-send { background: var(--ag-ink); color: var(--ag-ink-on); }
+
+  /* The bigger jobs, beside the box to type in */
+  & .ag-asks:has(.ag-jobs:not([hidden])) { padding-left: 6px; }
+  & .ag-asks .ag-jobs { background: var(--ag-tile); anchor-name: --ag-jobs; margin-right: 4px; }
+
+  /* Changes to this app's records, waiting for a yes in the chat */
+  & .ag-desk .intel-proposal { margin-top: 14px !important; padding: 18px !important; border: 1px solid var(--ag-line) !important; border-radius: 18px !important; background: none !important; box-shadow: none !important; }
+  & .ag-desk .intel-proposal-warn { margin: 12px 0 0 !important; padding: 12px 14px !important; border: 0 !important; border-radius: 14px !important; background: var(--ag-well) !important; color: var(--text) !important; font-size: 13px !important; line-height: 1.45; }
+  & .ag-desk .intel-proposal-actions { gap: 8px; margin-top: 14px !important; }
+
+  /* A bigger job laid out */
+  & .ag-plan { display: flex; flex-direction: column; gap: 16px; margin-top: 14px; padding: 18px; border: 1px solid var(--ag-line); border-radius: 18px; font-size: 14px; line-height: 1.45; }
+  & .ag-plan-head p { margin-top: 4px; color: var(--ag-muted); text-wrap: pretty; }
+  & .ag-plan h4 { margin: 0; font: 600 14px/1.35 var(--font-ui); letter-spacing: 0; text-transform: none; color: inherit; overflow-wrap: anywhere; }
+  & .ag-plan-choice { align-self: flex-start; background: var(--ag-well); }
+  & .ag-plan-edit { margin-bottom: 6px !important; text-align: right; font-size: 12px; color: var(--ag-muted); }
+  & .ag-plan-rows > li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; border-top: 1px solid var(--cl-hair); }
+  & .ag-plan-rows > li > div { min-width: 0; overflow-wrap: anywhere; }
+  & .ag-plan-rows strong { font-weight: 600; }
+  & .ag-plan-rows b { font-size: 15px; }
+  & .ag-plan-rows input { flex: none; width: 76px !important; min-height: 40px !important; box-sizing: border-box; margin: 0 !important; padding: 6px 10px !important; border: 1px solid var(--ag-line) !important; border-radius: 12px !important; background: transparent !important; color: var(--text) !important; text-align: right; font: 600 15px/1.4 var(--font-ui) !important; }
+  & .ag-plan-rows input:focus-visible { outline: 3px solid var(--cl-focus) !important; outline-offset: 2px; }
+  & .ag-plan-more summary, & .ag-plan-draft summary { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; font-weight: 500; }
+  & .ag-plan-draft summary { justify-content: space-between; list-style: none; }
+  & :is(.ag-plan-more, .ag-plan-draft) summary::after { content: ''; flex: none; width: 7px; height: 7px; margin: 0 4px 4px 0; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  & :is(.ag-plan-more, .ag-plan-draft)[open] > summary::after { margin-bottom: -4px; transform: rotate(225deg); }
+  & .ag-plan-more summary { border-top: 1px solid var(--cl-hair); }
+  & .ag-plan:not([data-typing]) .ag-plan-again { display: none; }
+  & .ag-plan-parts, & .ag-plan-drafts { display: flex; flex-direction: column; gap: 10px; }
+  & .ag-plan-part { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 14px; background: var(--ag-well); }
+  & .ag-plan-part-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  & .ag-plan-part .ag-b:not(.ag-b-ink), & .ag-plan-part .ag-tag[data-tone="plain"] { background: var(--ag-tile); }
+  & .ag-plan-draft { padding: 0 14px; border: 1px solid var(--ag-line); border-radius: 14px; font-size: 14px; }
+  & .ag-plan-draft[open] { padding-bottom: 14px; }
+  & .ag-plan-draft p { margin: 0 0 12px; padding: 0; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+  & .ag-pack { margin: 0; padding: 0; list-style: none; font-size: 14px; }
+  & .ag-pack li { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-top: 1px solid var(--cl-hair); }
 
   /* Beside the chat */
   & .ag-yes { background: var(--cl-apricot); color: var(--cl-on-tile); }
@@ -210,6 +247,16 @@ html:root:not(#_):not(#__):not(#___) {
     & .ag-note-list > li { flex-wrap: wrap; }
     & .ag-note-list > li > div { flex: 1 1 140px; }
     & .ag-note-list > li:has(.ag-b-quiet) .ag-note-acts { flex: 1 0 100%; justify-content: flex-end; padding-left: 58px; flex-direction: row; }
+    & .ag-desk[data-talk="on"] [data-part="yes-bar"] { display: none; }
+    & .ag-desk .intel-msg:has(.ag-plan) { flex-direction: column; }
+    & .ag-desk .intel-msg:has(.ag-plan) .intel-msg-content { width: 100%; }
+    & .ag-plan { padding: 16px 14px; }
+    & .ag-plan-part-head { flex-wrap: wrap; gap: 6px 12px; }
+    & .ag-plan-part-head h4 { flex: 1 1 180px; }
+    & .ag-plan-part .ag-b { padding-inline: 14px; }
+    & .ag-plan-choice { align-self: stretch; }
+    & .ag-plan-choice button { white-space: normal; font-size: 13px; }
+    & .ag-plan-rows input { font-size: 16px !important; }
     & [data-part="yes-bar"] { position: sticky; bottom: 0; margin-top: auto; padding-top: 12px; background: linear-gradient(transparent, var(--ag-tile) 12px); }
     & .ag-scroll .ag-yes-bar { display: flex; width: 100%; min-height: 52px; border-radius: 26px; background: var(--cl-apricot); color: var(--cl-on-tile); }
     & .ag-desk .intel-msg.is-you .intel-msg-content { max-width: 86%; }
@@ -227,5 +274,16 @@ html:root:not(#_):not(#__):not(#___) {
     & .ag-detail-head h2 { font-size: 21px; }
     & .ag-detail-foot .ag-b { flex: 1; min-height: 50px; border-radius: 25px; }
     & .ag-detail-foot .ag-learnt .ag-b { flex: none; min-height: 44px; border-radius: 22px; }
+  }
+}
+/* The jobs menu is a .cl-menu, whose own rules (colophon-popups.css) are stronger than the ones above. */
+html:root:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) .ag-jobs-menu {
+  max-height: min(520px, 70dvh); overflow-y: auto; box-sizing: border-box;
+  & .cl-menu-item { padding: 8px 14px !important; text-align: left; line-height: 1.35; }
+  & strong { display: block; font-size: 14px; font-weight: 600; }
+  & small { display: block; margin-top: 2px; font-size: 13px; color: var(--text2); }
+  @media (min-width: 769px) {
+    width: 340px;
+    @supports (position-area: top span-right) { inset: auto; position-anchor: --ag-jobs; position-area: top span-right; margin: 0 0 12px -6px; }
   }
 }
