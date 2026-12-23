@@ -34,9 +34,9 @@ describe('App-Wide 5 UX Enhancements Suite (Round Two — /ux-designer)', () => 
   describe('3. Receipts & Book Expenses: Zero Blank State Architecture in renderExpenses', () => {
     it('renders semantic .empty-state.exp-empty-state with icon and batch log CTA', () => {
       expect(receiptsJs).toContain('exp-empty-state');
-      expect(receiptsJs).toContain('No Expenses Logged Yet');
+      expect(receiptsJs).toContain('No expenses yet');
       expect(receiptsJs).toContain("openBatchExpenseModal('book')");
-      expect(receiptsJs).toContain('Batch Log Expenses');
+      expect(receiptsJs).toContain('Log several at once');
     });
   });
 

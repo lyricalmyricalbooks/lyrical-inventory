@@ -37,6 +37,13 @@ if (big) {
   try { localStorage.setItem('lyrical-bank-check-v1:publisher', JSON.stringify({ lines: big.bankLines() })); } catch { /* storage full */ }
 }
 
+// ?empty=1: a shop with its books typed in and nothing else yet, to judge the empty screens.
+const bare = new URLSearchParams(location.search).has('empty');
+if (bare) {
+  for (const st of Object.values(demoStates)) Object.assign(st, { stores: [], ledger: [], hist: [], invoices: [], expenses: [] });
+  demoSettings.taxCenter = { settings: demoSettings.taxCenter.settings };
+}
+
 const cloud = createFakeCloud(demoBooks, demoStates);
 // Tax Centre settings, read at sign-in by loadTaxCenter (src/main.js:4206).
 for (const [key, value] of Object.entries(demoSettings)) cloud.settings[key] = value;
@@ -57,10 +64,10 @@ while (demoBooks.some(b => !main.states[b.id])) {
   await new Promise(r => setTimeout(r, 25));
 }
 // Payments only exist after a live Stripe sync; stand in for one.
-window._reconPayments = demoReconPayments;
+window._reconPayments = bare ? [] : demoReconPayments;
 // An artist's sale waiting for approval only arrives through the live
 // submissions watch (window.authorSubmissions, filled by Firebase), so stand in
 // for one, then repaint History with it.
-window.authorSubmissions = { harbour: { sales: { demoArt8: { data: JSON.stringify({ num: 'ART-0008', chan: 'Direct', qty: 1, price: 24, date: '2026-10-08', notes: 'Sold at the Saturday market' }) } } } };
+window.authorSubmissions = bare ? {} : { harbour: { sales: { demoArt8: { data: JSON.stringify({ num: 'ART-0008', chan: 'Direct', qty: 1, price: 24, date: '2026-10-08', notes: 'Sold at the Saturday market' }) } } } };
 main.renderHist?.();
 window.__shotsReady = true;

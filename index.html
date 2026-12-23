@@ -2110,7 +2110,7 @@
         <button class="btn gold" onclick="openCreateInvoice()">+ New invoice</button>
       </div>
     </div>
-    <div id="invoices-list"><div class="empty-state"><div class="e-icon">📄</div>No invoices yet. Click <strong>+ New invoice</strong> to bill a consignment store.<div style="margin-top:12px;"><button class="btn gold" onclick="openCreateInvoice()">+ New invoice</button></div></div></div>
+    <div id="invoices-list"><div class="empty-state"><div class="e-icon">📄</div><strong>No invoices yet</strong><p>Bill a store for the copies it sold, or anyone else who owes you.</p><button class="btn gold" onclick="openCreateInvoice()">+ New invoice</button></div></div>
   </div>
 
   <div class="overview-section" id="con-sec-ledger" data-con-section="ledger">
@@ -2840,7 +2840,7 @@
   <div class="modal-title" role="dialog" aria-modal="true">
     <div class="modal-title-left">
       <span class="modal-title-badge" aria-hidden="true">📦</span>
-      <span>Inventory Valuation Asset Report</span>
+      <span>What your stock is worth</span>
     </div>
     <button type="button" class="btn tx modal-close-btn" onclick="attemptCloseModal('inventory-valuation-modal')" aria-label="Close dialog" title="Close (Esc)">✕</button>
   </div>
@@ -2919,7 +2919,7 @@
   <div class="modal-title" role="dialog" aria-modal="true">
     <div class="modal-title-left">
       <span class="modal-title-badge" aria-hidden="true">📉</span>
-      <span>Inventory Adjustment</span>
+      <span>Write stock down or off</span>
     </div>
     <button type="button" class="btn tx modal-close-btn" onclick="attemptCloseModal('inventory-writeoff-modal')" aria-label="Close dialog" title="Close (Esc)">✕</button>
   </div>
@@ -5493,12 +5493,12 @@
       <table class="tbl">
         <thead><tr><th>Date</th><th>Type</th><th class="r">Books</th><th class="r">Actions</th></tr></thead>
         <tbody id="system-backup-list">
-          <tr><td colspan="4">
-            <div class="empty-state sys-empty" style="padding:var(--space-5);text-align:center;">
+          <tr class="sys-empty-row"><td colspan="4">
+            <div class="empty-state sys-empty">
               <div class="e-icon" aria-hidden="true">💾</div>
-              <strong style="color:var(--content-primary);font-size:var(--text-sm);">No Cloud Snapshots Saved Yet</strong>
-              <p style="color:var(--content-secondary);font-size:var(--text-xs);margin:4px 0 12px;line-height:var(--leading-snug);">An automatic daily online copy protects your whole catalogue, stock and ledgers.</p>
-              <button class="btn gold sm" onclick="createSystemBackupNow()">Create first backup now</button>
+              <strong>No online copies yet</strong>
+              <p>The app saves everything once a day. You can also save a copy right now.</p>
+              <button class="btn gold sm" onclick="createSystemBackupNow()">Save a copy now</button>
             </div>
           </td></tr>
         </tbody>
@@ -5719,7 +5719,7 @@
     <div class="consign-fx-rate"><span id="sale-fx-from">1 EUR =</span><input id="sale-fx-rate" type="number" inputmode="decimal" step="0.0001" min="0" placeholder="e.g. 1.5100" oninput="updateConsignSalePreview()"><span id="sale-fx-to">CAD</span></div>
     <div class="field-note" id="sale-fx-note">Looked up for the sale date. Change it if your bank used a different rate.</div>
   </div>
-  <div class="field-note consign-fx-preview" id="sale-preview" aria-live="polite" style="margin:-4px 0 12px;"></div>
+  <div class="field-note consign-fx-preview" id="sale-preview" aria-live="polite"></div>
   <div class="form-group"><label for="sale-notes">Notes</label><input id="sale-notes" placeholder="e.g. invoice ref, reporting period"></div>
   <div class="form-group" id="sale-invoice-row" style="display:none;margin-top:12px;">
     <label for="sale-makeinvoice" style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:normal;text-transform:none;letter-spacing:normal;">
@@ -5760,6 +5760,7 @@
   <div class="g2" style="margin-bottom:12px;"><div class="form-group"><label for="ret-qty">Qty returned</label><input id="ret-qty" type="number" inputmode="numeric" value="1" min="1"></div><div class="form-group"><label for="ret-date">Date</label><input id="ret-date" type="date"></div></div>
   <div class="form-group"><label for="ret-cond">Condition</label><select id="ret-cond"><option>Good — return to stock</option><option>Damaged — write off</option></select></div>
   <div class="form-group" style="margin-top:12px;"><label for="ret-notes">Notes</label><input id="ret-notes" placeholder="e.g. reason for return"></div>
+  <div class="field-note modal-preview" id="ret-preview" aria-live="polite"></div>
   <div class="modal-footer" role="dialog" aria-modal="true"><button class="btn" onclick="attemptCloseModal('return')">Cancel</button><button class="btn gold" onclick="confirmReturn()">Record return</button></div>
 </div></div>
 
@@ -6379,7 +6380,7 @@
     <div class="modal-title">
       <div class="modal-title-left">
         <span class="modal-title-badge" aria-hidden="true">📦</span>
-        <span>Save Parcel Specs to Book Preset</span>
+        <span>Save this parcel size to a book</span>
       </div>
       <button type="button" class="btn tx modal-close-btn" onclick="attemptCloseModal('save-book-preset')" aria-label="Close dialog" title="Close (Esc)">✕</button>
     </div>
@@ -6388,7 +6389,7 @@
     </div>
 
     <div class="form-group" style="margin-bottom:1rem;">
-      <label for="sbp-target-book" style="font-size:var(--text-xs); font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--text2); margin-bottom:6px;">Target Catalogue Book</label>
+      <label for="sbp-target-book" style="font-size:var(--text-xs); font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--text2); margin-bottom:6px;">Book</label>
       <select id="sbp-target-book" onchange="renderSaveBookPresetPreview()">
         <option value="">— Select a catalogue book to update —</option>
       </select>

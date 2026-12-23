@@ -157,9 +157,9 @@ describe('Milestone 3 UX Enhancements (Features 18–25)', () => {
 
   describe('Feature 25: Backup Snapshots & Global Dialog Actions', () => {
     it('upgrades system backups empty state with 💾 icon, explanation, and CTA button', () => {
-      expect(html).toContain('No Cloud Snapshots Saved Yet');
+      expect(html).toContain('No online copies yet');
       expect(html).toContain('createSystemBackupNow()');
-      expect(html).toContain('Create first backup now');
+      expect(html).toContain('Save a copy now');
     });
 
     it('upgrades restore file label buttons to 44px touch targets with spring kinetics', () => {
