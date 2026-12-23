@@ -158,7 +158,7 @@ export function stampLedgerInvoiceLink(s, ledgerId, inv) {
     if (e.sheetsId && h.sheetsId !== e.sheetsId) h.sheetsId = e.sheetsId;
     h.invoiceId = inv ? inv.id : null;
     h.invoiceNum = inv ? inv.num : null;
-    h.notes = e.notes || '';
+    h.notes = e.notes || e.storeName || '';
   }
 }
 

@@ -214,7 +214,7 @@ describe('approving a batch of changes', () => {
       saveTaxCenter: mk('taxCenter'),
       saveState: mk('bookState'),
       showToast: vi.fn(),
-      readCurrentBankData: () => bankData,
+      currentBankData: () => bankData,
       lockedBankPeriodFor,
       isAuthor: () => author, isPublisherSession: () => !author,
       confirmDialog: vi.fn().mockResolvedValue(confirm),

@@ -5,6 +5,7 @@
 import { RETURN_CONDITIONS, SALE_CHANNELS, SALE_PAYMENTS, checkInTurn, shopInBook } from '../lib/quick-log.js';
 import { fmt, getBookCurrencyCode, getSym, normalizeCurrencyCode, roundCents } from '../lib/money.js';
 import { isbnCheckDigitValid } from '../lib/intel-write-registry.js';
+import { lookChange, readChanges } from './change-rules.js';
 
 const S = { type: 'STRING' };
 const N = { type: 'NUMBER' };
@@ -168,6 +169,10 @@ const newShop = (e) => ({ id: `new:${key(e.shopName)}`, name: e.shopName, rate: 
 function step(world, e, ctx) {
   const no = (reason) => ({ result: { blocking: [reason], notes: [] }, world });
   const yes = (next, notes = []) => ({ result: { blocking: [], notes }, world: { ...world, ...next } });
+  if (e.type === 'change') {
+    const seen = lookChange(e, ctx);
+    return seen.stop ? no(seen.stop) : { result: { blocking: [], notes: seen.notes || [], line: seen.line }, world };
+  }
   if (e.type === 'expense' && e.bookId && !own(world.books, e.bookId)) return no('That book is not in the catalogue.');
   if (['reprint', 'newshop'].includes(e.type) && !own(world.books, e.bookId)) return no('That book is not in the catalogue.');
   if (e.type === 'reprint') {
@@ -212,6 +217,8 @@ const shortDay = (d) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString('en-CA
 const DAYS = (from, to) => (to && to !== from ? `${shortDay(from)} to ${shortDay(to)}` : shortDay(from));
 /** What the card and the record say about one entry. `was` and `now` are the copies here, when they move. */
 function lineOf(e, before, after, result) {
+  // What a change does is read with the record itself (change-rules.js). One that can't be done keeps the line it had.
+  if (e.type === 'change') return result.line || null;
   const book = own(after.books, e.bookId) ? after.books[e.bookId] : null;
   const stock = (w) => (own(w.states, e.bookId) ? Number(w.states[e.bookId].stock) || 0 : 0);
   const when = shortDay(e.date);
@@ -237,16 +244,30 @@ export const lineText = (l) => [l.title, l.sub].filter(Boolean).join(' · ');
 
 const worldOf = (ctx) => ({ books: ctx.books || {}, states: ctx.states || {}, fairs: fairNames(ctx.taxCenter) });
 
+/** Counts that carry on from the change above it on the same card. `moved` keeps how far each book has gone. */
+function carryOn(line, bookId, moved) {
+  if (line?.now === undefined) return line;
+  const by = moved.get(bookId) || 0;
+  moved.set(bookId, by + line.now - line.was);
+  return by ? { ...line, was: line.was + by, now: line.now + by } : line;
+}
+const TOO_MANY = 'With what is above it, that is more copies than are here.';
+
 /** Every entry checked in order: `[{ entry, result, line }]`. A left-out one takes no part. */
 export function checkEntries(entries, ctx) {
   let world = worldOf(ctx);
   const added = new Set();
+  const moved = new Map();
   return entries.map((entry) => {
     // A second reprint of one book counts on from the first.
     const e = entry.type === 'reprint' && added.has(entry.bookId) ? { ...entry, moved: true } : entry;
     if (!e.include) return { entry, result: { blocking: [], notes: [] }, line: null };
     const out = step(world, e, ctx);
-    const line = lineOf(e, world, out.world, out.result);
+    let line = lineOf(e, world, out.world, out.result);
+    if (e.type === 'change' && line) {
+      line = carryOn(line, e.bookId, moved);
+      if (line.now < 0) out.result.blocking.push(TOO_MANY);
+    }
     if (e.type === 'reprint' && !out.result.blocking.length) added.add(e.bookId);
     world = out.world;
     return { entry, result: out.result, line };
@@ -318,7 +339,31 @@ export function prepareEntries(args, ctx) {
     }
     take(e, got.notes);
   }
-  if (!kept.length) return { ok: false, error: rejected[0]?.reason || 'None of that could be recorded.', rejected };
+  return cardFrom(kept, rejected, args, 'things to record');
+}
+
+/**
+ * What the AI asked to put right, or one of the money jobs (change-rules.js), as the same kind of card.
+ * ctx is prepareEntries' own, with `bankData` for the months already matched to the bank.
+ */
+export function prepareChanges(args, ctx) {
+  if (!Array.isArray(args?.changes) || !args.changes.length) return { ok: false, error: 'No change was given.' };
+  if (args.changes.length > MAX_ENTRIES) return { ok: false, error: `That is ${args.changes.length} at once. ${MAX_ENTRIES} is the most for one card.` };
+  const { entries, rejected } = readChanges(args, ctx);
+  const kept = [];
+  const moved = new Map();
+  for (const entry of entries) {
+    const seen = lookChange(entry, ctx);
+    if (seen.stop) { rejected.push({ at: '', reason: seen.stop }); continue; }
+    if (seen.line.now + (moved.get(entry.bookId) || 0) < 0) { rejected.push({ at: '', reason: TOO_MANY }); continue; }
+    kept.push({ entry: seen.seen === undefined ? entry : { ...entry, seen: seen.seen }, line: carryOn(seen.line, entry.bookId, moved) });
+  }
+  return cardFrom(kept, rejected, args, 'changes');
+}
+
+/** The checked entries as one card, and what the AI is told about it. */
+function cardFrom(kept, rejected, args, many) {
+  if (!kept.length) return { ok: false, error: rejected[0]?.reason || 'None of that could be prepared.', rejected };
   const items = JSON.parse(JSON.stringify(kept.map(({ entry, line, notes }, i) => ({
     ref: `r${i + 1}`, entry, line, record: line.title, fieldLabel: line.sub, fieldName: entry.type,
     before: null, beforeText: line.was === undefined ? '' : `${line.was} here`, after: null,
@@ -328,7 +373,7 @@ export function prepareEntries(args, ctx) {
   return {
     ok: true, ready: items.filter((i) => !skipped.includes(i.ref)).map((i) => lineText(i.line)), rejected,
     ...(skipped.length ? { alreadyRecorded: items.filter((i) => skipped.includes(i.ref)).map((i) => lineText(i.line)) } : {}),
-    batch: { kind: 'entries', summary: items.length === 1 ? items[0].record : `${items.length} things to record`, items, rejected, warnings: [], ...(skipped.length ? { skipped } : {}), ...(args.replaces === true ? { replaces: true } : {}) },
+    batch: { kind: 'entries', summary: items.length === 1 ? items[0].record : `${items.length} ${many}`, items, rejected, warnings: [], ...(skipped.length ? { skipped } : {}), ...(args.replaces === true ? { replaces: true } : {}) },
   };
 }
 
@@ -338,9 +383,9 @@ export function cardOf(batch, ctx) {
   const checked = checkEntries(batch.items.map((i) => ({ ...i.entry, include: !skipped.has(i.ref) })), ctx);
   const rows = batch.items.map((i, n) => {
     const { result, line } = checked[n];
-    return { ref: i.ref, type: i.entry.type, off: skipped.has(i.ref), line: line || i.line, who: i.entry.recipient || '', stop: result.blocking.join(' '), notes: [...(i.said || []), ...(result.info || []), ...result.notes] };
+    return { ref: i.ref, type: i.entry.type, ...(i.entry.do ? { act: i.entry.do } : {}), off: skipped.has(i.ref), line: line || i.line, who: i.entry.recipient || '', stop: result.blocking.join(' '), notes: [...(i.said || []), ...(result.info || []), ...result.notes] };
   });
-  return { rows, blocked: rows.some((r) => r.stop), ...moneyOf(rows.filter((r) => !r.off)) };
+  return { rows, blocked: rows.some((r) => r.stop), ...(rows.some((r) => r.act) ? { money: null } : moneyOf(rows.filter((r) => !r.off))) };
 }
 /** Money in and money out, only when the card is all in one currency. */
 export function moneyOf(rows) {

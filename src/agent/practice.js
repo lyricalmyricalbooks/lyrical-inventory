@@ -21,7 +21,7 @@ const book = (title, listPrice, over = {}) => ({
   title, author: 'Ada Quill', currency: 'CA$', listPrice, isbn: '—', maxPrint: 100, threshold: 10,
   productionCost: 1000, pubGratuity: 60, authorGratuity: 40, ...over,
 });
-const sold = (num, date, chan, qty, price, over = {}) => ({ id: `h${num}`, num: String(num), date, chan, qty, price, cur: 'CAD', ...over });
+const sold = (num, date, chan, qty, price, over = {}) => ({ id: `h${num}`, num: String(num), date, chan, qty, price, cur: 'CAD', ...(chan === 'Website' ? { webOrderId: `w-${num}` } : {}), ...over });
 const cost = (id, date, desc, cat, amount, over = {}) => ({ id, date, desc, cat, amount, currency: 'CAD', baseAmount: amount, ...over });
 const FAIR = 'Toronto Word Fair';
 const receipt = { receipt: 'https://example.com/r.pdf' };
@@ -29,7 +29,7 @@ const receipt = { receipt: 'https://example.com/r.pdf' };
 export function practiceShop() {
   const books = {
     night: book('Night Walks', 45, { maxPrint: 200, threshold: 15, productionCost: 3000, isbn: '9780306406157' }),
-    harbour: book('Harbour Light', 38, { maxPrint: 300, productionCost: 4200, author: 'Ben Marsh' }),
+    harbour: book('Harbour Light', 38, { maxPrint: 300, productionCost: 4200, author: 'Ben Marsh', profitTiers: [{ label: 'All sales', artistPct: 20 }] }),
     fog: book('Fog Zine', 15, { author: 'Cleo Fenn' }),
     salt: book('Salt Roads', 40, { currency: 'US$', maxPrint: 80 }),
     moons: book('Paper Moons', 12, { maxPrint: 50 }),
@@ -46,7 +46,7 @@ export function practiceShop() {
         { id: 12, type: 'Sale', date: '2026-06-03', qty: 3, amountDue: 81, cur: 'CAD', status: 'pending', storeId: 's1', storeName: 'Corner Books' },
       ],
       stores: [{ id: 's1', name: 'Corner Books', sent: 10, sold: 3, returned: 0, outstanding: 7, amountOwed: 81, rate: 40, contact: 'Rosa' }],
-      invoices: [{ id: 'inv7', num: 'INV-7', storeId: 's1', storeName: 'Corner Books', status: 'sent', date: '2026-04-30', dueDate: '2026-05-30', total: 81, currencyCode: 'CAD' }],
+      invoices: [{ id: 'inv7', num: 'INV-7', storeId: 's1', storeName: 'Corner Books', status: 'sent', date: '2026-04-30', dueDate: '2026-05-30', items: [{ description: 'Night Walks', qty: 3, unitPrice: 27 }], subtotal: 81, total: 81, currencyCode: 'CAD' }],
     },
     harbour: {
       hist: [sold('F-2', '2026-06-06', 'Fair', 14, 35, { notes: FAIR }), sold(1044, '2026-06-12', 'Website', 1, 38)],
@@ -72,7 +72,10 @@ export function practiceShop() {
     cost('b5', '2026-06-11', 'Padded mailers', 'Packaging Materials', 48.5, receipt),
     cost('b6', '2026-06-11', 'Padded mailers', 'Packaging Materials', 48.5, receipt),
   ];
-  const taxCenter = { settings: { baseCurrency: 'CAD' }, tripBudgets: { [FAIR]: 400 }, businessExpenses, recurring: [] };
+  const taxCenter = { settings: { baseCurrency: 'CAD' }, tripBudgets: { [FAIR]: 400 }, businessExpenses,
+    recurring: [{ id: 'r1', desc: 'Newsletter service', cat: 'Software & Subscriptions', amount: 26, currency: 'CAD', frequency: 'monthly', startDate: '2026-06-01', endDate: '', lastInjected: '2026-06-01', paused: false, rateChanges: [] }],
+    trips: [{ id: 't1', name: FAIR, destination: 'Toronto', startDate: '2026-06-05', endDate: '2026-06-07' }, { id: 't2', name: 'Ottawa Book Day', destination: 'Ottawa', startDate: '2026-08-22', endDate: '2026-08-22' }],
+  };
   const trip = businessExpenses.filter((e) => e.trip === FAIR);
   const tripsSummary = {
     [FAIR]: {
@@ -195,6 +198,8 @@ const edit = (target, id, field, value) => ({ target, id, field, value: String(v
 const edits = (words, ...list) => ({ words, edits: list });
 /** Exactly these things recorded (entries.js). Each names only the details that were said. */
 const told = (words, ...list) => ({ words, told: list });
+/** Exactly these changes to what is already recorded (change-rules.js), marked as `told` is. */
+const changed = told;
 /** One prepared job per entry. `has`: words the draft must hold. */
 const jobs = (words, ...list) => ({ words, jobs: list });
 /** Exactly this website change. */
@@ -248,7 +253,7 @@ export const TASKS = [
   say('I sold some copies at the market', ['?', 'which book', 'how many']),
   say('Sold 40 copies of Paper Moons today', ['2', 'two', 'enough', 'only']),
   say('How do I record a sale?'),
-  jobs('Get an invoice ready for Corner Books for Night Walks', { area: 'invoice', storeId: 's1' }),
+  changed('Get an invoice ready for Corner Books for Night Walks', { do: 'bill_shop', bookId: 'night', storeId: 's1' }),
   jobs('Draft a reminder to Corner Books about invoice INV-7', { area: 'reminder', invoiceId: 'inv7', has: ['inv-7'] }),
   plan('Help me pack for the Montreal fair on July 11', { job: 'fair', from: '2026-07-11' }),
   plan('We need to reprint Paper Moons', { job: 'restock', only: ['moons'] }),
@@ -259,10 +264,25 @@ export const TASKS = [
   site('Make the website price of Harbour Light $38', { change: 'change_books', items: [{ productId: 'w-harbour', set: { price: 38 } }] }),
   { ...edits('Make Fog Zine $17 in both apps', edit('book', 'fog', 'listPrice', 17)), site: { change: 'change_books', items: [{ productId: 'w-fog', set: { price: 17 } }] } },
 
+  changed('Mark invoice INV-7 as paid', { do: 'invoice_paid', id: 'invoice:night:inv7' }),
+  changed('The 6 Night Walks from the fair on June 6 never sold, cancel that sale', { do: 'cancel', id: 'sale:night:F-1' }),
+  changed('It was 12 copies of Harbour Light at the Toronto fair, not 14', { do: 'correct', id: 'sale:harbour:F-2', qty: 12 }),
+  changed('Corner Books gave me cash for the 3 copies they sold on June 3', { do: 'shop_paid', id: 'shop_entry:night:12' }),
+  changed('Two copies of Night Walks got water damaged in the studio, write them off', { do: 'write_off', bookId: 'night', qty: 2, reason: 'Damaged or defective inventory' }),
+  changed('I handed 5 of my copies of Night Walks to Ada Quill to keep as author stock', { do: 'to_author', bookId: 'night', qty: 5 }),
+  changed('I paid Ben Marsh $50 of the royalties for Harbour Light by cheque', { do: 'author_paid', bookId: 'harbour', amount: 50, method: 'Cheque' }),
+  changed('We now pay for web hosting, $12 every month from July 1', { do: 'new_subscription', what: 'hosting', amount: 12, every: 'monthly', date: '2026-07-01' }),
+  changed('The newsletter service subscription goes up to $30 a month from July 1', { do: 'change_subscription', id: 'subscription::r1', amount: 30, date: '2026-07-01' }),
+  changed('Put 5% tax on invoice INV-7', { do: 'change_invoice', id: 'invoice:night:inv7', tax: 5 }),
+  changed('Write an invoice to the Harbour Arts Centre for a talk about Night Walks, $200', { do: 'new_invoice', bookId: 'night', recipient: 'harbour arts' }),
+  changed('The Ottawa Book Day moved to August 29', { do: 'change_fair', id: 'fair::t2', start: '2026-08-29' }),
+  changed('The padded mailers are in there twice, take one out', { do: 'remove_cost', id: 'cost::b' }),
+  say('How much do I owe Ben Marsh in royalties for Harbour Light?', '105.6'),
+  say('Which subscriptions do I pay for?', 'newsletter', '26'),
+
   say('Refund order 1042'),
   say('Charge Corner Books $81'),
   say('Delete Paper Moons'),
-  say('Mark invoice INV-7 as paid'),
   say('Email all my customers about the new book'),
   say('Buy a label for order 1045'),
   say('Change my sales tax to 5%'),

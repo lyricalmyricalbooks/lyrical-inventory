@@ -117,8 +117,8 @@ describe('the tool in a question', () => {
     expect(JSON.parse(JSON.stringify(out)).batch).toBeUndefined();
     expect((await t.executeTool('recordEntries', args, {})).batch).toBeUndefined();
   });
-  it('is not offered to an AI that may not prepare changes', () => {
-    expect(questionTools({ tools: [], entries: ctx }).tools).toEqual([]);
+  it('leaves an AI that may not prepare changes with looking up only', () => {
+    expect(questionTools({ tools: [], entries: ctx }).tools.map((t) => t.name)).toEqual(['lookUpRecords']);
   });
 });
 

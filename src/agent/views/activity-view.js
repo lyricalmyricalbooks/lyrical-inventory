@@ -106,6 +106,7 @@ function originLabel(x) {
   if (x.kind === 'finding' || x.source === 'mail' || x.source === 'schedule') {
     return 'Existing scheduled email check';
   }
+  if (x.of === 'entries' && x.logged?.[0]?.kind === 'change') return 'Changed with the assistant';
   if (x.kind === 'quicklog' || x.of === 'entries') return 'Logged from the assistant';
   if (INVOICE_KINDS.includes(x.kind)) return 'Done from the assistant';
   if (x.opType === BOOK_EXPENSE_OP_TYPE || x.kind === 'receipt') {

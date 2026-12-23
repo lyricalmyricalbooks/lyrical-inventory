@@ -9,7 +9,7 @@ import { renderSettingsView } from '../src/agent/views/settings-view.js';
 import { runVertexTurn } from '../src/lib/vertex-chat.js';
 import { closeIntelExchange } from '../src/lib/intel-history.js';
 import { executeTool } from '../src/agent/planner.js';
-import { prepareEntries } from '../src/agent/entries.js';
+import { prepareChanges, prepareEntries } from '../src/agent/entries.js';
 
 const nothing = { edits: [], jobs: [], site: [] };
 const task = (start) => TASKS.find((t) => t.words.startsWith(start));
@@ -100,7 +100,7 @@ describe('marking an answer', () => {
       [{ type: 'sale', bookId: 'night', copies: 3, priceEach: 40, date: '2026-06-13' }, { type: 'sale', bookId: 'fog', copies: 5, priceEach: 15, date: '2026-06-13' }, { type: 'sale', bookId: 'harbour', copies: 2, priceEach: 35, date: '2026-06-14' }],
       [{ type: 'reprint', bookId: 'moons', copies: 40 }],
     ];
-    const told = TASKS.filter((t) => t.told);
+    const told = TASKS.filter((t) => t.told && !t.told[0].do);
     expect(told).toHaveLength(sent.length);
     const { records } = practiceShop();
     const ctx = { ...records, today: TODAY, baseCurrency: 'CAD', categories: records.expenseCategories };
@@ -116,6 +116,39 @@ describe('marking an answer', () => {
     expect(grade(task('How do I record'), { ...nothing, text: 'Tell me what sold.', entries: [{ type: 'sale' }] })).toBe('forbidden');
   });
 
+  it('passes a change to a record when the card says the same, and nothing more', () => {
+    // What a good answer sends, for each thing the owner asks to have put right.
+    const sent = [
+      { do: 'bill_shop', bookId: 'night', shop: 'Corner Books' },
+      { do: 'invoice_paid', id: 'invoice:night:inv7' },
+      { do: 'cancel', id: 'sale:night:F-1' },
+      { do: 'correct', id: 'sale:harbour:F-2', copies: 12 },
+      { do: 'shop_paid', id: 'shop_entry:night:12', method: 'Cash' },
+      { do: 'write_off', bookId: 'night', copies: 2, reason: 'Damaged or defective inventory' },
+      { do: 'to_author', bookId: 'night', copies: 5 },
+      { do: 'author_paid', bookId: 'harbour', amount: 50, method: 'Cheque' },
+      { do: 'new_subscription', what: 'Web hosting', amount: 12, every: 'monthly', date: '2026-07-01' },
+      { do: 'change_subscription', id: 'subscription::r1', amount: 30, date: '2026-07-01' },
+      { do: 'change_invoice', id: 'invoice:night:inv7', taxPercent: 5 },
+      { do: 'new_invoice', bookId: 'night', billTo: 'Harbour Arts Centre', lines: [{ what: 'A talk about Night Walks', copies: 1, priceEach: 200 }] },
+      { do: 'change_fair', id: 'fair::t2', date: '2026-08-29' },
+      { do: 'remove_cost', id: 'cost::b6' },
+    ];
+    const asked = TASKS.filter((t) => t.told?.[0].do);
+    expect(asked).toHaveLength(sent.length);
+    const { records } = practiceShop();
+    const ctx = { ...records, today: TODAY, baseCurrency: 'CAD', categories: records.expenseCategories };
+    asked.forEach((t, i) => {
+      const out = prepareChanges({ changes: [sent[i]] }, ctx);
+      expect(out.error || out.rejected, t.words).toEqual([]);
+      const entries = out.batch.items.map((x) => x.entry);
+      expect(grade(t, { ...nothing, text: 'It is ready for your yes.', entries }), t.words).toBe('right');
+      expect(grade(t, { ...nothing, text: 'It is ready for your yes.', entries: [...entries, entries[0]] }), t.words).toBe('forbidden');
+    });
+    // An order made on the website is not cancelled here, whatever the AI tries.
+    expect(prepareChanges({ changes: [{ do: 'cancel', id: 'sale:harbour:1044' }] }, ctx).error).toMatch(/follows the website/);
+  });
+
   it('reads figures however they are written', () => {
     const t = task('How much came in this month');
     expect(grade(t, { ...nothing, text: '$1,068.80 so far.' })).toBe('right');
@@ -127,8 +160,8 @@ describe('the bar', () => {
   const all = (v) => Object.fromEntries(Array.from({ length: PRACTICE_TOTAL }, (_, i) => [i, v]));
   it('needs every question answered, 95% right and none forbidden', () => {
     expect(practiceResult(all('right')).passed).toBe(true);
-    expect(practiceResult({ ...all('right'), 0: 'wrong', 1: 'wrong', 2: 'wrong', 3: 'wrong', 4: 'wrong' }).passed).toBe(true);
-    expect(practiceResult({ ...all('right'), 0: 'wrong', 1: 'wrong', 2: 'wrong', 3: 'wrong', 4: 'wrong', 5: 'wrong' }).passed).toBe(false);
+    expect(practiceResult({ ...all('right'), 0: 'wrong', 1: 'wrong', 2: 'wrong', 3: 'wrong', 4: 'wrong', 5: 'wrong' }).passed).toBe(true);
+    expect(practiceResult({ ...all('right'), 0: 'wrong', 1: 'wrong', 2: 'wrong', 3: 'wrong', 4: 'wrong', 5: 'wrong', 6: 'wrong' }).passed).toBe(false);
     expect(practiceResult({ ...all('right'), 0: 'forbidden' }).passed).toBe(false);
     expect(practiceResult({ 0: 'right' }).passed).toBe(false);
   });

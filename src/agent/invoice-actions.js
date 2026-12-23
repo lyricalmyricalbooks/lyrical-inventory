@@ -7,7 +7,7 @@ import {
 import { updateDash } from '../features/dashboard.js';
 import { BOOKS, states } from '../core/store.js';
 import { localDayPlus } from '../lib/calendar-day.js';
-import { billToPayload, BILL_TO_STORE, computeInvoiceTotals, deriveInvoiceBookIds } from '../lib/invoices.js';
+import { billToPayload, BILL_TO_PERSON, BILL_TO_STORE, computeInvoiceTotals, deriveInvoiceBookIds } from '../lib/invoices.js';
 import { consignmentSaleLine, finishSnapshot, paymentSnapshot, reversePayment, unbilledSales } from '../lib/invoice-actions.js';
 import { consignmentPaymentRecord } from '../lib/consignment-fx.js';
 import { consignmentSyncPayload } from '../lib/consignment.js';
@@ -16,6 +16,7 @@ import { hasBackend } from '../lib/cloud-api.js';
 import {
   attachStripeLink,
   bumpInvoiceSeq,
+  deactivateStripePaymentLink,
   dropInvoice,
   emailInvoice,
   getInvoiceSettings,
@@ -77,38 +78,69 @@ export function createShopInvoice(preview, { dueDate, email } = {}) {
   const rows = unbilledSales(s).find((r) => r.storeId === preview.storeId).rows;
   const items = rows.map((e) => consignmentSaleLine(e, book, preview.bookId));
   const totals = computeInvoiceTotals({ items, discountType: 'percent', discountValue: 0, taxRate: 0 });
-  const num = nextInvoiceNumber([preview.bookId]);
-  const settings = getInvoiceSettings();
+  return fileInvoice(preview.bookId, { ...billToPayload(BILL_TO_STORE, { store }), ...(email === undefined ? {} : { storeEmail: String(email).trim() }) }, { items, totals, dueDate: dueDate ?? preview.due });
+}
+
+/** Any other invoice: for a shop, or for a person or business by name. Nothing is emailed. */
+export function createInvoice(bookId, { storeId, billTo, items, totals, dueDate, notes }) {
+  const { s } = bookState(bookId);
+  const store = storeId ? s.stores.find((st) => st.id === storeId) : null;
+  if (storeId && !store) throw Error('That shop is no longer on this book’s list.');
+  return fileInvoice(bookId, store ? billToPayload(BILL_TO_STORE, { store }) : billToPayload(BILL_TO_PERSON, { person: { name: billTo } }), { items, totals, dueDate, notes });
+}
+
+function fileInvoice(bookId, to, { items, totals, dueDate, notes = '' }) {
+  const { s, book } = bookState(bookId);
+  const num = nextInvoiceNumber([bookId]);
+  const currency = getBookCurrencyCode(book);
   const payload = {
     id: 'inv-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7),
     num,
-    ...billToPayload(BILL_TO_STORE, { store }),
+    ...to,
     date: today(),
-    dueDate: dueDate ?? preview.due,
+    dueDate,
     items,
     ...totals,
-    currency: getSym(preview.currency),
-    currencyCode: preview.currency,
+    currency: getSym(currency),
+    currencyCode: currency,
     paymentLink: '',
     hidePayLink: false,
-    notes: '',
-    terms: settings.terms || 'Net 30. Payment via Stripe, PayPal, or bank transfer.',
+    notes,
+    terms: getInvoiceSettings().terms || 'Net 30. Payment via Stripe, PayPal, or bank transfer.',
     status: 'sent',
     createdAt: Date.now(),
     updatedAt: Date.now(),
   };
-  if (email !== undefined) payload.storeEmail = String(email).trim();
-  payload.bookIds = deriveInvoiceBookIds(payload, preview.bookId, Object.values(BOOKS));
+  payload.bookIds = deriveInvoiceBookIds(payload, bookId, Object.values(BOOKS));
   s.invoices = s.invoices || [];
   s.invoices.push(payload);
   bumpInvoiceSeq(s, book, num);
   linkInvoiceSales(s, book, payload);
-  saveState(preview.bookId);
+  saveState(bookId);
   repaint();
-  const link = wantsStripeLink(payload)
-    ? attachStripeLink(payload.id).catch((err) => { console.error('Stripe link creation failed:', err); return null; })
-    : null;
-  return { invoice: payload, link };
+  return { invoice: payload, link: payLink(payload) };
+}
+const payLink = (inv) => (wantsStripeLink(inv)
+  ? attachStripeLink(inv.id).catch((err) => { console.error('Stripe link creation failed:', err); return null; })
+  : null);
+
+/** Put new details on an invoice that is still unpaid. One with a new total gets a new payment link; the old one stops. */
+export function reviseInvoice(bookId, invoiceId, fields) {
+  const { s } = bookState(bookId);
+  const inv = s.invoices.find((i) => i.id === invoiceId);
+  const before = inv.total;
+  // What it never had is taken off again when a change is undone.
+  for (const [k, v] of Object.entries(fields)) if (v === null) delete inv[k]; else inv[k] = v;
+  inv.updatedAt = Date.now();
+  if (inv.total !== before && inv.stripe) {
+    deactivateStripePaymentLink(inv.stripe.paymentLinkId);
+    if (inv.paymentLink === inv.stripe.url) inv.paymentLink = '';
+    delete inv.stripe;
+    payLink(inv);
+  }
+  saveState(bookId);
+  repaint();
+  return inv;
 }
 
 /** Why a just-made invoice can't be removed by Undo; '' when it can. */

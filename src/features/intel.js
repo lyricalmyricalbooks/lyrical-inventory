@@ -36,7 +36,7 @@ import { READ_THIS, givenBlock, givenSentHtml, shortGiven } from '../agent/given
 import { FACE } from '../agent/views/note-view.js';
 import { entriesHtml } from '../agent/views/entries-view.js';
 import { lineText, moneyOf } from '../agent/entries.js';
-import { entriesContext, readCard, saveEntries, takeBackEntries, whyNotBack } from '../agent/record-entries.js';
+import { currentBankData, entriesContext, readCard, saveEntries, takeBackEntries, whyNotBack } from '../agent/record-entries.js';
 import { friendlyChatError, runIntelTurn } from '../lib/gemini-chat.js';
 import { askGeminiOrBackup } from '../lib/gemini-quota.js';
 import { friendlyOpenRouterError, runOpenRouterTurn } from '../lib/openrouter-chat.js';
@@ -45,19 +45,8 @@ import { friendlyVertexError, runVertexTurn, shortVertexModelLabel, vertexOn } f
 import { closeIntelExchange, trimIntelHistory } from '../lib/intel-history.js';
 import { EXPENSE_CATEGORIES } from './receipts.js';
 import { _tcBuildLedger, _tcGetTripsSummaryAll, saveTaxCenter } from './taxcentre.js';
-import { BANK_LOCAL_KEY } from '../lib/bank-match.js';
 import { lockedBankPeriodFor } from '../lib/bank-reconcile.js';
 import { expensesRepaidBySettlement } from '../lib/receipt-storage.js';
-
-function readCurrentBankData() {
-  try {
-    const uid = window._fbAuth?.currentUser?.uid || '';
-    const parsed = JSON.parse(localStorage.getItem(`${BANK_LOCAL_KEY}:${uid}`) || 'null');
-    return parsed && typeof parsed === 'object' ? parsed : null;
-  } catch {
-    return null;
-  }
-}
 
 const THREAD_KEY = 'lm_intel_thread';
 const DISCLOSURE_KEY = 'lm_intel_disclosure_v1';
@@ -234,6 +223,8 @@ const TOOL_LABELS = {
   findAnomalies: 'record checks',
   proposeEdits: 'changes for you to approve',
   recordEntries: 'entries for you to approve',
+  lookUpRecords: 'single records',
+  changeRecords: 'changes for you to approve',
   planJob: 'both apps',
 };
 
@@ -335,8 +326,8 @@ function dropPlanned(key) {
 
 /** An answered entries card, as it was recorded: the books have moved on since. */
 function keptCard(b) {
-  const rows = b.items.map((it) => ({ ref: it.ref, type: it.entry.type, off: b.skipped.includes(it.ref), line: it.line, who: it.entry.recipient || '', stop: '', notes: [] }));
-  return { rows, blocked: false, ...moneyOf(rows.filter((r) => !r.off && (!b.saved || b.saved.includes(r.ref)))) };
+  const rows = b.items.map((it) => ({ ref: it.ref, type: it.entry.type, act: it.entry.do, off: b.skipped.includes(it.ref), line: it.line, who: it.entry.recipient || '', stop: '', notes: [] }));
+  return { rows, blocked: false, ...moneyOf(rows.filter((r) => !r.act && !r.off && (!b.saved || b.saved.includes(r.ref)))) };
 }
 
 /**
@@ -365,10 +356,11 @@ async function recordEntriesCard(b) {
   b.status = saved.length ? 'applied' : 'dismissed';
   b.problem = problem;
   await operation.result(b, saved.length ? 'Saved locally' : 'Changed', saved, saved.length ? { of: 'entries', lines: saved.map((it) => lineText(it.line)), logged } : {});
-  setIntelStatus(saved.length ? `${saved.length} recorded.` : 'Nothing was recorded.');
+  setIntelStatus(saved.length ? `${saved.length} saved.` : 'Nothing was saved.');
   saveIntelThread();
   renderIntel({ keep: true });
-  if (problem) showToast(saved.length ? `${saved.length} of ${live.length} recorded. ${problem}` : problem, 'warn', 6000);
+  if (problem) showToast(saved.length ? `${saved.length} of ${live.length} saved. ${problem}` : problem, 'warn', 6000);
+  else if (live[0].entry.type === 'change') showToast(saved.length === 1 ? 'Done' : `${saved.length} changes made`, 'ok', 3200);
   else showToast(saved.length === 1 ? 'Recorded' : `${saved.length} entries recorded`, 'ok', 3200);
 }
 
@@ -1100,7 +1092,7 @@ function planEditUndo(items) {
   if (!items?.length || items.some(it => !it.restore?.length)) {
     throw new Error('This change was made before Undo existed. Use Preview undo instead.');
   }
-  const bankData = readCurrentBankData();
+  const bankData = currentBankData();
   const keys = new Map();
   for (const it of items) {
     const rec = liveRecordFor(it);
@@ -1218,7 +1210,7 @@ async function applyIntelProposal(batchId) {
   }
   if (live.some(it => b.skipped.includes(it.ref)) || live.length !== b.items.filter(it=>!b.skipped.includes(it.ref)).length) return;
 
-  const bankData = readCurrentBankData();
+  const bankData = currentBankData();
   const groups = new Map();
   for (const it of live) {
     const rec = liveRecordFor(it);

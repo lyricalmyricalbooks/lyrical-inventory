@@ -1771,9 +1771,10 @@ export async function mount(app) {
         if (x.conflict) throw Error('Choose which version of this record to keep first.');
         const stop = intel.whyNotBack(x.logged);
         if (stop) throw Error(stop);
+        const [one, many] = x.logged?.[0]?.kind === 'change' ? ['change', 'changes'] : ['entry', 'entries'];
         if (!(await confirmDialog(
-          `${x.lines.join('\n')}\n\nOnly this is taken back. Stock and money go back to how they were.`,
-          { title: x.lines.length === 1 ? 'Undo this entry?' : `Undo these ${x.lines.length} entries?`, okLabel: 'Undo', cancelLabel: 'Keep', danger: true },
+          `${x.lines.join('\n')}\n\n${one === 'change' ? 'Only this is taken back. The records go back to how they were.' : 'Only this is taken back. Stock and money go back to how they were.'}`,
+          { title: x.lines.length === 1 ? `Undo this ${one}?` : `Undo these ${x.lines.length} ${many}?`, okLabel: 'Undo', cancelLabel: 'Keep', danger: true },
         ))) return;
         // Read again: another tap or device may have undone it, or used it, meanwhile.
         const now = get(x.id);
