@@ -94,6 +94,11 @@ export function renderSettingsView(vm = {}) {
         btn('digest', 'Send owner digest'),
     ) +
     card(
+      'More tools',
+      '<p>Change many records at once, plan a fair, or see every check it ran. What it did for you is in the Record.</p>',
+      btn('bulk', 'Bulk edits') + btn('page', 'Goals', 'goals') + btn('page', 'All activity', 'activity'),
+    ) +
+    card(
       'Private workspace',
       '<p>Disabling this preview hides the workspace on this device. Scheduled checks are controlled separately.</p>',
       btn('disable', 'Disable preview'),

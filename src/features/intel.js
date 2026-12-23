@@ -31,6 +31,7 @@ import { buildAttentionSignals } from '../lib/attention-signals.js';
 import { INTEL_TOOL_SCHEMAS } from '../lib/publisher-intel-tools.js';
 import { assistantRules } from '../agent/rules.js';
 import { questionTools } from '../agent/toolset.js';
+import { FACE } from '../agent/views/note-view.js';
 import { friendlyChatError, runIntelTurn } from '../lib/gemini-chat.js';
 import { askGeminiOrBackup } from '../lib/gemini-quota.js';
 import { friendlyOpenRouterError, runOpenRouterTurn } from '../lib/openrouter-chat.js';
@@ -173,7 +174,7 @@ function questionFor(model) {
   const turn = window.shopAgent?.turn(INTEL_TOOL_SCHEMAS, setIntelStatus, model) || questionTools({ tools: INTEL_TOOL_SCHEMAS });
   return {
     ...turn,
-    systemInstruction: assistantRules({ today: localDay(), books: BOOKS, mayPrepare: turn.mayPrepare, website: turn.website }),
+    systemInstruction: assistantRules({ today: localDay(), books: BOOKS, mayPrepare: turn.mayPrepare, website: turn.website, rules: turn.rules }),
   };
 }
 
@@ -217,6 +218,8 @@ function toolTrace(names, msg) {
   return `<div class="intel-trace">Checked: ${escapeHtml(label)}${backup ? ` · ${backup}` : ''}</div>`;
 }
 
+/** Who answered, as the record names it. */
+const AI_NAMES = { vertex: 'DeepSeek', openrouter: 'Backup AI', claude: 'Claude' };
 const TOOL_LABELS = {
   queryLedger: 'the money ledger',
   querySales: 'sales history',
@@ -246,7 +249,7 @@ function intelMessageHtml(msg, i) {
   const isError = !mine && msg.isError;
   const body = mine ? escapeHtml(msg.text) : intelText(msg.text);
   return `<article class="intel-msg ${mine ? 'is-you' : 'is-app'}${isError ? ' is-error' : ''}" id="intel-msg-${i}">
-      ${mine ? '' : '<div class="intel-msg-avatar" aria-hidden="true">L</div>'}
+      ${mine ? '' : `<div class="intel-msg-avatar" aria-hidden="true">${FACE(36)}</div>`}
       <div class="intel-msg-content">
         <div class="intel-msg-who">${mine ? 'You' : 'Lyricalmyrical Intelligence'}</div>
         ${isError ? intelErrorHtml(msg) : `<div class="intel-msg-body">${body}</div>
@@ -390,7 +393,7 @@ function intelRailHtml() {
 
 function intelPendingHtml() {
   return `<article class="intel-msg is-app is-thinking" aria-hidden="true">
-      <div class="intel-msg-avatar">L</div>
+      <div class="intel-msg-avatar">${FACE(36)}</div>
       <div class="intel-msg-content">
         <div class="intel-msg-who">Lyricalmyrical Intelligence</div>
         <div class="intel-msg-body">
@@ -553,6 +556,7 @@ function renderIntel() {
 
   if (INTEL_MESSAGES.length || intelPending) {
     thread.scrollTop = thread.scrollHeight;
+    thread.dispatchEvent(new Event('intel-drawn', { bubbles: true }));
   }
 }
 
@@ -733,7 +737,13 @@ async function sendIntelMessage() {
     let out;
     try {
       out = await askWithFallback(question, intelProviderPref());
-      if (agent) await agent.finish(task, out.hitRoundCap ? 'Incomplete' : 'Answered', out.text);
+      // Each batch gets its own id before the question is written down, so the record knows what came of it.
+      for (const b of out.proposals) b.agentId ||= crypto.randomUUID();
+      if (agent) {
+        await agent.finish(task, out.hitRoundCap ? 'Incomplete' : 'Answered', out.text, {
+          ai: AI_NAMES[out.via] || 'Gemini', costMicros: out.costMicros || 0, batches: out.proposals.map((b) => b.agentId),
+        });
+      }
     } catch (e) {
       if (agent) await agent.finish(task, intelAbort?.signal.aborted ? 'Cancelled' : 'Interrupted', '');
       throw e;
@@ -824,6 +834,9 @@ function scrollToIntelMessage(id) {
   el.classList.add('intel-msg-flash');
   setTimeout(() => el.classList.remove('intel-msg-flash'), 1400);
 }
+
+/** When the last message was, so the page knows whether a conversation is still going. */
+const lastIntelMessageAt = () => INTEL_MESSAGES.findLast((m) => m.role === 'you')?.at || 0;
 
 function stopIntelTurn() {
   if (intelAbort) intelAbort.abort();
@@ -1218,6 +1231,7 @@ export {
   applyIntelProposal,
   askIntelStarter,
   clearIntelThread,
+  lastIntelMessageAt,
   copyIntelAnswer,
   dismissIntelProposal,
   intelBatchHtml,
