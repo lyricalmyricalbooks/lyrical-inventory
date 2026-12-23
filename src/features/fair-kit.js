@@ -27,6 +27,7 @@ import {
 import { codeToSymbol, convertCurrency, currencyToCode, posBooksMap, posResolveBook } from './pos.js';
 import { closeM, confirmDialog, openM, promptDialog } from '../lib/modal.js';
 import { escapeHtml } from '../lib/html.js';
+import { coverHtml } from './bento.js';
 import { fmtLongDate } from '../lib/dates.js';
 import { deriveOnHand } from '../lib/inventory.js';
 import { states } from '../core/store.js';
@@ -131,7 +132,7 @@ function renderFairKitBookList() {
   const baseCur = document.getElementById('qrp-base-cur')?.value || 'auto';
   const hasStripeKey = !!getReconStripeKey();
 
-  const inventoryHtml = inventoryEntries.map((book) => {
+  const inventoryHtml = inventoryEntries.map((book, i) => {
     const onHand = _stOnHandHint(book);
     const nativeCode = currencyToCode(book.currency);
     const targetCode = baseCur === 'auto' ? nativeCode : baseCur;
@@ -158,7 +159,8 @@ function renderFairKitBookList() {
         <label class="fk-book-pick">
           <input type="checkbox" id="fk-pick-${book.id}" class="fk-book-check st-book-check qrp-book-check" data-kind="inv" value="${book.id}" checked onchange="fairKitSelectionChanged()">
         </label>
-        <span class="fk-book-id">
+        <span class="fk-book-id has-cover">
+          ${coverHtml(book, i)}
           <label class="fk-book-title" for="fk-pick-${book.id}">${escapeHtml(book.title)}</label>
           ${book.author ? `<span class="fk-book-meta">${escapeHtml(book.author)}</span>` : ''}
         </span>

@@ -14,7 +14,7 @@
 // honest: an identifier that isn't imported fails the build rather than
 // throwing at click time.
 import { localDay } from '../lib/calendar-day.js';
-import { renderDashBento } from './bento.js';
+import { coverHtml, renderDashBento } from './bento.js';
 import {
   $,
   animateCountValue,
@@ -36,7 +36,7 @@ import {
   today,
   updateContextBanners,
 } from '../main.js';
-import { BOOKS, states, activeBook, getState, getBook } from '../core/store.js';
+import { BOOKS, BOOK_LIST, states, activeBook, getState, getBook } from '../core/store.js';
 import {
   applyArtistSettlement,
   artistSettlementIssues,
@@ -229,6 +229,7 @@ function updateDash() {
   const cur = book.currency;
   updateContextBanners();
   $('d-book-title').textContent = book.title;
+  if ($('d-book-cover')) $('d-book-cover').innerHTML = coverHtml(book, BOOK_LIST.findIndex(b => b.id === book.id));
   // "Email artist for payment" button: publisher-only, needs an artist email on
   // file and a connected Sheet/Web App to actually send through.
   const emailArtistBtn = $('d-email-artist-btn');

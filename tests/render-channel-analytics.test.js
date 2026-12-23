@@ -18,12 +18,14 @@ import { sumMoney } from '../src/lib/cents.js';
 
 function makeHarness({ data, cur = 'CA$' } = {}) {
   return buildHarness({
-    names: ['CHANNEL_COLORS', 'CHAN_OTHER', 'channelColor', 'chanLabel', 'renderChannelAnalytics'],
+    names: ['CHANNEL_COLORS', 'CHAN_OTHER', 'channelColor', 'chanLabel', 'channelVolume', 'renderChannelAnalytics'],
     deps: {
       $: (id) => document.getElementById(id),
       escapeHtml,
       fmt,
       sumMoney,
+      coverHtml: () => '',
+      BOOK_LIST: [],
       window: { _allChData: data, _allChCur: cur },
     },
     returns: '{ renderChannelAnalytics }',
@@ -164,7 +166,7 @@ describe('renderChannelAnalytics — summary and totals', () => {
     expect(total).not.toBeNull();
     expect(total.querySelector('.ch-row-pct').textContent.trim()).toBe('100%');
     expect(total.querySelector('.ch-row-rev').textContent).toContain('1,000.00');
-    expect(total.querySelector('.ch-row-vol').textContent).toContain('4 txn');
+    expect(total.querySelector('.ch-row-vol').textContent).toContain('4 sales');
   });
 
   it('names the leading channel and its share', () => {
@@ -247,7 +249,7 @@ describe('renderChannelAnalytics — free copies are not sales', () => {
     mount();
     h.renderChannelAnalytics();
     const stats = Object.fromEntries([...document.querySelectorAll('.ch-stat')].map(el => [el.querySelector('span').textContent, el.querySelector('strong').textContent]));
-    expect(stats.Transactions).toBe('10');
-    expect(stats.Units).toBe('10');
+    expect(stats.Sales).toBe('10');
+    expect(stats.Copies).toBe('10');
   });
 });
