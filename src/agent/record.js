@@ -63,6 +63,9 @@ const workDid = (x) => ({
   undo: null,
 });
 
+/** What the owner typed, without the lines the panel adds about the screen they were on. */
+const owners = (words) => String(words || '').split(/\s+Current title ID:/)[0].split('\nPreviously checked:')[0];
+
 const entry = (id, over) => ({
   id, key: id, kind: 'question', from: 'inventory', words: '', say: '', looked: [], ai: '', costMicros: 0,
   changeIds: [], wrong: null, did: [], local: true, ...over,
@@ -95,7 +98,7 @@ export function localEntries(records = []) {
       for (const b of mine) asked.add(b.agentId);
       out.push(entry(x.id, {
         at: iso(x.askedAt || x.updated),
-        words: x.name,
+        words: owners(x.name),
         say: x.summary || ENDED[x.status] || '',
         looked: lookedAt(x.steps),
         ai: x.ai || '',

@@ -191,6 +191,10 @@ describe('what is kept and shown', () => {
     expect(assistantRules({ today: '2026-12-23', mayPrepare: true })).not.toContain('marked wrong');
   });
 
+  it('shows only what the owner typed', () => {
+    expect(localEntries([{ ...task, name: 'Who owes me?\nCurrent title ID: all; screen: tab-intel' }])[0].words).toBe('Who owes me?');
+  });
+
   it('marks it in the record, and offers the button only on its own AI answers', () => {
     const lesson = makeLesson({ task, wanted: 'Count <b>', now: new Date(NOW) });
     const esc = (s) => String(s).replace(/</g, '&lt;');
