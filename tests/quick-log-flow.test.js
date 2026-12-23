@@ -238,9 +238,12 @@ describe('the card under the assistant ask box', () => {
   it('tells a thing that happened from a question', () => {
     expect(ql.looksLikeLog('sold two hound at the fair for 25 each')).toBe(true);
     expect(ql.looksLikeLog('spent 12 dollars on stamps')).toBe(true);
+    expect(ql.looksLikeLog('the $42 at the bank was personal')).toBe(false);
     expect(ql.looksLikeLog('how many hound have I sold?')).toBe(false);
     expect(ql.looksLikeLog('show me what I sold')).toBe(false);
     expect(ql.looksLikeLog('what needs doing today')).toBe(false);
+    // About something already in the records: the assistant puts it right, it is never logged as a new one.
+    for (const said of ['cancel the sale of 2 hound on June 6', 'that last sale of hound never happened', 'It was 12 hound at the fair, not 14', 'Bay Books gave me cash for the 3 hound they sold', 'I paid the author $50 in royalties for hound', 'we pay $12 every month for hosting', 'two hound got damaged, write them off']) expect(ql.looksLikeLog(said), said).toBe(false);
   });
 
   it('saves nothing until Log it, and takes back only what it saved', async () => {

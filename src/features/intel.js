@@ -32,10 +32,14 @@ import { INTEL_TOOL_SCHEMAS } from '../lib/publisher-intel-tools.js';
 import { assistantRules } from '../agent/rules.js';
 import { questionTools } from '../agent/toolset.js';
 import { onScreen } from '../agent/jobs.js';
+import { READ_THIS, givenBlock, givenSentHtml, shortGiven } from '../agent/given.js';
 import { FACE } from '../agent/views/note-view.js';
 import { entriesHtml } from '../agent/views/entries-view.js';
+import { pressHtml } from '../agent/views/press-view.js';
+import { planPress, pressGap, pressLine, sign } from '../agent/press-rules.js';
+import { doPress, pressBlocked } from '../agent/press-saves.js';
 import { lineText, moneyOf } from '../agent/entries.js';
-import { entriesContext, readCard, saveEntries, takeBackEntries, whyNotBack } from '../agent/record-entries.js';
+import { bankFor, currentBankData, entriesContext, needsBank, readCard, readyBank, readySteps, saveEntries, takeBackEntries, whyNotBack } from '../agent/record-entries.js';
 import { friendlyChatError, runIntelTurn } from '../lib/gemini-chat.js';
 import { askGeminiOrBackup } from '../lib/gemini-quota.js';
 import { friendlyOpenRouterError, runOpenRouterTurn } from '../lib/openrouter-chat.js';
@@ -44,19 +48,8 @@ import { friendlyVertexError, runVertexTurn, shortVertexModelLabel, vertexOn } f
 import { closeIntelExchange, trimIntelHistory } from '../lib/intel-history.js';
 import { EXPENSE_CATEGORIES } from './receipts.js';
 import { _tcBuildLedger, _tcGetTripsSummaryAll, saveTaxCenter } from './taxcentre.js';
-import { BANK_LOCAL_KEY } from '../lib/bank-match.js';
 import { lockedBankPeriodFor } from '../lib/bank-reconcile.js';
 import { expensesRepaidBySettlement } from '../lib/receipt-storage.js';
-
-function readCurrentBankData() {
-  try {
-    const uid = window._fbAuth?.currentUser?.uid || '';
-    const parsed = JSON.parse(localStorage.getItem(`${BANK_LOCAL_KEY}:${uid}`) || 'null');
-    return parsed && typeof parsed === 'object' ? parsed : null;
-  } catch {
-    return null;
-  }
-}
 
 const THREAD_KEY = 'lm_intel_thread';
 const DISCLOSURE_KEY = 'lm_intel_disclosure_v1';
@@ -94,6 +87,8 @@ function loadIntelThread() {
     // question boundaries may start halfway through a tool exchange.
     INTEL_HISTORY = trimIntelHistory(saved.history, HISTORY_LIMIT);
     for (const p of (Array.isArray(saved.proposals) ? saved.proposals : [])) {
+      // The app closed while a named button was being done, so nobody saw how it ended.
+      if (p?.kind === 'press' && p.how === 'pressing') p.how = 'unsure';
       if (p && p.id) INTEL_PROPOSALS.set(p.id, p);
     }
     // Ids restart past the highest saved one, not the saved count — only the last
@@ -233,6 +228,17 @@ const TOOL_LABELS = {
   findAnomalies: 'record checks',
   proposeEdits: 'changes for you to approve',
   recordEntries: 'entries for you to approve',
+  lookUpRecords: 'single records',
+  changeRecords: 'changes for you to approve',
+  sortBank: 'changes for you to approve',
+  changeSettings: 'changes for you to approve',
+  prepareButton: 'a button for you to press',
+  openCallStep: 'a button for you to press',
+  readerStep: 'a button for you to press',
+  shippingStep: 'a button for you to press',
+  moneyStep: 'a button for you to press',
+  tidyStep: 'a button for you to press',
+  appStep: 'a button for you to press',
   planJob: 'both apps',
 };
 
@@ -253,7 +259,7 @@ function intelErrorHtml(msg) {
 function intelMessageHtml(msg, i) {
   const mine = msg.role === 'you';
   const isError = !mine && msg.isError;
-  const body = mine ? escapeHtml(msg.text) : intelText(msg.text);
+  const body = mine ? (msg.given ? givenSentHtml(msg.given, escapeHtml) : '') + escapeHtml(msg.text) : intelText(msg.text);
   return `<article class="intel-msg ${mine ? 'is-you' : 'is-app'}${isError ? ' is-error' : ''}" id="intel-msg-${i}">
       ${mine ? '' : `<div class="intel-msg-avatar" aria-hidden="true">${FACE(36)}</div>`}
       <div class="intel-msg-content">
@@ -264,7 +270,7 @@ function intelMessageHtml(msg, i) {
           <button type="button" class="intel-msg-action" data-action="intel.copy" aria-label="Copy this answer" title="Copy">⧉</button>
         </div>`}`}
         ${(msg.plans || []).map(plan => intelPlanHtml(plan, i)).join('')}
-        ${(msg.proposals || []).filter(id => !(msg.plans || []).some(p => p.batch === id)).map(id => intelBatchHtml(INTEL_PROPOSALS.get(id))).join('')}
+        ${(msg.proposals || []).filter(id => !(msg.plans || []).some(p => p.batch === id || p.buttons?.includes(id))).map(id => intelBatchHtml(INTEL_PROPOSALS.get(id))).join('')}
       </div>
     </article>`;
 }
@@ -277,17 +283,18 @@ const findPlan = (key) => INTEL_MESSAGES[planAt(key)]?.plans.find((p) => p.key =
 function intelPlanHtml(plan, i) {
   const batch = INTEL_PROPOSALS.get(plan.batch);
   const old = planAt(plan.key) !== i;
-  return (window.shopAgent?.planHtml?.(plan, { old, batch }) || '') + (old ? '' : intelBatchHtml(batch));
+  return (window.shopAgent?.planHtml?.(plan, { old, batch }) || '')
+    + (old ? '' : intelBatchHtml(batch) + (plan.buttons || []).map((id) => intelBatchHtml(INTEL_PROPOSALS.get(id))).join(''));
 }
 
 function addProposal(batch) {
   const id = `b${++proposalSeq}`;
   // `skipped` is the publisher's own unticking and lives with the batch, so
   // it survives a re-render and a reload the way the batch itself does.
-  INTEL_PROPOSALS.set(id, { ...batch, id, status: 'open', skipped: [] });
+  INTEL_PROPOSALS.set(id, { ...batch, id, status: 'open', skipped: batch.skipped || [] });
   return id;
 }
-const shownPlan = ({ plan, batch }) => ({ ...plan, batch: batch ? addProposal(batch) : '' });
+const shownPlan = ({ plan, batch, buttons = [] }) => ({ ...plan, batch: batch ? addProposal(batch) : '', buttons: buttons.map(addProposal) });
 
 /** What a button did, told to the AI as an exchange so "make that 50" still makes sense. */
 const tellPlan = (words, plan) => [
@@ -332,10 +339,19 @@ function dropPlanned(key) {
   for (const b of INTEL_PROPOSALS.values()) if (b.planKey === key && b.status === 'open') b.status = 'dismissed';
 }
 
+const bankAsked = new Set();
+/** A card about the bank reads the bank lines, which open a moment after the app does: it is drawn again once they have. */
+function openBankFor(b) {
+  if (bankAsked.has(b.id)) return;
+  bankAsked.add(b.id);
+  const entries = b.items.map((it) => it.entry);
+  if (needsBank(entries)) bankFor(entries).then(() => renderIntel({ keep: true }));
+}
+
 /** An answered entries card, as it was recorded: the books have moved on since. */
 function keptCard(b) {
-  const rows = b.items.map((it) => ({ ref: it.ref, type: it.entry.type, off: b.skipped.includes(it.ref), line: it.line, who: it.entry.recipient || '', stop: '', notes: [] }));
-  return { rows, blocked: false, ...moneyOf(rows.filter((r) => !r.off && (!b.saved || b.saved.includes(r.ref)))) };
+  const rows = b.items.map((it) => ({ ref: it.ref, type: it.entry.type, act: it.entry.do, off: b.skipped.includes(it.ref), line: it.line, who: it.entry.recipient || '', whose: it.entry.whose, stop: '', notes: [] }));
+  return { rows, blocked: false, ...moneyOf(rows.filter((r) => !r.act && !r.off && (!b.saved || b.saved.includes(r.ref)))) };
 }
 
 /**
@@ -345,6 +361,7 @@ function keptCard(b) {
 async function recordEntriesCard(b) {
   const live = b.items.filter((it) => !b.skipped.includes(it.ref));
   if (!live.length || !isPublisherSession() || window.isAuthor?.()) return;
+  await bankFor(live.map((it) => it.entry));
   const operation = window.shopAgent;
   if (!operation?.ready()) {
     showToast('Wait until your current records have loaded.', 'warn'); return;
@@ -364,10 +381,11 @@ async function recordEntriesCard(b) {
   b.status = saved.length ? 'applied' : 'dismissed';
   b.problem = problem;
   await operation.result(b, saved.length ? 'Saved locally' : 'Changed', saved, saved.length ? { of: 'entries', lines: saved.map((it) => lineText(it.line)), logged } : {});
-  setIntelStatus(saved.length ? `${saved.length} recorded.` : 'Nothing was recorded.');
+  setIntelStatus(saved.length ? `${saved.length} saved.` : 'Nothing was saved.');
   saveIntelThread();
   renderIntel({ keep: true });
-  if (problem) showToast(saved.length ? `${saved.length} of ${live.length} recorded. ${problem}` : problem, 'warn', 6000);
+  if (problem) showToast(saved.length ? `${saved.length} of ${live.length} saved. ${problem}` : problem, 'warn', 6000);
+  else if (live[0].entry.type === 'change') showToast(saved.length === 1 ? 'Done' : `${saved.length} changes made`, 'ok', 3200);
   else showToast(saved.length === 1 ? 'Recorded' : `${saved.length} entries recorded`, 'ok', 3200);
 }
 
@@ -376,6 +394,74 @@ function markUndone(agentId) {
   for (const b of INTEL_PROPOSALS.values()) if (b.agentId === agentId) b.undone = true;
   saveIntelThread();
   renderIntel({ keep: true });
+}
+
+// ── WHAT CAN'T BE TAKEN BACK: ONE BUTTON EACH ────────────────────────────────
+
+/** The card of a named button, planned from the records as they are for as long as it waits. */
+function pressCard(b) {
+  if (b.status === 'open') b.plan = planPress(b.items[0].press, entriesContext());
+  return pressHtml(b, b.plan || {}, sign(b.plan?.seen || ''), escapeHtml);
+}
+
+/** What the owner types on a card is kept with it, so it is what goes out and what is still there tomorrow. */
+let wordsTimer;
+function typePressWords(el) {
+  const b = INTEL_PROPOSALS.get(el.dataset.batch);
+  if (b?.kind !== 'press' || b.status !== 'open' || isAuthor() || !b.plan?.edit?.some((f) => f.name === el.dataset.name)) return;
+  b.items[0].press[el.dataset.name] = el.value;
+  clearTimeout(wordsTimer);
+  wordsTimer = setTimeout(saveIntelThread, 800);
+}
+
+/** Whether a card still stands exactly as it was pressed. */
+const pressStands = (b) => planPress(b.items[0].press, entriesContext()).seen === b.plan?.seen;
+
+/** Do the one thing its button says. `mark` signs what the pressed card showed: if anything on it has changed, it is only drawn again. */
+async function pressButton(b, mark) {
+  clearTimeout(wordsTimer);
+  const again = (problem) => { b.problem = problem; renderIntel({ keep: true }); window.shopAgent?.changed(INTEL_PROPOSALS); };
+  const operation = window.shopAgent;
+  if (!operation?.ready()) { showToast('Wait until your current records have loaded.', 'warn'); return; }
+  const blocked = pressBlocked();
+  if (blocked) return again(blocked);
+  const [item] = b.items;
+  const plan = planPress(item.press, entriesContext());
+  if (plan.stop || sign(plan.seen) !== mark) return again(plan.stop ? '' : 'Something here has changed since it was drawn. Read it once more, then press.');
+  const gap = pressGap(plan);
+  if (gap) return again(gap);
+  Object.assign(b, { plan, problem: '', summary: plan.title });
+  Object.assign(item, pressLine(plan));
+  if (!(await operation.claim(b, b.items))) return;
+  // Kept before it is done: if the app closes half way, the card says to check instead of offering it again.
+  Object.assign(b, { status: 'applied', how: 'pressing', step: '' });
+  saveIntelThread();
+  renderIntel({ keep: true });
+  const out = await doPress(item.press, plan, {
+    segment: plan.segment,
+    onStep: (words) => {
+      b.step = words;
+      for (const el of document.querySelectorAll(`[data-press-step="${b.id}"]`)) el.textContent = words;
+    },
+  });
+  Object.assign(b, { step: '', said: out.said || '', links: out.links || [], problem: out.ok ? '' : out.problem });
+  if (out.ok || out.unsure) {
+    b.how = out.ok ? 'done' : 'unsure';
+    if (out.ok) b.summary = plan.summary;
+    await operation.result(b, out.ok ? 'Done' : 'Check this one', out.ok ? b.items : [], { of: 'press' });
+  } else {
+    await operation.result(b, 'Not done', [], { of: 'press' });
+    // That try is over in the record. The card can be pressed again as a new one.
+    b.status = 'dismissed';
+    saveIntelThread();
+    Object.assign(b, { status: 'open', how: '', agentId: crypto.randomUUID() });
+  }
+  const told = out.ok ? 'Done' : out.problem || 'The answer never came back. Look before you ask for it again.';
+  setIntelStatus(told);
+  saveIntelThread();
+  renderIntel({ keep: true });
+  showToast(told, out.ok ? 'ok' : 'warn', out.ok ? 3200 : 6000);
+  try { window.updateDash?.(); } catch { /* the job is done whatever a refresh does */ }
 }
 
 /**
@@ -389,6 +475,8 @@ function markUndone(agentId) {
  */
 function intelBatchHtml(b) {
   if (!b) return '';
+  if (b.kind === 'press') return pressCard(b);
+  if (b.kind === 'entries' && b.status === 'open') openBankFor(b);
   if (b.kind === 'entries') return entriesHtml(b, b.status === 'open' ? readCard(b) : keptCard(b), escapeHtml);
   const settled = b.status === 'applied' || b.status === 'dismissed';
 
@@ -835,10 +923,16 @@ function askOthers(shared, pref, backup, hasGemini) {
   });
 }
 
-async function sendIntelMessage() {
+/** What was handed over with the question now being asked. */
+let givenNow = null;
+const intelGiven = () => givenNow;
+
+/** `given` = { name, text } the owner handed over to read, people's details already out (agent/reading.js). */
+async function sendIntelMessage(given = null) {
   if (intelPending || isAuthor()) return;
   const input = $i('intel-input');
-  const question = (input?.value || '').trim();
+  const said = (input?.value || '').trim();
+  const question = said || (given ? READ_THIS : '');
   if (!question) return;
 
   const blocker = intelBlocker();
@@ -849,7 +943,9 @@ async function sendIntelMessage() {
   }
 
   input.value = '';
-  INTEL_MESSAGES.push({ role: 'you', text: question, at: Date.now() });
+  const words = given ? `${question}\n\n${givenBlock(given)}` : question;
+  givenNow = given;
+  INTEL_MESSAGES.push({ role: 'you', text: said === READ_THIS ? '' : said, at: Date.now(), ...(given ? { given: { name: given.name, sheet: given.text.includes('\t') } } : {}) });
   intelPending = true;
   intelAbort = new AbortController();
   setIntelStatus('Working it out…');
@@ -857,16 +953,16 @@ async function sendIntelMessage() {
 
   try {
     const agent = window.shopAgent;
-    const task = await agent?.start(question);
+    const task = await agent?.start(given ? `${question} (with ${given.name})` : question);
     let out;
     try {
       try {
-        out = await askWithFallback(question, intelProviderPref());
+        out = await askWithFallback(words, intelProviderPref());
       } catch (e) {
         // A plan is already made and waiting, so it is shown even when the words about it never came.
         const plans = agent?.takePlans?.() || [];
         if (!plans.length) throw e;
-        out = { text: '', toolCalls: [{ name: 'planJob' }], proposals: [], plans, history: tellPlan(question, plans.at(-1).plan) };
+        out = { text: '', toolCalls: [{ name: 'planJob' }], proposals: [], plans, history: tellPlan(words, plans.at(-1).plan) };
       }
       out.plans ||= agent?.takePlans?.() || [];
       // Each batch gets its own id before the question is written down, so the record knows what came of it.
@@ -874,7 +970,7 @@ async function sendIntelMessage() {
       if (agent) {
         await agent.finish(task, out.hitRoundCap ? 'Incomplete' : 'Answered', out.text, {
           ai: AI_NAMES[out.via] || 'Gemini', costMicros: out.costMicros || 0,
-          batches: [...out.proposals, ...out.plans.map((p) => p.batch).filter(Boolean)].map((b) => b.agentId),
+          batches: [...out.proposals, ...out.plans.flatMap((p) => [p.batch, ...(p.buttons || [])]).filter(Boolean)].map((b) => b.agentId),
           ...(out.plans.length ? { site: out.plans.flatMap((p) => p.plan.site) } : {}),
         });
       }
@@ -910,9 +1006,11 @@ async function sendIntelMessage() {
     // and is only ever cut where a question starts: a cut between a tool call
     // and its result is refused outright by Google AND by the backup, which
     // used to make the next follow-up fail on both.
-    INTEL_HISTORY = trimIntelHistory(closeIntelExchange(out.history, text || 'It is on the screen.'), HISTORY_LIMIT);
+    INTEL_HISTORY = trimIntelHistory(closeIntelExchange(shortGiven(out.history), text || 'It is on the screen.'), HISTORY_LIMIT);
     const staged = out.proposals.reduce((n, b) => n + (b.items ? b.items.length : 0), 0);
-    setIntelStatus(staged
+    setIntelStatus(out.proposals.some((b) => b.kind === 'press') && staged === out.proposals.length
+      ? 'Answered. It waits for your press.'
+      : staged
       ? `Answered, with ${staged} ${staged === 1 ? 'change' : 'changes'} for you to approve.`
       : 'Answered.');
   } catch (e) {
@@ -924,6 +1022,7 @@ async function sendIntelMessage() {
       const friendly = e?.claudeError ? `${own} — and Claude could not either: ${friendlyClaudeError(e.claudeError)}` : own;
       INTEL_MESSAGES.push({
         role: 'app', at: Date.now(), tools: [], isError: true, question,
+        ...(given ? { given } : {}),
         text: `I could not answer that — ${friendly}.`,
       });
       setIntelStatus('That question could not be answered.');
@@ -932,6 +1031,7 @@ async function sendIntelMessage() {
   } finally {
     intelPending = false;
     intelAbort = null;
+    givenNow = null;
     saveIntelThread();
     renderIntel();
   }
@@ -943,7 +1043,7 @@ function retryIntelQuestion(question) {
   const input = $i('intel-input');
   if (!input) return;
   input.value = question;
-  sendIntelMessage();
+  sendIntelMessage(INTEL_MESSAGES.findLast((m) => m.isError && m.question === question)?.given || null);
 }
 
 /** Copies one answer's plain text — never its markup — to the clipboard. */
@@ -1089,7 +1189,7 @@ function planEditUndo(items) {
   if (!items?.length || items.some(it => !it.restore?.length)) {
     throw new Error('This change was made before Undo existed. Use Preview undo instead.');
   }
-  const bankData = readCurrentBankData();
+  const bankData = currentBankData();
   const keys = new Map();
   for (const it of items) {
     const rec = liveRecordFor(it);
@@ -1161,9 +1261,10 @@ async function undoAppliedEdits(items) {
  * changes fail together and are reported together, rather than leaving the
  * publisher guessing which half of a batch landed.
  */
-async function applyIntelProposal(batchId) {
+async function applyIntelProposal(batchId, mark = '') {
   const b = INTEL_PROPOSALS.get(batchId);
   if (!b || b.status !== 'open' || isAuthor()) return;
+  if (b.kind === 'press') return pressButton(b, mark);
   if (b.kind === 'entries') return recordEntriesCard(b);
 
   // ⚡ Bolt Optimization: Use O(1) Set lookup and Loop Fusion
@@ -1207,7 +1308,7 @@ async function applyIntelProposal(batchId) {
   }
   if (live.some(it => b.skipped.includes(it.ref)) || live.length !== b.items.filter(it=>!b.skipped.includes(it.ref)).length) return;
 
-  const bankData = readCurrentBankData();
+  const bankData = currentBankData();
   const groups = new Map();
   for (const it of live) {
     const rec = liveRecordFor(it);
@@ -1342,7 +1443,8 @@ const intelActions = {
     Array.from(thread.querySelectorAll('.intel-tick')).find(btn =>
       btn.dataset.batch === batch && btn.dataset.ref === ref)?.focus({ preventScroll: true });
   },
-  'intel.apply': (el) => applyIntelProposal(el.dataset.batch),
+  'intel.apply': (el) => applyIntelProposal(el.dataset.batch, el.dataset.mark),
+  'intel.words': typePressWords,
   'intel.dismiss': (el) => dismissIntelProposal(el.dataset.batch),
   'intel.preview': previewIntelChanges,
   'intel.select': (el) => {
@@ -1359,7 +1461,11 @@ const intelActions = {
 
 export {
   stageAgentBatch,
+  pressStands,
   entriesContext,
+  bankFor,
+  readyBank,
+  readySteps,
   readCard,
   markUndone,
   takeBackEntries,
@@ -1379,6 +1485,7 @@ export {
   askIntelStarter,
   clearIntelThread,
   intelBefore,
+  intelGiven,
   lastIntelMessageAt,
   copyIntelAnswer,
   dismissIntelProposal,

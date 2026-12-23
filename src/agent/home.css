@@ -96,13 +96,33 @@ html:root:not(#_):not(#__):not(#___) {
   & .ag-asks { flex: none; display: flex; align-items: flex-end; gap: 4px; padding: 6px 6px 6px 20px; border-radius: 28px; background: var(--ag-well); }
   & .ag-asks:focus-within { box-shadow: 0 0 0 2px var(--ag-ink); }
   & .ag-asks textarea { flex: 1; min-width: 0; min-height: 44px !important; max-height: 160px; field-sizing: content; padding: 11px 0 !important; border: 0 !important; outline: 0 !important; box-shadow: none !important; resize: none; background: transparent !important; color: var(--text); font: 400 15px/22px var(--font-ui) !important; }
-  & .ag-asks textarea::placeholder { color: var(--ag-muted); opacity: 1; }
+  & .ag-asks textarea::placeholder { color: var(--ag-muted); opacity: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   & .ag-asks .ag-round { width: 44px; height: 44px; }
   & .ag-asks .ag-mic { background: none; }
   & .ag-asks .ag-send { background: var(--ag-ink); color: var(--ag-ink-on); }
 
-  /* The bigger jobs, beside the box to type in */
-  & .ag-asks:has(.ag-jobs):not(:has(.ag-jobs[hidden])) { padding-left: 6px; }
+  /* What was given to it to read, above the box until it is sent */
+  & .ag-given-wrap { flex: none; display: flex; flex-direction: column; gap: 8px; }
+  & .ag-given-wrap[hidden] { display: none; }
+  & .ag-given { display: flex; align-items: center; gap: 12px; margin: 0; padding: 8px 8px 8px 10px; border-radius: 20px; background: var(--ag-well); }
+  & .ag-given-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--ag-tile); color: var(--text); }
+  & .ag-given-words { flex: 1; min-width: 0; }
+  & .ag-given-words strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; }
+  & .ag-given-words small { display: block; font-size: 13px; line-height: 1.35; color: var(--ag-muted); overflow-wrap: anywhere; }
+  & .ag-given-see { flex: none; min-height: 44px; padding: 0 10px; border: 0; background: none; color: var(--text); font: 500 13px/1 var(--font-ui); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  & .ag-given .ag-round { background: none; }
+  & .ag-given-bad { padding-left: 18px; font-size: 14px; line-height: 1.4; color: var(--text); }
+  & .ag-given-bad span { flex: 1; }
+  & .ag-given-text { max-height: 200px; padding: 14px 16px; overflow: auto; border-radius: 20px; background: var(--ag-well); color: var(--text); font: 400 13px/1.5 var(--font-ui); white-space: pre-wrap; overflow-wrap: anywhere; }
+  & .ag-given-text table { width: auto; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  & .ag-given-text td { padding: 3px 20px 3px 0 !important; border: 0 !important; vertical-align: top; white-space: nowrap; font-size: 13px !important; }
+  & .ag-given-head td { font-weight: 600; }
+  & .ag-given-sent { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+  & .ag-given-sent:not(:last-child) { margin-bottom: 4px; }
+  & .ag-chat.is-over { outline: 2px dashed var(--ag-ink); outline-offset: -8px; }
+
+  /* A file or a bigger job, beside the box to type in */
+  & .ag-asks { padding-left: 6px; }
   & .ag-asks .ag-jobs { background: var(--ag-tile); anchor-name: --ag-jobs; margin-right: 4px; }
 
   /* Changes to this app's records, waiting for a yes in the chat */
@@ -153,10 +173,27 @@ html:root:not(#_):not(#__):not(#___) {
   & .ag-entered-figures strong { color: var(--text); font-weight: 600; }
   & .ag-entered .intel-tick { flex: none; align-self: center; }
   & .intel-tick.is-on { border-color: var(--ag-ink); background: var(--ag-ink); color: var(--ag-ink-on); }
-  & .ag-entered.is-off :is(.ag-entered-look, .ag-entered-what, .ag-entered-figures) { opacity: .5; }
+  & .ag-entered.is-off :is(.ag-entered-look, .ag-entered-what > :not(.ag-entered-note, .ag-problem), .ag-entered-figures) { opacity: .5; }
+  & .ag-entered.is-off .ag-entered-note { color: var(--text); }
+  & .ag-entered .intel-tick:not(.is-on) { background: none !important; box-shadow: inset 0 0 0 1.5px var(--ag-muted) !important; }
   & .ag-entries-total { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 20px; padding-top: 12px !important; border-top: 1px solid var(--cl-hair); color: var(--ag-muted); }
   & .ag-entries-total b { color: var(--text); font-weight: 700; }
   & .ag-entries-left { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 14px; background: var(--ag-well); font-size: 13px; }
+  /* What can't be taken back, behind its own button */
+  & .ag-press { width: 100%; box-sizing: border-box; }
+  & .ag-press > header { align-items: flex-start; }
+  & .ag-press dl { display: grid; grid-template-columns: minmax(84px, max-content) minmax(0, 1fr); gap: 0 20px; margin: 0; }
+  & .ag-press dl > div { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; padding: 10px 0; border-top: 1px solid var(--cl-hair); }
+  & .ag-press dt { margin: 0; color: var(--ag-muted); font-weight: 400; }
+  & .ag-press dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+  & .ag-press .ag-form { gap: 14px; }
+  & .ag-press .ag-form label { display: flex; flex-direction: column; gap: 8px; }
+  & .ag-press .ag-form input { width: 100%; box-sizing: border-box; min-height: 46px; padding: 0 14px !important; border: 0 !important; border-radius: 16px !important; background: var(--ag-well) !important; color: var(--text); font: 400 15px/1.45 var(--font-ui) !important; }
+  & .ag-press .ag-form input:focus-visible { outline: 3px solid var(--cl-focus) !important; outline-offset: 2px; }
+  & .ag-press .ag-form textarea { field-sizing: content; max-height: 420px; }
+  & .ag-press .ag-press-warn { padding: 12px 14px; border-radius: 14px; background: var(--ag-well); }
+  & .ag-press .ag-b { height: auto; white-space: normal; text-align: center; text-decoration: none; }
+  & .ag-press > small { margin-top: -6px; font-size: 13px; color: var(--ag-muted); }
   & .ag-plan-draft p { margin: 0 0 12px; padding: 0; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
   & .ag-pack { margin: 0; padding: 0; list-style: none; font-size: 14px; }
   & .ag-pack li { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-top: 1px solid var(--cl-hair); }
@@ -278,8 +315,10 @@ html:root:not(#_):not(#__):not(#___) {
     & .ag-tile { padding: 16px; }
     & .ag-chat { gap: 12px; padding: 0; border-radius: 0; background: none; }
     & .ag-scroll { gap: 0; padding: 16px; border-radius: 22px; background: var(--ag-tile); }
+    & :is(.ag-given, .ag-given-text) { background: var(--ag-tile); }
+    & .ag-given-icon { background: var(--ag-well); }
     & .ag-asks { border: 5px solid var(--ag-tile); border-radius: 34px; }
-    & .ag-asks textarea, & .ag-form textarea, & .ag-find :is(input, select) { font-size: 16px !important; }
+    & .ag-asks textarea, & .ag-form textarea, & .ag-press .ag-form input, & .ag-find :is(input, select) { font-size: 16px !important; }
     & .ag-desk:not([data-view="rules"]) .ag-side, & .ag-desk[data-view="rules"] .ag-chat, & .ag-side > .ag-yes { display: none !important; }
     & .ag-b { min-height: 44px; border-radius: 22px; }
     & .ag-round { width: 44px; height: 44px; }
@@ -296,6 +335,8 @@ html:root:not(#_):not(#__):not(#___) {
     & .ag-desk .intel-msg:has(.ag-plan, .ag-entries) { flex-direction: column; }
     & .ag-desk .intel-msg:has(.ag-plan, .ag-entries) .intel-msg-content { width: 100%; }
     & .ag-entries { padding: 16px; }
+    & .ag-press dl { grid-template-columns: minmax(56px, max-content) minmax(0, 1fr); gap: 0 14px; }
+    & .ag-press .ag-answer > * { flex: 1 1 auto; }
     & .ag-entered { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; gap: 6px 12px; }
     & .ag-entered-figures:empty { display: none; }
     & .ag-entered-figures { grid-column: 2; grid-row: 2; display: flex; align-items: baseline; gap: 12px; text-align: left; }
@@ -325,6 +366,13 @@ html:root:not(#_):not(#__):not(#___) {
     & .ag-detail-head h2 { font-size: 21px; }
     & .ag-detail-foot .ag-b { flex: 1; min-height: 50px; border-radius: 25px; }
     & .ag-detail-foot .ag-learnt .ag-b { flex: none; min-height: 44px; border-radius: 22px; }
+  }
+}
+/* Every button big enough for a thumb, on the older pages and the drawer too. */
+@media (max-width: 768px) {
+  html:root:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) :is(.ag-root, .ag-drawer) {
+    & .btn { min-height: 44px !important; }
+    & .ag-ledger > summary { box-sizing: border-box; min-height: 44px; padding-block: 12px; }
   }
 }
 /* The jobs menu is a .cl-menu, whose own rules (colophon-popups.css) are stronger than the ones above. */

@@ -675,7 +675,7 @@
      .composer-preview-pane — renders the real outgoing email; it must show
                        what the recipient will see, not what the author prefers.
      #pw-gate        — the sign-in poster is already a black/cream art piece.
-     .send-log-console, .mock-sheets-* — terminal and spreadsheet skeuomorphs
-                       that are dark in both themes by design.
+     .send-log-console — a terminal skeuomorph
+                       that is dark in both themes by design.
      .publisher-action-banner — a fixed red alert band; it must not soften.
    ═══════════════════════════════════════════════════════════════════════════ */

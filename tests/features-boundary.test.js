@@ -121,7 +121,11 @@ const MAIN_IMPORT_BUDGET = {
   // currency helpers now come from that sibling. What is left mints door-price
   // links through the Stripe helper and its key, jumps to the POS tab, and
   // shows toasts.
-  'fair-kit.js': 4,
+  // 4 -> 3 when the screen moved out to fair-setup.js: the jump went with it.
+  'fair-kit.js': 3,
+  // Set at extraction: the coming trips (TAX_CENTER), the role check that hides
+  // them from an author, the jump to the POS tab, today and showToast.
+  'fair-setup.js': 5,
   // Set at extraction: the valuation reads every book's state (BOOKS,
   // BOOK_LIST, states, defaultState, activeBook, isTestBook), the dated FX
   // cache, and writes write-offs into TAX_CENTER and through saveState; the
@@ -343,6 +347,10 @@ describe('feature module boundary', () => {
 const MIN_EXPORTS = {
   // The pictures in the Colophon tiles: only drawing, no records.
   'bento.js': 8,
+  // The fair's printed sheets, each one plain data in and a page out.
+  'fair-kit.js': 8,
+  // One screen: start it, open it, switch to it, and which half is showing.
+  'fair-setup.js': 4,
   'intel.js': 12,
   'receipt-finder.js': 4,
   // One tab in the receipts window: mount it, and show one charge from a link.
@@ -453,9 +461,9 @@ describe('feature modules are the only home of what they own', () => {
         // guards the inverse: that the import block is real and non-empty.
         // New composed features may belong to another feature rather than
         // main.js. Check the actual owner without introducing a needless cycle.
-        const owner = file === 'receipt-finder.js'
-          ? fs.readFileSync(path.join(featureDir, 'receipts.js'), 'utf8') : mainJs;
-        const prefix = file === 'receipt-finder.js' ? './' : './features/';
+        const parent = { 'receipt-finder.js': 'receipts.js', 'fair-kit.js': 'fair-setup.js' }[file];
+        const owner = parent ? fs.readFileSync(path.join(featureDir, parent), 'utf8') : mainJs;
+        const prefix = parent ? './' : './features/';
         const m = owner.match(
           new RegExp(`import\\s*\\{([^}]*)\\}\\s*from\\s*'${prefix}${file.replace('.', '\\.')}'`));
         expect(m).not.toBeNull();

@@ -5,13 +5,14 @@
 import { RETURN_CONDITIONS, SALE_CHANNELS, SALE_PAYMENTS, checkInTurn, shopInBook } from '../lib/quick-log.js';
 import { fmt, getBookCurrencyCode, getSym, normalizeCurrencyCode, roundCents } from '../lib/money.js';
 import { isbnCheckDigitValid } from '../lib/intel-write-registry.js';
+import { lookChange, readChanges } from './change-rules.js';
 
 const S = { type: 'STRING' };
 const N = { type: 'NUMBER' };
 const WHOLE = { type: 'INTEGER' };
 const DAY = { type: 'STRING', description: 'YYYY-MM-DD' };
 export const ENTRY_TYPES = ['sale', 'gift', 'cost', 'sent_to_shop', 'shop_sold', 'shop_returned', 'reprint', 'new_shop', 'new_book', 'new_fair'];
-const MAX_ENTRIES = 20;
+const MAX_ENTRIES = 50;
 
 export const entriesTool = {
   name: 'recordEntries',
@@ -28,8 +29,8 @@ export const entriesTool = {
           required: ['type'],
           properties: {
             type: { type: 'STRING', enum: ENTRY_TYPES },
-            bookId: S,
-            copies: WHOLE,
+            bookId: { ...S, description: 'new_shop: the book it is going to sell' },
+            copies: { ...WHOLE, description: '"A copy" is 1' },
             priceEach: { ...N, description: 'sale, shop_sold: what one copy sold for. new_book: its list price' },
             total: { ...N, description: 'sale, shop_sold: only when the owner gave the total and not the price of one' },
             amount: { ...N, description: 'cost: what was spent. reprint: what the print run cost. new_book: what it cost to make. new_fair: its budget' },
@@ -168,6 +169,10 @@ const newShop = (e) => ({ id: `new:${key(e.shopName)}`, name: e.shopName, rate: 
 function step(world, e, ctx) {
   const no = (reason) => ({ result: { blocking: [reason], notes: [] }, world });
   const yes = (next, notes = []) => ({ result: { blocking: [], notes }, world: { ...world, ...next } });
+  if (e.type === 'change') {
+    const seen = lookChange(e, ctx);
+    return seen.stop ? no(seen.stop) : { result: { blocking: [], notes: seen.notes || [], line: seen.line }, world };
+  }
   if (e.type === 'expense' && e.bookId && !own(world.books, e.bookId)) return no('That book is not in the catalogue.');
   if (['reprint', 'newshop'].includes(e.type) && !own(world.books, e.bookId)) return no('That book is not in the catalogue.');
   if (e.type === 'reprint') {
@@ -212,6 +217,8 @@ const shortDay = (d) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString('en-CA
 const DAYS = (from, to) => (to && to !== from ? `${shortDay(from)} to ${shortDay(to)}` : shortDay(from));
 /** What the card and the record say about one entry. `was` and `now` are the copies here, when they move. */
 function lineOf(e, before, after, result) {
+  // What a change does is read with the record itself (change-rules.js). One that can't be done keeps the line it had.
+  if (e.type === 'change') return result.line || null;
   const book = own(after.books, e.bookId) ? after.books[e.bookId] : null;
   const stock = (w) => (own(w.states, e.bookId) ? Number(w.states[e.bookId].stock) || 0 : 0);
   const when = shortDay(e.date);
@@ -237,25 +244,63 @@ export const lineText = (l) => [l.title, l.sub].filter(Boolean).join(' · ');
 
 const worldOf = (ctx) => ({ books: ctx.books || {}, states: ctx.states || {}, fairs: fairNames(ctx.taxCenter) });
 
+/** Counts that carry on from the change above it on the same card. `moved` keeps how far each book has gone. */
+function carryOn(line, bookId, moved) {
+  if (line?.now === undefined) return line;
+  const by = moved.get(bookId) || 0;
+  moved.set(bookId, by + line.now - line.was);
+  return by ? { ...line, was: line.was + by, now: line.now + by } : line;
+}
+const TOO_MANY = 'With what is above it, that is more copies than are here.';
+
 /** Every entry checked in order: `[{ entry, result, line }]`. A left-out one takes no part. */
 export function checkEntries(entries, ctx) {
   let world = worldOf(ctx);
   const added = new Set();
+  const moved = new Map();
   return entries.map((entry) => {
     // A second reprint of one book counts on from the first.
     const e = entry.type === 'reprint' && added.has(entry.bookId) ? { ...entry, moved: true } : entry;
     if (!e.include) return { entry, result: { blocking: [], notes: [] }, line: null };
     const out = step(world, e, ctx);
-    const line = lineOf(e, world, out.world, out.result);
+    let line = lineOf(e, world, out.world, out.result);
+    if (e.type === 'change' && line) {
+      line = carryOn(line, e.bookId, moved);
+      if (line.now < 0) out.result.blocking.push(TOO_MANY);
+    }
     if (e.type === 'reprint' && !out.result.blocking.length) added.add(e.bookId);
     world = out.world;
     return { entry, result: out.result, line };
   });
 }
 
+const ALREADY = 'One just like this is already recorded.';
+/**
+ * Whether the records already hold an entry like this one: the same book, copies, day and price, or the same cost.
+ * Each record answers for one entry only, so two real sales alike on one day are not both doubted.
+ */
+function alreadyThere(ctx) {
+  const used = new Set();
+  const same = (a, b) => Math.abs((Number(a) || 0) - (Number(b) || 0)) < 0.005;
+  return (e) => {
+    const s = ctx.states?.[e.bookId] || {};
+    const each = e.price ?? Number(ctx.books?.[e.bookId]?.listPrice);
+    const ledger = (type) => (s.ledger || []).filter((r) => r.type === type && r.date === e.date && Number(r.qty) === e.qty && key(r.storeName) === key(e.shopName));
+    const like = {
+      sale: () => (s.hist || []).filter((h) => !h.consignmentLink && h.date === e.date && Number(h.qty) === e.qty && same(h.price, each)),
+      dropoff: () => ledger('Shipment'),
+      shopsale: () => ledger('Sale'),
+      expense: () => (e.bookId ? s.expenses || [] : ctx.taxCenter?.businessExpenses || []).filter((c) => c.date === e.date && same(c.origAmount ?? c.amount, e.amount)),
+    }[e.type]?.() || [];
+    const hit = like.find((r) => !used.has(r));
+    if (hit) used.add(hit);
+    return Boolean(hit);
+  };
+}
+
 /**
  * args (the AI's) → `{ ok, batch }` for the card, or `{ ok: false, error, rejected }`.
- * ctx: { books, states, taxCenter, today, categories, categorize, baseCurrency }
+ * ctx: { books, states, taxCenter, today, categories, categorize, baseCurrency, given (from a list or message the owner handed over: what is already recorded starts unticked) }
  */
 export function prepareEntries(args, ctx) {
   const list = Array.isArray(args?.entries) ? args.entries : [];
@@ -265,35 +310,70 @@ export function prepareEntries(args, ctx) {
   const kept = [];
   const rejected = [];
   const reprinted = new Set();
+  const known = alreadyThere(ctx);
   const take = (entry, extra = []) => {
+    const again = known(entry);
+    if (again && ctx.given) {
+      kept.push({ entry, line: lineOf(entry, world, world, { blocking: [ALREADY] }), notes: [ALREADY], off: true });
+      return;
+    }
     const out = step(world, entry.type === 'reprint' && reprinted.has(entry.bookId) ? { ...entry, moved: true } : entry, ctx);
     if (out.result.blocking.length) { rejected.push({ at: '', reason: out.result.blocking.join(' ') }); return; }
     if (entry.type === 'reprint') reprinted.add(entry.bookId);
     const line = lineOf(entry, world, out.world, out.result);
     world = out.world;
-    kept.push({ entry, line, notes: extra });
+    kept.push({ entry, line, notes: again ? [...extra, `${ALREADY} Leave this out if it is the same one.`] : extra });
   };
-  for (const raw of list) {
+  for (const said of list) {
+    // A new shop said without its book is there for the copies going to it in the same breath.
+    const going = said?.type === 'new_shop' && !said.bookId && list.find((e) => e !== said && e?.bookId && key(e.shop) === key(said.shop || said.name));
+    const raw = going ? { ...said, bookId: going.bookId } : said;
     const got = read(raw, world, ctx);
     if (!got.entry) { rejected.push({ at: '', reason: got.reason }); continue; }
     const e = got.entry;
     // A shop that already sells another book is put on this one's list too, with the details it has there.
     if (e.type === 'dropoff' && !shopInBook(world.states[e.bookId]?.stores, e.shopName)) {
-      const known = shopElsewhere(world.states, e.shopName);
-      if (known) take({ type: 'newshop', date: e.date, include: true, bookId: e.bookId, shopName: known.name, rate: known.rate ?? 40, city: known.city || '' });
+      const shop = shopElsewhere(world.states, e.shopName);
+      if (shop) take({ type: 'newshop', date: e.date, include: true, bookId: e.bookId, shopName: shop.name, rate: shop.rate ?? 40, city: shop.city || '' });
       else if (e.shopName) { rejected.push({ at: '', reason: `${e.shopName} is not one of the shops yet. If it is a new shop, send new_shop first in the same call.` }); continue; }
     }
     take(e, got.notes);
   }
-  if (!kept.length) return { ok: false, error: rejected[0]?.reason || 'None of that could be recorded.', rejected };
+  return cardFrom(kept, rejected, args, 'things to record');
+}
+
+/**
+ * What the AI asked to put right, or one of the money jobs (change-rules.js), as the same kind of card.
+ * ctx is prepareEntries' own, with `bankData` for the months already matched to the bank.
+ */
+export function prepareChanges(args, ctx) {
+  if (!Array.isArray(args?.changes) || !args.changes.length) return { ok: false, error: 'No change was given.' };
+  if (args.changes.length > MAX_ENTRIES) return { ok: false, error: `That is ${args.changes.length} at once. ${MAX_ENTRIES} is the most for one card.` };
+  const { entries, rejected } = readChanges(args, ctx);
+  const kept = [];
+  const moved = new Map();
+  for (const entry of entries) {
+    const seen = lookChange(entry, ctx);
+    if (seen.stop) { rejected.push({ at: '', reason: seen.stop }); continue; }
+    if (seen.line.now + (moved.get(entry.bookId) || 0) < 0) { rejected.push({ at: '', reason: TOO_MANY }); continue; }
+    kept.push({ entry: seen.seen === undefined ? entry : { ...entry, seen: seen.seen }, line: carryOn(seen.line, entry.bookId, moved) });
+  }
+  return cardFrom(kept, rejected, args, 'changes');
+}
+
+/** The checked entries as one card, and what the AI is told about it. */
+function cardFrom(kept, rejected, args, many) {
+  if (!kept.length) return { ok: false, error: rejected[0]?.reason || 'None of that could be prepared.', rejected };
   const items = JSON.parse(JSON.stringify(kept.map(({ entry, line, notes }, i) => ({
     ref: `r${i + 1}`, entry, line, record: line.title, fieldLabel: line.sub, fieldName: entry.type,
     before: null, beforeText: line.was === undefined ? '' : `${line.was} here`, after: null,
     afterText: line.now === undefined ? '' : `${line.now} here`, risk: 'money', ...(notes?.length ? { said: notes } : {}),
   }))));
+  const skipped = items.filter((_i, n) => kept[n].off).map((i) => i.ref);
   return {
-    ok: true, ready: items.map((i) => lineText(i.line)), rejected,
-    batch: { kind: 'entries', summary: items.length === 1 ? items[0].record : `${items.length} things to record`, items, rejected, warnings: [], ...(args.replaces === true ? { replaces: true } : {}) },
+    ok: true, ready: items.filter((i) => !skipped.includes(i.ref)).map((i) => lineText(i.line)), rejected,
+    ...(skipped.length ? { alreadyRecorded: items.filter((i) => skipped.includes(i.ref)).map((i) => lineText(i.line)) } : {}),
+    batch: { kind: 'entries', summary: items.length === 1 ? items[0].record : `${items.length} ${many}`, items, rejected, warnings: [], ...(skipped.length ? { skipped } : {}), ...(args.replaces === true ? { replaces: true } : {}) },
   };
 }
 
@@ -303,9 +383,9 @@ export function cardOf(batch, ctx) {
   const checked = checkEntries(batch.items.map((i) => ({ ...i.entry, include: !skipped.has(i.ref) })), ctx);
   const rows = batch.items.map((i, n) => {
     const { result, line } = checked[n];
-    return { ref: i.ref, type: i.entry.type, off: skipped.has(i.ref), line: line || i.line, who: i.entry.recipient || '', stop: result.blocking.join(' '), notes: [...(i.said || []), ...(result.info || []), ...result.notes] };
+    return { ref: i.ref, type: i.entry.type, ...(i.entry.do ? { act: i.entry.do } : {}), off: skipped.has(i.ref), line: line || i.line, who: i.entry.recipient || '', whose: i.entry.whose, stop: result.blocking.join(' '), notes: [...(i.said || []), ...(result.info || []), ...result.notes] };
   });
-  return { rows, blocked: rows.some((r) => r.stop), ...moneyOf(rows.filter((r) => !r.off)) };
+  return { rows, blocked: rows.some((r) => r.stop), ...(rows.some((r) => r.act) ? { money: null } : moneyOf(rows.filter((r) => !r.off))) };
 }
 /** Money in and money out, only when the card is all in one currency. */
 export function moneyOf(rows) {

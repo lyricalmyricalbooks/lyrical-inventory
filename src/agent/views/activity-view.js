@@ -106,6 +106,8 @@ function originLabel(x) {
   if (x.kind === 'finding' || x.source === 'mail' || x.source === 'schedule') {
     return 'Existing scheduled email check';
   }
+  if (x.of === 'press') return 'A button you pressed';
+  if (x.of === 'entries' && x.logged?.[0]?.kind === 'change') return 'Changed with the assistant';
   if (x.kind === 'quicklog' || x.of === 'entries') return 'Logged from the assistant';
   if (INVOICE_KINDS.includes(x.kind)) return 'Done from the assistant';
   if (x.opType === BOOK_EXPENSE_OP_TYPE || x.kind === 'receipt') {
@@ -122,6 +124,7 @@ function reversibilitySummary(x, isExpOp) {
     if (x.expenseStatus === 'unknown') return 'Verify saved records before retrying.';
     if (x.expenseStatus === 'failed') return 'Not saved — safe to review and approve again.';
   }
+  if (x.kind === 'receipt' && x.of === 'press') return x.items?.length ? 'This one has no Undo.' : x.status === 'Not done' || x.status === 'Changed' ? 'Nothing was done.' : 'It may have gone through. Check before you ask for it again.';
   if ((x.kind === 'receipt' && x.items?.length) || x.kind === 'quicklog' || INVOICE_KINDS.includes(x.kind)) return 'You can undo this.';
   if (x.kind === 'proposal' && x.status === 'open') return 'Draft only — not applied.';
   return 'Recorded for review history.';
@@ -156,7 +159,7 @@ function renderEntryCard(x, { btn, esc, line, card, hasExecution }) {
     (x.kind === 'quicklog' && !x.undoneAt ? btn('undo-log', 'Undo', x.id) : '') +
     (x.kind === 'invoice-made' && !x.undoneAt ? btn('undo-invoice', 'Undo', x.id) : '') +
     (x.kind === 'invoice-paid' && !x.undoneAt ? btn('undo-payment', 'Undo', x.id) : '') +
-    (!isExpOp && x.kind === 'receipt' && x.items?.length && !x.undoneAt
+    (!isExpOp && x.kind === 'receipt' && x.of !== 'press' && x.items?.length && !x.undoneAt
       ? x.of === 'entries'
         ? btn('undo-entries', 'Undo', x.id)
         : x.items.every((i) => i.restore?.length)

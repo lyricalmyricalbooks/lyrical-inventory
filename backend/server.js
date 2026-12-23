@@ -639,7 +639,8 @@ const server = http.createServer(async (req, res) => {
 });
 
 if (process.env.NODE_ENV !== 'test') {
-  server.listen(PORT, () => {
+  // This computer only: BACKEND_HOST=0.0.0.0 opens it to the Wi-Fi on purpose.
+  server.listen(PORT, process.env.BACKEND_HOST || '127.0.0.1', () => {
     console.log(`Backend listening on http://localhost:${PORT}`);
   });
 }

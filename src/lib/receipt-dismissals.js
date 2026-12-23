@@ -33,3 +33,10 @@ export function rememberDismissedReceipt(receipt, storage = globalThis.localStor
     return false;
   }
 }
+
+/** A discarded receipt that is wanted after all. */
+export function forgetDismissedReceipt(receipt, storage = globalThis.localStorage) {
+  const dismissed = dismissedKeys(storage);
+  if (!dismissed.delete(dismissalKey(receipt))) return;
+  try { storage?.setItem(STORAGE_KEY, JSON.stringify([...dismissed])); } catch (_) { /* it stays discarded on this device */ }
+}

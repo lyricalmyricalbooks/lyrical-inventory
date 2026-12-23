@@ -21,6 +21,9 @@ import './styles/colophon-refine.css';
 import './styles/colophon-popups.css';
 import './styles/colophon-filled.css';
 import './styles/colophon-rooms.css';
+import './styles/colophon-lists.css';
+import './styles/colophon-more.css';
+import './styles/fair-setup.css';
 import './styles/opencall-own.css';
 import { coverHtml, moveHtml, personHtml, renderTodayBento, showOnlyTodo, storeBarHtml, todoBoardHtml } from './features/bento.js';
 import { plural } from './lib/plural.js';
@@ -900,43 +903,10 @@ import {
 } from './features/customers.js';
 import {
   activePOSSubTab,
-  renderSalesTrackerBookList,
-  _stOnHandHint,
-  _stUpdatePackTotal,
-  _stReadPresetForm,
-  _stApplyPresetToForm,
-  renderQRPrintBookList,
-  _qrpSelectedPriceCurrencies,
-  _qrReadPresetForm,
-  _qrApplyPresetToForm,
-  renderFairKitBookList,
-  renderFairKitPresetPicker,
-  fairKitPresets,
-  findFairKitPreset,
-  fairKitPresetSummary,
-  fairKitMode,
-  _fkBookPrintsQR,
-  _fkSelectionCounts,
-  _fkPackedTotal,
-  _fkUpdateSummary,
-  _fkOpenQrPrintWindow,
+  initFairSetup,
   switchPOSSubTab,
-  fairKitSearchFilter,
-  salesTrackerQtyInput,
-  openFairKitModal, reviewFairPacking,
-  fairKitSelectAll,
-  fkFocusFirstGap,
-  salesTrackerAddCustom,
-  salesTrackerRemoveCustom,
-  fkPresetSelected,
-  fkSaveFairPreset,
-  fkDeleteFairPreset,
-  fairKitSelectionChanged,
-  fairKitModeChanged,
-  printSalesTracker,
-  printPaymentQRCodes,
-  printFairKit,
-} from './features/fair-kit.js';
+  openFairKitModal,
+} from './features/fair-setup.js';
 import {
   _posSlugId,
   renderPosBookModalQR,
@@ -1077,6 +1047,7 @@ import {
   invoicesVisibleHere,
   isDynamicStripeLink,
   markInvoicePaidFromView,
+  sendInvoiceFromView,
   nextInvoiceNumber,
   onDiscountInput,
   onDiscountTypeChange,
@@ -1134,6 +1105,7 @@ import {
 } from './features/dashboard.js';
 import {
   addSaleToState,
+  editHistEntry,
   recordGratuity,
   recordOrder,
   recordOrderPendingTransfer,
@@ -1142,7 +1114,7 @@ import {
   voidHistEntry,
   writeOrderToLedger,
 } from './features/sales-ledger.js';
-import { recordStoreReturn, recordStoreSale, shipToStore, syncLedgerVoid, voidStoreEntry } from './features/consignment-moves.js';
+import { editStoreEntry, recordStoreReturn, recordStoreSale, shipToStore, storeSalePrice, syncLedgerVoid, voidStoreEntry } from './features/consignment-moves.js';
 import {
   applyAll,
   applyOne,
@@ -1223,16 +1195,17 @@ import {
   verifyUrl,
 } from './features/sheets-bridge.js';
 import { sheetTabKey } from './lib/sheet-sync.js';
-import { IN_PERSON_CHANNELS, channelStats, hasOwnChannel } from './lib/channel-mix.js';
+import { IN_PERSON_CHANNELS } from './lib/channel-mix.js';
 import { mapImportRow, planImportRefunds } from './lib/import-columns.js';
 import { csvToObjects, toCsv } from './lib/csv.js';
 import { plainChanges, kindLabel, parseBuildDate, relativeWhen, dayHeading } from './lib/whats-new.js';
 import { downloadText, downloadCsv } from './lib/download.js';
 import { OC_STAGES } from './lib/opencall.js';
-import { deriveOnHand, syncStoredStock, buildOrderTimeline, inventoryBreakdown, deduplicateDirectConsignmentSales, recalculateBookStatsFromHistory, orderStockPreview, orderStockPreviewCopy, deriveStockBreakdown, transferAuthorStock, isVoidStale, stockToReturn, takeSaleStock } from './lib/inventory.js';
+import { deriveOnHand, syncStoredStock, buildOrderTimeline, inventoryBreakdown, deduplicateDirectConsignmentSales, recalculateBookStatsFromHistory, orderStockPreview, orderStockPreviewCopy, deriveStockBreakdown, transferAuthorStock, isVoidStale } from './lib/inventory.js';
 import { fairSyncPill } from './lib/fair-mode.js';
-import { histMirrorForLedger, reconcileConsignmentMirrors, syncHistMirrorFromLedger, ledgerSaleIndexForHistMirror, consignmentSyncPayload, collectUniqueConsignmentStores, consignmentLedgerTotals, storeBalanceSlug, storeBalanceComparison } from './lib/consignment.js';
-import { reminderSettings, reminderBlockReason, invoiceReminderState, dueForReminder, dueForReminderTomorrow, buildReminderEmail, canSendNow, daysLate, describeReminderSweep, describeReminderNotice, sampleReminderInvoice } from './lib/payment-reminders.js';
+import { histMirrorForLedger, reconcileConsignmentMirrors, ledgerSaleIndexForHistMirror, consignmentSyncPayload, collectUniqueConsignmentStores, consignmentLedgerTotals, storeBalanceSlug, storeBalanceComparison } from './lib/consignment.js';
+import { payLinkLetter } from './lib/pay-link-letter.js';
+import { reminderSettings, reminderBlockReason,invoiceReminderState, dueForReminder, dueForReminderTomorrow, buildReminderEmail, canSendNow, daysLate, describeReminderSweep, describeReminderNotice, sampleReminderInvoice } from './lib/payment-reminders.js';
 import { LEDGER_TYPE_FILTERS, emptyLedgerFilter, ledgerFilterIsActive, ledgerStoreOptions, filterLedgerEntries, ledgerTypeCounts, describeLedgerFilter, ledgerTotalsScope } from './lib/consignment-ledger-filter.js';
 import { filterHistoryRows, historySearchIsActive, describeHistorySearch } from './lib/order-history-search.js';
 import { resolveCountryCode } from './lib/countries.js';
@@ -1575,11 +1548,11 @@ export function saveCatalogWithDeletions() {
     });
 }
 const DEFAULT_BOOKS = {
-  altrove: { id: 'altrove', title: 'Un Fantastico Altrove', author: 'Silvia Clo Di Gregorio', isbn: '—', maxPrint: 120, listPrice: 40, currency: '€', threshold: 15, productionCost: 0, paymentLink: 'https://paypal.me/lyricalmyricalbooks', accent: '#c8913a', accentBg: 'rgba(200,145,58,.1)', urlParam: 'altrove', authorPassword: 'silvia2025' },
-  hound: { id: 'hound', title: 'The Hound', author: '', isbn: '—', maxPrint: 300, listPrice: 65, currency: 'CA$', threshold: 30, productionCost: 15000, paymentLink: 'https://paypal.me/lyricalmyricalbooks', accent: '#3a7cc8', accentBg: 'rgba(58,124,200,.1)', urlParam: 'hound', authorPassword: 'hound2025' },
-  archaeology: { id: 'archaeology', title: 'Archaeology of Presence', author: 'Ilaria di Benedetto', isbn: '—', maxPrint: 80, listPrice: 40, currency: '€', threshold: 10, productionCost: 0, paymentLink: 'https://paypal.me/lyricalmyricalbooks', accent: '#7a5c3a', accentBg: 'rgba(122,92,58,.1)', urlParam: 'archaeology', authorPassword: 'ilaria2025' },
-  sistema: { id: 'sistema', title: 'Sistema_non_autorizzato', author: 'Maria Luna Tucci', isbn: '—', maxPrint: 60, listPrice: 40, currency: '€', threshold: 8, productionCost: 0, paymentLink: 'https://paypal.me/lyricalmyricalbooks', accent: '#2a7a5c', accentBg: 'rgba(42,122,92,.1)', urlParam: 'sistema', authorPassword: 'marialuna2025' },
-  collective: { id: 'collective', title: 'Collective Photobook', author: 'Lyricalmyrical Books', isbn: '—', maxPrint: 100, listPrice: 40, currency: '€', threshold: 10, productionCost: 0, paymentLink: 'https://paypal.me/lyricalmyricalbooks', accent: '#c8913a', accentBg: 'rgba(200,145,58,.1)', urlParam: 'collective', authorPassword: 'collective2025' }
+  altrove: { id: 'altrove', title: 'Un Fantastico Altrove', author: 'Silvia Clo Di Gregorio', isbn: '—', maxPrint: 120, listPrice: 40, currency: '€', threshold: 15, productionCost: 0, paymentLink: 'https://paypal.me/lyricalmyricalbooks', accent: '#c8913a', accentBg: 'rgba(200,145,58,.1)', urlParam: 'altrove' },
+  hound: { id: 'hound', title: 'The Hound', author: '', isbn: '—', maxPrint: 300, listPrice: 65, currency: 'CA$', threshold: 30, productionCost: 15000, paymentLink: 'https://paypal.me/lyricalmyricalbooks', accent: '#3a7cc8', accentBg: 'rgba(58,124,200,.1)', urlParam: 'hound' },
+  archaeology: { id: 'archaeology', title: 'Archaeology of Presence', author: 'Ilaria di Benedetto', isbn: '—', maxPrint: 80, listPrice: 40, currency: '€', threshold: 10, productionCost: 0, paymentLink: 'https://paypal.me/lyricalmyricalbooks', accent: '#7a5c3a', accentBg: 'rgba(122,92,58,.1)', urlParam: 'archaeology' },
+  sistema: { id: 'sistema', title: 'Sistema_non_autorizzato', author: 'Maria Luna Tucci', isbn: '—', maxPrint: 60, listPrice: 40, currency: '€', threshold: 8, productionCost: 0, paymentLink: 'https://paypal.me/lyricalmyricalbooks', accent: '#2a7a5c', accentBg: 'rgba(42,122,92,.1)', urlParam: 'sistema' },
+  collective: { id: 'collective', title: 'Collective Photobook', author: 'Lyricalmyrical Books', isbn: '—', maxPrint: 100, listPrice: 40, currency: '€', threshold: 10, productionCost: 0, paymentLink: 'https://paypal.me/lyricalmyricalbooks', accent: '#c8913a', accentBg: 'rgba(200,145,58,.1)', urlParam: 'collective' }
 };
 
 // `early` is a catalog read startup began before the mode flags arrived, from
@@ -2267,7 +2240,7 @@ let _ccCtx = null;
 
 // Rates keyed by the entry date they apply to. Populated on demand from the FX
 // APIs; '' is the key for undated records (rollups, list price, store balances).
-async function _ccFetchRates(from, to, dates) {
+export async function _ccFetchRates(from, to, dates) {
   const out = {};
   const live = await fetchLiveRate(from, to);
   if (live && live.rate) out[''] = live.rate;
@@ -2484,6 +2457,17 @@ function applyCurrencyResult(result, book, state) {
   return applied;
 }
 
+/** Rewrite one book's amounts in another currency, or mark them as already being in it, and save. */
+export async function restateBook(bookId, result) {
+  const book = BOOKS[bookId], s = states[bookId];
+  const applied = applyCurrencyResult(result, book, s);
+  recomputeAfters(s, book);
+  await saveState(bookId);
+  await saveCatalogWithDeletions();
+  renderAll(); updateDash(); renderCurrent();
+  return applied;
+}
+
 // Repair entry point for a book whose history is stranded in a previous
 // currency — the state this app lands in when the currency was changed before
 // this dialog existed. Reachable from the History tab's reconciliation strip.
@@ -2509,11 +2493,7 @@ export async function restateBookCurrency() {
   });
   if (!result) return;
 
-  const applied = applyCurrencyResult(result, book, s);
-  recomputeAfters(s, book);
-  await saveState(activeBook);
-  await saveCatalogWithDeletions();
-  renderAll(); updateDash(); renderCurrent();
+  const applied = await restateBook(activeBook, result);
   showToast(result.mode === 'relabel'
     ? `✓ ${applied.stamped} record${applied.stamped === 1 ? '' : 's'} relabelled as ${result.to}`
     : `✓ ${applied.converted} amount${applied.converted === 1 ? '' : 's'} restated into ${result.to}`);
@@ -2885,7 +2865,9 @@ async function deleteBook(id) {
 }
 
 /** Take a book off this device and the cloud. Whoever calls it has already asked. */
-export async function dropBookRecord(id) {
+export async function dropBookRecord(id, { fresh = false } = {}) {
+  if (fresh) await syncCatalog();
+  if (!BOOKS[id]) return;
   delete BOOKS[id];
   refreshBookList();
   delete states[id];
@@ -4512,6 +4494,9 @@ function reportMergeOutcome(bookId, conflicts) {
 // on the Backups tab (which authors can't open), and restoring rewrites a
 // book's ledger, which author sessions never do.
 
+/** The records two devices changed at once and that still wait for a choice. */
+export const openSyncClashes = () => listConflicts(syncConflictStorage());
+
 function syncConflictStorage() {
   try { return window.localStorage; } catch { return null; }
 }
@@ -4586,7 +4571,7 @@ function syncConflictIndex(id) {
   return listConflicts(syncConflictStorage()).findIndex(e => e.id === id);
 }
 
-function keepSyncConflict(id) {
+export function keepSyncConflict(id) {
   const entries = listConflicts(syncConflictStorage());
   const index = entries.findIndex(e => e.id === id);
   if (index === -1) { afterSyncConflictAction(0); return; }
@@ -4595,7 +4580,8 @@ function keepSyncConflict(id) {
   afterSyncConflictAction(index);
 }
 
-async function restoreSyncConflict(id) {
+/** Use the other device's version of a record. `asked` is the helper's card, which said what is replaced. */
+export async function restoreSyncConflict(id, { asked = false } = {}) {
   if (!isPublisherSession()) { showToast('Only the publisher can change these records.', 'err'); return; }
   const entry = listConflicts(syncConflictStorage()).find(e => e.id === id);
   if (!entry) { afterSyncConflictAction(0); return; }
@@ -4619,7 +4605,7 @@ async function restoreSyncConflict(id) {
     return;
   }
   if (target.status === 'changed' || target.status === 'missing') {
-    const ok = await confirmDialog(
+    const ok = asked || await confirmDialog(
       target.status === 'missing'
         ? `“${summary}” has been deleted on this device since the two versions clashed. Using the other device's version will add it back to ${book.title}.`
         : `“${summary}” has been edited again on this device since the two versions clashed. Using the other device's version will replace those newer edits as well.`,
@@ -6347,7 +6333,7 @@ export function switchTab(name) {
               syncConflictCount: safeRead(() => listConflicts(syncConflictStorage()).length, 0),
             };
           },
-          intel: () => intelScreen.get(), switchTab, switchBook, editBook: openEditBookField, openTodoItem, openFairKitModal: reviewFairPacking, attention: visibleAttentionResult, remindInvoice: remindInvoiceFromList,
+          intel: () => intelScreen.get(), switchTab, switchBook, editBook: openEditBookField, openTodoItem, openFairKitModal, attention: visibleAttentionResult, remindInvoice: remindInvoiceFromList,
           fixControl: (fix, cls) => fixControlHtml(fix, cls, { arrow: false }),
           sheets: () => sheetsUrl,
           hasSheets: () => hasBackend('sheets', sheetsUrl),
@@ -6819,12 +6805,7 @@ function renderAllBooksStrips(allBooksVisible) {
     const promised = promisedPreorders(s.hist);
     const accentPair = getAccentFillPair(book.accent);
     return `<div class="book-strip" style="--accent-color: ${accent}; --accent-color-bg: ${escapeHtml(book.accentBg)}; --accent-color-light: ${escapeHtml(lightenColor(book.accent, 0.25))}; --accent-text: ${escapeHtml(getPaperSafeText(book.accent))}; --accent-fill: ${escapeHtml(accentPair.fill)}; --accent-contrast: ${escapeHtml(accentPair.label)};">
-      <div class="book-cover-3d" aria-hidden="true">
-        <div class="book-cover-spine"></div>
-        <div class="book-cover-front">
-          <div class="book-cover-deco"></div>
-        </div>
-      </div>
+      <div class="book-cover-3d" aria-hidden="true">${coverHtml(book, BOOK_LIST.indexOf(book))}</div>
       <div class="book-strip-info">
         <div class="book-strip-title">${escapeHtml(book.title)}</div>
         <div class="book-strip-meta">
@@ -7349,6 +7330,12 @@ function setChBookSearch(query) {
   renderChannelAnalytics();
 }
 
+/** "3 sales · 10 copies", in words rather than "txn" and "u". */
+function channelVolume(x) {
+  const sales = Number(x.txns) || 0, copies = Number(x.units) || 0;
+  return `${sales} ${sales === 1 ? 'sale' : 'sales'} · ${copies} ${copies === 1 ? 'copy' : 'copies'}`;
+}
+
 function renderChannelAnalytics() {
   const host = $('all-ch-analytics');
   if (!host) return;
@@ -7403,7 +7390,7 @@ function renderChannelAnalytics() {
     const share = grandRev > 0 ? x.revenue / grandRev * 100 : 0;
     const col = channelColor(x.chan);
     const name = escapeHtml(chanLabel(x.chan));
-    const volume = `${x.txns} txn · ${x.units} u`;
+    const volume = channelVolume(x);
     return `<div class="ch-row">
       <div class="ch-row-name"><span class="ch-dot" style="background:${escapeHtml(col)}"></span><span>${name}</span></div>
       <div class="ch-row-track" role="img" aria-label="${name} generated ${share.toFixed(0)}% of ${curCode} revenue"><div class="ch-row-fill" style="width:${share.toFixed(2)}%;background:${escapeHtml(col)};"></div></div>
@@ -7420,10 +7407,10 @@ function renderChannelAnalytics() {
         <div class="ch-summary-total mono-num">${fmt(grandRev, cur)}</div>
       </div>
       <div class="ch-summary-stats">
-        <div class="ch-stat"><span>Transactions</span><strong class="mono-num">${grandTxn}</strong></div>
-        <div class="ch-stat"><span>Units</span><strong class="mono-num">${grandU}</strong></div>
-        <div class="ch-stat"><span>Per transaction</span><strong class="mono-num">${fmt(avgOrder, cur)}</strong></div>
-        <div class="ch-stat"><span>Per unit</span><strong class="mono-num">${fmt(avgUnit, cur)}</strong></div>
+        <div class="ch-stat"><span>Sales</span><strong class="mono-num">${grandTxn}</strong></div>
+        <div class="ch-stat"><span>Copies</span><strong class="mono-num">${grandU}</strong></div>
+        <div class="ch-stat"><span>Per sale</span><strong class="mono-num">${fmt(avgOrder, cur)}</strong></div>
+        <div class="ch-stat"><span>Per copy</span><strong class="mono-num">${fmt(avgUnit, cur)}</strong></div>
       </div>
     </div>
     <div class="ch-insight">
@@ -7436,7 +7423,7 @@ function renderChannelAnalytics() {
         <div>Share of revenue</div>
         <div class="ch-row-pct">%</div>
         <div class="ch-row-rev">Revenue</div>
-        <div class="ch-row-vol">Volume</div>
+        <div class="ch-row-vol">What sold</div>
       </div>
       ${chartRows}
       <div class="ch-row ch-row-total">
@@ -7444,7 +7431,7 @@ function renderChannelAnalytics() {
         <div></div>
         <div class="ch-row-pct mono-num">100%</div>
         <div class="ch-row-rev mono-num">${fmt(grandRev, cur)}</div>
-        <div class="ch-row-vol mono-num">${grandTxn} txn · ${grandU} u</div>
+        <div class="ch-row-vol mono-num">${channelVolume({ txns: grandTxn, units: grandU })}</div>
       </div>
     </div>
   </div>`;
@@ -7455,7 +7442,6 @@ function renderChannelAnalytics() {
       `<div class="ch-seg" style="width:${b.total > 0 ? c.rev / b.total * 100 : 0}%;background:${escapeHtml(channelColor(c.chan))}" title="${escapeHtml(chanLabel(c.chan))}: ${fmt(c.rev, b.cur)}"></div>`
     ).join('') || `<div class="ch-seg" style="width:100%;background:var(--cream3)"></div>`;
     const legend = b.channels.map(c => {
-      const isTop = c.chan === b.bestChan;
       // Rows with real transactions drill into that book + channel's order history.
       const clickable = c.txns > 0;
       const jsChan = (c.chan || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
@@ -7468,14 +7454,14 @@ function renderChannelAnalytics() {
         : ` class="ch-leg-row"`;
       return `<div${tap}>
         <span class="ch-dot" style="background:${escapeHtml(channelColor(c.chan))}"></span>
-        <span class="ch-leg-name">${escapeHtml(chanLabel(c.chan))}${isTop ? ' <span class="pill gold ch-top">TOP</span>' : ''}</span>
+        <span class="ch-leg-name">${escapeHtml(chanLabel(c.chan))}</span>
         <span class="ch-leg-pct mono-num">${c.share.toFixed(0)}%</span>
         <span class="ch-leg-val mono-num">${fmt(c.rev, b.cur)}</span>
-        <span class="ch-leg-meta mono-num">${c.txns} txn · ${c.units} u${clickable ? ' <span class="ch-leg-go">›</span>' : ''}</span>
+        <span class="ch-leg-meta mono-num">${channelVolume(c)}${clickable ? ' <span class="ch-leg-go">›</span>' : ''}</span>
       </div>`;
     }).join('');
     return `<div class="ch-book-card">
-      <div class="ch-book-head"><span class="ch-book-title">${escapeHtml(b.title)}</span><span class="ch-book-total mono-num">${fmt(b.total, b.cur)}</span></div>
+      <div class="ch-book-head">${coverHtml(b, BOOK_LIST.findIndex(x => x.id === b.id))}<span class="ch-book-title">${escapeHtml(b.title)}</span><span class="ch-book-total mono-num">${fmt(b.total, b.cur)}</span></div>
       <div class="ch-stack">${segs}</div>
       <div class="ch-legend">${legend}</div>
     </div>`;
@@ -7678,7 +7664,8 @@ function dismissTodoSignal(id) {
   showToast('Dismissed — restore it anytime from the bottom of the list', 'ok', 3200);
 }
 
-function restoreDismissedTodoSignals() {
+export const hiddenTodoCount = () => Object.keys(getDismissedTodoSignals()).length;
+export function restoreDismissedTodoSignals() {
   try {
     localStorage.removeItem(TODO_DISMISSED_KEY);
   } catch (e) {
@@ -9761,13 +9748,15 @@ function calcManualFxRate() {
 
 // ── ARTIST PAYMENT LINK
 function saveArtistPaymentLink() {
-  const val = ($('artist-pay-link-input').value || '').trim();
-  const s = getState();
-  s.artistPaymentLink = val;
-  // Also store on book object so publisher can read it
-  getBook().artistPaymentLink = val;
-  saveState(activeBook);
+  keepArtistPaymentLink(activeBook, ($('artist-pay-link-input').value || '').trim());
   showToast('✓ Payment link saved');
+}
+
+export function keepArtistPaymentLink(bookId, link) {
+  states[bookId].artistPaymentLink = link;
+  // Also store on book object so publisher can read it
+  BOOKS[bookId].artistPaymentLink = link;
+  return saveState(bookId);
 }
 
 function renderArtistReimburseBanner() {
@@ -9915,10 +9904,8 @@ async function handleImportFile(event) {
       if (modalTitle) modalTitle.textContent = 'Import order history';
       const warnBox = $('import-warning-box');
       if (warnBox) {
-        warnBox.style.background = '';
-        warnBox.style.borderLeftColor = '';
-        warnBox.style.color = '';
-        warnBox.innerHTML = `⚠ This will <strong>add</strong> these rows to the current book's history. It will not overwrite existing data. Stock and revenue will be recalculated.`;
+        warnBox.classList.remove('is-danger');
+        warnBox.innerHTML = 'These orders are <strong>added</strong> to this book\'s history. Nothing already there is changed. Stock and sales are worked out again.';
       }
       const confirmBtn = $('import-confirm-btn');
       if (confirmBtn) {
@@ -10368,28 +10355,31 @@ export function isSubmissionApproved(s, type, subKey) {
   return rows.some(r => r && r.fromSubmission === ref) || (type === 'expenses' && receiptAdditionApplied(rows, ref));
 }
 
-window.approveSubmission = async function (type, subKey) {
-  const queue = window.authorSubmissions[activeBook]?.[type] || {};
+// `asked`: agreed on the assistant's own button. The book may not be the one on
+// screen, and the screen stays where it is.
+window.approveSubmission = async function (type, subKey, { bookId = activeBook, asked = false } = {}) {
+  const queue = window.authorSubmissions[bookId]?.[type] || {};
   if (!queue[subKey]) return;
-  const flightKey = `${activeBook}:${type}:${subKey}`;
+  const flightKey = `${bookId}:${type}:${subKey}`;
   if (_submissionsInFlight.has(flightKey)) return;
+  const repaint = () => (asked ? renderCurrent() : updateDash());
   // Normally the ledger row itself proves a prior approval (handled below, which also
   // retries clearing the queue entry); this is only the fallback for a row we can't see.
-  if (_approvedSubmissionKeys.has(flightKey) && !isSubmissionApproved(getState(), type, subKey)) { showToast('⚠ Already added to the ledger - it just could not be cleared from the queue. Reload and reject it.', 'warn'); return; }
+  if (_approvedSubmissionKeys.has(flightKey) && !isSubmissionApproved(states[bookId] || getState(), type, subKey)) { showToast('⚠ Already added to the ledger - it just could not be cleared from the queue. Reload and reject it.', 'warn'); return; }
   _submissionsInFlight.add(flightKey);
   try {
     const raw = JSON.parse(queue[subKey].data);
-    const s = getState();
+    const s = states[bookId] || getState();
 
     if (isSubmissionApproved(s, type, subKey)) {
       // Recorded on an earlier approval whose queue entry could not be removed.
       // Never record it again; just try to clear the leftover entry.
       _approvedSubmissionKeys.add(flightKey);
-      const cleared = await window._fbDeleteSubmission(activeBook, type, subKey) !== false;
+      const cleared = await window._fbDeleteSubmission(bookId, type, subKey) !== false;
       showToast(cleared
         ? '\u2713 Already in the ledger - removed the leftover from the pending list'
         : '\u26a0 Already in the ledger, but it could not be cleared from the pending list. Do not approve it again.', cleared ? 'ok' : 'warn');
-      updateDash();
+      repaint();
       return;
     }
 
@@ -10403,24 +10393,25 @@ window.approveSubmission = async function (type, subKey) {
           : '⚠ This request has no receipts in it. Reject it instead.', 'warn', 6000);
         return;
       }
-      saveState(activeBook);
-      if (await window._fbDeleteSubmission(activeBook, type, subKey) === false) {
+      saveState(bookId);
+      if (await window._fbDeleteSubmission(bookId, type, subKey) === false) {
         _approvedSubmissionKeys.add(flightKey);
         showToast('⚠ Receipts added, but the request could not be cleared from the pending list. Do not approve it again.', 'warn');
       } else showToast(`✓ ${done.added} receipt${done.added === 1 ? '' : 's'} added to "${done.expense.desc}"`);
-      updateDash();
-      renderExpenses();
+      repaint();
+      if (!asked) renderExpenses();
     } else if (type === 'expenses') {
       if (!s.expenses) s.expenses = [];
 
       raw.fromSubmission = submissionRef(type, subKey);
       s.expenses.unshift(raw);
-      saveState(activeBook);
-      if (await window._fbDeleteSubmission(activeBook, type, subKey) === false) {
+      saveState(bookId);
+      if (await window._fbDeleteSubmission(bookId, type, subKey) === false) {
         _approvedSubmissionKeys.add(flightKey);
         showToast('⚠ Expense added, but it could not be cleared from the pending list. Do not approve it again.', 'warn');
       } else showToast('✓ Expense approved and added to ledger');
-      updateDash();
+      repaint();
+      if (asked) return;
       switchTab('dashboard');
       setTimeout(() => {
         const expBanner = $('d-expenses-sect');
@@ -10429,21 +10420,19 @@ window.approveSubmission = async function (type, subKey) {
     } else if (type === 'sales') {
       let pendingTransfer = false;
       if (isDirectToArtistSale(raw)) {
-        recordOrderPendingTransfer(raw.num, raw.chan, raw.qty, raw.price, raw.notes, raw.payment, raw.date, submissionRef(type, subKey));
+        withActiveBook(bookId, () => recordOrderPendingTransfer(raw.num, raw.chan, raw.qty, raw.price, raw.notes, raw.payment, raw.date, submissionRef(type, subKey)));
         pendingTransfer = true;
-        const newest = getState().artistTransfers.at(-1);
-        if (newest) {
-          const bookId = activeBook;
-          mintArtistTransferPayLink(bookId, newest.id, { quiet: true }).then(() => mintArtistTransferBundleLink(bookId));
-        }
+        const newest = s.artistTransfers.at(-1);
+        if (newest) mintArtistTransferPayLink(bookId, newest.id, { quiet: true }).then(() => mintArtistTransferBundleLink(bookId));
       } else {
-        recordOrder(raw.num, raw.chan, raw.qty, raw.price, raw.notes, raw.payment, { date: raw.date, enteredBy: 'Artist', extra: { fromSubmission: submissionRef(type, subKey) } });
+        withActiveBook(bookId, () => recordOrder(raw.num, raw.chan, raw.qty, raw.price, raw.notes, raw.payment, { date: raw.date, enteredBy: 'Artist', extra: { fromSubmission: submissionRef(type, subKey) } }));
       }
-      if (await window._fbDeleteSubmission(activeBook, type, subKey) === false) {
+      if (await window._fbDeleteSubmission(bookId, type, subKey) === false) {
         _approvedSubmissionKeys.add(flightKey);
         showToast('⚠ Sale added, but it could not be cleared from the pending list. Do not approve it again.', 'warn');
       } else showToast('✓ Sale approved and added to ledger');
-      updateDash();
+      repaint();
+      if (asked) return;
       if (pendingTransfer) {
         switchTab('dashboard');
         setTimeout(() => {
@@ -10459,16 +10448,22 @@ window.approveSubmission = async function (type, subKey) {
   }
 }
 
-window.rejectSubmission = async function (type, subKey) {
-  const flightKey = `${activeBook}:${type}:${subKey}`;
-  if (_submissionsInFlight.has(flightKey)) return;
-  if (!(await confirmDialog('Reject this submission from the author?', { okLabel: 'Reject', danger: true }))) return;
+/** True when the entry is gone from the author's waiting list. `asked` as above. */
+window.rejectSubmission = async function (type, subKey, { bookId = activeBook, asked = false } = {}) {
+  const flightKey = `${bookId}:${type}:${subKey}`;
+  if (_submissionsInFlight.has(flightKey)) return false;
+  if (!asked && !(await confirmDialog('Reject this submission from the author?', { okLabel: 'Reject', danger: true }))) return false;
   _submissionsInFlight.add(flightKey);
   try {
-    await window._fbDeleteSubmission(activeBook, type, subKey);
+    if (await window._fbDeleteSubmission(bookId, type, subKey) === false) {
+      showToast('⚠ Could not remove it. Check your connection and try again.', 'warn');
+      return false;
+    }
     showToast('Submission removed', 'warn');
-    if (activeBook === 'all') updateAllOverview();
+    if (asked) renderCurrent();
+    else if (activeBook === 'all') updateAllOverview();
     else { updateDash(); renderHist(); renderExpenses(); }
+    return true;
   } finally {
     _submissionsInFlight.delete(flightKey);
   }
@@ -10488,7 +10483,7 @@ function transferPaidReturnUrl(ids) {
 // one transfer and keep its URL on the record, so the author's "Send" button
 // opens Stripe with the amount already filled in. The Stripe key never leaves
 // the publisher's device — authors only ever see the finished link.
-async function mintArtistTransferPayLink(bookId, transferId, { quiet = false } = {}) {
+export async function mintArtistTransferPayLink(bookId, transferId, { quiet = false } = {}) {
   if (!isPublisherSession() || !getReconStripeKey()) return null;
   const book = BOOKS[bookId];
   const s = states[bookId];
@@ -10662,7 +10657,7 @@ function settleArtistSettlementFromStripe(payment, bookId) {
   };
 }
 
-function markArtistTransferReceived(transferId, bookId = activeBook, { chargeId = '', quiet = false } = {}) {
+export function markArtistTransferReceived(transferId, bookId = activeBook, { chargeId = '', quiet = false } = {}) {
   const s = states[bookId], book = BOOKS[bookId];
   if (!s || !book) return false;
   const t = (s.artistTransfers || []).find(x => x.id === transferId);
@@ -10783,8 +10778,9 @@ export function settleArtistTransfersFromStripe(payment) {
 // assumes the artist forwards the full gross — this credits the sale to revenue,
 // records the artist's share as already-paid (they kept the cash), and treats the
 // publisher cut as already received — nothing is left owing on this sale.
-async function settleArtistTransferKeepShare(transferId) {
-  const s = getState(), book = getBook();
+// `asked` (here and below): the owner already said yes, on the assistant's own button.
+export async function settleArtistTransferKeepShare(transferId, { bookId = activeBook, asked = false } = {}) {
+  const s = states[bookId], book = BOOKS[bookId];
   const t = s.artistTransfers.find(x => x.id === transferId);
   if (!t) return;
   if (transferAmount(t) == null) {
@@ -10801,7 +10797,7 @@ async function settleArtistTransferKeepShare(transferId) {
   const share = heldSaleShare(book, s, h, t.total);
   const publisherCut = +(t.total - share).toFixed(2);
 
-  if (!(await confirmDialog(
+  if (!asked && !(await confirmDialog(
     `Settle ${escapeHtml(t.num)} — artist keeps their ${fmt(share, book.currency)} share?\n\n` +
     `The full ${fmt(t.total, book.currency)} sale is booked to revenue. The artist's ` +
     `${fmt(share, book.currency)} share is recorded as paid (they kept the cash), and your ` +
@@ -10830,8 +10826,9 @@ async function settleArtistTransferKeepShare(transferId) {
   }
 
   s.artistTransfers = s.artistTransfers.filter(x => x.id !== transferId);
-  renderHist(); updateDash(); renderArtistTransfers(); await saveState(activeBook);
-  const nativeCurS = normalizeCurrencyCode(getBookCurrencyCode(book), 'CAD');
+  if (bookId === activeBook) { renderHist(); updateDash(); renderArtistTransfers(); }
+  await saveState(bookId);
+  const nativeCurS= normalizeCurrencyCode(getBookCurrencyCode(book), 'CAD');
   const cadEquivS = cadEquivalentForSale({ nativeCurrency: nativeCurS, totalNative: t.total, payment: t.payment });
   syncToSheets({
     type: 'order', book: book.title, date: (h && h.date) || t.date || today(), num: t.num, chan: t.chan, qty: t.qty, price: t.price, total: t.total, stockAfter: s.stock, notes: (t.notes || '') + ' [ARTIST KEPT SHARE]',
@@ -10843,13 +10840,14 @@ async function settleArtistTransferKeepShare(transferId) {
     convertedTotal: cadEquivS
   });
   showToast(`✓ Settled — artist kept ${fmt(share, book.currency)}; your ${fmt(publisherCut, book.currency)} cut received`);
+  return true;
 }
 
 // Settle a held transfer where the artist keeps the FULL gross — the publisher
 // forgives their cut entirely. The full sale is booked to revenue and the full
 // gross is recorded as a payout to the artist (they owe nothing further).
-async function settleArtistTransferKeepAll(transferId) {
-  const s = getState(), book = getBook();
+export async function settleArtistTransferKeepAll(transferId, { bookId = activeBook, asked = false } = {}) {
+  const s = states[bookId], book = BOOKS[bookId];
   const t = s.artistTransfers.find(x => x.id === transferId);
   if (!t) return;
   if (transferAmount(t) == null) {
@@ -10869,7 +10867,7 @@ async function settleArtistTransferKeepAll(transferId) {
   const share = heldSaleShare(book, s, h, t.total);
   const forgivenCut = roundCents(Math.max(0, t.total - share));
 
-  if (!(await confirmDialog(
+  if (!asked && !(await confirmDialog(
     `Settle ${escapeHtml(t.num)} — artist keeps everything?\n\n` +
     `The full ${fmt(t.total, book.currency)} sale is booked to revenue. The artist's ` +
     `${fmt(share, book.currency)} share is recorded as paid, and your ${fmt(forgivenCut, book.currency)} ` +
@@ -10898,8 +10896,9 @@ async function settleArtistTransferKeepAll(transferId) {
   });
 
   s.artistTransfers = s.artistTransfers.filter(x => x.id !== transferId);
-  renderHist(); updateDash(); renderArtistTransfers(); await saveState(activeBook);
-  const nativeCurA = normalizeCurrencyCode(getBookCurrencyCode(book), 'CAD');
+  if (bookId === activeBook) { renderHist(); updateDash(); renderArtistTransfers(); }
+  await saveState(bookId);
+  const nativeCurA= normalizeCurrencyCode(getBookCurrencyCode(book), 'CAD');
   const cadEquivA = cadEquivalentForSale({ nativeCurrency: nativeCurA, totalNative: t.total, payment: t.payment });
   syncToSheets({
     type: 'order', book: book.title, date: (h && h.date) || t.date || today(), num: t.num, chan: t.chan, qty: t.qty, price: t.price, total: t.total, stockAfter: s.stock, notes: (t.notes || '') + ' [ARTIST KEPT ALL — PUBLISHER CUT FORGIVEN]',
@@ -10911,6 +10910,7 @@ async function settleArtistTransferKeepAll(transferId) {
     convertedTotal: cadEquivA
   });
   showToast(`✓ Settled — artist keeps full ${fmt(t.total, book.currency)}; your ${fmt(forgivenCut, book.currency)} cut forgiven`);
+  return true;
 }
 
 // Per-device memory of "Stripe confirmed this payment" (Stripe's redirect back
@@ -11055,11 +11055,8 @@ function showThanksPopup({ stamp = 'Paid', title = 'Thank you!', body = '' } = {
 // onto the payment-link box; falls back to copying the message.
 function askAuthorForPayLink() {
   const book = getBook();
-  const url = `${location.origin}${location.pathname}?setup=paylink`;
-  const first = (book.author || '').split(' ')[0] || 'there';
-  const subject = `Add your payment link — ${book.title}`;
-  const body = `Hi ${first},\n\nI'd like to pay you back for your expenses on ${book.title}, but I don't have a payment link for you yet.\n\nIt takes a minute:\n1. Open this link and sign in: ${url}\n2. Paste your PayPal.me link or Interac email into the "Your payment link" box.\n3. Press Save.\n\nThat's it — I'll send the money there.\n\nThanks!`;
-  const to = (book.authorEmail || '').trim();
+  const { subject, body } = payLinkLetter(book);
+  const to= (book.authorEmail || '').trim();
   if (to) {
     window.location.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
     return;
@@ -11094,7 +11091,7 @@ function goToPayLinkSetup() {
 window.goToPayLinkSetup = goToPayLinkSetup;
 
 // The Stripe link minted for this transfer, if it still matches the amount.
-function transferPayUrl(t) {
+export function transferPayUrl(t) {
   const amt = transferAmount(t);
   return t && t.payUrl && amt != null && Number(t.payAmount) === amt && t.payLinkV === TRANSFER_LINK_VERSION ? t.payUrl : '';
 }
@@ -12217,7 +12214,7 @@ export function settleLedgerSalePaid(s, e) {
 // Decision #1: when the last unpaid linked sale of an invoice becomes paid via
 // the ledger, auto-flip the invoice to PAID. Only flips draft/sent invoices; skips
 // cancelled/already-paid and invoices with zero resolvable (non-voided) sales.
-function maybeAutoPayInvoiceForLedger(s, e) {
+export function maybeAutoPayInvoiceForLedger(s, e) {
   if (!e || !e.invoiceId) return;
   const inv = (s.invoices || []).find(i => i.id === e.invoiceId);
   if (!inv || (inv.status !== 'draft' && inv.status !== 'sent')) return;
@@ -12840,7 +12837,7 @@ let editCtx = null; // { kind:'hist'|'ledger', idx, snapshot }
 // Locate the payout recorded when a direct-to-artist sale was settled as
 // "artist keeps all" (publisher cut forgiven). Returns the index in
 // s.artistPayouts, or -1 if none matches this order number.
-function findKeptAllPayout(s, num) {
+export function findKeptAllPayout(s, num) {
   if (!s.artistPayouts || !num) return -1;
   const kept = p => !p.voided && p.method === 'Kept from direct sale (full)';
   // The payout names its sale; an older one without that is found by its note,
@@ -12858,14 +12855,17 @@ function findKeptAllPayout(s, num) {
 // was already booked at settlement time, so it is left untouched.
 async function convertKeptAllToReceived() {
   if (!editCtx || editCtx.kind !== 'hist') return;
-  const s = getState(), book = getBook();
-  const h = s.hist[editCtx.idx];
-  if (!h) return;
+  const h = getState().hist[editCtx.idx];
+  if (h && await recordKeptAllAsReceived(activeBook, h)) closeM('edit-entry');
+}
+
+export async function recordKeptAllAsReceived(bookId, h, { asked = false } = {}) {
+  const s = states[bookId], book = BOOKS[bookId];
   const pIdx = findKeptAllPayout(s, h.num);
   if (pIdx === -1) { showToast('No "kept all" payout found for this entry'); return; }
   const payout = s.artistPayouts[pIdx];
 
-  if (!(await confirmDialog(
+  if (!asked && !(await confirmDialog(
     `Record ${escapeHtml(h.num)} as fully forwarded?\n\n` +
     `This sale was settled as "artist keeps all" — the artist kept ${fmt(roundCents((Number(payout.amount) || 0) + (Number(payout.forgivenCut) || 0)), book.currency)} ` +
     `and your cut was forgiven. Recording the full transfer removes that ` +
@@ -12881,8 +12881,8 @@ async function convertKeptAllToReceived() {
   h.notes = (h.notes ? h.notes + ' · ' : '') + 'Full transfer received';
   h.edited = true;
 
-  closeM('edit-entry');
-  renderHist(); updateDash(); renderArtistTransfers(); await saveState(activeBook);
+  if (bookId === activeBook) { renderHist(); updateDash(); renderArtistTransfers(); }
+  await saveState(bookId);
 
   if (hasBackend('sheets', sheetsUrl) && !h.consignmentLink) {
     const nativeCur = normalizeCurrencyCode(getBookCurrencyCode(book), 'CAD');
@@ -12903,6 +12903,7 @@ async function convertKeptAllToReceived() {
     });
   }
   showToast(`✓ Full transfer recorded — ${fmt(payout.amount, book.currency)} payout reversed`);
+  return true;
 }
 
 export function openEditHist(idx) {
@@ -13026,55 +13027,14 @@ export function openEditLedger(idx) {
 }
 
 function saveHistEntryEdit(s, book) {
-  const old = editCtx.snapshot;
-  const h = s.hist[editCtx.idx];
-  // A website sale's copies, channel and order number follow the website (the
-  // dialog shows them read-only); only price, date and notes are the owner's.
-  const fromWebsite = !!h.webOrderId;
-  const newQty = fromWebsite ? old.qty : (parseInt($('edit-qty').value) || old.qty);
-  const newPrice = parseFloat($('edit-price').value) || old.price;
-  const newChan = fromWebsite ? old.chan : $('edit-chan').value;
-  const newNum = fromWebsite ? old.num : ($('edit-num').value.trim() || old.num);
-  const newDate = $('edit-date').value || old.date;
-  const newNotes = $('edit-notes').value.trim();
-
-  if (!h.voided) {
-    // Reverse old effect (only the copies it actually took off the shelf)
-    s.stock += stockToReturn(old);
-    s.sold -= old.qty;
-    s.revenue -= old.qty * old.price;
-    if (hasOwnChannel(s, old.chan)) {
-      const oldCs = s.chStats[old.chan];
-      oldCs.txns--;
-      oldCs.units -= old.qty;
-      oldCs.revenue -= old.qty * old.price;
-      if (oldCs.txns <= 0) delete s.chStats[old.chan];
-    }
-    // Apply new effect
-    takeSaleStock(s, h, newQty);
-    s.sold += newQty;
-    s.revenue += newQty * newPrice;
-    const newCs = channelStats(s, newChan);
-    newCs.txns++;
-    newCs.units += newQty;
-    newCs.revenue += newQty * newPrice;
-  }
-
-  // Update the record
-  h.num = newNum; h.chan = newChan; h.qty = newQty; h.price = newPrice;
-  h.date = newDate; h.notes = newNotes;
-  h.edited = true;
-
-  // Sync edit to sheets. Skip consignment-mirrored hist entries: the matching
-  // ledger row is the canonical record and would just overwrite this write.
-  if (hasBackend('sheets', sheetsUrl) && !h.consignmentLink) {
-    if (h.voided) {
-      // A voided entry has no row in the sheet — remove any match, don't re-add.
-      syncHistoryVoidDeletion(h, true);
-    } else {
-      syncHistRowToSheets(h, book, { shipping: false });
-    }
-  }
+  editHistEntry(s, book, s.hist[editCtx.idx], {
+    qty: parseInt($('edit-qty').value),
+    price: parseFloat($('edit-price').value),
+    chan: $('edit-chan').value,
+    num: $('edit-num').value.trim(),
+    date: $('edit-date').value,
+    notes: $('edit-notes').value.trim(),
+  });
 }
 
 /**
@@ -13121,96 +13081,21 @@ export function syncHistRowToSheets(h, book, { order = true, shipping = true } =
 // ledger, the store card, and inventory never drift apart.
 function saveLedgerEntryEdit(s, book) {
   const e = s.ledger[editCtx.idx];
-  // Resolve the History mirror FIRST: for a legacy pair whose sheetsIds were
-  // split, the only join left is the row's shape (store + date + qty + due),
-  // and the edit below is about to change exactly those fields.
-  const mirror = histMirrorForLedger(s, e);
-  e.date = $('edit-l-date').value || e.date;
-  e.notes = $('edit-l-notes').value.trim();
-  // qty and rate — update display only, reverse/reapply amountDue if sale
-  const newQty = parseInt($('edit-l-qty').value) || e.qty;
-  const newRate = parseFloat($('edit-l-rate').value) || e.rate;
-  if (e.type === 'Shipment' && !e.voided) {
-    // A shipment removed e.qty from on-hand. Re-shipping more (or fewer)
-    // books must move on-hand the same way the original Send did — without
-    // this, editing a shipment's quantity left inventory stuck at the old
-    // number while the store card showed the new "sent"/"outstanding".
-    const delta = newQty - e.qty;
-    s.stock = Math.max(0, s.stock - delta);
-    const st = s.stores.find(x => x.id === e.storeId);
-    if (st) { st.sent = Math.max(0, st.sent + delta); st.outstanding = Math.max(0, st.outstanding + delta); }
-  } else if (e.type === 'Return' && !e.voided) {
-    // Good returns come back into on-hand; written-off returns don't.
-    const delta = newQty - e.qty;
-    const st = s.stores.find(x => x.id === e.storeId);
-    if (st) { st.returned = Math.max(0, st.returned + delta); st.outstanding = Math.max(0, st.outstanding - delta); }
-    if (e.status === 'restocked') s.stock = Math.max(0, s.stock + delta);
+  // The price field is filled in with the exact one rounded to cents. While it still shows that, the price wasn't
+  // touched: leaving it out keeps the exact one, so a notes or copies edit doesn't drift the amount by a cent.
+  const typed = parseFloat($('edit-l-price')?.value ?? '');
+  const price = typed === Number((storeSalePrice(e, book) || 0).toFixed(2)) ? undefined : typed;
+  const { invoiceNum, unlinked } = editStoreEntry(s, book, e, {
+    date: $('edit-l-date').value,
+    notes: $('edit-l-notes').value.trim(),
+    qty: parseInt($('edit-l-qty').value),
+    rate: parseFloat($('edit-l-rate').value) || e.rate,
+    price,
+  });
+  if (invoiceNum !== undefined) {
+    showToast(`This sale is on invoice ${invoiceNum} — reopen it to re-import the new amount.`, 'warn', 4500);
   }
-  if (e.type === 'Sale' && !e.voided) {
-    // Find the store and adjust owed
-    const st = getState().stores.find(st => st.id === e.storeId);
-    if (st) {
-      const oldDue = e.amountDue;
-      // Prefer the price the user typed in the edit modal; otherwise estimate
-      // it from the old amountDue so quantity/rate-only edits behave as before.
-      const derivedPrice = oldDue > 0 ? (oldDue / (e.qty * (1 - e.rate / 100))) : book.listPrice;
-      const typedPrice = parseFloat($('edit-l-price') ? $('edit-l-price').value : '');
-      // The field is pre-filled with the 2-decimal rounding of derivedPrice. If it still
-      // shows that, the user didn't touch the price: keep the exact derived one so a
-      // notes/date/qty-only edit doesn't drift the amount by a cent.
-      const priceUntouched = !isNaN(typedPrice) && typedPrice === Number((derivedPrice || 0).toFixed(2));
-      const salePrice = (!isNaN(typedPrice) && typedPrice > 0 && !priceUntouched) ? typedPrice : derivedPrice;
-      const newDue = roundCents(newQty * salePrice * (1 - newRate / 100));
-      if (e.paid === 'pending' && st) {
-        st.amountOwed = roundCents(Math.max(0, st.amountOwed - oldDue + newDue));
-      }
-      s.revenue = Math.max(0, s.revenue - oldDue + newDue);
-      if (s.chStats['Consignment']) {
-        s.chStats['Consignment'].revenue = Math.max(0, s.chStats['Consignment'].revenue - oldDue + newDue);
-        s.chStats['Consignment'].units += (newQty - e.qty);
-      }
-      st.sold += (newQty - e.qty);
-      e.amountDue = newDue;
-      // A sale recorded in the shop's own currency keeps that side in step,
-      // at the rate the row already carries (derived, so it survives a book
-      // currency change).
-      if (e.sale && Number(e.sale.due) > 0 && oldDue > 0 && newDue !== oldDue) {
-        const fx = oldDue / e.sale.due;
-        e.sale.unitPrice = roundCents(salePrice / fx);
-        e.sale.gross = roundCents(newQty * e.sale.unitPrice);
-        e.sale.due = roundCents(e.sale.gross * (1 - newRate / 100));
-      }
-    }
-    // Decision #2: editing a billed sale must NOT rewrite the invoice. Keep the
-    // link, flag the invoice as diverged (its view shows a "ledger changed since
-    // invoiced" note), and tell the user which invoice this sale sits on.
-    if (e.invoiceId) {
-      const inv = (s.invoices || []).find(i => i.id === e.invoiceId);
-      if (inv) inv.ledgerDivergedAt = Date.now();
-      showToast(`This sale is on invoice ${e.invoiceNum || ''} — reopen it to re-import the new amount.`, 'warn', 4500);
-    }
-  }
-  e.qty = newQty;
-  e.rate = newRate;
-  e.edited = true;
-
-  // Carry the corrected figures onto the History mirror. That mirror — not
-  // the ledger row — is what the Tax Center ledger, its Excel export and the
-  // tax report CSV read, so skipping this leaves the sale showing its old
-  // amount everywhere outside the Consignment tab.
-  syncHistMirrorFromLedger(s, e, mirror);
-
-  // Sync ledger edit to sheets. A voided entry is removed; otherwise upsert.
-  if (hasBackend('sheets', sheetsUrl) && e.sheetsId) {
-    if (e.voided) {
-      syncLedgerVoid(e, true, book);
-    } else {
-      syncToSheets(consignmentSyncPayload(book, e));
-    }
-  } else if (hasBackend('sheets', sheetsUrl)) {
-    // No stable id means there's no row we can safely target: writing one
-    // would append a duplicate instead of replacing the original. Say so,
-    // rather than letting the sheet keep the old amount with no warning.
+  if (unlinked && hasBackend('sheets', sheetsUrl)) {
     showToast('Saved here, but this older entry has no link to your Google Sheet — run "Repair legacy rows" on the Sheets tab to update it there.', 'warn', 6000);
   }
 }
@@ -13503,12 +13388,24 @@ function voidEntry() {
 }
 
 // ── RESET
+/** A copy of everything, made before something that can not be put back by hand. True once it is safely online. */
+export async function saveSafetyCopy() {
+  await loadSystemBackups();
+  return (await createSystemBackup('manual')) === true;
+}
+
+/** Empty one book's records, for the helper: its card asked already, and a copy is made first. */
+export async function emptyBookRecords(bookId) {
+  states[bookId] = defaultState(BOOKS[bookId]); lastSavedHashes[bookId] = '';
+  renderAll();
+  return (await saveState(bookId)) !== false;
+}
+
 async function resetBookData() {
   const book = getBook();
   if (!(await confirmDialog(`Reset ALL data for "${book.title}"? Orders, history and consignment will be cleared. Your Google Sheet backup is untouched.`, { okLabel: 'Continue', danger: true }))) return;
   if (!(await confirmDialog('Last chance — this cannot be undone. Reset now?', { okLabel: 'Reset everything', danger: true }))) return;
-  states[activeBook] = defaultState(book); lastSavedHashes[activeBook] = '';
-  renderAll(); saveState(activeBook); showToast('✓ Book data reset. Sheet backup untouched.', 'warn', 4000);
+  emptyBookRecords(activeBook); showToast('✓ Book data reset. Sheet backup untouched.', 'warn', 4000);
 }
 
 let _sheetsRestoreData = null;
@@ -13521,6 +13418,34 @@ function parseAndValidateDate(rawDate) {
   // A Sheet date cell is midnight in the sheet's time zone, sent as UTC text;
   // sheetDay reads the day it names (cutting at "T" lost a day east of UTC).
   return sheetDay(rawDate instanceof Date ? rawDate : String(rawDate).trim()) || today();
+}
+
+/** What the Google Sheet holds for one book. */
+async function readBookFromSheet(book) {
+  let data;
+  if (isCloudRoute('sheets')) {
+    data = await callCloud('sheets', 'getbookdata', { book: book.title });
+  } else {
+    const url = sheetsUrl + (sheetsUrl.includes('?') ? '&' : '?') + 'action=getBookData&book=' + encodeURIComponent(book.title);
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+    data = await res.json().catch(() => null);
+  }
+  if (!data) throw new Error('Invalid JSON response from Google Sheets');
+  return data;
+}
+
+// A restore rebuilds sales and consignment, with the postage customers paid on
+// their orders. Expense and artist-payment rows also live on the book's tab
+// now; they are not part of what this rebuilds (the book's expenses and payouts
+// stay as they are), so they are left out of the count and preview.
+const sheetRestoreRows = (data) => (data.rows || []).filter(r => SHEET_RESTORE_TYPES.has(String(r.Type || '').trim().toLowerCase()));
+
+/** The rows a restore of one book would use, for the helper. Throws when the sheet can not be read. */
+export async function sheetRowsOf(bookId) {
+  const data = await readBookFromSheet(BOOKS[bookId]);
+  if (data.error || !data.rows) throw new Error(data.error || 'The sheet script is too old');
+  return sheetRestoreRows(data);
 }
 
 async function restoreBookDataFromSheets() {
@@ -13540,20 +13465,7 @@ async function restoreBookDataFromSheets() {
 
   showToast('Fetching data from Google Sheets...', 'ok', 10000);
   try {
-    let data;
-    if (isCloudRoute('sheets')) {
-      data = await callCloud('sheets', 'getbookdata', { book: book.title });
-    } else {
-      const url = sheetsUrl + (sheetsUrl.includes('?') ? '&' : '?') + 'action=getBookData&book=' + encodeURIComponent(book.title);
-      const res = await fetch(url);
-      if (!res.ok) {
-        throw new Error(`HTTP error! status: ${res.status}`);
-      }
-      data = await res.json().catch(() => null);
-    }
-    if (!data) {
-      throw new Error('Invalid JSON response from Google Sheets');
-    }
+    const data = await readBookFromSheet(book);
     if (data.service && !data.rows) {
       if (syncBtn) { syncBtn.disabled = false; syncBtn.innerHTML = originalBtnHtml; }
       await confirmDialog(
@@ -13570,11 +13482,7 @@ async function restoreBookDataFromSheets() {
       throw new Error(data.error);
     }
 
-    // A restore rebuilds sales and consignment, with the postage customers paid
-    // on their orders. Expense and artist-payment rows also live on the book's
-    // tab now; they are not part of what this rebuilds (the book's expenses and
-    // payouts stay as they are), so they are left out of the count and preview.
-    const rows = (data.rows || []).filter(r => SHEET_RESTORE_TYPES.has(String(r.Type || '').trim().toLowerCase()));
+    const rows = sheetRestoreRows(data);
     const postageRows = rows.filter(r => String(r.Type).trim().toLowerCase() === 'shipping');
     const recordRows = rows.filter(r => String(r.Type).trim().toLowerCase() !== 'shipping');
     if (!recordRows.length) {
@@ -13616,16 +13524,14 @@ async function restoreBookDataFromSheets() {
 
     const warnBox = $('import-warning-box');
     if (warnBox) {
-      warnBox.style.background = 'var(--red-bg)';
-      warnBox.style.borderLeftColor = 'var(--red)';
-      warnBox.style.color = 'var(--red)';
-      warnBox.innerHTML = `⚠ Warning: Confirming this restore will <strong>OVERWRITE</strong> your entire local database state (sales, history, consignment ledger) for this book with the backup from Google Sheets.`;
+      warnBox.classList.add('is-danger');
+      warnBox.innerHTML = '<strong>This replaces everything recorded for this book</strong>: its sales, history and shop records become what is in the Google Sheet.';
     }
 
     const confirmBtn = $('import-confirm-btn');
     if (confirmBtn) {
       confirmBtn.setAttribute('onclick', 'confirmRestoreBookDataFromSheets()');
-      confirmBtn.innerHTML = `Restore database (${recordRows.length} rows)`;
+      confirmBtn.innerHTML = `Restore ${recordRows.length} record${recordRows.length === 1 ? '' : 's'}`;
     }
     setImportReady(true);
 
@@ -13679,10 +13585,24 @@ async function restoreBookDataFromSheets() {
 async function confirmRestoreBookDataFromSheets() {
   if (!_sheetsRestoreData || !_sheetsRestoreData.rows) return;
   const { book, rows } = _sheetsRestoreData;
-  const s = getState();
 
   showToast('Restoring database...', 'ok', 10000);
   try {
+    const { sales, moves } = await rebuildBookFromSheet(book, activeBook, rows);
+    closeM('import');
+
+    showToast(`✓ Restored ${sales} sales and ${moves} consignment events from Google Sheets!`);
+    _sheetsRestoreData = null;
+  } catch (err) {
+    console.error('Sheets restore confirmation failed:', err);
+    showToast('Restore failed: ' + err.message, 'err');
+  }
+}
+
+/** Replace a book's sales and shop records with what its tab on the Google Sheet says. */
+export async function rebuildBookFromSheet(book, bookId, rows) {
+  const s = states[bookId];
+  {
     // Keep existing stores metadata (contact info, etc.) but reset counters
     const existingStores = [...(s.stores || [])];
     existingStores.forEach(st => {
@@ -13905,16 +13825,10 @@ async function confirmRestoreBookDataFromSheets() {
     recomputeAfters(s, book);
     reconcileConsignmentMirrors(s);
 
-    await saveState(activeBook);
+    await saveState(bookId);
     renderAll();
     updateDash();
-    closeM('import');
-
-    showToast(`✓ Restored ${newHist.filter(h => !h.consignmentLink).length} sales and ${newLedger.length} consignment events from Google Sheets!`);
-    _sheetsRestoreData = null;
-  } catch (err) {
-    console.error('Sheets restore confirmation failed:', err);
-    showToast('Restore failed: ' + err.message, 'err');
+    return { sales: newHist.filter(h => !h.consignmentLink).length, moves: newLedger.length };
   }
 }
 window.confirmRestoreBookDataFromSheets = confirmRestoreBookDataFromSheets;
@@ -14776,13 +14690,27 @@ async function applyBackupData(data) {
   }
 }
 
+/** The copies kept online, newest first; `read` asks for the list again. */
+export const onlineCopies = () => systemBackups;
+export const readOnlineCopies = () => loadSystemBackups();
+/** Everything in one copy, or null when it can not be found. */
+export async function openOnlineCopy(id) {
+  const backup = systemBackups.find(b => b.id === id);
+  return backup ? backup.snapshot || await window._fbLoadBackupSnapshot(id) || null : null;
+}
+/** Put a whole copy back over everything, then open the app afresh. The caller has asked and made a safety copy. */
+export async function putBackEverything(snapshot) {
+  await applyBackupData(snapshot);
+  setTimeout(() => location.reload(), 1500);
+}
+
 async function restoreSystemBackup(id) {
   const backup = systemBackups.find(b => b.id === id);
   if (!backup) return;
   if (!(await confirmDialog('Restore this system backup? This will OVERWRITE your current database and reload the app. A safety backup of the current state is saved first, so you can undo it.', { title: 'Restore backup', okLabel: 'Restore', danger: true }))) return;
   try {
     // New backups keep the snapshot in its own doc; older ones inlined it.
-    const snapshot = backup.snapshot || await window._fbLoadBackupSnapshot(id);
+    const snapshot = await openOnlineCopy(id);
     if (!snapshot) {
       showToast('Backup data could not be found', 'err');
       return;
@@ -14791,9 +14719,8 @@ async function restoreSystemBackup(id) {
     let safetyOk = false;
     try { safetyOk = await createSystemBackup('manual'); }
     catch (e) { console.error('Pre-restore safety backup failed', e); }
-    await applyBackupData(snapshot);
+    await putBackEverything(snapshot);
     showToast(`✓ System backup restored${safetyOk ? ' (safety backup saved)' : ''}! Reloading...`);
-    setTimeout(() => location.reload(), 1500);
   } catch (e) {
     console.error('System restore failed', e);
     showToast('Error restoring system backup', 'err');
@@ -14811,7 +14738,7 @@ let _bookRestoreCtx = null;
 
 // Compact stats for a book state — used by both the picker and the
 // before/after diff in the restore confirmation.
-function _restoreBookStats(st) {
+export function _restoreBookStats(st) {
   st = st || {};
   return {
     sales: (st.hist || []).filter(h => !h.voided).length,
@@ -14841,7 +14768,7 @@ async function restoreBookFromBackup(id) {
   }
   _bookRestoreCtx = { id, snapshot };
   const sub = $('restore-book-subtitle');
-  if (sub) sub.innerHTML = `From snapshot taken <strong>${new Date(backup.createdAt).toLocaleString()}</strong>`;
+  if (sub) sub.innerHTML = `From the copy made ${escapeHtml(new Date(backup.createdAt).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' }))}`;
   renderBookRestorePicker();
   openM('restore-book');
 }
@@ -14852,7 +14779,7 @@ function renderBookRestorePicker() {
   const { snapshot } = _bookRestoreCtx;
   const ids = Object.keys(snapshot.BOOKS);
   if (!ids.length) {
-    host.innerHTML = '<div class="empty-state">This snapshot has no books.</div>';
+    host.innerHTML = '<div class="empty-state">There are no books in this backup.</div>';
     return;
   }
 
@@ -14873,20 +14800,17 @@ function renderBookRestorePicker() {
     const { s, missing, rank } = meta[bid];
     const empty = rank === 2;
     const badge = missing
-      ? '<span class="pill green" style="font-size:var(--text-2xs);">Missing · will be re-added</span>'
-      : '<span class="pill amber" style="font-size:var(--text-2xs);">In catalog · will be overwritten</span>';
-    const stat = empty
-      ? '<span style="color:var(--text3);">No recorded activity in this snapshot</span>'
-      : `<strong style="color:var(--on-inverse);">${escapeHtml(_restoreStatLine(s))}</strong>`;
+      ? '<span class="rb-tag is-missing">Not in your books now · will be added back</span>'
+      : '<span class="rb-tag">In your books now · will be replaced</span>';
     return `
-      <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border:var(--stroke-hair) solid var(--border);border-radius:var(--r2);background:rgba(255,255,255,.03);${empty ? 'opacity:.5;' : ''}">
-        <div style="width:8px;height:8px;border-radius:50%;background:${book.accent || 'var(--gold3)'};flex-shrink:0;"></div>
-        <div style="flex:1;min-width:0;">
-          <div style="font-weight:700;font-size:var(--text-base);color:var(--on-inverse);">${escapeHtml(book.title || bid)}</div>
-          <div style="font-size:var(--text-sm);margin-top:2px;">${stat}</div>
-          <div style="font-size:var(--text-xs);color:var(--text3);margin-top:3px;">${escapeHtml(book.author || '—')} · ${badge}</div>
+      <div class="rb-row${missing ? ' is-missing' : ''}${empty ? ' is-empty' : ''}">
+        ${coverHtml({ title: book.title || bid, author: book.author }, Math.max(0, ids.indexOf(bid)))}
+        <div class="rb-main">
+          <strong>${escapeHtml(book.title || bid)}</strong>
+          <span>${empty ? 'No sales or stock in this backup' : escapeHtml(_restoreStatLine(s))}</span>
+          ${badge}
         </div>
-        <button class="btn gold sm" onclick="applyBookRestore(${jsArg(bid)})">Restore</button>
+        <button type="button" class="btn" onclick="applyBookRestore(${jsArg(bid)})" aria-label="Restore ${escapeHtml(book.title || bid)}">Restore</button>
       </div>`;
   }).join('');
 }
@@ -14922,41 +14846,46 @@ async function applyBookRestore(bid) {
     try { safetyOk = await createSystemBackup('manual'); }
     catch (e) { console.error('Pre-restore safety backup failed', e); }
 
-    // 1. Catalog entry — restore just this book, leaving the rest of BOOKS as-is.
-    BOOKS[bid] = JSON.parse(JSON.stringify(book));
-    refreshBookList();
-    // If this id was a tombstoned default, un-delete it so the restore sticks
-    // (otherwise loadCatalog would filter the default back out next reload).
-    deletedDefaultIds = deletedDefaultIds.filter(x => x !== bid);
-    await saveCatalogWithDeletions();
-
-    // 2. Per-book state (inventory, history, ledger, …).
-    const st = snapshot.states?.[bid] || defaultState(book);
-    states[bid] = JSON.parse(JSON.stringify(st));
-    await window._fbSave(bid, JSON.stringify(states[bid]));
-
-    // 3. This book's entries in the global per-book settings maps, so its
-    //    production cost / payment link come back too — other books untouched.
-    if (snapshot.productionCosts && bid in snapshot.productionCosts) {
-      const pc = JSON.parse(storageRead('lm-production-costs') || '{}');
-      pc[bid] = snapshot.productionCosts[bid];
-      storageSet('lm-production-costs', JSON.stringify(pc));
-      await window._fbSaveSettings('productionCosts', pc);
-    }
-    if (snapshot.paymentLinks && bid in snapshot.paymentLinks) {
-      const pl = JSON.parse(storageRead('lm-payment-links') || '{}');
-      pl[bid] = snapshot.paymentLinks[bid];
-      storageSet('lm-payment-links', JSON.stringify(pl));
-      await window._fbSaveSettings('paymentLinks', pl);
-    }
-
+    await putBackOneBook(snapshot, bid);
     closeM('restore-book');
     showToast(`✓ "${title}" restored${safetyOk ? ' (safety backup saved)' : ''}! Reloading…`);
-    setTimeout(() => location.reload(), 1500);
   } catch (e) {
     console.error('Single-book restore failed', e);
     showToast('Error restoring book', 'err');
   }
+}
+
+/** Put one book back as it was in a copy, every other book untouched, then open the app afresh. */
+export async function putBackOneBook(snapshot, bid) {
+  const book = snapshot.BOOKS[bid];
+  // 1. Catalog entry — restore just this book, leaving the rest of BOOKS as-is.
+  BOOKS[bid] = JSON.parse(JSON.stringify(book));
+  refreshBookList();
+  // If this id was a tombstoned default, un-delete it so the restore sticks
+  // (otherwise loadCatalog would filter the default back out next reload).
+  deletedDefaultIds = deletedDefaultIds.filter(x => x !== bid);
+  await saveCatalogWithDeletions();
+
+  // 2. Per-book state (inventory, history, ledger, …).
+  const st = snapshot.states?.[bid] || defaultState(book);
+  states[bid] = JSON.parse(JSON.stringify(st));
+  await window._fbSave(bid, JSON.stringify(states[bid]));
+
+  // 3. This book's entries in the global per-book settings maps, so its
+  //    production cost / payment link come back too — other books untouched.
+  if (snapshot.productionCosts && bid in snapshot.productionCosts) {
+    const pc = JSON.parse(storageRead('lm-production-costs') || '{}');
+    pc[bid] = snapshot.productionCosts[bid];
+    storageSet('lm-production-costs', JSON.stringify(pc));
+    await window._fbSaveSettings('productionCosts', pc);
+  }
+  if (snapshot.paymentLinks && bid in snapshot.paymentLinks) {
+    const pl = JSON.parse(storageRead('lm-payment-links') || '{}');
+    pl[bid] = snapshot.paymentLinks[bid];
+    storageSet('lm-payment-links', JSON.stringify(pl));
+    await window._fbSaveSettings('paymentLinks', pl);
+  }
+  setTimeout(() => location.reload(), 1500);
 }
 
 // Single-book restore from a LOCAL backup file (the JSON snapshots the user
@@ -15468,7 +15397,7 @@ const LETTERHEAD_FIELDS = ['name', 'address', 'email', 'website', 'phone', 'reci
 let letterheadLogo = '';
 let letterheadLoaded = false;
 
-function readLetterhead() {
+export function readLetterhead() {
   try { return normalizeLetterhead(JSON.parse(storageRead(LETTERHEAD_KEY) || '{}'), getInvoiceSettings()); }
   catch (e) { return normalizeLetterhead({}, getInvoiceSettings()); }
 }
@@ -15489,6 +15418,13 @@ function loadLetterhead() {
   letterheadLogo = saved.logo;
   letterheadLoaded = true;
   previewLetterhead();
+}
+
+/** The stored letterhead changed from outside its form: the form reads it again. */
+export function letterheadChanged() {
+  if (!letterheadLoaded) return;
+  letterheadLoaded = false;
+  loadLetterhead();
 }
 
 function previewLetterhead() {
@@ -16655,6 +16591,7 @@ document.addEventListener('DOMContentLoaded', () => {
 // up at the same point in start-up as before, and its inline handlers are on
 // window from this point on.
 initPos();
+initFairSetup();
 Object.assign(window, {
   posSearchFilter,
   fairOpenCharge,
@@ -17374,7 +17311,7 @@ function _reconNeedCard(p, c) {
       ? `<button type="button" class="btn sp-primary" onclick="reconcileOpenInvoice('${idSafe}')">Open invoice ${escapeHtml(c.ref)} →</button>`
       : '';
     return `<div class="sp-need" data-recon-id="${idSafe}">
-      ${head('<span class="sp-pill is-blue">Invoice</span>', found ? ` · invoice ${c.ref} isn’t marked paid` : ` · invoice ${c.ref} isn’t in this app`)}
+      ${head('<span class="sp-pill is-blue">Invoice</span>', found ? ` · invoice ${escapeHtml(c.ref)} isn’t marked paid` : ` · invoice ${escapeHtml(c.ref)} isn’t in this app`)}
       <div class="sp-need-actions">${go}${_reconDismissBtn(idSafe)}</div>
     </div>`;
   }
@@ -18920,7 +18857,7 @@ function invoiceAmountLabel(inv) {
  * of that order is a reminder recorded as `failed` when the send throws, which
  * shows on the invoice and can be retried by hand — much the better failure.
  */
-async function sendInvoiceReminder(inv, bookId, { kind = 'auto' } = {}) {
+async function sendInvoiceReminder(inv, bookId, { kind = 'auto', message = '' } = {}) {
   const s = states[bookId];
   if (!s || !inv) return { ok: false, error: 'missing invoice' };
   const to = String(inv.storeEmail || '').trim();
@@ -18937,7 +18874,7 @@ async function sendInvoiceReminder(inv, bookId, { kind = 'auto' } = {}) {
   // the reminder going out, just stop it claiming an attachment it lacks.
   const attachment = await buildInvoicePdfAttachment(inv);
   const mail = buildReminderEmail(inv, {
-    settings: reminderSettings(settings),
+    settings: { ...reminderSettings(settings), ...(message ? { message } : {}) },
     payLink: invoiceShownPayLink(inv) || '',
     publisher: settings.name || 'Lyricalmyrical Books',
     amountLabel: invoiceAmountLabel(inv),
@@ -19099,23 +19036,20 @@ function renderReminderReview() {
 
   if (count) count.textContent = `${batch.length} invoice${batch.length === 1 ? '' : 's'} · chased tomorrow`;
   const manyBooks = new Set(batch.map(r => r.bookId)).size > 1;
-  host.innerHTML = `<div class="tbl-wrap"><table class="tbl" style="font-size:var(--text-sm);">
-    <thead><tr><th>Customer</th><th>Invoice</th><th class="r">Amount</th><th class="r">Late</th><th></th></tr></thead>
-    <tbody>${batch.map(({ bookId, inv }) => {
-    const late = daysLate(inv, today());
+  host.innerHTML = `<div class="rr-list">${batch.map(({ bookId, inv }) => {
+    const late = daysLate(inv, today()) || 0;
     const book = BOOKS[bookId];
-    return `<tr>
-        <td style="font-weight:600;">${escapeHtml(inv.storeName) || '—'}<div style="font-size:var(--text-xs);color:var(--text3);font-weight:400;">${escapeHtml(inv.storeEmail) || 'no email'}${manyBooks && book ? ' · ' + escapeHtml(book.title) : ''}</div></td>
-        <td class="mono-num" style="font-size:var(--text-xs);">${escapeHtml(inv.num)}<div style="font-size:var(--text-xs);color:var(--text3);">due ${escapeHtml(fmtD(inv.dueDate))}</div></td>
-        <td class="r mono-num" style="font-weight:600;">${escapeHtml(invoiceAmountLabel(inv))}</td>
-        <td class="r"><span class="pill amber">● ${late || 0}d</span></td>
-        <td style="white-space:nowrap;text-align:right;">
-          <button class="btn sm gold" onclick="reminderReviewMarkPaid(${jsArg(inv.id)})" title="They already paid — settle it and send nothing">✓ Paid</button>
-          <button class="btn sm" style="margin-left:4px;" onclick="reminderReviewHoldOff(${jsArg(inv.id)})" title="They told you when they'll pay — hold off until then">📅 Hold off</button>
-        </td>
-      </tr>`;
-  }).join('')}</tbody>
-  </table></div>`;
+    return `<div class="rr-row">
+        ${personHtml(inv.storeName)}
+        <div class="rr-who"><strong>${escapeHtml(inv.storeName) || 'No name'}</strong><span>${escapeHtml(inv.storeEmail) || 'No email address'}${manyBooks && book ? ' · ' + escapeHtml(book.title) : ''}</span></div>
+        <div class="rr-inv"><strong class="mono-num">${escapeHtml(invoiceAmountLabel(inv))}</strong><span>${escapeHtml(inv.num)}, due ${escapeHtml(fmtD(inv.dueDate))}</span></div>
+        <span class="rr-late">${late} day${late === 1 ? '' : 's'} late</span>
+        <div class="rr-act">
+          <button type="button" class="btn" onclick="reminderReviewHoldOff(${jsArg(inv.id)})" title="They told you when they'll pay. No reminder goes out before then.">Hold off</button>
+          <button type="button" class="btn" onclick="reminderReviewMarkPaid(${jsArg(inv.id)})" title="They already paid. Settle it and send nothing.">Paid</button>
+        </div>
+      </div>`;
+  }).join('')}</div>`;
 }
 
 /** Settle one from the list — the same payment form the invoice view uses. */
@@ -19129,9 +19063,7 @@ function reminderReviewMarkPaid(id) {
 async function reminderReviewHoldOff(id) {
   const { inv, bookId } = invoiceHome(id);
   if (!inv) return;
-  const suggested = inv.remindAfter || (() => {
-    return localDayPlus(14);
-  })();
+  const suggested = inv.remindAfter || localDayPlus(14);
   const picked = await promptDialog(
     `When did ${inv.storeName || 'they'} say they would pay ${inv.num}? No reminder goes out before then.`,
     suggested,
@@ -19140,10 +19072,8 @@ async function reminderReviewHoldOff(id) {
   if (picked === null) return;
   const value = String(picked).trim();
   if (value && !/^\d{4}-\d{2}-\d{2}$/.test(value)) { showToast('That is not a date I can read', 'warn'); return; }
-  inv.remindAfter = value;
-  saveState(bookId);
+  holdInvoiceReminders(inv, bookId, value);
   renderReminderReview();
-  renderInvoices();
   showToast(value ? `✓ Holding off on ${inv.num} until ${fmtD(value)}` : `✓ ${inv.num} is back in the chasing list`);
 }
 
@@ -19240,8 +19170,11 @@ function startPaymentReminderWatch() {
  * cancelled, no email, no sheet — and is logged exactly the same way as one
  * sent from the invoice itself. Two copies of this would eventually differ,
  * and the way they would differ is an email chasing somebody who already paid.
+ *
+ * `asked`: agreed on the assistant's own button, which said the same things.
+ * `message` is that email's own middle paragraph, in place of the usual one.
  */
-async function chaseInvoiceNow(id) {
+export async function chaseInvoiceNow(id, { asked = false, message = '' } = {}) {
   const { inv, bookId } = invoiceHome(id);
   if (!inv) return { ok: false, error: 'missing invoice' };
   // Belt and braces with the hidden buttons above: this is callable from the
@@ -19267,13 +19200,13 @@ async function chaseInvoiceNow(id) {
   const promisedSaid = (state.snoozedUntil && today() <= state.snoozedUntil)
     ? `They promised to pay by ${fmtD(state.snoozedUntil)}. `
     : '';
-  if (!(await confirmDialog(
+  if (!asked && !(await confirmDialog(
     `${lateSaid}${earlySaid}${promisedSaid}${already}Email ${to} a reminder about ${inv.num}, with a link to pay it?`,
     { okLabel: 'Send reminder', title: 'Remind this customer' },
   ))) return { ok: false, error: 'cancelled by user' };
 
   showToast('Sending reminder…');
-  const res = await sendInvoiceReminder(inv, bookId, { kind: 'manual' });
+  const res = await sendInvoiceReminder(inv, bookId, { kind: 'manual', message });
   renderInvoices();
   if (res.ok) showToast(`✓ Reminder sent to ${to}`);
   else showToast(`Reminder failed: ${res.error}`, 'err', 5000);
@@ -19318,6 +19251,11 @@ async function remindInvoiceFromList(id) {
  * customer who answered you is exactly the one who should stop being chased,
  * and everybody else should carry on being chased.
  */
+export function holdInvoiceReminders(inv, bookId, day) {
+  inv.remindAfter = day;
+  renderInvoices();
+  return saveState(bookId);
+}
 async function snoozeInvoiceFromView() {
   if (!currentViewInvoiceId) return;
   const { inv, bookId } = invoiceHome(currentViewInvoiceId);
@@ -19333,9 +19271,7 @@ async function snoozeInvoiceFromView() {
   if (picked === null) return;
   const value = String(picked).trim();
   if (value && !/^\d{4}-\d{2}-\d{2}$/.test(value)) { showToast('That is not a date I can read', 'warn'); return; }
-  inv.remindAfter = value;
-  saveState(bookId);
-  renderInvoices();
+  holdInvoiceReminders(inv, bookId, value);
   viewInvoice(currentViewInvoiceId);
   showToast(value ? `✓ Holding off on ${inv.num} until ${fmtD(value)}` : `✓ ${inv.num} is back in the chasing list`);
 }
@@ -19704,7 +19640,7 @@ Object.assign(window, {
   renderInvoices, openCreateInvoice, viewInvoice,
   addInvoiceItem, removeInvoiceItem, updateInvoiceItem,
   onInvoiceStoreChange, setInvoiceBillToMode, prefillFromPendingSales, recalcInvoiceTotals,
-  saveInvoice, deleteInvoice, editInvoiceFromView, markInvoicePaidFromView,
+  saveInvoice, deleteInvoice, editInvoiceFromView, markInvoicePaidFromView, sendInvoiceFromView,
   remindInvoiceFromView, remindInvoiceFromList, snoozeInvoiceFromView,
   openReminderReview, reminderReviewMarkPaid, reminderReviewHoldOff, sendTestReminderEmail,
   printInvoice, copyInvoicePayLink, emailInvoice, downloadInvoiceHTML, downloadInvoicePDF,
@@ -19714,24 +19650,8 @@ Object.assign(window, {
 // Declared in features/customers.js, which keeps no import-time side effects,
 // so its window registration lives here.
 window.exportMailingListCsv = exportMailingListCsv;
-// Declared in features/fair-kit.js, which keeps no import-time side effects,
-// so the Fair kit's inline handlers are registered here.
-Object.assign(window, {
-  salesTrackerQtyInput,
-  openFairKitModal,
-  fairKitSelectAll,
-  fkFocusFirstGap,
-  salesTrackerAddCustom,
-  salesTrackerRemoveCustom,
-  fkPresetSelected,
-  fkSaveFairPreset,
-  fkDeleteFairPreset,
-  fairKitSelectionChanged,
-  fairKitModeChanged,
-  printSalesTracker,
-  printPaymentQRCodes,
-  printFairKit,
-});
+// The register's "Set up a fair" button (features/fair-setup.js).
+window.openFairKitModal = openFairKitModal;
 // Declared in features/pos-books.js, likewise free of import-time side
 // effects, so the register-only book dialog's handlers are registered here.
 Object.assign(window, {
@@ -20631,7 +20551,7 @@ function exposeLegacyInlineHandlers() {
     checkReceiptFolderHealth, receiptFolderReachable, backfillReceiptCache, cacheAllReceiptsNow,
     cloudReceiptQueue, receiptWaitingDays, openCloudReceiptsModal, closeCloudReceiptsModal,
     summarizeReceiptProblems, formatReceiptDiagnostic, renderReceiptProblemPanel, copyReceiptDiagnostic,
-    dismissReceiptNotice, resetDismissedReceiptNotices, switchTaxCenterSubTab, switchReceiptsSubTab, switchStripeSubTab, switchPOSSubTab, fairKitSearchFilter,
+    dismissReceiptNotice, resetDismissedReceiptNotices, switchTaxCenterSubTab, switchReceiptsSubTab, switchStripeSubTab, switchPOSSubTab,
     receiptsForExport, receiptExportYears, readReceiptBytes, exportReceiptsZip,
     openExportReceiptsModal, closeExportReceiptsModal, runReceiptExport,
     listFilesRecursive, organizerCandidateExpenses, openReceiptOrganizer, closeReceiptOrganizer,
@@ -20685,12 +20605,7 @@ function exposeLegacyInlineHandlers() {
     removeRecurring, downloadTaxLedgerCSV, posBooksMap, posResolveBook, isPosOnlyBook,
     _getPosDefaultCurrency, loadPosExchangeRates, savePosExchangeRates, currencyToCode,
     codeToSymbol, posFormat, convertCurrency, getPOSCurrencies, buildPOSCartRows, renderPOS,
-    _showPosQR, renderPOSFxStatus, _posItemToManualPayload, renderSalesTrackerBookList,
-    _stOnHandHint, _stUpdatePackTotal, _stReadPresetForm, _stApplyPresetToForm,
-    renderQRPrintBookList, _qrpSelectedPriceCurrencies, _qrReadPresetForm,
-    _qrApplyPresetToForm, renderFairKitBookList, renderFairKitPresetPicker, fairKitPresets,
-    findFairKitPreset, fairKitPresetSummary, fairKitMode, _fkBookPrintsQR, _fkSelectionCounts,
-    _fkPackedTotal, _fkUpdateSummary, _fkOpenQrPrintWindow,
+    _showPosQR, renderPOSFxStatus, _posItemToManualPayload,
     _posSlugId, renderPosBookModalQR, _stripeMinorToMajor,
     _stripeFriendlyType, _stripeFmtMoney, fetchStripeTransactions, aggregateStripeTransactions,
     renderStripeFeesCards, fetchStripeFeesByYear, insertStripeFeesIntoLedger,

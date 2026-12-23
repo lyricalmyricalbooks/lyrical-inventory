@@ -78,7 +78,7 @@ await rig.run(async () => {
 
   await pick('Shops to write to');
   await card('shops').locator('[data-agent="work"]').click();
-  const packed = page.locator('[data-book-id="harbour"]').filter({ visible: true }).first();
+  const packed = page.locator('.fs-qty[data-id="harbour"]').filter({ visible: true }).first();
   await packed.waitFor();
   check((await packed.inputValue()) === '15', 'the packing list opens filled in');
 });

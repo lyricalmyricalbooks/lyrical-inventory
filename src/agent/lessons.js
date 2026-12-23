@@ -26,6 +26,7 @@ export function makeLesson({ task, wanted, was = null, looks = null, now = new D
     id: `lesson-${task.id}`, kind: 'lesson', status: 'kept', task: task.id, words: String(task.name || '').slice(0, 1500), wanted: note,
     at: now.toISOString(), asked: new Date(task.askedAt || task.updated || now).toISOString(), turn: (was?.turn || 0) + 1,
     history: looks?.history || was?.history || [], results: looks?.results || was?.results || [],
+    ...(looks?.given || was?.given ? { given: looks?.given || was.given } : {}),
   };
 }
 

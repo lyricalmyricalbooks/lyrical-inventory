@@ -2,37 +2,50 @@
 // in a made-up shop, so both go through the same doors.
 import { shopTool, executeTool } from './planner.js';
 import { workTool, prepareWork, evidenceForModel } from './work.js';
-import { websiteTools, isWebsiteTool, runWebsiteTool } from './website.js';
+import { askWebsiteHelper, websiteHelperTool, websiteTools, isWebsiteTool, runWebsiteTool } from './website.js';
 import { jobTool } from './jobs.js';
-import { entriesTool, prepareEntries } from './entries.js';
+import { entriesTool, prepareChanges, prepareEntries } from './entries.js';
+import { changesTool, lookUpRecords, lookUpTool } from './change-rules.js';
+import { bankTool } from './change-bank.js';
+import { settingsTool } from './change-settings.js';
+import { preparePress, prepareStep, pressTool } from './press-rules.js';
+import { STEP_TOOLS, STEP_KINDS, areaOfTool } from './steps/index.js';
 import { secondLook } from './rules.js';
 
 /** The tools that put something in front of the owner. Without `mayPrepare` they aren't offered, and can't be run. */
-export const PREPARES = new Set(['proposeEdits', 'recordEntries', 'prepareWork', 'prepareWebsiteChange', 'planJob']);
+export const PREPARES = new Set(['proposeEdits', 'recordEntries', 'changeRecords', 'sortBank', 'changeSettings', 'prepareButton', 'prepareWork', 'prepareWebsiteChange', 'planJob', ...STEP_TOOLS.map((t) => t.name)]);
+/** The part of the app a call opens first: Open Call for one of its steps, or for looking someone up in it. */
+export const usesSteps = (name, args) => areaOfTool(name)?.name || (name === 'lookUpRecords' && STEP_KINDS[args?.kind]?.area) || '';
+/** Whether a call reads the bank lines, which are opened only when they are needed. */
+export const usesBank = (name, args) => name === 'sortBank' || (name === 'lookUpRecords' && ['bank_line', 'sorting_rule'].includes(args?.kind))
+  || (name === 'changeSettings' && (args?.changes || []).some((c) => c?.do === 'remove_rule' || c?.list === 'bank'));
+/** The ones whose card is a change card. */
+const CHANGERS = new Set(['changeRecords', 'sortBank', 'changeSettings']);
 
-// Something that happened goes on a card with recordEntries, so where that is offered the older note about it isn't.
+// Something that happened goes on a card with recordEntries, and an invoice with changeRecords, so where those are offered
+// the older steps for them aren't.
 const jobsOnly = structuredClone(workTool);
 const step = jobsOnly.parameters.properties.steps.items.properties.area;
-step.enum = step.enum.filter((a) => a !== 'log');
+step.enum = step.enum.filter((a) => a !== 'log' && a !== 'invoice');
 jobsOnly.description = jobsOnly.description.replace(' For a log, supply only owner-reported events as a plain sentence.', '');
 
 /**
  * deps: { tools (the record look-ups), mayPrepare, website (is the link on), shop() → the planner's context,
- * entries() → what recordEntries checks against, stage(steps) → what was put in Approvals, layOut(input) → a bigger job planned, in words for the AI, askWebsite
- * (website.js's ask), before(name) }.
+ * entries() → what recordEntries and changeRecords check against, stage(steps) → what was put in Approvals, layOut(input) → a bigger job planned, in words for the AI, askWebsite
+ * (website.js's ask), before(name, args) }.
  */
 export function questionTools({ tools, mayPrepare = false, website = false, shop, entries, stage, layOut, askWebsite, before }) {
-  const offered = [...tools, ...(shop ? [shopTool, entries ? jobsOnly : workTool] : []), ...(entries ? [entriesTool] : []), ...(website ? websiteTools : []), ...(website && layOut ? [jobTool] : [])]
+  const offered = [...tools, ...(shop ? [shopTool, entries ? jobsOnly : workTool] : []), ...(entries ? [lookUpTool, entriesTool, changesTool, bankTool, settingsTool, pressTool, ...STEP_TOOLS] : []), ...(website ? [...websiteTools, websiteHelperTool] : []), ...(website && layOut ? [jobTool] : [])]
     .filter((t) => mayPrepare || !PREPARES.has(t.name));
   let prepared = 0;
   let looked = 0;
   // What this question has already put on a card, so asking twice never records a thing twice.
   const recorded = new Set();
-  function record(args) {
-    const list = Array.isArray(args?.entries) ? args.entries : [];
+  function record(args, field, prepare) {
+    const list = Array.isArray(args?.[field]) ? args[field] : [];
     const fresh = list.filter((e) => !recorded.has(JSON.stringify(e)));
     if (list.length && !fresh.length) return { ok: true, note: 'That is already on the card.' };
-    const { batch, ...out } = prepareEntries({ ...args, entries: fresh }, entries());
+    const { batch, ...out } = prepare({ ...args, [field]: fresh }, entries());
     if (!batch) return out;
     for (const e of fresh) recorded.add(JSON.stringify(e));
     if (out.rejected.length) out.note = 'The rest is on the card. Send only what is still missing, corrected, or ask the owner about it.';
@@ -50,7 +63,16 @@ export function questionTools({ tools, mayPrepare = false, website = false, shop
       }
       return stage(steps);
     }
-    if (name === 'recordEntries') return record(args);
+    if (name === 'recordEntries') return record(args, 'entries', prepareEntries);
+    if (CHANGERS.has(name)) return record(args, 'changes', prepareChanges);
+    if (name === pressTool.name || areaOfTool(name)) {
+      const key = JSON.stringify([name, args ?? {}]);
+      if (recorded.has(key)) return { ok: true, note: 'That button is already there.' };
+      const out = await (name === pressTool.name ? preparePress(args, entries()) : prepareStep(name, args, entries()));
+      if (out.batch) recorded.add(key);
+      return out;
+    }
+    if (name === 'lookUpRecords') return evidenceForModel(lookUpRecords(args, entries()));
     if (name === 'planJob') {
       try {
         const job = args || {};
@@ -60,6 +82,7 @@ export function questionTools({ tools, mayPrepare = false, website = false, shop
         return { error: e.message };
       }
     }
+    if (name === websiteHelperTool.name) return evidenceForModel(await askWebsiteHelper(args, mayPrepare, askWebsite));
     if (isWebsiteTool(name)) return evidenceForModel(await runWebsiteTool(name, args, askWebsite));
     const result = executeTool(name, args, { ...ctx, agentContext: shop });
     return name === 'proposeEdits' ? result : evidenceForModel(result);
@@ -71,9 +94,18 @@ export function questionTools({ tools, mayPrepare = false, website = false, shop
     tools: offered,
     async executeTool(name, args, ctx) {
       if (!offered.some((t) => t.name === name)) return { error: 'Unknown tool' };
-      await before?.(name);
-      const result = await run(name, args, ctx);
-      if (!PREPARES.has(name)) looked++;
+      await before?.(name, args);
+      let result;
+      try {
+        result = await run(name, args, ctx);
+      } catch (e) {
+        if (e?.name === 'AbortError') throw e;
+        // One look-up that breaks never takes the whole answer with it.
+        console.error(`The assistant's ${name} failed`, e);
+        result = { error: 'That did not work this time. Try another way, or tell the owner this part could not be read.' };
+      }
+      if (name === websiteHelperTool.name && result?.answer?.ready) prepared++;
+      else if (!PREPARES.has(name)) looked++;
       else if (result && !result.error && result.ok !== false) prepared++;
       return result;
     },

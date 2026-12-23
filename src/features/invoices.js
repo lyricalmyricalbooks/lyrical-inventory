@@ -44,7 +44,7 @@ import { hasBackend } from '../lib/cloud-api.js';
 import { renderQrCode } from '../lib/qrcode.js';
 import { downloadText } from '../lib/download.js';
 import { registerActions, registeredActions } from '../lib/actions.js';
-import { ensurePdfJs, loadExternalScript } from '../lib/external-scripts.js';
+import { ensurePdfJs, HTML2CANVAS_SCRIPT_URL, JSPDF_SCRIPT_URL, loadExternalScript } from '../lib/external-scripts.js';
 import { escapeHtml, jsArg } from '../lib/html.js';
 import { isZeroDecimalCurrency } from '../lib/invoice-payments.js';
 import {
@@ -91,6 +91,8 @@ import { pdfLinkPlacements, pdfSafeLinkUrl } from '../lib/pdf-links.js';
 import { followableUrl } from '../lib/receipt-links.js';
 import { createStripePriceAndLink } from '../lib/stripe-payment-link.js';
 import { syncToSheets } from './sheets-bridge.js';
+import { buildWebsiteInvoice, followWebsiteInvoice, isExtraLine, isWebsiteInvoice, websiteInvoiceId } from '../lib/website-invoice.js';
+import { sendSingleEmailViaBackend } from './customers.js';
 import { storageSet } from '../lib/safe-storage.js';
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -345,7 +347,9 @@ function renderInvoices() {
   // written from.
   const rows = invoicesForBook(states, BOOK_LIST, activeBook, isTestBookId);
   // ⚡ Bolt Optimization: Use string comparison instead of localeCompare for sorting ISO "YYYY-MM-DD" dates
-  rows.sort((a, b) => { const dA = a.inv.date || ''; const dB = b.inv.date || ''; return dA > dB ? -1 : (dA < dB ? 1 : ((b.inv.createdAt || 0) - (a.inv.createdAt || 0))); });
+  // A website order's draft waits at the top until it is sent.
+  const waits = r => (isWebsiteInvoice(r.inv) && (r.inv.status || 'draft') === 'draft' ? 1 : 0);
+  rows.sort((a, b) => { if (waits(a) !== waits(b)) return waits(b) - waits(a); const dA = a.inv.date || ''; const dB = b.inv.date || ''; return dA > dB ? -1 : (dA < dB ? 1 : ((b.inv.createdAt || 0) - (a.inv.createdAt || 0))); });
   const invs = rows.map(r => r.inv);
   setConTabCount('invoices', invs.length);
 
@@ -420,7 +424,10 @@ function renderInvoices() {
       : '';
     // Say when a bill went to somebody who isn't a consignment store, so a
     // direct sale isn't read as a shop that owes money on the shelf.
-    const personChip = invoiceBillToMode(inv) === BILL_TO_PERSON
+    const fromWebsite = isWebsiteInvoice(inv);
+    const personChip = fromWebsite
+      ? '<span class="chip-status gray sm" title="A bookshop ordered this on your website">From your website</span>'
+      : invoiceBillToMode(inv) === BILL_TO_PERSON
       ? `<span class="chip-status gray sm" title="Billed to a person, not a consignment store">\u{1F464} Person</span>`
       : '';
     // What has been said to this customer about this bill, where the bill is
@@ -462,7 +469,9 @@ function renderInvoices() {
         <span class="inv-status ${statusCls}">${statusLabel}</span>
         <div class="inv-c-btns">
           ${chaseBtn}
-          <button class="btn sm" onclick="viewInvoice(${jsArg(inv.id)})">View</button>
+          ${fromWebsite && statusRaw === 'draft'
+    ? `<button class="btn sm gold" onclick="viewInvoice(${jsArg(inv.id)})">Check and send</button>`
+    : `<button class="btn sm" onclick="viewInvoice(${jsArg(inv.id)})">View</button>`}
           <button class="btn sm ink" onclick="openCreateInvoice(null,${jsArg(inv.id)})">Edit</button>
         </div>
       </div>
@@ -1323,6 +1332,13 @@ function saveInvoice(status) {
       if (old.status === 'paid' || old.status === 'cancelled') payload.status = old.status;
       payload.paidAt = old.paidAt || null;
       payload.paidMethod = old.paidMethod || null;
+      // The website order it bills: without it a payment or cancellation there
+      // could never reach this invoice. The form has no box for the contact.
+      if (old.webOrderId) {
+        payload.webOrderId = old.webOrderId;
+        if (payload.billTo === BILL_TO_PERSON) payload.storeContact = old.storeContact || '';
+      }
+      if (old.emailedAt) payload.emailedAt = old.emailedAt;
       if (old.payment) payload.payment = old.payment;
       // What was already said to this customer, and any date they promised to
       // pay by. Editing an invoice must not wipe the chase history — losing it
@@ -1383,6 +1399,18 @@ function saveInvoice(status) {
   }
 }
 
+/** A fresh Stripe link for what this invoice is worth now; the one before it is switched off. Throws when Stripe says no. */
+async function renewInvoiceStripeLink(inv, bookId) {
+  const oldId = inv.stripe?.paymentLinkId;
+  const stripe = await createStripePaymentLinkForInvoice(inv);
+  if (oldId) deactivateStripePaymentLink(oldId);
+  inv.stripe = stripe;
+  inv.paymentLink = stripe.url;
+  await saveState(bookId);
+  renderInvoices();
+  return stripe.url;
+}
+
 async function regenerateStripeLinkFromView() {
   if (!currentViewInvoiceId) return;
   const { inv, bookId } = invoiceHome(currentViewInvoiceId);
@@ -1395,16 +1423,10 @@ async function regenerateStripeLinkFromView() {
     }
     return;
   }
-  const oldId = inv.stripe?.paymentLinkId;
   const btn = $('inv-stripe-btn');
   if (btn) { btn.disabled = true; btn.textContent = '⏳ Creating…'; }
   try {
-    const stripe = await createStripePaymentLinkForInvoice(inv);
-    if (oldId) deactivateStripePaymentLink(oldId);
-    inv.stripe = stripe;
-    inv.paymentLink = stripe.url;
-    saveState(bookId);
-    renderInvoices();
+    await renewInvoiceStripeLink(inv, bookId);
     viewInvoice(currentViewInvoiceId);
     showToast(`✓ Stripe link ready — ${fmt(inv.total, inv.currency)} owed`);
   } catch (e) {
@@ -1415,16 +1437,17 @@ async function regenerateStripeLinkFromView() {
   }
 }
 
-async function deleteInvoice() {
-  if (!invoiceCtx || !invoiceCtx.editingId) return;
+/** `asked`: the owner has already said yes to this one, on the assistant's own button. */
+async function deleteInvoice(id = invoiceCtx?.editingId, { asked = false } = {}) {
+  if (!id) return;
   // Delete from the book that holds it — filtering the active book's list would
   // leave a shared invoice in place while appearing to remove it.
-  const { inv, bookId, s } = invoiceHome(invoiceCtx.editingId);
+  const { inv, bookId, s } = invoiceHome(id);
   if (!inv) return;
-  if (!(await confirmDialog(`Delete invoice ${inv.num}? This cannot be undone.`, { okLabel: 'Delete invoice', danger: true }))) return;
+  if (!asked && !(await confirmDialog(`Delete invoice ${inv.num}? This cannot be undone.`, { okLabel: 'Delete invoice', danger: true }))) return;
   dropInvoice(s, BOOKS[bookId] || getBook(), inv);
-  saveState(bookId);
-  closeM('invoice-edit');
+  await saveState(bookId);
+  if (invoiceCtx?.editingId === id) closeM('invoice-edit');
   renderInvoices();
   renderLedger();
   renderHist();
@@ -1499,6 +1522,18 @@ function viewInvoice(id) {
       mp.style.opacity = '';
     }
   }
+  // A website order's draft: sending it is the one thing left to do.
+  const send = $('inv-send-btn');
+  const toSend = isWebsiteInvoice(inv) && (inv.status || 'draft') === 'draft';
+  if (send) {
+    send.style.display = toSend ? '' : 'none';
+    send.disabled = false;
+    send.textContent = 'Send invoice';
+  }
+  if (mp && toSend) mp.style.display = 'none';
+  // Two ways to email it side by side would ask the owner to choose; the Gmail one comes back if sending fails.
+  const email = $('inv-email-btn');
+  if (email) email.style.display = toSend ? 'none' : '';
   // Chasing somebody for a bill they have already settled is the one mistake
   // this whole feature must never make — so on a paid or withdrawn invoice the
   // reminder actions are not merely discouraged, they are gone.
@@ -1616,7 +1651,8 @@ function renderInvoicePaperHTML(inv, { showChase = false } = {}) {
 
   // ⚡ Bolt Optimization: Calculate total item quantity upfront using a single imperative loop instead of two separate reduce calls in the template literal
   let totalQty = 0;
-  for (const it of (inv.items || [])) totalQty += (it.qty || 0);
+  // Shipping and tax lines on a website order's invoice are not books.
+  for (const it of (inv.items || [])) if (!isWebsiteInvoice(inv) || !isExtraLine(it)) totalQty += (it.qty || 0);
   const settlesLine = '';
 
   // The chase record, shown where the invoice is read.
@@ -2057,6 +2093,92 @@ async function emailInvoice(id) {
     showToast('Popup blocked — opened your mail app with the plain invoice text instead.');
   }
 }
+/**
+ * Email the invoice from the app itself, its PDF attached: the assistant's own button, which has already checked that it
+ * can go and that the owner said yes. Throws when it did not go.
+ */
+async function sendInvoiceNow(id) {
+  const { inv, bookId } = invoiceHome(id);
+  if (!inv) throw new Error('That invoice is not there any more.');
+  const settings = getInvoiceSettings();
+  const was = inv.status;
+  let attachment = null;
+  // A draft that is emailed has been sent, and only a sent one can be given its link to pay.
+  if ((was || 'draft') === 'draft') inv.status = 'sent';
+  try {
+    if (wantsStripeLink(inv)) await attachStripeLink(id).catch((e) => console.warn('This invoice goes without a link to pay', e));
+    attachment = await buildInvoicePdfAttachment(inv);
+    await sendSingleEmailViaBackend(
+      String(inv.storeEmail || '').trim(), `Invoice ${inv.num} — ${settings.name || 'Lyricalmyrical Books'}`,
+      invoiceEmailPlainText(inv), settings.email || '', buildInvoiceEmailHTML(inv), null, false, attachment ? [attachment] : null,
+    );
+  } catch (e) {
+    invoiceHome(id).inv.status = was;
+    await saveState(bookId);
+    renderInvoices();
+    throw e;
+  }
+  invoiceHome(id).inv.emailedAt = Date.now();
+  await saveState(bookId);
+  renderInvoices();
+  return { pdf: Boolean(attachment) };
+}
+
+/** "Send invoice" on a website order's draft: says who it goes to, then emails it with its PDF. */
+async function sendInvoiceFromView() {
+  const id = currentViewInvoiceId;
+  const { inv } = invoiceHome(id);
+  if (!inv) return;
+  const to = String(inv.storeEmail || '').trim();
+  if (!to) { showToast('Add the shop’s email address first: press Edit.', 'err', 5000); return; }
+  const ok = await confirmDialog(`Email invoice ${inv.num} for ${fmt(inv.total || 0, inv.currency)} to ${inv.storeName} at ${to}?`, { title: 'Send this invoice', okLabel: 'Send invoice' });
+  if (!ok) return;
+  const btn = $('inv-send-btn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
+  let failed = false;
+  try {
+    const { pdf } = await sendInvoiceNow(id);
+    showToast(`✓ Invoice sent to ${inv.storeName}${pdf ? '' : '. Its PDF could not be made, so the invoice is in the email itself'}`, 'ok', 5000);
+  } catch (e) {
+    failed = true;
+    console.error('Invoice email failed', e);
+    showToast(`The invoice did not go: ${e.message}. It is still a draft. Press Email to send it from Gmail yourself.`, 'err', 8000);
+  }
+  if (currentViewInvoiceId === id && $('m-invoice-view')?.style.display !== 'none') viewInvoice(id);
+  if (failed && $('inv-email-btn')) $('inv-email-btn').style.display = '';
+}
+
+// ── Invoices for bookshops' website orders ──────────────────────────────
+// Written by the website link in the same save as the order's sale. The caller
+// saves the book and repaints.
+
+/** Draft the invoice for an order, held by `bookId`. Returns the book, or '' when there was nothing to add. */
+function addWebsiteInvoice(web, bookId) {
+  const s = states[bookId];
+  if (!s || findInvoiceAcrossBooks(states, websiteInvoiceId(web.orderId), bookId)) return '';
+  const inv = buildWebsiteInvoice(web, { allInvoices: allInvoicesEverywhere() });
+  if (!inv) return '';
+  // Same rule as a hand-written invoice: list it under every title it bills.
+  const bookIds = deriveInvoiceBookIds({ items: inv.items.filter(it => it.bookId) }, bookId, BOOK_LIST);
+  s.invoices = [...(s.invoices || []), { ...inv, bookIds }];
+  return bookId;
+}
+
+/** Settle or withdraw an order's invoice when the website says so. Returns the book it lives in, or ''. */
+function updateWebsiteInvoice(web) {
+  const hit = findInvoiceAcrossBooks(states, websiteInvoiceId(web.orderId), activeBook);
+  const next = hit ? followWebsiteInvoice(hit.inv, web) : '';
+  if (!next) return '';
+  if (next === 'paid') {
+    applyInvoicePaid(hit.inv, hit.ownerBookId, states[hit.ownerBookId], { method: 'Marked paid on the website', paidAt: Date.parse(web.sourceUpdatedAt || '') || Date.now() });
+  } else {
+    hit.inv.status = 'cancelled';
+    hit.inv.updatedAt = Date.now();
+    if (hit.inv.stripe?.paymentLinkId) deactivateStripePaymentLink(hit.inv.stripe.paymentLinkId);
+  }
+  return hit.ownerBookId;
+}
+
 // Pulls just the .invoice-paper visual styles from the live page so the
 // standalone invoice document stays pixel-identical to the on-screen preview
 // without duplicating ~60 lines of CSS in JS. We deliberately grab only the
@@ -2216,10 +2338,10 @@ function downloadInvoiceHTML(opts) {
 // time the user actually exports a PDF (not on every page load).
 async function ensurePdfLibs() {
   if (!(window.jspdf && window.jspdf.jsPDF)) {
-    await loadExternalScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    await loadExternalScript(JSPDF_SCRIPT_URL);
   }
   if (!window.html2canvas) {
-    await loadExternalScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+    await loadExternalScript(HTML2CANVAS_SCRIPT_URL);
   }
 }
 
@@ -2428,6 +2550,10 @@ export {
   invoiceShownPayLink,
   invoiceFromLines,
   emailInvoice,
+  sendInvoiceNow,
+  sendInvoiceFromView,
+  addWebsiteInvoice,
+  updateWebsiteInvoice,
   ensurePdfLibs,
   focusLastInvoiceLine,
   getInvoiceCurrency,
@@ -2454,6 +2580,7 @@ export {
   printInvoiceViaPopup,
   recalcInvoiceTotals,
   regenerateStripeLinkFromView,
+  renewInvoiceStripeLink,
   removeInvoiceItem,
   renderInvoiceItems,
   renderInvoicePaperHTML,

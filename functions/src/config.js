@@ -12,6 +12,9 @@ export const PLAID_VERSION = '2020-09-14';
 export const RUNTIME_SERVICE_ACCOUNT = `inventory-functions@${PROJECT_ID}.iam.gserviceaccount.com`;
 export const DEFAULT_COMPUTE_SERVICE_ACCOUNT = `${PROJECT_NUMBER}-compute@developer.gserviceaccount.com`;
 export const GOOGLE_AUTH_CALLBACK_URL = `https://${REGION}-${PROJECT_ID}.cloudfunctions.net/googleAuth/callback`;
+// The account Google signs this project's Workspace add-on calls with
+// (Marketplace SDK > HTTP Deployments > Service Account Email).
+export const ADDON_SERVICE_ACCOUNT = `service-${PROJECT_NUMBER}@gcp-sa-gsuiteaddons.iam.gserviceaccount.com`;
 export const GMAIL_ADDON_URL = `https://${REGION}-${PROJECT_ID}.cloudfunctions.net/gmailAddon`;
 
 export const ALLOWED_ORIGINS = new Set([

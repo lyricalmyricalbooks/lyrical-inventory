@@ -12,6 +12,23 @@ const ADDON_CATEGORIES = [
   'Books, Research & Reference', 'Events & Exhibitions', 'Other',
 ];
 
+// What an email's attachment may be filed as. The type comes from this list,
+// never from the caller, so a web page can't be stored as "receipt.pdf".
+const RECEIPT_TYPES = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' };
+const MAX_ATTACHMENTS = 10;
+const MAX_ATTACHMENT_BYTES = 15 * 1024 * 1024;
+
+/** The name, type and bytes to store, or null when it isn't a receipt file. */
+export function receiptAttachment(att) {
+  const name = String(att?.name || 'receipt.pdf').replace(/[^\p{L}\p{N}._ -]/gu, '_').replace(/^\.+/, '').slice(-120);
+  const said = String(att?.mimeType || '').toLowerCase();
+  const contentType = RECEIPT_TYPES[name.split('.').pop().toLowerCase()]
+    || (Object.values(RECEIPT_TYPES).includes(said) ? said : '');
+  if (!contentType || typeof att?.base64 !== 'string' || att.base64.length > MAX_ATTACHMENT_BYTES * 1.4) return null;
+  const bytes = Buffer.from(att.base64, 'base64');
+  return bytes.length && bytes.length <= MAX_ATTACHMENT_BYTES ? { name, contentType, bytes } : null;
+}
+
 function cardResponse(headerTitle, widgets) {
   return {
     action: {
@@ -48,7 +65,7 @@ export async function handleGmailAddonEvent(event = {}, deps = {}) {
     event?.gmail?.messageId ||
     event?.commonEventObject?.parameters?.messageId ||
     '',
-  ).trim();
+  ).trim().replace(/[^A-Za-z0-9:_-]/g, '').slice(0, 128);
 
   if (action === 'submit') {
     const form = event?.commonEventObject?.formInputs || {};
@@ -79,15 +96,14 @@ export async function handleGmailAddonEvent(event = {}, deps = {}) {
     if (Array.isArray(event?.attachments) && event.attachments.length && deps.uploadAttachment !== false) {
       const urls = [];
       const bucket = deps.storageBucket || getStorage().bucket(STORAGE_BUCKET);
-      for (const att of event.attachments) {
+      for (const att of event.attachments.slice(0, MAX_ATTACHMENTS)) {
         try {
-          const name = String(att.name || 'receipt.pdf').replace(/[\\/]/g, '_');
-          const mime = String(att.mimeType || 'application/octet-stream');
-          if (!(/pdf|image/i.test(mime) || /\.(pdf|png|jpe?g|webp)$/i.test(name))) continue;
-          const objectPath = `receipts/email-imports/${messageId}/${name}`;
+          const file = receiptAttachment(att);
+          if (!file) continue;
+          const objectPath = `receipts/email-imports/${messageId || crypto.randomUUID()}/${file.name}`;
           const token = crypto.randomUUID();
-          await bucket.file(objectPath).save(Buffer.from(att.base64, 'base64'), {
-            contentType: mime,
+          await bucket.file(objectPath).save(file.bytes, {
+            contentType: file.contentType,
             metadata: { metadata: { firebaseStorageDownloadTokens: token } },
           });
           urls.push(

@@ -17,25 +17,46 @@ const LOOKS = {
   newbook: [BOOK, 'lilac'],
   newfair: ['<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/>', 'apricot'],
 };
+const BILL = '<path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h5"/>';
+const PEN = '<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>';
+const OFF = '<circle cx="12" cy="12" r="8.500"/><path d="m6 6 12 12"/>';
+const AGAIN = '<path d="M19 12a7 7 0 1 1-2-5M19 4v4h-4"/>';
+const BANK = '<path d="M4 10h16L12 4zM6 10v7M10 10v7M14 10v7M18 10v7M4 20h16"/>';
+const GEAR = '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>';
+const PERSON = '<circle cx="12" cy="8" r="3.500"/><path d="M5 20c.500-4 3-6 7-6s6.500 2 7 6"/>';
+/** What each change on a change card looks like (change-rules.js). */
+const ACTS = {
+  cancel: [OFF, 'apricot'], bring_back: [AGAIN, 'mint'], correct: [PEN, 'sky'], shop_paid: [LOOKS.sale[0], 'mint'], invoice_paid: [BILL, 'mint'], bill_shop: [BILL, 'sky'], new_invoice: [BILL, 'sky'],
+  change_invoice: [PEN, 'sky'], write_off: [OFF, 'apricot'], to_author: [PERSON, 'lilac'], from_author: [PERSON, 'lilac'], author_paid: [PERSON, 'mint'], settle_author: [PERSON, 'mint'],
+  undo_author_payment: [PERSON, 'apricot'], remove_cost: [OFF, 'apricot'], new_subscription: [AGAIN, 'lilac'], change_subscription: [PEN, 'lilac'], pause_subscription: ['<path d="M9 6v12M15 6v12"/>', 'lilac'],
+  resume_subscription: [AGAIN, 'mint'], stop_subscription: [OFF, 'apricot'], change_fair: [PEN, 'apricot'], remove_fair: [OFF, 'apricot'], remove_shop: [OFF, 'apricot'],
+  file_bank: [BANK, 'mint'], match_bank: [BANK, 'sky'], bank_back: [AGAIN, 'apricot'], file_receipt: [LOOKS.expense[0], 'mint'], drop_receipt: [OFF, 'apricot'],
+  change_setting: [GEAR, 'lilac'], add_rule: [AGAIN, 'lilac'], remove_rule: [OFF, 'apricot'],
+};
+/** The card's own words: something that happened is recorded, something already there is changed. */
+const WORDS = {
+  record: { one: 'One thing to record', many: 'things to record', yes: 'Record it', all: 'Record all', done: 'Recorded', not: 'Not recorded', tick: 'Record' },
+  change: { one: 'One change', many: 'changes', yes: 'Yes, do it', all: 'Yes to all', done: 'Done', not: 'Not done', tick: 'Include' },
+};
 
 const amount = (n, cur) => `${n < 0 ? '−' : ''}${fmt(Math.abs(n), cur)}`;
 
-function rowHtml(r, { b, esc, open, several, saved }) {
-  const [path, tone] = LOOKS[r.type] || LOOKS.sale;
+function rowHtml(r, { b, esc, open, several, saved, say }) {
+  const [path, tone] = ACTS[r.act] || LOOKS[r.type] || LOOKS.sale;
   const l = r.line;
   const missed = saved && !r.off && !saved.includes(r.ref);
   const figures = [
     l.money ? `<b class="intel-fig">${esc(amount(l.money, l.cur))}</b>` : '',
     l.now === undefined || r.off || missed ? '' : `<small class="intel-fig" aria-label="${esc(`${l.was} here before, ${l.now} after`)}">${l.was} → <strong>${l.now}</strong> here</small>`,
   ].join('');
-  const tick = open && several
-    ? `<button type="button" class="intel-tick ${r.off ? '' : 'is-on'}" role="switch" aria-checked="${r.off ? 'false' : 'true'}" aria-label="${esc(`Record: ${l.title}`)}" data-action="intel.toggle" data-batch="${esc(b.id)}" data-ref="${esc(r.ref)}">${r.off ? '' : '✓'}</button>`
+  const tick = open && (several || r.off)
+    ? `<button type="button" class="intel-tick ${r.off ? '' : 'is-on'}" role="switch" aria-checked="${r.off ? 'false' : 'true'}" aria-label="${esc(`${say.tick}: ${l.title}`)}" data-action="intel.toggle" data-batch="${esc(b.id)}" data-ref="${esc(r.ref)}">${r.off ? '' : '✓'}</button>`
     : '';
-  const sub = [r.who ? `For ${r.who}` : '', l.sub].filter(Boolean).join(' · ');
-  const notes = open && !r.off ? r.notes : [];
+  const sub = [r.who ? (r.whose === 'bank' ? r.who : `For ${r.who}`) : '', l.sub].filter(Boolean).join(' · ');
+  const notes = open ? r.notes : [];
   return `<li class="ag-entered${r.off || missed ? ' is-off' : ''}"><span class="ag-entered-look" data-tone="${tone}">${svg(path)}</span>
-    <div class="ag-entered-what"><strong>${esc(l.title)}</strong>${sub ? `<small>${esc(sub)}</small>` : ''}${notes.map((n) => `<small>${esc(n)}</small>`).join('')}${
-      open && r.stop ? `<p class="ag-problem">${esc(r.stop)}</p>` : missed ? '<p class="ag-problem">Not recorded</p>' : r.off && !open ? '<small>Left out</small>' : ''}</div>
+    <div class="ag-entered-what"><strong>${esc(l.title)}</strong>${sub ? `<small>${esc(sub)}</small>` : ''}${notes.map((n) => `<small class="ag-entered-note">${esc(n)}</small>`).join('')}${
+      open && r.stop ? `<p class="ag-problem">${esc(r.stop)}</p>` : missed ? `<p class="ag-problem">${say.not}</p>` : r.off && !open ? '<small>Left out</small>' : ''}</div>
     <div class="ag-entered-figures">${figures}</div>${tick}</li>`;
 }
 
@@ -44,17 +65,18 @@ export function entriesHtml(b, card, esc) {
   const open = b.status === 'open';
   const done = b.status === 'applied';
   const count = card.rows.filter((r) => !r.off).length;
-  const [tag, tone] = open ? ['Needs your yes', 'wait'] : b.undone ? ['Taken back', 'plain'] : done ? ['Recorded', 'good'] : [b.problem ? 'Not recorded' : 'Left out', 'plain'];
-  const opts = { b, esc, open, several: card.rows.length > 1, saved: done && b.saved };
+  const say = card.rows.some((r) => r.act) ? WORDS.change : WORDS.record;
+  const [tag, tone] = open ? ['Needs your yes', 'wait'] : b.undone ? ['Taken back', 'plain'] : done ? [say.done, 'good'] : [b.problem ? say.not : 'Left out', 'plain'];
+  const opts = { b, esc, open, several: card.rows.length > 1, saved: done && b.saved, say };
   const total = card.money && [card.money.in ? `<span>Money in <b class="intel-fig">${esc(fmt(card.money.in, card.money.cur))}</b></span>` : '', card.money.out ? `<span>Money out <b class="intel-fig">${esc(fmt(card.money.out, card.money.cur))}</b></span>` : ''].join('');
-  const title = card.rows.length === 1 ? 'One thing to record' : `${card.rows.length} things to record`;
+  const title = card.rows.length === 1 ? say.one : `${card.rows.length} ${say.many}`;
   return `<section class="ag-entries${open ? '' : ' is-settled'}" data-proposal="${esc(b.id)}" aria-label="${esc(title)}">
     <header><h4>${title}</h4><span class="ag-tag" data-tone="${tone}">${tag}</span></header>
     <ul>${card.rows.map((r) => rowHtml(r, opts)).join('')}</ul>
     ${total ? `<p class="ag-entries-total">${total}</p>` : ''}
     ${b.problem ? `<p class="ag-problem">${esc(b.problem)}</p>` : ''}
     ${open && b.rejected?.length ? `<div class="ag-entries-left"><strong>Not on this card</strong>${b.rejected.map((r) => `<p>${esc(r.reason)}</p>`).join('')}</div>` : ''}
-    ${open ? `<div class="ag-answer"><button type="button" class="ag-b ag-b-ink" data-action="intel.apply" data-batch="${esc(b.id)}"${count && !card.blocked ? '' : ' disabled'}>${count === 1 ? 'Record it' : `Record all ${count}`}</button><button type="button" class="ag-b" data-action="intel.dismiss" data-batch="${esc(b.id)}">Leave it out</button></div>` : ''}
+    ${open ? `<div class="ag-answer"><button type="button" class="ag-b ag-b-ink" data-action="intel.apply" data-batch="${esc(b.id)}"${count && !card.blocked ? '' : ' disabled'}>${count === 1 ? say.yes : count ? `${say.all} ${count}` : 'Nothing ticked'}</button><button type="button" class="ag-b" data-action="intel.dismiss" data-batch="${esc(b.id)}">Leave it out</button></div>` : ''}
     ${done && !b.undone && b.agentId ? `<div class="ag-answer"><button type="button" class="ag-b ag-b-sm" data-agent="undo-entries" data-key="execution-${esc(b.agentId)}">Undo</button></div>` : ''}
   </section>`;
 }

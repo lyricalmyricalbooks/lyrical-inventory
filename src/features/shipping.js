@@ -544,16 +544,20 @@ function updateShippedStatusUI(h) {
 function toggleShipped() {
   if (_labelOrderIndex == null) return;
   const h = getState().hist[_labelOrderIndex];
-  if (h.shipped) {
-    delete h.shipped;
-    delete h.shippedDate;
-  } else {
+  setOrderShipped(activeBook, h, !h.shipped);
+  updateShippedStatusUI(h);
+}
+function setOrderShipped(bookId, h, on) {
+  if (on) {
     h.shipped = true;
     h.shippedDate = today();
+  } else {
+    delete h.shipped;
+    delete h.shippedDate;
   }
-  saveState(activeBook);
-  updateShippedStatusUI(h);
+  const saved = saveState(bookId);
   renderHist();
+  return saved;
 }
 
 function printShippingLabel() {
@@ -864,6 +868,7 @@ async function findShippoReceipts(btn) {
   if (btn) { btn.disabled = true; btn.dataset.busy = '1'; btn.textContent = 'Looking up Shippo receipts…'; }
   const expenses = TAX_CENTER.businessExpenses || [];
   const rowRef = btn?.dataset?.ref || '';
+  let found = null;
   const row = rowRef ? expenses.find(e => e?.ref === rowRef) : null;
   try {
     const items = await fetchShippoInvoiceItems(token);
@@ -886,6 +891,7 @@ async function findShippoReceipts(btn) {
       await saveTaxCenter({ rethrow: true });
       renderTaxCenter();
     }
+    found = { attached: changed.length, waiting: noInvoice, problem: unavailable && !changed.length && !sheetsUrl ? unavailable : '' };
     if (row && changed.includes(row)) {
       showToast(changed.length === 1
         ? '✓ Found the Shippo receipt for this label and attached it.'
@@ -912,6 +918,7 @@ async function findShippoReceipts(btn) {
     // The re-render may already have replaced the link; restoring a detached one is harmless.
     if (btn) { btn.disabled = false; delete btn.dataset.busy; btn.textContent = label; }
   }
+  return found;
 }
 
 /**
@@ -1225,6 +1232,25 @@ function onRecoverWebsiteOrderBookChange() {
   }
 }
 
+const commitRecovered = (form) => commitRecoveredWebsiteOrder(form.bookId, form, ({ stockAfter }) => buildRecoveredOrderEntry(form, { stockAfter }));
+/** Write down a website order the app never saw, and tie its postage to it. False when only the link did not save. */
+async function recordRecoveredOrder(expense, form) {
+  const entry = commitRecovered(form);
+  let linked = true;
+  try {
+    await persistManualShippingLink(expense, entry.num, () => saveTaxCenter({ rethrow: true }));
+  } catch (error) {
+    console.error('Shipping link save failed after recovery', error);
+    linked = false;
+  }
+  renderShippingReconciliationWorklist();
+  renderOrders();
+  renderHist();
+  renderTaxCenter();
+  return linked;
+}
+const recoveredOrderProblem = (form) => validateRecoveredOrder(form, { takenOrderNumbers: ledgerOrderNumbers() })[0]?.message || '';
+
 async function saveRecoverWebsiteOrder() {
   const expense = findShippoExpense(_recoverOrderRef);
   if (!expense) { showToast('Shipping expense was not found', 'err'); return; }
@@ -1264,8 +1290,7 @@ async function saveRecoverWebsiteOrder() {
   if (btn) btn.disabled = true;
   let entry;
   try {
-    entry = commitRecoveredWebsiteOrder(form.bookId, form, ({ stockAfter }) =>
-      buildRecoveredOrderEntry(form, { stockAfter }));
+    entry = commitRecovered(form);
   } catch (error) {
     console.error('Recovered order save failed', error);
     if (btn) btn.disabled = false;
@@ -5218,10 +5243,22 @@ async function confirmSaveBookPreset() {
     return;
   }
 
-  const singleHeight = Math.round((totalHeight / qty) * 100) / 100;
-  const singleWeight = Math.round((totalWeight / qty) * 10000) / 10000;
+  await saveBookParcel(targetId, {
+    length, width, dimUnit, weightUnit, hsCode, customsDesc, customsVal, incoterm,
+    height: Math.round((totalHeight / qty) * 100) / 100, weight: Math.round((totalWeight / qty) * 10000) / 10000,
+  });
 
-  // Persist to book object
+  // Update book preset dropdown selection
+  const presetSelect = $('ship-preset-book');
+  if (presetSelect) presetSelect.value = targetId;
+
+  closeM('save-book-preset');
+  showToast(`✓ Saved shipping preset to ${book.title}`, 'ok');
+}
+
+/** Keep what one copy of a book measures and weighs, packed. */
+async function saveBookParcel(bookId, { length, width, height: singleHeight, weight: singleWeight, dimUnit = 'cm', weightUnit = 'kg', hsCode = '', customsDesc = '', customsVal = 0, incoterm = '' }) {
+  const book = BOOKS[bookId];
   book.shipLength = length;
   book.shipWidth = width;
   book.shipHeight = singleHeight;
@@ -5250,13 +5287,6 @@ async function confirmSaveBookPreset() {
   } catch (err) {
     console.error('Error saving book preset:', err);
   }
-
-  // Update book preset dropdown selection
-  const presetSelect = $('ship-preset-book');
-  if (presetSelect) presetSelect.value = targetId;
-
-  closeM('save-book-preset');
-  showToast(`✓ Saved shipping preset to ${book.title}`, 'ok');
 }
 
 function isCanadaPostRate(rate) {
@@ -5535,6 +5565,7 @@ async function verifyShippedTrackingPinsHandler() {
   if (btn) btn.disabled = true;
 
   const verdicts = [];
+  let outcome = null;
   try {
     for (let i = 0; i < shipments.length; i++) {
       const shipment = shipments[i];
@@ -5556,6 +5587,7 @@ async function verifyShippedTrackingPinsHandler() {
 
     const summary = summarizeTrackingAudit(verdicts);
     renderTrackingAuditResult(out, verdicts, summary);
+    outcome = { ...summary, missingOrders: verdicts.filter(v => v.status === 'missing').map(v => v.orderNum || v.pin) };
 
     if (summary.missing) {
       showToast(`⚠ ${summary.missing} tracking number${summary.missing === 1 ? '' : 's'} Canada Post has no record of`, 'warn');
@@ -5573,6 +5605,7 @@ async function verifyShippedTrackingPinsHandler() {
       btn.innerHTML = oldText;
     }
   }
+  return outcome;
 }
 
 /** Render the sweep's findings, problems first. */
@@ -6494,9 +6527,11 @@ async function importChitChatsShippingHandler({ full = false } = {}) {
     const summary = `✓ ${count} paid ${account.isTest ? 'staging shipments saved for practice; no expenses filed' : 'shipments checked; existing expenses kept without duplicates'}${recentOnly ? ` (last ${CHITCHATS_REFRESH_DAYS} days — use Import paid shipments in Tax Centre for older ones)` : ''}.`;
     renderHist(); renderTaxCenter(); renderShippingAnalysisHub(); renderChitChatsPortal(summary);
     if (status) status.textContent = summary;
+    return { count, practice: !!account.isTest };
   } catch (error) {
     if (status) status.textContent = error.message;
     renderChitChatsPortal(error.message); showToast(error.message, 'err');
+    return { problem: error.message };
   }
   finally { _ccImportBusy = false; if (button) button.disabled = false; }
 }
@@ -6510,17 +6545,17 @@ async function recoverChitChatsRecords() {
   renderChitChatsPortal();
 }
 
-async function requestChitChatsRefundHandler(expense) {
-  if (isAuthor() || _ccBusy) return;
+async function requestChitChatsRefundHandler(expense, { asked = false } = {}) {
+  if (isAuthor() || _ccBusy) return notRefunded('Chit Chats is busy. Try again in a moment.');
   const account = chitChatsAccount();
   if (account.clientId !== expense.ccClientId || account.isTest !== expense.ccTestMode) {
-    showToast('Switch back to the Chit Chats account that bought this label before requesting a refund.', 'warn'); return;
+    showToast('Switch back to the Chit Chats account that bought this label before requesting a refund.', 'warn'); return notRefunded('That label was bought with another Chit Chats account.');
   }
-  if (!navigator.onLine) { showToast('Connect to the internet before requesting a refund.', 'warn'); return; }
+  if (!navigator.onLine) { showToast('Connect to the internet before requesting a refund.', 'warn'); return notRefunded('You are offline.'); }
   _ccBusy = true;
   try {
-    if (!(await confirmDialog('Use this only for a label you will not mail. Chit Chats may take up to two weeks to return the money. The cost stays in your books until you confirm the refund arrived.', {
-      title: 'Refund this Chit Chats label?', details: [['Label', expense.desc], ['Cost', `${Number(expense.amount).toFixed(2)} CAD`]], okLabel: 'Request refund', cancelLabel: 'Keep label', danger: true }))) return;
+    if (!asked && !(await confirmDialog('Use this only for a label you will not mail. Chit Chats may take up to two weeks to return the money. The cost stays in your books until you confirm the refund arrived.', {
+      title: 'Refund this Chit Chats label?', details: [['Label', expense.desc], ['Cost', `${Number(expense.amount).toFixed(2)} CAD`]], okLabel: 'Request refund', cancelLabel: 'Keep label', danger: true }))) return notRefunded('');
     const state = readChitChatsState(account);
     if (state.refundRequests?.[expense.ccShipmentId]) throw new Error('A refund request was already sent or needs checking in Chit Chats.');
     const intent = { id: expense.ccShipmentId, status: 'CHECK_REQUIRED', at: new Date().toISOString() };
@@ -6535,6 +6570,7 @@ async function requestChitChatsRefundHandler(expense) {
     if (found && unshipOrderForRefund(found.entry, expense.trackingNumber || expense.ccShipmentId)) await saveState(found.bookId);
     await saveTaxCenter(); renderHist(); renderTaxCenter(); renderShippingAnalysisHub();
     renderChitChatsPortal('✓ Refund requested. Confirm Refund arrived only after the credit appears in Chit Chats.');
+    return { ok: true };
   } catch (error) {
     renderChitChatsPortal(`${error.message} Check the refund in Chit Chats before sending another request.`);
     if (error.status >= 400 && error.status < 500 && ![408, 429].includes(error.status)) {
@@ -6544,6 +6580,8 @@ async function requestChitChatsRefundHandler(expense) {
       delete expense.refundRequest;
     }
     showToast(error.message, 'warn');
+    // The request is marked before it is sent, so one still marked may have gone through.
+    return { ok: false, error: error.message, unsure: expense.refundRequest?.status === 'CHECK_REQUIRED' };
   } finally { _ccBusy = false; }
 }
 
@@ -7834,13 +7872,13 @@ async function buyCanadaPostLabelHandler(serviceCode, serviceName, quotedPrice, 
 /**
  * Void and request a refund for a Canada Post label.
  */
-async function voidCanadaPostLabelAction(pin) {
+async function voidCanadaPostLabelAction(pin, { asked = false } = {}) {
   const context = getArchivedShipmentContext(pin) || _cpLabelContext || { trackingPin: pin };
   const targetPin = context.trackingPin || pin;
   const shipmentId = context.shipmentId || targetPin;
   const isSim = !!(context.isSimulated || String(shipmentId).startsWith('CP-SHIP-'));
 
-  const userConfirmed = typeof confirmDialog === 'function'
+  const userConfirmed = asked || (typeof confirmDialog === 'function'
     ? await confirmDialog({
         title: 'Void & Refund Canada Post Label?',
         message: isSim
@@ -7850,9 +7888,9 @@ async function voidCanadaPostLabelAction(pin) {
         cancelText: 'Keep Label',
         danger: true
       })
-    : window.confirm(`Request refund for Canada Post label ${targetPin}?`);
+    : window.confirm(`Request refund for Canada Post label ${targetPin}?`));
 
-  if (!userConfirmed) return;
+  if (!userConfirmed) return notRefunded('');
 
   const { apiKey, apiSecret, customerNumber, isTest } = resolveCanadaPostCredentials(TAX_CENTER.settings || {});
   try {
@@ -7888,10 +7926,14 @@ async function voidCanadaPostLabelAction(pin) {
       'ok',
       9000
     );
-    closeCanadaPostLabelModal();
-    showArchivedCanadaPostLabels();
+    if (!asked) {
+      closeCanadaPostLabelModal();
+      showArchivedCanadaPostLabels();
+    }
+    return { ok: true };
   } catch (err) {
     showToast(`⚠ Refund request failed: ${err.message}`, 'err');
+    return notRefunded(err.message, err);
   }
 }
 
@@ -8130,7 +8172,8 @@ async function buyShippoLabel(rateId, provider, serviceName, amount, currency) {
 }
 
 async function transmitCanadaPostManifestHandler() {
-  if (isAuthor()) return;
+  if (isAuthor()) return { ok: false, error: 'Only the publisher can do this.' };
+  let sent = false;
   const { apiKey, apiSecret, customerNumber, isTest } = resolveCanadaPostCredentials(TAX_CENTER.settings || {});
   const originZip = $('sf-zip')?.value?.trim() || savedShippingOrigin().zip || '';
   showToast('Transmitting shipments to Canada Post for manifest…');
@@ -8142,6 +8185,7 @@ async function transmitCanadaPostManifestHandler() {
       apiSecret,
       isTest
     });
+    sent = true;
     markArchivedShipmentsTransmitted();
     if ($('cp-account-check-result')?.style.display === 'block') showArchivedCanadaPostLabels();
     showToast('✓ Manifest transmitted — opening proof of payment…', 'ok', 6000);
@@ -8156,8 +8200,10 @@ async function transmitCanadaPostManifestHandler() {
         }
       }
     }
+    return { ok: true };
   } catch (err) {
-    showToast(`⚠ Manifest transmit failed: ${err.message}`, 'err', 7000);
+    showToast(`⚠ ${sent ? 'The proof of payment could not be opened' : 'Manifest transmit failed'}: ${err.message}`, 'err', 7000);
+    return sent ? { ok: true } : { ok: false, error: err.message, unsure: noAnswer(err) };
   }
 }
 
@@ -8664,15 +8710,8 @@ function batchRowPlace(entry) {
   return [entry.shipCity, entry.shipProvince, entry.shipCountry].filter(Boolean).join(', ');
 }
 
-function openBatchShipping() {
-  if (!TAX_CENTER.settings?.shippoKey) {
-    showToast('⚠️ Please configure your Shippo API Key first', 'warn');
-    return;
-  }
-  if (_batch.phase === 'checking' || _batch.phase === 'buying') {
-    openM('batch-ship');
-    return;
-  }
+/** Every order that is waiting to be sent, oldest first, once each. */
+function batchCandidates() {
   const now = new Date();
   const rows = [];
   const hiddenOrders = hiddenQueueOrders();
@@ -8707,12 +8746,21 @@ function openBatchShipping() {
   // (the sort used to build two Date objects on every one of its n·log n steps).
   const timeOf = new Map(rows.map(row => [row, new Date(row.entry.date || 0).getTime()]));
   const seen = new Set();
-  _batch = {
-    phase: 'idle',
-    rows: rows
-      .sort((a, b) => timeOf.get(a) - timeOf.get(b))
-      .filter(row => (seen.has(row.orderNumber) ? false : seen.add(row.orderNumber))),
-  };
+  return rows
+    .sort((a, b) => timeOf.get(a) - timeOf.get(b))
+    .filter(row => (seen.has(row.orderNumber) ? false : seen.add(row.orderNumber)));
+}
+
+function openBatchShipping() {
+  if (!TAX_CENTER.settings?.shippoKey) {
+    showToast('⚠️ Please configure your Shippo API Key first', 'warn');
+    return;
+  }
+  if (_batch.phase === 'checking' || _batch.phase === 'buying') {
+    openM('batch-ship');
+    return;
+  }
+  _batch = { phase: 'idle', rows: batchCandidates() };
   renderBatchShipping();
   openM('batch-ship');
 }
@@ -8852,6 +8900,48 @@ async function fetchBatchRates(shippoKey, origin, row, address) {
   return data.rates || [];
 }
 
+/** Check one order and find its cheapest rate. The row ends up ready, or held with the reason. Buys nothing. */
+async function checkBatchRow(row, { shippoKey, origin, history }) {
+  const originCountry = normalizeCountryCode(origin.country || 'CA') || 'CA';
+  row.status = 'checking';
+  try {
+    if (row.multiTitle) {
+      batchHold(row, 'This order has more than one title, so one parcel size can’t be worked out here. Ship it from the Shipping form.');
+      return;
+    }
+    const address = ledgerOrderAddress(row.entry);
+    const countryProblem = countryFallbackWarning(row.entry.shipCountry, address.country);
+    row.plan = orderParcelPlan(parcelLinesFromLedgerEntry(row.entry, row.bookId, BOOKS), BOOKS);
+    const existing = findExistingLabel(row.orderNumber, { hist: history, expenses: TAX_CENTER.businessExpenses || [] });
+    const early = countryProblem || preflightBlocker({
+      address,
+      plan: row.plan,
+      existing,
+      originCountry,
+      phone: row.entry.shipPhone || row.entry.phone || '',
+    });
+    if (early) { batchHold(row, early); return; }
+
+    const verified = await verifyOrderAddressRecord(shippoKey, row.entry, { save: false });
+    row.touched = true;
+    const addressProblem = verified.skipped ? verified.blocker : addressVerdictBlocker(verified.result);
+    if (addressProblem) { batchHold(row, addressProblem); return; }
+
+    const rate = pickCheapestRate(await fetchBatchRates(shippoKey, origin, row, address));
+    if (!rate) { batchHold(row, 'No carrier offered a rate for this parcel.'); return; }
+    row.rate = rate;
+    row.quotedAt = Date.now();
+    row.status = 'ready';
+    row.reason = describeParcelPlan(row.plan);
+  } catch (err) {
+    console.error('Batch shipping check failed', row.orderNumber, err);
+    batchHold(row, err.message || 'The check didn’t finish.');
+  }
+}
+
+/** The address verdicts are kept on each order, same as the ledger checker. */
+const saveBatchAddresses = (rows) => Promise.all([...new Set(rows.filter(r => r.touched).map(r => r.bookId))].map(bookId => saveState(bookId).catch(() => {})));
+
 async function checkBatchOrders() {
   if (_batch.phase !== 'idle') return;
   const shippoKey = TAX_CENTER.settings?.shippoKey || '';
@@ -8867,56 +8957,97 @@ async function checkBatchOrders() {
   }
 
   _batch.phase = 'checking';
-  const touchedBooks = new Set();
   const history = allOrderHistory();
-  const originCountry = normalizeCountryCode(origin.country || 'CA') || 'CA';
-
   for (const row of _batch.rows) {
     if (!row.selected || row.status !== 'waiting') continue;
-    row.status = 'checking';
+    const checking = checkBatchRow(row, { shippoKey, origin, history });
     renderBatchShipping();
-    try {
-      if (row.multiTitle) {
-        batchHold(row, 'This order has more than one title, so one parcel size can’t be worked out here. Ship it from the Shipping form.');
-        continue;
-      }
-      const address = ledgerOrderAddress(row.entry);
-      const countryProblem = countryFallbackWarning(row.entry.shipCountry, address.country);
-      row.plan = orderParcelPlan(parcelLinesFromLedgerEntry(row.entry, row.bookId, BOOKS), BOOKS);
-      const existing = findExistingLabel(row.orderNumber, { hist: history, expenses: TAX_CENTER.businessExpenses || [] });
-      const early = countryProblem || preflightBlocker({
-        address,
-        plan: row.plan,
-        existing,
-        originCountry,
-        phone: row.entry.shipPhone || row.entry.phone || '',
-      });
-      if (early) { batchHold(row, early); continue; }
-
-      const verified = await verifyOrderAddressRecord(shippoKey, row.entry, { save: false });
-      touchedBooks.add(row.bookId);
-      const addressProblem = verified.skipped ? verified.blocker : addressVerdictBlocker(verified.result);
-      if (addressProblem) { batchHold(row, addressProblem); continue; }
-
-      const rate = pickCheapestRate(await fetchBatchRates(shippoKey, origin, row, address));
-      if (!rate) { batchHold(row, 'No carrier offered a rate for this parcel.'); continue; }
-      row.rate = rate;
-      row.quotedAt = Date.now();
-      row.status = 'ready';
-      row.reason = describeParcelPlan(row.plan);
-    } catch (err) {
-      console.error('Batch shipping check failed', row.orderNumber, err);
-      batchHold(row, err.message || 'The check didn’t finish.');
-    }
+    await checking;
   }
 
-  // The address verdicts are kept on each order, same as the ledger checker.
-  await Promise.all([...touchedBooks].map(bookId => saveState(bookId).catch(() => {})));
+  await saveBatchAddresses(_batch.rows);
   _batch.phase = 'review';
   renderBatchShipping();
   const ready = _batch.rows.filter(r => r.status === 'ready').length;
   const held = _batch.rows.filter(r => r.status === 'held').length;
   showToast(`✓ ${ready} ready to buy${held ? ` · ${held} to do by hand` : ''}`, held ? 'warn' : 'ok', 6000);
+}
+
+/** Buy one checked order's label. The row says what came of it; true when a label was bought. */
+async function buyBatchRow(row) {
+  const skip = (reason) => { row.status = 'failed'; row.reason = reason; return false; };
+  if (row.quotedAt && (Date.now() - row.quotedAt >= SHIPPO_RATE_MAX_AGE_MS)) return skip('Skipped — this quote expired (older than 7 days). Re-check rates first.');
+  row.status = 'buying';
+  // Checked again right before spending: another device may have shipped it
+  // since the check ran.
+  if (findExistingLabel(row.orderNumber, { hist: allOrderHistory(), expenses: TAX_CENTER.businessExpenses || [] })) return skip('Skipped — this order got a label while the batch was open.');
+  if (!navigator.onLine) return skip('Skipped — you went offline. Nothing was charged for this one.');
+  try {
+    const result = await purchaseShippoRate({
+      rateId: row.rate.object_id,
+      provider: row.rate.provider,
+      serviceName: row.rate.servicelevel?.name || '',
+      amount: parseFloat(row.rate.amount),
+      currency: row.rate.currency,
+      orderNumber: row.orderNumber,
+      // Pictures rather than PDFs, so every label in the batch can go on one
+      // printable page.
+      labelFileType: 'PNG',
+    });
+    row.status = 'bought';
+    row.reason = '';
+    row.labelUrl = result.labelUrl || '';
+    row.tracking = result.trackingNumber || '';
+    row.transactionId = result.transactionId || '';
+    return true;
+  } catch (err) {
+    console.error('Batch label purchase failed', row.orderNumber, err);
+    return skip(`Shippo didn’t sell this label: ${err.message}`);
+  }
+}
+
+/**
+ * For the assistant's own button (agent/press-saves.js): the same checks and the same purchase as the batch window,
+ * without the window. `orders` empty means every order this app ships.
+ */
+function ordersToShip() {
+  return batchCandidates();
+}
+async function quoteOrderLabels(orders = []) {
+  const shippoKey = TAX_CENTER.settings?.shippoKey || '';
+  if (!shippoKey) throw new Error('Shippo is not connected. It is set up in Shipping, Settings.');
+  if (!navigator.onLine) throw new Error('You are offline. Prices come from Shippo, so this needs a connection.');
+  const origin = savedShippingOrigin();
+  const originProblem = originBlocker(origin);
+  if (originProblem) throw new Error(originProblem);
+  const wanted = new Set(orders.map(normalizeShippingOrderNumber));
+  const rows = batchCandidates().filter(r => (wanted.size ? wanted.has(r.orderNumber) : r.selected));
+  const history = allOrderHistory();
+  for (const row of rows) await checkBatchRow(row, { shippoKey, origin, history });
+  await saveBatchAddresses(rows);
+  return {
+    test: isShippoTestKey(shippoKey),
+    ready: rows.filter(r => r.status === 'ready').map(({ orderNumber, bookId, rate, quotedAt }) => ({ orderNumber, bookId, quotedAt, rate: { object_id: rate.object_id, provider: rate.provider, servicelevel: { name: rate.servicelevel?.name || '' }, amount: rate.amount, currency: rate.currency } })),
+    held: rows.filter(r => r.status !== 'ready').map(({ orderNumber, reason }) => ({ orderNumber, reason })),
+  };
+}
+/** Why a quoted label can't be bought any more, or "". */
+function quotedLabelProblem(quote) {
+  if (Date.now() - quote.quotedAt >= SHIPPO_RATE_MAX_AGE_MS) return 'Its price has run out.';
+  if (findExistingLabel(quote.orderNumber, { hist: allOrderHistory(), expenses: TAX_CENTER.businessExpenses || [] })) return 'It has a label already.';
+  return findOrderAcrossBooks(quote.orderNumber) ? '' : 'It is not in your orders any more.';
+}
+async function buyQuotedLabels(quotes, onStep) {
+  const rows = [];
+  for (const quote of quotes) {
+    const row = { ...quote };
+    rows.push(row);
+    await buyBatchRow(row);
+    onStep?.(rows.length);
+    // One that may or may not have been bought stops the rest: Shippo has to be asked about it first.
+    if (TAX_CENTER.settings?.pendingShippoTx) break;
+  }
+  return { rows, unsure: Boolean(TAX_CENTER.settings?.pendingShippoTx) };
 }
 
 async function buyBatchLabels() {
@@ -8956,53 +9087,9 @@ async function buyBatchLabels() {
   let bought = 0;
   let failed = 0;
   for (const row of picked) {
-    if (row.quotedAt && (Date.now() - row.quotedAt >= SHIPPO_RATE_MAX_AGE_MS)) {
-      row.status = 'failed';
-      row.reason = 'Skipped — this quote expired (older than 7 days). Re-check rates first.';
-      failed++;
-      continue;
-    }
-    row.status = 'buying';
+    const buying = buyBatchRow(row);
     renderBatchShipping();
-    // Checked again right before spending: another device may have shipped it
-    // since the check ran.
-    const existing = findExistingLabel(row.orderNumber, { hist: allOrderHistory(), expenses: TAX_CENTER.businessExpenses || [] });
-    if (existing) {
-      row.status = 'failed';
-      row.reason = 'Skipped — this order got a label while the batch was open.';
-      failed++;
-      continue;
-    }
-    if (!navigator.onLine) {
-      row.status = 'failed';
-      row.reason = 'Skipped — you went offline. Nothing was charged for this one.';
-      failed++;
-      continue;
-    }
-    try {
-      const result = await purchaseShippoRate({
-        rateId: row.rate.object_id,
-        provider: row.rate.provider,
-        serviceName: row.rate.servicelevel?.name || '',
-        amount: parseFloat(row.rate.amount),
-        currency: row.rate.currency,
-        orderNumber: row.orderNumber,
-        // Pictures rather than PDFs, so every label in the batch can go on one
-        // printable page.
-        labelFileType: 'PNG',
-      });
-      row.status = 'bought';
-      row.reason = '';
-      row.labelUrl = result.labelUrl || '';
-      row.tracking = result.trackingNumber || '';
-      row.transactionId = result.transactionId || '';
-      bought++;
-    } catch (err) {
-      console.error('Batch label purchase failed', row.orderNumber, err);
-      row.status = 'failed';
-      row.reason = `Shippo didn’t sell this label: ${err.message}`;
-      failed++;
-    }
+    if (await buying) bought++; else failed++;
   }
   _batch.phase = 'done';
   renderBatchShipping();
@@ -9032,13 +9119,17 @@ function printBatchLabels() {
 /** Hands a held-back order to the normal one-order form. */
 function openBatchRowInForm(index) {
   const row = _batch.rows[index];
-  if (!row) return;
+  if (row) return openOrderInShippingForm(row.orderNumber);
+}
+/** Put an order's address and parcel in the shipping form. */
+async function openOrderInShippingForm(orderNumber) {
+  const row = { orderNumber };
   renderCustomShippoDestPicker();
   const idx = _shippoDestMasterList.findIndex(item =>
     (item.category === 'orders' || item.category === 'bc') && normalizeShippingOrderNumber(item.orderNumber) === row.orderNumber);
   closeM('batch-ship');
   if (idx >= 0) {
-    selectShippoDestCustomItem(idx);
+    await selectShippoDestCustomItem(idx);
     return;
   }
   const found = findOrderAcrossBooks(row.orderNumber);
@@ -9062,6 +9153,10 @@ function openBatchRowInForm(index) {
     showToast(`Pick order ${row.orderNumber} from the Destination list to finish it by hand`, 'warn', 7000);
   }
 }
+
+/** A carrier that never answered may still have done it, so that is never called a no. */
+const notRefunded = (error, err) => ({ ok: false, error, unsure: Boolean(err) && noAnswer(err) });
+const noAnswer = (err) => !(err?.status >= 400 && err.status < 500) && /network|failed to fetch|load failed|timed? ?out|abort|offline/i.test(`${err?.name} ${err?.message}`);
 
 // ── LABEL REFUNDS ────────────────────────────────────────────────────────
 // Asking for money back on an unused label, and keeping the books and the
@@ -9087,45 +9182,46 @@ async function recordLabelRefundRequest(expense, { status = 'REQUESTED', refundI
   renderShippingAnalysisHub();
 }
 
-/** "Refund label" from the shipping ledger or the batch window. */
-async function requestLabelRefund(expenseKey) {
+/**
+ * "Refund label" from the shipping ledger or the batch window. `asked`: the owner has already said yes, on the
+ * assistant's own button. Answers `{ ok }`, or `{ ok: false, error, unsure }`.
+ */
+async function requestLabelRefund(expenseKey, { asked = false } = {}) {
   const expenses = TAX_CENTER.businessExpenses || [];
   const expense = findPostageByKey(expenses, expenseKey)
     || expenses.find(e => e && String(e.ref || '') === String(expenseKey));
-  if (!expense) { showToast('Couldn’t find that label.', 'err'); return; }
+  if (!expense) { showToast('Couldn’t find that label.', 'err'); return notRefunded('That label is not there any more.'); }
   if (!canRequestRefund(expense, expenses)) {
     showToast(refundState(expense, expenses) === 'none'
       ? 'This label can’t be refunded from here.'
       : 'A refund has already been requested for this label.', 'warn');
-    return;
+    return notRefunded('That label can’t be refunded now.');
   }
 
   const carrier = refundCarrier(expense);
   if (carrier === 'chitchats') {
-    await requestChitChatsRefundHandler(expense);
-    return;
+    return requestChitChatsRefundHandler(expense, { asked });
   }
   if (carrier === 'canadapost') {
-    await voidCanadaPostLabelAction(expense.trackingPin || String(expense.ref).slice('canadapost:'.length));
-    return;
+    return voidCanadaPostLabelAction(expense.trackingPin || String(expense.ref).slice('canadapost:'.length), { asked });
   }
 
   const shippoKey = TAX_CENTER.settings?.shippoKey || '';
-  if (!shippoKey) { showToast('⚠️ Please configure your Shippo API Key first', 'warn'); return; }
-  if (!navigator.onLine) { showToast('⚠️ You’re offline — connect to request a refund', 'warn'); return; }
+  if (!shippoKey) { showToast('⚠️ Please configure your Shippo API Key first', 'warn'); return notRefunded('Shippo is not connected.'); }
+  if (!navigator.onLine) { showToast('⚠️ You’re offline — connect to request a refund', 'warn'); return notRefunded('You are offline.'); }
 
   const details = [
     ['Label', expense.desc || 'Shippo label'],
     ['Cost', `$${(Number(expense.amount) || 0).toFixed(2)} ${expense.currency || 'CAD'}`],
   ];
   if (expense.shippingOrderNumber) details.push(['Order', expense.shippingOrderNumber]);
-  const confirmed = await confirmDialog(
+  const confirmed = asked || await confirmDialog(
     'Only use this for a label that will never be mailed — once you ask, the label stops working. '
       + 'Shippo checks that the carrier never scanned it, then returns the money, usually within a few days to a couple of weeks. '
       + 'The order goes back on your to-ship list.',
     { title: 'Refund this shipping label?', details, okLabel: 'Request refund', cancelLabel: 'Keep label', danger: true },
   );
-  if (!confirmed) return;
+  if (!confirmed) return notRefunded('');
 
   showToast('Asking Shippo for a refund…');
   try {
@@ -9145,25 +9241,27 @@ async function requestLabelRefund(expenseKey) {
     showToast(isSettledRefund({ status })
       ? '✓ Label refunded — the cost is taken back out of your books and the order is back on your to-ship list.'
       : '✓ Refund requested. The order is back on your to-ship list, and the money comes off your books automatically once Shippo confirms it.', 'ok', 9000);
+    return { ok: true };
   } catch (err) {
     console.error('Shippo refund failed', err);
     showToast(`❌ ${err.message}`, 'err', 9000);
+    return notRefunded(err.message, err);
   }
 }
 
 /** For carriers that don't report back: the owner confirms the money is back. */
-async function markLabelRefundArrived(expenseKey) {
+async function markLabelRefundArrived(expenseKey, { asked = false } = {}) {
   const expenses = TAX_CENTER.businessExpenses || [];
   const expense = findPostageByKey(expenses, expenseKey);
-  if (!expense || refundState(expense, expenses) !== 'requested') return;
-  const ok = await confirmDialog(
+  if (!expense || refundState(expense, expenses) !== 'requested') return false;
+  const ok = asked || await confirmDialog(
     `Take $${(Number(expense.amount) || 0).toFixed(2)} back out of your shipping costs? Only do this once the refund shows up on your account.`,
     { title: 'Refund arrived?', okLabel: 'Yes, it arrived', cancelLabel: 'Not yet' },
   );
-  if (!ok) return;
+  if (!ok) return false;
   const prefix = `${refundCarrier(expense) || 'shippo'}-refund`;
   const credit = refundCredit(expense, { refundId: expense.refundRequest?.id || `manual-${Date.now()}`, date: today(), prefix });
-  if (!credit) return;
+  if (!credit) return false;
   if (refundCarrier(expense) === 'chitchats') {
     const account = { clientId: expense.ccClientId, isTest: expense.ccTestMode };
     const state = readChitChatsState(account);
@@ -9177,6 +9275,7 @@ async function markLabelRefundArrived(expenseKey) {
   renderExpenses();
   renderShippingAnalysisHub();
   showToast('✓ Refund recorded');
+  return true;
 }
 
 /** The refund control for one label in the shipping ledger. */
@@ -9754,11 +9853,11 @@ async function unlinkManualPostage(bookId, orderIdentifier) {
   renderShippingAnalysisHub();
 }
 
-async function dismissShippingAnalysisOrder(bookId, orderIdentifier) {
+async function dismissShippingAnalysisOrder(bookId, orderIdentifier, { asked = false } = {}) {
   const h = findShippingLedgerOrder(bookId, orderIdentifier);
   if (!h) return;
 
-  const ok = await confirmDialog(`Are you sure you want to dismiss order "${h.num}" from the shipping ledger and calculations? It will be hidden.`, {
+  const ok = asked || await confirmDialog(`Are you sure you want to dismiss order "${h.num}" from the shipping ledger and calculations? It will be hidden.`, {
     danger: false,
     okLabel: 'Dismiss Order'
   });
@@ -10392,6 +10491,11 @@ async function linkPostageExpense(key) {
     return;
   }
 
+  await savePostageLink(expense, orderNumber, { recipientName, tracking });
+}
+
+/** Tie one postage receipt to an order. True once it is saved. */
+async function savePostageLink(expense, orderNumber, { recipientName = '', tracking = '' } = {}) {
   const patch = postageLinkPatch(orderNumber, {
     recipientName,
     trackingNumber: tracking,
@@ -10418,7 +10522,7 @@ async function linkPostageExpense(key) {
     });
     console.error('Postage link save failed', error);
     showToast('Could not save that link. Please try again.', 'err');
-    return;
+    return false;
   }
 
   // The tracking number belongs on the order too: that is where the customer
@@ -10429,6 +10533,7 @@ async function linkPostageExpense(key) {
   renderShippingAnalysisHub();
   renderTaxCenter();
   showToast(`✓ ${fmt(expense.amount || 0, expense.currency || 'CAD')} postage linked to ${orderNumber}`);
+  return true;
 }
 
 /**
@@ -10470,11 +10575,12 @@ async function storeTrackingOnOrder(orderNumber, tracking, trackingUrl) {
  * gap to the runner-up, and no two receipts wanting the same order — so this
  * button never has to guess. Anything it skips stays in the list.
  */
-async function autoMatchPostageReceipts() {
-  const expenses = unlinkedPostageExpenses();
-  const proposals = autoMatchPostage(expenses, getShippingReconciliationOrders(), {
-    takenOrderNumbers: ordersAlreadyCarryingPostage(),
-  });
+/** The receipts whose name fits a single order clearly enough to link. */
+function postageNameMatches() {
+  return autoMatchPostage(unlinkedPostageExpenses(), getShippingReconciliationOrders(), { takenOrderNumbers: ordersAlreadyCarryingPostage() });
+}
+async function autoMatchPostageReceipts({ asked = false } = {}) {
+  const proposals = postageNameMatches();
   if (!proposals.length) {
     showToast('No receipts match a single order clearly enough to link on their own', 'warn');
     return;
@@ -10484,7 +10590,7 @@ async function autoMatchPostageReceipts() {
     .map(({ expense, match }) => `• ${match.orderName || match.orderNumber} — ${fmt(expense.amount || 0, expense.currency || 'CAD')} → ${match.orderNumber}`)
     .join('\n');
   const more = proposals.length > 6 ? `\n…and ${proposals.length - 6} more` : '';
-  const accepted = await confirmDialog(
+  const accepted = asked || await confirmDialog(
     `Link ${proposals.length} postage receipt${proposals.length === 1 ? '' : 's'} to the order with the same name?\n\n${preview}${more}\n\nYou can unlink any of them afterwards.`,
     { title: 'Match postage by name', okLabel: `Link ${proposals.length}` },
   );
@@ -10522,6 +10628,7 @@ async function autoMatchPostageReceipts() {
   renderShippingAnalysisHub();
   renderTaxCenter();
   showToast(`✓ Linked ${applied.length} postage receipt${applied.length === 1 ? '' : 's'} by name`);
+  return applied.length;
 }
 
 async function dismissPostageExpense(key) {
@@ -10541,6 +10648,7 @@ async function dismissPostageExpense(key) {
   }
   renderPostageMatchWorklist();
   showToast('Receipt hidden — it stays in your Shipping & Postage ledger');
+  return true;
 }
 
 /**
@@ -10629,7 +10737,7 @@ let _postageBatchScan = null;
  * into failure halfway through. Each receipt is saved as it is read, so a
  * cancel — or a failure on receipt twelve — keeps the eleven already done.
  */
-async function scanAllPostageReceipts() {
+async function scanAllPostageReceipts({ asked = false, only = null } = {}) {
   if (_postageBatchScan) {
     _postageBatchScan.cancelled = true;
     showToast('Stopping after the receipt being read now…');
@@ -10640,7 +10748,7 @@ async function scanAllPostageReceipts() {
     return;
   }
 
-  const candidates = postageScanCandidates(unlinkedPostageExpenses());
+  const candidates = postageScanCandidates(unlinkedPostageExpenses()).filter(e => !only || only.includes(postageExpenseKey(e)));
   if (!candidates.length) {
     const anyUnlinked = unlinkedPostageExpenses().length;
     showToast(anyUnlinked
@@ -10649,7 +10757,7 @@ async function scanAllPostageReceipts() {
     return;
   }
 
-  const accepted = await confirmDialog(
+  const accepted = asked || await confirmDialog(
     `Read ${candidates.length} receipt${candidates.length === 1 ? '' : 's'} and fill in the recipient and tracking number on each?\n\n`
     + 'This uses one AI read per receipt — Gemini first, then your OpenRouter backup if Gemini has run out — and takes a few seconds each. '
     + 'Nothing is linked to an order — you still confirm every match afterwards.',
@@ -10721,6 +10829,7 @@ async function scanAllPostageReceipts() {
     tone,
     5200,
   );
+  return { read, blank, failed: failed.length };
 }
 
 /** Add or correct a tracking number from the shipping ledger row. */
@@ -10732,11 +10841,15 @@ async function promptLedgerTracking(key) {
     formatTrackingNumber(expense.trackingNumber || ''),
     { title: 'Add tracking number', okLabel: 'Save', placeholder: 'e.g. LE 055 214 725 CA' },
   );
-  if (entered === null) return;
+  if (entered !== null) await savePostageTracking(expense, entered);
+}
+
+/** Keep the tracking number of one postage receipt, or take it off with ''. True once it is saved. */
+async function savePostageTracking(expense, entered) {
   const tracking = normalizeTrackingNumber(entered);
   if (entered.trim() && tracking.length < 6) {
     showToast('That tracking number looks too short — check it against the receipt', 'warn');
-    return;
+    return false;
   }
 
   const snapshot = {
@@ -10757,7 +10870,7 @@ async function promptLedgerTracking(key) {
     Object.assign(expense, snapshot);
     console.error('Tracking save failed', error);
     showToast('Could not save the tracking number. Please try again.', 'err');
-    return;
+    return false;
   }
   if (tracking && expense.shippingOrderNumber) {
     await storeTrackingOnOrder(expense.shippingOrderNumber, tracking, expense.trackingUrl || '');
@@ -10765,6 +10878,7 @@ async function promptLedgerTracking(key) {
   renderShippingAnalysisHub();
   renderPostageMatchWorklist();
   showToast(tracking ? '✓ Tracking number saved' : 'Tracking number cleared');
+  return true;
 }
 
 function closeManualShippoLinkModal() {
@@ -10788,6 +10902,7 @@ async function unlinkShippoExpense(expenseKey) {
     await saveTaxCenter();
     showToast(`Unlinked ${label}`, 'ok');
     renderShippingAnalysisHub();
+    return true;
   } catch (err) {
     console.error('unlinkShippoExpense failed', err);
     showToast('Could not unlink. Please try again.', 'err');
@@ -11031,9 +11146,19 @@ function updateManualShippingRates(region, type, val) {
   renderShippingAnalysisHub();
 }
 
-function applySmartShippingRates(region, base, addon) {
+/** What a book charges for shipping, by where it goes. */
+function bookShippingRates(s) {
+  return s?.shippingRates || {
+    ON: { base: 16.00, addon: 10.00 },
+    CA: { base: 20.00, addon: 10.00 },
+    US: { base: 25.00, addon: 10.00 },
+    intl: { base: 25.00, addon: 10.00 }
+  };
+}
+
+function applySmartShippingRates(region, base, addon, bookId = activeBook) {
   if (!['ON', 'CA', 'US', 'intl'].includes(region)) return;
-  const s = getState();
+  const s = states[bookId];
   if (!s.shippingRates) {
     s.shippingRates = {
       ON: { base: 16.00, addon: 10.00 },
@@ -11044,9 +11169,10 @@ function applySmartShippingRates(region, base, addon) {
   }
   s.shippingRates[region].base = base;
   s.shippingRates[region].addon = addon;
-  saveState(activeBook);
+  const saved = saveState(bookId);
   renderShippingAnalysisHub();
   showToast(`Applied recommended rates for ${region === 'ON' ? 'Ontario' : region === 'CA' ? 'Rest of Canada' : region === 'US' ? 'United States' : 'International'}`);
+  return saved;
 }
 
 // The weight bucket an order falls in: the rows of the weight-band table and
@@ -11825,7 +11951,7 @@ async function batchVerifyLedgerAddresses() {
 }
 
 /** Applies Shippo's standardized fields to the order record itself. */
-async function applyLedgerAddressCorrections(bookId, orderIdentifier) {
+async function applyLedgerAddressCorrections(bookId, orderIdentifier, { asked = false } = {}) {
   const order = findLedgerOrder(bookId, orderIdentifier);
   const stored = order?.addrVerify;
   if (!order || !stored?.corrections?.length) {
@@ -11842,7 +11968,7 @@ async function applyLedgerAddressCorrections(bookId, orderIdentifier) {
   }
 
   const preview = stored.corrections.map(c => `  ${c.label}: ${c.from || '—'} → ${c.to}`).join('\n');
-  const accepted = await confirmDialog(
+  const accepted = asked || await confirmDialog(
     `Apply Shippo's standardized address to ${order.num || 'this order'}?\n\n${preview}`,
     { title: 'Apply address corrections', okLabel: 'Apply to order' },
   );
@@ -11868,6 +11994,7 @@ async function applyLedgerAddressCorrections(bookId, orderIdentifier) {
   renderHist();
   renderShippingAnalysisHub();
   showToast(`✓ Updated ${Object.keys(patch).length} field${Object.keys(patch).length === 1 ? '' : 's'} on ${order.num || 'the order'}`);
+  return true;
 }
 
 /** The verify affordance for one ledger row: button, verdict pill, or both. */
@@ -12244,12 +12371,7 @@ function buildShippingInsightsHtml(allOrders, shippoExpenses, carrierTableHtml, 
   // Calculate smart shipping rate recommendations
   const s = getState();
   const recoData = getSmartShippingRecommendations(allOrders, shippoExpenses);
-  const targetRates = s.shippingRates || {
-    ON: { base: 16.00, addon: 10.00 },
-    CA: { base: 20.00, addon: 10.00 },
-    US: { base: 25.00, addon: 10.00 },
-    intl: { base: 25.00, addon: 10.00 }
-  };
+  const targetRates = bookShippingRates(s);
 
   const regionMeta = {
     ON: { name: 'Ontario', icon: '🍁', key: 'ON' },
@@ -13031,6 +13153,8 @@ function onShippoQuantityChange() {
   showToast(`✓ Scaled specs for ${qty} ${qty === 1 ? 'copy' : 'copies'}`);
 }
 export {
+  bookShippingRates, setOrderShipped, savePostageLink, savePostageTracking, postageNameMatches, saveBookParcel, openOrderInShippingForm, recordRecoveredOrder, recoveredOrderProblem,
+  unlinkedPostageExpenses, ledgerOrderAddress, verifyOrderAddressRecord,
   destinationFilledInCode,
   setAsideLabelFromReview,
   labelReviewEntries,
@@ -13165,6 +13289,10 @@ export {
   toggleBatchRow,
   openBatchRowInForm,
   requestLabelRefund,
+  ordersToShip,
+  quoteOrderLabels,
+  quotedLabelProblem,
+  buyQuotedLabels,
   markLabelRefundArrived,
   printBatchLabels,
   calculateShippoRates,

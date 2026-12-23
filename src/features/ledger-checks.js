@@ -438,6 +438,7 @@ async function commit({ message, undo = null, books = [] }) {
   if (!books.length) {
     try { await saveTaxCenter(); } catch (e) { console.error('Could not save that', e); }
   }
+  return true;
 }
 
 async function undoLast() {
@@ -484,13 +485,13 @@ function restore(target, copy) {
 }
 
 /** Fold one copy of a cost into the other: receipts and bank link move across, the copy goes. */
-async function foldDouble(id) {
+async function foldDouble(id, { asked = false } = {}) {
   const f = findingById(id);
   if (!f || f.kind !== 'double' || !f.canFold) { showToast('That has changed since. Have another look.', 'warn'); rerender(); return; }
   const keep = businessRow(f.keep.id);
   const drop = businessRow(f.drop.id);
   if (!keep || !drop) { rerender(); return; }
-  const ok = await confirmDialog(
+  const ok = asked || await confirmDialog(
     `Keep "${keep.desc || 'this cost'}" (${f.keep.currency} ${Number(f.keep.amount).toFixed(2)}) and remove "${drop.desc || 'the copy'}"? Any receipt or bank link on the copy moves onto the one you keep.`,
     { title: 'Keep one copy', okLabel: 'Keep one' },
   );
@@ -499,7 +500,7 @@ async function foldDouble(id) {
   const keepBefore = { ...keep };
   Object.assign(keep, foldFields(keep, drop));
   TAX_CENTER.businessExpenses = before.filter(e => e !== drop);
-  await commit({
+  return commit({
     message: `Kept one copy of ${keep.desc || 'that cost'}.`,
     undo: () => { restore(keep, keepBefore); TAX_CENTER.businessExpenses = before; },
   });
@@ -543,7 +544,7 @@ function bookExpenseAt(bookId, id) {
 }
 
 /** Delete the copy of a double: a business cost, or a book's own. */
-async function removeCopy(id) {
+async function removeCopy(id, { asked = false } = {}) {
   const f = findingById(id);
   const drop = f?.kind === 'double' && f.canRemove ? f.drop : null;
   if (!drop) { showToast('That has changed since. Have another look.', 'warn'); rerender(); return; }
@@ -551,7 +552,7 @@ async function removeCopy(id) {
     showToast('An author settlement paid this cost back. Undo that settlement first, then remove the copy.', 'warn', 5000);
     return;
   }
-  const ok = await confirmDialog(
+  const ok = asked || await confirmDialog(
     `Remove "${drop.desc || 'this cost'}" (${drop.currency} ${Number(drop.amount).toFixed(2)}, ${shortDate(drop.date)})? The other one stays.`,
     { title: 'Remove the copy', okLabel: 'Remove the copy', danger: true },
   );
@@ -561,16 +562,15 @@ async function removeCopy(id) {
     const at = list.findIndex(e => e && String(e.id) === String(drop.id));
     if (at === -1) { rerender(); return; }
     const [row] = list.splice(at, 1);
-    await commit({
+    return commit({
       message: `Removed the copy of ${row.desc || 'that cost'}.`,
       undo: () => { const l = TAX_CENTER.businessExpenses || (TAX_CENTER.businessExpenses = []); l.splice(Math.min(at, l.length), 0, row); },
     });
-    return;
   }
   const { list, at } = bookExpenseAt(drop.bookId, drop.id);
   if (at === -1) { rerender(); return; }
   const [row] = list.splice(at, 1);
-  await commit({
+  return commit({
     message: `Removed the copy of ${row.desc || 'that cost'} from ${BOOKS[drop.bookId]?.title || 'the book'}.`,
     undo: () => { const l = bookExpenseAt(drop.bookId, '').list; l.splice(Math.min(at, l.length), 0, row); },
     books: [drop.bookId],
@@ -659,6 +659,7 @@ async function lookUpRates(btn) {
   rerender();
   try { renderTaxCenter(); } catch { /* screen not drawn */ }
   showToast(n ? `✓ Filled in ${n} exchange rate${n === 1 ? '' : 's'}` : 'No rate could be found yet. It tries again by itself later.', n ? 'ok' : 'warn', 4200);
+  return n;
 }
 
 /** "Never for this shop": remember it, so the same kind of card never comes back for that shop. */
@@ -761,4 +762,16 @@ function initLedgerChecks() {
   });
 }
 
-export { initLedgerChecks, renderLedgerChecks, ledgerCheckSummary, openLedgerChecks, updateLedgerChecksBadge };
+/** The answers on this list, for the helper: each does what its button does and is true once done. */
+const checkSteps = {
+  open: () => currentChecks().open,
+  quiet: () => Object.entries(quietList()).map(([key, q]) => ({ key, ...q, what: KIND_WORDS[q.kind] || 'this' })),
+  words: (kind) => KIND_WORDS[kind] || 'this',
+  lastUndo: () => _undo?.message || '',
+  later: (id) => saveNote(id, { status: 'snoozed', until: snoozeUntil(DEFAULT_SNOOZE_DAYS), at: new Date().toISOString() }, `Put off for ${DEFAULT_SNOOZE_DAYS} days`),
+  leave: (id) => saveNote(id, { status: 'dismissed', at: new Date().toISOString() }, 'Left alone from now on'),
+  showAll: () => saveNote('', undefined, 'Showing everything again'),
+  quietShop, unquietShop, applyMixedCategory, removeCopy, foldDouble, lookUpRates, undoLast,
+};
+
+export { checkSteps, initLedgerChecks, renderLedgerChecks, ledgerCheckSummary, openLedgerChecks, updateLedgerChecksBadge };

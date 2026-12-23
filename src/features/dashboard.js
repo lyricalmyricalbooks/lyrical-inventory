@@ -14,7 +14,7 @@
 // honest: an identifier that isn't imported fails the build rather than
 // throwing at click time.
 import { localDay } from '../lib/calendar-day.js';
-import { renderDashBento } from './bento.js';
+import { coverHtml, renderDashBento } from './bento.js';
 import {
   $,
   animateCountValue,
@@ -36,7 +36,7 @@ import {
   today,
   updateContextBanners,
 } from '../main.js';
-import { BOOKS, states, activeBook, getState, getBook } from '../core/store.js';
+import { BOOKS, BOOK_LIST, states, activeBook, getState, getBook } from '../core/store.js';
 import {
   applyArtistSettlement,
   artistSettlementIssues,
@@ -229,6 +229,7 @@ function updateDash() {
   const cur = book.currency;
   updateContextBanners();
   $('d-book-title').textContent = book.title;
+  if ($('d-book-cover')) $('d-book-cover').innerHTML = coverHtml(book, BOOK_LIST.findIndex(b => b.id === book.id));
   // "Email artist for payment" button: publisher-only, needs an artist email on
   // file and a connected Sheet/Web App to actually send through.
   const emailArtistBtn = $('d-email-artist-btn');
@@ -911,13 +912,13 @@ async function recordArtistSettlement(bookId) {
   } finally { artistSettlementBusy.delete(bookId); }
 }
 
-async function undoRecordedArtistSettlement(bookId, payoutId) {
+async function undoRecordedArtistSettlement(bookId, payoutId, { asked = false } = {}) {
   if (!isPublisherSession() || isAuthor() || artistSettlementBusy.has(bookId)) return;
   const record = findArtistPayout(bookId, payoutId);
   if (!record?.settlement || record.voided) return;
   artistSettlementBusy.add(bookId);
   try {
-    if (!(await confirmDialog('Undo this author settlement?\n\nThis removes its effect from the balances and restores any sales it settled. It changes the records only; it does not return any money.', { title: 'Undo settlement', okLabel: 'Undo settlement', danger: true }))) return;
+    if (!asked && !(await confirmDialog('Undo this author settlement?\n\nThis removes its effect from the balances and restores any sales it settled. It changes the records only; it does not return any money.', { title: 'Undo settlement', okLabel: 'Undo settlement', danger: true }))) return;
     const outcome = undoArtistSettlement(states[bookId], payoutId);
     if (!outcome.ok) { showToast('A linked sale changed. Review it before undoing this settlement.', 'warn'); return; }
     settlePayoutRequests(bookId);

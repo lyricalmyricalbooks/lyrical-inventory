@@ -13,6 +13,7 @@ export const ICONS = {
   settings: icon('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'),
   send: icon('<path d="M12 19V5M6 11l6-6 6 6"/>'),
   stop: icon('<rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/>'),
+  add: icon('<path d="M12 5v14M5 12h14"/>'),
   jobs: icon('<path d="M11 6h9M11 12h9M11 18h9M4 6l1.500 1.500L8 5M4 12l1.500 1.500L8 11M4 18l1.500 1.500L8 17"/>'),
   mic: icon('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'),
 };

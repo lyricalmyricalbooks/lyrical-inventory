@@ -3,6 +3,7 @@
 // hands back its own part. Pure.
 import { BOOK_EXPENSE_OP_TYPE } from './expense-op.js';
 import { fromWebsite } from './website.js';
+import { STEP_TOOLS } from './steps/index.js';
 import { workflows } from './work.js';
 
 const PRIVATE = /contact|email|phone|address/i;
@@ -13,11 +14,13 @@ const LOOKED = {
   queryEvents: 'fairs and trips',
   queryCatalog: 'books and stock',
   findAnomalies: 'record checks',
+  lookUpRecords: 'single records',
   inspectShop: 'shop checks',
   lookAtWebsite: 'the website',
+  askWebsiteHelper: 'the website',
   planJob: 'both apps',
 };
-const PREPARES = new Set(['proposeEdits', 'recordEntries', 'prepareWork', 'prepareWebsiteChange']);
+const PREPARES = new Set(['proposeEdits', 'recordEntries', 'changeRecords', 'sortBank', 'changeSettings', 'prepareButton', 'prepareWork', 'prepareWebsiteChange', ...STEP_TOOLS.map((t) => t.name)]);
 /** Tool names in the owner's words, each once. */
 export const lookedAt = (names = []) => [
   ...new Set(names.filter((n) => !PREPARES.has(n)).map((n) => LOOKED[n] || 'your records')),
@@ -31,7 +34,7 @@ const shown = (v) => String(v ?? '').trim() || 'None';
 
 /** Old beside new. A shop's or person's own contact details never leave the records. */
 export function editRows(items = []) {
-  return items.map((i) => (i.entry ? {
+  return items.map((i) => (i.press ? { label: i.record, from: '', to: i.fieldLabel } : i.entry ? {
     label: i.record, from: i.beforeText, to: i.afterText || i.fieldLabel || 'Recorded',
   } : {
     label: [i.record, i.fieldLabel].filter(Boolean).join(', '),
@@ -43,16 +46,19 @@ export function editRows(items = []) {
 
 function batchDid(batch, receipt) {
   const items = receipt?.items?.length ? receipt.items : batch?.items || [];
-  const status = receipt?.undoneAt ? 'undone'
+  const press = receipt?.of === 'press' || batch?.of === 'press';
+  const unsure = press && ['Executing', 'Check this one'].includes(receipt?.status);
+  const status = receipt?.undoneAt ? 'undone' : unsure ? 'waiting'
     : receipt?.items?.length ? 'done'
       : batch?.status === 'dismissed' ? 'no' : batch?.status === 'applied' ? 'done' : 'waiting';
-  const canUndo = status === 'done' && receipt?.items?.length && !receipt.conflict;
+  const canUndo = status === 'done' && !press && receipt?.items?.length && !receipt.conflict;
   return {
     summary: batch?.name || receipt?.name || 'Changes to your records',
     status,
     answeredAt: receipt?.items?.length ? iso(receipt.doneAt || receipt.updated) : '',
     undoneAt: iso(receipt?.undoneAt),
     rows: editRows(items),
+    ...(unsure ? { tag: 'Check this one' } : press && status === 'waiting' ? { tag: 'Waits for your press' } : {}),
     undo: canUndo ? { action: items.every((i) => i.restore?.length) ? 'undo-edits' : receipt.of === 'entries' ? 'undo-entries' : 'undo', key: receipt.id } : null,
   };
 }

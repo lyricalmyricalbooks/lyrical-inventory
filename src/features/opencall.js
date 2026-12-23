@@ -170,6 +170,26 @@ function ocThreadForStage(c, stageKey) {
     || null;
 }
 
+/**
+ * Send one contributor one written email and tick its stage. A reminder moves no
+ * stage: it only pauses the "needs a reminder" prompt for a few days. The thread
+ * it used (a new one is captured for the first email) is remembered, so the next
+ * email replies into the same conversation. Throws when it did not go.
+ */
+async function ocSendStage_(c, stageKey, { subject, body, replyTo = '' }) {
+  const threadId = ocThreadForStage(c, stageKey);
+  const resp = await sendSingleEmailViaBackend(c.email, subject, body, replyTo, null, threadId, !threadId);
+  if (stageKey.startsWith('nudge')) {
+    c.lastNudgedAt = new Date().toISOString();
+    c.nudgeCount = (c.nudgeCount || 0) + 1;
+  } else {
+    c[stageKey] = true;
+    ocStamp_(c);
+  }
+  const usedThreadId = resp?.threadId || threadId;
+  if (usedThreadId) c.gmailThreadId = usedThreadId;
+}
+
 // Contributors who can get a stage's email (or, in re-send mode, already have).
 function ocBulkEligible_(proj, stage, resendMode) {
   const cs = proj.contributors.filter(c => c.email);
@@ -555,14 +575,7 @@ async function sendOcBulkEmails(_retryFailedOnly = false) {
         </div>`);
         successCount++;
       } else {
-        const threadId = ocThreadForStage(c, stage);
-        const resp = await sendSingleEmailViaBackend(c.email, subject, body, replyTo, null, threadId, !threadId);
-        c[stage] = true;
-        ocStamp_(c);
-        // Remember the thread this send used (a captured new one for stage 1, or
-        // the existing conversation) so the next stage replies into the same place.
-        const usedThreadId = (resp && resp.threadId) ? resp.threadId : threadId;
-        if (usedThreadId) c.gmailThreadId = usedThreadId;
+        await ocSendStage_(c, stage, { subject, body, replyTo });
         successCount++;
         consoleEl.insertAdjacentHTML('beforeend', `<div style="color:#a9ffaf;">✓ [${i + 1}/${selectedRecs.length}] ${escapeHtml(c.email)} (${escapeHtml(c.name || 'Artist')})</div>`);
       }
@@ -2149,6 +2162,13 @@ function ocScheduleSnapshotPush_() {
   }, 4000);
 }
 
+/** Look for replies every so many minutes by itself (0 stops it). Answers how it now stands. */
+async function ocSaveSchedule_(minutes, digest) {
+  // Fresh snapshot first, so the very first server run scans the right people.
+  if (minutes > 0) await ocPushSnapshot_();
+  return _ocScheduleCacheSet(await _ocScheduleRequest('set', { enabled: minutes > 0, minutes: minutes || 30, digest }));
+}
+
 async function ocSetServerSchedule() {
   if (ocBlockedForAuthor_()) return;
   if (!hasBackend('gmail', sheetsUrl)) { showToast('Connect your Google Sheet first', 'warn'); return; }
@@ -2157,10 +2177,7 @@ async function ocSetServerSchedule() {
   const statusEl = $('oc-sched-status');
   if (statusEl) statusEl.textContent = '…';
   try {
-    // Fresh snapshot first, so the very first server run scans the right people.
-    if (minutes > 0) await ocPushSnapshot_();
-    const data = await _ocScheduleRequest('set', { enabled: minutes > 0, minutes: minutes || 30, digest });
-    const cfg = _ocScheduleCacheSet(data);
+    const cfg = await ocSaveSchedule_(minutes, digest);
     if (statusEl) statusEl.textContent = cfg.enabled ? '● on' : '';
     showToast(cfg.enabled
       ? `✓ Server auto-scan every ${cfg.minutes} min${cfg.digest ? ' + email digest' : ''} — findings will wait in “Review scan results”`
@@ -2549,12 +2566,7 @@ async function ocOutboxSendAll() {
       const subject = ocMergeTemplate(tmpl.subject, c, ctx);
       const body = ocMergeTemplate(tmpl.body, c, ctx);
       try {
-        const threadId = ocThreadForStage(c, e.stageKey);
-        const resp = await sendSingleEmailViaBackend(c.email, subject, body, replyTo, null, threadId, !threadId);
-        c[e.stageKey] = true;
-        ocStamp_(c);
-        const usedThreadId = (resp && resp.threadId) ? resp.threadId : threadId;
-        if (usedThreadId) c.gmailThreadId = usedThreadId;
+        await ocSendStage_(c, e.stageKey, { subject, body, replyTo });
         proj.outbox = proj.outbox.filter(x => x.id !== e.id);
         sent++;
       } catch (err) {
@@ -2638,6 +2650,15 @@ let _ocCloudRead = false;
 // True while the data is the blank "General Open Call" made when nothing could
 // be read, so an untouched blank project isn't added to the cloud's projects.
 let _ocBlankStart = false;
+
+/** Every open call as it stands, for the assistant's steps (agent/steps/open-call-saves.js). */
+function ocNow_() { return OPENCALL_DATA; }
+
+/** Keep what was just changed and draw the page again. */
+async function ocKeep_() {
+  await _persistOpenCalls();
+  renderOpenCall();
+}
 
 async function loadOpenCalls() {
   let data = null;
@@ -3201,6 +3222,42 @@ function ocPreviewModalEditInWizard(cId, _stageKey) {
   });
 }
 
+async function ocGmailJob_(action, payload) {
+  let data;
+  if (isCloudRoute('gmail')) {
+    data = await callCloud('gmail', action, payload);
+  } else {
+    const res = await fetch(sheetsUrl, { method: 'POST', mode: 'cors', body: JSON.stringify({ version: 2, action, payload }) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    data = await res.json();
+  }
+  if (data.error) throw new Error(data.error);
+  return data;
+}
+
+/**
+ * Look in Gmail for what these contributors answered. What is new goes in the
+ * project's Review inbox, never straight onto a contributor: a stage only flips
+ * when the owner approves it. Answers the new findings; the caller saves.
+ */
+async function ocScanFor_(proj, contributors, daysBack) {
+  const data = await ocGmailJob_('scanopencallreplies', {
+    daysBack,
+    contributors: contributors.map(c => ({
+      email: c.email,
+      selectionSent: !!c.selectionSent,
+      creditReceived: !!c.creditReceived,
+      cmykSent: !!c.cmykSent,
+      filesReceived: !!c.filesReceived,
+      undeliverable: !!c.undeliverable
+    }))
+  });
+  ocEnsureQueues_(proj);
+  const proposals = ocProposalsFromScan(data.updates || [], contributors, proj.inbox, proj.inboxDismissed);
+  proj.inbox.push(...proposals);
+  return proposals;
+}
+
 async function ocScanReplies(options = {}) {
   if (!hasBackend('gmail', sheetsUrl)) {
     if (!options.background) showToast('Connect your Google Sheet first to scan replies', 'warn');
@@ -3223,44 +3280,7 @@ async function ocScanReplies(options = {}) {
   const daysBack = parseInt($('oc-scan-days')?.value || storageRead('lm-oc-scan-days') || 120, 10);
 
   try {
-    const payload = {
-      version: 2,
-      action: 'scanopencallreplies',
-      payload: {
-        daysBack: daysBack,
-        contributors: proj.contributors.map(c => ({
-          email: c.email,
-          selectionSent: !!c.selectionSent,
-          creditReceived: !!c.creditReceived,
-          cmykSent: !!c.cmykSent,
-          filesReceived: !!c.filesReceived,
-          undeliverable: !!c.undeliverable
-        }))
-      }
-    };
-
-    let data;
-    if (isCloudRoute('gmail')) {
-      data = await callCloud('gmail', 'scanopencallreplies', payload.payload);
-    } else {
-      const res = await fetch(sheetsUrl, {
-        method: 'POST',
-        mode: 'cors',
-        body: JSON.stringify(payload)
-      });
-
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      data = await res.json();
-    }
-    if (data.error) throw new Error(data.error);
-
-    const updates = data.updates || [];
-
-    // Findings are no longer applied silently — they become proposals in the
-    // Review inbox, and stage flags only flip when the owner approves them.
-    ocEnsureQueues_(proj);
-    const proposals = ocProposalsFromScan(updates, proj.contributors, proj.inbox, proj.inboxDismissed);
-    proj.inbox.push(...proposals);
+    const proposals = await ocScanFor_(proj, proj.contributors, daysBack);
 
     // Always update lastScanned timestamp on successful scan
     proj.lastScanned = new Date().toISOString();
@@ -3382,6 +3402,12 @@ function renderOcImportGmailModal() {
     </div>`;
 }
 
+/** The emails a Gmail search finds, one for each sender who isn't in this project yet. */
+async function ocFindSubmissions_(proj, query, daysBack) {
+  const data = await ocGmailJob_('scanopencallsubmissions', { query, daysBack, existingEmails: proj.contributors.map(c => c.email).filter(Boolean) });
+  return data.submissions || [];
+}
+
 async function ocImportGmailSearch() {
   const proj = OPENCALL_DATA.projects[OPENCALL_DATA.activeProjectId];
   if (!proj) return;
@@ -3395,25 +3421,7 @@ async function ocImportGmailSearch() {
   const prev = btn ? btn.innerHTML : '';
   if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Searching…'; }
   try {
-    const payload = {
-      version: 2,
-      action: 'scanopencallsubmissions',
-      payload: {
-        query,
-        daysBack,
-        existingEmails: proj.contributors.map(c => c.email).filter(Boolean)
-      }
-    };
-    let data;
-    if (isCloudRoute('gmail')) {
-      data = await callCloud('gmail', 'scanopencallsubmissions', payload.payload);
-    } else {
-      const res = await fetch(sheetsUrl, { method: 'POST', mode: 'cors', body: JSON.stringify(payload) });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      data = await res.json();
-    }
-    if (data.error) throw new Error(data.error);
-    _ocSubmissionResults = data.submissions || [];
+    _ocSubmissionResults = await ocFindSubmissions_(proj, query, daysBack);
     renderOcImportGmailModal();
     if (_ocSubmissionResults.length === 0) showToast('No new submissions matched that search');
   } catch (e) {
@@ -3427,14 +3435,8 @@ function ocImportGmailSelectAll(checked) {
   document.querySelectorAll('.oc-sub-check').forEach(cb => { cb.checked = checked; });
 }
 
-async function ocImportGmailConfirm() {
-  const proj = OPENCALL_DATA.projects[OPENCALL_DATA.activeProjectId];
-  if (!proj) return;
-  const picked = Array.from(document.querySelectorAll('.oc-sub-check:checked'))
-    .map(cb => _ocSubmissionResults[parseInt(cb.value, 10)])
-    .filter(Boolean);
-  if (picked.length === 0) { showToast('No submissions selected', 'warn'); return; }
-
+/** Add these found emails' senders to the project, each once. The caller saves. */
+function ocTakeSubmissions_(proj, picked) {
   const existing = new Set(proj.contributors.map(c => (c.email || '').toLowerCase()).filter(Boolean));
   let added = 0;
   picked.forEach(s => {
@@ -3452,6 +3454,18 @@ async function ocImportGmailConfirm() {
     proj.contributors.push(c);
     added++;
   });
+  return added;
+}
+
+async function ocImportGmailConfirm() {
+  const proj = OPENCALL_DATA.projects[OPENCALL_DATA.activeProjectId];
+  if (!proj) return;
+  const picked = Array.from(document.querySelectorAll('.oc-sub-check:checked'))
+    .map(cb => _ocSubmissionResults[parseInt(cb.value, 10)])
+    .filter(Boolean);
+  if (picked.length === 0) { showToast('No submissions selected', 'warn'); return; }
+
+  const added = ocTakeSubmissions_(proj, picked);
 
   await _persistOpenCalls();
   closeOcImportGmailModal();
@@ -3487,45 +3501,8 @@ async function ocScanRepliesSingle(cId) {
   const daysBack = parseInt($('oc-scan-days')?.value || storageRead('lm-oc-scan-days') || 120, 10);
 
   try {
-    const payload = {
-      version: 2,
-      action: 'scanopencallreplies',
-      payload: {
-        daysBack: daysBack,
-        contributors: [{
-          email: c.email,
-          selectionSent: !!c.selectionSent,
-          creditReceived: !!c.creditReceived,
-          cmykSent: !!c.cmykSent,
-          filesReceived: !!c.filesReceived,
-          undeliverable: !!c.undeliverable
-        }]
-      }
-    };
-
-    let data;
-    if (isCloudRoute('gmail')) {
-      data = await callCloud('gmail', 'scanopencallreplies', payload.payload);
-    } else {
-      const res = await fetch(sheetsUrl, {
-        method: 'POST',
-        mode: 'cors',
-        body: JSON.stringify(payload)
-      });
-
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      data = await res.json();
-    }
-    if (data.error) throw new Error(data.error);
-
-    const updates = data.updates || [];
-
-    // Same approval flow as the bulk scan: findings land in the Review inbox
-    // instead of flipping the contributor's stage flags directly.
-    ocEnsureQueues_(proj);
-    const proposals = ocProposalsFromScan(updates, [c], proj.inbox, proj.inboxDismissed);
+    const proposals = await ocScanFor_(proj, [c], daysBack);
     if (proposals.length > 0) {
-      proj.inbox.push(...proposals);
       await _persistOpenCalls();
       renderOpenCall();
       showToast(`📥 ${c.name || c.email}: ${proposals.map(ocProposalSummary).join(' & ')} — approve in “Review scan results”`);
@@ -4069,6 +4046,15 @@ export {
   ocSwitchProject,
   ocToggleColorPalette,
   ocApplyColor,
+  ocNow_,
+  ocKeep_,
+  ocEnsureTemplates_,
+  ocBulkEligible_,
+  ocSendStage_,
+  ocScanFor_,
+  ocFindSubmissions_,
+  ocTakeSubmissions_,
+  ocSaveSchedule_,
   updateOpenCallBadges,
   ocApplyParsedImport_,
   handleOcCsvFile,

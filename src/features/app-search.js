@@ -15,6 +15,8 @@ import { escapeHtml } from '../lib/html.js';
 import { openM, closeM } from '../lib/modal.js';
 import { registerActions } from '../lib/actions.js';
 import { WEBSITE_TAB_NAME, websiteAdmin } from '../lib/app-switch.js';
+import { costIconHtml, coverHtml } from './bento.js';
+import { moreIconHtml } from '../lib/more-icons.js';
 import { cleanQuery, searchEverything } from '../lib/app-search.js';
 import { searchMoneyRecords } from '../lib/money-search.js';
 import { encodeMoneyRef, decodeMoneyRef } from '../lib/money-trail.js';
@@ -61,8 +63,18 @@ function results(text) {
   return { ...found, money };
 }
 
-function rowHtml({ id, kind, title, sub, href, bookId, ref }) {
-  const inner = `<span class="as-row-copy"><span class="as-row-title">${escapeHtml(title)}</span>${sub ? `<span class="as-row-sub">${escapeHtml(sub)}</span>` : ''}</span>`;
+// What a row is, as a picture: a book's own cover, or a coloured icon.
+const PICS = { expenses: ['receipt-doc', 'apricot'], invoices: ['mail', 'lilac'], sales: ['cart', 'mint'], order: ['truck', 'sky'], web: ['globe', 'sky'], agent: ['sparkles', 'lilac'] };
+function picHtml(pic, title) {
+  // The website's copy of a book wears the same colour as this app's.
+  if (pic === 'book') return coverHtml({ title }, BOOK_LIST.findIndex(b => b?.title === title));
+  if (pic === 'expenses') { const icon = costIconHtml(title); if (!icon.includes('is-plain')) return icon; }
+  const [icon, tone] = PICS[pic] || PICS.web;
+  return `<span class="bn-cost is-${tone}" aria-hidden="true">${moreIconHtml(icon)}</span>`;
+}
+
+function rowHtml({ id, kind, title, sub, href, bookId, ref, pic }) {
+  const inner = `${picHtml(pic, title)}<span class="as-row-copy"><span class="as-row-title">${escapeHtml(title)}</span>${sub ? `<span class="as-row-sub">${escapeHtml(sub)}</span>` : ''}</span>`;
   if (kind === 'money') {
     return `<li role="none"><button type="button" class="as-row" role="option" id="${id}" aria-selected="false" data-as-money="${escapeHtml(encodeMoneyRef(ref))}">${inner}<span class="as-row-go" aria-hidden="true">→</span></button></li>`;
   }
@@ -85,18 +97,18 @@ function render() {
   const r = results(input.value);
   let n = 0;
   const next = () => `as-opt-${n++}`;
-  const mine = r.appBooks.map(b => ({ id: next(), kind: 'app', title: b.title, sub: b.sub, bookId: b.id }));
-  const theirs = r.websiteBooks.map(b => ({ id: next(), kind: 'web', title: b.title, sub: b.sub ? `On the website · ${b.sub}` : 'On the website', href: b.href }));
-  const orders = r.orders.map(o => ({ id: next(), kind: 'web', title: `Website order ${o.number}`, sub: 'Opens it on the website', href: o.href }));
-  const moneyRow = (m) => ({ id: next(), kind: 'money', title: m.title, sub: m.sub, ref: m.ref });
-  const expenses = r.money.expenses.map(moneyRow);
-  const invoices = r.money.invoices.map(moneyRow);
-  const sales = r.money.sales.map(moneyRow);
+  const mine = r.appBooks.map(b => ({ id: next(), kind: 'app', title: b.title, sub: b.sub, bookId: b.id, pic: 'book' }));
+  const theirs = r.websiteBooks.map(b => ({ id: next(), kind: 'web', title: b.title, sub: b.sub ? `On the website · ${b.sub}` : 'On the website', href: b.href, pic: 'book' }));
+  const orders = r.orders.map(o => ({ id: next(), kind: 'web', title: `Website order ${o.number}`, sub: 'Opens it on the website', href: o.href, pic: 'order' }));
+  const moneyRow = pic => m => ({ id: next(), kind: 'money', title: m.title, sub: m.sub, ref: m.ref, pic });
+  const expenses = r.money.expenses.map(moneyRow('expenses'));
+  const invoices = r.money.invoices.map(moneyRow('invoices'));
+  const sales = r.money.sales.map(moneyRow('sales'));
   const last = r.websiteSearch
-    ? [{ id: next(), kind: 'web', title: `Search the website for “${r.websiteSearch.text}”`, sub: '', href: r.websiteSearch.href }]
+    ? [{ id: next(), kind: 'web', title: `Search the website for “${r.websiteSearch.text}”`, sub: '', href: r.websiteSearch.href, pic: 'web' }]
     : [];
   const agentRow = window.shopAgent?.open
-    ? `<li role="none"><button type="button" class="as-row" role="option" id="${next()}" aria-selected="false" data-as-agent="1"><span class="as-row-copy"><span class="as-row-title">Open shop agent</span><span class="as-row-sub">Check stock, goals, receipts and approvals</span></span><span class="as-row-go" aria-hidden="true">→</span></button></li>`
+    ? `<li role="none"><button type="button" class="as-row" role="option" id="${next()}" aria-selected="false" data-as-agent="1">${picHtml('agent', '')}<span class="as-row-copy"><span class="as-row-title">Open shop agent</span><span class="as-row-sub">Check stock, goals, receipts and approvals</span></span><span class="as-row-go" aria-hidden="true">→</span></button></li>`
     : '';
   list.innerHTML = [
     groupHtml('Books in this app', mine),

@@ -10,7 +10,7 @@ import { callCloud } from '../lib/cloud-api.js';
 import { workflows, prepareWork, validatePreview } from './work.js';
 import { createPractising } from './practising.js';
 import { correctionsOf } from './lessons.js';
-import { PREPARES, questionTools } from './toolset.js';
+import { PREPARES, questionTools, usesBank, usesSteps } from './toolset.js';
 import { vertexOn } from '../lib/vertex-chat.js';
 import {
   BOOK_EXPENSE_OP_TYPE,
@@ -37,7 +37,7 @@ import {
 } from './reconcile.js';
 import { buildStockProjection, isPackingListValid, replayPastFairs, updateStockCase } from './stock-plan.js';
 import { extractActiveRecordContext, renderDrawerHtml, starterChipsForContext } from './drawer.js';
-import { renderApprovalsView, renderExpenseForm } from './views/approvals-view.js';
+import { CARDS, renderApprovalsView, renderExpenseForm } from './views/approvals-view.js';
 import { renderGoalsView } from './views/goals-view.js';
 import { renderStockPlanPanel } from './views/stock-panel.js';
 import { ACTIVITY_FILTERS, renderActivityView } from './views/activity-view.js';
@@ -1072,13 +1072,13 @@ export async function mount(app) {
       syncing = false;
     }
   }
-  async function ask(text) {
-    if (!text.trim()) throw Error('Enter a question first.');
+  async function ask(text, given) {
+    if (!text.trim() && !given) throw Error('Enter a question first.');
     home.toChat({ talk: true });
     navigate('assistant');
     el('intel-input').value = text;
     providerOutOfCredits = false;
-    await trackStep('Ask assistant', () => intel.sendIntelMessage());
+    await trackStep('Ask assistant', () => intel.sendIntelMessage(given));
     // Nothing was sent (offline, or no AI yet): back to today's list.
     if (!home.chatting()) home.toChat({ talk: false });
   }
@@ -1503,7 +1503,9 @@ export async function mount(app) {
       case 'ask': {
         if (id === 'home') {
           const said = el('ag-ask')?.value || '';
-          const quick = said.trim() ? await app.quick().catch(() => null) : null;
+          const part = home.given.part();
+          const given = part && { name: part.name, text: part.text };
+          const quick = said.trim() && !given ? await app.quick().catch(() => null) : null;
           if (!authorized()) return;
           if (quick?.looksLikeLog?.(said)) {
             if (el('ag-ask')) el('ag-ask').value = '';
@@ -1515,11 +1517,13 @@ export async function mount(app) {
           const before = asked();
           // Sent: the box is free for the next thing while the answer is on its way.
           if (said.trim() && el('ag-ask')) el('ag-ask').value = '';
+          const putBack = given && home.given.sent();
           try {
-            await ask(said);
+            await ask(said, given);
             draw();
           } finally {
             // Nothing was sent (offline, no key): give back what was typed.
+            if (asked() === before) putBack?.();
             if (asked() === before && el('ag-ask') && !el('ag-ask').value) el('ag-ask').value = said;
           }
           return;
@@ -1612,8 +1616,8 @@ export async function mount(app) {
           navigate('approvals');
           return;
         }
-        if (x.of === 'entries') {
-          intel.stageAgentBatch({ kind: 'entries', summary: x.name, items: x.items, rejected: [], warnings: [] }, x.agentId);
+        if (x.of === 'entries' || x.of === 'press') {
+          intel.stageAgentBatch({ kind: x.of, summary: x.name, items: x.items, rejected: [], warnings: [] }, x.agentId);
           navigate('approvals');
         } else await restage(x.items, false, x.agentId);
         return;
@@ -1765,11 +1769,13 @@ export async function mount(app) {
         if (!x || x.of !== 'entries' || x.undoneAt) return;
         if (!ready()) throw Error('Waiting for current records.');
         if (x.conflict) throw Error('Choose which version of this record to keep first.');
+        await intel.bankFor(x.logged);
         const stop = intel.whyNotBack(x.logged);
         if (stop) throw Error(stop);
+        const [one, many] = x.logged?.[0]?.kind === 'change' ? ['change', 'changes'] : ['entry', 'entries'];
         if (!(await confirmDialog(
-          `${x.lines.join('\n')}\n\nOnly this is taken back. Stock and money go back to how they were.`,
-          { title: x.lines.length === 1 ? 'Undo this entry?' : `Undo these ${x.lines.length} entries?`, okLabel: 'Undo', cancelLabel: 'Keep', danger: true },
+          `${x.lines.join('\n')}\n\n${one === 'change' ? 'Only this is taken back. The records go back to how they were.' : 'Only this is taken back. Stock and money go back to how they were.'}`,
+          { title: x.lines.length === 1 ? `Undo this ${one}?` : `Undo these ${x.lines.length} ${many}?`, okLabel: 'Undo', cancelLabel: 'Keep', danger: true },
         ))) return;
         // Read again: another tap or device may have undone it, or used it, meanwhile.
         const now = get(x.id);
@@ -1830,7 +1836,7 @@ export async function mount(app) {
           name: b.summary,
           status: 'open',
           items: b.items.filter((it) => !b.skipped.includes(it.ref)),
-          ...(b.kind === 'entries' ? { of: 'entries' } : {}),
+          ...(CARDS.has(b.kind) ? { of: b.kind } : {}),
         });
         intel.dismissIntelProposal(id);
         notice = 'Saved in Activity for later.';
@@ -1919,7 +1925,7 @@ export async function mount(app) {
         status: b.status,
         agentId: b.agentId,
         items: b.items.filter((it) => !b.skipped.includes(it.ref)),
-        ...(b.kind === 'entries' ? { of: 'entries' } : {}),
+        ...(CARDS.has(b.kind) ? { of: b.kind } : {}),
       };
       const key = JSON.stringify(data);
       if (recorded.get(id) === key || get(id)?.conflict) continue;
@@ -1955,6 +1961,7 @@ export async function mount(app) {
   }
   const plans = createPlans({
     esc, get, records, save, context: () => app.context(), intelContext: () => intel.intelContext(), intel: () => intel,
+    entries: () => ({ ...intel.entriesContext(), given: Boolean(intel.intelGiven?.()) }),
     task: () => investigation, online: () => navigator.onLine, redraw: () => { if (authorized()) intel.renderIntel({ keep: true }); },
   });
   let timer;
@@ -2011,17 +2018,20 @@ export async function mount(app) {
         website: websiteOn,
         mayPrepare: Boolean(model) && practising.passed(model),
         shop: app.context,
-        entries: intel.entriesContext,
+        entries: () => ({ ...intel.entriesContext(), given: Boolean(intel.intelGiven?.()) }),
         stage: stageWork,
         layOut: plans.layOut,
-        async before(name) {
+        async before(name, args) {
           if (!ready()) throw Error('Wait for current records.');
+          if (usesBank(name, args)) await intel.readyBank();
+          const area = usesSteps(name, args);
+          if (area) await intel.readySteps(area);
           if (!investigation) return;
           investigation.steps.push(name);
           await save(investigation);
         },
       });
-      const looked = { id: investigation?.id, history: intel.intelBefore?.() || [], results: [] };
+      const looked = { id: investigation?.id, history: intel.intelBefore?.() || [], given: intel.intelGiven?.() || null, results: [] };
       return {
         rules: home.shared.state.rules.map((r) => r.text),
         corrections: correctionsOf(practising.lessons()),
@@ -2083,9 +2093,10 @@ export async function mount(app) {
         name: b.summary || 'Reviewed edits',
         status: 'Executing',
         items: [],
-        summary: live.map((it) => (it.entry ? it.record : it.record + ' · ' + it.beforeText + ' → ' + it.afterText)).join('\n'),
+        ...(b.kind === 'press' ? { of: 'press' } : {}),
+        summary: live.map((it) => (it.press ? it.afterText : it.entry ? it.record : it.record + ' · ' + it.beforeText + ' → ' + it.afterText)).join('\n'),
       };
-      const holds = () => (b.kind === 'entries' ? !intel.readCard(b).blocked : validatePreview(live,intel.intelContext(),runIntelTool));
+      const holds = () => (b.kind === 'press' ? intel.pressStands(b) : b.kind === 'entries' ? !intel.readCard(b).blocked : validatePreview(live,intel.intelContext(),runIntelTool));
       operations.set(b, receipt);
       try {
         if(!holds())throw Error('Preview changed. Review fresh values before approving.');

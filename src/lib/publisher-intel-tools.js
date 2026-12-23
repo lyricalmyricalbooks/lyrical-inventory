@@ -54,7 +54,7 @@ export const MAX_TOOL_ROWS = 200;
 // recategorised — and low enough that the approval card stays something a
 // person actually reads rather than scrolls past and waves through. A larger
 // job comes back as several batches, which is also how it should be reviewed.
-export const MAX_EDITS_PER_BATCH = 40;
+export const MAX_EDITS_PER_BATCH = 50;
 
 const str = (v) => (typeof v === 'string' ? v : v == null ? '' : String(v));
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);

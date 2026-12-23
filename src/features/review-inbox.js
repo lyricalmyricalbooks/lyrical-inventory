@@ -441,7 +441,7 @@ function renderReviewInbox({ focusDetail = false } = {}) {
 
   $('ri-list').innerHTML = shown.length
     ? listHtml(shown)
-    : '<li class="ri-list-empty">Nothing here.</li>';
+    : '<li class="ri-list-empty"><b>Nothing to look at</b>New receipts and shipping labels the app finds show up here.</li>';
   const selected = shown.find(item => item.key === _selectedKey);
   $('ri-detail').innerHTML = selected ? detailHtml(selected) : emptyDetailHtml(summary);
   host.querySelector('.ri-shell').dataset.view = selected ? _view : 'list';

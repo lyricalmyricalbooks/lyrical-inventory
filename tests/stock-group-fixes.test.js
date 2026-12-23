@@ -61,7 +61,7 @@ describe('stock-group wiring', () => {
     expect(main).toContain('if (h.consignmentLink || h.voided || h.gratuity) continue;');
   });
   it('QR card falls back to the price its link charges', () => {
-    expect(main).toContain('_qrPriceFallbackTitles.push');
+    expect(main).toContain('listPriced.push');
   });
   it('partly refunded card payments stay in needs-review', () => {
     expect(main).toContain('p.refunded && p.fullyRefunded !== false');

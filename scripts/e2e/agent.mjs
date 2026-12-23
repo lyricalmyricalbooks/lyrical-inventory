@@ -33,12 +33,21 @@ await rig.run(async () => {
     await b.save({...proposal,status:'changed'});
     await b.sync();
     const conflict=b.list().some(row=>row.conflict && row.status==='dismissed');
+    // Two devices practising at once: the slower one takes the shared copy and can go on, never stuck behind a clash.
+    const sat=(done)=>({id:'practice-again',kind:'practice',done});
+    await a.save(sat(1)); await a.sync(); await b.sync();
+    await a.save(sat(2)); await a.sync();
+    await b.save(sat(1.5)); await b.sync();
+    const practice=()=>b.list().find(row=>row.id==='practice-again');
+    const took=practice().done===2 && !practice().conflict;
+    const carriesOn=took && await b.save(sat(3)).then(()=>b.sync()).then(()=>JSON.parse(data.get('practice-again').payload).done===3,()=>false);
     authorized=false;
     const denied=await a.save({id:'another'}).then(()=>false,()=>true);
-    return {wins:attempts.filter(x=>x.status==='fulfilled').length,conflict,denied};
+    return {wins:attempts.filter(x=>x.status==='fulfilled').length,conflict,denied,carriesOn};
   });
   check(journalResults.wins===1,'only one device claims an approval');
   check(journalResults.conflict,'a newer decision survives a stale edit');
+  check(journalResults.carriesOn,'practice on two devices never gets stuck');
   check(journalResults.denied,'a lost publisher session cannot save');
   const before = await rig.book('harbour');
   const visit = async () => {
@@ -101,12 +110,11 @@ await rig.run(async () => {
   await page.locator('[data-agent="check"]').first().click();
   await page.locator('[data-agent="pack"]').first().click();
   check(
-    (await page.locator('.st-book-qty[data-book-id="harbour"]').inputValue()) === '12',
+    (await page.locator('.fs-qty[data-id="harbour"]').inputValue()) === '12',
     'reopened goal fills the Fair Kit draft',
   );
   check((await rig.book('harbour')).stock === before.stock, 'reviewing a list leaves stock alone');
   await page.evaluate(()=>{
-    window.closeM('fair-kit');
     window.switchTab('dashboard');
     document.querySelector('#role-toggle-btn').click();
   });
@@ -117,4 +125,29 @@ await rig.run(async () => {
   await page.evaluate(()=>document.querySelector('#role-toggle-btn').click());
   await page.locator('.ag-trigger').waitFor();
   check(await page.evaluate(()=>!!window.shopAgent?.ready()),'publisher access returns with the publisher view');
+
+  // Another account on the same device, then the first one again: each sees only its own work.
+  const as=async(uid)=>{
+    await page.evaluate((id)=>{
+      const own=(window.__clouds||={mine:window.agentCloud});
+      own[id]||=(()=>{const rows=new Map();return {async pull(){return [...rows.values()];},async push(_u,r){const next={id:r.id,revision:r.revision+1,payload:r.payload};rows.set(r.id,next);return next;}};})();
+      window.__first||=window._fbAuth.currentUser;
+      window._fbAuth.currentUser=id==='mine'?window.__first:{...window.__first,uid:id};
+      window.agentCloud=own[id];
+      window.shopAgent.dispose();
+      window.switchTab('dashboard');
+      window.switchTab('intel');
+    },uid);
+    const on=page.locator('[data-agent="enable"]').filter({visible:true});
+    // Each account switches the assistant on for itself.
+    await page.waitForFunction(()=>window.shopAgent?.ready()||[...document.querySelectorAll('[data-agent="enable"]')].some(b=>b.checkVisibility()));
+    if(await on.count())await on.click();
+    await page.waitForFunction(()=>window.shopAgent?.ready());
+    await page.waitForFunction(()=>window.shopAgent?.ready());
+    await tool('[data-key="goals"]');
+    await page.waitForTimeout(400);
+    return page.evaluate(()=>[...document.querySelectorAll('.ag-root')].map(n=>n.textContent).join(' ').includes('Fair weekend'));
+  };
+  check(!(await as('second')),'another account never sees the first one\u2019s work');
+  check(await as('mine'),'the first account finds its own work again');
 });

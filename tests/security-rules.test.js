@@ -128,6 +128,22 @@ describe('publisher identity', () => {
       expect(guarded, e).toBe(mentions);
     }
   });
+
+  // Anyone can open an account claiming an author's address; only the mailbox's
+  // owner can verify it. Without this, that account would read the author's sales.
+  it('requires a verified email everywhere the Realtime Database lets an author in', () => {
+    const branches = [];
+    const collect = (node) => {
+      for (const [k, v] of Object.entries(node)) {
+        if (typeof v === 'string' && (k === '.read' || k === '.write')) branches.push(...v.split('||'));
+        else if (v && typeof v === 'object') collect(v);
+      }
+    };
+    collect(rtdbRules.rules);
+    const byOwner = branches.filter(b => b.includes("child('lyrical/settings/bookOwners"));
+    expect(byOwner).toHaveLength(5);
+    for (const b of byOwner) expect(b.trim()).toMatch(/^\(auth\.token\.email_verified === true && root\.child\(/);
+  });
 });
 
 describe('author-only settings reads', () => {
@@ -239,5 +255,22 @@ describe('website link rules', () => {
 
     const idem = block('idempotencyKeys');
     expect(idem).toMatch(/allow read, write: if false;/);
+  });
+});
+
+// Every place that opens a stranger's file, or fetches another company's
+// library, goes through the one checked door in src/lib/external-scripts.js.
+describe('files and libraries from outside', () => {
+  const sources = fs.readdirSync(path.join(root, 'src'), { recursive: true })
+    .filter(at => at.endsWith('.js')).map(at => [at, read(path.join('src', at))]);
+
+  it('every PDF is opened through pdfSource, which switches off code built from the file', () => {
+    const calls = sources.flatMap(([at, text]) => [...text.matchAll(/\.getDocument\((.+)/g)].map(m => [at, m[1]]));
+    expect(calls.length).toBeGreaterThan(2);
+    for (const [at, args] of calls) expect(args, at).toMatch(/^pdfSource\(/);
+  });
+
+  it('no feature loads a script from an address of its own, which would skip the fingerprint', () => {
+    for (const [at, text] of sources) expect(text, at).not.toMatch(/loadExternalScript\(\s*['"`]/);
   });
 });

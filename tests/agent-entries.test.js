@@ -53,6 +53,13 @@ describe('what the AI said, read against the records', () => {
     expect(out.batch.items.map((i) => i.entry.type)).toEqual(['newshop', 'dropoff']);
   });
 
+  it('takes the book of a new shop from the copies going to it', () => {
+    const out = made({ type: 'new_shop', shop: 'Quay Books', commission: 35, place: 'Halifax' }, { type: 'sent_to_shop', bookId: 'night', copies: 6, shop: 'quay books' });
+    expect(out.rejected).toEqual([]);
+    expect(out.batch.items[0].entry).toMatchObject({ type: 'newshop', bookId: 'night', rate: 35, city: 'Halifax' });
+    expect(made({ type: 'new_shop', shop: 'Quay Books' }).error).toBe('Which book is it?');
+  });
+
   it('puts a shop that sells another book on this one too', () => {
     const out = made({ type: 'sent_to_shop', bookId: 'salt', copies: 5, shop: 'corner books' });
     expect(out.batch.items.map((i) => i.entry.type)).toEqual(['newshop', 'dropoff']);
@@ -110,8 +117,8 @@ describe('the tool in a question', () => {
     expect(JSON.parse(JSON.stringify(out)).batch).toBeUndefined();
     expect((await t.executeTool('recordEntries', args, {})).batch).toBeUndefined();
   });
-  it('is not offered to an AI that may not prepare changes', () => {
-    expect(questionTools({ tools: [], entries: ctx }).tools).toEqual([]);
+  it('leaves an AI that may not prepare changes with looking up only', () => {
+    expect(questionTools({ tools: [], entries: ctx }).tools.map((t) => t.name)).toEqual(['lookUpRecords']);
   });
 });
 

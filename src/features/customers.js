@@ -208,6 +208,14 @@ async function addBuyerToMailingList(encEmail) {
   showToast(isNew ? '✓ Added to mailing list' : 'Already on your list');
 }
 
+/** Add these people ({ email, name }), each once and never one who unsubscribed. Answers how many are new. */
+async function addSubscribers(people, source = 'Manual') {
+  const added = people.filter(p => !_isCustomerSuppressed(p.email) && _mailingUpsert(p.email, p.name, source)).length;
+  await _persistMailingList();
+  renderMailingList(); renderCustomers(); refreshOpenCall();
+  return added;
+}
+
 async function removeFromMailingList(encEmail) {
   const key = _custEmailKey(decodeURIComponent(encEmail));
   if (!MAILING_LIST.subs[key]) return;
@@ -715,7 +723,11 @@ function applyMailingEmailCorrection() {
 // ── In-App Email Campaigns (Newsletters)
 const CAMPAIGNS_KEY = 'lm-campaigns';
 let CAMPAIGNS = [];
+const CAMPAIGN_REPLY_TO = 'lyricalmyricalbooks@gmail.com';
 let activeCustomersSubTab = 'audience';
+
+/** The newsletters kept here, drafts and sent. */
+const campaignsNow = () => CAMPAIGNS;
 
 async function loadCampaigns() {
   let data = null;
@@ -902,7 +914,7 @@ function openCampaignWizard(presets = null) {
     } else {
       $('c-segment').value = presets.segment || 'all-curated';
     }
-    $('c-replyto').value = presets.replyTo || 'lyricalmyricalbooks@gmail.com';
+    $('c-replyto').value = presets.replyTo || CAMPAIGN_REPLY_TO;
     $('c-body').value = presets.body || '';
     $('campaign-wizard-title').textContent = presets.title || 'New newsletter';
   } else {
@@ -914,7 +926,7 @@ function openCampaignWizard(presets = null) {
       if (prevTemp) prevTemp.remove();
       segmentSel.value = 'all-curated';
     }
-    $('c-replyto').value = 'lyricalmyricalbooks@gmail.com';
+    $('c-replyto').value = CAMPAIGN_REPLY_TO;
     $('c-body').value = '';
     $('campaign-wizard-title').textContent = 'New newsletter';
   }
@@ -1067,35 +1079,26 @@ function getSegmentRecipients(segmentName) {
   return [];
 }
 
+/** Keep one newsletter as a draft: a new one, or the one with this id. */
+async function keepCampaignDraft({ id = 'c-' + Date.now(), subject, body, segment, replyTo = CAMPAIGN_REPLY_TO }) {
+  const camp = { id, subject, body, segment, replyTo, status: 'draft', createdAt: today(), stats: null };
+  const idx = CAMPAIGNS.findIndex(c => c.id === id);
+  if (idx >= 0) CAMPAIGNS[idx] = camp;
+  else CAMPAIGNS.unshift(camp);
+  await _persistCampaigns();
+  renderCampaigns();
+}
+
 async function saveCampaignDraft() {
   const subject = $('c-subject').value.trim();
   const body = $('c-body').value.trim();
   const segment = $('c-segment').value;
   const replyTo = $('c-replyto').value.trim();
-  const id = $('c-draft-id').value || 'c-' + Date.now();
+  const id = $('c-draft-id').value || undefined;
 
   if (!subject) { showToast('Subject line is required to save draft', 'warn'); return; }
 
-  const idx = CAMPAIGNS.findIndex(c => c.id === id);
-  const camp = {
-    id,
-    subject,
-    body,
-    segment,
-    replyTo,
-    status: 'draft',
-    createdAt: today(),
-    stats: null
-  };
-
-  if (idx >= 0) {
-    CAMPAIGNS[idx] = camp;
-  } else {
-    CAMPAIGNS.unshift(camp);
-  }
-
-  await _persistCampaigns();
-  renderCampaigns();
+  await keepCampaignDraft({ id, subject, body, segment, replyTo });
   closeCampaignWizard();
   showToast('✓ Campaign draft saved');
 }
@@ -1107,7 +1110,7 @@ async function editCampaignDraft(id) {
   $('c-draft-id').value = camp.id;
   $('c-subject').value = camp.subject;
   $('c-segment').value = camp.segment;
-  $('c-replyto').value = camp.replyTo || 'lyricalmyricalbooks@gmail.com';
+  $('c-replyto').value = camp.replyTo || CAMPAIGN_REPLY_TO;
   $('c-body').value = camp.body;
 
   $('campaign-wizard-title').textContent = 'Edit Campaign Draft';
@@ -1116,8 +1119,9 @@ async function editCampaignDraft(id) {
   window.scrollTo({ top: $('campaign-wizard-card').offsetTop - 20, behavior: 'smooth' });
 }
 
-async function deleteCampaign(id) {
-  const ok = await confirmDialog('Are you sure you want to delete this campaign?', { danger: true });
+/** `asked`: the owner has already said yes, on the assistant's own button. */
+async function deleteCampaign(id, { asked = false } = {}) {
+  const ok = asked || await confirmDialog('Are you sure you want to delete this campaign?', { danger: true });
   if (!ok) return;
 
   CAMPAIGNS = CAMPAIGNS.filter(c => c.id !== id);
@@ -1298,8 +1302,7 @@ async function sendCampaignLaunch() {
   const recs = getSegmentRecipients(segment);
   if (!recs.length) { showToast('Selected segment has no recipients', 'warn'); return; }
 
-  const emailRegex = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-  const invalidRecs = recs.filter(r => !r.email || !emailRegex.test(r.email.trim()));
+  const invalidRecs = recs.filter(r => !r.email || !CAMPAIGN_EMAIL.test(r.email.trim()));
 
   if (invalidRecs.length > 0) {
     const invalidList = invalidRecs.map(r => `${r.name || 'Unnamed'} (${r.email || 'no email'})`).join(', ');
@@ -1330,6 +1333,51 @@ async function sendCampaignLaunch() {
   setTimeout(() => sendNextCampaignEmail(subject, body, replyTo, draftId), 100);
 }
 
+const CAMPAIGN_EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+/** One reader's copy of a newsletter: their name in it, and the way to unsubscribe under it. */
+async function sendCampaignEmail(rec, { subject, body, replyTo }) {
+  const to = String(rec.email || '').trim();
+  if (!CAMPAIGN_EMAIL.test(to)) throw new Error('Invalid email address format');
+  const own = body.replace(/\{\{name\}\}/g, () => rec.name || 'Customer').replace(/\{\{email\}\}/g, () => to);
+  const out = withCampaignFooter(own, replyTo, parseMarkdownToHtml);
+  await sendSingleEmailViaBackend(to, subject, out.body, replyTo, out.htmlBody);
+}
+
+/** A newsletter that went out joins the list, in the place of its draft. */
+async function keepSentCampaign({ subject, body, segment, replyTo, draftId, total, success, failed }) {
+  CAMPAIGNS = CAMPAIGNS.filter(c => c.id !== draftId);
+  CAMPAIGNS.unshift({
+    id: 'c-sent-' + Date.now(), subject, body, segment, replyTo, status: 'sent', createdAt: today(),
+    sentAt: today() + ' ' + new Date().toTimeString().slice(0, 5), stats: { total, success, failed },
+  });
+  await _persistCampaigns();
+  renderCampaigns();
+}
+
+/**
+ * The same newsletter sent from the assistant's own button. `recipients` is the list the owner saw counted.
+ * `onStep(sent)` follows along. One address that fails never stops the rest; five in a row do, as then it is the
+ * sending that is broken.
+ */
+async function sendCampaignNow({ subject, body, segment, replyTo = CAMPAIGN_REPLY_TO, draftId = '', recipients, onStep }) {
+  let success = 0, failed = 0, inARow = 0, problem = '';
+  for (const rec of recipients) {
+    try {
+      await sendCampaignEmail(rec, { subject, body, replyTo });
+      success++;
+      inARow = 0;
+    } catch (e) {
+      console.error('Newsletter: one email was not sent', e);
+      failed++;
+      problem = e?.message || 'Send failed';
+      if (++inARow === 5) break;
+    }
+    onStep?.(success);
+  }
+  if (success) await keepSentCampaign({ subject, body, segment, replyTo, draftId, total: recipients.length, success, failed: recipients.length - success });
+  return { success, failed: recipients.length - success, tried: success + failed, problem };
+}
+
 async function sendNextCampaignEmail(subject, body, replyTo, draftId) {
   if (!_campaignSendingActive) {
     finishCampaignSend(subject, body, replyTo, draftId, true);
@@ -1342,7 +1390,7 @@ async function sendNextCampaignEmail(subject, body, replyTo, draftId) {
   }
 
   const rec = _campaignSendingRecipients[_campaignSendingIndex];
-  const to = rec.email;
+  const to = String(rec.email || '');
   const name = rec.name || 'Customer';
 
   $('c-send-progress-text').textContent = `Sending ${_campaignSendingIndex + 1} of ${_campaignSendingRecipients.length} emails...`;
@@ -1350,16 +1398,7 @@ async function sendNextCampaignEmail(subject, body, replyTo, draftId) {
   $('c-send-progress-fill').style.width = pct + '%';
 
   try {
-    const emailRegex = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-    if (!to || !emailRegex.test(to.trim())) {
-      throw new Error('Invalid email address format');
-    }
-    const personalizedBody = body
-      .replace(/\{\{name\}\}/g, name)
-      .replace(/\{\{email\}\}/g, to);
-
-    const out = withCampaignFooter(personalizedBody, replyTo, parseMarkdownToHtml);
-    await sendSingleEmailViaBackend(to, subject, out.body, replyTo, out.htmlBody);
+    await sendCampaignEmail(rec, { subject, body, replyTo });
     _campaignSuccessCount++;
     $('c-send-log-console').insertAdjacentHTML('beforeend', `<div style="color:#a9ffaf;">✓ Sent to ${escapeHtml(to)} (${escapeHtml(name)})</div>`);
   } catch (e) {
@@ -1392,27 +1431,10 @@ async function finishCampaignSend(subject, body, replyTo, draftId, wasAborted) {
     btn.textContent = '✕ Abort Send';
   };
 
-  CAMPAIGNS = CAMPAIGNS.filter(c => c.id !== draftId);
-
-  const sentCampaign = {
-    id: 'c-sent-' + Date.now(),
-    subject,
-    body,
-    segment: $('c-segment').value,
-    replyTo,
-    status: 'sent',
-    createdAt: today(),
-    sentAt: today() + ' ' + new Date().toTimeString().slice(0, 5),
-    stats: {
-      total: _campaignSendingRecipients.length,
-      success: _campaignSuccessCount,
-      failed: _campaignFailCount
-    }
-  };
-
-  CAMPAIGNS.unshift(sentCampaign);
-  await _persistCampaigns();
-  renderCampaigns();
+  await keepSentCampaign({
+    subject, body, segment: $('c-segment').value, replyTo, draftId,
+    total: _campaignSendingRecipients.length, success: _campaignSuccessCount, failed: _campaignFailCount,
+  });
   showToast(wasAborted ? 'Campaign send aborted' : '✓ Campaign sent successfully!');
 }
 
@@ -1443,16 +1465,7 @@ async function retryCampaignEmail(idx) {
   }
 
   try {
-    const emailRegex = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-    if (!to || !emailRegex.test(to.trim())) {
-      throw new Error('Invalid email address format');
-    }
-    const personalizedBody = body
-      .replace(/\{\{name\}\}/g, name)
-      .replace(/\{\{email\}\}/g, to);
-
-    const out = withCampaignFooter(personalizedBody, replyTo, parseMarkdownToHtml);
-    await sendSingleEmailViaBackend(to, subject, out.body, replyTo, out.htmlBody);
+    await sendCampaignEmail(rec, { subject, body, replyTo });
 
     _campaignSuccessCount++;
     _campaignFailCount--;
@@ -1555,6 +1568,7 @@ function filterCustomers(v) {
   _custFilterDebounceTimer = setTimeout(renderCustomers, 180);
 }
 
+/** Answers `{ buyers, payments, more }`, or `{ problem }`. */
 async function customerPullStripe() {
   const btn = $('cust-stripe-btn');
   const status = $('cust-stripe-status');
@@ -1562,7 +1576,7 @@ async function customerPullStripe() {
   if (!key) {
     if (status) status.innerHTML = '<span style="color:var(--amber);">No Stripe key saved yet — add one in the Payments or Tax Centre tab, then pull again.</span>';
     showToast('Add your Stripe key in Payments first', 'warn');
-    return;
+    return { problem: 'Stripe is not connected in this app yet.' };
   }
   const moreBtn = $('cust-stripe-more-btn');
   if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Pulling…'; }
@@ -1590,10 +1604,12 @@ async function customerPullStripe() {
     if (status) status.innerHTML = `<span style="color:var(--green);">✓ Pulled ${uniq} buyer${uniq === 1 ? '' : 's'} with an email from ${payments.length} Stripe payment${payments.length === 1 ? '' : 's'}.</span>`
       + (_customerStripeMaybeMore ? ' <span style="color:var(--text3);">Older buyers may remain — use “Load older”.</span>' : '');
     renderCustomers();
+    return { buyers: uniq, payments: payments.length, more: _customerStripeMaybeMore };
   } catch (e) {
     const msg = String(e.message || e);
     if (status) status.innerHTML = `<span style="color:var(--red);">Error: ${escapeHtml(msg)}</span>`;
     showToast('Stripe pull failed: ' + msg, 'err');
+    return { problem: msg };
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = '↻ Pull buyers from Stripe'; }
     if (moreBtn) { moreBtn.disabled = false; moreBtn.style.display = _customerStripeMaybeMore ? '' : 'none'; }
@@ -1603,7 +1619,7 @@ async function customerPullStripe() {
 // Reach further back through Stripe history, 5 pages (~500 payments) at a time.
 async function customerPullDeeper() {
   _customerStripeDepth = Math.min(50, _customerStripeDepth + 5);
-  await customerPullStripe();
+  return customerPullStripe();
 }
 
 function copyCustomerEmails() {
@@ -1711,8 +1727,12 @@ export {
   onCampaignSegmentChange,
   getSegmentRecipients,
   saveCampaignDraft,
+  keepCampaignDraft,
+  addSubscribers,
   editCampaignDraft,
   deleteCampaign,
+  sendCampaignNow,
+  campaignsNow,
   sendSingleEmailViaBackend,
   sendTestEmailCampaign,
   cancelCampaignSending,
