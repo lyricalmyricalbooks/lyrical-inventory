@@ -102,7 +102,7 @@ html:root:not(#_):not(#__):not(#___) {
   & .ag-asks .ag-send { background: var(--ag-ink); color: var(--ag-ink-on); }
 
   /* The bigger jobs, beside the box to type in */
-  & .ag-asks:has(.ag-jobs:not([hidden])) { padding-left: 6px; }
+  & .ag-asks:has(.ag-jobs):not(:has(.ag-jobs[hidden])) { padding-left: 6px; }
   & .ag-asks .ag-jobs { background: var(--ag-tile); anchor-name: --ag-jobs; margin-right: 4px; }
 
   /* Changes to this app's records, waiting for a yes in the chat */
