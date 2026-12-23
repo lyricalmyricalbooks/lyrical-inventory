@@ -96,6 +96,7 @@ Tie suggestions to what just changed: lead with any edge case, offline-sync risk
 - **The server keeps copies of a few `src/lib/` files** (listed in `scripts/sync-functions-shared.mjs`). After editing one, run `node scripts/sync-functions-shared.mjs`; if it now imports another file, add that file to the list. CI checks this, `npm test` doesn't.
 - Action: push the branch with `git push -u origin <branch>`, then create the PR (GitHub MCP or `gh`).
 - **When to merge:** wait for the check named `ready to merge`, then merge (pinned to the head SHA) if there is no conflict. Never merge while it is red, pending or missing.
+- When `stuck-pulls.yml` comments on your PR, fix it then; one awaiting the owner's yes stays unmerged.
 - Use a descriptive PR title based on the feature/fix being implemented.
 - **After a PR is merged, start the next change on a brand-new branch and open a new PR** — never push commits onto a merged branch to revive it.
 

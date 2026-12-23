@@ -1,0 +1,32 @@
+name: Stuck pull requests
+
+# Once an hour, looks for open pull requests that clash with main, whose checks never started, or that stayed red, and
+# comments on each one so the thread that opened it picks it up (.github/scripts/stuckPulls.mjs). Quiet otherwise.
+on:
+  schedule:
+    - cron: "37 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stuck-pulls
+  cancel-in-progress: true
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read
+      pull-requests: write # the comment
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - run: node .github/scripts/stuckPulls.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
