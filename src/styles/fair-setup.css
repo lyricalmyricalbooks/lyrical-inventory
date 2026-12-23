@@ -1,0 +1,79 @@
+/* ── Fair set-up (src/features/fair-setup.js): one fair, four steps ──────────────────────────────────────────────────
+   Colophon bento tiles. Imported after colophon-lists.css; the !important ones answer an !important on every button,
+   field or heading in the older sheets. */
+@scope (#m-fair-kit) to (.bn-cover) {
+html:not(#_):not(#__):not(#___):not(#____):not(#_____) :scope {
+  display: grid !important; gap: 12px !important; color: var(--text); font: 400 14px/1.5 var(--font-ui);
+
+  h2, h3, p, ul { margin: 0 !important; padding: 0; } :is(input:not([type="checkbox"]), select) { padding: 0 14px !important; } h2, h3, h3 label { color: inherit !important; font-family: var(--font-ui) !important; letter-spacing: -.02em !important; text-transform: none !important; }
+  h2 { font-size: 26px !important; font-weight: 700 !important; line-height: 1.15 !important; overflow-wrap: anywhere; } h3, h3 label { font-size: 17px !important; font-weight: 600 !important; line-height: 1.3 !important; } /* token-ok: Colophon type scale */
+  .fs-tile { min-width: 0; padding: 20px 22px; border-radius: 22px; background: var(--cl-card); } .fs-tile p { color: var(--text2); }
+  :is(.fs-fair, .is-apricot, .is-mint, .is-sky, .is-lilac, .is-alert), :is(.is-apricot, .is-sky, .is-lilac, .is-alert) p { color: var(--cl-on-tile); }
+  .is-apricot { background: var(--cl-apricot); } .is-mint { background: var(--cl-mint); } .is-sky { background: var(--cl-sky); } .is-lilac { background: var(--cl-lilac); } .is-alert { background: var(--cl-alert); } .fs-tile.is-alert { padding-block: 14px; }
+  .fs-big { font-size: 38px; font-weight: 700; line-height: 1.1; letter-spacing: -.035em; font-variant-numeric: tabular-nums; } .fs-mid { font-size: 20px; font-weight: 600; letter-spacing: -.02em; } .fs-gap { margin-top: 14px !important; } /* token-ok: Colophon type scale */
+  .fs-link { min-height: 0; padding: 4px 0; border: 0; background: none; color: inherit; font: 500 13px/1.4 var(--font-ui); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; } /* token-ok: Colophon type scale */
+  .fs-tile .btn:not(.gold) { background: var(--cl-panel) !important; } .btn { min-height: 44px !important; }
+
+  /* The fair itself */
+  .fs-fair { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 32px; padding: 22px 24px; border-radius: 22px; background: var(--cl-mint); }
+  .fs-fair-id { flex: 1 1 280px; min-width: 0; } .fs-fair-id p { margin-top: 2px !important; } .fs-fair-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+  .fs-count { font-size: 15px; font-weight: 500; white-space: nowrap; } .fs-count b { font-size: 38px; line-height: 1; letter-spacing: -.035em; } /* token-ok: Colophon type scale */
+  .fs-fair.is-form { display: grid; gap: 18px; } .is-form .fs-fair-acts { justify-content: flex-end; }
+  .fs-fields { display: grid; grid-template-columns: minmax(0, 2.4fr) repeat(2, minmax(150px, 1fr)) minmax(100px, .6fr); align-items: end; gap: 12px; }
+  .fs-field { min-width: 0; } .fs-field label { display: block; margin: 0 0 6px !important; color: inherit !important; font: 600 13px/1.4 var(--font-ui) !important; letter-spacing: 0 !important; text-transform: none !important; } .fs-field :is(input, select) { width: 100%; } /* token-ok: Colophon type scale */
+  .is-form .fs-field :is(input, select) { background-color: var(--cl-card) !important; }
+  .fs-trips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .fs-trips > span { font-weight: 500; } .fs-trips .btn { white-space: normal !important; } .fs-trips small { margin-left: 8px; font: 400 13px/1.3 var(--font-ui); color: var(--text2); } /* token-ok: Colophon type scale */
+  #fs-copy { max-height: 60vh; overflow: auto; width: 300px; } .cl-menu small { display: block; font-size: 13px; color: var(--text2); } .cl-menu .cl-menu-item { padding-block: 8px !important; } /* token-ok: Colophon type scale */
+
+  /* The four steps */
+  .fs-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .fs-steps button { display: grid; align-content: center; gap: 2px; min-height: 76px; padding: 12px 18px; border: 0; border-radius: 18px; background: var(--cl-card); color: var(--text); font: 400 13px/1.35 var(--font-ui); text-align: left; cursor: pointer; } .fs-steps b { font-size: 16px; font-weight: 600; letter-spacing: -.01em; } .fs-steps span { color: var(--text2); } /* token-ok: Colophon type scale */
+  .fs-steps button:hover { background: var(--cl-hover); } .fs-steps [aria-current] { background: var(--cl-primary); color: var(--cl-on-primary); } .fs-steps [aria-current] span { color: inherit; opacity: .78; } .fs-steps [aria-current]:hover { background: var(--cl-primary); }
+  .fs-two { display: grid; grid-template-columns: minmax(0, 1fr) 300px; align-items: start; gap: 12px; } .fs-rail { display: grid; gap: 12px; min-width: 0; }
+  .fs-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-bottom: 12px; } .fs-head > div { flex: 1 1 260px; }
+
+  /* Books */
+  .fs-search { width: 100%; margin-bottom: 6px; }
+  .fs-book { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto 104px; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--cl-hair); } .fs-book[hidden] { display: none; } .fs-book:first-child { border-top: 0; }
+  .fs-book-id { min-width: 0; } .fs-book-id b { display: block; font-size: 15px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; } .fs-book-id small { font-size: 13px; color: var(--text2); } /* token-ok: Colophon type scale */
+  .fs-step { display: flex; align-items: center; border-radius: 999px; background: var(--cl-panel); } .fs-step button { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--text); font: 500 20px/1 var(--font-ui); cursor: pointer; } .fs-step button:hover { background: var(--cl-inset); } /* token-ok: Colophon type scale */
+  .fs-step .fs-qty.fs-qty { width: 52px !important; padding: 0 !important; border-radius: 8px !important; background: transparent !important; font: 700 17px/1 var(--font-ui) !important; text-align: center; } .is-over .fs-step { background: var(--cl-alert); } .is-over :is(.fs-qty, .fs-step button) { color: var(--cl-on-tile) !important; } /* token-ok: Colophon type scale */
+  .fs-price { width: 100%; font: 500 16px/1 var(--font-ui) !important; text-align: right; font-variant-numeric: tabular-nums; } /* token-ok: Colophon type scale */
+  .fs-none { padding: 18px 0; color: var(--text2); } .fs-note { margin-top: 10px !important; font-size: 13px; } /* token-ok: Colophon type scale */
+  .fs-extra { margin-top: 8px; border-top: 1px solid var(--cl-hair); padding-top: 6px; } summary { min-height: 44px; display: flex; align-items: center; gap: 10px; font: 600 14px/1.4 var(--font-ui); cursor: pointer; list-style: none; } summary::-webkit-details-marker { display: none; } summary::before { content: "+"; width: 20px; font-size: 20px; font-weight: 500; line-height: 1; text-align: center; } [open] > summary::before { content: "−"; } .fs-extra .fs-fields { grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) 90px auto; } /* token-ok: Colophon type scale */
+  .fs-worth ul { display: grid; gap: 10px; margin-top: 10px !important; list-style: none; } .fs-worth li { padding: 10px 14px; border-radius: 14px; background: var(--cl-hover); color: var(--text); } .fs-worth li.is-over { background: var(--cl-alert); color: var(--cl-on-tile); } .fs-worth li::marker { content: ""; } .fs-worth p { margin-top: 4px !important; }
+
+  /* Checklist */
+  .fs-checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } .fs-checks .fs-tile { align-content: start; }
+  .fs-check { display: flex; align-items: center; gap: 12px; } .fs-check label { flex: 1; min-width: 0; } :is(.fs-check label, .fs-tick) { display: flex !important; align-items: center; gap: 12px; min-height: 44px; margin: 0 !important; font: 400 15px/1.35 var(--font-ui) !important; letter-spacing: 0 !important; text-transform: none !important; color: var(--text) !important; cursor: pointer; } input[type="checkbox"] { flex: none; width: 22px; height: 22px; margin: 0; } .fs-check :checked + span { color: var(--text2); text-decoration: line-through; } /* token-ok: Colophon type scale */
+  .fs-add { display: flex; gap: 8px; margin-top: 6px; } .fs-add input { flex: 1; min-width: 0; } .fs-addlink { min-height: 44px; color: var(--text2); } .fs-wide { width: 100%; margin-top: 12px; } .fs-soft { margin-top: 12px; }
+  .fs-bar { height: 10px; margin-top: 14px; border-radius: 999px; background: color-mix(in srgb, var(--cl-on-tile) 14%, transparent); overflow: hidden; } .fs-bar i { display: block; height: 100%; border-radius: inherit; background: var(--cl-on-tile); transition: width .2s; }
+
+  /* Print */
+  .fs-sheets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .fs-sheet { position: relative; display: grid; align-content: start; gap: 2px; padding: 14px; border: 0; border-radius: 22px; background: var(--cl-card); color: var(--text); font: 400 13px/1.4 var(--font-ui); text-align: left; cursor: pointer; } .fs-sheet b { font-size: 16px; font-weight: 600; letter-spacing: -.01em; } .fs-sheet small { font-size: 13px; color: var(--text2); } /* token-ok: Colophon type scale */
+  .fs-paper { display: grid; place-items: center; height: 170px; margin-bottom: 12px; border-radius: 14px; transition: opacity .15s; } .fs-paper svg { height: 132px; fill: none; stroke: #1f1e1b; } .fs-paper rect { fill: #fff; stroke: none; } /* token-ok: a sheet of paper stays white at night */
+  .fs-on { position: absolute; top: 24px; right: 24px; width: 28px; height: 28px; border-radius: 999px; background: var(--cl-primary); } .fs-on::after { content: ""; position: absolute; inset: 7px 10px 9px; border: solid var(--cl-on-primary); border-width: 0 2.5px 2.5px 0; transform: rotate(42deg); }
+  .fs-sheet[aria-pressed="false"] :is(.fs-paper, b, small) { opacity: .5; } .fs-sheet[aria-pressed="false"] .fs-on { background: none; box-shadow: inset 0 0 0 2px var(--cl-on-tile); } .fs-sheet[aria-pressed="false"] .fs-on::after { display: none; }
+  .fs-printbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 6px 0; } .fs-printbar .btn { min-height: 52px !important; padding: 0 28px !important; font-size: 16px !important; } .fs-printbar p { flex: 1 1 260px; color: var(--text2); } /* token-ok: Colophon type scale */
+  .fs-settings { padding-block: 8px; } .fs-settings-in { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; padding: 8px 0 14px; } .fs-settings .fs-field { margin: 10px 0 6px; } .fs-settings .fs-field input { width: 110px; }
+
+  /* After the fair */
+  .fs-tablewrap { overflow-x: auto; } table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; } tr { border: 0 !important; background: none !important; } :is(td, th) { padding: 13px 8px !important; border: 0 !important; border-top: 1px solid var(--cl-hair) !important; background: none !important; color: var(--text) !important; font: 400 15px/1.35 var(--font-ui) !important; letter-spacing: 0 !important; text-transform: none !important; text-align: right !important; } /* token-ok: Colophon type scale */
+  thead th { border-top: 0 !important; color: var(--text2) !important; font-size: 13px !important; } :is(td, th):first-child { padding-left: 0 !important; text-align: left !important; } tbody th { font-weight: 600 !important; } th small { display: block; font-size: 13px; font-weight: 400; color: var(--text2); } /* token-ok: Colophon type scale */
+  .fs-wait { display: grid; justify-items: start; gap: 8px; max-width: 640px; padding: 28px; } .fs-wait .btn { margin-top: 8px; }
+
+  @media (max-width: 1100px) {
+    .fs-two { grid-template-columns: minmax(0, 1fr); } .fs-rail { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); } .fs-sheets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 768px) {
+    .fs-fields, .fs-extra .fs-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fs-fields > :first-child { grid-column: 1 / -1; }
+    .fs-steps { gap: 6px; } .fs-steps button { min-height: 66px; padding: 10px; border-radius: 16px; } .fs-steps b { font-size: 14px; } .fs-steps span { font-size: 12px; } /* token-ok: Colophon type scale */
+    .fs-tile { padding: 16px; } .fs-fair { padding: 18px; } h2 { font-size: 22px !important; } /* token-ok: Colophon type scale */
+    .fs-book { grid-template-columns: 40px auto minmax(84px, 1fr); gap: 10px 12px; } .fs-book-id { grid-column: 2 / -1; }
+    .fs-checks, .fs-settings-in { grid-template-columns: minmax(0, 1fr); gap: 12px; } .fs-paper { height: 130px; } .fs-paper svg { height: 104px; } .fs-sheets { gap: 8px; } .fs-sheet { padding: 10px; } .fs-on { top: 18px; right: 18px; }
+    .fs-head .btn, .fs-printbar .btn { width: 100%; } :is(td, th) { padding-inline: 5px !important; font-size: 14px !important; } /* token-ok: Colophon type scale */
+  }
+}
+}
+html:not(#_):not(#__):not(#___):not(#____):not(#_____) .fs-book > .bn-cover { width: 40px; padding: 6px 4px 5px 8px; border-radius: 3px 7px 7px 3px; b { font-size: 6.5px; overflow-wrap: normal; word-break: normal; } small { display: none; } @media (max-width: 768px) { grid-row: 1 / span 2; align-self: start; } } /* token-ok: a drawn book cover */

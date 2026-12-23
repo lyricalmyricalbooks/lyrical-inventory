@@ -1,596 +1,17 @@
-// Fair kit — the POS "Fair kit" sub-tab: the printable sales tracker (tally
-// sheet), the printable payment QR sheet, the shared book list both are packed
-// from, the saved fair presets, and the one-click "print the kit" that sends
-// both sheets out together.
+// Fair kit — the paper a stall needs: the packing list, the price sign, the
+// pay-by-phone codes and the tally sheet, and the one window they print from.
 //
-// Lifted out of src/main.js as one unit, verbatim. Everything it needs from the
-// app is imported explicitly below. main.js and this module import from each
-// other; that cycle is fine because nothing here reads a main.js import at
-// module-evaluation time — the top-level statements are constants built from
-// leaf-module imports and empty state, and every export is a hoisted function
-// declaration called later, from a click handler or from main.js after
-// start-up. The inline handlers the Fair kit markup calls are therefore put on
-// window by main.js, not here.
-//
-// activePOSSubTab is exported as a live binding for switchTab in main.js to
-// read; only switchPOSSubTab here reassigns it.
-//
-// eslint's no-undef (an error, checked in CI) is what keeps the import list
-// honest: an identifier that isn't imported fails the build rather than
-// throwing at click time.
-import {
-  createStripePaymentLinkForAmount,
-  getReconStripeKey,
-  showToast,
-  switchTab,
-} from '../main.js';
-import { codeToSymbol, convertCurrency, currencyToCode, posBooksMap, posResolveBook } from './pos.js';
-import { closeM, confirmDialog, openM, promptDialog } from '../lib/modal.js';
+// Every sheet is a function from plain data to a whole page of HTML. Which
+// books, how many and at what price is decided on the fair set-up page
+// (fair-setup.js); nothing here reads the screen.
+import { createStripePaymentLinkForAmount, getReconStripeKey, showToast } from '../main.js';
+import { codeToSymbol, convertCurrency, currencyToCode, posFormat } from './pos.js';
 import { escapeHtml } from '../lib/html.js';
-import { coverHtml } from './bento.js';
-import { fmtLongDate } from '../lib/dates.js';
-import { deriveOnHand } from '../lib/inventory.js';
-import { states } from '../core/store.js';
-import { computeTallyRowHeights, computeQrCardSize, estimateTallyPages, estimateQrPages } from '../lib/print-sheet-layout.js';
-import {
-  QR_PRESET_PRICE_CURRENCIES,
-  loadQrPresets,
-  saveQrPresets,
-  upsertQrPreset,
-  removeQrPreset,
-  qrPresetMissingBooks,
-  qrPresetSummary,
-} from '../lib/qr-presets.js';
-import {
-  loadStPresets,
-  saveStPresets,
-  upsertStPreset,
-  removeStPreset,
-  stPresetId,
-  stPresetMissingBooks,
-  stPresetSummary,
-} from '../lib/sales-tracker-presets.js';
+import { fairDates } from '../lib/fair-plan.js';
+import { computeTallyRowHeights, computeQrCardSize } from '../lib/print-sheet-layout.js';
 import { qrToSvg } from '../lib/qrcode.js';
 
-// ── PRINTABLE SALES TRACKER ──
-let salesTrackerCustomBooks = [];
-// Copies of each catalog title the seller is packing for this fair, keyed by
-// book id. Kept separate from the catalog record itself (never written to
-// BOOKS) since "bringing" is a per-trip decision, not a stock fact.
-let salesTrackerQtyBrought = {};
-
-// Best-effort "on hand" hint shown next to the packing-quantity field, so the
-// seller has a ceiling in view without the field silently capping their entry.
-// The count is worked out from the book's own sales record (states[id]), not
-// from the catalog entry: passing the catalog entry as its own record found no
-// sales at all and showed the whole print run. A POS-only extra has no record,
-// so it gets no hint. Never throws: a missing hint is fine where a broken modal
-// is not.
-function _stOnHandHint(book) {
-  try {
-    const state = book && states[book.id];
-    if (!state) return null;
-    const n = deriveOnHand(state, book);
-    return Number.isFinite(n) ? n : null;
-  } catch {
-    return null;
-  }
-}
-
-function _stUpdatePackTotal() {
-  const el = document.getElementById('st-pack-total');
-  if (!el) return;
-  const total = _fkPackedTotal();
-  el.textContent = total > 0
-    ? `📦 ${total} book${total === 1 ? '' : 's'} packed for this fair`
-    : 'Enter how many copies of each title you\'re bringing.';
-}
-
-function salesTrackerQtyInput(el) {
-  const qty = parseInt(el.value, 10);
-  const clean = Number.isFinite(qty) && qty > 0 ? qty : 0;
-  if (el.dataset.bookId) {
-    if (clean > 0) salesTrackerQtyBrought[el.dataset.bookId] = clean;
-    else delete salesTrackerQtyBrought[el.dataset.bookId];
-  } else if (el.dataset.customIdx != null) {
-    const cb = salesTrackerCustomBooks[parseInt(el.dataset.customIdx, 10)];
-    if (cb) cb.qty = clean;
-  }
-  _fkMarkOverPacked(el);
-  fairKitSelectionChanged();
-}
-
-// Bringing more copies than the stock count says you have is almost always a
-// typo (40 for 4) — flag the field itself so it's caught before packing.
-function _fkMarkOverPacked(el) {
-  const over = _fkOverPackedBy(el);
-  el.classList.toggle('fk-over', over > 0);
-  el.title = over > 0 ? `That's ${over} more than you have on hand` : '';
-}
-
-function _fkOverPackedBy(el) {
-  if (!el.dataset.bookId) return 0;
-  const qty = parseInt(el.value, 10);
-  const book = posResolveBook(el.dataset.bookId);
-  const onHand = book ? _stOnHandHint(book) : null;
-  if (!Number.isFinite(qty) || onHand == null) return 0;
-  return Math.max(0, qty - onHand);
-}
-
-// ── FAIR KIT BOOK LIST ──
-// The tally sheet and the payment QR sheet are packed off the same box of
-// books, so they share one list here. Each inventory row carries both marker
-// classes (.st-book-check and .qrp-book-check) and both per-book fields — the
-// copies-packed count the tally sheet prints, and the door price the QR card
-// charges — so every path that used to query two separate lists still selects
-// exactly the books it prints, without knowing they now come from one place.
-function renderFairKitBookList() {
-  const list = document.getElementById('fk-books-list');
-  if (!list) return;
-  // posBooksMap() includes POS-only extras (publisher) or just the active book (author).
-  const inventoryEntries = Object.values(posBooksMap());
-  const baseCur = document.getElementById('qrp-base-cur')?.value || 'auto';
-  const hasStripeKey = !!getReconStripeKey();
-
-  const inventoryHtml = inventoryEntries.map((book, i) => {
-    const onHand = _stOnHandHint(book);
-    const nativeCode = currencyToCode(book.currency);
-    const targetCode = baseCur === 'auto' ? nativeCode : baseCur;
-    const defaultPrice = baseCur === 'auto'
-      ? (book.listPrice || 0)
-      : convertCurrency(book.listPrice || 0, nativeCode, targetCode);
-    const existingOverride = book.priceOverrides?.[targetCode] || '';
-
-    // A title with no saved payment link still belongs on the tally sheet, so
-    // it stays selectable — the row says up front why no QR card will come out
-    // for it, rather than the seller finding a dead square at the table.
-    const hasLink = !!(book.stripeLink || book.paymentLink);
-    // The status column answers one question per row — "will this title get a
-    // scan-to-pay square?" — in words, so a gap is legible on the row it belongs
-    // to rather than only as a number in the footer.
-    const tag = hasLink
-      ? '<span class="fk-tag fk-tag-ok">Ready</span>'
-      : hasStripeKey
-        ? '<span class="fk-tag fk-tag-gap">QR needs a door price</span>'
-        : '<span class="fk-tag fk-tag-warn">Tally only · no link</span>';
-
-    return `
-      <div class="fk-book">
-        <label class="fk-book-pick">
-          <input type="checkbox" id="fk-pick-${book.id}" class="fk-book-check st-book-check qrp-book-check" data-kind="inv" value="${book.id}" checked onchange="fairKitSelectionChanged()">
-        </label>
-        <span class="fk-book-id has-cover">
-          ${coverHtml(book, i)}
-          <label class="fk-book-title" for="fk-pick-${book.id}">${escapeHtml(book.title)}</label>
-          ${book.author ? `<span class="fk-book-meta">${escapeHtml(book.author)}</span>` : ''}
-        </span>
-        <span class="fk-cell fk-field fk-cell-onhand">
-          <span class="fk-cell-lab">On hand</span>
-          <span class="fk-onhand">${onHand != null ? onHand : '—'}</span>
-        </span>
-        <span class="fk-cell fk-field fk-cell-qty">
-          <label class="fk-cell-lab" for="fk-qty-${book.id}">Copies bringing</label>
-          <input type="number" inputmode="numeric" min="0" step="1" class="st-book-qty" id="fk-qty-${book.id}" data-book-id="${book.id}" value="${salesTrackerQtyBrought[book.id] || ''}" placeholder="0" oninput="salesTrackerQtyInput(this)">
-        </span>
-        <span class="fk-cell fk-field fk-field-price">
-          <label class="fk-cell-lab" for="qrp-override-${book.id}">Door price (${escapeHtml(targetCode)})</label>
-          <input type="number" inputmode="decimal" step="0.01" min="0" class="qrp-override-input" id="qrp-override-${book.id}" data-book-id="${book.id}" value="${existingOverride}" placeholder="${defaultPrice.toFixed(2)}" oninput="fairKitSelectionChanged()">
-        </span>
-        <span class="fk-cell fk-cell-status">${tag}</span>
-      </div>
-    `;
-  }).join('');
-
-  const customHtml = salesTrackerCustomBooks.map((book, idx) => `
-    <div class="fk-book fk-book-custom">
-      <label class="fk-book-pick">
-        <input type="checkbox" id="fk-pick-custom-${idx}" class="fk-book-check st-book-check" data-kind="custom" value="${idx}" checked onchange="fairKitSelectionChanged()">
-      </label>
-      <span class="fk-book-id">
-        <label class="fk-book-title" for="fk-pick-custom-${idx}">${escapeHtml(book.title)}</label>
-        ${book.author ? `<span class="fk-book-meta">${escapeHtml(book.author)}</span>` : ''}
-      </span>
-      <span class="fk-cell fk-field fk-cell-onhand">
-        <span class="fk-cell-lab">On hand</span>
-        <span class="fk-onhand">—</span>
-      </span>
-      <span class="fk-cell fk-field fk-cell-qty">
-        <label class="fk-cell-lab" for="fk-qty-custom-${idx}">Copies bringing</label>
-        <input type="number" inputmode="numeric" min="0" step="1" class="st-book-qty" id="fk-qty-custom-${idx}" data-custom-idx="${idx}" value="${book.qty || ''}" placeholder="0" oninput="salesTrackerQtyInput(this)">
-      </span>
-      <span class="fk-cell fk-cell-status">
-        <span class="fk-tag">Tally only</span>
-        <button type="button" class="fk-book-remove" onclick="salesTrackerRemoveCustom(${idx})" title="Remove" aria-label="Remove ${escapeHtml(book.title)}">✕</button>
-      </span>
-    </div>
-  `).join('');
-
-  if (!inventoryEntries.length && !salesTrackerCustomBooks.length) {
-    list.innerHTML = `
-      <div class="fk-empty">
-        <span class="fk-empty-art" aria-hidden="true">📦</span>
-        <span class="fk-empty-title">Nothing to pack yet</span>
-        <span class="fk-empty-note">Your catalog is empty for this account. Use <b>Add a title that isn&rsquo;t in your catalog</b> just below to put a book on the tally sheet.</span>
-      </div>`;
-  } else {
-    list.innerHTML = inventoryHtml + customHtml;
-    list.querySelectorAll('.st-book-qty[data-book-id]').forEach(_fkMarkOverPacked);
-  }
-  fairKitSelectionChanged();
-}
-
-// Both sheets render from the same list now. The two old names stay because the
-// preset-restore paths and the base-currency selector call them by name, and
-// each still means "rebuild the list the sheet I print from reads".
-function renderSalesTrackerBookList() { renderFairKitBookList(); }
-function renderQRPrintBookList() { renderFairKitBookList(); }
-
-// ── WHAT THE KIT IS ABOUT TO PRINT ──
-function fairKitMode() {
-  const picked = document.querySelector('input[name="fk-mode"]:checked');
-  return picked ? picked.value : 'both';
-}
-
-// A selected title only yields a QR card if something can actually be charged:
-// a saved payment link, or a door price this device's Stripe key can mint a
-// link for. Counting checkboxes instead would promise cards that never print.
-function _fkBookPrintsQR(book, id, hasStripeKey) {
-  // A row whose title has since left the catalog can't be priced or charged —
-  // and would throw building the card, taking the whole sheet down with it.
-  if (!book) return false;
-  if (book.stripeLink || book.paymentLink) return true;
-  const amount = parseFloat(document.getElementById(`qrp-override-${id}`)?.value);
-  return hasStripeKey && Number.isFinite(amount) && amount > 0;
-}
-
-function _fkSelectionCounts() {
-  const checked = (kind) => Array.from(document.querySelectorAll(`.st-book-check[data-kind="${kind}"]`)).filter((el) => el.checked);
-  const inv = checked('inv');
-  const custom = checked('custom');
-  const hasStripeKey = !!getReconStripeKey();
-  const qrCards = inv.filter((el) => _fkBookPrintsQR(posResolveBook(el.value), el.value, hasStripeKey)).length;
-  return {
-    titles: inv.length + custom.length,
-    qrCards,
-    // Custom titles have no catalog record and no payment link, so they are
-    // always part of the "tally sheet only" remainder.
-    noCard: (inv.length - qrCards) + custom.length,
-  };
-}
-
-function _fkPackedTotal() {
-  let total = 0;
-  document.querySelectorAll('.st-book-qty').forEach((input) => {
-    const n = parseInt(input.value, 10);
-    if (Number.isFinite(n) && n > 0) total += n;
-  });
-  return total;
-}
-
-function _fkUpdateSummary() {
-  const el = document.getElementById('fk-summary');
-  const btn = document.getElementById('fk-print-btn');
-  if (!el) return;
-
-  const mode = fairKitMode();
-  const { titles, qrCards, noCard } = _fkSelectionCounts();
-  const packed = _fkPackedTotal();
-
-  // One stat block per sheet rather than a run-on sentence: the number that
-  // decides whether the print is right — titles, copies, cards — is the thing
-  // the eye lands on, with the sheet it belongs to labelled above it.
-  const stat = (label, value, note) => `
-    <div class="fk-stat">
-      <span class="fk-stat-lab">${label}</span>
-      <b class="fk-stat-val">${value}</b>
-      ${note ? `<span class="fk-stat-note">${note}</span>` : ''}
-    </div>`;
-
-  // Page counts come from the same maths the print uses, so "2 pages" here is
-  // what actually comes out of the printer.
-  const pagesLabel = (n) => (n > 1 ? `${n} pages` : 'Fits on 1 page');
-  const tallyPages = estimateTallyPages(titles, { includeNotes: !!document.getElementById('st-notes')?.checked });
-  const qrCols = Math.max(1, Math.min(6, parseInt(document.getElementById('qrp-cols')?.value, 10) || 3));
-  const qrPages = estimateQrPages({
-    count: qrCards,
-    cols: Math.min(qrCards >= 9 && document.getElementById('qrp-fit-one-page')?.checked ? Math.max(qrCols, 4) : qrCols, qrCards),
-    fitOnePage: !!document.getElementById('qrp-fit-one-page')?.checked,
-    priceRows: _qrpSelectedPriceCurrencies().length,
-  });
-
-  const parts = [];
-  if (mode !== 'qr') {
-    parts.push(stat(
-      'Tally sheet',
-      `${titles} title${titles === 1 ? '' : 's'}`,
-      [packed > 0
-        ? `${packed} cop${packed === 1 ? 'y' : 'ies'} packed`
-        : 'No copies entered yet', titles ? pagesLabel(tallyPages) : ''].filter(Boolean).join(' · '),
-    ));
-    const overPacked = Array.from(document.querySelectorAll('.st-book-qty'))
-      .filter((input) => input.closest('.fk-book')?.querySelector('.st-book-check')?.checked && _fkOverPackedBy(input) > 0).length;
-    if (overPacked > 0) {
-      parts.push(`
-        <div class="fk-flag">
-          <span aria-hidden="true">⚠</span>
-          <span>${overPacked} title${overPacked === 1 ? ' is' : 's are'} set to bring more copies than you have on hand.</span>
-        </div>`);
-    }
-  }
-  if (mode !== 'tracker') {
-    parts.push(stat('QR sheet', `${qrCards} card${qrCards === 1 ? '' : 's'}`, qrCards ? pagesLabel(qrPages) : ''));
-    // Named on the spot, with a way to jump straight to the row that needs
-    // fixing — a count on its own leaves the seller hunting the list for it.
-    if (noCard > 0) {
-      parts.push(`
-        <div class="fk-flag">
-          <span aria-hidden="true">⚠</span>
-          <span>${noCard} title${noCard === 1 ? '' : 's'} without a payment link or a door price won’t get a card.
-            <button type="button" class="fk-flag-link" onclick="fkFocusFirstGap()">Show me</button>
-          </span>
-        </div>`);
-    }
-  }
-
-  const nothingToPrint = mode === 'qr' ? qrCards === 0 : titles === 0;
-  el.innerHTML = nothingToPrint
-    ? `<div class="fk-stat-empty">${mode === 'qr'
-      ? 'None of the selected titles has a payment link or a door price yet.'
-      : 'Select at least one book to print.'}</div>`
-    : parts.join('');
-  if (btn) btn.disabled = nothingToPrint;
-}
-
-// Every checkbox, quantity and door price in the dialog funnels through here so
-// the footer's read-out is never a step behind what will actually print.
-function fairKitSelectionChanged() {
-  _stUpdatePackTotal();
-  _fkUpdateSummary();
-}
-
-function fairKitModeChanged() {
-  const mode = fairKitMode();
-  const trackerOpts = document.getElementById('fk-opts-tracker');
-  const qrOpts = document.getElementById('fk-opts-qr');
-  // Hide the settings for a sheet that isn't being printed rather than dimming
-  // them: a visible-but-inert control is the one people fill in and then wonder
-  // why nothing changed.
-  if (trackerOpts) trackerOpts.hidden = mode === 'qr';
-  if (qrOpts) qrOpts.hidden = mode === 'tracker';
-
-  // Same rule inside the book list: a door price means nothing on a tally-only
-  // print, and copies packed means nothing on a QR-only one. The shell carries
-  // the same two classes so the column headings drop out with their columns.
-  const list = document.getElementById('fk-books-list');
-  if (list) {
-    list.classList.toggle('fk-hide-price', mode === 'tracker');
-    list.classList.toggle('fk-hide-qty', mode === 'qr');
-  }
-  const shell = document.querySelector('.fk-list-shell');
-  if (shell) {
-    shell.classList.toggle('fk-hide-price', mode === 'tracker');
-    shell.classList.toggle('fk-hide-qty', mode === 'qr');
-  }
-
-  // The preview only shows the sheets that are actually coming out.
-  const tallySheet = document.getElementById('fk-sheet-tally');
-  const qrSheet = document.getElementById('fk-sheet-qr');
-  if (tallySheet) tallySheet.hidden = mode === 'qr';
-  if (qrSheet) qrSheet.hidden = mode === 'tracker';
-
-  const btn = document.getElementById('fk-print-btn');
-  if (btn) {
-    btn.textContent = mode === 'both'
-      ? '🖨 Print both sheets'
-      : mode === 'tracker' ? '🖨 Print tally sheet' : '🖨 Print QR sheet';
-  }
-  _fkUpdateSummary();
-}
-
-// ── SALES TRACKER FAIR PRESETS ──
-// Same idea as the QR sheet's fair presets: the whole tracker setup — layout,
-// currency, which titles, and how many copies of each are packed — saved
-// under a fair's name so a recurring event doesn't get rebuilt from scratch.
-// localStorage, not Firestore: a per-device packing list that has to work
-// with no signal.
-let salesTrackerFairPresets = [];
-
-function _stPresetStore() {
-  try { return window.localStorage; } catch { return null; }
-}
-
-function _stReadPresetForm(name) {
-  const qtyBrought = {};
-  document.querySelectorAll('.st-book-qty[data-book-id]').forEach((el) => {
-    const qty = parseInt(el.value, 10);
-    if (el.dataset.bookId && Number.isFinite(qty) && qty > 0) qtyBrought[el.dataset.bookId] = qty;
-  });
-
-  const checkedCustomIdx = new Set(
-    Array.from(document.querySelectorAll('.st-book-check[data-kind="custom"]'))
-      .filter((el) => el.checked)
-      .map((el) => parseInt(el.value, 10))
-  );
-  const customBooks = salesTrackerCustomBooks.filter((_, idx) => checkedCustomIdx.has(idx));
-
-  return {
-    name,
-    cols: document.getElementById('st-cols')?.value,
-    currencyCode: document.getElementById('st-currency')?.value || 'EUR',
-    includeNotes: !!document.getElementById('st-notes')?.checked,
-    bookIds: Array.from(document.querySelectorAll('.st-book-check[data-kind="inv"]'))
-      .filter((el) => el.checked)
-      .map((el) => el.value),
-    qtyBrought,
-    customBooks,
-    savedAt: new Date().toISOString(),
-  };
-}
-
-function _stApplyPresetToForm(preset) {
-  if (!preset) return { missing: [] };
-
-  const colsEl = document.getElementById('st-cols');
-  if (colsEl) colsEl.value = String(preset.cols);
-
-  const curEl = document.getElementById('st-currency');
-  if (curEl) {
-    curEl.value = Array.from(curEl.options).some((o) => o.value === preset.currencyCode) ? preset.currencyCode : 'EUR';
-  }
-
-  const notesEl = document.getElementById('st-notes');
-  if (notesEl) notesEl.checked = !!preset.includeNotes;
-
-  // Custom titles aren't in the catalog, so restoring a preset recreates them
-  // wholesale rather than trying to look them up by id.
-  salesTrackerCustomBooks = preset.customBooks.map((b) => ({ ...b }));
-  salesTrackerQtyBrought = { ...preset.qtyBrought };
-
-  renderSalesTrackerBookList();
-
-  const wantedBooks = new Set(preset.bookIds);
-  document.querySelectorAll('.st-book-check[data-kind="inv"]').forEach((el) => {
-    el.checked = wantedBooks.has(el.value);
-  });
-  // Every custom title just restored from the preset is exactly what should print.
-  document.querySelectorAll('.st-book-check[data-kind="custom"]').forEach((el) => { el.checked = true; });
-
-  _stUpdatePackTotal();
-
-  return { missing: stPresetMissingBooks(preset, Object.keys(posBooksMap())) };
-}
-
-let activePOSSubTab = 'register';
-
-function switchPOSSubTab(subTabName) {
-  activePOSSubTab = subTabName || 'register';
-  const subTabs = ['register', 'fairkit'];
-  subTabs.forEach((tab) => {
-    const btn = document.getElementById('btn-pos-subtab-' + tab);
-    const sec = document.getElementById('pos-subpanel-' + tab);
-    if (btn && sec) {
-      if (tab === activePOSSubTab) {
-        btn.classList.add('active');
-        btn.setAttribute('aria-selected', 'true');
-        btn.setAttribute('tabindex', '0');
-        sec.style.display = 'block';
-      } else {
-        btn.classList.remove('active');
-        btn.setAttribute('aria-selected', 'false');
-        btn.setAttribute('tabindex', '-1');
-        sec.style.display = 'none';
-      }
-    }
-  });
-
-  const mFk = document.getElementById('m-fair-kit');
-  if (mFk) {
-    mFk.style.display = 'block';
-    mFk.classList.remove('closing');
-  }
-
-  if (activePOSSubTab === 'fairkit') {
-    salesTrackerFairPresets = loadStPresets(_stPresetStore());
-    qrFairPresets = loadQrPresets(_qrPresetStore());
-    renderFairKitBookList();
-    renderFairKitPresetPicker();
-    fairKitModeChanged();
-  }
-}
-
-function fairKitSearchFilter(query) {
-  const q = (query || '').toLowerCase().trim();
-  document.querySelectorAll('#fk-books-list .fk-book').forEach((card) => {
-    const title = card.querySelector('.fk-book-title')?.textContent?.toLowerCase() || '';
-    const meta = card.querySelector('.fk-book-meta')?.textContent?.toLowerCase() || '';
-    const match = !q || title.includes(q) || meta.includes(q);
-    card.style.display = match ? '' : 'none';
-  });
-}
-
-function openFairKitModal() {
-  salesTrackerFairPresets = loadStPresets(_stPresetStore());
-  qrFairPresets = loadQrPresets(_qrPresetStore());
-  renderFairKitBookList();
-  renderFairKitPresetPicker();
-  fairKitModeChanged();
-  switchTab('pos');
-  switchPOSSubTab('fairkit');
-  openM('fair-kit');
-}
-
-function reviewFairPacking({packing}) {
-  openFairKitModal();
-  if (packing) {
-    for (const el of document.querySelectorAll('.st-book-qty[data-book-id]')) {
-      if (!Object.hasOwn(packing, el.dataset.bookId)) continue;
-      el.value = String(packing[el.dataset.bookId]);
-      el.dispatchEvent(new Event('input', {bubbles:true}));
-    }
-    for (const box of document.querySelectorAll('.st-book-check[data-kind="inv"]'))
-      box.checked = Number(packing[box.value]) > 0;
-    fairKitSelectionChanged();
-    _stUpdatePackTotal();
-  }
-}
-
-// The two printables used to have a button each. Anything still pointing at
-// either one lands on the combined dialog rather than a modal that no longer
-// exists.
-
-function fairKitSelectAll(checked) {
-  document.querySelectorAll('.st-book-check').forEach((el) => { el.checked = !!checked; });
-  fairKitSelectionChanged();
-}
-
-// "2 titles won't get a card" is only useful if the seller can find them. This
-// walks the list in the order it is printed and puts the cursor in the first
-// door-price box that would fix one, so the gap is repaired where it was read.
-function fkFocusFirstGap() {
-  const hasStripeKey = !!getReconStripeKey();
-  const gap = Array.from(document.querySelectorAll('.st-book-check[data-kind="inv"]'))
-    .find((el) => el.checked && !_fkBookPrintsQR(posResolveBook(el.value), el.value, hasStripeKey));
-  const row = gap?.closest('.fk-book');
-  if (!row) return;
-
-  const field = document.getElementById(`qrp-override-${gap.value}`);
-  row.scrollIntoView({ block: 'center' });
-  (field || gap).focus({ preventScroll: true });
-
-  row.classList.add('fk-book-flagged');
-  setTimeout(() => row.classList.remove('fk-book-flagged'), 2000);
-}
-
-function salesTrackerAddCustom() {
-  const titleEl = document.getElementById('st-custom-title');
-  const authorEl = document.getElementById('st-custom-author');
-  const qtyEl = document.getElementById('st-custom-qty');
-  const title = (titleEl.value || '').trim();
-  const author = (authorEl.value || '').trim();
-  const qty = parseInt(qtyEl?.value, 10);
-  if (!title) {
-    showToast('Enter a book title', 'warn');
-    titleEl.focus();
-    return;
-  }
-  salesTrackerCustomBooks.push({ title, author, qty: Number.isFinite(qty) && qty > 0 ? qty : 0 });
-  titleEl.value = '';
-  authorEl.value = '';
-  if (qtyEl) qtyEl.value = '';
-  renderSalesTrackerBookList();
-  titleEl.focus();
-}
-
-function salesTrackerRemoveCustom(idx) {
-  salesTrackerCustomBooks.splice(idx, 1);
-  renderSalesTrackerBookList();
-}
-
-// escapeHtml is imported from ./lib/html.js
-
-// Returns true once the sheet is on its way to a print window, false if it
-// bailed — printFairKit() needs to know, so a tally sheet that never opened
-// doesn't leave a stray blank QR window behind it.
+// ── TALLY SHEET ──
 // Same shape as computeQrSheetLayoutSizes() below: a pure lookup from row
 // count to the font/spacing tier that keeps the printed sheet on one page.
 function computeSalesTrackerLayoutSizes(visualRows, includeNotes) {
@@ -699,44 +120,12 @@ function computeSalesTrackerLayoutSizes(visualRows, includeNotes) {
   };
 }
 
-function printSalesTracker(opts = {}) {
-  const closeModal = opts.closeModal !== false;
-  const eventName = (document.getElementById('st-event').value || '').trim();
-  const dateValue = (document.getElementById('st-date').value || '').trim();
-  let cols = parseInt(document.getElementById('st-cols').value, 10);
-  if (!cols || cols < 1) cols = 10;
-  if (cols > 30) cols = 30;
-
-  const currencyCode = document.getElementById('st-currency').value || 'EUR';
-  const currencySymbol = codeToSymbol(currencyCode);
-
-  const selected = Array.from(document.querySelectorAll('.st-book-check'))
-    .filter((el) => el.checked)
-    .map((el) => ({ kind: el.dataset.kind, value: el.value }));
-
-  if (!selected.length) {
-    showToast('Select at least one book to include', 'warn');
-    return false;
-  }
-
-  const includeNotes = !!document.getElementById('st-notes').checked;
-
-  const dateLabel = dateValue
-    ? fmtLongDate(new Date(dateValue + 'T00:00:00'))
-    : '';
+function tallySheetHtml({ name, start, end, cols = 10, currency, includePrices: includeNotes = false, books: selectedBooks }) {
+  const eventName = name || '';
+  const currencySymbol = codeToSymbol(currency);
+  const dateLabel = fairDates(start, end);
 
   const colHeaders = Array.from({ length: cols }, (_, i) => `<th class="num">${i + 1}</th>`).join('');
-
-  const selectedBooks = selected.map((sel) => {
-    if (sel.kind === 'custom') {
-      const cb = salesTrackerCustomBooks[parseInt(sel.value, 10)];
-      if (!cb) return null;
-      return { title: cb.title, author: cb.author || '', qty: Number(cb.qty) || 0 };
-    }
-    const book = posResolveBook(sel.value);
-    if (!book) return null;
-    return { title: book.title, author: book.author || '', qty: Number(salesTrackerQtyBrought[sel.value]) || 0 };
-  }).filter(Boolean);
 
   // ⚡ Bolt: Imperative loops instead of .reduce() avoid array allocations in rendering functions
   let totalPacked = 0;
@@ -808,7 +197,8 @@ function printSalesTracker(opts = {}) {
       .meta { display: flex; gap: ${metaGap}; margin-bottom: 12px; font-size: ${metaFontSize}; }
       .meta-row { flex: 1; display: flex; align-items: baseline; gap: 8px; border-bottom: 1.5px solid #17130f; padding-bottom: 4px; min-height: 1.4em; }
       .meta-row .label { font-weight: 800; }
-      .meta-row .value { flex: 1; font-weight: 500; min-height: 1.2em; }
+      .meta-row:first-child { flex: 1.6; }
+      .meta-row .value { flex: 1; min-width: 0; font-weight: 500; min-height: 1.2em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       table { width: 100%; border-collapse: collapse; table-layout: fixed; }
       th, td { border: 1.2px solid #17130f; padding: 0; }
       thead th { background: #e8e1d6; font-size: ${thFontSize}; font-weight: 800; text-align: center; height: ${thHeight}px; padding: 4px; text-transform: uppercase; letter-spacing: .04em; }
@@ -855,266 +245,10 @@ function printSalesTracker(opts = {}) {
       </div>
     </body></html>`;
 
-  const win = window.open('', '_blank', 'width=1100,height=800');
-  if (!win) {
-    showToast('Pop-up blocked — allow pop-ups to print', 'warn');
-    return false;
-  }
-  win.document.write(html);
-  win.document.close();
-  win.focus();
-  setTimeout(() => { win.print(); }, 350);
-  if (closeModal) closeM('fair-kit');
-  return true;
+  return html;
 }
 
-// ── PRINTABLE PAYMENT QR CODES ──
-
-// The price columns a QR card can print, paired with their checkbox ids. One
-// list drives the sheet, the preset snapshot and the preset restore, so adding
-// a currency here is the only edit needed to offer it everywhere.
-const QRP_PRICE_CHECKBOXES = QR_PRESET_PRICE_CURRENCIES.map((code) => ({
-  code,
-  id: `qrp-show-${code.toLowerCase()}`,
-}));
-
-function _qrpSelectedPriceCurrencies() {
-  return QRP_PRICE_CHECKBOXES
-    .filter(({ id }) => !!document.getElementById(id)?.checked)
-    .map(({ code }) => code);
-}
-
-// ── QR FAIR PRESETS ──
-// The QR half of a saved fair — layout, base currency, price columns, selected
-// titles and their door prices. Stored in localStorage rather than Firestore
-// because it's a per-device stall setup, and because the modal has to work with
-// no signal at the table. Its tally-sheet twin lives above; the fair-kit preset
-// functions further down save, load and delete the pair as one named fair.
-let qrFairPresets = [];
-
-function _qrPresetStore() {
-  try { return window.localStorage; } catch { return null; }
-}
-
-// Snapshot the modal exactly as it stands, including any override the seller
-// typed but hasn't printed yet.
-function _qrReadPresetForm(name) {
-  const overrides = {};
-  document.querySelectorAll('.qrp-override-input').forEach((el) => {
-    const amount = parseFloat(el.value);
-    if (el.dataset.bookId && Number.isFinite(amount) && amount > 0) {
-      overrides[el.dataset.bookId] = amount;
-    }
-  });
-  return {
-    name,
-    cols: document.getElementById('qrp-cols')?.value,
-    baseCur: document.getElementById('qrp-base-cur')?.value || 'auto',
-    currencies: _qrpSelectedPriceCurrencies(),
-    fitOnePage: !!document.getElementById('qrp-fit-one-page')?.checked,
-    bookIds: Array.from(document.querySelectorAll('.qrp-book-check'))
-      .filter((el) => el.checked)
-      .map((el) => el.value),
-    overrides,
-    savedAt: new Date().toISOString(),
-  };
-}
-
-function _qrApplyPresetToForm(preset) {
-  if (!preset) return { missing: [] };
-
-  const colsEl = document.getElementById('qrp-cols');
-  if (colsEl) colsEl.value = String(preset.cols);
-
-  // A preset saved with a base currency the select no longer offers would
-  // silently keep the previous selection, so fall back to per-book native
-  // rather than print prices in a currency nobody chose.
-  const baseEl = document.getElementById('qrp-base-cur');
-  if (baseEl) {
-    const wantedBase = preset.baseCur || 'auto';
-    baseEl.value = Array.from(baseEl.options).some((o) => o.value === wantedBase) ? wantedBase : 'auto';
-  }
-
-  QRP_PRICE_CHECKBOXES.forEach(({ code, id }) => {
-    const el = document.getElementById(id);
-    if (el) el.checked = preset.currencies.includes(code);
-  });
-
-  const fitEl = document.getElementById('qrp-fit-one-page');
-  if (fitEl) fitEl.checked = !!preset.fitOnePage;
-
-  // Rebuild the list against the current base currency first, then impose the
-  // preset's selection on top — the fresh render defaults every book with a
-  // payment link to checked, which is not what the preset asked for.
-  renderQRPrintBookList();
-
-  const wantedBooks = new Set(preset.bookIds);
-  document.querySelectorAll('.qrp-book-check').forEach((el) => {
-    el.checked = wantedBooks.has(el.value);
-  });
-  document.querySelectorAll('.qrp-override-input').forEach((el) => {
-    const amount = preset.overrides[el.dataset.bookId];
-    el.value = Number.isFinite(amount) && amount > 0 ? String(amount) : '';
-  });
-
-  return { missing: qrPresetMissingBooks(preset, Object.keys(posBooksMap())) };
-}
-
-// ── FAIR KIT PRESETS ──
-// One name, both sheets. The two stores stay separate on disk — each still
-// normalizes and repairs its own shape, and fairs saved before the sheets were
-// merged still load — but the dialog saves, recalls and deletes them as a
-// single fair, because that's the only way the seller ever thought of them.
-let fkActivePresetId = '';
-
-// Pair the two stores up by id. A fair saved from this dialog has both halves;
-// one saved by an older build has whichever half it was set up in, and still
-// restores that half rather than being hidden or dropped.
-function fairKitPresets() {
-  const byId = new Map();
-  salesTrackerFairPresets.forEach((p) => byId.set(p.id, { id: p.id, name: p.name, st: p, qr: null }));
-  qrFairPresets.forEach((p) => {
-    const entry = byId.get(p.id);
-    if (entry) entry.qr = p;
-    else byId.set(p.id, { id: p.id, name: p.name, st: null, qr: p });
-  });
-  return Array.from(byId.values())
-    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
-}
-
-function findFairKitPreset(id) {
-  const target = stPresetId(id);
-  if (!target) return null;
-  return fairKitPresets().find((p) => p.id === target) || null;
-}
-
-// "9 titles · 64 packed · EUR · 10 cols" for the tally half, the QR half on its
-// own line, so a fair that only ever had one of them says so plainly.
-function fairKitPresetSummary(entry) {
-  if (!entry) return '';
-  const lines = [];
-  if (entry.st) lines.push(`Tally: ${stPresetSummary(entry.st)}`);
-  if (entry.qr) lines.push(`QR: ${qrPresetSummary(entry.qr)}`);
-  return lines.join(' · ');
-}
-
-function renderFairKitPresetPicker() {
-  const select = document.getElementById('fk-preset-select');
-  if (!select) return;
-
-  const presets = fairKitPresets();
-  if (!presets.some((p) => p.id === fkActivePresetId)) fkActivePresetId = '';
-
-  const options = presets
-    .map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`)
-    .join('');
-  select.innerHTML = `<option value="">${presets.length ? 'Choose a saved fair…' : 'No saved fairs yet'}</option>${options}`;
-  select.value = fkActivePresetId;
-
-  const deleteBtn = document.getElementById('fk-preset-delete');
-  if (deleteBtn) deleteBtn.disabled = !fkActivePresetId;
-
-  // The loaded fair's name rides on the button, so it's obvious at a glance
-  // which setup (and whose door prices) is about to print.
-  const btnLabel = document.getElementById('fk-preset-btn-label');
-  if (btnLabel) {
-    const loaded = presets.find((p) => p.id === fkActivePresetId);
-    btnLabel.textContent = loaded ? loaded.name : 'Saved fairs';
-    document.getElementById('fk-preset-btn')?.setAttribute('aria-label', loaded ? `Saved fairs — ${loaded.name} loaded` : 'Saved fairs');
-  }
-
-  const note = document.getElementById('fk-preset-note');
-  if (note) {
-    const active = presets.find((p) => p.id === fkActivePresetId);
-    note.textContent = active
-      ? fairKitPresetSummary(active)
-      : 'Set the whole kit up once, save it under the fair\'s name, and recall it next time.';
-  }
-}
-
-function fkPresetSelected(id) {
-  const entry = findFairKitPreset(id);
-  fkActivePresetId = entry ? entry.id : '';
-  if (!entry) { renderFairKitPresetPicker(); return; }
-
-  // Tally first, QR second. Both halves of a fair saved here hold the same book
-  // selection, and the QR half is the one that re-renders the list against its
-  // own base currency and then puts the door prices back.
-  const missing = new Set();
-  if (entry.st) _stApplyPresetToForm(entry.st).missing.forEach((bookId) => missing.add(bookId));
-  if (entry.qr) _qrApplyPresetToForm(entry.qr).missing.forEach((bookId) => missing.add(bookId));
-
-  renderFairKitPresetPicker();
-  fairKitSelectionChanged();
-
-  if (missing.size) {
-    showToast(`Loaded "${entry.name}" — ${missing.size} saved title${missing.size === 1 ? '' : 's'} no longer in the catalog`, 'warn', 6000);
-  } else {
-    showToast(`✓ Loaded fair "${entry.name}"`, 'ok');
-  }
-}
-
-async function fkSaveFairPreset() {
-  const active = findFairKitPreset(fkActivePresetId);
-  const name = (await promptDialog(
-    'Name this fair so you can recall the whole kit next time — the titles, how many copies you packed, the door prices and both sheet layouts.',
-    active?.name || '',
-    { title: 'Save fair', okLabel: 'Save', placeholder: 'e.g. Mexico City Book Fair' }
-  ) || '').trim();
-  if (!name) return;
-
-  if (!stPresetId(name)) {
-    showToast('Give the fair a name with at least one letter or number', 'warn');
-    return;
-  }
-
-  // Same name = same fair: overwriting is the intent, but it's destructive
-  // enough (last year's door prices) to confirm first.
-  const clash = findFairKitPreset(name);
-  if (clash && !(await confirmDialog(`"${clash.name}" already exists. Replace it with the current setup?`, { okLabel: 'Replace' }))) {
-    return;
-  }
-
-  const stSnapshot = _stReadPresetForm(name);
-  const qrSnapshot = _qrReadPresetForm(name);
-  if (!stSnapshot.bookIds.length && !stSnapshot.customBooks.length
-    && !(await confirmDialog('No books are selected. Save this fair anyway?', { okLabel: 'Save' }))) {
-    return;
-  }
-
-  salesTrackerFairPresets = saveStPresets(_stPresetStore(), upsertStPreset(salesTrackerFairPresets, stSnapshot));
-  qrFairPresets = saveQrPresets(_qrPresetStore(), upsertQrPreset(qrFairPresets, qrSnapshot));
-  fkActivePresetId = stPresetId(name);
-  renderFairKitPresetPicker();
-  showToast(`✓ Saved fair "${name}"`, 'ok');
-}
-
-async function fkDeleteFairPreset() {
-  const entry = findFairKitPreset(fkActivePresetId);
-  if (!entry) return;
-  if (!(await confirmDialog(`Delete the saved fair "${entry.name}"?`, { danger: true, okLabel: 'Delete' }))) return;
-
-  // Delete both halves under this name, including a stray half left behind by a
-  // build that only knew about one of the sheets.
-  salesTrackerFairPresets = saveStPresets(_stPresetStore(), removeStPreset(salesTrackerFairPresets, entry.id));
-  qrFairPresets = saveQrPresets(_qrPresetStore(), removeQrPreset(qrFairPresets, entry.id));
-  fkActivePresetId = '';
-  renderFairKitPresetPicker();
-  showToast(`Deleted "${entry.name}"`, 'ok');
-}
-
-// Opens the window the QR sheet will be written into. Split out because in the
-// combined flow it has to happen inside the click, before any await: a
-// window.open() after an await is a pop-up the browser can't trace back to a
-// user gesture, and it gets blocked.
-function _fkOpenQrPrintWindow() {
-  const win = window.open('', '_blank', 'width=1100,height=800');
-  if (!win) return null;
-  win.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Preparing payment QR codes…</title></head><body style="font-family:Archivo,Arial,sans-serif;background:#f5f0e7;color:#17130f;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;"><div style="text-align:center;border:2px solid #17130f;padding:28px;box-shadow:6px 6px 0 #17130f;"><div style="font-family:Anton,Impact,sans-serif;font-size:15px;letter-spacing:.08em;text-transform:uppercase;">Preparing payment QR codes…</div><div style="font-size:12px;color:#5d544a;margin-top:8px;">Keep this tab open.</div></div></body></html>');
-  win.document.close();
-  return win;
-}
-
+// ── PAY-BY-PHONE CODES ──
 // Card / QR typography and spacing scale down as more books are packed onto
 // one sheet. Pulled out of printPaymentQRCodes() as a pure lookup so that
 // function's own logic (selecting books, pricing them, building the HTML)
@@ -1273,116 +407,58 @@ function computeQrSheetLayoutSizes(count, rowCount, effectiveCols, fitOnePage) {
   return sizes;
 }
 
-async function printPaymentQRCodes(opts = {}) {
-  const closeModal = opts.closeModal !== false;
-  const cols = Math.max(1, Math.min(6, parseInt(document.getElementById('qrp-cols').value, 10) || 3));
-  const baseCur = document.getElementById('qrp-base-cur').value || 'auto';
-
-  const bail = (message) => {
-    showToast(message, 'warn');
-    if (opts.win) opts.win.close();
-    return false;
-  };
-
-  const hasStripeKey = !!getReconStripeKey();
-  const checked = Array.from(document.querySelectorAll('.qrp-book-check')).filter((el) => el.checked);
-  if (!checked.length) return bail('Select at least one book for the payment QR sheet');
-
-  // The book list is shared with the tally sheet, where a title with no way to
-  // take payment is perfectly valid. Those can't become a card, so they're
-  // dropped here (and counted) instead of printing a QR that scans to nothing.
-  const selectedIds = checked
-    .filter((el) => _fkBookPrintsQR(posResolveBook(el.value), el.value, hasStripeKey))
-    .map((el) => el.value);
-  const droppedCount = checked.length - selectedIds.length;
-
-  if (!selectedIds.length) {
-    return bail('No selected book has a payment link or a door price to charge — nothing to put on the QR sheet');
-  }
-
-  const currenciesShown = _qrpSelectedPriceCurrencies();
-
-  showToast(droppedCount
-    ? `⌛ Preparing payment QR sheet — skipping ${droppedCount} title${droppedCount === 1 ? '' : 's'} with no payment link`
-    : '⌛ Preparing payment QR code sheet…');
-
-  const _qrPriceFallbackTitles = [];
-  const booksData = await Promise.all(selectedIds.map(async (id) => {
-    const book = posResolveBook(id);
+// What each card charges and shows. A door price needs its own payment link,
+// made once and kept with the plan (`links`), so printing twice doesn't make a
+// second one. Without a saved key the card shows the price its saved link
+// really charges: the paper must never promise a price the code doesn't take.
+async function payCodeCards({ books, currency, currencies, links = {} }) {
+  const stripeKey = getReconStripeKey();
+  const madeLinks = {};
+  const listPriced = [];
+  const cards = await Promise.all(books.map(async ({ id, book, price }) => {
     const nativeCode = currencyToCode(book.currency);
-    const listedCode = baseCur === 'auto' ? nativeCode : baseCur;
-
-    const overrideInput = document.getElementById(`qrp-override-${id}`);
-    const overrideVal = overrideInput ? parseFloat(overrideInput.value) : NaN;
-    const hasOverride = !isNaN(overrideVal) && overrideVal > 0;
-
-    let listedAmount = hasOverride
-      ? overrideVal
-      : (baseCur === 'auto' ? (book.listPrice || 0) : convertCurrency(book.listPrice || 0, nativeCode, listedCode));
-
-    if (!book.priceOverrides) book.priceOverrides = {};
-    if (hasOverride) {
-      book.priceOverrides[listedCode] = overrideVal;
-    }
-
     let url = book.stripeLink || book.paymentLink || '';
-    // The card must print what the QR actually charges. A door-price link that
-    // could not be minted falls back to the saved link, which charges list price.
-    let overrideLinkMade = false;
-
-    // If override is set and Stripe key is configured, create live Stripe Payment Link
-    const stripeKey = getReconStripeKey();
-    if (hasOverride && stripeKey) {
-      try {
-        url = await createStripePaymentLinkForAmount({
-          amountMajor: listedAmount,
-          currencyCode: listedCode,
-          description: `${book.title} (${listedCode} ${listedAmount.toFixed(2)})`,
-          metadata: { book_id: book.id, sku: book.id, override: 'true' }
-        });
-        overrideLinkMade = !!url;
-      } catch (err) {
-        console.warn('Stripe link creation failed for override:', err);
+    let listedCode = nativeCode;
+    let listedAmount = book.listPrice || 0;
+    const ownPrice = price && !(currency === nativeCode && price === listedAmount && url);
+    if (ownPrice) {
+      const kept = links[id];
+      let own = kept && kept.price === price && kept.currency === currency ? kept.url : '';
+      if (!own && stripeKey) {
+        try {
+          own = await createStripePaymentLinkForAmount({
+            amountMajor: price,
+            currencyCode: currency,
+            description: `${book.title} (${currency} ${price.toFixed(2)})`,
+            metadata: { book_id: book.id, sku: book.id, override: 'true' },
+          });
+          if (own) madeLinks[id] = { price, currency, url: own };
+        } catch (err) {
+          console.warn('Stripe link creation failed for a door price:', err);
+        }
       }
-    } else if (hasOverride && url && !url.includes('amount=')) {
-      const joiner = url.includes('?') ? '&' : '?';
-      url = `${url}${joiner}amount=${listedAmount.toFixed(2)}&currency=${listedCode}`;
+      if (own) { url = own; listedCode = currency; listedAmount = price; } else if (url) listPriced.push(book.title);
     }
-    if (hasOverride && !overrideLinkMade) {
-      // Payment Links have a fixed price, so show the price the saved link charges.
-      listedAmount = baseCur === 'auto' ? (book.listPrice || 0) : convertCurrency(book.listPrice || 0, nativeCode, listedCode);
-      _qrPriceFallbackTitles.push(book.title);
-    }
-
-    const prices = currenciesShown.map((code) => {
-      let amount;
-      let approx = false;
-      if (code === listedCode) {
-        amount = listedAmount;
-      } else if (listedAmount != null) {
-        amount = convertCurrency(listedAmount, listedCode, code);
-        approx = true;
-      } else {
-        amount = null;
-      }
-      const symbol = codeToSymbol(code);
-      let display;
-      if (amount == null) {
-        display = '—';
-      } else {
-        const rounded = amount.toFixed(2);
-        display = `${approx ? '~' : ''}${symbol}${rounded}`;
-      }
-      return { currency: code, amount: display, base: code === listedCode };
+    if (!url) return null;
+    const prices = currencies.map((code) => {
+      const base = code === listedCode;
+      const amount = base ? listedAmount : convertCurrency(listedAmount, listedCode, code);
+      return { currency: code, amount: amount == null ? '—' : `${base ? '' : '~'}${codeToSymbol(code)}${amount.toFixed(2)}`, base };
     });
-
-    return { id: book.id, title: book.title, author: book.author || '', url, prices };
+    // The price the code charges is always on the card, whichever columns are picked.
+    if (!prices.some((p) => p.base)) prices.unshift({ currency: listedCode, amount: `${codeToSymbol(listedCode)}${listedAmount.toFixed(2)}`, base: true });
+    return { id, title: book.title, author: book.author || '', url, prices };
   }));
+  return { cards: cards.filter(Boolean), without: books.filter((_, i) => !cards[i]).map((b) => b.book.title), listPriced, madeLinks };
+}
 
-  if (_qrPriceFallbackTitles.length) {
-    showToast(`Couldn't make a door-price link for ${_qrPriceFallbackTitles.join(', ')} — the card shows the list price its QR charges.`, 'warn', 6000);
-  }
-  const fitOnePage = !!document.getElementById('qrp-fit-one-page')?.checked;
+/** Will this title get a pay-by-phone card? Asked before printing, so nobody finds a gap at the table. */
+function canTakeCode(book, price) {
+  return !!(book?.stripeLink || book?.paymentLink || (price > 0 && getReconStripeKey()));
+}
+
+function payCodesHtml({ cards: booksData, cols = 3, fitOnePage = true, dateLine = '' }) {
+  const priceRowsShown = Math.max(0, ...booksData.map((b) => b.prices.length));
   const count = booksData.length;
 
   let effectiveCols = cols;
@@ -1404,7 +480,7 @@ async function printPaymentQRCodes(opts = {}) {
     count, cols: effectiveCols, fitOnePage,
     marginIn: fitOnePage ? 0.1 : 0.25,
     headerPx: rowCount >= 3 ? 64 : 90,
-    priceRows: currenciesShown.length,
+    priceRows: priceRowsShown,
     hasAuthor: booksData.some((b) => b.author),
   });
   const qrFrameSize = `${frameSize}px`;
@@ -1532,9 +608,6 @@ async function printPaymentQRCodes(opts = {}) {
   .footer-brand { font-family: Anton, Impact, sans-serif; font-size: 0.78rem; text-transform: uppercase; color: var(--ink); letter-spacing: 0.08em; }
   .footer-note { font-size: 0.55rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #51483f; }
 
-  .print-bar { position: fixed; bottom: 22px; right: 22px; z-index: 100; }
-  .print-btn { background: var(--accent); color: var(--ink); border: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); font-family: "Archivo", Arial, sans-serif; font-size: 0.68rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; padding: 12px 26px; cursor: pointer; }
-  .print-btn:hover { transform: translate(-1px,-1px); box-shadow: 5px 5px 0 var(--ink); }
 
   @media print {
     @page { size: portrait; margin: ${fitOnePage ? '0.1in' : '0.25in'}; }
@@ -1545,7 +618,6 @@ async function printPaymentQRCodes(opts = {}) {
       ${fitOnePage ? 'max-height: 100vh; overflow: hidden !important;' : ''}
     }
     .page-main { flex: 1; }
-    .print-bar { display: none !important; }
   }
 </style>
 </head>
@@ -1554,7 +626,7 @@ async function printPaymentQRCodes(opts = {}) {
 <header class="header">
   <div class="brand"><em>Lyricalmyrical</em> Books</div>
   <div class="tagline">Scan to purchase · Secured by Stripe</div>
-  <div class="date-line" id="date-line"></div>
+  <div class="date-line">${escapeHtml(dateLine)}</div>
 </header>
 
 <main class="page-main">
@@ -1566,105 +638,138 @@ async function printPaymentQRCodes(opts = {}) {
   <span class="footer-note">All transactions secured by Stripe · Adaptive Pricing enabled</span>
 </footer>
 
-<div class="print-bar">
-  <button class="print-btn" onclick="window.print()">↓ Print / Save PDF</button>
-</div>
-
-<script>
-document.getElementById('date-line').textContent = new Date().toLocaleDateString('en-GB', { year: 'numeric', month: 'long', day: 'numeric' });
-<\/script>
 </body>
 </html>`;
 
-  // In the combined flow the window was opened back when the button was
-  // clicked, so it's already sitting there showing "Preparing…".
-  const win = opts.win || window.open('', '_blank', 'width=1100,height=800');
+  return html;
+}
+
+// ── PACKING LIST ──
+// One line per book with a box to tick as it goes in, then everything else on
+// the checklist. The last column stays empty for the count on the way home.
+const PAPER_CSS = `
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: "Archivo", "Helvetica Neue", Helvetica, Arial, sans-serif; color: #17130f; background: #fff; }
+  .top { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; border-bottom: 2.5px solid #17130f; padding-bottom: 10px; }
+  h1 { font-size: 25pt; line-height: 1.05; letter-spacing: -.02em; }
+  .when { margin-top: 4px; font-size: 11pt; }`;
+
+function packingListHtml({ name, start, end, books, checks = [], float = '' }) {
+  const total = books.reduce((n, b) => n + (b.qty || 0), 0);
+  const dense = books.length > 18;
+  const groups = new Map();
+  for (const c of checks) groups.set(c.group, [...(groups.get(c.group) || []), c]);
+  const label = (c) => (/^cash float$/i.test(c.label) && float ? `${c.label}: ${float}` : c.label);
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Packing list${name ? ` · ${escapeHtml(name)}` : ''}</title><style>
+  @page { size: letter portrait; margin: .5in; }${PAPER_CSS}
+  .total { text-align: right; white-space: nowrap; font-size: 11pt; } .total b { display: block; font-size: 25pt; line-height: 1; }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  thead { display: table-header-group; } tr { break-inside: avoid; }
+  th { text-align: left; font-size: 9.5pt; font-weight: 500; padding: 6px 6px; } th.n, td.n { text-align: right; width: .9in; }
+  td { border-top: 1px solid #b9b2a6; padding: ${dense ? '5px' : '9px'} 6px; font-size: ${dense ? '11pt' : '12.5pt'}; vertical-align: middle; }
+  td.n { font-size: ${dense ? '13pt' : '16pt'}; font-weight: 700; } td small { display: block; font-size: 9.5pt; color: #4d463d; }
+  .box { display: inline-block; width: 17px; height: 17px; border: 1.8px solid #17130f; border-radius: 3px; vertical-align: -3px; }
+  td.b { width: 30px; } .home { display: inline-block; width: .7in; border-bottom: 1.4px solid #17130f; height: 18px; }
+  .lists { margin-top: 22px; columns: 2; column-gap: 34px; } .lists section { break-inside: avoid; margin-bottom: 16px; }
+  h2 { font-size: 12pt; margin-bottom: 5px; } .lists p { font-size: 11.5pt; padding: 4px 0; } .lists .box { margin-right: 9px; }
+  </style></head><body>
+  <div class="top"><div><h1>${escapeHtml(name || 'Packing list')}</h1><div class="when">${escapeHtml(['Packing list', fairDates(start, end)].filter((x, i) => x && (i || name)).join(', '))}</div></div>
+  ${total ? `<div class="total"><b>${total}</b>${total === 1 ? 'copy' : 'copies'} in all</div>` : ''}</div>
+  <table><thead><tr><th></th><th>Book</th><th class="n">Copies</th><th class="n">Came home</th></tr></thead><tbody>
+  ${books.map((b) => `<tr><td class="b"><span class="box"></span></td><td>${escapeHtml(b.title)}${b.author ? `<small>${escapeHtml(b.author)}</small>` : ''}</td><td class="n">${b.qty || ''}</td><td class="n"><span class="home"></span></td></tr>`).join('')}
+  </tbody></table>
+  ${groups.size ? `<div class="lists">${[...groups].map(([group, list]) => `<section><h2>${escapeHtml(group)}</h2>${list.map((c) => `<p><span class="box"></span>${escapeHtml(label(c))}</p>`).join('')}</section>`).join('')}</div>` : ''}
+  </body></html>`;
+}
+
+// ── PRICE SIGN ──
+// Read from the far side of the table, so the type grows until the page is full.
+function priceSignHtml({ name, books }) {
+  const n = Math.max(1, books.length);
+  const row = Math.max(38, Math.min(118, Math.floor(790 / n)));
+  const size = Math.round(Math.max(15, Math.min(40, row * .4)));
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Price sign${name ? ` · ${escapeHtml(name)}` : ''}</title><style>
+  @page { size: letter portrait; margin: .6in; }${PAPER_CSS}
+  h1 { font-size: 30pt; }
+  .row { display: flex; align-items: center; gap: 24px; min-height: ${row}px; border-bottom: 1px solid #b9b2a6; break-inside: avoid; }
+  .row div { flex: 1; min-width: 0; font-size: ${size}px; font-weight: 600; line-height: 1.12; letter-spacing: -.01em; padding: 5px 0; }
+  .row small { display: block; font-size: ${Math.max(12, Math.round(size * .5))}px; font-weight: 400; letter-spacing: 0; margin-top: 3px; }
+  .row b { font-size: ${Math.round(size * 1.3)}px; letter-spacing: -.02em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  </style></head><body><div class="top"><h1>Lyricalmyrical Books</h1></div>
+  ${books.map((b) => `<div class="row"><div>${escapeHtml(b.title)}${b.author ? `<small>${escapeHtml(b.author)}</small>` : ''}</div><b>${escapeHtml(b.priceText)}</b></div>`).join('')}
+  </body></html>`;
+}
+
+/** A price for the sign: whole amounts without the cents, the way signs are written. */
+function signPrice(amount, currency) {
+  return amount > 0 ? posFormat(amount, currency).replace(/\.00$/, '') : '';
+}
+
+// ── THE PRINT WINDOW ──
+// One window for the whole kit. It opens inside the click, before anything is
+// waited for: a window asked for later is a pop-up the browser blocks, which is
+// what used to happen to the second sheet.
+function openPrintWindow(sheets) {
+  const win = window.open('', '_blank', 'width=1180,height=860');
   if (!win) {
-    showToast('Pop-up blocked — allow pop-ups to print', 'warn');
-    return false;
+    showToast('Your browser blocked the print window. Allow pop-ups for this page, then press Print again.', 'warn', 7000);
+    return null;
   }
-  win.document.open();
-  win.document.write(html);
-  win.document.close();
+  const doc = win.document;
+  doc.open();
+  doc.write(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Print the fair kit</title><style>
+  * { box-sizing: border-box; margin: 0; } body { background: #efede8; color: #1f1e1b; font: 15px/1.45 Archivo, "Helvetica Neue", Arial, sans-serif; }
+  header { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; padding: 16px 24px; background: #efede8; }
+  h1 { font-size: 22px; letter-spacing: -.02em; flex: 1 1 200px; } button { font: 600 15px/1 inherit; font-family: inherit; min-height: 44px; padding: 0 20px; border: 0; border-radius: 99px; cursor: pointer; background: #fff; color: #1f1e1b; }
+  button.main { background: #1f1e1b; color: #fff; } button:disabled { opacity: .5; cursor: default; } button:focus-visible { outline: 3px solid #23588a; outline-offset: 2px; }
+  main { padding: 4px 24px 40px; display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+  section { background: #f8f7f3; border-radius: 22px; padding: 16px; } .cap { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; } h2 { font-size: 17px; flex: 1; }
+  p { font-size: 14px; color: #55524b; margin-bottom: 10px; } p:empty { display: none; } .cap button { background: #efede8; }
+  .page { height: 560px; overflow: auto; border-radius: 12px; background: #f5f4ef; } iframe { display: block; width: 816px; height: 1056px; border: 0; background: #fff; transform-origin: 0 0; } iframe.wide { width: 1056px; height: 816px; }
+  </style></head><body><header><h1>Your fair kit</h1><button class="main" id="all">Print ${sheets.length === 1 ? 'it' : `all ${sheets.length}`}</button></header>
+  <main>${sheets.map((s, i) => `<section><div class="cap"><h2>${escapeHtml(s.title)}</h2><button data-i="${i}" disabled>Print</button></div><p data-note="${i}">Getting it ready…</p><div class="page"><iframe data-sheet="${i}"${s.wide ? ' class="wide"' : ''} title="${escapeHtml(s.title)}"></iframe></div></section>`).join('')}</main></body></html>`);
+  doc.close();
+  const at = (sel) => doc.querySelector(sel);
+  const ready = new Set();
+  const failed = new Set();
+  const all = at('#all');
+  all.disabled = true;
+  const print = (i) => { const f = at(`[data-sheet="${i}"]`).contentWindow; f.focus(); f.print(); };
+  const settle = () => { all.disabled = !ready.size || ready.size + failed.size < sheets.length; };
+  doc.querySelectorAll('[data-i]').forEach((b) => b.addEventListener('click', () => print(b.dataset.i)));
+  // Browsers show one print box at a time; the next one opens when it closes.
+  all.addEventListener('click', () => { for (const i of [...ready].sort()) print(i); });
+  // A whole page, shrunk to the tile. Printing ignores this and uses the paper.
+  const fit = () => {
+    if (win.closed) return;
+    doc.querySelectorAll('.page').forEach((box) => {
+      const frame = box.firstElementChild;
+      const scale = Math.min(1, box.clientWidth / frame.offsetWidth);
+      frame.style.transform = `scale(${scale})`;
+      frame.style.marginBottom = `${frame.offsetHeight * (scale - 1)}px`;
+      frame.style.marginRight = `${frame.offsetWidth * (scale - 1)}px`;
+      box.style.height = `${Math.min(620, frame.offsetHeight * scale)}px`;
+    });
+  };
+  fit();
+  win.addEventListener('resize', fit);
   win.focus();
-  if (closeModal) closeM('fair-kit');
-  return true;
+  return {
+    show(i, html, note = '') {
+      if (win.closed) return;
+      const frame = at(`[data-sheet="${i}"]`);
+      frame.addEventListener('load', () => { ready.add(i); at(`[data-i="${i}"]`).disabled = false; settle(); }, { once: true });
+      frame.srcdoc = html;
+      at(`[data-note="${i}"]`).textContent = note;
+    },
+    skip(i, why) {
+      if (win.closed) return;
+      failed.add(i);
+      at(`[data-sheet="${i}"]`).parentElement.remove();
+      at(`[data-note="${i}"]`).textContent = why;
+      settle();
+    },
+  };
 }
 
-// ── PRINT THE KIT ──
-// One setup, one click, both sheets. The tally sheet opens and sends itself to
-// the printer; the QR sheet opens alongside it and waits on its own Print
-// button, because minting Stripe links for any door prices can take a moment
-// and a print dialog that fires mid-render prints half a page of blank squares.
-async function printFairKit() {
-  const mode = fairKitMode();
-
-  if (mode === 'tracker') {
-    printSalesTracker();
-    return;
-  }
-  if (mode === 'qr') {
-    await printPaymentQRCodes();
-    return;
-  }
-
-  const qrWin = _fkOpenQrPrintWindow();
-  if (!qrWin) {
-    showToast('Pop-up blocked — allow pop-ups to print both sheets', 'warn');
-    return;
-  }
-
-  // If the tally sheet bails (nothing selected, its own pop-up blocked), don't
-  // leave the placeholder QR window stranded.
-  if (!printSalesTracker({ closeModal: false })) {
-    qrWin.close();
-    return;
-  }
-
-  const qrPrinted = await printPaymentQRCodes({ closeModal: false, win: qrWin });
-  closeM('fair-kit');
-  if (qrPrinted) {
-    showToast('Tally sheet is printing — the QR sheet opened in its own tab, print it when the codes have drawn', 'ok', 7000);
-  }
-}
-
-export {
-  reviewFairPacking,
-  _stOnHandHint,
-  _stUpdatePackTotal,
-  renderFairKitBookList,
-  renderSalesTrackerBookList,
-  renderQRPrintBookList,
-  fairKitMode,
-  _fkBookPrintsQR,
-  _fkSelectionCounts,
-  _fkPackedTotal,
-  _fkUpdateSummary,
-  _stReadPresetForm,
-  _stApplyPresetToForm,
-  activePOSSubTab,
-  switchPOSSubTab,
-  fairKitSearchFilter,
-  _qrpSelectedPriceCurrencies,
-  _qrReadPresetForm,
-  _qrApplyPresetToForm,
-  fairKitPresets,
-  findFairKitPreset,
-  fairKitPresetSummary,
-  renderFairKitPresetPicker,
-  _fkOpenQrPrintWindow,
-  salesTrackerQtyInput,
-  openFairKitModal,
-  fairKitSelectAll,
-  fkFocusFirstGap,
-  salesTrackerAddCustom,
-  salesTrackerRemoveCustom,
-  fkPresetSelected,
-  fkSaveFairPreset,
-  fkDeleteFairPreset,
-  fairKitSelectionChanged,
-  fairKitModeChanged,
-  printSalesTracker,
-  printPaymentQRCodes,
-  printFairKit,
-};
+export { canTakeCode, openPrintWindow, packingListHtml, payCodeCards, payCodesHtml, priceSignHtml, signPrice, tallySheetHtml };

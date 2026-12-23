@@ -956,7 +956,7 @@ window._fbDeleteSubmission = async (bookId, type, subId) => {
 // Shared settings that are edited on more than one device and were written
 // back whole: merge them against the copy this device last loaded instead (see
 // mergeSettingDoc). `_settingsBase[key]` is that copy, as stored JSON.
-const MERGED_SETTINGS = new Set(['catalog', 'taxCenter']);
+const MERGED_SETTINGS = new Set(['catalog', 'taxCenter', 'fairPlans']);
 const _settingsBase = {};
 function noteSettingsBase(key, json) {
   if (MERGED_SETTINGS.has(key) && typeof json === 'string') _settingsBase[key] = json;
@@ -1022,7 +1022,7 @@ async function retryPendingSettings() {
         console.error(`[FB] settings/${key}: the cloud refused the kept change`, e);
         dropPendingSetting(key);
         if (typeof window.showToast === 'function') {
-          window.showToast(`⚠ Could not save ${key === 'catalog' ? 'the book list' : 'the Tax Centre'} to the cloud (${e.code}). Your last change was not uploaded.`, 'err', 8000);
+          window.showToast(`⚠ Could not save ${key === 'catalog' ? 'the book list' : key === 'taxCenter' ? 'the Tax Centre' : `your ${settingLabel(key)}`} to the cloud (${e.code}). Your last change was not uploaded.`, 'err', 8000);
         }
         continue;
       }

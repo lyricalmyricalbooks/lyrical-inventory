@@ -1,10 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import fs from 'fs';
-import path from 'path';
-import { appSource } from './helpers/extract-decl.js';
 import {
   QR_PRESET_STORAGE_KEY,
-  QR_PRESET_PRICE_CURRENCIES,
   qrPresetId,
   normalizeQrPreset,
   sortQrPresets,
@@ -228,43 +224,5 @@ describe('sortQrPresets', () => {
   it('sorts case-insensitively and tolerates malformed entries', () => {
     expect(sortQrPresets([{ name: 'zurich' }, { name: 'Antwerp' }, {}]).map((p) => p.name))
       .toEqual([undefined, 'Antwerp', 'zurich']);
-  });
-});
-
-describe('QR fair preset wiring', () => {
-  const root = process.cwd();
-  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  // main.js plus the feature modules: the fair kit lives in src/features/fair-kit.js.
-  const mainJs = appSource;
-
-  // Both sheets are set up in one dialog now, so the QR sheet's preset controls
-  // are the fair kit's — one saved fair carries both halves.
-  it('exposes the preset controls in the fair kit modal', () => {
-    expect(html).toContain('id="fk-preset-select"');
-    expect(html).toContain('id="fk-preset-delete"');
-    expect(html).toContain('id="fk-preset-note"');
-    expect(html).toContain('fkSaveFairPreset()');
-    expect(html).toContain('fkDeleteFairPreset()');
-    expect(html).toContain('fkPresetSelected(this.value)');
-  });
-
-  it('has a checkbox for every price column the presets can restore', () => {
-    for (const code of QR_PRESET_PRICE_CURRENCIES) {
-      expect(html).toContain(`id="qrp-show-${code.toLowerCase()}"`);
-    }
-  });
-
-  it('loads presets when the modal opens, so a fair survives a page reload', () => {
-    expect(mainJs).toMatch(/function openFairKitModal\(\)[\s\S]{0,300}loadQrPresets/);
-  });
-
-  it('re-renders the book list before imposing a preset selection on it', () => {
-    // renderQRPrintBookList() re-checks every book with a payment link, so a
-    // preset applied first and rendered second would silently print the wrong
-    // titles. Order matters here.
-    const apply = mainJs.slice(mainJs.indexOf('function _qrApplyPresetToForm'));
-    const body = apply.slice(0, apply.indexOf('\nfunction '));
-    expect(body.indexOf('renderQRPrintBookList()')).toBeGreaterThan(-1);
-    expect(body.indexOf('renderQRPrintBookList()')).toBeLessThan(body.indexOf('qrp-book-check'));
   });
 });

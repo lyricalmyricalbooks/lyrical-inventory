@@ -22,6 +22,7 @@ import './styles/colophon-popups.css';
 import './styles/colophon-filled.css';
 import './styles/colophon-rooms.css';
 import './styles/colophon-lists.css';
+import './styles/fair-setup.css';
 import './styles/opencall-own.css';
 import { coverHtml, moveHtml, personHtml, renderTodayBento, showOnlyTodo, storeBarHtml, todoBoardHtml } from './features/bento.js';
 import { plural } from './lib/plural.js';
@@ -893,43 +894,10 @@ import {
 } from './features/customers.js';
 import {
   activePOSSubTab,
-  renderSalesTrackerBookList,
-  _stOnHandHint,
-  _stUpdatePackTotal,
-  _stReadPresetForm,
-  _stApplyPresetToForm,
-  renderQRPrintBookList,
-  _qrpSelectedPriceCurrencies,
-  _qrReadPresetForm,
-  _qrApplyPresetToForm,
-  renderFairKitBookList,
-  renderFairKitPresetPicker,
-  fairKitPresets,
-  findFairKitPreset,
-  fairKitPresetSummary,
-  fairKitMode,
-  _fkBookPrintsQR,
-  _fkSelectionCounts,
-  _fkPackedTotal,
-  _fkUpdateSummary,
-  _fkOpenQrPrintWindow,
+  initFairSetup,
   switchPOSSubTab,
-  fairKitSearchFilter,
-  salesTrackerQtyInput,
-  openFairKitModal, reviewFairPacking,
-  fairKitSelectAll,
-  fkFocusFirstGap,
-  salesTrackerAddCustom,
-  salesTrackerRemoveCustom,
-  fkPresetSelected,
-  fkSaveFairPreset,
-  fkDeleteFairPreset,
-  fairKitSelectionChanged,
-  fairKitModeChanged,
-  printSalesTracker,
-  printPaymentQRCodes,
-  printFairKit,
-} from './features/fair-kit.js';
+  openFairKitModal,
+} from './features/fair-setup.js';
 import {
   _posSlugId,
   renderPosBookModalQR,
@@ -6339,7 +6307,7 @@ export function switchTab(name) {
               syncConflictCount: safeRead(() => listConflicts(syncConflictStorage()).length, 0),
             };
           },
-          intel: () => intelScreen.get(), switchTab, switchBook, editBook: openEditBookField, openTodoItem, openFairKitModal: reviewFairPacking, attention: visibleAttentionResult, remindInvoice: remindInvoiceFromList,
+          intel: () => intelScreen.get(), switchTab, switchBook, editBook: openEditBookField, openTodoItem, openFairKitModal, attention: visibleAttentionResult, remindInvoice: remindInvoiceFromList,
           fixControl: (fix, cls) => fixControlHtml(fix, cls, { arrow: false }),
           sheets: () => sheetsUrl,
           hasSheets: () => hasBackend('sheets', sheetsUrl),
@@ -16531,6 +16499,7 @@ document.addEventListener('DOMContentLoaded', () => {
 // up at the same point in start-up as before, and its inline handlers are on
 // window from this point on.
 initPos();
+initFairSetup();
 Object.assign(window, {
   posSearchFilter,
   fairOpenCharge,
@@ -19593,24 +19562,8 @@ Object.assign(window, {
 // Declared in features/customers.js, which keeps no import-time side effects,
 // so its window registration lives here.
 window.exportMailingListCsv = exportMailingListCsv;
-// Declared in features/fair-kit.js, which keeps no import-time side effects,
-// so the Fair kit's inline handlers are registered here.
-Object.assign(window, {
-  salesTrackerQtyInput,
-  openFairKitModal,
-  fairKitSelectAll,
-  fkFocusFirstGap,
-  salesTrackerAddCustom,
-  salesTrackerRemoveCustom,
-  fkPresetSelected,
-  fkSaveFairPreset,
-  fkDeleteFairPreset,
-  fairKitSelectionChanged,
-  fairKitModeChanged,
-  printSalesTracker,
-  printPaymentQRCodes,
-  printFairKit,
-});
+// The register's "Set up a fair" button (features/fair-setup.js).
+window.openFairKitModal = openFairKitModal;
 // Declared in features/pos-books.js, likewise free of import-time side
 // effects, so the register-only book dialog's handlers are registered here.
 Object.assign(window, {
@@ -20510,7 +20463,7 @@ function exposeLegacyInlineHandlers() {
     checkReceiptFolderHealth, receiptFolderReachable, backfillReceiptCache, cacheAllReceiptsNow,
     cloudReceiptQueue, receiptWaitingDays, openCloudReceiptsModal, closeCloudReceiptsModal,
     summarizeReceiptProblems, formatReceiptDiagnostic, renderReceiptProblemPanel, copyReceiptDiagnostic,
-    dismissReceiptNotice, resetDismissedReceiptNotices, switchTaxCenterSubTab, switchReceiptsSubTab, switchStripeSubTab, switchPOSSubTab, fairKitSearchFilter,
+    dismissReceiptNotice, resetDismissedReceiptNotices, switchTaxCenterSubTab, switchReceiptsSubTab, switchStripeSubTab, switchPOSSubTab,
     receiptsForExport, receiptExportYears, readReceiptBytes, exportReceiptsZip,
     openExportReceiptsModal, closeExportReceiptsModal, runReceiptExport,
     listFilesRecursive, organizerCandidateExpenses, openReceiptOrganizer, closeReceiptOrganizer,
@@ -20564,12 +20517,7 @@ function exposeLegacyInlineHandlers() {
     removeRecurring, downloadTaxLedgerCSV, posBooksMap, posResolveBook, isPosOnlyBook,
     _getPosDefaultCurrency, loadPosExchangeRates, savePosExchangeRates, currencyToCode,
     codeToSymbol, posFormat, convertCurrency, getPOSCurrencies, buildPOSCartRows, renderPOS,
-    _showPosQR, renderPOSFxStatus, _posItemToManualPayload, renderSalesTrackerBookList,
-    _stOnHandHint, _stUpdatePackTotal, _stReadPresetForm, _stApplyPresetToForm,
-    renderQRPrintBookList, _qrpSelectedPriceCurrencies, _qrReadPresetForm,
-    _qrApplyPresetToForm, renderFairKitBookList, renderFairKitPresetPicker, fairKitPresets,
-    findFairKitPreset, fairKitPresetSummary, fairKitMode, _fkBookPrintsQR, _fkSelectionCounts,
-    _fkPackedTotal, _fkUpdateSummary, _fkOpenQrPrintWindow,
+    _showPosQR, renderPOSFxStatus, _posItemToManualPayload,
     _posSlugId, renderPosBookModalQR, _stripeMinorToMajor,
     _stripeFriendlyType, _stripeFmtMoney, fetchStripeTransactions, aggregateStripeTransactions,
     renderStripeFeesCards, fetchStripeFeesByYear, insertStripeFeesIntoLedger,
