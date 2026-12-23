@@ -12,6 +12,7 @@ import {
   RUNTIME_SERVICE_ACCOUNT,
   DEFAULT_COMPUTE_SERVICE_ACCOUNT,
   GOOGLE_AUTH_CALLBACK_URL,
+  ADDON_SERVICE_ACCOUNT,
   GMAIL_ADDON_URL,
 } from './config.js';
 import {
@@ -144,9 +145,13 @@ export function resolveRuntimeServiceAccount(env = process.env) {
   return env.USE_DEDICATED_SA === 'false' ? DEFAULT_COMPUTE_SERVICE_ACCOUNT : RUNTIME_SERVICE_ACCOUNT;
 }
 
+// The Host header is the caller's to write, so a local address counts only when
+// this really is the emulator, never on the live server.
+const isLocalEmulator = (env = process.env) => env.FUNCTIONS_EMULATOR === 'true';
+
 export function resolveGoogleRedirectUri(req) {
   const host = String(req?.headers?.['x-forwarded-host'] || req?.headers?.host || '').toLowerCase();
-  if (host.startsWith('localhost') || host.startsWith('127.0.0.1')) {
+  if (isLocalEmulator() && (host.startsWith('localhost') || host.startsWith('127.0.0.1'))) {
     const proto = req?.headers?.['x-forwarded-proto'] || 'http';
     return `${proto}://${host}/${PROJECT_ID}/${REGION}/googleAuth/callback`;
   }
@@ -155,7 +160,7 @@ export function resolveGoogleRedirectUri(req) {
 
 export function resolveGmailAddonEndpoint(req) {
   const host = String(req?.headers?.['x-forwarded-host'] || req?.headers?.host || '').toLowerCase();
-  if (host.startsWith('localhost') || host.startsWith('127.0.0.1')) {
+  if (isLocalEmulator() && (host.startsWith('localhost') || host.startsWith('127.0.0.1'))) {
     const proto = req?.headers?.['x-forwarded-proto'] || 'http';
     return `${proto}://${host}/${PROJECT_ID}/${REGION}/gmailAddon`;
   }
@@ -799,6 +804,18 @@ export const googleAuth = onRequest(
 // ── 9. Google Workspace Add-on HTTP Endpoint (replaces GmailAddon.gs) ───────
 const addonOAuthClient = new OAuth2Client();
 
+/**
+ * Who may call the add-on endpoint: the add-ons account Google keeps for THIS
+ * project, or the publisher. Any Google Cloud customer can make a valid token
+ * for this public address with a service account of their own, so "ends in
+ * .gserviceaccount.com" is not enough.
+ * https://developers.google.com/workspace/add-ons/guides/alternate-runtimes#validate-requests
+ */
+export function isAllowedAddonCaller(payload) {
+  const email = String(payload?.email || '').toLowerCase();
+  return payload?.email_verified === true && (email === ADDON_SERVICE_ACCOUNT || email === PUBLISHER_EMAIL);
+}
+
 export const gmailAddon = onRequest(
   {
     region: REGION,
@@ -817,8 +834,7 @@ export const gmailAddon = onRequest(
       const endpointUrl = resolveGmailAddonEndpoint(req);
       const ticket = await addonOAuthClient.verifyIdToken({ idToken: token, audience: endpointUrl });
       const payload = ticket.getPayload();
-      const email = String(payload?.email || '').toLowerCase();
-      if (!payload?.email_verified || (!email.endsWith('.gserviceaccount.com') && email !== PUBLISHER_EMAIL)) {
+      if (!isAllowedAddonCaller(payload)) {
         res.status(403).json({ error: 'Unauthorized Workspace Add-on caller' });
         return;
       }

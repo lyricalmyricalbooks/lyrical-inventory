@@ -8,14 +8,15 @@
           // (a book uses Firestore only once its fs_mode_<id> flag is set), so
           // leaving this open to every signed-in user would let one author read
           // another's sales, ledger and customers straight out of the RTDB
-          // fallback no matter how tight the Firestore rules are.
-          ".read": "auth != null && ((auth.token.email === 'lyricalmyricalbooks@gmail.com' && auth.token.email_verified === true) || root.child('lyrical/settings/bookOwners').child($bookId).val() === auth.token.email.toLowerCase())",
+          // fallback no matter how tight the Firestore rules are. The address
+          // must be verified: an unverified account can claim any author's.
+          ".read": "auth != null && ((auth.token.email === 'lyricalmyricalbooks@gmail.com' && auth.token.email_verified === true) || (auth.token.email_verified === true && root.child('lyrical/settings/bookOwners').child($bookId).val() === auth.token.email.toLowerCase()))",
           // Publisher writes any book; an author writes ONLY the book whose
           // authorEmail matches theirs in settings/bookOwners (a plain map
           // maintained by the publisher client). Ownership lives there because
           // the per-book payload is a stringified JSON string these rules can't
           // introspect. Missing map/entry → not the owner → denied.
-          ".write": "auth != null && ((auth.token.email === 'lyricalmyricalbooks@gmail.com' && auth.token.email_verified === true) || root.child('lyrical/settings/bookOwners').child($bookId).val() === auth.token.email.toLowerCase())",
+          ".write": "auth != null && ((auth.token.email === 'lyricalmyricalbooks@gmail.com' && auth.token.email_verified === true) || (auth.token.email_verified === true && root.child('lyrical/settings/bookOwners').child($bookId).val() === auth.token.email.toLowerCase()))",
           // Shape guard: the app always writes the whole node as
           // { data: <json string>, ts: <number> }. Reject anything else and cap
           // the blob at ~5 MB so a buggy or malicious client can't bloat the DB
@@ -27,8 +28,8 @@
         "$bookId": {
           // Publisher sees/writes every book's submissions; an author may only
           // read and write submissions for their own book.
-          ".read": "auth != null && ((auth.token.email === 'lyricalmyricalbooks@gmail.com' && auth.token.email_verified === true) || root.child('lyrical/settings/bookOwners').child($bookId).val() === auth.token.email.toLowerCase())",
-          ".write": "auth != null && ((auth.token.email === 'lyricalmyricalbooks@gmail.com' && auth.token.email_verified === true) || root.child('lyrical/settings/bookOwners').child($bookId).val() === auth.token.email.toLowerCase())"
+          ".read": "auth != null && ((auth.token.email === 'lyricalmyricalbooks@gmail.com' && auth.token.email_verified === true) || (auth.token.email_verified === true && root.child('lyrical/settings/bookOwners').child($bookId).val() === auth.token.email.toLowerCase()))",
+          ".write": "auth != null && ((auth.token.email === 'lyricalmyricalbooks@gmail.com' && auth.token.email_verified === true) || (auth.token.email_verified === true && root.child('lyrical/settings/bookOwners').child($bookId).val() === auth.token.email.toLowerCase()))"
         }
       },
       "settings": {
@@ -45,7 +46,7 @@
         // secrets, the mailing list, unsubscribes, campaigns, open-call
         // contributors, and any key added later — is publisher-only.
         "$key": {
-          ".read": "auth != null && ((auth.token.email === 'lyricalmyricalbooks@gmail.com' && auth.token.email_verified === true) || (root.child('lyrical/settings/bookOwners/authorEmails').child(auth.token.email.toLowerCase().replace('.', ',')).exists() && ($key === 'modeFlags' || $key === 'notifyEndpoint' || $key === 'analyticsConfig' || $key === 'catalog' || $key === 'paymentLinks' || $key === 'productionCosts' || $key === 'websitePaymentMethods')))"
+          ".read": "auth != null && ((auth.token.email === 'lyricalmyricalbooks@gmail.com' && auth.token.email_verified === true) || (auth.token.email_verified === true && root.child('lyrical/settings/bookOwners/authorEmails').child(auth.token.email.toLowerCase().replace('.', ',')).exists() && ($key === 'modeFlags' || $key === 'notifyEndpoint' || $key === 'analyticsConfig' || $key === 'catalog' || $key === 'paymentLinks' || $key === 'productionCosts' || $key === 'websitePaymentMethods')))"
         }
       },
       "backups": {

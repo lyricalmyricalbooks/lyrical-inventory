@@ -14,3 +14,9 @@ functions/node_modules/
 functions/.env
 functions/.env.local
 firebase-debug*.log
+
+# Leftovers of test runs: this repository is public, so none of them belong in it
+/.playwright-cli/
+/.firebase/
+/output/
+/*.log
