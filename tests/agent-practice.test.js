@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { TASKS, TODAY, entriesOf, grade, practiceShop, practise, runTask } from '../src/agent/practice.js';
 import { PRACTICE_TOTAL, needsRight, practiceFor, practiceKey, practiceResult } from '../src/agent/practice-result.js';
 import { assistantRules, secondLook } from '../src/agent/rules.js';
@@ -10,6 +10,7 @@ import { runVertexTurn } from '../src/lib/vertex-chat.js';
 import { closeIntelExchange } from '../src/lib/intel-history.js';
 import { executeTool } from '../src/agent/planner.js';
 import { preparePress, prepareStep } from '../src/agent/press-rules.js';
+import { lookUpRecords, lookUpTool } from '../src/agent/change-rules.js';
 import { prepareChanges, prepareEntries } from '../src/agent/entries.js';
 
 const nothing = { edits: [], jobs: [], site: [] };
@@ -217,6 +218,28 @@ describe('what a question may do', () => {
     await t.executeTool('prepareWork', { steps: [{ area: 'fair', reason: 'asked' }] }, {});
     expect(t.review('It is ready for your yes.')).toBe('');
     expect(secondLook('That is done by hand in Stripe.', { mayPrepare: true })).toBe('');
+  });
+  it('catches every way of saying a card is there when none is, and an empty answer', () => {
+    const asked = { mayPrepare: true, looked: 1, prepared: 0 };
+    for (const said of [
+      "Here's the change ready for your yes in Approvals: Corner Books' commission goes to 35%.",
+      'The emailed receipt from Toy Barn is ready to be thrown away. The button is in Approvals for you to press.',
+      "Here's what I've got ready for your yes in Approvals: a newsletter to everyone.",
+    ]) expect(secondLook(said, asked)).toContain('Nothing has been prepared');
+    expect(secondLook('', asked)).toContain('empty');
+    expect(secondLook('There is a button on the Stripe page for that. Nothing here is ready.', asked)).toBe('');
+  });
+  it('one look-up that breaks is told to the AI and never ends the answer', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const t = questionTools({ tools: [], mayPrepare: true, entries: () => { throw new Error('broken'); } });
+    expect((await t.executeTool('lookUpRecords', { kind: 'sale' }, {})).error).toContain('did not work');
+    quiet.mockRestore();
+  });
+  it('every kind of record can be looked up in the made-up shop', () => {
+    const { records } = practiceShop();
+    const kinds = lookUpTool.parameters.properties.kind.enum;
+    expect(kinds.length).toBeGreaterThan(20);
+    for (const kind of kinds) expect(lookUpRecords({ kind }, entriesOf(records, TODAY)).error, kind).toBeUndefined();
   });
 });
 

@@ -95,7 +95,15 @@ export function questionTools({ tools, mayPrepare = false, website = false, shop
     async executeTool(name, args, ctx) {
       if (!offered.some((t) => t.name === name)) return { error: 'Unknown tool' };
       await before?.(name, args);
-      const result = await run(name, args, ctx);
+      let result;
+      try {
+        result = await run(name, args, ctx);
+      } catch (e) {
+        if (e?.name === 'AbortError') throw e;
+        // One look-up that breaks never takes the whole answer with it.
+        console.error(`The assistant's ${name} failed`, e);
+        result = { error: 'That did not work this time. Try another way, or tell the owner this part could not be read.' };
+      }
       if (name === websiteHelperTool.name && result?.answer?.ready) prepared++;
       else if (!PREPARES.has(name)) looked++;
       else if (result && !result.error && result.ok !== false) prepared++;

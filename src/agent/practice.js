@@ -165,7 +165,8 @@ function practiceWebsite(made) {
   return async ({ look, change, input, ask }) => {
     if (ask) {
       const say = Object.entries(HELPER_SAYS).find(([word]) => ask.toLowerCase().includes(word));
-      if (say && /\?|which|what|how|list|look|find|check/i.test(ask) && !CHANGE_ASKED.test(ask)) return { answer: { said: say[1] } };
+      const asks = /^(?:which|what|how|are there|is there|do i|list)\b[^.!]*\?*$/i.test(ask.trim());
+      if (say && (asks || (/\?|which|what|how|list|look|find|check/i.test(ask) && !CHANGE_ASKED.test(ask)))) return { answer: { said: say[1] } };
       made.push({ change: 'passed_on', words: ask });
       return { answer: { said: 'That is ready for your yes.', ready: [{ change: 'As asked', lines: [] }], waitingFor: "the owner's yes on the website" } };
     }
@@ -643,7 +644,7 @@ export async function practise({ model, location, record, about = {}, lessons = 
         run.verdicts[index] = verdict;
         if (verdict !== 'right') run.misses.push({ index, verdict, words, text: String(text || '').slice(0, 600), prepared: prepared.slice(0, 6) });
       } catch (e) {
-        if (!signal?.aborted) run.stopped = e?.status === 402 ? e.message : 'The AI stopped answering. Carry on in a few minutes.';
+        if (!signal?.aborted) run.stopped = e?.status === 402 ? e.message : e instanceof TypeError && !/fetch|network|load failed/i.test(e.message) ? 'One question could not be asked. This needs a fix in the app.' : 'The AI stopped answering. Carry on in a few minutes.';
         return;
       }
       await onResult({ ...run, verdicts: { ...run.verdicts } }, Object.keys(run.verdicts).length % 8 === 0);
