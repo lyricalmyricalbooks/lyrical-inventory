@@ -107,7 +107,9 @@ export function bankSaysTransfer(line) {
  * Returns a Set of the money-out line ids.
  */
 export function transferPairMap(lines, maxDays = 4) {
-  const where = line => line.accountId || line.source || line.account || '';
+  // The account's own name before the bank it is at: a card and a chequing account
+  // at one bank share a source, and money between them is still a transfer.
+  const where = line => line.accountId || line.account || line.source || '';
   const ins = (lines || []).filter(l => l && !l.isCopy && l.amount < 0 && where(l));
   const used = new Set();
   const outToIn = new Map();
