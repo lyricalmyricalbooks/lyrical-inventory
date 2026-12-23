@@ -101,12 +101,11 @@ await rig.run(async () => {
   await page.locator('[data-agent="check"]').first().click();
   await page.locator('[data-agent="pack"]').first().click();
   check(
-    (await page.locator('.st-book-qty[data-book-id="harbour"]').inputValue()) === '12',
+    (await page.locator('.fs-qty[data-id="harbour"]').inputValue()) === '12',
     'reopened goal fills the Fair Kit draft',
   );
   check((await rig.book('harbour')).stock === before.stock, 'reviewing a list leaves stock alone');
   await page.evaluate(()=>{
-    window.closeM('fair-kit');
     window.switchTab('dashboard');
     document.querySelector('#role-toggle-btn').click();
   });

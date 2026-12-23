@@ -4225,7 +4225,7 @@
     </button>
     <button type="button" class="pos-subtab-btn" id="btn-pos-subtab-fairkit" role="tab" aria-selected="false" aria-controls="pos-subpanel-fairkit" onclick="switchPOSSubTab('fairkit')">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
-      <span class="pos-subtab-full">Fair Print Kit &amp; Stall Prep</span><span class="pos-subtab-short" aria-hidden="true">Fair kit</span>
+      <span class="pos-subtab-full">Fair set-up</span><span class="pos-subtab-short" aria-hidden="true">Fair kit</span>
     </button>
   </div>
 
@@ -4234,13 +4234,7 @@
     <div class="row-between" style="margin-bottom:1.25rem;align-items:flex-start;gap:12px;">
       <div>
         <div class="section-hed" style="font-size:24px;">Point of Sale</div>
-        <div style="font-size:var(--text-sm);color:var(--text3);">Tap the books, then take the payment.</div>
-      </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
-        <button class="btn gold outline" onclick="openFairKitModal()" style="white-space:nowrap;display:flex;align-items:center;gap:6px;">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
-          Print fair kit →
-        </button>
+        <div id="pos-where" style="font-size:var(--text-sm);color:var(--text3);">Tap the books, then take the payment.</div>
       </div>
     </div>
 
@@ -4372,194 +4366,9 @@
     </div>
   </div>
 
-  <!-- SUBPANEL 2: FAIR PRINT KIT WORKSPACE -->
+  <!-- SUBPANEL 2: FAIR SET-UP (drawn by src/features/fair-setup.js) -->
   <div class="pos-subpanel" id="pos-subpanel-fairkit" role="tabpanel" aria-labelledby="btn-pos-subtab-fairkit" style="display:none;">
-    <div class="fk-workspace" id="m-fair-kit">
-      <div class="fk-top">
-        <div class="fk-top-id">
-          <div class="section-hed fk-title" id="fk-title"><span class="lead-emoji" aria-hidden="true">🖨️ </span>Fair Print Kit</div>
-          <div class="fk-sub">Pick your titles once — the paper tally sheet and the scan-to-pay QR sheet both print from this one list.</div>
-        </div>
-        <button type="button" class="btn outline sm" onclick="switchPOSSubTab('register')">← Back to Register</button>
-      </div>
-
-      <!-- TOOLBAR — what to print, which fair, and the saved-fair recall, on one line.
-           These three decisions are made once per trip and then left alone; the list
-           below is what actually gets worked on. -->
-      <div class="fk-toolbar">
-        <div class="fk-seg" role="radiogroup" aria-label="What to print">
-          <label class="fk-seg-opt">
-            <input type="radio" name="fk-mode" value="both" checked onchange="fairKitModeChanged()">
-            <span>Both sheets</span>
-          </label>
-          <label class="fk-seg-opt">
-            <input type="radio" name="fk-mode" value="tracker" onchange="fairKitModeChanged()">
-            <span>Tally only</span>
-          </label>
-          <label class="fk-seg-opt">
-            <input type="radio" name="fk-mode" value="qr" onchange="fairKitModeChanged()">
-            <span>QR only</span>
-          </label>
-        </div>
-
-        <div class="fk-inline-field">
-          <label for="st-event">Event</label>
-          <input type="text" id="st-event" placeholder="e.g. Toronto Art Book Fair">
-        </div>
-        <div class="fk-inline-field">
-          <label for="st-date">Date <span style="font-weight:400;opacity:0.65;font-size:0.85em;">(optional)</span></label>
-          <input type="date" id="st-date">
-        </div>
-
-        <button type="button" class="btn sm fk-preset-btn" popovertarget="fk-presets-pop" id="fk-preset-btn"><span class="lead-emoji" aria-hidden="true">🗂 </span><span id="fk-preset-btn-label">Saved fairs</span></button>
-        <div id="fk-presets-pop" class="fk-pop" popover>
-          <div class="fk-pop-head">
-            <span class="fk-eyebrow gold">Saved fairs</span>
-            <button type="button" class="fk-pop-close" popovertarget="fk-presets-pop" popovertargetaction="hide" aria-label="Close saved fairs">✕</button>
-          </div>
-          <select id="fk-preset-select" aria-label="Saved fair preset" onchange="fkPresetSelected(this.value)">
-            <option value="">No saved fairs yet</option>
-          </select>
-          <div class="fk-pop-actions">
-            <button type="button" class="btn sm" onclick="fkSaveFairPreset()"><span class="lead-emoji" aria-hidden="true">💾 </span>Save this setup…</button>
-            <button type="button" class="btn sm" id="fk-preset-delete" onclick="fkDeleteFairPreset()" disabled>Delete</button>
-          </div>
-          <div id="fk-preset-note" class="fk-note">Set the whole kit up once, save it under the fair&rsquo;s name, and recall it next time.</div>
-        </div>
-      </div>
-
-      <div class="fk-body">
-        <!-- THE LIST IS THE SCREEN. One row per title, one column per decision,
-             so seven books read as seven lines instead of seven cards. The column
-             tracks are declared once on the shell and inherited by the header row
-             and every book row via subgrid, so nothing drifts out of line when a
-             column is hidden for a single-sheet print. -->
-        <div class="fk-main">
-          <div class="fk-list-shell">
-            <div class="fk-list-head">
-              <input type="search" id="fk-search-input" class="fk-search-input" placeholder="Search titles…" aria-label="Search titles" oninput="fairKitSearchFilter(this.value)">
-              <div class="fk-list-actions">
-                <button type="button" class="btn sm" onclick="fairKitSelectAll(true)">Select all</button>
-                <button type="button" class="btn sm" onclick="fairKitSelectAll(false)">Clear</button>
-              </div>
-            </div>
-
-            <div class="fk-cols" aria-hidden="true">
-              <span></span>
-              <span>Title</span>
-              <span class="fk-col-num fk-col-qty">On hand</span>
-              <span class="fk-col-num fk-col-qty">Copies</span>
-              <span class="fk-col-num fk-col-price">Door price</span>
-              <span class="fk-col-price">QR card</span>
-            </div>
-
-            <div id="fk-books-list" class="fk-books"></div>
-
-            <div class="fk-list-foot">
-              <div id="st-pack-total" class="fk-pack-total">Enter how many copies of each title you&rsquo;re bringing.</div>
-            </div>
-          </div>
-
-          <details class="fk-custom">
-            <summary>+ Add a title that isn&rsquo;t in your catalog</summary>
-            <div class="fk-custom-body">
-              <div class="fk-custom-row">
-                <input type="text" id="st-custom-title" placeholder="Title" aria-label="Title of book not in inventory">
-                <input type="text" id="st-custom-author" placeholder="Author" aria-label="Author of book not in inventory">
-                <input type="number" inputmode="numeric" id="st-custom-qty" placeholder="Qty" min="0" step="1" aria-label="Copies bringing">
-                <button type="button" class="btn sm" onclick="salesTrackerAddCustom()">Add</button>
-              </div>
-              <div class="fk-note">These titles print on the tally sheet only — they aren&rsquo;t saved to your inventory and have no payment link to build a QR code from.</div>
-            </div>
-          </details>
-        </div>
-
-        <!-- THE RAIL. Sticks to the top of the screen so the count of what is about
-             to come out of the printer, and the button that prints it, are never
-             scrolled away from — however long the packing list runs. -->
-        <aside class="fk-rail">
-          <div class="fk-preview">
-            <div class="fk-eyebrow">Coming out of the printer</div>
-            <div class="fk-sheets" aria-hidden="true">
-              <div class="fk-sheet" id="fk-sheet-tally">
-                <span class="fk-sheet-art fk-sheet-art-tally"></span>
-                <span class="fk-sheet-cap">Tally sheet</span>
-              </div>
-              <div class="fk-sheet" id="fk-sheet-qr">
-                <span class="fk-sheet-art fk-sheet-art-qr"></span>
-                <span class="fk-sheet-cap">QR sheet</span>
-              </div>
-            </div>
-            <div id="fk-summary" class="fk-summary" aria-live="polite"></div>
-            <button type="button" class="btn gold fk-print-btn" id="fk-print-btn" onclick="printFairKit()"><span class="lead-emoji" aria-hidden="true">🖨 </span>Print both sheets</button>
-          </div>
-
-          <details class="fk-acc" id="fk-opts-tracker">
-            <summary>Tally sheet settings</summary>
-            <div class="fk-acc-body">
-              <div class="form-group fk-opt-group">
-                <label for="st-cols">Tally columns per book</label>
-                <input type="number" inputmode="numeric" id="st-cols" value="10" min="1" max="30">
-                <div class="fk-hint">Each column is one sale.</div>
-              </div>
-              <div class="form-group fk-opt-group">
-                <label for="st-currency">Currency</label>
-                <select id="st-currency">
-                  <option value="EUR">€ EUR</option>
-                  <option value="CAD">CA$ CAD</option>
-                  <option value="USD">$ USD</option>
-                  <option value="MXN">MX$ MXN</option>
-                </select>
-                <div class="fk-hint">Used in price-paid cells.</div>
-              </div>
-              <label class="fk-check fk-check-block">
-                <input type="checkbox" id="st-notes" onchange="fairKitSelectionChanged()">
-                <span>
-                  <span class="fk-check-title">Include a price-paid row</span>
-                  <span class="fk-check-note">Adds a cell under each tally column to record what that copy actually sold for — useful for tracking discounts.</span>
-                </span>
-              </label>
-            </div>
-          </details>
-
-          <details class="fk-acc" id="fk-opts-qr">
-            <summary>QR sheet settings</summary>
-            <div class="fk-acc-body">
-              <div class="form-group fk-opt-group">
-                <label for="qrp-cols">Cards across the page</label>
-                <input type="number" inputmode="numeric" id="qrp-cols" value="3" min="1" max="6" oninput="fairKitSelectionChanged()">
-                <div class="fk-hint">How many QR cards sit side by side.</div>
-              </div>
-              <div class="form-group fk-opt-group">
-                <label for="qrp-base-cur">Base currency</label>
-                <select id="qrp-base-cur" onchange="renderQRPrintBookList()">
-                  <option value="auto" selected>Per-book native</option>
-                  <option value="EUR">EUR (€)</option>
-                  <option value="CAD">CAD (CA$)</option>
-                  <option value="USD">USD ($)</option>
-                  <option value="MXN">MXN (MX$)</option>
-                </select>
-                <div class="fk-hint">Marked as the listed price; others are converted via your saved FX rates.</div>
-              </div>
-              <div class="fk-eyebrow fk-eyebrow-inline">Price columns on each card</div>
-              <div class="fk-checks">
-                <label class="fk-check"><input type="checkbox" id="qrp-show-eur" checked onchange="fairKitSelectionChanged()"><span>EUR</span></label>
-                <label class="fk-check"><input type="checkbox" id="qrp-show-cad" checked onchange="fairKitSelectionChanged()"><span>CAD</span></label>
-                <label class="fk-check"><input type="checkbox" id="qrp-show-usd" checked onchange="fairKitSelectionChanged()"><span>USD</span></label>
-                <label class="fk-check"><input type="checkbox" id="qrp-show-mxn" onchange="fairKitSelectionChanged()"><span>MXN</span></label>
-              </div>
-              <label class="fk-check fk-check-block fk-check-gold">
-                <input type="checkbox" id="qrp-fit-one-page" checked onchange="fairKitSelectionChanged()">
-                <span>
-                  <span class="fk-check-title">📄 Fit every card onto one page</span>
-                  <span class="fk-check-note">Shrinks the cards so the whole stall fits on a single sheet.</span>
-                </span>
-              </label>
-            </div>
-          </details>
-        </aside>
-      </div>
-    </div>
+    <div class="fk-workspace" id="m-fair-kit"></div>
   </div>
 </div>
 
@@ -6800,7 +6609,7 @@
   <div id="pp-preview" style="font-size:var(--text-base);color:var(--text);min-height:18px;margin-bottom:10px;"></div>
 
   <div class="modal-footer" role="dialog" aria-modal="true">
-    <button class="btn" id="pp-reset-btn" onclick="posResetPrice()">Reset to list</button>
+    <button class="btn" id="pp-reset-btn" onclick="posResetPrice()">Reset</button>
     <button class="btn" onclick="attemptCloseModal('pos-price')">Cancel</button>
     <button class="btn gold" onclick="savePosPrice()">Apply price</button>
   </div>

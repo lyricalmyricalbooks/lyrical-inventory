@@ -99,8 +99,6 @@ describe('Mexican peso in the currency pickers', () => {
   const pickers = [
     ['pos-currency', null], // populated from getPOSCurrencies() at render time
     ['pqr-currency', 'MXN'],
-    ['qrp-base-cur', 'MXN'],
-    ['st-currency', 'MXN'],
     ['inv-currency', 'MXN'],
     ['m-price-cur', 'MXN'],
     ['exp-cur', 'MXN'],
