@@ -7,6 +7,19 @@ const CASE_STATUS_MAP = {
   pickup_promised: 'waiting',
 };
 
+const CASE_WORDS = {
+  open: 'Open',
+  closed: 'Closed',
+  delivery_slipped: 'Delivery slipped',
+  pickup_promised: 'Pickup promised',
+};
+const caseWords = (status) => CASE_WORDS[String(status || 'open').toLowerCase()] || 'Open';
+/** "Dec 5, 2026" for a saved time; whatever was written when it isn't one. */
+const caseDay = (at) => {
+  const d = new Date(at || NaN);
+  return Number.isNaN(d.getTime()) ? String(at || '') : d.toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' });
+};
+
 const SCENARIO_LABELS = {
   typical: 'Typical',
   seasonal: 'Seasonal',
@@ -169,7 +182,7 @@ export function renderStockPlanPanel({
   if (stockCase?.caseId) {
     const rawStatus = String(stockCase.status || 'open');
     const kind = CASE_STATUS_MAP[rawStatus.toLowerCase()] || 'open';
-    badges.push(statusBadge(kind, `Case ${stockCase.caseId} · ${rawStatus}`));
+    badges.push(statusBadge(kind, `Follow-up: ${caseWords(rawStatus).toLowerCase()}`));
   }
 
   const displayTitle = bookTitle ? `Stock plan · ${bookTitle}` : 'Stock plan';
@@ -261,22 +274,22 @@ export function renderStockPlanPanel({
     `<button type="button" class="btn sys-target ghost" data-agent="stock-case-event" data-key="${safeEsc(`${evType}:${caseBookId}`)}"${disabledAttr}>${safeEsc(label)}</button>`;
   const caseHtml = caseBookId
     ? `<div class="ag-card" data-stock-case="${safeEsc(stockCase?.caseId || '')}">
-        <div class="ag-line"><h3>Stock follow-up case</h3>${
+        <div class="ag-line"><h3>Stock follow-up</h3>${
           stockCase?.caseId
             ? statusBadge(
                 CASE_STATUS_MAP[String(stockCase.status || 'open').toLowerCase()] || 'open',
-                `Case ${stockCase.caseId} · ${stockCase.status || 'open'}`,
+                caseWords(stockCase.status),
               )
-            : statusBadge('open', 'No open case')
+            : statusBadge('open', 'Nothing open')
         }</div>
-        ${stockCase?.openedAt ? `<p>Opened ${safeEsc(stockCase.openedAt)}${stockCase.closedAt ? ` · Closed ${safeEsc(stockCase.closedAt)}` : ''}</p>` : ''}
+        ${stockCase?.openedAt ? `<p>Opened ${safeEsc(caseDay(stockCase.openedAt))}${stockCase.closedAt ? ` · Closed ${safeEsc(caseDay(stockCase.closedAt))}` : ''}</p>` : ''}
         ${caseNotice ? `<p role="status">${safeEsc(caseNotice)}</p>` : ''}
         ${
           caseHistory.length
-            ? `<details class="ag-ledger" data-fold="stock-case-history"><summary>Case history (${caseHistory.length})</summary>${caseHistory
+            ? `<details class="ag-ledger" data-fold="stock-case-history"><summary>What happened (${caseHistory.length})</summary>${caseHistory
                 .map(
                   (h) =>
-                    `<div class="ag-ledger-row"><span class="ag-ledger-name">${safeEsc(h.type || 'update')}</span><span class="ag-ledger-note">${safeEsc(h.note || '')}</span><span class="ag-ledger-dur">${safeEsc(h.at || '')}</span></div>`,
+                    `<div class="ag-ledger-row"><span class="ag-ledger-name">${safeEsc(CASE_WORDS[h.type] || 'Update')}</span><span class="ag-ledger-note">${safeEsc(h.note || '')}</span><span class="ag-ledger-dur">${safeEsc(caseDay(h.at))}</span></div>`,
                 )
                 .join('')}</details>`
             : ''

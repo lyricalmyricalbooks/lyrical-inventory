@@ -104,7 +104,8 @@ describe('renderStockPlanPanel', () => {
     expect(text).not.toContain('127.50');
 
     // Open stock case and source references
-    expect(text).toContain(stockCase.caseId);
+    expect(text).toContain('Follow-up: open');
+    expect(text).not.toContain(stockCase.caseId);
     expect(text).toContain('s-ord-1');
     expect(text).toContain('po-1');
   });

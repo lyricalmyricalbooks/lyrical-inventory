@@ -117,4 +117,29 @@ await rig.run(async () => {
   await page.evaluate(()=>document.querySelector('#role-toggle-btn').click());
   await page.locator('.ag-trigger').waitFor();
   check(await page.evaluate(()=>!!window.shopAgent?.ready()),'publisher access returns with the publisher view');
+
+  // Another account on the same device, then the first one again: each sees only its own work.
+  const as=async(uid)=>{
+    await page.evaluate((id)=>{
+      const own=(window.__clouds||={mine:window.agentCloud});
+      own[id]||=(()=>{const rows=new Map();return {async pull(){return [...rows.values()];},async push(_u,r){const next={id:r.id,revision:r.revision+1,payload:r.payload};rows.set(r.id,next);return next;}};})();
+      window.__first||=window._fbAuth.currentUser;
+      window._fbAuth.currentUser=id==='mine'?window.__first:{...window.__first,uid:id};
+      window.agentCloud=own[id];
+      window.shopAgent.dispose();
+      window.switchTab('dashboard');
+      window.switchTab('intel');
+    },uid);
+    const on=page.locator('[data-agent="enable"]').filter({visible:true});
+    // Each account switches the assistant on for itself.
+    await page.waitForFunction(()=>window.shopAgent?.ready()||[...document.querySelectorAll('[data-agent="enable"]')].some(b=>b.checkVisibility()));
+    if(await on.count())await on.click();
+    await page.waitForFunction(()=>window.shopAgent?.ready());
+    await page.waitForFunction(()=>window.shopAgent?.ready());
+    await tool('[data-key="goals"]');
+    await page.waitForTimeout(400);
+    return page.evaluate(()=>[...document.querySelectorAll('.ag-root')].map(n=>n.textContent).join(' ').includes('Fair weekend'));
+  };
+  check(!(await as('second')),'another account never sees the first one\u2019s work');
+  check(await as('mine'),'the first account finds its own work again');
 });

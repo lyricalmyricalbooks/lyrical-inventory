@@ -91,7 +91,7 @@ export function createHome(host) {
   }
 
   function placeholder() {
-    desk.querySelector('#ag-ask').setAttribute('placeholder', given?.part() ? 'What should I do with it?' : talking || busy ? 'Ask a follow-up' : 'Ask, or tell me what happened');
+    desk.querySelector('#ag-ask').setAttribute('placeholder', given?.part() ? 'What should I do with it?' : talking || busy ? 'Ask a follow-up' : desk.offsetWidth && desk.offsetWidth < 480 ? 'Ask or tell me' : 'Ask, or tell me what happened');
   }
 
   function paintNote(needs) {

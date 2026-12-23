@@ -96,7 +96,7 @@ html:root:not(#_):not(#__):not(#___) {
   & .ag-asks { flex: none; display: flex; align-items: flex-end; gap: 4px; padding: 6px 6px 6px 20px; border-radius: 28px; background: var(--ag-well); }
   & .ag-asks:focus-within { box-shadow: 0 0 0 2px var(--ag-ink); }
   & .ag-asks textarea { flex: 1; min-width: 0; min-height: 44px !important; max-height: 160px; field-sizing: content; padding: 11px 0 !important; border: 0 !important; outline: 0 !important; box-shadow: none !important; resize: none; background: transparent !important; color: var(--text); font: 400 15px/22px var(--font-ui) !important; }
-  & .ag-asks textarea::placeholder { color: var(--ag-muted); opacity: 1; }
+  & .ag-asks textarea::placeholder { color: var(--ag-muted); opacity: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   & .ag-asks .ag-round { width: 44px; height: 44px; }
   & .ag-asks .ag-mic { background: none; }
   & .ag-asks .ag-send { background: var(--ag-ink); color: var(--ag-ink-on); }
@@ -349,6 +349,13 @@ html:root:not(#_):not(#__):not(#___) {
     & .ag-detail-head h2 { font-size: 21px; }
     & .ag-detail-foot .ag-b { flex: 1; min-height: 50px; border-radius: 25px; }
     & .ag-detail-foot .ag-learnt .ag-b { flex: none; min-height: 44px; border-radius: 22px; }
+  }
+}
+/* Every button big enough for a thumb, on the older pages and the drawer too. */
+@media (max-width: 768px) {
+  html:root:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) :is(.ag-root, .ag-drawer) {
+    & .btn { min-height: 44px !important; }
+    & .ag-ledger > summary { box-sizing: border-box; min-height: 44px; padding-block: 12px; }
   }
 }
 /* The jobs menu is a .cl-menu, whose own rules (colophon-popups.css) are stronger than the ones above. */
