@@ -6,10 +6,17 @@ import { askWebsiteHelper, websiteHelperTool, websiteTools, isWebsiteTool, runWe
 import { jobTool } from './jobs.js';
 import { entriesTool, prepareChanges, prepareEntries } from './entries.js';
 import { changesTool, lookUpRecords, lookUpTool } from './change-rules.js';
+import { bankTool } from './change-bank.js';
+import { settingsTool } from './change-settings.js';
 import { secondLook } from './rules.js';
 
 /** The tools that put something in front of the owner. Without `mayPrepare` they aren't offered, and can't be run. */
-export const PREPARES = new Set(['proposeEdits', 'recordEntries', 'changeRecords', 'prepareWork', 'prepareWebsiteChange', 'planJob']);
+export const PREPARES = new Set(['proposeEdits', 'recordEntries', 'changeRecords', 'sortBank', 'changeSettings', 'prepareWork', 'prepareWebsiteChange', 'planJob']);
+/** Whether a call reads the bank lines, which are opened only when they are needed. */
+export const usesBank = (name, args) => name === 'sortBank' || (name === 'lookUpRecords' && ['bank_line', 'sorting_rule'].includes(args?.kind))
+  || (name === 'changeSettings' && (args?.changes || []).some((c) => c?.do === 'remove_rule' || c?.list === 'bank'));
+/** The ones whose card is a change card. */
+const CHANGERS = new Set(['changeRecords', 'sortBank', 'changeSettings']);
 
 // Something that happened goes on a card with recordEntries, and an invoice with changeRecords, so where those are offered
 // the older steps for them aren't.
@@ -21,10 +28,10 @@ jobsOnly.description = jobsOnly.description.replace(' For a log, supply only own
 /**
  * deps: { tools (the record look-ups), mayPrepare, website (is the link on), shop() → the planner's context,
  * entries() → what recordEntries and changeRecords check against, stage(steps) → what was put in Approvals, layOut(input) → a bigger job planned, in words for the AI, askWebsite
- * (website.js's ask), before(name) }.
+ * (website.js's ask), before(name, args) }.
  */
 export function questionTools({ tools, mayPrepare = false, website = false, shop, entries, stage, layOut, askWebsite, before }) {
-  const offered = [...tools, ...(shop ? [shopTool, entries ? jobsOnly : workTool] : []), ...(entries ? [lookUpTool, entriesTool, changesTool] : []), ...(website ? [...websiteTools, websiteHelperTool] : []), ...(website && layOut ? [jobTool] : [])]
+  const offered = [...tools, ...(shop ? [shopTool, entries ? jobsOnly : workTool] : []), ...(entries ? [lookUpTool, entriesTool, changesTool, bankTool, settingsTool] : []), ...(website ? [...websiteTools, websiteHelperTool] : []), ...(website && layOut ? [jobTool] : [])]
     .filter((t) => mayPrepare || !PREPARES.has(t.name));
   let prepared = 0;
   let looked = 0;
@@ -53,7 +60,7 @@ export function questionTools({ tools, mayPrepare = false, website = false, shop
       return stage(steps);
     }
     if (name === 'recordEntries') return record(args, 'entries', prepareEntries);
-    if (name === 'changeRecords') return record(args, 'changes', prepareChanges);
+    if (CHANGERS.has(name)) return record(args, 'changes', prepareChanges);
     if (name === 'lookUpRecords') return evidenceForModel(lookUpRecords(args, entries()));
     if (name === 'planJob') {
       try {
@@ -76,7 +83,7 @@ export function questionTools({ tools, mayPrepare = false, website = false, shop
     tools: offered,
     async executeTool(name, args, ctx) {
       if (!offered.some((t) => t.name === name)) return { error: 'Unknown tool' };
-      await before?.(name);
+      await before?.(name, args);
       const result = await run(name, args, ctx);
       if (name === websiteHelperTool.name && result?.answer?.ready) prepared++;
       else if (!PREPARES.has(name)) looked++;

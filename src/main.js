@@ -15326,7 +15326,7 @@ const LETTERHEAD_FIELDS = ['name', 'address', 'email', 'website', 'phone', 'reci
 let letterheadLogo = '';
 let letterheadLoaded = false;
 
-function readLetterhead() {
+export function readLetterhead() {
   try { return normalizeLetterhead(JSON.parse(storageRead(LETTERHEAD_KEY) || '{}'), getInvoiceSettings()); }
   catch (e) { return normalizeLetterhead({}, getInvoiceSettings()); }
 }
@@ -15347,6 +15347,13 @@ function loadLetterhead() {
   letterheadLogo = saved.logo;
   letterheadLoaded = true;
   previewLetterhead();
+}
+
+/** The stored letterhead changed from outside its form: the form reads it again. */
+export function letterheadChanged() {
+  if (!letterheadLoaded) return;
+  letterheadLoaded = false;
+  loadLetterhead();
 }
 
 function previewLetterhead() {

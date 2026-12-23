@@ -238,6 +238,7 @@ describe('the card under the assistant ask box', () => {
   it('tells a thing that happened from a question', () => {
     expect(ql.looksLikeLog('sold two hound at the fair for 25 each')).toBe(true);
     expect(ql.looksLikeLog('spent 12 dollars on stamps')).toBe(true);
+    expect(ql.looksLikeLog('the $42 at the bank was personal')).toBe(false);
     expect(ql.looksLikeLog('how many hound have I sold?')).toBe(false);
     expect(ql.looksLikeLog('show me what I sold')).toBe(false);
     expect(ql.looksLikeLog('what needs doing today')).toBe(false);

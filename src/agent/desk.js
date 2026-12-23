@@ -10,7 +10,7 @@ import { callCloud } from '../lib/cloud-api.js';
 import { workflows, prepareWork, validatePreview } from './work.js';
 import { createPractising } from './practising.js';
 import { correctionsOf } from './lessons.js';
-import { PREPARES, questionTools } from './toolset.js';
+import { PREPARES, questionTools, usesBank } from './toolset.js';
 import { vertexOn } from '../lib/vertex-chat.js';
 import {
   BOOK_EXPENSE_OP_TYPE,
@@ -1769,6 +1769,7 @@ export async function mount(app) {
         if (!x || x.of !== 'entries' || x.undoneAt) return;
         if (!ready()) throw Error('Waiting for current records.');
         if (x.conflict) throw Error('Choose which version of this record to keep first.');
+        await intel.bankFor(x.logged);
         const stop = intel.whyNotBack(x.logged);
         if (stop) throw Error(stop);
         const [one, many] = x.logged?.[0]?.kind === 'change' ? ['change', 'changes'] : ['entry', 'entries'];
@@ -2019,8 +2020,9 @@ export async function mount(app) {
         entries: () => ({ ...intel.entriesContext(), given: Boolean(intel.intelGiven?.()) }),
         stage: stageWork,
         layOut: plans.layOut,
-        async before(name) {
+        async before(name, args) {
           if (!ready()) throw Error('Wait for current records.');
+          if (usesBank(name, args)) await intel.readyBank();
           if (!investigation) return;
           investigation.steps.push(name);
           await save(investigation);

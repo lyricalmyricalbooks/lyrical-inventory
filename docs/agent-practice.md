@@ -59,6 +59,21 @@ can be taken back (`whyChangeStays`), taking it back, a round trip in `tests/age
 It only writes in the books. Website sales follow the website and can't be cancelled or counted differently here. A person's name on
 a bill never reaches the AI. Money in another currency than the book's is sent to its own screen, where the rate can be checked.
 
+### The bank, emailed receipts and settings
+
+`sortBank` (`src/agent/change-bank.js`, saved by `change-bank-saves.js`) says what a bank line was, matches it to the books, puts it back,
+and files or throws away an emailed receipt. `changeSettings` (`change-settings.js`, `change-settings-saves.js`) changes the settings in its
+`SETTINGS` table and the rules that file things by themselves. Both make the same change card and follow the same "a new change needs
+all of it" list; their round trips are in `tests/agent-bank.test.js`.
+
+- Bank answers go through Bank check's own working (`bankDesk` in `features/bank-check.js`). They are written down one by one and saved
+  together at the end of the card (`settleBank`), because one save brings the whole ledger into step.
+- The bank lines open only when a question or a card needs them (`readyBank`). Until then a card says they are still opening.
+- A person's name on an e-transfer or a deposit goes on the card and never to the AI, which reads "an e-transfer to a person". The
+  owner can still look for them by name. Contact details in settings are only said to be set or not set (`own`).
+- Keys, passwords, bank account details, sign-in, connected accounts and which AI answers are not in the table and never go in it.
+  Reminders that send themselves can only be turned off here.
+
 A sentence that puts something right goes to the assistant and never to Quick log (`PUTTING_RIGHT` in `features/quick-log.js`).
 
 ## The website's own assistant
