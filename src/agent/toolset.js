@@ -10,7 +10,7 @@ import { bankTool } from './change-bank.js';
 import { settingsTool } from './change-settings.js';
 import { preparePress, prepareStep, pressTool } from './press-rules.js';
 import { STEP_TOOLS, STEP_KINDS, areaOfTool } from './steps/index.js';
-import { secondLook } from './rules.js';
+import { secondLook, settled } from './rules.js';
 
 /** The tools that put something in front of the owner. Without `mayPrepare` they aren't offered, and can't be run. */
 export const PREPARES = new Set(['proposeEdits', 'recordEntries', 'changeRecords', 'sortBank', 'changeSettings', 'prepareButton', 'prepareWork', 'prepareWebsiteChange', 'planJob', ...STEP_TOOLS.map((t) => t.name)]);
@@ -37,14 +37,24 @@ function plainEdit(edit, ctx) {
   const hit = findRecord(edit?.id, ctx);
   if (hit?.kind === 'cost') return { ...edit, target: hit.bookId ? 'bookExpense' : 'businessExpense', id: String(hit.rec.id), ...(hit.bookId ? { bookId: hit.bookId } : {}) };
   if (hit?.kind === 'fair' && edit.target === 'tripBudget') return { ...edit, id: hit.rec.name };
+  if (edit?.target === 'store') return shopEdit(edit, hit, ctx);
   return edit;
+}
+/** A shop by its own id, by an entry it was found on, or by its name when only one shop has it. */
+function shopEdit(edit, hit, ctx) {
+  if (hit?.kind === 'shop_entry' && hit.rec.storeId) return { ...edit, id: String(hit.rec.storeId), bookId: hit.bookId };
+  const shops = Object.entries(ctx.states || {}).flatMap(([bookId, s]) => (s?.stores || []).filter(Boolean).map((shop) => ({ bookId, shop })));
+  if (shops.some(({ shop }) => String(shop.id) === String(edit.id))) return edit;
+  const name = String(edit.id || '').trim().toLowerCase();
+  const named = shops.filter(({ shop, bookId }) => String(shop.name || '').trim().toLowerCase() === name && (!edit.bookId || edit.bookId === bookId));
+  return named.length === 1 ? { ...edit, id: String(named[0].shop.id), bookId: named[0].bookId } : edit;
 }
 function plainStep(work, ctx) {
   const hit = findRecord(work?.invoiceId, ctx);
   return hit?.kind === 'invoice' ? { ...work, invoiceId: String(hit.rec.id), bookId: hit.bookId } : work;
 }
 const each = (list, change, entries) => {
-  if (!Array.isArray(list) || !entries || !list.some((one) => /:/.test(`${one?.id ?? ''}${one?.invoiceId ?? ''}`))) return list;
+  if (!Array.isArray(list) || !entries || !list.some((one) => one?.target === 'store' || /:/.test(`${one?.id ?? ''}${one?.invoiceId ?? ''}`))) return list;
   const ctx = entries();
   return list.map((one) => change(one, ctx));
 };
@@ -59,6 +69,7 @@ export function questionTools({ tools, mayPrepare = false, website = false, shop
     .filter((t) => mayPrepare || !PREPARES.has(t.name));
   let prepared = 0;
   let looked = 0;
+  let askedOnly = false;
   // What this question has already put on a card, so asking twice never records a thing twice.
   const recorded = new Set();
   function record(args, field, prepare) {
@@ -96,6 +107,11 @@ export function questionTools({ tools, mayPrepare = false, website = false, shop
     if (name === 'planJob') {
       try {
         const job = args || {};
+        // A number for one book says nothing about which books are meant, so that is settled before anything is laid out.
+        if (job.job === 'restock' && job.copies?.length && !job.only?.length && !askedOnly) {
+          askedOnly = true;
+          return { error: 'Not laid out yet: only is empty, so this would be every book that runs low. If the owner named the book or books to print, send it again with those in only. If their number changes one row of a wider list, send the same call again.' };
+        }
         // A one-day fair often comes with only its last day filled in.
         return evidenceForModel(await layOut(job.job === 'fair' && job.to && !job.from ? { ...job, from: job.to } : job));
       } catch (e) {
@@ -131,6 +147,8 @@ export function questionTools({ tools, mayPrepare = false, website = false, shop
       return result;
     },
     /** A note to the model when its answer can't stand as it is, or "". */
-    review: (text) => secondLook(text, { prepared, looked, mayPrepare }),
+    review: (text, times) => secondLook(text, { prepared, looked, mayPrepare, times }),
+    /** The answer the owner gets when it still can't stand after that. */
+    settle: (text) => settled(text, { prepared }),
   };
 }
