@@ -299,7 +299,7 @@ async function submitInventoryWriteOff() {
   if (!window.IS_PUBLISHER || isAuthor()) return;
   const item = _selectedInventoryValuationItem();
   if (!item) return showToast('Choose an inventory title', 'err');
-  if (item.fxMissing) return showToast(`No exchange rate from ${item.currency} to CAD yet. Tap "↻ FX Rates" on the register while online, then try again.`, 'err', 7000);
+  if (item.fxMissing) return showToast(`No exchange rate from ${item.currency} to CAD yet. Tap "Rates" on the register while online, then try again.`, 'err', 7000);
   const quantity = Number($('wo-qty')?.value);
   const available = _inventoryAdjustmentMode === 'disposal' ? item.publisherStockOnHand : item.totalUnsold;
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > available) {

@@ -74,7 +74,7 @@ test('the buyer table marks Spend as a numeric column in its header', () => {
 });
 
 test('buyer rows use the column roles instead of inline meta styling', () => {
-  const row = customersJs.match(/<td class="lead-cell">\$\{escapeHtml\(r\.name\)[\s\S]*?<\/tr>/);
+  const row = customersJs.match(/<td class="lead-cell"><span class="ppl">\$\{personHtml\(r\.name[\s\S]*?<\/tr>/);
   expect(row).not.toBeNull();
 
   expect(row[0]).toMatch(/<td class="r money-cell">\$\{_custSpendStr\(r\.spend\)/);
@@ -90,7 +90,7 @@ test('buyer rows use the column roles instead of inline meta styling', () => {
 });
 
 test('the mailing list date column gets the same figure treatment', () => {
-  const row = customersJs.match(/<td class="lead-cell">\$\{escapeHtml\(s\.name\)[\s\S]*?<\/tr>/);
+  const row = customersJs.match(/<td class="lead-cell"><span class="ppl">\$\{personHtml\(s\.name[\s\S]*?<\/tr>/);
   expect(row).not.toBeNull();
   expect(row[0]).toMatch(/<td class="date-cell">\$\{s\.added \? fmtD\(s\.added\)/);
 });

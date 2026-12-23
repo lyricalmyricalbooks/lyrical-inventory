@@ -28,6 +28,20 @@ function coverHtml(book, i = 0) {
   return `<span class="bn-cover is-${COVER_TONES[i % COVER_TONES.length]}" aria-hidden="true"><b>${escapeHtml(book?.title || '')}</b><small>${escapeHtml(book?.author || '')}</small></span>`;
 }
 
+/** A person as a round initial, always the same colour for the same name. */
+function personHtml(name) {
+  const text = String(name || '').trim();
+  const sum = [...text].reduce((n, c) => n + c.codePointAt(0), 0);
+  return `<span class="bn-person is-${COVER_TONES[sum % COVER_TONES.length]}" aria-hidden="true">${escapeHtml(([...text][0] || '?').toUpperCase())}</span>`;
+}
+
+/** A calendar leaf: the day over its month. Empty for a date that can't be read. */
+function dayLeafHtml(date) {
+  const d = new Date(`${String(date || '').slice(0, 10)}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return '<span class="bn-leaf" aria-hidden="true"></span>';
+  return `<span class="bn-leaf" aria-hidden="true"><b>${d.getDate()}</b><small>${escapeHtml(d.toLocaleDateString(undefined, { month: 'short' }))}</small></span>`;
+}
+
 const dayName = d => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 
 const monthOf = h => String(h.date || '').slice(0, 7);
@@ -201,6 +215,8 @@ function renderCustomerTiles(buyers, onList) {
 }
 
 export {
+  personHtml,
+  dayLeafHtml,
   ringHtml,
   barsHtml,
   coverHtml,

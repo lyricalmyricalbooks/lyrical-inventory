@@ -17,7 +17,7 @@
 // eslint's no-undef (an error, checked in CI) is what keeps the import list
 // honest: an identifier that isn't imported fails the build rather than
 // throwing at click time.
-import { renderCustomerTiles } from './bento.js';
+import { dayLeafHtml, personHtml, renderCustomerTiles } from './bento.js';
 import {
   $,
   fetchStripePaymentsForReconcile,
@@ -281,7 +281,7 @@ function renderMailingList() {
         ? `<span style="text-decoration:line-through;color:var(--text3);">${escapeHtml(s.email)}</span> <span class="pill gray" style="font-size:var(--text-2xs);">unsubscribed</span>`
         : `<a href="mailto:${escapeHtml(s.email)}" style="color:var(--gold2);">${escapeHtml(s.email)}</a>`;
       return `<tr${sup ? ' style="opacity:.55;"' : ''}>
-          <td class="lead-cell">${escapeHtml(s.name) || '<span style="color:var(--text4);/* faint-ok: em-dash placeholder */">—</span>'}</td>
+          <td class="lead-cell"><span class="ppl">${personHtml(s.name || s.email)}<span>${escapeHtml(s.name) || '<span style="color:var(--text4);/* faint-ok: em-dash placeholder */">—</span>'}</span></span></td>
           <td>${emailCell}</td>
           <td class="date-cell">${s.added ? fmtD(s.added) : '—'}</td>
           <td><span class="pill gray" style="font-size:var(--text-2xs);">${escapeHtml(s.source || 'Manual')}</span></td>
@@ -829,7 +829,7 @@ function renderCustomersAudience() {
           : `<button class="btn sm gold cust-action-btn" onclick="addBuyerToMailingList(${jsArg(encodeURIComponent(r.email))})" title="Add to your mailing list">＋ List</button>`);
       const supBtn = `<button class="btn sm cust-action-btn" onclick="toggleCustomerSuppress(${jsArg(encodeURIComponent(r.email))})" title="${sup ? 'Allow emailing this buyer again' : 'Exclude from Copy emails & CSV export'}">${sup ? 'Re-subscribe' : 'Unsubscribe'}</button>`;
       return `<tr${sup ? ' style="opacity:.55;"' : ''}>
-        <td class="lead-cell">${escapeHtml(r.name) || '<span style="color:var(--text4);/* faint-ok: em-dash placeholder */">—</span>'}</td>
+        <td class="lead-cell"><span class="ppl">${personHtml(r.name || r.email)}<span>${escapeHtml(r.name) || '<span style="color:var(--text4);/* faint-ok: em-dash placeholder */">—</span>'}</span></span></td>
         <td>${emailCell}</td>
         <td class="r">${r.orders}</td>
         <td class="r">${r.units || '—'}</td>
@@ -1487,14 +1487,15 @@ async function renderCampaigns() {
   draftsList.innerHTML = drafts.length
     ? drafts.map(c => `
       <div class="campaign-row">
+        ${dayLeafHtml(c.createdAt)}
         <div class="campaign-info">
           <div class="campaign-title-row">
             <span class="campaign-subject">${escapeHtml(c.subject)}</span>
             <span class="pill amber" style="font-size:var(--text-3xs);">Draft</span>
           </div>
-          <div class="campaign-meta-info">Created: ${escapeHtml(fmtD(c.createdAt))} · Target: ${escapeHtml(c.segment)}</div>
+          <div class="campaign-meta-info">To: ${escapeHtml(c.segment)} · started ${escapeHtml(fmtD(c.createdAt))}</div>
         </div>
-        <div style="display:flex;gap:6px;">
+        <div class="campaign-row-tools">
           <button class="btn sm cust-action-btn" onclick="editCampaignDraft(${jsArg(c.id)})">Edit</button>
           <button class="btn sm cust-action-btn" onclick="deleteCampaign(${jsArg(c.id)})">Delete</button>
         </div>
@@ -1508,13 +1509,14 @@ async function renderCampaigns() {
 
   sentList.innerHTML = sent.length
     ? sent.map(c => `
-      <div class="campaign-row">
+      <div class="campaign-row is-sent">
+        ${dayLeafHtml(c.sentAt || c.createdAt)}
         <div class="campaign-info">
           <div class="campaign-title-row">
             <span class="campaign-subject">${escapeHtml(c.subject)}</span>
             <span class="pill green" style="font-size:var(--text-3xs);">Sent</span>
           </div>
-          <div class="campaign-meta-info">Sent: ${escapeHtml(c.sentAt || fmtD(c.createdAt))} · Segment: ${escapeHtml(c.segment)}</div>
+          <div class="campaign-meta-info">To: ${escapeHtml(c.segment)}${/ \d/.test(c.sentAt || '') ? ` · ${escapeHtml(String(c.sentAt).slice(11, 16))}` : ''}</div>
         </div>
         <div class="campaign-kpis">
           <div class="campaign-kpi-item">
