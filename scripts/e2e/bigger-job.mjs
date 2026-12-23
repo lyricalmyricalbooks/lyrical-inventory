@@ -43,13 +43,13 @@ await rig.run(async () => {
   });
   await page.locator('[data-agent="enable"]').click();
   await page.waitForSelector('.ag-desk:not([hidden])');
-  const pick = async (n) => {
+  const pick = async (title) => {
     await page.locator('.ag-jobs').click();
-    await page.locator('[data-agent="job-pick"]').nth(n).click();
+    await page.locator('[data-agent="job-pick"]', { hasText: title }).click();
   };
   const card = (key) => page.locator(`[data-plan="${key}"]`).last();
 
-  await pick(0);
+  await pick('Restock list');
   await card('restock').waitFor();
   check(!(await card('restock').locator('[data-agent="plan-numbers"]').isVisible()), 'nothing to press until a number changes');
   await card('restock').locator('[data-plan-row="harbour"]').fill('80');
@@ -62,7 +62,7 @@ await rig.run(async () => {
   await card('restock').locator('.ag-tag', { hasText: /no/i }).waitFor();
   check((await card('restock').locator('[data-plan-row]').count()) === 0, 'the numbers are fixed once a part is answered');
 
-  await pick(6);
+  await pick('Match both apps');
   await card('match').locator('.ag-plan-choice button').nth(1).click();
   const price = () => page.evaluate(() => window.__shotsMain.BOOKS.harbour.listPrice);
   await page.locator('.intel-proposal [data-action="intel.apply"]').last().waitFor();
@@ -76,7 +76,7 @@ await rig.run(async () => {
   await page.waitForFunction(() => window.__shotsMain.BOOKS.harbour.listPrice === 26);
   check(true, 'the yes changes the price here');
 
-  await pick(4);
+  await pick('Shops to write to');
   await card('shops').locator('[data-agent="work"]').click();
   const packed = page.locator('[data-book-id="harbour"]').filter({ visible: true }).first();
   await packed.waitFor();
