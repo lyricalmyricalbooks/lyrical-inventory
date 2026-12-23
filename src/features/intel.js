@@ -233,6 +233,12 @@ const TOOL_LABELS = {
   sortBank: 'changes for you to approve',
   changeSettings: 'changes for you to approve',
   prepareButton: 'a button for you to press',
+  openCallStep: 'a button for you to press',
+  readerStep: 'a button for you to press',
+  shippingStep: 'a button for you to press',
+  moneyStep: 'a button for you to press',
+  tidyStep: 'a button for you to press',
+  appStep: 'a button for you to press',
   planJob: 'both apps',
 };
 

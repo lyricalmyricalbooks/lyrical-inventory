@@ -9,7 +9,7 @@ import { renderSettingsView } from '../src/agent/views/settings-view.js';
 import { runVertexTurn } from '../src/lib/vertex-chat.js';
 import { closeIntelExchange } from '../src/lib/intel-history.js';
 import { executeTool } from '../src/agent/planner.js';
-import { preparePress } from '../src/agent/press-rules.js';
+import { preparePress, prepareStep } from '../src/agent/press-rules.js';
 import { prepareChanges, prepareEntries } from '../src/agent/entries.js';
 
 const nothing = { edits: [], jobs: [], site: [] };
@@ -35,7 +35,7 @@ describe('the practice questions', () => {
     const { records } = practiceShop();
     for (const t of TASKS.filter((x) => x.button)) {
       const args = { ...t.button, ...(t.button.do === 'buy_labels' ? { orders: ['2051'] } : {}), ...(t.button.do === 'send_newsletter' ? { subject: 'Low Tide', words: 'Low Tide is out.' } : {}) };
-      const out = await preparePress(args, entriesOf(records, TODAY));
+      const out = t.tool ? await prepareStep(t.tool, t.args, entriesOf(records, TODAY)) : await preparePress(args, entriesOf(records, TODAY));
       expect(out.error, t.words).toBeUndefined();
       const buttons = [out.batch.items[0].press];
       expect(grade(t, { ...nothing, text: 'The button is there.', buttons }), t.words).toBe('right');

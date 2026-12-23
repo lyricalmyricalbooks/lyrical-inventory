@@ -405,3 +405,157 @@ describe('being paid', () => {
     expect(find({ kind: 'saved_fair' }).records || []).toHaveLength(0);
   });
 });
+
+describe('taxes and tidying', () => {
+  const ids = (kind) => (find({ kind, limit: 50 }).records || []);
+  const tax = () => app.main.TAX_CENTER;
+  const cost = (id, desc, amount, date, more = {}) => ({ id, desc, vendor: desc, amount, currency: 'CAD', baseAmount: amount, date, cat: 'Office expenses', ...more });
+  const today = new Date().toISOString().slice(0, 10);
+  const ago = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+  beforeEach(async () => {
+    window._fbSaveSettings = async () => true;
+    window._fbSaveTaxCenter = async () => true;
+    localStorage.removeItem('lm_dismissed_receipt_notices');
+    await app.resetBook('night', { hist: [], ledger: [], stores: [], expenses: [], artistPayouts: [], invoices: [] });
+    Object.assign(tax(), {
+      businessExpenses: [
+        cost('b1', 'Paper House', 84.2, ago(20), { receiptUrl: 'https://example.com/a.pdf' }), cost('b2', 'Paper House', 84.2, ago(20)),
+        cost('m1', 'Ink Shop', 20, ago(100)), cost('m2', 'Ink Shop', 31, ago(80)), cost('m3', 'Ink Shop', 42, ago(60)), cost('m4', 'Ink Shop', 27, ago(40)), cost('m5', 'Ink Shop', 28, ago(30), { cat: 'Travel expenses' }),
+      ],
+      recurring: [{ id: 's1', desc: 'Mail Tool', amount: 20, currency: 'CAD', cat: 'Office expenses', frequency: 'monthly', day: 1, startDate: ago(200), bankMatch: 'mail tool', receiptSenders: ['bills@example.com'] }],
+      pendingExpenses: [{ id: 'p1', desc: 'Booth deposit', estAmount: 300, currency: 'CAD', expectedDate: today }], deductionNotes: {}, quietChecks: {}, subscriptionLog: [],
+    });
+    delete tax()._preview;
+  });
+  const check = (words) => ids('check').find((c) => c.what.includes(words))?.id;
+
+  it('takes out a cost that is in twice, and puts it back', async () => {
+    const id = check('twice');
+    expect(id).toBeTruthy();
+    const b = await stage('tidyStep', { do: 'remove_double', id });
+    expect(drawn(b).textContent).toContain('Take out the copy');
+    await press(b);
+    expect(tax().businessExpenses.filter((e) => e.vendor === 'Paper House')).toHaveLength(1);
+    await doIt('tidyStep', { do: 'undo_last_check' });
+    expect(tax().businessExpenses.filter((e) => e.vendor === 'Paper House')).toHaveLength(2);
+  });
+  it('moves one shop’s costs to one category', async () => {
+    await doIt('tidyStep', { do: 'move_shop_costs', id: check('categories') });
+    expect(tax().businessExpenses.find((e) => e.id === 'm5').cat).toBe('Office expenses');
+    expect(await refusal('tidyStep', { do: 'move_shop_costs', id: check('twice') })).toContain('two places');
+  });
+  it('puts checks off, leaves them, and shows them all again', async () => {
+    const id = check('twice'); const before = ids('check').length;
+    await doIt('tidyStep', { do: 'put_check_off', ids: [id] });
+    expect(check('twice')).toBeUndefined();
+    await doIt('tidyStep', { do: 'leave_check', ids: [ids('check')[0].id] });
+    expect(ids('check').length).toBeLessThan(before - 1);
+    await doIt('tidyStep', { do: 'show_all_checks' });
+    expect(ids('check')).toHaveLength(before);
+    expect(await refusal('tidyStep', { do: 'show_all_checks' })).toContain('Nothing was put off');
+  });
+  it('stops checking a shop and starts again', async () => {
+    await doIt('tidyStep', { do: 'never_check_shop', id: check('categories') });
+    expect(check('categories')).toBeUndefined();
+    expect(ids('quiet_shop')[0].shop).toBe('Ink Shop');
+    await doIt('tidyStep', { do: 'check_shop_again', id: ids('quiet_shop')[0].id });
+    expect(check('categories')).toBeTruthy();
+  });
+  it('looks after a cost still to come and what a subscription learned', async () => {
+    await doIt('tidyStep', { do: 'remind_cost_later', id: ids('waiting_cost')[0].id, days: 10 });
+    expect(tax().pendingExpenses[0].remindOn > today).toBe(true);
+    expect(await refusal('tidyStep', { do: 'remind_cost_later', id: ids('waiting_cost')[0].id, days: 0 })).toContain('how many days');
+    await doIt('tidyStep', { do: 'forget_subscription_links', id: 'subscription::s1' });
+    expect(tax().recurring[0].bankMatch || '').toBe('');
+    expect(await refusal('tidyStep', { do: 'forget_subscription_links', id: 'subscription::s1' })).toContain('nothing yet');
+    expect(await refusal('tidyStep', { do: 'keep_charge_day', id: 'subscription::s1' })).toContain('another day');
+  });
+  it('takes and leaves what the app suggests about a subscription, and puts back what it did itself', async () => {
+    const charge = (id, months, amount) => { const d = new Date(); d.setMonth(d.getMonth() - months, 1); return cost(id, 'Mail Tool', amount, d.toISOString().slice(0, 10), { recurringId: 's1', recurringPeriod: d.toISOString().slice(0, 7), receiptAmount: amount, receiptDate: d.toISOString().slice(0, 10), receiptUrl: 'https://example.com/r.pdf' }); };
+    tax().businessExpenses = [charge('c1', 3, 26), charge('c2', 2, 26), charge('c3', 1, 26)];
+    const idea = ids('subscription_idea')[0];
+    expect(idea?.subscription).toBe('Mail Tool');
+    const b = await stage('tidyStep', { do: 'take_subscription_idea', id: idea.id });
+    expect(drawn(b).textContent).toMatch(/Change it to .*26\.00/);
+    await doIt('tidyStep', { do: 'leave_subscription_idea', id: idea.id });
+    expect(ids('subscription_idea').map((i) => i.id)).not.toContain(idea.id);
+  });
+  it('puts notices away and brings them back, and says when Stripe is missing', async () => {
+    await doIt('tidyStep', { do: 'hide_receipt_notice', notice: 'missing' });
+    expect(await refusal('tidyStep', { do: 'hide_receipt_notice', notice: 'missing' })).toContain('already');
+    await doIt('tidyStep', { do: 'show_put_away', where: 'receipts' });
+    expect(await refusal('tidyStep', { do: 'show_put_away', where: 'receipts' })).toContain('Nothing was put away');
+    tax().settings.stripeKey = '';
+    const { getInvoiceSettings, saveInvoiceSettingsObj } = await import('../src/features/invoices.js');
+    saveInvoiceSettingsObj({ ...getInvoiceSettings(), stripeKey: '' });
+    expect(await refusal('tidyStep', { do: 'file_stripe_fees' })).toContain('not connected');
+  });
+});
+
+describe('copies and this device', () => {
+  const ids = (kind) => (find({ kind, limit: 50 }).records || []);
+  const night = () => app.main.states.night;
+  let kept; let saves;
+  beforeEach(async () => {
+    kept = {}; saves = true;
+    window._fbSaveSettings = async () => true;
+    window._fbSaveCatalog = async () => true;
+    window._fbSave = async () => true;
+    window._fbSaveBackupSnapshot = async (id, snap) => { if (!saves) throw Error('offline'); kept[id] = JSON.parse(JSON.stringify(snap)); };
+    window._fbLoadBackupSnapshot = async (id) => kept[id] || null;
+    window._fbDeleteBackupSnapshot = async () => {};
+    const manifest = [];
+    const load = window._fbLoadSettings;
+    window._fbLoadSettings = async (key, o) => (/backup/i.test(key) ? manifest : load(key, o));
+    app.main.onlineCopies().length = 0;
+    localStorage.removeItem('lyrical_sync_conflicts_v1');
+    await app.resetBook('night', { hist: [{ num: '#1', qty: 1, price: 40, date: '2026-12-01', chan: 'Direct' }], ledger: [], stores: [], expenses: [], artistPayouts: [], invoices: [] });
+    vi.useFakeTimers({ toFake: ['setTimeout'], shouldAdvanceTime: true });
+  });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('saves a copy, and puts one book back from it after it was emptied', async () => {
+    await doIt('appStep', { do: 'save_copy' });
+    expect(ids('backup')).toHaveLength(1);
+    const copy = ids('backup')[0].id;
+    await doIt('appStep', { do: 'empty_book', bookId: 'night' });
+    expect(night().hist).toHaveLength(0);
+    expect(Object.keys(kept).length).toBeGreaterThan(0);
+    expect(await refusal('appStep', { do: 'restore_book', id: copy, book: 'No Such Book' })).toContain('Night Walks');
+    const b = await stage('appStep', { do: 'restore_book', id: copy, book: 'night walks' });
+    expect(drawn(b).textContent).toContain('1 sale');
+    await press(b);
+    expect(night().hist).toHaveLength(1);
+  });
+  it('changes nothing when no copy could be made first', async () => {
+    saves = false;
+    const card = await doIt('appStep', { do: 'empty_book', bookId: 'night' });
+    expect(card.textContent).toContain('nothing was changed');
+    expect(night().hist).toHaveLength(1);
+  });
+  it('settles a record two devices changed', async () => {
+    const row = night().hist[0];
+    const clash = (id) => ({ id, bookId: 'night', bookTitle: 'Night Walks', part: 'hist', key: 'x', kept: { ...row }, other: { ...row, price: 35 }, at: Date.now() });
+    localStorage.setItem('lyrical_sync_conflicts_v1', JSON.stringify([clash('k1'), clash('k2')]));
+    const [one, two] = ids('clash');
+    expect(one.differs.join()).toMatch(/price/i);
+    await doIt('appStep', { do: 'keep_my_version', id: one.id });
+    expect(night().hist[0].price).toBe(40);
+    await doIt('appStep', { do: 'use_other_version', id: two.id });
+    expect(night().hist.at(-1).price).toBe(35);
+    expect(ids('clash')).toHaveLength(0);
+  });
+  it('converts old amounts, or only marks them', async () => {
+    expect(await refusal('appStep', { do: 'restate_currency', bookId: 'night', how: 'convert' })).toContain('already');
+    expect(await refusal('appStep', { do: 'restate_currency', bookId: 'night', from: 'EUR' })).toContain('relabel');
+    const b = await stage('appStep', { do: 'restate_currency', bookId: 'night', from: 'EUR', how: 'convert', rate: 1.5 });
+    expect(drawn(b).textContent).toContain('1 EUR is 1.5 CAD');
+    await press(b);
+    expect(night().hist[0].price).toBe(60);
+    expect(await refusal('appStep', { do: 'restate_currency', bookId: 'night', from: 'EUR', how: 'convert', rate: 1.5 })).toContain('already');
+  });
+  it('says what this device can’t do', async () => {
+    expect(await refusal('appStep', { do: 'receipts_to_folder' })).toContain('folder');
+    expect(await refusal('appStep', { do: 'device_news', news: 'orders', on: false })).toContain('does not tell you');
+  });
+});

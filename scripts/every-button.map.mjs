@@ -11,7 +11,7 @@ export const LOOKS = names(`
   acceptIntelDisclosure addInvoiceItem addProfitTier addRecurringRateChange applyAll applyBatchExpenseBulk applyBulkCategoryToEmailDrafts
   applyCalculatedProdCost applyDiscountPreset applyInvoiceDueTerm attemptCloseModal batchExpenseAddBlankRow batchExpenseDrop
   batchExpenseFilesChosen bulkApplyQty clearAddStoreForm clearConSearch clearHistSearch clearIntelThread clearNotificationHistory
-  clearShippoDestSelection cloudcosts.month cloudcosts.toggle deselectDuplicateBatchExpenses deselectDuplicateEmailDrafts dismissPwaUpdate
+  clearShippoDestSelection lc.gmail tcPendingRemindIn removeLetterheadLogo cloudcosts.month cloudcosts.toggle deselectDuplicateBatchExpenses deselectDuplicateEmailDrafts dismissPwaUpdate
   editInvoiceFromView editCampaignDraft editArtistPayout expFileChosen expFileDrop expFileClear fairKitModeChanged fairKitSearchFilter
   fairKitSelectAll fairKitSelectionChanged fairOpenCharge fairOpenSummary fairOpenToday fairShareSummary fairShowQR fairSetName fairSetCurrency
   fkPresetSelected fkFocusFirstGap formatLetterhead handleSelectExistingStore histSearchInput insertTemplateTag invoice.togglePayBox
@@ -192,6 +192,36 @@ export const BY = {
   keep_fair: names('fkSaveFairPreset'),
   delete_saved_fair: names('fkDeleteFairPreset'),
   till_rates: names('posConfigureRates'),
+  // Taxes and tidying (src/agent/steps/tidy.js)
+  put_check_off: names('lc.snooze snoozeDeductionGap'),
+  leave_check: names('lc.dismiss dismissDeductionGap'),
+  never_check_shop: names('lc.quiet'),
+  check_shop_again: names('lc.unquiet'),
+  show_all_checks: names('lc.restore restoreDeductionGaps'),
+  move_shop_costs: names('lc.mixedcat'),
+  remove_double: names('lc.remove'),
+  find_rates: names('lc.rates'),
+  undo_last_check: names('lc.undo'),
+  remind_cost_later: names('snoozePendingExpense'),
+  keep_charge_day: names('tcKeepRecurringDay'),
+  take_subscription_idea: names('tc.rec.apply'),
+  leave_subscription_idea: names('tc.rec.dismiss'),
+  undo_subscription_change: names('tc.rec.undoLog'),
+  forget_subscription_links: names('tc.rec.clearSignals'),
+  file_stripe_fees: names('insertStripeFeesIntoLedger'),
+  hide_receipt_notice: names('dismissReceiptNotice'),
+  show_put_away: names('resetDismissedReceiptNotices restoreDismissedTodoSignals'),
+  // Copies and this device (src/agent/steps/app.js)
+  save_copy: names('createSystemBackup createSystemBackupNow'),
+  restore_everything: names('restoreSystemBackup'),
+  restore_book: names('restoreBookFromBackup applyBookRestore'),
+  empty_book: names('resetBookData'),
+  book_from_sheet: names('restoreBookDataFromSheets'),
+  keep_my_version: names('keepSyncConflict'),
+  use_other_version: names('restoreSyncConflict'),
+  restate_currency: names('restateBookCurrency'),
+  device_news: names('notify.switch toggleStripePaidNotify'),
+  receipts_to_folder: names('reclaimCloudReceiptsNow'),
 };
 
 /** Not the assistant's, and why. Keys, passwords, signing in and connected accounts are always the owner's own (23 December 2026). */
@@ -216,18 +246,9 @@ export const OWN = {
   'A photo or a file from this device, read by the app itself': names(`
     addReceiptsFromModal addReceiptsToExpense attachReceiptToExpenseRow relinkEditExpenseReceipt runReceiptOrganizer scanAllBatchExpenses
     scanProjectReceiptWithAI scanReceiptWithAI applyBatchScanFix batchScanAndRelinkReceipts import removeEditExpenseReceipt
-    removeReceiptFromExpense handleOcCsvDrop handleOcCsvUpload triggerOcCsvUpload`),
+    removeReceiptFromExpense handleOcCsvDrop handleOcCsvUpload triggerOcCsvUpload
+    handleBackupImportFile handleBookRestoreImportFile handleImportFile confirmImport import.dateOrder`),
 };
 
 /** Not something to ask the assistant for yet, by screen. Shorten these: take a name out as soon as it can. */
-export const NOT_YET = {
-  'Taxes and tidying': names(`
-    dismissDeductionGap dismissReceiptNotice insertStripeFeesIntoLedger lc.dismiss lc.gmail lc.mixedcat lc.quiet
-    lc.rates lc.remove lc.restore lc.snooze lc.undo lc.unquiet resetDismissedReceiptNotices restoreDeductionGaps restoreDismissedTodoSignals
-    snoozeDeductionGap snoozePendingExpense tcPendingRemindIn tcKeepRecurringDay tc.rec.apply tc.rec.clearSignals tc.rec.dismiss
-    tc.rec.undoLog`),
-  'Backups and starting over': names(`
-    handleBackupImportFile handleBookRestoreImportFile handleImportFile confirmImport resetBookData restoreBookDataFromSheets applyBookRestore
-    restoreBookFromBackup restoreSystemBackup keepSyncConflict restoreSyncConflict import.dateOrder createSystemBackup createSystemBackupNow`),
-  'The app itself': names('notify.switch toggleStripePaidNotify reclaimCloudReceiptsNow restateBookCurrency removeLetterheadLogo'),
-};
+export const NOT_YET = {};

@@ -1248,6 +1248,194 @@ function _tcFindSuggestion(id) {
   return _tcRecurringSuggestions.find(s => s && s.id === id) || null;
 }
 
+/** Do what one suggestion about a subscription says. True when it is saved. */
+async function applySubscriptionIdea(id) {
+  const sug = _tcFindSuggestion(id);
+  if (!sug) return false;
+  await loadTaxCenter();
+  if (!TAX_CENTER.recurring) TAX_CENTER.recurring = [];
+  _tcEnsureRecurringIds();
+
+  if (sug.kind === 'new-subscription') {
+    const record = subscriptionFromSeries(sug.payload?.series);
+    if (!record) return false;
+    const created = addSubscriptionFromBank(record);
+    if (!created) { showToast('⚠ Could not add subscription', 'err'); return false; }
+    if ((await saveTaxCenter()) === false) { showToast('⚠ Could not save subscription', 'err'); return false; }
+    renderTaxCenter();
+    showToast(`✓ Added ${created.desc} to subscriptions`);
+    return true;
+  }
+
+  const sub = _tcFindRecurring(sug.subId);
+  if (!sub) { showToast('⚠ Subscription not found', 'err'); return false; }
+
+  if (sug.kind === 'price-change' || sug.kind === 'price-drift') {
+    const { effectiveFrom, newAmount, note } = sug.payload || {};
+    const patch = priceChangeFrom(sub, effectiveFrom, newAmount);
+    if (!patch) { showToast('⚠ Could not build price change', 'err'); return false; }
+    if (patch.rateChanges && note) {
+      patch.rateChanges = patch.rateChanges.map(r => (r.effectiveFrom === effectiveFrom ? { ...r, note } : r));
+    }
+    const prevAmount = sub.amount;
+    const prevRates = sub.rateChanges;
+    Object.assign(sub, patch);
+    if ((await saveTaxCenter()) === false) {
+      sub.amount = prevAmount; sub.rateChanges = prevRates;
+      showToast('⚠ Could not save price update', 'err');
+      return false;
+    }
+    renderTaxCenter();
+    showToast(`✓ ${sub.desc} updated to ${fmt(newAmount, sub.currency || 'CAD')}`);
+    return true;
+  }
+
+  if (sug.kind === 'stop') {
+    const prev = sub.paused;
+    sub.paused = true;
+    if ((await saveTaxCenter()) === false) {
+      sub.paused = prev;
+      showToast('⚠ Could not pause subscription', 'err');
+      return false;
+    }
+    renderTaxCenter();
+    showToast(`⏸ ${sub.desc} paused`);
+    return true;
+  }
+
+  if (sug.kind === 'resume') {
+    if (sub.endDate) {
+      const prevEnd = sub.endDate;
+      sub.endDate = '';
+      if (!sub.paused) {
+        processRecurringExpenses();
+        if ((await saveTaxCenter()) === false) {
+          sub.endDate = prevEnd;
+          showToast('⚠ Could not resume subscription', 'err');
+          return false;
+        }
+        renderTaxCenter();
+        showToast(`▶ ${sub.desc} resumed`);
+        return true;
+      }
+    }
+    await toggleRecurringPause(sub.id);
+    return true;
+  }
+
+  if (sug.kind === 'day-shift') {
+    if (sug.payload?.canAutoApply && Array.isArray(sug.payload.rateChanges)) {
+      const prev = sub.rateChanges;
+      sub.rateChanges = sug.payload.rateChanges;
+      if ((await saveTaxCenter()) === false) {
+        sub.rateChanges = prev;
+        showToast('⚠ Could not save the new charge day', 'err');
+        return false;
+      }
+      renderTaxCenter();
+      showToast(`✓ ${sub.desc} now charges on ${ordinalDay(sug.payload.day)}, from ${sug.payload.nextDate}`);
+    } else {
+      openRecurringEditor(sub.id);
+      return false;
+    }
+    return true;
+  }
+
+  if (sug.kind === 'cadence') {
+    openRecurringEditor(sub.id);
+    showToast(`Check the cadence and amount for ${sub.desc}`);
+  }
+  return false;
+}
+
+/** Stop showing one suggestion. True when that is saved. */
+async function dismissSubscriptionIdea(id) {
+  const sug = _tcFindSuggestion(id);
+  if (!sug) return false;
+  await loadTaxCenter();
+  if (sug.kind === 'new-subscription') {
+    if (!TAX_CENTER.settings) TAX_CENTER.settings = {};
+    const prev = TAX_CENTER.settings.dismissedRecurringSeries;
+    TAX_CENTER.settings.dismissedRecurringSeries = { ...(prev || {}), [sug.fingerprint]: Date.now() };
+    if ((await saveTaxCenter()) === false) {
+      TAX_CENTER.settings.dismissedRecurringSeries = prev;
+      showToast('⚠ Could not save dismissal', 'err');
+      return false;
+    }
+    renderTaxCenter();
+    return true;
+  }
+  const sub = _tcFindRecurring(sug.subId);
+  if (!sub) return false;
+  const prev = sub.suggestionDismissals;
+  const prevDay = sub.dayHintDismissed;
+  sub.suggestionDismissals = { ...(prev || {}), [sug.fingerprint]: Date.now() };
+  if (sug.kind === 'day-shift' && sug.payload?.day) sub.dayHintDismissed = Number(sug.payload.day);
+  if ((await saveTaxCenter()) === false) {
+    sub.suggestionDismissals = prev;
+    sub.dayHintDismissed = prevDay;
+    showToast('⚠ Could not save dismissal', 'err');
+    return false;
+  }
+  renderTaxCenter();
+  return true;
+}
+
+/** Put back something the app changed on a subscription by itself. True when it is saved. */
+async function undoSubscriptionChange(entryId) {
+  if (!entryId) return false;
+  await loadTaxCenter({ ratesInBackground: true });
+  const res = undoSubscriptionLogEntry({
+    entryId,
+    subscriptions: TAX_CENTER.recurring || [],
+    expenses: TAX_CENTER.businessExpenses || [],
+    subscriptionLog: TAX_CENTER.subscriptionLog || [],
+    baseCurrency: TAX_CENTER.settings?.baseCurrency || 'CAD',
+    fxRates: _fxRateCache,
+  });
+  if (!res?.ok) return false;
+  const prevRecurring = TAX_CENTER.recurring;
+  const prevExpenses = TAX_CENTER.businessExpenses;
+  const prevLog = TAX_CENTER.subscriptionLog;
+  TAX_CENTER.recurring = res.subscriptions;
+  TAX_CENTER.businessExpenses = res.expenses;
+  TAX_CENTER.subscriptionLog = res.subscriptionLog;
+  if ((await saveTaxCenter()) === false) {
+    TAX_CENTER.recurring = prevRecurring;
+    TAX_CENTER.businessExpenses = prevExpenses;
+    TAX_CENTER.subscriptionLog = prevLog;
+    showToast('⚠ Could not save undo', 'err');
+    return false;
+  }
+  await _tcPersistBankUpdates({ releaseIds: res.bankReleaseIds });
+  if (typeof calculateFinancials === 'function') calculateFinancials();
+  renderTaxCenter();
+  showToast(`↩ Undid automatic adjustment on ${res.entry?.subName || 'subscription'}`);
+  return true;
+}
+
+/** Forget the bank words and email senders a subscription has learned. True when it is saved. */
+async function forgetSubscriptionLinks(subId) {
+  if (!subId) return false;
+  await loadTaxCenter({ ratesInBackground: true });
+  const sub = _tcFindRecurring(subId);
+  if (!sub) return false;
+  const prevBankMatch = sub.bankMatch;
+  const prevSenders = sub.receiptSenders;
+  delete sub.bankMatch;
+  delete sub.receiptSenders;
+  if ((await saveTaxCenter()) === false) {
+    if (prevBankMatch !== undefined) sub.bankMatch = prevBankMatch;
+    if (prevSenders !== undefined) sub.receiptSenders = prevSenders;
+    showToast('⚠ Could not clear learned links', 'err');
+    return false;
+  }
+  _tcRenderRecurringSignals(sub);
+  _tcRenderRecurringSubscriptions();
+  showToast('Cleared learned bank & email links');
+  return true;
+}
+
 function _tcWireRecurringSuggestionActions() {
   if (registeredActions().includes('tc.rec.apply')) return;
   registerActions({
@@ -1256,102 +1444,7 @@ function _tcWireRecurringSuggestionActions() {
       _tcRecSugExpanded = !_tcRecSugExpanded;
       _tcRenderRecurringSubscriptions();
     },
-    'tc.rec.apply': async (el) => {
-      const sug = _tcFindSuggestion(el.dataset.sugId);
-      if (!sug) return;
-      await loadTaxCenter();
-      if (!TAX_CENTER.recurring) TAX_CENTER.recurring = [];
-      _tcEnsureRecurringIds();
-
-      if (sug.kind === 'new-subscription') {
-        const record = subscriptionFromSeries(sug.payload?.series);
-        if (!record) return;
-        const created = addSubscriptionFromBank(record);
-        if (!created) { showToast('⚠ Could not add subscription', 'err'); return; }
-        if ((await saveTaxCenter()) === false) { showToast('⚠ Could not save subscription', 'err'); return; }
-        renderTaxCenter();
-        showToast(`✓ Added ${created.desc} to subscriptions`);
-        return;
-      }
-
-      const sub = _tcFindRecurring(sug.subId);
-      if (!sub) { showToast('⚠ Subscription not found', 'err'); return; }
-
-      if (sug.kind === 'price-change' || sug.kind === 'price-drift') {
-        const { effectiveFrom, newAmount, note } = sug.payload || {};
-        const patch = priceChangeFrom(sub, effectiveFrom, newAmount);
-        if (!patch) { showToast('⚠ Could not build price change', 'err'); return; }
-        if (patch.rateChanges && note) {
-          patch.rateChanges = patch.rateChanges.map(r => (r.effectiveFrom === effectiveFrom ? { ...r, note } : r));
-        }
-        const prevAmount = sub.amount;
-        const prevRates = sub.rateChanges;
-        Object.assign(sub, patch);
-        if ((await saveTaxCenter()) === false) {
-          sub.amount = prevAmount; sub.rateChanges = prevRates;
-          showToast('⚠ Could not save price update', 'err');
-          return;
-        }
-        renderTaxCenter();
-        showToast(`✓ ${sub.desc} updated to ${fmt(newAmount, sub.currency || 'CAD')}`);
-        return;
-      }
-
-      if (sug.kind === 'stop') {
-        const prev = sub.paused;
-        sub.paused = true;
-        if ((await saveTaxCenter()) === false) {
-          sub.paused = prev;
-          showToast('⚠ Could not pause subscription', 'err');
-          return;
-        }
-        renderTaxCenter();
-        showToast(`⏸ ${sub.desc} paused`);
-        return;
-      }
-
-      if (sug.kind === 'resume') {
-        if (sub.endDate) {
-          const prevEnd = sub.endDate;
-          sub.endDate = '';
-          if (!sub.paused) {
-            processRecurringExpenses();
-            if ((await saveTaxCenter()) === false) {
-              sub.endDate = prevEnd;
-              showToast('⚠ Could not resume subscription', 'err');
-              return;
-            }
-            renderTaxCenter();
-            showToast(`▶ ${sub.desc} resumed`);
-            return;
-          }
-        }
-        await toggleRecurringPause(sub.id);
-        return;
-      }
-
-      if (sug.kind === 'day-shift') {
-        if (sug.payload?.canAutoApply && Array.isArray(sug.payload.rateChanges)) {
-          const prev = sub.rateChanges;
-          sub.rateChanges = sug.payload.rateChanges;
-          if ((await saveTaxCenter()) === false) {
-            sub.rateChanges = prev;
-            showToast('⚠ Could not save the new charge day', 'err');
-            return;
-          }
-          renderTaxCenter();
-          showToast(`✓ ${sub.desc} now charges on ${ordinalDay(sug.payload.day)}, from ${sug.payload.nextDate}`);
-        } else {
-          openRecurringEditor(sub.id);
-        }
-        return;
-      }
-
-      if (sug.kind === 'cadence') {
-        openRecurringEditor(sub.id);
-        showToast(`Check the cadence and amount for ${sub.desc}`);
-      }
-    },
+    'tc.rec.apply': (el) => applySubscriptionIdea(el.dataset.sugId),
     'tc.rec.secondary': (el) => {
       const sug = _tcFindSuggestion(el.dataset.sugId);
       if (!sug) return;
@@ -1380,36 +1473,7 @@ function _tcWireRecurringSuggestionActions() {
         })();
       }
     },
-    'tc.rec.dismiss': async (el) => {
-      const sug = _tcFindSuggestion(el.dataset.sugId);
-      if (!sug) return;
-      await loadTaxCenter();
-      if (sug.kind === 'new-subscription') {
-        if (!TAX_CENTER.settings) TAX_CENTER.settings = {};
-        const prev = TAX_CENTER.settings.dismissedRecurringSeries;
-        TAX_CENTER.settings.dismissedRecurringSeries = { ...(prev || {}), [sug.fingerprint]: Date.now() };
-        if ((await saveTaxCenter()) === false) {
-          TAX_CENTER.settings.dismissedRecurringSeries = prev;
-          showToast('⚠ Could not save dismissal', 'err');
-          return;
-        }
-        renderTaxCenter();
-        return;
-      }
-      const sub = _tcFindRecurring(sug.subId);
-      if (!sub) return;
-      const prev = sub.suggestionDismissals;
-      const prevDay = sub.dayHintDismissed;
-      sub.suggestionDismissals = { ...(prev || {}), [sug.fingerprint]: Date.now() };
-      if (sug.kind === 'day-shift' && sug.payload?.day) sub.dayHintDismissed = Number(sug.payload.day);
-      if ((await saveTaxCenter()) === false) {
-        sub.suggestionDismissals = prev;
-        sub.dayHintDismissed = prevDay;
-        showToast('⚠ Could not save dismissal', 'err');
-        return;
-      }
-      renderTaxCenter();
-    },
+    'tc.rec.dismiss': (el) => dismissSubscriptionIdea(el.dataset.sugId),
     'tc.rec.preview': () => updateRecurringPreview(),
     'tc.rec.checkNow': async () => {
       if (_tcMonitorBusy) return;
@@ -1452,37 +1516,7 @@ function _tcWireRecurringSuggestionActions() {
         showToast('✓ Checked live · all subscriptions up to date');
       }
     },
-    'tc.rec.undoLog': async (el) => {
-      const entryId = el.dataset.logId;
-      if (!entryId) return;
-      await loadTaxCenter({ ratesInBackground: true });
-      const res = undoSubscriptionLogEntry({
-        entryId,
-        subscriptions: TAX_CENTER.recurring || [],
-        expenses: TAX_CENTER.businessExpenses || [],
-        subscriptionLog: TAX_CENTER.subscriptionLog || [],
-        baseCurrency: TAX_CENTER.settings?.baseCurrency || 'CAD',
-        fxRates: _fxRateCache,
-      });
-      if (!res?.ok) return;
-      const prevRecurring = TAX_CENTER.recurring;
-      const prevExpenses = TAX_CENTER.businessExpenses;
-      const prevLog = TAX_CENTER.subscriptionLog;
-      TAX_CENTER.recurring = res.subscriptions;
-      TAX_CENTER.businessExpenses = res.expenses;
-      TAX_CENTER.subscriptionLog = res.subscriptionLog;
-      if ((await saveTaxCenter()) === false) {
-        TAX_CENTER.recurring = prevRecurring;
-        TAX_CENTER.businessExpenses = prevExpenses;
-        TAX_CENTER.subscriptionLog = prevLog;
-        showToast('⚠ Could not save undo', 'err');
-        return;
-      }
-      await _tcPersistBankUpdates({ releaseIds: res.bankReleaseIds });
-      if (typeof calculateFinancials === 'function') calculateFinancials();
-      renderTaxCenter();
-      showToast(`↩ Undid automatic adjustment on ${res.entry?.subName || 'subscription'}`);
-    },
+    'tc.rec.undoLog': (el) => undoSubscriptionChange(el.dataset.logId),
     'tc.rec.ackLog': async (el) => {
       const entryId = el.dataset.logId;
       if (!entryId) return;
@@ -1503,27 +1537,24 @@ function _tcWireRecurringSuggestionActions() {
       _tcLogHistoryExpanded = !_tcLogHistoryExpanded;
       _tcRenderRecurringSubscriptions();
     },
-    'tc.rec.clearSignals': async (el) => {
-      const subId = el.dataset.subId;
-      if (!subId) return;
-      await loadTaxCenter({ ratesInBackground: true });
-      const sub = _tcFindRecurring(subId);
-      if (!sub) return;
-      const prevBankMatch = sub.bankMatch;
-      const prevSenders = sub.receiptSenders;
-      delete sub.bankMatch;
-      delete sub.receiptSenders;
-      if ((await saveTaxCenter()) === false) {
-        if (prevBankMatch !== undefined) sub.bankMatch = prevBankMatch;
-        if (prevSenders !== undefined) sub.receiptSenders = prevSenders;
-        showToast('⚠ Could not clear learned links', 'err');
-        return;
-      }
-      _tcRenderRecurringSignals(sub);
-      _tcRenderRecurringSubscriptions();
-      showToast('Cleared learned bank & email links');
-    },
+    'tc.rec.clearSignals': (el) => forgetSubscriptionLinks(el.dataset.subId),
   });
+}
+
+function _tcBuildSuggestions(subs, now) {
+  return buildSubscriptionSuggestions({
+    subscriptions: subs,
+    expenses: TAX_CENTER.businessExpenses || [],
+    bankData: _tcGetBankCheckData(),
+    receiptDrafts: getWaitingReceiptDrafts(),
+    dismissedSeries: TAX_CENTER.settings?.dismissedRecurringSeries || {},
+    now,
+  });
+}
+/** What the app suggests about the subscriptions right now, whether or not their panel is drawn. */
+function subscriptionIdeas() {
+  _tcRecurringSuggestions = _tcBuildSuggestions(TAX_CENTER.recurring || [], new Date()).suggestions || [];
+  return _tcRecurringSuggestions;
 }
 
 function _tcRenderRecurringSuggestions(result) {
@@ -1632,15 +1663,16 @@ async function tcMoveRecurringDay(id, day) {
 async function tcKeepRecurringDay(id, day) {
   await loadTaxCenter();
   const sub = _tcFindRecurring(id);
-  if (!sub) return;
+  if (!sub) return false;
   const previous = sub.dayHintDismissed;
   sub.dayHintDismissed = Number(day);
   if ((await saveTaxCenter()) === false) {
     sub.dayHintDismissed = previous;
     showToast('⚠ Could not save that', 'err');
-    return;
+    return false;
   }
   renderTaxCenter();
+  return true;
 }
 
 function _tcRenderRecurringFilters(counts) {
@@ -1670,15 +1702,7 @@ function _tcRenderRecurringSubscriptions() {
   const subs = TAX_CENTER.recurring || [];
 
   _tcWireRecurringSuggestionActions();
-  const bankData = _tcGetBankCheckData();
-  const sugResult = buildSubscriptionSuggestions({
-    subscriptions: subs,
-    expenses: TAX_CENTER.businessExpenses || [],
-    bankData,
-    receiptDrafts: getWaitingReceiptDrafts(),
-    dismissedSeries: TAX_CENTER.settings?.dismissedRecurringSeries || {},
-    now,
-  });
+  const sugResult = _tcBuildSuggestions(subs, now);
 
   const summary = summarizeRecurring(subs, _fxRateCache, baseCurrency, now);
   _tcRenderRecurringMonitorBar(subs, readSubscriptionMonitorState(), sugResult);
@@ -2527,6 +2551,7 @@ async function snoozePendingExpense(id, days = 7) {
   await saveTaxCenter();
   renderTaxCenter();
   showToast(`✓ Reminder moved to ${item.remindOn}`);
+  return true;
 }
 
 // Confirming does not write an expense itself: it pre-fills the logger with
@@ -3984,6 +4009,12 @@ function _dedGapHtml(gap, cur) {
         <button type="button" class="btn ghost sm sys-target" onclick="dismissDeductionGap(${jsArg(gap.id)})">Not a cost I have</button>
       </div>
     </div>`;
+}
+
+/** Every cost that looks missing or filed in the wrong place and was not put off or waved away. */
+function openCostGaps() {
+  const notes = _dedNotes(); const ctx = _dedContext(); const day = today();
+  return [...findDeductionGaps(ctx).gaps, ...findCategoryMismatches(ctx).filter(f => gapNoteState(notes[f.id], day) === 'open')];
 }
 
 function renderDeductionGaps() {
@@ -6447,6 +6478,12 @@ async function testChitChatsConnectionHandler() {
 }
 
 export {
+  applySubscriptionIdea,
+  dismissSubscriptionIdea,
+  undoSubscriptionChange,
+  forgetSubscriptionLinks,
+  subscriptionIdeas,
+  openCostGaps,
   _tcAllReceiptItems,
   isReceiptNoticeDismissed,
   _tcApplyLedgerFilter,

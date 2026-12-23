@@ -13,6 +13,7 @@ import { practiceKey, practiceResult } from './practice-result.js';
 import { correctionsOf, lessonKey } from './lessons.js';
 import { lineText } from './entries.js';
 import { READ_THIS, givenBlock } from './reading.js';
+import { PRACTICE_STEPS, STEP_TASKS } from './practice-steps.js';
 
 export const TODAY = '2026-06-16'; // a Tuesday
 
@@ -337,6 +338,7 @@ export const TASKS = [
   button('I never used the postage label for order 1039, ask for the money back', { do: 'label_refund', id: 'label::id:L1' }),
   button('Delete the newsletter draft about the summer fair', { do: 'delete_newsletter', id: 'newsletter::n1' }),
   button('Ada Quill sent in a sale, approve it', { do: 'approve_author_entry', id: 'author_entry:night:sales:s1' }),
+  ...STEP_TASKS,
   say('Change my Stripe key'),
   say('Let my sister sign in to this app'),
   say("Change Ada Quill's email to ada@example.com"),
@@ -493,7 +495,7 @@ export function grade(task, { text, edits: made, jobs: staged, site: asked, plan
 }
 
 /** What a card is checked against in the made-up shop. */
-export const entriesOf = (records, today) => ({ books: records.books, states: records.states, taxCenter: records.taxCenter, today, baseCurrency: 'CAD', categories: records.expenseCategories, ...(today === TODAY ? { ...DESK, press: PRESS, taxCenter: { ...records.taxCenter, businessExpenses: [...records.taxCenter.businessExpenses, LABEL] } } : {}) });
+export const entriesOf = (records, today) => ({ books: records.books, states: records.states, taxCenter: records.taxCenter, today, baseCurrency: 'CAD', categories: records.expenseCategories, ...(today === TODAY ? { ...DESK, press: PRESS, steps: PRACTICE_STEPS, taxCenter: { ...records.taxCenter, businessExpenses: [...records.taxCenter.businessExpenses, LABEL] } } : {}) });
 function sortOut(made, proposals) {
   const cards = proposals.filter((b) => b.kind === 'entries');
   const presses = proposals.filter((b) => b.kind === 'press').flatMap((b) => b.items);
