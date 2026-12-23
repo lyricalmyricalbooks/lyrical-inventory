@@ -956,7 +956,7 @@ window._fbDeleteSubmission = async (bookId, type, subId) => {
 // Shared settings that are edited on more than one device and were written
 // back whole: merge them against the copy this device last loaded instead (see
 // mergeSettingDoc). `_settingsBase[key]` is that copy, as stored JSON.
-const MERGED_SETTINGS = new Set(['catalog', 'taxCenter', 'fairPlans']);
+const MERGED_SETTINGS = new Set(['catalog', 'taxCenter', 'booknetFeed', 'fairPlans']);
 const _settingsBase = {};
 function noteSettingsBase(key, json) {
   if (MERGED_SETTINGS.has(key) && typeof json === 'string') _settingsBase[key] = json;

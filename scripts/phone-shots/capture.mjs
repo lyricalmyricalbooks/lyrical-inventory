@@ -39,7 +39,7 @@ const list = (v, fallback) => (v ? v.split(',').map(s => s.trim()).filter(Boolea
 // --click=.store-row taps the first match on each screen before shooting.
 const ALL_TABS = ['today', 'pos', 'manual', 'dashboard', 'all-overview', 'todo', 'intel', 'website',
   'consignment', 'history', 'expenses', 'reconcile', 'customers', 'opencall', 'taxcenter', 'shipping',
-  'bigcartel', 'webanalytics', 'sheets', 'backups', 'help', 'qrcodes'];
+  'bigcartel', 'webanalytics', 'sheets', 'backups', 'help', 'qrcodes', 'booknet'];
 // Pop-ups opened bare with openM(); the ones that need a record are filled with demo data.
 const ALL_MODALS = ['add-store', 'send-books', 'bulk-send', 'record-sale', 'consign-payment', 'return',
   'edit-expense', 'invoice-edit', 'invoice-settings', 'shipping-label', 'import', 'add-book',

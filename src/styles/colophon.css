@@ -132,7 +132,7 @@ html:scope:not(#_):not(#__) {
 
 
   /* ── One title per page: the shell shows it, so a section heading that repeats it steps aside ── */
-  :is(#tab-history > .row-between .section-hed, #tab-sheets > .sec-head .section-hed, #tab-webanalytics > .sec-head .section-hed, #tab-help .help-page > .section-hed, #tab-consignment #con-sec-stores > .sec-head .section-hed, #tab-todo > .sec-head .section-hed, #tab-qrcodes > .sec-head .section-hed) { display: none !important; }
+  :is(#tab-history > .row-between .section-hed, #tab-sheets > .sec-head .section-hed, #tab-webanalytics > .sec-head .section-hed, #tab-help .help-page > .section-hed, #tab-consignment #con-sec-stores > .sec-head .section-hed, #tab-todo > .sec-head .section-hed, #tab-qrcodes > .sec-head .section-hed, #tab-booknet > .sec-head .section-hed) { display: none !important; }
   .tab-panel > .sec-head:first-child, #con-sec-stores > .sec-head { align-items: center !important; margin-bottom: 16px !important; }
   .tab-panel .overview-section { margin-top: 28px !important; } .tab-panel > .overview-section:first-child, #con-sec-stores { margin-top: 0 !important; } .sec-head.is-muted { padding: 0 !important; border: 0 !important; background: transparent !important; }
   .app-header .profile-tab { border-radius: 999px !important; }

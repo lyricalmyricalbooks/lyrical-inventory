@@ -758,6 +758,7 @@ export const inventoryValuationTools = lazyFeature(() => import('./features/inve
 const cloudServicesScreen = lazyFeature(() => import('./features/cloud-services.js'), [], {
   onError: (e) => showToast(`Could not open Cloud services: ${e.message}`, 'err'),
 });
+const bookNetScreen = lazyFeature(() => import('./features/booknet.js'), [], { onError: lazyLoadFailed('BookNet') });
 export const quickLogFeature = lazyFeature(() => import('./features/quick-log.js'), [], {
   onError: lazyLoadFailed('Quick log'),
 });
@@ -778,6 +779,13 @@ registerActions({
   'nav.book': el => { switchBook(el.dataset.book); if (el.dataset.go) switchTab(el.dataset.go); },
   'todo.only': el => showOnlyTodo(el),
   'nav.more': () => openMoreSheet(),
+  'bookForm.close': () => closeAddBookModal(),
+  'nav.booknet': async () => {
+    const id = editingBookId;
+    if (!(await attemptCloseModal('add-book'))) return;
+    resetBookForm();
+    await bookNetScreen.call('openBookNetFor', id);
+  },
   'phoneBooks.sort': () => cyclePhoneBooksSort(),
   'phoneBooks.channels': () => togglePhoneChannels(),
   // The Settle up ledger's per-receipt button. Ids come back as strings from
@@ -1769,6 +1777,7 @@ function stepBookModal(delta) {
 
 function resetBookForm() {
   editingBookId = null;
+  if ($('nb-booknet')) $('nb-booknet').hidden = true;
   // A website book offered here is linked only when its form is saved; a
   // closed or cancelled form forgets it.
   _bookFromWebsiteKey = '';
@@ -1846,6 +1855,7 @@ function openEditBookModal(id) {
   editingBookId = id;
   if ($('book-modal-badge')) $('book-modal-badge').textContent = '📖 Project Settings';
   $('add-book-modal-title').textContent = `Edit book · ${book.title}`;
+  if ($('nb-booknet')) $('nb-booknet').hidden = false;
   $('add-book-save-btn').textContent = 'Save Changes';
   $('nb-id').disabled = true;
   $('nb-id').value = book.id || '';
@@ -5436,6 +5446,7 @@ function syncRoleUI() {
     || $('tab-sheets')?.classList.contains('active')
     || $('tab-backups')?.classList.contains('active')
     || $('tab-qrcodes')?.classList.contains('active')
+    || $('tab-booknet')?.classList.contains('active')
     || $('tab-reconcile')?.classList.contains('active')
     || $('tab-webanalytics')?.classList.contains('active')
     || $('tab-shipping')?.classList.contains('active')
@@ -5888,7 +5899,7 @@ const SHELL_TAB_LABELS = {
   pos: 'Event POS', taxcenter: 'Tax Centre', receipts: 'Receipts', reconcile: 'Stripe', qrcodes: 'QR Codes',
   customers: 'Customers', opencall: 'Open Call', sheets: 'Settings', backups: 'Backups',
   myqr: 'My QR Code', webanalytics: 'Web Analytics', shipping: 'Shipping',
-  bigcartel: 'Big Cartel', todo: 'To-do', intel: 'Intelligence', today: 'Today', help: 'Help'
+  bigcartel: 'Big Cartel', booknet: 'BookNet', todo: 'To-do', intel: 'Intelligence', today: 'Today', help: 'Help'
 };
 // ── Today (phone home) ──────────────────────────────────────────────
 // Fills in the date and the waiting-orders count. The count is read from the
@@ -6296,6 +6307,7 @@ export function switchTab(name) {
     if (name === 'taxcenter') { renderTaxCenter(); refreshTaxCentreRates(); }
     if (name === 'sheets') { loadGasCode(); renderSheetsLog(); renderProfitSettings(); updateSheetsBadge(); switchSettingsSubTab(activeSettingsSubTab); updateSheetsTabUI(); if (!_cloudStatusCache.loaded) void refreshCloudStatus(); }
     if (name === 'qrcodes') renderAllQRCodes();
+    if (name === 'booknet') bookNetScreen.call('renderBookNet');
     if (name === 'myqr') renderAuthorQRPage();
     if (name === 'pos') { renderPOS(); renderPOSFxStatus(); switchPOSSubTab(activePOSSubTab); }
     if (name === 'webanalytics') renderWebAnalytics();
@@ -8666,6 +8678,7 @@ function renderCurrent() {
   if (activeBook === 'all') { guardScreen('all-overview', updateAllOverview); guardScreen('header', updateHeader); }
   else renderAll();
   try { updatePublisherActionBanner(); } catch (_) { }
+  if (visibleTabName() === 'booknet') guardScreen('tab:booknet', () => bookNetScreen.module()?.refreshBookNet());
   // A sale the website shipped (or a new one) changes the switcher's count.
   try { refreshAppSwitch(); } catch (_) { /* next render picks it up */ }
 
@@ -14284,7 +14297,7 @@ async function initializeBackupFolderDisplay() {
 }
 async function exportToJSON(ev) {
   return withButtonLoading(ev, 'Saving…', async () => {
-    const data = buildBackupPayload();
+    const data = await withBookNetDetails(buildBackupPayload());
     const filename = backupFileName();
     // The chosen backup folder is shared with the real books: sample data
     // is only ever downloaded, never put next to the real backups.
@@ -14348,6 +14361,14 @@ function checkDailyBackup() {
   } else {
     if ($('backup-reminder')) $('backup-reminder').style.display = 'none';
   }
+}
+
+// BookNet's details live in their own settings record, read when a backup is
+// made rather than kept in memory. Unreadable: the backup says nothing about
+// them, and restoring it then leaves the live ones alone.
+async function withBookNetDetails(payload) {
+  const booknetFeed = await window._fbLoadSettings?.('booknetFeed').catch(() => null);
+  return booknetFeed ? { ...payload, booknetFeed } : payload;
 }
 
 function buildBackupPayload() {
@@ -14516,7 +14537,7 @@ async function createSystemBackup(type = 'auto') {
   if (type === 'auto' && systemBackups.some(b => b.createdAt && localDay(b.createdAt) === dayKey)) return false;
 
   const id = `sb-${Date.now()}`;
-  const snapshot = buildBackupPayload();
+  const snapshot = await withBookNetDetails(buildBackupPayload());
 
   // Write the heavy snapshot to its own doc FIRST; only record it in the
   // manifest if that succeeds, so the index never points at a missing backup.
@@ -14644,6 +14665,12 @@ async function applyBackupData(data) {
   if (supp) {
     _setCustomerSuppress(new Set(supp.map(_custEmailKey)));
     await _persistCustomerSuppression();
+  }
+
+  // BookNet's details. The file number never goes back: BookNet has seen the later ones.
+  if (Array.isArray(data.booknetFeed?.records)) {
+    const live = await window._fbLoadSettings('booknetFeed', { strict: true });
+    await window._fbSaveSettings('booknetFeed', { ...data.booknetFeed, messageNumber: Math.max(Number(live?.messageNumber) || 0, Number(data.booknetFeed.messageNumber) || 0) });
   }
 
   // 6. Invoice template + integration config (v2.6+).

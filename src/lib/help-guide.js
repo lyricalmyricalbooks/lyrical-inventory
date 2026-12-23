@@ -5,7 +5,7 @@
 // publisher in Author view) back to the Dashboard if they try one of these.
 export const PUBLISHER_ONLY_TABS = new Set([
   'website', 'backups', 'taxcenter', 'receipts', 'sheets', 'qrcodes', 'reconcile', 'customers',
-  'opencall', 'webanalytics', 'shipping', 'bigcartel', 'todo', 'intel', 'today',
+  'opencall', 'webanalytics', 'shipping', 'bigcartel', 'todo', 'intel', 'today', 'booknet',
 ]);
 
 // Tabs only an author sees; the publisher is sent to the Dashboard instead.
