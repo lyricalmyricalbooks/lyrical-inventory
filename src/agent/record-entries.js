@@ -13,6 +13,7 @@ import { renderTaxCenter, saveTaxCenter } from '../features/taxcentre.js';
 import { bankNow, bankRulesNow, readyBank, receiptsNow, settleBank } from './change-bank-saves.js';
 import { settingsNow } from './change-settings-saves.js';
 import { pressFacts } from './press-saves.js';
+import { readySteps, stepFacts } from './steps/index-saves.js';
 import { saveChange, takeChangeBack, whyChangeStays } from './change-saves.js';
 import { cardOf, checkEntries, fairNames, shopElsewhere } from './entries.js';
 import { BANK_LOCAL_KEY } from '../lib/bank-match.js';
@@ -36,7 +37,7 @@ const once = (read) => { let kept; return () => (kept ||= { v: read() }).v; };
 export function entriesContext() {
   const [lines, rules, receipts, settings, press] = [() => bankNow()?.lines() || null, bankRulesNow, receiptsNow, settingsNow, pressFacts].map(once);
   return {
-    get bank() { return lines(); }, get bankRules() { return rules(); }, get receipts() { return receipts(); }, get settings() { return settings(); }, get press() { return press(); },
+    get bank() { return lines(); }, get bankRules() { return rules(); }, get receipts() { return receipts(); }, get settings() { return settings(); }, get press() { return press(); }, steps: stepFacts(),
     bankMatches: (id, query, limit) => bankNow()?.matches(id, query, limit) || [],
     books: BOOKS, states, taxCenter: TAX_CENTER, today: today(), categories: TC_CATEGORIES,
     get bankData() { return currentBankData(); },
@@ -51,7 +52,7 @@ const onBank = (x) => x?.on === 'bank_line' || x?.list === 'bank' || x?.rule?.li
 /** Open the bank lines if any of these entries (or saved changes) needs them. */
 export const needsBank = (list = []) => list.some(onBank) && !bankNow();
 export const bankFor = async (list = []) => { if (needsBank(list)) await readyBank(); };
-export { readyBank };
+export { readyBank, readySteps };
 
 let last = 0;
 /** A number no other row made here has: they are named by the moment they are saved. */

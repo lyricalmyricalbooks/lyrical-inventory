@@ -13,9 +13,9 @@ import { listArchivedShipments } from '../lib/carriers/canadapost.js';
 import { hasBackend } from '../lib/cloud-api.js';
 import { reminderSettings } from '../lib/payment-reminders.js';
 import { followableUrl } from '../lib/receipt-links.js';
-import { letter } from './press-rules.js';
+import { EMAIL, letter } from './steps/frame.js';
+import { STEP_DOES } from './steps/index-saves.js';
 
-const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 /** Who a newsletter to this group reaches: one line for each address. */
 const people = (segment) => [...new Map(getSegmentRecipients(segment).filter((p) => EMAIL.test(String(p?.email || '').trim())).map((p) => [p.email.trim().toLowerCase(), p])).values()];
 
@@ -105,7 +105,7 @@ export function pressBlocked() {
 export async function doPress(press, plan, more = {}) {
   const typed = Object.fromEntries((plan.edit || []).map((f) => [f.name, letter(f.value, f.max)]));
   try {
-    return await DOES[press.do](press, typed, more);
+    return await (DOES[press.do] || STEP_DOES[press.do])(press, typed, { ...more, plan });
   } catch (e) {
     console.error('Assistant: a named button did not finish', e);
     return failed(e, e?.message);

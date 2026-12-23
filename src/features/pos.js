@@ -1276,12 +1276,13 @@ async function posConfigureRates({ silent = false } = {}) {
   renderPOSFxStatus();
 
   if (btn) { btn.disabled = false; btn.textContent = '↻ Rates'; }
-  if (silent) return;
+  if (silent) return { fetched, failed };
   if (failed.length) {
     showToast(`Rates updated (${fetched} live · ${failed.join(', ')} unavailable — using cached)`, 'warn');
   } else {
     showToast(`✓ Live FX rates updated for ${fetched} currencies`, 'ok');
   }
+  return { fetched, failed };
 }
 
 // Render a small status line below the FX button showing rate freshness

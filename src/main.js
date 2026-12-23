@@ -1196,7 +1196,8 @@ import { OC_STAGES } from './lib/opencall.js';
 import { deriveOnHand, syncStoredStock, buildOrderTimeline, inventoryBreakdown, deduplicateDirectConsignmentSales, recalculateBookStatsFromHistory, orderStockPreview, orderStockPreviewCopy, deriveStockBreakdown, transferAuthorStock, isVoidStale } from './lib/inventory.js';
 import { fairSyncPill } from './lib/fair-mode.js';
 import { histMirrorForLedger, reconcileConsignmentMirrors, ledgerSaleIndexForHistMirror, consignmentSyncPayload, collectUniqueConsignmentStores, consignmentLedgerTotals, storeBalanceSlug, storeBalanceComparison } from './lib/consignment.js';
-import { reminderSettings, reminderBlockReason, invoiceReminderState, dueForReminder, dueForReminderTomorrow, buildReminderEmail, canSendNow, daysLate, describeReminderSweep, describeReminderNotice, sampleReminderInvoice } from './lib/payment-reminders.js';
+import { payLinkLetter } from './lib/pay-link-letter.js';
+import { reminderSettings, reminderBlockReason,invoiceReminderState, dueForReminder, dueForReminderTomorrow, buildReminderEmail, canSendNow, daysLate, describeReminderSweep, describeReminderNotice, sampleReminderInvoice } from './lib/payment-reminders.js';
 import { LEDGER_TYPE_FILTERS, emptyLedgerFilter, ledgerFilterIsActive, ledgerStoreOptions, filterLedgerEntries, ledgerTypeCounts, describeLedgerFilter, ledgerTotalsScope } from './lib/consignment-ledger-filter.js';
 import { filterHistoryRows, historySearchIsActive, describeHistorySearch } from './lib/order-history-search.js';
 import { resolveCountryCode } from './lib/countries.js';
@@ -2229,7 +2230,7 @@ let _ccCtx = null;
 
 // Rates keyed by the entry date they apply to. Populated on demand from the FX
 // APIs; '' is the key for undated records (rollups, list price, store balances).
-async function _ccFetchRates(from, to, dates) {
+export async function _ccFetchRates(from, to, dates) {
   const out = {};
   const live = await fetchLiveRate(from, to);
   if (live && live.rate) out[''] = live.rate;
@@ -2446,6 +2447,17 @@ function applyCurrencyResult(result, book, state) {
   return applied;
 }
 
+/** Rewrite one book's amounts in another currency, or mark them as already being in it, and save. */
+export async function restateBook(bookId, result) {
+  const book = BOOKS[bookId], s = states[bookId];
+  const applied = applyCurrencyResult(result, book, s);
+  recomputeAfters(s, book);
+  await saveState(bookId);
+  await saveCatalogWithDeletions();
+  renderAll(); updateDash(); renderCurrent();
+  return applied;
+}
+
 // Repair entry point for a book whose history is stranded in a previous
 // currency — the state this app lands in when the currency was changed before
 // this dialog existed. Reachable from the History tab's reconciliation strip.
@@ -2471,11 +2483,7 @@ export async function restateBookCurrency() {
   });
   if (!result) return;
 
-  const applied = applyCurrencyResult(result, book, s);
-  recomputeAfters(s, book);
-  await saveState(activeBook);
-  await saveCatalogWithDeletions();
-  renderAll(); updateDash(); renderCurrent();
+  const applied = await restateBook(activeBook, result);
   showToast(result.mode === 'relabel'
     ? `✓ ${applied.stamped} record${applied.stamped === 1 ? '' : 's'} relabelled as ${result.to}`
     : `✓ ${applied.converted} amount${applied.converted === 1 ? '' : 's'} restated into ${result.to}`);
@@ -4476,6 +4484,9 @@ function reportMergeOutcome(bookId, conflicts) {
 // on the Backups tab (which authors can't open), and restoring rewrites a
 // book's ledger, which author sessions never do.
 
+/** The records two devices changed at once and that still wait for a choice. */
+export const openSyncClashes = () => listConflicts(syncConflictStorage());
+
 function syncConflictStorage() {
   try { return window.localStorage; } catch { return null; }
 }
@@ -4550,7 +4561,7 @@ function syncConflictIndex(id) {
   return listConflicts(syncConflictStorage()).findIndex(e => e.id === id);
 }
 
-function keepSyncConflict(id) {
+export function keepSyncConflict(id) {
   const entries = listConflicts(syncConflictStorage());
   const index = entries.findIndex(e => e.id === id);
   if (index === -1) { afterSyncConflictAction(0); return; }
@@ -4559,7 +4570,8 @@ function keepSyncConflict(id) {
   afterSyncConflictAction(index);
 }
 
-async function restoreSyncConflict(id) {
+/** Use the other device's version of a record. `asked` is the helper's card, which said what is replaced. */
+export async function restoreSyncConflict(id, { asked = false } = {}) {
   if (!isPublisherSession()) { showToast('Only the publisher can change these records.', 'err'); return; }
   const entry = listConflicts(syncConflictStorage()).find(e => e.id === id);
   if (!entry) { afterSyncConflictAction(0); return; }
@@ -4583,7 +4595,7 @@ async function restoreSyncConflict(id) {
     return;
   }
   if (target.status === 'changed' || target.status === 'missing') {
-    const ok = await confirmDialog(
+    const ok = asked || await confirmDialog(
       target.status === 'missing'
         ? `“${summary}” has been deleted on this device since the two versions clashed. Using the other device's version will add it back to ${book.title}.`
         : `“${summary}” has been edited again on this device since the two versions clashed. Using the other device's version will replace those newer edits as well.`,
@@ -7640,7 +7652,8 @@ function dismissTodoSignal(id) {
   showToast('Dismissed — restore it anytime from the bottom of the list', 'ok', 3200);
 }
 
-function restoreDismissedTodoSignals() {
+export const hiddenTodoCount = () => Object.keys(getDismissedTodoSignals()).length;
+export function restoreDismissedTodoSignals() {
   try {
     localStorage.removeItem(TODO_DISMISSED_KEY);
   } catch (e) {
@@ -9722,13 +9735,15 @@ function calcManualFxRate() {
 
 // ── ARTIST PAYMENT LINK
 function saveArtistPaymentLink() {
-  const val = ($('artist-pay-link-input').value || '').trim();
-  const s = getState();
-  s.artistPaymentLink = val;
-  // Also store on book object so publisher can read it
-  getBook().artistPaymentLink = val;
-  saveState(activeBook);
+  keepArtistPaymentLink(activeBook, ($('artist-pay-link-input').value || '').trim());
   showToast('✓ Payment link saved');
+}
+
+export function keepArtistPaymentLink(bookId, link) {
+  states[bookId].artistPaymentLink = link;
+  // Also store on book object so publisher can read it
+  BOOKS[bookId].artistPaymentLink = link;
+  return saveState(bookId);
 }
 
 function renderArtistReimburseBanner() {
@@ -10455,7 +10470,7 @@ function transferPaidReturnUrl(ids) {
 // one transfer and keep its URL on the record, so the author's "Send" button
 // opens Stripe with the amount already filled in. The Stripe key never leaves
 // the publisher's device — authors only ever see the finished link.
-async function mintArtistTransferPayLink(bookId, transferId, { quiet = false } = {}) {
+export async function mintArtistTransferPayLink(bookId, transferId, { quiet = false } = {}) {
   if (!isPublisherSession() || !getReconStripeKey()) return null;
   const book = BOOKS[bookId];
   const s = states[bookId];
@@ -10629,7 +10644,7 @@ function settleArtistSettlementFromStripe(payment, bookId) {
   };
 }
 
-function markArtistTransferReceived(transferId, bookId = activeBook, { chargeId = '', quiet = false } = {}) {
+export function markArtistTransferReceived(transferId, bookId = activeBook, { chargeId = '', quiet = false } = {}) {
   const s = states[bookId], book = BOOKS[bookId];
   if (!s || !book) return false;
   const t = (s.artistTransfers || []).find(x => x.id === transferId);
@@ -10750,8 +10765,9 @@ export function settleArtistTransfersFromStripe(payment) {
 // assumes the artist forwards the full gross — this credits the sale to revenue,
 // records the artist's share as already-paid (they kept the cash), and treats the
 // publisher cut as already received — nothing is left owing on this sale.
-async function settleArtistTransferKeepShare(transferId) {
-  const s = getState(), book = getBook();
+// `asked` (here and below): the owner already said yes, on the assistant's own button.
+export async function settleArtistTransferKeepShare(transferId, { bookId = activeBook, asked = false } = {}) {
+  const s = states[bookId], book = BOOKS[bookId];
   const t = s.artistTransfers.find(x => x.id === transferId);
   if (!t) return;
   if (transferAmount(t) == null) {
@@ -10768,7 +10784,7 @@ async function settleArtistTransferKeepShare(transferId) {
   const share = heldSaleShare(book, s, h, t.total);
   const publisherCut = +(t.total - share).toFixed(2);
 
-  if (!(await confirmDialog(
+  if (!asked && !(await confirmDialog(
     `Settle ${escapeHtml(t.num)} — artist keeps their ${fmt(share, book.currency)} share?\n\n` +
     `The full ${fmt(t.total, book.currency)} sale is booked to revenue. The artist's ` +
     `${fmt(share, book.currency)} share is recorded as paid (they kept the cash), and your ` +
@@ -10797,8 +10813,9 @@ async function settleArtistTransferKeepShare(transferId) {
   }
 
   s.artistTransfers = s.artistTransfers.filter(x => x.id !== transferId);
-  renderHist(); updateDash(); renderArtistTransfers(); await saveState(activeBook);
-  const nativeCurS = normalizeCurrencyCode(getBookCurrencyCode(book), 'CAD');
+  if (bookId === activeBook) { renderHist(); updateDash(); renderArtistTransfers(); }
+  await saveState(bookId);
+  const nativeCurS= normalizeCurrencyCode(getBookCurrencyCode(book), 'CAD');
   const cadEquivS = cadEquivalentForSale({ nativeCurrency: nativeCurS, totalNative: t.total, payment: t.payment });
   syncToSheets({
     type: 'order', book: book.title, date: (h && h.date) || t.date || today(), num: t.num, chan: t.chan, qty: t.qty, price: t.price, total: t.total, stockAfter: s.stock, notes: (t.notes || '') + ' [ARTIST KEPT SHARE]',
@@ -10810,13 +10827,14 @@ async function settleArtistTransferKeepShare(transferId) {
     convertedTotal: cadEquivS
   });
   showToast(`✓ Settled — artist kept ${fmt(share, book.currency)}; your ${fmt(publisherCut, book.currency)} cut received`);
+  return true;
 }
 
 // Settle a held transfer where the artist keeps the FULL gross — the publisher
 // forgives their cut entirely. The full sale is booked to revenue and the full
 // gross is recorded as a payout to the artist (they owe nothing further).
-async function settleArtistTransferKeepAll(transferId) {
-  const s = getState(), book = getBook();
+export async function settleArtistTransferKeepAll(transferId, { bookId = activeBook, asked = false } = {}) {
+  const s = states[bookId], book = BOOKS[bookId];
   const t = s.artistTransfers.find(x => x.id === transferId);
   if (!t) return;
   if (transferAmount(t) == null) {
@@ -10836,7 +10854,7 @@ async function settleArtistTransferKeepAll(transferId) {
   const share = heldSaleShare(book, s, h, t.total);
   const forgivenCut = roundCents(Math.max(0, t.total - share));
 
-  if (!(await confirmDialog(
+  if (!asked && !(await confirmDialog(
     `Settle ${escapeHtml(t.num)} — artist keeps everything?\n\n` +
     `The full ${fmt(t.total, book.currency)} sale is booked to revenue. The artist's ` +
     `${fmt(share, book.currency)} share is recorded as paid, and your ${fmt(forgivenCut, book.currency)} ` +
@@ -10865,8 +10883,9 @@ async function settleArtistTransferKeepAll(transferId) {
   });
 
   s.artistTransfers = s.artistTransfers.filter(x => x.id !== transferId);
-  renderHist(); updateDash(); renderArtistTransfers(); await saveState(activeBook);
-  const nativeCurA = normalizeCurrencyCode(getBookCurrencyCode(book), 'CAD');
+  if (bookId === activeBook) { renderHist(); updateDash(); renderArtistTransfers(); }
+  await saveState(bookId);
+  const nativeCurA= normalizeCurrencyCode(getBookCurrencyCode(book), 'CAD');
   const cadEquivA = cadEquivalentForSale({ nativeCurrency: nativeCurA, totalNative: t.total, payment: t.payment });
   syncToSheets({
     type: 'order', book: book.title, date: (h && h.date) || t.date || today(), num: t.num, chan: t.chan, qty: t.qty, price: t.price, total: t.total, stockAfter: s.stock, notes: (t.notes || '') + ' [ARTIST KEPT ALL — PUBLISHER CUT FORGIVEN]',
@@ -10878,6 +10897,7 @@ async function settleArtistTransferKeepAll(transferId) {
     convertedTotal: cadEquivA
   });
   showToast(`✓ Settled — artist keeps full ${fmt(t.total, book.currency)}; your ${fmt(forgivenCut, book.currency)} cut forgiven`);
+  return true;
 }
 
 // Per-device memory of "Stripe confirmed this payment" (Stripe's redirect back
@@ -11022,11 +11042,8 @@ function showThanksPopup({ stamp = 'Paid', title = 'Thank you!', body = '' } = {
 // onto the payment-link box; falls back to copying the message.
 function askAuthorForPayLink() {
   const book = getBook();
-  const url = `${location.origin}${location.pathname}?setup=paylink`;
-  const first = (book.author || '').split(' ')[0] || 'there';
-  const subject = `Add your payment link — ${book.title}`;
-  const body = `Hi ${first},\n\nI'd like to pay you back for your expenses on ${book.title}, but I don't have a payment link for you yet.\n\nIt takes a minute:\n1. Open this link and sign in: ${url}\n2. Paste your PayPal.me link or Interac email into the "Your payment link" box.\n3. Press Save.\n\nThat's it — I'll send the money there.\n\nThanks!`;
-  const to = (book.authorEmail || '').trim();
+  const { subject, body } = payLinkLetter(book);
+  const to= (book.authorEmail || '').trim();
   if (to) {
     window.location.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
     return;
@@ -11061,7 +11078,7 @@ function goToPayLinkSetup() {
 window.goToPayLinkSetup = goToPayLinkSetup;
 
 // The Stripe link minted for this transfer, if it still matches the amount.
-function transferPayUrl(t) {
+export function transferPayUrl(t) {
   const amt = transferAmount(t);
   return t && t.payUrl && amt != null && Number(t.payAmount) === amt && t.payLinkV === TRANSFER_LINK_VERSION ? t.payUrl : '';
 }
@@ -12807,7 +12824,7 @@ let editCtx = null; // { kind:'hist'|'ledger', idx, snapshot }
 // Locate the payout recorded when a direct-to-artist sale was settled as
 // "artist keeps all" (publisher cut forgiven). Returns the index in
 // s.artistPayouts, or -1 if none matches this order number.
-function findKeptAllPayout(s, num) {
+export function findKeptAllPayout(s, num) {
   if (!s.artistPayouts || !num) return -1;
   const kept = p => !p.voided && p.method === 'Kept from direct sale (full)';
   // The payout names its sale; an older one without that is found by its note,
@@ -12825,14 +12842,17 @@ function findKeptAllPayout(s, num) {
 // was already booked at settlement time, so it is left untouched.
 async function convertKeptAllToReceived() {
   if (!editCtx || editCtx.kind !== 'hist') return;
-  const s = getState(), book = getBook();
-  const h = s.hist[editCtx.idx];
-  if (!h) return;
+  const h = getState().hist[editCtx.idx];
+  if (h && await recordKeptAllAsReceived(activeBook, h)) closeM('edit-entry');
+}
+
+export async function recordKeptAllAsReceived(bookId, h, { asked = false } = {}) {
+  const s = states[bookId], book = BOOKS[bookId];
   const pIdx = findKeptAllPayout(s, h.num);
   if (pIdx === -1) { showToast('No "kept all" payout found for this entry'); return; }
   const payout = s.artistPayouts[pIdx];
 
-  if (!(await confirmDialog(
+  if (!asked && !(await confirmDialog(
     `Record ${escapeHtml(h.num)} as fully forwarded?\n\n` +
     `This sale was settled as "artist keeps all" — the artist kept ${fmt(roundCents((Number(payout.amount) || 0) + (Number(payout.forgivenCut) || 0)), book.currency)} ` +
     `and your cut was forgiven. Recording the full transfer removes that ` +
@@ -12848,8 +12868,8 @@ async function convertKeptAllToReceived() {
   h.notes = (h.notes ? h.notes + ' · ' : '') + 'Full transfer received';
   h.edited = true;
 
-  closeM('edit-entry');
-  renderHist(); updateDash(); renderArtistTransfers(); await saveState(activeBook);
+  if (bookId === activeBook) { renderHist(); updateDash(); renderArtistTransfers(); }
+  await saveState(bookId);
 
   if (hasBackend('sheets', sheetsUrl) && !h.consignmentLink) {
     const nativeCur = normalizeCurrencyCode(getBookCurrencyCode(book), 'CAD');
@@ -12870,6 +12890,7 @@ async function convertKeptAllToReceived() {
     });
   }
   showToast(`✓ Full transfer recorded — ${fmt(payout.amount, book.currency)} payout reversed`);
+  return true;
 }
 
 export function openEditHist(idx) {
@@ -13354,12 +13375,24 @@ function voidEntry() {
 }
 
 // ── RESET
+/** A copy of everything, made before something that can not be put back by hand. True once it is safely online. */
+export async function saveSafetyCopy() {
+  await loadSystemBackups();
+  return (await createSystemBackup('manual')) === true;
+}
+
+/** Empty one book's records, for the helper: its card asked already, and a copy is made first. */
+export async function emptyBookRecords(bookId) {
+  states[bookId] = defaultState(BOOKS[bookId]); lastSavedHashes[bookId] = '';
+  renderAll();
+  return (await saveState(bookId)) !== false;
+}
+
 async function resetBookData() {
   const book = getBook();
   if (!(await confirmDialog(`Reset ALL data for "${book.title}"? Orders, history and consignment will be cleared. Your Google Sheet backup is untouched.`, { okLabel: 'Continue', danger: true }))) return;
   if (!(await confirmDialog('Last chance — this cannot be undone. Reset now?', { okLabel: 'Reset everything', danger: true }))) return;
-  states[activeBook] = defaultState(book); lastSavedHashes[activeBook] = '';
-  renderAll(); saveState(activeBook); showToast('✓ Book data reset. Sheet backup untouched.', 'warn', 4000);
+  emptyBookRecords(activeBook); showToast('✓ Book data reset. Sheet backup untouched.', 'warn', 4000);
 }
 
 let _sheetsRestoreData = null;
@@ -13372,6 +13405,34 @@ function parseAndValidateDate(rawDate) {
   // A Sheet date cell is midnight in the sheet's time zone, sent as UTC text;
   // sheetDay reads the day it names (cutting at "T" lost a day east of UTC).
   return sheetDay(rawDate instanceof Date ? rawDate : String(rawDate).trim()) || today();
+}
+
+/** What the Google Sheet holds for one book. */
+async function readBookFromSheet(book) {
+  let data;
+  if (isCloudRoute('sheets')) {
+    data = await callCloud('sheets', 'getbookdata', { book: book.title });
+  } else {
+    const url = sheetsUrl + (sheetsUrl.includes('?') ? '&' : '?') + 'action=getBookData&book=' + encodeURIComponent(book.title);
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+    data = await res.json().catch(() => null);
+  }
+  if (!data) throw new Error('Invalid JSON response from Google Sheets');
+  return data;
+}
+
+// A restore rebuilds sales and consignment, with the postage customers paid on
+// their orders. Expense and artist-payment rows also live on the book's tab
+// now; they are not part of what this rebuilds (the book's expenses and payouts
+// stay as they are), so they are left out of the count and preview.
+const sheetRestoreRows = (data) => (data.rows || []).filter(r => SHEET_RESTORE_TYPES.has(String(r.Type || '').trim().toLowerCase()));
+
+/** The rows a restore of one book would use, for the helper. Throws when the sheet can not be read. */
+export async function sheetRowsOf(bookId) {
+  const data = await readBookFromSheet(BOOKS[bookId]);
+  if (data.error || !data.rows) throw new Error(data.error || 'The sheet script is too old');
+  return sheetRestoreRows(data);
 }
 
 async function restoreBookDataFromSheets() {
@@ -13391,20 +13452,7 @@ async function restoreBookDataFromSheets() {
 
   showToast('Fetching data from Google Sheets...', 'ok', 10000);
   try {
-    let data;
-    if (isCloudRoute('sheets')) {
-      data = await callCloud('sheets', 'getbookdata', { book: book.title });
-    } else {
-      const url = sheetsUrl + (sheetsUrl.includes('?') ? '&' : '?') + 'action=getBookData&book=' + encodeURIComponent(book.title);
-      const res = await fetch(url);
-      if (!res.ok) {
-        throw new Error(`HTTP error! status: ${res.status}`);
-      }
-      data = await res.json().catch(() => null);
-    }
-    if (!data) {
-      throw new Error('Invalid JSON response from Google Sheets');
-    }
+    const data = await readBookFromSheet(book);
     if (data.service && !data.rows) {
       if (syncBtn) { syncBtn.disabled = false; syncBtn.innerHTML = originalBtnHtml; }
       await confirmDialog(
@@ -13421,11 +13469,7 @@ async function restoreBookDataFromSheets() {
       throw new Error(data.error);
     }
 
-    // A restore rebuilds sales and consignment, with the postage customers paid
-    // on their orders. Expense and artist-payment rows also live on the book's
-    // tab now; they are not part of what this rebuilds (the book's expenses and
-    // payouts stay as they are), so they are left out of the count and preview.
-    const rows = (data.rows || []).filter(r => SHEET_RESTORE_TYPES.has(String(r.Type || '').trim().toLowerCase()));
+    const rows = sheetRestoreRows(data);
     const postageRows = rows.filter(r => String(r.Type).trim().toLowerCase() === 'shipping');
     const recordRows = rows.filter(r => String(r.Type).trim().toLowerCase() !== 'shipping');
     if (!recordRows.length) {
@@ -13528,10 +13572,24 @@ async function restoreBookDataFromSheets() {
 async function confirmRestoreBookDataFromSheets() {
   if (!_sheetsRestoreData || !_sheetsRestoreData.rows) return;
   const { book, rows } = _sheetsRestoreData;
-  const s = getState();
 
   showToast('Restoring database...', 'ok', 10000);
   try {
+    const { sales, moves } = await rebuildBookFromSheet(book, activeBook, rows);
+    closeM('import');
+
+    showToast(`✓ Restored ${sales} sales and ${moves} consignment events from Google Sheets!`);
+    _sheetsRestoreData = null;
+  } catch (err) {
+    console.error('Sheets restore confirmation failed:', err);
+    showToast('Restore failed: ' + err.message, 'err');
+  }
+}
+
+/** Replace a book's sales and shop records with what its tab on the Google Sheet says. */
+export async function rebuildBookFromSheet(book, bookId, rows) {
+  const s = states[bookId];
+  {
     // Keep existing stores metadata (contact info, etc.) but reset counters
     const existingStores = [...(s.stores || [])];
     existingStores.forEach(st => {
@@ -13754,16 +13812,10 @@ async function confirmRestoreBookDataFromSheets() {
     recomputeAfters(s, book);
     reconcileConsignmentMirrors(s);
 
-    await saveState(activeBook);
+    await saveState(bookId);
     renderAll();
     updateDash();
-    closeM('import');
-
-    showToast(`✓ Restored ${newHist.filter(h => !h.consignmentLink).length} sales and ${newLedger.length} consignment events from Google Sheets!`);
-    _sheetsRestoreData = null;
-  } catch (err) {
-    console.error('Sheets restore confirmation failed:', err);
-    showToast('Restore failed: ' + err.message, 'err');
+    return { sales: newHist.filter(h => !h.consignmentLink).length, moves: newLedger.length };
   }
 }
 window.confirmRestoreBookDataFromSheets = confirmRestoreBookDataFromSheets;
@@ -14611,13 +14663,27 @@ async function applyBackupData(data) {
   }
 }
 
+/** The copies kept online, newest first; `read` asks for the list again. */
+export const onlineCopies = () => systemBackups;
+export const readOnlineCopies = () => loadSystemBackups();
+/** Everything in one copy, or null when it can not be found. */
+export async function openOnlineCopy(id) {
+  const backup = systemBackups.find(b => b.id === id);
+  return backup ? backup.snapshot || await window._fbLoadBackupSnapshot(id) || null : null;
+}
+/** Put a whole copy back over everything, then open the app afresh. The caller has asked and made a safety copy. */
+export async function putBackEverything(snapshot) {
+  await applyBackupData(snapshot);
+  setTimeout(() => location.reload(), 1500);
+}
+
 async function restoreSystemBackup(id) {
   const backup = systemBackups.find(b => b.id === id);
   if (!backup) return;
   if (!(await confirmDialog('Restore this system backup? This will OVERWRITE your current database and reload the app. A safety backup of the current state is saved first, so you can undo it.', { title: 'Restore backup', okLabel: 'Restore', danger: true }))) return;
   try {
     // New backups keep the snapshot in its own doc; older ones inlined it.
-    const snapshot = backup.snapshot || await window._fbLoadBackupSnapshot(id);
+    const snapshot = await openOnlineCopy(id);
     if (!snapshot) {
       showToast('Backup data could not be found', 'err');
       return;
@@ -14626,9 +14692,8 @@ async function restoreSystemBackup(id) {
     let safetyOk = false;
     try { safetyOk = await createSystemBackup('manual'); }
     catch (e) { console.error('Pre-restore safety backup failed', e); }
-    await applyBackupData(snapshot);
+    await putBackEverything(snapshot);
     showToast(`✓ System backup restored${safetyOk ? ' (safety backup saved)' : ''}! Reloading...`);
-    setTimeout(() => location.reload(), 1500);
   } catch (e) {
     console.error('System restore failed', e);
     showToast('Error restoring system backup', 'err');
@@ -14646,7 +14711,7 @@ let _bookRestoreCtx = null;
 
 // Compact stats for a book state — used by both the picker and the
 // before/after diff in the restore confirmation.
-function _restoreBookStats(st) {
+export function _restoreBookStats(st) {
   st = st || {};
   return {
     sales: (st.hist || []).filter(h => !h.voided).length,
@@ -14754,41 +14819,46 @@ async function applyBookRestore(bid) {
     try { safetyOk = await createSystemBackup('manual'); }
     catch (e) { console.error('Pre-restore safety backup failed', e); }
 
-    // 1. Catalog entry — restore just this book, leaving the rest of BOOKS as-is.
-    BOOKS[bid] = JSON.parse(JSON.stringify(book));
-    refreshBookList();
-    // If this id was a tombstoned default, un-delete it so the restore sticks
-    // (otherwise loadCatalog would filter the default back out next reload).
-    deletedDefaultIds = deletedDefaultIds.filter(x => x !== bid);
-    await saveCatalogWithDeletions();
-
-    // 2. Per-book state (inventory, history, ledger, …).
-    const st = snapshot.states?.[bid] || defaultState(book);
-    states[bid] = JSON.parse(JSON.stringify(st));
-    await window._fbSave(bid, JSON.stringify(states[bid]));
-
-    // 3. This book's entries in the global per-book settings maps, so its
-    //    production cost / payment link come back too — other books untouched.
-    if (snapshot.productionCosts && bid in snapshot.productionCosts) {
-      const pc = JSON.parse(storageRead('lm-production-costs') || '{}');
-      pc[bid] = snapshot.productionCosts[bid];
-      storageSet('lm-production-costs', JSON.stringify(pc));
-      await window._fbSaveSettings('productionCosts', pc);
-    }
-    if (snapshot.paymentLinks && bid in snapshot.paymentLinks) {
-      const pl = JSON.parse(storageRead('lm-payment-links') || '{}');
-      pl[bid] = snapshot.paymentLinks[bid];
-      storageSet('lm-payment-links', JSON.stringify(pl));
-      await window._fbSaveSettings('paymentLinks', pl);
-    }
-
+    await putBackOneBook(snapshot, bid);
     closeM('restore-book');
     showToast(`✓ "${title}" restored${safetyOk ? ' (safety backup saved)' : ''}! Reloading…`);
-    setTimeout(() => location.reload(), 1500);
   } catch (e) {
     console.error('Single-book restore failed', e);
     showToast('Error restoring book', 'err');
   }
+}
+
+/** Put one book back as it was in a copy, every other book untouched, then open the app afresh. */
+export async function putBackOneBook(snapshot, bid) {
+  const book = snapshot.BOOKS[bid];
+  // 1. Catalog entry — restore just this book, leaving the rest of BOOKS as-is.
+  BOOKS[bid] = JSON.parse(JSON.stringify(book));
+  refreshBookList();
+  // If this id was a tombstoned default, un-delete it so the restore sticks
+  // (otherwise loadCatalog would filter the default back out next reload).
+  deletedDefaultIds = deletedDefaultIds.filter(x => x !== bid);
+  await saveCatalogWithDeletions();
+
+  // 2. Per-book state (inventory, history, ledger, …).
+  const st = snapshot.states?.[bid] || defaultState(book);
+  states[bid] = JSON.parse(JSON.stringify(st));
+  await window._fbSave(bid, JSON.stringify(states[bid]));
+
+  // 3. This book's entries in the global per-book settings maps, so its
+  //    production cost / payment link come back too — other books untouched.
+  if (snapshot.productionCosts && bid in snapshot.productionCosts) {
+    const pc = JSON.parse(storageRead('lm-production-costs') || '{}');
+    pc[bid] = snapshot.productionCosts[bid];
+    storageSet('lm-production-costs', JSON.stringify(pc));
+    await window._fbSaveSettings('productionCosts', pc);
+  }
+  if (snapshot.paymentLinks && bid in snapshot.paymentLinks) {
+    const pl = JSON.parse(storageRead('lm-payment-links') || '{}');
+    pl[bid] = snapshot.paymentLinks[bid];
+    storageSet('lm-payment-links', JSON.stringify(pl));
+    await window._fbSaveSettings('paymentLinks', pl);
+  }
+  setTimeout(() => location.reload(), 1500);
 }
 
 // Single-book restore from a LOCAL backup file (the JSON snapshots the user
@@ -18966,9 +19036,7 @@ function reminderReviewMarkPaid(id) {
 async function reminderReviewHoldOff(id) {
   const { inv, bookId } = invoiceHome(id);
   if (!inv) return;
-  const suggested = inv.remindAfter || (() => {
-    return localDayPlus(14);
-  })();
+  const suggested = inv.remindAfter || localDayPlus(14);
   const picked = await promptDialog(
     `When did ${inv.storeName || 'they'} say they would pay ${inv.num}? No reminder goes out before then.`,
     suggested,
@@ -18977,10 +19045,8 @@ async function reminderReviewHoldOff(id) {
   if (picked === null) return;
   const value = String(picked).trim();
   if (value && !/^\d{4}-\d{2}-\d{2}$/.test(value)) { showToast('That is not a date I can read', 'warn'); return; }
-  inv.remindAfter = value;
-  saveState(bookId);
+  holdInvoiceReminders(inv, bookId, value);
   renderReminderReview();
-  renderInvoices();
   showToast(value ? `✓ Holding off on ${inv.num} until ${fmtD(value)}` : `✓ ${inv.num} is back in the chasing list`);
 }
 
@@ -19158,6 +19224,11 @@ async function remindInvoiceFromList(id) {
  * customer who answered you is exactly the one who should stop being chased,
  * and everybody else should carry on being chased.
  */
+export function holdInvoiceReminders(inv, bookId, day) {
+  inv.remindAfter = day;
+  renderInvoices();
+  return saveState(bookId);
+}
 async function snoozeInvoiceFromView() {
   if (!currentViewInvoiceId) return;
   const { inv, bookId } = invoiceHome(currentViewInvoiceId);
@@ -19173,9 +19244,7 @@ async function snoozeInvoiceFromView() {
   if (picked === null) return;
   const value = String(picked).trim();
   if (value && !/^\d{4}-\d{2}-\d{2}$/.test(value)) { showToast('That is not a date I can read', 'warn'); return; }
-  inv.remindAfter = value;
-  saveState(bookId);
-  renderInvoices();
+  holdInvoiceReminders(inv, bookId, value);
   viewInvoice(currentViewInvoiceId);
   showToast(value ? `✓ Holding off on ${inv.num} until ${fmtD(value)}` : `✓ ${inv.num} is back in the chasing list`);
 }

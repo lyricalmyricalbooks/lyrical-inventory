@@ -122,6 +122,9 @@ function look(plan) {
   return { last, sales, books };
 }
 
+/** What is known about each book for this fair, for the assistant: on hand, sold last time, list price. */
+export const bookRows = (plan) => look(plan).books;
+
 const priceOf = (plan, row) => plan.books[row.id]?.price ?? row.list;
 
 function worth(plan) {

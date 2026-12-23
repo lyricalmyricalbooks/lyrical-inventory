@@ -97,6 +97,18 @@ screen's own function, a test in `tests/agent-press.test.js` and a practice ques
 Still the owner's own, with no button: charging anyone, refunding a website order (that is on the website), keys, passwords, sign-in
 and connected accounts.
 
+## The small steps
+
+`src/agent/steps/` holds everything else a screen can do, one area a file: `open-call`, `readers`, `shipping`, `money`, `tidy` (taxes and
+checks) and `app` (copies, a book put back or emptied, two devices at odds, this device's switches). `frame.js` says what an area, a kind
+of record and a step are; `*-saves.js` beside each does what was pressed, through the screen's own function. Each area is one tool, so a
+new step is a line in its tool's description, a plan, a doer and a test in `tests/agent-steps.test.js`.
+
+- A step has the same card as `prepareButton`, planned again at the press. `back` says how it can be put right afterwards.
+- A person's name may be on the card and never reaches the AI: it reads `quiet`, `summary` and what `seen()` gives.
+- Whatever replaces records (`app.js`) makes a fresh copy of everything first and stops when that copy could not be saved.
+- The practice's made-up facts and questions for them are in `practice-steps.js`.
+
 ## Every button
 
 `scripts/every-button.mjs` (`npm run lint:buttons`, in CI) reads every button and field in the app's markup and fails when one is not in

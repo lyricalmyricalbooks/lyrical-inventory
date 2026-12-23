@@ -18,6 +18,7 @@ import { change, day, given, key, money, shortDay, STOP, text, words } from './c
 import { BANK_CHANGES, BANK_FIELDS, BANK_ON, bankLook, bankRecords, bankSeen, couldBe, OPENING, readBank, receiptRecords } from './change-bank.js';
 import { SETTING_CHANGES, SETTING_FIELDS, SETTING_ON, readSetting, settingLook, settingRecords, settingSeen } from './change-settings.js';
 import { PRESS_FIELDS, pressRecords, pressSeen } from './press-look.js';
+import { STEP_KINDS } from './steps/index.js';
 
 /** The reasons the write-off form offers, word for word. */
 export const WRITEOFF_REASONS = ['Damaged or defective inventory', 'Lost or missing inventory', 'Destroyed inventory', 'Obsolete edition or title', 'Slow-moving inventory'];
@@ -96,7 +97,7 @@ const KINDS = ['sale', 'shop_entry', 'invoice', 'author_payment', 'author_balanc
 export const lookUpTool = {
   name: 'lookUpRecords',
   description:
-    'Finds single records with the id that changeRecords, sortBank, changeSettings and prepareButton need: sale (sold or given away by the publisher; order is its number), shop_entry (copies sent to, sold by or returned from a consignment shop, and copies written off), invoice, author_payment (what an author was paid), author_balance (royalties each author is owed, costs to pay them back and what they owe, worked out by the app), cost, subscription (a cost that repeats), fair, bank_line (one line of the bank or card statement, and where it stands: waiting for an answer, maybe matched, done or set aside), receipt (an emailed receipt waiting to be filed), setting (what is set in this app: invoices, reminders, letterhead, shipping companies, look), sorting_rule (what files costs and bank lines by itself), newsletter (drafts and what went out), label (postage bought, and whether its money was asked back), author_entry (a sale or cost an author sent in, waiting to be added or turned down), order_to_ship (orders still waiting for a postage label). Cancelled ones are included and marked. Newest first.',
+    'Finds single records with the id that changeRecords, sortBank, changeSettings and prepareButton need: sale (sold or given away by the publisher; order is its number), shop_entry (copies sent to, sold by or returned from a consignment shop, and copies written off), invoice, author_payment (what an author was paid), author_balance (royalties each author is owed, costs to pay them back and what they owe, worked out by the app), cost, subscription (a cost that repeats), fair, bank_line (one line of the bank or card statement, and where it stands: waiting for an answer, maybe matched, done or set aside), receipt (an emailed receipt waiting to be filed), setting (what is set in this app: invoices, reminders, letterhead, shipping companies, look), sorting_rule (what files costs and bank lines by itself), newsletter (drafts and what went out), label (postage bought, and whether its money was asked back), author_entry (a sale or cost an author sent in, waiting to be added or turned down), order_to_ship (orders still waiting for a postage label), ' + Object.values(STEP_KINDS).map((k) => k.about).join(', ') + '. Cancelled ones are included and marked. Newest first.',
   parameters: {
     type: 'OBJECT',
     required: ['kind'],

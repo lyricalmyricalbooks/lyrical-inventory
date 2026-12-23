@@ -11,22 +11,11 @@ import { daysLate, invoiceReminderState } from '../lib/payment-reminders.js';
 import { cash, shortDay, words } from './change-words.js';
 import { findRecord } from './change-rules.js';
 import { CARRIERS, GROUPS, groupOf, sentIn } from './press-look.js';
+import { EMAIL, NO_MAIL, S, STOP, letter, list, planStep, plural, readStep, sign } from './steps/frame.js';
+import { areaOfStep, areaOfTool } from './steps/index.js';
 
-const S = { type: 'STRING' };
-const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const STOP = (stop) => ({ stop });
+export { letter, sign };
 const MAX_TEXT = 6000;
-/** What the owner will send, kept with its line breaks. */
-export const letter = (v, max = MAX_TEXT) => String(v ?? '').replace(/[\u0000-\u0009\u000B-\u001F\u007F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]+/g, ' ').trim().slice(0, max);
-const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-const list = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
-
-/** A short sign of a long or private thing (the people on a list), so a change in it is noticed and it is never kept. */
-export function sign(v) {
-  let h = 5381;
-  for (const c of JSON.stringify(v)) h = ((h * 33) ^ c.codePointAt(0)) >>> 0;
-  return h.toString(36);
-}
 
 const billed = (inv) => (inv.billTo === 'person' ? 'this person' : inv.storeName || 'this shop');
 /** An invoice's own currency sign, as its page prints it. */
@@ -36,7 +25,6 @@ function invoiceFor(r, ctx) {
   const hit = findRecord(r.id, ctx);
   return hit?.kind === 'invoice' ? { inv: hit.rec, book: ctx.books[hit.bookId] } : null;
 }
-const NO_MAIL = STOP('Email is not connected in this app yet. It is set up under Settings.');
 function mailStop(to, whose, ctx) {
   if (!ctx.press?.canMail) return NO_MAIL;
   return EMAIL.test(String(to || '').trim()) ? null : STOP(`There is no email address for ${whose} yet. Add one first.`);
@@ -249,7 +237,8 @@ const FIND = { invoice: 'Which invoice is it?', label: 'Which label is it?', new
 
 /** The card for one job as the records stand: `{ stop }`, or everything it shows with `seen`, what the press must still find. */
 export function planPress(press, ctx) {
-  const plan = Object.hasOwn(PLANS, press?.do) ? PLANS[press.do](press, ctx) : STOP('There is no such button.');
+  const area = areaOfStep(press?.do);
+  const plan = area ? planStep(area, press, ctx, findRecord) : Object.hasOwn(PLANS, press?.do) ? PLANS[press.do](press, ctx) : STOP('There is no such button.');
   if (plan.stop) return plan;
   const { edit = [], ...rest } = plan;
   return { ...rest, edit, seen: JSON.stringify([plan.button, plan.says, plan.warn, plan.state]) };
@@ -314,10 +303,22 @@ export async function preparePress(args = {}, ctx) {
       return { error: e.message };
     }
   }
-  const plan = planPress(press, ctx);
-  if (plan.stop) return { error: plan.stop };
-  const item = { ref: 'press', press, record: plan.title, fieldLabel: plan.button, fieldName: act, before: '', beforeText: '', after: act, afterText: plan.summary };
-  const out = { ok: true, ready: plan.title, button: plan.button, waitingFor: "the owner's own press on that button", ...(press.held?.length ? { leftOut: press.held.map((h) => `Order ${h.orderNumber}: ${words(h.reason, 160)}`) } : {}) };
-  return Object.defineProperty(out, 'batch', { value: { kind: 'press', summary: plan.title, items: [item], plan, rejected: [], warnings: [] } });
+  return putBehind(press, ctx, press.held?.length ? { leftOut: press.held.map((h) => `Order ${h.orderNumber}: ${words(h.reason, 160)}`) } : {});
 }
 
+/** One step from the AI (steps/*.js) as a card of its own, or why not. */
+export async function prepareStep(tool, args = {}, ctx) {
+  const { press, error } = await readStep(areaOfTool(tool), args, ctx, findRecord);
+  return error ? { error } : putBehind(press, ctx);
+}
+
+/** What the record and the AI read of a card: its button, or the same without the name of a person. */
+export const pressLine = (plan) => ({ record: plan.title, fieldLabel: plan.quiet || plan.button, afterText: plan.summary });
+
+function putBehind(press, ctx, more = {}) {
+  const plan = planPress(press, ctx);
+  if (plan.stop) return { error: plan.stop };
+  const item = { ref: 'press', press, fieldName: press.do, before: '', beforeText: '', after: press.do, ...pressLine(plan) };
+  const out = { ok: true, ready: plan.title, button: plan.quiet || plan.button, ...(plan.quiet ? { does: plan.summary } : {}), waitingFor: "the owner's own press on that button", ...more };
+  return Object.defineProperty(out, 'batch', { value: { kind: 'press', summary: plan.title, items: [item], plan, rejected: [], warnings: [] } });
+}

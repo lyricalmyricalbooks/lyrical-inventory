@@ -11,13 +11,13 @@ export const LOOKS = names(`
   acceptIntelDisclosure addInvoiceItem addProfitTier addRecurringRateChange applyAll applyBatchExpenseBulk applyBulkCategoryToEmailDrafts
   applyCalculatedProdCost applyDiscountPreset applyInvoiceDueTerm attemptCloseModal batchExpenseAddBlankRow batchExpenseDrop
   batchExpenseFilesChosen bulkApplyQty clearAddStoreForm clearConSearch clearHistSearch clearIntelThread clearNotificationHistory
-  clearShippoDestSelection cloudcosts.month cloudcosts.toggle deselectDuplicateBatchExpenses deselectDuplicateEmailDrafts dismissPwaUpdate
+  clearShippoDestSelection lc.gmail tcPendingRemindIn removeLetterheadLogo cloudcosts.month cloudcosts.toggle deselectDuplicateBatchExpenses deselectDuplicateEmailDrafts dismissPwaUpdate
   editInvoiceFromView editCampaignDraft editArtistPayout expFileChosen expFileDrop expFileClear
   fair.step fair.search fair.print fair.cancel fair.done fair.details fair.addTo fair.editList fair.tidy
   fairOpenCharge fairOpenSummary fairOpenToday fairShareSummary fairShowQR fairSetName fairSetCurrency
   formatLetterhead handleSelectExistingStore histSearchInput insertTemplateTag invoice.togglePayBox
   invoice.webpage invoice.editBusinessDetails nav.book nav.more nav.tab phint posMobileView posPickPayment posPriceQuick posPricePreview
-  posResetPrice posSearchFilter posSetCurrency posSyncPaymentSeg posRemoveItem posUpdateQty posCheckout pos.scan ql.close ql.listen ql.read
+  posResetPrice savePosPrice moneyCard.setUpPayLink posSearchFilter posSetCurrency posSyncPaymentSeg posRemoveItem posUpdateQty posCheckout pos.scan ql.close ql.listen ql.read
   ql.field ql.include ql.fullForm ql.askInstead ql.again quickLog.open receiptsSubNavKeydown reconOnFilter refreshCurrencyPreview
   retakeReceiptPhoto captureReceiptPhoto snapReceipt snapReceiptChosen useReceiptPhoto search.close search.open selectBookAccentPreset selectProfileTab settings.open settings.go
   setActivityFilter setConSection setConStatusFilter setCustomerBookFilter setCustomerChannelFilter setCustomerOrdersFilter
@@ -67,7 +67,8 @@ export const LOOKS = names(`
   ocImportGmailSearch ocImportGmailSelectAll ocLoadSenderAliases ocMarkTmplDirty ocPreviewModalEditInWizard ocRefreshLatestEmails
   ocReplyDraft ocSearch ocSelectAllVisible ocSelectArtist ocSetSort ocSetTmplTab ocToggleAddPanel ocToggleColorPalette ocToggleImport
   ocToggleInlineThread ocTogglePhotoPick ocToggleResend ocToggleSection ocToggleSelect ocUpdateBulkPreview ocUpdateTmplPreview
-  addOcPhotoChip removeOcPhotoChip checkOcEmailTypo ocSwitchProject
+  addOcPhotoChip removeOcPhotoChip checkOcEmailTypo ocSwitchProject applyOcEmailCorrection ocApplyColor applyMailingEmailCorrection
+  applyVerifiedAddressCorrections dismissAddressVerification verifyDestinationAddress toggleShipQueueHidden
 `);
 
 /**
@@ -117,7 +118,7 @@ export const BY = {
   email_invoice: names('emailInvoice sendInvoiceFromView'),
   send_newsletter: names('sendCampaignLaunch emailMailingList emailCustomerSegment'),
   ask_author_payment: names('emailArtistForPayment requestArtistPayout moneyCard.requestPayout'),
-  buy_labels: names('buyBatchLabels'),
+  buy_labels: names('buyBatchLabels buyShippoLabel'),
   label_refund: names('requestLabelRefund voidCanadaPostLabelAction'),
   refund_arrived: names('markLabelRefundArrived'),
   canada_post_manifest: names('ship.transmitManifest'),
@@ -127,6 +128,102 @@ export const BY = {
   approve_author_entry: names('approveSubmission'),
   reject_author_entry: names('rejectSubmission'),
   undo_settlement: names('undoRecordedArtistSettlement'),
+  // Open Call (src/agent/steps/open-call.js)
+  new_call: names('ocCreateProject'),
+  rename_call: names('ocRenameProject'),
+  delete_call: names('ocDeleteProject'),
+  add_people: names('ocAdd ocRunImport'),
+  bring_in_from_email: names('ocImportGmailConfirm'),
+  change_person: names('saveOcContributor ocAddPhotoToContributor ocRemovePhotoFromContributor'),
+  mark_stage: names('ocToggle'),
+  remove_people: names('ocDelete ocRemoveSelected executeOcBulkRemove'),
+  clear_bounce: names('ocClearUndeliverable'),
+  look_for_replies: names('ocScanReplies ocScanRepliesSingle'),
+  approve_answers: names('ocApproveProposal ocApproveAllProposals'),
+  dismiss_answers: names('ocDismissProposal'),
+  leave_out_emails: names('ocOutboxRemove'),
+  send_ready_emails: names('ocOutboxSendAll'),
+  email_people: names('ocPreviewModalSend sendOcBulkEmails'),
+  write_to_person: names('ocSendQuickReply'),
+  change_email_words: names('ocSaveTemplates'),
+  look_by_itself: names('ocSetServerSchedule'),
+  // Readers and the mailing list (src/agent/steps/readers.js)
+  add_readers: names('addManualSubscriber addBuyerToMailingList addAllBuyersToMailingList'),
+  take_off_list: names('removeFromMailingList'),
+  unsubscribe_reader: names('toggleCustomerSuppress'),
+  new_buyers_join: names('toggleMailingAutoAdd'),
+  save_newsletter: names('saveCampaignDraft'),
+  find_buyers: names('customerPullStripe customerPullDeeper'),
+  // Shipping (src/agent/steps/shipping.js)
+  mark_shipped: names('toggleShipped'),
+  local_pickup: names('markShippingOrderLocalPickup unmarkShippingOrderLocalPickup'),
+  leave_out_of_figures: names('dismissShippingAnalysisOrder batchDismissShippingAnalysisOrders'),
+  take_off_ready_list: names('hideQueuedOrder unhideQueuedOrder'),
+  postage_cost: names('onInlinePostageChange unlinkManualPostage'),
+  customer_paid_shipping: names('onInlineShippingPaidChange unlinkManualShippingPaid'),
+  check_addresses: names('verifyLedgerOrderAddress batchVerifyLedgerAddresses'),
+  correct_address: names('applyLedgerAddressCorrections'),
+  shipping_prices: names('applySmartShippingRates'),
+  parcel_size: names('confirmSaveBookPreset'),
+  prices_by_themselves: names('onShippoAutoQuoteToggle'),
+  link_postage: names('confirmSuggestedShippoLink doManualShippoLink linkPostageExpense'),
+  match_postage: names('autoMatchPostageReceipts'),
+  unlink_postage: names('unlinkShippoExpense'),
+  set_postage_aside: names('dismissPostageExpense'),
+  postage_tracking: names('promptLedgerTracking'),
+  read_postage_receipts: names('scanPostageReceipt scanAllPostageReceipts'),
+  check_tracking: names('verifyShippedTrackingPinsHandler'),
+  fetch_postage: names('findShippoReceipts importChitChatsShippingHandler importShippoShippingFromApi'),
+  add_missing_order: names('saveRecoverWebsiteOrder'),
+  canada_post_prices: names('buyCanadaPostLabelHandler'),
+  // Being paid (src/agent/steps/money.js)
+  book_pay_link: names('generateBookStripeLink'),
+  amount_pay_link: names('generateSingleBookStripeQR'),
+  invoice_pay_link: names('regenerateStripeLinkFromView'),
+  author_pays_link: names('mintArtistTransferPayLink'),
+  ask_author_for_link: names('askAuthorForPayLink moneyCard.askPayLink'),
+  author_link: names('saveArtistPaymentLink'),
+  promised_to_pay: names('reminderReviewHoldOff snoozeInvoiceFromView'),
+  author_sent_it_all: names('markArtistTransferReceived'),
+  author_kept_share: names('settleArtistTransferKeepShare'),
+  author_kept_all: names('settleArtistTransferKeepAll'),
+  author_sent_it_after_all: names('convertKeptAllToReceived'),
+  table_book: names('savePosBook generatePosBookStripeLink'),
+  remove_table_book: names('removePosBook removeCurrentPosBook'),
+  pack_fair: names('fair.copy fair.currency fair.dates fair.extra fair.extraGone fair.fill fair.float fair.less fair.more fair.name fair.price fair.qty fair.trip'),
+  fair_checklist: names('fair.tick fair.checkGone'),
+  fair_sheets: names('fair.sheet fair.setting'),
+  till_rates: names('posConfigureRates'),
+  // Taxes and tidying (src/agent/steps/tidy.js)
+  put_check_off: names('lc.snooze snoozeDeductionGap'),
+  leave_check: names('lc.dismiss dismissDeductionGap'),
+  never_check_shop: names('lc.quiet'),
+  check_shop_again: names('lc.unquiet'),
+  show_all_checks: names('lc.restore restoreDeductionGaps'),
+  move_shop_costs: names('lc.mixedcat'),
+  remove_double: names('lc.remove'),
+  find_rates: names('lc.rates'),
+  undo_last_check: names('lc.undo'),
+  remind_cost_later: names('snoozePendingExpense'),
+  keep_charge_day: names('tcKeepRecurringDay'),
+  take_subscription_idea: names('tc.rec.apply'),
+  leave_subscription_idea: names('tc.rec.dismiss'),
+  undo_subscription_change: names('tc.rec.undoLog'),
+  forget_subscription_links: names('tc.rec.clearSignals'),
+  file_stripe_fees: names('insertStripeFeesIntoLedger'),
+  hide_receipt_notice: names('dismissReceiptNotice'),
+  show_put_away: names('resetDismissedReceiptNotices restoreDismissedTodoSignals'),
+  // Copies and this device (src/agent/steps/app.js)
+  save_copy: names('createSystemBackup createSystemBackupNow'),
+  restore_everything: names('restoreSystemBackup'),
+  restore_book: names('restoreBookFromBackup applyBookRestore'),
+  empty_book: names('resetBookData'),
+  book_from_sheet: names('restoreBookDataFromSheets'),
+  keep_my_version: names('keepSyncConflict'),
+  use_other_version: names('restoreSyncConflict'),
+  restate_currency: names('restateBookCurrency'),
+  device_news: names('notify.switch toggleStripePaidNotify'),
+  receipts_to_folder: names('reclaimCloudReceiptsNow'),
 };
 
 /** Not the assistant's, and why. Keys, passwords, signing in and connected accounts are always the owner's own (23 December 2026). */
@@ -143,6 +240,7 @@ export const OWN = {
     bigcartel.stop checkBigCartelLedgerGaps dismissAllBigCartelGaps restoreBigCartelGaps toggleBigCartelAutoRecord toggleBigCartelOrderNotify
     bc.addToLedger bc.address bc.renumber bc.setAside bc.ship bc.undoSetAside reconcileApplyBigCartel triggerBigCartelShippingSync
     applyOne cancelOrder reapplyOne restoreOrder unapplyOne`),
+  'Only in a window that is open, to try one failed email again': names('retryCampaignEmail'),
   'Happens by itself; the button only hurries it': names(`
     forceSync pushAllToSheets reconcileSync retrySyncNow backfillAndResync backfillShipping cacheAllReceiptsNow retry-failed clear-failures
     retryFailedEmailExtractions rescanBatchExpenseRow cancelEmailReceiptExtraction cancelCampaignSending cancelOcBulkSend tc.rec.checkNow
@@ -150,41 +248,9 @@ export const OWN = {
   'A photo or a file from this device, read by the app itself': names(`
     addReceiptsFromModal addReceiptsToExpense attachReceiptToExpenseRow relinkEditExpenseReceipt runReceiptOrganizer scanAllBatchExpenses
     scanProjectReceiptWithAI scanReceiptWithAI applyBatchScanFix batchScanAndRelinkReceipts import removeEditExpenseReceipt
-    removeReceiptFromExpense handleOcCsvDrop handleOcCsvUpload triggerOcCsvUpload`),
+    removeReceiptFromExpense handleOcCsvDrop handleOcCsvUpload triggerOcCsvUpload
+    handleBackupImportFile handleBookRestoreImportFile handleImportFile confirmImport import.dateOrder`),
 };
 
 /** Not something to ask the assistant for yet, by screen. Shorten these: take a name out as soon as it can. */
-export const NOT_YET = {
-  'Open Call': names(`
-    applyOcEmailCorrection executeOcBulkRemove ocAdd ocAddPhotoToContributor ocApplyColor ocApproveAllProposals ocApproveProposal
-    ocClearUndeliverable ocCreateProject ocDelete ocDeleteProject ocDismissProposal ocImportGmailConfirm ocOutboxRemove ocOutboxSendAll
-    ocPreviewModalSend ocRemovePhotoFromContributor ocRemoveSelected ocRenameProject ocRunImport ocSaveTemplates ocScanReplies
-    ocScanRepliesSingle ocSendQuickReply ocSetServerSchedule ocToggle saveOcContributor sendOcBulkEmails`),
-  'Mailing list': names(`
-    addAllBuyersToMailingList addBuyerToMailingList addManualSubscriber applyMailingEmailCorrection removeFromMailingList
-    toggleCustomerSuppress toggleMailingAutoAdd retryCampaignEmail saveCampaignDraft customerPullDeeper customerPullStripe`),
-  Shipping: names(`
-    applyLedgerAddressCorrections applySmartShippingRates applyVerifiedAddressCorrections autoMatchPostageReceipts
-    batchDismissShippingAnalysisOrders batchVerifyLedgerAddresses buyCanadaPostLabelHandler buyShippoLabel confirmSuggestedShippoLink
-    dismissAddressVerification dismissPostageExpense dismissShippingAnalysisOrder doManualShippoLink hideQueuedOrder linkPostageExpense
-    markShippingOrderLocalPickup onInlinePostageChange onInlineShippingPaidChange promptLedgerTracking scanAllPostageReceipts
-    scanPostageReceipt toggleShipQueueHidden toggleShipped unhideQueuedOrder unlinkManualPostage unlinkManualShippingPaid unlinkShippoExpense
-    unmarkShippingOrderLocalPickup verifyDestinationAddress verifyLedgerOrderAddress verifyShippedTrackingPinsHandler findShippoReceipts
-    importChitChatsShippingHandler importShippoShippingFromApi confirmSaveBookPreset onShippoAutoQuoteToggle`),
-  'Payment links and QR codes': names(`
-    askAuthorForPayLink generateBookStripeLink generatePosBookStripeLink generateSingleBookStripeQR mintArtistTransferPayLink
-    moneyCard.askPayLink moneyCard.setUpPayLink regenerateStripeLinkFromView saveArtistPaymentLink`),
-  'The till and fairs': names(`
-    fair.checkGone fair.copy fair.currency fair.dates fair.extra fair.extraGone fair.fill fair.float fair.less fair.more fair.name fair.price
-    fair.qty fair.setting fair.sheet fair.tick fair.trip posConfigureRates removeCurrentPosBook removePosBook savePosBook savePosPrice`),
-  'Taxes and tidying': names(`
-    convertKeptAllToReceived dismissDeductionGap dismissReceiptNotice insertStripeFeesIntoLedger lc.dismiss lc.gmail lc.mixedcat lc.quiet
-    lc.rates lc.remove lc.restore lc.snooze lc.undo lc.unquiet resetDismissedReceiptNotices restoreDeductionGaps restoreDismissedTodoSignals
-    snoozeDeductionGap snoozePendingExpense tcPendingRemindIn tcKeepRecurringDay tc.rec.apply tc.rec.clearSignals tc.rec.dismiss
-    tc.rec.undoLog`),
-  'Money with authors and late payers': names('markArtistTransferReceived settleArtistTransferKeepAll settleArtistTransferKeepShare reminderReviewHoldOff snoozeInvoiceFromView'),
-  'Backups and starting over': names(`
-    handleBackupImportFile handleBookRestoreImportFile handleImportFile confirmImport resetBookData restoreBookDataFromSheets applyBookRestore
-    restoreBookFromBackup restoreSystemBackup keepSyncConflict restoreSyncConflict import.dateOrder createSystemBackup createSystemBackupNow`),
-  'The app itself': names('notify.switch toggleStripePaidNotify reclaimCloudReceiptsNow restateBookCurrency saveRecoverWebsiteOrder removeLetterheadLogo'),
-};
+export const NOT_YET = {};

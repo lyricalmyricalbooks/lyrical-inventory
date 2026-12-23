@@ -208,6 +208,14 @@ async function addBuyerToMailingList(encEmail) {
   showToast(isNew ? '✓ Added to mailing list' : 'Already on your list');
 }
 
+/** Add these people ({ email, name }), each once and never one who unsubscribed. Answers how many are new. */
+async function addSubscribers(people, source = 'Manual') {
+  const added = people.filter(p => !_isCustomerSuppressed(p.email) && _mailingUpsert(p.email, p.name, source)).length;
+  await _persistMailingList();
+  renderMailingList(); renderCustomers(); refreshOpenCall();
+  return added;
+}
+
 async function removeFromMailingList(encEmail) {
   const key = _custEmailKey(decodeURIComponent(encEmail));
   if (!MAILING_LIST.subs[key]) return;
@@ -1071,35 +1079,26 @@ function getSegmentRecipients(segmentName) {
   return [];
 }
 
+/** Keep one newsletter as a draft: a new one, or the one with this id. */
+async function keepCampaignDraft({ id = 'c-' + Date.now(), subject, body, segment, replyTo = CAMPAIGN_REPLY_TO }) {
+  const camp = { id, subject, body, segment, replyTo, status: 'draft', createdAt: today(), stats: null };
+  const idx = CAMPAIGNS.findIndex(c => c.id === id);
+  if (idx >= 0) CAMPAIGNS[idx] = camp;
+  else CAMPAIGNS.unshift(camp);
+  await _persistCampaigns();
+  renderCampaigns();
+}
+
 async function saveCampaignDraft() {
   const subject = $('c-subject').value.trim();
   const body = $('c-body').value.trim();
   const segment = $('c-segment').value;
   const replyTo = $('c-replyto').value.trim();
-  const id = $('c-draft-id').value || 'c-' + Date.now();
+  const id = $('c-draft-id').value || undefined;
 
   if (!subject) { showToast('Subject line is required to save draft', 'warn'); return; }
 
-  const idx = CAMPAIGNS.findIndex(c => c.id === id);
-  const camp = {
-    id,
-    subject,
-    body,
-    segment,
-    replyTo,
-    status: 'draft',
-    createdAt: today(),
-    stats: null
-  };
-
-  if (idx >= 0) {
-    CAMPAIGNS[idx] = camp;
-  } else {
-    CAMPAIGNS.unshift(camp);
-  }
-
-  await _persistCampaigns();
-  renderCampaigns();
+  await keepCampaignDraft({ id, subject, body, segment, replyTo });
   closeCampaignWizard();
   showToast('✓ Campaign draft saved');
 }
@@ -1569,6 +1568,7 @@ function filterCustomers(v) {
   _custFilterDebounceTimer = setTimeout(renderCustomers, 180);
 }
 
+/** Answers `{ buyers, payments, more }`, or `{ problem }`. */
 async function customerPullStripe() {
   const btn = $('cust-stripe-btn');
   const status = $('cust-stripe-status');
@@ -1576,7 +1576,7 @@ async function customerPullStripe() {
   if (!key) {
     if (status) status.innerHTML = '<span style="color:var(--amber);">No Stripe key saved yet — add one in the Payments or Tax Centre tab, then pull again.</span>';
     showToast('Add your Stripe key in Payments first', 'warn');
-    return;
+    return { problem: 'Stripe is not connected in this app yet.' };
   }
   const moreBtn = $('cust-stripe-more-btn');
   if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Pulling…'; }
@@ -1604,10 +1604,12 @@ async function customerPullStripe() {
     if (status) status.innerHTML = `<span style="color:var(--green);">✓ Pulled ${uniq} buyer${uniq === 1 ? '' : 's'} with an email from ${payments.length} Stripe payment${payments.length === 1 ? '' : 's'}.</span>`
       + (_customerStripeMaybeMore ? ' <span style="color:var(--text3);">Older buyers may remain — use “Load older”.</span>' : '');
     renderCustomers();
+    return { buyers: uniq, payments: payments.length, more: _customerStripeMaybeMore };
   } catch (e) {
     const msg = String(e.message || e);
     if (status) status.innerHTML = `<span style="color:var(--red);">Error: ${escapeHtml(msg)}</span>`;
     showToast('Stripe pull failed: ' + msg, 'err');
+    return { problem: msg };
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = '↻ Pull buyers from Stripe'; }
     if (moreBtn) { moreBtn.disabled = false; moreBtn.style.display = _customerStripeMaybeMore ? '' : 'none'; }
@@ -1617,7 +1619,7 @@ async function customerPullStripe() {
 // Reach further back through Stripe history, 5 pages (~500 payments) at a time.
 async function customerPullDeeper() {
   _customerStripeDepth = Math.min(50, _customerStripeDepth + 5);
-  await customerPullStripe();
+  return customerPullStripe();
 }
 
 function copyCustomerEmails() {
@@ -1725,6 +1727,8 @@ export {
   onCampaignSegmentChange,
   getSegmentRecipients,
   saveCampaignDraft,
+  keepCampaignDraft,
+  addSubscribers,
   editCampaignDraft,
   deleteCampaign,
   sendCampaignNow,

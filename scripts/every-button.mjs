@@ -43,7 +43,9 @@ const abilities = async () => {
   const [changes, press, entries, jobs] = await Promise.all(['change-rules', 'press-rules', 'entries', 'jobs'].map((f) => import(`../src/agent/${f}.js`)));
   const { BANK_CHANGES } = await import('../src/agent/change-bank.js');
   const { settingsTool } = await import('../src/agent/change-settings.js');
+  const { STEPS } = await import('../src/agent/steps/index.js');
   return new Set([
+    ...STEPS,
     ...changes.CHANGES, ...BANK_CHANGES, ...press.JOBS, ...entries.ENTRY_TYPES, ...jobs.JOBS, 'proposeEdits',
     ...settingsTool.parameters.properties.changes.items.properties.do.enum,
   ]);

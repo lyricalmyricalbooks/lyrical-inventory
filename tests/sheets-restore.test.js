@@ -12,7 +12,7 @@ const book = { id: 'zine', title: 'Night Zine', currency: 'CA$', maxPrint: 100 }
 
 function restore(rows, state = { stores: [], invoices: [] }) {
   const deps = {
-    getState: () => state,
+    getState: () => state, states: { [book.id]: state },
     showToast: () => {},
     getBookCurrencyCode, normalizeCurrencyCode, roundCents,
     recalculateBookStatsFromHistory, deriveOnHand, reconcileConsignmentMirrors,
@@ -25,9 +25,8 @@ function restore(rows, state = { stores: [], invoices: [] }) {
   const src = [
     extractDecl('SHEET_RESTORE_TYPES'),
     extractDecl('parseAndValidateDate'),
-    'let _sheetsRestoreData = __data;',
-    extractDecl('confirmRestoreBookDataFromSheets'),
-    'return confirmRestoreBookDataFromSheets();',
+    extractDecl('rebuildBookFromSheet').replace(/^export /, ''),
+    'return rebuildBookFromSheet(__data.book, __data.book.id, __data.rows);',
   ].join('\n');
   const run = new Function(...Object.keys(deps), '__data', 'window', `return (async () => {\n${src}\n})();`);
   return run(...Object.values(deps), { book, rows }, {}).then(() => state);

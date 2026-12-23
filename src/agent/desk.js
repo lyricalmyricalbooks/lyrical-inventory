@@ -10,7 +10,7 @@ import { callCloud } from '../lib/cloud-api.js';
 import { workflows, prepareWork, validatePreview } from './work.js';
 import { createPractising } from './practising.js';
 import { correctionsOf } from './lessons.js';
-import { PREPARES, questionTools, usesBank } from './toolset.js';
+import { PREPARES, questionTools, usesBank, usesSteps } from './toolset.js';
 import { vertexOn } from '../lib/vertex-chat.js';
 import {
   BOOK_EXPENSE_OP_TYPE,
@@ -2024,6 +2024,8 @@ export async function mount(app) {
         async before(name, args) {
           if (!ready()) throw Error('Wait for current records.');
           if (usesBank(name, args)) await intel.readyBank();
+          const area = usesSteps(name, args);
+          if (area) await intel.readySteps(area);
           if (!investigation) return;
           investigation.steps.push(name);
           await save(investigation);

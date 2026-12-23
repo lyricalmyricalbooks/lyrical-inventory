@@ -88,7 +88,7 @@ describe('Live FX rates fetch automatically on app load', () => {
   it('suppresses the toast on a silent fetch but keeps it for a manual click', () => {
     const fn = mainJs.slice(mainJs.indexOf('async function posConfigureRates'));
     const body = fn.slice(0, fn.indexOf('\n// Render a small status line'));
-    expect(body).toMatch(/if\s*\(silent\)\s*return;/);
+    expect(body).toMatch(/if\s*\(silent\)\s*return\b/);
     // The manual path (onclick="posConfigureRates()", no args) still defaults
     // silent to false, so the existing success/warning toasts are untouched.
     expect(body).toContain('silent = false');

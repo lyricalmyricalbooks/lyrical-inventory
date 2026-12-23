@@ -1399,6 +1399,18 @@ function saveInvoice(status) {
   }
 }
 
+/** A fresh Stripe link for what this invoice is worth now; the one before it is switched off. Throws when Stripe says no. */
+async function renewInvoiceStripeLink(inv, bookId) {
+  const oldId = inv.stripe?.paymentLinkId;
+  const stripe = await createStripePaymentLinkForInvoice(inv);
+  if (oldId) deactivateStripePaymentLink(oldId);
+  inv.stripe = stripe;
+  inv.paymentLink = stripe.url;
+  await saveState(bookId);
+  renderInvoices();
+  return stripe.url;
+}
+
 async function regenerateStripeLinkFromView() {
   if (!currentViewInvoiceId) return;
   const { inv, bookId } = invoiceHome(currentViewInvoiceId);
@@ -1411,16 +1423,10 @@ async function regenerateStripeLinkFromView() {
     }
     return;
   }
-  const oldId = inv.stripe?.paymentLinkId;
   const btn = $('inv-stripe-btn');
   if (btn) { btn.disabled = true; btn.textContent = '⏳ Creating…'; }
   try {
-    const stripe = await createStripePaymentLinkForInvoice(inv);
-    if (oldId) deactivateStripePaymentLink(oldId);
-    inv.stripe = stripe;
-    inv.paymentLink = stripe.url;
-    saveState(bookId);
-    renderInvoices();
+    await renewInvoiceStripeLink(inv, bookId);
     viewInvoice(currentViewInvoiceId);
     showToast(`✓ Stripe link ready — ${fmt(inv.total, inv.currency)} owed`);
   } catch (e) {
@@ -2574,6 +2580,7 @@ export {
   printInvoiceViaPopup,
   recalcInvoiceTotals,
   regenerateStripeLinkFromView,
+  renewInvoiceStripeLink,
   removeInvoiceItem,
   renderInvoiceItems,
   renderInvoicePaperHTML,
