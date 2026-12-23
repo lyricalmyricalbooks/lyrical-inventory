@@ -92,6 +92,7 @@ Tie suggestions to what just changed: lead with any edge case, offline-sync risk
 - Do NOT investigate merge status, git history, or ask clarifying questions.
 - **Exception — merged branch:** if the current branch's PR is already merged, treat the request as fresh work: restart the branch from the latest default branch (`git fetch origin <default> && git checkout -B <branch> origin/<default>`) before pushing. Never stack new commits onto merged history.
 - Before pushing, run `npm test`, `npm run lint` and `npm run typecheck`; fix failures before opening the PR rather than after. CI also runs `lint:contrast`, `build`, `check:size` and `e2e`: run `lint:contrast` for style changes, and `build` + `check:size` when the change touches build config or entry points.
+- **The server keeps copies of a few `src/lib/` files** (listed in `scripts/sync-functions-shared.mjs`). After editing one, run `node scripts/sync-functions-shared.mjs`; if it now imports another file, add that file to the list. CI checks this, `npm test` doesn't.
 - Action: push the branch with `git push -u origin <branch>`, then create the PR (GitHub MCP or `gh`).
 - **When to merge:** wait for the check named `ready to merge`, then merge (pinned to the head SHA) if there is no conflict. Never merge while it is red, pending or missing.
 - Use a descriptive PR title based on the feature/fix being implemented.
