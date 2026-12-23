@@ -30,7 +30,8 @@ export function renderRecordList(vm) {
     + (vm.more ? `<button type="button" class="ag-b ag-b-wide" data-agent="record-more"${vm.loading ? ' disabled' : ''}>${vm.loading ? 'One moment…' : 'Show older'}</button>` : '');
 }
 
-const rowsHtml = (rows, esc) => (rows.length
+/** What a change was and what it becomes, one line each. */
+export const rowsHtml = (rows, esc) => (rows.length
   ? `<dl class="ag-was">${rows.map((r) => {
     const long = `${r.from}${r.to}`.length > 40;
     return `<div${long ? ' data-long' : ''}><dt>${esc(r.label)}</dt><dd>${r.from ? `<span class="ag-from">${esc(r.from)}</span>${long ? '' : ICONS.arrow}` : ''}<strong>${esc(r.to)}</strong></dd></div>`;

@@ -1,6 +1,7 @@
 // The bigger jobs: asked for once, laid out across both apps, with a yes for each part. The website works every one out
 // (docs/website-link.md › Requests between the Assistants), so both apps count the same way. Its own parts wait there;
 // the parts that are this app's come back to be prepared here. Pure.
+import { changeDid } from './record.js';
 
 const S = { type: 'STRING' };
 const DAY = { type: 'STRING', description: 'YYYY-MM-DD' };
@@ -56,6 +57,19 @@ const text = (v, max = 400) => String(v ?? '').trim().slice(0, max);
 const whole = (v) => (Number.isInteger(v) && v >= 0 ? v : null);
 const AREAS = ['stock', 'fair', 'book', 'close', 'other'];
 
+/** The website names a part from where it stands ("Ask the inventory app to plan a fair"). Here it is simply "Plan a fair". */
+const fromHere = (summary) => {
+  const words = summary.replace(/^Ask the inventory app(?: to|:)?\s+/, '');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
+/** Old beside new for a part that waits on the website. Its heading names the book already, so a row says only what changes. */
+const siteRows = (c) => {
+  const products = new Set(list(c.changes).map((l) => l?.product));
+  const own = products.size === 1 ? { ...c, changes: c.changes.map((l) => ({ ...l, product: '' })) } : c;
+  return c.make ? [] : changeDid(own).rows.slice(0, 12).map((r) => ({ label: text(r.label, 200), from: text(r.from), to: text(r.to) }));
+};
+
 /**
  * The website's answer in one tidy shape, kept with the chat.
  * site: its parts, waiting there. steps: the parts to put in this app's Approvals. edits: changes to this app's books.
@@ -79,11 +93,11 @@ export function readPlan(out) {
       texts: list(p.texts).slice(0, 12).map((t) => ({ title: text(t?.title, 200), text: text(t?.text, 4000) })),
       links: list(p.links).slice(0, 4).filter((l) => l?.tab).map((l) => ({ label: text(l.label, 60), tab: text(l.tab, 40) })),
       notes: list(p.notes).slice(0, 6).map((n) => text(n)),
-      site: list(out.changes).filter((c) => c?.id).map((c) => ({ id: text(c.id, 200), summary: text(c.summary), status: 'waiting' })),
+      site: list(out.changes).filter((c) => c?.id).map((c) => ({ id: text(c.id, 200), summary: text(c.summary), rows: siteRows(c), status: 'waiting' })),
       here: [],
     },
     steps: there.filter((t) => !list(t?.edits).length).map((t) => ({
-      summary: text(t.summary, 200) || 'A job for you',
+      summary: fromHere(text(t.summary, 200)) || 'A job for you',
       step: {
         area: AREAS.includes(t.area) ? t.area : 'other',
         bookId: text(t.bookId, 200),
