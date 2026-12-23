@@ -52,7 +52,7 @@ export const websiteTools = [
             },
           },
         },
-        productIds: { type: 'ARRAY', items: S, description: 'For startSale and endSale' },
+        productIds: { type: 'ARRAY', items: S, description: 'For startSale and endSale. A sale without dates starts now and runs until it is ended' },
         percentOff: { type: 'NUMBER' },
         startsAt: DAY,
         endsAt: DAY,

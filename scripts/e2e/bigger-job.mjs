@@ -17,7 +17,7 @@ await rig.run(async () => {
       }),
       match: (job) => ({
         plan: plan(job, { choice: { value: job.side || 'inventory', options: [['inventory', 'This app is right'], ['website', 'The website is right']] } }),
-        changes: job.side ? [] : [{ id: 'm1', summary: 'Harbour Lights: price to $24' }],
+        changes: job.side ? [] : [{ id: 'm1', summary: 'New author for Harbour Lights', status: 'proposed', changes: [{ product: 'Harbour Lights', label: 'Author', field: 'author', from: 'M. Okafor', to: 'Mina Okafor' }] }, { id: 'm2', summary: 'New name for Harbour Lights', status: 'proposed', changes: [{ product: 'Harbour Lights', label: 'Name', field: 'title', from: 'Harbour Lights (Collected Photographs)', to: 'Harbour Lights' }] }],
         there: job.side ? [{ summary: 'Harbour Lights', area: 'catalog', bookId: 'harbour', reason: 'They differ.', edits: [{ target: 'book', id: 'harbour', field: 'listPrice', value: '26' }] }] : [],
       }),
       shops: (job) => ({ plan: plan(job), changes: [], there: [{ summary: 'Packing list', area: 'fair', bookId: '', reason: 'Pack these.', pack: [{ id: 'harbour', copies: 15 }] }] }),

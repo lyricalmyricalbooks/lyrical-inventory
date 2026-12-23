@@ -139,4 +139,10 @@ describe('reading a value a person or a model actually wrote', () => {
     expect(val('bookExpense', 'category', 'Yacht Hire', ctx).ok).toBe(false);
     expect(val('bookExpense', 'category', '', ctx).ok).toBe(false);
   });
+
+  it('knows a category however it is typed, and names the real ones when it is not one', () => {
+    const ctx = { expenseCategories: ['Travel', 'Office Supplies'] };
+    expect(prepareFieldValue('businessExpense', 'category', 'office supplies', ctx)).toMatchObject({ ok: true, value: 'Office Supplies' });
+    expect(prepareFieldValue('businessExpense', 'category', 'Stationery', ctx).error).toContain('Travel, Office Supplies');
+  });
 });
