@@ -7,7 +7,9 @@
 .ag-root[hidden],
 .ag-trigger[hidden],
 #tab-intel.ag-secondary
-  > :is(.intel-panel, #intel-bulk, .sec-head, #intel-disclosure, #intel-privacy-line, #intel-notice, #intel-status) {
+  > :is(.intel-panel, .sec-head, #intel-disclosure, #intel-privacy-line, #intel-notice, #intel-status),
+#tab-intel.ag-secondary:not(.ag-bulk) > #intel-bulk,
+#tab-intel.ag-bulk > #intel-bulk > summary {
   display: none !important;
 }
 .ag-root .ag-line,
@@ -508,32 +510,10 @@
 }
 
 /* ── Assistant home ─────────────────────────────────────────────────────── */
-#tab-intel.ag-home > *,
-#tab-intel.ag-secondary > .ag-root {
+#tab-intel.ag-secondary > .ag-root,
+#tab-intel.ag-bulk > #intel-bulk {
   max-width: 860px;
   margin-inline: auto;
-}
-#tab-intel.ag-home .sec-head-copy,
-#tab-intel.ag-home .sec-head:has(#intel-clear[hidden]),
-#tab-intel.ag-home #intel-bulk:not([open]),
-#tab-intel.ag-home:has(#intel-clear[hidden]):has(#intel-stop[hidden]) .intel-panel,
-#tab-intel.ag-home .intel-rail,
-#tab-intel.ag-home .intel-composer:has(#intel-stop[hidden]),
-#tab-intel.ag-home :is(#intel-input, #intel-send, .intel-composer-hint, .intel-foot) {
-  display: none;
-}
-#tab-intel.ag-home .sec-head {
-  justify-content: flex-end;
-}
-#tab-intel.ag-home .intel-panel {
-  display: block;
-  height: auto;
-  min-height: 0;
-  margin-block: var(--space-3);
-}
-#tab-intel.ag-home .intel-thread {
-  min-height: 0;
-  max-height: 60dvh;
 }
 .ag-status:has(p:empty):not(:has(button)) {
   display: none !important;
@@ -575,16 +555,8 @@
   font-size: var(--text-md);
   margin-block: var(--space-4) var(--space-2);
 }
-.ag-root .ag-below h2,
-.ag-root.ag-below h2,
 .ag-drawer h2:not(:first-child) {
   font-size: var(--text-md);
-}
-.ag-below h2 {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-block: var(--space-4) var(--space-2) !important;
 }
 .ag-count {
   font-size: var(--text-xs);
@@ -646,26 +618,9 @@
   margin-top: var(--space-2);
   text-align: center;
 }
-.ag-links {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: var(--space-2);
-  margin-block: var(--space-4) var(--space-3);
-}
-.ag-root .ag-links .btn {
-  margin: 0;
-  padding-inline: var(--space-1);
-}
-
-@media (max-width: 600px) {
-  .ag-links {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
 @media (max-width: 768px) {
-  #tab-intel.ag-home > .ag-below,
-  #tab-intel.ag-secondary > .ag-root:not(.ag-below) {
+  #tab-intel.ag-secondary > .ag-root,
+  #tab-intel.ag-bulk > #intel-bulk {
     padding-bottom: calc(var(--mnav-h) + env(safe-area-inset-bottom, 0px));
   }
   .pub-shell .app-header:has(.ag-trigger:not([hidden])) {

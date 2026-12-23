@@ -367,7 +367,7 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
     b.remove();
   };
   const pageTitle = () =>
-    document.getElementById('ag-ask') ? 'home' : document.querySelector('#tab-intel > .ag-root h2')?.textContent;
+    document.querySelector('.ag-desk:not([hidden])') ? 'home' : document.querySelector('#tab-intel > .ag-root h2')?.textContent;
 
   beforeEach(() => {
     document.body.innerHTML = `
@@ -588,15 +588,15 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
       expect(document.querySelector('[data-agent="undo-log"]')).toBeNull();
     });
 
-    it('still offers the Undo under Done recently after the screen is reopened', async () => {
+    it('still offers the Undo in the record after the screen is reopened', async () => {
       const quick = fakeQuick();
       await mountDesk({
         quick,
         records: [{ id: 'log-1', kind: 'quicklog', status: 'done', lines: [entry.line], logged: [entry] }],
       });
-      const done = document.querySelector('.ag-below [data-agent="undo-log"]');
-      expect(done).toBeTruthy();
-      expect(document.querySelector('.ag-below').textContent).toContain('Done recently');
+      document.querySelector('[data-agent="view"][data-key="record"]').click();
+      await flush();
+      expect(document.querySelector('.ag-detail [data-agent="undo-log"]')).toBeTruthy();
     });
   });
 
@@ -1252,10 +1252,12 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
     expect(tab.classList.contains('ag-home')).toBe(true);
     expect(tab.classList.contains('ag-secondary')).toBe(false);
 
-    document.querySelector('.ag-links [data-key="goals"]').click();
+    document.querySelector('.ag-bar [data-key="settings"]').click();
+    await flush();
+    document.querySelector('.ag-root [data-agent="page"][data-key="goals"]').click();
     await flush();
     expect(tab.classList.contains('ag-secondary')).toBe(true);
-    expect(document.querySelector('.ag-links')).toBeNull();
+    expect(document.querySelector('.ag-desk').hidden).toBe(true);
     expect(document.querySelector('[data-agent="all"]')).not.toBeNull();
 
     const back = document.querySelector('[data-agent="page"][data-key="assistant"]');
@@ -1292,10 +1294,6 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
     expect(document.getElementById('intel-input').value).toBe('Who owes me money?');
     // The stand-in sends nothing into the thread, as when offline.
     expect(box().value).toBe('Who owes me money?');
-    document.querySelector('[data-agent="ask-question"]').click();
-    await flush();
-    await flush();
-    expect(intelApi.sendIntelMessage).toHaveBeenCalledTimes(2);
   });
 
   it('cycles review-next across multiple items and resets cursor in hide()', async () => {

@@ -42,15 +42,8 @@ import { renderStockPlanPanel } from './views/stock-panel.js';
 import { ACTIVITY_FILTERS, renderActivityView } from './views/activity-view.js';
 import { renderSettingsView } from './views/settings-view.js';
 import { stepLedgerHtml } from './ui-primitives.js';
-import {
-  doneRecently,
-  needsYou,
-  renderAskHtml,
-  renderDoneHtml,
-  renderLinksHtml,
-  renderLoggedHtml,
-  renderNeedsHtml,
-} from './views/home-view.js';
+import { needsYou, renderLoggedHtml, renderNeedsHtml } from './views/home-view.js';
+import { createHome } from './home.js';
 import { renderInvoiceCard, renderPaymentCard, shortNote } from './money-card.js';
 import { fromWebsite, websiteEdits, websiteLinkOn } from './website.js';
 import './desk.css';
@@ -69,6 +62,7 @@ const views = {
   approvals: 'Approvals',
   activity: 'Activity',
   settings: 'Settings',
+  bulk: 'Bulk edits',
 };
 const routes = {
   dashboard: 'Book dashboard',
@@ -110,13 +104,7 @@ export async function mount(app) {
   const root = document.createElement('section');
   root.className = 'ag-root';
   el('intel-bulk').before(root);
-  // What needs you and what changed sit under the conversation, so an answer
-  // appears right below the ask box.
-  const below = document.createElement('section');
-  below.className = 'ag-root ag-below';
-  el('tab-intel').querySelector('.intel-panel')?.after(below);
-  if (!below.isConnected) root.after(below);
-  // A sentence about a sale or expense is checked here, right under the ask box.
+  // A sentence about a sale or expense is checked here, in the chat itself.
   const draft = document.createElement('section');
   draft.className = 'ag-root ag-draft';
   draft.hidden = true;
@@ -124,7 +112,6 @@ export async function mount(app) {
     <p class="ql-note" role="status" hidden></p><div class="ql-body"></div><div class="ql-inline-foot"></div></div>
     <div data-draft="money" hidden></div>
     <div data-draft="logged"></div>`;
-  root.after(draft);
   const drawer = document.createElement('dialog');
   drawer.className = 'ag-drawer ag-root';
   drawer.setAttribute('aria-label', 'Shop agent');
@@ -142,7 +129,21 @@ export async function mount(app) {
     else target?.before(b);
     return b;
   });
-  const nodes = [root, draft, below, drawer, trigger, ...briefs];
+  const home = createHome({
+    uid, esc, listen,
+    patch: (node, html) => patchView(node, html),
+    records: () => records(),
+    needs: () => needRows(),
+    ready: () => ready(),
+    resting: () => { const chosen = ai(); return Boolean(chosen) && !practising && !practiceFor(get('practice'), chosen.model).passed; },
+    busyWith: () => drafting || Boolean(moneyCard),
+    fixHtml: app.fixControl,
+    intel: () => intel,
+    redraw: () => { if (page === 'assistant' && active && authorized()) draw(); },
+  });
+  root.after(home.desk);
+  home.draftSlot.append(draft);
+  const nodes = [root, home.desk, drawer, trigger, ...briefs];
   let active = localStorage.getItem('lm-agent-enabled') === '1' && localStorage.getItem('lm-agent-owner') === uid;
   let db,
     intel,
@@ -168,6 +169,7 @@ export async function mount(app) {
     quickLog = null,
     drafting = false,
     justLogged = '',
+    typed = '',
     // The invoice or payment being checked on the home screen.
     moneyCard = null;
   const invoicing = () => app.invoicing?.() || import('./invoice-actions.js');
@@ -212,7 +214,7 @@ export async function mount(app) {
       if (slot) slot.innerHTML = ledgerHtml;
       return;
     }
-    const slot = below.querySelector('#ag-home-ledger');
+    const slot = home.desk.querySelector('#ag-home-ledger');
     if (slot) slot.innerHTML = homeLedger();
   };
   const trackStep = async (name, fn) => {
@@ -402,6 +404,8 @@ export async function mount(app) {
     moneyCard = null;
     quickLog?.cancelInline?.();
     for (const n of nodes) n.hidden = true;
+    home.unwrap();
+    home.reset();
     drawer.close();
     drawer.replaceChildren();
     clearTriggerBadge();
@@ -417,7 +421,6 @@ export async function mount(app) {
     if (!authorized()) {
       intel?.stopIntelTurn();
       root.replaceChildren();
-      below.replaceChildren();
       for (const block of briefs) block.replaceChildren();
       edit = null;
       expenseDraft = null;
@@ -438,7 +441,6 @@ export async function mount(app) {
     for (const b of briefs) b.hidden = !active;
     if (!active) {
       el('tab-intel').classList.remove('ag-secondary', 'ag-home');
-      below.replaceChildren();
       root.innerHTML = card(
         'Shop agent preview',
         '<p>Plan fair stock, follow recurring goals and review proposed changes. You approve every shop edit. Private work syncs with your publisher account.</p>',
@@ -448,10 +450,19 @@ export async function mount(app) {
     }
     if (!db || !intel) return;
     window.shopAgent = api;
-    el('tab-intel').classList.toggle('ag-secondary', page !== 'assistant');
     if (!root.children.length || root.querySelector('[data-agent="enable"]')) draw();
+    else placePage();
     paintDraft();
     briefing();
+  }
+  // Puts up the assistant's own page, or makes room for one of the pages opened from it.
+  function placePage() {
+    const front = page === 'assistant';
+    el('tab-intel').classList.toggle('ag-secondary', !front);
+    el('tab-intel').classList.toggle('ag-home', front);
+    el('tab-intel').classList.toggle('ag-bulk', page === 'bulk');
+    home.wrap();
+    home.desk.hidden = !front;
   }
   function navigate(next) {
     if (next !== 'assistant') {
@@ -634,16 +645,7 @@ export async function mount(app) {
       ? (app.attention?.() || buildAttentionSignals(app.context().input)).signals
       : [];
     const { books, states, today: day } = app.context();
-    const rows = needsYou({ batches: openBatches(), records: records(), signals, books, states, today: day });
-    const chosen = ai();
-    if (chosen && !practising && !practiceFor(get('practice'), chosen.model).passed) {
-      rows.unshift({
-        title: 'Let the assistant practise',
-        detail: 'It answers questions now. It prepares changes for you once it passes.',
-        action: 'page', key: 'settings', label: 'Open',
-      });
-    }
-    return rows;
+    return needsYou({ batches: openBatches(), records: records(), signals, books, states, today: day });
   }
   const needsHtml = () =>
     renderNeedsHtml({
@@ -669,8 +671,10 @@ export async function mount(app) {
     justLogged = '';
     moneyCard = null;
     drafting = true;
+    typed = said;
+    home.toChat();
     // Already on the home screen: stay put, so switching tabs can't undo the scroll below.
-    if (page === 'assistant' && el('tab-intel').classList.contains('active')) paintDraft();
+    if (page === 'assistant' && el('tab-intel').classList.contains('active')) draw();
     else navigate('assistant');
     const card = draft.querySelector('[data-draft="card"]');
     await quick.draftInline(
@@ -680,7 +684,7 @@ export async function mount(app) {
         foot: card.querySelector('.ql-inline-foot'),
         onGone: () => {
           drafting = false;
-          if (authorized()) paintDraft();
+          if (authorized()) draw();
         },
         onAsk: async (question) => {
           await ask(question);
@@ -699,6 +703,7 @@ export async function mount(app) {
     justLogged = '';
     drawer.close();
     moneyCard = { type, preview };
+    home.toChat();
     if (page !== 'assistant' || !el('tab-intel').classList.contains('active')) navigate('assistant');
     const money = draft.querySelector('[data-draft="money"]');
     money.innerHTML = type === 'invoice'
@@ -712,7 +717,7 @@ export async function mount(app) {
     const id = 'money-' + crypto.randomUUID();
     moneyCard = null;
     try {
-      await save({ id, status: 'done', name: record.title, summary: `${record.title} · ${record.detail}`, ...record });
+      await save({ id, status: 'done', createdAt: Date.now(), name: record.title, summary: `${record.title} · ${record.detail}`, ...record });
       justLogged = id;
     } catch (err) {
       warn(Error('Saved, but its Undo could not be kept here. Change it from the invoice instead.'));
@@ -752,6 +757,8 @@ export async function mount(app) {
         name: 'Logged from the assistant',
         summary: lines.join('; '),
         status: 'done',
+        createdAt: Date.now(),
+        said: typed,
         lines,
         logged,
       });
@@ -766,13 +773,12 @@ export async function mount(app) {
   function draw({ preserveDrafts = true } = {}) {
     if (!authorized()) return hide();
     if (!active || !intel) return;
-    const home = page === 'assistant';
-    el('tab-intel').classList.toggle('ag-secondary', !home);
-    el('tab-intel').classList.toggle('ag-home', home);
+    const front = page === 'assistant';
+    placePage();
     const undo = stepBack && !error;
-    const status = `<div class="ag-line ag-status"><p role="status">${esc(error || (home && undo ? '' : notice))}</p>${undo && !home ? btn('undo-step', 'Undo') : ''}</div>`;
+    const status = `<div class="ag-line ag-status"><p role="status">${esc(error || notice)}</p>${undo ? btn('undo-step', 'Undo') : ''}</div>`;
     let body = '';
-    if (!home) {
+    if (!front) {
       body =
         page === 'goals'
           ? `<div class="ag-line">${btn('all', 'Run shop review')}${btn('new', 'Plan a fair', 'inventory')}</div>${goalView()}`
@@ -780,25 +786,23 @@ export async function mount(app) {
             ? review()
             : page === 'activity'
               ? activity()
-              : preferences();
+              : page === 'bulk'
+                ? ''
+                : preferences();
     }
     patchView(
       root,
-      home
-        ? status + renderAskHtml({ esc, btn, followUp: !!el('intel-thread')?.querySelector('.intel-msg') })
+      front
+        ? home.bar() + status
         : `<div class="ag-line">${btn('page', '← Back to assistant', 'assistant')}<h2>${esc(views[page])}</h2></div>${status}${body}`,
       { preserveDrafts },
     );
-    patchView(
-      below,
-      home
-        ? needsHtml() +
-            renderDoneHtml({ rows: doneRecently({ records: records(), step: undo ? notice : '', skip: justLogged }), esc, btn }) +
-            renderLinksHtml({ btn }) +
-            `<div id="ag-home-ledger">${homeLedger()}</div>`
-        : '',
-    );
     paintDraft();
+    if (front) {
+      home.paint();
+      const steps = home.desk.querySelector('#ag-home-ledger');
+      if (steps) steps.innerHTML = homeLedger();
+    }
     briefing();
   }
   function open() {
@@ -1012,6 +1016,7 @@ export async function mount(app) {
           });
           await sync(true);
           await settleSheetExports();
+          void home.load().then(() => home.tell()).catch((e) => console.warn('Agent: could not reach the shared record', e));
         }
       });
       if (!edit && !inlineEdit && !expenseDraft && !root.contains(document.activeElement)) draw();
@@ -1041,10 +1046,13 @@ export async function mount(app) {
   }
   async function ask(text) {
     if (!text.trim()) throw Error('Enter a question first.');
+    home.toChat({ talk: true });
     navigate('assistant');
     el('intel-input').value = text;
     providerOutOfCredits = false;
     await trackStep('Ask assistant', () => intel.sendIntelMessage());
+    // Nothing was sent (offline, or no AI yet): back to today's list.
+    if (!home.chatting()) home.toChat({ talk: false });
   }
   async function restage(items, undo = false, agentId) {
     const ctx = intel.intelContext();
@@ -1436,13 +1444,10 @@ export async function mount(app) {
         drawer.close();
         window.openBankCheck();
         return;
-      case 'bulk': {
-        const opening = page !== 'assistant' || !el('intel-bulk').open;
-        navigate('assistant');
-        el('intel-bulk').open = opening;
-        if (opening) el('intel-bulk').scrollIntoView?.({ block: 'nearest' });
+      case 'bulk':
+        navigate('bulk');
+        el('intel-bulk').open = true;
         return;
-      }
       case 'pack': {
         const ctx = app.context();
         const book = ctx.books[id];
@@ -1900,6 +1905,7 @@ export async function mount(app) {
     if (!authorized()) return hide();
     show();
     draw();
+    void home.load();
     void refresh();
     if (navigator.onLine) void websiteLinkOn().then((on) => { websiteOn = on; });
   }
@@ -1918,8 +1924,11 @@ export async function mount(app) {
     },
     changed(map) {
       if (!authorized() || !active) return;
+      // A bulk edit's preview is answered in Approvals, like any other change.
+      const previewed = page === 'bulk' && [...map.values()].some((b) => b.status === 'open' && !b.agentId);
       approvalMap = map;
-      archiveBatches(map).then(() => sync());
+      archiveBatches(map).then(() => sync()).then(() => home.tell()).catch(() => {});
+      if (previewed) return navigate('approvals');
       if (page === 'approvals' || page === 'assistant') draw();
       else briefing();
     },
@@ -1927,6 +1936,7 @@ export async function mount(app) {
     turn(tools, status, model) {
       let rounds = 0;
       return {
+        rules: home.shared.state.rules.map((r) => r.text),
         maxRounds: 10,
         fetchImpl: budget,
         callCloudFn: cloudBudget,
@@ -1950,16 +1960,21 @@ export async function mount(app) {
       };
     },
     async start(name) {
-      const task = { kind: 'task', id: crypto.randomUUID(), name, status: 'Investigating' };
+      const task = { kind: 'task', id: crypto.randomUUID(), name, status: 'Investigating', askedAt: Date.now() };
       task.steps = [];
       await save(task);
       investigation = task;
+      home.busy(true);
+      if (page === 'assistant') draw();
       return task;
     },
-    async finish(task, status, summary) {
+    /** `about`: { ai, costMicros, batches }, for the record. */
+    async finish(task, status, summary, about = {}) {
       investigation = null;
-      await save({ ...task, status, summary });
-      void sync();
+      home.busy(false);
+      if (page === 'assistant') draw();
+      await save({ ...task, status, summary, ...about });
+      void sync().then(() => home.tell()).catch(() => {});
     },
     // Intelligence handles its own errors, so it reports a failed turn here.
     providerFailed(e) {
@@ -2016,7 +2031,7 @@ export async function mount(app) {
     async result(b, status, items) {
       const op = operations.get(b);
       try {
-        await save({ ...op, status, items });
+        await save({ ...op, status, items, ...(items.length ? { doneAt: Date.now() } : {}) });
         void sync();
       } catch (e) {
         warn(e);
@@ -2032,7 +2047,13 @@ export async function mount(app) {
       const button = e.target.closest('[data-agent]');
       if (!button || button.disabled) return;
       button.disabled = true;
-      action(button.dataset.agent, button.dataset.key)
+      const own = active && authorized() && Object.hasOwn(home.acts, button.dataset.agent) && home.acts[button.dataset.agent];
+      if (own) {
+        error = '';
+        notice = '';
+        stepBack = null;
+      }
+      Promise.resolve(own ? own(button.dataset.key) : action(button.dataset.agent, button.dataset.key))
         .catch(warn)
         .finally(() => {
           button.disabled = false;
@@ -2077,13 +2098,15 @@ export async function mount(app) {
       draw({ preserveDrafts: false });
     }
   });
+  listen(home.desk, 'submit', (e) => {
+    e.preventDefault();
+    if (!authorized()) return;
+    if (e.target.id === 'ag-ask-form') action('ask', 'home').catch(warn);
+    if (e.target.id === 'ag-rule-form') void home.addRule(new FormData(e.target).get('rule'));
+  });
   listen(root, 'submit', async (e) => {
     e.preventDefault();
     if (!authorized()) return;
-    if (e.target.id === 'ag-ask-form') {
-      action('ask', 'home').catch(warn);
-      return;
-    }
     if (e.target.id === 'ag-inline-edit' && inlineEdit) {
       try {
         const fd = new FormData(e.target);

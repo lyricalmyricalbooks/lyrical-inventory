@@ -101,7 +101,7 @@ export async function askStockroomClaude(payload, {
   if (!res.ok) {
     const words = String(data.error || `the website answered ${res.status}`).replace(/[.\s]+$/, '');
     throw Object.assign(new Error(words), {
-      status: res.status, rest: data.rest || '', needsKey: data.needsKey === true, __viaClaude: true, __alreadyFriendly: true,
+      status: res.status, rest: data.rest || '', needsKey: data.needsKey === true, off: data.off === true, __viaClaude: true, __alreadyFriendly: true,
       // A paused Claude, or none set up, fails the same way on every receipt: stop a scan at the first one.
       ...(data.rest || data.needsKey ? { systemic: `${words}.` } : {}),
     });
