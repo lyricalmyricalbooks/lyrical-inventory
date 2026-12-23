@@ -8,8 +8,9 @@ import { invoiceAmountOwed } from '../lib/invoice-payments.js';
 import { confirmDialog } from '../lib/modal.js';
 import { callCloud } from '../lib/cloud-api.js';
 import { workflows, prepareWork, validatePreview } from './work.js';
-import { practiceFor } from './practice-result.js';
-import { questionTools } from './toolset.js';
+import { createPractising } from './practising.js';
+import { correctionsOf } from './lessons.js';
+import { PREPARES, questionTools } from './toolset.js';
 import { vertexOn } from '../lib/vertex-chat.js';
 import {
   BOOK_EXPENSE_OP_TYPE,
@@ -42,17 +43,12 @@ import { renderStockPlanPanel } from './views/stock-panel.js';
 import { ACTIVITY_FILTERS, renderActivityView } from './views/activity-view.js';
 import { renderSettingsView } from './views/settings-view.js';
 import { stepLedgerHtml } from './ui-primitives.js';
-import {
-  doneRecently,
-  needsYou,
-  renderAskHtml,
-  renderDoneHtml,
-  renderLinksHtml,
-  renderLoggedHtml,
-  renderNeedsHtml,
-} from './views/home-view.js';
+import { needsYou, renderLoggedHtml, renderNeedsHtml } from './views/home-view.js';
+import { createHome } from './home.js';
 import { renderInvoiceCard, renderPaymentCard, shortNote } from './money-card.js';
-import { fromWebsite, websiteEdits, websiteLinkOn } from './website.js';
+import { handedOver, websiteEdits, websiteLinkOn } from './website.js';
+import { createPlans } from './plans.js';
+import { monthIn } from './jobs.js';
 import './desk.css';
 
 const el = (id) => document.getElementById(id);
@@ -69,6 +65,7 @@ const views = {
   approvals: 'Approvals',
   activity: 'Activity',
   settings: 'Settings',
+  bulk: 'Bulk edits',
 };
 const routes = {
   dashboard: 'Book dashboard',
@@ -95,6 +92,19 @@ const field = (key, label, value = '', type = 'number') =>
   `<label>${label}<input name="${key}" type="${type}" value="${esc(value)}" ${type === 'number' ? 'min="0" step="' + (['unit', 'season'].includes(key) ? '0.01' : '1') + '" max="100000"' : ''}></label>`;
 const line = (name, value) => `<div class="ag-stat"><span>${esc(name)}</span><strong>${esc(value)}</strong></div>`;
 let current;
+async function copyDraft(button) {
+  const said = (words) => {
+    button.textContent = words;
+    setTimeout(() => { button.textContent = 'Copy'; }, 2000);
+  };
+  try {
+    await navigator.clipboard.writeText(button.parentElement.querySelector('[data-copy-text]').textContent);
+    said('Copied');
+  } catch {
+    said('Select the text to copy it');
+  }
+}
+
 export async function mount(app) {
   const uid = window._fbAuth?.currentUser?.uid;
   if (!uid || !app.allowed()) {
@@ -110,13 +120,7 @@ export async function mount(app) {
   const root = document.createElement('section');
   root.className = 'ag-root';
   el('intel-bulk').before(root);
-  // What needs you and what changed sit under the conversation, so an answer
-  // appears right below the ask box.
-  const below = document.createElement('section');
-  below.className = 'ag-root ag-below';
-  el('tab-intel').querySelector('.intel-panel')?.after(below);
-  if (!below.isConnected) root.after(below);
-  // A sentence about a sale or expense is checked here, right under the ask box.
+  // A sentence about a sale or expense is checked here, in the chat itself.
   const draft = document.createElement('section');
   draft.className = 'ag-root ag-draft';
   draft.hidden = true;
@@ -124,7 +128,6 @@ export async function mount(app) {
     <p class="ql-note" role="status" hidden></p><div class="ql-body"></div><div class="ql-inline-foot"></div></div>
     <div data-draft="money" hidden></div>
     <div data-draft="logged"></div>`;
-  root.after(draft);
   const drawer = document.createElement('dialog');
   drawer.className = 'ag-drawer ag-root';
   drawer.setAttribute('aria-label', 'Shop agent');
@@ -142,7 +145,30 @@ export async function mount(app) {
     else target?.before(b);
     return b;
   });
-  const nodes = [root, draft, below, drawer, trigger, ...briefs];
+  const home = createHome({
+    uid, esc, listen,
+    patch: (node, html) => patchView(node, html),
+    records: () => records(),
+    needs: () => needRows(),
+    ready: () => ready(),
+    // Before its first pass. Once it has passed and then failed, that is a line of its own in the list (needRows).
+    resting: () => Boolean(ai()) && !practising.on() && !practising.resting() && !practising.passed(ai().model),
+    busyWith: () => drafting || Boolean(moneyCard),
+    fixHtml: app.fixControl,
+    async teach(id, wanted) {
+      await practising.teach(id, wanted);
+      void practising.auto().catch(warn);
+    },
+    forget: (id) => practising.forget(id),
+    linked: () => websiteOn,
+    planned: (job, words) => intel.askPlan(words, () => plans.fromButton(job, words)),
+    plans: () => plans,
+    intel: () => intel,
+    redraw: () => { if (page === 'assistant' && active && authorized()) draw(); },
+  });
+  root.after(home.desk);
+  home.draftSlot.append(draft);
+  const nodes = [root, home.desk, drawer, trigger, ...briefs];
   let active = localStorage.getItem('lm-agent-enabled') === '1' && localStorage.getItem('lm-agent-owner') === uid;
   let db,
     intel,
@@ -168,6 +194,7 @@ export async function mount(app) {
     quickLog = null,
     drafting = false,
     justLogged = '',
+    typed = '',
     // The invoice or payment being checked on the home screen.
     moneyCard = null;
   const invoicing = () => app.invoicing?.() || import('./invoice-actions.js');
@@ -212,7 +239,7 @@ export async function mount(app) {
       if (slot) slot.innerHTML = ledgerHtml;
       return;
     }
-    const slot = below.querySelector('#ag-home-ledger');
+    const slot = home.desk.querySelector('#ag-home-ledger');
     if (slot) slot.innerHTML = homeLedger();
   };
   const trackStep = async (name, fn) => {
@@ -322,6 +349,8 @@ export async function mount(app) {
   const save = async (data) => {
     if (!active || !authorized()) throw Error('Publisher required');
     await db.save(data);
+    // One part of a plan was answered: its card in the chat says so.
+    if (data.from === 'plan' && page === 'assistant') intel.renderIntel({ keep: true });
   };
   // Changes to the agent's own records (goals, drafts, stock cases) can be taken
   // back from the notice, as long as nothing has touched the record since.
@@ -402,6 +431,8 @@ export async function mount(app) {
     moneyCard = null;
     quickLog?.cancelInline?.();
     for (const n of nodes) n.hidden = true;
+    home.unwrap();
+    home.reset();
     drawer.close();
     drawer.replaceChildren();
     clearTriggerBadge();
@@ -417,7 +448,6 @@ export async function mount(app) {
     if (!authorized()) {
       intel?.stopIntelTurn();
       root.replaceChildren();
-      below.replaceChildren();
       for (const block of briefs) block.replaceChildren();
       edit = null;
       expenseDraft = null;
@@ -438,7 +468,6 @@ export async function mount(app) {
     for (const b of briefs) b.hidden = !active;
     if (!active) {
       el('tab-intel').classList.remove('ag-secondary', 'ag-home');
-      below.replaceChildren();
       root.innerHTML = card(
         'Shop agent preview',
         '<p>Plan fair stock, follow recurring goals and review proposed changes. You approve every shop edit. Private work syncs with your publisher account.</p>',
@@ -448,10 +477,19 @@ export async function mount(app) {
     }
     if (!db || !intel) return;
     window.shopAgent = api;
-    el('tab-intel').classList.toggle('ag-secondary', page !== 'assistant');
     if (!root.children.length || root.querySelector('[data-agent="enable"]')) draw();
+    else placePage();
     paintDraft();
     briefing();
+  }
+  // Puts up the assistant's own page, or makes room for one of the pages opened from it.
+  function placePage() {
+    const front = page === 'assistant';
+    el('tab-intel').classList.toggle('ag-secondary', !front);
+    el('tab-intel').classList.toggle('ag-home', front);
+    el('tab-intel').classList.toggle('ag-bulk', page === 'bulk');
+    home.wrap();
+    home.desk.hidden = !front;
   }
   function navigate(next) {
     if (next !== 'assistant') {
@@ -584,43 +622,25 @@ export async function mount(app) {
     if (!out?.ok) throw Error(out?.error || 'Could not reach the AI limit.');
     meter = out.meter;
   }
-  async function practise() {
-    if (practising) return;
-    const chosen = ai();
-    if (!chosen) throw Error('Turn on the AI first, in the app\'s Settings.');
-    if (!navigator.onLine) throw Error('Connect to the internet to practise.');
-    const stop = new AbortController();
-    practising = { stop, run: get('practice') };
-    draw();
-    // Not awaited by the button, so Stop and the rest of the page keep working while it runs.
-    import('./practice.js')
-      .then(({ practise: run }) => run({
-        ...chosen,
-        record: get('practice'),
-        signal: AbortSignal.any([stop.signal, abort.signal]),
-        callCloudFn: callCloud,
-        async onResult(run, saveNow) {
-          practising.run = run;
-          if (saveNow) await save(run);
-          if (page === 'settings') draw();
-        },
-      }))
-      .catch(warn)
-      .finally(() => {
-        practising = null;
-        if (!authorized()) return;
-        void loadMeter().catch(() => {}).finally(draw);
-        void sync();
-      });
-  }
+  const practising = createPractising({
+    uid, get, records, save, ready, ai, signal: abort.signal, aiName: 'DeepSeek', websiteOn: () => websiteOn,
+    context: () => app.context(), intelContext: () => intel.intelContext(), entriesContext: () => intel.entriesContext(),
+    changed: () => { if (authorized() && page === 'settings') draw(); },
+    ended() {
+      if (!authorized()) return;
+      void loadMeter().catch(() => {}).finally(draw);
+      void sync().then(() => home.tell()).catch(() => {});
+    },
+  });
   function preferences() {
-    const chosen = ai();
     return renderSettingsView({
       usage: usage(),
       limit: settings().limit,
       meter,
-      practice: chosen && practiceFor(practising?.run || get('practice'), chosen.model),
-      practising: Boolean(practising),
+      practice: practising.shown(),
+      practising: practising.on(),
+      lessons: practising.lessons(),
+      hushed: home.shared.state.hushed,
       schedule,
       btn,
       esc,
@@ -635,14 +655,12 @@ export async function mount(app) {
       : [];
     const { books, states, today: day } = app.context();
     const rows = needsYou({ batches: openBatches(), records: records(), signals, books, states, today: day });
-    const chosen = ai();
-    if (chosen && !practising && !practiceFor(get('practice'), chosen.model).passed) {
-      rows.unshift({
-        title: 'Let the assistant practise',
-        detail: 'It answers questions now. It prepares changes for you once it passes.',
-        action: 'page', key: 'settings', label: 'Open',
-      });
-    }
+    const failed = practising.resting();
+    if (failed) rows.unshift({
+      group: 'assistant', title: 'The assistant is resting',
+      detail: `It got ${failed.right} of ${failed.total} right in its practice, so it answers questions and prepares nothing until it passes.`,
+      action: 'page', key: 'settings', label: 'See why',
+    });
     return rows;
   }
   const needsHtml = () =>
@@ -669,8 +687,10 @@ export async function mount(app) {
     justLogged = '';
     moneyCard = null;
     drafting = true;
+    typed = said;
+    home.toChat();
     // Already on the home screen: stay put, so switching tabs can't undo the scroll below.
-    if (page === 'assistant' && el('tab-intel').classList.contains('active')) paintDraft();
+    if (page === 'assistant' && el('tab-intel').classList.contains('active')) draw();
     else navigate('assistant');
     const card = draft.querySelector('[data-draft="card"]');
     await quick.draftInline(
@@ -680,7 +700,7 @@ export async function mount(app) {
         foot: card.querySelector('.ql-inline-foot'),
         onGone: () => {
           drafting = false;
-          if (authorized()) paintDraft();
+          if (authorized()) draw();
         },
         onAsk: async (question) => {
           await ask(question);
@@ -699,6 +719,7 @@ export async function mount(app) {
     justLogged = '';
     drawer.close();
     moneyCard = { type, preview };
+    home.toChat();
     if (page !== 'assistant' || !el('tab-intel').classList.contains('active')) navigate('assistant');
     const money = draft.querySelector('[data-draft="money"]');
     money.innerHTML = type === 'invoice'
@@ -712,7 +733,7 @@ export async function mount(app) {
     const id = 'money-' + crypto.randomUUID();
     moneyCard = null;
     try {
-      await save({ id, status: 'done', name: record.title, summary: `${record.title} · ${record.detail}`, ...record });
+      await save({ id, status: 'done', createdAt: Date.now(), name: record.title, summary: `${record.title} · ${record.detail}`, ...record });
       justLogged = id;
     } catch (err) {
       warn(Error('Saved, but its Undo could not be kept here. Change it from the invoice instead.'));
@@ -752,6 +773,8 @@ export async function mount(app) {
         name: 'Logged from the assistant',
         summary: lines.join('; '),
         status: 'done',
+        createdAt: Date.now(),
+        said: typed,
         lines,
         logged,
       });
@@ -766,13 +789,12 @@ export async function mount(app) {
   function draw({ preserveDrafts = true } = {}) {
     if (!authorized()) return hide();
     if (!active || !intel) return;
-    const home = page === 'assistant';
-    el('tab-intel').classList.toggle('ag-secondary', !home);
-    el('tab-intel').classList.toggle('ag-home', home);
+    const front = page === 'assistant';
+    placePage();
     const undo = stepBack && !error;
-    const status = `<div class="ag-line ag-status"><p role="status">${esc(error || (home && undo ? '' : notice))}</p>${undo && !home ? btn('undo-step', 'Undo') : ''}</div>`;
+    const status = `<div class="ag-line ag-status"><p role="status">${esc(error || notice)}</p>${undo ? btn('undo-step', 'Undo') : ''}</div>`;
     let body = '';
-    if (!home) {
+    if (!front) {
       body =
         page === 'goals'
           ? `<div class="ag-line">${btn('all', 'Run shop review')}${btn('new', 'Plan a fair', 'inventory')}</div>${goalView()}`
@@ -780,25 +802,23 @@ export async function mount(app) {
             ? review()
             : page === 'activity'
               ? activity()
-              : preferences();
+              : page === 'bulk'
+                ? ''
+                : preferences();
     }
     patchView(
       root,
-      home
-        ? status + renderAskHtml({ esc, btn, followUp: !!el('intel-thread')?.querySelector('.intel-msg') })
+      front
+        ? home.bar() + status
         : `<div class="ag-line">${btn('page', '← Back to assistant', 'assistant')}<h2>${esc(views[page])}</h2></div>${status}${body}`,
       { preserveDrafts },
     );
-    patchView(
-      below,
-      home
-        ? needsHtml() +
-            renderDoneHtml({ rows: doneRecently({ records: records(), step: undo ? notice : '', skip: justLogged }), esc, btn }) +
-            renderLinksHtml({ btn }) +
-            `<div id="ag-home-ledger">${homeLedger()}</div>`
-        : '',
-    );
     paintDraft();
+    if (front) {
+      home.paint();
+      const steps = home.desk.querySelector('#ag-home-ledger');
+      if (steps) steps.innerHTML = homeLedger();
+    }
     briefing();
   }
   function open() {
@@ -822,10 +842,16 @@ export async function mount(app) {
   // The website's request opens where the job is done. A price, name or ISBN becomes this app's own proposal, built
   // from the book as it is now.
   async function openWebsiteRequest(x) {
-    const { area, bookId } = x.step || {};
+    const { area, bookId, pack, reason } = x.step || {};
     if (area === 'book') return app.switchTab('website');
-    if (area === 'fair') return navigate('goals');
-    if (area === 'stock') return app.editBook(bookId, 'print');
+    if (area === 'close') return action('month-end', monthIn(reason));
+    if (area === 'fair') return pack?.length ? app.openFairKitModal({ packing: Object.fromEntries(pack.map((p) => [p.id, p.copies])) }) : navigate('goals');
+    if (area === 'stock' && bookId) return app.editBook(bookId, 'print');
+    if (area === 'stock') {
+      edit = { area: 'inventory', name: reason };
+      report = { area: 'inventory' };
+      return navigate('approvals');
+    }
     const out = runIntelTool('proposeEdits', { edits: websiteEdits(x), summary: 'From the website' }, intel.intelContext());
     if (!out.ok) throw Error(out.rejected?.[0]?.reason || out.error);
     const batchId = crypto.randomUUID();
@@ -836,13 +862,17 @@ export async function mount(app) {
   }
   async function openWork(x) {
     if (!ready() || x.conflict || x.status !== 'open') throw Error('Refresh the review first.');
-    if (fromWebsite(x)) return openWebsiteRequest(x);
+    if (handedOver(x)) return openWebsiteRequest(x);
     const [step] = prepareWork([x.step], app.context());
     const { bookId, area } = step;
     if (area === 'invoice') return action('bill', JSON.stringify([bookId, step.storeId]));
     if (area === 'reminder') return action('remind', JSON.stringify([bookId, step.invoiceId]));
     if (area === 'bank' || area === 'receipts') return action(area, '');
     if (area === 'catalog') return action('bulk', '');
+    if (area === 'rule') {
+      await home.shared.addRule(step.draft);
+      return action('done', x.id);
+    }
     if (area === 'log') {
       const quick = await app.quick();
       if (!ready() || quick._quickLogState.phase !== 'idle') throw Error('Finish the open Quick Log first.');
@@ -1012,6 +1042,9 @@ export async function mount(app) {
           });
           await sync(true);
           await settleSheetExports();
+          void practising.auto().catch(warn);
+          void plans.watch().catch((e) => console.warn('Agent: could not read what became of a plan', e));
+          void home.load().then(() => home.tell()).catch((e) => console.warn('Agent: could not reach the shared record', e));
         }
       });
       if (!edit && !inlineEdit && !expenseDraft && !root.contains(document.activeElement)) draw();
@@ -1041,10 +1074,13 @@ export async function mount(app) {
   }
   async function ask(text) {
     if (!text.trim()) throw Error('Enter a question first.');
+    home.toChat({ talk: true });
     navigate('assistant');
     el('intel-input').value = text;
     providerOutOfCredits = false;
     await trackStep('Ask assistant', () => intel.sendIntelMessage());
+    // Nothing was sent (offline, or no AI yet): back to today's list.
+    if (!home.chatting()) home.toChat({ talk: false });
   }
   async function restage(items, undo = false, agentId) {
     const ctx = intel.intelContext();
@@ -1114,7 +1150,7 @@ export async function mount(app) {
       case 'month-end':
       case 'month-end-reload': {
         if (!ready()) throw Error('Waiting for current records.');
-        const requestedMonth = a === 'month-end-reload' ? String(el('ag-me-month')?.value || '').trim() : '';
+        const requestedMonth = a === 'month-end-reload' ? String(el('ag-me-month')?.value || '').trim() : id || '';
         if (a === 'month-end-reload' && requestedMonth && !/^\d{4}-\d{2}$/.test(requestedMonth)) {
           throw Error('Choose a valid month (YYYY-MM).');
         }
@@ -1436,13 +1472,10 @@ export async function mount(app) {
         drawer.close();
         window.openBankCheck();
         return;
-      case 'bulk': {
-        const opening = page !== 'assistant' || !el('intel-bulk').open;
-        navigate('assistant');
-        el('intel-bulk').open = opening;
-        if (opening) el('intel-bulk').scrollIntoView?.({ block: 'nearest' });
+      case 'bulk':
+        navigate('bulk');
+        el('intel-bulk').open = true;
         return;
-      }
       case 'pack': {
         const ctx = app.context();
         const book = ctx.books[id];
@@ -1480,10 +1513,15 @@ export async function mount(app) {
           justLogged = '';
           const asked = () => el('intel-thread')?.querySelectorAll('.intel-msg').length || 0;
           const before = asked();
-          await ask(said);
-          draw();
-          // Nothing was sent (offline, no key): keep what was typed.
-          if (asked() === before && el('ag-ask')) el('ag-ask').value = said;
+          // Sent: the box is free for the next thing while the answer is on its way.
+          if (said.trim() && el('ag-ask')) el('ag-ask').value = '';
+          try {
+            await ask(said);
+            draw();
+          } finally {
+            // Nothing was sent (offline, no key): give back what was typed.
+            if (asked() === before && el('ag-ask') && !el('ag-ask').value) el('ag-ask').value = said;
+          }
           return;
         }
         const quick = text.trim() ? await app.quick().catch(() => null) : null;
@@ -1574,7 +1612,10 @@ export async function mount(app) {
           navigate('approvals');
           return;
         }
-        await restage(x.items, false, x.agentId);
+        if (x.of === 'entries') {
+          intel.stageAgentBatch({ kind: 'entries', summary: x.name, items: x.items, rejected: [], warnings: [] }, x.agentId);
+          navigate('approvals');
+        } else await restage(x.items, false, x.agentId);
         return;
       case 'undo':
         await restage(x.items, true);
@@ -1720,6 +1761,27 @@ export async function mount(app) {
         notice = back ? 'Taken back out of your books.' : 'Nothing left to undo. It had already been removed.';
         break;
       }
+      case 'undo-entries': {
+        if (!x || x.of !== 'entries' || x.undoneAt) return;
+        if (!ready()) throw Error('Waiting for current records.');
+        if (x.conflict) throw Error('Choose which version of this record to keep first.');
+        const stop = intel.whyNotBack(x.logged);
+        if (stop) throw Error(stop);
+        if (!(await confirmDialog(
+          `${x.lines.join('\n')}\n\nOnly this is taken back. Stock and money go back to how they were.`,
+          { title: x.lines.length === 1 ? 'Undo this entry?' : `Undo these ${x.lines.length} entries?`, okLabel: 'Undo', cancelLabel: 'Keep', danger: true },
+        ))) return;
+        // Read again: another tap or device may have undone it, or used it, meanwhile.
+        const now = get(x.id);
+        if (!authorized() || !now || now.undoneAt) return;
+        const since = intel.whyNotBack(now.logged);
+        if (since) throw Error(since);
+        await intel.takeBackEntries(now.logged);
+        await save({ ...now, status: 'Undone', undoneAt: Date.now() });
+        intel.markUndone(now.id.replace('execution-', ''));
+        notice = 'Taken back out of your books.';
+        break;
+      }
       case 'undo-expense': {
         if (!x || x.opType !== BOOK_EXPENSE_OP_TYPE) return;
         if (!ready()) throw Error('Waiting for current records.');
@@ -1768,6 +1830,7 @@ export async function mount(app) {
           name: b.summary,
           status: 'open',
           items: b.items.filter((it) => !b.skipped.includes(it.ref)),
+          ...(b.kind === 'entries' ? { of: 'entries' } : {}),
         });
         intel.dismissIntelProposal(id);
         notice = 'Saved in Activity for later.';
@@ -1789,11 +1852,15 @@ export async function mount(app) {
         break;
       }
       case 'practise':
-        await practise();
+        void practising.start().catch(warn);
         return;
       case 'practise-stop':
-        practising?.stop.abort();
+        practising.stop();
         return;
+      case 'forget':
+        await practising.forget(id);
+        void sync();
+        break;
       case 'schedule': {
         if (
           id !== 'status' &&
@@ -1852,6 +1919,7 @@ export async function mount(app) {
         status: b.status,
         agentId: b.agentId,
         items: b.items.filter((it) => !b.skipped.includes(it.ref)),
+        ...(b.kind === 'entries' ? { of: 'entries' } : {}),
       };
       const key = JSON.stringify(data);
       if (recorded.get(id) === key || get(id)?.conflict) continue;
@@ -1885,10 +1953,13 @@ export async function mount(app) {
     }
     return { staged, skipped: steps.length - staged, location: 'Approvals', executed: false };
   }
+  const plans = createPlans({
+    esc, get, records, save, context: () => app.context(), intelContext: () => intel.intelContext(), intel: () => intel,
+    task: () => investigation, online: () => navigator.onLine, redraw: () => { if (authorized()) intel.renderIntel({ keep: true }); },
+  });
   let timer;
   let websiteOn = false;
   let meter = null;
-  let practising = null;
   async function init() {
     if (!intel) {
       db = journal(uid, authorized);
@@ -1900,8 +1971,14 @@ export async function mount(app) {
     if (!authorized()) return hide();
     show();
     draw();
+    // Cards kept from last time are drawn by this desk, which wasn't here when the chat was first shown.
+    intel.renderIntel?.({ keep: true });
+    void home.load();
     void refresh();
-    if (navigator.onLine) void websiteLinkOn().then((on) => { websiteOn = on; });
+    if (navigator.onLine) void websiteLinkOn().then((on) => {
+      websiteOn = on;
+      if (page === 'assistant') draw();
+    });
   }
   const api = {
     uid,
@@ -1918,48 +1995,73 @@ export async function mount(app) {
     },
     changed(map) {
       if (!authorized() || !active) return;
+      // A bulk edit's preview is answered in Approvals, like any other change.
+      const previewed = page === 'bulk' && [...map.values()].some((b) => b.status === 'open' && !b.agentId);
       approvalMap = map;
-      archiveBatches(map).then(() => sync());
+      archiveBatches(map).then(() => sync()).then(() => home.tell()).catch(() => {});
+      if (previewed) return navigate('approvals');
       if (page === 'approvals' || page === 'assistant') draw();
       else briefing();
     },
     /** What one question may use. Changes are prepared only by the model that passed the practice. */
     turn(tools, status, model) {
       let rounds = 0;
+      const question = questionTools({
+        tools,
+        website: websiteOn,
+        mayPrepare: Boolean(model) && practising.passed(model),
+        shop: app.context,
+        entries: intel.entriesContext,
+        stage: stageWork,
+        layOut: plans.layOut,
+        async before(name) {
+          if (!ready()) throw Error('Wait for current records.');
+          if (!investigation) return;
+          investigation.steps.push(name);
+          await save(investigation);
+        },
+      });
+      const looked = { id: investigation?.id, history: intel.intelBefore?.() || [], results: [] };
       return {
+        rules: home.shared.state.rules.map((r) => r.text),
+        corrections: correctionsOf(practising.lessons()),
         maxRounds: 10,
         fetchImpl: budget,
         callCloudFn: cloudBudget,
         beforeRound() {
           if (++rounds > 10) throw Error('Investigation paused after ten rounds.');
         },
-        onToolStep: (name) => status('Checking ' + name.replace(/([A-Z])/g, ' $1').toLowerCase() + '…'),
-        ...questionTools({
-          tools,
-          website: websiteOn,
-          mayPrepare: Boolean(model) && practiceFor(get('practice'), model).passed,
-          shop: app.context,
-          stage: stageWork,
-          async before(name) {
-            if (!ready()) throw Error('Wait for current records.');
-            if (!investigation) return;
-            investigation.steps.push(name);
-            await save(investigation);
-          },
-        }),
+        onToolStep: (name) => status(name === 'planJob' ? 'Working out the plan…' : 'Checking ' + name.replace(/([A-Z])/g, ' $1').toLowerCase() + '…'),
+        ...question,
+        // Kept on this device, so an answer marked wrong can be asked again on the same figures.
+        async executeTool(name, args, ctx) {
+          const result = await question.executeTool(name, args, ctx);
+          if (looked.id && !PREPARES.has(name)) looked.results.push({ name, args: args ?? {}, result });
+          if (looked.id) practising.looks.keep(looked);
+          return result;
+        },
       };
     },
+    /** The bigger jobs planned while answering, to show under the answer. */
+    takePlans: () => plans.take(),
+    planHtml: (plan, about) => plans.html(plan, about),
     async start(name) {
-      const task = { kind: 'task', id: crypto.randomUUID(), name, status: 'Investigating' };
+      plans.take();
+      const task = { kind: 'task', id: crypto.randomUUID(), name, status: 'Investigating', askedAt: Date.now() };
       task.steps = [];
       await save(task);
       investigation = task;
+      home.busy(true);
+      if (page === 'assistant') draw();
       return task;
     },
-    async finish(task, status, summary) {
+    /** `about`: { ai, costMicros, batches }, for the record. */
+    async finish(task, status, summary, about = {}) {
       investigation = null;
-      await save({ ...task, status, summary });
-      void sync();
+      home.busy(false);
+      if (page === 'assistant') draw();
+      await save({ ...task, status, summary, ...about });
+      void sync().then(() => home.tell()).catch(() => {});
     },
     // Intelligence handles its own errors, so it reports a failed turn here.
     providerFailed(e) {
@@ -1981,11 +2083,12 @@ export async function mount(app) {
         name: b.summary || 'Reviewed edits',
         status: 'Executing',
         items: [],
-        summary: live.map((it) => it.record + ' · ' + it.beforeText + ' → ' + it.afterText).join('\n'),
+        summary: live.map((it) => (it.entry ? it.record : it.record + ' · ' + it.beforeText + ' → ' + it.afterText)).join('\n'),
       };
+      const holds = () => (b.kind === 'entries' ? !intel.readCard(b).blocked : validatePreview(live,intel.intelContext(),runIntelTool));
       operations.set(b, receipt);
       try {
-        if(!validatePreview(live,intel.intelContext(),runIntelTool))throw Error('Preview changed. Review fresh values before approving.');
+        if(!holds())throw Error('Preview changed. Review fresh values before approving.');
         await archiveBatches(approvalMap);
         const batch = get('batch-' + b.agentId);
         if (
@@ -2002,7 +2105,7 @@ export async function mount(app) {
         if (navigator.onLine) await db.claim(receipt, batch.id);
         else if (get(receipt.id)) throw Error('Check the existing execution in Activity.');
         else await save(receipt);
-        if(!ready() || !validatePreview(live,intel.intelContext(),runIntelTool)){
+        if(!ready() || !holds()){
           await api.result(b,'Changed',[]);
           throw Error('The records changed while you were reviewing. Prepare a fresh proposal.');
         }
@@ -2013,10 +2116,11 @@ export async function mount(app) {
         return false;
       }
     },
-    async result(b, status, items) {
+    /** `more`: what an entries card keeps for its Undo ({ of, lines, logged }). */
+    async result(b, status, items, more = {}) {
       const op = operations.get(b);
       try {
-        await save({ ...op, status, items });
+        await save({ ...op, status, items, ...more, ...(items.length ? { doneAt: Date.now() } : {}) });
         void sync();
       } catch (e) {
         warn(e);
@@ -2029,10 +2133,18 @@ export async function mount(app) {
     listen(node, 'click', (e) => {
       // To-do buttons are handled app-wide; get the panel out of their way.
       if (e.target.closest('[data-fix]')) drawer.close();
+      const copy = e.target.closest('[data-copy-draft]');
+      if (copy) void copyDraft(copy);
       const button = e.target.closest('[data-agent]');
       if (!button || button.disabled) return;
       button.disabled = true;
-      action(button.dataset.agent, button.dataset.key)
+      const own = active && authorized() && Object.hasOwn(home.acts, button.dataset.agent) && home.acts[button.dataset.agent];
+      if (own) {
+        error = '';
+        notice = '';
+        stepBack = null;
+      }
+      Promise.resolve(own ? own(button.dataset.key) : action(button.dataset.agent, button.dataset.key))
         .catch(warn)
         .finally(() => {
           button.disabled = false;
@@ -2077,13 +2189,16 @@ export async function mount(app) {
       draw({ preserveDrafts: false });
     }
   });
+  listen(home.desk, 'submit', (e) => {
+    e.preventDefault();
+    if (!authorized()) return;
+    if (e.target.id === 'ag-ask-form') action('ask', 'home').catch(warn);
+    if (e.target.id === 'ag-rule-form') void home.addRule(new FormData(e.target).get('rule'));
+    if (e.target.id === 'ag-wrong-form') void home.markWrong(new FormData(e.target).get('wanted'));
+  });
   listen(root, 'submit', async (e) => {
     e.preventDefault();
     if (!authorized()) return;
-    if (e.target.id === 'ag-ask-form') {
-      action('ask', 'home').catch(warn);
-      return;
-    }
     if (e.target.id === 'ag-inline-edit' && inlineEdit) {
       try {
         const fd = new FormData(e.target);

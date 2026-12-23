@@ -1,0 +1,83 @@
+/* ── Colophon bento, the plainest rooms redrawn (23 December 2026, round six) ──────────────────────────────────────
+   Consignment shelves, To-do, Backups, Help, Receipts, the lower Dashboard, Expenses and Intelligence.
+   Imported last, after colophon-filled.css. */
+@scope (html) to (:is(#tab-opencall, #oc-bulk-modal, #oc-bulk-remove-modal, #oc-email-preview-modal, #oc-import-gmail-modal, #oc-edit-modal)) {
+html:scope:not(#_):not(#__):not(#___):not(#____):not(#_____) {
+
+  /* ── Shared: what a cost, a topic or a tool is, as a small coloured icon ── */
+  .bn-cost { display: inline-grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 12px; background: var(--cl-panel); color: var(--text); } .bn-cost .ic { width: 18px; height: 18px; }
+  .bn-cost.is-mint { background: var(--cl-mint); color: var(--cl-on-tile); } .bn-cost.is-apricot { background: var(--cl-apricot); color: var(--cl-on-tile); } .bn-cost.is-sky { background: var(--cl-sky); color: var(--cl-on-tile); } .bn-cost.is-lilac { background: var(--cl-lilac); color: var(--cl-on-tile); }
+
+  /* ── Consignment: each store's shelf, drawn ── */
+  .store-shelf { display: grid !important; gap: 12px !important; align-items: end; white-space: normal; }
+  .store-shelf-books { display: flex; align-items: flex-end; gap: 4px; height: 92px; padding: 0 6px; border-bottom: 5px solid var(--cl-inset); }
+  .store-shelf-books i { flex: 1 1 18px; max-width: 30px; min-width: 3px; height: var(--h); border-radius: 4px 4px 0 0; background: var(--cl-sky); } .store-shelf-books i:nth-child(3n) { max-width: 22px; } .store-shelf-books i:nth-child(4n) { max-width: 38px; }
+  .store-shelf-books .is-mint { background: var(--cl-mint); } .store-shelf-books .is-apricot { background: var(--cl-apricot); } .store-shelf-books .is-lilac { background: var(--cl-lilac); }
+  .store-shelf-books .is-sold { background: none; border: 1.5px dashed color-mix(in srgb, var(--text) 26%, transparent); border-bottom: 0; }
+  .store-shelf-books.is-bare { height: 28px !important; }
+  &.theme-dark .store-shelf-books .is-shelf { filter: brightness(2.1) saturate(1.15); }
+  .store-shelf-said { display: flex; justify-content: space-between; gap: 12px; font: 400 13.5px/1.35 var(--font-ui); color: var(--text2); } .store-shelf-said b { font-weight: 600; color: var(--text); } /* token-ok: Colophon type scale */
+  .store-head .bn-person { width: 44px; height: 44px; font-size: 17px; } .store-head { gap: 14px !important; } .store-head-who { flex: 1; min-width: 0; } /* token-ok: Colophon type scale */
+
+  /* ── To-do: a lone job never stretches across an empty row ── */
+  .todo-tile { align-content: start; } .todo-tile > small { grid-column: 1 / -1; justify-self: start; margin-top: -6px; } .todo-tile > span:not(.bn-tile-ic) { grid-column: 1 / -1; } .todo-row-actions { margin-left: auto !important; margin-right: 0 !important; }
+
+  /* ── Backups: the online copy leads, then the file copies ── */
+  #tab-backups > * { margin: 0 0 var(--cl-gap) !important; }
+  #tab-backups > .bk-online { padding: 26px !important; background: var(--cl-mint) !important; color: var(--cl-on-tile) !important; } .bk-online-top { align-items: center !important; gap: 18px !important; } .bk-online-top > div:not(.bk-action) { flex: 1 1 260px; }
+  .bk-online-top div:not(.bk-action) > div { color: var(--cl-on-tile) !important; } .bk-online-top div:not(.bk-action) > div:first-child { font: 700 22px/1.2 var(--font-ui) !important; letter-spacing: -.025em; } .bk-online-top div:not(.bk-action) > div:not(:first-child) { font: 400 14.5px/1.5 var(--font-ui) !important; margin-top: 2px !important; } /* token-ok: Colophon type scale */
+  .bk-online-ic.bk-online-ic { width: 56px; height: 56px; border-radius: 18px; background: color-mix(in srgb, var(--cl-lift) 62%, transparent); color: var(--cl-on-tile); } .bk-online-ic .ic { width: 26px; height: 26px; } #tab-backups .bk-online-top .bk-action > .btn { background: var(--cl-primary) !important; color: var(--cl-on-primary) !important; min-height: 44px !important; }
+  .bk-online .tbl-wrap { margin: 20px 0 0 !important; border-radius: 20px !important; background: var(--cl-card) !important; color: var(--text) !important; }
+  #tab-backups > .sync-review-card { padding: 16px 24px !important; background: var(--cl-card) !important; align-items: center !important; } .sync-review-card.sync-review-card.sync-review-card :is(.sync-review-title, .sync-review-status) { color: var(--text) !important; } .sync-review-card.sync-review-card.sync-review-card .sync-review-sub { color: var(--text2) !important; } .sync-review-card .sync-review-ic { width: 44px !important; height: 44px !important; border-radius: 14px !important; background: var(--cl-panel) !important; color: var(--text) !important; }
+  #tab-backups > .sync-review-card.has-items { background: var(--cl-apricot) !important; } .sync-review-card.sync-review-card.has-items :is(.sync-review-title, .sync-review-status, .sync-review-sub) { color: var(--cl-on-tile) !important; }
+  #tab-backups .phone-backup-grid .btn.gold { background: var(--cl-panel) !important; color: var(--text) !important; }
+
+  /* ── Help: search first, then topics you can recognise ── */
+  .help-hero { display: grid; gap: 12px; margin-top: 12px; padding: 26px; border-radius: var(--cl-r); background: var(--cl-sky); color: var(--cl-on-tile); } .help-hero .help-search-label { order: -2; margin: 0 !important; font: 700 26px/1.15 var(--font-ui) !important; letter-spacing: -.03em !important; color: inherit !important; } .help-hero .help-search { order: -1; width: 100% !important; max-width: none !important; min-height: 52px !important; margin: 0 !important; padding-inline: 22px !important; border: 0 !important; background: var(--cl-card) !important; font-size: 16px !important; } /* token-ok: Colophon type scale */
+  .help-hero .help-aud { justify-self: start; margin: 0 !important; } .help-hero .help-aud-btn:not([aria-pressed="true"]) { background: color-mix(in srgb, var(--cl-lift) 55%, transparent) !important; color: var(--cl-on-tile) !important; }
+  .help-sec-title { display: flex !important; align-items: center; gap: 12px; } .help-topics .help-tool-btn { display: inline-flex !important; align-items: center; gap: 10px; min-height: 52px !important; padding: 8px 18px 8px 8px !important; border-radius: 18px !important; font-size: 14px !important; text-align: left; } /* token-ok: Colophon type scale */
+
+  #tab-intel [data-agent="enable"] { margin-bottom: 0 !important; }
+
+  /* ── Receipts: the tools say what they are ── */
+  #tab-receipts .tc-action-card { display: grid !important; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px 14px !important; text-align: left; } #tab-receipts .tc-action-card .bn-cost { grid-row: 1 / span 2; width: 48px; height: 48px; border-radius: 16px; } #tab-receipts .tc-action-card .bn-cost .ic { width: 22px; height: 22px; } #tab-receipts .tc-action-title { align-self: end; } #tab-receipts .tc-action-desc { align-self: start; }
+
+  /* ── Dashboard: healthy stock says so in green ── */
+  #tab-dashboard .stock-alert.ok { border: 0 !important; border-radius: 14px !important; background: var(--cl-mint) !important; color: var(--cl-on-tile) !important; }
+
+  #tab-dashboard .stock-actions .btn { background: var(--cl-panel) !important; border-radius: 999px !important; }
+
+  /* ── Nothing here yet (round seven): a small fan of tiles, and no table heads over an empty table ── */
+  .empty-state:not(:where(#tab-shipping, #tab-taxcenter) *) .e-icon { position: relative; isolation: isolate; width: 72px !important; height: 72px !important; margin: 10px 0 14px !important; border-radius: 24px !important; background: none !important; }
+  .empty-state:not(:where(#tab-shipping, #tab-taxcenter) *) .e-icon .ic { width: 26px !important; height: 26px !important; }
+  .empty-state:not(:where(#tab-shipping, #tab-taxcenter) *) .e-icon::after { content: "" !important; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--cl-sky); } /* token-ok: inside its own isolated tile */
+  .empty-state:not(:where(#tab-shipping, #tab-taxcenter) *) .e-icon::before { content: "" !important; position: absolute; z-index: -1; inset: 5px; border-radius: 20px; background: var(--cl-lilac); transform: translate(-32px, 7px) rotate(-14deg); } /* token-ok: inside its own isolated tile */
+  .empty-state:not(:where(#tab-shipping, #tab-taxcenter) *) :is(h3, h4, strong) { font: 600 19px/1.3 var(--font-ui) !important; letter-spacing: -.02em; } .empty-state:not(:where(#tab-shipping, #tab-taxcenter) *) > span { max-width: 46ch; font: 400 14px/1.5 var(--font-ui) !important; color: var(--text2) !important; } /* token-ok: Colophon type scale */
+  :is(.modal, .rail-empty) .e-icon.e-icon { width: 56px !important; height: 56px !important; border-radius: 18px !important; }
+  .tbl.tbl:has(> tbody > :is(.sys-empty-row, .hist-empty-row, .ledger-empty-row)) > thead { display: none !important; } table#con-ledger-table:has(> tbody > .ledger-empty-row) > thead { display: none !important; } table#con-ledger-table .ledger-empty-row.ledger-empty-row { content-visibility: visible !important; } #tab-history:has(.hist-empty-row) #import-btn { display: none !important; } .tbl :is(.sys-empty-row, .hist-empty-row, .ledger-empty-row), .tbl :is(.sys-empty-row, .hist-empty-row, .ledger-empty-row) > td { display: block !important; width: 100% !important; padding: 0 !important; border: 0 !important; background: none !important; }
+  :is(#stores-list, #invoices-list) > .empty-state { border-radius: var(--cl-r) !important; background: var(--cl-card) !important; }
+
+  /* ── What a send, sale or return will move ── */
+  .bn-move { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 14px; } .bn-move-tile { display: grid; gap: 4px; padding: 14px 18px; border-radius: 18px; background: var(--cl-mint); color: var(--cl-on-tile); } .bn-move-tile.is-sky { background: var(--cl-sky); } .bn-move-tile.is-apricot { background: var(--cl-apricot); }
+  .bn-move-tile small { font: 500 13px/1.3 var(--font-ui); } .bn-move-tile b { display: flex; align-items: baseline; gap: 8px; font: 700 24px/1.15 var(--font-ui); letter-spacing: -.03em; font-variant-numeric: tabular-nums; } .bn-move-tile i { font-style: normal; opacity: .55; } /* token-ok: Colophon type scale */
+  #sale-preview { margin: 0 0 14px !important; }
+
+  @media (min-width: 769px) { /* token-ok: desktop layout */
+    #stores-list > .store-card:last-child:nth-child(odd) { display: grid !important; grid-template: "head shelf" auto "kpis shelf" 1fr "acts shelf" auto / minmax(0, 1fr) minmax(0, 1fr); gap: 16px 32px; } .store-card:last-child:nth-child(odd) > .store-head { grid-area: head; } .store-card:last-child:nth-child(odd) > .store-kpis { grid-area: kpis; align-self: end; } .store-card:last-child:nth-child(odd) > .store-actions { grid-area: acts; } .store-card:last-child:nth-child(odd) > .store-bar { grid-area: shelf; align-content: end; } .store-card:last-child:nth-child(odd) .store-shelf-books { height: 168px; gap: 6px; } .store-card:last-child:nth-child(odd) .store-shelf-books i { max-width: 40px; } .store-card:last-child:nth-child(odd) .store-shelf-books i:nth-child(3n) { max-width: 30px; }
+    #todo-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--cl-gap); align-items: start; } #todo-groups > * { grid-column: 1 / -1; } #todo-groups > .is-half:not(.is-alone) { grid-column: auto; } #todo-groups .is-solo .todo-list { columns: auto !important; }
+    .phone-backup-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } .phone-backup-grid > :nth-child(3) { grid-column: 1 / -1; display: grid !important; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 18px; } .phone-backup-grid > :nth-child(3) > div:first-child { flex-direction: row !important; align-items: center !important; margin: 0 !important; } #tab-backups .phone-backup-grid > .sheets-setup:nth-child(3) > p { margin: 0 !important; } #tab-backups .phone-backup-grid > :nth-child(3) > .btn { align-self: center; }
+    .help-hero { grid-template-columns: minmax(0, 1fr) auto; align-items: center; } .help-hero .help-search { grid-column: 1 / -1; grid-row: 2; } .help-hero .help-search-label { grid-area: 1 / 1; } .help-hero .help-aud { grid-area: 1 / 2; } #tab-help .help-topics { gap: 10px !important; margin-top: 14px !important; }
+    #tab-dashboard > :is(#dash-channels, #dash-stock, #dash-stores, #d-breakeven-block) { align-self: stretch; } #tab-dashboard > .overview-section { display: flex; flex-direction: column; } #tab-dashboard > .overview-section[style*="none"] { display: none; } #tab-dashboard > .overview-section > :is(.stock-block, .tbl-wrap) { flex: 1; } #tab-dashboard .stock-block { display: flex; flex-direction: column; } #tab-dashboard .stock-block > .stock-actions { margin-top: auto !important; }
+  }
+  @media (min-width: 1000px) { /* token-ok: the table layout of the expense list */
+    .exp-ledger tr:not(:has(> td[colspan])) { grid-template-columns: var(--sel) 142px auto minmax(0, 1fr) 150px 104px 132px 30px !important; } .exp-ledger tbody .date-cell { display: flex !important; align-items: center; gap: 12px; }
+    #tab-intel.active:not(.ag-home, .ag-secondary) { grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: auto auto auto auto auto auto auto minmax(0, 1fr); } #tab-intel:not(.ag-home, .ag-secondary) > .intel-disclosure { grid-row: 2; }
+  }
+  @media (max-width: 999px) { .exp-ledger .bn-cost { display: none; } } /* token-ok: the phone list has no room for it */
+  @media (max-width: 768px) {
+    .store-head .bn-person { display: none; } .store-shelf-books { height: 76px; } #tab-consignment .store-shelf { margin: 0 0 14px !important; }
+    #tab-backups > .bk-online { padding: 18px !important; } .bk-online-top { display: grid !important; grid-template-columns: auto minmax(0, 1fr); gap: 14px !important; } .bk-online-top .bk-action { grid-column: 1 / -1; } .bk-online-ic.bk-online-ic { width: 44px; height: 44px; border-radius: 14px; } #tab-backups > .sync-review-card { padding: 16px 18px !important; }
+    .help-hero { padding: 18px; } .help-hero .help-aud { width: 100%; } .help-hero .help-search-label { font-size: 21px !important; } #tab-help .help-topics .help-tool-btn { justify-content: flex-start; padding: 8px !important; } /* token-ok: Colophon type scale */
+  }
+}
+}

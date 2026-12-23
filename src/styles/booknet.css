@@ -6,7 +6,6 @@ html:root:not(#_):not(#__):not(#___) :is(.bk-item, .bk-state) .btn:hover { backg
 html:root:not(#_):not(#__):not(#___) .bk-list .bn-cover { width: 44px; flex: none; padding: 6px 5px 6px 7px; border-radius: 3px 6px 6px 3px; }
 html:root:not(#_):not(#__):not(#___) .bk-list .bn-cover b { font-size: 7px; -webkit-line-clamp: 5; } /* token-ok: a drawn book cover */
 html:root:not(#_):not(#__):not(#___) .bk-list .bn-cover small { display: none; }
-html:root:not(#_):not(#__):not(#___) .bk-modal .modal-title { position: static !important; }
 html:root:not(#_):not(#__):not(#___) .bk-lead .bk-download { min-height: 44px !important; }
 .bk-lead .bk-download { align-self: flex-start; display: inline-flex; align-items: center; gap: var(--space-2); margin-top: auto; }
 .bk-lead .bn-sub { margin-bottom: var(--space-4); }
@@ -65,6 +64,7 @@ html:root:not(#_):not(#__):not(#___) .bk-lead .bk-download { min-height: 44px !i
   .bk-main { flex: 1 1 0; }
   .bk-side, .bk-acts { flex: 1 0 100%; justify-content: flex-start; padding-left: 56px; }
   html:root:not(#_):not(#__):not(#___) :is(.bk-item, .bk-state, .bk-modal) .btn { min-height: 44px !important; }
+  html:root:not(#_):not(#__):not(#___) .bk-modal .modal-close-btn { width: 44px !important; }
   .bk-row .bk-go { order: 2; } .bk-row .bk-side { order: 3; }
   .bk-fold { padding: 0 14px; }
   .bk-person { grid-template-columns: 1fr 1fr; }

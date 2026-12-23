@@ -323,7 +323,7 @@ function updateDash() {
     ? chMix.rows.map(r => channelMixRowHtml(r, cur)).join('')
     : `<tr class="sys-empty-row"><td colspan="5">${channelMixEmptyHtml()}</td></tr>`;
   if (chFoot) chFoot.innerHTML = chMix.rows.length ? channelMixFootHtml(chMix.totals, cur) : '';
-  $('dash-con-body').innerHTML = s.stores.length ? s.stores.map(st => `<tr><td style="font-weight:600;">${escapeHtml(st.name)}</td><td class="r">${st.sent}</td><td class="r">${st.sold}</td><td class="r">${st.returned}</td><td class="r">${st.outstanding}</td><td>${st.outstanding > 0 ? '<span class="pill amber">Active</span>' : '<span class="pill gray">Settled</span>'}</td></tr>`).join('') : '<tr><td colspan="6"><div class="empty-state" style="padding:1rem;">No consignment accounts.</div></td></tr>';
+  $('dash-con-body').innerHTML = s.stores.length ? s.stores.map(st => `<tr><td style="font-weight:600;">${escapeHtml(st.name)}</td><td class="r">${st.sent}</td><td class="r">${st.sold}</td><td class="r">${st.returned}</td><td class="r">${st.outstanding}</td><td>${st.outstanding > 0 ? (st.amountOwed > 0 ? '<span class="pill amber">Payment due</span>' : '<span class="pill green">Active</span>') : '<span class="pill gray">Settled</span>'}</td></tr>`).join('') : '<tr><td colspan="6"><div class="empty-state" style="padding:1rem;">No consignment accounts.</div></td></tr>';
   // Show danger zone only for publisher — explicitly hide for authors so it
   // doesn't linger when switching from publisher into an author view.
   if (!isAuthor()) {

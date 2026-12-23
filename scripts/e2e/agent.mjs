@@ -59,15 +59,18 @@ await rig.run(async () => {
       window.switchTab('intel');
     });
     await page.locator('[data-agent="enable"]').click();
-    await page.waitForSelector('.ag-links');
+    await page.waitForSelector('.ag-desk:not([hidden])');
+  };
+  const tool = async (selector) => {
+    await page.locator('.ag-bar [data-key="settings"]').click();
+    await page.locator(`.ag-root ${selector}`).click();
   };
   await visit();
-  await page.locator('.ag-links [data-agent="bulk"]').click();
+  await tool('[data-agent="bulk"]');
   await page.selectOption('#intel-operation','listPrice');
   await page.fill('#intel-search','Harbour Lights');
   await page.fill('#intel-value','26');
   await page.locator('[data-action="intel.preview"]').click();
-  await page.locator('.ag-below [data-key="approvals"]').click();
   const apply=page.locator('.ag-root [data-action="intel.apply"]').first();
   await apply.click();
   await page.locator('#m-confirm-ok').waitFor();
@@ -76,8 +79,9 @@ await rig.run(async () => {
   await page.locator('#m-confirm-ok').click();
   await page.waitForFunction(()=>window.__shotsMain.BOOKS.harbour.listPrice===26,null,{timeout:8000});
   await page.locator('[data-agent="page"][data-key="assistant"]').click();
-  await page.locator('.ag-links [data-key="activity"]').click();
-  await page.locator('[data-agent="undo-edits"]').first().click();
+  await page.locator('[data-agent="view"][data-key="record"]').click();
+  await page.locator('.ag-entry').first().click();
+  await page.locator('.ag-detail [data-agent="undo-edits"]').click();
   if (await page.locator('#m-confirm-ok').isVisible()) await page.locator('#m-confirm-ok').click();
   await page.waitForFunction(()=>window.__shotsMain.BOOKS.harbour.listPrice===24,null,{timeout:8000});
   check(await price()===24,'Undo restores the original price');
@@ -92,7 +96,7 @@ await rig.run(async () => {
   await page.reload();
   await page.waitForFunction(() => window.__shotsReady);
   await visit();
-  await page.locator('.ag-links [data-key="goals"]').click();
+  await tool('[data-key="goals"]');
   await page.getByText('Fair weekend', { exact: true }).waitFor();
   await page.locator('[data-agent="check"]').first().click();
   await page.locator('[data-agent="pack"]').first().click();
@@ -108,7 +112,7 @@ await rig.run(async () => {
   });
   await page.keyboard.press('Control+j');
   check(await page.evaluate(()=>window.isAuthor() && !window.shopAgent && !document.querySelector('.ag-drawer[open]') &&
-    !document.querySelector('.ag-trigger:not([hidden])') && !document.querySelector('.ag-links')),
+    !document.querySelector('.ag-trigger:not([hidden])') && !document.querySelector('.ag-desk:not([hidden])')),
     'Author view removes agent controls, workspace, and keyboard access');
   await page.evaluate(()=>document.querySelector('#role-toggle-btn').click());
   await page.locator('.ag-trigger').waitFor();

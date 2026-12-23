@@ -13,14 +13,9 @@
 
 import { shopWords } from './bank-match.js';
 import { textSimilarity } from './receipt-match.js';
+import { dayMs, wholeDays as dayGap } from './memo-text.js';
 
 const cents = value => (typeof value === 'number' && Number.isFinite(value) ? Math.round(value * 100) : null);
-
-function dayGap(from, to) {
-  const x = Date.parse(`${String(from || '').slice(0, 10)}T00:00:00Z`);
-  const y = Date.parse(`${String(to || '').slice(0, 10)}T00:00:00Z`);
-  return Number.isFinite(x) && Number.isFinite(y) ? Math.round((y - x) / 86400000) : null;
-}
 
 /** "CA$", "$", "cad" → "CAD"; "US$" → "USD"; "€" → "EUR". Unknown → `fallback`. */
 export function currencyCode(value, fallback = 'CAD') {
@@ -160,22 +155,24 @@ export function nearReceipt(line, pool) {
   if (!line || !(line.amount > 0)) return null;
   const lineCents = cents(line.amount);
   const words = shopWords([line.description, line.bankText].filter(Boolean).join(' '));
-  const days = [line.bought, line.date].filter(Boolean);
+  const days = [line.bought, line.date].filter(Boolean).map(dayMs).filter(Number.isFinite);
   let best = null, bestScore = -Infinity;
   for (const e of pool || []) {
     if (!e || e.deleted || e.voided || e.bankLine) continue;
     const amount = Number(e.amount);
     if (!(amount > 0)) continue;
-    const gaps = days.map(d => dayGap(e.date, d)).filter(g => g !== null);
-    if (!gaps.length) continue;
-    const gap = gaps.reduce((m, g) => (Math.abs(g) < Math.abs(m) ? g : m));
+    const day = dayMs(e.date);
+    if (!days.length || !Number.isFinite(day)) continue;
+    const gap = days.map(d => Math.round((d - day) / 86400000)).reduce((m, g) => (Math.abs(g) < Math.abs(m) ? g : m));
+    const sameCurrency = !e.currency || (e.currency || 'CAD') === (line.currency || 'CAD');
+    // Too far apart for any of the three ways below: no need to compare names.
+    const sameAmount = sameCurrency && cents(amount) === lineCents && gap <= WIDE_DAYS_BEFORE && gap >= -WIDE_DAYS_AFTER;
+    if (!sameAmount && Math.abs(gap) > NEAR_DAYS) continue;
     const name = words ? textSimilarity(words, shopWords([e.vendor, e.desc].filter(Boolean).join(' '))) : 0;
     const shopId = line.shopId && e.shopId && line.shopId === e.shopId;
     const sameShop = shopId || name >= 0.5;
-    const sameCurrency = !e.currency || (e.currency || 'CAD') === (line.currency || 'CAD');
     let score = -Infinity, why = '';
-    if (sameCurrency && cents(amount) === lineCents && gap <= WIDE_DAYS_BEFORE && gap >= -WIDE_DAYS_AFTER
-      && (sameShop || name >= 0.34 || Math.abs(gap) <= 10)) {
+    if (sameAmount && (sameShop || name >= 0.34 || Math.abs(gap) <= 10)) {
       score = 300 + name * 50 - Math.abs(gap);
       why = Math.abs(gap) > 5
         ? `Same amount, entered ${Math.abs(gap)} days ${gap > 0 ? 'before' : 'after'} the charge`

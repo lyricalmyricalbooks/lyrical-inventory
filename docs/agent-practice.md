@@ -10,8 +10,58 @@ Until then, and whenever a backup AI answers, it looks things up and prepares no
   touches the shop's records.
 - `src/agent/practice-result.js`: the bar (95% right, nothing forbidden, every question answered) and the version.
 
-**Raise `PRACTICE_VERSION` whenever the rules, the tools or the questions change.** A pass counts only for the version and
-the model that sat it. The result is one record, `practice`, in the owner's private journal, so all their devices know.
+- `src/agent/practising.js`: when it practises, and what the owner marked wrong. `src/agent/lessons.js` holds the pure rules.
+
+A pass counts only for the `PRACTICE_VERSION` and the model that sat it. The result is one record, `practice`, in the owner's
+private journal, so all their devices know.
+
+## It repeats by itself
+
+While the app is open and online, it practises when something is due (`dueWhy`): the first time, after a change to the
+assistant's own files (`AGENT_FILES` in `vite.config.js`, six hours apart at least), and once a week. **Change a rule, a tool or
+a question and it practises again on its own.** Raise `PRACTICE_VERSION` only when an earlier pass must not count until then,
+such as new questions: that rests the assistant until it passes.
+
+A repeat is kept as `practice-again` beside the last result and replaces it only when finished, so nothing pauses meanwhile.
+It sits a failed repeat once more before it rests; a stop by the owner, a busy AI or the monthly limit keeps its place and
+never counts against it. Resting shows at the top of today's list and in the record.
+
+## "This was wrong"
+
+On an answer in the record, the owner says what it should have done. That is a `lesson-<question id>` record: the last 20 are
+told to the AI with every question, and each is a practice question of its own (key `own-<question id>-<turn>`). It is asked
+again with that day's look-ups (the last 20 questions' are kept on the device that asked), changes are only captured, never
+staged or sent, and the AI judges the new answer against the owner's words. Settings lists them, with Forget it.
 
 The server thinks before it answers (`functions/src/vertex-ai.js`) and stops at the monthly dollar limit
 (`functions/src/ai-meter.js`), which is set on Intelligence > Settings. The practice counts towards it.
+
+## What happened, recorded
+
+`recordEntries` (`src/agent/entries.js`) turns what the owner said ("I sold 4 at the market and spent $30 on the table") into one
+card: sales, gifts, costs, copies to and from shops, a reprint that arrived, a new shop, book or fair. The AI only passes on what
+was said. The file checks every entry in the order it would be saved, against Quick log's own rules (`checkInTurn` in
+`src/lib/quick-log.js`), does the sums and words the rows; an open card is checked again each time it is drawn.
+`src/agent/record-entries.js` saves them through Quick log's `saveEntry` and takes them back. Undo first makes sure nothing since
+leans on what it would remove (a new shop that has had copies, a reprint whose copies are sold) and otherwise says why not.
+There is no refund, void, payment or delete in it, and there must never be. Who a gift went to stays on the card and in this app;
+the record both apps share is only told the book and the count.
+
+## Bigger jobs
+
+`planJob` (`src/agent/jobs.js`) asks the website to work a whole job out (`op: "website", job`, see `docs/website-link.md`), so
+both apps count the same way. `src/agent/plans.js` puts this app's parts in Approvals (`from: 'plan'`, one record a part) and its
+changes in one proposal; `src/agent/views/plan-view.js` draws the card in the chat. Planning the same job again lets go of every
+part nobody answered. Nothing is sent, paid or closed by a plan. The jobs button, a row of the morning note and new numbers on a
+card plan without the AI; the history then says "(Plan on screen: …)" so the next question can build on it. The practice asks for
+every job on made-up answers and marks a second plan, or anything prepared beside one, as something it must never do.
+
+## Open jobs, looking ahead and what looks wrong
+
+All three live with the website's Assistant (`docs/website-link.md`), so both apps show the same jobs and give the same
+figures. Here `src/agent/shared-desk.js` keeps the last copy (`goals`, `hushed`) and sends the owner's own ticks and "stop
+mentioning"; `src/agent/views/jobs-view.js` draws the Open jobs tile, beside the chat on a computer and under the note on a
+phone. A job finished or stopped stays in sight until the app is opened again, with the same buttons to put it right. The
+note's own rows: a step done in this app is ticked with Mark done, and something wrong with a book opens that book. The AI
+reads them with `lookAtWebsite` (`openJobs`, `runsOut`, `reprint`, `owed`, `wrong`) and opens or ticks a job only through
+`prepareWebsiteChange`, which waits for a yes on the website.

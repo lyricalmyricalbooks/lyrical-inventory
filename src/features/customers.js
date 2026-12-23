@@ -17,7 +17,7 @@
 // eslint's no-undef (an error, checked in CI) is what keeps the import list
 // honest: an identifier that isn't imported fails the build rather than
 // throwing at click time.
-import { renderCustomerTiles } from './bento.js';
+import { dayLeafHtml, personHtml, renderCustomerTiles } from './bento.js';
 import {
   $,
   fetchStripePaymentsForReconcile,
@@ -281,7 +281,7 @@ function renderMailingList() {
         ? `<span style="text-decoration:line-through;color:var(--text3);">${escapeHtml(s.email)}</span> <span class="pill gray" style="font-size:var(--text-2xs);">unsubscribed</span>`
         : `<a href="mailto:${escapeHtml(s.email)}" style="color:var(--gold2);">${escapeHtml(s.email)}</a>`;
       return `<tr${sup ? ' style="opacity:.55;"' : ''}>
-          <td class="lead-cell">${escapeHtml(s.name) || '<span style="color:var(--text4);/* faint-ok: em-dash placeholder */">—</span>'}</td>
+          <td class="lead-cell"><span class="ppl">${personHtml(s.name || s.email)}<span>${escapeHtml(s.name) || '<span style="color:var(--text4);/* faint-ok: em-dash placeholder */">—</span>'}</span></span></td>
           <td>${emailCell}</td>
           <td class="date-cell">${s.added ? fmtD(s.added) : '—'}</td>
           <td><span class="pill gray" style="font-size:var(--text-2xs);">${escapeHtml(s.source || 'Manual')}</span></td>
@@ -815,6 +815,9 @@ function renderCustomersAudience() {
       + ` · from ${srcStr}`;
   }
 
+  // The look sheets lay a table with buyers in it out as rows. A class, not
+  // `:has(.cust-actions-cell)`: that made the browser restyle every screen.
+  body.closest('table')?.classList.toggle('cust-tbl', list.length > 0);
   body.innerHTML = list.length
     ? list.map(r => {
       const sup = _isCustomerSuppressed(r.email);
@@ -829,7 +832,7 @@ function renderCustomersAudience() {
           : `<button class="btn sm gold cust-action-btn" onclick="addBuyerToMailingList(${jsArg(encodeURIComponent(r.email))})" title="Add to your mailing list">＋ List</button>`);
       const supBtn = `<button class="btn sm cust-action-btn" onclick="toggleCustomerSuppress(${jsArg(encodeURIComponent(r.email))})" title="${sup ? 'Allow emailing this buyer again' : 'Exclude from Copy emails & CSV export'}">${sup ? 'Re-subscribe' : 'Unsubscribe'}</button>`;
       return `<tr${sup ? ' style="opacity:.55;"' : ''}>
-        <td class="lead-cell">${escapeHtml(r.name) || '<span style="color:var(--text4);/* faint-ok: em-dash placeholder */">—</span>'}</td>
+        <td class="lead-cell"><span class="ppl">${personHtml(r.name || r.email)}<span>${escapeHtml(r.name) || '<span style="color:var(--text4);/* faint-ok: em-dash placeholder */">—</span>'}</span></span></td>
         <td>${emailCell}</td>
         <td class="r">${r.orders}</td>
         <td class="r">${r.units || '—'}</td>
@@ -901,7 +904,7 @@ function openCampaignWizard(presets = null) {
     }
     $('c-replyto').value = presets.replyTo || 'lyricalmyricalbooks@gmail.com';
     $('c-body').value = presets.body || '';
-    $('campaign-wizard-title').textContent = presets.title || 'Create New Email Campaign';
+    $('campaign-wizard-title').textContent = presets.title || 'New newsletter';
   } else {
     $('c-draft-id').value = '';
     $('c-subject').value = '';
@@ -913,7 +916,7 @@ function openCampaignWizard(presets = null) {
     }
     $('c-replyto').value = 'lyricalmyricalbooks@gmail.com';
     $('c-body').value = '';
-    $('campaign-wizard-title').textContent = 'Create New Email Campaign';
+    $('campaign-wizard-title').textContent = 'New newsletter';
   }
   $('campaign-wizard-card').style.display = 'block';
   updateCampaignPreview();
@@ -940,7 +943,7 @@ function updateCampaignModeStatus() {
 
   if (forceMock) {
     dot.style.backgroundColor = 'var(--status-active, var(--amber))';
-    text.innerHTML = 'Simulation Mode: Emails will be simulated and logged locally';
+    text.innerHTML = 'Practice run: nothing is sent';
     if (row) {
       row.classList.add('is-mock');
       row.style.background = 'var(--surface-sunken)';
@@ -948,7 +951,7 @@ function updateCampaignModeStatus() {
     }
   } else if (isCloudRoute('mail')) {
     dot.style.backgroundColor = 'var(--status-positive, var(--green))';
-    text.innerHTML = 'Live Mode: Emails will send via Firebase Cloud Functions';
+    text.innerHTML = 'Ready: this goes out to real readers';
     if (row) {
       row.classList.add('is-live');
       row.style.background = 'var(--status-positive-bg)';
@@ -956,7 +959,7 @@ function updateCampaignModeStatus() {
     }
   } else if (isDev && !sheetsUrl) {
     dot.style.backgroundColor = 'var(--status-active, var(--amber))';
-    text.innerHTML = 'Mock Mode: No Google Sheet connected. Emails will be logged locally';
+    text.innerHTML = 'Practice run: email is not connected, so nothing is sent';
     if (row) {
       row.classList.add('is-mock');
       row.style.background = 'var(--surface-sunken)';
@@ -964,7 +967,7 @@ function updateCampaignModeStatus() {
     }
   } else if (!sheetsUrl) {
     dot.style.backgroundColor = 'var(--status-critical, var(--red))';
-    text.innerHTML = 'Warning: No Google Sheet connected. Sending will fail';
+    text.innerHTML = 'Email is not connected yet, so this cannot be sent';
     if (row) {
       row.classList.add('is-warn');
       row.style.background = 'var(--status-critical-bg)';
@@ -972,7 +975,7 @@ function updateCampaignModeStatus() {
     }
   } else {
     dot.style.backgroundColor = 'var(--status-positive, var(--green))';
-    text.innerHTML = `Live Mode: Emails will send via connected Google Sheet (${new URL(sheetsUrl).hostname})`;
+    text.innerHTML = `Ready: this goes out to real readers through your Google Sheet`;
     if (row) {
       row.classList.add('is-live');
       row.style.background = 'var(--status-positive-bg)';
@@ -998,7 +1001,7 @@ function insertTemplateTag(tag) {
 }
 
 function updateCampaignPreview() {
-  const subject = $('c-subject').value || '(No Subject)';
+  const subject = $('c-subject').value || 'No subject yet';
   const bodyVal = $('c-body').value || '';
   const previewPane = $('c-preview-pane');
   if (!previewPane) return;
@@ -1487,14 +1490,15 @@ async function renderCampaigns() {
   draftsList.innerHTML = drafts.length
     ? drafts.map(c => `
       <div class="campaign-row">
+        ${dayLeafHtml(c.createdAt)}
         <div class="campaign-info">
           <div class="campaign-title-row">
             <span class="campaign-subject">${escapeHtml(c.subject)}</span>
             <span class="pill amber" style="font-size:var(--text-3xs);">Draft</span>
           </div>
-          <div class="campaign-meta-info">Created: ${escapeHtml(fmtD(c.createdAt))} · Target: ${escapeHtml(c.segment)}</div>
+          <div class="campaign-meta-info">To: ${escapeHtml(c.segment)} · started ${escapeHtml(fmtD(c.createdAt))}</div>
         </div>
-        <div style="display:flex;gap:6px;">
+        <div class="campaign-row-tools">
           <button class="btn sm cust-action-btn" onclick="editCampaignDraft(${jsArg(c.id)})">Edit</button>
           <button class="btn sm cust-action-btn" onclick="deleteCampaign(${jsArg(c.id)})">Delete</button>
         </div>
@@ -1508,13 +1512,14 @@ async function renderCampaigns() {
 
   sentList.innerHTML = sent.length
     ? sent.map(c => `
-      <div class="campaign-row">
+      <div class="campaign-row is-sent">
+        ${dayLeafHtml(c.sentAt || c.createdAt)}
         <div class="campaign-info">
           <div class="campaign-title-row">
             <span class="campaign-subject">${escapeHtml(c.subject)}</span>
             <span class="pill green" style="font-size:var(--text-3xs);">Sent</span>
           </div>
-          <div class="campaign-meta-info">Sent: ${escapeHtml(c.sentAt || fmtD(c.createdAt))} · Segment: ${escapeHtml(c.segment)}</div>
+          <div class="campaign-meta-info">To: ${escapeHtml(c.segment)}${/ \d/.test(c.sentAt || '') ? ` · ${escapeHtml(String(c.sentAt).slice(11, 16))}` : ''}</div>
         </div>
         <div class="campaign-kpis">
           <div class="campaign-kpi-item">

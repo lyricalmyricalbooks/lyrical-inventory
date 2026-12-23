@@ -26,8 +26,8 @@ await rig.run(async () => {
     window.switchTab('intel');
   });
   await page.locator('[data-agent="enable"]').click();
-  await page.waitForSelector('.ag-links');
-  await page.locator('[data-agent="page"][data-key="approvals"]').first().click();
+  await page.waitForSelector('.ag-desk:not([hidden])');
+  await page.locator('.ag-desk').locator('[data-key="approvals"], .ag-yes-bar').filter({ visible: true }).first().click();
   const at = (id) => page.locator(`[data-ag-item="work-${id}"]`);
   await at('website-price').waitFor();
   if (process.env.SHOT) {

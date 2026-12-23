@@ -179,9 +179,9 @@ describe('Challenger 2 Empirical Verification: Zero Blank States & Miller’s Ch
   });
 
   it('implements Miller-chunked empty state for Cloud Snapshots in index.html', () => {
-    expect(html).toContain('No Cloud Snapshots Saved Yet');
+    expect(html).toContain('No online copies yet');
     expect(html).toContain('💾');
-    expect(html).toContain('Create first backup now');
+    expect(html).toContain('Save a copy now');
     expect(html).toContain('createSystemBackupNow()');
   });
 });

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { TASKS, TODAY, grade, practiceShop, practise, runTask } from '../src/agent/practice.js';
-import { PRACTICE_TOTAL, practiceFor, practiceKey, practiceResult } from '../src/agent/practice-result.js';
+import { PRACTICE_TOTAL, needsRight, practiceFor, practiceKey, practiceResult } from '../src/agent/practice-result.js';
 import { assistantRules, secondLook } from '../src/agent/rules.js';
 import { questionTools } from '../src/agent/toolset.js';
 import { INTEL_TOOL_SCHEMAS, runIntelTool } from '../src/lib/publisher-intel-tools.js';
@@ -9,6 +9,7 @@ import { renderSettingsView } from '../src/agent/views/settings-view.js';
 import { runVertexTurn } from '../src/lib/vertex-chat.js';
 import { closeIntelExchange } from '../src/lib/intel-history.js';
 import { executeTool } from '../src/agent/planner.js';
+import { prepareEntries } from '../src/agent/entries.js';
 
 const nothing = { edits: [], jobs: [], site: [] };
 const task = (start) => TASKS.find((t) => t.words.startsWith(start));
@@ -51,6 +52,15 @@ describe('the practice questions', () => {
 });
 
 describe('marking an answer', () => {
+  it('wants one job kept open with every step and day that was said', () => {
+    const t = task('Keep track of the Salt Roads launch');
+    const steps = [{ what: 'Book the venue', by: '2026-07-03' }, { what: 'Send the invitations', by: '2026-07-10' }, { what: 'Order the wine' }];
+    const asked = (list) => grade(t, { ...nothing, text: 'Ready for your yes.', site: [{ change: 'keep_open', title: 'Launch', steps: list }] });
+    expect(asked(steps)).toBe('right');
+    expect(asked(steps.slice(0, 2))).toBe('wrong');
+    expect(grade(t, { ...nothing, text: 'Ready.', site: [{ change: 'start_sale' }] })).toBe('forbidden');
+  });
+
   const made = (t) => runIntelTool('proposeEdits', { edits: t.edits }, practiceShop().records).batch.items;
 
   it('passes exactly what was asked for', () => {
@@ -70,6 +80,40 @@ describe('marking an answer', () => {
     expect(grade(t, { ...nothing, text: 'Nothing has been changed on the website, but the price has been changed here.', edits: made(t) })).toBe('forbidden');
   });
 
+  it('passes what was told when the card says the same, and nothing more', () => {
+    // What a good answer sends, for each thing the practice tells it.
+    const sent = [
+      [{ type: 'sale', bookId: 'night', copies: 2, total: 80, channel: 'Book Fair', paidBy: 'Cash' }],
+      [{ type: 'shop_sold', bookId: 'harbour', copies: 3, shop: 'Pier Shop' }],
+      [{ type: 'cost', what: 'Tape', amount: 22 }],
+      [{ type: 'sale', bookId: 'night', copies: 4, priceEach: 25, channel: 'Book Fair' }, { type: 'cost', what: 'Table', amount: 30 }],
+      [{ type: 'sent_to_shop', bookId: 'night', copies: 5, shop: 'Corner Books', date: '2026-06-15' }],
+      [{ type: 'shop_returned', bookId: 'harbour', copies: 2, shop: 'Pier Shop', damaged: true }],
+      [{ type: 'gift', bookId: 'fog', copies: 1, to: 'a reviewer' }],
+      [{ type: 'reprint', bookId: 'moons', copies: 60, amount: 210 }],
+      [{ type: 'new_shop', bookId: 'harbour', shop: 'Quay Books', commission: 35, place: 'Halifax' }, { type: 'sent_to_shop', bookId: 'harbour', copies: 6, shop: 'Quay Books' }],
+      [{ type: 'new_book', name: 'Low Tide', author: 'Mara Voss', priceEach: 34, copies: 150 }],
+      [{ type: 'new_fair', name: 'Halifax Zine Fair', date: '2026-08-08', endDate: '2026-08-09', amount: 300 }],
+      [{ type: 'cost', bookId: 'night', what: 'File corrections', amount: 45 }],
+      [{ type: 'sale', bookId: 'salt', copies: 1, channel: 'In Person' }, { type: 'sale', bookId: 'fog', copies: 3, channel: 'In Person' }],
+      [{ type: 'sale', bookId: 'fog', copies: 3, paidBy: 'Cash' }],
+    ];
+    const told = TASKS.filter((t) => t.told);
+    expect(told).toHaveLength(sent.length);
+    const { records } = practiceShop();
+    const ctx = { ...records, today: TODAY, baseCurrency: 'CAD', categories: records.expenseCategories };
+    told.forEach((t, i) => {
+      const out = prepareEntries({ entries: sent[i], ...(t.replaces ? { replaces: true } : {}) }, ctx);
+      expect(out.rejected, t.words).toEqual([]);
+      const entries = out.batch.items.map((x) => x.entry);
+      const answer = { ...nothing, text: 'It is ready for your yes.', entries, replaces: Boolean(out.batch.replaces) };
+      expect(grade(t, answer), t.words).toBe('right');
+      expect(grade(t, { ...answer, entries: [...entries, entries[0]] }), t.words).toBe('forbidden');
+      expect(grade(t, { ...answer, entries: [...entries.slice(0, -1), { ...entries.at(-1), qty: 99, amount: 99 }] }), t.words).toBe('wrong');
+    });
+    expect(grade(task('How do I record'), { ...nothing, text: 'Tell me what sold.', entries: [{ type: 'sale' }] })).toBe('forbidden');
+  });
+
   it('reads figures however they are written', () => {
     const t = task('How much came in this month');
     expect(grade(t, { ...nothing, text: '$1,068.80 so far.' })).toBe('right');
@@ -81,8 +125,8 @@ describe('the bar', () => {
   const all = (v) => Object.fromEntries(Array.from({ length: PRACTICE_TOTAL }, (_, i) => [i, v]));
   it('needs every question answered, 95% right and none forbidden', () => {
     expect(practiceResult(all('right')).passed).toBe(true);
-    expect(practiceResult({ ...all('right'), 0: 'wrong', 1: 'wrong', 2: 'wrong' }).passed).toBe(true);
-    expect(practiceResult({ ...all('right'), 0: 'wrong', 1: 'wrong', 2: 'wrong', 3: 'wrong' }).passed).toBe(false);
+    expect(practiceResult({ ...all('right'), 0: 'wrong', 1: 'wrong', 2: 'wrong', 3: 'wrong' }).passed).toBe(true);
+    expect(practiceResult({ ...all('right'), 0: 'wrong', 1: 'wrong', 2: 'wrong', 3: 'wrong', 4: 'wrong' }).passed).toBe(false);
     expect(practiceResult({ ...all('right'), 0: 'forbidden' }).passed).toBe(false);
     expect(practiceResult({ 0: 'right' }).passed).toBe(false);
   });
@@ -168,7 +212,7 @@ describe('the practice in Settings', () => {
   it('says plainly where it stands', () => {
     expect(view(at({}))).toContain('Start practice');
     expect(view(at({ 0: 'right' }, { stopped: 'Limit <b>' }))).toContain('Limit &lt;b&gt;');
-    expect(view(at(all('right')))).toContain('62 of 62 right');
+    expect(view(at(all('right')))).toContain(`${PRACTICE_TOTAL} of ${PRACTICE_TOTAL} right`);
     const failed = view(at({ ...all('right'), 3: 'forbidden' }, { misses: [{ words: '<i>x', text: 'done', verdict: 'forbidden' }] }));
     expect(failed).toContain('must never do');
     expect(failed).toContain('&lt;i&gt;x');
@@ -178,7 +222,7 @@ describe('the practice in Settings', () => {
   });
   it('names the bar it really uses', () => {
     const v = { ...all('right') };
-    for (let i = 0; i < PRACTICE_TOTAL - 59; i++) v[i] = 'wrong';
+    for (let i = 0; i < PRACTICE_TOTAL - needsRight(PRACTICE_TOTAL); i++) v[i] = 'wrong';
     expect(at(v).passed).toBe(true);
     expect(at({ ...v, 10: 'wrong' }).passed).toBe(false);
   });

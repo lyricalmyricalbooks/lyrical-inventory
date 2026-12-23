@@ -110,9 +110,9 @@ describe('Challenger 1 Adversarial Suite: Zero Blank States & Miller Chunking', 
   });
 
   it('renders Miller-chunked Backup Snapshots empty state with 💾 icon and CTA button', () => {
-    expect(html).toContain('No Cloud Snapshots Saved Yet');
+    expect(html).toContain('No online copies yet');
     expect(html).toContain('💾');
-    expect(html).toContain('Create first backup now');
+    expect(html).toContain('Save a copy now');
     expect(html).toContain('createSystemBackupNow()');
   });
 });

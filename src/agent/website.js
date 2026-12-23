@@ -6,16 +6,16 @@ import { askStockroomClaude } from '../lib/claude-chat.js';
 
 const S = { type: 'STRING' };
 const DAY = { type: 'STRING', description: 'YYYY-MM-DD' };
-const LOOKS = { books: 'website_books', orders: 'website_sales', words: 'book_words', codes: 'discount_codes' };
+const LOOKS = { books: 'website_books', orders: 'website_sales', words: 'book_words', codes: 'discount_codes', openJobs: 'open_jobs', runsOut: 'stock_ahead', reprint: 'reprint_sums', owed: 'money_coming', wrong: 'odd_things' };
 const CHANGES = {
-  books: 'change_books', startSale: 'start_sale', endSale: 'end_sale', code: 'make_code', draft: 'draft_book',
+  books: 'change_books', startSale: 'start_sale', endSale: 'end_sale', code: 'make_code', draft: 'draft_book', openJob: 'keep_open', tickJob: 'tick_step',
 };
 
 export const websiteTools = [
   {
     name: 'lookAtWebsite',
     description:
-      'Read the website itself. books: every website book with its website id, price, sale, status. orders: paid website orders and copies between two days. words: one book\'s description and search words. codes: discount codes. This app\'s Website channel already holds those orders, so never add the two together.',
+      'Read the website itself. books: every website book with its website id, price, sale, status. orders: paid website orders and copies between two days. words: one book\'s description and search words. codes: discount codes. It also works out sums over both apps: runsOut (the day each book runs out), reprint (what printing more copies of one book costs, how many must sell to earn it back and by when), owed (what shops still owe and when to remind them), wrong (what looks wrong in either app: a price under cost, sales that stopped, counts that can\'t be right). Give their figures as they are, never your own. openJobs: the jobs kept open until they are done. This app\'s Website channel already holds those orders, so never add the two together.',
     parameters: {
       type: 'OBJECT',
       required: ['look'],
@@ -24,13 +24,17 @@ export const websiteTools = [
         from: DAY,
         to: DAY,
         id: { type: 'STRING', description: 'For words: the website book id' },
+        inventoryIds: { type: 'ARRAY', items: S, description: "For runsOut: only these of this app's books. Leave out for all" },
+        inventoryId: { type: 'STRING', description: "For reprint: this app's book id" },
+        copies: { type: 'INTEGER', description: 'For reprint' },
+        cost: { type: 'NUMBER', description: "For reprint: the printer's whole price, only when the owner named it" },
       },
     },
   },
   {
     name: 'prepareWebsiteChange',
     description:
-      'Prepare a change to the website, only when the owner asked for one: website price, name or words (books), a sale (startSale, endSale), a discount code (code) or a hidden new book page (draft). It waits on the website for the owner\'s yes and changes nothing until then. Use website ids from lookAtWebsite. For this app\'s own records use proposeEdits. Stock of a book in this app is changed here, not on the website. Never say it has been changed.',
+      'Prepare a change to the website, only when the owner asked for one: website price, name or words (books), a sale (startSale, endSale), a discount code (code) or a hidden new book page (draft). Also a job to keep open until every step is done (openJob: title and steps, when the owner has a goal that takes days or weeks; a fair is planJob instead), or ticking off or stopping one (tickJob, with ids from openJobs). It waits on the website for the owner\'s yes and changes nothing until then. Use website ids from lookAtWebsite. For this app\'s own records use proposeEdits. Stock of a book in this app is changed here, not on the website. Never say it has been changed.',
     parameters: {
       type: 'OBJECT',
       required: ['change'],
@@ -52,7 +56,7 @@ export const websiteTools = [
             },
           },
         },
-        productIds: { type: 'ARRAY', items: S, description: 'For startSale and endSale' },
+        productIds: { type: 'ARRAY', items: S, description: 'For startSale and endSale. A sale without dates starts now and runs until it is ended' },
         percentOff: { type: 'NUMBER' },
         startsAt: DAY,
         endsAt: DAY,
@@ -66,6 +70,10 @@ export const websiteTools = [
         description: S,
         price: { type: 'NUMBER' },
         stock: { type: 'NUMBER' },
+        steps: { type: 'ARRAY', description: 'For openJob, in order', items: { type: 'OBJECT', required: ['what'], properties: { what: S, by: { type: 'STRING', description: 'YYYY-MM-DD, only where the owner gave a day' } } } },
+        jobId: S,
+        done: { type: 'ARRAY', items: S, description: 'For tickJob: the ids of the finished steps' },
+        stop: { type: 'BOOLEAN', description: 'For tickJob: the owner wants to stop the whole job' },
       },
     },
   },
@@ -96,6 +104,8 @@ export async function runWebsiteTool(name, args = {}, ask = askStockroomClaude) 
 
 const FIELDS = { listPrice: 'Price', title: 'Name', isbn: 'ISBN' };
 export const fromWebsite = (x) => x?.kind === 'work' && x.from === 'website';
+/** A job worked out elsewhere: the website's request, or one part of a bigger job planned here (jobs.js). */
+export const handedOver = (x) => fromWebsite(x) || (x?.kind === 'work' && x.from === 'plan');
 
 /** The changes a website card asks for: only a book's own price, name or ISBN, whatever else it might hold. */
 export function websiteEdits(x) {

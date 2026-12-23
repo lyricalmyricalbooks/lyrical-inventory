@@ -354,7 +354,7 @@
 }
 
 #cs-body .btn[hidden],
-#cs-body .cs-actions:not(:has(button:not([hidden]))),
+#cs-body .cs-actions:is(:has(> [hidden]:only-child), :has(> [hidden]:first-child + [hidden]:last-child)),
 #sheets-badge2[hidden] {
   display: none;
 }

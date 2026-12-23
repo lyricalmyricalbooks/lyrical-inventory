@@ -138,7 +138,7 @@ jobs:
         uses: ./.github/actions/chromium
 
       # Walk-throughs that take pictures (SHOT) leave them on the run, so a changed screen can be looked at before merging.
-      - name: Fair day, website order, offline sale, long day
+      - name: Fair day, website order, offline sale, long day, speed
         run: mkdir -p "$SHOT" && npm run e2e
         env:
           SHOT: ${{ github.workspace }}/output/shots

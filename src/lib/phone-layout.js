@@ -88,6 +88,9 @@ function enhanceRecords(table) {
       ? [...row.cells].findIndex(cell => cell.getAttribute('aria-hidden') !== 'true') : lead;
     if (rowLead < 0) continue;
     row.classList.add('phone-record');
+    // Classes the phone sheet lays the row out by (`:has()` here made every tap slow).
+    row.classList.toggle('is-selectable', !!row.querySelector(':scope > td > input[type="checkbox"]'));
+    row.classList.toggle('has-label-button', !!row.querySelector('.btn-hist-action'));
     row.setAttribute('role', 'row');
     const details = [];
     [...row.cells].forEach((cell, index) => {
@@ -108,7 +111,10 @@ function enhanceRecords(table) {
     button.textContent = 'Details';
     button.setAttribute('aria-expanded', 'false');
     button.setAttribute('aria-controls', details.join(' '));
-    button.setAttribute('aria-label', `Show details: ${row.cells[rowLead].textContent.trim()}`);
+    // A drawn initial or icon in the lead cell is decoration, not part of the name.
+    const spoken = row.cells[rowLead].cloneNode(true);
+    spoken.querySelectorAll('[aria-hidden="true"]').forEach(el => el.remove());
+    button.setAttribute('aria-label', `Show details: ${spoken.textContent.trim()}`);
     button.addEventListener('click', event => {
       event.stopPropagation();
       const open = row.classList.toggle('phone-record-open');

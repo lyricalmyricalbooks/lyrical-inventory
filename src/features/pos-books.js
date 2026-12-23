@@ -55,7 +55,7 @@ function _posSlugId(title) {
 function openPosBookModal(id) {
   editingPosBookId = id || null;
   const book = id ? posExtraBooks[id] : null;
-  $('pb-modal-title').textContent = book ? `Edit POS-only book · ${book.title}` : 'Add POS-only book';
+  $('pb-modal-title').textContent = book ? `Edit · ${book.title}` : 'Add a book for the table';
   $('pb-save-btn').textContent = book ? 'Save changes' : 'Add to POS';
   $('pb-title').value = book?.title || '';
   $('pb-author').value = book?.author || '';
@@ -104,7 +104,7 @@ async function generatePosBookStripeLink() {
   } catch (e) {
     showToast('Stripe: ' + (e.message || e), 'err', 6000);
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = '⚡ Generate Stripe link'; }
+    if (btn) { btn.disabled = false; btn.textContent = '⚡ Make the link'; }
   }
 }
 

@@ -279,7 +279,7 @@ function _sfMonthChart(entry, year, cur, now = new Date()) {
     const said = future
       ? `${_SF_MONTHS[i]}: still to come`
       : `${_SF_MONTHS[i]}: ${_sfMoney(m.fee, cur)} in fees on ${m.count} payment${m.count === 1 ? '' : 's'}`;
-    return `<li class="sf-bar${future ? ' is-future' : ''}" title="${escapeHtml(said)}">
+    return `<li class="sf-bar${future ? ' is-future' : ''}${i === best.month ? ' is-best' : ''}" title="${escapeHtml(said)}">
         <span class="sf-bar-track"><span class="sf-bar-fill" style="--sf-h:${h}%"></span></span>
         <span class="sf-bar-label" aria-hidden="true">${_SF_MONTHS[i].slice(0, 1)}</span>
         <span class="sr-only">${escapeHtml(said)}</span>
@@ -346,23 +346,28 @@ function _sfCurrencySection(report, year, cur, ledger) {
   const cmp = _sfCompare(report, year, cur);
   const id = `sf-h-${year}-${String(cur).replace(/[^A-Za-z0-9]/g, '')}`;
 
-  // Three figures: what Stripe took, the rate, and what was left.
-  const strip = s.count > 0 ? `
-    <div class="sp-kpis">
-      <div class="sp-kpi is-lead">
-        <div class="sp-kpi-l">Fees on sales</div>
-        <div class="sp-kpi-v">${escapeHtml(_sfMoney(s.fee, cur))}</div>
-        <div class="sp-kpi-s">on ${escapeHtml(_sfMoney(s.gross, cur))} from ${s.count} payment${s.count === 1 ? '' : 's'} · ${_sfChangeLine(cmp)}</div>
+  // One board: what Stripe took over its twelve months, then the rate and what was left.
+  const kept = s.gross > 0 ? Math.max(0, Math.min(100, s.net / s.gross * 100)) : 0;
+  const board = s.count > 0 ? `
+    <div class="sf-board">
+      <div class="sf-hero">
+        <div class="sp-kpi is-lead">
+          <div class="sp-kpi-l">Fees on sales</div>
+          <div class="sp-kpi-v">${escapeHtml(_sfMoney(s.fee, cur))}</div>
+          <div class="sp-kpi-s">on ${escapeHtml(_sfMoney(s.gross, cur))} from ${s.count} payment${s.count === 1 ? '' : 's'} · ${_sfChangeLine(cmp)}</div>
+        </div>
+        ${_sfMonthChart(entry, year, cur)}
+      </div>
+      <div class="sp-kpi is-kept">
+        <div class="sp-kpi-l">You kept</div>
+        <div class="sp-kpi-v">${escapeHtml(_sfMoney(s.net, cur))}</div>
+        <div class="sf-share" aria-hidden="true"><i style="width:${kept.toFixed(1)}%"></i></div>
+        <div class="sp-kpi-s">after Stripe’s cut${entry.billing ? ` · plus ${escapeHtml(_sfMoney(entry.billing, cur))} in Stripe billing` : ''}</div>
       </div>
       <div class="sp-kpi">
         <div class="sp-kpi-l">Effective rate</div>
         <div class="sp-kpi-v">${effectiveRate(s).toFixed(2)}%</div>
         <div class="sp-kpi-s">${_sfRateLine(cmp)}</div>
-      </div>
-      <div class="sp-kpi is-kept">
-        <div class="sp-kpi-l">You kept</div>
-        <div class="sp-kpi-v">${escapeHtml(_sfMoney(s.net, cur))}</div>
-        <div class="sp-kpi-s">after Stripe’s cut${entry.billing ? ` · plus ${escapeHtml(_sfMoney(entry.billing, cur))} in Stripe billing` : ''}</div>
       </div>
     </div>` : '<p class="sp-note">No customer payments this year, only other balance activity (listed below).</p>';
 
@@ -374,9 +379,8 @@ function _sfCurrencySection(report, year, cur, ledger) {
         <span class="sp-grow"></span>
         ${_SF_LEDGER_PILLS[status.state]}
       </div>
-      ${strip}
+      ${board}
       ${_sfLedgerNote(status, entry, cur, year)}
-      ${_sfMonthChart(entry, year, cur)}
       ${_sfActivityTable(entry, cur)}
     </section>`;
 }

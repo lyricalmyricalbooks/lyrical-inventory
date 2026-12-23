@@ -19,6 +19,8 @@
 // Pure and dependency-free so the scoring can be tested against the real corpus
 // above rather than against invented names.
 
+import { memoText } from './memo-text.js';
+
 /** Below this, don't trust the filename — read the file instead. */
 export const CONFIDENCE_THRESHOLD = 0.6;
 
@@ -99,14 +101,15 @@ export function tokens(text) {
 
 /** Bare hex/UUID noise carries no signal and should never score a match. */
 const NOISE = /^[0-9a-f]{6,}$/i;
+const tokenSet = memoText(text => new Set(tokens(text).filter(t => !NOISE.test(t))));
 
 /**
  * How much two pieces of text look like the same vendor, 0..1.
  * Jaccard over meaningful tokens, ignoring hex noise.
  */
 export function textSimilarity(a, b) {
-  const A = new Set(tokens(a).filter(t => !NOISE.test(t)));
-  const B = new Set(tokens(b).filter(t => !NOISE.test(t)));
+  const A = tokenSet(a);
+  const B = tokenSet(b);
   if (!A.size || !B.size) return 0;
   let shared = 0;
   A.forEach(t => { if (B.has(t)) shared++; });

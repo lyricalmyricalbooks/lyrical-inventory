@@ -42,7 +42,7 @@ import {
 } from '../main.js';
 import { BOOKS, states, activeBook, getState, getBook } from '../core/store.js';
 import { updateDash } from './dashboard.js';
-import { renderExpenseTiles } from './bento.js';
+import { costIconHtml, renderExpenseTiles } from './bento.js';
 import { authorExpensesOwed, moneyTotalText } from '../lib/money-totals.js';
 import { TAX_CATEGORIES, TC_CATEGORIES, _editingExpense, resetCategoryAutofill, recordBusinessExpense } from './tax-entries.js';
 import { findExpenseRule } from '../lib/expense-rules.js';
@@ -5973,6 +5973,7 @@ function renderBatchExpenseRows() {
   const wrap = $('bx-rows');
   if (!wrap) return;
   const rows = _batchExpenseRows;
+  wrap.closest?.('.modal')?.classList.toggle('is-bx-empty', !rows.length);
 
   if (!rows.length) {
     wrap.innerHTML = `<div class="empty-state bx-empty">Nothing staged yet. Drop your receipts above, or add a row to type one in by hand.</div>`;
@@ -9255,18 +9256,16 @@ function renderExpenses() {
 
   if (!combined.length) {
     body.innerHTML = `
-      <tr>
-        <td colspan="${window.IS_PUBLISHER ? 9 : (showSelectCol ? 9 : 8)}" style="padding:0;border:none;">
-          <div class="empty-state exp-empty-state" style="padding:var(--space-6) var(--space-4);text-align:center;">
+      <tr class="sys-empty-row">
+        <td colspan="${window.IS_PUBLISHER ? 9 : (showSelectCol ? 9 : 8)}">
+          <div class="empty-state exp-empty-state">
             <div class="e-icon" aria-hidden="true">🧾</div>
-            <strong style="font-size:var(--text-base);font-weight:700;color:var(--content-primary);display:block;margin-bottom:var(--space-1);">No Expenses Logged Yet</strong>
-            <p style="font-size:var(--text-xs);color:var(--content-secondary);max-width:400px;margin:0 auto var(--space-3);line-height:var(--leading-snug);">Track production runs, freight, ISBN, marketing, or convention expenses for this book to calculate true net revenue and artist royalty pools.</p>
-            <div style="display:flex;justify-content:center;gap:var(--space-2);flex-wrap:wrap;">
-              <button type="button" class="btn sm gold" onclick="openBatchExpenseModal('book')" style="min-height:var(--target-min);display:inline-flex;align-items:center;gap:6px;" title="Batch log receipts and expenses">
-                <span aria-hidden="true">📄</span>
-                <span>Batch Log Expenses</span>
-              </button>
-            </div>
+            <strong>No expenses yet</strong>
+            <p>Printing, postage, ISBNs, fair tables: log what this book costs and its real profit shows up on the dashboard.</p>
+            <button type="button" class="btn sm gold" onclick="openBatchExpenseModal('book')" title="Log several receipts and expenses at once">
+              <span aria-hidden="true">📄</span>
+              <span>Log several at once</span>
+            </button>
           </div>
         </td>
       </tr>
@@ -9303,7 +9302,7 @@ function renderExpenses() {
         : `<span style="font-size:var(--text-2xs);color:var(--amber);">Awaiting Publisher</span>`;
       return `<tr class="is-awaiting">
         ${showSelectCol ? '<td></td>' : ''}
-        <td class="date-cell">${fmtD(e.date) ?? '—'}</td>
+        <td class="date-cell">${costIconHtml(e.cat)}${fmtD(e.date) ?? '—'}</td>
         <td class="lead-cell exp-desc">${escapeHtml(e.desc)}${isReceiptAddition(e) ? ' <span class="pill amber" style="font-size:var(--text-2xs);" title="Approving adds these receipts to the existing expense — no new expense is logged">Adds receipts</span>' : ''}</td>
         <td><span class="pill gray" style="font-size:var(--text-2xs);">${escapeHtml(e.cat)}</span></td>
         <td class="exp-ref">${escapeHtml(e.ref) || '—'}</td>
@@ -9382,7 +9381,7 @@ function renderExpenses() {
     const trail = trailHtml(bookExpenseTrail(e, { bookId: activeBook, publisher: !!window.IS_PUBLISHER && !isAuthor(), inLedger: true }));
     return `<tr data-exp-id="${escapeHtml(String(e.id))}"${e.ref ? '' : ' data-no-ref'} style="${isSettledReimbursable ? 'opacity:.5;' : ''}">
       ${selectCell}
-      <td class="date-cell">${fmtD(e.date) ?? '—'}</td>
+      <td class="date-cell">${costIconHtml(e.cat)}${fmtD(e.date) ?? '—'}</td>
       <td class="lead-cell exp-desc">${escapeHtml(e.desc)}${trail}</td>
       <td><span class="pill gray" style="font-size:var(--text-2xs);">${escapeHtml(e.cat)}</span></td>
       <td class="exp-ref">${escapeHtml(e.ref) || '—'}</td>

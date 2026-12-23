@@ -196,6 +196,7 @@ function invoiceFromLines(settings) {
 function ensureInvoiceFormActions() {
   if (registeredActions().includes('invoice.editBusinessDetails')) return;
   registerActions({
+    'invoice.webpage': () => downloadInvoiceHTML(),
     'invoice.editBusinessDetails': () => openInvoiceTemplateSettings(),
     'invoice.togglePayBox': () => onInvoiceShowPayChange(),
   });
@@ -389,7 +390,7 @@ function renderInvoices() {
   }));
 
   if (!invs.length) {
-    list.innerHTML = '<div class="empty-state"><div class="e-icon">📄</div>No invoices yet. Click <strong>+ New invoice</strong> to bill a consignment store — or anyone else who owes you.<div style="margin-top:12px;"><button class="btn gold" onclick="openCreateInvoice()">+ New invoice</button></div></div>';
+    list.innerHTML = '<div class="empty-state"><div class="e-icon">📄</div><strong>No invoices yet</strong><p>Bill a store for the copies it sold, or anyone else who owes you.</p><button class="btn gold" onclick="openCreateInvoice()">+ New invoice</button></div>';
     return;
   }
 
@@ -1462,6 +1463,7 @@ function renderInvoiceSplitPanel(inv, ownerBookId) {
 }
 
 function viewInvoice(id) {
+  ensureInvoiceFormActions();
   // Resolve across books: a multi-title invoice is opened from whichever title
   // the publisher is looking at, but only one book actually stores it.
   const home = invoiceHome(id);
@@ -2377,7 +2379,7 @@ async function downloadInvoicePDF() {
   const inv = invoiceHome(currentViewInvoiceId).inv;
   if (!inv) return;
   const btn = $('inv-pdf-btn');
-  const prevLabel = btn ? btn.textContent : '';
+  const prevLabel = btn ? btn.innerHTML : '';
   if (btn) { btn.disabled = true; btn.textContent = '… Building PDF'; }
 
   try {
@@ -2389,7 +2391,7 @@ async function downloadInvoicePDF() {
     showToast('Could not build the PDF — opening the print dialog instead.', 'warn');
     printInvoice();
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = prevLabel; }
+    if (btn) { btn.disabled = false; btn.innerHTML = prevLabel; }
   }
 }
 
