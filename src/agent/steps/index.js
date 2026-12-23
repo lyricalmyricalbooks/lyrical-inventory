@@ -1,8 +1,9 @@
 // Every small step the helper can put behind a button, by area. Pure; index-saves.js does them.
 import { openCall } from './open-call.js';
 import { readers } from './readers.js';
+import { shipping } from './shipping.js';
 
-export const AREAS = [openCall, readers];
+export const AREAS = [openCall, readers, shipping];
 export const STEP_TOOLS = AREAS.map((a) => a.tool);
 /** The tool a step belongs to, or undefined. */
 export const areaOfTool = (name) => AREAS.find((a) => a.tool.name === name);

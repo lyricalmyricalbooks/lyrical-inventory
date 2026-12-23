@@ -210,3 +210,100 @@ describe('readers', () => {
     expect(customers.campaignsNow().filter((c) => c.subject === 'Spring')).toMatchObject([{ segment: 'repeat', body: 'Soon.' }]);
   });
 });
+
+describe('shipping', () => {
+  let ship; let tax;
+  const id = (kind, words) => find({ kind, find: words }).records[0].id;
+  const order = (num) => app.main.states.night.hist.find((h) => h.num === num);
+  const cost = (n) => tax.businessExpenses.find((e) => e.id === n);
+  beforeEach(async () => {
+    ship = await import('../src/features/shipping.js');
+    tax = app.main.TAX_CENTER;
+    window._fbSaveSettings = async () => true;
+    window._fbSaveCatalog = async () => true;
+    await app.resetBook('night', {
+      hist: [
+        { num: '#AAAA-1', qty: 1, price: 40, date: '2026-12-01', chan: 'Website', shipName: 'Bo Tan', shipEmail: 'bo@example.com', shipAddr1: '1 Elm St', shipCity: 'Toronto', shipProvince: 'ON', shipPostal: 'M5V 1A1', shipCountry: 'Canada', shippingPaid: 16 },
+        { num: '#BBBB-2', qty: 2, price: 40, date: '2026-12-02', chan: 'Website', shipName: 'Cy Orr', shipAddr1: '2 Oak St', shipCity: 'Boston', shipProvince: 'MA', shipPostal: '02110', shipCountry: 'United States' },
+      ], ledger: [], stores: [], invoices: [], artistPayouts: [], expenses: [],
+    });
+    tax.businessExpenses = [
+      { id: 'p1', date: '2026-12-02', cat: 'Shipping & Postage', desc: 'Canada Post — Bo Tan', amount: 14.5, currency: 'CAD' },
+      { id: 'p2', date: '2026-12-03', cat: 'Shipping & Postage', desc: 'Canada Post postage', amount: 22, currency: 'CAD', recipientName: 'Dee Fox', recipientCity: 'Halifax', ref: 'shippo:abc123' },
+    ];
+    tax.settings = { ...tax.settings, shipQueueHidden: {}, shippoKey: 'shippo_test_x' };
+  });
+  it('shows an order by its number, and never who it went to', () => {
+    const out = find({ kind: 'parcel', find: 'bo tan' });
+    expect(out.records).toHaveLength(1);
+    expect(out.records[0]).toMatchObject({ order: '#AAAA-1', shipped: false, postage: 'not known', customerPaidForShipping: 16, address: 'not checked' });
+    expect(JSON.stringify([out, find({ kind: 'postage' })])).not.toMatch(/Bo|Tan|Elm|example|Dee|Fox/);
+    expect(find({ kind: 'postage', find: 'canada' }).records.length + find({ kind: 'postage', find: 'dee fox' }).records.length).toBeGreaterThan(0);
+  });
+  it('marks orders shipped, picked up, left out and off the list, and back', async () => {
+    const ids = [id('parcel', 'AAAA'), id('parcel', 'BBBB')];
+    for (const [step, is] of [['mark_shipped', (h) => !!h.shipped], ['local_pickup', (h) => !!h.localPickup], ['leave_out_of_figures', (h) => !!h.excludeFromShipping], ['take_off_ready_list', (h) => h.num in tax.settings.shipQueueHidden]]) {
+      await doIt('shippingStep', { do: step, ids });
+      expect(['#AAAA-1', '#BBBB-2'].map((n) => is(order(n))), step).toEqual([true, true]);
+      expect(await refusal('shippingStep', { do: step, ids }), step).not.toBe('');
+      await doIt('shippingStep', { do: step, ids: [ids[0]], on: false });
+      expect(['#AAAA-1', '#BBBB-2'].map((n) => is(order(n))), step).toEqual([false, true]);
+    }
+  });
+  it('sets and clears what the postage cost and what the customer paid', async () => {
+    const one = id('parcel', 'AAAA');
+    await doIt('shippingStep', { do: 'postage_cost', id: one, amount: 12.4 });
+    await doIt('shippingStep', { do: 'customer_paid_shipping', id: one, amount: 20 });
+    expect(order('#AAAA-1')).toMatchObject({ postagePaid: 12.4, manualPostagePaid: true, shippingPaid: 20, manualShippingPaid: true });
+    await doIt('shippingStep', { do: 'postage_cost', id: one, clear: true });
+    expect(order('#AAAA-1').postagePaid).toBeUndefined();
+    expect(await refusal('shippingStep', { do: 'postage_cost', id: one, amount: -3 })).toBe('How much was it?');
+  });
+  it('corrects an address only as it was checked', async () => {
+    const h = order('#AAAA-1');
+    const { addressSignature } = await import('../src/lib/address-verification.js');
+    expect(await refusal('shippingStep', { do: 'correct_address', id: id('parcel', 'AAAA') })).toBe('Check the address first.');
+    h.addrVerify = { signature: addressSignature(ship.ledgerOrderAddress(h)), status: 'partially_valid', corrections: [{ field: 'street1', label: 'Street', from: '1 Elm St', to: '1 Elm Street' }], reasons: [] };
+    const b = await stage('shippingStep', { do: 'correct_address', id: id('parcel', 'AAAA') });
+    expect(drawn(b).textContent).toContain('1 Elm Street');
+    await press(b);
+    expect(h.shipAddr1).toBe('1 Elm Street');
+  });
+  it('keeps a book’s shipping prices and parcel size', async () => {
+    await doIt('shippingStep', { do: 'shipping_prices', bookId: 'night', region: 'US', first: 28, each: 9 });
+    expect(app.main.states.night.shippingRates.US).toEqual({ base: 28, addon: 9 });
+    expect(app.main.states.night.shippingRates.CA).toEqual({ base: 20, addon: 10 });
+    await doIt('shippingStep', { do: 'parcel_size', bookId: 'night', weight: 820, weightIn: 'g' });
+    expect(app.main.BOOKS.night).toMatchObject({ shipWeight: 820, shipWeightUnit: 'g', shipLength: 25, shipDimUnit: 'cm' });
+  });
+  it('ties postage to its order, by hand and by name, and takes it off', async () => {
+    await doIt('shippingStep', { do: 'match_postage' });
+    expect(cost('p1')).toMatchObject({ shippingOrderNumber: '#AAAA-1', shippingMatchStatus: 'matched' });
+    const p2 = id('postage', 'dee fox');
+    expect(await refusal('shippingStep', { do: 'link_postage', id: p2, order: '#ZZZZ-9' })).toContain('Which order');
+    await doIt('shippingStep', { do: 'link_postage', id: p2, order: '#BBBB-2' });
+    expect(cost('p2').shippingOrderNumber).toBe('#BBBB-2');
+    await doIt('shippingStep', { do: 'postage_tracking', id: p2, tracking: '1234 5678 9012 3456' });
+    expect(order('#BBBB-2').trackingNumber).toBe('1234567890123456');
+    await doIt('shippingStep', { do: 'unlink_postage', id: p2 });
+    expect(cost('p2').shippingMatchStatus).toBe('unmatched');
+    await doIt('shippingStep', { do: 'set_postage_aside', id: p2 });
+    expect(cost('p2').shippingMatchStatus).toBe('dismissed');
+  });
+  it('writes down an order the app never saw, once', async () => {
+    const before = app.main.states.night.stock;
+    const p2 = id('postage', 'dee fox');
+    const card = await doIt('shippingStep', { do: 'add_missing_order', id: p2, bookId: 'night', copies: 2, price: 40, order: 'DDDD-4' });
+    expect(card.textContent).toContain('Done');
+    expect(order('#DDDD-4')).toMatchObject({ qty: 2, price: 40, shipName: 'Dee Fox' });
+    expect(app.main.states.night.stock).toBe(before - 2);
+    expect(cost('p2').shippingOrderNumber).toBe('#DDDD-4');
+    expect(await refusal('shippingStep', { do: 'add_missing_order', id: p2, bookId: 'night', price: 40, order: 'DDDD-4' })).toContain('already in your ledger');
+  });
+  it('says what is not connected', async () => {
+    expect(await refusal('shippingStep', { do: 'canada_post_prices', id: id('parcel', 'AAAA') })).toContain('not connected');
+    expect(await refusal('shippingStep', { do: 'fetch_postage', company: 'chitchats' })).toContain('not connected');
+    tax.settings.shippoKey = '';
+    expect(await refusal('shippingStep', { do: 'check_addresses', ids: [id('parcel', 'AAAA')] })).toContain('not connected');
+  });
+});

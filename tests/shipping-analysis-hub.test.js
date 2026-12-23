@@ -103,7 +103,7 @@ describe('Shipping Analysis Hub Functions', () => {
     beforeEach(() => {
       const mainContent = appSource;
       
-      const dismissMatch = mainContent.match(/async function dismissShippingAnalysisOrder\(bookId, orderIdentifier\) \{([\s\S]+?)\n\}/);
+      const dismissMatch = mainContent.match(/async function dismissShippingAnalysisOrder\(bookId, orderIdentifier[^)]*\) \{([\s\S]+?)\n\}/);
       const restoreMatch = mainContent.match(/async function restoreShippingAnalysisOrder\(bookId, orderIdentifier\) \{([\s\S]+?)\n\}/);
       const batchDismissMatch = mainContent.match(/async function batchDismissShippingAnalysisOrders\(\) \{([\s\S]+?)\n\}/);
       

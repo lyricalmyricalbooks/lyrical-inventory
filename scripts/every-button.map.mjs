@@ -67,6 +67,7 @@ export const LOOKS = names(`
   ocReplyDraft ocSearch ocSelectAllVisible ocSelectArtist ocSetSort ocSetTmplTab ocToggleAddPanel ocToggleColorPalette ocToggleImport
   ocToggleInlineThread ocTogglePhotoPick ocToggleResend ocToggleSection ocToggleSelect ocUpdateBulkPreview ocUpdateTmplPreview
   addOcPhotoChip removeOcPhotoChip checkOcEmailTypo ocSwitchProject applyOcEmailCorrection ocApplyColor applyMailingEmailCorrection
+  applyVerifiedAddressCorrections dismissAddressVerification verifyDestinationAddress toggleShipQueueHidden
 `);
 
 /**
@@ -116,7 +117,7 @@ export const BY = {
   email_invoice: names('emailInvoice'),
   send_newsletter: names('sendCampaignLaunch emailMailingList emailCustomerSegment'),
   ask_author_payment: names('emailArtistForPayment requestArtistPayout moneyCard.requestPayout'),
-  buy_labels: names('buyBatchLabels'),
+  buy_labels: names('buyBatchLabels buyShippoLabel'),
   label_refund: names('requestLabelRefund voidCanadaPostLabelAction'),
   refund_arrived: names('markLabelRefundArrived'),
   canada_post_manifest: names('ship.transmitManifest'),
@@ -152,6 +153,28 @@ export const BY = {
   new_buyers_join: names('toggleMailingAutoAdd'),
   save_newsletter: names('saveCampaignDraft'),
   find_buyers: names('customerPullStripe customerPullDeeper'),
+  // Shipping (src/agent/steps/shipping.js)
+  mark_shipped: names('toggleShipped'),
+  local_pickup: names('markShippingOrderLocalPickup unmarkShippingOrderLocalPickup'),
+  leave_out_of_figures: names('dismissShippingAnalysisOrder batchDismissShippingAnalysisOrders'),
+  take_off_ready_list: names('hideQueuedOrder unhideQueuedOrder'),
+  postage_cost: names('onInlinePostageChange unlinkManualPostage'),
+  customer_paid_shipping: names('onInlineShippingPaidChange unlinkManualShippingPaid'),
+  check_addresses: names('verifyLedgerOrderAddress batchVerifyLedgerAddresses'),
+  correct_address: names('applyLedgerAddressCorrections'),
+  shipping_prices: names('applySmartShippingRates'),
+  parcel_size: names('confirmSaveBookPreset'),
+  prices_by_themselves: names('onShippoAutoQuoteToggle'),
+  link_postage: names('confirmSuggestedShippoLink doManualShippoLink linkPostageExpense'),
+  match_postage: names('autoMatchPostageReceipts'),
+  unlink_postage: names('unlinkShippoExpense'),
+  set_postage_aside: names('dismissPostageExpense'),
+  postage_tracking: names('promptLedgerTracking'),
+  read_postage_receipts: names('scanPostageReceipt scanAllPostageReceipts'),
+  check_tracking: names('verifyShippedTrackingPinsHandler'),
+  fetch_postage: names('findShippoReceipts importChitChatsShippingHandler importShippoShippingFromApi'),
+  add_missing_order: names('saveRecoverWebsiteOrder'),
+  canada_post_prices: names('buyCanadaPostLabelHandler'),
 };
 
 /** Not the assistant's, and why. Keys, passwords, signing in and connected accounts are always the owner's own (23 December 2026). */
@@ -181,14 +204,6 @@ export const OWN = {
 
 /** Not something to ask the assistant for yet, by screen. Shorten these: take a name out as soon as it can. */
 export const NOT_YET = {
-  Shipping: names(`
-    applyLedgerAddressCorrections applySmartShippingRates applyVerifiedAddressCorrections autoMatchPostageReceipts
-    batchDismissShippingAnalysisOrders batchVerifyLedgerAddresses buyCanadaPostLabelHandler buyShippoLabel confirmSuggestedShippoLink
-    dismissAddressVerification dismissPostageExpense dismissShippingAnalysisOrder doManualShippoLink hideQueuedOrder linkPostageExpense
-    markShippingOrderLocalPickup onInlinePostageChange onInlineShippingPaidChange promptLedgerTracking scanAllPostageReceipts
-    scanPostageReceipt toggleShipQueueHidden toggleShipped unhideQueuedOrder unlinkManualPostage unlinkManualShippingPaid unlinkShippoExpense
-    unmarkShippingOrderLocalPickup verifyDestinationAddress verifyLedgerOrderAddress verifyShippedTrackingPinsHandler findShippoReceipts
-    importChitChatsShippingHandler importShippoShippingFromApi confirmSaveBookPreset onShippoAutoQuoteToggle`),
   'Payment links and QR codes': names(`
     askAuthorForPayLink generateBookStripeLink generatePosBookStripeLink generateSingleBookStripeQR mintArtistTransferPayLink
     moneyCard.askPayLink moneyCard.setUpPayLink regenerateStripeLinkFromView saveArtistPaymentLink`),
@@ -204,5 +219,5 @@ export const NOT_YET = {
   'Backups and starting over': names(`
     handleBackupImportFile handleBookRestoreImportFile handleImportFile confirmImport resetBookData restoreBookDataFromSheets applyBookRestore
     restoreBookFromBackup restoreSystemBackup keepSyncConflict restoreSyncConflict import.dateOrder createSystemBackup createSystemBackupNow`),
-  'The app itself': names('notify.switch toggleStripePaidNotify reclaimCloudReceiptsNow restateBookCurrency saveRecoverWebsiteOrder removeLetterheadLogo'),
+  'The app itself': names('notify.switch toggleStripePaidNotify reclaimCloudReceiptsNow restateBookCurrency removeLetterheadLogo'),
 };
