@@ -14,6 +14,7 @@ const SHARED_FILES = [
   ['src/lib/receipt-finder.js', 'receipt-finder.js'],
   ['src/lib/receipt-signals.js', 'receipt-signals.js'],
   ['src/lib/receipt-scan-checks.js', 'receipt-scan-checks.js'],
+  ['src/lib/memo-text.js', 'memo-text.js'],
   ['src/lib/calendar-day.js', 'calendar-day.js'],
   ['src/lib/money.js', 'money.js'],
   ['src/lib/cents.js', 'cents.js'],
