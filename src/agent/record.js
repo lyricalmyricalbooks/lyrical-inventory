@@ -15,6 +15,7 @@ const LOOKED = {
   findAnomalies: 'record checks',
   inspectShop: 'shop checks',
   lookAtWebsite: 'the website',
+  askWebsiteHelper: 'the website',
   planJob: 'both apps',
 };
 const PREPARES = new Set(['proposeEdits', 'recordEntries', 'prepareWork', 'prepareWebsiteChange']);

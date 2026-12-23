@@ -2,7 +2,7 @@
 // in a made-up shop, so both go through the same doors.
 import { shopTool, executeTool } from './planner.js';
 import { workTool, prepareWork, evidenceForModel } from './work.js';
-import { websiteTools, isWebsiteTool, runWebsiteTool } from './website.js';
+import { askWebsiteHelper, websiteHelperTool, websiteTools, isWebsiteTool, runWebsiteTool } from './website.js';
 import { jobTool } from './jobs.js';
 import { entriesTool, prepareEntries } from './entries.js';
 import { secondLook } from './rules.js';
@@ -22,7 +22,7 @@ jobsOnly.description = jobsOnly.description.replace(' For a log, supply only own
  * (website.js's ask), before(name) }.
  */
 export function questionTools({ tools, mayPrepare = false, website = false, shop, entries, stage, layOut, askWebsite, before }) {
-  const offered = [...tools, ...(shop ? [shopTool, entries ? jobsOnly : workTool] : []), ...(entries ? [entriesTool] : []), ...(website ? websiteTools : []), ...(website && layOut ? [jobTool] : [])]
+  const offered = [...tools, ...(shop ? [shopTool, entries ? jobsOnly : workTool] : []), ...(entries ? [entriesTool] : []), ...(website ? [...websiteTools, websiteHelperTool] : []), ...(website && layOut ? [jobTool] : [])]
     .filter((t) => mayPrepare || !PREPARES.has(t.name));
   let prepared = 0;
   let looked = 0;
@@ -60,6 +60,7 @@ export function questionTools({ tools, mayPrepare = false, website = false, shop
         return { error: e.message };
       }
     }
+    if (name === websiteHelperTool.name) return evidenceForModel(await askWebsiteHelper(args, mayPrepare, askWebsite));
     if (isWebsiteTool(name)) return evidenceForModel(await runWebsiteTool(name, args, askWebsite));
     const result = executeTool(name, args, { ...ctx, agentContext: shop });
     return name === 'proposeEdits' ? result : evidenceForModel(result);
@@ -73,7 +74,8 @@ export function questionTools({ tools, mayPrepare = false, website = false, shop
       if (!offered.some((t) => t.name === name)) return { error: 'Unknown tool' };
       await before?.(name);
       const result = await run(name, args, ctx);
-      if (!PREPARES.has(name)) looked++;
+      if (name === websiteHelperTool.name && result?.answer?.ready) prepared++;
+      else if (!PREPARES.has(name)) looked++;
       else if (result && !result.error && result.ok !== false) prepared++;
       return result;
     },

@@ -47,6 +47,12 @@ leans on what it would remove (a new shop that has had copies, a reprint whose c
 There is no refund, void, payment or delete in it, and there must never be. Who a gift went to stays on the card and in this app;
 the record both apps share is only told the book and the count.
 
+## The website's own assistant
+
+`askWebsiteHelper` (`src/agent/website.js`) hands the owner's words about the website (its orders, customers' notes, reviews, collections,
+pages, the finer details of a book's page) to the assistant that lives there, which has practised on all of it. What it prepares waits on
+the website. So a new ability there needs nothing here. Until this app's own practice has passed it is only asked to look.
+
 ## Bigger jobs
 
 `planJob` (`src/agent/jobs.js`) asks the website to work a whole job out (`op: "website", job`, see `docs/website-link.md`), so
