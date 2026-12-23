@@ -388,7 +388,7 @@ export function sortCharges({ lines = [], expenses = [], links = {}, answers = {
     if (links[line.id] !== 'nomatch' && (!auto || auto.as === 'business')) {
       // A label the app bought and recorded itself is the receipt, even when
       // the card added its foreign-transaction fee or billed a few together.
-      const own = appCostFor(line, [...byId.values()]);
+      const own = appCostFor(line, byId.values());
       if (own) {
         for (const row of own.rows) byId.delete(String(row.id));
         done.push({ line, as: 'receipt', by: 'match', expense: own.rows[0], rows: own.rows, why: own.why });

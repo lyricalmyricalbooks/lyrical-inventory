@@ -16655,8 +16655,8 @@ button[onclick="refreshUmamiStats()"]:active {
 .fk-book:last-child{border-bottom:0;}
 .fk-book:hover{background:var(--surface-sunken);}
 /* An unticked title stays legible but plainly out of the trip. */
-.fk-book:has(.fk-book-check:not(:checked)) .fk-book-id,
-.fk-book:has(.fk-book-check:not(:checked)) .fk-cell{opacity:.45;}
+.fk-book:has(.fk-book-check):not(:has(.fk-book-check:checked)) .fk-book-id,
+.fk-book:has(.fk-book-check):not(:has(.fk-book-check:checked)) .fk-cell{opacity:.45;}
 .fk-book-custom{background:var(--gold-bg);}
 /* Where "Show me" lands you, held long enough to be seen and no longer. */
 .fk-book-flagged{
@@ -17925,7 +17925,7 @@ button[onclick="refreshUmamiStats()"]:active {
 }
 
 .tc-form-actions-row:empty,
-.tc-form-actions-row:not(:has(> *:not([hidden]))) {
+.tc-form-actions-row:is(:has(> [hidden]:only-child), :has(> [hidden]:first-child + [hidden]:last-child)) {
   display: none;
 }
 
@@ -18704,11 +18704,11 @@ button[onclick="refreshUmamiStats()"]:active {
    critical inset bar the system already uses for that (`.sys-failed`), rather
    than a background wash that would read as decoration. */
 .bc-gap-panel {
-  box-shadow: inset 3px 0 0 var(--status-critical);
+  box-shadow: inset 3px 0 0 var(--status-positive);
 }
 
-.bc-gap-panel:not(:has(.bc-gap-row)) {
-  box-shadow: inset 3px 0 0 var(--status-positive);
+.bc-gap-panel:has(.bc-gap-row) {
+  box-shadow: inset 3px 0 0 var(--status-critical);
 }
 
 .bc-gap-head {

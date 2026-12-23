@@ -16,15 +16,9 @@
 
 import { splitDelimitedRecords } from './csv.js';
 import { textSimilarity } from './receipt-match.js';
+import { memoText, dayMs } from './memo-text.js';
 
 const cents = value => (typeof value === 'number' && Number.isFinite(value) ? Math.round(value * 100) : null);
-
-/** Whole days from a to b (b − a), or null. */
-function daysBetween(a, b) {
-  const x = Date.parse(`${String(a || '').slice(0, 10)}T00:00:00Z`);
-  const y = Date.parse(`${String(b || '').slice(0, 10)}T00:00:00Z`);
-  return Number.isFinite(x) && Number.isFinite(y) ? Math.round((y - x) / 86400000) : null;
-}
 
 // ── Reading a statement file ────────────────────────────────────────────────
 const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
@@ -232,9 +226,7 @@ export function mergeLines(existing, incoming) {
 const SHOP_NOISE = /\b(?:pos|purchase|debit|credit|card|visa|mastercard|mc|interac|payment|pmt|www|com|ca|inc|ltd|llc|corp|online|store|recurring|preauthorized|pre-authorized|pap|ach|sq|tst|pp)\b|\*|#\d+|\d{4,}/gi;
 
 /** The shop part of a bank description: "SQ *PAPER SUPPLY CO 4421 TORONTO" → "paper supply co toronto". */
-export function shopWords(text) {
-  return String(text || '').toLowerCase().replace(SHOP_NOISE, ' ').replace(/[^a-zÀ-ɏ]+/g, ' ').replace(/\s+/g, ' ').trim();
-}
+export const shopWords = memoText(text => text.toLowerCase().replace(SHOP_NOISE, ' ').replace(/[^a-zÀ-ɏ]+/g, ' ').replace(/\s+/g, ' ').trim());
 
 function expenseShop(expense) {
   return [expense.vendor, expense.desc].filter(Boolean).join(' ');
@@ -267,17 +259,21 @@ export function matchBankLines(lines, expenses, { links = {}, from = '', to = ''
     }
   }
   const candidates = [];
+  // Every receipt's day, read once: this is compared with every charge.
+  const poolDays = pool.map(e => dayMs(e.date));
   for (const line of out) {
     // 'nomatch': the publisher turned down a suggested receipt for this line.
     if (usedLine.has(line.id) || links[line.id] === 'nomatch') continue;
     const lineCents = cents(line.amount);
     const lineShop = shopWords(line.description);
-    for (const expense of pool) {
-      if (usedExpense.has(String(expense.id))) continue;
-      // The day of the purchase when the bank sent it, else the day it posted.
-      const gap = [line.bought, line.date].map(day => (day ? daysBetween(expense.date, day) : null))
-        .find(g => g !== null && g >= -MATCH_DAYS_BEFORE && g <= MATCH_DAYS_AFTER) ?? null;
+    // The day of the purchase when the bank sent it, else the day it posted.
+    const lineDays = [line.bought, line.date].filter(Boolean).map(dayMs).filter(Number.isFinite);
+    for (let i = 0; i < pool.length; i++) {
+      const gap = lineDays.map(day => Math.round((day - poolDays[i]) / 86400000))
+        .find(g => g >= -MATCH_DAYS_BEFORE && g <= MATCH_DAYS_AFTER) ?? null;
       if (gap === null) continue;
+      const expense = pool[i];
+      if (usedExpense.has(String(expense.id))) continue;
       const name = textSimilarity(lineShop, shopWords(expenseShop(expense)));
       const sameCurrency = !expense.currency || expense.currency === line.currency;
       const amountCents = sameCurrency ? cents(Number(expense.amount))

@@ -718,7 +718,7 @@
 .rf[data-rf-view="settings"] .finder-day-btn,
 .rf[data-rf-view="inbox"] .finder-conn-bar[data-state="on"] { display: none; }
 .rf > :empty, .rf-progress-wrap > :empty { display: none; }
-.rf-progress-wrap:not(:has(> :not(:empty):not([hidden]))) { display: none; }
+.rf-progress-wrap:has(> .finder-progress[hidden] + .finder-progress-now:is(:empty, [hidden]) + .finder-status:is(:empty, [hidden]) + [data-finder-report]:is(:empty, [hidden])) { display: none; }
 .rf .finder-conn-bar { margin: 0; background: var(--surface-raised); border-radius: var(--r3); }
 
 /* Header */

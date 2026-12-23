@@ -88,6 +88,9 @@ function enhanceRecords(table) {
       ? [...row.cells].findIndex(cell => cell.getAttribute('aria-hidden') !== 'true') : lead;
     if (rowLead < 0) continue;
     row.classList.add('phone-record');
+    // Classes the phone sheet lays the row out by (`:has()` here made every tap slow).
+    row.classList.toggle('is-selectable', !!row.querySelector(':scope > td > input[type="checkbox"]'));
+    row.classList.toggle('has-label-button', !!row.querySelector('.btn-hist-action'));
     row.setAttribute('role', 'row');
     const details = [];
     [...row.cells].forEach((cell, index) => {
