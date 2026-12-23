@@ -8,10 +8,11 @@ import { entriesTool, prepareChanges, prepareEntries } from './entries.js';
 import { changesTool, lookUpRecords, lookUpTool } from './change-rules.js';
 import { bankTool } from './change-bank.js';
 import { settingsTool } from './change-settings.js';
+import { preparePress, pressTool } from './press-rules.js';
 import { secondLook } from './rules.js';
 
 /** The tools that put something in front of the owner. Without `mayPrepare` they aren't offered, and can't be run. */
-export const PREPARES = new Set(['proposeEdits', 'recordEntries', 'changeRecords', 'sortBank', 'changeSettings', 'prepareWork', 'prepareWebsiteChange', 'planJob']);
+export const PREPARES = new Set(['proposeEdits', 'recordEntries', 'changeRecords', 'sortBank', 'changeSettings', 'prepareButton', 'prepareWork', 'prepareWebsiteChange', 'planJob']);
 /** Whether a call reads the bank lines, which are opened only when they are needed. */
 export const usesBank = (name, args) => name === 'sortBank' || (name === 'lookUpRecords' && ['bank_line', 'sorting_rule'].includes(args?.kind))
   || (name === 'changeSettings' && (args?.changes || []).some((c) => c?.do === 'remove_rule' || c?.list === 'bank'));
@@ -31,7 +32,7 @@ jobsOnly.description = jobsOnly.description.replace(' For a log, supply only own
  * (website.js's ask), before(name, args) }.
  */
 export function questionTools({ tools, mayPrepare = false, website = false, shop, entries, stage, layOut, askWebsite, before }) {
-  const offered = [...tools, ...(shop ? [shopTool, entries ? jobsOnly : workTool] : []), ...(entries ? [lookUpTool, entriesTool, changesTool, bankTool, settingsTool] : []), ...(website ? [...websiteTools, websiteHelperTool] : []), ...(website && layOut ? [jobTool] : [])]
+  const offered = [...tools, ...(shop ? [shopTool, entries ? jobsOnly : workTool] : []), ...(entries ? [lookUpTool, entriesTool, changesTool, bankTool, settingsTool, pressTool] : []), ...(website ? [...websiteTools, websiteHelperTool] : []), ...(website && layOut ? [jobTool] : [])]
     .filter((t) => mayPrepare || !PREPARES.has(t.name));
   let prepared = 0;
   let looked = 0;
@@ -61,6 +62,13 @@ export function questionTools({ tools, mayPrepare = false, website = false, shop
     }
     if (name === 'recordEntries') return record(args, 'entries', prepareEntries);
     if (CHANGERS.has(name)) return record(args, 'changes', prepareChanges);
+    if (name === pressTool.name) {
+      const key = JSON.stringify(args ?? {});
+      if (recorded.has(key)) return { ok: true, note: 'That button is already there.' };
+      const out = await preparePress(args, entries());
+      if (out.batch) recorded.add(key);
+      return out;
+    }
     if (name === 'lookUpRecords') return evidenceForModel(lookUpRecords(args, entries()));
     if (name === 'planJob') {
       try {

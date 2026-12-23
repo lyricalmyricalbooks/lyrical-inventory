@@ -196,7 +196,7 @@ describe('the note and the rules on screen', () => {
   it('gives the rules to the AI, above the limits', () => {
     const text = assistantRules({ today: '2026-12-23', rules: ['Reorder under 10'] });
     expect(text.indexOf('- Reorder under 10')).toBeGreaterThan(0);
-    expect(text.indexOf('- Reorder under 10')).toBeLessThan(text.indexOf('You cannot refund'));
+    expect(text.indexOf('- Reorder under 10')).toBeLessThan(text.indexOf('You cannot charge'));
     expect(assistantRules({ today: '2026-12-23' })).not.toContain('standing rules');
   });
 });

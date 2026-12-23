@@ -35,6 +35,9 @@ import { onScreen } from '../agent/jobs.js';
 import { READ_THIS, givenBlock, givenSentHtml, shortGiven } from '../agent/given.js';
 import { FACE } from '../agent/views/note-view.js';
 import { entriesHtml } from '../agent/views/entries-view.js';
+import { pressHtml } from '../agent/views/press-view.js';
+import { planPress, pressGap, sign } from '../agent/press-rules.js';
+import { doPress, pressBlocked } from '../agent/press-saves.js';
 import { lineText, moneyOf } from '../agent/entries.js';
 import { bankFor, currentBankData, entriesContext, needsBank, readCard, readyBank, saveEntries, takeBackEntries, whyNotBack } from '../agent/record-entries.js';
 import { friendlyChatError, runIntelTurn } from '../lib/gemini-chat.js';
@@ -84,6 +87,8 @@ function loadIntelThread() {
     // question boundaries may start halfway through a tool exchange.
     INTEL_HISTORY = trimIntelHistory(saved.history, HISTORY_LIMIT);
     for (const p of (Array.isArray(saved.proposals) ? saved.proposals : [])) {
+      // The app closed while a named button was being done, so nobody saw how it ended.
+      if (p?.kind === 'press' && p.how === 'pressing') p.how = 'unsure';
       if (p && p.id) INTEL_PROPOSALS.set(p.id, p);
     }
     // Ids restart past the highest saved one, not the saved count — only the last
@@ -227,6 +232,7 @@ const TOOL_LABELS = {
   changeRecords: 'changes for you to approve',
   sortBank: 'changes for you to approve',
   changeSettings: 'changes for you to approve',
+  prepareButton: 'a button for you to press',
   planJob: 'both apps',
 };
 
@@ -383,6 +389,74 @@ function markUndone(agentId) {
   renderIntel({ keep: true });
 }
 
+// ── WHAT CAN'T BE TAKEN BACK: ONE BUTTON EACH ────────────────────────────────
+
+/** The card of a named button, planned from the records as they are for as long as it waits. */
+function pressCard(b) {
+  if (b.status === 'open') b.plan = planPress(b.items[0].press, entriesContext());
+  return pressHtml(b, b.plan || {}, sign(b.plan?.seen || ''), escapeHtml);
+}
+
+/** What the owner types on a card is kept with it, so it is what goes out and what is still there tomorrow. */
+let wordsTimer;
+function typePressWords(el) {
+  const b = INTEL_PROPOSALS.get(el.dataset.batch);
+  if (b?.kind !== 'press' || b.status !== 'open' || isAuthor() || !['words', 'subject'].includes(el.dataset.name)) return;
+  b.items[0].press[el.dataset.name] = el.value;
+  clearTimeout(wordsTimer);
+  wordsTimer = setTimeout(saveIntelThread, 800);
+}
+
+/** Whether a card still stands exactly as it was pressed. */
+const pressStands = (b) => planPress(b.items[0].press, entriesContext()).seen === b.plan?.seen;
+
+/** Do the one thing its button says. `mark` signs what the pressed card showed: if anything on it has changed, it is only drawn again. */
+async function pressButton(b, mark) {
+  clearTimeout(wordsTimer);
+  const again = (problem) => { b.problem = problem; renderIntel({ keep: true }); window.shopAgent?.changed(INTEL_PROPOSALS); };
+  const operation = window.shopAgent;
+  if (!operation?.ready()) { showToast('Wait until your current records have loaded.', 'warn'); return; }
+  const blocked = pressBlocked();
+  if (blocked) return again(blocked);
+  const [item] = b.items;
+  const plan = planPress(item.press, entriesContext());
+  if (plan.stop || sign(plan.seen) !== mark) return again(plan.stop ? '' : 'Something here has changed since it was drawn. Read it once more, then press.');
+  const gap = pressGap(plan);
+  if (gap) return again(gap);
+  Object.assign(b, { plan, problem: '', summary: plan.title });
+  Object.assign(item, { record: plan.title, fieldLabel: plan.button, afterText: plan.summary });
+  if (!(await operation.claim(b, b.items))) return;
+  // Kept before it is done: if the app closes half way, the card says to check instead of offering it again.
+  Object.assign(b, { status: 'applied', how: 'pressing', step: '' });
+  saveIntelThread();
+  renderIntel({ keep: true });
+  const out = await doPress(item.press, plan, {
+    segment: plan.segment,
+    onStep: (words) => {
+      b.step = words;
+      for (const el of document.querySelectorAll(`[data-press-step="${b.id}"]`)) el.textContent = words;
+    },
+  });
+  Object.assign(b, { step: '', said: out.said || '', links: out.links || [], problem: out.ok ? '' : out.problem });
+  if (out.ok || out.unsure) {
+    b.how = out.ok ? 'done' : 'unsure';
+    if (out.ok) b.summary = plan.summary;
+    await operation.result(b, out.ok ? 'Done' : 'Check this one', out.ok ? b.items : [], { of: 'press' });
+  } else {
+    await operation.result(b, 'Not done', [], { of: 'press' });
+    // That try is over in the record. The card can be pressed again as a new one.
+    b.status = 'dismissed';
+    saveIntelThread();
+    Object.assign(b, { status: 'open', how: '', agentId: crypto.randomUUID() });
+  }
+  const told = out.ok ? 'Done' : out.problem || 'The answer never came back. Look before you ask for it again.';
+  setIntelStatus(told);
+  saveIntelThread();
+  renderIntel({ keep: true });
+  showToast(told, out.ok ? 'ok' : 'warn', out.ok ? 3200 : 6000);
+  try { window.updateDash?.(); } catch { /* the job is done whatever a refresh does */ }
+}
+
 /**
  * A staged batch of changes, awaiting a yes or a no.
  *
@@ -394,6 +468,7 @@ function markUndone(agentId) {
  */
 function intelBatchHtml(b) {
   if (!b) return '';
+  if (b.kind === 'press') return pressCard(b);
   if (b.kind === 'entries' && b.status === 'open') openBankFor(b);
   if (b.kind === 'entries') return entriesHtml(b, b.status === 'open' ? readCard(b) : keptCard(b), escapeHtml);
   const settled = b.status === 'applied' || b.status === 'dismissed';
@@ -926,7 +1001,9 @@ async function sendIntelMessage(given = null) {
     // used to make the next follow-up fail on both.
     INTEL_HISTORY = trimIntelHistory(closeIntelExchange(shortGiven(out.history), text || 'It is on the screen.'), HISTORY_LIMIT);
     const staged = out.proposals.reduce((n, b) => n + (b.items ? b.items.length : 0), 0);
-    setIntelStatus(staged
+    setIntelStatus(out.proposals.some((b) => b.kind === 'press') && staged === out.proposals.length
+      ? 'Answered. It waits for your press.'
+      : staged
       ? `Answered, with ${staged} ${staged === 1 ? 'change' : 'changes'} for you to approve.`
       : 'Answered.');
   } catch (e) {
@@ -1177,9 +1254,10 @@ async function undoAppliedEdits(items) {
  * changes fail together and are reported together, rather than leaving the
  * publisher guessing which half of a batch landed.
  */
-async function applyIntelProposal(batchId) {
+async function applyIntelProposal(batchId, mark = '') {
   const b = INTEL_PROPOSALS.get(batchId);
   if (!b || b.status !== 'open' || isAuthor()) return;
+  if (b.kind === 'press') return pressButton(b, mark);
   if (b.kind === 'entries') return recordEntriesCard(b);
 
   // ⚡ Bolt Optimization: Use O(1) Set lookup and Loop Fusion
@@ -1358,7 +1436,8 @@ const intelActions = {
     Array.from(thread.querySelectorAll('.intel-tick')).find(btn =>
       btn.dataset.batch === batch && btn.dataset.ref === ref)?.focus({ preventScroll: true });
   },
-  'intel.apply': (el) => applyIntelProposal(el.dataset.batch),
+  'intel.apply': (el) => applyIntelProposal(el.dataset.batch, el.dataset.mark),
+  'intel.words': typePressWords,
   'intel.dismiss': (el) => dismissIntelProposal(el.dataset.batch),
   'intel.preview': previewIntelChanges,
   'intel.select': (el) => {
@@ -1375,6 +1454,7 @@ const intelActions = {
 
 export {
   stageAgentBatch,
+  pressStands,
   entriesContext,
   bankFor,
   readyBank,

@@ -72,9 +72,30 @@ all of it" list; their round trips are in `tests/agent-bank.test.js`.
 - A person's name on an e-transfer or a deposit goes on the card and never to the AI, which reads "an e-transfer to a person". The
   owner can still look for them by name. Contact details in settings are only said to be set or not set (`own`).
 - Keys, passwords, bank account details, sign-in, connected accounts and which AI answers are not in the table and never go in it.
-  Reminders that send themselves can only be turned off here.
+  Reminders that send themselves can only be turned off here; turning them on is a button (below).
 
 A sentence that puts something right goes to the assistant and never to Quick log (`PUTTING_RIGHT` in `features/quick-log.js`).
+
+## What can't be taken back
+
+`prepareButton` (`src/agent/press-rules.js`) puts one job behind a button of its own that says exactly what it does ("Email the
+reminder for $81.00"). Only the owner can press it; it is never part of a card with several changes, and never prepared from what
+the owner was sent to read (`ctx.given`).
+
+- `planPress(press, ctx)` reads the job against the records and writes the button, what the card says and `seen`, what it rests on.
+  The card is planned again whenever it is drawn, and once more at the press: if anything in `seen` has changed, it is only drawn
+  again. `lookUpRecords` finds newsletters, labels, orders to ship and what authors sent in (`press-look.js`), without a reader's
+  name or address.
+- `press-saves.js` does it, through the same function as the button on its own screen, called as already agreed to. It answers
+  done, not done, or **unsure**: nobody can say whether it went through. An unsure one is never offered again by itself, and a card
+  that was being done when the app closed comes back as unsure (`pressButton` in `features/intel.js`).
+- What the owner types on the card is kept in the press itself, so it is what goes out.
+- There is no Undo. The record says so. Until it is pressed it goes by its `title`; `summary` says what happened, so it is only used afterwards.
+
+**A new button needs all of it:** `PLANS` and `ABOUT` in press-rules, `DOES` in press-saves with an already-agreed form of the
+screen's own function, a test in `tests/agent-press.test.js` and a practice question.
+Still the owner's own, with no button: charging anyone, refunding a website order (that is on the website), keys, passwords, sign-in
+and connected accounts.
 
 ## The website's own assistant
 

@@ -12,6 +12,7 @@ import { renderInvoices } from '../features/invoices.js';
 import { renderTaxCenter, saveTaxCenter } from '../features/taxcentre.js';
 import { bankNow, bankRulesNow, readyBank, receiptsNow, settleBank } from './change-bank-saves.js';
 import { settingsNow } from './change-settings-saves.js';
+import { pressFacts } from './press-saves.js';
 import { saveChange, takeChangeBack, whyChangeStays } from './change-saves.js';
 import { cardOf, checkEntries, fairNames, shopElsewhere } from './entries.js';
 import { BANK_LOCAL_KEY } from '../lib/bank-match.js';
@@ -33,9 +34,9 @@ export function currentBankData() {
 const once = (read) => { let kept; return () => (kept ||= { v: read() }).v; };
 /** What the checks read: the records as they are now. Bank lines, receipts and settings are read only when asked for. */
 export function entriesContext() {
-  const [lines, rules, receipts, settings] = [() => bankNow()?.lines() || null, bankRulesNow, receiptsNow, settingsNow].map(once);
+  const [lines, rules, receipts, settings, press] = [() => bankNow()?.lines() || null, bankRulesNow, receiptsNow, settingsNow, pressFacts].map(once);
   return {
-    get bank() { return lines(); }, get bankRules() { return rules(); }, get receipts() { return receipts(); }, get settings() { return settings(); },
+    get bank() { return lines(); }, get bankRules() { return rules(); }, get receipts() { return receipts(); }, get settings() { return settings(); }, get press() { return press(); },
     bankMatches: (id, query, limit) => bankNow()?.matches(id, query, limit) || [],
     books: BOOKS, states, taxCenter: TAX_CENTER, today: today(), categories: TC_CATEGORIES,
     get bankData() { return currentBankData(); },

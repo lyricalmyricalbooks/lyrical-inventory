@@ -82,7 +82,7 @@ export function needsYou({ batches = [], records = [], signals = [], books = {},
     rows.push({
       group: 'yes',
       title: b.summary || 'Proposed changes',
-      detail: b.kind === 'entries' && b.items?.[0]?.entry?.type !== 'change' ? `${plural(n, 'entry', 'entries')} to record` : `${plural(n, 'change', 'changes')} waiting for your OK`,
+      detail: b.kind === 'press' ? 'Waits for your press' : b.kind === 'entries' && b.items?.[0]?.entry?.type !== 'change' ? `${plural(n, 'entry', 'entries')} to record` : `${plural(n, 'change', 'changes')} waiting for your OK`,
       action: 'page', key: 'approvals', label: 'Review',
     });
   }

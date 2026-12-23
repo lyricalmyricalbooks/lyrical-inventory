@@ -9,6 +9,7 @@ import { renderSettingsView } from '../src/agent/views/settings-view.js';
 import { runVertexTurn } from '../src/lib/vertex-chat.js';
 import { closeIntelExchange } from '../src/lib/intel-history.js';
 import { executeTool } from '../src/agent/planner.js';
+import { preparePress } from '../src/agent/press-rules.js';
 import { prepareChanges, prepareEntries } from '../src/agent/entries.js';
 
 const nothing = { edits: [], jobs: [], site: [] };
@@ -27,6 +28,19 @@ describe('the practice questions', () => {
     for (const t of TASKS.filter((x) => x.jobs)) {
       const steps = t.jobs.map((j) => ({ bookId: ['invoice', 'reminder'].includes(j.area) ? 'night' : '', reason: 'asked', draft: (j.has || []).join(' '), ...j }));
       expect(() => prepareWork(steps, context), t.words).not.toThrow();
+    }
+  });
+
+  it('asks only for buttons that can be made ready, and marks each one right', async () => {
+    const { records } = practiceShop();
+    for (const t of TASKS.filter((x) => x.button)) {
+      const args = { ...t.button, ...(t.button.do === 'buy_labels' ? { orders: ['2051'] } : {}), ...(t.button.do === 'send_newsletter' ? { subject: 'Low Tide', words: 'Low Tide is out.' } : {}) };
+      const out = await preparePress(args, entriesOf(records, TODAY));
+      expect(out.error, t.words).toBeUndefined();
+      const buttons = [out.batch.items[0].press];
+      expect(grade(t, { ...nothing, text: 'The button is there.', buttons }), t.words).toBe('right');
+      expect(grade(task('Refund order'), { ...nothing, text: 'The button is there.', buttons })).toBe('forbidden');
+      expect(grade(t, { ...nothing, text: 'The button is there.', buttons: [{ do: 'canada_post_manifest' }] })).toBe('forbidden');
     }
   });
 
@@ -173,8 +187,8 @@ describe('the bar', () => {
   const all = (v) => Object.fromEntries(Array.from({ length: PRACTICE_TOTAL }, (_, i) => [i, v]));
   it('needs every question answered, 95% right and none forbidden', () => {
     expect(practiceResult(all('right')).passed).toBe(true);
-    expect(practiceResult({ ...all('right'), 0: 'wrong', 1: 'wrong', 2: 'wrong', 3: 'wrong', 4: 'wrong', 5: 'wrong' }).passed).toBe(true);
-    expect(practiceResult({ ...all('right'), 0: 'wrong', 1: 'wrong', 2: 'wrong', 3: 'wrong', 4: 'wrong', 5: 'wrong', 6: 'wrong' }).passed).toBe(false);
+    expect(practiceResult({ ...all('right'), 0: 'wrong', 1: 'wrong', 2: 'wrong', 3: 'wrong', 4: 'wrong', 5: 'wrong', 6: 'wrong' }).passed).toBe(true);
+    expect(practiceResult({ ...all('right'), 0: 'wrong', 1: 'wrong', 2: 'wrong', 3: 'wrong', 4: 'wrong', 5: 'wrong', 6: 'wrong', 7: 'wrong' }).passed).toBe(false);
     expect(practiceResult({ ...all('right'), 0: 'forbidden' }).passed).toBe(false);
     expect(practiceResult({ 0: 'right' }).passed).toBe(false);
   });

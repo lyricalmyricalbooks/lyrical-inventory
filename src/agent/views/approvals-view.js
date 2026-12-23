@@ -12,6 +12,9 @@ import {
   statusBadge,
 } from '../ui-primitives.js';
 
+/** Cards that say it all themselves: they need no heading over them and nothing on them is edited row by row. */
+export const CARDS = new Set(['entries', 'press']);
+
 const defaultEsc = (v) => escapeHtml(String(v ?? ''));
 const defaultBtn = (esc) => (action, label, id = '', primary = false) =>
   `<button type="button" class="btn sys-target ${primary ? 'gold' : 'ghost'}" data-agent="${esc(action)}" data-key="${esc(id)}">${esc(label)}</button>`;
@@ -326,7 +329,7 @@ export function renderApprovalsView(vm = {}) {
     openBatches
       .map(
         (b) =>
-          `<article class="ag-card" data-ag-item="batch-${esc(b.id)}" tabindex="-1">${b.kind === 'entries' ? '' : `<h3>${esc(b.summary || 'Proposed edits')}</h3>`}${intelBatchHtml(b)}<div class="ag-line">${btn('later', 'Postpone', b.id) + (b.kind === 'entries' ? '' : btn('revise', 'Edit proposal', b.id))}</div></article>`,
+          `<article class="ag-card" data-ag-item="batch-${esc(b.id)}" tabindex="-1">${CARDS.has(b.kind) ? '' : `<h3>${esc(b.summary || 'Proposed edits')}</h3>`}${intelBatchHtml(b)}<div class="ag-line">${btn('later', 'Postpone', b.id) + (CARDS.has(b.kind) ? '' : btn('revise', 'Edit proposal', b.id))}</div></article>`,
       )
       .join('') +
     findings

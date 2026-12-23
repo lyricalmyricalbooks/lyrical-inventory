@@ -208,7 +208,7 @@ describe('settings', () => {
     expect(look({ kind: 'setting', find: 'phone on invoices' }).records[0].is).toMatch(/^set/);
     await undo(logged);
   });
-  it('does not turn on emails that send themselves', () => expect(why({ do: 'change_setting', id: one('send themselves'), value: 'on' })).toMatch(/yours to press/));
+  it('does not turn on emails that send themselves', () => expect(why({ do: 'change_setting', id: one('send themselves'), value: 'on' })).toMatch(/a button of its own/));
   it('says when nothing would change', () => expect(why({ do: 'change_setting', id: one('chit chats'), value: 'on' })).toMatch(/already/));
 });
 

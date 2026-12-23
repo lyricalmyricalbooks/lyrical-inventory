@@ -35,7 +35,8 @@ import { shippingPurchaseRowPayload } from './shipping.js';
 import { simulatePostToSheets } from './sheets-simulator.js';
 import { confirmDialog } from '../lib/modal.js';
 import { escapeHtml } from '../lib/html.js';
-import { cadEquivalentForSale, getBookCurrencyCode, normalizeCurrencyCode } from '../lib/money.js';
+import { cadEquivalentForSale, fmt, getBookCurrencyCode, normalizeCurrencyCode } from '../lib/money.js';
+import { calcArtistEarnings } from '../lib/earnings.js';
 import { sheetLogLabel, sheetLogSummary, sortSheetPayloads } from '../lib/sheet-sync.js';
 import { consignmentSyncPayload } from '../lib/consignment.js';
 import { diffSheetRows, isMoneyOutRow, moneyOutSheetRows } from '../lib/sheet-rows.js';
@@ -422,19 +423,21 @@ async function sendTestNotification() {
 // Publisher-only: email the book's artist a payment request via the connected
 // Apps Script Web App (free Gmail send — no API key in the client). Triggered
 // by the "Email artist for payment" button on the per-book dashboard.
-async function emailArtistForPayment() {
+// `asked`: the owner has already said yes, on the assistant's own button. Throws then, instead of a message on screen.
+async function emailArtistForPayment({ bookId = activeBook, asked = false } = {}) {
   if (isAuthor()) { showToast('Publisher only', 'warn'); return; }
-  if (!activeBook || activeBook === 'all') { showToast('Open a book first', 'warn'); return; }
+  if (!bookId || bookId === 'all') { showToast('Open a book first', 'warn'); return; }
   if (!hasBackend('mail', sheetsUrl)) { showToast('Connect your Google Sheet or Cloud mail first to send email', 'warn'); return; }
-  const book = getBook();
+  const book = asked ? BOOKS[bookId] : getBook();
   const to = (book.authorEmail || '').trim();
   if (!to) { showToast('No artist email on file for this book', 'warn'); return; }
-  if (!(await confirmDialog(`The artist gets an email asking for this book's payment.`, { title: `Send a payment request to ${to}?`, okLabel: 'Send email' }))) return;
-  const title = book.title || activeBook;
+  if (!asked && !(await confirmDialog(`The artist gets an email asking for this book's payment.`, { title: `Send a payment request to ${to}?`, okLabel: 'Send email' }))) return;
+  const title = book.title || bookId;
   const authorName = book.author || '';
   const currency = book.currency || 'CAD';
-  const owedEl = $('d-owed');
-  const amountDue = (owedEl && owedEl.textContent && owedEl.textContent !== '—') ? owedEl.textContent.trim() : '';
+  // What the author owes, not what the shops do.
+  const owed = states[bookId] ? calcArtistEarnings(book, states[bookId]).owedByArtist : 0;
+  const amountDue = owed > 0 ? fmt(owed, book.currency) : '';
   const subject = `Payment request — ${title}`;
   const body = [
     `Hi${authorName ? ' ' + authorName : ''},`,
@@ -445,7 +448,7 @@ async function emailArtistForPayment() {
     'Thank you,',
     'Lyricalmyrical Books'
   ].join('\n');
-  const btn = $('d-email-artist-btn');
+  const btn = asked ? null : $('d-email-artist-btn');
   const prev = btn ? btn.textContent : '';
   if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
   try {
@@ -453,7 +456,7 @@ async function emailArtistForPayment() {
       const res = await callCloud(
         'mail',
         'emailauthor',
-        { to, authorName, bookId: activeBook, bookTitle: title, subject, body, amountDue, currency },
+        { to, authorName, bookId, bookTitle: title, subject, body, amountDue, currency },
         { idempotencyKey: makeIdempotencyKey('emailauthor') },
       );
       if (res?.error) throw new Error(res.error);
@@ -462,12 +465,13 @@ async function emailArtistForPayment() {
         version: 2,
         action: 'emailAuthor',
         eventId: 'emailauthor-' + Date.now(),
-        payload: { action: 'emailAuthor', to, authorName, bookId: activeBook, bookTitle: title, subject, body, amountDue, currency }
+        payload: { action: 'emailAuthor', to, authorName, bookId, bookTitle: title, subject, body, amountDue, currency }
       });
     }
     showToast('✓ Payment request sent to ' + to);
   } catch (e) {
     console.warn('emailAuthor failed', e);
+    if (asked) throw e;
     showToast('⚠ Could not send email', 'err');
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = prev; }
