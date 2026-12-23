@@ -90,7 +90,7 @@ describe('expense ledger — missing receipt affordances', () => {
   it('gives dates and refs tabular figures so the column reads as a column', () => {
     // Dates ride the shared DM Mono `.date-cell`; refs get `.exp-ref`, the
     // ledger's own mono, tabular, one-line cell (see style.css).
-    expect(receipts).toContain('<td class="date-cell">${fmtD(e.date) ?? \'—\'}</td>');
+    expect(receipts).toContain('<td class="date-cell">${costIconHtml(e.cat)}${fmtD(e.date) ?? \'—\'}</td>');
     expect(receipts).toContain('<td class="exp-ref">${escapeHtml(e.ref) || \'—\'}</td>');
   });
 });

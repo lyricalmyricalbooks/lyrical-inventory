@@ -138,15 +138,22 @@ function todoBoardHtml(result, groups, labels, rowHtml) {
     const soon = items.filter(s => s.status === 'blocked').length;
     return `<button type="button" class="todo-tile is-${g}" data-action="todo.only" data-todo-only="${g}" aria-pressed="${todoOnly === g}"><span class="bn-tile-ic" aria-hidden="true">${moreIconHtml(GROUP_ICON[g] || 'todo')}</span><strong>${items.length}</strong><span>${escapeHtml(labels[g] || g)}</span>${soon ? `<small>${soon} urgent</small>` : ''}</button>`;
   }).join('');
-  const sections = live.map(g => {
+  const kindsOf = g => {
     const kinds = new Map();
     for (const s of result.byGroup[g]) { const k = s.label || ''; kinds.set(k, [...(kinds.get(k) || []), s]); }
+    return kinds;
+  };
+  // Two headings in a row with one card each share a line.
+  const half = new Set();
+  live.forEach((g, i) => { const next = live[i + 1]; if (next && !half.has(g) && kindsOf(g).size === 1 && kindsOf(next).size === 1) { half.add(g); half.add(next); } });
+  const sections = live.map(g => {
+    const kinds = kindsOf(g);
     const cards = [...kinds].map(([label, items]) => {
       const tone = items.some(s => s.status === 'blocked') ? 'red' : items.some(s => s.status === 'warn') ? 'amber' : 'gray';
       const icon = folioIconFor(items[0].icon) || GROUP_ICON[g] || 'todo';
       return `<div class="todo-kind tone-${tone}"><div class="todo-kind-head"><span class="todo-kind-ic" aria-hidden="true">${moreIconHtml(icon)}</span><h3>${escapeHtml(label)}</h3>${items.length > 1 ? `<span class="todo-kind-n">${items.length}</span>` : ''}</div>${items.map(rowHtml).join('')}</div>`;
     }).join('');
-    return `<section class="todo-group" data-group="${g}"${todoOnly && todoOnly !== g ? ' hidden' : ''}><h2 class="todo-group-title">${escapeHtml(labels[g] || g)}</h2><div class="todo-list">${cards}</div></section>`;
+    return `<section class="todo-group${half.has(g) ? ' is-half' : ''}${kinds.size === 1 ? ' is-solo' : ''}${todoOnly === g ? ' is-alone' : ''}" data-group="${g}"${todoOnly && todoOnly !== g ? ' hidden' : ''}><h2 class="todo-group-title">${escapeHtml(labels[g] || g)}</h2><div class="todo-list">${cards}</div></section>`;
   }).join('');
   return `<div class="todo-tiles" role="group" aria-label="Show one kind of job">${tiles}</div>${sections}`;
 }
@@ -155,16 +162,38 @@ function todoBoardHtml(result, groups, labels, rowHtml) {
 function showOnlyTodo(tile) {
   todoOnly = todoOnly === tile.dataset.todoOnly ? '' : tile.dataset.todoOnly;
   document.querySelectorAll('[data-todo-only]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.todoOnly === todoOnly)));
-  document.querySelectorAll('#todo-groups .todo-group').forEach(s => { s.hidden = !!todoOnly && s.dataset.group !== todoOnly; });
+  document.querySelectorAll('#todo-groups .todo-group').forEach(s => { s.hidden = !!todoOnly && s.dataset.group !== todoOnly; s.classList.toggle('is-alone', s.dataset.group === todoOnly); });
 }
 
-/** A store's copies as one bar: sold, still on the shelf, sent back. */
+const SPINES = [86, 100, 78, 94, 70, 90, 82, 97, 74, 88];
+
+/**
+ * A store's copies as a drawn shelf: a coloured spine for each one still there,
+ * an empty outline for each one sold. A big stock is drawn to scale.
+ */
 function storeBarHtml(st) {
   const sent = Number(st.sent) || 0;
   if (!sent) return '<div class="store-bar is-empty"><span>No books sent yet</span></div>';
-  const w = n => `${Math.max(0, Math.min(100, (Number(n) || 0) / sent * 100)).toFixed(1)}%`;
-  const pct = Math.round((Number(st.sold) || 0) / sent * 100);
-  return `<div class="store-bar"><span class="store-bar-track" role="img" aria-label="${pct}% of the copies sent have sold"><i class="is-sold" style="width:${w(st.sold)}"></i><i class="is-shelf" style="width:${w(st.outstanding)}"></i></span><span>${pct}% sold</span></div>`;
+  const sold = Math.max(0, Number(st.sold) || 0), left = Math.max(0, Number(st.outstanding) || 0);
+  const each = Math.max(1, Math.ceil((sold + left) / 28));
+  const spines = (n, cls, from) => Array.from({ length: n ? Math.max(1, Math.round(n / each)) : 0 }, (_, i) =>
+    `<i class="${cls}${cls === 'is-shelf' ? ` is-${COVER_TONES[(from + i * 3) % COVER_TONES.length]}` : ''}" style="--h:${SPINES[(from + i * 7) % SPINES.length]}%"></i>`).join('');
+  const from = String(st.name || '').length;
+  const pct = Math.round(sold / sent * 100);
+  return `<div class="store-bar store-shelf"><span class="store-shelf-books${left + sold ? '' : ' is-bare'}" role="img" aria-label="${left} still on the shelf, ${sold} sold, out of ${sent} sent">${spines(left, 'is-shelf', from)}${spines(sold, 'is-sold', from + left)}</span><span class="store-shelf-said"><b>${pct}% sold</b><span>${left ? `${left} still on the shelf` : sold ? 'Nothing left on the shelf' : 'All sent back'}</span></span></div>`;
+}
+
+// What a cost was for, as a small coloured icon. Words an owner types count too.
+const COST_ICONS = [
+  [/print|production|paper|bind/i, 'printer', 'mint'], [/event|exhibit|fair|travel|meal/i, 'pin', 'apricot'],
+  [/market|advert|promo/i, 'send', 'sky'], [/ship|post|freight|courier/i, 'truck', 'lilac'],
+  [/software|subscription|web/i, 'cloud', 'sky'], [/fee|bank|stripe/i, 'payments', 'apricot'],
+  [/design|edit|art|illustrat|photo/i, 'pencil', 'lilac'], [/office|suppl|equipment/i, 'folder', 'mint'],
+];
+
+function costIconHtml(category) {
+  const [, icon, tone] = COST_ICONS.find(([re]) => re.test(String(category || ''))) || [null, 'receipt-doc', 'plain'];
+  return `<span class="bn-cost is-${tone}" aria-hidden="true">${moreIconHtml(icon)}</span>`;
 }
 
 /** A row of figure tiles: `[{ label, value, sub, tone, icon }]`, tones being the four pastels. */
@@ -224,6 +253,7 @@ export {
   renderDashBento,
   todoBoardHtml,
   storeBarHtml,
+  costIconHtml,
   statTilesHtml,
   renderExpenseTiles,
   renderCustomerTiles,

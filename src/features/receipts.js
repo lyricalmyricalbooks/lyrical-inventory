@@ -42,7 +42,7 @@ import {
 } from '../main.js';
 import { BOOKS, states, activeBook, getState, getBook } from '../core/store.js';
 import { updateDash } from './dashboard.js';
-import { renderExpenseTiles } from './bento.js';
+import { costIconHtml, renderExpenseTiles } from './bento.js';
 import { authorExpensesOwed, moneyTotalText } from '../lib/money-totals.js';
 import { TAX_CATEGORIES, TC_CATEGORIES, _editingExpense, resetCategoryAutofill, recordBusinessExpense } from './tax-entries.js';
 import { findExpenseRule } from '../lib/expense-rules.js';
@@ -9304,7 +9304,7 @@ function renderExpenses() {
         : `<span style="font-size:var(--text-2xs);color:var(--amber);">Awaiting Publisher</span>`;
       return `<tr class="is-awaiting">
         ${showSelectCol ? '<td></td>' : ''}
-        <td class="date-cell">${fmtD(e.date) ?? '—'}</td>
+        <td class="date-cell">${costIconHtml(e.cat)}${fmtD(e.date) ?? '—'}</td>
         <td class="lead-cell exp-desc">${escapeHtml(e.desc)}${isReceiptAddition(e) ? ' <span class="pill amber" style="font-size:var(--text-2xs);" title="Approving adds these receipts to the existing expense — no new expense is logged">Adds receipts</span>' : ''}</td>
         <td><span class="pill gray" style="font-size:var(--text-2xs);">${escapeHtml(e.cat)}</span></td>
         <td class="exp-ref">${escapeHtml(e.ref) || '—'}</td>
@@ -9383,7 +9383,7 @@ function renderExpenses() {
     const trail = trailHtml(bookExpenseTrail(e, { bookId: activeBook, publisher: !!window.IS_PUBLISHER && !isAuthor(), inLedger: true }));
     return `<tr data-exp-id="${escapeHtml(String(e.id))}"${e.ref ? '' : ' data-no-ref'} style="${isSettledReimbursable ? 'opacity:.5;' : ''}">
       ${selectCell}
-      <td class="date-cell">${fmtD(e.date) ?? '—'}</td>
+      <td class="date-cell">${costIconHtml(e.cat)}${fmtD(e.date) ?? '—'}</td>
       <td class="lead-cell exp-desc">${escapeHtml(e.desc)}${trail}</td>
       <td><span class="pill gray" style="font-size:var(--text-2xs);">${escapeHtml(e.cat)}</span></td>
       <td class="exp-ref">${escapeHtml(e.ref) || '—'}</td>

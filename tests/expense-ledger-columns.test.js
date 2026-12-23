@@ -23,7 +23,7 @@ test('expense ledger keeps dates and refs on one line and gives the description 
 
 test('both expense row shapes use the shared date, lead and money cells', () => {
   // The awaiting-approval row and the ordinary row must line up column for column.
-  expect(receipts.match(/<td class="date-cell">\$\{fmtD\(e\.date\) \?\? '—'\}<\/td>/g)).toHaveLength(2);
+  expect(receipts.match(/<td class="date-cell">\$\{costIconHtml\(e\.cat\)\}\$\{fmtD\(e\.date\) \?\? '—'\}<\/td>/g)).toHaveLength(2);
   expect(receipts.match(/<td class="lead-cell exp-desc">/g)).toHaveLength(2);
   expect(receipts.match(/<td class="exp-ref">/g)).toHaveLength(2);
   expect(receipts.match(/<td class="r money-cell"/g)).toHaveLength(2);
