@@ -12,9 +12,10 @@ export const LOOKS = names(`
   applyCalculatedProdCost applyDiscountPreset applyInvoiceDueTerm attemptCloseModal batchExpenseAddBlankRow batchExpenseDrop
   batchExpenseFilesChosen bulkApplyQty clearAddStoreForm clearConSearch clearHistSearch clearIntelThread clearNotificationHistory
   clearShippoDestSelection cloudcosts.month cloudcosts.toggle deselectDuplicateBatchExpenses deselectDuplicateEmailDrafts dismissPwaUpdate
-  editInvoiceFromView editCampaignDraft editArtistPayout expFileChosen expFileDrop expFileClear fairKitModeChanged fairKitSearchFilter
-  fairKitSelectAll fairKitSelectionChanged fairOpenCharge fairOpenSummary fairOpenToday fairShareSummary fairShowQR fairSetName fairSetCurrency
-  fkPresetSelected fkFocusFirstGap formatLetterhead handleSelectExistingStore histSearchInput insertTemplateTag invoice.togglePayBox
+  editInvoiceFromView editCampaignDraft editArtistPayout expFileChosen expFileDrop expFileClear
+  fair.step fair.search fair.print fair.cancel fair.done fair.details fair.addTo fair.editList fair.tidy
+  fairOpenCharge fairOpenSummary fairOpenToday fairShareSummary fairShowQR fairSetName fairSetCurrency
+  formatLetterhead handleSelectExistingStore histSearchInput insertTemplateTag invoice.togglePayBox
   invoice.webpage invoice.editBusinessDetails nav.book nav.more nav.tab phint posMobileView posPickPayment posPriceQuick posPricePreview
   posResetPrice posSearchFilter posSetCurrency posSyncPaymentSeg posRemoveItem posUpdateQty posCheckout pos.scan ql.close ql.listen ql.read
   ql.field ql.include ql.fullForm ql.askInstead ql.again quickLog.open receiptsSubNavKeydown reconOnFilter refreshCurrencyPreview
@@ -56,7 +57,7 @@ export const LOOKS = names(`
   onArtistPayoutCurrencyChange onArtistPayoutNetChange onInvoiceLineKey onPostageRecipientInput onShipAnalysisBookFilterChange
   onShipRecoCustomWeightChange onShipRecoModeChange onShipRecoPercentileChange onShipRecoWeightSelectChange onOcBulkStageChange
   applyBookParcelPreset checkMailingEmailTypo prefillFromPendingSales duplicateInvoiceFromView stripeFeesShowCompare stripeFeesEditKey
-  posGenerateSaleQR posGenerateLineQR posPrintReceipt pasteZonosDeclarationId loadLetterheadLogo salesTrackerQtyInput bc.copyAddress
+  posGenerateSaleQR posGenerateLineQR posPrintReceipt pasteZonosDeclarationId loadLetterheadLogo bc.copyAddress
   postageExpenseKey dismissNewOrderAlert reviewNewOrdersFromAlert recordNewOrderFromAlert shipNewOrderFromAlert shipNextOrder shipQueuedOrder tcCloseSubscriptionDoublesNote
   tcExpenseRowDrop dismissAppAlert markAppAlertReviewed dismissNotification reviewNotification import.closeNotice bc.load fetchOrders
   loadBigCartelData refreshUmamiStats fetchStripeFeesByYear executeFullTaxSeasonExport runReceiptExport shareArtistSettlement
@@ -174,8 +175,8 @@ export const NOT_YET = {
     askAuthorForPayLink generateBookStripeLink generatePosBookStripeLink generateSingleBookStripeQR mintArtistTransferPayLink
     moneyCard.askPayLink moneyCard.setUpPayLink regenerateStripeLinkFromView saveArtistPaymentLink`),
   'The till and fairs': names(`
-    fkDeleteFairPreset fkSaveFairPreset posConfigureRates removeCurrentPosBook removePosBook savePosBook savePosPrice
-    salesTrackerAddCustom salesTrackerRemoveCustom`),
+    fair.checkGone fair.copy fair.currency fair.dates fair.extra fair.extraGone fair.fill fair.float fair.less fair.more fair.name fair.price
+    fair.qty fair.setting fair.sheet fair.tick fair.trip posConfigureRates removeCurrentPosBook removePosBook savePosBook savePosPrice`),
   'Taxes and tidying': names(`
     convertKeptAllToReceived dismissDeductionGap dismissReceiptNotice insertStripeFeesIntoLedger lc.dismiss lc.gmail lc.mixedcat lc.quiet
     lc.rates lc.remove lc.restore lc.snooze lc.undo lc.unquiet resetDismissedReceiptNotices restoreDeductionGaps restoreDismissedTodoSignals
