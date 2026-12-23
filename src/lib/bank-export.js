@@ -4,6 +4,7 @@ import { toCsv } from './csv.js';
 import { escapeHtml } from './html.js';
 import { fmt } from './money.js';
 import { fmtD } from './dates.js';
+import { printPage, printTiles } from './print-look.js';
 import { prettyShop } from './bank-names.js';
 
 const safeTextCell = (val) => {
@@ -124,55 +125,29 @@ export function buildReconciliationCsv(recon = {}, summary = {}) {
  */
 export function buildReconciliationPrintHtml(recon = {}, summary = {}, { currency = 'CAD' } = {}) {
   const esc = escapeHtml;
-  const lineRows = (items, badge) => (items || []).map(l => `
-    <tr>
-      <td>${esc(fmtD(l.date))}</td>
-      <td>${esc(l.shop || prettyShop(l.description) || l.description || '')}</td>
-      <td>${esc(l.description || '')}</td>
-      <td style="text-align:right;font-variant-numeric:tabular-nums">${esc(fmt(Math.abs(Number(l.amount) || 0), currency))} ${Number(l.amount) < 0 ? 'IN' : 'OUT'}</td>
-      <td>${esc(badge)}</td>
-    </tr>`).join('');
+  const cash = (n) => fmt(n || 0, currency);
+  const lineRows = (items) => (items || []).map(l => {
+    const who = l.shop || prettyShop(l.description) || l.description || '';
+    return `<tr><td class="none">${esc(fmtD(l.date))}</td><td><strong>${esc(who)}</strong>${l.description && l.description !== who ? `<small>${esc(l.description)}</small>` : ''}</td>
+      <td class="n">${Number(l.amount) < 0 ? '<span class="in">Money in</span>' : ''}</td><td class="n strong">${Number(l.amount) < 0 ? '+' : ''}${esc(cash(Math.abs(Number(l.amount) || 0)))}</td></tr>`;
+  }).join('');
+  const list = (heading, items) => `<h2>${heading} <small>${(items || []).length}</small></h2>
+    ${(items || []).length ? `<table><thead><tr><th>Date</th><th>Who</th><th></th><th class="n">Amount</th></tr></thead><tbody>${lineRows(items)}</tbody></table>` : '<p class="none">None</p>'}`;
+  const off = Math.abs(Number(summary.difference) || 0) >= 0.005;
 
-  return `<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <title>Reconciliation — ${esc(recon.account || '')} (${esc(recon.statementDate || '')})</title>
-  <style>
-    body { font-family: system-ui, -apple-system, sans-serif; color: #161514; margin: 32px; line-height: 1.45; }
-    h1 { margin: 0 0 4px; font-size: 20px; }
-    .sub { color: #5f5b55; font-size: 13px; margin-bottom: 20px; }
-    .summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 24px; border: 1px solid #d7d2ca; border-radius: 8px; padding: 14px; }
-    .kpi b { display: block; font-size: 11px; text-transform: uppercase; color: #5f5b55; }
-    .kpi span { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
-    h2 { font-size: 14px; margin: 22px 0 8px; border-bottom: 1px solid #d7d2ca; padding-bottom: 4px; }
-    table { width: 100%; border-collapse: collapse; font-size: 12px; }
-    th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #ece8e1; }
-    th { color: #5f5b55; font-weight: 600; }
-    @media print { body { margin: 12mm; } }
-  </style>
-</head>
-<body>
-  <h1>Bank Reconciliation Report</h1>
-  <div class="sub">${esc(recon.account || 'Bank account')} · Statement Date: ${esc(fmtD(recon.statementDate))} · Status: ${esc(recon.status === 'locked' ? 'Locked (R)' : 'Draft / Open')}</div>
-  <div class="summary">
-    <div class="kpi"><b>Opening Balance</b><span>${esc(fmt(summary.openingBalance || 0, currency))}</span></div>
-    <div class="kpi"><b>Statement Ending Balance</b><span>${esc(fmt(summary.endingBalance || 0, currency))}</span></div>
-    <div class="kpi"><b>Cleared Balance</b><span>${esc(fmt(summary.clearedBalance || 0, currency))}</span></div>
-    <div class="kpi"><b>Cleared Inflows</b><span>${esc(fmt(summary.clearedInflows || 0, currency))}</span></div>
-    <div class="kpi"><b>Cleared Outflows</b><span>${esc(fmt(summary.clearedOutflows || 0, currency))}</span></div>
-    <div class="kpi"><b>Difference</b><span>${esc(fmt(summary.difference || 0, currency))}</span></div>
-  </div>
-  <h2>Cleared Transactions (${(summary.clearedLines || []).length})</h2>
-  <table>
-    <thead><tr><th>Date</th><th>Payee</th><th>Bank Text</th><th style="text-align:right">Amount</th><th>Status</th></tr></thead>
-    <tbody>${lineRows(summary.clearedLines, 'Reconciled (R)') || '<tr><td colspan="5">None</td></tr>'}</tbody>
-  </table>
-  <h2>Uncleared Items (${(summary.unclearedLines || []).length})</h2>
-  <table>
-    <thead><tr><th>Date</th><th>Payee</th><th>Bank Text</th><th style="text-align:right">Amount</th><th>Status</th></tr></thead>
-    <tbody>${lineRows(summary.unclearedLines, 'Uncleared') || '<tr><td colspan="5">None</td></tr>'}</tbody>
-  </table>
-</body>
-</html>`;
+  return printPage({
+    title: `Bank check, ${recon.account || 'Bank account'}, ${recon.statementDate || ''}`,
+    heading: 'Bank check report', when: recon.account || 'Bank account',
+    about: `Statement of ${fmtD(recon.statementDate)}. ${recon.status === 'locked' ? 'Finished and locked' : 'Still open'}`,
+    body: `${printTiles([
+      { label: 'Opening balance', value: cash(summary.openingBalance) },
+      { label: 'Money in', value: cash(summary.clearedInflows), tint: 'sky' },
+      { label: 'Money out', value: cash(summary.clearedOutflows), tint: 'lilac' },
+      { label: 'Balance worked out', value: cash(summary.clearedBalance), note: 'Opening, plus money in, less money out' },
+      { label: 'Balance on the statement', value: cash(summary.endingBalance) },
+      { label: 'Difference', value: cash(summary.difference), tint: off ? 'apricot' : 'mint', note: off ? 'Not matching yet' : 'It adds up' },
+    ])}
+    ${list('Matched to the statement', summary.clearedLines)}
+    ${list('Not on the statement yet', summary.unclearedLines)}`,
+  });
 }

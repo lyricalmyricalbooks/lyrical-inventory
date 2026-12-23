@@ -29,9 +29,11 @@ import { posCadRate } from './pos.js';
 import { makeEventId, syncToSheets } from './sheets-bridge.js';
 import { coverHtml } from './bento.js';
 import { closeM, openM } from '../lib/modal.js';
+import { fmtD } from '../lib/dates.js';
 import { escapeHtml } from '../lib/html.js';
 import { csvCell } from '../lib/csv.js';
 import { downloadCsv } from '../lib/download.js';
+import { printPage, printTiles } from '../lib/print-look.js';
 import { getBookCurrencyCode, getSym, roundCents } from '../lib/money.js';
 import { deriveStockBreakdown, recordInventoryDisposal, stockAfterDisposal } from '../lib/inventory.js';
 import { createInventoryDisposalExpense, createSection10Adjustment, inventoryAdjustmentCsvRows } from '../lib/inventory-adjustment.js';
@@ -537,81 +539,36 @@ function printInventoryValuationReport() {
   }
 
   const printNote = leftOutNote(items);
+  const cad = (n) => `CA$${Number(n || 0).toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const cadCell = (item, n) => (item.fxMissing ? 'no rate yet' : cad(n));
+  const most = Math.max(1, ...items.map(item => Number(item.totalRetailCAD) || 0));
   const rows = items.map(item => {
     const curSym = getSym(item.currency);
-    return `
-    <tr>
-      <td><strong>${escapeHtml(item.title)}</strong><br><small>${escapeHtml(item.isbn)} | ${escapeHtml(item.format)}</small></td>
-      <td style="text-align:right;">${item.stockOnHand}</td>
-      <td style="text-align:right;">${item.stockConsigned}</td>
-      <td style="text-align:right;font-weight:bold;">${item.totalUnsold}</td>
-      <td style="text-align:right;">${curSym}${item.unitCost.toFixed(2)}</td>
-      <td style="text-align:right;">${curSym}${item.listPrice.toFixed(2)}</td>
-      <td style="text-align:right;font-weight:bold;">${cadMoney(item, item.totalCostCAD, ' CAD')}</td>
-      <td style="text-align:right;font-weight:bold;color:var(--green);">${cadMoney(item, item.totalRetailCAD, ' CAD')}</td>
-    </tr>
-  `;
+    const part = Math.max(0, Math.round((Number(item.totalRetailCAD) || 0) / most * 100));
+    return `<tr>
+      <td><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml([item.isbn, item.format].filter(Boolean).join(' · '))}</small></td>
+      <td class="n">${item.stockOnHand}</td><td class="n">${item.stockConsigned}</td><td class="n strong">${item.totalUnsold}</td>
+      <td class="n">${curSym}${item.unitCost.toFixed(2)}</td><td class="n">${curSym}${item.listPrice.toFixed(2)}</td>
+      <td class="n strong">${cadCell(item, item.totalCostCAD)}</td><td class="n strong">${cadCell(item, item.totalRetailCAD)}</td>
+      <td><span class="bar"><i style="width:${part}%"></i></span></td></tr>`;
   }).join('');
 
-  printWin.document.write(`
-    <!DOCTYPE html>
-    <html>
-    <head>
-      <title>Lyricalmyrical Books - Inventory Valuation Report</title>
-      <style>
-        body { font-family: system-ui, -apple-system, sans-serif; padding: 24px; color: #111; line-height: 1.5; }
-        h1 { margin: 0 0 4px 0; font-size: 24px; }
-        .meta { color: #555; font-size: 13px; margin-bottom: 20px; }
-        .summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 24px; }
-        .card { border: 1px solid #ddd; padding: 12px; border-radius: 6px; background: #fafafa; }
-        .card-label { font-size: 10px; text-transform: uppercase; color: #666; font-weight: bold; }
-        .card-val { font-size: 18px; font-weight: bold; margin-top: 4px; color: #111; }
-        table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 12px; }
-        th, td { border: 1px solid #e2e8f0; padding: 8px 10px; text-align: left; }
-        th { background: #f8fafc; font-size: 11px; text-transform: uppercase; }
-        tfoot tr td { background: #f1f5f9; font-weight: bold; }
-        @media print { body { padding: 0; } }
-      </style>
-    </head>
-    <body>
-      <h1>Lyricalmyrical Books — Inventory Valuation Report</h1>
-      <div class="meta">Generated: ${today()} | Publisher Balance Sheet & Stock Audit</div>
-      <div class="summary">
-        <div class="card"><div class="card-label">Asset Cost Basis (CAD)</div><div class="card-val">$${totals.totalAssetValueCostCAD.toFixed(2)}</div></div>
-        <div class="card"><div class="card-label">Retail MSRP Value (CAD)</div><div class="card-val">$${totals.totalAssetValueRetailCAD.toFixed(2)}</div></div>
-        <div class="card"><div class="card-label">Total Unsold Stock</div><div class="card-val">${totals.totalUnsoldUnits} units</div></div>
-        <div class="card"><div class="card-label">Weighted Profit Margin</div><div class="card-val">${totals.weightedAvgMarginPct.toFixed(1)}%</div></div>
-      </div>
-      <table>
-        <thead>
-          <tr>
-            <th>Title &amp; ISBN</th>
-            <th style="text-align:right;">Warehouse</th>
-            <th style="text-align:right;">Consigned</th>
-            <th style="text-align:right;">Total Unsold</th>
-            <th style="text-align:right;">Unit Cost</th>
-            <th style="text-align:right;">MSRP</th>
-            <th style="text-align:right;">Cost Basis (CAD)</th>
-            <th style="text-align:right;">Retail Value (CAD)</th>
-          </tr>
-        </thead>
+  printWin.document.write(printPage({
+    title: 'Stock value', wide: true, when: fmtD(today()), about: `${totals.totalTitles} title${totals.totalTitles === 1 ? '' : 's'}, in Canadian dollars`,
+    body: `${printTiles([
+      { label: 'What it cost to make', value: cad(totals.totalAssetValueCostCAD), tint: 'mint', note: 'Every unsold copy' },
+      { label: 'Worth at full price', value: cad(totals.totalAssetValueRetailCAD), tint: 'sky', note: 'If every copy sells' },
+      { label: 'Copies unsold', value: totals.totalUnsoldUnits.toLocaleString('en-CA'), tint: 'apricot', note: `${totals.totalStockOnHand} here, ${totals.totalStockConsigned} in shops` },
+      { label: 'Average margin', value: `${totals.weightedAvgMarginPct.toFixed(1)}%`, tint: 'lilac' },
+    ])}
+      <div class="scroll"><table>
+        <thead><tr><th>Book</th><th class="n">Here</th><th class="n">In shops</th><th class="n">Unsold</th><th class="n">Cost each</th><th class="n">Price</th><th class="n">Cost, CAD</th><th class="n">At full price, CAD</th><th></th></tr></thead>
         <tbody>${rows}</tbody>
-        <tfoot>
-          <tr>
-            <td>TOTALS (${totals.totalTitles} Titles)</td>
-            <td style="text-align:right;">${totals.totalStockOnHand}</td>
-            <td style="text-align:right;">${totals.totalStockConsigned}</td>
-            <td style="text-align:right;">${totals.totalUnsoldUnits}</td>
-            <td colspan="2" style="text-align:right;">Weighted Margin: ${totals.weightedAvgMarginPct.toFixed(1)}%</td>
-            <td style="text-align:right;">$${totals.totalAssetValueCostCAD.toFixed(2)} CAD</td>
-            <td style="text-align:right;">$${totals.totalAssetValueRetailCAD.toFixed(2)} CAD</td>
-          </tr>
-        </tfoot>
-      </table>
-      ${printNote ? `<p class="meta" style="margin-top:12px;">${escapeHtml(printNote)}</p>` : ''}
-    </body>
-    </html>
-  `);
+        <tfoot><tr><td>Total</td><td class="n">${totals.totalStockOnHand}</td><td class="n">${totals.totalStockConsigned}</td><td class="n">${totals.totalUnsoldUnits}</td><td></td><td></td>
+          <td class="n">${cad(totals.totalAssetValueCostCAD)}</td><td class="n">${cad(totals.totalAssetValueRetailCAD)}</td><td></td></tr></tfoot>
+      </table></div>
+      ${printNote ? `<p class="note">${escapeHtml(printNote)}</p>` : ''}`,
+  }));
   printWin.document.close();
   printWin.focus();
   setTimeout(() => printWin.print(), 300);

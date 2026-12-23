@@ -52,6 +52,7 @@ import { fairPhase, fairSales } from '../lib/fair-plan.js';
 import { fairToday } from '../lib/fair-plan-store.js';
 import { storageSet, storageRead } from '../lib/safe-storage.js';
 import { bareIsbn } from '../lib/app-search.js';
+import { printReceipt } from '../lib/print-look.js';
 import { bookForCode, cameraScanSupported, openCameraScanner } from '../lib/barcode-scan.js';
 import { registerActions } from '../lib/actions.js';
 import { renderQrCode } from '../lib/qrcode.js';
@@ -1598,22 +1599,15 @@ async function posConfirmSale() {
 
 function posPrintReceipt() {
   if (!posPendingSale) return;
-  const rowsHtml = posPendingSale.rows.map((row) => {
-    const line = row.convertedLine === null ? posFormat(row.sourceLine, row.sourceCode) : posFormat(row.convertedLine, posPendingSale.currency);
-    return `<tr><td>${escapeHtml(row.book.title)}</td><td>${row.qty}</td><td style="text-align:right;">${escapeHtml(line)}</td></tr>`;
-  }).join('');
   const win = window.open('', '_blank', 'width=420,height=600');
   if (!win) return;
-  win.document.write(`
-    <html><head><title>POS Receipt</title><style>body{font-family:Arial,sans-serif;padding:16px;} table{width:100%;border-collapse:collapse;} td,th{padding:6px 0;border-bottom:var(--stroke-hair) solid #ddd;} .r{text-align:right;} .mt{margin-top:12px;}</style></head>
-    <body>
-      <h2>Lyricalmyrical Books</h2>
-      <div>Timestamp: ${escapeHtml(posPendingSale.timestampLabel)}</div>
-      <div>Payment: ${escapeHtml(posPendingSale.method)}</div>
-      <table class="mt"><thead><tr><th>Item</th><th>Qty</th><th class="r">Line</th></tr></thead><tbody>${rowsHtml}</tbody></table>
-      <h3 class="r">Total: ${escapeHtml(posPendingSale.totalCharged)}</h3>
-    </body></html>
-  `);
+  win.document.write(printReceipt({
+    when: posPendingSale.timestampLabel, payment: posPendingSale.method, total: posPendingSale.totalCharged,
+    lines: posPendingSale.rows.map((row) => ({
+      title: row.book.title, qty: row.qty,
+      amount: row.convertedLine === null ? posFormat(row.sourceLine, row.sourceCode) : posFormat(row.convertedLine, posPendingSale.currency),
+    })),
+  }));
   win.document.close();
   win.focus();
   win.print();

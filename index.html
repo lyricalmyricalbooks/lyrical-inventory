@@ -5037,54 +5037,28 @@
       </div>
 
       <!-- MOCK SPREADSHEET SIMULATOR (TEST PROFILE) -->
-      <div class="sheets-setup" id="sheets-simulated-card" style="display:none; background:var(--ink2); border:var(--stroke-hair) solid var(--border); padding:1.5rem; border-radius:var(--r3); margin-bottom:0;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.25rem; flex-wrap:wrap; gap:10px;">
-          <div>
-            <div style="display:flex; align-items:center; gap:8px;">
-              <div style="font-family:var(--font-ui); font-size:var(--text-lg); font-weight:700; color:var(--gold3);">📊 Google Sheets Sandbox Simulator</div>
-              <span style="background:linear-gradient(135deg, #a78bfa, #8b5cf6); color:white; font-size:var(--text-3xs); font-weight:700; padding:2px 8px; border-radius:var(--r); text-transform:uppercase; letter-spacing:0.05em; display:inline-block;">Test Mode Active</span>
-            </div>
-            <div style="font-size:var(--text-sm); color:rgba(255,255,255,0.7); margin-top:4px; line-height:1.5;">
-              Simulating synchronization in real-time. Transactions logged in the Test Profile are captured here in-memory.
-            </div>
+      <div class="sheets-setup sim-card" id="sheets-simulated-card" style="display:none;">
+        <div class="sim-head">
+          <span class="sim-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="17" height="16" rx="3"/><path d="M3.5 9.5h17M3.5 14.7h17M9.5 9.5V20"/></svg></span>
+          <div class="sim-words">
+            <h3>Practice spreadsheet <span class="sim-tag">Test Profile</span></h3>
+            <p>What the Test Profile would send to Google. Your real sheet is never touched.</p>
           </div>
-          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <div class="sim-actions">
             <button class="btn sm gold" id="sim-push-all-btn" onclick="pushAllToSheets()">Sync all data</button>
-            <button class="btn sm" id="sim-backfill-btn" onclick="backfillAndResync()">Repair legacy rows</button>
-            <button class="btn sm danger-btn" onclick="clearSimulatedSheet()" title="Wipe simulated spreadsheet data" style="background:var(--red); border-color:var(--red); color:var(--on-status);">Clear Sheet</button>
+            <button class="btn sm" id="sim-backfill-btn" onclick="backfillAndResync()">Repair old rows</button>
+            <button class="btn sm danger-btn" onclick="clearSimulatedSheet()" title="Empty the practice spreadsheet">Clear</button>
           </div>
         </div>
-
-        <!-- Simulated Google Sheet Container -->
         <div class="mock-sheets-viewport">
-          <!-- Sheet Toolbar / Info Bar -->
-          <div style="background:#1d1d26; border-bottom:var(--stroke-hair) solid rgba(255,255,255,0.08); padding:6px 12px; display:flex; align-items:center; justify-content:space-between; font-size:var(--text-xs); color:rgba(255,255,255,0.6);">
-            <div style="display:flex; align-items:center; gap:10px;">
-              <span style="font-weight:600; color:#34d399;">● Connected (Simulated)</span>
-              <span style="opacity:0.5;">|</span>
-              <span>File: <strong style="color:rgba(255,255,255,0.95);">Lyricalmyrical Inventory (Simulated)</strong></span>
-            </div>
-            <div style="font-style:italic;" id="sim-sheet-row-count">0 rows synced</div>
-          </div>
-
-          <!-- The actual grid -->
-          <div class="mock-sheets-grid" id="sim-sheet-grid-scroll">
+          <div class="mock-sheets-tabs" id="sim-sheet-tabs" role="group" aria-label="Pages of the practice spreadsheet"></div>
+          <div class="mock-sheets-grid" id="sim-sheet-grid-scroll" tabindex="0" role="region" aria-label="Practice spreadsheet">
             <table>
-              <thead>
-                <tr id="sim-sheet-headers">
-                  <!-- Headers will be injected dynamically -->
-                </tr>
-              </thead>
-              <tbody id="sim-sheet-rows">
-                <!-- Rows will be injected dynamically -->
-              </tbody>
+              <thead><tr id="sim-sheet-headers"></tr></thead>
+              <tbody id="sim-sheet-rows"></tbody>
             </table>
           </div>
-
-          <!-- Sheet Tabs Selector at the Bottom -->
-          <div style="background:#1d1d26; border-top:var(--stroke-hair) solid rgba(255,255,255,0.08); padding:4px; display:flex; align-items:center; gap:2px; font-size:var(--text-xs);" id="sim-sheet-tabs">
-            <!-- Tabs will be injected dynamically -->
-          </div>
+          <div class="mock-sheets-foot"><span id="sim-sheet-row-count" role="status">0 rows</span></div>
         </div>
       </div>
 
@@ -6065,7 +6039,7 @@
       </div>
       <button type="button" class="btn tx modal-close-btn" onclick="attemptCloseModal('recover-website-order')" aria-label="Close dialog" title="Close (Esc)">✕</button>
     </div>
-    <p class="rwo-intro">This label was paid for, but the order behind it never reached the app. Fill in what was sold and it joins your ledger, your stock count and the shipping portal — with this postage linked to it.</p>
+    <p class="rwo-intro">This label was paid for, but its order never reached the app. Fill in what was sold and it joins your sales and stock count.</p>
     <div class="rwo-postage" id="rwo-postage-summary" role="status"></div>
 
     <div class="rwo-section-label">Order</div>
@@ -6073,7 +6047,7 @@
       <div class="form-group">
         <label for="rwo-num">Order number</label>
         <input type="text" id="rwo-num" placeholder="e.g. GPWT-916083" autocomplete="off" spellcheck="false">
-        <span class="rwo-field-hint">Copy it from your storefront if you have it — otherwise keep the suggested one.</span>
+        <span class="rwo-field-hint">Copy it from the website, or keep this one.</span>
       </div>
       <div class="form-group">
         <label for="rwo-date">Order date</label>
