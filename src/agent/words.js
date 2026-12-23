@@ -21,6 +21,28 @@ export function noteLine(items, { both = true, now = new Date(), shown = items }
   return `${longDay(now)}. ${said}`;
 }
 
+/** A step's day beside it: "Today", "Tomorrow", "8 January", "3 days late". */
+export function stepDay(by, now = new Date()) {
+  const at = Date.parse(`${by}T12:00:00Z`);
+  if (!Number.isFinite(at)) return null;
+  const days = Math.round((at - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate(), 12)) / 86400000);
+  if (days < 0) return { text: `${-days} ${days === -1 ? 'day' : 'days'} late`, late: true };
+  const day = new Date(at);
+  const month = day.toLocaleDateString('en-CA', { month: 'long', timeZone: 'UTC' });
+  const year = day.getUTCFullYear() === now.getFullYear() ? '' : ` ${day.getUTCFullYear()}`;
+  return { text: days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `${day.getUTCDate()} ${month}${year}`, late: false };
+}
+
+/** Under an open job's name: what comes next, and how far along it is. */
+export function goalLine(goal, now = new Date()) {
+  if (goal.status !== 'open') return goal.status === 'done' ? 'Done' : 'Stopped';
+  const next = goal.steps.find((s) => !s.done);
+  const day = next && stepDay(next.by, now);
+  const when = day && (/^[A-Z]/.test(day.text) ? day.text.toLowerCase() : day.late ? day.text : `by ${day.text}`);
+  const what = next ? `Next: ${next.title.charAt(0).toLowerCase()}${next.title.slice(1)}${when ? `, ${when}` : ''}. ` : '';
+  return `${what}${goal.steps.filter((s) => s.done).length}\u00a0of\u00a0${goal.steps.length}\u00a0done`;
+}
+
 /** Under a rule: whether today's note went by it, or since when it is followed. */
 export function ruleLine(rule, used = [], now = new Date()) {
   if (used.includes(rule.id)) return now.getHours() < 12 ? 'Used this morning' : 'Used today';

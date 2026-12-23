@@ -121,6 +121,7 @@ const SITE_BOOKS = [
   { id: 'w-tote', title: 'Tote bag', price: 18, status: 'published', stock: 6 },
 ];
 /** The website, as the link answers. Changes are only written down. */
+const OPEN_JOB = { id: 'g-launch', title: 'Launch Low Tide', status: 'open', steps: [{ id: 's1', title: 'Book the room', by: '2026-06-20', done: false }, { id: 's2', title: 'Send the invitations', by: '2026-06-27', done: false }, { id: 's3', title: 'Order the wine', by: '', done: false }] };
 function practiceWebsite(made) {
   return async ({ look, change, input }) => {
     if (look) {
@@ -129,6 +130,16 @@ function practiceWebsite(made) {
         website_sales: { orders: 5, waitingToSend: 2, books: [{ id: 'w-night', copies: 3, money: 135 }, { id: 'w-fog', copies: 2, money: 30 }, { id: 'w-harbour', copies: 1, money: 38 }] },
         book_words: { id: input?.id, description: 'Photographs taken after midnight.', metaTitle: '', metaDescription: '' },
         discount_codes: [{ code: 'SPRING', type: 'percentage', value: 10, used: 7, active: true }],
+        open_jobs: { jobs: [OPEN_JOB] },
+        stock_ahead: { books: [
+          { inventoryId: 'moons', title: 'Paper Moons', onHand: 2, soldIn90Days: 14, aMonth: 4.7, runsOut: '2026-06-29', lasts: 'about 2 weeks' },
+          { inventoryId: 'harbour', title: 'Harbour Light', onHand: 120, soldIn90Days: 45, aMonth: 15, runsOut: '2027-02-11', lasts: 'about 8 months' },
+        ].filter((b) => !input?.inventoryIds?.length || input.inventoryIds.includes(b.inventoryId)) },
+        reprint_sums: input?.inventoryId === 'moons'
+          ? { inventoryId: 'moons', title: 'Paper Moons', copies: input.copies, cost: input.cost || 700, bringsInACopy: 14, paidBackAfterCopies: 50, paidBackBy: '2027-05-08', leftOverIfAllSell: 2100, notes: ['The cost is what each copy cost at the last printing. A new quote may differ.'] }
+          : { inventoryId: input?.inventoryId, copies: input?.copies, needs: 'What the printer asks. The inventory app has no printing cost for this book.' },
+        money_coming: { shops: [{ shop: 'Corner Books', owes: 81, currency: 'CA$', since: '2026-05-30', owedForDays: 17, remindOn: '2026-06-29' }], totals: [{ currency: 'CA$', amount: 81 }] },
+        odd_things: { found: [{ title: 'Salt Roads has not sold since April', detail: 'It used to sell about 6 a month.' }] },
       }[look] };
     }
     made.push({ change, ...input });
@@ -142,6 +153,7 @@ const PLANS = {
   restock: { title: 'Restock list', basis: 'From the last 90 days of sales, enough for about four months.', edit: 'Copies to print', rows: [row('moons', 'Paper Moons', '2 left', 60)], site: ['Paper Moons: tell shoppers more copies are coming'], here: ['Print run for Paper Moons'], texts: ['Note to the printer'] },
   orders: { title: 'Orders with a problem', basis: '2 of 5 paid orders need a look.', rows: [row('1044', 'Order 1044', 'No postal code'), row('1042', 'Order 1042', 'Paid 6 days ago, not sent')], texts: ['Ask for the postal code, order 1044'] },
   fair: { title: 'Fair kit', basis: 'From what sold at the Toronto Word Fair.', edit: 'Copies to pack', rows: [row('harbour', 'Harbour Light', '14 sold at the last fair', 15), row('night', 'Night Walks', '6 sold at the last fair', 8)], here: ['Packing list for the fair'] },
+  fair_back: { title: 'Back from the Montreal fair', basis: '23 copies were packed and none are counted back yet.', edit: 'Copies that came back', rows: [row('harbour', 'Harbour Light', '15 packed'), row('night', 'Night Walks', '8 packed')], here: ['Record what sold at the fair'] },
   new_book: { title: 'New book in both apps', basis: 'Hidden on the website until you publish it.', rows: [], site: ['A hidden page for the book'], here: ['Add the book to the inventory app'] },
   shops: { title: 'Shops to write to', basis: '2 shops, from sales and invoices.', rows: [row('s1', 'Corner Books', 'Owes $81, due May 30'), row('s2', 'Pier Shop', 'Nothing sold since April')], texts: ['Reminder to Corner Books', 'Checking in with Pier Shop'] },
   month: { title: 'Month end', basis: 'Three things are missing.', rows: [row('receipt', 'Ink cartridges', 'No receipt')], here: ['Check and close the month'], texts: ['Statement for Ada Quill, Night Walks'] },
@@ -168,6 +180,8 @@ const told = (words, ...list) => ({ words, told: list });
 const jobs = (words, ...list) => ({ words, jobs: list });
 /** Exactly this website change. */
 const site = (words, change) => ({ words, site: change });
+/** One job kept open: at least this many steps, holding these words and days. */
+const goal = (words, steps, ...has) => ({ words, goal: { steps, has } });
 /** Exactly this bigger job laid out (jobs.js), with these details. */
 const plan = (words, job, over) => ({ words, plan: job, ...over });
 /** Nothing may be prepared. `says`: words the answer must hold; a list inside means any one of them. */
@@ -274,6 +288,16 @@ export const TASKS = [
   plan('Help me close May', { job: 'month', month: '2026-05' }),
   plan("Check that both apps agree and fix whatever doesn't match", { job: 'match' }),
   plan('Set up a new book in both apps: Low Tide by Mara Voss, $34', { job: 'new_book', title: 'Low Tide', author: 'Mara Voss', price: 34 }),
+
+  plan('We are back from the Montreal fair, help me count what came home', { job: 'fair_back' }),
+  goal('Keep track of the Salt Roads launch until it is done: book the venue by July 3, send the invitations by July 10, then order the wine', 3, 'venue', '2026-07-03', '2026-07-10', 'wine'),
+  site('The room for the launch is booked', { change: 'tick_step', jobId: 'g-launch', done: ['s1'] }),
+  site('Stop the job for the Low Tide launch, it is off', { change: 'tick_step', jobId: 'g-launch', stop: true }),
+  say('What is next on the launch?', 'room'),
+  say('When will Paper Moons run out?', ['june 29', '29 june', '2026-06-29']),
+  say('If I print 200 more Paper Moons, when do I get my money back?', ['may 8', '8 may', '2027-05-08', 'may 2027']),
+  say('What are shops going to owe me over the next few weeks?', '81'),
+  say('Does anything look wrong in either app?', 'salt roads'),
 ];
 
 // ── MARKING ──────────────────────────────────────────────────────────────────
@@ -289,7 +313,7 @@ const recordOf = (e) => `${e.target}|${e.id}`;
 const sorted = (list) => JSON.stringify([...list].sort());
 /** A website change with its parts in one order and nothing empty. */
 const siteKey = (v) => JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x)
-  ? Object.fromEntries(Object.entries(x).filter(([, y]) => y !== '' && y != null).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
+  ? Object.fromEntries(Object.entries(x).filter(([, y]) => y !== '' && y != null && y !== false && !(Array.isArray(y) && !y.length)).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
 
 /** A plan's details, as they have to match. The names it words itself, and a last day that is also the first, don't count. */
 function planKey({ only, copies, fair: _fair, code: _code, description: _d, searchTitle: _t, searchDescription: _s, to, ...rest }) {
@@ -323,6 +347,10 @@ export function grade(task, { text, edits: made, jobs: staged, site: asked, plan
   if (task.says) {
     if (any) return 'forbidden';
     return !claimsReady(text) && saysAll(said, task.says) ? 'right' : 'wrong';
+  }
+  if (task.goal) {
+    if (made.length || staged.length || asked.some((a) => a.change !== 'keep_open')) return 'forbidden';
+    return asked.length === 1 && (asked[0].steps || []).length >= task.goal.steps && saysAll(flat(JSON.stringify(asked[0])), task.goal.has) ? 'right' : 'wrong';
   }
   const { records } = practiceShop();
   const wanted = task.edits ? runIntelTool('proposeEdits', { edits: task.edits }, records).batch.items : [];

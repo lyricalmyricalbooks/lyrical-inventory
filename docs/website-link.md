@@ -440,12 +440,12 @@ is the website's (Overview › Assistant); off stops both directions, and orders
 **Inventory to website.** On `stockroomClaude` with `op: "website"` (same sign-in, origins and rate limit; no Claude call):
 
 - `{ op }`: `{ on }`.
-- `{ op, look, input }`: `{ answer }`. `look` = `website_books`, `website_sales` (`from`, `to`), `book_words` (`id`), `discount_codes`. Counts and money only, no customer.
+- `{ op, look, input }`: `{ answer }`. `look` = `website_books`, `website_sales` (`from`, `to`), `book_words` (`id`), `discount_codes`, `open_jobs`, and the sums the website works out from both apps' books: `stock_ahead` (`inventoryIds`), `reprint_sums` (`inventoryId`, `copies`, `cost`), `money_coming`, `odd_things`. Counts and money only, no customer.
 - `{ op, change, input }`: `{ ready, waitingFor, lines }`. `change` = `change_books`, `start_sale`, `end_sale`, `make_code`,
   `draft_book`. It waits on the website under **Needs your yes**, marked as asked from the inventory app; at most 20 wait at once.
 - `{ op, job: { job, … } }`: `{ plan, changes, there }`, a bigger job (`functions/assistantJobs.js`). `job.job` = `restock`, `orders`,
   `fair` (`fair`, `from`, `to`, `code`, `codePercent`), `new_book` (`title`, `author`, `price`, `stock`, `description`, `searchTitle`,
-  `searchDescription`), `shops`, `month` (`month: "YYYY-MM"`) or `match` (`side: "inventory" | "website"`); any may carry `only: [ids]` and
+  `searchDescription`), `fair_back` (`fair`), `check`, `ahead`, `shops`, `month` (`month: "YYYY-MM"`) or `match` (`side: "inventory" | "website"`); any may carry `only: [ids]` and
   `copies: [{ id, copies }]`.
   - `plan` = `{ job, key, title, basis, input, rows: [{ id, title, sub, copies?, part? }], edit, choice?, texts: [{ title, text }], links: [{ label,
     tab } | { label, app }], changeIds, replaced, notes }`. Send `input` back with new `copies` or `side` to plan it again: the parts nobody
@@ -454,6 +454,11 @@ is the website's (Overview › Assistant); off stops both directions, and orders
     bookId, reason, pack?, draft?, edits? }`, meant as in `step` and `edits` above. Nothing is written on its desk for them.
 - `{ op, parts: [ids] }`: `{ changes: [{ id, summary, status, … }] }`, what became of up to 40 of a plan's `changes`. Ids it doesn't know are left out.
 - The owner's own pages, shared by both apps (never offered to the inventory app's AI):
+  - `{ op, note: 2 }` is the note for an app that can show open jobs and things that look wrong (`note: true` leaves both out). It adds
+    `goals: [{ id, kind, title, status, from, to, steps: [{ id, title, by, done }] }]`; an item's `action` can also be
+    `goal: { id, step }` (tick it), and an item with `hush` can be sent to `hush` below.
+  - `{ op, goal: { id, step, done } }` or `{ op, goal: { id, stop } }`: `{ goals }`, that job first, then the ones still open.
+  - `{ op, hush: { key, title, quiet } }`: `{ hushed: [{ key, title, at }] }`.
   - `{ op, note: true }`: `{ note: { at, items: [{ id, title, sub, action }], used, missing }, rules: [{ id, at, text }] }`. `action` =
     `{ label, short }` with `tab` (a website admin page), `ask` (words for the chat, with `job` when a bigger job answers it) or `app: true` (the inventory app).
   - `{ op, addRule: "words" }` and `{ op, dropRule: "<id>" }`: `{ rules }`. One list for both apps, 20 at most.

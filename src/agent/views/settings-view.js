@@ -59,6 +59,12 @@ function lessonsCard(lessons, { esc, btn, card }) {
   }).join('')}</ul>`);
 }
 
+/** What the owner asked it to stop mentioning, each with a way back. */
+function hushedCard(hushed, { esc, btn, card }) {
+  return card('Not mentioned any more', `<p>It leaves these out of your morning list.</p><ul class="ag-lessons">${hushed.map((h) =>
+    `<li><div><strong>${esc(h.title)}</strong></div>${btn('hush-back', 'Mention it again', JSON.stringify({ key: h.key, title: h.title }))}</li>`).join('')}</ul>`);
+}
+
 export function renderSettingsView(vm = {}) {
   const esc = typeof vm.esc === 'function' ? vm.esc : defaultEsc;
   const btn = typeof vm.btn === 'function' ? vm.btn : defaultBtn(esc);
@@ -76,6 +82,7 @@ export function renderSettingsView(vm = {}) {
   return (
     (vm.practice ? practiceCard(vm.practice, vm.practising, { esc, btn, card }) : '') +
     (vm.lessons?.length ? lessonsCard(vm.lessons, { esc, btn, card }) : '') +
+    (vm.hushed?.length ? hushedCard(vm.hushed, { esc, btn, card }) : '') +
     card(
       'What the AI may use',
       '<div class="ag-limits">' +

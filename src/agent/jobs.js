@@ -6,24 +6,26 @@ import { changeDid } from './record.js';
 const S = { type: 'STRING' };
 const DAY = { type: 'STRING', description: 'YYYY-MM-DD' };
 const IDS = { type: 'ARRAY', items: S };
-export const JOBS = ['restock', 'orders', 'fair', 'new_book', 'shops', 'month', 'match'];
+/** The ones the AI may plan. The last two come from a button or the note; their look-ups answer a question about them. */
+export const AI_JOBS = ['restock', 'orders', 'fair', 'fair_back', 'new_book', 'shops', 'month', 'match'];
+export const JOBS = [...AI_JOBS, 'check', 'ahead'];
 
 export const jobTool = {
   name: 'planJob',
   description:
-    "Lay out a whole job across both apps, ready for the owner's yes to each part: restock (which books run out and how many to print, with a note to the printer), orders (paid orders with a problem: waiting too long, an address with something missing, a refund only one app knows), fair (what to pack, and a discount code if wanted), new_book (a hidden page on the website and the book in this app), shops (shops that owe or have gone quiet, with a draft to each), month (what is missing before a month is closed, and the author statements), match (everything the two apps disagree on, each with its fix). It works out every number, row and draft itself: pass on only what the owner said.",
+    "Lay out a whole job across both apps, ready for the owner's yes to each part: restock (which books run out and how many to print, with a note to the printer), orders (paid orders with a problem: waiting too long, an address with something missing, a refund only one app knows), fair (what to pack, and a discount code if wanted), fair_back (after a fair: count what came back against what was packed and sold), new_book (a hidden page on the website and the book in this app), shops (shops that owe or have gone quiet, with a draft to each), month (what is missing before a month is closed, and the author statements), match (everything the two apps disagree on, each with its fix). It works out every number, row and draft itself: pass on only what the owner said.",
   parameters: {
     type: 'OBJECT',
     required: ['job'],
     properties: {
-      job: { type: 'STRING', enum: JOBS },
+      job: { type: 'STRING', enum: AI_JOBS },
       only: { ...IDS, description: 'Only these books (their ids here), or these shops by name. Leave out for all' },
       copies: {
         type: 'ARRAY',
         description: "The owner's own numbers of copies to print or pack",
         items: { type: 'OBJECT', required: ['id', 'copies'], properties: { id: S, copies: { type: 'INTEGER' } } },
       },
-      fair: { type: 'STRING', description: 'fair: its name, such as Montreal fair' },
+      fair: { type: 'STRING', description: 'fair, fair_back: its name, such as Montreal fair' },
       from: DAY,
       to: DAY,
       codePercent: { type: 'NUMBER', description: 'fair: percent off, only when the owner wants a code' },
@@ -45,7 +47,10 @@ export const jobTool = {
 export const JOB_MENU = [
   { title: 'Restock list', sub: 'What runs out, and how many to print', job: { job: 'restock' } },
   { title: 'Order problems', sub: "Waiting too long, or an address that isn't complete", job: { job: 'orders' } },
+  { title: 'Look ahead', sub: 'When books run out, what a reprint costs, who owes you', job: { job: 'ahead' } },
+  { title: 'What looks wrong', sub: 'Prices under cost, sales that stopped, codes that never end', job: { job: 'check' } },
   { title: 'Fair kit', sub: 'What to pack, and a code for the weekend', words: 'Get me ready for this fair: ' },
+  { title: 'Back from a fair', sub: 'Count what came back against the packing list', job: { job: 'fair_back' } },
   { title: 'New book', sub: 'In both apps, hidden until you publish it', words: 'Set up a new book in both apps: ' },
   { title: 'Shops to write to', sub: 'Who owes you or has gone quiet, with a draft each', job: { job: 'shops' } },
   { title: 'Month end', sub: 'What is missing, and the author statements', job: { job: 'month' } },
