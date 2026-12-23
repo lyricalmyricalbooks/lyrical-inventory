@@ -4,12 +4,14 @@
 // contributions, and Other Business Income into TAX_CENTER.businessIncome.
 
 import { toCents, fromCents, sumMoney } from './cents.js';
-import { roundCents } from './money.js';
+import { getBookCurrencyCode, normalizeCurrencyCode, roundCents } from './money.js';
 import { canonicalExpenseCategory } from './expense-categories.js';
 import { shopWords } from './bank-match.js';
 import { prettyShop } from './bank-names.js';
 import { accountOf } from './bank-combine.js';
 import { findMatchingBankRule, bankLineDirection } from './bank-rules.js';
+import { cardSales, invoiceId, matchCardPayout, matchStorePayment, storeSales } from './bank-payouts.js';
+import { depositHint, isCardPaymentIn, storeOnDeposit } from './bank-deposit-hints.js';
 
 export const DEPOSIT_ANSWERS = new Set([
   'payout',
@@ -127,6 +129,9 @@ export function buildDepositMatchPool({
 } = {}) {
   const pool = [];
   const seen = new Set();
+  // '' when the book doesn't say, so its sales are still looked at.
+  const bookCurrency = bookId => (books?.[bookId]?.currency ? getBookCurrencyCode(books[bookId]) : '');
+  const saleId = (bookId, h) => `sale:${bookId}:${h.sheetsId || h.num || `${h.date}-${saleRowGross(h)}`}`;
   const push = (item) => {
     if (!item || !item.id || seen.has(item.id)) return;
     const cents = Math.abs(toCents(item.amount));
@@ -134,6 +139,20 @@ export function buildDepositMatchPool({
     seen.add(item.id);
     pool.push({ ...item, amount: fromCents(cents), cents });
   };
+
+  // Card payments and shops' sales come first, whole: one entry for each payment,
+  // with the fee already off. The rows they stand for aren't listed again.
+  for (const item of [...cardSales(states, books, { rowId: saleId }), ...storeSales(states, books, { bookCurrency })]) {
+    push({
+      ...item,
+      amount: fromCents(item.net ?? item.gross),
+      grossAmount: fromCents(item.gross),
+      feeAmount: fromCents(item.fee),
+      sublabel: item.sublabel || '',
+      words: wordTokens([item.bookTitle, item.storeName, item.channel, item.label].filter(Boolean).join(' ')),
+    });
+    for (const id of item.members) seen.add(id);
+  }
 
   for (const [bookId, state] of Object.entries(states || {})) {
     const book = books?.[bookId] || {};
@@ -145,11 +164,11 @@ export function buildDepositMatchPool({
       const gross = saleRowGross(h);
       const fee = Number(h.stripeFee) || 0;
       const net = fee > 0 && gross > fee ? roundCents(gross - fee) : gross;
-      const id = `sale:${bookId}:${h.sheetsId || h.num || `${h.date}-${gross}`}`;
       push({
-        id,
+        id: saleId(bookId, h),
         kind: 'sale',
         answer: 'payout',
+        currency: normalizeCurrencyCode(h.cur, bookCurrency(bookId)),
         bookId,
         bookTitle,
         date: String(h.date || '').slice(0, 10),
@@ -187,20 +206,21 @@ export function buildDepositMatchPool({
     for (const inv of state?.invoices || []) {
       if (!inv || inv.voided || inv.status === 'void') continue;
       const amt = Math.abs(Number(inv.total ?? inv.amount ?? 0));
-      const id = `inv:${bookId}:${inv.id || inv.invoiceNum || `${inv.storeName}-${inv.date}`}`;
+      const num = inv.invoiceNum || inv.num || '';
       push({
-        id,
+        id: invoiceId(bookId, inv),
         kind: 'invoice',
         answer: 'consignment',
+        currency: normalizeCurrencyCode(inv.currency, bookCurrency(bookId)),
         bookId,
         bookTitle,
         date: String(inv.date || inv.issuedDate || '').slice(0, 10),
         amount: amt,
         storeName: String(inv.storeName || inv.to || ''),
-        invoiceNum: String(inv.invoiceNum || inv.num || ''),
-        label: [inv.invoiceNum || 'Invoice', inv.storeName || bookTitle].filter(Boolean).join(' · '),
-        sublabel: inv.status ? `Status: ${inv.status}` : 'Invoice',
-        words: wordTokens([inv.storeName, inv.to, inv.invoiceNum, bookTitle].filter(Boolean).join(' ')),
+        invoiceNum: String(num),
+        label: [num || 'Invoice', inv.storeName || bookTitle].filter(Boolean).join(' · '),
+        sublabel: inv.status === 'paid' ? 'Paid invoice' : 'Invoice not marked paid yet',
+        words: wordTokens([inv.storeName, inv.to, num, bookTitle].filter(Boolean).join(' ')),
       });
     }
   }
@@ -323,20 +343,31 @@ function findPayoutBatch(targetCents, salesPool, lineDay, maxItems = 4) {
  * Find the best matching business income / refund candidates for a Money-In bank line.
  * @param {any} line
  * @param {any[]} pool
- * @param {{ maxDays?: number, usedIds?: Set<string>, limit?: number }} [opts]
+ * @param {{ maxDays?: number, usedIds?: Set<string> | null, limit?: number, store?: string }} [opts]
  * @returns {{ candidates: any[], best: any | null }}
  */
-export function matchDepositCandidate(line, pool, { maxDays = 14, usedIds = null, limit = 8 } = {}) {
+export function matchDepositCandidate(line, pool, { maxDays = 14, usedIds = null, limit = 8, store = '' } = {}) {
   const targetCents = Math.abs(toCents(line?.amount));
   if (!line || targetCents <= 0) return { candidates: [], best: null };
 
   const lineDay = dayNum(line.date);
   const words = new Set(wordTokens([line.shop, prettyShop(line.description), line.description, line.bankText].filter(Boolean).join(' ')));
   const proc = detectProcessorPayout(line);
+  const currency = String(line.currency || 'CAD').toUpperCase();
   const candidates = [];
 
+  // A Stripe payout is card sales less their fees and nothing else, so it is
+  // matched to those alone: a cash sale for the same amount isn't it.
+  if (proc?.processor === 'stripe' && (pool || []).some(p => p?.card)) {
+    const run = currency === 'CAD' ? matchCardPayout(targetCents, line.date, pool, usedIds) : null;
+    return { candidates: run ? [run] : [], best: run };
+  }
+  const paidBy = matchStorePayment(targetCents, line.date, (pool || []).filter(p => !p?.currency || p.currency === currency), store, usedIds);
+  if (paidBy) candidates.push(paidBy);
+
   for (const item of pool || []) {
-    if (!item || (usedIds && usedIds.has(item.id))) continue;
+    if (!item || item.card || isUsed(item, usedIds) || paidBy?.ids.includes(item.id)) continue;
+    if (item.currency && item.currency !== currency) continue;
     const diffCents = Math.abs(targetCents - item.cents);
     const itemWords = Array.isArray(item.words) ? item.words : [];
     const wordHits = itemWords.filter(w => words.has(w)).length;
@@ -345,6 +376,8 @@ export function matchDepositCandidate(line, pool, { maxDays = 14, usedIds = null
     const itemDay = dayNum(item.date);
     const daysApart = (Number.isFinite(lineDay) && Number.isFinite(itemDay)) ? Math.abs(lineDay - itemDay) : 0;
 
+    // Money back comes from the shop that was paid, after it was paid.
+    if (item.kind === 'expense_refund' && (wordHits === 0 || proc || itemDay > lineDay)) continue;
     if (daysApart > maxDays * 2 && wordHits === 0) continue;
     if (diffCents > 5 && (wordHits === 0 || sameSignPct > 0.15)) continue;
 
@@ -360,7 +393,7 @@ export function matchDepositCandidate(line, pool, { maxDays = 14, usedIds = null
     score += Math.min(20, wordHits * 10);
 
     if (proc && item.kind === 'sale') score += 8;
-    if (proc?.processor === 'interac' && (item.kind === 'consignment_payment' || item.kind === 'invoice' || item.kind === 'debt')) {
+    if (proc?.processor === 'interac' && ['consignment_payment', 'store_sale', 'invoice', 'debt'].includes(item.kind)) {
       score += 10;
     }
 
@@ -372,9 +405,9 @@ export function matchDepositCandidate(line, pool, { maxDays = 14, usedIds = null
     });
   }
 
-  const hasSingleExact = candidates.some(c => c.diffCents <= 2 && c.kind !== 'expense_refund');
+  const hasSingleExact = paidBy || candidates.some(c => c.diffCents <= 2 && c.kind !== 'expense_refund');
   if (!hasSingleExact) {
-    const batch = findPayoutBatch(targetCents, (pool || []).filter(p => !(usedIds && usedIds.has(p.id))), lineDay);
+    const batch = findPayoutBatch(targetCents, (pool || []).filter(p => !p.card && !isUsed(p, usedIds) && (!p.currency || p.currency === currency)), lineDay);
     if (batch) candidates.push(batch);
   }
 
@@ -382,8 +415,27 @@ export function matchDepositCandidate(line, pool, { maxDays = 14, usedIds = null
   const top = candidates.slice(0, limit);
   return {
     candidates: top,
-    best: top[0] && top[0].score >= 70 ? top[0] : null,
+    // Something for a different amount can be looked at, but is never offered as the match.
+    best: top[0] && top[0].score >= 70 && top[0].diffCents <= 5 ? top[0] : null,
   };
+}
+
+const isUsed = (item, used) => Boolean(used && (used.has(item.id) || item.members?.some(m => used.has(m))));
+
+/** Every ledger record a saved match, or a match on offer, stands for. */
+export function matchedIds(link) {
+  if (!link) return [];
+  const raw = typeof link === 'object' ? (Array.isArray(link.ids) && link.ids.length ? link.ids : [link.id]) : [link];
+  return raw.filter(Boolean).flatMap(id => String(id).replace(/^batch:/, '').split('+'));
+}
+
+/** What a saved match is called, for one saved before its name was kept. */
+function linkLabel(link, byId) {
+  if (!link) return '';
+  if (typeof link === 'object' && link.label) return link.label;
+  const ids = matchedIds(link);
+  const known = ids.map(id => byId.get(id)?.label).filter(Boolean);
+  return ids.length === 1 && known.length ? known[0] : `${ids.length} record${ids.length === 1 ? '' : 's'} in your books`;
 }
 
 /**
@@ -402,6 +454,8 @@ export function sortDeposits(lines, {
   copyIds = new Set(),
   transferInMap = new Map(),
   refundMap = new Map(),
+  refundHints = new Map(),
+  stores = [],
   rules = [],
   pool = [],
 } = {}) {
@@ -419,9 +473,17 @@ export function sortDeposits(lines, {
     .slice()
     .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
 
+  const poolById = new Map();
+  for (const item of pool) for (const id of [item.id, ...(item.members || [])]) poolById.set(id, item);
+  // A sale already matched to one deposit is never offered to another.
+  const used = new Set(Object.values(depositLinks || {}).flatMap(matchedIds));
+  const waiting = [];
+
   for (const line of sortedLines) {
     const ansObj = depositAnswers?.[line.id];
     const ans = typeof ansObj === 'string' ? ansObj : (ansObj?.value || ansObj?.as || '');
+    // Put back by hand: it waits for an answer, and the app doesn't sort it again.
+    const movedBack = Boolean(ansObj && typeof ansObj === 'object' && !ans);
     const rawLink = depositLinks?.[line.id];
     const linked = rawLink && typeof rawLink === 'object'
       ? ((rawLink.id || (Array.isArray(rawLink.ids) && rawLink.ids.some(Boolean))) ? rawLink : null)
@@ -430,7 +492,6 @@ export function sortDeposits(lines, {
     const isRefundPair = refundMap instanceof Map ? refundMap.has(line.id) : false;
     const proc = detectProcessorPayout(line);
     const rule = findMatchingBankRule(rules, line, { direction: 'in' });
-    const matchRes = matchDepositCandidate(line, pool);
     const amount = depositAmount(line);
     const payee = line.shop || prettyShop(line.description) || line.description || '';
 
@@ -441,10 +502,13 @@ export function sortDeposits(lines, {
       amount,
       ans,
       linked,
+      linkedLabel: linkLabel(linked, poolById),
       rule,
       proc,
-      bestMatch: matchRes.best,
-      candidates: matchRes.candidates,
+      store: storeOnDeposit(line, stores),
+      hint: null,
+      bestMatch: null,
+      candidates: [],
       refundChargeId: isRefundPair ? refundMap.get(line.id) : null,
       transferOutId: isTransferIn ? transferInMap.get(line.id) : null,
       isFiledIncome: incomeFiledIds.has(line.id),
@@ -459,7 +523,7 @@ export function sortDeposits(lines, {
       ownerContrib.push(row);
       continue;
     }
-    if (ans === 'transfer_in' || (!ans && isTransferIn)) {
+    if (ans === 'transfer_in' || (!ans && !linked && !movedBack && (isTransferIn || isCardPaymentIn(line)))) {
       transferIn.push(row);
       continue;
     }
@@ -468,16 +532,31 @@ export function sortDeposits(lines, {
       else ready.push(row);
       continue;
     }
-    if (ans === 'payout' || ans === 'consignment' || ans === 'debt_repayment' || ans === 'refund' || linked || isRefundPair) {
+    if (ans === 'payout' || ans === 'consignment' || ans === 'debt_repayment' || ans === 'refund' || linked || (isRefundPair && !movedBack)) {
       matched.push(row);
       continue;
     }
 
-    if (rule?.auto || row.bestMatch) {
-      ready.push(row);
-    } else {
-      review.push(row);
+    waiting.push(row);
+  }
+
+  const offer = row => {
+    const found = matchDepositCandidate(row.line, pool, { usedIds: used, store: row.store });
+    row.bestMatch = found.best;
+    row.candidates = found.candidates;
+  };
+  waiting.forEach(offer);
+  // The surest match takes its sales first, then the oldest deposit; one that
+  // wanted the same sales looks again among what is left.
+  for (const row of waiting.filter(r => r.bestMatch).sort((a, b) => (b.bestMatch.score - a.bestMatch.score) || String(a.line.date).localeCompare(String(b.line.date)))) {
+    if (matchedIds(row.bestMatch).some(id => used.has(id))) offer(row);
+    matchedIds(row.bestMatch).forEach(id => used.add(id));
+  }
+  for (const row of waiting) {
+    if (!row.bestMatch) {
+      row.hint = depositHint(row.line, { ...row, refundOf: refundHints.get(row.line.id) || null, answers: DEPOSIT_ANSWERS, categories: OTHER_INCOME_CATEGORIES });
     }
+    (row.bestMatch || row.hint ? ready : review).push(row);
   }
 
   return { ready, review, matched, filedIncome, transferIn, ownerContrib, skipped, all };

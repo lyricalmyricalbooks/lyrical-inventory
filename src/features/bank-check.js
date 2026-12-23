@@ -46,7 +46,10 @@ import {
   depositsToFileIncome,
   isMoneyInLine,
   DEPOSIT_ANSWERS,
+  OTHER_INCOME_CATEGORIES,
+  matchedIds,
 } from '../lib/bank-deposits.js';
+import { storeNames } from '../lib/bank-deposit-hints.js';
 import {
   reconciledLineMap,
   latestLockedReconciliation,
@@ -434,17 +437,18 @@ function computeDeposits() {
   const ent = enterpriseContext();
   const pairs = transferPairMap(data.lines);
   const copies = new Set(bankCopies(data.lines, { answers: data.answers, links: data.links }).keys());
-  const claimable = new Set(sorted().done.filter(x => x.as === 'business' || x.as === 'receipt').map(x => x.line.id));
+  const charges = sortCharges(sortInput());
+  const idsOf = (list, ok = () => true) => new Set(list.filter(ok).map(x => x.line.id));
   const refunds = new Map();
-  for (const r of refundPairs(data.lines, claimable, data.refunds)) {
-    if (r?.refund?.id && r?.charge?.id) refunds.set(r.refund.id, r.charge.id);
+  for (const r of refundPairs(data.lines, idsOf(charges.done, x => x.as === 'business' || x.as === 'receipt'), data.refunds)) refunds.set(r.refund.id, r.charge.id);
+  for (const [chargeId, entry] of Object.entries(data.refunds || {})) if (entry?.by) refunds.set(entry.by, chargeId);
+  // A refund of a charge that has no answer yet, or that was personal, is offered and never settled by itself.
+  const refundHints = new Map();
+  const personal = idsOf(charges.aside, x => x.as === 'personal');
+  for (const { refund, charge } of refundPairs(data.lines, new Set([...idsOf([...charges.review, ...charges.confirm]), ...personal]), data.refunds)) {
+    refundHints.set(refund.id, { charge, name: prettyShop(charge.description) || charge.description || 'the shop', personal: personal.has(charge.id) });
   }
-  const pool = buildDepositMatchPool({
-    books: ent.books,
-    states: ent.states,
-    expenses: deps?.expenses?.() || [],
-    bookCosts: deps?.bookCosts?.() || [],
-  });
+  const pool = depositPool();
   const incomeFiledIds = new Set((ent.businessIncome || []).filter(r => r && !r.voided && r.bankLine).map(r => r.bankLine));
   return sortDeposits(linesInPeriod(), {
     depositAnswers: data.depositAnswers,
@@ -453,9 +457,25 @@ function computeDeposits() {
     copyIds: copies,
     transferInMap: pairs.inToOut,
     refundMap: refunds,
+    refundHints,
+    stores: storeNames(ent.states),
     rules: data.rules,
     pool,
   });
+}
+
+function depositPool() {
+  const { books, states } = enterpriseContext();
+  return buildDepositMatchPool({ books, states, expenses: deps?.expenses?.() || [], bookCosts: deps?.bookCosts?.() || [] });
+}
+
+/** The charge a deposit was said to be the refund of, or ''. */
+const refundedBy = depositId => Object.keys(data.refunds || {}).find(chargeId => data.refunds[chargeId]?.by === depositId) || '';
+
+/** A deposit moved back is no longer a refund, so the charge it cleared is a cost again. */
+function releaseRefund(depositId, at) {
+  const chargeId = refundedBy(depositId);
+  if (chargeId) data.refunds[chargeId] = { no: depositId, at };
 }
 
 function lineMatchesFilters(line, meta = {}) {
@@ -607,7 +627,7 @@ function buildRegisterRows(outResult, depResult, reconMap) {
             : row.ans === 'owner_contrib' ? 'Owner funds'
               : row.ans === 'transfer_in' || row.transferOutId ? 'Transfer in'
                 : row.ans === 'skip' ? 'Ignored'
-                  : (row.bestMatch ? 'Suggested match' : 'Deposit to review');
+                  : (row.bestMatch || row.hint ? 'Suggested match' : 'Deposit to review');
     byId.set(l.id, {
       line: l,
       direction: 'in',
@@ -616,7 +636,7 @@ function buildRegisterRows(outResult, depResult, reconMap) {
       rawBankText: l.bankText || l.description || '',
       memo: memoTextOf(l.id),
       status,
-      category: row.linked?.label || row.bestMatch?.label || '',
+      category: row.linkedLabel || row.bestMatch?.label || row.hint?.label || '',
       bookTitle: row.linked?.bookId && books[row.linked.bookId]?.title ? books[row.linked.bookId].title : '',
       receiptStatus: row.linked || row.isFiledIncome ? 'Matched' : '',
       reconciled: reconMap.has(String(l.id)),
@@ -749,6 +769,7 @@ function render() {
   const wanting = plaid?.configured ? banksNeedingYou(banks) : [];
   const pct = totalOut ? Math.round((sortedOutCount / totalOut) * 100) : 100;
   const waitingCount = outRaw.review.length + outRaw.confirm.length;
+  const waitingIn = unreviewedInIds.size;
   const cur = baseCurrency();
 
   const activeSelTotalCents = [...selectedIds].reduce((s, id) => {
@@ -831,7 +852,7 @@ function render() {
     const isMoneyIn = isMoneyInLine(inspectLine);
     const ansObj = isMoneyIn ? data.depositAnswers?.[inspectLine.id] : data.answers?.[inspectLine.id];
     const pool = isMoneyIn
-      ? buildDepositMatchPool({ books: ent.books, states: ent.states, expenses: deps?.expenses?.() || [], bookCosts: deps?.bookCosts?.() || [] })
+      ? depositPool()
       : [...ledgerCosts(), ...artistPayoutsForBank(ent.states, ent.books)];
     const candidates = manualMatchCandidates(inspectLine, pool, { query: matchQuery });
 
@@ -860,11 +881,11 @@ function render() {
 
   host.innerHTML = `
     <div class="bank-check">
-      <section class="bank-head${waitingCount ? '' : ' is-clear'}" aria-label="Bank charges">
+      <section class="bank-head${waitingCount || waitingIn ? '' : ' is-clear'}" aria-label="Bank charges">
         ${ringHtml(pct, `${sortedOutCount} of ${totalOut} charges sorted`)}
         <div class="bank-tally">
-          <p class="bank-tally-title">${waitingCount ? `${waitingCount} charge${waitingCount === 1 ? ' needs' : 's need'} an answer` : 'Every charge has an answer'}</p>
-          <p class="bank-tally-sub">${sortedOutCount} of ${totalOut} sorted in these dates</p>
+          <p class="bank-tally-title">${waitingCount ? `${waitingCount} charge${waitingCount === 1 ? ' needs' : 's need'} an answer` : waitingIn ? `${waitingIn} deposit${waitingIn === 1 ? ' needs' : 's need'} an answer` : 'Everything has an answer'}</p>
+          <p class="bank-tally-sub">${sortedOutCount} of ${totalOut} charges sorted in these dates${waitingCount && waitingIn ? ` · ${waitingIn} deposit${waitingIn === 1 ? '' : 's'} waiting in Money in` : ''}</p>
         </div>
         <div class="bank-head-actions">
           ${banks.length ? `<button type="button" class="btn gold" data-bank-sync ${busy ? 'disabled' : ''}>${busy === 'sync' ? 'Getting charges…' : 'Get new charges'}</button>` : ''}
@@ -2604,13 +2625,15 @@ async function onClick(event) {
           if (action === 'back') {
             data.depositAnswers[id] = { value: '', at: now };
             data.depositLinks[id] = { id: '', at: now };
+            releaseRefund(id, now);
           } else if (action === 'transfer') {
             data.depositAnswers[id] = { value: 'transfer_in', at: now };
           } else if (action === 'personal') {
-            data.depositAnswers[id] = { value: 'owner_contrib', at: now };
+            data.depositAnswers[id] = { value: 'skip', at: now };
           } else if (action === 'business') {
             data.depositAnswers[id] = { value: 'other_income', at: now };
-            if (bulkCat) data.depositCats[id] = { value: bulkCat, at: now };
+            // The list also holds kinds of cost, which money in can't be.
+            if (OTHER_INCOME_CATEGORIES.includes(bulkCat)) data.depositCats[id] = { value: bulkCat, at: now };
           }
           updated++;
         } else {
@@ -2637,9 +2660,29 @@ async function onClick(event) {
     const now = Date.now();
     const depAns = ds.matchAnswer || 'payout';
     data.depositAnswers[id] = { value: depAns, at: now };
-    data.depositLinks[id] = { id: ds.matchId || '', at: now };
+    const label = computeDeposits().ready.find(r => r.line.id === id && r.bestMatch?.id === ds.matchId)?.bestMatch.label || '';
+    data.depositLinks[id] = { id: ds.matchId || '', ids: matchedIds(ds.matchId), label, at: now };
     audit('deposit_match', `Accepted deposit match (${depAns}) for ${lineById(id)?.description || id}`, { lineId: id });
     message = 'Deposit matched.';
+    await commit();
+    return;
+  }
+  if (ds.bankDepYes) {
+    const id = ds.bankDepYes;
+    if (checkPeriodLock(id)) return;
+    const hint = computeDeposits().ready.find(r => r.line.id === id)?.hint;
+    if (!hint) { render(); return; }
+    if (hint.chargeId && checkPeriodLock(hint.chargeId)) return;
+    recordUndoSnapshot([id, hint.chargeId].filter(Boolean), hint.label);
+    const now = Date.now();
+    data.depositAnswers[id] = { value: hint.answer, at: now };
+    if (hint.answer === 'other_income') data.depositCats[id] = { value: hint.cat || data.depositCats?.[id]?.value || 'Other Business Income', at: now };
+    if (hint.chargeId) data.refunds[hint.chargeId] = { by: id, at: now };
+    audit('deposit_classify', `Agreed that ${lineById(id)?.description || id} is: ${hint.label}`, { lineId: id });
+    message = hint.chargeId ? 'The refund and the charge it pays back are both sorted.'
+      : hint.answer === 'other_income' ? `Filed in your Tax Centre as ${data.depositCats[id].value}.`
+        : `Sorted: ${hint.label}.`;
+    offer = null;
     await commit();
     return;
   }
@@ -2660,15 +2703,18 @@ async function onClick(event) {
     message = val === 'other_income' ? 'Recorded as Other Business Income (filed to Tax Centre).'
       : val === 'skip' ? 'Deposit marked as personal (ignored).'
         : `Deposit marked as ${val.replace('_', ' ')}.`;
+    offer = null;
     await commit();
     return;
   }
   if (ds.bankDepBack) {
     const id = ds.bankDepBack;
     if (checkPeriodLock(id)) return;
+    recordUndoSnapshot([id, refundedBy(id)].filter(Boolean), 'Move back');
     const now = Date.now();
     data.depositAnswers[id] = { value: '', at: now };
     data.depositLinks[id] = { id: '', at: now };
+    releaseRefund(id, now);
     audit('deposit_back', `Moved deposit back to review (${id})`, { lineId: id });
     message = 'Deposit moved back to review.';
     await commit();
@@ -2784,8 +2830,9 @@ async function onClick(event) {
     const ids = [...selectedMatchIds];
     const now = Date.now();
     if (isMoneyInLine(line)) {
-      data.depositAnswers[id] = { value: 'payout', at: now };
-      data.depositLinks[id] = { ids, id: ids[0], label: `${ids.length} matched record${ids.length === 1 ? '' : 's'}`, at: now };
+      const picked = depositPool().filter(x => ids.includes(String(x.id)));
+      data.depositAnswers[id] = { value: picked[0]?.answer || 'payout', at: now };
+      data.depositLinks[id] = { ids, id: ids[0], label: picked.length === 1 ? picked[0].label : `${ids.length} matched records`, at: now };
     } else if (ids.length === 1) {
       setLink(id, ids[0]);
       data.combos[id] = { at: now };
@@ -3226,7 +3273,7 @@ function deskLines() {
       ...base(item.line, true), place, as: item.as || '', cat: (item.as === 'business' && item.category) || '', guess: item.suggest?.as || '', guessCat: item.suggest?.category || '',
       bill: item.bill ? { id: String(item.bill.sub.id), name: item.bill.sub.desc || '' } : null, maybe: place === 'maybe' ? { id: String(item.expense.id), label: costText(item.expense) } : null, with: ['receipt', 'subscription'].includes(item.as) ? costText(item.expense) || item.sub?.desc || '' : '',
     });
-    const inFrom = place => row => ({ ...base(row.line, false), place, as: row.ans || (place === 'waiting' ? '' : row.refundChargeId ? 'refund' : row.transferOutId ? 'transfer_in' : 'payout'), cat: row.ans === 'other_income' ? data.depositCats[row.line.id]?.value || '' : '', guess: '', guessCat: '', bill: null, maybe: row.bestMatch ? { id: String(row.bestMatch.id), label: row.bestMatch.label || '' } : null, with: row.linked?.label || '' });
+    const inFrom = place => row => ({ ...base(row.line, false), place, as: row.ans || (place === 'waiting' ? '' : row.refundChargeId ? 'refund' : row.transferOutId ? 'transfer_in' : 'payout'), cat: row.ans === 'other_income' ? data.depositCats[row.line.id]?.value || '' : '', guess: '', guessCat: '', bill: null, maybe: row.bestMatch ? { id: String(row.bestMatch.id), label: row.bestMatch.label || '' } : null, with: row.linkedLabel || '' });
     return [
       ...charges.review.map(x => from('waiting', x)), ...charges.confirm.map(x => from('maybe', x)), ...charges.done.map(x => from('done', x)), ...charges.aside.map(x => from('aside', x)),
       ...deposits.review.map(inFrom('waiting')), ...deposits.ready.map(row => inFrom(row.ans ? 'done' : 'waiting')(row)), ...[...deposits.matched, ...deposits.filedIncome, ...deposits.transferIn].map(inFrom('done')), ...[...deposits.ownerContrib, ...deposits.skipped].map(inFrom('aside')),
@@ -3246,8 +3293,7 @@ function safeLabel(x) {
 function deskMatches(id, query = '', limit = 12) {
   const line = lineById(id);
   if (!line) return [];
-  const { books, states } = enterpriseContext();
-  const pool = isMoneyInLine(line) ? buildDepositMatchPool({ books, states, expenses: deps?.expenses?.() || [], bookCosts: deps?.bookCosts?.() || [] }).map(x => ({ ...x, desc: x.label })) : ledgerCosts();
+  const pool = isMoneyInLine(line) ? depositPool().map(x => ({ ...x, desc: x.label })) : ledgerCosts();
   return manualMatchCandidates(line, pool, { query, limit }).map(x => ({ id: String(x.id), label: x.label || x.vendor || x.desc || 'Cost', safe: safeLabel(x), answer: x.answer || '', amount: Number(x.amount) || 0, currency: x.currency || line.currency || 'CAD', date: x.date || '' }));
 }
 

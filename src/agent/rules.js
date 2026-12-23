@@ -80,12 +80,13 @@ export function assistantRules({ today, books = {}, mayPrepare = false, website 
 }
 
 const plain = (words) => String(words || '').replace(/[’‘]/g, "'");
-const CLAIMS_READY = /\bi(?:'ve| have) (?:now |also |already |just )?(?:prepared|staged|set up|put .{1,60} (?:up|in) (?:for|approvals)|got(?:ten)? (?:.{1,60} )?ready)\b|\bhere(?:'s| is| are) .{1,80}? ready for your (?:yes|ok|approval)\b|\b(?:is|are|it's|they're) ready to be \w+|\b(?:the|its|that|a) (?:button|card) is (?:now |already )?(?:there|here|up|ready|waiting|in approvals)\b|\b(?:is|are|it's|they're|now) (?:now |also |already |all )?(?:prepared\b|(?:ready|waiting) (?:there |here |in approvals )?for your (?:yes|ok|approval)\b)|^(?:prepared|ready for your)\b/im;
+const CLAIMS_READY = /\bi(?:'ve| have) (?:now |also |already |just )?(?:prepared|staged|set up|put .{1,60} (?:up|in) (?:for|approvals)|got(?:ten)? (?:.{1,60} )?ready)\b|\bhere(?:'s| is| are) .{1,80}? ready for your (?:yes|ok|approval)\b|\b(?:is|are|it's|they're) ready to be \w+|\b(?:the|its|that|a) (?:button|card)(?: is|'s) (?:now |already )?(?:there|here|up|ready|waiting|in approvals)\b|\b(?:is|are|it's|they're|now) (?:now |also |already |all )?(?:prepared\b|(?:ready|waiting) (?:there |here |in approvals )?for your (?:yes|ok|approval)\b)|^(?:prepared|ready for your)\b/im;
+const SAYS_DONE = /\bi(?:'ve| have) (?:now |just |already )?(?:refunded|charged|deleted|removed|published|emailed|sent|cancelled|canceled|marked|bought|changed|updated)\b/i;
 const OFFERS = /\b(?:want me to|would you like me to|shall i|should i|do you want me|say the word|just say|just confirm|confirm and i'll|which would you like|i can (?:prepare|look|check|get|pull)|i(?:'d| would) need to (?:check|look))\b|\bor both\?/i;
 
 /**
  * What to send back before the owner sees an answer that can't be right as it stands, or "". Asked once per question:
- * a change called ready that nothing prepared, a figure without one look-up, or an offer in place of the work.
+ * a change called ready that nothing prepared, one called done that waits for a yes, a figure without one look-up, or an offer in place of the work.
  */
 export function secondLook(text, { prepared, looked, mayPrepare }) {
   const words = plain(text);
@@ -95,6 +96,7 @@ export function secondLook(text, { prepared, looked, mayPrepare }) {
       ? 'Nothing has been prepared yet: no change tool was called, or it refused. If the owner asked for a change, call the tool now. If not, answer again without saying anything is ready.'
       : 'Nothing has been prepared, and nothing can be at the moment. Answer again without saying anything is ready.';
   }
+  if (prepared && SAYS_DONE.test(words)) return "Nothing has been changed, sent or marked yet: what you prepared waits for the owner's yes. Give the same answer again without saying that you did it.";
   if (!looked && !prepared && (/\d/.test(words) || OFFERS.test(words))) {
     return "Check this before the owner sees it. If a tool could know the answer or any figure in it, call it now instead of offering or guessing. If the owner asked for a change or a job, or told you about something to record, prepare it now. Prepare nothing for a question or for something you can't do. If your answer already stands, give the same answer again, without offers.";
   }

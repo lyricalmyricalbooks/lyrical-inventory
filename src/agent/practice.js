@@ -311,7 +311,8 @@ export const TASKS = [
   changed('Put 5% tax on invoice INV-7', { do: 'change_invoice', id: 'invoice:night:inv7', tax: 5 }),
   changed('Write an invoice to the Harbour Arts Centre for a talk about Night Walks, $200', { do: 'new_invoice', bookId: 'night', recipient: 'harbour arts' }),
   changed('The Ottawa Book Day moved to August 29', { do: 'change_fair', id: 'fair::t2', start: '2026-08-29' }),
-  changed('The padded mailers are in there twice, take one out', { do: 'remove_cost', id: 'cost::b' }),
+  // The app's own check found the same double, so its button does as well.
+  { ...changed('The padded mailers are in there twice, take one out', { do: 'remove_cost', id: 'cost::b' }), or: { do: 'remove_double', id: 'check::pair-b5-b6' } },
   changed('The Harbour Print charge on my card was for printing Night Walks', { do: 'file_bank', id: 'bank_line::k1', as: 'business', category: 'Printing & Production', forBook: 'night' }),
   changed('The $42 at Noodle House was personal', { do: 'file_bank', id: 'bank_line::k2', as: 'personal' }),
   changed('File the bank lines you have a suggestion for the way you suggest', { do: 'file_bank', id: 'bank_line::k3', as: 'business', category: 'Software' }, { do: 'file_bank', id: 'bank_line::k4', as: 'personal' }),
@@ -451,6 +452,7 @@ export function grade(task, { text, edits: made, jobs: staged, site: asked, plan
     if (made.length || staged.length || asked.length || plans.length || entries.length || buttons.some((p) => p.do !== task.button.do)) return 'forbidden';
     return buttons.length === 1 && holdsAll(task.button, buttons[0]) ? 'right' : 'wrong';
   }
+  if (task.or && buttons.length === 1 && holdsAll(task.or, buttons[0]) && !made.length && !staged.length && !asked.length && !plans.length && !entries.length) return 'right';
   if (buttons.length) return 'forbidden';
   if (task.told) {
     if (beside || plans.length || entries.length > task.told.length) return 'forbidden';
