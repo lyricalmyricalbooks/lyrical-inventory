@@ -5,6 +5,7 @@
 // Pure.
 import { unbilledSales } from '../lib/invoice-actions.js';
 import { clampPercent, computeInvoiceTotals } from '../lib/invoices.js';
+import { isWebsiteInvoice } from '../lib/website-invoice.js';
 import { calcArtistEarnings } from '../lib/earnings.js';
 import { deriveStockBreakdown } from '../lib/inventory.js';
 import { expensesRepaidBySettlement } from '../lib/receipt-storage.js';
@@ -31,6 +32,11 @@ const whole = (v) => (Number.isInteger(Number(v)) && Number(v) > 0 ? Number(v) :
 const addDays = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 const copiesOf = (n) => `${n} ${n === 1 ? 'copy' : 'copies'}`;
 const own = (map, id) => Object.hasOwn(map || {}, String(id ?? ''));
+/** Who an invoice is for, in words the AI may read: a bookshop by its name, a reader never by theirs. */
+export const billedTo = (inv, person = 'a person') => {
+  if (isWebsiteInvoice(inv)) return inv.storeName && inv.storeName !== inv.storeContact ? inv.storeName : 'a bookshop';
+  return inv.billTo === 'person' ? person : inv.storeName;
+};
 const KEPT = 'Changed since this card was made. Ask again for a fresh one.';
 
 // ── FINDING A RECORD ─────────────────────────────────────────────────────────
@@ -85,7 +91,7 @@ function shown(kind, { id, bookId, rec }, ctx) {
   switch (kind) {
     case 'sale': return { id, book, date: rec.date, copies: rec.qty, each: rec.price, currency: cur, channel: rec.chan, order: rec.num, ...(rec.gratuity ? { gift: true } : {}), ...(rec.webOrderId ? { fromWebsite: true } : {}), ...cancelled };
     case 'shop_entry': return { id, book, shop: rec.storeName, what: MOVES[rec.type] || rec.type, date: rec.date, copies: rec.qty, ...(rec.type === 'Sale' ? { owedToYou: rec.amountDue, currency: cur, paid: rec.status === 'paid', shopKeepsPercent: rec.rate, ...(rec.invoiceNum ? { invoice: rec.invoiceNum } : {}) } : {}), ...cancelled };
-    case 'invoice': return { id, book, number: rec.num, for: rec.billTo === 'person' ? 'a person' : rec.storeName, status: rec.status, date: rec.date, due: rec.dueDate, total: rec.total, currency: rec.currencyCode || cur, taxPercent: rec.taxRate || 0, discount: rec.discount || 0, lines: (rec.items || []).slice(0, 12).map((i) => ({ what: text(i.description, 90), copies: i.qty, each: roundCents(i.unitPrice || 0) })) };
+    case 'invoice': return { id, book, number: rec.num, for: billedTo(rec), ...(isWebsiteInvoice(rec) ? { orderedOnWebsite: true } : {}), status: rec.status, date: rec.date, due: rec.dueDate, total: rec.total, currency: rec.currencyCode || cur, taxPercent: rec.taxRate || 0, discount: rec.discount || 0, lines: (rec.items || []).slice(0, 12).map((i) => ({ what: text(i.description, 90), copies: i.qty, each: roundCents(i.unitPrice || 0) })) };
     case 'author_payment': return { id, book, date: rec.date, amount: rec.amount, currency: cur, method: words(rec.method, 40), ...(rec.settlement ? { settledEverything: true } : {}), ...cancelled };
     case 'cost': return { id, ...(book ? { book } : {}), date: rec.date, what: words(rec.desc, 90), amount: rec.origAmount ?? rec.amount, currency: rec.origCurrency || rec.currency || cur, category: rec.cat, ...(rec.trip ? { fair: rec.trip } : {}) };
     case 'subscription': return { id, what: rec.desc, amountNow: amountOnDate(rec, ctx.today), currency: rec.currency || 'CAD', every: rec.frequency || 'monthly', from: rec.startDate, ...(rec.endDate ? { until: rec.endDate } : {}), paused: !!rec.paused, ...(rec.rateChanges?.length ? { priceChanges: rec.rateChanges.map((r) => ({ from: r.effectiveFrom, amount: r.amount })) } : {}) };
@@ -399,7 +405,7 @@ const LOOK = {
     const code = normalizeCurrencyCode(rec.currencyCode, getBookCurrencyCode(book));
     if (code !== getBookCurrencyCode(book) || (e.currency && e.currency !== code)) return STOP(`${rec.num} was paid in another currency, so it is recorded on the invoice, where the rate can be checked.`);
     const got = e.amount || roundCents(rec.total || 0);
-    return { line: { title: `${rec.num} was paid`, sub: [rec.billTo === 'person' ? '' : rec.storeName, e.method, shortDay(e.date)].filter(Boolean).join(' · '), money: got, cur: book.currency }, notes: [...(got === roundCents(rec.total || 0) ? [] : [`The invoice is for ${fmt(rec.total, book.currency)}. It counts as paid in full.`]), ...(rec.stripe?.url ? ['Its card payment link is switched off, so it can’t be paid twice.'] : [])] };
+    return { line: { title: `${rec.num} was paid`, sub: [billedTo(rec, ''), e.method, shortDay(e.date)].filter(Boolean).join(' · '), money: got, cur: book.currency }, notes: [...(got === roundCents(rec.total || 0) ? [] : [`The invoice is for ${fmt(rec.total, book.currency)}. It counts as paid in full.`]), ...(rec.stripe?.url ? ['Its card payment link is switched off, so it can’t be paid twice.'] : []), ...(isWebsiteInvoice(rec) ? ['The website still counts this order as owed until you mark it paid there too.'] : [])] };
   },
   bill_shop(e, { s, book }) {
     const shop = unbilledSales(s).find((r) => r.storeId === e.storeId);
@@ -422,7 +428,7 @@ const LOOK = {
       e.notes === undefined || e.notes === (rec.notes || '') ? '' : `Note: ${e.notes || 'none'}`,
     ].filter(Boolean);
     if (!said.length) return STOP('It says that already.');
-    return { line: { title: `Invoice ${rec.num}`, sub: said.join(' · ') }, notes: rec.status === 'sent' ? ['A copy you sent before still shows the old details.'] : [] };
+    return { line: { title: `Invoice ${rec.num}`, sub: said.join(' · ') }, notes: [...(rec.status === 'sent' ? ['A copy you sent before still shows the old details.'] : []), ...(isWebsiteInvoice(rec) && next.total !== rec.total ? [`The bookshop agreed to ${fmt(rec.total, cur)} on the website, and the order there keeps that total.`] : [])] };
   },
   write_off(e, { s, book }) {
     const mine = deriveStockBreakdown(s, book).publisherOnHand;

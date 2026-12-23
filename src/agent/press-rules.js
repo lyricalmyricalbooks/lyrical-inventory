@@ -9,7 +9,7 @@ import { invoiceAmountOwed } from '../lib/invoice-payments.js';
 import { fmt, getSym } from '../lib/money.js';
 import { daysLate, invoiceReminderState } from '../lib/payment-reminders.js';
 import { cash, shortDay, words } from './change-words.js';
-import { findRecord } from './change-rules.js';
+import { billedTo, findRecord } from './change-rules.js';
 import { CARRIERS, GROUPS, groupOf, sentIn } from './press-look.js';
 import { EMAIL, NO_MAIL, S, STOP, letter, list, planStep, plural, readStep, sign } from './steps/frame.js';
 import { areaOfStep, areaOfTool } from './steps/index.js';
@@ -17,7 +17,7 @@ import { areaOfStep, areaOfTool } from './steps/index.js';
 export { letter, sign };
 const MAX_TEXT = 6000;
 
-const billed = (inv) => (inv.billTo === 'person' ? 'this person' : inv.storeName || 'this shop');
+const billed = (inv) => billedTo(inv, 'this person') || 'this shop';
 /** An invoice's own currency sign, as its page prints it. */
 const billMoney = (n, inv, book) => fmt(n, inv.currency || getSym(inv.currencyCode) || book?.currency);
 

@@ -2,8 +2,8 @@
 // journal, so every device of the owner's knows). Kept apart from practice.js, which is only loaded to practise.
 
 /** Raise this when the questions, the rules or the tools change: a pass only counts for what was tested. */
-export const PRACTICE_VERSION = 12;
-export const PRACTICE_TOTAL = 157;
+export const PRACTICE_VERSION = 13;
+export const PRACTICE_TOTAL = 158;
 const PASS_RATE = 0.95;
 export const needsRight = (total) => Math.ceil(total * PASS_RATE);
 
