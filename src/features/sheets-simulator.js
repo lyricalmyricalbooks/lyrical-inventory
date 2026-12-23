@@ -17,7 +17,7 @@ import {
   showToast,
 } from '../main.js';
 import { activeBook } from '../core/store.js';
-import { escapeHtml } from '../lib/html.js';
+import { escapeHtml, jsArg } from '../lib/html.js';
 import { isCloudRoute } from '../lib/cloud-api.js';
 
 let activeSimTab = 'Overview';
@@ -161,12 +161,9 @@ function renderMockSpreadsheet() {
 
   if (!headerRow || !rowsBody || !tabsContainer) return;
 
-  // Render headers
-  let headersHtml = `<th style="background:#22222e; color:rgba(255,255,255,0.6); font-weight:normal; text-align:center; padding:6px; border:var(--stroke-hair) solid rgba(255,255,255,0.08); width:30px; user-select:none;"></th>`;
-  headers.forEach(h => {
-    headersHtml += `<th style="padding:6px 10px; border:var(--stroke-hair) solid rgba(255,255,255,0.08); background:#22222e; color:rgba(255,255,255,0.7); font-weight:600; text-transform:uppercase; font-size:var(--text-2xs); letter-spacing:0.02em;">${h}</th>`;
-  });
-  headerRow.innerHTML = headersHtml;
+  const NUMBERS = [6, 8, 9, 10];
+  headerRow.innerHTML = '<th class="sim-n" aria-hidden="true"></th>'
+    + headers.map((h, i) => `<th scope="col"${NUMBERS.includes(i + 1) ? ' class="r"' : ''}>${h}</th>`).join('');
 
   let mockData = {};
   try {
@@ -180,73 +177,34 @@ function renderMockSpreadsheet() {
 
   if (!mockData[activeSimTab]) activeSimTab = 'Overview';
 
-  // Render tabs
-  const tabs = Object.keys(mockData);
-  let tabsHtml = '';
-  tabs.forEach(tab => {
-    const isActive = tab === activeSimTab;
-    const activeClass = isActive ? 'active' : '';
-    tabsHtml += `
-      <div onclick="selectSimSheetTab('${escapeHtml(tab)}')" class="mock-sheets-tab ${activeClass}">
-        📁 ${escapeHtml(tab)}
-      </div>`;
-  });
-  tabsContainer.innerHTML = tabsHtml;
+  tabsContainer.innerHTML = Object.keys(mockData).map(tab =>
+    `<button type="button" onclick="selectSimSheetTab(${jsArg(tab)})" class="mock-sheets-tab${tab === activeSimTab ? ' active' : ''}" aria-pressed="${tab === activeSimTab}">${escapeHtml(tab)}</button>`).join('');
 
-  // Render rows
   const rows = mockData[activeSimTab] || [];
-  if (countEl) countEl.textContent = `${rows.length} row${rows.length === 1 ? '' : 's'} synced`;
+  if (countEl) countEl.textContent = `${rows.length} row${rows.length === 1 ? '' : 's'}`;
 
   if (rows.length === 0) {
-    rowsBody.innerHTML = `
-      <tr>
-        <td colspan="${headers.length + 1}" style="text-align:center; padding:48px 24px; color:rgba(255,255,255,0.6); font-style:italic;">
-          Spreadsheet tab is empty. Perform a transaction or click "Sync all data" above.
-        </td>
-      </tr>`;
+    rowsBody.innerHTML = `<tr class="sim-empty"><td colspan="${headers.length + 1}"><strong>Nothing here yet</strong><span>Record a sale in the Test Profile, or press Sync all data.</span></td></tr>`;
     return;
   }
 
+  // Each kind of row keeps one colour, so a page can be read at a glance.
+  const kinds = { Sale: 'mint', Order: 'mint', Shipment: 'sky', Return: 'apricot' };
   let rowsHtml = '';
   rows.forEach((r, idx) => {
-    const isEven = idx % 2 === 0;
-    const rowBg = isEven ? '#15151b' : '#1a1a24';
-
-    let cellsHtml = `<td style="background:#1d1d26; color:rgba(255,255,255,0.6); border:var(--stroke-hair) solid rgba(255,255,255,0.08); text-align:center; user-select:none; font-family:sans-serif; font-size:var(--text-2xs);">${idx + 1}</td>`;
-
+    let cellsHtml = `<td class="sim-n">${idx + 1}</td>`;
+    let off = false;
     for (let c = 1; c < r.length; c++) {
       let val = r[c] ?? '';
-      let style = `padding:6px 10px; border:var(--stroke-hair) solid rgba(255,255,255,0.05);`;
-
-      if (c === 6 || c === 8 || c === 9 || c === 10) {
-        style += ` text-align:right;`;
-        if (typeof val === 'number') {
-          val = val.toFixed(2);
-        }
-      }
-
-      if (c === 11) {
-        if (/VOID|CANCEL/i.test(String(val))) {
-          style += ` color:var(--rose); font-weight:bold;`;
-        } else if (/OK/i.test(String(val))) {
-          style += ` color:var(--emerald);`;
-        }
-      }
-
-      if (c === 2) {
-        style += ` color:var(--gold3); font-weight:600;`;
-      }
-
-      if (c === 3) {
-        if (val === 'Shipment') style += ` color:#3b82f6;`;
-        else if (val === 'Sale' || val === 'Order') style += ` color:var(--emerald);`;
-        else if (val === 'Return') style += ` color:var(--orange);`;
-      }
-
-      cellsHtml += `<td style="${style}">${escapeHtml(String(val))}</td>`;
+      if (NUMBERS.includes(c) && c !== 6 && typeof val === 'number') val = val.toFixed(2);
+      const text = escapeHtml(String(val));
+      if (c === 3 && text) cellsHtml += `<td><span class="sim-kind ${kinds[val] || ''}">${text}</span></td>`;
+      else if (c === 11 && text) {
+        off = /VOID|CANCEL/i.test(String(val));
+        cellsHtml += `<td><span class="sim-state${off ? ' is-off' : /OK/i.test(String(val)) ? ' is-ok' : ''}">${text}</span></td>`;
+      } else cellsHtml += `<td class="${NUMBERS.includes(c) ? 'r' : ''}${c === 2 ? ' sim-book' : ''}">${text}</td>`;
     }
-
-    rowsHtml += `<tr style="background:${rowBg}; border-bottom:var(--stroke-hair) solid rgba(255,255,255,0.03); transition:background 0.15s;">${cellsHtml}</tr>`;
+    rowsHtml += `<tr${off ? ' class="is-void"' : ''}>${cellsHtml}</tr>`;
   });
   rowsBody.innerHTML = rowsHtml;
 }
