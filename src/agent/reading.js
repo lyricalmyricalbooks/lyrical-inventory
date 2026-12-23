@@ -114,11 +114,11 @@ export function splitCsv(raw, by = "") {
     const c = src[i];
     if (quoted) { if (c !== '"') cell += c; else if (src[i + 1] === '"') { cell += c; i += 1; } else quoted = false; }
     else if (c === '"' && !cell) quoted = true;
-    else if (c === sep) { rows.at(-1) .push(cell); cell = ""; }
-    else if (c === "\n") { rows.at(-1) .push(cell); cell = ""; rows.push([]); }
+    else if (c === sep) { rows.at(-1).push(cell); cell = ""; }
+    else if (c === "\n") { rows.at(-1).push(cell); cell = ""; rows.push([]); }
     else cell += c;
   }
-  rows.at(-1) .push(cell);
+  rows.at(-1).push(cell);
   return rows;
 }
 

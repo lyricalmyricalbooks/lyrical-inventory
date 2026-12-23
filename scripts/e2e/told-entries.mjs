@@ -119,7 +119,7 @@ await rig.run(async () => {
   await ask('Record these sales');
   await page.waitForFunction(() => document.querySelectorAll('.ag-desk .ag-entries').length === 3);
   const sent = await page.evaluate(() => JSON.stringify(window.__sent[0].contents));
-  check(sent.includes('Meadow Hymns') && !sent.includes('example.com'), 'the AI gets the rows, never the emails');
+  check(sent.includes('Meadow Hymns') && !/\w@\w/.test(sent), 'the AI gets the rows, never the emails');
   check((await page.locator('.ag-given').count()) === 0, 'the file leaves the box once it is sent');
   check((await card.locator('[data-action="intel.apply"]').textContent()) === 'Record all 2' && (await card.textContent()).includes('already recorded'), 'a sale already recorded starts unticked and says so');
   await card.scrollIntoViewIfNeeded();
