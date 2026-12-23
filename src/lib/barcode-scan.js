@@ -60,7 +60,7 @@ export function openCameraScanner({ onCode, onError, title = 'Scan a book' }, wi
   wrap.setAttribute('aria-label', title);
   wrap.innerHTML = `<div class="scan-box">
       <p class="scan-title">${escapeHtml(title)}</p>
-      <video class="scan-video" playsinline muted></video>
+      <div class="scan-view"><video class="scan-video" playsinline muted></video><i class="scan-frame" aria-hidden="true"></i></div>
       <p class="scan-hint">Hold the barcode on the back of the book inside the frame.</p>
       <button type="button" class="btn" data-scan-close>Cancel</button>
     </div>`;

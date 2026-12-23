@@ -2571,11 +2571,11 @@ function renderOrganizerTable() {
       ? `${escapeHtml(p.match.desc || '')}<br><span class="organizer-why">${escapeHtml(p.reasons.join(', '))}</span>`
       : (p.ambiguous
         ? '<span class="organizer-warn">Matches more than one expense</span>'
-        : '<span class="organizer-why">No match — filed by its own details</span>');
+        : '<span class="organizer-why">None. Filed by its own details.</span>');
     return `<tr class="${p.needsReview ? 'needs-review' : ''}">
-        <td><span class="organizer-src">${escapeHtml(p.source.name)}</span></td>
-        <td>${dest}</td>
-        <td>${matched}</td>
+        <td data-label="File"><span class="organizer-src">${escapeHtml(p.source.name)}</span></td>
+        <td data-label="Goes to">${dest}</td>
+        <td data-label="Matched expense">${matched}</td>
         <td><label class="organizer-skip"><input type="checkbox" ${p.skip ? 'checked' : ''} onchange="toggleOrganizerSkip(${i}, this.checked)"> Skip</label></td>
       </tr>`;
   }).join('')}</tbody></table>`;
@@ -2770,19 +2770,21 @@ function openCloudReceiptsModal() {
         const external = isExternalLink(u);
         const label = r.urls.length > 1 ? `Open ${i + 1}` : 'Open';
         return `<a href="${escapeHtml(u)}" target="_blank" rel="noopener" class="cloud-receipt-open">${label}${external ? ' ↗' : ''}</a>`;
-      }).join(' · ');
+      }).join('');
 
       const allExternal = r.urls.every(isExternalLink);
       const note = allExternal
-        ? '<span class="cloud-receipt-external">On another website — can be opened, but not saved into your folder</span>'
-        : `Will file into <strong>${escapeHtml(r.destination)}</strong>`;
+        ? '<span class="cloud-receipt-external">On another website. You can open it, but it can\'t be moved to your folder.</span>'
+        : `Goes into <strong>${escapeHtml(r.destination)}</strong>`;
 
-      return `<div class="cloud-receipt-row">
+      return `<div class="cloud-receipt-row${allExternal ? ' is-external' : ''}">
+        ${costIconHtml(r.cat)}
         <div class="cloud-receipt-main">
           <div class="cloud-receipt-desc">${escapeHtml(r.desc)}</div>
-          <div class="cloud-receipt-meta">${escapeHtml(r.date || '—')} · ${escapeHtml(r.cat)}${r.book ? ` · ${escapeHtml(r.book)}` : ''} · ${escapeHtml(fmt(r.amount, r.currency))}</div>
+          <div class="cloud-receipt-meta">${escapeHtml(r.date || 'No date')} · ${escapeHtml(r.cat)}${r.book ? ` · ${escapeHtml(r.book)}` : ''}</div>
           <div class="cloud-receipt-dest">${note}</div>
         </div>
+        <strong class="cloud-receipt-amount mono-num">${escapeHtml(fmt(r.amount, r.currency))}</strong>
         <div class="cloud-receipt-side">${links}</div>
       </div>`;
     }).join('')
@@ -3880,11 +3882,11 @@ function openBankCheckAt(id) {
 // and the shop's own sale alerts before the real receipts.
 const _RECEIPT_MAIL = `${RECEIPT_QUERY} ${RECEIPT_NOISE}`;
 const GMAIL_RECEIPT_PRESETS = [
-  { icon: '🕒', label: 'Past 7 days', query: `newer_than:7d ${_RECEIPT_MAIL}` },
-  { icon: '📅', label: 'Past 30 days', query: `newer_than:30d ${_RECEIPT_MAIL}` },
-  { icon: '📎', label: 'Has a PDF or photo', query: `newer_than:90d has:attachment (filename:pdf OR filename:jpg OR filename:jpeg OR filename:png) ${_RECEIPT_MAIL}` },
-  { icon: '🧾', label: 'Invoices & bills', query: `newer_than:1y (invoice OR bill) ${_RECEIPT_MAIL}` },
-  { icon: '📦', label: 'Shipping costs', query: `newer_than:1y (shipping OR postage OR label OR shippo OR courier) ${RECEIPT_NOISE}` }
+  { label: 'Past 7 days', query: `newer_than:7d ${_RECEIPT_MAIL}` },
+  { label: 'Past 30 days', query: `newer_than:30d ${_RECEIPT_MAIL}` },
+  { label: 'Has a PDF or photo', query: `newer_than:90d has:attachment (filename:pdf OR filename:jpg OR filename:jpeg OR filename:png) ${_RECEIPT_MAIL}` },
+  { label: 'Invoices & bills', query: `newer_than:1y (invoice OR bill) ${_RECEIPT_MAIL}` },
+  { label: 'Shipping costs', query: `newer_than:1y (shipping OR postage OR label OR shippo OR courier) ${RECEIPT_NOISE}` }
 ];
 let _activeGmailPresetIdx = -1;
 
@@ -3892,7 +3894,7 @@ function renderGmailChips() {
   const chipsContainer = $('email-gmail-chips');
   if (!chipsContainer) return;
   chipsContainer.innerHTML = GMAIL_RECEIPT_PRESETS.map((p, idx) => {
-    return `<button type="button" class="filter-chip${idx === _activeGmailPresetIdx ? ' active' : ''}" onclick="applyGmailPresetQuery(${idx})"><span aria-hidden="true">${p.icon}</span> ${escapeHtml(p.label)}</button>`;
+    return `<button type="button" class="filter-chip${idx === _activeGmailPresetIdx ? ' active' : ''}" onclick="applyGmailPresetQuery(${idx})">${escapeHtml(p.label)}</button>`;
   }).join('');
 }
 
@@ -4215,7 +4217,7 @@ function renderDirectGmailChips() {
   if (!chips) return;
   chips.innerHTML = GMAIL_RECEIPT_PRESETS.map((preset, index) => `
     <button type="button" class="filter-chip${index === _activeDirectGmailPresetIdx ? ' active' : ''}" aria-pressed="${index === _activeDirectGmailPresetIdx}" onclick="applyDirectGmailPresetQuery(${index})">
-      <span aria-hidden="true">${preset.icon}</span> ${escapeHtml(preset.label)}
+      ${escapeHtml(preset.label)}
     </button>`).join('');
 }
 
@@ -5975,10 +5977,10 @@ function applyBatchExpenseBulk(field) {
 }
 
 const BATCH_STATUS_LABEL = {
-  ready: '⏳ Not read yet',
-  scanning: '✨ Reading…',
-  scanned: '✓ Read',
-  failed: '⚠ Could not read',
+  ready: 'Not read yet',
+  scanning: 'Reading…',
+  scanned: 'Read',
+  failed: 'Could not read',
   manual: 'Typed in'
 };
 
@@ -5987,7 +5989,7 @@ function _batchExpenseStatusCell(row, ledgerIndex) {
   const conf = Number(row.confidence);
   const bits = [`<span class="bx-status bx-status-${row.status}">${BATCH_STATUS_LABEL[row.status] || ''}</span>`];
   if (row.status === 'scanned' && Number.isFinite(conf) && conf > 0 && conf < 0.5) {
-    bits.push(`<span class="bx-flag">low confidence — check the total</span>`);
+    bits.push(`<span class="bx-flag">hard to read, check the total</span>`);
   }
   if (dup === 'ledger') bits.push(`<span class="bx-flag bx-flag-warn">already in the ledger</span>`);
   if (dup === 'batch') bits.push(`<span class="bx-flag bx-flag-warn">same as a row above</span>`);
@@ -6008,7 +6010,7 @@ function renderBatchExpenseRows() {
   wrap.closest?.('.modal')?.classList.toggle('is-bx-empty', !rows.length);
 
   if (!rows.length) {
-    wrap.innerHTML = `<div class="empty-state bx-empty">Nothing staged yet. Drop your receipts above, or add a row to type one in by hand.</div>`;
+    wrap.innerHTML = `<div class="empty-state bx-empty">Nothing here yet. Drop your receipts above, or add a row and type one in.</div>`;
     _updateBatchExpenseSummary();
     return;
   }
@@ -6036,7 +6038,7 @@ function renderBatchExpenseRows() {
           <tr data-bx-row="${r.uid}"${_batchExpenseDuplicate(r, dupIndex) ? ' class="bx-dup"' : ''}>
             <td class="bx-col-check"><input type="checkbox" data-bx-include="${r.uid}" ${r.include !== false ? 'checked' : ''} aria-label="Include this expense"></td>
             <td class="bx-cell-file">
-              <div class="bx-fname" title="${escapeHtml(r.fileName || 'No receipt attached')}">${r.file ? `🧾 ${escapeHtml(r.fileName)}` : '<span class="bx-nofile">no receipt</span>'}</div>
+              <div class="bx-fname" title="${escapeHtml(r.fileName || 'No receipt attached')}">${r.file ? escapeHtml(r.fileName) : '<span class="bx-nofile">No receipt</span>'}</div>
               <div class="bx-status-wrap" data-bx-status="${r.uid}">${_batchExpenseStatusCell(r, dupIndex)}</div>
             </td>
             <td><input type="date" data-bx-uid="${r.uid}" data-bx-field="date" value="${escapeHtml(r.date || '')}" aria-label="Date"></td>
@@ -6045,14 +6047,14 @@ function renderBatchExpenseRows() {
               <input type="text" data-bx-uid="${r.uid}" data-bx-field="description" value="${escapeHtml(r.description || '')}" placeholder="What it was" aria-label="Description">
             </td>
             <td><select data-bx-uid="${r.uid}" data-bx-field="category" aria-label="Category">${catOptions(r.category)}</select></td>
-            <td><input type="text" data-bx-uid="${r.uid}" data-bx-field="reference" value="${escapeHtml(r.reference || '')}" placeholder="—" aria-label="Reference"></td>
+            <td><input type="text" data-bx-uid="${r.uid}" data-bx-field="reference" value="${escapeHtml(r.reference || '')}" placeholder="Ref" aria-label="Reference"></td>
             <td class="r bx-cell-amount">
               <select data-bx-uid="${r.uid}" data-bx-field="currency" aria-label="Currency">${curOptions(r.currency)}</select>
               <input type="number" inputmode="decimal" step="0.01" min="0" data-bx-uid="${r.uid}" data-bx-field="amount" value="${r.amount === '' ? '' : escapeHtml(String(r.amount))}" placeholder="0.00" aria-label="Amount">
             </td>
             <td class="bx-col-actions">
-              ${r.file ? `<button class="btn sm" type="button" title="Read this receipt again" aria-label="Read this receipt again" onclick="rescanBatchExpenseRow(${jsArg(r.uid)})">✨</button>` : ''}
-              <button class="btn sm" type="button" title="Remove this row" aria-label="Remove this row" onclick="removeBatchExpenseRow(${jsArg(r.uid)})">🗑️</button>
+              ${r.file ? `<button class="btn sm" type="button" title="Read this receipt again" aria-label="Read this receipt again" onclick="rescanBatchExpenseRow(${jsArg(r.uid)})"><span class="lead-emoji" aria-hidden="true">✨</span></button>` : ''}
+              <button class="btn sm" type="button" title="Remove this row" aria-label="Remove this row" onclick="removeBatchExpenseRow(${jsArg(r.uid)})"><span class="lead-emoji" aria-hidden="true">🗑️</span></button>
             </td>
           </tr>`).join('')}
         </tbody>

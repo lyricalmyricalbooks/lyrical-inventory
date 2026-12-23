@@ -298,7 +298,7 @@ async function mountReceiptFinder(element, dependencies) {
     <header class="rf-head">
       <div class="rf-head-text">
         <p class="rf-crumb" data-rf-crumb><button type="button" class="rf-crumb-link" data-rf-view-btn="inbox">Receipts</button> <span aria-hidden="true">›</span> Settings</p>
-        <h3 class="rf-title" data-rf-title tabindex="-1">Receipts</h3>
+        <h3 class="rf-title" data-rf-title tabindex="-1">Found in Gmail</h3>
         <p class="rf-statusline"><span class="finder-dot is-ok" data-rf-dot aria-hidden="true"></span><span data-rf-statusline></span></p>
       </div>
       <div class="rf-head-actions">
@@ -751,7 +751,7 @@ function sumText(drafts) {
 function renderView(piles) {
   setView(view);
   const settings = view === 'settings';
-  host.querySelector('[data-rf-title]').textContent = settings ? 'Where receipts come from' : 'Receipts';
+  host.querySelector('[data-rf-title]').textContent = settings ? 'Where receipts come from' : 'Found in Gmail';
   host.querySelector('[data-rf-crumb]').hidden = !settings;
   host.querySelector('[data-rf-statusline]').textContent = statusLine();
   host.querySelector('[data-rf-dot]').className = `finder-dot is-${tokenLive() ? 'ok' : state.account ? 'warn' : 'off'}`;

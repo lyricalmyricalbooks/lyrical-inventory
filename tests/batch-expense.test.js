@@ -750,7 +750,7 @@ describe('batch expense — the sheet against index.html', () => {
     expect(document.querySelectorAll('#bx-dest .bx-dest-btn')).toHaveLength(2);
     expect(document.getElementById('bx-trip-options').innerHTML).toContain('Toronto Fair');
     expect(document.getElementById('bx-bulk-cat').innerHTML).toContain('Sales Processing Fees');
-    expect(document.getElementById('bx-rows').textContent).toMatch(/Nothing staged/);
+    expect(document.getElementById('bx-rows').textContent).toMatch(/Nothing here yet/);
   });
 
   it('writes an edited amount back to the row it was typed into', () => {

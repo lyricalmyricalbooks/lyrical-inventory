@@ -78,5 +78,5 @@ test('the import confirm button starts disabled, with the hint shown, until a fi
   expect(main).toMatch(/setImportReady\(kinds\.fresh > 0 \|\| refunds > 0\);/);
   expect(main).toMatch(/_importRows = \[\];\s*_importRefundNums = \[\];\s*setImportReady\(false\);/);
   // The Sheets restore path reuses the same pop-up and must stay enabled.
-  expect(main).toMatch(/Restore database \(\$\{recordRows\.length\} rows\)`;\s*\}\s*setImportReady\(true\);/);
+  expect(main).toMatch(/Restore \$\{recordRows\.length\} record[^\n]*;\s*\}\s*setImportReady\(true\);/);
 });

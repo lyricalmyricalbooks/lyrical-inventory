@@ -2632,14 +2632,14 @@
     <label class="dropzone bx-dropzone" id="bx-dropzone" ondragover="batchExpenseDragOver(event)" ondragleave="batchExpenseDragLeave(event)" ondrop="batchExpenseDrop(event)">
       <div class="dz-icon">🧾</div>
       <div class="dz-title">Drop the whole pile of receipts here</div>
-      <div class="dz-sub">Photos or PDFs — pick as many at once as you like, or <span class="dz-link">browse</span></div>
+      <div class="dz-sub">Photos or PDFs, as many as you like, or <span class="dz-link">browse</span></div>
       <input type="file" id="bx-files" accept="image/*,.pdf" multiple hidden onchange="batchExpenseFilesChosen()">
     </label>
     <div class="bx-intake-side">
       <button class="btn gold" type="button" id="bx-scan-btn" onclick="scanAllBatchExpenses()"><span class="lead-emoji" aria-hidden="true">✨ </span>AI Scan</button>
       <div class="bx-hint" id="bx-scan-hint"></div>
       <button class="btn outline" type="button" onclick="batchExpenseAddBlankRow()"><span class="lead-emoji" aria-hidden="true">➕ </span>Add a row with no receipt</button>
-      <div class="bx-hint">For anything you paid without getting a receipt — parking, a market table fee, a cash purchase.</div>
+      <div class="bx-hint">For parking, a table fee or anything paid in cash.</div>
     </div>
   </div>
 
@@ -2649,11 +2649,13 @@
   </div>
 
   <div class="bx-toolbar bx-toolbar-trip" id="bx-trip-wrap">
-    <label for="bx-trip">Trip / project <span class="bx-opt">optional — applied to every expense in this batch</span></label>
+    <label for="bx-trip">Trip / project <span class="bx-opt">optional, for all of these</span></label>
     <input type="text" id="bx-trip" list="bx-trip-options" autocomplete="off" placeholder="e.g. Toronto Book Fair · Oct 2025">
     <datalist id="bx-trip-options"></datalist>
   </div>
 
+  <details class="bx-bulk">
+  <summary>Change several at once</summary>
   <div class="bx-toolbar">
     <div class="bx-toolbar-group">
       <button class="btn sm" type="button" onclick="toggleAllBatchExpenses(true)">Select all</button>
@@ -2667,6 +2669,7 @@
       <button class="btn sm" type="button" onclick="applyBatchExpenseBulk('date')">Apply date</button>
     </div>
   </div>
+  </details>
 
   <div id="bx-rows"></div>
 
@@ -2778,8 +2781,7 @@
     <button type="button" class="btn tx modal-close-btn" onclick="closeReceiptOrganizer()" aria-label="Close dialog" title="Close (Esc)">✕</button>
   </div>
   <div class="organizer-intro">
-    Point this at a folder of receipts and it will work out the date, who it was paid to, the amount and the category for each one — then copy them into a new folder, sorted by year and category and renamed so they sort by date.
-    <strong>Your original folder is never changed.</strong> Nothing is renamed, moved or deleted there.
+    Pick a folder of receipts. Each one is read, renamed and copied into a new folder, by year and category. <strong>Your own folder is never changed.</strong>
   </div>
   <div class="organizer-actions">
     <button class="btn gold outline sm" type="button" onclick="chooseOrganizerSource()"><span class="lead-emoji" aria-hidden="true">📁 </span>Choose the folder…</button>
@@ -2825,9 +2827,7 @@
     </div>
     <button type="button" class="btn tx modal-close-btn" onclick="closeCloudReceiptsModal()" aria-label="Close dialog" title="Close (Esc)">✕</button>
   </div>
-  <div style="font-size:var(--text-sm); color:var(--text3); margin-top:-6px; margin-bottom:14px;">
-    <span id="cloud-receipts-count"></span> — these are saved online and open in a new tab. Moving them files each one into your receipts folder by year and category, then clears the cloud copy.
-  </div>
+  <p class="cr-intro"><strong id="cloud-receipts-count"></strong><span>Moving them puts each one in your receipts folder, by year and category, then clears the online copy.</span></p>
   <div id="cloud-receipts-body" class="cloud-receipts-list"></div>
   <div class="modal-footer" role="dialog" aria-modal="true">
     <button class="btn" onclick="closeCloudReceiptsModal()">Close</button>
@@ -2844,53 +2844,33 @@
     </div>
     <button type="button" class="btn tx modal-close-btn" onclick="attemptCloseModal('inventory-valuation-modal')" aria-label="Close dialog" title="Close (Esc)">✕</button>
   </div>
-  <div style="font-size:var(--text-sm); color:var(--text3); margin-top:-6px; margin-bottom:16px;">
-    Balance Sheet asset audit across warehouse on-hand stock and partner store consignment inventory.
-  </div>
+  <p class="iv-intro">Every unsold copy you own, at home and in shops. The first figure is the one that goes on your balance sheet.</p>
 
-  <!-- Summary KPI Cards -->
-  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px; margin-bottom:20px;">
-    <div style="background:var(--cream2); border:var(--stroke-hair) solid var(--gold-line); border-radius:var(--r); padding:12px 16px;">
-      <div style="font-size:var(--text-2xs); font-weight:700; text-transform:uppercase; color:var(--text3); letter-spacing:.05em;">Total Cost Basis (Asset)</div>
-      <div id="iv-stat-cost-cad" style="font-family:var(--font-mono); font-size:var(--text-xl); font-weight:700; color:var(--gold-text); margin:4px 0;">$0.00 CAD</div>
-      <div style="font-size:var(--text-2xs); color:var(--text3);">Balance Sheet Asset Value</div>
-    </div>
-    <div style="background:var(--cream2); border:var(--stroke-hair) solid var(--border); border-radius:var(--r); padding:12px 16px;">
-      <div style="font-size:var(--text-2xs); font-weight:700; text-transform:uppercase; color:var(--text3); letter-spacing:.05em;">Total Retail MSRP Value</div>
-      <div id="iv-stat-retail-cad" style="font-family:var(--font-mono); font-size:var(--text-xl); font-weight:700; color:var(--green); margin:4px 0;">$0.00 CAD</div>
-      <div style="font-size:var(--text-2xs); color:var(--text3);">Potential Unsold Retail Value</div>
-    </div>
-    <div style="background:var(--cream2); border:var(--stroke-hair) solid var(--border); border-radius:var(--r); padding:12px 16px;">
-      <div style="font-size:var(--text-2xs); font-weight:700; text-transform:uppercase; color:var(--text3); letter-spacing:.05em;">Unsold Inventory Units</div>
-      <div id="iv-stat-unsold-units" style="font-family:var(--font-mono); font-size:var(--text-xl); font-weight:700; color:var(--text); margin:4px 0;">0 units</div>
-      <div id="iv-stat-unsold-sub" style="font-size:var(--text-2xs); color:var(--text3);">0 On-Hand · 0 Consigned</div>
-    </div>
-    <div style="background:var(--cream2); border:var(--stroke-hair) solid var(--border); border-radius:var(--r); padding:12px 16px;">
-      <div style="font-size:var(--text-2xs); font-weight:700; text-transform:uppercase; color:var(--text3); letter-spacing:.05em;">Weighted Profit Margin</div>
-      <div id="iv-stat-margin-pct" style="font-family:var(--font-mono); font-size:var(--text-xl); font-weight:700; color:var(--gold-text); margin:4px 0;">0%</div>
-      <div id="iv-stat-margin-sub" style="font-size:var(--text-2xs); color:var(--text3);">$0.00 CAD Total Potential Profit</div>
-    </div>
+  <div class="iv-tiles">
+    <div class="iv-tile is-cost"><span>What it cost you</span><strong id="iv-stat-cost-cad">$0.00 CAD</strong><small>Your balance sheet figure</small></div>
+    <div class="iv-tile is-retail"><span>What it would sell for</span><strong id="iv-stat-retail-cad">$0.00 CAD</strong><small>At full cover price</small></div>
+    <div class="iv-tile is-units"><span>Unsold copies</span><strong id="iv-stat-unsold-units">0</strong><small id="iv-stat-unsold-sub">0 at home, 0 in shops</small></div>
+    <div class="iv-tile is-margin"><span>Profit if it all sells</span><strong id="iv-stat-margin-sub">$0.00 CAD</strong><small id="iv-stat-margin-pct">0% of the sale price</small></div>
   </div>
 
   <div id="iv-adjustment-history" class="inventory-adjustment-history" aria-live="polite"></div>
 
-  <!-- Book Asset Table -->
-  <div class="tbl-wrap" style="max-height:55vh; overflow-y:auto; border:var(--stroke-hair) solid var(--border); border-radius:var(--r);">
-    <table class="tbl" style="width:100%; font-size:var(--text-sm);">
+  <div class="tbl-wrap iv-table-wrap">
+    <table class="tbl iv-table">
       <thead>
         <tr>
-          <th>Book Title &amp; ISBN</th>
-          <th class="r">On-Hand</th>
-          <th class="r">Consigned</th>
-          <th class="r">Total Unsold</th>
-          <th class="r">Unit Cost</th>
-          <th class="r">MSRP</th>
-          <th class="r">Asset Cost (CAD)</th>
-          <th class="r">Retail Value (CAD)</th>
+          <th>Book</th>
+          <th class="r">At home</th>
+          <th class="r">In shops</th>
+          <th class="r">Unsold</th>
+          <th class="r">Cost each</th>
+          <th class="r">Price each</th>
+          <th class="r">Cost (CAD)</th>
+          <th class="r">Would sell for (CAD)</th>
         </tr>
       </thead>
       <tbody id="iv-modal-table-body"></tbody>
-      <tfoot id="iv-modal-table-foot" style="font-weight:700; background:var(--cream2);"></tfoot>
+      <tfoot id="iv-modal-table-foot"></tfoot>
     </table>
   </div>
 
@@ -2898,7 +2878,7 @@
        closed the dialog one level too far out — ending #pw-app early and
        leaving every panel below (Tax Centre, POS, Shipping, Settings…) outside
        the app column, sliding under the sidebar. -->
-  <div style="font-size:var(--text-xs); color:var(--text3); margin-top:var(--space-2);">* FX conversion rates applied automatically to non-CAD currencies.</div>
+  <p class="iv-note">Other currencies are turned into Canadian dollars at today's rate.</p>
 
   <!-- One button group, so a phone keeps Close and Download in view and folds
        Print and Adjust behind "More actions" instead of pinning five rows over
@@ -2907,9 +2887,9 @@
   <div class="modal-footer">
     <div class="iv-footer-actions" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; width:100%; justify-content:flex-end;">
       <button type="button" class="btn" onclick="attemptCloseModal('inventory-valuation-modal')">Close</button>
-      <button type="button" class="btn gold" onclick="downloadInventoryValuationCSV()"><span class="lead-emoji" aria-hidden="true">📥 </span>Download CSV / Excel</button>
-      <button type="button" class="btn gold outline" onclick="printInventoryValuationReport()"><span class="lead-emoji" aria-hidden="true">🖨️ </span>Print Report</button>
-      <button type="button" class="btn tag iv-adjust-btn" onclick="openInventoryWriteOffModal()" style="color:var(--red); border-color:var(--border);" title="Document a Section 10 valuation or physical inventory disposal"><span class="lead-emoji" aria-hidden="true">📉 </span>Adjust Inventory</button>
+      <button type="button" class="btn gold" onclick="downloadInventoryValuationCSV()"><span class="lead-emoji" aria-hidden="true">📥 </span>Download for Excel</button>
+      <button type="button" class="btn gold outline" onclick="printInventoryValuationReport()"><span class="lead-emoji" aria-hidden="true">🖨️ </span>Print</button>
+      <button type="button" class="btn iv-adjust-btn" onclick="openInventoryWriteOffModal()" title="Record a lower year-end value, or copies that were damaged or thrown away"><span class="lead-emoji" aria-hidden="true">📉 </span>Write stock down</button>
     </div>
   </div>
 </div></div>
@@ -3529,15 +3509,15 @@
       <!-- Direct Gmail import: archives the original messages without AI extraction. -->
       <div id="email-panel-direct" role="tabpanel" aria-labelledby="email-tab-direct" style="display:none;">
         <div class="email-ai-assistant-card email-direct-import-card">
-          <div class="email-ai-spark" aria-hidden="true">✉️</div>
+          <div class="email-ai-spark" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-mail"/></svg></div>
           <div class="email-ai-copy">
-            <strong>Keep receipts exactly as they were sent.</strong> No AI reads this mail. Each email and its attachments are saved to your receipts, and you add the amount later — handy for anything you just need on file.
+            <strong>Keep receipts exactly as they were sent.</strong> No AI reads this mail. Each email and its attachments go into your receipts, and you add the amount later.
           </div>
         </div>
         <div class="email-search-row">
           <div class="email-search-input-wrap">
             <span class="email-search-icon" aria-hidden="true">🔍</span>
-            <input type="search" id="email-direct-search-query" class="email-search-input" placeholder="Shop, supplier or keyword — or pick a period below" aria-label="Search Gmail to import without AI" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();searchDirectGmailEmails();}">
+            <input type="search" id="email-direct-search-query" class="email-search-input" placeholder="Shop, supplier or keyword, or pick a period below" aria-label="Search Gmail to import without AI" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();searchDirectGmailEmails();}">
           </div>
           <button type="button" class="btn gold email-search-action-btn" id="email-direct-search-btn" onclick="searchDirectGmailEmails()">Search Gmail</button>
         </div>
@@ -5378,27 +5358,24 @@
     <div class="modal-title" role="dialog" aria-modal="true">
       <div class="modal-title-left">
         <span class="modal-title-badge" aria-hidden="true">📦</span>
-        <span>Shipping Address Preview</span>
+        <span>Shipping address</span>
       </div>
       <button type="button" class="btn tx modal-close-btn" onclick="attemptCloseModal('bc-address-preview')" aria-label="Close dialog" title="Close (Esc)">✕</button>
     </div>
-    <div style="font-size:var(--text-sm); color:var(--text3); margin-bottom:1rem;" id="bc-addr-order-subtitle">Order details</div>
+    <div class="ad-order" id="bc-addr-order-subtitle">Order details</div>
 
-    <div class="card" style="margin-bottom:1rem; padding:1rem 1.25rem; border-left:var(--stroke) solid var(--gold-line); background:var(--bg2, var(--cream2));">
-      <div style="font-size:var(--text-md); font-weight:700; color:var(--text); margin-bottom:8px;" id="bc-addr-name">—</div>
-      <div style="font-size:var(--text-base); color:var(--text2); line-height:1.6;" id="bc-addr-lines">—</div>
-      <div style="font-size:var(--text-sm); color:var(--text3); margin-top:10px; border-top:var(--stroke-hair) dashed var(--border); padding-top:8px; display:flex; flex-direction:column; gap:4px;">
+    <div class="ad-label">
+      <div class="ad-name" id="bc-addr-name">—</div>
+      <div class="ad-lines" id="bc-addr-lines">—</div>
+      <div class="ad-contact">
         <div id="bc-addr-phone">Phone: —</div>
         <div id="bc-addr-email">Email: —</div>
       </div>
     </div>
 
-    <div class="modal-footer" role="dialog" aria-modal="true" style="justify-content:space-between;">
-      <button class="btn" onclick="attemptCloseModal('bc-address-preview')">Close</button>
-      <div style="display:flex; gap:8px;">
-        <button class="btn gold" id="bc-addr-copy-btn"><span class="lead-emoji" aria-hidden="true">📋 </span>Copy Address</button>
-        <button class="btn gold" id="bc-addr-ship-btn"><span class="lead-emoji" aria-hidden="true">📦 </span>Open in Shipping</button>
-      </div>
+    <div class="modal-footer" role="dialog" aria-modal="true">
+      <button class="btn" id="bc-addr-copy-btn"><span class="lead-emoji" aria-hidden="true">📋 </span>Copy address</button>
+      <button class="btn gold" id="bc-addr-ship-btn"><span class="lead-emoji" aria-hidden="true">📦 </span>Open in Shipping</button>
     </div>
   </div>
 </div>
@@ -5988,7 +5965,7 @@
 <!-- clear anyone who paid by transfer or cash before a      -->
 <!-- reminder goes out to them.                              -->
 <!-- ═══════════════════════════════════════════════════════ -->
-<div class="overlay no-print" id="m-reminder-review" style="display:none;"><div class="modal" role="dialog" aria-modal="true" style="max-width:680px;">
+<div class="overlay no-print" id="m-reminder-review" style="display:none;"><div class="modal" role="dialog" aria-modal="true" style="max-width:860px;">
   <div class="modal-title" role="dialog" aria-modal="true">
     <div class="modal-title-left">
       <span class="modal-title-badge" aria-hidden="true">📋</span>
@@ -5996,10 +5973,8 @@
     </div>
     <button type="button" class="btn tx modal-close-btn" onclick="attemptCloseModal('reminder-review')" aria-label="Close dialog" title="Close (Esc)">✕</button>
   </div>
-  <div style="font-size:var(--text-sm);color:var(--text3);margin-bottom:14px;line-height:1.6;">
-    These customers get an automatic reminder tomorrow. If any of them have already paid you by bank transfer or in cash, mark them paid now and nothing is sent.
-    <div id="reminder-review-count" style="margin-top:6px;font-size:var(--text-3xs);font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--text3);"></div>
-  </div>
+  <p class="rr-intro">These customers get a reminder tomorrow. If someone has already paid you, mark them paid and nothing is sent.</p>
+  <div id="reminder-review-count" class="rr-count"></div>
 
   <div id="reminder-review-body"></div>
 
@@ -6071,9 +6046,7 @@
         </table>
       </div>
     </div>
-    <div id="import-warning-box" style="margin-top:1rem;padding:10px 14px;background:var(--amber-bg);border-radius:var(--r2);border-left:var(--stroke) solid var(--amber);font-size:var(--text-sm);color:var(--amber);">
-      ⚠ This will <strong>add</strong> these rows to the current book's history. It will not overwrite existing data. Stock and revenue will be recalculated.
-    </div>
+    <div id="import-warning-box" class="cm-note">These orders are <strong>added</strong> to this book's history. Nothing already there is changed. Stock and sales are worked out again.</div>
     <div class="modal-footer" role="dialog" aria-modal="true">
       <button class="btn" onclick="attemptCloseModal('import')">Cancel</button>
       <button class="btn gold" id="import-confirm-btn" onclick="confirmImport()" disabled>Import <span id="import-count">0</span> orders</button>
@@ -7050,9 +7023,9 @@
       </div>
       <button type="button" class="btn tx modal-close-btn" onclick="attemptCloseModal('restore-book')" aria-label="Close dialog" title="Close (Esc)">✕</button>
     </div>
-    <div id="restore-book-subtitle" style="font-size:var(--text-sm);color:var(--text2);line-height:1.55;margin-bottom:4px;"></div>
-    <div style="font-size:var(--text-xs);color:var(--text3);line-height:1.5;margin-bottom:12px;">Pick the book to restore. Only that book's catalog entry, inventory, history and consignment ledger are overwritten from this snapshot — every other book and all your settings stay exactly as they are now.</div>
-    <div id="restore-book-list" style="overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:8px;"></div>
+    <div id="restore-book-subtitle" class="rb-from"></div>
+    <p class="rb-intro">Only the book you pick goes back to how it was: its details, stock, sales and shop records. Your other books and settings stay as they are.</p>
+    <div id="restore-book-list" class="rb-list"></div>
     <div class="modal-footer" role="dialog" aria-modal="true">
       <button type="button" class="btn" onclick="attemptCloseModal('restore-book')">Cancel</button>
     </div>
