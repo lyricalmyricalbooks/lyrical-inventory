@@ -28,13 +28,13 @@ function rowHtml(r, { b, esc, open, several, saved }) {
     l.money ? `<b class="intel-fig">${esc(amount(l.money, l.cur))}</b>` : '',
     l.now === undefined || r.off || missed ? '' : `<small class="intel-fig" aria-label="${esc(`${l.was} here before, ${l.now} after`)}">${l.was} → <strong>${l.now}</strong> here</small>`,
   ].join('');
-  const tick = open && several
+  const tick = open && (several || r.off)
     ? `<button type="button" class="intel-tick ${r.off ? '' : 'is-on'}" role="switch" aria-checked="${r.off ? 'false' : 'true'}" aria-label="${esc(`Record: ${l.title}`)}" data-action="intel.toggle" data-batch="${esc(b.id)}" data-ref="${esc(r.ref)}">${r.off ? '' : '✓'}</button>`
     : '';
   const sub = [r.who ? `For ${r.who}` : '', l.sub].filter(Boolean).join(' · ');
-  const notes = open && !r.off ? r.notes : [];
+  const notes = open ? r.notes : [];
   return `<li class="ag-entered${r.off || missed ? ' is-off' : ''}"><span class="ag-entered-look" data-tone="${tone}">${svg(path)}</span>
-    <div class="ag-entered-what"><strong>${esc(l.title)}</strong>${sub ? `<small>${esc(sub)}</small>` : ''}${notes.map((n) => `<small>${esc(n)}</small>`).join('')}${
+    <div class="ag-entered-what"><strong>${esc(l.title)}</strong>${sub ? `<small>${esc(sub)}</small>` : ''}${notes.map((n) => `<small class="ag-entered-note">${esc(n)}</small>`).join('')}${
       open && r.stop ? `<p class="ag-problem">${esc(r.stop)}</p>` : missed ? '<p class="ag-problem">Not recorded</p>' : r.off && !open ? '<small>Left out</small>' : ''}</div>
     <div class="ag-entered-figures">${figures}</div>${tick}</li>`;
 }
@@ -54,7 +54,7 @@ export function entriesHtml(b, card, esc) {
     ${total ? `<p class="ag-entries-total">${total}</p>` : ''}
     ${b.problem ? `<p class="ag-problem">${esc(b.problem)}</p>` : ''}
     ${open && b.rejected?.length ? `<div class="ag-entries-left"><strong>Not on this card</strong>${b.rejected.map((r) => `<p>${esc(r.reason)}</p>`).join('')}</div>` : ''}
-    ${open ? `<div class="ag-answer"><button type="button" class="ag-b ag-b-ink" data-action="intel.apply" data-batch="${esc(b.id)}"${count && !card.blocked ? '' : ' disabled'}>${count === 1 ? 'Record it' : `Record all ${count}`}</button><button type="button" class="ag-b" data-action="intel.dismiss" data-batch="${esc(b.id)}">Leave it out</button></div>` : ''}
+    ${open ? `<div class="ag-answer"><button type="button" class="ag-b ag-b-ink" data-action="intel.apply" data-batch="${esc(b.id)}"${count && !card.blocked ? '' : ' disabled'}>${count === 1 ? 'Record it' : count ? `Record all ${count}` : 'Nothing ticked'}</button><button type="button" class="ag-b" data-action="intel.dismiss" data-batch="${esc(b.id)}">Leave it out</button></div>` : ''}
     ${done && !b.undone && b.agentId ? `<div class="ag-answer"><button type="button" class="ag-b ag-b-sm" data-agent="undo-entries" data-key="execution-${esc(b.agentId)}">Undo</button></div>` : ''}
   </section>`;
 }

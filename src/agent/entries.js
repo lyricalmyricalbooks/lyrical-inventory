@@ -11,7 +11,7 @@ const N = { type: 'NUMBER' };
 const WHOLE = { type: 'INTEGER' };
 const DAY = { type: 'STRING', description: 'YYYY-MM-DD' };
 export const ENTRY_TYPES = ['sale', 'gift', 'cost', 'sent_to_shop', 'shop_sold', 'shop_returned', 'reprint', 'new_shop', 'new_book', 'new_fair'];
-const MAX_ENTRIES = 20;
+const MAX_ENTRIES = 50;
 
 export const entriesTool = {
   name: 'recordEntries',
@@ -253,9 +253,33 @@ export function checkEntries(entries, ctx) {
   });
 }
 
+const ALREADY = 'One just like this is already recorded.';
+/**
+ * Whether the records already hold an entry like this one: the same book, copies, day and price, or the same cost.
+ * Each record answers for one entry only, so two real sales alike on one day are not both doubted.
+ */
+function alreadyThere(ctx) {
+  const used = new Set();
+  const same = (a, b) => Math.abs((Number(a) || 0) - (Number(b) || 0)) < 0.005;
+  return (e) => {
+    const s = ctx.states?.[e.bookId] || {};
+    const each = e.price ?? Number(ctx.books?.[e.bookId]?.listPrice);
+    const ledger = (type) => (s.ledger || []).filter((r) => r.type === type && r.date === e.date && Number(r.qty) === e.qty && key(r.storeName) === key(e.shopName));
+    const like = {
+      sale: () => (s.hist || []).filter((h) => !h.consignmentLink && h.date === e.date && Number(h.qty) === e.qty && same(h.price, each)),
+      dropoff: () => ledger('Shipment'),
+      shopsale: () => ledger('Sale'),
+      expense: () => (e.bookId ? s.expenses || [] : ctx.taxCenter?.businessExpenses || []).filter((c) => c.date === e.date && same(c.origAmount ?? c.amount, e.amount)),
+    }[e.type]?.() || [];
+    const hit = like.find((r) => !used.has(r));
+    if (hit) used.add(hit);
+    return Boolean(hit);
+  };
+}
+
 /**
  * args (the AI's) → `{ ok, batch }` for the card, or `{ ok: false, error, rejected }`.
- * ctx: { books, states, taxCenter, today, categories, categorize, baseCurrency }
+ * ctx: { books, states, taxCenter, today, categories, categorize, baseCurrency, given (from a list or message the owner handed over: what is already recorded starts unticked) }
  */
 export function prepareEntries(args, ctx) {
   const list = Array.isArray(args?.entries) ? args.entries : [];
@@ -265,13 +289,19 @@ export function prepareEntries(args, ctx) {
   const kept = [];
   const rejected = [];
   const reprinted = new Set();
+  const known = alreadyThere(ctx);
   const take = (entry, extra = []) => {
+    const again = known(entry);
+    if (again && ctx.given) {
+      kept.push({ entry, line: lineOf(entry, world, world, { blocking: [ALREADY] }), notes: [ALREADY], off: true });
+      return;
+    }
     const out = step(world, entry.type === 'reprint' && reprinted.has(entry.bookId) ? { ...entry, moved: true } : entry, ctx);
     if (out.result.blocking.length) { rejected.push({ at: '', reason: out.result.blocking.join(' ') }); return; }
     if (entry.type === 'reprint') reprinted.add(entry.bookId);
     const line = lineOf(entry, world, out.world, out.result);
     world = out.world;
-    kept.push({ entry, line, notes: extra });
+    kept.push({ entry, line, notes: again ? [...extra, `${ALREADY} Leave this out if it is the same one.`] : extra });
   };
   for (const raw of list) {
     const got = read(raw, world, ctx);
@@ -279,8 +309,8 @@ export function prepareEntries(args, ctx) {
     const e = got.entry;
     // A shop that already sells another book is put on this one's list too, with the details it has there.
     if (e.type === 'dropoff' && !shopInBook(world.states[e.bookId]?.stores, e.shopName)) {
-      const known = shopElsewhere(world.states, e.shopName);
-      if (known) take({ type: 'newshop', date: e.date, include: true, bookId: e.bookId, shopName: known.name, rate: known.rate ?? 40, city: known.city || '' });
+      const shop = shopElsewhere(world.states, e.shopName);
+      if (shop) take({ type: 'newshop', date: e.date, include: true, bookId: e.bookId, shopName: shop.name, rate: shop.rate ?? 40, city: shop.city || '' });
       else if (e.shopName) { rejected.push({ at: '', reason: `${e.shopName} is not one of the shops yet. If it is a new shop, send new_shop first in the same call.` }); continue; }
     }
     take(e, got.notes);
@@ -291,9 +321,11 @@ export function prepareEntries(args, ctx) {
     before: null, beforeText: line.was === undefined ? '' : `${line.was} here`, after: null,
     afterText: line.now === undefined ? '' : `${line.now} here`, risk: 'money', ...(notes?.length ? { said: notes } : {}),
   }))));
+  const skipped = items.filter((_i, n) => kept[n].off).map((i) => i.ref);
   return {
-    ok: true, ready: items.map((i) => lineText(i.line)), rejected,
-    batch: { kind: 'entries', summary: items.length === 1 ? items[0].record : `${items.length} things to record`, items, rejected, warnings: [], ...(args.replaces === true ? { replaces: true } : {}) },
+    ok: true, ready: items.filter((i) => !skipped.includes(i.ref)).map((i) => lineText(i.line)), rejected,
+    ...(skipped.length ? { alreadyRecorded: items.filter((i) => skipped.includes(i.ref)).map((i) => lineText(i.line)) } : {}),
+    batch: { kind: 'entries', summary: items.length === 1 ? items[0].record : `${items.length} things to record`, items, rejected, warnings: [], ...(skipped.length ? { skipped } : {}), ...(args.replaces === true ? { replaces: true } : {}) },
   };
 }
 

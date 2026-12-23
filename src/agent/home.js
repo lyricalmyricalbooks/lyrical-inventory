@@ -7,6 +7,7 @@ import { ICONS, noteRows, renderNote, renderRules, renderYes, renderYesBar } fro
 import { renderEntry, renderFind, renderRecordList } from './views/record-view.js';
 import { renderOpenJobs } from './views/jobs-view.js';
 import { JOB_MENU } from './jobs.js';
+import { createGiven } from './given.js';
 import { websiteAdmin } from '../lib/app-switch.js';
 import './home.css';
 
@@ -28,18 +29,22 @@ export function createHome(host) {
   desk.innerHTML = `<section class="ag-tile ag-chat" aria-label="Chat">
       <div class="ag-talk-head"><button type="button" class="ag-b ag-b-sm" data-agent="today">Today's list</button><span data-slot="model"></span><button type="button" class="ag-b ag-b-sm" data-agent="new-chat">New chat</button></div>
       <div class="ag-scroll"><div data-slot="draft"></div><div class="ag-note" data-part="note"></div><div class="ag-open-small ag-phone-only" data-part="jobs-small"></div><div data-slot="conversation"></div><div id="ag-home-ledger"></div><div data-part="yes-bar"></div></div>
-      <form class="ag-asks" id="ag-ask-form"><button type="button" class="ag-round ag-jobs" popovertarget="ag-jobs" aria-label="Bigger jobs" title="Bigger jobs" hidden>${ICONS.jobs}</button><label class="sr-only" for="ag-ask">Ask, or tell me what happened</label>
+      <div class="ag-given-wrap" data-slot="given" hidden></div>
+      <form class="ag-asks" id="ag-ask-form"><button type="button" class="ag-round ag-jobs" popovertarget="ag-jobs" aria-label="Add a file or pick a job" title="Add a file or pick a job">${ICONS.add}</button><label class="sr-only" for="ag-ask">Ask, or tell me what happened</label>
         <textarea id="ag-ask" rows="1" enterkeyhint="send" autocomplete="off" placeholder="Ask, or tell me what happened"></textarea>
         <button type="button" class="ag-round ag-mic" data-agent="voice" data-key="home" aria-label="Speak" title="Speak">${ICONS.mic}</button>
         <button type="submit" class="ag-round ag-send" aria-label="Ask" title="Ask">${ICONS.send}</button>
         <button type="button" class="ag-round ag-send ag-stop" data-agent="stop" aria-label="Stop" title="Stop" hidden>${ICONS.stop}</button></form>
-      <div class="cl-menu ag-jobs-menu" id="ag-jobs" popover aria-label="Bigger jobs">${JOB_MENU.map((j, i) => `<button type="button" class="cl-menu-item" data-agent="job-pick" data-key="${i}"><span><strong>${esc(j.title)}</strong><small>${esc(j.sub)}</small></span></button>`).join('')}</div>
+      <div class="cl-menu ag-jobs-menu" id="ag-jobs" popover aria-label="Add a file or pick a job"><button type="button" class="cl-menu-item ag-jobs-file" data-agent="given-pick"><span><strong>Give it a file</strong><small>A spreadsheet or a saved message. You can also paste one</small></span></button>${JOB_MENU.map((j, i) => `<button type="button" class="cl-menu-item" data-agent="job-pick" data-key="${i}"><span><strong>${esc(j.title)}</strong><small>${esc(j.sub)}</small></span></button>`).join('')}</div>
+      <input type="file" id="ag-given-file" hidden accept=".xlsx,.csv,.tsv,.txt" aria-label="A file for the assistant">
     </section>
     <div class="ag-side"><section class="ag-tile ag-yes" data-part="yes" aria-label="Needs your yes"></section><section class="ag-tile ag-open" data-part="jobs" aria-label="Open jobs"></section><section class="ag-tile ag-rules" data-part="rules" aria-label="Your rules"></section></div>
     <section class="ag-tile ag-record" aria-label="Record">${renderFind({ esc })}<div class="ag-record-scroll" data-part="record"></div></section>
     <section class="ag-tile ag-detail" data-part="detail" aria-label="One entry"></section>`;
   const part = (name) => desk.querySelector(`[data-part="${name}"]`);
   const slot = (name) => desk.querySelector(`[data-slot="${name}"]`);
+
+  const given = createGiven({ node: slot('given'), esc, changed: () => placeholder() });
 
   let view = 'chat';
   let talking = null;
@@ -85,6 +90,10 @@ export function createHome(host) {
     if (top > 0) desk.style.setProperty('--ag-top', `${top}px`);
   }
 
+  function placeholder() {
+    desk.querySelector('#ag-ask').setAttribute('placeholder', given?.part() ? 'What should I do with it?' : talking || busy ? 'Ask a follow-up' : desk.offsetWidth && desk.offsetWidth < 480 ? 'Ask or tell me' : 'Ask, or tell me what happened');
+  }
+
   function paintNote(needs) {
     const note = shared.today();
     const waiting = !note && !shared.state.off && !shared.state.problem && loading;
@@ -115,8 +124,10 @@ export function createHome(host) {
     desk.querySelector('.ag-stop').hidden = !busy;
     desk.querySelector('.ag-send:not(.ag-stop)').hidden = busy;
     desk.querySelector('.ag-mic').hidden = busy;
-    desk.querySelector('.ag-jobs').hidden = busy || !host.linked?.();
-    el('ag-ask')?.setAttribute('placeholder', showsTalk() ? 'Ask a follow-up' : 'Ask, or tell me what happened');
+    desk.querySelector('.ag-jobs').hidden = busy;
+    // The jobs need the website; a file can be read without it.
+    for (const b of desk.querySelectorAll('[data-agent="job-pick"]')) b.hidden = !host.linked?.();
+    placeholder();
     paintNote(needs);
     patch(part('yes'), renderYes({ rows: yes, esc }));
     part('yes').hidden = !yes.length;
@@ -257,6 +268,15 @@ export function createHome(host) {
       box.focus();
       box.setSelectionRange(words.length, words.length);
     },
+    'given-pick'() {
+      el('ag-jobs').hidePopover?.();
+      el('ag-given-file').click();
+    },
+    'given-see': () => given.see(),
+    'given-drop'() {
+      given.clear();
+      el('ag-ask').focus();
+    },
     job(key) {
       const { job, words } = JSON.parse(key);
       return host.linked?.() ? planned(job, words) : host.ask(words);
@@ -336,6 +356,32 @@ export function createHome(host) {
   };
 
   listen(desk, 'intel-drawn', toLatest);
+  const giveFile = (file) => {
+    void given.file(file);
+    el('ag-ask').focus();
+  };
+  const chat = desk.querySelector('.ag-chat');
+  const over = (on) => chat.classList.toggle('is-over', on);
+  listen(chat, 'dragover', (e) => {
+    if (!e.dataTransfer?.types.includes('Files')) return;
+    e.preventDefault();
+    over(true);
+  });
+  listen(chat, 'dragleave', (e) => { if (!chat.contains(e.relatedTarget)) over(false); });
+  listen(chat, 'drop', (e) => {
+    if (!e.dataTransfer?.files.length) return;
+    e.preventDefault();
+    over(false);
+    giveFile(e.dataTransfer.files[0]);
+  });
+  listen(chat, 'paste', (e) => {
+    if (e.target.id !== 'ag-ask') return;
+    // A copied picture of cells comes with its words: the words are what counts.
+    const pasted = e.clipboardData?.getData('text/plain');
+    const file = e.clipboardData?.files?.[0];
+    if (pasted ? given.paste(pasted) : file) e.preventDefault();
+    if (!pasted && file) giveFile(file);
+  });
   listen(desk, 'keydown', (e) => {
     if (e.key === 'Enter' && e.target.dataset?.planRow) {
       e.preventDefault();
@@ -359,6 +405,11 @@ export function createHome(host) {
     later = setTimeout(() => { log.words = e.target.value.trim(); void loadRecord(); }, 300);
   });
   listen(desk, 'change', (e) => {
+    if (e.target.id === 'ag-given-file') {
+      giveFile(e.target.files?.[0]);
+      e.target.value = '';
+      return;
+    }
     if (e.target.id !== 'ag-find-kind') return;
     log.kind = e.target.value;
     void loadRecord();
@@ -369,6 +420,7 @@ export function createHome(host) {
     desk,
     shared,
     draftSlot: slot('draft'),
+    given,
     bar,
     wrap,
     unwrap,
@@ -385,6 +437,6 @@ export function createHome(host) {
     },
     busy(on) { busy = on; if (on) talking = true; },
     chatting,
-    reset() { view = 'chat'; talking = null; busy = false; open = ''; unmark(); Object.assign(goals, { open: '', problem: '' }); Object.assign(quiet, { last: null, problem: '' }); clearTimeout(later); },
+    reset() { given.clear(); view = 'chat'; talking = null; busy = false; open = ''; unmark(); Object.assign(goals, { open: '', problem: '' }); Object.assign(quiet, { last: null, problem: '' }); clearTimeout(later); },
   };
 }

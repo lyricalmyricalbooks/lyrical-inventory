@@ -56,6 +56,8 @@ function classifyExpense(exp) {
   return 'otherExpenses';
 }
 
+const counted = (n, one, many) => `${n} ${Number(n) === 1 ? one : many}`;
+
 /**
  * Publisher-only access guard for reading month-end reviews.
  * Blocks signed-out sessions, author view, non-publisher roles, and account
@@ -1432,7 +1434,7 @@ export function runMonthEndReview({
     if (!sync.online) syncMissing.push(evidenceItem('sync-offline', 'sync', 'Device is offline; shared records may be stale.', { severity: 'warning' }));
     if (!sync.sheetsConnected) syncMissing.push(evidenceItem('sync-sheets-disconnected', 'sync', 'Google Sheet is disconnected.', { severity: 'warning' }));
     if ((Number(sync.failedCount) || 0) > 0) syncMissing.push(evidenceItem('sync-failed', 'sync', `${sync.failedCount} sync write(s) failed.`, { severity: 'error' }));
-    if ((Number(sync.conflictCount) || 0) > 0) syncMissing.push(evidenceItem('sync-conflicts', 'sync', `${sync.conflictCount} unresolved sync conflict(s) remain.`, { severity: 'warning' }));
+    if ((Number(sync.conflictCount) || 0) > 0) syncMissing.push(evidenceItem('sync-conflicts', 'sync', `${counted(sync.conflictCount, 'change', 'changes')} made on two devices still ${Number(sync.conflictCount) === 1 ? 'needs' : 'need'} sorting out.`, { severity: 'warning' }));
     for (const m of syncMissing) globalMissingEvidence.push(m);
     syncHealthy = !!sync.online && !!sync.sheetsConnected && !(Number(sync.failedCount) > 0) && !(Number(sync.conflictCount) > 0);
   }
@@ -1651,7 +1653,7 @@ export function runMonthEndReview({
     conflicts,
     missingEvidence: globalMissingEvidence,
     sources: allSources,
-    conclusion: `Month-end review for ${month} traced ${Object.keys(profitTrace).length} separate currencies with ${conflicts.length} conflict(s) and ${globalMissingEvidence.length} evidence item(s) flagged.`,
+    conclusion: `${counted(Object.keys(profitTrace).length, 'currency', 'currencies')} checked for ${month}. ${conflicts.length ? `${counted(conflicts.length, 'thing disagrees', 'things disagree')}, and ` : ''}${globalMissingEvidence.length ? `${counted(globalMissingEvidence.length, 'record is', 'records are')} missing or could not be checked.` : 'nothing is missing.'}`,
   };
 }
 

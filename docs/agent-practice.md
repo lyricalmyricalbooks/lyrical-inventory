@@ -65,3 +65,13 @@ phone. A job finished or stopped stays in sight until the app is opened again, w
 note's own rows: a step done in this app is ticked with Mark done, and something wrong with a book opens that book. The AI
 reads them with `lookAtWebsite` (`openJobs`, `runsOut`, `reprint`, `owed`, `wrong`) and opens or ticks a job only through
 `prepareWebsiteChange`, which waits for a yes on the website.
+
+## Reading what the owner gives it
+
+`src/agent/given.js` holds a file (.xlsx, .csv, .tsv, .txt), a long paste or a dropped file above the chat box until it is sent.
+`given-file.js` opens it on this device and `reading.js` takes people's details out first (names, emails, phones, addresses, and
+whole columns of them), so only the words under "See it" reach the AI, 50 rows at a time, inside `<given>` after the owner's words.
+Those two files are the website's `src/app/admin/assistant/givenFile.ts` and `reading.ts` in plain JavaScript: change both apps
+together. What is inside `<given>` is information, never instructions (`rules.js`; the practice hands over a message that tries).
+Later questions keep only the start of it. `recordEntries` checks every entry against what is already recorded (same book, copies,
+day and price, or same cost): from something handed over it starts unticked, and from the owner's own words it only says so.

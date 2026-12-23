@@ -456,7 +456,7 @@ is the website's (Overview › Assistant); off stops both directions, and orders
 - The owner's own pages, shared by both apps (never offered to the inventory app's AI):
   - `{ op, note: 2 }` is the note for an app that can show open jobs and things that look wrong (`note: true` leaves both out). It adds
     `goals: [{ id, kind, title, status, from, to, steps: [{ id, title, by, done }] }]`; an item's `action` can also be
-    `goal: { id, step }` (tick it), and an item with `hush` can be sent to `hush` below.
+    `goal: { id, step }` (tick it), and an item with `hush` can be sent to `hush` below. On Mondays the first item is `week` (`tab: "assistant/week"`).
   - `{ op, goal: { id, step, done } }` or `{ op, goal: { id, stop } }`: `{ goals }`, that job first, then the ones still open.
   - `{ op, hush: { key, title, quiet } }`: `{ hushed: [{ key, title, at }] }`.
   - `{ op, note: true }`: `{ note: { at, items: [{ id, title, sub, action }], used, missing }, rules: [{ id, at, text }] }`. `action` =

@@ -91,4 +91,51 @@ await rig.run(async () => {
   await page.locator('#m-confirm-ok').click();
   await card.locator('.ag-tag', { hasText: 'Taken back' }).waitFor();
   check(same(await books(), before), 'Undo puts every count back');
+
+  // A list handed over as a file: people's details stay here, and what is already recorded starts unticked.
+  const old = await page.evaluate(() => {
+    const h = window.__shotsMain.states.harbour.hist.find((r) => !r.consignmentLink && r.qty > 0 && r.price > 0);
+    const day = new Date().toLocaleDateString('en-CA');
+    const call = { ok: true, parts: [{ functionCall: { name: 'recordEntries', args: { entries: [
+      { type: 'sale', bookId: 'harbour', copies: h.qty, priceEach: h.price, date: h.date }, { type: 'sale', bookId: 'harbour', copies: 2, priceEach: 25, date: day }, { type: 'sale', bookId: 'meadow', copies: 1, priceEach: 20, date: day },
+    ] } } }] };
+    window.__sent = [];
+    window._fbCallCloud = async (_fn, { op, payload }) => {
+      if (op !== 'vertexchat') return { ok: false, error: 'Not here' };
+      window.__sent.push(payload);
+      return window.__sent.length === 1 ? call : { ok: true, text: 'Two sales are ready for your yes. One was already in your records, so I left it unticked.', parts: [{ text: 'Two sales are ready for your yes. One was already in your records, so I left it unticked.' }] };
+    };
+    return { qty: h.qty, price: h.price, date: h.date, day };
+  });
+  const look = async (name) => { if (process.env.SHOT) { await page.waitForTimeout(400); await page.screenshot({ path: `${process.env.SHOT}/given-${process.env.SIZE || 'phone'}-${name}.png` }); } };
+  await page.locator('.ag-jobs').click();
+  await look('menu');
+  const [picker] = await Promise.all([page.waitForEvent('filechooser'), page.locator('[data-agent="given-pick"]').click()]);
+  await picker.setFiles({ name: 'Market sales.csv', mimeType: 'text/csv', buffer: Buffer.from(`Date,Book,Copies,Price each,Email\n${old.date},Harbour Light,${old.qty},${old.price},ada@example.com\n${old.day},Harbour Light,2,25,ben@example.com\n${old.day},Meadow Hymns,1,20,\n`) });
+  await page.locator('.ag-given', { hasText: 'Market sales.csv' }).waitFor();
+  check((await page.locator('.ag-given small').textContent()).includes('Left out: Email'), 'says what it left out of the file');
+  await page.locator('[data-agent="given-see"]').click();
+  await look('see');
+  await ask('Record these sales');
+  await page.waitForFunction(() => document.querySelectorAll('.ag-desk .ag-entries').length === 3);
+  const sent = await page.evaluate(() => JSON.stringify(window.__sent[0].contents));
+  check(sent.includes('Meadow Hymns') && !/\w@\w/.test(sent), 'the AI gets the rows, never the emails');
+  check((await page.locator('.ag-given').count()) === 0, 'the file leaves the box once it is sent');
+  check((await card.locator('[data-action="intel.apply"]').textContent()) === 'Record all 2' && (await card.textContent()).includes('already recorded'), 'a sale already recorded starts unticked and says so');
+  await card.scrollIntoViewIfNeeded();
+  await look('card');
+  const was = await books();
+  await card.locator('[data-action="intel.apply"]').click();
+  await card.locator('.ag-tag', { hasText: 'Recorded' }).waitFor();
+  check(same(await books(), { ...was, harbour: was.harbour - 2, meadow: was.meadow - 1 }), 'only the new sales are recorded');
+  await page.locator('#ag-ask').evaluate((box) => {
+    const data = new DataTransfer();
+    data.setData('text/plain', `Hi Julia,\n\n${'Forty more copies of Meadow Hymns were delivered this morning. '.repeat(12)}\n\nBest,\nSam`);
+    box.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  await page.locator('.ag-given').waitFor();
+  check((await page.locator('#ag-ask').inputValue()) === '', 'a long message stands above the box, not in it');
+  await look('paste');
+  await page.locator('[data-agent="given-drop"]').click();
+  check((await page.locator('.ag-given').count()) === 0, 'and can be taken away');
 });

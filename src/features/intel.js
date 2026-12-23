@@ -32,6 +32,7 @@ import { INTEL_TOOL_SCHEMAS } from '../lib/publisher-intel-tools.js';
 import { assistantRules } from '../agent/rules.js';
 import { questionTools } from '../agent/toolset.js';
 import { onScreen } from '../agent/jobs.js';
+import { READ_THIS, givenBlock, givenSentHtml, shortGiven } from '../agent/given.js';
 import { FACE } from '../agent/views/note-view.js';
 import { entriesHtml } from '../agent/views/entries-view.js';
 import { lineText, moneyOf } from '../agent/entries.js';
@@ -253,7 +254,7 @@ function intelErrorHtml(msg) {
 function intelMessageHtml(msg, i) {
   const mine = msg.role === 'you';
   const isError = !mine && msg.isError;
-  const body = mine ? escapeHtml(msg.text) : intelText(msg.text);
+  const body = mine ? (msg.given ? givenSentHtml(msg.given, escapeHtml) : '') + escapeHtml(msg.text) : intelText(msg.text);
   return `<article class="intel-msg ${mine ? 'is-you' : 'is-app'}${isError ? ' is-error' : ''}" id="intel-msg-${i}">
       ${mine ? '' : `<div class="intel-msg-avatar" aria-hidden="true">${FACE(36)}</div>`}
       <div class="intel-msg-content">
@@ -284,7 +285,7 @@ function addProposal(batch) {
   const id = `b${++proposalSeq}`;
   // `skipped` is the publisher's own unticking and lives with the batch, so
   // it survives a re-render and a reload the way the batch itself does.
-  INTEL_PROPOSALS.set(id, { ...batch, id, status: 'open', skipped: [] });
+  INTEL_PROPOSALS.set(id, { ...batch, id, status: 'open', skipped: batch.skipped || [] });
   return id;
 }
 const shownPlan = ({ plan, batch }) => ({ ...plan, batch: batch ? addProposal(batch) : '' });
@@ -835,10 +836,16 @@ function askOthers(shared, pref, backup, hasGemini) {
   });
 }
 
-async function sendIntelMessage() {
+/** What was handed over with the question now being asked. */
+let givenNow = null;
+const intelGiven = () => givenNow;
+
+/** `given` = { name, text } the owner handed over to read, people's details already out (agent/reading.js). */
+async function sendIntelMessage(given = null) {
   if (intelPending || isAuthor()) return;
   const input = $i('intel-input');
-  const question = (input?.value || '').trim();
+  const said = (input?.value || '').trim();
+  const question = said || (given ? READ_THIS : '');
   if (!question) return;
 
   const blocker = intelBlocker();
@@ -849,7 +856,9 @@ async function sendIntelMessage() {
   }
 
   input.value = '';
-  INTEL_MESSAGES.push({ role: 'you', text: question, at: Date.now() });
+  const words = given ? `${question}\n\n${givenBlock(given)}` : question;
+  givenNow = given;
+  INTEL_MESSAGES.push({ role: 'you', text: said === READ_THIS ? '' : said, at: Date.now(), ...(given ? { given: { name: given.name, sheet: given.text.includes('\t') } } : {}) });
   intelPending = true;
   intelAbort = new AbortController();
   setIntelStatus('Working it out…');
@@ -857,16 +866,16 @@ async function sendIntelMessage() {
 
   try {
     const agent = window.shopAgent;
-    const task = await agent?.start(question);
+    const task = await agent?.start(given ? `${question} (with ${given.name})` : question);
     let out;
     try {
       try {
-        out = await askWithFallback(question, intelProviderPref());
+        out = await askWithFallback(words, intelProviderPref());
       } catch (e) {
         // A plan is already made and waiting, so it is shown even when the words about it never came.
         const plans = agent?.takePlans?.() || [];
         if (!plans.length) throw e;
-        out = { text: '', toolCalls: [{ name: 'planJob' }], proposals: [], plans, history: tellPlan(question, plans.at(-1).plan) };
+        out = { text: '', toolCalls: [{ name: 'planJob' }], proposals: [], plans, history: tellPlan(words, plans.at(-1).plan) };
       }
       out.plans ||= agent?.takePlans?.() || [];
       // Each batch gets its own id before the question is written down, so the record knows what came of it.
@@ -910,7 +919,7 @@ async function sendIntelMessage() {
     // and is only ever cut where a question starts: a cut between a tool call
     // and its result is refused outright by Google AND by the backup, which
     // used to make the next follow-up fail on both.
-    INTEL_HISTORY = trimIntelHistory(closeIntelExchange(out.history, text || 'It is on the screen.'), HISTORY_LIMIT);
+    INTEL_HISTORY = trimIntelHistory(closeIntelExchange(shortGiven(out.history), text || 'It is on the screen.'), HISTORY_LIMIT);
     const staged = out.proposals.reduce((n, b) => n + (b.items ? b.items.length : 0), 0);
     setIntelStatus(staged
       ? `Answered, with ${staged} ${staged === 1 ? 'change' : 'changes'} for you to approve.`
@@ -924,6 +933,7 @@ async function sendIntelMessage() {
       const friendly = e?.claudeError ? `${own} — and Claude could not either: ${friendlyClaudeError(e.claudeError)}` : own;
       INTEL_MESSAGES.push({
         role: 'app', at: Date.now(), tools: [], isError: true, question,
+        ...(given ? { given } : {}),
         text: `I could not answer that — ${friendly}.`,
       });
       setIntelStatus('That question could not be answered.');
@@ -932,6 +942,7 @@ async function sendIntelMessage() {
   } finally {
     intelPending = false;
     intelAbort = null;
+    givenNow = null;
     saveIntelThread();
     renderIntel();
   }
@@ -943,7 +954,7 @@ function retryIntelQuestion(question) {
   const input = $i('intel-input');
   if (!input) return;
   input.value = question;
-  sendIntelMessage();
+  sendIntelMessage(INTEL_MESSAGES.findLast((m) => m.isError && m.question === question)?.given || null);
 }
 
 /** Copies one answer's plain text — never its markup — to the clipboard. */
@@ -1379,6 +1390,7 @@ export {
   askIntelStarter,
   clearIntelThread,
   intelBefore,
+  intelGiven,
   lastIntelMessageAt,
   copyIntelAnswer,
   dismissIntelProposal,

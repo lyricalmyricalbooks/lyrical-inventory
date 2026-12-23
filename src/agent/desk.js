@@ -1072,13 +1072,13 @@ export async function mount(app) {
       syncing = false;
     }
   }
-  async function ask(text) {
-    if (!text.trim()) throw Error('Enter a question first.');
+  async function ask(text, given) {
+    if (!text.trim() && !given) throw Error('Enter a question first.');
     home.toChat({ talk: true });
     navigate('assistant');
     el('intel-input').value = text;
     providerOutOfCredits = false;
-    await trackStep('Ask assistant', () => intel.sendIntelMessage());
+    await trackStep('Ask assistant', () => intel.sendIntelMessage(given));
     // Nothing was sent (offline, or no AI yet): back to today's list.
     if (!home.chatting()) home.toChat({ talk: false });
   }
@@ -1503,7 +1503,9 @@ export async function mount(app) {
       case 'ask': {
         if (id === 'home') {
           const said = el('ag-ask')?.value || '';
-          const quick = said.trim() ? await app.quick().catch(() => null) : null;
+          const part = home.given.part();
+          const given = part && { name: part.name, text: part.text };
+          const quick = said.trim() && !given ? await app.quick().catch(() => null) : null;
           if (!authorized()) return;
           if (quick?.looksLikeLog?.(said)) {
             if (el('ag-ask')) el('ag-ask').value = '';
@@ -1515,11 +1517,13 @@ export async function mount(app) {
           const before = asked();
           // Sent: the box is free for the next thing while the answer is on its way.
           if (said.trim() && el('ag-ask')) el('ag-ask').value = '';
+          const putBack = given && home.given.sent();
           try {
-            await ask(said);
+            await ask(said, given);
             draw();
           } finally {
             // Nothing was sent (offline, no key): give back what was typed.
+            if (asked() === before) putBack?.();
             if (asked() === before && el('ag-ask') && !el('ag-ask').value) el('ag-ask').value = said;
           }
           return;
@@ -2011,7 +2015,7 @@ export async function mount(app) {
         website: websiteOn,
         mayPrepare: Boolean(model) && practising.passed(model),
         shop: app.context,
-        entries: intel.entriesContext,
+        entries: () => ({ ...intel.entriesContext(), given: Boolean(intel.intelGiven?.()) }),
         stage: stageWork,
         layOut: plans.layOut,
         async before(name) {
@@ -2021,7 +2025,7 @@ export async function mount(app) {
           await save(investigation);
         },
       });
-      const looked = { id: investigation?.id, history: intel.intelBefore?.() || [], results: [] };
+      const looked = { id: investigation?.id, history: intel.intelBefore?.() || [], given: intel.intelGiven?.() || null, results: [] };
       return {
         rules: home.shared.state.rules.map((r) => r.text),
         corrections: correctionsOf(practising.lessons()),
