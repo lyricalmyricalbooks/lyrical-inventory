@@ -174,7 +174,7 @@ function questionFor(model) {
   const turn = window.shopAgent?.turn(INTEL_TOOL_SCHEMAS, setIntelStatus, model) || questionTools({ tools: INTEL_TOOL_SCHEMAS });
   return {
     ...turn,
-    systemInstruction: assistantRules({ today: localDay(), books: BOOKS, mayPrepare: turn.mayPrepare, website: turn.website, rules: turn.rules }),
+    systemInstruction: assistantRules({ today: localDay(), books: BOOKS, mayPrepare: turn.mayPrepare, website: turn.website, rules: turn.rules, corrections: turn.corrections }),
   };
 }
 
@@ -838,6 +838,10 @@ function scrollToIntelMessage(id) {
 /** When the last message was, so the page knows whether a conversation is still going. */
 const lastIntelMessageAt = () => INTEL_MESSAGES.findLast((m) => m.role === 'you')?.at || 0;
 
+/** What was said just before the question being asked, for asking it again later. */
+const intelBefore = () => INTEL_MESSAGES.slice(0, INTEL_MESSAGES.findLastIndex((m) => m.role === 'you')).filter((m) => m.text).slice(-2)
+  .map(({ role, text }) => ({ role, text: String(text).slice(0, 2000) }));
+
 function stopIntelTurn() {
   if (intelAbort) intelAbort.abort();
 }
@@ -1231,6 +1235,7 @@ export {
   applyIntelProposal,
   askIntelStarter,
   clearIntelThread,
+  intelBefore,
   lastIntelMessageAt,
   copyIntelAnswer,
   dismissIntelProposal,

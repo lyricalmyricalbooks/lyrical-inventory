@@ -121,6 +121,8 @@ html:root:not(#_):not(#__):not(#___) {
   & .ag-form label { margin: 0; font: 600 13px/1.4 var(--font-ui); text-transform: none; letter-spacing: 0; color: inherit; }
   & .ag-form textarea { width: 100%; box-sizing: border-box; min-height: 72px; padding: 12px 14px !important; border: 0 !important; border-radius: 16px !important; background: var(--ag-well) !important; color: var(--text); font: 400 15px/1.45 var(--font-ui) !important; resize: vertical; }
   & .ag-form textarea:focus-visible { outline: 3px solid var(--cl-focus) !important; outline-offset: 2px; }
+  & .ag-learnt { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; padding: 12px 16px; border-radius: 16px; background: var(--ag-well); font-size: 14px; line-height: 1.45; }
+  & .ag-learnt .ag-b { background: var(--ag-tile); }
   & .ag-answer { display: flex; flex-wrap: wrap; gap: 8px; }
   & .ag-answer:empty { display: none; }
 
@@ -224,5 +226,6 @@ html:root:not(#_):not(#__):not(#___) {
     & .ag-detail-head > div { flex: 1 1 200px; }
     & .ag-detail-head h2 { font-size: 21px; }
     & .ag-detail-foot .ag-b { flex: 1; min-height: 50px; border-radius: 25px; }
+    & .ag-detail-foot .ag-learnt .ag-b { flex: none; min-height: 44px; border-radius: 22px; }
   }
 }

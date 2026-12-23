@@ -8,8 +8,9 @@ import { invoiceAmountOwed } from '../lib/invoice-payments.js';
 import { confirmDialog } from '../lib/modal.js';
 import { callCloud } from '../lib/cloud-api.js';
 import { workflows, prepareWork, validatePreview } from './work.js';
-import { practiceFor } from './practice-result.js';
-import { questionTools } from './toolset.js';
+import { createPractising } from './practising.js';
+import { correctionsOf } from './lessons.js';
+import { PREPARES, questionTools } from './toolset.js';
 import { vertexOn } from '../lib/vertex-chat.js';
 import {
   BOOK_EXPENSE_OP_TYPE,
@@ -135,9 +136,15 @@ export async function mount(app) {
     records: () => records(),
     needs: () => needRows(),
     ready: () => ready(),
-    resting: () => { const chosen = ai(); return Boolean(chosen) && !practising && !practiceFor(get('practice'), chosen.model).passed; },
+    // Before its first pass. Once it has passed and then failed, that is a line of its own in the list (needRows).
+    resting: () => Boolean(ai()) && !practising.on() && !practising.resting() && !practising.passed(ai().model),
     busyWith: () => drafting || Boolean(moneyCard),
     fixHtml: app.fixControl,
+    async teach(id, wanted) {
+      await practising.teach(id, wanted);
+      void practising.auto().catch(warn);
+    },
+    forget: (id) => practising.forget(id),
     intel: () => intel,
     redraw: () => { if (page === 'assistant' && active && authorized()) draw(); },
   });
@@ -595,43 +602,24 @@ export async function mount(app) {
     if (!out?.ok) throw Error(out?.error || 'Could not reach the AI limit.');
     meter = out.meter;
   }
-  async function practise() {
-    if (practising) return;
-    const chosen = ai();
-    if (!chosen) throw Error('Turn on the AI first, in the app\'s Settings.');
-    if (!navigator.onLine) throw Error('Connect to the internet to practise.');
-    const stop = new AbortController();
-    practising = { stop, run: get('practice') };
-    draw();
-    // Not awaited by the button, so Stop and the rest of the page keep working while it runs.
-    import('./practice.js')
-      .then(({ practise: run }) => run({
-        ...chosen,
-        record: get('practice'),
-        signal: AbortSignal.any([stop.signal, abort.signal]),
-        callCloudFn: callCloud,
-        async onResult(run, saveNow) {
-          practising.run = run;
-          if (saveNow) await save(run);
-          if (page === 'settings') draw();
-        },
-      }))
-      .catch(warn)
-      .finally(() => {
-        practising = null;
-        if (!authorized()) return;
-        void loadMeter().catch(() => {}).finally(draw);
-        void sync();
-      });
-  }
+  const practising = createPractising({
+    uid, get, records, save, ready, ai, signal: abort.signal, aiName: 'DeepSeek', websiteOn: () => websiteOn,
+    context: () => app.context(), intelContext: () => intel.intelContext(),
+    changed: () => { if (authorized() && page === 'settings') draw(); },
+    ended() {
+      if (!authorized()) return;
+      void loadMeter().catch(() => {}).finally(draw);
+      void sync().then(() => home.tell()).catch(() => {});
+    },
+  });
   function preferences() {
-    const chosen = ai();
     return renderSettingsView({
       usage: usage(),
       limit: settings().limit,
       meter,
-      practice: chosen && practiceFor(practising?.run || get('practice'), chosen.model),
-      practising: Boolean(practising),
+      practice: practising.shown(),
+      practising: practising.on(),
+      lessons: practising.lessons(),
       schedule,
       btn,
       esc,
@@ -645,7 +633,14 @@ export async function mount(app) {
       ? (app.attention?.() || buildAttentionSignals(app.context().input)).signals
       : [];
     const { books, states, today: day } = app.context();
-    return needsYou({ batches: openBatches(), records: records(), signals, books, states, today: day });
+    const rows = needsYou({ batches: openBatches(), records: records(), signals, books, states, today: day });
+    const failed = practising.resting();
+    if (failed) rows.unshift({
+      group: 'assistant', title: 'The assistant is resting',
+      detail: `It got ${failed.right} of ${failed.total} right in its practice, so it answers questions and prepares nothing until it passes.`,
+      action: 'page', key: 'settings', label: 'See why',
+    });
+    return rows;
   }
   const needsHtml = () =>
     renderNeedsHtml({
@@ -847,6 +842,10 @@ export async function mount(app) {
     if (area === 'reminder') return action('remind', JSON.stringify([bookId, step.invoiceId]));
     if (area === 'bank' || area === 'receipts') return action(area, '');
     if (area === 'catalog') return action('bulk', '');
+    if (area === 'rule') {
+      await home.shared.addRule(step.draft);
+      return action('done', x.id);
+    }
     if (area === 'log') {
       const quick = await app.quick();
       if (!ready() || quick._quickLogState.phase !== 'idle') throw Error('Finish the open Quick Log first.');
@@ -1016,6 +1015,7 @@ export async function mount(app) {
           });
           await sync(true);
           await settleSheetExports();
+          void practising.auto().catch(warn);
           void home.load().then(() => home.tell()).catch((e) => console.warn('Agent: could not reach the shared record', e));
         }
       });
@@ -1794,11 +1794,15 @@ export async function mount(app) {
         break;
       }
       case 'practise':
-        await practise();
+        void practising.start().catch(warn);
         return;
       case 'practise-stop':
-        practising?.stop.abort();
+        practising.stop();
         return;
+      case 'forget':
+        await practising.forget(id);
+        void sync();
+        break;
       case 'schedule': {
         if (
           id !== 'status' &&
@@ -1893,7 +1897,6 @@ export async function mount(app) {
   let timer;
   let websiteOn = false;
   let meter = null;
-  let practising = null;
   async function init() {
     if (!intel) {
       db = journal(uid, authorized);
@@ -1935,8 +1938,23 @@ export async function mount(app) {
     /** What one question may use. Changes are prepared only by the model that passed the practice. */
     turn(tools, status, model) {
       let rounds = 0;
+      const question = questionTools({
+        tools,
+        website: websiteOn,
+        mayPrepare: Boolean(model) && practising.passed(model),
+        shop: app.context,
+        stage: stageWork,
+        async before(name) {
+          if (!ready()) throw Error('Wait for current records.');
+          if (!investigation) return;
+          investigation.steps.push(name);
+          await save(investigation);
+        },
+      });
+      const looked = { id: investigation?.id, history: intel.intelBefore?.() || [], results: [] };
       return {
         rules: home.shared.state.rules.map((r) => r.text),
+        corrections: correctionsOf(practising.lessons()),
         maxRounds: 10,
         fetchImpl: budget,
         callCloudFn: cloudBudget,
@@ -1944,19 +1962,14 @@ export async function mount(app) {
           if (++rounds > 10) throw Error('Investigation paused after ten rounds.');
         },
         onToolStep: (name) => status('Checking ' + name.replace(/([A-Z])/g, ' $1').toLowerCase() + '…'),
-        ...questionTools({
-          tools,
-          website: websiteOn,
-          mayPrepare: Boolean(model) && practiceFor(get('practice'), model).passed,
-          shop: app.context,
-          stage: stageWork,
-          async before(name) {
-            if (!ready()) throw Error('Wait for current records.');
-            if (!investigation) return;
-            investigation.steps.push(name);
-            await save(investigation);
-          },
-        }),
+        ...question,
+        // Kept on this device, so an answer marked wrong can be asked again on the same figures.
+        async executeTool(name, args, ctx) {
+          const result = await question.executeTool(name, args, ctx);
+          if (looked.id && !PREPARES.has(name)) looked.results.push({ name, args: args ?? {}, result });
+          if (looked.id) practising.looks.keep(looked);
+          return result;
+        },
       };
     },
     async start(name) {
@@ -2103,6 +2116,7 @@ export async function mount(app) {
     if (!authorized()) return;
     if (e.target.id === 'ag-ask-form') action('ask', 'home').catch(warn);
     if (e.target.id === 'ag-rule-form') void home.addRule(new FormData(e.target).get('rule'));
+    if (e.target.id === 'ag-wrong-form') void home.markWrong(new FormData(e.target).get('wanted'));
   });
   listen(root, 'submit', async (e) => {
     e.preventDefault();

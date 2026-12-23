@@ -86,6 +86,7 @@ export function localEntries(records = []) {
   const by = new Map(records.map((x) => [x.id, x]));
   const batches = records.filter((x) => x.kind === 'proposal' && x.agentId && x.id === `batch-${x.agentId}`);
   const work = records.filter((x) => x.kind === 'work' && !fromWebsite(x));
+  const wrong = new Map(records.filter((x) => x.kind === 'lesson' && x.status === 'kept').map((x) => [x.task, { at: x.at, wanted: x.wanted }]));
   const asked = new Set();
   const out = [];
   for (const x of records) {
@@ -99,6 +100,7 @@ export function localEntries(records = []) {
         looked: lookedAt(x.steps),
         ai: x.ai || '',
         costMicros: x.costMicros || 0,
+        wrong: wrong.get(x.id) || null,
         did: [
           ...mine.map((b) => batchDid(b, by.get(`execution-${b.agentId}`))),
           ...work.filter((w) => w.task === x.id).map(workDid),
@@ -195,7 +197,7 @@ export function mergeRecord(local, remote, { more = false, words = '', kind = ''
   const mine = new Map(local.filter((e) => !e.changeId).map((e) => [e.key, e]));
   const requests = new Map(local.filter((e) => e.changeId).map((e) => [e.changeId, e]));
   const out = remote.map((e) => {
-    if (e.id.startsWith('inv-') && mine.has(e.key)) return { ...mine.get(e.key), wrong: e.wrong || mine.get(e.key).wrong };
+    if (e.id.startsWith('inv-') && mine.has(e.key)) return { ...mine.get(e.key) };
     const here = (e.changeIds || []).map((id) => requests.get(id)).find(Boolean);
     if (!here) return e;
     requests.delete(here.changeId);
@@ -212,7 +214,7 @@ export function mergeRecord(local, remote, { more = false, words = '', kind = ''
 export function toKeep(e) {
   return {
     key: e.key, kind: e.kind, at: e.at, words: String(e.words || '').slice(0, 1500), say: String(e.say || '').slice(0, 4000),
-    looked: e.looked.slice(0, 8), ai: e.ai, costMicros: e.costMicros,
+    looked: e.looked.slice(0, 8), ai: e.ai, costMicros: e.costMicros, wrong: e.wrong,
     did: e.did.slice(0, 10).map(({ summary, status, answeredAt, rows }) => ({ summary, status, answeredAt, rows: rows.slice(0, 20) })),
   };
 }

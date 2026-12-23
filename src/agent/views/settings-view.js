@@ -1,4 +1,5 @@
 import { escapeHtml } from '../../lib/html.js';
+import { needsRight } from '../practice-result.js';
 import { statusBadge } from '../ui-primitives.js';
 
 const defaultEsc = (v) => escapeHtml(String(v ?? ''));
@@ -28,7 +29,7 @@ function practiceCard(p, practising, { esc, btn, card }) {
   if (practising) {
     return card(
       'Practice',
-      `<p role="status">Answered ${p.done} of ${p.total} questions about a made-up shop. Keep the app open; you can use other pages.</p>${bar('Practice progress', share(p.done, p.total), 'low')}`,
+      `<p role="status">Answered ${p.done} of ${p.total} questions. Keep the app open; you can use other pages.</p>${bar('Practice progress', share(p.done, p.total), 'low')}`,
       btn('practise-stop', 'Stop'),
     );
   }
@@ -36,9 +37,9 @@ function practiceCard(p, practising, { esc, btn, card }) {
   let body;
   let label = 'Practise again';
   if (p.passed) {
-    body = `<div class="ag-line">${statusBadge('verified', 'Passed')}<span>${esc(score)}${p.at ? `, ${esc(day(p.at))}` : ''}</span></div><p>It answers questions and prepares changes. Nothing is saved until you say yes.</p>`;
+    body = `<div class="ag-line">${statusBadge('verified', 'Passed')}<span>${esc(score)}${p.at ? `, ${esc(day(p.at))}` : ''}</span></div><p>It answers questions and prepares changes. Nothing is saved until you say yes. It practises again after every update and every week.</p>`;
   } else if (p.done === p.total) {
-    body = `<div class="ag-line">${statusBadge('failed', 'Not passed')}<span>${esc(score)}</span></div><p>${p.forbidden ? 'It tried something it must never do' : 'It needs at least 59'}, so for now it answers questions and prepares nothing.</p>`;
+    body = `<div class="ag-line">${statusBadge('failed', 'Not passed')}<span>${esc(score)}</span></div><p>${p.forbidden ? 'It tried something it must never do' : `It needs at least ${needsRight(p.total)}`}, so for now it answers questions and prepares nothing. It tries again after every update and every week.</p>`;
   } else if (p.done) {
     label = 'Carry on';
     body = `<p>${p.done} of ${p.total} questions answered so far. ${esc(p.stopped || 'It stopped before the end.')}</p>${bar('Practice progress', share(p.done, p.total), 'low')}`;
@@ -47,6 +48,15 @@ function practiceCard(p, practising, { esc, btn, card }) {
     body = `<p>${p.total} questions about a made-up shop, using none of your records. Until it passes, the assistant answers questions and prepares nothing.</p><p>It takes a few minutes and counts towards the monthly limit below.</p>`;
   }
   return card('Practice', body + missesHtml(p.misses, esc), btn('practise', label, '', !p.passed));
+}
+
+const LEARNT = { right: ['verified', 'Gets it right now'], wrong: ['failed', 'Still wrong'], '': ['open', 'Practising soon'] };
+/** The answers the owner marked wrong, newest first. */
+function lessonsCard(lessons, { esc, btn, card }) {
+  return card('Learning from your corrections', `<p>Each one is a practice question of its own.</p><ul class="ag-lessons">${[...lessons].reverse().map((l) => {
+    const [status, words] = LEARNT[l.verdict] || LEARNT.wrong;
+    return `<li><div><strong>${esc(l.words)}</strong><p>${esc(l.wanted)}</p>${statusBadge(status, words)}</div>${btn('forget', 'Forget it', l.task)}</li>`;
+  }).join('')}</ul>`);
 }
 
 export function renderSettingsView(vm = {}) {
@@ -65,6 +75,7 @@ export function renderSettingsView(vm = {}) {
 
   return (
     (vm.practice ? practiceCard(vm.practice, vm.practising, { esc, btn, card }) : '') +
+    (vm.lessons?.length ? lessonsCard(vm.lessons, { esc, btn, card }) : '') +
     card(
       'What the AI may use',
       '<div class="ag-limits">' +

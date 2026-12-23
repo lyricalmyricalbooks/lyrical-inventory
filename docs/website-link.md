@@ -444,7 +444,7 @@ is the website's (Overview › Assistant); off stops both directions, and orders
   - `{ op, note: true }`: `{ note: { at, items: [{ id, title, sub, action }], used, missing }, rules: [{ id, at, text }] }`. `action` =
     `{ label, short }` with `tab` (a website admin page), `ask` (words for the chat) or `app: true` (the inventory app).
   - `{ op, addRule: "words" }` and `{ op, dropRule: "<id>" }`: `{ rules }`. One list for both apps, 20 at most.
-  - `{ op, keep: { key, kind: "question" | "request" | "practice", at, words, say, looked, ai, costMicros, did: [{ summary, status, answeredAt, rows }] } }`:
+  - `{ op, keep: { key, kind: "question" | "request" | "practice", at, words, say, looked, ai, costMicros, wrong: { at, wanted } | null, did: [{ summary, status, answeredAt, rows }] } }`:
     `{ id }`. Sending the same `key` again updates that entry. `status` = `waiting`, `done`, `undone` or `no`. Contact details are taken out on arrival.
   - `{ op, record: { words, kind, before } }`: `{ entries, more, changes }`, newest first, from both apps.
 - Switched off: 409 with `off: true`. Refused: 409 with plain words in `error`. The website never passes a request back round.

@@ -815,6 +815,27 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
   gap: var(--space-4);
 }
+.ag-lessons {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ag-lessons li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+.ag-lessons li > div {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.ag-lessons p {
+  margin-block: var(--space-1) var(--space-2);
+}
 .ag-misses summary {
   padding-block: var(--space-3);
   cursor: pointer;
