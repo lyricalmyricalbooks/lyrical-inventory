@@ -5,7 +5,7 @@ import { workTool, prepareWork, evidenceForModel } from './work.js';
 import { askWebsiteHelper, websiteHelperTool, websiteTools, isWebsiteTool, runWebsiteTool } from './website.js';
 import { jobTool } from './jobs.js';
 import { entriesTool, prepareChanges, prepareEntries } from './entries.js';
-import { changesTool, lookUpRecords, lookUpTool } from './change-rules.js';
+import { changesTool, findRecord, lookUpRecords, lookUpTool } from './change-rules.js';
 import { bankTool } from './change-bank.js';
 import { settingsTool } from './change-settings.js';
 import { preparePress, prepareStep, pressTool } from './press-rules.js';
@@ -28,6 +28,26 @@ const jobsOnly = structuredClone(workTool);
 const step = jobsOnly.parameters.properties.steps.items.properties.area;
 step.enum = step.enum.filter((a) => a !== 'log' && a !== 'invoice');
 jobsOnly.description = jobsOnly.description.replace(' For a log, supply only owner-reported events as a plain sentence.', '');
+
+/**
+ * lookUpRecords names a record "cost::b3" or "invoice:night:inv7"; the older tools know the same one as "b3". An id in the
+ * first form is turned into the second, with the book it is in, so a record that was found can always be changed.
+ */
+function plainEdit(edit, ctx) {
+  const hit = findRecord(edit?.id, ctx);
+  if (hit?.kind === 'cost') return { ...edit, target: hit.bookId ? 'bookExpense' : 'businessExpense', id: String(hit.rec.id), ...(hit.bookId ? { bookId: hit.bookId } : {}) };
+  if (hit?.kind === 'fair' && edit.target === 'tripBudget') return { ...edit, id: hit.rec.name };
+  return edit;
+}
+function plainStep(work, ctx) {
+  const hit = findRecord(work?.invoiceId, ctx);
+  return hit?.kind === 'invoice' ? { ...work, invoiceId: String(hit.rec.id), bookId: hit.bookId } : work;
+}
+const each = (list, change, entries) => {
+  if (!Array.isArray(list) || !entries || !list.some((one) => /:/.test(`${one?.id ?? ''}${one?.invoiceId ?? ''}`))) return list;
+  const ctx = entries();
+  return list.map((one) => change(one, ctx));
+};
 
 /**
  * deps: { tools (the record look-ups), mayPrepare, website (is the link on), shop() → the planner's context,
@@ -57,7 +77,7 @@ export function questionTools({ tools, mayPrepare = false, website = false, shop
     if (name === 'prepareWork') {
       let steps;
       try {
-        steps = prepareWork(args?.steps, shop());
+        steps = prepareWork(each(args?.steps, plainStep, entries), shop());
       } catch (e) {
         return { error: e.message };
       }
@@ -84,7 +104,8 @@ export function questionTools({ tools, mayPrepare = false, website = false, shop
     }
     if (name === websiteHelperTool.name) return evidenceForModel(await askWebsiteHelper(args, mayPrepare, askWebsite));
     if (isWebsiteTool(name)) return evidenceForModel(await runWebsiteTool(name, args, askWebsite));
-    const result = executeTool(name, args, { ...ctx, agentContext: shop });
+    const given = name === 'proposeEdits' ? { ...args, edits: each(args?.edits, plainEdit, entries) } : args;
+    const result = executeTool(name, given, { ...ctx, agentContext: shop });
     return name === 'proposeEdits' ? result : evidenceForModel(result);
   }
 

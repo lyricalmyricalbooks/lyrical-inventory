@@ -713,7 +713,8 @@ function resolveRecord(ctx, target, id, bookId) {
     // the id and one that has never had a budget is still a valid target.
     const budgets = ctx.taxCenter?.tripBudgets || {};
     const known = Object.prototype.hasOwnProperty.call(budgets, wanted)
-      || Object.prototype.hasOwnProperty.call(ctx.tripsSummary || {}, wanted);
+      || Object.prototype.hasOwnProperty.call(ctx.tripsSummary || {}, wanted)
+      || (ctx.taxCenter?.trips || []).some(t => t && t.name === wanted);
     return known ? { record: budgets, bookId: null, label: wanted, mapKey: wanted } : null;
   }
 
