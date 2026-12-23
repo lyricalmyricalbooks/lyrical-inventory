@@ -1,3 +1,4 @@
+import { MAX_EDITS_PER_BATCH } from '../src/lib/publisher-intel-tools.js';
 import { expect, it } from 'vitest';
 import { previewBulk } from '../src/lib/intel-bulk.js';
 
@@ -27,8 +28,8 @@ it('rejects invalid or overly broad changes', () => {
   expect(preview('lowStockThreshold', '1.3').error).toBeTruthy();
   expect(preview('author', 'A', 'unknown').error).toBeTruthy();
   expect(previewBulk({ mode: 'author', value: 'Ada', search: '' }, {
-    books: Object.fromEntries(Array.from({ length: 41 }, (_, i) => [i, books.b])),
-  }).error).toContain('41');
+    books: Object.fromEntries(Array.from({ length: MAX_EDITS_PER_BATCH + 1 }, (_, i) => [i, books.b])),
+  }).error).toContain(String(MAX_EDITS_PER_BATCH + 1));
 });
 
 it('only stages matching active business expenses and requires a search', () => {

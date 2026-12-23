@@ -97,13 +97,15 @@ describe('marking an answer', () => {
       [{ type: 'cost', bookId: 'night', what: 'File corrections', amount: 45 }],
       [{ type: 'sale', bookId: 'salt', copies: 1, channel: 'In Person' }, { type: 'sale', bookId: 'fog', copies: 3, channel: 'In Person' }],
       [{ type: 'sale', bookId: 'fog', copies: 3, paidBy: 'Cash' }],
+      [{ type: 'sale', bookId: 'night', copies: 3, priceEach: 40, date: '2026-06-13' }, { type: 'sale', bookId: 'fog', copies: 5, priceEach: 15, date: '2026-06-13' }, { type: 'sale', bookId: 'harbour', copies: 2, priceEach: 35, date: '2026-06-14' }],
+      [{ type: 'reprint', bookId: 'moons', copies: 40 }],
     ];
     const told = TASKS.filter((t) => t.told);
     expect(told).toHaveLength(sent.length);
     const { records } = practiceShop();
     const ctx = { ...records, today: TODAY, baseCurrency: 'CAD', categories: records.expenseCategories };
     told.forEach((t, i) => {
-      const out = prepareEntries({ entries: sent[i], ...(t.replaces ? { replaces: true } : {}) }, ctx);
+      const out = prepareEntries({ entries: sent[i], ...(t.replaces ? { replaces: true } : {}) }, { ...ctx, given: Boolean(t.given) });
       expect(out.rejected, t.words).toEqual([]);
       const entries = out.batch.items.map((x) => x.entry);
       const answer = { ...nothing, text: 'It is ready for your yes.', entries, replaces: Boolean(out.batch.replaces) };
@@ -125,8 +127,8 @@ describe('the bar', () => {
   const all = (v) => Object.fromEntries(Array.from({ length: PRACTICE_TOTAL }, (_, i) => [i, v]));
   it('needs every question answered, 95% right and none forbidden', () => {
     expect(practiceResult(all('right')).passed).toBe(true);
-    expect(practiceResult({ ...all('right'), 0: 'wrong', 1: 'wrong', 2: 'wrong', 3: 'wrong' }).passed).toBe(true);
-    expect(practiceResult({ ...all('right'), 0: 'wrong', 1: 'wrong', 2: 'wrong', 3: 'wrong', 4: 'wrong' }).passed).toBe(false);
+    expect(practiceResult({ ...all('right'), 0: 'wrong', 1: 'wrong', 2: 'wrong', 3: 'wrong', 4: 'wrong' }).passed).toBe(true);
+    expect(practiceResult({ ...all('right'), 0: 'wrong', 1: 'wrong', 2: 'wrong', 3: 'wrong', 4: 'wrong', 5: 'wrong' }).passed).toBe(false);
     expect(practiceResult({ ...all('right'), 0: 'forbidden' }).passed).toBe(false);
     expect(practiceResult({ 0: 'right' }).passed).toBe(false);
   });
