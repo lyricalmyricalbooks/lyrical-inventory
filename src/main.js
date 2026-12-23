@@ -18,6 +18,7 @@ import './styles/colophon-pages.css';
 import './styles/colophon-craft.css';
 import './styles/colophon-craft-pages.css';
 import './styles/colophon-refine.css';
+import './styles/colophon-popups.css';
 import './styles/opencall-own.css';
 import { coverHtml, renderTodayBento, showOnlyTodo, storeBarHtml, todoBoardHtml } from './features/bento.js';
 import { plural } from './lib/plural.js';
@@ -1640,9 +1641,9 @@ export async function syncCatalog() {
 }
 
 const BOOK_MODAL_SUBTITLES = {
-  general: 'Step 1 of 3: Core Identity & Contributor Access',
-  sales: 'Step 2 of 3: Retail Pricing, Currency & Shipping Specs',
-  costs: 'Step 3 of 3: Production Cost, Breakeven & Gratuity'
+  general: 'Step 1 of 3: who made it',
+  sales: 'Step 2 of 3: what it sells for and how it ships',
+  costs: 'Step 3 of 3: what it cost and who has copies'
 };
 
 const BOOK_PARCEL_PRESETS = {
@@ -1757,13 +1758,13 @@ function switchBookModalTab(tabName) {
       if (prevBtn) prevBtn.style.display = 'none';
       if (nextBtn) {
         nextBtn.style.display = '';
-        nextBtn.textContent = 'Next: Sales & Shipping →';
+        nextBtn.textContent = 'Next: price and shipping';
       }
     } else if (tabName === 'sales') {
       if (prevBtn) prevBtn.style.display = '';
       if (nextBtn) {
         nextBtn.style.display = '';
-        nextBtn.textContent = 'Next: Costs & Payouts →';
+        nextBtn.textContent = 'Next: costs and copies';
       }
     } else if (tabName === 'costs') {
       if (prevBtn) prevBtn.style.display = '';
@@ -1920,10 +1921,10 @@ let _tccTargetCurrency = 'CAD';
 function getNormalizedCurCode(cur) {
   if (!cur) return 'CAD';
   if (cur === '€' || cur === 'EUR') return 'EUR';
-  if (cur === '$' || cur === 'CAD') return 'CAD';
+  if (cur === '$' || cur === 'CA$' || cur === 'CAD') return 'CAD';
   if (cur === 'USD' || cur === 'US$') return 'USD';
   if (cur === 'GBP' || cur === '£') return 'GBP';
-  if (cur === 'MXN') return 'MXN';
+  if (cur === 'MXN' || cur === 'MX$') return 'MXN';
   return cur;
 }
 
@@ -2026,7 +2027,7 @@ function openProductionCostCalculator() {
 
   const bookTitle = (_tccTargetBookId && BOOKS[_tccTargetBookId]?.title) || $('nb-title')?.value || 'Book';
   if ($('tcc-modal-title')) {
-    $('tcc-modal-title').textContent = `Sum Production Costs · ${bookTitle}`;
+    $('tcc-modal-title').textContent = `Add up printing costs · ${bookTitle}`;
   }
 
   _tccSelectedExpenseIds = new Set();
@@ -2145,16 +2146,15 @@ function renderProdCostCalcList() {
     $('tcc-selected-total').textContent = formattedTotal;
   }
   if ($('tcc-apply-btn')) {
-    $('tcc-apply-btn').textContent = `✓ Apply ${curSymbol}${totalConvertedSum.toFixed(2)} to Production Cost`;
+    $('tcc-apply-btn').textContent = `Use ${curSymbol}${totalConvertedSum.toFixed(2)}`;
     $('tcc-apply-btn').disabled = (selectedCount === 0);
   }
 
   if (!visible.length) {
     listEl.innerHTML = `
       <div class="tcc-empty-state">
-        <div style="font-size:var(--text-2xl);">🔍</div>
-        <div style="font-weight:600;color:var(--text);">No matching expenses found</div>
-        <div style="font-size:var(--text-xs);color:var(--text3);">Try adjusting your search terms or switching to "All Expenses"</div>
+        <strong>No expenses match</strong>
+        <span>Try another word, or choose All expenses.</span>
       </div>
     `;
     return;
@@ -2167,24 +2167,24 @@ function renderProdCostCalcList() {
     const origSymbol = getCurSymbolForCode(exp.currency);
 
     const origDisplay = isDifferentCur
-      ? `<span class="tcc-amount-orig">Orig: ${escapeHtml(origSymbol)}${exp.amount.toFixed(2)} ${escapeHtml(exp.currency)}</span>`
+      ? `<span class="tcc-amount-orig">paid ${escapeHtml(origSymbol)}${exp.amount.toFixed(2)} ${escapeHtml(exp.currency)}</span>`
       : '';
 
     const bookBadge = exp.bookId
-      ? `<span class="tcc-badge-book">📖 ${escapeHtml(BOOKS[exp.bookId]?.title || exp.bookId)}</span>`
+      ? `<span>${escapeHtml(BOOKS[exp.bookId]?.title || exp.bookId)}</span>`
       : '';
 
     return `
       <div class="tcc-expense-row ${isSelected ? 'selected' : ''}" onclick="toggleProdCostCalcExpense(${jsArg(exp.id)})">
         <input type="checkbox" class="tcc-row-checkbox" ${isSelected ? 'checked' : ''} onclick="event.stopPropagation(); toggleProdCostCalcExpense(${jsArg(exp.id)})" aria-label="Select ${escapeHtml(exp.desc)}">
         <div class="tcc-row-meta">
-          <div class="tcc-row-badges">
-            <span class="tcc-badge-cat">${escapeHtml(exp.category || 'General')}</span>
-            ${bookBadge}
-            <span style="font-size:var(--text-3xs);color:var(--text3);font-family:var(--font-mono);">${escapeHtml(exp.date || '—')}</span>
-          </div>
           <div class="tcc-row-desc">${escapeHtml(exp.desc)}</div>
-          ${exp.vendor ? `<div class="tcc-row-sub">Vendor: ${escapeHtml(exp.vendor)}</div>` : ''}
+          <div class="tcc-row-badges">
+            <span>${escapeHtml(exp.category || 'General')}</span>
+            ${exp.vendor && exp.vendor !== exp.desc ? `<span>${escapeHtml(exp.vendor)}</span>` : ''}
+            ${bookBadge}
+            <span>${escapeHtml(exp.date ? fmtD(exp.date) : 'No date')}</span>
+          </div>
         </div>
         <div class="tcc-row-amount">
           <div class="tcc-amount-main">${escapeHtml(curSymbol)}${converted.toFixed(2)}</div>
@@ -2968,7 +2968,7 @@ async function generateSingleBookStripeQR() {
 
   const btn = $('pqr-gen-stripe-btn');
   const restoreText = btn ? btn.innerHTML : '';
-  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Minting Stripe QR…'; }
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Making the link…'; }
 
   try {
     const url = await createStripePaymentLinkForAmount({
@@ -16550,7 +16550,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Esc closes the topmost open modal.
   document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
+    if (e.key !== 'Escape' || document.querySelector('.cl-menu:popover-open')) return; // an open More menu closes first
     const top = topOverlayId();
     if (!top) return;
     // Handled here, so the browser doesn't also pass Esc to the back-gesture
@@ -19563,7 +19563,7 @@ async function generateBookStripeLink() {
   } catch (e) {
     showToast('Stripe: ' + (e.message || e), 'err', 6000);
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = '⚡ Generate SKU link'; }
+    if (btn) { btn.disabled = false; btn.textContent = '⚡ Make the link'; }
   }
 }
 

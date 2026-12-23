@@ -196,6 +196,7 @@ function invoiceFromLines(settings) {
 function ensureInvoiceFormActions() {
   if (registeredActions().includes('invoice.editBusinessDetails')) return;
   registerActions({
+    'invoice.webpage': () => downloadInvoiceHTML(),
     'invoice.editBusinessDetails': () => openInvoiceTemplateSettings(),
     'invoice.togglePayBox': () => onInvoiceShowPayChange(),
   });
@@ -1462,6 +1463,7 @@ function renderInvoiceSplitPanel(inv, ownerBookId) {
 }
 
 function viewInvoice(id) {
+  ensureInvoiceFormActions();
   // Resolve across books: a multi-title invoice is opened from whichever title
   // the publisher is looking at, but only one book actually stores it.
   const home = invoiceHome(id);
@@ -2377,7 +2379,7 @@ async function downloadInvoicePDF() {
   const inv = invoiceHome(currentViewInvoiceId).inv;
   if (!inv) return;
   const btn = $('inv-pdf-btn');
-  const prevLabel = btn ? btn.textContent : '';
+  const prevLabel = btn ? btn.innerHTML : '';
   if (btn) { btn.disabled = true; btn.textContent = '… Building PDF'; }
 
   try {
@@ -2389,7 +2391,7 @@ async function downloadInvoicePDF() {
     showToast('Could not build the PDF — opening the print dialog instead.', 'warn');
     printInvoice();
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = prevLabel; }
+    if (btn) { btn.disabled = false; btn.innerHTML = prevLabel; }
   }
 }
 
