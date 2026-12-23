@@ -73,6 +73,7 @@ Commands (`help` prints them):
 | `eval <js>` | run JS in the page and print JSON; `window.__shotsMain` is `src/main.js`'s exports |
 | `book <id>` | that book's stock and newest 3 History rows |
 | `size phone\|desktop\|WxH`, `theme light\|dark` | new context (fresh demo data) |
+| `squeeze <name> 1024,1280,1720,2200` | resizes the open screen to each width, lists boxes that overlap, spill or get too narrow, and saves a picture of each. Run it for every restyle |
 | `toasts show\|hide` | keep pop-up notices in screenshots (hidden by default) |
 | `errors`, `wait <ms>`, `reload`, `quit` | |
 
