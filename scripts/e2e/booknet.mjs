@@ -15,6 +15,9 @@ const body = page.locator('#booknet-body');
 
 /** Nothing cut off, nothing overlapping its neighbour, and every button big enough to press. */
 async function fits(where, root = '#tab-booknet') {
+  // A page slides in as it opens, and a 44px button measured mid-slide comes out as 43.99999px. Let it settle first.
+  await page.evaluate(() => Promise.all(document.getAnimations()
+    .filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime)).map((a) => a.finished.catch(() => {}))));
   const found = await page.evaluate(({ root, phone }) => {
     const seen = [...document.querySelectorAll(`${root} *`)].filter((el) => el.getClientRects().length && !el.closest('.bn-cover, svg'));
     const name = (el) => `${el.className || el.tagName} "${(el.innerText || el.value || '').slice(0, 90)}"`;
