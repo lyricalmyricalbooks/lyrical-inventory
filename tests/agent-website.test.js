@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { runWebsiteTool, websiteEdits, websiteLinkOn, websiteRows, websiteTools } from '../src/agent/website.js';
+import { askWebsiteHelper, runWebsiteTool, websiteEdits, websiteLinkOn, websiteRows, websiteTools } from '../src/agent/website.js';
 import { renderApprovalsView } from '../src/agent/views/approvals-view.js';
 import { needsYou } from '../src/agent/views/home-view.js';
+import { questionTools } from '../src/agent/toolset.js';
+import { prepareWork } from '../src/agent/work.js';
 import { runIntelTool } from '../src/lib/publisher-intel-tools.js';
 
 const books = { one: { id: 'one', title: 'Harbour', currency: 'USD', listPrice: 24 } };
@@ -52,6 +54,34 @@ describe('asking the website', () => {
   });
 });
 
+describe("handing the website's part to its own assistant", () => {
+  it('passes on the words, and says whether a change may be prepared', async () => {
+    const ask = vi.fn(async () => ({ answer: { said: 'Two are on hold.' } }));
+    expect(await askWebsiteHelper({ request: ' Which orders are on hold? ' }, false, ask)).toEqual({ answer: { said: 'Two are on hold.' } });
+    expect(ask).toHaveBeenLastCalledWith({ op: 'website', ask: 'Which orders are on hold?', mayPrepare: false });
+    await askWebsiteHelper({ request: 'Hold order 7' }, true, ask);
+    expect(ask).toHaveBeenLastCalledWith({ op: 'website', ask: 'Hold order 7', mayPrepare: true });
+    expect((await askWebsiteHelper({}, true, ask)).error).toBeTruthy();
+    expect(ask).toHaveBeenCalledTimes(2);
+  });
+
+  it('counts as something prepared only when the website says a change is ready', async () => {
+    const turn = (answer, mayPrepare = true) => questionTools({ tools: [], mayPrepare, website: true, askWebsite: async () => ({ answer }) });
+    const look = turn({ said: 'None.' });
+    await look.executeTool('askWebsiteHelper', { request: 'Any on hold?' }, {});
+    expect(look.review('It is ready for your yes.')).toMatch(/Nothing has been prepared/);
+    const change = turn({ said: 'Ready.', ready: [{ change: 'Hold order 7' }] });
+    await change.executeTool('askWebsiteHelper', { request: 'Hold order 7' }, {});
+    expect(change.review('It is ready for your yes.')).toBe('');
+  });
+
+  it("takes a sale's percent said the way a code's is", async () => {
+    const ask = vi.fn(async () => ({}));
+    await runWebsiteTool('prepareWebsiteChange', { change: 'startSale', productIds: ['w'], type: 'percentage', value: 20 }, ask);
+    expect(ask).toHaveBeenLastCalledWith({ op: 'website', change: 'start_sale', input: { productIds: ['w'], percentOff: 20 } });
+  });
+});
+
 describe('a request from the website', () => {
   it('only ever becomes a price, name or ISBN change to a book, checked by the app itself', () => {
     const edits = websiteEdits(card({ edits: [...card().edits, { target: 'bookExpense', id: 'e', field: 'amount', value: '1' }, { target: 'book', id: 'one', field: 'splits', value: '{}' }, null] }));
@@ -78,4 +108,10 @@ describe('a request from the website', () => {
     expect(html).not.toContain('data-agent="work"');
     expect(needsYou({ records: [todo] })[0]).toMatchObject({ title: 'From the website', key: 'approvals' });
   });
+});
+
+it('finds the book of an invoice a reminder names', () => {
+  const ctx = { books: { one: {} }, states: { one: { invoices: [{ id: 'i7', num: 'INV-7', status: 'sent' }] } } };
+  expect(prepareWork([{ area: 'reminder', invoiceId: 'i7', reason: 'Overdue', draft: 'Hello' }], ctx)[0]).toMatchObject({ bookId: 'one', number: 'INV-7' });
+  expect(() => prepareWork([{ area: 'reminder', invoiceId: 'i8', reason: 'Overdue' }], ctx)).toThrow('Select a loaded title.');
 });

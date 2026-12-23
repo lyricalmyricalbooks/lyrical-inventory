@@ -60,7 +60,9 @@ export function prepareWork(steps, ctx) {
     if (typeof s?.area !== 'string' || !Object.hasOwn(workflows, s.area) || !plain(s.reason))
       throw Error('Missing work area or reason.');
     const { area } = s;
-    const bookId = plain(s.bookId);
+    // An invoice names its own book.
+    const ofInvoice = area === 'reminder' && !s.bookId && Object.keys(ctx.states).find((id) => ctx.states[id].invoices?.some((i) => String(i.id) === String(s.invoiceId)));
+    const bookId = plain(s.bookId || ofInvoice || '');
     const state = Object.hasOwn(ctx.states, bookId) && ctx.states[bookId];
     if (
       (bookId || ['invoice', 'reminder', 'author'].includes(area)) &&

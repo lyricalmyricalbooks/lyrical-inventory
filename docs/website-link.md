@@ -443,6 +443,10 @@ is the website's (Overview › Assistant); off stops both directions, and orders
 - `{ op, look, input }`: `{ answer }`. `look` = `website_books`, `website_sales` (`from`, `to`), `book_words` (`id`), `discount_codes`, `open_jobs`, and the sums the website works out from both apps' books: `stock_ahead` (`inventoryIds`), `reprint_sums` (`inventoryId`, `copies`, `cost`), `money_coming`, `odd_things`. Counts and money only, no customer.
 - `{ op, change, input }`: `{ ready, waitingFor, lines }`. `change` = `change_books`, `start_sale`, `end_sale`, `make_code`,
   `draft_book`. It waits on the website under **Needs your yes**, marked as asked from the inventory app; at most 20 wait at once.
+- `{ op, ask: "words", mayPrepare }`: `{ answer: { said, ready: [{ change, lines }], waitingFor } }`. Anything else about the website, in
+  the owner's words, handed to the website's own Assistant (it asks the AI, on the website's monthly limit, and can take a minute).
+  Its changes wait on the website like the others. It is never offered what belongs to the inventory app, so nothing goes in circles.
+  `mayPrepare` is true only once that app's own practice has passed; without it the question is only looked up.
 - `{ op, job: { job, … } }`: `{ plan, changes, there }`, a bigger job (`functions/assistantJobs.js`). `job.job` = `restock`, `orders`,
   `fair` (`fair`, `from`, `to`, `code`, `codePercent`), `new_book` (`title`, `author`, `price`, `stock`, `description`, `searchTitle`,
   `searchDescription`), `fair_back` (`fair`), `check`, `ahead`, `shops`, `month` (`month: "YYYY-MM"`) or `match` (`side: "inventory" | "website"`); any may carry `only: [ids]` and
