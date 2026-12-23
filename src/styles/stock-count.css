@@ -1,0 +1,44 @@
+/* ── Tax Centre › Year end: the stock count (src/features/stock-count.js) ────────────────────────────────────────────
+   Two day tiles that switch the list, then one list of books. The !important ones answer an !important on every
+   button, field, table or heading in the older sheets. */
+@scope (#yc-root) {
+html:not(#_):not(#__):not(#___):not(#____):not(#_____) :scope {
+  display: grid; gap: 12px; color: var(--text); font: 400 14px/1.5 var(--font-ui); /* token-ok: Colophon type scale */
+
+  h2, p { margin: 0 !important; } h2 { color: inherit !important; font: 600 20px/1.3 var(--font-ui) !important; letter-spacing: -.02em !important; text-transform: none !important; } /* token-ok: Colophon type scale */
+  small { display: block; font: 400 13px/1.4 var(--font-ui); color: var(--text2); } /* token-ok: Colophon type scale */
+  .btn { min-height: 44px !important; } .yc-acts .btn:not(.gold) { background: var(--cl-panel) !important; }
+
+  .yc-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .yc-tile { display: grid; gap: 4px; min-width: 0; padding: 20px 22px; border: 0; border-radius: 22px; background: var(--cl-sky); color: var(--cl-on-tile); font: 500 14px/1.4 var(--font-ui); text-align: left; cursor: pointer; } .yc-tile.is-end { background: var(--cl-mint); } /* token-ok: Colophon type scale */
+  .yc-tile:hover { box-shadow: inset 0 0 0 1px var(--cl-primary); } .yc-tile[aria-pressed="true"] { opacity: 1; box-shadow: inset 0 0 0 3px var(--cl-primary); }
+  .yc-tile strong { font: 700 32px/1.1 var(--font-ui); letter-spacing: -.03em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; } .yc-tile small { color: inherit; } /* token-ok: Colophon type scale */
+
+  .yc-card { display: grid; gap: 16px; margin: 0 !important; padding: 24px !important; } .yc-card > *, .yc-head > div { min-width: 0; }
+  .yc-head p { max-width: 70ch; margin-top: 4px !important; color: var(--text2); text-wrap: pretty; } #yc-moved:empty { display: none; }
+  .yc-moved { padding: 14px 18px; border-radius: 16px; background: var(--cl-apricot); color: var(--cl-on-tile); }
+
+  .yc-table { width: 100%; border-collapse: collapse; font: inherit; font-variant-numeric: tabular-nums; }
+  .yc-table th { padding: 6px 10px !important; border: 0 !important; font: 500 13px/1.3 var(--font-ui); color: var(--text2); text-align: left; letter-spacing: 0; text-transform: none; } /* token-ok: Colophon type scale */
+  .yc-table td { padding: 12px 10px !important; border: 0 !important; border-top: 1px solid var(--cl-hair) !important; vertical-align: middle; } .yc-table td b { font-weight: 600; }
+  .yc-table :is(th, td):first-child { padding-left: 0 !important; } .yc-table :is(th, td).yc-worth { width: 120px; padding-right: 0 !important; text-align: right; white-space: nowrap; }
+  .yc-title > div { display: flex; align-items: center; gap: 14px; } .yc-title > div > span:last-child { min-width: 0; } .yc-title .bn-cover { flex: none; width: 44px; padding: 6px 4px 5px 8px; border-radius: 3px 7px 7px 3px; } .yc-title .bn-cover b { font-size: 7px; } .yc-title .bn-cover small { display: none; } .yc-title strong { display: block; font: 600 15px/1.3 var(--font-ui); overflow-wrap: anywhere; } .yc-title small:empty { display: none; } /* token-ok: Colophon type scale */
+  .yc-in.yc-in { width: 96px !important; min-height: 44px !important; margin: 0 !important; padding: 0 14px !important; font: 600 16px/1 var(--font-ui) !important; } .yc-in.yc-in::placeholder { color: var(--text2) !important; font-weight: 400; opacity: 1; } .yc-in + small { margin-top: 4px; } .yc-in + small:empty { display: none; } /* token-ok: Colophon type scale */
+  .is-missing .yc-money { background-color: var(--cl-apricot) !important; color: var(--cl-on-tile) !important; } .is-missing .yc-money::placeholder { color: var(--cl-on-tile) !important; } .is-missing .yc-worth b { font-weight: 500; color: var(--amber); }
+  .yc-none { border-top: 1px solid var(--cl-hair); } .yc-none summary { display: flex; align-items: center; min-height: 44px; font-weight: 500; color: var(--text2); cursor: pointer; } .yc-none thead { display: none; } .yc-none tr:first-child td { border-top: 0 !important; } .yc-none summary::after { content: ''; width: 8px; height: 8px; margin: -4px 0 0 12px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); } .yc-none[open] summary::after { margin-top: 4px; transform: rotate(225deg); }
+
+  .yc-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; padding-top: 18px; border-top: 2px solid var(--text); } .yc-foot strong { display: block; font: 700 26px/1.15 var(--font-ui); letter-spacing: -.025em; font-variant-numeric: tabular-nums; } .yc-foot span { color: var(--text2); } /* token-ok: Colophon type scale */
+  .yc-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+}
+@media (max-width: 768px) {
+html:not(#_):not(#__):not(#___):not(#____):not(#_____) :scope {
+  .yc-tiles { gap: 8px; } .yc-tile { padding: 14px 16px; align-content: start; } .yc-tile strong { font-size: 21px; } /* token-ok: Colophon type scale */
+  .yc-card { padding: 18px !important; } .yc-table, .yc-table tbody { display: block; } .yc-table thead { display: none; }
+  .yc-table tr { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 16px 0; border-top: 1px solid var(--cl-hair); } .yc-table tbody tr:first-child { border-top: 0; padding-top: 0; }
+  .yc-table td, .yc-table td.yc-worth { display: block; width: auto; padding: 0 !important; border: 0 !important; text-align: left; white-space: normal; } .yc-table td.yc-title { grid-column: 1 / -1; }
+  .yc-table td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 4px; font: 400 13px/1.4 var(--font-ui); color: var(--text2); } /* token-ok: Colophon type scale */
+  .yc-table td:nth-child(4) { grid-column: 2; grid-row: 2; } .yc-table td:nth-child(3), .yc-table td:nth-child(5) { grid-row: 3; } .yc-in.yc-in { width: 100% !important; }
+  .yc-acts { width: 100%; display: grid; } .yc-acts .btn { width: 100% !important; justify-content: center !important; } .yc-acts .gold { order: -1; }
+}
+}
+}

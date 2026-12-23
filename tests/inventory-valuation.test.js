@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { csvCell } from '../src/lib/csv.js';
 import { inventoryAdjustmentCsvRows } from '../src/lib/inventory-adjustment.js';
 import { deriveStockBreakdown } from '../src/lib/inventory.js';
+import { unitCostOf } from '../src/lib/stock-count.js';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -102,7 +103,7 @@ describe('Robust Inventory Valuation Suite & CSV Export', () => {
     // column assertions below are exactly what it is responsible for getting
     // right, so stubbing it would test nothing.
     const factory = new Function(
-      'today', 'BOOK_LIST', 'states', 'defaultState', 'getBookCurrencyCode', '_fxRateCache', 'csvCell', 'downloadCsv', 'showToast', 'TAX_CENTER', 'inventoryAdjustmentCsvRows', 'deriveStockBreakdown',
+      'today', 'BOOK_LIST', 'states', 'defaultState', 'getBookCurrencyCode', '_fxRateCache', 'csvCell', 'downloadCsv', 'showToast', 'TAX_CENTER', 'inventoryAdjustmentCsvRows', 'deriveStockBreakdown', 'unitCostOf',
       `
         function isTestBook() { return false; }
         function calculateInventoryValuationData() { ${calcMatch[1]} }
@@ -112,7 +113,7 @@ describe('Robust Inventory Valuation Suite & CSV Export', () => {
     );
 
     const exportFn = factory(
-      mockToday, mockBookList, mockStates, mockDefaultState, mockGetBookCurrencyCode, mockFxRateCache, csvCell, mockDownloadCsv, mockShowToast, { businessExpenses: [] }, inventoryAdjustmentCsvRows, deriveStockBreakdown
+      mockToday, mockBookList, mockStates, mockDefaultState, mockGetBookCurrencyCode, mockFxRateCache, csvCell, mockDownloadCsv, mockShowToast, { businessExpenses: [] }, inventoryAdjustmentCsvRows, deriveStockBreakdown, unitCostOf
     );
 
     exportFn();
@@ -154,7 +155,7 @@ describe('Robust Inventory Valuation Suite & CSV Export', () => {
 
     const calcMatch = mainContent.match(/function calculateInventoryValuationData\(\)\s*\{([\s\S]+?)\n\}/);
     const factory = new Function(
-      'BOOK_LIST', 'states', 'defaultState', 'getBookCurrencyCode', '_fxRateCache', 'deriveStockBreakdown',
+      'BOOK_LIST', 'states', 'defaultState', 'getBookCurrencyCode', '_fxRateCache', 'deriveStockBreakdown', 'unitCostOf',
       `
         function isTestBook() { return false; }
         ${calcMatch[0]}
@@ -162,7 +163,7 @@ describe('Robust Inventory Valuation Suite & CSV Export', () => {
       `
     );
 
-    const calcFn = factory(mockBookList, mockStates, mockDefaultState, mockGetBookCurrencyCode, mockFxRateCache, deriveStockBreakdown);
+    const calcFn = factory(mockBookList, mockStates, mockDefaultState, mockGetBookCurrencyCode, mockFxRateCache, deriveStockBreakdown, unitCostOf);
     const result = calcFn();
 
     expect(result.items.length).toBe(1);
