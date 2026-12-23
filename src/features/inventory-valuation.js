@@ -295,6 +295,42 @@ function recalcWriteOffValue() {
   }
 }
 
+/** Take written-off copies out of a book's stock, under the same id as their Tax Centre record. */
+async function takeOffStock(bookId, record, { quantity, reason, notes }) {
+  const s = states[bookId] || defaultState(BOOKS[bookId]);
+  states[bookId] = s;
+  const disposal = recordInventoryDisposal(s, { id: record.id, date: record.date, qty: quantity, reason, notes, sheetsId: makeEventId() });
+  if (disposal) s.stock = stockAfterDisposal(s, BOOKS[bookId], quantity);
+  await saveState(bookId);
+  // Copies written off leave the book's stock, so the sheet shows them too.
+  if (disposal) syncToSheets(consignmentSyncPayload(BOOKS[bookId], disposal));
+}
+
+/**
+ * Write off copies that are damaged, lost or destroyed, as the form does: a non-cash cost in the Tax Centre and the
+ * copies out of stock. For the assistant. Returns the id both records share.
+ */
+async function writeOffCopies(bookId, { quantity, date, reason, evidence, notes = '' }) {
+  const item = calculateInventoryValuationData().items.find(i => i.id === bookId);
+  if (!item) throw new Error('That book has no stock to write off.');
+  if (item.fxMissing) throw new Error(`No exchange rate from ${item.currency} to CAD is known right now. Try again online.`);
+  if (quantity > item.publisherStockOnHand) throw new Error(`You hold ${item.publisherStockOnHand} of ${item.title}.`);
+  const input = {
+    id: `iva_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, bookId, title: item.title, quantity, unitCostNative: item.unitCost,
+    currency: item.currency, fxRate: item.fxRate, date, reason, evidence, notes,
+  };
+  const record = createInventoryDisposalExpense(input);
+  (TAX_CENTER.businessExpenses ||= []).unshift(record);
+  let saved = false;
+  try { saved = await window._fbSaveSettings('taxCenter', TAX_CENTER); } catch (error) { console.error(error); }
+  if (!saved) {
+    TAX_CENTER.businessExpenses = TAX_CENTER.businessExpenses.filter(e => e.id !== record.id);
+    throw new Error('The write-off was not saved. Check your connection and try again.');
+  }
+  await takeOffStock(bookId, record, input);
+  return record.id;
+}
+
 async function submitInventoryWriteOff() {
   if (!window.IS_PUBLISHER || isAuthor()) return;
   const item = _selectedInventoryValuationItem();
@@ -351,22 +387,7 @@ async function submitInventoryWriteOff() {
     return showToast('Could not save the inventory adjustment', 'err', 5000);
   }
 
-  if (_inventoryAdjustmentMode === 'disposal') {
-    const s = states[item.id] || defaultState(BOOKS[item.id]);
-    states[item.id] = s;
-    const disposal = recordInventoryDisposal(s, {
-      id: record.id,
-      date: record.date,
-      qty: quantity,
-      reason: input.reason,
-      notes: input.notes,
-      sheetsId: makeEventId(),
-    });
-    if (disposal) s.stock = stockAfterDisposal(s, BOOKS[item.id], quantity);
-    await saveState(item.id);
-    // Copies written off leave the book's stock, so the sheet shows them too.
-    if (disposal) syncToSheets(consignmentSyncPayload(BOOKS[item.id], disposal));
-  }
+  if (_inventoryAdjustmentMode === 'disposal') await takeOffStock(item.id, record, input);
 
   closeM('inventory-writeoff-modal');
   openInventoryValuationModal();
@@ -604,6 +625,7 @@ export {
   onWriteOffBookChange,
   recalcWriteOffValue,
   submitInventoryWriteOff,
+  writeOffCopies,
   downloadInventoryValuationCSV,
   openInventoryValuationModal,
   printInventoryValuationReport,

@@ -332,8 +332,52 @@ function unvoidHistEntry(s, book, h) {
   syncHistoryVoidDeletion(h, false, book);
 }
 
+/**
+ * Correct a sale already in the history: its old effect comes off, the new one goes on. Shared by the edit window and
+ * the assistant. A website sale's copies, channel and order number follow the website; only price, date and notes are
+ * the owner's. Callers recompute, save and repaint.
+ */
+function editHistEntry(s, book, h, { num, chan, qty, price, date, notes } = {}) {
+  const old = JSON.parse(JSON.stringify(h));
+  const fromWebsite = !!h.webOrderId;
+  const newQty = fromWebsite ? old.qty : (qty || old.qty);
+  const newPrice = price || old.price;
+  const newChan = fromWebsite ? old.chan : (chan || old.chan);
+  if (!h.voided) {
+    // Only the copies it actually took off the shelf go back.
+    s.stock += stockToReturn(old);
+    s.sold -= old.qty;
+    s.revenue -= old.qty * old.price;
+    if (hasOwnChannel(s, old.chan)) {
+      const oldCs = s.chStats[old.chan];
+      oldCs.txns--;
+      oldCs.units -= old.qty;
+      oldCs.revenue -= old.qty * old.price;
+      if (oldCs.txns <= 0) delete s.chStats[old.chan];
+    }
+    takeSaleStock(s, h, newQty);
+    s.sold += newQty;
+    s.revenue += newQty * newPrice;
+    const newCs = channelStats(s, newChan);
+    newCs.txns++;
+    newCs.units += newQty;
+    newCs.revenue += newQty * newPrice;
+  }
+  h.num = fromWebsite ? old.num : (num || old.num);
+  h.chan = newChan; h.qty = newQty; h.price = newPrice;
+  h.date = date || old.date; h.notes = notes ?? old.notes ?? '';
+  h.edited = true;
+  // Consignment mirrors are skipped: the matching ledger row is the record that reaches the Sheet.
+  if (!h.consignmentLink) {
+    // A voided entry has no row in the sheet: remove any match, don't add it again.
+    if (h.voided) syncHistoryVoidDeletion(h, true, book);
+    else syncHistRowToSheets(h, book, { shipping: false });
+  }
+}
+
 export {
   addSaleToState,
+  editHistEntry,
   recordGratuity,
   recordOrder,
   writeOrderToLedger,

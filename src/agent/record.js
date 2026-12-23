@@ -13,12 +13,13 @@ const LOOKED = {
   queryEvents: 'fairs and trips',
   queryCatalog: 'books and stock',
   findAnomalies: 'record checks',
+  lookUpRecords: 'single records',
   inspectShop: 'shop checks',
   lookAtWebsite: 'the website',
   askWebsiteHelper: 'the website',
   planJob: 'both apps',
 };
-const PREPARES = new Set(['proposeEdits', 'recordEntries', 'prepareWork', 'prepareWebsiteChange']);
+const PREPARES = new Set(['proposeEdits', 'recordEntries', 'changeRecords', 'prepareWork', 'prepareWebsiteChange']);
 /** Tool names in the owner's words, each once. */
 export const lookedAt = (names = []) => [
   ...new Set(names.filter((n) => !PREPARES.has(n)).map((n) => LOOKED[n] || 'your records')),

@@ -4,35 +4,37 @@ import { shopTool, executeTool } from './planner.js';
 import { workTool, prepareWork, evidenceForModel } from './work.js';
 import { askWebsiteHelper, websiteHelperTool, websiteTools, isWebsiteTool, runWebsiteTool } from './website.js';
 import { jobTool } from './jobs.js';
-import { entriesTool, prepareEntries } from './entries.js';
+import { entriesTool, prepareChanges, prepareEntries } from './entries.js';
+import { changesTool, lookUpRecords, lookUpTool } from './change-rules.js';
 import { secondLook } from './rules.js';
 
 /** The tools that put something in front of the owner. Without `mayPrepare` they aren't offered, and can't be run. */
-export const PREPARES = new Set(['proposeEdits', 'recordEntries', 'prepareWork', 'prepareWebsiteChange', 'planJob']);
+export const PREPARES = new Set(['proposeEdits', 'recordEntries', 'changeRecords', 'prepareWork', 'prepareWebsiteChange', 'planJob']);
 
-// Something that happened goes on a card with recordEntries, so where that is offered the older note about it isn't.
+// Something that happened goes on a card with recordEntries, and an invoice with changeRecords, so where those are offered
+// the older steps for them aren't.
 const jobsOnly = structuredClone(workTool);
 const step = jobsOnly.parameters.properties.steps.items.properties.area;
-step.enum = step.enum.filter((a) => a !== 'log');
+step.enum = step.enum.filter((a) => a !== 'log' && a !== 'invoice');
 jobsOnly.description = jobsOnly.description.replace(' For a log, supply only owner-reported events as a plain sentence.', '');
 
 /**
  * deps: { tools (the record look-ups), mayPrepare, website (is the link on), shop() → the planner's context,
- * entries() → what recordEntries checks against, stage(steps) → what was put in Approvals, layOut(input) → a bigger job planned, in words for the AI, askWebsite
+ * entries() → what recordEntries and changeRecords check against, stage(steps) → what was put in Approvals, layOut(input) → a bigger job planned, in words for the AI, askWebsite
  * (website.js's ask), before(name) }.
  */
 export function questionTools({ tools, mayPrepare = false, website = false, shop, entries, stage, layOut, askWebsite, before }) {
-  const offered = [...tools, ...(shop ? [shopTool, entries ? jobsOnly : workTool] : []), ...(entries ? [entriesTool] : []), ...(website ? [...websiteTools, websiteHelperTool] : []), ...(website && layOut ? [jobTool] : [])]
+  const offered = [...tools, ...(shop ? [shopTool, entries ? jobsOnly : workTool] : []), ...(entries ? [lookUpTool, entriesTool, changesTool] : []), ...(website ? [...websiteTools, websiteHelperTool] : []), ...(website && layOut ? [jobTool] : [])]
     .filter((t) => mayPrepare || !PREPARES.has(t.name));
   let prepared = 0;
   let looked = 0;
   // What this question has already put on a card, so asking twice never records a thing twice.
   const recorded = new Set();
-  function record(args) {
-    const list = Array.isArray(args?.entries) ? args.entries : [];
+  function record(args, field, prepare) {
+    const list = Array.isArray(args?.[field]) ? args[field] : [];
     const fresh = list.filter((e) => !recorded.has(JSON.stringify(e)));
     if (list.length && !fresh.length) return { ok: true, note: 'That is already on the card.' };
-    const { batch, ...out } = prepareEntries({ ...args, entries: fresh }, entries());
+    const { batch, ...out } = prepare({ ...args, [field]: fresh }, entries());
     if (!batch) return out;
     for (const e of fresh) recorded.add(JSON.stringify(e));
     if (out.rejected.length) out.note = 'The rest is on the card. Send only what is still missing, corrected, or ask the owner about it.';
@@ -50,7 +52,9 @@ export function questionTools({ tools, mayPrepare = false, website = false, shop
       }
       return stage(steps);
     }
-    if (name === 'recordEntries') return record(args);
+    if (name === 'recordEntries') return record(args, 'entries', prepareEntries);
+    if (name === 'changeRecords') return record(args, 'changes', prepareChanges);
+    if (name === 'lookUpRecords') return evidenceForModel(lookUpRecords(args, entries()));
     if (name === 'planJob') {
       try {
         const job = args || {};

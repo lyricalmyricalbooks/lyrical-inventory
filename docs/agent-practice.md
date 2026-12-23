@@ -44,8 +44,22 @@ was said. The file checks every entry in the order it would be saved, against Qu
 `src/lib/quick-log.js`), does the sums and words the rows; an open card is checked again each time it is drawn.
 `src/agent/record-entries.js` saves them through Quick log's `saveEntry` and takes them back. Undo first makes sure nothing since
 leans on what it would remove (a new shop that has had copies, a reprint whose copies are sold) and otherwise says why not.
-There is no refund, void, payment or delete in it, and there must never be. Who a gift went to stays on the card and in this app;
+There is no refund, void, payment or delete in it. Who a gift went to stays on the card and in this app;
 the record both apps share is only told the book and the count.
+
+## Putting right what is already recorded
+
+`changeRecords` (`src/agent/change-rules.js`) works on records the AI found with `lookUpRecords`, by id: cancelling or bringing back
+an entry, correcting one, noting that a shop or an invoice was paid, billing a shop, writing and changing invoices, writing copies
+off, copies to and from an author, what an author was paid, settling up, costs, subscriptions, fairs and taking a shop off a book.
+It shares the entries card: `type: 'change'`, with `do` for what is done. Each entry keeps a `mark` of its record (and what a bill
+or a settlement added up to), so a card whose record moved on stops instead of guessing. `src/agent/change-saves.js` saves each one
+through the function its own screen uses and hands back what Undo needs. **A new change needs all of it: `LOOK`, `SAVES`, whether it
+can be taken back (`whyChangeStays`), taking it back, a round trip in `tests/agent-changes.test.js` and a practice question.**
+It only writes in the books. Website sales follow the website and can't be cancelled or counted differently here. A person's name on
+a bill never reaches the AI. Money in another currency than the book's is sent to its own screen, where the rate can be checked.
+
+A sentence that puts something right goes to the assistant and never to Quick log (`PUTTING_RIGHT` in `features/quick-log.js`).
 
 ## The website's own assistant
 

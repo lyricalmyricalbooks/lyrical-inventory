@@ -159,4 +159,77 @@ function voidStoreEntry(bookId, e, { undo = false } = {}) {
   recomputeAfters(s, book);
 }
 
-export { shipToStore, recordStoreSale, recordStoreReturn, voidStoreEntry, syncLedgerVoid };
+/**
+ * Correct a consignment row already in the ledger. Copies are reconciled against stock on hand and the shop's counters,
+ * so the ledger, the shop's card and inventory never drift apart. Shared by the edit window and the assistant. A missing
+ * price keeps the exact one the row carries. Callers recompute, save and repaint. Returns what the owner should know:
+ * `{ invoiceNum }` when the sale sits on an invoice (which is never rewritten), `{ unlinked }` for an old row the Sheet
+ * can't find.
+ */
+function editStoreEntry(s, book, e, { date, notes, qty, rate, price } = {}) {
+  // The mirror is found FIRST: for a legacy pair whose sheetsIds were split, the only join left is the row's shape
+  // (shop, date, copies, due), which is about to change.
+  const mirror = histMirrorForLedger(s, e);
+  const out = {};
+  e.date = date || e.date;
+  e.notes = notes ?? e.notes ?? '';
+  const newQty = qty || e.qty;
+  const newRate = rate ?? e.rate;
+  const st = s.stores.find(x => x.id === e.storeId);
+  if (e.type === 'Shipment' && !e.voided) {
+    // Re-shipping more (or fewer) copies moves stock on hand the way the original send did.
+    const delta = newQty - e.qty;
+    s.stock = Math.max(0, s.stock - delta);
+    if (st) { st.sent = Math.max(0, st.sent + delta); st.outstanding = Math.max(0, st.outstanding + delta); }
+  } else if (e.type === 'Return' && !e.voided) {
+    // Good returns come back into stock; written-off ones don't.
+    const delta = newQty - e.qty;
+    if (st) { st.returned = Math.max(0, st.returned + delta); st.outstanding = Math.max(0, st.outstanding - delta); }
+    if (e.status === 'restocked') s.stock = Math.max(0, s.stock + delta);
+  }
+  if (e.type === 'Sale' && !e.voided) {
+    if (st) {
+      const oldDue = e.amountDue;
+      const salePrice = price > 0 ? price : storeSalePrice(e, book);
+      const newDue = roundCents(newQty * salePrice * (1 - newRate / 100));
+      if (e.paid === 'pending') st.amountOwed = roundCents(Math.max(0, st.amountOwed - oldDue + newDue));
+      s.revenue = Math.max(0, s.revenue - oldDue + newDue);
+      if (s.chStats['Consignment']) {
+        s.chStats['Consignment'].revenue = Math.max(0, s.chStats['Consignment'].revenue - oldDue + newDue);
+        s.chStats['Consignment'].units += (newQty - e.qty);
+      }
+      st.sold += (newQty - e.qty);
+      e.amountDue = newDue;
+      // A sale recorded in the shop's own currency keeps that side in step, at the rate the row already carries.
+      if (e.sale && Number(e.sale.due) > 0 && oldDue > 0 && newDue !== oldDue) {
+        const fx = oldDue / e.sale.due;
+        e.sale.unitPrice = roundCents(salePrice / fx);
+        e.sale.gross = roundCents(newQty * e.sale.unitPrice);
+        e.sale.due = roundCents(e.sale.gross * (1 - newRate / 100));
+      }
+    }
+    // Decision #2: editing a billed sale must NOT rewrite the invoice. The link stays and the invoice is flagged.
+    if (e.invoiceId) {
+      const inv = (s.invoices || []).find(i => i.id === e.invoiceId);
+      if (inv) inv.ledgerDivergedAt = Date.now();
+      out.invoiceNum = e.invoiceNum || '';
+    }
+  }
+  e.qty = newQty;
+  e.rate = newRate;
+  e.edited = true;
+  // The mirror, not the ledger row, is what the Tax Centre and its exports read.
+  syncHistMirrorFromLedger(s, e, mirror);
+  // No stable id means there is no row we can safely target: writing one would append a duplicate.
+  if (!e.sheetsId) out.unlinked = true;
+  else if (e.voided) syncLedgerVoid(e, true, book);
+  else syncToSheets(consignmentSyncPayload(book, e));
+  return out;
+}
+
+/** What one copy sold for at the shop, worked back from the publisher's share. */
+function storeSalePrice(e, book) {
+  return e.amountDue > 0 && e.qty && e.rate < 100 ? e.amountDue / (e.qty * (1 - e.rate / 100)) : book.listPrice;
+}
+
+export { editStoreEntry, storeSalePrice, shipToStore, recordStoreSale, recordStoreReturn, voidStoreEntry, syncLedgerVoid };

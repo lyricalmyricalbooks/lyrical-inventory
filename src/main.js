@@ -1126,6 +1126,7 @@ import {
 } from './features/dashboard.js';
 import {
   addSaleToState,
+  editHistEntry,
   recordGratuity,
   recordOrder,
   recordOrderPendingTransfer,
@@ -1134,7 +1135,7 @@ import {
   voidHistEntry,
   writeOrderToLedger,
 } from './features/sales-ledger.js';
-import { recordStoreReturn, recordStoreSale, shipToStore, syncLedgerVoid, voidStoreEntry } from './features/consignment-moves.js';
+import { editStoreEntry, recordStoreReturn, recordStoreSale, shipToStore, storeSalePrice, syncLedgerVoid, voidStoreEntry } from './features/consignment-moves.js';
 import {
   applyAll,
   applyOne,
@@ -1215,15 +1216,15 @@ import {
   verifyUrl,
 } from './features/sheets-bridge.js';
 import { sheetTabKey } from './lib/sheet-sync.js';
-import { IN_PERSON_CHANNELS, channelStats, hasOwnChannel } from './lib/channel-mix.js';
+import { IN_PERSON_CHANNELS } from './lib/channel-mix.js';
 import { mapImportRow, planImportRefunds } from './lib/import-columns.js';
 import { csvToObjects, toCsv } from './lib/csv.js';
 import { plainChanges, kindLabel, parseBuildDate, relativeWhen, dayHeading } from './lib/whats-new.js';
 import { downloadText, downloadCsv } from './lib/download.js';
 import { OC_STAGES } from './lib/opencall.js';
-import { deriveOnHand, syncStoredStock, buildOrderTimeline, inventoryBreakdown, deduplicateDirectConsignmentSales, recalculateBookStatsFromHistory, orderStockPreview, orderStockPreviewCopy, deriveStockBreakdown, transferAuthorStock, isVoidStale, stockToReturn, takeSaleStock } from './lib/inventory.js';
+import { deriveOnHand, syncStoredStock, buildOrderTimeline, inventoryBreakdown, deduplicateDirectConsignmentSales, recalculateBookStatsFromHistory, orderStockPreview, orderStockPreviewCopy, deriveStockBreakdown, transferAuthorStock, isVoidStale } from './lib/inventory.js';
 import { fairSyncPill } from './lib/fair-mode.js';
-import { histMirrorForLedger, reconcileConsignmentMirrors, syncHistMirrorFromLedger, ledgerSaleIndexForHistMirror, consignmentSyncPayload, collectUniqueConsignmentStores, consignmentLedgerTotals, storeBalanceSlug, storeBalanceComparison } from './lib/consignment.js';
+import { histMirrorForLedger, reconcileConsignmentMirrors, ledgerSaleIndexForHistMirror, consignmentSyncPayload, collectUniqueConsignmentStores, consignmentLedgerTotals, storeBalanceSlug, storeBalanceComparison } from './lib/consignment.js';
 import { reminderSettings, reminderBlockReason, invoiceReminderState, dueForReminder, dueForReminderTomorrow, buildReminderEmail, canSendNow, daysLate, describeReminderSweep, describeReminderNotice, sampleReminderInvoice } from './lib/payment-reminders.js';
 import { LEDGER_TYPE_FILTERS, emptyLedgerFilter, ledgerFilterIsActive, ledgerStoreOptions, filterLedgerEntries, ledgerTypeCounts, describeLedgerFilter, ledgerTotalsScope } from './lib/consignment-ledger-filter.js';
 import { filterHistoryRows, historySearchIsActive, describeHistorySearch } from './lib/order-history-search.js';
@@ -12204,7 +12205,7 @@ export function settleLedgerSalePaid(s, e) {
 // Decision #1: when the last unpaid linked sale of an invoice becomes paid via
 // the ledger, auto-flip the invoice to PAID. Only flips draft/sent invoices; skips
 // cancelled/already-paid and invoices with zero resolvable (non-voided) sales.
-function maybeAutoPayInvoiceForLedger(s, e) {
+export function maybeAutoPayInvoiceForLedger(s, e) {
   if (!e || !e.invoiceId) return;
   const inv = (s.invoices || []).find(i => i.id === e.invoiceId);
   if (!inv || (inv.status !== 'draft' && inv.status !== 'sent')) return;
@@ -13013,55 +13014,14 @@ export function openEditLedger(idx) {
 }
 
 function saveHistEntryEdit(s, book) {
-  const old = editCtx.snapshot;
-  const h = s.hist[editCtx.idx];
-  // A website sale's copies, channel and order number follow the website (the
-  // dialog shows them read-only); only price, date and notes are the owner's.
-  const fromWebsite = !!h.webOrderId;
-  const newQty = fromWebsite ? old.qty : (parseInt($('edit-qty').value) || old.qty);
-  const newPrice = parseFloat($('edit-price').value) || old.price;
-  const newChan = fromWebsite ? old.chan : $('edit-chan').value;
-  const newNum = fromWebsite ? old.num : ($('edit-num').value.trim() || old.num);
-  const newDate = $('edit-date').value || old.date;
-  const newNotes = $('edit-notes').value.trim();
-
-  if (!h.voided) {
-    // Reverse old effect (only the copies it actually took off the shelf)
-    s.stock += stockToReturn(old);
-    s.sold -= old.qty;
-    s.revenue -= old.qty * old.price;
-    if (hasOwnChannel(s, old.chan)) {
-      const oldCs = s.chStats[old.chan];
-      oldCs.txns--;
-      oldCs.units -= old.qty;
-      oldCs.revenue -= old.qty * old.price;
-      if (oldCs.txns <= 0) delete s.chStats[old.chan];
-    }
-    // Apply new effect
-    takeSaleStock(s, h, newQty);
-    s.sold += newQty;
-    s.revenue += newQty * newPrice;
-    const newCs = channelStats(s, newChan);
-    newCs.txns++;
-    newCs.units += newQty;
-    newCs.revenue += newQty * newPrice;
-  }
-
-  // Update the record
-  h.num = newNum; h.chan = newChan; h.qty = newQty; h.price = newPrice;
-  h.date = newDate; h.notes = newNotes;
-  h.edited = true;
-
-  // Sync edit to sheets. Skip consignment-mirrored hist entries: the matching
-  // ledger row is the canonical record and would just overwrite this write.
-  if (hasBackend('sheets', sheetsUrl) && !h.consignmentLink) {
-    if (h.voided) {
-      // A voided entry has no row in the sheet — remove any match, don't re-add.
-      syncHistoryVoidDeletion(h, true);
-    } else {
-      syncHistRowToSheets(h, book, { shipping: false });
-    }
-  }
+  editHistEntry(s, book, s.hist[editCtx.idx], {
+    qty: parseInt($('edit-qty').value),
+    price: parseFloat($('edit-price').value),
+    chan: $('edit-chan').value,
+    num: $('edit-num').value.trim(),
+    date: $('edit-date').value,
+    notes: $('edit-notes').value.trim(),
+  });
 }
 
 /**
@@ -13108,96 +13068,21 @@ export function syncHistRowToSheets(h, book, { order = true, shipping = true } =
 // ledger, the store card, and inventory never drift apart.
 function saveLedgerEntryEdit(s, book) {
   const e = s.ledger[editCtx.idx];
-  // Resolve the History mirror FIRST: for a legacy pair whose sheetsIds were
-  // split, the only join left is the row's shape (store + date + qty + due),
-  // and the edit below is about to change exactly those fields.
-  const mirror = histMirrorForLedger(s, e);
-  e.date = $('edit-l-date').value || e.date;
-  e.notes = $('edit-l-notes').value.trim();
-  // qty and rate — update display only, reverse/reapply amountDue if sale
-  const newQty = parseInt($('edit-l-qty').value) || e.qty;
-  const newRate = parseFloat($('edit-l-rate').value) || e.rate;
-  if (e.type === 'Shipment' && !e.voided) {
-    // A shipment removed e.qty from on-hand. Re-shipping more (or fewer)
-    // books must move on-hand the same way the original Send did — without
-    // this, editing a shipment's quantity left inventory stuck at the old
-    // number while the store card showed the new "sent"/"outstanding".
-    const delta = newQty - e.qty;
-    s.stock = Math.max(0, s.stock - delta);
-    const st = s.stores.find(x => x.id === e.storeId);
-    if (st) { st.sent = Math.max(0, st.sent + delta); st.outstanding = Math.max(0, st.outstanding + delta); }
-  } else if (e.type === 'Return' && !e.voided) {
-    // Good returns come back into on-hand; written-off returns don't.
-    const delta = newQty - e.qty;
-    const st = s.stores.find(x => x.id === e.storeId);
-    if (st) { st.returned = Math.max(0, st.returned + delta); st.outstanding = Math.max(0, st.outstanding - delta); }
-    if (e.status === 'restocked') s.stock = Math.max(0, s.stock + delta);
+  // The price field is filled in with the exact one rounded to cents. While it still shows that, the price wasn't
+  // touched: leaving it out keeps the exact one, so a notes or copies edit doesn't drift the amount by a cent.
+  const typed = parseFloat($('edit-l-price')?.value ?? '');
+  const price = typed === Number((storeSalePrice(e, book) || 0).toFixed(2)) ? undefined : typed;
+  const { invoiceNum, unlinked } = editStoreEntry(s, book, e, {
+    date: $('edit-l-date').value,
+    notes: $('edit-l-notes').value.trim(),
+    qty: parseInt($('edit-l-qty').value),
+    rate: parseFloat($('edit-l-rate').value) || e.rate,
+    price,
+  });
+  if (invoiceNum !== undefined) {
+    showToast(`This sale is on invoice ${invoiceNum} — reopen it to re-import the new amount.`, 'warn', 4500);
   }
-  if (e.type === 'Sale' && !e.voided) {
-    // Find the store and adjust owed
-    const st = getState().stores.find(st => st.id === e.storeId);
-    if (st) {
-      const oldDue = e.amountDue;
-      // Prefer the price the user typed in the edit modal; otherwise estimate
-      // it from the old amountDue so quantity/rate-only edits behave as before.
-      const derivedPrice = oldDue > 0 ? (oldDue / (e.qty * (1 - e.rate / 100))) : book.listPrice;
-      const typedPrice = parseFloat($('edit-l-price') ? $('edit-l-price').value : '');
-      // The field is pre-filled with the 2-decimal rounding of derivedPrice. If it still
-      // shows that, the user didn't touch the price: keep the exact derived one so a
-      // notes/date/qty-only edit doesn't drift the amount by a cent.
-      const priceUntouched = !isNaN(typedPrice) && typedPrice === Number((derivedPrice || 0).toFixed(2));
-      const salePrice = (!isNaN(typedPrice) && typedPrice > 0 && !priceUntouched) ? typedPrice : derivedPrice;
-      const newDue = roundCents(newQty * salePrice * (1 - newRate / 100));
-      if (e.paid === 'pending' && st) {
-        st.amountOwed = roundCents(Math.max(0, st.amountOwed - oldDue + newDue));
-      }
-      s.revenue = Math.max(0, s.revenue - oldDue + newDue);
-      if (s.chStats['Consignment']) {
-        s.chStats['Consignment'].revenue = Math.max(0, s.chStats['Consignment'].revenue - oldDue + newDue);
-        s.chStats['Consignment'].units += (newQty - e.qty);
-      }
-      st.sold += (newQty - e.qty);
-      e.amountDue = newDue;
-      // A sale recorded in the shop's own currency keeps that side in step,
-      // at the rate the row already carries (derived, so it survives a book
-      // currency change).
-      if (e.sale && Number(e.sale.due) > 0 && oldDue > 0 && newDue !== oldDue) {
-        const fx = oldDue / e.sale.due;
-        e.sale.unitPrice = roundCents(salePrice / fx);
-        e.sale.gross = roundCents(newQty * e.sale.unitPrice);
-        e.sale.due = roundCents(e.sale.gross * (1 - newRate / 100));
-      }
-    }
-    // Decision #2: editing a billed sale must NOT rewrite the invoice. Keep the
-    // link, flag the invoice as diverged (its view shows a "ledger changed since
-    // invoiced" note), and tell the user which invoice this sale sits on.
-    if (e.invoiceId) {
-      const inv = (s.invoices || []).find(i => i.id === e.invoiceId);
-      if (inv) inv.ledgerDivergedAt = Date.now();
-      showToast(`This sale is on invoice ${e.invoiceNum || ''} — reopen it to re-import the new amount.`, 'warn', 4500);
-    }
-  }
-  e.qty = newQty;
-  e.rate = newRate;
-  e.edited = true;
-
-  // Carry the corrected figures onto the History mirror. That mirror — not
-  // the ledger row — is what the Tax Center ledger, its Excel export and the
-  // tax report CSV read, so skipping this leaves the sale showing its old
-  // amount everywhere outside the Consignment tab.
-  syncHistMirrorFromLedger(s, e, mirror);
-
-  // Sync ledger edit to sheets. A voided entry is removed; otherwise upsert.
-  if (hasBackend('sheets', sheetsUrl) && e.sheetsId) {
-    if (e.voided) {
-      syncLedgerVoid(e, true, book);
-    } else {
-      syncToSheets(consignmentSyncPayload(book, e));
-    }
-  } else if (hasBackend('sheets', sheetsUrl)) {
-    // No stable id means there's no row we can safely target: writing one
-    // would append a duplicate instead of replacing the original. Say so,
-    // rather than letting the sheet keep the old amount with no warning.
+  if (unlinked && hasBackend('sheets', sheetsUrl)) {
     showToast('Saved here, but this older entry has no link to your Google Sheet — run "Repair legacy rows" on the Sheets tab to update it there.', 'warn', 6000);
   }
 }

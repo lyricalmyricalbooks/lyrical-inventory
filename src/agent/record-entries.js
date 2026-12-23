@@ -1,22 +1,37 @@
 // Saves what the assistant's card said happened, once the owner has said yes, and takes it back again. A sale, gift,
 // cost or shop movement goes through Quick log's own save (quick-log.js), so a told entry and a typed one land the
-// same. Only what Quick log can't do is saved here: a cost on one book, a reprint, a new shop, book or fair.
+// same. Only what Quick log can't do is saved here: a cost on one book, a reprint, a new shop, book or fair. A change to
+// what is already there is change-saves.js.
 import {
   TAX_CENTER, addBookRecord, applyBookDetailFromWebsite, dropBookRecord, isAuthor, recomputeAfters, resolveExpenseRate, saveState, today,
 } from '../main.js';
 import { BOOKS, activeBook, states } from '../core/store.js';
 import { missingRows, repaint, saveEntry, takeBack } from '../features/quick-log.js';
 import { TC_CATEGORIES, _tcGuessCategory } from '../features/tax-entries.js';
+import { renderInvoices } from '../features/invoices.js';
 import { renderTaxCenter, saveTaxCenter } from '../features/taxcentre.js';
+import { saveChange, takeChangeBack, whyChangeStays } from './change-saves.js';
 import { cardOf, checkEntries, fairNames, shopElsewhere } from './entries.js';
+import { BANK_LOCAL_KEY } from '../lib/bank-match.js';
 import { findExpenseRule } from '../lib/expense-rules.js';
 import { getBookCurrencyCode, getSym, roundCents } from '../lib/money.js';
 import { deriveOnHandRaw } from '../lib/inventory.js';
+
+/** The bank lines and finished months this device keeps for whoever is signed in, or null. */
+export function currentBankData() {
+  try {
+    const kept = JSON.parse(localStorage.getItem(`${BANK_LOCAL_KEY}:${window._fbAuth?.currentUser?.uid || ''}`) || 'null');
+    return kept && typeof kept === 'object' ? kept : null;
+  } catch {
+    return null;
+  }
+}
 
 /** What the checks read: the records as they are now. */
 export function entriesContext() {
   return {
     books: BOOKS, states, taxCenter: TAX_CENTER, today: today(), categories: TC_CATEGORIES,
+    get bankData() { return currentBankData(); },
     baseCurrency: String(TAX_CENTER.settings?.baseCurrency || 'CAD').toUpperCase(),
     categorize: (what) => findExpenseRule(TAX_CENTER.expenseRules, { description: what }, { allowed: TC_CATEGORIES })?.category || _tcGuessCategory(what) || '',
   };
@@ -54,6 +69,7 @@ async function movePrintRun(bookId, copies, cost) {
 }
 
 const SAVES = {
+  change: (e) => saveChange(e, entriesContext()),
   async reprint(e) {
     await movePrintRun(e.bookId, e.qty, e.amount || 0);
     return { kind: 'print', bookId: e.bookId, copies: e.qty, cost: e.amount || 0 };
@@ -90,6 +106,7 @@ function redraw(logged) {
     shops: logged.some((l) => l.shops) && Object.hasOwn(states, activeBook ?? ''),
   });
   if (logged.some((l) => l.tax)) renderTaxCenter();
+  if (logged.some((l) => l.bills)) renderInvoices();
 }
 
 /**
@@ -129,6 +146,11 @@ export function whyNotBack(logged = []) {
   const gone = 'Not all of this is on this device, so nothing was undone. Let the app sync and try again.';
   if (missingRows(plain)) return gone;
   for (const l of logged) {
+    if (l.kind === 'change') {
+      const why = whyChangeStays(l, entriesContext());
+      if (why) return why;
+      continue;
+    }
     const s = states[l.bookId];
     if (['bookcost', 'print', 'shop', 'book'].includes(l.kind) && (!s || !Object.hasOwn(BOOKS, l.bookId))) return gone;
     const ledger = mine(logged, 'ledger', l.bookId);
@@ -170,6 +192,13 @@ export async function takeBackEntries(logged = []) {
   let shops = false;
   for (const l of [...logged].reverse()) {
     if (['hist', 'ledger', 'refund', 'expense'].includes(l.kind)) { undone += takeBack([l]); continue; }
+    if (l.kind === 'change') {
+      await takeChangeBack(l, entriesContext());
+      tax ||= !!l.tax;
+      shops ||= !!l.shops;
+      undone++;
+      continue;
+    }
     const s = states[l.bookId];
     if (l.kind === 'bookcost') s.expenses = s.expenses.filter((e) => e.id !== l.id);
     else if (l.kind === 'print') await movePrintRun(l.bookId, -l.copies, -l.cost);

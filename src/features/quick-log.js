@@ -462,11 +462,13 @@ function detach() {
 
 /** Words that open a question or a request, which the assistant answers instead. */
 const ASKING = /^\s*(who|what|how|when|where|why|which|do|does|did|can|could|is|are|am|was|were|will|would|should|show|list|tell|find|check|draft|remind|send|help|any|give me|please)\b/i;
+/** Words about something already in the records, or a money job of its own: the assistant finds the record and puts it right. */
+const PUTTING_RIGHT = /^\s*(cancel|undo|correct|change|fix|mark|note|put|move|take|write|bill|settle|pause|stop|bring|make|add|it was|that was|those were)\b|\b(never|mistake|wrong|instead of|actually|should (be|have)|twice|writ(e|ten|ing) (it |them |those )?off|damaged|lost|invoices?|subscriptions?|every (week|month|quarter|year)|royalt(y|ies)|author|paid (me|us)|gave (me|us))\b|, not\b/i;
 
 /** Whether a sentence in the ask box reads as something that happened, to be logged. */
 export function looksLikeLog(text) {
   const said = String(text || '').trim();
-  if (isAuthor() || !said || /\?\s*$/.test(said) || ASKING.test(said)) return false;
+  if (isAuthor() || !said || /\?\s*$/.test(said) || ASKING.test(said) || PUTTING_RIGHT.test(said)) return false;
   return readQuickLog(said, readContext()).entries.length > 0;
 }
 
