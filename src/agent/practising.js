@@ -15,7 +15,7 @@ const PRINT = typeof __AGENT_PRINT__ === 'undefined' ? '' : __AGENT_PRINT__;
 
 /**
  * host: { uid, signal, get(id), records(), save(record), ai() → { model, location } or null, ready(), websiteOn(),
- * context() (the planner's), intelContext(), aiName, changed(), ended() }.
+ * context() (the planner's), intelContext(), entriesContext() (what an entry is checked against), aiName, changed(), ended() }.
  */
 export function createPractising(host, { storage = localStorage, now = () => Date.now(), online = () => navigator.onLine, print = PRINT, load = () => import('./practice.js') } = {}) {
   const looks = recentLooks(host.uid, storage);
@@ -35,7 +35,7 @@ export function createPractising(host, { storage = localStorage, now = () => Dat
   }
 
   const live = () => ({
-    context: host.context, records: host.intelContext, tools: INTEL_TOOL_SCHEMAS, askWebsite: host.websiteOn() ? askStockroomClaude : null,
+    context: host.context, records: host.intelContext, entries: host.entriesContext, tools: INTEL_TOOL_SCHEMAS, askWebsite: host.websiteOn() ? askStockroomClaude : null,
   });
 
   async function sit(practise, about, record, asked) {

@@ -51,8 +51,8 @@ import { closeM, openM } from '../lib/modal.js';
 import { consignmentSaleAmounts } from '../lib/consignment-fx.js';
 import { buildPaymentMeta, fmt, getBookCurrencyCode } from '../lib/money.js';
 import {
-  QUICK_LOG_AI_SCHEMA, RETURN_CONDITIONS, SALE_CHANNELS, SALE_PAYMENTS, checkQuickLogEntry, describeEntry,
-  entriesFromAi, quickLogAiPrompt, readConfidently, readQuickLog, shopInBook,
+  QUICK_LOG_AI_SCHEMA, RETURN_CONDITIONS, SALE_CHANNELS, SALE_PAYMENTS, checkInTurn, describeEntry,
+  entriesFromAi, quickLogAiPrompt, readConfidently, readQuickLog, shopInBook, unitCostOf,
 } from '../lib/quick-log.js';
 import '../styles/quick-log.css';
 
@@ -135,13 +135,6 @@ function learnNicknames(entries) {
 
 function readContext() {
   return { books: BOOKS, today: today(), activeBookId: activeBook, baseCurrency: baseCurrency(), categorize, categories: TC_CATEGORIES, shops: shopList(), nicknames: nicknames() };
-}
-
-/** The unit cost a gifted copy is expensed at: what the Log Gratuity form pre-fills. */
-function unitCost(bookId) {
-  const book = BOOKS[bookId];
-  if (!book) return 0;
-  return Math.round(((Number(book.productionCost) || 0) / (Number(book.maxPrint) || 1)) * 100) / 100;
 }
 
 async function askAi(text) {
@@ -263,45 +256,21 @@ function startListening() {
 
 const TYPE_LABEL = { gratuity: 'Gratuity', sale: 'Sale', expense: 'Expense', dropoff: 'Drop-off', shopsale: 'Shop sale', shopreturn: 'Shop return', refund: 'Refund' };
 const TYPE_PILL = { gratuity: 'gray', sale: 'green', expense: 'amber', dropoff: 'blue', shopsale: 'green', shopreturn: 'blue', refund: 'red' };
-/** Entries that take copies out of stock on hand. */
-const TAKES_STOCK = new Set(['gratuity', 'sale', 'dropoff']);
-
 /**
- * Each entry's checks, counting copies already claimed by rows above it on the
- * card (stock, and each shop's shelf) and sales already taken back by an
- * earlier refund. The sale a refund found and the shop an entry names are kept
- * on the entry, so Log it saves exactly what the card showed.
+ * Each entry's checks, in the order they are saved, so a row counts the copies
+ * the rows above it take (stock, and each shop's shelf) and never takes back a
+ * sale an earlier refund already did. The sale a refund found and the shop an
+ * entry names are kept on the entry, so Log it saves exactly what the card showed.
  */
 function checkAll() {
-  const pending = {};
-  const skipSales = [];
+  let world = { books: BOOKS, states };
   return QL.entries.map(e => {
-    const result = e.include
-      ? checkQuickLogEntry(e, { books: BOOKS, states, today: today(), pendingQty: pending, skipSales, fmtMoney: fmt })
-      : { blocking: [], notes: [] };
-    e.saleNum = result.sale?.num || '';
-    e.storeId = result.store?.id || '';
-    if (!e.include) return result;
-    const qty = Number(e.qty) || 1;
-    if (TAKES_STOCK.has(e.type) && e.bookId) pending[e.bookId] = (pending[e.bookId] || 0) + qty;
-    if ((e.type === 'shopsale' || e.type === 'shopreturn') && result.store) {
-      const key = `shop:${e.bookId}:${result.store.id}`;
-      pending[key] = (pending[key] || 0) + qty;
-    }
-    if (result.sale) skipSales.push(result.sale.num);
-    if (e.type === 'gratuity' && e.expense && e.bookId && !unitCost(e.bookId)) {
-      result.notes.push('This book has no production cost yet, so the gift will be logged without an expense.');
-    }
-    const book = Object.hasOwn(BOOKS, String(e.bookId ?? '')) ? BOOKS[e.bookId] : null;
-    if (e.type === 'shopsale' && result.store?.currency && book && result.store.currency !== getBookCurrencyCode(book)) {
-      result.notes.push(`${result.store.name} usually sells in ${result.store.currency}. This is logged in ${getBookCurrencyCode(book)}; open the full form for another currency.`);
-    }
-    if (e.type === 'shopsale' && result.store && !result.blocking.length && book) {
-      const price = e.price == null || e.price === '' ? Number(book.listPrice) || 0 : Number(e.price);
-      const due = consignmentSaleAmounts({ qty, unitPrice: price, commission: result.store.rate, saleCur: getBookCurrencyCode(book), bookCur: getBookCurrencyCode(book) });
-      if (due) (result.info = result.info || []).push(`${result.store.name} keeps ${result.store.rate}%, so ${fmt(due.due, book.currency)} is ${e.paid === 'paid' ? 'paid' : 'owed'} to you.`);
-    }
-    return result;
+    if (!e.include) { e.saleNum = ''; e.storeId = ''; return { blocking: [], notes: [] }; }
+    const step = checkInTurn(world, e, { today: today(), fmtMoney: fmt });
+    world = step.world;
+    e.saleNum = step.result.sale?.num || '';
+    e.storeId = step.result.store?.id || '';
+    return step.result;
   });
 }
 
@@ -361,7 +330,7 @@ function entryFields(e, i) {
     return [bookField, shopField, copiesField, ...extra, dateField].join('');
   }
   if (e.type === 'gratuity') {
-    const cost = unitCost(e.bookId);
+    const cost = unitCostOf(BOOKS[e.bookId]);
     return [
       ...common,
       field(i, 'pile', 'Whose copies', `<select id="{id}" {attrs}>${opts(['publisher', 'author'], e.pile, { publisher: "Publisher's pile", author: "Author's pile" })}</select>`),
@@ -527,16 +496,25 @@ export function cancelInline() {
 // ── Saving and undoing ─────────────────────────────────────────────────────
 
 /** Repaint the screens a save can change; a repaint that fails must not look like a failed save. */
-function repaint({ expenses = false, tax = false, shops = false } = {}) {
+export function repaint({ expenses = false, tax = false, shops = false } = {}) {
   for (const fn of [renderHist, updateDash, shops && renderStores, shops && renderLedger, expenses && renderExpenses, tax && renderTaxCenter]) {
     if (typeof fn !== 'function') continue;
     try { fn(); } catch (err) { setTimeout(() => { throw err; }, 0); }
   }
 }
 
-async function saveEntry(e, i) {
+/** Rows are named by the moment they are saved, so two on one card may never share it. */
+let lastSaved = 0;
+async function nextMoment() {
+  while (Date.now() <= lastSaved) await new Promise(r => setTimeout(r, 1));
+  lastSaved = Date.now();
+}
+
+/** Save one checked entry through its own form's function. Returns what takeBack needs to undo it. */
+export async function saveEntry(e, i = 0) {
+  await nextMoment();
   if (e.type === 'gratuity') {
-    const expenseEach = e.expense ? unitCost(e.bookId) : 0;
+    const expenseEach = e.expense ? unitCostOf(BOOKS[e.bookId]) : 0;
     const done = await recordGratuity(e.bookId, { qty: e.qty, ref: e.recipient || '', notes: 'Quick log', date: e.date, gratSource: e.pile, expenseEach });
     if (!done.ok) throw new Error(`Not enough copies of ${BOOKS[e.bookId]?.title || 'that book'} on hand`);
     return { kind: 'hist', bookId: e.bookId, num: done.row.num, expensed: !!done.expense };
@@ -547,7 +525,7 @@ async function saveEntry(e, i) {
     const price = e.price == null || e.price === '' ? Number(book.listPrice) || 0 : Number(e.price);
     if ((states[e.bookId]?.stock ?? 0) < qty) throw new Error(`Not enough copies of ${book.title} on hand`);
     // The same row the order form writes for a publisher's own sale.
-    const notes = [e.payment ? `Paid by ${e.payment.toLowerCase()}` : '', 'Quick log', 'Payment directly to publisher'].filter(Boolean).join(' · ');
+    const notes = [e.payment ? `Paid by ${e.payment.toLowerCase()}` : '', e.fair || '', 'Quick log', 'Payment directly to publisher'].filter(Boolean).join(' · ');
     const num = `MAN-${Date.now()}${i ? `-${i}` : ''}`;
     writeOrderToLedger(e.bookId, { num, chan: e.channel || 'In Person', qty, price, notes, payment: buildPaymentMeta({ book, qty, unitPrice: price }), enteredBy: 'Publisher', date: e.date });
     return { kind: 'hist', bookId: e.bookId, num };
@@ -581,7 +559,7 @@ async function saveEntry(e, i) {
     saveState(e.bookId);
     return { kind: 'refund', bookId: e.bookId, num: row.num };
   }
-  const { entry } = await recordBusinessExpense({ desc: String(e.description).trim(), cat: e.category || 'Other', currency: e.currency || baseCurrency(), amount: Number(e.amount), date: e.date });
+  const { entry } = await recordBusinessExpense({ desc: String(e.description).trim(), cat: e.category || 'Other', currency: e.currency || baseCurrency(), amount: Number(e.amount), date: e.date, trip: e.fair || '' });
   return { kind: 'expense', id: entry.id };
 }
 

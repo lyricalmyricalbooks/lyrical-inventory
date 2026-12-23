@@ -624,7 +624,7 @@ export async function mount(app) {
   }
   const practising = createPractising({
     uid, get, records, save, ready, ai, signal: abort.signal, aiName: 'DeepSeek', websiteOn: () => websiteOn,
-    context: () => app.context(), intelContext: () => intel.intelContext(),
+    context: () => app.context(), intelContext: () => intel.intelContext(), entriesContext: () => intel.entriesContext(),
     changed: () => { if (authorized() && page === 'settings') draw(); },
     ended() {
       if (!authorized()) return;
@@ -1512,10 +1512,15 @@ export async function mount(app) {
           justLogged = '';
           const asked = () => el('intel-thread')?.querySelectorAll('.intel-msg').length || 0;
           const before = asked();
-          await ask(said);
-          draw();
-          // Nothing was sent (offline, no key): keep what was typed.
-          if (asked() === before && el('ag-ask')) el('ag-ask').value = said;
+          // Sent: the box is free for the next thing while the answer is on its way.
+          if (said.trim() && el('ag-ask')) el('ag-ask').value = '';
+          try {
+            await ask(said);
+            draw();
+          } finally {
+            // Nothing was sent (offline, no key): give back what was typed.
+            if (asked() === before && el('ag-ask') && !el('ag-ask').value) el('ag-ask').value = said;
+          }
           return;
         }
         const quick = text.trim() ? await app.quick().catch(() => null) : null;
@@ -1606,7 +1611,10 @@ export async function mount(app) {
           navigate('approvals');
           return;
         }
-        await restage(x.items, false, x.agentId);
+        if (x.of === 'entries') {
+          intel.stageAgentBatch({ kind: 'entries', summary: x.name, items: x.items, rejected: [], warnings: [] }, x.agentId);
+          navigate('approvals');
+        } else await restage(x.items, false, x.agentId);
         return;
       case 'undo':
         await restage(x.items, true);
@@ -1752,6 +1760,27 @@ export async function mount(app) {
         notice = back ? 'Taken back out of your books.' : 'Nothing left to undo. It had already been removed.';
         break;
       }
+      case 'undo-entries': {
+        if (!x || x.of !== 'entries' || x.undoneAt) return;
+        if (!ready()) throw Error('Waiting for current records.');
+        if (x.conflict) throw Error('Choose which version of this record to keep first.');
+        const stop = intel.whyNotBack(x.logged);
+        if (stop) throw Error(stop);
+        if (!(await confirmDialog(
+          `${x.lines.join('\n')}\n\nOnly this is taken back. Stock and money go back to how they were.`,
+          { title: x.lines.length === 1 ? 'Undo this entry?' : `Undo these ${x.lines.length} entries?`, okLabel: 'Undo', cancelLabel: 'Keep', danger: true },
+        ))) return;
+        // Read again: another tap or device may have undone it, or used it, meanwhile.
+        const now = get(x.id);
+        if (!authorized() || !now || now.undoneAt) return;
+        const since = intel.whyNotBack(now.logged);
+        if (since) throw Error(since);
+        await intel.takeBackEntries(now.logged);
+        await save({ ...now, status: 'Undone', undoneAt: Date.now() });
+        intel.markUndone(now.id.replace('execution-', ''));
+        notice = 'Taken back out of your books.';
+        break;
+      }
       case 'undo-expense': {
         if (!x || x.opType !== BOOK_EXPENSE_OP_TYPE) return;
         if (!ready()) throw Error('Waiting for current records.');
@@ -1800,6 +1829,7 @@ export async function mount(app) {
           name: b.summary,
           status: 'open',
           items: b.items.filter((it) => !b.skipped.includes(it.ref)),
+          ...(b.kind === 'entries' ? { of: 'entries' } : {}),
         });
         intel.dismissIntelProposal(id);
         notice = 'Saved in Activity for later.';
@@ -1888,6 +1918,7 @@ export async function mount(app) {
         status: b.status,
         agentId: b.agentId,
         items: b.items.filter((it) => !b.skipped.includes(it.ref)),
+        ...(b.kind === 'entries' ? { of: 'entries' } : {}),
       };
       const key = JSON.stringify(data);
       if (recorded.get(id) === key || get(id)?.conflict) continue;
@@ -1939,6 +1970,8 @@ export async function mount(app) {
     if (!authorized()) return hide();
     show();
     draw();
+    // Cards kept from last time are drawn by this desk, which wasn't here when the chat was first shown.
+    intel.renderIntel?.({ keep: true });
     void home.load();
     void refresh();
     if (navigator.onLine) void websiteLinkOn().then((on) => {
@@ -1977,6 +2010,7 @@ export async function mount(app) {
         website: websiteOn,
         mayPrepare: Boolean(model) && practising.passed(model),
         shop: app.context,
+        entries: intel.entriesContext,
         stage: stageWork,
         layOut: plans.layOut,
         async before(name) {
@@ -2048,11 +2082,12 @@ export async function mount(app) {
         name: b.summary || 'Reviewed edits',
         status: 'Executing',
         items: [],
-        summary: live.map((it) => it.record + ' · ' + it.beforeText + ' → ' + it.afterText).join('\n'),
+        summary: live.map((it) => (it.entry ? it.record : it.record + ' · ' + it.beforeText + ' → ' + it.afterText)).join('\n'),
       };
+      const holds = () => (b.kind === 'entries' ? !intel.readCard(b).blocked : validatePreview(live,intel.intelContext(),runIntelTool));
       operations.set(b, receipt);
       try {
-        if(!validatePreview(live,intel.intelContext(),runIntelTool))throw Error('Preview changed. Review fresh values before approving.');
+        if(!holds())throw Error('Preview changed. Review fresh values before approving.');
         await archiveBatches(approvalMap);
         const batch = get('batch-' + b.agentId);
         if (
@@ -2069,7 +2104,7 @@ export async function mount(app) {
         if (navigator.onLine) await db.claim(receipt, batch.id);
         else if (get(receipt.id)) throw Error('Check the existing execution in Activity.');
         else await save(receipt);
-        if(!ready() || !validatePreview(live,intel.intelContext(),runIntelTool)){
+        if(!ready() || !holds()){
           await api.result(b,'Changed',[]);
           throw Error('The records changed while you were reviewing. Prepare a fresh proposal.');
         }
@@ -2080,10 +2115,11 @@ export async function mount(app) {
         return false;
       }
     },
-    async result(b, status, items) {
+    /** `more`: what an entries card keeps for its Undo ({ of, lines, logged }). */
+    async result(b, status, items, more = {}) {
       const op = operations.get(b);
       try {
-        await save({ ...op, status, items, ...(items.length ? { doneAt: Date.now() } : {}) });
+        await save({ ...op, status, items, ...more, ...(items.length ? { doneAt: Date.now() } : {}) });
         void sync();
       } catch (e) {
         warn(e);

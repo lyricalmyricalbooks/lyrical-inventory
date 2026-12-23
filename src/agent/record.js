@@ -17,7 +17,7 @@ const LOOKED = {
   lookAtWebsite: 'the website',
   planJob: 'both apps',
 };
-const PREPARES = new Set(['proposeEdits', 'prepareWork', 'prepareWebsiteChange']);
+const PREPARES = new Set(['proposeEdits', 'recordEntries', 'prepareWork', 'prepareWebsiteChange']);
 /** Tool names in the owner's words, each once. */
 export const lookedAt = (names = []) => [
   ...new Set(names.filter((n) => !PREPARES.has(n)).map((n) => LOOKED[n] || 'your records')),
@@ -31,7 +31,9 @@ const shown = (v) => String(v ?? '').trim() || 'None';
 
 /** Old beside new. A shop's or person's own contact details never leave the records. */
 export function editRows(items = []) {
-  return items.map((i) => ({
+  return items.map((i) => (i.entry ? {
+    label: i.record, from: i.beforeText, to: i.afterText || i.fieldLabel || 'Recorded',
+  } : {
     label: [i.record, i.fieldLabel].filter(Boolean).join(', '),
     ...(PRIVATE.test(`${i.fieldName} ${i.fieldLabel}`)
       ? { from: '', to: 'Changed' }
@@ -51,7 +53,7 @@ function batchDid(batch, receipt) {
     answeredAt: receipt?.items?.length ? iso(receipt.doneAt || receipt.updated) : '',
     undoneAt: iso(receipt?.undoneAt),
     rows: editRows(items),
-    undo: canUndo ? { action: items.every((i) => i.restore?.length) ? 'undo-edits' : 'undo', key: receipt.id } : null,
+    undo: canUndo ? { action: items.every((i) => i.restore?.length) ? 'undo-edits' : receipt.of === 'entries' ? 'undo-entries' : 'undo', key: receipt.id } : null,
   };
 }
 const WORK = { open: 'waiting', postponed: 'waiting', reviewed: 'done', rejected: 'no', cancelled: 'no' };

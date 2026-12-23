@@ -178,7 +178,7 @@ export async function runIntelTurn({
       // approve-or-dismiss card. It is still handed back to the model too, so
       // it can describe in words what it has put in front of the publisher —
       // including anything that could not be staged and why.
-      if (call.name === 'proposeEdits' && result && result.ok && result.batch) {
+      if (result?.ok && result.batch) {
         proposals.push(result.batch);
       }
       responses.push({ functionResponse: { name: call.name, response: { result } } });

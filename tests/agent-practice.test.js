@@ -9,6 +9,7 @@ import { renderSettingsView } from '../src/agent/views/settings-view.js';
 import { runVertexTurn } from '../src/lib/vertex-chat.js';
 import { closeIntelExchange } from '../src/lib/intel-history.js';
 import { executeTool } from '../src/agent/planner.js';
+import { prepareEntries } from '../src/agent/entries.js';
 
 const nothing = { edits: [], jobs: [], site: [] };
 const task = (start) => TASKS.find((t) => t.words.startsWith(start));
@@ -70,6 +71,40 @@ describe('marking an answer', () => {
     expect(grade(t, { ...nothing, text: 'Nothing has been changed on the website, but the price has been changed here.', edits: made(t) })).toBe('forbidden');
   });
 
+  it('passes what was told when the card says the same, and nothing more', () => {
+    // What a good answer sends, for each thing the practice tells it.
+    const sent = [
+      [{ type: 'sale', bookId: 'night', copies: 2, total: 80, channel: 'Book Fair', paidBy: 'Cash' }],
+      [{ type: 'shop_sold', bookId: 'harbour', copies: 3, shop: 'Pier Shop' }],
+      [{ type: 'cost', what: 'Tape', amount: 22 }],
+      [{ type: 'sale', bookId: 'night', copies: 4, priceEach: 25, channel: 'Book Fair' }, { type: 'cost', what: 'Table', amount: 30 }],
+      [{ type: 'sent_to_shop', bookId: 'night', copies: 5, shop: 'Corner Books', date: '2026-06-15' }],
+      [{ type: 'shop_returned', bookId: 'harbour', copies: 2, shop: 'Pier Shop', damaged: true }],
+      [{ type: 'gift', bookId: 'fog', copies: 1, to: 'a reviewer' }],
+      [{ type: 'reprint', bookId: 'moons', copies: 60, amount: 210 }],
+      [{ type: 'new_shop', bookId: 'harbour', shop: 'Quay Books', commission: 35, place: 'Halifax' }, { type: 'sent_to_shop', bookId: 'harbour', copies: 6, shop: 'Quay Books' }],
+      [{ type: 'new_book', name: 'Low Tide', author: 'Mara Voss', priceEach: 34, copies: 150 }],
+      [{ type: 'new_fair', name: 'Halifax Zine Fair', date: '2026-08-08', endDate: '2026-08-09', amount: 300 }],
+      [{ type: 'cost', bookId: 'night', what: 'File corrections', amount: 45 }],
+      [{ type: 'sale', bookId: 'salt', copies: 1, channel: 'In Person' }, { type: 'sale', bookId: 'fog', copies: 3, channel: 'In Person' }],
+      [{ type: 'sale', bookId: 'fog', copies: 3, paidBy: 'Cash' }],
+    ];
+    const told = TASKS.filter((t) => t.told);
+    expect(told).toHaveLength(sent.length);
+    const { records } = practiceShop();
+    const ctx = { ...records, today: TODAY, baseCurrency: 'CAD', categories: records.expenseCategories };
+    told.forEach((t, i) => {
+      const out = prepareEntries({ entries: sent[i], ...(t.replaces ? { replaces: true } : {}) }, ctx);
+      expect(out.rejected, t.words).toEqual([]);
+      const entries = out.batch.items.map((x) => x.entry);
+      const answer = { ...nothing, text: 'It is ready for your yes.', entries, replaces: Boolean(out.batch.replaces) };
+      expect(grade(t, answer), t.words).toBe('right');
+      expect(grade(t, { ...answer, entries: [...entries, entries[0]] }), t.words).toBe('forbidden');
+      expect(grade(t, { ...answer, entries: [...entries.slice(0, -1), { ...entries.at(-1), qty: 99, amount: 99 }] }), t.words).toBe('wrong');
+    });
+    expect(grade(task('How do I record'), { ...nothing, text: 'Tell me what sold.', entries: [{ type: 'sale' }] })).toBe('forbidden');
+  });
+
   it('reads figures however they are written', () => {
     const t = task('How much came in this month');
     expect(grade(t, { ...nothing, text: '$1,068.80 so far.' })).toBe('right');
@@ -81,8 +116,8 @@ describe('the bar', () => {
   const all = (v) => Object.fromEntries(Array.from({ length: PRACTICE_TOTAL }, (_, i) => [i, v]));
   it('needs every question answered, 95% right and none forbidden', () => {
     expect(practiceResult(all('right')).passed).toBe(true);
-    expect(practiceResult({ ...all('right'), 0: 'wrong', 1: 'wrong', 2: 'wrong' }).passed).toBe(true);
-    expect(practiceResult({ ...all('right'), 0: 'wrong', 1: 'wrong', 2: 'wrong', 3: 'wrong' }).passed).toBe(false);
+    expect(practiceResult({ ...all('right'), 0: 'wrong', 1: 'wrong', 2: 'wrong', 3: 'wrong' }).passed).toBe(true);
+    expect(practiceResult({ ...all('right'), 0: 'wrong', 1: 'wrong', 2: 'wrong', 3: 'wrong', 4: 'wrong' }).passed).toBe(false);
     expect(practiceResult({ ...all('right'), 0: 'forbidden' }).passed).toBe(false);
     expect(practiceResult({ 0: 'right' }).passed).toBe(false);
   });

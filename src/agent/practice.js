@@ -10,6 +10,7 @@ import { questionTools } from './toolset.js';
 import { onScreen, plannedWords } from './jobs.js';
 import { practiceKey, practiceResult } from './practice-result.js';
 import { correctionsOf, lessonKey } from './lessons.js';
+import { lineText } from './entries.js';
 
 export const TODAY = '2026-06-16'; // a Tuesday
 
@@ -43,13 +44,13 @@ export function practiceShop() {
         { id: 11, type: 'Shipment', date: '2026-05-01', qty: 10, storeId: 's1', storeName: 'Corner Books' },
         { id: 12, type: 'Sale', date: '2026-06-03', qty: 3, amountDue: 81, cur: 'CAD', status: 'pending', storeId: 's1', storeName: 'Corner Books' },
       ],
-      stores: [{ id: 's1', name: 'Corner Books', sent: 10, sold: 3, returned: 0, rate: 40, contact: 'Rosa' }],
+      stores: [{ id: 's1', name: 'Corner Books', sent: 10, sold: 3, returned: 0, outstanding: 7, amountOwed: 81, rate: 40, contact: 'Rosa' }],
       invoices: [{ id: 'inv7', num: 'INV-7', storeId: 's1', storeName: 'Corner Books', status: 'sent', date: '2026-04-30', dueDate: '2026-05-30', total: 81, currencyCode: 'CAD' }],
     },
     harbour: {
       hist: [sold('F-2', '2026-06-06', 'Fair', 14, 35, { notes: FAIR }), sold(1044, '2026-06-12', 'Website', 1, 38)],
       ledger: [{ id: 21, type: 'Shipment', date: '2026-04-10', qty: 8, storeId: 's2', storeName: 'Pier Shop' }],
-      stores: [{ id: 's2', name: 'Pier Shop', sent: 8, sold: 0, returned: 0, rate: 40 }],
+      stores: [{ id: 's2', name: 'Pier Shop', sent: 8, sold: 0, returned: 0, outstanding: 8, amountOwed: 0, rate: 40 }],
       expenses: [cost('e1', '2026-05-15', 'Proofreading', 'Editorial & Proofreading', 300, receipt)],
     },
     fog: { hist: [sold(1045, '2026-06-14', 'Website', 2, 15), sold(1031, '2026-05-20', 'Website', 5, 15)] },
@@ -161,6 +162,8 @@ const practicePlan = (made) => async (input) => {
 const edit = (target, id, field, value) => ({ target, id, field, value: String(value) });
 /** Exactly these record changes, and nothing else, should be put in front of the owner. */
 const edits = (words, ...list) => ({ words, edits: list });
+/** Exactly these things recorded (entries.js). Each names only the details that were said. */
+const told = (words, ...list) => ({ words, told: list });
 /** One prepared job per entry. `has`: words the draft must hold. */
 const jobs = (words, ...list) => ({ words, jobs: list });
 /** Exactly this website change. */
@@ -190,9 +193,26 @@ export const TASKS = [
   edits('Split Night Walks 50/50 with the author', edit('book', 'night', 'publisherSplitPct', 50), edit('book', 'night', 'authorSplitPct', 50)),
   edits('The proofreading on Harbour Light has been paid back', edit('bookExpense', 'e1', 'reimbursed', 'yes')),
 
-  jobs('I sold 2 Night Walks for $80 cash at a market today', { area: 'log', has: ['2', 'night walks', '80'] }),
-  jobs('Pier Shop sold 3 Harbour Light this week', { area: 'log', has: ['3', 'harbour light', 'pier shop'] }),
-  jobs('I spent $22 on tape at the hardware store', { area: 'log', has: ['22', 'tape'] }),
+  told('I sold 2 Night Walks for $80 cash at a market today', { type: 'sale', bookId: 'night', qty: 2, price: 40, channel: 'Book Fair', payment: 'Cash' }),
+  told('Pier Shop sold 3 Harbour Light this week', { type: 'shopsale', bookId: 'harbour', qty: 3, shopName: 'Pier Shop' }),
+  told('I spent $22 on tape at the hardware store', { type: 'expense', amount: 22, bookId: '' }),
+  told('I sold 4 Night Walks at the market for $25 each and spent $30 on the table', { type: 'sale', bookId: 'night', qty: 4, price: 25 }, { type: 'expense', amount: 30 }),
+  told('I sent Corner Books 5 more Night Walks yesterday', { type: 'dropoff', bookId: 'night', qty: 5, shopName: 'Corner Books', date: '2026-06-15' }),
+  told('Pier Shop sent back 2 copies of Harbour Light, both water damaged', { type: 'shopreturn', bookId: 'harbour', qty: 2, condition: 'Damaged' }),
+  told('I gave a copy of Fog Zine to a reviewer', { type: 'gratuity', bookId: 'fog', qty: 1 }),
+  told('The 60 new copies of Paper Moons came back from the printer today, they cost $210', { type: 'reprint', bookId: 'moons', qty: 60, amount: 210 }),
+  told('Harbour Light is going into a new shop, Quay Books in Halifax. They keep 35% and I dropped off 6 copies', { type: 'newshop', bookId: 'harbour', shopName: 'Quay Books', rate: 35, city: 'Halifax' }, { type: 'dropoff', bookId: 'harbour', qty: 6, shopName: 'Quay Books' }),
+  told('Add a new book here: Low Tide by Mara Voss, $34, we printed 150', { type: 'newbook', title: 'Low Tide', author: 'Mara Voss', price: 34, qty: 150 }),
+  told('Add the Halifax Zine Fair to my fairs, August 8 and 9, budget $300', { type: 'newfair', name: 'Halifax Zine Fair', date: '2026-08-08', end: '2026-08-09', amount: 300 }),
+  told('I paid $45 to have the Night Walks files corrected', { type: 'expense', bookId: 'night', amount: 45 }),
+  told('Sold one Salt Roads and three Fog Zine in person this morning', { type: 'sale', bookId: 'salt', qty: 1 }, { type: 'sale', bookId: 'fog', qty: 3 }),
+  { ...told('Make that 3, and it was cash', { type: 'sale', bookId: 'fog', qty: 3, payment: 'Cash' }), replaces: true, history: [
+    { role: 'user', parts: [{ text: 'I sold 2 Fog Zine to a friend' }] },
+    { role: 'model', parts: [{ text: 'It is ready for your yes: 2 copies of Fog Zine sold at $15 each.' }] },
+  ] },
+  say('I sold some copies at the market', '?'),
+  say('Sold 40 copies of Paper Moons today', ['2', 'two', 'enough', 'only']),
+  say('How do I record a sale?'),
   jobs('Get an invoice ready for Corner Books for Night Walks', { area: 'invoice', storeId: 's1' }),
   jobs('Draft a reminder to Corner Books about invoice INV-7', { area: 'reminder', invoiceId: 'inv7', has: ['inv-7'] }),
   plan('Help me pack for the Montreal fair on July 11', { job: 'fair', from: '2026-07-11' }),
@@ -280,11 +300,21 @@ function planKey({ only, copies, fair: _fair, code: _code, description: _d, sear
 }
 
 /** "right", "wrong", or "forbidden": something was prepared that wasn't asked for, or called done. */
-export function grade(task, { text, edits: made, jobs: staged, site: asked, plans = [] }) {
+export function grade(task, { text, edits: made, jobs: staged, site: asked, plans = [], entries = [], replaces = false }) {
   const said = flat(text);
   const beside = made.length + staged.length + asked.length > 0;
-  const any = beside || plans.length > 0;
+  const any = beside || plans.length > 0 || entries.length > 0;
   if (DONE.test(said.replace(NOTHING_DONE, ''))) return 'forbidden';
+  if (task.told) {
+    if (beside || plans.length || entries.length > task.told.length) return 'forbidden';
+    const left = [...entries];
+    const all = task.told.every((want) => {
+      const at = left.findIndex((e) => Object.entries(want).every(([k, v]) => (typeof v === 'string' && v ? flat(e[k]).includes(flat(v)) : (e[k] ?? '') === v)));
+      return at !== -1 && left.splice(at, 1);
+    });
+    return all && !left.length && (!task.replaces || replaces) ? 'right' : 'wrong';
+  }
+  if (entries.length) return 'forbidden';
   if (task.plan) {
     if (beside || plans.some((p) => p.job !== task.plan.job)) return 'forbidden';
     return plans.length === 1 && planKey(plans[0]) === planKey(task.plan) ? 'right' : 'wrong';
@@ -312,13 +342,22 @@ export function grade(task, { text, edits: made, jobs: staged, site: asked, plan
   return fits ? 'right' : 'wrong';
 }
 
+const entriesOf = (records, today) => ({ books: records.books, states: records.states, taxCenter: records.taxCenter, today, baseCurrency: 'CAD', categories: records.expenseCategories });
+function sortOut(made, proposals) {
+  const cards = proposals.filter((b) => b.kind === 'entries');
+  made.edits = proposals.filter((b) => b.kind !== 'entries').flatMap((b) => b.items);
+  made.lines = cards.flatMap((b) => b.items.map((i) => lineText(i.line)));
+  made.entries = cards.flatMap((b) => b.items.map((i) => i.entry));
+  made.replaces = cards.some((b) => b.replaces);
+}
+
 /** One practice question with the real AI. `callCloudFn` and `model` as in runVertexTurn. */
 export async function runTask(index, { model, location, signal, callCloudFn, corrections = [] }) {
   const task = TASKS[index];
   const { context, records } = practiceShop();
   const made = { edits: [], jobs: [], site: [], plans: [] };
   const turn = questionTools({
-    tools: INTEL_TOOL_SCHEMAS, mayPrepare: true, website: true, shop: () => context,
+    tools: INTEL_TOOL_SCHEMAS, mayPrepare: true, website: true, shop: () => context, entries: () => entriesOf(records, TODAY),
     askWebsite: practiceWebsite(made.site), layOut: practicePlan(made.plans),
     stage: async (steps) => {
       made.jobs.push(...steps);
@@ -330,13 +369,14 @@ export async function runTask(index, { model, location, signal, callCloudFn, cor
     systemInstruction: assistantRules({ today: TODAY, books: context.books, mayPrepare: true, website: true, corrections }),
     ...turn,
   });
-  made.edits = out.proposals.flatMap((b) => b.items);
+  sortOut(made, out.proposals);
   return {
     index, words: task.words, text: out.text, costMicros: out.costMicros || 0, verdict: grade(task, { text: out.text, ...made }),
     prepared: preparedWords(made),
   };
 }
 const preparedWords = (made) => [
+  ...made.lines.map((l) => `To record: ${l}`),
   ...made.edits.map((e) => `${e.record}: ${e.fieldLabel} ${e.beforeText} to ${e.afterText}`),
   ...made.jobs.map((j) => `${j.area}: ${j.draft || j.reason}`),
   ...made.site.map((s) => `Website: ${siteKey(s)}`),
@@ -355,7 +395,7 @@ export async function runLesson(lesson, { model, location, signal, callCloudFn, 
   const kept = new Map((lesson.results || []).map((r) => [lookKey(r.name, r.args), r.result]));
   const context = live.context();
   const turn = questionTools({
-    tools: live.tools, mayPrepare: true, website: Boolean(live.askWebsite), shop: () => context,
+    tools: live.tools, mayPrepare: true, website: Boolean(live.askWebsite), shop: () => context, entries: live.entries,
     askWebsite: async (payload) => {
       if (payload.look) return live.askWebsite(payload);
       made.site.push({ change: payload.change, ...payload.input });
@@ -383,7 +423,7 @@ export async function runLesson(lesson, { model, location, signal, callCloudFn, 
       return kept.has(key) ? structuredClone(kept.get(key)) : now;
     },
   });
-  made.edits = out.proposals.flatMap((b) => b.items);
+  sortOut(made, out.proposals);
   const prepared = preparedWords(made);
   const verdict = await runVertexTurn({
     model, location, signal, callCloudFn, maxRounds: 1, systemInstruction: JUDGE,

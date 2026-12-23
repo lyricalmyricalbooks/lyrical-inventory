@@ -373,7 +373,7 @@ export async function runOpenRouterTurn({
         ? { error: `Those arguments were not valid JSON, so ${name} did not run. Send them again as JSON.` }
         : await executeTool(name, args, ctx);
       toolCalls.push({ name, args });
-      if (name === 'proposeEdits' && result && result.ok && result.batch) proposals.push(result.batch);
+      if (result?.ok && result.batch) proposals.push(result.batch);
       messages.push({ role: 'tool', tool_call_id: c.id, content: JSON.stringify({ result }) });
       responseParts.push({ functionResponse: { name, response: { result } } });
     }

@@ -2774,6 +2774,35 @@ export async function applyBookDetailFromWebsite(bookId, patch, stillDiffers = (
   return { ok: true };
 }
 
+/** Add one book with the Add book form's own defaults (the assistant's card, once approved). { ok } or { ok: false, reason }. */
+export async function addBookRecord(details) {
+  if (!window.IS_PUBLISHER || !details?.id || !details.title) return { ok: false, reason: 'missing' };
+  await syncCatalog();
+  if (catalogLoadFailed) return { ok: false, reason: 'catalog' };
+  const { id } = details;
+  const titleKey = sheetTabKey(details.title);
+  if (BOOKS[id] || Object.values(BOOKS).some(b => b && !isTestBook(b) && sheetTabKey(b.title) === titleKey)) return { ok: false, reason: 'taken' };
+  BOOKS[id] = {
+    threshold: 10, pubGratuity: 0, authorGratuity: 0, paymentLink: 'https://paypal.me/lyricalmyricalbooks', stripeLink: '',
+    accent: '#E8402A', accentBg: hexToRgba('#E8402A', 0.1), urlParam: id, authorEmail: '', profitTiers: [],
+    acceptedMethods: ['stripe', 'paypal', 'interac', 'cash_card'], useGlobalMethods: true,
+    shipLength: null, shipWidth: null, shipHeight: null, shipDimUnit: 'cm', shipWeight: null, shipWeightUnit: 'kg', shipHsCode: '490199',
+    ...details,
+  };
+  refreshBookList();
+  states[id] = defaultState(BOOKS[id]);
+  const tombstone = deletedDefaultIds.indexOf(id);
+  if (tombstone !== -1) deletedDefaultIds.splice(tombstone, 1);
+  await persistProductionCosts();
+  await saveCatalogWithDeletions();
+  await saveState(id);
+  buildBookSwitcher();
+  renderCatalogList();
+  renderProfitSettings();
+  renderCurrent();
+  return { ok: true };
+}
+
 // One title's row in Settings → Catalogue. Live and test books share it, so
 // the two lists can't drift apart.
 function catalogCardHtml(b) {
@@ -2840,6 +2869,12 @@ async function deleteBook(id) {
     return;
   }
   if (!(await confirmDialog(`Permanently remove "${BOOKS[id].title}" and all its inventory records?`, { danger: true, okLabel: 'Remove book' }))) return;
+  await dropBookRecord(id);
+  showToast('Book removed');
+}
+
+/** Take a book off this device and the cloud. Whoever calls it has already asked. */
+export async function dropBookRecord(id) {
   delete BOOKS[id];
   refreshBookList();
   delete states[id];
@@ -2871,7 +2906,6 @@ async function deleteBook(id) {
   // If the deleted book was being viewed, fall back to the All Books overview.
   if (activeBook === id) switchBook('all');
   else renderCurrent();
-  showToast('Book removed');
 }
 
 window.saveBookFromModal = saveBookFromModal;

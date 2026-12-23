@@ -4,21 +4,41 @@ import { shopTool, executeTool } from './planner.js';
 import { workTool, prepareWork, evidenceForModel } from './work.js';
 import { websiteTools, isWebsiteTool, runWebsiteTool } from './website.js';
 import { jobTool } from './jobs.js';
+import { entriesTool, prepareEntries } from './entries.js';
 import { secondLook } from './rules.js';
 
 /** The tools that put something in front of the owner. Without `mayPrepare` they aren't offered, and can't be run. */
-export const PREPARES = new Set(['proposeEdits', 'prepareWork', 'prepareWebsiteChange', 'planJob']);
+export const PREPARES = new Set(['proposeEdits', 'recordEntries', 'prepareWork', 'prepareWebsiteChange', 'planJob']);
+
+// Something that happened goes on a card with recordEntries, so where that is offered the older note about it isn't.
+const jobsOnly = structuredClone(workTool);
+const step = jobsOnly.parameters.properties.steps.items.properties.area;
+step.enum = step.enum.filter((a) => a !== 'log');
+jobsOnly.description = jobsOnly.description.replace(' For a log, supply only owner-reported events as a plain sentence.', '');
 
 /**
  * deps: { tools (the record look-ups), mayPrepare, website (is the link on), shop() → the planner's context,
- * stage(steps) → what was put in Approvals, layOut(input) → a bigger job planned, in words for the AI, askWebsite
+ * entries() → what recordEntries checks against, stage(steps) → what was put in Approvals, layOut(input) → a bigger job planned, in words for the AI, askWebsite
  * (website.js's ask), before(name) }.
  */
-export function questionTools({ tools, mayPrepare = false, website = false, shop, stage, layOut, askWebsite, before }) {
-  const offered = [...tools, ...(shop ? [shopTool, workTool] : []), ...(website ? websiteTools : []), ...(website && layOut ? [jobTool] : [])]
+export function questionTools({ tools, mayPrepare = false, website = false, shop, entries, stage, layOut, askWebsite, before }) {
+  const offered = [...tools, ...(shop ? [shopTool, entries ? jobsOnly : workTool] : []), ...(entries ? [entriesTool] : []), ...(website ? websiteTools : []), ...(website && layOut ? [jobTool] : [])]
     .filter((t) => mayPrepare || !PREPARES.has(t.name));
   let prepared = 0;
   let looked = 0;
+  // What this question has already put on a card, so asking twice never records a thing twice.
+  const recorded = new Set();
+  function record(args) {
+    const list = Array.isArray(args?.entries) ? args.entries : [];
+    const fresh = list.filter((e) => !recorded.has(JSON.stringify(e)));
+    if (list.length && !fresh.length) return { ok: true, note: 'That is already on the card.' };
+    const { batch, ...out } = prepareEntries({ ...args, entries: fresh }, entries());
+    if (!batch) return out;
+    for (const e of fresh) recorded.add(JSON.stringify(e));
+    if (out.rejected.length) out.note = 'The rest is on the card. Send only what is still missing, corrected, or ask the owner about it.';
+    // The card is for the screen: the AI is only told its lines.
+    return Object.defineProperty(out, 'batch', { value: batch });
+  }
 
   async function run(name, args, ctx) {
     if (name === 'prepareWork') {
@@ -30,6 +50,7 @@ export function questionTools({ tools, mayPrepare = false, website = false, shop
       }
       return stage(steps);
     }
+    if (name === 'recordEntries') return record(args);
     if (name === 'planJob') {
       try {
         const job = args || {};

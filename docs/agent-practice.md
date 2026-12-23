@@ -36,6 +36,17 @@ staged or sent, and the AI judges the new answer against the owner's words. Sett
 The server thinks before it answers (`functions/src/vertex-ai.js`) and stops at the monthly dollar limit
 (`functions/src/ai-meter.js`), which is set on Intelligence > Settings. The practice counts towards it.
 
+## What happened, recorded
+
+`recordEntries` (`src/agent/entries.js`) turns what the owner said ("I sold 4 at the market and spent $30 on the table") into one
+card: sales, gifts, costs, copies to and from shops, a reprint that arrived, a new shop, book or fair. The AI only passes on what
+was said. The file checks every entry in the order it would be saved, against Quick log's own rules (`checkInTurn` in
+`src/lib/quick-log.js`), does the sums and words the rows; an open card is checked again each time it is drawn.
+`src/agent/record-entries.js` saves them through Quick log's `saveEntry` and takes them back. Undo first makes sure nothing since
+leans on what it would remove (a new shop that has had copies, a reprint whose copies are sold) and otherwise says why not.
+There is no refund, void, payment or delete in it, and there must never be. Who a gift went to stays on the card and in this app;
+the record both apps share is only told the book and the count.
+
 ## Bigger jobs
 
 `planJob` (`src/agent/jobs.js`) asks the website to work a whole job out (`op: "website", job`, see `docs/website-link.md`), so
