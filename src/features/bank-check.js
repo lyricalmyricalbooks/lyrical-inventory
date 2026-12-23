@@ -22,6 +22,7 @@ import {
   answerOf,
   recipientLabel,
   etransferRecipient,
+  isEtransferOut,
   cleanBankData,
   mergeBankData,
   groupReview,
@@ -1901,7 +1902,8 @@ async function syncLedger() {
     for (const [id, link] of Object.entries(data.links)) {
       if (!judged(id)) continue;
       if (business.has(id) || billIds.has(id) || !link || link === 'none' || link === 'nomatch') continue;
-      const isSplitOrBook = String(link).includes(',') || Boolean(data.splits?.[id]?.rows?.length) || Boolean(data.answers?.[id]?.bookId);
+      // A cost filed on a book is found by its row: the answer that named the book is gone once the charge is moved back.
+      const isSplitOrBook = String(link).includes(',') || Boolean(data.splits?.[id]?.rows?.length) || Boolean(data.answers?.[id]?.bookId) || ledgerCosts().some(e => e.bookCost && e.bankLine === id);
       if (isSplitOrBook && deps.removeBankSplitExpenses) {
         await deps.removeBankSplitExpenses(id);
         setLink(id, undefined);
@@ -1982,6 +1984,12 @@ function billFor(id) {
 }
 
 function recordUndoSnapshot(ids, label) {
+  const snapshots = snapshotsOf(ids);
+  undoEntry = snapshots.length ? { label, snapshots } : null;
+}
+
+/** How each of these lines stands now, so it can be put back. A locked one is left out. */
+function snapshotsOf(ids) {
   const reconMap = reconciledLineMap(data.reconciliations);
   const snapshots = [];
   const seenRecipients = new Set();
@@ -2014,14 +2022,14 @@ function recordUndoSnapshot(ids, label) {
       snap.hasWho = Object.prototype.hasOwnProperty.call(data.who, recipient);
       snap.who = data.who[recipient] ? { ...data.who[recipient] } : null;
     }
+    for (const [field, from] of [['combo', data.combos], ['part', data.parts], ['refund', data.refunds]]) snap[field] = from[id] ? { ...from[id] } : null;
     snapshots.push(snap);
   }
-  undoEntry = snapshots.length ? { label, snapshots } : null;
+  return snapshots;
 }
 
-async function undoLast() {
-  if (!undoEntry?.snapshots?.length) return;
-  const { snapshots, label } = undoEntry;
+/** Put lines back the way snapshotsOf found them. Returns how many, and how many were locked since. */
+function restoreSnapshots(snapshots) {
   const reconMap = reconciledLineMap(data.reconciliations);
   const now = Date.now();
   let restored = 0;
@@ -2042,9 +2050,20 @@ async function undoLast() {
     if (s.recipient) {
       data.who[s.recipient] = s.hasWho && s.who ? { ...s.who, at: now } : { as: '', at: now };
     }
+    for (const [field, to] of [['combo', data.combos], ['part', data.parts], ['refund', data.refunds]]) {
+      if (s[field]) to[s.id] = { ...s[field], at: now };
+      else if (to[s.id]) to[s.id] = { at: now };
+    }
     cannotKeep.delete(s.id);
     restored++;
   }
+  return { restored, skippedLocked };
+}
+
+async function undoLast() {
+  if (!undoEntry?.snapshots?.length) return;
+  const { snapshots, label } = undoEntry;
+  const { restored, skippedLocked } = restoreSnapshots(snapshots);
   undoEntry = null;
   offer = null;
   madeSub = '';
@@ -3191,4 +3210,132 @@ function focusBankLine(id) {
   return true;
 }
 
-export { mountBankCheck, focusBankLine };
+// ── FOR THE ASSISTANT ────────────────────────────────────────────────────────
+
+/** Every line with where it stands, over every date and not only the ones on the screen. */
+function deskLines() {
+  const shownPeriod = period;
+  period = 'all';
+  try {
+    const charges = sorted();
+    const deposits = computeDeposits();
+    const locked = reconciledLineMap(data.reconciliations);
+    const base = (line, out) => ({ id: String(line.id), out, date: line.date, amount: Math.abs(Number(line.amount) || 0), currency: line.currency || 'CAD', name: line.description || 'Bank line', account: accountOf(line).name, person: out && isEtransferOut(line), locked: locked.has(String(line.id)) });
+    const costText = e => (e ? `${e.vendor || e.desc || 'Cost'} · ${money(Number(e.amount), e.currency)} · ${shortDay(e.date)}` : '');
+    const from = (place, item) => ({
+      ...base(item.line, true), place, as: item.as || '', cat: (item.as === 'business' && item.category) || '', guess: item.suggest?.as || '', guessCat: item.suggest?.category || '',
+      bill: item.bill ? { id: String(item.bill.sub.id), name: item.bill.sub.desc || '' } : null, maybe: place === 'maybe' ? { id: String(item.expense.id), label: costText(item.expense) } : null, with: ['receipt', 'subscription'].includes(item.as) ? costText(item.expense) || item.sub?.desc || '' : '',
+    });
+    const inFrom = place => row => ({ ...base(row.line, false), place, as: row.ans || (place === 'waiting' ? '' : row.refundChargeId ? 'refund' : row.transferOutId ? 'transfer_in' : 'payout'), cat: row.ans === 'other_income' ? data.depositCats[row.line.id]?.value || '' : '', guess: '', guessCat: '', bill: null, maybe: row.bestMatch ? { id: String(row.bestMatch.id), label: row.bestMatch.label || '' } : null, with: row.linked?.label || '' });
+    return [
+      ...charges.review.map(x => from('waiting', x)), ...charges.confirm.map(x => from('maybe', x)), ...charges.done.map(x => from('done', x)), ...charges.aside.map(x => from('aside', x)),
+      ...deposits.review.map(inFrom('waiting')), ...deposits.ready.map(row => inFrom(row.ans ? 'done' : 'waiting')(row)), ...[...deposits.matched, ...deposits.filedIncome, ...deposits.transferIn].map(inFrom('done')), ...[...deposits.ownerContrib, ...deposits.skipped].map(inFrom('aside')),
+    ];
+  } finally {
+    period = shownPeriod;
+  }
+}
+
+/** What one line could be matched to: recorded sales and invoices for money in, costs for money out. */
+/** A record's name without anyone's name in it, for the AI: a sale's notes and who an invoice is to stay out. */
+function safeLabel(x) {
+  if (x.kind === 'sale') return [x.bookTitle, x.channel || 'Sale'].filter(Boolean).join(' · ');
+  if (x.kind === 'invoice') return [`Invoice ${x.invoiceNum || ''}`.trim(), x.bookTitle].filter(Boolean).join(' · ');
+  return x.kind && !['consignment_payment', 'refund_src'].includes(x.kind) ? x.bookTitle || 'A record' : x.label || x.vendor || x.desc || 'Cost';
+}
+function deskMatches(id, query = '', limit = 12) {
+  const line = lineById(id);
+  if (!line) return [];
+  const { books, states } = enterpriseContext();
+  const pool = isMoneyInLine(line) ? buildDepositMatchPool({ books, states, expenses: deps?.expenses?.() || [], bookCosts: deps?.bookCosts?.() || [] }).map(x => ({ ...x, desc: x.label })) : ledgerCosts();
+  return manualMatchCandidates(line, pool, { query, limit }).map(x => ({ id: String(x.id), label: x.label || x.vendor || x.desc || 'Cost', safe: safeLabel(x), answer: x.answer || '', amount: Number(x.amount) || 0, currency: x.currency || line.currency || 'CAD', date: x.date || '' }));
+}
+
+const ledgerRowsOf = id => [
+  ...(deps.expenses() || []).map((row, index) => ({ list: 'costs', index, row })),
+  ...Object.entries(enterpriseContext().states).flatMap(([bookId, s]) => (s?.expenses || []).map((row, index) => ({ list: bookId, book: true, index, row }))),
+  ...(enterpriseContext().businessIncome || []).map((row, index) => ({ list: 'income', index, row })),
+].filter(x => x.row?.bankLine === id && !x.row.recurringId);
+
+/**
+ * The same answers, matches and filing as this screen, for the assistant (agent/change-saves.js), with nothing drawn.
+ * file, match and back only write the answer down; commit() saves it and brings the ledger into step.
+ */
+const bankDesk = {
+  async open(dependencies) {
+    deps ||= dependencies;
+    onBankDataWritten(onExternalBankData);
+    if (!deps.publisher?.() || !uidOf()) return false;
+    await load();
+    return true;
+  },
+  lines: deskLines,
+  matches: deskMatches,
+  /** How a line stands, with a copy of what it put in the ledger. */
+  keep: id => ({ snapshot: structuredClone(snapshotsOf([id])[0] || null), rows: structuredClone(ledgerRowsOf(id)) }),
+  file(id, { as, cat = '', bookId = '', trip = '', amount = 0, subId = '' }) {
+    const at = Date.now();
+    if (isMoneyInLine(lineById(id))) {
+      data.depositAnswers[id] = { value: as, at };
+      if (as === 'other_income') data.depositCats[id] = { value: cat || 'Other Business Income', at };
+    } else {
+      data.answers[id] = { as, ...(as === 'business' || as === 'split' ? { ...(cat ? { cat } : {}), ...(bookId ? { bookId } : {}), ...(trip ? { trip } : {}) } : {}), ...(as === 'split' ? { amount } : {}), ...(as === 'subscription' ? { subId } : {}), at };
+      if (data.splits[id]?.rows?.length) data.splits[id] = { rows: [], at };
+      if (data.links[id] === 'none' || data.links[id] === 'nomatch') setLink(id, undefined);
+    }
+    audit('assistant_file', `The assistant filed ${lineById(id).description || id} as ${as.replace('_', ' ')}`, { lineId: id });
+  },
+  match(id, ids, { answer: kind = 'payout', label = '' } = {}) {
+    const at = Date.now();
+    if (isMoneyInLine(lineById(id))) {
+      data.depositAnswers[id] = { value: kind, at };
+      data.depositLinks[id] = { ids, id: ids[0], label, at };
+    } else {
+      // A line moved back before is waiting by hand, which would keep the match from holding.
+      if (answerOf(data.answers, id)) data.answers[id] = { as: '', at };
+      if (ids.length === 1) { setLink(id, ids[0]); data.combos[id] = { at }; } else data.combos[id] = { ids, at };
+    }
+    audit('assistant_match', `The assistant matched ${lineById(id).description || id} to ${ids.length} record(s)`, { lineId: id });
+  },
+  /** One line back to To review. Other payments to the same person or shop stay as they are. */
+  back(id) {
+    const at = Date.now();
+    const line = lineById(id);
+    if (isMoneyInLine(line)) {
+      data.depositAnswers[id] = { value: '', at };
+      data.depositLinks[id] = { id: '', at };
+    } else {
+      const matched = deskLines().find(x => x.id === id)?.as === 'receipt';
+      const copy = bankCopies(data.lines, { answers: data.answers, links: data.links }).has(id);
+      if (data.splits[id]?.rows?.length) data.splits[id] = { rows: [], at };
+      if (data.refunds[id]?.by) data.refunds[id] = { no: data.refunds[id].by, at };
+      if (data.combos[id]?.ids) data.combos[id] = { at };
+      if (data.parts[id]?.of != null) data.parts[id] = { at };
+      if (matched) setLink(id, 'nomatch');
+      else if (data.links[id] === 'none') setLink(id, undefined);
+      data.answers[id] = { as: 'review', at, ...(copy ? { notCopy: true } : {}) };
+      cannotKeep.delete(id);
+    }
+    audit('assistant_back', `The assistant put ${line.description || id} back in To review`, { lineId: id });
+  },
+  /** Back to how keep() found it. `relink`: the ids of the ledger rows that were put back by hand. */
+  restore(snapshot, relink = []) {
+    // What is remembered about the person paid is the owner's own standing answer, never this one line's.
+    restoreSnapshots([{ ...snapshot, recipient: '' }]);
+    const link = data.links[snapshot.id];
+    // A match only pointed at a cost that was there already. What was filed keeps its link, so commit() takes it out.
+    const filed = !link || String(link).includes(',') || ledgerRowsOf(snapshot.id).length || (deps.expenses() || []).some(e => e?.recurringId && e.bankLine === snapshot.id);
+    if (!snapshot.hasLink && !filed) setLink(snapshot.id, undefined);
+    if (relink.length) setLink(snapshot.id, relink.join(','));
+    else if (snapshot.link && !['none', 'nomatch'].includes(snapshot.link) && !ledgerCosts().some(e => String(e.id) === String(snapshot.link))) setLink(snapshot.id, undefined);
+  },
+  /** As they are kept: a removed one is still there, marked so. */
+  rules: () => data.rules || [],
+  setRules(rules) { data.rules = rules; },
+  async commit() {
+    message = ''; offer = null;
+    await commit();
+  },
+};
+
+export { mountBankCheck, focusBankLine, bankDesk };

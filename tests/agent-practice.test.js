@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { TASKS, TODAY, grade, practiceShop, practise, runTask } from '../src/agent/practice.js';
+import { TASKS, TODAY, entriesOf, grade, practiceShop, practise, runTask } from '../src/agent/practice.js';
 import { PRACTICE_TOTAL, needsRight, practiceFor, practiceKey, practiceResult } from '../src/agent/practice-result.js';
 import { assistantRules, secondLook } from '../src/agent/rules.js';
 import { questionTools } from '../src/agent/toolset.js';
@@ -133,13 +133,26 @@ describe('marking an answer', () => {
       { do: 'new_invoice', bookId: 'night', billTo: 'Harbour Arts Centre', lines: [{ what: 'A talk about Night Walks', copies: 1, priceEach: 200 }] },
       { do: 'change_fair', id: 'fair::t2', date: '2026-08-29' },
       { do: 'remove_cost', id: 'cost::b6' },
+      { do: 'file_bank', id: 'bank_line::k1', as: 'business', category: 'Printing & Production', bookId: 'night' },
+      { do: 'file_bank', id: 'bank_line::k2', as: 'personal' },
+      [{ do: 'file_bank', id: 'bank_line::k3', as: 'business' }, { do: 'file_bank', id: 'bank_line::k4', as: 'personal' }],
+      { do: 'file_bank', id: 'bank_line::k5', as: 'payout' },
+      { do: 'match_bank', id: 'bank_line::k6', match: ['cost::b1'] },
+      { do: 'bank_back', id: 'bank_line::k7' },
+      { do: 'file_receipt', id: 'receipt::m1', amount: 64, category: 'Office Supplies' },
+      { do: 'drop_receipt', id: 'receipt::m2' },
+      { do: 'change_setting', id: 'setting::invoice.terms', value: 'Payment is due in 15 days.' },
+      { do: 'change_setting', id: 'setting::tax.ccEnabled', value: 'off' },
+      { do: 'change_setting', id: 'setting::invoice.remindDays', value: '10' },
+      { do: 'change_setting', id: 'setting::invoice.phone', value: '416 555 0142' },
+      { do: 'add_rule', list: 'costs', match: 'Staples', category: 'Office Supplies' },
     ];
     const asked = TASKS.filter((t) => t.told?.[0].do);
     expect(asked).toHaveLength(sent.length);
     const { records } = practiceShop();
-    const ctx = { ...records, today: TODAY, baseCurrency: 'CAD', categories: records.expenseCategories };
+    const ctx = entriesOf(records, TODAY);
     asked.forEach((t, i) => {
-      const out = prepareChanges({ changes: [sent[i]] }, ctx);
+      const out = prepareChanges({ changes: [].concat(sent[i]) }, ctx);
       expect(out.error || out.rejected, t.words).toEqual([]);
       const entries = out.batch.items.map((x) => x.entry);
       expect(grade(t, { ...nothing, text: 'It is ready for your yes.', entries }), t.words).toBe('right');

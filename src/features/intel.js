@@ -36,7 +36,7 @@ import { READ_THIS, givenBlock, givenSentHtml, shortGiven } from '../agent/given
 import { FACE } from '../agent/views/note-view.js';
 import { entriesHtml } from '../agent/views/entries-view.js';
 import { lineText, moneyOf } from '../agent/entries.js';
-import { currentBankData, entriesContext, readCard, saveEntries, takeBackEntries, whyNotBack } from '../agent/record-entries.js';
+import { bankFor, currentBankData, entriesContext, needsBank, readCard, readyBank, saveEntries, takeBackEntries, whyNotBack } from '../agent/record-entries.js';
 import { friendlyChatError, runIntelTurn } from '../lib/gemini-chat.js';
 import { askGeminiOrBackup } from '../lib/gemini-quota.js';
 import { friendlyOpenRouterError, runOpenRouterTurn } from '../lib/openrouter-chat.js';
@@ -225,6 +225,8 @@ const TOOL_LABELS = {
   recordEntries: 'entries for you to approve',
   lookUpRecords: 'single records',
   changeRecords: 'changes for you to approve',
+  sortBank: 'changes for you to approve',
+  changeSettings: 'changes for you to approve',
   planJob: 'both apps',
 };
 
@@ -324,9 +326,18 @@ function dropPlanned(key) {
   for (const b of INTEL_PROPOSALS.values()) if (b.planKey === key && b.status === 'open') b.status = 'dismissed';
 }
 
+const bankAsked = new Set();
+/** A card about the bank reads the bank lines, which open a moment after the app does: it is drawn again once they have. */
+function openBankFor(b) {
+  if (bankAsked.has(b.id)) return;
+  bankAsked.add(b.id);
+  const entries = b.items.map((it) => it.entry);
+  if (needsBank(entries)) bankFor(entries).then(() => renderIntel({ keep: true }));
+}
+
 /** An answered entries card, as it was recorded: the books have moved on since. */
 function keptCard(b) {
-  const rows = b.items.map((it) => ({ ref: it.ref, type: it.entry.type, act: it.entry.do, off: b.skipped.includes(it.ref), line: it.line, who: it.entry.recipient || '', stop: '', notes: [] }));
+  const rows = b.items.map((it) => ({ ref: it.ref, type: it.entry.type, act: it.entry.do, off: b.skipped.includes(it.ref), line: it.line, who: it.entry.recipient || '', whose: it.entry.whose, stop: '', notes: [] }));
   return { rows, blocked: false, ...moneyOf(rows.filter((r) => !r.act && !r.off && (!b.saved || b.saved.includes(r.ref)))) };
 }
 
@@ -337,6 +348,7 @@ function keptCard(b) {
 async function recordEntriesCard(b) {
   const live = b.items.filter((it) => !b.skipped.includes(it.ref));
   if (!live.length || !isPublisherSession() || window.isAuthor?.()) return;
+  await bankFor(live.map((it) => it.entry));
   const operation = window.shopAgent;
   if (!operation?.ready()) {
     showToast('Wait until your current records have loaded.', 'warn'); return;
@@ -382,6 +394,7 @@ function markUndone(agentId) {
  */
 function intelBatchHtml(b) {
   if (!b) return '';
+  if (b.kind === 'entries' && b.status === 'open') openBankFor(b);
   if (b.kind === 'entries') return entriesHtml(b, b.status === 'open' ? readCard(b) : keptCard(b), escapeHtml);
   const settled = b.status === 'applied' || b.status === 'dismissed';
 
@@ -1363,6 +1376,8 @@ const intelActions = {
 export {
   stageAgentBatch,
   entriesContext,
+  bankFor,
+  readyBank,
   readCard,
   markUndone,
   takeBackEntries,

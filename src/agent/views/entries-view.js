@@ -21,6 +21,8 @@ const BILL = '<path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h5"/>';
 const PEN = '<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>';
 const OFF = '<circle cx="12" cy="12" r="8.500"/><path d="m6 6 12 12"/>';
 const AGAIN = '<path d="M19 12a7 7 0 1 1-2-5M19 4v4h-4"/>';
+const BANK = '<path d="M4 10h16L12 4zM6 10v7M10 10v7M14 10v7M18 10v7M4 20h16"/>';
+const GEAR = '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>';
 const PERSON = '<circle cx="12" cy="8" r="3.500"/><path d="M5 20c.500-4 3-6 7-6s6.500 2 7 6"/>';
 /** What each change on a change card looks like (change-rules.js). */
 const ACTS = {
@@ -28,6 +30,8 @@ const ACTS = {
   change_invoice: [PEN, 'sky'], write_off: [OFF, 'apricot'], to_author: [PERSON, 'lilac'], from_author: [PERSON, 'lilac'], author_paid: [PERSON, 'mint'], settle_author: [PERSON, 'mint'],
   undo_author_payment: [PERSON, 'apricot'], remove_cost: [OFF, 'apricot'], new_subscription: [AGAIN, 'lilac'], change_subscription: [PEN, 'lilac'], pause_subscription: ['<path d="M9 6v12M15 6v12"/>', 'lilac'],
   resume_subscription: [AGAIN, 'mint'], stop_subscription: [OFF, 'apricot'], change_fair: [PEN, 'apricot'], remove_fair: [OFF, 'apricot'], remove_shop: [OFF, 'apricot'],
+  file_bank: [BANK, 'mint'], match_bank: [BANK, 'sky'], bank_back: [AGAIN, 'apricot'], file_receipt: [LOOKS.expense[0], 'mint'], drop_receipt: [OFF, 'apricot'],
+  change_setting: [GEAR, 'lilac'], add_rule: [AGAIN, 'lilac'], remove_rule: [OFF, 'apricot'],
 };
 /** The card's own words: something that happened is recorded, something already there is changed. */
 const WORDS = {
@@ -48,7 +52,7 @@ function rowHtml(r, { b, esc, open, several, saved, say }) {
   const tick = open && (several || r.off)
     ? `<button type="button" class="intel-tick ${r.off ? '' : 'is-on'}" role="switch" aria-checked="${r.off ? 'false' : 'true'}" aria-label="${esc(`${say.tick}: ${l.title}`)}" data-action="intel.toggle" data-batch="${esc(b.id)}" data-ref="${esc(r.ref)}">${r.off ? '' : '✓'}</button>`
     : '';
-  const sub = [r.who ? `For ${r.who}` : '', l.sub].filter(Boolean).join(' · ');
+  const sub = [r.who ? (r.whose === 'bank' ? r.who : `For ${r.who}`) : '', l.sub].filter(Boolean).join(' · ');
   const notes = open ? r.notes : [];
   return `<li class="ag-entered${r.off || missed ? ' is-off' : ''}"><span class="ag-entered-look" data-tone="${tone}">${svg(path)}</span>
     <div class="ag-entered-what"><strong>${esc(l.title)}</strong>${sub ? `<small>${esc(sub)}</small>` : ''}${notes.map((n) => `<small class="ag-entered-note">${esc(n)}</small>`).join('')}${

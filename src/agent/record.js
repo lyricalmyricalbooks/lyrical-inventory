@@ -19,7 +19,7 @@ const LOOKED = {
   askWebsiteHelper: 'the website',
   planJob: 'both apps',
 };
-const PREPARES = new Set(['proposeEdits', 'recordEntries', 'changeRecords', 'prepareWork', 'prepareWebsiteChange']);
+const PREPARES = new Set(['proposeEdits', 'recordEntries', 'changeRecords', 'sortBank', 'changeSettings', 'prepareWork', 'prepareWebsiteChange']);
 /** Tool names in the owner's words, each once. */
 export const lookedAt = (names = []) => [
   ...new Set(names.filter((n) => !PREPARES.has(n)).map((n) => LOOKED[n] || 'your records')),

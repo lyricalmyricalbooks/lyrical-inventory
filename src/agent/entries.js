@@ -383,7 +383,7 @@ export function cardOf(batch, ctx) {
   const checked = checkEntries(batch.items.map((i) => ({ ...i.entry, include: !skipped.has(i.ref) })), ctx);
   const rows = batch.items.map((i, n) => {
     const { result, line } = checked[n];
-    return { ref: i.ref, type: i.entry.type, ...(i.entry.do ? { act: i.entry.do } : {}), off: skipped.has(i.ref), line: line || i.line, who: i.entry.recipient || '', stop: result.blocking.join(' '), notes: [...(i.said || []), ...(result.info || []), ...result.notes] };
+    return { ref: i.ref, type: i.entry.type, ...(i.entry.do ? { act: i.entry.do } : {}), off: skipped.has(i.ref), line: line || i.line, who: i.entry.recipient || '', whose: i.entry.whose, stop: result.blocking.join(' '), notes: [...(i.said || []), ...(result.info || []), ...result.notes] };
   });
   return { rows, blocked: rows.some((r) => r.stop), ...(rows.some((r) => r.act) ? { money: null } : moneyOf(rows.filter((r) => !r.off))) };
 }

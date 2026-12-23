@@ -14,6 +14,9 @@ import { lockedBankPeriodFor } from '../lib/bank-reconcile.js';
 import { planArtistSettlement } from '../lib/artist-settlement.js';
 import { RECURRING_FREQUENCIES, amountOnDate, frequencyLabel, lastPostedChargeDate } from '../lib/recurring.js';
 import { SALE_CHANNELS, shopInBook } from '../lib/quick-log.js';
+import { change, day, given, key, money, shortDay, STOP, text, words } from './change-words.js';
+import { BANK_CHANGES, BANK_FIELDS, BANK_ON, bankLook, bankRecords, bankSeen, couldBe, OPENING, readBank, receiptRecords } from './change-bank.js';
+import { SETTING_CHANGES, SETTING_FIELDS, SETTING_ON, readSetting, settingLook, settingRecords, settingSeen } from './change-settings.js';
 
 /** The reasons the write-off form offers, word for word. */
 export const WRITEOFF_REASONS = ['Damaged or defective inventory', 'Lost or missing inventory', 'Destroyed inventory', 'Obsolete edition or title', 'Slow-moving inventory'];
@@ -22,19 +25,10 @@ const N = { type: 'NUMBER' };
 const WHOLE = { type: 'INTEGER' };
 const DAY = { type: 'STRING', description: 'YYYY-MM-DD' };
 
-const text = (v, max = 120) => String(v ?? '').replace(/[\u0000-\u001F\u007F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]+/g, ' ').trim().slice(0, max);
-/** An address, an email or a phone number has no place in what the AI wrote. */
-const PRIVATE = /[^\s@]+@[^\s@]+\.[^\s@]+|\+?\d[\d\s().-]{8,}\d/g;
-const words = (v, max) => text(String(v ?? '').replace(PRIVATE, ''), max);
-const key = (v) => text(v).toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ');
-const day = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) && !Number.isNaN(Date.parse(v)) ? String(v) : '');
-const given = (v) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
-const money = (v) => (given(v) && Number(v) > 0 ? roundCents(Number(v)) : null);
 const whole = (v) => (Number.isInteger(Number(v)) && Number(v) > 0 ? Number(v) : 0);
 const addDays = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 const copiesOf = (n) => `${n} ${n === 1 ? 'copy' : 'copies'}`;
 const own = (map, id) => Object.hasOwn(map || {}, String(id ?? ''));
-const shortDay = (d) => (d ? new Date(`${String(d).slice(0, 10)}T12:00:00`).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' }).replace('.', '') : 'no date');
 const KEPT = 'Changed since this card was made. Ask again for a fresh one.';
 
 // ── FINDING A RECORD ─────────────────────────────────────────────────────────
@@ -48,12 +42,17 @@ const FIELDS = {
   cost: ['desc', 'cat', 'amount', 'date', 'trip', 'bankLine', 'received'],
   subscription: ['desc', 'cat', 'amount', 'currency', 'frequency', 'startDate', 'endDate', 'paused', 'rateChanges'],
   fair: ['name', 'destination', 'startDate', 'endDate'],
+  ...BANK_FIELDS, ...SETTING_FIELDS,
 };
 export const mark = (kind, rec) => JSON.stringify((FIELDS[kind] || []).map((f) => rec?.[f] ?? null));
 
 const saleKey = (h) => String(h.sheetsId || h.num);
 /** Every record of one kind, as `{ id, bookId, rec }`. The id is what the AI names it by. */
-export function recordsOf(kind, { states = {}, taxCenter = {} }) {
+export function recordsOf(kind, ctx) {
+  const { states = {}, taxCenter = {} } = ctx;
+  if (kind === 'bank_line') return bankRecords(ctx);
+  if (kind === 'receipt') return receiptRecords(ctx);
+  if (kind === 'setting' || kind === 'sorting_rule') return settingRecords(kind, ctx);
   const inBooks = (list, of) => Object.entries(states).flatMap(([bookId, s]) => (s?.[list] || []).filter(Boolean).map((rec) => ({ id: `${kind}:${bookId}:${of(rec)}`, bookId, rec })));
   if (kind === 'sale') return inBooks('hist', saleKey).filter((r) => !r.rec.consignmentLink);
   if (kind === 'shop_entry') return inBooks('ledger', (r) => r.id);
@@ -77,6 +76,8 @@ function shown(kind, { id, bookId, rec }, ctx) {
   const book = ctx.books?.[bookId]?.title;
   const cancelled = rec.voided ? { cancelled: true } : {};
   const cur = bookId ? getBookCurrencyCode(ctx.books[bookId] || {}) : '';
+  if (BANK_FIELDS[kind]) return bankSeen(kind, id, rec, ctx);
+  if (SETTING_FIELDS[kind]) return settingSeen(kind, id, rec);
   switch (kind) {
     case 'sale': return { id, book, date: rec.date, copies: rec.qty, each: rec.price, currency: cur, channel: rec.chan, order: rec.num, ...(rec.gratuity ? { gift: true } : {}), ...(rec.webOrderId ? { fromWebsite: true } : {}), ...cancelled };
     case 'shop_entry': return { id, book, shop: rec.storeName, what: MOVES[rec.type] || rec.type, date: rec.date, copies: rec.qty, ...(rec.type === 'Sale' ? { owedToYou: rec.amountDue, currency: cur, paid: rec.status === 'paid', shopKeepsPercent: rec.rate, ...(rec.invoiceNum ? { invoice: rec.invoiceNum } : {}) } : {}), ...cancelled };
@@ -88,11 +89,11 @@ function shown(kind, { id, bookId, rec }, ctx) {
   }
 }
 
-const KINDS = ['sale', 'shop_entry', 'invoice', 'author_payment', 'author_balance', 'cost', 'subscription', 'fair'];
+const KINDS = ['sale', 'shop_entry', 'invoice', 'author_payment', 'author_balance', 'cost', 'subscription', 'fair', 'bank_line', 'receipt', 'setting', 'sorting_rule'];
 export const lookUpTool = {
   name: 'lookUpRecords',
   description:
-    'Finds single records with the id that changeRecords needs: sale (sold or given away by the publisher; order is its number), shop_entry (copies sent to, sold by or returned from a consignment shop, and copies written off), invoice, author_payment (what an author was paid), author_balance (royalties each author is owed, costs to pay them back and what they owe, worked out by the app), cost, subscription (a cost that repeats), fair. Cancelled ones are included and marked. Newest first.',
+    'Finds single records with the id that changeRecords, sortBank and changeSettings need: sale (sold or given away by the publisher; order is its number), shop_entry (copies sent to, sold by or returned from a consignment shop, and copies written off), invoice, author_payment (what an author was paid), author_balance (royalties each author is owed, costs to pay them back and what they owe, worked out by the app), cost, subscription (a cost that repeats), fair, bank_line (one line of the bank or card statement, and where it stands: waiting for an answer, maybe matched, done or set aside), receipt (an emailed receipt waiting to be filed), setting (what is set in this app: invoices, reminders, letterhead, shipping companies, look), sorting_rule (what files costs and bank lines by itself). Cancelled ones are included and marked. Newest first.',
   parameters: {
     type: 'OBJECT',
     required: ['kind'],
@@ -103,6 +104,7 @@ export const lookUpTool = {
       find: { ...S, description: 'Words, an order or invoice number, or an amount to look for' },
       from: DAY,
       to: DAY,
+      waiting: { type: 'BOOLEAN', description: 'bank_line: true for only the lines that still need an answer' },
     },
   },
 };
@@ -120,16 +122,19 @@ export function lookUpRecords(args = {}, ctx) {
     });
     return { found: rows.length, records: rows };
   }
+  if (kind === 'bank_line' && !ctx.bank) return { error: 'The bank lines are not here: no bank or card is connected on this device yet, or they are still opening.' };
   const when = (rec) => String(rec.date || rec.startDate || '');
   const all = recordsOf(kind, ctx)
     .filter((r) => !args.bookId || r.bookId === args.bookId)
     .filter((r) => !args.shop || key(r.rec.storeName).includes(key(args.shop)))
     .filter((r) => (!args.from || when(r.rec) >= args.from) && (!args.to || when(r.rec) <= args.to))
-    .map((r) => ({ at: when(r.rec), row: shown(kind, r, ctx) }));
+    .filter((r) => !args.waiting || kind !== 'bank_line' || ['waiting', 'maybe'].includes(r.rec.place))
+    .map((r) => ({ at: when(r.rec), row: shown(kind, r, ctx), also: r.rec.hidden || '' }));
   const need = key(args.find).split(' ').filter(Boolean);
-  const hits = need.length ? all.filter(({ row }) => { const { id: _id, ...rest } = row; const hay = key(Object.values(rest).map((v) => (typeof v === 'object' ? JSON.stringify(v) : v)).join(' ').slice(0, 2000)); return need.every((w) => JSON.stringify(rest).toLowerCase().includes(w) || hay.includes(w)); }) : all;
+  const hits = need.length ? all.filter(({ row, also }) => { const { id: _id, ...rest } = row; const hay = key(Object.values(rest).map((v) => (typeof v === 'object' ? JSON.stringify(v) : v)).join(' ').slice(0, 2000)); return need.every((w) => JSON.stringify(rest).toLowerCase().includes(w) || hay.includes(w) || key(also).includes(w)); }) : all;
   hits.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
-  return { found: hits.length, records: hits.slice(0, LIMIT).map((h) => h.row), ...(hits.length > LIMIT ? { note: `Only the newest ${LIMIT} are listed.` } : {}) };
+  const few = kind === 'bank_line' && hits.length <= 5;
+  return { found: hits.length, records: hits.slice(0, LIMIT).map((h) => (few ? { ...h.row, ...couldBe(h.row.id, ctx) } : h.row)), ...(hits.length > LIMIT ? { note: `Only the newest ${LIMIT} are listed.` } : {}) };
 }
 
 // ── WHAT CAN BE CHANGED ──────────────────────────────────────────────────────
@@ -188,7 +193,10 @@ export const changesTool = {
   },
 };
 
+/** Every change there is, over the three tools that prepare them. */
+const EVERYTHING = [...CHANGES, ...BANK_CHANGES, ...SETTING_CHANGES];
 const ON = {
+  ...BANK_ON, ...SETTING_ON,
   cancel: ['sale', 'shop_entry'], bring_back: ['sale', 'shop_entry'], correct: ['sale', 'shop_entry'], shop_paid: ['shop_entry'], invoice_paid: ['invoice'], change_invoice: ['invoice'],
   undo_author_payment: ['author_payment'], remove_cost: ['cost'], change_subscription: ['subscription'], pause_subscription: ['subscription'], resume_subscription: ['subscription'],
   stop_subscription: ['subscription'], change_fair: ['fair'], remove_fair: ['fair'],
@@ -198,17 +206,22 @@ const lineOf = (l) => ({ what: words(l?.what, 160), copies: Number(l?.copies) ||
 /** What the AI said, as a change the app can check: `{ entry }` or `{ reason }`. */
 export function readChange(raw, ctx) {
   const act = raw?.do;
-  if (!CHANGES.includes(act)) return { reason: `“${text(act, 30)}” is not something that can be changed here.` };
+  if (!EVERYTHING.includes(act)) return { reason: `“${text(act, 30)}” is not something that can be changed here.` };
   const e = { type: 'change', do: act, include: true, date: day(raw.date) || ctx.today };
+  let rec = null;
   if (ON[act]) {
     const found = findRecord(raw.id, ctx);
+    if (!found && ON[act].includes('bank_line') && !ctx.bank) return { reason: OPENING };
     if (!found) return { reason: raw.id ? 'That record was not found. Look it up again with lookUpRecords.' : 'Which record is it? Look it up with lookUpRecords first.' };
     if (!ON[act].includes(found.kind)) return { reason: 'That can not be done with that kind of record.' };
     Object.assign(e, { on: found.kind, id: found.id, bookId: found.bookId, mark: mark(found.kind, found.rec) });
-  } else if (act !== 'new_subscription') {
+    rec = found.rec;
+  } else if (act !== 'new_subscription' && act !== 'add_rule') {
     if (!own(ctx.books, raw.bookId)) return { reason: 'Which book is it?' };
     e.bookId = String(raw.bookId);
   }
+  if (BANK_CHANGES.includes(act)) return readBank(e, raw, ctx, rec);
+  if (SETTING_CHANGES.includes(act)) return readSetting(e, raw, ctx, rec);
   const shopNeeded = ['bill_shop', 'remove_shop'].includes(act) || (act === 'new_invoice' && !raw.billTo);
   if (shopNeeded) {
     const shop = shopInBook(ctx.states[e.bookId]?.stores, raw.shop);
@@ -288,7 +301,6 @@ export function readChange(raw, ctx) {
 
 // ── READ AGAINST THE BOOKS ───────────────────────────────────────────────────
 
-const STOP = (stop) => ({ stop });
 /** Why a sale can't be touched here, or "". */
 function saleHeld(h) {
   if (h.webOrderId) return 'That sale follows the website. A refund there changes it here by itself.';
@@ -296,10 +308,10 @@ function saleHeld(h) {
   if (h.artistPending) return 'The author still holds the money for that sale. Settle that first.';
   return '';
 }
-const change = (label, was, now) => (String(was ?? '') === String(now ?? '') ? '' : `${label} ${was === '' || was == null ? 'none' : was} to ${now === '' ? 'none' : now}`);
 const copiesHere = (s) => Number(s?.stock) || 0;
 
 const LOOK = {
+  ...bankLook, ...settingLook,
   cancel(e, { s, book, rec }) {
     if (rec.voided) return STOP('That one is cancelled already.');
     if (e.on === 'sale') {
@@ -524,12 +536,13 @@ export function lookChange(e, ctx) {
   if (e.bookId && (!book || !s)) return STOP('That book is not here right now.');
   let rec = null;
   if (e.id) {
+    if (e.on === 'bank_line' && !ctx.bank) return STOP(OPENING);
     const found = findRecord(e.id, ctx);
     if (!found) return STOP('That record is no longer there.');
     rec = found.rec;
     if (mark(found.kind, rec) !== e.mark) return STOP(KEPT);
   }
-  const out = LOOK[e.do](e, { s, book, rec, taxCenter: ctx.taxCenter || {}, bankData: ctx.bankData });
+  const out = LOOK[e.do](e, { s, book, rec, taxCenter: ctx.taxCenter || {}, bankData: ctx.bankData, ctx });
   // What a job adds up to can move without any one record being named: a new sale, or a payment.
   return e.seen !== undefined && !out.stop && out.seen !== e.seen ? STOP(KEPT) : { ...out, rec };
 }
