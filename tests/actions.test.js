@@ -112,7 +112,9 @@ const srcFiles = [];
 // own sidebar entries: the sidebar still finds the open tab by reading each
 // entry's onclick (see switchTab), so those stay inline until it reads a data
 // attribute instead.
-const MAX_IN_INDEX_HTML = 758;
+// 757 when the Edit book form's two close buttons moved, which made room for
+// the BookNet entry in the side menu.
+const MAX_IN_INDEX_HTML = 757;
 const MAX_IN_SRC = 601;
 
 // Screens already on named actions stay there.

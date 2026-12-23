@@ -501,6 +501,7 @@
     <button type="button" class="snav" title="Dashboard" onclick="switchTab('dashboard')"><span class="snav-ic" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-dashboard"/></svg></span><span class="snav-label">Dashboard</span></button>
     <button type="button" class="snav" title="History" onclick="switchTab('history')"><span class="snav-ic" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-history"/></svg></span><span class="snav-label">History</span></button>
     <button type="button" class="snav" title="Consignment" onclick="switchTab('consignment')"><span class="snav-ic" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-consignment"/></svg></span><span class="snav-label">Consignment</span><span class="health-badge" data-health-badge="stripe" aria-label="Stripe is not answering, so invoice payments may be missed" hidden></span></button>
+    <button type="button" class="snav" title="BookNet" onclick="switchTab('booknet')"><span class="snav-ic" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-books"/></svg></span><span class="snav-label">BookNet</span></button>
     <button type="button" class="snav" id="todo-sidebar-btn" title="To-do" onclick="switchTab('todo')"><span class="snav-ic" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-todo"/></svg></span><span class="snav-label">To-do</span><span class="nav-badge todo-nav-badge" aria-label="things needing attention" hidden></span></button>
   </nav>
 
@@ -959,6 +960,18 @@
     </div>
   </div>
   <div id="qr-all-grid" class="qr-grid"></div>
+</div>
+
+<!-- BOOKNET (publisher only, all books): the ONIX file for the book trade. Drawn by src/features/booknet.js -->
+<div class="tab-panel bk-page" id="tab-booknet" style="display:none;">
+  <div class="sec-head is-muted">
+    <div class="sec-head-titles">
+      <div class="sec-kicker"><span class="sec-kicker-dot"></span>Books</div>
+      <div class="section-hed sec-head-title">BookNet<span class="hed-tail">all books</span></div>
+      <p class="section-subcopy">One file tells bookshops and libraries about your books. It’s built from your live books each time you download it.</p>
+    </div>
+  </div>
+  <div id="booknet-body"></div>
 </div>
 
 <!-- TO-DO (publisher only, reached from the all-books screen) -->
@@ -6134,6 +6147,20 @@
   </div>
 </div>
 
+<!-- ONE BOOK'S BOOKNET DETAILS. The fields are drawn by src/features/booknet.js -->
+<div class="overlay" id="m-booknet-edit" style="display:none;"><div class="modal bk-modal modal-max-92" role="dialog" aria-modal="true" aria-labelledby="bk-edit-title">
+  <div class="modal-title">
+    <div class="modal-title-left"><span class="modal-title-badge" aria-hidden="true">📖</span><span id="bk-edit-title">Book details</span></div>
+    <button class="btn tx modal-close-btn" type="button" data-action="booknet.cancel" aria-label="Close dialog" title="Close (Esc)">✕</button>
+  </div>
+  <p class="bk-edit-lead" id="bk-edit-lead"></p>
+  <div id="bk-edit-fields"></div>
+  <div class="modal-footer">
+    <button class="btn" type="button" data-action="booknet.cancel">Cancel</button>
+    <button class="btn gold" type="button" data-action="booknet.save">Save details</button>
+  </div>
+</div></div>
+
 <!-- ADD / EDIT BOOK MODAL (LUXURY REDESIGN) -->
 <div class="overlay" id="m-add-book" style="display:none;"><div class="modal book-editor-modal" role="dialog" aria-modal="true">
   <div class="modal-title" role="dialog" aria-modal="true">
@@ -6142,7 +6169,7 @@
       <span class="modal-title-text"><span id="add-book-modal-title">Add new book</span><span class="modal-title-sub" id="book-modal-subtitle">Step 1 of 3: who made it</span></span>
       <span class="modal-badge-pill" id="book-modal-badge" hidden>📖 Book details</span>
     </div>
-    <button class="btn tx modal-close-btn" type="button" onclick="closeAddBookModal()" aria-label="Close dialog" title="Close (Esc)">✕</button>
+    <button class="btn tx modal-close-btn" type="button" data-action="bookForm.close" aria-label="Close dialog" title="Close (Esc)">✕</button>
   </div>
 
   <!-- Walkthrough Stepper Tabs -->
@@ -6185,6 +6212,7 @@
       <div class="form-group">
         <label for="nb-isbn">ISBN-13</label>
         <input id="nb-isbn" placeholder="978-X-XXXX-XXXX-X or —" style="font-family:var(--font-mono);">
+        <button type="button" class="btn sm" id="nb-booknet" data-action="nav.booknet" style="margin-top:8px;" hidden>Edit BookNet details</button>
       </div>
     </div>
     <div class="g2" style="margin-bottom:12px;">
@@ -6364,7 +6392,7 @@
       <span id="add-book-unsaved-indicator" class="save-indicator" role="status" aria-hidden="true">● Unsaved changes</span>
     </div>
     <div class="book-footer-right">
-      <button class="btn" type="button" onclick="closeAddBookModal()">Cancel</button>
+      <button class="btn" type="button" data-action="bookForm.close">Cancel</button>
       <button class="btn" type="button" id="book-modal-prev-btn" onclick="stepBookModal(-1)" style="display:none;">← Back</button>
       <button class="btn" type="button" id="book-modal-next-btn" onclick="stepBookModal(1)">Next: price and shipping</button>
       <button class="btn gold" id="add-book-save-btn" onclick="saveBookFromModal()">Save Book</button>

@@ -159,4 +159,12 @@ describe('Statement-Cycle Reconciliation, Period Lock, and Exports', () => {
     expect(html).not.toContain('<script>');
     expect(html).toContain('&lt;script&gt;');
   });
+
+  it('will not lock a statement before anything is typed in or ticked', () => {
+    const empty = computeReconciliation({ rows: [{ id: 'a', amount: 5 }], clearedIds: [] });
+    expect(empty.isBalanced).toBe(true);
+    expect(lockReconciliation({ account: 'TD', statementDate: '2026-11-30' }, empty).error).toMatch(/balances/);
+    const quiet = computeReconciliation({ rows: [], clearedIds: [], openingBalance: 40, endingBalance: 40 });
+    expect(lockReconciliation({ account: 'TD', statementDate: '2026-11-30' }, quiet).recon.status).toBe('locked');
+  });
 });

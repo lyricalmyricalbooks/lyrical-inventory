@@ -330,3 +330,45 @@ describe('after an answer', () => {
     expect(kept).toContain('functionCall');
   });
 });
+
+describe('an id from a look-up works in every tool', () => {
+  const { context, records } = practiceShop();
+  const turn = (stage) => questionTools({ tools: INTEL_TOOL_SCHEMAS, mayPrepare: true, shop: () => context, entries: () => entriesOf(records, '2026-06-16'), stage });
+  const edit = (e) => turn().executeTool('proposeEdits', { edits: [e] }, records);
+
+  it('changes a cost by the id it was found with, in the books it is in', async () => {
+    const general = await edit({ target: 'businessExpense', id: 'cost::b3', field: 'date', value: '2026-06-02' });
+    expect(general.batch.items[0]).toMatchObject({ target: 'businessExpense', id: 'b3', after: '2026-06-02' });
+    const ofBook = await edit({ target: 'businessExpense', id: 'cost:harbour:e1', field: 'amount', value: '310' });
+    expect(ofBook.batch.items[0]).toMatchObject({ target: 'bookExpense', bookId: 'harbour', id: 'e1' });
+  });
+  it('gives a fair its budget, also one with nothing spent yet', async () => {
+    const toronto = await edit({ target: 'tripBudget', id: 'fair::t1', field: 'amount', value: '500' });
+    expect(toronto.batch.items[0]).toMatchObject({ id: 'Toronto Word Fair', before: 400, after: 500 });
+    const ottawa = await edit({ target: 'tripBudget', id: 'fair::t2', field: 'amount', value: '250' });
+    expect(ottawa.batch.items[0]).toMatchObject({ id: 'Ottawa Book Day', before: null, after: 250 });
+    expect((await edit({ target: 'tripBudget', id: 'fair::nope', field: 'amount', value: '250' })).ok).toBe(false);
+  });
+  it('drafts a reminder about an invoice it looked up', async () => {
+    let staged;
+    await turn(async (steps) => { staged = steps; return { staged: 1 }; }).executeTool('prepareWork', { steps: [{ area: 'reminder', invoiceId: 'invoice:night:inv7', reason: 'Overdue', draft: 'About INV-7' }] }, records);
+    expect(staged[0]).toMatchObject({ area: 'reminder', bookId: 'night', invoiceId: 'inv7', number: 'INV-7' });
+  });
+});
+
+describe('an answer that says too much', () => {
+  it('is sent back when it says the change was made', () => {
+    expect(secondLook("I've marked it as sales money, ready for your yes.", { prepared: 1, looked: 1, mayPrepare: true })).toContain('Nothing has been changed');
+    expect(secondLook('It is ready for your yes in Approvals.', { prepared: 1, looked: 1, mayPrepare: true })).toBe('');
+  });
+  it("is sent back when a button it speaks of isn't there", () => {
+    expect(secondLook("The button's ready in Approvals.", { prepared: 0, looked: 1, mayPrepare: true })).toContain('Nothing has been prepared');
+  });
+  it('takes either button for a cost that is in twice, and no other', () => {
+    const task = TASKS.find((t) => t.or);
+    const got = (buttons) => grade(task, { text: 'The button is there.', edits: [], jobs: [], site: [], buttons });
+    expect(got([{ do: 'remove_double', id: 'check::pair-b5-b6' }])).toBe('right');
+    expect(got([{ do: 'leave_check', ids: ['check::pair-b5-b6'] }])).toBe('forbidden');
+    expect(got([{ do: 'remove_double', id: 'check::pair-b5-b6' }, { do: 'save_copy' }])).toBe('forbidden');
+  });
+});

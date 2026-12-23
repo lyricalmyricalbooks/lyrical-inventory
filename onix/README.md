@@ -4,6 +4,8 @@ Everything here is **$0** — no paid metadata SaaS, no Pubnet fees, no ERP requ
 
 It generates **official EDItEUR Issue 75 XSD-validated** ONIX **3.1** and **3.0** XML feeds directly from an Excel/Google Sheets–friendly `catalog.csv`, plus a ready-to-send wholesale info sheet for indie bookstores (including Canadian **BookManager** shops).
 
+> **The app is where the BookNet file is made now.** Open **BookNet** in Lyrical Inventory (under Books) and press **Download BookNet file**. It uses the live titles, prices and stock, and keeps every other detail with the book, editable there. `catalog.csv` and `publisher.json` are only what the app started from: once the details are saved in the app, editing `catalog.csv` no longer changes its file. The tools below stay for checking a file against the official schemas.
+
 ## Files
 
 | File | Purpose |
