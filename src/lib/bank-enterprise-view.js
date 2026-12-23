@@ -18,6 +18,7 @@ import {
   describeBankRule,
 } from './bank-rules.js';
 import { OTHER_INCOME_CATEGORIES, sumDeposits } from './bank-deposits.js';
+import { nothingEntered } from './bank-reconcile.js';
 
 const money = (amount, currency = 'CAD') => {
   const n = Number(amount) || 0;
@@ -262,6 +263,9 @@ export function renderBulkBar({
   </div>`;
 }
 
+/** Whether the deposit's own name already says how it was paid ("Stripe Payout"). */
+const saysSo = (payee, proc) => String(payee || '').toLowerCase().replace(/[^a-z]/g, '').includes(proc.processor);
+
 /**
  * Money In (Deposits, Payouts, Consignment Payments, Other Income) tab view.
  */
@@ -290,15 +294,17 @@ export function renderDepositsView({
     const l = row.line;
     const lockedRecon = reconciledMap.get(String(l.id));
     const memoVal = typeof memos?.[l.id] === 'string' ? memos[l.id] : (memos?.[l.id]?.value || '');
-    const catVal = (typeof depositCats?.[l.id] === 'string' ? depositCats[l.id] : depositCats?.[l.id]?.value) || 'Other Business Income';
+    const catVal = (typeof depositCats?.[l.id] === 'string' ? depositCats[l.id] : depositCats?.[l.id]?.value) || row.hint?.cat || 'Other Business Income';
     const rawDesc = l.bankText || l.description || '';
     const subParts = [shortDay(l.date), row.account || accountOf(l).name];
     if (bankWords(rawDesc, row.payee)) subParts.push(rawDesc);
 
     const matchNote = row.bestMatch
-      ? `<div class="bank-note bank-guess"><span class="chip-status emerald sm">Match</span><span class="bank-guess-as">${esc(row.bestMatch.label)}</span><span class="bank-why">${esc(row.bestMatch.sublabel || '')}${row.bestMatch.sublabel ? ' · ' : ''}${esc(money(row.bestMatch.amount, l.currency || currency))}</span></div>`
-      : '';
-    const procChip = row.proc ? `<span class="chip-status gray sm">${esc(row.proc.label)}</span>` : '';
+      ? `<div class="bank-note bank-guess"><span class="chip-status emerald sm">Match</span><span class="bank-guess-as">${esc(row.bestMatch.label)}</span><span class="bank-why">${esc(row.bestMatch.sublabel || '')}${toCents(row.bestMatch.amount) === toCents(row.amount) ? '' : `${row.bestMatch.sublabel ? ' · ' : ''}${esc(money(row.bestMatch.amount, l.currency || currency))}`}</span></div>`
+      : (mode === 'open' && row.hint
+        ? `<div class="bank-note bank-guess"><span class="chip-status sm">Looks like</span><span class="bank-guess-as">${esc(row.hint.label)}</span><span class="bank-why">${esc(row.hint.why)}</span></div>`
+        : '');
+    const procChip = row.proc && !saysSo(row.payee, row.proc) ? `<span class="chip-status gray sm">${esc(row.proc.label)}</span>` : '';
     const reconChip = lockedRecon ? '<span class="chip-status emerald sm bank-recon-badge" title="Locked in reconciliation">R</span>' : '';
     const menuOpen = openMenuId === l.id;
     const kbCls = activeLineId === l.id ? ' is-kb-focus' : '';
@@ -308,7 +314,7 @@ export function renderDepositsView({
       const moreMenu = `<span class="bank-menu-wrap">
         <button type="button" class="btn sm quiet bank-menu-trigger" data-bank-menu-toggle="${esc(l.id)}" aria-expanded="${menuOpen}" aria-haspopup="menu" aria-label="More actions for ${esc(row.payee || 'deposit')}">⋯</button>
         ${menuOpen ? `<div class="bank-more-menu" role="menu" aria-label="More deposit actions">
-          ${row.bestMatch ? `<button type="button" class="bank-menu-item" role="menuitem" data-bank-dep-answer="payout" data-line="${esc(l.id)}">Sales payout</button>` : ''}
+          ${row.bestMatch || row.hint ? `<button type="button" class="bank-menu-item" role="menuitem" data-bank-dep-answer="payout" data-line="${esc(l.id)}">Sales payout</button>` : ''}
           <button type="button" class="bank-menu-item" role="menuitem" data-bank-dep-answer="consignment" data-line="${esc(l.id)}">Consignment payment</button>
           <button type="button" class="bank-menu-item" role="menuitem" data-bank-dep-answer="debt_repayment" data-line="${esc(l.id)}">Author debt repayment</button>
           <div class="bank-menu-cat">
@@ -329,6 +335,12 @@ export function renderDepositsView({
           <button type="button" class="btn sm" data-bank-dep-answer="skip" data-line="${esc(l.id)}">Personal</button>
           ${moreMenu}
         </div>`;
+      } else if (row.hint) {
+        controls = `<div class="bank-actions bank-actions-pick">
+          <button type="button" class="btn sm gold" data-bank-dep-yes="${esc(l.id)}" aria-label="Yes, ${esc(row.payee)} is: ${esc(row.hint.label)}">Yes</button>
+          ${row.hint.answer === 'skip' ? '' : `<button type="button" class="btn sm" data-bank-dep-answer="skip" data-line="${esc(l.id)}">Personal</button>`}
+          ${moreMenu}
+        </div>`;
       } else {
         controls = `<div class="bank-actions">
           <span class="bank-answers bank-seg" role="group" aria-label="Classify ${esc(row.payee || 'deposit')}">
@@ -345,10 +357,10 @@ export function renderDepositsView({
           : row.ans === 'consignment' ? 'Consignment payment match'
           : row.ans === 'debt_repayment' ? 'Author debt repayment'
           : row.ans === 'refund' || row.refundChargeId ? 'Expense refund'
-          : row.ans === 'transfer_in' || row.transferOutId ? 'Transfer received'
+          : row.ans === 'transfer_in' || (!row.ans && !row.linked) ? 'Transfer between your accounts'
           : row.ans === 'owner_contrib' ? 'Owner contribution (non-taxable)'
           : 'Personal / Ignored');
-      controls = `<div class="bank-note"><span class="chip-status sm">${esc(statusLabel)}</span>${row.linked ? ` · Linked: ${esc(row.linked.label || row.linked.id || row.linked)}` : ''}</div>
+      controls = `<div class="bank-note"><span class="chip-status sm">${esc(statusLabel)}</span>${row.linked ? ` · ${esc(row.linkedLabel)}` : ''}</div>
         <div class="bank-actions bank-actions-quiet">
           <button type="button" class="btn sm quiet" data-bank-inspect="${esc(l.id)}">Details</button>
           <button type="button" class="btn sm quiet" data-bank-dep-back="${esc(l.id)}">Move back</button>
@@ -377,13 +389,13 @@ export function renderDepositsView({
     <ul class="bank-rows">${list.map(r => rowHtml(r, mode)).join('')}</ul>
   </section>`);
 
-  const depSweepBtn = deposits.review.length
-    ? `<button type="button" class="btn sm" data-bank-dep-sweep-personal>Mark ${deposits.review.length} as Personal</button>`
+  const depSweepBtn = deposits.review.length > 1
+    ? `<button type="button" class="btn sm" data-bank-dep-sweep-personal>Mark these ${deposits.review.length} as Personal</button>`
     : '';
 
   return `${summary}
-    ${sec('Ready to accept or file', 'These match something in your books.', deposits.ready, 'open')}
-    ${sec('Deposits to review', 'Other kinds of income are under ⋯.', deposits.review, 'open', depSweepBtn)}
+    ${sec('Ready for your yes', 'The app has worked out what these look like. Check, then say yes.', deposits.ready, 'open')}
+    ${sec('What are these?', 'Nothing in your books matches them. Other kinds of income are under ⋯.', deposits.review, 'open', depSweepBtn)}
     ${sec('Matched & filed income', 'Linked to payouts, consignment payments, or Tax Centre Other Income.', [...deposits.matched, ...deposits.filedIncome], 'done')}
     ${sec('Transfers & owner funds', 'Excluded from taxable revenue.', [...deposits.transferIn, ...deposits.ownerContrib], 'done')}
     ${deposits.skipped.length ? `<details class="finder-failures bank-list"><summary><span class="finder-failures-sum">Personal &amp; ignored deposits <span class="bank-count">${deposits.skipped.length}</span></span></summary><ul class="bank-rows">${deposits.skipped.map(r => rowHtml(r, 'done')).join('')}</ul></details>` : ''}`;
@@ -463,7 +475,8 @@ export function renderReconcileView({
   const isCredit = reconSummary.accountKind === 'credit';
   const clearedSet = new Set((activeRecon.clearedIds || []).map(String));
   const diffCents = reconSummary.differenceCents || 0;
-  const balanced = Boolean(reconSummary.isBalanced) && Boolean(activeRecon.account) && Boolean(activeRecon.statementDate);
+  const untouched = nothingEntered(reconSummary);
+  const balanced = Boolean(reconSummary.isBalanced) && !untouched && Boolean(activeRecon.account) && Boolean(activeRecon.statementDate);
 
   const setupHtml = `<section class="bank-section bank-recon-setup">
     <div class="bank-section-head">
@@ -505,10 +518,10 @@ export function renderReconcileView({
       <div class="bank-recon-stat"><span>${isCredit ? 'Charges ticked' : 'Money out ticked'}</span><strong>${isCredit ? '+' : '−'}${esc(money(reconSummary.clearedOutflows, currency))}</strong></div>
       <div class="bank-recon-stat"><span>Balance so far</span><strong>${esc(money(reconSummary.clearedBalance, currency))}</strong></div>
       <div class="bank-recon-stat"><span>Statement balance</span><strong>${esc(money(reconSummary.endingBalance, currency))}</strong></div>
-      <div class="bank-recon-stat bank-recon-diff ${balanced ? 'is-ok' : 'is-off'}">
+      <div class="bank-recon-stat bank-recon-diff ${balanced ? 'is-ok' : untouched ? '' : 'is-off'}">
         <span>Difference</span>
         <strong>${esc(money(reconSummary.difference, currency))}</strong>
-        <small>${balanced ? 'Ready to lock' : `${reconSummary.clearedCount || 0} cleared · ${reconSummary.unclearedCount || 0} uncleared`}</small>
+        <small>${balanced ? 'Ready to lock' : untouched ? 'Type in your balances first' : `${reconSummary.clearedCount || 0} cleared · ${reconSummary.unclearedCount || 0} uncleared`}</small>
       </div>
     </div>
     <div class="bank-recon-cta">
