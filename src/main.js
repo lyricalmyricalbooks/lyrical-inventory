@@ -24,6 +24,7 @@ import './styles/colophon-rooms.css';
 import './styles/colophon-lists.css';
 import './styles/colophon-more.css';
 import './styles/fair-setup.css';
+import './styles/stock-count.css';
 import './styles/opencall-own.css';
 import { coverHtml, moveHtml, personHtml, renderTodayBento, showOnlyTodo, storeBarHtml, todoBoardHtml } from './features/bento.js';
 import { plural } from './lib/plural.js';

@@ -103,6 +103,7 @@ import { canonicalExpenseCategory } from '../lib/expense-categories.js';
 import { deductibleAmount, deductibleRate } from '../lib/deductibility.js';
 import { MAX_RECEIPT_PICKS } from '../lib/receipt-picks.js';
 import { followableUrl } from '../lib/receipt-links.js';
+import { lazyFeature } from '../lib/lazy-feature.js';
 import { businessExpenseTrail, bookExpenseTrail, saleTrail } from '../lib/money-trail.js';
 import { whenDrawn, spotlight, findByData, trailHtml, moneyLinkHtml, bankSnapshot } from './money-links.js';
 import { backfillableGmailExpenses, receiptOwners, summarizeReceiptStorage, isReceiptExemptExpense, receiptRefsOf, isWebReceiptLink, hasOnlyShippingLabels, settlementRepaidLookup } from '../lib/receipt-storage.js';
@@ -4175,8 +4176,12 @@ function restoreDeductionGaps() {
   return _dedSaveNote('__none__', undefined, 'Showing everything again');
 }
 
+const TC_SUB_TABS = ['ledger', 'deductions', 'yearend'];
+const yearEndScreen = lazyFeature(() => import('./stock-count.js'), [], {
+  onError: () => showToast('⚠ Year end couldn’t load. Check your connection and try again.', 'err', 7000),
+});
 function switchTaxCenterSubTab(subTabName) {
-  const subTabs = ['ledger', 'deductions'];
+  const subTabs = TC_SUB_TABS;
   activeTaxCenterSubTab = subTabs.includes(subTabName) ? subTabName : 'ledger';
   subTabs.forEach(tab => {
     const btn = document.getElementById('btn-tctab-' + tab);
@@ -4196,10 +4201,11 @@ function switchTaxCenterSubTab(subTabName) {
     }
   });
   if (activeTaxCenterSubTab === 'deductions') renderDeductionGaps();
+  if (activeTaxCenterSubTab === 'yearend' && !isAuthor()) yearEndScreen.call('renderYearEnd');
 }
 
 function tcSubNavKeydown(e) {
-  const subTabs = ['ledger', 'deductions'];
+  const subTabs = TC_SUB_TABS;
   const currentIdx = subTabs.indexOf(activeTaxCenterSubTab);
   if (currentIdx === -1) return;
 
