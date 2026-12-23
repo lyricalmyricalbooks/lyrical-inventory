@@ -773,6 +773,7 @@ registerActions({
   'nav.book': el => { switchBook(el.dataset.book); if (el.dataset.go) switchTab(el.dataset.go); },
   'todo.only': el => showOnlyTodo(el),
   'nav.more': () => openMoreSheet(),
+  'bookForm.close': () => closeAddBookModal(),
   'nav.booknet': async () => {
     const id = editingBookId;
     if (!(await attemptCloseModal('add-book'))) return;

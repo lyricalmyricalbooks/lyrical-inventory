@@ -34,7 +34,7 @@ const AUTHOR_READS = [
 const PUBLISHER_ONLY = [
   'taxCenter', 'bigCartelConfig', 'systemBackups', 'bookOwners',
   'mailingList', 'customerSuppress', 'campaigns', 'openCalls', 'sheetsConnection', 'receiptSenders', 'bankCheck',
-  'backendRoutes', 'cloudConfig',
+  'backendRoutes', 'cloudConfig', 'booknetFeed',
 ];
 
 function firestoreAllowlist() {

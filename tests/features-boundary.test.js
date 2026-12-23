@@ -404,6 +404,9 @@ const MIN_EXPORTS = {
   'cloud-costs.js': 4,
   // Lazy-loaded Settings › Cloud services screen (single render entry point).
   'cloud-services.js': 1,
+  // The BookNet page: draw it, repaint it when the books change, and open one
+  // book's details from the Edit book form.
+  'booknet.js': 3,
 };
 
 describe('feature modules are the only home of what they own', () => {

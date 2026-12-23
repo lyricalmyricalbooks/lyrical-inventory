@@ -82,7 +82,8 @@ describe('BookNet page', () => {
   it('puts a missing ISBN on the app’s own book', async () => {
     await press(button('isbnToApp', 'sistema-non-autorizzato'));
     expect(app.main.BOOKS.sistema.isbn).toBe('978-1-0691011-6-7');
-    expect(record('sistema-non-autorizzato').isbn13).toBe('');
+    expect(button('isbnToApp', 'sistema-non-autorizzato')).toBeNull();
+    expect(document.querySelector('.bk-row[data-id="sistema-non-autorizzato"]').textContent).toContain('978-1-0691011-6-7');
   });
 
   it('saves only what was changed, over what another device saved meanwhile', async () => {

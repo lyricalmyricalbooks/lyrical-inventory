@@ -6426,7 +6426,7 @@
       <span class="modal-badge-pill" id="book-modal-badge">📖 Project Settings</span>
       <span class="modal-subtitle" id="book-modal-subtitle">Step 1 of 3: Core Identity &amp; Contributor Access</span>
     </div>
-    <button class="modal-close-btn" type="button" onclick="closeAddBookModal()" aria-label="Close dialog">×</button>
+    <button class="modal-close-btn" type="button" data-action="bookForm.close" aria-label="Close dialog">×</button>
   </div>
   
   <!-- Walkthrough Stepper Tabs -->
@@ -6649,7 +6649,7 @@
       <span id="add-book-unsaved-indicator" class="save-indicator" role="status" aria-hidden="true">● Unsaved changes</span>
     </div>
     <div class="book-footer-right">
-      <button class="btn" type="button" onclick="closeAddBookModal()">Cancel</button>
+      <button class="btn" type="button" data-action="bookForm.close">Cancel</button>
       <button class="btn" type="button" id="book-modal-prev-btn" onclick="stepBookModal(-1)" style="display:none;">← Back</button>
       <button class="btn" type="button" id="book-modal-next-btn" onclick="stepBookModal(1)">Next: Sales &amp; Shipping →</button>
       <button class="btn gold" id="add-book-save-btn" onclick="saveBookFromModal()">Save Book</button>

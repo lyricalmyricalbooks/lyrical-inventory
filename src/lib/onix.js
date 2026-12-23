@@ -326,7 +326,6 @@ export function readTitles({ records, books, countFor, publisherName = '' }) {
 
 // Characters XML 1.0 can't carry at all (a stray control character pasted from
 // a PDF would make BookNet refuse the whole file).
-// eslint-disable-next-line no-control-regex
 const NOT_XML = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
 const xmlText = (v) => String(v).replace(NOT_XML, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 

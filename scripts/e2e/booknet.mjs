@@ -13,6 +13,30 @@ const size = (width, height) => page.setViewportSize({ width, height });
 const wideShot = async (name) => { await size(1280, 900); await page.waitForTimeout(250); await shot(name); await size(390, 844); await page.waitForTimeout(250); };
 const body = page.locator('#booknet-body');
 
+/** Nothing cut off, nothing overlapping its neighbour, and every button big enough to press. */
+async function fits(where, root = '#tab-booknet') {
+  const found = await page.evaluate(({ root, phone }) => {
+    const seen = [...document.querySelectorAll(`${root} *`)].filter((el) => el.getClientRects().length && !el.closest('.bn-cover, svg'));
+    const name = (el) => `${el.className || el.tagName} "${(el.innerText || el.value || '').slice(0, 30)}"`;
+    const cut = seen.filter((el) => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline' && !el.matches('select, input, textarea')).map(name);
+    const small = seen.filter((el) => el.matches('button, summary, select, input:not([type="checkbox"])') && el.getBoundingClientRect().height < (phone ? 44 : 36)).map(name);
+    const over = [];
+    for (const row of document.querySelectorAll(`${root} :is(.bk-row, .bk-item, .bn-stat, .form-group, .bk-person)`)) {
+      const kids = [...row.children].filter((k) => k.getClientRects().length).map((k) => [k, k.getBoundingClientRect()]);
+      kids.forEach(([a, r], i) => kids.slice(i + 1).forEach(([b, q]) => {
+        if (Math.min(r.right, q.right) - Math.max(r.left, q.left) > 1 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 1) over.push(`${name(a)} / ${name(b)}`);
+      }));
+    }
+    const map = seen.filter((el) => el.matches('.bn-stat, .bn-stat > *, h3, .bk-list, .bk-row, .bk-row > *, .bk-item, .bk-item > *, .btn, .pill, .bk-steps, .bk-fold, .bk-fold > summary, .form-group, .form-group > *, .modal, .modal-title, .modal-footer, .bk-edit-lead, .section-subcopy, .sec-head'))
+      .slice(0, 90).map((el) => { const r = el.getBoundingClientRect(); const c = getComputedStyle(el); return `${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)} ${c.fontSize}/${c.fontWeight} ${c.color} on ${c.backgroundColor} ${name(el).replace(/\n/g, ' ')}`; });
+    return { cut, small, over, map };
+  }, { root, phone: where.startsWith('phone') });
+  console.log(`  [${where}]\n    ${found.map.join('\n    ')}`);
+  rig.check(!found.cut.length, `${where}: no words cut off`, found.cut.join('; '));
+  rig.check(!found.over.length, `${where}: nothing overlaps`, found.over.join('; '));
+  rig.check(!found.small.length, `${where}: buttons are big enough to press`, found.small.join('; '));
+}
+
 // The demo shop sells invented books; BookNet's starting details are about the real ones.
 const book = (id, title, author, isbn, listPrice, extra = {}) => ({ id, title, author, isbn, listPrice, currency: 'CA$', maxPrint: 100, threshold: 5, productionCost: 0, accent: '#2f6f9f', urlParam: id, ...extra });
 const BOOKS = [
@@ -36,10 +60,11 @@ await rig.run(async () => {
   await body.getByRole('button', { name: 'Download BookNet file' }).waitFor();
   rig.check((await body.locator('.bk-lead').innerText()).includes('8 books'), 'eight books are ready');
   rig.check((await body.innerText()).includes('no ISBN yet'), 'the zine is left out, and it says why');
+  await fits('phone');
   await shot('phone');
   await shot('phone-full', { fullPage: true });
   await wideShot('desktop');
-  await size(1280, 900); await shot('desktop-full', { fullPage: true });
+  await size(1280, 900); await fits('desktop'); await shot('desktop-full', { fullPage: true });
   await page.evaluate(() => { document.documentElement.classList.add('theme-dark'); document.body.classList.add('theme-dark'); });
   await page.waitForTimeout(250); await shot('desktop-night', { fullPage: true });
   await page.evaluate(() => { document.documentElement.classList.remove('theme-dark'); document.body.classList.remove('theme-dark'); });
@@ -54,10 +79,12 @@ await rig.run(async () => {
   const form = page.locator('#m-booknet-edit');
   await form.getByText('How it’s sold').waitFor();
   await page.waitForTimeout(300);
+  await fits('phone form', '#m-booknet-edit .modal');
   await shot('phone-details');
   await form.locator('summary', { hasText: 'Size and printing' }).tap();
   await form.getByLabel('Thickness in mm').fill('18');
   await form.locator('summary', { hasText: 'Title and people' }).tap();
+  await size(1280, 900); await page.waitForTimeout(250); await fits('desktop form', '#m-booknet-edit .modal'); await size(390, 844);
   await wideShot('desktop-details');
   await form.getByRole('button', { name: 'Save details' }).tap();
   await form.waitFor({ state: 'hidden' });

@@ -105,7 +105,7 @@ function withRecord(records, entry, patch) {
 
 const stateHtml = (text, button = '') => `<div class="empty-state bk-state"><p>${escapeHtml(text)}</p>${button}</div>`;
 
-export async function renderBookNet() {
+async function renderBookNet() {
   wire();
   const host = $('booknet-body');
   if (!host) return;
@@ -122,7 +122,7 @@ export async function renderBookNet() {
 }
 
 /** Repaint after the books changed underneath, without reading anything. */
-export function refreshBookNet() {
+function refreshBookNet() {
   if (feed && $('tab-booknet')?.classList.contains('active')) draw();
 }
 
@@ -448,7 +448,7 @@ async function saveEditor() {
 }
 
 /** From the Edit book form: BookNet's page with that book's details open. */
-export async function openBookNetFor(bookId) {
+async function openBookNetFor(bookId) {
   switchTab('booknet');
   if (!feed) await renderBookNet();
   const entry = feed && read().find((e) => e.book?.id === bookId);
@@ -474,3 +474,5 @@ function wire() {
     'booknet.cancel': () => attemptCloseModal('booknet-edit'),
   });
 }
+
+export { openBookNetFor, refreshBookNet, renderBookNet };
