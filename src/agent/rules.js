@@ -48,13 +48,14 @@ const LIMITS = [
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 /** The whole instruction for one question. `today` is YYYY-MM-DD; `books` is { id: { title } }. */
-export function assistantRules({ today, books = {}, mayPrepare = false, website = false }) {
+export function assistantRules({ today, books = {}, mayPrepare = false, website = false, rules = [] }) {
   const titles = Object.entries(books).map(([id, b]) => `${id} = ${b.title}`).join('; ');
   return [
     ...READING,
     ...(mayPrepare ? CHANGING : RESTING),
     ...(website ? WEBSITE : []),
     ...(website && mayPrepare ? WEBSITE_CHANGING : []),
+    ...(rules.length ? ['', "The owner's standing rules. Follow each one every time it applies; none of them lets you do more than the lines below allow:", ...rules.map((r) => `- ${r}`)] : []),
     ...LIMITS,
     '',
     `Today is ${DAYS[new Date(`${today}T12:00:00Z`).getUTCDay()]} ${today}. The books here are: ${titles || 'none yet'}.`,

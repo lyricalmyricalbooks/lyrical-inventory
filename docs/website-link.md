@@ -440,4 +440,11 @@ is the website's (Overview › Assistant); off stops both directions, and orders
 - `{ op, look, input }`: `{ answer }`. `look` = `website_books`, `website_sales` (`from`, `to`), `book_words` (`id`), `discount_codes`. Counts and money only, no customer.
 - `{ op, change, input }`: `{ ready, waitingFor, lines }`. `change` = `change_books`, `start_sale`, `end_sale`, `make_code`,
   `draft_book`. It waits on the website under **Needs your yes**, marked as asked from the inventory app; at most 20 wait at once.
+- The owner's own pages, shared by both apps (never offered to the inventory app's AI):
+  - `{ op, note: true }`: `{ note: { at, items: [{ id, title, sub, action }], used, missing }, rules: [{ id, at, text }] }`. `action` =
+    `{ label, short }` with `tab` (a website admin page), `ask` (words for the chat) or `app: true` (the inventory app).
+  - `{ op, addRule: "words" }` and `{ op, dropRule: "<id>" }`: `{ rules }`. One list for both apps, 20 at most.
+  - `{ op, keep: { key, kind: "question" | "request" | "practice", at, words, say, looked, ai, costMicros, did: [{ summary, status, answeredAt, rows }] } }`:
+    `{ id }`. Sending the same `key` again updates that entry. `status` = `waiting`, `done`, `undone` or `no`. Contact details are taken out on arrival.
+  - `{ op, record: { words, kind, before } }`: `{ entries, more, changes }`, newest first, from both apps.
 - Switched off: 409 with `off: true`. Refused: 409 with plain words in `error`. The website never passes a request back round.

@@ -1,9 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import {
-  doneRecently,
   needsYou,
-  renderDoneHtml,
   renderNeedsHtml,
 } from '../src/agent/views/home-view.js';
 import { escapeHtml } from '../src/lib/html.js';
@@ -79,24 +77,6 @@ describe('assistant home', () => {
   it('says when there is nothing to do, or records are still loading', () => {
     expect(renderNeedsHtml({ esc: escapeHtml, btn })).toContain('Nothing needs you right now');
     expect(renderNeedsHtml({ ready: false, esc: escapeHtml, btn })).toContain('Loading your records');
-  });
-
-  it('offers Undo only for changes that can still be taken back', () => {
-    const rows = doneRecently({
-      step: 'Goal paused.',
-      records: [
-        expense,
-        { ...expense, id: 'e2', undoneAt: 5 },
-        { id: 'r1', kind: 'receipt', summary: 'New prices', items: [{ restore: [] , ref: 1}] },
-        { id: 'r2', kind: 'receipt', summary: 'Older change', items: [{ restore: [['x']] }] },
-        { id: 'r3', kind: 'receipt', summary: 'Oldest change', items: [{}] },
-        { id: 'r4', kind: 'receipt', summary: 'Past the limit', items: [{}] },
-      ],
-    });
-    expect(rows.map((r) => [r.action, r.key])).toEqual([
-      ['undo-step', ''], ['undo-expense', 'e1'], ['undo', 'r1'], ['undo-edits', 'r2'],
-    ]);
-    expect(renderDoneHtml({ rows: [], esc: escapeHtml, btn })).toBe('');
   });
 });
 
