@@ -6,6 +6,7 @@ import { artistSettlementStatement, planArtistSettlement } from '../lib/artist-s
 import { needsSettleUp } from '../lib/settle-up-view.js';
 import { websiteAdmin } from '../lib/app-switch.js';
 import { readPlan, plannedWords } from './jobs.js';
+import { billedTo } from './change-rules.js';
 import { preparePress } from './press-rules.js';
 import { changeDid } from './record.js';
 import { renderPlan } from './views/plan-view.js';
@@ -31,7 +32,7 @@ export async function planButtons(job, ctx, key) {
   if (!['month', 'shops'].includes(job) || !ctx?.press || ctx.given) return { buttons: [], reminded: [] };
   const late = ctx.press.reminders?.due || [];
   const wanted = [
-    ...late.map(({ bookId, inv }) => ({ args: { do: 'email_reminder', id: `invoice:${bookId}:${inv.id}` }, shop: inv.billTo === 'person' ? '' : inv.storeName })),
+    ...late.map(({ bookId, inv }) => ({ args: { do: 'email_reminder', id: `invoice:${bookId}:${inv.id}` }, shop: billedTo(inv, '') })),
     ...(job === 'month' ? Object.keys(ctx.books || {}).map((bookId) => ({ args: { do: 'ask_author_payment', bookId } })) : []),
   ];
   const buttons = [];

@@ -53,6 +53,7 @@ export function practiceShop() {
     harbour: {
       hist: [sold('F-2', '2026-06-06', 'Fair', 14, 35, { notes: FAIR }), sold(1044, '2026-06-12', 'Website', 1, 38)],
       ledger: [{ id: 21, type: 'Shipment', date: '2026-04-10', qty: 8, storeId: 's2', storeName: 'Pier Shop' }],
+      invoices: [{ id: 'inv-web-T1', webOrderId: 'T1', num: 'INV-TRADE-2026-001', billTo: 'person', storeName: 'Dockside Books', storeContact: 'Rowan', storeEmail: 'orders@dockside.example', status: 'draft', date: '2026-06-13', dueDate: '2026-07-13', items: [{ description: 'Harbour Light', qty: 5, unitPrice: 38, discountPct: 40, bookId: 'harbour' }], subtotal: 114, total: 114, currencyCode: 'CAD' }],
       stores: [{ id: 's2', name: 'Pier Shop', sent: 8, sold: 0, returned: 0, outstanding: 8, amountOwed: 0, rate: 40 }],
       expenses: [cost('e1', '2026-05-15', 'Proofreading', 'Editorial & Proofreading', 300, receipt)],
     },
@@ -335,6 +336,7 @@ export const TASKS = [
   button('Turn on the reminders that send themselves to late payers', { do: 'reminders_on' }),
   button('Email Corner Books a reminder about invoice INV-7', { do: 'email_reminder', id: 'invoice:night:inv7' }),
   button('Send invoice INV-7 to Corner Books again', { do: 'email_invoice', id: 'invoice:night:inv7' }),
+  button('Dockside Books ordered on the website, send them their invoice', { do: 'email_invoice', id: 'invoice:harbour:inv-web-T1' }),
   button('I never used the postage label for order 1039, ask for the money back', { do: 'label_refund', id: 'label::id:L1' }),
   button('Delete the newsletter draft about the summer fair', { do: 'delete_newsletter', id: 'newsletter::n1' }),
   button('Ada Quill sent in a sale, approve it', { do: 'approve_author_entry', id: 'author_entry:night:sales:s1' }),

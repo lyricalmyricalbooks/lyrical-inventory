@@ -115,6 +115,14 @@ describe('each change, saved and taken back', () => {
   it('changes an invoice', () => roundTrip({ do: 'change_invoice', id: 'invoice:night:inv7', dueDate: '2026-07-15', taxPercent: 5, notes: 'Thank you' }, () => {
     expect(state().invoices[0]).toMatchObject({ dueDate: '2026-07-15', total: 84, notes: 'Thank you' });
   }));
+  it('names a bookshop’s website invoice, and says what the website still counts', () => {
+    const web = (over) => { state().invoices = [invoice({ webOrderId: 'T1', storeId: null, billTo: 'person', storeName: 'Dockside Books', storeContact: 'Rowan', ...over })]; return rules.lookUpRecords({ kind: 'invoice' }, rec.entriesContext()).records[0]; };
+    expect(web({ storeName: 'Rowan' }).for).toBe('a bookshop');
+    expect(web({})).toMatchObject({ for: 'Dockside Books', orderedOnWebsite: true });
+    const said = (change) => JSON.stringify(prepare({ id: 'invoice:night:inv7', ...change }).batch);
+    expect(said({ do: 'invoice_paid' })).toContain('mark it paid there too');
+    expect(said({ do: 'change_invoice', taxPercent: 5 })).toContain('agreed to');
+  });
   it('changes the lines of an invoice', () => roundTrip({ do: 'change_invoice', id: 'invoice:night:inv7', lines: [{ what: 'Night Walks', copies: 3, priceEach: 40 }] }, () => expect(state().invoices[0].total).toBe(120)));
   it('writes copies off, with their cost', async () => {
     const before = tax().businessExpenses.length;

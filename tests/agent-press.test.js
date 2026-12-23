@@ -134,6 +134,15 @@ describe('one press', () => {
     expect(sent.map((s) => s.to).sort()).toEqual(['ann@example.com', 'bo@example.com']);
     expect(sent.find((s) => s.to === 'ann@example.com').body).toContain('Ann');
   });
+  it('sends a bookshop the invoice for its website order, by the shop’s name', async () => {
+    state().invoices.push(invoice({ id: 'inv-web-T1', webOrderId: 'T1', num: 'INV-TRADE-2026-001', storeId: null, billTo: 'person', storeName: 'Dockside Books', storeContact: 'Rowan', storeEmail: 'orders@dockside.example', status: 'draft' }));
+    const b = await stage({ do: 'email_invoice', id: 'invoice:night:inv-web-T1' });
+    expect(drawn(b).textContent).toContain('Send INV-TRADE-2026-001 to Dockside Books');
+    await press(b);
+    expect(sent.map((s) => s.to)).toEqual(['orders@dockside.example']);
+    expect(state().invoices.find((i) => i.id === 'inv-web-T1').status).toBe('sent');
+    expect((await prepare({ do: 'email_reminder', id: 'invoice:night:inv-web-T1' })).summary || '').not.toContain('@');
+  });
   it('can be pressed again after a sure no, as a new try', async () => {
     const b = await stage({ do: 'email_invoice', id: INV });
     const first = b.agentId;
