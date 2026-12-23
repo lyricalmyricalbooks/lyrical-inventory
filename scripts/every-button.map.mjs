@@ -16,7 +16,7 @@ export const LOOKS = names(`
   fairKitSelectAll fairKitSelectionChanged fairOpenCharge fairOpenSummary fairOpenToday fairShareSummary fairShowQR fairSetName fairSetCurrency
   fkPresetSelected fkFocusFirstGap formatLetterhead handleSelectExistingStore histSearchInput insertTemplateTag invoice.togglePayBox
   invoice.webpage invoice.editBusinessDetails nav.book nav.more nav.tab phint posMobileView posPickPayment posPriceQuick posPricePreview
-  posResetPrice posSearchFilter posSetCurrency posSyncPaymentSeg posRemoveItem posUpdateQty posCheckout pos.scan ql.close ql.listen ql.read
+  posResetPrice savePosPrice moneyCard.setUpPayLink salesTrackerAddCustom salesTrackerRemoveCustom posSearchFilter posSetCurrency posSyncPaymentSeg posRemoveItem posUpdateQty posCheckout pos.scan ql.close ql.listen ql.read
   ql.field ql.include ql.fullForm ql.askInstead ql.again quickLog.open receiptsSubNavKeydown reconOnFilter refreshCurrencyPreview
   retakeReceiptPhoto captureReceiptPhoto snapReceipt snapReceiptChosen useReceiptPhoto search.close search.open selectBookAccentPreset selectProfileTab settings.open settings.go
   setActivityFilter setConSection setConStatusFilter setCustomerBookFilter setCustomerChannelFilter setCustomerOrdersFilter
@@ -175,6 +175,23 @@ export const BY = {
   fetch_postage: names('findShippoReceipts importChitChatsShippingHandler importShippoShippingFromApi'),
   add_missing_order: names('saveRecoverWebsiteOrder'),
   canada_post_prices: names('buyCanadaPostLabelHandler'),
+  // Being paid (src/agent/steps/money.js)
+  book_pay_link: names('generateBookStripeLink'),
+  amount_pay_link: names('generateSingleBookStripeQR'),
+  invoice_pay_link: names('regenerateStripeLinkFromView'),
+  author_pays_link: names('mintArtistTransferPayLink'),
+  ask_author_for_link: names('askAuthorForPayLink moneyCard.askPayLink'),
+  author_link: names('saveArtistPaymentLink'),
+  promised_to_pay: names('reminderReviewHoldOff snoozeInvoiceFromView'),
+  author_sent_it_all: names('markArtistTransferReceived'),
+  author_kept_share: names('settleArtistTransferKeepShare'),
+  author_kept_all: names('settleArtistTransferKeepAll'),
+  author_sent_it_after_all: names('convertKeptAllToReceived'),
+  table_book: names('savePosBook generatePosBookStripeLink'),
+  remove_table_book: names('removePosBook removeCurrentPosBook'),
+  keep_fair: names('fkSaveFairPreset'),
+  delete_saved_fair: names('fkDeleteFairPreset'),
+  till_rates: names('posConfigureRates'),
 };
 
 /** Not the assistant's, and why. Keys, passwords, signing in and connected accounts are always the owner's own (23 December 2026). */
@@ -204,18 +221,11 @@ export const OWN = {
 
 /** Not something to ask the assistant for yet, by screen. Shorten these: take a name out as soon as it can. */
 export const NOT_YET = {
-  'Payment links and QR codes': names(`
-    askAuthorForPayLink generateBookStripeLink generatePosBookStripeLink generateSingleBookStripeQR mintArtistTransferPayLink
-    moneyCard.askPayLink moneyCard.setUpPayLink regenerateStripeLinkFromView saveArtistPaymentLink`),
-  'The till and fairs': names(`
-    fkDeleteFairPreset fkSaveFairPreset posConfigureRates removeCurrentPosBook removePosBook savePosBook savePosPrice
-    salesTrackerAddCustom salesTrackerRemoveCustom`),
   'Taxes and tidying': names(`
-    convertKeptAllToReceived dismissDeductionGap dismissReceiptNotice insertStripeFeesIntoLedger lc.dismiss lc.gmail lc.mixedcat lc.quiet
+    dismissDeductionGap dismissReceiptNotice insertStripeFeesIntoLedger lc.dismiss lc.gmail lc.mixedcat lc.quiet
     lc.rates lc.remove lc.restore lc.snooze lc.undo lc.unquiet resetDismissedReceiptNotices restoreDeductionGaps restoreDismissedTodoSignals
     snoozeDeductionGap snoozePendingExpense tcPendingRemindIn tcKeepRecurringDay tc.rec.apply tc.rec.clearSignals tc.rec.dismiss
     tc.rec.undoLog`),
-  'Money with authors and late payers': names('markArtistTransferReceived settleArtistTransferKeepAll settleArtistTransferKeepShare reminderReviewHoldOff snoozeInvoiceFromView'),
   'Backups and starting over': names(`
     handleBackupImportFile handleBookRestoreImportFile handleImportFile confirmImport resetBookData restoreBookDataFromSheets applyBookRestore
     restoreBookFromBackup restoreSystemBackup keepSyncConflict restoreSyncConflict import.dateOrder createSystemBackup createSystemBackupNow`),

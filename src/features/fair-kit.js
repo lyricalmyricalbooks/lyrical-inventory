@@ -1054,6 +1054,27 @@ function fkPresetSelected(id) {
   }
 }
 
+/** Every fair saved on this device, read afresh: its tally half and its price half. */
+export function savedFairs() {
+  salesTrackerFairPresets = loadStPresets(_stPresetStore());
+  qrFairPresets = loadQrPresets(_qrPresetStore());
+  return fairKitPresets();
+}
+/** Keep both halves of a fair under its name. The same name is the same fair. */
+export function keepSavedFair(tally, prices) {
+  salesTrackerFairPresets = saveStPresets(_stPresetStore(), upsertStPreset(salesTrackerFairPresets, tally));
+  qrFairPresets = saveQrPresets(_qrPresetStore(), upsertQrPreset(qrFairPresets, prices));
+  fkActivePresetId = stPresetId(tally.name);
+  renderFairKitPresetPicker();
+}
+/** Delete both halves, including a stray half left behind by a build that only knew about one of the sheets. */
+export function dropSavedFair(id) {
+  salesTrackerFairPresets = saveStPresets(_stPresetStore(), removeStPreset(salesTrackerFairPresets, id));
+  qrFairPresets = saveQrPresets(_qrPresetStore(), removeQrPreset(qrFairPresets, id));
+  fkActivePresetId = '';
+  renderFairKitPresetPicker();
+}
+
 async function fkSaveFairPreset() {
   const active = findFairKitPreset(fkActivePresetId);
   const name = (await promptDialog(
@@ -1082,10 +1103,7 @@ async function fkSaveFairPreset() {
     return;
   }
 
-  salesTrackerFairPresets = saveStPresets(_stPresetStore(), upsertStPreset(salesTrackerFairPresets, stSnapshot));
-  qrFairPresets = saveQrPresets(_qrPresetStore(), upsertQrPreset(qrFairPresets, qrSnapshot));
-  fkActivePresetId = stPresetId(name);
-  renderFairKitPresetPicker();
+  keepSavedFair(stSnapshot, qrSnapshot);
   showToast(`✓ Saved fair "${name}"`, 'ok');
 }
 
@@ -1094,12 +1112,7 @@ async function fkDeleteFairPreset() {
   if (!entry) return;
   if (!(await confirmDialog(`Delete the saved fair "${entry.name}"?`, { danger: true, okLabel: 'Delete' }))) return;
 
-  // Delete both halves under this name, including a stray half left behind by a
-  // build that only knew about one of the sheets.
-  salesTrackerFairPresets = saveStPresets(_stPresetStore(), removeStPreset(salesTrackerFairPresets, entry.id));
-  qrFairPresets = saveQrPresets(_qrPresetStore(), removeQrPreset(qrFairPresets, entry.id));
-  fkActivePresetId = '';
-  renderFairKitPresetPicker();
+  dropSavedFair(entry.id);
   showToast(`Deleted "${entry.name}"`, 'ok');
 }
 

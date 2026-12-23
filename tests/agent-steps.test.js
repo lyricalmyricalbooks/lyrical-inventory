@@ -307,3 +307,101 @@ describe('shipping', () => {
     expect(await refusal('shippingStep', { do: 'check_addresses', ids: [id('parcel', 'AAAA')] })).toContain('not connected');
   });
 });
+
+describe('being paid', () => {
+  const id = (kind, words = '') => find({ kind, ...(words ? { find: words } : {}) }).records[0]?.id;
+  const night = () => app.main.states.night;
+  let stripe;
+  beforeEach(async () => {
+    window._fbSaveSettings = async () => true;
+    window._fbSaveCatalog = async () => true;
+    localStorage.removeItem('lm_sales_tracker_fair_presets_v1');
+    localStorage.removeItem('lm_qr_fair_presets_v1');
+    Object.assign(app.main.BOOKS.night, { listPrice: 40, stripeLink: '', authorEmail: 'ada@example.com', profitTiers: [{ upTo: null, artistPct: 50 }] });
+    await app.resetBook('night', {
+      hist: ['#A-1', '#A-2', '#A-3'].map((num, i) => ({ num, qty: 1, price: 40, date: `2026-12-0${i + 1}`, chan: 'Direct', artistPending: true, sheetsId: `s${i}` })),
+      artistTransfers: ['#A-1', '#A-2', '#A-3'].map((num, i) => ({ id: 100 + i, num, qty: 1, price: 40, total: 40, date: `2026-12-0${i + 1}`, sheetsId: `s${i}` })),
+      ledger: [], stores: [], artistPayouts: [], expenses: [],
+      invoices: [{ id: 'i1', num: 'INV-1', storeName: 'Type Books', total: 80, currency: 'CA$', currencyCode: 'CAD', status: 'sent', date: '2026-11-01', dueDate: '2026-12-01', items: [], stripe: { paymentLinkId: 'plink_old', url: 'https://buy.stripe.com/old' } }],
+    });
+    app.main.TAX_CENTER.settings.stripeKey = 'rk_test_x';
+    const { getInvoiceSettings, saveInvoiceSettingsObj } = await import('../src/features/invoices.js');
+    saveInvoiceSettingsObj({ ...getInvoiceSettings(), stripeKey: 'rk_test_x' });
+    stripe = [];
+    window.fetch = globalThis.fetch = async (url, req) => { stripe.push([String(url), String(req?.body || '')]); return { ok: true, status: 200, json: async () => ({ id: 'x1', url: 'https://buy.stripe.com/new' }), text: async () => '' }; };
+  });
+  const asked = (words) => stripe.some(([url, body]) => `${url} ${decodeURIComponent(body)}`.includes(words));
+
+  it('makes a payment link for a book, an amount, an invoice and an author, and shows it', async () => {
+    const book = await doIt('moneyStep', { do: 'book_pay_link', bookId: 'night' });
+    expect(book.querySelector('a[href="https://buy.stripe.com/new"]')).not.toBeNull();
+    expect(app.main.BOOKS.night.stripeLink).toBe('https://buy.stripe.com/new');
+    expect(asked('unit_amount=4000')).toBe(true);
+    await doIt('moneyStep', { do: 'amount_pay_link', bookId: 'night', amount: 25.5, currency: 'usd' });
+    expect(asked('unit_amount=2550')).toBe(true);
+    await doIt('moneyStep', { do: 'invoice_pay_link', id: 'invoice:night:i1' });
+    expect(night().invoices[0].paymentLink).toBe('https://buy.stripe.com/new');
+    expect(asked('plink_old')).toBe(true);
+    const one = id('author_transfer', 'A-1');
+    await doIt('moneyStep', { do: 'author_pays_link', id: one });
+    expect(night().artistTransfers[0]).toMatchObject({ payUrl: 'https://buy.stripe.com/new', payAmount: 40 });
+    expect(await refusal('moneyStep', { do: 'author_pays_link', id: one })).toContain('link for that amount already');
+  });
+  it('says so when Stripe says no, and changes nothing', async () => {
+    window.fetch = globalThis.fetch = async () => ({ ok: false, status: 403, json: async () => ({ error: { message: 'rk_live_secret is not allowed' } }), text: async () => '' });
+    const card = await doIt('moneyStep', { do: 'book_pay_link', bookId: 'night' });
+    expect(card.textContent).toContain('Stripe did not make the link');
+    expect(card.textContent).not.toContain('rk_live');
+    expect(app.main.BOOKS.night.stripeLink).toBe('');
+  });
+  it('closes a sale the author was paid for, each of the three ways, and one after all', async () => {
+    await doIt('moneyStep', { do: 'author_sent_it_all', id: id('author_transfer', 'A-1') });
+    await doIt('moneyStep', { do: 'author_kept_share', id: id('author_transfer', 'A-2') });
+    await doIt('moneyStep', { do: 'author_kept_all', id: id('author_transfer', 'A-3') });
+    expect(night().artistTransfers).toEqual([]);
+    expect(night().hist.some((h) => h.artistPending)).toBe(false);
+    expect(night().artistPayouts.map((p) => [p.sourceNum, p.method])).toEqual([['#A-2', 'Kept from direct sale'], ['#A-3', 'Kept from direct sale (full)']]);
+    const sale = id('sale', 'A-3');
+    await doIt('moneyStep', { do: 'author_sent_it_after_all', id: sale });
+    expect(night().artistPayouts.map((p) => p.sourceNum)).toEqual(['#A-2']);
+    expect(await refusal('moneyStep', { do: 'author_sent_it_after_all', id: sale })).toContain('not settled');
+  });
+  it('holds off on an invoice until the day they promised', async () => {
+    const inv = { do: 'promised_to_pay', id: 'invoice:night:i1' };
+    expect(await refusal('moneyStep', { ...inv, date: '2020-01-01' })).toContain('gone by');
+    await doIt('moneyStep', { ...inv, date: '2099-01-15' });
+    expect(night().invoices[0].remindAfter).toBe('2099-01-15');
+    await doIt('moneyStep', { ...inv, clear: true });
+    expect(night().invoices[0].remindAfter).toBe('');
+  });
+  it('asks an author where to pay them, and keeps only a real link', async () => {
+    window.fetch = globalThis.fetch = async (_u, req) => { sent.push(JSON.parse(req.body)); return { ok: true, json: async () => ({ success: true }), text: async () => '' }; };
+    sent = [];
+    await doIt('moneyStep', { do: 'ask_author_for_link', bookId: 'night' });
+    expect(sent.filter((s) => JSON.stringify(s).includes('ada@example.com'))).toHaveLength(1);
+    expect(await refusal('moneyStep', { do: 'author_link', bookId: 'night', link: 'javascript:alert(1)' })).toContain('starts with https');
+    await doIt('moneyStep', { do: 'author_link', bookId: 'night', link: 'https://paypal.me/adaquill' });
+    expect(night().artistPaymentLink).toBe('https://paypal.me/adaquill');
+    expect(await refusal('moneyStep', { do: 'author_link', bookId: 'night', link: 'https://paypal.me/other' }, { given: true })).toContain('own words');
+  });
+  it('adds, changes and removes something sold only at the table', async () => {
+    await doIt('moneyStep', { do: 'table_book', title: 'Rain Zine', price: 8, currency: 'CAD', payLink: true });
+    const zine = id('table_book', 'rain');
+    const now = () => app.main.posExtraBooks[zine.split('::')[1]];
+    expect(now()).toMatchObject({ title: 'Rain Zine', listPrice: 8, currency: 'CA$', stripeLink: 'https://buy.stripe.com/new', posOnly: true });
+    await doIt('moneyStep', { do: 'table_book', id: zine, price: 10 });
+    expect(now()).toMatchObject({ title: 'Rain Zine', listPrice: 10, stripeLink: '' });
+    await doIt('moneyStep', { do: 'remove_table_book', id: zine });
+    expect(now()).toBeUndefined();
+  });
+  it('keeps a fair, replaces it and deletes it', async () => {
+    const fair = { do: 'keep_fair', name: 'Mexico City', currency: 'MXN', books: [{ bookId: 'night', copies: 12, price: 700 }] };
+    await doIt('moneyStep', fair);
+    expect(find({ kind: 'saved_fair' }).records[0]).toMatchObject({ name: 'Mexico City', currency: 'MXN', books: [{ bookId: 'night', packed: 12, doorPrice: 700 }] });
+    const again = await doIt('moneyStep', { ...fair, books: [{ bookId: 'night', copies: 20 }] });
+    expect(again.textContent).toContain('Done');
+    expect(find({ kind: 'saved_fair' }).records).toHaveLength(1);
+    await doIt('moneyStep', { do: 'delete_saved_fair', id: id('saved_fair') });
+    expect(find({ kind: 'saved_fair' }).records || []).toHaveLength(0);
+  });
+});

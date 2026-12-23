@@ -124,6 +124,31 @@ function downloadPosBookQR() {
   showToast('Downloading QR Code image');
 }
 
+/** Write one book for the table. Answers whether it reached the shop's saved list. */
+async function keepPosBook(id, { title, author, listPrice, currency, accent, stripeLink }) {
+  await syncCatalog();
+  const existing = posExtraBooks[id] || {};
+  posExtraBooks[id] = {
+    ...existing,
+    id,
+    title,
+    author,
+    isbn: existing.isbn || '—',
+    listPrice,
+    currency,
+    accent,
+    accentBg: hexToRgba(accent, 0.1),
+    stripeLink,
+    paymentLink: existing.paymentLink || '',
+    maxPrint: 999999,
+    threshold: 0,
+    posOnly: true,
+    sold: existing.sold || 0,
+    revenue: existing.revenue || 0,
+  };
+  try { await saveCatalogWithDeletions(); return true; } catch (e) { console.warn('POS-only save failed', e); return false; }
+}
+
 async function savePosBook() {
   const title = ($('pb-title')?.value || '').trim();
   if (!title) { showToast('Title is required', 'warn'); $('pb-title')?.focus(); return; }
@@ -133,28 +158,7 @@ async function savePosBook() {
   const link = ($('pb-paylink')?.value || '').trim();
   const id = editingPosBookId || _posSlugId(title);
 
-  await syncCatalog();
-
-  const existing = posExtraBooks[id] || {};
-  posExtraBooks[id] = {
-    ...existing,
-    id,
-    title,
-    author: ($('pb-author')?.value || '').trim(),
-    isbn: existing.isbn || '—',
-    listPrice,
-    currency,
-    accent,
-    accentBg: hexToRgba(accent, 0.1),
-    stripeLink: link,
-    paymentLink: existing.paymentLink || '',
-    maxPrint: 999999,
-    threshold: 0,
-    posOnly: true,
-    sold: existing.sold || 0,
-    revenue: existing.revenue || 0,
-  };
-  try { await saveCatalogWithDeletions(); } catch (e) { console.warn('POS-only save failed', e); }
+  await keepPosBook(id, { title, author: ($('pb-author')?.value || '').trim(), listPrice, currency, accent, stripeLink: link });
   showToast(editingPosBookId ? '✓ POS-only book updated' : '✓ POS-only book added');
   editingPosBookId = null;
   closeM('pos-book');
@@ -163,10 +167,10 @@ async function savePosBook() {
 
 function removeCurrentPosBook() { if (editingPosBookId) window.removePosBook(editingPosBookId); }
 
-async function removePosBook(id) {
+async function removePosBook(id, { asked = false } = {}) {
   const book = posExtraBooks[id];
   if (!book) return;
-  if (!(await confirmDialog(`Remove POS-only book "${book.title}"?\n\nIt will disappear from the POS, the sales tracker, and the QR sheet. Its isolated sales tally is discarded.`, { danger: true, okLabel: 'Remove' }))) return;
+  if (!asked && !(await confirmDialog(`Remove POS-only book "${book.title}"?\n\nIt will disappear from the POS, the sales tracker, and the QR sheet. Its isolated sales tally is discarded.`, { danger: true, okLabel: 'Remove' }))) return;
 
   await syncCatalog();
 
@@ -185,6 +189,7 @@ export {
   generatePosBookStripeLink,
   copyPosBookLink,
   downloadPosBookQR,
+  keepPosBook,
   savePosBook,
   removeCurrentPosBook,
   removePosBook,

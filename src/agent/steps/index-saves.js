@@ -1,9 +1,10 @@
 // What the small steps are checked against, and doing the one that was pressed. Each area is read only when it is asked for.
+import { moneySaves } from './money-saves.js';
 import { openCallSaves } from './open-call-saves.js';
 import { readersSaves } from './readers-saves.js';
 import { shippingSaves } from './shipping-saves.js';
 
-const AREAS = { openCall: openCallSaves, readers: readersSaves, shipping: shippingSaves };
+const AREAS = { openCall: openCallSaves, readers: readersSaves, shipping: shippingSaves, money: moneySaves };
 
 /** `{ area: its facts, or null while its screen is still opening }`, each read once. */
 export function stepFacts() {
