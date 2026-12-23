@@ -1961,6 +1961,7 @@ export async function mount(app) {
   }
   const plans = createPlans({
     esc, get, records, save, context: () => app.context(), intelContext: () => intel.intelContext(), intel: () => intel,
+    entries: () => ({ ...intel.entriesContext(), given: Boolean(intel.intelGiven?.()) }),
     task: () => investigation, online: () => navigator.onLine, redraw: () => { if (authorized()) intel.renderIntel({ keep: true }); },
   });
   let timer;

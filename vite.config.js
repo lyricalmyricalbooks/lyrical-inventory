@@ -169,10 +169,12 @@ export default defineConfig({
             }
           },
           {
-            urlPattern: /^https:\/\/cdnjs\.cloudflare\.com\/.*/i,
+            urlPattern: /^https:\/\/(cdnjs\.cloudflare|cdn\.sheetjs)\.com\/.*/i,
             handler: 'CacheFirst',
             options: {
-              cacheName: 'cdnjs-libs',
+              // A new name (Dec 2026): copies saved before the scripts carried a
+              // fingerprint can't be checked, so the browser would refuse them.
+              cacheName: 'cdn-libs-checked',
               expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 365 },
               cacheableResponse: { statuses: [0, 200] }
             }

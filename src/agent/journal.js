@@ -1,5 +1,9 @@
 // A write is durable locally before it can be offered to the server.
 // A stale revision never wins by clock order or by automatically retrying.
+// The one exception is the practice's own progress: nothing there is anyone's work, so the newest shared copy is simply
+// taken. Kept as a clash it stopped every later practice on that device with a message about a copy nobody can review.
+const isPractice = (payload) => JSON.parse(payload).kind === 'practice';
+
 export function journal(uid, authorized, cloud = window.agentCloud) {
   const ready = new Promise((resolve, reject) => {
     const req = indexedDB.open('lm-agent-v1:' + uid, 1);
@@ -42,7 +46,7 @@ export function journal(uid, authorized, cloud = window.agentCloud) {
   }
   async function save(data) {
     const old = records.get(data.id);
-    if (old?.conflict) throw Error('Review the newer copy before editing.');
+    if (old?.conflict && !isPractice(old.payload)) throw Error('Review the newer copy before editing.');
     const payload = JSON.stringify({ ...data, dirty: undefined, conflict: undefined, updated: Date.now() });
     if (new Blob([payload]).size > 290000) throw Error('This review is too large. Choose one title.');
     await write(
@@ -75,7 +79,7 @@ export function journal(uid, authorized, cloud = window.agentCloud) {
         {
           ...remote,
           version: crypto.randomUUID(),
-          ...(remote.payload !== r.payload ? { conflict: r.payload } : {}),
+          ...(remote.payload !== r.payload && !isPractice(r.payload) ? { conflict: r.payload } : {}),
         },
         r.version,
       );

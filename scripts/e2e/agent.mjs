@@ -33,12 +33,21 @@ await rig.run(async () => {
     await b.save({...proposal,status:'changed'});
     await b.sync();
     const conflict=b.list().some(row=>row.conflict && row.status==='dismissed');
+    // Two devices practising at once: the slower one takes the shared copy and can go on, never stuck behind a clash.
+    const sat=(done)=>({id:'practice-again',kind:'practice',done});
+    await a.save(sat(1)); await a.sync(); await b.sync();
+    await a.save(sat(2)); await a.sync();
+    await b.save(sat(1.5)); await b.sync();
+    const practice=()=>b.list().find(row=>row.id==='practice-again');
+    const took=practice().done===2 && !practice().conflict;
+    const carriesOn=took && await b.save(sat(3)).then(()=>b.sync()).then(()=>JSON.parse(data.get('practice-again').payload).done===3,()=>false);
     authorized=false;
     const denied=await a.save({id:'another'}).then(()=>false,()=>true);
-    return {wins:attempts.filter(x=>x.status==='fulfilled').length,conflict,denied};
+    return {wins:attempts.filter(x=>x.status==='fulfilled').length,conflict,denied,carriesOn};
   });
   check(journalResults.wins===1,'only one device claims an approval');
   check(journalResults.conflict,'a newer decision survives a stale edit');
+  check(journalResults.carriesOn,'practice on two devices never gets stuck');
   check(journalResults.denied,'a lost publisher session cannot save');
   const before = await rig.book('harbour');
   const visit = async () => {

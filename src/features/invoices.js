@@ -44,7 +44,7 @@ import { hasBackend } from '../lib/cloud-api.js';
 import { renderQrCode } from '../lib/qrcode.js';
 import { downloadText } from '../lib/download.js';
 import { registerActions, registeredActions } from '../lib/actions.js';
-import { ensurePdfJs, loadExternalScript } from '../lib/external-scripts.js';
+import { ensurePdfJs, HTML2CANVAS_SCRIPT_URL, JSPDF_SCRIPT_URL, loadExternalScript } from '../lib/external-scripts.js';
 import { escapeHtml, jsArg } from '../lib/html.js';
 import { isZeroDecimalCurrency } from '../lib/invoice-payments.js';
 import {
@@ -2249,10 +2249,10 @@ function downloadInvoiceHTML(opts) {
 // time the user actually exports a PDF (not on every page load).
 async function ensurePdfLibs() {
   if (!(window.jspdf && window.jspdf.jsPDF)) {
-    await loadExternalScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    await loadExternalScript(JSPDF_SCRIPT_URL);
   }
   if (!window.html2canvas) {
-    await loadExternalScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+    await loadExternalScript(HTML2CANVAS_SCRIPT_URL);
   }
 }
 

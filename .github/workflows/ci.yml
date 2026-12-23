@@ -85,6 +85,10 @@ jobs:
       - name: Contrast check
         run: npm run lint:contrast
 
+      # Every button beside what the assistant does instead (scripts/every-button.map.mjs), so a new one isn't left out.
+      - name: Every button the assistant knows
+        run: npm run lint:buttons
+
       # JSDoc types on the money, stock and consignment rules (tsconfig.json).
       # Catches a count or price that could be text being summed as a number.
       - name: Type check
