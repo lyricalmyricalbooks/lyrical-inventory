@@ -39,6 +39,8 @@ const HELP = `commands (one per line; # starts a comment):
   use <bookId>          choose the current book (demo ids: harbour meadow ember tidal; all = every book)
   book <id>             print a book's stock and newest 3 History rows
   size phone|desktop|WxH   new browser context at that size (reloads the app)
+  squeeze <name> <w,w>  resize the open screen (no reload) through these window widths, print boxes that overlap, spill or get too
+                        narrow at each, and save <name>-<width>.png; e.g. squeeze books 1024,1280,1440,1600,1720,1920
   theme light|dark      new context in that colour scheme (reloads the app)
   toasts show|hide      keep pop-up notices in screenshots (hidden by default)
   wait <ms>             sleep
@@ -155,6 +157,18 @@ async function run(line) {
       const s = window.__shotsMain.states[id];
       return s ? { stock: s.stock, newest: s.hist.slice(0, 3) } : `no book ${id}; ids: ${Object.keys(window.__shotsMain.states).join(', ')}`;
     }, arg), null, 1)); break;
+    case 'squeeze': {
+      const check = fs.readFileSync(new URL('./squeeze.js', import.meta.url), 'utf8');
+      await hideToast();
+      for (const w of rest[1].split(',')) {
+        await page.setViewportSize({ width: Number(w), height: Number(process.env.TALL || 1500) });
+        await page.waitForTimeout(500);
+        for (const l of await page.evaluate(check)) console.log(`${rest[0]} @${w}: ${l}`);
+        await page.screenshot({ path: shotName(`${rest[0]}-${w}`) });
+      }
+      await page.setViewportSize({ width: size.width, height: size.height });
+      break;
+    }
     case 'size': {
       const m = arg.match(/^(\d+)x(\d+)$/);
       size = m ? { width: +m[1], height: +m[2], mobile: +m[1] < 700 } : SIZES[arg];

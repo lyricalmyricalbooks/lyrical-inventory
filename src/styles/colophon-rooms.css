@@ -81,6 +81,51 @@ html:scope:not(#_):not(#__):not(#___):not(#____):not(#_____) {
   /* A switch that is on keeps its knob visible at night. */
   .pm-switch input:checked + .pm-track::before { background: var(--cl-on-primary) !important; }
 
+  /* ── Backups: each job is one row, what it does on the left and its button on the right (round nine) ── */
+  .phone-backup-grid { display: grid !important; gap: var(--cl-gap) !important; align-items: stretch; } .phone-backup-grid > .bk-card { margin: 0 !important; }
+  .bk-card.bk-card { display: flex !important; flex-direction: column; } .bk-card > .bk-card-head.bk-card-head { display: flex !important; flex-direction: row !important; align-items: center !important; gap: 14px !important; margin: 0 !important; } .bk-card-head > .bk-card-ico { display: grid !important; place-items: center; flex: none; width: 44px !important; height: 44px !important; margin: 0 !important; border-radius: 14px !important; }
+  .bk-card-head h3 { margin: 0 !important; font: 600 18px/1.25 var(--font-ui) !important; letter-spacing: -.02em !important; } .bk-card-head p { margin: 3px 0 0 !important; font: 400 14px/1.45 var(--font-ui) !important; color: var(--text2) !important; } /* token-ok: Colophon type scale */
+  .bk-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; min-height: 76px; padding: 14px 0; border-top: 1px solid var(--cl-hair); } .bk-card-head + .bk-row { margin-top: 16px; } .bk-card > .bk-row:last-child { padding-bottom: 0; }
+  .bk-row-text { display: grid; gap: 3px; min-width: 0; } .bk-row-text > b { font: 600 15px/1.35 var(--font-ui); } .bk-row-text > span { font: 400 13.5px/1.45 var(--font-ui) !important; color: var(--text2) !important; overflow-wrap: anywhere; } .bk-row-file:empty { display: none !important; } .bk-row-warn { font-weight: 600; color: var(--red); } /* token-ok: Colophon type scale */
+  #tab-backups .phone-backup-grid :is(.bk-row, .bk-sheet) > .btn { display: inline-flex !important; align-items: center; justify-content: center; flex: none; align-self: center !important; min-width: 132px; min-height: 44px !important; margin: 0 !important; padding: 0 20px !important; text-align: center !important; white-space: nowrap !important; cursor: pointer; } #tab-backups .phone-backup-grid .bk-row > .btn.is-risky { background: var(--red-bg) !important; color: var(--red) !important; }
+  @media (min-width: 769px) { .phone-backup-grid > .bk-sheet.bk-sheet { display: flex !important; flex-direction: row; justify-content: space-between; gap: 18px; } }
+
+  /* ── Invoice settings: a card for each kind of help, switches that sit beside their words (round nine) ── */
+  .ivs-part { display: grid; gap: 14px; margin: 16px 0 0; padding: 20px; border-radius: 22px; background: var(--cl-ground); } .ivs-part .form-group { margin: 0 !important; } .ivs-part :is(input:not([type="checkbox"]), textarea) { background: var(--cl-card) !important; }
+  .ivs-part-head { display: flex; align-items: flex-start; gap: 14px; } .ivs-part-head h3 { margin: 0 !important; font: 600 17px/1.3 var(--font-ui) !important; letter-spacing: -.015em !important; } .ivs-part-head p { margin: 3px 0 0 !important; font: 400 13.5px/1.5 var(--font-ui) !important; color: var(--text2) !important; } /* token-ok: Colophon type scale */
+  .ivs-note { margin: 7px 0 0 !important; font: 400 13px/1.45 var(--font-ui) !important; color: var(--text2) !important; } .ivs-note a { color: var(--text) !important; font-weight: 600; white-space: nowrap; } /* token-ok: Colophon type scale */
+  .ivs-switch.ivs-switch { display: flex !important; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; margin: 0 !important; padding: 8px 16px !important; border-radius: 16px; background: var(--cl-card); cursor: pointer; } .ivs-switch b { font: 600 14px/1.35 var(--font-ui); color: var(--text); } .ivs-switch + .ivs-switch { margin-top: -6px !important; } /* token-ok: Colophon type scale */
+  .ivs-switch.ivs-switch.ivs-switch > input[type="checkbox"] { appearance: none; position: relative; flex: none; width: 44px !important; min-width: 44px !important; height: 26px !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 999px !important; background: color-mix(in srgb, var(--text) 32%, var(--cl-card)) !important; cursor: pointer; transition: background .15s ease; }
+  .ivs-switch.ivs-switch.ivs-switch > input[type="checkbox"]::before { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--cl-card); transition: transform .15s ease; } .ivs-switch.ivs-switch.ivs-switch > input[type="checkbox"]:checked { background: var(--cl-primary) !important; } .ivs-switch.ivs-switch.ivs-switch > input[type="checkbox"]:checked::before { transform: translateX(18px); } .ivs-switch.ivs-switch.ivs-switch > input[type="checkbox"]::after { content: none !important; }
+  .ivs-test { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px; border-radius: 16px; background: var(--cl-sky); color: var(--cl-on-tile); } .ivs-test > div { display: grid; gap: 2px; min-width: 0; } .ivs-test b { font: 600 14px/1.35 var(--font-ui); } .ivs-test span { font: 400 13px/1.45 var(--font-ui); } .ivs-test .btn { flex: none; } /* token-ok: Colophon type scale */
+
+  /* ── Any window width (round nine): what a page does between a small laptop and a very wide screen ── */
+  #tab-all-overview.tab-panel { max-width: 1440px !important; margin-inline: auto !important; }
+  @media (min-width: 1660px) { #main-app > .app-header { padding-inline: calc((100% - 1440px) / 2 + 40px) !important; } .publisher-action-banner { margin-right: calc((100% - 1440px) / 2 + 40px) !important; } } /* token-ok: the page top keeps the same edges as the page under it on very wide screens */
+  #tab-intel .intel-layout.intel-layout { display: grid !important; grid-template-columns: minmax(0, 1fr) !important; } #tab-intel .intel-rail.intel-rail { width: auto !important; max-width: none !important; }
+  .book-strip { container-type: inline-size; } @container (max-width: 470px) { .book-strip .book-strip-kpis.book-strip-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px 8px !important; } }
+  @media (min-width: 769px) and (max-width: 1100px) { /* token-ok: the side menu folds to icons */
+    #pub-sidebar { width: 72px !important; padding: 16px 8px !important; } #pub-sidebar .pub-brand { justify-content: center !important; padding: 0 0 12px !important; } #pub-sidebar .snav { position: relative; width: 100% !important; justify-content: center !important; padding: 0 !important; }
+    #pub-sidebar .nav-badge { position: absolute; top: -1px; right: 1px; min-width: 18px !important; height: 18px !important; padding: 0 5px !important; font: 600 10px/18px var(--font-ui) !important; } /* token-ok: Colophon type scale */
+    #pub-sidebar .pub-side-updated-container { width: 100% !important; margin: 0 !important; padding: 0 !important; } .pub-shell #pub-sidebar .pub-side-updated { justify-content: center !important; width: 48px !important; min-width: 0 !important; margin: 0 auto !important; padding: 12px 0 !important; } #pub-sidebar .pub-side-updated .pub-upd-text { display: none !important; }
+    #pub-sidebar .app-switch { width: 56px !important; border-radius: 16px !important; } #pub-sidebar .app-switch-seg { width: 100%; padding: 0 !important; border-radius: 12px !important; font: 600 10px/1 var(--font-ui) !important; letter-spacing: -.02em !important; } #pub-sidebar .app-switch-label { overflow: visible !important; } /* token-ok: Colophon type scale */
+  }
+  @media (min-width: 769px) and (max-width: 1279px) { /* token-ok: small laptops and tablets on their side */
+    .hist-ledger tr:not(:has(> td[colspan])) { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1.5fr) 28px 70px 76px 40px 64px 80px 76px !important; column-gap: 9px !important; padding-inline: 18px 14px !important; } .hist-ledger :is(.ch-badge, .chip-status) { max-width: 100%; white-space: normal !important; }
+    #tab-customers :is(td, td a, td span) { overflow-wrap: anywhere; } #tab-customers td a { white-space: normal !important; }
+    #recon-settings .sp-set-row, #recon-settings .sp-set-row > * { min-width: 0 !important; max-width: 100%; } #recon-settings .sp-settings-card { min-width: 0 !important; overflow: hidden; }
+    #recon-settings .sale-codes-box span { white-space: normal !important; }
+    #tab-consignment .inv-c-store-meta { white-space: normal !important; overflow-wrap: anywhere; }
+    .hist-ledger .chip-status { padding-inline: 8px !important; font-size: 11px !important; } /* token-ok: Colophon type scale */
+    #tab-consignment .sk-v { font-size: 16px !important; } /* token-ok: Colophon type scale */
+  }
+  @media (min-width: 1280px) and (max-width: 1439px) { .hist-ledger tr:not(:has(> td[colspan])) { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1.5fr) 30px 76px 82px 46px 72px 84px 80px !important; column-gap: 11px !important; } } /* token-ok: the table layout of the history list */
+  /* The way to the Tax Centre waits until a row is pointed at, so a long list reads as names and money. */
+  @media (min-width: 1000px) and (hover: hover) { /* token-ok: the table layouts */
+    :is(.hist-ledger, .exp-ledger) tbody tr .money-trail { opacity: 0; transition: opacity .15s ease; } :is(.hist-ledger, .exp-ledger) tbody tr:is(:hover, :focus-within) .money-trail { opacity: 1; }
+  }
+  @media (min-width: 1000px) and (max-width: 1279px) { .exp-ledger tr:not(:has(> td[colspan])) { grid-template-columns: var(--sel) 134px auto minmax(0, 1fr) 126px 88px 118px 24px !important; } } /* token-ok: the table layout of the expense list */
+
   @media (max-width: 768px) {
     /* The page picker at the top of a page with sections looks like what it is: a menu. */
     .phone-section-picker { position: relative; } .phone-section-picker > select { padding-right: 56px !important; font-weight: 600 !important; }

@@ -5516,54 +5516,45 @@
     </div>
     <button type="button" class="btn sm gold sys-target" id="sync-review-open" onclick="openSyncConflicts()" hidden>Review</button>
   </section>
-  <div class="phone-backup-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px;">
-    <div class="sheets-setup" style="padding:1.5rem;">
-      <div style="display:flex;align-items:center;gap:12px;margin-bottom:1rem;">
-        <div class="bk-card-ico" style="width:36px;height:36px;border-radius:var(--r2);background:var(--gold-bg);color:var(--gold-text);display:flex;align-items:center;justify-content:center;" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-save"/></svg></div>
-        <h3 style="margin:0;font-family:var(--font-ui);font-size:16px;font-weight:700;color:var(--content-primary);">Save a backup copy</h3>
+  <div class="phone-backup-grid">
+    <div class="sheets-setup bk-card">
+      <div class="bk-card-head">
+        <div class="bk-card-ico" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-save"/></svg></div>
+        <div><h3>Save a backup copy</h3><p>One file with everything: books, stock, sales and settings. Keep it somewhere safe.</p></div>
       </div>
-      <p style="font-size:var(--text-sm);color:var(--content-secondary);line-height:1.6;margin-bottom:1.25rem;">One file with <strong>everything</strong>: books, stock, sales and settings.</p>
-      <div style="display:flex;flex-direction:column;gap:12px;">
-        <div class="bk-action">
-          <button class="btn gold" style="width:100%;" onclick="exportToJSON(event)">Save backup to my computer</button>
-          <p class="bk-action-note">Keep it somewhere safe.</p>
-        </div>
-        <button class="btn sm" style="width:100%;" onclick="chooseBackupFolder()">Change where backups are saved</button>
-        <div style="font-size:var(--text-xs);color:var(--content-muted);text-align:center;line-height:1.5;margin-top:-6px;">Pick a folder once and later backups go there.</div>
-        <div id="backup-folder-display" style="font-size:var(--text-xs);color:var(--content-muted);text-align:center;">Backup folder: Browser Downloads (default)</div>
-        <div id="last-backup-display" style="font-size:var(--text-xs);color:var(--content-muted);text-align:center;">Last backup: Never</div>
+      <div class="bk-row">
+        <div class="bk-row-text"><b>Save to this computer</b><span id="last-backup-display">Last backup: Never</span></div>
+        <button class="btn gold" onclick="exportToJSON(event)">Save backup</button>
+      </div>
+      <div class="bk-row">
+        <div class="bk-row-text"><b>Where backups go</b><span id="backup-folder-display">Backup folder: Browser Downloads (default)</span></div>
+        <button class="btn sm" onclick="chooseBackupFolder()">Change folder</button>
       </div>
     </div>
 
-    <div class="sheets-setup" style="padding:1.5rem;">
-      <div style="display:flex;align-items:center;gap:12px;margin-bottom:1rem;">
-        <div class="bk-card-ico" style="width:36px;height:36px;border-radius:var(--r2);background:var(--surface-inset);color:var(--content-primary);display:flex;align-items:center;justify-content:center;" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-upload"/></svg></div>
-        <h3 style="margin:0;font-family:var(--font-ui);font-size:16px;font-weight:700;color:var(--content-primary);">Bring back data from a backup</h3>
+    <div class="sheets-setup bk-card">
+      <div class="bk-card-head">
+        <div class="bk-card-ico" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-upload"/></svg></div>
+        <div><h3>Bring back data from a backup</h3><p>Use a file you saved from this page earlier.</p></div>
       </div>
-      <div style="display:flex;flex-direction:column;gap:10px;">
-        <div style="font-size:var(--text-sm);font-weight:700;color:var(--content-primary);">Fix just one book</div>
-        <div style="font-size:var(--text-xs);color:var(--content-muted);line-height:1.5;margin-bottom:2px;">Only the book you pick goes back. A safety copy is saved first.</div>
-        <label for="import-one-book-file" class="btn sm gold restore-file-btn" style="width:100%;text-align:center;cursor:pointer;">Choose backup file, then pick a book…</label>
+      <div class="bk-row">
+        <div class="bk-row-text"><b>Fix just one book</b><span>Only the book you pick goes back. A safety copy is saved first.</span><span id="import-one-info" class="bk-row-file"></span></div>
+        <label for="import-one-book-file" class="btn sm gold restore-file-btn">Choose file</label>
         <input type="file" id="import-one-book-file" accept=".json" style="display:none;" onchange="handleBookRestoreImportFile(event)">
-        <div id="import-one-info" style="font-size:var(--text-xs);color:var(--content-muted);text-align:center;">A file you saved from this page earlier</div>
-
-        <div style="border-top:var(--stroke-hair) solid var(--border2);margin:8px 0 4px;"></div>
-
-        <div style="font-size:var(--text-sm);font-weight:700;color:var(--content-primary);">Replace everything (use with care)</div>
-        <div style="font-size:var(--text-xs);color:var(--content-muted);line-height:1.5;margin-bottom:2px;">Only for a new computer or a big mistake. <strong style="color:var(--red);">Every book, sale and setting will be replaced</strong> with what’s in the file.</div>
-        <label for="import-file" class="btn sm restore-file-btn" style="width:100%;text-align:center;cursor:pointer;">Choose backup file &amp; replace everything</label>
+      </div>
+      <div class="bk-row">
+        <div class="bk-row-text"><b>Replace everything</b><span>For a new computer or a big mistake. <strong class="bk-row-warn">Every book, sale and setting will be replaced.</strong></span><span id="import-info" class="bk-row-file"></span></div>
+        <label for="import-file" class="btn sm restore-file-btn is-risky">Choose file</label>
         <input type="file" id="import-file" accept=".json" style="display:none;" onchange="handleBackupImportFile(event)">
-        <div id="import-info" style="font-size:var(--text-xs);color:var(--content-muted);text-align:center;">A file you saved from this page earlier</div>
       </div>
     </div>
 
-    <div class="sheets-setup" style="padding:1.5rem;">
-      <div style="display:flex;align-items:center;gap:12px;margin-bottom:1rem;">
-        <div class="bk-card-ico" style="width:36px;height:36px;border-radius:var(--r2);background:var(--surface-inset);color:var(--content-primary);display:flex;align-items:center;justify-content:center;" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-analytics"/></svg></div>
-        <h3 style="margin:0;font-family:var(--font-ui);font-size:16px;font-weight:700;color:var(--content-primary);">Open in a spreadsheet</h3>
+    <div class="sheets-setup bk-card bk-sheet">
+      <div class="bk-card-head">
+        <div class="bk-card-ico" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-analytics"/></svg></div>
+        <div><h3>Open in a spreadsheet</h3><p>Sales, consignment and expenses in one file for Excel or Google Sheets. <strong>This is not a backup.</strong></p></div>
       </div>
-      <p style="font-size:var(--text-sm);color:var(--content-secondary);line-height:1.6;margin-bottom:1.5rem;">Sales, consignment and expenses in one file for Excel or Google Sheets. <strong>This is not a backup.</strong></p>
-      <button class="btn sm" style="width:100%;" onclick="exportAllToCSV()">Download spreadsheet</button>
+      <button class="btn sm" onclick="exportAllToCSV()">Download spreadsheet</button>
     </div>
   </div>
 </div>
@@ -6145,57 +6136,34 @@
     <textarea id="ivs-bank" rows="2" placeholder="IBAN IT60 X054 2811 1010 0000 0123 456&#10;BIC ABCDITMM"></textarea>
   </div>
 
-  <div style="border-top:var(--stroke-hair) solid var(--border);margin:18px 0 12px;padding-top:14px;">
-    <div style="font-size:var(--text-3xs);font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--text3);margin-bottom:8px;">Stripe Checkout (dynamic amounts)</div>
-    <div style="font-size:var(--text-xs);color:var(--text3);line-height:1.6;margin-bottom:10px;">
-      Paste a Stripe <strong>Restricted Key</strong> with write permissions on <em>Products</em>, <em>Prices</em>, and <em>Payment Links</em>.
-      When you finalize an invoice, the app auto-creates a Stripe Payment Link with the <strong>exact amount owed</strong> — so a store can never accidentally pay the wrong quarter.
-      <a href="https://dashboard.stripe.com/apikeys/create?name=Lyrical%20Inv%20Pay%20Links&permissions[]=rak_payment_link_write&permissions[]=rak_product_write&permissions[]=rak_plan_write&permissions[]=rak_payment_links_write&permissions[]=rak_prices_write&permissions[]=rak_products_write" target="_blank" style="color:var(--gold-text);">Create a restricted key →</a>
-    </div>
-    <div class="form-group" style="margin-bottom:8px;"><label for="ivs-stripe-key">Stripe Restricted Key</label>
+  <section class="ivs-part">
+    <div class="ivs-part-head"><span class="bn-cost is-lilac" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-payments"/></svg></span>
+      <div><h3>Pay by card</h3><p>Each invoice gets a Stripe link for the <strong>exact amount owed</strong>, so a store can't pay the wrong one.</p></div></div>
+    <div class="form-group"><label for="ivs-stripe-key">Stripe restricted key</label>
       <input id="ivs-stripe-key" type="password" placeholder="rk_live_… or rk_test_…" autocomplete="off">
-      <div style="font-size:var(--text-2xs);color:var(--text3);margin-top:4px;">Stored locally in this browser only. Never synced.</div>
+      <p class="ivs-note">Stays in this browser only. It needs write access to Products, Prices and Payment Links. <a href="https://dashboard.stripe.com/apikeys/create?name=Lyrical%20Inv%20Pay%20Links&permissions[]=rak_payment_link_write&permissions[]=rak_product_write&permissions[]=rak_plan_write&permissions[]=rak_payment_links_write&permissions[]=rak_prices_write&permissions[]=rak_products_write" target="_blank">Create a restricted key →</a></p>
     </div>
-    <div class="g2" style="margin-bottom:8px;">
-      <div class="form-group" style="margin:0;">
-        <label style="display:flex;align-items:center;gap:6px;font-size:var(--text-xs);color:var(--text2);font-weight:500;text-transform:none;letter-spacing:0;">
-          <input id="ivs-stripe-auto" type="checkbox" style="margin:0;"> Auto-create on finalize
-        </label>
-      </div>
-      <div class="form-group" style="margin:0;">
-        <label style="display:flex;align-items:center;gap:6px;font-size:var(--text-xs);color:var(--text2);font-weight:500;text-transform:none;letter-spacing:0;">
-          <input id="ivs-stripe-test" type="checkbox" style="margin:0;"> Test mode badge
-        </label>
-      </div>
-    </div>
-  </div>
+    <label class="ivs-switch"><b>Make the link when an invoice is finalized</b><input id="ivs-stripe-auto" type="checkbox"></label>
+    <label class="ivs-switch"><b>Show a "Test mode" badge</b><input id="ivs-stripe-test" type="checkbox"></label>
+  </section>
 
-  <div style="border-top:var(--stroke-hair) solid var(--border);margin:18px 0 12px;padding-top:14px;">
-    <div style="font-size:var(--text-3xs);font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--text3);margin-bottom:8px;">Payment reminders</div>
-    <div style="font-size:var(--text-xs);color:var(--text3);line-height:1.6;margin-bottom:10px;">
-      When an invoice goes past its due date, the app can email the customer a polite reminder with a link to pay —
-      so you never have to write the awkward follow-up. Each invoice is chased <strong>once</strong>, on a weekday between 9am and 6pm,
-      and never after you mark it paid. Needs your Google Sheet connected, since that is what sends the mail.
-    </div>
-    <div class="form-group" style="margin-bottom:8px;">
-      <label style="display:flex;align-items:center;gap:6px;font-size:var(--text-xs);color:var(--text2);font-weight:500;text-transform:none;letter-spacing:0;">
-        <input id="ivs-remind-auto" type="checkbox" style="margin:0;"> Chase late invoices for me
-      </label>
-    </div>
-    <div class="form-group" style="margin-bottom:8px;"><label for="ivs-remind-days">Send the reminder this many days past due</label>
+  <section class="ivs-part">
+    <div class="ivs-part-head"><span class="bn-cost is-apricot" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-mail"/></svg></span>
+      <div><h3>Late invoices</h3><p>When an invoice goes past its due date, the store gets a polite email with a link to pay. It is sent <strong>once</strong>, on a weekday between 9am and 6pm, and never after you mark it paid. Needs your Google Sheet connected.</p></div></div>
+    <label class="ivs-switch"><b>Chase late invoices for me</b><input id="ivs-remind-auto" type="checkbox"></label>
+    <div class="form-group"><label for="ivs-remind-days">Days past due before the reminder</label>
       <input id="ivs-remind-days" type="number" inputmode="numeric" min="1" max="180" step="1" placeholder="7">
-      <div style="font-size:var(--text-2xs);color:var(--text3);margin-top:4px;">A reminder goes out the day after this many days have passed.</div>
+      <p class="ivs-note">It goes out the day after this many days have passed.</p>
     </div>
-    <div class="form-group" style="margin-bottom:0;"><label for="ivs-remind-msg">Your message (the invoice number, amount and pay link are added for you)</label>
+    <div class="form-group"><label for="ivs-remind-msg">Your message</label>
       <textarea id="ivs-remind-msg" rows="2" placeholder="Just a gentle nudge in case this one slipped through…"></textarea>
+      <p class="ivs-note">The invoice number, amount and pay link are added for you.</p>
     </div>
-    <div style="margin-top:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-      <button class="btn sm ink" type="button" id="ivs-remind-test" onclick="sendTestReminderEmail()"><span class="lead-emoji" aria-hidden="true">✉ </span>Send me a test reminder</button>
-      <div style="font-size:var(--text-2xs);color:var(--text3);line-height:1.5;flex:1 1 200px;min-width:0;">
-        Emails a real reminder to you, using the wording above even before you save it — built from a <strong>real outstanding invoice</strong> where you have one, so the customer, the amount, the pay link and the attached PDF are the live ones. Its subject is marked <strong>[TEST]</strong>, and no invoice is touched or counted as chased.
-      </div>
+    <div class="ivs-test">
+      <div><b>See it first</b><span>Sends you a reminder marked [TEST], built from a real unpaid invoice where you have one, and no invoice is touched or counted as chased.</span></div>
+      <button class="btn sm ink" type="button" id="ivs-remind-test" onclick="sendTestReminderEmail()">Send me a test</button>
     </div>
-  </div>
+  </section>
 
   <div class="modal-footer" role="dialog" aria-modal="true">
     <button class="btn" onclick="attemptCloseModal('invoice-settings')">Cancel</button>
