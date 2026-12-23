@@ -22,6 +22,7 @@ import './styles/colophon-popups.css';
 import './styles/colophon-filled.css';
 import './styles/colophon-rooms.css';
 import './styles/colophon-lists.css';
+import './styles/colophon-more.css';
 import './styles/fair-setup.css';
 import './styles/opencall-own.css';
 import { coverHtml, moveHtml, personHtml, renderTodayBento, showOnlyTodo, storeBarHtml, todoBoardHtml } from './features/bento.js';
@@ -9874,10 +9875,8 @@ async function handleImportFile(event) {
       if (modalTitle) modalTitle.textContent = 'Import order history';
       const warnBox = $('import-warning-box');
       if (warnBox) {
-        warnBox.style.background = '';
-        warnBox.style.borderLeftColor = '';
-        warnBox.style.color = '';
-        warnBox.innerHTML = `⚠ This will <strong>add</strong> these rows to the current book's history. It will not overwrite existing data. Stock and revenue will be recalculated.`;
+        warnBox.classList.remove('is-danger');
+        warnBox.innerHTML = 'These orders are <strong>added</strong> to this book\'s history. Nothing already there is changed. Stock and sales are worked out again.';
       }
       const confirmBtn = $('import-confirm-btn');
       if (confirmBtn) {
@@ -13467,16 +13466,14 @@ async function restoreBookDataFromSheets() {
 
     const warnBox = $('import-warning-box');
     if (warnBox) {
-      warnBox.style.background = 'var(--red-bg)';
-      warnBox.style.borderLeftColor = 'var(--red)';
-      warnBox.style.color = 'var(--red)';
-      warnBox.innerHTML = `⚠ Warning: Confirming this restore will <strong>OVERWRITE</strong> your entire local database state (sales, history, consignment ledger) for this book with the backup from Google Sheets.`;
+      warnBox.classList.add('is-danger');
+      warnBox.innerHTML = '<strong>This replaces everything recorded for this book</strong>: its sales, history and shop records become what is in the Google Sheet.';
     }
 
     const confirmBtn = $('import-confirm-btn');
     if (confirmBtn) {
       confirmBtn.setAttribute('onclick', 'confirmRestoreBookDataFromSheets()');
-      confirmBtn.innerHTML = `Restore database (${recordRows.length} rows)`;
+      confirmBtn.innerHTML = `Restore ${recordRows.length} record${recordRows.length === 1 ? '' : 's'}`;
     }
     setImportReady(true);
 
@@ -14678,7 +14675,7 @@ async function restoreBookFromBackup(id) {
   }
   _bookRestoreCtx = { id, snapshot };
   const sub = $('restore-book-subtitle');
-  if (sub) sub.innerHTML = `From snapshot taken <strong>${new Date(backup.createdAt).toLocaleString()}</strong>`;
+  if (sub) sub.innerHTML = `From the copy made ${escapeHtml(new Date(backup.createdAt).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' }))}`;
   renderBookRestorePicker();
   openM('restore-book');
 }
@@ -14689,7 +14686,7 @@ function renderBookRestorePicker() {
   const { snapshot } = _bookRestoreCtx;
   const ids = Object.keys(snapshot.BOOKS);
   if (!ids.length) {
-    host.innerHTML = '<div class="empty-state">This snapshot has no books.</div>';
+    host.innerHTML = '<div class="empty-state">There are no books in this backup.</div>';
     return;
   }
 
@@ -14710,20 +14707,17 @@ function renderBookRestorePicker() {
     const { s, missing, rank } = meta[bid];
     const empty = rank === 2;
     const badge = missing
-      ? '<span class="pill green" style="font-size:var(--text-2xs);">Missing · will be re-added</span>'
-      : '<span class="pill amber" style="font-size:var(--text-2xs);">In catalog · will be overwritten</span>';
-    const stat = empty
-      ? '<span style="color:var(--text3);">No recorded activity in this snapshot</span>'
-      : `<strong style="color:var(--on-inverse);">${escapeHtml(_restoreStatLine(s))}</strong>`;
+      ? '<span class="rb-tag is-missing">Not in your books now · will be added back</span>'
+      : '<span class="rb-tag">In your books now · will be replaced</span>';
     return `
-      <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border:var(--stroke-hair) solid var(--border);border-radius:var(--r2);background:rgba(255,255,255,.03);${empty ? 'opacity:.5;' : ''}">
-        <div style="width:8px;height:8px;border-radius:50%;background:${book.accent || 'var(--gold3)'};flex-shrink:0;"></div>
-        <div style="flex:1;min-width:0;">
-          <div style="font-weight:700;font-size:var(--text-base);color:var(--on-inverse);">${escapeHtml(book.title || bid)}</div>
-          <div style="font-size:var(--text-sm);margin-top:2px;">${stat}</div>
-          <div style="font-size:var(--text-xs);color:var(--text3);margin-top:3px;">${escapeHtml(book.author || '—')} · ${badge}</div>
+      <div class="rb-row${missing ? ' is-missing' : ''}${empty ? ' is-empty' : ''}">
+        ${coverHtml({ title: book.title || bid, author: book.author }, Math.max(0, ids.indexOf(bid)))}
+        <div class="rb-main">
+          <strong>${escapeHtml(book.title || bid)}</strong>
+          <span>${empty ? 'No sales or stock in this backup' : escapeHtml(_restoreStatLine(s))}</span>
+          ${badge}
         </div>
-        <button class="btn gold sm" onclick="applyBookRestore(${jsArg(bid)})">Restore</button>
+        <button type="button" class="btn" onclick="applyBookRestore(${jsArg(bid)})" aria-label="Restore ${escapeHtml(book.title || bid)}">Restore</button>
       </div>`;
   }).join('');
 }
@@ -18944,23 +18938,20 @@ function renderReminderReview() {
 
   if (count) count.textContent = `${batch.length} invoice${batch.length === 1 ? '' : 's'} · chased tomorrow`;
   const manyBooks = new Set(batch.map(r => r.bookId)).size > 1;
-  host.innerHTML = `<div class="tbl-wrap"><table class="tbl" style="font-size:var(--text-sm);">
-    <thead><tr><th>Customer</th><th>Invoice</th><th class="r">Amount</th><th class="r">Late</th><th></th></tr></thead>
-    <tbody>${batch.map(({ bookId, inv }) => {
-    const late = daysLate(inv, today());
+  host.innerHTML = `<div class="rr-list">${batch.map(({ bookId, inv }) => {
+    const late = daysLate(inv, today()) || 0;
     const book = BOOKS[bookId];
-    return `<tr>
-        <td style="font-weight:600;">${escapeHtml(inv.storeName) || '—'}<div style="font-size:var(--text-xs);color:var(--text3);font-weight:400;">${escapeHtml(inv.storeEmail) || 'no email'}${manyBooks && book ? ' · ' + escapeHtml(book.title) : ''}</div></td>
-        <td class="mono-num" style="font-size:var(--text-xs);">${escapeHtml(inv.num)}<div style="font-size:var(--text-xs);color:var(--text3);">due ${escapeHtml(fmtD(inv.dueDate))}</div></td>
-        <td class="r mono-num" style="font-weight:600;">${escapeHtml(invoiceAmountLabel(inv))}</td>
-        <td class="r"><span class="pill amber">● ${late || 0}d</span></td>
-        <td style="white-space:nowrap;text-align:right;">
-          <button class="btn sm gold" onclick="reminderReviewMarkPaid(${jsArg(inv.id)})" title="They already paid — settle it and send nothing">✓ Paid</button>
-          <button class="btn sm" style="margin-left:4px;" onclick="reminderReviewHoldOff(${jsArg(inv.id)})" title="They told you when they'll pay — hold off until then">📅 Hold off</button>
-        </td>
-      </tr>`;
-  }).join('')}</tbody>
-  </table></div>`;
+    return `<div class="rr-row">
+        ${personHtml(inv.storeName)}
+        <div class="rr-who"><strong>${escapeHtml(inv.storeName) || 'No name'}</strong><span>${escapeHtml(inv.storeEmail) || 'No email address'}${manyBooks && book ? ' · ' + escapeHtml(book.title) : ''}</span></div>
+        <div class="rr-inv"><strong class="mono-num">${escapeHtml(invoiceAmountLabel(inv))}</strong><span>${escapeHtml(inv.num)}, due ${escapeHtml(fmtD(inv.dueDate))}</span></div>
+        <span class="rr-late">${late} day${late === 1 ? '' : 's'} late</span>
+        <div class="rr-act">
+          <button type="button" class="btn" onclick="reminderReviewHoldOff(${jsArg(inv.id)})" title="They told you when they'll pay. No reminder goes out before then.">Hold off</button>
+          <button type="button" class="btn" onclick="reminderReviewMarkPaid(${jsArg(inv.id)})" title="They already paid. Settle it and send nothing.">Paid</button>
+        </div>
+      </div>`;
+  }).join('')}</div>`;
 }
 
 /** Settle one from the list — the same payment form the invoice view uses. */

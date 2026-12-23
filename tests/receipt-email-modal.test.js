@@ -57,12 +57,11 @@ describe('Email Receipt Import — inline Tax Centre sub-page', () => {
     expect(css).toContain('.email-dropzone.is-dragover');
   });
 
-  it('includes micro-icons for all Gmail search preset chips', () => {
-    expect(receiptsJs).toContain("icon: '🕒'");
-    expect(receiptsJs).toContain("icon: '📅'");
-    expect(receiptsJs).toContain("icon: '📎'");
-    expect(receiptsJs).toContain("icon: '🧾'");
-    expect(receiptsJs).toContain("icon: '📦'");
+  it('offers every Gmail search preset chip, in words without emoji', () => {
+    for (const label of ['Past 7 days', 'Past 30 days', 'Has a PDF or photo', 'Invoices & bills', 'Shipping costs']) {
+      expect(receiptsJs).toContain(`{ label: '${label}'`);
+    }
+    expect(receiptsJs).not.toMatch(/\{ icon: '[^']+', label: 'Past 7 days'/);
   });
 
   it('implements progressive disclosure for bulk category strip', () => {

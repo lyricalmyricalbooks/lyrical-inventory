@@ -39,6 +39,7 @@ const RECORDS = {
   'tc-trip-detail-body': { lead: 1, summary: [0, 5, 6] },
   'tc-cat-detail-body': { lead: 2, summary: [0, 5, 7] },
   'iv-modal-table-body': { lead: 0, summary: [3, 6] },
+  'import-preview-body': { lead: 0, summary: [1, 5] },
   'pos-confirm-items': { lead: 0, summary: [1, 2] },
 };
 let detailId = 0;

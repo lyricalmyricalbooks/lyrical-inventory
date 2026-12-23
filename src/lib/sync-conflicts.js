@@ -567,7 +567,7 @@ export function renderConflictItemHtml(entry) {
     + '</div>'
     + `<h3 class="sc-item-summary" id="sc-sum-${id}">${escapeHtml(describeRecord(entry))}</h3>`
     + '<p class="sc-item-note">This was changed on this device and on another one before they caught up with each other. '
-    + `This device's version is the one in your records now${nDiff ? ` — ${plural(nDiff, 'detail differs', 'details differ')}` : ''}.</p>`
+    + `This device's version is the one in your records now${nDiff ? `, and ${plural(nDiff, 'detail differs', 'details differ')}` : ''}.</p>`
     + renderCompareTableHtml(entry)
     + '<div class="sc-actions">'
     + `<button type="button" class="btn sm sys-target" onclick="keepSyncConflict(${jsArg(entry.id)})">Keep this device's version</button>`
