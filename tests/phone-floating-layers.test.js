@@ -18,10 +18,11 @@ test('the toast and the update banner are siblings after the app, so ~ selectors
 // After a register sale the Undo bar and the "Sale complete" message appear
 // together; the message used to cover Undo.
 test('messages rise above the register Charge / Undo bar while it is showing', () => {
-  const m = phone.match(/#pw-app:has\(#tab-pos\.active :is\(([^)]*\)[^)]*\)[^)]*)\)\) ~ \.toast \{\s*bottom: ([^;]+);/);
+  const m = phone.match(/#pw-app:is\((:has\(#tab-pos\.active[^{]*)\) ~ \.toast \{\s*bottom: ([^;]+);/);
   expect(m).not.toBeNull();
-  expect(m[1]).toContain('.fm-bar:not([hidden])');
-  expect(m[1]).toContain('.fm-undo:not([hidden])');
+  // Each bar has to be there and not hidden (never `:has(x:not([hidden]))`, which is slow).
+  expect(m[1]).toContain('.fm-bar):not(:has(#fm-bar[hidden]))');
+  expect(m[1]).toContain('.fm-undo):not(:has(#fm-undo[hidden]))');
   expect(m[2]).toBe('calc(var(--mnav-h) + 10px + 76px + var(--space-2) + env(safe-area-inset-bottom))');
 });
 

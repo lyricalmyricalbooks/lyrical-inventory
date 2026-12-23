@@ -623,7 +623,7 @@
   #tab-intel.ag-bulk > #intel-bulk {
     padding-bottom: calc(var(--mnav-h) + env(safe-area-inset-bottom, 0px));
   }
-  .pub-shell .app-header:has(.ag-trigger:not([hidden])) {
+  .pub-shell .app-header:has(.ag-trigger):not(:has(.ag-trigger[hidden])) {
     grid-template-columns: 44px minmax(0, 1fr) auto repeat(4, 44px);
   }
   .pub-shell .app-header .ag-trigger:not([hidden]) {

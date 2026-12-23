@@ -10187,6 +10187,27 @@ function ordersAlreadyCarryingPostage() {
     .map(expense => expense.shippingOrderNumber);
 }
 
+/**
+ * Every other order stays reachable below the ranked ones: a surname the
+ * matcher could not read must never become an order the owner cannot pick.
+ * Added when a list is about to open, not for every receipt at once: a few
+ * hundred receipts times every order was most of the page, and froze Shipping.
+ */
+function addOtherPostageOrders(select) {
+  if (!select.dataset.moreOrders) return;
+  delete select.dataset.moreOrders;
+  const shown = new Set(Array.from(select.options, option => option.value));
+  const group = document.createElement('optgroup');
+  group.label = 'All other orders';
+  group.innerHTML = getShippingReconciliationOrders().map((order) => {
+    const number = normalizeShippingOrderNumber(order.num);
+    return number && !shown.has(number)
+      ? `<option value="${escapeHtml(number)}">${escapeHtml(number)} · ${escapeHtml(order.shipName || order.customer || 'Customer')}</option>`
+      : '';
+  }).join('');
+  if (group.childElementCount) select.append(group);
+}
+
 function renderPostageMatchWorklist() {
   const host = $('postage-match-list');
   const count = $('postage-match-count');
@@ -10227,6 +10248,16 @@ function renderPostageMatchWorklist() {
 
   const canScan = anyAiReady(TAX_CENTER.settings);
 
+  if (!host.dataset.wired) {
+    host.dataset.wired = '1';
+    const fill = event => {
+      const select = event.target?.closest?.('select[data-more-orders]');
+      if (select) addOtherPostageOrders(select);
+    };
+    host.addEventListener('pointerdown', fill);
+    host.addEventListener('focusin', fill);
+  }
+
   host.innerHTML = expenses.map(expense => {
     const key = postageExpenseKey(expense);
     const reference = String(expense.ref || '').replace(/^shippo:/, '');
@@ -10239,18 +10270,6 @@ function renderPostageMatchWorklist() {
       const label = `${match.orderNumber} · ${match.orderName || 'Customer'}`;
       return `<option value="${escapeHtml(match.orderNumber)}"${match === best ? ' selected' : ''}>${escapeHtml(label)}</option>`;
     }).join('');
-    // Every other order stays reachable below the ranked ones: a surname the
-    // matcher could not read must never become an order the owner cannot pick.
-    // ⚡ Bolt Optimization: Replace chained .filter().some().map().join() passes with O(1) Set lookups and a single imperative loop
-    const matchedOrderNumbers = new Set(matches.map(m => m.orderNumber));
-    const restParts = [];
-    for (const order of orders) {
-      const number = normalizeShippingOrderNumber(order.num);
-      if (!number || matchedOrderNumbers.has(number)) continue;
-      restParts.push(`<option value="${escapeHtml(number)}">${escapeHtml(number)} · ${escapeHtml(order.shipName || order.customer || 'Customer')}</option>`);
-    }
-    const rest = restParts.join('');
-
     const tierPill = best
       ? `<span class="postage-match-tier ${best.tier}">${best.tier === 'confident' ? 'Strong match' : best.tier === 'likely' ? 'Likely match' : 'Weak match'}</span>`
       : '<span class="postage-match-tier none">No name match yet</span>';
@@ -10298,10 +10317,9 @@ function renderPostageMatchWorklist() {
         ${tierPill}
         ${reason}
         <label class="sr-only" for="${postageRowDomId(key, 'order')}">Order for this postage</label>
-        <select id="${postageRowDomId(key, 'order')}" onchange="this.dataset.userPicked='1'">
+        <select id="${postageRowDomId(key, 'order')}" data-more-orders="1" onchange="this.dataset.userPicked='1'">
           <option value="">Select an order</option>
           ${options}
-          ${rest ? `<optgroup label="All other orders">${rest}</optgroup>` : ''}
         </select>
       </div>
 
@@ -10353,7 +10371,10 @@ function refreshPostageRowSuggestion(key) {
   // Only move the selection while it is still a suggestion. Once the owner has
   // deliberately chosen an order, typing must not silently steer it elsewhere.
   const untouched = select.dataset.userPicked !== '1';
-  if (untouched && best) select.value = best.orderNumber;
+  if (untouched && best) {
+    addOtherPostageOrders(select);   // the new best may not be in the short list
+    select.value = best.orderNumber;
+  }
 }
 
 async function linkPostageExpense(key) {

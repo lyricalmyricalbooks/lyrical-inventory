@@ -815,6 +815,9 @@ function renderCustomersAudience() {
       + ` · from ${srcStr}`;
   }
 
+  // The look sheets lay a table with buyers in it out as rows. A class, not
+  // `:has(.cust-actions-cell)`: that made the browser restyle every screen.
+  body.closest('table')?.classList.toggle('cust-tbl', list.length > 0);
   body.innerHTML = list.length
     ? list.map(r => {
       const sup = _isCustomerSuppressed(r.email);

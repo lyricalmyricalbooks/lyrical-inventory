@@ -659,7 +659,7 @@
   /* At the register, a sale shows the Undo bar and a "Sale complete" message at
      the same moment. The message sat right over Undo; while the Charge or Undo
      bar is up, messages sit above it instead (bar: 56px button, padding, outline). */
-  #pw-app:has(#tab-pos.active :is(.pos-layout[data-mobile-view="books"] .fm-bar:not([hidden]), .fm-undo:not([hidden]))) ~ .toast {
+  #pw-app:is(:has(#tab-pos.active .pos-layout[data-mobile-view="books"] .fm-bar):not(:has(#fm-bar[hidden])), :has(#tab-pos.active .fm-undo):not(:has(#fm-undo[hidden]))) ~ .toast {
     bottom: calc(var(--mnav-h) + 10px + 76px + var(--space-2) + env(safe-area-inset-bottom));
   }
   /* "New version available" covered the bottom bar's buttons. It now sits just
@@ -1332,7 +1332,7 @@
     padding: var(--space-3) var(--space-4);
     align-items: center;
   }
-  #exp-body > tr.phone-record:has(> td > input[type="checkbox"]) {
+  #exp-body > tr.phone-record.is-selectable {
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
   /* The description cell hands its text and its Details button to the card grid. */
@@ -1341,7 +1341,7 @@
   #exp-body > tr.phone-record > td:first-child { position: static !important; box-shadow: none !important; background: transparent !important; }
   #exp-body > tr.phone-record > td.phone-record-lead { display: contents !important; }
   #exp-body > tr.phone-record > td.phone-record-lead > .phone-record-toggle { grid-column: 1 / -1 !important; grid-row: 3 !important; min-height: 44px; margin-top: 0; }
-  #exp-body > tr.phone-record:has(> td > input[type="checkbox"]) > td.phone-record-lead > .phone-record-toggle { grid-column: 2 / -1 !important; }
+  #exp-body > tr.phone-record.is-selectable > td.phone-record-lead > .phone-record-toggle { grid-column: 2 / -1 !important; }
   #exp-body > tr.phone-record > td[data-phone-label="Amount"] { grid-column: 2 !important; grid-row: 1 !important; text-align: right !important; font-weight: 700; font-size: var(--text-md); align-self: center; }
   #exp-body > tr.phone-record > td[data-phone-label="Amount"]::before { display: none; }
   #exp-body > tr.phone-record > td[data-phone-label="Date"] { grid-column: 1 !important; grid-row: 2 !important; }
@@ -1356,16 +1356,16 @@
   #exp-body > tr.phone-record > td[data-phone-label="Receipt"]::before { display: none; }
   #exp-body > tr.phone-record > td[data-phone-label="Receipt"] > .pill { border-radius: var(--r2); border: var(--stroke-hair) solid currentColor; }
   #exp-body > tr.phone-record > td[data-phone-label="Receipt"] > .exp-add-receipt { margin-left: 0; }
-  #exp-body > tr.phone-record:has(> td > input[type="checkbox"]) > td[data-phone-label="Select"] { grid-column: 1 !important; grid-row: 1 / span 3 !important; align-self: center; }
-  #exp-body > tr.phone-record:has(> td > input[type="checkbox"]) > td.phone-record-lead { grid-column: 2 !important; grid-row: 1 !important; }
-  #exp-body > tr.phone-record:has(> td > input[type="checkbox"]) > td[data-phone-label="Amount"] { grid-column: 3 !important; }
-  #exp-body > tr.phone-record:has(> td > input[type="checkbox"]) > td[data-phone-label="Date"] { grid-column: 2 !important; }
-  #exp-body > tr.phone-record:has(> td > input[type="checkbox"]) > td[data-phone-label="Receipt"] { grid-column: 3 !important; }
-  #exp-body > tr.phone-record:has(> td > input[type="checkbox"]) > td[data-phone-label="Select"] input[type="checkbox"] { width: var(--target-min); height: var(--target-min); margin: 0; }
+  #exp-body > tr.phone-record.is-selectable > td[data-phone-label="Select"] { grid-column: 1 !important; grid-row: 1 / span 3 !important; align-self: center; }
+  #exp-body > tr.phone-record.is-selectable > td.phone-record-lead { grid-column: 2 !important; grid-row: 1 !important; }
+  #exp-body > tr.phone-record.is-selectable > td[data-phone-label="Amount"] { grid-column: 3 !important; }
+  #exp-body > tr.phone-record.is-selectable > td[data-phone-label="Date"] { grid-column: 2 !important; }
+  #exp-body > tr.phone-record.is-selectable > td[data-phone-label="Receipt"] { grid-column: 3 !important; }
+  #exp-body > tr.phone-record.is-selectable > td[data-phone-label="Select"] input[type="checkbox"] { width: var(--target-min); height: var(--target-min); margin: 0; }
   /* With the bulk-select box, detail fields stack down the right-hand two columns
      so the description keeps its width when Details is open. */
-  #exp-body > tr.phone-record:has(> td > input[type="checkbox"]) > td.phone-record-detail,
-  #exp-body > tr.phone-record:has(> td > input[type="checkbox"]) > td[data-phone-label="Actions"] { grid-column: 2 / -1 !important; }
+  #exp-body > tr.phone-record.is-selectable > td.phone-record-detail,
+  #exp-body > tr.phone-record.is-selectable > td[data-phone-label="Actions"] { grid-column: 2 / -1 !important; }
   /* The actions cell (Remove, or Approve / Reject on a pending row) sits behind
      Details, except on a pending row where approval must stay in view. */
   #exp-body > tr.phone-record:not(.phone-record-open):not(.is-awaiting) > td[data-phone-label="Actions"] { display: none !important; }
@@ -1513,7 +1513,7 @@
      date row grows to the pencil's height so the two never overlap. */
   #tab-history .tbl tr.hist-row { position: relative; }
   #tab-history #hist-body tr.hist-row .edit-btn { position: absolute; right: var(--space-4); bottom: var(--space-3); }
-  #tab-history .tbl tr.hist-row:has(.btn-hist-action) > td:nth-child(9) { display: flex; align-items: center; min-height: 28px; }
+  #tab-history .tbl tr.hist-row.has-label-button > td:nth-child(9) { display: flex; align-items: center; min-height: 28px; }
   #tab-history #import-btn { width: 100%; justify-content: center; }
   /* The header row stacks heading over button; stretch it so the Import button reaches the
      same right edge as the search card and cards beneath instead of stopping short of it. */

@@ -5973,6 +5973,7 @@ function renderBatchExpenseRows() {
   const wrap = $('bx-rows');
   if (!wrap) return;
   const rows = _batchExpenseRows;
+  wrap.closest?.('.modal')?.classList.toggle('is-bx-empty', !rows.length);
 
   if (!rows.length) {
     wrap.innerHTML = `<div class="empty-state bx-empty">Nothing staged yet. Drop your receipts above, or add a row to type one in by hand.</div>`;

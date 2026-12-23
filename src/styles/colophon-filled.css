@@ -84,7 +84,7 @@ html:scope:not(#_):not(#__):not(#___):not(#____):not(#_____) {
 
   /* ── Backups: three cards that line up ── */
   #tab-backups .phone-backup-grid .btn { min-height: 44px; } #tab-backups .phone-backup-grid .sheets-setup, #tab-backups .phone-backup-grid .sheets-setup * { text-align: left !important; } #tab-backups .phone-backup-grid .btn { width: auto !important; max-width: 100%; align-self: flex-start; white-space: nowrap !important; } #tab-backups .phone-backup-grid .sheets-setup:last-child p { margin-bottom: 14px !important; }
-  #tab-backups #import-one-info:not(:has(*)), #tab-backups #import-info { font-size: 13px !important; } /* token-ok: Colophon type scale */
+  #tab-backups #import-one-info, #tab-backups #import-info { font-size: 13px !important; } /* token-ok: Colophon type scale */
 
   /* ── Bank check: the guessed category shows in full ── */
   .bank-row-review .bank-cat-trigger { font-size: 12.5px !important; padding: 0 10px !important; } /* token-ok: Colophon type scale */
