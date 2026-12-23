@@ -32,7 +32,9 @@ export function questionTools({ tools, mayPrepare = false, website = false, shop
     }
     if (name === 'planJob') {
       try {
-        return evidenceForModel(await layOut(args || {}));
+        const job = args || {};
+        // A one-day fair often comes with only its last day filled in.
+        return evidenceForModel(await layOut(job.job === 'fair' && job.to && !job.from ? { ...job, from: job.to } : job));
       } catch (e) {
         return { error: e.message };
       }

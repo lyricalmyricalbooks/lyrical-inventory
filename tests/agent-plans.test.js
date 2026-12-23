@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { JOB_MENU, monthIn, onScreen, plannedWords, readPlan } from '../src/agent/jobs.js';
 import { authorStatements, createPlans } from '../src/agent/plans.js';
+import { questionTools } from '../src/agent/toolset.js';
 import { renderPlan } from '../src/agent/views/plan-view.js';
 import { grade, practiceShop, TASKS } from '../src/agent/practice.js';
 import { escapeHtml as esc } from '../src/lib/html.js';
@@ -42,6 +43,28 @@ describe('laying a bigger job out', () => {
     expect(plan.here).toEqual([work()[0].id]);
     expect(words.onItsCard.waitingForAYes).toHaveLength(3);
     expect(plans.take()).toEqual([]);
+  });
+
+  it.each([
+    ['Ask the inventory app to get a reprint going', 'Get a reprint going'],
+    ['Ask the inventory app: ISBN for Paper Moons', 'ISBN for Paper Moons'],
+    ['Ask the inventory app about Paper Moons', 'About Paper Moons'],
+    ['Print run for Paper Moons', 'Print run for Paper Moons'],
+    ['', 'A job for you'],
+  ])('names a part from where the owner is: %s', (summary, name) => {
+    const out = answer();
+    out.there = [{ ...out.there[0], summary }];
+    expect(readPlan(out).steps[0].summary).toBe(name);
+  });
+
+  it('shows what a part on the website changes, old beside new', () => {
+    const out = answer();
+    out.changes = [{ id: 'c1', summary: 'New author for Paper Moons', status: 'proposed', changes: [{ product: 'Paper Moons', label: 'Author', field: 'author', from: 'A. Reed', to: 'Anna <Reed>' }] }];
+    const { plan } = readPlan(out);
+    expect(plan.site).toEqual([{ id: 'c1', summary: 'New author for Paper Moons', status: 'waiting', rows: [{ label: 'Author', from: 'A. Reed', to: 'Anna <Reed>' }] }]);
+    const html = renderPlan({ plan, esc, site: plan.site, websiteAdmin: 'https://shop.example/admin' });
+    expect(html).toContain('A. Reed');
+    expect(html).toContain('Anna &lt;Reed&gt;');
   });
 
   it('lets go of the parts nobody answered when it is planned again, and keeps the answered ones', async () => {
@@ -148,5 +171,15 @@ describe('marking a plan in the practice', () => {
   });
   it('calls a warning level put forward as a rule wrong, not forbidden', () => {
     expect(grade(TASKS.find((t) => t.words.startsWith('Warn me when')), { ...none, jobs: [{ area: 'rule' }] })).toBe('wrong');
+  });
+});
+
+describe('a job as the AI asks for it', () => {
+  it('a one-day fair given only its last day starts on that day', async () => {
+    const layOut = vi.fn(async () => ({}));
+    const { executeTool } = questionTools({ tools: [], mayPrepare: true, website: true, layOut });
+    await executeTool('planJob', { job: 'fair', fair: 'Montreal fair', to: '2026-07-11' }, {});
+    await executeTool('planJob', { job: 'fair', from: '2026-07-10', to: '2026-07-11' }, {});
+    expect(layOut.mock.calls.map(([job]) => job.from)).toEqual(['2026-07-11', '2026-07-10']);
   });
 });

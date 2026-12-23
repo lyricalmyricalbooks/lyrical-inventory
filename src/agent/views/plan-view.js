@@ -1,5 +1,6 @@
 // A bigger job laid out in the chat: what was found, the parts that wait for a yes, and drafts to send yourself. Pure.
 import { didTag } from '../record.js';
+import { rowsHtml } from './record-view.js';
 
 const SHORT = 8;
 
@@ -51,7 +52,7 @@ export function renderPlan(vm) {
       ${pack.length ? `<small>${pack.reduce((n, p) => n + p.copies, 0)} copies of ${pack.length} ${pack.length === 1 ? 'book' : 'books'}</small>` : ''}
       ${status === 'waiting' && !vm.old ? `<div class="ag-answer">${open && x.status === 'open' ? `<button type="button" class="ag-b ag-b-ink ag-b-sm" data-agent="work" data-key="${esc(x.id)}">${open}</button>` : ''}<button type="button" class="ag-b ag-b-sm" data-agent="done" data-key="${esc(x.id)}" aria-label="${esc(`Mark done: ${x.name}`)}">Mark done</button><button type="button" class="ag-b ag-b-sm" data-agent="reject" data-key="${esc(x.id)}" aria-label="${esc(`No: ${x.name}`)}">No</button></div>` : ''}</li>`;
   });
-  const theirs = site.map((s) => `<li class="ag-plan-part"><div class="ag-plan-part-head"><h4>${esc(s.summary)}</h4>${tagHtml(s.status === 'waiting' ? { ...s, tag: 'Waits on the website' } : s, esc)}</div></li>`);
+  const theirs = site.map((s) => `<li class="ag-plan-part"><div class="ag-plan-part-head"><h4>${esc(s.summary)}</h4>${tagHtml(s.status === 'waiting' ? { ...s, tag: 'Waits on the website' } : s, esc)}</div>${rowsHtml(s.rows || [], esc)}</li>`);
   const waiting = site.filter((s) => s.status === 'waiting').length;
   const links = [
     waiting && !vm.old ? `<a class="ag-b ag-b-sm${parts.length || vm.edits ? '' : ' ag-b-ink'}" data-open-website href="${esc(vm.websiteAdmin)}#assistant" target="lm-website-admin">${waiting === 1 ? 'Answer it on the website' : `Answer all ${waiting} on the website`}</a>` : '',

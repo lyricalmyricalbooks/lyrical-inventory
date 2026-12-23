@@ -163,12 +163,17 @@ const boolean = () => ({
  */
 const expenseCategory = () => ({
   type: 'choice',
-  coerce: (raw) => canonicalExpenseCategory(str(raw), ''),
+  // "office supplies" is the app's "Office Supplies".
+  coerce: (raw, ctx) => {
+    const v = canonicalExpenseCategory(str(raw), '');
+    const known = Array.isArray(ctx?.expenseCategories) ? ctx.expenseCategories : [];
+    return known.find((c) => c.toLowerCase() === v.toLowerCase()) || v;
+  },
   validate: (v, _rec, _raw, ctx) => {
     if (!v) return 'a category is required';
     const known = ctx && ctx.expenseCategories;
     if (Array.isArray(known) && known.length && !known.includes(v)) {
-      return `"${v}" is not one of this app's categories`;
+      return `"${v}" is not one of this app's categories, which are: ${known.join(', ')}`;
     }
     return null;
   },
@@ -304,7 +309,7 @@ export function prepareFieldValue(target, field, rawValue, ctx = {}) {
         : `"${str(target)}" is not a kind of record this app can change.`,
     };
   }
-  const value = spec.coerce(rawValue);
+  const value = spec.coerce(rawValue, ctx);
   const why = spec.validate(value, null, rawValue, ctx);
   if (why) return { ok: false, error: `${spec.label} could not be set to "${str(rawValue)}" — ${why}.` };
   return { ok: true, value, spec };
