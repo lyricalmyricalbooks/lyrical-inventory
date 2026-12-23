@@ -96,6 +96,8 @@ export async function runWebsiteTool(name, args = {}, ask = askStockroomClaude) 
 
 const FIELDS = { listPrice: 'Price', title: 'Name', isbn: 'ISBN' };
 export const fromWebsite = (x) => x?.kind === 'work' && x.from === 'website';
+/** A job worked out elsewhere: the website's request, or one part of a bigger job planned here (jobs.js). */
+export const handedOver = (x) => fromWebsite(x) || (x?.kind === 'work' && x.from === 'plan');
 
 /** The changes a website card asks for: only a book's own price, name or ISBN, whatever else it might hold. */
 export function websiteEdits(x) {

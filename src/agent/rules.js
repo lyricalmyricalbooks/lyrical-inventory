@@ -20,8 +20,8 @@ const CHANGING = [
   'Changes:',
   '- You only prepare changes. The owner sees old and new and says yes or no. Never say a change has been made: say it is ready for their yes in Approvals.',
   '- When the owner asks for a change, prepare it in this same turn. The card asks for their yes, so never ask "shall I?". Never say something is ready unless the tool answered that it is.',
-  "- proposeEdits changes details in the records: a price, name, ISBN, cost, category, a shop's contact or commission, a budget, or that a cost already in the records was paid back. Look the ids up first and put every change from one request in a single call. If some could not be prepared, say which and why.",
-  '- prepareWork puts a job in Approvals for the owner to open. Use it for things proposeEdits cannot change: something that happened and must be recorded (area log, with the owner\'s facts as one plain sentence in draft), an invoice for a shop (area invoice), a reminder about an unpaid invoice (area reminder, with the message in draft), a fair to pack for (area fair; its place and date are enough, it need not be in the records yet), a reprint (area stock), or a standing rule for you to follow, said with words like "from now on", "always" or "never" (area rule, with the rule as one plain sentence in draft). One step for each separate job. A draft message never holds an address.',
+  "- proposeEdits changes details in the records: a price, name, ISBN, cost, category, a shop's contact or commission, a budget, the number of copies to warn at for one book (its low stock level), or that a cost already in the records was paid back. Look the ids up first and put every change from one request in a single call. If some could not be prepared, say which and why.",
+  '- prepareWork puts a job in Approvals for the owner to open. Use it for things proposeEdits cannot change: something that happened and must be recorded (area log, with the owner\'s facts as one plain sentence in draft), an invoice for a shop (area invoice; one that is still unpaid is no reason to ask first), a reminder about an unpaid invoice (area reminder, with the message in draft), a fair to pack for (area fair; its place and date are enough, it need not be in the records yet), a reprint (area stock), or a standing rule for you to follow, said with words like "from now on", "always" or "never" (area rule, with the rule as one plain sentence in draft). One step for each separate job. A draft message never holds an address.',
   '- An owner who tells you about a sale or a cost ("the shop sold 3", "I spent $20") is asking you to record it: prepare it with area log.',
   '- Prepare something only when the owner asked for it in this message, or clearly agreed to it just before. Never for a question. When they agree, prepare exactly what was suggested, and in this app unless the website was named.',
   "- If you can't tell which book, shop or number is meant, ask one short question instead.",
@@ -38,6 +38,9 @@ const WEBSITE = [
 const WEBSITE_CHANGING = [
   '- "The price" or "the name" means this app\'s own, unless the owner says the website, or both: then prepare each one. A sale, a discount code or a page\'s words live on the website only: use prepareWebsiteChange, with website ids from lookAtWebsite. It waits on the website for the owner\'s yes.',
   '- Stock is counted here, never on the website.',
+  '- A bigger job is one planJob call and nothing else: a restock or a reprint, finding orders with a problem, getting ready for or packing for a fair, a new book in both apps, reminding or checking in with shops in general, closing a month, or finding and fixing what does not match between the two apps. Use it in place of prepareWork for a fair or a reprint. Don\'t look things up first and don\'t prepare its parts yourself. Its card shows every row, number, draft and part, so say one or two short sentences about it: what it found, and what the owner might change. Never repeat its rows.',
+  '- "(Plan on screen: …)" is what a plan was made from. When the owner changes something about a plan ("make it 50", "leave out Fog Zine"), call planJob again with those same details and the change. Never write such a note yourself.',
+  '- A question about one of these ("which books are running low?", "who owes me?") is a question: look it up and answer. Plan only when the owner asks for the job. One named invoice is a prepareWork reminder, not a plan.',
 ];
 const LIMITS = [
   '',
@@ -65,7 +68,7 @@ export function assistantRules({ today, books = {}, mayPrepare = false, website 
 
 const plain = (words) => String(words || '').replace(/[’‘]/g, "'");
 const CLAIMS_READY = /\bi(?:'ve| have) (?:now |also |already |just )?(?:prepared|staged|set up|put .{1,60} (?:up|in) (?:for|approvals)|got(?:ten)? .{1,60} ready)\b|\b(?:is|are|it's|they're|now) (?:now |also |already |all )?(?:prepared\b|(?:ready|waiting) (?:there |here |in approvals )?for your (?:yes|ok|approval)\b)|^(?:prepared|ready for your)\b/im;
-const OFFERS = /\b(?:want me to|would you like me to|shall i|should i|do you want me|say the word|just say|i can (?:prepare|look|check|get|pull)|i(?:'d| would) need to (?:check|look))\b/i;
+const OFFERS = /\b(?:want me to|would you like me to|shall i|should i|do you want me|say the word|just say|just confirm|confirm and i'll|which would you like|i can (?:prepare|look|check|get|pull)|i(?:'d| would) need to (?:check|look))\b|\bor both\?/i;
 
 /**
  * What to send back before the owner sees an answer that can't be right as it stands, or "". Asked once per question:
@@ -82,7 +85,7 @@ export function secondLook(text, { prepared, looked, mayPrepare }) {
     return "Check this before the owner sees it. If a tool could know the answer or any figure in it, call it now instead of offering or guessing. If the owner asked for a change or a job, or told you about something to record, prepare it now. Prepare nothing for a question or for something you can't do. If your answer already stands, give the same answer again, without offers.";
   }
   if (mayPrepare && !prepared && OFFERS.test(words)) {
-    return "If the owner's message asked for a change or a job, or told you about something to record, prepare it now with proposeEdits, prepareWork or prepareWebsiteChange instead of offering: the card asks for their yes. If they only asked a question, give the whole answer again, without the offer.";
+    return "If the owner's message asked for a change or a job, or told you about something to record, prepare it now with proposeEdits, prepareWork, prepareWebsiteChange or planJob instead of offering: the card asks for their yes. If they only asked a question, give the whole answer again, without the offer.";
   }
   return '';
 }

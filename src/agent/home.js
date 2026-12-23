@@ -5,6 +5,7 @@ import { sharedDesk } from './shared-desk.js';
 import { localEntries, mergeRecord, websiteEntries } from './record.js';
 import { ICONS, noteRows, renderNote, renderRules, renderYes, renderYesBar } from './views/note-view.js';
 import { renderEntry, renderFind, renderRecordList } from './views/record-view.js';
+import { JOB_MENU } from './jobs.js';
 import { websiteAdmin } from '../lib/app-switch.js';
 import './home.css';
 
@@ -15,7 +16,7 @@ const wide = () => window.matchMedia?.('(min-width: 900px)').matches !== false;
 
 /**
  * host: { uid, esc, patch(node, html), listen, records(), needs(), ready(), resting(), busyWith() (a card is being
- * checked), fixHtml, intel(), warn, clearError, ask, teach(id, wanted), forget(id) }.
+ * checked), linked() (the website answers), planned(job, words), plans(), fixHtml, intel(), warn, clearError, ask, teach(id, wanted), forget(id) }.
  */
 export function createHome(host) {
   const { esc, patch, listen } = host;
@@ -26,11 +27,12 @@ export function createHome(host) {
   desk.innerHTML = `<section class="ag-tile ag-chat" aria-label="Chat">
       <div class="ag-talk-head"><button type="button" class="ag-b ag-b-sm" data-agent="today">Today's list</button><span data-slot="model"></span><button type="button" class="ag-b ag-b-sm" data-agent="new-chat">New chat</button></div>
       <div class="ag-scroll"><div data-slot="draft"></div><div class="ag-note" data-part="note"></div><div data-slot="conversation"></div><div id="ag-home-ledger"></div><div data-part="yes-bar"></div></div>
-      <form class="ag-asks" id="ag-ask-form"><label class="sr-only" for="ag-ask">Ask, or tell me what happened</label>
+      <form class="ag-asks" id="ag-ask-form"><button type="button" class="ag-round ag-jobs" popovertarget="ag-jobs" aria-label="Bigger jobs" title="Bigger jobs" hidden>${ICONS.jobs}</button><label class="sr-only" for="ag-ask">Ask, or tell me what happened</label>
         <textarea id="ag-ask" rows="1" enterkeyhint="send" autocomplete="off" placeholder="Ask, or tell me what happened"></textarea>
         <button type="button" class="ag-round ag-mic" data-agent="voice" data-key="home" aria-label="Speak" title="Speak">${ICONS.mic}</button>
         <button type="submit" class="ag-round ag-send" aria-label="Ask" title="Ask">${ICONS.send}</button>
         <button type="button" class="ag-round ag-send ag-stop" data-agent="stop" aria-label="Stop" title="Stop" hidden>${ICONS.stop}</button></form>
+      <div class="cl-menu ag-jobs-menu" id="ag-jobs" popover aria-label="Bigger jobs">${JOB_MENU.map((j, i) => `<button type="button" class="cl-menu-item" data-agent="job-pick" data-key="${i}"><span><strong>${esc(j.title)}</strong><small>${esc(j.sub)}</small></span></button>`).join('')}</div>
     </section>
     <div class="ag-side"><section class="ag-tile ag-yes" data-part="yes" aria-label="Needs your yes"></section><section class="ag-tile ag-rules" data-part="rules" aria-label="Your rules"></section></div>
     <section class="ag-tile ag-record" aria-label="Record">${renderFind({ esc })}<div class="ag-record-scroll" data-part="record"></div></section>
@@ -110,6 +112,7 @@ export function createHome(host) {
     desk.querySelector('.ag-stop').hidden = !busy;
     desk.querySelector('.ag-send:not(.ag-stop)').hidden = busy;
     desk.querySelector('.ag-mic').hidden = busy;
+    desk.querySelector('.ag-jobs').hidden = busy || !host.linked?.();
     el('ag-ask')?.setAttribute('placeholder', showsTalk() ? 'Ask a follow-up' : 'Ask, or tell me what happened');
     paintNote(needs);
     patch(part('yes'), renderYes({ rows: yes, esc }));
@@ -202,7 +205,29 @@ export function createHome(host) {
     if (!mark.problem) void tell().catch(() => {});
   }
 
+  async function planned(job, words) {
+    talking = true;
+    host.redraw();
+    await host.planned(job, words);
+  }
+
   const acts = {
+    'job-pick'(at) {
+      const { job, words, title } = JOB_MENU[at];
+      el('ag-jobs').hidePopover?.();
+      if (job) return planned(job, title);
+      const box = el('ag-ask');
+      box.value = words;
+      box.focus();
+      box.setSelectionRange(words.length, words.length);
+    },
+    job(key) {
+      const { job, words } = JSON.parse(key);
+      return host.linked?.() ? planned(job, words) : host.ask(words);
+    },
+    'plan-numbers': (key) => host.plans().acts['plan-numbers'](key),
+    'plan-back': (key) => host.plans().acts['plan-back'](key),
+    'plan-side': (key) => host.plans().acts['plan-side'](key),
     wrong() {
       mark.open = true;
       paintRecord();
@@ -268,12 +293,23 @@ export function createHome(host) {
 
   listen(desk, 'intel-drawn', toLatest);
   listen(desk, 'keydown', (e) => {
+    if (e.key === 'Enter' && e.target.dataset?.planRow) {
+      e.preventDefault();
+      e.target.closest('.ag-plan').querySelector('[data-agent="plan-numbers"]')?.click();
+      return;
+    }
     if (e.key !== 'Enter' || e.shiftKey || e.isComposing || !['ag-ask', 'ag-rule', 'ag-wrong'].includes(e.target.id)) return;
     e.preventDefault();
     e.target.form.requestSubmit();
   });
   let later;
   listen(desk, 'input', (e) => {
+    const row = e.target.dataset?.planRow;
+    if (row) {
+      const card = e.target.closest('.ag-plan');
+      card.dataset.typing = 'on';
+      host.plans().type(card.dataset.plan, row, e.target.value);
+    }
     if (e.target.id !== 'ag-find') return;
     clearTimeout(later);
     later = setTimeout(() => { log.words = e.target.value.trim(); void loadRecord(); }, 300);

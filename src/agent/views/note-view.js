@@ -13,6 +13,7 @@ export const ICONS = {
   settings: icon('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'),
   send: icon('<path d="M12 19V5M6 11l6-6 6 6"/>'),
   stop: icon('<rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/>'),
+  jobs: icon('<path d="M11 6h9M11 12h9M11 18h9M4 6l1.500 1.500L8 5M4 12l1.500 1.500L8 11M4 18l1.500 1.500L8 17"/>'),
   mic: icon('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'),
 };
 const TRUCK = '<path d="M3 6h11v11H3zM14 10h4l3 3v4h-7"/><circle cx="7.500" cy="18" r="1.800"/><circle cx="17" cy="18" r="1.800"/>';
@@ -55,7 +56,7 @@ export function noteRows({ note = null, shop = [], websiteAdmin = '' } = {}) {
     .filter((i) => kinds.includes(i.id.split('-')[0]) !== not && !(money.length && i.id.startsWith('owed')))
     .map((i) => ({
       look: i.id.split('-')[0], title: i.title, detail: i.sub, label: i.action.label, short: i.action.short,
-      ...(i.action.tab ? { href: `${websiteAdmin}#${i.action.tab}` } : { action: 'ask-question', key: i.action.ask }),
+      ...(i.action.tab ? { href: `${websiteAdmin}#${i.action.tab}` } : i.action.job ? { action: 'job', key: JSON.stringify({ job: i.action.job, words: i.title }) } : { action: 'ask-question', key: i.action.ask }),
     }));
   // Two of the late shops at most before the rest, so one long week of invoices never hides everything else.
   return [...theirs(['orders', 'low']), ...money.slice(0, 2), ...theirs(['orders', 'low'], true), ...rest, ...money.slice(2)];

@@ -133,6 +133,7 @@ function storeEvidence(stores, ledger, today) {
         ledgerShelf: 0,
         lastActivity: null,
         unbilled: [],
+        soldNotInvoiced: 0,
       },
     ]),
   );
@@ -140,7 +141,10 @@ function storeEvidence(stores, ledger, today) {
     const store = byStore.get(e.storeId);
     if (!store || e.voided || !['Shipment', 'Return', 'Sale'].includes(e.type)) continue;
     store.ledgerShelf += (e.type === 'Shipment' ? 1 : -1) * count(e.qty);
-    if (e.type === 'Sale' && e.status === 'pending' && !e.invoiceId && e.id != null) store.unbilled.push(e.id);
+    if (e.type === 'Sale' && e.status === 'pending' && !e.invoiceId && e.id != null) {
+      store.unbilled.push(e.id);
+      store.soldNotInvoiced += count(e.qty);
+    }
     if (days(today, e.date) >= 0 && (!store.lastActivity || e.date > store.lastActivity))
       store.lastActivity = e.date;
   }
@@ -342,7 +346,12 @@ export function executeTool(name, args, ctx) {
     ...report,
     rows: report.rows
       .slice(0, 40)
-      .map((row) => ({ ...row, stock: row.stock && { ...row.stock, evidence: undefined } })),
+      .map((row) => ({
+        ...row,
+        stock: row.stock && { ...row.stock, evidence: undefined },
+        // Ledger ids are for the app's own buttons. The AI once read one as a number of copies.
+        ...(row.stores ? { stores: row.stores.map((st) => ({ ...st, unbilled: undefined })) } : {}),
+      })),
     signals: report.signals.slice(0, 60),
     totalBooks: report.rows.length,
     totalSignals: report.signals.length,

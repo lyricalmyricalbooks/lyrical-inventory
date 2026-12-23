@@ -3,17 +3,19 @@
 import { shopTool, executeTool } from './planner.js';
 import { workTool, prepareWork, evidenceForModel } from './work.js';
 import { websiteTools, isWebsiteTool, runWebsiteTool } from './website.js';
+import { jobTool } from './jobs.js';
 import { secondLook } from './rules.js';
 
 /** The tools that put something in front of the owner. Without `mayPrepare` they aren't offered, and can't be run. */
-export const PREPARES = new Set(['proposeEdits', 'prepareWork', 'prepareWebsiteChange']);
+export const PREPARES = new Set(['proposeEdits', 'prepareWork', 'prepareWebsiteChange', 'planJob']);
 
 /**
  * deps: { tools (the record look-ups), mayPrepare, website (is the link on), shop() → the planner's context,
- * stage(steps) → what was put in Approvals, askWebsite (website.js's ask), before(name) }.
+ * stage(steps) → what was put in Approvals, layOut(input) → a bigger job planned, in words for the AI, askWebsite
+ * (website.js's ask), before(name) }.
  */
-export function questionTools({ tools, mayPrepare = false, website = false, shop, stage, askWebsite, before }) {
-  const offered = [...tools, ...(shop ? [shopTool, workTool] : []), ...(website ? websiteTools : [])]
+export function questionTools({ tools, mayPrepare = false, website = false, shop, stage, layOut, askWebsite, before }) {
+  const offered = [...tools, ...(shop ? [shopTool, workTool] : []), ...(website ? websiteTools : []), ...(website && layOut ? [jobTool] : [])]
     .filter((t) => mayPrepare || !PREPARES.has(t.name));
   let prepared = 0;
   let looked = 0;
@@ -27,6 +29,13 @@ export function questionTools({ tools, mayPrepare = false, website = false, shop
         return { error: e.message };
       }
       return stage(steps);
+    }
+    if (name === 'planJob') {
+      try {
+        return evidenceForModel(await layOut(args || {}));
+      } catch (e) {
+        return { error: e.message };
+      }
     }
     if (isWebsiteTool(name)) return evidenceForModel(await runWebsiteTool(name, args, askWebsite));
     const result = executeTool(name, args, { ...ctx, agentContext: shop });
