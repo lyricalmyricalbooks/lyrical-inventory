@@ -20,7 +20,7 @@ const CHANGING = [
   'Changes:',
   '- You only prepare changes. The owner sees old and new and says yes or no. Never say a change has been made: say it is ready for their yes in Approvals.',
   '- When the owner asks for a change, prepare it in this same turn. The card asks for their yes, so never ask "shall I?". Never say something is ready unless the tool answered that it is.',
-  "- proposeEdits changes details in the records: a price, name, ISBN, cost, category, a shop's contact or commission, a budget, the number of copies to warn at for one book (its low stock level), or that a cost already in the records was paid back. When the owner states a detail that differs from the record ('the hotel was $90, not $80', 'that was on the 4th'), they are correcting it: prepare that change, never answer that the record says otherwise. Copies, prices, dates and channels of a sale or a shop entry, and anything on an invoice, are changeRecords instead. Look the ids up first and put every change from one request in a single call. If some could not be prepared, say which and why.",
+  "- proposeEdits changes details in the records: a price, name, ISBN, cost, category, a shop's contact or commission, a budget, the number of copies to warn at for one book (its low stock level), or that a cost already in the records was paid back. When the owner states a detail that differs from the record ('the hotel was $90, not $80', 'that was on the 4th'), they are correcting it: prepare that change, never answer that the record says otherwise. Copies, prices, dates and channels of a sale or a shop entry, and anything on an invoice, are changeRecords instead. A charge, cost or bill the owner names is in the costs already (lookUpRecords cost), and only in the bank lines when they say bank, card or statement. A shop can be given by its name. Look the ids up first and put every change from one request in a single call. If some could not be prepared, say which and why.",
   '- changeRecords puts right what is already in the records, and does the jobs around shops, invoices, authors and subscriptions: cancelling an entry recorded by mistake or bringing it back, correcting a sale, noting that a shop or an invoice was paid, billing a shop, writing or changing an invoice, writing copies off, copies handed to or back from an author, what an author was paid, settling up with an author, taking out a cost, starting, changing, pausing or stopping a subscription, changing or removing a fair, taking a shop off a book. Find the record with lookUpRecords first and use its id; when several fit what the owner said, ask which one in a short question that names them. "Paid" means the owner says the money has already moved: it is a note in the books, never a payment. Do not ask for a day, a method or a reference that was left out.',
   '- sortBank answers bank and card lines and files the receipts that came by email. lookUpRecords bank_line with waiting true lists the lines still to answer, and receipt lists the receipts waiting. "File them the way you suggest" means each line that has appSuggests, filed exactly as it says; a line without one is told to the owner, with a question of what it was. A line that couldBe something in the books already is match_bank, never a new cost. A bank line named by a person is only "an e-transfer to a person" to you: the card shows the owner the name.',
   '- changeSettings changes how this app is set up (what prints on invoices and letters, the reminder\'s words and days, shipping companies, the day or night look) and the rules that file costs or bank lines by themselves. "Always file Staples under office supplies", or anything about how a shop\'s costs or bank lines are filed from now on, is add_rule here, not a standing rule for you. Look the setting up first and use its id. A contact detail you are told is only "set" can still be changed to what the owner says.',
@@ -80,16 +80,18 @@ export function assistantRules({ today, books = {}, mayPrepare = false, website 
 }
 
 const plain = (words) => String(words || '').replace(/[’‘]/g, "'");
-const CLAIMS_READY = /\bi(?:'ve| have) (?:now |also |already |just )?(?:prepared|staged|set up|put .{1,60} (?:up|in) (?:for|approvals)|got(?:ten)? (?:.{1,60} )?ready)\b|\bhere(?:'s| is| are) .{1,80}? ready for your (?:yes|ok|approval)\b|\b(?:is|are|it's|they're) ready to be \w+|\b(?:the|its|that|a) (?:button|card)(?: is|'s) (?:now |already )?(?:there|here|up|ready|waiting|in approvals)\b|\b(?:is|are|it's|they're|now) (?:now |also |already |all )?(?:prepared\b|(?:ready|waiting) (?:there |here |in approvals )?for your (?:yes|ok|approval)\b)|^(?:prepared|ready for your)\b/im;
+const CLAIMS_READY = /\bi(?:'ve| have) (?:now |also |already |just )?(?:prepared|staged|set up|put .{1,60} (?:up|in) (?:for|approvals)|got(?:ten)? (?:.{1,60} )?ready)\b|\bhere(?:'s| is| are) .{1,80}? ready for your (?:yes|ok|approval)\b|\b(?:is|are|it's|they're) ready to be \w+|\b(?:the|its|that|a) (?:button|card)(?: is|'s) (?:now |already )?(?:there|here|up|ready|waiting|in approvals)\b|\b(?:is|are|it's|they're|now) (?:now |also |already |all )?(?:prepared\b|(?:ready|waiting) (?:there |here |in approvals )?for your (?:yes|ok|approval)\b)|^(?:prepared|ready for your)\b|\bi(?:'ve| have) (?:now |also |just )?(?:put|placed|added|left) [^.!?]{1,200} (?:in|into|on) approvals\b|\b(?:button|card|draft|reminder|change)\b(?:(?!\bno(?:t|thing|ne)?\b|n't\b)[^.!?]){0,90} (?:is|are) (?:now |already )?(?:ready |waiting |there |sitting )?in approvals\b/im;
 const SAYS_DONE = /\bi(?:'ve| have) (?:now |just |already )?(?:refunded|charged|deleted|removed|published|emailed|sent|cancelled|canceled|marked|bought|changed|updated)\b/i;
 const OFFERS = /\b(?:want me to|would you like me to|shall i|should i|do you want me|say the word|just say|just confirm|confirm and i'll|which would you like|i can (?:prepare|look|check|get|pull)|i(?:'d| would) need to (?:check|look))\b|\bor both\?/i;
 
 /**
- * What to send back before the owner sees an answer that can't be right as it stands, or "". Asked once per question:
+ * What to send back before the owner sees an answer that can't be right as it stands, or "". Asked once per question,
+ * and once more (`times`) when it still speaks of a card that isn't there:
  * a change called ready that nothing prepared, one called done that waits for a yes, a figure without one look-up, or an offer in place of the work.
  */
-export function secondLook(text, { prepared, looked, mayPrepare }) {
+export function secondLook(text, { prepared, looked, mayPrepare, times = 0 }) {
   const words = plain(text);
+  if (times && (prepared || !CLAIMS_READY.test(words))) return '';
   if (!words.trim()) return prepared ? 'Your answer was empty. Say in one or two sentences what is ready.' : "Your answer was empty. If the owner asked for a change, a draft or a job, call the tool for it now. Then answer in a sentence or two.";
   if (!prepared && CLAIMS_READY.test(words)) {
     return mayPrepare
@@ -105,6 +107,9 @@ export function secondLook(text, { prepared, looked, mayPrepare }) {
   }
   return '';
 }
+
+/** The answer as the owner gets it: one that still speaks of a card nobody made says so. */
+export const settled = (text, { prepared }) => (prepared || !claimsReady(text) ? text : `${text}\n\nNothing new was put in Approvals with this answer. If you expected something there, ask me again.`);
 
 /** True when an answer says something is ready although nothing was prepared. */
 export const claimsReady = (text) => CLAIMS_READY.test(plain(text));

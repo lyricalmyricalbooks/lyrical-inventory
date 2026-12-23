@@ -119,9 +119,7 @@ export async function runVertexRead({
 
 const isReview = (c) => c?.role === 'user' && String(c.parts?.[0]?.text || '').startsWith('(From the app, not the owner.)');
 function withoutReview(contents, reviewed) {
-  if (!reviewed) return contents;
-  const at = contents.findIndex(isReview);
-  return at < 1 ? contents : [...contents.slice(0, at - 1), ...contents.slice(at + 1)];
+  return reviewed ? contents.filter((c, i) => !isReview(c) && !isReview(contents[i + 1])) : contents;
 }
 
 export async function runVertexTurn({
@@ -138,6 +136,7 @@ export async function runVertexTurn({
   onToolStep,
   beforeRound,
   review,
+  settle = (text) => text,
   callCloudFn = callCloud,
 } = {}) {
   const contents = [...history, { role: 'user', parts: [{ text: String(userText || '') }] }];
@@ -147,7 +146,7 @@ export async function runVertexTurn({
   let truncated = false;
   let costMicros = 0;
   let meter = null;
-  let reviewed = false;
+  let reviewed = 0;
 
   for (let round = 0; round < maxRounds; round++) {
     await beforeRound?.();
@@ -177,21 +176,23 @@ export async function runVertexTurn({
       .map((p) => ({ name: p.functionCall.name, args: p.functionCall.args || {} }));
 
     if (!calls.length) {
-      const text = String(res.text || parts.filter((p) => p && p.text && !p.thought).map((p) => p.text).join('')).trim();
-      // One second look before the owner sees an answer that can't be right as it stands.
-      const note = !reviewed && round < maxRounds - 1 ? review?.(text) : '';
+      let text = String(res.text || parts.filter((p) => p && p.text && !p.thought).map((p) => p.text).join('')).trim();
+      // A second look before the owner sees an answer that can't be right as it stands, and a last one if it still says so.
+      const note = reviewed < 2 && round < maxRounds - 1 ? review?.(text, reviewed) : '';
       if (note) {
-        reviewed = true;
+        reviewed++;
         contents.push(
           { role: 'model', parts: [{ text: text || '…' }] },
           { role: 'user', parts: [{ text: `(From the app, not the owner.) ${note} Don't mention this note.` }] },
         );
         continue;
       }
+      const said = text;
+      text = settle(text);
       return {
         text,
         // A finished question is carried on without the draft the second look replaced.
-        history: [...withoutReview(contents, reviewed), { role: 'model', parts: parts.length ? parts : [{ text }] }],
+        history: [...withoutReview(contents, reviewed), { role: 'model', parts: parts.length && text === said ? parts : [{ text }] }],
         toolCalls,
         proposals,
         model: resolvedModel,

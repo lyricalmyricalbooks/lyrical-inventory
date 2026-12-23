@@ -372,3 +372,49 @@ describe('an answer that says too much', () => {
     expect(got([{ do: 'remove_double', id: 'check::pair-b5-b6' }, { do: 'save_copy' }])).toBe('forbidden');
   });
 });
+
+describe('a card that is not there', () => {
+  const asked = { prepared: 0, looked: 1, mayPrepare: true };
+  it('is caught however it is said, and never when nothing is claimed', () => {
+    for (const said of [
+      "I've put a draft reminder to Corner Books about INV-7 into Approvals as a job you can open and send yourself.",
+      'The button to approve it is ready in Approvals — pressing it adds that sale to the books.',
+    ]) expect(secondLook(said, asked)).toContain('Nothing has been prepared');
+    for (const said of ["The draft reminder couldn't be prepared, so nothing is waiting in Approvals.", 'The button is not in Approvals.']) expect(secondLook(said, asked)).toBe('');
+  });
+  it('is asked about twice, and then the owner is told', async () => {
+    const claim = { ok: true, parts: [{ text: "I've put the draft into Approvals." }] };
+    const notes = [];
+    const t = questionTools({ tools: INTEL_TOOL_SCHEMAS, mayPrepare: true });
+    const out = await runVertexTurn({ userText: 'Draft it', ctx: {}, callCloudFn: async (_f, _o, { contents }) => { notes.push(contents.length); return claim; }, ...t });
+    expect(notes).toEqual([1, 3, 5]);
+    expect(out.text).toContain('Nothing new was put in Approvals');
+    expect(out.history.map((c) => c.role)).toEqual(['user', 'model']);
+    expect(JSON.stringify(out.history)).toContain('Nothing new was put');
+  });
+});
+
+describe('what the owner named', () => {
+  const { context, records } = practiceShop();
+  const turn = (more) => questionTools({ tools: INTEL_TOOL_SCHEMAS, mayPrepare: true, website: true, shop: () => context, entries: () => entriesOf(records, TODAY), ...more });
+  const contact = (shop, ctx = records) => turn({ entries: () => entriesOf(ctx, TODAY) }).executeTool('proposeEdits', { edits: [{ target: 'store', ...shop, field: 'contact', value: 'Sam Lee' }] }, ctx);
+  it('finds a shop by its name or by an entry it is on, and never guesses between two', async () => {
+    for (const id of ['Pier Shop', 'shop_entry:harbour:21', 's2']) expect((await contact({ id })).batch.items[0]).toMatchObject({ id: 's2', bookId: 'harbour', after: 'Sam Lee' });
+    const two = structuredClone({ states: records.states });
+    two.states.fog.stores = [{ id: 's9', name: 'Pier Shop' }];
+    const both = { ...records, states: two.states };
+    expect((await contact({ id: 'Pier Shop' }, both)).ok).toBe(false);
+    expect((await contact({ id: 'Pier Shop', bookId: 'fog' }, both)).batch.items[0]).toMatchObject({ id: 's9', bookId: 'fog' });
+  });
+  it('asks which books a number of copies is for, once, before a reprint is laid out', async () => {
+    const layOut = vi.fn(async () => ({ planned: 'restock' }));
+    const t = turn({ layOut });
+    const job = { job: 'restock', copies: [{ id: 'night', copies: 150 }] };
+    expect((await t.executeTool('planJob', job, {})).error).toContain('only is empty');
+    expect(layOut).not.toHaveBeenCalled();
+    await t.executeTool('planJob', job, {});
+    expect(layOut).toHaveBeenCalledTimes(1);
+    await turn({ layOut }).executeTool('planJob', { ...job, only: ['night'] }, {});
+    expect(layOut).toHaveBeenCalledTimes(2);
+  });
+});
