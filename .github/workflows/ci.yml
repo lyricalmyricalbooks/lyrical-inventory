@@ -137,7 +137,7 @@ jobs:
       - name: Install Chromium
         uses: ./.github/actions/chromium
 
-      - name: Fair day, website order, offline sale, long day
+      - name: Fair day, website order, offline sale, long day, speed
         run: npm run e2e
 
   # Weekly only: what goes stale by the calendar (Node's end of support, the
