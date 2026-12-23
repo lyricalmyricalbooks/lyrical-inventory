@@ -6,7 +6,7 @@ const ICON_FOR_TAB = {
   consignment: 'consignment', history: 'history', expenses: 'expenses', intel: 'intel', pos: 'sell',
   taxcenter: 'tax', reconcile: 'payments', qrcodes: 'qr', customers: 'customers', opencall: 'opencall',
   webanalytics: 'analytics', shipping: 'shipping', sheets: 'settings', bigcartel: 'bigcartel',
-  backups: 'backups', help: 'help',
+  backups: 'backups', help: 'help', booknet: 'books',
 };
 
 /** The icon name for a menu button's onclick text, e.g. "switchTab('todo')" → 'todo'. '' if none. */

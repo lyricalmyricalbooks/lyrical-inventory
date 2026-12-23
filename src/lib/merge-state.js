@@ -53,7 +53,7 @@ export const DERIVED_METADATA_KEYS = new Set(['stock', 'sold', 'revenue', 'chSta
 
 // Monotonic counters: never take "the other side's" value, take the highest so
 // neither device reissues a number the other already used.
-export const COUNTER_METADATA_KEYS = new Set(['invoiceSeq']);
+export const COUNTER_METADATA_KEYS = new Set(['invoiceSeq', 'messageNumber']);
 
 // Key order varies between devices (spread order, JSON round-trips), so plain
 // JSON.stringify would report false differences. Sort keys at every level.

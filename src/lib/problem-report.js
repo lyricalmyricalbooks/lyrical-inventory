@@ -34,7 +34,7 @@ const SCREENS = {
   consignment: 'Consignment', todo: 'To-do', website: 'Website orders', shipping: 'Shipping',
   reconcile: 'Stripe', expenses: 'Expenses', receipts: 'Receipts', taxcenter: 'Tax Centre',
   customers: 'Customers', opencall: 'Open Call', sheets: 'Settings', backups: 'Backups',
-  today: 'Today', qrcodes: 'QR Codes', 'all-overview': 'All books',
+  today: 'Today', qrcodes: 'QR Codes', booknet: 'BookNet', 'all-overview': 'All books',
 };
 
 /** The screen a report came from, by name, or '' when it can't be told. */

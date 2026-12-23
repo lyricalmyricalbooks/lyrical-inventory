@@ -54,7 +54,7 @@ jobs:
           if [ "$EVENT" = pull_request ] && changed=$(git diff --name-only --no-renames HEAD^1 HEAD) && [ -n "$changed" ]; then
             echo "$changed"
             # tests/helpers/ is not on the list: the walk-throughs use it.
-            echo "$changed" | grep -qvE '^(docs|functions|onix|archive|output|\.agents|\.claude)/|^[^/]+\.(md|log)$|^tests/[^/]+$' || app=false
+            echo "$changed" | grep -qvE '^(docs|functions|onix/(out|schemas|tests)|archive|output|\.agents|\.claude)/|^[^/]+\.(md|log)$|^tests/[^/]+$' || app=false
           fi
           echo "app=$app" | tee -a "$GITHUB_OUTPUT"
 
@@ -137,8 +137,20 @@ jobs:
       - name: Install Chromium
         uses: ./.github/actions/chromium
 
+      # Walk-throughs that take pictures (SHOT) leave them on the run, so a changed screen can be looked at before merging.
       - name: Fair day, website order, offline sale, long day
-        run: npm run e2e
+        run: mkdir -p "$SHOT" && npm run e2e
+        env:
+          SHOT: ${{ github.workspace }}/output/shots
+
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens
+          path: output/shots
+          if-no-files-found: ignore
+          retention-days: 7
 
   # Weekly only: what goes stale by the calendar (Node's end of support, the
   # Firebase SDK loaded from Google's CDN). Warnings, never a failure.
