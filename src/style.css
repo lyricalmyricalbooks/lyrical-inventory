@@ -21163,7 +21163,9 @@ a.notif-action:hover { text-decoration: underline; }
 .oc-ledger > .card { margin: 0; }
 @container ocledger (min-width: 960px) {
   .oc-ledger { grid-template-columns: minmax(0, 1fr) minmax(320px, 380px); }
-  .oc-panel { position: sticky; top: 88px; max-height: calc(100dvh - 104px); overflow-y: auto; overscroll-behavior: contain; }
+  /* Two classes on purpose: the plain .oc-panel rule further down sets
+     overflow: hidden, and would otherwise cut this capped panel off. */
+  .oc-ledger .oc-panel { position: sticky; top: 88px; max-height: calc(100dvh - 104px); overflow-y: auto; }
   .oc-panel-back { display: none; }
 }
 
