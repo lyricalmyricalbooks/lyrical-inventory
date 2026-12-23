@@ -93,7 +93,7 @@ export const fairSteps = {
       const was = h?.rec; const { p, cleared } = packed(r, was, ctx, f);
       if (was && JSON.stringify(p) === JSON.stringify(normalizePlan(was))) return STOP('It is set up that way already.');
       const rows = f.fairBooks(p); const title = (id) => ctx.books[id]?.title || 'A book';
-      const line = (name, x) => `${name}${x.qty ? `, ${x.qty}` : ''}${x.price ? ` at ${cash(x.price, p.currency)}` : ''}`;
+      const line = (name, x) => `${x.qty ? `${x.qty} ` : ''}${name}${x.price ? ` at ${cash(x.price, p.currency)}` : ''}`;
       const all = packTotals(p); const look = packWarnings(rows.map((b) => ({ ...b, qty: p.books[b.id]?.qty || 0 }))).filter((w) => w.kind === 'over');
       const when = p.start ? fairDates(p.start, p.end, ctx.today) : '';
       return {
