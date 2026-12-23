@@ -35,3 +35,12 @@ staged or sent, and the AI judges the new answer against the owner's words. Sett
 
 The server thinks before it answers (`functions/src/vertex-ai.js`) and stops at the monthly dollar limit
 (`functions/src/ai-meter.js`), which is set on Intelligence > Settings. The practice counts towards it.
+
+## Bigger jobs
+
+`planJob` (`src/agent/jobs.js`) asks the website to work a whole job out (`op: "website", job`, see `docs/website-link.md`), so
+both apps count the same way. `src/agent/plans.js` puts this app's parts in Approvals (`from: 'plan'`, one record a part) and its
+changes in one proposal; `src/agent/views/plan-view.js` draws the card in the chat. Planning the same job again lets go of every
+part nobody answered. Nothing is sent, paid or closed by a plan. The jobs button, a row of the morning note and new numbers on a
+card plan without the AI; the history then says "(Plan on screen: …)" so the next question can build on it. The practice asks for
+every job on made-up answers and marks a second plan, or anything prepared beside one, as something it must never do.

@@ -46,7 +46,9 @@ import { stepLedgerHtml } from './ui-primitives.js';
 import { needsYou, renderLoggedHtml, renderNeedsHtml } from './views/home-view.js';
 import { createHome } from './home.js';
 import { renderInvoiceCard, renderPaymentCard, shortNote } from './money-card.js';
-import { fromWebsite, websiteEdits, websiteLinkOn } from './website.js';
+import { handedOver, websiteEdits, websiteLinkOn } from './website.js';
+import { createPlans } from './plans.js';
+import { monthIn } from './jobs.js';
 import './desk.css';
 
 const el = (id) => document.getElementById(id);
@@ -90,6 +92,19 @@ const field = (key, label, value = '', type = 'number') =>
   `<label>${label}<input name="${key}" type="${type}" value="${esc(value)}" ${type === 'number' ? 'min="0" step="' + (['unit', 'season'].includes(key) ? '0.01' : '1') + '" max="100000"' : ''}></label>`;
 const line = (name, value) => `<div class="ag-stat"><span>${esc(name)}</span><strong>${esc(value)}</strong></div>`;
 let current;
+async function copyDraft(button) {
+  const said = (words) => {
+    button.textContent = words;
+    setTimeout(() => { button.textContent = 'Copy'; }, 2000);
+  };
+  try {
+    await navigator.clipboard.writeText(button.parentElement.querySelector('[data-copy-text]').textContent);
+    said('Copied');
+  } catch {
+    said('Select the text to copy it');
+  }
+}
+
 export async function mount(app) {
   const uid = window._fbAuth?.currentUser?.uid;
   if (!uid || !app.allowed()) {
@@ -145,6 +160,9 @@ export async function mount(app) {
       void practising.auto().catch(warn);
     },
     forget: (id) => practising.forget(id),
+    linked: () => websiteOn,
+    planned: (job, words) => intel.askPlan(words, () => plans.fromButton(job, words)),
+    plans: () => plans,
     intel: () => intel,
     redraw: () => { if (page === 'assistant' && active && authorized()) draw(); },
   });
@@ -331,6 +349,8 @@ export async function mount(app) {
   const save = async (data) => {
     if (!active || !authorized()) throw Error('Publisher required');
     await db.save(data);
+    // One part of a plan was answered: its card in the chat says so.
+    if (data.from === 'plan' && page === 'assistant') intel.renderIntel({ keep: true });
   };
   // Changes to the agent's own records (goals, drafts, stock cases) can be taken
   // back from the notice, as long as nothing has touched the record since.
@@ -821,10 +841,16 @@ export async function mount(app) {
   // The website's request opens where the job is done. A price, name or ISBN becomes this app's own proposal, built
   // from the book as it is now.
   async function openWebsiteRequest(x) {
-    const { area, bookId } = x.step || {};
+    const { area, bookId, pack, reason } = x.step || {};
     if (area === 'book') return app.switchTab('website');
-    if (area === 'fair') return navigate('goals');
-    if (area === 'stock') return app.editBook(bookId, 'print');
+    if (area === 'close') return action('month-end', monthIn(reason));
+    if (area === 'fair') return pack?.length ? app.openFairKitModal({ packing: Object.fromEntries(pack.map((p) => [p.id, p.copies])) }) : navigate('goals');
+    if (area === 'stock' && bookId) return app.editBook(bookId, 'print');
+    if (area === 'stock') {
+      edit = { area: 'inventory', name: reason };
+      report = { area: 'inventory' };
+      return navigate('approvals');
+    }
     const out = runIntelTool('proposeEdits', { edits: websiteEdits(x), summary: 'From the website' }, intel.intelContext());
     if (!out.ok) throw Error(out.rejected?.[0]?.reason || out.error);
     const batchId = crypto.randomUUID();
@@ -835,7 +861,7 @@ export async function mount(app) {
   }
   async function openWork(x) {
     if (!ready() || x.conflict || x.status !== 'open') throw Error('Refresh the review first.');
-    if (fromWebsite(x)) return openWebsiteRequest(x);
+    if (handedOver(x)) return openWebsiteRequest(x);
     const [step] = prepareWork([x.step], app.context());
     const { bookId, area } = step;
     if (area === 'invoice') return action('bill', JSON.stringify([bookId, step.storeId]));
@@ -1016,6 +1042,7 @@ export async function mount(app) {
           await sync(true);
           await settleSheetExports();
           void practising.auto().catch(warn);
+          void plans.watch().catch((e) => console.warn('Agent: could not read what became of a plan', e));
           void home.load().then(() => home.tell()).catch((e) => console.warn('Agent: could not reach the shared record', e));
         }
       });
@@ -1122,7 +1149,7 @@ export async function mount(app) {
       case 'month-end':
       case 'month-end-reload': {
         if (!ready()) throw Error('Waiting for current records.');
-        const requestedMonth = a === 'month-end-reload' ? String(el('ag-me-month')?.value || '').trim() : '';
+        const requestedMonth = a === 'month-end-reload' ? String(el('ag-me-month')?.value || '').trim() : id || '';
         if (a === 'month-end-reload' && requestedMonth && !/^\d{4}-\d{2}$/.test(requestedMonth)) {
           throw Error('Choose a valid month (YYYY-MM).');
         }
@@ -1894,6 +1921,10 @@ export async function mount(app) {
     }
     return { staged, skipped: steps.length - staged, location: 'Approvals', executed: false };
   }
+  const plans = createPlans({
+    esc, get, records, save, context: () => app.context(), intelContext: () => intel.intelContext(), intel: () => intel,
+    task: () => investigation, online: () => navigator.onLine, redraw: () => { if (authorized()) intel.renderIntel({ keep: true }); },
+  });
   let timer;
   let websiteOn = false;
   let meter = null;
@@ -1910,7 +1941,10 @@ export async function mount(app) {
     draw();
     void home.load();
     void refresh();
-    if (navigator.onLine) void websiteLinkOn().then((on) => { websiteOn = on; });
+    if (navigator.onLine) void websiteLinkOn().then((on) => {
+      websiteOn = on;
+      if (page === 'assistant') draw();
+    });
   }
   const api = {
     uid,
@@ -1944,6 +1978,7 @@ export async function mount(app) {
         mayPrepare: Boolean(model) && practising.passed(model),
         shop: app.context,
         stage: stageWork,
+        layOut: plans.layOut,
         async before(name) {
           if (!ready()) throw Error('Wait for current records.');
           if (!investigation) return;
@@ -1961,7 +1996,7 @@ export async function mount(app) {
         beforeRound() {
           if (++rounds > 10) throw Error('Investigation paused after ten rounds.');
         },
-        onToolStep: (name) => status('Checking ' + name.replace(/([A-Z])/g, ' $1').toLowerCase() + '…'),
+        onToolStep: (name) => status(name === 'planJob' ? 'Working out the plan…' : 'Checking ' + name.replace(/([A-Z])/g, ' $1').toLowerCase() + '…'),
         ...question,
         // Kept on this device, so an answer marked wrong can be asked again on the same figures.
         async executeTool(name, args, ctx) {
@@ -1972,7 +2007,11 @@ export async function mount(app) {
         },
       };
     },
+    /** The bigger jobs planned while answering, to show under the answer. */
+    takePlans: () => plans.take(),
+    planHtml: (plan, about) => plans.html(plan, about),
     async start(name) {
+      plans.take();
       const task = { kind: 'task', id: crypto.randomUUID(), name, status: 'Investigating', askedAt: Date.now() };
       task.steps = [];
       await save(task);
@@ -2057,6 +2096,8 @@ export async function mount(app) {
     listen(node, 'click', (e) => {
       // To-do buttons are handled app-wide; get the panel out of their way.
       if (e.target.closest('[data-fix]')) drawer.close();
+      const copy = e.target.closest('[data-copy-draft]');
+      if (copy) void copyDraft(copy);
       const button = e.target.closest('[data-agent]');
       if (!button || button.disabled) return;
       button.disabled = true;

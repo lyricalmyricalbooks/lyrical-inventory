@@ -1,7 +1,8 @@
 import { escapeHtml } from '../../lib/html.js';
 import { areas } from '../planner.js';
 import { workflows } from '../work.js';
-import { fromWebsite, websiteRows } from '../website.js';
+import { fromWebsite, handedOver, websiteRows } from '../website.js';
+import { PART_OPENS, draftHtml, packRows } from './plan-view.js';
 import { BOOK_EXPENSE_OP_TYPE, recoveryActionsForOp } from '../expense-op.js';
 import { irreversibilityInfo } from '../proposal-graph.js';
 import {
@@ -227,17 +228,20 @@ function renderProposalBundle(g, { books, btn, esc, line }) {
   </article>`;
 }
 
-const WEBSITE_OPENS = { stock: 'Open its print run', fair: 'Open fair plans', book: 'See website books' };
-/** A request the owner sent from the website: who asked, what for, and one main button. */
+const opensWith = (step) => (step.area === 'fair' && !step.pack?.length ? 'Open fair plans' : PART_OPENS[step.area]);
+/** A request the owner sent from the website, or a part of a bigger job planned here: who asked, what for, and one main button. */
 function renderWebsiteCard(x, { books, btn, esc, line }) {
   const step = x.step || {};
   const rows = websiteRows(x, books);
-  const open = rows.length ? 'Check and approve' : WEBSITE_OPENS[step.area];
-  const title = books[step.bookId]?.title || { fair: 'Fair', book: 'New book' }[step.area] || 'To do';
+  const open = rows.length ? 'Check and approve' : opensWith(step);
+  const title = (fromWebsite(x) ? books[step.bookId]?.title : x.name) || { fair: 'Fair', book: 'New book', stock: 'Reprint', close: 'Month end' }[step.area] || 'To do';
+  const pack = packRows(step, books);
   return `<article class="ag-card" data-ag-item="work-${esc(x.id)}" tabindex="-1">
-    <div class="ag-line"><h3>${esc(title)}</h3>${statusBadge('open', 'From the website')}</div>
+    <div class="ag-line"><h3>${esc(title)}</h3>${statusBadge('open', fromWebsite(x) ? 'From the website' : 'Part of a plan')}</div>
     <p>${esc(step.reason || '')}</p>
     ${rows.map((r) => line(r.label, `${r.from} → ${r.to}`)).join('')}
+    ${pack.length ? `<ul class="ag-pack">${pack.map((p) => `<li><span>${esc(p.title)}</span><b>${p.copies}</b></li>`).join('')}</ul>` : ''}
+    ${step.draft ? draftHtml({ title: step.area === 'stock' ? 'Note to the printer' : 'Draft to send yourself', text: step.draft }, esc) : ''}
     ${rows.some((r) => r.moved) ? '<p>This has changed here since the website asked. The first value is what it is now.</p>' : ''}
     <div class="ag-line">${
       (open ? btn('work', open, x.id, true) : '') +
@@ -249,7 +253,7 @@ function renderWebsiteCard(x, { books, btn, esc, line }) {
 }
 
 function renderWorkCard(x, { books, btn, esc, line }) {
-  if (fromWebsite(x)) return renderWebsiteCard(x, { books, btn, esc, line });
+  if (handedOver(x)) return renderWebsiteCard(x, { books, btn, esc, line });
   const step = x.step || {};
   return `<article class="ag-card" data-ag-item="work-${esc(x.id)}" tabindex="-1">
     <div class="ag-line"><h3>${esc(workflows[step.area] || x.name || 'Review item')}</h3>${statusBadge(x.status || 'open')}</div>

@@ -15,6 +15,7 @@ const LOOKED = {
   findAnomalies: 'record checks',
   inspectShop: 'shop checks',
   lookAtWebsite: 'the website',
+  planJob: 'both apps',
 };
 const PREPARES = new Set(['proposeEdits', 'prepareWork', 'prepareWebsiteChange']);
 /** Tool names in the owner's words, each once. */
@@ -59,7 +60,7 @@ const workDid = (x) => ({
   status: WORK[x.status] || 'waiting',
   answeredAt: x.status === 'reviewed' ? iso(x.updated) : '',
   undoneAt: '',
-  rows: [{ label: x.step?.reason || 'To check', from: '', to: x.step?.draft || 'Opened in Approvals' }],
+  rows: [{ label: x.step?.reason || 'To check', from: '', to: x.step?.draft || (x.from === 'plan' ? 'A part of the plan' : 'Opened in Approvals') }],
   undo: null,
 });
 
@@ -106,7 +107,8 @@ export function localEntries(records = []) {
         wrong: wrong.get(x.id) || null,
         did: [
           ...mine.map((b) => batchDid(b, by.get(`execution-${b.agentId}`))),
-          ...work.filter((w) => w.task === x.id).map(workDid),
+          ...work.filter((w) => w.task === x.id && w.status !== 'cancelled').map(workDid),
+          ...(x.site || []).map((s) => ({ summary: s.summary, status: s.status, answeredAt: '', undoneAt: '', rows: [], undo: null, ...(s.status === 'waiting' ? { tag: 'Waits on the website' } : {}) })),
         ],
       }));
     } else if (x.kind === 'quicklog') {
