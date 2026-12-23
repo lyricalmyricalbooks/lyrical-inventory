@@ -5888,7 +5888,7 @@
     </div>
     <div class="inv-view-actions">
       <button class="btn" onclick="editInvoiceFromView()"><span class="lead-emoji" aria-hidden="true">✎ </span>Edit</button>
-      <button class="btn" onclick="emailInvoice()"><span class="lead-emoji" aria-hidden="true">✉ </span>Email</button>
+      <button class="btn" id="inv-email-btn" onclick="emailInvoice()"><span class="lead-emoji" aria-hidden="true">✉ </span>Email</button>
       <button class="btn" id="inv-pdf-btn" onclick="downloadInvoicePDF()" title="Download a PDF ready to send"><span class="lead-emoji" aria-hidden="true">⬇ </span>PDF</button>
       <button type="button" class="btn" popovertarget="inv-more-menu">More</button>
       <div id="inv-more-menu" class="cl-menu" popover>
@@ -5900,6 +5900,7 @@
           <button type="button" class="cl-menu-item" popovertarget="inv-more-menu" popovertargetaction="hide" onclick="printInvoice()"><span class="lead-emoji" aria-hidden="true">🖨 </span>Print</button>
           <button type="button" class="cl-menu-item" popovertarget="inv-more-menu" popovertargetaction="hide" data-action="invoice.webpage"><span class="lead-emoji" aria-hidden="true">🌐 </span>Save as a web page</button>
       </div>
+      <button class="btn gold" id="inv-send-btn" onclick="sendInvoiceFromView()" style="display:none">Send invoice</button>
       <button class="btn gold" id="inv-mark-paid-btn" onclick="markInvoicePaidFromView()">✓ Mark paid</button>
     </div>
   </div>
