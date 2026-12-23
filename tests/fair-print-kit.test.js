@@ -62,6 +62,7 @@ function makeHarness({ stripeKey = '', deriveOnHand = () => 7, states = STATES }
       deriveOnHand,
       states,
       escapeHtml,
+      coverHtml: () => '',
       estimateTallyPages,
       estimateQrPages,
       _qrpSelectedPriceCurrencies: () => ['EUR'],

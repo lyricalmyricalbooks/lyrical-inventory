@@ -25,7 +25,7 @@ function barsHtml(values, labels, said) {
 
 /** A small printed cover in one of the four pastel inks, with the book's title. */
 function coverHtml(book, i = 0) {
-  return `<span class="bn-cover is-${COVER_TONES[i % COVER_TONES.length]}" aria-hidden="true"><b>${escapeHtml(book?.title || '')}</b><small>${escapeHtml(book?.author || '')}</small></span>`;
+  return `<span class="bn-cover is-${COVER_TONES[Math.max(0, i) % COVER_TONES.length]}" aria-hidden="true"><b>${escapeHtml(book?.title || '')}</b><small>${escapeHtml(book?.author || '')}</small></span>`;
 }
 
 /** A person as a round initial, always the same colour for the same name. */
