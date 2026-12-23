@@ -326,7 +326,7 @@ export function renderApprovalsView(vm = {}) {
     openBatches
       .map(
         (b) =>
-          `<article class="ag-card" data-ag-item="batch-${esc(b.id)}" tabindex="-1"><h3>${esc(b.summary || 'Proposed edits')}</h3>${intelBatchHtml(b)}<div class="ag-line">${btn('later', 'Postpone', b.id) + btn('revise', 'Edit proposal', b.id)}</div></article>`,
+          `<article class="ag-card" data-ag-item="batch-${esc(b.id)}" tabindex="-1">${b.kind === 'entries' ? '' : `<h3>${esc(b.summary || 'Proposed edits')}</h3>`}${intelBatchHtml(b)}<div class="ag-line">${btn('later', 'Postpone', b.id) + (b.kind === 'entries' ? '' : btn('revise', 'Edit proposal', b.id))}</div></article>`,
       )
       .join('') +
     findings

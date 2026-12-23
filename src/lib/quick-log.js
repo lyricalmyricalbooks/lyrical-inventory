@@ -15,6 +15,8 @@
 // Pure: no DOM, no ledger, no network.
 
 import { booksInDescription } from './sale-codes.js';
+import { consignmentSaleAmounts } from './consignment-fx.js';
+import { getBookCurrencyCode } from './money.js';
 
 /** @typedef {'gratuity'|'sale'|'expense'|'dropoff'|'shopsale'|'shopreturn'|'refund'} QuickLogType */
 
@@ -607,6 +609,56 @@ export function checkQuickLogEntry(entry, { books = {}, states = {}, today = '',
     priceNote(entry.price == null ? Number(book.listPrice) || 0 : Number(entry.price));
   }
   return { blocking, notes };
+}
+
+/** What a gifted copy is expensed at: what the Log Gratuity form pre-fills. */
+export function unitCostOf(book) {
+  if (!book) return 0;
+  return Math.round(((Number(book.productionCost) || 0) / (Number(book.maxPrint) || 1)) * 100) / 100;
+}
+
+/** The books as they stand once an entry is saved, for checking the ones after it. Copies what it changes. */
+function after(world, e, { sale, store } = {}) {
+  const s = world.states[e.bookId];
+  if (!s) return world;
+  const qty = Math.max(1, Number(e.qty) || 1);
+  const stock = (n) => ({ ...s, stock: (Number(s.stock) || 0) + n });
+  const shelf = (next, n) => ({ ...next, stores: s.stores.map(st => (st === store ? { ...st, outstanding: (Number(st.outstanding) || 0) + n } : st)) });
+  let next = s;
+  if (e.type === 'sale' || e.type === 'gratuity') next = stock(-qty);
+  else if (e.type === 'refund' && sale) next = { ...stock(Number(sale.qty) || 0), hist: s.hist.map(h => (h === sale ? { ...h, voided: true } : h)) };
+  else if (e.type === 'dropoff' && store) next = shelf(stock(-qty), qty);
+  else if (e.type === 'shopsale' && store) next = shelf(s, -qty);
+  else if (e.type === 'shopreturn' && store) next = shelf(e.condition === RETURN_CONDITIONS[1] ? s : stock(qty), -qty);
+  return next === s ? world : { ...world, states: { ...world.states, [e.bookId]: next } };
+}
+
+/**
+ * One entry checked against `world` ({ books, states }), and the world once it is saved. A card checks its entries in
+ * order this way, as that is how they are saved: `{ result, world }`. `result` is checkQuickLogEntry's, with `info`
+ * for what a person would want to know.
+ */
+export function checkInTurn(world, e, { today = '', fmtMoney } = {}) {
+  const result = checkQuickLogEntry(e, { ...world, today, fmtMoney });
+  const book = Object.hasOwn(world.books, String(e.bookId ?? '')) ? world.books[e.bookId] : null;
+  if (e.type === 'gratuity' && e.expense && book && !unitCostOf(book)) {
+    result.notes.push('This book has no production cost yet, so the gift will be logged without an expense.');
+  }
+  if (e.type === 'shopsale' && result.store && book) {
+    const code = getBookCurrencyCode(book);
+    if (result.store.currency && result.store.currency !== code) {
+      result.notes.push(`${result.store.name} usually sells in ${result.store.currency}. This is logged in ${code}; open the full form for another currency.`);
+    }
+    if (!result.blocking.length) {
+      const price = e.price == null || e.price === '' ? Number(book.listPrice) || 0 : Number(e.price);
+      const due = consignmentSaleAmounts({ qty: Number(e.qty) || 1, unitPrice: price, commission: result.store.rate, saleCur: code, bookCur: code });
+      if (due) {
+        result.due = due.due;
+        result.info = [`${result.store.name} keeps ${result.store.rate}%, so ${fmtMoney(due.due, book.currency)} is ${e.paid === 'paid' ? 'paid' : 'owed'} to you.`];
+      }
+    }
+  }
+  return { result, world: result.blocking.length ? world : after(world, e, result) };
 }
 
 /** One line a person can read back: "Gratuity · The Hound of Heaven · 1 copy · publisher's pile". */

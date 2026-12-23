@@ -33,6 +33,9 @@ import { assistantRules } from '../agent/rules.js';
 import { questionTools } from '../agent/toolset.js';
 import { onScreen } from '../agent/jobs.js';
 import { FACE } from '../agent/views/note-view.js';
+import { entriesHtml } from '../agent/views/entries-view.js';
+import { lineText, moneyOf } from '../agent/entries.js';
+import { entriesContext, readCard, saveEntries, takeBackEntries, whyNotBack } from '../agent/record-entries.js';
 import { friendlyChatError, runIntelTurn } from '../lib/gemini-chat.js';
 import { askGeminiOrBackup } from '../lib/gemini-quota.js';
 import { friendlyOpenRouterError, runOpenRouterTurn } from '../lib/openrouter-chat.js';
@@ -229,6 +232,7 @@ const TOOL_LABELS = {
   queryCatalog: 'the catalogue and stock',
   findAnomalies: 'record checks',
   proposeEdits: 'changes for you to approve',
+  recordEntries: 'entries for you to approve',
   planJob: 'both apps',
 };
 
@@ -328,6 +332,52 @@ function dropPlanned(key) {
   for (const b of INTEL_PROPOSALS.values()) if (b.planKey === key && b.status === 'open') b.status = 'dismissed';
 }
 
+/** An answered entries card, as it was recorded: the books have moved on since. */
+function keptCard(b) {
+  const rows = b.items.map((it) => ({ ref: it.ref, type: it.entry.type, off: b.skipped.includes(it.ref), line: it.line, who: it.entry.recipient || '', stop: '', notes: [] }));
+  return { rows, blocked: false, ...moneyOf(rows.filter((r) => !r.off && (!b.saved || b.saved.includes(r.ref)))) };
+}
+
+/**
+ * Record what an entries card holds. The card itself is the check (every row, amount and count is on it, read fresh), so
+ * one press is the yes, as it is on Quick log's card; Undo takes back all of it.
+ */
+async function recordEntriesCard(b) {
+  const live = b.items.filter((it) => !b.skipped.includes(it.ref));
+  if (!live.length || !isPublisherSession() || window.isAuthor?.()) return;
+  const operation = window.shopAgent;
+  if (!operation?.ready()) {
+    showToast('Wait until your current records have loaded.', 'warn'); return;
+  }
+  if (readCard(b).blocked) {
+    showToast('Something on this card has changed. Look at it again.', 'warn', 5000);
+    renderIntel({ keep: true });
+    return;
+  }
+  if (!(await operation.claim(b, live))) return;
+  // What the owner saw is what was agreed to, so the lines are kept as they are at this moment.
+  const lines = new Map(readCard(b).rows.map((r) => [r.ref, r.line]));
+  for (const it of live) it.line = lines.get(it.ref) || it.line;
+  const { logged, problem } = await saveEntries(live);
+  const saved = live.filter((it) => logged.some((l) => l.ref === it.ref));
+  b.saved = saved.map((it) => it.ref);
+  b.status = saved.length ? 'applied' : 'dismissed';
+  b.problem = problem;
+  await operation.result(b, saved.length ? 'Saved locally' : 'Changed', saved, saved.length ? { of: 'entries', lines: saved.map((it) => lineText(it.line)), logged } : {});
+  setIntelStatus(saved.length ? `${saved.length} recorded.` : 'Nothing was recorded.');
+  saveIntelThread();
+  renderIntel({ keep: true });
+  if (problem) showToast(saved.length ? `${saved.length} of ${live.length} recorded. ${problem}` : problem, 'warn', 6000);
+  else showToast(saved.length === 1 ? 'Recorded' : `${saved.length} entries recorded`, 'ok', 3200);
+}
+
+/** Its card says so once what it recorded has been taken back. */
+function markUndone(agentId) {
+  for (const b of INTEL_PROPOSALS.values()) if (b.agentId === agentId) b.undone = true;
+  saveIntelThread();
+  renderIntel({ keep: true });
+}
+
 /**
  * A staged batch of changes, awaiting a yes or a no.
  *
@@ -339,6 +389,7 @@ function dropPlanned(key) {
  */
 function intelBatchHtml(b) {
   if (!b) return '';
+  if (b.kind === 'entries') return entriesHtml(b, b.status === 'open' ? readCard(b) : keptCard(b), escapeHtml);
   const settled = b.status === 'applied' || b.status === 'dismissed';
 
   // ⚡ Bolt Optimization: Use O(1) Set lookup and Loop Fusion
@@ -832,6 +883,11 @@ async function sendIntelMessage() {
       throw e;
     }
 
+    // "Make that 3": the corrected card takes the place of the one still waiting.
+    if (out.proposals.some((b) => b.replaces)) {
+      const waiting = [...INTEL_PROPOSALS.values()].findLast((b) => b.kind === 'entries' && b.status === 'open');
+      if (waiting) waiting.status = 'dismissed';
+    }
     const ids = out.proposals.map(addProposal);
     const plans = out.plans.map(shownPlan);
     const text = out.text || (plans.length ? '' : out.hitRoundCap
@@ -1108,6 +1164,7 @@ async function undoAppliedEdits(items) {
 async function applyIntelProposal(batchId) {
   const b = INTEL_PROPOSALS.get(batchId);
   if (!b || b.status !== 'open' || isAuthor()) return;
+  if (b.kind === 'entries') return recordEntriesCard(b);
 
   // ⚡ Bolt Optimization: Use O(1) Set lookup and Loop Fusion
   // to avoid O(N*M) complexity with .includes() and multiple array passes
@@ -1302,6 +1359,11 @@ const intelActions = {
 
 export {
   stageAgentBatch,
+  entriesContext,
+  readCard,
+  markUndone,
+  takeBackEntries,
+  whyNotBack,
   undoAppliedEdits,
   INTEL_PROPOSALS,
   intelActions,

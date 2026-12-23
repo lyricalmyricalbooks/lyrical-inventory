@@ -335,6 +335,7 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
       dismissIntelProposal: vi.fn((id) => approvalMap.delete(id)),
       stopIntelTurn: vi.fn(),
       sendIntelMessage: vi.fn(async () => {}),
+      renderIntel: vi.fn(),
     };
 
     const app = {
@@ -410,6 +411,11 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
     if (prevOnLine) Object.defineProperty(window.navigator, 'onLine', prevOnLine);
     localStorage.clear();
     mockJournalStore.clear();
+  });
+
+  it('draws the chat again once it is ready, so cards kept from last time are not blank', async () => {
+    const { intelApi } = await mountDesk();
+    expect(intelApi.renderIntel).toHaveBeenCalledWith({ keep: true });
   });
 
   describe('invoices and getting paid', () => {

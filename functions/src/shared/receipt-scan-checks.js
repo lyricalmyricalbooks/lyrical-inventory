@@ -13,6 +13,7 @@
 // what to do about it. Pure, so every rule can be tested without a browser.
 
 import { fmt, fmtCode, getSym } from './money.js';
+import { memoText } from './memo-text.js';
 
 const str = (v) => (v == null ? '' : String(v)).trim();
 
@@ -168,7 +169,9 @@ const VENDOR_DOMAIN_TAIL = /(?:\s(?:com|ca|net|org|io|uk|us))+$/;
  * "staples.ca" are all "staples".
  */
 export function normalizeVendorKey(name) {
-  return str(name)
+  return vendorKey(str(name));
+}
+const vendorKey = memoText(name => name
     .normalize('NFKD').replace(/[̀-ͯ]/g, '')
     .toLowerCase()
     .replace(/#\s*\d+/g, ' ')
@@ -178,8 +181,7 @@ export function normalizeVendorKey(name) {
     .replace(/\s+/g, ' ')
     .trim()
     .replace(VENDOR_DOMAIN_TAIL, '')
-    .trim();
-}
+    .trim());
 
 /**
  * Every past expense reduced to who it was paid to and where it was filed,

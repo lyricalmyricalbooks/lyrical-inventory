@@ -2,7 +2,7 @@
    for what needs a yes. The website's Assistant looks the same (its assistant.css). Loaded after the Colophon sheets,
    whose rules are !important, so the few here that meet one are too. */
 html:root:not(#_):not(#__):not(#___) {
-  & .ag-desk, & .ag-bar, & .ag-plan-draft, & .ag-pack {
+  & .ag-desk, & .ag-bar, & .ag-plan-draft, & .ag-pack, & .ag-entries {
     --ag-ink: var(--cl-primary); --ag-ink-on: var(--cl-on-primary); --ag-muted: var(--text2); --ag-well: var(--cl-panel); --ag-tile: var(--cl-card); --ag-line: var(--cream4);
     color: var(--text); font-family: var(--font-ui);
   }
@@ -134,6 +134,29 @@ html:root:not(#_):not(#__):not(#___) {
   & .ag-plan-part .ag-b:not(.ag-b-ink), & .ag-plan-part .ag-tag[data-tone="plain"] { background: var(--ag-tile); }
   & .ag-plan-draft { padding: 0 14px; border: 1px solid var(--ag-line); border-radius: 14px; font-size: 14px; }
   & .ag-plan-draft[open] { padding-bottom: 14px; }
+  /* What the owner said happened, to record */
+  & .ag-entries { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; padding: 18px; border: 1px solid var(--ag-line); border-radius: 18px; background: var(--ag-tile); font-size: 14px; line-height: 1.45; }
+  & .ag-entries > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  & .ag-entries h4 { margin: 0; font: 700 16px/1.3 var(--font-ui); letter-spacing: -0.2px; text-transform: none; color: inherit; }
+  & .ag-entries :is(ul, p) { margin: 0; padding: 0; list-style: none; }
+  & .ag-entered { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-top: 1px solid var(--cl-hair); }
+  & .ag-entered-look { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 12px; background: var(--cl-mint); color: var(--cl-on-tile); }
+  & .ag-entered-look[data-tone="lilac"] { background: var(--cl-lilac); }
+  & .ag-entered-look[data-tone="apricot"] { background: var(--cl-apricot); }
+  & .ag-entered-look[data-tone="sky"] { background: var(--cl-sky); }
+  & .ag-entered-what { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  & .ag-entered-what strong { font-weight: 600; }
+  & .ag-entered small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.4; color: var(--ag-muted); }
+  & .ag-entered .ag-problem { margin-top: 4px; }
+  & .ag-entered-figures { flex: none; text-align: right; white-space: nowrap; }
+  & .ag-entered-figures b { font-weight: 600; font-size: 15px; }
+  & .ag-entered-figures strong { color: var(--text); font-weight: 600; }
+  & .ag-entered .intel-tick { flex: none; align-self: center; }
+  & .intel-tick.is-on { border-color: var(--ag-ink); background: var(--ag-ink); color: var(--ag-ink-on); }
+  & .ag-entered.is-off :is(.ag-entered-look, .ag-entered-what, .ag-entered-figures) { opacity: .5; }
+  & .ag-entries-total { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 20px; padding-top: 12px !important; border-top: 1px solid var(--cl-hair); color: var(--ag-muted); }
+  & .ag-entries-total b { color: var(--text); font-weight: 700; }
+  & .ag-entries-left { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 14px; background: var(--ag-well); font-size: 13px; }
   & .ag-plan-draft p { margin: 0 0 12px; padding: 0; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
   & .ag-pack { margin: 0; padding: 0; list-style: none; font-size: 14px; }
   & .ag-pack li { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-top: 1px solid var(--cl-hair); }
@@ -248,8 +271,14 @@ html:root:not(#_):not(#__):not(#___) {
     & .ag-note-list > li > div { flex: 1 1 140px; }
     & .ag-note-list > li:has(.ag-b-quiet) .ag-note-acts { flex: 1 0 100%; justify-content: flex-end; padding-left: 58px; flex-direction: row; }
     & .ag-desk[data-talk="on"] [data-part="yes-bar"] { display: none; }
-    & .ag-desk .intel-msg:has(.ag-plan) { flex-direction: column; }
-    & .ag-desk .intel-msg:has(.ag-plan) .intel-msg-content { width: 100%; }
+    & .ag-desk .intel-msg:has(.ag-plan, .ag-entries) { flex-direction: column; }
+    & .ag-desk .intel-msg:has(.ag-plan, .ag-entries) .intel-msg-content { width: 100%; }
+    & .ag-entries { padding: 16px; }
+    & .ag-entered { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; gap: 6px 12px; }
+    & .ag-entered-figures:empty { display: none; }
+    & .ag-entered-figures { grid-column: 2; grid-row: 2; display: flex; align-items: baseline; gap: 12px; text-align: left; }
+    & .ag-entered-figures small { margin-top: 0; }
+    & .ag-entered .intel-tick { grid-column: 3; grid-row: 1; align-self: start; }
     & .ag-plan { padding: 16px 14px; }
     & .ag-plan-part-head { flex-wrap: wrap; gap: 6px 12px; }
     & .ag-plan-part-head h4 { flex: 1 1 180px; }

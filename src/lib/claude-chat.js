@@ -233,7 +233,7 @@ export async function runClaudeTurn({
       onToolStep?.(call.name);
       const result = await executeTool(call.name, call.args, ctx);
       toolCalls.push({ name: call.name, args: call.args });
-      if (call.name === 'proposeEdits' && result && result.ok && result.batch) proposals.push(result.batch);
+      if (result?.ok && result.batch) proposals.push(result.batch);
       responses.push({ functionResponse: { name: call.name, response: { result } } });
     }
     contents.push({ role: 'user', parts: responses });

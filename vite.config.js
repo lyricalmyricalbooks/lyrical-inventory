@@ -58,7 +58,7 @@ function syncAppsScriptPlugin() {
 }
 
 // Changes when the assistant's own rules or tools do, not on every update, so it knows to practise again.
-const AGENT_FILES = ['agent/rules.js', 'agent/toolset.js', 'agent/work.js', 'agent/website.js', 'agent/planner.js', 'agent/practice.js', 'agent/practice-result.js', 'lib/vertex-chat.js', 'lib/publisher-intel-tools.js'];
+const AGENT_FILES = ['agent/rules.js', 'agent/toolset.js', 'agent/entries.js', 'agent/work.js', 'agent/website.js', 'agent/planner.js', 'agent/practice.js', 'agent/practice-result.js', 'lib/vertex-chat.js', 'lib/publisher-intel-tools.js'];
 function agentPrint() {
   const hash = createHash('sha256');
   for (const file of AGENT_FILES) hash.update(fs.readFileSync(path.resolve(__dirname, 'src', file)));

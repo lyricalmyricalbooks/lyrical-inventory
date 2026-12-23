@@ -106,7 +106,7 @@ function originLabel(x) {
   if (x.kind === 'finding' || x.source === 'mail' || x.source === 'schedule') {
     return 'Existing scheduled email check';
   }
-  if (x.kind === 'quicklog') return 'Logged from the assistant';
+  if (x.kind === 'quicklog' || x.of === 'entries') return 'Logged from the assistant';
   if (INVOICE_KINDS.includes(x.kind)) return 'Done from the assistant';
   if (x.opType === BOOK_EXPENSE_OP_TYPE || x.kind === 'receipt') {
     return 'Agent-approved change';
@@ -157,7 +157,9 @@ function renderEntryCard(x, { btn, esc, line, card, hasExecution }) {
     (x.kind === 'invoice-made' && !x.undoneAt ? btn('undo-invoice', 'Undo', x.id) : '') +
     (x.kind === 'invoice-paid' && !x.undoneAt ? btn('undo-payment', 'Undo', x.id) : '') +
     (!isExpOp && x.kind === 'receipt' && x.items?.length && !x.undoneAt
-      ? x.items.every((i) => i.restore?.length)
+      ? x.of === 'entries'
+        ? btn('undo-entries', 'Undo', x.id)
+        : x.items.every((i) => i.restore?.length)
         ? btn('undo-edits', 'Undo', x.id)
         : btn('undo', 'Preview undo', x.id)
       : '');
