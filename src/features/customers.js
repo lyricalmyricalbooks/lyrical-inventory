@@ -901,7 +901,7 @@ function openCampaignWizard(presets = null) {
     }
     $('c-replyto').value = presets.replyTo || 'lyricalmyricalbooks@gmail.com';
     $('c-body').value = presets.body || '';
-    $('campaign-wizard-title').textContent = presets.title || 'Create New Email Campaign';
+    $('campaign-wizard-title').textContent = presets.title || 'New newsletter';
   } else {
     $('c-draft-id').value = '';
     $('c-subject').value = '';
@@ -913,7 +913,7 @@ function openCampaignWizard(presets = null) {
     }
     $('c-replyto').value = 'lyricalmyricalbooks@gmail.com';
     $('c-body').value = '';
-    $('campaign-wizard-title').textContent = 'Create New Email Campaign';
+    $('campaign-wizard-title').textContent = 'New newsletter';
   }
   $('campaign-wizard-card').style.display = 'block';
   updateCampaignPreview();
@@ -940,7 +940,7 @@ function updateCampaignModeStatus() {
 
   if (forceMock) {
     dot.style.backgroundColor = 'var(--status-active, var(--amber))';
-    text.innerHTML = 'Simulation Mode: Emails will be simulated and logged locally';
+    text.innerHTML = 'Practice run: nothing is sent';
     if (row) {
       row.classList.add('is-mock');
       row.style.background = 'var(--surface-sunken)';
@@ -948,7 +948,7 @@ function updateCampaignModeStatus() {
     }
   } else if (isCloudRoute('mail')) {
     dot.style.backgroundColor = 'var(--status-positive, var(--green))';
-    text.innerHTML = 'Live Mode: Emails will send via Firebase Cloud Functions';
+    text.innerHTML = 'Ready: this goes out to real readers';
     if (row) {
       row.classList.add('is-live');
       row.style.background = 'var(--status-positive-bg)';
@@ -956,7 +956,7 @@ function updateCampaignModeStatus() {
     }
   } else if (isDev && !sheetsUrl) {
     dot.style.backgroundColor = 'var(--status-active, var(--amber))';
-    text.innerHTML = 'Mock Mode: No Google Sheet connected. Emails will be logged locally';
+    text.innerHTML = 'Practice run: email is not connected, so nothing is sent';
     if (row) {
       row.classList.add('is-mock');
       row.style.background = 'var(--surface-sunken)';
@@ -964,7 +964,7 @@ function updateCampaignModeStatus() {
     }
   } else if (!sheetsUrl) {
     dot.style.backgroundColor = 'var(--status-critical, var(--red))';
-    text.innerHTML = 'Warning: No Google Sheet connected. Sending will fail';
+    text.innerHTML = 'Email is not connected yet, so this cannot be sent';
     if (row) {
       row.classList.add('is-warn');
       row.style.background = 'var(--status-critical-bg)';
@@ -972,7 +972,7 @@ function updateCampaignModeStatus() {
     }
   } else {
     dot.style.backgroundColor = 'var(--status-positive, var(--green))';
-    text.innerHTML = `Live Mode: Emails will send via connected Google Sheet (${new URL(sheetsUrl).hostname})`;
+    text.innerHTML = `Ready: this goes out to real readers through your Google Sheet`;
     if (row) {
       row.classList.add('is-live');
       row.style.background = 'var(--status-positive-bg)';
@@ -998,7 +998,7 @@ function insertTemplateTag(tag) {
 }
 
 function updateCampaignPreview() {
-  const subject = $('c-subject').value || '(No Subject)';
+  const subject = $('c-subject').value || 'No subject yet';
   const bodyVal = $('c-body').value || '';
   const previewPane = $('c-preview-pane');
   if (!previewPane) return;
