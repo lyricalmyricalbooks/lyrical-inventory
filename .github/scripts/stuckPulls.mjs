@@ -1,6 +1,6 @@
 // Finds open pull requests that are stuck and says so on them, once. The comment wakes the thread that opened the pull
 // request, which a clash alone never does: GitHub sends no notice for one, and starts no checks either.
-// Run hourly by .github/workflows/stuck-pulls.yml. Silent when nothing is stuck. It never merges, pushes or closes.
+// Run after each push to main and on a timer by .github/workflows/stuck-pulls.yml. Silent when nothing is stuck. It never merges, pushes or closes.
 // The same file is in all three of the owner's repositories: change them together.
 import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -47,7 +47,7 @@ export function comment(kind, sha, comments, now) {
     "",
     "If it is waiting for the owner's yes, keep it ready but don't merge it.",
     "",
-    "_Posted by the hourly \"Stuck pull requests\" check._",
+    "_Posted by the \"Stuck pull requests\" check._",
   ].join("\n");
 }
 
