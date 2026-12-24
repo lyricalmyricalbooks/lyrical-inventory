@@ -259,6 +259,15 @@ describe('looking records up', () => {
     expect(look({ kind: 'author_balance' }).records[0].author).toBe('Ada Quill');
     expect(look({ kind: 'sale' }).records[0].date).toMatch(TODAY_ISH);
   });
+  it('offers the near ones when a word is off, and says where else a cost can be', () => {
+    const near = look({ kind: 'cost', find: 'pier train charge' });
+    expect(near).toMatchObject({ found: 0, records: [], close: [{ id: 'cost::b1' }] });
+    expect(near.note).toContain('ask when it could be another');
+    const none = look({ kind: 'cost', find: 'ottawa booth deposit' });
+    expect(none).toMatchObject({ found: 0, records: [] });
+    expect(none.note).toContain('waiting_cost');
+    expect(look({ kind: 'sale', find: 'zzz' })).toEqual({ found: 0, records: [] });
+  });
   it('never gives the AI the person on a bill', async () => {
     await run({ do: 'new_invoice', bookId: 'night', billTo: 'Rosa Diaz', lines: [{ what: 'A talk', copies: 1, priceEach: 200 }] });
     expect(JSON.stringify(look({ kind: 'invoice' }))).not.toContain('Rosa');
