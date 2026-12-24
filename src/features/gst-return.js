@@ -8,7 +8,7 @@ import { BOOKS, states } from '../core/store.js';
 import { openEditExpense, showGstFields } from './tax-entries.js';
 import { saveTaxCenter } from './taxcentre.js';
 import { registerActions } from '../lib/actions.js';
-import { csvCell } from '../lib/csv.js';
+import { toCsv } from '../lib/csv.js';
 import { fmtD } from '../lib/dates.js';
 import { downloadCsv } from '../lib/download.js';
 import { allCanonicalExpenses } from '../lib/expense-categories.js';
@@ -63,7 +63,16 @@ function periodNow() {
   return { list, period: list.find((p) => p.id === periodId) || currentPeriod(list, today()) };
 }
 
-const theReturn = () => buildReturn({ sales: salesOf(records()), invoices: invoiceTaxOf(records()), expenses: allCanonicalExpenses({ taxCenter: TAX_CENTER, states }).filter((e) => e._scope === 'business' || !isTestBookEntry(e._bookId, BOOKS[e._bookId])), period: periodNow().period, settings: settings() });
+const theReturn = (period = periodNow().period) => buildReturn({ sales: salesOf(records()), invoices: invoiceTaxOf(records()), expenses: allCanonicalExpenses({ taxCenter: TAX_CENTER, states }).filter((e) => e._scope === 'business' || !isTestBookEntry(e._bookId, BOOKS[e._bookId])), period, settings: settings() });
+
+/** Every return that covers `year`, oldest first, or none when the shop isn't registered. The tax pack uses it. */
+function gstReturns(year) {
+  const s = settings();
+  if (s.registered !== 'yes') return [];
+  const periods = s.often === 'other' ? [periodNow().period].filter((p) => p.from <= `${year}-12-31` && p.to >= `${year}-01-01`)
+    : periodsFor(s.often, `${year}-12-31`).filter((p) => p.from.startsWith(String(year)) && p.from <= today()).reverse();
+  return periods.map(theReturn);
+}
 
 /* ── The two questions ── */
 function questionsHtml() {
@@ -237,10 +246,10 @@ function wire() {
     'gst.edit': (el) => { const { scope, book, id } = el.dataset; openEditExpense(scope === 'book' ? 'bookExpense' : 'businessExpense', book || null, id); },
     'gst.excel': () => {
       const r = theReturn();
-      downloadCsv(returnCsvRows(r).map((row) => row.map(csvCell).join(',')).join('\n'), `GST_HST_return_${r.from}_to_${r.period.to}.csv`);
+      downloadCsv(toCsv(returnCsvRows(r), { bom: true }), `GST_HST_return_${r.from}_to_${r.period.to}.csv`);
       showToast('✓ GST/HST return downloaded');
     },
   });
 }
 
-export { renderGst };
+export { gstReturns, renderGst };

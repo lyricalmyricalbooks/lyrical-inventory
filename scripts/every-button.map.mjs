@@ -49,7 +49,7 @@ export const LOOKS = names(`
   bulkCheckChanged bulkQtyChanged clearConLedgerFilter clearConSearchAndFilter clearHistChanFilter goToPayLinkSetup gotoSysBackupPage
   profit.pick reconCancelKey reconClearFilters reconEditKey reconUpdateDefaults reconcileOpenInvoice selectAllChCurrency
   setConLedgerStore setStoresPhoneFilter setThemePreference toggleConGroup toggleConLedgerType toggleConLedgerUnpaid toggleProdCostCalcExpense
-  toggleStoreRow next retry yearEnd.show yearEnd.excel yearEnd.change yearEnd.keep yearEnd.page slip.open slip.excel slip.year slip.edit inc.ask inc.edit inc.cat inc.line inc.excel inc.year gst.ask gst.done gst.edit gst.excel gst.group gst.line gst.more gst.period
+  toggleStoreRow next retry yearEnd.show yearEnd.excel yearEnd.change yearEnd.keep yearEnd.page pack.get pack.receipts pack.year slip.open slip.excel slip.year slip.edit inc.ask inc.edit inc.cat inc.line inc.excel inc.year gst.ask gst.done gst.edit gst.excel gst.group gst.line gst.more gst.period
   onBookTitleInput onCampaignSegmentChange onConSearchInput onConsignPaymentCurrencyChange onConsignSaleCurrencyChange onCurrencyModeChange
   onCurrencyRateModeChange onCustomAccentInput onDiscountInput onDiscountTypeChange onExpenseCurrencyChange onInvoiceCurrencyChange
   onInvoiceDueDateChange onInvoiceIssueDateChange onInvoiceStoreChange onManualCurrencyChange onRecoverWebsiteOrderBookChange

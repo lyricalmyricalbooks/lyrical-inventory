@@ -614,8 +614,8 @@ function tcClearLedgerFilters() {
   renderTaxCenter();
 }
 
-function tcFilterLedgerByReceiptStorage(storageType) {
-  _tcLedgerSpecialFilter = (_tcLedgerSpecialFilter === storageType) ? '' : storageType;
+function tcFilterLedgerByReceiptStorage(storageType, keep = false) {
+  _tcLedgerSpecialFilter = (_tcLedgerSpecialFilter === storageType && !keep) ? '' : storageType;
   _tcLedgerPage = 0;
   if (typeof window.switchTab === 'function' && !$('tab-taxcenter')?.classList.contains('active')) {
     window.switchTab('taxcenter');

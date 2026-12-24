@@ -8,7 +8,7 @@ import { stockWorthAt } from './stock-count.js';
 import { openEditExpense } from './tax-entries.js';
 import { saveTaxCenter } from './taxcentre.js';
 import { registerActions } from '../lib/actions.js';
-import { csvCell } from '../lib/csv.js';
+import { toCsv } from '../lib/csv.js';
 import { fmtD } from '../lib/dates.js';
 import { downloadCsv } from '../lib/download.js';
 import { allCanonicalExpenses } from '../lib/expense-categories.js';
@@ -173,7 +173,7 @@ function wire() {
     'inc.edit': (el) => { const { scope, book, id } = el.dataset; openEditExpense(scope === 'book' ? 'bookExpense' : 'businessExpense', book || null, id); },
     'inc.excel': () => {
       const r = incomeReturn();
-      downloadCsv(incomeCsvRows(r).map((row) => row.map(csvCell).join(',')).join('\n'), `Income_tax_${r.year}.csv`);
+      downloadCsv(toCsv(incomeCsvRows(r), { bom: true }), `Income_tax_${r.year}.csv`);
       showToast('✓ Income tax numbers downloaded');
     },
   });

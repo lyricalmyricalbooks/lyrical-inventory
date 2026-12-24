@@ -8,7 +8,7 @@ import { openEditExpense } from './tax-entries.js';
 import { saveTaxCenter } from './taxcentre.js';
 import { registerActions } from '../lib/actions.js';
 import { PAPER_LIMIT, SLIP_FROM, buildSlips, slipBoxes, slipCsvRows } from '../lib/author-slips.js';
-import { csvCell } from '../lib/csv.js';
+import { toCsv } from '../lib/csv.js';
 import { fmtD } from '../lib/dates.js';
 import { downloadCsv } from '../lib/download.js';
 import { allCanonicalExpenses } from '../lib/expense-categories.js';
@@ -152,7 +152,7 @@ function wire() {
     'slip.edit': (el) => { const { scope, book, id } = el.dataset; openEditExpense(scope === 'book' ? 'bookExpense' : 'businessExpense', book || null, id); },
     'slip.excel': () => {
       const r = authorSlips();
-      downloadCsv(slipCsvRows(r).map((row) => row.map(csvCell).join(',')).join('\n'), `Author_slips_${r.year}.csv`);
+      downloadCsv(toCsv(slipCsvRows(r), { bom: true }), `Author_slips_${r.year}.csv`);
       showToast('✓ Author slips downloaded');
     },
   });

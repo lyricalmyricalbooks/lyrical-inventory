@@ -2246,7 +2246,7 @@ async function reclaimCloudReceiptsNow() {
  */
 function receiptsForExport(year = null) {
   const rows = [];
-  cloudReceiptOwners().forEach(({ exp, subfolder, scope }) => {
+  cloudReceiptOwners().forEach(({ exp, subfolder, scope, bid }) => {
     const refs = receiptRefsOf(exp);
     if (!refs.length) return;
     const expYear = String(exp.date || '').slice(0, 4);
@@ -2257,6 +2257,8 @@ function receiptsForExport(year = null) {
         ref,
         index,
         exp,
+        bookId: bid || '',
+        key: `${scope === 'book' ? 'book' : 'business'}:${bid || ''}:${exp.id}`,
         book: scope === 'book' ? subfolder : '',
         meta: {
           date: exp.date,
@@ -2323,6 +2325,54 @@ async function readReceiptBytes(ref, dirHandle) {
 }
 
 /**
+ * Fetch the bytes for `rows` (from receiptsForExport), named and sorted into
+ * folders under `folder`. `paths` says where each expense's files landed, by
+ * row key; one that could not be fetched keeps its web link when it has one.
+ */
+async function collectReceiptFiles(rows, onProgress = (_n) => {}, folder = '') {
+  const dirHandle = await loadReceiptFolderHandle().catch(() => null);
+  const files = [];
+  const manifest = [['Date', 'Vendor', 'Description', 'Category', 'Book', 'Amount', 'Currency', 'File', 'Source']];
+  const paths = new Map();
+  let missing = 0;
+  const usedZipPaths = new Set(['manifest.csv']);
+  const landed = (row, where) => paths.set(row.key, [...(paths.get(row.key) || []), where]);
+
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    onProgress(i + 1);
+
+    const got = await readReceiptBytes(row.ref, dirHandle);
+    const vendor = vendorFrom(row.exp.desc) || '';
+
+    if (!got || !got.blob) {
+      missing++;
+      landed(row, got && got.link ? got.link : 'Could not be fetched');
+      manifest.push([
+        row.exp.date || '', vendor, row.exp.desc || '', row.exp.cat || '', row.book,
+        String(row.meta.amount ?? ''), row.meta.currency || '',
+        // A link is more useful in the sheet than the words "not retrievable".
+        got && got.link ? got.link : '(not retrievable)',
+        got && got.error ? got.error : 'missing',
+      ]);
+      continue;
+    }
+
+    const name = receiptFileName({ ...row.meta, vendor, originalName: localRefPath(row.ref).split('/').pop(), mimeType: got.blob.type });
+    // The same name the zip will give it, so the manifest line points at the
+    // right file when two receipts collide (e.g. two identical parking tickets).
+    const path = uniqueZipPath(zipEntryName([...(folder ? [folder] : []), ...receiptFolderPath(row.meta), name].join('/')), usedZipPaths);
+    files.push({ name: path, data: new Uint8Array(await got.blob.arrayBuffer()), date: new Date(row.exp.date || Date.now()) });
+    landed(row, path);
+    manifest.push([
+      row.exp.date || '', vendor, row.exp.desc || '', row.exp.cat || '', row.book,
+      String(row.meta.amount ?? ''), row.meta.currency || '', path, got.source,
+    ]);
+  }
+  return { files, manifest, paths, missing };
+}
+
+/**
  * Build and download an organized zip of receipts.
  *
  * The manifest is the part an accountant actually works from — it ties every
@@ -2342,41 +2392,9 @@ async function exportReceiptsZip(year = null) {
   const progress = $('tc-export-progress');
   if (btn) { btn.disabled = true; btn.textContent = 'Preparing…'; }
 
-  const dirHandle = await loadReceiptFolderHandle().catch(() => null);
-  const files = [];
-  const manifest = [['Date', 'Vendor', 'Description', 'Category', 'Book', 'Amount', 'Currency', 'File', 'Source']];
-  let missing = 0;
-  const usedZipPaths = new Set(['manifest.csv']);
-
-  for (let i = 0; i < rows.length; i++) {
-    const row = rows[i];
-    if (progress) progress.textContent = `Collecting ${i + 1} of ${rows.length}…`;
-
-    const got = await readReceiptBytes(row.ref, dirHandle);
-    const vendor = vendorFrom(row.exp.desc) || '';
-
-    if (!got || !got.blob) {
-      missing++;
-      manifest.push([
-        row.exp.date || '', vendor, row.exp.desc || '', row.exp.cat || '', row.book,
-        String(row.meta.amount ?? ''), row.meta.currency || '',
-        // A link is more useful in the sheet than the words "not retrievable".
-        got && got.link ? got.link : '(not retrievable)',
-        got && got.error ? got.error : 'missing',
-      ]);
-      continue;
-    }
-
-    const name = receiptFileName({ ...row.meta, vendor, originalName: localRefPath(row.ref).split('/').pop(), mimeType: got.blob.type });
-    // The same name the zip will give it, so the manifest line points at the
-    // right file when two receipts collide (e.g. two identical parking tickets).
-    const path = uniqueZipPath(zipEntryName([...receiptFolderPath(row.meta), name].join('/')), usedZipPaths);
-    files.push({ name: path, data: new Uint8Array(await got.blob.arrayBuffer()), date: new Date(row.exp.date || Date.now()) });
-    manifest.push([
-      row.exp.date || '', vendor, row.exp.desc || '', row.exp.cat || '', row.book,
-      String(row.meta.amount ?? ''), row.meta.currency || '', path, got.source,
-    ]);
-  }
+  const { files, manifest, missing } = await collectReceiptFiles(rows, (n) => {
+    if (progress) progress.textContent = `Collecting ${n} of ${rows.length}…`;
+  });
 
   if (progress) progress.textContent = 'Building the zip…';
   files.push(textEntry('manifest.csv', toCsv(manifest)));
@@ -9717,6 +9735,7 @@ export {
   expFileDragLeave,
   expFileDragOver,
   expFileDrop,
+  collectReceiptFiles,
   exportReceiptsZip,
   extractReceiptsFromEmailText,
   formatReceiptDiagnostic,
