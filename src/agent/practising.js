@@ -1,6 +1,7 @@
 // The practice starts only when the owner presses for it: nothing here may ask the AI by itself (the owner's standing
 // instruction, 24 December 2026). A repeat is kept beside the last result ("practice-again") and takes its place only when
 // it is finished, so the assistant carries on meanwhile. If it fails, the assistant rests: it answers, and prepares nothing.
+import { aiOff, aiOffError } from '../lib/ai-switch.js';
 import { callCloud } from '../lib/cloud-api.js';
 import { INTEL_TOOL_SCHEMAS } from '../lib/publisher-intel-tools.js';
 import { askStockroomClaude } from '../lib/claude-chat.js';
@@ -92,6 +93,7 @@ export function createPractising(host, { storage = localStorage, now = () => Dat
     /** From the owner's button, and nowhere else. */
     start() {
       if (going) return Promise.resolve();
+      if (aiOff()) return Promise.reject(aiOffError());
       if (!host.ai()) return Promise.reject(Error('Turn on the AI first, in the app\'s Settings.'));
       if (!online()) return Promise.reject(Error('Connect to the internet to practise.'));
       return run(whole);

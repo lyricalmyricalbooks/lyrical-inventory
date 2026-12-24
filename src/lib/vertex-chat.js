@@ -2,6 +2,7 @@
 // Routes receipt OCR, Intelligence chat (with tools), model listing, and live
 // model self-tests through the authenticated `money` Cloud Function so zero
 // API keys ever live in the browser.
+import { aiOffError, assertAiOn, noteAiOff } from './ai-switch.js';
 import { callCloud } from './cloud-api.js';
 import { expandPdfPartsForModel } from './pdf-to-parts.js';
 import { runIntelTool } from './publisher-intel-tools.js';
@@ -76,6 +77,7 @@ export async function listVertexModels(location = VERTEX_DEFAULT_LOCATION) {
 }
 
 export async function testVertexModel({ model = VERTEX_DEFAULT_MODEL, location = VERTEX_DEFAULT_LOCATION } = {}) {
+  assertAiOn();
   return callCloud('money', 'testvertexmodel', { model, location });
 }
 
@@ -90,6 +92,7 @@ export async function runVertexRead({
   callCloudFn = callCloud,
   expandPdfParts = expandPdfPartsForModel,
 } = {}) {
+  assertAiOn();
   if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
   const targetModel = model || VERTEX_DEFAULT_MODEL;
   const preparedParts = await expandPdfParts(parts, { model: targetModel, signal });
@@ -104,6 +107,7 @@ export async function runVertexRead({
   });
   if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
   if (!res?.ok || !res?.text) {
+    if (res?.aiOff) { noteAiOff(true); throw aiOffError(); }
     throw Object.assign(
       new Error(res?.error || 'Google Cloud Model Garden returned no text.'),
       { status: res?.status || 0, __viaVertex: true, __alreadyFriendly: Boolean(res?.error) },
@@ -149,6 +153,7 @@ export async function runVertexTurn({
   let reviewed = 0;
 
   for (let round = 0; round < maxRounds; round++) {
+    assertAiOn();
     await beforeRound?.();
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
     const res = await callCloudFn('money', 'vertexchat', {
@@ -162,6 +167,7 @@ export async function runVertexTurn({
     });
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
     if (!res?.ok) {
+      if (res?.aiOff) { noteAiOff(true); throw aiOffError(); }
       throw Object.assign(
         new Error(res?.error || 'Google Cloud Model Garden could not answer.'),
         { status: res?.status || 0, __viaVertex: true, __alreadyFriendly: Boolean(res?.error) },

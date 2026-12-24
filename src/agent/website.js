@@ -87,6 +87,12 @@ export const websiteHelperTool = {
 };
 export const isWebsiteTool = (name) => websiteTools.some((t) => t.name === name);
 
+/** The website's side of the two switches: { on, off, inventoryOff }. `change` = { site?, inventory? } is the owner's own press. */
+export async function websiteSwitches(change, ask = askStockroomClaude) {
+  const out = await ask({ op: 'website', ...(change ? { switch: change } : {}) });
+  return { on: out.on === true, off: out.off, inventoryOff: out.inventoryOff };
+}
+
 /** Whether the website's Assistant is on. Asking also tells the website whose Approvals its requests belong in. */
 export async function websiteLinkOn(ask = askStockroomClaude) {
   try {

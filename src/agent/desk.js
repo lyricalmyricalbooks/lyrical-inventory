@@ -1,3 +1,4 @@
+import { aiOff, noteAiOff } from '../lib/ai-switch.js';
 import { areas, inspect } from './planner.js';
 import { buildAttentionSignals } from '../lib/attention-signals.js';
 import { journal } from './journal.js';
@@ -46,7 +47,7 @@ import { stepLedgerHtml } from './ui-primitives.js';
 import { needsYou, renderLoggedHtml, renderNeedsHtml } from './views/home-view.js';
 import { createHome } from './home.js';
 import { renderInvoiceCard, renderPaymentCard, shortNote } from './money-card.js';
-import { handedOver, websiteEdits, websiteLinkOn } from './website.js';
+import { handedOver, websiteEdits, websiteLinkOn, websiteSwitches } from './website.js';
 import { createPlans } from './plans.js';
 import { monthIn } from './jobs.js';
 import './desk.css';
@@ -620,6 +621,31 @@ export async function mount(app) {
     const out = await callCloud('money', 'aimeter', change);
     if (!out?.ok) throw Error(out?.error || 'Could not reach the AI limit.');
     meter = out.meter;
+    if (typeof meter?.off === 'boolean') noteAiOff(meter.off);
+  }
+  /** Both switches as the two servers have them. One that can't be reached stays unknown. */
+  let site = null;
+  const loadSwitches = () => Promise.allSettled([loadMeter(), websiteSwitches().then((s) => { site = s; websiteOn = s.on; })]);
+  /** The owner's own press. Each server keeps its own switch, so off holds with this app closed. */
+  async function pressSwitch(which, on) {
+    if (!navigator.onLine) throw Error('Connect to the internet to use the switches.');
+    if (which === 'website') {
+      site = await websiteSwitches({ site: on });
+      websiteOn = site.on;
+      void home.shared.load({ force: true }).then(() => { if (authorized()) draw(); }).catch(() => {});
+      if (!on) return "The website's AI is off. Nothing there can spend.";
+      return site.on ? "The website's AI is on." : "The website's AI is on. Its Assistant rests until it passes a practice, which only you can start.";
+    }
+    await loadMeter({ off: !on });
+    if (!on) practising.stop();
+    intel.renderIntel?.({ keep: true });
+    // Claude is asked through the website, so the website has to know as well.
+    try {
+      site = await websiteSwitches({ inventory: on });
+    } catch {
+      return `The inventory app's AI is ${on ? 'on' : 'off'}, but the website could not be told, so ${on ? 'Claude may not answer yet' : 'Claude is stopped on this device only'}. Try the switch again in a minute.`;
+    }
+    return on ? "The inventory app's AI is on." : "The inventory app's AI is off. Nothing here can spend.";
   }
   const practising = createPractising({
     uid, get, records, save, ready, ai, signal: abort.signal, aiName: 'DeepSeek', websiteOn: () => websiteOn,
@@ -636,6 +662,7 @@ export async function mount(app) {
       usage: usage(),
       limit: settings().limit,
       meter,
+      site,
       practice: practising.shown(),
       practising: practising.on(),
       lessons: practising.lessons(),
@@ -654,7 +681,7 @@ export async function mount(app) {
       : [];
     const { books, states, today: day } = app.context();
     const rows = needsYou({ batches: openBatches(), records: records(), signals, books, states, today: day });
-    const failed = practising.resting();
+    const failed = !aiOff() && practising.resting();
     if (failed) rows.unshift({
       group: 'assistant', title: 'The assistant is resting',
       detail: `It got ${failed.right} of ${failed.total} right in its practice, so it answers questions and prepares nothing until it passes.`,
@@ -1143,7 +1170,7 @@ export async function mount(app) {
         report = null;
         monthEndPanelHtml = '';
         navigate(id);
-        if (id === 'settings' && navigator.onLine) void loadMeter().then(() => page === 'settings' && draw()).catch(() => {});
+        if (id === 'settings' && navigator.onLine) void loadSwitches().then(() => page === 'settings' && draw());
         return;
       case 'month-end':
       case 'month-end-reload': {
@@ -1855,6 +1882,9 @@ export async function mount(app) {
         notice = 'Limits saved.';
         break;
       }
+      case 'ai-switch':
+        notice = await pressSwitch(id, id === 'website' ? site?.off === true : meter?.off === true);
+        break;
       case 'practise':
         void practising.start().catch(warn);
         return;

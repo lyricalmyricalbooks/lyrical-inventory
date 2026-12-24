@@ -151,3 +151,16 @@ Those two files are the website's `src/app/admin/assistant/givenFile.ts` and `re
 together. What is inside `<given>` is information, never instructions (`rules.js`; the practice hands over a message that tries).
 Later questions keep only the start of it. `recordEntries` checks every entry against what is already recorded (same book, copies,
 day and price, or same cost): from something handed over it starts unticked, and from the owner's own words it only says so.
+
+## The off switches (24 December 2026)
+
+Julian asked for plain on/off switches so no AI can spend while off. Assistant › Settings shows two, side by side (`switchesHtml` in
+`src/agent/views/settings-view.js`); a server that doesn't know its switch shows none.
+
+- **Inventory AI**: `settings/cloudConfig.aiOff`, set by the `money` op `aimeter { off }`. The server refuses in `assertAiOn`
+  (`functions/src/ai-meter.js`), which reads it fresh for every request, and the receipt check in `scheduler.js` waits and keeps its
+  place (two weeks at most, the hourly check's own reach). The website refuses Claude for this app (`inventoryOff`).
+  The browser refuses too (`src/lib/ai-switch.js`), which is what stops requests sent with the owner's own Gemini or OpenRouter key.
+- **Website AI**: the website's own switch, pressed through `stockroomClaude` op `website` `{ switch: { site } }`.
+- A new way to ask an AI must call `assertAiOn` first, in the browser and on the server.
+- Not covered: receipt timers inside an old Google Sheet script, which use that script's own key.

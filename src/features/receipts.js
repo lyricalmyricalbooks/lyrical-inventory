@@ -4638,6 +4638,7 @@ async function _callAiForReceipts(apiKey, parts, opts = {}) {
         __alreadyFriendly: true,
         __viaVertex: true,
         status: error?.status || 0,
+        ...(error?.aiOff ? { aiOff: true, systemic: error.systemic } : {}),
       });
     }
   }

@@ -16,6 +16,7 @@
 // conversation in Google's shape, converting at the edges, so a thread can be
 // answered by any provider on any question.
 
+import { assertAiOn } from './ai-switch.js';
 import { runIntelTool } from './publisher-intel-tools.js';
 import { toJsonSchema } from './openrouter-chat.js';
 
@@ -79,6 +80,8 @@ export async function askStockroomClaude(payload, {
   fetchImpl = (typeof fetch === 'function' ? fetch.bind(globalThis) : null),
   signal,
 } = {}) {
+  // The website's own answers and Claude's meter cost nothing; everything else here asks Claude.
+  if (!['website', 'status'].includes(payload?.op)) assertAiOn();
   if (typeof fetchImpl !== 'function') throw new Error('No way to reach the network');
   if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
   const token = await getIdToken();

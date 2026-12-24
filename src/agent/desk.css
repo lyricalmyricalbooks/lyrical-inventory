@@ -809,6 +809,78 @@
   }
 }
 
+/* ── Settings: the two on/off switches ──────────────────────────────────── */
+.ag-switches {
+  grid-column: 1 / -1;
+}
+.ag-switch-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: var(--space-3);
+}
+.ag-switch-tile {
+  padding: 22px;
+  border-radius: 26px;
+  background: var(--cl-card);
+}
+.ag-switch-tile[data-on="true"] {
+  background: var(--cl-mint);
+  color: var(--cl-on-tile);
+}
+.ag-switch-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.ag-switch-tile h3 {
+  margin: 0;
+  color: inherit;
+}
+.ag-switch-tile p {
+  margin: var(--space-2) 0 0;
+  color: inherit;
+}
+.ag-switches > p {
+  margin: var(--space-3) 0 0;
+}
+.ag-switch {
+  flex: none;
+  display: flex;
+  width: 60px;
+  height: 44px;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.ag-switch span {
+  position: relative;
+  flex: 1;
+  border-radius: 16px;
+  background: var(--content-secondary);
+}
+.ag-switch span::after {
+  content: "";
+  position: absolute;
+  inset: 4px auto 4px 4px;
+  width: 24px;
+  border-radius: 50%;
+  background: var(--cl-card);
+  transition: transform var(--dur-fast) var(--ease-standard);
+}
+.ag-switch[aria-checked="true"] span {
+  background: var(--cl-on-tile);
+}
+.ag-switch[aria-checked="true"] span::after {
+  transform: translateX(28px);
+}
+.ag-switch:focus-visible {
+  outline: 3px solid var(--cl-focus);
+  outline-offset: 2px;
+  border-radius: 16px;
+}
+
 /* ── Settings: the two AI limits, and what the practice got wrong ───────── */
 .ag-limits {
   display: grid;

@@ -65,6 +65,25 @@ function hushedCard(hushed, { esc, btn, card }) {
     `<li><div><strong>${esc(h.title)}</strong></div>${btn('hush-back', 'Mention it again', JSON.stringify({ key: h.key, title: h.title }))}</li>`).join('')}</ul>`);
 }
 
+/**
+ * The two switches, side by side: exactly what stops, and what carries on. A server that doesn't know its switch yet
+ * (or can't be reached) shows none, never a guess.
+ */
+function switchesHtml({ meter, site }, esc) {
+  const one = (id, name, off, on, stops) => `<div class="ag-switch-tile" data-on="${!off}">
+      <div class="ag-switch-head"><h3 id="ag-switch-${id}">${esc(name)}</h3><button type="button" class="ag-switch" role="switch" aria-checked="${!off}" aria-labelledby="ag-switch-${id}" data-agent="ai-switch" data-key="${id}"><span></span></button></div>
+      <p><strong>${off ? 'Off.' : 'On.'}</strong> ${esc(off ? 'It uses no AI and costs nothing.' : on)}</p>
+      <p>${esc(stops)}</p>
+    </div>`;
+  const tiles = [
+    typeof meter?.off === 'boolean' ? one('inventory', 'Inventory AI', meter.off, 'It can be used within its monthly limit.',
+      'Off stops the chat, reading receipts and emails with AI (the hourly check too), its practice and the backup AIs. Receipt emails wait up to two weeks and are read when it is on again.') : '',
+    typeof site?.off === 'boolean' ? one('website', 'Website AI', site.off, site.on ? 'It can be used within its own monthly limit.' : 'Its Assistant is resting until it passes a practice.',
+      "Off stops the website's Assistant, its practice, the Write with AI buttons, and what the two helpers share: the morning note, your rules and the record.") : '',
+  ].filter(Boolean);
+  return tiles.length ? `<section class="ag-switches" aria-label="AI on or off"><div class="ag-switch-pair">${tiles.join('')}</div><p>Sales, orders, stock and everything you enter by hand work the same either way.</p></section>` : '';
+}
+
 export function renderSettingsView(vm = {}) {
   const esc = typeof vm.esc === 'function' ? vm.esc : defaultEsc;
   const btn = typeof vm.btn === 'function' ? vm.btn : defaultBtn(esc);
@@ -80,7 +99,8 @@ export function renderSettingsView(vm = {}) {
   const schedule = vm.schedule || null;
 
   return (
-    (vm.practice ? practiceCard(vm.practice, vm.practising, { esc, btn, card }) : '') +
+    switchesHtml(vm, esc) +
+    (vm.practice && !meter?.off ? practiceCard(vm.practice, vm.practising, { esc, btn, card }) : '') +
     (vm.lessons?.length ? lessonsCard(vm.lessons, { esc, btn, card }) : '') +
     (vm.hushed?.length ? hushedCard(vm.hushed, { esc, btn, card }) : '') +
     card(

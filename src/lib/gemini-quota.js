@@ -31,6 +31,7 @@
 // only the scanner. Renaming it would buy nothing and would break the suites
 // that pin the free-tier floor by matching this source.
 
+import { assertAiOn } from './ai-switch.js';
 import {
   GEMINI_FREE_TIER_MODEL,
   GEMINI_ROUTED_MODELS,
@@ -613,6 +614,7 @@ export function geminiKeyRefused(error) {
  * body so the transport the tests drive stays exactly what ships.
  */
 async function askGeminiWatched(apiKey, options) {
+  assertAiOn();
   try {
     const out = await askGemini(apiKey, options);
     noteIntegrationSuccess('gemini');

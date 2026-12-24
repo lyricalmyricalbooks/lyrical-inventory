@@ -439,7 +439,10 @@ is the website's (Overview › Assistant); off stops both directions, and orders
 
 **Inventory to website.** On `stockroomClaude` with `op: "website"` (same sign-in, origins and rate limit; no Claude call):
 
-- `{ op }`: `{ on }`.
+- `{ op }`: `{ on, off, inventoryOff }`. `off` = the owner switched the website's AI off; `on: false` without it = never set up, or resting.
+- `{ op, switch: { site?, inventory? } }`: the same answer. The owner's two switches in the inventory app (booleans, true = on), never
+  offered to its AI. `site` is the website's one switch: off stops the Assistant, this link, its practice and the Write with AI buttons.
+  `inventory: false` makes the website refuse Claude for that app (409, `aiOff: true`); that app's own server keeps its own flag.
 - `{ op, look, input }`: `{ answer }`. `look` = `website_books`, `website_sales` (`from`, `to`), `book_words` (`id`), `discount_codes`, `open_jobs`, and the sums the website works out from both apps' books: `stock_ahead` (`inventoryIds`), `reprint_sums` (`inventoryId`, `copies`, `cost`), `money_coming`, `odd_things`. Counts and money only, no customer.
 - `{ op, change, input }`: `{ ready, waitingFor, lines }`. `change` = `change_books`, `start_sale`, `end_sale`, `make_code`,
   `draft_book`. It waits on the website under **Needs your yes**, marked as asked from the inventory app; at most 20 wait at once.

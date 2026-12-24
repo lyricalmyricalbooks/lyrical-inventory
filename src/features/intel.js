@@ -12,6 +12,7 @@
 // (the key AND every business expense) is on the publisher-only denylist there,
 // so an author session cannot read any of this whatever the UI does.
 
+import { AI_OFF, aiOff } from '../lib/ai-switch.js';
 import {
   TAX_CENTER,
   attentionInput,
@@ -619,6 +620,7 @@ function backupProvider() {
 }
 
 function intelBlocker() {
+  if (aiOff()) return `${AI_OFF}. Your records, sales and orders work as usual.`;
   // Either provider is enough to answer a question. Requiring Google here would
   // mean a publisher whose Google key has been rotated or restricted cannot use
   // the panel at all, which is the exact situation the backup exists for.
@@ -857,7 +859,7 @@ async function askWithFallback(question, pref = 'auto') {
     try {
       return await runVertexFirst();
     } catch (vErr) {
-      if (vErr?.name === 'AbortError') throw vErr;
+      if (vErr?.name === 'AbortError' || vErr?.aiOff) throw vErr;
       if (!hasGemini && !backup && !hasClaude) throw vErr;
       console.warn('Intelligence: Model Garden failed, trying fallback —', vErr && vErr.message);
       setIntelStatus('Model Garden could not answer — trying your backup AI…');

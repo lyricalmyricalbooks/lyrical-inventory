@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+import { testReceiptAi, runReceiptAiRead } from '../src/receipt-ai.js';
+import { runTickJob } from '../src/scheduler.js';
 import { aiCapOf, aiCostMicros, isAiCap, readAiMeter, withAiMeter } from '../src/ai-meter.js';
 
 const NOW = new Date('2026-12-22T15:00:00Z');
@@ -42,5 +44,45 @@ describe('AI monthly limit', () => {
     const db = spent(0);
     await expect(withAiMeter({}, async ({ onUsage }) => { onUsage('gemini-3.5-flash-lite', { promptTokenCount: 1e6, totalTokenCount: 1e6 }); throw Error('no text'); }, { db, now: NOW })).rejects.toThrow('no text');
     expect((await readAiMeter({}, { db, now: NOW })).spentMicros).toBe(3e5);
+  });
+});
+
+describe('the owner\'s off switch', () => {
+  /** A made-up Firestore: one map of "collection/doc" to its data. */
+  const store = (docs) => ({
+    docs,
+    collection: (col) => ({ doc: (id) => ({
+      get: async () => ({ exists: `${col}/${id}` in docs, data: () => docs[`${col}/${id}`] }),
+      set: async (next) => { docs[`${col}/${id}`] = { ...docs[`${col}/${id}`], ...next }; },
+    }) }),
+  });
+  const off = (extra = {}) => store({ 'settings/cloudConfig': { aiOff: true }, ...extra });
+
+  it('asks nothing while it is off, even with settings read before it was pressed', async () => {
+    const ask = vi.fn();
+    await expect(withAiMeter({ aiOff: false }, ask, { db: off(), now: NOW })).rejects.toMatchObject({ status: 409, aiOff: true });
+    expect(ask).not.toHaveBeenCalled();
+    expect(await readAiMeter({ aiOff: true }, { db: off(), now: NOW })).toMatchObject({ off: true });
+    expect(await readAiMeter({}, { db: store({}), now: NOW })).toMatchObject({ off: false });
+  });
+
+  it('stops the readers that use a key of their own, and the connection test', async () => {
+    const fetchImpl = vi.fn();
+    for (const aiProvider of ['legacy', 'vertex']) {
+      const deps = { aiProvider, aiConfig: { aiOff: true }, geminiKey: 'g', openRouterKey: 'o', fetchImpl, getVertexToken: async () => 't', db: off() };
+      await expect(runReceiptAiRead({ subject: 'Receipt' }, [], deps)).rejects.toMatchObject({ aiOff: true });
+      expect(await testReceiptAi(deps)).toMatchObject({ ok: false, aiOff: true });
+    }
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('makes the receipt check wait and keep its place', async () => {
+    const db = off({ 'opsState/receiptSweep': { enabled: true, every: 'hour', hourlySince: 1000, lastTickHour: '' } });
+    const getAccessToken = vi.fn(async () => 'token');
+    const { due } = await runTickJob({ db, nowMs: NOW.getTime(), getAccessToken });
+    expect(due).toMatchObject({ receiptHourly: false, receiptDaily: false });
+    expect(getAccessToken).not.toHaveBeenCalled();
+    expect(db.docs['opsState/receiptSweep']).toMatchObject({ enabled: true, hourlySince: 1000, lastTickHour: '' });
+    expect(db.docs['opsState/receiptSweep'].lastResult).toMatch(/switched off/);
   });
 });

@@ -356,6 +356,7 @@ import {
   lightenColor,
 } from './lib/color.js';
 import { sumMoney } from './lib/cents.js';
+import { noteAiOff } from './lib/ai-switch.js';
 import { localDay, localDayPlus, sheetDay } from './lib/calendar-day.js';
 import {
   buildPartPaymentNote,
@@ -539,7 +540,7 @@ import {
   bigCartelOrdersToReview,
   bigCartelActions,
 } from './features/bigcartel.js';
-import { INTEL_WINDOW_NAMES, INTEL_ACTION_NAMES, INVENTORY_VALUATION_WINDOW_NAMES } from './lib/lazy-screen-names.js';
+import { INTEL_WINDOW_NAMES, INTEL_ACTION_NAMES, INVENTORY_VALUATION_WINDOW_NAMES, SHEETS_TAB_WINDOW_NAMES } from './lib/lazy-screen-names.js';
 import {
   getShippingReconciliationOrders,
   linkablePostageExpenses,
@@ -758,6 +759,10 @@ export const inventoryValuationTools = lazyFeature(() => import('./features/inve
 // Quick log (the header's microphone) loads on its first tap.
 const cloudServicesScreen = lazyFeature(() => import('./features/cloud-services.js'), [], {
   onError: (e) => showToast(`Could not open Cloud services: ${e.message}`, 'err'),
+});
+// The Google Sheet tab's cards and the Test Profile's practice spreadsheet.
+const sheetsTab = lazyFeature(() => import('./features/sheets-simulator.js'), SHEETS_TAB_WINDOW_NAMES, {
+  onError: lazyLoadFailed('The Google Sheet tab'),
 });
 // Tax reminders load once the books are in; until then To-do has none.
 const taxDatesFeature = lazyFeature(() => import('./features/tax-dates.js'), []);
@@ -1160,13 +1165,6 @@ import { BACKEND_FEATURES, callCloud, hasBackend, isCloudRoute, loadBackendRoute
 import { appSwitchBooksReady, openWebsiteDetailDiffs, openWebsiteShopBooks, refreshAppSwitch, startAppSwitch } from './features/app-switch.js';
 import { WEBSITE_TAB_NAME, openOnWebsiteHtml, websiteOrderUrl } from './lib/app-switch.js';
 import { reviewTaskStillOpen } from './lib/review-queue.js';
-import {
-  clearSimulatedSheet,
-  renderMockSpreadsheet,
-  selectSimSheetTab,
-  simulatePostToSheets,
-  updateSheetsTabUI,
-} from './features/sheets-simulator.js';
 import {
   _processQueue,
   _sheetsQueue,
@@ -4966,6 +4964,7 @@ export async function loadTaxCenter({ ratesInBackground = false } = {}) {
     // Keep Google Cloud Model Garden synced across devices from cloudConfig.
     if (typeof window !== 'undefined' && typeof window._fbReadCloudConfig === 'function') {
       const cfg = await window._fbReadCloudConfig().catch(() => null);
+      if (cfg) noteAiOff(cfg.aiOff);
       if (cfg && (cfg.aiProvider || cfg.vertexModel)) {
         if (!TAX_CENTER.settings) TAX_CENTER.settings = {};
         const provider = cfg.aiProvider || 'vertex';
@@ -5877,7 +5876,7 @@ export function switchBook(bookId) {
     switchTab('dashboard');
     guardScreen('header', updateHeader);
   }
-  updateSheetsTabUI();
+  sheetsTab.call('updateSheetsTabUI');
 
   updateRoleToggleButton();
   syncRoleUI();
@@ -6310,7 +6309,7 @@ export function switchTab(name) {
     if (name === 'customers') renderCustomers();
     if (name === 'receipts') renderReceiptsPage();
     if (name === 'taxcenter') { renderTaxCenter(); refreshTaxCentreRates(); }
-    if (name === 'sheets') { loadGasCode(); renderSheetsLog(); renderProfitSettings(); updateSheetsBadge(); switchSettingsSubTab(activeSettingsSubTab); updateSheetsTabUI(); if (!_cloudStatusCache.loaded) void refreshCloudStatus(); }
+    if (name === 'sheets') { loadGasCode(); renderSheetsLog(); renderProfitSettings(); updateSheetsBadge(); switchSettingsSubTab(activeSettingsSubTab); sheetsTab.call('updateSheetsTabUI'); if (!_cloudStatusCache.loaded) void refreshCloudStatus(); }
     if (name === 'qrcodes') renderAllQRCodes();
     if (name === 'booknet') bookNetScreen.call('renderBookNet');
     if (name === 'myqr') renderAuthorQRPage();
@@ -13899,7 +13898,7 @@ async function refreshCloudStatus() {
     };
   }
   updateSheetsBadge();
-  updateSheetsTabUI();
+  sheetsTab.call('updateSheetsTabUI');
   if (activeSettingsSubTab === 'home' && $('tab-sheets')?.classList.contains('active')) {
     renderSettingsHome();
   }
@@ -15656,7 +15655,7 @@ function switchSettingsSubTab(subTabName) {
     }
   });
   if (subTabName === 'sync') {
-    updateSheetsTabUI();
+    sheetsTab.call('updateSheetsTabUI');
   }
   if (subTabName === 'letterhead') loadLetterhead();
   // Cloud costs has no tab of its own (it opens from All settings), so All settings stays lit as the way back.
@@ -20445,6 +20444,7 @@ function exposeLegacyInlineHandlers() {
   // (a screen that has already arrived keeps its real functions).
   if (!intelScreen.module()) Object.assign(window, intelScreen.stubs);
   if (!inventoryValuationTools.module()) Object.assign(window, inventoryValuationTools.stubs);
+  if (!sheetsTab.module()) Object.assign(window, sheetsTab.stubs);
   Object.assign(window, {
     dismissDeductionGap, renderDeductionGaps, restoreDeductionGaps, snoozeDeductionGap,
     revealUpdatingScreen, hideUpdatePrompt, bindUpdatePromptInteractions, isTestBook, isTestBookId,
@@ -20540,8 +20540,7 @@ function exposeLegacyInlineHandlers() {
     _modalFieldSig, _prefersReducedMotion, openM, closeM, attemptCloseModal, fieldError,
     clearFieldError, clearFieldErrors, validateFields, withButtonLoading, addLog,
     updateSheetsBadge, normalizeAppsScriptUrl, probeSheetsConnection, connectSheets,
-    disconnectSheets, showSheetsConnected, checkSheetsVersion, simulatePostToSheets,
-    renderMockSpreadsheet, selectSimSheetTab, clearSimulatedSheet, updateSheetsTabUI, testSheets,
+    disconnectSheets, showSheetsConnected, checkSheetsVersion, testSheets,
     persistSheetsQueue, persistSheetsLog, makeEventId, backfillSheetsIds, backfillAndResync,
     retryDelayMs, postToSheets, notifyPublisherSubmission, sendTestNotification,
     emailArtistForPayment, _processQueue, sheetPayloadWithBookAccent, syncToSheets,
