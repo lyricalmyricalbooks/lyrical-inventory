@@ -113,7 +113,7 @@ Scheduled code-health tasks name a file, line and issue from a snapshot that is 
 - A profit-sharing author's share is worked out on the full sale price, before Stripe card fees.
 
 ## General Principles
-- Act when intent is clear; ask only when truly ambiguous.
+- Act when intent is clear; else ask.
 - **No AI test or practice without the owner's yes to that run and its price**, and no automatic starts. `tests/paid-ai.test.js` lists what may reach one.
 
 ## Commit messages feed the in-app "What's new" list
