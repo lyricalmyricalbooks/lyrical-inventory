@@ -9,6 +9,7 @@ import { gstReturns } from './gst-return.js';
 import { incomeReturn } from './income-tax.js';
 import { collectReceiptFiles, ensureReceiptFolderPermission, receiptsForExport } from './receipts.js';
 import { stockRowsAt, stockWorthAt } from './stock-count.js';
+import { datesFor, markTaxDone } from './tax-dates.js';
 import { saveTaxCenter, tcFilterLedgerByReceiptStorage } from './taxcentre.js';
 import { registerActions } from '../lib/actions.js';
 import { slipCsvRows } from '../lib/author-slips.js';
@@ -22,6 +23,7 @@ import { expenseMissingReceipt, isLocalReceipt } from '../lib/receipt-storage.js
 import { redrawInPlace } from '../lib/redraw-in-place.js';
 import { countYear } from '../lib/stock-count.js';
 import { keepUntil, packMissing, summaryHtml, transactionRows } from '../lib/tax-pack.js';
+import { dueText } from '../lib/tax-dates.js';
 import { isTestBookEntry } from '../lib/test-book.js';
 import { createZip, textEntry } from '../lib/zip.js';
 
@@ -63,12 +65,19 @@ function missingHtml(p) {
     <ul class="gst-rows inc-todo">${p.missing.map((m) => `<li><span>${m.text}<small>${m.small}</small></span>${button(m)}</li>`).join('')}</ul></section>`;
 }
 
+function datesHtml(y) {
+  const button = (d) => (d.own ? '' : `<button type="button" class="btn" ${d.done ? 'data-action="pack.undone"' : 'data-action="pack.done"'} data-id="${d.id}" aria-label="${d.done ? 'Undo' : 'Mark as done'}: ${d.name}">${d.done ? 'Undo' : 'Mark as done'}</button>`);
+  const line = (d) => `<li><span>${d.name}<small>${d.done ? `✓ Done${d.doneOn ? ` ${fmtD(d.doneOn)}` : ''}` : dueText(d, today())}</small></span>${button(d)}</li>`;
+  return `<section class="card yc-card" aria-labelledby="pack-d"><div><h2 id="pack-d">Your dates</h2><p>Each one also shows on Today and in To-do when it’s near.</p></div>
+    <ul class="gst-rows inc-todo">${datesFor(y).filter((d) => !d.id.startsWith('ask:')).map(line).join('')}</ul></section>`;
+}
+
 function pageHtml() {
   const p = gather(yearNow());
   const latest = countYear(today());
   const had = TAX_CENTER.taxPacks?.[p.year];
   return `<div class="gst-top"><label class="gst-period"><span class="sr-only">Which year</span><select id="pack-year" data-on-change="pack.year">${[latest, latest - 1].map((y) => `<option value="${y}"${y === p.year ? ' selected' : ''}>${y}</option>`).join('')}</select></label></div>
-    ${tilesHtml(p)}${missingHtml(p)}
+    ${tilesHtml(p)}${missingHtml(p)}${datesHtml(p.year)}
     <section class="card yc-card" aria-labelledby="pack-h"><div><h2 id="pack-h">Your ${p.year} tax pack</h2><p>A summary to print, a spreadsheet for each return, every sale and cost, and your receipts. Keep it until the end of ${keepUntil(p.year)}, in case the CRA asks.</p></div>
       <div class="yc-acts pack-go"><button type="button" class="btn gold" data-action="pack.get"${working ? ' disabled' : ''}>Download the tax pack</button><span id="pack-state" role="status">${working || (had ? `Last downloaded ${fmtD(had)}` : '')}</span></div></section>`;
 }
@@ -129,6 +138,8 @@ function wire() {
   registerActions({
     'pack.year': (el) => { year = Number(el.value); redraw(); },
     'pack.get': download,
+    'pack.done': (el) => { markTaxDone(el.dataset.id); redraw(); },
+    'pack.undone': (el) => { markTaxDone(el.dataset.id, false); redraw(); },
     'pack.receipts': () => tcFilterLedgerByReceiptStorage('missing', true),
   });
 }
