@@ -13,6 +13,7 @@ const outDir = path.join(root, 'functions', 'src', 'shared');
 const SHARED_FILES = [
   ['src/lib/receipt-finder.js', 'receipt-finder.js'],
   ['src/lib/receipt-signals.js', 'receipt-signals.js'],
+  ['src/lib/receipt-gst.js', 'receipt-gst.js'],
   ['src/lib/receipt-scan-checks.js', 'receipt-scan-checks.js'],
   ['src/lib/memo-text.js', 'memo-text.js'],
   ['src/lib/calendar-day.js', 'calendar-day.js'],

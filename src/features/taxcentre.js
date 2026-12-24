@@ -43,7 +43,7 @@ import { BOOKS, BOOK_LIST, states, defaultState } from '../core/store.js';
 import { ensurePdfJs } from './invoices.js';
 import { pdfSource } from '../lib/external-scripts.js';
 import { dropFilesIntoInput, setDropzoneDrag } from '../lib/dropzone.js';
-import { TC_CATEGORIES, _tcOpenTripName, openArtistPayoutEditor, renderExpenseRules } from './tax-entries.js';
+import { TC_CATEGORIES, _tcOpenTripName, openArtistPayoutEditor, renderExpenseRules, showGstFields } from './tax-entries.js';
 import { BANK_LOCAL_KEY } from '../lib/bank-match.js';
 import { checkSubscriptionsLive, readSubscriptionMonitorState } from '../lib/subscription-watch.js';
 import {
@@ -4177,7 +4177,7 @@ function restoreDeductionGaps() {
 }
 
 const TC_SUB_TABS = ['ledger', 'deductions', 'yearend'];
-const yearEndScreen = lazyFeature(() => import('./stock-count.js'), [], {
+const yearEndScreen = lazyFeature(() => import('./year-end.js'), [], {
   onError: () => showToast('⚠ Year end couldn’t load. Check your connection and try again.', 'err', 7000),
 });
 function switchTaxCenterSubTab(subTabName) {
@@ -4201,7 +4201,7 @@ function switchTaxCenterSubTab(subTabName) {
     }
   });
   if (activeTaxCenterSubTab === 'deductions') renderDeductionGaps();
-  if (activeTaxCenterSubTab === 'yearend' && !isAuthor()) yearEndScreen.call('renderYearEnd');
+  if (activeTaxCenterSubTab === 'yearend' && !isAuthor()) yearEndScreen.call('renderYearEndTab');
 }
 
 function tcSubNavKeydown(e) {
@@ -4786,6 +4786,7 @@ function renderTaxCenter() {
   if (TAX_CENTER?.settings?.geminiKey) _warmGeminiModelCache(TAX_CENTER.settings.geminiKey);
   // Preserve active subtab state
   switchTaxCenterSubTab(activeTaxCenterSubTab);
+  showGstFields(TAX_CENTER);
   // The Checks tab's count, worked out after this paint so it never slows it.
   setTimeout(updateLedgerChecksBadge, 0);
   if ($('tab-receipts')?.classList.contains('active') && activeReceiptsSubTab === 'vault') {

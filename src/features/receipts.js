@@ -44,7 +44,7 @@ import { BOOKS, states, activeBook, getState, getBook } from '../core/store.js';
 import { updateDash } from './dashboard.js';
 import { costIconHtml, renderExpenseTiles } from './bento.js';
 import { authorExpensesOwed, moneyTotalText } from '../lib/money-totals.js';
-import { TAX_CATEGORIES, TC_CATEGORIES, _editingExpense, resetCategoryAutofill, recordBusinessExpense } from './tax-entries.js';
+import { TAX_CATEGORIES, TC_CATEGORIES, _editingExpense, resetCategoryAutofill, recordBusinessExpense, showGstFields } from './tax-entries.js';
 import { findExpenseRule } from '../lib/expense-rules.js';
 import { fetchSheetsCapabilities, notifyPublisherSubmission, syncToSheets } from './sheets-bridge.js';
 import { escapeHtml, jsArg } from '../lib/html.js';
@@ -179,6 +179,7 @@ import { ensureShippoLabelSavedLocally, importShippoShippingFromApi } from './sh
 import { addFoundReceipt, dropFoundReceipt, foundReceiptsFor, mountReceiptFinder, startReceiptFinder, stopReceiptFinder } from './receipt-finder.js';
 import { receiptTextForAi } from '../lib/receipt-finder-client.js';
 import { RECEIPT_QUERY, RECEIPT_NOISE, receiptWorthReading } from '../lib/receipt-finder.js';
+import { scannedGst, typedGst } from '../lib/receipt-gst.js';
 import { storageRead, storageSet } from '../lib/safe-storage.js';
 import { bookCostsForBank } from '../lib/bank-ledger.js';
 import { datedCadRate } from '../lib/sale-fx.js';
@@ -2912,7 +2913,7 @@ async function scanProjectReceiptWithAI() {
     fileId: 'exp-file', btnId: 'exp-ai-btn',
     descId: 'exp-desc', dateId: 'exp-date', amountId: 'exp-amount',
     curId: 'exp-cur', catId: 'exp-cat', refId: 'exp-ref',
-    resultId: 'exp-scan-read', dest: 'project', allFiles: true
+    gstId: 'exp-gst', resultId: 'exp-scan-read', dest: 'project', allFiles: true
   });
 }
 
@@ -5022,6 +5023,7 @@ const RECEIPT_SCAN_SCHEMA = {
     // the real total probably is.
     subtotal: { type: 'NUMBER' },
     tax: { type: 'NUMBER' },
+    gst: { type: 'NUMBER' },
     tip: { type: 'NUMBER' },
     shipping: { type: 'NUMBER' },
     discount: { type: 'NUMBER' },
@@ -5058,7 +5060,7 @@ function _buildReceiptScanPrompt({ asOf = '', home = 'CAD', pages = 1 } = {}) {
     : 'Read this ONE receipt or invoice for a book publisher\'s bookkeeping.';
   return `${intro}${asOf ? ` Today is ${asOf}.` : ''}
 amount: the grand total actually charged, incl. tax, tip and shipping; prefer "Balance due", "Amount paid" or "Total charged". Never the subtotal, a line item, or a pre-discount figure.
-subtotal, tax, tip, shipping, discount: as printed, else 0. tax = all sales taxes together (GST, PST, HST, QST, VAT). discount as a positive number.
+subtotal, tax, tip, shipping, discount: as printed, else 0. tax = all sales taxes together (GST, PST, HST, QST, VAT). gst = only the Canadian GST or HST part of it (TPS/TVH), else 0. discount as a positive number.
 taxIncluded: true only if the prices already include the tax shown (e.g. "incl. VAT").
 currency: ISO 4217. Use a printed code; else "$" with GST/HST/QST or a Canadian address = CAD, "$" with a US state or "Sales Tax" = USD, A$ = AUD, £ = GBP, € = EUR. ${home} only if nothing indicates otherwise.
 date: purchase date as YYYY-MM-DD, not the due date, print, delivery or statement date. Read NN/NN/YYYY in the vendor country's convention. No year printed: the latest one not after today.
@@ -5311,6 +5313,9 @@ function clearReceiptScanReview(resultId) {
   if (!box) return;
   box.hidden = true;
   box.textContent = '';
+  // Tax read off the last receipt doesn't belong to the next one; tax typed by hand stays.
+  const gst = $(resultId.replace('scan-read', 'gst'));
+  if (gst?.dataset.scanned) { gst.value = ''; delete gst.dataset.scanned; }
   (box.closest('.card') || document).querySelectorAll('.scan-check').forEach(_unmarkReceiptScanField);
 }
 
@@ -5520,6 +5525,9 @@ async function _runReceiptScan(cfg) {
 
     const curEl = $(cfg.curId);
     const cur = _applyScanCurrency(curEl, parsed.currency);
+    // The scan's GST/HST goes on the expense, even while the form doesn't show the box.
+    const gstEl = cfg.gstId && $(cfg.gstId);
+    if (gstEl) { gstEl.value = scannedGst(parsed, cur?.ok ? cur.code : curEl?.value) ?? ''; gstEl.dataset.scanned = '1'; }
     if (cur?.ok) applied.push('currency');
     else if (cur) warnings.push(`${cur.code} not available here`);
 
@@ -6235,6 +6243,7 @@ function _applyBatchScanResult(row, parsed, habits = null) {
   const conf = Number(parsed.confidence);
   row.confidence = Number.isFinite(conf) ? conf : null;
   row.scanFlags = [];
+  row.gst = scannedGst(parsed, row.currency);
   // Nothing usable came back at all — say so on the row rather than leaving it
   // looking scanned-and-empty, which reads as "the receipt had no total".
   if (!vendor && !description && amount <= 0 && !date) {
@@ -6476,6 +6485,9 @@ async function submitBatchExpenses() {
   closeBatchExpenseModal();
 }
 
+/** The GST/HST read off a row's receipt, unless its total was since changed to less than that. */
+const gstOf = (row) => { const gst = row.gst == null ? null : typedGst(row.gst, row.amount); return gst == null ? {} : { gst }; };
+
 /** Post the batch into the Tax Centre's operating ledger. Publisher only. */
 async function _postBatchToBusinessLedger(rows) {
   const base = (TAX_CENTER.settings?.baseCurrency || 'CAD').toUpperCase();
@@ -6518,7 +6530,8 @@ async function _postBatchToBusinessLedger(rows) {
       date: row.date || today(),
       ref: row.reference || '',
       receipt,
-      trip
+      trip,
+      ...gstOf(row),
     };
     // What the Tax Centre reads when it counts receipts still waiting to come
     // down from the cloud into the folder.
@@ -6603,6 +6616,7 @@ async function _postBatchToProjectLedger(rows) {
       ref: row.reference || '',
       receipt,
       fxRate,
+      ...gstOf(row),
       // No CAD rate known: leave the CAD value empty so the Tax Centre converts
       // it at the expense's date's rate, rather than booking it 1:1.
       baseAmount: cadRate ? roundCents(amount * cadRate) : null,
@@ -8756,6 +8770,7 @@ async function _submitExpenseNow() {
 
   const curField = $('exp-cur');
   const rawAmount = parseFloat($('exp-amount').value) || 0;
+  const gst = typedGst($('exp-gst')?.value, rawAmount);
   const cur = curField ? curField.value : book.currency;
   const native = getBookCurrencyCode(book);
 
@@ -8877,6 +8892,7 @@ async function _submitExpenseNow() {
   const baseAmount = cadRate ? roundCents(amount * cadRate) : null;
   const newExpense = { id: Date.now(), desc: finalDesc, cat, amount, currency, origAmount, origCurrency, date, ref, fxRate: cur !== native ? expenseFxRate : null, baseAmount };
   if (!cadRate) newExpense.fxMissing = true;
+  if (gst != null) newExpense.gst = gst;
   writeReceiptRefs(newExpense, receiptRefs);
   // Starts the clock the Tax Centre reads when it counts what's waiting.
   if (receiptRefs.some(isOurCloudReceipt)) newExpense.receiptCloudAt = new Date().toISOString();
@@ -8914,7 +8930,7 @@ async function _submitExpenseNow() {
 
   renderExpenses();
   updateDash();
-  $('exp-desc').value = ''; $('exp-amount').value = ''; $('exp-ref').value = ''; $('exp-date').value = today();
+  $('exp-desc').value = ''; $('exp-amount').value = ''; $('exp-ref').value = ''; $('exp-date').value = today(); $('exp-gst').value = '';
   resetCategoryAutofill('exp-cat', 'exp-cat-hint');
   expFileClear();
   $('exp-desc').focus();
@@ -9272,6 +9288,7 @@ function wireExpenseActions() {
 }
 
 function renderExpenses() {
+  showGstFields(TAX_CENTER);
   // The expense screen is where the single "AI Scan" button lives. Opening it
   // is the idle moment to find out whether a newer reader has appeared —
   // deliberately here rather than inside the scan itself, so nobody ever waits

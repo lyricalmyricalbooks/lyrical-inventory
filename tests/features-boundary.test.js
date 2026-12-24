@@ -347,6 +347,8 @@ describe('feature module boundary', () => {
 const MIN_EXPORTS = {
   // One tab in the Tax Centre: draw it. Everything else is a registered action.
   'stock-count.js': 1,
+  'gst-return.js': 1,
+  'year-end.js': 1,
   // The pictures in the Colophon tiles: only drawing, no records.
   'bento.js': 8,
   // The fair's printed sheets, each one plain data in and a page out.
@@ -446,10 +448,10 @@ describe('feature modules are the only home of what they own', () => {
       // one would pull it back into the first download. Its wiring is checked
       // in tests/lazy-screens.test.js instead.
       const lazy = new RegExp(`lazyFeature\\(\\(\\) => import\\('\\./features/${file.replace('.', '\\.')}'\\)`).test(mainJs);
-      // A tab loaded on demand by another feature (the bank check, by receipts.js; Year end, by taxcentre.js).
-      const lazyOwner = { 'bank-check.js': 'receipts.js', 'bank-shop-paid.js': 'receipts.js', 'stock-count.js': 'taxcentre.js' }[file];
+      // A tab loaded on demand by another feature (the bank check, by receipts.js; Year end, by taxcentre.js) or one of its pages.
+      const lazyOwner = { 'bank-check.js': 'receipts.js', 'bank-shop-paid.js': 'receipts.js', 'year-end.js': 'taxcentre.js', 'stock-count.js': 'year-end.js', 'gst-return.js': 'year-end.js' }[file];
       const lazyInFeature = !!lazyOwner
-        && fs.readFileSync(path.join(featureDir, lazyOwner), 'utf8').includes(`import('./${file}')`);
+        && !!fs.readFileSync(path.join(featureDir, lazyOwner), 'utf8').match(new RegExp(`(?:import\\(|from )'\\./${file.replace('.', '\\.')}'`));
 
       it('has everything main.js still uses imported back', () => {
         if (lazyInFeature) {
