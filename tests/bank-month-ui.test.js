@@ -112,4 +112,65 @@ describe('closing a month on the bank check', () => {
     host.querySelector('[data-bank-pile="month"]').click();
     expect(host.querySelector('.bank-tally-title').textContent).toMatch(/^October/);
   });
+
+  describe('an emailed receipt that looks like the one missing', () => {
+    const OFFER = { id: 'd1', vendor: 'Staples', date: '2026-10-05', amount: 20, currency: 'CAD', subject: 'Your order', url: 'https://mail.google.com/x' };
+    const SAVED = { answers: { old: { as: 'business', cat: 'Other', at: 1 } } };
+    const october = async () => {
+      const host = await mount(LINES, SAVED);
+      host.querySelector('[data-bank-show-month="2026-10"]').click();
+      host.querySelector('[data-bank-step="receipts"]').click();
+      return host;
+    };
+    beforeEach(() => {
+      deps.foundReceiptsFor = vi.fn((rows, no) => new Map(rows.filter(r => r.id === 'old' && !no('old').includes('d1')).map(r => [r.id, OFFER])));
+      deps.addFoundReceipt = vi.fn(async (_id, where) => { costs.find(e => String(e.id) === where.expenseId).receiptFiles = ['local:r.pdf']; return ['local:r.pdf']; });
+      deps.dropFoundReceipt = vi.fn(async (_id, where) => { costs.find(e => String(e.id) === where.expenseId).receiptFiles = []; return true; });
+    });
+
+    it('adds it only on a yes, and Undo takes it off', async () => {
+      const host = await october();
+      expect(host.querySelector('.bm-found').textContent).toContain('Your order');
+      expect(deps.addFoundReceipt).not.toHaveBeenCalled();
+      host.querySelector('[data-bank-found-yes]').click();
+      await settle();
+      expect(deps.addFoundReceipt).toHaveBeenCalledWith('d1', { expenseId: '1', bookId: '', bankLine: 'old' });
+      expect(host.querySelector('.bm-found')).toBeNull();
+      expect(host.querySelector('.bank-message').textContent).toContain('The receipt from Staples is on that cost.');
+      host.querySelector('[data-bank-undo-last]').click();
+      await settle();
+      expect(deps.dropFoundReceipt).toHaveBeenCalledWith('d1', { expenseId: '1', bookId: '', bankLine: 'old' }, ['local:r.pdf']);
+      expect(host.querySelector('.bm-found')).not.toBeNull();
+    });
+
+    it('says so when it can’t be saved, and leaves the offer', async () => {
+      deps.addFoundReceipt = vi.fn(async () => null);
+      const host = await october();
+      host.querySelector('[data-bank-found-yes]').click();
+      await settle();
+      expect(host.querySelector('.bank-message').textContent).toContain('Could not add that receipt');
+      expect(host.querySelector('.bm-found')).not.toBeNull();
+    });
+
+    it('never offers one again after "Not this", until Undo', async () => {
+      const host = await october();
+      host.querySelector('[data-bank-found-no]').click();
+      await settle();
+      expect(kept().noReceipt.old.not).toEqual(['d1']);
+      expect(host.querySelector('.bm-found')).toBeNull();
+      expect(host.querySelector('[data-bank-find="old"]')).not.toBeNull();
+      host.querySelector('[data-bank-undo-last]').click();
+      await settle();
+      expect(host.querySelector('.bm-found')).not.toBeNull();
+    });
+  });
+
+  it('opens on the month the To-do list asked for, and notes the open deposits for it', async () => {
+    const host = await mount(LINES);
+    const { focusBankMonth } = await import('../src/features/bank-check.js');
+    expect(focusBankMonth('2026-10')).toBe(true);
+    expect(host.querySelector('.bank-tally-title').textContent).toMatch(/^October/);
+    expect(focusBankMonth('2020-01')).toBe(false);
+    expect(JSON.parse(localStorage.getItem(`lyrical-bank-open-deposits-v1:${uid}`))).toEqual({ '2026-11': 3 });
+  });
 });

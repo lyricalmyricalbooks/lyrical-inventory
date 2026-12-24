@@ -91,17 +91,24 @@ export function renderTellPreview(plan) {
 }
 
 /** @param {{ all?: boolean, canFind?: boolean, currency?: string }} o */
-export function renderReceipts(plan, { all = false, canFind = true, currency = 'CAD' } = {}) {
-  const rows = all ? plan.receipts : plan.receipts.slice(0, PREVIEW);
+/** The emailed receipt that looks like this cost's: seen first, added only on a yes. */
+const foundRow = (r, f, busy) => `<div class="bm-found"><span class="bm-name"><b>Looks like this email</b><small>${esc([f.vendor, bankDay(f.date), money(f.amount, f.currency)].join(' · '))}${f.subject ? `<br>“${esc(f.subject)}”` : ''}</small></span>
+      <span class="bm-found-acts"><button type="button" class="btn sm gold" data-bank-found-yes="${esc(r.id)}" ${busy ? 'disabled' : ''} aria-label="Yes, add this receipt to ${esc(r.name)}">${busy ? 'Adding…' : 'Yes, add it'}</button>
+        <a class="btn sm" href="${esc(f.url)}" target="_blank" rel="noopener noreferrer" aria-label="Open the email from ${esc(f.vendor)} in Gmail">Open email</a>
+        <button type="button" class="btn sm" data-bank-found-no="${esc(r.id)}" ${busy ? 'disabled' : ''} aria-label="Not the receipt for ${esc(r.name)}">Not this</button></span></div>`;
+
+export function renderReceipts(plan, { all = false, canFind = true, currency = 'CAD', found = new Map(), adding = '' } = {}) {
+  const sorted = [...plan.receipts.filter(r => found.has(r.id)), ...plan.receipts.filter(r => !found.has(r.id))];
+  const rows = all ? sorted : sorted.slice(0, PREVIEW);
   if (!rows.length) return all ? calm('Every cost has its receipt', 'Business costs with nothing to show for them are listed here.') : '';
   const total = all ? ` ${esc(money(fromCents(plan.receiptCents), currency))} in all.` : '';
-  const action = all ? (canFind && rows.length > 1 ? '<button type="button" class="btn gold" data-bank-find-all>Find them all in email</button>' : '') : seeAll('receipts', plan.receipts.length);
-  return `<section class="bm-card">${head('Receipts missing', `Business costs with nothing to show for them.${total}`, action)}
-    <ul class="bm-rows bm-short${all ? ' is-wide' : ''}">${rows.map(r => `<li data-bank-line="${esc(r.id)}">${letterHtml(r.name)}${nameCell(r.name, `${bankDay(r.line.date)} · ${r.cat}`)}
+  const action = all ? (canFind && rows.length - found.size > 1 ? `<button type="button" class="btn${found.size ? '' : ' gold'}" data-bank-find-all>${found.size ? 'Find the rest in email' : 'Find them all in email'}</button>` : '') : seeAll('receipts', plan.receipts.length);
+  return `<section class="bm-card">${head('Receipts missing', `${found.size ? `${found.size === 1 ? 'One looks' : `${found.size} look`} like ${found.size === 1 ? 'an email' : 'emails'} you already have.` : 'Business costs with nothing to show for them.'}${total}`, action)}
+    <ul class="bm-rows bm-short${all ? ' is-wide' : ''}">${rows.map(r => `<li${found.has(r.id) ? ' class="is-found"' : ''} data-bank-line="${esc(r.id)}">${letterHtml(r.name)}${nameCell(r.name, `${bankDay(r.line.date)} · ${r.cat}`)}
       <strong class="bm-sum">${esc(money(fromCents(r.cents), r.line.currency))}</strong>
-      <span class="bm-acts">${canFind ? `<button type="button" class="btn sm" data-bank-find="${esc(r.id)}" aria-label="Find the receipt from ${esc(r.name)} in email">Find in email</button>` : ''}
+      ${found.has(r.id) ? foundRow(r, found.get(r.id), adding === r.id) : `<span class="bm-acts">${canFind ? `<button type="button" class="btn sm" data-bank-find="${esc(r.id)}" aria-label="Find the receipt from ${esc(r.name)} in email">Find in email</button>` : ''}
         <label class="btn sm bank-file-btn"><input type="file" accept="image/*,application/pdf" data-bank-attach-receipt="${esc(r.id)}" aria-label="Add a photo of the receipt from ${esc(r.name)}">Add photo</label>
-        ${all ? `<button type="button" class="btn sm quiet" data-bank-no-receipt="${esc(r.id)}" aria-label="There is no receipt from ${esc(r.name)}">There isn’t one</button>` : ''}</span></li>`).join('')}</ul></section>`;
+        ${all ? `<button type="button" class="btn sm quiet" data-bank-no-receipt="${esc(r.id)}" aria-label="There is no receipt from ${esc(r.name)}">There isn’t one</button>` : ''}</span>`}</li>`).join('')}</ul></section>`;
 }
 
 export function renderStatements(plan) {

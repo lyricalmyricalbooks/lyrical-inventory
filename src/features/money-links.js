@@ -12,7 +12,10 @@
 
 import { cleanMoneyRef, encodeMoneyRef, decodeMoneyRef } from '../lib/money-trail.js';
 import { BANK_LOCAL_KEY } from '../lib/bank-match.js';
+import { bookCostsForBank } from '../lib/bank-ledger.js';
 import { sortCharges } from '../lib/bank-sort.js';
+import { localDay } from '../lib/calendar-day.js';
+import { OPEN_DEPOSITS_KEY, firstTaxMonth, hasReceipt, monthOfLine, unfinishedMonths } from '../lib/bank-month.js';
 import { ledgerFilingStatus, REPORT_VERSION } from '../lib/stripe-fees-report.js';
 import { closeM } from '../lib/modal.js';
 import { prefersReducedMotion } from '../lib/motion.js';
@@ -119,27 +122,50 @@ function bankSnapshot() {
   } catch { return null; }
 }
 
+function openDeposits() {
+  try { return JSON.parse(localStorage.getItem(`${OPEN_DEPOSITS_KEY}:${window._fbAuth?.currentUser?.uid || ''}`) || '{}') || {}; } catch { return {}; }
+}
+
 // The Stripe fees screen keeps its last report on this device (stripe-fees.js).
 const STRIPE_FEES_REPORT_KEY = 'lm-stripe-fees-report';
 
+// Matching a year of charges takes a moment, and the menu counts ask often:
+// worked out again only when the bank data, the costs or the day changed.
+let bankWork = { key: '', value: { bankToSort: 0, bankMonths: [] } };
+
+function bankWorkWaiting(expenses, subscriptions, now) {
+  const uid = window._fbAuth?.currentUser?.uid || '';
+  const costs = expenses.map(e => [e?.id, e?.date, e?.amount, e?.currency, e?.vendor, e?.desc, e?.ref, e?.bankLine, e?.recurringId, e?.deleted, e?.voided, hasReceipt(e)].join('|')).join('\n');
+  const key = [localDay(now), localStorage.getItem(`${BANK_LOCAL_KEY}:${uid}`), localStorage.getItem(`${OPEN_DEPOSITS_KEY}:${uid}`), JSON.stringify(subscriptions), costs].join('\n\n');
+  if (key === bankWork.key) return bankWork.value;
+  let value = { bankToSort: 0, bankMonths: [] };
+  const bank = bankSnapshot();
+  if (bank && Array.isArray(bank.lines) && bank.lines.length) {
+    try {
+      const { lines, links = {}, answers = {}, who = {}, rules = [], splits = {}, combos = {}, parts = {}, refunds = {}, noReceipt = {}, reconciliations = {} } = bank;
+      const recent = new Date(now.getTime() - 90 * 86400000).toISOString().slice(0, 10);
+      const charges = sortCharges({ lines, expenses, links, answers, who, rules, subscriptions, splits, combos, parts, refunds, from: `${firstTaxMonth(now)}-01` });
+      const open = [...charges.review, ...charges.confirm].filter(item => item.line.date >= recent);
+      const bankMonths = unfinishedMonths({ lines, charges, openDeposits: openDeposits(), noReceipt, reconciliations, now })
+        .map(m => ({ ...m, recent: open.filter(item => monthOfLine(item.line) === m.month).length }));
+      value = { bankToSort: open.length, bankMonths };
+    } catch (error) { console.warn('[money-links] bank work', error); }
+  }
+  bankWork = { key, value };
+  return value;
+}
+
 /**
  * Money work waiting, for the To-do list and the menu counts:
- *  - bankToSort: bank charges from the last 90 days with no answer yet, the
- *    same count the Bank check opens on
+ *  - bankToSort: bank charges from the last 90 days with no answer yet
+ *  - bankMonths: ended months of the bank check with something left, newest
+ *    first; `recent` is how many of its charges bankToSort already counts
  *  - feeYears: past years whose Stripe card fees aren't in the ledger, or are
  *    out of date ("2025"); the running year is left alone until it ends
  * Reads only what this device saved; nothing reaches the network.
  */
-function moneyWorkWaiting(businessExpenses = [], now = new Date()) {
-  let bankToSort = 0;
-  const bank = bankSnapshot();
-  if (bank && Array.isArray(bank.lines) && bank.lines.length) {
-    try {
-      const from = new Date(now.getTime() - 90 * 86400000).toISOString().slice(0, 10);
-      const r = sortCharges({ lines: bank.lines, expenses: businessExpenses, links: bank.links || {}, answers: bank.answers || {}, who: bank.who || {}, rules: bank.rules || [], from });
-      bankToSort = r.review.length + r.confirm.length;
-    } catch { bankToSort = 0; }
-  }
+function moneyWorkWaiting(businessExpenses = [], { states = {}, books = {}, subscriptions = [], now = new Date() } = {}) {
+  const { bankToSort, bankMonths } = bankWorkWaiting([...businessExpenses, ...bookCostsForBank(states, books)], subscriptions, now);
   const feeYears = [];
   try {
     const report = JSON.parse(localStorage.getItem(STRIPE_FEES_REPORT_KEY) || 'null');
@@ -152,7 +178,7 @@ function moneyWorkWaiting(businessExpenses = [], now = new Date()) {
       });
     }
   } catch { /* no report on this device */ }
-  return { bankToSort, feeYears };
+  return { bankToSort, bankMonths, feeYears };
 }
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

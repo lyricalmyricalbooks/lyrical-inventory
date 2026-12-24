@@ -176,7 +176,7 @@ import {
   shippoTxIdFromRef,
 } from '../lib/carriers/shippo-invoices.js';
 import { ensureShippoLabelSavedLocally, importShippoShippingFromApi } from './shipping.js';
-import { mountReceiptFinder, startReceiptFinder, stopReceiptFinder } from './receipt-finder.js';
+import { addFoundReceipt, dropFoundReceipt, foundReceiptsFor, mountReceiptFinder, startReceiptFinder, stopReceiptFinder } from './receipt-finder.js';
 import { receiptTextForAi } from '../lib/receipt-finder-client.js';
 import { RECEIPT_QUERY, RECEIPT_NOISE, receiptWorthReading } from '../lib/receipt-finder.js';
 import { storageRead, storageSet } from '../lib/safe-storage.js';
@@ -371,47 +371,17 @@ function receiptFinderDependencies() {
       businessIncome: TAX_CENTER.businessIncome || [],
       taxCategories: TAX_CATEGORIES,
     }),
-    attachBankReceiptFile: async ({ expenseId, bookId, bankLine }, file) => {
-      if (!file) return null;
-      let target = null;
-      let targetBook = '';
-      if (bookId && states[bookId]?.expenses) {
-        targetBook = bookId;
-        target = states[bookId].expenses.find(e => e && ((expenseId && String(e.id) === String(expenseId)) || (bankLine && e.bankLine === bankLine)));
-      }
-      if (!target) {
-        for (const [bid, st] of Object.entries(states || {})) {
-          const hit = (st?.expenses || []).find(e => e && !e.deleted && !e.voided && ((expenseId && String(e.id) === String(expenseId)) || (bankLine && e.bankLine === bankLine)));
-          if (hit) { target = hit; targetBook = bid; break; }
-        }
-      }
-      if (!target) {
-        target = (TAX_CENTER.businessExpenses || []).find(e => e && !e.deleted && !e.voided && ((expenseId && String(e.id) === String(expenseId)) || (bankLine && e.bankLine === bankLine)));
-      }
-      if (!target) return null;
+    attachBankReceiptFile: async (where, file) => {
+      const held = file && bankCostRow(where);
+      if (!held) return null;
       const ref = await saveReceiptToLocalFile(file, 'bank-receipts', {
-        date: target.date || today(),
-        vendor: target.desc || 'Bank receipt',
+        date: held.row.date || today(),
+        vendor: held.row.desc || 'Bank receipt',
       });
       if (!ref) return null;
-      const existing = receiptRefsOf(target);
-      const prevStorage = target.receiptStorage;
-      if (!existing.includes(ref)) {
-        writeReceiptRefs(target, [...existing, ref]);
-        target.receiptStorage = 'local';
-      }
-      if (targetBook) {
-        if ((await saveState(targetBook)) === false) {
-          writeReceiptRefs(target, existing);
-          target.receiptStorage = prevStorage;
-          return null;
-        }
-      } else if ((await saveTaxCenter()) === false) {
-        writeReceiptRefs(target, existing);
-        target.receiptStorage = prevStorage;
-        return null;
-      }
-      return ref;
+      const existing = receiptRefsOf(held.row);
+      if (existing.includes(ref)) return ref;
+      return (await saveCostReceipts(held, [...existing, ref], { receiptStorage: 'local' })) ? ref : null;
     },
     fileBankExpense: async ({ bankLine, desc, cat, currency, amount, date, paidWith }) => {
       const list = TAX_CENTER.businessExpenses || [];
@@ -494,7 +464,49 @@ function receiptFinderDependencies() {
     // the shop and the days around the charge filled in, and search. A receipt
     // filed from there replaces the bank's row (bank-check.js).
     findBankReceipt: openGmailFinder,
+    // Receipts the finder has already read that look like the ones missing. The
+    // bank check offers them; nothing is added until the owner says yes.
+    restoreFoundReceipts: () => startReceiptFinder(receiptFinderDependencies()),
+    foundReceiptsFor, addFoundReceipt, dropFoundReceipt,
+    keepEmailReceipt: (where, refs, email) => {
+      const held = bankCostRow(where);
+      if (!held) return false;
+      const cloud = refs.some(r => /^https?:/i.test(r));
+      const missing = Object.fromEntries(Object.entries(email).filter(([key]) => !held.row[key]));
+      return saveCostReceipts(held, [...new Set([...receiptRefsOf(held.row), ...refs])], { ...missing, ...(cloud ? { receiptCloudAt: new Date().toISOString() } : { receiptStorage: 'local' }) });
+    },
+    releaseEmailReceipt: (where, refs, email) => {
+      const held = bankCostRow(where);
+      if (!held) return false;
+      const ours = Object.keys(email).filter(key => held.row[key] === email[key]);
+      return saveCostReceipts(held, receiptRefsOf(held.row).filter(r => !refs.includes(r)), Object.fromEntries(ours.map(key => [key, undefined])));
+    },
   };
+}
+
+/** The cost a bank charge was filed as: on a book's own Expenses page, or in the expense ledger. */
+function bankCostRow({ expenseId, bookId, bankLine }) {
+  const live = e => e && !e.deleted && !e.voided;
+  const find = list => (list || []).find(e => live(e) && expenseId && String(e.id) === String(expenseId))
+    || (list || []).find(e => live(e) && bankLine && e.bankLine === bankLine);
+  const inBook = book => { const row = find(states[book]?.expenses); return row ? { row, book } : null; };
+  if (bookId && states[bookId]) { const held = inBook(bookId); if (held) return held; }
+  const row = find(TAX_CENTER.businessExpenses);
+  if (row) return { row, book: '' };
+  for (const book of Object.keys(states || {})) { const held = inBook(book); if (held) return held; }
+  return null;
+}
+
+/** Sets a cost's receipt files (and `fields`) and saves; put back as it was when the save fails. */
+async function saveCostReceipts({ row, book }, refs, fields = {}) {
+  const before = { ...row };
+  writeReceiptRefs(row, refs);
+  for (const [key, value] of Object.entries(fields)) { if (value === undefined) delete row[key]; else row[key] = value; }
+  const saved = await (book ? saveState(book) : saveTaxCenter());
+  if (saved !== false) { if (!book) renderTaxCenter(); return true; }
+  for (const key of Object.keys(row)) if (!(key in before)) delete row[key];
+  Object.assign(row, before);
+  return false;
 }
 
 /**
@@ -3855,12 +3867,13 @@ let _bankFocus = '';
 function openBankCheck() {
   const host = $('bank-check-host');
   if (!host) return;
-  import('./bank-check.js').then(({ mountBankCheck, focusBankLine }) => mountBankCheck(host, {
+  import('./bank-check.js').then(({ mountBankCheck, focusBankLine, focusBankMonth }) => mountBankCheck(host, {
     ...receiptFinderDependencies(), confirm: confirmDialog,
   }).then(() => {
     if (!_bankFocus) return;
     const id = _bankFocus;
     _bankFocus = '';
+    if (/^\d{4}-\d{2}$/.test(id)) { focusBankMonth(id); return; }
     const done = focusBankLine(id);
     if (!done) showToast('That bank charge is no longer on the Bank check.', 'warn');
   })).catch(error => {
@@ -3870,8 +3883,8 @@ function openBankCheck() {
 }
 
 /** Receipts › Bank check on one charge, from a link on another page. */
-function openBankCheckAt(id) {
-  _bankFocus = String(id || '');
+function openBankCheckAt(id, month = '') {
+  _bankFocus = String(id || month || '');
   switchTab('receipts');
   switchReceiptsSubTab('bank');
   return true;

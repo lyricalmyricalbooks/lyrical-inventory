@@ -7578,9 +7578,9 @@ function automationTodoInput() {
   // The same list the review inbox shows, so a count here and the inbox itself
   // can never disagree about what is waiting.
   const review = safe(() => reviewQueueSnapshot().summary, { receipts: 0, labels: 0, ready: 0 });
-  const moneyWork = safe(() => moneyWorkWaiting(TAX_CENTER.businessExpenses || []), { bankToSort: 0, feeYears: [] });
+  const moneyWork = safe(() => moneyWorkWaiting(TAX_CENTER.businessExpenses || [], { states, books: BOOKS, subscriptions: TAX_CENTER.recurring || [] }), { bankToSort: 0, bankMonths: [], feeYears: [] });
   return {
-    bankChargesToSort: moneyWork.bankToSort,
+    bankChargesToSort: moneyWork.bankToSort, bankMonths: moneyWork.bankMonths,
     ledgerChecks: safe(() => ledgerCheckSummary(), { total: 0, high: 0 }),
     stripeFeeYearsToFile: moneyWork.feeYears,
     websiteOrdersToReview: safe(() => bigCartelOrdersToReview(), 0),
@@ -9219,7 +9219,7 @@ registerMoneyOpener('bookExpense', async (ref) => {
   return focusExpenseRow(ref.id);
 });
 
-registerMoneyOpener('bank', async (ref) => openBankCheckAt(ref.id));
+registerMoneyOpener('bank', async (ref) => openBankCheckAt(ref.id, ref.year));
 registerMoneyOpener('checks', openLedgerChecks);
 
 setMoneyLinkNotifier(text => showToast(text, 'warn'));

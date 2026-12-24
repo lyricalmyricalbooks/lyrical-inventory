@@ -6,6 +6,7 @@
 import { accountOf } from './bank-combine.js';
 import { appCostSource } from './bank-ledger.js';
 import { prettyShop } from './bank-names.js';
+import { latestLockedReconciliation } from './bank-reconcile.js';
 import { toCents } from './cents.js';
 import { receiptRefsOf } from './receipt-storage.js';
 
@@ -138,4 +139,49 @@ export function monthWords(plan, now = new Date()) {
   if (!plan.ended) return { title: `${name} is up to date`, sub: `Check it against the bank’s statement once the month ends.${wait}`, clear: true };
   if (plan.accountsOpen) return { title: `${name}: ${n(plan.accountsOpen, 'statement', 'statements')} to check`, sub: `Every line has an answer and every cost has its receipt.${wait}`, clear: false };
   return { title: `${name} is closed`, sub: `Every line has an answer and the statement matches.${wait}`, clear: !plan.waiting.length };
+}
+
+/** Where the bank check keeps how many deposits each month still has open, so the To-do list needn't work them out. */
+export const OPEN_DEPOSITS_KEY = 'lyrical-bank-open-deposits-v1';
+
+/** The first month that still matters for tax: last January until July, then this one. */
+export const firstTaxMonth = (today = new Date()) => `${today.getFullYear() - (today.getMonth() < 6 ? 1 : 0)}-01`;
+
+/**
+ * Months that ended and still have something left, newest first, for the To-do
+ * list. A statement counts only for an account that has been matched before, so
+ * nobody who never does that is asked to.
+ * @param {object} o
+ * @param {any[]} o.lines
+ * @param {any} o.charges  sortCharges() over every month asked about
+ * @param {Record<string, number>} [o.openDeposits]  month → deposits with no answer
+ * @param {Record<string, any>} [o.noReceipt]
+ * @param {Record<string, any>} [o.reconciliations]
+ * @param {Date} [o.now]
+ */
+export function unfinishedMonths({ lines, charges, openDeposits = {}, noReceipt = {}, reconciliations = {}, now = new Date() }) {
+  const running = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const months = monthsOfLines(lines).filter(m => m >= firstTaxMonth(now) && m < running);
+  const inMonth = (rows, m) => rows.filter(r => monthOfLine(r.line) === m).length;
+  const open = [...charges.review, ...charges.confirm], missing = missingReceipts(charges.done, noReceipt);
+  const through = new Map();
+  for (const line of lines || []) {
+    const { name } = accountOf(line);
+    if (!through.has(name)) through.set(name, String(latestLockedReconciliation(reconciliations, name)?.statementDate || ''));
+  }
+  return months.map(month => {
+    const { to } = monthBounds(month);
+    const accounts = new Set((lines || []).filter(l => monthOfLine(l) === month).map(l => accountOf(l).name));
+    return {
+      month, charges: inMonth(open, month), deposits: Number(openDeposits[month]) || 0, receipts: inMonth(missing, month),
+      statements: [...accounts].filter(a => through.get(a) && through.get(a) < to).length,
+    };
+  }).filter(m => m.charges + m.deposits + m.receipts + m.statements > 0).reverse();
+}
+
+/** "3 lines to answer, 2 receipts to find and 1 statement to check". */
+export function leftInMonth(m) {
+  const say = (n, one, many) => (n ? [`${n} ${n === 1 ? one : many}`] : []);
+  const parts = [...say(m.charges + m.deposits, 'line to answer', 'lines to answer'), ...say(m.receipts, 'receipt to find', 'receipts to find'), ...say(m.statements, 'statement to check', 'statements to check')];
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0] || '';
 }

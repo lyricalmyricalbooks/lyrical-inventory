@@ -546,3 +546,26 @@ describe('printed QR sales to check in Stripe', () => {
     expect(out.signals.find(s => s.id === 'orders-printed-qr')).toBeUndefined();
   });
 });
+
+describe('months left open on the bank check', () => {
+  const year = new Date().getFullYear();
+  const M = (month, more) => ({ month: `${year}-${month}`, charges: 0, deposits: 0, receipts: 0, statements: 0, recent: 0, ...more });
+  const run = automation => scan({ ctx: { automation } }).signals;
+  const month = s => s.find(x => x.id.startsWith('money-bank-months:'));
+
+  it('names the month, what is left, and opens it', () => {
+    const s = month(run({ bankMonths: [M('11', { charges: 2, deposits: 1, receipts: 2, statements: 1 })] }));
+    expect(s.label).toBe('November isn’t closed on the bank check');
+    expect(s.detail).toContain('November: 3 lines to answer, 2 receipts to find and 1 statement to check.');
+    expect(s.fix).toEqual({ label: 'Finish November', kind: 'money', tab: 'bank', num: `${year}-11` });
+  });
+
+  it('is one line for several months, and never counts their charges twice', () => {
+    const months = [M('11', { charges: 3, recent: 3 }), M('10', { receipts: 1 }), M('09', { receipts: 1 }), M('08', { receipts: 1 })];
+    const s = run({ bankChargesToSort: 5, bankMonths: months });
+    expect(month(s).label).toBe('4 months aren’t closed on the bank check');
+    expect(month(s).detail).toContain('And 1 more.');
+    expect(s.find(x => x.id === 'money-bank-sort').label).toMatch(/^2 bank charges need/);
+    expect(run({ bankChargesToSort: 3, bankMonths: months }).some(x => x.id === 'money-bank-sort')).toBe(false);
+  });
+});

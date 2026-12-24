@@ -92,7 +92,7 @@ import { spotlight, findByData, trailHtml } from './money-links.js';
 import { shopHistory, guessCharge, planReview, splitPersonalFirst, publishingWordCategory, shopKey, bankAiPrompt, bankAiSchema, readBankAi, aiExamples, AI_BATCH, ASK_ABOVE_DEFAULT, RECEIPT_WAIT_DAYS } from '../lib/bank-brain.js';
 import { comboMatches, partMatches, refundPairs, accountsHeld, monthsHeld, monthCheck, accountOf } from '../lib/bank-combine.js';
 import { bankDay } from '../lib/bank-day.js';
-import { firstStep, hasReceipt, monthBounds, monthTitle, monthToOpen, monthWords, monthsOfLines, planMonth, stepCount } from '../lib/bank-month.js';
+import { OPEN_DEPOSITS_KEY, firstStep, hasReceipt, monthBounds, monthOfLine, monthTitle, monthToOpen, monthWords, monthsOfLines, planMonth, stepCount } from '../lib/bank-month.js';
 import { calm, monthActions, monthSteps, renderReceipts, renderStatements, renderStripeAsk, renderTellPreview, renderYes, yesLabel } from '../lib/bank-month-view.js';
 import { askStripe, assignPayouts } from '../lib/bank-stripe-payouts.js';
 import '../styles/bank-check.css';
@@ -367,6 +367,8 @@ async function mountBankCheck(element, dependencies) {
     render();
   }).catch(error => console.warn('[bank-check] ledger filing', error));
   loadPlaid().then(render);
+  deps.restoreFoundReceipts?.().then(render, () => {});
+  noteOpenDeposits();
   askAiForLeftovers();
 }
 
@@ -1820,6 +1822,7 @@ async function commit() {
   render();
   const saved = await save();
   if (!saved) render();
+  noteOpenDeposits();
   const shops = await syncShopSales();
   if (shops) {
     message = [message, shops].filter(Boolean).join(' ');
@@ -2127,6 +2130,14 @@ function restoreSnapshots(snapshots) {
 }
 
 async function undoLast() {
+  if (undoEntry?.receipt) {
+    const { id, where, refs } = undoEntry.receipt;
+    const done = await deps.dropFoundReceipt(id, where, refs).catch(() => false);
+    if (done) undoEntry = null;
+    message = done ? 'The receipt is off that cost again.' : 'Could not take the receipt off. Try again when you are connected.';
+    render();
+    return;
+  }
   if (!undoEntry?.snapshots?.length) return;
   const { snapshots, label } = undoEntry;
   const { restored, skippedLocked } = restoreSnapshots(snapshots);
@@ -2338,12 +2349,13 @@ function renderMonthView(view, { charges, deposits, reconMap }) {
   doneAt = { step: active, count: stepCount(view, active) };
   const currency = baseCurrency();
   const canFind = Boolean(deps.findBankReceipt);
+  const found = foundFor(view.receipts);
   let body;
   if (active === 'yes') {
-    const side = [renderTellPreview(named(view)), renderReceipts(view, { canFind, currency })].filter(Boolean);
+    const side = [renderTellPreview(named(view)), renderReceipts(view, { canFind, currency, found, adding })].filter(Boolean);
     body = `${renderYes(view, unticked)}${side.length ? `<div class="bm-two">${side.join('')}</div>` : ''}`;
   } else if (active === 'tell') body = renderTell(view, charges, deposits, reconMap);
-  else if (active === 'receipts') body = renderReceipts(view, { all: true, canFind, currency });
+  else if (active === 'receipts') body = renderReceipts(view, { all: true, canFind, currency, found, adding });
   else body = renderStatements(view);
   const stuck = stripeProblem === 'permission' && deposits.all.some(r => r.proc?.processor === 'stripe' && !r.ans);
   return `${monthSteps(view, active, currency)}${body}${stuck ? renderStripeAsk() : ''}`;
@@ -2417,8 +2429,56 @@ async function notThis(id) {
   await commit();
 }
 
+// ── A RECEIPT THE GMAIL FINDER ALREADY READ ──────────────────────────────────
+
+let adding = '';   // the line whose receipt is being saved
+
+const foundFor = rows => deps.foundReceiptsFor?.(rows, id => data.noReceipt[id]?.not || []) || new Map();
+const costOf = row => ({ expenseId: String(row.expense.rawId ?? row.expense.id), bookId: row.expense.bookId || '', bankLine: row.id });
+
+async function addFound(id) {
+  const row = monthPlan().receipts.find(r => r.id === id);
+  const found = row && foundFor([row]).get(id);
+  if (!found || adding) return;
+  adding = id; message = ''; offer = null; undoEntry = null;
+  render();
+  const where = costOf(row);
+  let refs = null, problem = '';
+  try { refs = await deps.addFoundReceipt(found.id, where); } catch (error) { problem = error.message; }
+  adding = '';
+  if (refs) {
+    message = `The receipt from ${found.vendor} is on that cost.`;
+    undoEntry = { label: 'receipt added', receipt: { id: found.id, where, refs } };
+    audit('receipt_attach', `Attached the emailed receipt to ${row.name}`, { lineId: id });
+    await save();
+  } else message = problem || 'Could not add that receipt. Check your connection and try again.';
+  render();
+}
+
+async function notThisReceipt(id) {
+  const row = monthPlan().receipts.find(r => r.id === id);
+  const found = row && foundFor([row]).get(id);
+  if (!found) return;
+  recordUndoSnapshot([id], 'not that receipt');
+  data.noReceipt[id] = { not: [...(data.noReceipt[id]?.not || []), found.id].slice(-20), at: Date.now() };
+  message = 'That email won’t be offered for this cost again.'; offer = null;
+  await commit();
+}
+
+/** How many deposits each month still has open, kept for the To-do list. */
+function noteOpenDeposits() {
+  try {
+    const { ready, review } = withEveryDate(computeDeposits);
+    const open = {};
+    for (const { line } of [...ready.filter(r => !r.ans), ...review]) open[monthOfLine(line)] = (open[monthOfLine(line)] || 0) + 1;
+    localStorage.setItem(`${OPEN_DEPOSITS_KEY}:${uidOf()}`, JSON.stringify(open));
+  } catch (error) { console.warn('[bank-check] open deposits', error); }
+}
+
 async function findAllReceipts() {
-  const { receipts, from, to } = monthPlan();
+  const { receipts: missing, from, to } = monthPlan();
+  const found = foundFor(missing);
+  const receipts = missing.filter(r => !found.has(r.id));
   const shops = [...new Set(receipts.map(r => (shopWords(r.line.description) || r.name).split(' ').slice(0, 2).join(' ')).filter(Boolean))].slice(0, 20);
   const near = (iso, days) => new Date(Date.parse(`${iso}T12:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
   const opened = await deps.findBankReceipt({ query: `{${shops.map(s => `"${s.replace(/["{}]/g, '')}"`).join(' ')}}`, from: near(from, -5), to: near(to, 3) });
@@ -2717,10 +2777,12 @@ async function onClick(event) {
   if (ds.bankShowMonth) { showMonth(ds.bankShowMonth); return; }
   if ('bankYesAll' in ds) { await sayYes(); return; }
   if (ds.bankYesNo) { await notThis(ds.bankYesNo); return; }
+  if (ds.bankFoundYes) { await addFound(ds.bankFoundYes); return; }
+  if (ds.bankFoundNo) { await notThisReceipt(ds.bankFoundNo); return; }
   if (ds.bankNoReceipt) {
     const id = ds.bankNoReceipt;
     recordUndoSnapshot([id], 'no receipt');
-    data.noReceipt[id] = { none: true, at: Date.now() };
+    data.noReceipt[id] = { ...data.noReceipt[id], none: true, at: Date.now() };
     message = `${prettyShop(lineById(id)?.description) || 'That cost'} is off the list. It stays in your books without a receipt.`;
     offer = null;
     await commit(); return;
@@ -3507,6 +3569,14 @@ function pileOf(result, id) {
   return isMoneyInLine(lineById(id)) ? 'deposits' : '';
 }
 
+/** Opens one month, for the To-do list. */
+function focusBankMonth(month) {
+  if (!host || !monthsOfLines(data.lines).includes(month)) return false;
+  pile = 'month';
+  showMonth(month);
+  return true;
+}
+
 function focusBankLine(id) {
   if (!host || !lineById(id)) return false;
   if (pile === 'month') pile = 'review';
@@ -3647,4 +3717,4 @@ const bankDesk = {
   },
 };
 
-export { mountBankCheck, focusBankLine, bankDesk };
+export { mountBankCheck, focusBankLine, focusBankMonth, bankDesk };

@@ -24,6 +24,7 @@
 // a deliberate one — flagging those would nag about books that are perfectly
 // fine, which is how a to-do list teaches people to ignore it.
 
+import { leftInMonth, monthTitle } from './bank-month.js';
 import { localDay } from './calendar-day.js';
 import { calcArtistEarnings } from './earnings.js';
 import { expenseMissingReceipt } from './receipt-storage.js';
@@ -763,10 +764,24 @@ function automationSignals(ctx, out) {
     });
   }
 
-  // Bank charges from the last 90 days with no answer, the same count the
-  // Bank check opens on.
-  const bank = Number(a.bankChargesToSort) || 0;
-  if (bank) {
+  // Months of the bank check that ended with something left: one line on the
+  // list, opening the newest. Their charges aren't counted again below.
+  const months = Array.isArray(a.bankMonths) ? a.bankMonths : [];
+  if (months.length) {
+    const name = m => monthTitle(m.month);
+    const [newest] = months;
+    const more = months.length - 3;
+    out.push({
+      id: `money-bank-months:${newest.month}`, group: 'money', status: 'info', icon: '🗓️',
+      label: months.length === 1 ? `${name(newest)} isn’t closed on the bank check` : `${months.length} months aren’t closed on the bank check`,
+      detail: `${months.slice(0, 3).map(m => `${name(m)}: ${leftInMonth(m)}.`).join(' ')}${more > 0 ? ` And ${more} more.` : ''} Closing each month now means nothing to hunt for at tax time.`,
+      fix: { label: `Finish ${name(newest)}`, ...openMoney('bank', newest.month) },
+    });
+  }
+
+  // Bank charges from the last 90 days with no answer, less the ones in the months above.
+  const bank = (Number(a.bankChargesToSort) || 0) - months.reduce((sum, m) => sum + (m.recent || 0), 0);
+  if (bank > 0) {
     out.push({
       id: 'money-bank-sort', group: 'money', status: 'info', icon: '🏦',
       label: `${bank} bank ${plural(bank, 'charge needs', 'charges need')} an answer`,
