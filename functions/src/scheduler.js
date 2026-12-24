@@ -17,6 +17,9 @@ const HOURLY_SEEN_MAX = 350;
 const HOURLY_GIVE_UP_S = 3 * 86400;
 const SWEEP_OFF = 'Waiting: the AI is switched off. New receipt emails are kept for up to two weeks.';
 const MAX_LINK_ONLY = 15;
+const THREADS_PER_RUN = 100;
+const THREADS_LISTED = 500;
+const DAILY_MAX_READS = 20;
 const MAX_ATTACHMENT_BYTES = 12 * 1024 * 1024;
 const ALLOWED_ATT_MIME_RE = /^(application\/pdf|image\/(jpeg|png|webp|heic|heif))$/;
 
@@ -38,6 +41,37 @@ function dayAfter(dayStr) {
   const d = new Date(`${dayStr}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + 1);
   return d.toISOString().slice(0, 10);
+}
+
+/**
+ * The threads to open this run. Gmail lists the newest first, so when more match than one run opens, the oldest go
+ * first and `more` says the rest are still waiting: after a pause (the AI switched off for days) none are passed over.
+ */
+async function oldestThreads(query, deps) {
+  const ids = await listThreadsPaged(query, THREADS_LISTED, deps);
+  return { ids: ids.slice(-THREADS_PER_RUN), more: ids.length > THREADS_PER_RUN };
+}
+
+/**
+ * The messages of the threads a search found. `failed` counts threads Gmail would not hand over (busy, or a fault on
+ * its side): a run that has any must not move on as if it had read them. One deleted since the search is just gone.
+ */
+async function readThreadMessages(threadIds, deps) {
+  const fetchImpl = deps.fetchImpl || globalThis.fetch;
+  const messages = [];
+  let failed = 0;
+  for (const tid of threadIds) {
+    try {
+      const res = await fetchImpl(`https://gmail.googleapis.com/gmail/v1/users/me/threads/${encodeURIComponent(tid)}?format=full`, {
+        headers: { Authorization: `Bearer ${deps.accessToken}` },
+      });
+      if (res.status === 404) continue;
+      if (!res.ok) { failed++; continue; }
+      const t = await res.json();
+      for (const rm of t.messages || []) messages.push(parseGmailPayload(rm));
+    } catch { failed++; }
+  }
+  return { messages, failed };
 }
 
 async function readMessageAttachmentsForAi(parsed, deps) {
@@ -103,22 +137,11 @@ export async function runHourlyReceiptSweep(deps = {}) {
   const linkOnly = Array.isArray(state.linkOnly) ? [...state.linkOnly] : [];
   const aiState = { geminiSpent: false };
 
-  const query = `${HOURLY_QUERY} after:${Math.max(0, since - HOURLY_OVERLAP_S)}`;
-  const threadIds = await listThreadsPaged(query, 100, deps);
-  const fetchImpl = deps.fetchImpl || globalThis.fetch;
-
-  const candidates = [];
-  for (const tid of threadIds) {
-    const res = await fetchImpl(`https://gmail.googleapis.com/gmail/v1/users/me/threads/${encodeURIComponent(tid)}?format=full`, {
-      headers: { Authorization: `Bearer ${deps.accessToken}` },
-    });
-    if (!res.ok) continue;
-    const t = await res.json();
-    for (const rm of t.messages || []) {
-      const p = parseGmailPayload(rm);
-      if (p.internalDateSec >= since && !seenSet.has(p.id)) candidates.push(p);
-    }
-  }
+  // An hour before the last check, because Gmail can list a message late; `seenSet` keeps out what was read then.
+  const from = Math.max(0, since - HOURLY_OVERLAP_S);
+  const { ids: threadIds, more } = await oldestThreads(`${HOURLY_QUERY} after:${from}`, deps);
+  const { messages, failed: unread } = await readThreadMessages(threadIds, deps);
+  const candidates = messages.filter((p) => p.internalDateSec >= from && !seenSet.has(p.id));
   candidates.sort((a, b) => a.internalDateSec - b.internalDateSec);
 
   let found = 0;
@@ -147,7 +170,6 @@ export async function runHourlyReceiptSweep(deps = {}) {
       markSeen(parsed.id);
       continue;
     }
-    const files = await readMessageAttachmentsForAi(parsed, deps);
     if (rule !== 'always') {
       const fileParts = parsed.attachments.map((a) => ({
         name: a.name,
@@ -174,6 +196,7 @@ export async function runHourlyReceiptSweep(deps = {}) {
     };
 
     try {
+      const files = await readMessageAttachmentsForAi(parsed, deps);
       let out = await runReceiptAiRead(request, files, { ...deps, allowAppSettings: true, aiState });
       let rows = [];
       if (out.finished && out.text) {
@@ -234,10 +257,15 @@ export async function runHourlyReceiptSweep(deps = {}) {
     }
   }
 
-  const nextSince = holdS ? Math.max(holdS - 1, since) : nowS;
+  // An email held back, or one Gmail would not hand over, is looked for again next hour.
+  // For three days, like one the AI can't read, so a thread that never opens can't hold the check back for good.
+  let nextSince = nowS;
+  if (more) nextSince = Math.max(since, ...messages.map((p) => Math.min(p.internalDateSec, nowS)));
+  if (holdS) nextSince = Math.max(holdS - 1, since);
+  if (unread) nextSince = Math.min(nextSince, Math.max(since, nowS - HOURLY_GIVE_UP_S));
   const resultText = halted
     ? `Paused: ${halted}`
-    : `Checked ${reads} email(s): ${found} draft(s) found, ${skipped} skipped, ${blocked} blocked${gaveUp ? `, ${gaveUp} gave up` : ''}.`;
+    : `Checked ${reads} email(s): ${found} draft(s) found, ${skipped} skipped, ${blocked} blocked${gaveUp ? `, ${gaveUp} gave up` : ''}${unread ? `, ${unread} couldn't be opened and will be tried again` : ''}.`;
   await writeDoc(
     'opsState',
     'receiptSweep',
@@ -268,24 +296,16 @@ export async function runDailyReceiptSweep(deps = {}) {
   if (startDay < minDayStr) startDay = minDayStr;
 
   const q = `${DAILY_QUERY} after:${startDay.replaceAll('-', '/')} before:${todayDay.replaceAll('-', '/')}`;
-  const threadIds = await listThreadsPaged(q, 100, deps);
-  const fetchImpl = deps.fetchImpl || globalThis.fetch;
-  const msgs = [];
-  for (const tid of threadIds) {
-    const res = await fetchImpl(`https://gmail.googleapis.com/gmail/v1/users/me/threads/${encodeURIComponent(tid)}?format=full`, {
-      headers: { Authorization: `Bearer ${deps.accessToken}` },
-    });
-    if (!res.ok) continue;
-    const t = await res.json();
-    for (const rm of t.messages || []) {
-      const p = parseGmailPayload(rm);
-      const day = formatLocalDay(p.internalDateSec * 1000);
-      if (day >= startDay && day <= yesterday) msgs.push({ parsed: p, day });
-    }
-  }
+  const { ids: threadIds, more } = await oldestThreads(q, deps);
+  const { messages, failed: unread } = await readThreadMessages(threadIds, deps);
+  const msgs = messages
+    .map((p) => ({ parsed: p, day: formatLocalDay(p.internalDateSec * 1000) }))
+    .filter(({ day }) => day >= startDay && day <= yesterday);
   msgs.sort((a, b) => a.parsed.internalDateSec - b.parsed.internalDateSec);
-  const slice = msgs.slice(0, 20);
-  let heldDay = msgs.length > 20 ? msgs[20].day : '';
+  const slice = msgs.slice(0, DAILY_MAX_READS);
+  const overflow = msgs.length > DAILY_MAX_READS;
+  // The earliest day not fully handled: the next run starts there. A thread that would not open could be from any day.
+  let heldDay = unread ? startDay : overflow ? msgs[DAILY_MAX_READS].day : more && msgs.length ? msgs.at(-1).day : '';
   const aiState = { geminiSpent: false };
   let found = 0;
   let halted = '';
@@ -321,15 +341,19 @@ export async function runDailyReceiptSweep(deps = {}) {
     }
   }
 
-  const nextLastDay = heldDay ? dayBefore(heldDay) : yesterday;
+  let nextLastDay = heldDay ? dayBefore(heldDay) : yesterday;
+  // One day with more mail than a run reads: move past it and say so, or every run would read (and pay for) the same
+  // first twenty again and never reach the days after it.
+  const tooMany = overflow && !halted && nextLastDay < startDay;
+  if (tooMany) nextLastDay = startDay;
   const lastResult = halted
     ? `Paused: ${halted}`
-    : `Daily sweep (${startDay}..${nextLastDay}): ${found} draft(s) found.`;
+    : `Daily sweep (${startDay}..${nextLastDay}): ${found} draft(s) found.${tooMany ? ` More than ${DAILY_MAX_READS} emails arrived on ${startDay} and the rest were not read: check Gmail for receipts that day.` : ''}`;
   await writeDoc(
     'opsState',
     'receiptSweep',
     {
-      lastDay: nextLastDay >= startDay ? nextLastDay : state.lastDay || '',
+      lastDay: nextLastDay,
       lastRun: new Date(nowMs).toISOString(),
       lastResult,
     },
