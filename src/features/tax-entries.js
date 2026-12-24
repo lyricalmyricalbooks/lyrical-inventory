@@ -58,6 +58,7 @@ import { expensesRepaidBySettlement, isOurCloudReceipt } from '../lib/receipt-st
 import { escapeHtml, jsArg } from '../lib/html.js';
 import { closeM, confirmDialog, openM, promptDialog, refreshUnsavedMarkers } from '../lib/modal.js';
 import { fmt, getBookCurrencyCode, getSym, roundCents, setSelectCurrency } from '../lib/money.js';
+import { typedGst } from '../lib/receipt-gst.js';
 import { followableUrl } from '../lib/receipt-links.js';
 import { datedCadRate, saleCadAmounts } from '../lib/sale-fx.js';
 import {
@@ -423,6 +424,12 @@ function openArtistPayoutEditor(bid, payoutId) {
   editArtistPayout(bid, payoutId);
 }
 
+/** The forms ask for GST/HST only once the owner has said the business is registered. */
+function showGstFields(taxCenter) {
+  const on = taxCenter?.gst?.registered === 'yes';
+  document.querySelectorAll('.gst-field').forEach((el) => { el.hidden = !on; });
+}
+
 function openEditExpense(type, bid, id) {
   let exp = null;
   if (type === 'businessExpense') {
@@ -470,6 +477,8 @@ function openEditExpense(type, bid, id) {
   setSelectCurrency($('edit-exp-cur'), exp.origCurrency || exp.currency || 'CAD');
   $('edit-exp-amount').value = exp.amountUnknown ? '' : (exp.origAmount != null ? exp.origAmount : (exp.amount || 0));
   $('edit-exp-date').value = exp.date || today();
+  $('edit-exp-gst').value = $('edit-exp-gst').defaultValue = String(exp.gst ?? ((exp.origCurrency || exp.currency || 'CAD') === 'CAD' ? exp.tax : null) ?? '');
+  showGstFields(TAX_CENTER);
   $('edit-exp-trip').value = exp.trip || '';
   $('edit-exp-file').value = '';
   syncEditExpFileName();
@@ -526,9 +535,14 @@ async function saveExpenseEdit() {
   const amount = parseFloat($('edit-exp-amount').value) || 0;
   const date = $('edit-exp-date').value || today();
   const trip = ($('edit-exp-trip').value || '').trim();
+  const gstText = $('edit-exp-gst').value;
+  const gst = typedGst(gstText, amount);
+  // An untouched box writes nothing: the figure in it may be an emailed receipt's whole tax.
+  const gstChanged = gstText !== $('edit-exp-gst').defaultValue;
 
   if (!desc) { showToast('⚠ Please enter a description', 'warn'); $('edit-exp-desc').focus(); return; }
   if (!amount) { showToast('⚠ Please enter an amount', 'warn'); $('edit-exp-amount').focus(); return; }
+  if (gstChanged && gstText.trim() && gst == null) { showToast('⚠ The GST or HST has to be less than the amount', 'warn'); $('edit-exp-gst').focus(); return; }
 
   const submitBtn = $('m-edit-expense').querySelector('.modal-footer .gold');
   if (submitBtn?.disabled) return;
@@ -596,6 +610,7 @@ async function saveExpenseEdit() {
 
     // Find and update item
     let exp = null;
+    const setGst = (e) => { if (!gstChanged) return; if (gst == null) { delete e.gst; delete e.tax; } else e.gst = gst; };
     if (type === 'businessExpense') {
       exp = (TAX_CENTER.businessExpenses || []).find(e => String(e.id) === String(id));
       if (exp) {
@@ -611,6 +626,7 @@ async function saveExpenseEdit() {
         exp.fxMissing = !fxRate;
         exp.date = date;
         exp.trip = trip;
+        setGst(exp);
         exp.receiptFiles = [..._editingExpense.files];
         exp.receipt = _editingExpense.files[0] || '';
         if (exp.receiptFiles.some(isOurCloudReceipt)) {
@@ -640,6 +656,7 @@ async function saveExpenseEdit() {
             exp.fxMissing = !fxRate;
           }
           exp.date = date;
+          setGst(exp);
           exp.receiptFiles = [..._editingExpense.files];
           exp.receipt = _editingExpense.files[0] || '';
           if (exp.receiptFiles.some(isOurCloudReceipt)) {
@@ -843,7 +860,7 @@ async function scanReceiptWithAI() {
     fileId: 'tc-exp-file', btnId: 'tc-ai-scan-btn', keyId: 'tc-api-key',
     descId: 'tc-exp-desc', dateId: 'tc-exp-date', amountId: 'tc-exp-amount',
     curId: 'tc-exp-cur', catId: 'tc-exp-cat',
-    resultId: 'tc-exp-scan-read', dest: 'business'
+    gstId: 'tc-exp-gst', resultId: 'tc-exp-scan-read', dest: 'business'
   });
 }
 
@@ -917,13 +934,14 @@ async function snapReceiptChosen(input) {
  * first, then saves both in one write); callers repaint. Returns the entry and
  * the rate used.
  */
-async function recordBusinessExpense({ desc, cat, currency = 'CAD', amount, date, receipt = '', receiptStorage = 'none', trip = '' }, { save = true } = {}) {
+async function recordBusinessExpense({ desc, cat, currency = 'CAD', amount, date, receipt = '', receiptStorage = 'none', trip = '', gst = null }, { save = true } = {}) {
   date = date || today();
   const fxRate = await resolveExpenseRate(currency, date);
   const baseAmount = fxRate ? roundCents(amount * fxRate) : null;
   if (!TAX_CENTER.businessExpenses) TAX_CENTER.businessExpenses = [];
   const entry = { id: Date.now(), desc, cat, currency, amount, fxRate: fxRate || null, baseAmount, date, ref: '', receipt, trip };
   if (!fxRate) entry.fxMissing = true;
+  if (gst != null) entry.gst = gst;
   // Stamped only on the cloud path, and it is what tells the Tax Centre how
   // long this receipt has been waiting to come home.
   if (receiptStorage === 'cloud') entry.receiptCloudAt = new Date().toISOString();
@@ -991,7 +1009,7 @@ async function submitTaxExpense() {
     // flagged; the Tax Centre fills it in the next time it's online. It used to
     // fall back to 1:1, so US$100 went in as CA$100 for good.
     const trip = ($('tc-exp-trip')?.value || '').trim();
-    const { fxRate } = await recordBusinessExpense({ desc, cat, currency, amount, date, receipt: receiptUrl, receiptStorage, trip }, { save: false });
+    const { fxRate } = await recordBusinessExpense({ desc, cat, currency, amount, date, receipt: receiptUrl, receiptStorage, trip, gst: typedGst($('tc-exp-gst').value, amount) }, { save: false });
 
     // If this submit came from "Confirm & log" on a pending note, that note's
     // job is done — clear it so the reminder doesn't fire again for an expense
@@ -1012,7 +1030,7 @@ async function submitTaxExpense() {
         ? `✓ Logged — pending note cleared${trip ? ` · ${trip}` : ''}`
         : (trip ? `✓ Logged to trip: ${trip}` : '✓ Business Expense logged'));
     }
-    $('tc-exp-desc').value = ''; $('tc-exp-amount').value = ''; $('tc-exp-date').value = today();
+    $('tc-exp-desc').value = ''; $('tc-exp-amount').value = ''; $('tc-exp-date').value = today(); $('tc-exp-gst').value = '';
     resetCategoryAutofill('tc-exp-cat', 'tc-exp-cat-hint');
     if ($('tc-exp-trip')) $('tc-exp-trip').value = '';
     if (fileInput) fileInput.value = '';
@@ -1529,6 +1547,7 @@ export {
   openEditSale,
   openArtistPayoutEditor,
   openEditExpense,
+  showGstFields,
   showTripDetail,
   showCategoryDetail,
   TAX_CATEGORIES,

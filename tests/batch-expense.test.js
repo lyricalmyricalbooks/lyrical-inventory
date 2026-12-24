@@ -6,6 +6,7 @@ import { jsArg } from '../src/lib/html.js';
 import { buildHarness } from './helpers/extract-decl.js';
 import { findExpenseRule } from '../src/lib/expense-rules.js';
 import { PICKER_CURRENCIES, roundCents, setSelectCurrency } from '../src/lib/money.js';
+import { scannedGst, typedGst } from '../src/lib/receipt-gst.js';
 import * as scanChecks from '../src/lib/receipt-scan-checks.js';
 import { anyAiReady } from '../src/lib/claude-chat.js';
 
@@ -63,10 +64,10 @@ function harness({
       '_batchExpenseDuplicate', 'toggleAllBatchExpenses', 'deselectDuplicateBatchExpenses',
       '_applyBatchScanResult', '_warmBatchExpenseRates', 'scanAllBatchExpenses', '_friendlyScanError',
       'submitBatchExpenses', '_postBatchToBusinessLedger', '_postBatchToProjectLedger',
-      '_runExtractionPool', 'applyBatchScanFix', '_batchErrorWithout'
+      '_runExtractionPool', 'applyBatchScanFix', '_batchErrorWithout', 'gstOf'
     ],
     deps: {
-      PICKER_CURRENCIES,
+      PICKER_CURRENCIES, scannedGst, typedGst,
       // ── rendering: stubbed, since none of it is what's under test here
       $: (id) => (id === 'bx-trip' ? { value: trip } : null),
       renderBatchExpenseRows: () => {},
@@ -633,6 +634,16 @@ describe('batch expense — submit guards', () => {
 
     expect(tc.businessExpenses).toHaveLength(0);
     expect(h.toasts.some(t => /2 rows need/.test(t.msg))).toBe(true);
+  });
+
+  it('keeps the GST read from each receipt, and leaves it off when none was read', async () => {
+    const tc = emptyTaxCenter();
+    const h = harness({ taxCenter: tc, bookState: { expenses: [] } });
+    h.setRows([row({ gst: 1.3 }), row({ uid: 'b', description: 'Another one' })]);
+
+    await h.submit();
+
+    expect(tc.businessExpenses.map(e => e.gst)).toEqual([1.3, undefined]);
   });
 
   it('ignores deselected rows entirely', async () => {

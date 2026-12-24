@@ -1,6 +1,7 @@
 // Pure receipt discovery and review rules. Missing evidence stays missing.
 import { roundCents } from './money.js';
 import { scanDateConcern } from './receipt-scan-checks.js';
+import { gstFromTaxLines } from './receipt-gst.js';
 import { localDay } from './calendar-day.js';
 import { receiptWarnings, craRecordGaps, isSpotCheck } from './receipt-signals.js';
 
@@ -285,7 +286,9 @@ export function receiptExpense(draft, rate, receiptFiles = []) {
     : (Array.isArray(receiptFiles) ? receiptFiles.filter(Boolean) : []);
   const hasCloud = !!(structured && receiptFiles.hasCloud)
     || ordered.some(r => /^https?:\/\//i.test(String(r || '')) && /firebasestorage/i.test(String(r || '')));
+  const gst = gstFromTaxLines(draft.taxLines, draft.amount);
   return {
+    ...(gst == null ? {} : { gst }),
     id: draft.id, receiptImportId: draft.id, desc: draft.description || draft.vendor, vendor: draft.vendor,
     cat: draft.category, date: draft.date, ref: draft.reference, currency: draft.currency,
     amount: draft.amount, origCurrency: draft.currency, origAmount: draft.amount,

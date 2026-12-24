@@ -1,0 +1,48 @@
+/* ── Tax Centre › Year end: the row of pages, and the GST/HST return (src/features/gst-return.js) ──────────────────
+   Loaded with the tab. Cards, tables and buttons come from stock-count.css, which both pages share. */
+html:not(#_):not(#__):not(#___):not(#____):not(#_____) #ye-nav {
+  display: flex; gap: 4px; width: fit-content; max-width: 100%; margin: 0 0 12px; padding: 4px; overflow-x: auto; border-radius: 999px; background: var(--cl-card);
+  button { flex: none; min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: none; color: var(--text2); font: 500 14px/1 var(--font-ui); cursor: pointer; } /* token-ok: Colophon type scale */
+  button:hover { color: var(--text); } button[aria-current] { background: var(--cl-panel); color: var(--text); font-weight: 600; }
+}
+@scope (#gst-root) {
+html:not(#_):not(#__):not(#___):not(#____):not(#_____) :scope {
+  ul { list-style: none; margin: 0; padding: 0; } i { font-style: normal; }
+  .yc-card p { max-width: 70ch; color: var(--text2); text-wrap: pretty; } .yc-card > div > h2 + p { margin-top: 4px !important; }
+
+  .gst-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+  .gst-choices button { flex: 1 1 150px; min-height: 60px; padding: 0 18px; border: 0; border-radius: 16px; background: var(--cl-panel); color: var(--text); font: 600 15px/1.3 var(--font-ui); cursor: pointer; } /* token-ok: Colophon type scale */
+  .gst-choices button:hover { box-shadow: inset 0 0 0 1px var(--cl-primary); } .gst-choices button[aria-pressed="true"] { background: var(--cl-mint); color: var(--cl-on-tile); box-shadow: inset 0 0 0 2px var(--cl-primary); }
+  .gst-ask { gap: 18px; max-width: 760px; } .gst-since { display: grid; gap: 6px; color: var(--text2); font: 400 14px/1.4 var(--font-ui); } .gst-since input { width: 190px !important; padding: 0 14px !important; } /* token-ok: Colophon type scale */
+
+  .gst-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; } .gst-top .btn { background: none !important; color: var(--text2) !important; }
+  .gst-period { display: flex; align-items: center; gap: 8px; margin: 0; } .gst-period select { min-width: 220px; min-height: 44px; margin: 0; background-color: var(--cl-card) !important; font: 600 15px/1.2 var(--font-ui) !important; } .gst-period input { min-height: 44px; margin: 0; padding: 0 14px !important; background-color: var(--cl-card) !important; } /* token-ok: Colophon type scale */
+
+  .gst-sum { display: grid; gap: 6px; padding: 24px; border-radius: 22px; background: var(--cl-mint); color: var(--cl-on-tile); font: 500 14px/1.4 var(--font-ui); } .gst-sum.is-back { background: var(--cl-sky); } .gst-sum.is-over { background: var(--cl-apricot); } /* token-ok: Colophon type scale */
+  .gst-sum strong { font: 700 40px/1.05 var(--font-ui); letter-spacing: -.03em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; } .gst-sum small { color: inherit; } /* token-ok: Colophon type scale */
+  .gst-bar { height: 10px; margin: 8px 0 4px; overflow: hidden; border-radius: 999px; background: color-mix(in srgb, var(--cl-on-tile) 16%, transparent); } .gst-bar i { display: block; height: 100%; border-radius: 999px; background: var(--cl-on-tile); }
+
+  .gst-line { border-top: 1px solid var(--cl-hair); } .gst-line:first-child { border-top: 0; } .gst-line.is-total { border-top: 2px solid var(--text); }
+  .gst-line > :is(button, div:first-child) { display: grid; grid-template-columns: 44px 1fr auto 16px; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 0; border: 0; background: none; color: var(--text); font: 500 16px/1.3 var(--font-ui); text-align: left; } .gst-line > button { cursor: pointer; } /* token-ok: Colophon type scale */
+  .gst-line > button::after, .gst-group > button::after { content: ''; justify-self: center; width: 8px; height: 8px; margin-top: -4px; border: solid var(--text2); border-width: 0 2px 2px 0; transform: rotate(45deg); } .gst-line > button[aria-expanded="true"]::after, .gst-group > button[aria-expanded="true"]::after { margin-top: 4px; transform: rotate(225deg); }
+  .gst-line > button:hover span, .gst-group > button:hover span { text-decoration: underline; text-underline-offset: 3px; } .gst-line i { font: 400 14px/1 var(--cl-mono); color: var(--text2); } .gst-line b, .gst-rows b { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; } .gst-line.is-total :is(span, b) { font-weight: 700; } /* token-ok: Colophon type scale */
+
+  .gst-behind { margin: 0 0 16px; padding: 6px 18px; border-radius: 16px; background: var(--cl-panel); } .gst-behind > p { padding: 12px 0; }
+  .gst-group + .gst-group, .gst-rows li + li { border-top: 1px solid var(--cl-inset); } .gst-group > button { display: grid; grid-template-columns: 1fr auto 16px; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 0; border: 0; background: none; color: var(--text); font: 500 15px/1.3 var(--font-ui); text-align: left; cursor: pointer; } /* token-ok: Colophon type scale */
+  .gst-group .gst-rows { margin: 0 0 12px; padding-left: 16px; border-left: 2px solid var(--cl-inset); } .gst-rows li { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; padding: 8px 0; } .gst-rows li > :first-child { min-width: 0; overflow-wrap: anywhere; } .yc-card > .gst-rows li + li { border-color: var(--cl-hair); }
+  :is(.gst-rows button, .gst-what) { padding: 0; border: 0; background: none; color: var(--text); font: 500 15px/1.35 var(--font-ui); text-align: left; cursor: pointer; } :is(.gst-rows button, .gst-what):hover { text-decoration: underline; text-underline-offset: 3px; } .gst-more { padding: 4px 0 14px; } /* token-ok: Colophon type scale */
+  .gst-how { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 14px; } .gst-how label { margin: 0 !important; color: var(--text2) !important; font: 400 14px/1.4 var(--font-ui) !important; letter-spacing: 0 !important; text-transform: none !important; } .gst-how :is(select, input) { width: auto !important; min-height: 44px; margin: 0; background-color: var(--cl-card) !important; } .gst-how input { width: 120px !important; } /* token-ok: Colophon type scale */
+
+  .gst-help { border-top: 1px solid var(--cl-hair); } .gst-help summary { display: flex; align-items: center; min-height: 44px; color: var(--text2); font-weight: 500; cursor: pointer; } .gst-help summary::after { content: ''; width: 8px; height: 8px; margin: -4px 0 0 12px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); } .gst-help[open] summary::after { margin-top: 4px; transform: rotate(225deg); } .gst-help p + p { margin-top: 8px !important; }
+
+  .gst-missing li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px 20px; padding: 12px 0; border-top: 1px solid var(--cl-hair); } .gst-what { min-width: 0; overflow-wrap: anywhere; } .gst-fill { display: flex; gap: 8px; } .gst-fill .btn { background: var(--cl-panel) !important; } .gst-fill .btn:first-of-type { min-width: 150px; justify-content: center; }
+  .gst-last { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: none !important; padding: 8px 8px 8px 18px; border-radius: 16px; background: var(--cl-mint); color: var(--cl-on-tile) !important; } .gst-last span { min-width: 0; overflow-wrap: anywhere; }
+}
+@media (max-width: 768px) {
+html:not(#_):not(#__):not(#___):not(#____):not(#_____) :scope {
+  .gst-period { width: 100%; } .gst-period :is(select, input) { flex: 1; min-width: 0; } .gst-top .btn { padding-left: 0 !important; } .gst-sum strong { font-size: 32px; } /* token-ok: Colophon type scale */
+  .gst-line > :is(button, div:first-child) { grid-template-columns: 32px 1fr auto 12px; gap: 8px; } .gst-behind { padding: 4px 14px; } .gst-how :is(select, input) { width: 100% !important; }
+  .gst-missing li { grid-template-columns: 1fr; } .gst-fill { display: grid; grid-template-columns: 1fr 1.4fr 1fr; } .gst-fill .btn { min-width: 0 !important; padding: 0 8px !important; justify-content: center; } .yc-acts .btn { order: 0; }
+}
+}
+}
