@@ -151,7 +151,12 @@ export function lookUpRecords(args = {}, ctx) {
   const hits = (need.length ? all.filter((r) => holds(r) === need.length) : all).sort(newest);
   if (!hits.length && need.length) return nothingFound(kind, need.length > 2 ? all.filter((r) => holds(r) === need.length - 1).sort(newest) : []);
   const few = kind === 'bank_line' && hits.length <= 5;
-  return { found: hits.length, records: hits.slice(0, LIMIT).map((h) => (few ? { ...h.row, ...couldBe(h.row.id, ctx) } : h.row)), ...(hits.length > LIMIT ? { note: `Only the newest ${LIMIT} are listed.` } : {}) };
+  const notes = [
+    hits.length > LIMIT ? `Only the newest ${LIMIT} are listed.` : '',
+    // Asked about a cost by name, the AI read the statement, didn't see it there and said it doesn't exist.
+    kind === 'bank_line' && !need.length ? 'These are only lines of the statement. A charge or cost the owner named is most likely in the books already: look it up as cost before you say it was not found.' : '',
+  ].filter(Boolean);
+  return { found: hits.length, records: hits.slice(0, LIMIT).map((h) => (few ? { ...h.row, ...couldBe(h.row.id, ctx) } : h.row)), ...(notes.length ? { note: notes.join(' ') } : {}) };
 }
 
 /** The kinds a cost can sit under. The owner calls all of them a cost, a charge or a deposit. */
