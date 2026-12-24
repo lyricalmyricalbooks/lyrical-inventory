@@ -7,7 +7,7 @@ import {
   testVertexModel,
   vertexGenerateRead,
 } from './vertex-ai.js';
-import { withAiMeter } from './ai-meter.js';
+import { AI_OFF, assertAiOn, withAiMeter } from './ai-meter.js';
 
 export const RECEIPT_MODEL_FALLBACKS = [
   'gemini-3.8-flash',
@@ -168,6 +168,7 @@ export async function runReceiptAiRead(request, files, opts = {}) {
     const out = opts.aiConfig ? await withAiMeter(opts.aiConfig, ask, { db: opts.db }) : await ask({});
     return { text: out.text, finished: Boolean(out.text), via: out.via, model: out.model };
   }
+  if (opts.aiConfig) await assertAiOn({ db: opts.db });
   const geminiKey = String(opts.geminiKey || '').trim();
   const geminiModel = opts.geminiModel || DEFAULT_GEMINI_MODEL;
   const openRouterKey = String(opts.openRouterKey || '').trim();
@@ -297,12 +298,13 @@ export async function extractReceipt(input = {}, deps = {}) {
     const safe = /^(Receipt |Sign in|Publisher |Invalid |Too many|Unsupported |AI |The AI |The OpenRouter|Google Cloud|Model |Permission denied|Anthropic )/.test(msg)
       ? msg
       : 'Receipt extraction failed. Check setup and retry.';
-    return { ok: false, error: safe };
+    return { ok: false, error: safe, ...(err?.aiOff ? { aiOff: true } : {}) };
   }
 }
 
 export async function testReceiptAi(deps = {}) {
   const fetchImpl = deps.fetchImpl || globalThis.fetch;
+  if (deps.aiConfig?.aiOff === true) return { ok: false, aiOff: true, error: AI_OFF };
   if (deps.aiProvider === 'vertex') {
     const v = await testVertexModel({
       projectId: deps.vertexProjectId || PROJECT_ID,

@@ -1,7 +1,8 @@
 // What the AI cost this month, and the owner's monthly limit in dollars.
 // Model Garden is paid for on the Google bill, not from prepaid credits, so this is the shop's own brake.
 // The meter is opsState/aiUsage (only the server writes it); the limit is settings/cloudConfig.aiMonthlyCap.
-import { getDb } from './store.js';
+// The owner's off switch is settings/cloudConfig.aiOff: while it is true, nothing on this server may ask any AI.
+import { getDb, readCloudConfig } from './store.js';
 import { formatLocalMonth } from './config.js';
 
 export const DEFAULT_AI_CAP = 5;
@@ -32,15 +33,21 @@ export function aiCostMicros(model, usage) {
   return Math.ceil((input - cached) * price.input + cached * price.cached + output * price.output);
 }
 
+export const AI_OFF = "The AI is switched off. Switch it on in the assistant's Settings.";
+/** Throws while the owner has the AI switched off. Read fresh each time, so a check already under way stops too. */
+export async function assertAiOn({ db } = {}) {
+  if ((await readCloudConfig({ db })).aiOff === true) throw Object.assign(new Error(AI_OFF), { status: 409, aiOff: true });
+}
+
 const usageRef = (db) => getDb(db).collection('opsState').doc('aiUsage');
 
-/** This month's figures: { capDollars, spentMicros, requests, resting }. */
+/** This month's figures: { off, capDollars, spentMicros, requests, resting }. */
 export async function readAiMeter(cfg, { db, now = new Date() } = {}) {
   const snap = await usageRef(db).get();
   const month = (snap.exists && snap.data()?.months?.[formatLocalMonth(now)]) || {};
   const capDollars = aiCapOf(cfg);
   const spentMicros = Number(month.costMicros) || 0;
-  return { capDollars, spentMicros, requests: Number(month.requests) || 0, resting: spentMicros >= capDollars * 1e6 };
+  return { off: cfg?.aiOff === true, capDollars, spentMicros, requests: Number(month.requests) || 0, resting: spentMicros >= capDollars * 1e6 };
 }
 
 async function addAiCost(costMicros, answers, { db, now = new Date() } = {}) {
@@ -58,9 +65,10 @@ async function addAiCost(costMicros, answers, { db, now = new Date() } = {}) {
 
 /**
  * Runs one AI request inside the month's limit. `ask({ onUsage })` calls onUsage(model, usage) for each answer Google
- * charges for. Adds { costMicros, meter } to what it returns; at the limit it asks nothing and throws a 402.
+ * charges for. Adds { costMicros, meter } to what it returns; at the limit it asks nothing and throws a 402, switched off a 409.
  */
 export async function withAiMeter(cfg, ask, opts = {}) {
+  await assertAiOn(opts);
   const before = await readAiMeter(cfg, opts);
   if (before.resting) {
     throw Object.assign(

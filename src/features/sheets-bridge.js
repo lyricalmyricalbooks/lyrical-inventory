@@ -32,7 +32,6 @@ import {
 } from '../main.js';
 import { BOOKS, states, activeBook, getBook } from '../core/store.js';
 import { shippingPurchaseRowPayload } from './shipping.js';
-import { simulatePostToSheets } from './sheets-simulator.js';
 import { confirmDialog } from '../lib/modal.js';
 import { escapeHtml } from '../lib/html.js';
 import { cadEquivalentForSale, fmt, getBookCurrencyCode, normalizeCurrencyCode } from '../lib/money.js';
@@ -256,7 +255,7 @@ async function postToSheets(body, urlOverride, opts = {}) {
     ? !!opts.simulate
     : isTestBookId(activeBook);
   if (simulate) {
-    return simulatePostToSheets(body);
+    return (await import('./sheets-simulator.js')).simulatePostToSheets(body);
   }
   const url = urlOverride || sheetsUrl;
   if (!url) throw new Error('No Google Sheet connected');

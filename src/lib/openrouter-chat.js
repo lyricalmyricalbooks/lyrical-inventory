@@ -27,6 +27,7 @@
 // their browser — the same arrangement, and the same trade-off, as the Google
 // key the panel already uses. Nothing here is baked into the app.
 
+import { assertAiOn } from './ai-switch.js';
 import { runIntelTool } from './publisher-intel-tools.js';
 
 export const OPENROUTER_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
@@ -233,6 +234,7 @@ function parseArgs(raw) {
 
 /** One HTTP round, with the same 429/5xx backoff the Google path uses. */
 async function callOnce(body, apiKey, { fetchImpl, signal }) {
+  assertAiOn();
   const send = () => {
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
     return fetchImpl(OPENROUTER_ENDPOINT, {

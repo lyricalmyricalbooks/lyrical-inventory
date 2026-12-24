@@ -1,5 +1,5 @@
 import { formatLocalDay, formatLocalMonth, TIME_ZONE } from './config.js';
-import { readDocJson, writeDoc, writeEmailReceiptInbox, readSenderRules, withLease, getDb } from './store.js';
+import { readDocJson, writeDoc, writeEmailReceiptInbox, readSenderRules, withLease, getDb, readCloudConfig } from './store.js';
 import { listThreadsPaged, parseGmailPayload, getAttachmentBase64, scanOpenCallReplies } from './gmail.js';
 import { runReceiptAiRead } from './receipt-ai.js';
 import { fetchReceiptLink } from './proxies/link-fetch.js';
@@ -15,6 +15,7 @@ const HOURLY_FIRST_LOOKBACK_S = 2 * 86400;
 const HOURLY_MAX_LOOKBACK_S = 14 * 86400;
 const HOURLY_SEEN_MAX = 350;
 const HOURLY_GIVE_UP_S = 3 * 86400;
+const SWEEP_OFF = 'Waiting: the AI is switched off. New receipt emails are kept for up to two weeks.';
 const MAX_LINK_ONLY = 15;
 const MAX_ATTACHMENT_BYTES = 12 * 1024 * 1024;
 const ALLOWED_ATT_MIME_RE = /^(application\/pdf|image\/(jpeg|png|webp|heic|heif))$/;
@@ -219,7 +220,7 @@ export async function runHourlyReceiptSweep(deps = {}) {
       markSeen(parsed.id);
     } catch (err) {
       const msg = String(err?.message || '');
-      if (/unavailable \((429|400|401|402|403)\)/.test(msg)) {
+      if (err?.aiOff || /unavailable \((429|400|401|402|403)\)/.test(msg)) {
         halted = msg;
         if (!holdS) holdS = parsed.internalDateSec;
         break;
@@ -313,7 +314,7 @@ export async function runDailyReceiptSweep(deps = {}) {
     } catch (err) {
       const msg = String(err?.message || '');
       if (!heldDay || day < heldDay) heldDay = day;
-      if (/unavailable \((429|400|401|402|403)\)/.test(msg)) {
+      if (err?.aiOff || /unavailable \((429|400|401|402|403)\)/.test(msg)) {
         halted = msg;
         break;
       }
@@ -442,6 +443,14 @@ export async function runTickJob(deps = {}) {
   const receiptState = receiptSnap.exists ? (receiptSnap.data() || {}) : {};
   const ocState = ocSnap.exists ? (ocSnap.data() || {}) : {};
   const { due, thisHourKey, todayDay } = evaluateDueJobs({ receiptState, ocState, nowMs });
+
+  // Reading receipts asks the AI. While the owner has it switched off the check waits and keeps its place, so the
+  // emails that came in meanwhile are read once it is back on (up to two weeks of them).
+  if ((due.receiptHourly || due.receiptDaily) && (await readCloudConfig({ db })).aiOff === true) {
+    due.receiptHourly = false;
+    due.receiptDaily = false;
+    if (receiptState.lastResult !== SWEEP_OFF) await writeDoc('opsState', 'receiptSweep', { lastResult: SWEEP_OFF }, { db });
+  }
 
   const summary = { due, results: {} };
 

@@ -1,6 +1,7 @@
 // Gmail reading + the receipt-AI call, kept free of DOM so both can be tested
 // directly. The AI half talks to the publisher's Apps Script deployment; the
 // Gmail half talks to Google with a read-only token held by the browser.
+import { assertAiOn } from './ai-switch.js';
 import { receiptFileForAi } from './receipt-finder.js';
 import { receiptMarkup, receiptLinkOnly } from './receipt-signals.js';
 import { readScriptJson } from './script-reply.js';
@@ -386,6 +387,7 @@ export function receiptBodyForAi(body, hasFile) {
 }
 
 export async function extractFoundReceipts({ endpoint, idToken, email, signal, fetchImpl = fetch, readAi }) {
+  assertAiOn();
   const useCloudAi = !readAi && isCloudRoute('receiptAi');
   if (!readAi && !useCloudAi && !FINDER_ENDPOINT_PATTERN.test(endpoint || '')) {
     throw new Error('Connect your Google Sheet script before scanning for receipts');
@@ -625,6 +627,7 @@ export function describeFinderSetup(report) {
 // Asks the deployment to actually call Gemini once. `idToken` is only needed
 // when the publisher turned on the optional publisher check.
 export async function testReceiptAiService({ endpoint, idToken = '', fetchImpl = fetch, signal }) {
+  assertAiOn();
   if (isCloudRoute('receiptAi')) {
     return callCloud('money', 'testreceiptai');
   }

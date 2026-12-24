@@ -139,6 +139,7 @@ describe('the assistant and stock valuation load on demand', () => {
   it('are not imported statically from anywhere in src', () => {
     expect(staticImporters('src/features/intel.js')).toEqual([]);
     expect(staticImporters('src/features/inventory-valuation.js')).toEqual([]);
+    expect(staticImporters('src/features/sheets-simulator.js')).toEqual([]);
   });
 
   it('have a stub for every handler and named action they offer', async () => {

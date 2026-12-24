@@ -51,7 +51,7 @@ import {
   vertexGenerateChat,
   vertexGenerateRead,
 } from './vertex-ai.js';
-import { isAiCap, readAiMeter, withAiMeter } from './ai-meter.js';
+import { AI_OFF, isAiCap, readAiMeter, withAiMeter } from './ai-meter.js';
 import { buildNotifyEmailHtml, buildAuthorPaymentEmailHtml } from './mail/templates.js';
 import { sendViaProvider, sendViaGmailApi, readMailQuota, recordMailSent } from './mail/providers.js';
 import {
@@ -332,6 +332,7 @@ export const money = onCall(
 
     if (action === 'testvertexmodel') {
       const cfg = await readCloudConfig();
+      if (cfg.aiOff === true) return { ok: false, aiOff: true, error: AI_OFF };
       return testVertexModel({
         model: payload.model || cfg.vertexModel || DEFAULT_VERTEX_MODEL,
         location: payload.location || cfg.vertexLocation || DEFAULT_VERTEX_LOCATION,
@@ -353,7 +354,7 @@ export const money = onCall(
         }));
         return { ok: true, ...out };
       } catch (err) {
-        return { ok: false, status: err?.status || 0, error: err?.message || 'Model Garden read failed.' };
+        return { ok: false, status: err?.status || 0, error: err?.message || 'Model Garden read failed.', ...(err?.aiOff ? { aiOff: true } : {}) };
       }
     }
 
@@ -372,7 +373,7 @@ export const money = onCall(
           enforceRateLimit: true,
         }));
       } catch (err) {
-        return { ok: false, status: err?.status || 0, error: err?.message || 'Model Garden chat failed.' };
+        return { ok: false, status: err?.status || 0, error: err?.message || 'Model Garden chat failed.', ...(err?.aiOff ? { aiOff: true } : {}) };
       }
     }
 
@@ -381,6 +382,11 @@ export const money = onCall(
         const capDollars = Number(payload.capDollars);
         if (!isAiCap(capDollars)) return { ok: false, error: 'Choose a whole number of dollars from 1 to 100.' };
         await writeDoc('settings', 'cloudConfig', { aiMonthlyCap: capDollars });
+      }
+      // The owner's switch. Off stops every AI request on this server, the hourly receipt check included.
+      if (payload.off !== undefined) {
+        if (typeof payload.off !== 'boolean') return { ok: false, error: 'Choose on or off.' };
+        await writeDoc('settings', 'cloudConfig', { aiOff: payload.off });
       }
       return { ok: true, meter: await readAiMeter(await readCloudConfig()) };
     }

@@ -22,3 +22,7 @@ export const INVENTORY_VALUATION_WINDOW_NAMES = [
   'recalcWriteOffValue', 'submitInventoryWriteOff', 'downloadInventoryValuationCSV',
   'openInventoryValuationModal', 'printInventoryValuationReport',
 ];
+
+export const SHEETS_TAB_WINDOW_NAMES = [
+  'clearSimulatedSheet', 'renderMockSpreadsheet', 'selectSimSheetTab', 'simulatePostToSheets', 'updateSheetsTabUI',
+];
