@@ -142,6 +142,107 @@ describe('the till follows the fair', () => {
   });
 });
 
+describe('counting what came home', () => {
+  const state = (id = HARBOUR) => app.main.states[id];
+  const over = (more = {}) => {
+    atTheFair({ start: ahead(-2), end: ahead(-1), ...more });
+    win.switchPOSSubTab('fairkit');
+  };
+  const why = (id, value) => { const el = $(`#fs-w-${id}`); el.value = value; el.dispatchEvent(new Event('change', { bubbles: true })); };
+  const save = async () => {
+    $('#fs-settle').click();
+    await app.settle();
+    const said = document.getElementById('m-confirm-body').textContent;
+    document.getElementById('m-confirm-ok').click();
+    for (let i = 0; i < 5; i++) await app.settle();
+    return said;
+  };
+
+  it('only asks once the last day has come', async () => {
+    atTheFair();
+    win.switchPOSSubTab('fairkit');
+    expect($('[data-count]')).toBeNull();
+  });
+
+  it('leaves stock alone while counting, and when everything is there', async () => {
+    over();
+    expect($(`#fs-c-${HARBOUR}`).placeholder).toBe('10');
+    await tap('fair.countRest');
+    expect($('#fs-counted').textContent).toContain('All counted');
+    expect($('#fs-settle')).toBeNull();
+    type(`#fs-c-${HARBOUR}`, '8');
+    expect($('.fs-gaprow').textContent).toContain('2 missing');
+    expect($('#fs-settle').disabled).toBe(true);
+    expect(state()).toMatchObject({ stock: 100, hist: [] });
+  });
+
+  it('records a sale nobody rang up, once, at the door price on the last day', async () => {
+    over();
+    type(`#fs-c-${HARBOUR}`, '8');
+    why(HARBOUR, 'cash');
+    expect(await save()).toContain('2 sold for cash');
+    expect(state().hist).toHaveLength(1);
+    expect(state().hist[0]).toMatchObject({ chan: 'Book Fair', qty: 2, price: 30, date: ahead(-1) });
+    expect(state()).toMatchObject({ stock: 98, revenue: 60, sold: 2 });
+    expect($('#fs-counted').textContent).toContain('All counted');
+    expect($('.is-sky .fs-big').textContent).toBe('CA$110.00');
+    expect($('#fs-settle')).toBeNull();
+
+    // Taken back in its History, the gap opens again.
+    state().hist[0].voided = true;
+    win.switchPOSSubTab('fairkit');
+    expect($('.fs-gaprow').textContent).toContain('2 missing');
+  });
+
+  it('gives copies away without earning anything', async () => {
+    over();
+    type(`#fs-c-${HARBOUR}`, '9');
+    why(HARBOUR, 'gift');
+    await save();
+    expect(state().hist[0]).toMatchObject({ qty: 1, price: 0, gratuity: true });
+    expect(state()).toMatchObject({ stock: 99, revenue: 0, sold: 0 });
+    expect($('#fs-counted').textContent).toContain('All counted');
+  });
+
+  it('writes lost copies off, once, and says so when it could not', async () => {
+    over();
+    type(`#fs-c-${HARBOUR}`, '7');
+    why(HARBOUR, 'lost');
+    const real = win._fbSaveSettings;
+    win._fbSaveSettings = async () => false;
+    await save();
+    expect(state()).toMatchObject({ stock: 100 });
+    expect($('.fs-gaprow').textContent).toContain('3 missing');
+    win._fbSaveSettings = async () => true;
+    await save();
+    win._fbSaveSettings = real;
+    expect(state().ledger.filter((e) => e.type === 'Inventory Disposal')).toMatchObject([{ qty: 3, fair: 'f1', date: ahead(-1) }]);
+    expect(state().stock).toBe(97);
+    expect($('.fs-book-id small').textContent).toBe('10 packed, 0 sold, 3 written off. All there.');
+    state().ledger = [];
+  });
+
+  it('corrects the packing number without touching stock', async () => {
+    over();
+    type(`#fs-c-${HARBOUR}`, '12');
+    expect($(`#fs-w-${HARBOUR}`).options).toHaveLength(2);
+    why(HARBOUR, 'packed');
+    expect(await save()).toContain('packed 12, not 10');
+    expect(plan().books[HARBOUR]).toEqual({ qty: 12, price: 30 });
+    expect(state()).toMatchObject({ stock: 100, hist: [] });
+  });
+
+  it('records every book as its own sale', async () => {
+    over({ books: { [HARBOUR]: { qty: 10, price: 30 }, [ORCHARD]: { qty: 5 } } });
+    type(`#fs-c-${HARBOUR}`, '9'); why(HARBOUR, 'cash');
+    type(`#fs-c-${ORCHARD}`, '4'); why(ORCHARD, 'card');
+    await save();
+    expect(state().hist[0].num).not.toBe(state(ORCHARD).hist[0].num);
+    expect(state(ORCHARD).hist[0]).toMatchObject({ price: 25, qty: 1 });
+    expect($('.is-sky .fs-big').textContent).toBe('CA$80.00');
+  });
+});
+
 it('fills the packing list from the assistant without touching stock', () => {
   win.openFairKitModal({ packing: { [HARBOUR]: 12 } });
   expect($(`.fs-qty[data-id="${HARBOUR}"]`).value).toBe('12');

@@ -1335,17 +1335,20 @@ function _posItemToManualPayload(book, qty, paymentMethod, basePrice, txnCurCode
   return { num, chan, qty, price: basePrice, notes, payment };
 }
 
+// The device's own copy is still on screen from startup (showStartupPreview).
+// A sale recorded on it would be merged in once the latest copy arrives, and
+// that merge can bring back an entry another device removed meanwhile. The
+// wait is a second or two on any signal the sale could be sent on anyway.
+function figuresReady() {
+  if (!startupPreviewActive()) return true;
+  showToast('Getting the latest figures — one moment, then try again', 'warn', 3500);
+  return false;
+}
+
 // Freezes the cart into posPendingSale. Shared by the desktop confirm dialog
 // and Fair Mode, which records straight away.
 function posPreparePendingSale() {
-  // The device's own copy is still on screen from startup (showStartupPreview).
-  // A sale recorded on it would be merged in once the latest copy arrives, and
-  // that merge can bring back an entry another device removed meanwhile. The
-  // wait is a second or two on any signal the sale could be sent on anyway.
-  if (startupPreviewActive()) {
-    showToast('Getting the latest figures — one moment, then try again', 'warn', 3500);
-    return false;
-  }
+  if (!figuresReady()) return false;
   const method = $('pos-payment-method').value;
   const rows = buildPOSCartRows();
 
@@ -1419,6 +1422,81 @@ let _posSaving = false;
 // The most recent register sale, for Fair Mode's Undo.
 let _posLastSale = null;
 
+function repaintAfterSale() {
+  renderPOS();
+  renderHist();
+  updateDash();
+  if (typeof window.renderAllOverview === 'function') window.renderAllOverview();
+  updateHeader();
+}
+
+/**
+ * Write one line of a register sale to its book: `row` is a line of
+ * buildPOSCartRows(). Also used after a fair for a sale nobody rang up, which
+ * brings the fair's own `date`. Returns whether a comp got its marketing expense.
+ */
+function recordRegisterLine(row, { method, currency, saleNum, comp = isCompMethod(method), date, fair = '' }) {
+  const { book, qty } = row;
+  // basePrice = native-currency unit price (what flows into revenue, ledger, and Sheets)
+  const basePrice = comp ? 0 : row.sourceUnit;
+  const nativeCurCode = getBookCurrencyCode(book);
+  // txnCurCode = the currency the customer actually paid in
+  const txnCurCode = (row.convertedUnit === null) ? row.sourceCode : currency;
+  const isFx = txnCurCode !== nativeCurCode;
+  // convertedUnitInTxnCur = unit price expressed in the txn currency
+  const convertedUnitInTxnCur = comp ? 0 : (row.convertedUnit === null) ? row.sourceUnit : row.convertedUnit;
+
+  // nativePerTxnRate: how many native units = 1 txn-currency unit.
+  // Must match the direction fetchLiveRate(txnCur, nativeCur) returns,
+  // which is exactly what _fxRateCache[`${txnCurCode}_${nativeCurCode}`] holds.
+  let nativePerTxnRate = 1;
+  if (isFx) {
+    const cacheKey = `${txnCurCode}_${nativeCurCode}`;
+    if (_fxRateCache[cacheKey]) {
+      nativePerTxnRate = _fxRateCache[cacheKey];
+    } else {
+      // Derive from CAD-pivot posExchangeRates as fallback:
+      // (txnCur → CAD) / (nativeCur → CAD)  = txnCur → nativeCur
+      // Used for this sale only: it is an estimate (possibly the offline
+      // seed rates), so it must not go into the app-wide cache that
+      // fetchLiveRate and the Tax Centre trust as a live rate.
+      const txnToCAD = posExchangeRates[txnCurCode] || 1;
+      const nativeToCAD = posExchangeRates[nativeCurCode] || 1;
+      nativePerTxnRate = txnToCAD / nativeToCAD;
+    }
+  }
+
+  // Record a price adjustment (custom price / discount) in the ledger note.
+  const priceNote = row.sourceUnit !== row.listUnit
+    ? `Price ${posFormat(row.listUnit, row.sourceCode)}→${posFormat(row.sourceUnit, row.sourceCode)}`
+    : null;
+
+  const { num, chan, notes, payment } = _posItemToManualPayload(
+    book, qty, method,
+    basePrice, txnCurCode, convertedUnitInTxnCur, nativePerTxnRate, priceNote, saleNum
+  );
+
+  // recordOrder is the single shared sale-writing function used by manual
+  // entry. It reads the active book, so point it at this row's book.
+  // A comp keeps the Book Fair channel so the register's Today list,
+  // Void and Undo still find it, but is flagged a gratuity so it is
+  // never counted as a sale or as income.
+  const extra = comp ? { gratuity: true, gratSource: isAuthor() ? 'author' : 'publisher' } : undefined;
+  withActiveBook(book.id, () => recordOrder(num, chan, qty, basePrice, notes, payment, { date, extra }));
+  // A comp is a marketing expense, at what the copies cost to print.
+  if (comp) {
+    const expense = compExpense(book, { qty, date: date || today(), num, fair });
+    const st = states[book.id];
+    if (expense && st) {
+      if (!Array.isArray(st.expenses)) st.expenses = [];
+      st.expenses.unshift(expense);
+      saveState(book.id);
+      return true;
+    }
+  }
+  return false;
+}
+
 async function posConfirmSale() {
   if (_posSaving || !posPendingSale) return;
   _posSaving = true;
@@ -1445,7 +1523,6 @@ async function posConfirmSale() {
     // to answer — or forever.
     for (const row of sale.rows) {
       const book = row.book;
-      const qty = row.qty;
 
       // POS-only books never touch the catalog ledger; their tally is kept on
       // the book itself and saved with the catalogue below.
@@ -1455,65 +1532,9 @@ async function posConfirmSale() {
       }
 
       try {
-        // basePrice = native-currency unit price (what flows into revenue, ledger, and Sheets)
-        const basePrice = comp ? 0 : row.sourceUnit;
-        const nativeCurCode = getBookCurrencyCode(book);
-        // txnCurCode = the currency the customer actually paid in
-        const txnCurCode = (row.convertedUnit === null) ? row.sourceCode : sale.currency;
-        const isFx = txnCurCode !== nativeCurCode;
-        // convertedUnitInTxnCur = unit price expressed in the txn currency
-        const convertedUnitInTxnCur = comp ? 0 : (row.convertedUnit === null) ? row.sourceUnit : row.convertedUnit;
-
-        // nativePerTxnRate: how many native units = 1 txn-currency unit.
-        // Must match the direction fetchLiveRate(txnCur, nativeCur) returns,
-        // which is exactly what _fxRateCache[`${txnCurCode}_${nativeCurCode}`] holds.
-        let nativePerTxnRate = 1;
-        if (isFx) {
-          const cacheKey = `${txnCurCode}_${nativeCurCode}`;
-          if (_fxRateCache[cacheKey]) {
-            nativePerTxnRate = _fxRateCache[cacheKey];
-          } else {
-            // Derive from CAD-pivot posExchangeRates as fallback:
-            // (txnCur → CAD) / (nativeCur → CAD)  = txnCur → nativeCur
-            // Used for this sale only: it is an estimate (possibly the offline
-            // seed rates), so it must not go into the app-wide cache that
-            // fetchLiveRate and the Tax Centre trust as a live rate.
-            const txnToCAD = posExchangeRates[txnCurCode] || 1;
-            const nativeToCAD = posExchangeRates[nativeCurCode] || 1;
-            nativePerTxnRate = txnToCAD / nativeToCAD;
-          }
-        }
-
-        // Record a price adjustment (custom price / discount) in the ledger note.
-        const priceNote = row.sourceUnit !== row.listUnit
-          ? `Price ${posFormat(row.listUnit, row.sourceCode)}→${posFormat(row.sourceUnit, row.sourceCode)}`
-          : null;
-
-        const { num, chan, notes, payment } = _posItemToManualPayload(
-          book, qty, sale.method,
-          basePrice, txnCurCode, convertedUnitInTxnCur, nativePerTxnRate, priceNote, saleNum
-        );
-
-        // recordOrder is the single shared sale-writing function used by manual
-        // entry. It reads the active book, so point it at this row's book.
-        // A comp keeps the Book Fair channel so the register's Today list,
-        // Void and Undo still find it, but is flagged a gratuity so it is
-        // never counted as a sale or as income.
-        const extra = comp ? { gratuity: true, gratSource: isAuthor() ? 'author' : 'publisher' } : undefined;
-        withActiveBook(book.id, () => recordOrder(num, chan, qty, basePrice, notes, payment, { extra }));
-        // A comp is a marketing expense, at what the copies cost to print.
-        if (comp) {
-          const expense = compExpense(book, { qty, date: today(), num, fair: fairHere()?.name || '' });
-          const st = states[book.id];
-          if (expense && st) {
-            if (!Array.isArray(st.expenses)) st.expenses = [];
-            st.expenses.unshift(expense);
-            saveState(book.id);
-            compExpensed++;
-          } else {
-            compUncosted.push(book.title);
-          }
-        }
+        const costed = recordRegisterLine(row, { method: sale.method, currency: sale.currency, saleNum, comp, fair: fairHere()?.name || '' });
+        if (comp && costed) compExpensed++;
+        else if (comp) compUncosted.push(book.title);
         recordedBooks.push(book.id);
         recorded++;
       } catch (error) {
@@ -1543,11 +1564,7 @@ async function posConfirmSale() {
   closeM('pos-sale-confirm');
   posCart = {};
   posPriceOverrides = {};
-  renderPOS();
-  renderHist();
-  updateDash();
-  if (typeof window.renderAllOverview === 'function') window.renderAllOverview();
-  updateHeader();
+  repaintAfterSale();
   if (failed.length) {
     showToast(`⚠ Sale recorded, but ${failed.join(', ')} could not be saved — add ${failed.length === 1 ? 'it' : 'them'} by hand`, 'err', 8000);
   } else {
@@ -1633,6 +1650,9 @@ function initPos() {
 }
 
 export {
+  figuresReady,
+  recordRegisterLine,
+  repaintAfterSale,
   fairHere,
   registerBooks,
   posCadRate,

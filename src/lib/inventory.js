@@ -116,6 +116,8 @@ export function recordInventoryDisposal(s, disposal) {
   };
   // Lets the Google Sheet row for the write-off be matched later.
   if (disposal.sheetsId) entry.sheetsId = String(disposal.sheetsId);
+  // Which fair it went missing at, so the fair's count back knows about it.
+  if (disposal.fair) entry.fair = String(disposal.fair);
   s.ledger.unshift(entry);
   return entry;
 }

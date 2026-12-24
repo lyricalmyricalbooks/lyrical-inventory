@@ -2,7 +2,8 @@
 // what else has to come along, and what should come home again. Pure rules,
 // no DOM and no storage (see fair-plan-store.js for both devices agreeing).
 //
-// A plan never touches stock or money. The register reads it for the fair's
+// A plan never touches stock or money; what was missing afterwards is put right
+// with ordinary sales and write-offs (fair-setup.js). The register reads it for the fair's
 // name, currency and door prices, and the sales themselves stay in the ledger.
 
 import { registerSalesForDay } from './fair-mode.js';
@@ -20,6 +21,10 @@ export const CHECK_GROUPS = DEFAULT_CHECKLIST.map(([group]) => group);
 /** The sheets a kit can print, in printing order. */
 export const FAIR_SHEETS = ['packing', 'prices', 'codes', 'tally'];
 
+/** What can explain a book that doesn't match, by which way it is out. */
+export const WHY_MISSING = ['cash', 'card', 'gift', 'lost', 'packed'];
+export const WHY_EXTRA = ['packed'];
+
 /** Copies suggested for a book no fair has seen yet. */
 export const NEW_BOOK_COPIES = 10;
 /** A little more than last time, so a good weekend doesn't sell out on day one. */
@@ -31,6 +36,8 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const text = (v, max = 120) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const day = (v) => (DAY.test(String(v || '')) ? String(v) : '');
 const copies = (v) => { const n = Math.floor(Number(v)); return Number.isFinite(n) && n > 0 ? Math.min(n, 9999) : 0; };
+/** A count back: 0 is an answer, blank is not. */
+const count = (v) => { const n = Number(v); return v !== '' && v != null && Number.isInteger(n) && n >= 0 ? Math.min(n, 9999) : null; };
 const price = (v) => { const n = Number(v); return v !== '' && v != null && Number.isFinite(n) && n > 0 ? roundCents(n) : null; };
 const code = (v) => (/^[A-Z]{3}$/.test(String(v || '').toUpperCase()) ? String(v).toUpperCase() : 'CAD');
 let seq = 0;
@@ -63,6 +70,11 @@ export function normalizePlan(raw) {
   const checks = (Array.isArray(raw.checks) ? raw.checks : defaultChecks()).map((c) => ({
     id: String(c?.id || newId('c')), group: CHECK_GROUPS.includes(c?.group) ? c.group : CHECK_GROUPS[0], label: text(c?.label), done: c?.done === true,
   })).filter((c) => c.label);
+  const counts = {};
+  for (const [id, c] of Object.entries(raw.counts || {})) {
+    const n = count(c?.n);
+    if (n != null) counts[id] = { n, why: WHY_MISSING.includes(c.why) ? c.why : '' };
+  }
   const links = {};
   for (const [id, l] of Object.entries(raw.links || {})) {
     if (price(l?.price) && /^https:\/\//.test(l.url || '')) links[id] = { price: price(l.price), currency: code(l.currency), url: String(l.url) };
@@ -77,7 +89,7 @@ export function normalizePlan(raw) {
     currency: code(raw.currency),
     float: price(raw.float) || 0,
     tripId: raw.tripId ? String(raw.tripId) : '',
-    books, extras, checks, links,
+    books, extras, checks, links, counts,
     sheets: {
       off,
       tallyCols: within(s.tallyCols, 1, 30, 10),
@@ -101,13 +113,14 @@ export function newPlan(fields = {}) {
 export function plansToDoc(plans) {
   const doc = {};
   for (const p of plans) {
-    const { id, books, extras, checks, links, sheets, ...info } = p;
+    const { id, books, extras, checks, links, counts, sheets, ...info } = p;
     doc[`fair:${id}`] = info;
     doc[`books:${id}`] = Object.keys(books).sort().map((bookId) => ({ id: bookId, ...books[bookId] }));
     doc[`extras:${id}`] = extras;
     doc[`checks:${id}`] = checks;
     doc[`sheets:${id}`] = sheets;
     if (Object.keys(links).length) doc[`links:${id}`] = links;
+    if (Object.keys(counts).length) doc[`counts:${id}`] = Object.keys(counts).sort().map((bookId) => ({ id: bookId, ...counts[bookId] }));
   }
   return doc;
 }
@@ -120,7 +133,9 @@ export function plansFromDoc(doc) {
     const id = key.slice(5);
     const books = {};
     for (const row of doc[`books:${id}`] || []) if (row?.id) books[row.id] = row;
-    const plan = normalizePlan({ ...info, id, books, extras: doc[`extras:${id}`], checks: doc[`checks:${id}`], sheets: doc[`sheets:${id}`], links: doc[`links:${id}`] });
+    const counts = {};
+    for (const row of doc[`counts:${id}`] || []) if (row?.id) counts[row.id] = row;
+    const plan = normalizePlan({ ...info, id, books, counts, extras: doc[`extras:${id}`], checks: doc[`checks:${id}`], sheets: doc[`sheets:${id}`], links: doc[`links:${id}`] });
     if (plan) plans.push(plan);
   }
   return plans;
@@ -305,6 +320,27 @@ export function comeHome(plan, sales, titleOf) {
   }
   for (const x of plan.extras) if (x.qty) rows.push({ id: x.id, title: x.title, packed: x.qty, sold: null, left: null, over: 0 });
   return rows.sort((a, b) => b.packed - a.packed || a.title.localeCompare(b.title));
+}
+
+/**
+ * What really came home against what should have. `rows` is comeHome(), `lost`
+ * the copies already written off for this fair. A missed sale or a write-off is
+ * read back from the records, so once it is saved the gap closes by itself and
+ * can't be put right twice; void it and the gap is back.
+ */
+export function countBack(plan, rows, lost = {}) {
+  const out = rows.map((r) => {
+    const n = plan.counts[r.id]?.n ?? null;
+    if (r.sold == null) return { ...r, lost: 0, n, due: null, gap: 0, why: '' };
+    const gone = lost[r.id] || 0;
+    const due = r.packed - r.sold - gone;
+    const gap = n == null ? 0 : n - due;
+    const why = plan.counts[r.id]?.why || '';
+    return { ...r, lost: gone, n, due, gap, why: gap && (gap < 0 ? WHY_MISSING : WHY_EXTRA).includes(why) ? why : '' };
+  });
+  const wanted = out.filter((r) => r.packed);
+  const off = out.filter((r) => r.gap);
+  return { rows: out, total: wanted.length, counted: wanted.filter((r) => r.n != null).length, off, ready: off.filter((r) => r.why) };
 }
 
 // ── FAIRS SAVED THE OLD WAY ─────────────────────────────────────────────

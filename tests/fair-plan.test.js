@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  comeHome, copyPlan, fairDates, fairOnDay, fairPhase, fairSales, goingIds, lastFair, newPlan, normalizePlan, packWarnings,
+  comeHome, copyPlan, countBack, fairDates, fairOnDay, fairPhase, fairSales, goingIds, lastFair, newPlan, normalizePlan, packWarnings,
   pickPlan, plansFromDoc, plansFromPresets, plansToDoc, soldLastTime, suggestCopies, tripsToPlan,
 } from '../src/lib/fair-plan.js';
 import { mergeSettingDoc } from '../src/lib/merge-state.js';
@@ -116,6 +116,35 @@ describe('what sold and what comes home', () => {
     const last = lastFair([{ id: 'a', hist }, { id: 'b', hist: [row('2025-06-01', 1)] }], '2027-01-15');
     expect(last).toMatchObject({ from: '2026-06-01', to: '2026-06-02', byBook: { a: 10 } });
     expect([soldLastTime(last, 'a'), soldLastTime(last, 'b'), soldLastTime(last, 'c')]).toEqual([10, 0, null]);
+  });
+});
+
+describe('counting what came home', () => {
+  const packed = (counts, sold = 3, lost) => {
+    const p = plan({ books: { a: { qty: 10 } }, counts });
+    return countBack(p, comeHome(p, { byBook: { a: sold } }, () => 'A'), lost);
+  };
+  it('tells a blank from a zero, and finds the gap either way', () => {
+    expect(packed({}).rows[0]).toMatchObject({ n: null, due: 7, gap: 0 });
+    expect(packed({ a: { n: '' } })).toMatchObject({ counted: 0, off: [] });
+    expect(packed({ a: { n: 0 } }).off[0]).toMatchObject({ n: 0, gap: -7 });
+    expect(packed({ a: { n: 7 } })).toMatchObject({ counted: 1, total: 1, off: [] });
+    expect(packed({ a: { n: 9 } }).off[0].gap).toBe(2);
+  });
+  it('closes the gap once the copies are in the records, and forgets a reason that no longer fits', () => {
+    expect(packed({ a: { n: 5, why: 'lost' } }).ready).toHaveLength(1);
+    expect(packed({ a: { n: 5, why: 'lost' } }, 3, { a: 2 }).off).toEqual([]);
+    expect(packed({ a: { n: 5, why: 'cash' } }, 5).off).toEqual([]);
+    expect(packed({ a: { n: 9, why: 'lost' } }).ready).toEqual([]);
+  });
+  it('sees a book that sold more than was packed', () => {
+    expect(packed({ a: { n: 1 } }, 12).off[0]).toMatchObject({ due: -2, gap: 3 });
+  });
+  it('is shared like the rest of the plan, and never copied to the next fair', () => {
+    const p = plan({ books: { a: { qty: 10 } }, counts: { a: { n: 4, why: 'cash' }, b: { n: 0 }, c: { n: 'x' } } });
+    expect(p.counts).toEqual({ a: { n: 4, why: 'cash' }, b: { n: 0, why: '' } });
+    expect(plansFromDoc(plansToDoc([p]))).toEqual([p]);
+    expect(copyPlan(plan({ id: 'f2' }), p).counts).toEqual({});
   });
 });
 
