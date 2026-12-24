@@ -295,10 +295,10 @@ function recalcWriteOffValue() {
 }
 
 /** Take written-off copies out of a book's stock, under the same id as their Tax Centre record. */
-async function takeOffStock(bookId, record, { quantity, reason, notes }) {
+async function takeOffStock(bookId, record, { quantity, reason, notes, fair }) {
   const s = states[bookId] || defaultState(BOOKS[bookId]);
   states[bookId] = s;
-  const disposal = recordInventoryDisposal(s, { id: record.id, date: record.date, qty: quantity, reason, notes, sheetsId: makeEventId() });
+  const disposal = recordInventoryDisposal(s, { id: record.id, date: record.date, qty: quantity, reason, notes, fair, sheetsId: makeEventId() });
   if (disposal) s.stock = stockAfterDisposal(s, BOOKS[bookId], quantity);
   await saveState(bookId);
   // Copies written off leave the book's stock, so the sheet shows them too.
@@ -307,16 +307,16 @@ async function takeOffStock(bookId, record, { quantity, reason, notes }) {
 
 /**
  * Write off copies that are damaged, lost or destroyed, as the form does: a non-cash cost in the Tax Centre and the
- * copies out of stock. For the assistant. Returns the id both records share.
+ * copies out of stock. For the assistant and the count after a fair. Returns the id both records share.
  */
-async function writeOffCopies(bookId, { quantity, date, reason, evidence, notes = '' }) {
+async function writeOffCopies(bookId, { quantity, date, reason, evidence, notes = '', fair = '' }) {
   const item = calculateInventoryValuationData().items.find(i => i.id === bookId);
   if (!item) throw new Error('That book has no stock to write off.');
   if (item.fxMissing) throw new Error(`No exchange rate from ${item.currency} to CAD is known right now. Try again online.`);
   if (quantity > item.publisherStockOnHand) throw new Error(`You hold ${item.publisherStockOnHand} of ${item.title}.`);
   const input = {
     id: `iva_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, bookId, title: item.title, quantity, unitCostNative: item.unitCost,
-    currency: item.currency, fxRate: item.fxRate, date, reason, evidence, notes,
+    currency: item.currency, fxRate: item.fxRate, date, reason, evidence, notes, fair,
   };
   const record = createInventoryDisposalExpense(input);
   (TAX_CENTER.businessExpenses ||= []).unshift(record);

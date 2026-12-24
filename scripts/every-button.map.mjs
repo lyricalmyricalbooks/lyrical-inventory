@@ -14,7 +14,7 @@ export const LOOKS = names(`
   clearShippoDestSelection lc.gmail tcPendingRemindIn removeLetterheadLogo cloudcosts.month cloudcosts.toggle deselectDuplicateBatchExpenses deselectDuplicateEmailDrafts dismissPwaUpdate
   editInvoiceFromView editCampaignDraft editArtistPayout expFileChosen expFileDrop expFileClear
   bookForm.close nav.booknet booknet.addPerson booknet.cancel booknet.edit booknet.reload booknet.removePerson
-  fair.step fair.search fair.print fair.cancel fair.done fair.details fair.addTo fair.editList fair.tidy
+  fair.step fair.search fair.print fair.cancel fair.done fair.details fair.addTo fair.editList fair.tidy fair.count fair.countLess fair.countMore fair.countRest fair.why
   fairOpenCharge fairOpenSummary fairOpenToday fairShareSummary fairShowQR fairSetName fairSetCurrency
   formatLetterhead handleSelectExistingStore histSearchInput insertTemplateTag invoice.togglePayBox
   invoice.webpage invoice.editBusinessDetails nav.book nav.more nav.tab phint posMobileView posPickPayment posPriceQuick posPricePreview
@@ -235,7 +235,7 @@ export const OWN = {
   'Keys and passwords': names('clearStoredStripeKey editShippoApiKey savePaymentConfig updateGlobalPaymentMethod toggleBookUseGlobal saveBigCartelSettings ocSaveResendConfig saveAnalyticsUrl'),
   'Signing in and connecting accounts': names('logout tryGoogleLogin connect connectSheets disconnectSheets disconnectAnalytics authorizeReceiptFolder chooseBackupFolder setupReceiptFolder ocSaveSenderConfig'),
   'Which AI answers': names('tc.claudeCheck tc.claudeOn tc.vertexRefresh tc.vertexSelect tc.vertexTest tc.vertexToggle'),
-  'Counting what is really on the shelf': names('yearEnd.count yearEnd.cost yearEnd.save'),
+  'Counting what is really on the shelf': names('yearEnd.count yearEnd.cost yearEnd.save fair.settle'),
   'Only tries a connection': names(`
     testBigCartelConnection testCanadaPostConnectionHandler testChitChatsConnectionHandler testGeminiKeyFromSettings test-reader
     testOpenRouterConnectionFromSettings testSheets testZonosConnectionHandler tc.testShippoConnection notify.test sendTestNotification

@@ -15,7 +15,7 @@ import { confirmDialog } from '../lib/modal.js';
 import { roundCents } from '../lib/money.js';
 import { storageRead, storageSet } from '../lib/safe-storage.js';
 import {
-  CHECK_GROUPS, FAIR_SHEETS, comeHome, copyPlan, fairDates, fairPhase, fairSales, goingIds, lastFair, newId, newPlan,
+  CHECK_GROUPS, FAIR_SHEETS, WHY_EXTRA, WHY_MISSING, comeHome, copyPlan, countBack, fairDates, fairPhase, fairSales, goingIds, lastFair, newId, newPlan,
   normalizePlan, packTotals, packWarnings, pickPlan, plansToCopy, soldLastTime, suggestCopies, tripsToPlan,
 } from '../lib/fair-plan.js';
 import { fairPlans, loadFairPlans, onFairPlans, removeFairPlan, saveFairPlan } from '../lib/fair-plan-store.js';
@@ -24,7 +24,8 @@ import {
   canTakeCode, openPrintWindow, packingListHtml, payCodeCards, payCodesHtml, priceSignHtml, signPrice, tallySheetHtml,
 } from './fair-kit.js';
 import {
-  _getPosDefaultCurrency, convertCurrency, currencyToCode, getPOSCurrencies, posBooksMap, posFormat, registerBooks, renderPOS,
+  _getPosDefaultCurrency, convertCurrency, currencyToCode, figuresReady, getPOSCurrencies, isPosOnlyBook, posBooksMap, posFormat, recordRegisterLine, registerBooks, renderPOS,
+  repaintAfterSale,
 } from './pos.js';
 
 const OPEN_KEY = 'lm-fair-open';
@@ -47,6 +48,7 @@ let removing = false;   // the checklist shows its remove buttons
 let addingTo = '';      // the checklist group with an open "add" box
 let query = '';
 let quiet = false;      // this change came from a field that must not be redrawn
+let settling = false;   // missing copies are being written to the records
 let view = null;        // what the last draw worked out about each book
 
 const root = () => document.getElementById('m-fair-kit');
@@ -165,7 +167,11 @@ const words = {
   books: (p) => plural(packTotals(p).copies, 'copy', 'copies'),
   checks: (p) => `${p.checks.filter((c) => c.done).length} of ${p.checks.length} ready`,
   print: (p) => plural(sheetsOn(p).length, 'sheet'),
-  after: (p) => (fairPhase(p, today()).phase === 'before' ? 'Count back' : `${view.sales.copies} sold`),
+  after: (p) => {
+    if (fairPhase(p, today()).phase === 'before') return 'Count back';
+    const t = canCount(p) ? tally(p) : null;
+    return t?.counted ? `${t.counted} of ${t.total} counted` : `${view.sales.copies} sold`;
+  },
   packed: (p) => String(packTotals(p).copies),
   packedOf: (p) => { const t = packTotals(p); return t.copies ? `${t.copies === 1 ? 'copy' : 'copies'} of ${plural(t.titles, 'title')} to pack` : 'copies to pack'; },
   worth: (p) => { const n = worth(p); return n ? `Worth ${signPrice(n, p.currency)} at the door if everything sells.` : 'Type how many of each book you are bringing, or let the app suggest it.'; },
@@ -304,16 +310,213 @@ function afterHtml(plan) {
   const { sales } = view;
   if (at.phase === 'undated') return '<div class="fs-tile fs-wait"><h3>When is the fair?</h3><p>With its dates, this page counts back for you: what should come home and what the cash box should hold.</p><button type="button" class="btn gold" data-action="fair.details">Add the dates</button></div>';
   if (at.phase === 'before') return '<div class="fs-tile fs-wait"><h3>This fills in at the fair</h3><p>Every sale on the till is counted against what you packed. On the last evening you will see how many of each book should be left, and what the cash box should hold.</p></div>';
-  const titles = new Map([...registerBooks(), ...view.books].map((b) => [b.id, b.title]));
-  const rows = comeHome(plan, sales, (id) => titles.get(id) || 'A book no longer listed');
+  const back = tally(plan);
+  const { rows } = back;
   const left = rows.reduce((n, r) => n + (r.left || 0), 0);
   const table = rows.length ? `<table><thead><tr><th scope="col">Book</th><th scope="col">Packed</th><th scope="col">Sold</th><th scope="col">Should be left</th></tr></thead><tbody>${rows.map((r) => `<tr><th scope="row">${escapeHtml(r.title)}${r.over ? `<small>${r.packed ? `${r.over} more sold than packed` : 'Sold but not on the packing list'}</small>` : ''}</th><td>${r.packed || '–'}</td><td>${r.sold ?? '–'}</td><td><b>${r.sold == null ? 'Count it' : r.packed ? r.left : '–'}</b></td></tr>`).join('')}</tbody></table>` : '<p>Nothing was packed or sold for these days.</p>';
   const cash = roundCents(plan.float + (sales.cash[plan.currency] || 0));
   const others = Object.entries(sales.cash).filter(([c, n]) => c !== plan.currency && n);
   const taken = Object.entries(sales.totals).filter(([, n]) => n).sort(([a], [b]) => (b === plan.currency) - (a === plan.currency));
-  return `<div class="fs-two"><section class="fs-tile" aria-label="What should come home"><div class="fs-head"><div><h3>${at.phase === 'during' ? 'Still at the table' : 'What should come home'}</h3><p>${!rows.length ? '' : at.phase === 'during' ? `${plural(left, 'copy', 'copies')} should still be there, going by what the till has sold.` : `${plural(left, 'copy', 'copies')} should be in the boxes. Count them, and a gap shows today, not at year end.`}</p></div></div><div class="fs-tablewrap">${table}</div></section>
-    <aside class="fs-rail"><div class="fs-tile is-sky"><h3>Cash box should hold</h3><p class="fs-big">${escapeHtml(posFormat(cash, plan.currency))}</p>${others.map(([c, n]) => `<p class="fs-mid">and ${escapeHtml(posFormat(n, c))}</p>`).join('')}<p>${plan.float ? `${escapeHtml(posFormat(plan.float, plan.currency))} float and ${escapeHtml(posFormat(sales.cash[plan.currency] || 0, plan.currency))} cash sales` : 'Cash sales only. Add your float on the checklist to include it.'}</p></div>
+  const counting = canCount(plan) && rows.length > 0;
+  const list = counting
+    ? `<div class="fs-head"><div><h3>Count what came home</h3><p>${plural(left, 'copy', 'copies')} should be in the boxes. Type what you really have.</p></div><button type="button" class="btn" id="fs-rest" data-action="fair.countRest">${restWords(back)}</button></div><div class="fs-list">${rows.map((r) => countRowHtml(r, plan)).join('')}</div>`
+    : `<div class="fs-head"><div><h3>${at.phase === 'during' ? 'Still at the table' : 'What should come home'}</h3><p>${rows.length ? `${plural(left, 'copy', 'copies')} should still be there, going by what the till has sold. On the last day you can count them here.` : ''}</p></div></div><div class="fs-tablewrap">${table}</div>`;
+  return `<div class="fs-two"><section class="fs-tile" aria-label="What should come home">${list}</section>
+    <aside class="fs-rail">${counting ? `<div id="fs-counted">${countTileHtml(back)}</div>` : ''}<div class="fs-tile is-sky"><h3>Cash box should hold</h3><p class="fs-big">${escapeHtml(posFormat(cash, plan.currency))}</p>${others.map(([c, n]) => `<p class="fs-mid">and ${escapeHtml(posFormat(n, c))}</p>`).join('')}<p>${plan.float ? `${escapeHtml(posFormat(plan.float, plan.currency))} float and ${escapeHtml(posFormat(sales.cash[plan.currency] || 0, plan.currency))} cash sales` : 'Cash sales only. Add your float on the checklist to include it.'}</p></div>
       <div class="fs-tile is-lilac"><h3>${at.phase === 'during' ? 'Taken so far' : 'Taken at the fair'}</h3>${taken.length ? taken.map(([c, n], i) => `<p class="${i ? 'fs-mid' : 'fs-big'}">${i ? 'and ' : ''}${escapeHtml(posFormat(n, c))}</p>`).join('') : '<p class="fs-big">0</p>'}<p>${plural(sales.copies, 'copy', 'copies')} in ${plural(sales.sales, 'sale')}${sales.given ? `, ${sales.given} given away` : ''}</p></div></aside></div>`;
+}
+
+// ── COUNTING WHAT CAME HOME ─────────────────────────────────────────────
+const WHYS = {
+  cash: ['Sold for cash, not rung up', 'sold for cash'],
+  card: ['Sold by card, not rung up', 'sold by card'],
+  gift: ['Given away', 'given away'],
+  lost: ['Lost, damaged or stolen', 'written off'],
+  packed: ['I packed a different number', 'packed'],
+};
+const METHOD = { cash: 'Cash', card: 'Card', gift: 'Comp/Gift' };
+
+/** From the last day on: before that the till is still selling from the table. */
+const canCount = (plan) => !!plan.start && today() >= plan.end;
+
+/** Copies already written off for this fair, read from the books' own records. */
+function lostAt(plan) {
+  const out = {};
+  for (const id of Object.keys(plan.books)) {
+    for (const e of states[id]?.ledger || []) {
+      if (e.type === 'Inventory Disposal' && !e.voided && e.fair === plan.id) out[id] = (out[id] || 0) + (Number(e.qty) || 0);
+    }
+  }
+  return out;
+}
+
+function tally(plan) {
+  const titles = new Map([...registerBooks(), ...view.books].map((b) => [b.id, b.title]));
+  return countBack(plan, comeHome(plan, view.sales, (id) => titles.get(id) || 'A book no longer listed'), lostAt(plan));
+}
+
+/** What can be picked for a row. A guest title has no stock here, and an author keeps no tax records. */
+function whysFor(row) {
+  if (row.gap > 0) return WHY_EXTRA;
+  if (!states[row.id] || isPosOnlyBook(row.id) || !view.books.some((b) => b.id === row.id)) return ['packed'];
+  return WHY_MISSING.filter((w) => w !== 'lost' || !isAuthor());
+}
+
+function countNote(r) {
+  if (r.sold == null) return `${r.packed} packed, not sold on the till.${r.n == null ? '' : r.n > r.packed ? ' More than you packed.' : ` So ${r.packed - r.n} sold or gone.`}`;
+  const went = `${r.packed ? `${r.packed} packed` : 'Not on the packing list'}, ${r.sold} sold${r.lost ? `, ${r.lost} written off` : ''}`;
+  return r.n != null && !r.gap ? `${went}. All there.` : `${went}.`;
+}
+
+function gapHtml(r) {
+  if (!r.gap) return '';
+  const id = `fs-w-${escapeHtml(r.id)}`;
+  return `<div class="fs-gaprow"><label for="${id}">${r.gap < 0 ? `${-r.gap} missing. What happened?` : `${r.gap} more than expected. What happened?`}</label>
+    <select id="${id}" data-id="${escapeHtml(r.id)}" data-on-change="fair.why"><option value="">Pick one</option>${whysFor(r).map((w) => `<option value="${w}"${w === r.why ? ' selected' : ''}>${WHYS[w][0]}</option>`).join('')}</select>${r.gap > 0 ? '<p>Or a sale went on the wrong book. Void it in the History of that book and this puts itself right.</p>' : ''}</div>`;
+}
+
+function countRowHtml(r, plan) {
+  const at = view.books.findIndex((b) => b.id === r.id);
+  const id = escapeHtml(r.id);
+  const title = escapeHtml(r.title);
+  const due = r.due == null ? '' : Math.max(0, r.due);
+  return `<div class="fs-book fs-back" data-count="${id}">${coverHtml(at < 0 ? plan.extras.find((x) => x.id === r.id) || { title: r.title } : view.books[at].book, at < 0 ? 3 : at)}
+    <div class="fs-book-id"><b>${title}</b><small></small></div>
+    <p class="fs-due">${r.due == null ? '' : `<b>${due}</b> should be left`}</p>
+    <div class="fs-step"><button type="button" data-action="fair.countLess" data-id="${id}" aria-label="One less ${title}">−</button><input type="text" inputmode="numeric" autocomplete="off" class="fs-qty" id="fs-c-${id}" data-id="${id}" value="${r.n ?? ''}" placeholder="${due === '' ? '?' : due}" aria-label="Copies of ${title} that came home" data-on-input="fair.count"><button type="button" data-action="fair.countMore" data-id="${id}" aria-label="One more ${title}">+</button></div>
+    <div class="fs-gapslot"></div></div>`;
+}
+
+const restWords = (t) => (t.rows.some((r) => r.n != null) ? 'The rest are right' : 'They are all right');
+
+function countTileHtml(t) {
+  const open = t.off.length - t.ready.length;
+  const done = t.counted === t.total && !t.off.length;
+  const words = !t.counted && !t.off.length ? 'Type how many you really have. The pale number is what should be left.'
+    : done ? 'Every copy is accounted for.'
+      : !t.off.length ? 'Everything counted so far is right.'
+        : `${plural(t.off.length, "book doesn't match", "books don't match")}. ${open ? `Pick what happened under ${t.off.length === 1 ? 'it' : 'each one'}.` : 'Save it to put your stock right.'}`;
+  return `<div class="fs-tile ${done ? 'is-mint' : 'is-apricot'}" aria-live="polite"><h3>${done ? 'All counted' : 'Counted so far'}</h3><p class="fs-big">${t.counted} of ${t.total}</p><p>${words}</p>${t.off.length ? `<button type="button" class="btn gold fs-wide" id="fs-settle" data-action="fair.settle"${t.ready.length && !settling ? '' : ' disabled'}>${settling ? 'Saving…' : `Put ${plural(t.ready.length || t.off.length, 'book')} right`}</button>` : ''}</div>`;
+}
+
+/** The notes, gaps and totals around the counts, without touching the field being typed in. */
+function updateCounts(plan) {
+  const slot = document.getElementById('fs-counted');
+  if (!slot) return;
+  const t = tally(plan);
+  for (const r of t.rows) {
+    const row = root().querySelector(`[data-count="${CSS.escape(r.id)}"]`);
+    if (!row) continue;
+    row.classList.toggle('is-right', r.n != null && r.due != null && !r.gap);
+    row.classList.toggle('is-over', !!r.gap);
+    row.querySelector('.fs-book-id small').textContent = countNote(r);
+    const gap = row.querySelector('.fs-gapslot');
+    const html = gapHtml(r);
+    if (gap.dataset.is !== `${r.gap}${r.why}` && !gap.contains(document.activeElement)) { gap.innerHTML = html; gap.dataset.is = `${r.gap}${r.why}`; }
+  }
+  slot.innerHTML = countTileHtml(t);
+  const rest = document.getElementById('fs-rest');
+  if (rest) rest.textContent = restWords(t);
+  if (rest) rest.hidden = !t.rows.some((r) => r.n == null && r.due >= 0 && r.packed && r.due != null);
+}
+
+function setCount(id, n) {
+  edit((p) => { p.counts[id] = { ...p.counts[id], n }; }, true);
+}
+
+function countBy(el, by) {
+  const r = tally(current()).rows.find((x) => x.id === el.dataset.id);
+  if (!r) return;
+  // The first tap starts from what should be there.
+  const n = Math.max(0, (r.n ?? Math.max(0, r.due ?? r.packed)) + by);
+  setCount(r.id, n);
+  const input = document.getElementById(`fs-c-${r.id}`);
+  if (input) input.value = n;
+}
+
+
+/** A missed sale as the register would have written it: the fair's price, its name and its last day. */
+function missedSale(plan, r) {
+  const { book } = view.books.find((b) => b.id === r.id);
+  const sourceCode = currencyToCode(book.currency);
+  const door = plan.books[r.id]?.price;
+  const native = door ? convertCurrency(door, plan.currency, sourceCode) : null;
+  const sourceUnit = native == null ? book.listPrice || 0 : roundCents(native);
+  return { book, qty: -r.gap, sourceCode, sourceUnit, listUnit: book.listPrice || 0, convertedUnit: door && native != null ? door : listPrice(book, plan.currency) };
+}
+
+function lineWords(plan, r) {
+  if (r.why === 'packed') return `packed ${r.packed - r.due + r.n}, not ${r.packed}`;
+  const said = `${-r.gap} ${WHYS[r.why][1]}`;
+  if (!['cash', 'card'].includes(r.why)) return said;
+  const { qty, convertedUnit, sourceUnit, sourceCode } = missedSale(plan, r);
+  return `${said}, ${convertedUnit == null ? posFormat(qty * sourceUnit, sourceCode) : posFormat(qty * convertedUnit, plan.currency)}`;
+}
+
+async function settle() {
+  if (settling) return;
+  let plan = current();
+  const { ready } = tally(plan);
+  if (!ready.length) return;
+  if (!figuresReady()) return;
+  const unpriced = ready.find((r) => ['cash', 'card'].includes(r.why) && !(missedSale(plan, r).sourceUnit > 0));
+  if (unpriced) { showToast(`${unpriced.title} has no price. Type its door price on the Books step first.`, 'warn', 6000); return; }
+  const has = (...whys) => ready.some((r) => whys.includes(r.why));
+  const notes = [
+    has('cash', 'card') && `Missed sales are recorded at the door price, dated ${dates(plan.end, '')}.`,
+    has('card') && 'If a card payment is still waiting in Payments, record it there instead, or it counts twice.',
+    has('gift') && 'Copies given away count as a marketing cost.',
+    has('lost') && 'Lost copies leave your stock and go in the Tax Centre at what they cost to print.',
+  ].filter(Boolean);
+  if (!await confirmDialog(notes.join(' '), { title: `Put ${plural(ready.length, 'book')} right?`, okLabel: 'Save', details: ready.map((r) => [r.title, lineWords(plan, r)]) })) return;
+  if (settling) return;
+  settling = true;
+  updateCounts(plan);
+  const failed = [];
+  try {
+    // Asked again: a sale may have arrived from another device while the question was open.
+    plan = fairPlans().find((p) => p.id === plan.id) || plan;
+    view = look(plan);
+    const still = tally(plan).ready.filter((r) => ready.some((x) => x.id === r.id && x.gap === r.gap && x.why === r.why));
+    const packed = still.filter((r) => r.why === 'packed');
+    if (packed.length) {
+      const next = structuredClone(plan);
+      for (const r of packed) (next.books[r.id] ||= { price: null }).qty = r.packed - r.due + r.n;
+      saveFairPlan(normalizePlan(next));
+    }
+    const stamp = Date.now();
+    still.filter((r) => METHOD[r.why]).forEach((r, i) => {
+      try {
+        // A number each: rows that share one would read as a single checkout.
+        recordRegisterLine(missedSale(plan, r), {
+          method: `${METHOD[r.why]} · ${plan.name || 'Fair'} · counted afterwards`, currency: plan.currency, date: plan.end, fair: plan.name,
+          saleNum: `POS-${String(stamp + i).slice(-6)}`,
+        });
+      } catch (e) { console.error('Fair count: could not record a sale', e); failed.push(`${r.title} could not be saved.`); }
+    });
+    const lost = still.filter((r) => r.why === 'lost');
+    if (lost.length) {
+      const { writeOffCopies } = await import('./inventory-valuation.js');
+      for (const r of lost) {
+        try {
+          await writeOffCopies(r.id, {
+            quantity: -r.gap, date: plan.end, reason: 'Lost or missing inventory', fair: plan.id,
+            evidence: `Counted after ${plan.name || 'the fair'}: ${r.due} expected, ${r.n} came home`,
+          });
+        } catch (e) { console.error('Fair count: could not write off', e); failed.push(`${r.title}: ${e.message}`); }
+      }
+    }
+    if (still.length < ready.length) failed.push('The records changed meanwhile. Check what is left.');
+  } catch (e) {
+    console.error('Fair count: could not finish', e);
+    failed.push('Some books could not be saved. Check your connection and try again.');
+  } finally {
+    settling = false;
+    repaintAfterSale();
+    render();
+  }
+  if (failed.length) showToast(failed.join(' '), 'err', 8000);
+  else showToast(`Saved. ${plural(ready.length, 'book')} put right.`, 'ok');
 }
 
 function render() {
@@ -354,6 +557,7 @@ function update() {
   if (!showing() || !view) return;
   const plan = current();
   el.querySelectorAll('[data-say]').forEach((n) => { n.textContent = words[n.dataset.say](plan); });
+  updateCounts(plan);
   const warn = document.getElementById('fs-warn');
   if (warn) warn.innerHTML = warningsHtml(plan);
   const bar = document.getElementById('fs-bar');
@@ -556,6 +760,15 @@ function initFairSetup() {
     'fair.editList': () => { removing = !removing; render(); },
     'fair.sheet': (el) => edit((p) => { const { off } = p.sheets; p.sheets.off = off.includes(el.dataset.id) ? off.filter((s) => s !== el.dataset.id) : [...off, el.dataset.id]; }),
     'fair.setting': changeSetting,
+    'fair.count': (el) => setCount(el.dataset.id, el.value.trim() === '' ? null : typedNumber(el.value)),
+    'fair.countLess': (el) => countBy(el, -1),
+    'fair.countMore': (el) => countBy(el, 1),
+    'fair.countRest': () => {
+      const rest = tally(current()).rows.filter((r) => r.n == null && r.due != null && r.due >= 0 && r.packed);
+      edit((p) => { for (const r of rest) p.counts[r.id] = { n: r.due }; });
+    },
+    'fair.why': (el) => edit((p) => { p.counts[el.dataset.id].why = el.value; }, true),
+    'fair.settle': settle,
     'fair.print': printSheets,
   });
 
