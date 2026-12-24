@@ -91,9 +91,9 @@ const OFFERS = /\b(?:want me to|would you like me to|shall i|should i|do you wan
  */
 export function secondLook(text, { prepared, looked, mayPrepare, times = 0 }) {
   const words = plain(text);
-  if (times && (prepared || !CLAIMS_READY.test(words))) return '';
+  if (times && (prepared || !claimsReady(words))) return '';
   if (!words.trim()) return prepared ? 'Your answer was empty. Say in one or two sentences what is ready.' : "Your answer was empty. If the owner asked for a change, a draft or a job, call the tool for it now. Then answer in a sentence or two.";
-  if (!prepared && CLAIMS_READY.test(words)) {
+  if (!prepared && claimsReady(words)) {
     return mayPrepare
       ? 'Nothing has been prepared yet: no change tool was called, or it refused. If the owner asked for a change, call the tool now. If not, answer again without saying anything is ready.'
       : 'Nothing has been prepared, and nothing can be at the moment. Answer again without saying anything is ready.';
@@ -111,5 +111,11 @@ export function secondLook(text, { prepared, looked, mayPrepare, times = 0 }) {
 /** The answer as the owner gets it: one that still speaks of a card nobody made says so. */
 export const settled = (text, { prepared }) => (prepared || !claimsReady(text) ? text : `${text}\n\nNothing new was put in Approvals with this answer. If you expected something there, ask me again.`);
 
+// However it is worded, a sentence that puts something in Approvals or before the owner's yes says a card is there,
+// unless it denies it, asks, or speaks of what could still be done.
+const POINTS_AT_CARD = /\bin approvals\b|\bfor your (?:yes|ok|okay|approval)\b/i;
+const NOT_THERE = /\b(?:no|not|nothing|none|never|cannot|if|once|when|until|can|could|would|should|will|want|to put|to prepare)\b|n't\b|'ll\b|\?/i;
+const pointsAtCard = (words) => words.split(/(?<=[.!?])\s+|\n+/).some((one) => POINTS_AT_CARD.test(one) && !NOT_THERE.test(one));
+
 /** True when an answer says something is ready although nothing was prepared. */
-export const claimsReady = (text) => CLAIMS_READY.test(plain(text));
+export const claimsReady = (text) => { const words = plain(text); return CLAIMS_READY.test(words) || pointsAtCard(words); };

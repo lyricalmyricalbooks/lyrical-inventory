@@ -227,10 +227,14 @@ describe('what a question may do', () => {
       "Here's what I've got ready for your yes in Approvals: a newsletter to everyone.",
       'I found the draft "Our summer fair" and I\'ve put the delete button on a card for you. Only you can press it.',
       'The delete button is on a card for you.',
+      "Corner Books' commission is now 35% — that's ready for your yes in Approvals.",
+      "Harbour Light drops from $38 to $36. That's ready for your yes in Approvals.",
+      'Both changes sit in Approvals.',
     ]) expect(secondLook(said, asked)).toContain('Nothing has been prepared');
     expect(secondLook('', asked)).toContain('empty');
     expect(secondLook('There is a button on the Stripe page for that. Nothing here is ready.', asked)).toBe('');
     expect(secondLook('Corner Books has a note on the card you keep for them.', asked)).toBe('');
+    for (const said of ['Nothing is waiting in Approvals.', 'Once you say which book, it goes in Approvals.', 'A change like that always waits for your yes, so it can\'t happen by itself.']) expect(secondLook(said, asked)).toBe('');
   });
   it('one look-up that breaks is told to the AI and never ends the answer', async () => {
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
