@@ -7,9 +7,10 @@ import { renderAuthorSlips } from './author-slips.js';
 import { renderGst } from './gst-return.js';
 import { renderIncomeTax } from './income-tax.js';
 import { renderYearEnd } from './stock-count.js';
+import { renderTaxPack } from './tax-pack.js';
 
-const PAGES = [['stock', 'Stock count', 'yc-root', renderYearEnd], ['gst', 'GST/HST', 'gst-root', renderGst], ['income', 'Income tax', 'inc-root', renderIncomeTax], ['authors', 'Author slips', 'slip-root', renderAuthorSlips]];
-let page = 'stock';
+const PAGES = [['pack', 'Overview', 'pack-root', renderTaxPack], ['stock', 'Stock count', 'yc-root', renderYearEnd], ['gst', 'GST/HST', 'gst-root', renderGst], ['income', 'Income tax', 'inc-root', renderIncomeTax], ['authors', 'Author slips', 'slip-root', renderAuthorSlips]];
+let page = 'pack';
 let wired = false;
 
 function renderYearEndTab({ fresh = false } = {}) {
@@ -33,7 +34,7 @@ function wire() {
   wired = true;
   registerActions({
     'yearEnd.page': (el) => {
-      page = PAGES.some(([id]) => id === el.dataset.page) ? el.dataset.page : 'stock';
+      page = PAGES.some(([id]) => id === el.dataset.page) ? el.dataset.page : 'pack';
       renderYearEndTab({ fresh: !TAX_CENTER._preview });
       document.querySelector(`#ye-nav [data-page="${page}"]`)?.focus();
       document.getElementById('ye-nav')?.scrollIntoView({ block: 'nearest' });

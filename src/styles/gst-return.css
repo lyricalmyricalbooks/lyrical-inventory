@@ -5,7 +5,7 @@ html:not(#_):not(#__):not(#___):not(#____):not(#_____) #ye-nav {
   button { flex: none; min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: none; color: var(--text2); font: 500 14px/1 var(--font-ui); cursor: pointer; } /* token-ok: Colophon type scale */
   button:hover { color: var(--text); } button[aria-current] { background: var(--cl-panel); color: var(--text); font-weight: 600; }
 }
-@scope (:is(#gst-root, #inc-root, #slip-root)) {
+@scope (:is(#gst-root, #inc-root, #slip-root, #pack-root)) {
 html:not(#_):not(#__):not(#___):not(#____):not(#_____) :scope {
   ul { list-style: none; margin: 0; padding: 0; } i { font-style: normal; }
   .yc-card p { max-width: 70ch; color: var(--text2); text-wrap: pretty; } .yc-card > div > h2 + p { margin-top: 4px !important; }
@@ -43,14 +43,21 @@ html:not(#_):not(#__):not(#___):not(#____):not(#_____) :scope {
   .slip-who { min-height: 44px; max-width: 260px; margin: 0; } .slip-boxes { margin: 0 0 12px; padding: 4px 16px; border-radius: 16px; background: var(--cl-card); } .slip-boxes .gst-line > div:first-child { grid-template-columns: 44px 1fr auto; min-height: 44px; font-size: 15px; } /* token-ok: Colophon type scale */
   .slip-people { padding: 0 18px; border-radius: 16px; background: var(--cl-panel); } .slip-people .gst-rows .btn { flex: none; background: none !important; } .slip-hint { padding: 0 0 12px; } .slip-go .btn { width: fit-content !important; text-decoration: none !important; }
 
+  .yc-tiles.pack-tiles { grid-template-columns: repeat(4, 1fr); } .yc-tiles.pack-tiles .yc-tile { padding: 18px 20px; align-content: start; } .yc-tile.is-lilac { background: var(--cl-lilac); } .yc-tile.is-apricot { background: var(--cl-apricot); }
+  .yc-tiles.pack-tiles strong { font-size: clamp(21px, 1.9vw, 30px); } .pack-ready strong { font-size: 26px; } .pack-go { align-items: center; gap: 12px 16px; } .pack-go span { color: var(--text2); } /* token-ok: Colophon type scale */
+
   .gst-missing li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px 20px; padding: 12px 0; border-top: 1px solid var(--cl-hair); } .gst-what { min-width: 0; overflow-wrap: anywhere; } .gst-fill { display: flex; gap: 8px; } .gst-fill .btn { background: var(--cl-panel) !important; } .gst-fill .btn:first-of-type { min-width: 150px; justify-content: center; }
   .gst-last { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: none !important; padding: 8px 8px 8px 18px; border-radius: 16px; background: var(--cl-mint); color: var(--cl-on-tile) !important; } .gst-last span { min-width: 0; overflow-wrap: anywhere; }
+}
+@media (max-width: 1100px) {
+html:not(#_):not(#__):not(#___):not(#____):not(#_____) :scope { .yc-tiles.pack-tiles { grid-template-columns: 1fr 1fr; } }
 }
 @media (max-width: 768px) {
 html:not(#_):not(#__):not(#___):not(#____):not(#_____) :scope {
   .gst-period { width: 100%; } .gst-period :is(select, input) { flex: 1; min-width: 0; } .gst-top .btn { padding-left: 0 !important; } .gst-sum strong { font-size: 32px; } /* token-ok: Colophon type scale */
   .gst-line > :is(button, div:first-child) { grid-template-columns: 38px 1fr auto 12px; gap: 8px; } .gst-behind { padding: 4px 14px; } .gst-how :is(select, input) { width: 100% !important; }
   .inc-own { grid-template-columns: 1fr; }
+  .yc-tiles.pack-tiles { grid-template-columns: 1fr 1fr; } .yc-tiles.pack-tiles .yc-tile { padding: 14px 16px; } .yc-tiles.pack-tiles strong { font-size: 21px; } /* token-ok: Colophon type scale */
   .slip-ask li { flex-direction: column; align-items: stretch; gap: 10px; } .gst-rows.slip-ask .gst-choices button { flex: 1 1 auto; } .slip-go .btn { width: 100% !important; justify-content: center !important; } .slip-who { max-width: none; width: 100%; } .slip-people { padding: 0 14px; }
   .gst-missing li { grid-template-columns: 1fr; } .gst-fill { display: grid; grid-template-columns: 1fr 1.4fr 1fr; } .gst-fill .btn { min-width: 0 !important; padding: 0 8px !important; justify-content: center; } .yc-acts .btn { order: 0; }
 }
