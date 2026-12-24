@@ -75,7 +75,7 @@ export function lineOf(cat, type, map = {}) {
 }
 
 /** What an expense cost in CAD on its day, the way the Tax Centre counts it. */
-function expenseCad(e, rates) {
+export function expenseCad(e, rates) {
   if (e.baseAmount != null) return { cad: Number(e.baseAmount) || 0, missing: false };
   const fx = datedCadRate(e.currency || 'CAD', e.date, rates);
   if (fx.missing || (e.fxMissing && fx.estimated)) return { cad: 0, missing: true };
@@ -96,7 +96,7 @@ export function authorPayments({ books, states, rates = {}, skip = () => false }
       const fx = datedCadRate(cur, p.date, rates);
       const kept = payoutNetted(p);
       const total = roundCents((Number(p.amount) || 0) + kept + (Number(p.forgivenCut) || 0));
-      out.push({ id: `pay:${bookId}:${p.id}`, bookId, date: String(p.date || '').slice(0, 10), desc: `${book.author ? `${book.author}, ` : ''}${book.title}`, cad: fx.missing ? 0 : roundCents(total * fx.rate), missing: fx.missing });
+      out.push({ id: `pay:${bookId}:${p.id}`, bookId, date: String(p.date || '').slice(0, 10), desc: `${book.author ? `${book.author}, ` : ''}${book.title}`, cad: fx.missing ? 0 : roundCents(total * fx.rate), kept: fx.missing ? 0 : roundCents(kept * fx.rate), missing: fx.missing });
     }
   }
   return out;
@@ -104,7 +104,7 @@ export function authorPayments({ books, states, rates = {}, skip = () => false }
 
 // Costs that are only bookkeeping: a book given away already shows as one copy
 // fewer in the closing stock, and so does stock written down.
-const onlyOnPaper = (e) => !!(e.simulated || e.comp || e.gratuity || e.inventoryAdjustment || e.affectsCashFlow === false || e.deleted || e.amountUnknown);
+export const onlyOnPaper = (e) => !!(e.simulated || e.comp || e.gratuity || e.inventoryAdjustment || e.affectsCashFlow === false || e.deleted || e.amountUnknown);
 
 /**
  * The whole return for `year`.
