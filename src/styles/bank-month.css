@@ -36,6 +36,9 @@ html:not(#_):not(#__):not(#___):not(#____):not(#_____) :scope {
   .bm-acts { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 6px; } .bm-short.is-wide .bm-acts { grid-column: 4; justify-content: flex-end; }
   .bm-acts .btn { min-height: 36px !important; padding: 0 14px !important; font-size: 13px !important; } /* token-ok: Colophon type scale */
   :is(.bm-acts, .cl-menu) .bank-file-btn { position: relative; } :is(.bm-acts, .cl-menu) .bank-file-btn input { position: absolute !important; width: 1px !important; height: 1px !important; min-height: 0 !important; padding: 0 !important; overflow: hidden; clip-path: inset(50%); }
+  .bm-short.is-wide > li.is-found { grid-template-columns: 38px minmax(0, 1fr) auto; } .bm-found a.btn { text-decoration: none !important; }
+  .bm-found { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-top: 6px; padding: 12px 12px 12px 16px; border-radius: 16px; background: var(--cl-mint); color: var(--cl-on-tile); }
+  .bm-found .bm-name { flex: 1 1 200px; } .bm-found .bm-name small { color: inherit; opacity: .85; } .bm-found-acts { display: flex; flex-wrap: wrap; gap: 6px; } .bm-found-acts .btn { min-height: 36px !important; padding: 0 14px !important; font-size: 13px !important; } .bm-found-acts .btn:not(.gold) { background: var(--cl-card) !important; } /* token-ok: Colophon type scale */
   &.is-month .bank-dep-summary { display: none; }
   .bm-acts .bank-file-btn:focus-within, .cl-menu-item:focus-within { outline: 2px solid var(--cl-primary); outline-offset: 2px; }
   .bm-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); align-items: start; gap: var(--cl-gap); } /* token-ok: tile width */
@@ -49,7 +52,7 @@ html:not(#_):not(#__):not(#___):not(#____):not(#_____) :scope {
     .bank-line.has-letter > .bank-row-chk, .bm-yes input { width: 22px !important; height: 22px !important; } .bank-line.has-letter:has(> .bank-row-chk) { grid-template-columns: 22px 38px minmax(0, 1fr) !important; }
     .bm-steps { grid-template-columns: 1fr 1fr; gap: 10px; } .bm-step { padding: 14px 16px; } .bank-head.bm-top .bn-ring { width: 84px; height: 84px; } .bm-ring > b { font-size: 13px; } /* token-ok: Colophon type scale */
     .bm-card { padding-top: 18px; } .bm-head { flex-wrap: wrap; padding-inline: 16px; } .bm-head > .btn.gold { width: 100%; justify-content: center; } .bm-rows > li { padding-inline: 16px; } .bm-yes > li { gap: 4px 12px; grid-template-columns: 22px 38px minmax(0, 1fr) auto; }
-    .bm-acts .btn { min-height: 40px !important; } .bm-short.is-wide .bm-acts { grid-column: 1 / -1; } .bm-short.is-wide .bm-acts .btn { flex: 1 1 auto; justify-content: center; padding: 0 12px !important; } .bm-top .bank-head-actions { width: 100%; display: flex !important; flex-wrap: wrap; } .bm-top .bank-head-actions .btn { flex: 1 1 0; width: auto !important; }
+    :is(.bm-acts, .bm-found-acts) .btn { min-height: 40px !important; } .bm-found { grid-column: 1 / -1; padding: 14px; } .bm-found .bm-name { flex-basis: 100%; } .bm-found-acts { width: 100%; } .bm-found-acts .btn { flex: 1 1 auto; justify-content: center; } .bm-short.is-wide .bm-acts { grid-column: 1 / -1; } .bm-short.is-wide .bm-acts .btn { flex: 1 1 auto; justify-content: center; padding: 0 12px !important; } .bm-top .bank-head-actions { width: 100%; display: flex !important; flex-wrap: wrap; } .bm-top .bank-head-actions .btn { flex: 1 1 0; width: auto !important; }
   }
 }
 }

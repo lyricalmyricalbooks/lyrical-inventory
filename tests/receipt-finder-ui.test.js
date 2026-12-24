@@ -1011,3 +1011,37 @@ describe('receipt finder reconnect pill, filing queue, and stuck draft recovery'
     expect(mocks.saved.drafts[0].status).toBe('imported');
   });
 });
+
+describe('a found receipt added to a cost from the bank check', () => {
+  const rows = [{ id: 'L1', line: { id: 'L1', description: 'PRINTER CO', amount: 113, currency: 'CAD', date: '2026-09-02' }, expense: { id: 9 } }];
+  const where = { expenseId: '9', bookId: '', bankLine: 'L1' };
+  const start = async () => {
+    Object.assign(deps, { saveLocal: vi.fn(async file => `local:${file.name}`), keepEmailReceipt: vi.fn(async () => true), releaseEmailReceipt: vi.fn(async () => true) });
+    const finder = await import('../src/features/receipt-finder.js');
+    await finder.startReceiptFinder(deps);
+    return finder;
+  };
+
+  it('is kept with that cost, never filed as a second one, and Undo survives a reload', async () => {
+    const finder = await start();
+    const offer = finder.foundReceiptsFor(rows, () => []).get('L1');
+    expect(offer).toMatchObject({ vendor: 'Printer', amount: 113, subject: 'Invoice #123' });
+    const refs = await finder.addFoundReceipt(offer.id, where);
+    expect(refs).toEqual(['local:email.txt']);
+    expect(deps.keepEmailReceipt).toHaveBeenCalledWith(where, refs, expect.objectContaining({ emailMsgId: 'm1', receiptImportId: offer.id }));
+    expect(deps.commit).not.toHaveBeenCalled();
+    expect(mocks.saved.drafts[0]).toMatchObject({ status: 'imported', joinedTo: '9' });
+    expect(finder.foundReceiptsFor(rows, () => []).size).toBe(0);
+    expect(await finder.dropFoundReceipt(offer.id, where, refs)).toBe(true);
+    expect(mocks.saved.drafts[0].status).toBe('draft');
+    expect(finder.foundReceiptsFor(rows, () => []).size).toBe(1);
+  });
+
+  it('stays waiting when the cost could not be saved', async () => {
+    const finder = await start();
+    deps.keepEmailReceipt.mockResolvedValue(false);
+    const { id } = finder.foundReceiptsFor(rows, () => []).get('L1');
+    expect(await finder.addFoundReceipt(id, where)).toBeNull();
+    expect(mocks.saved.drafts[0].status).not.toBe('imported');
+  });
+});
