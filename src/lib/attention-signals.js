@@ -806,6 +806,16 @@ function automationSignals(ctx, out) {
     });
   }
 
+  // Tax dates coming up (src/lib/tax-dates.js). One the app can't see being done has its own button.
+  for (const d of (a.taxDates || [])) {
+    out.push({
+      id: `tax-date:${d.id}`, group: 'money', status: d.status, icon: '🗓️',
+      label: d.name, detail: `${d.due}. ${d.small}`,
+      fix: { label: 'Open Year end', ...openTaxCenter('yearend') },
+      quick: d.own ? null : { ...openAction('tax-done', 'Mark as done'), num: d.id },
+    });
+  }
+
   // Past years whose Stripe card fees aren't in the ledger (or are out of date).
   const feeYears = Array.isArray(a.stripeFeeYearsToFile) ? a.stripeFeeYearsToFile.map(String) : [];
   if (feeYears.length) {
