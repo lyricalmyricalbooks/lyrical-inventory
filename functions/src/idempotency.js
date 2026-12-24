@@ -48,8 +48,15 @@ export async function runIdempotent(scope, idempotencyKey, fn, { db, ttlMs = DEF
     throw err;
   }
 
+  let value;
   try {
-    const value = await fn();
+    value = await fn();
+  } catch (err) {
+    // Allow retry only when the caller's handler failed before completing.
+    await ref.delete().catch(() => {});
+    throw err;
+  }
+  try {
     await ref.set({
       scope,
       state: 'done',
@@ -57,10 +64,10 @@ export async function runIdempotent(scope, idempotencyKey, fn, { db, ttlMs = DEF
       finishedAt: Date.now(),
       expiresAt: Timestamp.fromMillis(now + ttlMs),
     });
-    return { replayed: false, value };
   } catch (err) {
-    // Allow retry only when the caller's handler failed before completing.
-    await ref.delete().catch(() => {});
-    throw err;
+    // The label is bought or the email sent: an unsaved note about it must not be reported as a failure, or it is
+    // done a second time.
+    console.error('[idempotency] result not saved', err);
   }
+  return { replayed: false, value };
 }

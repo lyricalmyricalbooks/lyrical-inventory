@@ -10,6 +10,7 @@ import {
   executeCanadaPostProxy,
   refundCanadaPostShipment,
 } from '../src/lib/carriers/canadapost.js';
+import { setRoutesCacheForTest } from '../src/lib/cloud-api.js';
 import { deleteCachedLabelPdf } from '../src/lib/carriers/label-cache.js';
 import { extractAmount, parseShippingEmail } from '../src/lib/shipping-email.js';
 import { isBatchCandidate } from '../src/lib/batch-shipping.js';
@@ -86,6 +87,46 @@ describe('Canada Post refund failure', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 })));
     await refundCanadaPostShipment({ ...args, isTest: false });
     expect(deleteCachedLabelPdf).toHaveBeenCalledWith('1028972533688273');
+  });
+});
+
+describe('Canada Post through Cloud Functions', () => {
+  const notFound = async () => new Response('<html>404</html>', { status: 404 });
+  const cloudFails = (message, code) => vi.fn(async () => { throw Object.assign(new Error(message), { code }); });
+  beforeEach(() => { setRoutesCacheForTest({ shipping: 'cloud' }); vi.stubGlobal('fetch', vi.fn(notFound)); });
+  afterEach(() => { setRoutesCacheForTest({}); delete window._fbCallCloud; vi.unstubAllGlobals(); });
+  const buy = () => executeCanadaPostProxy({
+    targetEndpoint: 'https://api.canadapost-postescanada.ca/prod/devportal-portaildesdeveloppeurs/shipping/v1/1/1/shipments',
+    jsonPayload: '{}', apiKey: 'k', apiSecret: 's', customerNumber: '0001298882', isTest: false, isShipment: true,
+  }).catch(e => e);
+  const refund = () => refundCanadaPostShipment({ shipmentId: '123', apiKey: 'k', apiSecret: 's', customerNumber: '0001298882' });
+
+  it.each([['deadline-exceeded', 'functions/deadline-exceeded'], ['internal', 'functions/internal']])(
+    'says a purchase may have gone through when the answer is lost (%s)', async (message, code) => {
+      window._fbCallCloud = cloudFails(message, code);
+      const err = await buy();
+      expect(err.outcomeUnknown).toBe(true);
+      expect(err.message).toMatch(/Before buying again, check/);
+      expect(window._fbCallCloud).toHaveBeenCalledTimes(1);
+    });
+
+  it('says so too when the server lost its connection to Canada Post', async () => {
+    window._fbCallCloud = vi.fn(async () => ({ ok: false, error: 'Canada Post proxy failed: fetch failed' }));
+    expect((await buy()).outcomeUnknown).toBe(true);
+  });
+
+  it('a clear no stays a clear no', async () => {
+    window._fbCallCloud = vi.fn(async () => ({ ok: false, status: 400, json: '{"message":"Invalid postal code"}' }));
+    expect((await buy()).outcomeUnknown).toBeUndefined();
+    window._fbCallCloud = cloudFails('Sign in first', 'functions/unauthenticated');
+    expect((await buy()).outcomeUnknown).toBeUndefined();
+    window._fbCallCloud = vi.fn(async () => ({ ok: false, error: 'Canada Post API Key & Secret required' }));
+    expect((await buy()).outcomeUnknown).toBeUndefined();
+  });
+
+  it('a refused refund gives Canada Post\'s reason', async () => {
+    window._fbCallCloud = vi.fn(async () => ({ ok: false, status: 400, json: 'Shipment was already used' }));
+    await expect(refund()).rejects.toThrow(/already used/);
   });
 });
 
