@@ -365,21 +365,57 @@ async function readManagedTabRows(spreadsheetId, title, deps) {
   );
   const all = res.values || [];
   if (!all.length || all[0][0] !== '_eventId') return { managed: false, rows: [] };
-  return { managed: true, rows: all.slice(1) };
+  return { managed: true, rows: all.slice(1).map(rowFromSheet) };
+}
+
+// The Sheets API hands a date cell back as a count of days since 30 December 1899.
+// Read as it came, "46380" is a year, so the sheet's order, its months and a
+// restore from it all went wrong. The empty cells at the end of a row are left
+// out of the answer, and are put back so writing the row blanks them.
+const DATE_COLUMN = HEADERS.indexOf('Date');
+function rowFromSheet(raw) {
+  const row = HEADERS.map((_, i) => raw[i] ?? '');
+  const day = row[DATE_COLUMN];
+  if (typeof day === 'number' && day > 0 && day < 200_000) {
+    row[DATE_COLUMN] = new Date(Math.round((Math.floor(day) - 25_569) * 86_400_000)).toISOString().slice(0, 10);
+  }
+  return row;
+}
+
+// Words go in as words. Without the apostrophe Sheets reads an order number like
+// "3-12" as a date, and runs a note or a customer's name that begins with "=".
+function rowForSheet(row) {
+  return HEADERS.map((_, i) => {
+    const cell = row[i] ?? '';
+    return typeof cell === 'string' && cell && i !== DATE_COLUMN ? `'${cell}` : cell;
+  });
+}
+
+// A write past a tab's last row or column is refused, so the room is made first.
+async function ensureRoom(spreadsheetId, sheet, rows, cols, deps) {
+  const grid = sheet?.properties?.gridProperties;
+  if (!grid) return;
+  const requests = [];
+  for (const [dimension, key, need] of [['ROWS', 'rowCount', rows], ['COLUMNS', 'columnCount', cols]]) {
+    const have = Number(grid[key]) || 0;
+    if (!have || need <= have) continue;
+    const length = need - have + (dimension === 'ROWS' ? 500 : 5);
+    requests.push({ appendDimension: { sheetId: sheet.properties.sheetId, dimension, length } });
+    grid[key] = have + length;
+  }
+  if (requests.length) await sheetsReq(spreadsheetId, ':batchUpdate', { ...deps, method: 'POST', body: { requests } });
 }
 
 async function writeManagedTabRows(spreadsheetId, meta, title, rows, colorHex, deps) {
-  await ensureManagedTab(spreadsheetId, meta, title, colorHex, deps);
+  const sheet = await ensureManagedTab(spreadsheetId, meta, title, colorHex, deps);
   const sorted = rows
     .map((r, idx) => ({ r, idx, key: rowSortKey(r[1]) }))
     .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : a.idx - b.idx))
-    .map((x) => x.r);
+    .map((x) => rowForSheet(x.r));
 
-  await sheetsReq(spreadsheetId, `/values/${encodeURIComponent(`'${title}'!A2:N`)}:clear`, {
-    ...deps,
-    method: 'POST',
-    body: {},
-  });
+  // Write first, then blank what is left below: a write that fails must never
+  // leave the owner an empty tab.
+  await ensureRoom(spreadsheetId, sheet, sorted.length + 2, HEADERS.length, deps);
   if (sorted.length) {
     await sheetsReq(
       spreadsheetId,
@@ -387,6 +423,11 @@ async function writeManagedTabRows(spreadsheetId, meta, title, rows, colorHex, d
       { ...deps, method: 'PUT', body: { values: sorted } },
     );
   }
+  await sheetsReq(spreadsheetId, `/values/${encodeURIComponent(`'${title}'!A${sorted.length + 2}:N`)}:clear`, {
+    ...deps,
+    method: 'POST',
+    body: {},
+  });
 }
 
 async function refreshSummaryAndMonthly(spreadsheetId, meta, overviewRows, deps) {
@@ -470,7 +511,7 @@ async function refreshSummaryAndMonthly(spreadsheetId, meta, overviewRows, deps)
   }
   const books = [...booksSet].sort();
   const months = [...byMonth.keys()].sort();
-  const header = ['Month', ...books, 'Shipping', 'Total'];
+  const header = ['Month', ...books.map((b) => `'${b}`), 'Shipping', 'Total'];
   const grid = [header];
   for (const m of months) {
     const b = byMonth.get(m);
@@ -478,6 +519,8 @@ async function refreshSummaryAndMonthly(spreadsheetId, meta, overviewRows, deps)
     const total = Math.round(vals.reduce((a, v) => a + v, 0) * 100) / 100;
     grid.push([`'${m}`, ...vals, total]);
   }
+  const monthly = meta.sheets.find((x) => x.properties?.title === 'Monthly (CAD)');
+  await ensureRoom(spreadsheetId, monthly, grid.length, header.length, deps);
   await sheetsReq(spreadsheetId, `/values/${encodeURIComponent("'Monthly (CAD)'!A1:ZZ")}:clear`, {
     ...deps,
     method: 'POST',
@@ -513,6 +556,15 @@ export async function getSheetBookData(bookTitle, deps = {}) {
     return obj;
   });
   return { ok: true, book: bookTitle, rows: mapped };
+}
+
+// "Sync all data", a rebuild and the expense updates queue up to a few hundred
+// rows as one entry. Each row is worked through as if it had been sent alone.
+function rowsOfBatch(op) {
+  const payload = op.payload || op;
+  if (String(payload.action || '').toLowerCase() !== 'batch') return [op];
+  if (!Array.isArray(payload.rows)) throw new Error('A batch for the Google Sheet had no rows in it.');
+  return payload.rows.filter(Boolean).map((row) => ({ payload: row }));
 }
 
 /**
@@ -562,7 +614,7 @@ export async function applySheetsOperations(ops = [], deps = {}) {
       return count;
     };
 
-    for (const op of ops) {
+    for (const op of ops.flatMap(rowsOfBatch)) {
       const payload = op.payload || op;
       const action = String(payload.action || 'add').toLowerCase();
 
@@ -686,15 +738,23 @@ export async function drainSheetsOutbox(deps = {}) {
 
   if (snap.empty) return { ok: true, drained: 0 };
 
-  const docs = snap.docs.map((d) => ({ ref: d.ref, id: d.id, ...(d.data() || {}) }));
+  // Entries that failed together share one retry time, so the order they were
+  // queued in decides: a rebuild's "clear the sheet" has to come before its rows.
+  const docs = snap.docs
+    .map((d) => ({ ...(d.data() || {}), ref: d.ref, id: d.id, readAt: d.updateTime }))
+    .sort((a, b) => (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0));
   const ops = docs.map((d) => ({ sheetsId: d.sheetsId || d.id, payload: d.payload || {} }));
 
   try {
     const res = await applySheetsOperations(ops, deps);
     if (res.busy) return res;
-    const batch = db.batch();
-    for (const d of docs) batch.delete(d.ref);
-    await batch.commit();
+    // A sale edited while this ran was queued again under the same id. It is
+    // only taken off the list if it is still the version that was just sent.
+    await Promise.all(docs.map((d) => d.ref
+      .delete(d.readAt ? { lastUpdateTime: d.readAt } : undefined)
+      .catch((err) => {
+        if (err?.code !== 9 && err?.code !== 5) throw err; // changed since, or already gone
+      })));
     await writeDoc('opsState', 'sheetsStatus', { lastDrainAt: new Date(nowMs).toISOString(), lastError: '', pendingHint: 0 }, { db }).catch(() => {});
     return { ok: true, drained: docs.length, ...res };
   } catch (err) {
