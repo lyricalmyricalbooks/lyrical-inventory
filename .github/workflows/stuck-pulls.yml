@@ -1,8 +1,12 @@
 name: Stuck pull requests
 
-# Once an hour, looks for open pull requests that clash with main, whose checks never started, or that stayed red, and
+# After every push to main, and on a timer, looks for open pull requests that clash with main, whose checks never started, or that stayed red, and
 # comments on each one so the thread that opened it picks it up (.github/scripts/stuckPulls.mjs). Quiet otherwise.
+# A clash only ever starts when main moves, so the push is what catches it. GitHub starts the hourly timer just a few
+# times a day in practice, so never rely on that alone.
 on:
+  push:
+    branches: [main]
   schedule:
     - cron: "37 * * * *"
   workflow_dispatch:
