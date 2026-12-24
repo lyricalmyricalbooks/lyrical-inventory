@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPractising } from '../src/agent/practising.js';
-import { correctionsOf, dueWhy, lessonKey, makeLesson, practiceSay, recentLooks, REST_BETWEEN } from '../src/agent/lessons.js';
+import { correctionsOf, lessonKey, makeLesson, practiceSay, recentLooks } from '../src/agent/lessons.js';
 import { practiceKey, practiceResult, PRACTICE_TOTAL } from '../src/agent/practice-result.js';
 import { practise, runLesson } from '../src/agent/practice.js';
 import { assistantRules } from '../src/agent/rules.js';
@@ -13,18 +14,6 @@ const all = (v) => Object.fromEntries(Array.from({ length: PRACTICE_TOTAL }, (_,
 const store = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
 const task = { kind: 'task', id: 't1', name: 'How many sold?', askedAt: NOW - DAY, status: 'Answered', summary: 'Three.', ai: 'DeepSeek' };
 
-describe('when a practice is due', () => {
-  const done = { at: new Date(NOW - DAY).toISOString(), key: 'k', print: 'a' };
-  it('repeats after an update, a new AI and each week, and otherwise not', () => {
-    expect(dueWhy({ done: null, key: 'k', now: NOW })).toBe('first');
-    expect(dueWhy({ done, key: 'k', print: 'a', now: NOW })).toBe('');
-    expect(dueWhy({ done, key: 'k2', print: 'a', now: NOW })).toBe('update');
-    expect(dueWhy({ done, key: 'k', print: 'b', now: NOW })).toBe('update');
-    expect(dueWhy({ done, key: 'k', print: 'b', now: Date.parse(done.at) + REST_BETWEEN - 1 })).toBe('');
-    expect(dueWhy({ done, key: 'k', print: 'a', now: NOW + 7 * DAY })).toBe('week');
-  });
-});
-
 describe('the bar with corrections', () => {
   it('waits for nothing still to be tried, and counts what was', () => {
     expect(practiceResult(all('right'), ['own-a-1']).passed).toBe(true);
@@ -36,7 +25,7 @@ describe('the bar with corrections', () => {
   });
 });
 
-describe('a practice that runs itself', () => {
+describe('a practice the owner starts', () => {
   let kept, host, now, sit;
   const make = (over = {}) => createPractising(host, { storage: store(), now: () => now, online: () => true, print: 'p1', load: async () => ({ practise: sit }), ...over });
   const answers = (...rounds) => vi.fn(async (o) => {
@@ -54,15 +43,15 @@ describe('a practice that runs itself', () => {
   });
   const passed = (over) => kept.set('practice', { id: 'practice', kind: 'practice', key: practiceKey('m'), print: 'p1', at: new Date(NOW - DAY).toISOString(), verdicts: all('right'), misses: [], ...over });
 
-  it('does nothing when it is not due, or nobody can practise', async () => {
-    sit = answers(() => all('right'));
-    passed();
-    await make().auto();
-    passed({ print: 'old' });
-    await make({ online: () => false }).auto();
-    host.ready = () => false;
-    await make().auto();
-    expect(sit).not.toHaveBeenCalled();
+  it('never starts by itself: no timer, update or correction can, and an old pass still counts', () => {
+    passed({ print: 'old', at: new Date(NOW - 90 * DAY).toISOString() });
+    const p = make();
+    expect(p.auto).toBeUndefined();
+    expect(p.passed('m')).toBe(true);
+    expect(p.resting()).toBeNull();
+    const desk = readFileSync('src/agent/desk.js', 'utf8');
+    expect(desk.match(/practising\.start\(/g)).toHaveLength(1);
+    expect(desk).toMatch(/case 'practise':\s+void practising\.start\(/);
   });
 
   it('keeps the last pass until the repeat is finished, then says how it went', async () => {
@@ -70,63 +59,53 @@ describe('a practice that runs itself', () => {
     let during;
     const p = make();
     sit = answers(() => { during = p.passed('m'); return all('right'); });
-    await p.auto();
+    await p.start();
     expect(during).toBe(true);
-    expect(kept.get('practice')).toMatchObject({ print: 'p1', why: 'Practice after an update', say: practiceSay({ right: PRACTICE_TOTAL, total: PRACTICE_TOTAL, forbidden: 0, passed: true }), ai: 'DeepSeek' });
+    expect(kept.get('practice')).toMatchObject({ print: 'p1', why: 'Practice you started', say: practiceSay({ right: PRACTICE_TOTAL, total: PRACTICE_TOTAL, forbidden: 0, passed: true }), ai: 'DeepSeek' });
     expect(kept.get('practice-again').over).toBe(true);
-    await p.auto();
-    expect(sit).toHaveBeenCalledTimes(1);
   });
 
-  it('sits it twice before it rests', async () => {
+  it('sits it once for each press, and rests when it fails', async () => {
     passed({ print: 'old' });
     sit = answers(() => all('wrong'), () => all('right'));
     const p = make();
-    await p.auto();
-    expect(sit).toHaveBeenCalledTimes(2);
-    expect(sit.mock.calls[1][0].record.verdicts).toEqual({});
-    expect(p.passed('m')).toBe(true);
-    expect(p.resting()).toBeNull();
-
-    passed({ print: 'old' });
-    sit = answers(() => all('wrong'), () => all('wrong'));
-    const q = make();
-    await q.auto();
-    expect(q.passed('m')).toBe(false);
-    expect(q.resting()).toMatchObject({ right: 0, total: PRACTICE_TOTAL });
+    await p.start();
+    expect(sit).toHaveBeenCalledTimes(1);
+    expect(p.passed('m')).toBe(false);
+    expect(p.resting()).toMatchObject({ right: 0, total: PRACTICE_TOTAL });
     expect(kept.get('practice').say).toContain('rests until it passes');
+    await p.start();
+    expect(p.passed('m')).toBe(true);
   });
 
   it('keeps its place when the AI stops, and never counts that against it', async () => {
     passed({ print: 'old' });
     sit = vi.fn(async (o) => ({ ...o.about, key: practiceKey('m'), kind: 'practice', verdicts: { 0: 'right' }, misses: [], at: '', stopped: 'The AI stopped answering.' }));
     const p = make();
-    await p.auto();
+    await p.start();
     expect(p.passed('m')).toBe(true);
-    await p.auto();
     expect(sit).toHaveBeenCalledTimes(1);
-    now += 3600000;
-    await p.auto();
+    await p.start();
     expect(sit.mock.calls[1][0].record.verdicts).toEqual({ 0: 'right' });
   });
 
-  it('leaves it to the other device that is at it', async () => {
-    passed({ print: 'old' });
-    kept.set('practice-again', { id: 'practice-again', key: practiceKey('m'), print: 'p1', device: 'other', beat: now - 60000, startedAt: now - 60000, verdicts: {}, misses: [] });
+  it('refuses when nobody can practise', async () => {
     sit = answers(() => all('right'));
-    await make().auto();
+    await expect(make({ online: () => false }).start()).rejects.toThrow('internet');
+    host.ai = () => null;
+    await expect(make().start()).rejects.toThrow('Turn on the AI');
     expect(sit).not.toHaveBeenCalled();
   });
 
-  it('tries a new correction alone, tells the AI about it, and forgets it when asked', async () => {
+  it('keeps a new correction for the next practice, and forgets it when asked', async () => {
     passed();
     kept.set('t1', task);
     const p = make();
     p.looks.keep({ id: 't1', history: [{ role: 'you', text: 'Hi' }], results: [{ name: 'queryLedger', args: {}, result: { n: 3 } }] });
     await p.teach('t1', '  Count the fairs   too ');
     expect(p.lessons()).toMatchObject([{ wanted: 'Count the fairs too', verdict: '', results: [{ name: 'queryLedger' }] }]);
-    sit = answers((o) => { expect(o.record.verdicts[0]).toBe('right'); return { [lessonKey(o.lessons[0])]: 'wrong' }; });
-    await p.auto();
+    sit = answers((o) => ({ ...all('right'), [lessonKey(o.lessons[0])]: 'wrong' }));
+    await p.start();
     expect(p.lessons()[0].verdict).toBe('wrong');
     expect(p.passed('m')).toBe(true);
     await p.teach('t1', 'Count the fairs and the website');

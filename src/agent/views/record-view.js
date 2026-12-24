@@ -51,7 +51,7 @@ function answered(d, now) {
 function wrongHtml(e, mark, esc) {
   if (!e.local || e.kind !== 'question' || !e.ai) return '';
   const problem = mark.problem ? `<p class="ag-problem" role="alert">${esc(mark.problem)}</p>` : '';
-  if (e.wrong) return `<div class="ag-learnt" role="status"><span>It practises this from now on.</span><button type="button" class="ag-b ag-b-sm" data-agent="wrong-back"${mark.busy ? ' disabled' : ''}>${mark.busy ? 'One moment…' : 'Take that back'}</button></div>${problem}`;
+  if (e.wrong) return `<div class="ag-learnt" role="status"><span>It keeps this in mind from now on.</span><button type="button" class="ag-b ag-b-sm" data-agent="wrong-back"${mark.busy ? ' disabled' : ''}>${mark.busy ? 'One moment…' : 'Take that back'}</button></div>${problem}`;
   if (!mark.open) return '';
   return `<form class="ag-form" id="ag-wrong-form"><label for="ag-wrong">What should it have said or done?</label>
     <textarea id="ag-wrong" name="wanted" rows="2" maxlength="500" placeholder="Count the fairs too, not only the website"></textarea>${problem}

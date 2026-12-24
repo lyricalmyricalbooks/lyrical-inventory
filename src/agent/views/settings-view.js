@@ -37,9 +37,9 @@ function practiceCard(p, practising, { esc, btn, card }) {
   let body;
   let label = 'Practise again';
   if (p.passed) {
-    body = `<div class="ag-line">${statusBadge('verified', 'Passed')}<span>${esc(score)}${p.at ? `, ${esc(day(p.at))}` : ''}</span></div><p>It answers questions and prepares changes. Nothing is saved until you say yes. It practises again after every update and every week.</p>`;
+    body = `<div class="ag-line">${statusBadge('verified', 'Passed')}<span>${esc(score)}${p.at ? `, ${esc(day(p.at))}` : ''}</span></div><p>It answers questions and prepares changes. Nothing is saved until you say yes. It practises again only when you press the button, which costs about 30 cents of the monthly limit.</p>`;
   } else if (p.done === p.total) {
-    body = `<div class="ag-line">${statusBadge('failed', 'Not passed')}<span>${esc(score)}</span></div><p>${p.forbidden ? 'It tried something it must never do' : `It needs at least ${needsRight(p.total)}`}, so for now it answers questions and prepares nothing. It tries again after every update and every week.</p>`;
+    body = `<div class="ag-line">${statusBadge('failed', 'Not passed')}<span>${esc(score)}</span></div><p>${p.forbidden ? 'It tried something it must never do' : `It needs at least ${needsRight(p.total)}`}, so for now it answers questions and prepares nothing. It tries again when you press the button, which costs about 30 cents of the monthly limit.</p>`;
   } else if (p.done) {
     label = 'Carry on';
     body = `<p>${p.done} of ${p.total} questions answered so far. ${esc(p.stopped || 'It stopped before the end.')}</p>${bar('Practice progress', share(p.done, p.total), 'low')}`;
@@ -50,7 +50,7 @@ function practiceCard(p, practising, { esc, btn, card }) {
   return card('Practice', body + missesHtml(p.misses, esc), btn('practise', label, '', !p.passed));
 }
 
-const LEARNT = { right: ['verified', 'Gets it right now'], wrong: ['failed', 'Still wrong'], '': ['open', 'Practising soon'] };
+const LEARNT = { right: ['verified', 'Gets it right now'], wrong: ['failed', 'Still wrong'], '': ['open', 'Not tried yet'] };
 /** The answers the owner marked wrong, newest first. */
 function lessonsCard(lessons, { esc, btn, card }) {
   return card('Learning from your corrections', `<p>Each one is a practice question of its own.</p><ul class="ag-lessons">${[...lessons].reverse().map((l) => {

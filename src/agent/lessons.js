@@ -1,4 +1,4 @@
-// What the owner marked wrong. Each one is a question the practice asks again until it gets it right, and the last few
+// What the owner marked wrong. Each one is a question the next practice asks again, and the last few
 // are told to the AI with every question. Kept in the assistant's journal as "lesson-<question id>". Pure, apart from the
 // short list of recent look-ups on this device, which lets a question be asked again on the day's own figures.
 export const MAX_LESSONS = 40;
@@ -6,9 +6,6 @@ const TELL = 20;
 const KEEP_LOOKS = 20;
 const LOOKS_SIZE = 40000;
 const LOOKS_TOTAL = 300000;
-const DAY = 86400000;
-const WEEK = 7 * DAY;
-export const REST_BETWEEN = 6 * 3600000; // several updates in one day are practised together
 
 export const lessonsOf = (records = []) => records
   .filter((r) => r.kind === 'lesson' && r.status !== 'forgotten')
@@ -30,15 +27,7 @@ export function makeLesson({ task, wanted, was = null, looks = null, now = new D
   };
 }
 
-/** Why a whole practice is due: "first", "update", "week", or "". `done`: the last finished practice's record. */
-export function dueWhy({ done, key, print = '', now = Date.now() }) {
-  if (!done?.at) return done?.key ? 'update' : 'first';
-  const age = now - Date.parse(done.at);
-  if (done.key !== key) return 'update';
-  if (print && done.print !== print && age >= REST_BETWEEN) return 'update';
-  return age >= WEEK ? 'week' : '';
-}
-export const WHY_WORDS = { first: 'First practice', update: 'Practice after an update', week: 'Weekly practice', asked: 'Practice you started' };
+export const WHY_WORDS = { asked: 'Practice you started' };
 
 /** How a finished practice reads in the record. The website reads the count and "rests until" from it too. */
 export function practiceSay({ right, total, forbidden, passed }) {
