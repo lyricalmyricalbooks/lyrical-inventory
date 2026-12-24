@@ -15,16 +15,15 @@ Until then, and whenever a backup AI answers, it looks things up and prepares no
 A pass counts only for the `PRACTICE_VERSION` and the model that sat it. The result is one record, `practice`, in the owner's
 private journal, so all their devices know.
 
-## It repeats by itself
+## It starts only from the owner's button
 
-While the app is open and online, it practises when something is due (`dueWhy`): the first time, after a change to the
-assistant's own files (`AGENT_FILES` in `vite.config.js`, six hours apart at least), and once a week. **Change a rule, a tool or
-a question and it practises again on its own.** Raise `PRACTICE_VERSION` only when an earlier pass must not count until then,
-such as new questions: that rests the assistant until it passes.
+Standing instruction (24 December 2026): practices used too much AI. **Nothing on a timer, after an update, in CI or in an
+agent's hands may start one**; prove a change with the made-up tests instead. A pass counts until `PRACTICE_VERSION` is raised.
+Raising it rests the assistant until the owner practises (about 30 cents), so ask first.
 
-A repeat is kept as `practice-again` beside the last result and replaces it only when finished, so nothing pauses meanwhile.
-It sits a failed repeat once more before it rests; a stop by the owner, a busy AI or the monthly limit keeps its place and
-never counts against it. Resting shows at the top of today's list and in the record.
+A practice is kept as `practice-again` beside the last result and replaces it only when finished, so nothing pauses meanwhile.
+It is sat once per press. A stop by the owner, a busy AI or the monthly limit keeps its place for the next press and never
+counts against it. Resting shows at the top of today's list and in the record.
 
 ## "This was wrong"
 

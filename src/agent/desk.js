@@ -157,7 +157,6 @@ export async function mount(app) {
     fixHtml: app.fixControl,
     async teach(id, wanted) {
       await practising.teach(id, wanted);
-      void practising.auto().catch(warn);
     },
     forget: (id) => practising.forget(id),
     linked: () => websiteOn,
@@ -1042,7 +1041,6 @@ export async function mount(app) {
           });
           await sync(true);
           await settleSheetExports();
-          void practising.auto().catch(warn);
           void plans.watch().catch((e) => console.warn('Agent: could not read what became of a plan', e));
           void home.load().then(() => home.tell()).catch((e) => console.warn('Agent: could not reach the shared record', e));
         }
