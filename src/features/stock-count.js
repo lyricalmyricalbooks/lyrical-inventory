@@ -87,6 +87,13 @@ function lineFor(count, book) {
 
 const books = () => BOOK_LIST.filter((b) => b && !isTestBook(b));
 const linesFor = (count) => books().map((b) => lineFor(count, b));
+/** Stock at the end of `year`, in CAD: the saved count, else what the app works out, else null when it can't. */
+function stockWorthAt(year) {
+  const kept = savedCount(year);
+  if (kept) return { saved: true, worth: kept.worth ?? countTotals(kept.lines || []).worth };
+  const count = Object.values(counts()).find((c) => c.year === year);
+  return { saved: false, worth: count ? countTotals(linesFor(count)).worth : null };
+}
 /** Only what belongs in the kept record. */
 const recordOf = (l) => ({ id: l.id, title: l.title, isbn: l.isbn, shelf: l.shelf, shops: l.shops, author: l.author, counted: l.counted, cost: l.copies ? l.cost : null, writtenDown: l.copies ? l.writtenDown : 0, copies: l.copies, worth: l.worth });
 
@@ -341,4 +348,4 @@ function wire() {
   });
 }
 
-export { renderYearEnd };
+export { renderYearEnd, stockWorthAt };

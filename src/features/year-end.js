@@ -4,9 +4,10 @@ import '../styles/gst-return.css';
 import { TAX_CENTER } from '../main.js';
 import { registerActions } from '../lib/actions.js';
 import { renderGst } from './gst-return.js';
+import { renderIncomeTax } from './income-tax.js';
 import { renderYearEnd } from './stock-count.js';
 
-const PAGES = [['stock', 'Stock count', 'yc-root', renderYearEnd], ['gst', 'GST/HST', 'gst-root', renderGst]];
+const PAGES = [['stock', 'Stock count', 'yc-root', renderYearEnd], ['gst', 'GST/HST', 'gst-root', renderGst], ['income', 'Income tax', 'inc-root', renderIncomeTax]];
 let page = 'stock';
 let wired = false;
 
@@ -34,6 +35,7 @@ function wire() {
       page = PAGES.some(([id]) => id === el.dataset.page) ? el.dataset.page : 'stock';
       renderYearEndTab({ fresh: !TAX_CENTER._preview });
       document.querySelector(`#ye-nav [data-page="${page}"]`)?.focus();
+      document.getElementById('ye-nav')?.scrollIntoView({ block: 'nearest' });
     },
   });
 }
