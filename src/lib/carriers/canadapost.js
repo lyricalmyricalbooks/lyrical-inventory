@@ -1144,6 +1144,16 @@ export function unknownPurchaseOutcomeError(detail) {
   return err;
 }
 
+/** Turned away before Canada Post was asked: signed out, not allowed, or the request was incomplete. */
+const CLOUD_REFUSED_FIRST = new Set(['unauthenticated', 'permission-denied', 'invalid-argument', 'failed-precondition', 'not-found']);
+
+/** Could this failed purchase through Cloud Functions have reached Canada Post all the same? */
+function cloudPurchaseMayHaveRun(err) {
+  if (Number(err?.status) > 0) return false; // Canada Post answered, and the answer was no.
+  if (CLOUD_REFUSED_FIRST.has(String(err?.code || '').replace(/^functions\//, ''))) return false;
+  return !/required$|^Disallowed |client is not ready|not called in the Test Profile/i.test(String(err?.message || ''));
+}
+
 /** Abort a proxy probe that never answers, so a hung host can't freeze the UI. */
 function withTimeout(ms) {
   try {
@@ -1272,7 +1282,9 @@ export async function executeCanadaPostProxy({
         }
         throw new Error('Cloud Functions did not return a readable Canada Post reply.');
       } catch (e) {
-        if (e && e.cpHandled) throw e;
+        // Same promise as the Google Sheet relay below: when the answer to a purchase is lost, say so, or the
+        // owner presses Buy again and pays for the label twice.
+        if (isShipment && cloudPurchaseMayHaveRun(e)) throw unknownPurchaseOutcomeError(e && e.message);
         throw e;
       }
     }
@@ -1938,7 +1950,10 @@ export async function verifyCanadaPostTrackingPin({
         const respText = typeof json.json === 'string' ? json.json : JSON.stringify(json.json || {});
         if (json.json || json.xml) return { ...parseCanadaPostTrackingSummary(respText || json.xml), environment: env };
       }
-    } catch (_) { /* fall through to error/local */ }
+    } catch (err) {
+      // Canada Post's own answer (no such number, wrong key) beats the browser's "Failed to fetch" below.
+      if (isDefinitiveProxyError(err)) throw err;
+    }
   }
   const sheetsUrl = getSavedSheetsUrl();
   if (!isCloudRoute('shipping') && sheetsUrl && !sheetsUrl.includes('mock-test')) {
@@ -2965,8 +2980,12 @@ export async function refundCanadaPostShipment({
       );
       if (json?.ok || (json?.status && json.status < 300)) {
         refundSuccess = true;
+      } else {
+        errorMsg = json?.error || (json?.json ? String(json.json) : 'Canada Post did not accept the refund request');
       }
-    } catch (_) { /* fall through */ }
+    } catch (err) {
+      errorMsg = err.message;
+    }
   }
   if (!refundSuccess) {
     const sheetsUrl = getSavedSheetsUrl();
