@@ -44,7 +44,7 @@ import { BOOKS, states, activeBook, getState, getBook } from '../core/store.js';
 import { updateDash } from './dashboard.js';
 import { costIconHtml, renderExpenseTiles } from './bento.js';
 import { authorExpensesOwed, moneyTotalText } from '../lib/money-totals.js';
-import { TAX_CATEGORIES, TC_CATEGORIES, _editingExpense, resetCategoryAutofill, recordBusinessExpense } from './tax-entries.js';
+import { TAX_CATEGORIES, TC_CATEGORIES, _editingExpense, resetCategoryAutofill, recordBusinessExpense, showGstFields } from './tax-entries.js';
 import { findExpenseRule } from '../lib/expense-rules.js';
 import { fetchSheetsCapabilities, notifyPublisherSubmission, syncToSheets } from './sheets-bridge.js';
 import { escapeHtml, jsArg } from '../lib/html.js';
@@ -176,9 +176,10 @@ import {
   shippoTxIdFromRef,
 } from '../lib/carriers/shippo-invoices.js';
 import { ensureShippoLabelSavedLocally, importShippoShippingFromApi } from './shipping.js';
-import { mountReceiptFinder, startReceiptFinder, stopReceiptFinder } from './receipt-finder.js';
+import { addFoundReceipt, dropFoundReceipt, foundReceiptsFor, mountReceiptFinder, startReceiptFinder, stopReceiptFinder } from './receipt-finder.js';
 import { receiptTextForAi } from '../lib/receipt-finder-client.js';
 import { RECEIPT_QUERY, RECEIPT_NOISE, receiptWorthReading } from '../lib/receipt-finder.js';
+import { scannedGst, typedGst } from '../lib/receipt-gst.js';
 import { storageRead, storageSet } from '../lib/safe-storage.js';
 import { bookCostsForBank } from '../lib/bank-ledger.js';
 import { datedCadRate } from '../lib/sale-fx.js';
@@ -371,47 +372,17 @@ function receiptFinderDependencies() {
       businessIncome: TAX_CENTER.businessIncome || [],
       taxCategories: TAX_CATEGORIES,
     }),
-    attachBankReceiptFile: async ({ expenseId, bookId, bankLine }, file) => {
-      if (!file) return null;
-      let target = null;
-      let targetBook = '';
-      if (bookId && states[bookId]?.expenses) {
-        targetBook = bookId;
-        target = states[bookId].expenses.find(e => e && ((expenseId && String(e.id) === String(expenseId)) || (bankLine && e.bankLine === bankLine)));
-      }
-      if (!target) {
-        for (const [bid, st] of Object.entries(states || {})) {
-          const hit = (st?.expenses || []).find(e => e && !e.deleted && !e.voided && ((expenseId && String(e.id) === String(expenseId)) || (bankLine && e.bankLine === bankLine)));
-          if (hit) { target = hit; targetBook = bid; break; }
-        }
-      }
-      if (!target) {
-        target = (TAX_CENTER.businessExpenses || []).find(e => e && !e.deleted && !e.voided && ((expenseId && String(e.id) === String(expenseId)) || (bankLine && e.bankLine === bankLine)));
-      }
-      if (!target) return null;
+    attachBankReceiptFile: async (where, file) => {
+      const held = file && bankCostRow(where);
+      if (!held) return null;
       const ref = await saveReceiptToLocalFile(file, 'bank-receipts', {
-        date: target.date || today(),
-        vendor: target.desc || 'Bank receipt',
+        date: held.row.date || today(),
+        vendor: held.row.desc || 'Bank receipt',
       });
       if (!ref) return null;
-      const existing = receiptRefsOf(target);
-      const prevStorage = target.receiptStorage;
-      if (!existing.includes(ref)) {
-        writeReceiptRefs(target, [...existing, ref]);
-        target.receiptStorage = 'local';
-      }
-      if (targetBook) {
-        if ((await saveState(targetBook)) === false) {
-          writeReceiptRefs(target, existing);
-          target.receiptStorage = prevStorage;
-          return null;
-        }
-      } else if ((await saveTaxCenter()) === false) {
-        writeReceiptRefs(target, existing);
-        target.receiptStorage = prevStorage;
-        return null;
-      }
-      return ref;
+      const existing = receiptRefsOf(held.row);
+      if (existing.includes(ref)) return ref;
+      return (await saveCostReceipts(held, [...existing, ref], { receiptStorage: 'local' })) ? ref : null;
     },
     fileBankExpense: async ({ bankLine, desc, cat, currency, amount, date, paidWith }) => {
       const list = TAX_CENTER.businessExpenses || [];
@@ -494,7 +465,49 @@ function receiptFinderDependencies() {
     // the shop and the days around the charge filled in, and search. A receipt
     // filed from there replaces the bank's row (bank-check.js).
     findBankReceipt: openGmailFinder,
+    // Receipts the finder has already read that look like the ones missing. The
+    // bank check offers them; nothing is added until the owner says yes.
+    restoreFoundReceipts: () => startReceiptFinder(receiptFinderDependencies()),
+    foundReceiptsFor, addFoundReceipt, dropFoundReceipt,
+    keepEmailReceipt: (where, refs, email) => {
+      const held = bankCostRow(where);
+      if (!held) return false;
+      const cloud = refs.some(r => /^https?:/i.test(r));
+      const missing = Object.fromEntries(Object.entries(email).filter(([key]) => !held.row[key]));
+      return saveCostReceipts(held, [...new Set([...receiptRefsOf(held.row), ...refs])], { ...missing, ...(cloud ? { receiptCloudAt: new Date().toISOString() } : { receiptStorage: 'local' }) });
+    },
+    releaseEmailReceipt: (where, refs, email) => {
+      const held = bankCostRow(where);
+      if (!held) return false;
+      const ours = Object.keys(email).filter(key => held.row[key] === email[key]);
+      return saveCostReceipts(held, receiptRefsOf(held.row).filter(r => !refs.includes(r)), Object.fromEntries(ours.map(key => [key, undefined])));
+    },
   };
+}
+
+/** The cost a bank charge was filed as: on a book's own Expenses page, or in the expense ledger. */
+function bankCostRow({ expenseId, bookId, bankLine }) {
+  const live = e => e && !e.deleted && !e.voided;
+  const find = list => (list || []).find(e => live(e) && expenseId && String(e.id) === String(expenseId))
+    || (list || []).find(e => live(e) && bankLine && e.bankLine === bankLine);
+  const inBook = book => { const row = find(states[book]?.expenses); return row ? { row, book } : null; };
+  if (bookId && states[bookId]) { const held = inBook(bookId); if (held) return held; }
+  const row = find(TAX_CENTER.businessExpenses);
+  if (row) return { row, book: '' };
+  for (const book of Object.keys(states || {})) { const held = inBook(book); if (held) return held; }
+  return null;
+}
+
+/** Sets a cost's receipt files (and `fields`) and saves; put back as it was when the save fails. */
+async function saveCostReceipts({ row, book }, refs, fields = {}) {
+  const before = { ...row };
+  writeReceiptRefs(row, refs);
+  for (const [key, value] of Object.entries(fields)) { if (value === undefined) delete row[key]; else row[key] = value; }
+  const saved = await (book ? saveState(book) : saveTaxCenter());
+  if (saved !== false) { if (!book) renderTaxCenter(); return true; }
+  for (const key of Object.keys(row)) if (!(key in before)) delete row[key];
+  Object.assign(row, before);
+  return false;
 }
 
 /**
@@ -2233,7 +2246,7 @@ async function reclaimCloudReceiptsNow() {
  */
 function receiptsForExport(year = null) {
   const rows = [];
-  cloudReceiptOwners().forEach(({ exp, subfolder, scope }) => {
+  cloudReceiptOwners().forEach(({ exp, subfolder, scope, bid }) => {
     const refs = receiptRefsOf(exp);
     if (!refs.length) return;
     const expYear = String(exp.date || '').slice(0, 4);
@@ -2244,6 +2257,8 @@ function receiptsForExport(year = null) {
         ref,
         index,
         exp,
+        bookId: bid || '',
+        key: `${scope === 'book' ? 'book' : 'business'}:${bid || ''}:${exp.id}`,
         book: scope === 'book' ? subfolder : '',
         meta: {
           date: exp.date,
@@ -2310,6 +2325,54 @@ async function readReceiptBytes(ref, dirHandle) {
 }
 
 /**
+ * Fetch the bytes for `rows` (from receiptsForExport), named and sorted into
+ * folders under `folder`. `paths` says where each expense's files landed, by
+ * row key; one that could not be fetched keeps its web link when it has one.
+ */
+async function collectReceiptFiles(rows, onProgress = (_n) => {}, folder = '') {
+  const dirHandle = await loadReceiptFolderHandle().catch(() => null);
+  const files = [];
+  const manifest = [['Date', 'Vendor', 'Description', 'Category', 'Book', 'Amount', 'Currency', 'File', 'Source']];
+  const paths = new Map();
+  let missing = 0;
+  const usedZipPaths = new Set(['manifest.csv']);
+  const landed = (row, where) => paths.set(row.key, [...(paths.get(row.key) || []), where]);
+
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    onProgress(i + 1);
+
+    const got = await readReceiptBytes(row.ref, dirHandle);
+    const vendor = vendorFrom(row.exp.desc) || '';
+
+    if (!got || !got.blob) {
+      missing++;
+      landed(row, got && got.link ? got.link : 'Could not be fetched');
+      manifest.push([
+        row.exp.date || '', vendor, row.exp.desc || '', row.exp.cat || '', row.book,
+        String(row.meta.amount ?? ''), row.meta.currency || '',
+        // A link is more useful in the sheet than the words "not retrievable".
+        got && got.link ? got.link : '(not retrievable)',
+        got && got.error ? got.error : 'missing',
+      ]);
+      continue;
+    }
+
+    const name = receiptFileName({ ...row.meta, vendor, originalName: localRefPath(row.ref).split('/').pop(), mimeType: got.blob.type });
+    // The same name the zip will give it, so the manifest line points at the
+    // right file when two receipts collide (e.g. two identical parking tickets).
+    const path = uniqueZipPath(zipEntryName([...(folder ? [folder] : []), ...receiptFolderPath(row.meta), name].join('/')), usedZipPaths);
+    files.push({ name: path, data: new Uint8Array(await got.blob.arrayBuffer()), date: new Date(row.exp.date || Date.now()) });
+    landed(row, path);
+    manifest.push([
+      row.exp.date || '', vendor, row.exp.desc || '', row.exp.cat || '', row.book,
+      String(row.meta.amount ?? ''), row.meta.currency || '', path, got.source,
+    ]);
+  }
+  return { files, manifest, paths, missing };
+}
+
+/**
  * Build and download an organized zip of receipts.
  *
  * The manifest is the part an accountant actually works from — it ties every
@@ -2329,41 +2392,9 @@ async function exportReceiptsZip(year = null) {
   const progress = $('tc-export-progress');
   if (btn) { btn.disabled = true; btn.textContent = 'Preparing…'; }
 
-  const dirHandle = await loadReceiptFolderHandle().catch(() => null);
-  const files = [];
-  const manifest = [['Date', 'Vendor', 'Description', 'Category', 'Book', 'Amount', 'Currency', 'File', 'Source']];
-  let missing = 0;
-  const usedZipPaths = new Set(['manifest.csv']);
-
-  for (let i = 0; i < rows.length; i++) {
-    const row = rows[i];
-    if (progress) progress.textContent = `Collecting ${i + 1} of ${rows.length}…`;
-
-    const got = await readReceiptBytes(row.ref, dirHandle);
-    const vendor = vendorFrom(row.exp.desc) || '';
-
-    if (!got || !got.blob) {
-      missing++;
-      manifest.push([
-        row.exp.date || '', vendor, row.exp.desc || '', row.exp.cat || '', row.book,
-        String(row.meta.amount ?? ''), row.meta.currency || '',
-        // A link is more useful in the sheet than the words "not retrievable".
-        got && got.link ? got.link : '(not retrievable)',
-        got && got.error ? got.error : 'missing',
-      ]);
-      continue;
-    }
-
-    const name = receiptFileName({ ...row.meta, vendor, originalName: localRefPath(row.ref).split('/').pop(), mimeType: got.blob.type });
-    // The same name the zip will give it, so the manifest line points at the
-    // right file when two receipts collide (e.g. two identical parking tickets).
-    const path = uniqueZipPath(zipEntryName([...receiptFolderPath(row.meta), name].join('/')), usedZipPaths);
-    files.push({ name: path, data: new Uint8Array(await got.blob.arrayBuffer()), date: new Date(row.exp.date || Date.now()) });
-    manifest.push([
-      row.exp.date || '', vendor, row.exp.desc || '', row.exp.cat || '', row.book,
-      String(row.meta.amount ?? ''), row.meta.currency || '', path, got.source,
-    ]);
-  }
+  const { files, manifest, missing } = await collectReceiptFiles(rows, (n) => {
+    if (progress) progress.textContent = `Collecting ${n} of ${rows.length}…`;
+  });
 
   if (progress) progress.textContent = 'Building the zip…';
   files.push(textEntry('manifest.csv', toCsv(manifest)));
@@ -2900,7 +2931,7 @@ async function scanProjectReceiptWithAI() {
     fileId: 'exp-file', btnId: 'exp-ai-btn',
     descId: 'exp-desc', dateId: 'exp-date', amountId: 'exp-amount',
     curId: 'exp-cur', catId: 'exp-cat', refId: 'exp-ref',
-    resultId: 'exp-scan-read', dest: 'project', allFiles: true
+    gstId: 'exp-gst', resultId: 'exp-scan-read', dest: 'project', allFiles: true
   });
 }
 
@@ -3855,12 +3886,13 @@ let _bankFocus = '';
 function openBankCheck() {
   const host = $('bank-check-host');
   if (!host) return;
-  import('./bank-check.js').then(({ mountBankCheck, focusBankLine }) => mountBankCheck(host, {
+  import('./bank-check.js').then(({ mountBankCheck, focusBankLine, focusBankMonth }) => mountBankCheck(host, {
     ...receiptFinderDependencies(), confirm: confirmDialog,
   }).then(() => {
     if (!_bankFocus) return;
     const id = _bankFocus;
     _bankFocus = '';
+    if (/^\d{4}-\d{2}$/.test(id)) { focusBankMonth(id); return; }
     const done = focusBankLine(id);
     if (!done) showToast('That bank charge is no longer on the Bank check.', 'warn');
   })).catch(error => {
@@ -3870,8 +3902,8 @@ function openBankCheck() {
 }
 
 /** Receipts › Bank check on one charge, from a link on another page. */
-function openBankCheckAt(id) {
-  _bankFocus = String(id || '');
+function openBankCheckAt(id, month = '') {
+  _bankFocus = String(id || month || '');
   switchTab('receipts');
   switchReceiptsSubTab('bank');
   return true;
@@ -5009,6 +5041,7 @@ const RECEIPT_SCAN_SCHEMA = {
     // the real total probably is.
     subtotal: { type: 'NUMBER' },
     tax: { type: 'NUMBER' },
+    gst: { type: 'NUMBER' },
     tip: { type: 'NUMBER' },
     shipping: { type: 'NUMBER' },
     discount: { type: 'NUMBER' },
@@ -5045,7 +5078,7 @@ function _buildReceiptScanPrompt({ asOf = '', home = 'CAD', pages = 1 } = {}) {
     : 'Read this ONE receipt or invoice for a book publisher\'s bookkeeping.';
   return `${intro}${asOf ? ` Today is ${asOf}.` : ''}
 amount: the grand total actually charged, incl. tax, tip and shipping; prefer "Balance due", "Amount paid" or "Total charged". Never the subtotal, a line item, or a pre-discount figure.
-subtotal, tax, tip, shipping, discount: as printed, else 0. tax = all sales taxes together (GST, PST, HST, QST, VAT). discount as a positive number.
+subtotal, tax, tip, shipping, discount: as printed, else 0. tax = all sales taxes together (GST, PST, HST, QST, VAT). gst = only the Canadian GST or HST part of it (TPS/TVH), else 0. discount as a positive number.
 taxIncluded: true only if the prices already include the tax shown (e.g. "incl. VAT").
 currency: ISO 4217. Use a printed code; else "$" with GST/HST/QST or a Canadian address = CAD, "$" with a US state or "Sales Tax" = USD, A$ = AUD, £ = GBP, € = EUR. ${home} only if nothing indicates otherwise.
 date: purchase date as YYYY-MM-DD, not the due date, print, delivery or statement date. Read NN/NN/YYYY in the vendor country's convention. No year printed: the latest one not after today.
@@ -5298,6 +5331,9 @@ function clearReceiptScanReview(resultId) {
   if (!box) return;
   box.hidden = true;
   box.textContent = '';
+  // Tax read off the last receipt doesn't belong to the next one; tax typed by hand stays.
+  const gst = $(resultId.replace('scan-read', 'gst'));
+  if (gst?.dataset.scanned) { gst.value = ''; delete gst.dataset.scanned; }
   (box.closest('.card') || document).querySelectorAll('.scan-check').forEach(_unmarkReceiptScanField);
 }
 
@@ -5507,6 +5543,9 @@ async function _runReceiptScan(cfg) {
 
     const curEl = $(cfg.curId);
     const cur = _applyScanCurrency(curEl, parsed.currency);
+    // The scan's GST/HST goes on the expense, even while the form doesn't show the box.
+    const gstEl = cfg.gstId && $(cfg.gstId);
+    if (gstEl) { gstEl.value = scannedGst(parsed, cur?.ok ? cur.code : curEl?.value) ?? ''; gstEl.dataset.scanned = '1'; }
     if (cur?.ok) applied.push('currency');
     else if (cur) warnings.push(`${cur.code} not available here`);
 
@@ -6222,6 +6261,7 @@ function _applyBatchScanResult(row, parsed, habits = null) {
   const conf = Number(parsed.confidence);
   row.confidence = Number.isFinite(conf) ? conf : null;
   row.scanFlags = [];
+  row.gst = scannedGst(parsed, row.currency);
   // Nothing usable came back at all — say so on the row rather than leaving it
   // looking scanned-and-empty, which reads as "the receipt had no total".
   if (!vendor && !description && amount <= 0 && !date) {
@@ -6463,6 +6503,9 @@ async function submitBatchExpenses() {
   closeBatchExpenseModal();
 }
 
+/** The GST/HST read off a row's receipt, unless its total was since changed to less than that. */
+const gstOf = (row) => { const gst = row.gst == null ? null : typedGst(row.gst, row.amount); return gst == null ? {} : { gst }; };
+
 /** Post the batch into the Tax Centre's operating ledger. Publisher only. */
 async function _postBatchToBusinessLedger(rows) {
   const base = (TAX_CENTER.settings?.baseCurrency || 'CAD').toUpperCase();
@@ -6505,7 +6548,8 @@ async function _postBatchToBusinessLedger(rows) {
       date: row.date || today(),
       ref: row.reference || '',
       receipt,
-      trip
+      trip,
+      ...gstOf(row),
     };
     // What the Tax Centre reads when it counts receipts still waiting to come
     // down from the cloud into the folder.
@@ -6590,6 +6634,7 @@ async function _postBatchToProjectLedger(rows) {
       ref: row.reference || '',
       receipt,
       fxRate,
+      ...gstOf(row),
       // No CAD rate known: leave the CAD value empty so the Tax Centre converts
       // it at the expense's date's rate, rather than booking it 1:1.
       baseAmount: cadRate ? roundCents(amount * cadRate) : null,
@@ -8743,6 +8788,7 @@ async function _submitExpenseNow() {
 
   const curField = $('exp-cur');
   const rawAmount = parseFloat($('exp-amount').value) || 0;
+  const gst = typedGst($('exp-gst')?.value, rawAmount);
   const cur = curField ? curField.value : book.currency;
   const native = getBookCurrencyCode(book);
 
@@ -8864,6 +8910,7 @@ async function _submitExpenseNow() {
   const baseAmount = cadRate ? roundCents(amount * cadRate) : null;
   const newExpense = { id: Date.now(), desc: finalDesc, cat, amount, currency, origAmount, origCurrency, date, ref, fxRate: cur !== native ? expenseFxRate : null, baseAmount };
   if (!cadRate) newExpense.fxMissing = true;
+  if (gst != null) newExpense.gst = gst;
   writeReceiptRefs(newExpense, receiptRefs);
   // Starts the clock the Tax Centre reads when it counts what's waiting.
   if (receiptRefs.some(isOurCloudReceipt)) newExpense.receiptCloudAt = new Date().toISOString();
@@ -8901,7 +8948,7 @@ async function _submitExpenseNow() {
 
   renderExpenses();
   updateDash();
-  $('exp-desc').value = ''; $('exp-amount').value = ''; $('exp-ref').value = ''; $('exp-date').value = today();
+  $('exp-desc').value = ''; $('exp-amount').value = ''; $('exp-ref').value = ''; $('exp-date').value = today(); $('exp-gst').value = '';
   resetCategoryAutofill('exp-cat', 'exp-cat-hint');
   expFileClear();
   $('exp-desc').focus();
@@ -9259,6 +9306,7 @@ function wireExpenseActions() {
 }
 
 function renderExpenses() {
+  showGstFields(TAX_CENTER);
   // The expense screen is where the single "AI Scan" button lives. Opening it
   // is the idle moment to find out whether a newer reader has appeared —
   // deliberately here rather than inside the scan itself, so nobody ever waits
@@ -9687,6 +9735,7 @@ export {
   expFileDragLeave,
   expFileDragOver,
   expFileDrop,
+  collectReceiptFiles,
   exportReceiptsZip,
   extractReceiptsFromEmailText,
   formatReceiptDiagnostic,

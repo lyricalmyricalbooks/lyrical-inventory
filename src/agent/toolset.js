@@ -49,6 +49,15 @@ function shopEdit(edit, hit, ctx) {
   const named = shops.filter(({ shop, bookId }) => String(shop.name || '').trim().toLowerCase() === name && (!edit.bookId || edit.bookId === bookId));
   return named.length === 1 ? { ...edit, id: String(named[0].shop.id), bookId: named[0].bookId } : edit;
 }
+/** The newest cost in the books that a new filing rule would fit. Told about one cost, the AI sometimes wrote a rule for all of them. */
+function costForRule(changes, ctx) {
+  for (const c of Array.isArray(changes) ? changes : []) {
+    if (c?.do !== 'add_rule' || c.list === 'bank' || !String(c.match || '').trim()) continue;
+    const { records } = lookUpRecords({ kind: 'cost', find: c.match }, ctx);
+    if (records?.length) return records[0];
+  }
+  return null;
+}
 function plainStep(work, ctx) {
   const hit = findRecord(work?.invoiceId, ctx);
   return hit?.kind === 'invoice' ? { ...work, invoiceId: String(hit.rec.id), bookId: hit.bookId } : work;
@@ -70,6 +79,7 @@ export function questionTools({ tools, mayPrepare = false, website = false, shop
   let prepared = 0;
   let looked = 0;
   let askedOnly = false;
+  let askedRule = false;
   // What this question has already put on a card, so asking twice never records a thing twice.
   const recorded = new Set();
   function record(args, field, prepare) {
@@ -95,6 +105,13 @@ export function questionTools({ tools, mayPrepare = false, website = false, shop
       return stage(steps);
     }
     if (name === 'recordEntries') return record(args, 'entries', prepareEntries);
+    if (name === 'changeSettings' && !askedRule) {
+      const cost = costForRule(args?.changes, entries());
+      if (cost) {
+        askedRule = true;
+        return { error: `Not prepared yet: a cost like that is in the books already (${cost.what}, ${cost.date}, id ${cost.id}, under ${cost.category || 'no category'}), and a rule would leave it as it is. If the owner means that cost ("X should be under Y"), change its category with proposeEdits and add no rule. Only if they said "from now on", "always" or "every", send the same call again.` };
+      }
+    }
     if (CHANGERS.has(name)) return record(args, 'changes', prepareChanges);
     if (name === pressTool.name || areaOfTool(name)) {
       const key = JSON.stringify([name, args ?? {}]);

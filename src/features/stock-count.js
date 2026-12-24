@@ -12,7 +12,7 @@ import { coverHtml } from './bento.js';
 import { posCadRate } from './pos.js';
 import { saveTaxCenter } from './taxcentre.js';
 import { registerActions } from '../lib/actions.js';
-import { csvCell } from '../lib/csv.js';
+import { toCsv } from '../lib/csv.js';
 import { fmtD, fmtLongDate } from '../lib/dates.js';
 import { downloadCsv } from '../lib/download.js';
 import { escapeHtml } from '../lib/html.js';
@@ -87,6 +87,20 @@ function lineFor(count, book) {
 
 const books = () => BOOK_LIST.filter((b) => b && !isTestBook(b));
 const linesFor = (count) => books().map((b) => lineFor(count, b));
+/** Stock at the end of `year`, in CAD: the saved count, else what the app works out, else null when it can't. */
+function stockWorthAt(year) {
+  const kept = savedCount(year);
+  if (kept) return { saved: true, worth: kept.worth ?? countTotals(kept.lines || []).worth };
+  const count = Object.values(counts()).find((c) => c.year === year);
+  return { saved: false, worth: count ? countTotals(linesFor(count)).worth : null };
+}
+/** The spreadsheet of the stock at the end of `year`: the saved count, else the one being made, else null. */
+function stockRowsAt(year) {
+  const kept = savedCount(year);
+  const count = Object.values(counts()).find((c) => c.year === year);
+  if (!kept && !count) return null;
+  return countCsvRows({ day: `${year}-12-31`, lines: kept ? kept.lines || [] : linesFor(count).map(recordOf), savedOn: kept ? kept.on : '' });
+}
 /** Only what belongs in the kept record. */
 const recordOf = (l) => ({ id: l.id, title: l.title, isbn: l.isbn, shelf: l.shelf, shops: l.shops, author: l.author, counted: l.counted, cost: l.copies ? l.cost : null, writtenDown: l.copies ? l.writtenDown : 0, copies: l.copies, worth: l.worth });
 
@@ -318,7 +332,7 @@ function downloadCount() {
   const count = counts()[showing];
   const saved = locked(count) ? savedCount(count.year) : null;
   const rows = countCsvRows({ day: count.day, lines: saved ? saved.lines : linesFor(count).map(recordOf), savedOn: saved ? saved.on : '' });
-  downloadCsv(rows.map((r) => r.map(csvCell).join(',')).join('\n'), `Stock_count_${count.day}.csv`);
+  downloadCsv(toCsv(rows, { bom: true }), `Stock_count_${count.day}.csv`);
   showToast('✓ Stock count downloaded');
 }
 
@@ -341,4 +355,4 @@ function wire() {
   });
 }
 
-export { renderYearEnd };
+export { renderYearEnd, stockRowsAt, stockWorthAt };

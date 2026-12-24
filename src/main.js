@@ -759,6 +759,8 @@ export const inventoryValuationTools = lazyFeature(() => import('./features/inve
 const cloudServicesScreen = lazyFeature(() => import('./features/cloud-services.js'), [], {
   onError: (e) => showToast(`Could not open Cloud services: ${e.message}`, 'err'),
 });
+// Tax reminders load once the books are in; until then To-do has none.
+const taxDatesFeature = lazyFeature(() => import('./features/tax-dates.js'), []);
 const bookNetScreen = lazyFeature(() => import('./features/booknet.js'), [], { onError: lazyLoadFailed('BookNet') });
 export const quickLogFeature = lazyFeature(() => import('./features/quick-log.js'), [], {
   onError: lazyLoadFailed('Quick log'),
@@ -5081,6 +5083,7 @@ async function loadAllBooks({ settingsLoaded } = {}) {
   setSyncState('ok', '<b>Firestore</b> · connected · live sync on');
   updateSubheader(new Date().toLocaleTimeString());
   renderCurrent();
+  if (isPublisherSession()) void taxDatesFeature.get().then((m) => { refreshAttentionSurfaces(); m.renderTodayTax(); }, () => undefined);
   noteStartupFinished();
   noteDeviceCopyFresh();
 }
@@ -5996,6 +5999,7 @@ export function renderTodayHub() {
   renderTodaySoFar();
   renderTodayLedger();
   renderBookChips($('today-books'));
+  taxDatesFeature.module()?.renderTodayTax();
   const date = $('today-date');
   if (date) date.textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
   if (activeBook !== 'all') renderOrders();
@@ -7578,9 +7582,9 @@ function automationTodoInput() {
   // The same list the review inbox shows, so a count here and the inbox itself
   // can never disagree about what is waiting.
   const review = safe(() => reviewQueueSnapshot().summary, { receipts: 0, labels: 0, ready: 0 });
-  const moneyWork = safe(() => moneyWorkWaiting(TAX_CENTER.businessExpenses || []), { bankToSort: 0, feeYears: [] });
+  const moneyWork = safe(() => moneyWorkWaiting(TAX_CENTER.businessExpenses || [], { states, books: BOOKS, subscriptions: TAX_CENTER.recurring || [] }), { bankToSort: 0, bankMonths: [], feeYears: [] });
   return {
-    bankChargesToSort: moneyWork.bankToSort,
+    bankChargesToSort: moneyWork.bankToSort, bankMonths: moneyWork.bankMonths,
     ledgerChecks: safe(() => ledgerCheckSummary(), { total: 0, high: 0 }),
     stripeFeeYearsToFile: moneyWork.feeYears,
     websiteOrdersToReview: safe(() => bigCartelOrdersToReview(), 0),
@@ -7593,6 +7597,7 @@ function automationTodoInput() {
     labelsToMatch: review.labels,
     syncConflicts: safe(() => listConflicts(syncConflictStorage()).length, 0),
     websiteLink: safe(() => websiteLinkTodo(), null),
+    taxDates: safe(() => taxDatesFeature.module()?.remindersNow() || [], []),
   };
 }
 
@@ -7889,6 +7894,7 @@ function runTodoAction(name, { bookId = '', num = '' } = {}) {
   // inbox; `num` says which kind to open it on.
   if (name === 'review-inbox') { openReviewInbox({ filter: num === 'receipt' || num === 'label' ? num : 'all' }); return; }
   if (name === 'file-ready-receipts' || name === 'receipt-inbox') { openReviewInbox({ filter: 'receipt' }); return; }
+  if (name === 'tax-done') { taxDatesFeature.module()?.markTaxDone(num); return; }
   if (name === 'qr-arrived') { confirmPrintedQrArrived(num); return; }
   if (name === 'sync-conflicts') { openSyncConflicts(); return; }
   if (name === 'shipping-worklist') { openReviewInbox({ filter: 'label' }); return; }
@@ -9219,7 +9225,7 @@ registerMoneyOpener('bookExpense', async (ref) => {
   return focusExpenseRow(ref.id);
 });
 
-registerMoneyOpener('bank', async (ref) => openBankCheckAt(ref.id));
+registerMoneyOpener('bank', async (ref) => openBankCheckAt(ref.id, ref.year));
 registerMoneyOpener('checks', openLedgerChecks);
 
 setMoneyLinkNotifier(text => showToast(text, 'warn'));

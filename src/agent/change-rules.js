@@ -141,10 +141,34 @@ export function lookUpRecords(args = {}, ctx) {
     .filter((r) => !args.waiting || kind !== 'bank_line' || ['waiting', 'maybe'].includes(r.rec.place))
     .map((r) => ({ at: when(r.rec), row: shown(kind, r, ctx), also: r.rec.hidden || '' }));
   const need = key(args.find).split(' ').filter(Boolean);
-  const hits = need.length ? all.filter(({ row, also }) => { const { id: _id, ...rest } = row; const hay = key(Object.values(rest).map((v) => (typeof v === 'object' ? JSON.stringify(v) : v)).join(' ').slice(0, 2000)); return need.every((w) => JSON.stringify(rest).toLowerCase().includes(w) || hay.includes(w) || key(also).includes(w)); }) : all;
-  hits.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+  const holds = ({ row, also }) => {
+    const { id: _id, ...rest } = row;
+    const raw = JSON.stringify(rest).toLowerCase();
+    const hay = key(Object.values(rest).map((v) => (typeof v === 'object' ? JSON.stringify(v) : v)).join(' ').slice(0, 2000));
+    return need.filter((w) => raw.includes(w) || hay.includes(w) || key(also).includes(w)).length;
+  };
+  const newest = (a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0);
+  const hits = (need.length ? all.filter((r) => holds(r) === need.length) : all).sort(newest);
+  if (!hits.length && need.length) return nothingFound(kind, need.length > 2 ? all.filter((r) => holds(r) === need.length - 1).sort(newest) : []);
   const few = kind === 'bank_line' && hits.length <= 5;
-  return { found: hits.length, records: hits.slice(0, LIMIT).map((h) => (few ? { ...h.row, ...couldBe(h.row.id, ctx) } : h.row)), ...(hits.length > LIMIT ? { note: `Only the newest ${LIMIT} are listed.` } : {}) };
+  const notes = [
+    hits.length > LIMIT ? `Only the newest ${LIMIT} are listed.` : '',
+    // Asked about a cost by name, the AI read the statement, didn't see it there and said it doesn't exist.
+    kind === 'bank_line' && !need.length ? 'These are only lines of the statement. A charge or cost the owner named is most likely in the books already: look it up as cost before you say it was not found.' : '',
+  ].filter(Boolean);
+  return { found: hits.length, records: hits.slice(0, LIMIT).map((h) => (few ? { ...h.row, ...couldBe(h.row.id, ctx) } : h.row)), ...(notes.length ? { note: notes.join(' ') } : {}) };
+}
+
+/** The kinds a cost can sit under. The owner calls all of them a cost, a charge or a deposit. */
+const COST_KINDS = ['cost', 'waiting_cost', 'subscription', 'bank_line', 'receipt'];
+/** What to answer when no record holds every word: those that miss one word only, and where else a cost can be. */
+function nothingFound(kind, near) {
+  const others = COST_KINDS.includes(kind) ? COST_KINDS.filter((k) => k !== kind).join(', ') : '';
+  const note = [
+    near.length ? 'No record holds every word. Those under close miss one word: use one only when it is plainly what the owner means, and ask when it could be another.' : '',
+    others && !near.length ? `Nothing here. The same cost can also be under ${others}: look there before you say it was not found.` : '',
+  ].filter(Boolean).join(' ');
+  return { found: 0, records: [], ...(near.length ? { close: near.slice(0, 5).map((h) => h.row) } : {}), ...(note ? { note } : {}) };
 }
 
 // ── WHAT CAN BE CHANGED ──────────────────────────────────────────────────────

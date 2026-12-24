@@ -9,6 +9,7 @@ import { localDayPlus } from '../lib/calendar-day.js';
 import { matchDraftsToBank, bankSourceName, BANK_LOCAL_KEY } from '../lib/bank-match.js';
 import { moneyLinkHtml } from './money-links.js';
 import { settledLineIds } from '../lib/bank-sort.js';
+import { likelyReceipts } from '../lib/bank-found-receipts.js';
 import { withTimeLimit } from '../lib/time-limit.js';
 import { isCloudRoute } from '../lib/cloud-api.js';
 import '../styles/receipt-finder.css';
@@ -2111,6 +2112,130 @@ async function testReader() {
 
 function stopReceiptFinder() { controller?.abort(); }
 
+/** Saves an email's attachments and its text, once each. {bodyRef, attachmentRefs, hasCloud} */
+async function saveEmailFiles(email, draft, owner) {
+  const meta = draft ? {
+    date: draft.date,
+    vendor: draft.vendor || '',
+    desc: draft.description || draft.vendor || 'Email receipt',
+    cat: draft.category || 'Other',
+    amount: draft.amount,
+    currency: draft.currency,
+  } : null;
+  const plainBody = new File(
+    [`From: ${email.from}\nSubject: ${email.subject}\nDate: ${email.date}\n\n${email.body}`],
+    'email.txt',
+    { type: 'text/plain' }
+  );
+  const htmlBody = deps.formatEmailHtml ? deps.formatEmailHtml(email, draft || {}) : plainBody;
+  const isPdf = p => /pdf/i.test(p?.mime || '') || /\.pdf$/i.test(p?.name || '');
+  const parts = Array.isArray(email.fileParts) ? email.fileParts : [];
+  // An attachment the reader had to skip (over 12 MB, or it would not
+  // download) has no bytes to file. It keeps its slot, empty, so the other
+  // files still line up with their attachments — and it must not block the
+  // receipt: the email body and the other files are filed, and the Gmail
+  // link on the expense still leads to the original.
+  const attachmentEntries = parts.map((part, index) => {
+    if (!part.base64 || !/^(text\/plain|image\/|application\/pdf)$/i.test(String(part.mime || '').split(';')[0].trim())) {
+      return { kind: 'att', attIndex: index, skipped: true, name: '', isPdf: isPdf(part) };
+    }
+    const file = new File([decodeGmailBase64(part.base64)], part.name, { type: part.mime });
+    return {
+      kind: 'att',
+      attIndex: index,
+      localFile: file,
+      cloudFile: file,
+      name: `${index}-${part.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`,
+      isPdf: isPdf(part),
+    };
+  });
+  // Save PDFs first, then images, then the email body so the primary
+  // file index (index 0) goes to the strongest receipt document.
+  const orderedEntries = [
+    ...attachmentEntries.filter(e => !e.skipped && e.isPdf),
+    ...attachmentEntries.filter(e => !e.skipped && !e.isPdf),
+    ...attachmentEntries.filter(e => e.skipped),
+    { kind: 'body', localFile: htmlBody, cloudFile: plainBody, name: 'email.txt' },
+  ];
+  const output = [];
+  const attachmentRefs = parts.map(() => '');
+  let bodyRef = '';
+  let hasCloud = false;
+  let savedIdx = 0;
+  if (!email.savedFiles) email.savedFiles = {};
+  for (const entry of orderedEntries) {
+    if (!active() || uid !== owner) throw new Error('Sign in as the same publisher to finish importing');
+    if (entry.skipped) { output.push(''); continue; }
+    if (!email.savedFiles[entry.name]) {
+      let saved = deps.saveLocal
+        ? await deps.saveLocal(entry.localFile, meta ? { ...meta, index: savedIdx } : null)
+        : '';
+      if (!saved) {
+        let timer;
+        try {
+          const path = `email-imports/${encodeURIComponent(email.account)}/${email.id}/${entry.name}`;
+          saved = await Promise.race([
+            deps.upload(entry.cloudFile, path),
+            new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Receipt upload timed out. Retry pending imports.')), 45000); }),
+          ]);
+          if (!saved) throw new Error('Receipt upload did not return a file link');
+        } finally { clearTimeout(timer); }
+      }
+      email.savedFiles[entry.name] = saved;
+      await persist();
+    }
+    const ref = email.savedFiles[entry.name];
+    if (typeof ref === 'string' && /^https?:\/\//i.test(ref) && /firebasestorage/i.test(ref)) hasCloud = true;
+    if (entry.kind === 'att') attachmentRefs[entry.attIndex] = ref;
+    else bodyRef = ref;
+    savedIdx++;
+  }
+  return { bodyRef, attachmentRefs, hasCloud };
+}
+
+// ── RECEIPTS FOR THE BANK CHECK ──────────────────────────────────────────────
+
+/** For costs with no receipt: the receipt already read here that looks like each one. line id → what to show. */
+function foundReceiptsFor(rows, turnedDown) {
+  const out = new Map();
+  if (!active() || !rows.length) return out;
+  for (const [id, draft] of likelyReceipts(rows, state.drafts, { expenses: deps.expenses(), turnedDown })) {
+    const email = state.emails[`${draft.account}:${draft.messageId}`];
+    if (!email) continue;
+    out.set(id, { id: draft.id, vendor: draft.vendor, date: draft.date, amount: draft.amount, currency: draft.currency, subject: email.subject || '', url: gmailLink(`${draft.account}:${draft.messageId}`) });
+  }
+  return out;
+}
+
+const emailFields = draft => ({ emailMsgId: draft.messageId, emailAccount: draft.account, emailUrl: gmailLink(`${draft.account}:${draft.messageId}`), receiptImportId: draft.id });
+
+/** Adds a found receipt to a cost already in the books, instead of filing it as a second one. Returns what was added, or null. */
+async function addFoundReceipt(draftId, where) {
+  const draft = state.drafts.find(d => d.id === draftId);
+  const email = draft && state.emails[`${draft.account}:${draft.messageId}`];
+  if (!active() || !email || ['imported', 'ignored', 'queued'].includes(draft.status)) return null;
+  await deps.prepareFolder?.().catch(() => false);
+  const { bodyRef, attachmentRefs } = await saveEmailFiles(email, draft, uid);
+  const refs = [...attachmentRefs, bodyRef].filter(Boolean);
+  if (!refs.length || !(await deps.keepEmailReceipt(where, refs, emailFields(draft)))) return null;
+  setJoined(draft, 'imported', String(where.expenseId || ''));
+  await persist(); render();
+  return refs;
+}
+
+/** Undo: takes the receipt off the cost again and puts it back with the ones waiting. */
+async function dropFoundReceipt(draftId, where, refs) {
+  const draft = state.drafts.find(d => d.id === draftId);
+  if (!active() || !draft || !(await deps.releaseEmailReceipt(where, refs, emailFields(draft)))) return false;
+  setJoined(draft, 'draft', '');
+  await persist(); render();
+  return true;
+}
+
+function setJoined(draft, status, joinedTo) {
+  Object.assign(draft, { status, joinedTo, selected: false, error: '', updatedAt: Date.now() });
+}
+
 async function resumeReceiptImports() {
   if (!active() || !navigator.onLine) return;
   if (flushing) { flushAgain = true; return; }
@@ -2128,85 +2253,7 @@ async function resumeReceiptImports() {
         expenses: deps.expenses, rate: deps.rate, commit: deps.commit, accept: deps.accept,
         subscription: deps.subscription,
         save: persist, render,
-        files: async (email, draft) => {
-          const meta = draft ? {
-            date: draft.date,
-            vendor: draft.vendor || '',
-            desc: draft.description || draft.vendor || 'Email receipt',
-            cat: draft.category || 'Other',
-            amount: draft.amount,
-            currency: draft.currency,
-          } : null;
-          const plainBody = new File(
-            [`From: ${email.from}\nSubject: ${email.subject}\nDate: ${email.date}\n\n${email.body}`],
-            'email.txt',
-            { type: 'text/plain' }
-          );
-          const htmlBody = deps.formatEmailHtml ? deps.formatEmailHtml(email, draft || {}) : plainBody;
-          const isPdf = p => /pdf/i.test(p?.mime || '') || /\.pdf$/i.test(p?.name || '');
-          const parts = Array.isArray(email.fileParts) ? email.fileParts : [];
-          // An attachment the reader had to skip (over 12 MB, or it would not
-          // download) has no bytes to file. It keeps its slot, empty, so the other
-          // files still line up with their attachments — and it must not block the
-          // receipt: the email body and the other files are filed, and the Gmail
-          // link on the expense still leads to the original.
-          const attachmentEntries = parts.map((part, index) => {
-            if (!part.base64 || !/^(text\/plain|image\/|application\/pdf)$/i.test(String(part.mime || '').split(';')[0].trim())) {
-              return { kind: 'att', attIndex: index, skipped: true, name: '', isPdf: isPdf(part) };
-            }
-            const file = new File([decodeGmailBase64(part.base64)], part.name, { type: part.mime });
-            return {
-              kind: 'att',
-              attIndex: index,
-              localFile: file,
-              cloudFile: file,
-              name: `${index}-${part.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`,
-              isPdf: isPdf(part),
-            };
-          });
-          // Save PDFs first, then images, then the email body so the primary
-          // file index (index 0) goes to the strongest receipt document.
-          const orderedEntries = [
-            ...attachmentEntries.filter(e => !e.skipped && e.isPdf),
-            ...attachmentEntries.filter(e => !e.skipped && !e.isPdf),
-            ...attachmentEntries.filter(e => e.skipped),
-            { kind: 'body', localFile: htmlBody, cloudFile: plainBody, name: 'email.txt' },
-          ];
-          const output = [];
-          const attachmentRefs = parts.map(() => '');
-          let bodyRef = '';
-          let hasCloud = false;
-          let savedIdx = 0;
-          if (!email.savedFiles) email.savedFiles = {};
-          for (const entry of orderedEntries) {
-            if (!active() || uid !== owner) throw new Error('Sign in as the same publisher to finish importing');
-            if (entry.skipped) { output.push(''); continue; }
-            if (!email.savedFiles[entry.name]) {
-              let saved = deps.saveLocal
-                ? await deps.saveLocal(entry.localFile, meta ? { ...meta, index: savedIdx } : null)
-                : '';
-              if (!saved) {
-                let timer;
-                try {
-                  const path = `email-imports/${encodeURIComponent(email.account)}/${email.id}/${entry.name}`;
-                  saved = await Promise.race([
-                    deps.upload(entry.cloudFile, path),
-                    new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Receipt upload timed out. Retry pending imports.')), 45000); }),
-                  ]);
-                  if (!saved) throw new Error('Receipt upload did not return a file link');
-                } finally { clearTimeout(timer); }
-              }
-              email.savedFiles[entry.name] = saved;
-              await persist();
-            }
-            const ref = email.savedFiles[entry.name];
-            if (typeof ref === 'string' && /^https?:\/\//i.test(ref) && /firebasestorage/i.test(ref)) hasCloud = true;
-            if (entry.kind === 'att') attachmentRefs[entry.attIndex] = ref;
-            else bodyRef = ref;
-            savedIdx++;
-          }
-          return { bodyRef, attachmentRefs, hasCloud };
-        },
+        files: (email, draft) => saveEmailFiles(email, draft, owner),
       });
       for (const draft of state.drafts) {
         if (!queuedBefore.has(draft.id)) continue;
@@ -2230,4 +2277,4 @@ async function resumeReceiptImports() {
   finally { flushing = false; flushAgain = false; render(); }
 }
 
-export { startReceiptFinder, mountReceiptFinder, stopReceiptFinder, resumeReceiptImports };
+export { addFoundReceipt, dropFoundReceipt, foundReceiptsFor, startReceiptFinder, mountReceiptFinder, stopReceiptFinder, resumeReceiptImports };

@@ -1,6 +1,7 @@
 // Pure receipt discovery and review rules. Missing evidence stays missing.
 import { roundCents } from './money.js';
 import { scanDateConcern } from './receipt-scan-checks.js';
+import { gstFromTaxLines } from './receipt-gst.js';
 import { localDay } from './calendar-day.js';
 import { receiptWarnings, craRecordGaps, isSpotCheck } from './receipt-signals.js';
 
@@ -285,7 +286,9 @@ export function receiptExpense(draft, rate, receiptFiles = []) {
     : (Array.isArray(receiptFiles) ? receiptFiles.filter(Boolean) : []);
   const hasCloud = !!(structured && receiptFiles.hasCloud)
     || ordered.some(r => /^https?:\/\//i.test(String(r || '')) && /firebasestorage/i.test(String(r || '')));
+  const gst = gstFromTaxLines(draft.taxLines, draft.amount);
   return {
+    ...(gst == null ? {} : { gst }),
     id: draft.id, receiptImportId: draft.id, desc: draft.description || draft.vendor, vendor: draft.vendor,
     cat: draft.category, date: draft.date, ref: draft.reference, currency: draft.currency,
     amount: draft.amount, origCurrency: draft.currency, origAmount: draft.amount,
@@ -305,7 +308,7 @@ export function receiptExpense(draft, rate, receiptFiles = []) {
 }
 
 // Concurrent tabs must not replace each other's outbox. Imported state is
-// monotonic, and otherwise only an actually edited draft gets a new timestamp.
+// monotonic (except a receipt added to a cost by hand, which Undo takes back), and otherwise only an actually edited draft gets a new timestamp.
 //
 // A key merely missing from `incoming` may be one another tab added, so absence
 // never removes anything — which also meant a cleared failure or a dropped
@@ -319,7 +322,7 @@ export function mergeFinderSnapshot(previous, incoming) {
   const drafts = new Map((previous.drafts || []).map(row => [row.id, row]));
   for (const row of next.drafts || []) {
     const old = drafts.get(row.id);
-    if (!old || row.status === 'imported' || (old.status !== 'imported' && (row.updatedAt || 0) >= (old.updatedAt || 0))) drafts.set(row.id, row);
+    if (!old || row.status === 'imported' || ((old.status !== 'imported' || old.joinedTo) && (row.updatedAt || 0) >= (old.updatedAt || 0))) drafts.set(row.id, row);
   }
   const emails = { ...previous.emails };
   for (const key of removed?.emails || []) delete emails[key];

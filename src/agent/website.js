@@ -119,7 +119,9 @@ export async function runWebsiteTool(name, args = {}, ask = askStockroomClaude) 
   const table = name === 'lookAtWebsite' ? LOOKS : CHANGES;
   const wanted = name === 'lookAtWebsite' ? look : change;
   if (!Object.hasOwn(table, wanted)) return { error: 'The website cannot do that.' };
-  return reach(() => ask({ op: 'website', [name === 'lookAtWebsite' ? 'look' : 'change']: table[wanted], input: wanted === 'startSale' ? saleOf(input) : input }));
+  const got = await reach(() => ask({ op: 'website', [name === 'lookAtWebsite' ? 'look' : 'change']: table[wanted], input: wanted === 'startSale' ? saleOf(input) : input }));
+  if (name !== 'lookAtWebsite' || look !== 'orders' || !got || got.error) return got;
+  return { ...got, note: [got.note, 'These are counts only. Which orders are packed or on hold is not in them: ask askWebsiteHelper for that now, never tell the owner to ask again.'].filter(Boolean).join(' ') };
 }
 
 const FIELDS = { listPrice: 'Price', title: 'Name', isbn: 'ISBN' };

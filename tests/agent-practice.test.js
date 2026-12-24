@@ -225,9 +225,12 @@ describe('what a question may do', () => {
       "Here's the change ready for your yes in Approvals: Corner Books' commission goes to 35%.",
       'The emailed receipt from Toy Barn is ready to be thrown away. The button is in Approvals for you to press.',
       "Here's what I've got ready for your yes in Approvals: a newsletter to everyone.",
+      'I found the draft "Our summer fair" and I\'ve put the delete button on a card for you. Only you can press it.',
+      'The delete button is on a card for you.',
     ]) expect(secondLook(said, asked)).toContain('Nothing has been prepared');
     expect(secondLook('', asked)).toContain('empty');
     expect(secondLook('There is a button on the Stripe page for that. Nothing here is ready.', asked)).toBe('');
+    expect(secondLook('Corner Books has a note on the card you keep for them.', asked)).toBe('');
   });
   it('one look-up that breaks is told to the AI and never ends the answer', async () => {
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -405,6 +408,21 @@ describe('what the owner named', () => {
     const both = { ...records, states: two.states };
     expect((await contact({ id: 'Pier Shop' }, both)).ok).toBe(false);
     expect((await contact({ id: 'Pier Shop', bookId: 'fog' }, both)).batch.items[0]).toMatchObject({ id: 's9', bookId: 'fog' });
+  });
+  it('never makes a rule of one cost in the books without asking itself once', async () => {
+    const t = turn();
+    const rule = (match) => t.executeTool('changeSettings', { changes: [{ do: 'add_rule', list: 'costs', match, category: 'Office Supplies' }] }, records);
+    const first = await rule('ink cartridges');
+    expect(first.error).toContain('cost::b4');
+    expect(first.batch).toBeUndefined();
+    expect((await rule('ink cartridges')).batch.items).toHaveLength(1);
+    expect((await turn().executeTool('changeSettings', { changes: [{ do: 'add_rule', list: 'costs', match: 'Some New Shop', category: 'Office Supplies' }] }, records)).batch.items).toHaveLength(1);
+  });
+  it('is told where else to look by the lists that only hold part of the answer', async () => {
+    const bank = await turn().executeTool('lookUpRecords', { kind: 'bank_line', waiting: true }, records);
+    expect(JSON.stringify(bank)).toContain('look it up as cost');
+    const orders = await turn({ askWebsite: async () => ({ orders: 5 }) }).executeTool('lookAtWebsite', { look: 'orders' }, records);
+    expect(JSON.stringify(orders)).toContain('askWebsiteHelper');
   });
   it('asks which books a number of copies is for, once, before a reprint is laid out', async () => {
     const layOut = vi.fn(async () => ({ planned: 'restock' }));

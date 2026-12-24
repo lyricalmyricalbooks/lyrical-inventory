@@ -1518,6 +1518,7 @@
     </button>
     <span class="fm-sync today-sync" id="today-sync" role="status" aria-live="polite"></span>
   </div>
+  <div id="today-tax" hidden></div>
   <h2 class="today-next-head">Next up</h2>
   <div class="today-grid">
     <button type="button" class="today-card today-card-ink" onclick="switchTab('pos')">
@@ -2248,6 +2249,7 @@
           </div>
           <div class="form-group" id="pub-exp-ref-group"><label for="exp-ref">Receipt / ref</label><input type="text" id="exp-ref" placeholder="optional"></div>
         </div>
+        <div class="form-group gst-field" hidden><label for="exp-gst">GST or HST in it</label><input type="number" inputmode="decimal" id="exp-gst" step="0.01" min="0" placeholder="As printed on the receipt"></div>
       </div>
       <div class="receipt-panel" id="exp-file-group">
         <div class="panel-label">Receipts <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--text3);">(optional — add as many as you need)</span></div>
@@ -3115,6 +3117,7 @@
             <input type="number" inputmode="decimal" id="tc-exp-amount" step="0.01" min="0" placeholder="0.00" style="flex:1;">
           </div>
         </div>
+        <div class="form-group gst-field" hidden><label for="tc-exp-gst">GST or HST in it</label><input type="number" inputmode="decimal" id="tc-exp-gst" step="0.01" min="0" placeholder="As printed on the receipt"></div>
       </div>
       <div class="receipt-panel" id="tc-exp-file-group">
         <div class="panel-label">Receipt <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--text3);">(optional)</span></div>
@@ -3286,8 +3289,8 @@
   <div id="tc-ledger-pagination"></div>
   </div> <!-- /#tc-sec-ledger -->
 
-  <!-- YEAR END: the stock count for the tax return, drawn by src/features/stock-count.js -->
-  <div id="tc-sec-yearend" role="tabpanel" aria-labelledby="btn-tctab-yearend" style="display:none;"><div id="yc-root"><p class="tc-field-hint" role="status">Working out your stock…</p></div></div>
+  <!-- YEAR END: the stock count for the tax return, drawn by src/features/stock-count.js, the GST/HST return, by gst-return.js, and the income tax lines, by income-tax.js -->
+  <div id="tc-sec-yearend" role="tabpanel" aria-labelledby="btn-tctab-yearend" style="display:none;"><nav id="ye-nav" aria-label="Year end pages"></nav><div id="pack-root" class="ye-pane"><p class="tc-field-hint" role="status">Adding up your year…</p></div><div id="yc-root" class="ye-pane" hidden></div><div id="gst-root" class="ye-pane" hidden></div><div id="inc-root" class="ye-pane" hidden></div><div id="slip-root" class="ye-pane" hidden></div></div>
 
   <!-- MISSING COSTS — costs the business had with no record of them.
        Findings are gaps in the publisher's own records, never tax advice. -->
@@ -5650,6 +5653,7 @@
       </div>
       <div class="form-group"><label for="edit-exp-date">Date</label><input id="edit-exp-date" type="date"></div>
     </div>
+    <div class="form-group gst-field" style="margin-bottom:12px;" hidden><label for="edit-exp-gst">GST or HST in it</label><input id="edit-exp-gst" type="number" inputmode="decimal" step="0.01" min="0" placeholder="As printed on the receipt"></div>
     <div class="form-group" id="edit-exp-trip-group" style="margin-bottom:12px;">
       <label for="edit-exp-trip">Trip / Project (optional)</label>
       <div class="tc-trip-picker-wrapper">
