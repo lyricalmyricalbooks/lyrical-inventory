@@ -113,9 +113,8 @@ Scheduled code-health tasks name a file, line and issue from a snapshot that is 
 - A profit-sharing author's share is worked out on the full sale price, before Stripe card fees.
 
 ## General Principles
-- Prefer action over investigation when intent is clear.
-- If the user asks for something, assume they know what they want.
-- Only ask clarifying questions if the request is genuinely ambiguous.
+- Act when intent is clear; else ask.
+- **No AI test or practice without the owner's yes to that run and its price**, and no automatic starts. `tests/paid-ai.test.js` lists what may reach one.
 
 ## Commit messages feed the in-app "What's new" list
 The owner reads recent commits in the app's **What's new** window ([src/lib/whats-new.js](src/lib/whats-new.js)). Whenever a change is something they will notice, add these lines to the commit body (and the PR body, so a squash-merge keeps them), written in plain language with no code terms:
