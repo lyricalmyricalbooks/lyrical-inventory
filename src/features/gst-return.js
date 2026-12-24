@@ -14,6 +14,7 @@ import { downloadCsv } from '../lib/download.js';
 import { allCanonicalExpenses } from '../lib/expense-categories.js';
 import { REGISTER_AT, buildReturn, currentPeriod, invoiceTaxOf, periodsFor, returnCsvRows, salesOf, smallSupplier, suggestedGst } from '../lib/gst-return.js';
 import { escapeHtml } from '../lib/html.js';
+import { redrawInPlace } from '../lib/redraw-in-place.js';
 import { typedGst } from '../lib/receipt-gst.js';
 import { isTestBookEntry } from '../lib/test-book.js';
 
@@ -166,18 +167,9 @@ function renderGst({ fresh = false } = {}) {
   const el = root();
   if (!el || isAuthor()) return;
   wire();
-  const at = el.contains(document.activeElement) ? document.activeElement : null;
-  if (!fresh && at instanceof HTMLInputElement && at.value !== at.defaultValue) return;
   const s = settings();
   const ready = s.registered === 'no' || (s.registered === 'yes' && s.often);
-  const html = asking || !ready ? questionsHtml() : s.registered === 'yes' ? returnHtml() : notRegisteredHtml();
-  if (el.dataset.drawn === html) return;
-  const help = el.querySelector('.gst-help')?.open;
-  const same = at && (at.id ? `#${CSS.escape(at.id)}` : at.dataset.action ? `[data-action="${at.dataset.action}"]${['line', 'group', 'value'].filter((k) => at.dataset[k]).map((k) => `[data-${k}="${at.dataset[k]}"]`).join('')}` : '');
-  el.innerHTML = html;
-  el.dataset.drawn = html;
-  if (help) { const fold = el.querySelector('.gst-help'); if (fold) fold.open = true; }
-  if (same) el.querySelector(same)?.focus({ preventScroll: true });
+  redrawInPlace(el, () => (asking || !ready ? questionsHtml() : s.registered === 'yes' ? returnHtml() : notRegisteredHtml()), { fresh });
 }
 
 const redraw = () => setTimeout(() => renderGst({ fresh: true }), 0); // after the focus has moved on
