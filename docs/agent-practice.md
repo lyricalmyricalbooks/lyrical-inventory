@@ -164,3 +164,12 @@ Julian asked for plain on/off switches so no AI can spend while off. Assistant â
 - **Website AI**: the website's own switch, pressed through `stockroomClaude` op `website` `{ switch: { site } }`.
 - A new way to ask an AI must call `assertAiOn` first, in the browser and on the server.
 - Not covered: receipt timers inside an old Google Sheet script, which use that script's own key.
+
+## How an answer looks (25 December 2026)
+
+One card per answer (owner approved the drawing): the answer in big type on top, what it rests on below, at most one black
+button. `src/agent/answer-shape.js` reads the shape from ordinary words (a bold figure, "Name: detail" lists, a simple
+table, numbered steps, a question with choices), `views/answer-view.js` draws it, `answers.css` styles it. An unknown shape
+is a plain card with every word in it, so nothing is lost and the AI's instructions never need to change for looks. A
+colour means one thing: apricot needs you, mint money or done, sky stock and orders, lilac working, pale red can't be
+undone or failed. The website's Assistant follows the same rules in its own `assistant/answerShape.ts`.

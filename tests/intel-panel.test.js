@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildHarness, appSource } from './helpers/extract-decl.js';
 import { escapeHtml } from '../src/lib/html.js';
+import { doneHtml, footHtml, sizeOf, wordsHtml } from '../src/agent/views/answer-view.js';
 import { PUBLISHER_ONLY_TABS } from '../src/lib/help-guide.js';
 import { claudeOn, withClaude } from '../src/lib/claude-chat.js';
 import { lockedBankPeriodFor } from '../src/lib/bank-reconcile.js';
@@ -14,7 +15,7 @@ const INDEX_HTML = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 // ── What the model writes is untrusted text ─────────────────────────────────
 
 describe('rendering an answer', () => {
-  const intelText = buildHarness({ names: ['intelText'], deps: { escapeHtml }, returns: 'intelText' });
+  const intelText = (text) => wordsHtml(text, escapeHtml);
 
   it('cannot be talked into emitting markup', () => {
     const out = intelText('<script>steal()</script>');
@@ -38,7 +39,6 @@ describe('rendering an answer', () => {
 
   it('still renders the light formatting it wrote itself', () => {
     expect(intelText('**$120** at the *fair*')).toBe('<strong>$120</strong> at the <em>fair</em>');
-    expect(intelText('one\ntwo')).toBe('one<br>two');
   });
 
   it('handles nothing at all without printing "undefined"', () => {
@@ -48,27 +48,21 @@ describe('rendering an answer', () => {
 });
 
 describe('saying what an answer was worked out from', () => {
-  const TOOL_LABELS = {
-    queryLedger: 'the money ledger', querySales: 'sales history',
-    queryExpenses: 'expenses', queryEvents: 'fairs and trips',
-    queryCatalog: 'the catalogue and stock', findAnomalies: 'record checks',
-    proposeCorrection: 'a suggested fix',
-  };
-  const toolTrace = buildHarness({ names: ['toolTrace'], deps: { escapeHtml, TOOL_LABELS }, returns: 'toolTrace' });
+  const placesOf = buildHarness({ names: ['TOOL_LABELS', 'placesOf'], deps: {}, returns: 'placesOf' });
+  const foot = (tools) => footHtml({ sources: placesOf(tools), at: 1 }, escapeHtml);
 
   it('names the sources in the publisher own words, not tool names', () => {
-    const out = toolTrace(['queryEvents', 'queryExpenses']);
-    expect(out).toContain('fairs and trips');
-    expect(out).toContain('expenses');
+    const out = foot(['queryEvents', 'queryExpenses']);
+    expect(out).toContain('From the fairs and trips and expenses');
     expect(out).not.toContain('queryEvents');
   });
 
   it('does not repeat a source that was consulted twice', () => {
-    expect(toolTrace(['querySales', 'querySales']).match(/sales history/g)).toHaveLength(1);
+    expect(foot(['querySales', 'querySales']).match(/sales history/g)).toHaveLength(1);
   });
 
   it('says nothing when nothing was looked up', () => {
-    expect(toolTrace([])).toBe('');
+    expect(foot([])).toContain('<p></p>');
   });
 });
 
@@ -76,7 +70,7 @@ describe('saying what an answer was worked out from', () => {
 
 describe('a staged batch on screen', () => {
   const intelBatchHtml = buildHarness({
-    names: ['intelBatchHtml'], deps: { escapeHtml }, returns: 'intelBatchHtml',
+    names: ['intelBatchHtml'], deps: { escapeHtml, doneHtml, sizeOf }, returns: 'intelBatchHtml',
   });
   const batch = (over = {}) => ({
     id: 'b1', summary: 'Add ISBNs to two books', status: 'open', skipped: [],

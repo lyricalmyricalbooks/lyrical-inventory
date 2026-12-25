@@ -33,7 +33,7 @@ export const LOOKS = names(`
   triggerPwaUpdate updateBookModalFinancials updateCampaignPreview updateConsignPaymentPreview updateConsignSalePreview
   updateGratuityExpenseHint updateGratuitySourceHint updateRecurringPreview updateSendPreview updateShippoBaseSpecsFromInputs
   updateShippoCustomsTotalHint updateSingleBookPaymentQR verifyUrl todo.only clearCustomerFilter clearCustomerFilters jsArg
-  fillArtistPayoutFull toggleArtistPayoutForm intel.apply intel.copy intel.dismiss intel.preview intel.provider intel.retry intel.scrollTo
+  fillArtistPayoutFull toggleArtistPayoutForm intel.apply intel.dismiss intel.preview intel.provider intel.scrollTo
   intel.select intel.starter intel.toggle addInvoiceBookLine removeInvoiceItem updateInvoiceItem viewInvoice viewLocalReceipt lc.edit
   lc.filter lc.fold lc.more lc.open lc.quietopen lc.amount lc.category lc.currency lc.date lc.price lc.ask organizerReadUnclear
   chooseOrganizerSource toggleOrganizerSkip exp.all exp.more localRefPath applyDirectGmailPresetQuery applyGmailPresetQuery

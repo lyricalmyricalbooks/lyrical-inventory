@@ -10,6 +10,7 @@ import { JOB_MENU } from './jobs.js';
 import { createGiven } from './given.js';
 import { websiteAdmin } from '../lib/app-switch.js';
 import './home.css';
+import './answers.css';
 
 const CONVERSATION = ['#intel-disclosure', '#intel-privacy-line', '#intel-notice', '.intel-panel'];
 const JUST_NOW = 3600000;
@@ -289,6 +290,18 @@ export function createHome(host) {
       paintRecord();
       el('ag-wrong')?.focus();
       el('ag-wrong-form')?.scrollIntoView?.({ block: 'center' });
+    },
+    // From under an answer: its place in the record, with the box to say what it should have said.
+    async 'not-right'(id) {
+      unmark();
+      view = 'record';
+      open = id;
+      mark.open = list().some((e) => e.key === id && e.ai && !e.wrong);
+      host.redraw();
+      const box = el('ag-wrong');
+      box?.focus();
+      box?.scrollIntoView?.({ block: 'center' });
+      await loadRecord();
     },
     'wrong-cancel'() {
       const box = el('ag-wrong');
