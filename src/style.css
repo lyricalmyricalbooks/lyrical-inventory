@@ -19647,49 +19647,10 @@ a.notif-action:hover { text-decoration: underline; }
   font-feature-settings: "tnum" 1, "zero" 1;
   font-size: 0.94em;
 }
-.intel-msg.is-thinking .intel-msg-body { display: flex; flex-direction: column; gap: var(--space-2); }
-
-/* What the answer was worked out from. */
-.intel-trace {
-  font-size: var(--text-3xs);
-  color: var(--content-muted);
-  letter-spacing: var(--tracking-label);
-  padding-top: var(--space-1);
-}
-
-/* A staged correction, awaiting a yes or a no. */
-.intel-proposal {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  background: var(--surface-sunken);
-  border:var(--stroke-hair) solid var(--border-default);
-  border-radius: var(--r3);
-  padding: var(--space-4);
-  /* A left inset rather than a tinted fill: the wash costs the figures their
-     contrast, which UX_PATTERNS.md measured at 4.25:1. */
-  box-shadow: inset 3px 0 0 var(--status-active);
-}
-.intel-proposal.is-settled { box-shadow: inset 3px 0 0 var(--border-strong); opacity: 0.82; }
-.intel-proposal-head { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
-.intel-proposal-head strong { color: var(--content-primary); font-size: var(--text-sm); }
-.intel-proposal-diff {
-  display: grid;
-  grid-template-columns: minmax(6rem, auto) 1fr;
-  gap: var(--space-1) var(--space-3);
-  margin: 0;
-  font-size: var(--text-xs);
-}
-.intel-proposal-diff dt { color: var(--content-muted); }
-.intel-proposal-diff dd { margin: 0; color: var(--content-secondary); }
-.intel-proposal-diff dd strong { color: var(--content-primary); }
 .intel-fig {
   font-family:var(--font-mono);
   font-feature-settings: "tnum" 1, "zero" 1;
 }
-.intel-proposal-why { margin: 0; font-size: var(--text-xs); color: var(--content-secondary); font-style: italic; }
-.intel-proposal-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
-
 /* Nothing asked yet. The starter questions themselves now live in the rail
    (.intel-rail-btn), so this is just the welcome. */
 .intel-empty { min-height: 100%; justify-content: center; }
@@ -19813,72 +19774,9 @@ a.notif-action:hover { text-decoration: underline; }
   box-shadow: var(--elev-3);
 }
 .intel-thread { background: var(--surface-card); }
-.intel-msg-who,
-.intel-trace { color: var(--content-muted); }
-.intel-msg.is-app { gap: var(--space-3); }
-.intel-msg.is-app .intel-msg-body {
-  border-left: 2px solid var(--gold);
-  border-radius: 0;
-  padding: var(--space-1) 0 var(--space-1) var(--space-4);
-  color: var(--content-primary);
-}
-/* The assistant's mark — a flat flare disc with ink on it, the same pairing
-   as the gold button, so it reads on paper in both themes. */
-.intel-msg-avatar {
-  flex: 0 0 auto;
-  width: 1.75rem;
-  height: 1.75rem;
-  margin-top: 2px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: var(--gold);
-  color: var(--ink);
-  font-family:var(--font-ui);
-  font-weight: 700;
-  font-size: 0.8rem;
-}
-/* Hover-revealed rather than hidden outright: opacity, not display, so a
-   keyboard user tabbing to the button still finds it. */
-.intel-msg-actions { display: flex; gap: var(--space-1); margin-top: var(--space-2); opacity: 0.55; }
-.intel-msg.is-app:hover .intel-msg-actions,
-.intel-msg-actions:focus-within { opacity: 1; }
-.intel-msg-action {
-  width: 26px;
-  height: 26px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  border-radius: var(--r);
-  background: none;
-  color: var(--content-secondary);
-  font-size:var(--text-base);
-  cursor: pointer;
-  /* Same padded-hit-area trick as .intel-tick: a comfortable tap target
-     without the icon itself growing. */
-  box-shadow: 0 0 0 8px transparent;
-}
-.intel-msg-action:hover,
-.intel-msg-action:focus-visible { background: var(--surface-inset); color: var(--gold-text); }
-
-/* A failed turn: the status family's own ink on its own tint, which is
-   correct on paper in both themes now that the panel is paper. */
-.intel-error {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  border-left: 2px solid var(--red);
-  background: var(--red-bg);
-  border-radius: 0;
-}
-.intel-error-body { color: var(--content-primary); font-size: var(--text-sm); line-height: var(--leading-normal); }
-
+.intel-msg-who { color: var(--content-muted); }
 /* A beat of highlight when the rail jumps back to an earlier question. */
-.intel-msg-flash .intel-msg-body,
-.intel-msg-flash .intel-error {
+.intel-msg-flash .intel-msg-body {
   outline: 2px solid var(--gold);
   outline-offset: 3px;
   border-radius: var(--r2);
@@ -19942,8 +19840,6 @@ a.notif-action:hover { text-decoration: underline; }
 @container (max-width: 34rem) {
   .intel-thread { min-height: 22rem; padding: var(--space-4); }
   .intel-msg-content { max-width: 100%; }
-  .intel-proposal-diff { grid-template-columns: 1fr; gap: 0; }
-  .intel-proposal-diff dt { margin-top: var(--space-2); }
   /* Share the thread's side padding so the question box, the footnote and the
      messages above all hang from one left edge (the box used to sit 8px wider). */
   .intel-composer { margin: 0 var(--space-4) var(--space-3); }
@@ -19964,32 +19860,7 @@ a.notif-action:hover { text-decoration: underline; }
 #intel-disclosure[hidden],
 .intel-notice[hidden] { display: none; }
 
-/* ── Intelligence: a staged batch of changes ────────────────────────────────
-   The old card described one correction as a definition list. A batch needs a
-   table, because the question the publisher is answering changed: not "is this
-   right?" but "which of these are right?" — and that is a scanning job, so the
-   old and new values have to line up in columns. */
-
-.intel-edits {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-xs);
-}
-.intel-edits td {
-  padding: var(--space-2) var(--space-2);
-  border-top:var(--stroke-hair) solid var(--border-subtle);
-  vertical-align: top;
-}
-.intel-edits tr:first-child td { border-top: 0; }
-
-/* A row the publisher has unticked stays visible and legible — greying it out
-   into unreadability would hide what they are choosing not to do. */
-.intel-edit.is-off .intel-edit-what,
-.intel-edit.is-off .intel-edit-was,
-.intel-edit.is-off .intel-edit-now { opacity: 0.45; text-decoration: line-through; }
-.intel-edit-note.is-off { display: none; }
-
-.intel-edit-tick { width: 2.25rem; }
+/* ── Intelligence: the tick on one of a batch of changes ── */
 .intel-tick {
   width: 22px; height: 22px;
   display: inline-flex; align-items: center; justify-content: center;
@@ -20009,64 +19880,15 @@ a.notif-action:hover { text-decoration: underline; }
 .intel-tick:hover { transform: translateY(-1px); }
 .intel-tick:active { transform: scale(0.94); }
 
-.intel-edit-what { display: flex; flex-direction: column; gap: 2px; }
-.intel-edit-record { color: var(--content-primary); font-weight: 600; }
-.intel-edit-field { color: var(--content-secondary); }
-.intel-edit-book { color: var(--content-muted); font-size: var(--text-3xs); }
-.intel-money-flag {
-  display: inline-block;
-  min-width: 15px; text-align: center;
-  border-radius: var(--r);
-  background: var(--status-active);
-  color: var(--on-status);
-  font-size: var(--text-3xs); font-weight: 700;
-}
-.intel-edit-was { color: var(--content-muted); text-align: right; white-space: nowrap; }
-.intel-edit-now { color: var(--content-primary); text-align: right; white-space: nowrap; }
-.intel-edit-note td { color: var(--content-muted); font-size: var(--text-3xs); border-top: 0; padding-top: 0; }
-
-.intel-proposal-warn {
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--r2);
-  background: var(--status-active-bg);
-  color: var(--content-secondary);
-  font-size: var(--text-xs);
-  box-shadow: inset 3px 0 0 var(--status-active);
-}
-.intel-rejected { font-size: var(--text-xs); color: var(--content-secondary); }
-.intel-rejected summary { cursor: pointer; color: var(--content-muted); }
-.intel-rejected ul { margin: var(--space-2) 0 0; padding-left: var(--space-4); display: flex; flex-direction: column; gap: 4px; }
-
-@container (max-width: 34rem) {
-  /* Stack the before/after under the record rather than letting three columns
-     crush the names into one word per line. */
-  .intel-edits, .intel-edits tbody, .intel-edits tr, .intel-edits td { display: block; width: auto; }
-  .intel-edit { position: relative; padding-left: 2.25rem; border-top:var(--stroke-hair) solid var(--border-subtle); }
-  .intel-edits td { border-top: 0; padding: 2px 0; }
-  .intel-edit-tick { position: absolute; left: 0; top: var(--space-2); }
-  .intel-edit-was, .intel-edit-now { text-align: left; }
-  .intel-edit-was::before { content: 'Now: '; color: var(--content-muted); }
-  .intel-edit-now::before { content: 'Becomes: '; color: var(--content-muted); }
-}
-
 /* ── Intelligence: the backup provider ──────────────────────────────────────
    The panel can fall back to a second AI service when Google will not answer.
-   Two small pieces of chrome go with that: marking the setting as optional, so
-   nobody thinks the panel needs it, and marking an answer that came from the
-   backup, because a figure from a different model deserves to be identifiable
-   rather than blending in with the rest. */
+   The setting is marked as optional, so nobody thinks the panel needs it. */
 
 .tc-form-optional {
   color: var(--content-muted);
   font-weight: 400;
   text-transform: none;
   letter-spacing: 0;
-}
-
-.intel-via {
-  color: var(--status-active);
-  font-style: italic;
 }
 
 /* ── Missing Costs ──────────────────────────────────────────────────────────

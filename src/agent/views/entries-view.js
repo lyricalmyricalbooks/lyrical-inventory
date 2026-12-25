@@ -1,6 +1,7 @@
 // The card for what the owner said happened: one row for each thing to record, read against the records as they are now.
 // Pure string builder; intel.js draws it, agent/record-entries.js saves it.
 import { fmt } from '../../lib/money.js';
+import { doneHtml } from './answer-view.js';
 
 const svg = (d) => `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const SHOP = '<path d="M4 10v10h16V10M3 10l2-6h14l2 6a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0M10 20v-5h4v5"/>';
@@ -70,13 +71,22 @@ export function entriesHtml(b, card, esc) {
   const opts = { b, esc, open, several: card.rows.length > 1, saved: done && b.saved, say };
   const total = card.money && [card.money.in ? `<span>Money in <b class="intel-fig">${esc(fmt(card.money.in, card.money.cur))}</b></span>` : '', card.money.out ? `<span>Money out <b class="intel-fig">${esc(fmt(card.money.out, card.money.cur))}</b></span>` : ''].join('');
   const title = card.rows.length === 1 ? say.one : `${card.rows.length} ${say.many}`;
-  return `<section class="ag-entries${open ? '' : ' is-settled'}" data-proposal="${esc(b.id)}" aria-label="${esc(title)}">
+  const list = `<ul>${card.rows.map((r) => rowHtml(r, opts)).join('')}</ul>${total ? `<p class="ag-entries-total">${total}</p>` : ''}`;
+  if (!open) {
+    // A single thing says what it was; several are counted, with the list a press away.
+    const missed = done && b.saved ? card.rows.filter((r) => !r.off && !b.saved.includes(r.ref)).length : 0;
+    return doneHtml({
+      id: b.id, cls: 'ag-entries', title: card.rows.length === 1 ? card.rows[0].line.title : title, tag: missed ? `${missed} not saved` : tag, tone: missed ? 'apricot' : done && !b.undone ? 'mint' : 'plain',
+      says: b.problem ? `<p class="ag-problem">${esc(b.problem)}</p>` : '',
+      undo: done && !b.undone && b.agentId ? `<button type="button" class="ag-b" data-agent="undo-entries" data-key="execution-${esc(b.agentId)}">Undo</button>` : '',
+      more: list, moreTitle: say === WORDS.change ? 'What changed' : done ? 'What was recorded' : 'What it was',
+    }, esc);
+  }
+  return `<section class="ag-entries" data-look="apricot" data-proposal="${esc(b.id)}" aria-label="${esc(title)}">
     <header><h4>${title}</h4><span class="ag-tag" data-tone="${tone}">${tag}</span></header>
-    <ul>${card.rows.map((r) => rowHtml(r, opts)).join('')}</ul>
-    ${total ? `<p class="ag-entries-total">${total}</p>` : ''}
+    ${list}
     ${b.problem ? `<p class="ag-problem">${esc(b.problem)}</p>` : ''}
-    ${open && b.rejected?.length ? `<div class="ag-entries-left"><strong>Not on this card</strong>${b.rejected.map((r) => `<p>${esc(r.reason)}</p>`).join('')}</div>` : ''}
-    ${open ? `<div class="ag-answer"><button type="button" class="ag-b ag-b-ink" data-action="intel.apply" data-batch="${esc(b.id)}"${count && !card.blocked ? '' : ' disabled'}>${count === 1 ? say.yes : count ? `${say.all} ${count}` : 'Nothing ticked'}</button><button type="button" class="ag-b" data-action="intel.dismiss" data-batch="${esc(b.id)}">Leave it out</button></div>` : ''}
-    ${done && !b.undone && b.agentId ? `<div class="ag-answer"><button type="button" class="ag-b ag-b-sm" data-agent="undo-entries" data-key="execution-${esc(b.agentId)}">Undo</button></div>` : ''}
+    ${b.rejected?.length ? `<div class="ag-entries-left"><strong>Not on this card</strong>${b.rejected.map((r) => `<p>${esc(r.reason)}</p>`).join('')}</div>` : ''}
+    <div class="ag-answer"><button type="button" class="ag-b ag-b-ink" data-action="intel.apply" data-batch="${esc(b.id)}"${count && !card.blocked ? '' : ' disabled'}>${count === 1 ? say.yes : count ? `${say.all} ${count}` : 'Nothing ticked'}</button><button type="button" class="ag-b" data-action="intel.dismiss" data-batch="${esc(b.id)}">Leave it out</button></div>
   </section>`;
 }

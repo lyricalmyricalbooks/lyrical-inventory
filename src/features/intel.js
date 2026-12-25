@@ -24,6 +24,7 @@ import {
 } from '../main.js';
 import { BOOKS, states } from '../core/store.js';
 import { bulkModes, previewBulk } from '../lib/intel-bulk.js';
+import { coverHtml } from './bento.js';
 import { recognizedRevenueOf } from './dashboard.js';
 import { escapeHtml } from '../lib/html.js';
 import { localDay } from '../lib/calendar-day.js';
@@ -34,6 +35,8 @@ import { assistantRules } from '../agent/rules.js';
 import { questionTools } from '../agent/toolset.js';
 import { onScreen } from '../agent/jobs.js';
 import { READ_THIS, givenBlock, givenSentHtml, shortGiven } from '../agent/given.js';
+import { answerHtml, doneHtml, footHtml, lookingHtml, oopsHtml, sizeOf, wordsHtml } from '../agent/views/answer-view.js';
+import { plainWords } from '../agent/answer-shape.js';
 import { FACE } from '../agent/views/note-view.js';
 import { entriesHtml } from '../agent/views/entries-view.js';
 import { pressHtml } from '../agent/views/press-view.js';
@@ -180,100 +183,56 @@ function questionFor(model) {
 
 // ── RENDERING ────────────────────────────────────────────────────────────────
 
-/**
- * Model output is untrusted text and is escaped before anything else happens.
- *
- * Deliberately NOT parseMarkdownToHtml() from opencall.js: that one restores
- * `<span style>` and `<mark style>` from its input on purpose, which is right
- * for the Open Call template editor where the publisher wrote the text, and
- * wrong here where a remote service did. This only ever emits tags it wrote
- * itself, so nothing in the model's reply can become markup.
- */
-function intelText(raw) {
-  return escapeHtml(String(raw == null ? '' : raw))
-    .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/(^|[\s(])\*([^*\n]+)\*/g, '$1<em>$2</em>')
-    .replace(/`([^`\n]+)`/g, '<code>$1</code>')
-    .replace(/^[-•]\s+/gm, '· ')
-    .replace(/\n/g, '<br>');
+/** A book's drawn cover, in the colour of its place in the catalogue, when a row is about one. */
+function coverOf(name) {
+  const said = String(name).trim().toLowerCase();
+  const at = Object.values(BOOKS).findIndex((b) => String(b?.title || '').trim().toLowerCase() === said);
+  return at < 0 ? '' : coverHtml(Object.values(BOOKS)[at], at);
 }
 
-/**
- * What the answer was worked out from, in the publisher's words.
- *
- * Shown on every answer rather than hidden behind a toggle: an assistant that
- * says "you made $4,120 at the fairs" is worth exactly as much as the reader's
- * confidence that it looked rather than guessed.
- */
-function toolTrace(names, msg) {
-  const backup = msg && msg.via === 'backup'
-    ? `<span class="intel-via">answered by your backup model${msg.viaModel ? ` (${escapeHtml(msg.viaModel)})` : ''}</span>`
-    : msg && msg.via === 'vertex'
-    ? `<span class="intel-via">answered by ${escapeHtml(msg.viaModel ? shortVertexModelLabel(msg.viaModel) : 'DeepSeek V4.1 Flash')} (Cloud)</span>`
-    : msg && msg.via === 'claude'
-    ? '<span class="intel-via">answered by Claude</span>'
-    : '';
-  if (!names || !names.length) return backup ? `<div class="intel-trace">${backup}</div>` : '';
-  const label = [...new Set(names)].map(n => TOOL_LABELS[n] || n).join(', ');
-  return `<div class="intel-trace">Checked: ${escapeHtml(label)}${backup ? ` · ${backup}` : ''}</div>`;
-}
+/** Who answered, only when it wasn't the usual one: a backup's figures deserve a second look. */
+const VIA = { backup: 'Answered by your backup AI', claude: 'Answered by Claude' };
 
 /** Who answered, as the record names it. */
 const AI_NAMES = { vertex: 'DeepSeek', openrouter: 'Backup AI', claude: 'Claude' };
+/** Where an answer looked, in the owner's words. What only makes a card is not a place it looked. */
 const TOOL_LABELS = {
-  queryLedger: 'the money ledger',
+  queryLedger: 'money ledger',
   querySales: 'sales history',
   queryExpenses: 'expenses',
   queryEvents: 'fairs and trips',
-  queryCatalog: 'the catalogue and stock',
+  queryCatalog: 'catalogue and stock',
   findAnomalies: 'record checks',
-  proposeEdits: 'changes for you to approve',
-  recordEntries: 'entries for you to approve',
-  lookUpRecords: 'single records',
-  changeRecords: 'changes for you to approve',
-  sortBank: 'changes for you to approve',
-  changeSettings: 'changes for you to approve',
-  prepareButton: 'a button for you to press',
-  openCallStep: 'a button for you to press',
-  readerStep: 'a button for you to press',
-  shippingStep: 'a button for you to press',
-  moneyStep: 'a button for you to press',
-  tidyStep: 'a button for you to press',
-  appStep: 'a button for you to press',
+  lookUpRecords: 'records themselves',
   planJob: 'both apps',
 };
 
-/**
- * A failed turn gets its own card — a rose accent and a "Try again" button —
- * instead of reading as an ordinary answer. The question that failed travels
- * with it via a data attribute rather than a JS string literal, so an
- * apostrophe or quote in what the publisher typed can never break the button.
- */
-function intelErrorHtml(msg) {
-  return `<div class="intel-error">
-      <div class="intel-error-body">${intelText(msg.text)}</div>
-      <button type="button" class="btn gold sm sys-target" data-question="${escapeHtml(msg.question || '')}"
-        data-action="intel.retry" ${msg.question ? '' : 'disabled'}>Try again</button>
-    </div>`;
+const placesOf = (names) => [...new Set((names || []).map((n) => TOOL_LABELS[n]).filter(Boolean))];
+const looseCards = (msg) => (msg.proposals || []).filter((id) => !(msg.plans || []).some((p) => p.batch === id || p.buttons?.includes(id)));
+
+/** A failed turn is its own card, with a "Try again" that carries the question in a data attribute, never in code. */
+function intelSaidHtml(msg, i) {
+  if (msg.isError) return oopsHtml(msg, escapeHtml);
+  const cards = looseCards(msg);
+  const prepared = cards.length > 0 || msg.plans?.length > 0;
+  const text = String(msg.text || '');
+  // A line that only introduces what it prepared leaves the big type to the card below it, and says nothing twice.
+  const intro = prepared && text.length <= 220 && !text.trim().includes('\n');
+  const twice = intro && cards.some((id) => INTEL_PROPOSALS.get(id)?.summary === text);
+  const said = !text || twice ? '' : intro ? `<p class="hc-intro">${wordsHtml(text, escapeHtml)}</p>`
+    : answerHtml(text, { esc: escapeHtml, cover: coverOf, last: i === INTEL_MESSAGES.length - 1 && !prepared, busy: intelPending });
+  return said
+    + (msg.plans || []).map((plan) => intelPlanHtml(plan, i)).join('')
+    + cards.map((id) => intelBatchHtml(INTEL_PROPOSALS.get(id))).join('')
+    + footHtml({ sources: placesOf(msg.tools), who: VIA[msg.via], task: text ? msg.task : '', at: i, copies: !!text && !intro }, escapeHtml);
 }
 
 function intelMessageHtml(msg, i) {
-  const mine = msg.role === 'you';
-  const isError = !mine && msg.isError;
-  const body = mine ? (msg.given ? givenSentHtml(msg.given, escapeHtml) : '') + escapeHtml(msg.text) : intelText(msg.text);
-  return `<article class="intel-msg ${mine ? 'is-you' : 'is-app'}${isError ? ' is-error' : ''}" id="intel-msg-${i}">
-      ${mine ? '' : `<div class="intel-msg-avatar" aria-hidden="true">${FACE(36)}</div>`}
-      <div class="intel-msg-content">
-        <div class="intel-msg-who">${mine ? 'You' : 'Lyricalmyrical Intelligence'}</div>
-        ${isError ? intelErrorHtml(msg) : `${body ? `<div class="intel-msg-body">${body}</div>` : ''}
-        ${mine ? '' : toolTrace(msg.tools, msg)}
-        ${mine || !body ? '' : `<div class="intel-msg-actions">
-          <button type="button" class="intel-msg-action" data-action="intel.copy" aria-label="Copy this answer" title="Copy">⧉</button>
-        </div>`}`}
-        ${(msg.plans || []).map(plan => intelPlanHtml(plan, i)).join('')}
-        ${(msg.proposals || []).filter(id => !(msg.plans || []).some(p => p.batch === id || p.buttons?.includes(id))).map(id => intelBatchHtml(INTEL_PROPOSALS.get(id))).join('')}
-      </div>
-    </article>`;
+  if (msg.role === 'you') {
+    return `<article class="intel-msg is-you" id="intel-msg-${i}"><div class="intel-msg-content"><div class="intel-msg-who">You</div>
+      <div class="intel-msg-body">${(msg.given ? givenSentHtml(msg.given, escapeHtml) : '') + escapeHtml(msg.text)}</div></div></article>`;
+  }
+  return `<article class="intel-msg is-app${msg.isError ? ' is-error' : ''}" id="intel-msg-${i}"><div class="intel-msg-content"><div class="hc-by">${FACE(28)}<span>Assistant</span></div>${intelSaidHtml(msg, i)}</div></article>`;
 }
 
 // ── BIGGER JOBS (agent/plans.js works them out; they are shown here) ──────────
@@ -494,59 +453,51 @@ function intelBatchHtml(b) {
     }
   }
 
-  const pill = b.status === 'applied'
-    ? '<span class="pill green">✓ Done</span>'
-    : b.status === 'dismissed'
-      ? '<span class="pill gray">✕ Left alone</span>'
-      : `<span class="pill amber">● ${live.length} ${live.length === 1 ? 'change needs' : 'changes need'} your OK</span>`;
-
   const rows = b.items.map(it => {
-    const off = b.skipped.includes(it.ref);
-    const applied = b.status === 'applied' && !off;
-    return `<tr class="intel-edit ${off ? 'is-off' : ''}">
-        <td class="intel-edit-tick">${settled
-          ? (applied ? '<span aria-label="changed">✓</span>' : '<span aria-label="not changed">—</span>')
-          : `<button type="button" class="intel-tick ${off ? '' : 'is-on'}" role="switch" aria-checked="${off ? 'false' : 'true'}"
-               aria-label="Include this change" data-action="intel.toggle" data-batch="${escapeHtml(b.id)}" data-ref="${escapeHtml(it.ref)}">${off ? '' : '✓'}</button>`}</td>
-        <td class="intel-edit-what">
-          <span class="intel-edit-record">${escapeHtml(it.record)}</span>
-          <span class="intel-edit-field">${escapeHtml(it.fieldLabel)}${it.risk === 'money' ? ' <span class="intel-money-flag" title="This one changes money">$</span>' : ''}</span>
-          ${it.book ? `<span class="intel-edit-book">${escapeHtml(it.book)}</span>` : ''}
-        </td>
-        <td class="intel-edit-was intel-fig">${escapeHtml(it.beforeText)}</td>
-        <td class="intel-edit-now intel-fig"><strong>${escapeHtml(it.afterText)}</strong></td>
-      </tr>
-      ${it.sideEffect || it.reason ? `<tr class="intel-edit-note ${off ? 'is-off' : ''}"><td></td><td colspan="3">
-        ${it.reason ? escapeHtml(it.reason) : ''}${it.reason && it.sideEffect ? ' · ' : ''}${it.sideEffect ? `Also, ${escapeHtml(it.sideEffect)}.` : ''}
-      </td></tr>` : ''}`;
+    const off = skippedSet.has(it.ref);
+    const note = [it.reason, it.sideEffect && `Also, ${it.sideEffect}.`].filter(Boolean).join(' ');
+    const long = `${it.beforeText}${it.afterText}`.length > 34;
+    return `<li class="hc-edit${off ? ' is-off' : ''}"${long ? ' data-long' : ''}>${settled ? ''
+      : `<button type="button" class="intel-tick ${off ? '' : 'is-on'}" role="switch" aria-checked="${off ? 'false' : 'true'}"
+          aria-label="Include ${escapeHtml(`${it.record}, ${it.fieldLabel}`)}" data-action="intel.toggle" data-batch="${escapeHtml(b.id)}" data-ref="${escapeHtml(it.ref)}">${off ? '' : '✓'}</button>`}
+        <div><strong>${escapeHtml(it.record)}</strong><small>${escapeHtml(it.fieldLabel)}${it.book ? `, ${escapeHtml(it.book)}` : ''}${it.risk === 'money' ? ' <span class="intel-money-flag">Money</span>' : ''}</small>
+          ${note && !off ? `<small>${escapeHtml(note)}</small>` : ''}${settled && off ? '<small>Left out</small>' : ''}</div>
+        <p class="intel-fig"><span class="sr-only">Now </span><s>${escapeHtml(it.beforeText)}</s><span class="sr-only">, becomes </span><b>${escapeHtml(it.afterText)}</b></p></li>`;
   }).join('');
 
-  return `<div class="intel-proposal ${settled ? 'is-settled' : ''}" data-proposal="${escapeHtml(b.id)}">
-      <div class="intel-proposal-head">
-        ${pill}
-        <strong>${escapeHtml(b.summary || 'Changes to your records')}</strong>
-      </div>
+  const title = b.summary || 'Changes to your records';
+  const list = `<ul class="hc-edits">${rows}</ul>`;
+  if (settled) {
+    const done = b.status === 'applied' && !b.undone;
+    const undo = done && b.agentId ? `<button type="button" class="ag-b" data-agent="undo-edits" data-key="execution-${escapeHtml(b.agentId)}">Undo</button>` : '';
+    return doneHtml({
+      id: b.id, cls: 'intel-proposal', title, tag: b.undone ? 'Taken back' : done ? 'Done' : 'Left alone', tone: done ? 'mint' : 'plain', undo, more: list, moreTitle: b.status === 'applied' ? 'What changed' : 'What it was',
+    }, escapeHtml);
+  }
 
-      ${!settled && b.items.length > 1 ? `<div class="intel-proposal-actions">
-        <button type="button" class="btn ghost sm sys-target" data-action="intel.select" data-batch="${escapeHtml(b.id)}" data-all="yes">Select all</button>
-        <button type="button" class="btn ghost sm sys-target" data-action="intel.select" data-batch="${escapeHtml(b.id)}">Select none</button>
+  return `<section class="intel-proposal" data-look="apricot" data-proposal="${escapeHtml(b.id)}" aria-label="${escapeHtml(title)}">
+      <header><h4 data-size="${sizeOf(title)}">${escapeHtml(title)}</h4><span class="ag-tag">${live.length} ${live.length === 1 ? 'change needs' : 'changes need'} your OK</span></header>
+
+      ${b.items.length > 1 ? `<div class="hc-pick">
+        <button type="button" class="ag-link" data-action="intel.select" data-batch="${escapeHtml(b.id)}" data-all="yes">Select all</button>
+        <button type="button" class="ag-link" data-action="intel.select" data-batch="${escapeHtml(b.id)}">Select none</button>
       </div>` : ''}
-      <table class="intel-edits"><tbody>${rows}</tbody></table>
+      ${list}
 
-      ${money && !settled ? `<p class="intel-proposal-warn">${money === 1 ? 'One of these changes' : `${money} of these changes`} affects money — prices, shares, amounts or a shop's commission. Worth a second look.</p>` : ''}
+      ${money ? `<p class="intel-proposal-warn">${money === 1 ? 'One of these changes' : `${money} of these changes`} affects money: prices, shares, amounts or a shop's commission. Worth a second look.</p>` : ''}
       ${(b.warnings || []).map(w => `<p class="intel-proposal-warn">${escapeHtml(w)}</p>`).join('')}
       ${(b.rejected || []).length ? `<details class="intel-rejected">
         <summary>${b.rejected.length} could not be prepared</summary>
         <ul>${b.rejected.map(r => `<li>${escapeHtml(r.reason)}</li>`).join('')}</ul>
       </details>` : ''}
 
-      ${settled ? '' : `<div class="intel-proposal-actions">
-        <button type="button" class="btn gold sm sys-target" data-action="intel.apply" data-batch="${escapeHtml(b.id)}" ${live.length ? '' : 'disabled'}>
+      <div class="ag-answer">
+        <button type="button" class="ag-b ag-b-ink" data-action="intel.apply" data-batch="${escapeHtml(b.id)}" ${live.length ? '' : 'disabled'}>
           ${live.length === 1 ? 'Make this change' : `Make these ${live.length} changes`}
         </button>
-        <button type="button" class="btn ghost sm sys-target" data-action="intel.dismiss" data-batch="${escapeHtml(b.id)}">Leave everything as it is</button>
-      </div>`}
-    </div>`;
+        <button type="button" class="ag-b" data-action="intel.dismiss" data-batch="${escapeHtml(b.id)}">Leave everything as it is</button>
+      </div>
+    </section>`;
 }
 
 const STARTERS = [
@@ -597,19 +548,7 @@ function intelRailHtml() {
     </div>` : ''}`;
 }
 
-function intelPendingHtml() {
-  return `<article class="intel-msg is-app is-thinking" aria-hidden="true">
-      <div class="intel-msg-avatar">${FACE(36)}</div>
-      <div class="intel-msg-content">
-        <div class="intel-msg-who">Lyricalmyrical Intelligence</div>
-        <div class="intel-msg-body">
-          <div class="skeleton-line" style="width:82%"></div>
-          <div class="skeleton-line" style="width:64%"></div>
-          <div class="skeleton-line" style="width:71%"></div>
-        </div>
-      </div>
-    </article>`;
-}
+const intelPendingHtml = () => `<article class="intel-msg is-app is-thinking" aria-hidden="true"><div class="intel-msg-content"><div class="hc-by">${FACE(28)}<span>Assistant</span></div>${lookingHtml()}</div></article>`;
 
 /** Why the composer is unavailable right now, or '' when it is fine. */
 /** A saved key is enough; a custom model is optional. */
@@ -995,6 +934,7 @@ async function sendIntelMessage(given = null) {
     INTEL_MESSAGES.push({
       role: 'app', text, at: Date.now(),
       tools: out.toolCalls.map(c => c.name),
+      ...(task?.id ? { task: task.id } : {}),
       proposals: ids,
       ...(plans.length ? { plans } : {}),
       // Only recorded when the backup answered. A figure from the backup model
@@ -1050,8 +990,7 @@ function retryIntelQuestion(question) {
 
 /** Copies one answer's plain text — never its markup — to the clipboard. */
 async function copyIntelAnswer(btn) {
-  const body = btn?.closest('.intel-msg-content')?.querySelector('.intel-msg-body');
-  const text = body ? body.textContent.trim() : '';
+  const text = plainWords(String(INTEL_MESSAGES[Number(btn?.dataset.at)]?.text || '')).trim();
   if (!text) return;
   try {
     await navigator.clipboard.writeText(text);
@@ -1494,7 +1433,6 @@ export {
   intelBatchHtml,
   intelComposerKey,
   intelContext,
-  intelText,
   renderIntel,
   retryIntelQuestion,
   scrollToIntelMessage,

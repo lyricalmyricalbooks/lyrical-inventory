@@ -1670,6 +1670,7 @@ export async function mount(app) {
         if (!back.length) throw Error('Could not save, so nothing was undone.');
         const left = x.items.filter((i) => !back.some((b) => b.ref === i.ref));
         await save(left.length ? { ...x, items: left } : { ...x, status: 'Undone', undoneAt: Date.now() });
+        if (!left.length) intel.markUndone(x.id.replace('execution-', ''));
         notice = left.length ? 'Some changes could not be saved. Try Undo again.' : 'Undone.';
         break;
       }
