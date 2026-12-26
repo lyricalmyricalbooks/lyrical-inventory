@@ -172,7 +172,7 @@ describe('describeSyncStatus — copy quality', () => {
     }
   });
 
-  // AGENTS.md: the shop owner is not technical. "Firestore", "queue" and
+  // CLAUDE.md: the shop owner is not technical. "Firestore", "queue" and
   // "sync" are our words, not theirs.
   it('keeps developer vocabulary out of the visible copy', () => {
     for (const c of cases) {

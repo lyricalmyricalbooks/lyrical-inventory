@@ -1,6 +1,6 @@
 # Dependency updates.
 #
-# The app itself has no runtime dependencies by design (see AGENTS.md) — the
+# The app itself has no runtime dependencies by design (see CLAUDE.md) — the
 # whole dependency surface is build and test tooling, which is why `npm audit
 # --omit=dev` reports zero vulnerabilities while `npm audit` reports plenty.
 # That makes these updates low-risk but easy to neglect: at the time this file

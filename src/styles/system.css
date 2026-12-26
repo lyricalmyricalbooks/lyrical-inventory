@@ -52,7 +52,7 @@
   --tracking-tight: -0.01em;
 
   /* ── ELEVATION ───────────────────────────────────────────────────────────
-     Replaces 139 ad-hoc box-shadows. Multi-layered per AGENTS.md §1 —
+     Replaces 139 ad-hoc box-shadows. Multi-layered per the old design guide §1 —
      a tight contact shadow plus a soft ambient one. */
   /* Riso Press has no blur. Depth is a flat block of ink offset down-right,
      the way a second pass through the press lands slightly off-register.
@@ -97,7 +97,7 @@
   --z-tooltip: 1200;
 
   /* ── FOCUS ───────────────────────────────────────────────────────────────
-     One ring for the whole app. AGENTS.md §2 requires a designed focus state
+     One ring for the whole app. the old design guide §2 requires a designed focus state
      on every interactive element; this is it. */
   --focus-ring-width: 2px;
   --focus-ring-color: var(--gold);
@@ -150,7 +150,7 @@
   --status-neutral: var(--text3);
   --status-neutral-bg: var(--cream3);
 
-  /* ── TOUCH TARGETS (Fitts's Law, AGENTS.md §3) ──────────────────────────── */
+  /* ── TOUCH TARGETS (Fitts's Law, the old design guide §3) ──────────────────────────── */
   --target-min: 44px;
   --target-compact: 32px;
 }

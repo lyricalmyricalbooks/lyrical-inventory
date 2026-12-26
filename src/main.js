@@ -6627,7 +6627,7 @@ function bookProgressBarHtml({ pct, tone = '', label = '', valueText = '' }) {
 //
 // Placeholder strips instead, built on the real .book-strip so the padding, the
 // rail width and the row height are the genuine ones and nothing jumps when the
-// data arrives. Per AGENTS.md this is a shimmer skeleton matching the real
+// data arrives. Per the old design guide this is a shimmer skeleton matching the real
 // content's dimensions, never a spinner.
 function catalogueSkeletonHtml(rows = 3) {
   const kpi = `<div class="bsk"><div class="skeleton-line sk-kpi-val"></div><div class="skeleton-line sk-kpi-label"></div></div>`;

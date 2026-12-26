@@ -57,11 +57,11 @@ npm run build          # production build + service worker
   each file into the Firebase console.
 - **Apps Script:** when `apps-script/Code.gs` changes, the build copies it to
   `public/gas-code.txt`. Paste it into your Apps Script project and redeploy.
-  See `AGENTS.md` for the version-bump rule.
+  See `CLAUDE.md` for the version-bump rule.
 
 ## More
 
-- `AGENTS.md`: project rules for anyone (or any AI assistant) changing the code (`CLAUDE.md` just loads it).
+- `CLAUDE.md`: project rules for anyone (or any AI assistant) changing the code.
 - `memory.md`: architecture notes, data shapes and past decisions.
 - `.agents/`: the longer offline-sync, ledger, testing and release procedures.
 - `docs/`: Canada Post integration rules and feature plans.

@@ -77,7 +77,7 @@
      byte-identical to the literal it replaced, so light mode is unchanged —
      naming them is purely what lets theme-dark.css re-point the whole family
      in one place instead of chasing 170 hardcoded hexes.
-     Per AGENTS.md §1 these stay off pure RGB: emerald not #0f0, rose not
+     Per the old design guide §1 these stay off pure RGB: emerald not #0f0, rose not
      #f00. `-deep` reads on a pale tint, `-soft`/`-bright` reads on ink. */
   --emerald:#12A06A; --emerald-deep:#0A6B47; --emerald-soft:#6FE0AE; --emerald-bright:#3DD98E;
   --rose:#E8402A; --rose-deep:#B4271A; --rose-soft:#FF8A78; --rose-mist:#FFB3A6; --rose-pale:#FFD2C9;
@@ -109,7 +109,7 @@
   --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px;
   /* Legacy elevation names, now aliased onto the system's elevation scale
      (src/styles/system.css) so their ~23 existing consumers pick up the
-     multi-layered shadows AGENTS.md §1 calls for. Prefer --elev-* directly
+     multi-layered shadows the old design guide §1 calls for. Prefer --elev-* directly
      in new code; these two remain only so old rules keep resolving. */
   --shadow:var(--elev-2);
   --shadow2:var(--elev-3);
@@ -681,7 +681,7 @@ tr.hist-row:hover {
    override — it is styled once against dark chrome.
 
    Deliberately 34px to line up with .acct-avatar, but padded out to a 44px
-   hit area (AGENTS.md §3) with an ::after overlay rather than a bigger box, so
+   hit area (the old design guide §3) with an ::after overlay rather than a bigger box, so
    the header rail's rhythm is unchanged. */
 .theme-toggle-btn{
   position:relative;
@@ -737,7 +737,7 @@ tr.hist-row:hover {
    override — the reason the theme toggle itself can't flip out from under you
    while you're using it.
 
-   The row is 44px tall per AGENTS.md §1 (touch-target minimum for accurate,
+   The row is 44px tall per the old design guide §1 (touch-target minimum for accurate,
    accessible clicks/taps); the three segments share it, so each is a
    full-height target. */
 .theme-seg-row{
@@ -2600,7 +2600,7 @@ tr.hist-row:hover {
 /* BUTTONS — transitions use motion tokens, so they collapse automatically
    under prefers-reduced-motion without a per-rule override.
 
-   DELIBERATE EXCEPTION TO AGENTS.md §3 (44px minimum touch target):
+   DELIBERATE EXCEPTION TO the old design guide §3 (44px minimum touch target):
    .btn computes to roughly 33px and stays that way by an explicit reviewed
    decision — raising it reflows every screen in the app, and the density is
    wanted. Do NOT "fix" this by adding min-height to the base class.
@@ -7987,7 +7987,7 @@ button.email-connected-pill:focus-visible{outline:2px solid var(--gold);outline-
 .recon-note{font-size:var(--text-xs);color:var(--text3);margin-top:6px;}
 .recon-note-once{margin:0 0 10px;line-height:1.5;}
 
-/* ── Accepted Payment Methods Config (AGENTS.md styled) ──────────────── */
+/* ── Accepted Payment Methods Config (the old design guide styled) ──────────────── */
 .payment-methods-card {
   /* Paper, like .card. This was opaque --ink2 — one of the app's last
      permanently-dark panels, and the Settings screen's version of the same
@@ -14012,7 +14012,7 @@ button.email-connected-pill:focus-visible{outline:2px solid var(--gold);outline-
 .tc-cat-name .con-group-dot{margin-right:0;flex:none;transform:translateY(-1px);}
 .tc-cat-link{font:inherit;color:var(--gold-text);background:none;border:none;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:2px;text-align:left;}
 .tc-cat-link:hover{color:var(--gold-text);}
-/* Keeps each clickable row at the >=44px touch target AGENTS.md requires —
+/* Keeps each clickable row at the >=44px touch target the old design guide requires —
    easy to click/tap accurately, not just clicked with a precise mouse. */
 .tc-cat-tbl tbody td{padding-top:15px;padding-bottom:15px;}
 .tc-cat-pct{display:inline-flex;align-items:center;gap:8px;}
@@ -14040,7 +14040,7 @@ button.email-connected-pill:focus-visible{outline:2px solid var(--gold);outline-
    now only the Type pill and the CAD amount carry it; everything else sits
    in calm ink so the eye has one place to look for "money in vs. money
    out." Row padding matches the >=44px tap-target treatment already given
-   to the category table above — AGENTS.md §1's general accuracy/accessibility
+   to the category table above — the old design guide §1's general accuracy/accessibility
    floor, not an event-specific one. */
 /* ── Tax Centre Ergonomic Search Component ───────────────────────────── */
 .tc-search-bar {
@@ -17113,7 +17113,7 @@ button[onclick="refreshUmamiStats()"]:active {
   background:var(--surface-card);
 }
 /* Amounts and dates in tabular figures so a column of them lines up on the
-   decimal, per AGENTS.md §5. */
+   decimal, per the old design guide §5. */
 .ps-payout-num{
   font-family:var(--font-mono);
   font-feature-settings:"tnum" 1,"zero" 1;

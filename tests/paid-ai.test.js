@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 // Nothing may start spending on AI by accident (24 December 2026: tests that started by themselves ran up the Google
 // bill). Made for a mistake, not for someone set on getting round it: the list below is in this same repository, so
-// adding to it needs the owner's yes (AGENTS.md).
+// adding to it needs the owner's yes (CLAUDE.md).
 const read = (file) => readFileSync(file, 'utf8');
 
 /** A paid AI's address, or its package being loaded. */
