@@ -127,7 +127,7 @@ Purely internal work (tests, refactors, docs, CI) is hidden automatically; leave
 - **Design system: Colophon bento.** Before any change someone will see, read [src/styles/CLAUDE.md](src/styles/CLAUDE.md) (the look, which sheet does what, how to keep pages fast). Always true:
   - Use tokens, never raw colours, so night mode follows. Printed and emailed invoices and receipts use raw values on purpose; leave them.
   - Put restyles in the Colophon sheets, not the older ones. Folio and Riso Press are retired: never copy their look from old files or notes.
-  - **Never restyle** the sign-in page (the owner's black poster), or the Open Call page and its pop-ups. Shipping and the Tax Centre keep their own look: leave them out of shared rules.
+  - **Never restyle** the sign-in page (the owner's black poster). The Open Call page and its pop-ups wear Colophon through their own sheet: keep their layout. Shipping and the Tax Centre keep their own look: leave them out of shared rules.
   - Calm pages: no control repeated on a page, no wrapping rows of pills, rare actions in a More menu.
 - **Never the browser's own boxes.** Ask with `confirmDialog` / `promptDialog` (`src/lib/modal.js`), in plain words with a title and a button that says what it does.
 - **Restyles keep the layout.** A design-system restyle or mockup changes only the look: keep every screen's sections, order, navigation and phone layout. Mockups and design artifacts are in day (light) mode, and always check the phone layout.
