@@ -23,7 +23,7 @@ Warm paper page, white tiles with large corners and no lines or shadows, pastel 
 
 ## Leave these alone
 
-The sign-in page is the owner's black poster, put back at their request: never restyle it. The Open Call page and its pop-ups keep the look they had before Colophon, put back at the owner's request (2026-12-22): the Colophon sheets stop at them with `@scope … to (…)`, and `src/styles/opencall-own.css` holds their own colours and fonts; never restyle them. Shipping and the Tax Centre keep their own look (owner, 2026-12-22): leave them out of shared rules.
+The sign-in page is the owner's black poster, put back at their request: never restyle it. The Open Call page and its pop-ups keep their own layout: the shared Colophon rules rearranged it and the owner had that undone (2026-12-22), then asked for a Colophon polish that is "not a redesign" (2026-12-26). So the Colophon sheets still stop at them with `@scope … to (…)`, and `src/styles/opencall-own.css` alone gives them the Colophon colours, corners and buttons: change their finish there, never their sections or order. Shipping and the Tax Centre keep their own look (owner, 2026-12-22): leave them out of shared rules.
 
 ## Building a screen
 

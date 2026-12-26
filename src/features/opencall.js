@@ -35,7 +35,7 @@ import {
 } from './customers.js';
 import { confirmDialog, promptDialog } from '../lib/modal.js';
 import { escapeHtml, hasHtmlTag, jsArg } from '../lib/html.js';
-import { fmtDateTime } from '../lib/dates.js';
+import { fmtDateTime, fmtLongDate } from '../lib/dates.js';
 import { parseMarkdownToHtml } from '../lib/markdown.js';
 import { legacyCopy } from '../lib/clipboard.js';
 import { toCsv } from '../lib/csv.js';
@@ -1403,6 +1403,13 @@ function ocDaysAgoLabel_(iso) {
   return d === 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`;
 }
 
+// "Added November 13, 2026". A plain day is read as local, so it never slips to the day before.
+function ocAddedOn_(raw) {
+  if (!raw) return '';
+  const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(raw) ? `${raw}T12:00:00` : raw);
+  return `Added ${escapeHtml(isNaN(d.getTime()) ? String(raw) : fmtLongDate(d))}`;
+}
+
 const OC_STAMP_MARK = { done: '✓', you: '●', artist: '…', todo: '—' };
 const OC_STAMP_WORD = { done: 'done', you: 'your move', artist: 'waiting on the artist', todo: 'not yet' };
 
@@ -1569,7 +1576,7 @@ function ocPanelHtml_(c) {
   // Offered early here (before it's due); once due, the callout has it.
   const canNudge = nudgeKey && c.email && !c.undeliverable && !_isCustomerSuppressed(c.email) && !ocNudgeDue(c);
   const meta = [
-    c.createdAt ? `Added ${escapeHtml(c.createdAt)}` : '',
+    ocAddedOn_(c.createdAt),
     c.nudgeCount ? ocPlural_(c.nudgeCount, 'reminder') + ' sent' : '',
   ].filter(Boolean).join(' · ');
 
@@ -1931,7 +1938,7 @@ function ocTemplatesEditorHtml_(activeProj) {
           <div class="oc-panel-title">✉ Email templates</div>
           <div class="oc-settings-sub">The wording for each stage email and reminder. Names, photos and dates fill in per artist.</div>
         </div>
-        <span class="oc-collapse-chevron" aria-hidden="true">${tmplOpen ? '▾' : '▸'}</span>
+        <span class="oc-collapse-chevron" aria-hidden="true">▾</span>
       </div>
       ${tmplOpen ? `
       <div class="oc-tmpl-tabs" role="group" aria-label="Choose a template">${OC_TMPL_TABS.map(tabBtn).join('')}</div>
@@ -2003,7 +2010,7 @@ function ocAutomationHtml_(sched, lastScannedVal) {
           <div class="oc-panel-title">⚙ Sending &amp; reply checking</div>
           <div class="oc-settings-sub">${escapeHtml(summary)}</div>
         </div>
-        <span class="oc-collapse-chevron" aria-hidden="true">${open ? '▾' : '▸'}</span>
+        <span class="oc-collapse-chevron" aria-hidden="true">▾</span>
       </div>
       <div class="oc-collapse-body oc-auto-grid" style="display:${open ? 'grid' : 'none'};">
         <fieldset class="oc-fieldset">
