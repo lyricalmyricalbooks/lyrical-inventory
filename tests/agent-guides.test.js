@@ -11,6 +11,12 @@ describe('agent guides', () => {
   });
 
   it('keeps CLAUDE.md short enough to load on every task', () => {
-    expect(readFileSync(at('CLAUDE.md'), 'utf8').length, 'Move detail to docs/ or .agents/skills/').toBeLessThan(20_500);
+    expect(readFileSync(at('CLAUDE.md'), 'utf8').length, 'Move detail to docs/, .agents/skills/ or a CLAUDE.md beside the code').toBeLessThan(18_000);
+  });
+
+  it('sends anyone changing a screen to the style guide, which keeps the owner\'s never-restyle pages', () => {
+    expect(readFileSync(at('CLAUDE.md'), 'utf8')).toContain('src/styles/CLAUDE.md');
+    const styles = readFileSync(at('src/styles/CLAUDE.md'), 'utf8');
+    for (const page of ['sign-in page', 'Open Call page', 'Shipping and the Tax Centre']) expect(styles).toContain(page);
   });
 });

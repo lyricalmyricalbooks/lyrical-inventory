@@ -1,55 +1,205 @@
-/* The Open Call page keeps the look it had before Colophon (owner, 22 December 2026: "put the open call design back").
- * The four colophon sheets skip this page and its pop-ups through `@scope … to (…)`, so the older sheets style them. The
- * page needs its older colours, sizes and fonts back too, which are pinned here. Never restyle it. */
-html:root :is(#tab-opencall, #oc-bulk-modal, #oc-bulk-remove-modal, #oc-email-preview-modal, #oc-import-gmail-modal, #oc-edit-modal) {
-  --text-3xs: 9px; --text-2xs: 10px; --text-xs: 11px; --text-sm: 12px; --text-base: 13px; --elev-1: 0 1px 2px rgba(23, 20, 15, .04); /* token-ok */
-  --elev-2: 0 1px 2px rgba(23, 20, 15, .05); --focus-ring-color: #E8402A; --surface-page: #F5F1E8; --surface-sunken: #EFEADD; /* token-ok */
-  --surface-raised: #FFFFFF; --surface-inset: #E7E1D3; --content-primary: #17140F; --content-secondary: #55504A; --content-muted: #625D56; /* token-ok */
-  --content-faint: #8F887C; --border-subtle: rgba(23,20,15,.09); --border-default: rgba(23,20,15,.2); --border-strong: rgba(23,20,15,.12); /* token-ok */
-  --status-active: #8A5A00; --status-active-bg: #FBF0D4; --status-positive: #1B6F4B; --status-positive-bg: #E4F2EA; --status-critical: #A52B17; /* token-ok */
-  --status-critical-bg: #FCEBE7; --status-info: #2F4FD0; --status-info-bg: #E6EAFB; --status-neutral: #625D56; --status-neutral-bg: #E7E1D3; /* token-ok */
-  --cream: #F5F1E8; --cream2: #EFEADD; --cream3: #E7E1D3; --cream4: #D8D0BF; --surface-card: #FFFFFF; --gold: #E8402A; --gold2: #FF6B55; /* token-ok */
-  --gold3: #FFB3A6; --gold-text: #A52B17; --gold-bg: rgba(232,64,42,.1); --gold-line: rgba(217,58,34,.35); --track-bg: #EFEADD; --text: #17140F; /* token-ok */
-  --text2: #55504A; --text3: #625D56; --text4: #8F887C; --green: #1B6F4B; --green-light: #12A06A; --green-bg: #E4F2EA; --red: #A52B17; /* token-ok */
-  --red-light: #D93A22; --red-bg: #FCEBE7; --amber: #8A5A00; --amber-bg: #FBF0D4; --blue: #2F4FD0; --blue-bg: #E6EAFB; --border: rgba(23,20,15,.2); /* token-ok */
-  --border2: rgba(23,20,15,.09); --rule-ink: rgba(23,20,15,.12); --emerald: #12A06A; --emerald-deep: #0A6B47; --rose: #E8402A; --rose-deep: #B4271A; /* token-ok */
-  --orange: #FF8A3C; --orange-deep: #B4521A; --orange-ink: #8A3D12; --violet: #6B4FE8; --violet-deep: #4A2FC4; --r: 8px; --r2: 8px; --r3: 12px; /* token-ok */
-  --font-display: 'Geist',system-ui,sans-serif; --font-ui: 'Geist',system-ui,-apple-system,'Helvetica Neue',sans-serif; /* token-ok */
-  --font-mono: 'Geist Mono',ui-monospace,monospace; --shadow: 0 1px 2px rgba(23, 20, 15, .05); --book-accent: #E8402A; --book-accent-bg: #EFEADD; /* token-ok */
-  --book-accent-light: #FFB3A6; --book-accent-text: #A52B17; --book-accent-contrast: #fff; --book-accent-fill: #E8402A; --folio-accent: #D93A22; /* token-ok */
-  --folio-accent-hover: #C23019; --on-folio-accent: #fff; --folio-field-bg: #FFFFFF; --folio-danger-line: #F0C9C2; --folio-subtle: #FBF9F3; /* token-ok */
-  --folio-line-btn: rgba(23,20,15,.18); --folio-shadow-card: 0 1px 2px rgba(23,20,15,.04); --folio-shadow-btn: 0 1px 0 rgba(23,20,15,.05); /* token-ok */
-  --folio-shadow-primary: 0 1px 0 rgba(0,0,0,.15),inset 0 1px 0 rgba(255,255,255,.18); /* token-ok */
-  --folio-shadow-modal: 0 24px 60px -12px rgba(23,20,15,.4),0 0 0 1px rgba(23,20,15,.06); /* token-ok */
-  --folio-seg-shadow: 0 1px 2px rgba(23,20,15,.10),0 0 0 1px rgba(23,20,15,.09); --folio-toast-shadow: 0 8px 24px rgba(23,20,15,.18); /* token-ok */
-  --folio-halo: 0 0 0 3px rgba(217,58,34,.18); /* token-ok */
-  --input-bg: initial;
-  font-family: var(--font-ui); font-variant-emoji: normal; color: var(--text);
+/* The Open Call page and its pop-ups, in the Colophon look but with the page's own layout (owner, 26 December 2026: "polish
+ * the open call page in Bento colophon look, not a redesign"). The other Colophon sheets still stop at this page through
+ * `@scope … to (…)`, because their shared rules rearranged it and the owner had that undone on 22 December. So the colours
+ * and type come from colophon.css's tokens, and everything here is finish only: corners, fills, buttons and spacing.
+ * Never move, add or hide a section from this sheet. */
+html:root:not(#_):not(#__) :is(#tab-opencall, #oc-bulk-modal, #oc-bulk-remove-modal, #oc-email-preview-modal, #oc-import-gmail-modal, #oc-edit-modal) {
+  font-family: var(--font-ui); color: var(--text);
+
+  /* ── Buttons and fields, on the page and in its pop-ups ── */
+  .btn { min-height: 40px !important; padding: 0 18px !important; border: 0 !important; border-radius: 999px !important; background: var(--cl-panel) !important; color: var(--text) !important; font: 600 14px/1.2 var(--font-ui) !important; letter-spacing: 0 !important; text-transform: none !important; box-shadow: none !important; } /* token-ok: Colophon type size */
+  .btn:hover:not(:disabled) { background: var(--cl-inset) !important; transform: none !important; }
+  .btn.sm { min-height: 36px !important; padding: 0 14px !important; font-size: 13px !important; } /* token-ok: Colophon type size */
+  .btn.gold { background: var(--cl-primary) !important; color: var(--cl-on-primary) !important; }
+  .btn.gold:hover:not(:disabled) { background: var(--cl-primary-hover) !important; }
+  .btn.danger-btn { background: var(--cl-alert) !important; color: var(--cl-on-tile) !important; }
+  .btn:disabled { opacity: .45 !important; }
+  .btn:focus-visible { outline: 2px solid var(--cl-focus) !important; outline-offset: 2px !important; }
+  :is(input:not([type="checkbox"], [type="file"]), select, textarea) { min-height: 42px !important; border: 0 !important; border-radius: var(--r) !important; background-color: var(--cl-panel) !important; color: var(--text) !important; font-family: var(--font-ui) !important; font-size: var(--cl-body) !important; box-shadow: none !important; }
+  :is(input:not([type="checkbox"], [type="file"]), select, textarea):focus-visible { outline: 2px solid var(--cl-focus) !important; outline-offset: 0 !important; }
+  input[type="checkbox"] { accent-color: var(--cl-primary) !important; }
+  .modal-close-btn { border: 0 !important; background: var(--cl-panel) !important; box-shadow: none !important; }
+  > .card { border: 0 !important; border-radius: var(--r3) !important; background: var(--cl-card) !important; box-shadow: var(--cl-modal-shadow) !important; }
+  > .card [style*="uppercase"] { font-size: 13px !important; font-weight: 500 !important; letter-spacing: 0 !important; text-transform: none !important; } /* token-ok: Colophon type size */
+  :is(#oc-bulk-recipients, #oc-bulk-remove-list) { border: 0 !important; background: var(--cl-hover) !important; }
 }
-html:is(.theme-dark, :has(> body.theme-dark)) :is(#tab-opencall, #oc-bulk-modal, #oc-bulk-remove-modal, #oc-email-preview-modal, #oc-import-gmail-modal, #oc-edit-modal) {
-  --ink: #141413; --folio-shadow-btn: none; --folio-shadow-primary: none; /* token-ok */
-  --text-3xs: 9px; --text-2xs: 10px; --text-xs: 11px; --text-sm: 12px; --text-base: 13px; --elev-1: 0 1px 2px rgba(0, 0, 0, .25); /* token-ok */
-  --elev-2: 0 1px 3px rgba(0, 0, 0, .30), 0 1px 2px rgba(0, 0, 0, .20); --focus-ring-color: #D97757; --surface-page: #262624; /* token-ok */
-  --surface-sunken: #2C2C29; --surface-raised: #30302E; --surface-inset: #3A3935; --content-primary: #F5F4EE; --content-secondary: #C9C7BE; /* token-ok */
-  --content-muted: #A8A59C; --content-faint: #85827A; --border-subtle: rgba(245, 244, 238, .07); --border-default: rgba(245, 244, 238, .13); /* token-ok */
-  --border-strong: #4A4843; --status-active: #E9BC5E; --status-active-bg: rgba(233, 188, 94, .15); --status-positive: #6CCB98; /* token-ok */
-  --status-positive-bg: rgba(108, 203, 152, .15); --status-critical: #F59C8B; --status-critical-bg: rgba(240, 140, 122, .15); --status-info: #93AEF2; /* token-ok */
-  --status-info-bg: rgba(147, 174, 242, .15); --status-neutral: #A8A59C; --status-neutral-bg: #3A3935; --cream: #262624; --cream2: #2C2C29; /* token-ok */
-  --cream3: #3A3935; --cream4: #4A4843; --surface-card: #30302E; --gold: #D97757; --gold2: #E08A6D; --gold3: #EBB09B; --gold-text: #EB9A7F; /* token-ok */
-  --gold-bg: rgba(217, 119, 87, .16); --gold-line: rgba(217, 119, 87, .45); --track-bg: rgba(245, 244, 238, .12); --text: #F5F4EE; --text2: #C9C7BE; /* token-ok */
-  --text3: #A8A59C; --text4: #85827A; --green: #6CCB98; --green-light: #8ED8B0; --green-bg: rgba(108, 203, 152, .15); --red: #F59C8B; /* token-ok */
-  --red-light: #F5AE9F; --red-bg: rgba(240, 140, 122, .15); --amber: #E9BC5E; --amber-bg: rgba(233, 188, 94, .15); --blue: #93AEF2; /* token-ok */
-  --blue-bg: rgba(147, 174, 242, .15); --border: rgba(245, 244, 238, .13); --border2: rgba(245, 244, 238, .07); --rule-ink: #4A4843; /* token-ok */
-  --emerald: #6CCB98; --emerald-deep: #8ED8B0; --rose: #F08C7A; --rose-deep: #F5AE9F; --orange: #EDA070; --orange-deep: #EDA070; /* token-ok */
-  --orange-ink: #F2BC98; --violet: #AD9BF5; --violet-deep: #BDAFF7; --r: 8px; --r2: 8px; --r3: 12px; --font-display: 'Geist',system-ui,sans-serif; /* token-ok */
-  --font-ui: 'Geist',system-ui,-apple-system,'Helvetica Neue',sans-serif; --font-mono: 'Geist Mono',ui-monospace,monospace; /* token-ok */
-  --shadow: 0 1px 3px rgba(0, 0, 0, .30), 0 1px 2px rgba(0, 0, 0, .20); --book-accent: #D97757; --book-accent-bg: #2C2C29; /* token-ok */
-  --book-accent-light: #EBB09B; --book-accent-text: #EB9A7F; --book-accent-contrast: #141413; --book-accent-fill: #D97757; --paper: #30302E; /* token-ok */
-  --paper2: #3A3935; --paper3: #4A4843; --on-paper: #F5F4EE; --on-paper2: #C9C7BE; --on-paper3: #A8A59C; --input-bg: #1F1E1D; /* token-ok */
-  --sticker-green: #6CCB98; --sticker-amber: #E9BC5E; --sticker-red: #F59C8B; --sticker-red-hover: #F5AE9F; --sticker-blue: #93AEF2; /* token-ok */
-  --folio-accent: #D97757; --folio-accent-hover: #E08A6D; --on-folio-accent: #141413; --folio-field-bg: #1F1E1D; /* token-ok */
-  --folio-danger-line: rgba(245, 244, 238, .13); --folio-subtle: #2B2A27; --folio-line-btn: rgba(245, 244, 238, .13); /* token-ok */
-  --folio-shadow-card: 0 1px 2px rgba(0, 0, 0, .25); --folio-shadow-modal: 0 12px 32px rgba(0, 0, 0, .45); /* token-ok */
-  --folio-seg-shadow: 0 1px 2px rgba(0,0,0,.35),0 0 0 1px rgba(245, 244, 238, .13); --folio-toast-shadow: 0 12px 32px rgba(0, 0, 0, .45); /* token-ok */
-  --folio-halo: 0 0 0 4px rgba(217, 119, 87, .30); /* token-ok */
+
+/* The email review pop-up has its own top and bottom bars: let them reach the edges. */
+html:root:not(#_):not(#__) #oc-email-preview-modal > .card {
+  padding: 0 !important; overflow: hidden;
+  > .row-between { padding: 16px 20px !important; border: 0 !important; background: transparent !important; }
+}
+
+html:root:not(#_):not(#__) #tab-opencall {
+  /* ── Tiles ── */
+  .oc-layout .card { border: 0 !important; border-radius: var(--r3) !important; background: var(--cl-card) !important; box-shadow: none !important; }
+  .oc-layout.oc-shell { gap: 14px; max-width: none; }
+  .oc-panel-title { font: 600 16px/1.3 var(--font-ui); letter-spacing: -.01em; } /* token-ok: Colophon type size */
+  :is(.oc-panel-label, .oc-field > span:first-child, .oc-preview-label, .oc-view-label) { font: 500 13px/1.35 var(--font-ui) !important; letter-spacing: 0 !important; text-transform: none !important; color: var(--text2); } /* token-ok: Colophon type size */
+  :is(.oc-panel-meta, .oc-add-hint, .oc-settings-sub, .oc-topbar-foot, .oc-topbar-hint, .oc-queue-note, .oc-queue-subject) { font-size: 13px; line-height: 1.45; color: var(--text3); } /* token-ok: Colophon type size */
+  .oc-text-link { color: var(--text); }
+  .oc-layout a[href^="mailto:"] { border-bottom: 0 !important; color: var(--text2) !important; font-weight: 500; text-decoration: underline; text-decoration-color: var(--gold-line); text-underline-offset: 3px; }
+
+  /* ── Header ── */
+  .oc-topbar { padding: 22px 24px !important; gap: 10px; }
+  .oc-topbar .sec-kicker { display: none; }
+  .oc-topbar-main { align-items: center; gap: 16px; }
+  .oc-topbar-titles { flex: 1 1 auto; gap: 8px; max-width: 100%; }
+  .oc-topbar-actions { flex: 0 1 auto; } .oc-topbar-actions .btn { padding: 0 14px !important; font-size: 13px !important; } /* token-ok: Colophon type size */
+  .oc-project-picker { align-items: center; max-width: 100%; } .oc-project-picker > * { margin: 0 !important; }
+  .oc-project-picker .oc-project-select { min-width: 0; padding: 4px 38px 4px 14px !important; font: 600 22px/1.25 var(--font-ui) !important; letter-spacing: -.02em; } /* token-ok: Colophon type size */
+  .oc-icon-btn { flex: none; width: 44px; height: 44px; border: 0; border-radius: 999px; background: var(--cl-panel); }
+  .oc-icon-btn:hover { background: var(--cl-inset); }
+  .oc-topbar-meta { padding-left: 14px; font-size: var(--cl-body); }
+  .oc-topbar-foot { padding-left: 14px; }
+  .oc-meter { flex: 0 1 120px; height: 8px; border: 0; border-radius: 999px; background: var(--cl-inset); }
+  .oc-meter > span { border-radius: 999px; background: var(--cl-good); }
+  .oc-menu:not(.is-sheet) { width: 296px; }
+  .oc-menu { padding: 8px; border: 0; border-radius: 18px; box-shadow: var(--cl-float-shadow); }
+  .oc-menu-item { border-radius: 12px; font-size: var(--cl-body); font-weight: 500; }
+  .oc-menu-item:is(:hover:not(:disabled), :focus-visible) { background: var(--cl-hover); }
+
+  /* ── Add panel and the two queues ── */
+  .oc-add-panel, .oc-queue-card { padding: 22px 24px !important; }
+  .oc-upload-zone { border: 0 !important; border-radius: 18px !important; background: var(--cl-sky) !important; color: var(--cl-on-tile); }
+  .oc-upload-zone :is(p, span, strong) { color: var(--cl-on-tile) !important; }
+  .oc-queue-row { padding: 12px 0; border-color: var(--cl-hair) !important; }
+  .oc-queue-row .btn.gold { background: var(--cl-mint) !important; color: var(--cl-on-tile) !important; }
+  .oc-queue-stage { padding: 3px 10px; border: 0; border-radius: 999px; background: var(--cl-sky); color: var(--cl-on-tile); }
+
+  /* ── Count tiles ── */
+  .oc-views { gap: 10px; }
+  .oc-view { min-height: 84px; padding: 14px 16px; border: 0; border-radius: 18px; background: var(--cl-card); }
+  .oc-view:hover { transform: none; box-shadow: none; background: var(--cl-hover); }
+  .oc-view-num { font: 600 26px/1 var(--font-ui); letter-spacing: -.03em; } /* token-ok: Colophon type size */
+  .oc-view.is-warn { background: var(--cl-apricot); color: var(--cl-on-tile); }
+  .oc-view.is-alert { background: var(--cl-alert); color: var(--cl-on-tile); }
+  .oc-view:is(.is-warn, .is-alert, .is-on) .oc-view-label { color: inherit !important; }
+  .oc-view.is-on { background: var(--cl-primary); color: var(--cl-on-primary); }
+
+  /* ── The list ── */
+  .oc-list-card { padding: 10px !important; }
+  .oc-list-toolbar { gap: 8px; padding: 10px 10px 0; }
+  .oc-list-head { padding: 6px 10px; }
+  .oc-list-meta { gap: 4px 8px; font-size: 13px; } /* token-ok: Colophon type size */
+  .oc-selbar { padding: 8px 12px 8px 0; border: 0; border-radius: 16px; background: var(--cl-sky); color: var(--cl-on-tile); }
+  .oc-selbar .btn:not(.gold, .danger-btn) { background: var(--cl-card) !important; }
+  .oc-ledger-scroll.tbl-wrap { border: 0 !important; border-radius: 16px !important; background: transparent !important; box-shadow: none !important; }
+  .oc-ledger-tbl :is(thead, thead tr) { background: transparent !important; }
+  .oc-ledger-tbl th { height: 36px; border: 0 !important; background: transparent !important; color: var(--text3) !important; font: 500 12px/1.2 var(--font-ui) !important; letter-spacing: 0 !important; text-transform: none !important; } /* token-ok: Colophon type size */
+  .oc-ledger-tbl td { padding-block: 9px; border: 0 !important; border-top: 1px solid var(--cl-hair) !important; background: transparent; }
+  .oc-lrow:hover td { background: var(--cl-hover) !important; }
+  .tbl.oc-ledger-tbl .oc-lrow.is-selected td { background: var(--cl-hover) !important; }
+  .tbl.oc-ledger-tbl .oc-lrow.is-active td { border-color: transparent !important; background: var(--cl-panel) !important; }
+  .oc-lrow.is-active + .oc-lrow td { border-color: transparent !important; }
+  .oc-lrow.is-active td:first-child { border-radius: 14px 0 0 14px; }
+  .oc-lrow.is-active td:last-child { border-radius: 0 14px 14px 0; }
+  .oc-lrow-name { font-size: 15px; font-weight: 600; letter-spacing: -.01em; } /* token-ok: Colophon type size */
+  .oc-lrow-note { font-size: 13px; } /* token-ok: Colophon type size */
+  .oc-lrow:is(.tone-you, .tone-warn, .tone-alert) .oc-lrow-note { font-weight: 500; }
+  .oc-stage-head.is-on { border-bottom-color: var(--cl-primary); }
+  .oc-stage-num { font-family: var(--font-ui); }
+  .oc-stamp { border-radius: 999px; }
+  .oc-stamp.is-done { background: var(--cl-mint); color: var(--cl-on-tile); }
+  .oc-stamp.is-you { border: 0; background: var(--cl-apricot); color: var(--cl-on-tile); }
+  .oc-stamp.is-artist { border: 0; background: var(--cl-inset); color: var(--text2); }
+  .oc-col-wait { font-family: var(--font-ui); font-size: 13px; } /* token-ok: Colophon type size */
+  .oc-track { gap: 4px; margin-top: 6px; }
+  .oc-track-seg { height: 6px; border: 0; border-radius: 999px; background: var(--gold-line); }
+  .oc-track-seg.is-done { background: var(--cl-good); }
+  .oc-track-seg.is-next { background: var(--cl-warn); }
+  .oc-flag { padding: 3px 10px; border: 0; background: var(--cl-alert); color: var(--cl-on-tile); font-weight: 500; }
+  .oc-flag.is-found { background: var(--cl-sky); }
+  @container oclist (max-width: 620px) { /* the step columns are hidden here, so the name is the row's last cell */
+    .oc-lrow.is-active td.oc-col-who { border-radius: 0 14px 14px 0; }
+    .oc-list-toolbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .oc-list-toolbar #oc-search { grid-column: 1 / -1; width: 100% !important; } .oc-list-toolbar select { width: 100% !important; }
+  }
+  .oc-empty-state { border: 0 !important; border-radius: 18px !important; background: var(--cl-hover) !important; }
+
+  /* ── The artist's panel ── */
+  .oc-panel { padding: 0 !important; scrollbar-width: thin; }
+  .oc-panel-head { padding: 22px 22px 16px; border: 0; }
+  .oc-panel-head .oc-avatar { width: 44px; height: 44px; border: 0; border-radius: 14px; background: var(--cl-lilac); color: var(--cl-on-tile); font: 600 15px/1 var(--font-ui); box-shadow: none; } /* token-ok: Colophon type size */
+  .oc-panel-name { font: 600 20px/1.2 var(--font-ui) !important; letter-spacing: -.02em !important; text-transform: none !important; } /* token-ok: Colophon type size */
+  .oc-mail-badge { padding: 3px 10px; border: 0; border-radius: 999px; font: 500 12px/1.3 var(--font-ui); background: var(--cl-panel); color: var(--text2); } /* token-ok: Colophon type size */
+  .oc-mail-badge.on { background: var(--cl-mint); color: var(--cl-on-tile); }
+  .oc-mail-badge.sup { background: var(--cl-alert); color: var(--cl-on-tile); }
+  .oc-panel-callout { margin: 0 16px 20px; padding: 16px; gap: 10px; border: 0; border-radius: 18px; background: var(--cl-panel); }
+  .oc-panel-callout:is(.tone-you, .tone-warn) { background: var(--cl-apricot); }
+  .oc-panel-callout.tone-alert { background: var(--cl-alert); }
+  .oc-panel-callout.tone-done { background: var(--cl-mint); }
+  .oc-panel-callout.tone-found { background: var(--cl-sky); }
+  .oc-panel-callout:is(.tone-you, .tone-warn, .tone-alert, .tone-done, .tone-found) :is(.oc-panel-headline, .oc-panel-sub, .oc-panel-found) { color: var(--cl-on-tile); }
+  .oc-panel-callout > div > .btn { background: var(--cl-primary) !important; color: var(--cl-on-primary) !important; }
+  .oc-panel-callout .oc-panel-found .btn:not(.gold) { background: var(--cl-card) !important; }
+  .oc-panel-headline { font: 600 16px/1.35 var(--font-ui); letter-spacing: -.01em; } /* token-ok: Colophon type size */
+  .oc-panel-found { border: 0; }
+  .oc-next-email { padding: 12px 14px; border: 0; border-radius: 14px; background: var(--cl-card); }
+  .oc-next-subject { font-size: var(--cl-body); font-weight: 600; }
+  .oc-next-body { font-size: 13px; line-height: 1.45; } /* token-ok: Colophon type size */
+  .oc-panel-sec { padding: 0 22px 20px; }
+  .oc-ladder { overflow: hidden; border: 0; border-radius: 16px; background: var(--cl-hover); }
+  .oc-ladder li + li { border-color: var(--cl-card); }
+  .oc-ladder-step:hover { background: var(--cl-panel); }
+  .oc-ladder-dot { width: 26px; height: 26px; border: 0; border-radius: 999px; background: var(--cl-inset); color: var(--text2); font: 600 12px/1 var(--font-ui); } /* token-ok: Colophon type size */
+  .oc-ladder-step.is-done .oc-ladder-dot { background: var(--cl-mint); color: var(--cl-on-tile); }
+  .oc-ladder-step:is(.is-you, .is-artist) .oc-ladder-dot { background: var(--cl-primary); color: var(--cl-on-primary); }
+  .oc-ladder-label { font-size: var(--cl-body); }
+  .oc-ladder-step:is(.is-you, .is-artist) .oc-ladder-label { font-weight: 600; }
+  .oc-photo-chip { border: 0 !important; border-radius: 999px !important; background: var(--cl-panel) !important; color: var(--text) !important; font-family: var(--font-ui) !important; font-size: 13px !important; } /* token-ok: Colophon type size */
+  .oc-photo-chip.picked { background: var(--cl-apricot) !important; color: var(--cl-on-tile) !important; }
+  .oc-add-photo-trigger { border: 0 !important; border-radius: 999px !important; background: transparent !important; color: var(--text) !important; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+  .oc-note { border: 0 !important; border-radius: 14px !important; background: var(--cl-hover) !important; color: var(--text) !important; }
+  .oc-gmail-links :is(a, button) { color: var(--text) !important; }
+  .oc-latest-msg { border: 0; border-radius: 14px; background: var(--cl-hover); }
+  .oc-latest-msg.is-them { background: var(--cl-panel); }
+  .oc-inline-thread-container { border: 0 !important; background: var(--cl-hover) !important; }
+  .oc-panel-foot { margin: 0; padding: 16px 22px 22px; border: 0; background: transparent; }
+
+  /* ── Emails & settings ── */
+  .oc-settings-label { margin: 10px 4px 0; font: 600 18px/1.3 var(--font-ui) !important; letter-spacing: -.015em !important; text-transform: none !important; color: var(--text); } /* token-ok: Colophon type size */
+  .oc-settings-card { padding: 0 !important; }
+  .oc-settings-card > .oc-collapse-head { padding: 18px 24px; border: 0; background: transparent; }
+  .oc-collapse-chevron { width: 34px; height: 34px; border: 0; border-radius: 999px; background: var(--cl-panel); color: var(--text); font-size: 13px; } /* token-ok: Colophon type size */
+  .oc-tmpl-tabs { padding: 0 24px 16px; }
+  .oc-tmpl-tab { padding: 0 16px; border: 0; background: var(--cl-panel); color: var(--text2); font: 500 14px/1.2 var(--font-ui) !important; letter-spacing: 0 !important; text-transform: none !important; } /* token-ok: Colophon type size */
+  .oc-tmpl-tab.is-on { background: var(--cl-primary); color: var(--cl-on-primary); }
+  .oc-tmpl-grid, .oc-auto-grid { padding: 0 24px 24px; border: 0; background: transparent; }
+  .oc-check-line { flex-wrap: nowrap; } .oc-check-line input { flex: none; }
+  .oc-editor-container { overflow: visible; border: 0 !important; border-radius: 16px !important; background: var(--cl-panel) !important; box-shadow: none !important; }
+  .oc-rich-editor { border: 0 !important; background: transparent !important; box-shadow: none !important; }
+  .oc-editor-toolbar { border: 0 !important; border-radius: 0 0 16px 16px !important; background: transparent !important; }
+  .oc-toolbar-btn { border: 0 !important; border-radius: 10px !important; background: var(--cl-card) !important; }
+  .oc-token-btn, .oc-rich-editor .oc-token-badge { border: 0 !important; border-radius: 999px !important; background: var(--cl-lilac) !important; color: var(--cl-on-tile) !important; font-family: var(--font-ui) !important; }
+  .oc-preview-box { border: 0 !important; border-radius: 16px !important; background: var(--cl-hover) !important; box-shadow: none !important; }
+  .oc-preview-label { border: 0; } .oc-preview-body { max-height: 420px; }
+  .oc-fieldset { padding: 18px; border: 0; border-radius: 16px; background: var(--cl-hover); }
+  .oc-fieldset legend { float: left; width: 100%; padding: 0; font-size: 15px; font-weight: 600; } /* token-ok: Colophon type size */
+}
+
+/* On a computer the tiles line up with the page title above them. */
+@media (min-width: 769px) { html:root:not(#_):not(#__) #tab-opencall { max-width: 1440px !important; margin-inline: auto !important; padding-inline: 24px !important; } }
+@media (min-width: 1024px) { html:root:not(#_):not(#__) #tab-opencall { padding-inline: 40px !important; } } /* token-ok: same step as the page title in colophon.css */
+
+/* On a phone the page keeps its stacked order; only the edges tighten. */
+@media (max-width: 768px) {
+  html:root:not(#_):not(#__) #tab-opencall {
+    .oc-topbar, .oc-add-panel, .oc-queue-card { padding: 18px !important; }
+    .oc-topbar-titles { flex: 1 1 100%; } .oc-meter { flex-basis: 70px; }
+    input[type="checkbox"] { border: 1.5px solid var(--text4) !important; border-radius: 6px !important; }
+    .oc-list-card { padding: 6px !important; }
+    .btn, .btn.sm { min-height: 44px !important; }
+    :is(input:not([type="checkbox"], [type="file"]), select, textarea) { min-height: 44px !important; font-size: 16px !important; } /* token-ok: 16px stops iPhones zooming in on a field */
+    .oc-project-picker .oc-project-select { font-size: 19px !important; } /* token-ok: Colophon type size */
+    .oc-settings-card > .oc-collapse-head { padding: 16px 18px; }
+    .oc-tmpl-tabs, .oc-tmpl-grid, .oc-auto-grid { padding-inline: 18px; }
+  }
+}
+@media (max-width: 768px) {
+  /* Pop-ups on a phone: fields two to a row with the first one full width, and a top bar that stays on one line. */
+  html:root:not(#_):not(#__) #oc-bulk-modal [style*="grid-template-columns"] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; > :first-child { grid-column: 1 / -1; } }
+  html:root:not(#_):not(#__) #oc-email-preview-modal > .card > .row-between { flex-direction: row !important; flex-wrap: nowrap !important; align-items: center !important; padding: 14px 16px !important; .btn { width: auto !important; padding: 0 14px !important; } }
+  html:root:not(#_):not(#__) #oc-email-preview-modal > .card > .row-between:last-child { flex-wrap: wrap !important; .btn { flex: 1 1 auto; } } /* on the narrowest phones Send takes its own line */
+  html:root:not(#_):not(#__) #tab-opencall { .oc-selbar { padding: 8px 12px 12px; } .oc-selbar-actions { margin-left: 0; } }
 }
