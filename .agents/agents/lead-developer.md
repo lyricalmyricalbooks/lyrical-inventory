@@ -75,5 +75,5 @@ Before declaring any task complete, execute the comprehensive quality suite:
 
 Conclude every successful enhancement turn with:
 1. **Clear Summary:** Concise overview of implemented changes and verification status.
-2. **"Next moves" List:** 5 suggestions, in the format `AGENTS.md` › Your job after every change sets.
+2. **"Next moves" List:** 5 suggestions, in the format `CLAUDE.md` › Your job after every change sets.
 3. Offer to implement the top suggestion immediately.

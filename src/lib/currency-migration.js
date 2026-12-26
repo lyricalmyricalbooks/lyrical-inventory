@@ -27,7 +27,7 @@ import { keyRows, rowsByKey } from './merge-state.js';
 // Amounts that are NOT the book's native currency and must never be swept up in
 // a restatement:
 //   • hist[].shippingPaid  — customer-paid shipping is natively CAD (see
-//     AGENTS.md "Shipping Fees Currency Invariant"); FX-converting it is a bug.
+//     the old design guide "Shipping Fees Currency Invariant"); FX-converting it is a bug.
 //   • hist[].payment.{currency,amount,rate} — the foreign cash actually handed
 //     over. Self-describing and historically true; restating it would rewrite
 //     what the customer paid.

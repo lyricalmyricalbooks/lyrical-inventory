@@ -25,7 +25,7 @@ This file acts as a persistent memory of the project's architecture, patterns, k
 - **Icon-Only Buttons**: Always ensure that buttons showing only icons (e.g., trash icons, +/-) have descriptive `aria-label` attributes (e.g., `aria-label="Delete entry"`) so screen readers can interpret them correctly.
 
 ### UI/UX Guidelines
-- The current look (Colophon bento) and every design rule are in `AGENTS.md` › Customizations & Style Guidelines. Older design notes in this repository (Folio, Riso Press) are history.
+- The current look (Colophon bento) and every design rule are in `CLAUDE.md` › Customizations & Style Guidelines. Older design notes in this repository (Folio, Riso Press) are history.
 
 ---
 

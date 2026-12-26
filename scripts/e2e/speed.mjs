@@ -6,7 +6,7 @@
 //    page. This counts elements, not time, so a slow machine can't fail it.
 //    In December 2026 a restyle took this from about 1 to 600-2,200 and every
 //    screen lagged. The usual cause is a `:has()` rule Chrome can't narrow
-//    down (AGENTS.md, "Never ask :has()").
+//    down (CLAUDE.md, "Never ask :has()").
 // 2. The heavy screens must open in a few seconds with a busy shop's records
 //    (?big=1). These limits are loose, about five times today's times: they
 //    catch a screen that freezes, not a small slip. For exact times use

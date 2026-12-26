@@ -58,4 +58,4 @@ npm run build
 ```
 
 ### Step 4: Final Synthesis & Next Moves
-Summarize the work completed and end with the "Next moves" list in the format `AGENTS.md` › Your job after every change sets.
+Summarize the work completed and end with the "Next moves" list in the format `CLAUDE.md` › Your job after every change sets.

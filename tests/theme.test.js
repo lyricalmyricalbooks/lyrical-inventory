@@ -491,7 +491,7 @@ describe('appearance control', () => {
     for (const p of THEME_PREFERENCES) expect(THEME_LABELS[p]).toBeTruthy();
   });
 
-  it('gives each segment a full touch target (AGENTS.md §3)', () => {
+  it('gives each segment a full touch target (the old design guide §3)', () => {
     const rule = styleCss.match(/\.theme-seg-opt\{[^}]*\}/)[0];
     expect(rule).toContain('min-height:var(--target-min)');
     expect(rule).toContain('min-width:44px');
