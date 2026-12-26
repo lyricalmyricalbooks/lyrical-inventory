@@ -197,8 +197,9 @@ html:root:not(#_):not(#__) #tab-opencall {
   }
 }
 @media (max-width: 768px) {
-  /* Pop-ups on a phone: fields two to a row with the first one full width, and top and bottom bars that stay on one line. */
+  /* Pop-ups on a phone: fields two to a row with the first one full width, and a top bar that stays on one line. */
   html:root:not(#_):not(#__) #oc-bulk-modal [style*="grid-template-columns"] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; > :first-child { grid-column: 1 / -1; } }
   html:root:not(#_):not(#__) #oc-email-preview-modal > .card > .row-between { flex-direction: row !important; flex-wrap: nowrap !important; align-items: center !important; padding: 14px 16px !important; .btn { width: auto !important; padding: 0 14px !important; } }
+  html:root:not(#_):not(#__) #oc-email-preview-modal > .card > .row-between:last-child { flex-wrap: wrap !important; .btn { flex: 1 1 auto; } } /* on the narrowest phones Send takes its own line */
   html:root:not(#_):not(#__) #tab-opencall { .oc-selbar { padding: 8px 12px 12px; } .oc-selbar-actions { margin-left: 0; } }
 }
