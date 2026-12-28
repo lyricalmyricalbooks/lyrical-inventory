@@ -162,6 +162,22 @@ export function stampLedgerInvoiceLink(s, ledgerId, inv) {
   }
 }
 
+/** A typed price or percentage: 0 is a real answer, and only a blank, unreadable or negative one keeps `current`. */
+export function typedAmount(value, current) {
+  const n = parseFloat(value);
+  return Number.isFinite(n) && n >= 0 ? n : current;
+}
+
+/**
+ * What one copy of a shop's sale sold for, worked back from what the shop owes. A sale that owes nothing was either
+ * given away (price 0) or is fully the shop's (100%), where the price can't be told and the list price stands in.
+ */
+export function consignSaleUnitPrice(e, listPrice) {
+  const keep = 1 - (Number(e.rate) || 0) / 100;
+  if (Number(e.amountDue) > 0 && e.qty && keep > 0) return e.amountDue / (e.qty * keep);
+  return keep > 0 && e.amountDue === 0 ? 0 : (listPrice || 0);
+}
+
 function pushBucket(map, key, value) {
   const list = map.get(key);
   if (list) list.push(value);

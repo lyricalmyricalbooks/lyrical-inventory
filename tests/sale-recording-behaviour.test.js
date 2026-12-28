@@ -269,3 +269,71 @@ describe('voiding a sale', () => {
     expect(s.hist[1].after).toBe(95);
   });
 });
+
+describe('correcting a sale to 0', () => {
+  const set = (id, v) => { document.getElementById(id).value = v; };
+  const STORE = { id: 7, name: 'Paper Moon', rate: 40, sent: 10, sold: 2, returned: 0, outstanding: 8, amountOwed: 48 };
+  const SOLD = { id: 1, storeId: 7, storeName: 'Paper Moon', type: 'Sale', date: '2026-02-01', qty: 2, rate: 40, amountDue: 48, paid: 'pending', status: 'pending', notes: '', sheetsId: 'c-1', cur: 'CAD' };
+  const SENT = { id: 2, storeId: 7, storeName: 'Paper Moon', type: 'Shipment', date: '2026-01-02', qty: 10, rate: 40, amountDue: 0, status: 'sent', sheetsId: 'c-0' };
+  const editStoreSale = async (fields) => {
+    win.openEditLedger(state(HARBOUR).ledger.findIndex((e) => e.id === 1));
+    for (const [id, v] of Object.entries(fields)) set(id, v);
+    win.saveEntryEdit();
+    await app.settle();
+    const s = state(HARBOUR);
+    return { sale: s.ledger.find((e) => e.id === 1), owed: s.stores[0].amountOwed };
+  };
+  const withStore = () => app.resetBook(HARBOUR, { hist: [], ledger: [{ ...SENT }, { ...SOLD }], stores: [{ ...STORE }] });
+
+  it('keeps a price of 0 on an order, and the old price when the field is blank', async () => {
+    win.openEditHist(0);
+    set('edit-price', '0');
+    win.saveEntryEdit();
+    await app.settle();
+    expect(state(HARBOUR).hist[0].price).toBe(0);
+    expect(state(HARBOUR).revenue).toBe(0);
+
+    await app.resetBook(HARBOUR, { hist: [EXISTING], stock: 95, sold: 5, revenue: 200 });
+    win.openEditHist(0);
+    set('edit-price', '');
+    win.saveEntryEdit();
+    expect(state(HARBOUR).hist[0].price).toBe(40);
+  });
+
+  it('keeps a shop share of 0%, so the shop owes the full price', async () => {
+    await withStore();
+    const { sale, owed } = await editStoreSale({ 'edit-l-rate': '0' });
+    expect(sale).toMatchObject({ rate: 0, amountDue: 80 });
+    expect(owed).toBe(80);
+  });
+
+  it('keeps a shop sale price of 0, also when its note is corrected later', async () => {
+    await withStore();
+    expect(await editStoreSale({ 'edit-l-price': '0' })).toMatchObject({ sale: { amountDue: 0 }, owed: 0 });
+    expect(await editStoreSale({ 'edit-l-notes': 'review copies' })).toMatchObject({ sale: { amountDue: 0, notes: 'review copies' }, owed: 0 });
+  });
+});
+
+describe('a sale made by a shop', () => {
+  const channels = (id) => [...document.getElementById(id).options].map((o) => o.value);
+
+  it('is not offered as a channel for a hand-entered order', () => {
+    expect(channels('m-chan')).toEqual(['Website', 'In Person', 'Book Fair', 'Other']);
+    win.openEditHist(0);
+    expect(channels('edit-chan')).toEqual(['Website', 'In Person', 'Book Fair', 'Other']);
+  });
+
+  it('stays the channel of an older order that already has it, and only there', async () => {
+    await app.resetBook(HARBOUR, { hist: [{ ...EXISTING, chan: 'Consignment', consignmentLink: true, sheetsId: 'old-1' }] });
+    win.openEditHist(0);
+    expect(document.getElementById('edit-chan').value).toBe('Consignment');
+    set('edit-notes', 'checked');
+    win.saveEntryEdit();
+    await app.settle();
+    expect(state(HARBOUR).hist[0]).toMatchObject({ chan: 'Consignment', notes: 'checked' });
+    await app.resetBook(HARBOUR, { hist: [EXISTING] });
+    win.openEditHist(0);
+    expect(channels('edit-chan')).not.toContain('Consignment');
+  });
+  function set(id, v) { document.getElementById(id).value = v; }
+});

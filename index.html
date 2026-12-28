@@ -1983,7 +1983,9 @@
     </div>
     <!-- Channel and Payment type -->
     <div class="g2" style="margin-top:14px;">
-      <div class="form-group"><label for="m-chan">Channel<span class="tip tip-mark" tabindex="0" role="img" aria-label="Help: Where did you sell it? Pick one: Website, In person, Book fair, a shop (Consignment) or Other." data-tip="Where did you sell it? Pick one: Website, In person, Book fair, a shop (Consignment) or Other.">?</span></label><select id="m-chan" data-phone-seg><option>Website</option><option>In Person</option><option>Book Fair</option><option>Consignment</option><option>Other</option></select></div>
+      <div class="form-group"><label for="m-chan">Channel<span class="tip tip-mark" tabindex="0" role="img" aria-label="Help: Where did you sell it? Pick one: Website, In person, Book fair or Other. If a shop sold it for you, record it under that shop in Consignment." data-tip="Where did you sell it? Pick one: Website, In person, Book fair or Other. If a shop sold it for you, record it under that shop in Consignment.">?</span></label><select id="m-chan" data-phone-seg><option>Website</option><option>In Person</option><option>Book Fair</option><option>Other</option></select>
+        <div class="field-note">Did a shop sell it for you? Record it under that shop instead.</div>
+        <button type="button" class="btn sm sys-target" style="margin-top:10px;" onclick="switchTab('consignment')">Open Consignment →</button></div>
       <div class="form-group needs-attention">
         <label for="m-payment-type">Payment type<span class="tip tip-mark" tabindex="0" role="img" aria-label="Help: Who got the money? If the buyer paid YOU, pick “directly to artist” — you will send the publisher their part later. If they paid the publisher, pick “directly to publisher”." data-tip="Who got the money? If the buyer paid YOU, pick “directly to artist” — you will send the publisher their part later. If they paid the publisher, pick “directly to publisher”.">?</span> <span class="req-badge">Required</span></label>
         <select id="m-payment-type" required data-phone-seg>
@@ -5560,7 +5562,8 @@
       <div class="form-group"><label for="edit-price">Unit price</label><div class="price-wrap"><span class="sym" id="edit-sym">€</span><input id="edit-price" type="number" inputmode="decimal" step="0.01"></div></div>
     </div>
     <div class="g2" style="margin-bottom:12px;">
-      <div class="form-group"><label for="edit-chan">Channel</label><select id="edit-chan"><option>Website</option><option>In Person</option><option>Book Fair</option><option>Consignment</option><option>Other</option></select></div>
+      <div class="form-group"><label for="edit-chan">Channel</label><select id="edit-chan"><option>Website</option><option>In Person</option><option>Book Fair</option><option>Other</option></select>
+        <div class="field-note">A sale made by a shop is recorded under that shop, in Consignment.</div></div>
       <div class="form-group"><label for="edit-notes">Notes</label><input id="edit-notes" type="text"></div>
     </div>
     <div class="edit-diff" id="edit-diff-preview" style="display:none;">Changes will recalculate stock and revenue.</div>

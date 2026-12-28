@@ -5,7 +5,7 @@ import { getStorage, ref as sRef, uploadBytesResumable, getDownloadURL } from "h
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, setDoc, getDoc, getDocs, getDocFromServer, getDocsFromServer, getDocFromCache, getDocsFromCache, collection, onSnapshot, deleteDoc, writeBatch, runTransaction, query, where, limit, deleteField } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 import { getFunctions, httpsCallable, connectFunctionsEmulator } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-functions.js";
 import { receiptDuplicate } from './lib/receipt-finder.js';
-import { ALL_PARTS, LIST_PARTS, assembleParts, emptyPart, splitState, stitchState, mergePart, mergeSettingDoc, stableStringify } from './lib/merge-state.js';
+import { ALL_PARTS, LIST_PARTS, assembleParts, emptyPart, splitState, stitchState, mergePart, mergeSettingDoc, mergeStoresOwed, partsToCompare, stableStringify } from './lib/merge-state.js';
 import { readOldCopyCached, oldCopyCache } from './lib/old-copy-cache.js';
 import { planWebsitePublish } from './lib/website-link.js';
 import { adoptDecision, compareCopies, movedElsewhere } from './lib/storage-mode.js';
@@ -471,8 +471,9 @@ window._fbSave = async (bookId, json, opts = {}) => {
       const hashes = window._fsHashes[bookId];
 
       const partNames = Object.keys(parts);
-      const dirty = partNames.filter(p => hashes[p] !== JSON.stringify(parts[p]));
-      if (!dirty.length) return { ok: true, merged: false };
+      const changed = partNames.filter(p => hashes[p] !== JSON.stringify(parts[p]));
+      if (!changed.length) return { ok: true, merged: false };
+      const dirty = partsToCompare(changed);
       // The merge base is what this edit was made on top of, fixed NOW, before
       // the server read below. The live listener moves `hashes` to the newest
       // server copy, so reading it after the await (or, for a change queued
@@ -514,6 +515,13 @@ window._fbSave = async (bookId, json, opts = {}) => {
           merged[p] = res.value;
           res.conflicts.forEach(c => conflicts.push(c));
         });
+
+        // What each store owes, from both devices' sales and payments. Needs a known starting point for both parts.
+        if (didMerge && base.stores != null && base.ledger != null && dirty.includes('stores')) {
+          const at = (texts) => ({ stores: safeParse(texts.stores) ?? [], ledger: safeParse(texts.ledger) ?? [] });
+          const textOf = (p) => (snapByPart[p].exists ? snapByPart[p].text : '[]');
+          mergeStoresOwed({ base: at(base), remote: at({ stores: textOf('stores'), ledger: textOf('ledger') }), local: parts, merged, conflicts });
+        }
 
         // If another part diverged and metadata wasn't in `dirty`, three-way merge
         // metadata too before _normalizeMergedState recomputes derived totals,
