@@ -335,5 +335,29 @@ describe('a sale made by a shop', () => {
     win.openEditHist(0);
     expect(channels('edit-chan')).not.toContain('Consignment');
   });
+
+  it('shows and keeps a channel the list does not offer, such as Direct from an import', async () => {
+    const chanBox = document.getElementById('edit-chan');
+    await app.resetBook(HARBOUR, { hist: [{ ...EXISTING, chan: 'Direct' }] });
+    win.openEditHist(0);
+    expect(chanBox.value).toBe('Direct');
+    set('edit-notes', 'checked');
+    win.saveEntryEdit();
+    await app.settle();
+    expect(state(HARBOUR).hist[0]).toMatchObject({ chan: 'Direct', notes: 'checked' });
+
+    // An order with no channel reads as Direct, as it does in the list, and can be given one.
+    await app.resetBook(HARBOUR, { hist: [{ ...EXISTING, chan: '' }] });
+    win.openEditHist(0);
+    expect(chanBox.selectedOptions[0].textContent).toBe('Direct');
+    set('edit-chan', 'Book Fair');
+    win.saveEntryEdit();
+    await app.settle();
+    expect(state(HARBOUR).hist[0].chan).toBe('Book Fair');
+
+    await app.resetBook(HARBOUR, { hist: [EXISTING] });
+    win.openEditHist(0);
+    expect(channels('edit-chan')).toEqual(['Website', 'In Person', 'Book Fair', 'Other']);
+  });
   function set(id, v) { document.getElementById(id).value = v; }
 });

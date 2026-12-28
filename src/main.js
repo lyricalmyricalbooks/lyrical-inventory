@@ -12913,12 +12913,17 @@ export async function recordKeptAllAsReceived(bookId, h, { asked = false } = {})
 }
 
 // A shop's sale is recorded under that shop, in Consignment, so the order window doesn't offer it as a channel: typed
-// in here it had no shop and never came off the copies on hand. A row that already has it keeps the choice.
-function showConsignmentChannel(on) {
-  const select = $('edit-chan');
-  const option = [...select.options].find(o => o.value === 'Consignment');
-  if (on && !option) select.add(new Option('Consignment'), [...select.options].find(o => o.value === 'Other') || null);
-  else if (!on && option) option.remove();
+// in here it had no shop and never came off the copies on hand. A row that already has it keeps the choice, as does one
+// with any other channel the list doesn't offer ("Direct" from an import): it showed as an empty box.
+function showSavedChannel(chan) {
+  const select = $('edit-chan'), saved = chan || '';
+  select.querySelector('option[data-saved]')?.remove();
+  if (![...select.options].some(o => o.value === saved)) {
+    const option = new Option(chanLabel(saved), saved);
+    option.dataset.saved = '';
+    select.add(option, [...select.options].find(o => o.value === 'Other') || null);
+  }
+  select.value = saved;
 }
 
 export function openEditHist(idx) {
@@ -12936,7 +12941,7 @@ export function openEditHist(idx) {
   }
   editCtx = { kind: 'hist', idx, snapshot: JSON.parse(JSON.stringify(h)) };
   $('edit-modal-title').textContent = 'Edit order entry';
-  $('edit-modal-type-badge').textContent = h.chan + ' order';
+  $('edit-modal-type-badge').textContent = chanLabel(h.chan) + ' order';
   $('edit-order-fields').style.display = '';
   $('edit-ledger-fields').style.display = 'none';
   $('edit-sym').textContent = book.currency;
@@ -12944,8 +12949,7 @@ export function openEditHist(idx) {
   $('edit-date').value = h.date;
   $('edit-qty').value = h.qty;
   $('edit-price').value = h.price.toFixed(2);
-  showConsignmentChannel(h.chan === 'Consignment');
-  $('edit-chan').value = h.chan;
+  showSavedChannel(h.chan);
   $('edit-notes').value = h.notes || '';
   $('edit-diff-preview').style.display = 'none';
   // Direct-to-artist "kept all" entries can be reconciled later if the artist
