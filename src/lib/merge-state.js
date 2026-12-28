@@ -170,6 +170,81 @@ function mergeRowFields(base, local, remote) {
   return { row: out, clash };
 }
 
+// A store's unit counters are rebuilt from the consignment ledger after every merge (reconcileStores), so the two
+// devices holding different ones is not a clash. What it owes is money: it is worked out below, never picked.
+const STORE_COUNTERS = ['sent', 'sold', 'returned', 'outstanding'];
+const toCents = (v) => Math.round((Number(v) || 0) * 100);
+
+// Both devices changed the same store. Its details merge field by field, and `amountOwed` takes both changes: a sale
+// recorded here and one recorded there both add, and a payment on either side still comes off. Picking one side's
+// figure (as this did before) lost the other device's sale or payment. mergeStoresOwed refines it with the ledger.
+function mergeStoreRow(base, local, remote) {
+  const level = (row) => {
+    const out = { ...row, amountOwed: 0 };
+    STORE_COUNTERS.forEach(f => { if (Object.prototype.hasOwnProperty.call(local, f)) out[f] = local[f]; else delete out[f]; });
+    return out;
+  };
+  const { row, clash } = mergeRowFields(level(base), level(local), level(remote));
+  const owed = toCents(local.amountOwed) + toCents(remote.amountOwed) - toCents(base.amountOwed);
+  row.amountOwed = Math.max(0, owed) / 100;
+  return { row, clash };
+}
+
+/** Unpaid, live consignment sales by store, in cents: the part of `amountOwed` the ledger accounts for. */
+function pendingCentsByStore(ledger) {
+  const out = new Map();
+  for (const e of ledger || []) {
+    if (!e || e.type !== 'Sale' || e.voided || e.status !== 'pending' || e.storeId == null) continue;
+    const key = String(e.storeId);
+    out.set(key, (out.get(key) || 0) + toCents(e.amountDue));
+  }
+  return out;
+}
+
+/**
+ * What each store owes after a merge, worked out from the merged consignment ledger. `base`, `remote`, `local` and
+ * `merged` are parts objects; only `stores` and `ledger` are read, and all four must be known (a caller with no base
+ * for either part leaves the figure alone).
+ *
+ * Adding both devices' changes is right for two different sales or payments, but the same invoice marked paid on both
+ * devices would come off twice. So the figure is split in two: the unpaid sales in the ledger, which the merge has
+ * already resolved to one row each, and whatever else the store owes, where both devices' changes add up.
+ * Changes `merged.stores` and the store entries in `conflicts`, so the two versions the owner may be shown differ only
+ * in what a person typed.
+ */
+export function mergeStoresOwed({ base, remote, local, merged, conflicts = [] }) {
+  if (!Array.isArray(merged?.stores)) return;
+  const byId = (parts) => new Map((parts?.stores || []).filter(s => s && s.id != null).map(s => [String(s.id), s]));
+  const sides = [base, remote, local].map(parts => ({ stores: byId(parts), pending: pendingCentsByStore(parts?.ledger) }));
+  const pending = pendingCentsByStore(merged.ledger);
+  const owedNow = new Map();
+  merged.stores = merged.stores.map(store => {
+    const key = store && store.id != null ? String(store.id) : '';
+    if (!key || sides.some(side => !side.stores.has(key))) return store; // added on one side: its own figure stands
+    const [b, r, l] = sides.map(side => toCents(side.stores.get(key).amountOwed) - (side.pending.get(key) || 0));
+    const amountOwed = Math.max(0, l + r - b + (pending.get(key) || 0)) / 100;
+    owedNow.set('id:' + key, amountOwed);
+    return toCents(store.amountOwed) === toCents(amountOwed) ? store : { ...store, amountOwed };
+  });
+  conflicts.forEach((c, i) => {
+    if (c.part !== 'stores' || !owedNow.has(c.key)) return;
+    const amountOwed = owedNow.get(c.key);
+    conflicts[i] = { ...c, local: { ...c.local, amountOwed }, remote: { ...c.remote, amountOwed } };
+  });
+}
+
+/**
+ * The parts a save has to compare with the server for these changed ones. What a store owes and the consignment ledger
+ * move together, so a change to either reads both: otherwise a note corrected here could write an old "owed" figure
+ * back over a sale the other device had just added.
+ */
+export function partsToCompare(changed) {
+  const out = [...changed];
+  if (out.includes('ledger') && !out.includes('stores')) out.push('stores');
+  if (out.includes('stores') && !out.includes('ledger')) out.push('ledger');
+  return out;
+}
+
 function groupRows(part, rows) {
   const map = new Map();
   (rows || []).forEach(row => {
@@ -264,6 +339,11 @@ export function mergeRows(part, base, remote, local, { baseKnown = true } = {}) 
       if (web) return web;
       if (br && key.startsWith('sid:') && typeof br === 'object' && typeof lr === 'object' && typeof rr === 'object') {
         const { row, clash } = mergeRowFields(br, lr, rr);
+        if (clash) conflicts.push({ part, key, local: lr, remote: rr });
+        return row;
+      }
+      if (br && part === 'stores' && key.startsWith('id:')) {
+        const { row, clash } = mergeStoreRow(br, lr, rr);
         if (clash) conflicts.push({ part, key, local: lr, remote: rr });
         return row;
       }

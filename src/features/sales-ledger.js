@@ -31,7 +31,7 @@ import {
   today,
 } from '../main.js';
 import { BOOKS, states, activeBook, getState, getBook } from '../core/store.js';
-import { notesWithInvoiceDiscount } from '../lib/consignment.js';
+import { notesWithInvoiceDiscount, typedAmount } from '../lib/consignment.js';
 import { bookCurrencyCode } from '../lib/currency-migration.js';
 import { authorStockToReturn, deductSaleFromStockBreakdown, noteAuthorTaken, stockToReturn, takeSaleStock } from '../lib/inventory.js';
 import { channelStats, hasOwnChannel } from '../lib/channel-mix.js';
@@ -341,7 +341,7 @@ function editHistEntry(s, book, h, { num, chan, qty, price, date, notes } = {}) 
   const old = JSON.parse(JSON.stringify(h));
   const fromWebsite = !!h.webOrderId;
   const newQty = fromWebsite ? old.qty : (qty || old.qty);
-  const newPrice = price || old.price;
+  const newPrice = typedAmount(price, old.price);
   const newChan = fromWebsite ? old.chan : (chan || old.chan);
   if (!h.voided) {
     // Only the copies it actually took off the shelf go back.

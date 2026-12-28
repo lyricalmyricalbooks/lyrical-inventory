@@ -95,7 +95,7 @@ html:scope:not(#_):not(#__):not(#___):not(#____):not(#_____) {
   #tab-history .hist-row .money-trail { display: inline !important; margin: 0 !important; padding: 0 !important; } #tab-history .hist-row .money-trail li { display: inline !important; } #tab-history .hist-row .money-trail li::before { content: " · "; }
 
   /* ── Manual entry ── */
-  #tab-manual .g2 { align-items: end !important; } #tab-manual .req-badge { min-height: 0 !important; padding: 2px 8px !important; }
+  #tab-manual .g2 { align-items: end !important; } #tab-manual .g2:has(#m-chan) { align-items: start !important; } #tab-manual .g2:has(#m-chan) .req-badge { margin-block: -4px !important; } #tab-manual .req-badge { min-height: 0 !important; padding: 2px 8px !important; }
   #tab-manual .order-preview { padding: 20px 22px !important; border: 0 !important; border-radius: 20px !important; background: var(--cl-mint) !important; } #tab-manual .order-preview :is(.order-preview-label, .order-preview-value, .order-preview-arrow, .order-preview-lbl) { color: var(--cl-on-tile) !important; } #tab-manual .order-preview .order-preview-value { font: 700 26px/1.15 var(--font-ui) !important; letter-spacing: -.03em !important; } #tab-manual .order-preview .pill { background: color-mix(in srgb, var(--cl-card) 72%, transparent) !important; } /* token-ok: Colophon type scale */
 
   #tab-manual .order-preview, #tab-manual .order-preview * { text-align: left !important; justify-items: start !important; } #tab-manual .order-preview-figures { justify-content: flex-start !important; margin: 0 !important; } #tab-manual .order-preview-status { margin: 0 !important; padding: 0 !important; border: 0 !important; justify-content: flex-start !important; width: auto !important; }

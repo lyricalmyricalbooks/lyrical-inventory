@@ -14,7 +14,7 @@
 
 import { recomputeAfters, saveState } from '../main.js';
 import { BOOKS, states } from '../core/store.js';
-import { consignmentSyncPayload, histMirrorForLedger, syncHistMirrorFromLedger } from '../lib/consignment.js';
+import { consignSaleUnitPrice, consignmentSyncPayload, histMirrorForLedger, syncHistMirrorFromLedger, typedAmount } from '../lib/consignment.js';
 import { bookCurrencyCode } from '../lib/currency-migration.js';
 import { getBookCurrencyCode, roundCents } from '../lib/money.js';
 import { makeEventId, syncToSheets } from './sheets-bridge.js';
@@ -174,7 +174,7 @@ function editStoreEntry(s, book, e, { date, notes, qty, rate, price } = {}) {
   e.date = date || e.date;
   e.notes = notes ?? e.notes ?? '';
   const newQty = qty || e.qty;
-  const newRate = rate ?? e.rate;
+  const newRate = Math.min(100, typedAmount(rate, e.rate));
   const st = s.stores.find(x => x.id === e.storeId);
   if (e.type === 'Shipment' && !e.voided) {
     // Re-shipping more (or fewer) copies moves stock on hand the way the original send did.
@@ -190,7 +190,7 @@ function editStoreEntry(s, book, e, { date, notes, qty, rate, price } = {}) {
   if (e.type === 'Sale' && !e.voided) {
     if (st) {
       const oldDue = e.amountDue;
-      const salePrice = price > 0 ? price : storeSalePrice(e, book);
+      const salePrice = typedAmount(price, storeSalePrice(e, book));
       const newDue = roundCents(newQty * salePrice * (1 - newRate / 100));
       if (e.paid === 'pending') st.amountOwed = roundCents(Math.max(0, st.amountOwed - oldDue + newDue));
       s.revenue = Math.max(0, s.revenue - oldDue + newDue);
@@ -201,8 +201,8 @@ function editStoreEntry(s, book, e, { date, notes, qty, rate, price } = {}) {
       st.sold += (newQty - e.qty);
       e.amountDue = newDue;
       // A sale recorded in the shop's own currency keeps that side in step, at the rate the row already carries.
-      if (e.sale && Number(e.sale.due) > 0 && oldDue > 0 && newDue !== oldDue) {
-        const fx = oldDue / e.sale.due;
+      const fx = e.sale && Number(e.sale.due) > 0 && oldDue > 0 ? oldDue / e.sale.due : Number(e.sale?.rate) || 0;
+      if (e.sale && fx > 0 && newDue !== oldDue) {
         e.sale.unitPrice = roundCents(salePrice / fx);
         e.sale.gross = roundCents(newQty * e.sale.unitPrice);
         e.sale.due = roundCents(e.sale.gross * (1 - newRate / 100));
@@ -229,7 +229,7 @@ function editStoreEntry(s, book, e, { date, notes, qty, rate, price } = {}) {
 
 /** What one copy sold for at the shop, worked back from the publisher's share. */
 function storeSalePrice(e, book) {
-  return e.amountDue > 0 && e.qty && e.rate < 100 ? e.amountDue / (e.qty * (1 - e.rate / 100)) : book.listPrice;
+  return consignSaleUnitPrice(e, book.listPrice);
 }
 
 export { editStoreEntry, storeSalePrice, shipToStore, recordStoreSale, recordStoreReturn, voidStoreEntry, syncLedgerVoid };

@@ -44,7 +44,9 @@ export const MAX_SYNC_CONFLICTS = 50;
 //           reconcileConsignmentMirrors() (the invoice is the real record).
 //   stores  `sent` / `sold` / `returned` / `outstanding` — rebuilt from the
 //           consignment ledger by reconcileStores(). `amountOwed` is NOT on
-//           this list: payments are settled by hand, not from ledger rows.
+//           this list, but the merge works it out from both devices' sales and
+//           payments (mergeStoresOwed), so it only shows here when this device
+//           never knew the figure both started from.
 //
 // A History row that mirrors a consignment sale (`consignmentLink`, or
 // channel "Consignment") is a copy of its ledger row: syncHistMirrorFromLedger()

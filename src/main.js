@@ -12912,6 +12912,15 @@ export async function recordKeptAllAsReceived(bookId, h, { asked = false } = {})
   return true;
 }
 
+// A shop's sale is recorded under that shop, in Consignment, so the order window doesn't offer it as a channel: typed
+// in here it had no shop and never came off the copies on hand. A row that already has it keeps the choice.
+function showConsignmentChannel(on) {
+  const select = $('edit-chan');
+  const option = [...select.options].find(o => o.value === 'Consignment');
+  if (on && !option) select.add(new Option('Consignment'), [...select.options].find(o => o.value === 'Other') || null);
+  else if (!on && option) option.remove();
+}
+
 export function openEditHist(idx) {
   const s = getState(), book = getBook(), h = s.hist[idx];
   if (!h) return;
@@ -12935,6 +12944,7 @@ export function openEditHist(idx) {
   $('edit-date').value = h.date;
   $('edit-qty').value = h.qty;
   $('edit-price').value = h.price.toFixed(2);
+  showConsignmentChannel(h.chan === 'Consignment');
   $('edit-chan').value = h.chan;
   $('edit-notes').value = h.notes || '';
   $('edit-diff-preview').style.display = 'none';
@@ -13014,7 +13024,7 @@ export function openEditLedger(idx) {
   // what was actually charged, then let the user correct a mistaken price.
   const priceRow = $('edit-l-price-row');
   if (e.type === 'Sale') {
-    const derivedPrice = (e.amountDue > 0 && e.qty) ? (e.amountDue / (e.qty * (1 - e.rate / 100))) : book.listPrice;
+    const derivedPrice = storeSalePrice(e, book);
     $('edit-l-price').value = (derivedPrice || 0).toFixed(2);
     if ($('edit-l-price-sym')) $('edit-l-price-sym').textContent = book.currency;
     if (priceRow) priceRow.style.display = '';
@@ -13095,7 +13105,7 @@ function saveLedgerEntryEdit(s, book) {
     date: $('edit-l-date').value,
     notes: $('edit-l-notes').value.trim(),
     qty: parseInt($('edit-l-qty').value),
-    rate: parseFloat($('edit-l-rate').value) || e.rate,
+    rate: parseFloat($('edit-l-rate').value),
     price,
   });
   if (invoiceNum !== undefined) {
