@@ -27,7 +27,18 @@ html:root:not(#_):not(#__) :is(#tab-opencall, #oc-bulk-modal, #oc-bulk-remove-mo
 /* The email review pop-up has its own top and bottom bars: let them reach the edges. */
 html:root:not(#_):not(#__) #oc-email-preview-modal > .card {
   padding: 0 !important; overflow: hidden;
-  > .row-between { padding: 16px 20px !important; border: 0 !important; background: transparent !important; }
+  > .row-between { margin: 0 !important; padding: 16px 20px !important; border: 0 !important; background: transparent !important; }
+  > .row-between + div { /* the email itself: who it goes to, the letter, and the reply choice */
+    padding: 4px 20px 12px !important; gap: 14px !important;
+    > :first-child { padding: 14px 16px !important; border: 0 !important; border-radius: 16px !important; background: var(--cl-hover) !important; font-size: var(--cl-body) !important; line-height: 1.45;
+      > * { padding: 0 !important; border: 0 !important; overflow-wrap: anywhere; word-break: normal !important; } strong { color: var(--text2); font-weight: 500; } }
+    > :nth-child(2) { margin-bottom: -6px; color: var(--text2) !important; font-size: 13px !important; letter-spacing: 0 !important; text-transform: none !important; } /* token-ok: Colophon type size */
+    > :nth-child(3) { padding: 12px !important; border: 0 !important; border-radius: 16px !important; box-shadow: 0 0 0 8px var(--cl-panel) !important; margin: 8px; }
+    > :last-child { margin: 0 !important; padding: 14px 16px !important; border: 0 !important; border-radius: 16px; background: var(--cl-hover);
+      label { color: var(--text) !important; font-size: var(--cl-body) !important; font-weight: 500 !important; line-height: 1.35; } input[type="checkbox"] { flex: none; }
+      input[type="text"] { max-width: 100% !important; min-height: 40px; padding: 0 14px !important; border: 0 !important; border-radius: 12px !important; background: var(--cl-card) !important; font-family: var(--font-ui) !important; font-size: var(--cl-body) !important; }
+      span { margin-top: 6px !important; color: var(--text2) !important; font-size: 13px !important; line-height: 1.4; } } /* token-ok: Colophon type size */
+  }
 }
 
 html:root:not(#_):not(#__) #tab-opencall {
