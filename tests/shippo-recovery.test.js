@@ -4,6 +4,10 @@ import {
   findMatchingShippoTransaction,
   isAmbiguousShippoError,
   pendingShippoBlock,
+  clearPendingShippo,
+  findPendingShippoBlock,
+  notePendingShippo,
+  pendingShippoPurchases,
 } from '../src/lib/carriers/shippo-recovery.js';
 
 describe('Shippo interrupted purchase recovery', () => {
@@ -38,5 +42,20 @@ describe('Shippo interrupted purchase recovery', () => {
     expect(findMatchingShippoTransaction(list, { objectId: 'tx_old', rateId: 'rate_7' })?.object_id).toBe('tx_old');
     expect(findMatchingShippoTransaction(list, { objectId: '', rateId: 'rate_7' })?.object_id).toBe('tx_new');
     expect(findMatchingShippoTransaction(list, { objectId: 'tx_missing', rateId: 'rate_none' })).toBeNull();
+  });
+
+  it('keeps every unfinished purchase, and forgets only the one that was settled', () => {
+    const first = { objectId: 'tx_1', rateId: 'rate_1', orderNumber: '#ABCD-1234', status: 'pending', at: '2026-12-29T10:00:00Z' };
+    const second = { objectId: '', rateId: 'rate_2', orderNumber: '#WXYZ-9999', status: 'pending', at: '2026-12-29T10:05:00Z' };
+    const settings = { pendingShippoTx: first }; // saved by an older version of the app
+    notePendingShippo(settings, second);
+    notePendingShippo(settings, { ...second, objectId: 'tx_2' });
+    expect(pendingShippoPurchases(settings).map(tx => tx.objectId)).toEqual(['tx_1', 'tx_2']);
+    expect(findPendingShippoBlock(settings, 'WXYZ-9999').objectId).toBe('tx_2');
+    clearPendingShippo(settings, second);
+    expect(findPendingShippoBlock(settings, 'WXYZ-9999')).toBeNull();
+    expect(findPendingShippoBlock(settings, 'ABCD-1234')).toEqual(first);
+    clearPendingShippo(settings, first);
+    expect(settings).toEqual({});
   });
 });

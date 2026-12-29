@@ -29,6 +29,46 @@ export function pendingShippoBlock(pendingTx, orderNumber = '') {
   return null;
 }
 
+/** One purchase attempt: the same rate bought at another moment is another attempt. */
+const attemptKey = (tx) => `${tx.rateId || ''}|${tx.at || ''}`;
+
+/**
+ * Every purchase whose outcome is still unknown, oldest first. One order's
+ * unfinished label must outlive the next order's purchase, so this is a list;
+ * `pendingShippoTx` is the single note older versions of the app saved.
+ */
+export function pendingShippoPurchases(settings) {
+  const notes = [settings?.pendingShippoTx, ...(Array.isArray(settings?.pendingShippoTxs) ? settings.pendingShippoTxs : [])];
+  return notes.filter(tx => tx && typeof tx === 'object');
+}
+
+function writePendingShippo(settings, list) {
+  delete settings.pendingShippoTx;
+  if (list.length) settings.pendingShippoTxs = list;
+  else delete settings.pendingShippoTxs;
+}
+
+/** Adds a purchase to the unfinished list, or updates it there. */
+export function notePendingShippo(settings, tx) {
+  const list = pendingShippoPurchases(settings);
+  const at = list.findIndex(other => attemptKey(other) === attemptKey(tx));
+  if (at < 0) list.push(tx);
+  else list[at] = tx;
+  writePendingShippo(settings, list);
+}
+
+/** Forgets one purchase, once Shippo has said what became of it. The others stay. */
+export function clearPendingShippo(settings, tx) {
+  writePendingShippo(settings, pendingShippoPurchases(settings).filter(other => attemptKey(other) !== attemptKey(tx)));
+}
+
+/** The unfinished purchase to check before buying for `orderNumber`, that order's own first. */
+export function findPendingShippoBlock(settings, orderNumber = '') {
+  const blocking = pendingShippoPurchases(settings).filter(tx => pendingShippoBlock(tx, orderNumber));
+  const wanted = normalizeShippingOrderNumber(orderNumber || '');
+  return blocking.find(tx => wanted && normalizeShippingOrderNumber(tx.orderNumber || '') === wanted) || blocking[0] || null;
+}
+
 /**
  * True when an error from a Shippo purchase request leaves it unknown whether
  * Shippo charged the account and created a label (timeout, abort, dropped
