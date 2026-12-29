@@ -61,7 +61,10 @@ import { openReviewInbox } from './review-inbox.js';
 import { commitRecoveredWebsiteOrder, orders, renderOrders } from './website-orders.js';
 import { findExistingLabel, describeExistingLabel, websiteLabelWords } from '../lib/carriers/label-duplicate-guard.js';
 import { SHIPPO_RATE_MAX_AGE_MS, toShippoParcel, shippoQuoteProblem, shippoCarrierToken, readShippoTrack, shippoLabelExtras } from '../lib/carriers/shippo-rules.js';
-import { describePendingShippoTx, findMatchingShippoTransaction, isAmbiguousShippoError, pendingShippoBlock } from '../lib/carriers/shippo-recovery.js';
+import {
+  clearPendingShippo, describePendingShippoTx, findMatchingShippoTransaction, findPendingShippoBlock,
+  isAmbiguousShippoError, notePendingShippo, pendingShippoPurchases,
+} from '../lib/carriers/shippo-recovery.js';
 import { carrierQuoteDisclosure } from '../lib/carriers/quote-disclosure.js';
 import { isShippoTestKey, isWebsiteFulfilled } from '../lib/website-link.js';
 import { websiteShipmentNote } from './website-link.js';
@@ -8279,7 +8282,7 @@ async function buyShippoLabelOnce(rateId, provider, serviceName, amount, currenc
     return;
   }
   const prefilledOrder = $('ship-prefill-dest')?.dataset.orderNumber || $('sp-order-num')?.value || '';
-  const blocked = pendingShippoBlock(TAX_CENTER.settings?.pendingShippoTx, prefilledOrder);
+  const blocked = findPendingShippoBlock(TAX_CENTER.settings, prefilledOrder);
   if (blocked) {
     showToast(describePendingShippoTx(blocked), 'warn', 8000);
     return;
@@ -8382,7 +8385,7 @@ async function purchaseShippoRate({ rateId, provider, serviceName, amount, curre
   const shippoKey = TAX_CENTER.settings?.shippoKey || '';
   if (!shippoKey) throw new Error('No Shippo API key saved.');
 
-  const blocked = pendingShippoBlock(TAX_CENTER.settings?.pendingShippoTx, orderNumber);
+  const blocked = findPendingShippoBlock(TAX_CENTER.settings, orderNumber);
   if (blocked) {
     throw new Error(describePendingShippoTx(blocked));
   }
@@ -8402,7 +8405,7 @@ async function purchaseShippoRate({ rateId, provider, serviceName, amount, curre
     isReturn: !!isReturn,
     at: new Date().toISOString(),
   };
-  TAX_CENTER.settings.pendingShippoTx = intent;
+  notePendingShippo(TAX_CENTER.settings, intent);
   await saveTaxCenter().catch(e => console.warn('Shippo pending intent save failed', e));
 
   const txSignal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
@@ -8420,27 +8423,27 @@ async function purchaseShippoRate({ rateId, provider, serviceName, amount, curre
       ...(txSignal ? { signal: txSignal } : {})
     });
   } catch (err) {
-    TAX_CENTER.settings.pendingShippoTx = { ...intent, status: 'unknown', error: String(err?.message || err) };
+    notePendingShippo(TAX_CENTER.settings, { ...intent, status: 'unknown', error: String(err?.message || err) });
     await saveTaxCenter().catch(() => {});
-    throw new Error(`${describePendingShippoTx(TAX_CENTER.settings.pendingShippoTx)} (${err?.message || 'network interrupted'})`);
+    throw new Error(`${describePendingShippoTx(intent)} (${err?.message || 'network interrupted'})`);
   }
 
   if (!resp.ok) {
     const err = await resp.json().catch(() => null);
     const httpErr = Object.assign(new Error(err ? JSON.stringify(err) : `API Error ${resp.status}`), { status: resp.status });
     if (isAmbiguousShippoError(httpErr)) {
-      TAX_CENTER.settings.pendingShippoTx = { ...intent, status: 'unknown', error: httpErr.message };
+      notePendingShippo(TAX_CENTER.settings, { ...intent, status: 'unknown', error: httpErr.message });
       await saveTaxCenter().catch(() => {});
-      throw new Error(`${describePendingShippoTx(TAX_CENTER.settings.pendingShippoTx)} (${httpErr.message})`);
+      throw new Error(`${describePendingShippoTx(intent)} (${httpErr.message})`);
     }
-    delete TAX_CENTER.settings.pendingShippoTx;
+    clearPendingShippo(TAX_CENTER.settings, intent);
     await saveTaxCenter().catch(() => {});
     throw httpErr;
   }
 
   let data = await resp.json();
   if (data.object_id) {
-    TAX_CENTER.settings.pendingShippoTx = { ...intent, objectId: data.object_id, status: data.status || 'pending' };
+    notePendingShippo(TAX_CENTER.settings, { ...intent, objectId: data.object_id, status: data.status || 'pending' });
     await saveTaxCenter().catch(() => {});
   }
   if ((data.status === 'QUEUED' || data.status === 'WAITING') && data.object_id) {
@@ -8457,16 +8460,12 @@ async function purchaseShippoRate({ rateId, provider, serviceName, amount, curre
     }
   }
   if (data.status === 'QUEUED' || data.status === 'WAITING') {
-    TAX_CENTER.settings.pendingShippoTx = {
-      ...intent,
-      objectId: data.object_id || intent.objectId,
-      status: 'pending',
-    };
+    notePendingShippo(TAX_CENTER.settings, { ...intent, objectId: data.object_id || intent.objectId, status: 'pending' });
     await saveTaxCenter().catch(() => {});
     throw new Error(`Shippo is still processing this label (transaction ${data.object_id || 'pending'}). Check the existing shipment before buying again so you aren't charged twice.`);
   }
   if (data.status !== 'SUCCESS') {
-    delete TAX_CENTER.settings.pendingShippoTx;
+    clearPendingShippo(TAX_CENTER.settings, intent);
     await saveTaxCenter().catch(() => {});
     const msgs = (data.messages || []).map(m => m.text).join('; ') || 'Transaction failed.';
     throw new Error(`Shippo returned status ${data.status}: ${msgs}`);
@@ -8475,13 +8474,14 @@ async function purchaseShippoRate({ rateId, provider, serviceName, amount, curre
   const recorded = await recordShippoTransactionResult({
     data, provider, serviceName, amount, currency, orderNumber, isReturn, shippoKey,
   });
-  delete TAX_CENTER.settings.pendingShippoTx;
+  clearPendingShippo(TAX_CENTER.settings, intent);
   await saveTaxCenter().catch(e => console.warn('Shippo pending clear failed', e));
   return recorded;
 }
 
-async function checkPendingShippoPurchase() {
-  const pending = TAX_CENTER.settings?.pendingShippoTx;
+/** Asks Shippo what became of the unfinished purchase in the way of `orderNumber`. */
+async function checkPendingShippoPurchase(orderNumber = '') {
+  const pending = findPendingShippoBlock(TAX_CENTER.settings, orderNumber);
   if (!pending) {
     showToast('No unconfirmed Shippo purchase to check.', 'ok');
     return { status: 'clear' };
@@ -8518,19 +8518,19 @@ async function checkPendingShippoPurchase() {
   }
 
   if (!tx) {
-    delete TAX_CENTER.settings.pendingShippoTx;
+    clearPendingShippo(TAX_CENTER.settings, pending);
     await saveTaxCenter().catch(() => {});
     showToast('Checked Shippo: no matching label was created. You can try buying again.', 'ok', 6000);
     return { status: 'not_found' };
   }
   if (tx.status === 'QUEUED' || tx.status === 'WAITING') {
-    TAX_CENTER.settings.pendingShippoTx = { ...pending, objectId: tx.object_id || pending.objectId, status: 'pending' };
+    notePendingShippo(TAX_CENTER.settings, { ...pending, objectId: tx.object_id || pending.objectId, status: 'pending' });
     await saveTaxCenter().catch(() => {});
     showToast(`Shippo transaction ${tx.object_id || ''} is still processing. Check again shortly before buying another label.`, 'warn', 7000);
     return { status: 'pending', transactionId: tx.object_id || '' };
   }
   if (tx.status !== 'SUCCESS') {
-    delete TAX_CENTER.settings.pendingShippoTx;
+    clearPendingShippo(TAX_CENTER.settings, pending);
     await saveTaxCenter().catch(() => {});
     const msgs = (tx.messages || []).map(m => m.text).join('; ') || tx.status;
     showToast(`Checked Shippo: previous attempt did not complete (${msgs}). You can try buying again.`, 'warn', 7000);
@@ -8547,7 +8547,7 @@ async function checkPendingShippoPurchase() {
     isReturn: !!pending.isReturn,
     shippoKey,
   });
-  delete TAX_CENTER.settings.pendingShippoTx;
+  clearPendingShippo(TAX_CENTER.settings, pending);
   await saveTaxCenter().catch(e => console.warn('Shippo pending clear failed', e));
   renderUnifiedPostPurchasePanel({
     carrier: 'shippo',
@@ -9039,15 +9039,18 @@ function quotedLabelProblem(quote) {
 }
 async function buyQuotedLabels(quotes, onStep) {
   const rows = [];
+  // Unfinished purchases of other orders from before this run are not this run's doubt.
+  const unfinished = () => pendingShippoPurchases(TAX_CENTER.settings).length;
+  const before = unfinished();
   for (const quote of quotes) {
     const row = { ...quote };
     rows.push(row);
     await buyBatchRow(row);
     onStep?.(rows.length);
     // One that may or may not have been bought stops the rest: Shippo has to be asked about it first.
-    if (TAX_CENTER.settings?.pendingShippoTx) break;
+    if (unfinished() > before) break;
   }
-  return { rows, unsure: Boolean(TAX_CENTER.settings?.pendingShippoTx) };
+  return { rows, unsure: unfinished() > before };
 }
 
 async function buyBatchLabels() {
@@ -9729,10 +9732,8 @@ async function calculateShippoRates() {
       const listNote = labelOptions.isReturn
         ? '<div class="tc-form-hint">Return label prices: the customer sends the parcel back to you.</div>'
         : rateCoverageNoteHtml(cadPrices, customerPaid);
-      const activePendingShippo = pendingShippoBlock(
-        TAX_CENTER.settings?.pendingShippoTx,
-        $('ship-prefill-dest')?.dataset.orderNumber || $('sp-order-num')?.value || '',
-      );
+      const quotedOrder = $('ship-prefill-dest')?.dataset.orderNumber || $('sp-order-num')?.value || '';
+      const activePendingShippo = findPendingShippoBlock(TAX_CENTER.settings, quotedOrder);
       const pendingBannerHtml = activePendingShippo
         ? `<div class="cp-buy-blocked" role="alert"><span>${escapeHtml(describePendingShippoTx(activePendingShippo))}</span><button class="btn sm" type="button" data-shippo-check="1">Check existing shipment</button></div>`
         : '';
@@ -9780,11 +9781,16 @@ async function calculateShippoRates() {
         const button = ev.currentTarget;
         button.disabled = true;
         try {
-          const outcome = await checkPendingShippoPurchase();
-          if (outcome.status === 'resolved') {
+          const outcome = await checkPendingShippoPurchase(quotedOrder);
+          // Another unfinished purchase can still be in the way: ask about that one next.
+          const next = findPendingShippoBlock(TAX_CENTER.settings, quotedOrder);
+          if (next) {
+            const said = list.querySelector('.cp-buy-blocked span');
+            if (said) said.textContent = describePendingShippoTx(next);
+          } else if (outcome.status === 'resolved') {
             const banner = list.querySelector('.cp-buy-blocked');
             if (banner) banner.textContent = 'Existing label found and saved. Refresh rates if you need a separate parcel.';
-          } else if (outcome.status !== 'pending') {
+          } else {
             list.querySelector('.cp-buy-blocked')?.remove();
             list.querySelectorAll('.rate-buy-btn').forEach(b => {
               b.disabled = false;
