@@ -17,6 +17,11 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
+    # jsdom 31.3.0 breaks reading a file in tests: Vitest up to 5.1.2 can't read its Blobs. Only that version is skipped,
+    # so the next jsdom release is offered and tried as usual.
+    ignore:
+      - dependency-name: jsdom
+        versions: ['31.3.0']
     commit-message:
       prefix: build
       include: scope
