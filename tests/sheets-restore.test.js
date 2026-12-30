@@ -7,6 +7,7 @@ import { getBookCurrencyCode, normalizeCurrencyCode, roundCents } from '../src/l
 import { deriveOnHand, recalculateBookStatsFromHistory } from '../src/lib/inventory.js';
 import { reconcileConsignmentMirrors } from '../src/lib/consignment.js';
 import { sheetDay } from '../src/lib/calendar-day.js';
+import { restoredSale } from '../src/lib/restored-sale.js';
 
 const book = { id: 'zine', title: 'Night Zine', currency: 'CA$', maxPrint: 100 };
 
@@ -16,7 +17,7 @@ function restore(rows, state = { stores: [], invoices: [] }) {
     showToast: () => {},
     getBookCurrencyCode, normalizeCurrencyCode, roundCents,
     recalculateBookStatsFromHistory, deriveOnHand, reconcileConsignmentMirrors,
-    sheetDay,
+    sheetDay, restoredSale,
     recomputeAfters: () => {},
     saveState: async () => {},
     renderAll: () => {}, updateDash: () => {}, closeM: () => {},

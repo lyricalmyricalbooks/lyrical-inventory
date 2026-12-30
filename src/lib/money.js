@@ -187,6 +187,42 @@ export function buildPaymentMeta({ book, qty, unitPrice, fxEnabled, fxCur, fxAmt
   };
 }
 
+/**
+ * A sale's payment, for all of its copies. Hand sales in another currency used to save what ONE copy cost
+ * (fixed 30 December 2026), so three copies at CA$45 read as CA$45. Such a row gives itself away: its amount at its
+ * own rate is exactly one copy's price. When the book changed currency since, the price moved and the payment didn't
+ * (currency-migration.js), so the price is taken back by that rate (`_fx`) first. The saved record stays as it is;
+ * everything that reads it asks here.
+ * @param {any} row
+ */
+export function salePayment(row) {
+  const pay = row && row.payment;
+  const qty = Number(row && row.qty), price = Number(row && row.price);
+  const amount = Number(pay && pay.amount), rate = Number(pay && pay.rate);
+  if (!pay || !(qty > 1) || !(price > 0) || !(amount > 0) || !(rate > 0)) return pay;
+  const moved = Number(row._fx && row._fx.rate) || 1;
+  return Math.abs((amount * rate * moved) / price - 1) < 0.002 ? { ...pay, amount: roundCents(amount * qty) } : pay;
+}
+
+/**
+ * The payment once a sale's copies or price are corrected: it moves by the same share, so its rate still holds.
+ * A sale corrected to nothing keeps what was paid in `zeroed`, so putting the price back puts the payment back.
+ * Unchanged when the sale was worth nothing before and nothing is kept.
+ * @param {any} row  the sale as it was
+ * @param {NumberLike} qty
+ * @param {NumberLike} price
+ */
+export function correctedPayment(row, qty, price) {
+  const pay = salePayment(row);
+  const before = roundCents((Number(row.qty) || 0) * (Number(row.price) || 0));
+  const after = roundCents((Number(qty) || 0) * (Number(price) || 0));
+  if (!pay || before === after) return pay;
+  const { zeroed, ...rest } = pay;
+  const base = before > 0 ? { amount: Number(pay.amount) || 0, total: before } : zeroed;
+  if (!base) return pay;
+  return { ...rest, amount: roundCents((base.amount * after) / base.total), convertedTotal: after, ...(after ? {} : { zeroed: base }) };
+}
+
 // The CAD value to record on a Sheets row for a sale, mirroring how the app
 // captures revenue at the moment of sale (a frozen figure that must not drift
 // as FX rates move later):

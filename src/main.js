@@ -47,6 +47,7 @@ import { registerSW } from 'virtual:pwa-register';
 import { startUpdateChecks } from './lib/update-check.js';
 import { startDeviceSpaceWatch } from './lib/device-space.js';
 import { refreshProblemsCard } from './lib/problem-report.js';
+import { restoredSale } from './lib/restored-sale.js';
 import { calcArtistEarnings, heldSaleShare, tierEffectiveCap } from './lib/earnings.js';
 import { planArtistSettlement, applyArtistSettlement, planSettlementForPayment, expensesInSettleUp, pricedExpensesTag, pricedExpensesFromTag } from './lib/artist-settlement.js';
 import { restoreRecords } from './lib/storage-mode.js';
@@ -331,6 +332,7 @@ import {
 import {
   PAYMENT_TYPE_DIRECT_TO_ARTIST,
   buildPaymentMeta,
+  salePayment,
   cadEquivalentForSale,
   fmt,
   fmtWhole,
@@ -10241,7 +10243,7 @@ function resolveManualSalePricing(book, qty, rawPrice, cur) {
   if (!_manualFxRate) return null;
   const price = rawPrice * _manualFxRate;
   const fxNote = `Paid ${cur} ${rawPrice.toFixed(2)} @ ${_manualFxRate.toFixed(4)}`;
-  const payment = buildPaymentMeta({ book, qty, unitPrice: price, fxEnabled: true, fxCur: cur, fxAmt: rawPrice, fxRate: _manualFxRate });
+  const payment = buildPaymentMeta({ book, qty, unitPrice: price, fxEnabled: true, fxCur: cur, fxAmt: roundCents(rawPrice * qty), fxRate: _manualFxRate });
   return { price, fxNote, payment };
 }
 
@@ -12893,7 +12895,7 @@ export async function recordKeptAllAsReceived(bookId, h, { asked = false } = {})
   if (hasBackend('sheets', sheetsUrl) && !h.consignmentLink) {
     const nativeCur = normalizeCurrencyCode(getBookCurrencyCode(book), 'CAD');
     const totalNative = h.qty * h.price;
-    const cadEquiv = cadEquivalentForSale({ nativeCurrency: nativeCur, totalNative, payment: h.payment });
+    const cadEquiv = cadEquivalentForSale({ nativeCurrency: nativeCur, totalNative, payment: salePayment(h) });
     syncToSheets({
       type: 'order', book: book.title, date: h.date, num: h.num, chan: h.chan,
       qty: h.qty, price: h.price, total: totalNative, stockAfter: h.after,
@@ -12901,7 +12903,7 @@ export async function recordKeptAllAsReceived(bookId, h, { asked = false } = {})
       sheetsId: h.sheetsId || '',
       currency: nativeCur,
       paymentCurrency: normalizeCurrencyCode(h.payment?.currency || nativeCur, 'CAD'),
-      paymentAmount: h.payment?.amount ?? totalNative,
+      paymentAmount: salePayment(h)?.amount ?? totalNative,
       paymentRate: h.payment?.rate ?? '',
       convertedTotal: cadEquiv,
       enteredBy: h.enteredBy || '',
@@ -13069,7 +13071,7 @@ export function syncHistRowToSheets(h, book, { order = true, shipping = true } =
   const nativeCur = normalizeCurrencyCode(getBookCurrencyCode(book), 'CAD');
   if (order) {
     const totalNative = h.qty * h.price;
-    const cadEquiv = cadEquivalentForSale({ nativeCurrency: nativeCur, totalNative, payment: h.payment });
+    const cadEquiv = cadEquivalentForSale({ nativeCurrency: nativeCur, totalNative, payment: salePayment(h) });
     syncToSheets({
       type: 'order',
       book: book.title,
@@ -13084,7 +13086,7 @@ export function syncHistRowToSheets(h, book, { order = true, shipping = true } =
       sheetsId: h.sheetsId || '',
       currency: nativeCur,
       paymentCurrency: normalizeCurrencyCode(h.payment?.currency || nativeCur, 'CAD'),
-      paymentAmount: h.payment?.amount ?? totalNative,
+      paymentAmount: salePayment(h)?.amount ?? totalNative,
       paymentRate: h.payment?.rate ?? '',
       convertedTotal: cadEquiv,
       enteredBy: h.enteredBy || '',
@@ -13660,6 +13662,9 @@ export async function rebuildBookFromSheet(book, bookId, rows) {
     }
 
     const postageRows = [];
+    const newTransfers = [];
+    const settledIds = new Set();
+    const savedBySheetsId = new Map((s.hist || []).filter(h => h.sheetsId && !h.consignmentLink).map(h => [h.sheetsId, h]));
 
     // De-duplicate sheet rows: process in reverse and keep only the last write for each event ID
     const deduplicatedRows = [];
@@ -13722,18 +13727,13 @@ export async function rebuildBookFromSheet(book, bookId, rows) {
           };
         }
 
-        newHist.unshift({
-          num,
-          chan,
-          qty,
-          price,
-          after: 0,
-          notes,
-          date,
-          payment,
-          enteredBy: 'Publisher',
-          sheetsId
-        });
+        const sale = restoredSale({ num, chan, qty, price, after: 0, notes, date, payment, enteredBy: 'Publisher', sheetsId }, savedBySheetsId.get(sheetsId));
+        newHist.unshift(sale);
+        if (!sale.artistPending && sheetsId) settledIds.add(sheetsId);
+        // Money the artist still holds needs its line in the waiting list, or it could never be marked received.
+        if (sale.artistPending && !(s.artistTransfers || []).some(t => t.sheetsId === sheetsId)) {
+          newTransfers.push({ id: Date.now() + index, num, chan, qty, price: sale.price, total: roundCents(qty * sale.price), notes: sale.notes, date, payment: sale.payment, sheetsId });
+        }
       } else if (type === 'consignment' && row['Event/Num'] === 'Inventory Disposal') {
         // Copies written off never sat at a store: restoring one used to create
         // a store with no name to hang it on.
@@ -13822,6 +13822,7 @@ export async function rebuildBookFromSheet(book, bookId, rows) {
     });
 
     s.hist = newHist;
+    s.artistTransfers = [...(s.artistTransfers || []).filter(t => !settledIds.has(t.sheetsId)), ...newTransfers];
     s.ledger = newLedger;
     s.stores = newStores;
     s.doneIds = newDoneIds;
@@ -15018,7 +15019,7 @@ function exportAllToCSV() {
         h.price ?? '',
         (h.qty || 0) * (h.price || 0),
         h.payment?.currency || '',
-        h.payment?.amount ?? '',
+        salePayment(h)?.amount ?? '',
         h.payment?.rate ?? '',
         h.payment?.convertedTotal ?? '',
         h.after ?? '',
@@ -16902,7 +16903,7 @@ function _reconLoggedPayments() {
     for (const h of (s?.hist || [])) {
       if (h.voided || h.gratuity) continue;
       if (typeof h.sheetsId === 'string' && h.sheetsId.startsWith('stripe-')) continue;
-      const pay = h.payment;
+      const pay = salePayment(h);
       if (!pay || !pay.amount) continue;
       const cur = normalizeCurrencyCode(pay.currency || '', '');
       if (!byCurrency.has(cur)) byCurrency.set(cur, []);

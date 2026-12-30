@@ -14,6 +14,8 @@
 // pure and DOM-/Firestore-free so the row-identity rules below — the fiddly
 // part — can be unit-tested directly.
 
+import { toCents } from './cents.js';
+
 // Parts _fbSave breaks a state object into. Everything else is lumped into
 // `metadata`.
 //
@@ -173,7 +175,6 @@ function mergeRowFields(base, local, remote) {
 // A store's unit counters are rebuilt from the consignment ledger after every merge (reconcileStores), so the two
 // devices holding different ones is not a clash. What it owes is money: it is worked out below, never picked.
 const STORE_COUNTERS = ['sent', 'sold', 'returned', 'outstanding'];
-const toCents = (v) => Math.round((Number(v) || 0) * 100);
 
 // Both devices changed the same store. Its details merge field by field, and `amountOwed` takes both changes: a sale
 // recorded here and one recorded there both add, and a payment on either side still comes off. Picking one side's

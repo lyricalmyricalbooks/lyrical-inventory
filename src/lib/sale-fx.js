@@ -16,7 +16,7 @@
  *
  * Pure: no DOM, no network. main.js does the fetching and keeps the cache.
  */
-import { roundCents } from './money.js';
+import { roundCents, salePayment } from './money.js';
 
 /** localStorage key for the dated rates, which never change once published. */
 export const FX_HISTORY_KEY = 'lm-fx-history';
@@ -51,7 +51,7 @@ export function saleCadRate(row, cur, cache = {}) {
   if (c === 'CAD') return { rate: 1, estimated: false, missing: false };
   const stamped = Number(row && row.cadRate);
   if (stamped > 0) return { rate: stamped, estimated: false, missing: false };
-  const pay = row && row.payment;
+  const pay = salePayment(row);
   const qtyRaw = row?.qty != null ? Number(row.qty) : 1;
   const nativeTotal = (Number(row?.price ?? row?.unitPrice) || 0) * (Number.isFinite(qtyRaw) ? qtyRaw : 1);
   if (pay && code(pay.currency) === 'CAD' && Number(pay.amount) > 0 && nativeTotal > 0) {

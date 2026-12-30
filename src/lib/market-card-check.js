@@ -13,7 +13,9 @@
 // Pure: the caller passes the day's ledger rows and the reader payments Stripe
 // reported for that day.
 
-const cents = (value) => Math.round((Number(value) || 0) * 100);
+import { toCents } from './cents.js';
+
+const cents = toCents;
 
 /** A register sale paid by card (not one recorded from the reader itself). */
 function isRegisterCardRow(entry) {

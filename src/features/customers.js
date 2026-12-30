@@ -39,7 +39,7 @@ import { foldText } from '../lib/app-search.js';
 import { legacyCopy } from '../lib/clipboard.js';
 import { toCsv } from '../lib/csv.js';
 import { downloadCsv } from '../lib/download.js';
-import { fmtD, getBookCurrencyCode, normalizeCurrencyCode } from '../lib/money.js';
+import { fmtD, getBookCurrencyCode, normalizeCurrencyCode, salePayment } from '../lib/money.js';
 import { describeCustomerFilters, joinFilterLabels } from '../lib/customer-segment.js';
 import { storageRead } from '../lib/safe-storage.js';
 import { unionById } from '../lib/unread-settings.js';
@@ -455,7 +455,7 @@ function buildCustomerList() {
       const isStripe = typeof h.sheetsId === 'string' && h.sheetsId.startsWith('stripe-');
       rec.sources.add(isStripe ? 'Stripe' : (h.chan === 'Website' ? 'Website' : (h.chan || 'Order')));
       const payCur = h.payment?.currency ? normalizeCurrencyCode(h.payment.currency, bookCur) : bookCur;
-      const payAmt = h.payment?.amount != null ? h.payment.amount : (Number(h.qty) || 0) * (Number(h.price) || 0);
+      const payAmt = h.payment?.amount != null ? salePayment(h).amount : (Number(h.qty) || 0) * (Number(h.price) || 0);
       _custAddSpend(rec, payCur, payAmt);
       _custTouchDate(rec, h.date);
     });

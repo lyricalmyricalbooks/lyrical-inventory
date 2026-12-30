@@ -520,7 +520,7 @@ export function summarizeRecurring(subs, rates = {}, base = 'CAD', now = new Dat
     monthlyBase: 0, annualBase: 0,
     activeCount: 0, pausedCount: 0, endedCount: 0, scheduledCount: 0,
     unconverted: [], nextUp: null,
-    upcomingChange: null, monthlyBaseAfterChange: 0,
+    upcomingChange: null, monthlyBaseAfterChange: 0, annualBaseAfterChange: 0,
   };
   const seenMissing = new Set();
   const live = [];
@@ -565,9 +565,11 @@ export function summarizeRecurring(subs, rates = {}, base = 'CAD', now = new Dat
   if (out.upcomingChange) {
     const after = live.reduce((sum, l) => sum + monthlyEquivalentOn(l.sub, out.upcomingChange.date) * l.rate, 0);
     out.monthlyBaseAfterChange = roundCents(after);
+    out.annualBaseAfterChange = roundCents(after * 12);
   }
-  out.monthlyBase = roundCents(out.monthlyBase);
+  // The year first: twelve times a rounded month turns a 100.00 yearly plan into 99.96.
   out.annualBase = roundCents(out.monthlyBase * 12);
+  out.monthlyBase = roundCents(out.monthlyBase);
   return out;
 }
 

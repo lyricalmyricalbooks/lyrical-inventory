@@ -35,7 +35,7 @@ import { notesWithInvoiceDiscount, typedAmount } from '../lib/consignment.js';
 import { bookCurrencyCode } from '../lib/currency-migration.js';
 import { authorStockToReturn, deductSaleFromStockBreakdown, noteAuthorTaken, stockToReturn, takeSaleStock } from '../lib/inventory.js';
 import { channelStats, hasOwnChannel } from '../lib/channel-mix.js';
-import { cadEquivalentForSale, getBookCurrencyCode, heldTransferIndexForSale, normalizeCurrencyCode, roundCents } from '../lib/money.js';
+import { cadEquivalentForSale, correctedPayment, getBookCurrencyCode, heldTransferIndexForSale, normalizeCurrencyCode, roundCents } from '../lib/money.js';
 import { updateDash } from './dashboard.js';
 import { makeEventId, syncToSheets } from './sheets-bridge.js';
 import { invalidateAppliedIds } from './website-orders.js';
@@ -347,24 +347,25 @@ function editHistEntry(s, book, h, { num, chan, qty, price, date, notes } = {}) 
     // Only the copies it actually took off the shelf go back.
     s.stock += stockToReturn(old);
     s.sold -= old.qty;
-    s.revenue -= old.qty * old.price;
+    s.revenue = roundCents(s.revenue - old.qty * old.price);
     if (hasOwnChannel(s, old.chan)) {
       const oldCs = s.chStats[old.chan];
       oldCs.txns--;
       oldCs.units -= old.qty;
-      oldCs.revenue -= old.qty * old.price;
+      oldCs.revenue = roundCents(oldCs.revenue - old.qty * old.price);
       if (oldCs.txns <= 0) delete s.chStats[old.chan];
     }
     takeSaleStock(s, h, newQty);
     s.sold += newQty;
-    s.revenue += newQty * newPrice;
+    s.revenue = roundCents(s.revenue + newQty * newPrice);
     const newCs = channelStats(s, newChan);
     newCs.txns++;
     newCs.units += newQty;
-    newCs.revenue += newQty * newPrice;
+    newCs.revenue = roundCents(newCs.revenue + newQty * newPrice);
   }
   h.num = fromWebsite ? old.num : (num || old.num);
   h.chan = newChan; h.qty = newQty; h.price = newPrice;
+  if (h.payment) h.payment = correctedPayment(old, newQty, newPrice);
   h.date = date || old.date; h.notes = notes ?? old.notes ?? '';
   h.edited = true;
   // Consignment mirrors are skipped: the matching ledger row is the record that reaches the Sheet.
