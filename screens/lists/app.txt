@@ -1,0 +1,556 @@
+ask:src/agent/desk.js#action/ask[* Current title ID: *; screen: *]
+ask:src/agent/desk.js#action/ask[* Previously checked: , . Refresh evidence before continuing]
+ask:src/agent/desk.js#action/ask[Cancel “*”?]
+ask:src/agent/desk.js#action/ask[Delete this invoice?]
+ask:src/agent/desk.js#action/ask[Draft reminder · *]
+ask:src/agent/desk.js#action/ask[Google Sheet schedule]
+ask:src/agent/desk.js#action/ask[Keep the newer version?]
+ask:src/agent/desk.js#action/ask[Undo this *?]
+ask:src/agent/desk.js#action/ask[Undo this entry?]
+ask:src/agent/desk.js#action/ask[Undo this expense?]
+ask:src/agent/desk.js#action/ask[words built in code]
+ask:src/agent/desk.js#mount/ask[Approve book expense]
+ask:src/features/bank-check.js#onClick/ask[Disconnect *? Charges already here stay. Plaid’s Trial does ]
+ask:src/features/bank-check.js#onClick/ask[Remove every statement line? Your receipts are not touched, ]
+ask:src/features/bigcartel.js#dismissAllBigCartelGaps/ask[Clear the whole list?]
+ask:src/features/bigcartel.js#renumberPlaceholderOrder/ask[Use the real order number]
+ask:src/features/bigcartel.js#stopUsingBigCartel/ask[Stop using Big Cartel?]
+ask:src/features/bigcartel.js#voidPlaceholderDuplicate/ask[Void the duplicate]
+ask:src/features/customers.js#deleteCampaign/ask[Are you sure you want to delete this campaign?]
+ask:src/features/customers.js#sendCampaignLaunch/ask[Are you sure you want to send this campaign to * recipient(s]
+ask:src/features/customers.js#sendCampaignLaunch/ask[Warning: * recipient(s) have invalid email addresses and wil]
+ask:src/features/dashboard.js#deleteArtistPayout/ask[Delete this payout record?]
+ask:src/features/dashboard.js#editArtistPayout/ask[Edit settled payout]
+ask:src/features/dashboard.js#recordArtistSettlement/ask[Record author settlement]
+ask:src/features/dashboard.js#undoRecordedArtistSettlement/ask[Undo settlement]
+ask:src/features/fair-setup.js#changeCurrency/ask[Charge in * instead?]
+ask:src/features/fair-setup.js#copyFrom/ask[Use the earlier set-up?]
+ask:src/features/fair-setup.js#deleteFair/ask[Delete the set-up for *?]
+ask:src/features/fair-setup.js#fillIn/ask[Suggest the copies again?]
+ask:src/features/fair-setup.js#settle/ask[Put * right?]
+ask:src/features/intel.js#applyIntelProposal/ask[Make this change?]
+ask:src/features/intel.js#clearIntelThread/ask[Clear conversation]
+ask:src/features/intel.js#undoAppliedEdits/ask[Undo this change?]
+ask:src/features/invoices.js#deleteInvoice/ask[Delete invoice *? This cannot be undone.]
+ask:src/features/invoices.js#regenerateStripeLinkFromView/ask[No Stripe key configured yet. Open Invoice Settings to add o]
+ask:src/features/invoices.js#saveInvoiceSettings/ask[Automatic reminders]
+ask:src/features/invoices.js#sendInvoiceFromView/ask[Send this invoice]
+ask:src/features/ledger-checks.js#foldDouble/ask[Keep one copy]
+ask:src/features/ledger-checks.js#removeCopy/ask[Remove the copy]
+ask:src/features/ledger-checks.js#voidExtraSale/ask[Void the extra sale]
+ask:src/features/opencall.js#executeOcBulkRemove/ask[Are you sure you want to remove * contributor*? This action ]
+ask:src/features/opencall.js#insertFormattingTag/ask[Add a link]
+ask:src/features/opencall.js#ocApplyParsedImport_/ask[Confirm import]
+ask:src/features/opencall.js#ocComposeStageEmail/ask[Reply-by date]
+ask:src/features/opencall.js#ocCreateProject/ask[New open call]
+ask:src/features/opencall.js#ocDelete/ask[Remove * from the open call?]
+ask:src/features/opencall.js#ocDeleteProject/ask[Are you sure you want to delete project "*" and all its cont]
+ask:src/features/opencall.js#ocImportGmailConfirm/ask[Import complete]
+ask:src/features/opencall.js#ocOutboxSendAll/ask[Confirm send — outbox]
+ask:src/features/opencall.js#ocPreviewModalSend/ask[Confirm send]
+ask:src/features/opencall.js#ocRemoveSelected/ask[Remove contributors]
+ask:src/features/opencall.js#ocRenameProject/ask[Rename open call]
+ask:src/features/opencall.js#ocScanReplies/ask[Gmail scan found * update*. Nothing has been applied yet — a]
+ask:src/features/opencall.js#ocSendQuickReply/ask[Send message]
+ask:src/features/opencall.js#sendOcBulkEmails/ask[Confirm send — blank fields]
+ask:src/features/pos-books.js#removePosBook/ask[Remove POS-only book "*"? It will disappear from the POS, th]
+ask:src/features/pos.js#fairSetName/ask[Today's fair]
+ask:src/features/pos.js#fairTileNoneLeft/ask[None left]
+ask:src/features/pos.js#fairVoidSale/ask[Void sale]
+ask:src/features/receipt-finder.js#onClick/ask[Remove all * emails from this list? They stay in Gmail and a]
+ask:src/features/receipts.js#_submitExpenseNow/ask[Possible duplicate expense]
+ask:src/features/receipts.js#batchScanAndRelinkReceipts/ask[Batch Re-link Receipts]
+ask:src/features/receipts.js#batchScanAndRelinkReceipts/ask[Batch Re-link Results]
+ask:src/features/receipts.js#handleFolderError/ask[* Would you like to re-select the connected folder now?]
+ask:src/features/receipts.js#reclaimCloudReceipts/ask[Move receipts to your folder]
+ask:src/features/receipts.js#removeReceiptFromExpense/ask[Remove receipt]
+ask:src/features/receipts.js#runReceiptOrganizer/ask[Tidy receipts into a new folder]
+ask:src/features/receipts.js#submitBatchExpenses/ask[Possible duplicates]
+ask:src/features/receipts.js#useReceiptPhoto/ask[Save photo locally]
+ask:src/features/receipts.js#voidExpense/ask[Remove expense]
+ask:src/features/review-inbox.js#discardOne/ask[Not a business cost]
+ask:src/features/review-inbox.js#fileAllReady/ask[File the ready receipts]
+ask:src/features/review-inbox.js#mergeDouble/ask[Counted twice]
+ask:src/features/sheets-bridge.js#backfillAndResync/ask[Repair legacy rows]
+ask:src/features/sheets-bridge.js#emailArtistForPayment/ask[Send a payment request to *?]
+ask:src/features/sheets-bridge.js#pushAllToSheets/ask[words built in code]
+ask:src/features/sheets-simulator.js#clearSimulatedSheet/ask[Clear the practice spreadsheet?]
+ask:src/features/shipping.js#applyLedgerAddressCorrections/ask[Apply address corrections]
+ask:src/features/shipping.js#autoMatchPostageReceipts/ask[Match postage by name]
+ask:src/features/shipping.js#batchDismissShippingAnalysisOrders/ask[Are you sure you want to dismiss * selected orders from the ]
+ask:src/features/shipping.js#buyBatchLabels/ask[Buy * shipping label*?]
+ask:src/features/shipping.js#buyCanadaPostLabelHandler/ask[Address check warning]
+ask:src/features/shipping.js#buyCanadaPostLabelHandler/ask[Buy this Canada Post label?]
+ask:src/features/shipping.js#buyCanadaPostLabelHandler/ask[Complete setup before buying a Canada Post label]
+ask:src/features/shipping.js#buyCanadaPostLabelHandler/ask[Declaration ID required before buying this label]
+ask:src/features/shipping.js#buyCanadaPostLabelHandler/ask[💳 Default Payment Card Required by Canada Post]
+ask:src/features/shipping.js#buyChitChatsLabelHandler/ask[Another label?]
+ask:src/features/shipping.js#buyChitChatsLabelHandler/ask[Buy this Chit Chats label?]
+ask:src/features/shipping.js#buyShippoLabelOnce/ask[Address not checked]
+ask:src/features/shipping.js#buyShippoLabelOnce/ask[Purchase Return Label]
+ask:src/features/shipping.js#buyShippoLabelOnce/ask[Undeliverable address]
+ask:src/features/shipping.js#calculateChitChatsRatesHandler/ask[words built in code]
+ask:src/features/shipping.js#calculateShippoRates/ask[words built in code]
+ask:src/features/shipping.js#clearShippingReconciliationList/ask[Clear shipping reconciliation list]
+ask:src/features/shipping.js#confirmNoExistingLabel/ask[This order already has a label]
+ask:src/features/shipping.js#discardImportedPostageExpense/ask[Discard imported label]
+ask:src/features/shipping.js#dismissShippingAnalysisOrder/ask[Are you sure you want to dismiss order "*" from the shipping]
+ask:src/features/shipping.js#editPostageCost/ask[Postage paid]
+ask:src/features/shipping.js#importShippoShippingFromApi/ask[Import Shippo shipping costs]
+ask:src/features/shipping.js#markLabelRefundArrived/ask[Refund arrived?]
+ask:src/features/shipping.js#promptLedgerTracking/ask[Add tracking number]
+ask:src/features/shipping.js#requestChitChatsRefundHandler/ask[Refund this Chit Chats label?]
+ask:src/features/shipping.js#requestLabelRefund/ask[Refund this shipping label?]
+ask:src/features/shipping.js#scanAllPostageReceipts/ask[Read all receipts]
+ask:src/features/shipping.js#voidCanadaPostLabelAction/ask[Request refund for Canada Post label *?]
+ask:src/features/shipping.js#voidCanadaPostLabelAction/ask[Void & Refund Canada Post Label?]
+ask:src/features/stock-count.js#saveCount/ask[Save your stock on *?]
+ask:src/features/stripe-fees.js#insertStripeFeesIntoLedger/ask[File Stripe fees]
+ask:src/features/tax-entries.js#relinkEditExpenseReceipt/ask[Relink Receipt File]
+ask:src/features/tax-entries.js#removeLedgerEntry/ask[Are you sure you want to permanently delete this entry from ]
+ask:src/features/tax-entries.js#removeRule/ask[Remove this rule?]
+ask:src/features/tax-entries.js#renameTripPrompt/ask[Rename trip]
+ask:src/features/tax-entries.js#saveExpenseEdit/ask[Receipt could not be saved]
+ask:src/features/tax-entries.js#setTripBudgetPrompt/ask[Trip budget]
+ask:src/features/tax-entries.js#submitTaxExpense/ask[Receipt could not be saved]
+ask:src/features/taxcentre.js#deletePendingExpense/ask[Delete the pending note “*”?]
+ask:src/features/taxcentre.js#deleteTripRecord/ask[words built in code]
+ask:src/features/taxcentre.js#removeRecurring/ask[Remove subscription]
+ask:src/features/taxcentre.js#saveRecurringEditor/ask[Charges already posted]
+ask:src/features/taxcentre.js#saveRecurringEditor/ask[Possible duplicate]
+ask:src/features/website-link.js#copyOldRecords/ask[Copy records over]
+ask:src/features/website-link.js#leaveOldRecords/ask[Leave them out]
+ask:src/features/website-link.js#rehearsePostage/ask[Rehearse the postage]
+ask:src/main.js#applyBookRestore/ask[Restore one book]
+ask:src/main.js#approvePendingTransferSale/ask[Approve this sale? * × *** It will be added to your sales an]
+ask:src/main.js#chaseInvoiceNow/ask[Remind this customer]
+ask:src/main.js#clearNotificationHistory/ask[Clear history]
+ask:src/main.js#confirmBreakEvenTierMoves/ask[Update the break-even target?]
+ask:src/main.js#confirmProductionCostsCleared/ask[Save a zero production cost?]
+ask:src/main.js#deleteBook/ask[Permanently remove "*" and all its inventory records?]
+ask:src/main.js#disconnectSheets/ask[Disconnect Google Sheets?]
+ask:src/main.js#file/ask[Mass migration]
+ask:src/main.js#file/ask[One last check]
+ask:src/main.js#file/ask[Reject this submission from the author?]
+ask:src/main.js#handleBackupImportFile/ask[Restore from file]
+ask:src/main.js#offerSheetsResyncAfterRestate/ask[Update the Google Sheet]
+ask:src/main.js#recalcOnHand/ask[Recalculate on-hand]
+ask:src/main.js#reconConfirmReady/ask[Record * sale*?]
+ask:src/main.js#reconcileUndo/ask[Undo this sale?]
+ask:src/main.js#recordKeptAllAsReceived/ask[Record * as fully forwarded? This sale was settled as "artis]
+ask:src/main.js#reminderReviewHoldOff/ask[Promised to pay]
+ask:src/main.js#removeStore/ask[Remove this store?]
+ask:src/main.js#resetBookData/ask[Last chance — this cannot be undone. Reset now?]
+ask:src/main.js#resetBookData/ask[Reset ALL data for "*"? Orders, history and consignment will]
+ask:src/main.js#resetTestProfile/ask[Reset sample data]
+ask:src/main.js#restoreBookDataFromSheets/ask[Legacy script update required]
+ask:src/main.js#restoreSyncConflict/ask[This record has changed since]
+ask:src/main.js#restoreSystemBackup/ask[Restore backup]
+ask:src/main.js#runTodoAction/ask[Reverse refunded sales]
+ask:src/main.js#sendTestReminderEmail/ask[Send me a test reminder]
+ask:src/main.js#settleArtistTransferKeepAll/ask[Settle * — artist keeps everything? The full * sale is booke]
+ask:src/main.js#settleArtistTransferKeepShare/ask[Settle * — artist keeps their * share? The full * sale is bo]
+ask:src/main.js#snoozeInvoiceFromView/ask[Promised to pay]
+ask:src/main.js#toggleFirestoreMode/ask[Migrate to Firestore]
+ask:src/main.js#toggleFirestoreMode/ask[Revert database]
+ask:src/main.js#undoImport/ask[Undo this import*?]
+email:apps-script/Code.gs[* * awaiting approval — *]
+email:apps-script/Code.gs[Open Call:]
+email:functions/src/index.js[* *${payload.bookTitle ?]
+email:functions/src/scheduler.js[Open Call: * update(s) to review]
+email:src/features/invoices.js[Invoice * — *]
+email:src/features/opencall.js[Quick reminder — your credit name for {{project}}]
+email:src/features/opencall.js[Quick reminder — your files for {{project}}]
+email:src/features/opencall.js[Regarding Open Call - *]
+email:src/features/opencall.js[[Files Requested] Lyricalmyrical Open Call - *]
+email:src/features/opencall.js[[Files Requested] Lyricalmyrical Open Call - *]~2
+email:src/features/opencall.js[[Pre-orders Open] Lyricalmyrical Collective Project - *]
+email:src/features/opencall.js[[Pre-orders Open] Lyricalmyrical Collective Project - *]~2
+email:src/features/opencall.js[[Selected] Lyricalmyrical Collective Open Call]
+email:src/features/opencall.js[[Selected] Lyricalmyrical Collective Open Call]~2
+email:src/features/opencall.js[[TEST]]
+email:src/features/opencall.js[open call submission]
+email:src/features/receipt-finder.js[Your receipt from Sample Paper Co]
+email:src/features/sheets-bridge.js[Payment request — *]
+email:src/lib/carriers/shippo-invoices.js[Shippo Invoice Receipt]
+email:src/lib/pay-link-letter.js[Add your payment link — *]
+email:src/lib/payment-reminders.js[Reminder: invoice *${amount ?]
+email:src/lib/shipping-email.js[*]
+fold:index.html#page/details
+fold:index.html#page/details[bx-bulk]
+fold:index.html#page/details[exp-log-fold]
+fold:index.html#page/details[fm-pay-other]
+fold:index.html#page/details[help-q]
+fold:index.html#page/details[help-q]~10
+fold:index.html#page/details[help-q]~11
+fold:index.html#page/details[help-q]~12
+fold:index.html#page/details[help-q]~13
+fold:index.html#page/details[help-q]~14
+fold:index.html#page/details[help-q]~15
+fold:index.html#page/details[help-q]~16
+fold:index.html#page/details[help-q]~17
+fold:index.html#page/details[help-q]~18
+fold:index.html#page/details[help-q]~19
+fold:index.html#page/details[help-q]~2
+fold:index.html#page/details[help-q]~20
+fold:index.html#page/details[help-q]~21
+fold:index.html#page/details[help-q]~22
+fold:index.html#page/details[help-q]~23
+fold:index.html#page/details[help-q]~24
+fold:index.html#page/details[help-q]~25
+fold:index.html#page/details[help-q]~26
+fold:index.html#page/details[help-q]~27
+fold:index.html#page/details[help-q]~28
+fold:index.html#page/details[help-q]~29
+fold:index.html#page/details[help-q]~3
+fold:index.html#page/details[help-q]~30
+fold:index.html#page/details[help-q]~31
+fold:index.html#page/details[help-q]~32
+fold:index.html#page/details[help-q]~33
+fold:index.html#page/details[help-q]~34
+fold:index.html#page/details[help-q]~35
+fold:index.html#page/details[help-q]~36
+fold:index.html#page/details[help-q]~37
+fold:index.html#page/details[help-q]~38
+fold:index.html#page/details[help-q]~39
+fold:index.html#page/details[help-q]~4
+fold:index.html#page/details[help-q]~40
+fold:index.html#page/details[help-q]~41
+fold:index.html#page/details[help-q]~42
+fold:index.html#page/details[help-q]~43
+fold:index.html#page/details[help-q]~44
+fold:index.html#page/details[help-q]~5
+fold:index.html#page/details[help-q]~6
+fold:index.html#page/details[help-q]~7
+fold:index.html#page/details[help-q]~8
+fold:index.html#page/details[help-q]~9
+fold:index.html#page/details[intel-bulk]
+fold:index.html#page/details[kpi-more]
+fold:index.html#page/details[man-more]
+fold:index.html#page/details[pm-settings]
+fold:index.html#page/details[recon-fold notif-device-fold]
+fold:index.html#page/details[sheets-adv-details]
+fold:index.html#page/details[sheets-instructions-details]
+fold:index.html#page/details[sheets-legacy-details]
+fold:index.html#page/details[ship-flow-group ship-cc-details]
+fold:index.html#page/details[ship-more-options]
+fold:index.html#page/details[ship-sender-fold]
+fold:index.html#page/details[so-options]
+fold:index.html#page/details[tc-legacy-ai-details]
+fold:index.html#page/details[tc-miscat-acc]
+fold:index.html#page/details[tc-missing-acc]
+fold:index.html#page/details[tc-receipts-advanced]
+fold:src/agent/drawer.js#renderDrawerHtml/details
+fold:src/agent/ui-primitives.js#stepLedgerHtml/details[ag-ledger]
+fold:src/agent/ui-primitives.js#stepLedgerHtml/details[ag-ledger]~2
+fold:src/agent/views/answer-view.js#doneHtml/details
+fold:src/agent/views/approvals-view.js#renderApprovalsView/details
+fold:src/agent/views/approvals-view.js#renderApprovalsView/details[ag-card]
+fold:src/agent/views/approvals-view.js#renderApprovalsView/details~2
+fold:src/agent/views/approvals-view.js#renderApprovalsView/details~3
+fold:src/agent/views/goals-view.js#renderGoalForm/details
+fold:src/agent/views/month-end-panel.js#renderFeedCoverageHtml/details[ag-ledger]
+fold:src/agent/views/month-end-panel.js#renderSourceFold/details[ag-ledger]
+fold:src/agent/views/plan-view.js#draftHtml/details[ag-plan-draft]
+fold:src/agent/views/plan-view.js#renderPlan/details[ag-plan-more]
+fold:src/agent/views/settings-view.js#missesHtml/details[ag-misses]
+fold:src/agent/views/stock-panel.js#renderReplay/details[ag-ledger]
+fold:src/agent/views/stock-panel.js#renderSources/details[ag-ledger]
+fold:src/agent/views/stock-panel.js#renderStockPlanPanel/details[ag-ledger]
+fold:src/features/bank-check.js#groupRow/details[bank-group-list]
+fold:src/features/bank-check.js#render/details[finder-failures bank-list bank-accounts-panel]
+fold:src/features/bank-check.js#render/details[finder-failures bank-list bank-more]
+fold:src/features/bank-check.js#renderList/details[finder-failures bank-list]
+fold:src/features/bank-check.js#renderMonth/details[finder-failures bank-list bank-month]
+fold:src/features/bank-check.js#renderPlaid/details[bank-setup]
+fold:src/features/booknet.js#openEditor/details[bk-fold]
+fold:src/features/booknet.js#stepsHtml/details[bk-steps]
+fold:src/features/cloud-services.js#renderCloudServices/details[cs-details is-inner]
+fold:src/features/cloud-services.js#renderCloudServices/details[cs-details]
+fold:src/features/cloud-services.js#renderCloudServices/details[cs-details]~2
+fold:src/features/dashboard.js#getPayoutHistoryHtml/details
+fold:src/features/dashboard.js#moneyCardMore/details[ps-money-more]
+fold:src/features/dashboard.js#moneyCardMore/details[ps-money-more]~2
+fold:src/features/fair-setup.js#booksHtml/details[fs-extra]
+fold:src/features/fair-setup.js#printHtml/details[fs-tile fs-settings]
+fold:src/features/gst-return.js#returnHtml/details[gst-help]
+fold:src/features/income-tax.js#formHtml/details[gst-help]
+fold:src/features/intel.js#intelBatchHtml/details[intel-rejected]
+fold:src/features/ledger-checks.js#quietHtml/details[lc-quiet]
+fold:src/features/receipt-finder.js#mountReceiptFinder/details[finder-more]
+fold:src/features/receipt-finder.js#renderDraft/details[finder-draft is-]
+fold:src/features/receipt-finder.js#renderDraft/details[rf-more]
+fold:src/features/receipt-finder.js#renderDraft/details[rf-more]~2
+fold:src/features/receipt-finder.js#renderFailures/details[finder-failures]
+fold:src/features/receipt-finder.js#renderHealth/details[finder-health-more]
+fold:src/features/receipt-finder.js#renderLinkOnly/details[finder-failures finder-links]
+fold:src/features/receipt-finder.js#renderReport/details[finder-report]
+fold:src/features/receipt-finder.js#renderSetAside/details[finder-failures finder-setaside]
+fold:src/features/receipts.js#renderEmailReceiptDrafts/details[email-receipt-source]
+fold:src/features/shipping.js#buildShippingInsightsHtml/details[shipping-pnl-insights]
+fold:src/features/stock-count.js#tableHtml/details[yc-none]
+fold:src/features/stripe-fees.js#_sfActivityTable/details[sf-details]
+fold:src/features/taxcentre.js#diagnoseCanadaPostHandler/details
+fold:src/features/website-link.js#storageHtml/details[wl-details]
+fold:src/features/website-orders.js#renderOrders/details[phone-order-details]
+fold:src/lib/bank-enterprise-view.js#renderDepositsView/details[finder-failures bank-list]
+fold:src/lib/settle-up-view.js#settleByHandMenu/details[settle-chooser]
+fold:src/lib/settle-up-view.js#settleUpHtml/details[ps-settle-preview]
+fold:src/main.js#_reconAutoRow/details[sp-auto-row]
+fold:src/main.js#_reconNeedCard/details[sp-order]
+fold:src/main.js#renderImportNotice/details[hist-past-imports]
+fold:src/main.js#renderReconcile/details[recon-fold recon-done]
+menu:index.html#page/div[book-dropdown-menu]
+menu:index.html#page/div[custom-ship-dest-menu]
+menu:index.html#page/div[edit-exp-trip-menu]
+menu:index.html#page/div[hmenu-account]
+menu:index.html#page/div[inv-more-menu]
+menu:index.html#page/div[side-acct-menu]
+menu:index.html#page/div[st-street1-suggest]
+menu:index.html#page/div[tc-edit-trip-input-menu]
+menu:index.html#page/div[tc-exp-trip-menu]
+menu:index.html#page/div[tc-pending-trip-menu]
+menu:index.html#page/ul[as-results]
+menu:src/agent/home.js#createHome/div[cl-menu ag-jobs-menu]
+menu:src/features/bank-check.js#answerButtons/div[bank-more-menu]
+menu:src/features/fair-setup.js#copyHtml/div[fs-copy]
+menu:src/features/fair-setup.js#moreMenuHtml/div[fs-more]
+menu:src/features/opencall.js#ocTopbarHtml_/div[oc-more-menu]
+menu:src/features/opencall.js#ocTopbarHtml_/div[oc-project-menu]
+menu:src/features/receipt-finder.js#renderDraft/div[finder-review]
+menu:src/lib/bank-enterprise-view.js#rowHtml/div[bank-more-menu]
+menu:src/lib/bank-month-view.js#monthActions/div[bank-more-views]
+menu:src/lib/settle-up-view.js#settleByHandMenu/div[settle-menu]
+page:all-overview
+page:backups
+page:bigcartel
+page:booknet
+page:consignment
+page:customers
+page:dashboard
+page:expenses
+page:help
+page:history
+page:intel
+page:manual
+page:myqr
+page:opencall
+page:pop-up/add-book
+page:pop-up/add-store
+page:pop-up/app-search
+page:pop-up/batch-expense
+page:pop-up/batch-ship
+page:pop-up/bc-address-preview
+page:pop-up/booknet-edit
+page:pop-up/bulk-send
+page:pop-up/cloud-receipts
+page:pop-up/confirm
+page:pop-up/consign-payment
+page:pop-up/currency-change
+page:pop-up/edit-entry
+page:pop-up/edit-expense
+page:pop-up/edit-store
+page:pop-up/exp-receipts
+page:pop-up/export-receipts
+page:pop-up/fair-charge
+page:pop-up/fair-summary
+page:pop-up/fair-today
+page:pop-up/import
+page:pop-up/inventory-valuation-modal
+page:pop-up/inventory-writeoff-modal
+page:pop-up/invoice-view
+page:pop-up/notifications
+page:pop-up/payment-qr
+page:pop-up/pos-book
+page:pop-up/pos-price
+page:pop-up/pos-qr
+page:pop-up/pos-sale-confirm
+page:pop-up/prompt
+page:pop-up/quick-log
+page:pop-up/rec-edit
+page:pop-up/receipt-camera-modal
+page:pop-up/receipt-organizer
+page:pop-up/record-sale
+page:pop-up/recover-website-order
+page:pop-up/restore-book
+page:pop-up/return
+page:pop-up/review-inbox
+page:pop-up/save-book-preset
+page:pop-up/send-books
+page:pop-up/shipping-label
+page:pop-up/stock-transfer
+page:pop-up/sync-conflicts
+page:pop-up/tc-cat-detail
+page:pop-up/tc-edit-trip
+page:pop-up/tc-new-trip
+page:pop-up/tc-pending
+page:pop-up/tc-preflight
+page:pop-up/tc-prod-cost-calc
+page:pop-up/tc-receipt-lightbox
+page:pop-up/tc-trip-detail
+page:pop-up/whats-new
+page:pos
+page:qrcodes
+page:receipts
+page:reconcile
+page:sheets
+page:shipping
+page:taxcenter
+page:today
+page:todo
+page:webanalytics
+page:website
+popup:index.html#page/dialog[more-sheet]
+popup:index.html#page/div[c-send-overlay]
+popup:index.html#page/div[m-add-book]
+popup:index.html#page/div[m-add-store]
+popup:index.html#page/div[m-app-search]
+popup:index.html#page/div[m-batch-expense]
+popup:index.html#page/div[m-batch-ship]
+popup:index.html#page/div[m-bc-address-preview]
+popup:index.html#page/div[m-booknet-edit]
+popup:index.html#page/div[m-bulk-send]
+popup:index.html#page/div[m-cloud-receipts]
+popup:index.html#page/div[m-confirm]
+popup:index.html#page/div[m-consign-payment]
+popup:index.html#page/div[m-currency-change]
+popup:index.html#page/div[m-edit-entry]
+popup:index.html#page/div[m-edit-expense]
+popup:index.html#page/div[m-edit-store]
+popup:index.html#page/div[m-exp-receipts]
+popup:index.html#page/div[m-export-receipts]
+popup:index.html#page/div[m-fair-charge]
+popup:index.html#page/div[m-fair-summary]
+popup:index.html#page/div[m-fair-today]
+popup:index.html#page/div[m-import]
+popup:index.html#page/div[m-inventory-valuation-modal]
+popup:index.html#page/div[m-inventory-writeoff-modal]
+popup:index.html#page/div[m-invoice-edit]
+popup:index.html#page/div[m-invoice-settings]
+popup:index.html#page/div[m-invoice-view]
+popup:index.html#page/div[m-notifications]
+popup:index.html#page/div[m-payment-qr]
+popup:index.html#page/div[m-pos-book]
+popup:index.html#page/div[m-pos-price]
+popup:index.html#page/div[m-pos-qr]
+popup:index.html#page/div[m-pos-sale-confirm]
+popup:index.html#page/div[m-prompt]
+popup:index.html#page/div[m-quick-log]
+popup:index.html#page/div[m-rec-edit]
+popup:index.html#page/div[m-receipt-camera-modal]
+popup:index.html#page/div[m-receipt-organizer]
+popup:index.html#page/div[m-record-sale]
+popup:index.html#page/div[m-recover-website-order]
+popup:index.html#page/div[m-reminder-review]
+popup:index.html#page/div[m-restore-book]
+popup:index.html#page/div[m-return]
+popup:index.html#page/div[m-review-inbox]
+popup:index.html#page/div[m-save-book-preset]
+popup:index.html#page/div[m-send-books]
+popup:index.html#page/div[m-shipping-label]
+popup:index.html#page/div[m-stock-transfer]
+popup:index.html#page/div[m-sync-conflicts]
+popup:index.html#page/div[m-tc-cat-detail]
+popup:index.html#page/div[m-tc-edit-trip]
+popup:index.html#page/div[m-tc-new-trip]
+popup:index.html#page/div[m-tc-pending]
+popup:index.html#page/div[m-tc-preflight]
+popup:index.html#page/div[m-tc-prod-cost-calc]
+popup:index.html#page/div[m-tc-receipt-lightbox]
+popup:index.html#page/div[m-tc-trip-detail]
+popup:index.html#page/div[m-whats-new]
+popup:index.html#page/div[metric-banner-overlay]
+popup:index.html#page/div[metric-banner-overlay]~2
+popup:index.html#page/div[metric-banner-overlay]~3
+popup:index.html#page/div[sheets-setup bk-card bk-sheet]
+popup:index.html#page/div[tc-folder-drawer]
+popup:src/agent/desk.js#mount/dialog
+popup:src/agent/desk.js#mount/div[ag-drawer ag-root]
+popup:src/features/fair-setup.js#printHtml/button[fs-sheet]
+popup:src/features/receipts.js#renderDirectGmailEmailsList/div[email-preview-drawer]
+popup:src/features/receipts.js#renderGmailEmailsList/div[email-preview-drawer]
+popup:src/features/shipping.js#showCanadaPostLabelModal/div[cp-label-modal-content]
+popup:src/features/shipping.js#showCanadaPostLabelModal/div[cp-label-modal-overlay]
+popup:src/lib/bank-enterprise-view.js#renderAuditDrawer/section[bank-section bank-audit-drawer]
+popup:src/lib/bank-enterprise-view.js#renderInspectorDrawer/aside[bank-drawer]
+popup:src/lib/bank-enterprise-view.js#renderInspectorDrawer/dialog[bank-drawer-backdrop]
+popup:src/lib/barcode-scan.js#openCameraScanner/div[dialog]
+popup:src/lib/barcode-scan.js#openCameraScanner/div[scan-overlay]
+popup:src/lib/batch-shipping.js#buildLabelPrintPage/div[sheet]
+popup:src/lib/phone-books.js#phoneBooksHtml/div[phone-sheet phone-rank]
+popup:src/main.js#showThanksPopup/div[overlay thanks-overlay]
+popup:src/main.js#showThanksPopup/div[thanks-riso]
+print:index.html
+print:src/features/bank-check.js
+print:src/features/fair-kit.js
+print:src/features/inventory-valuation.js
+print:src/features/invoices.js
+print:src/features/pos.js
+print:src/features/receipts.js
+print:src/features/shipping.js
+print:src/features/taxcentre.js
+print:src/lib/batch-shipping.js
+print:src/lib/hand-label.js
+print:src/lib/print-look.js
+print:src/lib/tax-pack.js
+print:src/main.js
+print:src/style.css
+print:src/styles/theme-dark.css
+tab:index.html#page/button[bc-btn-subtab-orders]
+tab:index.html#page/button[bc-btn-subtab-products]
+tab:index.html#page/button[bigcartel-tab-btn]
+tab:index.html#page/button[book-modal-tab-costs]
+tab:index.html#page/button[book-modal-tab-general]
+tab:index.html#page/button[book-modal-tab-sales]
+tab:index.html#page/button[btn-custtab-audience]
+tab:index.html#page/button[btn-custtab-campaign]
+tab:index.html#page/button[btn-custtab-mailing]
+tab:index.html#page/button[btn-pos-subtab-fairkit]
+tab:index.html#page/button[btn-pos-subtab-register]
+tab:index.html#page/button[btn-recptab-bank]
+tab:index.html#page/button[btn-recptab-email-import]
+tab:index.html#page/button[btn-recptab-vault]
+tab:index.html#page/button[btn-stripetab-fees]
+tab:index.html#page/button[btn-stripetab-payments]
+tab:index.html#page/button[btn-subtab-ai]
+tab:index.html#page/button[btn-subtab-catalog]
+tab:index.html#page/button[btn-subtab-cloudcosts]
+tab:index.html#page/button[btn-subtab-cloudservices]
+tab:index.html#page/button[btn-subtab-home]
+tab:index.html#page/button[btn-subtab-letterhead]
+tab:index.html#page/button[btn-subtab-profit]
+tab:index.html#page/button[btn-subtab-shipping]
+tab:index.html#page/button[btn-subtab-sync]
+tab:index.html#page/button[btn-tctab-deductions]
+tab:index.html#page/button[btn-tctab-ledger]
+tab:index.html#page/button[btn-tctab-yearend]
+tab:index.html#page/button[con-filter-active]
+tab:index.html#page/button[con-filter-all]
+tab:index.html#page/button[con-filter-settled]
+tab:index.html#page/button[con-tab-invoices]
+tab:index.html#page/button[con-tab-ledger]
+tab:index.html#page/button[con-tab-stores]
+tab:index.html#page/button[email-tab-direct]
+tab:index.html#page/button[email-tab-gmail]
+tab:index.html#page/button[email-tab-manual]
+tab:index.html#page/button[email-tab-review]
+tab:index.html#page/button[help-tab-btn]
+tab:index.html#page/button[inv-billto-tab-person]
+tab:index.html#page/button[inv-billto-tab-store]
+tab:index.html#page/button[inv-disc-mode-flat]
+tab:index.html#page/button[inv-disc-mode-percent]
+tab:index.html#page/button[man-mode-gift]
+tab:index.html#page/button[man-mode-sale]
+tab:index.html#page/button[myqr-tab-btn]
+tab:index.html#page/button[shipping-tab-btn]
+tab:index.html#page/button[tab-btn active]
+tab:index.html#page/button[tab-btn]
+tab:index.html#page/button[tab-btn]~2
+tab:index.html#page/button[tab-btn]~3
+tab:index.html#page/button[tab-btn]~4
+tab:index.html#page/button[webanalytics-tab-btn]
+tab:index.html#page/button[website-tab-btn]
+tab:src/lib/bank-enterprise-view.js#renderInspectorDrawer/button[finder-period-btn]
+tab:src/lib/bank-enterprise-view.js#renderInspectorDrawer/button[finder-period-btn]~2
+tab:src/lib/bank-enterprise-view.js#renderInspectorDrawer/button[finder-period-btn]~3
+tab:src/main.js#renderChannelAnalytics/button

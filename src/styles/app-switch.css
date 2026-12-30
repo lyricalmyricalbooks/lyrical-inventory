@@ -24,7 +24,7 @@
   min-height: 36px;
   box-sizing: border-box;
   border: var(--stroke-hair) solid var(--on-inverse-3);
-  border-radius: 10px;
+  border-radius: var(--corner-10);
   overflow: hidden;
 }
 

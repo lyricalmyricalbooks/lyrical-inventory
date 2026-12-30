@@ -1768,7 +1768,7 @@ tr.hist-row:hover {
   perspective: 150px;
   transform-style: preserve-3d;
   flex-shrink: 0;
-  border-radius: 2px 4px 4px 2px;
+  border-radius: var(--corner-2) var(--corner-4) var(--corner-4) var(--corner-2);
   /* Deliberately blurred, unlike the rest of the app: this draws a physical
      book at an angle, and a hard Riso offset would read as UI elevation on
      what is meant to look like an object. */
@@ -6753,7 +6753,7 @@ button.email-connected-pill:focus-visible{outline:2px solid var(--gold);outline-
 .con-tree-guide{
   position:absolute;left:14px;top:50%;width:10px;height:10px;
   border-left:2px solid var(--border2);border-bottom:2px solid var(--border2);
-  border-bottom-left-radius:4px;transform:translateY(-50%);pointer-events:none;opacity:.7;
+  border-bottom-left-radius:var(--corner-4);transform:translateY(-50%);pointer-events:none;opacity:.7;
 }
 .con-nested-spacer{width:1px;padding:0 !important;}
 
@@ -15569,7 +15569,7 @@ button.email-connected-pill:focus-visible{outline:2px solid var(--gold);outline-
 .analytics-kpi-sparkline-bar {
   flex: 1;
   background: var(--gold-line);
-  border-radius: 2px 2px 0 0;
+  border-radius: var(--corner-2) var(--corner-2) 0 0;
   transition: height var(--dur-base) var(--ease-spring),
               background-color var(--dur-fast) var(--ease-standard);
 }
@@ -20161,7 +20161,7 @@ a.notif-action:hover { text-decoration: underline; }
   }
   .more-sheet::backdrop{background:rgba(12,11,10,.55);}
   .more-sheet-head{display:flex;align-items:center;gap:var(--space-2);padding:18px var(--space-4) 8px;position:relative;flex-shrink:0;}
-  .more-sheet-grip{position:absolute;top:7px;left:50%;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:var(--border);}
+  .more-sheet-grip{position:absolute;top:7px;left:50%;width:40px;height:4px;margin-left:-20px;border-radius:var(--corner-2);background:var(--border);}
   .more-sheet-title{flex:1;margin:0;font-family:var(--font-ui);font-size:var(--text-lg);font-weight:800;letter-spacing:.02em;}
   .more-sheet-close{width:44px;height:44px;border:0;border-radius:50%;background:var(--surface-sunken);color:var(--text2);font-size:var(--text-lg);cursor:pointer;}
   .more-sheet-close:hover{background:var(--surface-inset);color:var(--content-primary);}
