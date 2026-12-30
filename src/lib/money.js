@@ -190,7 +190,9 @@ export function buildPaymentMeta({ book, qty, unitPrice, fxEnabled, fxCur, fxAmt
 /**
  * A sale's payment, for all of its copies. Hand sales in another currency used to save what ONE copy cost
  * (fixed 30 December 2026), so three copies at CA$45 read as CA$45. Such a row gives itself away: its amount at its
- * own rate is exactly one copy's price. The saved record stays as it is; everything that reads it asks here.
+ * own rate is exactly one copy's price. When the book changed currency since, the price moved and the payment didn't
+ * (currency-migration.js), so the price is taken back by that rate (`_fx`) first. The saved record stays as it is;
+ * everything that reads it asks here.
  * @param {any} row
  */
 export function salePayment(row) {
@@ -198,7 +200,8 @@ export function salePayment(row) {
   const qty = Number(row && row.qty), price = Number(row && row.price);
   const amount = Number(pay && pay.amount), rate = Number(pay && pay.rate);
   if (!pay || !(qty > 1) || !(price > 0) || !(amount > 0) || !(rate > 0)) return pay;
-  return Math.abs((amount * rate) / price - 1) < 0.002 ? { ...pay, amount: roundCents(amount * qty) } : pay;
+  const moved = Number(row._fx && row._fx.rate) || 1;
+  return Math.abs((amount * rate * moved) / price - 1) < 0.002 ? { ...pay, amount: roundCents(amount * qty) } : pay;
 }
 
 /**

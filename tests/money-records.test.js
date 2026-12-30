@@ -52,6 +52,10 @@ describe('a sale paid in another currency', () => {
     expect(salePayment({ ...row, payment: right })).toBe(right);
     expect(salePayment({ ...row, qty: 1, payment: saved })).toBe(saved);
     expect(salePayment({ qty: 3, price: 30 })).toBeUndefined();
+    // The book moved from euros to dollars since: two €10 copies paid with CA$40 stay CA$40, and one saved as CA$20 is found.
+    const moved = { qty: 2, price: 20, _fx: { from: 'EUR', to: 'CAD', rate: 2 } };
+    expect(salePayment({ ...moved, payment: { currency: 'CAD', amount: 40, rate: 0.5 } }).amount).toBe(40);
+    expect(salePayment({ ...moved, payment: { currency: 'CAD', amount: 20, rate: 0.5 } }).amount).toBe(40);
   });
 
   it('follows when the sale is corrected, and comes back when it is undone', () => {
