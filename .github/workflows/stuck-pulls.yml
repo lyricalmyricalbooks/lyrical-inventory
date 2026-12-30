@@ -14,9 +14,11 @@ on:
 permissions:
   contents: read
 
+# A look already waiting for a machine keeps its place: it reads the pull requests as they are when it starts, so a newer
+# push loses nothing. Cancelling it sent the look to the back of the queue each time main moved (30 December 2026).
 concurrency:
   group: stuck-pulls
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   look:
