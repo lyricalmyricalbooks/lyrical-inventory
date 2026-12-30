@@ -820,7 +820,7 @@
 }
 .ag-switch-tile {
   padding: 22px;
-  border-radius: 26px;
+  border-radius: var(--corner-26);
   background: var(--cl-card);
 }
 .ag-switch-tile[data-on="true"] {
@@ -857,7 +857,7 @@
 .ag-switch span {
   position: relative;
   flex: 1;
-  border-radius: 16px;
+  border-radius: var(--corner-16);
   background: var(--content-secondary);
 }
 .ag-switch span::after {
@@ -878,7 +878,7 @@
 .ag-switch:focus-visible {
   outline: 3px solid var(--cl-focus);
   outline-offset: 2px;
-  border-radius: 16px;
+  border-radius: var(--corner-16);
 }
 
 /* ── Settings: the two AI limits, and what the practice got wrong ───────── */

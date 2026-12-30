@@ -62,7 +62,8 @@ function snapshot() {
     // the full styles of a whole screen would not fit in memory many times over.
     // Sorted: Chrome lists custom properties in an order that changes from
     // one page load to the next.
-    const names = Array.from(cs).filter(p => !skip.has(p)).sort();
+    // The corner-size names (system.css) are not a look: the corners themselves are compared.
+    const names = Array.from(cs).filter(p => !skip.has(p) && !p.startsWith('--corner-')).sort();
     let h = 0x811c9dc5;
     for (const p of names) {
       const v = p + ':' + cs.getPropertyValue(p) + ';';

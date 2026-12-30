@@ -27,7 +27,7 @@ The sign-in page is the owner's black poster, put back at their request: never r
 
 ## Building a screen
 
-The rings, bars, covers and figure tiles are drawn by `src/features/bento.js`. A new screen starts from those parts. Use tokens, never raw colours, so night mode follows. Printed and emailed invoices and receipts use raw values on purpose; leave them. Calm pages: no control repeated on a page, no wrapping rows of pills, rare actions in a More menu. Folio and Riso Press are retired: never copy their look from old files or notes.
+The rings, bars, covers and figure tiles are drawn by `src/features/bento.js`. A new screen starts from those parts. Use tokens, never raw colours, so night mode follows. Corner sizes come from the `--corner-*` variables in `system.css` (or `--r`, `--r2`, `--r3`, `--cl-r`), never typed. Printed and emailed invoices and receipts use raw values on purpose; leave them. Calm pages: no control repeated on a page, no wrapping rows of pills, rare actions in a More menu. Folio and Riso Press are retired: never copy their look from old files or notes.
 
 ## Keep it fast
 

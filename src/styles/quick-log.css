@@ -13,7 +13,7 @@
 .ql-mic {
   display: grid; place-items: center;
   width: var(--target-min); min-height: var(--target-min);
-  border: var(--stroke-hair) solid var(--border-default); border-radius: 999px;
+  border: var(--stroke-hair) solid var(--border-default); border-radius: var(--corner-999);
   background: var(--surface-card); color: var(--content-primary); cursor: pointer;
 }
 .ql-mic[hidden] { display: none; }
