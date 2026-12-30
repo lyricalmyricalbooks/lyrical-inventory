@@ -68,9 +68,9 @@ function shipToStore(bookId, storeId, { qty, rate, date, notes = '', id = Date.n
 function recordStoreSale(bookId, storeId, { qty, amountDue, paid = 'pending', date, notes = '', sale = null, payment = null }) {
   const { s, book, st } = bookAndShop(bookId, storeId);
   st.sold += qty; st.outstanding -= qty; st.amountOwed = roundCents((st.amountOwed || 0) + (paid === 'pending' ? amountDue : 0));
-  s.sold += qty; s.revenue += amountDue;
+  s.sold += qty; s.revenue = roundCents(s.revenue + amountDue);
   const ch = consignmentChannel(s);
-  ch.txns++; ch.units += qty; ch.revenue += amountDue;
+  ch.txns++; ch.units += qty; ch.revenue = roundCents(ch.revenue + amountDue);
   const num = 'CON-' + st.name.replace(/\s+/g, '').slice(0, 5).toUpperCase() + '-' + Date.now().toString().slice(-4);
   // Share one sheetsId between the hist mirror and the ledger entry so they
   // map to the SAME row in Sheets — editing or voiding either updates the
@@ -130,9 +130,9 @@ function voidStoreEntry(bookId, e, { undo = false } = {}) {
   if (!undo) {
     if (e.type === 'Shipment' && st) { st.sent = Math.max(0, st.sent - e.qty); st.outstanding = Math.max(0, st.outstanding - e.qty); s.stock += e.qty; }
     if (e.type === 'Sale' && st) {
-      st.sold = Math.max(0, st.sold - e.qty); st.outstanding += e.qty; s.sold = Math.max(0, s.sold - e.qty); s.revenue = Math.max(0, s.revenue - e.amountDue);
+      st.sold = Math.max(0, st.sold - e.qty); st.outstanding += e.qty; s.sold = Math.max(0, s.sold - e.qty); s.revenue = roundCents(Math.max(0, s.revenue - e.amountDue));
       if (e.paid === 'pending') st.amountOwed = roundCents(Math.max(0, st.amountOwed - e.amountDue));
-      if (s.chStats['Consignment']) { const ch = s.chStats['Consignment']; ch.txns = Math.max(0, ch.txns - 1); ch.units = Math.max(0, ch.units - e.qty); ch.revenue = Math.max(0, ch.revenue - e.amountDue); }
+      if (s.chStats['Consignment']) { const ch = s.chStats['Consignment']; ch.txns = Math.max(0, ch.txns - 1); ch.units = Math.max(0, ch.units - e.qty); ch.revenue = roundCents(Math.max(0, ch.revenue - e.amountDue)); }
     }
     if (e.type === 'Return' && st) { st.returned = Math.max(0, st.returned - e.qty); st.outstanding += e.qty; if (e.status === 'restocked') s.stock = Math.max(0, s.stock - e.qty); }
     // Written-off copies come back (a book with a print run re-derives this anyway).
@@ -143,9 +143,9 @@ function voidStoreEntry(bookId, e, { undo = false } = {}) {
   } else {
     if (e.type === 'Shipment' && st) { st.sent += e.qty; st.outstanding += e.qty; s.stock = Math.max(0, s.stock - e.qty); }
     if (e.type === 'Sale' && st) {
-      st.sold += e.qty; st.outstanding = Math.max(0, st.outstanding - e.qty); s.sold += e.qty; s.revenue += e.amountDue;
+      st.sold += e.qty; st.outstanding = Math.max(0, st.outstanding - e.qty); s.sold += e.qty; s.revenue = roundCents(s.revenue + e.amountDue);
       if (e.paid === 'pending') st.amountOwed = roundCents(st.amountOwed + e.amountDue);
-      const ch = consignmentChannel(s); ch.txns++; ch.units += e.qty; ch.revenue += e.amountDue;
+      const ch = consignmentChannel(s); ch.txns++; ch.units += e.qty; ch.revenue = roundCents(ch.revenue + e.amountDue);
     }
     if (e.type === 'Return' && st) { st.returned += e.qty; st.outstanding = Math.max(0, st.outstanding - e.qty); if (e.status === 'restocked') s.stock += e.qty; }
     if (e.type === 'Inventory Disposal') s.stock = Math.max(0, s.stock - e.qty);
@@ -193,9 +193,9 @@ function editStoreEntry(s, book, e, { date, notes, qty, rate, price } = {}) {
       const salePrice = typedAmount(price, storeSalePrice(e, book));
       const newDue = roundCents(newQty * salePrice * (1 - newRate / 100));
       if (e.paid === 'pending') st.amountOwed = roundCents(Math.max(0, st.amountOwed - oldDue + newDue));
-      s.revenue = Math.max(0, s.revenue - oldDue + newDue);
+      s.revenue = roundCents(Math.max(0, s.revenue - oldDue + newDue));
       if (s.chStats['Consignment']) {
-        s.chStats['Consignment'].revenue = Math.max(0, s.chStats['Consignment'].revenue - oldDue + newDue);
+        s.chStats['Consignment'].revenue = roundCents(Math.max(0, s.chStats['Consignment'].revenue - oldDue + newDue));
         s.chStats['Consignment'].units += (newQty - e.qty);
       }
       st.sold += (newQty - e.qty);

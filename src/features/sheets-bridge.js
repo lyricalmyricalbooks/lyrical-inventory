@@ -34,7 +34,7 @@ import { BOOKS, states, activeBook, getBook } from '../core/store.js';
 import { shippingPurchaseRowPayload } from './shipping.js';
 import { confirmDialog } from '../lib/modal.js';
 import { escapeHtml } from '../lib/html.js';
-import { cadEquivalentForSale, fmt, getBookCurrencyCode, normalizeCurrencyCode } from '../lib/money.js';
+import { cadEquivalentForSale, fmt, getBookCurrencyCode, normalizeCurrencyCode, salePayment } from '../lib/money.js';
 import { calcArtistEarnings } from '../lib/earnings.js';
 import { sheetLogLabel, sheetLogSummary, sortSheetPayloads } from '../lib/sheet-sync.js';
 import { consignmentSyncPayload } from '../lib/consignment.js';
@@ -822,7 +822,7 @@ async function sheetsSupports(cap) {
 // are never turned into rows — they are removed from the sheet instead.
 function orderRowPayload(book, nativeCur, h) {
   const totalNative = h.qty * h.price;
-  const cadEquiv = cadEquivalentForSale({ nativeCurrency: nativeCur, totalNative, payment: h.payment });
+  const cadEquiv = cadEquivalentForSale({ nativeCurrency: nativeCur, totalNative, payment: salePayment(h) });
   return {
     type: 'order', book: book.title, date: h.date, num: h.num, chan: h.chan,
     qty: h.qty, price: h.price, total: totalNative, stockAfter: h.after,
@@ -830,7 +830,7 @@ function orderRowPayload(book, nativeCur, h) {
     sheetsId: h.sheetsId || '',
     currency: nativeCur,
     paymentCurrency: normalizeCurrencyCode(h.payment?.currency || nativeCur, 'CAD'),
-    paymentAmount: h.payment?.amount ?? totalNative,
+    paymentAmount: salePayment(h)?.amount ?? totalNative,
     paymentRate: h.payment?.rate ?? '',
     convertedTotal: cadEquiv,
     status: 'OK'

@@ -911,7 +911,7 @@ function _tcRenderRecurringSummary(subs, summary, baseCurrency) {
     <div class="rec-stat">
       <div class="rec-stat-val">${fmt(summary.annualBase, baseCurrency)}</div>
       <div class="rec-stat-lbl">Annualised run rate</div>
-      ${change ? `<div class="rec-stat-note rec-stat-change" title="Twelve months at the committed total once ${escapeHtml(change.sub.desc || 'that change')} takes effect on ${escapeHtml(change.date)}.">${change.delta < 0 ? '↓' : '↑'} ${escapeHtml(fmt(summary.monthlyBaseAfterChange * 12, baseCurrency))} from ${escapeHtml(change.date)}</div>` : ''}
+      ${change ? `<div class="rec-stat-note rec-stat-change" title="Twelve months at the committed total once ${escapeHtml(change.sub.desc || 'that change')} takes effect on ${escapeHtml(change.date)}.">${change.delta < 0 ? '↓' : '↑'} ${escapeHtml(fmt(summary.annualBaseAfterChange, baseCurrency))} from ${escapeHtml(change.date)}</div>` : ''}
     </div>
     <div class="rec-stat">${nextUp}</div>
     <div class="rec-stat">
