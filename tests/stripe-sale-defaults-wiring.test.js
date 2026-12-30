@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buildHarness } from './helpers/extract-decl.js';
 import { stripeOrderNumber } from '../src/lib/stripe-sale-defaults.js';
-import { roundCents } from '../src/lib/money.js';
+import { roundCents, salePayment } from '../src/lib/money.js';
 import { stripeSalePlan, paidUnitPrice, wholeCopies } from '../src/lib/stripe-sale-autorecord.js';
 import { DATED_RATE_SOURCES } from '../src/lib/fx-sources.js';
 import { rememberedBook, withPick } from '../src/lib/stripe-book-picks.js';
@@ -389,7 +389,7 @@ it('leaves the one-time alert alone when Sync finds a payment that needs her', a
 
 it('treats a register row in the same currency within 10% as possibly the same sale', () => {
   const states = { b1: { hist: [{ date: '2026-10-08', payment: { currency: 'EUR', amount: 37.42 } }] } };
-  const api = buildHarness({ names: ['_reconLikelyAlreadyLogged', '_reconLoggedPayments'], deps: { states, normalizeCurrencyCode: currencyDeps.normalizeCurrencyCode }, returns: '{ _reconLikelyAlreadyLogged }' });
+  const api = buildHarness({ names: ['_reconLikelyAlreadyLogged', '_reconLoggedPayments'], deps: { states, salePayment, normalizeCurrencyCode: currencyDeps.normalizeCurrencyCode }, returns: '{ _reconLikelyAlreadyLogged }' });
   const pay = { ...payment, created: Date.parse('2026-10-08T15:00:00Z') };
   expect(api._reconLikelyAlreadyLogged(pay, { near: true })).toBe(true);
   expect(api._reconLikelyAlreadyLogged(pay)).toBe(false);
@@ -400,7 +400,7 @@ it('treats a register row in the same currency within 10% as possibly the same s
 // first one, recorded from Stripe, used to hold the second as "maybe rung up".
 it('never mistakes a sale recorded from another Stripe payment for this one', () => {
   const states = { b1: { hist: [{ date: '2026-11-22', sheetsId: 'stripe-ch_first', payment: { currency: 'CAD', amount: 20, ref: 'ch_first' } }] } };
-  const api = buildHarness({ names: ['_reconLikelyAlreadyLogged', '_reconLoggedPayments'], deps: { states, normalizeCurrencyCode: currencyDeps.normalizeCurrencyCode }, returns: '{ _reconLikelyAlreadyLogged }' });
+  const api = buildHarness({ names: ['_reconLikelyAlreadyLogged', '_reconLoggedPayments'], deps: { states, salePayment, normalizeCurrencyCode: currencyDeps.normalizeCurrencyCode }, returns: '{ _reconLikelyAlreadyLogged }' });
   const second = { ...payment, id: 'ch_second', currency: 'CAD', amount: 20, created: Date.parse('2026-11-22T19:27:00Z') };
   expect(api._reconLikelyAlreadyLogged(second, { near: true, bookIds: ['b1'] })).toBe(false);
   expect(api._reconLikelyAlreadyLogged(second, { near: true })).toBe(false);
@@ -411,7 +411,7 @@ it('only holds a book payment for a hand-typed sale of the same book', () => {
     b1: { hist: [] },
     b2: { hist: [{ date: '2026-11-22', payment: { currency: 'CAD', amount: 20 } }] },
   };
-  const api = buildHarness({ names: ['_reconLikelyAlreadyLogged', '_reconLoggedPayments'], deps: { states, normalizeCurrencyCode: currencyDeps.normalizeCurrencyCode }, returns: '{ _reconLikelyAlreadyLogged }' });
+  const api = buildHarness({ names: ['_reconLikelyAlreadyLogged', '_reconLoggedPayments'], deps: { states, salePayment, normalizeCurrencyCode: currencyDeps.normalizeCurrencyCode }, returns: '{ _reconLikelyAlreadyLogged }' });
   const tap = { ...payment, currency: 'CAD', amount: 20, created: Date.parse('2026-11-22T19:14:00Z') };
   // A $20 cash sale of another title is not this card sale…
   expect(api._reconLikelyAlreadyLogged(tap, { near: true, bookIds: ['b1'] })).toBe(false);
@@ -426,7 +426,7 @@ it('answers the same from a prebuilt list of logged payments as from a fresh sca
     b1: { hist: [{ date: '2026-10-08', payment: { currency: 'eur', amount: 40 } }, { date: '2026-10-08', voided: true, payment: { currency: 'EUR', amount: 12 } }] },
     b2: { hist: [{ date: '2026-09-01', payment: { currency: 'CAD', amount: 25 } }, { date: '2026-10-08', gratuity: true, payment: { currency: 'CAD', amount: 9 } }] },
   };
-  const api = buildHarness({ names: ['_reconLikelyAlreadyLogged', '_reconLoggedPayments'], deps: { states, normalizeCurrencyCode: currencyDeps.normalizeCurrencyCode }, returns: '{ _reconLikelyAlreadyLogged, _reconLoggedPayments }' });
+  const api = buildHarness({ names: ['_reconLikelyAlreadyLogged', '_reconLoggedPayments'], deps: { states, salePayment, normalizeCurrencyCode: currencyDeps.normalizeCurrencyCode }, returns: '{ _reconLikelyAlreadyLogged, _reconLoggedPayments }' });
   const logged = api._reconLoggedPayments();
   const created = Date.parse('2026-10-08T15:00:00Z');
   const cases = [

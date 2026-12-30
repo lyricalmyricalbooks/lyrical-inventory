@@ -257,7 +257,7 @@ export function removeRegisterSale(pb, saleNum) {
     const q = Number(e.qty) || 0;
     qty += q;
     pb.sold = Math.max(0, (Number(pb.sold) || 0) - q);
-    pb.revenue = Math.max(0, (Number(pb.revenue) || 0) - q * (Number(e.unit) || 0));
+    pb.revenue = Math.max(0, roundCents((Number(pb.revenue) || 0) - q * (Number(e.unit) || 0)));
   }
   return qty;
 }

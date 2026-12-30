@@ -22,6 +22,7 @@
 // copy of the books and the orders, hands them to it, and writes what it
 // returns. Keeping that here is what makes the transaction testable.
 
+import { toCents } from './cents.js';
 import { roundCents, normalizeCurrencyCode } from './money.js';
 import { normalizeShippingOrderNumber } from './shipping-reconciliation.js';
 import { countryName } from './countries.js';
@@ -57,7 +58,7 @@ const dayOf = (value) => (/^\d{4}-\d{2}-\d{2}/.test(String(value || '')) ? Strin
 const same = (a, b) => stableStringify(a) === stableStringify(b);
 const httpUrl = (value) => (/^https?:\/\//i.test(clean(value)) ? clean(value) : '');
 const dayMs = (day) => Date.parse(`${day}T12:00:00Z`);
-const cents = (value) => Math.round((Number(value) || 0) * 100);
+const cents = toCents;
 const fromCents = (n) => roundCents(n / 100);
 /** Short stable fingerprint of a value (FNV-1a), to tell "the website's money changed". */
 function fingerprint(value) {

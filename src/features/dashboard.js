@@ -55,6 +55,7 @@ import {
   planNetPayout,
   sumNonCashCredit,
   unpaidSalesSummary,
+  tierEffectiveCap,
 } from '../lib/earnings.js';
 import { escapeHtml, safeHttpUrl, jsArg } from '../lib/html.js';
 import { deriveStockBreakdown, inventoryBreakdown } from '../lib/inventory.js';
@@ -73,6 +74,7 @@ import {
   normalizeCurrencyCode,
   paymentSummary,
   roundCents,
+  salePayment,
   transferAmount,
 } from '../lib/money.js';
 import { expensesWithSettlements } from '../lib/receipt-storage.js';
@@ -588,11 +590,7 @@ function renderBreakEvenBlock(s, book, cur, cost, recognizedRev) {
 
 function getProfitTiersHtml(book, stats, cur) {
   const hasCap = (t) => Number.isFinite(t.revenueUpTo) && t.revenueUpTo > 0;
-  const effectiveCap = (t) => {
-    const isBreakEvenTier = (t.label || '').toLowerCase().includes('break');
-    if (isBreakEvenTier && book.productionCost > 0) return book.productionCost;
-    return hasCap(t) ? t.revenueUpTo : null;
-  };
+  const effectiveCap = (t) => tierEffectiveCap(t, book.productionCost);
   const tiers = [...book.profitTiers].sort((a, b) => (hasCap(a) ? a.revenueUpTo : Infinity) - (hasCap(b) ? b.revenueUpTo : Infinity));
 
   // Find which tier is currently active based on cumulative revenue
@@ -945,8 +943,8 @@ function syncArtistSettlementSales(bookId, record) {
       qty: h.qty, price: h.price, total: totalNative, stockAfter: h.after ?? state.stock,
       notes: `${h.notes || ''} ${marker}`, sheetsId: h.sheetsId || '', currency: nativeCur,
       paymentCurrency: normalizeCurrencyCode(h.payment?.currency || nativeCur, 'CAD'),
-      paymentAmount: h.payment?.amount ?? totalNative, paymentRate: h.payment?.rate ?? '',
-      convertedTotal: cadEquivalentForSale({ nativeCurrency: nativeCur, totalNative, payment: h.payment }),
+      paymentAmount: salePayment(h)?.amount ?? totalNative, paymentRate: h.payment?.rate ?? '',
+      convertedTotal: cadEquivalentForSale({ nativeCurrency: nativeCur, totalNative, payment: salePayment(h) }),
     });
   }
 }

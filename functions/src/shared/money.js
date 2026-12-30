@@ -187,6 +187,35 @@ export function buildPaymentMeta({ book, qty, unitPrice, fxEnabled, fxCur, fxAmt
   };
 }
 
+/**
+ * A sale's payment, for all of its copies. Hand sales in another currency used to save what ONE copy cost
+ * (fixed 30 December 2026), so three copies at CA$45 read as CA$45. Such a row gives itself away: its amount at its
+ * own rate is exactly one copy's price. The saved record stays as it is; everything that reads it asks here.
+ * @param {any} row
+ */
+export function salePayment(row) {
+  const pay = row && row.payment;
+  const qty = Number(row && row.qty), price = Number(row && row.price);
+  const amount = Number(pay && pay.amount), rate = Number(pay && pay.rate);
+  if (!pay || !(qty > 1) || !(price > 0) || !(amount > 0) || !(rate > 0)) return pay;
+  return Math.abs((amount * rate) / price - 1) < 0.002 ? { ...pay, amount: roundCents(amount * qty) } : pay;
+}
+
+/**
+ * The payment once a sale's copies or price are corrected: it moves by the same share, so its rate still holds.
+ * Unchanged when the sale was worth nothing before.
+ * @param {any} row  the sale as it was
+ * @param {NumberLike} qty
+ * @param {NumberLike} price
+ */
+export function correctedPayment(row, qty, price) {
+  const pay = salePayment(row);
+  const before = roundCents((Number(row.qty) || 0) * (Number(row.price) || 0));
+  const after = roundCents((Number(qty) || 0) * (Number(price) || 0));
+  if (!pay || !(before > 0) || before === after) return pay;
+  return { ...pay, amount: roundCents(((Number(pay.amount) || 0) * after) / before), convertedTotal: after };
+}
+
 // The CAD value to record on a Sheets row for a sale, mirroring how the app
 // captures revenue at the moment of sale (a frozen figure that must not drift
 // as FX rates move later):

@@ -103,8 +103,7 @@ function saleRowGross(row) {
   }
   const qty = Number(row?.qty) || 0;
   const price = Number(row?.price) || 0;
-  const tip = Number(row?.gratuity) || 0;
-  return roundCents(qty * price + tip);
+  return roundCents(qty * price);
 }
 
 /**
@@ -161,7 +160,7 @@ export function buildDepositMatchPool({
 
     // 1. Recorded sales (excluding consignment mirror copies which have their own Payment rows)
     for (const h of state?.hist || []) {
-      if (!h || h.voided || h.consignmentLink) continue;
+      if (!h || h.voided || h.consignmentLink || h.gratuity) continue; // a gift brings nothing in
       const gross = saleRowGross(h);
       const fee = Number(h.stripeFee) || 0;
       const net = fee > 0 && gross > fee ? roundCents(gross - fee) : gross;
