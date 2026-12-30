@@ -135,6 +135,13 @@ describe('restoring from the Google Sheet', () => {
   });
 });
 
+it('a price corrected to nothing and back brings the payment back', () => {
+  const row = { qty: 2, price: 20, payment: { currency: 'CAD', amount: 40, rate: 1, convertedTotal: 40 } };
+  const free = correctedPayment(row, 2, 0);
+  expect(free).toMatchObject({ amount: 0, convertedTotal: 0 });
+  expect(correctedPayment({ qty: 2, price: 0, payment: free }, 2, 20)).toEqual(row.payment);
+});
+
 describe('figures on the screens', () => {
   it('a yearly plan of 100.00 costs 100.00 a year', () => {
     const sum = summarizeRecurring([{ id: 'a', desc: 'Domain', amount: 100, frequency: 'annual', currency: 'CAD', startDate: '2025-03-01' }], {}, 'CAD', new Date('2026-09-10'));

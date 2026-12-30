@@ -206,7 +206,8 @@ export function salePayment(row) {
 
 /**
  * The payment once a sale's copies or price are corrected: it moves by the same share, so its rate still holds.
- * Unchanged when the sale was worth nothing before.
+ * A sale corrected to nothing keeps what was paid in `zeroed`, so putting the price back puts the payment back.
+ * Unchanged when the sale was worth nothing before and nothing is kept.
  * @param {any} row  the sale as it was
  * @param {NumberLike} qty
  * @param {NumberLike} price
@@ -215,8 +216,11 @@ export function correctedPayment(row, qty, price) {
   const pay = salePayment(row);
   const before = roundCents((Number(row.qty) || 0) * (Number(row.price) || 0));
   const after = roundCents((Number(qty) || 0) * (Number(price) || 0));
-  if (!pay || !(before > 0) || before === after) return pay;
-  return { ...pay, amount: roundCents(((Number(pay.amount) || 0) * after) / before), convertedTotal: after };
+  if (!pay || before === after) return pay;
+  const { zeroed, ...rest } = pay;
+  const base = before > 0 ? { amount: Number(pay.amount) || 0, total: before } : zeroed;
+  if (!base) return pay;
+  return { ...rest, amount: roundCents((base.amount * after) / base.total), convertedTotal: after, ...(after ? {} : { zeroed: base }) };
 }
 
 // The CAD value to record on a Sheets row for a sale, mirroring how the app
