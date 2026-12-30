@@ -8,6 +8,8 @@ import { isCompMethod } from './fair-mode.js';
 import { correctedPayment } from './money.js';
 
 const PENDING = /\s*\[PENDING ARTIST TRANSFER[^\]]*\]/g;
+// Settled, perhaps on another device: the artist paid it over, kept it, or it went into a settle-up.
+const SETTLED = /\[(?:ARTIST TRANSFER RECEIVED|ARTIST KEPT [^\]]*|AUTHOR NET SETTLEMENT RECORDED)\]|Transfer received|Artist kept (?:their share|full amount)/;
 // What the app itself adds to a note on its way to the Sheet.
 const ADDED = /^\s*(?:(?:·\s*)?(?:author|publisher) pile|(?:\[[^\]]*\]\s*)+)?\s*$/;
 const PILE = /(?:^|\s*·\s*)(author|publisher) pile\s*$/;
@@ -26,9 +28,11 @@ export function restoredSale(sheet, was) {
     const own = String(was.notes || '');
     const onlyAdded = note.startsWith(own) && ADDED.test(note.slice(own.length));
     const sameMoney = Number(was.qty) === Number(sheet.qty) && Math.abs(Number(was.price) - Number(sheet.price)) < 0.005;
+    const settledSince = !!was.artistPending && SETTLED.test(note) && !SETTLED.test(own);
+    if (settledSince) kept.artistPending = false;
     return {
       ...kept, ...sheet,
-      notes: onlyAdded ? own : note.replace(PENDING, ''),
+      notes: onlyAdded && !settledSince ? own : note.replace(PENDING, ''),
       enteredBy: was.enteredBy || sheet.enteredBy,
       price: sameMoney ? was.price : sheet.price,
       payment: !was.payment ? sheet.payment : sameMoney ? was.payment : correctedPayment(was, sheet.qty, sheet.price),

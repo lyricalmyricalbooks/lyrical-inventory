@@ -81,6 +81,12 @@ describe('restoring from the Google Sheet', () => {
     expect(back).toMatchObject({ taxPaid: 2, address: 'Kept', enteredBy: 'Artist', payment: { currency: 'USD', amount: 29 } });
     expect(back.voided).toBeUndefined();
     expect(restoredSale({ ...sheet, qty: 2 }, was).payment.amount).toBe(58);
+    // Settled on another device since: the Sheet says so, and it is no longer waiting here.
+    const held = { ...sheet, artistPending: true, directToArtist: true };
+    for (const mark of ['[ARTIST TRANSFER RECEIVED]', '[ARTIST KEPT SHARE]', '[ARTIST KEPT ALL — PUBLISHER CUT FORGIVEN]', '[AUTHOR NET SETTLEMENT RECORDED]', '· Transfer received']) {
+      expect(restoredSale({ ...sheet, notes: `Paid ${mark}` }, held)).toMatchObject({ artistPending: false, notes: `Paid ${mark}` });
+    }
+    expect(restoredSale(sheet, held).artistPending).toBe(true);
   });
 
   it('reads the Sheet when this device knows nothing', () => {
@@ -110,6 +116,18 @@ describe('restoring from the Google Sheet', () => {
     expect(s.artistTransfers).toEqual([expect.objectContaining({ num: 'MAN-1', total: 40, sheetsId: 'p1' })]);
     expect(by['MAN-2'].artistPending).toBeUndefined();
     expect(s.revenue).toBe(40);
+
+    // Received on another device: a restore counts it here too and clears it from the waiting list.
+    rows[1].Notes = '[ARTIST TRANSFER RECEIVED]';
+    const fetchNow = globalThis.fetch;
+    globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ rows }), text: async () => JSON.stringify({ rows }) });
+    try {
+      await win.restoreBookDataFromSheets();
+      await win.confirmRestoreBookDataFromSheets();
+      await app.settle();
+    } finally { globalThis.fetch = fetchNow; }
+    expect(app.main.states.harbour.artistTransfers).toEqual([]);
+    expect(app.main.states.harbour.revenue).toBe(80);
   });
 });
 

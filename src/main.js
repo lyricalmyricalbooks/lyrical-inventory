@@ -13663,6 +13663,7 @@ export async function rebuildBookFromSheet(book, bookId, rows) {
 
     const postageRows = [];
     const newTransfers = [];
+    const settledIds = new Set();
     const savedBySheetsId = new Map((s.hist || []).filter(h => h.sheetsId && !h.consignmentLink).map(h => [h.sheetsId, h]));
 
     // De-duplicate sheet rows: process in reverse and keep only the last write for each event ID
@@ -13728,6 +13729,7 @@ export async function rebuildBookFromSheet(book, bookId, rows) {
 
         const sale = restoredSale({ num, chan, qty, price, after: 0, notes, date, payment, enteredBy: 'Publisher', sheetsId }, savedBySheetsId.get(sheetsId));
         newHist.unshift(sale);
+        if (!sale.artistPending && sheetsId) settledIds.add(sheetsId);
         // Money the artist still holds needs its line in the waiting list, or it could never be marked received.
         if (sale.artistPending && !(s.artistTransfers || []).some(t => t.sheetsId === sheetsId)) {
           newTransfers.push({ id: Date.now() + index, num, chan, qty, price: sale.price, total: roundCents(qty * sale.price), notes: sale.notes, date, payment: sale.payment, sheetsId });
@@ -13820,7 +13822,7 @@ export async function rebuildBookFromSheet(book, bookId, rows) {
     });
 
     s.hist = newHist;
-    if (newTransfers.length) s.artistTransfers = [...(s.artistTransfers || []), ...newTransfers];
+    s.artistTransfers = [...(s.artistTransfers || []).filter(t => !settledIds.has(t.sheetsId)), ...newTransfers];
     s.ledger = newLedger;
     s.stores = newStores;
     s.doneIds = newDoneIds;
