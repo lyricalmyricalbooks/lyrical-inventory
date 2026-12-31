@@ -22,7 +22,7 @@ import { encodeMoneyRef, decodeMoneyRef } from '../lib/money-trail.js';
 import { fmt } from '../lib/money.js';
 import { isAuthor, isPublisherSession, isTestBook, switchBook, switchTab } from '../main.js';
 import { BOOK_LIST, states } from '../core/store.js';
-import { buildCustomerList, filterCustomers, switchCustomersSubTab } from './customers.js';
+import { buildCustomerList, clearCustomerFilters, filterCustomers, switchCustomersSubTab } from './customers.js';
 import { websiteSearchSources } from './website-link.js';
 
 const MODAL = 'app-search';
@@ -187,6 +187,7 @@ function openCustomer(email) {
   close();
   switchTab('customers');
   switchCustomersSubTab('audience');
+  clearCustomerFilters(); // a filter left on would hide the very person that was picked
   const box = $('cust-search');
   if (box) box.value = email;
   filterCustomers(email);
