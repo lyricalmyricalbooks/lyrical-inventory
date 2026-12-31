@@ -47,7 +47,8 @@ describe('Pending / to-confirm expenses — wiring', () => {
   });
 
   it('renders the pending panel every time the Tax Centre renders', () => {
-    const fn = extractDecl('renderTaxCenter');
+    const src = fs.readFileSync(path.join(process.cwd(), 'src/features/taxcentre.js'), 'utf8');
+    const fn = src.slice(src.indexOf('\nfunction renderTaxCenter('), src.indexOf('\nfunction _tcDeltaChip('));
     expect(fn).toContain('_tcRenderPendingPanel();');
   });
 

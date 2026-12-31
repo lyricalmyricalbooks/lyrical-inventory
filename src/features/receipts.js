@@ -109,18 +109,8 @@ import { bankSubscriptionMatch } from '../lib/bank-recurring.js';
 import { shopWords } from '../lib/bank-match.js';
 import { bookExpenseTrail } from '../lib/money-trail.js';
 import { whenDrawn, spotlight, findByData, trailHtml } from './money-links.js';
-import {
-  addSubscriptionFromBank,
-  openSubscriptionFromElsewhere,
-  postSubscriptionChargeEarly,
-  reconcileSubscriptionsLive,
-  refreshRecurringCharges,
-  renderTaxCenter,
-  saveTaxCenter,
-  switchReceiptsSubTab,
-  switchTaxCenterSubTab,
-  tcExpenseRowDrop,
-} from './taxcentre.js';
+import { renderTaxCenter, taxCentre } from './taxcentre-door.js';
+import { addSubscriptionFromBank, postSubscriptionChargeEarly, refreshRecurringCharges, saveTaxCenter } from './tax-records.js';
 import {
   findSubscriptionDoubles,
   learnedSenders,
@@ -188,7 +178,7 @@ function receiptFinderDependencies() {
   return {
     user: () => window._fbAuth?.currentUser,
     publisher: () => !!window.IS_PUBLISHER && !isAuthor(),
-    openTaxes: () => { switchTab('taxcenter'); switchTaxCenterSubTab('ledger'); },
+    openTaxes: () => { switchTab('taxcenter'); taxCentre.call('switchTaxCenterSubTab', 'ledger'); },
     // Receipt reading runs through the same Apps Script deployment that syncs
     // the Google Sheet, so there is no second address for the publisher to
     // deploy, paste and keep up to date.
@@ -453,7 +443,7 @@ function receiptFinderDependencies() {
       renderTaxCenter();
       return sub;
     },
-    openSubscription: id => openSubscriptionFromElsewhere(id),
+    openSubscription: id => taxCentre.call('openSubscriptionFromElsewhere', id),
     // Not while the Tax Centre is still the device's copy from startup.
     ledgerReady: () => !TAX_CENTER._preview,
     // The latest books from the cloud before the bank files anything: a device
@@ -1071,7 +1061,7 @@ async function attachReceiptToExpenseRow(sourceType, sourceId, itemId) {
   input.onchange = async () => {
     if (!input.files || !input.files.length) return;
     const fakeEvent = { preventDefault: () => {}, stopPropagation: () => {}, dataTransfer: { files: input.files } };
-    await tcExpenseRowDrop(fakeEvent, null, sourceType, sourceId, itemId);
+    await taxCentre.call('tcExpenseRowDrop', fakeEvent, null, sourceType, sourceId, itemId);
   };
   input.click();
 }
@@ -3144,7 +3134,7 @@ function openEmailReceiptImportModal({ review = false } = {}) {
     const notifications = $('m-notifications');
     if (notifications) notifications.style.display = 'none';
     switchTab('receipts');
-    switchReceiptsSubTab('email-import');
+    taxCentre.call('switchReceiptsSubTab', 'email-import');
 
     openM('email-receipt-import-modal');
     if ($('email-receipt-results')) $('email-receipt-results').innerHTML = '';
@@ -3915,7 +3905,7 @@ function doBankForYou() {
 function openBankCheckAt(id, month = '') {
   _bankFocus = String(id || month || '');
   switchTab('receipts');
-  switchReceiptsSubTab('bank');
+  taxCentre.call('switchReceiptsSubTab', 'bank');
   return true;
 }
 
@@ -8013,7 +8003,7 @@ async function importEmailReceiptDrafts() {
         wrap.querySelector('[data-erd-done="ledger"]')?.addEventListener('click', async () => {
           if (filedNow.length && await window.openMoneyRecord?.({ to: 'ledger', src: 'businessExpense', id: String(filedNow[0].id) })) return;
           switchTab('taxcenter');
-          switchTaxCenterSubTab('ledger');
+          taxCentre.call('switchTaxCenterSubTab', 'ledger');
         });
         wrap.querySelector('[data-erd-done="gmail"]')?.addEventListener('click', () => {
           switchEmailImportTab('gmail');
@@ -8724,7 +8714,7 @@ function startReceiptEmailSweep() {
     user: () => window._fbAuth?.currentUser,
     loadSetting: key => (typeof window._fbLoadSettings === 'function' ? window._fbLoadSettings(key) : null),
     saveSetting: (key, value) => (typeof window._fbSaveSettings === 'function' ? window._fbSaveSettings(key, value) : false),
-    reconcileSubscriptions: reconcileSubscriptionsLive,
+    reconcileSubscriptions: opts => taxCentre.call('reconcileSubscriptionsLive', opts),
     // Costs and payments file themselves once the owner has said so on the Bank check.
     onBankDataSynced: bank => { if (bank?.prefs?.auto?.choice === 'on') doBankForYou(); },
   });

@@ -4,7 +4,7 @@
 import { TAX_CENTER, isAuthor, refreshAttentionSurfaces, showToast, today } from '../main.js';
 import { authorSlips } from './author-slips.js';
 import { stockWorthAt } from './stock-count.js';
-import { saveTaxCenter } from './taxcentre.js';
+import { saveTaxCenter } from './tax-records.js';
 import { taxDates, taxReminders, taxYear } from '../lib/tax-dates.js';
 
 let kept = null;

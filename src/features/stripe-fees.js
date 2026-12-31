@@ -25,7 +25,8 @@ import {
   today,
 } from '../main.js';
 import { BOOK_LIST, states, defaultState } from '../core/store.js';
-import { renderTaxCenter, saveTaxCenter } from './taxcentre.js';
+import { renderTaxCenter } from './taxcentre-door.js';
+import { saveTaxCenter } from './tax-records.js';
 import { confirmDialog } from '../lib/modal.js';
 import { pushAppAlert } from '../lib/app-alert.js';
 import { integrationBackoffMs, noteIntegrationFailure, noteIntegrationSuccess } from '../lib/integration-watch.js';

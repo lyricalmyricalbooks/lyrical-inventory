@@ -69,14 +69,8 @@ import {
   saveReceiptToLocalFile,
   setPendingWebcamReceipt,
 } from './receipts.js';
-import {
-  _tcClearConfirmedPending,
-  _tcFindTripRecord,
-  renderTaxCenter,
-  saveTaxCenter,
-  switchTaxCenterSubTab,
-  tcCloseTripDropdown,
-} from './taxcentre.js';
+import { renderTaxCenter, taxCentre } from './taxcentre-door.js';
+import { _tcFindTripRecord, saveTaxCenter, tcCloseTripDropdown } from './tax-records.js';
 import { anyAiReady } from '../lib/claude-chat.js';
 
 // ── TAX CENTER LOGIC
@@ -901,7 +895,7 @@ async function snapReceiptChosen(input) {
   if (input) input.value = ''; // the same photo can be picked again
   if (!file) return;
   switchTab('taxcenter');
-  switchTaxCenterSubTab('ledger');
+  taxCentre.call('switchTaxCenterSubTab', 'ledger');
   const fileInput = $('tc-exp-file');
   if (!fileInput) return;
   const dt = new DataTransfer();
@@ -1014,7 +1008,7 @@ async function submitTaxExpense() {
     // If this submit came from "Confirm & log" on a pending note, that note's
     // job is done — clear it so the reminder doesn't fire again for an expense
     // that is now actually in the ledger.
-    const clearedPending = _tcClearConfirmedPending();
+    const clearedPending = taxCentre.module()?._tcClearConfirmedPending() || null;
 
     saveTaxCenter();
     renderTaxCenter();

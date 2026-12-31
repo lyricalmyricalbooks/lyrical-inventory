@@ -1,7 +1,7 @@
 // Saves a setting or a sorting rule from a change card (change-settings.js), and takes it back.
 import { TAX_CENTER, letterheadChanged, readLetterhead, setThemePreference } from '../main.js';
 import { getInvoiceSettings, saveInvoiceSettingsObj } from '../features/invoices.js';
-import { saveTaxCenter } from '../features/taxcentre.js';
+import { saveTaxCenter } from '../features/tax-records.js';
 import { renderExpenseRules } from '../features/tax-entries.js';
 import { addBankRule, changeBankRule } from '../lib/bank-sort.js';
 import { addExpenseRule, removeExpenseRule } from '../lib/expense-rules.js';

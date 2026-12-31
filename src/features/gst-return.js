@@ -6,7 +6,7 @@
 import { TAX_CENTER, _fxRateCache, isAuthor, saveState, showToast, today } from '../main.js';
 import { BOOKS, states } from '../core/store.js';
 import { openEditExpense, showGstFields } from './tax-entries.js';
-import { saveTaxCenter } from './taxcentre.js';
+import { saveTaxCenter } from './tax-records.js';
 import { registerActions } from '../lib/actions.js';
 import { toCsv } from '../lib/csv.js';
 import { fmtD } from '../lib/dates.js';

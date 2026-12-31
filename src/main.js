@@ -373,122 +373,11 @@ import { partHashesOf } from './lib/merge-state.js';
 import { loadFxHistory, saveFxHistory, datesNeedingRates, fillDatedRates, datedRateKey } from './lib/sale-fx.js';
 import { consignmentSaleAmounts, expectedConsignmentPayment, consignmentPaymentRecord, consignmentFxSummary, splitConsignmentPayment, storeSaleCurrency } from './lib/consignment-fx.js';
 import { DATED_RATE_SOURCES, frankfurterUrl } from './lib/fx-sources.js';
+import { taxCentre, taxCentreActions, renderTaxCenter, openTaxCentre, loadTaxCentreWhenIdle } from './features/taxcentre-door.js';
 import {
-  _tcApplyLedgerFilter,
-  _tcBlobToDataUrl,
-  _tcBuildCashFlowChart,
-  _tcCashFlowBucketRows,
-  _tcClearConfirmedPending,
-  _tcDeltaChip,
-  _tcFindTripRecord,
-  _tcGetTripsSummaryAll,
-  _tcIsPdfName,
-  _tcPdfToImages,
-  _tcPendingList,
-  _tcRenderCashFlowSummary,
-  _tcRenderReceiptGallery,
-  _tcRenderSelectedCashFlowBucket,
-  _tcResolveReceiptImages,
-  _tcRestoreLedgerPrefs,
-  _tcSaveLedgerPrefs,
-  _tcTripRecords,
-  _tcTripReportReceipts,
-  confirmPendingExpense,
-  deletePendingExpense,
-  deleteTripRecord,
-  dismissReceiptNotice,
-  downloadTaxLedgerCSV,
-  downloadTaxReport,
-  executeFullTaxSeasonExport,
-  exportTripPDF,
-  logExpenseForTrip,
-  openEditArtistPayout,
-  openEditTripDetails,
-  openNewTrip,
-  openPendingExpense,
-  openReceiptLightbox,
-  addRecurringRateChange,
-  openRecurringEditor,
-  openTaxSeasonPreflightModal,
-  processRecurringExpenses,
-  removeRecurring,
-  removeRecurringRateChange,
-  renderTaxCenter,
-  resetDismissedReceiptNotices,
-  saveNewTrip,
-  savePendingExpense,
-  saveRecurringEditor,
-  saveTaxCenter,
-  saveTaxCenterSettings,
-  testOpenRouterConnectionFromSettings, testGeminiKeyFromSettings,
-  claudeSettingsActions,
-  testShippoConnectionHandler,
-  testZonosConnectionHandler,
-  testChitChatsConnectionHandler,
-  testCanadaPostConnectionHandler,
-  diagnoseCanadaPostHandler,
-  renderCanadaPostKeySets,
-  setTcGalleryPage,
-  setTcLedgerPage,
-  snoozePendingExpense,
-  switchTaxCenterSubTab,
-  switchReceiptsSubTab,
-  tcOpenLedgerEntry,
-  receiptsSubNavKeydown,
-  renderReceiptsPage,
-  tcClearCashFlowBucket,
-  tcClearLedgerFilters,
-  tcClearSelectedTrip,
-  tcCloseTripDropdown,
-  tcExpFileChosen,
-  tcExpFileClear,
-  tcExpFileDragLeave,
-  tcExpFileDragOver,
-  tcExpFileDrop,
-  tcExpenseRowDragLeave,
-  tcExpenseRowDragOver,
-  tcExpenseRowDrop,
-  tcFilterLedgerByReceiptStorage,
-  tcFilterTripDropdown,
-  tcGalleryFilterChange,
-  tcGallerySearchInput,
-  tcJumpToFixPreflightIssues,
-  tcLedgerSearchInput,
-  tcLedgerTypeFilter,
-  tcLedgerYearChange,
-  tcLightboxNav,
-  tcLightboxReset,
-  tcLightboxRotate,
-  tcLightboxZoom,
-  tcNewTripValidate,
-  tcOpenTripDropdown,
-  tcPendingRemindIn,
-  tcPendingValidate,
-  tcRenderQuickTripChips,
-  tcSelectCashFlowBucket,
-  tcSelectTripOption,
-  tcSetCashFlowDetailType,
-  tcSetRecurringFilter,
-  tcSetTripsView,
-  tcSetVaultView,
-  tcShowRecurringCharges,
-  tcCloseSubscriptionDoublesNote,
-  tcKeepRecurringDay,
-  tcMoveRecurringDay,
-  tcOpenSubscriptionsFromAlert,
-  tcReviewSubscriptionDoubles,
-  tcSubNavKeydown,
-  tcToggleTripDropdown,
-  tcUpdateTripSelectedPreview,
-  tcYearChange,
-  toggleRecurringPause,
-  updateRecurringPreview,
-  dismissDeductionGap,
-  renderDeductionGaps,
-  restoreDeductionGaps,
-  snoozeDeductionGap,
-  _tcRenderStatusHeaders,
-} from './features/taxcentre.js';
+  _tcFindTripRecord, _tcGetTripsSummaryAll, _tcTripRecords, processRecurringExpenses, saveTaxCenter,
+  tcCloseTripDropdown
+} from './features/tax-records.js';
 import {
   reconcileApplyBigCartel,
   autoCheckBigCartelLedgerGaps,
@@ -524,7 +413,7 @@ import {
   getShippingReconciliationOrders, linkablePostageExpenses, renderOrderShippingSummary, shippingPurchaseRowPayload,
   renderShippingReconciliationWorklist, getFallbackShippingPhone, ordersWithLabels
 } from './features/shipping-orders.js';
-import { shippingScreen, startShippingWatches } from './features/shipping-door.js';
+import { shippingScreen, shippingActions, startShippingWatches } from './features/shipping-door.js';
 import {
   BOOKS, BOOK_LIST, states, activeBook, setBooks, refreshBookList, setActiveBook,
   defaultState, getState, getBook, withActiveBook, isSafeKey,
@@ -546,7 +435,7 @@ import { storageGet, storageSet, storageRead, storageRemove } from './lib/safe-s
 // Still re-exported for the screens that take them from main.js; new code
 // imports them from ./core/store.js directly.
 export { BOOKS, BOOK_LIST, states, activeBook, defaultState, getState, getBook, withActiveBook };
-export { shippingScreen };
+export { shippingScreen, taxCentre };
 
 // Buttons that name an action (data-action) instead of carrying inline code;
 // see lib/actions.js. Screens move onto this one at a time.
@@ -589,8 +478,7 @@ onActionFailure(name => {
 });
 
 registerActions({
-  ...intelActionStubs, ...bigCartelActions, ...claudeSettingsActions,
-  'quickLog.open': () => quickLogFeature.call('openQuickLog'),
+  ...intelActionStubs, ...bigCartelActions, ...shippingActions, ...taxCentreActions,  'quickLog.open': () => quickLogFeature.call('openQuickLog'),
   // Phone navigation: the bottom bar, the Today tiles and rows, the All Books list.
   'nav.tab': el => switchTab(el.dataset.go),
   'nav.book': el => { switchBook(el.dataset.book); if (el.dataset.go) switchTab(el.dataset.go); },
@@ -6024,8 +5912,8 @@ export function switchTab(name) {
     if (name === 'opencall') openCallScreen.call('renderOpenCall');
     if (name === 'reconcile') renderReconcile();
     if (name === 'customers') renderCustomers();
-    if (name === 'receipts') renderReceiptsPage();
-    if (name === 'taxcenter') { renderTaxCenter(); refreshTaxCentreRates(); }
+    if (name === 'receipts') taxCentre.call('renderReceiptsPage');
+    if (name === 'taxcenter') { openTaxCentre(); refreshTaxCentreRates(); }
     if (name === 'sheets') { loadGasCode(); renderSheetsLog(); renderProfitSettings(); updateSheetsBadge(); switchSettingsSubTab(activeSettingsSubTab); sheetsTab.call('updateSheetsTabUI'); if (!_cloudStatusCache.loaded) void refreshCloudStatus(); }
     if (name === 'qrcodes') renderAllQRCodes();
     if (name === 'booknet') bookNetScreen.call('renderBookNet');
@@ -7432,7 +7320,7 @@ document.addEventListener('click', (event) => {
   if (fix === 'edit-book' && fixBook) { openEditBookField(fixBook, fixTab); return; }
   if (fix === 'taxcenter') {
     switchTab('taxcenter');
-    if (fixTab) setTimeout(() => switchTaxCenterSubTab(fixTab), 50);
+    if (fixTab) setTimeout(() => taxCentre.call('switchTaxCenterSubTab', fixTab), 50);
     return;
   }
   // Named actions from the automations. A fixed list, so nothing a publisher
@@ -8711,7 +8599,7 @@ registerMoneyOpener('stripeFees', async () => {
 
 registerMoneyOpener('invoice', async (ref) => { openInvoiceFromAlert(ref.id); return true; });
 
-registerMoneyOpener('ledger', tcOpenLedgerEntry);
+registerMoneyOpener('ledger', ref => taxCentre.call('tcOpenLedgerEntry', ref));
 
 registerMoneyOpener('bookExpense', async (ref) => {
   if (!BOOKS[ref.book] || !(states[ref.book]?.expenses || []).some(e => e && String(e.id) === String(ref.id))) return false;
@@ -8729,7 +8617,7 @@ initMoneyLinks();
 registerMoneyOpener('payout', async (ref) => {
   if (!BOOKS[ref.book]) return false;
   if (window.IS_PUBLISHER && !isAuthor() && (states[ref.book]?.artistPayouts || []).some(p => p && String(p.id) === String(ref.id))) {
-    openEditArtistPayout(ref.book, ref.id);
+    await taxCentre.call('openEditArtistPayout', ref.book, ref.id);
     return true;
   }
   // An author sees the settlement on their own dashboard.
@@ -15111,7 +14999,9 @@ function renderSettingsHome() {
   const list = document.getElementById('settings-home-list');
   if (!list) return;
   // Fill the key cards first so their pills, which the rows read, are current.
-  _tcRenderStatusHeaders();
+  // If their file is still on its way, the list is drawn again when it is here.
+  if (taxCentre.module()) taxCentre.call('_tcRenderStatusHeaders');
+  else taxCentre.get().then(renderSettingsHome, () => {});
   list.innerHTML = settingsHomeGroups().map((group) => `
     <section class="settings-home-group" aria-label="${escapeHtml(group.label)}">
       <h3 class="settings-home-group-label">${escapeHtml(group.label)}</h3>
@@ -15189,7 +15079,7 @@ function switchSettingsSubTab(subTabName) {
     void cloudServicesScreen.call('renderCloudServices');
   }
   if (subTabName === 'home') renderSettingsHome();
-  if (subTabName === 'shipping' || subTabName === 'ai') _tcRenderStatusHeaders();
+  if (subTabName === 'shipping' || subTabName === 'ai') taxCentre.call('_tcRenderStatusHeaders');
 }
 window.switchSettingsSubTab = switchSettingsSubTab;
 
@@ -15932,6 +15822,7 @@ async function boot(forcedBook) {
         // parcel is, and paid orders still to send. Started after the books load
         // because linking a label needs the order history to link it to.
         startShippingWatches();
+        loadTaxCentreWhenIdle();
         // The morning after a market day: one summary of what sold in person.
         // With Stripe connected it waits for the first Stripe check, so the
         // reader payments it compares against are there.
@@ -16940,7 +16831,7 @@ function switchStripeSubTab(subTabName) {
     }
   });
   if (activeStripeSubTab === 'fees') {
-    _tcRenderStatusHeaders();
+    taxCentre.call('_tcRenderStatusHeaders');
   }
 }
 
@@ -16975,7 +16866,7 @@ const _reconConfirmedNow = new Map();
 
 export function renderReconcile() {
   switchStripeSubTab(activeStripeSubTab);
-  _tcRenderStatusHeaders();
+  taxCentre.call('_tcRenderStatusHeaders');
   const needsEl = document.getElementById('recon-needs');
   const matchedEl = document.getElementById('recon-matched');
   const toolbarEl = document.getElementById('recon-toolbar');
@@ -19120,37 +19011,27 @@ Object.assign(window, {
   saveArtistPaymentLink, markArtistTransferReceived, settleArtistTransferKeepShare, settleArtistTransferKeepAll, markExpenseReceived,
   submitExpense, voidExpense, toggleExpenseReceiptFilter, toggleExpenseReimburseSelect, requestBulkReimbursement, markPaid, markHistoryConsignmentPaid, removeStore, addProfitTier, removeProfitTier,
   saveProfitTiers, renderProfitSettings, updateProfitTierField, renderProfitTierList,
-  downloadTaxReport, createSystemBackupNow, restoreSystemBackup, restoreBookFromBackup, applyBookRestore, gotoSysBackupPage, handleBackupImportFile, handleBookRestoreImportFile,
+  createSystemBackupNow, restoreSystemBackup, restoreBookFromBackup, applyBookRestore, gotoSysBackupPage, handleBackupImportFile, handleBookRestoreImportFile,
   chooseBackupFolder, exportToJSON, exportAllToCSV,
-  submitTaxExpense, removeRecurring, downloadTaxLedgerCSV, renderTaxCenter,
-  openRecurringEditor, saveRecurringEditor, updateRecurringPreview, toggleRecurringPause,
-  addRecurringRateChange, removeRecurringRateChange,
-  tcSetRecurringFilter, tcShowRecurringCharges,
-  tcMoveRecurringDay, tcKeepRecurringDay, tcOpenSubscriptionsFromAlert, tcReviewSubscriptionDoubles, tcCloseSubscriptionDoublesNote,
-  removeLedgerEntry, setupReceiptFolder, authorizeReceiptFolder, viewLocalReceipt, setTcLedgerPage,
+  submitTaxExpense, renderTaxCenter,
+  removeLedgerEntry, setupReceiptFolder, authorizeReceiptFolder, viewLocalReceipt,
   reclaimCloudReceiptsNow, cacheAllReceiptsNow, openCloudReceiptsModal, closeCloudReceiptsModal,
-  dismissReceiptNotice, resetDismissedReceiptNotices, switchTaxCenterSubTab,
-  switchReceiptsSubTab, receiptsSubNavKeydown, renderReceiptsPage,
   switchStripeSubTab, stripeSubNavKeydown,
-  tcSubNavKeydown, tcFilterLedgerByReceiptStorage, openTaxSeasonPreflightModal, tcJumpToFixPreflightIssues, executeFullTaxSeasonExport,
-  tcSetVaultView, tcGallerySearchInput, tcGalleryFilterChange, _tcRenderReceiptGallery, setTcGalleryPage,
-  openReceiptLightbox, tcLightboxZoom, tcLightboxRotate, tcLightboxReset, tcLightboxNav,
   copyReceiptDiagnostic, openExportReceiptsModal, closeExportReceiptsModal, runReceiptExport,
   openReceiptOrganizer, closeReceiptOrganizer, chooseOrganizerSource, organizerReadUnclear,
   toggleOrganizerSkip, runReceiptOrganizer,
-  batchScanAndRelinkReceipts, attachReceiptToExpenseRow, tcExpenseRowDragOver, tcExpenseRowDragLeave, tcExpenseRowDrop,
-  tcLedgerSearchInput, tcLedgerTypeFilter, tcLedgerYearChange, tcYearChange, tcClearLedgerFilters,
+  batchScanAndRelinkReceipts, attachReceiptToExpenseRow,
   openReceiptCameraModal, closeReceiptCameraModal, captureReceiptPhoto, retakeReceiptPhoto, useReceiptPhoto,
-  saveTaxCenterSettings, testOpenRouterConnectionFromSettings, scanReceiptWithAI, scanProjectReceiptWithAI,
+  scanReceiptWithAI, scanProjectReceiptWithAI,
   openBatchExpenseModal, closeBatchExpenseModal, setBatchExpenseDest, batchExpenseAddBlankRow,
   removeBatchExpenseRow, rescanBatchExpenseRow, applyBatchScanFix, toggleAllBatchExpenses, deselectDuplicateBatchExpenses,
   applyBatchExpenseBulk, scanAllBatchExpenses, submitBatchExpenses,
   openEmailReceiptImportModal, closeEmailReceiptImportModal, openBankCheck, extractReceiptsFromEmailText, importEmailReceiptDrafts, importDirectGmailEmails, handleEmailImportPrimaryAction, toggleAllEmailDrafts,
   switchEmailImportTab, searchGmailEmails, applyGmailPresetQuery, applyDirectGmailPresetQuery, toggleEmailPreview, toggleEmailRowSelection, toggleAllGmailSelections,
   searchDirectGmailEmails, renderDirectGmailChips, renderDirectGmailEmailsList, toggleDirectEmailPreview, toggleDirectGmailSelection, toggleAllDirectGmailSelections,
-  showCategoryDetail, changeExpenseCategory, tcSelectCashFlowBucket, tcSetCashFlowDetailType, tcClearCashFlowBucket,
+  showCategoryDetail, changeExpenseCategory,
   showTripDetail, openEditTrip, saveTripAssignment, renameTripPrompt,
-  openEditExpense, relinkEditExpenseReceipt, removeEditExpenseReceipt, clearEditExpFile, saveExpenseEdit, openEditSale, openEditArtistPayout,
+  openEditExpense, relinkEditExpenseReceipt, removeEditExpenseReceipt, clearEditExpFile, saveExpenseEdit, openEditSale,
   // Invoices
   renderInvoices, openCreateInvoice, viewInvoice,
   addInvoiceItem, removeInvoiceItem, updateInvoiceItem,
@@ -19937,8 +19818,8 @@ function exposeLegacyInlineHandlers() {
   if (!inventoryValuationTools.module()) Object.assign(window, inventoryValuationTools.stubs);
   if (!sheetsTab.module()) Object.assign(window, sheetsTab.stubs);
   if (!shippingScreen.module()) Object.assign(window, shippingScreen.stubs);
+  if (!taxCentre.module()) Object.assign(window, taxCentre.stubs);
   Object.assign(window, {
-    dismissDeductionGap, renderDeductionGaps, restoreDeductionGaps, snoozeDeductionGap,
     revealUpdatingScreen, hideUpdatePrompt, bindUpdatePromptInteractions, isTestBook, isTestBookId,
     ownersFromBooks, saveCatalogWithDeletions, loadCatalog, syncCatalog, switchBookModalTab,
     stepBookModal, updateBookModalFinancials, onBookTitleInput, selectBookAccentPreset, onCustomAccentInput, applyBookParcelPreset,
@@ -19988,7 +19869,6 @@ function exposeLegacyInlineHandlers() {
     // module. They are plain declarations now and reach the inline on*=
     // attributes in index.html the same way every other handler here does.
     addReceiptsFromModal, addReceiptsToExpense, openExpenseReceipts, removeReceiptFromExpense, expFileChosen, expFileClear, expFileDragOver, expFileDragLeave, expFileDrop,
-    tcExpFileChosen, tcExpFileClear, tcExpFileDragOver, tcExpFileDragLeave, tcExpFileDrop,
     batchExpenseFilesChosen, batchExpenseDragOver, batchExpenseDragLeave, batchExpenseDrop,
     toggleAllBatchExpenses, deselectDuplicateBatchExpenses, applyBatchExpenseBulk,
     renderBatchExpenseRows, scanAllBatchExpenses, submitBatchExpenses,
@@ -20049,7 +19929,7 @@ function exposeLegacyInlineHandlers() {
     checkReceiptFolderHealth, receiptFolderReachable, backfillReceiptCache, cacheAllReceiptsNow,
     cloudReceiptQueue, receiptWaitingDays, openCloudReceiptsModal, closeCloudReceiptsModal,
     summarizeReceiptProblems, formatReceiptDiagnostic, renderReceiptProblemPanel, copyReceiptDiagnostic,
-    dismissReceiptNotice, resetDismissedReceiptNotices, switchTaxCenterSubTab, switchReceiptsSubTab, switchStripeSubTab, switchPOSSubTab,
+    switchStripeSubTab, switchPOSSubTab,
     receiptsForExport, receiptExportYears, readReceiptBytes, exportReceiptsZip,
     openExportReceiptsModal, closeExportReceiptsModal, runReceiptExport,
     listFilesRecursive, organizerCandidateExpenses, openReceiptOrganizer, closeReceiptOrganizer,
@@ -20069,32 +19949,22 @@ function exposeLegacyInlineHandlers() {
     switchSettingsSubTab, renderProfitSettings, psSimulateSplit, renderProfitTierList,
     psApplyTemplate, psRenderSummary, addProfitTier, removeProfitTier, updateProfitTierField,
     saveProfitTiers, calculateArtistEarnings, calculateFinancials, filterArtistEarningsByYear,
-    downloadTaxReport, logout, showApp, boot, changeExpenseCategory,
-    _tcSaveLedgerPrefs, _tcRestoreLedgerPrefs, setTcLedgerPage, tcLedgerSearchInput,
-    tcLedgerTypeFilter, tcYearChange, tcLedgerYearChange, tcClearLedgerFilters,
-    _tcApplyLedgerFilter, renderTaxCenter, _tcDeltaChip, _tcRenderCashFlowSummary,
-    _tcCashFlowBucketRows, _tcRenderSelectedCashFlowBucket, tcSelectCashFlowBucket,
-    tcSetCashFlowDetailType, tcClearCashFlowBucket, _tcBuildCashFlowChart, removeLedgerEntry,
-    tcSetTripsView, _tcGetTripsSummaryAll, tcRenderQuickTripChips, tcUpdateTripSelectedPreview,
-    tcClearSelectedTrip, tcOpenTripDropdown, tcCloseTripDropdown, tcToggleTripDropdown,
-    tcFilterTripDropdown, tcSelectTripOption, exportTripCSV, setTripBudgetPrompt,
-    _tcTripRecords, _tcFindTripRecord, openNewTrip, openEditTripDetails,
-    tcNewTripValidate, saveNewTrip, deleteTripRecord, logExpenseForTrip,
-    exportTripPDF, _tcTripReportReceipts, _tcIsPdfName, _tcBlobToDataUrl,
-    openPendingExpense, tcPendingValidate, tcPendingRemindIn, savePendingExpense,
-    deletePendingExpense, snoozePendingExpense, confirmPendingExpense, _tcPendingList,
-    _tcPdfToImages, _tcResolveReceiptImages, resolveLocalReceiptFile, ensurePdfJs,
+    logout, showApp, boot, changeExpenseCategory,
+    renderTaxCenter,
+    removeLedgerEntry,
+    _tcGetTripsSummaryAll,
+    tcCloseTripDropdown,
+    exportTripCSV, setTripBudgetPrompt,
+    _tcTripRecords, _tcFindTripRecord,
+    resolveLocalReceiptFile, ensurePdfJs,
     openEditTrip, saveTripAssignment, renderEditExpenseReceipts, relinkEditExpenseReceipt, removeEditExpenseReceipt, clearEditExpFile,
-    batchScanAndRelinkReceipts, attachReceiptToExpenseRow, tcExpenseRowDragOver, tcExpenseRowDragLeave, tcExpenseRowDrop,
-    openEditSale, openEditArtistPayout, openEditExpense, saveExpenseEdit, showTripDetail,
-    renameTripPrompt, showCategoryDetail, saveTaxCenterSettings, scanReceiptWithAI,
+    batchScanAndRelinkReceipts, attachReceiptToExpenseRow,
+    openEditSale, openEditExpense, saveExpenseEdit, showTripDetail,
+    renameTripPrompt, showCategoryDetail, scanReceiptWithAI,
     getShippingReconciliationOrders,
     renderShippingReconciliationWorklist,
     submitTaxExpense,
-    openRecurringEditor, saveRecurringEditor, updateRecurringPreview, toggleRecurringPause,
-    addRecurringRateChange, removeRecurringRateChange,
-    tcSetRecurringFilter, tcShowRecurringCharges,
-    removeRecurring, downloadTaxLedgerCSV, posBooksMap, posResolveBook, isPosOnlyBook,
+    posBooksMap, posResolveBook, isPosOnlyBook,
     _getPosDefaultCurrency, loadPosExchangeRates, savePosExchangeRates, currencyToCode,
     codeToSymbol, posFormat, convertCurrency, getPOSCurrencies, buildPOSCartRows, renderPOS,
     _showPosQR, renderPOSFxStatus, _posItemToManualPayload,
@@ -20137,8 +20007,6 @@ function exposeLegacyInlineHandlers() {
     prefillShippingFromBigCartelOrder,
     syncBigCartelShippingPaid, triggerBigCartelShippingSync,
     toggleIntegrationSection,
-    testOpenRouterConnectionFromSettings, testGeminiKeyFromSettings, testShippoConnectionHandler, testZonosConnectionHandler,
-    testCanadaPostConnectionHandler, diagnoseCanadaPostHandler, renderCanadaPostKeySets,
     setThemePreference, cycleThemePreference, toggleTheme
   });
 }
@@ -20204,12 +20072,6 @@ window.prefillShippingFromBigCartelOrder = prefillShippingFromBigCartelOrder;
 window.extractBigCartelAddress = extractBigCartelAddress;
 window.getFallbackShippingPhone = getFallbackShippingPhone;
 window.closeReceiptFolderAlert = closeReceiptFolderAlert;
-window.testShippoConnectionHandler = testShippoConnectionHandler;
-window.testZonosConnectionHandler = testZonosConnectionHandler;
-window.testChitChatsConnectionHandler = testChitChatsConnectionHandler;
-window.testCanadaPostConnectionHandler = testCanadaPostConnectionHandler;
-window.diagnoseCanadaPostHandler = diagnoseCanadaPostHandler;
-window.renderCanadaPostKeySets = renderCanadaPostKeySets;
 window.syncBigCartelShippingPaid = syncBigCartelShippingPaid;
 window.triggerBigCartelShippingSync = triggerBigCartelShippingSync;
 

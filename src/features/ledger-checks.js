@@ -18,7 +18,8 @@ import { confirmDialog } from '../lib/modal.js';
 import { escapeHtml } from '../lib/html.js';
 import { roundCents } from '../lib/money.js';
 import { moneyLinkHtml, bankSnapshot } from './money-links.js';
-import { saveTaxCenter, renderTaxCenter, switchTaxCenterSubTab } from './taxcentre.js';
+import { renderTaxCenter, taxCentre } from './taxcentre-door.js';
+import { saveTaxCenter } from './tax-records.js';
 import { openEditExpense } from './tax-entries.js';
 import { _setExpenseAmount, openGmailFinder } from './receipts.js';
 import { voidHistEntry, unvoidHistEntry } from './sales-ledger.js';
@@ -724,7 +725,7 @@ function applyCategory(id) {
 async function openLedgerChecks() {
   if (isAuthor()) return false;
   if (typeof window.switchTab === 'function') window.switchTab('taxcenter');
-  switchTaxCenterSubTab('deductions');
+  taxCentre.call('switchTaxCenterSubTab', 'deductions');
   _filter = 'all';
   renderLedgerChecks();
   $('tc-ledgerchecks-head')?.scrollIntoView({ block: 'start' });

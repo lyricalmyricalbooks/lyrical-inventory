@@ -51,7 +51,8 @@ import { claudeOn, friendlyClaudeError, runClaudeTurn, withClaude } from '../lib
 import { friendlyVertexError, runVertexTurn, shortVertexModelLabel, vertexOn } from '../lib/vertex-chat.js';
 import { closeIntelExchange, trimIntelHistory } from '../lib/intel-history.js';
 import { EXPENSE_CATEGORIES } from './receipts.js';
-import { _tcBuildLedger, _tcGetTripsSummaryAll, saveTaxCenter } from './taxcentre.js';
+import { _tcGetTripsSummaryAll, saveTaxCenter } from './tax-records.js';
+import { _tcBuildLedger } from './taxcentre.js';
 import { lockedBankPeriodFor } from '../lib/bank-reconcile.js';
 import { expensesRepaidBySettlement } from '../lib/receipt-storage.js';
 

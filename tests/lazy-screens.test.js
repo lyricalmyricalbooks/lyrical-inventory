@@ -117,14 +117,16 @@ describe('Open Call loads on demand', () => {
   });
 });
 
-// Shipping is a fifth of the app. Its door (features/shipping-door.js) is the only way in from anything that loads at start-up.
-describe('Shipping loads on demand', () => {
-  it('is out of reach of every static import from the start-up file', () => {
+// Shipping and the Tax Centre are the app's largest screens. Each has a door (features/…-door.js), the only way in from
+// anything that loads at start-up.
+describe('Shipping and the Tax Centre load on demand', () => {
+  it('are out of reach of every static import from the start-up file', () => {
+    const lazy = ['src/features/shipping.js', 'src/features/taxcentre.js'];
     const seen = new Set();
     const visit = (file, via) => {
       if (seen.has(file) || !file.endsWith('.js') || !fs.existsSync(file)) return;
       seen.add(file);
-      if (path.relative(root, file) === 'src/features/shipping.js') throw new Error(`Shipping is back in the first download, through ${via}`);
+      if (lazy.includes(path.relative(root, file))) throw new Error(`${path.relative(root, file)} is back in the first download, through ${via}`);
       const src = fs.readFileSync(file, 'utf8');
       for (const m of src.matchAll(/^(?:import|export)\b[^;'"(]*?(?:from\s*)?'(\.[^']*)'/gm)) visit(path.resolve(path.dirname(file), m[1]), path.relative(root, file));
     };
@@ -134,29 +136,33 @@ describe('Shipping loads on demand', () => {
   });
 
   describe('in the running app', () => {
-    let app;
-    beforeAll(async () => { app = await loadApp({}); }, 30000);
+    let app, names;
+    beforeAll(async () => {
+      app = await loadApp({});
+      names = await import('../src/lib/lazy-screen-names.js');
+    }, 30000);
 
-    it('has every function its buttons and the other screens ask it for', async () => {
-      const { SHIPPING_WINDOW_NAMES } = await import('../src/lib/lazy-screen-names.js');
-      const mod = app.main.shippingScreen.module();
-      expect(SHIPPING_WINDOW_NAMES.filter(n => typeof mod[n] !== 'function' || app.window[n] !== mod[n])).toEqual([]);
+    it.each([['shippingScreen', 'SHIPPING_WINDOW_NAMES', 12], ['taxCentre', 'TAX_CENTRE_WINDOW_NAMES', 9]])('%s has every function its buttons and the other screens ask it for', (door, list, atLeast) => {
+      const mod = app.main[door].module();
+      expect(names[list].filter(n => typeof mod[n] !== 'function' || app.window[n] !== mod[n])).toEqual([]);
 
       // .call('name') and m.name(…) through the door: a misspelt one would only fail when pressed.
       const asked = new Set();
+      const uses = new RegExp(`${door}\\.call\\('(\\w+)'|${door}\\.module\\(\\)\\?\\.(\\w+)|${door}\\.get\\(\\)\\.then\\(m => m\\.(\\w+)`, 'g');
       const walk = (dir) => {
         for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
           const file = path.join(dir, entry.name);
           if (entry.isDirectory()) walk(file);
-          else if (file.endsWith('.js')) {
-            const src = fs.readFileSync(file, 'utf8');
-            for (const m of src.matchAll(/shippingScreen\.call\('(\w+)'|shippingScreen\.module\(\)\?\.(\w+)|shippingScreen\.get\(\)\.then\(m => m\.(\w+)/g)) asked.add(m[1] || m[2] || m[3]);
-          }
+          else if (file.endsWith('.js')) for (const m of fs.readFileSync(file, 'utf8').matchAll(uses)) asked.add(m[1] || m[2] || m[3]);
         }
       };
       walk(path.join(root, 'src'));
-      expect(asked.size).toBeGreaterThan(12);
+      expect(asked.size).toBeGreaterThanOrEqual(atLeast);
       expect([...asked].filter(n => mod[n] === undefined)).toEqual([]);
+    });
+
+    it('answers the named buttons of the AI keys', () => {
+      expect([...names.TAX_CENTRE_ACTION_NAMES].sort()).toEqual(Object.keys(app.main.taxCentre.module().claudeSettingsActions).sort());
     });
   });
 });

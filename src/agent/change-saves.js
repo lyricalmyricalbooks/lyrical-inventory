@@ -6,7 +6,7 @@ import { BOOKS, states, withActiveBook } from '../core/store.js';
 import { editHistEntry, unvoidHistEntry, voidHistEntry } from '../features/sales-ledger.js';
 import { editStoreEntry, storeSalePrice, voidStoreEntry } from '../features/consignment-moves.js';
 import { settlePayoutRequests, syncArtistSettlementSales } from '../features/dashboard.js';
-import { processRecurringExpenses, saveTaxCenter } from '../features/taxcentre.js';
+import { processRecurringExpenses, saveTaxCenter } from '../features/tax-records.js';
 import { makeEventId, syncToSheets } from '../features/sheets-bridge.js';
 import { createInvoice, createShopInvoice, madeInvoiceBlock, payInvoice, previewShopInvoice, removeMadeInvoice, reviseInvoice, undoPayment } from './invoice-actions.js';
 import { applyArtistSettlement, undoArtistSettlement } from '../lib/artist-settlement.js';

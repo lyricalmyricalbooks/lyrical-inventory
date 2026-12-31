@@ -5,7 +5,7 @@
 import { TAX_CENTER, _fxRateCache, isAuthor, showToast, today } from '../main.js';
 import { BOOKS, states } from '../core/store.js';
 import { openEditExpense } from './tax-entries.js';
-import { saveTaxCenter } from './taxcentre.js';
+import { saveTaxCenter } from './tax-records.js';
 import { registerActions } from '../lib/actions.js';
 import { PAPER_LIMIT, SLIP_FROM, buildSlips, slipBoxes, slipCsvRows } from '../lib/author-slips.js';
 import { toCsv } from '../lib/csv.js';
