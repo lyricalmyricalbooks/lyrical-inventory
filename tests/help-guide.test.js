@@ -60,7 +60,7 @@ describe('Help page content', () => {
     for (const btn of goButtons) {
       expect(html).toContain(`id="tab-${btn.dataset.go}"`);
       expect(btn.parentElement.classList.contains('help-go-row')).toBe(true);
-      expect(btn.textContent).toMatch(/^Open .+ →$/);
+      expect(btn.textContent).toMatch(/^Open .+[^→]$/);
     }
   });
 

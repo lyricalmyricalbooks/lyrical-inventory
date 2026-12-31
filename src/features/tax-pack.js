@@ -53,9 +53,9 @@ function tilesHtml(p) {
   const slips = p.slips.t5.length + p.slips.nr4.length;
   return `<div class="yc-tiles pack-tiles">
     ${tile('income', 'end', p.income.profit < 0 ? 'Loss' : 'Profit', cad(Math.abs(p.income.profit)), 'Before income tax')}
-    ${p.gst.returns.length ? tile('gst', 'sky', owed < 0 ? 'GST/HST you get back' : 'GST/HST to pay', cad(Math.abs(owed)), p.gst.returns.length > 1 ? `Over ${p.gst.returns.length} returns` : 'One return') : tile('gst', 'sky', 'GST/HST', p.gst.registered === 'no' ? 'None' : '?', p.gst.registered === 'no' ? 'You’re not registered' : 'Are you registered?')}
-    ${tile('stock', 'lilac', `Stock on 31 December`, p.stock.close.worth == null ? '?' : cad(p.stock.close.worth), p.stock.close.saved ? 'Counted and saved' : 'Not counted yet')}
-    ${tile('authors', 'apricot', 'Paid to authors', cad(p.slips.total), slips ? `${slips} ${slips === 1 ? 'slip' : 'slips'} to send` : p.slips.ask.length ? 'Slips not worked out yet' : 'No slips to send')}</div>`;
+    ${p.gst.returns.length ? tile('gst', 'end', owed < 0 ? 'GST/HST you get back' : 'GST/HST to pay', cad(Math.abs(owed)), p.gst.returns.length > 1 ? `Over ${p.gst.returns.length} returns` : 'One return') : tile('gst', 'end', 'GST/HST', p.gst.registered === 'no' ? 'None' : '?', p.gst.registered === 'no' ? 'You’re not registered' : 'Are you registered?')}
+    ${tile('stock', 'end', `Stock on 31 December`, p.stock.close.worth == null ? '?' : cad(p.stock.close.worth), p.stock.close.saved ? 'Counted and saved' : 'Not counted yet')}
+    ${tile('authors', slips || p.slips.ask.length ? 'apricot' : 'end', 'Paid to authors', cad(p.slips.total), slips ? `${slips} ${slips === 1 ? 'slip' : 'slips'} to send` : p.slips.ask.length ? 'Slips not worked out yet' : 'No slips to send')}</div>`;
 }
 
 function missingHtml(p) {

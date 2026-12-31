@@ -175,13 +175,13 @@ function enhanceSections(nav) {
 // a single button is not worth the extra tap, so the footer is left alone.
 const FOLD_AFTER = 2;
 let foldId = 0;
-export function foldFooterActions(group) {
+export function foldFooterActions(group, { keep = FOLD_AFTER, label = 'More actions' } = {}) {
   if (group.dataset.phoneFolded) return;
   const buttons = [...group.children].filter(el => el.matches('button, .btn'));
-  if (buttons.length <= FOLD_AFTER + 1) return;
+  if (buttons.length <= keep + 1) return;
   const hiddenNow = (el) => el.hidden || el.style.display === 'none';
   const shown = buttons.filter(el => !hiddenNow(el));
-  const kept = new Set(shown.slice(0, FOLD_AFTER));
+  const kept = new Set(shown.slice(0, keep));
   const toFold = shown.filter(el => !kept.has(el) && !el.classList.contains('gold'));
   if (toFold.length < 2) return;
   group.dataset.phoneFolded = '1';
@@ -192,13 +192,13 @@ export function foldFooterActions(group) {
   const toggle = document.createElement('button');
   toggle.type = 'button';
   toggle.className = 'btn phone-more-toggle';
-  toggle.textContent = 'More actions';
+  toggle.textContent = label;
   toggle.setAttribute('aria-expanded', 'false');
   toggle.setAttribute('aria-controls', panel.id);
   toggle.addEventListener('click', () => {
     const open = group.classList.toggle('phone-more-open');
     toggle.setAttribute('aria-expanded', String(open));
-    toggle.textContent = open ? 'Fewer actions' : 'More actions';
+    toggle.textContent = open ? 'Less' : label;
   });
   group.append(toggle, panel);
 }
@@ -337,7 +337,7 @@ export function initPhoneLayouts(root, { closeModal = (id) => globalThis.attempt
   root.querySelectorAll('table').forEach(enhanceRecords);
   const cleanups = [...root.querySelectorAll('.settings-sub-nav')]
     .filter(nav => nav.querySelector('.settings-sub-tab')).map(enhanceSections);
-  root.querySelectorAll('.modal-footer > div').forEach(foldFooterActions);
+  root.querySelectorAll('.modal-footer > div').forEach(group => foldFooterActions(group));
   const isPhone = () => globalThis.matchMedia?.('(max-width: 768px)').matches ?? false;
   cleanups.push(enableSwipeToClose(root, closeModal, isPhone));
   if (root.ownerDocument?.defaultView) cleanups.push(trackKeyboard(root.ownerDocument.defaultView));

@@ -1,0 +1,141 @@
+.intel-layout { align-items: stretch; min-width: 0 }
+.intel-rail-recent { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.intel-main { display: flex; flex-direction: column; gap: 12px; flex: 1; min-width: 0 }
+.intel-disclosure { display: flex; gap: 12px; align-items: flex-start; padding: 16px; margin-bottom: 24px }
+.intel-disclosure-body { display: flex; flex-direction: column; gap: 8px; min-width: 0 }
+.intel-notice { margin: 0 0 16px; padding: 12px 16px }
+.intel-msg { display: flex; min-width: 0 }
+.intel-msg-content { display: flex; flex-direction: column; gap: 8px; min-width: 0; max-width: min(46rem, 86%) }
+.intel-msg-body { border-radius: var(--os-r-field); padding: 12px 16px; line-height: 1.6; font-size: 13px; overflow-wrap: anywhere }
+.intel-empty { min-height: 100% }
+.intel-empty-mark { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--os-inset); color: var(--os-ink); font-size: 19px; --on: var(--os-tile) }
+.intel-composer-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px }
+.intel-send { width: 2.75rem; min-width: 2.75rem; height: 2.75rem }
+.intel-model-switch { align-items: center }
+.intel-model-select { min-width: 170px; max-width: 280px }
+.intel-msg-who { font-size: 12.5px; color: var(--os-muted) }
+.intel-composer-hint { margin-right: auto; font-size: 12.5px; color: var(--os-muted) }
+@container (max-width: 40rem) {
+  .intel-layout { flex-direction: column }
+  .intel-rail { overflow-x: auto }
+  .intel-rail-group { flex: 0 0 auto; flex-direction: column }
+  .intel-rail-heading { white-space: nowrap }
+  .intel-rail-btn { background: var(--os-inset) }
+}
+@container (max-width: 34rem) {
+  .intel-msg-content { max-width: 100% }
+  .intel-foot { margin-inline: 16px }
+  .intel-composer-hint { display: none }
+}
+.intel-bulk-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); align-items: end; gap: 12px }
+.intel-disclosure-ic { font-size: 19px; line-height: 1.2; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center }
+.intel-disclosure-body strong { color: var(--os-ink) }
+.intel-disclosure-body p { margin: 0; color: var(--os-second) }
+.intel-msg-body code { font-feature-settings: "tnum" 1, "zero" 1; font-size: 0.94em }
+.intel-bulk-fields :is(input, select) { width: 100%; min-width: 0 }
+.intel-rail:empty, .intel-model-switch:empty { display: none }
+.intel-disclosure-body .btn { align-self: flex-start }
+.intel-msg.is-you { justify-content: flex-end }
+.intel-msg-flash .intel-msg-body { outline: 2px solid var(--os-ink); outline-offset: 3px; border-radius: var(--os-r-field) }
+.intel-send span[aria-hidden="true"] { transform: translateY(-1px) }
+.intel-msg.is-you .intel-msg-body { background: var(--os-inset); color: var(--os-ink); --on: var(--os-tile) }
+.intel-msg.is-you .intel-msg-content { align-items: flex-end }
+.intel-msg.is-app .intel-msg-body { background: transparent; border: 0; padding: 0; color: var(--os-ink); --on: inherit }
+@container (max-width: 34rem) {
+  .intel-composer-actions .btn:not(.intel-send) { flex: 1 1 auto }
+}
+#intel-bulk { margin-bottom: 16px; padding: 12px 16px }
+#intel-bulk summary { cursor: pointer; font-weight: 700; line-height: 1.5 }
+#intel-bulk p { font-size: 13px; margin: 8px 0 }
+@media (max-width: 768px) {
+  #tab-intel .sec-head, #tab-intel .intel-layout { flex-direction: column }
+  #tab-intel .intel-composer { position: sticky; bottom: calc(var(--mnav-h) + 10px + env(safe-area-inset-bottom)); z-index: 10; display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; column-gap: 8px; padding: 8px }
+  #tab-intel .intel-composer-actions { grid-column: 2 }
+}
+#intel-bulk [hidden], #intel-bulk-error:empty { display: none }
+@media (max-width: 768px) {
+  #tab-intel .intel-panel { overflow: visible }
+  #tab-intel .intel-thread { min-height: 12rem }
+  #tab-intel .intel-input { scroll-margin-bottom: calc(150px + env(safe-area-inset-bottom)) }
+  #tab-intel .intel-rail-btn { display: block }
+  #tab-intel .intel-privacy-line { align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border: 1px solid var(--os-hair); background: var(--os-inset); --on: var(--os-tile) }
+  #tab-intel .intel-privacy-text { min-width: 0; font-size: 12.5px; line-height: 1.45; color: var(--os-second) }
+  #tab-intel .intel-main { order: 0 }
+  #tab-intel .intel-rail { display: flex; flex: 0 0 auto; max-height: none; overflow: visible; flex-direction: column; flex-wrap: nowrap; order: 1 }
+  #tab-intel .intel-notice { padding: 12px 16px; padding-left: calc(16px + 4px) }
+  #tab-intel .intel-composer .intel-input { grid-column: 1; min-width: 0 }
+  #tab-intel .intel-privacy-line .btn { flex: 0 0 auto }
+}
+.intel-tick { display: inline-flex; align-items: center; justify-content: center; background: var(--os-ground); color: var(--os-on-ink); cursor: pointer; width: 26px; height: 26px; border: 0; border-radius: var(--os-r-badge); font: 700 14px/1 var(--os-font); position: relative; --on: var(--os-tile) }
+@media (min-width: 1024px) {
+  #tab-intel.active:not(.ag-home, .ag-secondary) { gap: var(--os-gap); align-items: start }
+  #tab-intel:not(.ag-home, .ag-secondary) > .sec-head, #tab-intel:not(.ag-home, .ag-secondary) > details[open] { grid-column: 1 / -1 }
+  #tab-intel:not(.ag-home, .ag-secondary) > .intel-panel { grid-column: 1; grid-row: 2 / span 8 }
+}
+@media (min-width: 1024px) {
+  #tab-intel.active:not(.ag-home, .ag-secondary) { grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: auto auto auto auto auto auto auto minmax(0, 1fr) }
+  #tab-intel:not(.ag-home, .ag-secondary) > .intel-disclosure { grid-row: 2 }
+}
+@media (max-width: 768px) {
+  #tab-intel.active:not(.ag-home, .ag-secondary) { flex-direction: column; gap: var(--os-gap) }
+  #tab-intel:not(.ag-home, .ag-secondary) > .intel-panel { order: 2 }
+  #tab-intel:not(.ag-home, .ag-secondary) > .intel-disclosure :not(.btn) { color: inherit }
+  #tab-intel:not(.ag-home, .ag-secondary) > .intel-notice { order: 3 }
+  #tab-intel:not(.ag-home, .ag-secondary) > .ag-root { order: 4 }
+  #tab-intel:not(.ag-home, .ag-secondary) > #intel-bulk { order: 5 }
+}
+.intel-panel { display: flex; flex-direction: column; min-width: 0; container-type: inline-size; overflow: clip; border-color: var(--os-hair); border-width: 1px }
+:where(#tab-intel) .intel-disclosure, :where(#tab-intel .intel-rail-btn:not(.intel-rail-recent)) { border-color: var(--os-hair); border-width: 1px }
+.intel-rail { display: flex; flex-direction: column; gap: 16px; flex: 0 0 13rem; min-width: 0; overflow-y: auto; border: 0; background: transparent; padding: 16px; --on: inherit }
+.intel-thread { display: flex; flex-direction: column; gap: 24px; min-height: 26rem; max-height: min(64vh, 46rem); overflow-y: auto; scrollbar-gutter: stable; scroll-padding: 24px; padding: 24px; content-visibility: auto; contain-intrinsic-size: auto 42rem; container: hc / inline-size; background: transparent; --on: inherit }
+:is(.wl-card, .web-orders-hero, .web-orders-status, .web-empty, .ag-card, .intel-panel, .intel-disclosure, #intel-bulk) { border: 0 }
+:where(:is(.wl-card, .web-orders-hero, .web-orders-status, .web-empty, .ag-card, .intel-panel, .intel-disclosure, #intel-bulk)) { border-radius: var(--os-r-tile); background: var(--os-tile) }
+.intel-foot { margin: 0 24px 16px; line-height: 1.6; color: var(--os-muted); font-size: 13px }
+.intel-composer { display: flex; flex-direction: column; gap: 8px; margin: 0 12px 12px; padding: 12px; border: 0; border-radius: var(--os-r-tile); background: var(--os-hover); --on: var(--os-tile) }
+.intel-input { width: 100%; resize: none; field-sizing: content; max-height: 12rem; outline: none }
+@media (min-width: 1024px) {
+  .intel-panel { border: 0; border-radius: var(--os-r-tile) }
+}
+.intel-rail-btn { display: block; cursor: pointer; border: 0; background: var(--os-inset); color: var(--os-ink) }
+@media (min-width: 1024px) {
+  #tab-intel:not(.ag-home, .ag-secondary) > * { grid-column: 2; margin: 0 }
+  #tab-intel .intel-disclosure { background: var(--os-tile); --on: var(--os-inset) }
+}
+.intel-rail-group { width: 100%; max-width: none }
+@media (min-width: 1024px) {
+  #tab-intel .intel-disclosure :not(button):not(button *) { color: var(--os-ink) }
+  #tab-intel.active:not(.ag-home, .ag-secondary) { display: grid !important }
+}
+#tab-intel .intel-rail-btn { text-align: left; width: 100%; max-width: none; height: auto; white-space: normal }
+:where(#tab-intel) .intel-notice { border-color: var(--os-hair); border-width: 1px; background: var(--os-tile); color: var(--os-second); font-size: 13px; line-height: 1.5; --on: var(--os-inset) }
+#tab-intel .intel-disclosure strong, #tab-intel .ag-card p, #tab-intel .intel-disclosure p { font-size: 13px; line-height: 1.5 }
+#tab-intel .intel-msg-who { font: 600 13px/1.3 var(--os-font); color: var(--os-ink) }
+#tab-intel [data-agent="enable"] { margin-bottom: 0 }
+@media (max-width: 768px) {
+  #tab-intel:not(.ag-home, .ag-secondary) > * { margin: 0 }
+}
+#tab-intel .intel-rail-group:first-child { display: grid; gap: 10px }
+#tab-intel .intel-rail-group .intel-rail-heading { grid-column: 1 / -1; margin: 0 }
+#tab-intel .intel-rail-group .intel-rail-heading { font: 600 15px/1.3 var(--os-font) !important }
+@media (min-width: 769px) {
+  #tab-intel .intel-rail-group:first-child { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}
+#tab-intel .intel-layout { display: grid; grid-template-columns: minmax(0, 1fr) }
+#tab-intel .intel-rail { width: auto; max-width: none }
+@media (max-width: 768px) {
+  #tab-intel.active:not(.ag-home, .ag-secondary) { display: flex !important }
+  #tab-intel:not(.ag-home, .ag-secondary) > .intel-disclosure { order: 1; background: var(--os-tile); color: var(--os-ink); --on: var(--os-inset) }
+}
+#tab-intel .intel-rail-group:first-child .intel-rail-btn { letter-spacing: -.01em; min-height: 96px; margin: 0; padding: 16px 18px; border-radius: var(--os-r-tile); font: 600 15px/1.35 var(--os-font); align-items: flex-start }
+#tab-intel .intel-rail-group:not(:first-child) .intel-rail-btn { min-height: 44px; margin: 0; background: var(--on); color: var(--os-ink) }
+#tab-intel .intel-msg.is-you .intel-msg-body { border: 0; border-radius: var(--os-r-tile) var(--os-r-tile) var(--os-r-mini) var(--os-r-tile); background: var(--os-ink); color: var(--os-on-ink) }
+@media (max-width: 768px) {
+  #tab-intel .intel-rail-group:first-child .intel-rail-btn { min-height: 60px }
+}
+#tab-intel .intel-layout:has(.intel-msg) .intel-rail-group:first-child .intel-rail-btn { min-height: 52px; padding: 10px 16px; font: 500 14px/1.35 var(--os-font); align-items: center }
+@container (max-width: 40rem) {
+ .intel-rail { flex-direction: row; flex: 0 0 auto; overflow-y: visible }
+ .intel-rail-btn { display: inline-block } }
+@container (max-width: 34rem) {
+ .intel-thread { min-height: 22rem }
+ .intel-composer { margin: 0 16px 12px } }

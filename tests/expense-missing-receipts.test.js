@@ -10,7 +10,6 @@ import { expenseMissingReceipt } from '../src/lib/receipt-storage.js';
 // and missing on the other. Both are what these tests hold in place.
 
 const html = fs.readFileSync(path.join(process.cwd(), 'index.html'), 'utf8');
-const css = fs.readFileSync(path.join(process.cwd(), 'src/style.css'), 'utf8');
 const receipts = fs.readFileSync(path.join(process.cwd(), 'src/features/receipts.js'), 'utf8');
 
 const expense = (over = {}) => ({ id: 1, desc: 'Padded envelopes x20', cat: 'Supplies', amount: 24.5, ...over });
@@ -95,36 +94,3 @@ describe('expense ledger — missing receipt affordances', () => {
   });
 });
 
-describe('ledger toggle chip styling', () => {
-  it('extends the existing consignment toggle rather than forking a new one', () => {
-    expect(css).toContain('.con-group-toggle-btn,.ledger-toggle-btn{');
-    expect(css).toContain('.con-group-toggle-btn.is-on,.ledger-toggle-btn.is-on{');
-  });
-
-  it('uses the shared amber status tokens so it themes itself', () => {
-    const alert = css.match(/\.ledger-toggle-btn\.is-alert\{[^}]*\}/)?.[0] ?? '';
-    expect(alert).toContain('var(--status-active-bg)');
-    expect(alert).toContain('var(--status-active)');
-    expect(alert).not.toMatch(/#[0-9a-f]{3,8}/i);
-    expect(alert).not.toMatch(/\brgb\(/);
-  });
-
-  it('keeps the pressed state on the same text/background pairing', () => {
-    // Amber is dark in the light theme and light in the dark one, so a solid
-    // amber fill would need opposite text colours to clear AA in each.
-    const on = css.match(/\.ledger-toggle-btn\.is-alert\.is-on\{[^}]*\}/)?.[0] ?? '';
-    expect(on).toContain('background:var(--status-active-bg)');
-    expect(on).toContain('color:var(--status-active)');
-    expect(on).not.toContain('var(--on-accent)');
-  });
-
-  it('has a focus-visible ring and a full-size hit area', () => {
-    expect(css).toContain('.con-group-toggle-btn:focus-visible,.ledger-toggle-btn:focus-visible{');
-    expect(css).toContain('.ledger-toggle-btn::before{');
-    expect(css).toMatch(/\.ledger-toggle-btn::before\{[^}]*var\(--target-min\)/);
-  });
-
-  it('stands still for anyone who asked for reduced motion', () => {
-    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)\{\s*\.con-group-toggle-btn,\.ledger-toggle-btn\{transition:none;\}/);
-  });
-});

@@ -9,7 +9,6 @@
 //
 // The contract both apps follow is docs/website-link.md › "Switching between
 // the apps". Nothing here runs at import time (tests/features-boundary.test.js).
-import '../styles/app-switch.css';
 import {
   INVENTORY_TAB_NAME,
   WEBSITE_TAB_NAME,

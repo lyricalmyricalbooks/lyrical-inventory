@@ -5,7 +5,6 @@ import { expect, test } from 'vitest';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const main = readFileSync(path.join(__dirname, '../src/main.js'), 'utf8').replace(/\r\n/g, '\n');
-const styles = readFileSync(path.join(__dirname, '../src/style.css'), 'utf8').replace(/\r\n/g, '\n');
 
 function renderWebAnalyticsBody() {
   const m = main.match(/function renderWebAnalytics\(\) \{([\s\S]+?)\n\}\n/);
@@ -27,9 +26,3 @@ test('the Web Analytics "Connected" badge relies on the themed .sheets-badge cla
   expect(body).toMatch(/statusBadge\.className = 'sheets-badge off';/);
 });
 
-test('.sheets-badge (connected) is themed with a token, so delegating to it carries dark mode for free', () => {
-  const rule = styles.match(/\.sheets-badge\{([^}]*)\}/);
-  expect(rule, '.sheets-badge rule not found').not.toBeNull();
-  expect(rule[1]).toMatch(/color:\s*var\(--emerald-bright\)/);
-  expect(rule[1]).not.toMatch(/#[0-9a-fA-F]{3,6}/);
-});

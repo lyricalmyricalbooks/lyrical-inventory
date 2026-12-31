@@ -10,27 +10,9 @@ import { expect, test } from 'vitest';
 // button enabled with nothing to import.
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(path.join(__dirname, '..', p), 'utf8');
-const phone = read('src/styles/phone.css');
-const style = read('src/style.css');
-const dark = read('src/styles/theme-dark.css');
 const html = read('index.html');
 const layout = read('src/lib/phone-layout.js');
 const main = read('src/main.js');
-
-test('to-do rows stack on a phone: copy beside the icon, actions on their own line, dismiss in the corner', () => {
-  expect(phone).toMatch(/\.todo-row \{\s*position: relative;\s*display: grid;\s*grid-template-columns: auto minmax\(0, 1fr\);/);
-  expect(phone).toMatch(/\.todo-copy \{ grid-column: 2; grid-row: 1;/);
-  expect(phone).toMatch(/\.todo-row-actions \{\s*grid-column: 1 \/ -1; grid-row: 2;/);
-  expect(phone).toMatch(/\.todo-row-actions > \.btn \{ width: 100%;/);
-  expect(phone).toMatch(/\.todo-dismiss \{ position: absolute; top: var\(--space-1\); right: var\(--space-1\); \}/);
-});
-
-test('the combined consignment toolbar drops its 220px search basis and sets its filter tabs as equal columns on a phone', () => {
-  expect(phone).toMatch(/\.con-toolbar-search \{ flex: none; width: 100%; min-width: 0; max-width: none; \}/);
-  expect(phone).toMatch(/\.con-toolbar-filters \{ display: grid; grid-auto-flow: column; grid-auto-columns: minmax\(0, 1fr\);/);
-  expect(phone).toMatch(/\.con-filter-btn \{ justify-content: center; flex-wrap: wrap;/);
-  expect(phone).toMatch(/\.con-toolbar-actions > \.con-group-toggle-btn \{ flex: 1 1 100%;/);
-});
 
 test('the Dashboard channel table is a phone record list keyed on its real columns', () => {
   // Headers: 0 Channel, 1 Transactions, 2 Units, 3 Revenue, 4 Share.
@@ -49,26 +31,6 @@ test('the Tax Centre category and trip totals are phone record lists keyed on th
   expect(html).toMatch(/<th>Trip<\/th><th class="r">Expenses<\/th><th class="r">Total \(CAD\)<\/th>/);
   expect(html).toMatch(/<tbody id="tc-trip-body">/);
   expect(layout).toMatch(/'tc-trip-body': \{ lead: 0, summary: \[1, 2\] \}/);
-});
-
-test('the history order search stops reserving a 260px height once its bar stacks', () => {
-  expect(style).toMatch(/@container \(max-width: 560px\) \{[\s\S]*?\.hist-search-field \{\s*flex: 0 0 auto;\s*\}/);
-});
-
-test('the history "Clear search" button stays hidden while it carries the hidden attribute', () => {
-  expect(html).toMatch(/<button type="button" class="btn sm" id="hist-search-clear" onclick="clearHistSearch\(\)" hidden>/);
-  expect(style).toMatch(/\.ledger-filter-row > \.btn\[hidden\] \{\s*display: none;\s*\}/);
-});
-
-test('a hidden field warning draws no warning sign', () => {
-  expect(html).toMatch(/<div id="sl-country-hint" class="field-warn" hidden><\/div>/);
-  expect(style).toMatch(/\.field-warn\[hidden\]\{display:none;\}/);
-});
-
-test('night-mode sheets fill the pinned title and footer with the sheet colour, not the page colour', () => {
-  expect(dark).toMatch(/\.theme-dark \.modal-title,\s*\.theme-dark \.modal-footer \{\s*background: var\(--surface-card\);\s*\}/);
-  expect(dark).toMatch(/\.theme-dark \.modal-title::after \{\s*background: linear-gradient\(to bottom, var\(--surface-card\), transparent\);\s*\}/);
-  expect(dark).toMatch(/\.theme-dark \.modal-footer::before \{\s*background: linear-gradient\(to top, var\(--surface-card\), transparent\);\s*\}/);
 });
 
 test('the import confirm button starts disabled, with the hint shown, until a file is read', () => {

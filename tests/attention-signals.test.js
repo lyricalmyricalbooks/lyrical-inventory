@@ -8,6 +8,7 @@ import {
   GROUP_LABELS,
   isUrgent,
 } from '../src/lib/attention-signals.js';
+import { readStyles } from './helpers/styles.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -497,7 +498,7 @@ describe('wiring', () => {
 });
 
 describe('styling', () => {
-  const css = readFileSync(join(root, 'src/style.css'), 'utf8');
+  const css = readStyles();
 
   it('styles the notification and activity panels', () => {
     expect(css).toContain('.notif-item');

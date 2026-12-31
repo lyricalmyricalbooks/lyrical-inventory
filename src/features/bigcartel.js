@@ -574,13 +574,13 @@ async function loadBigCartelData() {
           <td><div class="skeleton-line" style="height:14px;width:50px;"></div></td>
           <td><div class="skeleton-line" style="height:14px;width:60px;"></div></td>
           <td><div class="skeleton-line" style="height:14px;width:60px;"></div></td>
-          <td><div class="skeleton-line" style="height:20px;width:75px;border-radius:var(--r-pill);"></div></td>
-          <td><div class="skeleton-line" style="height:32px;width:90px;border-radius:var(--r);"></div></td>
+          <td><div class="skeleton-line" style="height:20px;width:75px;border-radius:var(--os-r-pill);"></div></td>
+          <td><div class="skeleton-line" style="height:32px;width:90px;border-radius:var(--os-r-field);"></div></td>
         </tr>
       `).join('');
     }
   } else {
-    container.innerHTML = '<div style="grid-column:1/-1; text-align:center; padding:3rem; color:var(--text3);">Loading products from Big Cartel...</div>';
+    container.innerHTML = '<div style="grid-column:1/-1; text-align:center; padding:3rem; color:var(--os-muted);">Loading products from Big Cartel...</div>';
   }
 
   try {
@@ -613,7 +613,7 @@ async function loadBigCartelData() {
       ? 'CORS error: Check Big Cartel API or browser extensions.'
       : e.message;
     if (activeBigCartelSubTab === 'products') {
-      container.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:3rem; color:var(--red);">Failed to load products: ${escapeHtml(msg)}</div>`;
+      container.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:3rem; color:var(--os-text-bad);">Failed to load products: ${escapeHtml(msg)}</div>`;
     } else {
       if (!bigCartelData.orders || bigCartelData.orders.length === 0) {
         list.innerHTML = `
@@ -624,7 +624,7 @@ async function loadBigCartelData() {
                 <strong>Big Cartel orders didn't load</strong>
                 <span>${escapeHtml(msg)}</span>
                 <div class="sys-empty-actions">
-                  <button type="button" class="btn sm outline" data-action="bc.load" style="min-height:var(--target-min);display:inline-flex;align-items:center;gap:6px;">
+                  <button type="button" class="btn sm outline" data-action="bc.load" style="min-height:44px;display:inline-flex;align-items:center;gap:6px;">
                     <span aria-hidden="true">🔄</span>
                     <span>Retry Connection</span>
                   </button>
@@ -658,7 +658,7 @@ function renderBigCartelProducts(products, included = []) {
   container.innerHTML = '';
 
   if (!products || products.length === 0) {
-    container.innerHTML = '<div style="grid-column:1/-1; text-align:center; padding:3rem; color:var(--text3);">No products found in this store.</div>';
+    container.innerHTML = '<div style="grid-column:1/-1; text-align:center; padding:3rem; color:var(--os-muted);">No products found in this store.</div>';
     return;
   }
 
@@ -705,7 +705,7 @@ function renderBigCartelProducts(products, included = []) {
             hasStockTracking = true;
           }
           optionsListHtml += `
-            <div style="display:flex; justify-content:space-between; font-size:var(--text-xs); color:var(--text2); margin-top:2px; font-family:var(--font-mono);">
+            <div style="display:flex; justify-content:space-between; font-size:12.5px; color:var(--os-second); margin-top:2px; font-family:var(--os-font);">
               <span>${escapeHtml(opt.name || 'Default')}</span>
               <span>$${price} (Stock: ${quantity} | Sold: ${sold})</span>
             </div>
@@ -728,11 +728,11 @@ function renderBigCartelProducts(products, included = []) {
           <span class="${statusClass}">${statusLabel}</span>
         </div>
         <div class="bc-price">$${price} CAD</div>
-        <div style="border-top:var(--stroke-hair) dashed var(--border); padding-top:6px; margin-top:4px;">
-          <div style="font-size:var(--text-2xs); font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:var(--text3); margin-bottom:4px;">Pricing & Options</div>
+        <div style="border-top:1px dashed var(--os-hair); padding-top:6px; margin-top:4px;">
+          <div style="font-size:12.5px; font-weight:700;  color:var(--os-muted); margin-bottom:4px;">Pricing & Options</div>
           ${optionsListHtml}
         </div>
-        <div class="bc-meta-row" style="margin-top:10px; font-size:var(--text-xs);">
+        <div class="bc-meta-row" style="margin-top:10px; font-size:12.5px;">
           <span>Category: ${escapeHtml((attr.category_names && attr.category_names[0]) || 'Books')}</span>
           <span>Stock: ${hasStockTracking ? totalStock : '∞'}</span>
         </div>
@@ -1091,7 +1091,7 @@ function renderBigCartelOrders(orders, included = []) {
             <strong>No Big Cartel orders yet</strong>
             <span>No customer orders found for this shop. Make sure your Big Cartel account is connected, then fetch your latest orders.</span>
             <div class="sys-empty-actions">
-              <button type="button" class="btn sm gold" data-action="bc.load" style="min-height:var(--target-min);display:inline-flex;align-items:center;gap:6px;" title="Fetch latest orders from Big Cartel">
+              <button type="button" class="btn sm gold" data-action="bc.load" style="min-height:44px;display:inline-flex;align-items:center;gap:6px;" title="Fetch latest orders from Big Cartel">
                 <span aria-hidden="true">🔄</span>
                 <span>Fetch Orders</span>
               </button>
@@ -1139,14 +1139,14 @@ function renderBigCartelOrders(orders, included = []) {
 
     const row = document.createElement('tr');
     row.innerHTML = `
-      <td style="font-family:var(--font-mono); font-size:var(--text-xs);">#${escapeHtml(o.id)}</td>
+      <td style="font-family:var(--os-font); font-size:12.5px;">#${escapeHtml(o.id)}</td>
       <td>${dateStr}</td>
-      <td style="font-weight:600;"><a class="bc-customer-link" data-action="bc.address" data-order="${escapeHtml(o.id)}" title="Click to view full shipping address">${escapeHtml(customer)}</a>${email ? `<br><span style="font-size:var(--text-xs); color:var(--text3); font-weight:normal;">${escapeHtml(email)}</span>` : ''}</td>
-      <td style="font-size:var(--text-sm); line-height:1.45;">${itemsHtml}</td>
-      <td class="r" style="font-family:var(--font-mono);">$${tax}</td>
-      <td class="r" style="font-family:var(--font-mono);">$${shipping}</td>
-      <td class="r" style="font-family:var(--font-mono); font-weight:700; color:var(--gold);">$${total}</td>
-      <td><span class="${statusPill}" style="font-size:var(--text-2xs); padding:3px 8px;">${attr.status || 'unknown'}</span></td>
+      <td style="font-weight:600;"><a class="bc-customer-link" data-action="bc.address" data-order="${escapeHtml(o.id)}" title="Click to view full shipping address">${escapeHtml(customer)}</a>${email ? `<br><span style="font-size:12.5px; color:var(--os-muted); font-weight:normal;">${escapeHtml(email)}</span>` : ''}</td>
+      <td style="font-size:13px; line-height:1.45;">${itemsHtml}</td>
+      <td class="r" style="font-family:var(--os-font);">$${tax}</td>
+      <td class="r" style="font-family:var(--os-font);">$${shipping}</td>
+      <td class="r" style="font-family:var(--os-font); font-weight:700; color:var(--os-ink);">$${total}</td>
+      <td><span class="${statusPill}" style="font-size:12.5px; padding:3px 8px;">${attr.status || 'unknown'}</span></td>
       <td class="r" style="white-space:nowrap;">
         <button class="btn sm" data-action="bc.copyAddress" data-order="${escapeHtml(o.id)}" title="Copy recipient shipping address to clipboard" style="margin-right:4px;">
           📋 Copy
@@ -2295,7 +2295,7 @@ function renderBigCartelLedgerGaps() {
       : `<div class="empty-state" style="padding:1.5rem;">
            <div class="e-icon">✓</div>
            Every Big Cartel order is recorded in your ledger.
-           <div style="font-size:var(--text-xs);color:var(--text3);margin-top:6px;">${autoRecordEnabled()
+           <div style="font-size:12.5px;color:var(--os-muted);margin-top:6px;">${autoRecordEnabled()
              ? 'New orders are recorded automatically while the app is open.'
              : 'Nothing to add. Run the check again after your next sale.'}</div>
          </div>`;
@@ -2338,8 +2338,8 @@ function gapRowHtml(gap) {
   // A book resolved from the price rather than the product name is a guess, and
   // a guess that moves stock has to say so before it is accepted.
   const guess = gap.confidence === 'price'
-    ? '<span class="pill amber" style="font-size:var(--text-2xs);">Book guessed from price — check it</span>'
-    : (gap.confidence === 'none' ? '<span class="pill red" style="font-size:var(--text-2xs);">Pick the book</span>' : '');
+    ? '<span class="pill amber" style="font-size:12.5px;">Book guessed from price — check it</span>'
+    : (gap.confidence === 'none' ? '<span class="pill red" style="font-size:12.5px;">Pick the book</span>' : '');
   // The dismiss is a corner ✕ rather than a labelled button, and it does not ask
   // for confirmation. Clearing a backlog of old sales the publisher already
   // entered by hand means pressing it dozens of times in a row; a dialog each

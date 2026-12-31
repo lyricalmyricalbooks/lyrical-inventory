@@ -28,6 +28,7 @@ import {
   saveState,
   sheetsUrl,
   showToast,
+  switchTab,
   today,
 } from '../main.js';
 import { coverHtml } from './bento.js';
@@ -41,7 +42,9 @@ import { addSaleToState, syncHistoryVoidDeletion } from './sales-ledger.js';
 import { syncToSheets } from './sheets-bridge.js';
 import { readScriptJson } from '../lib/script-reply.js';
 import { callCloud, hasBackend, isCloudRoute } from '../lib/cloud-api.js';
-import { linkablePostageExpenses, renderOrderShippingSummary, shippingPurchaseRowPayload } from './shipping.js';
+import { findShippingLedgerOrder, linkablePostageExpenses, openOrderInShippingForm, ordersWithLabels, renderOrderShippingSummary, setOrderShipped, shippingPurchaseRowPayload } from './shipping.js';
+import { isWebsiteFulfilled } from '../lib/website-link.js';
+import { registerActions } from '../lib/actions.js';
 import { storageSet, storageRead } from '../lib/safe-storage.js';
 
 // The orders the last Gmail scan found, for every book. fetchOrders replaces
@@ -73,7 +76,7 @@ function saveScanMemory(mem) {
 // toLocaleDateString with options builds a fresh Intl.DateTimeFormat per call
 // (~200x slower than reusing one), and this runs once per activity-feed line
 // and notification older than a week, so build it once.
-const _WEB_SCAN_DAY_FMT = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
+const _WEB_SCAN_DAY_FMT = new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short' });
 
 function webScanRelativeTime(iso, now = Date.now()) {
   if (!iso) return 'Never';
@@ -195,6 +198,7 @@ function getAllAppliedIds() {
 function invalidateAppliedIds() { _appliedIdsCache = null; }
 
 function renderOrders() {
+  wireParcelSteps();
   // A scan is mid-flight and the skeletons are on screen. Repainting the real
   // queue now would show the pre-scan state as though it were the result.
   if (_webScanning) return;
@@ -260,20 +264,20 @@ function renderOrders() {
     const cancelled = isCancelled(o);
     const addrParts = [o.shipAddr1, o.shipCity, o.shipProvince, o.shipCountry].filter(Boolean);
     const addrLine = addrParts.length
-      ? `<div style="font-size:var(--text-xs);color:var(--text3);margin-top:4px;">📦 ${addrParts.map(escapeHtml).join(', ')}</div>`
+      ? `<div style="font-size:12.5px;color:var(--os-muted);margin-top:4px;">📦 ${addrParts.map(escapeHtml).join(', ')}</div>`
       : '';
     const listPrice = BOOKS[o.bookId]?.listPrice || book.listPrice;
     const listCur = BOOKS[o.bookId]?.currency || cur;
     const priceMismatch = !done && !cancelled && o.price && Math.abs(o.price - listPrice) > 0.5;
     const priceWarn = priceMismatch
-      ? `<span style="font-size:var(--text-2xs);color:var(--amber);margin-left:6px;">⚠ paid ${escapeHtml(listCur)}${escapeHtml(String(o.price))} (list ${escapeHtml(listCur)}${escapeHtml(String(listPrice))})</span>`
+      ? `<span style="font-size:12.5px;color:var(--os-text-warn);margin-left:6px;">⚠ paid ${escapeHtml(listCur)}${escapeHtml(String(o.price))} (list ${escapeHtml(listCur)}${escapeHtml(String(listPrice))})</span>`
       : '';
     const shippingBadge = renderOrderShippingSummary(o, postage);
     const bookLabel = o.bookId && BOOKS[o.bookId]
-      ? `<span style="font-size:var(--text-2xs);background:${BOOKS[o.bookId].accent}22;color:${BOOKS[o.bookId].accent};border-radius:var(--r-pill);padding:2px 8px;margin-right:6px;">${escapeHtml(BOOKS[o.bookId].title)}</span>`
+      ? `<span style="font-size:12.5px;background:${BOOKS[o.bookId].accent}22;color:${BOOKS[o.bookId].accent};border-radius:var(--os-r-pill);padding:2px 8px;margin-right:6px;">${escapeHtml(BOOKS[o.bookId].title)}</span>`
       : '';
     const viewEmailBtn = o.id
-      ? `<a href="https://mail.google.com/mail/u/0/#all/${encodeURIComponent(o.id)}" target="_blank" class="btn sm" style="font-size:var(--text-2xs);opacity:.7;">📧 View</a>`
+      ? `<a href="https://mail.google.com/mail/u/0/#all/${encodeURIComponent(o.id)}" target="_blank" class="btn sm" style="font-size:12.5px;opacity:.7;">📧 View</a>`
       : '';
 
     let cardClass = 'order-card';
@@ -281,20 +285,20 @@ function renderOrders() {
     else if (cancelled) cardClass += ' cancelled';
 
     const statusPill = done
-      ? '<span class="pill gray">Applied</span>'
+      ? '<span class="pill gray">Recorded</span>'
       : cancelled
-        ? '<span class="pill red" style="background:var(--red-bg);color:var(--red);border:var(--stroke-hair) solid var(--red-bg);">Cancelled</span>'
+        ? '<span class="pill gray">Left out</span>'
         : '<span class="pill gold">New</span>';
 
     let actionsHtml = viewEmailBtn;
     if (done) {
-      actionsHtml += `<button class="btn sm danger-btn" onclick="unapplyOne(${jsArg(o.id)})" title="Revert this applied order back to New status">Unapply</button>
-                      <button class="btn sm" onclick="reapplyOne(${jsArg(o.id)})" title="Update this applied order with the latest receipt totals">Reapply</button>`;
+      actionsHtml = `${nextParcelStep(o)}${actionsHtml}<button class="btn sm danger-btn" onclick="unapplyOne(${jsArg(o.id)})" title="Take this sale back out of your books">Undo</button>
+                      <button class="btn sm" onclick="reapplyOne(${jsArg(o.id)})" title="Read the receipt again and update the totals">Update</button>`;
     } else if (cancelled) {
       actionsHtml += `<button class="btn sm gold" onclick="restoreOrder(${jsArg(o.orderNum)})" title="Restore this order to New status">Restore</button>`;
     } else {
-      actionsHtml += `<button class="btn sm" onclick="cancelOrder(${jsArg(o.orderNum)})" title="Cancel/dismiss this order" style="color:var(--text3);border-color:var(--border);background:transparent;">Cancel</button>
-                      <button class="btn sm gold" onclick="applyOne(${jsArg(o.id)})">Apply</button>`;
+      actionsHtml += `<button class="btn sm" onclick="cancelOrder(${jsArg(o.orderNum)})" title="Leave this order out of your books">Leave it out</button>
+                      <button class="btn sm gold" onclick="applyOne(${jsArg(o.id)})">Record the sale</button>`;
     }
 
     return `<div class="${cardClass}">
@@ -326,6 +330,34 @@ function renderOrders() {
   const canApply = visible.some(o => !isApplied(o) && !isCancelled(o));
   $('apply-all-btn').disabled = !canApply;
   setApplyAllHint(canApply ? '' : 'Nothing new to apply. Scan Gmail again for newer receipts.');
+}
+
+// A recorded order still to be sent leads with its next step: a label first,
+// then telling the app it has gone. Orders packed on the website are done there.
+function nextParcelStep(o) {
+  const hit = findShippingLedgerOrder(o.bookId || activeBook, o.orderNum);
+  if (!hit || hit.shipped || isWebsiteFulfilled(hit)) return '';
+  const labelled = ordersWithLabels([hit.num]).length > 0;
+  return `<button type="button" class="btn sm gold" data-action="${labelled ? 'weborder.sent' : 'weborder.label'}" data-book="${escapeHtml(o.bookId || activeBook)}" data-order="${escapeHtml(o.orderNum)}">${labelled ? 'Mark as sent' : 'Buy the label'}</button>`;
+}
+
+let stepsWired = false;
+function wireParcelSteps() {
+  if (stepsWired) return;
+  stepsWired = true;
+  registerActions({
+    'weborder.label': async (el) => {
+      switchTab('shipping');
+      await openOrderInShippingForm(el.dataset.order);
+    },
+    'weborder.sent': (el) => {
+      const hit = findShippingLedgerOrder(el.dataset.book, el.dataset.order);
+      if (!hit || hit.shipped) return;
+      setOrderShipped(el.dataset.book, hit, true);
+      showToast(`✓ ${hit.num} marked as sent`);
+      renderOrders();
+    },
+  });
 }
 
 // The reason line under Apply all: shown only while the button is greyed out.

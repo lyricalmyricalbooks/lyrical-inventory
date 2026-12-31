@@ -12,7 +12,6 @@ import { settledLineIds } from '../lib/bank-sort.js';
 import { likelyReceipts } from '../lib/bank-found-receipts.js';
 import { withTimeLimit } from '../lib/time-limit.js';
 import { isCloudRoute } from '../lib/cloud-api.js';
-import '../styles/receipt-finder.css';
 
 const LABELS = { all: 'All', ready: 'Ready', review: 'Needs review', duplicate: 'Duplicates', queued: 'Waiting to file', imported: 'Filed', ignored: 'Dismissed' };
 // The three piles the screen is organised around. Each receipt status belongs

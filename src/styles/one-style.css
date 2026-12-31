@@ -1,0 +1,35 @@
+/* One style: the sizes, colours and type that the website admin and the inventory app share. This file is the same,
+   byte for byte, in both repositories (website: src/app/admin/look/one-style.css, inventory: src/styles/one-style.css).
+   Change it in both together. Nothing else may type a colour, corner or text size for a shared part. */
+:root {
+  /* paper and ink */
+  --os-ground: #efede8; --os-tile: #ffffff; --os-inset: #efede8; --os-hover: #f5f4ef; --os-hair: #efede8; --os-line: #cfcbc2;
+  --os-ink: #1f1e1b; --os-second: #55524b; --os-muted: #67635b; --os-on-ink: #ffffff; --os-ink-hover: #3a3833;
+  /* colour: apricot is the only one that means "this needs you" */
+  --os-apricot: #ffcca2; --os-mint: #a9e8c6; --os-sky: #b0dcff; --os-lilac: #f0c7f9; --os-red: #ffd9d1; --os-on-colour: #1f1e1b;
+  --os-dot-needs: #f08a3c; --os-dot-good: #33a868; --os-dot-bad: #d64938; --os-focus: #23588a;
+  --os-text-good: #17653c; --os-text-warn: #834b14; --os-text-bad: #a8372a;
+  /* menu */
+  --os-rail: #1f1e1b; --os-rail-ink: #efede8; --os-rail-text: rgba(239, 237, 232, 0.78); --os-rail-faint: rgba(239, 237, 232, 0.6);
+  --os-rail-lit: rgba(239, 237, 232, 0.14); --os-rail-hover: rgba(239, 237, 232, 0.08); --os-rail-w: 252px; --os-rail-row: 40px;
+  /* corners */
+  --os-r-tile: 22px; --os-r-small: 16px; --os-r-field: 12px; --os-r-pill: 999px;
+  /* sizes */
+  --os-bar-h: 72px; --os-control: 40px; --os-control-small: 34px; --os-side: 48px; --os-gap: 16px; --os-page-max: 1280px;
+  /* type */
+  --os-font: "Archivo", "Helvetica Neue", system-ui, sans-serif;
+  --os-title: 600 40px/1.1 var(--os-font); --os-card-title: 600 19px/1.25 var(--os-font); --os-number: 700 38px/1 var(--os-font);
+  --os-body: 400 14px/1.45 var(--os-font); --os-strong: 600 14px/1.3 var(--os-font); --os-small: 400 13px/1.4 var(--os-font);
+  --os-label: 500 13px/1.2 var(--os-font); --os-button: 600 14px/1 var(--os-font);
+  --os-menu-shadow: 0 12px 30px rgba(0, 0, 0, 0.16); --os-modal-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+}
+@media (max-width: 760px) {
+  :root { --os-side: 16px; --os-gap: 12px; --os-bar-h: 60px; --os-title: 600 30px/1.1 var(--os-font); --os-number: 700 30px/1 var(--os-font); --os-control: 44px; }
+}
+/* Night. The website marks it with data-rp-appearance, the inventory app with data-theme. */
+[data-rp-appearance="dark"], [data-theme="dark"] {
+  --os-ground: #171614; --os-tile: #22211e; --os-inset: #2c2b27; --os-hover: #2c2b27; --os-hair: #2f2d29; --os-line: #4a473f;
+  --os-ink: #efede8; --os-second: #c9c5bb; --os-muted: #a9a498; --os-on-ink: #1f1e1b; --os-ink-hover: #ffffff;
+  --os-apricot: #54351a; --os-mint: #1e402f; --os-sky: #233a51; --os-lilac: #432f48; --os-red: #5c2e26; --os-on-colour: #efede8;
+  --os-dot-needs: #f8a052; --os-focus: #a9d3f7; --os-text-good: #a9e8c6; --os-text-warn: #ffcca2; --os-text-bad: #ffb3a5; --os-rail: #0f0e0d;
+}

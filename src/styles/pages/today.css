@@ -1,0 +1,138 @@
+.today-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 8px 0 16px }
+.today-card-ic { font-size: 24px; line-height: 1; margin-bottom: auto }
+.today-row-txt { flex: 1; display: flex; flex-direction: column; min-width: 0 }
+.today-sofar, .today-books, .today-ledger, .today-next-head, .today-title-phone { display: none }
+@media (max-width: 768px) {
+  .pub-shell .phone-ledger { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .pub-shell .phone-ledger.is-three { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px }
+  .pub-shell .stores-phone-head .phone-ledger { margin-top: 16px }
+  :where(#tab-today) .today-card-sub { line-height: 1.4 }
+  #tab-today .today-sold { gap: 4px; min-height: 44px; padding: 12px 16px; background: var(--os-tile); color: var(--os-ink); font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; --on: var(--os-inset) }
+  #tab-today .today-sold-label, #tab-today .today-sold-fig span { font: 700 12.5px/normal var(--os-font); color: var(--os-second) }
+  #tab-today .today-card-ic { font: 500 13px/normal var(--os-font) }
+  :where(#tab-today) :is(.today-card-ink, .today-receipt-card) { grid-template-columns: auto minmax(0, 1fr) }
+  #tab-today .today-card-ink { padding-block: 16px }
+  #tab-today .today-row { padding-block: 12px }
+  #tab-today .today-row-ic { box-sizing: border-box; font: 500 13px/normal var(--os-font) }
+  #tab-today .today-sofar { gap: 0 }
+  #tab-today .today-sold-sum { font: 500 15px/normal var(--os-font); overflow-wrap: anywhere; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px }
+  #tab-today .today-sold-fig { display: grid; gap: 2px; min-width: 0 }
+  #tab-today .today-sync { min-height: 32px; border-radius: 0; background: transparent; font-size: 12.5px; --on: inherit }
+  .pub-shell #tab-today { padding-inline: var(--os-side) }
+  #tab-today .today-sold-fig b { font: 500 19px/normal var(--os-font); overflow-wrap: anywhere }
+  #tab-today .today-sync::before { width: 8px; height: 8px }
+  #tab-today .fm-sync[data-tone="offline"] { border-color: var(--os-ink); background: var(--os-inset); --on: var(--os-tile) }
+  #tab-today .fm-sync[data-tone="failed"] { border-color: var(--os-text-bad) }
+  #tab-today :is(.today-card-ink, .today-receipt-card) .today-card-ic { grid-row: 1 / 3 }
+  .pub-shell #tab-today .today-head { flex-direction: column-reverse; align-items: stretch; gap: 6px; margin: 0 }
+  .pub-shell #tab-today .phone-eyebrow, .pub-shell #tab-today .today-title-wide, .pub-shell #tab-today .today-sold, .pub-shell #tab-today .today-next-head { display: none }
+  .pub-shell #tab-today .today-title-phone { display: inline }
+  .pub-shell #tab-today .today-title { margin: 0; color: var(--os-ink) }
+  .pub-shell #tab-today .today-date { display: flex; align-items: center; gap: 8px }
+  .pub-shell #tab-today .today-books { display: flex; gap: 6px; margin: 14px calc(-1 * var(--os-side)) 0; padding: 0 var(--os-side) 4px; overflow-x: auto; scrollbar-width: none }
+  .pub-shell #tab-today .today-ledger { display: grid; margin-top: 18px }
+  :where(.pub-shell) #tab-today .today-sofar { display: flex; margin: 12px 0 0; border: 0; background: none; --on: inherit }
+  :where(.pub-shell) #tab-today .today-sync, :where(.pub-shell) #tab-today .today-label { padding: 0; border: 0 }
+  .pub-shell #tab-today .today-row-ic { flex: none; font-size: 15px }
+  .pub-shell #tab-today .today-row-chev { font: 500 15px/normal var(--os-font); color: var(--os-muted) }
+  .pub-shell #tab-today .today-date::before { content: ""; width: 8px; height: 8px; flex: none; background: var(--os-ink) }
+  .pub-shell #tab-today .today-books::after { content: ""; position: sticky; right: calc(-1 * var(--os-side)); flex: 0 0 48px; margin: 0 calc(-1 * var(--os-side)) 0 -48px; align-self: stretch; background: linear-gradient(to right, transparent, var(--os-ground) 85%); pointer-events: none; opacity: 0 }
+  :where(.pub-shell #tab-today .today-grid) > .today-card { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; margin: 0 }
+  .pub-shell #tab-today .today-grid > .today-card-phone { display: flex }
+  .pub-shell #tab-today .today-grid > .today-receipt-card { grid-column: auto }
+  .pub-shell #tab-today .today-card .today-card-ic { margin: 0; font-size: 24px }
+  .pub-shell #tab-today .today-card .today-card-count { position: absolute; top: 10px; right: 10px; display: inline-flex; align-items: center; gap: 4px }
+  .pub-shell #tab-today .today-card-ink .today-card-ic { grid-area: ic; box-sizing: border-box; font-size: 24px }
+  .pub-shell #tab-today .today-card-ink .today-card-name { grid-area: name }
+  :where(.pub-shell #tab-today .today-card-ink) .today-card-sub { grid-area: sub; font: 600 14px/normal var(--os-font) }
+  .pub-shell #tab-today .today-card-ink .today-card-sub, .pub-shell #tab-today .today-books.has-more-right::after { opacity: 1 }
+  .pub-shell #tab-today .today-card:not(.today-card-ink) .today-card-ic { box-sizing: content-box }
+  .pub-shell #tab-today .today-grid > .today-card:not(.today-card-ink) .today-card-sub { display: none }
+}
+.today-figures { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: var(--os-gap); margin-top: var(--os-gap); min-height: 250px }
+.today-covers { position: absolute; right: 26px; bottom: 26px; display: flex; align-items: flex-end }
+@media (max-width: 768px) {
+  .today-covers { display: none }
+}
+@media (max-width: 768px) {
+  .today-figures { grid-template-columns: 1fr; min-height: 0; margin-top: 10px }
+}
+#today-tax:not([hidden]) { margin: 0 0 12px }
+#today-tax:not([hidden]) strong { display: block; font: 600 15px/1.35 var(--os-font) }
+#today-tax:not([hidden]) small { color: inherit; font: 400 14px/1.4 var(--os-font) }
+#tab-today .fm-sync, :where(#tab-today) .today-card, :where(#tab-today) .today-card-count, #tab-today .today-label, #tab-today .today-sofar, :where(#tab-today) .today-sold, :where(.pub-shell #tab-today) .today-rows, :where(.pub-shell #tab-today .today-grid) > .today-card { border-color: var(--os-hair); border-width: 1px }
+:where(#tab-today) .today-title, :where(.pub-shell #tab-today) .today-title { font-weight: 600; letter-spacing: -.02em }
+@media (max-width: 768px) {
+  .pub-shell #tab-today .phone-ledger { gap: 0 }
+  .pub-shell #tab-today .ledger-fig { padding: 16px 18px; border-radius: 0 }
+  .pub-shell #tab-today .today-sync::before, .pub-shell :is(#tab-today .today-date, .phone-kicker, .phone-eyebrow, .book-context-title)::before { border-radius: var(--os-r-pill) }
+}
+:where(.pub-shell #tab-today .today-card-ink) .today-card-name { font-weight: 600 }
+:where(.pub-shell #tab-today) .today-card-ink .today-card-name { letter-spacing: -.02em }
+@media (max-width: 768px) {
+  .pub-shell #tab-today .ledger-fig:nth-child(odd) { border-right: 1px solid var(--os-hair) }
+}
+.today-title { margin: 0; color: var(--os-ink); font: 600 24px/1.25 var(--os-font); letter-spacing: -.02em }
+.today-date { font: 400 14px/1.4 var(--os-font); color: var(--os-muted) }
+.today-label { font: 600 19px/1.3 var(--os-font) !important }
+.today-label { margin: 28px 0 10px; color: var(--os-ink) }
+@media (max-width: 768px) {
+  .today-card-ink { column-gap: 14px; row-gap: 2px; grid-column: 1 / -1; display: grid; grid-template-columns: 48px minmax(0, 1fr); grid-template-areas: "ic name" "ic sub"; align-items: center; min-height: 92px }
+  .phone-ledger { overflow: hidden; border: 0; border-radius: var(--os-r-tile); background: var(--os-tile); --on: var(--os-inset) }
+  .phone-ledger > * { border-top: 0 }
+}
+.today-card:hover { background: var(--os-hover) }
+.today-card-ink:hover { background: var(--os-rail-hover) }
+.today-card-ink .today-card-sub { opacity: .8; color: rgba(239, 237, 232, .72) }
+.today-card-count { position: absolute; top: 12px; right: 12px; box-sizing: border-box; text-align: center; min-width: 26px; height: 26px; padding: 0 8px; border: 0; border-radius: var(--os-r-pill); background: var(--os-ink); font: 600 13px/26px var(--os-font) }
+@media (max-width: 768px) {
+  .today-card .today-card-ic { padding: 0; background: var(--os-inset) }
+  .today-card-ink .today-card-ic { color: var(--os-rail-ink) }
+  .stores-phone-head .phone-ledger { padding: 14px 16px }
+  #tab-today .today-title { display: none }
+}
+.today-card:nth-child(2) .today-card-ic { background: var(--os-mint) }
+.today-card:nth-child(3) .today-card-ic { background: var(--os-sky) }
+.today-card:nth-child(4) .today-card-ic { background: var(--os-lilac) }
+.today-grid { display: grid; grid-template-columns: 2fr 1fr 1fr; grid-auto-rows: minmax(148px, auto); gap: var(--os-gap) }
+.today-card { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 124px; cursor: pointer; touch-action: manipulation; border: 0; color: var(--os-ink); text-align: left; padding: 22px; border-radius: var(--os-r-tile) }
+.today-card-name { font: 600 19px/1.3 var(--os-font); letter-spacing: -.015em; font-size: 19px }
+.today-card-sub { color: var(--os-muted); font-size: 14px }
+.today-card-ink { grid-row: span 2; background: var(--os-rail); color: var(--os-rail-ink); position: relative; overflow: hidden }
+.today-rows { flex-direction: column; display: grid; border: 0; border-radius: var(--os-r-tile); grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--os-gap); padding: 0; background: transparent; --on: inherit }
+.today-row { width: 100%; color: var(--os-ink); text-align: left; cursor: pointer; display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: 14px; min-height: 84px; padding: 16px 18px; border: 0; border-radius: var(--os-r-tile); background: var(--os-tile); --on: var(--os-inset) }
+.today-row-chev { font-size: 24px; color: var(--os-second); display: none }
+.today-row-ic { text-align: center; font-size: 19px; place-items: center; display: grid; width: 40px; height: 40px; border: 0; border-radius: var(--os-r-field); background: var(--os-mint); color: var(--os-ink) }
+.today-row-name { font: 600 15px/1.35 var(--os-font) }
+.today-row-sub { font: 400 13px/1.35 var(--os-font); color: var(--os-muted); white-space: normal }
+@media (max-width: 1023px) {
+  .today-rows { grid-template-columns: 1fr 1fr }
+}
+@media (max-width: 768px) {
+  .today-grid { margin-top: 16px; grid-template-columns: 1fr 1fr; grid-auto-rows: auto; gap: 10px }
+  .today-card { justify-content: space-between; min-height: 116px; padding: 16px }
+  .today-rows { grid-template-columns: 1fr 1fr; gap: 10px }
+  .today-row { align-content: space-between; grid-template-columns: 1fr; min-height: 112px; gap: 10px; padding: 14px }
+  .today-row-sub { display: none }
+}
+.today-card .today-card-ic { place-items: center; display: grid; width: 40px; height: 40px; border: 0; border-radius: var(--os-r-field); background: var(--os-inset) }
+.today-card-ink .today-card-ic { background: rgba(239, 237, 232, .14) }
+.today-card-ink .today-card-name { letter-spacing: -.03em; color: var(--os-rail-ink); font-size: 38px; line-height: 1.05 }
+.today-row:hover { background: var(--os-hover) }
+@media (min-width: 1024px) {
+  .stores-phone-head .phone-ledger { grid-template-columns: repeat(3, 1fr); gap: var(--os-gap); grid-column: 1 / -1; display: grid; border: 0; background: transparent; padding: 0; --on: inherit }
+}
+@media (max-width: 768px) {
+  .today-card-ink .today-card-name { font-size: 24px }
+}
+.today-row:nth-child(4n + 2) .today-row-ic { background: var(--os-apricot) }
+.today-row:nth-child(4n + 3) .today-row-ic { background: var(--os-sky) }
+.today-row:nth-child(4n) .today-row-ic { background: var(--os-lilac) }
+#tab-today .today-card .today-card-count { color: var(--os-apricot) }
+.today-card:not(.today-card-ink) { background: var(--os-tile); --on: var(--os-inset) }
+@media (min-width: 769px) and (max-width: 1500px) { /* token-ok: one table or row that needs its own step */
+  .today-card-ink .today-card-sub { display: none }
+}
+@media (max-width: 768px) {
+ .today-covers { display: none }
+ .today-card-ink { grid-row: auto } }

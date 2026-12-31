@@ -13,10 +13,11 @@ import {
   recordFailure,
   writeHealthState,
 } from '../src/lib/integration-health.js';
+import { readStyles } from './helpers/styles.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const indexContent = fs.readFileSync(path.resolve(__dirname, '../index.html'), 'utf8');
-const systemCss = fs.readFileSync(path.resolve(__dirname, '../src/styles/system.css'), 'utf8');
+const systemCss = readStyles();
 
 /** A stand-in for localStorage that can also be made to fail. */
 function fakeStore({ blocked = false, seed = null } = {}) {
@@ -178,7 +179,7 @@ describe('bugs this change fixes', () => {
   });
 
   it('paints the unverified connection dot in a colour that exists', () => {
-    const css = fs.readFileSync(path.resolve(__dirname, '../src/style.css'), 'utf8');
+    const css = readStyles();
     expect(appSource).toContain("'bc-dot unverified'");
     expect(css).toContain('.bc-dot.unverified');
     // The class it used to ask for was never written, so it painted green.

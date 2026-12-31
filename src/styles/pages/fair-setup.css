@@ -1,0 +1,164 @@
+/* Set up a fair (src/features/fair-setup.js): one fair, four steps. Tiles are white; only a warning is coloured. */
+#m-fair-kit { display: grid; gap: var(--os-gap); color: var(--os-ink); font: var(--os-body) }
+#m-fair-kit :is(h2, h3, p, ul) { margin: 0; padding: 0 }
+#m-fair-kit h2 { font: 600 24px/1.2 var(--os-font); letter-spacing: -.02em; overflow-wrap: anywhere }
+#m-fair-kit :is(h3, h3 label) { font: var(--os-card-title); letter-spacing: -.01em }
+#m-fair-kit .btn { min-height: 44px }
+.fs-tile, .fs-fair { min-width: 0; padding: 22px 24px; border-radius: var(--os-r-tile); background: var(--os-tile); --on: var(--os-inset) }
+.fs-tile p, .fs-fair p { color: var(--os-second) }
+#m-fair-kit .fs-tile.is-alert { padding: 14px 18px; background: var(--os-apricot); --on: var(--os-tile) }
+p.fs-tile.is-alert { color: var(--os-on-colour) }
+#m-fair-kit .fs-big { font: var(--os-number); letter-spacing: -.035em; font-variant-numeric: tabular-nums; color: var(--os-ink) }
+#m-fair-kit .fs-mid { font: 600 20px/1.3 var(--os-font); color: var(--os-ink) }
+#m-fair-kit .fs-gap { margin-top: 14px }
+.fs-link { min-height: 0; padding: 4px 0; border: 0; background: none; color: inherit; font: 500 13px/1.4 var(--os-font); text-decoration: underline; text-underline-offset: 3px; cursor: pointer }
+
+/* The fair itself */
+.fs-fair { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 32px }
+.fs-fair-id { flex: 1 1 280px; min-width: 0 }
+.fs-fair-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto }
+.fs-count { font: 500 15px/1.3 var(--os-font); white-space: nowrap }
+.fs-count b { font: var(--os-number); letter-spacing: -.035em }
+.fs-fair.is-form { display: grid; gap: 18px }
+.is-form .fs-fair-acts { justify-content: flex-end }
+.fs-fields { display: grid; grid-template-columns: minmax(0, 2.4fr) repeat(2, minmax(150px, 1fr)) minmax(100px, .6fr); align-items: end; gap: 12px }
+.fs-field { min-width: 0 }
+.fs-field label { display: block; margin: 0 0 6px; font: 600 13px/1.4 var(--os-font) }
+.fs-field :is(input, select) { width: 100% }
+.fs-trips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
+.fs-trips > span { font-weight: 500 }
+.fs-trips .btn { white-space: normal }
+.fs-trips small { margin-left: 8px; font: var(--os-small); color: var(--os-second) }
+#fs-copy { width: 300px; max-height: 60vh; overflow: auto }
+#fs-copy small { display: block; font: var(--os-small); color: var(--os-second) }
+
+/* The four steps */
+.fs-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px }
+.fs-steps button { display: grid; align-content: center; gap: 2px; min-height: 76px; padding: 12px 18px; border: 0; border-radius: var(--os-r-small); background: var(--os-tile); color: var(--os-ink); font: var(--os-small); text-align: left; cursor: pointer }
+.fs-steps b { font: 600 16px/1.3 var(--os-font) }
+.fs-steps span { color: var(--os-second) }
+.fs-steps button:hover { background: var(--os-hover) }
+.fs-steps [aria-current], .fs-steps [aria-current]:hover { background: var(--os-ink); color: var(--os-on-ink) }
+.fs-steps [aria-current] span { color: inherit; opacity: .8 }
+.fs-two { display: grid; grid-template-columns: minmax(0, 1fr) 300px; align-items: start; gap: var(--os-gap) }
+.fs-rail { display: grid; gap: var(--os-gap); min-width: 0 }
+.fs-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-bottom: 12px }
+.fs-head > div { flex: 1 1 260px }
+
+/* Books */
+.fs-search { width: 100%; margin-bottom: 6px }
+.fs-book { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto 104px; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--os-hair) }
+.fs-book:first-child { border-top: 0 }
+.fs-book-id { min-width: 0 }
+.fs-book-id b { display: block; font: 600 15px/1.3 var(--os-font); overflow-wrap: anywhere }
+.fs-book-id small { font: var(--os-small); color: var(--os-second) }
+.fs-step { display: flex; align-items: center; border-radius: var(--os-r-pill); background: var(--os-inset) }
+.fs-step button { width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--os-r-pill); background: none; color: inherit; font: 500 20px/1 var(--os-font); cursor: pointer }
+.fs-step button:hover { background: var(--os-line) }
+#m-fair-kit .fs-qty { width: 52px; padding: 0; border: 0; background: transparent; font: 700 17px/1 var(--os-font); text-align: center }
+.is-over .fs-step { background: var(--os-apricot) }
+.is-right .fs-step { background: var(--os-mint) }
+.fs-price { width: 100%; font: 500 16px/1 var(--os-font); text-align: right; font-variant-numeric: tabular-nums }
+#m-fair-kit .fs-none { padding: 18px 0; color: var(--os-second) }
+#m-fair-kit .fs-note { margin-top: 10px; font: var(--os-small) }
+.fs-extra { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--os-hair) }
+#m-fair-kit summary { display: flex; align-items: center; gap: 10px; min-height: 44px; font: 600 14px/1.4 var(--os-font); cursor: pointer; list-style: none }
+#m-fair-kit summary::-webkit-details-marker { display: none }
+#m-fair-kit summary::before { content: "+"; width: 20px; font-size: 20px; font-weight: 500; line-height: 1; text-align: center }
+#m-fair-kit [open] > summary::before { content: "−" }
+.fs-extra .fs-fields { grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) 90px auto }
+#m-fair-kit .fs-worth ul { display: grid; gap: 10px; margin-top: 10px; list-style: none }
+.fs-worth li { padding: 10px 14px; border-radius: var(--os-r-field); background: var(--os-inset) }
+.fs-worth li.is-over { background: var(--os-apricot); color: var(--os-on-colour) }
+
+/* Checklist */
+.fs-checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--os-gap) }
+.fs-check { display: flex; align-items: center; gap: 12px }
+.fs-check label { flex: 1; min-width: 0 }
+.fs-check label, .fs-tick { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0; font: 400 15px/1.35 var(--os-font); color: var(--os-ink); cursor: pointer }
+#m-fair-kit input[type="checkbox"] { flex: none; width: 22px; height: 22px; margin: 0 }
+.fs-check :checked + span { color: var(--os-second); text-decoration: line-through }
+.fs-add { display: flex; gap: 8px; margin-top: 6px }
+.fs-add input { flex: 1; min-width: 0 }
+.fs-addlink { min-height: 44px; color: var(--os-second) }
+.fs-wide { width: 100%; margin-top: 12px }
+.fs-soft { margin-top: 12px }
+.fs-bar { height: 10px; margin-top: 14px; border-radius: var(--os-r-pill); background: var(--os-inset); overflow: hidden }
+.fs-bar i { display: block; height: 100%; border-radius: inherit; background: var(--os-dot-good); transition: width .2s }
+
+/* Print */
+.fs-sheets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px }
+.fs-sheet { position: relative; display: grid; align-content: start; gap: 2px; padding: 14px; border: 0; border-radius: var(--os-r-tile); background: var(--os-tile); color: var(--os-ink); font: var(--os-small); text-align: left; cursor: pointer }
+.fs-sheet b { font: 600 16px/1.3 var(--os-font) }
+.fs-sheet small { font: var(--os-small); color: var(--os-second) }
+.fs-paper { display: grid; place-items: center; height: 170px; margin-bottom: 12px; border-radius: var(--os-r-field); background: var(--os-inset) }
+.fs-paper.is-apricot { background: var(--os-apricot) }
+.fs-paper.is-mint { background: var(--os-mint) }
+.fs-paper.is-sky { background: var(--os-sky) }
+.fs-paper.is-lilac { background: var(--os-lilac) }
+.fs-paper svg { height: 132px; fill: none; stroke: #1f1e1b } /* token-ok: drawn on white paper, also at night */
+.fs-paper rect { fill: #fff; stroke: none } /* token-ok: a sheet of paper stays white at night */
+.fs-on { position: absolute; top: 24px; right: 24px; width: 28px; height: 28px; border-radius: var(--os-r-pill); background: var(--os-ink) }
+.fs-on::after { content: ""; position: absolute; inset: 7px 10px 9px; border: solid var(--os-on-ink); border-width: 0 2.5px 2.5px 0; transform: rotate(42deg) }
+.fs-sheet[aria-pressed="false"] :is(.fs-paper, b, small) { opacity: .5 }
+.fs-sheet[aria-pressed="false"] .fs-on { background: none; box-shadow: inset 0 0 0 2px var(--os-ink) }
+.fs-sheet[aria-pressed="false"] .fs-on::after { display: none }
+.fs-printbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 6px 0 }
+#m-fair-kit .fs-printbar .btn { min-height: 52px; padding: 0 28px; font-size: 16px }
+.fs-printbar p { flex: 1 1 260px; color: var(--os-second) }
+.fs-settings { padding-block: 8px }
+.fs-settings-in { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; padding: 8px 0 14px }
+.fs-settings .fs-field { margin: 10px 0 6px }
+.fs-settings .fs-field input { width: 110px }
+
+/* After the fair */
+.fs-back { grid-template-columns: 40px minmax(0, 1fr) auto auto }
+.fs-due { font: var(--os-small); text-align: right }
+.fs-due b { font: 700 17px/1.3 var(--os-font); color: var(--os-ink); font-variant-numeric: tabular-nums }
+.fs-gapslot { grid-column: 2 / -1 }
+.fs-gapslot:empty { display: none }
+.fs-gaprow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 260px); align-items: center; gap: 8px 16px; padding: 10px 10px 10px 16px; border-radius: var(--os-r-small); background: var(--os-inset); --on: var(--os-tile) }
+.fs-gaprow label { margin: 0; font: 600 14px/1.4 var(--os-font) }
+.fs-gaprow select { width: 100% }
+.fs-gaprow p { grid-column: 1 / -1; font: var(--os-small) }
+#fs-counted .fs-wide { justify-content: center; text-align: center }
+.fs-tablewrap { overflow-x: auto }
+.fs-tablewrap table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums }
+.fs-tablewrap :is(td, th) { padding: 13px 8px; border-top: 1px solid var(--os-hair); font: 400 15px/1.35 var(--os-font); text-align: right }
+.fs-tablewrap thead th { border-top: 0; color: var(--os-second); font: var(--os-small) }
+.fs-tablewrap :is(td, th):first-child { padding-left: 0; text-align: left }
+.fs-tablewrap tbody th { font-weight: 600 }
+.fs-tablewrap th small { display: block; font: var(--os-small); color: var(--os-second) }
+.fs-wait { display: grid; justify-items: start; gap: 8px; max-width: 640px; padding: 28px }
+.fs-wait .btn { margin-top: 8px }
+
+@media (max-width: 1100px) {
+  .fs-two { grid-template-columns: minmax(0, 1fr) }
+  .fs-rail { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)) }
+  .fs-sheets { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}
+@media (max-width: 768px) {
+  .fs-fields, .fs-extra .fs-fields { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .fs-fields > :first-child { grid-column: 1 / -1 }
+  .fs-steps { gap: 6px }
+  .fs-steps button { min-height: 66px; padding: 10px }
+  .fs-steps b { font-size: 14px }
+  .fs-steps span { font-size: 12.5px }
+  .fs-tile { padding: 16px }
+  .fs-fair { padding: 18px }
+  #m-fair-kit h2 { font-size: 22px }
+  .fs-book { grid-template-columns: 40px auto minmax(84px, 1fr); gap: 10px 12px }
+  .fs-book-id { grid-column: 2 / -1 }
+  .fs-back { grid-template-columns: 40px minmax(0, 1fr) auto }
+  .fs-due { text-align: left }
+  .fs-gapslot { grid-column: 1 / -1 }
+  .fs-gaprow { grid-template-columns: minmax(0, 1fr); padding: 12px }
+  .fs-checks, .fs-settings-in { grid-template-columns: minmax(0, 1fr); gap: 12px }
+  .fs-paper { height: 130px }
+  .fs-paper svg { height: 104px }
+  .fs-sheets { gap: 8px }
+  .fs-sheet { padding: 10px }
+  .fs-on { top: 18px; right: 18px }
+  .fs-head .btn, .fs-printbar .btn { width: 100% }
+  .fs-tablewrap :is(td, th) { padding-inline: 5px; font-size: 14px }
+}

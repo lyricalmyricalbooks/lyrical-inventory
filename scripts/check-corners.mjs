@@ -1,9 +1,7 @@
 /**
- * Corner sizes come from named variables (the `--corner-*` list in src/styles/system.css, or --r, --r2, --r3,
- * --r-pill, --cl-r), so a redesign can change them in one place. This finds sizes typed straight into a style sheet.
- *
- * Left alone on purpose, because they keep their own look: the sign-in page, Open Call's own sheet, Shipping,
- * the Tax Centre, and printed or emailed paper (which is copied into pages that don't have the variables).
+ * Corners come from the four in src/styles/one-style.css (--os-r-tile, -small, -field, -pill), so they change in one place.
+ * This finds sizes typed straight into a style sheet. Left alone: the sign-in page and Open Call, which keep their own
+ * look, and printed or emailed paper (copied into pages that don't have the variables).
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -11,12 +9,12 @@ import { dirname, join, relative, resolve } from 'node:path';
 import postcss from 'postcss';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const sheets = (dir) => readdirSync(join(ROOT, dir)).filter((f) => f.endsWith('.css')).map((f) => `${dir}/${f}`);
-export const SHEETS = () => ['src/style.css', ...sheets('src/styles'), ...sheets('src/agent')];
+export const SHEETS = () => readdirSync(join(ROOT, 'src'), { recursive: true }).map((f) => `src/${String(f).replaceAll('\\', '/')}`)
+  .filter((f) => f.endsWith('.css')).sort();
 
-const OWN_LOOK_FILES = /(opencall-own|gst-return|tax-dates)\.css$/;
+const OWN_LOOK_FILES = /(opencall|signin|paper)\.css$/;
 const PAPER = /invoice-paper|\.inv-paper/i; // copied into pages of their own, which don't have the variables
-const OWN_LOOK = /shipping|\.ship-|#ship-|taxcent|\.tc-|#tc-|\.auth-|#auth-|login|signin|sign-in|opencall|\.oc-/i;
+const OWN_LOOK = /\.auth-|#auth-|login|signin|sign-in|opencall|\.oc-/i;
 const CORNER = /^border(-[a-z]+){0,2}-radius$/;
 
 /** A rule keeps its own look only when everything it names does: a shared list that also names one of them doesn't. */
@@ -54,6 +52,6 @@ export function findTyped(files = SHEETS()) {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   const found = findTyped();
-  console.log(found.length ? `Use a corner variable (src/styles/system.css):\n${found.join('\n')}` : `Every corner reads a variable (${relative(process.cwd(), ROOT) || '.'}).`);
+  console.log(found.length ? `Use a corner variable (src/styles/one-style.css):\n${found.join('\n')}` : `Every corner reads a variable (${relative(process.cwd(), ROOT) || '.'}).`);
   process.exit(found.length ? 1 : 0);
 }

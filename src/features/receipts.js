@@ -896,7 +896,7 @@ async function useReceiptPhoto() {
         _pendingWebcamReceipt = { name: file.name, size: file.size, url: localUrl };
         if (preview) {
           const relPath = localUrl.replace('local://', '');
-          preview.innerHTML = `📷 Saved: <strong>${escapeHtml(file.name)}</strong> (${(file.size / 1024).toFixed(0)} KB) — <a href="#" onclick="event.preventDefault(); viewLocalReceipt(${jsArg(relPath)})" style="color:var(--gold);text-decoration:underline;">View receipt</a>`;
+          preview.innerHTML = `📷 Saved: <strong>${escapeHtml(file.name)}</strong> (${(file.size / 1024).toFixed(0)} KB) — <a href="#" onclick="event.preventDefault(); viewLocalReceipt(${jsArg(relPath)})" style="color:var(--os-ink);text-decoration:underline;">View receipt</a>`;
         }
         showToast('✓ Photo saved to local receipt folder', 'ok');
         closeReceiptCameraModal();
@@ -1558,13 +1558,13 @@ function _localReceiptCell(item) {
     : (item.receipt ? [item.receipt] : []);
   if (!files.length) {
     if (isGratuityExpense(item)) {
-      return '<span class="pill gray" style="font-size:var(--text-2xs);" title="Gifted / promotional author copy (receipt exempt)">Gratuity copy</span>';
+      return '<span class="pill gray" style="font-size:12.5px;" title="Gifted / promotional author copy (receipt exempt)">Gratuity copy</span>';
     }
     if (isRentExpense(item)) {
-      return '<span class="pill gray" style="font-size:var(--text-2xs);" title="Rent / lease payment (receipt exempt — documented via tenancy lease & bank statement)">Lease record</span>';
+      return '<span class="pill gray" style="font-size:12.5px;" title="Rent / lease payment (receipt exempt — documented via tenancy lease & bank statement)">Lease record</span>';
     }
     if (item.sourceType === 'businessExpense' || item.sourceType === 'bookExpense') {
-      return `<button class="btn sm outline" type="button" onclick="attachReceiptToExpenseRow(${jsArg(item.sourceType || '')}, ${jsArg(item.sourceId || '')}, ${jsArg(item.itemId || '')})" style="font-size:var(--text-2xs);padding:1px 6px;color:var(--gold-text);" title="Attach receipt file">📎 Attach</button>`;
+      return `<button class="btn sm outline" type="button" onclick="attachReceiptToExpenseRow(${jsArg(item.sourceType || '')}, ${jsArg(item.sourceId || '')}, ${jsArg(item.itemId || '')})" style="font-size:12.5px;padding:1px 6px;color:var(--os-ink);" title="Attach receipt file">📎 Attach</button>`;
     }
     return '';
   }
@@ -1589,7 +1589,7 @@ function _localReceiptCell(item) {
       const label = shippoRow && hasShippoReceipt
         ? (isLocalLabel ? 'Label' : 'Receipt')
         : (multi ? `View ${idx + 1}` : 'View Local');
-      return `<a href="#" title="${escapeHtml(base)}" onclick="event.preventDefault(); viewLocalReceipt(${escapeHtml(JSON.stringify(fn))})" style="color:var(--gold3);text-decoration:underline;">${label}</a>`;
+      return `<a href="#" title="${escapeHtml(base)}" onclick="event.preventDefault(); viewLocalReceipt(${escapeHtml(JSON.stringify(fn))})" style="color:var(--os-ink);text-decoration:underline;">${label}</a>`;
     }
     // A stored Shippo label link is signed and expires a year after the label
     // was created, so linking to it directly hands the owner a link that dies
@@ -1599,16 +1599,16 @@ function _localReceiptCell(item) {
     if (shippoTx && isExpiringLabelUrl(r)) {
       const expired = isLabelUrlExpired(r);
       const label = multi && !shippoRow ? `Label ${idx + 1}` : 'Label';
-      return `<a href="#" title="${expired ? 'This saved link has expired — opens a fresh one from Shippo' : 'Opens a fresh link from Shippo'}" onclick="event.preventDefault(); openShippoLabel(${jsArg(String(item.ref))})" style="color:var(--gold3);text-decoration:underline;">${label}${expired ? ' ↻' : ''}</a>`;
+      return `<a href="#" title="${expired ? 'This saved link has expired — opens a fresh one from Shippo' : 'Opens a fresh link from Shippo'}" onclick="event.preventDefault(); openShippoLabel(${jsArg(String(item.ref))})" style="color:var(--os-ink);text-decoration:underline;">${label}${expired ? ' ↻' : ''}</a>`;
     }
     const label = multi && !shippoRow ? `Receipt ${idx + 1}` : 'Receipt';
     const href = followableUrl(r);
     return href
-      ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener" style="color:var(--gold3);">${label}</a>`
-      : `<span style="color:var(--text3);" title="This receipt reference cannot be opened">${label}</span>`;
+      ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener" style="color:var(--os-ink);">${label}</a>`
+      : `<span style="color:var(--os-muted);" title="This receipt reference cannot be opened">${label}</span>`;
   });
   if (shippoRow && !hasShippoReceipt) {
-    cells.push(`<a href="#" data-ref="${escapeHtml(String(item.ref))}" title="Look up the Shippo invoice that paid for this label and attach it" onclick="event.preventDefault(); findShippoReceipts(this)" style="color:var(--gold3);text-decoration:underline;">Find receipt</a>`);
+    cells.push(`<a href="#" data-ref="${escapeHtml(String(item.ref))}" title="Look up the Shippo invoice that paid for this label and attach it" onclick="event.preventDefault(); findShippoReceipts(this)" style="color:var(--os-ink);text-decoration:underline;">Find receipt</a>`);
   }
   return cells.join(' · ');
 }
@@ -3978,7 +3978,7 @@ async function searchGmailEmails() {
     listWrap.innerHTML = `
       <div style="padding:40px 20px;text-align:center;">
         <div class="spinner" style="width:20px;height:20px;margin-bottom:12px;"></div>
-        <div style="font-size:var(--text-sm);color:var(--text3);">Searching Gmail inbox (Apps Script)…</div>
+        <div style="font-size:13px;color:var(--os-muted);">Searching Gmail inbox (Apps Script)…</div>
       </div>`;
   }
 
@@ -4015,7 +4015,7 @@ async function searchGmailEmails() {
           listWrap.innerHTML = `
             <div style="padding:40px 20px;text-align:center;">
               <div class="spinner" style="width:20px;height:20px;margin-bottom:12px;"></div>
-              <div style="font-size:var(--text-sm);color:var(--text3);">Retrying… (${attempt}/${MAX_RETRIES})</div>
+              <div style="font-size:13px;color:var(--os-muted);">Retrying… (${attempt}/${MAX_RETRIES})</div>
             </div>`;
         }
         await new Promise(r => setTimeout(r, 600));
@@ -4051,9 +4051,9 @@ async function searchGmailEmails() {
         : 'Check that the legacy Web App URL is correct and the latest code is deployed.';
     if (listWrap) {
       listWrap.innerHTML = `
-        <div class="empty-state" style="padding:20px;color:var(--red);">
+        <div class="empty-state" style="padding:20px;color:var(--os-text-bad);">
           ❌ Search failed: ${escapeHtml(msg)}<br>
-          <span style="font-size:var(--text-xs);color:var(--text3);margin-top:6px;display:block;">${hint}</span>
+          <span style="font-size:12.5px;color:var(--os-muted);margin-top:6px;display:block;">${hint}</span>
         </div>`;
     }
     showToast(isCloudRoute('gmail') ? 'Gmail search failed — check Cloud services' : (isNetwork ? 'Gmail search failed: re-deploy legacy script' : 'Gmail search failed'), 'err');
@@ -4091,11 +4091,11 @@ function renderGmailEmailsList() {
           Otherwise widen the window (try the <b>Past 30 Days</b> chip) or simplify the query.`);
     const q = meta.query ? escapeHtml(meta.query) : '';
     listWrap.innerHTML = `
-      <div class="empty-state" style="padding:26px 20px;font-size:var(--text-sm);color:var(--text3);text-align:center;line-height:1.6;">
+      <div class="empty-state" style="padding:26px 20px;font-size:13px;color:var(--os-muted);text-align:center;line-height:1.6;">
         <span style="font-size:24px;display:block;margin-bottom:8px;">📭</span>
         ${acctLine}
-        <span style="font-size:var(--text-xs);display:block;margin-top:8px;">${hint}</span>
-        ${q ? `<code style="font-size:var(--text-2xs);display:block;margin-top:8px;word-break:break-all;">${q}</code>` : ''}
+        <span style="font-size:12.5px;display:block;margin-top:8px;">${hint}</span>
+        ${q ? `<code style="font-size:12.5px;display:block;margin-top:8px;word-break:break-all;">${q}</code>` : ''}
       </div>`;
     return;
   }
@@ -4398,14 +4398,14 @@ async function toggleDirectEmailPreview(msgId) {
   if (row.style.display !== 'none') { row.style.display = 'none'; btn.textContent = 'Preview'; return; }
   row.style.display = '';
   btn.textContent = 'Close';
-  drawer.innerHTML = '<div style="padding:var(--space-4);text-align:center;"><span class="spinner"></span></div>';
+  drawer.innerHTML = '<div style="padding:16px;text-align:center;"><span class="spinner"></span></div>';
   try {
     const email = await _fetchEmailContent(msgId);
     const body = escapeHtml(String(email.body || '')).slice(0, 4000).replace(/\n/g, '<br>');
     const attachmentCount = (email.fileParts || []).length;
-    drawer.innerHTML = `<div class="email-preview-body">${body || 'No email body available.'}</div><div style="margin-top:var(--space-2);font-size:var(--text-xs);color:var(--content-muted);">${attachmentCount ? `📎 ${attachmentCount} attachment${attachmentCount === 1 ? '' : 's'} will be archived with this email.` : 'This email will be archived as a receipt record.'}</div>`;
+    drawer.innerHTML = `<div class="email-preview-body">${body || 'No email body available.'}</div><div style="margin-top:8px;font-size:12.5px;color:var(--os-muted);">${attachmentCount ? `📎 ${attachmentCount} attachment${attachmentCount === 1 ? '' : 's'} will be archived with this email.` : 'This email will be archived as a receipt record.'}</div>`;
   } catch (error) {
-    drawer.innerHTML = `<div style="padding:var(--space-3);color:var(--red);">Could not load this email: ${escapeHtml(error.message || String(error))}</div>`;
+    drawer.innerHTML = `<div style="padding:12px;color:var(--os-text-bad);">Could not load this email: ${escapeHtml(error.message || String(error))}</div>`;
   }
 }
 
@@ -4455,7 +4455,7 @@ async function toggleEmailPreview(msgId) {
       drawer.innerHTML = `
         <div style="padding:16px;text-align:center;">
           <div class="spinner" style="width:14px;height:14px;margin-bottom:6px;"></div>
-          <div style="font-size:var(--text-xs);color:var(--text3);">Fetching email contents &amp; attachments…</div>
+          <div style="font-size:12.5px;color:var(--os-muted);">Fetching email contents &amp; attachments…</div>
         </div>`;
 
       try {
@@ -4470,7 +4470,7 @@ async function toggleEmailPreview(msgId) {
         renderEmailPreviewContent(msgId, drawer);
       } catch (err) {
         console.error('[toggleEmailPreview]', err);
-        drawer.innerHTML = `<div style="padding:12px;color:var(--red);font-size:var(--text-xs);">Error loading content: ${escapeHtml(err.message || err)}</div>`;
+        drawer.innerHTML = `<div style="padding:12px;color:var(--os-text-bad);font-size:12.5px;">Error loading content: ${escapeHtml(err.message || err)}</div>`;
       }
     } else if (drawer) {
       renderEmailPreviewContent(msgId, drawer);
@@ -4543,26 +4543,26 @@ function renderEmailPreviewContent(msgId, container) {
       return `
         <label style="display:flex;align-items:center;gap:6px;cursor:pointer;margin:4px 0;padding:2px 0;">
           <input type="checkbox" class="email-att-cb-${msgId}" data-idx="${idx}" ${isChecked ? 'checked' : ''} onchange="_setEmailAttExcluded(${jsArg(msgId)}, ${idx}, !this.checked)" style="width:14px;height:14px;">
-          <span style="font-family:var(--font-mono);font-size:var(--text-xs);">${icon} ${esc(f.name)} <span style="opacity:.6;font-size:var(--text-2xs);">(${typeLabel})</span></span>
+          <span style="font-family:var(--os-font);font-size:12.5px;">${icon} ${esc(f.name)} <span style="opacity:.6;font-size:12.5px;">(${typeLabel})</span></span>
         </label>
       `;
     }).join('');
 
     attachmentsHtml = `
-      <div style="margin-top:10px;border-top:var(--stroke-hair) dashed var(--border);padding-top:8px;">
-        <div style="font-weight:700;font-size:var(--text-xs);margin-bottom:6px;color:var(--text2);">Include attachments in AI Scan (${email.fileParts.length}):</div>
-        <div style="background:var(--surface-card);padding:6px 12px;border:var(--stroke-hair) solid var(--border2);border-radius:var(--r);max-height:100px;overflow-y:auto;">
+      <div style="margin-top:10px;border-top:1px solid var(--os-hair);padding-top:8px;">
+        <div style="font-weight:700;font-size:12.5px;margin-bottom:6px;color:var(--os-second);">Include attachments in AI Scan (${email.fileParts.length}):</div>
+        <div style="background:var(--os-tile);padding:6px 12px;border:1px solid var(--os-hair);border-radius:var(--os-r-field);max-height:100px;overflow-y:auto;">
           ${listItems}
         </div>
       </div>
     `;
   } else {
-    attachmentsHtml = `<div style="margin-top:6px;font-size:var(--text-2xs);color:var(--text3);font-style:italic;">No PDF or image attachments found.</div>`;
+    attachmentsHtml = `<div style="margin-top:6px;font-size:12.5px;color:var(--os-muted);font-style:italic;">No PDF or image attachments found.</div>`;
   }
 
   container.innerHTML = `
     <div style="display:flex;flex-direction:column;gap:4px;">
-      <div style="font-weight:700;font-size:var(--text-xs);color:var(--text2);margin-bottom:4px;">Email Body Preview:</div>
+      <div style="font-weight:700;font-size:12.5px;color:var(--os-second);margin-bottom:4px;">Email Body Preview:</div>
       <div class="email-preview-body">${esc(truncatedBody)}</div>
       ${attachmentsHtml}
     </div>
@@ -7151,7 +7151,7 @@ async function extractReceiptsFromEmailText() {
 
     if (btn) btn.disabled = true;
     btn.textContent = 'Extracting…';
-    if (wrap) wrap.innerHTML = `<div style="font-size:var(--text-sm);color:var(--text3);">Reading attachments and querying Gemini…</div>`;
+    if (wrap) wrap.innerHTML = `<div style="font-size:13px;color:var(--os-muted);">Reading attachments and querying Gemini…</div>`;
 
     try {
       const fileParts = await readReceiptFiles(files);
@@ -7169,7 +7169,7 @@ async function extractReceiptsFromEmailText() {
     } catch (e) {
       console.error('[email-receipt-import] file read failed', e);
       if (wrap) {
-        wrap.innerHTML = `<div style="background:rgba(220,60,60,.08);border:var(--stroke-hair) solid rgba(220,60,60,.25);border-radius:var(--r2);padding:10px 14px;font-size:var(--text-sm);color:var(--red);">File read failed: ${escapeHtml(e.message || e)}</div>`;
+        wrap.innerHTML = `<div style="background:rgba(220,60,60,.08);border:1px solid rgba(220,60,60,.25);border-radius:var(--os-r-field);padding:10px 14px;font-size:13px;color:var(--os-text-bad);">File read failed: ${escapeHtml(e.message || e)}</div>`;
       }
       showToast('Could not read files', 'err');
       if (btn) btn.disabled = false;
@@ -7178,7 +7178,7 @@ async function extractReceiptsFromEmailText() {
     }
   }
 
-  if (wrap) wrap.innerHTML = `<div style="font-size:var(--text-sm);color:var(--text3);">Sending content to Gemini AI…</div>`;
+  if (wrap) wrap.innerHTML = `<div style="font-size:13px;color:var(--os-muted);">Sending content to Gemini AI…</div>`;
   try {
     const out = await _callAiForReceipts(apiKey, parts, {
       schema: RECEIPT_EXTRACTION_SCHEMA,
@@ -7198,7 +7198,7 @@ async function extractReceiptsFromEmailText() {
     console.error('[email-receipt-import] Gemini failed', e);
     if (wrap) {
       console.error('[email-receipt-import] extraction failed', e);
-      wrap.innerHTML = `<div style="background:rgba(220,60,60,.08);border:var(--stroke-hair) solid rgba(220,60,60,.25);border-radius:var(--r2);padding:10px 14px;font-size:var(--text-sm);color:var(--red);">Could not read these emails — ${escapeHtml(_friendlyScanError(e))}</div>`;
+      wrap.innerHTML = `<div style="background:rgba(220,60,60,.08);border:1px solid rgba(220,60,60,.25);border-radius:var(--os-r-field);padding:10px 14px;font-size:13px;color:var(--os-text-bad);">Could not read these emails — ${escapeHtml(_friendlyScanError(e))}</div>`;
     }
     showToast('Could not extract receipts', 'err');
   } finally {
@@ -7382,7 +7382,7 @@ function _subscriptionPickHtml(r, i) {
   else if (!result.ambiguous && r.subscriptionAmount) chosen = `sub:${m.subId}:${r.subscriptionAmount}`;
   if (chosen && !opts.some(([value]) => value === chosen)) chosen = '';
   if (!chosen) opts.unshift(['', 'What is this receipt? Choose before filing']);
-  return `<select data-erd-field="subscriptionPick" data-erd-i="${i}" aria-label="What this receipt is" style="font-size:var(--text-xs);width:100%;margin-top:4px;">${opts
+  return `<select data-erd-field="subscriptionPick" data-erd-i="${i}" aria-label="What this receipt is" style="font-size:12.5px;width:100%;margin-top:4px;">${opts
     .map(([value, label]) => `<option value="${escapeHtml(value)}"${value === chosen ? ' selected' : ''}${value ? '' : ' disabled'}>${escapeHtml(label)}</option>`)
     .join('')}</select>`;
 }
@@ -7423,7 +7423,7 @@ function _shippoPickHtml(r, i) {
   }
   if (chosen && !opts.some(([value]) => value === chosen)) chosen = '';
   if (!chosen) opts.unshift(['', 'What is this Shippo receipt? Choose before filing']);
-  return `<select data-erd-field="shippoPick" data-erd-i="${i}" aria-label="What this Shippo receipt is" style="font-size:var(--text-xs);width:100%;margin-top:4px;">${opts
+  return `<select data-erd-field="shippoPick" data-erd-i="${i}" aria-label="What this Shippo receipt is" style="font-size:12.5px;width:100%;margin-top:4px;">${opts
     .map(([value, label]) => `<option value="${escapeHtml(value)}"${value === chosen ? ' selected' : ''}${value ? '' : ' disabled'}>${escapeHtml(label)}</option>`)
     .join('')}</select>`;
 }
@@ -7434,7 +7434,7 @@ function renderEmailReceiptDrafts(receipts) {
   if (typeof _updateReviewTabBadge === 'function') _updateReviewTabBadge(Array.isArray(receipts) ? receipts.length : 0);
   if (!wrap) return;
   if (!Array.isArray(receipts) || !receipts.length) {
-    wrap.innerHTML = '<div class="empty-state" style="padding:14px;font-size:var(--text-sm);color:var(--text3);">No receipts waiting for review.</div>';
+    wrap.innerHTML = '<div class="empty-state" style="padding:14px;font-size:13px;color:var(--os-muted);">No receipts waiting for review.</div>';
     if (bulkCatBar) bulkCatBar.style.display = 'none';
     return;
   }
@@ -7465,7 +7465,7 @@ function renderEmailReceiptDrafts(receipts) {
 
   wrap.innerHTML = `
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
-      <div style="font-size:var(--text-sm);color:var(--content-secondary);">${receipts.length} draft${receipts.length > 1 ? 's' : ''} extracted${dupCount ? ` · <span style="color:var(--amber);font-weight:600;">${dupCount} possible duplicate${dupCount > 1 ? 's' : ''}</span>` : ''}. Edit any field, deselect rows you don't want.</div>
+      <div style="font-size:13px;color:var(--os-second);">${receipts.length} draft${receipts.length > 1 ? 's' : ''} extracted${dupCount ? ` · <span style="color:var(--os-text-warn);font-weight:600;">${dupCount} possible duplicate${dupCount > 1 ? 's' : ''}</span>` : ''}. Edit any field, deselect rows you don't want.</div>
       <div style="display:flex;gap:6px;">
         <button class="btn sm" type="button" onclick="toggleAllEmailDrafts(true)">Select all</button>
         <button class="btn sm" type="button" onclick="toggleAllEmailDrafts(false)">Select none</button>
@@ -7485,21 +7485,21 @@ function renderEmailReceiptDrafts(receipts) {
     const lowConf = (r.confidence ?? 1) < 0.5;
     return `<tr data-erd-row="${i}" style="${dup ? 'background:rgba(220,170,40,.06);' : ''}">
             <td><input type="checkbox" data-erd-include="${i}" ${r.include !== false ? 'checked' : ''}></td>
-            <td><input type="date" data-erd-field="date" data-erd-i="${i}" value="${esc(r.date)}" style="font-size:var(--text-sm);font-family:var(--font-mono);font-feature-settings:'tnum' 1;"></td>
+            <td><input type="date" data-erd-field="date" data-erd-i="${i}" value="${esc(r.date)}" style="font-size:13px;font-family:var(--os-font);font-feature-settings:'tnum' 1;"></td>
             <td>
-              <input type="text" data-erd-field="vendor" data-erd-i="${i}" value="${esc(r.vendor)}" placeholder="Vendor" style="font-size:var(--text-sm);width:100%;margin-bottom:2px;">
-              <input type="text" data-erd-field="description" data-erd-i="${i}" value="${esc(r.description)}" placeholder="Description" style="font-size:var(--text-xs);width:100%;color:var(--content-secondary);">
-              ${dup ? `<div style="font-size:var(--text-2xs);color:var(--amber);margin-top:2px;font-weight:600;">⚠ matches an existing expense</div>` : ''}
-              ${subByRow[i] ? `<div style="font-size:var(--text-2xs);color:var(${subByRow[i].tone === 'warn' ? '--amber' : '--blue'});margin-top:2px;font-weight:600;">🔁 ${esc(subByRow[i].text)}</div>` : ''}
+              <input type="text" data-erd-field="vendor" data-erd-i="${i}" value="${esc(r.vendor)}" placeholder="Vendor" style="font-size:13px;width:100%;margin-bottom:2px;">
+              <input type="text" data-erd-field="description" data-erd-i="${i}" value="${esc(r.description)}" placeholder="Description" style="font-size:12.5px;width:100%;color:var(--os-second);">
+              ${dup ? `<div style="font-size:12.5px;color:var(--os-text-warn);margin-top:2px;font-weight:600;">⚠ matches an existing expense</div>` : ''}
+              ${subByRow[i] ? `<div style="font-size:12.5px;color:var(${subByRow[i].tone === 'warn' ? '--amber' : '--blue'});margin-top:2px;font-weight:600;">🔁 ${esc(subByRow[i].text)}</div>` : ''}
               ${_subscriptionPickHtml(r, i)}
-              ${!subByRow[i] && shippo ? `<div style="font-size:var(--text-2xs);color:var(${shippo.status === 'matched' || shippo.status === 'already-attached' || shippo.status === 'separate' ? '--blue' : '--amber'});margin-top:2px;font-weight:600;">${shippo.status === 'matched' ? `📦 Matches Shippo label (${esc(shippo.expenses.map(e => e.label).join(', '))})` : shippo.status === 'already-attached' ? '📦 Already kept on Shippo label' : shippo.status === 'separate' ? '📦 Marked as a separate Shippo charge — will file on its own' : '⚠ Shippo label not matched — pick a label or mark separate'}</div>` : ''}
+              ${!subByRow[i] && shippo ? `<div style="font-size:12.5px;color:var(${shippo.status === 'matched' || shippo.status === 'already-attached' || shippo.status === 'separate' ? '--blue' : '--amber'});margin-top:2px;font-weight:600;">${shippo.status === 'matched' ? `📦 Matches Shippo label (${esc(shippo.expenses.map(e => e.label).join(', '))})` : shippo.status === 'already-attached' ? '📦 Already kept on Shippo label' : shippo.status === 'separate' ? '📦 Marked as a separate Shippo charge — will file on its own' : '⚠ Shippo label not matched — pick a label or mark separate'}</div>` : ''}
               ${!subByRow[i] ? _shippoPickHtml(r, i) : ''}
-              ${r._attachError ? `<div style="font-size:var(--text-2xs);color:var(--red);margin-top:2px;font-weight:600;">⚠ ${esc(r._attachError)}</div>` : ''}
-              ${r.amountUnknown ? `<div style="font-size:var(--text-2xs);color:var(--amber);margin-top:2px;font-weight:600;">⚠ no confident amount — check before importing</div>` : ''}
-              ${lowConf ? `<div style="font-size:var(--text-2xs);color:var(--content-muted);margin-top:2px;">low confidence (${(r.confidence * 100 | 0)}%)</div>` : ''}
+              ${r._attachError ? `<div style="font-size:12.5px;color:var(--os-text-bad);margin-top:2px;font-weight:600;">⚠ ${esc(r._attachError)}</div>` : ''}
+              ${r.amountUnknown ? `<div style="font-size:12.5px;color:var(--os-text-warn);margin-top:2px;font-weight:600;">⚠ no confident amount — check before importing</div>` : ''}
+              ${lowConf ? `<div style="font-size:12.5px;color:var(--os-muted);margin-top:2px;">low confidence (${(r.confidence * 100 | 0)}%)</div>` : ''}
               ${r.msgId
-        ? `<div style="font-size:var(--text-2xs);color:var(--content-muted);margin-top:2px;">${(r.selectedAtts && r.selectedAtts.length) ? `📎 ${r.selectedAtts.length} file${r.selectedAtts.length > 1 ? 's' : ''} + email` : `📄 email`} → ${esc(describeDestination({ date: r.date || today(), cat: EXPENSE_CATEGORIES.includes(r.category) ? r.category : 'Other' }))}</div>`
-        : (!r._inboxId ? `<div style="font-size:var(--text-2xs);color:var(--content-muted);margin-top:2px;">📄 receipt copy → ${esc(describeDestination({ date: r.date || today(), cat: EXPENSE_CATEGORIES.includes(r.category) ? r.category : 'Other' }))}</div>` : '')}
+        ? `<div style="font-size:12.5px;color:var(--os-muted);margin-top:2px;">${(r.selectedAtts && r.selectedAtts.length) ? `📎 ${r.selectedAtts.length} file${r.selectedAtts.length > 1 ? 's' : ''} + email` : `📄 email`} → ${esc(describeDestination({ date: r.date || today(), cat: EXPENSE_CATEGORIES.includes(r.category) ? r.category : 'Other' }))}</div>`
+        : (!r._inboxId ? `<div style="font-size:12.5px;color:var(--os-muted);margin-top:2px;">📄 receipt copy → ${esc(describeDestination({ date: r.date || today(), cat: EXPENSE_CATEGORIES.includes(r.category) ? r.category : 'Other' }))}</div>` : '')}
               ${(r.sourceSnippet || r.emailSubject || r.emailFrom || r.emailDate || r.selectedAtts?.length || r.receiptUrls?.length || r.receipt)
         ? `<details class="email-receipt-source"><summary>View source details</summary>
                     ${r.emailSubject ? `<div><strong>Subject:</strong> ${esc(r.emailSubject)}</div>` : ''}
@@ -7510,12 +7510,12 @@ function renderEmailReceiptDrafts(receipts) {
                     ${(Array.isArray(r.receiptUrls) && r.receiptUrls.length ? r.receiptUrls : [r.receipt]).filter(url => /^https?:/i.test(String(url || ''))).map((url, fileIndex) => `<div><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open original receipt${fileIndex ? ` ${fileIndex + 1}` : ''}</a></div>`).join('')}
                   </details>` : ''}
             </td>
-            <td><select data-erd-field="category" data-erd-i="${i}" style="font-size:var(--text-sm);">${catOptionsHtml}</select></td>
-            <td><input type="text" data-erd-field="reference" data-erd-i="${i}" value="${esc(r.reference)}" placeholder="—" style="font-size:var(--text-sm);"></td>
+            <td><select data-erd-field="category" data-erd-i="${i}" style="font-size:13px;">${catOptionsHtml}</select></td>
+            <td><input type="text" data-erd-field="reference" data-erd-i="${i}" value="${esc(r.reference)}" placeholder="—" style="font-size:13px;"></td>
             <td class="r">
               <div style="display:flex;gap:4px;align-items:center;justify-content:flex-end;">
-                <select data-erd-field="currency" data-erd-i="${i}" style="font-size:var(--text-sm);font-family:var(--font-mono);">${curOptionsHtml}</select>
-                <input type="number" step="0.01" data-erd-field="amount" data-erd-i="${i}" value="${r.amountUnknown ? '' : Number(r.amount).toFixed(2)}" placeholder="${r.amountUnknown ? 'amount?' : ''}" style="font-size:var(--text-sm);text-align:right;font-family:var(--font-mono);font-feature-settings:'tnum' 1;${r.amountUnknown ? 'border-color:var(--amber);' : ''}">
+                <select data-erd-field="currency" data-erd-i="${i}" style="font-size:13px;font-family:var(--os-font);">${curOptionsHtml}</select>
+                <input type="number" step="0.01" data-erd-field="amount" data-erd-i="${i}" value="${r.amountUnknown ? '' : Number(r.amount).toFixed(2)}" placeholder="${r.amountUnknown ? 'amount?' : ''}" style="font-size:13px;text-align:right;font-family:var(--os-font);font-feature-settings:'tnum' 1;${r.amountUnknown ? 'border-color:var(--os-text-warn);' : ''}">
               </div>
             </td>
             <td>
@@ -7527,7 +7527,7 @@ function renderEmailReceiptDrafts(receipts) {
       </table>
     </div>
     <div style="margin-top:10px;display:flex;gap:8px;align-items:center;justify-content:flex-end;">
-      <span style="font-size:var(--text-xs);color:var(--content-muted);font-family:var(--font-mono);">FX rates auto-fetched at import</span>
+      <span style="font-size:12.5px;color:var(--os-muted);font-family:var(--os-font);">FX rates auto-fetched at import</span>
       <button class="btn gold" type="button" onclick="importEmailReceiptDrafts()">File selected receipts</button>
     </div>
   `;
@@ -7995,8 +7995,8 @@ async function importEmailReceiptDrafts() {
       if (wrap) {
         const summary = msgParts.join(' · ') || 'Receipts filed.';
         wrap.innerHTML = `<div class="empty-state" style="padding:18px 16px;">
-          <div style="font-weight:700;font-size:var(--text-base);color:var(--content-primary);margin-bottom:4px;">${filedAny ? '✓ Filed to your expenses' : 'Already in your expenses'}</div>
-          <div style="font-size:var(--text-sm);color:var(--content-secondary);margin-bottom:12px;">${escapeHtml(summary)}</div>
+          <div style="font-weight:700;font-size:14px;color:var(--os-ink);margin-bottom:4px;">${filedAny ? '✓ Filed to your expenses' : 'Already in your expenses'}</div>
+          <div style="font-size:13px;color:var(--os-second);margin-bottom:12px;">${escapeHtml(summary)}</div>
           <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
             <button type="button" class="btn gold sm" data-erd-done="ledger">${filedAny ? 'Open in your ledger' : 'View in Tax Centre Ledger'}</button>
             <button type="button" class="btn sm" data-erd-done="gmail">Check Gmail Finder</button>
@@ -9005,8 +9005,7 @@ let _expMissingReceiptOnly = false;
  *
  * Reuses the consignment ledger's `.ledger-total-row` furniture rather than the
  * one-off inline styling this footer used to carry, so the two money tables in
- * the app total themselves the same way — including the currency chip that
- * appears only once there is more than one bucket to tell apart.
+ * the app total themselves the same way. The amount carries its own currency.
  *
  * Renders nothing when there is nothing to total (a ledger of gratuity copies
  * only): a "CA$0.00 outstanding" line under rows that all say "Publisher
@@ -9026,16 +9025,9 @@ function expenseTotalsFootHtml(totals, showSelectCol) {
   return totals.map((t) => {
     const copy = expenseTotalsCopy(t);
     const valueClass = copy.status === 'outstanding' ? 'is-owed' : 'is-clear';
-    const statusPill = copy.status === 'outstanding'
-      ? '<span class="pill amber">● Outstanding</span>'
-      : '<span class="pill green">✓ Clear</span>';
-    const codeTag = totals.length > 1
-      ? ` <span class="chip-status gray">${escapeHtml(copy.code)}</span>`
-      : '';
     return `<tr class="ledger-total-row">
       <td colspan="${labelSpan}" class="ledger-total-label is-end">${escapeHtml(copy.label)}${scopeTag}<span class="ledger-total-sub">${escapeHtml(copy.sub)}</span></td>
-      <td class="r mono-num ledger-total-val ${valueClass}">${fmt(copy.amount, copy.code)}</td>
-      <td colspan="${tailSpan}">${statusPill}${codeTag}</td>
+      <td colspan="${tailSpan + 1}" class="r mono-num ledger-total-val ${valueClass}">${fmt(copy.amount, copy.code)}</td>
     </tr>`;
   }).join('');
 }
@@ -9059,7 +9051,7 @@ function _expenseReceiptLinks(refs) {
       // Not local and not a followable address — a link here would look
       // ordinary and do nothing, which is how the shipping ledger's dead
       // reference link went unnoticed for so long.
-      : `<span class="pill gray" style="font-size:var(--text-2xs);" title="This receipt reference cannot be opened">Unopenable ref</span>`;
+      : `<span class="pill gray" style="font-size:12.5px;" title="This receipt reference cannot be opened">Unopenable ref</span>`;
   }).join(' · ');
 }
 
@@ -9392,12 +9384,12 @@ function renderExpenses() {
     if (e.pendingAuth) {
       const actionCell = window.IS_PUBLISHER
         ? `<div class="approval-actions"><button class="appr-btn approve" onclick="approveSubmission('expenses', ${jsArg(e._subKey)})" aria-label="Approve submission"><span class="ico">✓</span>Approve</button><button class="appr-btn reject" onclick="rejectSubmission('expenses', ${jsArg(e._subKey)})" title="Reject submission" aria-label="Reject submission">✕</button></div>`
-        : `<span style="font-size:var(--text-2xs);color:var(--amber);">Awaiting Publisher</span>`;
+        : `<span style="font-size:12.5px;color:var(--os-text-warn);">Awaiting Publisher</span>`;
       return `<tr class="is-awaiting">
         ${showSelectCol ? '<td></td>' : ''}
         <td class="date-cell">${costIconHtml(e.cat)}${fmtD(e.date) ?? '—'}</td>
-        <td class="lead-cell exp-desc">${escapeHtml(e.desc)}${isReceiptAddition(e) ? ' <span class="pill amber" style="font-size:var(--text-2xs);" title="Approving adds these receipts to the existing expense — no new expense is logged">Adds receipts</span>' : ''}</td>
-        <td><span class="pill gray" style="font-size:var(--text-2xs);">${escapeHtml(e.cat)}</span></td>
+        <td class="lead-cell exp-desc">${escapeHtml(e.desc)}${isReceiptAddition(e) ? ' <span class="pill amber" style="font-size:12.5px;" title="Approving adds these receipts to the existing expense — no new expense is logged">Adds receipts</span>' : ''}</td>
+        <td><span class="pill gray" style="font-size:12.5px;">${escapeHtml(e.cat)}</span></td>
         <td class="exp-ref">${escapeHtml(e.ref) || '—'}</td>
         <td>${receiptRefsOf(e).length ? _expenseReceiptLinks(receiptRefsOf(e)) : '—'}</td>
         <td class="r money-cell">${isReceiptAddition(e) ? '—' : fmt(e.amount, e.currency)}</td>
@@ -9409,33 +9401,33 @@ function renderExpenses() {
 
     const isGratuity = isGratuityExpense(e);
     const statusCell = isGratuity
-      ? '<span class="pill gray" style="font-size:var(--text-2xs);" title="Gifted-copy cost — publisher absorbed, not reimbursed to author">Publisher expense</span>'
+      ? '<span class="pill gray" style="font-size:12.5px;" title="Gifted-copy cost — publisher absorbed, not reimbursed to author">Publisher expense</span>'
       : e.received
-        ? `<span class="pill green" style="font-size:var(--text-2xs);"${e.settlementId ? ` title="Paid back in the author settlement of ${escapeHtml(fmtD(e.receivedDate))}"` : ''}>✓ Received</span>`
-        : '<span style="font-size:var(--text-xs);color:var(--text3);">Pending</span>';
+        ? `<span class="pill green" style="font-size:12.5px;"${e.settlementId ? ` title="Paid back in the author settlement of ${escapeHtml(fmtD(e.receivedDate))}"` : ''}>✓ Received</span>`
+        : '<span style="font-size:12.5px;color:var(--os-muted);">Pending</span>';
     const actionCell = (!e.received && !isAuthor() && !isGratuity)
-      ? `<button class="edit-btn" onclick="voidExpense(${e.id})" title="Remove" aria-label="Remove" style="opacity:1;color:var(--red);">✕</button>` : '';
+      ? `<button class="edit-btn" onclick="voidExpense(${e.id})" title="Remove" aria-label="Remove" style="opacity:1;color:var(--os-text-bad);">✕</button>` : '';
     const receiptRefs = receiptRefsOf(e);
     const baseReceiptLink = receiptRefs.length ? (
       _expenseReceiptLinks(receiptRefs)
         + (_canManageExpenseReceipts(e) ? ` ${_manageExpenseReceiptsButton(e.id)}`
           : (_canAddExpenseReceipt(e) ? ` ${_addExpenseReceiptButton(e.id)}` : ''))
     ) : isGratuity
-      ? `<span class="pill gray" style="font-size:var(--text-2xs);" title="Gifted / promotional author copy (receipt exempt)">Gratuity copy</span>`
+      ? `<span class="pill gray" style="font-size:12.5px;" title="Gifted / promotional author copy (receipt exempt)">Gratuity copy</span>`
       : isRentExpense(e)
-        ? `<span class="pill gray" style="font-size:var(--text-2xs);" title="Rent / lease payment (receipt exempt — verified via lease agreement & bank record)">Lease record</span>`
+        ? `<span class="pill gray" style="font-size:12.5px;" title="Rent / lease payment (receipt exempt — verified via lease agreement & bank record)">Lease record</span>`
         // A gap in the paper trail is the one thing on this row that costs money
         // later, so its Add button is amber (or an amber pill when
         // this person can't add one).
         : (expenseMissingReceipt(e)
-          ? _canAddExpenseReceipt(e) ? '' : `<span class="pill amber" style="font-size:var(--text-2xs);" title="No receipt attached — this is the expense an accountant will ask you to produce at tax time">⚠ No receipt</span>`
-          : `<span class="pill gray" style="font-size:var(--text-2xs);" title="Backed by the reference in the Ref column">Ref on file</span>`)
+          ? _canAddExpenseReceipt(e) ? '' : `<span class="pill amber" style="font-size:12.5px;" title="No receipt attached — this is the expense an accountant will ask you to produce at tax time">⚠ No receipt</span>`
+          : `<span class="pill gray" style="font-size:12.5px;" title="Backed by the reference in the Ref column">Ref on file</span>`)
           + (_canAddExpenseReceipt(e) ? ` ${_addExpenseReceiptButton(e.id, expenseMissingReceipt(e))}` : '');
     // A tracking URL can arrive straight from a carrier API response, so it is
     // external text reaching an href — allow-listed and escaped like any other.
     const trackHref = followableUrl(e.trackingUrl);
     const trackLink = trackHref
-      ? ` <a href="${escapeHtml(trackHref)}" target="_blank" rel="noopener" style="font-size:var(--text-xs);color:var(--text3);" title="Track shipment">· Track</a>`
+      ? ` <a href="${escapeHtml(trackHref)}" target="_blank" rel="noopener" style="font-size:12.5px;color:var(--os-muted);" title="Track shipment">· Track</a>`
       : '';
     const receiptCell = baseReceiptLink + trackLink;
 
@@ -9455,7 +9447,7 @@ function renderExpenses() {
       } else if (_fxRateCache[`${eCur}_CAD`]) {
         baseAmountText = fmt(e.amount * _fxRateCache[`${eCur}_CAD`], 'CAD');
       } else {
-        baseAmountText = '<span style="color:var(--amber);" title="Missing exchange rate">⚠️</span>';
+        baseAmountText = '<span style="color:var(--os-text-warn);" title="Missing exchange rate">⚠️</span>';
       }
       // Audit trail: show the exact rate used and on which date.
       const usedRate = (Number(e.fxRate) > 0) ? Number(e.fxRate) : _fxRateCache[`${eCur}_CAD`];
@@ -9476,11 +9468,11 @@ function renderExpenses() {
       ${selectCell}
       <td class="date-cell">${costIconHtml(e.cat)}${fmtD(e.date) ?? '—'}</td>
       <td class="lead-cell exp-desc">${escapeHtml(e.desc)}${trail}</td>
-      <td><span class="pill gray" style="font-size:var(--text-2xs);">${escapeHtml(e.cat)}</span></td>
+      <td><span class="pill gray" style="font-size:12.5px;">${escapeHtml(e.cat)}</span></td>
       <td class="exp-ref">${escapeHtml(e.ref) || '—'}</td>
       <td>${receiptCell}</td>
-      <td class="r money-cell" style="color:${isSettledReimbursable ? 'var(--text4)' : 'var(--red)'};">${fmt(e.amount, eCur)}</td>
-      ${window.IS_PUBLISHER ? `<td class="r" style="font-family:var(--font-mono);color:var(--text3);"${baseAmountTitle ? ` title="${baseAmountTitle}"` : ''}>${baseAmountText}</td>` : ''}
+      <td class="r money-cell" style="color:${isSettledReimbursable ? 'var(--os-muted)' : 'var(--os-text-bad)'};">${fmt(e.amount, eCur)}</td>
+      ${window.IS_PUBLISHER ? `<td class="r" style="font-family:var(--os-font);color:var(--os-muted);"${baseAmountTitle ? ` title="${baseAmountTitle}"` : ''}>${baseAmountText}</td>` : ''}
       <td>${statusCell}</td>
       <td>${actionCell}</td>
     </tr>`;
@@ -9598,7 +9590,7 @@ async function onExpenseCurrencyChange() {
   if (resultSpan) {
     resultSpan.style.display = 'inline';
     resultSpan.textContent = '(fetching rate...)';
-    resultSpan.style.color = 'var(--text3)';
+    resultSpan.style.color = 'var(--os-muted)';
   }
 
   const key = `${cur}_${native}`;
@@ -9622,7 +9614,7 @@ async function onExpenseCurrencyChange() {
   } else {
     if (resultSpan) {
       resultSpan.textContent = '(rate unavailable)';
-      resultSpan.style.color = 'var(--red)';
+      resultSpan.style.color = 'var(--os-text-bad)';
     }
     _expenseFxRate = null;
     _expenseFxRateCur = '';
@@ -9638,7 +9630,7 @@ function calcExpenseFx() {
   const converted = amt * _expenseFxRate;
 
   resultSpan.textContent = `≈ ${fmt(converted, book.currency)}`;
-  resultSpan.style.color = 'var(--gold)';
+  resultSpan.style.color = 'var(--os-ink)';
 }
 
 /**

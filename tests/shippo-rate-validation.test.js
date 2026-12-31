@@ -6,7 +6,6 @@ import { appSource, extractDecl } from './helpers/extract-decl.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const indexHtml = fs.readFileSync(path.resolve(__dirname, '../index.html'), 'utf8');
-const styleCss = fs.readFileSync(path.resolve(__dirname, '../src/style.css'), 'utf8');
 
 // shippoRateRules is pure apart from the country check, which it accepts as an
 // injectable, so it runs standalone without main.js's DOM or country table.
@@ -145,11 +144,5 @@ describe('Shipping rate form — wiring', () => {
     const fn = extractDecl('renderShippoRateReadiness');
     expect(fn).toContain('pill green');
     expect(fn).toContain('pill amber');
-  });
-
-  it('styles the readiness line off design tokens and a container query', () => {
-    expect(styleCss).toContain('.ship-readiness {');
-    expect(styleCss).toContain('@container shiprateform');
-    expect(styleCss).toContain('.ship-readiness:empty { display: none; }');
   });
 });

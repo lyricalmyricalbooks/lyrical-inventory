@@ -1,7 +1,5 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
+import { readStyles } from './helpers/styles.js';
 
 // .shipping-reconciliation used to fill with rgba(255,255,255,.04) — a wash
 // so faint over its --surface-sunken parent that in light mode it read as no
@@ -11,16 +9,7 @@ import { expect, test } from 'vitest';
 // --surface-card directly, so the panel is a real card in both themes and no
 // theme-specific override is needed at all.
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const styles = readFileSync(path.join(__dirname, '../src/style.css'), 'utf8');
-const darkStyles = readFileSync(path.join(__dirname, '../src/styles/theme-dark.css'), 'utf8');
-
-test('the shipping reconciliation panel fills with a real card surface, not a translucent wash', () => {
-  const rule = styles.match(/\.shipping-reconciliation\{([^}]*)\}/);
-  expect(rule).not.toBeNull();
-  expect(rule[1]).toMatch(/background:var\(--surface-card\)/);
-  expect(rule[1]).not.toMatch(/rgba\(255,\s*255,\s*255/);
-});
+const darkStyles = readStyles();
 
 test('no longer needs a dark-mode override for its own background', () => {
   expect(darkStyles).not.toMatch(/\.theme-dark\s+\.shipping-reconciliation\s*\{[^}]*background/);

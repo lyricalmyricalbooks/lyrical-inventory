@@ -16,6 +16,7 @@ const featureDir = path.join(root, 'src/features');
 // withActiveBook helpers come from there now, which imports nothing.
 const MAIN_IMPORT_BUDGET = {
   'bento.js': 0,
+  'page-head.js': 0,
   // 17 -> 8 when the Customers tab moved out to customers.js: the six
   // mailing-list / campaign names Open Call used now come from that sibling,
   // and the template-editor helpers (parseMarkdownToHtml and friends) moved in
@@ -196,7 +197,11 @@ const MAIN_IMPORT_BUDGET = {
   // write through saveState and recomputeAfters, log to the scan log, and
   // refuse to revert a sale the website owns (WEBSITE_SALE_LOCKED); plus
   // $ / showToast / today.
-  'website-orders.js': 8,
+  // 8 -> 9 for switchTab: "Buy the label" on an order opens Shipping with that order in it.
+  'website-orders.js': 9,
+  // Written as feature modules from the start; both are handed what they need.
+  'needs-you.js': 0,
+  'store-next-step.js': 0,
   // Set at creation. The switcher shows only for the publisher in their own
   // view (isPublisherSession, isAuthor) and says so with a toast; a deep link
   // from the website finds the order's sales in the books (BOOKS, BOOK_LIST,
@@ -349,6 +354,8 @@ describe('feature module boundary', () => {
 // description of the module rather than a better one. So it gets its own floor,
 // still high enough that the module cannot quietly decay into a stray helper.
 const MIN_EXPORTS = {
+  // One job: the name and line at the top of every page.
+  'page-head.js': 1,
   // One tab in the Tax Centre: draw it. Everything else is a registered action.
   'stock-count.js': 3,
   'gst-return.js': 2,
@@ -429,6 +436,10 @@ const MIN_EXPORTS = {
   // The BookNet page: draw it, repaint it when the books change, and open one
   // book's details from the Edit book form.
   'booknet.js': 3,
+  // One line of what waits for the owner: work it out, draw it, wire it.
+  'needs-you.js': 3,
+  // The black button on a shop's card: where it leads, and its markup.
+  'store-next-step.js': 2,
 };
 
 describe('feature modules are the only home of what they own', () => {

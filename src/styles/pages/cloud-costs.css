@@ -1,0 +1,38 @@
+.cc-tiles { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 12px; margin: 16px 0 12px }
+.cc-name { display: flex; flex-direction: column; gap: 2px; min-width: 0 }
+.cc-bar { height: 8px; background: var(--os-inset); border-radius: var(--os-r-pill); overflow: hidden; --on: var(--os-tile) }
+.cc-chev { display: inline-block; width: 14px; line-height: 1; text-align: center; color: var(--os-muted) }
+.cc-none { margin: 0; font-size: 13px; color: var(--os-muted) }
+.cc-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 2px 0; font-size: 13px; color: var(--os-muted) }
+.cc-notice { display: flex; gap: 16px; align-items: flex-start; margin: 16px 0 12px }
+.cc-notice-icon { flex: none; width: 40px; height: 40px; display: grid; place-items: center }
+.cc-sk-card { display: grid; gap: 16px; padding: 24px }
+@media (max-width: 768px) {
+  .cc-tiles { grid-template-columns: 1fr 1fr }
+  .cc-tile-v { font-size: 24px }
+  .cc-hd { padding-left: 16px; padding-right: 16px }
+  .cc-row { padding-left: 16px; padding-right: 16px; grid-template-columns: 10px minmax(0, 1fr) auto 14px; row-gap: 8px }
+  .cc-bar { grid-column: 2 / 4; grid-row: 2 }
+  .cc-amt { grid-column: 3; grid-row: 1 }
+  .cc-chev { grid-column: 4; grid-row: 1 }
+  .cc-stack { margin-left: 16px; margin-right: 16px }
+  .cc-detail { padding-left: calc(16px + 10px + 12px); padding-right: 16px }
+}
+.cc-tile-v small { font-size: 13px; color: var(--os-muted); font-weight: 500; margin-left: 4px }
+.cc-hd span { font-size: 13px; color: var(--os-muted) }
+.cc-bar i { display: block; height: 100%; border-radius: var(--os-r-pill) }
+.cc-items td { padding: 8px 0; border-top: 1px solid var(--os-hair); color: var(--os-muted) }
+.cc-notice h3 { margin: 0 0 4px }
+.cc-notice p { margin: 0; font-size: 13px; color: var(--os-muted); line-height: 1.5 }
+.cc-sk span, .cc-sk-card span { display: block; height: 12px; border-radius: var(--os-r-mini); background: var(--os-inset); --on: var(--os-tile) }
+.cc-lead .settings-home-intro { margin: 0 }
+.cc-row-wrap:first-of-type, .cc-items tr:first-child td { border-top: 0 }
+.cc-items td:last-child { text-align: right; color: var(--os-ink); font-variant-numeric: tabular-nums; font-weight: 500 }
+.cc-sk span:nth-child(2) { height: 26px; width: 60% }
+.cc-sk span:nth-child(3) { width: 80% }
+.cc-row[aria-expanded="true"] .cc-chev { transform: rotate(90deg) }
+.cc-notice.is-warn .cc-notice-icon { background: var(--os-apricot); color: var(--os-text-warn); font-weight: 700 }
+@media (max-width: 768px) {
+  .cc-tiles .cc-tile:first-child { grid-column: 1 / -1 }
+  .cc-tile:first-child .cc-tile-v { font-size: 30px }
+}

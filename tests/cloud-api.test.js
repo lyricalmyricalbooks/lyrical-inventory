@@ -113,7 +113,7 @@ describe('cloud-api.js', () => {
       ? { vertex: { enabled: true, model: 'example-model' } }
       : { pending: 0, failed: 2 };
     await renderCloudServices();
-    expect(document.body.textContent).toContain('Needs attention');
+    expect(document.body.textContent).toContain('Needs you');
     expect(document.body.textContent).toContain('example-model');
     expect(document.body.textContent).not.toContain('Gemini receipt AI key');
     expect(document.querySelector('#cs-outbox-drain').hidden).toBe(true);

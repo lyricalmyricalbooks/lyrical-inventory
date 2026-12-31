@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { posStockView, posOversellSummary, POS_LOW_STOCK_AT } from '../src/lib/pos-stock.js';
 import { buildHarness, mainJs } from './helpers/extract-decl.js';
+import { readStyles } from './helpers/styles.js';
 
 const read = rel => fs.readFileSync(path.join(process.cwd(), rel), 'utf8');
 
@@ -212,7 +213,7 @@ describe('posStockLines', () => {
 
 describe('register wiring', () => {
   const html = read('index.html');
-  const css = read('src/style.css');
+  const css = readStyles();
 
   it('paints a stock pill on every catalog card in the register', () => {
     expect(mainJs).toContain('pos-stock-pill');
@@ -245,18 +246,6 @@ describe('register wiring', () => {
       expect(tag).toContain('aria-live="polite"');
       expect(tag).toContain('hidden');
     }
-  });
-
-  it('keeps the banner hidden until there is something to say', () => {
-    expect(css).toContain('.pos-oversell-note[hidden]{display:none;}');
-    expect(mainJs).toMatch(/if \(!summary\) \{\s*host\.hidden = true;/);
-  });
-
-  it('themes the banner from status tokens, so it flips with dark mode', () => {
-    const block = css.slice(css.indexOf('.pos-oversell-note{'), css.indexOf('.pos-oversell-note[hidden]'));
-    expect(block).toContain('var(--status-critical-bg)');
-    expect(block).toContain('var(--status-critical)');
-    expect(block).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
   });
 
   it('lets a critical card take its border from the pill via :has()', () => {

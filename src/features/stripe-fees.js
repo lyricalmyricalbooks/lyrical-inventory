@@ -42,7 +42,6 @@ import {
   buildStripeFeeReport, busiestMonth, compareWithPriorYear, describeAge, effectiveRate,
   ledgerFilingStatus, ledgerRowsFromReport, mergeReportYears, REPORT_VERSION, SALES_TYPES,
 } from '../lib/stripe-fees-report.js';
-import '../styles/stripe-fees.css';
 
 // ── STRIPE FEES BY YEAR
 function _stripeMinorToMajor(amt, cur) {

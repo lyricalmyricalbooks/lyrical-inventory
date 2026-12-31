@@ -1,0 +1,44 @@
+/* The page itself, and what every plain element looks like. Values come from one-style.css. */
+/* Archivo travels with the app, so the lettering is right on the first offline start too (SIL Open Font License). */
+/* The small pictures (⚠ ✓ and the like) are drawn in one weight, never as colour emoji. */
+@font-face { font-family: 'Archivo'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('../fonts/NotoEmoji-subset.woff2') format('woff2'); unicode-range: U+231B,U+23F0,U+23F1,U+23F3,U+23F8,U+2600,U+2601,U+264A,U+2696,U+2699,U+26A0,U+26A1,U+2705,U+2708,U+2709,U+270D,U+270F,U+2728,U+274C,U+2753,U+2795,U+2B06,U+2B07,U+1F30D,U+1F30E,U+1F310,U+1F341,U+1F381,U+1F389,U+1F39A,U+1F3A8,U+1F3AF,U+1F3E2,U+1F3E6,U+1F3EA,U+1F3EC,U+1F3ED,U+1F3F7,U+1F441,U+1F464,U+1F465,U+1F4A1,U+1F4AC,U+1F4B0,U+1F4B1,U+1F4B3,U+1F4B7,U+1F4B8,U+1F4BE,U+1F4C1,U+1F4C2,U+1F4C4,U+1F4C5,U+1F4C8,U+1F4C9,U+1F4CA,U+1F4CB,U+1F4CC,U+1F4CD,U+1F4CE,U+1F4D0,U+1F4D1,U+1F4D2,U+1F4D6,U+1F4D8,U+1F4DA,U+1F4DD,U+1F4E1,U+1F4E3,U+1F4E4,U+1F4E5,U+1F4E6,U+1F4E7,U+1F4E8,U+1F4EC,U+1F4ED,U+1F4EE,U+1F4F1,U+1F4F2,U+1F4F4,U+1F4F6,U+1F4F7,U+1F500,U+1F501,U+1F504,U+1F507,U+1F50C,U+1F50D,U+1F50E,U+1F510,U+1F512,U+1F514,U+1F515,U+1F516,U+1F517,U+1F527,U+1F550,U+1F551,U+1F552,U+1F558,U+1F5A8,U+1F5BC,U+1F5C2,U+1F5C3,U+1F5C4,U+1F5D1,U+1F5D3,U+1F5FA,U+1F64B,U+1F680,U+1F69A,U+1F6A8,U+1F6AB,U+1F6CD,U+1F6D2,U+1F7E8,U+1F916,U+1F91D,U+1F9EA,U+1F9FE,U+1FA84, U+FE0F }
+@font-face { font-family: 'Archivo'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('../fonts/Archivo-Variable-latin-ext.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF }
+@font-face { font-family: 'Archivo'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('../fonts/Archivo-Variable-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD }
+:root {
+  --mnav-h: 74px; --on: var(--os-tile); --shadow: var(--os-menu-shadow); --book-kpi-rail-width: 37rem;
+  --book-accent: var(--os-ink) !important; --book-accent-light: var(--os-inset) !important;
+  /* corners smaller than a field: a pictured book's spine and edge, a small badge or thumbnail, a bar in a chart */
+  --os-r-cover: 3px 8px 8px 3px; --os-r-badge: 8px; --os-r-mini: 6px;
+  --search-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2367635b' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-4-4'/%3E%3C/svg%3E");
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2367635b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+[data-theme="dark"] { color-scheme: dark; --search-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a9a498' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-4-4'/%3E%3C/svg%3E"); --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a9a498' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
+@font-face { font-family: 'DM Mono'; font-weight: 400; font-display: swap; src: url('../fonts/DMMono-Regular-latin.woff2') format('woff2') } /* invoices */
+@font-face { font-family: 'DM Mono'; font-weight: 500; font-display: swap; src: url('../fonts/DMMono-Medium-latin.woff2') format('woff2') }
+*, *::before, *::after { box-sizing: border-box }
+html { background: var(--os-ground); overflow-wrap: break-word; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; font-variant-emoji: text; --on: var(--os-tile) }
+body { margin: 0; min-height: 100dvh; background: var(--os-ground); color: var(--os-ink); font: var(--os-body); overscroll-behavior-y: none; -webkit-font-smoothing: antialiased; --on: var(--os-tile) }
+:where(h1, h2, h3, h4, p, ul, ol, dl, dd, figure) { margin: 0; padding: 0 }
+:where(h1, h2, h3, h4) { font: var(--os-card-title); letter-spacing: -.02em; color: var(--os-ink) }
+:where(button, input, select, textarea) { font: inherit; color: inherit; margin: 0 }
+:where(button) { cursor: pointer; background: none; border: 0; padding: 0; touch-action: manipulation }
+table { border-collapse: collapse; width: 100% }
+a { color: inherit }
+b, strong { font-weight: 600 }
+.ic { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round }
+[hidden] { display: none !important }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+:focus-visible { outline: 2px solid var(--os-focus); outline-offset: 2px }
+::selection { background: var(--os-apricot); color: var(--os-on-colour) }
+@media (prefers-reduced-motion: no-preference) {
+  button, a, summary, input, select, textarea { transition: background-color .15s, color .15s, border-color .15s, opacity .15s }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important } }
+@media (max-width: 768px) { html { scroll-padding-bottom: calc(100px + env(safe-area-inset-bottom)) } body { overflow-x: hidden } }
+
+/* ---- the rest ---- */
+@media (max-width: 768px) {
+  body { overflow-x: hidden }
+  html { scroll-padding-bottom: calc(100px + env(safe-area-inset-bottom)) }
+}
+body { overscroll-behavior-y: none; min-height: 100dvh; background: var(--os-ground); color: var(--os-ink); --on: var(--os-tile) }

@@ -29,7 +29,7 @@ describe('Problems this week', () => {
   it('says how often, where, for whom and when last', () => {
     const [expense, crash] = summarizeProblems(rows, NOW);
     expect(problemMeta(expense, NOW)).toBe('2 times · on Expenses and Receipts · last 2 hrs ago');
-    expect(problemMeta(crash, NOW)).toBe('Once · on Event POS · for an author · last 5 hrs ago');
+    expect(problemMeta(crash, NOW)).toBe('Once · on Sell · for an author · last 5 hrs ago');
   });
 
   it('shows all clear, a list, or that it couldn’t load', () => {

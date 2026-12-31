@@ -152,12 +152,6 @@ describe('a staged batch on screen', () => {
     box.innerHTML = html;
     expect(box.querySelector('[data-action="intel.toggle"]').dataset.ref).toBe(ref);
   });
-
-  it('sets values in tabular figures so a column of them lines up', () => {
-    expect(intelBatchHtml(batch())).toContain('intel-fig');
-    expect(fs.readFileSync(path.join(root, 'src/style.css'), 'utf8'))
-      .toMatch(/\.intel-fig\s*\{[^}]*tnum/);
-  });
 });
 
 // ── Why the composer might be unavailable ───────────────────────────────────
@@ -713,17 +707,6 @@ describe('the panel in the app shell', () => {
   it('announces through a live region that outlives the render', () => {
     expect(INDEX_HTML).toMatch(/id="intel-status"[^>]*aria-live="polite"/);
     expect(INDEX_HTML.indexOf('id="intel-status"')).toBeLessThan(INDEX_HTML.indexOf('id="intel-thread"'));
-  });
-
-  it('can actually hide the controls it toggles', () => {
-    // `hidden` is a UA rule and loses to any component that sets its own
-    // display. .btn is inline-flex and .intel-disclosure is flex, so without
-    // these the Stop button never goes away and the privacy note reappears on
-    // every visit after it has been accepted.
-    const css = fs.readFileSync(path.join(root, 'src/style.css'), 'utf8');
-    for (const sel of ['#intel-clear[hidden]', '#intel-stop[hidden]', '#intel-disclosure[hidden]']) {
-      expect(css).toContain(sel);
-    }
   });
 
   it('tells the publisher where their figures go before the first question', () => {

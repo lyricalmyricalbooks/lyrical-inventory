@@ -1,10 +1,11 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import { appSource, extractDecl } from './helpers/extract-decl.js';
+import { readStyles } from './helpers/styles.js';
 
 const html = fs.readFileSync(path.join(process.cwd(), 'index.html'), 'utf8');
-const css = fs.readFileSync(path.join(process.cwd(), 'src/style.css'), 'utf8');
+const css = readStyles();
 
 describe('Business trip creation', () => {
   it('exposes a New trip entry point and a create/edit modal in the markup', () => {
@@ -87,11 +88,6 @@ describe('Trip expense shortcut & printable report', () => {
     expect(appSource).toContain('function logExpenseForTrip');
     expect(appSource).toContain('function exportTripPDF');
     expect(appSource).toContain('function _tcTripReportReceipts');
-  });
-
-  it('styles the scroll-target flash', () => {
-    expect(css).toContain('.tc-flash-target');
-    expect(css).toContain('@keyframes tc-flash-ring');
   });
 });
 

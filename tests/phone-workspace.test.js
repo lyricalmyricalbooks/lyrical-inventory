@@ -42,21 +42,17 @@ test('rapid navigation cancels an old restoration and clearing drops saved posit
   expect(win.scrollTo).toHaveBeenCalledWith({ top: 0, left: 0, behavior: 'instant' });
 });
 
-test('compact account moves original controls and sync chip, then restores desktop and author views', async () => {
-  document.body.innerHTML = '<div id="app" class="pub-shell"><header class="app-header"><div id="original"><button id="profile-toggle-group">Profile</button><button id="role-toggle-btn" style="display:none">Role</button></div><div id="phone-account-tools"></div></header></div><div id="sync-chip" hidden>Offline</div>';
+test('on a phone the sync chip sits under the top bar, and goes home everywhere else', async () => {
+  document.body.innerHTML = '<div id="app" class="pub-shell"><header class="app-header"></header></div><div id="sync-chip" hidden>Offline</div>';
   const media = { matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() };
-  const root = document.getElementById('app'), profile = document.getElementById('profile-toggle-group');
-  const click = vi.fn(); profile.addEventListener('click', click);
+  const root = document.getElementById('app'), chip = document.getElementById('sync-chip');
   const cleanup = initPhoneWorkspace(root, { matchMedia: () => media });
-  expect(profile.parentElement.id).toBe('phone-account-tools'); profile.click(); expect(click).toHaveBeenCalledOnce();
-  expect(document.getElementById('role-toggle-btn').style.display).toBe('none');
-  expect(document.getElementById('sync-chip').previousElementSibling.className).toBe('app-header');
-  expect(document.getElementById('sync-chip').hidden).toBe(true);
+  expect(chip.previousElementSibling.className).toBe('app-header');
+  expect(chip.hidden).toBe(true);
   root.classList.remove('pub-shell'); await Promise.resolve();
-  expect(profile.parentElement.id).toBe('original');
+  expect(chip.parentElement).toBe(document.body);
   root.classList.add('pub-shell'); await Promise.resolve();
   media.matches = false; media.addEventListener.mock.calls[0][1]();
-  expect(profile.parentElement.id).toBe('original');
-  expect(document.getElementById('sync-chip').parentElement).toBe(document.body);
+  expect(chip.parentElement).toBe(document.body);
   cleanup(); expect(media.removeEventListener).toHaveBeenCalled();
 });

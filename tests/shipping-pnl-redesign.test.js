@@ -3,11 +3,12 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { describe, expect, it } from 'vitest';
 import { appSource } from './helpers/extract-decl.js';
+import { readStyles } from './helpers/styles.js';
 
 const filename = fileURLToPath(import.meta.url);
 const dirname = path.dirname(filename);
 const mainContent = appSource;
-const styleContent = fs.readFileSync(path.resolve(dirname, '../src/style.css'), 'utf8');
+const styleContent = readStyles();
 
 describe('Shipping P&L dashboard redesign', () => {
   it('uses an operational dashboard structure instead of inline card styling', () => {

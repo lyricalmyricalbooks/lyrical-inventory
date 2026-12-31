@@ -15,7 +15,7 @@ import './answers.css';
 const CONVERSATION = ['#intel-disclosure', '#intel-privacy-line', '#intel-notice', '.intel-panel'];
 const JUST_NOW = 3600000;
 const el = (id) => document.getElementById(id);
-const wide = () => window.matchMedia?.('(min-width: 900px)').matches !== false;
+const wide = () => window.matchMedia?.('(min-width: 1024px)').matches !== false;
 
 /**
  * host: { uid, esc, patch(node, html), listen, records(), needs(), ready(), resting(), busyWith() (a card is being

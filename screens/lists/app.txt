@@ -301,6 +301,7 @@ fold:src/main.js#_reconNeedCard/details[sp-order]
 fold:src/main.js#renderImportNotice/details[hist-past-imports]
 fold:src/main.js#renderReconcile/details[recon-fold recon-done]
 menu:index.html#page/div[book-dropdown-menu]
+menu:index.html#page/div[cust-more-menu]
 menu:index.html#page/div[custom-ship-dest-menu]
 menu:index.html#page/div[edit-exp-trip-menu]
 menu:index.html#page/div[hmenu-account]
@@ -315,12 +316,14 @@ menu:src/agent/home.js#createHome/div[cl-menu ag-jobs-menu]
 menu:src/features/bank-check.js#answerButtons/div[bank-more-menu]
 menu:src/features/fair-setup.js#copyHtml/div[fs-copy]
 menu:src/features/fair-setup.js#moreMenuHtml/div[fs-more]
+menu:src/features/money-links.js#trailMenuHtml/div[cl-menu]
 menu:src/features/opencall.js#ocTopbarHtml_/div[oc-more-menu]
 menu:src/features/opencall.js#ocTopbarHtml_/div[oc-project-menu]
 menu:src/features/receipt-finder.js#renderDraft/div[finder-review]
 menu:src/lib/bank-enterprise-view.js#rowHtml/div[bank-more-menu]
 menu:src/lib/bank-month-view.js#monthActions/div[bank-more-views]
 menu:src/lib/settle-up-view.js#settleByHandMenu/div[settle-menu]
+page:all-overview
 page:all-overview
 page:backups
 page:bigcartel
@@ -480,7 +483,6 @@ popup:src/lib/batch-shipping.js#buildLabelPrintPage/div[sheet]
 popup:src/lib/phone-books.js#phoneBooksHtml/div[phone-sheet phone-rank]
 popup:src/main.js#showThanksPopup/div[overlay thanks-overlay]
 popup:src/main.js#showThanksPopup/div[thanks-riso]
-print:index.html
 print:src/features/bank-check.js
 print:src/features/fair-kit.js
 print:src/features/inventory-valuation.js
@@ -494,8 +496,7 @@ print:src/lib/hand-label.js
 print:src/lib/print-look.js
 print:src/lib/tax-pack.js
 print:src/main.js
-print:src/style.css
-print:src/styles/theme-dark.css
+print:src/styles/paper.css
 tab:index.html#page/button[bc-btn-subtab-orders]
 tab:index.html#page/button[bc-btn-subtab-products]
 tab:index.html#page/button[bigcartel-tab-btn]

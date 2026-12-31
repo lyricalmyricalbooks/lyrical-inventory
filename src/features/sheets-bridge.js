@@ -1210,12 +1210,12 @@ function renderSheetsLog() {
     b.innerHTML = `
       <tr>
         <td colspan="5" style="padding:0;border:none;">
-          <div class="empty-state sheets-empty-state" style="padding:var(--space-6) var(--space-4);text-align:center;">
+          <div class="empty-state sheets-empty-state" style="padding:32px 16px;text-align:center;">
             <div class="e-icon" aria-hidden="true">📊</div>
-            <strong style="font-size:var(--text-base);font-weight:700;color:var(--content-primary);display:block;margin-bottom:var(--space-1);">Nothing sent yet</strong>
-            <p style="font-size:var(--text-xs);color:var(--content-secondary);max-width:400px;margin:0 auto var(--space-3);line-height:var(--leading-snug);">Each sale and expense sent to your Google Sheet shows here.</p>
-            <div style="display:flex;justify-content:center;gap:var(--space-2);flex-wrap:wrap;">
-              <button type="button" class="btn sm gold" onclick="testSheets()" style="min-height:var(--target-min);display:inline-flex;align-items:center;gap:6px;" title="Test connection to Google Sheets">
+            <strong style="font-size:14px;font-weight:700;color:var(--os-ink);display:block;margin-bottom:4px;">Nothing sent yet</strong>
+            <p style="font-size:12.5px;color:var(--os-second);max-width:400px;margin:0 auto 12px;line-height:1.45;">Each sale and expense sent to your Google Sheet shows here.</p>
+            <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn sm gold" onclick="testSheets()" style="min-height:44px;display:inline-flex;align-items:center;gap:6px;" title="Test connection to Google Sheets">
                 <span aria-hidden="true">🔄</span>
                 <span>Test the link</span>
               </button>
@@ -1250,7 +1250,7 @@ function renderSheetsLog() {
     html += `<tr><td colspan="5" class="sheets-pager">
       <button class="btn sm" onclick="_syncLogPage=Math.max(0,_syncLogPage-1);renderSheetsLog()" ${_syncLogPage === 0 ? 'disabled' : ''}>← Prev</button>
       <span class="sheets-page-label">Page ${_syncLogPage + 1} of ${totalPages}</span>
-      <button class="btn sm" onclick="_syncLogPage=Math.min(${totalPages - 1},_syncLogPage+1);renderSheetsLog()" ${_syncLogPage === totalPages - 1 ? 'disabled' : ''}>Next →</button>
+      <button class="btn sm" onclick="_syncLogPage=Math.min(${totalPages - 1},_syncLogPage+1);renderSheetsLog()" ${_syncLogPage === totalPages - 1 ? 'disabled' : ''}>Next</button>
     </td></tr>`;
   }
   b.innerHTML = html;

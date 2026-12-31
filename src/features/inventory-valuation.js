@@ -29,7 +29,7 @@ import { posCadRate } from './pos.js';
 import { makeEventId, syncToSheets } from './sheets-bridge.js';
 import { coverHtml } from './bento.js';
 import { closeM, openM } from '../lib/modal.js';
-import { fmtD } from '../lib/dates.js';
+import { fmtPaperD } from '../lib/dates.js';
 import { escapeHtml } from '../lib/html.js';
 import { csvCell } from '../lib/csv.js';
 import { downloadCsv } from '../lib/download.js';
@@ -550,7 +550,7 @@ function printInventoryValuationReport() {
   }).join('');
 
   printWin.document.write(printPage({
-    title: 'Stock value', wide: true, when: fmtD(today()), about: `${totals.totalTitles} title${totals.totalTitles === 1 ? '' : 's'}, in Canadian dollars`,
+    title: 'Stock value', wide: true, when: fmtPaperD(today()), about: `${totals.totalTitles} title${totals.totalTitles === 1 ? '' : 's'}, in Canadian dollars`,
     body: `${printTiles([
       { label: 'What it cost to make', value: cad(totals.totalAssetValueCostCAD), tint: 'mint', note: 'Every unsold copy' },
       { label: 'Worth at full price', value: cad(totals.totalAssetValueRetailCAD), tint: 'sky', note: 'If every copy sells' },

@@ -2,9 +2,10 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
+import { readStyles } from './helpers/styles.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const phone = readFileSync(path.join(__dirname, '../src/styles/phone.css'), 'utf8');
+const phone = readStyles();
 
 test('phone Manual entry keeps the currency picker and price on one row', () => {
   const block = phone.match(/#tab-manual \.price-inline\s*\{([^}]*)\}/);

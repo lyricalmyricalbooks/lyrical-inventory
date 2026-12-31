@@ -24,7 +24,7 @@ const sources = {
 
 describe('searchEverything', () => {
   it('finds nothing for an empty search, and offers no website row', () => {
-    expect(searchEverything('   ', sources)).toEqual({ query: '', appBooks: [], websiteBooks: [], orders: [], websiteSearch: null });
+    expect(searchEverything('   ', sources)).toEqual({ query: '', pages: [], customers: [], appBooks: [], websiteBooks: [], orders: [], websiteSearch: null });
   });
 
   it('finds this app’s books and the website’s, each website key once, and always ends with the website search', () => {

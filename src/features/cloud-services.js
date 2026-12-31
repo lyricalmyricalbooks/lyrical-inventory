@@ -6,7 +6,7 @@
 //   - Non-secret Cloud settings (server-side AI models, Plaid env, mail provider)
 //   - Secret Manager readiness checklist (never displays secret values)
 //   - Collapsed Advanced / legacy drawer: per-feature rollback switches & PLAID_ITEMS import
-import '../styles/cloud-services.css';
+import '../styles/pages/cloud-services.css';
 import { escapeHtml } from '../lib/html.js';
 import { moreIconHtml } from '../lib/more-icons.js';
 import { isTestProfileActive } from '../lib/test-profile.js';
@@ -98,7 +98,7 @@ async function renderCloudServices() {
       </div>
       <div class="cs-tile ${inTestProfile ? '' : sheetLinked && !sheetProblem ? 'is-ok' : 'is-warn'}">
         <span class="cs-tile-ic" aria-hidden="true">${moreIconHtml('table')}</span><span class="cs-tile-label">Google Sheet</span>
-        <span class="cs-tile-value">${inTestProfile ? 'Simulated' : sheetError ? 'Check failed' : sheetProblem ? 'Needs attention' : sheetLinked ? 'Linked' : 'Not linked'}</span>
+        <span class="cs-tile-value">${inTestProfile ? 'Simulated' : sheetError ? 'Check failed' : sheetProblem ? 'Needs you' : sheetLinked ? 'Linked' : 'Not linked'}</span>
         <span class="cs-tile-sub">${inTestProfile ? 'Using local mock sheet' : sheetError ? 'Sync status unavailable' : sheetStatus?.lastError ? escapeHtml(sheetStatus.lastError) : sheetStatus ? `${Number(sheetStatus.pending || 0)} pending · ${Number(sheetStatus.failed || 0)} failed` : (sheetLinked ? 'Saved in Cloud config' : 'Paste your Sheet URL below')}</span>
       </div>
       <div class="cs-tile ${inTestProfile ? '' : (mailMode === 'transactional' ? Boolean(aiStatus?.mailConfigured) : googleConnected) ? 'is-ok' : 'is-warn'}">
@@ -169,7 +169,7 @@ async function renderCloudServices() {
           <div class="cs-head-copy">
             <h3>Google Sheet sync</h3>
           </div>
-          <button type="button" class="btn sm" data-action="settings.open" data-part="sync">Open Sync log →</button>
+          <button type="button" class="btn sm" data-action="settings.open" data-part="sync">Open Sync log</button>
         </div>
         <details class="cs-details is-inner" ${sheetLinked ? '' : 'open'}>
           <summary class="cs-details-summary">
@@ -240,7 +240,7 @@ async function renderCloudServices() {
         </div>
         <div class="cs-note-row">
           <p>Choose the model for Intelligence and receipt scans.</p>
-          <button type="button" class="btn sm" data-action="settings.open" data-part="ai">AI and receipts →</button>
+          <button type="button" class="btn sm" data-action="settings.open" data-part="ai">AI and receipts</button>
         </div>
         </div>
       </details>

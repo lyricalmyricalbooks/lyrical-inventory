@@ -1,31 +1,7 @@
 // Must stay the first import: isolates the Test Profile before anything else runs.
 import { TEST_PROFILE_ACTIVE } from './test-profile-boot.js';
-// Design system foundation (tokens + interaction baseline) loads first so that
-// unlayered legacy rules in style.css keep winning on any conflict.
-import './styles/system.css';
-import './style.css';
-// Dark theme loads LAST: it re-points the primitives every rule above resolves
-// against, and its component corrections have to out-specify style.css.
-import './styles/theme-dark.css';
-import './styles/phone.css';
-// The Riso phone redesign sits on top of the phone layer above.
-import './styles/phone-riso.css';
-// Folio, the visual layer, goes on top of everything (src/styles/folio.css).
-import './styles/folio.css';
-// Colophon bento, the last layer: the same look as the website's admin (src/styles/colophon.css).
-import './styles/colophon.css';
-import './styles/colophon-pages.css';
-import './styles/colophon-craft.css';
-import './styles/colophon-craft-pages.css';
-import './styles/colophon-refine.css';
-import './styles/colophon-popups.css';
-import './styles/colophon-filled.css';
-import './styles/colophon-rooms.css';
-import './styles/colophon-lists.css';
-import './styles/colophon-more.css';
-import './styles/fair-setup.css';
-import './styles/stock-count.css';
-import './styles/opencall-own.css';
+// The app's one look, shared with the website's admin (src/styles/CLAUDE.md).
+import './styles/index.css';
 import { coverHtml, moveHtml, personHtml, renderTodayBento, showOnlyTodo, storeBarHtml, todoBoardHtml } from './features/bento.js';
 import { plural } from './lib/plural.js';
 import { moreIconFor, moreIconHtml, settingsIconFor } from './lib/more-icons.js';
@@ -65,11 +41,14 @@ import { classifyImportRows, importBatches, importDateIssues, newImportId, parse
 import { ensureXlsx, loadExternalScript } from './lib/external-scripts.js';
 import { renderQrCode } from './lib/qrcode.js';
 import { buildActivityFeed } from './lib/activity-feed.js';
+import { initNeedsYou, renderNeedsYou } from './features/needs-you.js';
+import { setPageHead } from './features/page-head.js';
+import { storeStepsHtml } from './features/store-next-step.js';
 import { buildAttentionSignals, SIGNAL_GROUPS, GROUP_LABELS, isUrgent } from './lib/attention-signals.js';
 import { stripeChargeOfRow, findSaleForCharge, saleTrail } from './lib/money-trail.js';
 import { authorExpensesOwed, storesOwedTotals, moneyTotalText } from './lib/money-totals.js';
 import { ledgerCheckSummary, openLedgerChecks } from './features/ledger-checks.js';
-import { initMoneyLinks, registerMoneyOpener, setMoneyLinkNotifier, whenDrawn, spotlight, findByData, trailHtml, moneyLinkHtml, moneyWorkWaiting } from './features/money-links.js';
+import { initMoneyLinks, registerMoneyOpener, setMoneyLinkNotifier, whenDrawn, spotlight, findByData, trailMenuHtml, moneyLinkHtml, moneyWorkWaiting } from './features/money-links.js';
 import {
   RECEIPT_SCAN_SCHEMA,
   _applyScanCategory,
@@ -351,11 +330,9 @@ import {
   PICKER_CURRENCIES,
 } from './lib/money.js';
 import {
-  getContrastSafeText,
   getPaperSafeText,
   getAccentFillPair,
   hexToRgba,
-  lightenColor,
 } from './lib/color.js';
 import { sumMoney } from './lib/cents.js';
 import { noteAiOff } from './lib/ai-switch.js';
@@ -854,7 +831,6 @@ import {
   emailCustomerSegment,
   emailMailingList,
   copyMailingListEmails,
-  exportMailingListCsv,
   exportMailingListCSV,
   _loadCustomerStripeCache,
   _saveCustomerStripeCache,
@@ -1107,7 +1083,6 @@ import {
   getRevenueProgressHtml,
   heldGrossOf,
   recognizedRevenueOf,
-  renderBookPendingAlert,
   renderProfitSharingBreakdown,
   settlePayoutRequests,
   syncArtistSettlementSales,
@@ -2828,9 +2803,9 @@ function renderCatalogList() {
 
   if (regularBooks.length === 0) {
     container.innerHTML = `
-      <div class="empty-state sys-empty" style="padding:var(--space-6); text-align:center;">
+      <div class="empty-state sys-empty" style="padding:32px; text-align:center;">
         <div class="e-icon" aria-hidden="true">📚</div>
-        <strong style="color:var(--content-primary); font-size:var(--text-base);">No books yet</strong>
+        <strong style="color:var(--os-ink); font-size:14px;">No books yet</strong>
         <p>Add your first title to start counting stock and sales.</p>
         <button class="btn gold lg" onclick="openAddBookModal()">+ Add your first book</button>
       </div>`;
@@ -2841,9 +2816,9 @@ function renderCatalogList() {
   if (testContainer) {
     if (testBooks.length === 0) {
       testContainer.innerHTML = `
-        <div class="empty-state" style="padding:var(--space-4);text-align:center;">
+        <div class="empty-state" style="padding:16px;text-align:center;">
           <div class="e-icon" aria-hidden="true">🧪</div>
-          <strong style="color:var(--content-primary);font-size:var(--text-sm);">No test books</strong>
+          <strong style="color:var(--os-ink);font-size:13px;">No test books</strong>
           <p>Put “test” in a book’s title to keep it here.</p>
           <button type="button" class="btn sm" onclick="openAddBookModal()">+ Add a test book</button>
         </div>`;
@@ -3057,7 +3032,7 @@ window.downloadPaymentQR = downloadPaymentQR;
 // One card per book: title leads (Playfair on --ink2), price is the second
 // focal point (mono, gold), author recedes, the QR sits in a white plate that
 // is the card's obvious centre, and Download leads Copy in the action row.
-// Every wrapper here maps to a `.qr-*` class in style.css — no inline styles,
+// Every wrapper here maps to a `.qr-*` class in styles/pages/qr-codes.css — no inline styles,
 // so the token lint has nothing to complain about and the theme flip carries
 // the whole card through --on-inverse tiers.
 function renderAllQRCodes() {
@@ -3179,8 +3154,6 @@ function renderAuthorQRPage() {
   if (titleEl) titleEl.textContent = book.title;
   if (metaEl) metaEl.textContent = (book.author || '') + (book.author ? ' · ' : '') + book.currency + book.listPrice;
 
-  // Set accent colour (the whole family, so --book-accent-text can't go stale
-  // against --book-accent on the author's QR page).
   applyBookAccentTokens(activeBook);
 
   // Clear previous QR and re-render
@@ -4033,22 +4006,8 @@ function renderThemeControls() {
     el.textContent = THEME_SUB_COPY[themePreference];
   });
 
-  // The one-tap toggle advertises its DESTINATION, not the current state — a
-  // moon means "go dark", which is what a user reaching for it wants to know.
-  const toggle = document.getElementById('theme-toggle-btn');
-  if (toggle) {
-    const goingDark = resolvedTheme !== 'dark';
-    const label = goingDark ? 'Switch to dark mode' : 'Switch to light mode';
-    const icon = toggle.querySelector('.ttb-ico');
-    if (icon) icon.innerHTML = moreIconHtml(goingDark ? 'moon' : 'sun');
-    toggle.title = label;
-    toggle.setAttribute('aria-label', label);
-    // aria-pressed reports the STATE (dark is on), which is the opposite of
-    // what the icon shows — screen readers announce state, sighted users read
-    // the destination.
-    toggle.setAttribute('aria-pressed', resolvedTheme === 'dark' ? 'true' : 'false');
-  }
-  // The phone side menu names the mode it switches TO, like the toggle's icon.
+  // The phone side menu names the mode it switches TO, which is what someone
+  // reaching for it wants to know.
   const drawerTheme = document.getElementById('more-sheet-theme');
   if (drawerTheme) {
     drawerTheme.textContent = resolvedTheme === 'dark' ? 'Day mode' : 'Night mode';
@@ -4067,9 +4026,6 @@ export function setThemePreference(preference, { announce = true } = {}) {
   const resolved = applyThemeToDocument(next);
   resolvedTheme = resolved;
   const stored = writeThemePreference(next);
-  // --book-accent-text was derived for the OLD surface; re-derive it.
-  // Skipped before a book is active — switchBook() will set it correctly.
-  if (activeBook) applyBookAccentTokens(activeBook);
   renderThemeControls();
   if (announce && changed) {
     showToast(stored
@@ -4104,7 +4060,6 @@ function initTheme() {
     media?.addEventListener?.('change', (e) => {
       if (themePreference !== 'system') return;
       resolvedTheme = applyThemeToDocument('system', { prefersDark: e.matches });
-      if (activeBook) applyBookAccentTokens(activeBook);
       // Repaint so the toggle's icon follows the OS flip too.
       renderThemeControls();
     });
@@ -4138,62 +4093,10 @@ initStickyOffset();
 // and nothing on screen said so until the next save was attempted.
 renderSyncChip();
 
-/**
- * Writes the --book-accent-* custom properties for a book (or the all-books
- * gold default).
- *
- * One function for all three call sites — switchBook, the post-edit refresh and
- * the author-mode boot — because the DERIVED members (-light/-text/-contrast)
- * were only ever written by switchBook. Editing a book's accent left a stale
- * --book-accent-text behind, and an author session never got one at all.
- *
- * --book-accent-text is baked into a custom property rather than computed in
- * CSS, so it cannot follow the cascade: setThemePreference() calls this again on
- * every theme change, or a publisher who switches to dark keeps the colour that
- * was chosen to read on cream.
- *
- * --book-accent-text-on-ink is a second, theme-independent derivation for the
- * handful of spots (the dashboard's .stock-block pill and stock-alert) that
- * are an --ink panel in BOTH themes. --book-accent-text assumes the "typical"
- * surface for whichever theme is active — cream in light mode, near-black in
- * dark mode — so in dark mode it already happens to read fine on ink, but in
- * light mode a book with a mid/dark cover accent (most of them) computes a
- * colour tuned for cream and is close to unreadable on that permanently-dark
- * card. This one always runs the ink-safe half of getContrastSafeText(),
- * regardless of theme, so it stays correct without needing to know which
- * elements are asking for it.
- */
+/** The open book's own colour, used for its dot. Everything else on a page is ink. */
 function applyBookAccentTokens(bookId) {
-  const root = document.documentElement;
   const book = bookId && bookId !== 'all' ? BOOKS[bookId] : null;
-  if (!book) {
-    root.style.setProperty('--book-accent', 'var(--gold2)');
-    root.style.setProperty('--book-accent-bg', 'var(--gold-bg)');
-    root.style.setProperty('--book-accent-light', 'var(--gold3)');
-    root.style.setProperty('--book-accent-text', 'var(--gold-text)');
-    root.style.setProperty('--book-accent-text-on-ink', 'var(--gold3)');
-    root.style.setProperty('--book-accent-contrast', 'var(--ink)');
-    root.style.setProperty('--book-accent-fill', 'var(--gold2)');
-    return;
-  }
-  root.style.setProperty('--book-accent', book.accent);
-  root.style.setProperty('--book-accent-bg', book.accentBg);
-  root.style.setProperty('--book-accent-light', lightenColor(book.accent, 0.25));
-  // Light mode's accent-as-text measures the real WCAG ratio against the
-  // darkest light surface it lands on.
-  // getContrastSafeText(hex, false) only darkened covers brighter than 50%, so
-  // a mid-tone cover passed straight through: The Hound's blue read at
-  // 3.3-3.8:1 on its own pills and the "stock is healthy" note.
-  root.style.setProperty('--book-accent-text', resolvedTheme === 'dark'
-    ? getContrastSafeText(book.accent, true)
-    : getPaperSafeText(book.accent));
-  root.style.setProperty('--book-accent-text-on-ink', getContrastSafeText(book.accent, true));
-  // The accent as a SOLID FILL, and the label that reads on it. Paired so
-  // neither is chosen without measuring against the other — see
-  // getAccentFillPair() for why a mid-tone cover needs its fill nudged.
-  const pair = getAccentFillPair(book.accent);
-  root.style.setProperty('--book-accent-fill', pair.fill);
-  root.style.setProperty('--book-accent-contrast', pair.label);
+  document.documentElement.style.setProperty('--book-accent', book?.accent || 'var(--os-ink)');
 }
 
 // The two backends report a rules rejection differently: Firestore sets
@@ -4228,17 +4131,13 @@ function setSyncState(status, msg) {
   const dot = $('sync-dot'), label = $('sync-label'), time = $('sync-time');
   dot.className = dotCls;
   label.innerHTML = msg; time.textContent = new Date().toLocaleTimeString();
-  // Short status word shown in the header pill (the full label lives in the menu).
-  const pill = $('sync-pill-text');
-  if (pill) pill.textContent = word;
   // Mirror the live state into the publisher app-shell sidebar footer account
   // (desktop shell only; ids are guarded so authors/mobile are unaffected).
   const sideDot = $('side-sync-dot'), sideText = $('side-sync-text');
   if (sideDot) sideDot.className = dotCls;
   if (sideText) sideText.textContent = word;
-  // Phone top bar and side menu carry the same word and square.
-  const phoneDot = $('phone-sync-dot'), drawerSync = $('more-sheet-sync');
-  if (phoneDot) phoneDot.className = dotCls;
+  // The phone side menu carries the same word.
+  const drawerSync = $('more-sheet-sync');
   if (drawerSync) drawerSync.textContent = word;
   // The chip reads the same three facts this function is reacting to, so keep
   // the two in lockstep rather than letting a caller update one and not the
@@ -4718,7 +4617,7 @@ export async function loadBook(bookId) {
       }
       window.authorSubmissions[bookId] = clean;
       if (activeBook === bookId || activeBook === 'all') scheduleRender();
-      else { try { updatePublisherActionBanner(); } catch (_) { } }
+      else scheduleTodoBadgeRefresh();
     });
 
     window._fbWatch(bookId, json2 => {
@@ -5248,7 +5147,8 @@ function toggleHeaderMenu(key) {
     // Defer outside-click listener so it doesn't fire on the click that opened the menu
     _headerMenuOutsideTimer = setTimeout(() => {
       _headerMenuOutsideTimer = null;
-      _headerMenuOutsideHandler = (e) => { if (!wrap.contains(e.target)) closeHeaderMenus(); };
+      // Picking something from the menu closes it too.
+      _headerMenuOutsideHandler = (e) => { if (!wrap.contains(e.target) || e.target.closest('.header-menu-item, .profile-tab')) closeHeaderMenus(); };
       document.addEventListener('click', _headerMenuOutsideHandler, true);
     }, 0);
   }
@@ -5495,6 +5395,7 @@ function toggleCurrentBookView() {
   updateRoleToggleButton();
   syncRoleUI();
   renderAll();
+  drawNeedsYou();
   showToast(
     AUTHOR_VIEW_BY_BOOK[activeBook]
       ? `Author view enabled for ${BOOKS[activeBook].title}`
@@ -5809,9 +5710,9 @@ export function switchBook(bookId) {
   // Update custom dropdown label + dot
   const label = $('book-dropdown-label');
   const dot = $('book-dropdown-dot');
+  if (dot) dot.hidden = bookId === 'all';
   if (bookId === 'all') {
     if (label) label.textContent = 'All books';
-    if (dot) dot.style.background = 'rgba(255,255,255,.25)';
   } else {
     const book = BOOKS[bookId];
     if (label) label.textContent = book.title;
@@ -5864,16 +5765,13 @@ export function switchBook(bookId) {
     $('tab-bar').style.display = 'none';
     // All-books overview isn't a sidebar destination; clear active nav + title.
     document.querySelectorAll('.snav.active').forEach(b => b.classList.remove('active'));
-    const shellTitle = $('shell-page-title');
-    if (shellTitle) shellTitle.textContent = 'All books';
+    setPageHead('all-overview', 'All books');
     applyBookAccentTokens('all');
     guardScreen('all-overview', updateAllOverview);
     guardScreen('header', updateHeader);
     syncMoreNavState('all-overview');
   } else {
     $('tab-bar').style.display = '';
-    // Set CSS accent (reads BOOKS[bookId] itself, and re-derives the text
-    // colour from the current theme).
     applyBookAccentTokens(bookId);
     switchTab('dashboard');
     guardScreen('header', updateHeader);
@@ -5899,9 +5797,10 @@ window.clearHistChanFilter = function () { histChanFilter = null; renderHist(); 
 // ── TABS
 // Friendly destination labels for the publisher app-shell top bar (#shell-page-title).
 const SHELL_TAB_LABELS = {
-  dashboard: 'Dashboard', website: 'Website Orders', manual: 'Manual Entry',
-  consignment: 'Consignment', history: 'History', expenses: 'Expenses',
-  pos: 'Event POS', taxcenter: 'Tax Centre', receipts: 'Receipts', reconcile: 'Stripe', qrcodes: 'QR Codes',
+  'all-overview': 'All books',
+  dashboard: 'Books', website: 'Website orders', manual: 'Add a sale',
+  consignment: 'Bookshops', history: 'History', expenses: 'Expenses',
+  pos: 'Sell', taxcenter: 'Tax Centre', receipts: 'Receipts', reconcile: 'Stripe', qrcodes: 'QR codes',
   customers: 'Customers', opencall: 'Open Call', sheets: 'Settings', backups: 'Backups',
   myqr: 'My QR Code', webanalytics: 'Web Analytics', shipping: 'Shipping',
   bigcartel: 'Big Cartel', booknet: 'BookNet', todo: 'To-do', intel: 'Intelligence', today: 'Today', help: 'Help'
@@ -5998,8 +5897,6 @@ export function renderTodayHub() {
   renderTodayLedger();
   renderBookChips($('today-books'));
   taxDatesFeature.module()?.renderTodayTax();
-  const date = $('today-date');
-  if (date) date.textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
   if (activeBook !== 'all') renderOrders();
   const raw = activeBook === 'all' ? '' : document.querySelector('#web-orders-status .web-stat-value')?.textContent?.trim() ?? '';
   const waiting = Number.parseInt(raw, 10);
@@ -6063,14 +5960,7 @@ export function openMoreSheet() {
   body.replaceChildren();
   renderBookChips(document.getElementById('more-sheet-books'), { onPick: closeMoreSheet });
   // The sidebar's six groups (Sell, Books, Orders and shipping, Money, People,
-  // Settings and help) carry their own labels. The phone side menu opens from
-  // the header as well as from More, so Today leads it.
-  const home = document.createElement('button');
-  home.type = 'button';
-  home.className = 'snav more-sheet-home';
-  home.setAttribute('onclick', "switchTab('today')");
-  home.innerHTML = `<span class="snav-ic" aria-hidden="true">${moreIconHtml('today')}</span><span class="snav-label">Today</span>`;
-  body.appendChild(home);
+  // Settings and help) carry their own labels, and Today leads them.
   sidebar.querySelectorAll(':scope > .pub-nav, :scope > .o3-grouplabel').forEach((node) => {
     const copy = node.cloneNode(true);
     copy.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
@@ -6082,8 +5972,7 @@ export function openMoreSheet() {
   // them all, since it also opens from the header menu button.
   const phone = window.matchMedia?.('(max-width: 768px)').matches;
   body.querySelectorAll('.snav').forEach((b) => {
-    if (b.classList.contains('more-sheet-home')) b.hidden = !phone;
-    else if (!phone && MNAV_TABS.some((t) => b.getAttribute('onclick')?.includes(`'${t}'`))) b.hidden = true;
+    if (!phone && MNAV_TABS.some((t) => b.getAttribute('onclick')?.includes(`'${t}'`))) b.hidden = true;
     const current = document.querySelector('.tab-panel.active')?.id?.replace(/^tab-/, '');
     if (current && b.getAttribute('onclick')?.includes(`'${current}'`)) b.setAttribute('aria-current', 'page');
   });
@@ -6252,9 +6141,7 @@ export function switchTab(name) {
   // (no-op when the sidebar/active item is absent — e.g. authors / mobile).
   document.querySelector('#pub-sidebar .snav.active')?.scrollIntoView({ block: 'nearest' });
 
-  // Reflect the destination as the slim top-bar page title (publisher app-shell).
-  const shellTitle = $('shell-page-title');
-  if (shellTitle) shellTitle.textContent = SHELL_TAB_LABELS[name] || '';
+  setPageHead(name, SHELL_TAB_LABELS[name]);
 
   // Reflect the active destination on the parent category trigger so a grouped
   // tool (e.g. Payments under Money) still lights its menu button.
@@ -6337,7 +6224,7 @@ export function switchTab(name) {
             };
           },
           intel: () => intelScreen.get(), switchTab, switchBook, editBook: openEditBookField, openTodoItem, openFairKitModal, attention: visibleAttentionResult, remindInvoice: remindInvoiceFromList,
-          fixControl: (fix, cls) => fixControlHtml(fix, cls, { arrow: false }),
+          fixControl: (fix, cls) => fixControlHtml(fix, cls),
           sheets: () => sheetsUrl,
           hasSheets: () => hasBackend('sheets', sheetsUrl),
           isFirestoreBook: (bookId) => !!window._useFirestoreForBook?.(bookId),
@@ -6389,6 +6276,7 @@ export function switchTab(name) {
     if (name === 'help') initHelpAudience();
   });
   fairSetAwake(name === 'pos');
+  scheduleTodoBadgeRefresh();
 }
 
 // Help tab: two guides (artist / publisher) on one page, plus a word search.
@@ -6525,15 +6413,13 @@ export function toggleAllHelp() {
 const BOOK_SCOPED_TABS = new Set(['website', 'manual', 'consignment', 'history', 'expenses', 'opencall']);
 
 function showBookChoice(tabName) {
-  const heading = $('select-book-heading');
-  if (heading) heading.textContent = SHELL_TAB_LABELS[tabName] || 'Choose a book';
   const descriptions = {
-    website: 'Choose a book to review its website orders.',
-    manual: 'Which book are you recording a sale for?',
-    consignment: 'Choose a book to manage its stores and consignment stock.',
-    history: 'Choose a book to explore its order history.',
-    expenses: 'Choose a book to review or add project expenses.',
-    opencall: 'Choose a book to manage its contributors.',
+    website: 'Its website orders open next.',
+    manual: 'The one you sold.',
+    consignment: 'The shops that hold it open next.',
+    history: 'Every sale of it opens next.',
+    expenses: 'What was spent on it opens next.',
+    opencall: 'The people in it open next.',
   };
   const description = $('select-book-description');
   if (description) description.textContent = descriptions[tabName] || 'Choose the title you want to work with.';
@@ -6543,16 +6429,15 @@ function showBookChoice(tabName) {
   const books = BOOK_LIST.filter(book => !isTestBook(book));
   const count = $('select-book-count');
   if (count) count.textContent = `${books.length} ${books.length === 1 ? 'title' : 'titles'}`;
-  books.forEach((book, index) => {
+  books.forEach((book) => {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'book-choice-card';
-    if (book.accent) button.style.setProperty('--choice-accent', book.accent);
-    button.innerHTML = `<span class="book-choice-number" aria-hidden="true">${String(index + 1).padStart(2, '0')}</span>
+    button.innerHTML = `${coverHtml(book, BOOK_LIST.indexOf(book))}
       <span class="book-choice-details"><span class="book-choice-title">${escapeHtml(book.title)}</span>
       <span class="book-choice-author">${escapeHtml(book.author || 'View this title')}</span></span>
-      <span class="book-choice-arrow" aria-hidden="true">↗</span>`;
-    button.setAttribute('aria-label', `${book.title} — ${SHELL_TAB_LABELS[tabName]}`);
+      <span class="book-choice-arrow" aria-hidden="true">›</span>`;
+    button.setAttribute('aria-label', `${book.title} —${SHELL_TAB_LABELS[tabName]}`);
     button.addEventListener('click', () => {
       switchBook(book.id);
       switchTab(tabName);
@@ -6596,27 +6481,6 @@ export function updateHeader() {
     }
     animateCountValue('h-consigned', storesCon);
   }
-}
-
-// One progress bar on a book strip — the stock bar and the break-even bar are
-// the same component with a different tone and label.
-//
-// Two things it fixes over the markup it replaces. The trough was an inline
-// dark wash, which on a dark card meant no visible trough at all: the fill just
-// stopped, with nothing showing how far it still had to go. And the bar carried
-// no semantics beyond a `title` on its wrapper, so the headline figure on the
-// app's first screen was invisible to a screen reader.
-//
-// Callers pass the already-computed percentage — no aggregation happens here.
-function bookProgressBarHtml({ pct, tone = '', label = '', valueText = '' }) {
-  const raw = Number(pct);
-  // A book with maxPrint 0, or stock recorded above the print run, would
-  // otherwise push the fill past the trough or render `width:NaN%`.
-  const safe = Number.isFinite(raw) ? Math.min(100, Math.max(0, raw)) : 0;
-  const toneClass = tone ? ` ${tone}` : '';
-  return `<div class="bar-track" role="progressbar" aria-valuenow="${safe.toFixed(0)}" aria-valuemin="0" aria-valuemax="100" aria-label="${escapeHtml(label)}" aria-valuetext="${escapeHtml(valueText)}">
-            <div class="bar-fill${toneClass}" style="width:${safe}%;"></div>
-          </div>`;
 }
 
 // The all-books overview is the app's landing screen and it is visible from
@@ -6758,42 +6622,7 @@ function renderAllBooksStrips(allBooksVisible) {
     const s = states[book.id] || defaultState(book);
     const owedNow = storesOwedTotals([{ stores: s.stores, currency: book.currency }], book.currency);
     const owed = owedNow.byCurrency.reduce((n, b) => n + b.amount, 0);
-    const pct = Math.max(0, s.stock / (book.maxPrint || 1) * 100);
-    const stockClass = s.stock <= book.threshold ? 'danger' : s.stock <= book.threshold * 2 ? 'warn' : 'gold';
-    const cost = book.productionCost || 0;
-    const recognizedRev = recognizedRevenueOf(s);
-    const beInfo = cost > 0 ? calculateBreakEven({
-      cost,
-      recognizedRev,
-      listPrice: book.listPrice,
-      sold: s.sold,
-      stock: s.stock,
-      currency: book.currency
-    }) : null;
-    const broken = beInfo ? beInfo.broken : false;
-    const bePct = beInfo ? beInfo.pctBe : null;
-
-    const beTooltip = beInfo ? (broken
-      ? 'Production costs fully recovered!'
-      : `${fmt(recognizedRev, book.currency)} of ${fmt(cost, book.currency)} recovered (${bePct.toFixed(0)}%) · ${fmt(beInfo.remaining, book.currency)} remaining${beInfo.hasListPrice ? ` (~${beInfo.unitsNeededAtList} units at ${fmt(beInfo.listPrice, book.currency)} list)` : ''}`) : '';
-
-    const beBar = (!isAuthor() && bePct !== null) ? `
-      <div class="book-progress-wrapper" title="${escapeHtml(beTooltip)}">
-        <div class="book-progress-header">
-          <span>Break-even</span>
-          <span class="progress-pct" style="color:${broken ? 'var(--green)' : 'var(--text3)'}; font-weight:700;">
-            ${broken ? '✓ Broken even' : bePct.toFixed(0) + '%'}
-          </span>
-        </div>
-        ${bookProgressBarHtml({
-      pct: bePct,
-      tone: broken ? 'done' : '',
-      label: `Break-even for ${book.title}`,
-      valueText: broken
-        ? 'Broken even — production costs fully recovered'
-        : `${bePct.toFixed(0)}% of production costs recovered`,
-    })}
-      </div>` : '';
+    const low = s.stock <= book.threshold;
 
     // Amounts can arrive as text from a Sheet; sumMoney reads them as numbers.
     const expTotal = sumMoney(s.expenses || [], e => e.amount);
@@ -6807,58 +6636,26 @@ function renderAllBooksStrips(allBooksVisible) {
     // costs nothing and stops this template needing a per-field audit again.
     const accent = escapeHtml(book.accent);
     const promised = promisedPreorders(s.hist);
-    const accentPair = getAccentFillPair(book.accent);
-    return `<div class="book-strip" style="--accent-color: ${accent}; --accent-color-bg: ${escapeHtml(book.accentBg)}; --accent-color-light: ${escapeHtml(lightenColor(book.accent, 0.25))}; --accent-text: ${escapeHtml(getPaperSafeText(book.accent))}; --accent-fill: ${escapeHtml(accentPair.fill)}; --accent-contrast: ${escapeHtml(accentPair.label)};">
+    return `<div class="book-strip" style="--accent-color: ${accent};">
       <div class="book-cover-3d" aria-hidden="true">${coverHtml(book, BOOK_LIST.indexOf(book))}</div>
       <div class="book-strip-info">
         <div class="book-strip-title">${escapeHtml(book.title)}</div>
         <div class="book-strip-meta">
-          <span><span class="lead-emoji" aria-hidden="true">✍ </span>${escapeHtml(book.author) || '—'}</span>
-          <span> <span class="lead-emoji" aria-hidden="true">🏷 </span>${escapeHtml(book.currency)}${escapeHtml(book.listPrice)}</span>
-          <span> <span class="lead-emoji" aria-hidden="true">🖨 </span>${escapeHtml(book.maxPrint)} printed</span>
-          ${!isAuthor() && s.authorStock > 0 ? `<span> <span class="lead-emoji" aria-hidden="true">👤 </span>${escapeHtml(s.authorStock)} with author</span>` : ''}
-          ${promised.copies > 0 ? `<span title="Pre-ordered on your website and not sent yet. These copies are already taken off on hand."> <span class="lead-emoji" aria-hidden="true">📌 </span>${escapeHtml(promised.copies)} pre-ordered, not sent</span>` : ''}
-        </div>
-        <div class="book-progress-wrapper" title="${escapeHtml(s.stock)} units on hand of ${escapeHtml(book.maxPrint)} total printed (${pct.toFixed(0)}%)">
-          <div class="book-progress-header">
-            <span>Stock on hand</span>
-            <span class="progress-pct">${escapeHtml(s.stock)} / ${escapeHtml(book.maxPrint)} (${pct.toFixed(0)}%)</span>
-          </div>
-          ${bookProgressBarHtml({
-      pct,
-      // Same tone the on-hand figure already uses, so a book running low reads
-      // as low from the bar too. 'gold' is the healthy default and needs no
-      // override on the fill.
-      tone: stockClass === 'gold' ? '' : stockClass,
-      label: `Stock on hand for ${book.title}`,
-      valueText: `${s.stock} of ${book.maxPrint} copies on hand`,
-    })}
-        </div>
-        ${beBar}
-      </div>
-      <div class="book-strip-kpis">
-        <div class="bsk">
-          <div class="bsk-val ${stockClass}">${escapeHtml(s.stock)}</div>
-          <div class="bsk-label">On hand</div>
-        </div>
-        <div class="bsk">
-          <div class="bsk-val">${escapeHtml(s.sold)}</div>
-          <div class="bsk-label">Sold</div>
-        </div>
-        <div class="bsk">
-          <div class="bsk-val">${owed > 0 ? escapeHtml(moneyTotalText(owedNow.byCurrency, '', { whole: true })) : '—'}</div>
-          <div class="bsk-label">Owed</div>
-        </div>
-        <div class="bsk">
-          <div class="bsk-val ${expTotal > 0 ? 'warn' : ''}">${expTotal > 0 ? fmtWhole(expTotal, book.currency) : '—'}</div>
-          <div class="bsk-label">Expenses</div>
+          <span>${escapeHtml(book.author) || '—'}</span>
+          <span>${escapeHtml(book.currency)}${escapeHtml(book.listPrice)}</span>
+          ${!isAuthor() && s.authorStock > 0 ? `<span>${escapeHtml(s.authorStock)} with the author</span>` : ''}
+          ${promised.copies > 0 ? `<span title="Ordered on your website before it is out, and not sent yet. These copies are already taken off what is here.">${escapeHtml(promised.copies)} ordered ahead</span>` : ''}
         </div>
       </div>
+      <dl class="book-strip-kpis">
+        <div class="bsk${low ? ' is-low' : ''}"><dt>Here</dt><dd>${escapeHtml(s.stock)}</dd></div>
+        <div class="bsk"><dt>Sold</dt><dd>${escapeHtml(s.sold)}</dd></div>
+        <div class="bsk"><dt>Stores owe you</dt><dd>${owed > 0 ? escapeHtml(moneyTotalText(owedNow.byCurrency, '', { whole: true })) : '—'}</dd></div>
+        <div class="bsk"><dt>Spent on it</dt><dd>${expTotal > 0 ? fmtWhole(expTotal, book.currency) : '—'}</dd></div>
+      </dl>
       <div class="book-strip-actions">
         <button class="btn sm manage-btn" onclick="switchBook(${jsArg(book.id)})">
-          <span>Manage</span>
-          <svg class="manage-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
-        </button>
+          <span>Open</span>        </button>
       </div>
     </div>`;
     }).join('');
@@ -6899,7 +6696,7 @@ function renderCombinedChannelAnalytics(allBooksVisible) {
       };
     }).sort((a, b) => b.rev - a.rev);
     const bestChan = (channels.length > 1 && channels[0].rev > 0) ? channels[0].chan : null;
-    cd.books.push({ id: book.id, title: book.title, accent: book.accent || 'var(--gold2)', cur, total: bookRev, channels, bestChan });
+    cd.books.push({ id: book.id, title: book.title, accent: book.accent || 'var(--os-ink-hover)', cur, total: bookRev, channels, bestChan });
   });
   Object.values(byCur).forEach(cd => cd.books.sort((a, b) => b.total - a.total));
   window._allChData = byCur;
@@ -6937,7 +6734,7 @@ function renderCombinedConsignmentSummary(allBooksVisible) {
       totals.outstanding += r.outstanding;
       if (r.isActive) totals.active += 1;
     }
-    conBookMap.set(book.id, { id: book.id, title: book.title, accent: book.accent || 'var(--gold2)', rows, totals });
+    conBookMap.set(book.id, { id: book.id, title: book.title, accent: book.accent || 'var(--os-ink-hover)', rows, totals });
   });
   window._allConBooks = Array.from(conBookMap.values());
   if (window._allConGrouped === undefined) {
@@ -6947,35 +6744,23 @@ function renderCombinedConsignmentSummary(allBooksVisible) {
   const statsHost = $('all-con-stats');
   if (statsHost) {
     statsHost.innerHTML = `
-      <div class="consignment-stat-card focus" tabindex="0" role="region" aria-label="Outstanding stock">
-        <div class="con-stat-glow" aria-hidden="true"></div>
-        <div class="consignment-stat-icon-wrap">
-          <span class="consignment-stat-icon" aria-hidden="true">📦</span>
-        </div>
+      <div class="consignment-stat-card">
         <div class="con-stat-content">
-          <span class="con-stat-label">Outstanding stock</span>
+          <span class="con-stat-label">On shelves</span>
           <strong class="con-stat-val tnum">${conTotals.outstanding}</strong>
-          <em class="con-stat-sub"><span class="con-stat-bullet ${conTotals.outstanding ? 'amber' : 'gray'}" aria-hidden="true">●</span> copies still on shelves</em>
+          <em class="con-stat-sub">copies in bookshops</em>
         </div>
       </div>
-      <div class="consignment-stat-card" tabindex="0" role="region" aria-label="Active retail accounts">
-        <div class="con-stat-glow" aria-hidden="true"></div>
-        <div class="consignment-stat-icon-wrap">
-          <span class="consignment-stat-icon" aria-hidden="true">🏬</span>
-        </div>
+      <div class="consignment-stat-card">
         <div class="con-stat-content">
-          <span class="con-stat-label">Active accounts</span>
+          <span class="con-stat-label">Bookshops holding books</span>
           <strong class="con-stat-val tnum">${conTotals.active}</strong>
-          <em class="con-stat-sub">${conTotals.settled} settled · ${conTotals.accounts} partners</em>
+          <em class="con-stat-sub">${conTotals.settled} settled, ${conTotals.accounts} in all</em>
         </div>
       </div>
-      <div class="consignment-stat-card" tabindex="0" role="region" aria-label="Sell-through rate">
-        <div class="con-stat-glow" aria-hidden="true"></div>
-        <div class="consignment-stat-icon-wrap">
-          <span class="consignment-stat-icon" aria-hidden="true">📈</span>
-        </div>
+      <div class="consignment-stat-card">
         <div class="con-stat-content">
-          <span class="con-stat-label">Sell-through</span>
+          <span class="con-stat-label">Sold of what you sent</span>
           <strong class="con-stat-val tnum">${sellThrough}%</strong>
           <div class="con-stat-bar-track" aria-hidden="true" title="${conTotals.sold} of ${conTotals.sent} sold">
             <div class="con-stat-bar-fill" style="width:${Math.min(100, Math.max(0, sellThrough))}%;"></div>
@@ -7066,7 +6851,7 @@ function conAccountRowHtml(bookId, bookTitle, r, nested, bookAccent) {
   const jump = `switchBook('${bookId}'); setTimeout(()=>switchTab('consignment'), 50);`;
   const titleCell = nested
     ? `<td class="con-nested-spacer" aria-hidden="true"></td>`
-    : `<td><span class="con-row-book-title" role="button" tabindex="0" title="View ${escapeHtml(bookTitle)} consignment" onclick="${jump}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${jump}}"><span class="con-group-dot" style="background:${bookAccent || 'var(--gold2)'};" aria-hidden="true"></span><strong class="con-book-title-text">${escapeHtml(bookTitle)}</strong></span></td>`;
+    : `<td><span class="con-row-book-title" role="button" tabindex="0" title="View ${escapeHtml(bookTitle)} consignment" onclick="${jump}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${jump}}"><span class="con-group-dot" style="background:${bookAccent || 'var(--os-ink-hover)'};" aria-hidden="true"></span><strong class="con-book-title-text">${escapeHtml(bookTitle)}</strong></span></td>`;
 
   const storeCell = nested
     ? `<td class="con-nested-store-cell"><div class="con-tree-guide" aria-hidden="true"></div><span class="store-name-cell store-jump-link" role="button" tabindex="0" title="Manage ${escapeHtml(r.store)} in ${escapeHtml(bookTitle)}" onclick="${jump}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${jump}}">${escapeHtml(r.store)}</span></td>`
@@ -7180,7 +6965,7 @@ function renderConsignmentTable() {
       + `<span class="con-group-chevron${isCollapsed ? '' : ' open'}" aria-hidden="true">▸</span>`
       + `<span class="con-group-dot" style="background:${b.accent};" aria-hidden="true"></span>`
       + `<strong class="con-group-title">${escapeHtml(b.title)}</strong>`
-      + `<button type="button" class="con-group-jump-btn" title="Open ${escapeHtml(b.title)} consignment ledger" onclick="event.stopPropagation();switchBook(${jsArg(b.id)});setTimeout(()=>switchTab('consignment'),50);" aria-label="Open ${escapeHtml(b.title)} consignment">Manage →</button>`
+      + `<button type="button" class="con-group-jump-btn" title="Open ${escapeHtml(b.title)} consignment ledger" onclick="event.stopPropagation();switchBook(${jsArg(b.id)});setTimeout(()=>switchTab('consignment'),50);" aria-label="Open ${escapeHtml(b.title)} consignment">Manage</button>`
       + `</div>`
       + `</td>`
       + `<td class="r col-sent tnum">${b.totals.sent}</td>`
@@ -7253,13 +7038,13 @@ export function renderCustomersStat(allCustomers) {
       <div class="audience-summary-icon">👥</div>
       <div>
         <h3>Your readers</h3>
-        <p>${buyers.length ? `${buyers.length} buyer${buyers.length === 1 ? '' : 's'} found across your sales channels.` : 'No buyers found yet — import sales, log POS orders, or pull Stripe payments to start building this list.'} ${conversion ? `${conversion}% are already on your mailing list.` : 'Add buyers to your mailing list when you are ready to send updates.'}</p>
+        <p>${buyers.length ? `${buyers.length} buyer${buyers.length === 1 ? '' : 's'} found across your sales channels.` : 'No buyers found yet — import sales, log POS orders, or pull Stripe payments to start building this list.'} ${conversion ? `${conversion}% are already on your newsletter list.` : 'Add buyers to your newsletter list when you are ready to send updates.'}</p>
       </div>
     </div>
     <div class="audience-stat-grid">
       ${stat('Buyers on file', buyers.length, 'each person once', 'focus')}
       ${stat('Repeat buyers', repeat, '2 orders or more')}
-      ${stat('On mailing list', onList, `${mailable} can be emailed`)}
+      ${stat('On newsletter list', onList, `${mailable} can be emailed`)}
       ${stat('Unsubscribed', unsubscribed, 'never emailed')}
     </div>
   </section>`;
@@ -7384,7 +7169,6 @@ function renderChannelAnalytics() {
     grandU += x.units || 0;
   }
   const top = chans[0];
-  const activeChans = chans.filter(x => (x.revenue || 0) > 0).length;
   const avgOrder = grandTxn ? grandRev / grandTxn : 0;
   const avgUnit = grandU ? grandRev / grandU : 0;
   const topShare = top && grandRev > 0 ? top.revenue / grandRev * 100 : 0;
@@ -7407,26 +7191,26 @@ function renderChannelAnalytics() {
   const chart = `<div class="ch-panel">
     <div class="ch-summary">
       <div>
-        <div class="ch-summary-label">Combined revenue</div>
+        <div class="ch-summary-label">Money in</div>
         <div class="ch-summary-total mono-num">${fmt(grandRev, cur)}</div>
       </div>
       <div class="ch-summary-stats">
         <div class="ch-stat"><span>Sales</span><strong class="mono-num">${grandTxn}</strong></div>
         <div class="ch-stat"><span>Copies</span><strong class="mono-num">${grandU}</strong></div>
-        <div class="ch-stat"><span>Per sale</span><strong class="mono-num">${fmt(avgOrder, cur)}</strong></div>
-        <div class="ch-stat"><span>Per copy</span><strong class="mono-num">${fmt(avgUnit, cur)}</strong></div>
+        <div class="ch-stat"><span>Each sale</span><strong class="mono-num">${fmt(avgOrder, cur)}</strong></div>
+        <div class="ch-stat"><span>Each copy</span><strong class="mono-num">${fmt(avgUnit, cur)}</strong></div>
       </div>
     </div>
     <div class="ch-insight">
       <span class="ch-insight-lead">${top ? `${escapeHtml(chanLabel(top.chan))} leads at ${topShare.toFixed(0)}%` : 'No leading channel yet'}</span>
-      <span class="ch-insight-sub">of combined revenue, across ${activeChans} active ${activeChans === 1 ? 'channel' : 'channels'}</span>
+      <span class="ch-insight-sub">of the money in</span>
     </div>
     <div class="ch-table">
       <div class="ch-row ch-row-head">
-        <div>Channel</div>
-        <div>Share of revenue</div>
+        <div>Where</div>
+        <div>Share</div>
         <div class="ch-row-pct">%</div>
-        <div class="ch-row-rev">Revenue</div>
+        <div class="ch-row-rev">Money in</div>
         <div class="ch-row-vol">What sold</div>
       </div>
       ${chartRows}
@@ -7444,7 +7228,7 @@ function renderChannelAnalytics() {
   const cards = cd.books.map(b => {
     const segs = b.channels.filter(c => c.rev > 0).map(c =>
       `<div class="ch-seg" style="width:${b.total > 0 ? c.rev / b.total * 100 : 0}%;background:${escapeHtml(channelColor(c.chan))}" title="${escapeHtml(chanLabel(c.chan))}: ${fmt(c.rev, b.cur)}"></div>`
-    ).join('') || `<div class="ch-seg" style="width:100%;background:var(--cream3)"></div>`;
+    ).join('') || `<div class="ch-seg" style="width:100%;background:var(--os-inset)"></div>`;
     const legend = b.channels.map(c => {
       // Rows with real transactions drill into that book + channel's order history.
       const clickable = c.txns > 0;
@@ -7738,12 +7522,12 @@ function visibleAttentionResult() {
  * click so the website's tab is reused, and long-press / middle-click work.
  * Only website addresses reach here (lib/website-todo.js isWebsiteHref).
  */
-function fixControlHtml(fix, cls, { arrow = true, quick = false } = {}) {
+function fixControlHtml(fix, cls, { quick = false } = {}) {
   if (!fix) return '';
   if (fix.kind === 'website' && fix.href) {
     return `<a class="${cls}${quick ? ' is-quick' : ''}" href="${escapeHtml(fix.href)}" target="${WEBSITE_TAB_NAME}" data-open-website="todo">${escapeHtml(fix.label)} <span aria-hidden="true">↗</span></a>`;
   }
-  return `<button type="button" class="${cls}${quick ? ' is-quick' : ''}" ${fixAttrs(fix)}>${escapeHtml(fix.label)}${arrow && !quick ? ' →' : ''}</button>`;
+  return `<button type="button" class="${cls}${quick ? ' is-quick' : ''}" ${fixAttrs(fix)}>${escapeHtml(fix.label)}</button>`;
 }
 
 function fixAttrs(fix) {
@@ -7961,7 +7745,7 @@ function openEditBookField(bookId, field) {
 
 /** A link straight to one item's row in the To-do tab. Data only: ids can hold text a publisher typed. */
 function openTodoItemButton(signalId, cls = 'notif-action') {
-  return `<button type="button" class="${cls}" data-open-todo="${escapeHtml(signalId || '')}">See it in your to-do list →</button>`;
+  return `<button type="button" class="${cls}" data-open-todo="${escapeHtml(signalId || '')}">See it in your to-do list</button>`;
 }
 
 /**
@@ -7991,7 +7775,7 @@ function reviewCardHtml(review) {
         <div class="notif-source">Review inbox</div>
         <div class="notif-title">${escapeHtml(review.headline)}</div>
         <div class="notif-detail">${escapeHtml(review.detail)} Nothing goes into your books until you press a button.</div>
-        <div class="notif-meta"><button type="button" class="btn gold sm" onclick="openReviewInbox()">Start reviewing →</button></div>
+        <div class="notif-meta"><button type="button" class="btn gold sm" onclick="openReviewInbox()">Start reviewing</button></div>
       </div>
     </div>`;
 }
@@ -8061,8 +7845,13 @@ function updateTodoBadge(result) {
     el.textContent = count > 99 ? '99+' : String(count);
     el.hidden = count === 0;
   });
+  drawNeedsYou(result);
   updateMoneyBadges();
 }
+function drawNeedsYou(result = visibleAttentionResult()) {
+  renderNeedsYou(result, { tab: visibleTabName(), hidden: isAuthor() || !isPublisherSession(), rowHtml: todoRowHtml, fixHtml: (fix, cls) => fixControlHtml(fix, cls) });
+}
+initNeedsYou(() => drawNeedsYou());
 
 // Counts beside Receipts and Stripe in the menu: the same numbers the To-do
 // list words ("4 bank charges need an answer"), so the two never disagree.
@@ -8134,8 +7923,8 @@ function renderOverviewRail() {
       const urgentLeft = urgent.length - shown.length;
       moreEl.hidden = rest <= 0;
       moreEl.textContent = urgentLeft > 0
-        ? `${urgentLeft} more ${urgentLeft === 1 ? 'needs' : 'need'} you · see all ${result.total} in your to-do list →`
-        : `${rest} less urgent ${rest === 1 ? 'item' : 'items'} in your to-do list →`;
+        ? `${urgentLeft} more ${urgentLeft === 1 ? 'needs' : 'need'} you · see all ${result.total} in your to-do list`
+        : `${rest} less urgent ${rest === 1 ? 'item' : 'items'} in your to-do list`;
     }
     // Permanent live region — only its TEXT changes, so screen readers keep it.
     const statusEl = $('all-notif-status');
@@ -8250,12 +8039,12 @@ function notificationLogItemHtml(item, review = { receipts: 0, labels: 0 }, sign
   // The action is written by the app itself (an alert's own handler), never by
   // anything a publisher typed; it closes the panel before it runs.
   let action = item.action && item.actionLabel
-    ? `<button type="button" class="notif-action" onclick="reviewNotification('${escapeHtml(item.kind)}');closeM('notifications');${escapeHtml(item.action)}">${escapeHtml(item.actionLabel)} →</button>`
+    ? `<button type="button" class="notif-action" onclick="reviewNotification('${escapeHtml(item.kind)}');closeM('notifications');${escapeHtml(item.action)}">${escapeHtml(item.actionLabel)}</button>`
     : '';
   if (task) {
     action = task.done
       ? '<span class="notif-done"><span aria-hidden="true">✓</span> All reviewed. Nothing left to do here.</span>'
-      : `<button type="button" class="notif-action" onclick="reviewNotification('${escapeHtml(item.kind)}');closeM('notifications');${escapeHtml(task.action)}">${escapeHtml(task.label)} →</button>`;
+      : `<button type="button" class="notif-action" onclick="reviewNotification('${escapeHtml(item.kind)}');closeM('notifications');${escapeHtml(task.action)}">${escapeHtml(task.label)}</button>`;
   } else {
     const todo = todoActionForNotification(item, signals);
     if (todo) {
@@ -8495,105 +8284,6 @@ export function updateContextBanners() {
   if (dashMeta) dashMeta.textContent = book.author || '—';
 }
 
-// ── GLOBAL PUBLISHER ACTION BANNER (sticky, app-wide)
-let _pabDismissedSignature = '';
-function updatePublisherActionBanner() {
-  const banner = document.getElementById('publisher-action-banner');
-  if (!banner) return;
-  if (isAuthor() || !isPublisherSession()) { banner.style.display = 'none'; return; }
-
-  const subs = window.authorSubmissions || {};
-  let salesCount = 0, expCount = 0;
-  const booksWithPending = [];
-  Object.keys(subs).forEach(bookId => {
-    const sc = Object.keys(subs[bookId]?.sales || {}).length;
-    const ec = Object.keys(subs[bookId]?.expenses || {}).length;
-    if (sc + ec > 0) {
-      booksWithPending.push({ bookId, sc, ec });
-      salesCount += sc;
-      expCount += ec;
-    }
-  });
-
-  // Detect "artist-payment" sales (need transfer approval) for stronger wording
-  let artistPaymentCount = 0;
-  booksWithPending.forEach(({ bookId }) => {
-    const pbSales = subs[bookId]?.sales || {};
-    Object.keys(pbSales).forEach(k => {
-      try {
-        const raw = (typeof pbSales[k].data === 'string') ? JSON.parse(pbSales[k].data) : pbSales[k].data;
-        if (isDirectToArtistSale(raw)) artistPaymentCount++;
-      } catch (_) { }
-    });
-  });
-
-  const total = salesCount + expCount;
-  const signature = `${salesCount}|${expCount}|${artistPaymentCount}|${booksWithPending.map(b => b.bookId).join(',')}`;
-
-  if (total === 0) {
-    banner.style.display = 'none';
-    _pabDismissedSignature = '';
-    return;
-  }
-  if (signature === _pabDismissedSignature) { banner.style.display = 'none'; return; }
-
-  const titleEl = document.getElementById('pab-title');
-  const subEl = document.getElementById('pab-sub');
-  const actEl = document.getElementById('pab-actions');
-
-  const parts = [];
-  if (artistPaymentCount > 0) parts.push(`${artistPaymentCount} artist payment${artistPaymentCount > 1 ? 's' : ''} to approve`);
-  if (salesCount - artistPaymentCount > 0) parts.push(`${salesCount - artistPaymentCount} sale${(salesCount - artistPaymentCount) > 1 ? 's' : ''}`);
-  if (expCount > 0) parts.push(`${expCount} expense${expCount > 1 ? 's' : ''}`);
-
-  titleEl.textContent = artistPaymentCount > 0
-    ? `Action required · ${artistPaymentCount} artist payment${artistPaymentCount > 1 ? 's' : ''} awaiting approval`
-    : `Action required · ${total} pending submission${total > 1 ? 's' : ''}`;
-  subEl.textContent = parts.join(' · ') + ` — across ${booksWithPending.length} book${booksWithPending.length > 1 ? 's' : ''}.`;
-  // The phone shows this one line instead of the title and sub, which wrap to
-  // four lines at phone width and push the screen's own content down.
-  const shortEl = document.getElementById('pab-short');
-  // It names the book (or how many) so an approval is never mistaken for another book's.
-  const where = booksWithPending.length === 1 ? (BOOKS[booksWithPending[0].bookId]?.title || '') : `${booksWithPending.length} books`;
-  if (shortEl) shortEl.innerHTML = `<b>${escapeHtml(`${parts.join(' · ')}${artistPaymentCount > 0 && parts.length === 1 ? '' : ' to approve'}`)}</b>${where ? `<span class="pab-where">${escapeHtml(where)}</span>` : ''}`;
-
-  // Build action buttons: jump straight to the first pending book, plus per-section buttons if a single book has pending
-  actEl.innerHTML = '';
-  if (booksWithPending.length === 1) {
-    const { bookId, sc, ec } = booksWithPending[0];
-    if (sc > 0) {
-      const b = document.createElement('button');
-      b.className = 'pab-btn'; b.type = 'button';
-      b.textContent = `Review ${sc} sale${sc > 1 ? 's' : ''} →`;
-      b.onclick = () => { try { switchBook(bookId); } catch (_) { } setTimeout(() => switchTab('history'), 50); };
-      actEl.appendChild(b);
-    }
-    if (ec > 0) {
-      const b = document.createElement('button');
-      b.className = 'pab-btn'; b.type = 'button';
-      b.textContent = `Review ${ec} expense${ec > 1 ? 's' : ''} →`;
-      b.onclick = () => { try { switchBook(bookId); } catch (_) { } setTimeout(() => switchTab('expenses'), 50); };
-      actEl.appendChild(b);
-    }
-  } else {
-    const b = document.createElement('button');
-    b.className = 'pab-btn'; b.type = 'button';
-    b.textContent = 'Review all →';
-    b.onclick = () => { try { switchBook('all'); } catch (_) { } };
-    actEl.appendChild(b);
-  }
-
-  const dismiss = document.getElementById('pab-dismiss');
-  if (dismiss) {
-    dismiss.onclick = () => {
-      _pabDismissedSignature = signature;
-      banner.style.display = 'none';
-    };
-  }
-
-  banner.style.display = 'flex';
-}
-window.updatePublisherActionBanner = updatePublisherActionBanner;
 
 // ── DASHBOARD (per book) ──
 // The per-book dashboard and the author money card on it live in
@@ -8683,7 +8373,6 @@ function scheduleTodoBadgeRefresh() {
 function renderCurrent() {
   if (activeBook === 'all') { guardScreen('all-overview', updateAllOverview); guardScreen('header', updateHeader); }
   else renderAll();
-  try { updatePublisherActionBanner(); } catch (_) { }
   if (visibleTabName() === 'booknet') guardScreen('tab:booknet', () => bookNetScreen.module()?.refreshBookNet());
   // A sale the website shipped (or a new one) changes the switcher's count.
   try { refreshAppSwitch(); } catch (_) { /* next render picks it up */ }
@@ -8693,7 +8382,7 @@ function renderCurrent() {
   if (fsBtn && activeBook && activeBook !== 'all') {
     const isFS = window._useFirestoreForBook(activeBook);
     if (isFS) {
-      fsBtn.innerHTML = '✓ Using Firestore<br><span style="font-size:var(--text-2xs);font-weight:normal">Click to fallback to old Database</span>';
+      fsBtn.innerHTML = '✓ Using Firestore<br><span style="font-size:12.5px;font-weight:normal">Click to fallback to old Database</span>';
       fsBtn.className = 'btn';
       fsBtn.style.background = '#e8f5e9';
       fsBtn.style.color = '#2e7d32';
@@ -8716,7 +8405,7 @@ function renderCurrent() {
 // once (saveState, the live listener — see core/store.js); they no longer each
 // have to remember the sheet sync and the header.
 //
-// The header counts, the To-do badge, the publisher banner and the app
+// The header counts, the To-do badge, the needs-you line and the app
 // switcher's count sit outside every tab, so they repaint on any change to the
 // book on screen. The tab itself is left to its own render: repainting it
 // under someone typing into one of its forms would wipe what they typed.
@@ -8727,7 +8416,6 @@ function scheduleChromeRefresh() {
   const run = () => {
     _chromeScheduled = false;
     try { updateHeader(); } catch (e) { console.warn('[header] refresh failed', e); }
-    try { updatePublisherActionBanner(); } catch (_) { /* next render picks it up */ }
     try { refreshAppSwitch(); } catch (_) { /* next render picks it up */ }
     scheduleTodoBadgeRefresh();
   };
@@ -8935,17 +8623,17 @@ function renderConsignHistRow(e, after) {
   // amount ("+3 copies" over "to stock"), so returns line up with sales.
   let badge, qtyCell, label, phoneQty, phoneSub, kind;
   if (e.type === 'Shipment') {
-    badge = `<span class="ch-badge ch-store" style="font-size:var(--text-2xs);" data-phone-label="Sent"><span class="ch-icon">📦</span> Consignment</span> <span class="hist-who">→ ${store}</span>`;
+    badge = `<span class="ch-badge ch-store" style="font-size:12.5px;" data-phone-label="Sent"><span class="ch-icon">📦</span> Consignment</span> <span class="hist-who">→ ${store}</span>`;
     qtyCell = `-${e.qty}`;            // left your on-hand for the store
     label = 'SENT';
     phoneQty = `−${copiesLabel(e.qty)}`; phoneSub = 'to the store'; kind = 'is-sent';
   } else if (restocked) {
-    badge = `<span class="ch-badge ch-pos ch-return" style="font-size:var(--text-2xs);" data-phone-label="Return"><span class="ch-icon">↩</span> Consignment return</span> <span class="hist-who">← ${store}</span>`;
+    badge = `<span class="ch-badge ch-pos ch-return" style="font-size:12.5px;" data-phone-label="Return"><span class="ch-icon">↩</span> Consignment return</span> <span class="hist-who">← ${store}</span>`;
     qtyCell = `+${e.qty}`;            // came back into on-hand
     label = 'RETURN';
     phoneQty = `+${copiesLabel(e.qty)}`; phoneSub = 'to stock'; kind = 'is-return';
   } else {
-    badge = `<span class="chip-status amber" style="font-size:var(--text-2xs);" data-phone-label="Written off">↩ Return · written off</span> <span class="hist-who">← ${store}</span>`;
+    badge = `<span class="chip-status amber" style="font-size:12.5px;" data-phone-label="Written off">↩ Return · written off</span> <span class="hist-who">← ${store}</span>`;
     qtyCell = '0';                    // off the store's books, not back on your shelf
     label = 'RETURN';
     phoneQty = copiesLabel(e.qty); phoneSub = 'written off'; kind = 'is-return';
@@ -8953,7 +8641,7 @@ function renderConsignHistRow(e, after) {
   const voided = e.voided ? ' voided' : '';
   const voidPill = e.voided ? '<span class="void-badge">Void</span>' : '';
   const manageBtn = `<button class="edit-btn" onclick="switchTab('consignment')" title="Manage in the Consignment tab" aria-label="Manage in Consignment">→</button>`;
-  return `<tr class="hist-row hist-consign ${kind}${voided}"><td class="mono mono-num" style="color:var(--text3);">${label}</td><td>${badge}</td><td class="r mono-num" data-phone-qty="${escapeHtml(phoneQty)}" data-phone-sub="${phoneSub}">${e.voided ? '' : qtyCell}</td><td class="r mono-num"><span style="color:var(--text4);font-size:var(--text-xs);/* faint-ok: em-dash placeholder */">—</span></td><td class="r mono-num"><span style="color:var(--text4);font-size:var(--text-xs);/* faint-ok: em-dash placeholder */">—</span></td><td class="r mono-num">${after}</td><td style="font-size:var(--text-sm);color:var(--text3);">${escapeHtml(e.notes) || '—'}</td><td style="font-size:var(--text-sm);color:var(--text3);"><span class="chip-status gray">Consignment</span></td><td style="font-size:var(--text-sm);color:var(--text3);">${fmtD(e.date)} ${voidPill}</td><td>${manageBtn}</td></tr>`;
+  return `<tr class="hist-row hist-consign ${kind}${voided}"><td class="mono mono-num" style="color:var(--os-muted);">${label}</td><td>${badge}</td><td class="r mono-num" data-phone-qty="${escapeHtml(phoneQty)}" data-phone-sub="${phoneSub}">${e.voided ? '' : qtyCell}</td><td class="r mono-num"><span style="color:var(--os-muted);font-size:12.5px;/* faint-ok: em-dash placeholder */">—</span></td><td class="r mono-num"><span style="color:var(--os-muted);font-size:12.5px;/* faint-ok: em-dash placeholder */">—</span></td><td class="r mono-num">${after}</td><td style="font-size:13px;color:var(--os-muted);">${escapeHtml(e.notes) || '—'}</td><td style="font-size:13px;color:var(--os-muted);"><span class="chip-status gray">Consignment</span></td><td style="font-size:13px;color:var(--os-muted);">${fmtD(e.date)} ${voidPill}</td><td>${manageBtn}</td></tr>`;
 }
 
 // Order History is a whole tab, not a nested list, so an empty one gets the
@@ -9032,10 +8720,9 @@ function renderHistReconciliationPanel(s, book, chanFilter, inScope, bookCode) {
     const printedCount = bd.printed || 0;
     const onHandCount = bd.onHand || 0;
     const distributedCount = printedCount - onHandCount;
-    const sellThroughPct = printedCount > 0 ? ((distributedCount / printedCount) * 100).toFixed(1) : '0.0';
 
     const warn = bd.unaccounted
-      ? `<div style="font-size:var(--text-xs); font-weight:700; color:var(--red); margin-top:6px;">⚠️ ${Math.abs(bd.unaccounted)} unaccounted copies in reconciliation</div>`
+      ? `<div style="font-size:12.5px; font-weight:700; color:var(--os-text-bad); margin-top:6px;">⚠️ ${Math.abs(bd.unaccounted)} unaccounted copies in reconciliation</div>`
       : '';
 
     // History stranded in a previous currency makes every total below it a
@@ -9052,35 +8739,11 @@ function renderHistReconciliationPanel(s, book, chanFilter, inScope, bookCode) {
 
     recon.style.display = '';
     recon.innerHTML = `
-      <div class="hist-kpi-container">
-        <div class="hist-kpi-card">
-          <div class="hist-kpi-icon" aria-hidden="true">🖨️</div>
-          <div class="hist-kpi-content">
-            <div class="hist-kpi-label">Total Printed</div>
-            <div class="hist-kpi-val">${printedCount}</div>
-            <div class="hist-kpi-sub">Print Run Edition</div>
-          </div>
-        </div>
-        <div class="hist-kpi-card highlight-gold is-lead">
-          <div class="hist-kpi-icon" aria-hidden="true">📚</div>
-          <div class="hist-kpi-content">
-            <div class="hist-kpi-label">Stock On Hand</div>
-            <div class="hist-kpi-val">${onHandCount}</div>
-            <div class="hist-kpi-sub"><span class="mono-num">${printedCount > 0 ? ((onHandCount / printedCount) * 100).toFixed(0) : 0}%</span> available</div>
-          </div>
-        </div>
-        <div class="hist-kpi-card highlight-green">
-          <div class="hist-kpi-icon" aria-hidden="true">🚚</div>
-          <div class="hist-kpi-content">
-            <div class="hist-kpi-label">Distributed & Sold</div>
-            <div class="hist-kpi-val">${distributedCount}</div>
-            <div class="hist-kpi-sub"><span class="mono-num">${sellThroughPct}%</span> sell-through rate</div>
-          </div>
-        </div>
-      </div>
-      <div class="hist-progress-bar-wrap" title="${onHandCount} on hand of ${printedCount} printed (${sellThroughPct}% distributed)">
-        <div class="hist-progress-bar-fill" style="width: ${Math.min(100, Math.max(0, sellThroughPct))}%;"></div>
-      </div>
+      <ul class="count-pills" aria-label="Where this book's copies are">
+        <li class="count-pill"><b>${distributedCount}</b> Sold or sent out</li>
+        <li class="count-pill"><b>${printedCount}</b> Printed</li>
+        <li class="count-pill"><b>${onHandCount}</b> Here now</li>
+      </ul>
       ${warn}
       ${curWarn}
       ${histFeeNoteHtml(s)}
@@ -9144,10 +8807,10 @@ function stripeFeeExpenseId(year, cur) {
   return row ? String(row.id) : '';
 }
 
-/** The quiet "paid by card · card fee filed · in your ledger" line under a sale. */
+/** A sale's ⋯ menu: paid by card, card fee filed, open it in the Tax Centre. */
 function histTrailHtml(h) {
   const publisher = !!window.IS_PUBLISHER && !isAuthor();
-  return trailHtml(saleTrail(h, { bookId: activeBook, publisher, feeExpenseId: stripeFeeExpenseId, inLedger: publisher }));
+  return trailMenuHtml(saleTrail(h, { bookId: activeBook, publisher, feeExpenseId: stripeFeeExpenseId, inLedger: publisher }), `hist-more-${h.id || h.num || ''}`, `More about ${h.num || 'this sale'}`);
 }
 
 /** History on one sale: its book, no search or channel filter, every row shown, the row picked out. */
@@ -9249,7 +8912,7 @@ function renderHistRowHtml(row, { cur, bookCode, book, formatChannelBadge, posta
     const actionCell = window.IS_PUBLISHER
       ? `<div class="approval-actions"><button class="appr-btn approve" onclick="approveSubmission('sales', ${jsArg(h._subKey)})" aria-label="Approve submission"><span class="ico">✓</span>Approve</button><button class="appr-btn reject" onclick="rejectSubmission('sales', ${jsArg(h._subKey)})" title="Reject submission" aria-label="Reject submission">✕</button></div>`
       : `<span class="chip-status amber">Awaiting Publisher</span>`;
-    return `<tr class="hist-row is-awaiting"><td class="mono mono-num">${escapeHtml(h.num)}</td><td>${formatChannelBadge(h.chan)} <span class="chip-status amber">Submitted</span></td><td class="r mono-num" data-phone-qty="${escapeHtml(copiesLabel(h.qty))}">-${h.qty}</td><td class="r mono-num">${fmt(h.price, cur)}</td><td class="r mono-num money-cell">${fmt(h.qty * h.price, cur)}</td><td class="r mono-num">?</td><td style="font-size:var(--text-sm);color:var(--text3);">${escapeHtml(h.notes) || '—'}</td><td style="font-size:var(--text-sm);color:var(--text3);"><span class="chip-status gray">Artist</span></td><td style="font-size:var(--text-sm);color:var(--text3);">${fmtD(h.date)}</td><td>${actionCell}</td></tr>`;
+    return `<tr class="hist-row is-awaiting"><td class="mono mono-num">${escapeHtml(h.num)}</td><td>${formatChannelBadge(h.chan)} <span class="chip-status amber">Submitted</span></td><td class="r mono-num" data-phone-qty="${escapeHtml(copiesLabel(h.qty))}">-${h.qty}</td><td class="r mono-num">${fmt(h.price, cur)}</td><td class="r mono-num money-cell">${fmt(h.qty * h.price, cur)}</td><td class="r mono-num">?</td><td style="font-size:13px;color:var(--os-muted);">${escapeHtml(h.notes) || '—'}</td><td style="font-size:13px;color:var(--os-muted);"><span class="chip-status gray">Artist</span></td><td style="font-size:13px;color:var(--os-muted);">${fmtD(h.date)}</td><td>${actionCell}</td></tr>`;
   }
   const voided = h.voided ? ' voided' : '';
   const voidPill = h.voided ? '<span class="void-badge">Void</span>' : '';
@@ -9257,7 +8920,7 @@ function renderHistRowHtml(row, { cur, bookCode, book, formatChannelBadge, posta
   const isGrat = h.gratuity || h.chan === 'Gratuity';
   const isPending = h.artistPending;
 
-  const chanCell = isGrat ? `<span class="ch-badge">🎁 Gratuity</span>` : isPending ? `${formatChannelBadge(h.chan)} <span class="chip-status amber">⏳ pending</span>` : formatChannelBadge(h.chan);
+  const chanCell = isGrat ? `<span class="ch-badge">🎁 Gratuity</span>` : isPending ? `${formatChannelBadge(h.chan)} <span class="chip-status amber">Waiting for the artist</span>` : formatChannelBadge(h.chan);
   // A row's amounts belong to the currency it was RECORDED in, not the one
   // the book carries today. Formatting a €32 sale with the book's current
   // CA$ makes it read as CA$32 — same digits, ~50% wrong. Rows stamped with
@@ -9268,9 +8931,9 @@ function renderHistRowHtml(row, { cur, bookCode, book, formatChannelBadge, posta
   const foreignPill = rowCode !== bookCode
     ? ` <span class="chip-status amber" title="Recorded in ${escapeHtml(rowCode)} — not yet restated into ${escapeHtml(bookCode)}">${escapeHtml(rowCode)}</span>`
     : '';
-  const priceCell = isGrat ? '<span style="color:var(--text3);font-size:var(--text-xs);">gifted</span>' : fmt(h.price, rowCur) + foreignPill;
-  const totalCell = isGrat ? '—' : isPending ? `<span style="color:var(--amber);">${fmt(h.qty * h.price, rowCur)}</span>` : fmt(h.qty * h.price, rowCur);
-  const rowStyle = isGrat ? ' style="font-style:italic;"' : isPending ? ' style="background:var(--amber-bg);"' : '';
+  const priceCell = isGrat ? '<span style="color:var(--os-muted);font-size:12.5px;">gifted</span>' : fmt(h.price, rowCur) + foreignPill;
+  const totalCell = isGrat ? '—' : fmt(h.qty * h.price, rowCur);
+  const rowStyle = isGrat ? ' style="font-style:italic;"' : '';
   const isWebsite = (h.chan === 'Website' || h.chan === 'Big Cartel') && !isGrat && !h.voided;
   const labelBtn = isWebsite
     ? (h.shipped
@@ -9289,14 +8952,14 @@ function renderHistRowHtml(row, { cur, bookCode, book, formatChannelBadge, posta
   const websiteLink = h.webOrderId && window.IS_PUBLISHER && !isAuthor() ? openOnWebsiteHtml(h.webOrderId) : '';
   const notesCell = [
     notesText,
-    paymentInfo ? `<span style="font-size:var(--text-xs);color:var(--text3);">${escapeHtml(paymentInfo)}</span>` : '',
+    paymentInfo ? `<span style="font-size:12.5px;color:var(--os-muted);">${escapeHtml(paymentInfo)}</span>` : '',
     shippingInfo,
     websiteLink,
-  ].filter(Boolean).join('<br>') + histTrailHtml(h);
+  ].filter(Boolean).join('<br>');
   const enteredBy = h.enteredBy || (h.artistPending ? 'Artist' : 'Publisher');
   const enteredByPill = `<span class="chip-status gray">${escapeHtml(enteredBy)}</span>`;
   const stockAfterVal = row._after ?? row.after ?? '—';
-  return `<tr class="hist-row ${voided}"${rowStyle} data-sale-key="${escapeHtml(String(h.id || h.num || ''))}"><td class="mono mono-num">${escapeHtml(h.num)}${editBtn}</td><td>${chanCell}</td><td class="r mono-num" data-phone-qty="${escapeHtml(copiesLabel(h.qty))}">${h.voided ? '' : '-'}${h.qty}</td><td class="r mono-num">${priceCell}</td><td class="r mono-num money-cell">${totalCell}</td><td class="r mono-num">${stockAfterVal}</td><td style="font-size:var(--text-sm);color:var(--text3);">${notesCell || '—'}</td><td style="font-size:var(--text-sm);color:var(--text3);">${enteredByPill}</td><td style="font-size:var(--text-sm);color:var(--text3);">${fmtD(h.date)} ${voidPill}</td><td>${labelBtn}</td></tr>`;
+  return `<tr class="hist-row ${voided}"${rowStyle} data-sale-key="${escapeHtml(String(h.id || h.num || ''))}"><td class="mono mono-num">${escapeHtml(h.num)}${editBtn}</td><td>${chanCell}</td><td class="r mono-num" data-phone-qty="${escapeHtml(copiesLabel(h.qty))}">${h.voided ? '' : '-'}${h.qty}</td><td class="r mono-num">${priceCell}</td><td class="r mono-num money-cell">${totalCell}</td><td class="r mono-num">${stockAfterVal}</td><td style="font-size:13px;color:var(--os-muted);">${notesCell || '—'}</td><td style="font-size:13px;color:var(--os-muted);">${enteredByPill}</td><td style="font-size:13px;color:var(--os-muted);">${fmtD(h.date)} ${voidPill}</td><td>${labelBtn}${histTrailHtml(h)}</td></tr>`;
 }
 
 export function renderHist() {
@@ -9367,7 +9030,7 @@ export function renderHist() {
     if (c === 'Website' || c === 'Big Cartel') return `<span class="ch-badge ch-bc"><span class="ch-icon">🌐</span> Website</span>`;
     if (IN_PERSON_CHANNELS.includes(c)) return `<span class="ch-badge ch-pos"><span class="ch-icon">💳</span> In Person</span>`;
     if (c === 'Consignment' || c === 'Store') return `<span class="ch-badge ch-store"><span class="ch-icon">🏬</span> Store</span>`;
-    if (c === 'Direct') return `<span class="ch-badge ch-direct"><span class="ch-icon">🤝</span> Direct</span>`;
+    if (c === 'Direct') return `<span class="ch-badge ch-direct">Direct</span>`;
     return `<span class="ch-badge">${escapeHtml(c)}</span>`;
   };
 
@@ -9382,7 +9045,7 @@ export function renderHist() {
   const shownRows = combined.slice(0, _histLimit);
   const moreCount = combined.length - shownRows.length;
   const moreRow = moreCount > 0
-    ? `<tr class="hist-more-row"><td colspan="10" style="text-align:center;padding:.9rem;"><button class="btn sm" onclick="showMoreHist()">Show ${Math.min(HIST_PAGE, moreCount)} more</button> <button class="btn sm" onclick="showAllHist()">Show all ${combined.length}</button> <span style="color:var(--text3);font-size:var(--text-sm);margin-left:8px;">showing ${shownRows.length} of ${combined.length}</span></td></tr>`
+    ? `<tr class="hist-more-row"><td colspan="10" style="text-align:center;padding:.9rem;"><button class="btn sm" onclick="showMoreHist()">Show ${Math.min(HIST_PAGE, moreCount)} more</button> <button class="btn sm" onclick="showAllHist()">Show all ${combined.length}</button> <span style="color:var(--os-muted);font-size:13px;margin-left:8px;">showing ${shownRows.length} of ${combined.length}</span></td></tr>`
     : '';
 
   $('hist-body').innerHTML = combined.length
@@ -9686,7 +9349,7 @@ async function onManualCurrencyChange() {
   if (resultSpan) {
     resultSpan.style.display = 'inline';
     resultSpan.textContent = '(fetching rate...)';
-    resultSpan.style.color = 'var(--text3)';
+    resultSpan.style.color = 'var(--os-muted)';
   }
   if (manualRateRow) manualRateRow.style.display = 'none';
 
@@ -9709,7 +9372,7 @@ async function onManualCurrencyChange() {
   } else {
     if (resultSpan) {
       resultSpan.textContent = '(rate unavailable — enter below)';
-      resultSpan.style.color = 'var(--red)';
+      resultSpan.style.color = 'var(--os-text-bad)';
     }
     _manualFxRate = null;
     // Show manual rate input
@@ -9734,7 +9397,7 @@ function calcFx() {
   const converted = amt * _manualFxRate;
 
   resultSpan.textContent = `≈ ${fmt(converted, book.currency)}`;
-  resultSpan.style.color = 'var(--gold)';
+  resultSpan.style.color = 'var(--os-ink)';
 }
 
 function calcManualFxRate() {
@@ -10008,19 +9671,19 @@ function renderImportPreview() {
   $('import-preview-body').innerHTML = _importRows.map(r => `
         <tr${r.status !== 'new' ? ' class="import-row-skip"' : ''}>
           <td class="mono">${escapeHtml(r.num)}</td>
-          <td style="font-size:var(--text-sm);color:var(--text3);">${fmtD(r.date)}${r.dateIssue && r.dateWritten ? `<div class="import-date-written">written “${escapeHtml(r.dateWritten)}”</div>` : ''}</td>
+          <td style="font-size:13px;color:var(--os-muted);">${fmtD(r.date)}${r.dateIssue && r.dateWritten ? `<div class="import-date-written">written “${escapeHtml(r.dateWritten)}”</div>` : ''}</td>
           <td>${escapeHtml(r.chan)}</td>
           <td class="r">${r.qty}</td>
           <td class="r">${book.currency}${r.price.toFixed(2)}</td>
           <td class="r" style="font-weight:600;">${book.currency}${(r.qty * r.price).toFixed(2)}</td>
-          <td style="font-size:var(--text-xs);color:var(--text3);">${escapeHtml(r.notes) || '—'}</td>
+          <td style="font-size:12.5px;color:var(--os-muted);">${escapeHtml(r.notes) || '—'}</td>
           <td>${r.status === 'inBook'
-            ? '<span class="pill" style="font-size:var(--text-2xs);" title="An order with this number is already in this book, so this row is left out.">Already in book</span>'
+            ? '<span class="pill" style="font-size:12.5px;" title="An order with this number is already in this book, so this row is left out.">Already in book</span>'
             : r.status === 'repeat'
-              ? '<span class="pill" style="font-size:var(--text-2xs);" title="The same order number comes again further down the file. Only one goes in.">Repeat</span>'
+              ? '<span class="pill" style="font-size:12.5px;" title="The same order number comes again further down the file. Only one goes in.">Repeat</span>'
               : r.dateIssue
-                ? `<span class="pill amber" style="font-size:var(--text-2xs);" title="${escapeHtml(IMPORT_DATE_NOTE[r.dateIssue])}">Check date</span>`
-                : '<span class="pill blue" style="font-size:var(--text-2xs);">New</span>'}</td>
+                ? `<span class="pill amber" style="font-size:12.5px;" title="${escapeHtml(IMPORT_DATE_NOTE[r.dateIssue])}">Check date</span>`
+                : '<span class="pill blue" style="font-size:12.5px;">New</span>'}</td>
         </tr>`).join('');
 }
 
@@ -11186,7 +10849,7 @@ function renderAuthorSettlementBanner(banner, s, settle, transfers, cur) {
     btn.href = link.url;
     btn.target = '_blank';
     btn.rel = 'noopener';
-    btn.textContent = `Pay ${money(b.amount)} →`;
+    btn.textContent = `Pay ${money(b.amount)}`;
     btn.onclick = null;
     $('apb-link-hint').textContent = 'One payment for both sides · amount filled in';
   }
@@ -11300,7 +10963,7 @@ export function renderArtistTransfers() {
         btn.href = bundle.url;
         btn.target = '_blank';
         btn.rel = 'noopener';
-        btn.textContent = `Pay all ${fmt(bundle.amount, cur)} →`;
+        btn.textContent = `Pay all ${fmt(bundle.amount, cur)}`;
         btn.onclick = null;
         $('apb-link-hint').textContent = `One payment for all ${bundle.count} sales · amount filled in`;
         $('apb-detail').textContent = `Tap Pay all to send everything in one go, or pay each sale on its own below.` +
@@ -11321,7 +10984,7 @@ export function renderArtistTransfers() {
         const url = transferPayUrl(t);
         return {
           action: url
-            ? `<a class="btn gold apb-pay" href="${escapeHtml(url)}" target="_blank" rel="noopener">Pay ${escapeHtml(fmt(amt, cur))} →</a>`
+            ? `<a class="btn gold apb-pay" href="${escapeHtml(url)}" target="_blank" rel="noopener">Pay ${escapeHtml(fmt(amt, cur))}</a>`
             : `<span class="apb-status">Payment link on its way — your publisher's app is preparing it. Check back soon.</span>`,
         };
       });
@@ -11371,7 +11034,7 @@ export function renderArtistTransfers() {
         <div class="pending-card-head">
           <span class="pill amber">⏳ Awaiting transfer</span>
           <span class="pending-card-num">${escapeHtml(t.num)}</span>
-          ${t.status === 'pending' ? `<span class="pill gray" style="font-size:var(--text-2xs);">Pending Approval</span>` : ''}
+          ${t.status === 'pending' ? `<span class="pill gray" style="font-size:12.5px;">Pending Approval</span>` : ''}
         </div>
         <div class="pending-card-meta">${[fmtD(t.date), escapeHtml(t.chan || ''), transferQtyLabel(t)].filter(Boolean).join(' · ')} · <strong class="pending-card-highlight">${transferAmount(t) == null ? 'Amount missing — check this sale' : `${fmt(transferAmount(t), cur)} held`}</strong></div>
         <div class="pending-card-note">${escapeHtml(t.notes) || '—'}</div>
@@ -11428,9 +11091,9 @@ export function renderPendingExpenses() {
   const settleHtml = `<span class="pill gray" title="Counted in Settle up — one payment covers both sides">In Settle up</span>`;
   const fullLink = safeHttpUrl(s.artistPaymentLink);
   const payHtml = fullLink
-    ? `<a href="${escapeHtml(fullLink)}" target="_blank" rel="noopener" class="btn sm" style="text-decoration:none;background:var(--green-bg);color:var(--green);border-color:rgba(42,99,72,.2);">↗ Payment link</a>`
+    ? `<a href="${escapeHtml(fullLink)}" target="_blank" rel="noopener" class="btn sm" style="text-decoration:none;background:var(--os-mint);color:var(--os-text-good);border-color:rgba(42,99,72,.2);">↗ Payment link</a>`
     : isAuthor()
-      ? `<button type="button" class="btn sm gold" onclick="goToPayLinkSetup()" title="Add the link your publisher pays you back through">Set up your payment link →</button>`
+      ? `<button type="button" class="btn sm gold" onclick="goToPayLinkSetup()" title="Add the link your publisher pays you back through">Set up your payment link</button>`
       : `<button type="button" class="btn sm outline" onclick="askAuthorForPayLink()" title="Send the author simple steps to add the link you'll pay them back through">✉ Ask author to add payment link</button>`;
   const open = _allPendingFor === activeBook;
   const foldable = pending.length > PENDING_PREVIEW + 2; // never a tap for one or two more
@@ -11496,7 +11159,7 @@ window.updateGratuitySourceHint = function () {
   const hint = $('g-source-remaining');
   if (hint) {
     const warnPub = pubLeft < 0, warnAuth = authLeft < 0;
-    const warnStyle = ' style="color:var(--red)"';
+    const warnStyle = ' style="color:var(--os-text-bad)"';
     hint.innerHTML = `<span class="pile-chip"><span class="dot pub"></span>Publisher <strong${warnPub ? warnStyle : ''}>${pubLeft} of ${pubAlloc}</strong></span><span class="pile-chip"><span class="dot auth"></span>Author <strong${warnAuth ? warnStyle : ''}>${authLeft} of ${authAlloc}</strong></span>`;
   }
 };
@@ -11835,11 +11498,11 @@ export function renderStores() {
     const sentCell = `<div class="sk-v${rowOff('sent')}">${st.sent ?? 0}</div>`;
     const soldCell = `<div class="sk-v${rowOff('sold')}">${st.sold ?? 0}</div>`;
 
-    return `<div class="store-card" data-owes="${st.amountOwed > 0 ? 1 : 0}" data-holds="${st.outstanding > 0 ? 1 : 0}">${storePhoneRowHtml(st, cur, isUnbalanced)}<div class="store-head">${personHtml(st.name)}<div class="store-head-who"><div class="store-name">${escapeHtml(st.name)}</div><div class="store-meta">${[[st.city, 'city'], [st.contact, 'contact'], [st.email, 'email']].filter(([v]) => v).map(([v, k]) => `<span class="store-meta-${k}">${escapeHtml(v)}</span>`).join('')}<span class="store-meta-rate">${st.rate}% commission</span></div></div><div class="store-head-flags">${sp}${unbalancedBadge}</div></div><div class="store-kpis"><div class="sk"><div class="sk-l">Sent</div>${sentCell}</div><div class="sk"><div class="sk-l">Sold</div>${soldCell}</div><div class="sk"><div class="sk-l">On shelf</div>${outstandingCell}</div><div class="sk"><div class="sk-l">Owed</div><div class="sk-v ${st.amountOwed > 0 ? 'warn' : ''}">${st.amountOwed > 0 ? fmt(st.amountOwed, cur) : '—'}</div></div></div>${storeBarHtml(st)}<div class="store-actions"><button class="btn sm gold" onclick="openSend(${escapeHtml(JSON.stringify(st.id))})">Send books</button><button class="btn sm ink" onclick="openSale(${escapeHtml(JSON.stringify(st.id))})" ${!st.outstanding ? 'disabled' : ''}>Record sale</button><button class="btn sm" onclick="openRet(${escapeHtml(JSON.stringify(st.id))})" ${!st.outstanding ? 'disabled' : ''}>Return</button><button class="btn sm" onclick="showStoreLedger(${escapeHtml(JSON.stringify(st.id))})" ${ledgerRows ? '' : 'disabled'} title="${ledgerRows ? `Show this store's ${ledgerRows} ledger entr${ledgerRows === 1 ? 'y' : 'ies'} below` : 'Nothing in the ledger for this store yet'}">📒 Ledger</button><button class="btn sm" onclick="openEditStore(${escapeHtml(JSON.stringify(st.id))})">Edit</button><button class="btn sm danger-btn" onclick="removeStore(${escapeHtml(JSON.stringify(st.id))})">Remove</button></div>${unbalancedPopover}</div>`;
+    return `<div class="store-card" data-owes="${st.amountOwed > 0 ? 1 : 0}" data-holds="${st.outstanding > 0 ? 1 : 0}">${storePhoneRowHtml(st, cur, isUnbalanced)}<div class="store-head">${personHtml(st.name)}<div class="store-head-who"><div class="store-name">${escapeHtml(st.name)}</div><div class="store-meta">${[[st.city, 'city'], [st.contact, 'contact'], [st.email, 'email']].filter(([v]) => v).map(([v, k]) => `<span class="store-meta-${k}">${escapeHtml(v)}</span>`).join('')}<span class="store-meta-rate">${st.rate}% commission</span></div></div><div class="store-head-flags">${sp}${unbalancedBadge}</div></div><div class="store-kpis"><div class="sk"><div class="sk-l">Sent</div>${sentCell}</div><div class="sk"><div class="sk-l">Sold</div>${soldCell}</div><div class="sk"><div class="sk-l">On shelf</div>${outstandingCell}</div><div class="sk"><div class="sk-l">Owed</div><div class="sk-v ${st.amountOwed > 0 ? 'warn' : ''}">${st.amountOwed > 0 ? fmt(st.amountOwed, cur) : '—'}</div></div></div>${storeBarHtml(st)}<div class="store-actions">${storeStepsHtml(st, cur)}<button class="btn sm" onclick="openRet(${escapeHtml(JSON.stringify(st.id))})" ${!st.outstanding ? 'disabled' : ''}>Return</button><button class="btn sm" onclick="showStoreLedger(${escapeHtml(JSON.stringify(st.id))})" ${ledgerRows ? '' : 'disabled'} title="${ledgerRows ? `Show this store's ${ledgerRows} ledger entr${ledgerRows === 1 ? 'y' : 'ies'} below` : 'Nothing in the ledger for this store yet'}">Ledger</button><button class="btn sm" onclick="openEditStore(${escapeHtml(JSON.stringify(st.id))})">Edit</button><button class="btn sm danger-btn" onclick="removeStore(${escapeHtml(JSON.stringify(st.id))})">Remove</button></div>${unbalancedPopover}</div>`;
   }).join('');
-  // Phone: Return, Ledger, Edit and Remove fold behind "More actions". A fresh
-  // innerHTML means fresh buttons, so every card is folded again here.
-  el.querySelectorAll('.store-actions').forEach(foldFooterActions);
+  // Return, Ledger, Edit and Remove fold behind "More". A fresh innerHTML means
+  // fresh buttons, so every card is folded again here.
+  el.querySelectorAll('.store-actions').forEach(group => foldFooterActions(group, { keep: group.querySelector('[data-action="store.ask"]') ? 3 : 2, label: 'More' }));
   renderStoresPhoneHead(s.stores, cur);
 }
 
@@ -11999,7 +11662,7 @@ function updateBulkSendSummary() {
   $('bulk-send-total').textContent = total;
   $('bulk-send-count').textContent = count;
   const totEl = $('bulk-send-total');
-  if (totEl) totEl.style.color = total > stock ? 'var(--status-critical)' : '';
+  if (totEl) totEl.style.color = total > stock ? 'var(--os-text-bad)' : '';
 }
 function confirmBulkSend() {
   const s = getState();
@@ -12263,7 +11926,7 @@ export function maybeAutoPayInvoiceForLedger(s, e) {
 // unlinked. Reused by the ledger and history renderers. viewInvoice is global.
 function invoiceBadgeHTML(invoiceId, invoiceNum) {
   if (!invoiceId || !invoiceNum) return '';
-  return `<button class="pill gray" style="font-size:var(--text-2xs);cursor:pointer;margin-left:6px;" onclick="viewInvoice(${jsArg(invoiceId)})">🧾 ${escapeHtml(invoiceNum)}</button>`;
+  return `<button class="pill gray" style="font-size:12.5px;cursor:pointer;margin-left:6px;" onclick="viewInvoice(${jsArg(invoiceId)})">🧾 ${escapeHtml(invoiceNum)}</button>`;
 }
 
 // "Mark paid" asks what actually arrived: a shop abroad may pay in its own
@@ -12749,7 +12412,7 @@ function consignNotesCell(e) {
   const fx = consignmentFxSummary(e, bookCurrencyCode(getBook()));
   const notes = escapeHtml(e.notes || '');
   if (!fx) return notes || '<span class="con-no-note">—</span>';
-  return `${notes ? notes + '<br>' : ''}<span class="mono-num" style="font-size:var(--text-xs);">${escapeHtml(fx)}</span>`;
+  return `${notes ? notes + '<br>' : ''}<span class="mono-num" style="font-size:12.5px;">${escapeHtml(fx)}</span>`;
 }
 export function renderLedger() {
   const s = getState(), book = getBook(), cur = book.currency, b = $('ledger-body');
@@ -12805,7 +12468,7 @@ export function renderLedger() {
     const editBtn = `<button class="edit-btn" onclick="openEditLedger(${i})" title="Edit entry" aria-label="Edit entry">✎</button>`;
     // Cross-link Sale rows back to the invoice that bills them (absent id → '').
     const invBadge = e.type === 'Sale' ? invoiceBadgeHTML(e.invoiceId, e.invoiceNum) : '';
-    html += `<tr class="${voided}"><td class="mono-num" style="font-size:var(--text-sm);color:var(--text3);">${fmtD(e.date)}</td><td style="font-weight:600;">${escapeHtml(e.storeName)}${editBtn}</td><td>${escapeHtml(e.type)}</td><td class="r">${e.qty}</td><td class="r">${e.type === 'Sale' ? e.rate + '%' : '—'}</td><td class="r" style="font-weight:600;">${e.amountDue > 0 ? fmt(e.amountDue, ledgerCur(e)) : '—'}</td><td style="font-size:var(--text-sm);color:var(--text3);">${consignNotesCell(e)}</td><td>${pill(e)}${e.status === 'pending' && !e.voided ? ` <button class="btn sm" style="margin-left:6px;" onclick="markPaid(${e.id})">Mark paid</button>` : ''}${invBadge}</td></tr>`;
+    html += `<tr class="${voided}"><td class="mono-num" style="font-size:13px;color:var(--os-muted);">${fmtD(e.date)}</td><td style="font-weight:600;">${escapeHtml(e.storeName)}${editBtn}</td><td>${escapeHtml(e.type)}</td><td class="r">${e.qty}</td><td class="r">${e.type === 'Sale' ? e.rate + '%' : '—'}</td><td class="r" style="font-weight:600;">${e.amountDue > 0 ? fmt(e.amountDue, ledgerCur(e)) : '—'}</td><td style="font-size:13px;color:var(--os-muted);">${consignNotesCell(e)}</td><td>${pill(e)}${e.status === 'pending' && !e.voided ? ` <button class="btn sm" style="margin-left:6px;" onclick="markPaid(${e.id})">Mark paid</button>` : ''}${invBadge}</td></tr>`;
   }
   b.innerHTML = html;
   if (foot) foot.innerHTML = consignmentLedgerFootHtml(consignmentLedgerTotals(matched, ledgerBookCode), ledgerTotalsScope(filter, storeName));
@@ -13335,7 +12998,7 @@ function updateStockTransferPreview() {
 
   if (qty > maxAllowed) {
     if (previewEl) {
-      previewEl.innerHTML = `<span style="color:var(--red, #ef4444);">Cannot transfer ${qty} copies — only ${maxAllowed} copies currently ${_stDirection === 'to_author' ? 'at publisher warehouse' : 'held by author'}.</span>`;
+      previewEl.innerHTML = `<span style="color:var(--os-text-bad);">Cannot transfer ${qty} copies — only ${maxAllowed} copies currently ${_stDirection === 'to_author' ? 'at publisher warehouse' : 'held by author'}.</span>`;
     }
     if (submitBtn) submitBtn.disabled = true;
     return;
@@ -13548,7 +13211,7 @@ async function restoreBookDataFromSheets() {
       const postageNote = postageRows.length ? `, plus the postage customers paid on ${postageRows.length} order${postageRows.length === 1 ? '' : 's'}` : '';
       let summaryText = `Found <strong>${recordRows.length} records</strong> (sales and consignment events${postageNote}) in sheet — review below then confirm.`;
       if (duplicateIds.size > 0) {
-        summaryText += `<br><span style="color:var(--amber);font-weight:600;">⚠ Note: ${duplicateIds.size} duplicate event/order IDs detected in the spreadsheet (marked below). Only the last entry for each ID will be imported.</span>`;
+        summaryText += `<br><span style="color:var(--os-text-warn);font-weight:600;">⚠ Note: ${duplicateIds.size} duplicate event/order IDs detected in the spreadsheet (marked below). Only the last entry for each ID will be imported.</span>`;
       }
       summary.innerHTML = summaryText;
     }
@@ -13581,22 +13244,22 @@ async function restoreBookDataFromSheets() {
       const isDuplicate = duplicateIds.has(r._eventId || r['Event/Num']);
 
       let badge = type === 'order'
-        ? '<span class="pill green" style="font-size:var(--text-2xs);">Direct</span>'
-        : `<span class="pill ${status === 'pending' ? 'amber' : 'blue'}" style="font-size:var(--text-2xs);">Consign: ${escapeHtml(r['Event/Num'])}</span>`;
+        ? '<span class="pill green" style="font-size:12.5px;">Direct</span>'
+        : `<span class="pill ${status === 'pending' ? 'amber' : 'blue'}" style="font-size:12.5px;">Consign: ${escapeHtml(r['Event/Num'])}</span>`;
 
       if (isDuplicate) {
-        badge += ' <span class="pill red" style="font-size:var(--text-2xs);margin-left:4px;" title="Duplicate record found in the sheet. Only the last occurrence will be kept.">⚠️ Duplicate</span>';
+        badge += ' <span class="pill red" style="font-size:12.5px;margin-left:4px;" title="Duplicate record found in the sheet. Only the last occurrence will be kept.">⚠️ Duplicate</span>';
       }
 
       return `
         <tr style="${isDuplicate ? 'background:rgba(255,107,107,0.05);' : ''}">
           <td class="mono">${escapeHtml(eventNum)}</td>
-          <td style="font-size:var(--text-sm);color:var(--text3);">${fmtD(date)}</td>
+          <td style="font-size:13px;color:var(--os-muted);">${fmtD(date)}</td>
           <td>${escapeHtml(chan)}</td>
           <td class="r">${qty}</td>
           <td class="r">${book.currency}${price.toFixed(2)}</td>
           <td class="r" style="font-weight:600;">${book.currency}${total.toFixed(2)}</td>
-          <td style="font-size:var(--text-xs);color:var(--text3);">${escapeHtml(notes)}</td>
+          <td style="font-size:12.5px;color:var(--os-muted);">${escapeHtml(notes)}</td>
           <td>${badge}</td>
         </tr>`;
     }).join('');
@@ -14530,18 +14193,18 @@ function renderSystemBackups() {
     <tr>
       <td class="tnum">${new Date(b.createdAt).toLocaleString()}</td>
       <td><span class="pill ${b.type === 'manual' ? 'gold' : 'gray'}">${b.type === 'manual' ? 'Manual' : 'Auto daily'}</span></td>
-      <td class="r tnum" style="font-family:var(--font-mono);font-weight:600;">${b.bookCount ?? Object.keys(b.snapshot?.BOOKS || {}).length}</td>
+      <td class="r tnum" style="font-family:var(--os-font);font-weight:600;">${b.bookCount ?? Object.keys(b.snapshot?.BOOKS || {}).length}</td>
       <td class="r" style="white-space:nowrap;">
-        <button class="btn sm outline" onclick="restoreBookFromBackup(${jsArg(b.id)})" style="min-height:var(--target-min);margin-right:4px;" title="Restore just one book from this snapshot — leaves your other books untouched">Restore 1 book</button>
-        <button class="btn sm danger-btn" onclick="restoreSystemBackup(${jsArg(b.id)})" style="min-height:var(--target-min);" title="Restore the ENTIRE database from this snapshot — overwrites everything">Restore all</button>
+        <button class="btn sm outline" onclick="restoreBookFromBackup(${jsArg(b.id)})" style="min-height:44px;margin-right:4px;" title="Restore just one book from this snapshot — leaves your other books untouched">Restore 1 book</button>
+        <button class="btn sm danger-btn" onclick="restoreSystemBackup(${jsArg(b.id)})" style="min-height:44px;" title="Restore the ENTIRE database from this snapshot — overwrites everything">Restore all</button>
       </td>
     </tr>
   `).join('');
 
   if (totalPages > 1) {
-    html += `<tr><td colspan="4" style="text-align:center;padding:1rem;background:var(--surface-sunken);">
+    html += `<tr><td colspan="4" style="text-align:center;padding:1rem;background:var(--os-inset);">
       <button class="btn sm" onclick="gotoSysBackupPage(-1)" ${_sysBackupPage === 0 ? 'disabled' : ''}>← Prev</button>
-      <span style="margin:0 15px;font-size:var(--text-sm);color:var(--text2);font-family:var(--font-mono);">Page ${_sysBackupPage + 1} of ${totalPages}</span>
+      <span style="margin:0 15px;font-size:13px;color:var(--os-second);font-family:var(--os-font);">Page ${_sysBackupPage + 1} of ${totalPages}</span>
       <button class="btn sm" onclick="gotoSysBackupPage(1)" ${_sysBackupPage === totalPages - 1 ? 'disabled' : ''}>Next →</button>
     </td></tr>`;
   }
@@ -15098,8 +14761,8 @@ function _renderProductionCostFields() {
     <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
       <div style="display:flex;align-items:center;gap:8px;min-width:220px;">
         <div style="width:8px;height:8px;border-radius:50%;background:${escapeHtml(book.accent || '')};flex-shrink:0;"></div>
-        <span style="font-size:var(--text-base);font-weight:600;color:var(--text);">${escapeHtml(book.title)}</span>
-        <span style="font-size:var(--text-xs);color:var(--text3);">${book.currency}</span>
+        <span style="font-size:14px;font-weight:600;color:var(--os-ink);">${escapeHtml(book.title)}</span>
+        <span style="font-size:12.5px;color:var(--os-muted);">${book.currency}</span>
       </div>
       <div class="form-group" style="flex:1;margin:0;">
         <div class="price-wrap">
@@ -15204,7 +14867,7 @@ function _renderPaymentLinkFields() {
     <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
       <div style="display:flex;align-items:center;gap:8px;min-width:200px;">
         <div style="width:8px;height:8px;border-radius:50%;background:${escapeHtml(book.accent || '')};flex-shrink:0;"></div>
-        <span style="font-size:var(--text-base);font-weight:600;color:var(--text);">${escapeHtml(book.title)}</span>
+        <span style="font-size:14px;font-weight:600;color:var(--os-ink);">${escapeHtml(book.title)}</span>
       </div>
       <div class="form-group" style="flex:1;margin:0;">
         <input type="text" id="pl-${book.id}" value="${escapeHtml(book.paymentLink || '')}" placeholder="https://paypal.me/… or email@interac.ca">
@@ -15996,7 +15659,7 @@ function psRenderSummary(book, cur, productionCost) {
 
   const validationHtml = warnings.length
     ? `<div class="alert-card">
-         <span style="font-size:var(--text-lg);line-height:1;margin-top:2px;">⚠️</span>
+         <span style="font-size:19px;line-height:1;margin-top:2px;">⚠️</span>
          <div>
            <b style="font-weight:700;">Check these settings:</b>
            <ul>${warnings.map(w => `<li>${w}</li>`).join('')}</ul>
@@ -17035,22 +16698,22 @@ async function reconcileSync() {
       : auto.length === 1
         ? ` Recorded automatically: ${auto[0].qty} × ${escapeHtml(auto[0].bookTitle)}.`
         : ` Recorded ${auto.length} sales automatically.`;
-    if (statusEl) statusEl.innerHTML = `<span style="color:var(--green);">✓ Pulled ${payments.length} payment${payments.length === 1 ? '' : 's'} from Stripe.${autoNote}</span>`;
+    if (statusEl) statusEl.innerHTML = `<span style="color:var(--os-text-good);">✓ Pulled ${payments.length} payment${payments.length === 1 ? '' : 's'} from Stripe.${autoNote}</span>`;
     renderReconcile();
   } catch (e) {
     const msg = String(e.message || e);
     let hint = '';
     if (/permission|rak_charge_read|rak_payment_intent_read/i.test(msg)) {
-      hint = `<br><span style="font-size:var(--text-xs);line-height:1.6;display:inline-block;margin-top:4px;">
+      hint = `<br><span style="font-size:12.5px;line-height:1.6;display:inline-block;margin-top:4px;">
         Your restricted key is missing a read scope. In
-        <a href="https://dashboard.stripe.com/apikeys" target="_blank" rel="noopener" style="color:var(--gold);">Stripe → API keys</a>,
+        <a href="https://dashboard.stripe.com/apikeys" target="_blank" rel="noopener" style="color:var(--os-ink);">Stripe → API keys</a>,
         edit the key (or create a new one) and grant <strong>Read</strong> on
         <strong>Charges</strong> and <strong>PaymentIntents</strong> (keep <strong>Balance transactions</strong> for the fees tool).
         A full <code>sk_live_…</code> secret key also works. Then paste it above and sync again.</span>`;
     } else if (/Failed to fetch|NetworkError|CORS/i.test(msg)) {
-      hint = '<br><span style="font-size:var(--text-xs);">Your browser may be blocking the direct Stripe call (CORS). Try again, or use a restricted key.</span>';
+      hint = '<br><span style="font-size:12.5px;">Your browser may be blocking the direct Stripe call (CORS). Try again, or use a restricted key.</span>';
     }
-    if (statusEl) statusEl.innerHTML = `<span style="color:var(--red);">Error: ${escapeHtml(msg)}</span>${hint}`;
+    if (statusEl) statusEl.innerHTML = `<span style="color:var(--os-text-bad);">Error: ${escapeHtml(msg)}</span>${hint}`;
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = '↻ Sync from Stripe'; }
   }
@@ -17338,7 +17001,7 @@ function _reconNeedCard(p, c) {
   if (c.kind === 'invoice') {
     const found = !!c.bookId;
     const go = found
-      ? `<button type="button" class="btn sp-primary" onclick="reconcileOpenInvoice('${idSafe}')">Open invoice ${escapeHtml(c.ref)} →</button>`
+      ? `<button type="button" class="btn sp-primary" onclick="reconcileOpenInvoice('${idSafe}')">Open invoice ${escapeHtml(c.ref)}</button>`
       : '';
     return `<div class="sp-need" data-recon-id="${idSafe}">
       ${head('<span class="sp-pill is-blue">Invoice</span>', found ? ` · invoice ${escapeHtml(c.ref)} isn’t marked paid` : ` · invoice ${escapeHtml(c.ref)} isn’t in this app`)}
@@ -19679,7 +19342,6 @@ Object.assign(window, {
 });
 // Declared in features/customers.js, which keeps no import-time side effects,
 // so its window registration lives here.
-window.exportMailingListCsv = exportMailingListCsv;
 // The register's "Set up a fair" button (features/fair-setup.js).
 window.openFairKitModal = openFairKitModal;
 // Declared in features/pos-books.js, likewise free of import-time side
@@ -20064,7 +19726,7 @@ function setupGate(errMsg) {
   const desc = document.getElementById('gate-desc');
   if (desc) {
     desc.style.display = errMsg ? 'block' : 'none';
-    desc.innerHTML = errMsg ? `<span style="color:var(--red);font-weight:600;">${escapeHtml(errMsg)}</span>` : '';
+    desc.innerHTML = errMsg ? `<span style="color:var(--os-text-bad);font-weight:600;">${escapeHtml(errMsg)}</span>` : '';
   }
 }
 
@@ -20492,7 +20154,7 @@ function exposeLegacyInlineHandlers() {
     renderChannelAnalytics, selectAllChCurrency, setChChannelFilter, clearChChannelFilter, setChBookSort, setChBookSearch, renderOverviewRail, renderTodoTab, updateContextBanners,
     restoreDismissedTodoSignals, toggleSidebarAlerts,
     toggleConGroup, toggleConGrouping, toggleAllConGroups, setConStatusFilter, onConSearchInput, clearConSearch, clearConSearchAndFilter, renderConsignmentTable,
-    updatePublisherActionBanner, renderBookPendingAlert, heldGrossOf, recognizedRevenueOf,
+    heldGrossOf, recognizedRevenueOf,
     updateDash, getProfitTiersHtml, getRevenueProgressHtml, getOwedCardDetails,
     getArtistHeldHtml, getPayoutHistoryHtml, renderProfitSharingBreakdown, toggleArtistPayoutForm,
     saveArtistPayout, editArtistPayout, deleteArtistPayout, renderAll, renderCurrent, scheduleRender,

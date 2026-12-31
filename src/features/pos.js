@@ -435,10 +435,10 @@ function posBookCardHtml(book) {
       : `${listPrice} → ${posFormat(converted, posTransactionCurrency)} ${posTransactionCurrency}`;
   const posOnly = isPosOnlyBook(book.id);
   const badge = posOnly
-    ? `<span style="display:inline-block;font-size:var(--text-3xs);font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--gold);background:var(--gold-bg);border:var(--stroke-hair) solid var(--gold-line);border-radius:var(--r);padding:2px 6px;margin-bottom:6px;">POS-only</span>`
+    ? `<span style="display:inline-block;font-size:12.5px;font-weight:700;color:var(--os-ink);background:var(--os-inset);border:1px solid var(--os-line);border-radius:var(--os-r-field);padding:2px 6px;margin-bottom:6px;">POS-only</span>`
     : '';
   const soldNote = (posOnly && book.sold)
-    ? `<div style="font-size:var(--text-xs);color:var(--green);margin-top:3px;">${book.sold} sold${book.revenue ? ' · ' + posFormat(book.revenue, sourceCode) : ''}</div>`
+    ? `<div style="font-size:12.5px;color:var(--os-text-good);margin-top:3px;">${book.sold} sold${book.revenue ? ' · ' + posFormat(book.revenue, sourceCode) : ''}</div>`
     : '';
   // How many are still in the box, counting down as the cart fills. The
   // pill is the only place on this screen that has ever said so.
@@ -454,7 +454,7 @@ function posBookCardHtml(book) {
     : '';
   const isActiveClass = qty > 0 ? ' is-active' : '';
   return `
-      <div class="card pos-card${isActiveClass}" style="display:flex; flex-direction:column; justify-content:space-between; padding:1.2rem;${posOnly ? 'border:1.5px solid var(--gold-line);' : ''}">
+      <div class="card pos-card${isActiveClass}" style="display:flex; flex-direction:column; justify-content:space-between; padding:1.2rem;${posOnly ? 'border:1.5px solid var(--os-line);' : ''}">
         <div>
           ${badge}
           <div class="pos-card-title">${escapeHtml(book.title)}</div>
@@ -465,7 +465,7 @@ function posBookCardHtml(book) {
         <div>
           <div class="pos-qty-wrapper">
             <button class="pos-qty-btn" aria-label="Decrease quantity" onclick="posUpdateQty(${jsArg(book.id)}, -1)">-</button>
-            <span class="pos-qty-val"${qty > 0 ? ' style="color:var(--gold-text);"' : ''}>${qty}</span>
+            <span class="pos-qty-val"${qty > 0 ? ' style="color:var(--os-ink);"' : ''}>${qty}</span>
             <button class="pos-qty-btn" aria-label="Increase quantity" onclick="posUpdateQty(${jsArg(book.id)}, 1)">+</button>
           </div>
           ${editControls}
@@ -1071,7 +1071,7 @@ function posPricePreview() {
   if (!(val >= 0) || isNaN(val)) { note.textContent = ''; return; }
   if (list > 0 && val < list) {
     const off = Math.round((1 - val / list) * 100);
-    note.innerHTML = `New price <strong>${posFormat(val, code)}</strong> · <span style="color:var(--gold);">${off}% off</span>`;
+    note.innerHTML = `New price <strong>${posFormat(val, code)}</strong> · <span style="color:var(--os-ink);">${off}% off</span>`;
   } else if (list > 0 && val > list) {
     note.innerHTML = `New price <strong>${posFormat(val, code)}</strong> · markup`;
   } else {
@@ -1135,7 +1135,7 @@ function _showPosQR(url, amountLabel, sub) {
   if (url) {
     renderQrCode(wrap, { text: url, width: 220, height: 220, colorDark: '#000', colorLight: '#fff', correctLevel: 'H' });
   } else {
-    wrap.innerHTML = '<div style="color:var(--text3);font-size:var(--text-sm);">No payment link available.</div>';
+    wrap.innerHTML = '<div style="color:var(--os-muted);font-size:13px;">No payment link available.</div>';
   }
   openM('pos-qr');
 }
@@ -1293,12 +1293,12 @@ function renderPOSFxStatus() {
   const ts = storageRead(POS_FX_FETCHED_AT_KEY);
   if (!ts) {
     el.textContent = 'Using saved rates. Press Rates to refresh them.';
-    el.style.color = 'var(--amber)';
+    el.style.color = 'var(--os-text-warn)';
   } else {
     const mins = Math.round((Date.now() - new Date(ts).getTime()) / 60000);
     const label = mins < 2 ? 'just now' : mins < 60 ? `${mins}m ago` : `${Math.floor(mins / 60)}h ago`;
     el.textContent = `Live rates fetched ${label}`;
-    el.style.color = 'var(--green)';
+    el.style.color = 'var(--os-text-good)';
   }
 };
 
@@ -1403,7 +1403,7 @@ function posCheckout() {
   $('pos-confirm-items').innerHTML = rows.map((row) => {
     const lineDisplay = row.convertedLine === null ? posFormat(row.sourceLine, row.sourceCode) : posFormat(row.convertedLine, posTransactionCurrency);
     const adj = row.overridden
-      ? ` <span style="font-size:var(--text-xs);color:var(--gold);">(was ${posFormat(row.listUnit, row.sourceCode)} ea)</span>`
+      ? ` <span style="font-size:12.5px;color:var(--os-ink);">(was ${posFormat(row.listUnit, row.sourceCode)} ea)</span>`
       : '';
     return `<tr><td>${escapeHtml(row.book.title)}${adj}</td><td class="r mono-num">${row.qty}</td><td class="r mono-num">${lineDisplay}</td></tr>`;
   }).join('');

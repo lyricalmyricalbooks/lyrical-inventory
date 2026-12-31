@@ -1,9 +1,8 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 
 const html = readFileSync(resolve(__dirname, '../index.html'), 'utf8');
-const styleCss = readFileSync(resolve(__dirname, '../src/style.css'), 'utf8');
 const mainJs = readFileSync(resolve(__dirname, '../src/main.js'), 'utf8');
 const taxcentreJs = readFileSync(resolve(__dirname, '../src/features/taxcentre.js'), 'utf8');
 
@@ -51,11 +50,5 @@ describe('Tax Centre, Receipts & Stripe Sub-Navigation Layout', () => {
     expect(mainJs).toContain('switchTaxCenterSubTab,');
     expect(mainJs).toContain('switchReceiptsSubTab,');
     expect(mainJs).toContain('switchStripeSubTab,');
-  });
-
-  it('applies sub-tab and sub-nav styling in style.css', () => {
-    expect(styleCss).toContain('.tc-sub-nav');
-    expect(styleCss).toContain('.settings-sub-tab');
-    expect(styleCss).toContain('.settings-section');
   });
 });

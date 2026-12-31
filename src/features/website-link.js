@@ -19,7 +19,6 @@
 // file is the wiring and the "From your website" card on the Orders tab.
 //
 // Nothing here runs at import time (see tests/features-boundary.test.js).
-import '../styles/website-link.css';
 import { escapeHtml } from '../lib/html.js';
 import { promptDialog } from '../lib/modal.js';
 import { fmt, fmtD, getSym, normalizeCurrencyCode } from '../lib/money.js';

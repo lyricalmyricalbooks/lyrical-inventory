@@ -162,7 +162,7 @@ async function _persistMailingList() {
       if (cloud && typeof cloud === 'object') MAILING_LIST = _mergeMailingLists(_mailingListShape(cloud), MAILING_LIST);
     } catch (_) {
       try { localStorage.setItem(MAILING_LIST_KEY, JSON.stringify(MAILING_LIST)); } catch (_) { }
-      showToast('Saved on this device only. The mailing list could not be reached; try again when online.', 'warn', 6000);
+      showToast('Saved on this device only. The newsletter list could not be reached; try again when online.', 'warn', 6000);
       return;
     }
   }
@@ -195,7 +195,7 @@ async function addManualSubscriber() {
   if (nameEl) nameEl.value = '';
   await _persistMailingList();
   renderMailingList(); renderCustomers(); refreshOpenCall();
-  showToast(isNew ? '✓ Added to mailing list' : 'Already on the list — name updated');
+  showToast(isNew ? '✓ Added to your newsletter list' : 'Already on the list — name updated');
 }
 
 async function addBuyerToMailingList(encEmail) {
@@ -205,7 +205,7 @@ async function addBuyerToMailingList(encEmail) {
   const isNew = _mailingUpsert(email, rec?.name || '', 'Buyer');
   if (isNew) await _persistMailingList();
   renderMailingList(); renderCustomers(); refreshOpenCall();
-  showToast(isNew ? '✓ Added to mailing list' : 'Already on your list');
+  showToast(isNew ? '✓ Added to your newsletter list' : 'Already on your list');
 }
 
 /** Add these people ({ email, name }), each once and never one who unsubscribed. Answers how many are new. */
@@ -242,16 +242,12 @@ async function addAllBuyersToMailingList() {
   const added = _mailingMergeBuyers();
   if (added) await _persistMailingList();
   renderMailingList(); renderCustomers(); refreshOpenCall();
-  showToast(added ? `✓ Added ${added} buyer${added === 1 ? '' : 's'} to your mailing list` : 'All buyers are already on your list');
+  showToast(added ? `✓ Added ${added} buyer${added === 1 ? '' : 's'} to your newsletter list` : 'All buyers are already on your list');
 }
 
 // The mailing-list card's button. It used to read a list field that doesn't
 // exist, so it always said "Mailing list is empty"; it now runs the same
 // export as the mailing-list toolbar (mailable subscribers only).
-function exportMailingListCsv() {
-  exportMailingListCSV();
-}
-
 async function toggleMailingAutoAdd(cb) {
   MAILING_LIST.autoAdd = !!(cb && cb.checked);
   let added = 0;
@@ -286,20 +282,20 @@ function renderMailingList() {
     ? subs.map(s => {
       const sup = _isCustomerSuppressed(s.email);
       const emailCell = sup
-        ? `<span style="text-decoration:line-through;color:var(--text3);">${escapeHtml(s.email)}</span> <span class="pill gray" style="font-size:var(--text-2xs);">unsubscribed</span>`
-        : `<a href="mailto:${escapeHtml(s.email)}" style="color:var(--gold2);">${escapeHtml(s.email)}</a>`;
+        ? `<span style="text-decoration:line-through;color:var(--os-muted);">${escapeHtml(s.email)}</span> <span class="pill gray" style="font-size:12.5px;">unsubscribed</span>`
+        : `<a href="mailto:${escapeHtml(s.email)}" style="color:var(--os-ink-hover);">${escapeHtml(s.email)}</a>`;
       return `<tr${sup ? ' style="opacity:.55;"' : ''}>
-          <td class="lead-cell"><span class="ppl">${personHtml(s.name || s.email)}<span>${escapeHtml(s.name) || '<span style="color:var(--text4);/* faint-ok: em-dash placeholder */">—</span>'}</span></span></td>
+          <td class="lead-cell"><span class="ppl">${personHtml(s.name || s.email)}<span>${escapeHtml(s.name) || '<span style="color:var(--os-muted);/* faint-ok: em-dash placeholder */">—</span>'}</span></span></td>
           <td>${emailCell}</td>
           <td class="date-cell">${s.added ? fmtD(s.added) : '—'}</td>
-          <td><span class="pill gray" style="font-size:var(--text-2xs);">${escapeHtml(s.source || 'Manual')}</span></td>
-          <td><button class="btn sm cust-action-btn" onclick="removeFromMailingList(${jsArg(encodeURIComponent(s.email))})" title="Remove from mailing list">Remove</button></td>
+          <td><span class="pill gray" style="font-size:12.5px;">${escapeHtml(s.source || 'Manual')}</span></td>
+          <td><button class="btn sm cust-action-btn" onclick="removeFromMailingList(${jsArg(encodeURIComponent(s.email))})" title="Remove from newsletter list">Remove</button></td>
         </tr>`;
     }).join('')
     : `<tr class="sys-empty-row"><td colspan="5">
         <div class="empty-state sys-empty" style="padding: 2.5rem 1.5rem;">
           <div class="e-icon" aria-hidden="true">✉️</div>
-          <strong>Your mailing list is empty</strong>
+          <strong>Your newsletter list is empty</strong>
           <span>Add readers above, or bring in everyone who has bought.</span>
           <div class="sys-empty-actions" style="margin-top: 1rem; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;">
             <button class="btn gold lg" onclick="addAllBuyersToMailingList()">Add all buyers</button>
@@ -350,7 +346,7 @@ function _openGmailBcc(emails, label) {
   }
 }
 function emailCustomerSegment() { _openGmailBcc(_uniqueMailable(_custApplyFilter(buildCustomerList())), 'current segment'); }
-function emailMailingList() { _openGmailBcc(_uniqueMailable(mailingSubsArray()), 'mailing list'); }
+function emailMailingList() { _openGmailBcc(_uniqueMailable(mailingSubsArray()), 'newsletter list'); }
 function copyMailingListEmails() {
   const emails = _uniqueMailable(mailingSubsArray());
   if (!emails.length) { showToast('No mailable emails on your list', 'warn'); return; }
@@ -834,24 +830,24 @@ function renderCustomersAudience() {
     ? list.map(r => {
       const sup = _isCustomerSuppressed(r.email);
       const emailCell = sup
-        ? `<span style="text-decoration:line-through;color:var(--text3);">${escapeHtml(r.email)}</span> <span class="pill gray" style="font-size:var(--text-2xs);">unsubscribed</span>`
-        : `<a href="mailto:${escapeHtml(r.email)}" style="color:var(--gold2);">${escapeHtml(r.email)}</a>`;
+        ? `<span style="text-decoration:line-through;color:var(--os-muted);">${escapeHtml(r.email)}</span> <span class="pill gray" style="font-size:12.5px;">unsubscribed</span>`
+        : `<a href="mailto:${escapeHtml(r.email)}" style="color:var(--os-ink-hover);">${escapeHtml(r.email)}</a>`;
       const onList = mailingListHas(r.email);
       const listBtn = sup
         ? ''
         : (onList
-          ? `<button class="btn sm cust-action-btn" disabled title="Already on your mailing list" style="opacity:.55;">✓ On list</button>`
-          : `<button class="btn sm gold cust-action-btn" onclick="addBuyerToMailingList(${jsArg(encodeURIComponent(r.email))})" title="Add to your mailing list">＋ List</button>`);
+          ? `<button class="btn sm cust-action-btn" disabled title="Already on your newsletter list" style="opacity:.55;">✓ On list</button>`
+          : `<button class="btn sm gold cust-action-btn" onclick="addBuyerToMailingList(${jsArg(encodeURIComponent(r.email))})" title="Add to your newsletter list">＋ List</button>`);
       const supBtn = `<button class="btn sm cust-action-btn" onclick="toggleCustomerSuppress(${jsArg(encodeURIComponent(r.email))})" title="${sup ? 'Allow emailing this buyer again' : 'Exclude from Copy emails & CSV export'}">${sup ? 'Re-subscribe' : 'Unsubscribe'}</button>`;
       return `<tr${sup ? ' style="opacity:.55;"' : ''}>
-        <td class="lead-cell"><span class="ppl">${personHtml(r.name || r.email)}<span>${escapeHtml(r.name) || '<span style="color:var(--text4);/* faint-ok: em-dash placeholder */">—</span>'}</span></span></td>
+        <td class="lead-cell"><span class="ppl">${personHtml(r.name || r.email)}<span>${escapeHtml(r.name) || '<span style="color:var(--os-muted);/* faint-ok: em-dash placeholder */">—</span>'}</span></span></td>
         <td>${emailCell}</td>
         <td class="r">${r.orders}</td>
         <td class="r">${r.units || '—'}</td>
         <td class="text-cell"><span>${escapeHtml(Array.from(r.books).join(', ')) || '—'}</span></td>
         <td class="r money-cell">${_custSpendStr(r.spend) || '—'}</td>
         <td class="date-cell">${r.last ? fmtD(r.last) : '—'}</td>
-        <td>${Array.from(r.sources).map(s => `<span class="pill gray" style="font-size:var(--text-2xs);">${escapeHtml(s)}</span>`).join(' ')}</td>
+        <td>${Array.from(r.sources).map(s => `<span class="pill gray" style="font-size:12.5px;">${escapeHtml(s)}</span>`).join(' ')}</td>
         <td class="cust-actions-cell"><div class="cust-actions">${listBtn}${supBtn}</div></td>
       </tr>`;
     }).join('')
@@ -888,7 +884,7 @@ function _custEmptyHtml(total, activeFilters) {
     <strong>No buyers with an email yet</strong>
     <span>Everyone who buys from you lands here the moment an email address is attached — apply a website order, take a checkout with an email on it, or pull your past buyers across from Stripe.</span>
     <div class="sys-empty-actions">
-      <button class="btn gold lg" onclick="customerPullStripe()">↻ Pull buyers from Stripe</button>
+      <button class="btn gold lg" onclick="customerPullStripe()">↻ Update from Stripe</button>
       <button class="btn lg" onclick="switchTab('pos')">💳 Open checkout</button>
     </div>
   </div>`;
@@ -954,44 +950,44 @@ function updateCampaignModeStatus() {
   }
 
   if (forceMock) {
-    dot.style.backgroundColor = 'var(--status-active, var(--amber))';
+    dot.style.backgroundColor = 'var(--os-text-warn)';
     text.innerHTML = 'Practice run: nothing is sent';
     if (row) {
       row.classList.add('is-mock');
-      row.style.background = 'var(--surface-sunken)';
-      row.style.borderColor = 'var(--status-active-border, var(--border-default))';
+      row.style.background = 'var(--os-inset)';
+      row.style.borderColor = 'var(--os-hair)';
     }
   } else if (isCloudRoute('mail')) {
-    dot.style.backgroundColor = 'var(--status-positive, var(--green))';
+    dot.style.backgroundColor = 'var(--os-text-good)';
     text.innerHTML = 'Ready: this goes out to real readers';
     if (row) {
       row.classList.add('is-live');
-      row.style.background = 'var(--status-positive-bg)';
-      row.style.borderColor = 'var(--status-positive)';
+      row.style.background = 'var(--os-mint)';
+      row.style.borderColor = 'var(--os-text-good)';
     }
   } else if (isDev && !sheetsUrl) {
-    dot.style.backgroundColor = 'var(--status-active, var(--amber))';
+    dot.style.backgroundColor = 'var(--os-text-warn)';
     text.innerHTML = 'Practice run: email is not connected, so nothing is sent';
     if (row) {
       row.classList.add('is-mock');
-      row.style.background = 'var(--surface-sunken)';
-      row.style.borderColor = 'var(--status-active-border, var(--border-default))';
+      row.style.background = 'var(--os-inset)';
+      row.style.borderColor = 'var(--os-hair)';
     }
   } else if (!sheetsUrl) {
-    dot.style.backgroundColor = 'var(--status-critical, var(--red))';
+    dot.style.backgroundColor = 'var(--os-text-bad)';
     text.innerHTML = 'Email is not connected yet, so this cannot be sent';
     if (row) {
       row.classList.add('is-warn');
-      row.style.background = 'var(--status-critical-bg)';
-      row.style.borderColor = 'var(--status-critical)';
+      row.style.background = 'var(--os-red)';
+      row.style.borderColor = 'var(--os-text-bad)';
     }
   } else {
-    dot.style.backgroundColor = 'var(--status-positive, var(--green))';
+    dot.style.backgroundColor = 'var(--os-text-good)';
     text.innerHTML = `Ready: this goes out to real readers through your Google Sheet`;
     if (row) {
       row.classList.add('is-live');
-      row.style.background = 'var(--status-positive-bg)';
-      row.style.borderColor = 'var(--status-positive)';
+      row.style.background = 'var(--os-mint)';
+      row.style.borderColor = 'var(--os-text-good)';
     }
   }
 }
@@ -1026,7 +1022,7 @@ function updateCampaignPreview() {
 
   previewPane.innerHTML = `
     <div style="font-family: 'Outfit', 'Plus Jakarta Sans', 'Inter', sans-serif; background: #faf9f6; padding: 20px; border-radius: 8px;">
-      <div style="background: white; border: 1px solid var(--border); border-radius: 8px; padding: 24px; box-shadow: 0 4px 12px rgba(0,0,0,0.03);">
+      <div style="background: white; border: 1px solid var(--os-hair); border-radius: 8px; padding: 24px; box-shadow: 0 4px 12px rgba(0,0,0,0.03);">
         <div style="font-size: 13px; color: #63605c; border-bottom: 1px solid #eee; padding-bottom: 8px; margin-bottom: 16px;">
           <strong>Subject:</strong> ${escapeHtml(subject)}
         </div>
@@ -1286,7 +1282,7 @@ let _campaignFailCount = 0;
 
 function cancelCampaignSending() {
   _campaignSendingActive = false;
-  $('c-send-log-console').insertAdjacentHTML('beforeend', '<div style="color:var(--red);">[CANCELLED] Sending process aborted by user.</div>');
+  $('c-send-log-console').insertAdjacentHTML('beforeend', '<div style="color:var(--os-text-bad);">[CANCELLED] Sending process aborted by user.</div>');
   $('c-send-cancel-btn').disabled = true;
 }
 
@@ -1460,7 +1456,7 @@ async function retryCampaignEmail(idx) {
   }
 
   if (targetLine) {
-    targetLine.style.color = 'var(--text3)';
+    targetLine.style.color = 'var(--os-muted)';
     targetLine.innerHTML = `⏳ Retrying for ${escapeHtml(to)}...`;
   }
 
@@ -1480,7 +1476,7 @@ async function retryCampaignEmail(idx) {
   } catch (e) {
     if (targetLine) {
       targetLine.style.color = '#f87171';
-      targetLine.innerHTML = `✕ Failed for ${escapeHtml(to)}: ${escapeHtml(e.message)} <button class="btn sm" onclick="retryCampaignEmail(${idx})" style="padding:2px 6px;font-size:var(--text-2xs);margin-left:8px;line-height:1.2;height:auto;width:auto;display:inline-block;background:rgba(255,255,255,0.15);border:var(--stroke-hair) solid rgba(255,255,255,0.3);color:white;cursor:pointer;">Retry</button>`;
+      targetLine.innerHTML = `✕ Failed for ${escapeHtml(to)}: ${escapeHtml(e.message)} <button class="btn sm" onclick="retryCampaignEmail(${idx})" style="padding:2px 6px;font-size:12.5px;margin-left:8px;line-height:1.2;height:auto;width:auto;display:inline-block;background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.3);color:white;cursor:pointer;">Retry</button>`;
     }
   }
 }
@@ -1507,7 +1503,7 @@ async function renderCampaigns() {
         <div class="campaign-info">
           <div class="campaign-title-row">
             <span class="campaign-subject">${escapeHtml(c.subject)}</span>
-            <span class="pill amber" style="font-size:var(--text-3xs);">Draft</span>
+            <span class="pill amber" style="font-size:12.5px;">Draft</span>
           </div>
           <div class="campaign-meta-info">To: ${escapeHtml(c.segment)} · started ${escapeHtml(fmtD(c.createdAt))}</div>
         </div>
@@ -1530,7 +1526,7 @@ async function renderCampaigns() {
         <div class="campaign-info">
           <div class="campaign-title-row">
             <span class="campaign-subject">${escapeHtml(c.subject)}</span>
-            <span class="pill green" style="font-size:var(--text-3xs);">Sent</span>
+            <span class="pill green" style="font-size:12.5px;">Sent</span>
           </div>
           <div class="campaign-meta-info">To: ${escapeHtml(c.segment)}${/ \d/.test(c.sentAt || '') ? ` · ${escapeHtml(String(c.sentAt).slice(11, 16))}` : ''}</div>
         </div>
@@ -1541,8 +1537,8 @@ async function renderCampaigns() {
           </div>
           ${c.stats && c.stats.failed ? `
           <div class="campaign-kpi-item">
-            <span style="color:var(--status-critical, var(--red));">Failed</span>
-            <strong style="color:var(--status-critical, var(--red));">${Number(c.stats.failed) || 0}</strong>
+            <span style="color:var(--os-text-bad);">Failed</span>
+            <strong style="color:var(--os-text-bad);">${Number(c.stats.failed) || 0}</strong>
           </div>` : ''}
           <button class="btn sm cust-action-btn" onclick="deleteCampaign(${jsArg(c.id)})" title="Delete from history" aria-label="Delete campaign ${escapeHtml(c.subject || '')} from history" style="margin-left:8px;">✕</button>
         </div>
@@ -1550,7 +1546,7 @@ async function renderCampaigns() {
     `).join('')
     : `<div class="empty-state sys-empty" style="padding:2rem 1.5rem;">
         <div class="e-icon" aria-hidden="true">📣</div>
-        <strong>No sent campaigns yet</strong>
+        <strong>Nothing sent yet</strong>
         <span>Newsletters you send are listed here.</span>
       </div>`;
 }
@@ -1574,7 +1570,7 @@ async function customerPullStripe() {
   const status = $('cust-stripe-status');
   const key = (typeof getReconStripeKey === 'function') ? getReconStripeKey() : '';
   if (!key) {
-    if (status) status.innerHTML = '<span style="color:var(--amber);">No Stripe key saved yet — add one in the Payments or Tax Centre tab, then pull again.</span>';
+    if (status) status.innerHTML = '<span style="color:var(--os-text-warn);">No Stripe key saved yet — add one in the Payments or Tax Centre tab, then pull again.</span>';
     showToast('Add your Stripe key in Payments first', 'warn');
     return { problem: 'Stripe is not connected in this app yet.' };
   }
@@ -1601,17 +1597,17 @@ async function customerPullStripe() {
     // If we filled the page budget, older payments probably remain.
     _customerStripeMaybeMore = payments.length >= _customerStripeDepth * 100 && _customerStripeDepth < 50;
     const uniq = new Set(slim.map(p => _custEmailKey(p.email))).size;
-    if (status) status.innerHTML = `<span style="color:var(--green);">✓ Pulled ${uniq} buyer${uniq === 1 ? '' : 's'} with an email from ${payments.length} Stripe payment${payments.length === 1 ? '' : 's'}.</span>`
-      + (_customerStripeMaybeMore ? ' <span style="color:var(--text3);">Older buyers may remain — use “Load older”.</span>' : '');
+    if (status) status.innerHTML = `<span style="color:var(--os-text-good);">✓ Pulled ${uniq} buyer${uniq === 1 ? '' : 's'} with an email from ${payments.length} Stripe payment${payments.length === 1 ? '' : 's'}.</span>`
+      + (_customerStripeMaybeMore ? ' <span style="color:var(--os-muted);">Older buyers may remain — use “Load older”.</span>' : '');
     renderCustomers();
     return { buyers: uniq, payments: payments.length, more: _customerStripeMaybeMore };
   } catch (e) {
     const msg = String(e.message || e);
-    if (status) status.innerHTML = `<span style="color:var(--red);">Error: ${escapeHtml(msg)}</span>`;
+    if (status) status.innerHTML = `<span style="color:var(--os-text-bad);">Error: ${escapeHtml(msg)}</span>`;
     showToast('Stripe pull failed: ' + msg, 'err');
     return { problem: msg };
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = '↻ Pull buyers from Stripe'; }
+    if (btn) { btn.disabled = false; btn.textContent = '↻ Update from Stripe'; }
     if (moreBtn) { moreBtn.disabled = false; moreBtn.style.display = _customerStripeMaybeMore ? '' : 'none'; }
   }
 }
@@ -1687,7 +1683,6 @@ export {
   emailCustomerSegment,
   emailMailingList,
   copyMailingListEmails,
-  exportMailingListCsv,
   exportMailingListCSV,
   _loadCustomerStripeCache,
   _saveCustomerStripeCache,

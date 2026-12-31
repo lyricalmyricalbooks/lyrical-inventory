@@ -12,7 +12,7 @@ import path from "node:path";
 export function retired(before, after) {
   const values = (shots) => { const out = { colour: new Set(), font: new Set(), corner: new Set() }; for (const s of shots.screens) for (const v of Object.values(s.views)) for (const t of Object.values(v.tokens)) out[t.kind].add(t.value); return out; };
   const a = values(before), b = values(after);
-  return Object.fromEntries(Object.keys(a).map((k) => [k, new Set([...a[k]].filter((x) => !b[k].has(x)))]));
+  return Object.fromEntries(Object.keys(a).map((k) => [k, new Set([...a[k]].filter((x) => x !== "rgba(0, 0, 0, 0)" && !b[k].has(x)))]));
 }
 
 export function judge(before, after, { scope, reviewed = {}, same, never = [] }) {
@@ -21,7 +21,7 @@ export function judge(before, after, { scope, reviewed = {}, same, never = [] })
   const rows = [], unchanged = [], old = [], missing = [], added = [], dropped = [];
   for (const was of before.screens.filter(inScope)) {
     const is = now.get(was.key);
-    if (!is) { missing.push(was.name); continue; }
+    if (!is) { if (!reviewed[was.name]) missing.push(was.name); continue; } // moved or renamed on purpose: say where to
     const views = Object.keys(was.views).filter((v) => is.views[v]);
     const gonePictures = Object.keys(was.views).filter((v) => !is.views[v]);
     if (gonePictures.length && !reviewed[was.name]) dropped.push(`${was.name}: ${gonePictures.join(", ")}`);

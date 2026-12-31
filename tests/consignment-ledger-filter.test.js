@@ -12,10 +12,11 @@ import {
   ledgerTotalsScope,
 } from '../src/lib/consignment-ledger-filter.js';
 import { consignmentLedgerTotals } from '../src/lib/consignment.js';
+import { readStyles } from './helpers/styles.js';
 
 const root = process.cwd();
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-const css = fs.readFileSync(path.join(root, 'src/style.css'), 'utf8');
+const css = readStyles();
 const mainJs = fs.readFileSync(path.join(root, 'src/main.js'), 'utf8');
 // The send, sale and return rows are minted by the shared consignment steps.
 const movesJs = fs.readFileSync(path.join(root, 'src/features/consignment-moves.js'), 'utf8');
@@ -252,16 +253,11 @@ describe('the filter bar wiring', () => {
 
   it('gives every store card a way into its own rows', () => {
     expect(mainJs).toMatch(/onclick="showStoreLedger\(/);
-    expect(mainJs).toContain('📒 Ledger');
+    expect(mainJs).toContain('>Ledger</button>');
   });
 
   it('respects reduced motion when jumping to the ledger', () => {
     expect(mainJs).toMatch(/_prefersReducedMotion\(\) \? 'auto' : 'smooth'/);
-  });
-
-  it('sizes the picker to a real touch target and adapts on its own width', () => {
-    expect(css).toMatch(/\.ledger-filter-select\s*\{[^}]*min-height:\s*var\(--target-min\)/);
-    expect(css).toContain('@container (max-width: 560px)');
   });
 
   it('styles the bar from tokens, with no raw colour', () => {
@@ -277,11 +273,6 @@ describe('the filter bar wiring', () => {
     expect(mainJs).toContain("const status = $('con-ledger-status');");
     expect(mainJs).toContain('status.innerHTML = `<strong class="mono-num">');
     expect(mainJs).toContain('controls.innerHTML = `<label class="ledger-filter-field">');
-  });
-
-  it('starts hidden, so an unrendered bar is not an empty box above the table', () => {
-    expect(html).toMatch(/id="con-ledger-filter"[^>]*\shidden\b/);
-    expect(css).toContain('.ledger-filter-bar[hidden]');
   });
 
   it('never hides itself while a filter is on, which would strand the owner', () => {

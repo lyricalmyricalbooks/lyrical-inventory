@@ -13,7 +13,7 @@ import { IN_PERSON_CHANNELS } from '../src/lib/channel-mix.js';
 import { plural } from '../src/lib/plural.js';
 import { bookFeeTotals } from '../src/lib/stripe-sale-fee.js';
 import { saleTrail } from '../src/lib/money-trail.js';
-import { trailHtml } from '../src/features/money-links.js';
+import { trailMenuHtml } from '../src/features/money-links.js';
 
 // Order History is where a mis-rendered row reads as a sale that didn't happen
 // or stock the publisher doesn't have, so this covers what it actually puts on
@@ -66,7 +66,7 @@ function makeHarness({ state, book = BOOK, isPublisher = true, author = false, s
       buildOrderTimeline, inventoryBreakdown, isVoidStale,
       reconcileConsignmentMirrors, linkedShippingSummary,
       filterHistoryRows, historySearchIsActive, describeHistorySearch,
-      isWebsiteFulfilled, IN_PERSON_CHANNELS, bookFeeTotals, saleTrail, trailHtml,
+      isWebsiteFulfilled, IN_PERSON_CHANNELS, bookFeeTotals, saleTrail, trailMenuHtml,
       isAuthor: () => author,
       // The website link's parcel line reads every book; none here is from the website.
       websiteShipmentNote: () => null,
@@ -491,7 +491,7 @@ describe('renderHist — channel filter', () => {
 });
 
 describe('renderHist — reconciliation panel', () => {
-  it('reports printed, on-hand and sell-through', () => {
+  it('says in one line what is here, sold and printed', () => {
     const h = makeHarness({
       state: {
         stock: 75,
@@ -501,28 +501,10 @@ describe('renderHist — reconciliation panel', () => {
     });
     h.renderHist();
 
-    const recon = document.getElementById('hist-recon');
-    expect(recon.textContent).toContain('Total Printed');
-    expect(recon.querySelector('.hist-kpi-val').textContent).toBe('100');
-    expect(recon.textContent).toContain('25.0% sell-through rate');
-  });
-
-  it('renders the progress bar within 0-100% even if figures disagree', () => {
-    // Guards a real hazard: sell-through is derived from two counts that can
-    // drift apart, and an out-of-range width would paint outside the track.
-    const h = makeHarness({
-      state: {
-        stock: 5,
-        hist: [{ num: '1001', chan: 'Direct', qty: 500, price: 20, date: '2026-07-20' }],
-        ledger: [], stores: [],
-      },
-    });
-    h.renderHist();
-
-    const fill = document.querySelector('.hist-progress-bar-fill');
-    const width = parseFloat(fill.style.width);
-    expect(width).toBeGreaterThanOrEqual(0);
-    expect(width).toBeLessThanOrEqual(100);
+    const pills = [...document.querySelectorAll('#hist-recon .count-pill')].map(p => p.textContent.replace(/\s+/g, ' ').trim());
+    expect(pills).toContain('75 Here now');
+    expect(pills).toContain('25 Sold or sent out');
+    expect(pills).toContain('100 Printed');
   });
 });
 
@@ -811,7 +793,7 @@ describe('renderHist — search', () => {
     h.setSearch('nothing-like-this');
     h.renderHist();
     expect(document.getElementById('hist-recon').style.display).not.toBe('none');
-    expect(document.getElementById('hist-recon').textContent).toContain('Stock On Hand');
+    expect(document.getElementById('hist-recon').textContent).toContain('Here now');
   });
 
   it('composes with the channel filter and names it in the count', () => {

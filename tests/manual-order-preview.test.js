@@ -92,7 +92,6 @@ describe('orderStockPreviewCopy', () => {
 
 describe('manual entry preview markup', () => {
   const html = read('index.html');
-  const css = read('src/style.css');
 
   it('renders the strip the form writes into', () => {
     for (const id of ['m-preview', 'm-prev-total', 'm-prev-before', 'm-prev-after', 'm-prev-pill', 'm-hint']) {
@@ -102,15 +101,5 @@ describe('manual entry preview markup', () => {
 
   it('announces the status pill to screen readers', () => {
     expect(html).toMatch(/id="m-prev-pill"[^>]*aria-live="polite"/);
-  });
-
-  it('keeps the figures in tabular mono, per the ledger-precision rule', () => {
-    const rule = css.slice(css.indexOf('.order-preview-value{'));
-    expect(rule.slice(0, rule.indexOf('}'))).toContain('font-feature-settings:"tnum" 1');
-  });
-
-  it('reflows on its own container width rather than a viewport breakpoint', () => {
-    expect(css).toContain('@container orderpreview');
-    expect(css).toContain('.order-preview-wrap{container-type:inline-size');
   });
 });

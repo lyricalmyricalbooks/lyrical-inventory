@@ -10,20 +10,20 @@ export function hexToRgba(hex, alpha) {
 }
 
 export function getContrastColor(hex) {
-  if (!hex) return 'var(--ink)';
+  if (!hex) return 'var(--os-rail)';
   const color = hex.charAt(0) === '#' ? hex.substring(1) : hex;
-  if (color.length !== 6) return 'var(--ink)';
+  if (color.length !== 6) return 'var(--os-rail)';
   const r = parseInt(color.substring(0, 2), 16);
   const g = parseInt(color.substring(2, 4), 16);
   const b = parseInt(color.substring(4, 6), 16);
   const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return luminance > 0.5 ? 'var(--ink)' : '#ffffff';
+  return luminance > 0.5 ? 'var(--os-rail)' : '#ffffff';
 }
 
 export function lightenColor(hex, percent) {
-  if (!hex) return 'var(--gold3)';
+  if (!hex) return 'var(--os-inset)';
   const color = hex.charAt(0) === '#' ? hex.substring(1) : hex;
-  if (color.length !== 6) return 'var(--gold3)';
+  if (color.length !== 6) return 'var(--os-inset)';
   let r = parseInt(color.substring(0, 2), 16);
   let g = parseInt(color.substring(2, 4), 16);
   let b = parseInt(color.substring(4, 6), 16);
@@ -39,9 +39,9 @@ export function lightenColor(hex, percent) {
 }
 
 export function darkenColor(hex, percent) {
-  if (!hex) return 'var(--ink)';
+  if (!hex) return 'var(--os-rail)';
   const color = hex.charAt(0) === '#' ? hex.substring(1) : hex;
-  if (color.length !== 6) return 'var(--ink)';
+  if (color.length !== 6) return 'var(--os-rail)';
   let r = parseInt(color.substring(0, 2), 16);
   let g = parseInt(color.substring(2, 4), 16);
   let b = parseInt(color.substring(4, 6), 16);
@@ -71,9 +71,9 @@ export function darkenColor(hex, percent) {
  * property, so it does not follow the cascade on its own.
  */
 export function getContrastSafeText(hex, onDark = false) {
-  if (!hex) return onDark ? 'var(--on-inverse)' : 'var(--ink)';
+  if (!hex) return onDark ? 'var(--os-rail-ink)' : 'var(--os-rail)';
   const color = hex.charAt(0) === '#' ? hex.substring(1) : hex;
-  if (color.length !== 6) return onDark ? 'var(--on-inverse)' : 'var(--ink)';
+  if (color.length !== 6) return onDark ? 'var(--os-rail-ink)' : 'var(--os-rail)';
   const r = parseInt(color.substring(0, 2), 16);
   const g = parseInt(color.substring(2, 4), 16);
   const b = parseInt(color.substring(4, 6), 16);
@@ -122,19 +122,18 @@ export const PAPER_SURFACE = '#DED4BA';
  */
 export function getPaperSafeText(hex, surface = PAPER_SURFACE) {
   const bg = relativeLuminance(surface);
-  if (relativeLuminance(hex) === null || bg === null) return 'var(--ink)';
+  if (relativeLuminance(hex) === null || bg === null) return 'var(--os-rail)';
   let text = hex.charAt(0) === '#' ? hex : `#${hex}`;
   for (let i = 0; i < 20; i++) {
     const fg = relativeLuminance(text);
     if ((bg + 0.05) / (fg + 0.05) >= 4.5) return text;
     text = darkenColor(text, 0.08);
   }
-  return 'var(--ink)';
+  return 'var(--os-rail)';
 }
 
-// The ink and white the app actually puts on a solid accent fill. --ink is
-// #100F0D in the light :root; white is --on-accent.
-const LABEL_INK = '#100F0D';
+// The ink and white the app actually puts on a solid accent fill (--os-rail, dark day and night, and white).
+const LABEL_INK = '#1F1E1B';
 const LABEL_WHITE = '#FFFFFF';
 const ratioOf = (a, b) => {
   const x = relativeLuminance(a), y = relativeLuminance(b);
@@ -158,15 +157,15 @@ const ratioOf = (a, b) => {
  * colour. Ties keep getContrastColor()'s historical label, so a cover that was
  * already fine renders exactly as before.
  *
- * Returns { fill, label } where label is 'var(--ink)' or '#ffffff' — the same
+ * Returns { fill, label } where label is 'var(--os-rail)' or '#ffffff' — the same
  * two values getContrastColor() hands out, so every consumer keeps working.
- * Invalid input falls back to the flare fill with its ink.
+ * Invalid input falls back to the black button.
  */
 export function getAccentFillPair(hex) {
-  const fallback = { fill: 'var(--gold2)', label: 'var(--ink)' };
+  const fallback = { fill: 'var(--os-ink)', label: 'var(--os-on-ink)' };
   if (relativeLuminance(hex) === null) return fallback;
   const base = hex.charAt(0) === '#' ? hex : `#${hex}`;
-  const toLabel = (c) => (c === LABEL_INK ? 'var(--ink)' : '#ffffff');
+  const toLabel = (c) => (c === LABEL_INK ? 'var(--os-rail)' : '#ffffff');
   const historical = getContrastColor(base) === '#ffffff' ? LABEL_WHITE : LABEL_INK;
 
   const passing = [LABEL_WHITE, LABEL_INK].filter(l => ratioOf(base, l) >= 4.5);

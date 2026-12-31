@@ -137,7 +137,7 @@ export async function mount(app) {
   trigger.className = 'btn ghost sys-target ag-trigger';
   trigger.setAttribute('aria-label', 'Open shop agent');
   trigger.title = 'Shop agent (Ctrl or ⌘ + J)';
-  el('app-search-header-btn').before(trigger);
+  document.querySelector('.header-right').prepend(trigger);
   const briefs = ['.today-next-head', '.overview-rail'].map((sel, i) => {
     const b = document.createElement('section');
     b.className = 'ag-root ag-brief';

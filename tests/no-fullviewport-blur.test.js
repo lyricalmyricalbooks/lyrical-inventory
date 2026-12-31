@@ -2,12 +2,13 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
+import { readStyles } from './helpers/styles.js';
 
 // Resolved via __dirname rather than `new URL(..., import.meta.url)` — jsdom's
 // global URL is not a node file URL and node:fs rejects it. Matches the rest
 // of tests/.
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const styles = readFileSync(path.join(__dirname, '../src/style.css'), 'utf8');
+const styles = readStyles();
 
 // A full-viewport backdrop-filter is re-rasterised on every frame that anything
 // above it paints. The note above .overlay records what that cost when it was

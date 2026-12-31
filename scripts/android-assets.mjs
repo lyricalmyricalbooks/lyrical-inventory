@@ -31,7 +31,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LOGO = path.join(ROOT, 'public/logo.png');
-// --ink in src/style.css, and the manifest's theme_color.
+// The app's launch black, and the manifest's theme_color.
 const INK = '#100F0D';
 
 // The logo scaled to fit a box `fraction` of `size` wide, centred on ink.

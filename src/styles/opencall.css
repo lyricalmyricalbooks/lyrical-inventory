@@ -1,0 +1,600 @@
+.oc-last-scanned { margin-top: 10px; font-size: 12.5px; color: var(--os-muted); padding-top: 8px; border-top: 1px dashed var(--os-line) }
+.oc-sched-digest { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; color: var(--os-muted) }
+.oc-sched-status { color: var(--os-text-good); font-weight: 700 }
+.oc-photo-pick { cursor: pointer; font-size: 13px; color: var(--os-muted); margin-right: 2px; transition: color 0.12s, transform 0.12s }
+.oc-pick-count { font-size: 10.5px; font-weight: 700; color: var(--os-ink); white-space: nowrap }
+.oc-pick-hint { font-size: 10.5px; font-style: italic; color: var(--os-muted); white-space: nowrap }
+.oc-thread-warn { display: inline-block; font-size: 10.5px; font-weight: 700; color: var(--os-text-bad); background: var(--os-red); border-radius: var(--os-r-pill); padding: 1px 8px; margin-left: 6px; white-space: nowrap }
+.oc-queue-card { padding: 16px 20px }
+.oc-inbox-card { border-left: 3px solid var(--os-ink) }
+.oc-outbox-card { border-left: 3px solid var(--os-text-good) }
+.oc-queue-note { font-size: 11.5px; color: var(--os-muted); margin: 8px 0 4px; text-align: left }
+.oc-queue-status { margin-left: 8px; font-weight: 700; color: var(--os-second) }
+.oc-queue-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--os-inset); text-align: left }
+.oc-queue-row-main { flex: 1 1 260px; min-width: 0; font-size: 14px; color: var(--os-second) }
+.oc-queue-row-actions { display: flex; gap: 6px; flex-shrink: 0 }
+.oc-queue-thread-link { font-size: 11.5px; color: var(--os-ink); margin-left: 6px; white-space: nowrap }
+.oc-queue-subject { font-size: 13px; color: var(--os-muted); margin-top: 3px; word-break: break-word }
+.oc-queue-warn { font-size: 12.5px; color: var(--os-text-bad); font-weight: 700; margin-left: 6px }
+.oc-inbox-credit { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 13px; color: var(--os-muted) }
+.oc-photo-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; min-height: 26px }
+.oc-photo-chip-remove { cursor: pointer; font-weight: 800; opacity: 0.65; line-height: 1; font-size: 14px; transition: opacity .15s ease,
+              color .15s ease,
+              background-color .15s ease; margin-left: 2px; display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; padding: 3px; border-radius: 50% }
+.oc-empty-state { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 56px 24px; gap: 10px }
+.oc-empty-title { font-family: var(--os-font); font-size: 16px; font-weight: 700; color: var(--os-second) }
+.oc-empty-body { font-size: 14px; color: var(--os-muted); max-width: 300px; line-height: 1.6 }
+.oc-upload-zone { border: 2px dashed var(--os-line); border-radius: var(--os-r-field); padding: 24px 16px; text-align: center; background: var(--os-inset); cursor: pointer; transition: all 0.25s ease; margin-top: 12px }
+.oc-card-identity { display: flex; align-items: flex-start; gap: 12px; min-width: 0; flex: 1 1 240px }
+.oc-card-meta { min-width: 0; flex: 1 }
+.oc-gmail-links { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 8px }
+.oc-card-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex-shrink: 0; margin-left: auto }
+.oc-note { margin-top: 12px; padding: 9px 12px; background: var(--os-inset); border-left: 3px solid var(--os-ink); border-radius: 0 6px 6px 0; font-size: 11.5px; color: var(--os-second); line-height: 1.5 }
+.oc-addform-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px }
+@media (max-width: 480px) {
+  .oc-card-actions { margin-left: 0; width: 100% }
+  .oc-card-primary-cta { width: 100% }
+}
+.oc-toolbar-group { display: flex; align-items: center; gap: 4px; flex-wrap: wrap }
+.oc-toolbar-btn { font-weight: 600; padding: 4px 10px; white-space: nowrap; background: transparent; border: none; border-radius: var(--os-r-field); min-width: 44px; min-height: 44px; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--os-second); font-size: 13px; transition: background-color .15s ease,
+              color .15s ease,
+              transform .15s ease; user-select: none }
+.oc-token-badge { background: var(--os-inset); color: var(--os-ink); border: 1px solid var(--os-line); border-radius: var(--os-r-field); padding: 1px 8px; font-size: 12.5px; font-weight: 700; display: inline-flex; align-items: center; margin: 0 3px; user-select: none; font-family: var(--os-font); cursor: default; vertical-align: middle; box-shadow: none }
+.oc-dropdown-container { position: relative; display: inline-block }
+.oc-color-palette { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%) translateY(-8px); background: var(--os-rail); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: var(--os-r-field); padding: 8px; grid-template-columns: repeat(5, 1fr); gap: 6px; box-shadow: var(--os-menu-shadow); z-index: 300; display: none; min-width: 130px }
+.oc-color-swatch { width: 18px; height: 18px; border-radius: 50%; cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.2); transition: transform 0.12s }
+.oc-layout { grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); padding: clamp(12px, 1.8vw, 24px) 0 48px }
+.oc-card-head { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 18px }
+.oc-avatar { flex-shrink: 0; background: linear-gradient(135deg, var(--os-ink-hover), var(--os-ink)); color: var(--os-rail); font-family: var(--os-font); font-weight: 800; font-size: 15px; letter-spacing: 0.01em; display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 10px rgba(232,  64,  42, 0.28), inset 0 1px 1px rgba(255, 255, 255, 0.35); border: 1px solid rgba(255, 255, 255, 0.2); transition: transform 0.2s ease, box-shadow 0.2s; user-select: none; width: 52px; height: 52px; border-radius: var(--os-r-field) }
+.oc-email-row { color: var(--os-second); margin-top: 4px; word-break: break-word; line-height: 1.5; font-size: 14px }
+.oc-editor-container { display: flex; flex-direction: column; overflow: hidden; box-shadow: none; border: 1px solid var(--os-hair); border-radius: var(--os-r-field) }
+.oc-rich-editor { width: 100%; max-height: 350px; padding: 16px; font-size: 14px; line-height: 1.6; font-family: var(--os-font); background: var(--os-inset); color: var(--os-ink); border: 1px solid var(--os-hair); box-sizing: border-box; overflow-y: auto; text-align: left; outline: none; white-space: pre-wrap; transition: border-color 0.2s, box-shadow 0.2s; box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.05); border-radius: var(--os-r-field); min-height: 220px }
+.oc-editor-toolbar { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; background: var(--os-inset); border-top: 1px solid var(--os-hair); flex-wrap: wrap; gap: 8px; border-bottom-left-radius: 16px; border-bottom-right-radius: 16px }
+.oc-queue-stage { display: inline-block; border: 1px solid var(--os-line); color: var(--os-ink); padding: 2px 9px; font-size: 10.5px; font-weight: 700; margin-left: 4px; border-radius: var(--os-r-pill) }
+.oc-photo-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; background: var(--os-inset); border: 1px solid var(--os-line); font-size: 10.5px; font-weight: 600; color: var(--os-ink); animation: ocFadeIn 0.2s ease; transition: all 0.2s; border-radius: var(--os-r-pill) }
+.oc-mail-badge { font-size: 12.5px; font-weight: 600; padding: 2px 9px; white-space: nowrap; border-radius: var(--os-r-pill) }
+.oc-empty-icon { opacity: 0.55 }
+@media (max-width: 768px) {
+  .oc-layout { padding: 8px 0 32px }
+}
+.oc-collapse-head { display: flex; justify-content: space-between; align-items: center; gap: 14px; min-height: 64px; cursor: pointer; user-select: none; transition: background-color .15s ease }
+.oc-collapse-chevron { display: flex; align-items: center; justify-content: center; color: var(--os-muted); transition: transform .2s ease, color .15s ease, background .15s ease; flex-shrink: 0 }
+.oc-collapse-body { display: flex; flex-direction: column; gap: 12px }
+@container integrations (max-width: 560px) {
+  .oc-collapse-head { align-items: flex-start; flex-direction: column }
+}
+.oc-panel-title { color: var(--os-ink) }
+.oc-text-link { background: none; border: 0; padding: 0 2px; min-height: 32px; color: var(--os-ink); font: inherit; font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer }
+.oc-inline-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
+.oc-topbar { display: flex; flex-direction: column }
+.oc-topbar-main { display: flex; flex-wrap: wrap; justify-content: space-between }
+.oc-topbar-titles { display: flex; flex-direction: column; min-width: 0 }
+.oc-project-picker { display: flex; gap: 8px }
+.oc-icon-btn { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; color: var(--os-ink); font-size: 19px; cursor: pointer }
+.oc-topbar-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; color: var(--os-second) }
+.oc-meter { display: inline-block; width: 120px; height: 8px; background: var(--os-inset); border: 1px solid var(--os-hair); overflow: hidden }
+.oc-meter-pct { font-family: var(--os-font); font-size: 12.5px; color: var(--os-second) }
+.oc-topbar-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
+.oc-menu { inset: auto; margin: 0; background: var(--os-tile); color: var(--os-ink); flex-direction: column; gap: 2px }
+.oc-menu-item { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 12px; background: transparent; border: 0; color: var(--os-ink); font: inherit; text-align: left; cursor: pointer }
+.oc-add-panel { padding: 24px }
+.oc-add-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px }
+.oc-add-col { display: flex; flex-direction: column; gap: 12px; min-width: 0 }
+.oc-field { display: flex; flex-direction: column; gap: 5px; min-width: 0 }
+.oc-inline-add { display: flex; gap: 6px }
+.oc-queue-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px }
+.oc-ledger-wrap { container: ocledger / inline-size; display: flex; flex-direction: column; gap: 12px; scroll-margin-top: 96px }
+.oc-views { grid-template-columns: repeat(6, minmax(0, 1fr)) }
+.oc-view { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 4px; min-height: 72px; padding: 10px 12px; background: var(--os-tile); border: 1px solid transparent; color: var(--os-ink); font: inherit; text-align: left; cursor: pointer; transition: transform .15s ease, box-shadow .15s ease }
+.oc-view-label { font-size: 12.5px; font-weight: 700; letter-spacing: normal; text-transform: uppercase; color: var(--os-muted); line-height: 1.2 }
+.oc-view-num { font-family: var(--os-font); font-size: 24px; font-weight: 500; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums }
+@container ocledger (max-width: 720px) {
+  .oc-views { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+}
+@container ocledger (max-width: 400px) {
+  .oc-views { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .oc-view { min-height: 64px }
+}
+.oc-ledger { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start }
+@container ocledger (min-width: 960px) {
+  .oc-ledger { grid-template-columns: minmax(0, 1fr) minmax(320px, 380px) }
+  .oc-panel .oc-panel-back { display: none }
+}
+.oc-list-card { overflow: hidden; container: oclist / inline-size }
+.oc-list-toolbar { display: flex; flex-wrap: wrap }
+.oc-list-head { min-height: 56px; display: flex; align-items: center }
+.oc-list-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; width: 100%; font-size: 13px; color: var(--os-second) }
+.oc-selbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; width: 100%; font-size: 13px; padding: 6px 10px; background: var(--os-inset); border: 1px solid var(--os-line); color: var(--os-ink) }
+.oc-selbar-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto }
+.oc-check { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin: -6px 0; cursor: pointer; flex: 0 0 auto }
+.oc-list { display: flex; flex-direction: column }
+.oc-ledger-tbl { width: 100% }
+.oc-col-check { width: 44px }
+.oc-col-stage { width: 1%; text-align: center }
+.oc-stage-head { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; min-height: 44px; min-width: 60px; padding: 4px 2px; background: transparent; border: 0; border-bottom: 3px solid transparent; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; white-space: normal; line-height: 1.2; cursor: pointer }
+.oc-stage-num { font-family: var(--os-font); font-size: 12.5px; letter-spacing: 0 }
+.oc-lrow-who { display: flex; flex-direction: column; justify-content: center; gap: 2px; width: 100%; min-width: 0; min-height: 44px; padding: 4px 0; background: transparent; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer }
+.oc-lrow-name { font-weight: 700; font-size: 14px; color: var(--os-ink); overflow-wrap: anywhere }
+.oc-row-credit { margin-left: 6px; font-weight: 500; color: var(--os-second); font-size: 12.5px }
+.oc-lrow-note { font-size: 12.5px; color: var(--os-second); line-height: 1.45 }
+.oc-row-flags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px }
+.oc-flag { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: var(--os-r-pill); border: 1px solid var(--os-text-bad); background: var(--os-red); color: var(--os-ink); font-size: 12.5px; font-weight: 700; cursor: help }
+.oc-stamp { display: inline-grid; place-items: center; width: 30px; height: 30px; font-size: 13px; font-weight: 800; line-height: 1; border: 1px solid transparent; color: var(--os-muted) }
+.oc-col-wait { font-family: var(--os-font); font-size: 12.5px; color: var(--os-muted); white-space: nowrap; font-variant-numeric: tabular-nums }
+.oc-track { display: none; grid-template-columns: repeat(5, 1fr); gap: 3px; width: min(200px, 100%); margin-top: 4px }
+.oc-track-seg { height: 6px; background: var(--os-inset); border: 1px solid var(--os-hair) }
+.oc-panel { overflow: hidden }
+.oc-panel-head { display: flex; align-items: flex-start; gap: 12px; padding: 16px 16px 12px; border-bottom: 1px solid var(--os-hair) }
+.oc-panel-who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px }
+.oc-panel-callout { margin: 16px; padding: 12px; border: 1px solid transparent; background: var(--os-inset); display: flex; flex-direction: column; gap: 8px }
+.oc-panel-headline { font-size: 15px; font-weight: 700; line-height: 1.45 }
+.oc-panel-sub { font-size: 13px; color: var(--os-second); line-height: 1.45 }
+.oc-panel-found { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-top: 8px; border-top: 1px solid var(--os-hair); font-size: 13px }
+.oc-panel-sec { display: flex; flex-direction: column; gap: 8px; padding: 0 16px 16px }
+.oc-panel-label { font-size: 12.5px; font-weight: 700; letter-spacing: normal; text-transform: uppercase; color: var(--os-muted) }
+.oc-panel-meta, .oc-ladder-state { font-size: 12.5px; color: var(--os-muted) }
+.oc-ladder { list-style: none; margin: 0; padding: 0; border: 1px solid var(--os-hair); background: var(--os-tile) }
+.oc-ladder-step { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0 12px; background: transparent; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer }
+.oc-ladder-dot { display: grid; place-items: center; width: 24px; height: 24px; font-family: var(--os-font); font-size: 12.5px; border: 1px solid transparent; background: var(--os-tile); color: var(--os-ink) }
+.oc-ladder-label { font-size: 13px }
+.oc-panel-foot { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--os-hair); background: var(--os-inset) }
+.oc-next-email { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; background: var(--os-tile); border: 1px solid var(--os-hair) }
+.oc-next-subject { font-size: 13px; font-weight: 700; overflow-wrap: anywhere }
+.oc-next-body { font-size: 12.5px; color: var(--os-second); line-height: 1.45 }
+.oc-next-warn { font-size: 12.5px; font-weight: 700; color: var(--os-text-bad); line-height: 1.45 }
+.oc-latest { display: flex; flex-direction: column; gap: 8px }
+.oc-latest-msg { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; border: 1px solid var(--os-hair); background: var(--os-inset) }
+.oc-latest-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--os-muted) }
+.oc-latest-body { font-size: 13px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere }
+.oc-latest-files { display: flex; flex-wrap: wrap; gap: 4px }
+.oc-latest-foot, .oc-reply-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap }
+.oc-panel-back { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px }
+.oc-thread-preview { font-size: 12.5px; color: var(--os-ink); cursor: pointer; user-select: none; font-weight: 600; background: transparent; border: 0; padding: 4px 2px; font-family: inherit }
+.oc-settings { display: flex; flex-direction: column; gap: 12px; margin-top: 16px }
+.oc-settings-card { overflow: hidden }
+.oc-settings-sub { margin-top: 2px }
+.oc-tmpl-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 18px 12px }
+.oc-tmpl-tab { letter-spacing: 0.04em; text-transform: uppercase; transition: all 0.2s ease; min-height: 40px; padding: 0 12px; background: transparent; border: 1px solid var(--os-hair); border-radius: var(--os-r-pill); color: var(--os-second); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer }
+.oc-tmpl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 24px; padding: 0 18px 18px; align-items: start }
+.oc-tmpl-editor { display: flex; flex-direction: column; gap: 12px; min-width: 0 }
+.oc-unsaved { font-size: 12.5px; font-weight: 700; color: var(--os-text-warn) }
+.oc-preview-box { padding: 16px; max-height: 280px; gap: 0; background: var(--os-tile); border: 1px solid var(--os-inset); overflow: hidden; box-shadow: none; border-radius: var(--os-r-field); display: flex; flex-direction: column; min-height: 100% }
+.oc-preview-label { font-size: 12.5px; text-transform: uppercase; letter-spacing: .08em; font-weight: 700; color: var(--os-muted); padding-bottom: 6px; margin-bottom: 8px; border-bottom: 1px solid var(--os-hair) }
+.oc-preview-subject { font-size: 14px; font-weight: 700; margin-bottom: 8px; color: var(--os-ink) }
+.oc-preview-body { padding: 16px; max-height: 260px; font-size: 13px; color: var(--os-second); line-height: 1.6; flex: 1; overflow-y: auto }
+.oc-color-a { font-weight: 800; color: var(--os-ink); border-bottom: 3px solid var(--os-dot-bad); line-height: 1; padding: 0 2px 1px }
+.oc-color-h { font-weight: 800; color: var(--os-ink); background: var(--os-apricot); box-shadow: inset 0 -3px 0 var(--os-text-warn); padding: 1px 5px; line-height: 1.2 }
+.oc-auto-grid { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px }
+.oc-fieldset { margin: 0; display: flex; flex-direction: column; gap: 12px; min-width: 0 }
+.oc-check-line { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 13px; color: var(--os-second); cursor: pointer }
+@media (prefers-reduced-motion: reduce) {
+  .oc-view { transition: none; transform: none }
+}
+.oc-add-photo-trigger { cursor: pointer; font-size: 10.5px; padding: 3px 9px; border: 1px dashed var(--os-ink); color: var(--os-ink); font-weight: 600; display: inline-flex; align-items: center; gap: 3px; background: transparent; transition: all 0.2s; line-height: 1.6; font-family: inherit; border-radius: var(--os-r-field) }
+.oc-token-btn { background: var(--os-inset); border: 1px solid var(--os-line); color: var(--os-ink); padding: 4px 10px; font-size: 10.5px; font-weight: 700; cursor: pointer; transition: all 0.18s ease; font-family: var(--os-font); border-radius: var(--os-r-field) }
+@media (max-width: 768px) {
+  :is(.oc-empty-icon) { filter: grayscale(1) contrast(1.15) }
+}
+.oc-layout textarea { background: var(--os-inset); padding: 10px 14px; width: 100%; outline: none; transition: all 0.2s ease }
+.oc-layout select { background: var(--os-inset); padding: 10px 14px; width: 100%; outline: none; transition: all 0.2s ease; -webkit-appearance: none; background-image: var(--select-arrow); background-repeat: no-repeat; background-position: right 12px center; background-size: 14px; padding-right: 36px; cursor: pointer }
+.oc-sched-digest input { margin: 0; cursor: pointer }
+.oc-queue-row-main strong, .oc-note strong, .oc-latest-meta strong, .oc-fieldset legend { color: var(--os-ink) }
+.oc-inbox-credit input { flex: 1; max-width: 260px; padding: 5px 9px; font-size: 12.5px; color: var(--os-ink); border: 1px solid var(--os-line); border-radius: var(--os-r-field); background: var(--os-inset) }
+.oc-upload-zone p { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: var(--os-second) }
+.oc-upload-zone span { font-size: 12.5px; color: var(--os-muted) }
+.oc-gmail-links a { font-size: 12.5px; color: var(--os-ink); text-decoration: none; font-weight: 600 }
+.oc-topbar-meta strong { color: var(--os-ink); font-variant-numeric: tabular-nums }
+.oc-meter > span { display: block; height: 100%; background: var(--os-dot-good) }
+.oc-inline-add input { flex: 1; min-width: 0 }
+.oc-ledger-tbl th { padding: 0 6px; height: 44px; vertical-align: middle }
+.oc-ledger-tbl td { padding: 6px; vertical-align: middle }
+.oc-lrow td { transition: background-color .15s ease }
+@container oclist (max-width: 620px) {
+  .oc-ledger-tbl td { padding-right: 16px }
+}
+@media (prefers-reduced-motion: reduce) {
+  .oc-lrow td { transition: none; transform: none }
+}
+.oc-ladder li + li { border-top: 1px solid var(--os-hair) }
+.oc-layout .btn { transition: all 0.2s ease; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer }
+.oc-photo-pick:hover { color: var(--os-ink); transform: scale(1.2) }
+.oc-photo-pick.on, .oc-thread-preview:hover { color: var(--os-ink) }
+.oc-photo-chip.picked { border-color: var(--os-ink); background: var(--os-inset); font-weight: 600 }
+.oc-photo-chip:hover { background: rgba(232,  64,  42, 0.14) }
+.oc-photo-chip-remove:hover { opacity: 1; color: oklch(0.65 0.22 25); background: oklch(0.65 0.22 25 / 0.14) }
+.oc-photo-chip-remove:focus-visible { outline: 2px solid oklch(0.65 0.22 25); outline-offset: 1px }
+.oc-add-photo-trigger:hover { background: var(--os-inset); border-style: solid }
+.oc-tmpl-tab.active { background: var(--os-ink); border-color: var(--os-ink); color: var(--os-rail); box-shadow: var(--os-menu-shadow) }
+.oc-upload-zone:hover { border-color: var(--os-ink); background: var(--os-ground); box-shadow: none }
+.oc-card-primary-cta .btn { box-shadow: var(--os-menu-shadow) }
+.oc-mail-badge.on { background: rgba(42, 99, 72, 0.1); color: var(--os-text-good); border: 1px solid rgba(42, 99, 72, 0.2) }
+.oc-mail-badge.off { background: var(--os-inset); color: var(--os-muted); border: 1px solid var(--os-line) }
+.oc-mail-badge.sup { background: rgba(149, 32, 32, 0.08); color: var(--os-text-bad); border: 1px solid rgba(149, 32, 32, 0.18) }
+@media (max-width: 480px) {
+  .oc-card-primary-cta .btn { width: 100% }
+}
+.oc-rich-editor:focus { border-color: var(--os-ink); box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.05), 0 0 0 3px rgba(232,  64,  42, 0.15) }
+.oc-toolbar-btn:hover { border-color: var(--os-line); background: var(--os-inset); color: var(--os-ink); transform: translateY(-1px) }
+.oc-toolbar-btn:active, .oc-toolbar-btn.active { background: var(--os-inset); color: var(--os-ink); transform: scale(0.95) }
+.oc-toolbar-btn:focus-visible { outline: 2px solid var(--os-ink); outline-offset: 2px; box-shadow: 0 0 0 4px var(--os-ground) }
+.oc-token-btn:hover { background: rgba(232,  64,  42, 0.22); border-color: var(--os-ink); transform: translateY(-1px) }
+.oc-color-palette.open { display: grid; animation: hmPop 0.15s ease }
+.oc-color-swatch:hover { transform: scale(1.2); border-color: #fff }
+.oc-rich-editor:focus-visible, .oc-add-photo-trigger:focus-visible, .oc-photo-pick:focus-visible { outline: 3px solid rgba(255, 107, 85, 0.38); outline-offset: 2px }
+.oc-collapse-head:focus-visible { outline: 2px solid var(--os-focus); outline-offset: -2px }
+.oc-collapse-body[hidden] { display: none }
+.oc-layout.oc-shell { display: flex; flex-direction: column; align-items: stretch; margin: 0 auto }
+.oc-shell > .card { margin-bottom: 0 }
+.oc-text-link:hover { text-decoration-thickness: 2px }
+.oc-icon-btn:active { transform: scale(0.94) }
+.oc-icon-btn:focus-visible, .oc-view:focus-visible { outline: 2px solid var(--os-focus); outline-offset: 2px }
+.oc-menu:popover-open { display: flex }
+.oc-menu:not(.is-placed) { visibility: hidden }
+.oc-menu.is-sheet { inset: auto 8px 8px 8px; width: auto }
+.oc-menu-item:focus-visible { background: var(--os-inset); outline: none }
+.oc-menu-item.is-danger { color: var(--os-text-bad) }
+.oc-menu-item:disabled { opacity: .4; cursor: not-allowed }
+.oc-add-panel .oc-upload-zone, .oc-ledger > .card { margin: 0 }
+.oc-views:empty { display: none }
+.oc-view:hover { transform: translate(-1px, -1px); box-shadow: none }
+.oc-view:active { transform: none; box-shadow: none }
+.oc-view.is-warn { background: var(--os-apricot) }
+.oc-view.is-alert { background: var(--os-red) }
+.oc-view.is-on { background: var(--os-rail); color: var(--os-rail-ink); box-shadow: none }
+@container ocledger (min-width: 960px) {
+  .oc-ledger .oc-panel { position: sticky; top: 88px; max-height: calc(100dvh - 104px); overflow-y: auto }
+}
+.oc-ledger-scroll.tbl-wrap { border: 0; border-top: 1px solid transparent; box-shadow: none; border-radius: 0; margin: 0; overflow-x: auto }
+.oc-stage-head:hover { text-decoration: underline; text-underline-offset: 3px }
+.oc-stage-head:focus-visible { outline: 2px solid var(--os-focus); outline-offset: -2px }
+.oc-stage-head.is-on { border-bottom-color: var(--os-ink) }
+.oc-lrow-who:focus-visible, .oc-panel-name:focus-visible { outline: 2px solid var(--os-focus); outline-offset: 2px }
+.oc-flag.is-found { border-color: var(--os-ink); background: var(--os-inset); cursor: default }
+.oc-stamp.is-done { background: var(--os-mint); color: var(--os-text-good) }
+.oc-stamp.is-you { background: var(--os-apricot); color: var(--os-text-warn); border-color: var(--os-text-warn) }
+.oc-col-wait.is-due { color: var(--os-text-warn); font-weight: 700 }
+.oc-track-seg.is-done { background: var(--os-dot-good); border-color: var(--os-dot-good) }
+.oc-track-seg.is-next { background: var(--os-inset); border-color: var(--os-ink) }
+@container oclist (max-width: 620px) {
+  .oc-ledger-tbl .oc-col-stage, .oc-ledger-tbl .oc-col-wait { display: none }
+  .oc-lrow .oc-track { display: grid }
+}
+.oc-panel[hidden], .oc-panel-sub:empty { display: none }
+.oc-panel-head .oc-avatar { width: 40px; height: 40px; flex-shrink: 0 }
+.oc-panel-name:focus { outline: none }
+.oc-panel .oc-email-row { font-size: 13px; overflow-wrap: anywhere }
+.oc-panel-callout.tone-you, .oc-panel-callout.tone-warn { background: var(--os-apricot) }
+.oc-panel-callout.tone-alert { background: var(--os-red) }
+.oc-panel-callout.tone-done { background: var(--os-mint) }
+.oc-panel-callout.tone-found, .oc-ladder-step:hover { background: var(--os-inset) }
+.oc-panel .oc-photo-row, .oc-panel .oc-note { margin: 0 }
+.oc-ladder-step:focus-visible { outline: 2px solid var(--os-focus); outline-offset: -2px }
+.oc-panel-foot .danger-btn { margin-left: auto }
+.oc-latest .spinner { width: 10px; height: 10px; vertical-align: -1px }
+.oc-latest-msg.is-them { background: var(--os-tile); border-color: transparent }
+.oc-reply .oc-reply-box { width: 100%; min-height: 76px; resize: vertical; field-sizing: content; box-sizing: border-box; font: inherit; font-size: 13px }
+.oc-reply .oc-reply-subject { width: 100%; box-sizing: border-box; font-size: 13px }
+.oc-tmpl-tab:hover { border-color: var(--os-line); background: var(--os-inset); color: var(--os-ink) }
+.oc-tmpl-tab.is-on { background: var(--os-inset); border-color: var(--os-ink); color: var(--os-ink) }
+.oc-tmpl-tab:focus-visible { outline: 2px solid var(--os-focus); outline-offset: 2px }
+@media (prefers-reduced-motion: reduce) {
+  .oc-view:hover, .oc-icon-btn:active { transition: none; transform: none }
+}
+.oc-layout input[type="text"], .oc-layout input[type="search"], .oc-layout input[type="email"] { background: var(--os-inset); padding: 10px 14px; width: 100%; outline: none; transition: all 0.2s ease }
+.oc-layout input:hover, .oc-layout select:hover, .oc-layout textarea:hover { background: var(--os-ground) }
+.oc-layout input:focus, .oc-layout textarea:focus { background: var(--os-tile) }
+.oc-layout select:focus { background: var(--os-tile); background-image: var(--select-arrow) }
+.oc-layout a[href^="mailto:"] { color: var(--os-ink); font-weight: 600; text-decoration: none; border-bottom: 1px dashed rgba(232,  64,  42, 0.4); transition: all 0.15s ease }
+.oc-gmail-links a:hover { text-decoration: underline }
+.oc-layout input:focus-visible, .oc-layout select:focus-visible, .oc-layout textarea:focus-visible { outline: 3px solid rgba(255, 107, 85, 0.38); outline-offset: 2px }
+.oc-layout .oc-list-toolbar select { flex: 0 1 190px; width: auto }
+.oc-layout .oc-check input { width: 18px; height: 18px; margin: 0; padding: 0; cursor: pointer; accent-color: var(--os-ink); box-shadow: none }
+.oc-ledger-tbl th.oc-col-who { padding-left: 4px }
+.oc-ledger-tbl th.oc-col-check, .oc-ledger-tbl td.oc-col-check { padding: 0 0 0 8px }
+.oc-ledger-tbl th.oc-col-wait, .oc-ledger-tbl td.oc-col-wait { text-align: right; padding-right: 16px }
+.oc-lrow.is-selected td, .oc-lrow.is-active td { background: var(--os-inset) }
+.oc-layout .oc-check-line input { width: 18px; height: 18px; margin: 0; padding: 0; box-shadow: none }
+.oc-field > span:first-child em { font-style: normal; font-weight: 500; letter-spacing: 0; text-transform: none }
+:where(.oc-layout .btn:hover) { transform: translateY(-1px) }
+:where(.oc-layout .btn:active) { transform: translateY(0) }
+.oc-layout .btn.sm { display: inline-flex; align-items: center; gap: 6px; transition: transform .15s ease,
+              box-shadow .15s ease }
+.oc-layout .btn.danger-btn { color: var(--os-text-bad); border-color: oklch(0.65 0.22 25 / 0.3); background: oklch(0.65 0.22 25 / 0.05) }
+.oc-layout .btn:focus-visible { outline: 3px solid rgba(255, 107, 85, 0.38); outline-offset: 2px }
+.oc-collapse-head:hover .tc-service-badge { transform: scale(1.06) }
+.oc-collapse-head:hover .oc-collapse-chevron, .oc-view.is-warn .oc-view-label, .oc-view.is-alert .oc-view-label { color: var(--os-ink) }
+.oc-collapse-head[aria-expanded="false"] .oc-collapse-chevron { transform: rotate(-90deg) }
+@media (prefers-reduced-motion: reduce) {
+  .oc-collapse-head:hover .tc-service-badge { transform: none }
+}
+.oc-layout .oc-project-picker .oc-project-select { width: auto; max-width: 100% }
+.oc-menu-item:hover:not(:disabled) { background: var(--os-inset); outline: none }
+.oc-view.is-on .oc-view-label { color: var(--os-rail-text) }
+.oc-layout .oc-list-toolbar .oc-stage-select { display: none }
+.oc-lrow-who:hover .oc-lrow-name { text-decoration: underline; text-underline-offset: 3px }
+.oc-lrow.tone-you .oc-lrow-note, .oc-lrow.tone-warn .oc-lrow-note { color: var(--os-text-warn); font-weight: 600 }
+.oc-lrow.tone-alert .oc-lrow-note { color: var(--os-text-bad); font-weight: 600 }
+.oc-lrow.tone-done .oc-lrow-note { color: var(--os-text-good) }
+@container oclist (max-width: 620px) {
+  .oc-layout .oc-list-toolbar .oc-stage-select { display: block }
+}
+.oc-ladder-step.is-done .oc-ladder-dot { background: var(--os-rail); color: var(--os-rail-ink) }
+.oc-ladder-step.is-you .oc-ladder-dot { background: var(--os-ink); color: var(--os-rail) }
+.oc-ladder-step.is-you .oc-ladder-label { font-weight: 700 }
+.oc-layout a[href^="mailto:"]:hover { color: var(--os-ink); border-bottom-color: var(--os-ink-hover); text-shadow: 0 0 1px rgba(255, 107, 85, 0.1) }
+.oc-lrow.is-active td.oc-col-check { border-left: 4px solid var(--os-ink) }
+:where(.oc-layout .btn.sm:active) { transform: scale(0.96) }
+.oc-layout .btn.sm:focus-visible { outline: 2px solid var(--os-ink); outline-offset: 2px }
+.oc-layout .btn.danger-btn:hover { background: var(--os-red); border-color: var(--os-text-bad); color: var(--os-text-bad) }
+#tab-opencall { max-width: 1280px; margin: 0 auto }
+#opencall-body, .theme-dark #opencall-body { --oc-surface: var(--os-tile); --oc-surface-strong: var(--os-tile); --oc-hairline: var(--os-hair); --oc-shadow-soft: var(--os-menu-shadow); --oc-shadow-lift: none }
+#opencall-body .card { animation: ocSlideUp 0.22s ease both }
+@media (max-width: 768px) {
+  #tab-opencall :is(.oc-hero, .oc-collapse-head, .oc-card-top), #tab-opencall .oc-list-toolbar select { min-width: 0 }
+  #tab-opencall .oc-card-actions, #tab-opencall .oc-topbar-actions { width: 100% }
+  #tab-opencall .oc-topbar-hint { flex: 1 1 100%; order: 3 }
+}
+#tab-opencall .oc-list-card, #tab-opencall .oc-settings-card { width: 100%; max-width: none }
+.oc-layout textarea#oc-tmpl-body { border-top-left-radius: 0; border-top-right-radius: 0; border-top: none; font-family: var(--os-font); font-size: 13px; line-height: 1.65; resize: vertical; min-height: 180px }
+.oc-layout .oc-list-toolbar #oc-search { flex: 1 1 240px; width: auto; min-width: 0; max-width: none }
+@media (max-width: 768px) {
+  #tab-opencall .oc-card-actions .btn { flex: 1 1 auto }
+  #tab-opencall .oc-settings-card .oc-collapse-chevron { flex: 0 0 auto }
+  #tab-opencall .oc-topbar-actions .btn { flex: 1 1 auto; justify-content: center }
+  #tab-opencall .oc-list-head:empty { display: none }
+  #tab-opencall .oc-list > .oc-empty-state { margin: 12px }
+}
+#tab-opencall .oc-empty-icon.fo-icon-box .ic { width: 28px; height: 28px; color: var(--os-muted) }
+#tab-opencall .tbl.oc-ledger-tbl th:first-child, #tab-opencall .tbl.oc-ledger-tbl td:first-child { position: static; background: transparent; box-shadow: none }
+@media (max-width: 768px) {
+  #tab-opencall .oc-settings-card > .oc-collapse-head > div:first-child { min-width: 0; flex: 1 1 auto }
+}
+#tab-opencall .tbl.oc-ledger-tbl tr.is-selected td:first-child, #tab-opencall .tbl.oc-ledger-tbl tr.is-active td:first-child { background: var(--os-inset) }
+.theme-dark #opencall-body .card :is(.oc-email-row a, .oc-add-photo-trigger, .oc-step.active .oc-step-label, .oc-photo-chip, .oc-photo-chip-remove:not(:hover), .oc-credit-index, .oc-note strong), #tab-opencall .oc-text-link { color: var(--os-ink) }
+:is(#tab-opencall, #oc-bulk-modal, #oc-bulk-remove-modal, #oc-email-preview-modal, #oc-import-gmail-modal, #oc-edit-modal) { font-family: var(--os-font); color: var(--os-ink) }
+@media (min-width: 1024px) {
+  .oc-settings > .oc-settings-label { grid-column: 1 / -1 }
+}
+#tab-opencall .oc-panel-title { font: 600 16px/1.3 var(--os-font); letter-spacing: -.01em }
+#tab-opencall :is(.oc-panel-meta, .oc-add-hint, .oc-settings-sub, .oc-topbar-foot, .oc-topbar-hint, .oc-queue-note, .oc-queue-subject) { font-size: 13px; line-height: 1.45; color: var(--os-muted) }
+#tab-opencall .oc-topbar { width: 100%; max-width: none; gap: 10px }
+#tab-opencall .oc-topbar-main { align-items: center; gap: 16px }
+#tab-opencall .oc-topbar-titles { flex: 1 1 auto; gap: 8px; max-width: 100% }
+#tab-opencall .oc-topbar-actions { flex: 0 1 auto }
+#tab-opencall .oc-project-picker { align-items: center; max-width: 100% }
+#tab-opencall .oc-icon-btn { flex: none; width: 44px; height: 44px; border: 0; border-radius: 999px; background: var(--os-inset) }
+#tab-opencall .oc-topbar-meta { padding-left: 14px; font-size: 14px }
+#tab-opencall .oc-topbar-foot { padding-left: 14px }
+#tab-opencall .oc-meter { flex: 0 1 120px; height: 8px; border: 0; border-radius: 999px; background: var(--os-inset) }
+#tab-opencall .oc-menu { padding: 8px; border: 0; border-radius: 18px; box-shadow: var(--os-menu-shadow) }
+#tab-opencall .oc-menu-item { border-radius: 12px; font-size: 14px; font-weight: 500 }
+#tab-opencall .oc-queue-stage { padding: 3px 10px; border: 0; border-radius: 999px; background: var(--os-sky); color: var(--os-ink) }
+#tab-opencall .oc-views { gap: 10px }
+#tab-opencall .oc-view { min-height: 84px; padding: 14px 16px; border: 0; border-radius: 18px; background: var(--os-tile) }
+#tab-opencall .oc-view-num { font: 600 26px/1 var(--os-font); letter-spacing: -.03em }
+#tab-opencall .oc-list-toolbar { gap: 8px; padding: 10px 10px 0 }
+#tab-opencall .oc-list-head { padding: 6px 10px }
+#tab-opencall .oc-list-meta { gap: 4px 8px; font-size: 13px }
+#tab-opencall .oc-selbar { padding: 8px 12px 8px 0; border: 0; border-radius: 16px; background: var(--os-sky); color: var(--os-ink) }
+#tab-opencall .oc-lrow-name { font-size: 15px; font-weight: 600; letter-spacing: -.01em }
+#tab-opencall .oc-lrow-note { font-size: 13px }
+#tab-opencall .oc-stage-num { font-family: var(--os-font) }
+#tab-opencall .oc-stamp { border-radius: 999px }
+#tab-opencall .oc-col-wait { font-family: var(--os-font); font-size: 13px }
+#tab-opencall .oc-track { gap: 4px; margin-top: 6px }
+#tab-opencall .oc-track-seg { height: 6px; border: 0; border-radius: 999px; background: var(--os-line) }
+#tab-opencall .oc-flag { padding: 3px 10px; border: 0; background: var(--os-red); color: var(--os-ink); font-weight: 500 }
+@container oclist (max-width: 620px) {
+  #tab-opencall .oc-list-toolbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}
+#tab-opencall .oc-panel { scrollbar-width: thin }
+#tab-opencall .oc-panel-head { padding: 22px 22px 16px; border: 0 }
+#tab-opencall .oc-mail-badge { padding: 3px 10px; border: 0; border-radius: 999px; font: 500 12px/1.3 var(--os-font); background: var(--os-inset); color: var(--os-second) }
+#tab-opencall .oc-panel-callout { margin: 0 16px 20px; padding: 16px; gap: 10px; border: 0; border-radius: 18px; background: var(--os-inset) }
+#tab-opencall .oc-panel-headline { font: 600 16px/1.35 var(--os-font); letter-spacing: -.01em }
+#tab-opencall .oc-panel-found { border: 0 }
+#tab-opencall .oc-next-email { padding: 12px 14px; border: 0; border-radius: 14px; background: var(--os-tile) }
+#tab-opencall .oc-next-subject { font-size: 14px; font-weight: 600 }
+#tab-opencall .oc-next-body { font-size: 13px; line-height: 1.45 }
+#tab-opencall .oc-panel-sec { padding: 0 22px 20px }
+#tab-opencall .oc-ladder { overflow: hidden; border: 0; border-radius: 16px; background: var(--os-hover) }
+#tab-opencall .oc-ladder-dot { width: 26px; height: 26px; border: 0; border-radius: 999px; background: var(--os-inset); color: var(--os-second); font: 600 12px/1 var(--os-font) }
+#tab-opencall .oc-ladder-label { font-size: 14px }
+#tab-opencall .oc-latest-msg { border: 0; border-radius: 14px; background: var(--os-hover) }
+#tab-opencall .oc-panel-foot { margin: 0; padding: 16px 22px 22px; border: 0; background: transparent }
+#tab-opencall .oc-collapse-chevron { color: var(--os-ink) }
+:where(#tab-opencall .oc-collapse-chevron) { width: 34px; height: 34px; border: 0; border-radius: 999px; background: var(--os-inset); font-size: 13px }
+#tab-opencall .oc-tmpl-tabs { padding: 0 24px 16px }
+#tab-opencall .oc-tmpl-grid, #tab-opencall .oc-auto-grid { padding: 0 24px 24px; border: 0; background: transparent }
+#tab-opencall .oc-check-line { flex-wrap: nowrap }
+#tab-opencall .oc-preview-label { border: 0 }
+#tab-opencall .oc-preview-body { max-height: 420px }
+#tab-opencall .oc-fieldset { padding: 18px; border: 0; border-radius: 16px; background: var(--os-hover) }
+@media (max-width: 768px) {
+  #tab-opencall .oc-topbar-titles { flex: 1 1 100% }
+  #tab-opencall .oc-meter { flex-basis: 70px }
+  #tab-opencall .oc-tmpl-tabs, #tab-opencall .oc-tmpl-grid, #tab-opencall .oc-auto-grid { padding-inline: 18px }
+  #tab-opencall .oc-selbar { padding: 8px 12px 12px }
+  #tab-opencall .oc-selbar-actions { margin-left: 0 }
+}
+#tab-opencall .oc-meter > span { border-radius: 999px; background: var(--os-dot-good) }
+#tab-opencall .oc-check-line input { flex: none }
+#tab-opencall .oc-fieldset legend { float: left; width: 100%; padding: 0; font-size: 15px; font-weight: 600 }
+#tab-opencall .oc-ladder li + li { border-color: var(--os-tile) }
+#tab-opencall .oc-layout.oc-shell { gap: 14px; max-width: none }
+#tab-opencall .oc-topbar .sec-kicker { display: none }
+#tab-opencall .oc-icon-btn:hover { background: var(--os-inset) }
+#tab-opencall .oc-menu:not(.is-sheet) { width: 296px }
+#tab-opencall .oc-view:hover { transform: none; box-shadow: none; background: var(--os-hover) }
+#tab-opencall .oc-view.is-warn { background: var(--os-apricot); color: var(--os-ink) }
+#tab-opencall .oc-view.is-alert, #tab-opencall .oc-mail-badge.sup { background: var(--os-red); color: var(--os-ink) }
+#tab-opencall .oc-view.is-on { background: var(--os-ink); color: var(--os-on-ink) }
+#tab-opencall .oc-stage-head.is-on { border-bottom-color: var(--os-ink) }
+#tab-opencall .oc-stamp.is-done, #tab-opencall .oc-mail-badge.on { background: var(--os-mint); color: var(--os-ink) }
+#tab-opencall .oc-stamp.is-you { border: 0; background: var(--os-apricot); color: var(--os-ink) }
+#tab-opencall .oc-track-seg.is-done { background: var(--os-dot-good) }
+#tab-opencall .oc-track-seg.is-next { background: var(--os-dot-needs) }
+#tab-opencall .oc-flag.is-found, #tab-opencall .oc-panel-callout.tone-found { background: var(--os-sky) }
+#tab-opencall .oc-panel-head .oc-avatar { width: 44px; height: 44px; border: 0; border-radius: 14px; background: var(--os-lilac); color: var(--os-ink); font: 600 15px/1 var(--os-font); box-shadow: none }
+#tab-opencall .oc-panel-callout:is(.tone-you, .tone-warn) { background: var(--os-apricot) }
+#tab-opencall .oc-panel-callout.tone-alert { background: var(--os-red) }
+#tab-opencall .oc-panel-callout.tone-done { background: var(--os-mint) }
+#tab-opencall .oc-ladder-step:hover, #tab-opencall .oc-latest-msg.is-them { background: var(--os-inset) }
+#tab-opencall .oc-settings-card > .oc-collapse-head { padding: 18px 24px; border: 0; background: transparent }
+#tab-opencall .oc-tmpl-tab.is-on, #tab-opencall .oc-ladder-step:is(.is-you, .is-artist) .oc-ladder-dot { background: var(--os-ink); color: var(--os-on-ink) }
+@media (max-width: 768px) {
+  #oc-bulk-modal [style*="grid-template-columns"] > :first-child { grid-column: 1 / -1 }
+}
+#tab-opencall .oc-menu-item:is(:hover:not(:disabled), :focus-visible) { background: var(--os-hover) }
+#tab-opencall .oc-lrow:is(.tone-you, .tone-warn, .tone-alert) .oc-lrow-note { font-weight: 500 }
+#tab-opencall .oc-panel-callout:is(.tone-you, .tone-warn, .tone-alert, .tone-done, .tone-found) :is(.oc-panel-headline, .oc-panel-sub, .oc-panel-found) { color: var(--os-ink) }
+#tab-opencall .oc-ladder-step.is-done .oc-ladder-dot { background: var(--os-mint); color: var(--os-ink) }
+#tab-opencall .oc-ladder-step:is(.is-you, .is-artist) .oc-ladder-label { font-weight: 600 }
+#tab-opencall .oc-lrow.is-active td:first-child { border-radius: 14px 0 0 14px }
+#tab-opencall .oc-lrow.is-active td:last-child { border-radius: 0 14px 14px 0 }
+@container oclist (max-width: 620px) {
+  #tab-opencall .oc-lrow.is-active td.oc-col-who { border-radius: 0 14px 14px 0 }
+}
+#oc-email-preview-modal > .card > .row-between + div > :first-child strong { color: var(--os-second); font-weight: 500 }
+@media (max-width: 768px) {
+  #oc-email-preview-modal > .card > .row-between:last-child .btn { flex: 1 1 auto }
+}
+#oc-email-preview-modal > .card > .row-between + div > :last-child input[type="checkbox"] { flex: none }
+@media (max-width: 768px) {
+  #tab-sheets .oc-collapse-head { flex-wrap: wrap }
+}
+.oc-add-photo-input { display: none; animation: ocFadeIn 0.15s ease; width: 140px; font-size: 10.5px; padding: 3px 8px; height: 24px; border-radius: var(--os-r-tile); border: 1px solid var(--os-line); background: var(--os-inset) }
+.oc-panel-name { margin: 0; font-size: 24px; line-height: 1.05; overflow-wrap: anywhere; font-family: var(--os-font); text-transform: none; font-weight: 600; letter-spacing: -.02em }
+.theme-dark .oc-empty-state { background: radial-gradient(circle at center 16%, rgba(217, 119, 87, .12), transparent 32%),
+    var(--os-tile) }
+:where(:is(.oc-settings-label)) { font-size: 12.5px !important }
+:where(.tab-panel :is(.oc-empty-state)) { border-style: dashed; border-color: var(--os-hair); border-radius: var(--os-r-field) }
+:where(.tab-panel) :is(.oc-empty-state) { color: var(--os-muted) !important }
+.tab-panel :is(.oc-mail-badge, .oc-token-badge) { box-shadow: none; letter-spacing: 0 }
+:where(.tab-panel :is(.oc-mail-badge, .oc-token-badge)) { border-radius: var(--os-r-pill); border-width: 0; font-weight: 600 }
+@media (max-width: 768px) {
+  #tab-opencall .oc-layout { flex-direction: column; display: flex }
+  #tab-opencall .oc-layout > * { width: 100%; min-width: 0; flex: auto }
+}
+#tab-opencall :is(.oc-topbar, .oc-list-card, .oc-settings-card) { border-color: var(--os-hair); border-width: 1px }
+@media (max-width: 768px) {
+  #tab-opencall .oc-settings-card > .oc-collapse-head { align-items: center; padding: 16px 18px; flex-direction: row; flex-wrap: nowrap }
+}
+#pub-sidebar.nav-alerts-hidden #oc-nav-badge { display: none }
+.tab-panel :is(.oc-topbar, .oc-list-card, .oc-settings-card), :is(.oc-collapse-chevron) { border: 0 }
+:where(.tab-panel :is(.oc-topbar, .oc-list-card, .oc-settings-card)) { border-radius: var(--os-r-tile); background: var(--os-tile); box-shadow: none }
+:where(:is(.oc-list-card, .oc-topbar) :is(.btn, .con-action-btn)) { background: var(--os-inset) }
+.tc-integration-section .oc-collapse-body { background: transparent; border: 0 }
+:where(:is(.oc-collapse-chevron)) { border-radius: var(--os-r-pill); box-shadow: none }
+@media (min-width: 1024px) {
+  .oc-ledger { display: block }
+  .oc-list-card { width: 100%; max-width: none }
+  .oc-settings { grid-template-columns: 1fr 1fr; display: grid; gap: var(--os-gap) }
+  .oc-settings > * { margin: 0 }
+}
+@media (min-width: 769px) {
+  #tab-opencall { max-width: 1440px; margin-inline: auto; padding-inline: 24px }
+}
+@media (min-width: 1024px) {
+  #tab-opencall { padding-inline: 40px }
+}
+:is(#tab-opencall, #oc-bulk-modal, #oc-bulk-remove-modal, #oc-email-preview-modal, #oc-import-gmail-modal, #oc-edit-modal) .btn { min-height: 40px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--os-inset); color: var(--os-ink); font: 600 14px/1.2 var(--os-font); letter-spacing: 0; text-transform: none; box-shadow: none }
+:is(#tab-opencall, #oc-bulk-modal, #oc-bulk-remove-modal, #oc-email-preview-modal, #oc-import-gmail-modal, #oc-edit-modal) .modal-close-btn { border: 0; background: var(--os-inset); box-shadow: none }
+:is(#tab-opencall, #oc-bulk-modal, #oc-bulk-remove-modal, #oc-email-preview-modal, #oc-import-gmail-modal, #oc-edit-modal) > .card { border: 0; border-radius: var(--os-r-tile); background: var(--os-tile); box-shadow: var(--os-modal-shadow) }
+#oc-email-preview-modal > .card { overflow: hidden; padding: 0 }
+#tab-opencall .oc-topbar { padding: 22px 24px !important }
+#tab-opencall .oc-project-picker > * { margin: 0 }
+#tab-opencall .oc-add-panel, #tab-opencall .oc-queue-card { padding: 22px 24px }
+#tab-opencall .oc-upload-zone { color: var(--os-ink); border: 0; border-radius: 18px; background: var(--os-sky) }
+#tab-opencall .oc-queue-row { padding: 12px 0; border-color: var(--os-hair) }
+#tab-opencall .oc-list-card { padding: 10px !important }
+#tab-opencall .oc-empty-state { border: 0; border-radius: 18px; background: var(--os-hover) }
+#tab-opencall .oc-panel, #tab-opencall .oc-settings-card { padding: 0 !important }
+#tab-opencall .oc-panel-name { font: 600 20px/1.2 var(--os-font); letter-spacing: -.02em; text-transform: none }
+#tab-opencall .oc-photo-chip { border: 0; border-radius: 999px; background: var(--os-inset); color: var(--os-ink); font-family: var(--os-font); font-size: 13px }
+#tab-opencall .oc-add-photo-trigger { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; border: 0; border-radius: 999px; background: transparent; color: var(--os-ink) }
+#tab-opencall .oc-note { border: 0; border-radius: 14px; background: var(--os-hover); color: var(--os-ink) }
+#tab-opencall .oc-inline-thread-container { border: 0; background: var(--os-hover) }
+:where(#tab-opencall) .oc-settings-label { font: 600 18px/1.3 var(--os-font) !important }
+:where(#tab-opencall) .oc-settings-label { margin: 10px 4px 0; color: var(--os-ink); letter-spacing: -.015em; text-transform: none }
+#tab-opencall .oc-tmpl-tab { padding: 0 16px; border: 0; background: var(--os-inset); color: var(--os-second); font: 500 14px/1.2 var(--os-font); letter-spacing: 0; text-transform: none }
+#tab-opencall .oc-editor-container { overflow: visible; border: 0; border-radius: 16px; background: var(--os-inset); box-shadow: none }
+#tab-opencall .oc-rich-editor { border: 0; background: transparent; box-shadow: none }
+#tab-opencall .oc-editor-toolbar { border: 0; border-radius: 0 0 16px 16px; background: transparent }
+#tab-opencall .oc-toolbar-btn { border: 0; border-radius: 10px; background: var(--os-tile) }
+#tab-opencall .oc-token-btn { border: 0; border-radius: 999px; background: var(--os-lilac); color: var(--os-ink); font-family: var(--os-font) }
+#tab-opencall .oc-preview-box { border: 0; border-radius: 16px; background: var(--os-hover); box-shadow: none }
+@media (max-width: 768px) {
+  #tab-opencall .oc-topbar { padding: 18px !important }
+  #tab-opencall .oc-add-panel, #tab-opencall .oc-queue-card { padding: 18px }
+  #tab-opencall .oc-list-card { padding: 6px !important }
+  #tab-opencall .btn { min-height: 44px }
+  #oc-bulk-modal [style*="grid-template-columns"] { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}
+:is(#tab-opencall, #oc-bulk-modal, #oc-bulk-remove-modal, #oc-email-preview-modal, #oc-import-gmail-modal, #oc-edit-modal) :is(input:not([type="checkbox"], [type="file"]), select, textarea) { min-height: 42px; border: 0; border-radius: var(--os-r-field); background-color: var(--os-inset); color: var(--os-ink); font-family: var(--os-font); font-size: 14px; box-shadow: none }
+:is(#tab-opencall, #oc-bulk-modal, #oc-bulk-remove-modal, #oc-email-preview-modal, #oc-import-gmail-modal, #oc-edit-modal) input[type="checkbox"] { accent-color: var(--os-ink) }
+#tab-opencall .oc-upload-zone :is(p, span, strong), #tab-opencall .oc-gmail-links :is(a, button) { color: var(--os-ink) }
+#tab-opencall .oc-ledger-tbl th { height: 36px; border: 0; background: transparent; color: var(--os-muted); font: 500 12px/1.2 var(--os-font); letter-spacing: 0; text-transform: none }
+#tab-opencall .oc-ledger-tbl td { padding-block: 9px; background: transparent; border: 0; border-top: 1px solid var(--os-hair) }
+@container oclist (max-width: 620px) {
+  #tab-opencall .oc-list-toolbar select { width: 100% }
+}
+@media (max-width: 768px) {
+  :where(#tab-opencall) input[type="checkbox"] { border: 1.5px solid var(--os-muted); border-radius: 6px }
+  #tab-opencall :is(input:not([type="checkbox"], [type="file"]), select, textarea) { min-height: 44px; font-size: 16px }
+}
+#tab-opencall .oc-ledger-tbl :is(thead, thead tr) { background: transparent }
+:is(#tab-opencall, #oc-bulk-modal, #oc-bulk-remove-modal, #oc-email-preview-modal, #oc-import-gmail-modal, #oc-edit-modal) .btn.sm { min-height: 36px; padding: 0 14px; font-size: 13px }
+:is(#tab-opencall, #oc-bulk-modal, #oc-bulk-remove-modal, #oc-email-preview-modal, #oc-import-gmail-modal, #oc-edit-modal) .btn.gold { background: var(--os-ink); color: var(--os-on-ink) }
+:is(#tab-opencall, #oc-bulk-modal, #oc-bulk-remove-modal, #oc-email-preview-modal, #oc-import-gmail-modal, #oc-edit-modal) .btn.danger-btn { background: var(--os-red); color: var(--os-ink) }
+:is(#tab-opencall, #oc-bulk-modal, #oc-bulk-remove-modal, #oc-email-preview-modal, #oc-import-gmail-modal, #oc-edit-modal) .btn:disabled { opacity: .45 }
+:is(#tab-opencall, #oc-bulk-modal, #oc-bulk-remove-modal, #oc-email-preview-modal, #oc-import-gmail-modal, #oc-edit-modal) .btn:focus-visible { outline: 2px solid var(--os-focus); outline-offset: 2px }
+:is(#tab-opencall, #oc-bulk-modal, #oc-bulk-remove-modal, #oc-email-preview-modal, #oc-import-gmail-modal, #oc-edit-modal) > .card [style*="uppercase"] { font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none }
+#oc-email-preview-modal > .card > .row-between { margin: 0; padding: 16px 20px; border: 0; background: transparent }
+#tab-opencall .oc-layout .card { border: 0; border-radius: var(--os-r-tile); background: var(--os-tile); box-shadow: none }
+#tab-opencall .oc-topbar-actions .btn { padding: 0 14px; font-size: 13px }
+#tab-opencall .oc-project-picker .oc-project-select { min-width: 0; letter-spacing: -.02em; padding: 4px 38px 4px 14px; font: 600 22px/1.25 var(--os-font) }
+#tab-opencall .oc-ledger-scroll.tbl-wrap { border: 0; border-radius: 16px; background: transparent; box-shadow: none }
+#tab-opencall .oc-photo-chip.picked { background: var(--os-apricot); color: var(--os-ink) }
+#tab-opencall .oc-rich-editor .oc-token-badge { border: 0; border-radius: 999px; background: var(--os-lilac); color: var(--os-ink); font-family: var(--os-font) }
+@media (max-width: 768px) {
+  #tab-opencall .btn.sm { min-height: 44px }
+  #tab-opencall .oc-project-picker .oc-project-select { flex: 1 1 auto; font-size: 19px }
+  #oc-email-preview-modal > .card > .row-between { flex-direction: row; flex-wrap: nowrap; align-items: center; padding: 14px 16px }
+}
+:is(#tab-opencall, #oc-bulk-modal, #oc-bulk-remove-modal, #oc-email-preview-modal, #oc-import-gmail-modal, #oc-edit-modal) :is(input:not([type="checkbox"], [type="file"]), select, textarea):focus-visible { outline: 2px solid var(--os-focus); outline-offset: 0 }
+#oc-email-preview-modal > .card > .row-between + div { padding: 4px 20px 12px; gap: 14px }
+#tab-opencall :is(.oc-panel-label, .oc-field > span:first-child, .oc-preview-label, .oc-view-label) { color: var(--os-second); font: 500 13px/1.35 var(--os-font); letter-spacing: 0; text-transform: none }
+#tab-opencall .oc-layout a[href^="mailto:"] { font-weight: 500; text-decoration: underline; text-decoration-color: var(--os-line); text-underline-offset: 3px; border-bottom: 0; color: var(--os-second) }
+#tab-opencall .oc-lrow:hover td { background: var(--os-hover) }
+#tab-opencall .oc-panel-callout > div > .btn { background: var(--os-ink); color: var(--os-on-ink) }
+:is(#tab-opencall, #oc-bulk-modal, #oc-bulk-remove-modal, #oc-email-preview-modal, #oc-import-gmail-modal, #oc-edit-modal) .btn:hover:not(:disabled) { background: var(--os-inset); transform: none }
+#tab-opencall .oc-queue-row .btn.gold { background: var(--os-mint); color: var(--os-ink) }
+#tab-opencall .oc-view:is(.is-warn, .is-alert, .is-on) .oc-view-label { color: inherit }
+#tab-opencall .oc-selbar .btn:not(.gold, .danger-btn), #tab-opencall .oc-panel-callout .oc-panel-found .btn:not(.gold) { background: var(--os-tile) }
+@media (max-width: 768px) {
+  #oc-email-preview-modal > .card > .row-between .btn { width: auto; padding: 0 14px }
+  #oc-email-preview-modal > .card > .row-between:last-child { flex-wrap: wrap }
+}
+#oc-email-preview-modal > .card > .row-between + div > :first-child { line-height: 1.45; padding: 14px 16px; border: 0; border-radius: 16px; background: var(--os-hover); font-size: 14px }
+#oc-email-preview-modal > .card > .row-between + div > :first-child > * { overflow-wrap: anywhere; padding: 0; border: 0; word-break: normal }
+#oc-email-preview-modal > .card > .row-between + div > :nth-child(2) { margin-bottom: -6px; color: var(--os-second); font-size: 13px; letter-spacing: 0; text-transform: none }
+#oc-email-preview-modal > .card > .row-between + div > :nth-child(3) { margin: 8px; padding: 12px; border: 0; border-radius: 16px; box-shadow: 0 0 0 8px var(--os-inset) }
+#oc-email-preview-modal > .card > .row-between + div > :last-child { border-radius: 16px; background: var(--os-hover); margin: 0; padding: 14px 16px; border: 0 }
+#tab-opencall .oc-lrow.is-active + .oc-lrow td { border-color: transparent }
+#oc-email-preview-modal > .card > .row-between + div > :last-child label { line-height: 1.35; color: var(--os-ink); font-size: 14px; font-weight: 500 }
+#oc-email-preview-modal > .card > .row-between + div > :last-child span { line-height: 1.4; margin-top: 6px; color: var(--os-second); font-size: 13px }
+:is(#tab-opencall, #oc-bulk-modal, #oc-bulk-remove-modal, #oc-email-preview-modal, #oc-import-gmail-modal, #oc-edit-modal) .btn.gold:hover:not(:disabled) { background: var(--os-ink-hover) }
+#tab-opencall .tbl.oc-ledger-tbl .oc-lrow.is-selected td { background: var(--os-hover) }
+#tab-opencall .tbl.oc-ledger-tbl .oc-lrow.is-active td { border-color: transparent; background: var(--os-inset) }
+#oc-email-preview-modal > .card > .row-between + div > :last-child input[type="text"] { min-height: 40px; max-width: 100%; padding: 0 14px; border: 0; border-radius: 12px; background: var(--os-tile); font-family: var(--os-font); font-size: 14px }
+:is(#tab-opencall, #oc-bulk-modal, #oc-bulk-remove-modal, #oc-email-preview-modal, #oc-import-gmail-modal, #oc-edit-modal) :is(#oc-bulk-recipients, #oc-bulk-remove-list) { border: 0; background: var(--os-hover) }
+.tc-integration-section .oc-collapse-head { gap: 16px; padding: 0; border: 0; background: none }
+.tc-service-header-right .oc-collapse-chevron { place-items: center; display: grid; width: 34px; height: 34px; background: var(--os-inset); font-size: 13px }
+@container oclist (max-width: 620px) {
+  #tab-opencall .oc-list-toolbar #oc-search { grid-column: 1 / -1; width: 100% }
+}
+#tab-sheets .oc-collapse-body { padding: 22px 0 0 }
+#tab-opencall .empty-state { border-radius: 20px; background: var(--os-hover) }
+#tab-sheets .oc-collapse-body > p.tc-form-hint { margin: 12px 0 0 }
+#tab-sheets .tc-integration-section .oc-collapse-body[hidden], #tab-sheets .oc-collapse-head[aria-expanded="false"] + .oc-collapse-body { padding: 0 }

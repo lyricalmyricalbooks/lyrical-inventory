@@ -37,7 +37,7 @@ graph TD
 ## 2. Step-by-Step Execution Protocol
 
 ### Step 1: Decomposition & Dependency Mapping
-1. Identify all affected layers: UI templates (`index.html`, `src/style.css`), business logic (`src/lib/`, `src/features/`), cloud/sync (`apps-script/Code.gs`, Firestore handlers), and test suites (`tests/`).
+1. Identify all affected layers: UI templates (`index.html`, `src/styles/`), business logic (`src/lib/`, `src/features/`), cloud/sync (`apps-script/Code.gs`, Firestore handlers), and test suites (`tests/`).
 2. Verify existing invariants:
    - Vanilla JS only (no runtime frameworks).
    - Touch targets $\ge 44\text{px} \times 44\text{px}$.

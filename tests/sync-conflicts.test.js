@@ -292,7 +292,7 @@ describe('plain-words descriptions', () => {
     expect(formatFieldValue('voided', true)).toBe('Yes');
     expect(formatFieldValue('price', 20, 'CAD')).toBe('CA$20.00');
     expect(formatFieldValue('date', '2026-09-12')).toBe(D('2026-09-12'));
-    expect(D('2026-09-12')).toMatch(/^12 Sep/);
+    expect(D('2026-09-12')).toMatch(/^Sep 12, 2026/);
     expect(formatFieldValue('payment', { method: 'Cash', rate: 1 })).toBe('Method: Cash · Exchange rate: 1');
     expect(fieldLabel('payment.method')).toBe('Payment · Method');
     // A nested rate is an exchange rate, not the store's commission.

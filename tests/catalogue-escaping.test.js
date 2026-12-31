@@ -25,12 +25,7 @@ function bookStripTemplate() {
   expect(start).toBeGreaterThan(-1);
   const end = mainJs.indexOf("}).join('');", start);
   expect(end).toBeGreaterThan(start);
-  // bookProgressBarHtml escapes its own label and valueText (see
-  // book-progress-bar.test.js), so values handed to it are already safe. Its
-  // call bodies are dropped rather than scanned, or this guard reports the
-  // helper's arguments as unescaped markup and cries wolf every run.
-  return mainJs.slice(start, end)
-    .replace(/bookProgressBarHtml\(\{[\s\S]*?\n\s*\}\)/g, 'bookProgressBarHtml(…)');
+  return mainJs.slice(start, end);
 }
 
 describe('all-books overview — book strip escaping', () => {
@@ -60,14 +55,9 @@ describe('all-books overview — book strip escaping', () => {
   it('escapes every accent-derived value fed into the style attribute', () => {
     const tpl = bookStripTemplate();
     const styleAttr = tpl.slice(0, tpl.indexOf('>'));
-    for (const helper of ['lightenColor', 'getPaperSafeText']) {
-      expect(styleAttr).toContain(`escapeHtml(${helper}(`);
-    }
-    // The fill and its label come from getAccentFillPair() as one computed
-    // pair, then go into the attribute one field at a time — each escaped.
-    for (const field of ['accentPair.fill', 'accentPair.label']) {
-      expect(styleAttr).toContain(`escapeHtml(${field})`);
-    }
+    // The accent is escaped once, as it is read off the book.
+    expect(styleAttr).toContain('${accent}');
+    expect(mainJs).toMatch(/const accent = escapeHtml\(book\.accent\);/);
   });
 
   it('escapeHtml neutralises the characters that break out of these contexts', () => {

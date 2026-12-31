@@ -7,7 +7,7 @@
 // src/features/app-search.js.
 import { websiteBookUrl, websiteOrderUrl, websiteSearchUrl, SEARCH_TEXT_MAX } from './app-switch.js';
 
-export const SEARCH_LIMITS = Object.freeze({ appBooks: 8, websiteBooks: 8, orders: 6 });
+export const SEARCH_LIMITS = Object.freeze({ appBooks: 8, websiteBooks: 8, orders: 6, pages: 5, customers: 5 });
 
 const clean = (v) => String(v ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim();
 
@@ -41,6 +41,26 @@ function bookRank(book, q, isbnQ) {
   return scores.length ? Math.min(...scores) : -1;
 }
 
+// The names pages used to have, and what people call them.
+const PAGE_ALIASES = Object.freeze({
+  pos: ['Event POS', 'Point of sale', 'Fair', 'Register'],
+  manual: ['Manual entry', 'Log an order', 'New sale', 'Gratuity'],
+  dashboard: ['Dashboard', 'Stock'],
+  history: ['Orders', 'Sales'],
+  consignment: ['Consignment', 'Stores', 'Invoices'],
+  reconcile: ['Payments'],
+  receipts: ['Bank'],
+  taxcenter: ['Tax Center', 'GST', 'HST'],
+  shipping: ['Labels', 'Postage'],
+  customers: ['Buyers', 'Newsletter', 'Newsletter list'],
+  sheets: ['Backups', 'Google Sheet'],
+});
+
+function best(fields, q) {
+  const scores = fields.map(f => rank(f, q)).filter(r => r >= 0);
+  return scores.length ? Math.min(...scores) : -1;
+}
+
 function byRank(a, b) {
   return a.rank - b.rank || a.title.localeCompare(b.title);
 }
@@ -51,15 +71,17 @@ function sub(parts) {
 
 /**
  * The results for `query`:
+ *  - pages         [{ tab, title }]                        this app's own pages
+ *  - customers     [{ name, email }]                       people who bought from the shop
  *  - appBooks      [{ id, title, sub }]                    this app's books
  *  - websiteBooks  [{ key, bookId, title, sub, href }]     website books, each key once
  *  - orders        [{ orderId, number, href }]             website orders the app holds
  *  - websiteSearch { text, href } | null                   always, once something is typed
  */
-export function searchEverything(query, { appBooks = [], shopBooks = [], orders = [], admin } = {}) {
+export function searchEverything(query, { appBooks = [], shopBooks = [], orders = [], pages = [], customers = [], admin } = {}) {
   const text = cleanQuery(query);
   const q = foldText(text);
-  const empty = { query: text, appBooks: [], websiteBooks: [], orders: [], websiteSearch: null };
+  const empty = { query: text, pages: [], customers: [], appBooks: [], websiteBooks: [], orders: [], websiteSearch: null };
   if (!q) return empty;
   const isbnQ = /\d/.test(text) ? bareIsbn(text) : '';
 
@@ -111,8 +133,18 @@ export function searchEverything(query, { appBooks = [], shopBooks = [], orders 
   const ordersOut = found.sort(byRank).slice(0, SEARCH_LIMITS.orders)
     .map(({ orderId, number }) => ({ orderId, number, href: websiteOrderUrl(orderId, admin) }));
 
+  const pagesOut = pages.map(p => ({ tab: p.tab, title: clean(p.title), rank: best([p.title, ...(PAGE_ALIASES[p.tab] || [])], q) }))
+    .filter(p => p.title && p.rank >= 0 && p.rank < 2).sort(byRank).slice(0, SEARCH_LIMITS.pages)
+    .map(({ tab, title }) => ({ tab, title }));
+  const customersOut = q.length < 2 ? [] : customers
+    .map(c => ({ email: clean(c.email), title: clean(c.name) || clean(c.email), rank: best([c.name, c.email], q) }))
+    .filter(c => c.title && c.rank >= 0).sort(byRank).slice(0, SEARCH_LIMITS.customers)
+    .map(({ title, email }) => ({ name: title, email }));
+
   return {
     query: text,
+    pages: pagesOut,
+    customers: customersOut,
     appBooks: mine,
     websiteBooks,
     orders: ordersOut,
