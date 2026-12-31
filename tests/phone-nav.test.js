@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, expect, test } from 'vitest';
-import { salesForDay as salesForDayFn, unsentSalesForDay as unsentSalesForDayFn } from '../src/lib/today-summary.js';
+import { copiesOnHand as copiesOnHandFn, salesForDay as salesForDayFn, unsentSalesForDay as unsentSalesForDayFn } from '../src/lib/today-summary.js';
 import { PUBLISHER_ONLY_TABS } from '../src/lib/help-guide.js';
 import { moreIconFor, moreIconHtml } from '../src/lib/more-icons.js';
 import { storesOwedTotals, moneyTotalText } from '../src/lib/money-totals.js';
@@ -118,9 +118,9 @@ function todayApi({ activeBook, renderOrders = () => {}, books = {}, states = {}
   expect(start).toBeGreaterThan(-1);
   const src = mainJs.slice(start, end).replace('export function', 'function') + '; return { renderTodayHub, renderTodaySoFar };';
   const sync = [];
-  const api = new Function('$', 'activeBook', 'renderOrders', 'BOOKS', 'states', 'getBookCurrencyCode', 'salesForDay', 'today', 'fairTotalsText', 'renderFairSyncPill', 'escapeHtml', 'isTestBook', 'fmtWhole', 'renderBookChips', 'unsentSalesForDay', 'syncQueue', 'lastSavedHashes', 'storesOwedTotals', 'moneyTotalText', 'renderTodayBento', 'taxDatesFeature', src)(
+  const api = new Function('$', 'activeBook', 'renderOrders', 'BOOKS', 'states', 'getBookCurrencyCode', 'copiesOnHand', 'salesForDay', 'today', 'fairTotalsText', 'renderFairSyncPill', 'escapeHtml', 'isTestBook', 'fmtWhole', 'renderBookChips', 'unsentSalesForDay', 'syncQueue', 'lastSavedHashes', 'storesOwedTotals', 'moneyTotalText', 'renderTodayBento', 'taxDatesFeature', src)(
     (id) => document.getElementById(id), activeBook, renderOrders, books, states, (b) => normalizeCurrencyCode(b?.currency, 'CAD'),
-    salesForDayFn, () => '2026-10-08', (t) => Object.entries(t).map(([c, a]) => `${c} ${a.toFixed(2)}`).join(' + '), () => sync.push(1), (v) => String(v).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`),
+    copiesOnHandFn, salesForDayFn, () => '2026-10-08', (t) => Object.entries(t).map(([c, a]) => `${c} ${a.toFixed(2)}`).join(' + '), () => sync.push(1), (v) => String(v).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`),
     (b) => !!b?.isTest, (v, c) => `${c}${Math.round(v)}`, () => {}, unsentSalesForDayFn, syncQueue, lastSavedHashes, storesOwedTotals, moneyTotalText, () => {}, { module: () => null });
   return { ...api, sync };
 }

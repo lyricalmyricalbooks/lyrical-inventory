@@ -266,7 +266,7 @@ import {
   validateFields,
 } from './lib/modal.js';
 import { installBackClose } from './lib/back-close.js';
-import { salesForDay, unsentSalesForDay } from './lib/today-summary.js';
+import { copiesOnHand, salesForDay, unsentSalesForDay } from './lib/today-summary.js';
 import { dismissAppAlert, markAppAlertReviewed, pushAppAlert } from './lib/app-alert.js';
 import {
   initDeviceNotify,
@@ -5970,10 +5970,7 @@ function renderTodayLedger() {
   if (!el) return;
   const books = Object.keys(BOOKS).filter((id) => !isTestBook(BOOKS[id])).map((id) => ({ id, currency: getBookCurrencyCode(BOOKS[id]), hist: states[id]?.hist }));
   const day = salesForDay(books, today());
-  let stock = 0;
-  for (const [bid, s] of Object.entries(states)) {
-    if (!isTestBook(BOOKS[bid])) stock += s.stock || 0;
-  }
+  const stock = copiesOnHand(books, states);
   const titles = Object.values(BOOKS).filter((b) => !isTestBook(b)).length;
   const { text: owed, storesOwing, books: owingBooks } = storesOwedSummary();
   // One book owing: straight to its stores. Several: the all-books view, which
@@ -6571,8 +6568,9 @@ export function updateHeader() {
     let totalStock = 0, totalCon = 0;
     const revByCur = new Map(); // revenue is only summed within one currency
     Object.entries(states).forEach(([bid, s]) => {
-      // The sandbox test book is not stock or money (the book strips below skip it too).
-      if (isTestBookId(bid)) return;
+      // The sandbox test book is not stock or money (the book strips below skip it too),
+      // and neither is the empty state kept under "all" (see copiesOnHand).
+      if (!BOOKS[bid] || isTestBookId(bid)) return;
       totalStock += (s.stock || 0);
       const curSym = (BOOKS[bid] && BOOKS[bid].currency) || '';
       revByCur.set(curSym, (revByCur.get(curSym) || 0) + recognizedRevenueOf(s));
