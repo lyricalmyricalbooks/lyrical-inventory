@@ -1,5 +1,5 @@
 // An invoice settling itself when Stripe says a store paid: the one writer that
-// does it, and the background sweep's guarantees about money.
+// does it.
 import { describe, expect, it } from 'vitest';
 import fs from 'fs';
 import path from 'path';
@@ -192,140 +192,8 @@ describe('the modal delegates instead of writing its own copy', () => {
   });
 });
 
-describe('the Stripe invoice sweep and money', () => {
-  const sweep = appSource.slice(
-    appSource.indexOf('async function sweepStripeInvoicePayments'),
-    appSource.indexOf('function startStripeInvoiceWatch'),
-  );
-
-  it('runs for the publisher only', () => {
-    // An author cannot read the Stripe key at all, and must never trigger a
-    // global financial mutation.
-    expect(sweep).toContain('if (!window.IS_PUBLISHER || isAuthor()) return null;');
-  });
-
-  it('acts only on a charge that names an invoice it can find', () => {
-    expect(sweep).toContain("if (c.kind !== 'invoice' || !c.inv || !c.bookId) continue;");
-    expect(sweep).toContain('classifyStripePayment(payment)');
-  });
-
-  it('settles only on the one verdict that authorises it', () => {
-    expect(sweep).toContain('judgeInvoicePayment({ payment, invoice: inv })');
-    expect(sweep).toContain('if (!verdictSettles(judged.verdict)) continue;');
-  });
-
-  it('checks for a reversal before asking the classifier anything', () => {
-    // The bug this ordering fixes: classifyStripePayment answers `recorded` for
-    // any charge this device already handled, and answers it BEFORE it looks for
-    // an invoice number. So a refund of a charge the sweep had settled came back
-    // classified as handled, was skipped by the kind check, and the reversal
-    // alert the publisher asked for could never fire.
-    const reversalAt = sweep.indexOf('payment.refunded || payment.disputed');
-    const classifyAt = sweep.indexOf('classifyStripePayment(payment)');
-    expect(reversalAt).toBeGreaterThan(0);
-    expect(classifyAt).toBeGreaterThan(0);
-    expect(reversalAt).toBeLessThan(classifyAt);
-  });
-
-  it('finds the reversed charge by the stamp on the invoice, not by the classifier', () => {
-    expect(sweep).toContain('_findInvoiceByCharge(payment.id)');
-    expect(sweep).toContain('if (cited?.inv) showInvoiceReversalAlert(payment, cited.inv);');
-    const finder = appSource.slice(
-      appSource.indexOf('function _findInvoiceByCharge'),
-      appSource.indexOf('function showInvoiceReversalAlert'),
-    );
-    expect(finder).toContain('i.stripeChargeId === id');
-    // Across every book, because an invoice lives in the book it was written on.
-    expect(finder).toContain('Object.keys(states)');
-  });
-
-  it('records a short payment instead of only counting it', () => {
-    // The publisher asked for it to be recorded and flagged, not just flagged:
-    // the money did arrive and is hers, even though the invoice is not settled.
-    expect(sweep).toContain('if (verdictNeedsAttention(judged.verdict))');
-    expect(sweep).toContain('inv.stripePartPayments.push(buildPartPaymentNote({ payment, judged }))');
-    expect(sweep).toContain('attention++');
-  });
-
-  it('does not re-raise a dismissed card for the same short payment forever', () => {
-    // A short payment changes nothing about the invoice's status, so without a
-    // record of having seen it the next poll rediscovers it and pushes the card
-    // again — five minutes after she dismissed it, and every five minutes after
-    // that. This is the defect fixed in #746, in a new place.
-    expect(sweep).toContain('if (partPaymentAlreadyNoted(inv, payment.id)) continue;');
-  });
-
-  it('stamps the charge so a second device does not settle it again', () => {
-    expect(sweep).toContain('chargeId: payment.id');
-    expect(sweep).toContain('saveReconMemory(mem)');
-  });
-
-  it('writes its memory of handled charges once, not once per invoice', () => {
-    // It is one whole blob in browser storage; re-reading and re-writing it
-    // inside the loop earns nothing. Sliced from the loop's first line to the
-    // batched write that follows it, so this is the loop body and nothing else —
-    // an assertion on index order alone would pass either way.
-    const loopBody = sweep.slice(
-      sweep.indexOf('for (const payment of payments) {'),
-      sweep.indexOf('if (recorded.length) {'),
-    );
-    expect(loopBody.length).toBeGreaterThan(100);
-    expect(loopBody).not.toContain('getReconMemory');
-    expect(loopBody).not.toContain('saveReconMemory');
-    expect(loopBody).toContain('recorded.push(');
-  });
-
-  it('asks Stripe only about the window since it last looked', () => {
-    // Without this every poll drags hundreds of charges over to learn nothing.
-    expect(sweep).toContain('fetchStripePaymentsForReconcile(10, { since: stripeInvoiceSweepSince() })');
-    const fetcher = appSource.slice(
-      appSource.indexOf('async function fetchStripePaymentsForReconcile'),
-      appSource.indexOf('function _reconRecordedChargeIds'),
-    );
-    expect(fetcher).toContain("params.set('created[gte]'");
-  });
-
-  it('overlaps that window by a day, because a missed payment is silent', () => {
-    const since = appSource.slice(
-      appSource.indexOf('function stripeInvoiceSweepSince'),
-      appSource.indexOf('function showInvoiceReversalAlert'),
-    );
-    expect(since).toContain('86400000');
-  });
-
-  it('repaints once for the whole sweep, not once per invoice', () => {
-    // Settling three invoices should not rebuild five views three times.
-    const loopEnd = sweep.indexOf('writeStripeInvoiceStamp(Date.now())');
-    expect(loopEnd).toBeGreaterThan(0);
-    expect(sweep.indexOf('renderInvoices()')).toBeGreaterThan(loopEnd);
-    expect(sweep.indexOf('showInvoicePaymentAlert(')).toBeGreaterThan(loopEnd);
-  });
-
-  it('says nothing at all on a poll that found nothing', () => {
-    expect(sweep).toContain('if (settled || attention) {');
-  });
-
-  it('never writes the whole tax document', () => {
-    // saveTaxCenter serialises the entire ledger; a background poll that called
-    // it would be the defect self-caught in #745, once every five minutes.
-    expect(sweep).not.toContain('saveTaxCenter');
-  });
-
-  it('reports its own health under its own name', () => {
-    expect(sweep).toContain("noteIntegrationSuccess('stripe')");
-    expect(sweep).toContain("noteIntegrationFailure('stripe', error");
-    expect(sweep).toContain("integrationBackoffMs('stripe'");
-  });
-
-  it('runs through the shared scheduler rather than its own timers', () => {
-    const start = appSource.slice(
-      appSource.indexOf('function startStripeInvoiceWatch'),
-      appSource.indexOf('function reconcileDismiss'),
-    );
-    expect(start).toContain('startWatch(');
-    expect(start).toContain('if (_stripeInvoiceWatchStarted');
-  });
-
+// What the background check does with each payment is run for real in tests/stripe-watch-screen.test.js.
+describe('the background Stripe check', () => {
   it('is started at boot and reachable from the Check now button', () => {
     expect(appSource).toContain('startStripeInvoiceWatch();');
     expect(appSource).toContain("if (id === 'stripe') return sweepStripeInvoicePayments({ force: true });");
@@ -334,28 +202,6 @@ describe('the Stripe invoice sweep and money', () => {
   it('marks the Consignment tab when Stripe stops answering', () => {
     expect(indexContent.match(/data-health-badge="stripe"/g)).toHaveLength(2);
     expect(indexContent).toMatch(/data-health-badge="stripe"[^>]*aria-label="[^"]+"/);
-  });
-
-  it('can take the publisher to the invoice the card is about', () => {
-    const open = appSource.slice(
-      appSource.indexOf('function openInvoiceFromAlert'),
-      appSource.indexOf('async function sweepStripeInvoicePayments'),
-    );
-    expect(open).toContain("switchTab('consignment')");
-    expect(open).toContain('viewInvoice(invoiceId)');
-    // An invoice deleted since the card was raised must not blank the screen.
-    expect(open).toContain('if (!found?.inv)');
-    expect(appSource).toContain('window.openInvoiceFromAlert = openInvoiceFromAlert;');
-  });
-
-  it('shows a figure only when one currency settled', () => {
-    const alert = appSource.slice(
-      appSource.indexOf('function showInvoicePaymentAlert'),
-      appSource.indexOf('function openInvoiceFromAlert'),
-    );
-    // Adding euros to dollars for a single headline number would be inventing
-    // an exchange rate.
-    expect(alert).toContain('codes.length === 1');
   });
 });
 

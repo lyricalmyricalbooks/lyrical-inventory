@@ -2,8 +2,7 @@
 // Payments the app can place wait for one Confirm; the rest wait for a book.
 // What a payment is, and writing its sale, is in stripe-payments.js.
 import {
-  TAX_CENTER, isAuthor, recordReadyStripeSales, renderAll, renderStripePaidNotifyToggle, saveState, showToast,
-  stripeSaleAutoEnabled, switchBook, switchTab,
+  TAX_CENTER, isAuthor, renderAll, saveState, showToast, switchBook, switchTab,
 } from '../main.js';
 import { BOOKS, BOOK_LIST, activeBook, states } from '../core/store.js';
 import { renderPaymentConfig } from './book-payments.js';
@@ -11,6 +10,7 @@ import { updateDash } from './dashboard.js';
 import { getInvoiceSettings, viewInvoice } from './invoices.js';
 import { moneyLinkHtml } from './money-links.js';
 import { voidHistEntry } from './sales-ledger.js';
+import { recordReadyStripeSales, renderStripePaidNotifyToggle, stripeSaleAutoEnabled } from './stripe-auto-sales.js';
 import { _stripeFmtMoney } from './stripe-fees.js';
 import {
   _reconAlreadyRecorded, _reconApplyPaymentToBook, _reconChargeOfRow, _reconFillSaleFees, _reconLiveChargeIds,
