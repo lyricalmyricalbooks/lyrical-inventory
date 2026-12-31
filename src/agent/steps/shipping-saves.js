@@ -1,11 +1,17 @@
 // Shipping's steps (shipping.js), through the same functions as its own page.
 import { TAX_CENTER, switchTab } from '../../main.js';
 import { BOOKS, states } from '../../core/store.js';
+import { getShippingReconciliationOrders, setOrderShipped } from '../../features/shipping-orders.js';
 import {
-  applyLedgerAddressCorrections, applySmartShippingRates, autoMatchPostageReceipts, bookShippingRates, calculateCanadaPostRatesHandler, dismissPostageExpense, dismissShippingAnalysisOrder, findShippoReceipts, getShippingReconciliationOrders, hideQueuedOrder,
-  importChitChatsShippingHandler, importShippoShippingFromApi, ledgerOrderAddress, markShippingOrderLocalPickup, onInlinePostageChange, onInlineShippingPaidChange, openOrderInShippingForm, postageNameMatches, recordRecoveredOrder,
-  recoveredOrderProblem, resolveBookPresetSpecs, restoreShippingAnalysisOrder, saveBookParcel, savePostageLink, savePostageTracking, scanAllPostageReceipts, setOrderShipped, setShippoAutoQuote, autoQuoteEnabled, unhideQueuedOrder,
-  unlinkManualPostage, unlinkManualShippingPaid, unlinkShippoExpense, unlinkedPostageExpenses, unmarkShippingOrderLocalPickup, verifyOrderAddressRecord, verifyShippedTrackingPinsHandler,
+  applyLedgerAddressCorrections, applySmartShippingRates, autoMatchPostageReceipts, bookShippingRates,
+  calculateCanadaPostRatesHandler, dismissPostageExpense, dismissShippingAnalysisOrder, findShippoReceipts,
+  hideQueuedOrder, importChitChatsShippingHandler, importShippoShippingFromApi, ledgerOrderAddress,
+  markShippingOrderLocalPickup, onInlinePostageChange, onInlineShippingPaidChange, openOrderInShippingForm,
+  postageNameMatches, recordRecoveredOrder, recoveredOrderProblem, resolveBookPresetSpecs,
+  restoreShippingAnalysisOrder, saveBookParcel, savePostageLink, savePostageTracking, scanAllPostageReceipts,
+  setShippoAutoQuote, autoQuoteEnabled, unhideQueuedOrder, unlinkManualPostage, unlinkManualShippingPaid,
+  unlinkShippoExpense, unlinkedPostageExpenses, unmarkShippingOrderLocalPickup, verifyOrderAddressRecord,
+  verifyShippedTrackingPinsHandler
 } from '../../features/shipping.js';
 import { isDeliverable, storedVerificationIsCurrent } from '../../lib/address-verification.js';
 import { resolveCanadaPostCredentials } from '../../lib/carriers/canadapost.js';

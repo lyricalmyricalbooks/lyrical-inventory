@@ -178,7 +178,7 @@ describe('recording the sale on the way to the label', () => {
         renderBigCartelLedgerGaps: () => { seen.renders++; },
         renderBigCartelGapBadge: () => {},
         scheduleRender: () => {},
-        autoLinkPostageForOrder: async () => { seen.linked = 1; return 1; },
+        shippingScreen: { call: async (name) => { expect(name).toBe('autoLinkPostageForOrder'); seen.linked = 1; return 1; } },
         console: { error() {}, warn() {} },
       },
       moduleState: 'let _bcGapResult = { missing: [{ num: "#GPWT-916083" }] };',

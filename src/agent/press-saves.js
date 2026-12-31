@@ -7,7 +7,10 @@ import { BOOKS, states } from '../core/store.js';
 import { campaignsNow, deleteCampaign, getSegmentRecipients, sendCampaignNow } from '../features/customers.js';
 import { undoRecordedArtistSettlement } from '../features/dashboard.js';
 import { deleteInvoice, getInvoiceSettings, saveInvoiceSettingsObj, sendInvoiceNow } from '../features/invoices.js';
-import { buyQuotedLabels, markLabelRefundArrived, ordersToShip, quoteOrderLabels, quotedLabelProblem, requestLabelRefund, transmitCanadaPostManifestHandler } from '../features/shipping.js';
+import {
+  buyQuotedLabels, markLabelRefundArrived, ordersToShip, quoteOrderLabels, quotedLabelProblem, requestLabelRefund,
+  transmitCanadaPostManifestHandler
+} from '../features/shipping.js';
 import { emailArtistForPayment } from '../features/sheets-bridge.js';
 import { listArchivedShipments } from '../lib/carriers/canadapost.js';
 import { hasBackend } from '../lib/cloud-api.js';

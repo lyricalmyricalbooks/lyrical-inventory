@@ -117,6 +117,50 @@ describe('Open Call loads on demand', () => {
   });
 });
 
+// Shipping is a fifth of the app. Its door (features/shipping-door.js) is the only way in from anything that loads at start-up.
+describe('Shipping loads on demand', () => {
+  it('is out of reach of every static import from the start-up file', () => {
+    const seen = new Set();
+    const visit = (file, via) => {
+      if (seen.has(file) || !file.endsWith('.js') || !fs.existsSync(file)) return;
+      seen.add(file);
+      if (path.relative(root, file) === 'src/features/shipping.js') throw new Error(`Shipping is back in the first download, through ${via}`);
+      const src = fs.readFileSync(file, 'utf8');
+      for (const m of src.matchAll(/^(?:import|export)\b[^;'"(]*?(?:from\s*)?'(\.[^']*)'/gm)) visit(path.resolve(path.dirname(file), m[1]), path.relative(root, file));
+    };
+    visit(path.join(root, 'src/main.js'), 'the page');
+    expect(seen.has(path.join(root, 'src/features/shipping-door.js'))).toBe(true);
+    expect(seen.size).toBeGreaterThan(100);
+  });
+
+  describe('in the running app', () => {
+    let app;
+    beforeAll(async () => { app = await loadApp({}); }, 30000);
+
+    it('has every function its buttons and the other screens ask it for', async () => {
+      const { SHIPPING_WINDOW_NAMES } = await import('../src/lib/lazy-screen-names.js');
+      const mod = app.main.shippingScreen.module();
+      expect(SHIPPING_WINDOW_NAMES.filter(n => typeof mod[n] !== 'function' || app.window[n] !== mod[n])).toEqual([]);
+
+      // .call('name') and m.name(…) through the door: a misspelt one would only fail when pressed.
+      const asked = new Set();
+      const walk = (dir) => {
+        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+          const file = path.join(dir, entry.name);
+          if (entry.isDirectory()) walk(file);
+          else if (file.endsWith('.js')) {
+            const src = fs.readFileSync(file, 'utf8');
+            for (const m of src.matchAll(/shippingScreen\.call\('(\w+)'|shippingScreen\.module\(\)\?\.(\w+)|shippingScreen\.get\(\)\.then\(m => m\.(\w+)/g)) asked.add(m[1] || m[2] || m[3]);
+          }
+        }
+      };
+      walk(path.join(root, 'src'));
+      expect(asked.size).toBeGreaterThan(12);
+      expect([...asked].filter(n => mod[n] === undefined)).toEqual([]);
+    });
+  });
+});
+
 // The assistant and stock valuation load on demand too.
 describe('the assistant and stock valuation load on demand', () => {
   const staticImporters = (rel) => {

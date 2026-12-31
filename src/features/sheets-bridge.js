@@ -31,7 +31,7 @@ import {
   today,
 } from '../main.js';
 import { BOOKS, states, activeBook, getBook } from '../core/store.js';
-import { shippingPurchaseRowPayload } from './shipping.js';
+import { shippingPurchaseRowPayload } from './shipping-orders.js';
 import { confirmDialog } from '../lib/modal.js';
 import { escapeHtml } from '../lib/html.js';
 import { cadEquivalentForSale, fmt, getBookCurrencyCode, normalizeCurrencyCode, salePayment } from '../lib/money.js';

@@ -35,17 +35,8 @@ import { syncToSheets } from './sheets-bridge.js';
 import { callCloud, hasBackend, isCloudRoute } from '../lib/cloud-api.js';
 import { applyOne, commitRecoveredWebsiteOrder, getScanMemory, saveScanMemory } from './website-orders.js';
 import { openM, closeM, confirmDialog } from '../lib/modal.js';
-import {
-  _shippoDestMasterList,
-  applyBigCartelTracking,
-  applyOrderPrefill,
-  autoLinkPostageForOrder,
-  destinationFilledInCode,
-  getFallbackShippingPhone,
-  getShippingReconciliationOrders,
-  renderShippingAnalysisHub,
-  shippingPurchaseRowPayload,
-} from './shipping.js';
+import { getFallbackShippingPhone, getShippingReconciliationOrders, shippingPurchaseRowPayload } from './shipping-orders.js';
+import { shippingScreen } from './shipping-door.js';
 import { describeParcelPlan, orderParcelPlan } from '../lib/order-parcel-prefill.js';
 import {
   integrationBackoffMs,
@@ -602,7 +593,7 @@ async function loadBigCartelData() {
       bigCartelData.orders = ordersRes.data || [];
       bigCartelData.included = ordersRes.included || [];
       cacheBigCartelOrders(bigCartelData.orders, bigCartelData.included);
-      applyBigCartelTracking(bigCartelData.orders, bigCartelData.included).catch(e => console.warn('Big Cartel tracking sync failed', e));
+      shippingScreen.get().then(m => m.applyBigCartelTracking(bigCartelData.orders, bigCartelData.included)).catch(e => console.warn('Big Cartel tracking sync failed', e));
       renderBigCartelOrders(bigCartelData.orders, bigCartelData.included);
       await syncBigCartelShippingPaid(bigCartelData.orders);
     }
@@ -749,7 +740,7 @@ function extractBigCartelCustomerName(attr) {
   if (attr.shipping_name && attr.shipping_name.trim()) return attr.shipping_name.trim();
   if (attr.billing_name && attr.billing_name.trim()) return attr.billing_name.trim();
   if (attr.name && attr.name.trim()) return attr.name.trim();
-  
+
   const first = attr.buyer_first_name || attr.customer_first_name || attr.first_name || attr.shipping_first_name || '';
   const last = attr.buyer_last_name || attr.customer_last_name || attr.last_name || attr.shipping_last_name || '';
   const fullName = `${first} ${last}`.trim();
@@ -1234,7 +1225,7 @@ async function recordBigCartelOrderIfMissing(order, plan) {
   // failing to record the sale, so it never takes the record down with it.
   let linked = 0;
   try {
-    linked = await autoLinkPostageForOrder(entry);
+    linked = await shippingScreen.call('autoLinkPostageForOrder', entry);
   } catch (error) {
     console.warn('Postage auto-link after Big Cartel ship failed', error);
   }
@@ -1277,6 +1268,8 @@ async function prefillShippingFromBigCartelOrder(orderId) {
     return;
   }
 
+  const shipping = await shippingScreen.get().catch(() => null); // it says so itself when it can't load
+  if (!shipping) return;
   const addr = extractBigCartelAddress(order, orderId, getBigCartelIncluded());
 
   // Populate the fields on the Shipping Tab
@@ -1304,7 +1297,7 @@ async function prefillShippingFromBigCartelOrder(orderId) {
   }
 
   // The old verdict described a different address; check this one instead.
-  destinationFilledInCode();
+  shipping.destinationFilledInCode();
 
   // Link the order number to the shipping prefill dataset so reconciliation can trace it
   const select = $('ship-prefill-dest');
@@ -1327,7 +1320,7 @@ async function prefillShippingFromBigCartelOrder(orderId) {
   // that fails should not be able to leave the sale unrecorded.
   const recorded = await recordBigCartelOrderIfMissing(order, plan);
 
-  const { quoted } = await applyOrderPrefill({
+  const { quoted } = await shipping.applyOrderPrefill({
     orderNumber: normalizeShippingOrderNumber(orderId),
     parcelLines,
   });
@@ -1479,7 +1472,7 @@ function rememberBigCartelDestinationPhone(orderId, phone) {
   }
 
   // Keep the already-rendered picker entries in sync so re-selecting fills the phone.
-  _shippoDestMasterList.forEach(item => {
+  (shippingScreen.module()?._shippoDestMasterList || []).forEach(item => {
     if (normalizeShippingOrderNumber(item.orderNumber) !== key) return;
     try {
       const addr = JSON.parse(item.value);
@@ -1679,7 +1672,7 @@ async function checkBigCartelLedgerGaps({ silent = false } = {}) {
     bigCartelData.orders = bcOrders;
     bigCartelData.included = included;
     cacheBigCartelOrders(bcOrders, included);
-    applyBigCartelTracking(bcOrders, included).catch(e => console.warn('Big Cartel tracking sync failed', e));
+    shippingScreen.get().then(m => m.applyBigCartelTracking(bcOrders, included)).catch(e => console.warn('Big Cartel tracking sync failed', e));
 
     _bcGapResult = findLedgerGaps(bcOrders, included, {
       ledgerNumbers: bigCartelLedgerNumbers(),
@@ -2480,7 +2473,7 @@ async function addBigCartelOrderToLedger(orderId) {
   // failure to save — the order is in the ledger either way.
   let linked = 0;
   try {
-    linked = await autoLinkPostageForOrder(entry);
+    linked = await shippingScreen.call('autoLinkPostageForOrder', entry);
   } catch (error) {
     console.warn('Postage auto-link after Big Cartel add failed', error);
   }
@@ -2628,7 +2621,7 @@ async function renumberPlaceholderOrder(placeholderNum, realNum) {
   renderBigCartelLedgerGaps();
   renderBigCartelGapBadge();
   scheduleRender();
-  try { await autoLinkPostageForOrder(entry); } catch (e) { console.warn('Postage relink after renumber failed', e); }
+  try { await shippingScreen.call('autoLinkPostageForOrder', entry); } catch (e) { console.warn('Postage relink after renumber failed', e); }
   showToast(`✓ ${placeholderNum} is now ${newNum}`);
 }
 
@@ -2779,7 +2772,7 @@ async function syncBigCartelShippingPaid(bcOrders) {
 
   if (updateCount > 0) {
     showToast(`✓ Auto-synced ${updateCount} shipping costs from Big Cartel`, 'ok');
-    renderShippingAnalysisHub();
+    shippingScreen.module()?.renderShippingAnalysisHub();
   }
   if (missingCount > 0) {
     showToast(missingOrdersMessage(missingCount), 'warn');
@@ -2818,7 +2811,7 @@ async function triggerBigCartelShippingSync() {
 
     if (updateCount > 0) {
       showToast(`✓ Synced ${updateCount} shipping costs from Big Cartel`, 'ok');
-      renderShippingAnalysisHub();
+      shippingScreen.module()?.renderShippingAnalysisHub();
     } else if (!missingCount) {
       showToast('✓ Shipping costs are already up to date', 'ok');
     }

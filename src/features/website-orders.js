@@ -42,7 +42,11 @@ import { addSaleToState, syncHistoryVoidDeletion } from './sales-ledger.js';
 import { syncToSheets } from './sheets-bridge.js';
 import { readScriptJson } from '../lib/script-reply.js';
 import { callCloud, hasBackend, isCloudRoute } from '../lib/cloud-api.js';
-import { findShippingLedgerOrder, linkablePostageExpenses, openOrderInShippingForm, ordersWithLabels, renderOrderShippingSummary, setOrderShipped, shippingPurchaseRowPayload } from './shipping.js';
+import {
+  findShippingLedgerOrder, linkablePostageExpenses, ordersWithLabels, renderOrderShippingSummary, setOrderShipped,
+  shippingPurchaseRowPayload
+} from './shipping-orders.js';
+import { shippingScreen } from './shipping-door.js';
 import { isWebsiteFulfilled } from '../lib/website-link.js';
 import { registerActions } from '../lib/actions.js';
 import { storageSet, storageRead } from '../lib/safe-storage.js';
@@ -348,7 +352,7 @@ function wireParcelSteps() {
   registerActions({
     'weborder.label': async (el) => {
       switchTab('shipping');
-      await openOrderInShippingForm(el.dataset.order);
+      await shippingScreen.call('openOrderInShippingForm', el.dataset.order);
     },
     'weborder.sent': (el) => {
       const hit = findShippingLedgerOrder(el.dataset.book, el.dataset.order);

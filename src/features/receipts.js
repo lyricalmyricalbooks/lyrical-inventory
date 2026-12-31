@@ -175,7 +175,7 @@ import {
   shippoLabelCandidates,
   shippoTxIdFromRef,
 } from '../lib/carriers/shippo-invoices.js';
-import { ensureShippoLabelSavedLocally, importShippoShippingFromApi } from './shipping.js';
+import { shippingScreen } from './shipping-door.js';
 import { addFoundReceipt, dropFoundReceipt, foundReceiptsFor, mountReceiptFinder, startReceiptFinder, stopReceiptFinder } from './receipt-finder.js';
 import { receiptTextForAi } from '../lib/receipt-finder-client.js';
 import { RECEIPT_QUERY, RECEIPT_NOISE, receiptWorthReading } from '../lib/receipt-finder.js';
@@ -544,12 +544,10 @@ async function _attachShippoEmailToMatchedExpenses(matchedExpenses, receiptFiles
   const hasCloudReceipt = cleanFiles.some(isOurCloudReceipt);
   for (const exp of matchedExpenses || []) {
     let labelFile = '';
-    if (typeof ensureShippoLabelSavedLocally === 'function') {
-      try {
-        labelFile = await ensureShippoLabelSavedLocally(exp);
-      } catch (err) {
-        console.warn('Could not save Shippo label locally while attaching receipt', err);
-      }
+    try {
+      labelFile = await shippingScreen.call('ensureShippoLabelSavedLocally', exp) || '';
+    } catch (err) {
+      console.warn('Could not save Shippo label locally while attaching receipt', err);
     }
     const hasCloud = hasCloudReceipt || (!!labelFile && isOurCloudReceipt(labelFile));
     attachLocalShippoFiles(exp, {
@@ -3479,7 +3477,7 @@ async function syncShippoForReview() {
   if (!token) return { ok: false, imported: 0, reason: 'no-key' };
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return { ok: false, imported: 0, reason: 'offline' };
   try {
-    const res = await importShippoShippingFromApi({ silent: true, maxPages: 3 });
+    const res = await shippingScreen.call('importShippoShippingFromApi', { silent: true, maxPages: 3 });
     if (!res) return { ok: false, imported: 0, reason: 'unavailable' };
     (_emailReceiptDrafts || []).forEach(d => {
       if (d && d._attachError && isShippoInvoiceReceipt(d, _emailContentCache[d.msgId])) {

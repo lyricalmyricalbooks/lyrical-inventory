@@ -159,7 +159,7 @@ describe('the Check now button reaches the right watch', () => {
   it('forces a check past the backoff', () => {
     expect(appSource).toContain("window.recheckIntegration");
     expect(appSource).toContain("refreshBigCartelOrdersIfDue({ force: true })");
-    expect(appSource).toContain("refreshShippoLabelsIfDue({ force: true })");
+    expect(appSource).toContain("shippingScreen.call('refreshShippoLabelsIfDue', { force: true })");
   });
 });
 
