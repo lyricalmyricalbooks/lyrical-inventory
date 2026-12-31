@@ -128,7 +128,7 @@ const MAIN_IMPORT_BUDGET = {
   // links through the Stripe helper and its key, jumps to the POS tab, and
   // shows toasts.
   // 4 -> 3 when the screen moved out to fair-setup.js: the jump went with it.
-  'fair-kit.js': 3,
+  'fair-kit.js': 2,
   // Set at extraction: the coming trips (TAX_CENTER), the role check that hides
   // them from an author, the jump to the POS tab, today and showToast.
   'fair-setup.js': 5,
@@ -142,7 +142,7 @@ const MAIN_IMPORT_BUDGET = {
   // register-only book list (posExtraBooks), saves through the catalog
   // (syncCatalog, saveCatalogWithDeletions), checks ids against BOOKS, mints a
   // Stripe link, previews the accent and copies the link; plus $ / showToast.
-  'pos-books.js': 8,
+  'pos-books.js': 7,
   // Set at extraction: filing fees reads every book's state (BOOK_LIST,
   // states, defaultState) and writes TAX_CENTER, converts with the FX cache and
   // the live / dated rate fetches, reads the Stripe key, and gates the sweep on
@@ -159,7 +159,7 @@ const MAIN_IMPORT_BUDGET = {
   // 26 -> 25 when the dashboard moved out: updateDash comes from dashboard.js.
   // 25 -> 23 when the sale write path moved out: recordOrder and
   // voidHistEntry come from sales-ledger.js.
-  'pos.js': 19,
+  'pos.js': 18,
   // Set at extraction: entering and correcting ledger lines reaches into
   // every book's state (BOOKS, BOOK_LIST, states, defaultState, saveState,
   // switchBook), the other ledger editors it hands off to (openEditHist,
@@ -175,10 +175,10 @@ const MAIN_IMPORT_BUDGET = {
   'tax-entries.js': 18,
   // Set at extraction: invoices read and write every book's state and its
   // ledger (BOOKS, BOOK_LIST, getBook, getState, states, saveState,
-  // renderHist), the book's accepted payment methods and link, the reminder sweep, and the Sheets URL
+  // renderHist), the book's accepted payment methods and link, and the Sheets URL
   // for the emailed copy; plus $ / showToast / today / the role and test-book
   // checks.
-  'invoices.js': 12,
+  'invoices.js': 10,
   // Set at extraction: the dashboard reads every book's state (BOOKS, getBook,
   // getState, states, saveState) and the author earnings and transfers, the
   // channel labels and colours, the live FX rate for a foreign payout, the
@@ -227,6 +227,11 @@ const MAIN_IMPORT_BUDGET = {
   'profit-settings.js': 5,
   'book-payments.js': 8,
   'settings-home.js': 9,
+  // Set at extraction: a late invoice is chased through the books' own save,
+  // and the test book is left out; the rest is $ / sheetsUrl / showToast / today.
+  'payment-reminders.js': 6,
+  // Set at extraction: the Stripe key and showToast.
+  'stripe-links.js': 2,
   // Set at extraction, when the bookshops left main.js.
   'bookshops.js': 5,
   'bookshop-sales.js': 8,
@@ -370,6 +375,8 @@ const MIN_EXPORTS = {
   'profit-settings.js': 12,
   'book-payments.js': 19,
   'settings-home.js': 5,
+  'payment-reminders.js': 13,
+  'stripe-links.js': 3,
   'bookshops.js': 22,
   'bookshop-sales.js': 17,
   'bookshop-ledger.js': 13,

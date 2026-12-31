@@ -1,12 +1,11 @@
 // Behind the named buttons (press-rules.js): what they are checked against, and doing the one thing that was pressed. Each
 // job goes through the same function as the button on its own screen, already agreed to. Nothing here asks or retries.
-import {
-  chaseInvoiceNow, dropBookRecord, invoicesAwaitingReminder, isAuthor, isPublisherSession, isSubmissionApproved, sheetsUrl,
-} from '../main.js';
+import { dropBookRecord, isAuthor, isPublisherSession, isSubmissionApproved, sheetsUrl } from '../main.js';
 import { BOOKS, states } from '../core/store.js';
 import { campaignsNow, deleteCampaign, getSegmentRecipients, sendCampaignNow } from '../features/customers.js';
 import { undoRecordedArtistSettlement } from '../features/dashboard.js';
 import { deleteInvoice, getInvoiceSettings, saveInvoiceSettingsObj, sendInvoiceNow } from '../features/invoices.js';
+import { chaseInvoiceNow, invoicesAwaitingReminder } from '../features/payment-reminders.js';
 import {
   buyQuotedLabels, markLabelRefundArrived, ordersToShip, quoteOrderLabels, quotedLabelProblem, requestLabelRefund,
   transmitCanadaPostManifestHandler

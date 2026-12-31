@@ -16,7 +16,6 @@
 // throwing at click time.
 import {
   $,
-  invoicesAwaitingReminder,
   isAuthor,
   isTestBook,
   isTestBookId,
@@ -24,9 +23,9 @@ import {
   saveState,
   sheetsUrl,
   showToast,
-  sweepPaymentReminders,
   today,
 } from '../main.js';
+import { invoicesAwaitingReminder, sweepPaymentReminders } from './payment-reminders.js';
 import { BOOKS, BOOK_LIST, states, activeBook, getState, getBook } from '../core/store.js';
 import { applyConSection, renderLedger, setConTabCount } from './bookshop-ledger.js';
 import { ledgerById, openConsignPayment, settleLedgerSalePaid } from './bookshop-sales.js';

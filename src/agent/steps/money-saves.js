@@ -1,11 +1,13 @@
 // The steps with being paid (money.js), through the same functions as the buttons on their own pages.
 import {
-  createStripePaymentLinkForAmount, createStripePaymentLinkForBook, findKeptAllPayout, getReconStripeKey, holdInvoiceReminders, keepArtistPaymentLink, markArtistTransferReceived, mintArtistTransferPayLink, posExtraBooks,
+  findKeptAllPayout, getReconStripeKey, keepArtistPaymentLink, markArtistTransferReceived, mintArtistTransferPayLink, posExtraBooks,
   recordKeptAllAsReceived, saveCatalogWithDeletions, settleArtistTransferKeepAll, settleArtistTransferKeepShare, sheetsUrl, syncCatalog, TAX_CENTER, transferPayUrl,
 } from '../../main.js';
 import { BOOKS, states } from '../../core/store.js';
 import { _isCustomerSuppressed, sendSingleEmailViaBackend } from '../../features/customers.js';
 import { bookRows } from '../../features/fair-setup.js';
+import { holdInvoiceReminders } from '../../features/payment-reminders.js';
+import { createStripePaymentLinkForAmount, createStripePaymentLinkForBook } from '../../features/stripe-links.js';
 import { getInvoiceSettings, renewInvoiceStripeLink } from '../../features/invoices.js';
 import { _posSlugId, keepPosBook, removePosBook } from '../../features/pos-books.js';
 import { _getPosDefaultCurrency, posConfigureRates } from '../../features/pos.js';
