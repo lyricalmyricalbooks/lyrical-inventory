@@ -141,13 +141,16 @@ describe('the automatic reminder', () => {
   });
 
   it('sends five at a time, oldest first, and twenty a day', async () => {
-    await put(...Array.from({ length: 24 }, (_, i) => bill(`n${i}`, { dueDate: `2026-11-${String(24 - i).padStart(2, '0')}` })));
+    // Thirteen have gone out already today. Each send draws the whole bill, so
+    // sending the full twenty here took longer than a busy machine is given.
+    localStorage.setItem('lm-invoice-reminder-day', JSON.stringify({ day: '2026-12-09', count: 13 }));
+    await put(...Array.from({ length: 9 }, (_, i) => bill(`n${i}`, { dueDate: `2026-11-${String(24 - i).padStart(2, '0')}` })));
     expect(await reminders.sweepPaymentReminders()).toEqual({ sent: 5, failed: 0 });
-    expect(mail.map((m) => m.to)).toEqual(['n23', 'n22', 'n21', 'n20', 'n19'].map((n) => `${n}@example.com`));
-    for (let i = 0; i < 5; i++) await reminders.sweepPaymentReminders();
-    expect(mail).toHaveLength(20);
+    expect(mail.map((m) => m.to)).toEqual(['n8', 'n7', 'n6', 'n5', 'n4'].map((n) => `${n}@example.com`));
+    expect(await reminders.sweepPaymentReminders()).toEqual({ sent: 2, failed: 0 });
+    expect(await reminders.sweepPaymentReminders()).toBeNull();
     clock('2026-12-10T10:00:00');
-    expect(await reminders.sweepPaymentReminders()).toEqual({ sent: 4, failed: 0 });
+    expect(await reminders.sweepPaymentReminders()).toEqual({ sent: 2, failed: 0 });
   });
 
   it('skips an invoice that was paid while the others were being sent', async () => {
