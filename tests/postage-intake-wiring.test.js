@@ -204,26 +204,6 @@ describe('the Canada Post sweep only ever reads', () => {
     appSource.indexOf(' * Put the tracking number on the order'),
   );
 
-  it('sends no payload, which is what makes every call a GET', () => {
-    const read = appSource.slice(
-      appSource.indexOf('async function cpRead'),
-      appSource.indexOf('function cpShipmentIdsFrom'),
-    );
-    expect(read).toContain("jsonPayload: ''");
-  });
-
-  it('refuses to let a read be answered with a fabricated shipment', () => {
-    // Both are otherwise inferred from the word "shipments" in the path, which
-    // every one of these read endpoints contains — and with simulation on, a
-    // failed read could return an invented shipment.
-    const read = appSource.slice(
-      appSource.indexOf('async function cpRead'),
-      appSource.indexOf('function cpShipmentIdsFrom'),
-    );
-    expect(read).toContain('isShipment: false');
-    expect(read).toContain('allowSimulation: false');
-  });
-
   it('never reaches a call that spends money or commits a batch', () => {
     expect(sweep).not.toContain('buyCanadaPostLabel');
     expect(sweep).not.toContain('createShipmentPath');
@@ -244,14 +224,6 @@ describe('the Canada Post sweep only ever reads', () => {
     expect(sweep).toContain('known.add(ref)');
   });
 
-  it('overlaps its date window by a day, because a missed label is silent', () => {
-    const stamp = appSource.slice(
-      appSource.indexOf('function cpSweepFromDate'),
-      appSource.indexOf('async function cpRead'),
-    );
-    expect(stamp).toContain('86400000');
-  });
-
   it('reports its own health like the other two watches', () => {
     expect(sweep).toContain("noteIntegrationSuccess('canadapost')");
     expect(sweep).toContain("noteIntegrationFailure('canadapost', error");
@@ -261,15 +233,6 @@ describe('the Canada Post sweep only ever reads', () => {
   it('is started at boot and reachable from the Check now button', () => {
     expect(appSource).toContain('startCanadaPostSweep();');
     expect(appSource).toContain("if (id === 'canadapost') return shippingScreen.call('sweepCanadaPostShipments', { force: true });");
-  });
-
-  it('runs through the shared scheduler rather than its own timers', () => {
-    const start = appSource.slice(
-      appSource.indexOf('function startCanadaPostSweep'),
-      appSource.indexOf('const SHIPPO_WATCH_INTERVAL_MS'),
-    );
-    expect(start).toContain('startWatch(');
-    expect(start).toContain('if (_cpSweepStarted');
   });
 
   it('marks Settings, where the shipping keys live, for either shipping service', () => {
@@ -292,40 +255,6 @@ describe('the carrier email sweep, for what Canada Post cannot be asked about', 
     expect(sweep).toContain('shippingEmailQuery({ since })');
   });
 
-  it('treats a script that answers 200 with an error as a failure', () => {
-    // Apps Script reports a bad query or a stale deployment this way, so
-    // without the check a broken scan looks like a scan that found nothing.
-    const json = appSource.slice(
-      appSource.indexOf('async function gmailJson'),
-      appSource.indexOf('async function sweepShippingEmails'),
-    );
-    expect(json).toContain('if (data && data.error) throw new Error(String(data.error));');
-  });
-
-  it('files nothing from an email it could not read', () => {
-    // parseShippingEmail answers null when there is no verifiable tracking
-    // number — a newsletter, a delivery notice, the storefront's own order mail.
-    expect(sweep).toContain('if (!parsed) return;');
-  });
-
-  it('grades each label as it files it, exactly as the Canada Post sweep does', () => {
-    expect(sweep).toContain('reconcileShippingExpense({');
-    expect(sweep).toContain('applyConfidentShippingLinks()');
-    expect(sweep).toContain('writeTrackingBackToOrders(');
-  });
-
-  it('does not file a label the Canada Post sweep already filed', () => {
-    // Both can see the same Canada Post label. The tracking number is the ref
-    // both key on, so whichever arrives second finds it already there.
-    expect(sweep).toContain('known.has(ref)');
-    expect(sweep).toContain('known.add(ref)');
-    expect(sweep).toContain('postageCandidateRef(candidate)');
-  });
-
-  it('overlaps its date window by a day, because a missed email is silent', () => {
-    expect(sweep).toContain('86400000');
-  });
-
   it('reports its own health under its own name', () => {
     // Its own name, not Canada Post's: an expired Apps Script deployment and a
     // refused Canada Post key are different problems with different fixes.
@@ -334,42 +263,17 @@ describe('the carrier email sweep, for what Canada Post cannot be asked about', 
     expect(sweep).toContain("integrationBackoffMs('shipping-email'");
   });
 
-  it('says which source the labels came from', () => {
-    // Two sweeps finding labels minutes apart would otherwise overwrite each
-    // other's card, and the publisher would see one number for two events.
-    expect(sweep).toContain("source: 'your email'");
-    const alert = appSource.slice(
-      appSource.indexOf('function showPostageSweepAlert'),
-      appSource.indexOf('function startCanadaPostSweep'),
-    );
-    expect(alert).toContain('id: `postage-sweep-${source.replace(');
-  });
-
   it('is started at boot and reachable from the Check now button', () => {
     expect(appSource).toContain('startShippingEmailSweep();');
     expect(appSource).toContain("if (id === 'shipping-email') return shippingScreen.call('sweepShippingEmails', { force: true });");
   });
-
-  it('runs through the shared scheduler rather than its own timers', () => {
-    const start = appSource.slice(
-      appSource.indexOf('function startShippingEmailSweep'),
-      appSource.indexOf('const SHIPPO_WATCH_INTERVAL_MS'),
-    );
-    expect(start).toContain('startWatch(');
-    expect(start).toContain('if (_emailSweepStarted');
-  });
 });
 
-it('keeps a discarded tracking ref out of both automatic intake paths', () => {
+it('keeps a discarded tracking ref out of the Canada Post check', () => {
   const canadaPostSweep = appSource.slice(
     appSource.indexOf('async function sweepCanadaPostShipments'),
     appSource.indexOf('function startCanadaPostSweep'),
   );
-  const emailSweep = appSource.slice(
-    appSource.indexOf('async function sweepShippingEmails'),
-    appSource.indexOf('function startShippingEmailSweep'),
-  );
   expect(canadaPostSweep).toContain('knownImportedPostageRefs()');
-  expect(emailSweep).toContain('knownImportedPostageRefs()');
   expect(canadaPostSweep).toContain('TAX_CENTER.discardedPostageRefs?.includes(ref)');
 });

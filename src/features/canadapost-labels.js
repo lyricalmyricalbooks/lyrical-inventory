@@ -9,10 +9,10 @@ import {
 } from './customs.js';
 import { noAnswer, notRefunded, recordLabelRefundRequest } from './label-refunds.js';
 import { renderShippingAnalysisHub } from './shipping-costs.js';
-import {
-  checkNewPostageLosses, ensureDestinationVerified, nextOrderCardHtml,
-  renderShippingWalkthroughSteps, savedShippingOrigin, setLastBoughtLabel, websiteLedgerRows,
-} from './shipping.js';
+import { ensureDestinationVerified } from './address-check.js';
+import { nextOrderCardHtml } from './ship-queue.js';
+import { checkNewPostageLosses, websiteLedgerRows } from './shipping-followups.js';
+import { renderShippingWalkthroughSteps, savedShippingOrigin, setLastBoughtLabel } from './shipping-form.js';
 import { confirmNoExistingLabel } from './shippo-labels.js';
 import { saveTaxCenter } from './tax-records.js';
 import { renderTaxCenter } from './taxcentre-door.js';

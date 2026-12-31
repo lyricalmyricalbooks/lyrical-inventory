@@ -5,10 +5,12 @@ import { BOOKS, states } from '../core/store.js';
 import { onShippoDestCountryChange } from './customs.js';
 import { ledgerOrderAddress, verifyOrderAddressRecord } from './shipping-ledger.js';
 import { getFallbackShippingPhone } from './shipping-orders.js';
+import { resolveBookPresetSpecs } from './parcel-size.js';
 import {
   _shippoDestMasterList, hiddenQueueOrders, localPickupOrderNumbers, renderCustomShippoDestPicker,
-  renderShippingWalkthroughSteps, resolveBookPresetSpecs, savedShippingOrigin, selectShippoDestCustomItem,
-} from './shipping.js';
+  selectShippoDestCustomItem,
+} from './ship-queue.js';
+import { renderShippingWalkthroughSteps, savedShippingOrigin } from './shipping-form.js';
 import { findOrderAcrossBooks, purchaseShippoRate } from './shippo-labels.js';
 import { renderShippoRateReadiness } from './shippo-rates.js';
 import { countryFallbackWarning } from '../lib/address-verification.js';

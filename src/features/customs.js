@@ -1,7 +1,7 @@
 // Parcels leaving the country: who pays the duty, the customs form's figures,
 // the Zonos declaration and what the shop still needs before a real label.
 import { $, normalizeCountryCode, showToast, TAX_CENTER } from '../main.js';
-import { savedShippingOrigin } from './shipping.js';
+import { savedShippingOrigin } from './shipping-form.js';
 import {
   resolveCanadaPostCredentials, validateCanadaPostAccount, validateDeclarationId,
 } from '../lib/carriers/canadapost.js';

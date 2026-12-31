@@ -11,10 +11,11 @@ import { renderExpenses } from './book-expenses.js';
 import { readShippoCustomsValue, resolveShippoIncoterm } from './customs.js';
 import { renderShippingAnalysisHub } from './shipping-costs.js';
 import { getShippingReconciliationOrders } from './shipping-orders.js';
-import {
-  checkNewPostageLosses, ensureDestinationVerified, nextOrderCardHtml,
-  renderShippingWalkthroughSteps, saveShippoLabelLocally, setLastBoughtLabel,
-} from './shipping.js';
+import { ensureDestinationVerified } from './address-check.js';
+import { saveShippoLabelLocally } from './postage-import.js';
+import { nextOrderCardHtml } from './ship-queue.js';
+import { checkNewPostageLosses } from './shipping-followups.js';
+import { renderShippingWalkthroughSteps, setLastBoughtLabel } from './shipping-form.js';
 import { shippingFormFingerprint } from './shippo-rates.js';
 import { saveTaxCenter } from './tax-records.js';
 import { renderTaxCenter } from './taxcentre-door.js';

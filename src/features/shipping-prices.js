@@ -3,7 +3,7 @@
 import { $, saveState, showToast, today } from '../main.js';
 import { activeBook, BOOK_LIST, getState, states } from '../core/store.js';
 import { getWeightInKg, renderShippingAnalysisHub, shipAnalysisBookFilter } from './shipping-costs.js';
-import { websiteOrdersForPricing } from './shipping.js';
+import { websiteOrdersForPricing } from './shipping-followups.js';
 import { shipmentRegion } from '../lib/countries.js';
 import { escapeHtml, jsArg } from '../lib/html.js';
 import { storageRead, storageSet } from '../lib/safe-storage.js';

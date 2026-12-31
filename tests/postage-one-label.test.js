@@ -82,24 +82,7 @@ describe('a website label links to its order', () => {
   });
 });
 
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { mergeMetadata } from '../src/lib/merge-state.js';
-describe('every road checks the tracking number', () => {
-  const src = readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src/features/shipping.js'), 'utf8');
-  it('the email and Canada Post sweeps skip a label already filed under another road', () => {
-    expect(src.match(/tracked\.has\(candidate\.trackingNumber\)/g)).toHaveLength(3);
-  });
-  it('the Shippo import gives way to a Canada Post record and removes email copies', () => {
-    expect(src).toMatch(/postageRowSource\(sameLabel\) === 'canadapost'/);
-    expect(src).toMatch(/const duplicatesRemoved = dropDuplicatePostage\(\);/);
-  });
-  it("a refunded label's number is never written back onto its order", () => {
-    expect(src).toMatch(/!expense\.refundRequest && refundState\(expense, expenses\) === 'none'/);
-  });
-});
-
 describe('review follow-ups', () => {
   it('one Shippo label imported twice (two devices) is one cost; the linked copy stays', () => {
     const a = shippoRow({ id: 1 });

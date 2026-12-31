@@ -1,10 +1,8 @@
 // Canada Post prices for the parcel in the form, and the card they show on.
 import { $, showToast, TAX_CENTER } from '../main.js';
 import { currentLiveReadiness } from './customs.js';
-import {
-  persistShippingOriginFromForm, rateCoverageNoteHtml, rateCoverageTagHtml, savedShippingOrigin,
-  selectedOrderShippingPaid,
-} from './shipping.js';
+import { rateCoverageNoteHtml, rateCoverageTagHtml, selectedOrderShippingPaid } from './shipping-followups.js';
+import { persistShippingOriginFromForm, savedShippingOrigin } from './shipping-form.js';
 import { setCarrierTilePrice, shippingFormFingerprint } from './shippo-rates.js';
 import {
   estimateOfflineCanadaPostRates, getCanadaPostRates, resolveCanadaPostCredentials, resolveCanadaPostEnvironment,

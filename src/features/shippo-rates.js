@@ -3,10 +3,8 @@
 import { $, normalizeCountryCode, showToast, TAX_CENTER } from '../main.js';
 import { chitChatsAccount } from './chitchats.js';
 import { calculateZonosDutiesHandler, isInternationalShipment } from './customs.js';
-import {
-  persistShippingOriginFromForm, rateCoverageNoteHtml, rateCoverageTagHtml, renderShippingWalkthroughSteps,
-  selectedOrderShippingPaid,
-} from './shipping.js';
+import { rateCoverageNoteHtml, rateCoverageTagHtml, selectedOrderShippingPaid } from './shipping-followups.js';
+import { persistShippingOriginFromForm, renderShippingWalkthroughSteps } from './shipping-form.js';
 import {
   buildShippoCustomsDeclaration, checkPendingShippoPurchase, readShippoLabelOptions,
   renderShippoDiagnostics, shippoQuoteFingerprint, setShippoRatesQuote,
