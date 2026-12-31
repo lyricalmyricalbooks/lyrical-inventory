@@ -3,6 +3,7 @@
 // missing, then check the statement. Pure and tested: it only sorts what
 // bank-sort.js, bank-deposits.js and bank-brain.js already worked out.
 
+import { localDay } from './calendar-day.js';
 import { accountOf } from './bank-combine.js';
 import { appCostSource } from './bank-ledger.js';
 import { prettyShop } from './bank-names.js';
@@ -69,7 +70,7 @@ export function missingReceipts(done, noReceipt = {}) {
  * @param {(account: string) => string} [o.matchedThrough]  the last statement date matched for an account
  * @param {string} [o.today]
  */
-export function planMonth({ month, lines, charges, deposits, plan, extra, depositAnswers = {}, noReceipt = {}, locked = new Set(), copies = new Set(), matchedThrough = () => '', today = new Date().toISOString().slice(0, 10) }) {
+export function planMonth({ month, lines, charges, deposits, plan, extra, depositAnswers = {}, noReceipt = {}, locked = new Set(), copies = new Set(), matchedThrough = () => '', today = localDay() }) {
   const { from, to } = monthBounds(month);
   const inMonth = l => l && l.date >= from && l.date <= to;
   const yes = [], depositsToTell = [];

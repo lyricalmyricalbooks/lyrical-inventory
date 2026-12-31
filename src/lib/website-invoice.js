@@ -9,6 +9,7 @@
 // The website decides whether the order is paid or called off; the invoice
 // follows (followWebsiteInvoice). DOM- and Firestore-free, so it is tested directly.
 
+import { localDay } from './calendar-day.js';
 import { toCents, fromCents } from './cents.js';
 import { countryName } from './countries.js';
 import {
@@ -78,7 +79,7 @@ export function buildWebsiteInvoice(web, { allInvoices = [], now = Date.now() } 
   const totals = web.totals || {};
   const customer = web.customer || {};
   const address = customer.address || {};
-  const issued = day(web.paidDay) || day(web.paidAt) || new Date(now).toISOString().slice(0, 10);
+  const issued = day(web.paidDay) || day(web.paidAt) || localDay(now);
   const percent = Math.min(100, Math.max(0, Number(trade.percent) || 0));
   const items = trade.lines.map(l => tradeLine(l, percent)).filter(l => l.qty > 0);
   const extra = (description, amount) => items.push({ description, qty: 1, unitPrice: fromCents(toCents(amount)), _ledgerId: null, bookId: null });

@@ -14,7 +14,7 @@ import { cleanMoneyRef, encodeMoneyRef, decodeMoneyRef } from '../lib/money-trai
 import { BANK_LOCAL_KEY } from '../lib/bank-match.js';
 import { bookCostsForBank } from '../lib/bank-ledger.js';
 import { sortCharges } from '../lib/bank-sort.js';
-import { localDay } from '../lib/calendar-day.js';
+import { localDay, localDayPlus } from '../lib/calendar-day.js';
 import { OPEN_DEPOSITS_KEY, firstTaxMonth, hasReceipt, monthOfLine, unfinishedMonths } from '../lib/bank-month.js';
 import { ledgerFilingStatus, REPORT_VERSION } from '../lib/stripe-fees-report.js';
 import { closeM } from '../lib/modal.js';
@@ -143,7 +143,7 @@ function bankWorkWaiting(expenses, subscriptions, now) {
   if (bank && Array.isArray(bank.lines) && bank.lines.length) {
     try {
       const { lines, links = {}, answers = {}, who = {}, rules = [], splits = {}, combos = {}, parts = {}, refunds = {}, noReceipt = {}, reconciliations = {} } = bank;
-      const recent = new Date(now.getTime() - 90 * 86400000).toISOString().slice(0, 10);
+      const recent = localDayPlus(-90, now);
       const charges = sortCharges({ lines, expenses, links, answers, who, rules, subscriptions, splits, combos, parts, refunds, from: `${firstTaxMonth(now)}-01` });
       const open = [...charges.review, ...charges.confirm].filter(item => item.line.date >= recent);
       const bankMonths = unfinishedMonths({ lines, charges, openDeposits: openDeposits(), noReceipt, reconciliations, now })

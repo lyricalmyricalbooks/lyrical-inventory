@@ -23,7 +23,7 @@ import { matchBankLines, mergeLines, shopWords } from './bank-match.js';
 import { textSimilarity } from './receipt-match.js';
 import { normalizeRuleText, ruleMatches, RULE_MIN_LENGTH } from './expense-rules.js';
 import { bankSubscriptionMatch } from './bank-recurring.js';
-import { bankCopies, nearReceipt, mergeGone, appCostFor } from './bank-ledger.js';
+import { bankCopies, nearReceipt, mergeGone, appCostFor, costsWorthALook } from './bank-ledger.js';
 import { findMatchingBankRule, isEnterpriseBankRule, computeRuleSplit } from './bank-rules.js';
 
 export const BANK_ANSWERS = ['business', 'personal', 'transfer'];
@@ -373,6 +373,9 @@ export function sortCharges({ lines = [], expenses = [], links = {}, answers = {
       bills.set(p.line.id, bill);
     }
   }
+  // The costs around each charge that no other charge has taken yet.
+  const worthALook = costsWorthALook([...byId.values()]);
+  const freeAround = line => worthALook(line).filter(e => byId.has(String(e.id)));
   for (const { line, held, recipient, rule, auto } of pending) {
     const bill = bills.get(line.id);
     if (bill) {
@@ -382,21 +385,23 @@ export function sortCharges({ lines = [], expenses = [], links = {}, answers = {
       else review.push({ line, bill });
       continue;
     }
-    const sub = links[line.id] === 'nomatch' || (auto && auto.as !== 'business') ? null : subscriptionFor(line, byId);
+    const mayBeFiled = links[line.id] !== 'nomatch' && (!auto || auto.as === 'business');
+    const around = mayBeFiled ? freeAround(line) : [];
+    const sub = mayBeFiled ? subscriptionFor(line, around) : null;
     if (sub) { byId.delete(String(sub.id)); confirm.push({ line, expense: sub, why: 'Your subscription in the ledger, at a slightly different amount', subscription: true }); continue; }
     // Before anything is filed as a new cost, look wider for one already in
     // the ledger (a bill entered weeks before it was paid, a tip, another
     // currency): ask, rather than file a second copy.
-    if (links[line.id] !== 'nomatch' && (!auto || auto.as === 'business')) {
+    if (mayBeFiled) {
       // A label the app bought and recorded itself is the receipt, even when
       // the card added its foreign-transaction fee or billed a few together.
-      const own = appCostFor(line, byId.values());
+      const own = appCostFor(line, around);
       if (own) {
         for (const row of own.rows) byId.delete(String(row.id));
         done.push({ line, as: 'receipt', by: 'match', expense: own.rows[0], rows: own.rows, why: own.why });
         continue;
       }
-      const near = nearReceipt(line, [...byId.values()].filter(e => !(e.recurringId && subsById.has(String(e.recurringId)))));
+      const near = nearReceipt(line, around.filter(e => !(e.recurringId && subsById.has(String(e.recurringId)))));
       if (near) { byId.delete(String(near.expense.id)); confirm.push({ line, expense: near.expense, why: near.why, near: true }); continue; }
     }
     if (auto?.as === 'business') {
@@ -556,7 +561,10 @@ export function sortReviewGroups(groups, sort = { col: 'date', dir: 'desc' }) {
 export function receiptsForFiled({ sorted, expenses = [], links = {} }) {
   const linked = new Set(Object.values(links || {}).map(String));
   const free = (expenses || []).filter(e => e && !e.deleted && !e.voided && !e.bankLine && !linked.has(String(e.id)));
-  const take = rows => { for (const row of rows) { const i = free.indexOf(row); if (i >= 0) free.splice(i, 1); } };
+  const worthALook = costsWorthALook(free);
+  const taken = new Set();
+  const take = rows => { for (const row of rows) taken.add(row); };
+  const freeAround = line => worthALook(line).filter(e => !taken.has(e));
   const out = [];
   for (const item of sorted?.done || []) {
     if (item.as !== 'business' || item.split) continue;
@@ -564,13 +572,13 @@ export function receiptsForFiled({ sorted, expenses = [], links = {} }) {
     // Not filed yet: only a label the app recorded itself stands in for it.
     if (!ours) {
       if (item.expense || item.filed) continue;
-      const own = appCostFor(item.line, free);
+      const own = appCostFor(item.line, freeAround(item.line));
       if (own) { out.push({ line: item.line, bankExpense: null, receipt: own.rows[0], rows: own.rows, why: own.why, app: own.source }); take(own.rows); }
       continue;
     }
-    const found = matchBankLines([item.line], free, {}).matched.find(m => m.sure);
+    const found = matchBankLines([item.line], freeAround(item.line), {}).matched.find(m => m.sure);
     if (found) { out.push({ line: item.line, bankExpense: item.expense, receipt: found.expense }); take([found.expense]); continue; }
-    const own = appCostFor(item.line, free);
+    const own = appCostFor(item.line, freeAround(item.line));
     if (own) { out.push({ line: item.line, bankExpense: item.expense, receipt: own.rows[0], rows: own.rows, why: own.why, app: own.source }); take(own.rows); }
   }
   return out;

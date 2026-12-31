@@ -14,6 +14,7 @@
 // eslint's no-undef (an error, checked in CI) is what keeps the import list
 // honest: an identifier that isn't imported fails the build rather than
 // throwing at click time.
+import { localDay } from '../lib/calendar-day.js';
 import {
   TAX_CENTER,
   _fxRateCache,
@@ -1018,7 +1019,7 @@ function downloadStripeFeesAuditCSV() {
     ]);
   }
   const scope = typeof _sfYear === 'number' ? `${_sfYear}-` : '';
-  downloadCsv(toCsv(lines), `stripe-balance-transactions-${scope}${new Date().toISOString().slice(0, 10)}.csv`);
+  downloadCsv(toCsv(lines), `stripe-balance-transactions-${scope}${localDay()}.csv`);
 }
 
 export {
