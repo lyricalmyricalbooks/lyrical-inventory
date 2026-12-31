@@ -2,54 +2,28 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
+import { readFeatures } from './helpers/features.js';
 import { readStyles } from './helpers/styles.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const shipping = readFileSync(path.join(__dirname, '../src/features/shipping.js'), 'utf8');
+const features = readFeatures();
 const indexHtml = readFileSync(path.join(__dirname, '../index.html'), 'utf8');
 const styleCss = readStyles();
 const mainJs = readFileSync(path.join(__dirname, '../src/main.js'), 'utf8');
 
-/**
- * A U.S. parcel may not be bought without a Declaration ID entered by hand.
- *
- * This is a source-level guard rather than a behavioural test because the gate
- * lives inside a DOM-heavy purchase handler. What matters is that the bypasses
- * stay deleted: each one that existed before ended with a parcel crossing the
- * border with the duty unpaid, discovered weeks later when the customer was
- * billed at their door. A future edit that reintroduces one should fail here.
- */
-describe('U.S. Declaration ID is mandatory before buying a label', () => {
-  it('blocks the purchase when the Declaration ID is not a valid 13-character code', () => {
-    expect(shipping).toMatch(
-      /if \(stCountryCode === 'US' && !validateDeclarationId\(declarationId\)\)/
-    );
-  });
-
-  it('normalizes the entered id before validating it', () => {
-    // Guards against a pasted "0RD4-DPKRVC1Y9" being judged invalid, and against
-    // a half-typed code being judged valid.
-    expect(shipping).toMatch(/declarationId = formatDeclarationId\(declarationId\);/);
-  });
-
-  it('has no Verified Account bypass on the gate', () => {
-    // The account-key route used to skip the requirement entirely.
-    expect(shipping).not.toMatch(/dutyRoute\.route !== 'verified'/);
-  });
-
-  it('has no settings toggle that switches the requirement off', () => {
-    expect(shipping).not.toContain('requireZonosUsPrepay');
-    expect(shipping).not.toContain('strictPrepay');
-  });
-
-  it('offers no "carry on without prepaid duty" escape', () => {
-    expect(shipping).not.toContain('Carry on without prepaid duty');
+// That a U.S. label cannot be bought without a Declaration ID, and what is shown
+// once one is bought, is walked through in tests/canadapost-buying-screen.test.js.
+// The ways round it that used to exist must also stay deleted, in every feature file:
+// each one ended with a parcel crossing the border with the duty unpaid.
+describe('The ways round a U.S. Declaration ID stay deleted', () => {
+  it.each(["dutyRoute.route !== 'verified'", 'strictPrepay', 'Carry on without prepaid duty'])('%s', (gone) => {
+    expect(features).not.toContain(gone);
   });
 });
 
 describe('Nothing in the app offers to generate a Declaration ID', () => {
   it('has removed the auto-generate handler entirely', () => {
-    expect(shipping).not.toContain('autoGenerateZonosDeclarationHandler');
+    expect(features).not.toContain('autoGenerateZonosDeclarationHandler');
     expect(mainJs).not.toContain('autoGenerateZonosDeclarationHandler');
     expect(indexHtml).not.toContain('autoGenerateZonosDeclarationHandler');
   });
@@ -58,13 +32,6 @@ describe('Nothing in the app offers to generate a Declaration ID', () => {
     expect(indexHtml).not.toContain('sp-auto-gen-zonos-btn');
     expect(indexHtml).not.toContain('zonos-auto-result-hint');
     expect(styleCss).not.toContain('.us-zonos-result-hint');
-  });
-
-  it('never claims an unverified code is "Ready"', () => {
-    // Thirteen characters typed at random pass the format check exactly as well
-    // as a real declaration, so the pill says what it actually knows.
-    expect(shipping).toContain("'✓ Format OK'");
-    expect(shipping).not.toContain('Declaration ID Ready');
   });
 });
 
@@ -89,27 +56,5 @@ describe('The panel presents the buy-then-paste workflow in order', () => {
 
   it('collapses the steps on a narrow container rather than a viewport breakpoint', () => {
     expect(styleCss).toMatch(/@container\s+us-zonos\s*\([^)]*\)\s*\{[\s\S]*?\.us-zonos-step\s*\{/);
-  });
-});
-
-describe('Proof shown after a U.S. label is bought', () => {
-  it('shows the declaration and tracking number together', () => {
-    expect(shipping).toContain('U.S. duty is prepaid and attached to this parcel');
-    expect(shipping).toContain('Tracking number');
-  });
-
-  it('does not overclaim when Canada Post did not return the id itself', () => {
-    // Only the 'issued' branch may say Canada Post returned it.
-    expect(shipping).toMatch(/result\.declarationSignal === 'issued' \? `[\s\S]*?Canada Post returned this Declaration ID/);
-    expect(shipping).toMatch(/was sent with the label request and Canada Post accepted the/);
-  });
-
-  it('points at the one check that does not rely on this app', () => {
-    expect(shipping).toContain('Prepay order history');
-  });
-
-  it('refuses to call a practice run counter-ready', () => {
-    expect(shipping).toContain('Practice run — nothing was linked.');
-    expect(shipping).toContain('Do not take this to the counter.');
   });
 });

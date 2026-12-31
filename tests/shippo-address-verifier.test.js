@@ -967,7 +967,6 @@ describe('ledger country normalization', () => {
 describe('verifier wiring', () => {
   const indexHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const mainJs = fs.readFileSync(path.join(root, 'src/main.js'), 'utf8');
-  const shippingJs = fs.readFileSync(path.join(root, 'src/features/shipping.js'), 'utf8');
   const styleCss = readStyles();
 
   it('has the verify button and the panel it renders into', () => {
@@ -983,11 +982,6 @@ describe('verifier wiring', () => {
 
   it('exposes every handler the panel emits', () => {
     expect(SHIPPING_WINDOW_NAMES).toEqual(expect.arrayContaining(['verifyDestinationAddress', 'applyVerifiedAddressCorrections', 'dismissAddressVerification']));
-  });
-
-  it('keeps the label purchase guarded by the verdict', () => {
-    expect(shippingJs).toContain('currentDestinationVerification()');
-    expect(shippingJs).toMatch(/isDeliverable\(verification\.result\)/);
   });
 
   it('styles every tone the verdict panel can take', () => {

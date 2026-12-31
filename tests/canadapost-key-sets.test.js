@@ -11,12 +11,12 @@ import {
   CANADAPOST_CREDENTIAL_FIELDS,
   validateCanadaPostAccount,
 } from '../src/lib/carriers/canadapost.js';
+import { readFeatures } from './helpers/features.js';
 import { assessLiveShippingReadiness } from '../src/lib/shipping-readiness.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
 const taxcentreSrc = fs.readFileSync(path.join(root, 'src/features/taxcentre.js'), 'utf8');
-const shippingSrc = fs.readFileSync(path.join(root, 'src/features/shipping.js'), 'utf8');
 const indexHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -239,9 +239,7 @@ describe('Both sets are on the card, and the app reads them', () => {
   });
 
   it('routes every shipping read through the resolver', () => {
-    expect(shippingSrc).not.toMatch(/TAX_CENTER\.settings\?\.cpApiKey/);
-    expect(shippingSrc).not.toMatch(/TAX_CENTER\.settings\?\.cpApiSecret/);
-    expect(shippingSrc).toMatch(/resolveCanadaPostCredentials\(TAX_CENTER\.settings \|\| \{\}\)/);
+    expect(readFeatures()).not.toMatch(/TAX_CENTER\.settings\?\.cpApi(Key|Secret)/);
   });
 
   it('tells the publisher where a pre-split key was moved to', () => {

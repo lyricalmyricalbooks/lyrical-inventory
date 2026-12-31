@@ -16,7 +16,6 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
-const shippingSrc = fs.readFileSync(path.join(root, 'src/features/shipping.js'), 'utf8');
 const indexHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -33,6 +32,8 @@ const indexHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 // the app had guessed offline.
 // ─────────────────────────────────────────────────────────────────────────
 
+// Buying a label on the screen itself (the question, what is booked, practice runs, the manifest, the label
+// window) is in tests/canadapost-buying-screen.test.js.
 describe('Buy-label confirmation actually says what is being bought', () => {
   const mountConfirmModal = () => {
     const body = indexHtml.match(/<div class="overlay" id="m-confirm"[\s\S]*?\n<\/div>/);
@@ -114,21 +115,6 @@ describe('Buy-label confirmation actually says what is being bought', () => {
     expect(dd.textContent).toBe('<img src=x onerror=alert(1)>');
     document.getElementById('m-confirm-cancel').click();
     return expect(pending).resolves.toBe(false);
-  });
-
-  it('names the service, price, destination and account on the purchase dialog', () => {
-    // The confirmation is assembled in the handler, so assert against its source:
-    // these four facts are what make the spend reviewable.
-    const dialog = shippingSrc.slice(
-      shippingSrc.indexOf('const destinationLine ='),
-      shippingSrc.indexOf('if (!confirmed) return;')
-    );
-    expect(dialog).toMatch(/\['Service', serviceName\]/);
-    expect(dialog).toMatch(/\['Ship to', shipTo\]/);
-    expect(dialog).toMatch(/\['Price',/);
-    expect(dialog).toMatch(/\['Account', `Canada Post \$\{audit\.customerNumber/);
-    // And it must not slip back into the shape that produced [object Object].
-    expect(dialog).not.toMatch(/confirmDialog\(\s*\{/);
   });
 });
 
@@ -330,127 +316,6 @@ describe('The ledger records what Canada Post charged, not what was quoted', () 
     expect(parseShipmentPrice({ shipmentPrice: { dueAmount: '0' } })).toEqual({});
     expect(parseShipmentPrice({ shipmentPrice: { dueAmount: 'n/a' } })).toEqual({});
   });
-
-  it('posts the charged figure, not the quote, to the order and the expense', () => {
-    const handler = shippingSrc.slice(
-      shippingSrc.indexOf('const chargedPrice ='),
-      shippingSrc.indexOf('// Display purchased label panel in card')
-    );
-    expect(handler).toMatch(/histItem\.postagePaid = chargedPrice;/);
-    expect(handler).toMatch(/amount: chargedPrice,/);
-    expect(handler).not.toMatch(/amount: quotedPrice,/);
-  });
-});
-
-describe('Buy Label is only offered when the price and the account are real', () => {
-  it('counts the integration being switched off as an offline estimate', () => {
-    const handler = shippingSrc.slice(
-      shippingSrc.indexOf('async function calculateCanadaPostRatesHandler'),
-      shippingSrc.indexOf('function renderCanadaPostRatesCard')
-    );
-    expect(handler).toMatch(/isOffline: !apiKey \|\| !apiSecret \|\| !isEnabled \|\| !navigator\.onLine/);
-  });
-
-  it('disables the button and states the reason on the card', () => {
-    const card = shippingSrc.slice(
-      shippingSrc.indexOf('function renderCanadaPostRatesCard'),
-      shippingSrc.indexOf('async function openCanadaPostPurchasedLabel')
-    );
-    expect(card).toMatch(/let blockedReason = '';/);
-    expect(card).toMatch(/const canBuy = !blockedReason;/);
-    expect(card).toMatch(/\$\{canBuy \? '' : 'disabled aria-disabled="true"'\}/);
-    expect(card).toMatch(/cp-buy-blocked/);
-  });
-
-  it('re-checks the same conditions in the handler before spending anything', () => {
-    const handler = shippingSrc.slice(
-      shippingSrc.indexOf('async function buyCanadaPostLabelHandler'),
-      shippingSrc.indexOf('const dutyRoute = currentDutyPrepaymentRoute();')
-    );
-    expect(handler).toMatch(/if \(!isEnabled\)/);
-    expect(handler).toMatch(/if \(!audit\.ok\)/);
-    expect(handler).toMatch(/navigator\.onLine === false/);
-  });
-
-  it('refuses a second purchase while the first is still running', () => {
-    expect(shippingSrc).toMatch(/if \(_cpPurchaseInFlight\)/);
-    expect(shippingSrc).toMatch(/setCanadaPostPurchaseBusy\(true, buttonEl\);/);
-    // The unlock has to be in a finally, or a failed purchase locks the screen.
-    expect(shippingSrc).toMatch(/\} finally \{\r?\n\s+setCanadaPostPurchaseBusy\(false, buttonEl\);/);
-  });
-});
-
-describe('The label inspector never invents a shipment', () => {
-  it('has no hard-coded stand-in tracking number left in it', () => {
-    const modal = shippingSrc.slice(
-      shippingSrc.indexOf('async function showCanadaPostLabelModal'),
-      shippingSrc.indexOf('function closeCanadaPostLabelModal')
-    );
-    expect(modal).not.toMatch(/7012 3456 7890 1234/);
-    expect(modal).not.toMatch(/123 Destination Way/);
-    expect(modal).toMatch(/if \(!context\)/);
-  });
-
-  it('prints a real PDF from its own frame so the page geometry survives', () => {
-    const print = shippingSrc.slice(
-      shippingSrc.indexOf('function printCanadaPostLabelModal'),
-      shippingSrc.indexOf('function downloadCanadaPostLabelModal')
-    );
-    expect(print).toMatch(/cp-label-frame/);
-    expect(print).toMatch(/contentWindow\.print\(\)/);
-  });
-
-  it('names a downloaded reference copy so it is not filed as the real label', () => {
-    const download = shippingSrc.slice(shippingSrc.indexOf('function downloadCanadaPostLabelModal'));
-    expect(download).toMatch(/canadapost-REFERENCE-COPY-/);
-    expect(download).toMatch(/canadapost-label-\$\{pin\}\.pdf/);
-  });
-
-  it('saves the label through the shared download helper', () => {
-    // A hand-rolled copy revoked the blob URL on the next tick, which can beat
-    // Safari and Firefox to the bytes and leave an empty or failed download.
-    const download = shippingSrc.slice(shippingSrc.indexOf('function downloadCanadaPostLabelModal'));
-    const body = download.slice(0, download.indexOf('\n}\n'));
-    expect(body).toMatch(/downloadBlob\(artifact\.blob, filename\)/);
-    expect(body).not.toMatch(/createObjectURL/);
-  });
-});
-
-// ─────────────────────────────────────────────────────────────────────────
-// A sandbox run has to reach the end.
-//
-// It used to stop at a dead end: the handler saw `isSimulated` and returned
-// before the order, the ledger, the archive or the label modal were touched.
-// So the half of the flow a test run exists to rehearse was never rehearsed,
-// and the screen said "nothing was purchased" without saying what to do next.
-// Now it completes, and every record it writes is stamped as a test.
-// ─────────────────────────────────────────────────────────────────────────
-describe('a sandbox run completes the whole flow, marked as a test', () => {
-  const purchaseHandler = shippingSrc.slice(
-    shippingSrc.indexOf('const isSim = !!result.isSimulated;'),
-    shippingSrc.indexOf('// Open the label straight away')
-  );
-
-  it('has no early return that skips the rest of the purchase flow', () => {
-    expect(purchaseHandler).not.toMatch(/if \(result\.isSimulated\)/);
-    expect(purchaseHandler.slice(0, purchaseHandler.indexOf('if (result.trackingPin'))).not.toMatch(/\breturn;/);
-  });
-
-  it('marks the order so a practice number is never read out as a real one', () => {
-    expect(purchaseHandler).toMatch(/histItem\.simulated = isSim;/);
-    expect(purchaseHandler).toMatch(/histItem\.trackingSimulated = isSim;/);
-  });
-
-  it('marks the postage entry on the row, not only in its wording', () => {
-    expect(purchaseHandler).toMatch(/simulated: isSim,/);
-    expect(purchaseHandler).toMatch(/SANDBOX TEST — not a real charge/);
-  });
-
-  it('says test rather than purchased on screen, and never claims a charge', () => {
-    expect(purchaseHandler).toMatch(/Test label created/);
-    expect(purchaseHandler).toMatch(/nothing was bought and nothing was charged/);
-    expect(purchaseHandler).toMatch(/will not scan/);
-  });
 });
 
 describe('label creation refuses to guess a Canada Post endpoint', () => {
@@ -492,30 +357,5 @@ describe('label creation refuses to guess a Canada Post endpoint', () => {
       'https://api.canadapost-postescanada.ca/prod/devportal-portaildesdeveloppeurs/shipping/v1/0001298882/0001298882/shipments'
     );
     expect(body.targetEndpoint).not.toMatch(/ncshipment/);
-  });
-});
-
-// ─────────────────────────────────────────────────────────────────────────
-// The manifest step is the one Canada Post charges you for missing.
-//
-// A label marked "manifest required" that is handed over untransmitted earns a
-// surcharge that arrives weeks later, by which time nobody connects it to a
-// missed step. Detecting it in the library is only half the job — if the screen
-// does not say so, the shop owner never knows to act.
-// ─────────────────────────────────────────────────────────────────────────
-describe('the manifest requirement reaches the screen', () => {
-  const purchasedPanel = shippingSrc.slice(
-    shippingSrc.indexOf('const labelPanel = $(\'cp-purchased-label-panel\');'),
-    shippingSrc.indexOf('// Open the label straight away')
-  );
-
-  it('shows a manifest notice on a real purchase that needs one', () => {
-    expect(purchasedPanel).toMatch(/result\.manifestRequired && !isSim/);
-    expect(purchasedPanel).toMatch(/needs a manifest before you drop it off/i);
-  });
-
-  it('explains the consequence in money, not in API terms', () => {
-    expect(purchasedPanel).toMatch(/adds an extra charge/i);
-    expect(purchasedPanel).not.toMatch(/transmitShipments|POST |\/manifests/);
   });
 });

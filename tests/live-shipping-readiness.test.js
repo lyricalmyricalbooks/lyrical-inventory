@@ -22,7 +22,6 @@ import { resolveDutyPrepaymentRoute } from '../src/lib/zonos.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
 const taxcentreSrc = fs.readFileSync(path.join(root, 'src/features/taxcentre.js'), 'utf8');
-const shippingSrc = fs.readFileSync(path.join(root, 'src/features/shipping.js'), 'utf8');
 const indexHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -372,7 +371,9 @@ describe('A credential can be cleared again', () => {
   });
 });
 
-describe('The checklist is reachable and enforced in the UI', () => {
+// That the checklist holds back Buy Label, and reads the saved return address, is in
+// tests/canadapost-buying-screen.test.js.
+describe('The checklist is reachable in the UI', () => {
   it('has a button and a place to render on the Canada Post card', () => {
     expect(indexHtml).toContain('id="tc-cp-readiness-btn"');
     expect(indexHtml).toContain('id="cp-live-readiness"');
@@ -383,58 +384,9 @@ describe('The checklist is reachable and enforced in the UI', () => {
     expect(indexHtml).toContain('oninput="renderZonosAccountKeyHint()"');
     expect(indexHtml).toContain('id="tc-zonos-account-key-hint"');
   });
-
-  it('blocks Buy Label on any readiness blocker, not just the account audit', () => {
-    const card = shippingSrc.slice(
-      shippingSrc.indexOf('function renderCanadaPostRatesCard'),
-      shippingSrc.indexOf('async function openCanadaPostPurchasedLabel')
-    );
-    expect(card).toMatch(/const readiness = currentLiveReadiness\(\);/);
-    expect(card).toMatch(/if \(readiness\.blockers\.length\) blockedReason = readiness\.blockers\[0\];/);
-  });
-
-  it('re-checks readiness in the handler before any dialog', () => {
-    const handler = shippingSrc.slice(
-      shippingSrc.indexOf('async function buyCanadaPostLabelHandler'),
-      shippingSrc.indexOf('const dutyRoute = currentDutyPrepaymentRoute();')
-    );
-    expect(handler).toMatch(/const readiness = currentLiveReadiness\(\);/);
-    expect(handler).toMatch(/if \(readiness\.blockers\.length\)/);
-  });
-
-  it('states the duty position on the purchase confirmation for a U.S. parcel', () => {
-    const dialog = shippingSrc.slice(
-      shippingSrc.indexOf('const destinationLine ='),
-      shippingSrc.indexOf('if (!confirmed) return;')
-    );
-    expect(dialog).toMatch(/NOT prepaid — the customer is billed on delivery/);
-    expect(dialog).toMatch(/Prepaid automatically by your Zonos Verified Account/);
-  });
 });
 
-describe('The checklist answers the same from either tab', () => {
-  it('falls back to the saved return address when the shipping form is unpopulated', () => {
-    // The Tax Centre and the shipping form are the same document, but the
-    // sender inputs are only filled in when the shipping tab is first opened.
-    // Reading them raw there reports "no address" for a publisher who has one
-    // saved, and sends them off to fix something that is not broken.
-    const gather = shippingSrc.slice(
-      shippingSrc.indexOf('function currentLiveReadiness'),
-      shippingSrc.indexOf('const READINESS_ICONS')
-    );
-    expect(gather).toMatch(/const saved = savedShippingOrigin\(\);/);
-    expect(gather).toMatch(/field\('sf-city', saved\.city\)/);
-    expect(gather).toMatch(/\|\| saved\.street1/);
-  });
-
-  it('reads the saved origin defensively, since storage can throw', () => {
-    const reader = shippingSrc.slice(
-      shippingSrc.indexOf('function savedShippingOrigin'),
-      shippingSrc.indexOf('function getShippingReconciliationOrders')
-    );
-    expect(reader).toMatch(/catch \(_\) \{ return ''; \}/);
-  });
-
+describe('The checklist answers in words that read well', () => {
   it('does not put a navigation arrow inside a line already prefixed with one', () => {
     const route = resolveDutyPrepaymentRoute({ destCountry: 'US' });
     const fix = checkFor(

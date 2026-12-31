@@ -250,6 +250,16 @@ const MAIN_IMPORT_BUDGET = {
   'shipping-prices.js': 4,
   'shipping-ledger.js': 6,
   'postage-match.js': 5,
+  // Set at extraction, when the carriers and their labels left shipping.js the same way.
+  'shippo-rates.js': 4,
+  'customs.js': 4,
+  'tracking-check.js': 3,
+  'chitchats.js': 7,
+  'canadapost-rates.js': 3,
+  'canadapost-labels.js': 7,
+  'shippo-labels.js': 10,
+  'batch-shipping.js': 5,
+  'label-refunds.js': 5,
   // Set at extraction, when the bookshops left main.js.
   'bookshops.js': 5,
   'bookshop-sales.js': 8,
@@ -405,6 +415,15 @@ const MIN_EXPORTS = {
   'shipping-prices.js': 18,
   'shipping-ledger.js': 7,
   'postage-match.js': 12,
+  // Carriers and labels, the same way.
+  'shippo-rates.js': 14,
+  'tracking-check.js': 2,
+  'chitchats.js': 8,
+  'canadapost-rates.js': 5,
+  'canadapost-labels.js': 12,
+  'shippo-labels.js': 13,
+  'batch-shipping.js': 13,
+  'label-refunds.js': 6,
   'bookshops.js': 22,
   'bookshop-sales.js': 17,
   'bookshop-ledger.js': 13,
@@ -532,7 +551,7 @@ describe('feature modules are the only home of what they own', () => {
       // in tests/lazy-screens.test.js instead.
       const lazy = new RegExp(`lazyFeature\\(\\(\\) => import\\('\\./features/${file.replace('.', '\\.')}'\\)`).test(mainJs);
       // A tab loaded on demand by another feature (the bank check, by receipts.js; Year end, by taxcentre.js) or one of its pages.
-      const lazyOwner = { 'shipping-costs.js': 'shipping.js', 'shipping-prices.js': 'shipping.js', 'shipping-ledger.js': 'shipping.js', 'postage-match.js': 'shipping.js', 'receipts.js': 'receipts-door.js', 'shipping.js': 'shipping-door.js', 'taxcentre.js': 'taxcentre-door.js', 'bank-check.js': 'receipts.js', 'bank-shop-paid.js': 'receipts.js', 'year-end.js': 'taxcentre.js', 'stock-count.js': 'year-end.js', 'gst-return.js': 'year-end.js', 'income-tax.js': 'year-end.js', 'author-slips.js': 'year-end.js', 'tax-pack.js': 'year-end.js' }[file];
+      const lazyOwner = { 'shipping-costs.js': 'shipping.js', 'shipping-prices.js': 'shipping.js', 'shipping-ledger.js': 'shipping.js', 'postage-match.js': 'shipping.js', 'shippo-rates.js': 'shipping.js', 'customs.js': 'shipping.js', 'tracking-check.js': 'shipping.js', 'chitchats.js': 'shipping.js', 'canadapost-rates.js': 'shipping.js', 'canadapost-labels.js': 'shipping.js', 'shippo-labels.js': 'shipping.js', 'batch-shipping.js': 'shipping.js', 'label-refunds.js': 'shipping.js', 'receipts.js': 'receipts-door.js', 'shipping.js': 'shipping-door.js', 'taxcentre.js': 'taxcentre-door.js', 'bank-check.js': 'receipts.js', 'bank-shop-paid.js': 'receipts.js', 'year-end.js': 'taxcentre.js', 'stock-count.js': 'year-end.js', 'gst-return.js': 'year-end.js', 'income-tax.js': 'year-end.js', 'author-slips.js': 'year-end.js', 'tax-pack.js': 'year-end.js' }[file];
       const lazyInFeature = !!lazyOwner
         && !!fs.readFileSync(path.join(featureDir, lazyOwner), 'utf8').match(new RegExp(`(?:import\\(|from )'\\./${file.replace('.', '\\.')}'`));
 
