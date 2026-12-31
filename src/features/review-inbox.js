@@ -34,16 +34,8 @@ import {
   subscriptionDoubleEntries,
   syncShippoForReview,
 } from './receipts.js';
-import {
-  discardImportedPostageExpense,
-  labelReviewEntries,
-  linkConfidentShippingMatchesNow,
-  linkPostageToOrder,
-  openPostageAmountEditor,
-  openRecoverWebsiteOrder,
-  postageOrderChoices,
-  setAsideLabelFromReview,
-} from './shipping.js';
+import { labelReviewEntries, postageOrderChoices } from './shipping-orders.js';
+import { shippingScreen } from './shipping-door.js';
 
 /** Modals the inbox steps aside for; it comes back when they close. */
 const HAND_OFF_MODALS = ['edit-expense', 'recover-website-order'];
@@ -553,6 +545,9 @@ function handOff(open) {
   open();
 }
 
+/** Shipping's own pop-ups: the inbox stays put until Shipping has loaded, so a failed load leaves it open. */
+const handOffToShipping = (name, ref) => shippingScreen.get().then(m => handOff(() => m[name](ref)), () => {});
+
 async function fileOne(key) {
   const row = _rows.get(key);
   if (!row?.draft) return;
@@ -670,18 +665,18 @@ async function linkOne(key) {
   const number = $('ri-order-select')?.value;
   if (!row?.entry) return;
   if (!number) { showToast('Choose an order first.', 'warn'); return; }
-  if (await linkPostageToOrder(row.entry.expense.ref, number)) await afterChange(key);
+  if (await shippingScreen.call('linkPostageToOrder', row.entry.expense.ref, number)) await afterChange(key);
 }
 
 async function setAside(key) {
   const row = _rows.get(key);
-  if (row?.entry && await setAsideLabelFromReview(row.entry.expense.ref)) await afterChange(key);
+  if (row?.entry && await shippingScreen.call('setAsideLabelFromReview', row.entry.expense.ref)) await afterChange(key);
 }
 
 async function removeLabel(key) {
   const row = _rows.get(key);
   if (!row?.entry) return;
-  await discardImportedPostageExpense(row.entry.expense.ref);
+  await shippingScreen.call('discardImportedPostageExpense', row.entry.expense.ref);
   await afterChange(key);
 }
 
@@ -706,15 +701,15 @@ const ACTIONS = {
   removeLabel: key => run('removeLabel', () => removeLabel(key)),
   amount(key) {
     const ref = _rows.get(key)?.entry?.expense.ref;
-    if (ref) handOff(() => openPostageAmountEditor(ref));
+    if (ref) handOffToShipping('openPostageAmountEditor', ref);
   },
   addOrder(key) {
     const ref = _rows.get(key)?.entry?.expense.ref;
-    if (ref) handOff(() => openRecoverWebsiteOrder(ref));
+    if (ref) handOffToShipping('openRecoverWebsiteOrder', ref);
   },
   fileAllReady: (_key, btn) => run('fileAllReady', fileAllReady, btn),
   fullTable() { closeM('review-inbox'); openEmailReceiptImportModal({ review: true }); },
-  linkCertain: () => run('linkCertain', async () => { await linkConfidentShippingMatchesNow(); await afterChange(_selectedKey); }),
+  linkCertain: () => run('linkCertain', async () => { await shippingScreen.call('linkConfidentShippingMatchesNow'); await afterChange(_selectedKey); }),
   close() { closeM('review-inbox'); },
 };
 

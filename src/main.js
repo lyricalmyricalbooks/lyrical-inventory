@@ -521,183 +521,10 @@ import {
 } from './features/bigcartel.js';
 import { INTEL_WINDOW_NAMES, INTEL_ACTION_NAMES, INVENTORY_VALUATION_WINDOW_NAMES, SHEETS_TAB_WINDOW_NAMES } from './lib/lazy-screen-names.js';
 import {
-  getShippingReconciliationOrders,
-  linkablePostageExpenses,
-  renderOrderShippingSummary,
-  backfillShipping,
-  _toggleShippingPanel,
-  openLabelModal,
-  renderLabelCountryHint,
-  updateShippedStatusUI,
-  toggleShipped,
-  printShippingLabel,
-  shippingPurchaseRowPayload,
-  getShippoTxCost,
-  saveShippoLabelLocally,
-  fetchShippoTransactionsPageAPI,
-  fetchShippoObject,
-  fetchShippoContext,
-  renderShippingReconciliationWorklist,
-  clearShippingReconciliationList,
-  linkShippingExpense,
-  renderPostageMatchWorklist,
-  onPostageRecipientInput,
-  linkPostageExpense,
-  autoMatchPostageReceipts,
-  dismissPostageExpense,
-  scanPostageReceipt,
-  scanAllPostageReceipts,
-  promptLedgerTracking,
-  openRecoverWebsiteOrder,
-  onRecoverWebsiteOrderBookChange,
-  saveRecoverWebsiteOrder,
-  processShippoTxToExpense,
-  importShippoShippingFromApi,
-  openShippoLabel,
-  getBookPresetSpecs,
-  initShippingTab,
-  openSaveBookPresetModal,
-  confirmSaveBookPreset,
-  renderSaveBookPresetPreview,
-  getFallbackShippingPhone,
-  renderCustomShippoDestPicker,
-  setShippoDestMenuOpenState,
-  toggleShippoDestDropdown,
-  setShippoDestCategoryFilter,
-  filterShippoDestMenu,
-  selectShippoDestCustomItem,
-  shipNextOrder,
-  closePurchasedLabelPanel,
-  closeLiveReadinessChecklist,
-  shipQueuedOrder,
-  hideQueuedOrder,
-  unhideQueuedOrder,
-  closeShipQueueCard,
-  toggleShipQueueHidden,
-  clearShippoDestSelection,
-  getRecentShippingOrders,
-  editShippoApiKey,
-  onShippoPreFillDestChange,
-  onShippoBookPresetChange,
-  onShippoAutoQuoteToggle,
-  linkConfidentShippingMatchesNow,
-  openShippingReconciliationFromAlert,
-  openPostageAmountEditor,
-  discardImportedPostageExpense,
-  startShippoLabelWatch,
-  startCanadaPostSweep,
-  sweepCanadaPostShipments,
-  startShippingEmailSweep,
-  startDeliveryWatch,
-  startOrderFollowups,
-  openShippingFromUnshippedAlert,
-  openShippingPricesFromAlert,
-  openShippingFromDeliveryAlert,
-  sweepShippingEmails,
-  refreshShippoLabelsIfDue,
-  applyOrderPrefill,
-  isCanadaPostRate,
-  moneyAmount,
-  roundShippingCharge,
-  buildShippingChargePrediction,
-  renderShippingChargePrediction,
-  renderShippoIncotermHint,
-  onShippoIncotermChange,
-  onShippoDestCountryChange,
-  updateShippoCustomsTotalHint,
-  collectShippoMessages,
-  renderShippoDiagnostics,
-  buyShippoLabel,
-  openBatchShipping,
-  checkBatchOrders,
-  buyBatchLabels,
-  toggleBatchRow,
-  openBatchRowInForm,
-  toggleAllBatchRows,
-  requestLabelRefund,
-  markLabelRefundArrived,
-  printBatchLabels,
-  calculateShippoRates,
-  calculateAllShippingRates,
-  onShippoWeightUnitChange,
-  onShippoDimUnitChange,
-  reopenShipQueueCard,
-  toggleShipQueueShowAll,
-  renderShippingWalkthroughSteps,
-  transmitCanadaPostManifestHandler,
-  calculateZonosDutiesHandler,
-  renderZonosDutyCard,
-  onZonosDeclarationIdInput,
-  pasteZonosDeclarationId,
-  checkCanadaPostAccountAndPinHandler,
-  verifyShippedTrackingPinsHandler,
-  showArchivedCanadaPostLabels,
-  reprintArchivedCanadaPostLabel,
-  openZonosPrepayAppHandler,
-  calculateCanadaPostRatesHandler, calculateChitChatsRatesHandler,
-  importChitChatsShippingHandler,
-  renderCanadaPostRatesCard,
-  buyCanadaPostLabelHandler,
-  openCanadaPostPurchasedLabel,
-  showCanadaPostLabelModal,
-  retryFetchCanadaPostLabelArtifact,
-  closeCanadaPostLabelModal,
-  printCanadaPostLabelModal,
-  downloadCanadaPostLabelModal,
-  copyCanadaPostPin,
-  voidCanadaPostLabelAction,
-  checkLiveShippingReadinessHandler,
-  renderLiveReadinessChecklist,
-  renderZonosAccountKeyHint,
-  editPostageCost,
-  unlinkManualPostage,
-  dismissShippingAnalysisOrder,
-  markShippingOrderLocalPickup,
-  unmarkShippingOrderLocalPickup,
-  restoreShippingAnalysisOrder,
-  toggleAllShipAnalysisOrders,
-  updateShipAnalysisBatchActionUI,
-  batchDismissShippingAnalysisOrders,
-  toggleShipAnalysisCarrierFilter,
-  toggleShipAnalysisRegionFilter,
-  toggleShipAnalysisWeightFilter,
-  clearAllShipAnalysisFilters,
-  changeShipAnalysisPage,
-  onShipAnalysisBookFilterChange,
-  setShipAnalysisMarginFilter,
-  onShipAnalysisSearch,
-  onInlinePostageChange,
-  onInlineShippingPaidChange,
-  unlinkManualShippingPaid,
-  confirmSuggestedShippoLink,
-  openManualShippoLinkModal,
-  filterManualShippoLinkRows,
-  doManualShippoLink,
-  closeManualShippoLinkModal,
-  unlinkShippoExpense,
-  findShippoReceipts,
-  getShipRecoPercentile,
-  setShipRecoPercentile,
-  onShipInsightsToggle,
-  onShipRecoModeChange,
-  onShipRecoPercentileChange,
-  onShipRecoWeightSelectChange,
-  onShipRecoCustomWeightChange,
-  updateManualShippingRates,
-  applySmartShippingRates,
-  renderShippingAnalysisHub,
-  updateShippingSimulation,
-  downloadFilteredShippingLedgerCSV,
-  updateShippoBaseSpecsFromInputs,
-  onShippoQuantityChange,
-  verifyDestinationAddress,
-  applyVerifiedAddressCorrections,
-  dismissAddressVerification,
-  verifyLedgerOrderAddress,
-  batchVerifyLedgerAddresses,
-  applyLedgerAddressCorrections,
-  ordersWithLabels,
-} from './features/shipping.js';
+  getShippingReconciliationOrders, linkablePostageExpenses, renderOrderShippingSummary, shippingPurchaseRowPayload,
+  renderShippingReconciliationWorklist, getFallbackShippingPhone, ordersWithLabels
+} from './features/shipping-orders.js';
+import { shippingScreen, startShippingWatches } from './features/shipping-door.js';
 import {
   BOOKS, BOOK_LIST, states, activeBook, setBooks, refreshBookList, setActiveBook,
   defaultState, getState, getBook, withActiveBook, isSafeKey,
@@ -719,6 +546,7 @@ import { storageGet, storageSet, storageRead, storageRemove } from './lib/safe-s
 // Still re-exported for the screens that take them from main.js; new code
 // imports them from ./core/store.js directly.
 export { BOOKS, BOOK_LIST, states, activeBook, defaultState, getState, getBook, withActiveBook };
+export { shippingScreen };
 
 // Buttons that name an action (data-action) instead of carrying inline code;
 // see lib/actions.js. Screens move onto this one at a time.
@@ -6201,7 +6029,7 @@ export function switchTab(name) {
     if (name === 'myqr') renderAuthorQRPage();
     if (name === 'pos') { renderPOS(); renderPOSFxStatus(); switchPOSSubTab(activePOSSubTab); }
     if (name === 'webanalytics') renderWebAnalytics();
-    if (name === 'shipping') { initShippingTab(); }
+    if (name === 'shipping') shippingScreen.call('initShippingTab');
     if (name === 'bigcartel') { renderBigCartelTab(); }
     if (name === 'todo') renderTodoTab();
     if (name === 'intel') intelScreen.call('renderIntel');
@@ -8195,7 +8023,7 @@ async function openNotificationTarget(target) {
   if (isAuthor()) return;
   if (!target) { openNotificationsPanel(); return; }
   if (target.to === 'invoice') { openInvoiceFromAlert(target.id); return; }
-  if (target.to === 'labels') { openShippingReconciliationFromAlert(null, target.source); return; }
+  if (target.to === 'labels') { shippingScreen.call('openShippingReconciliationFromAlert', null, target.source); return; }
   if (target.to === 'book' && Object.prototype.hasOwnProperty.call(BOOKS, target.book)) switchBook(target.book);
   switchTab(target.tab);
 }
@@ -16094,22 +15922,10 @@ async function boot(forcedBook) {
           // open all day blind to every sale after the first minute of it.
           .then(startBigCartelOrderWatch)
           .catch(() => { /* offline or not configured */ });
-        // The other half of the same journey: labels bought on Shippo's own
-        // site, which the app could otherwise only learn about four clicks deep
-        // in the Tax Centre. Started after the books load because linking a
-        // label needs the order history to link it to.
-        startShippoLabelWatch();
-        // And the third: labels bought on canadapost.ca, which the app can ask
-        // the carrier about directly because it is the same business account.
-        startCanadaPostSweep();
-        // And the fourth: another courier's label, which leaves no API trace
-        // but does leave a confirmation email.
-        startShippingEmailSweep();
-        // And after the label: follow each parcel to the door, and speak up
-        // when one is waiting at a post office, stuck, or coming back.
-        startDeliveryWatch();
-        // Paid orders that haven't gone out, and whether shipping pays for itself.
-        startOrderFollowups();
+        // The other half of the same journey: labels bought elsewhere, where each
+        // parcel is, and paid orders still to send. Started after the books load
+        // because linking a label needs the order history to link it to.
+        startShippingWatches();
         // The morning after a market day: one summary of what sold in person.
         // With Stripe connected it waits for the first Stripe check, so the
         // reader payments it compares against are there.
@@ -19294,13 +19110,13 @@ Object.assign(window, {
   openRet, confirmReturn, openEditHist, openEditLedger, saveEntryEdit, convertKeptAllToReceived, voidEntry,
   restoreBookDataFromSheets, resetBookData, connectSheets, disconnectSheets, testSheets, verifyUrl, checkSheetsVersion,
   pushAllToSheets, backfillAndResync, copyGasCode, saveProductionCosts, savePaymentLinks,
-  handleImportFile, confirmImport, setImportDateOrder, undoImport, closeImportNotice, openLabelModal, renderLabelCountryHint, printShippingLabel, toggleShipped, backfillShipping,
+  handleImportFile, confirmImport, setImportDateOrder, undoImport, closeImportNotice,
   saveArtistPaymentLink, markArtistTransferReceived, settleArtistTransferKeepShare, settleArtistTransferKeepAll, markExpenseReceived,
   submitExpense, voidExpense, toggleExpenseReceiptFilter, toggleExpenseReimburseSelect, requestBulkReimbursement, markPaid, markHistoryConsignmentPaid, removeStore, addProfitTier, removeProfitTier,
   saveProfitTiers, renderProfitSettings, updateProfitTierField, renderProfitTierList,
   downloadTaxReport, createSystemBackupNow, restoreSystemBackup, restoreBookFromBackup, applyBookRestore, gotoSysBackupPage, handleBackupImportFile, handleBookRestoreImportFile,
   chooseBackupFolder, exportToJSON, exportAllToCSV,
-  submitTaxExpense, importShippoShippingFromApi, openShippoLabel, removeRecurring, downloadTaxLedgerCSV, renderTaxCenter,
+  submitTaxExpense, removeRecurring, downloadTaxLedgerCSV, renderTaxCenter,
   openRecurringEditor, saveRecurringEditor, updateRecurringPreview, toggleRecurringPause,
   addRecurringRateChange, removeRecurringRateChange,
   tcSetRecurringFilter, tcShowRecurringCharges,
@@ -19796,7 +19612,7 @@ async function fetchUmamiApiStats(shareUrl) {
   });
   if (!shareRes.ok) throw new Error(`Share API returned HTTP ${shareRes.status}`);
   const shareData = await shareRes.json();
-  
+
   const websiteId = shareData.websiteId || shareData.id || shareData.website?.id;
   const token = shareData.token || shareId;
   if (!websiteId) throw new Error('Could not resolve websiteId from Umami share API');
@@ -20097,26 +19913,9 @@ document.addEventListener('click', (e) => {
   const menu = $('custom-ship-dest-menu');
   const trigger = $('custom-ship-dest-trigger');
   if (menu && menu.style.display !== 'none' && !menu.contains(e.target) && !trigger?.contains(e.target)) {
-    setShippoDestMenuOpenState(false);
+    shippingScreen.module()?.setShippoDestMenuOpenState(false);
   }
 });
-
-/**
- * Confirms a suggested Shippo expense match for a given order number.
- * Calls persistManualShippingLink which already exists in shipping-reconciliation.js.
- */
-
-/**
- * Opens a modal to manually search and link a Shippo expense to an order number.
- */
-
-/** Filters the manual link modal rows by recipient name search. */
-
-/** Performs the manual Shippo link and closes the modal. */
-
-/** Closes and removes the manual link modal from the DOM. */
-
-/** Unlinks a Shippo expense from any order. */
 
 // Vite serves this file as an ES module, so top-level function declarations are
 // module-scoped instead of becoming window properties. The HTML markup and many
@@ -20131,6 +19930,7 @@ function exposeLegacyInlineHandlers() {
   if (!intelScreen.module()) Object.assign(window, intelScreen.stubs);
   if (!inventoryValuationTools.module()) Object.assign(window, inventoryValuationTools.stubs);
   if (!sheetsTab.module()) Object.assign(window, sheetsTab.stubs);
+  if (!shippingScreen.module()) Object.assign(window, shippingScreen.stubs);
   Object.assign(window, {
     dismissDeductionGap, renderDeductionGaps, restoreDeductionGaps, snoozeDeductionGap,
     revealUpdatingScreen, hideUpdatePrompt, bindUpdatePromptInteractions, isTestBook, isTestBookId,
@@ -20160,9 +19960,9 @@ function exposeLegacyInlineHandlers() {
     saveArtistPayout, editArtistPayout, deleteArtistPayout, renderAll, renderCurrent, scheduleRender,
     recordOrder, showMoreHist, showAllHist, renderConsignHistRow, renderHist,
     getScanMemory, saveScanMemory, getAllAppliedIds, renderOrders, applyOne, reapplyOne, applyAll, fetchOrders, cancelOrder, restoreOrder, unapplyOne,
-    backfillShipping, fetchLiveRate, fetchHistoricalRate, onManualCurrencyChange, calcFx,
-    calcManualFxRate, onExpenseCurrencyChange, calcExpenseFx, _toggleShippingPanel, openLabelModal,
-    updateShippedStatusUI, toggleShipped, printShippingLabel, saveArtistPaymentLink,
+    fetchLiveRate, fetchHistoricalRate, onManualCurrencyChange, calcFx,
+    calcManualFxRate, onExpenseCurrencyChange, calcExpenseFx,
+    saveArtistPaymentLink,
     isGratuityExpense, renderArtistReimburseBanner, updateExpenseForm, submitExpense, voidExpense,
     scanProjectReceiptWithAI, inferReceiptCategory, normalizeReceiptDate, parseEmlOrText,
     readReceiptFiles, openEmailReceiptImportModal, closeEmailReceiptImportModal,
@@ -20282,15 +20082,9 @@ function exposeLegacyInlineHandlers() {
     batchScanAndRelinkReceipts, attachReceiptToExpenseRow, tcExpenseRowDragOver, tcExpenseRowDragLeave, tcExpenseRowDrop,
     openEditSale, openEditArtistPayout, openEditExpense, saveExpenseEdit, showTripDetail,
     renameTripPrompt, showCategoryDetail, saveTaxCenterSettings, scanReceiptWithAI,
-    getShippoTxCost, saveShippoLabelLocally, fetchShippoTransactionsPageAPI,
-    fetchShippoObject, fetchShippoContext, getShippingReconciliationOrders,
-    processShippoTxToExpense, renderShippingReconciliationWorklist, linkShippingExpense,
-    clearShippingReconciliationList,
-    renderPostageMatchWorklist, onPostageRecipientInput, linkPostageExpense,
-    autoMatchPostageReceipts, dismissPostageExpense, scanPostageReceipt, scanAllPostageReceipts,
-    promptLedgerTracking,
-    openRecoverWebsiteOrder, onRecoverWebsiteOrderBookChange, saveRecoverWebsiteOrder,
-    importShippoShippingFromApi, openShippoLabel, submitTaxExpense,
+    getShippingReconciliationOrders,
+    renderShippingReconciliationWorklist,
+    submitTaxExpense,
     openRecurringEditor, saveRecurringEditor, updateRecurringPreview, toggleRecurringPause,
     addRecurringRateChange, removeRecurringRateChange,
     tcSetRecurringFilter, tcShowRecurringCharges,
@@ -20333,32 +20127,12 @@ function exposeLegacyInlineHandlers() {
     filterCustomers, customerPullStripe, customerPullDeeper, copyCustomerEmails,
     exportCustomersCSV, checkAppUpdate, dismissAppUpdate, fetchRecentChanges, showWhatsNew,
     initStartup, setupGate, renderWebAnalytics, updateModalAccentPreview, normalizeCountryCode,
-    getAllStores, getBookPresetSpecs, initShippingTab, getRecentShippingOrders,
-    editShippoApiKey, onShippoPreFillDestChange, prefillShippingFromBigCartelOrder, onShippoBookPresetChange,
-    onShippoAutoQuoteToggle, applyOrderPrefill, isCanadaPostRate,
-    moneyAmount, roundShippingCharge, buildShippingChargePrediction,
-    renderShippingChargePrediction, collectShippoMessages, renderShippoDiagnostics,
-    calculateShippoRates, updateShippoBaseSpecsFromInputs, onShippoQuantityChange,
-    renderShippoIncotermHint, onShippoIncotermChange, onShippoDestCountryChange,
-    updateShippoCustomsTotalHint,
-    buyShippoLabel, verifyDestinationAddress, applyVerifiedAddressCorrections,
-    dismissAddressVerification, verifyLedgerOrderAddress, batchVerifyLedgerAddresses,
-    applyLedgerAddressCorrections,
-    renderShippingAnalysisHub, changeShipAnalysisPage, onShipAnalysisBookFilterChange, setShipAnalysisMarginFilter,
-    onShipAnalysisSearch, onInlinePostageChange,
-    confirmSuggestedShippoLink, openManualShippoLinkModal, filterManualShippoLinkRows,
-    editPostageCost, unlinkManualPostage, dismissShippingAnalysisOrder, markShippingOrderLocalPickup, unmarkShippingOrderLocalPickup, restoreShippingAnalysisOrder,
-    toggleAllShipAnalysisOrders, updateShipAnalysisBatchActionUI, batchDismissShippingAnalysisOrders,
+    getAllStores,
+    prefillShippingFromBigCartelOrder,
     syncBigCartelShippingPaid, triggerBigCartelShippingSync,
-    toggleShipAnalysisCarrierFilter, toggleShipAnalysisRegionFilter, toggleShipAnalysisWeightFilter, clearAllShipAnalysisFilters, downloadFilteredShippingLedgerCSV,
-    updateManualShippingRates, applySmartShippingRates, onShipRecoWeightSelectChange, onShipRecoCustomWeightChange, onShipRecoModeChange, onShipInsightsToggle,
-    getShipRecoPercentile, setShipRecoPercentile, onShipRecoPercentileChange, updateShippingSimulation,
     toggleIntegrationSection,
-    testOpenRouterConnectionFromSettings, testGeminiKeyFromSettings, testShippoConnectionHandler, testZonosConnectionHandler, calculateZonosDutiesHandler, renderZonosDutyCard,
-    testCanadaPostConnectionHandler, diagnoseCanadaPostHandler, renderCanadaPostKeySets, calculateCanadaPostRatesHandler, calculateChitChatsRatesHandler, renderCanadaPostRatesCard, buyCanadaPostLabelHandler,
-    showCanadaPostLabelModal, retryFetchCanadaPostLabelArtifact, closeCanadaPostLabelModal, printCanadaPostLabelModal, downloadCanadaPostLabelModal, copyCanadaPostPin,
-    checkLiveShippingReadinessHandler, renderLiveReadinessChecklist, renderZonosAccountKeyHint,
-    openSaveBookPresetModal, confirmSaveBookPreset, renderSaveBookPresetPreview,
+    testOpenRouterConnectionFromSettings, testGeminiKeyFromSettings, testShippoConnectionHandler, testZonosConnectionHandler,
+    testCanadaPostConnectionHandler, diagnoseCanadaPostHandler, renderCanadaPostKeySets,
     setThemePreference, cycleThemePreference, toggleTheme
   });
 }
@@ -20393,9 +20167,9 @@ window.renderIntegrationBadges = renderIntegrationBadges;
  */
 window.recheckIntegration = (id) => {
   if (id === 'bigcartel') return refreshBigCartelOrdersIfDue({ force: true });
-  if (id === 'shippo') return refreshShippoLabelsIfDue({ force: true });
-  if (id === 'canadapost') return sweepCanadaPostShipments({ force: true });
-  if (id === 'shipping-email') return sweepShippingEmails({ force: true });
+  if (id === 'shippo') return shippingScreen.call('refreshShippoLabelsIfDue', { force: true });
+  if (id === 'canadapost') return shippingScreen.call('sweepCanadaPostShipments', { force: true });
+  if (id === 'shipping-email') return shippingScreen.call('sweepShippingEmails', { force: true });
   if (id === 'stripe') return sweepStripeInvoicePayments({ force: true });
   if (id === 'stripe-fees') return sweepStripeFees({ force: true });
   if (id === 'receipt-scan') return sweepReceiptEmails({ force: true });
@@ -20410,13 +20184,6 @@ window.openInvoiceFromAlert = openInvoiceFromAlert;
 window.sweepStripeInvoicePayments = sweepStripeInvoicePayments;
 window.sweepStripeFees = sweepStripeFees;
 window.sweepReceiptEmails = sweepReceiptEmails;
-window.linkConfidentShippingMatchesNow = linkConfidentShippingMatchesNow;
-window.openShippingReconciliationFromAlert = openShippingReconciliationFromAlert;
-window.openPostageAmountEditor = openPostageAmountEditor;
-window.discardImportedPostageExpense = discardImportedPostageExpense;
-window.openShippingFromDeliveryAlert = openShippingFromDeliveryAlert;
-window.openShippingFromUnshippedAlert = openShippingFromUnshippedAlert;
-window.openShippingPricesFromAlert = openShippingPricesFromAlert;
 window.shipNewOrderFromAlert = shipNewOrderFromAlert;
 window.recordNewOrderFromAlert = recordNewOrderFromAlert;
 window.toggleBigCartelAutoRecord = toggleBigCartelAutoRecord;
@@ -20430,129 +20197,15 @@ window.prefillShippingFromBigCartelOrder = prefillShippingFromBigCartelOrder;
 
 window.extractBigCartelAddress = extractBigCartelAddress;
 window.getFallbackShippingPhone = getFallbackShippingPhone;
-window.initShippingTab = initShippingTab;
-window.editShippoApiKey = editShippoApiKey;
-window.onShippoPreFillDestChange = onShippoPreFillDestChange;
-window.renderCustomShippoDestPicker = renderCustomShippoDestPicker;
-window.setShippoDestMenuOpenState = setShippoDestMenuOpenState;
-window.toggleShippoDestDropdown = toggleShippoDestDropdown;
-window.setShippoDestCategoryFilter = setShippoDestCategoryFilter;
-window.filterShippoDestMenu = filterShippoDestMenu;
-window.selectShippoDestCustomItem = selectShippoDestCustomItem;
-window.shipNextOrder = shipNextOrder;
-window.closePurchasedLabelPanel = closePurchasedLabelPanel;
-window.closeLiveReadinessChecklist = closeLiveReadinessChecklist;
 window.closeReceiptFolderAlert = closeReceiptFolderAlert;
-window.shipQueuedOrder = shipQueuedOrder;
-window.hideQueuedOrder = hideQueuedOrder;
-window.unhideQueuedOrder = unhideQueuedOrder;
-window.closeShipQueueCard = closeShipQueueCard;
-window.toggleShipQueueHidden = toggleShipQueueHidden;
-window.clearShippoDestSelection = clearShippoDestSelection;
-window.onShippoBookPresetChange = onShippoBookPresetChange;
-window.onShippoAutoQuoteToggle = onShippoAutoQuoteToggle;
-window.openSaveBookPresetModal = openSaveBookPresetModal;
-window.confirmSaveBookPreset = confirmSaveBookPreset;
-window.renderSaveBookPresetPreview = renderSaveBookPresetPreview;
-window.calculateShippoRates = calculateShippoRates;
-window.updateShippoBaseSpecsFromInputs = updateShippoBaseSpecsFromInputs;
-window.onShippoQuantityChange = onShippoQuantityChange;
-window.renderShippoIncotermHint = renderShippoIncotermHint;
-window.onShippoIncotermChange = onShippoIncotermChange;
-window.onShippoDestCountryChange = onShippoDestCountryChange;
-window.updateShippoCustomsTotalHint = updateShippoCustomsTotalHint;
-window.calculateZonosDutiesHandler = calculateZonosDutiesHandler;
 window.testShippoConnectionHandler = testShippoConnectionHandler;
 window.testZonosConnectionHandler = testZonosConnectionHandler;
 window.testChitChatsConnectionHandler = testChitChatsConnectionHandler;
-window.onZonosDeclarationIdInput = onZonosDeclarationIdInput;
-window.pasteZonosDeclarationId = pasteZonosDeclarationId;
-window.checkCanadaPostAccountAndPinHandler = checkCanadaPostAccountAndPinHandler;
-window.verifyShippedTrackingPinsHandler = verifyShippedTrackingPinsHandler;
-window.showArchivedCanadaPostLabels = showArchivedCanadaPostLabels;
-window.reprintArchivedCanadaPostLabel = reprintArchivedCanadaPostLabel;
-window.openZonosPrepayAppHandler = openZonosPrepayAppHandler;
-window.calculateCanadaPostRatesHandler = calculateCanadaPostRatesHandler;
-window.calculateChitChatsRatesHandler = calculateChitChatsRatesHandler;
-window.calculateAllShippingRates = calculateAllShippingRates;
-window.onShippoWeightUnitChange = onShippoWeightUnitChange;
-window.onShippoDimUnitChange = onShippoDimUnitChange;
-window.reopenShipQueueCard = reopenShipQueueCard;
-window.toggleShipQueueShowAll = toggleShipQueueShowAll;
-window.renderShippingWalkthroughSteps = renderShippingWalkthroughSteps;
-window.transmitCanadaPostManifestHandler = transmitCanadaPostManifestHandler;
-window.toggleAllBatchRows = toggleAllBatchRows;
-window.importChitChatsShippingHandler = importChitChatsShippingHandler;
 window.testCanadaPostConnectionHandler = testCanadaPostConnectionHandler;
 window.diagnoseCanadaPostHandler = diagnoseCanadaPostHandler;
 window.renderCanadaPostKeySets = renderCanadaPostKeySets;
-window.renderCanadaPostRatesCard = renderCanadaPostRatesCard;
-window.buyCanadaPostLabelHandler = buyCanadaPostLabelHandler;
-window.openCanadaPostPurchasedLabel = openCanadaPostPurchasedLabel;
-window.showCanadaPostLabelModal = showCanadaPostLabelModal;
-window.retryFetchCanadaPostLabelArtifact = retryFetchCanadaPostLabelArtifact;
-window.closeCanadaPostLabelModal = closeCanadaPostLabelModal;
-window.printCanadaPostLabelModal = printCanadaPostLabelModal;
-window.downloadCanadaPostLabelModal = downloadCanadaPostLabelModal;
-window.copyCanadaPostPin = copyCanadaPostPin;
-window.voidCanadaPostLabelAction = voidCanadaPostLabelAction;
-window.checkLiveShippingReadinessHandler = checkLiveShippingReadinessHandler;
-window.renderLiveReadinessChecklist = renderLiveReadinessChecklist;
-window.renderZonosAccountKeyHint = renderZonosAccountKeyHint;
-window.buyShippoLabel = buyShippoLabel;
-window.openBatchShipping = openBatchShipping;
-window.checkBatchOrders = checkBatchOrders;
-window.buyBatchLabels = buyBatchLabels;
-window.toggleBatchRow = toggleBatchRow;
-window.openBatchRowInForm = openBatchRowInForm;
-window.requestLabelRefund = requestLabelRefund;
-window.markLabelRefundArrived = markLabelRefundArrived;
-window.printBatchLabels = printBatchLabels;
-window.verifyDestinationAddress = verifyDestinationAddress;
-window.applyVerifiedAddressCorrections = applyVerifiedAddressCorrections;
-window.dismissAddressVerification = dismissAddressVerification;
-window.verifyLedgerOrderAddress = verifyLedgerOrderAddress;
-window.batchVerifyLedgerAddresses = batchVerifyLedgerAddresses;
-window.applyLedgerAddressCorrections = applyLedgerAddressCorrections;
-window.renderShippingAnalysisHub = renderShippingAnalysisHub;
-window.changeShipAnalysisPage = changeShipAnalysisPage;
-window.onShipAnalysisBookFilterChange = onShipAnalysisBookFilterChange;
-window.setShipAnalysisMarginFilter = setShipAnalysisMarginFilter;
-window.onShipAnalysisSearch = onShipAnalysisSearch;
-window.onInlinePostageChange = onInlinePostageChange;
-window.onInlineShippingPaidChange = onInlineShippingPaidChange;
-window.unlinkManualShippingPaid = unlinkManualShippingPaid;
-window.confirmSuggestedShippoLink = confirmSuggestedShippoLink;
-window.openManualShippoLinkModal = openManualShippoLinkModal;
-window.filterManualShippoLinkRows = filterManualShippoLinkRows;
-window.doManualShippoLink = doManualShippoLink;
-window.closeManualShippoLinkModal = closeManualShippoLinkModal;
-window.unlinkShippoExpense = unlinkShippoExpense;
-window.findShippoReceipts = findShippoReceipts;
-window.editPostageCost = editPostageCost;
-window.unlinkManualPostage = unlinkManualPostage;
-window.dismissShippingAnalysisOrder = dismissShippingAnalysisOrder;
-window.markShippingOrderLocalPickup = markShippingOrderLocalPickup;
-window.unmarkShippingOrderLocalPickup = unmarkShippingOrderLocalPickup;
-window.restoreShippingAnalysisOrder = restoreShippingAnalysisOrder;
-window.toggleAllShipAnalysisOrders = toggleAllShipAnalysisOrders;
-window.updateShipAnalysisBatchActionUI = updateShipAnalysisBatchActionUI;
-window.batchDismissShippingAnalysisOrders = batchDismissShippingAnalysisOrders;
 window.syncBigCartelShippingPaid = syncBigCartelShippingPaid;
 window.triggerBigCartelShippingSync = triggerBigCartelShippingSync;
-window.toggleShipAnalysisCarrierFilter = toggleShipAnalysisCarrierFilter;
-window.toggleShipAnalysisRegionFilter = toggleShipAnalysisRegionFilter;
-window.toggleShipAnalysisWeightFilter = toggleShipAnalysisWeightFilter;
-window.clearAllShipAnalysisFilters = clearAllShipAnalysisFilters;
-window.downloadFilteredShippingLedgerCSV = downloadFilteredShippingLedgerCSV;
-window.onShipRecoWeightSelectChange = onShipRecoWeightSelectChange;
-window.onShipRecoCustomWeightChange = onShipRecoCustomWeightChange;
-window.onShipRecoModeChange = onShipRecoModeChange;
-window.onShipInsightsToggle = onShipInsightsToggle;
-window.getShipRecoPercentile = getShipRecoPercentile;
-window.setShipRecoPercentile = setShipRecoPercentile;
-window.onShipRecoPercentileChange = onShipRecoPercentileChange;
-window.updateShippingSimulation = updateShippingSimulation;
 
 // `items` alone never returns the recipient phone — it lives on the customer /
 // shipping_address resources, which only arrive when they are explicitly included.

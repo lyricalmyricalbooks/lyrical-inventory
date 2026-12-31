@@ -143,7 +143,8 @@ function exposedNames(source) {
   // (src/lib/lazy-feature.js). Its names are the list handed to lazyFeature,
   // an exported array of strings in src/lib.
   for (const m of source.matchAll(/Object\.assign\(\s*window\s*,\s*([A-Za-z_$][\w$]*)\.stubs\s*\)/g)) {
-    const decl = source.match(new RegExp(`const ${m[1]} = lazyFeature\\([^,]+,\\s*([A-Za-z_$][\\w$]*)`));
+    // Shipping's is made in features/shipping-door.js, so look past main.js too.
+    const decl = appSources.map(src => src.match(new RegExp(`const ${m[1]} = lazyFeature\\([^,]+,\\s*([A-Za-z_$][\\w$]*)`))).find(Boolean);
     const listSrc = decl && libSources.find(src => src.includes(`export const ${decl[1]} = [`));
     if (!listSrc) continue;
     const list = listSrc.slice(listSrc.indexOf(`export const ${decl[1]} = [`)).match(/\[([\s\S]*?)\]/)[1];

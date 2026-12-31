@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { SHIPPING_WINDOW_NAMES } from '../src/lib/lazy-screen-names.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -232,7 +233,7 @@ describe('the worklist offers a way out of an unmatched label', () => {
   });
 
   it('exposes the recovery handlers to the inline onclick attributes', () => {
-    expect(appSource).toContain('openRecoverWebsiteOrder, onRecoverWebsiteOrderBookChange, saveRecoverWebsiteOrder');
+    expect(SHIPPING_WINDOW_NAMES).toEqual(expect.arrayContaining(['openRecoverWebsiteOrder', 'onRecoverWebsiteOrderBookChange', 'saveRecoverWebsiteOrder']));
   });
 
   it('writes the recovered order through the ledger path, not a bare push', () => {

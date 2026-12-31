@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { SHIPPING_WINDOW_NAMES } from '../src/lib/lazy-screen-names.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -981,9 +982,7 @@ describe('verifier wiring', () => {
   });
 
   it('exposes every handler the panel emits', () => {
-    ['verifyDestinationAddress', 'applyVerifiedAddressCorrections', 'dismissAddressVerification'].forEach(name => {
-      expect(mainJs).toContain(`window.${name} = ${name};`);
-    });
+    expect(SHIPPING_WINDOW_NAMES).toEqual(expect.arrayContaining(['verifyDestinationAddress', 'applyVerifiedAddressCorrections', 'dismissAddressVerification']));
   });
 
   it('keeps the label purchase guarded by the verdict', () => {

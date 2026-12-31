@@ -234,7 +234,7 @@ describe('Shipping Analysis Hub Functions', () => {
         const syncToSheets = (payload) => { mockSheetsQueue.push(payload); };
         const window = { saveState: async (b) => { mockCalls.push('saveState:' + b); } };
         const showToast = (msg) => { mockCalls.push('showToast:' + msg); };
-        const renderShippingAnalysisHub = () => { mockCalls.push('render'); };
+        const shippingScreen = { module: () => ({ renderShippingAnalysisHub: () => { mockCalls.push('render'); } }) };
       `;
 
       syncFn = new Function('mockStates', 'mockCalls', 'mockSheetsQueue', 'bcOrders', `

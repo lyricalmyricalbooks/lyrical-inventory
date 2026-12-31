@@ -260,7 +260,7 @@ describe('the Canada Post sweep only ever reads', () => {
 
   it('is started at boot and reachable from the Check now button', () => {
     expect(appSource).toContain('startCanadaPostSweep();');
-    expect(appSource).toContain("if (id === 'canadapost') return sweepCanadaPostShipments({ force: true });");
+    expect(appSource).toContain("if (id === 'canadapost') return shippingScreen.call('sweepCanadaPostShipments', { force: true });");
   });
 
   it('runs through the shared scheduler rather than its own timers', () => {
@@ -347,7 +347,7 @@ describe('the carrier email sweep, for what Canada Post cannot be asked about', 
 
   it('is started at boot and reachable from the Check now button', () => {
     expect(appSource).toContain('startShippingEmailSweep();');
-    expect(appSource).toContain("if (id === 'shipping-email') return sweepShippingEmails({ force: true });");
+    expect(appSource).toContain("if (id === 'shipping-email') return shippingScreen.call('sweepShippingEmails', { force: true });");
   });
 
   it('runs through the shared scheduler rather than its own timers', () => {
