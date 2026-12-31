@@ -1,8 +1,13 @@
 # .github/workflows/deploy.yml
 name: Deploy to GitHub Pages
 
+# Publishes main once every check has passed on it (ci.yml), so a merge that
+# breaks a test never reaches the live app. Running it by hand skips that wait:
+# only for an emergency.
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 
@@ -21,12 +26,32 @@ concurrency:
 
 jobs:
   build-and-deploy:
+    # `push` leaves out the weekly run and any pull request from a branch that is also called main.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
+    env:
+      TESTED: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
+      # The very commit the checks passed on, not whatever main is by now.
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TESTED }}
+
+      # Re-running an old CI run would otherwise put an older app back online. A newer commit publishes after its own checks.
+      - name: Is this still the newest main?
+        if: github.event_name == 'workflow_run'
+        run: |
+          newest=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ "$newest" != "$TESTED" ]; then
+            echo "::notice::main has moved on to $newest, which publishes after its own checks."
+            echo "SUPERSEDED=true" >> "$GITHUB_ENV"
+          fi
 
       - name: Setup Node
+        if: env.SUPERSEDED != 'true'
         uses: actions/setup-node@v7
         with:
           # Kept in step with .nvmrc and package.json "engines" so a local build
@@ -36,11 +61,13 @@ jobs:
           cache: npm
 
       - name: Install and Build
+        if: env.SUPERSEDED != 'true'
         run: |
           npm ci
           npm run build
 
       - name: Upload artifact
+        if: env.SUPERSEDED != 'true'
         uses: actions/upload-pages-artifact@v5
         with:
           path: dist/
@@ -51,6 +78,7 @@ jobs:
       # live. Try once more after a pause before failing.
       - name: Deploy to GitHub Pages
         id: deployment
+        if: env.SUPERSEDED != 'true'
         continue-on-error: true
         uses: actions/deploy-pages@v5
 
