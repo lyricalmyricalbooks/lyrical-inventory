@@ -121,7 +121,7 @@ describe('Open Call loads on demand', () => {
 // anything that loads at start-up.
 describe('Shipping, the Tax Centre and receipts load on demand', () => {
   it('are out of reach of every static import from the start-up file', () => {
-    const lazy = ['src/features/shipping.js', 'src/features/taxcentre.js', 'src/features/receipts.js'];
+    const lazy = ['src/features/shipping.js', 'src/features/shipping-costs.js', 'src/features/shipping-prices.js', 'src/features/shipping-ledger.js', 'src/features/postage-match.js', 'src/features/taxcentre.js', 'src/features/receipts.js'];
     const seen = new Set();
     const visit = (file, via) => {
       if (seen.has(file) || !file.endsWith('.js') || !fs.existsSync(file)) return;
