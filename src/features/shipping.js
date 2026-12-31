@@ -89,7 +89,8 @@ import {
   hydrateShippingDestinationPhone,
   refreshBigCartelOrdersIfDue,
 } from './bigcartel.js';
-import { renderTaxCenter, saveTaxCenter } from './taxcentre.js';
+import { renderTaxCenter } from './taxcentre-door.js';
+import { saveTaxCenter } from './tax-records.js';
 import { escapeHtml, jsArg } from '../lib/html.js';
 import {
   REGION_LABELS,
@@ -3334,10 +3335,8 @@ function initShippingTab() {
     orderNumEl.dataset.walkthroughBound = 'true';
     orderNumEl.addEventListener('input', renderShippingWalkthroughSteps);
   }
-  if (!registeredActions().includes('ship.getAllRates')) {
+  if (!registeredActions().includes('ship.reopenQueue')) {
     registerActions({
-      'ship.openArchive': () => showArchivedCanadaPostLabels(),
-      'ship.getAllRates': () => calculateAllShippingRates(),
       'ship.reopenQueue': () => reopenShipQueueCard(),
       'ship.toggleQueueAll': () => toggleShipQueueShowAll(),
       'ship.transmitManifest': () => transmitCanadaPostManifestHandler(),

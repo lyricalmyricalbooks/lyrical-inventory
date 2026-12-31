@@ -24,7 +24,7 @@ import {
   today,
 } from '../main.js';
 import { BOOKS, BOOK_LIST, states, activeBook, defaultState } from '../core/store.js';
-import { renderTaxCenter } from './taxcentre.js';
+import { renderTaxCenter } from './taxcentre-door.js';
 import { posCadRate } from './pos.js';
 import { makeEventId, syncToSheets } from './sheets-bridge.js';
 import { coverHtml } from './bento.js';

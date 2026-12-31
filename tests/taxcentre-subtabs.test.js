@@ -1,3 +1,4 @@
+import { TAX_CENTRE_WINDOW_NAMES } from '../src/lib/lazy-screen-names.js';
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
@@ -46,9 +47,8 @@ describe('Tax Centre, Receipts & Stripe Sub-Navigation Layout', () => {
     expect(taxcentreJs).toContain('switchReceiptsSubTab,');
   });
 
-  it('imports and exposes switchTaxCenterSubTab, switchReceiptsSubTab, and switchStripeSubTab in main.js', () => {
-    expect(mainJs).toContain('switchTaxCenterSubTab,');
-    expect(mainJs).toContain('switchReceiptsSubTab,');
+  it('puts the sub-tab switches within reach of the page', () => {
+    expect(TAX_CENTRE_WINDOW_NAMES).toEqual(expect.arrayContaining(['switchTaxCenterSubTab', 'switchReceiptsSubTab']));
     expect(mainJs).toContain('switchStripeSubTab,');
   });
 });

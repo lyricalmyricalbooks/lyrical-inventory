@@ -71,3 +71,34 @@ export const SHIPPING_WINDOW_NAMES = [
   'roundShippingCharge', 'buildShippingChargePrediction', 'renderShippingChargePrediction', 'collectShippoMessages',
   'renderShippoDiagnostics', 'updateManualShippingRates', 'applySmartShippingRates', 'renderZonosDutyCard',
 ];
+
+// The Tax Centre, the Receipts tabs and the keys in Settings (features/taxcentre.js, through taxcentre-door.js).
+export const TAX_CENTRE_WINDOW_NAMES = [
+  'testShippoConnectionHandler', 'testZonosConnectionHandler', 'testChitChatsConnectionHandler',
+  'testCanadaPostConnectionHandler', 'diagnoseCanadaPostHandler', 'renderCanadaPostKeySets', 'downloadTaxReport',
+  'removeRecurring', 'downloadTaxLedgerCSV', 'openRecurringEditor', 'saveRecurringEditor', 'updateRecurringPreview',
+  'toggleRecurringPause', 'addRecurringRateChange', 'removeRecurringRateChange', 'tcSetRecurringFilter',
+  'tcShowRecurringCharges', 'tcMoveRecurringDay', 'tcKeepRecurringDay', 'tcOpenSubscriptionsFromAlert',
+  'tcReviewSubscriptionDoubles', 'tcCloseSubscriptionDoublesNote', 'setTcLedgerPage', 'dismissReceiptNotice',
+  'resetDismissedReceiptNotices', 'switchTaxCenterSubTab', 'switchReceiptsSubTab', 'receiptsSubNavKeydown',
+  'renderReceiptsPage', 'tcSubNavKeydown', 'tcFilterLedgerByReceiptStorage', 'openTaxSeasonPreflightModal',
+  'tcJumpToFixPreflightIssues', 'executeFullTaxSeasonExport', 'tcSetVaultView', 'tcGallerySearchInput',
+  'tcGalleryFilterChange', '_tcRenderReceiptGallery', 'setTcGalleryPage', 'openReceiptLightbox', 'tcLightboxZoom',
+  'tcLightboxRotate', 'tcLightboxReset', 'tcLightboxNav', 'tcExpenseRowDragOver', 'tcExpenseRowDragLeave', 'tcExpenseRowDrop',
+  'tcLedgerSearchInput', 'tcLedgerTypeFilter', 'tcLedgerYearChange', 'tcYearChange', 'tcClearLedgerFilters',
+  'saveTaxCenterSettings', 'testOpenRouterConnectionFromSettings', 'tcSelectCashFlowBucket', 'tcSetCashFlowDetailType',
+  'tcClearCashFlowBucket', 'openEditArtistPayout', 'dismissDeductionGap', 'renderDeductionGaps', 'restoreDeductionGaps',
+  'snoozeDeductionGap', 'tcExpFileChosen', 'tcExpFileClear', 'tcExpFileDragOver', 'tcExpFileDragLeave', 'tcExpFileDrop',
+  '_tcSaveLedgerPrefs', '_tcRestoreLedgerPrefs', '_tcApplyLedgerFilter', '_tcDeltaChip', '_tcRenderCashFlowSummary',
+  '_tcCashFlowBucketRows', '_tcRenderSelectedCashFlowBucket', '_tcBuildCashFlowChart', 'tcSetTripsView',
+  'tcRenderQuickTripChips', 'tcUpdateTripSelectedPreview', 'tcClearSelectedTrip', 'tcOpenTripDropdown',
+  'tcToggleTripDropdown', 'tcFilterTripDropdown', 'tcSelectTripOption', 'openNewTrip', 'openEditTripDetails',
+  'tcNewTripValidate', 'saveNewTrip', 'deleteTripRecord', 'logExpenseForTrip', 'exportTripPDF', '_tcTripReportReceipts',
+  '_tcIsPdfName', '_tcBlobToDataUrl', 'openPendingExpense', 'tcPendingValidate', 'tcPendingRemindIn', 'savePendingExpense',
+  'deletePendingExpense', 'snoozePendingExpense', 'confirmPendingExpense', '_tcPendingList', '_tcPdfToImages',
+  '_tcResolveReceiptImages', 'testGeminiKeyFromSettings',
+];
+
+export const TAX_CENTRE_ACTION_NAMES = [
+  'tc.claudeOn', 'tc.claudeCheck', 'tc.vertexToggle', 'tc.vertexSelect', 'tc.vertexTest', 'tc.vertexRefresh',
+];

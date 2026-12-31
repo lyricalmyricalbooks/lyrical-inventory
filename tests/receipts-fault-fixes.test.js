@@ -62,7 +62,7 @@ describe('the missing-receipt audit ignores rows that can never have a receipt',
 
 describe('recurring back-charges are not locked to today\'s rate', () => {
   it('flags a past charge that has no rate of its own date, so the rate healer fixes it', () => {
-    expect(taxSrc).toContain("fxRate.estimated && !fxRate.missing && String(charge.date || '') < today()");
+    expect(read('src/features/tax-records.js')).toContain("fxRate.estimated && !fxRate.missing && String(charge.date || '') < today()");
   });
 });
 

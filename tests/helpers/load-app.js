@@ -182,9 +182,10 @@ export async function loadApp({ books = [makeBook()], states: initialStates = {}
   // half-done when a suite starts. Compiling it up front keeps start-up's order
   // the same as on a phone.
   await import('../../src/features/opencall.js');
-  // Shipping too, and handed to the app, so its buttons on `window` are the real
-  // functions and answer in the same tick, as they do once it has loaded.
+  // Shipping and the Tax Centre too, and handed to the app, so its buttons on `window` are the real
+  // functions and answer in the same tick, as they do once they have loaded.
   await main.shippingScreen?.get();
+  await main.taxCentre?.get();
 
   installFakeFirebase(window, cloud);
   Object.assign(window, overrides);

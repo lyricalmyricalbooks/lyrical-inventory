@@ -10,7 +10,7 @@ import { TAX_CENTER, _fxRateCache, isAuthor, isTestBook, showToast, today } from
 import { BOOKS, BOOK_LIST, defaultState, states } from '../core/store.js';
 import { coverHtml } from './bento.js';
 import { posCadRate } from './pos.js';
-import { saveTaxCenter } from './taxcentre.js';
+import { saveTaxCenter } from './tax-records.js';
 import { registerActions } from '../lib/actions.js';
 import { toCsv } from '../lib/csv.js';
 import { fmtD, fmtLongDate } from '../lib/dates.js';
