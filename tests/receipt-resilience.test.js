@@ -29,9 +29,10 @@ import {
   previewDimensions,
   uncachedRefs,
 } from '../src/lib/receipt-cache.js';
+import { readStyles } from './helpers/styles.js';
 
 const html = fs.readFileSync(path.join(process.cwd(), 'index.html'), 'utf8');
-const css = fs.readFileSync(path.join(process.cwd(), 'src/style.css'), 'utf8');
+const css = readStyles();
 
 describe('filesystem-safe naming', () => {
   it('strips characters that are illegal or dangerous in a path', () => {

@@ -364,7 +364,7 @@ function renderOrderShippingSummary(order, expenses = linkablePostageExpenses())
   if (order.returnTrackingNumber) parts.push(`Return label ${escapeHtml(order.returnTrackingNumber)}`);
   const declId = order.declarationId || order.zonosDeclarationId || '';
   if (declId) {
-    parts.push(`<span class="zonos-decl-tag" style="font-family:var(--font-mono);font-size:var(--text-xs);color:var(--green);background:rgba(46,125,50,0.08);padding:2px 6px;border-radius:var(--r);border:var(--stroke-hair) solid rgba(46,125,50,0.2);display:inline-flex;align-items:center;gap:4px;">Decl ID: <strong>${escapeHtml(declId)}</strong> <button type="button" onclick="navigator.clipboard.writeText(${jsArg(declId)});showToast('✓ Copied Declaration ID');" style="background:none;border:none;cursor:pointer;padding:0 2px;font-size:var(--text-xs);" title="Copy Declaration ID">📋</button></span>`);
+    parts.push(`<span class="zonos-decl-tag" style="font-family:var(--os-font);font-size:12.5px;color:var(--os-text-good);background:rgba(46,125,50,0.08);padding:2px 6px;border-radius:var(--os-r-field);border:1px solid rgba(46,125,50,0.2);display:inline-flex;align-items:center;gap:4px;">Decl ID: <strong>${escapeHtml(declId)}</strong> <button type="button" onclick="navigator.clipboard.writeText(${jsArg(declId)});showToast('✓ Copied Declaration ID');" style="background:none;border:none;cursor:pointer;padding:0 2px;font-size:12.5px;" title="Copy Declaration ID">📋</button></span>`);
   }
   return parts.length ? `<span class="subtext-mute">${parts.join(' · ')}</span>` : '';
 }
@@ -3406,7 +3406,7 @@ function renderShippingHealthStrip() {
   const strip = $('ship-api-health-strip');
 
   const anyCarrier = connected.canadapost || connected.shippo || connected.chitchats;
-  if (indicator) indicator.style.background = anyCarrier ? 'var(--green)' : 'var(--red)';
+  if (indicator) indicator.style.background = anyCarrier ? 'var(--os-text-good)' : 'var(--os-text-bad)';
   if (statusText) {
     statusText.textContent = anyCarrier
       ? 'Shipping Connections Configured'
@@ -4057,7 +4057,7 @@ function filterShippoDestMenu() {
 
   if (filtered.length === 0) {
     listContainer.innerHTML = `
-      <div style="padding:16px;text-align:center;color:var(--text3);font-size:var(--text-sm);">
+      <div style="padding:16px;text-align:center;color:var(--os-muted);font-size:13px;">
         No matching addresses found.
       </div>`;
     return;
@@ -4163,7 +4163,7 @@ function selectShippoDestCustomItem(idx, e) {
 
   if (label) {
     label.textContent = item.title;
-    label.style.color = 'var(--text)';
+    label.style.color = 'var(--os-ink)';
     label.style.fontWeight = '600';
   }
   if (icon) {
@@ -4195,7 +4195,7 @@ function clearShippoDestSelection(e) {
 
   if (label) {
     label.textContent = '— Search or select an address —';
-    label.style.color = 'var(--text3)';
+    label.style.color = 'var(--os-muted)';
     label.style.fontWeight = 'normal';
   }
   if (icon) icon.innerHTML = '<svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-search"/></svg>';
@@ -5184,34 +5184,34 @@ function renderSaveBookPresetPreview() {
   const formattedWeight = singleWeight ? (singleWeight >= 10 ? (Math.round(singleWeight * 100) / 100) : (Math.round(singleWeight * 10000) / 10000)) : '—';
 
   const scalingNote = qty > 1
-    ? `<div class="sbp-scale-note" style="margin-top:10px;padding:8px 10px;background:var(--gold-bg);border-radius:var(--r);font-size:var(--text-xs);color:var(--gold-text);line-height:1.45;">ℹ Automatically normalized per copy from total quantity of <strong>${qty}</strong>: single-copy height is <strong>${formattedHeight} ${escapeHtml(dimUnit)}</strong> and weight is <strong>${formattedWeight} ${escapeHtml(weightUnit)}</strong>.</div>`
+    ? `<div class="sbp-scale-note" style="margin-top:10px;padding:8px 10px;background:var(--os-inset);border-radius:var(--os-r-field);font-size:12.5px;color:var(--os-ink);line-height:1.45;">ℹ Automatically normalized per copy from total quantity of <strong>${qty}</strong>: single-copy height is <strong>${formattedHeight} ${escapeHtml(dimUnit)}</strong> and weight is <strong>${formattedWeight} ${escapeHtml(weightUnit)}</strong>.</div>`
     : '';
 
   preview.innerHTML = `
-    <div class="sbp-spec-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--surface-card);border:var(--stroke-hair) solid var(--border);border-radius:var(--r2);padding:10px 12px;">
+    <div class="sbp-spec-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--os-tile);border:1px solid var(--os-hair);border-radius:var(--os-r-field);padding:10px 12px;">
       <div class="sbp-spec-item" style="display:flex;flex-direction:column;gap:2px;">
-        <label style="font-size:var(--text-3xs);font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text3);">Dimensions (Per Copy)</label>
-        <span style="font-family:var(--font-mono);font-size:var(--text-base);font-weight:700;color:var(--text);">${length} × ${width} × ${formattedHeight} ${escapeHtml(dimUnit)}</span>
+        <label style="font-size:12.5px;font-weight:700;color:var(--os-muted);">Dimensions (Per Copy)</label>
+        <span style="font-family:var(--os-font);font-size:14px;font-weight:700;color:var(--os-ink);">${length} × ${width} × ${formattedHeight} ${escapeHtml(dimUnit)}</span>
       </div>
       <div class="sbp-spec-item" style="display:flex;flex-direction:column;gap:2px;">
-        <label style="font-size:var(--text-3xs);font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text3);">Weight (Per Copy)</label>
-        <span style="font-family:var(--font-mono);font-size:var(--text-base);font-weight:700;color:var(--text);">${formattedWeight} ${escapeHtml(weightUnit)}</span>
+        <label style="font-size:12.5px;font-weight:700;color:var(--os-muted);">Weight (Per Copy)</label>
+        <span style="font-family:var(--os-font);font-size:14px;font-weight:700;color:var(--os-ink);">${formattedWeight} ${escapeHtml(weightUnit)}</span>
       </div>
       <div class="sbp-spec-item" style="display:flex;flex-direction:column;gap:2px;">
-        <label style="font-size:var(--text-3xs);font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text3);">Customs Value (CAD)</label>
-        <span style="font-family:var(--font-mono);font-size:var(--text-base);font-weight:700;color:var(--gold-text);">${customsVal ? customsVal.toFixed(2) + ' CAD' : '—'}</span>
+        <label style="font-size:12.5px;font-weight:700;color:var(--os-muted);">Customs Value (CAD)</label>
+        <span style="font-family:var(--os-font);font-size:14px;font-weight:700;color:var(--os-ink);">${customsVal ? customsVal.toFixed(2) + ' CAD' : '—'}</span>
       </div>
       <div class="sbp-spec-item" style="display:flex;flex-direction:column;gap:2px;">
-        <label style="font-size:var(--text-3xs);font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text3);">HS Tariff Code</label>
-        <span style="font-family:var(--font-mono);font-size:var(--text-base);font-weight:700;color:var(--text);">${escapeHtml(hsCode || '—')}</span>
+        <label style="font-size:12.5px;font-weight:700;color:var(--os-muted);">HS Tariff Code</label>
+        <span style="font-family:var(--os-font);font-size:14px;font-weight:700;color:var(--os-ink);">${escapeHtml(hsCode || '—')}</span>
       </div>
       <div class="sbp-spec-item" style="display:flex;flex-direction:column;gap:2px;">
-        <label style="font-size:var(--text-3xs);font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text3);">Default Incoterm</label>
-        <span style="font-size:var(--text-sm);font-weight:600;color:var(--text);">${escapeHtml(incoterm || 'Auto')}</span>
+        <label style="font-size:12.5px;font-weight:700;color:var(--os-muted);">Default Incoterm</label>
+        <span style="font-size:13px;font-weight:600;color:var(--os-ink);">${escapeHtml(incoterm || 'Auto')}</span>
       </div>
-      <div class="sbp-spec-item" style="grid-column:1 / -1;display:flex;flex-direction:column;gap:2px;border-top:var(--stroke-hair) solid rgba(255,255,255,0.06);padding-top:6px;margin-top:2px;">
-        <label style="font-size:var(--text-3xs);font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text3);">Customs Description</label>
-        <span style="font-size:var(--text-sm);color:var(--text2);font-weight:500;">${escapeHtml(customsDesc || 'Printed books')}</span>
+      <div class="sbp-spec-item" style="grid-column:1 / -1;display:flex;flex-direction:column;gap:2px;border-top:1px solid rgba(255,255,255,0.06);padding-top:6px;margin-top:2px;">
+        <label style="font-size:12.5px;font-weight:700;color:var(--os-muted);">Customs Description</label>
+        <span style="font-size:13px;color:var(--os-second);font-weight:500;">${escapeHtml(customsDesc || 'Printed books')}</span>
       </div>
     </div>
     ${scalingNote}
@@ -5505,7 +5505,7 @@ function onZonosDeclarationIdInput(val) {
       ? 'Right shape — but only Zonos knows if it is real and paid. Paste it from your Prepay order history rather than typing it.'
       : '13 alphanumeric characters required';
     hint.classList.toggle('is-valid', isValid);
-    hint.style.color = isValid ? 'var(--green)' : 'var(--text3)';
+    hint.style.color = isValid ? 'var(--os-text-good)' : 'var(--os-muted)';
   }
 }
 
@@ -5559,7 +5559,7 @@ async function verifyShippedTrackingPinsHandler() {
   if (!shipments.length) {
     if (out) {
       out.style.display = 'block';
-      out.innerHTML = '<div style="font-size:var(--text-xs);color:var(--text3);">No shipped orders with a Canada Post tracking number to check yet.</div>';
+      out.innerHTML = '<div style="font-size:12.5px;color:var(--os-muted);">No shipped orders with a Canada Post tracking number to check yet.</div>';
     }
     showToast('Nothing to check — no shipped orders carry a Canada Post tracking number', 'ok');
     return;
@@ -5575,7 +5575,7 @@ async function verifyShippedTrackingPinsHandler() {
       if (btn) btn.innerHTML = `<span>⏳</span><span>Checking ${i + 1} of ${shipments.length}…</span>`;
       if (out) {
         out.style.display = 'block';
-        out.innerHTML = `<div style="font-size:var(--text-xs);color:var(--text3);">Asking Canada Post about parcel ${i + 1} of ${shipments.length}…</div>`;
+        out.innerHTML = `<div style="font-size:12.5px;color:var(--os-muted);">Asking Canada Post about parcel ${i + 1} of ${shipments.length}…</div>`;
       }
 
       let verdict;
@@ -5620,23 +5620,23 @@ function renderTrackingAuditResult(out, verdicts, summary) {
 
   const rowFor = v => {
     const tone = v.status === 'missing'
-      ? 'color:var(--red,var(--text));'
+      ? 'color:var(--os-text-bad);'
       : v.status === 'verified'
-        ? 'color:var(--green);'
-        : 'color:var(--text3);';
+        ? 'color:var(--os-text-good);'
+        : 'color:var(--os-muted);';
     const mark = v.status === 'missing' ? '✕' : v.status === 'verified' ? '✓' : '—';
     return `
-      <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;padding:5px 0;border-top:var(--stroke-hair) solid var(--border-subtle,var(--border));">
+      <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;padding:5px 0;border-top:1px solid var(--os-hair);">
         <span style="${tone}font-weight:700;">${mark}</span>
-        <span class="tnum" style="font-family:var(--font-mono);font-size:var(--text-xs);">${escapeHtml(v.pin)}</span>
-        ${v.orderNum ? `<span style="font-size:var(--text-xs);color:var(--text3);">${escapeHtml(v.orderNum)}</span>` : ''}
-        <span style="font-size:var(--text-xs);${tone}flex:1;min-width:140px;">${escapeHtml(v.detail || '')}</span>
+        <span class="tnum" style="font-family:var(--os-font);font-size:12.5px;">${escapeHtml(v.pin)}</span>
+        ${v.orderNum ? `<span style="font-size:12.5px;color:var(--os-muted);">${escapeHtml(v.orderNum)}</span>` : ''}
+        <span style="font-size:12.5px;${tone}flex:1;min-width:140px;">${escapeHtml(v.detail || '')}</span>
       </div>
     `;
   };
 
   const advice = summary.missing
-    ? `<div style="font-size:var(--text-xs);color:var(--text3);margin-top:8px;line-height:1.5;">
+    ? `<div style="font-size:12.5px;color:var(--os-muted);margin-top:8px;line-height:1.5;">
          A parcel Canada Post has no record of was never actually bought — most likely the connection dropped
          during an older purchase. Buy the label again for those orders before telling the customer it is on its way.
        </div>`
@@ -5644,7 +5644,7 @@ function renderTrackingAuditResult(out, verdicts, summary) {
 
   out.style.display = 'block';
   out.innerHTML = `
-    <div style="font-size:var(--text-xs);font-weight:700;color:var(--text);margin-bottom:6px;">${escapeHtml(describeTrackingAudit(summary))}</div>
+    <div style="font-size:12.5px;font-weight:700;color:var(--os-ink);margin-bottom:6px;">${escapeHtml(describeTrackingAudit(summary))}</div>
     ${sorted.map(rowFor).join('')}
     ${advice}
   `;
@@ -5682,28 +5682,28 @@ async function checkCanadaPostAccountAndPinHandler() {
         : '<span class="pill amber sm">Sandbox Test Mode</span>';
 
       const rows = [];
-      rows.push(`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">${modePill}<span class="tnum" style="font-size:var(--text-xs);color:var(--text3);font-family:var(--font-mono);">${escapeHtml(audit.environment.hostname)}</span></div>`);
-      rows.push(`<div style="font-size:var(--text-xs);color:var(--text3);margin-top:6px;">${escapeHtml(audit.environment.description)}</div>`);
-      rows.push(`<div style="font-size:var(--text-xs);margin-top:8px;">Customer number: <span class="tnum" style="font-family:var(--font-mono);">${escapeHtml(audit.customerNumber || '—')}</span>${audit.configured ? '' : ' <span class="pill gray sm">not configured</span>'}</div>`);
+      rows.push(`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">${modePill}<span class="tnum" style="font-size:12.5px;color:var(--os-muted);font-family:var(--os-font);">${escapeHtml(audit.environment.hostname)}</span></div>`);
+      rows.push(`<div style="font-size:12.5px;color:var(--os-muted);margin-top:6px;">${escapeHtml(audit.environment.description)}</div>`);
+      rows.push(`<div style="font-size:12.5px;margin-top:8px;">Customer number: <span class="tnum" style="font-family:var(--os-font);">${escapeHtml(audit.customerNumber || '—')}</span>${audit.configured ? '' : ' <span class="pill gray sm">not configured</span>'}</div>`);
 
       audit.errors.forEach(e => {
-        rows.push(`<div style="font-size:var(--text-xs);color:var(--red,var(--text));margin-top:6px;">✕ ${escapeHtml(e)}</div>`);
+        rows.push(`<div style="font-size:12.5px;color:var(--os-text-bad);margin-top:6px;">✕ ${escapeHtml(e)}</div>`);
       });
       audit.warnings.forEach(w => {
-        rows.push(`<div style="font-size:var(--text-xs);color:var(--text3);margin-top:6px;">⚠ ${escapeHtml(w)}</div>`);
+        rows.push(`<div style="font-size:12.5px;color:var(--os-muted);margin-top:6px;">⚠ ${escapeHtml(w)}</div>`);
       });
       if (audit.ok && !audit.errors.length) {
-        rows.push('<div style="font-size:var(--text-xs);color:var(--green);margin-top:6px;">✓ Account settings look complete — labels will be attached to this customer number.</div>');
+        rows.push('<div style="font-size:12.5px;color:var(--os-text-good);margin-top:6px;">✓ Account settings look complete — labels will be attached to this customer number.</div>');
       }
 
       if (pin) {
         if (tracking && tracking.found) {
-          rows.push(`<div style="font-size:var(--text-xs);color:var(--green);margin-top:10px;">✓ Tracking PIN <span class="tnum" style="font-family:var(--font-mono);">${escapeHtml(tracking.pin)}</span> found at Canada Post${tracking.status ? ` — ${escapeHtml(tracking.status)}` : ''}.</div>`);
+          rows.push(`<div style="font-size:12.5px;color:var(--os-text-good);margin-top:10px;">✓ Tracking PIN <span class="tnum" style="font-family:var(--os-font);">${escapeHtml(tracking.pin)}</span> found at Canada Post${tracking.status ? ` — ${escapeHtml(tracking.status)}` : ''}.</div>`);
           if (tracking.expectedDeliveryDate) {
-            rows.push(`<div style="font-size:var(--text-xs);color:var(--text3);margin-top:3px;">Expected delivery: <span class="tnum">${escapeHtml(tracking.expectedDeliveryDate)}</span></div>`);
+            rows.push(`<div style="font-size:12.5px;color:var(--os-muted);margin-top:3px;">Expected delivery: <span class="tnum">${escapeHtml(tracking.expectedDeliveryDate)}</span></div>`);
           }
         } else {
-          rows.push(`<div style="font-size:var(--text-xs);color:var(--red,var(--text));margin-top:10px;">✕ Tracking PIN <span class="tnum" style="font-family:var(--font-mono);">${escapeHtml(pin)}</span> could not be confirmed. ${escapeHtml(trackingError)}</div>`);
+          rows.push(`<div style="font-size:12.5px;color:var(--os-text-bad);margin-top:10px;">✕ Tracking PIN <span class="tnum" style="font-family:var(--os-font);">${escapeHtml(pin)}</span> could not be confirmed. ${escapeHtml(trackingError)}</div>`);
         }
       }
 
@@ -5964,7 +5964,7 @@ function renderShippoIncotermHint() {
   }
   const incoterm = resolveShippoIncoterm(destCountry);
   if (destCountry === 'US' && incoterm !== 'DDP') {
-    hint.innerHTML = '<strong style="color:var(--red);">Canada Post rejects DDU labels to the US.</strong> Rates will still be quoted, but the purchase will fail — leave this on Auto or DDP for US destinations.';
+    hint.innerHTML = '<strong style="color:var(--os-text-bad);">Canada Post rejects DDU labels to the US.</strong> Rates will still be quoted, but the purchase will fail — leave this on Auto or DDP for US destinations.';
   } else if (incoterm === 'DDP') {
     hint.textContent = 'DDP: duties and taxes are billed to you, not collected from the buyer on delivery.';
   } else {
@@ -6014,7 +6014,7 @@ async function calculateZonosDutiesHandler({ shippingAmount, carrierName } = {})
       </div>
       <span class="pill gold" style="animation:pulse-glow 1.5s infinite ease-in-out;">Calculating...</span>
     </div>
-    <div style="font-size:var(--text-sm);color:var(--text3);margin-top:8px;">Fetching real-time landed cost quote from Zonos GraphQL API for destination (${escapeHtml(stCountryCode)})...</div>
+    <div style="font-size:13px;color:var(--os-muted);margin-top:8px;">Fetching real-time landed cost quote from Zonos GraphQL API for destination (${escapeHtml(stCountryCode)})...</div>
   `;
 
   const finalShippingAmount = typeof shippingAmount === 'number' ? shippingAmount : 15.00;
@@ -6092,7 +6092,7 @@ function renderZonosDutyCard(calc, { stCountryCode, qty, unitValue, hsCode, erro
     if (d.amount > 0) {
       dutyItemRows += `
     <div class="zonos-detail-row">
-      <span>${escapeHtml(d.description || 'Duty')} ${d.note ? `<small style="color:var(--text3);">(${escapeHtml(d.note)})</small>` : ''}</span>
+      <span>${escapeHtml(d.description || 'Duty')} ${d.note ? `<small style="color:var(--os-muted);">(${escapeHtml(d.note)})</small>` : ''}</span>
       <strong class="tnum">${d.amount.toFixed(2)} ${cur}</strong>
     </div>
   `;
@@ -6130,13 +6130,13 @@ function renderZonosDutyCard(calc, { stCountryCode, qty, unitValue, hsCode, erro
           <span class="zonos-duty-icon">🌐</span>
           <strong>Zonos Landed Cost &amp; Duties</strong>
         </div>
-        <div style="font-size:var(--text-xs);color:var(--text3);margin-top:2px;">
+        <div style="font-size:12.5px;color:var(--os-muted);margin-top:2px;">
           ${escapeHtml(stCountryCode || 'International')} · HS Code <span class="tnum">${escapeHtml(hsCode || '490199')}</span> · Declared <span class="tnum">${(qty * unitValue).toFixed(2)} ${cur}</span>
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:6px;">
         ${statusBadge}
-        <button class="btn sm tag" type="button" onclick="calculateZonosDutiesHandler()" style="font-size:var(--text-2xs);padding:3px 8px;" title="Refresh calculation">↻ Refresh</button>
+        <button class="btn sm tag" type="button" onclick="calculateZonosDutiesHandler()" style="font-size:12.5px;padding:3px 8px;" title="Refresh calculation">↻ Refresh</button>
       </div>
     </div>
 
@@ -6173,7 +6173,7 @@ function renderZonosDutyCard(calc, { stCountryCode, qty, unitValue, hsCode, erro
       </div>
     ` : ''}
 
-    ${errorNote ? `<div style="font-size:var(--text-2xs);color:var(--text3);margin-top:6px;font-style:italic;">Note: Using verified offline table (${escapeHtml(errorNote)})</div>` : ''}
+    ${errorNote ? `<div style="font-size:12.5px;color:var(--os-muted);margin-top:6px;font-style:italic;">Note: Using verified offline table (${escapeHtml(errorNote)})</div>` : ''}
   `;
 }
 
@@ -6652,15 +6652,15 @@ async function calculateCanadaPostRatesHandler() {
       <div class="cp-brand-badge">
         <span class="cp-flag-icon">🇨🇦</span>
         <div>
-          <strong style="font-size:var(--text-base);color:var(--text);">Canada Post Direct Rates</strong>
-          <div style="font-size:var(--text-xs);color:var(--text3);">Official Web Services Rating</div>
+          <strong style="font-size:14px;color:var(--os-ink);">Canada Post Direct Rates</strong>
+          <div style="font-size:12.5px;color:var(--os-muted);">Official Web Services Rating</div>
         </div>
       </div>
       <span class="pill gold" style="animation:pulse-glow 1.5s infinite ease-in-out;">Quoting live...</span>
     </div>
     <div style="padding:14px 0;display:flex;flex-direction:column;gap:8px;">
-      <div class="skeleton-line" style="height:44px;border-radius:var(--r);"></div>
-      <div class="skeleton-line" style="height:44px;border-radius:var(--r);"></div>
+      <div class="skeleton-line" style="height:44px;border-radius:var(--os-r-field);"></div>
+      <div class="skeleton-line" style="height:44px;border-radius:var(--os-r-field);"></div>
     </div>
   `;
 
@@ -6820,8 +6820,8 @@ function renderCanadaPostRatesCard(quotes, { stCountryCode, isOffline, isDisable
   const isUsBound = String(stCountryCode || '').toUpperCase() === 'US';
 
   const retailNote = usedRetailFallback ? `
-    <div class="cp-rate-note" style="margin-bottom:12px;padding:10px 14px;background:var(--surface-sunken);border:var(--stroke-hair) solid var(--border);border-radius:var(--r);font-size:var(--text-sm);color:var(--text2);line-height:1.5;">
-      <div style="display:flex;align-items:center;gap:6px;font-weight:700;color:var(--text);margin-bottom:2px;">
+    <div class="cp-rate-note" style="margin-bottom:12px;padding:10px 14px;background:var(--os-inset);border:1px solid var(--os-hair);border-radius:var(--os-r-field);font-size:13px;color:var(--os-second);line-height:1.5;">
+      <div style="display:flex;align-items:center;gap:6px;font-weight:700;color:var(--os-ink);margin-bottom:2px;">
         <span>🛒</span>
         <span>Showing Canada Post Published Retail (Counter) Rates</span>
       </div>
@@ -6851,16 +6851,16 @@ function renderCanadaPostRatesCard(quotes, { stCountryCode, isOffline, isDisable
   const rateRows = (quotes || []).map(q => `
     <div class="cp-rate-row">
       <div style="flex:1;min-width:180px;">
-        <div style="font-weight:700;font-size:var(--text-base);color:var(--text);">${escapeHtml(q.serviceName)}</div>
-        <div style="font-size:var(--text-xs);color:var(--text3);margin-top:3px;display:flex;align-items:center;gap:6px;">
+        <div style="font-weight:700;font-size:14px;color:var(--os-ink);">${escapeHtml(q.serviceName)}</div>
+        <div style="font-size:12.5px;color:var(--os-muted);margin-top:3px;display:flex;align-items:center;gap:6px;">
           <span>⏱️ ${escapeHtml(q.estimatedSpeed || 'Standard')}</span>
           ${q.deliveryDate ? `<span>· Est. ${escapeHtml(q.deliveryDate)}</span>` : ''}
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
         <div style="text-align:right;">
-          <strong class="tnum" style="font-size:var(--text-md);color:var(--text);font-weight:800;">${q.totalPrice.toFixed(2)} CAD</strong>
-          ${q.taxes > 0 ? `<div class="tnum" style="font-size:var(--text-2xs);color:var(--text3);">incl. ${q.taxes.toFixed(2)} tax</div>` : ''}
+          <strong class="tnum" style="font-size:15px;color:var(--os-ink);font-weight:800;">${q.totalPrice.toFixed(2)} CAD</strong>
+          ${q.taxes > 0 ? `<div class="tnum" style="font-size:12.5px;color:var(--os-muted);">incl. ${q.taxes.toFixed(2)} tax</div>` : ''}
           ${rateCoverageTagHtml(q.totalPrice, customerPaid)}
         </div>
         <button class="btn sm gold cp-buy-btn" type="button"
@@ -6879,8 +6879,8 @@ function renderCanadaPostRatesCard(quotes, { stCountryCode, isOffline, isDisable
       <div class="cp-brand-badge">
         <span class="cp-flag-icon">🇨🇦</span>
         <div>
-          <strong style="font-size:var(--text-base);color:var(--text);">Canada Post Direct Rates &amp; Labels</strong>
-          <div style="font-size:var(--text-xs);color:var(--text3);">Destination: <strong>${escapeHtml(stCountryCode || 'CA')}</strong> (${(quotes || []).length} available)</div>
+          <strong style="font-size:14px;color:var(--os-ink);">Canada Post Direct Rates &amp; Labels</strong>
+          <div style="font-size:12.5px;color:var(--os-muted);">Destination: <strong>${escapeHtml(stCountryCode || 'CA')}</strong> (${(quotes || []).length} available)</div>
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
@@ -6898,7 +6898,7 @@ function renderCanadaPostRatesCard(quotes, { stCountryCode, isOffline, isDisable
       ${rateRows ? coverageNote : ''}
       ${rateRows || `<div class="cp-rate-empty">${emptyStateHtml}</div>`}
     </div>
-    ${errorNote ? `<div style="font-size:var(--text-xs);color:var(--text3);margin-top:8px;font-style:italic;">Note: ${escapeHtml(errorNote)}</div>` : ''}
+    ${errorNote ? `<div style="font-size:12.5px;color:var(--os-muted);margin-top:8px;font-style:italic;">Note: ${escapeHtml(errorNote)}</div>` : ''}
     <div id="cp-purchased-label-panel" style="display:none;"></div>
   `;
 }
@@ -6940,7 +6940,7 @@ function showArchivedCanadaPostLabels() {
 
   if (!labels.length) {
     out.innerHTML = `
-      <div style="font-size:var(--text-xs);color:var(--text3);line-height:1.5;">
+      <div style="font-size:12.5px;color:var(--os-muted);line-height:1.5;">
         No labels stored on this device yet. Every label you buy from here is kept automatically,
         so you can reprint it later even with no internet.
       </div>`;
@@ -6948,14 +6948,14 @@ function showArchivedCanadaPostLabels() {
   }
 
   const rows = labels.map(l => `
-    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-top:var(--stroke-hair) solid var(--border-subtle,var(--border));">
-      <span class="tnum" style="font-family:var(--font-mono);font-size:var(--text-xs);">${escapeHtml(l.trackingPin || l.pin)}</span>
-      ${l.orderNum ? `<span style="font-size:var(--text-xs);color:var(--text3);">${escapeHtml(l.orderNum)}</span>` : ''}
-      ${l.destinationName ? `<span style="font-size:var(--text-xs);color:var(--text3);">→ ${escapeHtml(l.destinationName)}${l.destinationCountry ? ` (${escapeHtml(l.destinationCountry)})` : ''}</span>` : ''}
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--os-hair);">
+      <span class="tnum" style="font-family:var(--os-font);font-size:12.5px;">${escapeHtml(l.trackingPin || l.pin)}</span>
+      ${l.orderNum ? `<span style="font-size:12.5px;color:var(--os-muted);">${escapeHtml(l.orderNum)}</span>` : ''}
+      ${l.destinationName ? `<span style="font-size:12.5px;color:var(--os-muted);">→ ${escapeHtml(l.destinationName)}${l.destinationCountry ? ` (${escapeHtml(l.destinationCountry)})` : ''}</span>` : ''}
       <button class="btn sm tag cp-label-action-btn" type="button" style="margin-left:auto;min-height:36px;padding:6px 12px;" onclick="reprintArchivedCanadaPostLabel(${jsArg(l.pin)})" title="Reopen and reprint this label">
         🖨️ Reprint
       </button>
-      <button class="btn sm tag cp-label-action-btn" type="button" style="min-height:36px;padding:6px 12px;color:var(--red);" onclick="voidCanadaPostLabelAction(${jsArg(l.pin)})" title="Void and refund label">
+      <button class="btn sm tag cp-label-action-btn" type="button" style="min-height:36px;padding:6px 12px;color:var(--os-text-bad);" onclick="voidCanadaPostLabelAction(${jsArg(l.pin)})" title="Void and refund label">
         ↩️ Void
       </button>
     </div>
@@ -6963,18 +6963,18 @@ function showArchivedCanadaPostLabels() {
 
   const unmanifestedCount = labels.filter(l => !l.isSimulated && l.manifestRequired && l.shipmentStatus !== 'transmitted').length;
   const manifestBanner = unmanifestedCount > 0 ? `
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:6px 0 8px;padding:8px 10px;border-radius:var(--radius-sm);border:var(--stroke-hair) solid var(--amber);background:rgba(217,119,6,0.08);">
-      <span style="font-size:var(--text-xs);color:var(--text);"><strong>${unmanifestedCount}</strong> label${unmanifestedCount === 1 ? '' : 's'} waiting for manifest transmission</span>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:6px 0 8px;padding:8px 10px;border-radius:var(--os-r-field);border:1px solid var(--os-text-warn);background:rgba(217,119,6,0.08);">
+      <span style="font-size:12.5px;color:var(--os-ink);"><strong>${unmanifestedCount}</strong> label${unmanifestedCount === 1 ? '' : 's'} waiting for manifest transmission</span>
       <button class="btn sm gold cp-label-action-btn" type="button" data-action="ship.transmitManifest" title="Transmit pending shipments to Canada Post and print the manifest">
         📑 Transmit Manifest
       </button>
     </div>` : '';
 
   out.innerHTML = `
-    <div style="font-size:var(--text-xs);font-weight:700;color:var(--text);margin-bottom:4px;">
+    <div style="font-size:12.5px;font-weight:700;color:var(--os-ink);margin-bottom:4px;">
       ${labels.length} label${labels.length === 1 ? '' : 's'} stored on this device
     </div>
-    <div style="font-size:var(--text-xs);color:var(--text3);margin-bottom:4px;">These reprint without internet — the postage is already paid.</div>
+    <div style="font-size:12.5px;color:var(--os-muted);margin-bottom:4px;">These reprint without internet — the postage is already paid.</div>
     ${manifestBanner}
     ${rows}
   `;
@@ -7019,10 +7019,10 @@ async function showCanadaPostLabelModal(shipmentContext) {
           <div style="display:flex;align-items:center;gap:10px;min-width:0;">
             <span style="font-size:20px;" aria-hidden="true">🇨🇦</span>
             <div style="min-width:0;">
-              <strong id="cp-label-modal-title" style="font-size:14px;color:var(--text);">Canada Post Shipping Label</strong>
-              <div style="font-size:var(--text-xs);color:var(--text3);margin-top:2px;">
+              <strong id="cp-label-modal-title" style="font-size:14px;color:var(--os-ink);">Canada Post Shipping Label</strong>
+              <div style="font-size:12.5px;color:var(--os-muted);margin-top:2px;">
                 ${cleanPin
-                  ? `Tracking PIN: <strong class="tnum" style="color:var(--text);letter-spacing:0.5px;">${escapeHtml(cleanPin)}</strong>`
+                  ? `Tracking PIN: <strong class="tnum" style="color:var(--os-ink);letter-spacing:0.5px;">${escapeHtml(cleanPin)}</strong>`
                   : 'No tracking number on this shipment'}
               </div>
             </div>
@@ -7035,7 +7035,7 @@ async function showCanadaPostLabelModal(shipmentContext) {
         </div>
         <div class="cp-label-modal-body">
           <div id="cp-label-preview-container" class="cp-label-preview-container">
-            <div class="skeleton-line" style="height:420px;border-radius:var(--r);"></div>
+            <div class="skeleton-line" style="height:420px;border-radius:var(--os-r-field);"></div>
           </div>
         </div>
         <div class="cp-label-modal-footer">
@@ -7055,11 +7055,11 @@ async function showCanadaPostLabelModal(shipmentContext) {
                 <span aria-hidden="true">📋</span>
                 <span>Copy PIN</span>
               </button>
-              <a href="${escapeHtml(trackingUrl)}" target="_blank" rel="noopener noreferrer" class="btn sm tag cp-label-action-btn" style="text-decoration:none;color:var(--text);">
+              <a href="${escapeHtml(trackingUrl)}" target="_blank" rel="noopener noreferrer" class="btn sm tag cp-label-action-btn" style="text-decoration:none;color:var(--os-ink);">
                 <span aria-hidden="true">🔍</span>
                 <span>Track Parcel</span>
               </a>
-              <button class="btn sm tag cp-label-action-btn" type="button" style="color:var(--red);" onclick="voidCanadaPostLabelAction(${jsArg(cleanPin)})" title="Cancel and request postage refund">
+              <button class="btn sm tag cp-label-action-btn" type="button" style="color:var(--os-text-bad);" onclick="voidCanadaPostLabelAction(${jsArg(cleanPin)})" title="Cancel and request postage refund">
                 <span aria-hidden="true">↩️</span>
                 <span>Void & Refund</span>
               </button>
@@ -7699,12 +7699,12 @@ async function buyCanadaPostLabelHandler(serviceCode, serviceName, quotedPrice, 
         labelPanel.style.display = 'block';
 
         labelPanel.innerHTML = `
-          <div class="cp-purchased-panel"${isSim ? ' style="border-color:var(--amber,var(--border));"' : ''}>
+          <div class="cp-purchased-panel"${isSim ? ' style="border-color:var(--os-text-warn);"' : ''}>
             ${isSim ? `
-              <div style="display:flex;align-items:flex-start;gap:10px;margin-bottom:12px;padding:10px 14px;background:var(--surface-card);border:var(--stroke-hair) solid var(--amber,var(--border));border-radius:var(--r);">
-                <span style="font-size:var(--text-lg);line-height:1.1;" aria-hidden="true">🧪</span>
-                <div style="font-size:var(--text-xs);color:var(--text3);line-height:1.5;">
-                  <strong style="font-size:var(--text-sm);color:var(--text);">This was a test run — nothing was bought and nothing was charged.</strong><br>
+              <div style="display:flex;align-items:flex-start;gap:10px;margin-bottom:12px;padding:10px 14px;background:var(--os-tile);border:1px solid var(--os-text-warn);border-radius:var(--os-r-field);">
+                <span style="font-size:19px;line-height:1.1;" aria-hidden="true">🧪</span>
+                <div style="font-size:12.5px;color:var(--os-muted);line-height:1.5;">
+                  <strong style="font-size:13px;color:var(--os-ink);">This was a test run — nothing was bought and nothing was charged.</strong><br>
                   ${escapeHtml(result.simulationReason || 'Canada Post could not be reached.')}
                   The number below will not scan, and the label is a practice copy that Canada Post will not accept at the counter.
                   The order and the postage entry it created are both marked as a test so you can find and clear them.
@@ -7713,11 +7713,11 @@ async function buyCanadaPostLabelHandler(serviceCode, serviceName, quotedPrice, 
             ` : ''}
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
               <div style="display:flex;align-items:center;gap:10px;">
-                <span style="font-size:var(--text-xl);color:${isSim ? 'var(--amber,var(--text3))' : 'var(--green)'};">${isSim ? '🧪' : '✓'}</span>
+                <span style="font-size:24px;color:${isSim ? 'var(--os-text-warn)' : 'var(--os-text-good)'};">${isSim ? '🧪' : '✓'}</span>
                 <div>
-                  <strong style="color:${isSim ? 'var(--amber,var(--text))' : 'var(--green)'};font-size:14px;">${isSim ? 'Test label created' : 'Label purchased'}</strong>
-                  <div style="font-size:var(--text-xs);color:var(--text3);margin-top:2px;">
-                    ${isSim ? 'Reference' : 'Tracking PIN'}: <strong class="tnum" style="color:var(--text);font-size:var(--text-sm);">${escapeHtml(result.trackingPin || '—')}</strong>
+                  <strong style="color:${isSim ? 'var(--os-text-warn)' : 'var(--os-text-good)'};font-size:14px;">${isSim ? 'Test label created' : 'Label purchased'}</strong>
+                  <div style="font-size:12.5px;color:var(--os-muted);margin-top:2px;">
+                    ${isSim ? 'Reference' : 'Tracking PIN'}: <strong class="tnum" style="color:var(--os-ink);font-size:13px;">${escapeHtml(result.trackingPin || '—')}</strong>
                     · ${isSim ? 'Would cost' : 'Charged'} <strong class="tnum">$${chargedPrice.toFixed(2)} CAD</strong>${priceIsConfirmed ? '' : ' (quoted)'}
                   </div>
                 </div>
@@ -7736,15 +7736,15 @@ async function buyCanadaPostLabelHandler(serviceCode, serviceName, quotedPrice, 
             </div>
             ${nextOrderCardHtml(selectedOrderNumber)}
             ${result.manifestRequired && !isSim ? `
-              <div style="margin-top:12px;padding:12px 14px;background:var(--surface-card);border:var(--stroke-hair) solid var(--amber,var(--border));border-radius:var(--r);display:flex;align-items:flex-start;gap:10px;">
-                <span style="font-size:var(--text-lg);line-height:1.1;" aria-hidden="true">📋</span>
-                <div style="font-size:var(--text-xs);color:var(--text3);line-height:1.5;">
+              <div style="margin-top:12px;padding:12px 14px;background:var(--os-tile);border:1px solid var(--os-text-warn);border-radius:var(--os-r-field);display:flex;align-items:flex-start;gap:10px;">
+                <span style="font-size:19px;line-height:1.1;" aria-hidden="true">📋</span>
+                <div style="font-size:12.5px;color:var(--os-muted);line-height:1.5;">
                   ${result.manifestSignal === 'unknown' ? `
-                    <strong style="font-size:var(--text-sm);color:var(--text);">Canada Post did not say whether this parcel needs a manifest.</strong><br>
+                    <strong style="font-size:13px;color:var(--os-ink);">Canada Post did not say whether this parcel needs a manifest.</strong><br>
                     A manifest is one summary sheet that goes with a batch of parcels. Sending one when it
                     is not needed costs nothing, so send it to be safe.
                   ` : `
-                    <strong style="font-size:var(--text-sm);color:var(--text);">This parcel needs a manifest before you drop it off.</strong><br>
+                    <strong style="font-size:13px;color:var(--os-ink);">This parcel needs a manifest before you drop it off.</strong><br>
                     A manifest is one summary sheet Canada Post wants alongside parcels like this one.
                     If the parcel is handed over without it, Canada Post adds an extra charge to it later.
                   `}
@@ -7758,27 +7758,27 @@ async function buyCanadaPostLabelHandler(serviceCode, serviceName, quotedPrice, 
               </div>
             ` : ''}
             ${declarationId && isSim ? `
-              <div style="margin-top:12px;padding:10px 14px;background:var(--surface-card);border:var(--stroke-hair) solid var(--border);border-radius:var(--r);font-size:var(--text-xs);color:var(--text3);line-height:1.5;">
-                <strong style="font-size:var(--text-sm);color:var(--text);">Practice run — nothing was linked.</strong><br>
+              <div style="margin-top:12px;padding:10px 14px;background:var(--os-tile);border:1px solid var(--os-hair);border-radius:var(--os-r-field);font-size:12.5px;color:var(--os-muted);line-height:1.5;">
+                <strong style="font-size:13px;color:var(--os-ink);">Practice run — nothing was linked.</strong><br>
                 Declaration <span class="tnum" style="font-weight:700;">${escapeHtml(declarationId)}</span> was not
                 spent and no real parcel exists. Do not take this to the counter.
               </div>
             ` : ''}
             ${declarationId && !isSim ? `
-              <div style="margin-top:12px;padding:14px;background:var(--surface-card);border:var(--stroke-hair) solid var(--green);border-radius:var(--r);">
+              <div style="margin-top:12px;padding:14px;background:var(--os-tile);border:1px solid var(--os-text-good);border-radius:var(--os-r-field);">
                 <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
-                  <span style="font-size:var(--text-lg);" aria-hidden="true">🇺🇸</span>
-                  <strong style="font-size:var(--text-base);color:var(--green);">U.S. duty is prepaid and attached to this parcel</strong>
+                  <span style="font-size:19px;" aria-hidden="true">🇺🇸</span>
+                  <strong style="font-size:14px;color:var(--os-text-good);">U.S. duty is prepaid and attached to this parcel</strong>
                 </div>
 
-                <div style="display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:var(--text-xs);margin-bottom:10px;">
-                  <span style="color:var(--text3);">Declaration ID</span>
-                  <span class="tnum" style="font-weight:700;color:var(--text);letter-spacing:1px;">${escapeHtml(declarationId)}</span>
-                  <span style="color:var(--text3);">Tracking number</span>
-                  <span class="tnum" style="font-weight:700;color:var(--text);letter-spacing:1px;">${escapeHtml(result.trackingPin || '—')}</span>
+                <div style="display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:12.5px;margin-bottom:10px;">
+                  <span style="color:var(--os-muted);">Declaration ID</span>
+                  <span class="tnum" style="font-weight:700;color:var(--os-ink);letter-spacing:1px;">${escapeHtml(declarationId)}</span>
+                  <span style="color:var(--os-muted);">Tracking number</span>
+                  <span class="tnum" style="font-weight:700;color:var(--os-ink);letter-spacing:1px;">${escapeHtml(result.trackingPin || '—')}</span>
                 </div>
 
-                <div style="font-size:var(--text-xs);color:var(--text3);line-height:1.6;">
+                <div style="font-size:12.5px;color:var(--os-muted);line-height:1.6;">
                   ${result.declarationSignal === 'issued' ? `
                     Canada Post returned this Declaration ID with the label, which means it has recorded
                     the duty against this parcel.
@@ -7789,8 +7789,8 @@ async function buyCanadaPostLabelHandler(serviceCode, serviceName, quotedPrice, 
                   `}
                 </div>
 
-                <div style="margin-top:10px;padding-top:10px;border-top:var(--stroke-hair) solid var(--border);font-size:var(--text-xs);color:var(--text3);line-height:1.6;">
-                  <strong style="color:var(--text);font-size:var(--text-sm);">Before the counter:</strong>
+                <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--os-hair);font-size:12.5px;color:var(--os-muted);line-height:1.6;">
+                  <strong style="color:var(--os-ink);font-size:13px;">Before the counter:</strong>
                   <div style="margin-top:4px;">1. Print this label and tape it to the parcel.</div>
                   ${result.manifestRequired ? `
                     <div style="margin-top:2px;">2. Send the manifest — see the note above. Handing the parcel over without it earns a surcharge.</div>
@@ -7800,8 +7800,8 @@ async function buyCanadaPostLabelHandler(serviceCode, serviceName, quotedPrice, 
                   `}
                 </div>
 
-                <div style="margin-top:10px;padding-top:10px;border-top:var(--stroke-hair) solid var(--border);font-size:var(--text-xs);color:var(--text3);line-height:1.6;">
-                  <strong style="color:var(--text);font-size:var(--text-sm);">Want it confirmed by Zonos?</strong>
+                <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--os-hair);font-size:12.5px;color:var(--os-muted);line-height:1.6;">
+                  <strong style="color:var(--os-ink);font-size:13px;">Want it confirmed by Zonos?</strong>
                   Open your Prepay order history — <span class="tnum" style="font-weight:700;">${escapeHtml(result.trackingPin || 'the tracking number')}</span>
                   should now be showing beside declaration <span class="tnum" style="font-weight:700;">${escapeHtml(declarationId)}</span>.
                   That pairing is Zonos confirming it too, and it is the only check that does not rely on this app.
@@ -7818,10 +7818,10 @@ async function buyCanadaPostLabelHandler(serviceCode, serviceName, quotedPrice, 
               </div>
             ` : ''}
             ${result.declarationSignal === 'missing' && !isSim ? `
-              <div style="margin-top:12px;padding:12px 14px;background:var(--surface-card);border:var(--stroke-hair) solid var(--red,var(--border));border-radius:var(--r);display:flex;align-items:flex-start;gap:10px;">
-                <span style="font-size:var(--text-lg);line-height:1.1;" aria-hidden="true">🇺🇸</span>
-                <div style="font-size:var(--text-xs);color:var(--text3);line-height:1.5;">
-                  <strong style="font-size:var(--text-sm);color:var(--text);">This U.S. parcel has no duty declaration, so the duty is not paid.</strong><br>
+              <div style="margin-top:12px;padding:12px 14px;background:var(--os-tile);border:1px solid var(--os-text-bad);border-radius:var(--os-r-field);display:flex;align-items:flex-start;gap:10px;">
+                <span style="font-size:19px;line-height:1.1;" aria-hidden="true">🇺🇸</span>
+                <div style="font-size:12.5px;color:var(--os-muted);line-height:1.5;">
+                  <strong style="font-size:13px;color:var(--os-ink);">This U.S. parcel has no duty declaration, so the duty is not paid.</strong><br>
                   U.S. customs can hold the parcel or bill your customer for the duty on delivery.
                   Buy a declaration in the Zonos Prepay app and add its ID before you drop this parcel
                   off, or save your Zonos account key in Settings so every future U.S. label gets one
@@ -8077,15 +8077,15 @@ function renderShippoDiagnostics(data, fallbackMessage) {
     }
     detailsHtml = `<ul style="margin:12px 0 0; padding-left:18px; text-align:left; line-height:1.55;">${listItemsHtml}</ul>`;
   } else {
-    detailsHtml = `<div style="margin-top:12px; font-size:var(--text-sm); line-height:1.55;">${escapeHtml(fallbackMessage)}</div>`;
+    detailsHtml = `<div style="margin-top:12px; font-size:13px; line-height:1.55;">${escapeHtml(fallbackMessage)}</div>`;
   }
 
   return `
-    <div style="text-align:center; padding:3rem 1rem; color:var(--text3);">
+    <div style="text-align:center; padding:3rem 1rem; color:var(--os-muted);">
       <div style="font-size:32px; margin-bottom:12px;">⚠️</div>
       <div>No rates were returned by Shippo.</div>
       ${detailsHtml}
-      <div style="margin-top:12px; font-size:var(--text-sm); line-height:1.55; color:var(--text3);">The API key was accepted because Shippo created a shipment response; this usually points to address validation, unsupported origin/destination service, package specs, or missing/enabled carrier accounts rather than a bad key.</div>
+      <div style="margin-top:12px; font-size:13px; line-height:1.55; color:var(--os-muted);">The API key was accepted because Shippo created a shipment response; this usually points to address validation, unsupported origin/destination service, package specs, or missing/enabled carrier accounts rather than a bad key.</div>
     </div>`;
 }
 
@@ -8794,7 +8794,7 @@ function renderBatchShipping() {
     const tickable = canTick(row) && !locked;
     const price = row.rate
       ? `${escapeHtml(row.rate.provider)} ${escapeHtml(row.rate.servicelevel?.name || '')}<br><strong>$${parseFloat(row.rate.amount).toFixed(2)} ${escapeHtml(row.rate.currency || '')}</strong>`
-      : '<span style="color:var(--text3);">—</span>';
+      : '<span style="color:var(--os-muted);">—</span>';
     let action = '';
     if (row.status === 'held' || row.status === 'failed') {
       action = `<button class="btn sm ink" type="button" onclick="openBatchRowInForm(${i})">Open in form</button>`;
@@ -8804,8 +8804,8 @@ function renderBatchShipping() {
     }
     return `<tr>
       <td><input type="checkbox" aria-label="Include order ${escapeHtml(row.orderNumber)}" ${row.selected && (tickable || row.status === 'bought' || row.status === 'buying') ? 'checked' : ''} ${tickable ? '' : 'disabled'} onchange="toggleBatchRow(${i}, this.checked)" style="width:20px;height:20px;"></td>
-      <td><strong>${escapeHtml(row.orderNumber)}</strong> · ${escapeHtml(entry.shipName || '')}${row.website ? ' <span class="chip-status sm gray" title="Packed on the website as a rule — tick it only if you are buying its postage here">Website order</span>' : ''}<br><span style="color:var(--text3);font-size:var(--text-sm);">${escapeHtml(batchRowPlace(entry))}</span></td>
-      <td>${BATCH_STATUS_PILLS[row.status] || ''}${row.reason ? `<div style="font-size:var(--text-sm);color:var(--text2);margin-top:4px;line-height:1.4;">${escapeHtml(row.reason)}</div>` : ''}${row.tracking ? `<div style="font-size:var(--text-sm);margin-top:4px;">Tracking ${escapeHtml(row.tracking)}</div>` : ''}</td>
+      <td><strong>${escapeHtml(row.orderNumber)}</strong> · ${escapeHtml(entry.shipName || '')}${row.website ? ' <span class="chip-status sm gray" title="Packed on the website as a rule — tick it only if you are buying its postage here">Website order</span>' : ''}<br><span style="color:var(--os-muted);font-size:13px;">${escapeHtml(batchRowPlace(entry))}</span></td>
+      <td>${BATCH_STATUS_PILLS[row.status] || ''}${row.reason ? `<div style="font-size:13px;color:var(--os-second);margin-top:4px;line-height:1.4;">${escapeHtml(row.reason)}</div>` : ''}${row.tracking ? `<div style="font-size:13px;margin-top:4px;">Tracking ${escapeHtml(row.tracking)}</div>` : ''}</td>
       <td class="r" style="font-family:inherit;">${price}</td>
       <td>${action}</td>
     </tr>`;
@@ -9289,10 +9289,10 @@ function labelRefundControlHtml(expense) {
   if (state === 'refunded') return '<span class="pill gray">✓ Refunded</span>';
   if (state === 'requested') {
     return `<span class="pill amber">● Refund requested</span>
-      <button class="btn sm ghost" style="font-size:var(--text-2xs); padding:3px 8px;" onclick="markLabelRefundArrived(${jsArg(postageExpenseKey(expense))})" title="Record the refund once the money is back">Refund arrived</button>`;
+      <button class="btn sm ghost" style="font-size:12.5px; padding:3px 8px;" onclick="markLabelRefundArrived(${jsArg(postageExpenseKey(expense))})" title="Record the refund once the money is back">Refund arrived</button>`;
   }
   if (!canRequestRefund(expense, expenses)) return '';
-  return `<button class="btn sm ghost" style="font-size:var(--text-2xs); padding:3px 8px; color:var(--text3);" onclick="requestLabelRefund(${jsArg(postageExpenseKey(expense))})" title="Cancel an unused label and get the postage back">↩ Refund label</button>`;
+  return `<button class="btn sm ghost" style="font-size:12.5px; padding:3px 8px; color:var(--os-muted);" onclick="requestLabelRefund(${jsArg(postageExpenseKey(expense))})" title="Cancel an unused label and get the postage back">↩ Refund label</button>`;
 }
 
 // ── RATE FORM READINESS ──────────────────────────────────────────────────
@@ -9661,11 +9661,11 @@ async function calculateShippoRates() {
           for (const [key, val] of Object.entries(errData)) {
             errors.push(`${escapeHtml(key)}: ${escapeHtml(Array.isArray(val) ? val.join(', ') : JSON.stringify(val))}`);
           }
-          errMsg += `<br><span style="font-size:var(--text-sm); font-weight:normal; display:block; margin-top:8px;">${errors.join('<br>')}</span>`;
+          errMsg += `<br><span style="font-size:13px; font-weight:normal; display:block; margin-top:8px;">${errors.join('<br>')}</span>`;
         }
       }
       if (list) {
-        list.innerHTML = `<div class="card" style="border-color:var(--red); background:var(--red-bg); padding:1rem; color:var(--red); font-size:var(--text-base); font-weight:600; line-height:1.45;">${errMsg}</div>`;
+        list.innerHTML = `<div class="card" style="border-color:var(--os-text-bad); background:var(--os-red); padding:1rem; color:var(--os-text-bad); font-size:14px; font-weight:600; line-height:1.45;">${errMsg}</div>`;
         list.style.display = 'flex';
       }
       return;
@@ -9756,7 +9756,7 @@ async function calculateShippoRates() {
           <div class="rate-card">
             <div class="rate-info">
               <div class="rate-logo">
-                ${logoUrl ? `<img src="${escapeHtml(logoUrl)}" alt="${escapeHtml(r.provider)}">` : `<span style="font-size:var(--text-3xs); font-weight:700;">${escapeHtml(String(r.provider || '').slice(0, 3))}</span>`}
+                ${logoUrl ? `<img src="${escapeHtml(logoUrl)}" alt="${escapeHtml(r.provider)}">` : `<span style="font-size:12.5px; font-weight:700;">${escapeHtml(String(r.provider || '').slice(0, 3))}</span>`}
               </div>
               <div class="rate-details">
                 <div style="display:flex; align-items:center; gap:8px;">
@@ -9811,7 +9811,7 @@ async function calculateShippoRates() {
     console.error(err);
     if (loading) loading.style.display = 'none';
     if (list) {
-      list.innerHTML = `<div class="card" style="border-color:var(--red); background:var(--red-bg); padding:1rem; color:var(--red); font-weight:600; font-size:var(--text-base);">❌ Error fetching rates: ${escapeHtml(err.message)}</div>`;
+      list.innerHTML = `<div class="card" style="border-color:var(--os-text-bad); background:var(--os-red); padding:1rem; color:var(--os-text-bad); font-weight:600; font-size:14px;">❌ Error fetching rates: ${escapeHtml(err.message)}</div>`;
       list.style.display = 'flex';
     }
   }
@@ -11385,7 +11385,7 @@ function buildShippingPnLHtml(allOrders, relevantExpenses, shippoExpenses, bookF
           </div>
           <div style="display:flex; flex-direction:column; align-items:flex-end; gap:8px;">
             <div style="display:flex; align-items:center; gap:8px;">
-              <button class="btn sm gold" id="ship-bc-sync-btn" onclick="triggerBigCartelShippingSync()" style="height:38px; padding:0 16px; display:inline-flex; align-items:center; gap:6px; font-size:var(--text-sm); font-weight:700; border-radius:var(--r-pill); border:var(--stroke-hair) solid rgba(232, 64, 42,0.3); background:var(--gold-bg); color:var(--gold-text); cursor:pointer; transition:all 0.2s;">
+              <button class="btn" id="ship-bc-sync-btn" onclick="triggerBigCartelShippingSync()">
                 <span>🔄</span> Sync Big Cartel Shipping
               </button>
               <a class="shipping-pnl-action" href="#shipping-pnl-ledger">Review reconciliation</a>
@@ -11429,7 +11429,6 @@ function buildShippingPnLHtml(allOrders, relevantExpenses, shippoExpenses, bookF
             <span class="toolbar-label">Search</span>
             <div style="position:relative; display:inline-flex; align-items:center;">
               <input type="search" id="ship-analysis-search" placeholder="Order #, name..." value="${escapeHtml(shipAnalysisSearchQuery)}" oninput="onShipAnalysisSearch(this.value)" class="pill-search-input">
-              <span class="pill-search-icon">🔍</span>
             </div>
           </div>
         </div>
@@ -11457,7 +11456,7 @@ function buildShippingPnLHtml(allOrders, relevantExpenses, shippoExpenses, bookF
         </div>
         <section class="shipping-pnl-attention" aria-labelledby="shipping-pnl-attention-title">
           <div>
-            <p class="shipping-pnl-eyebrow">Needs attention</p>
+            <p class="shipping-pnl-eyebrow">Needs you</p>
             <h3 id="shipping-pnl-attention-title">Keep margins trustworthy</h3>
           </div>
           <div class="shipping-pnl-attention-item">
@@ -11471,8 +11470,8 @@ function buildShippingPnLHtml(allOrders, relevantExpenses, shippoExpenses, bookF
     `;
   } else {
     pnlHtml = `
-      <div class="shipping-pnl-dashboard" style="margin-bottom: var(--shipping-pnl-space-4); overflow: hidden;">
-        <header class="shipping-pnl-header" style="padding: var(--shipping-pnl-space-4) var(--shipping-pnl-space-5) var(--shipping-pnl-space-3);">
+      <div class="shipping-pnl-dashboard" style="margin-bottom: 24px; overflow: hidden;">
+        <header class="shipping-pnl-header" style="padding: 24px 32px 20px;">
           <div>
             <span class="shipping-pnl-eyebrow" style="margin-bottom:4px;">Author finance</span>
             <h2 style="font-size: 1.8rem;">Shipping performance</h2>
@@ -11512,7 +11511,6 @@ function buildShippingPnLHtml(allOrders, relevantExpenses, shippoExpenses, bookF
             <span class="toolbar-label">Search</span>
             <div style="position:relative; display:inline-flex; align-items:center;">
               <input type="search" id="ship-analysis-search" placeholder="Order #, name..." value="${escapeHtml(shipAnalysisSearchQuery)}" oninput="onShipAnalysisSearch(this.value)" class="pill-search-input">
-              <span class="pill-search-icon">🔍</span>
             </div>
           </div>
         </div>
@@ -11573,7 +11571,7 @@ function buildShippingCarrierScorecardHtml(allOrders, relevantExpenses) {
     const rowClass = isActive ? 'active-insight-row' : '';
     carrierRows += `
       <tr class="insight-clickable-row ${rowClass}" onclick="toggleShipAnalysisCarrierFilter(${jsArg(provider)})" title="Click to filter ledger by ${escapeHtml(provider)}">
-        <td style="font-weight:600; color:var(--text2); display:flex; align-items:center; gap:8px;">
+        <td style="font-weight:600; color:var(--os-second); display:flex; align-items:center; gap:8px;">
           ${isActive ? '<span class="insight-active-dot"></span>' : ''}
           ${escapeHtml(provider)}
         </td>
@@ -11666,34 +11664,34 @@ function buildShippingRegionSplitHtml(allOrders, shippoExpenses) {
       </thead>
       <tbody>
         <tr class="insight-clickable-row ${caRowClass}" onclick="toggleShipAnalysisRegionFilter('CA')" title="Click to filter ledger by Canadian">
-          <td style="font-weight:600; color:var(--text2); display:flex; align-items:center; gap:8px;">
+          <td style="font-weight:600; color:var(--os-second); display:flex; align-items:center; gap:8px;">
             ${isCaActive ? '<span class="insight-active-dot"></span>' : ''}
             🇨🇦 Canadian
           </td>
           <td style="text-align:center;">${caCount}</td>
           <td style="text-align:right;">${caRevenue.toFixed(2)} CAD</td>
           <td style="text-align:right;">${caCost.toFixed(2)} CAD</td>
-          <td style="text-align:right; font-weight:700; color:${caMargin >= 0 ? 'var(--green)' : 'var(--red)'};">${caMargin >= 0 ? '+' : ''}${caMargin.toFixed(2)} CAD</td>
+          <td style="text-align:right; font-weight:700; color:${caMargin >= 0 ? 'var(--os-text-good)' : 'var(--os-text-bad)'};">${caMargin >= 0 ? '+' : ''}${caMargin.toFixed(2)} CAD</td>
         </tr>
         <tr class="insight-clickable-row ${usRowClass}" onclick="toggleShipAnalysisRegionFilter('US')" title="Click to filter ledger by USA">
-          <td style="font-weight:600; color:var(--text2); display:flex; align-items:center; gap:8px;">
+          <td style="font-weight:600; color:var(--os-second); display:flex; align-items:center; gap:8px;">
             ${isUsActive ? '<span class="insight-active-dot"></span>' : ''}
             🇺🇸 USA
           </td>
           <td style="text-align:center;">${usCount}</td>
           <td style="text-align:right;">${usRevenue.toFixed(2)} CAD</td>
           <td style="text-align:right;">${usCost.toFixed(2)} CAD</td>
-          <td style="text-align:right; font-weight:700; color:${usMargin >= 0 ? 'var(--green)' : 'var(--red)'};">${usMargin >= 0 ? '+' : ''}${usMargin.toFixed(2)} CAD</td>
+          <td style="text-align:right; font-weight:700; color:${usMargin >= 0 ? 'var(--os-text-good)' : 'var(--os-text-bad)'};">${usMargin >= 0 ? '+' : ''}${usMargin.toFixed(2)} CAD</td>
         </tr>
         <tr class="insight-clickable-row ${intlRowClass}" onclick="toggleShipAnalysisRegionFilter('intl')" title="Click to filter ledger by International">
-          <td style="font-weight:600; color:var(--text2); display:flex; align-items:center; gap:8px;">
+          <td style="font-weight:600; color:var(--os-second); display:flex; align-items:center; gap:8px;">
             ${isIntlActive ? '<span class="insight-active-dot"></span>' : ''}
             🌍 International
           </td>
           <td style="text-align:center;">${intlCount}</td>
           <td style="text-align:right;">${intlRevenue.toFixed(2)} CAD</td>
           <td style="text-align:right;">${intlCost.toFixed(2)} CAD</td>
-          <td style="text-align:right; font-weight:700; color:${intlMargin >= 0 ? 'var(--green)' : 'var(--red)'};">${intlMargin >= 0 ? '+' : ''}${intlMargin.toFixed(2)} CAD</td>
+          <td style="text-align:right; font-weight:700; color:${intlMargin >= 0 ? 'var(--os-text-good)' : 'var(--os-text-bad)'};">${intlMargin >= 0 ? '+' : ''}${intlMargin.toFixed(2)} CAD</td>
         </tr>
       </tbody>
     </table>
@@ -11762,14 +11760,14 @@ function buildShippingWeightBandHtml(allOrders, shippoExpenses) {
     const rowClass = isActive ? 'active-insight-row' : '';
     weightRows += `
       <tr class="insight-clickable-row ${rowClass}" onclick="toggleShipAnalysisWeightFilter(${jsArg(band)})" title="Click to filter ledger by ${band}">
-        <td style="font-weight:600; color:var(--text2); display:flex; align-items:center; gap:8px;">
+        <td style="font-weight:600; color:var(--os-second); display:flex; align-items:center; gap:8px;">
           ${isActive ? '<span class="insight-active-dot"></span>' : ''}
           ${band}
         </td>
         <td style="text-align:center;">${data.count}</td>
         <td style="text-align:right;">${data.totalCost.toFixed(2)} CAD</td>
         <td style="text-align:right; font-weight:600;">${avg.toFixed(2)} CAD</td>
-        <td style="text-align:right; font-weight:700; color:${margin >= 0 ? 'var(--green)' : 'var(--red)'};">${margin >= 0 ? '+' : ''}
+        <td style="text-align:right; font-weight:700; color:${margin >= 0 ? 'var(--os-text-good)' : 'var(--os-text-bad)'};">${margin >= 0 ? '+' : ''}
 ${margin.toFixed(2)} CAD</td>
       </tr>
     `;
@@ -12150,11 +12148,11 @@ function buildShippingLedgerHtml(allOrders, shippoExpenses) {
         ? `<button type="button" class="shipping-pnl-tracking-link as-link" onclick="viewLocalReceipt(${jsArg(refTarget.path)})" title="Open the receipt saved in your folder">${escapeHtml(refLabel)}</button>`
         : refTarget.kind === 'url'
           ? `<a href="${escapeHtml(refTarget.href)}" target="_blank" rel="noopener" class="shipping-pnl-tracking-link" title="Open the label or receipt">${escapeHtml(refLabel)}</a>`
-          : `<div style="font-weight:600; color:var(--text);">${escapeHtml(refLabel)}</div>`;
+          : `<div style="font-weight:600; color:var(--os-ink);">${escapeHtml(refLabel)}</div>`;
 
       expenseRefHtml = `
         ${refLink}
-        <div style="font-size:var(--text-2xs); color:var(--text3); margin-top:2px;">
+        <div style="font-size:12.5px; color:var(--os-muted); margin-top:2px;">
           ${escapeHtml(primary.desc || 'Postage')}
         </div>`;
 
@@ -12166,19 +12164,19 @@ function buildShippingLedgerHtml(allOrders, shippoExpenses) {
       } else {
         // Actionable rather than a dead dash: this is the one place the owner
         // can put the number in, and every other row already offers it.
-        trackingLinkHtml = `<button class="btn sm ghost" style="font-size:var(--text-2xs); padding:3px 8px;" onclick="promptLedgerTracking(${jsArg(postageExpenseKey(primary))})">+ Add tracking</button>`;
+        trackingLinkHtml = `<button class="btn sm ghost" style="font-size:12.5px; padding:3px 8px;" onclick="promptLedgerTracking(${jsArg(postageExpenseKey(primary))})">+ Add tracking</button>`;
       }
     } else if (o.localPickup) {
-      expenseRefHtml = `<span style="color:var(--text3); font-style:italic;" title="${o.autoLocalPickup ? `Recognised from the checkout option “${escapeHtml(o.shippingMethod)}”` : 'Marked as picked up'}">Picked up in person${o.autoLocalPickup ? ' · from checkout' : ''}</span>`;
-      trackingLinkHtml = `<span style="color:var(--text3); font-style:italic;">—</span>`;
+      expenseRefHtml = `<span style="color:var(--os-muted); font-style:italic;" title="${o.autoLocalPickup ? `Recognised from the checkout option “${escapeHtml(o.shippingMethod)}”` : 'Marked as picked up'}">Picked up in person${o.autoLocalPickup ? ' · from checkout' : ''}</span>`;
+      trackingLinkHtml = `<span style="color:var(--os-muted); font-style:italic;">—</span>`;
     } else {
-      expenseRefHtml = `<span style="color:var(--text3); font-style:italic;">Unlinked</span>`;
-      trackingLinkHtml = `<span style="color:var(--text3); font-style:italic;">—</span>`;
+      expenseRefHtml = `<span style="color:var(--os-muted); font-style:italic;">Unlinked</span>`;
+      trackingLinkHtml = `<span style="color:var(--os-muted); font-style:italic;">—</span>`;
 
       if (isSuggested) {
         const suggestedItem = suggested[0];
         linkBtn = `
-          <button class="btn sm" onclick="confirmSuggestedShippoLink(${jsArg(o.num)}, ${jsArg(postageExpenseKey(suggestedItem))})" style="font-size:var(--text-2xs); padding:3px 8px; background:var(--shipping-pnl-success); border-color:var(--shipping-pnl-success); color:var(--on-accent);">
+          <button class="btn sm" onclick="confirmSuggestedShippoLink(${jsArg(o.num)}, ${jsArg(postageExpenseKey(suggestedItem))})" style="font-size:12.5px; padding:3px 8px; background:var(--os-text-good); border-color:var(--os-text-good); color:var(--os-on-ink);">
             Confirm Match
           </button>`;
       }
@@ -12188,22 +12186,22 @@ function buildShippingLedgerHtml(allOrders, shippoExpenses) {
     if (!o.excludeFromShipping && !isLinked && !isSuggested && !o.localPickup) {
       actionBtn = `
         <div style="margin-top:6px; display:flex; gap:4px; align-items:center; flex-wrap:wrap;">
-          <button class="btn sm" onclick="openManualShippoLinkModal(${jsArg(o.num)})" style="font-size:var(--text-2xs); padding:3px 8px;">Link</button>
-          <button class="btn sm ghost" onclick="markShippingOrderLocalPickup(${jsArg(o.bookId)}, ${jsArg(o.id || o.num)})" style="font-size:var(--text-2xs); padding:3px 8px; min-width:unset;" title="The customer collected this in person — no postage to link">Pick-up</button>
-          <button class="btn sm ghost" onclick="dismissShippingAnalysisOrder(${jsArg(o.bookId)}, ${jsArg(o.id || o.num)})" style="font-size:var(--text-2xs); padding:3px 8px; color:var(--text3); min-width:unset;" title="Dismiss order from calculations">✕ Dismiss</button>
+          <button class="btn sm" onclick="openManualShippoLinkModal(${jsArg(o.num)})" style="font-size:12.5px; padding:3px 8px;">Link</button>
+          <button class="btn sm ghost" onclick="markShippingOrderLocalPickup(${jsArg(o.bookId)}, ${jsArg(o.id || o.num)})" style="font-size:12.5px; padding:3px 8px; min-width:unset;" title="The customer collected this in person — no postage to link">Pick-up</button>
+          <button class="btn sm ghost" onclick="dismissShippingAnalysisOrder(${jsArg(o.bookId)}, ${jsArg(o.id || o.num)})" style="font-size:12.5px; padding:3px 8px; color:var(--os-muted); min-width:unset;" title="Dismiss order from calculations">✕ Dismiss</button>
         </div>`;
     } else if (isLinked || o.manualPostagePaid) {
       const mainBtn = o.localPickup
-        ? `<button class="btn sm ghost" onclick="unmarkShippingOrderLocalPickup(${jsArg(o.bookId)}, ${jsArg(o.id || o.num)})" style="font-size:var(--text-2xs); padding:3px 8px; opacity:0.7;" title="This order was shipped after all">Not pick-up</button>`
+        ? `<button class="btn sm ghost" onclick="unmarkShippingOrderLocalPickup(${jsArg(o.bookId)}, ${jsArg(o.id || o.num)})" style="font-size:12.5px; padding:3px 8px; opacity:0.7;" title="This order was shipped after all">Not pick-up</button>`
         : o.manualPostagePaid
-        ? `<button class="btn sm ghost" onclick="unlinkManualPostage(${jsArg(o.bookId)}, ${jsArg(o.id || o.num)})" style="font-size:var(--text-2xs); padding:3px 8px; opacity:0.7;">Clear manual</button>`
-        : `<button class="btn sm ghost" onclick="unlinkShippoExpense(${jsArg(postageExpenseKey(linked[0]))})" style="font-size:var(--text-2xs); padding:3px 8px; opacity:0.7;">Unlink</button>`;
+        ? `<button class="btn sm ghost" onclick="unlinkManualPostage(${jsArg(o.bookId)}, ${jsArg(o.id || o.num)})" style="font-size:12.5px; padding:3px 8px; opacity:0.7;">Clear manual</button>`
+        : `<button class="btn sm ghost" onclick="unlinkShippoExpense(${jsArg(postageExpenseKey(linked[0]))})" style="font-size:12.5px; padding:3px 8px; opacity:0.7;">Unlink</button>`;
       const refundHtml = (!o.localPickup && !o.manualPostagePaid) ? labelRefundControlHtml(linked[0]) : '';
       actionBtn = `
         <div style="margin-top:6px; display:flex; gap:4px; align-items:center; flex-wrap:wrap;">
           ${mainBtn}
           ${refundHtml}
-          <button class="btn sm ghost" onclick="dismissShippingAnalysisOrder(${jsArg(o.bookId)}, ${jsArg(o.id || o.num)})" style="font-size:var(--text-2xs); padding:3px 8px; color:var(--text3); min-width:unset;" title="Dismiss order from calculations">✕ Dismiss</button>
+          <button class="btn sm ghost" onclick="dismissShippingAnalysisOrder(${jsArg(o.bookId)}, ${jsArg(o.id || o.num)})" style="font-size:12.5px; padding:3px 8px; color:var(--os-muted); min-width:unset;" title="Dismiss order from calculations">✕ Dismiss</button>
         </div>`;
     }
 
@@ -12228,7 +12226,7 @@ function buildShippingLedgerHtml(allOrders, shippoExpenses) {
         </td>
         <td class="shipping-pnl-money" data-label="Customer paid">
           <div style="display:flex; align-items:center; justify-content:flex-end; gap:6px;">
-            ${o.manualShippingPaid ? `<button class="btn sm ghost" onclick="unlinkManualShippingPaid(${jsArg(o.bookId)}, ${jsArg(o.id || o.num)})" title="Clear manual override" aria-label="Clear manual shipping override" style="padding:0 4px; font-size:var(--text-2xs); opacity:0.6; min-width: unset; height: auto;">✕</button>` : ''}
+            ${o.manualShippingPaid ? `<button class="btn sm ghost" onclick="unlinkManualShippingPaid(${jsArg(o.bookId)}, ${jsArg(o.id || o.num)})" title="Clear manual override" aria-label="Clear manual shipping override" style="padding:0 4px; font-size:12.5px; opacity:0.6; min-width: unset; height: auto;">✕</button>` : ''}
             <input type="number" inputmode="decimal" step="0.01" min="0" 
               class="inline-postage-input" 
               value="${(Number(o.shippingPaid) || 0).toFixed(2)}" 
@@ -12236,7 +12234,7 @@ function buildShippingLedgerHtml(allOrders, shippoExpenses) {
               data-order-id="${escapeHtml(o.id || o.num)}" 
               onchange="onInlineShippingPaidChange(this)"
             />
-            <span style="font-size:var(--text-2xs); color: var(--text3); font-weight: 600;">CAD</span>
+            <span style="font-size:12.5px; color: var(--os-muted); font-weight: 600;">CAD</span>
           </div>
         </td>
         <td class="shipping-pnl-money" data-label="Postage">
@@ -12248,7 +12246,7 @@ function buildShippingLedgerHtml(allOrders, shippoExpenses) {
               data-order-id="${escapeHtml(o.id || o.num)}" 
               onchange="onInlinePostageChange(this)"
             />
-            <span style="font-size:var(--text-2xs); color: var(--text3); font-weight: 600;">CAD</span>
+            <span style="font-size:12.5px; color: var(--os-muted); font-weight: 600;">CAD</span>
           </div>
         </td>
         <td class="shipping-pnl-money ${marginClass}" data-label="Margin">
@@ -12283,7 +12281,7 @@ function buildShippingLedgerHtml(allOrders, shippoExpenses) {
     }
 
     paginationHtml = `
-      <div style="display:flex; align-items:center; justify-content:space-between; padding:12px 16px; border-top:var(--stroke-hair) solid var(--border); font-size:var(--text-sm); color:var(--text3); flex-wrap:wrap; gap:12px;">
+      <div style="display:flex; align-items:center; justify-content:space-between; padding:12px 16px; border-top:1px solid var(--os-hair); font-size:13px; color:var(--os-muted); flex-wrap:wrap; gap:12px;">
         <div>Showing ${startIndex + 1} - ${endIndex} of ${totalOrders} orders</div>
         <div style="display:flex; gap:4px; align-items:center;">
           <button class="btn sm" onclick="changeShipAnalysisPage(${currentPage - 1})" ${currentPage === 1 ? 'disabled' : ''}>Prev</button>
@@ -12297,11 +12295,11 @@ function buildShippingLedgerHtml(allOrders, shippoExpenses) {
   const ledgerTableHtml = ledgerRowsHtml
     ? `
       <div class="shipping-pnl-table-wrap">
-        <div id="ship-analysis-batch-actions" style="display:none; padding:8px 12px; background:var(--card-bg); border-bottom:var(--stroke-hair) solid var(--border); align-items:center; justify-content:space-between; gap:12px;">
-          <span style="font-size:var(--text-sm); font-weight:600; color:var(--text);"><span id="ship-analysis-batch-count">0</span> orders selected</span>
+        <div id="ship-analysis-batch-actions" style="display:none; padding:8px 12px; background:var(--os-tile); border-bottom:1px solid var(--os-hair); align-items:center; justify-content:space-between; gap:12px;">
+          <span style="font-size:13px; font-weight:600; color:var(--os-ink);"><span id="ship-analysis-batch-count">0</span> orders selected</span>
           <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
             <button class="btn sm" id="ship-analysis-batch-verify" onclick="batchVerifyLedgerAddresses()" title="Check every selected address with Shippo">⌖ Verify addresses</button>
-            <button class="btn sm ghost" onclick="batchDismissShippingAnalysisOrders()" style="color:var(--text3); border:var(--stroke-hair) solid var(--border);">✕ Dismiss Selected</button>
+            <button class="btn sm ghost" onclick="batchDismissShippingAnalysisOrders()" style="color:var(--os-muted); border:1px solid var(--os-hair);">✕ Dismiss Selected</button>
           </div>
         </div>
         <table class="shipping-pnl-ledger-table">
@@ -12362,7 +12360,7 @@ function buildShippingLedgerHtml(allOrders, shippoExpenses) {
         <div class="shipping-active-filters-badges">
           ${filterBadges}
         </div>
-        <button class="btn sm ghost" onclick="clearAllShipAnalysisFilters()" style="color:var(--red); font-size:var(--text-xs); padding:2px 8px; border:var(--stroke-hair) solid var(--red); border-radius:var(--r2); background:transparent; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:4px; margin-left:auto;">
+        <button class="btn sm ghost" onclick="clearAllShipAnalysisFilters()" style="color:var(--os-text-bad); font-size:12.5px; padding:2px 8px; border:1px solid var(--os-text-bad); border-radius:var(--os-r-field); background:transparent; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:4px; margin-left:auto;">
           ✕ Clear All
         </button>
       </div>
@@ -12406,54 +12404,54 @@ function buildShippingInsightsHtml(allOrders, shippoExpenses, carrierTableHtml, 
     const recoAddon = data.recoAddon;
 
     let statusBadgeHtml = '';
-    let borderStyle = 'border:var(--stroke-hair) solid var(--border);';
+    let borderStyle = 'border:1px solid var(--os-hair);';
     if (data.N === 0) {
-      statusBadgeHtml = `<span style="background:rgba(107,102,94,0.08); color:var(--text3); font-size:var(--text-2xs); font-weight:700; padding:2px 8px; border-radius:var(--r-pill); border:var(--stroke-hair) solid rgba(107,102,94,0.15);">Default</span>`;
+      statusBadgeHtml = `<span style="background:rgba(107,102,94,0.08); color:var(--os-muted); font-size:12.5px; font-weight:700; padding:2px 8px; border-radius:var(--os-r-pill); border:1px solid rgba(107,102,94,0.15);">Default</span>`;
     } else if (currentBase < recoBase) {
-      statusBadgeHtml = `<span style="background:rgba(201,75,50,0.08); color:var(--red); font-size:var(--text-2xs); font-weight:700; padding:2px 8px; border-radius:var(--r-pill); border:var(--stroke-hair) solid rgba(201,75,50,0.15);">⚠️ Undercharged</span>`;
-      borderStyle = 'border:var(--stroke-hair) solid rgba(201,75,50,0.3); box-shadow:var(--elev-3);';
+      statusBadgeHtml = `<span style="background:rgba(201,75,50,0.08); color:var(--os-text-bad); font-size:12.5px; font-weight:700; padding:2px 8px; border-radius:var(--os-r-pill); border:1px solid rgba(201,75,50,0.15);">⚠️ Undercharged</span>`;
+      borderStyle = 'border:1px solid rgba(201,75,50,0.3); box-shadow:var(--os-menu-shadow);';
     } else {
-      statusBadgeHtml = `<span style="background:rgba(29,122,74,0.08); color:var(--green); font-size:var(--text-2xs); font-weight:700; padding:2px 8px; border-radius:var(--r-pill); border:var(--stroke-hair) solid rgba(29,122,74,0.15);">✓ Optimized</span>`;
+      statusBadgeHtml = `<span style="background:rgba(29,122,74,0.08); color:var(--os-text-good); font-size:12.5px; font-weight:700; padding:2px 8px; border-radius:var(--os-r-pill); border:1px solid rgba(29,122,74,0.15);">✓ Optimized</span>`;
     }
 
-    const confidenceColor = data.confidence === 'High' ? 'var(--green)' : data.confidence === 'Medium' ? 'var(--gold-text)' : 'var(--text3)';
+    const confidenceColor = data.confidence === 'High' ? 'var(--os-text-good)' : data.confidence === 'Medium' ? 'var(--os-ink)' : 'var(--os-muted)';
     const avgCostStr = data.avgCost !== null ? `$${data.avgCost.toFixed(2)} CAD` : '—';
     const p90CostStr = data.p90Cost !== null ? `$${data.p90Cost.toFixed(2)} CAD` : '—';
 
     columnsHtml += `
-      <div class="shipping-reco-col" style="background:var(--cream2); border-radius:var(--r2); padding:18px; display:flex; flex-direction:column; justify-content:space-between; position:relative; overflow:hidden; min-height:330px; transition: all 0.2s ease-in-out; ${borderStyle}">
+      <div class="shipping-reco-col" style="background:var(--os-inset); border-radius:var(--os-r-field); padding:18px; display:flex; flex-direction:column; justify-content:space-between; position:relative; overflow:hidden; min-height:330px; transition: all 0.2s ease-in-out; ${borderStyle}">
         <div>
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-            <h4 style="font-size:14px; font-weight:700; color:var(--text); margin:0; display:flex; align-items:center; gap:6px;">
+            <h4 style="font-size:14px; font-weight:700; color:var(--os-ink); margin:0; display:flex; align-items:center; gap:6px;">
               <span style="font-size:16px;">${meta.icon}</span> ${meta.name}
             </h4>
             ${statusBadgeHtml}
           </div>
 
-          <div style="background:var(--surface-card); border:var(--stroke-hair) solid var(--border); border-radius:var(--r); padding:10px 12px; margin-bottom:14px; box-shadow:inset 0 1px 3px rgba(0,0,0,0.02);">
-            <label style="font-size:var(--text-3xs); font-weight:700; letter-spacing: 0.05em; text-transform:uppercase; color:var(--text3); display:block; margin-bottom:4px;">Recommended Rate</label>
+          <div style="background:var(--os-tile); border:1px solid var(--os-hair); border-radius:var(--os-r-field); padding:10px 12px; margin-bottom:14px; box-shadow:inset 0 1px 3px rgba(0,0,0,0.02);">
+            <label style="font-size:12.5px; font-weight:700; color:var(--os-muted); display:block; margin-bottom:4px;">Recommended Rate</label>
             <div style="display:flex; justify-content:space-between; align-items:baseline;">
-              <span style="font-size:var(--text-lg); font-weight:800; color:var(--gold-text);">$${recoBase.toFixed(2)} <span style="font-size:var(--text-2xs); font-weight:400; color:var(--text3);">base</span></span>
-              <span style="font-size:var(--text-base); font-weight:600; color:var(--text2);">+$${recoAddon.toFixed(2)} <span style="font-size:var(--text-2xs); font-weight:400; color:var(--text3);">add-on</span></span>
+              <span style="font-size:19px; font-weight:800; color:var(--os-ink);">$${recoBase.toFixed(2)} <span style="font-size:12.5px; font-weight:400; color:var(--os-muted);">base</span></span>
+              <span style="font-size:14px; font-weight:600; color:var(--os-second);">+$${recoAddon.toFixed(2)} <span style="font-size:12.5px; font-weight:400; color:var(--os-muted);">add-on</span></span>
             </div>
           </div>
 
-          <div style="font-size:var(--text-xs); color:var(--text3); margin-bottom:16px; line-height:1.7;">
-            <div style="display:flex; justify-content:space-between; border-bottom:var(--stroke-hair) dashed rgba(0,0,0,0.04); padding-bottom:3px;">
+          <div style="font-size:12.5px; color:var(--os-muted); margin-bottom:16px; line-height:1.7;">
+            <div style="display:flex; justify-content:space-between; border-bottom:1px solid rgba(0,0,0,0.04); padding-bottom:3px;">
               <span>Confidence:</span>
               <span style="font-weight:700; color:${confidenceColor};">${data.confidence}</span>
             </div>
-            <div style="display:flex; justify-content:space-between; border-bottom:var(--stroke-hair) dashed rgba(0,0,0,0.04); padding-bottom:3px; margin-top:3px;">
+            <div style="display:flex; justify-content:space-between; border-bottom:1px solid rgba(0,0,0,0.04); padding-bottom:3px; margin-top:3px;">
               <span>Historical labels:</span>
-              <strong style="color:var(--text);">${data.N}</strong>
+              <strong style="color:var(--os-ink);">${data.N}</strong>
             </div>
-            <div style="display:flex; justify-content:space-between; border-bottom:var(--stroke-hair) dashed rgba(0,0,0,0.04); padding-bottom:3px; margin-top:3px;">
+            <div style="display:flex; justify-content:space-between; border-bottom:1px solid rgba(0,0,0,0.04); padding-bottom:3px; margin-top:3px;">
               <span>Avg postage cost:</span>
-              <strong style="color:var(--text);">${avgCostStr}</strong>
+              <strong style="color:var(--os-ink);">${avgCostStr}</strong>
             </div>
             <div style="display:flex; justify-content:space-between; padding-bottom:3px; margin-top:3px;">
               <span>90th percentile cost:</span>
-              <strong style="color:var(--text);">${p90CostStr}</strong>
+              <strong style="color:var(--os-ink);">${p90CostStr}</strong>
             </div>
             ${paidInfo ? `
             <div class="ship-reco-paid${paidInfo.undercharging ? ' is-short' : ''}">
@@ -12464,24 +12462,24 @@ function buildShippingInsightsHtml(allOrders, shippoExpenses, carrierTableHtml, 
           </div>
         </div>
 
-        <div style="border-top:var(--stroke-hair) solid var(--border); padding-top:12px; margin-top:auto;">
-          <label style="font-size:var(--text-3xs); font-weight:700; letter-spacing: 0.05em; text-transform:uppercase; color:var(--text3); display:block; margin-bottom:8px;">Current Store Setup</label>
+        <div style="border-top:1px solid var(--os-hair); padding-top:12px; margin-top:auto;">
+          <label style="font-size:12.5px; font-weight:700; color:var(--os-muted); display:block; margin-bottom:8px;">Current Store Setup</label>
           <div style="display:flex; gap:6px; align-items:center; margin-bottom:10px;">
             <div style="flex:1;">
-              <span style="font-size:var(--text-3xs); color:var(--text2); display:block; margin-bottom:2px;">Base ($)</span>
+              <span style="font-size:12.5px; color:var(--os-second); display:block; margin-bottom:2px;">Base ($)</span>
               <input type="number" inputmode="decimal" step="0.50" min="0" value="${currentBase.toFixed(2)}" 
                 onblur="updateManualShippingRates(${jsArg(meta.key)}, 'base', this.value)"
-                style="width:100%; padding:6px 8px; font-size:var(--text-sm); border:var(--stroke-hair) solid var(--border); border-radius:var(--r); background:var(--surface-card); color:var(--text); text-align:right; font-family:var(--font-mono); outline:none;" />
+                style="width:100%; padding:6px 8px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); text-align:right; font-family:var(--os-font); outline:none;" />
             </div>
             <div style="flex:1;">
-              <span style="font-size:var(--text-3xs); color:var(--text2); display:block; margin-bottom:2px;">Add-on ($)</span>
+              <span style="font-size:12.5px; color:var(--os-second); display:block; margin-bottom:2px;">Add-on ($)</span>
               <input type="number" inputmode="decimal" step="0.50" min="0" value="${currentAddon.toFixed(2)}" 
                 onblur="updateManualShippingRates(${jsArg(meta.key)}, 'addon', this.value)"
-                style="width:100%; padding:6px 8px; font-size:var(--text-sm); border:var(--stroke-hair) solid var(--border); border-radius:var(--r); background:var(--surface-card); color:var(--text); text-align:right; font-family:var(--font-mono); outline:none;" />
+                style="width:100%; padding:6px 8px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); text-align:right; font-family:var(--os-font); outline:none;" />
             </div>
           </div>
           <button class="btn sm ghost" onclick="applySmartShippingRates(${jsArg(meta.key)}, ${recoBase}, ${recoAddon})" 
-            style="width:100%; font-size:var(--text-2xs); padding:4px; border-radius:var(--r); text-align:center; font-weight:600; display:flex; align-items:center; justify-content:center; gap:4px; height:28px; border:var(--stroke-hair) dashed var(--border); cursor:pointer;">
+            style="width:100%; font-size:12.5px; padding:4px; border-radius:var(--os-r-field); text-align:center; font-weight:600; display:flex; align-items:center; justify-content:center; gap:4px; height:28px; border:1px dashed var(--os-hair); cursor:pointer;">
             ⚡ Apply Recommended
           </button>
         </div>
@@ -12515,11 +12513,11 @@ function buildShippingInsightsHtml(allOrders, shippoExpenses, carrierTableHtml, 
   }
 
   const sandboxHtml = `
-    <section class="shipping-reco-container" style="background:var(--cream2); border:var(--stroke-hair) solid var(--border); border-radius:var(--r3); padding:20px; margin:0 20px 20px 20px; box-shadow:var(--elev-3);">
-      <h3 style="font-family:var(--font-ui); font-size:var(--text-lg); color:var(--text); margin:0 0 6px; font-weight:700;">
+    <section class="shipping-reco-container" style="background:var(--os-inset); border:1px solid var(--os-hair); border-radius:var(--os-r-tile); padding:20px; margin:0 20px 20px 20px; box-shadow:var(--os-menu-shadow);">
+      <h3 style="font-family:var(--os-font); font-size:19px; color:var(--os-ink); margin:0 0 6px; font-weight:700;">
         🧪 Live Rate Simulation Sandbox
       </h3>
-      <p style="font-size:var(--text-sm); color:var(--text3); margin:0 0 16px; line-height:1.5;">
+      <p style="font-size:13px; color:var(--os-muted); margin:0 0 16px; line-height:1.5;">
         Test how your current and recommended shipping rates perform against actual weight calculations and estimated postage costs.
       </p>
 
@@ -12527,20 +12525,20 @@ function buildShippingInsightsHtml(allOrders, shippoExpenses, carrierTableHtml, 
         <!-- Controls -->
         <div style="display:flex; flex-direction:column; gap:12px;">
           <div class="form-group" style="margin:0;">
-            <label style="font-size:var(--text-2xs); font-weight:700; text-transform:uppercase; color:var(--text3); margin-bottom:4px; display:block;">Select Book</label>
-            <select id="sim-book-select" onchange="updateShippingSimulation()" style="width:100%; padding:8px 12px; font-size:var(--text-sm); border:var(--stroke-hair) solid var(--border); border-radius:var(--r); background:var(--surface-card); color:var(--text); outline:none; font-weight:600; cursor:pointer;">
+            <label style="font-size:12.5px; font-weight:700;  color:var(--os-muted); margin-bottom:4px; display:block;">Select Book</label>
+            <select id="sim-book-select" onchange="updateShippingSimulation()" style="width:100%; padding:8px 12px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); outline:none; font-weight:600; cursor:pointer;">
               ${bookOptionsHtml}
             </select>
           </div>
 
           <div style="display:flex; gap:12px;">
             <div class="form-group" style="flex:1; margin:0;">
-              <label style="font-size:var(--text-2xs); font-weight:700; text-transform:uppercase; color:var(--text3); margin-bottom:4px; display:block;">Quantity</label>
-              <input type="number" inputmode="numeric" id="sim-qty-input" value="1" min="1" max="100" oninput="updateShippingSimulation()" style="width:100%; padding:8px 12px; font-size:var(--text-sm); border:var(--stroke-hair) solid var(--border); border-radius:var(--r); background:var(--surface-card); color:var(--text); outline:none; text-align:right; font-family:var(--font-mono);" />
+              <label style="font-size:12.5px; font-weight:700;  color:var(--os-muted); margin-bottom:4px; display:block;">Quantity</label>
+              <input type="number" inputmode="numeric" id="sim-qty-input" value="1" min="1" max="100" oninput="updateShippingSimulation()" style="width:100%; padding:8px 12px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); outline:none; text-align:right; font-family:var(--os-font);" />
             </div>
             <div class="form-group" style="flex:1; margin:0;">
-              <label style="font-size:var(--text-2xs); font-weight:700; text-transform:uppercase; color:var(--text3); margin-bottom:4px; display:block;">Destination</label>
-              <select id="sim-region-select" onchange="updateShippingSimulation()" style="width:100%; padding:8px 12px; font-size:var(--text-sm); border:var(--stroke-hair) solid var(--border); border-radius:var(--r); background:var(--surface-card); color:var(--text); outline:none; font-weight:600; cursor:pointer;">
+              <label style="font-size:12.5px; font-weight:700;  color:var(--os-muted); margin-bottom:4px; display:block;">Destination</label>
+              <select id="sim-region-select" onchange="updateShippingSimulation()" style="width:100%; padding:8px 12px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); outline:none; font-weight:600; cursor:pointer;">
                 <option value="ON">Ontario 🍁</option>
                 <option value="CA">Rest of Canada 🇨🇦</option>
                 <option value="US">United States 🇺🇸</option>
@@ -12551,8 +12549,8 @@ function buildShippingInsightsHtml(allOrders, shippoExpenses, carrierTableHtml, 
 
           <div style="display:flex; gap:12px;">
             <div class="form-group" style="flex:1; margin:0;">
-              <label style="font-size:var(--text-2xs); font-weight:700; text-transform:uppercase; color:var(--text3); margin-bottom:4px; display:block;">Packaging Tare</label>
-              <select id="sim-tare-select" onchange="updateShippingSimulation()" style="width:100%; padding:8px 12px; font-size:var(--text-sm); border:var(--stroke-hair) solid var(--border); border-radius:var(--r); background:var(--surface-card); color:var(--text); outline:none; font-weight:600; cursor:pointer;">
+              <label style="font-size:12.5px; font-weight:700;  color:var(--os-muted); margin-bottom:4px; display:block;">Packaging Tare</label>
+              <select id="sim-tare-select" onchange="updateShippingSimulation()" style="width:100%; padding:8px 12px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); outline:none; font-weight:600; cursor:pointer;">
                 <option value="0">None (0 g)</option>
                 <option value="0.05" selected>Bubble Mailer (+50 g)</option>
                 <option value="0.15">Cardboard Box (+150 g)</option>
@@ -12560,23 +12558,23 @@ function buildShippingInsightsHtml(allOrders, shippoExpenses, carrierTableHtml, 
               </select>
             </div>
             <div class="form-group" style="flex:1; margin:0;">
-              <label style="font-size:var(--text-2xs); font-weight:700; text-transform:uppercase; color:var(--text3); margin-bottom:4px; display:block;">
-                Manual Weight <span style="font-weight:400; text-transform:none; color:var(--text3);">(kg)</span>
+              <label style="font-size:12.5px; font-weight:700;  color:var(--os-muted); margin-bottom:4px; display:block;">
+                Manual Weight <span style="font-weight:400; text-transform:none; color:var(--os-muted);">(kg)</span>
               </label>
-              <input type="number" inputmode="decimal" id="sim-weight-override" placeholder="Auto-calculated" step="0.05" min="0" oninput="updateShippingSimulation()" style="width:100%; padding:8px 12px; font-size:var(--text-sm); border:var(--stroke-hair) solid var(--border); border-radius:var(--r); background:var(--surface-card); color:var(--text); outline:none; text-align:right; font-family:var(--font-mono);" />
+              <input type="number" inputmode="decimal" id="sim-weight-override" placeholder="Auto-calculated" step="0.05" min="0" oninput="updateShippingSimulation()" style="width:100%; padding:8px 12px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); outline:none; text-align:right; font-family:var(--os-font);" />
             </div>
           </div>
 
           <div class="form-group" style="margin:0;">
-            <label style="font-size:var(--text-2xs); font-weight:700; text-transform:uppercase; color:var(--text3); margin-bottom:4px; display:block;">
-              Custom Postage Override <span style="font-weight:400; text-transform:none; color:var(--text3);">(optional)</span>
+            <label style="font-size:12.5px; font-weight:700;  color:var(--os-muted); margin-bottom:4px; display:block;">
+              Custom Postage Override <span style="font-weight:400; text-transform:none; color:var(--os-muted);">(optional)</span>
             </label>
-            <input type="number" inputmode="decimal" id="sim-postage-override" placeholder="Use default band fallback" step="0.50" min="0" oninput="updateShippingSimulation()" style="width:100%; padding:8px 12px; font-size:var(--text-sm); border:var(--stroke-hair) solid var(--border); border-radius:var(--r); background:var(--surface-card); color:var(--text); outline:none; text-align:right; font-family:var(--font-mono);" />
+            <input type="number" inputmode="decimal" id="sim-postage-override" placeholder="Use default band fallback" step="0.50" min="0" oninput="updateShippingSimulation()" style="width:100%; padding:8px 12px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); outline:none; text-align:right; font-family:var(--os-font);" />
           </div>
         </div>
 
         <!-- Results -->
-        <div id="sim-results-panel" style="background:var(--surface-card); border:var(--stroke-hair) solid var(--border); border-radius:var(--r2); padding:16px; min-height:190px; display:flex; flex-direction:column; justify-content:space-between; box-shadow:var(--elev-2);">
+        <div id="sim-results-panel" style="background:var(--os-tile); border:1px solid var(--os-hair); border-radius:var(--os-r-field); padding:16px; min-height:190px; display:flex; flex-direction:column; justify-content:space-between; box-shadow:none;">
           <!-- Will be populated dynamically via updateShippingSimulation() -->
         </div>
       </div>
@@ -12584,7 +12582,7 @@ function buildShippingInsightsHtml(allOrders, shippoExpenses, carrierTableHtml, 
   `;
 
   const insightsHtml = `
-    <details class="shipping-pnl-insights" ${isInsightsOpen ? 'open' : ''} ontoggle="onShipInsightsToggle(this.open)" style="margin-bottom: var(--shipping-pnl-space-4) !important;">
+    <details class="shipping-pnl-insights" ${isInsightsOpen ? 'open' : ''} ontoggle="onShipInsightsToggle(this.open)" style="margin-bottom: 24px !important;">
       <summary>
         <span>
           <span class="shipping-pnl-eyebrow">Insights</span>
@@ -12593,20 +12591,20 @@ function buildShippingInsightsHtml(allOrders, shippoExpenses, carrierTableHtml, 
         <span class="shipping-pnl-disclosure">Show analysis ▼</span>
       </summary>
 
-      <section class="shipping-reco-container" style="background:var(--surface-card); border:var(--stroke-hair) solid var(--border); border-radius:var(--r3); padding:20px; margin:20px; box-shadow:var(--elev-4);">
+      <section class="shipping-reco-container" style="background:var(--os-tile); border:1px solid var(--os-hair); border-radius:var(--os-r-tile); padding:20px; margin:20px; box-shadow:var(--os-modal-shadow);">
         <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:18px; flex-wrap:wrap; gap:12px;">
           <div>
-            <h3 style="font-family:var(--font-display); font-size:20px; color:var(--text); margin:0; display:flex; align-items:center; gap:8px; font-weight:700;">
+            <h3 style="font-family:var(--os-font); font-size:20px; color:var(--os-ink); margin:0; display:flex; align-items:center; gap:8px; font-weight:700;">
               <span>🪄</span> Smart Shipping Rate Recommendations
             </h3>
-            <p style="font-size:var(--text-sm); color:var(--text3); margin:4px 0 0; line-height:1.5; max-width:650px;">
+            <p style="font-size:13px; color:var(--os-muted); margin:4px 0 0; line-height:1.5; max-width:650px;">
               ${explanationText}
             </p>
           </div>
-          <div style="background:var(--cream2); padding:8px 12px; border-radius:var(--r2); border:var(--stroke-hair) solid var(--border); font-size:var(--text-xs); color:var(--text2); display:flex; align-items:center; gap:12px; font-weight:600; flex-wrap:wrap;">
+          <div style="background:var(--os-inset); padding:8px 12px; border-radius:var(--os-r-field); border:1px solid var(--os-hair); font-size:12.5px; color:var(--os-second); display:flex; align-items:center; gap:12px; font-weight:600; flex-wrap:wrap;">
             <div style="display:flex; align-items:center; gap:4px;">
-              <span style="font-size:var(--text-base);">⚖️</span> Weight Profile:
-              <select id="ship-reco-weight-select" onchange="onShipRecoWeightSelectChange(this.value)" style="padding:4px 8px; font-size:var(--text-xs); border:var(--stroke-hair) solid var(--border); border-radius:var(--r); background:var(--surface-card); color:var(--text); outline:none; font-weight:600; cursor:pointer; margin-left:4px;">
+              <span style="font-size:14px;">⚖️</span> Weight Profile:
+              <select id="ship-reco-weight-select" onchange="onShipRecoWeightSelectChange(this.value)" style="padding:4px 8px; font-size:12.5px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); outline:none; font-weight:600; cursor:pointer; margin-left:4px;">
                 <option value="default" ${weightOverride === 'default' ? 'selected' : ''}>Book Weight (${bookWeightKg.toFixed(2)} kg)</option>
                 <option value="under_0.5" ${weightOverride === 'under_0.5' ? 'selected' : ''}>Under 0.5 kg (0.3 kg)</option>
                 <option value="0.5_1" ${weightOverride === '0.5_1' ? 'selected' : ''}>0.5 - 1 kg (0.8 kg)</option>
@@ -12616,25 +12614,25 @@ function buildShippingInsightsHtml(allOrders, shippoExpenses, carrierTableHtml, 
               </select>
               <input id="ship-reco-custom-weight-input" type="number" inputmode="decimal" step="0.1" min="0.01" value="${!['default','under_0.5','0.5_1','1_2','over_2'].includes(weightOverride) ? parseFloat(weightOverride).toFixed(2) : bookWeightKg.toFixed(2)}" 
                 onchange="onShipRecoCustomWeightChange(this.value)"
-                style="display:${!['default','under_0.5','0.5_1','1_2','over_2'].includes(weightOverride) ? 'inline-block' : 'none'}; width:60px; padding:3px 6px; font-size:var(--text-xs); border:var(--stroke-hair) solid var(--border); border-radius:var(--r); text-align:right; font-family:var(--font-mono); outline:none; margin-left:4px;" />
-              <span style="font-size:var(--text-xs); color:var(--text3); font-weight:400; margin-left:4px;">(${recoData.bandName})</span>
+                style="display:${!['default','under_0.5','0.5_1','1_2','over_2'].includes(weightOverride) ? 'inline-block' : 'none'}; width:60px; padding:3px 6px; font-size:12.5px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); text-align:right; font-family:var(--os-font); outline:none; margin-left:4px;" />
+              <span style="font-size:12.5px; color:var(--os-muted); font-weight:400; margin-left:4px;">(${recoData.bandName})</span>
             </div>
             
-            <div style="border-left:var(--stroke-hair) solid var(--border); height:16px;"></div>
+            <div style="border-left:1px solid var(--os-hair); height:16px;"></div>
             
             <div style="display:flex; align-items:center; gap:4px;">
-              <span style="font-size:var(--text-base);">⚙️</span> Methodology:
-              <select id="ship-reco-mode-select" onchange="onShipRecoModeChange(this.value)" style="padding:4px 8px; font-size:var(--text-xs); border:var(--stroke-hair) solid var(--border); border-radius:var(--r); background:var(--surface-card); color:var(--text); outline:none; font-weight:600; cursor:pointer; margin-left:4px;">
+              <span style="font-size:14px;">⚙️</span> Methodology:
+              <select id="ship-reco-mode-select" onchange="onShipRecoModeChange(this.value)" style="padding:4px 8px; font-size:12.5px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); outline:none; font-weight:600; cursor:pointer; margin-left:4px;">
                 <option value="blended" ${recoMode === 'blended' ? 'selected' : ''}>Blended (History + CP)</option>
                 <option value="cpost" ${recoMode === 'cpost' ? 'selected' : ''}>Canada Post Only</option>
               </select>
             </div>
 
-            <div style="border-left:var(--stroke-hair) solid var(--border); height:16px;"></div>
+            <div style="border-left:1px solid var(--os-hair); height:16px;"></div>
 
             <div style="display:flex; align-items:center; gap:4px; opacity:${recoMode === 'cpost' ? '0.5' : '1'};">
-              <span style="font-size:var(--text-base);">🎯</span> Risk Profile:
-              <select id="ship-reco-percentile-select" onchange="onShipRecoPercentileChange(this.value)" ${recoMode === 'cpost' ? 'disabled' : ''} style="padding:4px 8px; font-size:var(--text-xs); border:var(--stroke-hair) solid var(--border); border-radius:var(--r); background:var(--surface-card); color:var(--text); outline:none; font-weight:600; cursor:${recoMode === 'cpost' ? 'not-allowed' : 'pointer'}; margin-left:4px;">
+              <span style="font-size:14px;">🎯</span> Risk Profile:
+              <select id="ship-reco-percentile-select" onchange="onShipRecoPercentileChange(this.value)" ${recoMode === 'cpost' ? 'disabled' : ''} style="padding:4px 8px; font-size:12.5px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); outline:none; font-weight:600; cursor:${recoMode === 'cpost' ? 'not-allowed' : 'pointer'}; margin-left:4px;">
                 <option value="90" ${recoPercentile === 90 ? 'selected' : ''}>Conservative (90th %)</option>
                 <option value="75" ${recoPercentile === 75 ? 'selected' : ''}>Balanced (75th %)</option>
                 <option value="50" ${recoPercentile === 50 ? 'selected' : ''}>Aggressive (50th %)</option>
@@ -12652,18 +12650,18 @@ function buildShippingInsightsHtml(allOrders, shippoExpenses, carrierTableHtml, 
   `;
 
   const statsHtml = `
-    <div class="shipping-pnl-insights" style="margin-bottom: var(--shipping-pnl-space-4) !important; padding: 0;">
+    <div class="shipping-pnl-insights" style="margin-bottom: 24px !important; padding: 0;">
       <div class="shipping-pnl-insights-grid" style="border-top: none;">
         <section class="shipping-pnl-insight-card">
-          <h3>📦 Carrier efficiency</h3>
+          <h3>Carrier efficiency</h3>
           ${carrierTableHtml}
         </section>
         <section class="shipping-pnl-insight-card">
-          <h3>🌎 Destination mix</h3>
+          <h3>Destination mix</h3>
           ${splitTableHtml}
         </section>
         <section class="shipping-pnl-insight-card">
-          <h3>⚖️ Weight-band cost</h3>
+          <h3>Weight-band cost</h3>
           ${weightTableHtml}
         </section>
       </div>
@@ -12766,7 +12764,7 @@ function renderShippingAnalysisHub() {
           <h3 id="shipping-pnl-ledger-title">Every order, clearly accounted for</h3>
         </div>
         <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
-          <button class="btn sm gold" onclick="downloadFilteredShippingLedgerCSV()" style="font-size:var(--text-xs); padding:4px 10px; font-weight:600; cursor:pointer;">
+          <button class="btn sm gold" onclick="downloadFilteredShippingLedgerCSV()" style="font-size:12.5px; padding:4px 10px; font-weight:600; cursor:pointer;">
             📥 Export CSV
           </button>
           <p>Unlinked orders are kept distinct so zeroes never imply settled postage.</p>
@@ -12800,7 +12798,7 @@ function updateShippingSimulation() {
 
   const book = BOOK_LIST.find(b => b.id === bookId);
   if (!book) {
-    simResultsPanel.innerHTML = '<div style="color:var(--text3); font-style:italic;">Select a valid book to simulate.</div>';
+    simResultsPanel.innerHTML = '<div style="color:var(--os-muted); font-style:italic;">Select a valid book to simulate.</div>';
     return;
   }
 
@@ -12852,38 +12850,38 @@ function updateShippingSimulation() {
     <div style="display:flex; flex-direction:column; gap:12px; height:100%; justify-content:space-between;">
       <div>
         <!-- Billed Weight & Band Meta Bar -->
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; border-bottom:var(--stroke-hair) solid var(--border); padding-bottom:6px; flex-wrap:wrap; gap:6px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; border-bottom:1px solid var(--os-hair); padding-bottom:6px; flex-wrap:wrap; gap:6px;">
           <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-            <span style="font-size:var(--text-2xs); font-weight:700; color:var(--text3); text-transform:uppercase; letter-spacing:0.04em;">Canada Post Billed Weight</span>
-            <span style="background:var(--cream2); border:var(--stroke-hair) solid var(--border); border-radius:var(--r-pill); padding:2px 8px; font-size:var(--text-2xs); font-weight:700; color:var(--text2);">🏷️ Band: ${weightBandLabel}</span>
+            <span style="font-size:12.5px; font-weight:700; color:var(--os-muted);  ">Canada Post Billed Weight</span>
+            <span style="background:var(--os-inset); border:1px solid var(--os-hair); border-radius:var(--os-r-pill); padding:2px 8px; font-size:12.5px; font-weight:700; color:var(--os-second);">🏷️ Band: ${weightBandLabel}</span>
             ${isVolumetricBilled
-              ? `<span style="background:rgba(232, 64, 42,0.15); border:var(--stroke-hair) solid var(--gold-line); border-radius:var(--r-pill); padding:2px 8px; font-size:var(--text-2xs); font-weight:700; color:var(--gold);" title="Volumetric weight exceeds actual weight (L x W x H / 5000)">📐 Volumetric Billed (${volumetricWeightKg.toFixed(2)} kg)</span>`
-              : `<span style="background:rgba(0,120,60,0.08); border:var(--stroke-hair) solid rgba(0,120,60,0.2); border-radius:var(--r-pill); padding:2px 8px; font-size:var(--text-2xs); font-weight:700; color:var(--green);">⚖️ Actual Weight</span>`
+              ? `<span style="background:rgba(232, 64, 42,0.15); border:1px solid var(--os-line); border-radius:var(--os-r-pill); padding:2px 8px; font-size:12.5px; font-weight:700; color:var(--os-ink);" title="Volumetric weight exceeds actual weight (L x W x H / 5000)">📐 Volumetric Billed (${volumetricWeightKg.toFixed(2)} kg)</span>`
+              : `<span style="background:rgba(0,120,60,0.08); border:1px solid rgba(0,120,60,0.2); border-radius:var(--os-r-pill); padding:2px 8px; font-size:12.5px; font-weight:700; color:var(--os-text-good);">⚖️ Actual Weight</span>`
             }
           </div>
-          <span style="font-family:var(--font-mono); font-size:var(--text-sm); font-weight:700; color:var(--text);">${billedWeightKg.toFixed(3)} kg (${billedWeightLbs.toFixed(2)} lbs)</span>
+          <span style="font-family:var(--os-font); font-size:13px; font-weight:700; color:var(--os-ink);">${billedWeightKg.toFixed(3)} kg (${billedWeightLbs.toFixed(2)} lbs)</span>
         </div>
 
         <!-- HERO CARD: Est. Postage Cost (Primary Focal Point) -->
-        <div style="background:linear-gradient(135deg, rgba(26,77,46,0.07), rgba(26,77,46,0.02)); border:1.5px solid var(--green); border-radius:var(--r2); padding:16px; display:flex; justify-content:space-between; align-items:center; box-shadow:var(--elev-2);">
+        <div style="background:linear-gradient(135deg, rgba(26,77,46,0.07), rgba(26,77,46,0.02)); border:1.5px solid var(--os-text-good); border-radius:var(--os-r-field); padding:16px; display:flex; justify-content:space-between; align-items:center; box-shadow:none;">
           <div>
             <div style="display:flex; align-items:center; gap:6px; margin-bottom:2px;">
-              <span style="font-size:var(--text-2xs); font-weight:800; text-transform:uppercase; letter-spacing:0.06em; color:var(--green);">Est. Postage Cost (${escapeHtml(region)})</span>
-              <span style="background:rgba(26,77,46,0.1); color:var(--green); font-size:var(--text-3xs); font-weight:700; padding:1px 6px; border-radius:var(--r-pill);">🚚 Tracked</span>
+              <span style="font-size:12.5px; font-weight:800;  color:var(--os-text-good);">Est. Postage Cost (${escapeHtml(region)})</span>
+              <span style="background:rgba(26,77,46,0.1); color:var(--os-text-good); font-size:12.5px; font-weight:700; padding:1px 6px; border-radius:var(--os-r-pill);">🚚 Tracked</span>
             </div>
-            <div style="font-family:var(--font-mono); font-size:var(--text-2xl); font-weight:800; color:var(--text); line-height:1.1;">
+            <div style="font-family:var(--os-font); font-size:24px; font-weight:800; color:var(--os-ink); line-height:1.1;">
               ${formatCcy(postageCost)}
             </div>
             ${billedWeightKg < 0.5 && qty === 1
-              ? `<div style="color:var(--green); font-size:var(--text-2xs); font-weight:600; margin-top:6px; display:flex; gap:4px; align-items:center;">
+              ? `<div style="color:var(--os-text-good); font-size:12.5px; font-weight:600; margin-top:6px; display:flex; gap:4px; align-items:center;">
                    <span>💡</span> <span>Canada Post Lettermail eligible (if thickness &lt; 2cm).</span>
                  </div>`
               : ''
             }
           </div>
           <div style="text-align:right;">
-            <span style="font-size:var(--text-2xs); color:var(--text3); display:block;">Carrier</span>
-            <strong style="font-size:var(--text-base); color:var(--text); font-weight:700;">Canada Post</strong>
+            <span style="font-size:12.5px; color:var(--os-muted); display:block;">Carrier</span>
+            <strong style="font-size:14px; color:var(--os-ink); font-weight:700;">Canada Post</strong>
           </div>
         </div>
       </div>
@@ -13250,6 +13248,7 @@ export {
   startDeliveryWatch,
   startOrderFollowups,
   ordersWithLabels,
+  findShippingLedgerOrder,
   openShippingFromUnshippedAlert,
   openShippingPricesFromAlert,
   checkNewPostageLosses,

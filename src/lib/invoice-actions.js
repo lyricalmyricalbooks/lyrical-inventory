@@ -1,13 +1,13 @@
 // What the assistant does with invoices, as plain rules over one book's records:
 // which shop sales have not been billed, the line a sale becomes on an invoice,
 // and how "Undo" puts a payment back. No DOM, no saving.
-import { fmtD, roundCents } from './money.js';
+import { fmtPaperD, roundCents } from './money.js';
 import { histMirrorForLedger } from './consignment.js';
 
 /** The line a consignment sale becomes on an invoice. */
 export function consignmentSaleLine(e, book, bookId) {
   return {
-    description: `${book.title} — consignment sale${e.date ? ' · ' + fmtD(e.date) : ''} (qty ${e.qty} @ ${(100 - e.rate).toFixed(0)}% net of ${book.currency}${book.listPrice} retail)`,
+    description: `${book.title} — consignment sale${e.date ? ' · ' + fmtPaperD(e.date) : ''} (qty ${e.qty} @ ${(100 - e.rate).toFixed(0)}% net of ${book.currency}${book.listPrice} retail)`,
     qty: e.qty,
     unitPrice: e.qty ? e.amountDue / e.qty : 0,
     _ledgerId: e.id,

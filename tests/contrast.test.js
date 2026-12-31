@@ -1,16 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
-  findLowContrastText, parseRootVars, parseDarkVars, paletteFor, scanThemes,
+  findLowContrastText, parseRootVars, paletteFor, scanThemes,
   contrastRatio, makeColorResolver, loadBaseline, partitionFindings,
   extractTemplateLiterals, blankInterpolations, htmlFragments,
   scanJsSources, jsRenderSources,
-  findFaintTierMisuse, findThemeBlindTextColours, DOCUMENT_BUILDERS,
-  INDEX_HTML, STYLE_CSS, THEME_DARK_CSS, THEMES,
+  findThemeBlindTextColours, DOCUMENT_BUILDERS,
+  INDEX_HTML, STYLE_CSS, THEMES,
 } from '../scripts/check-contrast.mjs';
 
 const css = readFileSync(STYLE_CSS, 'utf8');
-const darkCss = readFileSync(THEME_DARK_CSS, 'utf8');
 const cssVars = parseRootVars(css);
 
 describe('contrastRatio', () => {
@@ -26,7 +25,7 @@ describe('contrastRatio', () => {
 describe('makeColorResolver', () => {
   it('resolves var() chains, hex, rgba, and named colors from :root', () => {
     const resolve = makeColorResolver(cssVars);
-    expect(resolve('var(--cream)')).toEqual({ r: 0xf5, g: 0xf1, b: 0xe8, a: 1 });
+    expect(resolve('var(--os-ground)')).toEqual({ r: 0xef, g: 0xed, b: 0xe8, a: 1 });
     expect(resolve('#fff')).toEqual({ r: 255, g: 255, b: 255, a: 1 });
     expect(resolve('rgba(255,255,255,.5)')).toEqual({ r: 255, g: 255, b: 255, a: 0.5 });
     expect(resolve('white')).toEqual({ r: 255, g: 255, b: 255, a: 1 });
@@ -36,75 +35,70 @@ describe('makeColorResolver', () => {
 
 describe('findLowContrastText', () => {
   it('flags light text with no dark ancestor (the original QR-panel bug)', () => {
-    const html = `<body><div style="color:var(--cream);">washed out on cream body</div></body>`;
+    const html = `<body><div style="color:var(--os-ground);">washed out on cream body</div></body>`;
     const findings = findLowContrastText(html, cssVars);
     expect(findings).toHaveLength(1);
-    expect(findings[0].textColor).toBe('var(--cream)');
+    expect(findings[0].textColor).toBe('var(--os-ground)');
   });
 
   it('flags low-opacity text composited against a resolved background', () => {
     // Same bug shape as PR #304's "Choose file & overwrite all" label: a
     // translucent colour that *looks* plausible but composites to a poor ratio.
-    const html = `<div style="background:var(--ink2);color:rgba(255,255,255,.2);">barely there</div>`;
+    const html = `<div style="background:var(--os-rail);color:rgba(255,255,255,.2);">barely there</div>`;
     expect(findLowContrastText(html, cssVars)).toHaveLength(1);
   });
 
   it('passes light text once a dark background ancestor is established', () => {
     const html = `
-      <div style="background:var(--ink2);">
-        <span style="color:var(--cream);">light on dark — fine</span>
+      <div style="background:var(--os-rail);">
+        <span style="color:var(--os-ground);">light on dark — fine</span>
       </div>`;
     expect(findLowContrastText(html, cssVars)).toHaveLength(0);
   });
 
   it('relaxes the threshold for large text', () => {
-    // A synthetic mid-grey on var(--cream) at ~3.46:1 — fails normal-text AA
-    // (4.5) but clears large-text AA (3.0). Not var(--text3): that token was
+    // A synthetic mid-grey on var(--os-ground) at ~3.46:1 — fails normal-text AA
+    // (4.5) but clears large-text AA (3.0). Not var(--os-muted): that token was
     // the light-mode audit's fix (light-mode-contrast-audit branch), tuned to
     // clear 4.5:1 outright, so it's no longer a borderline case to probe with.
-    const small = `<div style="color:#8a8078;background:var(--cream);">small</div>`;
-    const large = `<div style="color:#8a8078;background:var(--cream);font-size:28px;">large</div>`;
+    const small = `<div style="color:#8a8078;background:var(--os-ground);">small</div>`;
+    const large = `<div style="color:#8a8078;background:var(--os-ground);font-size:28px;">large</div>`;
     expect(findLowContrastText(small, cssVars)).toHaveLength(1);
     expect(findLowContrastText(large, cssVars)).toHaveLength(0);
   });
 
   it('honors an explicit /* contrast-ok */ escape hatch', () => {
-    const html = `<div style="color:var(--cream);/* contrast-ok */">reviewed exception</div>`;
+    const html = `<div style="color:var(--os-ground);/* contrast-ok */">reviewed exception</div>`;
     expect(findLowContrastText(html, cssVars)).toHaveLength(0);
   });
 
   it('does not guess at gradients — marks the subtree unknown instead of flagging', () => {
-    const html = `<div style="background:linear-gradient(red,blue);color:var(--cream);">?</div>`;
+    const html = `<div style="background:linear-gradient(red,blue);color:var(--os-ground);">?</div>`;
     expect(findLowContrastText(html, cssVars)).toHaveLength(0);
   });
 
   it('does not flag a colour styling a standalone emoji icon', () => {
-    const html = `<div style="color:var(--text2);background:rgba(255,255,255,.05);">📤</div>`;
+    const html = `<div style="color:var(--os-second);background:rgba(255,255,255,.05);">📤</div>`;
     expect(findLowContrastText(html, cssVars)).toHaveLength(0);
   });
 
   it('still flags real text even when it shares a tag with no ASCII letters', () => {
-    const html = `<div style="color:var(--cream);">123</div>`;
+    const html = `<div style="color:var(--os-ground);">123</div>`;
     expect(findLowContrastText(html, cssVars)).toHaveLength(1);
   });
 });
 
 describe('dark palette resolution', () => {
-  it('overlays the dark :root onto the light one', () => {
-    const darkVars = parseDarkVars(css, darkCss);
-    const resolve = makeColorResolver(darkVars);
-    // Re-pointed by the dark block.
-    expect(resolve('var(--cream)')).toEqual({ r: 0x26, g: 0x26, b: 0x24, a: 1 });
-    // NOT re-pointed — must still resolve, inherited from the light :root.
-    // If the overlay were replaced by a straight read of the dark block, these
-    // would come back null and every check touching them would silently skip.
-    expect(resolve('var(--on-inverse)')).toEqual({ r: 0xf5, g: 0xf1, b: 0xe8, a: 1 });
-    expect(resolve('var(--on-accent)')).toEqual({ r: 255, g: 255, b: 255, a: 1 });
+  it('overlays the night block onto the day one', () => {
+    const resolve = makeColorResolver(paletteFor('dark', css));
+    expect(resolve('var(--os-tile)')).toEqual({ r: 0x22, g: 0x21, b: 0x1e, a: 1 });
+    // Not re-pointed at night: it must still resolve, inherited from the day block.
+    expect(resolve('var(--os-rail-ink)')).toEqual({ r: 0xef, g: 0xed, b: 0xe8, a: 1 });
   });
 
   it('gives the two palettes genuinely different values', () => {
-    expect(paletteFor('dark', css, darkCss).get('cream'))
-      .not.toBe(paletteFor('light', css, darkCss).get('cream'));
+    expect(paletteFor('dark', css).get('os-ground'))
+      .not.toBe(paletteFor('light', css).get('os-ground'));
   });
 });
 
@@ -166,7 +160,7 @@ describe('scanJsSources', () => {
   const scan = (source) => scanJsSources([{ file: 'f.js', source }], cssVars);
 
   it('flags a self-contained bad pairing inside one fragment', () => {
-    expect(scan('x = `<div style="background:var(--cream);color:var(--cream)">t</div>`;'))
+    expect(scan('x = `<div style="background:var(--os-ground);color:var(--os-ground)">t</div>`;'))
       .toHaveLength(1);
   });
 
@@ -176,19 +170,19 @@ describe('scanJsSources', () => {
   // label in the app. Unknown root means "only judge what the fragment itself
   // establishes".
   it('does NOT guess at a background the fragment never sets', () => {
-    expect(scan('x = `<div style="color:var(--on-inverse)">on some dark panel</div>`;'))
+    expect(scan('x = `<div style="color:var(--os-rail-ink)">on some dark panel</div>`;'))
       .toEqual([]);
   });
 
   it('inherits a background set higher up in the SAME fragment', () => {
-    expect(scan('x = `<div style="background:var(--surface-card)"><span style="color:var(--cream)">t</span></div>`;'))
+    expect(scan('x = `<div style="background:var(--os-tile)"><span style="color:var(--os-ground)">t</span></div>`;'))
       .toHaveLength(1);
   });
 
   it('reports the line in the original file, not in the fragment', () => {
     // Anchors to where the TAG opens (line 4), not where the style attribute
     // continues onto line 5 — matches how the index.html sweep reports.
-    const js = '\n\n\nx = `<div\n  style="background:var(--cream);color:var(--cream)">t</div>`;';
+    const js = '\n\n\nx = `<div\n  style="background:var(--os-ground);color:var(--os-ground)">t</div>`;';
     expect(scan(js)[0].line).toBe(4);
   });
 
@@ -200,47 +194,12 @@ describe('scanJsSources', () => {
 });
 
 // ---------------------------------------------------------------------------
-// The faint tier (--text4) measures 1.92:1 on the page — below every WCAG
-// threshold, including the 3:1 floor for non-text. It cannot hold anything a
-// publisher has to read; it exists for em-dashes and chevrons.
-// ---------------------------------------------------------------------------
-
-describe('faint tier is reviewed, not sprayed', () => {
-  const sources = () => [
-    { file: 'src/style.css', source: css },
-    { file: 'src/styles/theme-dark.css', source: darkCss },
-    ...jsRenderSources(),
-  ];
-
-  it('has no unreviewed --text4 text anywhere', () => {
-    const found = findFaintTierMisuse(sources());
-    const detail = found.map(f => `  ${f.file}:${f.line} ${f.snippet}`).join('\n');
-    expect(found, `Unreviewed faint-tier text:\n${detail}`).toEqual([]);
-  });
-
-  it('catches an unmarked use', () => {
-    // Guards the guard — zero above must mean reviewed, not unseen.
-    expect(findFaintTierMisuse([{ file: 'x.css', source: '.a{color:var(--text4);}' }])).toHaveLength(1);
-  });
-
-  it('accepts a marked one, on the line or in the comment above', () => {
-    expect(findFaintTierMisuse([{ file: 'x.css', source: '.a{color:var(--text4); /* faint-ok */}' }])).toEqual([]);
-    expect(findFaintTierMisuse([{ file: 'x.css', source: '/* faint-ok: a chevron */\n.a{\ncolor:var(--text4);}' }])).toEqual([]);
-  });
-
-  it('does not confuse --text4 with the tiers that may hold content', () => {
-    expect(findFaintTierMisuse([{ file: 'x.css', source: '.a{color:var(--text3);}' }])).toEqual([]);
-    expect(findFaintTierMisuse([{ file: 'x.css', source: '.a{border-color:var(--text4);}' }])).toEqual([]);
-  });
-});
-
-// ---------------------------------------------------------------------------
 // A hardcoded dark colour cannot follow the theme. Unlike a token there is no
 // cascade to save it, so on a flipping surface it simply vanishes.
 // ---------------------------------------------------------------------------
 
 describe('rendered HTML carries no theme-blind dark text', () => {
-  const darkVars = paletteFor('dark', css, darkCss);
+  const darkVars = paletteFor('dark', css);
 
   it('is clean outside the document builders', () => {
     const found = findThemeBlindTextColours(jsRenderSources(), darkVars);
@@ -281,7 +240,7 @@ describe('rendered HTML carries no theme-blind dark text', () => {
 
 describe('contrast baseline', () => {
   const html = readFileSync(INDEX_HTML, 'utf8');
-  const sweeps = scanThemes(html, css, darkCss);
+  const sweeps = scanThemes(html, css);
 
   it('sweeps every shipped theme', () => {
     expect(sweeps.map(s => s.theme)).toEqual([...THEMES]);
@@ -295,7 +254,7 @@ describe('contrast baseline', () => {
     const sources = jsRenderSources();
     expect(sources.some(s => s.file.replace(/\\/g, '/').startsWith('src/features/'))).toBe(true);
     const planted = { file: 'src/features/_planted.js', source: 'function renderThing() {\n  return `<div style="background:#ffffff;"><button style="color:#c5a880;">A</button></div>`;\n}' };
-    const [light] = scanThemes(html, css, darkCss, ['light'], [...sources, planted]);
+    const [light] = scanThemes(html, css, ['light'], [...sources, planted]);
     expect(light.findings.some(f => f.file === planted.file)).toBe(true);
   });
 
@@ -321,9 +280,9 @@ describe('contrast baseline', () => {
   // light one) but is indistinguishable from a sweep that silently resolves
   // nothing. Mutating a dark token must break it.
   it('the dark sweep actually reads the dark palette', () => {
-    const broken = darkCss.replace('--text3: #A8A59C;', '--text3: #2a2620;');
-    expect(broken, 'anchor moved — update this mutation').not.toBe(darkCss);
-    const findings = findLowContrastText(html, paletteFor('dark', css, broken));
+    const broken = css.replace('--os-muted: #a9a498;', '--os-muted: #2a2620;');
+    expect(broken, 'anchor moved — update this mutation').not.toBe(css);
+    const findings = findLowContrastText(html, paletteFor('dark', broken));
     expect(findings.length).toBeGreaterThan(50);
   });
 

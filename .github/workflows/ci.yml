@@ -1,12 +1,8 @@
 # .github/workflows/ci.yml
 name: CI
 
-# Until this existed, nothing ran the checks automatically. deploy.yml only
-# triggers on push to main and only runs a build, so a failing test, a lint
-# error or a dead inline handler could be merged and shipped without anything
-# objecting — the guardrails in the suite were only ever as good as somebody
-# remembering to run them locally. Note this also means a change to deploy.yml
-# itself was previously unverifiable until after it merged.
+# The checks for every pull request, and the gate to the live app: deploy.yml
+# publishes a commit on main only after this workflow passed on it.
 on:
   pull_request:
   # Also on main, so the default branch has its own signal: a red main tells
@@ -24,9 +20,10 @@ on:
 
 # Superseded runs on the same PR are pointless — cancel them. (deploy.yml
 # deliberately does the opposite, because cancelling a half-finished Pages
-# deployment is not safe.)
+# deployment is not safe.) The event is part of the name so the weekly run can't
+# cancel the run of a merge, which would leave that merge unpublished.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 permissions:
@@ -41,6 +38,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       app: ${{ steps.files.outputs.app }}
+      rules: ${{ steps.files.outputs.rules }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -50,13 +48,16 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
         run: |
-          app=true
+          app=true rules=true
           if [ "$EVENT" = pull_request ] && changed=$(git diff --name-only --no-renames HEAD^1 HEAD) && [ -n "$changed" ]; then
             echo "$changed"
             # tests/helpers/ is not on the list: the walk-throughs use it.
             echo "$changed" | grep -qvE '^(docs|functions|onix/(out|schemas|tests)|archive|output|\.agents|\.claude)/|^[^/]+\.(md|log)$|^tests/[^/]+$' || app=false
+            echo "$changed" | grep -qE '^(firestore\.rules|database\.rules\.json|storage\.rules|scripts/rules-emulator\.(mjs|sh)|\.github/workflows/ci\.yml)$' || rules=false
           fi
-          echo "app=$app" | tee -a "$GITHUB_OUTPUT"
+          # Already tried on the pull request, and publishing shouldn't wait for the emulators to download again.
+          [ "$EVENT" = push ] && rules=false
+          printf 'app=%s\nrules=%s\n' "$app" "$rules" | tee -a "$GITHUB_OUTPUT"
 
   check:
     name: Lint, test, build
@@ -156,6 +157,32 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # Who can read and write what, asked of the real rules engines on this machine (scripts/rules-emulator.mjs).
+  # Runs when a rules file changes, and weekly.
+  rules:
+    name: Safety rules
+    needs: changes
+    if: needs.changes.outputs.rules == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Publisher, author and stranger access behave as expected
+        run: npm run test:rules
+
   # Weekly only: what goes stale by the calendar (Node's end of support, the
   # Firebase SDK loaded from Google's CDN). Warnings, never a failure.
   calendar:
@@ -174,11 +201,11 @@ jobs:
       - name: What's going stale
         run: node scripts/check-staleness.mjs
 
-  # The one check to wait for before merging: green only when the checks above passed (the walk-throughs may be skipped).
+  # The one check to wait for before merging: green only when the checks above passed (the walk-throughs and the safety rules may be skipped).
   ready:
     name: ready to merge
     if: always() && github.event_name == 'pull_request'
-    needs: [changes, check, fair-day]
+    needs: [changes, check, fair-day, rules]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -186,4 +213,4 @@ jobs:
           RESULTS: ${{ toJSON(needs) }}
         run: |
           echo "$RESULTS" | jq -r 'to_entries[] | "\(.value.result)\t\(.key)"' | sort
-          echo "$RESULTS" | jq -e '.changes.result == "success" and .check.result == "success" and (.["fair-day"].result == "success" or .["fair-day"].result == "skipped")' > /dev/null
+          echo "$RESULTS" | jq -e '.changes.result == "success" and .check.result == "success" and ([.["fair-day"].result, .rules.result] | all(. == "success" or . == "skipped"))' > /dev/null

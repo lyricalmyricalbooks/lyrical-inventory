@@ -10,7 +10,7 @@ describe('publisher app branding', () => {
   it('identifies the sidebar as the Lyricalmyrical Books inventory', () => {
     const sidebarBrand = indexContent.match(/<div class="pub-brand"[\s\S]*?<\/div>\s*<\/div>/)?.[0];
 
-    expect(sidebarBrand).toContain('<div class="pub-wordmark">Lyricalmyrical Books</div>');
+    expect(sidebarBrand).toContain('<div class="pub-wordmark">Lyrical<em>myrical</em></div>');
     expect(sidebarBrand).toContain('<div class="pub-tag">Inventory</div>');
   });
 });

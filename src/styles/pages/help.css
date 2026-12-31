@@ -1,0 +1,87 @@
+.help-search-label { display: block }
+.help-empty { margin-top: 16px }
+.help-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; min-height: 44px }
+.help-count { font-size: 13px; color: var(--os-muted) }
+.help-foot { margin: 24px 0; font-weight: 700; color: var(--os-second) }
+.help-sec { margin-top: 24px; scroll-margin-top: 96px }
+.help-empty p { margin: 0 0 8px }
+.help-q summary { cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 10px 14px; color: var(--os-ink); list-style: none }
+.help-a p { margin: 6px 0 0 }
+.help-a ul, .help-a ol { margin: 6px 0 0; padding-left: 1.2em }
+.help-a li { margin: 4px 0 }
+.help-a b { color: var(--os-ink) }
+.help-q summary::-webkit-details-marker, .help-aud[hidden] { display: none }
+.help-q summary::before { font-weight: 700; width: 1em; flex: none; color: var(--os-ink) }
+.help-a .help-go-row { margin-top: 12px }
+.help-q summary:hover { background: var(--os-inset) }
+.help-q[open] summary::before { content: '−' }
+@media (max-width: 768px) {
+  #tab-help .help-topics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px }
+  #tab-help .help-aud { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  #tab-help .help-aud-btn { min-width: 0; padding-inline: 8px }
+  #tab-help .help-topics .help-tool-btn:last-child:nth-child(odd) { grid-column: 1 / -1 }
+}
+.help-page { max-width: 860px }
+@media (min-width: 1024px) {
+  .help-page > * { grid-column: 1 / -1; min-width: 0 }
+  .help-page > .help-sec { grid-column: auto }
+}
+.help-hero { display: grid; gap: 12px; margin-top: 12px; padding: 26px; border-radius: var(--os-r-tile); background: var(--os-tile); color: var(--os-ink); --on: var(--os-inset) }
+@media (min-width: 769px) {
+  .help-hero { grid-template-columns: minmax(0, 1fr) auto; align-items: center }
+}
+@media (max-width: 768px) {
+  .help-hero { padding: 18px }
+}
+@media (min-width: 769px) {
+  .help-page > :not(.help-sec) { column-span: all }
+  .help-hero .help-search { grid-column: 1 / -1; grid-row: 2 }
+  .help-hero .help-search-label { grid-area: 1 / 1 }
+  .help-hero .help-aud { grid-area: 1 / 2 }
+}
+@media (max-width: 768px) {
+  .help-hero .help-aud { width: 100% }
+}
+.help-aud-btn { cursor: pointer; border-color: var(--os-hair); border-width: 1px }
+.help-aud { gap: 6px }
+.help-aud-btn { min-height: 40px; padding: 0 16px; border-radius: var(--os-r-pill); background: var(--os-inset); font: 600 14px/1 var(--os-font) }
+.help-aud-btn[aria-pressed="true"] { background: var(--os-ink); color: var(--os-on-ink) }
+.help-q { border-color: var(--os-hair); border-width: 1px }
+.help-aud { flex-wrap: wrap; display: inline-flex }
+.help-tool-btn { color: var(--os-ink); cursor: pointer; border: 0; border-radius: var(--os-r-pill); background: var(--on); font: 600 13px/1 var(--os-font); min-height: 36px; padding: 0 16px }
+.help-topics { display: flex; flex-wrap: wrap; margin-top: 12px; background: transparent; border: 0; --on: inherit }
+.help-page details { overflow: hidden; border: 0; background: var(--os-tile); --on: var(--os-inset) }
+:is(.tc-trip-form-intro, .book-modal-callout, .stock-alert, .rec-note, .settings-problems-empty, .help-empty) { background: var(--os-hover) }
+.help-a { padding: 0 14px 14px 38px; line-height: 1.55; color: var(--os-second); font-size: 15px }
+@media (min-width: 1024px) {
+  .help-page { grid-template-columns: 1fr 1fr; gap: 0 20px; align-items: start; max-width: none; width: 100% }
+}
+.help-q > summary { min-height: 56px; font: 600 15px/1.4 var(--os-font) }
+.tab-panel :is(.wl-eyebrow, .shipping-pnl-eyebrow, .shipping-pnl-kpi-label, .toolbar-label, .cf-chart-title, .cf-legend, .sync-review-kicker, .help-search-label) { font: 500 13px/1.4 var(--os-font) !important }
+@media (min-width: 769px) {
+  .help-page { columns: 2; column-gap: 20px; display: block }
+}
+.help-sec-title { margin: 0 0 8px; align-items: center; gap: 12px; font-weight: 600; letter-spacing: -.02em; display: flex }
+.help-sec > details + details { border-top: 1px solid var(--os-hair) }
+@media (min-width: 769px) {
+  .help-page > .help-search-label { margin-top: 16px }
+  .help-page > .help-sec { break-inside: avoid; padding-top: 24px; margin: 0 }
+}
+.help-hero .help-search-label { font: 700 24px/1.15 var(--os-font) !important }
+.help-hero .help-search-label { order: -2; margin: 0; letter-spacing: -.03em; color: inherit }
+.help-hero .help-search { order: -1; width: 100%; max-width: none; margin: 0 }
+.help-hero .help-aud { justify-self: start; margin: 0 }
+.help-topics .help-tool-btn { align-items: center; gap: 10px; text-align: left; display: inline-flex; min-height: 52px; padding: 8px 18px 8px 8px; border-radius: var(--os-r-small); font-size: 14px }
+@media (max-width: 768px) {
+  .help-hero .help-search-label { font-size: 19px !important }
+}
+.help-page .help-sec > details { margin: 0; border-radius: 0 }
+.help-page > :last-child:not(.help-sec) { padding: 18px 22px; border-radius: var(--os-r-tile); background: var(--os-tile); color: var(--os-ink); font: 500 14px/1.5 var(--os-font) }
+.help-page .help-sec > details:nth-child(1 of details:not([hidden], [style*="none"])) { border-radius: var(--os-r-tile) var(--os-r-tile) 0 0 }
+.help-page .help-sec > details:nth-last-child(1 of details:not([hidden], [style*="none"])) { border-radius: 0 0 var(--os-r-tile) var(--os-r-tile) }
+@media (min-width: 769px) {
+  #tab-help .help-topics { gap: 10px; margin-top: 14px }
+}
+@media (max-width: 768px) {
+  #tab-help .help-topics .help-tool-btn { min-width: 0; justify-content: flex-start; padding: 8px }
+}

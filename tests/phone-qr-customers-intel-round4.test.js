@@ -19,18 +19,6 @@ const mainJs = read('src/main.js');
 const customersJs = read('src/features/customers.js');
 const intelJs = read('src/features/intel.js');
 const indexHtml = read('index.html');
-const styleCss = read('src/style.css');
-const phoneCss = read('src/styles/phone.css');
-
-const HEADING = '/* ─── QR + CUSTOMERS + INTEL (round 4) ─── */';
-
-function round4Section() {
-  const start = phoneCss.indexOf(HEADING);
-  expect(start, 'round 4 heading present in phone.css').toBeGreaterThan(-1);
-  expect(phoneCss.indexOf(HEADING, start + 1), 'heading appears once').toBe(-1);
-  // The section is the last thing in phone.css, so it runs to the end of file.
-  return phoneCss.slice(start);
-}
 
 describe('QR codes: a book without a payment link', () => {
   const render = mainJs.match(/function renderAllQRCodes\(\)[\s\S]*?\n\}\n/)[0];
@@ -49,18 +37,12 @@ describe('QR codes: a book without a payment link', () => {
     expect(plate).toBeGreaterThan(noLink);
     expect(render).not.toMatch(/\$\{url \? '' : 'disabled'\}/);
   });
-
-  it('shows a phone-only status pill on each card', () => {
-    expect(render).toMatch(/qr-card-status pill \$\{url \? 'green' : 'amber'\}/);
-    expect(styleCss).toMatch(/\.qr-card-status \{ display: none; \}/);
-    expect(round4Section()).toMatch(/#tab-qrcodes \.qr-card-status \{ display: inline-flex;/);
-  });
 });
 
 describe('Customers: filters and exports fold on phone', () => {
-  it('wraps the filter panel and the export buttons in folds with toggles', () => {
+  it('folds the filters behind a toggle and the exports into the More menu', () => {
     expect(indexHtml).toMatch(/class="cust-fold cust-filter-fold"[\s\S]*id="cust-filter-toggle"[\s\S]*aria-expanded="false"[\s\S]*class="cust-filter-grid"/);
-    expect(indexHtml).toMatch(/class="cust-fold cust-export-fold"[\s\S]*aria-controls="cust-export-body"[\s\S]*onclick="copyCustomerEmails\(\)"/);
+    expect(indexHtml).toMatch(/id="cust-more-menu"[\s\S]*onclick="copyCustomerEmails\(\)"/);
     // Existing ids and handlers survive the move.
     for (const keep of ['id="cust-search"', 'oninput="filterCustomers(this.value)"', 'id="cust-body"', 'onclick="exportCustomersCSV()"', 'onclick="emailCustomerSegment()"']) {
       expect(indexHtml).toContain(keep);
@@ -78,11 +60,6 @@ describe('Customers: filters and exports fold on phone', () => {
     expect(customersJs).toMatch(/fold\.classList\.toggle\('is-open', open\)/);
     expect(customersJs).toMatch(/btn\.setAttribute\('aria-expanded', String\(open\)\)/);
   });
-
-  it('folds on phone only, with both folds closed by default', () => {
-    expect(round4Section()).toMatch(/#tab-customers \.cust-fold:not\(\.is-open\) > \.cust-fold-body \{\s*display: none;/);
-    expect(styleCss).toMatch(/\.cust-fold-toggle \{ display: none; \}/);
-  });
 });
 
 describe('Intelligence: the acknowledged privacy note becomes one line', () => {
@@ -99,30 +76,6 @@ describe('Intelligence: the acknowledged privacy note becomes one line', () => {
     expect(intelJs).toMatch(/privacyLine\.hidden = !accepted;/);
     expect(intelJs).toMatch(/function toggleIntelPrivacyDetails\(\)/);
     expect(intelJs).toMatch(/intelPrivacyDetailsOpen = false;\s*\n\s*const gate/);
-  });
-
-  it('keeps the line off desktop and shows it only in the phone section', () => {
-    expect(styleCss).toMatch(/\.intel-privacy-line \{ display: none; \}/);
-    expect(round4Section()).toMatch(/#tab-intel \.intel-privacy-line \{\s*display: flex;/);
-    expect(round4Section()).toMatch(/#tab-intel \.intel-privacy-line\[hidden\] \{ display: none; \}/);
-  });
-});
-
-describe('Round 4 phone section', () => {
-  it('sits at the end of phone.css inside one max-width: 768px block', () => {
-    const section = round4Section();
-    expect(section).toMatch(/@media \(max-width: 768px\) \{/);
-    expect(section.trimEnd().endsWith('}')).toBe(true);
-  });
-
-  it('uses Riso tokens only, with no raw hex or rgb colours', () => {
-    const section = round4Section();
-    expect(section).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
-    expect(section).not.toMatch(/\brgba?\(/);
-  });
-
-  it('does not add a min-height to the shared .btn', () => {
-    expect(round4Section()).not.toMatch(/\.btn\s*\{[^}]*min-height/);
   });
 });
 

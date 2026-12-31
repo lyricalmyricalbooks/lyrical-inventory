@@ -85,7 +85,7 @@ describe('an order whose receipt carries odd text', () => {
     app.window.switchTab('website');
     const list = document.getElementById('orders-list');
     expect(list.querySelector('.order-num b')).toBeNull();
-    const apply = [...list.querySelectorAll('button')].find(b => b.textContent.trim() === 'Apply');
+    const apply = [...list.querySelectorAll('button')].find(b => b.textContent.trim() === 'Record the sale');
     apply.click();
     expect(row("#WEB-'x\"<b>")).toBeTruthy();
   });

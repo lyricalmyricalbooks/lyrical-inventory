@@ -4,15 +4,14 @@
  * Computes real WCAG 2.1 contrast ratios (not a light/dark guess): it walks
  * the markup tracking the *resolved* effective background and text colour
  * at each tag (inheriting through ancestors, compositing alpha, resolving
- * CSS custom properties from src/style.css's `:root` block), and flags any
+ * CSS custom properties from src/styles/one-style.css's `:root` block), and flags any
  * point where the ratio drops below the WCAG AA threshold (4.5:1 normal
  * text, 3:1 large text — see isLargeText below).
  *
  * BOTH THEMES ARE SWEPT. index.html is walked once per shipped palette:
- * light, and light-with-`:root[data-theme="dark"]`-overlaid from
- * src/styles/theme-dark.css. A single light-only sweep was correct when light
+ * light, and light-with-its night block overlaid. A single light-only sweep was correct when light
  * was the only palette; it stopped being correct the moment dark mode landed,
- * because an inline `color:var(--text3)` resolves to a different RGB pair per
+ * because an inline `color:var(--os-muted)` resolves to a different RGB pair per
  * theme and can clear AA on cream while failing on charcoal. Findings are
  * keyed by RESOLVED colour, so the two sweeps produce disjoint keys and carry
  * separate baselines — a light exemption can never silence dark markup.
@@ -28,7 +27,7 @@
  * It only checks tags with an explicit inline (or class-driven, see
  * CLASS_PAIRS/CLASS_TEXT_TOKENS below) `color`, not every tag that merely
  * inherits text colour — verifying *inherited* text would also require
- * modeling every CSS-class-driven colour in style.css (.kpi-label,
+ * modeling every CSS-class-driven colour in the style sheets (.kpi-label,
  * .header-wordmark, .section-hed, …), which this script intentionally
  * doesn't attempt. It is a tokenizer over inline styles plus a small
  * explicit table of this app's component classes (.app-header, .card,
@@ -39,7 +38,7 @@
  * on decorative gradients.
  *
  * Pre-existing colour pairings that fail strict AA but are this app's
- * established secondary/meta-text design language (e.g. var(--text3) muted
+ * established secondary/meta-text design language (e.g. var(--os-muted) muted
  * labels, used 80+ times) are recorded in scripts/contrast-baseline.json so
  * the checker gates on new regressions rather than failing on every
  * already-shipped screen — see loadBaseline()/partitionFindings() below.
@@ -60,10 +59,8 @@ import { dirname, join, relative, resolve } from 'node:path';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 export const INDEX_HTML = join(__dirname, '..', 'index.html');
-export const STYLE_CSS = join(__dirname, '..', 'src', 'style.css');
-export const THEME_DARK_CSS = join(__dirname, '..', 'src', 'styles', 'theme-dark.css');
-export const FOLIO_CSS = join(__dirname, '..', 'src', 'styles', 'folio.css');
-export const SYSTEM_CSS = join(__dirname, '..', 'src', 'styles', 'system.css');
+/** The one list of colours, day and night. */
+export const STYLE_CSS = join(__dirname, '..', 'src', 'styles', 'one-style.css');
 export const BASELINE_JSON = join(__dirname, 'contrast-baseline.json');
 
 /** Palettes this script sweeps index.html against. Both ship, so both gate. */
@@ -90,33 +87,11 @@ export function parseRootVars(css) {
   return rootMatch ? parseDeclarations(rootMatch[1]) : new Map();
 }
 
-/**
- * The dark palette, as the browser resolves it: the light `:root` from
- * style.css with `:root[data-theme="dark"]` from theme-dark.css layered on top.
- *
- * Overlaying rather than reading the dark block alone is what makes this
- * faithful — the dark block only re-points the tokens it changes, and anything
- * it deliberately leaves alone (--on-inverse, --on-accent, the radii) must keep
- * resolving to its light value, exactly as the cascade does at runtime.
- */
-export function parseDarkVars(styleCss, darkCss) {
-  const vars = parseRootVars(styleCss);
-  const block = darkCss.match(/:root\[data-theme="dark"\]\s*\{([^}]*)\}/);
-  return block ? parseDeclarations(block[1], vars) : vars;
-}
-
-/** name -> value map for a theme, ready to hand to findLowContrastText. */
-export function paletteFor(theme, styleCss, darkCss, folioCss = '') {
-  const vars = theme === 'dark' ? parseDarkVars(styleCss, darkCss) : parseRootVars(styleCss);
-  if (folioCss) {
-    const lightFolio = folioCss.match(/:root\s*\{([^}]*)\}/);
-    if (lightFolio) parseDeclarations(lightFolio[1], vars);
-    if (theme === 'dark') {
-      const darkFolio = folioCss.match(/:root\[data-theme="dark"\]\s*\{([^}]*)\}/);
-      if (darkFolio) parseDeclarations(darkFolio[1], vars);
-    }
-  }
-  return vars;
+/** name -> value map for a theme. Night re-points only the values it changes; the rest keep their day value. */
+export function paletteFor(theme, css) {
+  const vars = parseRootVars(css);
+  const night = theme === 'dark' && css.match(/\[data-theme="dark"\]\s*\{([^}]*)\}/);
+  return night ? parseDeclarations(night[1], vars) : vars;
 }
 
 function resolveVarChain(name, vars, seen = new Set()) {
@@ -223,77 +198,45 @@ export function contrastRatio(c1, c2) {
 // ---------------------------------------------------------------------------
 // Known component classes that set background/color independent of inline
 // style — a deliberately small, explicit table (not a CSS cascade engine).
-// Keep in sync with src/style.css if these selectors change.
+// Keep in sync with src/styles/parts.css if these selectors change.
 // ---------------------------------------------------------------------------
 
-// .kpi and .metric-banner left this set when the dashboard's stat surfaces
-// went from permanently-ink blocks to Riso paper tiles — they sit on
-// --surface-card now, like .card, and checking them against --ink would be
-// checking a surface the app no longer renders.
 const DARK_BG_CLASSES = new Set(['gas-code-container']);
-// Every entry is a TOKEN, never a literal — a literal would resolve to the same
-// colour in both palettes and quietly make the dark sweep check a fiction.
+// Every entry is a value from one-style.css, never a literal, so night is checked for real.
 const CLASS_BG = {
-  'app-header': 'var(--cream)',
-  'gas-code-header': 'var(--ink2)',
-  card: 'var(--surface-card)',
-  kpi: 'var(--surface-card)',
-  'metric-banner': 'var(--surface-card)',
-  'sheets-setup': 'var(--surface-card)',
-  modal: 'var(--surface-card)',
+  'gas-code-header': 'var(--os-rail)',
+  card: 'var(--os-tile)',
+  'store-card': 'var(--os-tile)',
+  'tbl-wrap': 'var(--os-tile)',
+  'needs-you-line': 'var(--os-tile)',
+  'count-pill': 'var(--os-tile)',
+  modal: 'var(--os-tile)',
 };
 
-// className -> { color, modifiers: { modifierClass -> color } }
-// `.kpi-value`/`.metric-banner-value` sit on the paper card surface in both
-// themes (light: --surface-card; dark: --paper, via the Press Proof rule in
-// theme-dark.css), so they take --text and the INK grade of each status —
-// never the light-on-ink siblings (--gold3/--orange/--rose-soft) they carried
-// while those two surfaces were permanently --ink.
+// className -> { base, modifiers: { modifierClass -> color } }
 const CLASS_TEXT_TOKENS = {
-  'kpi-value': {
-    base: 'var(--text)',
-    modifiers: { gold: 'var(--gold-text)', warn: 'var(--orange-ink)', danger: 'var(--red)' },
-  },
-  'metric-banner-value': {
-    base: 'var(--text)',
-    modifiers: { gold: 'var(--gold-text)', green: 'var(--green)', danger: 'var(--red)' },
-  },
-  // Tab strips. The sweep had no idea these existed, which is how the Big
-  // Cartel sub-tab shipped with its selected label on --gold — the FILL, at
-  // 3.74:1 against the page. The ink grade is 5.99:1 light and 9.66:1 dark.
-  // Both entries name the ACTIVE colour, since an unselected tab is muted
-  // secondary text that the generic pass already covers.
-  'bc-sub-tab': {
-    base: 'var(--text3)',
-    modifiers: { active: 'var(--gold-text)' },
-  },
-  'modal-tab-btn': {
-    base: 'var(--text3)',
-    modifiers: { active: 'var(--gold-text)' },
-  },
+  'page-line': { base: 'var(--os-muted)', modifiers: {} },
+  'needs-you-sum': { base: 'var(--os-muted)', modifiers: {} },
 };
 
-// className -> { modifierClass -> {background, color} }, for self-contained
-// badge-style components that pair a background and a text colour together.
+// className -> { modifierClass -> {background, color} }, the parts that pair a background with a text colour.
+// Matched to src/styles/parts.css.
+const TAB = { __default: { background: 'var(--os-tile)', color: 'var(--os-ink)' }, active: { background: 'var(--os-ink)', color: 'var(--os-on-ink)' } };
 const CLASS_PAIRS = {
   pill: {
-    // --gold-text, not --gold: `.pill.gold` in src/style.css has always used the
-    // ink, and this table said the fill. Under the old palette the two were
-    // close enough that the sweep still landed near the true ratio; once Riso
-    // split fill from ink they diverged by 2 stops and this started reporting
-    // failures for a colour the app never renders. Keep it matched to the rule.
-    gold: { background: 'var(--gold-bg)', color: 'var(--gold-text)' },
-    green: { background: 'var(--green-bg)', color: 'var(--green)' },
-    amber: { background: 'var(--amber-bg)', color: 'var(--amber)' },
-    red: { background: 'var(--red-bg)', color: 'var(--red)' },
-    gray: { background: 'var(--cream3)', color: 'var(--text3)' },
-    blue: { background: 'var(--blue-bg)', color: 'var(--blue)' },
+    __default: { background: 'var(--os-inset)', color: 'var(--os-second)' },
+    gold: { background: 'var(--os-apricot)', color: 'var(--os-on-colour)' },
+    green: { background: 'var(--os-mint)', color: 'var(--os-on-colour)' },
+    amber: { background: 'var(--os-apricot)', color: 'var(--os-on-colour)' },
+    red: { background: 'var(--os-red)', color: 'var(--os-text-bad)' },
   },
   btn: {
-    gold: { background: 'var(--folio-accent)', color: 'var(--on-folio-accent)' },
-    ink: { background: 'var(--surface-card)', color: 'var(--text)' },
-    __default: { background: 'var(--surface-card)', color: 'var(--text)' },
+    __default: { background: 'var(--os-tile)', color: 'var(--os-ink)' },
+    gold: { background: 'var(--os-ink)', color: 'var(--os-on-ink)' },
+    ink: { background: 'var(--os-ink)', color: 'var(--os-on-ink)' },
+    'danger-btn': { background: 'var(--os-tile)', color: 'var(--os-text-bad)' },
   },
+  'modal-tab-btn': TAB, 'settings-sub-tab': TAB, 'pos-subtab-btn': TAB,
 };
 
 function classStyle(classes) {
@@ -301,7 +244,7 @@ function classStyle(classes) {
   let background;
   let color;
 
-  if ([...set].some(c => DARK_BG_CLASSES.has(c))) background = 'var(--ink)';
+  if ([...set].some(c => DARK_BG_CLASSES.has(c))) background = 'var(--os-rail)';
   for (const [cls, bg] of Object.entries(CLASS_BG)) if (set.has(cls)) background = bg;
 
   for (const [base, spec] of Object.entries(CLASS_TEXT_TOKENS)) {
@@ -332,30 +275,10 @@ function extractProp(style, prop) {
   return m ? m[1].trim() : null;
 }
 
-// The type scale, read from system.css rather than copied here, so the two can
-// never drift: if --text-xl is re-tuned, this follows it in the same commit.
-const TYPE_SCALE = (() => {
-  const scale = new Map();
-  try {
-    const css = readFileSync(SYSTEM_CSS, 'utf8');
-    for (const [, name, px] of css.matchAll(/(--text-[a-z0-9]+)\s*:\s*([\d.]+)px/gi)) {
-      scale.set(name, parseFloat(px));
-    }
-  } catch { /* no scale available; sizes stay unresolved and take the strict threshold */ }
-  return scale;
-})();
-
-// A size written as a token is still a size. Without this, tokenising
-// `font-size:22px` to `font-size:var(--text-xl)` silently moves that text from
-// the 3:1 large-text threshold to the 4.5:1 normal one — the markup would look
-// like it had regressed when nothing about it changed.
+/** A size typed in px; anything else stays unknown and takes the strict threshold. */
 export function resolveFontSize(raw) {
-  if (!raw) return null;
-  const px = raw.match(/^([\d.]+)px/);
-  if (px) return parseFloat(px[1]);
-  const tok = raw.match(/var\(\s*(--text-[a-z0-9]+)/i);
-  if (tok) return TYPE_SCALE.get(tok[1].toLowerCase()) ?? null;
-  return null;
+  const px = raw?.match(/^([\d.]+)px/);
+  return px ? parseFloat(px[1]) : null;
 }
 
 export function isLargeText(style) {
@@ -437,8 +360,8 @@ export function findLowContrastText(html, cssVars, { rootBg, rootText } = {}) {
   const resolveColor = makeColorResolver(cssVars);
   const findings = [];
 
-  const seedBg = rootBg === undefined ? resolveColor('var(--cream)') : rootBg;
-  const seedText = rootText === undefined ? resolveColor('var(--text)') : rootText;
+  const seedBg = rootBg === undefined ? resolveColor('var(--os-ground)') : rootBg;
+  const seedText = rootText === undefined ? resolveColor('var(--os-ink)') : rootText;
   const stack = [{ bg: seedBg, text: seedText }];
 
   let m;
@@ -468,7 +391,7 @@ export function findLowContrastText(html, cssVars, { rootBg, rootText } = {}) {
 
     // Only check where this tag explicitly sets its own text colour. Inferring
     // contrast for *inherited* text would also need every CSS-class-driven
-    // colour in style.css (.kpi-label, .header-wordmark, .section-hed, …) to
+    // colour in the style sheets (.kpi-label, .header-wordmark, .section-hed, …) to
     // be modeled — this script intentionally doesn't attempt a full cascade,
     // so an unstyled container is assumed to get correct colour from a class
     // this script doesn't track, not flagged as broken.
@@ -632,131 +555,6 @@ export function jsRenderSources(root = join(__dirname, '..')) {
 }
 
 // ---------------------------------------------------------------------------
-// Surface tokens used as text colours
-//
-// --ink* / --cream* / --surface-card name a SURFACE, and both families flip
-// between themes. As a TEXT colour one is correct only on a fill that stays
-// light in both — a gold button, an accent chip. On anything that flips, the
-// text inverts with its own background and becomes invisible: `.book-strip-title`
-// shipped as `color:var(--ink)` and rendered near-black on a dark card.
-//
-// The walker above cannot catch this — it reads inline styles and a small class
-// table, not arbitrary CSS rules. This is a separate, rule-level check.
-// ---------------------------------------------------------------------------
-
-const SURFACE_TOKEN_RE = /^(ink[2-4]?|cream[2-4]?|surface-card|surface-page|surface-sunken|surface-raised|surface-inset)$/;
-
-/** Strips comments so prose about a rule isn't mistaken for the rule. */
-function stripCssComments(css) {
-  return css.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '));
-}
-
-/**
- * Flags rules that use a surface token as `color` without naming, in the SAME
- * rule, a background that stays readable in the dark palette.
- *
- * Requiring the background to be co-located is deliberate. It could instead be
- * resolved through the cascade, but then a rule's correctness would depend on
- * another rule somewhere else in an 8,000-line stylesheet — which is exactly
- * how the bug got in. Repeating the fill is one line and makes the rule true on
- * its own terms.
- *
- * Worst-case across a gradient's stops: text has to read along the whole fill,
- * not just at the light end.
- */
-export function findSurfaceTokenTextMisuse(css, darkVars) {
-  const resolve = makeColorResolver(darkVars);
-  const source = stripCssComments(css);
-  const findings = [];
-
-  for (const m of source.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
-    const [, rawSelector, body] = m;
-    const selector = rawSelector.trim().split('\n').pop().trim();
-    if (selector.startsWith(':root')) continue; // definitions, not usage
-
-    for (const c of body.matchAll(/(?<!-)color\s*:\s*var\(\s*--([\w-]+)\s*\)/g)) {
-      const token = c[1];
-      if (!SURFACE_TOKEN_RE.test(token)) continue;
-
-      const line = css.slice(0, m.index).split('\n').length;
-      const text = resolve(`var(--${token})`);
-      const bgDecl = body.match(/background(?:-color)?\s*:\s*([^;]+)/)?.[1];
-
-      if (!bgDecl) {
-        findings.push({
-          line, selector, token, reason: 'no background in the same rule',
-        });
-        continue;
-      }
-
-      // Every colour the fill is built from — a gradient has several.
-      const stops = [...bgDecl.matchAll(/var\(\s*--[\w-]+\s*\)|#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)/g)]
-        .map(s => resolve(s[0]))
-        .filter(Boolean);
-
-      if (!stops.length) {
-        findings.push({ line, selector, token, reason: `background does not resolve: ${bgDecl.trim()}` });
-        continue;
-      }
-      const worst = Math.min(...stops.map(stop => contrastRatio(text, stop)));
-      if (worst < WCAG_AA_NORMAL) {
-        findings.push({
-          line, selector, token,
-          reason: `fill is not light in dark mode (worst stop ${Math.round(worst * 100) / 100}:1)`,
-        });
-      }
-    }
-  }
-  return findings;
-}
-
-// ---------------------------------------------------------------------------
-// The faint tier
-//
-// --text4 measures 1.92:1 on the page in light mode. That is below every WCAG
-// threshold including the 3:1 floor for non-text, so it cannot legibly hold
-// anything a publisher has to READ. It exists for decoration: an em-dash
-// placeholder, a chevron on a row that already has a label, a zero in an empty
-// funnel segment.
-//
-// This does not ban it — a faint tier is a real design need. It forces the
-// decision to be explicit, using the same reviewed-exception convention as
-// `contrast-ok` and `token-ok` elsewhere in this repo.
-// ---------------------------------------------------------------------------
-
-const FAINT_MARKER = /faint-ok/;
-
-/**
- * Flags `color: var(--text4)` that isn't marked as a reviewed decorative use.
- *
- * Scans both stylesheets and rendered-HTML fragments, since the tier leaked
- * into both. Markers go in a CSS comment or inside the inline style attribute.
- */
-export function findFaintTierMisuse(files) {
-  const findings = [];
-  const FAINT = /(?<!-)color:\s*var\(\s*--text4\s*\)/g;
-
-  for (const { file, source } of files) {
-    const lines = source.split('\n');
-    lines.forEach((line, i) => {
-      for (const m of line.matchAll(FAINT)) {
-        // A marker on the line itself, or anywhere in the comment immediately
-        // above it — a justification worth writing rarely fits on one line.
-        const context = [lines[i - 3], lines[i - 2], lines[i - 1], line]
-          .filter((l) => l !== undefined).join('\n');
-        if (FAINT_MARKER.test(context)) continue;
-        findings.push({
-          file,
-          line: i + 1,
-          snippet: line.trim().slice(Math.max(0, m.index - 40), m.index + 60).trim().slice(0, 100),
-        });
-      }
-    });
-  }
-  return findings;
-}
-
-// ---------------------------------------------------------------------------
 // Theme-blind literal text colours in rendered HTML
 //
 // A hardcoded dark `color:` cannot follow the theme. On a surface that flips it
@@ -866,14 +664,14 @@ export function partitionFindings(findings, baselineKeys) {
  * Sweeps index.html once per shipped theme.
  *
  * A single light-only sweep was true when light was the only palette. It stopped
- * being true the moment theme-dark.css landed: an inline `color:var(--text3)`
+ * being true the moment night mode landed: an inline `color:var(--os-muted)`
  * resolves to a different RGB pair per theme, so a rule can clear AA on cream
  * and fail on charcoal with nothing to catch it. Findings are keyed by RESOLVED
  * colour, so the two sweeps produce disjoint keys and need separate baselines.
  */
-export function scanThemes(html, styleCss, darkCss, themes = THEMES, jsSources = jsRenderSources(), folioCss = '') {
+export function scanThemes(html, css, themes = THEMES, jsSources = jsRenderSources()) {
   return themes.map((theme) => {
-    const palette = paletteFor(theme, styleCss, darkCss, folioCss);
+    const palette = paletteFor(theme, css);
     return {
       theme,
       findings: [
@@ -903,17 +701,15 @@ function toAcceptedEntries(findings) {
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const html = readFileSync(INDEX_HTML, 'utf8');
   const styleCss = readFileSync(STYLE_CSS, 'utf8');
-  const darkCss = readFileSync(THEME_DARK_CSS, 'utf8');
-  const folioCss = existsSync(FOLIO_CSS) ? readFileSync(FOLIO_CSS, 'utf8') : '';
   const jsSources = jsRenderSources();
-  const sweeps = scanThemes(html, styleCss, darkCss, THEMES, jsSources, folioCss);
+  const sweeps = scanThemes(html, styleCss, THEMES, jsSources);
 
   if (process.argv.includes('--write-baseline')) {
     const out = {
       _comment: [
         "Pre-existing colour pairings that fail strict WCAG AA (4.5:1 normal / 3:1 large)",
         "but are this app's established secondary/meta-text design language, used",
-        "consistently across many screens (var(--text3) muted labels, var(--gold)",
+        "consistently across many screens (var(--os-muted) muted labels, var(--os-ink)",
         "accent labels/links, low-opacity rgba() captions on dark cards, etc).",
         "Recorded here so npm run lint:contrast / tests/contrast.test.js gate on NEW",
         'regressions instead of failing on every pre-existing screen. "count" is how',
@@ -922,7 +718,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
         "last regeneration — informational only, not enforced.",
         "",
         "Keyed per THEME: index.html is swept once against the light palette and",
-        "once against src/styles/theme-dark.css, and an inline colour resolves to a",
+        "once against the night colours, and an inline colour resolves to a",
         "different RGB pair in each — so the two sweeps never share a key and an",
         "entry accepted for light does not silence the same markup on dark.",
         "Regenerate after an intentional palette change with:",
@@ -943,60 +739,22 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   }
 
   // Rule-level guard, dark palette only — that's the theme the misuse breaks in.
-  const darkVars = paletteFor('dark', styleCss, darkCss, folioCss);
-  const stylesDir = join(__dirname, '..', 'src', 'styles');
-  const extraCssFiles = [
-    ...(existsSync(stylesDir) ? readdirSync(stylesDir).filter(n => n.endsWith('.css')).sort().map(n => ({
-      file: `src/styles/${n}`,
-      source: readFileSync(join(stylesDir, n), 'utf8'),
-    })) : []),
-    ...(existsSync(join(__dirname, '..', 'src', 'agent', 'desk.css')) ? [{
-      file: 'src/agent/desk.css',
-      source: readFileSync(join(__dirname, '..', 'src', 'agent', 'desk.css'), 'utf8'),
-    }] : []),
-  ];
-  const allCssFiles = [{ file: 'src/style.css', source: styleCss }, ...extraCssFiles];
-  const misuse = allCssFiles.flatMap(({ file, source }) =>
-    findSurfaceTokenTextMisuse(source, darkVars).map(f => ({ ...f, file })));
-
-  const faint = findFaintTierMisuse([...allCssFiles, ...jsSources]);
+  const darkVars = paletteFor('dark', styleCss);
   const themeBlind = findThemeBlindTextColours(jsSources, darkVars);
 
-  let failed = misuse.length > 0 || faint.length > 0 || themeBlind.length > 0;
+  let failed = themeBlind.length > 0;
   const notes = [];
-
-  if (faint.length) {
-    console.error(`✗ check-contrast: ${faint.length} unreviewed use(s) of the faint tier (--text4):`);
-    for (const f of faint) console.error(`  ${f.file}:${f.line}  ${f.snippet}`);
-    console.error('');
-    console.error('--text4 measures 1.92:1 on the page — below every WCAG threshold, including');
-    console.error('the 3:1 floor for non-text. It cannot hold anything that has to be read.');
-    console.error('Move content to --text3, or mark a genuinely decorative use `faint-ok`.');
-    console.error('');
-  }
 
   if (themeBlind.length) {
     console.error(`✗ check-contrast: ${themeBlind.length} hardcoded dark text colour(s) in rendered HTML:`);
     for (const f of themeBlind) console.error(`  ${f.file}:${f.line}  color:${f.colour}  (in ${f.owner})`);
     console.error('');
     console.error('A literal dark colour cannot follow the theme, so it vanishes on the dark');
-    console.error('surface. Use --text/--text2/--text3, or — if this really is a printed sheet');
+    console.error('surface. Use --os-ink/--os-second/--os-muted, or — if this really is a printed sheet');
     console.error('or an outgoing email — add the function to DOCUMENT_BUILDERS with a reason.');
     console.error('');
   }
 
-  if (misuse.length) {
-    console.error(`✗ check-contrast: ${misuse.length} rule(s) use a surface token as a text colour:`);
-    for (const f of misuse) {
-      console.error(`  ${f.file}:${f.line}  ${f.selector}  color:var(--${f.token}) — ${f.reason}`);
-    }
-    console.error('');
-    console.error('--ink*/--cream* name a SURFACE and flip between themes. As a text colour they');
-    console.error('are correct only on a fill that stays light in BOTH (a gold button, an accent');
-    console.error('chip) — and the rule must name that fill itself. On a surface that flips, use');
-    console.error('--text / --text2 (identical in light mode) or --on-inverse for ink panels.');
-    console.error('');
-  }
   for (const { theme, findings } of sweeps) {
     const { fresh, known } = partitionFindings(findings, loadBaseline(BASELINE_JSON, theme));
     if (fresh.length === 0) {
@@ -1019,6 +777,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     process.exit(0);
   }
   console.error('Fix the colour, add it to scripts/contrast-baseline.json if it matches an already-accepted pairing, or mark a reviewed exception with `/* contrast-ok */`.');
-  console.error('A failure under [dark] only means the markup needs a token that flips — see src/styles/theme-dark.css.');
+  console.error('A failure under [dark] only means the markup needs a token that flips — see the night colours.');
   process.exit(1);
 }

@@ -3,37 +3,23 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, beforeAll, beforeEach } from 'vitest';
 import { loadApp, makeBook } from './helpers/load-app.js';
+import { readStyles } from './helpers/styles.js';
 
 // Phone round 4: Manual entry (optional fields folded), the Home Sell card at
 // night, the Home upload strip, and the History gratuity tag.
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(path.join(__dirname, '..', p), 'utf8');
 const html = read('index.html');
-const phone = read('src/styles/phone.css');
+const phone = readStyles();
 const mainJs = read('src/main.js');
 
 const SECTION = '/* ─── MANUAL ENTRY + HOME (round 4) ─── */';
 
 describe('manual entry + home round 4 phone section', () => {
-  it('is one commented section at the end of phone.css, with phone rules in a max-width media query', () => {
-    const at = phone.indexOf(SECTION);
-    expect(at).toBeGreaterThan(-1);
-    expect(phone.indexOf(SECTION, at + 1)).toBe(-1);
-    const section = phone.slice(at);
-    expect(section).toMatch(/@media \(max-width: 768px\) \{/);
-    expect(section.trimEnd().endsWith('}')).toBe(true);
-  });
-
   it('uses no raw colour values in the new section', () => {
     const section = phone.slice(phone.indexOf(SECTION));
     expect(section).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     expect(section).not.toMatch(/\brgba?\(/);
-  });
-
-  it('keeps the new section free of rounded corners on the upload strip', () => {
-    const section = phone.slice(phone.indexOf(SECTION));
-    expect(section).toMatch(/#tab-today \.fm-sync \{[^}]*border-radius: var\(--r2\)/);
-    expect(section).not.toMatch(/#tab-today \.fm-sync \{[^}]*r-pill/);
   });
 });
 

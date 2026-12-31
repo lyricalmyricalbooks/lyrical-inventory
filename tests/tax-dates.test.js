@@ -53,7 +53,7 @@ describe('when it reminds', () => {
   });
   it('says the day in words', () => {
     const d = { date: '2027-04-30' };
-    expect([dueText(d, '2027-04-30'), dueText(d, '2027-04-29'), dueText(d, '2027-04-20'), dueText(d, '2027-05-01')]).toEqual(['Due today', 'Due 30 Apr 2027, tomorrow', 'Due 30 Apr 2027, in 10 days', 'It was due 30 Apr 2027']);
+    expect([dueText(d, '2027-04-30'), dueText(d, '2027-04-29'), dueText(d, '2027-04-20'), dueText(d, '2027-05-01')]).toEqual(['Due today', 'Due Apr 30, 2027, tomorrow', 'Due Apr 30, 2027, in 10 days', 'It was due Apr 30, 2027']);
   });
   it('gives To-do a line that can be ticked off, unless the app sees it itself', () => {
     const all = buildAttentionSignals({ automation: { taxDates: [{ id: 'pay:2026', name: 'Pay', due: 'Due today', small: 'x', status: 'warn' }, { id: 'stock:2026', name: 'Count', due: 'y', small: 'z', status: 'info', own: true }] } }).signals;

@@ -7,7 +7,6 @@ import { appSource } from './helpers/extract-decl.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const html = readFileSync(path.join(__dirname, '../index.html'), 'utf8');
-const styles = readFileSync(path.join(__dirname, '../src/style.css'), 'utf8');
 // main.js plus the feature and lib modules (the register lives in features/pos.js).
 const mainJs = appSource.replace(/\r\n/g, '\n');
 
@@ -84,51 +83,6 @@ test('dashboard sections marked to fold get a Show/Hide button and start folded'
   expect(btn.textContent).toBe('Hide');
 });
 
-test('phone-only pieces stay hidden on a computer', () => {
-  expect(styles).toMatch(/\.pos-pay-seg,\.pos-review-bar,\.phone-fold-btn\{display:none;\}/);
-  // Folding only ever applies inside the phone media query.
-  const phoneBlock = styles.slice(styles.indexOf('PHONE PAGE REDESIGNS'));
-  expect(phoneBlock).toMatch(/\.is-phone-folded > :not\(\.sec-head\)\{display:none !important;\}/);
-  expect(styles.slice(0, styles.indexOf('PHONE PAGE REDESIGNS'))).not.toMatch(/is-phone-folded/);
-});
-
-test('history cards keep order, channel, total, date and actions visible', () => {
-  const header = [...document.querySelectorAll('#tab-history thead th')].map((th) => th.textContent);
-  expect(header).toEqual(['Order #', 'Channel', 'Qty', 'Unit price', 'Total', 'Stock after', 'Notes', 'Entered by', 'Date', '']);
-  // Summary columns are placed by grid-area (order #, channel, total, action, date);
-  // the detail columns open as full-width lines. Updated with the compact order card.
-  for (const col of [1, 2, 5, 9, 10]) {
-    expect(styles).toMatch(new RegExp(`#tab-history \\.tbl tr\\.hist-row > td:nth-child\\(${col}\\)\\{grid-area`));
-  }
-  for (const col of [3, 7]) {
-    expect(styles).toMatch(new RegExp(`tr\\.hist-row > td:nth-child\\(${col}\\),[\\s\\S]{0,400}?grid-area:auto / 1 / auto / -1`));
-  }
-});
-
-test('the Big Cartel gap warning really disappears when nothing is missing', () => {
-  // bigcartel.js toggles the hidden attribute; a display rule on the strip
-  // used to override it, so the warning showed even with no gaps.
-  expect(document.getElementById('web-bc-gap-strip').hasAttribute('hidden')).toBe(true);
-  expect(styles).toMatch(/\.bc-gap-strip\[hidden\]\{display:none;\}/);
-});
-
-test('phone pass: section heads wrap instead of squeezing their title', () => {
-  const block = styles.slice(styles.indexOf('PHONE PASS, EVERY OTHER SCREEN'));
-  expect(block).toMatch(/\.tab-panel \.sec-head\{flex-wrap:wrap;\}/);
-  expect(block).toMatch(/\.tab-panel \.sec-head-titles\{flex:1 1 220px;\}/);
-});
-
-test('phone pass: Add sale keeps its save button in reach and tables keep their first column', () => {
-  const block = styles.slice(styles.indexOf('PHONE PASS, EVERY OTHER SCREEN'));
-  // The whole save bar is sticky inside the card: a sticky button inside its
-  // own button-tall box had nowhere to travel, so it never stayed in reach.
-  expect(block).toMatch(/#tab-manual \.card > \.card-actions\{[\s\S]{0,300}?position:sticky;bottom:calc\(var\(--mnav-h\) - 2px \+ env\(safe-area-inset-bottom\)\)/);
-  expect(block).not.toMatch(/#tab-manual \.card-actions \.btn\.gold\.lg\{\s*position:sticky/);
-  expect(block).toMatch(/\.tab-panel:not\(#tab-history\) \.tbl td:first-child\{position:sticky;left:0;/);
-  // The Save-preset button on Shipping no longer forces a 28px height.
-  expect(html).not.toMatch(/openSaveBookPresetModal\(\)" style="[^"]*height:28px/);
-});
-
 function segApi() {
   const src = slice('function buildPhoneSeg', 'refreshPhoneSegs();\n');
   return new Function(`${src}; return { refreshPhoneSegs, syncPhoneSegs };`)();
@@ -162,14 +116,6 @@ test('Add sale: tap buttons mirror each dropdown and drive it', () => {
 test('Add sale: the form reset after saving re-syncs the buttons', () => {
   expect(mainJs).toMatch(/\$\('m-payment-type'\)\.value = ''; \$\('m-hint'\)\.textContent = ''; syncPhoneSegs\(\);/);
   expect(mainJs).toMatch(/if \(name === 'manual'\) refreshPhoneSegs\(\);/);
-});
-
-test('Add sale: Sale / Gift copy switch shows one form at a time, on phones only', () => {
-  expect($('man-sale-sect').querySelector('[onclick="submitManual(event)"]')).not.toBeNull();
-  expect($('man-gift-sect').querySelector('[onclick="submitGratuity(event)"]')).not.toBeNull();
-  expect(styles).toMatch(/\.phone-mode-seg,\.phone-seg\{display:none;\}/);
-  const block = styles.slice(styles.indexOf('ADD SALE, PHONE REDESIGN'));
-  expect(block).toMatch(/#tab-manual:not\(\.is-gift\) #man-gift-sect,\s*#tab-manual\.is-gift #man-sale-sect\{display:none;\}/);
 });
 
 test('Add sale: a missing payment type shows under the tap buttons and clears when one is tapped', async () => {

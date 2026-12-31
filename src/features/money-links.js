@@ -210,6 +210,18 @@ function trailHtml(steps, cls = '') {
   return items.length ? `<ul class="money-trail${cls ? ` ${cls}` : ''}" aria-label="Where this money came from and went">${items.join('')}</ul>` : '';
 }
 
+/**
+ * The same steps behind a ⋯ button, for a row that has no room for the line.
+ * @param {string} id a page-wide id for the menu
+ * @param {string} label what the button says to a screen reader
+ */
+function trailMenuHtml(steps, id, label) {
+  const trail = trailHtml(steps, 'cl-menu-trail');
+  if (!trail) return '';
+  const menu = esc(id.replace(/[^\w-]/g, '_'));
+  return `<button type="button" class="row-more" popovertarget="${menu}" aria-label="${esc(label)}">⋯</button><div class="cl-menu" id="${menu}" popover>${trail}</div>`;
+}
+
 // Pop-ups that sit over the page are closed before leaving for another page;
 // the inline workspaces that reuse pop-up markup are left alone.
 function closeOverlayAround(el) {
@@ -226,6 +238,7 @@ function onMoneyLinkClick(event) {
   if (!ref) return;
   event.preventDefault();
   event.stopPropagation();
+  /** @type {any} */ (el.closest('[popover]'))?.hidePopover?.();
   closeOverlayAround(el);
   void openMoneyRecord(ref);
 }
@@ -252,4 +265,5 @@ export {
   moneyRefAttrs,
   moneyLinkHtml,
   trailHtml,
+  trailMenuHtml,
 };

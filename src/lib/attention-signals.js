@@ -430,6 +430,14 @@ function printedQrSignals({ states, booksById }, out) {
   });
 }
 
+/** "A sale of Harbour Lights by the artist is waiting for your yes" */
+function submissionLabel(sub, count) {
+  const title = sub.bookTitle || 'a book';
+  if (count === 1) return `${intOf(sub.sales) ? 'A sale of' : 'A cost for'} ${title} by the artist is waiting for your yes`;
+  const what = !intOf(sub.expenses) ? 'sales' : !intOf(sub.sales) ? 'costs' : 'entries';
+  return `${count} ${what} for ${title} by the artist are waiting for your yes`;
+}
+
 function setupSignals(ctx, out) {
   const sheets = ctx.sheets || {};
   if (sheets.connected && sheets.deployedVersion && sheets.expectedVersion
@@ -522,10 +530,10 @@ function setupSignals(ctx, out) {
       group: 'setup',
       status: 'blocked',
       icon: '📥',
-      label: 'Author submissions waiting for you',
+      label: submissionLabel(sub, count),
       detail: `${count} ${count === 1 ? 'entry' : 'entries'} from ${sub.bookTitle || 'an author'} ${count === 1 ? 'is' : 'are'} waiting to be approved before ${count === 1 ? 'it counts' : 'they count'} towards your figures.`,
       bookId: sub.bookId,
-      fix: { label: 'Review', ...openBook(sub.bookId, 'history') },
+      fix: { label: 'Review', ...openBook(sub.bookId, intOf(sub.sales) > 0 ? 'history' : 'expenses') },
     });
   }
 

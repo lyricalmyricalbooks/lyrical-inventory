@@ -30,6 +30,7 @@ import {
   storedVerificationIsCurrent,
   verificationVerdict,
 } from '../src/lib/address-verification.js';
+import { readStyles } from './helpers/styles.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
@@ -966,7 +967,7 @@ describe('verifier wiring', () => {
   const indexHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const mainJs = fs.readFileSync(path.join(root, 'src/main.js'), 'utf8');
   const shippingJs = fs.readFileSync(path.join(root, 'src/features/shipping.js'), 'utf8');
-  const styleCss = fs.readFileSync(path.join(root, 'src/style.css'), 'utf8');
+  const styleCss = readStyles();
 
   it('has the verify button and the panel it renders into', () => {
     expect(indexHtml).toContain('id="ship-verify-btn"');

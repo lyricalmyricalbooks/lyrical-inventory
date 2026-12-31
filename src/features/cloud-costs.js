@@ -1,7 +1,7 @@
 // Settings › Cloud costs: what Google charges for each of the owner's projects. The website reads Google's billing
 // export each morning and writes one summary (websiteLink/cloudCosts, "Cloud costs" in docs/website-link.md); this screen
 // only reads it. The drawing rules are in src/lib/cloud-costs.js.
-import '../styles/cloud-costs.css';
+import '../styles/pages/cloud-costs.css';
 import { escapeHtml } from '../lib/html.js';
 import { registerActions } from '../lib/actions.js';
 import { costsView, costsRowStatus } from '../lib/cloud-costs.js';
@@ -65,7 +65,7 @@ function draw() {
     wrap.hidden = view.options.length < 2;
     select.innerHTML = view.options.map((o) => `<option value="${escapeHtml(o.value)}"${o.value === view.month ? ' selected' : ''}>${escapeHtml(o.label)}</option>`).join('');
   }
-  const tiles = view.tiles.map((t) => `<div class="cc-tile${t.mint ? ' is-mint' : ''}">
+  const tiles = view.tiles.map((t) => `<div class="cc-tile">
       <span class="cc-tile-k">${escapeHtml(t.label)}</span>
       <span class="cc-tile-v">${escapeHtml(t.value)}${t.unit ? `<small>${escapeHtml(t.unit)}</small>` : ''}</span>
       <span class="cc-tile-n">${escapeHtml(t.note)}</span></div>`).join('');

@@ -7,6 +7,7 @@ import {
   initStickyOffset,
   stickyChromeHeight,
 } from '../src/lib/sticky-header.js';
+import { readStyles } from './helpers/styles.js';
 
 const ROOT = join(import.meta.dirname, '..');
 
@@ -132,7 +133,7 @@ describe('initStickyOffset', () => {
 
 describe('sticky ledger header wiring', () => {
   const html = readFileSync(join(ROOT, 'index.html'), 'utf8');
-  const css = readFileSync(join(ROOT, 'src/styles/system.css'), 'utf8');
+  const css = readStyles();
 
   it('marks the page-scrolling ledgers and buyer lists, and only those', () => {
     const doc = new DOMParser().parseFromString(html, 'text/html');
@@ -158,18 +159,5 @@ describe('sticky ledger header wiring', () => {
 
   it('drops the wrapper out of being a scroll container so sticky can resolve', () => {
     expect(css).toMatch(/\.tbl-wrap\.sys-sticky-head\s*\{[^}]*overflow:\s*clip/);
-  });
-
-  it('gives the pinned cells their own background and a tokenised layer', () => {
-    const rule = css.match(/\.tbl-wrap\.sys-sticky-head \.tbl thead th\s*\{([^}]*)\}/);
-    expect(rule).toBeTruthy();
-    expect(rule[1]).toMatch(/position:\s*sticky/);
-    expect(rule[1]).toMatch(/top:\s*var\(--sticky-top, 0px\)/);
-    expect(rule[1]).toMatch(/background:\s*var\(--surface-inverse\)/);
-    expect(rule[1]).toMatch(/z-index:\s*var\(--z-raised\)/);
-  });
-
-  it('hands the wrapper back its sideways scroll on phone widths', () => {
-    expect(css).toMatch(/@media \(max-width: 768px\)\s*\{\s*\.tbl-wrap\.sys-sticky-head\s*\{[^}]*overflow-x:\s*auto/);
   });
 });

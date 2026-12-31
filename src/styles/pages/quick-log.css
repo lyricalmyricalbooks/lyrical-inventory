@@ -1,0 +1,44 @@
+.ql-modal { max-width: 620px; width: 100%; display: flex; flex-direction: column }
+.ql-input { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px }
+.ql-read { align-self: stretch }
+.ql-note { margin: 0; font-size: 13px; color: var(--os-second); text-wrap: pretty }
+.ql-body { flex-direction: column; gap: 12px; padding-bottom: 12px; min-height: 0 }
+.ql-empty { color: var(--os-second); font-size: 13px }
+.ql-examples { margin: 0 0 12px; padding-left: 24px; display: flex; flex-direction: column; gap: 4px; color: var(--os-ink) }
+.ql-empty-foot { color: var(--os-muted) }
+.ql-entry-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+.ql-entry-line { flex: 1 1 14rem; min-width: 0; font-size: 13px; font-weight: 600; color: var(--os-ink) }
+.ql-include { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; font-size: 13px; color: var(--os-second); cursor: pointer }
+.ql-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 12px }
+.ql-field { margin: 0 }
+.ql-toggle { grid-column: 1 / -1; margin: 0 }
+.ql-done-head { margin: 0; font-size: 14px; font-weight: 700; color: var(--os-text-good) }
+.ql-done-list { margin: 0; padding-left: 24px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--os-ink) }
+.ql-done-hint { margin: 0; font-size: 13px; color: var(--os-second) }
+.ql-inline-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px }
+@media (max-width: 768px) {
+  .ql-input-row { grid-template-columns: minmax(0, 1fr) auto }
+  .ql-read { grid-column: 1 / -1 }
+  .ql-fields { grid-template-columns: 1fr 1fr }
+}
+.ql-input-row textarea, .ql-field :is(input, select) { width: 100% }
+.ql-empty p { margin: 0 0 8px }
+.ql-input-row[hidden], .ql-mic[hidden] { display: none }
+.ql-mic .ic { width: 22px; height: 22px }
+.ql-mic.is-listening { background: var(--os-red); border-color: var(--os-text-bad); color: var(--os-text-bad) }
+@media (prefers-reduced-motion: no-preference) {
+  .ql-mic.is-listening { animation: qlPulse 1.4s ease-in-out infinite }
+}
+.ql-check.is-money { color: var(--os-second) }
+.ql-inline-foot .btn { min-width: 96px; margin: 0 }
+.ql-inline-foot .ql-ask { margin-left: auto }
+.ag-draft .ql-body { padding-bottom: 12px }
+.ag-draft .ql-note { margin-bottom: 8px }
+.ql-entry.is-skipped .ql-entry-line { color: var(--os-muted); text-decoration: line-through }
+@media (max-width: 768px) {
+  .ql-fields .ql-field:has(select[data-f="bookId"]), .ql-fields .ql-field:has(select[data-f="shopName"]), .ql-fields .ql-field:has(input[data-f="description"]) { grid-column: 1 / -1 }
+}
+#ql-foot .ql-full { margin-right: auto }
+@media (max-width: 768px) {
+  #ql-foot .ql-full { flex-basis: 100%; margin-right: 0; order: 3 }
+}

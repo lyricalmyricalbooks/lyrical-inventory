@@ -2,7 +2,7 @@
 // handle in its own copy of the formatter.
 import { describe, it, expect } from 'vitest';
 import { fmt, fmtWhole, fmtCode, fmtD as fmtDFromMoney } from '../src/lib/money.js';
-import { fmtD, fmtDateTime, fmtLongDate } from '../src/lib/dates.js';
+import { fmtD, fmtDateTime, fmtLongDate, fmtPaperD } from '../src/lib/dates.js';
 import { scanMoney } from '../src/lib/receipt-scan-checks.js';
 import { receiptReviewItem } from '../src/lib/review-queue.js';
 import { describeReceiptSweep } from '../src/lib/receipt-ready.js';
@@ -87,8 +87,8 @@ describe('fmtD', () => {
     expect(fmtDFromMoney).toBe(fmtD);
   });
   it('reads a bare day at local noon so it never slips a day', () => {
-    expect(fmtD('2025-01-01')).toBe('1 Jan 2025');
-    expect(fmtD('2025-12-31')).toBe('31 Dec 2025');
+    expect(fmtD('2025-01-01')).toBe('Jan 1, 2025');
+    expect(fmtD('2025-12-31')).toBe('Dec 31, 2025');
   });
   it('shows a dash for a missing or unreadable date', () => {
     expect(fmtD(undefined)).toBe('—');
@@ -97,7 +97,14 @@ describe('fmtD', () => {
   });
   it('matches toLocaleDateString in en-GB for a Date', () => {
     const d = new Date(2024, 1, 29, 23, 59);
-    expect(fmtD(d)).toBe(d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }));
+    expect(fmtD(d)).toBe(d.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' }));
+  });
+});
+
+describe('fmtPaperD', () => {
+  it('keeps the day first on printed and emailed papers', () => {
+    expect(fmtPaperD('2025-12-31')).toBe('31 Dec 2025');
+    expect(fmtPaperD(undefined)).toBe('—');
   });
 });
 

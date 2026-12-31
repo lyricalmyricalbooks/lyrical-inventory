@@ -283,17 +283,17 @@ function renderOcBulkModalContent(retryMode = false) {
 
   const listHtml = eligible.length > 0
     ? `<div style="display:flex;gap:6px;margin-bottom:8px;">
-        <button type="button" style="font-size:var(--text-2xs);padding:2px 8px;background:transparent;border:var(--stroke-hair) solid var(--border);color:var(--text3);border-radius:var(--r);cursor:pointer;" onclick="ocBulkSelectAll(true)">Select All</button>
-        <button type="button" style="font-size:var(--text-2xs);padding:2px 8px;background:transparent;border:var(--stroke-hair) solid var(--border);color:var(--text3);border-radius:var(--r);cursor:pointer;" onclick="ocBulkSelectAll(false)">Deselect All</button>
-        <span style="font-size:var(--text-2xs);color:var(--text3);margin-left:auto;align-self:center;" id="oc-bulk-recipient-count">${eligible.length} recipient${eligible.length !== 1 ? 's' : ''}</span>
+        <button type="button" style="font-size:12.5px;padding:2px 8px;background:transparent;border:1px solid var(--os-hair);color:var(--os-muted);border-radius:var(--os-r-field);cursor:pointer;" onclick="ocBulkSelectAll(true)">Select All</button>
+        <button type="button" style="font-size:12.5px;padding:2px 8px;background:transparent;border:1px solid var(--os-hair);color:var(--os-muted);border-radius:var(--os-r-field);cursor:pointer;" onclick="ocBulkSelectAll(false)">Deselect All</button>
+        <span style="font-size:12.5px;color:var(--os-muted);margin-left:auto;align-self:center;" id="oc-bulk-recipient-count">${eligible.length} recipient${eligible.length !== 1 ? 's' : ''}</span>
       </div>` +
     eligible.map(c => `
-        <label style="display:flex;align-items:center;gap:8px;font-size:var(--text-sm);color:var(--text);cursor:pointer;padding:4px 0;border-radius:var(--r);transition:background 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.03)'" onmouseout="this.style.background='transparent'">
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--os-ink);cursor:pointer;padding:4px 0;border-radius:var(--os-r-field);transition:background 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.03)'" onmouseout="this.style.background='transparent'">
           <input type="checkbox" class="oc-bulk-recipient-check" value="${c.id}" ${isChecked(c) ? 'checked' : ''} style="margin:0;cursor:pointer;" onchange="ocBulkUpdateCount()">
-          <span><strong>${escapeHtml(c.name || 'Unnamed')}</strong> <span style="color:var(--text3);">(${escapeHtml(c.email)})</span></span>
+          <span><strong>${escapeHtml(c.name || 'Unnamed')}</strong> <span style="color:var(--os-muted);">(${escapeHtml(c.email)})</span></span>
         </label>
       `).join('')
-    : '<div style="font-size:var(--text-sm);color:var(--text3);font-style:italic;padding:10px 0;">No eligible contributors found for this stage.</div>';
+    : '<div style="font-size:13px;color:var(--os-muted);font-style:italic;padding:10px 0;">No eligible contributors found for this stage.</div>';
 
   const tmpl = proj.templates ? proj.templates[stage] : null;
   const dl = storageRead('lm-oc-last-deadline') || 'July 15th';
@@ -311,27 +311,27 @@ function renderOcBulkModalContent(retryMode = false) {
     .replace(/\{\{date\}\}/g, dl) : '';
 
   modal.innerHTML = `
-    <div class="card" style="width:94%;max-width:660px;max-height:90vh;overflow-y:auto;background:var(--card-bg, #fff);border:var(--stroke-hair) solid var(--border);border-radius:var(--r3);padding:24px;box-shadow:var(--elev-4);position:relative;" onclick="event.stopPropagation()">
+    <div class="card" style="width:94%;max-width:660px;max-height:90vh;overflow-y:auto;background:var(--os-tile);border:1px solid var(--os-hair);border-radius:var(--os-r-tile);padding:24px;box-shadow:var(--os-modal-shadow);position:relative;" onclick="event.stopPropagation()">
       <button type="button" class="modal-close-btn" onclick="closeOcBulkModal()" style="position:absolute;top:15px;right:15px;" aria-label="Close dialog" title="Close (Esc)">✕</button>
       
-      <div style="font-family:var(--font-display);font-size:20px;font-weight:700;color:var(--gold-text);margin-bottom:4px;">✉ Send Bulk Pipeline Emails</div>
-      <div style="font-size:var(--text-sm);color:var(--text3);margin-bottom:18px;">Personalize and send stage emails to selected contributors.</div>
+      <div style="font-family:var(--os-font);font-size:20px;font-weight:700;color:var(--os-ink);margin-bottom:4px;">✉ Send Bulk Pipeline Emails</div>
+      <div style="font-size:13px;color:var(--os-muted);margin-bottom:18px;">Personalize and send stage emails to selected contributors.</div>
 
       <!-- Stage + Re-send Row -->
       <div style="display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:end;margin-bottom:14px;">
         <div>
-          <label style="font-size:var(--text-xs);color:var(--text3);font-weight:600;display:block;margin-bottom:5px;text-transform:uppercase;letter-spacing:0.04em;">Pipeline Stage</label>
-          <select id="oc-bulk-stage" onchange="onOcBulkStageChange(this.value)" style="width:100%;padding:8px 12px;font-size:var(--text-base);background:var(--input-bg);color:var(--text);border:var(--stroke-hair) solid var(--border);border-radius:var(--r);">
+          <label style="font-size:12.5px;color:var(--os-muted);font-weight:600;display:block;margin-bottom:5px;">Pipeline Stage</label>
+          <select id="oc-bulk-stage" onchange="onOcBulkStageChange(this.value)" style="width:100%;padding:8px 12px;font-size:14px;background:var(--os-inset);color:var(--os-ink);border:1px solid var(--os-hair);border-radius:var(--os-r-field);">
             <option value="selectionSent" ${stage === 'selectionSent' ? 'selected' : ''}>Stage 1 — Selection Notice</option>
             <option value="cmykSent" ${stage === 'cmykSent' ? 'selected' : ''}>Stage 2 — Request Files (CMYK)</option>
             <option value="preorderSent" ${stage === 'preorderSent' ? 'selected' : ''}>Stage 3 — Pre-order Launch Info</option>
           </select>
         </div>
-        <label style="display:flex;align-items:center;gap:6px;font-size:var(--text-sm);color:var(--text2);cursor:pointer;white-space:nowrap;padding-bottom:4px;" title="Also show contributors who already received this stage email">
+        <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--os-second);cursor:pointer;white-space:nowrap;padding-bottom:4px;" title="Also show contributors who already received this stage email">
           <input type="checkbox" id="oc-bulk-resend-toggle" onchange="renderOcBulkModalContent()" style="cursor:pointer;">
           Re-send mode
         </label>
-        <label style="display:flex;align-items:center;gap:6px;font-size:var(--text-sm);color:var(--text2);cursor:pointer;white-space:nowrap;padding-bottom:4px;" title="Simulate sending without actually delivering any emails">
+        <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--os-second);cursor:pointer;white-space:nowrap;padding-bottom:4px;" title="Simulate sending without actually delivering any emails">
           <input type="checkbox" id="oc-bulk-simulate-toggle" style="cursor:pointer;">
           Simulate (Dry Run)
         </label>
@@ -339,9 +339,9 @@ function renderOcBulkModalContent(retryMode = false) {
 
       <!-- Recipients -->
       <div style="margin-bottom:14px;">
-        <div style="font-size:var(--text-xs);color:var(--text3);font-weight:600;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.04em;">Recipients</div>
-        ${notReady ? `<div style="font-size:var(--text-xs);color:var(--text3);margin-bottom:6px;">${notReady} of your ticked contributor${notReady === 1 ? ' isn’t' : 's aren’t'} at this stage, so ${notReady === 1 ? 'it’s' : 'they’re'} not listed.</div>` : ''}
-        <div id="oc-bulk-recipients" style="max-height:170px;overflow-y:auto;border:var(--stroke-hair) solid var(--border);border-radius:var(--r);padding:10px;background:var(--input-bg);display:flex;flex-direction:column;gap:2px;">
+        <div style="font-size:12.5px;color:var(--os-muted);font-weight:600;margin-bottom:6px;">Recipients</div>
+        ${notReady ? `<div style="font-size:12.5px;color:var(--os-muted);margin-bottom:6px;">${notReady} of your ticked contributor${notReady === 1 ? ' isn’t' : 's aren’t'} at this stage, so ${notReady === 1 ? 'it’s' : 'they’re'} not listed.</div>` : ''}
+        <div id="oc-bulk-recipients" style="max-height:170px;overflow-y:auto;border:1px solid var(--os-hair);border-radius:var(--os-r-field);padding:10px;background:var(--os-inset);display:flex;flex-direction:column;gap:2px;">
           ${listHtml}
         </div>
       </div>
@@ -349,16 +349,16 @@ function renderOcBulkModalContent(retryMode = false) {
       <!-- Reply-To, Delay & Deadline Row -->
       <div style="display:grid;grid-template-columns:1fr 120px 140px;gap:12px;align-items:end;margin-bottom:14px;">
         <div>
-          <label style="font-size:var(--text-xs);color:var(--text3);font-weight:600;display:block;margin-bottom:5px;text-transform:uppercase;letter-spacing:0.04em;">Reply-To (optional)</label>
-          <input id="oc-bulk-replyto" type="email" placeholder="e.g. hello@lyricalmyricalbooks.com" style="width:100%;padding:8px 12px;font-size:var(--text-sm);background:var(--input-bg);color:var(--text);border:var(--stroke-hair) solid var(--border);border-radius:var(--r);box-sizing:border-box;">
+          <label style="font-size:12.5px;color:var(--os-muted);font-weight:600;display:block;margin-bottom:5px;">Reply-To (optional)</label>
+          <input id="oc-bulk-replyto" type="email" placeholder="e.g. hello@lyricalmyricalbooks.com" style="width:100%;padding:8px 12px;font-size:13px;background:var(--os-inset);color:var(--os-ink);border:1px solid var(--os-hair);border-radius:var(--os-r-field);box-sizing:border-box;">
         </div>
         <div>
-          <label style="font-size:var(--text-xs);color:var(--text3);font-weight:600;display:block;margin-bottom:5px;text-transform:uppercase;letter-spacing:0.04em;">Deadline ({{date}})</label>
-          <input id="oc-bulk-deadline" type="text" placeholder="e.g. July 15th" value="${escapeHtml(dl)}" oninput="localStorage.setItem('lm-oc-last-deadline', this.value); ocUpdateBulkPreview();" style="width:100%;padding:8px 12px;font-size:var(--text-sm);background:var(--input-bg);color:var(--text);border:var(--stroke-hair) solid var(--border);border-radius:var(--r);box-sizing:border-box;">
+          <label style="font-size:12.5px;color:var(--os-muted);font-weight:600;display:block;margin-bottom:5px;">Deadline ({{date}})</label>
+          <input id="oc-bulk-deadline" type="text" placeholder="e.g. July 15th" value="${escapeHtml(dl)}" oninput="localStorage.setItem('lm-oc-last-deadline', this.value); ocUpdateBulkPreview();" style="width:100%;padding:8px 12px;font-size:13px;background:var(--os-inset);color:var(--os-ink);border:1px solid var(--os-hair);border-radius:var(--os-r-field);box-sizing:border-box;">
         </div>
         <div>
-          <label style="font-size:var(--text-xs);color:var(--text3);font-weight:600;display:block;margin-bottom:5px;text-transform:uppercase;letter-spacing:0.04em;">Delay</label>
-          <select id="oc-bulk-delay" style="width:100%;padding:8px 10px;font-size:var(--text-sm);background:var(--input-bg);color:var(--text);border:var(--stroke-hair) solid var(--border);border-radius:var(--r);">
+          <label style="font-size:12.5px;color:var(--os-muted);font-weight:600;display:block;margin-bottom:5px;">Delay</label>
+          <select id="oc-bulk-delay" style="width:100%;padding:8px 10px;font-size:13px;background:var(--os-inset);color:var(--os-ink);border:1px solid var(--os-hair);border-radius:var(--os-r-field);">
             <option value="0">No delay</option>
             <option value="1000" selected>1s between sends</option>
             <option value="2000">2s between sends</option>
@@ -368,34 +368,34 @@ function renderOcBulkModalContent(retryMode = false) {
       </div>
 
       <!-- Template Preview -->
-      <div style="margin-bottom:14px;border:var(--stroke-hair) solid var(--border);border-radius:var(--r);overflow:hidden;">
-        <div style="font-size:var(--text-2xs);text-transform:uppercase;letter-spacing:0.06em;font-weight:700;color:var(--text3);padding:8px 12px;background:rgba(255,255,255,0.03);border-bottom:var(--stroke-hair) solid var(--border);">Template Preview (sample data)</div>
+      <div style="margin-bottom:14px;border:1px solid var(--os-hair);border-radius:var(--os-r-field);overflow:hidden;">
+        <div style="font-size:12.5px;font-weight:700;color:var(--os-muted);padding:8px 12px;background:rgba(255,255,255,0.03);border-bottom:1px solid var(--os-hair);">Template Preview (sample data)</div>
         <div style="padding:12px;max-height:120px;overflow-y:auto;">
-          <div id="oc-bulk-preview-sub-container" style="font-size:var(--text-sm);font-weight:700;color:var(--text);margin-bottom:6px;">Subject: ${escapeHtml(previewSub)}</div>
-          <div id="oc-bulk-preview-body-container" style="font-size:var(--text-xs);color:var(--text2);line-height:1.6;white-space:pre-wrap;">${previewBody}</div>
+          <div id="oc-bulk-preview-sub-container" style="font-size:13px;font-weight:700;color:var(--os-ink);margin-bottom:6px;">Subject: ${escapeHtml(previewSub)}</div>
+          <div id="oc-bulk-preview-body-container" style="font-size:12.5px;color:var(--os-second);line-height:1.6;white-space:pre-wrap;">${previewBody}</div>
         </div>
-        <div style="padding:8px 12px;border-top:var(--stroke-hair) solid var(--border);background:rgba(255,255,255,0.02);">
-          <span style="font-size:var(--text-2xs);color:var(--text3);">Tokens: <code style="background:rgba(255,255,255,0.06);padding:1px 5px;border-radius:var(--r);font-size:var(--text-2xs);">{{name}}</code> <code style="background:rgba(255,255,255,0.06);padding:1px 5px;border-radius:var(--r);font-size:var(--text-2xs);">{{photo}}</code> <code style="background:rgba(255,255,255,0.06);padding:1px 5px;border-radius:var(--r);font-size:var(--text-2xs);">{{creditName}}</code> <code style="background:rgba(255,255,255,0.06);padding:1px 5px;border-radius:var(--r);font-size:var(--text-2xs);">{{project}}</code> <code style="background:rgba(255,255,255,0.06);padding:1px 5px;border-radius:var(--r);font-size:var(--text-2xs);">{{date}}</code> — replace with per-contributor data</span>
+        <div style="padding:8px 12px;border-top:1px solid var(--os-hair);background:rgba(255,255,255,0.02);">
+          <span style="font-size:12.5px;color:var(--os-muted);">Tokens: <code style="background:rgba(255,255,255,0.06);padding:1px 5px;border-radius:var(--os-r-field);font-size:12.5px;">{{name}}</code> <code style="background:rgba(255,255,255,0.06);padding:1px 5px;border-radius:var(--os-r-field);font-size:12.5px;">{{photo}}</code> <code style="background:rgba(255,255,255,0.06);padding:1px 5px;border-radius:var(--os-r-field);font-size:12.5px;">{{creditName}}</code> <code style="background:rgba(255,255,255,0.06);padding:1px 5px;border-radius:var(--os-r-field);font-size:12.5px;">{{project}}</code> <code style="background:rgba(255,255,255,0.06);padding:1px 5px;border-radius:var(--os-r-field);font-size:12.5px;">{{date}}</code> — replace with per-contributor data</span>
         </div>
       </div>
 
       <!-- Test Email -->
-      <div style="margin-bottom:16px;padding:10px 12px;background:rgba(255,255,255,0.02);border:var(--stroke-hair) dashed var(--border);border-radius:var(--r);display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-        <span style="font-size:var(--text-xs);color:var(--text3);font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">Test Send</span>
-        <input id="oc-bulk-test-email" type="email" placeholder="your@email.com" style="flex:1;min-width:140px;padding:6px 10px;font-size:var(--text-sm);background:var(--input-bg);color:var(--text);border:var(--stroke-hair) solid var(--border);border-radius:var(--r);">
+      <div style="margin-bottom:16px;padding:10px 12px;background:rgba(255,255,255,0.02);border:1px dashed var(--os-hair);border-radius:var(--os-r-field);display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <span style="font-size:12.5px;color:var(--os-muted);font-weight:600;">Test Send</span>
+        <input id="oc-bulk-test-email" type="email" placeholder="your@email.com" style="flex:1;min-width:140px;padding:6px 10px;font-size:13px;background:var(--os-inset);color:var(--os-ink);border:1px solid var(--os-hair);border-radius:var(--os-r-field);">
         <button class="btn sm" onclick="sendOcBulkTestEmail()" ${tmpl ? '' : 'disabled'} title="Send the template to yourself using sample data">📨 Send Test</button>
       </div>
 
       <!-- Progress Bar (Initially Hidden) -->
       <div id="oc-bulk-progress-container" style="display:none;margin-bottom:16px;">
-        <div class="row-between" style="font-size:var(--text-sm);color:var(--text2);margin-bottom:6px;">
+        <div class="row-between" style="font-size:13px;color:var(--os-second);margin-bottom:6px;">
           <span id="oc-bulk-progress-text">Sending emails...</span>
           <strong id="oc-bulk-progress-pct">0%</strong>
         </div>
-        <div style="width:100%;background:rgba(255,255,255,0.06);height:8px;border-radius:var(--r);overflow:hidden;border:var(--stroke-hair) solid var(--border);">
-          <div id="oc-bulk-progress-fill" style="width:0%;background:linear-gradient(90deg, var(--gold), var(--gold2));height:100%;transition:width 0.3s ease;"></div>
+        <div style="width:100%;background:rgba(255,255,255,0.06);height:8px;border-radius:var(--os-r-field);overflow:hidden;border:1px solid var(--os-hair);">
+          <div id="oc-bulk-progress-fill" style="width:0%;background:linear-gradient(90deg, var(--os-ink), var(--os-ink-hover));height:100%;transition:width 0.3s ease;"></div>
         </div>
-        <div id="oc-bulk-console" style="font-family:var(--font-mono);font-size:var(--text-xs);background:var(--ink);color:#a9ffaf;padding:10px;border-radius:var(--r);max-height:120px;overflow-y:auto;margin-top:10px;border:var(--stroke-hair) solid #2a2a2a;line-height:1.5;"></div>
+        <div id="oc-bulk-console" style="font-family:var(--os-font);font-size:12.5px;background:var(--os-rail);color:#a9ffaf;padding:10px;border-radius:var(--os-r-field);max-height:120px;overflow-y:auto;margin-top:10px;border:1px solid #2a2a2a;line-height:1.5;"></div>
       </div>
       
       <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;" id="oc-bulk-actions">
@@ -536,7 +536,7 @@ async function sendOcBulkEmails(_retryFailedOnly = false) {
   // Show progress UI
   $('oc-bulk-progress-container').style.display = 'block';
   $('oc-bulk-actions').innerHTML = `
-    <button class="btn" id="oc-bulk-cancel-btn" onclick="cancelOcBulkSend()" style="background:rgba(239,68,68,0.1);color:var(--red);border-color:rgba(239,68,68,0.3);">✕ Cancel</button>
+    <button class="btn" id="oc-bulk-cancel-btn" onclick="cancelOcBulkSend()" style="background:rgba(239,68,68,0.1);color:var(--os-text-bad);border-color:rgba(239,68,68,0.3);">✕ Cancel</button>
   `;
 
   const consoleEl = $('oc-bulk-console');
@@ -571,7 +571,7 @@ async function sendOcBulkEmails(_retryFailedOnly = false) {
         consoleEl.insertAdjacentHTML('beforeend', `<div style="color:#a9ffaf;border-left:2px solid #a9ffaf;padding-left:8px;margin:8px 0 12px 0;text-align:left;line-height:1.5;background:rgba(255,255,255,0.02);padding:8px;border-radius:4px;">
           <strong>[SIMULATION] To:</strong> ${escapeHtml(c.email)} (${escapeHtml(c.name || 'Artist')})<br>
           <strong>Subject:</strong> ${escapeHtml(subject)}<br>
-          <div style="color:var(--text3);margin-top:4px;white-space:pre-wrap;font-family:monospace;font-size:11px;background:rgba(0,0,0,0.2);padding:6px;border-radius:3px;">${escapeHtml(body.substring(0, 150))}${body.length > 150 ? '...' : ''}</div>
+          <div style="color:var(--os-muted);margin-top:4px;white-space:pre-wrap;font-family:monospace;font-size:11px;background:rgba(0,0,0,0.2);padding:6px;border-radius:3px;">${escapeHtml(body.substring(0, 150))}${body.length > 150 ? '...' : ''}</div>
         </div>`);
         successCount++;
       } else {
@@ -619,7 +619,7 @@ async function sendOcBulkEmails(_retryFailedOnly = false) {
 
   // Show done actions — with retry button if there were failures (and not in simulation)
   const retryBtn = (_ocBulkFailedIds.length > 0 && !simulate)
-    ? `<button class="btn" onclick="sendOcBulkEmails(true)" style="background:rgba(239,68,68,0.08);color:var(--red);border-color:rgba(239,68,68,0.25);">↩ Retry ${_ocBulkFailedIds.length} Failed</button>`
+    ? `<button class="btn" onclick="sendOcBulkEmails(true)" style="background:rgba(239,68,68,0.08);color:var(--os-text-bad);border-color:rgba(239,68,68,0.25);">↩ Retry ${_ocBulkFailedIds.length} Failed</button>`
     : '';
   $('oc-bulk-actions').innerHTML = `
     ${retryBtn}
@@ -678,31 +678,31 @@ function renderOcBulkRemoveModalContent() {
 
   const listHtml = eligible.length > 0
     ? `<div style="display:flex;gap:6px;margin-bottom:8px;">
-        <button type="button" style="font-size:var(--text-2xs);padding:2px 8px;background:transparent;border:var(--stroke-hair) solid var(--border);color:var(--text3);border-radius:var(--r);cursor:pointer;" onclick="ocBulkRemoveSelectAll(true)">Select All</button>
-        <button type="button" style="font-size:var(--text-2xs);padding:2px 8px;background:transparent;border:var(--stroke-hair) solid var(--border);color:var(--text3);border-radius:var(--r);cursor:pointer;" onclick="ocBulkRemoveSelectAll(false)">Deselect All</button>
-        <span style="font-size:var(--text-2xs);color:var(--text3);margin-left:auto;align-self:center;" id="oc-bulk-remove-count">0 selected</span>
+        <button type="button" style="font-size:12.5px;padding:2px 8px;background:transparent;border:1px solid var(--os-hair);color:var(--os-muted);border-radius:var(--os-r-field);cursor:pointer;" onclick="ocBulkRemoveSelectAll(true)">Select All</button>
+        <button type="button" style="font-size:12.5px;padding:2px 8px;background:transparent;border:1px solid var(--os-hair);color:var(--os-muted);border-radius:var(--os-r-field);cursor:pointer;" onclick="ocBulkRemoveSelectAll(false)">Deselect All</button>
+        <span style="font-size:12.5px;color:var(--os-muted);margin-left:auto;align-self:center;" id="oc-bulk-remove-count">0 selected</span>
       </div>
-      <div id="oc-bulk-remove-list" style="max-height:300px;overflow-y:auto;border:var(--stroke-hair) solid var(--border);border-radius:var(--r);padding:10px;background:var(--input-bg);display:flex;flex-direction:column;gap:2px;">
+      <div id="oc-bulk-remove-list" style="max-height:300px;overflow-y:auto;border:1px solid var(--os-hair);border-radius:var(--os-r-field);padding:10px;background:var(--os-inset);display:flex;flex-direction:column;gap:2px;">
       ` +
     eligible.map(c => `
-        <label class="oc-bulk-remove-item" data-name="${escapeHtml((c.name || '').toLowerCase())}" data-email="${escapeHtml((c.email || '').toLowerCase())}" style="display:flex;align-items:center;gap:8px;font-size:var(--text-sm);color:var(--text);cursor:pointer;padding:4px 0;border-radius:var(--r);transition:background 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.03)'" onmouseout="this.style.background='transparent'">
+        <label class="oc-bulk-remove-item" data-name="${escapeHtml((c.name || '').toLowerCase())}" data-email="${escapeHtml((c.email || '').toLowerCase())}" style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--os-ink);cursor:pointer;padding:4px 0;border-radius:var(--os-r-field);transition:background 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.03)'" onmouseout="this.style.background='transparent'">
           <input type="checkbox" class="oc-bulk-remove-check" value="${c.id}" style="margin:0;cursor:pointer;" onchange="ocBulkRemoveUpdateCount()">
-          <span><strong>${escapeHtml(c.name || 'Unnamed')}</strong> <span style="color:var(--text3);">(${escapeHtml(c.email || 'no email')})</span></span>
+          <span><strong>${escapeHtml(c.name || 'Unnamed')}</strong> <span style="color:var(--os-muted);">(${escapeHtml(c.email || 'no email')})</span></span>
         </label>
       `).join('') + `</div>`
-    : '<div style="font-size:var(--text-sm);color:var(--text3);font-style:italic;padding:10px 0;">No contributors found in this project.</div>';
+    : '<div style="font-size:13px;color:var(--os-muted);font-style:italic;padding:10px 0;">No contributors found in this project.</div>';
 
   modal.innerHTML = `
-    <div class="card" style="width:94%;max-width:500px;max-height:90vh;overflow-y:auto;background:var(--card-bg, #fff);border:var(--stroke-hair) solid var(--border);border-radius:var(--r3);padding:24px;box-shadow:var(--elev-4);position:relative;" onclick="event.stopPropagation()">
+    <div class="card" style="width:94%;max-width:500px;max-height:90vh;overflow-y:auto;background:var(--os-tile);border:1px solid var(--os-hair);border-radius:var(--os-r-tile);padding:24px;box-shadow:var(--os-modal-shadow);position:relative;" onclick="event.stopPropagation()">
       <button type="button" class="modal-close-btn" onclick="closeOcBulkRemoveModal()" style="position:absolute;top:15px;right:15px;" aria-label="Close dialog" title="Close (Esc)">✕</button>
       
-      <div style="font-family:var(--font-display);font-size:20px;font-weight:700;color:var(--red);margin-bottom:4px;">✕ Bulk Remove Contributors</div>
-      <div style="font-size:var(--text-sm);color:var(--text3);margin-bottom:18px;">Select contributors to remove from the "${escapeHtml(proj.title)}" open call.</div>
+      <div style="font-family:var(--os-font);font-size:20px;font-weight:700;color:var(--os-text-bad);margin-bottom:4px;">✕ Bulk Remove Contributors</div>
+      <div style="font-size:13px;color:var(--os-muted);margin-bottom:18px;">Select contributors to remove from the "${escapeHtml(proj.title)}" open call.</div>
 
       <!-- Search Box inside Modal -->
       ${eligible.length > 0 ? `
       <div style="margin-bottom:12px;">
-        <input type="search" id="oc-bulk-remove-search" placeholder="Filter list by name or email..." oninput="ocBulkRemoveFilter(this.value)" style="width:100%;padding:8px 12px;font-size:var(--text-base);background:var(--input-bg);color:var(--text);border:var(--stroke-hair) solid var(--border);border-radius:var(--r);box-sizing:border-box;">
+        <input type="search" id="oc-bulk-remove-search" placeholder="Filter list by name or email..." oninput="ocBulkRemoveFilter(this.value)" style="width:100%;padding:8px 12px;font-size:14px;background:var(--os-inset);color:var(--os-ink);border:1px solid var(--os-hair);border-radius:var(--os-r-field);box-sizing:border-box;">
       </div>
       ` : ''}
 
@@ -1126,7 +1126,7 @@ function ocAddPanelHtml_() {
           </div>
           ${ocImportOpen ? `
           <label class="oc-field"><span>Paste rows from a spreadsheet</span>
-            <textarea id="oc-import-text" rows="4" placeholder="Jeremy Ackman, ackmanj@gmail.com, Jeremy_ackman_5.jpg, Jeremy Ackman, Selected" style="font-family:var(--font-mono);"></textarea>
+            <textarea id="oc-import-text" rows="4" placeholder="Jeremy Ackman, ackmanj@gmail.com, Jeremy_ackman_5.jpg, Jeremy Ackman, Selected" style="font-family:var(--os-font);"></textarea>
           </label>
           <div class="oc-inline-actions">
             <button type="button" class="btn gold sm" onclick="ocRunImport()">Import pasted rows</button>
@@ -1492,10 +1492,10 @@ function ocPanelHtml_(c) {
       mailActionsHtml = `<button type="button" class="btn sm" onclick="toggleCustomerSuppress(${jsArg(encodeURIComponent(c.email))})" title="Allow emailing this contributor again">Re-subscribe</button>`;
     } else {
       if (mailingListHas(c.email)) {
-        mailStatusHtml = `<span class="oc-mail-badge on">✓ On mailing list</span>`;
+        mailStatusHtml = `<span class="oc-mail-badge on">✓ On newsletter list</span>`;
       } else {
-        mailStatusHtml = `<span class="oc-mail-badge off">not on mailing list</span>`;
-        mailActionsHtml = `<button type="button" class="btn sm" onclick="addBuyerToMailingList(${jsArg(encodeURIComponent(c.email))})" title="Add to mailing list">＋ Mailing list</button>`;
+        mailStatusHtml = `<span class="oc-mail-badge off">not on newsletter list</span>`;
+        mailActionsHtml = `<button type="button" class="btn sm" onclick="addBuyerToMailingList(${jsArg(encodeURIComponent(c.email))})" title="Add to newsletter list">＋ Newsletter list</button>`;
       }
       mailActionsHtml += ` <button type="button" class="btn sm" onclick="toggleCustomerSuppress(${jsArg(encodeURIComponent(c.email))})" title="Stop all emails to this contributor">Unsubscribe</button>`;
     }
@@ -1507,7 +1507,7 @@ function ocPanelHtml_(c) {
 
   const emailCell = c.email
     ? (_isCustomerSuppressed(c.email)
-      ? `<span style="text-decoration:line-through;color:var(--text3);">${escapeHtml(c.email)}</span>`
+      ? `<span style="text-decoration:line-through;color:var(--os-muted);">${escapeHtml(c.email)}</span>`
       : `<a href="mailto:${escapeHtml(c.email)}">${escapeHtml(c.email)}</a>`)
     : '<span>no email</span>';
 
@@ -1605,7 +1605,7 @@ function ocPanelHtml_(c) {
       <div class="oc-panel-label">Conversation</div>
       ${c.gmailThreadId ? `<div id="oc-latest-${c.id}" class="oc-latest" aria-live="polite">${ocLatestEmailsHtml_(c, _ocThreadCache.get(c.gmailThreadId))}</div>` : ''}
       ${gmailLinksHtml || '<span class="oc-panel-meta">No Gmail conversation yet.</span>'}
-      <div id="oc-inline-thread-${c.id}" class="oc-inline-thread-container" style="display:none;padding:12px;background:var(--surface-sunken);border-radius:var(--r);border:var(--stroke-hair) solid var(--border);max-height:280px;overflow-y:auto;font-size:12px;text-align:left;"></div>
+      <div id="oc-inline-thread-${c.id}" class="oc-inline-thread-container" style="display:none;padding:12px;background:var(--os-inset);border-radius:var(--os-r-field);border:1px solid var(--os-hair);max-height:280px;overflow-y:auto;font-size:12px;text-align:left;"></div>
     </div>
     ${ocQuickReplyHtml_(c, proj)}
     <div class="oc-panel-foot">
@@ -1929,7 +1929,7 @@ function ocTemplatesEditorHtml_(activeProj) {
   const initialHtml = draft ? draft.html : deserializeHtmlToEditor(ocTemplateBodyHtml_(saved.body));
   const tmplOpen = ocUiOpen_('tmpl', false);
   const tabBtn = (t) => `<button type="button" class="oc-tmpl-tab ${activeTmplTab === t.key ? 'is-on' : ''}" aria-pressed="${activeTmplTab === t.key}" onclick="ocSetTmplTab(${jsArg(t.key)})">${t.label}${_ocTmplDrafts[t.key] ? ' •' : ''}</button>`;
-  const swatches = (type, colors) => colors.map(col => `<div class="oc-color-swatch" style="background:${col};${col === '#ffffff' ? 'border:var(--stroke-hair) solid #ccc;' : col === 'transparent' ? 'border:var(--stroke-hair) dashed #ccc;' : ''}" onmousedown="event.preventDefault()" onclick="ocApplyColor(${jsArg(type)}, ${jsArg(col)})"></div>`).join('');
+  const swatches = (type, colors) => colors.map(col => `<div class="oc-color-swatch" style="background:${col};${col === '#ffffff' ? 'border:1px solid #ccc;' : col === 'transparent' ? 'border:1px dashed #ccc;' : ''}" onmousedown="event.preventDefault()" onclick="ocApplyColor(${jsArg(type)}, ${jsArg(col)})"></div>`).join('');
 
   return `
     <div class="card oc-collapse-card oc-settings-card ${tmplOpen ? 'open' : ''}">
@@ -3006,21 +3006,21 @@ function handleOcCsvUpload(input) {
 function handleOcCsvDragOver(e) {
   e.preventDefault();
   e.stopPropagation();
-  e.currentTarget.style.borderColor = 'var(--gold)';
+  e.currentTarget.style.borderColor = 'var(--os-ink)';
   e.currentTarget.style.background = 'rgba(232,  64,  42, 0.06)';
 }
 
 function handleOcCsvDragLeave(e) {
   e.preventDefault();
   e.stopPropagation();
-  e.currentTarget.style.borderColor = 'var(--border2)';
+  e.currentTarget.style.borderColor = 'var(--os-hair)';
   e.currentTarget.style.background = 'rgba(255, 255, 255, 0.01)';
 }
 
 function handleOcCsvDrop(e) {
   e.preventDefault();
   e.stopPropagation();
-  e.currentTarget.style.borderColor = 'var(--border2)';
+  e.currentTarget.style.borderColor = 'var(--os-hair)';
   e.currentTarget.style.background = 'rgba(255, 255, 255, 0.01)';
 
   const file = e.dataTransfer?.files?.[0];
@@ -3095,40 +3095,40 @@ function openOcEmailPreviewModal(cId, stageKey, subject, body, c) {
   modal.style.zIndex = '1000';
 
   modal.innerHTML = `
-    <div class="card" style="max-width:650px;width:90%;margin:0 auto;display:flex;flex-direction:column;box-shadow:var(--shadow2);border:1px solid var(--border);">
-      <div class="row-between" style="border-bottom:1px solid var(--border);padding:14px 20px;background:var(--cream2);">
-        <div style="font-family:var(--font-ui);font-size:16px;font-weight:700;color:var(--gold-text);">✉ Review Email to ${escapeHtml(c.name)}</div>
+    <div class="card" style="max-width:650px;width:90%;margin:0 auto;display:flex;flex-direction:column;box-shadow:var(--os-menu-shadow);border:1px solid var(--os-hair);">
+      <div class="row-between" style="border-bottom:1px solid var(--os-hair);padding:14px 20px;background:var(--os-inset);">
+        <div style="font-family:var(--os-font);font-size:16px;font-weight:700;color:var(--os-ink);">✉ Review Email to ${escapeHtml(c.name)}</div>
         <button type="button" class="btn sm" onclick="closeOcEmailPreviewModal()" style="padding:4px 8px;font-size:12px;" aria-label="Close dialog" title="Close (Esc)">✕</button>
       </div>
       
       <div style="padding:20px;display:flex;flex-direction:column;gap:12px;max-height:60vh;overflow-y:auto;">
-        <div style="background:var(--cream2);border:1px solid var(--border);border-radius:6px;padding:12px;display:flex;flex-direction:column;gap:6px;font-size:13px;text-align:left;">
+        <div style="background:var(--os-inset);border:1px solid var(--os-hair);border-radius:6px;padding:12px;display:flex;flex-direction:column;gap:6px;font-size:13px;text-align:left;">
           <div><strong>To:</strong> ${escapeHtml(c.name)} &lt;${escapeHtml(c.email)}&gt;</div>
-          <div style="border-top:1px solid var(--border);padding-top:6px;word-break:break-all;"><strong>Subject:</strong> ${escapeHtml(subject)}</div>
+          <div style="border-top:1px solid var(--os-hair);padding-top:6px;word-break:break-all;"><strong>Subject:</strong> ${escapeHtml(subject)}</div>
         </div>
         
-        <div style="font-size:11px;color:var(--text3);font-weight:600;text-transform:uppercase;letter-spacing:0.04em;text-align:left;">Email Body Preview</div>
-        <div style="background:#ffffff;color:#000000;border:1px solid var(--border);border-radius:6px;padding:20px;min-height:180px;overflow-y:auto;font-family:'Inter',sans-serif;font-size:14px;line-height:1.6;text-align:left;box-shadow:inset 0 1px 3px rgba(0,0,0,0.05);">
+        <div style="font-size:11px;color:var(--os-muted);font-weight:600;text-align:left;">Email Body Preview</div>
+        <div style="background:#ffffff;color:#000000;border:1px solid var(--os-hair);border-radius:6px;padding:20px;min-height:180px;overflow-y:auto;font-family:'Inter',sans-serif;font-size:14px;line-height:1.6;text-align:left;box-shadow:inset 0 1px 3px rgba(0,0,0,0.05);">
           <iframe sandbox="" referrerpolicy="no-referrer" title="Email body preview" srcdoc="${escapeHtml(body)}" style="width:100%;min-height:180px;border:0;background:#ffffff;"></iframe>
         </div>
 
-        <div style="display:flex;flex-direction:column;gap:6px;margin-top:6px;text-align:left;border-top:1px solid var(--border);padding-top:12px;">
+        <div style="display:flex;flex-direction:column;gap:6px;margin-top:6px;text-align:left;border-top:1px solid var(--os-hair);padding-top:12px;">
           <div style="display:flex;align-items:center;gap:8px;">
             <input type="checkbox" id="oc-preview-reply-thread" ${availableThreadId ? 'checked' : ''} onchange="document.getElementById('oc-preview-thread-input-container').style.display = this.checked ? 'block' : 'none'" style="cursor:pointer;margin:0;">
-            <label for="oc-preview-reply-thread" style="font-size:13px;color:var(--text2);cursor:pointer;user-select:none;font-weight:600;">
+            <label for="oc-preview-reply-thread" style="font-size:13px;color:var(--os-second);cursor:pointer;user-select:none;font-weight:600;">
               Reply to an email thread instead of starting a new email
             </label>
           </div>
           <div id="oc-preview-thread-input-container" style="display:${availableThreadId ? 'block' : 'none'};margin-left:22px;">
-            <input id="oc-preview-thread-id" type="text" placeholder="Gmail Thread ID (e.g. 18f8c4a9d7e3b2a1)" value="${availableThreadId || ''}" style="width:100%;max-width:300px;padding:6px 10px;font-size:12px;background:var(--input-bg);color:var(--text);border:1px solid var(--border);border-radius:4px;box-sizing:border-box;font-family:monospace;">
-            <span style="font-size:10px;color:var(--text3);display:block;margin-top:2px;">
+            <input id="oc-preview-thread-id" type="text" placeholder="Gmail Thread ID (e.g. 18f8c4a9d7e3b2a1)" value="${availableThreadId || ''}" style="width:100%;max-width:300px;padding:6px 10px;font-size:12px;background:var(--os-inset);color:var(--os-ink);border:1px solid var(--os-hair);border-radius:4px;box-sizing:border-box;font-family:monospace;">
+            <span style="font-size:10px;color:var(--os-muted);display:block;margin-top:2px;">
               Replies to this thread via GmailApp (requires Google Sheets/Webhook connection).
             </span>
           </div>
         </div>
       </div>
       
-      <div class="row-between" style="border-top:1px solid var(--border);padding:14px 20px;background:var(--cream2);justify-content:flex-end;gap:8px;">
+      <div class="row-between" style="border-top:1px solid var(--os-hair);padding:14px 20px;background:var(--os-inset);justify-content:flex-end;gap:8px;">
         <button class="btn" onclick="closeOcEmailPreviewModal()">Cancel</button>
         <button class="btn" onclick="ocPreviewModalEditInWizard(${jsArg(cId)}, ${jsArg(stageKey)})">Edit in Wizard</button>
         <button id="oc-preview-send-btn" class="btn gold" onclick="ocPreviewModalSend(${jsArg(cId)}, ${jsArg(stageKey)})" style="font-weight:700;">Send Email</button>
@@ -3366,32 +3366,32 @@ function renderOcImportGmailModal() {
     ? `<div style="display:flex;gap:6px;margin:10px 0 6px;">
          <button type="button" class="btn sm" onclick="ocImportGmailSelectAll(true)">Select All</button>
          <button type="button" class="btn sm" onclick="ocImportGmailSelectAll(false)">Deselect All</button>
-         <span style="font-size:var(--text-xs);color:var(--text3);margin-left:auto;align-self:center;">${_ocSubmissionResults.length} found</span>
+         <span style="font-size:12.5px;color:var(--os-muted);margin-left:auto;align-self:center;">${_ocSubmissionResults.length} found</span>
        </div>` +
     _ocSubmissionResults.map((s, idx) => {
       const n = (s.photos || []).length;
       const list = n ? ': ' + escapeHtml(s.photos.slice(0, 5).join(', ')) + (n > 5 ? ' …' : '') : '';
       return `
-        <label style="display:flex;align-items:flex-start;gap:8px;font-size:var(--text-sm);color:var(--text);cursor:pointer;padding:6px 4px;border-bottom:var(--stroke-hair) solid var(--border);">
+        <label style="display:flex;align-items:flex-start;gap:8px;font-size:13px;color:var(--os-ink);cursor:pointer;padding:6px 4px;border-bottom:1px solid var(--os-hair);">
           <input type="checkbox" class="oc-sub-check" value="${idx}" checked style="margin-top:2px;cursor:pointer;">
           <span style="flex:1;">
-            <strong>${escapeHtml(s.name || '—')}</strong> <span style="color:var(--text3);">&lt;${escapeHtml(s.email)}&gt;</span><br>
-            <span style="color:var(--text3);font-size:var(--text-xs);">${n} attachment${n === 1 ? '' : 's'}${list}</span>
+            <strong>${escapeHtml(s.name || '—')}</strong> <span style="color:var(--os-muted);">&lt;${escapeHtml(s.email)}&gt;</span><br>
+            <span style="color:var(--os-muted);font-size:12.5px;">${n} attachment${n === 1 ? '' : 's'}${list}</span>
           </span>
         </label>`;
     }).join('')
-    : '<div style="font-size:var(--text-sm);color:var(--text3);font-style:italic;padding:10px 0;">Run a search to find submission emails. New contributors are matched by sender; anyone already in this project is skipped.</div>';
+    : '<div style="font-size:13px;color:var(--os-muted);font-style:italic;padding:10px 0;">Run a search to find submission emails. New contributors are matched by sender; anyone already in this project is skipped.</div>';
 
   modal.innerHTML = `
     <div class="card" style="width:94%;max-width:620px;max-height:90vh;overflow-y:auto;padding:24px;position:relative;" onclick="event.stopPropagation()">
       <button type="button" class="modal-close-btn" onclick="closeOcImportGmailModal()" style="position:absolute;top:15px;right:15px;" aria-label="Close dialog" title="Close (Esc)">✕</button>
-      <div style="font-family:var(--font-display);font-size:20px;font-weight:700;color:var(--gold-text);margin-bottom:4px;">📨 Import Submissions from Gmail</div>
-      <div style="font-size:var(--text-sm);color:var(--text3);margin-bottom:16px;">Find the artists' original submission emails and add them as contributors — each one's thread is captured so every stage email replies into it.</div>
+      <div style="font-family:var(--os-font);font-size:20px;font-weight:700;color:var(--os-ink);margin-bottom:4px;">📨 Import Submissions from Gmail</div>
+      <div style="font-size:13px;color:var(--os-muted);margin-bottom:16px;">Find the artists' original submission emails and add them as contributors — each one's thread is captured so every stage email replies into it.</div>
 
-      <label style="font-size:var(--text-2xs);color:var(--text3);font-weight:600;text-transform:uppercase;display:block;margin-bottom:4px;">Gmail search</label>
-      <input id="oc-sub-query" value="${escapeHtml(lastQuery)}" placeholder='e.g. label:open-call  or  subject:"open call submission"' style="width:100%;box-sizing:border-box;font-family:monospace;font-size:var(--text-sm);padding:9px 11px;">
+      <label style="font-size:12.5px;color:var(--os-muted);font-weight:600;display:block;margin-bottom:4px;">Gmail search</label>
+      <input id="oc-sub-query" value="${escapeHtml(lastQuery)}" placeholder='e.g. label:open-call  or  subject:"open call submission"' style="width:100%;box-sizing:border-box;font-family:monospace;font-size:13px;padding:9px 11px;">
       <div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap;">
-        <select id="oc-sub-days" style="font-size:var(--text-sm);">
+        <select id="oc-sub-days" style="font-size:13px;">
           <option value="30" ${lastDays === '30' ? 'selected' : ''}>Last 30 days</option>
           <option value="60" ${lastDays === '60' ? 'selected' : ''}>Last 60 days</option>
           <option value="120" ${lastDays === '120' ? 'selected' : ''}>Last 120 days</option>
@@ -3402,7 +3402,7 @@ function renderOcImportGmailModal() {
 
       <div id="oc-sub-results" style="margin-top:12px;max-height:38vh;overflow-y:auto;">${resultsHtml}</div>
 
-      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;border-top:var(--stroke-hair) solid var(--border);padding-top:14px;">
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;border-top:1px solid var(--os-hair);padding-top:14px;">
         <button class="btn" onclick="closeOcImportGmailModal()">Close</button>
         <button class="btn gold" id="oc-sub-import-btn" onclick="ocImportGmailConfirm()" ${_ocSubmissionResults.length ? '' : 'disabled'}>Import Selected</button>
       </div>
@@ -3539,12 +3539,12 @@ async function ocToggleInlineThread(cId, threadId, title) {
   container.style.display = 'block';
   container.dataset.currentThreadId = threadId;
   container.innerHTML = `
-    <div style="display:flex;align-items:center;gap:6px;color:var(--text3);font-style:italic;padding:8px 0;">
+    <div style="display:flex;align-items:center;gap:6px;color:var(--os-muted);font-style:italic;padding:8px 0;">
       <span class="spinner"></span> Loading ${title}...
     </div>`;
 
   if (!hasBackend('gmail', sheetsUrl)) {
-    container.innerHTML = `<div style="color:var(--red);padding:4px 0;">Connect Google Sheets first to preview Gmail threads.</div>`;
+    container.innerHTML = `<div style="color:var(--os-text-bad);padding:4px 0;">Connect Google Sheets first to preview Gmail threads.</div>`;
     return;
   }
 
@@ -3561,7 +3561,7 @@ async function ocToggleInlineThread(cId, threadId, title) {
     if (data.error) throw new Error(data.error);
 
     if (!data.messages || data.messages.length === 0) {
-      container.innerHTML = `<div style="color:var(--text3);font-style:italic;padding:4px 0;">No messages found in this thread.</div>`;
+      container.innerHTML = `<div style="color:var(--os-muted);font-style:italic;padding:4px 0;">No messages found in this thread.</div>`;
       return;
     }
 
@@ -3569,16 +3569,16 @@ async function ocToggleInlineThread(cId, threadId, title) {
       const isMe = msg.from.toLowerCase().includes('lyricalmyrical') || msg.from.toLowerCase().includes('me');
       const dateStr = fmtDateTime(msg.date);
       return `
-        <div style="margin-bottom:12px;border-bottom:var(--stroke-hair) solid rgba(255,255,255,0.05);padding-bottom:8px;${idx === data.messages.length - 1 ? 'border-bottom:none;margin-bottom:0;padding-bottom:0;' : ''}">
-          <div class="row-between" style="font-size:var(--text-xs);color:var(--text3);margin-bottom:4px;">
-            <strong style="${isMe ? 'color:var(--gold2);' : ''}">${escapeHtml(msg.from)}</strong>
+        <div style="margin-bottom:12px;border-bottom:1px solid rgba(255,255,255,0.05);padding-bottom:8px;${idx === data.messages.length - 1 ? 'border-bottom:none;margin-bottom:0;padding-bottom:0;' : ''}">
+          <div class="row-between" style="font-size:12.5px;color:var(--os-muted);margin-bottom:4px;">
+            <strong style="${isMe ? 'color:var(--os-ink-hover);' : ''}">${escapeHtml(msg.from)}</strong>
             <span>${dateStr}</span>
           </div>
-          <div style="white-space:pre-wrap;line-height:1.5;color:var(--text2);font-family:inherit;background:rgba(255,255,255,0.01);padding:6px;border-radius:var(--r);border:var(--stroke-hair) solid rgba(255,255,255,0.02);">${escapeHtml(msg.body)}</div>
+          <div style="white-space:pre-wrap;line-height:1.5;color:var(--os-second);font-family:inherit;background:rgba(255,255,255,0.01);padding:6px;border-radius:var(--os-r-field);border:1px solid rgba(255,255,255,0.02);">${escapeHtml(msg.body)}</div>
           ${msg.attachments && msg.attachments.length > 0 ? `
             <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">
               ${msg.attachments.map(att => `
-                <button type="button" class="pill gray" style="font-size:var(--text-2xs);padding:2px 6px;background:rgba(255,255,255,0.05);border:var(--stroke-hair) solid rgba(255,255,255,0.1);color:var(--text2);cursor:pointer;display:inline-flex;align-items:center;gap:4px;" onclick="downloadOcAttachment(${escapeHtml(JSON.stringify(String(msg.id)))}, ${escapeHtml(JSON.stringify(String(att.name)))}, this)" title="Click to download attachment">
+                <button type="button" class="pill gray" style="font-size:12.5px;padding:2px 6px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:var(--os-second);cursor:pointer;display:inline-flex;align-items:center;gap:4px;" onclick="downloadOcAttachment(${escapeHtml(JSON.stringify(String(msg.id)))}, ${escapeHtml(JSON.stringify(String(att.name)))}, this)" title="Click to download attachment">
                   📎 ${escapeHtml(att.name)} (${Math.round(att.size / 1024)} KB)
                 </button>
               `).join('')}
@@ -3588,16 +3588,16 @@ async function ocToggleInlineThread(cId, threadId, title) {
     }).join('');
 
     container.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:var(--stroke-hair) solid var(--border);padding-bottom:6px;margin-bottom:10px;">
-        <strong style="color:var(--gold2);text-transform:uppercase;font-size:var(--text-2xs);letter-spacing:0.05em;">✉ ${title} Preview</strong>
-        <button class="btn sm" onclick="document.getElementById('oc-inline-thread-${cId}').style.display='none'" style="padding:0 8px;height:20px;font-size:var(--text-2xs);margin:0;">Hide</button>
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--os-hair);padding-bottom:6px;margin-bottom:10px;">
+        <strong style="color:var(--os-ink-hover);font-size:12.5px;">✉ ${title} Preview</strong>
+        <button class="btn sm" onclick="document.getElementById('oc-inline-thread-${cId}').style.display='none'" style="padding:0 8px;height:20px;font-size:12.5px;margin:0;">Hide</button>
       </div>
       <div style="display:flex;flex-direction:column;gap:12px;">
         ${msgsHtml}
       </div>`;
   } catch (err) {
     console.error('Failed to fetch Gmail thread:', err);
-    container.innerHTML = `<div style="color:var(--red);padding:4px 0;">✕ Error: ${escapeHtml(err.message)}</div>`;
+    container.innerHTML = `<div style="color:var(--os-text-bad);padding:4px 0;">✕ Error: ${escapeHtml(err.message)}</div>`;
   }
 }
 
@@ -3636,41 +3636,41 @@ function renderOcEditModalContent(cId) {
   if (!c) return;
 
   modal.innerHTML = `
-    <div class="card" style="width:94%;max-width:500px;background:var(--card-bg, #fff);border:var(--stroke-hair) solid var(--border);border-radius:var(--r3);padding:24px;box-shadow:var(--elev-4);position:relative;" onclick="event.stopPropagation()">
+    <div class="card" style="width:94%;max-width:500px;background:var(--os-tile);border:1px solid var(--os-hair);border-radius:var(--os-r-tile);padding:24px;box-shadow:var(--os-modal-shadow);position:relative;" onclick="event.stopPropagation()">
       <button type="button" class="modal-close-btn" onclick="closeOcEditModal()" style="position:absolute;top:15px;right:15px;" aria-label="Close dialog" title="Close (Esc)">✕</button>
       
-      <div style="font-family:var(--font-display);font-size:20px;font-weight:700;color:var(--gold-text);margin-bottom:4px;">✎ Edit Contributor</div>
-      <div style="font-size:var(--text-sm);color:var(--text3);margin-bottom:18px;">Update artist details and internal notes.</div>
+      <div style="font-family:var(--os-font);font-size:20px;font-weight:700;color:var(--os-ink);margin-bottom:4px;">✎ Edit Contributor</div>
+      <div style="font-size:13px;color:var(--os-muted);margin-bottom:18px;">Update artist details and internal notes.</div>
       
       <div style="display:flex;flex-direction:column;gap:12px;margin-bottom:20px;">
         <div>
-          <label style="font-size:var(--text-xs);color:var(--text3);font-weight:600;display:block;margin-bottom:4px;text-transform:uppercase;letter-spacing:0.04em;">Artist Name</label>
-          <input id="oc-edit-name" type="text" value="${escapeHtml(c.name || '')}" style="width:100%;padding:8px 12px;font-size:var(--text-base);background:var(--input-bg);color:var(--text);border:var(--stroke-hair) solid var(--border);border-radius:var(--r);box-sizing:border-box;">
+          <label style="font-size:12.5px;color:var(--os-muted);font-weight:600;display:block;margin-bottom:4px;">Artist Name</label>
+          <input id="oc-edit-name" type="text" value="${escapeHtml(c.name || '')}" style="width:100%;padding:8px 12px;font-size:14px;background:var(--os-inset);color:var(--os-ink);border:1px solid var(--os-hair);border-radius:var(--os-r-field);box-sizing:border-box;">
         </div>
         
         <div>
-          <label style="font-size:var(--text-xs);color:var(--text3);font-weight:600;display:block;margin-bottom:4px;text-transform:uppercase;letter-spacing:0.04em;">Email Address</label>
-          <input id="oc-edit-email" type="email" value="${escapeHtml(c.email || '')}" style="width:100%;padding:8px 12px;font-size:var(--text-base);background:var(--input-bg);color:var(--text);border:var(--stroke-hair) solid var(--border);border-radius:var(--r);box-sizing:border-box;">
+          <label style="font-size:12.5px;color:var(--os-muted);font-weight:600;display:block;margin-bottom:4px;">Email Address</label>
+          <input id="oc-edit-email" type="email" value="${escapeHtml(c.email || '')}" style="width:100%;padding:8px 12px;font-size:14px;background:var(--os-inset);color:var(--os-ink);border:1px solid var(--os-hair);border-radius:var(--os-r-field);box-sizing:border-box;">
         </div>
         
         <div>
-          <label style="font-size:var(--text-xs);color:var(--text3);font-weight:600;display:block;margin-bottom:4px;text-transform:uppercase;letter-spacing:0.04em;">Credit Name (For credits index)</label>
-          <input id="oc-edit-creditname" type="text" value="${escapeHtml(c.creditName || '')}" placeholder="e.g. ${escapeHtml(c.name || '')}" style="width:100%;padding:8px 12px;font-size:var(--text-base);background:var(--input-bg);color:var(--text);border:var(--stroke-hair) solid var(--border);border-radius:var(--r);box-sizing:border-box;">
+          <label style="font-size:12.5px;color:var(--os-muted);font-weight:600;display:block;margin-bottom:4px;">Credit Name (For credits index)</label>
+          <input id="oc-edit-creditname" type="text" value="${escapeHtml(c.creditName || '')}" placeholder="e.g. ${escapeHtml(c.name || '')}" style="width:100%;padding:8px 12px;font-size:14px;background:var(--os-inset);color:var(--os-ink);border:1px solid var(--os-hair);border-radius:var(--os-r-field);box-sizing:border-box;">
         </div>
         
         <div>
-          <label style="font-size:var(--text-xs);color:var(--text3);font-weight:600;display:block;margin-bottom:4px;text-transform:uppercase;letter-spacing:0.04em;">Photos (comma-separated list)</label>
-          <input id="oc-edit-photos" type="text" value="${escapeHtml((c.photos || []).join(', '))}" placeholder="e.g. photo1.jpg, photo2.jpg" style="width:100%;padding:8px 12px;font-size:var(--text-base);background:var(--input-bg);color:var(--text);border:var(--stroke-hair) solid var(--border);border-radius:var(--r);box-sizing:border-box;">
+          <label style="font-size:12.5px;color:var(--os-muted);font-weight:600;display:block;margin-bottom:4px;">Photos (comma-separated list)</label>
+          <input id="oc-edit-photos" type="text" value="${escapeHtml((c.photos || []).join(', '))}" placeholder="e.g. photo1.jpg, photo2.jpg" style="width:100%;padding:8px 12px;font-size:14px;background:var(--os-inset);color:var(--os-ink);border:1px solid var(--os-hair);border-radius:var(--os-r-field);box-sizing:border-box;">
         </div>
         
         <div>
-          <label style="font-size:var(--text-xs);color:var(--text3);font-weight:600;display:block;margin-bottom:4px;text-transform:uppercase;letter-spacing:0.04em;">Internal Notes</label>
-          <textarea id="oc-edit-notes" rows="3" style="width:100%;padding:8px 12px;font-size:var(--text-base);background:var(--input-bg);color:var(--text);border:var(--stroke-hair) solid var(--border);border-radius:var(--r);box-sizing:border-box;font-family:inherit;resize:vertical;">${escapeHtml(c.notes || '')}</textarea>
+          <label style="font-size:12.5px;color:var(--os-muted);font-weight:600;display:block;margin-bottom:4px;">Internal Notes</label>
+          <textarea id="oc-edit-notes" rows="3" style="width:100%;padding:8px 12px;font-size:14px;background:var(--os-inset);color:var(--os-ink);border:1px solid var(--os-hair);border-radius:var(--os-r-field);box-sizing:border-box;font-family:inherit;resize:vertical;">${escapeHtml(c.notes || '')}</textarea>
         </div>
         
         <div>
-          <label style="font-size:var(--text-xs);color:var(--text3);font-weight:600;display:block;margin-bottom:4px;text-transform:uppercase;letter-spacing:0.04em;">Gmail Thread ID (For replying/tracking)</label>
-          <input id="oc-edit-threadid" type="text" value="${escapeHtml(c.gmailThreadId || '')}" placeholder="e.g. 18f8c4a9d7e3b2a1" style="width:100%;padding:8px 12px;font-size:var(--text-base);background:var(--input-bg);color:var(--text);border:var(--stroke-hair) solid var(--border);border-radius:var(--r);box-sizing:border-box;font-family:monospace;">
+          <label style="font-size:12.5px;color:var(--os-muted);font-weight:600;display:block;margin-bottom:4px;">Gmail Thread ID (For replying/tracking)</label>
+          <input id="oc-edit-threadid" type="text" value="${escapeHtml(c.gmailThreadId || '')}" placeholder="e.g. 18f8c4a9d7e3b2a1" style="width:100%;padding:8px 12px;font-size:14px;background:var(--os-inset);color:var(--os-ink);border:1px solid var(--os-hair);border-radius:var(--os-r-field);box-sizing:border-box;font-family:monospace;">
         </div>
       </div>
       

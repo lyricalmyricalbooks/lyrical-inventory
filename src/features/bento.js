@@ -93,7 +93,7 @@ function renderTodayBento({ books, stock, titles, owed, storesOwing, owingBooks,
       ${ringHtml(pct, `${Math.round(pct)}% of every print run is still on hand`)}
       <strong class="bn-mid">${stock}</strong><span class="bn-sub">of ${printed} printed, ${plural(titles, 'title', 'titles')}</span>
     </button>
-    <button type="button" class="bn-tile bn-owe" ${owedAttrs}>
+    <button type="button" class="bn-tile bn-owe${storesOwing ? ' needs' : ''}" ${owedAttrs}>
       <span class="bn-tile-ic" aria-hidden="true">${moreIconHtml('consignment')}</span>
       <span class="bn-label">Stores owe you</span>
       <strong class="bn-mid">${escapeHtml(owed || 'Nothing')}</strong><span class="bn-sub">${storesOwing ? `From ${plural(storesOwing, 'store', 'stores')}` : 'Every store is settled'}</span>
@@ -196,9 +196,10 @@ function costIconHtml(category) {
   return `<span class="bn-cost is-${tone}" aria-hidden="true">${moreIconHtml(icon)}</span>`;
 }
 
-/** A row of figure tiles: `[{ label, value, sub, tone, icon }]`, tones being the four pastels. */
+/** A row of figure tiles: `[{ label, value, sub, tone, icon, waiting }]`. `tone` only colours the
+ *  icon's square; the tile itself turns apricot when something is `waiting`. */
 function statTilesHtml(tiles) {
-  return tiles.map(t => `<div class="bn-stat${t.tone ? ` is-${t.tone}` : ''}"><span class="bn-tile-ic" aria-hidden="true">${moreIconHtml(t.icon)}</span><span class="bn-label">${escapeHtml(t.label)}</span><strong class="bn-mid">${escapeHtml(String(t.value))}</strong><span class="bn-sub">${escapeHtml(t.sub || '')}</span></div>`).join('');
+  return tiles.map(t => `<div class="bn-stat${t.waiting ? ' needs' : ''}"><span class="bn-tile-ic${t.tone ? ` is-${t.tone}` : ''}" aria-hidden="true">${moreIconHtml(t.icon)}</span><span class="bn-label">${escapeHtml(t.label)}</span><strong class="bn-mid${String(t.value).length > 9 ? ' is-long' : ''}">${escapeHtml(String(t.value))}</strong><span class="bn-sub">${escapeHtml(t.sub || '')}</span></div>`).join('');
 }
 
 /** Expenses: what the book has cost, split by kind, and what is waiting to be paid back. */
@@ -223,7 +224,7 @@ function renderExpenseTiles({ expenses, currency, codeOf, owed, owedCount, money
       <span class="bn-split-track" aria-hidden="true">${shown.map(([, v], i) => `<i class="is-s${i}" style="width:${(v / all * 100).toFixed(1)}%"></i>`).join('')}</span>
       <ul class="bn-legend">${shown.map(([k, v], i) => `<li><i class="is-s${i}" aria-hidden="true"></i>${escapeHtml(k)} <b>${Math.round(v / all * 100)}%</b></li>`).join('')}</ul></div>
     ${statTilesHtml([
-    { label: 'Waiting to be paid back', value: owed || 'Nothing', sub: owedCount ? `${owedCount} ${owedCount === 1 ? 'expense' : 'expenses'} the author covered` : 'The author is square', tone: 'apricot', icon: 'payments' },
+    { label: 'Waiting to be paid back', value: owed || 'Nothing', sub: owedCount ? `${owedCount} ${owedCount === 1 ? 'expense' : 'expenses'} the author covered` : 'The author is square', tone: 'apricot', icon: 'payments', waiting: owedCount > 0 },
     { label: 'Logged so far', value: expenses.length, sub: expenses.length === 1 ? 'expense on this book' : 'expenses on this book', tone: 'sky', icon: 'receipt-doc' },
   ])}`;
 }
@@ -239,7 +240,7 @@ function renderCustomerTiles(buyers, onList) {
   host.innerHTML = n ? statTilesHtml([
     { label: 'Buyers', value: n, sub: 'with an email address', tone: 'mint', icon: 'customers' },
     { label: 'Came back', value: again, sub: `${Math.round(again / n * 100)}% bought more than once`, tone: 'lilac', icon: 'rotate' },
-    { label: 'On your mailing list', value: list, sub: list < n ? `${n - list} not added yet` : 'Everyone is on it', tone: 'sky', icon: 'mail' },
+    { label: 'On your newsletter list', value: list, sub: list < n ? `${n - list} not added yet` : 'Everyone is on it', tone: 'sky', icon: 'mail' },
   ]) : '';
 }
 

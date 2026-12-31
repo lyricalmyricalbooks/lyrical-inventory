@@ -12,7 +12,7 @@
 // and are only stored once something is saved or downloaded.
 //
 // Nothing here runs at import time (see tests/features-boundary.test.js).
-import '../styles/booknet.css';
+import '../styles/pages/booknet.css';
 import catalogCsv from '../../onix/catalog.csv?raw';
 import publisher from '../../onix/publisher.json';
 import { BOOKS, states } from '../core/store.js';
@@ -154,13 +154,13 @@ function tilesHtml({ inFile, out, checks, changes }) {
   const todo = waiting + checks.length;
   const sub = [waiting && `${waiting} left out`, checks.length && `${checks.length} to check`].filter(Boolean).join(', ');
   return `<div class="bn-stats bk-tiles">
-    <div class="bn-stat is-mint bk-lead">
+    <div class="bn-stat bk-lead">
       <span class="bn-label">Ready for BookNet</span>
       <strong class="bn-big">${plural(inFile.length, 'book', 'books')}</strong>
       <span class="bn-sub">${since}</span>
       <button type="button" class="btn gold bk-download" data-action="booknet.download"${inFile.length ? '' : ' disabled'}>${moreIconHtml('download')}<span>Download BookNet file</span></button>
     </div>
-    <div class="bn-stat ${todo ? 'is-apricot' : 'is-sky'}">
+    <div class="bn-stat${todo ? ' needs' : ''}">
       <span class="bn-label">${todo ? 'Needs a look' : 'All clear'}</span>
       <strong class="bn-mid">${todo || 'Nothing to fix'}</strong>
       <span class="bn-sub">${todo ? sub : 'Every book has what BookNet needs'}</span>

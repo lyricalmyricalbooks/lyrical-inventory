@@ -3,19 +3,14 @@
  *
  * Three preferences, two rendered themes:
  *
- *   'system' (default) — follow the OS. The <html> element carries NO
- *                        data-theme attribute, so the `prefers-color-scheme`
- *                        media query in src/styles/theme-dark.css decides.
- *   'light' / 'dark'   — explicit. data-theme pins the theme and the media
- *                        query is deliberately written to lose
- *                        (`:root:not([data-theme="light"])`), so a publisher
- *                        who wants the light UI under bright lighting keeps
- *                        it even on a device set to dark.
+ *   'system' (default) — follow the device, live.
+ *   'light' / 'dark'   — stay on that one whatever the device says.
  *
- * A `.theme-dark` class is mirrored onto <html> alongside the attribute. CSS
- * cannot say "matches [data-theme=dark] OR (no attribute AND OS is dark)" in
- * one selector, and the component corrections in theme-dark.css need exactly
- * that — so JS resolves it once and the class carries the answer.
+ * <html data-theme> always carries the theme on screen ('light' or 'dark'), so
+ * the stylesheets have one night-mode selector: [data-theme="dark"]. What the
+ * publisher picked is kept in storage, not on the page; initTheme() in main.js
+ * listens for the device changing while the pick is 'system'. The .theme-dark
+ * and .theme-light classes say the same thing for older rules and scripts.
  *
  * Kept free of DOM lookups by id and of app imports so it is unit-testable and
  * so the pre-paint bootstrap in index.html can inline the same logic.
@@ -26,10 +21,10 @@ export const THEME_STORAGE_KEY = 'lm-theme';
 /** Preferences the app will accept. Anything else falls back to 'system'. */
 export const THEME_PREFERENCES = ['system', 'light', 'dark'];
 
-/** The <meta name="theme-color"> value per resolved theme — matches Folio's
- *  header surface (--cream in light mode, --ink in dark mode) so the mobile
+/** The <meta name="theme-color"> value per resolved theme — the page
+ *  ground of one-style.css, so the mobile
  *  browser/PWA status bar blends seamlessly into the top bar. */
-export const THEME_COLORS = { light: '#F5F1E8', dark: '#141413' };
+export const THEME_COLORS = { light: '#EFEDE8', dark: '#171614' };
 
 /**
  * Narrows an arbitrary value (localStorage returns strings, null, or whatever
@@ -85,10 +80,7 @@ export function systemPrefersDark(win = globalThis) {
 /**
  * Writes the resolved theme onto the document.
  *
- * - data-theme is REMOVED for 'system' so the media query governs. Setting
- *   data-theme="light" instead would pin light and silently stop the app from
- *   following the OS.
- * - .theme-dark mirrors the resolved answer for the component corrections.
+ * - data-theme and .theme-dark/.theme-light carry the theme on screen.
  * - <meta name="theme-color"> is updated so the PWA status bar tracks.
  *
  * Returns the resolved theme.
@@ -100,8 +92,7 @@ export function applyThemeToDocument(preference, { document: doc = globalThis.do
   const root = doc?.documentElement;
   if (!root) return resolved;
 
-  if (pref === 'system') root.removeAttribute('data-theme');
-  else root.setAttribute('data-theme', pref);
+  root.setAttribute('data-theme', resolved);
 
   root.classList.toggle('theme-dark', resolved === 'dark');
   root.classList.toggle('theme-light', resolved === 'light');

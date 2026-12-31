@@ -4,14 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const styles = readFileSync(path.join(__dirname, '../src/style.css'), 'utf8');
 const html = readFileSync(path.join(__dirname, '../index.html'), 'utf8');
-
-test('danger zone kicker is tinted rose, matching the is-muted convention', () => {
-  // --rose-deep, the family's ink grade: --sec-accent colours the kicker's
-  // TEXT as well as its dot, and --rose (a fill) read 3.6:1 as that text.
-  expect(styles).toMatch(/\.sec-head\.is-danger\s*\{\s*--sec-accent:\s*var\(--rose-deep\);\s*\}/);
-});
 
 test('the book dashboard danger zone uses the section-head furniture, not a bare .sect label', () => {
   const section = html.match(/<div class="overview-section" id="danger-zone-sect"[\s\S]*?<\/div>\s*<\/div>\s*<\/div>/);

@@ -11,6 +11,7 @@ The one guide for every AI helper working on the shop's inventory app. Edit rule
 npm ci                 # install (Node 24 per .nvmrc; npm, package-lock.json)
 npm run dev            # Vite dev server
 npm test               # Vitest, once (tests/*.test.js); npm run test:watch to watch
+npm run test:rules     # who can read and write what, against the real rules engines (needs Java; CI runs it when a rules file changes)
 npm run lint           # ESLint over src
 npm run lint:contrast  # colour-contrast ratchet (scripts/contrast-baseline.json)
 npm run lint:tokens    # design-token ratchet (scripts/token-baseline.json)
@@ -27,7 +28,7 @@ On Windows PowerShell, use `npm.cmd` in place of `npm` if scripts are blocked.
 CI (`.github/workflows/ci.yml`) runs lint, lint:contrast, lint:buttons, typecheck, test, build and check:size on every PR, and e2e when a changed file
 can affect the app (its `changes` job). `ready to merge` is green when all of them passed; a skipped e2e counts as passed. There is also a weekly
 "Calendar check" (`scripts/check-staleness.mjs`) that warns when Node or the CDN-loaded Firebase SDK goes stale.
-`deploy.yml` publishes `main` to GitHub Pages. It can fail silently after a merge ("artifact not found"), so check the deploy run after merging.
+`deploy.yml` publishes `main` to GitHub Pages once CI has passed on it, so a red `main` is not live. It can fail silently after a merge ("artifact not found"), so check the deploy run after merging.
 
 ## Layout
 
@@ -38,8 +39,8 @@ src/core/store.js       Local state + offline queue
 src/features/           One file per screen or workflow (pos, receipts, invoices, taxcentre, shipping, website-link...)
 src/lib/                Shared helpers, mostly pure and tested (cents.js for money, csv, carriers/, consignment...)
 src/firebase.js         Firestore + Auth
-src/style.css           Colour tokens (first :root); src/styles/system.css scales, theme-dark.css night mode,
-                        colophon*.css the current look, the rest one sheet per feature; see src/styles/CLAUDE.md
+src/styles/             The one set of styles: one-style.css (shared with the website admin), base, parts, shell, popups,
+                        pages/ one sheet per page; see src/styles/CLAUDE.md
 apps-script/            Google Apps Script (Code.gs; copy verbatim to public/gas-code.txt, see warning below)
 backend/server.js       Optional local Node helper for development (npm run dev:backend / dev:all); not deployed
 android/                Android wrapper assets
@@ -127,8 +128,8 @@ Purely internal work (tests, refactors, docs, CI) is hidden automatically; leave
 - **A redesign is not finished until the screen compare is clean** ([screens/README.md](screens/README.md)): photograph every screen before and after, and give a written reason for each one left unchanged or not photographed. A new pop-up, menu, tab or question goes on the list (`node screens/list.mjs`).
 - **Design system: Colophon bento.** Before any change someone will see, read [src/styles/CLAUDE.md](src/styles/CLAUDE.md) (the look, which sheet does what, how to keep pages fast). Always true:
   - Use tokens, never raw colours, so night mode follows. Printed and emailed invoices and receipts use raw values on purpose; leave them.
-  - Put restyles in the Colophon sheets, not the older ones. Folio and Riso Press are retired: never copy their look from old files or notes.
-  - **Never restyle** the sign-in page (the owner's black poster). The Open Call page and its pop-ups wear Colophon through their own sheet: keep their layout. Shipping and the Tax Centre keep their own look: leave them out of shared rules.
+  - **One set of styles, no layers** (owner, 2026-12-31): change the rule where it is, never add another on top to override it. `src/styles/one-style.css` is the same file as the website admin's; change both together.
+  - **Never restyle** the sign-in page (the owner's black poster). The Open Call page and its pop-ups keep their own layout and sheet. Shipping and the Tax Centre keep their layout and use the shared parts.
   - Calm pages: no control repeated on a page, no wrapping rows of pills, rare actions in a More menu.
 - **Never the browser's own boxes.** Ask with `confirmDialog` / `promptDialog` (`src/lib/modal.js`), in plain words with a title and a button that says what it does.
 - **Restyles keep the layout.** A design-system restyle or mockup changes only the look: keep every screen's sections, order, navigation and phone layout. Mockups and design artifacts are in day (light) mode, and always check the phone layout.

@@ -59,7 +59,7 @@ describe("the author's card", () => {
     expect(card().textContent).toContain('keep your CA$74.71 share');
     expect(card().textContent).toContain('CA$267.76');
     expect(cardPay().getAttribute('href')).toBe('https://buy.stripe.com/net');
-    expect(cardPay().textContent).toBe('Pay CA$232.21 →');
+    expect(cardPay().textContent).toBe('Pay CA$232.21');
     // The old full-amount sale link is no longer offered anywhere.
     expect(card().innerHTML).not.toContain('old-full-amount');
   });

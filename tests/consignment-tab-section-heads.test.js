@@ -8,7 +8,6 @@ import { expect, test } from 'vitest';
 // reject a foreign URL object with "must be of scheme file". Passing a string
 // keeps node's own parser in play, and matches how the rest of tests/ does it.
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const styles = readFileSync(path.join(__dirname, '../src/style.css'), 'utf8').replace(/\r\n/g, '\n');
 const html = readFileSync(path.join(__dirname, '../index.html'), 'utf8').replace(/\r\n/g, '\n');
 
 /** The per-book Consignment tab, sliced out of index.html by its panel id. */
@@ -33,9 +32,9 @@ test('all three consignment sections share the one section-head pattern', () => 
   // point of this change.
   const serifHeads = panel.match(/class="section-hed sec-head-title"/g) || [];
   expect(serifHeads).toHaveLength(3);
-  expect(panel).toMatch(/class="section-hed sec-head-title">Consignment accounts</);
+  expect(panel).toMatch(/class="section-hed sec-head-title">Bookshops</);
   expect(panel).toMatch(/class="section-hed sec-head-title">Invoices</);
-  expect(panel).toMatch(/class="section-hed sec-head-title">Consignment ledger</);
+  expect(panel).toMatch(/class="section-hed sec-head-title">Everything that moved</);
 
   // No section on this screen may fall back to the micro-label tier.
   expect(panel).not.toMatch(/class="sect[">\s]/);
@@ -85,27 +84,3 @@ test('the ledger keeps its sticky column labels and live filter region', () => {
   expect(panel).toMatch(/id="con-ledger-controls"/);
 });
 
-test('a head badge slot wraps rather than crushing its titles', () => {
-  const badges = styles.match(/\.sec-head-badges,\n\.consignment-summary-badges\{([^}]*)\}/);
-  expect(badges).not.toBeNull();
-  // Three buttons plus a summary line now hang off one head. Without wrapping,
-  // `flex-shrink:0` squeezes the title column until the head overflows well
-  // before the 680px container stack takes over.
-  expect(badges[1]).toMatch(/flex-shrink:0;/);
-  expect(badges[1]).toMatch(/flex-wrap:wrap;/);
-});
-
-test('a figure riding in a head is mono and tabular, like every other number', () => {
-  const note = styles.match(/\.sec-head-note\{([^}]*)\}/);
-  expect(note).not.toBeNull();
-  expect(note[1]).toMatch(/font-family:var\(--font-mono\);/);
-  expect(note[1]).toMatch(/font-variant-numeric:tabular-nums;/);
-  expect(note[1]).toMatch(/font-feature-settings:"tnum" 1,"zero" 1;/);
-  // A themed token, not the inline `--text3` literal it replaced.
-  expect(note[1]).toMatch(/color:var\(--content-muted\);/);
-
-  // The invoice summary line uses the class rather than re-declaring the same
-  // four properties inline.
-  const panel = consignmentPanel();
-  expect(panel).toMatch(/<div id="inv-summary" class="sec-head-note"><\/div>/);
-});

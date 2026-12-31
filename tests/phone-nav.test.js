@@ -11,7 +11,6 @@ import { normalizeCurrencyCode } from '../src/lib/money.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const html = readFileSync(path.join(__dirname, '../index.html'), 'utf8');
-const styles = readFileSync(path.join(__dirname, '../src/style.css'), 'utf8');
 const mainJs = readFileSync(path.join(__dirname, '../src/main.js'), 'utf8');
 
 // Run the real phone-nav block from main.js against the real markup, without
@@ -44,11 +43,11 @@ test('More sheet lists every sidebar tool not already on the bottom bar', () => 
   nav.openMoreSheet();
   expect(document.getElementById('more-sheet').hasAttribute('open')).toBe(true);
   const labels = moreLabels();
-  for (const tool of ['Dashboard', 'To-do', 'Tax Centre', 'Stripe', 'Receipts', 'Customers', 'Shipping', 'Settings', 'Manual entry', 'Expenses', 'Website orders']) {
+  for (const tool of ['Books', 'To-do', 'Tax Centre', 'Stripe', 'Receipts', 'Customers', 'Shipping', 'Settings', 'Add a sale', 'Expenses', 'Website orders']) {
     expect(labels).toContain(tool);
   }
   expect(labels).not.toContain('Backups');
-  for (const onBar of ['Event POS', 'History']) {
+  for (const onBar of ['Sell', 'History']) {
     expect(labels).not.toContain(onBar);
   }
   // Cloned ids would duplicate the sidebar's (badges are looked up by id).
@@ -87,11 +86,6 @@ test('More lights up when the open screen lives inside it', () => {
 test('switchTab keeps the bottom bar in sync', () => {
   expect(mainJs).toMatch(/querySelectorAll\('[^']*\.mnav-btn'\)/);
   expect(mainJs).toMatch(/syncMoreNavState\(name\);/);
-});
-
-test('phone nav only replaces the pill strip for publishers', () => {
-  expect(styles).toMatch(/\.pub-shell \.tab-bar\{display:none;\}/);
-  expect(styles).toMatch(/\.mnav\{display:none;\}/);
 });
 
 test('Today on the bottom bar opens the Today page', () => {
@@ -239,7 +233,6 @@ test('Today so far says so when nothing has sold yet', () => {
   expect([...sum.querySelectorAll('.today-sold-fig b')].map(f => f.textContent)).toEqual(['0', '0', '—']);
 });
 
-
 test('phone side menu: the top bar menu button opens it, with book chips and Today first', () => {
   window.matchMedia = (q) => ({ matches: q.includes('max-width: 768px'), media: q, addEventListener() {}, removeEventListener() {} });
   const button = document.getElementById('phone-menu-btn');
@@ -252,8 +245,8 @@ test('phone side menu: the top bar menu button opens it, with book chips and Tod
   const labels = moreLabels();
   expect(labels[0]).toBe('Today');
   // On a computer there is no phone bar, so the menu keeps every screen.
-  expect(labels).toContain('Event POS');
-  expect(labels).toContain('Manual entry');
+  expect(labels).toContain('Sell');
+  expect(labels).toContain('Add a sale');
   nav.closeMoreSheet();
   expect(button.getAttribute('aria-expanded')).toBe('false');
 });
@@ -263,10 +256,7 @@ test('the menu button carries the "something needs you" dot', () => {
   expect(html).toMatch(/id="phone-menu-dot" hidden/);
 });
 
-test('the phone top bar mirrors the sync word and the side menu holds the account', () => {
-  expect(html).toMatch(/id="phone-sync-dot"/);
-  expect(html).toMatch(/id="sync-pill-text"/);
-  expect(mainJs).toMatch(/\$\('phone-sync-dot'\)/);
+test('the side menu holds the account', () => {
   const foot = document.querySelector('#more-sheet .more-sheet-foot');
   expect(foot.querySelector('[onclick*="openReviewInbox"]')).not.toBeNull();
   expect(foot.querySelector('[onclick="toggleTheme()"]')).not.toBeNull();

@@ -88,43 +88,6 @@ import {
 import { makeEventId, notifyPublisherSubmission, syncToSheets } from './sheets-bridge.js';
 
 // ── DASHBOARD (per book)
-function renderBookPendingAlert() {
-  if (isAuthor() || activeBook === 'all') return;
-  const alertDiv = $('dash-pending-approvals-alert');
-  if (!alertDiv) return;
-
-  const subs = window.authorSubmissions[activeBook] || {};
-  const sCount = Object.keys(subs.sales || {}).length;
-  const eCount = Object.keys(subs.expenses || {}).length;
-
-  if (sCount > 0 || eCount > 0) {
-    alertDiv.style.display = 'block';
-    let contentHtml = '';
-    if (sCount > 0) {
-      contentHtml += `<button class="btn gold outline sm author-subs-btn" onclick="switchTab('history')">Review ${sCount} pending sale(s) →</button>`;
-    }
-    if (eCount > 0) {
-      contentHtml += `<button class="btn gold outline sm author-subs-btn" onclick="switchTab('expenses')">Review ${eCount} pending expense(s) →</button>`;
-    }
-
-    alertDiv.innerHTML = `
-      <div class="author-subs-card">
-        <div>
-          <div class="author-subs-title">
-            <span class="pill amber">Pending</span> Author Submissions
-          </div>
-          <div style="font-size:var(--text-sm); color:var(--text3);">There are entries from the author waiting for your approval.</div>
-        </div>
-        <div class="author-subs-actions">
-          ${contentHtml}
-        </div>
-      </div>
-    `;
-  } else {
-    alertDiv.style.display = 'none';
-  }
-}
-
 // Gross of direct-to-artist sales the artist has collected but not yet forwarded.
 function heldGrossOf(s) {
   return (s.artistTransfers || []).reduce((sum, t) => sum + (transferAmount(t) || 0), 0);
@@ -227,7 +190,6 @@ function channelMixEmptyHtml() {
 function updateDash() {
   if (!activeBook || activeBook === 'all') return;
   const s = getState(), book = getBook();
-  renderBookPendingAlert();
   const cur = book.currency;
   updateContextBanners();
   $('d-book-title').textContent = book.title;
@@ -390,7 +352,7 @@ function renderStockAllocationBar(s, book, breakdown) {
       const pubPct = Math.max(0, (breakdown.publisherOnHand / (book.maxPrint || 1)) * 100);
       const authPct = Math.max(0, (breakdown.authorHeld / (book.maxPrint || 1)) * 100);
       $('d-bar').style.width = pubPct + '%';
-      $('d-bar').style.background = s.stock <= book.threshold ? '#f87171' : (book.accent || 'var(--gold2)');
+      $('d-bar').style.background = s.stock <= book.threshold ? '#f87171' : (book.accent || 'var(--os-ink-hover)');
       if (barAuthor) {
         barAuthor.style.display = '';
         barAuthor.style.width = authPct + '%';
@@ -402,7 +364,7 @@ function renderStockAllocationBar(s, book, breakdown) {
       }
     } else {
       $('d-bar').style.width = pct + '%';
-      $('d-bar').style.background = s.stock <= book.threshold ? '#f87171' : (book.accent || 'var(--gold2)');
+      $('d-bar').style.background = s.stock <= book.threshold ? '#f87171' : (book.accent || 'var(--os-ink-hover)');
       if (barAuthor) { barAuthor.style.display = 'none'; barAuthor.style.width = '0%'; }
       $('d-bar-label').textContent = s.stock + ' / ' + book.maxPrint + ' units on hand';
       if (pillsEl) { pillsEl.style.display = 'none'; pillsEl.innerHTML = ''; }
@@ -413,7 +375,7 @@ function renderStockAllocationBar(s, book, breakdown) {
     if (barAuthor) { barAuthor.style.display = 'none'; barAuthor.style.width = '0%'; }
     if (pillsEl) { pillsEl.style.display = 'none'; pillsEl.innerHTML = ''; }
     $('d-bar').style.width = pct + '%';
-    $('d-bar').style.background = s.stock <= book.threshold ? '#f87171' : (book.accent || 'var(--gold2)');
+    $('d-bar').style.background = s.stock <= book.threshold ? '#f87171' : (book.accent || 'var(--os-ink-hover)');
     $('d-bar-label').textContent = s.stock + ' / ' + book.maxPrint + ' units on hand';
   }
 }
@@ -527,7 +489,7 @@ function renderBreakEvenBlock(s, book, cur, cost, recognizedRev) {
   }
 
   $('d-be-bar').style.width = be.pctBe + '%';
-  $('d-be-bar').style.background = be.broken ? 'var(--green-light)' : be.pctBe >= 70 ? 'var(--orange)' : (book.accent || 'var(--gold2)');
+  $('d-be-bar').style.background = be.broken ? 'var(--os-dot-good)' : be.pctBe >= 70 ? 'var(--os-dot-needs)' : (book.accent || 'var(--os-ink-hover)');
   $('d-be-bar-label').textContent = `${fmt(recognizedRev, cur)} recovered (${be.pctBe.toFixed(1)}%)`;
   $('d-be-bar-right').textContent = be.broken ? 'Break-even reached ✓' : `of ${fmt(cost, cur)}`;
   const trackEl = $('d-be-bar-track');
@@ -599,8 +561,8 @@ function getProfitTiersHtml(book, stats, cur) {
 
   const tierHeader = `
     <div class="ps-tier-row is-head" style="display:grid; grid-template-columns: 1fr auto 70px 70px; gap:12px; align-items:center;
-      font-size:9px; text-transform:uppercase; letter-spacing:.08em; color:var(--text3);
-      padding:0 8px 6px; border-bottom:var(--stroke-hair) solid rgba(0,0,0,.06); margin-bottom:6px;">
+      font-size:9px;  color:var(--os-muted);
+      padding:0 8px 6px; border-bottom:1px solid rgba(0,0,0,.06); margin-bottom:6px;">
       <span>Tier</span>
       <span style="text-align:right;">Revenue in tier</span>
       <span style="text-align:right;">Earned</span>
@@ -621,22 +583,21 @@ function getProfitTiersHtml(book, stats, cur) {
       ? `${fmt(tierRev, cur)} / ${fmt(tierCap, cur)}`
       : fmt(tierRev, cur);
     const icon = isCompleted ? '✓' : isActive ? '●' : '○';
-    const iconColor = isCompleted ? 'var(--green)' : isActive ? 'var(--gold2)' : 'rgba(0,0,0,.25)';
+    const iconColor = isCompleted ? 'var(--os-text-good)' : isActive ? 'var(--os-ink-hover)' : 'rgba(0,0,0,.25)';
 
     return `
       <div class="ps-tier-row" style="display:grid; grid-template-columns: 1fr auto 70px 70px; gap:12px; align-items:center;
         font-size:12px; padding:8px; margin-bottom:4px;
         opacity:${isCompleted ? '.6' : '1'}; font-weight:${isActive ? '600' : '400'};
-        border-radius:var(--r2);
-        background:${isActive ? 'rgba(212,175,55,.08)' : 'transparent'};
-        border-left:var(--stroke) solid ${isCompleted ? 'var(--green)' : isActive ? 'var(--gold2)' : 'transparent'};">
+        border-radius:var(--os-r-field);
+        background:${isActive ? 'var(--os-inset)' : 'transparent'};">
         <span style="display:flex; align-items:center; gap:8px;">
-          <span style="color:${iconColor}; font-size:var(--text-xs); width:12px; display:inline-block; text-align:center;">${icon}</span>
-          <span>${escapeHtml(t.label)}<br><span style="font-size:var(--text-2xs);opacity:.55;font-weight:400;">${escapeHtml(threshold)}</span></span>
+          <span style="color:${iconColor}; font-size:12.5px; width:12px; display:inline-block; text-align:center;">${icon}</span>
+          <span>${escapeHtml(t.label)}<br><span style="font-size:12.5px;opacity:.55;font-weight:400;">${escapeHtml(threshold)}</span></span>
         </span>
-        <span style="text-align:right; font-family:var(--font-mono); font-size:var(--text-xs); opacity:.75;" title="Revenue captured in this tier">${escapeHtml(tierCapText)}</span>
-        <span style="text-align:right; font-family:var(--font-mono); color:${earned > 0 ? 'var(--green)' : 'var(--text3)'};" title="Artist payout earned in this tier">${escapeHtml(fmt(earned, cur))}</span>
-        <span style="text-align:right; color:${isActive ? 'var(--gold2)' : 'var(--text3)'};">${escapeHtml(String(t.artistPct))}%</span>
+        <span style="text-align:right; font-family:var(--os-font); font-size:12.5px; opacity:.75;" title="Revenue captured in this tier">${escapeHtml(tierCapText)}</span>
+        <span style="text-align:right; font-family:var(--os-font); color:${earned > 0 ? 'var(--os-text-good)' : 'var(--os-muted)'};" title="Artist payout earned in this tier">${escapeHtml(fmt(earned, cur))}</span>
+        <span style="text-align:right; color:${isActive ? 'var(--os-ink-hover)' : 'var(--os-muted)'};">${escapeHtml(String(t.artistPct))}%</span>
       </div>
     `;
   }).join('');
@@ -655,21 +616,21 @@ function getRevenueProgressHtml(stats, tiers, nextTier, effectiveCap, cur) {
     const enterTier = tiers[nextTierIdx + 1];
     const label = isBreakEvenTier ? 'to break-even' : enterTier ? `until ${escapeHtml(enterTier.label)}` : `completing ${escapeHtml(nextTier.label)}`;
     progressHtml = `
-      <div style="margin-top:1rem; padding:12px; background:var(--ink); border-radius:var(--r2); border:var(--stroke-hair) solid rgba(255,255,255,.05);">
+      <div style="margin-top:1rem; padding:12px; background:var(--os-inset); border-radius:var(--os-r-field);">
         <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
-          <span style="font-size:var(--text-2xs); text-transform:uppercase; color:rgba(255,255,255,.58); letter-spacing:.1em;">Revenue Progress</span>
-          <span style="font-size:var(--text-xs); color:var(--gold3); font-family:var(--font-mono);">${escapeHtml(fmt(revenueLeft, cur))} ${label}</span>
+          <span style="font-size:13px; color:var(--os-muted);">Revenue progress</span>
+          <span style="font-size:13px; font-weight:600; color:var(--os-ink);">${escapeHtml(fmt(revenueLeft, cur))} ${label}</span>
         </div>
         <div class="bar-track" style="height:5px; margin-bottom:0;">
-          <div class="bar-fill" style="width:${pct}%; height:5px; border-radius:var(--r-pill);"></div>
+          <div class="bar-fill" style="width:${pct}%; height:5px; border-radius:var(--os-r-pill);"></div>
         </div>
-        <div style="font-size:var(--text-2xs);color:rgba(255,255,255,.62);margin-top:6px;">${escapeHtml(fmt(stats.cumulativeRevenue, cur))} of ${escapeHtml(fmt(target, cur))} to reach ${enterTier ? escapeHtml(enterTier.label) : 'next tier'}</div>
+        <div style="font-size:13px;color:var(--os-muted);margin-top:6px;">${escapeHtml(fmt(stats.cumulativeRevenue, cur))} of ${escapeHtml(fmt(target, cur))} to reach ${enterTier ? escapeHtml(enterTier.label) : 'next tier'}</div>
       </div>
     `;
   } else {
     // Already in the final (unlimited) tier
     progressHtml = `
-      <div style="margin-top:1rem; padding:10px 14px; background:rgba(74,222,128,.08); border-radius:var(--r2); border:var(--stroke-hair) solid rgba(74,222,128,.2); font-size:var(--text-sm); color:var(--green);">
+      <div style="margin-top:1rem; padding:10px 14px; background:rgba(74,222,128,.08); border-radius:var(--os-r-field); border:1px solid rgba(74,222,128,.2); font-size:13px; color:var(--os-text-good);">
         ✓ Production costs recovered — now in post break-even tier
       </div>
     `;
@@ -789,7 +750,7 @@ function moneyCardActions(bookId, plan, stats, cur) {
     const { link, paid } = settlementPayState(s, { plan, balance: b, payable: true });
     if (paid) return { notice: "✓ Paid — thank you! It clears once your publisher's app records it." };
     return link
-      ? { actions: `<a class="btn gold sys-target" href="${escapeHtml(link.url)}" target="_blank" rel="noopener">Pay ${money(b.amount)} →</a>` }
+      ? { actions: `<a class="btn gold sys-target" href="${escapeHtml(link.url)}" target="_blank" rel="noopener">Pay ${money(b.amount)}</a>` }
       : { notice: "Your payment link is on its way. Your publisher's app is preparing it." };
   }
   if (b.direction !== 'to-artist') return {};
@@ -799,7 +760,7 @@ function moneyCardActions(bookId, plan, stats, cur) {
     buttons.push(`<a class="btn outline sys-target" href="${escapeHtml(payLink)}" target="_blank" rel="noopener" title="Pay them the ${money(b.amount)} here, then record it">↗ Their payment link</a>`);
   } else if (!payLink) {
     buttons.push(author
-      ? '<button type="button" class="btn gold sys-target" data-action="moneyCard.setUpPayLink" title="Add the link your publisher pays you through">Set up your payment link →</button>'
+      ? '<button type="button" class="btn gold sys-target" data-action="moneyCard.setUpPayLink" title="Add the link your publisher pays you through">Set up your payment link</button>'
       : '<button type="button" class="btn outline sys-target" data-action="moneyCard.askPayLink" title="Send the author simple steps to add the link you\'ll pay them through">✉ Ask author to add payment link</button>');
   }
   let notice = '';
@@ -1010,31 +971,31 @@ function getPayoutRequestHtml(bookId, stats, cur, owed) {
     if (!pending) return '';
     return `
       <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;
-        background:var(--gold-bg); border:var(--stroke-hair) solid var(--gold-line); border-left:var(--stroke) solid var(--gold);
-        border-radius:var(--r2); padding:12px 14px; margin-bottom:1.25rem;">
+        background:var(--os-inset);
+        border-radius:var(--os-r-field); padding:12px 14px; margin-bottom:1.25rem;">
         <div>
-          <div style="font-weight:600; color:var(--text2); font-size:var(--text-base);">The artist requested a payout of ${escapeHtml(fmt(pending.amount, cur))}</div>
-          <div style="font-size:var(--text-xs); color:var(--text3); margin-top:2px;">Requested ${escapeHtml(pending.requestedAt ? localDay(pending.requestedAt) : '—')} · ${escapeHtml(fmt(owed, cur))} currently owed</div>
+          <div style="font-weight:600; color:var(--os-second); font-size:14px;">The artist requested a payout of ${escapeHtml(fmt(pending.amount, cur))}</div>
+          <div style="font-size:12.5px; color:var(--os-muted); margin-top:2px;">Requested ${escapeHtml(pending.requestedAt ? localDay(pending.requestedAt) : '—')} · ${escapeHtml(fmt(owed, cur))} currently owed</div>
         </div>
         <button class="btn gold" onclick="toggleArtistPayoutForm(${jsArg(bookId)})">Record payout</button>
       </div>`;
   }
 
   const pendingHtml = pending ? `
-        <div style="font-size:var(--text-xs); color:var(--text3); margin-top:6px;">
+        <div style="font-size:12.5px; color:var(--os-muted); margin-top:6px;">
           ✓ You requested ${escapeHtml(fmt(pending.amount, cur))} on ${escapeHtml(pending.requestedAt ? localDay(pending.requestedAt) : '—')} — the publisher has been notified.
         </div>` : '';
 
   return `
-    <div style="background:var(--cream2); border:var(--stroke-hair) solid var(--gold-line); border-left:var(--stroke) solid var(--gold);
-      border-radius:var(--r2); padding:14px 16px; margin-bottom:1.25rem;">
+    <div style="background:var(--os-inset);
+      border-radius:var(--os-r-field); padding:14px 16px; margin-bottom:1.25rem;">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:14px; flex-wrap:wrap;">
         <div>
-          <div class="hs-label" style="color:var(--text3);">Available to request</div>
-          <div class="hs-val" style="color:var(--gold-text); font-size:24px; font-weight:700;">${escapeHtml(fmt(owed, cur))}</div>
-          <div style="font-size:var(--text-xs); color:var(--text3); margin-top:2px;">your share of profit, not yet paid out</div>
+          <div class="hs-label" style="color:var(--os-muted);">Available to request</div>
+          <div class="hs-val" style="color:var(--os-ink); font-size:24px; font-weight:700;">${escapeHtml(fmt(owed, cur))}</div>
+          <div style="font-size:12.5px; color:var(--os-muted); margin-top:2px;">your share of profit, not yet paid out</div>
         </div>
-        <button class="btn gold" id="request-payout-btn-${safeBookId}" style="padding:10px 18px; font-size:var(--text-sm);"
+        <button class="btn gold" id="request-payout-btn-${safeBookId}" style="padding:10px 18px; font-size:13px;"
           onclick="requestArtistPayout(${jsArg(bookId)})">${pending ? 'Send reminder' : 'Request payout'}</button>
       </div>
       ${pendingHtml}
@@ -1162,7 +1123,7 @@ function renderProfitSharingBreakdown(bookId) {
     <div style="margin-bottom:1rem;">
        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">
          <span class="sect sect-inline">Payout Tiers</span>
-         <span style="font-size:var(--text-xs); color:var(--text3);">Publisher keeps: <strong style="color:var(--text); font-size:var(--text-base);">${escapeHtml(fmt(stats.netPublisher, cur))}</strong></span>
+         <span style="font-size:12.5px; color:var(--os-muted);">Publisher keeps: <strong style="color:var(--os-ink); font-size:14px;">${escapeHtml(fmt(stats.netPublisher, cur))}</strong></span>
        </div>
        ${tierHeader}
        ${tierHtml}
@@ -1758,7 +1719,6 @@ export {
   getProfitTiersHtml,
   getRevenueProgressHtml,
   heldGrossOf,
-  renderBookPendingAlert,
   renderProfitSharingBreakdown,
   syncArtistSettlementSales,
 };

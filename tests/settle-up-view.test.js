@@ -88,7 +88,7 @@ describe('the sales behind the held line', () => {
     expect(list.hidden).toBe(true);
     const sub = list.querySelector('.ps-ledger-item');
     expect([...sub.querySelectorAll('.ps-ledger-when,.ps-ledger-what,.ps-ledger-qty,.ps-ledger-amt')].map(c => c.textContent))
-      .toEqual(['1 Mar 2026', 'S-2 · In Person', '10×', 'CA$400.00']);
+      .toEqual(['Mar 1, 2026', 'S-2 · In Person', '10×', 'CA$400.00']);
     const opts = [...sub.querySelectorAll('.settle-opt')].map(b => b.getAttribute('onclick'));
     expect(opts.map(o => o.split(';')[1])).toEqual(['markArtistTransferReceived(7)', 'settleArtistTransferKeepShare(7)', 'settleArtistTransferKeepAll(7)']);
   });
@@ -175,7 +175,7 @@ describe('unpaid expenses on the slip', () => {
     // A single receipt is the line itself: its name and Mark received sit on it.
     const line = [...html.querySelectorAll('.ps-ledger-line')].at(-1);
     expect(line.querySelector('.ps-ledger-label').textContent).toBe('Expenses they paid, owed back');
-    expect(line.querySelector('.ps-ledger-detail').textContent).toBe('8 Oct 2025 · Shipping Cost (Paid EUR 17.85)');
+    expect(line.querySelector('.ps-ledger-detail').textContent).toBe('Oct 8, 2025 · Shipping Cost (Paid EUR 17.85)');
     expect(line.querySelector('.ps-ledger-wait').textContent).toBe('awaiting payment');
     expect(line.querySelector('[data-action="settleUp.markExpenseReceived"]').dataset.id).toBe('1');
     expect(html.querySelector('.ps-ledger-records')).toBeNull();
@@ -188,7 +188,7 @@ describe('unpaid expenses on the slip', () => {
     const many = [1, 2, 3, 4, 5].map(i => ({ id: i, amount: 10, desc: `Receipt ${i}`, date: `2025-10-0${i}` }));
     const html = render(settleUpModel(withExpenses(many)));
     expect([...html.querySelectorAll('.ps-ledger-toggle')].at(-1).textContent).toContain('Show the 5 receipts');
-    expect([...html.querySelectorAll('.ps-ledger-item .ps-ledger-what')].map(w => w.textContent)).toEqual([1, 2, 3, 4, 5].map(i => `${i} Oct 2025 · Receipt ${i}`));
+    expect([...html.querySelectorAll('.ps-ledger-item .ps-ledger-what')].map(w => w.textContent)).toEqual([1, 2, 3, 4, 5].map(i => `Oct ${i}, 2025 · Receipt ${i}`));
     const marks = [...html.querySelectorAll('button')].filter(b => b.textContent.includes('Mark received'));
     expect(marks.map(b => [b.dataset.action, b.dataset.id])).toEqual([1, 2, 3, 4, 5].map(i => ['settleUp.markExpenseReceived', String(i)]));
   });

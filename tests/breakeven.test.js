@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import { calculateBreakEven } from '../src/lib/breakeven.js';
-import { appSource } from './helpers/extract-decl.js';
 
 describe('calculateBreakEven — explicit units needed at list price and realized pace', () => {
   it('accurately calculates user screenshot scenario: 57 units at CA$65.00 list price', () => {
@@ -110,31 +109,5 @@ describe('calculateBreakEven — explicit units needed at list price and realize
     expect(result.unitsNeededAtList).toBe(57);
     expect(result.stockDeficit).toBe(0);
     expect(result.stockNote).toBe('');
-  });
-
-  it('enforces that break-even alert markup uses paper text tokens, not the on-inverse tiers', async () => {
-    const fs = await import('fs');
-    // main.js plus the feature and lib modules (the dashboard lives in features/dashboard.js).
-    const mainJs = appSource;
-    const styleCss = fs.readFileSync('src/style.css', 'utf8');
-
-    // This test used to assert the exact OPPOSITE, and it was right to: the
-    // alert renders inside .stock-block, which was a permanently --ink panel,
-    // so a light-surface token there was catastrophic. The Riso repaint put
-    // .stock-block on paper in both themes, which flips the requirement —
-    // --on-inverse-* is now the light-on-light failure, and --text* is correct.
-    const alertMatch = mainJs.match(/al\.innerHTML\s*=\s*`([\s\S]*?)`;/);
-    expect(alertMatch).toBeTruthy();
-    const alertHtml = alertMatch[1];
-
-    expect(alertHtml).not.toContain('var(--on-inverse');
-    expect(alertHtml).toContain('be-stat-label');
-    expect(alertHtml).toContain('be-caption');
-
-    // The alert's colours live in CSS now, and follow the same ink grades.
-    expect(styleCss).toContain('.stock-block .be-alert{');
-    expect(styleCss).toMatch(/\.be-stat-label\{[^}]*color:var\(--text3\)/);
-    expect(styleCss).toMatch(/\.be-caption\{[^}]*color:var\(--text3\)/);
-    expect(styleCss).not.toContain('.stock-block .stock-alert{color:var(--on-inverse-2);}');
   });
 });

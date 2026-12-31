@@ -2,10 +2,11 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
+import { readStyles } from './helpers/styles.js';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const html = readFileSync(path.join(root, 'index.html'), 'utf8');
-const styles = readFileSync(path.join(root, 'src/style.css'), 'utf8');
+const styles = readStyles();
 const receipts = readFileSync(path.join(root, 'src/features/receipts.js'), 'utf8');
 
 test('email importer has a separate Gmail no-AI mode and a scrollable results list', () => {

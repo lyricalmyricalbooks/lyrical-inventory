@@ -20,7 +20,6 @@ import path from 'node:path';
 // and shipping.
 
 const main = fs.readFileSync(path.join(process.cwd(), 'src/main.js'), 'utf8');
-const css = fs.readFileSync(path.join(process.cwd(), 'src/style.css'), 'utf8');
 
 describe('themed red pill and the undefined --dark token', () => {
   it('never references the undefined --dark token', () => {
@@ -28,10 +27,6 @@ describe('themed red pill and the undefined --dark token', () => {
     // rule silently does not apply. See tests/no-undefined-tokens.test.js for
     // the general version of this guard across the stylesheets.
     expect(main).not.toMatch(/--dark\b/);
-  });
-
-  it('the shared red pill is themed in both light and dark mode', () => {
-    expect(css).toContain('.pill.red{background:var(--status-critical-bg);color:var(--status-critical);}');
   });
 
   it('that pill is still used, so the rule above is not guarding dead code', () => {

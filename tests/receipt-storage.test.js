@@ -24,9 +24,10 @@ import {
   isGratuityExpense,
   isReceiptExemptExpense,
 } from '../src/lib/receipt-storage.js';
+import { readStyles } from './helpers/styles.js';
 
 const html = fs.readFileSync(path.join(process.cwd(), 'index.html'), 'utf8');
-const css = fs.readFileSync(path.join(process.cwd(), 'src/style.css'), 'utf8');
+const css = readStyles();
 
 describe('receipt reference shapes', () => {
   it('tells a cloud reference from a filed one', () => {

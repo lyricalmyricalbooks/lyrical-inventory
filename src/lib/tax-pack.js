@@ -1,7 +1,7 @@
 // The tax pack: every number a year's returns need, gathered into one folder,
 // and the list of what is still missing. Pure, with no DOM and no saving. The
 // screen is src/features/tax-pack.js.
-import { fmtD } from './dates.js';
+import { fmtPaperD } from './dates.js';
 import { escapeHtml } from './html.js';
 import { expenseCad, formLines } from './income-tax.js';
 import { costKey, slipBoxes } from './author-slips.js';
@@ -65,7 +65,7 @@ export function summaryHtml({ year, madeOn, income, gst, slips, missing, receipt
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Tax pack ${year}</title><style>
 body{margin:0 auto;max-width:760px;padding:40px 24px;font:15px/1.5 system-ui,sans-serif;color:#1f1e1a}h1{margin:0;font-size:32px;letter-spacing:-.02em}h2{margin:36px 0 8px;font-size:19px}p{margin:6px 0;color:#5a574f}
 table{width:100%;border-collapse:collapse}th,td{padding:8px 12px 8px 0;border-bottom:1px solid #e4e1d8;text-align:left;vertical-align:top}th{font-weight:500;color:#5a574f}.n{padding-right:0;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}ul{margin:0;padding-left:20px}tr{break-inside:avoid}h2{break-after:avoid}@media print{body{padding:0}}
-</style></head><body><h1>Tax pack ${year}</h1><p>1 January to 31 December ${year}, in Canadian dollars. Made ${escapeHtml(fmtD(madeOn))}. Keep it until the end of ${keepUntil(year)}.</p>
+</style></head><body><h1>Tax pack ${year}</h1><p>1 January to 31 December ${year}, in Canadian dollars. Made ${escapeHtml(fmtPaperD(madeOn))}. Keep it until the end of ${keepUntil(year)}.</p>
 ${missing.length ? `<h2>Still missing</h2><ul>${missing.map((m) => `<li>${escapeHtml(m.text)}. ${escapeHtml(m.small)}</li>`).join('')}</ul>` : ''}
 <h2>Income tax, ${corp ? 'T2 Schedule 125' : 'Form T2125'}</h2>${table(['Line', 'What it is', 'Amount'], formLines(income).map(([no, name, v]) => [no, name, cad(v)]))}
 ${income.mealsBack ? `<p>Add ${cad(income.mealsBack)} back for meals on Schedule 1.</p>` : ''}${income.homeLater ? `<p>${cad(income.homeLater)} of home office waits for next year.</p>` : ''}

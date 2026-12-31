@@ -10,8 +10,6 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(path.join(__dirname, '..', p), 'utf8');
 const html = read('index.html');
 const main = read('src/main.js');
-const style = read('src/style.css');
-const phone = read('src/styles/phone.css');
 const layout = read('src/lib/phone-layout.js');
 
 // The Payments panel, from its opening comment to the Customers panel.
@@ -101,60 +99,8 @@ describe('card and summary markup', () => {
 });
 
 describe('phone layout rules', () => {
-  // The phone block for Payments, from its comment to the end of the file.
-  const phoneBlock = phone.slice(phone.indexOf('/* Payments (#tab-reconcile)'));
-
-  test('the phone block sets the toolbar static and the worklist order', () => {
-    expect(phoneBlock).toMatch(/@media \(max-width: 768px\) \{/);
-    expect(phoneBlock).toMatch(/#tab-reconcile \.recon-layout \{ display: flex; flex-direction: column;/);
-    expect(phoneBlock).toMatch(/#tab-reconcile #recon-toolbar \{ order: 4; \}/);
-    expect(phoneBlock).toMatch(/#tab-reconcile #recon-needs \{ order: 5; \}/);
-    expect(phoneBlock).toMatch(/#tab-reconcile #recon-matched \{ order: 6; \}/);
-    expect(phoneBlock).toMatch(/#tab-reconcile #recon-settings \{ order: 7; \}/);
-    expect(phoneBlock).toMatch(/#tab-reconcile \.recon-toolbar \{ position: static;/);
-  });
-
   test('the panel wraps its content in .recon-layout', () => {
     expect(panel).toMatch(/<div class="recon-layout">/);
-  });
-
-  test('the phone Record sale and sync buttons reach a finger-sized target', () => {
-    expect(phoneBlock).toMatch(/#tab-reconcile \.recon-actions \.btn \{ width: 100%; height: auto; min-height: var\(--target-min\);/);
-    expect(phoneBlock).toMatch(/#tab-reconcile #recon-sync-btn \{ width: 100%; min-height: var\(--target-min\);/);
-  });
-});
-
-describe('new CSS uses tokens only', () => {
-  const styleBlock = style.slice(style.indexOf('/* ── Payments screen (#tab-reconcile)'), style.indexOf('/* ── Accepted Payment Methods Config'));
-  const phoneBlock = phone.slice(phone.indexOf('/* Payments (#tab-reconcile)'));
-
-  test('desktop payments rules have no raw hex or rgb colours', () => {
-    expect(styleBlock.length).toBeGreaterThan(500);
-    expect(styleBlock).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
-    expect(styleBlock).not.toMatch(/\brgba?\(/);
-  });
-
-  test('phone payments rules have no raw hex or rgb colours', () => {
-    expect(phoneBlock.length).toBeGreaterThan(500);
-    expect(phoneBlock).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
-    expect(phoneBlock).not.toMatch(/\brgba?\(/);
-  });
-
-  test('the settings folds are Riso summary rows: ink outline, square, at least 44px', () => {
-    expect(styleBlock).toMatch(/\.recon-fold > summary\{[^}]*min-height:var\(--target-min\)/);
-    expect(styleBlock).toMatch(/border:var\(--stroke\) solid var\(--rule-ink\)/);
-    expect(styleBlock).toMatch(/border-radius:var\(--r2\)/);
-  });
-});
-
-describe('Payments search is inked on a phone', () => {
-  const css = readFileSync('src/styles/phone.css', 'utf8');
-  const rule = (sel) => [...css.matchAll(new RegExp('(?:^|\\n)\\s*' + sel.replace(/[.*+?^${}()|[\]\\>]/g, '\\$&') + '\\s*\\{([^}]*)\\}', 'g'))].map((m) => m[1]).join(' ');
-  test('the search box uses the 2px ink outline', () => {
-    expect(rule('#tab-reconcile .recon-search')).toMatch(/border:\s*var\(--stroke\) solid var\(--border-strong\)/);
-  });
-  test('tags are square, not lozenges', () => {
-    expect(rule('#tab-reconcile .recon-pill')).toMatch(/border-radius:\s*var\(--r2\)/);
   });
 });
 

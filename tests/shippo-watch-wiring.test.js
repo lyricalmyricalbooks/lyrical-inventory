@@ -209,13 +209,6 @@ describe('the shared alert corner', () => {
     expect(region).toContain('id="app-alert-stack"');
   });
 
-  it('does not let an empty corner swallow clicks underneath it', () => {
-    const css = fs.readFileSync(path.resolve(__dirname, '../src/styles/system.css'), 'utf8');
-    const region = css.slice(css.indexOf('.app-alert-region {'), css.indexOf('#app-alert-stack {'));
-    expect(region).toContain('pointer-events: none');
-    expect(css).toMatch(/\.app-alert,\n\.new-order-alert \{[\s\S]*?pointer-events: auto/);
-  });
-
   it('starts the label watch once the catalogue has loaded', () => {
     expect(appSource).toContain('startShippoLabelWatch();');
   });

@@ -1,0 +1,36 @@
+.cs-head-copy { min-width: 0; flex: 1 1 240px }
+.cs-head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: none }
+.cs-form-stack { display: flex; flex-direction: column; gap: 12px; margin-top: 16px }
+.cs-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 16px }
+.cs-input-row { display: flex; gap: 8px; align-items: center }
+.cs-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px }
+.cs-error { margin: 8px 0 0; font-size: 13px; color: var(--os-text-bad); line-height: 1.45 }
+.cs-note { margin: 4px 0 0; font-size: 12.5px; color: var(--os-muted); line-height: 1.5 }
+.cs-details-title { display: flex; flex-direction: column; gap: 2px; min-width: 0 }
+@media (max-width: 1023px) {
+  .cs-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}
+@media (max-width: 768px) {
+  .cs-grid { grid-template-columns: 1fr }
+  .cs-input-row { flex-direction: column; align-items: stretch }
+  .cs-head-actions, .cs-actions { width: 100% }
+}
+.cs-notice h3 { margin: 0 0 4px; font-size: 14px; font-weight: 700; color: var(--os-ink) }
+.cs-notice p { margin: 0; font-size: 13px; color: var(--os-muted); line-height: 1.5 }
+.cs-note-row p { margin: 0; font-size: 13px; color: var(--os-muted); line-height: 1.45; flex: 1 1 240px }
+.cs-details-summary::-webkit-details-marker { display: none }
+.cs-subsection h4 { margin: 0; font-size: 14px; font-weight: 700; color: var(--os-ink) }
+.cs-details-body textarea { field-sizing: content; max-height: 14lh }
+.cs-form-stack .form-group, .cs-grid .form-group { margin: 0 }
+.cs-list .btn { flex: none }
+:where(.cs-subsection) + .cs-subsection { border-top: 1px solid var(--os-hair) }
+.cs-subsection .cs-card-lead { margin-top: 4px }
+@media (max-width: 768px) {
+  .cs-head-actions .btn, .cs-actions .btn { flex: 1 1 auto }
+  .cs-list .settings-home-row { flex-wrap: wrap }
+}
+.cs-list .settings-home-row:hover { background: transparent }
+.cs-details[open] .cs-details-chev { transform: rotate(90deg) }
+@media (max-width: 768px) {
+  .cs-list .settings-home-row .btn { width: 100% }
+}

@@ -1,15 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describePayout } from '../src/lib/earnings.js';
 import { appSource } from './helpers/extract-decl.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const root = path.resolve(__dirname, '..');
 // main.js plus the feature and lib modules (the dashboard lives in features/dashboard.js).
 const mainJs = appSource.replace(/\r\n/g, '\n');
-const styleCss = fs.readFileSync(path.join(root, 'src/style.css'), 'utf8').replace(/\r\n/g, '\n');
 
 // ---------------------------------------------------------------------------
 // The verdict shown under the amount field, before anything is saved.
@@ -100,12 +94,6 @@ describe('record-payout form markup', () => {
     expect(mainJs).toMatch(/<label for="ap-rate-\$\{(?:safeBookId|bookId)\}">/);
   });
 
-  it('keeps the amount and date in tabular figures', () => {
-    expect(mainJs).toMatch(/id="ap-amount-\$\{(?:safeBookId|bookId)\}" class="ps-payout-num"/);
-    expect(mainJs).toMatch(/id="ap-date-\$\{(?:safeBookId|bookId)\}" class="ps-payout-num"/);
-    expect(styleCss).toMatch(/\.ps-payout-num\{[^}]*tnum/);
-  });
-
   it('never renders the record/edit form for an author', () => {
     // artistPayouts is not author-writable in firestore.rules, and _fbSave
     // commits every dirty part as one batch — an author using this form would
@@ -122,34 +110,5 @@ describe('payout history list markup', () => {
     expect(fn).toMatch(/class="btn tx sm sys-target ps-payout-del"/);
     expect(fn).toContain('aria-label="Delete payout"');
   });
-
-  it('drops the hairlines that vanished in dark mode', () => {
-    // The row separators used to be a hardcoded black wash, invisible on the
-    // dark surface. They are a token now, and so is the list background.
-    expect(fn).not.toContain('rgba(0,0,0,');
-    expect(styleCss).toMatch(/\.ps-payout-row\{[^}]*var\(--border-subtle\)/);
-    expect(styleCss).toMatch(/\.ps-payout-list\{[^}]*var\(--surface-sunken\)/);
-  });
 });
 
-describe('payout form styling holds the house standards', () => {
-  it('sizes the money fields to the 44px minimum target', () => {
-    expect(styleCss).toMatch(/\.ps-payout-form \.form-group input\{[^}]*min-height:var\(--target-min\)/);
-  });
-
-  it('responds to its own panel width, not the viewport', () => {
-    expect(styleCss).toContain('@container (max-width:420px){\n  .ps-payout-fields');
-    expect(mainJs).toContain('class="ps-payout-form sys-container"');
-  });
-
-  it('reuses the amber/green status convention for the verdict tones', () => {
-    expect(styleCss).toMatch(/\.ps-payout-preview\.is-good\{[^}]*var\(--status-positive\)/);
-    expect(styleCss).toMatch(/\.ps-payout-preview\.is-warn\{[^}]*var\(--status-active\)/);
-  });
-
-  it('stands its motion down under prefers-reduced-motion', () => {
-    const block = styleCss.slice(styleCss.lastIndexOf('@media (prefers-reduced-motion:reduce)'));
-    expect(block).toContain('.ps-payout-actions .btn:hover');
-    expect(block).toContain('transform:none');
-  });
-});

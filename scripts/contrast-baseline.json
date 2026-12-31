@@ -11,7 +11,7 @@
     "last regeneration — informational only, not enforced.",
     "",
     "Keyed per THEME: index.html is swept once against the light palette and",
-    "once against src/styles/theme-dark.css, and an inline colour resolves to a",
+    "once against the night block of one-style.css, and an inline colour resolves to a",
     "different RGB pair in each — so the two sweeps never share a key and an",
     "entry accepted for light does not silence the same markup on dark.",
     "Regenerate after an intentional palette change with:",

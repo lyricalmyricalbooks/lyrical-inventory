@@ -96,7 +96,7 @@ export const roundCents = (n) => {
 
 // The table date ("4 Mar 2025") now lives with the other date helpers; it is
 // re-exported here because most screens import it alongside fmt().
-export { fmtD } from './dates.js';
+export { fmtD, fmtPaperD } from './dates.js';
 
 /** @param {Book | null | undefined} book @returns {string} */
 export function getBookCurrencyCode(book) {

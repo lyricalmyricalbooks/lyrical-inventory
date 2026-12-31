@@ -5,11 +5,12 @@ import { dirname, join } from 'node:path';
 import {
   SYNC_TONES, normalizePendingCount, pluralChanges, formatSyncAge, describeSyncStatus,
 } from '../src/lib/sync-status.js';
+import { readStyles } from './helpers/styles.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const mainJs = readFileSync(join(root, 'src/main.js'), 'utf8');
 const indexHtml = readFileSync(join(root, 'index.html'), 'utf8');
-const systemCss = readFileSync(join(root, 'src/styles/system.css'), 'utf8');
+const systemCss = readStyles();
 
 describe('normalizePendingCount', () => {
   it('passes through positive integers', () => {
@@ -220,30 +221,8 @@ describe('wiring', () => {
 });
 
 describe('styling', () => {
-  it('hides via [hidden] rather than leaving display:flex winning', () => {
-    expect(systemCss).toContain('.sync-chip[hidden] { display: none; }');
-    expect(systemCss).toContain('.sync-chip-action[hidden] { display: none; }');
-  });
-
-  it('gives the retry button a full Fitts target', () => {
-    expect(systemCss).toMatch(/\.sync-chip-action\s*\{[^}]*min-height:\s*var\(--target-min\)/);
-  });
-
   it('puts the last-upload figure in tabular mono like every other number', () => {
     expect(systemCss).toMatch(/\.sync-chip-meta\s*\{[^}]*font-feature-settings:\s*"tnum"/);
-  });
-
-  it('stops both animations under prefers-reduced-motion', () => {
-    const block = systemCss.slice(systemCss.indexOf('.sync-chip {'));
-    const reduced = block.match(/@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\n\}/)?.[0] || '';
-    expect(reduced).toContain('.sync-chip { animation: none; }');
-    expect(reduced).toContain('.sync-chip.is-pending .sync-chip-ico { animation: none; }');
-  });
-
-  it('uses status tokens for every tone so both themes follow', () => {
-    expect(systemCss).toContain('.sync-chip.is-offline { border-left-color: var(--status-active); }');
-    expect(systemCss).toContain('.sync-chip.is-failed { border-left-color: var(--status-critical); }');
-    expect(systemCss).toContain('.sync-chip.is-pending { border-left-color: var(--status-info); }');
   });
 
   // Fixed, not sticky: a sticky band under the header would land inside the

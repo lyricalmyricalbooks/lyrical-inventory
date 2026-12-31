@@ -3,7 +3,7 @@
 import { toCsv } from './csv.js';
 import { escapeHtml } from './html.js';
 import { fmt } from './money.js';
-import { fmtD } from './dates.js';
+import { fmtPaperD } from './dates.js';
 import { printPage, printTiles } from './print-look.js';
 import { prettyShop } from './bank-names.js';
 
@@ -128,7 +128,7 @@ export function buildReconciliationPrintHtml(recon = {}, summary = {}, { currenc
   const cash = (n) => fmt(n || 0, currency);
   const lineRows = (items) => (items || []).map(l => {
     const who = l.shop || prettyShop(l.description) || l.description || '';
-    return `<tr><td class="none">${esc(fmtD(l.date))}</td><td><strong>${esc(who)}</strong>${l.description && l.description !== who ? `<small>${esc(l.description)}</small>` : ''}</td>
+    return `<tr><td class="none">${esc(fmtPaperD(l.date))}</td><td><strong>${esc(who)}</strong>${l.description && l.description !== who ? `<small>${esc(l.description)}</small>` : ''}</td>
       <td class="n">${Number(l.amount) < 0 ? '<span class="in">Money in</span>' : ''}</td><td class="n strong">${Number(l.amount) < 0 ? '+' : ''}${esc(cash(Math.abs(Number(l.amount) || 0)))}</td></tr>`;
   }).join('');
   const list = (heading, items) => `<h2>${heading} <small>${(items || []).length}</small></h2>
@@ -138,7 +138,7 @@ export function buildReconciliationPrintHtml(recon = {}, summary = {}, { currenc
   return printPage({
     title: `Bank check, ${recon.account || 'Bank account'}, ${recon.statementDate || ''}`,
     heading: 'Bank check report', when: recon.account || 'Bank account',
-    about: `Statement of ${fmtD(recon.statementDate)}. ${recon.status === 'locked' ? 'Finished and locked' : 'Still open'}`,
+    about: `Statement of ${fmtPaperD(recon.statementDate)}. ${recon.status === 'locked' ? 'Finished and locked' : 'Still open'}`,
     body: `${printTiles([
       { label: 'Opening balance', value: cash(summary.openingBalance) },
       { label: 'Money in', value: cash(summary.clearedInflows), tint: 'sky' },

@@ -33,10 +33,3 @@ test('only buttons, links, pills, badges, titles and headings are touched', () =
   expect(root.querySelector('p').innerHTML).toBe('🎉 Party');
   expect(root.querySelectorAll('.lead-emoji')).toHaveLength(3);
 });
-
-test('the one-line approval bar names the book under the count', async () => {
-  const { readFileSync } = await import('node:fs');
-  const main = readFileSync(`${process.cwd()}/src/main.js`, 'utf8');
-  expect(main).toMatch(/<span class="pab-where">\$\{escapeHtml\(where\)\}<\/span>/);
-  expect(main).toMatch(/booksWithPending\.length === 1 \? \(BOOKS\[booksWithPending\[0\]\.bookId\]\?\.title/);
-});

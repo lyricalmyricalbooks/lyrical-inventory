@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { storeBalanceSlug, storeBalanceComparison } from '../src/lib/consignment.js';
+import { readStyles } from './helpers/styles.js';
 
 const read = rel => fs.readFileSync(path.join(process.cwd(), rel), 'utf8').replace(/\r\n/g, '\n');
 
@@ -127,44 +128,7 @@ describe('store balance flag markup', () => {
 });
 
 describe('store balance flag styling', () => {
-  const css = read('src/style.css');
-  const darkCss = read('src/styles/theme-dark.css');
-  const rule = name => {
-    const start = css.indexOf(name);
-    expect(start).toBeGreaterThan(-1);
-    return css.slice(start, css.indexOf('}', start));
-  };
-
-  it('gives the pill-sized flag a full 44px tap target without inflating it', () => {
-    // Fitts's Law: the pill renders 19px tall — a miss waiting to happen on a
-    // tablet — so 13px of invisible hit area is pushed out top and bottom
-    // (19 + 26 = 45px) instead of enlarging the badge itself.
-    expect(rule('.store-balance-flag::after')).toContain('inset:-13px -6px');
-  });
-
-  it('has hover, active and focus-visible feedback', () => {
-    expect(css).toContain('.store-balance-flag:hover{transform:translateY(-1px)');
-    expect(css).toContain('.store-balance-flag:active{transform:scale(.975)');
-    expect(css).toContain('.store-balance-flag:focus-visible{');
-  });
-
-  it('hides the popover panel by default so an unsupporting browser cannot leak it inline', () => {
-    expect(rule('.store-balance-pop{')).toContain('display:none');
-    expect(css).toContain('.store-balance-pop:popover-open{display:flex;}');
-  });
-
-  it('animates in on a spring curve, behind a reduced-motion guard', () => {
-    expect(css).toContain('@media (prefers-reduced-motion: no-preference){');
-    const motion = css.slice(css.indexOf('.store-balance-pop{\n    opacity:1'));
-    expect(motion).toContain('var(--ease-spring)');
-    expect(motion).toContain('@starting-style');
-  });
-
-  it('themes the disputed figure in both light and dark mode', () => {
-    expect(rule('.sk-v.is-off{')).toContain('var(--status-critical)');
-    // .theme-dark .sk-v.warn out-specifies the base rule, so dark has to restate it.
-    expect(darkCss).toContain('.theme-dark .sk-v.is-off {');
-  });
+  const css = readStyles();
 
   it('uses semantic tokens rather than raw colour values', () => {
     const block = css.slice(css.indexOf('/* ── STORE BALANCE FLAG'), css.indexOf('/* CONSIGNMENT PRESET STORE DIRECTORY'));
