@@ -58,7 +58,7 @@ describe('Challenger 2 Empirical Verification: Zero Blank States & Miller’s Ch
     expect(html).toContain('No online copies yet');
     expect(html).toContain('💾');
     expect(html).toContain('Save a copy now');
-    expect(html).toContain('createSystemBackupNow()');
+    expect(html).toContain(`data-action='["createSystemBackupNow"]'`);
   });
 });
 

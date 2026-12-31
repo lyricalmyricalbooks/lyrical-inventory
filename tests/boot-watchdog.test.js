@@ -11,6 +11,8 @@ const indexHtml = readFileSync(join(root, 'index.html'), 'utf8');
 const mainJs = readFileSync(join(root, 'src/main.js'), 'utf8');
 const marker = indexHtml.indexOf('<!-- BOOT WATCHDOG');
 const open = indexHtml.indexOf('<script>', marker) + '<script>'.length;
+// The sign-in button as the page has it.
+const signIn = indexHtml.match(/<button[^>]*data-action='\["tryGoogleLogin"\]'[^>]*>/)[0];
 const watchdog = indexHtml.slice(open, indexHtml.indexOf('</script>', open));
 
 function setOnline(value) {
@@ -37,7 +39,7 @@ describe('index.html boot watchdog', () => {
     vi.useFakeTimers();
     document.body.innerHTML = `
       <div id="splash-screen" style="display:flex"><div>logo</div><div>Connecting to database…</div></div>
-      <div id="pw-gate"><button onclick="tryGoogleLogin()">Sign in</button><div class="err" id="pw-err"></div></div>`;
+      <div id="pw-gate">${signIn}</button><div class="err" id="pw-err"></div></div>`;
     delete window.__lmAppLoaded;
     delete window.__lmBootFailed;
     delete window.tryGoogleLogin;
@@ -59,9 +61,16 @@ describe('index.html boot watchdog', () => {
     expect(mainJs).toContain('window.__lmAppLoaded = true;');
   });
 
-  it('gives the sign-in button a function even before the bundle loads', () => {
+  it('answers a press on the real sign-in button before the bundle loads, and leaves it alone after', () => {
+    setOnline(false);
     runWatchdog();
-    expect(typeof window.tryGoogleLogin).toBe('function');
+    const press = () => document.querySelector('[data-action*="tryGoogleLogin"]').click();
+    press();
+    expect(document.getElementById('pw-err').textContent).toMatch(/offline/i);
+    window.__lmAppLoaded = true;
+    window.tryGoogleLogin = vi.fn();
+    press();
+    expect(window.tryGoogleLogin).not.toHaveBeenCalled();
   });
 
   it('explains the problem instead of doing nothing when offline', () => {

@@ -51,7 +51,7 @@ describe('edit-expense sheet', () => {
   });
 
   it('keeps the camera button and its handler', () => {
-    expect(indexHtml).toContain('onclick="openReceiptCameraModal()" id="edit-exp-cam-btn"');
+    expect(indexHtml).toContain(`data-action='["openReceiptCameraModal"]' id="edit-exp-cam-btn"`);
   });
 
   it('shows the chosen file name on change, and resets it when the sheet opens', () => {
@@ -67,8 +67,8 @@ describe('batch expense sheet', () => {
   it('labels each bulk control and renames the two Apply buttons', () => {
     expect(indexHtml).toContain('<span>Set category</span><select id="bx-bulk-cat"></select>');
     expect(indexHtml).toContain('<span>Set date</span><input type="date" id="bx-bulk-date">');
-    expect(indexHtml).toContain('onclick="applyBatchExpenseBulk(\'category\')">Apply category</button>');
-    expect(indexHtml).toContain('onclick="applyBatchExpenseBulk(\'date\')">Apply date</button>');
+    expect(indexHtml).toContain(`data-action='["applyBatchExpenseBulk","category"]'>Apply category</button>`);
+    expect(indexHtml).toContain(`data-action='["applyBatchExpenseBulk","date"]'>Apply date</button>`);
     const batch = indexHtml.slice(indexHtml.indexOf('id="m-batch-expense"'), indexHtml.indexOf('id="bx-rows"'));
     expect(batch).not.toMatch(/>Apply<\/button>/);
   });

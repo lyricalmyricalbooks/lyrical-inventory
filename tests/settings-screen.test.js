@@ -4,6 +4,7 @@
 //
 // Runs the real app (tests/helpers/load-app.js) and presses what the owner presses.
 import { describe, it, expect, beforeAll, vi } from 'vitest';
+import { pageOpenedBy } from '../src/lib/actions.js';
 import { loadApp, makeBook } from './helpers/load-app.js';
 
 let app;
@@ -18,8 +19,7 @@ describe('the tools menu', () => {
   it('lists every tool once, in six groups', () => {
     const labels = [...document.querySelectorAll('#pub-sidebar > .o3-grouplabel')].map((el) => el.textContent.trim());
     expect(labels).toEqual(['Sell', 'Books', 'Orders and shipping', 'Money', 'People', 'Settings and help']);
-    const tabs = [...document.querySelectorAll('#pub-sidebar .snav')]
-      .map((b) => /switchTab\('([a-z]+)'\)/.exec(b.getAttribute('onclick') || '')?.[1]).filter(Boolean);
+    const tabs = [...document.querySelectorAll('#pub-sidebar .snav')].map(pageOpenedBy).filter(Boolean);
     expect(new Set(tabs).size).toBe(tabs.length);
     for (const tab of ['pos', 'manual', 'qrcodes', 'dashboard', 'history', 'consignment', 'todo', 'website', 'bigcartel',
       'shipping', 'reconcile', 'expenses', 'taxcenter', 'customers', 'opencall', 'webanalytics', 'intel', 'sheets', 'help']) {

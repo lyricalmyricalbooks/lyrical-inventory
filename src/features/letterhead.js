@@ -115,8 +115,14 @@ function printLetterhead() {
   document.body.appendChild(frame);
 }
 
+/** Pressing a button in the toolbar leaves the words that are selected in the letter selected. */
+function keepLetterheadSelection(event) {
+  if (event.target.closest('button')) event.preventDefault();
+}
+
 export {
   formatLetterhead,
+  keepLetterheadSelection,
   letterheadChanged,
   loadLetterhead,
   loadLetterheadLogo,

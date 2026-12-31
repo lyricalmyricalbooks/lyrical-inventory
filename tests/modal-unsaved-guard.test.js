@@ -23,16 +23,16 @@ const indexHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 
 describe('every dialog Cancel/Close button is guarded', () => {
   it('index.html routes inline dismiss buttons through attemptCloseModal', () => {
-    // A bare closeM('…') in an onclick is the exact shape of the old bug.
+    // A button calling closeM itself is the exact shape of the old bug.
     const unguarded = indexHtml
       .split('\n')
       .map((line, i) => [i + 1, line])
-      .filter(([, line]) => /onclick="closeM\(/.test(line));
+      .filter(([, line]) => /data-action='\[+"closeM"/.test(line));
     expect(unguarded).toEqual([]);
   });
 
   it('still wires those buttons to something — the guard is not just deleted', () => {
-    const guarded = indexHtml.match(/onclick="attemptCloseModal\(/g) || [];
+    const guarded = indexHtml.match(/data-action='\["attemptCloseModal",/g) || [];
     expect(guarded.length).toBeGreaterThan(25);
   });
 });

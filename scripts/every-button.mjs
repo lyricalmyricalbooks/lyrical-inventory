@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { calledNames } from './page-calls.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 // The assistant's own panel is how it is asked, not something to ask it for.
@@ -23,6 +24,8 @@ export function namesIn(text) {
   const names = new Set();
   // data-action="fair.pay", data-on-change="…": the name itself.
   for (const m of text.matchAll(/data-(?:action|on-change|on-input)=\\?["']([\w.-]+)\\?["']/g)) names.add(m[1]);
+  // data-action='["saveInvoice","x"]' in a page, on.click('saveInvoice', id) in a template: the function's name.
+  for (const name of [...calledNames(text, { page: true }), ...calledNames(text)]) names.add(name);
   // onclick="saveInvoice('x')": every call that isn't something's method.
   for (const m of text.matchAll(/\bon(?:click|change|submit|input|blur|keydown|drop)=(\\?)(["'])([\s\S]*?)\1\2/g)) {
     for (const call of m[3].matchAll(/(?<![\w.$])(?:window\.)?([A-Za-z_$][\w$]*)\s*\(/g)) names.add(call[1]);

@@ -190,7 +190,7 @@ describe('editor wiring', () => {
   const app = appSource;
 
   it('offers one-tap percentage presets and a %/amount toggle instead of a dropdown', () => {
-    expect(html).toContain('onclick="applyDiscountPreset(40)"');
+    expect(html).toContain(`data-action='["applyDiscountPreset",40]'`);
     expect(html).toContain('id="inv-disc-mode-percent"');
     expect(html).not.toContain('id="inv-discount-percent"');
     expect(html).toContain('id="inv-discount-input" type="text" inputmode="decimal"');
@@ -208,8 +208,8 @@ describe('editor wiring', () => {
   });
 
   it('has Save draft and Duplicate', () => {
-    expect(html).toContain(`onclick="saveInvoice('draft')"`);
-    expect(html).toContain('onclick="duplicateInvoiceFromView()"');
+    expect(html).toContain(`data-action='["saveInvoice","draft"]'`);
+    expect(html).toContain(`data-action='["duplicateInvoiceFromView"]'`);
     expect(app).toContain('function duplicateInvoiceFromView()');
   });
 });

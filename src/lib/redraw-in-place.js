@@ -13,7 +13,7 @@ export function redrawInPlace(el, draw, { fresh = false } = {}) {
   const open = !!fold?.open;
   let same = '';
   if (at?.id) same = `#${CSS.escape(at.id)}`;
-  else if (at?.dataset.action) same = `[data-action="${at.dataset.action}"]${['line', 'group', 'cat', 'value', 'id'].filter((k) => at.dataset[k]).map((k) => `[data-${k}="${CSS.escape(at.dataset[k] || '')}"]`).join('')}`;
+  else if (at?.dataset.action) same = `[data-action="${CSS.escape(at.dataset.action)}"]${['line', 'group', 'cat', 'value', 'id'].filter((k) => at.dataset[k]).map((k) => `[data-${k}="${CSS.escape(at.dataset[k] || '')}"]`).join('')}`;
   el.innerHTML = html;
   el.dataset.drawn = html;
   const again = /** @type {HTMLDetailsElement | null} */ (el.querySelector('.gst-help'));

@@ -13,7 +13,7 @@ test('email importer has a separate Gmail no-AI mode and a scrollable results li
   expect(html).toMatch(/id="email-tab-direct"[\s\S]*?Gmail Import/);
   expect(html).toMatch(/id="email-panel-direct"/);
   expect(html).toMatch(/No AI reads this mail/);
-  expect(html).toMatch(/handleEmailImportPrimaryAction\(\)/);
+  expect(html).toContain(`data-action='["handleEmailImportPrimaryAction"]'`);
 
   // Lives inline in its Tax Centre sub-tab now, not a floating dialog — the
   // results list still bounds itself to a sensible scroll height so a long

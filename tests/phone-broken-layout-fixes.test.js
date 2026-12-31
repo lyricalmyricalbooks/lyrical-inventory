@@ -34,7 +34,7 @@ test('the Tax Centre category and trip totals are phone record lists keyed on th
 });
 
 test('the import confirm button starts disabled, with the hint shown, until a file is read', () => {
-  expect(html).toMatch(/<button class="btn gold" id="import-confirm-btn" onclick="confirmImport\(\)" disabled>/);
+  expect(html).toMatch(/<button class="btn gold" id="import-confirm-btn" data-action='\["confirmImport"\]' disabled>/);
   expect(html).toMatch(/<p id="import-empty-hint" class="import-empty-hint">Choose a file to see its orders here<\/p>/);
   expect(main).toMatch(/function setImportReady\(ready\) \{/);
   expect(main).toMatch(/setImportReady\(kinds\.fresh > 0 \|\| refunds > 0\);/);

@@ -11,24 +11,24 @@ describe('Tax Centre, Receipts & Stripe Sub-Navigation Layout', () => {
   it('defines the Tax Centre subtab buttons (Expenses & Ledger, Missing Costs) in index.html', () => {
     expect(html).toContain('id="btn-tctab-ledger"');
     expect(html).toContain('id="btn-tctab-deductions"');
-    expect(html).toContain("onclick=\"switchTaxCenterSubTab('ledger')\"");
-    expect(html).toContain("onclick=\"switchTaxCenterSubTab('deductions')\"");
+    expect(html).toContain(`data-action='["switchTaxCenterSubTab","ledger"]'`);
+    expect(html).toContain(`data-action='["switchTaxCenterSubTab","deductions"]'`);
   });
 
   it('defines the Receipts page subtab buttons (Receipts Vault, Email Receipt Import) in index.html', () => {
     expect(html).toContain('id="tab-receipts"');
     expect(html).toContain('id="btn-recptab-vault"');
     expect(html).toContain('id="btn-recptab-email-import"');
-    expect(html).toContain("onclick=\"switchReceiptsSubTab('vault')\"");
-    expect(html).toContain("onclick=\"switchReceiptsSubTab('email-import')\"");
+    expect(html).toContain(`data-action='["switchReceiptsSubTab","vault"]'`);
+    expect(html).toContain(`data-action='["switchReceiptsSubTab","email-import"]'`);
   });
 
   it('defines the Stripe page subtab buttons (Payments to reconcile, Stripe fees) in index.html', () => {
     expect(html).toContain('id="tab-reconcile"');
     expect(html).toContain('id="btn-stripetab-payments"');
     expect(html).toContain('id="btn-stripetab-fees"');
-    expect(html).toContain("onclick=\"switchStripeSubTab('payments')\"");
-    expect(html).toContain("onclick=\"switchStripeSubTab('fees')\"");
+    expect(html).toContain(`data-action='["switchStripeSubTab","payments"]'`);
+    expect(html).toContain(`data-action='["switchStripeSubTab","fees"]'`);
   });
 
   it('defines the section container elements in index.html', () => {

@@ -41,6 +41,6 @@ describe('sweep B phone section', () => {
     expect(html).toContain('<option value="auto">Auto</option>');
     expect(html).not.toContain('Auto — DDP to the US, DDU elsewhere');
     expect(html).not.toContain('Auto (DDP US, DDU elsewhere)');
-    expect(html).toContain('<select id="sp-incoterm" onchange="onShippoIncotermChange()">');
+    expect(html).toContain(`<select id="sp-incoterm" data-on-change='["onShippoIncotermChange"]'>`);
   });
 });

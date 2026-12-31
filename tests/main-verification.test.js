@@ -13,7 +13,7 @@ describe('main.js window binding verification', () => {
   const mainContent = fs.readFileSync(mainJsPath, 'utf8');
   const indexHtml = fs.readFileSync(indexHtmlPath, 'utf8');
 
-  // exposeLegacyInlineHandlers still lives in main.js, but the functions it
+  // exposePageFunctions lives in main.js, but the functions it
   // exposes may now be declared in a feature module and imported. The invariant
   // is unchanged — every exposed name must be defined somewhere in the app —
   // so the search widens to the feature modules rather than the check being
@@ -31,15 +31,15 @@ describe('main.js window binding verification', () => {
     .concat(readAll(CORE_PATHS))
     .join('\n');
 
-  it('declares every variable/function bound to window in exposeLegacyInlineHandlers', () => {
+  it('declares every variable/function handed to the page in exposePageFunctions', () => {
     expect(fs.existsSync(mainJsPath)).toBe(true);
 
-    // Find the exposeLegacyInlineHandlers block
-    const blockMatch = appSource.match(/function exposeLegacyInlineHandlers\(\)\s*\{([\s\S]+?)\n\}/);
+    // Find the exposePageFunctions block
+    const blockMatch = appSource.match(/function exposePageFunctions\(\)\s*\{([\s\S]+?)\n\}/);
     expect(blockMatch).not.toBeNull();
 
-    // Extract inside Object.assign(window, { ... })
-    const assignMatch = blockMatch[1].match(/Object\.assign\(window,\s*\{([\s\S]+?)\}\)/);
+    // Extract inside exposeToPage({ ... })
+    const assignMatch = blockMatch[1].match(/exposeToPage\(\{([\s\S]+?)\}\)/);
     expect(assignMatch).not.toBeNull();
 
     const exposedNames = assignMatch[1]

@@ -368,7 +368,7 @@ describe('changing currency on the phone register', () => {
     expect([...select.options].map((o) => o.value)).toEqual(expect.arrayContaining(['CAD', 'EUR', 'USD']));
     expect(select.value).toBe('CAD');
     select.value = 'EUR';
-    select.dispatchEvent(new win.Event('change'));
+    select.dispatchEvent(new win.Event('change', { bubbles: true }));
     expect(document.getElementById('pos-currency').value).toBe('EUR');
     expect(document.querySelector('#fm-tiles .fm-tile-price').textContent).toMatch(/€/);
     expect(localStorage.getItem('lm-pos-currency')).toBe('EUR');

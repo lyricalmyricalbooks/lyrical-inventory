@@ -681,7 +681,7 @@ describe('Model Garden dropdown and default-first routing', () => {
 describe('the panel in the app shell', () => {
   it('is a destination like every other tab', () => {
     expect(INDEX_HTML).toContain('id="tab-intel"');
-    expect(INDEX_HTML).toContain("switchTab('intel')");
+    expect(INDEX_HTML).toContain(`data-action='["switchTab","intel"]'`);
     expect(appSource).toMatch(/intel: 'Intelligence'/);
     expect(appSource).toMatch(/if \(name === 'intel'\) intelScreen\.call\('renderIntel'\);/);
   });

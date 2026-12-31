@@ -15,7 +15,7 @@ test('a spreadsheet import after a Sheets restore preview still reads the file',
   app.window.switchBook('bk');
   // What the restore preview leaves behind on the shared confirm button.
   const btn = document.getElementById('import-confirm-btn');
-  btn.setAttribute('onclick', 'confirmRestoreBookDataFromSheets()');
+  btn.dataset.action = '["confirmRestoreBookDataFromSheets"]';
   btn.innerHTML = 'Restore database (3 rows)';
 
   const csv = 'Order #,Date,Channel,Qty,Unit price,Notes\nA-1,2026-10-01,Website,2,40,\nA-2,2026-10-02,Book Fair,1,40,\n';
@@ -26,7 +26,7 @@ test('a spreadsheet import after a Sheets restore preview still reads the file',
   }, { timeout: 3000, interval: 10 });
 
   expect(app.toast()).not.toMatch(/could not read/i);
-  expect(btn.getAttribute('onclick')).toBe('confirmImport()');
+  expect(btn.dataset.action).toBe('["confirmImport"]');
   expect(btn.textContent).toMatch(/Import 2 orders/);
   expect(btn.disabled).toBe(false);
 });

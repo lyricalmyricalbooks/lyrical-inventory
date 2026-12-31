@@ -427,7 +427,7 @@ describe('resilience wiring', () => {
     expect(appSource).toContain('async function backfillReceiptCache');
     expect(appSource).toContain('async function cacheAllReceiptsNow');
     expect(html).toContain('id="tc-cache-btn"');
-    expect(html).toContain('onclick="cacheAllReceiptsNow()"');
+    expect(html).toContain(`data-action='["cacheAllReceiptsNow"]'`);
   });
 
   it('reports a vanished folder once instead of a dialog per receipt', () => {
@@ -442,7 +442,7 @@ describe('resilience wiring', () => {
     expect(appSource).toContain('function openCloudReceiptsModal');
     expect(html).toContain('id="m-cloud-receipts"');
     expect(html).toContain('id="cloud-receipts-body"');
-    expect(html).toContain('onclick="openCloudReceiptsModal()"');
+    expect(html).toContain(`data-action='["openCloudReceiptsModal"]'`);
     expect(css).toContain('.cloud-receipt-row');
   });
 

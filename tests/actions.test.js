@@ -108,14 +108,9 @@ const srcFiles = [];
 // panel and the Big Cartel screen just dropped in src).
 // 758 / 614 after the phone bar, Today and All Books moved to named actions.
 // 754 / 601 after the Payments list became one inbox.
-// 758 when the Tax Centre split gave Stripe, Receipts and the Tax Centre their
-// own sidebar entries: the sidebar still finds the open tab by reading each
-// entry's onclick (see switchTab), so those stay inline until it reads a data
-// attribute instead.
-// 757 when the Edit book form's two close buttons moved, which made room for
-// the BookNet entry in the side menu.
-const MAX_IN_INDEX_HTML = 757;
-const MAX_IN_SRC = 601;
+// 0 in index.html once its buttons became lists of calls (tests/page-calls.test.js).
+const MAX_IN_INDEX_HTML = 0;
+const MAX_IN_SRC = 590;
 
 // Screens already on named actions stay there.
 const DONE = ['src/features/intel.js', 'src/features/bigcartel.js'];

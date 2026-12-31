@@ -218,9 +218,9 @@ describe('the worklist offers a way out of an unmatched label', () => {
 
   it('wires the recovery form into the page', () => {
     expect(html).toContain('id="m-recover-website-order"');
-    expect(html).toContain('onclick="saveRecoverWebsiteOrder()"');
-    expect(html).toContain('onchange="onRecoverWebsiteOrderBookChange()"');
-    expect(html).toContain("attemptCloseModal('recover-website-order')");
+    expect(html).toContain(`data-action='["saveRecoverWebsiteOrder"]'`);
+    expect(html).toContain(`data-on-change='["onRecoverWebsiteOrderBookChange"]'`);
+    expect(html).toContain(`data-action='["attemptCloseModal","recover-website-order"]'`);
   });
 
   it('offers the recovery button on every unmatched row', () => {
@@ -232,7 +232,7 @@ describe('the worklist offers a way out of an unmatched label', () => {
     expect(appSource).toContain("choices.length ? '' : ' disabled'");
   });
 
-  it('exposes the recovery handlers to the inline onclick attributes', () => {
+  it('exposes the recovery handlers to the page', () => {
     expect(SHIPPING_WINDOW_NAMES).toEqual(expect.arrayContaining(['openRecoverWebsiteOrder', 'onRecoverWebsiteOrderBookChange', 'saveRecoverWebsiteOrder']));
   });
 

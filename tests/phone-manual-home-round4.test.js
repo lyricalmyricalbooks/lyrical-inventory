@@ -42,7 +42,7 @@ describe('manual entry markup', () => {
   });
 
   it('keeps the handler and ids unchanged', () => {
-    expect(html).toContain('onclick="submitManual(event)"');
+    expect(html).toContain(`data-action='["submitManual","$event"]'`);
     expect(mainJs).toContain("const num = $('m-num').value.trim()");
     expect(mainJs).toContain("notes = $('m-notes').value.trim()");
   });

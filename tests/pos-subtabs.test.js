@@ -12,7 +12,7 @@ describe('the register and the fair set-up share one tab', () => {
     for (const tab of ['register', 'fairkit']) {
       expect(html).toContain(`id="btn-pos-subtab-${tab}"`);
       expect(html).toContain(`id="pos-subpanel-${tab}"`);
-      expect(html).toContain(`onclick="switchPOSSubTab('${tab}')"`);
+      expect(html).toContain(`data-action='["switchPOSSubTab","${tab}"]'`);
     }
     expect(html).toContain('id="m-fair-kit"');
   });
@@ -20,7 +20,7 @@ describe('the register and the fair set-up share one tab', () => {
   it('is wired up in main.js', () => {
     expect(main).toMatch(/import \{[^}]*\bswitchPOSSubTab\b[^}]*\} from '\.\/features\/fair-setup\.js'/);
     expect(main).toContain('switchPOSSubTab(activePOSSubTab)');
-    const exposed = main.match(/function exposeLegacyInlineHandlers\(\)\s*\{([\s\S]+?)\n\}/)[1];
+    const exposed = main.match(/function exposePageFunctions\(\)\s*\{([\s\S]+?)\n\}/)[1];
     expect(exposed).toContain('switchPOSSubTab');
   });
 });

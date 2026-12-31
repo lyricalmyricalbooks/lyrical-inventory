@@ -24,7 +24,7 @@ describe('Receipt Enhancements (1, 3, 4) Implementation Verification', () => {
     expect(mainContent).toContain('totalRelinked++');
     expect(mainContent).toContain('Receipt Batch Audit Completed');
     expect(indexContent).toContain('id="tc-relink-batch-btn"');
-    expect(indexContent).toContain('batchScanAndRelinkReceipts()');
+    expect(indexContent).toContain(`data-action='["batchScanAndRelinkReceipts"]'`);
   });
 
   it('supports drag-and-drop receipt uploading on Tax Centre expense rows', () => {

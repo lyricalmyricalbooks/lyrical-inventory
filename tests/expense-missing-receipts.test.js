@@ -63,7 +63,7 @@ describe('expense ledger — missing receipt affordances', () => {
 
   it('ships a filter chip wired to a real handler', () => {
     expect(html).toContain('id="exp-missing-receipt-btn"');
-    expect(html).toContain('onclick="toggleExpenseReceiptFilter()"');
+    expect(html).toContain(`data-action='["toggleExpenseReceiptFilter"]'`);
     expect(html).toContain('aria-pressed="false"');
     expect(html).toContain('id="exp-missing-receipt-label"');
     expect(receipts).toContain('function toggleExpenseReceiptFilter()');

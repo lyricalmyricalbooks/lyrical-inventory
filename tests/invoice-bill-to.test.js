@@ -203,8 +203,8 @@ describe('the bill-to switch in the invoice editor', () => {
 
 describe('the invoice editor markup and save path', () => {
   it('offers both sides of the switch, with the store side selected by default', () => {
-    expect(INVOICE_MODAL).toContain('setInvoiceBillToMode(\'store\')');
-    expect(INVOICE_MODAL).toContain('setInvoiceBillToMode(\'person\')');
+    expect(INVOICE_MODAL).toContain(`data-action='["setInvoiceBillToMode","store"]'`);
+    expect(INVOICE_MODAL).toContain(`data-action='["setInvoiceBillToMode","person"]'`);
     expect(INVOICE_MODAL).toMatch(/<input type="hidden" id="inv-billto-mode" value="store">/);
   });
 

@@ -219,7 +219,7 @@ describe('Both sets are on the card, and the app reads them', () => {
   });
 
   it('repaints which set is in use the moment the toggle moves', () => {
-    expect(indexHtml).toContain('id="tc-cp-test-mode" onchange="renderCanadaPostKeySets()"');
+    expect(indexHtml).toContain(`id="tc-cp-test-mode" data-on-change='["renderCanadaPostKeySets"]'`);
     expect(taxcentreSrc).toMatch(/function renderCanadaPostKeySets/);
     expect(taxcentreSrc).toMatch(/panel\.classList\.toggle\('is-active', isActive\)/);
   });

@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { calledNames } from '../scripts/page-calls.mjs';
 import { FEATURE_PATHS, LIB_PATHS, CORE_PATHS } from './helpers/extract-decl.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -31,13 +32,11 @@ const union = (fn) => appSources.reduce((acc, src) => {
 
 // Why this file exists:
 //
-// src/main.js is served as <script type="module">, so its top-level function
-// declarations are module-scoped and are NOT window properties. Every inline
-// on*="…" handler in index.html and in the HTML strings main.js renders is
-// resolved by NAME off `window`, at click time. If a handler is renamed, moved,
-// or simply never added to exposeLegacyInlineHandlers, nothing complains: the
-// build succeeds, the page loads, the button renders, and the click silently
-// does nothing. On a POS and ledger app that failure can look like a sale that
+// A button names the function it calls (src/lib/actions.js) or, in a template
+// that hasn't moved over yet, carries an inline on*="…" handler. Either way the
+// name is looked up on `window` when it is pressed. If a function is renamed,
+// moved, or never handed to exposeToPage, nothing complains: the build
+// succeeds, the page loads, the button renders, and pressing it does nothing. On a POS and ledger app that failure can look like a sale that
 // just didn't record.
 //
 // Neither the bundler nor eslint can see across that string boundary, so this
@@ -114,15 +113,21 @@ function handlerNamesIn(source) {
   return names;
 }
 
-/** Names main.js puts on window, however it does it. */
-function exposedNames(source) {
+/** The names a screen that loads later (src/lib/lazy-feature.js) puts on the page: an exported list in src/lib. */
+function lateNames(screen) {
+  // Shipping's is made in features/shipping-door.js, so look past main.js too.
+  const decl = appSources.map(src => src.match(new RegExp(`const ${screen} = lazyFeature\\([^,]+,\\s*([A-Za-z_$][\\w$]*)`))).find(Boolean);
+  const listSrc = decl && libSources.find(src => src.includes(`export const ${decl[1]} = [`));
+  if (!listSrc) return [];
+  const list = listSrc.slice(listSrc.indexOf(`export const ${decl[1]} = [`)).match(/\[([\s\S]*?)\]/)[1];
+  return [...list.matchAll(/'([A-Za-z_$][\w$]*)'/g)].map((q) => q[1]);
+}
+
+/** Names a button may call: what main.js hands to exposeToPage and allowOnPage. */
+function callableNames(source) {
   const names = new Set();
-  // window.foo = ...
-  for (const m of source.matchAll(/(?:^|\s)window\.([A-Za-z_$][\w$]*)\s*=/g)) {
-    names.add(m[1]);
-  }
-  // Object.assign(window, { a, b, c: d })
-  for (const m of source.matchAll(/Object\.assign\(\s*window\s*,\s*\{/g)) {
+  // exposeToPage({ a, b, c: d })
+  for (const m of source.matchAll(/exposeToPage\(\s*\{/g)) {
     // Walk braces from the opening one so nested objects don't end it early.
     let i = source.indexOf('{', m.index);
     let depth = 0;
@@ -139,17 +144,18 @@ function exposedNames(source) {
       if (/^[A-Za-z_$][\w$]*$/.test(key)) names.add(key);
     }
   }
-  // Object.assign(window, screen.stubs) — a screen loaded on demand
-  // (src/lib/lazy-feature.js). Its names are the list handed to lazyFeature,
-  // an exported array of strings in src/lib.
-  for (const m of source.matchAll(/Object\.assign\(\s*window\s*,\s*([A-Za-z_$][\w$]*)\.stubs\s*\)/g)) {
-    // Shipping's is made in features/shipping-door.js, so look past main.js too.
-    const decl = appSources.map(src => src.match(new RegExp(`const ${m[1]} = lazyFeature\\([^,]+,\\s*([A-Za-z_$][\\w$]*)`))).find(Boolean);
-    const listSrc = decl && libSources.find(src => src.includes(`export const ${decl[1]} = [`));
-    if (!listSrc) continue;
-    const list = listSrc.slice(listSrc.indexOf(`export const ${decl[1]} = [`)).match(/\[([\s\S]*?)\]/)[1];
-    for (const q of list.matchAll(/'([A-Za-z_$][\w$]*)'/g)) names.add(q[1]);
-  }
+  // exposeToPage(screen.stubs), one at a time or in a loop over several.
+  const screens = [...source.matchAll(/exposeToPage\((\w+)\.stubs\)/g)].map((m) => m[1]).filter((name) => name !== 'screen');
+  for (const m of source.matchAll(/for \(const screen of \[([^\]]*)\]\) exposeToPage\(screen\.stubs\)/g)) screens.push(...m[1].split(',').map((s) => s.trim()));
+  for (const screen of screens) for (const name of lateNames(screen)) names.add(name);
+  for (const m of source.matchAll(/allowOnPage\(\[([\s\S]*?)\]\)/g)) for (const q of m[1].matchAll(/'([\w$]+)'/g)) names.add(q[1]);
+  return names;
+}
+
+/** Names main.js puts on window, however it does it. */
+function exposedNames(source) {
+  const names = callableNames(source);
+  for (const m of source.matchAll(/(?:^|\s)window\.([A-Za-z_$][\w$]*)\s*=/g)) names.add(m[1]);
   return names;
 }
 
@@ -171,7 +177,8 @@ const KNOWN_DEAD_HANDLERS = [];
 
 const exposed = exposedNames(mainJs);
 const defined = union(definedNames);
-const htmlHandlers = handlerNamesIn(html);
+const callable = callableNames(mainJs);
+const htmlHandlers = calledNames(html, { page: true });
 const templateHandlers = union(handlerNamesIn);
 
 describe('inline handler wiring', () => {
@@ -184,9 +191,19 @@ describe('inline handler wiring', () => {
     expect(exposed.size).toBeGreaterThan(100);
   });
 
-  it('exposes every handler index.html calls, apart from the known-dead list', () => {
+  it('has no code in the attributes of index.html', () => {
+    expect(html.match(/<[^>]*\son[a-z]+=/gi) || []).toEqual([]);
+  });
+
+  it('lets a button call every name the templates hand to on.click and the like', () => {
+    // actions.js itself only names made-up ones, in its comments.
+    const named = union((src) => (src.includes('export function exposeToPage') ? [] : calledNames(src)));
+    expect([...named].filter(n => !callable.has(n)).sort()).toEqual([]);
+  });
+
+  it('lets the page call every function index.html names, apart from the known-dead list', () => {
     const missing = [...htmlHandlers]
-      .filter(n => !exposed.has(n) && !KNOWN_DEAD_HANDLERS.includes(n))
+      .filter(n => !callable.has(n) && !KNOWN_DEAD_HANDLERS.includes(n))
       .sort();
     expect(missing).toEqual([]);
   });
