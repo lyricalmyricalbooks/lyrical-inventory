@@ -1,0 +1,65 @@
+.todo-copy { flex: 1; min-width: 0 }
+.todo-label { font-size: 14px; font-weight: 700; color: var(--os-ink) }
+.todo-detail { margin-top: 2px; text-wrap: pretty }
+.todo-fix { flex: none }
+.todo-dismiss { flex: none; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; border: none; border-radius: var(--os-r-field); background: transparent; color: var(--os-muted); font-size: 13px; line-height: 1; cursor: pointer; opacity: 0; --on: inherit }
+.todo-hidden { margin: 12px 0 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--os-muted); font-size: 12.5px }
+@media (hover: none) {
+  .todo-dismiss { opacity: 1 }
+}
+.signal-items { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px }
+@media (max-width: 768px) {
+  .todo-row { position: relative }
+  .todo-ico { grid-column: 1; grid-row: 1 }
+  .todo-copy { padding-right: 44px }
+  .todo-row-actions { grid-column: 1 / -1; grid-row: 2; flex-direction: column; gap: 8px }
+  .todo-dismiss { opacity: 1; width: 44px; height: 44px; top: 4px; right: 4px }
+  .todo-label { font-weight: 700 }
+}
+a.todo-fix { text-decoration: none }
+.signal-items li { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 12.5px; color: var(--os-second) }
+.todo-dismiss:focus-visible, .todo-row:hover .todo-dismiss { opacity: 1 }
+.todo-dismiss:hover { background: var(--os-inset); color: var(--os-second) }
+.todo-nav-badge[hidden] { display: none }
+.todo-row.is-spotlit { outline: 1px solid transparent; outline-offset: 2px; background: var(--os-apricot) }
+.todo-fix.is-quick { font-weight: 700; min-height: 44px }
+@media (max-width: 768px) {
+  .pub-shell #tab-todo .section-subcopy { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden }
+  .pub-shell #tab-todo .sec-head-badges { display: block }
+}
+@media (min-width: 769px) {
+  .todo-kind .todo-row > .todo-copy { flex: 1 1 226px; min-width: 0 }
+  #todo-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--os-gap); align-items: start }
+  #todo-groups > * { grid-column: 1 / -1 }
+  #todo-groups > .is-half:not(.is-alone) { grid-column: auto }
+}
+:where(.pub-shell #tab-todo #todo-total-chip) { border-color: var(--os-hair); border-width: 1px; font-weight: 600; letter-spacing: -.02em }
+.todo-row { border-color: var(--os-hair); border-width: 1px; margin: 0 }
+.todo-ico { flex: none; width: 30px; height: 30px; align-items: center; justify-content: center; font-size: 14px; border: 0; border-radius: var(--os-r-pill); background: var(--os-inset); --on: var(--os-tile) }
+.todo-row.tone-red .todo-ico { background: var(--os-red) }
+.todo-row.tone-amber .todo-ico { background: var(--os-apricot) }
+.todo-kind .todo-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: 12px 0; border: 0; border-radius: 0; background: transparent; --on: inherit }
+.todo-kind .todo-detail { font: 400 14px/1.45 var(--os-font); color: var(--os-second) }
+@media (max-width: 768px) {
+  .todo-kind .todo-row { gap: 8px; grid-template-columns: minmax(0, 1fr) auto; align-items: start }
+  .todo-kind .todo-copy { grid-column: 1; grid-row: 1 }
+  .todo-kind .todo-row-actions { display: contents }
+  .todo-kind .todo-dismiss { grid-column: 2; grid-row: 1; margin: -10px -12px 0 0; position: static }
+}
+.todo-kind .todo-row::before, .todo-kind .todo-row :is(.todo-ico, .todo-label) { display: none }
+.todo-kind .todo-row + .todo-row { border-top: 1px solid var(--os-hair) }
+@media (max-width: 768px) {
+  .todo-kind .todo-row-actions .btn { grid-column: 1 / -1; justify-self: start; width: auto }
+}
+.todo-row-actions { flex: none; align-self: center; display: flex; align-items: center; margin-left: auto; margin-right: 0 }
+@media (min-width: 769px) {
+  .todo-kind .todo-row { flex-wrap: wrap; display: flex; gap: 8px 12px }
+  .todo-kind .todo-row-actions { gap: 2px; margin-right: -8px }
+}
+#todo-total-chip { white-space: nowrap; background: var(--os-tile); --on: var(--os-inset) }
+@media (max-width: 768px) {
+  #tab-todo .sec-head-badges { justify-content: flex-start; text-align: left; margin: 0 }
+  #tab-todo #todo-total-chip { display: none }
+}
+@media (max-width: 768px) {
+ .todo-row-actions { align-items: stretch; align-self: stretch } }

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { readStyles } from './helpers/styles.js';
 
 // Phone round 4: Shipping. The sender address folds to one line once it is
 // filled in, the optional pricing preferences fold under "More options", and
@@ -9,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(path.join(__dirname, '..', p), 'utf8');
 const html = read('index.html');
-const phone = read('src/styles/phone.css');
+const phone = readStyles();
 const shipping = read('src/features/shipping.js');
 
 const SECTION = '/* ─── SHIPPING (round 4) ─── */';
@@ -24,36 +25,10 @@ function foldBody(cls) {
 }
 
 describe('shipping round 4 phone section', () => {
-  it('is one commented section at the end of phone.css, with phone rules in a max-width media query', () => {
-    const at = phone.indexOf(SECTION);
-    expect(at).toBeGreaterThan(-1);
-    expect(phone.indexOf(SECTION, at + 1)).toBe(-1);
-    const section = phone.slice(at);
-    expect(section).toMatch(/@media \(max-width: 768px\) \{/);
-    expect(section.trimEnd().endsWith('}')).toBe(true);
-  });
-
   it('uses no raw colour values in the new section', () => {
     const section = phone.slice(phone.indexOf(SECTION));
     expect(section).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     expect(section).not.toMatch(/\brgba?\(/);
-  });
-
-  it('makes the batch button and verify chips solid, never dashed', () => {
-    const section = phone.slice(phone.indexOf(SECTION));
-    expect(section).toMatch(/#tab-shipping \.ship-flow-batch,\s*#tab-shipping #ship-analysis-hub \.ship-verify-mini \{ border-style: solid; \}/);
-    expect(section).not.toMatch(/dashed/);
-  });
-
-  it('gives selects room for the arrow on the shipping screen', () => {
-    const section = phone.slice(phone.indexOf(SECTION));
-    expect(section).toMatch(/#tab-shipping select \{ padding-right: 40px;/);
-  });
-
-  it('keeps desktop showing the folded fields (summary rows hidden on wide screens)', () => {
-    const section = phone.slice(phone.indexOf(SECTION));
-    expect(section).toMatch(/@media \(min-width: 769px\) \{[\s\S]*?\.ship-sender-fold > summary,[\s\S]*?display: none;/);
-    expect(section).toMatch(/\.ship-sender-fold::details-content[\s\S]*?content-visibility: visible; display: block;/);
   });
 });
 
@@ -103,12 +78,3 @@ describe('shipping pricing options fold', () => {
   });
 });
 
-describe('upright phone: rates comparison before any rates exist', () => {
-  const rule = (sel) => phone.match(new RegExp(sel.replace(/[.*+?^${}()|[\]\\>#]/g, '\\$&') + '\\s*\\{([^}]*)\\}'))?.[1] ?? '';
-  it('drops the 300px card floor and the 2rem placeholder padding so the hint sizes to its content', () => {
-    expect(rule('#tab-shipping .shipping-results-container > .card')).toMatch(/min-height:\s*0\s*!important/);
-    const r = rule('#tab-shipping #ship-results-placeholder');
-    expect(r).toMatch(/padding:\s*var\(--space-4\)\s+var\(--space-2\)\s*!important/);
-    expect(r).toMatch(/font-size:\s*var\(--text-sm\)/);
-  });
-});

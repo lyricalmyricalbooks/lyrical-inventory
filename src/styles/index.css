@@ -1,0 +1,31 @@
+/* The app's whole look, in reading order. one-style.css holds the values the website admin shares; parts.css draws each
+   shared part once; the pages only place them. See CLAUDE.md in this folder. */
+@import './one-style.css';
+@import './base.css';
+@import './parts.css';
+@import './shell.css';
+@import './pages/today.css';
+@import './pages/books.css';
+@import './pages/history.css';
+@import './pages/bookshops.css';
+@import './pages/todo.css';
+@import './pages/sell.css';
+@import './pages/add-a-sale.css';
+@import './pages/fair-setup.css';
+@import './pages/qr-codes.css';
+@import './pages/website-orders.css';
+@import './pages/shipping.css';
+@import './pages/stripe.css';
+@import './pages/expenses.css';
+@import './pages/receipts.css';
+@import './pages/tax-centre.css';
+@import './pages/customers.css';
+@import './pages/web-analytics.css';
+@import './pages/intel.css';
+@import './pages/settings.css';
+@import './pages/help.css';
+@import './pages/big-cartel.css';
+@import './popups.css';
+@import './opencall.css';
+@import './signin.css';
+@import './paper.css';

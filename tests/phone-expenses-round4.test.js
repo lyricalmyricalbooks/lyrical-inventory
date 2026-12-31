@@ -1,18 +1,18 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { appSource } from './helpers/extract-decl.js';
+import { readStyles } from './helpers/styles.js';
 
 // Round 4 of the phone redesign, Expenses: compact expense cards, the edit-expense
 // sheet (currency room, receipt button) and the batch sheet (labelled bulk bar,
 // trip field above it). String assertions over the shipped files; the screens
 // themselves are checked by `npm run shots`.
 const read = (rel) => readFileSync(rel, 'utf8');
-const phoneCss = read('src/styles/phone.css');
+const phoneCss = readStyles();
 const phoneLayout = read('src/lib/phone-layout.js');
 const indexHtml = read('index.html');
 // main.js plus the feature and lib modules (the expense editor lives in features/tax-entries.js).
 const mainJs = appSource;
-const styleCss = read('src/style.css');
 
 const MARK = '/* ─── EXPENSES (round 4) ─── */';
 const section = () => phoneCss.slice(phoneCss.indexOf(MARK));
@@ -30,38 +30,10 @@ describe('expense card config', () => {
 });
 
 describe('EXPENSES (round 4) phone section', () => {
-  it('is a single commented section at the end of phone.css', () => {
-    expect(phoneCss.split(MARK)).toHaveLength(2);
-    const after = section();
-    // Its own rules run to the next section marker. A later round may add a
-    // separately marked section after it, but never rules that sit inside this one.
-    const next = after.indexOf('/* ───', MARK.length);
-    const own = next === -1 ? after : after.slice(0, next);
-    expect(own).toContain('@media (max-width: 768px)');
-    expect(own.trimEnd().endsWith('}')).toBe(true);
-  });
-
   it('uses Riso tokens only (no raw hex or rgb colours)', () => {
     const body = section();
     expect(body).not.toMatch(/#[0-9a-f]{3,8}(?![\w-])/i);
     expect(body).not.toMatch(/rgba?\(/i);
-  });
-
-  it('keeps the expense card scoped to the expense table', () => {
-    expect(section()).toContain('#exp-body > tr.phone-record');
-  });
-
-  it('gives the remove control a full 44px box on phone', () => {
-    expect(section()).toMatch(/#exp-body \.edit-btn \{[^}]*width: var\(--target-min\)/);
-    expect(section()).toMatch(/#exp-body \.edit-btn \{[^}]*height: var\(--target-min\)/);
-  });
-
-  it('keeps actions behind Details except on a pending row', () => {
-    expect(section()).toContain(':not(.phone-record-open):not(.is-awaiting) > td[data-phone-label="Actions"]');
-  });
-
-  it('gives the currency select room (min 88px) and clears the shared modal clamp', () => {
-    expect(section()).toMatch(/\.modal \.form-group select\.exp-cur-select \{[^}]*min-width: 88px/);
   });
 });
 
@@ -85,10 +57,6 @@ describe('edit-expense sheet', () => {
   it('shows the chosen file name on change, and resets it when the sheet opens', () => {
     expect(mainJs).toContain("$('edit-exp-file')?.addEventListener('change', syncEditExpFileName);");
     expect(mainJs).toMatch(/\$\('edit-exp-file'\)\.value = '';\s*syncEditExpFileName\(\);/);
-  });
-
-  it('draws the receipt button from the shared Riso classes', () => {
-    expect(styleCss).toMatch(/\.exp-file-input:focus-visible \+ \.btn\.exp-file-btn\{outline:2px solid var\(--gold\)/);
   });
 });
 

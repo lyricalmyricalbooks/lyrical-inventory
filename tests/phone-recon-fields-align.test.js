@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { readStyles } from './helpers/styles.js';
 
-const css = readFileSync('src/styles/phone.css', 'utf8');
+const css = readStyles();
 
 describe('phone Payments need-card fields', () => {
   it('bottom-aligns paired fields so wrapped labels do not stagger the inputs', () => {

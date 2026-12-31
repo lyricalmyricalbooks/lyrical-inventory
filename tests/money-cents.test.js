@@ -56,7 +56,7 @@ describe('book cards on All books', () => {
     app.window.updateAllOverview();
     const card = [...app.window.document.querySelectorAll('#all-books-list .bsk')]
       .map(el => el.textContent.replace(/\s+/g, ' ').trim());
-    expect(card).toContain('CA$20 Expenses');
-    expect(card).toContain('CA$31 Owed');
+    expect(card).toContain('Spent on itCA$20');
+    expect(card).toContain('Stores owe youCA$31');
   });
 });

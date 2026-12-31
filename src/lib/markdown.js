@@ -45,7 +45,7 @@ export function parseMarkdownToHtml(text) {
   html = applyEmphasis(html);
   html = html.replace(/\u0000(\d+)\u0000/g, (_, i) => {
     const { label, url } = links[Number(i)];
-    return `<a href="${linkAddress(url)}" target="_blank" style="color:var(--gold2);text-decoration:underline;">${applyEmphasis(label)}</a>`;
+    return `<a href="${linkAddress(url)}" target="_blank" style="color:var(--os-ink-hover);text-decoration:underline;">${applyEmphasis(label)}</a>`;
   });
   // line breaks
   html = html.replace(/\n/g, '<br>');

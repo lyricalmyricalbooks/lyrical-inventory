@@ -1,10 +1,8 @@
 /**
  * check-tokens.mjs — static guard against design-token drift in the stylesheets.
  *
- * The design system in src/styles/system.css only stays a system if new CSS
- * consumes it. Without enforcement the measured debt at the time the system
- * landed (47 distinct font sizes, 105 raw hex colours, 139 ad-hoc box-shadows,
- * 8 easing curves, 15 z-index values) simply grows.
+ * Colours, corners, type and shadows live in src/styles/one-style.css (shared with the website admin). Every other
+ * sheet reads them, so a change there reaches every screen.
  *
  * This script counts token violations per category and compares against
  * scripts/token-baseline.json. It fails only when a category goes UP — so it
@@ -22,28 +20,17 @@
  *   node scripts/check-tokens.mjs                  # check (exit 1 on regression)
  *   node scripts/check-tokens.mjs --write-baseline # accept current counts
  */
-import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, relative, resolve } from 'node:path';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
 
-const CORE_FILES = [
-  join(ROOT, 'src', 'style.css'),
-  join(ROOT, 'src', 'styles', 'system.css'),
-  join(ROOT, 'src', 'styles', 'theme-dark.css'),
-];
-const coreSet = new Set(CORE_FILES);
-const STYLES_DIR = join(ROOT, 'src', 'styles');
-const DESK_CSS = join(ROOT, 'src', 'agent', 'desk.css');
-export const SCANNED_FILES = [
-  ...CORE_FILES,
-  ...(existsSync(STYLES_DIR)
-    ? readdirSync(STYLES_DIR).filter((f) => f.endsWith('.css')).sort().map((f) => join(STYLES_DIR, f)).filter((f) => !coreSet.has(f))
-    : []),
-  ...(existsSync(DESK_CSS) ? [DESK_CSS] : []),
-];
+const SRC = join(ROOT, 'src');
+/** Every sheet but the shared one, which is where the values are defined. */
+export const SCANNED_FILES = readdirSync(SRC, { recursive: true }).map(String)
+  .filter((f) => f.endsWith('.css') && !f.endsWith('one-style.css')).sort().map((f) => join(SRC, f));
 export const BASELINE_JSON = join(__dirname, 'token-baseline.json');
 
 /**
@@ -51,11 +38,7 @@ export const BASELINE_JSON = join(__dirname, 'token-baseline.json');
  * token *definitions* are never reported as token *violations*.
  * :root blocks don't nest, so a non-greedy brace match is sufficient.
  *
- * Qualified forms count too — `:root[data-theme="dark"]` and
- * `:root:not([data-theme="light"])` are how src/styles/theme-dark.css defines
- * the dark palette. Without this the entire theme would read as ~90 raw-hex
- * violations, and the only way to land a theme would be to raise the baseline,
- * which the ratchet exists to prevent.
+ * Qualified forms count too: `:root[data-theme="dark"]` is where a sheet of its own (Open Call) keeps its night colours.
  */
 export function stripRootBlocks(css) {
   const ROOT_BLOCK = /:root(?:\s*(?:\[[^\]]*\]|:not\([^)]*\)|\.[\w-]+))*\s*\{[^}]*\}/g;
@@ -75,46 +58,39 @@ function onlyScrimColours(decl) {
   return colours.length > 0 && colours.every((c) => OVERLAY_RGBA.test(c));
 }
 
-/**
- * The named screen sizes. CSS can't put a custom property inside a media
- * query, so the names live here and in the comment atop src/styles/system.css:
- *   phone           (max-width: 768px)  /  (min-width: 769px) for "not a phone"
- *   small phone     (max-width: 480px)
- *   narrow desktop  (max-width: 1100px)
- */
-export const NAMED_BREAKPOINTS = { max: [480, 768, 1100], min: [769] };
+/** The named screen sizes. CSS can't put a custom property inside a media query, so the names live here:
+ *   phone (max-width: 768px) / (min-width: 769px) for "not a phone"; small phone (max-width: 480px);
+ *   narrow window (max-width: 1023px) / (min-width: 1024px); tablet (max-width: 1100px); laptop (max-width: 1279px) / (min-width: 1280px) */
+export const NAMED_BREAKPOINTS = { max: [480, 768, 1023, 1100, 1279], min: [769, 1024, 1280] };
+
+/** The type sizes of the shared style (src/styles/one-style.css), plus 12.5 for the smallest label. */
+export const TYPE_SIZES = [12.5, 13, 14, 15, 16, 19, 24, 30, 38, 40];
 
 export const RULES = [
   {
     id: 'raw-hex',
     label: 'raw hex colour',
-    hint: 'use a --status-*/--surface-*/--content-* token, or add one to :root',
+    hint: 'use a colour from src/styles/one-style.css, var(--os-…)',
     // Skips hex inside url(...) data URIs (e.g. the inline SVG noise texture).
     match: (line) => (line.replace(/url\([^)]*\)/g, '').match(/#[0-9a-fA-F]{3,8}\b/g) || []),
   },
   {
-    id: 'raw-zindex',
-    label: 'raw z-index',
-    hint: 'use --z-base/--z-sticky/--z-dropdown/--z-overlay/--z-modal/--z-toast/--z-tooltip',
-    match: (line) => (line.match(/z-index\s*:\s*-?\d+/g) || []),
-  },
-  {
     id: 'raw-font-size',
-    label: 'raw font-size',
-    hint: 'use --text-3xs … --text-3xl',
+    label: 'type size off the scale',
+    hint: `use one of ${TYPE_SIZES.join(', ')}px, or a type style, var(--os-title), var(--os-body) …`,
     // rem/em/% and clamp() are fine; only literal px sizes are drift.
-    match: (line) => (line.match(/font-size\s*:\s*[\d.]+px/g) || []),
+    match: (line) => [...line.matchAll(/font-size\s*:\s*([\d.]+)px/g)].filter((m) => !TYPE_SIZES.includes(Number(m[1]))).map((m) => m[0]),
   },
   {
     id: 'raw-easing',
     label: 'literal easing curve',
-    hint: 'use --ease-standard/--ease-entrance/--ease-exit/--ease-spring',
+    hint: 'use a plain ease',
     match: (line) => (line.match(/cubic-bezier\([^)]*\)/g) || []),
   },
   {
     id: 'off-scale-breakpoint',
     label: 'unnamed screen-size breakpoint',
-    hint: 'use a named size: (max-width: 768px) phone, (min-width: 769px), (max-width: 480px), (max-width: 1100px)',
+    hint: 'use a named size: (max-width: 768px) phone, (min-width: 769px), (min-width: 1024px) and (max-width: 1023px) for a narrow window, (max-width: 1279px) a laptop',
     match: (line) => [...line.matchAll(/\((min|max)-width:\s*(\d+)px\)/g)]
       .filter((m) => /@media/.test(line) && !NAMED_BREAKPOINTS[m[1]].includes(Number(m[2])))
       .map((m) => m[0]),
@@ -122,13 +98,13 @@ export const RULES = [
   {
     id: 'raw-shadow',
     label: 'ad-hoc box-shadow colour',
-    hint: 'use --elev-1 … --elev-4 or --elev-hover',
+    hint: 'use var(--os-menu-shadow) or var(--os-modal-shadow); tiles have none',
     match: (line) => {
       const m = line.match(/box-shadow\s*:\s*[^;}]+/g) || [];
       // `inset` accent bars are a layout device, not an elevation — and a
       // shadow already built from a var() is by definition tokenised.
       return m.filter((decl) => /rgba?\(|#[0-9a-fA-F]{3,8}\b/.test(decl)
-        && !/var\(--elev/.test(decl)
+        && !/var\(--os-/.test(decl)
         && !/\binset\b/.test(decl)
         && !onlyScrimColours(decl));
     },
@@ -228,7 +204,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
       .forEach((f) => console.error(`      ${f.file}:${f.line}  ${f.sample}`));
     console.error('');
   }
-  console.error('Tokenise the new CSS (see src/styles/system.css), or mark a reviewed');
+  console.error('Tokenise the new CSS (see src/styles/one-style.css), or mark a reviewed');
   console.error('exception on the line with /* token-ok */. Do not raise the baseline.');
   process.exit(1);
 }

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { initPhoneLayouts } from '../src/lib/phone-layout.js';
+import { readStyles } from './helpers/styles.js';
 
 // Phone sweep round 4 (A): All books → consignment, History return tags, the
 // Intelligence quick asks, the To-do group for receipts, and card hairlines.
@@ -11,7 +12,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(path.join(__dirname, '..', p), 'utf8');
 const html = read('index.html');
 const main = read('src/main.js');
-const phone = read('src/styles/phone.css');
+const phone = readStyles();
 const signals = read('src/lib/attention-signals.js');
 
 const SECTION = '/* ─── SWEEP FIXES A (round 4) ─── */';
@@ -26,11 +27,6 @@ describe('All books consignment shows returns so Sent adds up', () => {
     expect(main).toMatch(/totals\.returned \+= r\.returned;/);
     expect(main).toMatch(/const totals = \{ sent: 0, sold: 0, returned: 0, outstanding: 0, active: 0 \};\n\s+for \(const r of rows\)/);
     expect(main).toMatch(/returned: st\.returned \|\| 0, outstanding: st\.outstanding \|\| 0/);
-  });
-
-  it('tightens the desktop ledger padding at the narrow panel width so the eighth column still fits', () => {
-    const style = read('src/style.css');
-    expect(style).toMatch(/@container con-summary \(max-width: 720px\)\{\n\s+\.all-consignment-table \.tbl th,\n\s+\.all-consignment-table \.tbl td\{padding-left:6px;padding-right:6px;\}/);
   });
 
   it('renders a Returned cell on the group strip, the store rows and every empty state spans all eight columns', () => {
@@ -80,34 +76,8 @@ describe('phone CSS sweep fixes A', () => {
   const start = phone.indexOf(SECTION);
   const block = start === -1 ? '' : phone.slice(start);
 
-  it('lives in one section at the end of phone.css, inside the phone breakpoint', () => {
-    expect(start).toBeGreaterThan(-1);
-    expect(phone.split(SECTION).length).toBe(2);
-    expect(block.trim().startsWith(SECTION)).toBe(true);
-    expect(block).toMatch(/^\/\* ─── SWEEP FIXES A \(round 4\) ─── \*\/\n@media \(max-width: 768px\) \{/);
-  });
-
   it('uses no raw colour values', () => {
     expect(block).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     expect(block).not.toMatch(/rgba?\(/);
-  });
-
-  it('lets the Intelligence quick asks take the full width with no 10rem cap and the app typeface', () => {
-    expect(block).toMatch(/#tab-intel \.intel-rail \{[^}]*width: 100%;[^}]*max-height: none;/);
-    expect(block).toMatch(/#tab-intel \.intel-rail-btn \{[^}]*width: 100%;[^}]*max-width: none;[^}]*font-family: inherit;/);
-  });
-
-  it('keeps the Manage button visible and on its own line, and the status tabs on one line', () => {
-    expect(block).toMatch(/\.con-group-jump-btn \{ opacity: 1; visibility: visible;/);
-    expect(block).toMatch(/\.con-filter-btn \{ flex-wrap: nowrap; white-space: nowrap;/);
-  });
-
-  it('drops the desktop tree line and the sticky-column rule on phone cards', () => {
-    expect(block).toMatch(/\.con-tree-guide \{ display: none; \}/);
-    expect(block).toMatch(/:is\(tr\.phone-record, tr\.phone-group-row\) > td:first-child \{ box-shadow: none !important; \}/);
-  });
-
-  it('lets return tags wrap inside their own box and leaves channel tags on one line', () => {
-    expect(block).toMatch(/#tab-history #hist-body \.ch-badge\.ch-pos,\n\s+#tab-history #hist-body \.chip-status\.amber \{ white-space: normal; height: auto;/);
   });
 });

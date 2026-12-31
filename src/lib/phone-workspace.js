@@ -32,30 +32,17 @@ export function createPhonePageMemory(win) {
   };
 }
 
-// Move the original nodes, with their listeners and visibility intact, into
-// the account menu on phones. Restore them in order on desktop or author view.
+// On a phone the sync chip sits under the top bar; elsewhere it floats where
+// the page put it.
 export function initPhoneWorkspace(root, win = window) {
-  const menu = root.querySelector('#phone-account-tools');
   const header = root.querySelector('.app-header');
   const chip = root.ownerDocument.getElementById('sync-chip');
-  if (!menu || !header) return () => {};
+  if (!header || !chip) return () => {};
   const media = win.matchMedia('(max-width: 768px)');
-  const ids = ['profile-toggle-group', 'role-toggle-btn'];
-  const moves = ids.map(id => {
-    const node = root.querySelector(`#${id}`);
-    if (!node) return null;
-    const marker = root.ownerDocument.createComment(`phone home: ${id}`);
-    node.before(marker);
-    return { node, marker };
-  }).filter(Boolean);
-  let chipMarker;
-  if (chip) { chipMarker = root.ownerDocument.createComment('sync chip home'); chip.before(chipMarker); }
+  const home = root.ownerDocument.createComment('sync chip home');
+  chip.before(home);
   const update = () => {
-    const compact = media.matches && root.classList.contains('pub-shell');
-    for (const { node, marker } of moves) {
-      if (compact) menu.append(node); else marker.after(node);
-    }
-    if (chip) { if (compact) header.after(chip); else chipMarker.after(chip); }
+    if (media.matches && root.classList.contains('pub-shell')) header.after(chip); else home.after(chip);
   };
   media.addEventListener('change', update);
   const observer = new MutationObserver(update);
@@ -64,8 +51,8 @@ export function initPhoneWorkspace(root, win = window) {
   return () => {
     media.removeEventListener('change', update);
     observer.disconnect();
-    moves.forEach(({ node, marker }) => { marker.after(node); marker.remove(); });
-    if (chip) { chipMarker.after(chip); chipMarker.remove(); }
+    home.after(chip);
+    home.remove();
   };
 }
 

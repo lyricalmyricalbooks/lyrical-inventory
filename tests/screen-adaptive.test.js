@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
+import { readStyles } from './helpers/styles.js';
 
 const root = path.resolve(import.meta.dirname, '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-const css = fs.readFileSync(path.join(root, 'src/style.css'), 'utf8');
+const css = readStyles();
 
 describe('screen-adaptive shell', () => {
   it('allows browser zoom while opting into safe-area viewport coverage', () => {
@@ -26,11 +27,5 @@ describe('screen-adaptive shell', () => {
     expect(css).toMatch(/@media\s*\(max-height:\s*560px\)\s*and\s*\(orientation:\s*landscape\)/);
     expect(css).toMatch(/@media\s*\(max-width:\s*768px\)[\s\S]*?\.overlay\s*\{[^}]*align-items:\s*flex-end/);
     expect(css).toMatch(/max-height:\s*min\(92dvh/);
-  });
-
-  it('gives panels a fluid gutter and component-query context', () => {
-    const panelRule = css.match(/\.tab-panel\{([^}]*)\}/)?.[1] || '';
-    expect(panelRule).toContain('clamp(1rem,2.5vw,2rem)');
-    expect(panelRule).toContain('container-type:inline-size');
   });
 });

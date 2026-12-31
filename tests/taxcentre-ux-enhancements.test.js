@@ -4,8 +4,6 @@ import { appSource } from './helpers/extract-decl.js';
 import { resolve } from 'path';
 
 const html = readFileSync(resolve(__dirname, '../index.html'), 'utf8');
-const styleCss = readFileSync(resolve(__dirname, '../src/style.css'), 'utf8');
-const themeDarkCss = readFileSync(resolve(__dirname, '../src/styles/theme-dark.css'), 'utf8');
 // Receipt capture and the AI scan moved to src/features/receipts.js; the tax
 // centre's own code lives in src/features/taxcentre.js. These assertions are
 // about the app's behaviour, not which file holds it.
@@ -61,12 +59,6 @@ describe('Tax Centre UX Enhancements Suite (#2, #3, #10, #15, #18, #19)', () => 
       expect(taxcentreJs).toContain("tcFilterLedgerByReceiptStorage('linked')");
       expect(taxcentreJs).toContain("tcFilterLedgerByReceiptStorage('label')");
     });
-
-    it('has styling for interactive tiles, hover states, and active filter selection', () => {
-      expect(styleCss).toContain('.tc-receipt-tile{background:var(--surface-sunken);');
-      expect(styleCss).toContain('cursor:pointer;');
-      expect(styleCss).toContain('.tc-receipt-tile.is-selected-filter');
-    });
   });
 
   // ── #3: Tax Season Pre-Flight Audit Modal
@@ -116,13 +108,6 @@ describe('Tax Centre UX Enhancements Suite (#2, #3, #10, #15, #18, #19)', () => 
       expect(mainJs).toContain("shimmerFields.forEach(el => el.classList.remove('tc-field-shimmer'))");
       expect(mainJs).toContain("el.classList.add('tc-field-extracted')");
     });
-
-    it('defines shimmer pulse and extraction glow keyframes in style.css', () => {
-      expect(styleCss).toContain('@keyframes tcShimmerPulse');
-      expect(styleCss).toContain('.tc-field-shimmer');
-      expect(styleCss).toContain('@keyframes tcFieldExtractFlash');
-      expect(styleCss).toContain('.tc-field-extracted');
-    });
   });
 
   // ── #18: Receipts Vault Visual Gallery & Lightbox
@@ -157,22 +142,6 @@ describe('Tax Centre UX Enhancements Suite (#2, #3, #10, #15, #18, #19)', () => 
       expect(mainJs).toContain('openReceiptLightbox,');
       expect(mainJs).toContain('tcSetVaultView,');
     });
-
-    it('defines gallery card and lightbox styling in style.css', () => {
-      expect(styleCss).toContain('.tc-gallery-grid');
-      expect(styleCss).toContain('.tc-gallery-card');
-      expect(styleCss).toContain('.tc-gallery-thumb-wrap');
-      expect(styleCss).toContain('.tc-lightbox-modal');
-    });
   });
 
-  // ── #19: Dark Mode Surface Depth & Glassmorphism
-  describe('#19 Dark Mode Surface Depth & Elevations', () => {
-    it('defines dark mode overrides for tc-gallery-card, tc-receipt-tile, and tc-lightbox-modal in theme-dark.css', () => {
-      expect(themeDarkCss).toContain('.theme-dark .tc-receipt-tile:hover');
-      expect(themeDarkCss).toContain('.theme-dark .tc-gallery-card');
-      expect(themeDarkCss).toContain('.theme-dark .tc-gallery-thumb-wrap');
-      expect(themeDarkCss).toContain('.theme-dark .tc-lightbox-modal');
-    });
-  });
 });

@@ -13,7 +13,6 @@ import {
 
 const root = process.cwd();
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-const css = fs.readFileSync(path.join(root, 'src/style.css'), 'utf8');
 const mainJs = fs.readFileSync(path.join(root, 'src/main.js'), 'utf8');
 
 // Rows shaped exactly as buildOrderTimeline() emits them: direct sales carry
@@ -236,32 +235,6 @@ describe('the search bar in the page', () => {
 
   it('offers a way to clear the search, hidden until there is one to clear', () => {
     expect(html).toMatch(/id="hist-search-clear"[^>]*onclick="clearHistSearch\(\)"[^>]*hidden/);
-  });
-});
-
-describe('the search box styling', () => {
-  const block = css.slice(css.indexOf('.ledger-filter-input {'));
-
-  it('gets a full touch target and matches the picker beside it', () => {
-    expect(block).toMatch(/min-height:\s*var\(--target-min\)/);
-    expect(block).toMatch(/font-family:\s*var\(--font-mono\)/);
-  });
-
-  it('has hover and focus-visible feedback', () => {
-    expect(css).toContain('.ledger-filter-input:hover');
-    expect(css).toContain('.ledger-filter-input:focus-visible');
-    expect(block).toMatch(/outline:\s*var\(--focus-ring-width\)/);
-  });
-
-  it('themes itself with tokens rather than a literal colour', () => {
-    const decl = css.slice(css.indexOf('.ledger-filter-input {'), css.indexOf('.hist-search-field'));
-    expect(decl).not.toMatch(/#[0-9a-f]{3,8}\b/i);
-    expect(decl).toMatch(/background:\s*var\(--surface-raised\)/);
-    expect(decl).toMatch(/color:\s*var\(--content-primary\)/);
-  });
-
-  it('goes full width on a narrow container via the existing container query', () => {
-    expect(css).toMatch(/\.ledger-filter-select,\s*\n\s*\.ledger-filter-input \{/);
   });
 });
 

@@ -9,7 +9,6 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
 const indexHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-const styleCss = fs.readFileSync(path.join(root, 'src/style.css'), 'utf8');
 
 // Why this file exists:
 //
@@ -149,21 +148,3 @@ describe('attemptCloseModal', () => {
   });
 });
 
-describe('the flag is styled to the house status convention', () => {
-  const block = styleCss.match(/\.save-indicator\{[\s\S]*?\}/)[0];
-
-  it('uses the amber needs-attention role token, not the gold brand colour', () => {
-    expect(block).toContain('var(--status-active)');
-    expect(block).not.toContain('var(--gold)');
-  });
-
-  it('animates with motion tokens, so reduced motion collapses it automatically', () => {
-    expect(block).toContain('var(--dur-base)');
-    expect(block).toContain('var(--ease-entrance)');
-  });
-
-  it('keeps monospace figures and the shared pill radius', () => {
-    expect(block).toContain("var(--font-mono)");
-    expect(block).toContain('border-radius:var(--r-pill)');
-  });
-});

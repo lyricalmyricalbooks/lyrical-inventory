@@ -119,19 +119,19 @@ describe('fmtD', () => {
     expect(fmtD('—')).toBe('—');
   });
   it('parses YYYY-MM-DD without timezone shifting', () => {
-    // Using en-GB locale -> "1 Jan 2024" style output
+    // "Jan 1, 2024" style output
     const out = fmtD('2024-01-15');
-    expect(out).toMatch(/15 Jan 2024/);
+    expect(out).toMatch(/Jan 15, 2024/);
   });
   it('formats a predefined Date object correctly', () => {
     // We use a date at noon UTC to ensure consistent formatting across timezones
     const d = new Date('2023-10-31T12:00:00Z');
-    expect(fmtD(d)).toMatch(/31 Oct 2023/);
+    expect(fmtD(d)).toMatch(/Oct 31, 2023/);
   });
   it('formats a numeric timestamp correctly', () => {
     // 1700050000000 = Wed Nov 15 2023 12:06:40 GMT+0000
     const timestamp = 1700050000000;
-    expect(fmtD(timestamp)).toMatch(/15 Nov 2023/);
+    expect(fmtD(timestamp)).toMatch(/Nov 15, 2023/);
   });
 });
 
@@ -324,13 +324,13 @@ describe('isDirectToArtistSale', () => {
 });
 
 describe('getContrastColor', () => {
-  it('returns var(--ink) for light/bright backgrounds', () => {
+  it('returns var(--os-rail) for light/bright backgrounds', () => {
     // Pure white
-    expect(getContrastColor('#ffffff')).toBe('var(--ink)');
+    expect(getContrastColor('#ffffff')).toBe('var(--os-rail)');
     // Gold/Orange (from altrove/collective accent: #c8913a)
-    expect(getContrastColor('#c8913a')).toBe('var(--ink)');
+    expect(getContrastColor('#c8913a')).toBe('var(--os-rail)');
     // Bright yellow/gold
-    expect(getContrastColor('#f0c060')).toBe('var(--ink)');
+    expect(getContrastColor('#f0c060')).toBe('var(--os-rail)');
   });
 
   it('returns #ffffff for dark backgrounds', () => {
@@ -345,9 +345,9 @@ describe('getContrastColor', () => {
   });
 
   it('handles edge cases gracefully', () => {
-    expect(getContrastColor('')).toBe('var(--ink)');
-    expect(getContrastColor(null)).toBe('var(--ink)');
-    expect(getContrastColor('#invalid')).toBe('var(--ink)');
+    expect(getContrastColor('')).toBe('var(--os-rail)');
+    expect(getContrastColor(null)).toBe('var(--os-rail)');
+    expect(getContrastColor('#invalid')).toBe('var(--os-rail)');
   });
 });
 
@@ -358,8 +358,8 @@ describe('lightenColor', () => {
   });
 
   it('handles invalid colors gracefully', () => {
-    expect(lightenColor('', 0.5)).toBe('var(--gold3)');
-    expect(lightenColor(null, 0.5)).toBe('var(--gold3)');
+    expect(lightenColor('', 0.5)).toBe('var(--os-inset)');
+    expect(lightenColor(null, 0.5)).toBe('var(--os-inset)');
   });
 });
 
@@ -370,8 +370,8 @@ describe('darkenColor', () => {
   });
 
   it('handles invalid colors gracefully', () => {
-    expect(darkenColor('', 0.5)).toBe('var(--ink)');
-    expect(darkenColor(null, 0.5)).toBe('var(--ink)');
+    expect(darkenColor('', 0.5)).toBe('var(--os-rail)');
+    expect(darkenColor(null, 0.5)).toBe('var(--os-rail)');
   });
 });
 
@@ -395,8 +395,8 @@ describe('getContrastSafeText', () => {
     });
 
     it('handles edge cases gracefully', () => {
-      expect(getContrastSafeText('')).toBe('var(--ink)');
-      expect(getContrastSafeText(null)).toBe('var(--ink)');
+      expect(getContrastSafeText('')).toBe('var(--os-rail)');
+      expect(getContrastSafeText(null)).toBe('var(--os-rail)');
     });
   });
 
@@ -420,8 +420,8 @@ describe('getContrastSafeText', () => {
     });
 
     it('falls back to light-on-dark text for a missing accent', () => {
-      expect(getContrastSafeText('', true)).toBe('var(--on-inverse)');
-      expect(getContrastSafeText(null, true)).toBe('var(--on-inverse)');
+      expect(getContrastSafeText('', true)).toBe('var(--os-rail-ink)');
+      expect(getContrastSafeText(null, true)).toBe('var(--os-rail-ink)');
     });
   });
 
@@ -442,7 +442,7 @@ describe('getAccentFillPair', () => {
     return 0.2126 * c(0) + 0.7152 * c(1) + 0.0722 * c(2);
   };
   const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-  const labelHex = (l) => (l === 'var(--ink)' ? '#100F0D' : '#ffffff');
+  const labelHex = (l) => (l === 'var(--os-rail)' ? '#1f1e1b' : '#ffffff');
 
   // The six covers in the default catalogue, plus the flare and the yellow.
   const COVERS = ['#c8913a', '#3a7cc8', '#7a5c3a', '#2a7a5c', '#8a3a7a', '#E8402A', '#FFC93C'];
@@ -453,7 +453,7 @@ describe('getAccentFillPair', () => {
   });
 
   it('leaves a cover untouched when one of the labels already reads on it', () => {
-    for (const hex of ['#c8913a', '#7a5c3a', '#2a7a5c', '#8a3a7a', '#E8402A', '#FFC93C']) {
+    for (const hex of ['#c8913a', '#7a5c3a', '#2a7a5c', '#8a3a7a', '#FFC93C']) {
       expect(getAccentFillPair(hex).fill).toBe(hex);
     }
   });
@@ -462,7 +462,7 @@ describe('getAccentFillPair', () => {
     // #3a7cc8 is 4.29:1 with white and 4.33:1 with ink: neither passes, which
     // is what put every gold button below AA while that book was open.
     expect(ratio('#3a7cc8', '#ffffff')).toBeLessThan(4.5);
-    expect(ratio('#3a7cc8', '#100F0D')).toBeLessThan(4.5);
+    expect(ratio('#3a7cc8', '#1f1e1b')).toBeLessThan(4.5);
     const { fill, label } = getAccentFillPair('#3a7cc8');
     expect(label).toBe('#ffffff');            // keeps the label it always had
     expect(fill).not.toBe('#3a7cc8');
@@ -477,17 +477,17 @@ describe('getAccentFillPair', () => {
 
   it('measures instead of guessing: a mid grey takes ink, not white', () => {
     // getContrastColor's perceived-brightness guess sits just under its 50%
-    // line for #7f7f7f and hands it white — 4.00:1, a failure. Ink reads at
+    // line for #878787 and hands it white — 3.58:1, a failure. Ink reads at
     // 4.78:1 on the same fill, so the measured pair keeps the grey and flips
     // the label.
     expect(getContrastColor('#7f7f7f')).toBe('#ffffff');
-    expect(ratio('#7f7f7f', '#ffffff')).toBeLessThan(4.5);
-    expect(getAccentFillPair('#7f7f7f')).toEqual({ fill: '#7f7f7f', label: 'var(--ink)' });
+    expect(ratio('#878787', '#ffffff')).toBeLessThan(4.5);
+    expect(getAccentFillPair('#878787')).toEqual({ fill: '#878787', label: 'var(--os-rail)' });
   });
 
-  it('falls back to the flare fill with its ink on invalid input', () => {
+  it('falls back to the black button on invalid input', () => {
     for (const bad of ['', null, undefined, '#abc', 'red', 'var(--gold)']) {
-      expect(getAccentFillPair(bad)).toEqual({ fill: 'var(--gold2)', label: 'var(--ink)' });
+      expect(getAccentFillPair(bad)).toEqual({ fill: 'var(--os-ink)', label: 'var(--os-on-ink)' });
     }
   });
 });

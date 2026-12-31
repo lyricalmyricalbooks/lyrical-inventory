@@ -81,7 +81,7 @@ export function bookSizeMessage(report, title) {
 // is the one that grows (every business expense, all years), so warn well
 // before a shared record fills, the same way a book is warned.
 const SETTING_LABELS = {
-  taxCenter: 'Tax Centre', mailingList: 'mailing list', customerSuppress: 'unsubscribe list',
+  taxCenter: 'Tax Centre', mailingList: 'newsletter list', customerSuppress: 'unsubscribe list',
   campaigns: 'saved newsletters', openCalls: 'open calls', catalog: 'book list',
   bankCheck: 'bank check', booknetFeed: 'BookNet details', fairPlans: 'fair set-up',
 };

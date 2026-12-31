@@ -1,0 +1,114 @@
+.dz-file-list { flex-direction: column; gap: 6px }
+.ledger-toggle-btn { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: var(--os-r-pill); font-size: 12.5px; font-weight: 700; cursor: pointer; position: relative }
+.ledger-toggle-btn::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%) }
+@media (min-width: 769px) {
+  .exp-log-fold > summary { display: none }
+  .exp-log-fold::details-content { content-visibility: visible; display: block }
+}
+.dz-file-list:empty { display: none }
+.ledger-toggle-btn:disabled { opacity: .35; cursor: not-allowed }
+@media (min-width: 769px) and (max-width: 1100px) {
+  .tbl.exp-ledger { font-size: 12.5px }
+}
+.tbl.exp-ledger th, .tbl.exp-ledger td { padding-inline: 10px }
+@media (min-width: 769px) and (max-width: 1100px) {
+  .tbl.exp-ledger th, .tbl.exp-ledger td { padding-inline: 6px }
+}
+.ledger-toggle-btn:disabled:hover { border-color: var(--os-hair); color: var(--os-second) }
+@media (max-width: 768px) {
+  #con-ledger-filter .ledger-toggle-btn { min-height: 44px; border-radius: var(--os-r-field) }
+  #tab-expenses .price-inline { grid-template-columns: minmax(5.5rem, 30%) minmax(0, 1fr); gap: 8px; align-items: stretch }
+  #tab-expenses .price-inline > * { min-width: 0; width: 100% }
+  #exp-body > tr.phone-record { grid-template-columns: minmax(0, 1fr) auto; align-items: center }
+  .pub-shell #tab-expenses > .section-hed { display: flex; align-items: center; gap: 12px; font: 700 12.5px/normal var(--os-font); color: var(--os-muted) }
+  #exp-body > tr.phone-record.is-selectable { grid-template-columns: auto minmax(0, 1fr) auto }
+  .pub-shell #tab-expenses > .section-hed::after { content: ""; flex: 1; border-top: 1px solid transparent }
+  .pub-shell #tab-expenses .exp-log-fold > summary { gap: 12px; color: var(--os-ink); font: 700 14px/normal var(--os-font); cursor: pointer; list-style: none }
+  .pub-shell #tab-expenses .exp-log-fold > summary::-webkit-details-marker, #exp-body > tr.phone-record > td[data-phone-label="Amount"]::before, #exp-body > tr.phone-record > td[data-phone-label="Receipt"]::before, .pub-shell #tab-expenses .exp-log-fold > .section-hed { display: none }
+  .pub-shell #tab-expenses .exp-log-fold > summary::after { font: 500 19px/normal var(--os-font) }
+  .pub-shell #tab-expenses .exp-log-fold[open] > summary::after { content: '−' }
+  #exp-body > tr.phone-record.is-selectable > td[data-phone-label="Select"] input[type="checkbox"] { width: 44px; height: 44px; margin: 0 }
+}
+#exp-tiles { grid-template-columns: 2fr 1fr 1fr }
+@media (max-width: 768px) {
+  #exp-tiles { grid-template-columns: 1fr 1fr }
+}
+@media (min-width: 769px) {
+  .exp-ledger tr > :is(th, td):last-child:not([colspan]) { grid-area: act; justify-self: end }
+  .exp-ledger tr > td:first-child:not(.date-cell, [colspan]) { grid-area: pick }
+}
+@media (max-width: 768px) {
+  #exp-ai-btn { align-self: stretch !important }
+}
+:where(.pub-shell #tab-expenses) .exp-log-fold > summary { border-color: var(--os-hair); border-width: 1px }
+@media (max-width: 768px) {
+  #exp-body > tr.phone-record > td:first-child { position: static }
+  #exp-body > tr.phone-record > td.phone-record-lead { display: contents }
+  #exp-body > tr.phone-record > td[data-phone-label="Amount"] { font-weight: 700; align-self: center; grid-column: 2; grid-row: 1; text-align: right }
+  #exp-body > tr.phone-record > td[data-phone-label="Date"] { grid-column: 1; grid-row: 2 }
+  #exp-body > tr.phone-record > td[data-phone-label="Receipt"] { flex-direction: column; align-items: flex-end; gap: 4px; grid-column: 2; grid-row: 2; display: flex }
+  #exp-body > tr.phone-record > td[data-phone-label="Actions"] { justify-self: start; grid-column: 1 / -1 }
+  #exp-body > tr.phone-record > td.phone-record-lead > .phone-record-toggle { grid-column: 1 / -1; grid-row: 3 }
+  #exp-body > tr.phone-record.is-selectable > td[data-phone-label="Select"] { align-self: center; grid-column: 1; grid-row: 1 / span 3 }
+  #exp-body > tr.phone-record.is-selectable > td.phone-record-lead { grid-column: 2; grid-row: 1 }
+  #exp-body > tr.phone-record.is-selectable > td[data-phone-label="Amount"], #exp-body > tr.phone-record.is-selectable > td[data-phone-label="Receipt"] { grid-column: 3 }
+  #exp-body > tr.phone-record.is-selectable > td[data-phone-label="Date"] { grid-column: 2 }
+  #exp-body > tr.phone-record.is-selectable > td.phone-record-detail, #exp-body > tr.phone-record.is-selectable > td[data-phone-label="Actions"], #exp-body > tr.phone-record.is-selectable > td.phone-record-lead > .phone-record-toggle { grid-column: 2 / -1 }
+  #exp-body > tr.phone-record:not(.phone-record-open):not(.is-awaiting) > td[data-phone-label="Actions"] { display: none }
+  .exp-log-fold > summary { justify-content: space-between; padding: 0 18px; min-height: 52px; border: 0; border-radius: var(--os-r-small); background: var(--os-tile); display: flex; align-items: center; --on: var(--os-inset) }
+  .exp-log-fold > .card { margin-top: 10px }
+}
+#exp-missing-receipt-btn * { background: transparent; color: inherit }
+@media (max-width: 768px) {
+  #exp-missing-receipt-btn * { background: transparent; color: inherit }
+}
+#artist-payment-link-card :is(div, p, span) { color: var(--os-ink) !important }
+#exp-missing-receipt-btn { min-height: 40px; padding: 0 14px; border: 0; border-radius: var(--os-r-pill); background: var(--os-apricot); color: var(--os-ink) }
+#artist-payment-link-card { padding: 20px !important }
+#artist-payment-link-card { border: 0; border-radius: var(--os-r-tile); background: var(--os-tile); color: var(--os-ink); --on: var(--os-inset) }
+@media (max-width: 768px) {
+  #exp-missing-receipt-btn { min-height: 40px; padding: 0 14px; border: 0; border-radius: var(--os-r-pill); background: var(--os-apricot); color: var(--os-ink) }
+}
+#tab-expenses td:is(.date-cell, .exp-ref) { color: var(--os-second) }
+#exp-dropzone { border: 0; border-radius: var(--os-r-tile); background: var(--os-inset); --on: var(--os-tile) }
+#tab-expenses .tbl-wrap { border-radius: var(--os-r-tile); background: var(--os-tile); --on: var(--os-inset) }
+@media (min-width: 769px) {
+  .exp-ledger { --sel: 0px; display: block; width: 100%; min-width: 0 }
+  .exp-ledger :is(thead, tbody) { display: block; width: 100%; min-width: 0 }
+}
+@media (max-width: 768px) {
+  .exp-ledger tbody tr { border-radius: 0 }
+}
+@media (min-width: 769px) {
+  .exp-ledger tbody tr + tr { border-top: 1px solid var(--os-hair) }
+  #tab-expenses .tbl td:nth-child(4) { white-space: nowrap }
+}
+@media (max-width: 768px) {
+  .exp-ledger tr.phone-record { padding-block: 14px; row-gap: 2px }
+}
+@media (min-width: 769px) {
+  .exp-ledger tr:not(:has(> td[colspan])) { grid-template: "pick date desc desc receipt amount paid act" auto "pick date cat ref receipt cad paid act" auto / var(--sel) 96px auto minmax(0, 1fr) 150px 104px 132px 30px; column-gap: 14px; align-items: center; padding: 14px 20px 14px 10px; display: grid }
+}
+@media (min-width: 1024px) {
+  .exp-ledger tr:not(:has(> td[colspan])) { grid-template-columns: var(--sel) 142px auto minmax(0, 1fr) 150px 104px 132px 30px }
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .exp-ledger tr:not(:has(> td[colspan])) { grid-template-columns: var(--sel) 134px auto minmax(0, 1fr) 118px 88px 130px 24px }
+}
+@media (max-width: 768px) {
+  .exp-ledger tbody tr.phone-record + tr { border-top: 1px solid var(--os-hair) }
+}
+@media (min-width: 769px) {
+  :where(.exp-ledger) tr:not(:has(> td[colspan])) > :is(th, td) { padding: 0 !important; border: 0 !important }
+  :where(.exp-ledger) tr:not(:has(> td[colspan])) > :is(th, td) { display: block; min-width: 0; width: auto; background: none; --on: inherit }
+}
+#con-ledger-filter .ledger-toggle-btn { border: 0; background: var(--on); color: var(--os-ink) }
+@media (min-width: 769px) {
+  #con-ledger-controls .ledger-toggle-btn { min-height: 44px; padding-inline: 14px }
+  .exp-ledger thead tr { padding-block: 14px }
+}
+#con-ledger-filter .ledger-toggle-btn[aria-pressed="true"] { background: var(--os-ink); color: var(--os-on-ink) }
+@media (min-width: 769px) {
+  #tab-expenses .tbl-wrap:has(.exp-ledger) { overflow: hidden; border-radius: var(--os-r-tile); background: var(--os-tile); --on: var(--os-inset) }
+}
+#tab-expenses .sect > span:first-child { font: 600 24px/1.25 var(--os-font); letter-spacing: -.025em; color: var(--os-ink) }

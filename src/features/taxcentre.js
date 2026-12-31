@@ -315,7 +315,7 @@ function tcExpenseRowDragOver(e, row) {
   e.preventDefault();
   e.stopPropagation();
   if (row) {
-    row.style.outline = '2px dashed var(--gold)';
+    row.style.outline = '2px dashed var(--os-ink)';
     row.style.background = 'rgba(232,  64,  42, 0.12)';
   }
 }
@@ -760,7 +760,7 @@ function _tcRecurringRowHtml(raw, now, baseCurrency, rowSuggestions = [], health
          </button>`
       : `<button type="button" class="rec-charge-link"
            onclick="openRecurringEditor(${jsArg(s.id)}, 'rates')"
-           title="Record a new price from a date you choose — charges already posted keep the old one">Adjust price →</button>`;
+           title="Record a new price from a date you choose — charges already posted keep the old one">Adjust price</button>`;
   const priorChanges = s.rateChanges.filter(r => r.effectiveFrom <= localYmd(now)).length;
   const priceHistory = priorChanges
     ? `<div class="rec-meta rec-dim" title="${escapeHtml(rateSchedule(s).map(r => `${r.effectiveFrom || '—'}: ${fmt(r.amount, cur)}`).join(' · '))}">${priorChanges} past change${priorChanges === 1 ? '' : 's'}</div>`
@@ -812,7 +812,7 @@ function _tcRecurringRowHtml(raw, now, baseCurrency, rowSuggestions = [], health
     ? `<span class="rec-dim" title="Receipts kept with this subscription’s charges">· ${proofWords}</span>`
     : '';
   const chargeLink = charges
-    ? `<button type="button" class="rec-charge-link" onclick="tcShowRecurringCharges(${jsArg(s.id)})" title="Show these ${charges} posted charges in the ledger below">${charges} charge${charges === 1 ? '' : 's'} logged →</button> ${proofNote}`
+    ? `<button type="button" class="rec-charge-link" onclick="tcShowRecurringCharges(${jsArg(s.id)})" title="Show these ${charges} posted charges in the ledger below">${charges} charge${charges === 1 ? '' : 's'} logged</button> ${proofNote}`
     : '<span class="rec-dim">Nothing posted yet</span>';
 
   // When the vendor's receipts keep landing later in the month than the
@@ -821,7 +821,7 @@ function _tcRecurringRowHtml(raw, now, baseCurrency, rowSuggestions = [], health
   const dayHintHtml = dayHint
     ? `<div class="rec-meta">Its last two receipts are dated ${escapeHtml(ordinalDay(dayHint.day))}.
 <button type="button" class="rec-charge-link" onclick="tcMoveRecurringDay(${jsArg(s.id)}, ${dayHint.day})"
-           title="From ${escapeHtml(dayHint.nextDate)} on. Charges already posted keep their dates.">Charge on ${escapeHtml(ordinalDay(dayHint.day))} →</button> · <button type="button" class="rec-charge-link" onclick="tcKeepRecurringDay(${jsArg(s.id)}, ${dayHint.day})">Keep as is</button>
+           title="From ${escapeHtml(dayHint.nextDate)} on. Charges already posted keep their dates.">Charge on ${escapeHtml(ordinalDay(dayHint.day))}</button> · <button type="button" class="rec-charge-link" onclick="tcKeepRecurringDay(${jsArg(s.id)}, ${dayHint.day})">Keep as is</button>
        </div>`
     : '';
 
@@ -1766,7 +1766,7 @@ function _tcRenderRecurringSubscriptions() {
     );
     return _tcRecurringRowHtml(r.s, now, baseCurrency, sugResult.bySubId.get(r.s.id) || [], health);
   }).join('')
-    || `<tr><td colspan="7"><div class="empty-state" style="padding:1rem;">Nothing in this view. <button type="button" class="rec-charge-link" onclick="tcSetRecurringFilter('all')">Show all →</button></div></td></tr>`;
+    || `<tr><td colspan="7"><div class="empty-state" style="padding:1rem;">Nothing in this view. <button type="button" class="rec-charge-link" onclick="tcSetRecurringFilter('all')">Show all</button></div></td></tr>`;
 }
 
 function _tcRenderLedgerPagination(filteredLedger, pageStart, totalPages) {
@@ -1777,26 +1777,24 @@ function _tcRenderLedgerPagination(filteredLedger, pageStart, totalPages) {
     } else {
       const from = filteredLedger.length ? pageStart + 1 : 0;
       const to = Math.min(pageStart + TC_LEDGER_PAGE_SIZE, filteredLedger.length);
-      const btnStyle = 'padding:4px 12px;border-radius:var(--r);font-size:12px;cursor:pointer;border:var(--stroke-hair) solid var(--border);background:var(--cream2);color:var(--text);';
-      const activeBtnStyle = 'padding:4px 12px;border-radius:var(--r);font-size:12px;cursor:pointer;border:var(--stroke-hair) solid var(--gold);background:var(--gold);color:var(--ink);font-weight:600;';
       // Show at most 7 page buttons around current page
       const maxBtns = 7;
       let startBtn = Math.max(0, _tcLedgerPage - Math.floor(maxBtns / 2));
       let endBtn = Math.min(totalPages - 1, startBtn + maxBtns - 1);
       if (endBtn - startBtn < maxBtns - 1) startBtn = Math.max(0, endBtn - maxBtns + 1);
       let btns = '';
-      if (startBtn > 0) btns += `<button style="${btnStyle}" onclick="setTcLedgerPage(0)">1</button><span style="color:var(--text3);padding:0 4px;">…</span>`;
+      if (startBtn > 0) btns += `<button type="button" class="btn sm" onclick="setTcLedgerPage(0)">1</button><span style="color:var(--os-muted);padding:0 4px;">…</span>`;
       for (let p = startBtn; p <= endBtn; p++) {
-        btns += `<button style="${p === _tcLedgerPage ? activeBtnStyle : btnStyle}" onclick="setTcLedgerPage(${p})">${p + 1}</button>`;
+        btns += `<button type="button" class="btn sm${p === _tcLedgerPage ? ' gold' : ''}"${p === _tcLedgerPage ? ' aria-current="page"' : ''} onclick="setTcLedgerPage(${p})">${p + 1}</button>`;
       }
-      if (endBtn < totalPages - 1) btns += `<span style="color:var(--text3);padding:0 4px;">…</span><button style="${btnStyle}" onclick="setTcLedgerPage(${totalPages - 1})">${totalPages}</button>`;
+      if (endBtn < totalPages - 1) btns += `<span style="color:var(--os-muted);padding:0 4px;">…</span><button type="button" class="btn sm" onclick="setTcLedgerPage(${totalPages - 1})">${totalPages}</button>`;
       pgWrap.innerHTML = `
         <div style="display:flex;align-items:center;justify-content:space-between;margin-top:10px;flex-wrap:wrap;gap:8px;">
-          <span style="font-size:var(--text-sm);color:var(--text3);">Showing ${from}–${to} of ${filteredLedger.length} entries</span>
+          <span style="font-size:13px;color:var(--os-muted);">Showing ${from}–${to} of ${filteredLedger.length} entries</span>
           <div style="display:flex;gap:4px;align-items:center;">
-            <button style="${btnStyle}" onclick="setTcLedgerPage(${_tcLedgerPage - 1})" ${_tcLedgerPage === 0 ? 'disabled' : ''}>‹ Prev</button>
+            <button type="button" class="btn sm" onclick="setTcLedgerPage(${_tcLedgerPage - 1})" ${_tcLedgerPage === 0 ? 'disabled' : ''}>‹ Prev</button>
             ${btns}
-            <button style="${btnStyle}" onclick="setTcLedgerPage(${_tcLedgerPage + 1})" ${_tcLedgerPage === totalPages - 1 ? 'disabled' : ''}>Next ›</button>
+            <button type="button" class="btn sm" onclick="setTcLedgerPage(${_tcLedgerPage + 1})" ${_tcLedgerPage === totalPages - 1 ? 'disabled' : ''}>Next ›</button>
           </div>
         </div>`;
     }
@@ -1817,7 +1815,7 @@ function _tcRenderLedgerFilterChip() {
     const q = _tcLedgerSearch.trim();
     if (q) parts.push(`“${escapeHtml(q)}”`);
     filterChip.innerHTML = parts.length
-      ? `<span style="display:inline-flex;align-items:center;gap:6px;font-size:var(--text-sm);background:var(--gold-bg);color:var(--gold);border:var(--stroke-hair) solid var(--gold-line);border-radius:var(--r);padding:3px 6px 3px 12px;">Filtered: ${parts.join(' · ')}<button onclick="tcClearLedgerFilters()" title="Clear filters" aria-label="Clear filters" style="border:none;background:transparent;color:inherit;cursor:pointer;font-size:14px;line-height:1;padding:0 4px;">✕</button></span>`
+      ? `<span style="display:inline-flex;align-items:center;gap:6px;font-size:13px;background:var(--os-inset);color:var(--os-ink);border:1px solid var(--os-line);border-radius:var(--os-r-field);padding:3px 6px 3px 12px;">Filtered: ${parts.join(' · ')}<button onclick="tcClearLedgerFilters()" title="Clear filters" aria-label="Clear filters" style="border:none;background:transparent;color:inherit;cursor:pointer;font-size:14px;line-height:1;padding:0 4px;">✕</button></span>`
       : '';
   }
 }
@@ -1834,15 +1832,15 @@ function _tcRenderLedgerFoot(filteredLedger, baseCurrency) {
         else fExpense += r.baseAmount || 0;
       }
       const fNet = fIncome - fExpense;
-      const netColor = fNet >= 0 ? 'var(--green)' : 'var(--red)';
+      const netColor = fNet >= 0 ? 'var(--os-text-good)' : 'var(--os-text-bad)';
       footEl.innerHTML = `
         <tr>
-          <td colspan="8" style="padding:10px 12px;background:var(--cream2);border-top:var(--stroke) solid var(--gold-line);">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;font-size:var(--text-base);">
-              <span style="color:var(--text3);">${filteredLedger.length} ${filteredLedger.length === 1 ? 'entry' : 'entries'}${(_tcLedgerSearch.trim() || _tcLedgerType !== 'all') ? ' (filtered)' : ''}</span>
+          <td colspan="8" style="padding:10px 12px;background:var(--os-inset);border-top:1px solid var(--os-line);">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;font-size:14px;">
+              <span style="color:var(--os-muted);">${filteredLedger.length} ${filteredLedger.length === 1 ? 'entry' : 'entries'}${(_tcLedgerSearch.trim() || _tcLedgerType !== 'all') ? ' (filtered)' : ''}</span>
               <div style="display:flex;gap:18px;flex-wrap:wrap;" class="num">
-                <span>Income <strong style="color:var(--green);">+${fmt(fIncome, baseCurrency)}</strong></span>
-                <span>Expenses <strong style="color:var(--red);">-${fmt(fExpense, baseCurrency)}</strong></span>
+                <span>Income <strong style="color:var(--os-text-good);">+${fmt(fIncome, baseCurrency)}</strong></span>
+                <span>Expenses <strong style="color:var(--os-text-bad);">-${fmt(fExpense, baseCurrency)}</strong></span>
                 <span>Net <strong style="color:${netColor};">${fmt(fNet, baseCurrency)}</strong></span>
               </div>
             </div>
@@ -1965,8 +1963,8 @@ function _tcRenderLedgerTable(pageLedger, baseCurrency) {
       const links = _localReceiptCell(item) || (legacyReceipt ? _localReceiptCell({ receipt: legacyReceipt }) : '');
       const refCell = [
         links,
-        displayRef ? `<span style="font-size:var(--text-xs);color:var(--text3);">${displayRef}</span>` : '',
-        item.invoiceNum ? `<span style="font-size:var(--text-xs);color:var(--gold);">🧾 ${escapeHtml(item.invoiceNum)}</span>` : ''
+        displayRef ? `<span style="font-size:12.5px;color:var(--os-muted);">${displayRef}</span>` : '',
+        item.invoiceNum ? `<span style="font-size:12.5px;color:var(--os-ink);">🧾 ${escapeHtml(item.invoiceNum)}</span>` : ''
       ].filter(Boolean).join('<br>');
 
       // Show original amount in its native currency; show CAD equivalent separately
@@ -1991,12 +1989,12 @@ function _tcRenderLedgerTable(pageLedger, baseCurrency) {
 
       return `
         <tr class="tc-ledger-row" data-ledger-key="${escapeHtml(_tcLedgerKey(item.sourceType, item.sourceId, item.itemId))}" ondragover="tcExpenseRowDragOver(event, this)" ondragleave="tcExpenseRowDragLeave(event, this)" ondrop="tcExpenseRowDrop(event, this, ${jsArg(item.sourceType || '')}, ${jsArg(item.sourceId || '')}, ${jsArg(item.itemId || '')})">
-            <td style="font-size:var(--text-sm);">${item.date || '—'}</td>
+            <td style="font-size:13px;">${item.date || '—'}</td>
             <td><span class="tag ${item.isIncome ? 'green' : 'amber'}">${escapeHtml(item.type)}</span></td>
-            <td style="font-size:var(--text-sm);">${descCell}${trailHtml(_tcLedgerTrail(item, trailCtx))}</td>
-            <td style="font-size:var(--text-sm);">${catCell}</td>
-            <td style="font-size:var(--text-sm);">${refCell}</td>
-            <td class="r" style="font-size:var(--text-sm);color:var(--text3);">${origDisplay}</td>
+            <td style="font-size:13px;">${descCell}${trailHtml(_tcLedgerTrail(item, trailCtx))}</td>
+            <td style="font-size:13px;">${catCell}</td>
+            <td style="font-size:13px;">${refCell}</td>
+            <td class="r" style="font-size:13px;color:var(--os-muted);">${origDisplay}</td>
             <td class="r tc-ledger-amt ${item.isIncome ? 'in' : 'out'}">${cadDisplay}</td>
             <td class="r">
               ${(item.sourceType === 'businessExpense' || item.sourceType === 'bookExpense')
@@ -2009,7 +2007,7 @@ function _tcRenderLedgerTable(pageLedger, baseCurrency) {
             )
           )
         }
-              ${item.itemId ? `<button class="edit-btn" aria-label="Delete entry" onclick="removeLedgerEntry(${jsArg(item.sourceType)}, ${jsArg(item.sourceId || '')}, ${jsArg(item.itemId)})" title="Delete entry" style="opacity:1;color:var(--red);">✕</button>` : ''}
+              ${item.itemId ? `<button class="edit-btn" aria-label="Delete entry" onclick="removeLedgerEntry(${jsArg(item.sourceType)}, ${jsArg(item.sourceId || '')}, ${jsArg(item.itemId)})" title="Delete entry" style="opacity:1;color:var(--os-text-bad);">✕</button>` : ''}
             </td>
         </tr>`;
     }).join('') || `<tr><td colspan="8"><div class="empty-state" style="padding:1rem;">${(_tcLedgerSearch.trim() || _tcLedgerType !== 'all') ? 'No entries match your filter' : 'No data for selected period'}</div></td></tr>`;
@@ -2064,7 +2062,7 @@ function _tcRenderCategoryPanel(allLedger, baseCurrency) {
       // A category worth $11 out of $31k rounds to "0.0%", which reads as an
       // error rather than a rounding artifact — say "<0.1%" instead.
       const pctLabel = pct >= 10 ? `${pct.toFixed(0)}%` : (pct > 0 && pct < 0.1 ? '&lt;0.1%' : `${pct.toFixed(1)}%`);
-      const dotColor = TC_CATEGORY_RANK_DOTS[i] || 'var(--text4)';
+      const dotColor = TC_CATEGORY_RANK_DOTS[i] || 'var(--os-muted)';
       const txnLabel = `${c.count} transaction${c.count === 1 ? '' : 's'}`;
       // The row carries the click for a fat mouse/touch target, but the
       // keyboard path and the accessible name live on a real <button> in the
@@ -2080,7 +2078,7 @@ function _tcRenderCategoryPanel(allLedger, baseCurrency) {
                 <span class="tc-cat-pct-label" aria-hidden="true">${pctLabel}</span>
               </span>
             </td>
-            <td class="r" style="font-weight:bold;color:var(--red);">- ${fmt(c.total, baseCurrency)}<span class="tc-cat-chevron" aria-hidden="true">›</span>${c.rate < 1 ? `<span class="tc-cat-limit">${Math.round(c.rate * 100)}% of ${fmt(c.spent, baseCurrency)} spent (CRA limit)</span>` : ''}</td>
+            <td class="r" style="font-weight:bold;color:var(--os-text-bad);">- ${fmt(c.total, baseCurrency)}<span class="tc-cat-chevron" aria-hidden="true">›</span>${c.rate < 1 ? `<span class="tc-cat-limit">${Math.round(c.rate * 100)}% of ${fmt(c.spent, baseCurrency)} spent (CRA limit)</span>` : ''}</td>
           </tr>
       `;
     }).join('') || `<tr><td colspan="4"><div class="empty-state" style="padding:1rem;">No deductible expenses recorded</div></td></tr>`;
@@ -2091,7 +2089,7 @@ function _tcRenderCategoryPanel(allLedger, baseCurrency) {
           <td>${catList.length} categor${catList.length === 1 ? 'y' : 'ies'}</td>
           <td class="r">${totalTxns}</td>
           <td class="r tc-cat-foot-pct">100%</td>
-          <td class="r" style="color:var(--red);">- ${fmt(grandTotal, baseCurrency)}</td>
+          <td class="r" style="color:var(--os-text-bad);">- ${fmt(grandTotal, baseCurrency)}</td>
         </tr>
       ` : '';
     }
@@ -2273,7 +2271,7 @@ function tcUpdateTripSelectedPreview() {
   if (tripInfo) {
     preview.style.display = 'flex';
     preview.innerHTML = `
-      <span>✈ <b>Active Trip:</b> ${escapeHtml(val)} &bull; ${tripInfo.count} expense${tripInfo.count === 1 ? '' : 's'} logged (<span style="color:var(--red-light);font-weight:700;">-${fmt(tripInfo.total, baseCurrency)}</span>)</span>
+      <span>✈ <b>Active Trip:</b> ${escapeHtml(val)} &bull; ${tripInfo.count} expense${tripInfo.count === 1 ? '' : 's'} logged (<span style="color:var(--os-dot-bad);font-weight:700;">-${fmt(tripInfo.total, baseCurrency)}</span>)</span>
       <button class="clear-btn" type="button" onclick="tcClearSelectedTrip('tc-exp-trip')" title="Clear trip assignment">✕ Clear</button>
     `;
   } else {
@@ -2355,7 +2353,7 @@ function tcFilterTripDropdown(inputId) {
   }
 
   if (!html) {
-    html = `<div style="padding:10px 12px;font-size:var(--text-sm);color:var(--text3);text-align:center;">No existing trips. Type a name to create one!</div>`;
+    html = `<div style="padding:10px 12px;font-size:13px;color:var(--os-muted);text-align:center;">No existing trips. Type a name to create one!</div>`;
   }
 
   menu.innerHTML = html;
@@ -3214,7 +3212,7 @@ function _tcRenderTripsPanel(selectedYear, baseCurrency) {
         <div class="tc-trip-stat-lbl">Active Business Trips</div>
       </div>
       <div class="tc-trip-stat-card">
-        <div class="tc-trip-stat-val" style="color:var(--red-light);">${fmt(totalSpent, baseCurrency)}</div>
+        <div class="tc-trip-stat-val" style="color:var(--os-dot-bad);">${fmt(totalSpent, baseCurrency)}</div>
         <div class="tc-trip-stat-lbl">Total Trip Portfolio Spend</div>
       </div>
       <div class="tc-trip-stat-card">
@@ -3234,9 +3232,9 @@ function _tcRenderTripsPanel(selectedYear, baseCurrency) {
       cardsGrid.innerHTML = `
         <div class="empty-state tc-trip-empty-state" style="grid-column:1/-1;">
           <div class="e-icon" aria-hidden="true">✈</div>
-          <strong style="font-size:var(--text-base);font-weight:700;color:var(--content-primary);margin-bottom:var(--space-1);display:block;">No Business Trips Logged Yet</strong>
-          <p style="font-size:var(--text-xs);color:var(--content-secondary);max-width:380px;margin:0 auto var(--space-3);line-height:var(--leading-snug);">Create a trip (e.g. "Toronto Book Fair") and every travel, lodging and booth expense you assign to it totals here, ready for your tax return.</p>
-          <button class="btn gold sm" type="button" onclick="openNewTrip()" style="min-height:var(--target-min);display:inline-flex;align-items:center;gap:6px;">
+          <strong style="font-size:14px;font-weight:700;color:var(--os-ink);margin-bottom:4px;display:block;">No Business Trips Logged Yet</strong>
+          <p style="font-size:12.5px;color:var(--os-second);max-width:380px;margin:0 auto 12px;line-height:1.45;">Create a trip (e.g. "Toronto Book Fair") and every travel, lodging and booth expense you assign to it totals here, ready for your tax return.</p>
+          <button class="btn gold sm" type="button" onclick="openNewTrip()" style="min-height:44px;display:inline-flex;align-items:center;gap:6px;">
             <span aria-hidden="true">✈</span>
             <span>Create your first trip</span>
           </button>
@@ -3247,7 +3245,7 @@ function _tcRenderTripsPanel(selectedYear, baseCurrency) {
         const catEntries = Object.entries(t.categories);
         const catSegs = catEntries.map(([cat, amt]) => {
           const pct = t.total > 0 ? ((amt / t.total) * 100).toFixed(1) : '0.0';
-          const color = TC_TRIP_CAT_COLORS[cat] || 'var(--gold)';
+          const color = TC_TRIP_CAT_COLORS[cat] || 'var(--os-ink)';
           return `<div class="tc-trip-cat-seg" style="width:${pct}%;background:${color};" title="${escapeHtml(cat)}: ${fmt(amt, baseCurrency)} (${pct}%)"></div>`;
         }).join('');
 
@@ -3261,17 +3259,17 @@ function _tcRenderTripsPanel(selectedYear, baseCurrency) {
         if (targetBudget > 0) {
           const pct = Math.min(100, Math.round((t.total / targetBudget) * 100));
           const isOver = t.total > targetBudget;
-          const barColor = isOver ? 'var(--red, #a63a2b)' : pct > 85 ? 'var(--gold2, #FF6B55)' : 'var(--green-light, #3ba75c)';
+          const barColor = isOver ? 'var(--os-text-bad)' : pct > 85 ? 'var(--os-ink-hover)' : 'var(--os-dot-good)';
           const badgeText = isOver
             ? `⚠️ OVER BUDGET (+${fmt(t.total - targetBudget, baseCurrency)})`
             : `🎯 ${pct}% of ${fmt(targetBudget, baseCurrency)} budget`;
           budgetHtml = `
-            <div style="margin-bottom:12px;font-size:var(--text-xs);">
-              <div style="display:flex;justify-content:space-between;margin-bottom:3px;font-weight:600;color:${isOver ? 'var(--red, #a63a2b)' : 'var(--text2)'};">
+            <div style="margin-bottom:12px;font-size:12.5px;">
+              <div style="display:flex;justify-content:space-between;margin-bottom:3px;font-weight:600;color:${isOver ? 'var(--os-text-bad)' : 'var(--os-second)'};">
                 <span>${badgeText}</span>
               </div>
-              <div style="height:5px;background:var(--cream3, #e5ddd0);border-radius:var(--r);overflow:hidden;">
-                <div style="height:100%;width:${pct}%;background:${barColor};border-radius:var(--r);transition:width 0.3s ease;"></div>
+              <div style="height:5px;background:var(--os-inset);border-radius:var(--os-r-field);overflow:hidden;">
+                <div style="height:100%;width:${pct}%;background:${barColor};border-radius:var(--os-r-field);transition:width 0.3s ease;"></div>
               </div>
             </div>
           `;
@@ -3296,8 +3294,8 @@ function _tcRenderTripsPanel(selectedYear, baseCurrency) {
               ${budgetHtml}
             </div>
             <div class="tc-trip-card-foot">
-              <span style="color:var(--text3);font-size:var(--text-xs);">Click to view expenses & breakdown</span>
-              <span style="color:var(--gold-text, #B4271A);font-weight:700;">View Details &rarr;</span>
+              <span style="color:var(--os-muted);font-size:12.5px;">Click to view expenses & breakdown</span>
+              <span style="color:var(--os-ink);font-weight:700;">View Details &rarr;</span>
             </div>
           </div>
         `;
@@ -3309,11 +3307,11 @@ function _tcRenderTripsPanel(selectedYear, baseCurrency) {
     if (tripBody) {
     tripBody.innerHTML = tripList.map(t => `
         <tr onclick="showTripDetail(this.dataset.trip)" data-trip="${escapeHtml(t.name)}" style="cursor:pointer;" title="Click to view ${t.count} expense${t.count === 1 ? '' : 's'}">
-          <td style="color:var(--gold);text-decoration:underline;">✈ ${escapeHtml(t.name)}</td>
+          <td style="color:var(--os-ink);text-decoration:underline;">✈ ${escapeHtml(t.name)}</td>
           <td class="r tnum">${t.count}</td>
-          <td class="r tnum" style="font-weight:bold;color:var(--red);">${t.count === 0 ? '<span style="color:var(--text3);font-weight:600;">Planned</span>' : `- ${fmt(t.total, baseCurrency)}`}</td>
+          <td class="r tnum" style="font-weight:bold;color:var(--os-text-bad);">${t.count === 0 ? '<span style="color:var(--os-muted);font-weight:600;">Planned</span>' : `- ${fmt(t.total, baseCurrency)}`}</td>
         </tr>
-    `).join('') || `<tr><td colspan="3"><div class="empty-state" style="padding:var(--space-4);"><span aria-hidden="true" style="font-size:20px;display:block;margin-bottom:4px;">✈</span><strong>No trips logged yet</strong><div style="font-size:var(--text-xs);color:var(--content-muted);margin-top:2px;">Press <b>✈ New trip</b> above to create one.</div></div></td></tr>`;
+    `).join('') || `<tr><td colspan="3"><div class="empty-state" style="padding:16px;"><span aria-hidden="true" style="font-size:20px;display:block;margin-bottom:4px;">✈</span><strong>No trips logged yet</strong><div style="font-size:12.5px;color:var(--os-muted);margin-top:2px;">Press <b>✈ New trip</b> above to create one.</div></div></td></tr>`;
   }
 
   // Sync current view mode toggle button states
@@ -3733,12 +3731,12 @@ function _tcRenderStatusHeaders() {
     const setInline = (text, color, showAuth) => {
       if (inlineStatus) {
         inlineStatus.innerHTML = text;
-        inlineStatus.style.color = color || 'var(--text3)';
+        inlineStatus.style.color = color || 'var(--os-muted)';
       }
       if (inlineAuthBtn) inlineAuthBtn.style.display = showAuth ? '' : 'none';
     };
     if (!handle) {
-      setInline('Storage: <strong>Cloud</strong> — receipts are kept safely online until you pick a folder to file them in', 'var(--text3)', false);
+      setInline('Storage: <strong>Cloud</strong> — receipts are kept safely online until you pick a folder to file them in', 'var(--os-muted)', false);
       _tcRenderReceiptStorage();
       return;
     }
@@ -3749,9 +3747,9 @@ function _tcRenderStatusHeaders() {
       // Says what will actually be created: the chosen folder, then a year and
       // a category. It used to claim "receipts/General", which was both an
       // extra folder level and a stray one.
-      setInline(`Saving to: <strong>${escapeHtml(handle.name)}</strong> › ${new Date().getFullYear()} › category`, 'var(--green)', false);
+      setInline(`Saving to: <strong>${escapeHtml(handle.name)}</strong> › ${new Date().getFullYear()} › category`, 'var(--os-text-good)', false);
     } else {
-      setInline(`⚠ Access needed for folder: <strong>${escapeHtml(handle.name)}</strong> — receipts go to the cloud until you allow it`, 'var(--amber)', true);
+      setInline(`⚠ Access needed for folder: <strong>${escapeHtml(handle.name)}</strong> — receipts go to the cloud until you allow it`, 'var(--os-text-warn)', true);
     }
     _tcRenderReceiptStorage();
   }).catch(e => {
@@ -4336,52 +4334,52 @@ function openTaxSeasonPreflightModal() {
   if (pendingInYear > 0) score -= Math.min(15, pendingInYear * 5);
   score = Math.max(20, Math.min(100, score));
 
-  const scoreColor = score >= 90 ? 'var(--green)' : score >= 70 ? 'var(--gold)' : 'var(--red)';
+  const scoreColor = score >= 90 ? 'var(--os-text-good)' : score >= 70 ? 'var(--os-ink)' : 'var(--os-text-bad)';
   const scoreBadge = score === 100 ? '✓ 100% Audit Ready' : `${score}% Audit Ready`;
 
   const container = $('tc-preflight-content');
   if (container) {
     container.innerHTML = `
-      <div style="background:var(--surface-sunken);border:var(--stroke-hair) solid var(--border-default);border-radius:var(--r2);padding:14px 16px;margin-bottom:14px;">
+      <div style="background:var(--os-inset);border:1px solid var(--os-hair);border-radius:var(--os-r-field);padding:14px 16px;margin-bottom:14px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
           <div>
-            <span style="font-size:var(--text-xs);text-transform:uppercase;letter-spacing:0.08em;color:var(--text3);font-weight:700;">Tax Reporting Period</span>
-            <div style="font-size:16px;font-weight:700;color:var(--text1);">${isAllTime ? 'All Time (Full Historical Export)' : `Calendar Year ${escapeHtml(year)}`}</div>
+            <span style="font-size:12.5px;color:var(--os-muted);font-weight:700;">Tax Reporting Period</span>
+            <div style="font-size:16px;font-weight:700;color:var(--os-ink);">${isAllTime ? 'All Time (Full Historical Export)' : `Calendar Year ${escapeHtml(year)}`}</div>
           </div>
-          <div style="font-family:var(--font-ui);font-size:var(--text-base);font-weight:700;color:${scoreColor};background:var(--cream2);border:var(--stroke-hair) solid ${scoreColor};padding:4px 12px;border-radius:var(--r-pill);">
+          <div style="font-family:var(--os-font);font-size:14px;font-weight:700;color:${scoreColor};background:var(--os-inset);border:1px solid ${scoreColor};padding:4px 12px;border-radius:var(--os-r-pill);">
             ${scoreBadge}
           </div>
         </div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;font-size:var(--text-sm);padding-top:10px;border-top:var(--stroke-hair) solid var(--border-subtle);">
-          <div><span style="color:var(--text3);">Gross Sales:</span><br><strong style="color:var(--green);font-family:var(--font-mono);">+${fmt(totalGrossSales, baseCurrency)}</strong></div>
-          <div><span style="color:var(--text3);">Operating Exp:</span><br><strong style="color:var(--red);font-family:var(--font-mono);">-${fmt(totalOperatingExpenses, baseCurrency)}</strong></div>
-          <div><span style="color:var(--text3);">Net Cash Flow:</span><br><strong style="color:var(--gold);font-family:var(--font-mono);">${fmt(totalGrossSales - totalOperatingExpenses, baseCurrency)}</strong></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;font-size:13px;padding-top:10px;border-top:1px solid var(--os-hair);">
+          <div><span style="color:var(--os-muted);">Gross Sales:</span><br><strong style="color:var(--os-text-good);font-family:var(--os-font);">+${fmt(totalGrossSales, baseCurrency)}</strong></div>
+          <div><span style="color:var(--os-muted);">Operating Exp:</span><br><strong style="color:var(--os-text-bad);font-family:var(--os-font);">-${fmt(totalOperatingExpenses, baseCurrency)}</strong></div>
+          <div><span style="color:var(--os-muted);">Net Cash Flow:</span><br><strong style="color:var(--os-ink);font-family:var(--os-font);">${fmt(totalGrossSales - totalOperatingExpenses, baseCurrency)}</strong></div>
         </div>
       </div>
 
       <div class="tc-preflight-checklist" style="display:flex;flex-direction:column;gap:10px;">
-        <div class="tc-preflight-item" style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:var(--r2);background:${hasRateErrors ? 'rgba(180,40,40,.08)' : 'var(--cream2)'};border:var(--stroke-hair) solid ${hasRateErrors ? 'var(--red)' : 'var(--border)'};">
+        <div class="tc-preflight-item" style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:var(--os-r-field);background:${hasRateErrors ? 'rgba(180,40,40,.08)' : 'var(--os-inset)'};border:1px solid ${hasRateErrors ? 'var(--os-text-bad)' : 'var(--os-hair)'};">
           <span style="font-size:16px;line-height:1.2;">${hasRateErrors ? '⚠️' : '✓'}</span>
-          <div style="flex:1;font-size:var(--text-sm);">
+          <div style="flex:1;font-size:13px;">
             <strong>${hasRateErrors ? 'Foreign Currency Exchange Rates Incomplete' : 'Foreign Currency Rates Verified'}</strong>
-            <div style="color:var(--text2);margin-top:2px;">${hasRateErrors ? `${rateWarnings.length || 'Some'} book(s) or entries use fallback 1.0 FX rate. Refresh rates to ensure tax totals match CRA/IRS filings.` : 'All foreign transactions properly converted to CAD base currency.'}</div>
+            <div style="color:var(--os-second);margin-top:2px;">${hasRateErrors ? `${rateWarnings.length || 'Some'} book(s) or entries use fallback 1.0 FX rate. Refresh rates to ensure tax totals match CRA/IRS filings.` : 'All foreign transactions properly converted to CAD base currency.'}</div>
           </div>
         </div>
 
-        <div class="tc-preflight-item" style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:var(--r2);background:${missingReceipts > 0 ? 'rgba(180,120,20,.08)' : 'var(--cream2)'};border:var(--stroke-hair) solid ${missingReceipts > 0 ? 'var(--amber)' : 'var(--border)'};">
+        <div class="tc-preflight-item" style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:var(--os-r-field);background:${missingReceipts > 0 ? 'rgba(180,120,20,.08)' : 'var(--os-inset)'};border:1px solid ${missingReceipts > 0 ? 'var(--os-text-warn)' : 'var(--os-hair)'};">
           <span style="font-size:16px;line-height:1.2;">${missingReceipts > 0 ? '⚠️' : '✓'}</span>
-          <div style="flex:1;font-size:var(--text-sm);">
+          <div style="flex:1;font-size:13px;">
             <strong>${missingReceipts > 0 ? `${missingReceipts} expense(s) without attached receipts` : 'All eligible expenses have proof-of-payment attached'}</strong>
-            <div style="color:var(--text2);margin-top:2px;">${missingReceipts > 0 ? 'Digital receipts or supplier invoices are recommended for audit compliance (rent/lease payments exempt).' : 'Complete paper trail ready for tax archiving (rent/lease payments verified via bank records).'}</div>
+            <div style="color:var(--os-second);margin-top:2px;">${missingReceipts > 0 ? 'Digital receipts or supplier invoices are recommended for audit compliance (rent/lease payments exempt).' : 'Complete paper trail ready for tax archiving (rent/lease payments verified via bank records).'}</div>
           </div>
-          ${missingReceipts > 0 ? `<button class="btn sm tag" onclick="tcJumpToFixPreflightIssues()" type="button" style="white-space:nowrap;">Inspect →</button>` : ''}
+          ${missingReceipts > 0 ? `<button class="btn sm tag" onclick="tcJumpToFixPreflightIssues()" type="button" style="white-space:nowrap;">Inspect</button>` : ''}
         </div>
 
-        <div class="tc-preflight-item" style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:var(--r2);background:${pendingInYear > 0 ? 'var(--gold-bg)' : 'var(--cream2)'};border:var(--stroke-hair) solid ${pendingInYear > 0 ? 'var(--gold-line)' : 'var(--border)'};">
+        <div class="tc-preflight-item" style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:var(--os-r-field);background:${pendingInYear > 0 ? 'var(--os-inset)' : 'var(--os-inset)'};border:1px solid ${pendingInYear > 0 ? 'var(--os-line)' : 'var(--os-hair)'};">
           <span style="font-size:16px;line-height:1.2;">${pendingInYear > 0 ? 'ℹ️' : '✓'}</span>
-          <div style="flex:1;font-size:var(--text-sm);">
+          <div style="flex:1;font-size:13px;">
             <strong>${pendingInYear > 0 ? `${pendingInYear} pending expense note(s) in review` : 'No unconfirmed pending notes'}</strong>
-            <div style="color:var(--text2);margin-top:2px;">${pendingInYear > 0 ? 'Pending notes are kept out of ledger totals until confirmed.' : 'All known expenses are logged into the ledger.'}</div>
+            <div style="color:var(--os-second);margin-top:2px;">${pendingInYear > 0 ? 'Pending notes are kept out of ledger totals until confirmed.' : 'All known expenses are logged into the ledger.'}</div>
           </div>
         </div>
       </div>
@@ -4561,13 +4559,13 @@ function _tcRenderReceiptGallery() {
     const isCloud = item.receiptRef.startsWith('cloud://');
     const isLocal = item.receiptRef.startsWith('local://');
     const storageBadge = isCloud
-      ? '<span class="pill blue" style="font-size:var(--text-2xs);">☁️ Cloud</span>'
+      ? '<span class="pill blue" style="font-size:12.5px;">☁️ Cloud</span>'
       : isLocal
-        ? '<span class="pill green" style="font-size:var(--text-2xs);">📁 Local</span>'
-        : '<span class="pill gray" style="font-size:var(--text-2xs);">🔗 Link</span>';
+        ? '<span class="pill green" style="font-size:12.5px;">📁 Local</span>'
+        : '<span class="pill gray" style="font-size:12.5px;">🔗 Link</span>';
 
     const thumbHtml = isPdf
-      ? `<div class="tc-gallery-pdf-badge"><span style="font-size:28px;">📄</span><span style="font-size:var(--text-2xs);font-weight:700;margin-top:4px;">PDF DOCUMENT</span></div>`
+      ? `<div class="tc-gallery-pdf-badge"><span style="font-size:28px;">📄</span><span style="font-size:12.5px;font-weight:700;margin-top:4px;">PDF DOCUMENT</span></div>`
       : `<div class="tc-gallery-img-thumb"><span style="font-size:28px;">🧾</span></div>`;
 
     return `
@@ -4583,9 +4581,9 @@ function _tcRenderReceiptGallery() {
           <div class="tc-gallery-card-meta">
             <span>📅 ${escapeHtml(item.date || '—')}</span>
             <span>•</span>
-            <span style="color:var(--red);font-weight:700;">-${fmt(item.amount, baseCurrency)}</span>
+            <span style="color:var(--os-text-bad);font-weight:700;">-${fmt(item.amount, baseCurrency)}</span>
           </div>
-          <div style="font-size:var(--text-2xs);color:var(--text3);margin-top:2px;">${escapeHtml(item.cat)}</div>
+          <div style="font-size:12.5px;color:var(--os-muted);margin-top:2px;">${escapeHtml(item.cat)}</div>
         </div>
       </div>
     `;
@@ -4598,11 +4596,11 @@ function _tcRenderReceiptGallery() {
       pgWrap.innerHTML = '';
     } else {
       pgWrap.innerHTML = `
-        <div style="display:flex;justify-content:space-between;align-items:center;font-size:var(--text-sm);color:var(--text3);">
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--os-muted);">
           <span>Showing ${pageStart + 1}–${Math.min(pageStart + TC_GALLERY_PAGE_SIZE, filtered.length)} of ${filtered.length} receipts</span>
           <div style="display:flex;gap:6px;">
             <button class="btn sm" type="button" onclick="setTcGalleryPage(${_tcGalleryPage - 1})" ${_tcGalleryPage === 0 ? 'disabled' : ''}>‹ Prev</button>
-            <span style="padding:4px 8px;font-family:var(--font-mono);">${_tcGalleryPage + 1} / ${totalPages}</span>
+            <span style="padding:4px 8px;font-family:var(--os-font);">${_tcGalleryPage + 1} / ${totalPages}</span>
             <button class="btn sm" type="button" onclick="setTcGalleryPage(${_tcGalleryPage + 1})" ${_tcGalleryPage === totalPages - 1 ? 'disabled' : ''}>Next ›</button>
           </div>
         </div>
@@ -4652,7 +4650,7 @@ async function _tcRenderLightboxContent() {
     metaEl.innerHTML = `
       <span>📅 ${escapeHtml(item.date || '—')}</span> &nbsp;·&nbsp;
       <span>🏷️ ${escapeHtml(item.cat || '')}</span> &nbsp;·&nbsp;
-      <strong style="color:var(--red);font-family:var(--font-mono);">-${fmt(item.amount, item.currency || 'CAD')}</strong>
+      <strong style="color:var(--os-text-bad);font-family:var(--os-font);">-${fmt(item.amount, item.currency || 'CAD')}</strong>
     `;
   }
   if (counterEl) counterEl.textContent = `${index + 1} / ${items.length}`;
@@ -5639,7 +5637,7 @@ async function testShippoConnectionHandler() {
 
   if (testBtn) { testBtn.disabled = true; testBtn.textContent = 'Testing…'; }
   if (statusEl) {
-    statusEl.innerHTML = '<span style="color:var(--text2);">Testing connection to Shippo API…</span>';
+    statusEl.innerHTML = '<span style="color:var(--os-second);">Testing connection to Shippo API…</span>';
   }
 
   try {
@@ -5653,7 +5651,7 @@ async function testShippoConnectionHandler() {
     const isTestKey = apiKey.startsWith('shippo_test_');
     const modeLabel = isTestKey ? 'Test mode (shippo_test_)' : 'Live mode';
     if (statusEl) {
-      statusEl.innerHTML = `<span style="color:var(--green);font-weight:600;">✓ Connected to Shippo (${escapeHtml(modeLabel)})</span> <span style="color:var(--text3);font-size:var(--text-2xs);">(${new Date().toLocaleTimeString()})</span>`;
+      statusEl.innerHTML = `<span style="color:var(--os-text-good);font-weight:600;">✓ Connected to Shippo (${escapeHtml(modeLabel)})</span> <span style="color:var(--os-muted);font-size:12.5px;">(${new Date().toLocaleTimeString()})</span>`;
     }
     showToast(`✓ Shippo connected (${modeLabel})`);
     if (!TAX_CENTER.settings) TAX_CENTER.settings = {};
@@ -5662,7 +5660,7 @@ async function testShippoConnectionHandler() {
     await saveTaxCenter().catch(() => {});
   } catch (err) {
     if (statusEl) {
-      statusEl.innerHTML = `<span style="color:var(--red);font-weight:600;">⚠ Connection failed: ${escapeHtml(err.message)}</span>`;
+      statusEl.innerHTML = `<span style="color:var(--os-text-bad);font-weight:600;">⚠ Connection failed: ${escapeHtml(err.message)}</span>`;
     }
     showToast(`⚠ Shippo connection failed: ${err.message}`, 'err');
   } finally {
@@ -5684,14 +5682,14 @@ async function testZonosConnectionHandler() {
 
   if (testBtn) { testBtn.disabled = true; testBtn.textContent = 'Testing...'; }
   if (statusEl) {
-    statusEl.innerHTML = '<span style="color:var(--text2);">Testing connection to Zonos GraphQL API...</span>';
+    statusEl.innerHTML = '<span style="color:var(--os-second);">Testing connection to Zonos GraphQL API...</span>';
   }
 
   try {
     const result = await testZonosConnection(apiKey);
     if (result.ok) {
       if (statusEl) {
-        statusEl.innerHTML = `<span style="color:var(--green);font-weight:600;">✓ Connected to Zonos API successfully!</span> <span style="color:var(--text3);font-size:var(--text-2xs);">(${new Date().toLocaleTimeString()})</span>`;
+        statusEl.innerHTML = `<span style="color:var(--os-text-good);font-weight:600;">✓ Connected to Zonos API successfully!</span> <span style="color:var(--os-muted);font-size:12.5px;">(${new Date().toLocaleTimeString()})</span>`;
       }
       showToast('✓ Connected to Zonos API successfully');
       if (!TAX_CENTER.settings) TAX_CENTER.settings = {};
@@ -5700,13 +5698,13 @@ async function testZonosConnectionHandler() {
       await saveTaxCenter().catch(() => {});
     } else {
       if (statusEl) {
-        statusEl.innerHTML = `<span style="color:var(--red);font-weight:600;">⚠ Connection failed: ${escapeHtml(result.error || 'Check API key')}</span>`;
+        statusEl.innerHTML = `<span style="color:var(--os-text-bad);font-weight:600;">⚠ Connection failed: ${escapeHtml(result.error || 'Check API key')}</span>`;
       }
       showToast(`⚠ Zonos connection failed: ${result.error || 'Check key'}`, 'err');
     }
   } catch (err) {
     if (statusEl) {
-      statusEl.innerHTML = `<span style="color:var(--red);font-weight:600;">⚠ Error: ${escapeHtml(err.message)}</span>`;
+      statusEl.innerHTML = `<span style="color:var(--os-text-bad);font-weight:600;">⚠ Error: ${escapeHtml(err.message)}</span>`;
     }
     showToast(`⚠ Zonos error: ${err.message}`, 'err');
   } finally {
@@ -5739,16 +5737,16 @@ async function diagnoseCanadaPostHandler() {
   const inspection = inspectCanadaPostCredentials({ apiKey, apiSecret, customerNumber });
   if (inspection.findings.length && statusEl) {
     statusEl.innerHTML = `
-      <div style="padding:10px 12px;background:rgba(245,158,11,0.08);border-left:var(--stroke) solid var(--amber);border-radius:var(--r);font-size:11.5px;color:var(--text2);line-height:1.55;">
+      <div style="padding:10px 12px;background:var(--os-inset);border-radius:var(--os-r-field);font-size:11.5px;color:var(--os-second);line-height:1.55;">
         <strong>Found a problem with what is typed in:</strong>
         <ul style="margin:6px 0 0;padding-left:18px;">
           ${inspection.findings.map(f => `<li>${escapeHtml(f)}</li>`).join('')}
         </ul>
-        <div style="margin-top:6px;color:var(--text3);">Checking with Canada Post anyway…</div>
+        <div style="margin-top:6px;color:var(--os-muted);">Checking with Canada Post anyway…</div>
       </div>
     `;
   } else if (statusEl) {
-    statusEl.innerHTML = '<span style="color:var(--text2);">Trying your key against both Canada Post gateways… this takes a few seconds.</span>';
+    statusEl.innerHTML = '<span style="color:var(--os-second);">Trying your key against both Canada Post gateways… this takes a few seconds.</span>';
   }
 
   if (btn) { btn.disabled = true; btn.textContent = 'Diagnosing...'; }
@@ -5762,14 +5760,14 @@ async function diagnoseCanadaPostHandler() {
     });
 
     const tone = result.ok
-      ? { bg: 'rgba(16,185,129,0.08)', border: 'var(--green)', label: 'var(--green)' }
-      : { bg: 'rgba(239,68,68,0.08)', border: 'var(--rose)', label: 'var(--red)' };
+      ? { bg: 'var(--os-mint)', label: 'var(--os-text-good)' }
+      : { bg: 'var(--os-red)', label: 'var(--os-text-bad)' };
 
     const rows = (result.attempts || []).map(a => `
       <tr>
-        <td style="padding:3px 10px 3px 0;color:var(--text3);">${a.sandbox ? 'Sandbox' : 'Live'}</td>
-        <td style="padding:3px 10px 3px 0;color:var(--text3);">${a.withCustomer ? 'with customer #' : 'no customer #'}</td>
-        <td style="padding:3px 0;color:${a.ok ? 'var(--green)' : 'var(--text3)'};">
+        <td style="padding:3px 10px 3px 0;color:var(--os-muted);">${a.sandbox ? 'Sandbox' : 'Live'}</td>
+        <td style="padding:3px 10px 3px 0;color:var(--os-muted);">${a.withCustomer ? 'with customer #' : 'no customer #'}</td>
+        <td style="padding:3px 0;color:${a.ok ? 'var(--os-text-good)' : 'var(--os-muted)'};">
           ${a.ok ? `accepted — ${a.quoteCount} service${a.quoteCount === 1 ? '' : 's'}` : escapeHtml(a.error.slice(0, 90))}
         </td>
       </tr>
@@ -5785,12 +5783,12 @@ async function diagnoseCanadaPostHandler() {
 
     if (statusEl) {
       statusEl.innerHTML = `
-        <div style="padding:10px 12px;background:${tone.bg};border-left:var(--stroke) solid ${tone.border};border-radius:var(--r);font-size:11.5px;color:var(--text2);line-height:1.55;">
+        <div style="padding:10px 12px;background:${tone.bg};border-radius:var(--os-r-field);font-size:11.5px;color:var(--os-second);line-height:1.55;">
           <strong style="color:${tone.label};">${escapeHtml(result.headline)}</strong>
           ${findings}
           ${steps}
           <details style="margin-top:8px;">
-            <summary style="cursor:pointer;color:var(--text3);font-size:10.5px;">What was tried</summary>
+            <summary style="cursor:pointer;color:var(--os-muted);font-size:10.5px;">What was tried</summary>
             <table class="tnum" style="margin-top:5px;font-size:10.5px;border-collapse:collapse;">${rows}</table>
           </details>
         </div>
@@ -5799,7 +5797,7 @@ async function diagnoseCanadaPostHandler() {
     showToast(result.ok ? '✓ Canada Post connection works' : '⚠ ' + result.headline, result.ok ? 'ok' : 'warn');
   } catch (err) {
     if (statusEl) {
-      statusEl.innerHTML = `<span style="color:var(--red);font-weight:600;">⚠ Diagnosis failed: ${escapeHtml(err.message)}</span>`;
+      statusEl.innerHTML = `<span style="color:var(--os-text-bad);font-weight:600;">⚠ Diagnosis failed: ${escapeHtml(err.message)}</span>`;
     }
     showToast(`⚠ Diagnosis failed: ${err.message}`, 'err');
   } finally {
@@ -5838,7 +5836,7 @@ async function testCanadaPostConnectionHandler() {
   if (!sheetsUrl && isOnlineWeb) {
     if (statusEl) {
       statusEl.innerHTML = `
-        <div style="padding:10px 12px;background:rgba(245,158,11,0.08);border-left:var(--stroke) solid var(--amber);border-radius:var(--r);font-size:11.5px;color:var(--text2);line-height:1.5;">
+        <div style="padding:10px 12px;background:var(--os-inset);border-radius:var(--os-r-field);font-size:11.5px;color:var(--os-second);line-height:1.5;">
           <strong>Setup Required: Google Sheets Web App Connection</strong><br>
           Canada Post Web Services does not permit direct cross-origin requests from web browsers. Requests must be securely routed through your Google Sheet backend.<br>
           <div style="margin-top:6px;">
@@ -5853,7 +5851,7 @@ async function testCanadaPostConnectionHandler() {
 
   if (testBtn) { testBtn.disabled = true; testBtn.textContent = 'Testing...'; }
   if (statusEl) {
-    statusEl.innerHTML = '<span style="color:var(--text2);">Connecting to Canada Post Web Services...</span>';
+    statusEl.innerHTML = '<span style="color:var(--os-second);">Connecting to Canada Post Web Services...</span>';
   }
 
   try {
@@ -5870,16 +5868,16 @@ async function testCanadaPostConnectionHandler() {
           ? '<span class="pill green sm">Live Production Mode</span>'
           : '<span class="pill gold sm">Sandbox Test Mode</span>';
         const notes = [...audit.errors, ...audit.warnings]
-          .map(n => `<div style="color:var(--text3);font-size:var(--text-2xs);margin-top:3px;">${escapeHtml(n)}</div>`)
+          .map(n => `<div style="color:var(--os-muted);font-size:12.5px;margin-top:3px;">${escapeHtml(n)}</div>`)
           .join('');
         statusEl.innerHTML = `
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <span style="color:var(--green);font-weight:600;">✓ Connected to Canada Post! (${result.servicesCount} services quoted)</span>
+            <span style="color:var(--os-text-good);font-weight:600;">✓ Connected to Canada Post! (${result.servicesCount} services quoted)</span>
             ${modePill}
-            <span class="tnum" style="color:var(--text3);font-size:var(--text-2xs);font-family:var(--font-mono);">${escapeHtml(audit.environment.hostname)}</span>
-            <span style="color:var(--text3);font-size:var(--text-2xs);">(${new Date().toLocaleTimeString()})</span>
+            <span class="tnum" style="color:var(--os-muted);font-size:12.5px;font-family:var(--os-font);">${escapeHtml(audit.environment.hostname)}</span>
+            <span style="color:var(--os-muted);font-size:12.5px;">(${new Date().toLocaleTimeString()})</span>
           </div>
-          <div style="color:var(--text3);font-size:var(--text-2xs);margin-top:3px;">Labels will be billed to customer number <span class="tnum">${escapeHtml(audit.customerNumber || '—')}</span>.</div>
+          <div style="color:var(--os-muted);font-size:12.5px;margin-top:3px;">Labels will be billed to customer number <span class="tnum">${escapeHtml(audit.customerNumber || '—')}</span>.</div>
           ${notes}
         `;
       }
@@ -5910,20 +5908,20 @@ async function testCanadaPostConnectionHandler() {
         // it ever reached Canada Post.
         extraHint = isCloudRoute('shipping')
           ? `
-          <div style="margin-top:6px;padding:8px 10px;background:rgba(245,158,11,0.08);border-left:var(--stroke) solid var(--amber);border-radius:var(--r);font-size:var(--text-xs);color:var(--text2);line-height:1.45;">
+          <div style="margin-top:6px;padding:8px 10px;background:var(--os-inset);border-radius:var(--os-r-field);font-size:12.5px;color:var(--os-second);line-height:1.45;">
             <strong>Check your Canada Post API credentials.</strong><br>
             Make sure the OAuth Client ID and Secret match the selected environment (Sandbox vs Live) and that Rating and Shipping scopes are enabled.
           </div>
         `
           : `
-          <div style="margin-top:6px;padding:8px 10px;background:rgba(245,158,11,0.08);border-left:var(--stroke) solid var(--amber);border-radius:var(--r);font-size:var(--text-xs);color:var(--text2);line-height:1.45;">
+          <div style="margin-top:6px;padding:8px 10px;background:var(--os-inset);border-radius:var(--os-r-field);font-size:12.5px;color:var(--os-second);line-height:1.45;">
             <strong>Your legacy Google Sheet script is out of date.</strong><br>
             This error comes from the older script itself, not from Canada Post. Open <strong>Settings ➔ Google Sheet ➔ Legacy Apps Script setup &amp; code</strong>, copy the latest script and redeploy it, then test again.
           </div>
         `;
       } else if (isAuthFail) {
         extraHint = `
-          <div style="margin-top:6px;padding:8px 10px;background:rgba(239,68,68,0.08);border-left:var(--stroke) solid var(--rose);border-radius:var(--r);font-size:var(--text-xs);color:var(--text2);line-height:1.45;">
+          <div style="margin-top:6px;padding:8px 10px;background:var(--os-red);border-radius:var(--os-r-field);font-size:12.5px;color:var(--os-second);line-height:1.45;">
             <strong>Canada Post refused this key and password.</strong><br>
             • Development / test keys only work with the <strong>Sandbox Environment</strong> toggle <strong>ON</strong>; production keys only work with it <strong>OFF</strong>. Try flipping it.<br>
             • The password must be the <strong>API password</strong> from the Canada Post Developer Program — not the password you sign in to canadapost.ca with.<br>
@@ -5932,7 +5930,7 @@ async function testCanadaPostConnectionHandler() {
         `;
       } else if (isEntitlement) {
         extraHint = `
-          <div style="margin-top:6px;padding:8px 10px;background:rgba(239,68,68,0.08);border-left:var(--stroke) solid var(--rose);border-radius:var(--r);font-size:var(--text-xs);color:var(--text2);line-height:1.45;">
+          <div style="margin-top:6px;padding:8px 10px;background:var(--os-red);border-radius:var(--os-r-field);font-size:12.5px;color:var(--os-second);line-height:1.45;">
             <strong>The key is valid but this account cannot quote rates.</strong><br>
             Sign in to the Canada Post Developer Program and confirm the account has the Rating and Shipping services enabled, and that customer number <span class="tnum">${escapeHtml(customerNumber || '—')}</span> belongs to it.
           </div>
@@ -5940,19 +5938,19 @@ async function testCanadaPostConnectionHandler() {
       } else if (isCors) {
         extraHint = isCloudRoute('shipping')
           ? `
-          <div style="margin-top:6px;padding:8px 10px;background:rgba(245,158,11,0.08);border-left:var(--stroke) solid var(--amber);border-radius:var(--r);font-size:var(--text-xs);color:var(--text2);line-height:1.45;">
+          <div style="margin-top:6px;padding:8px 10px;background:var(--os-inset);border-radius:var(--os-r-field);font-size:12.5px;color:var(--os-second);line-height:1.45;">
             <strong>Cloud shipping proxy unavailable:</strong><br>
             Canada Post blocks direct browser calls. Check that Firebase Cloud shipping is ready under <strong>Settings ➔ Cloud services</strong> and try again.
           </div>
         `
           : `
-          <div style="margin-top:6px;padding:8px 10px;background:rgba(245,158,11,0.08);border-left:var(--stroke) solid var(--amber);border-radius:var(--r);font-size:var(--text-xs);color:var(--text2);line-height:1.45;">
+          <div style="margin-top:6px;padding:8px 10px;background:var(--os-inset);border-radius:var(--os-r-field);font-size:12.5px;color:var(--os-second);line-height:1.45;">
             <strong>Backend proxy required:</strong><br>
             Canada Post blocks direct browser calls. Enable Firebase Cloud shipping in <strong>Settings ➔ Cloud services</strong> (or connect your legacy script under <strong>Settings ➔ Google Sheet</strong>).
           </div>
         `;
       }
-      statusEl.innerHTML = `<span style="color:var(--red);font-weight:600;">⚠ Error: ${escapeHtml(err.message)}</span>${extraHint}`;
+      statusEl.innerHTML = `<span style="color:var(--os-text-bad);font-weight:600;">⚠ Error: ${escapeHtml(err.message)}</span>${extraHint}`;
     }
     showToast(`⚠ Canada Post error: ${err.message}`, 'err');
   } finally {

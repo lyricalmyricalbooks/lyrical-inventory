@@ -11,7 +11,6 @@
 // filed by the same routine; labels are the same postage expenses the shipping
 // Tax Centre summary counts and are linked by the same function. What a person could do
 // here they could do there, and the two can never disagree.
-import '../styles/review-inbox.css';
 import { escapeHtml } from '../lib/html.js';
 import { closeM, confirmDialog, openM } from '../lib/modal.js';
 import { PICKER_CURRENCIES } from '../lib/money.js';

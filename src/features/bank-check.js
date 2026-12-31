@@ -97,8 +97,7 @@ import { bankDay } from '../lib/bank-day.js';
 import { OPEN_DEPOSITS_KEY, firstStep, hasReceipt, monthBounds, monthOfLine, monthTitle, monthToOpen, monthWords, monthsOfLines, planMonth, stepCount } from '../lib/bank-month.js';
 import { calm, monthActions, monthSteps, renderReceipts, renderStatements, renderStripeAsk, renderTellPreview, renderYes, yesLabel } from '../lib/bank-month-view.js';
 import { askStripe, assignPayouts } from '../lib/bank-stripe-payouts.js';
-import '../styles/bank-check.css';
-import '../styles/bank-month.css';
+import '../styles/pages/bank-check.css';
 
 const LOCAL_KEY = BANK_LOCAL_KEY;
 const APP_NAMES = { shippo: 'Shippo label', chitchats: 'Chit Chats label', canadapost: 'Canada Post label' };

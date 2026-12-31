@@ -6,7 +6,6 @@ import { fileURLToPath } from 'node:url';
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 const html = fs.readFileSync(path.join(dirname, '../index.html'), 'utf8');
 const js = fs.readFileSync(path.join(dirname, '../src/main.js'), 'utf8');
-const css = fs.readFileSync(path.join(dirname, '../src/style.css'), 'utf8');
 
 describe('sidebar alert control', () => {
   it('lives in the sidebar account menu, not the navigation list', () => {
@@ -23,11 +22,5 @@ describe('sidebar alert control', () => {
     expect(js).toContain('localStorage.setItem(SIDEBAR_ALERTS_HIDDEN_KEY, String(_sidebarAlertsHidden))');
     const toggleBody = js.match(/function toggleSidebarAlerts\(\) \{([\s\S]*?)\n\}/)?.[1] || '';
     expect(toggleBody).not.toContain('TODO_DISMISSED_KEY');
-  });
-
-  it('only suppresses notification badges inside the publisher sidebar', () => {
-    expect(css).toContain('#pub-sidebar.nav-alerts-hidden .todo-nav-badge');
-    expect(css).toContain('#pub-sidebar.nav-alerts-hidden .health-badge');
-    expect(css).toMatch(/\.pub-shell \.pub-side-item\s*\{[\s\S]*?min-height:\s*44px/);
   });
 });

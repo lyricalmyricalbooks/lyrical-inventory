@@ -25,6 +25,7 @@ function facts(prefixes) {
     if (s.borderTopLeftRadius !== "0px" && (s.backgroundColor !== "rgba(0, 0, 0, 0)" || parseFloat(s.borderTopWidth) > 0)) corners.add(s.borderTopLeftRadius);
   }
   const tokens = {}, box = document.createElement("i");
+  box.style.transition = "none"; // or a colour is read halfway to the next one
   const root = document.body;
   root.appendChild(box);
   const cs = getComputedStyle(root), names = new Set();
@@ -34,7 +35,7 @@ function facts(prefixes) {
     const raw = cs.getPropertyValue(n).trim();
     if (!raw) continue;
     let kind = "", value = "";
-    if (/radius|corner/.test(n)) { box.style.borderTopLeftRadius = `var(${n})`; kind = "corner"; value = getComputedStyle(box).borderTopLeftRadius; box.style.borderTopLeftRadius = ""; }
+    if (/radius|corner|-r-/.test(n)) { box.style.borderTopLeftRadius = `var(${n})`; kind = "corner"; value = getComputedStyle(box).borderTopLeftRadius; box.style.borderTopLeftRadius = ""; }
     else if (/font|type/.test(n) && /[a-z]/i.test(raw) && !/px|rem|em$/.test(raw)) { kind = "font"; value = raw.split(",")[0].replace(/["']/g, "").trim(); }
     else if (CSS.supports("color", raw)) { box.style.color = raw; kind = "colour"; value = getComputedStyle(box).color; }
     if (kind) tokens[n] = { kind, value };
@@ -80,7 +81,8 @@ export async function shoot({ app, browser, map, out, workers = 1, near }) {
             // A page scrolls inside its own frame, so the window grows to hold it all.
             const tall = await tab.page.evaluate(() => Math.max(0, ...[document.scrollingElement, ...document.querySelectorAll("main, main *, [role=dialog] *")].filter((e) => e && /auto|scroll/.test(getComputedStyle(e).overflowY) || e === document.scrollingElement).map((e) => e.scrollHeight - e.clientHeight)));
             if (tall > 4) await tab.page.setViewportSize({ width: v.width || 1440, height: Math.min((v.height || 900) + tall, 6000) });
-            const alone = await tab.page.evaluate(() => window.__probe.alone());
+            // Only a pop-up or a menu is pictured by itself; a page is the whole window even when one of its lists counts as a layer.
+            const alone = layered && await tab.page.evaluate(() => window.__probe.alone());
             const seen = await tab.page.evaluate(facts, app.tokens);
             if (alone) await tab.page.locator("[data-scr-layer]").screenshot({ path: path.join(dir, file), animations: "disabled", caret: "hide" });
             else await tab.page.screenshot({ path: path.join(dir, file), animations: "disabled", caret: "hide" });

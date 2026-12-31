@@ -3,9 +3,10 @@ import { jsArg } from '../src/lib/html.js';
 import fs from 'fs';
 import path from 'path';
 import { appSource, extractDecl } from './helpers/extract-decl.js';
+import { readStyles } from './helpers/styles.js';
 
 const html = fs.readFileSync(path.join(process.cwd(), 'index.html'), 'utf8');
-const css = fs.readFileSync(path.join(process.cwd(), 'src/style.css'), 'utf8');
+const css = readStyles();
 
 describe('Pending / to-confirm expenses — wiring', () => {
   it('exposes the panel, its entry points and the note modal in the markup', () => {

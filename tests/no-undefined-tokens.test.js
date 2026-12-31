@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
 import { LIB_PATHS } from './helpers/extract-decl.js';
+import { styleFiles } from './helpers/styles.js';
 import { FOLIO_EMOJI_ICONS, folioIconFor } from '../src/lib/folio-icons.js';
 
 // Resolved via __dirname rather than `new URL(..., import.meta.url)` — jsdom's
@@ -28,25 +29,12 @@ const read = (p) => readFileSync(path.join(root, p), 'utf8');
 // one works the other way round: every reference must resolve to something
 // actually defined.
 
-const CSS_FILES = [
-  'src/style.css',
-  ...(existsSync(path.join(root, 'src', 'styles'))
-    ? readdirSync(path.join(root, 'src', 'styles')).filter(f => f.endsWith('.css')).sort().map(f => `src/styles/${f}`)
-    : []),
-  ...(existsSync(path.join(root, 'src', 'agent', 'desk.css')) ? ['src/agent/desk.css'] : []),
-];
+const CSS_FILES = styleFiles().map(f => `src/${f}`);
 
 function definedTokens() {
   const defined = new Set();
   // Declared anywhere in the stylesheets…
-  const stylesDir = path.join(root, 'src', 'styles');
-  const cssPaths = [
-    'src/style.css',
-    ...(existsSync(stylesDir)
-      ? readdirSync(stylesDir).filter(f => f.endsWith('.css')).map(f => `src/styles/${f}`)
-      : []),
-  ];
-  for (const f of cssPaths) {
+  for (const f of CSS_FILES) {
     for (const [, name] of read(f).matchAll(/(--[\w-]+)\s*:/g)) defined.add(name);
   }
   // …or set at runtime from JS, or on an element's own style attribute.

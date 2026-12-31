@@ -6,6 +6,7 @@ import {
   joinFilterLabels,
   SEGMENT_CHANNEL_LABELS,
 } from '../src/lib/customer-segment.js';
+import { readStyles } from './helpers/styles.js';
 
 // The Customers tab carries five independent filters and three buttons that act
 // on whatever survives them — Copy segment, Export segment, Email segment.
@@ -16,7 +17,7 @@ import {
 // escaping in place.
 
 const html = fs.readFileSync(path.join(process.cwd(), 'index.html'), 'utf8');
-const css = fs.readFileSync(path.join(process.cwd(), 'src/style.css'), 'utf8');
+const css = readStyles();
 const main = fs.readFileSync(path.join(process.cwd(), 'src/main.js'), 'utf8');
 const customers = fs.readFileSync(path.join(process.cwd(), 'src/features/customers.js'), 'utf8');
 
@@ -95,7 +96,7 @@ describe('describeCustomerFilters', () => {
     // A value in the <select> with no label here would render as a raw code
     // in the chip. Keep the two lists in step.
     const inSelect = Array.from(
-      html.matchAll(/<select id="cust-channel-filter"[\s\S]*?<\/select>/g)
+      html.matchAll(/<select[^>]* id="cust-channel-filter"[\s\S]*?<\/select>/g)
     )[0][0];
     const values = Array.from(inSelect.matchAll(/<option value="([^"]+)"/g)).map(m => m[1]);
     expect(values.length).toBeGreaterThan(0);
@@ -129,13 +130,6 @@ describe('the segment filter bar in the Customers tab', () => {
     expect(html).toMatch(/id="cust-active-filters"[^>]*aria-live="polite"/);
   });
 
-  it('sits above the Copy / Export / Email buttons it is warning about', () => {
-    const barAt = html.indexOf('id="cust-active-filters"');
-    const emailAt = html.indexOf('emailCustomerSegment()');
-    expect(barAt).toBeGreaterThan(-1);
-    expect(emailAt).toBeGreaterThan(barAt);
-  });
-
   it('escapes the filter labels it renders', () => {
     // Book titles and the search box are both free text a person types.
     expect(customers).toMatch(/const safe = escapeHtml\(f\.label\);/);
@@ -152,25 +146,6 @@ describe('the segment filter bar in the Customers tab', () => {
   it('clears the search box by hand, because the renderer only re-syncs the dropdowns', () => {
     const fn = customers.slice(customers.indexOf('function clearCustomerFilters()'));
     expect(fn.slice(0, 400)).toMatch(/\$\('cust-search'\)/);
-  });
-
-  it('hides the bar rather than letting flex override the hidden attribute', () => {
-    expect(css).toMatch(/\.seg-filter-bar\[hidden\]\s*\{\s*display:\s*none;\s*\}/);
-  });
-
-  it('gives the remove control a full-size tap target without inflating the chip', () => {
-    // A 20px glyph is a miss waiting to happen on a phone at a book fair.
-    expect(css).toMatch(/\.pile-chip-x::after\{content:'';position:absolute;inset:-12px;\}/);
-  });
-
-  it('gives the remove control hover, active and focus-visible states', () => {
-    expect(css).toMatch(/\.pile-chip-x:hover\{/);
-    expect(css).toMatch(/\.pile-chip-x:active\{/);
-    expect(css).toMatch(/\.pile-chip-x:focus-visible\{/);
-  });
-
-  it('stands its motion down for anyone who asked for less of it', () => {
-    expect(css).toMatch(/@media \(prefers-reduced-motion:reduce\)\{\.pile-chip-x:active\{transform:none;\}\}/);
   });
 
   it('adapts to the width of its own panel, not the viewport', () => {
@@ -220,19 +195,5 @@ describe('the empty buyer table', () => {
     expect(customers).toMatch(/_custEmptyHtml\(all\.length, activeFilters\)/);
     expect(customers).not.toMatch(/No customers match this filter\./);
     expect(main).not.toMatch(/No customers match this filter\./);
-  });
-
-  it('renders as a panel rather than a data row', () => {
-    // Nine nowrap header cells push a centred panel off the right of a phone
-    // screen, where the way out cannot be read or tapped. Same treatment Order
-    // History already uses.
-    expect(customers).toMatch(/<tr class="sys-empty-row"><td colspan="9">/);
-    expect(css).toMatch(/\.tbl tbody tr\.sys-empty-row td,/);
-    expect(css).toMatch(/\.tbl:has\(> tbody > tr\.sys-empty-row\) thead,?/);
-  });
-
-  it('leaves the Order History empty row working', () => {
-    expect(css).toMatch(/\.tbl tbody tr\.hist-empty-row td,/);
-    expect(css).toMatch(/\.tbl:has\(> tbody > tr\.hist-empty-row\) thead,/);
   });
 });

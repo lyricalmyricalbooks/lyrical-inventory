@@ -322,7 +322,7 @@ function renderEditExpenseReceipts() {
   if (!container || !_editingExpense) return;
   if (sig) sig.value = JSON.stringify(_editingExpense.files);
   if (!_editingExpense.files.length) {
-    container.innerHTML = '<span style="color:var(--text3);font-size:var(--text-xs);">No receipts attached</span>';
+    container.innerHTML = '<span style="color:var(--os-muted);font-size:12.5px;">No receipts attached</span>';
     return;
   }
 
@@ -342,13 +342,13 @@ function renderEditExpenseReceipts() {
       // link that did nothing.
       viewLink = href
         ? `<a href="${escapeHtml(href)}" class="edit-exp-receipt-link" target="_blank" rel="noopener">${escapeHtml(name)}</a>`
-        : `<span title="This receipt reference cannot be opened" style="color:var(--text3);">${escapeHtml(name)}</span>`;
+        : `<span title="This receipt reference cannot be opened" style="color:var(--os-muted);">${escapeHtml(name)}</span>`;
     }
     return `<div class="edit-exp-receipt-row">
       <span class="edit-exp-receipt-name" title="${escapeHtml(name)}">📄 ${viewLink}</span>
       <div class="edit-exp-receipt-actions">
-        <button class="btn tx sm" type="button" onclick="relinkEditExpenseReceipt(${idx})" style="color:var(--gold-text);" title="Change or edit this receipt link">✏️ Relink</button>
-        <button class="btn tx sm" type="button" onclick="removeEditExpenseReceipt(${idx})" style="color:var(--red);" title="Remove receipt attachment">Remove</button>
+        <button class="btn tx sm" type="button" onclick="relinkEditExpenseReceipt(${idx})" style="color:var(--os-ink);" title="Change or edit this receipt link">✏️ Relink</button>
+        <button class="btn tx sm" type="button" onclick="removeEditExpenseReceipt(${idx})" style="color:var(--os-text-bad);" title="Remove receipt attachment">Remove</button>
       </div>
     </div>`;
   }).join('');
@@ -719,7 +719,7 @@ function showTripDetail(tripName) {
   });
 
   const catPills = Object.entries(categories || {}).map(([cat, amt]) => {
-    return `<span style="background:rgba(255,255,255,0.06);border:var(--stroke-hair) solid rgba(255,255,255,0.1);padding:2px 8px;border-radius:var(--r);font-size:var(--text-xs);color:var(--text2);">${escapeHtml(cat)}: <b>-${fmt(amt, baseCurrency)}</b></span>`;
+    return `<span style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);padding:2px 8px;border-radius:var(--os-r-field);font-size:12.5px;color:var(--os-second);">${escapeHtml(cat)}: <b>-${fmt(amt, baseCurrency)}</b></span>`;
   }).join(' ');
 
   const rows = sorted.map(item => {
@@ -727,15 +727,15 @@ function showTripDetail(tripName) {
     const origSym = getSym(item.origCurrency || 'CAD');
     const origDisplay = `${origSym}${Number(item.origAmount || 0).toFixed(2)}`;
     return `
-      <tr style="color:var(--red);">
-        <td style="font-size:var(--text-sm);">${item.date || '—'}</td>
-        <td style="font-size:var(--text-sm);">${escapeHtml(item.desc)}</td>
-        <td style="font-size:var(--text-sm);">${escapeHtml(item.cat)}</td>
-        <td style="font-size:var(--text-sm);">${refCell}</td>
-        <td class="r" style="font-size:var(--text-sm);">${origDisplay}</td>
+      <tr style="color:var(--os-text-bad);">
+        <td style="font-size:13px;">${item.date || '—'}</td>
+        <td style="font-size:13px;">${escapeHtml(item.desc)}</td>
+        <td style="font-size:13px;">${escapeHtml(item.cat)}</td>
+        <td style="font-size:13px;">${refCell}</td>
+        <td class="r" style="font-size:13px;">${origDisplay}</td>
         <td class="r" style="font-weight:600;">- ${fmt(item.baseAmount, baseCurrency)}</td>
         <td style="display:flex;gap:4px;align-items:center;justify-content:flex-end;">
-          <button class="btn" style="font-size:var(--text-2xs);padding:3px 8px;" onclick="openEditTrip(${jsArg(item.id)})" title="Move to a different trip">Move</button>
+          <button class="btn" style="font-size:12.5px;padding:3px 8px;" onclick="openEditTrip(${jsArg(item.id)})" title="Move to a different trip">Move</button>
           <button class="btn-icon" aria-label="Edit entry" onclick="openEditExpense('businessExpense', '', ${jsArg(item.id)})" title="Edit entry">✏️</button>
           <button class="btn-icon" aria-label="Delete entry" onclick="removeLedgerEntry('businessExpense', '', ${jsArg(item.id)})" title="Delete entry">🗑️</button>
         </td>
@@ -751,14 +751,14 @@ function showTripDetail(tripName) {
   $('tc-trip-detail-title').textContent = `✈ ${tripName}`;
   $('tc-trip-detail-summary').innerHTML = `
     <div style="display:flex;flex-direction:column;gap:8px;">
-      <div>${count} expense${count === 1 ? '' : 's'} &bull; <span style="color:var(--red-light);font-weight:bold;">Trip total: -${fmt(total, baseCurrency)}</span></div>
-      ${recBits.length ? `<div style="display:flex;flex-wrap:wrap;gap:10px;font-size:var(--text-sm);color:var(--text3);">${recBits.join('<span>·</span>')}</div>` : ''}
-      ${rec?.notes ? `<div style="font-size:var(--text-sm);color:var(--text3);font-style:italic;">${escapeHtml(rec.notes)}</div>` : ''}
+      <div>${count} expense${count === 1 ? '' : 's'} &bull; <span style="color:var(--os-dot-bad);font-weight:bold;">Trip total: -${fmt(total, baseCurrency)}</span></div>
+      ${recBits.length ? `<div style="display:flex;flex-wrap:wrap;gap:10px;font-size:13px;color:var(--os-muted);">${recBits.join('<span>·</span>')}</div>` : ''}
+      ${rec?.notes ? `<div style="font-size:13px;color:var(--os-muted);font-style:italic;">${escapeHtml(rec.notes)}</div>` : ''}
       ${catPills ? `<div style="display:flex;flex-wrap:wrap;gap:6px;">${catPills}</div>` : ''}
     </div>
   `;
   $('tc-trip-detail-body').innerHTML = rows
-    || `<tr><td colspan="7" style="text-align:center;color:var(--text3);padding:26px 12px;font-size:var(--text-sm);">
+    || `<tr><td colspan="7" style="text-align:center;color:var(--os-muted);padding:26px 12px;font-size:13px;">
           <div style="margin-bottom:10px;">No expenses assigned to this trip yet.</div>
           <button class="btn gold" onclick="logExpenseForTrip()">➕ Log the first expense</button>
         </td></tr>`;
@@ -815,29 +815,29 @@ function showCategoryDetail(catName) {
     const links = _localReceiptCell(item) || (legacyReceipt ? _localReceiptCell({ receipt: legacyReceipt }) : '');
     const refCell = [
       links,
-      displayRef ? `<span style="font-size:var(--text-xs);color:var(--text3);">${displayRef}</span>` : '',
-      item.invoiceNum ? `<span style="font-size:var(--text-xs);color:var(--gold);">🧾 ${escapeHtml(item.invoiceNum)}</span>` : ''
+      displayRef ? `<span style="font-size:12.5px;color:var(--os-muted);">${displayRef}</span>` : '',
+      item.invoiceNum ? `<span style="font-size:12.5px;color:var(--os-ink);">🧾 ${escapeHtml(item.invoiceNum)}</span>` : ''
     ].filter(Boolean).join('<br>');
     const origSym = getSym(item.origCurrency || 'CAD');
     const origDisplay = `${origSym}${Number(item.origAmount || 0).toFixed(2)}`;
     const moveCell = item.sourceType === 'businessExpense'
-      ? `<select onchange="changeExpenseCategory(${jsArg(item.itemId)}, this.value)" style="font-size:var(--text-xs);padding:2px 4px;border:var(--stroke-hair) solid rgba(255,255,255,.15);border-radius:var(--r);max-width:170px;" title="Move to another category">
+      ? `<select onchange="changeExpenseCategory(${jsArg(item.itemId)}, this.value)" style="font-size:12.5px;padding:2px 4px;border-radius:var(--os-r-field);max-width:170px;" title="Move to another category">
           ${TC_CATEGORIES.map(c => `<option value="${escapeHtml(c)}"${c === item.cat ? ' selected' : ''}>${escapeHtml(c)}</option>`).join('')}
         </select>`
-      : '<span style="font-size:var(--text-xs);color:var(--text3);">—</span>';
+      : '<span style="font-size:12.5px;color:var(--os-muted);">—</span>';
     const showEdit = (item.sourceType === 'businessExpense' || item.sourceType === 'bookExpense');
     const editBtn = showEdit ? `<button class="btn-icon" aria-label="Edit entry" onclick="openEditExpense(${jsArg(item.sourceType)}, ${jsArg(item.sourceId || '')}, ${jsArg(item.itemId)})" title="Edit entry" style="margin-right:4px;">✏️</button>` : '';
     const deleteBtn = item.itemId ? `<button class="btn-icon" aria-label="Delete entry" onclick="removeLedgerEntry(${jsArg(item.sourceType)}, ${jsArg(item.sourceId || '')}, ${jsArg(item.itemId)})" title="Delete entry">🗑️</button>` : '';
     return `
-      <tr style="color:var(--red);">
-        <td style="font-size:var(--text-sm);">${item.date || '—'}</td>
+      <tr style="color:var(--os-text-bad);">
+        <td style="font-size:13px;white-space:nowrap;">${item.date || '—'}</td>
         <td><span class="tag amber">${escapeHtml(item.type)}</span></td>
-        <td style="font-size:var(--text-sm);">${escapeHtml(item.desc)}</td>
-        <td style="font-size:var(--text-sm);">${refCell}</td>
-        <td class="r" style="font-size:var(--text-sm);">${origDisplay}</td>
+        <td style="font-size:13px;">${escapeHtml(item.desc)}</td>
+        <td style="font-size:13px;">${refCell}</td>
+        <td class="r" style="font-size:13px;">${origDisplay}</td>
         <td class="r" style="font-weight:600;">- ${fmt(item.baseAmount, baseCurrency)}</td>
         <td>${moveCell}</td>
-        <td class="r">${editBtn}${deleteBtn}</td>
+        <td class="r" style="white-space:nowrap;">${editBtn}${deleteBtn}</td>
       </tr>`;
   }).join('');
 
@@ -846,9 +846,9 @@ function showCategoryDetail(catName) {
   // says up front that only part of it is deductible, so the header total
   // doesn't look like it disagrees with the rows.
   const limitNote = rate < 1
-    ? ` · <span style="color:var(--text3);">Spent ${fmt(spent, baseCurrency)}, ${Math.round(rate * 100)}% deductible (CRA limit)</span>`
+    ? ` · <span style="color:var(--os-muted);">Spent ${fmt(spent, baseCurrency)}, ${Math.round(rate * 100)}% deductible (CRA limit)</span>`
     : '';
-  $('tc-cat-detail-summary').innerHTML = `${count} transaction${count === 1 ? '' : 's'} · <span style="color:var(--red);font-weight:bold;">${rate < 1 ? 'Deductible' : 'Total'}: - ${fmt(total, baseCurrency)}</span>${limitNote}`;
+  $('tc-cat-detail-summary').innerHTML = `${count} transaction${count === 1 ? '' : 's'} · <span style="color:var(--os-text-bad);font-weight:bold;">${rate < 1 ? 'Deductible' : 'Total'}: - ${fmt(total, baseCurrency)}</span>${limitNote}`;
   $('tc-cat-detail-body').innerHTML = rows;
   openM('tc-cat-detail');
 }

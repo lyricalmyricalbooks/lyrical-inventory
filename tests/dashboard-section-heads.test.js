@@ -46,7 +46,7 @@ test('profit sharing, sales by channel, consignment overview, inventory, break-e
   expect(serifHeads).toHaveLength(8);
   expect(panel).toMatch(/class="section-hed sec-head-title">Profit Sharing Breakdown</);
   expect(panel).toMatch(/class="section-hed sec-head-title">Sales by channel</);
-  expect(panel).toMatch(/class="section-hed sec-head-title">Consignment overview</);
+  expect(panel).toMatch(/class="section-hed sec-head-title">Bookshops</);
   expect(panel).toMatch(/class="section-hed sec-head-title">Inventory</);
   expect(panel).toMatch(/class="section-hed sec-head-title">Break-even tracker</);
   expect(panel).toMatch(/class="section-hed sec-head-title">Pending artist transfers</);

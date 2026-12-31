@@ -23,7 +23,7 @@ import { openEditExpense } from './tax-entries.js';
 import { _setExpenseAmount, openGmailFinder } from './receipts.js';
 import { voidHistEntry, unvoidHistEntry } from './sales-ledger.js';
 import { expensesRepaidBySettlement } from '../lib/receipt-storage.js';
-import '../styles/ledger-checks.css';
+import '../styles/pages/ledger-checks.css';
 
 /** Groups the filter row offers, and the kinds in each. */
 const FILTERS = [

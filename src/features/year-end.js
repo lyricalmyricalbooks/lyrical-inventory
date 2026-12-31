@@ -1,6 +1,6 @@
 // Tax Centre › Year end: the row of pages along the top, and whichever one is open.
 // Loaded the first time the tab is opened, with every page behind it.
-import '../styles/gst-return.css';
+import '../styles/pages/year-end.css';
 import { TAX_CENTER } from '../main.js';
 import { registerActions } from '../lib/actions.js';
 import { renderAuthorSlips } from './author-slips.js';

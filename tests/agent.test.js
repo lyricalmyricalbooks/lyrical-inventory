@@ -374,7 +374,7 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
     document.body.innerHTML = `
       <div class="today-next-head"></div>
       <div class="overview-rail"></div>
-      <button id="app-search-header-btn"></button>
+      <div class="header-right"><button id="app-search-header-btn"></button></div>
       <section id="tab-intel" class="tab-panel active">
         <details id="intel-bulk"></details>
         <textarea id="intel-input"></textarea>

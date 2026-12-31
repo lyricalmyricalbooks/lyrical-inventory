@@ -55,7 +55,7 @@ import {
   QUICK_LOG_AI_SCHEMA, RETURN_CONDITIONS, SALE_CHANNELS, SALE_PAYMENTS, checkInTurn, describeEntry,
   entriesFromAi, quickLogAiPrompt, readConfidently, readQuickLog, shopInBook, unitCostOf,
 } from '../lib/quick-log.js';
-import '../styles/quick-log.css';
+import '../styles/pages/quick-log.css';
 
 const MODAL = 'quick-log';
 const CURRENCIES = ['CAD', 'USD', 'EUR', 'GBP'];

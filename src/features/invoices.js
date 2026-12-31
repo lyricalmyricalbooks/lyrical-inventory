@@ -79,6 +79,7 @@ import { closeM, confirmDialog, fieldError, openM, refreshUnsavedMarkers } from 
 import {
   fmt,
   fmtD,
+  fmtPaperD,
   getBookCurrencyCode,
   getSym,
   normalizeCurrencyCode,
@@ -472,7 +473,7 @@ function renderInvoices() {
           ${fromWebsite && statusRaw === 'draft'
     ? `<button class="btn sm gold" onclick="viewInvoice(${jsArg(inv.id)})">Check and send</button>`
     : `<button class="btn sm" onclick="viewInvoice(${jsArg(inv.id)})">View</button>`}
-          <button class="btn sm ink" onclick="openCreateInvoice(null,${jsArg(inv.id)})">Edit</button>
+          <button class="btn sm" onclick="openCreateInvoice(null,${jsArg(inv.id)})">Edit</button>
         </div>
       </div>
     </div>`;
@@ -1468,20 +1469,20 @@ function renderInvoiceSplitPanel(inv, ownerBookId) {
   if (split.length < 2) { el.style.display = 'none'; el.innerHTML = ''; return; }
 
   const cur = inv.currency || (BOOKS[ownerBookId] || getBook()).currency;
-  const rows = split.map(r => `<div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:var(--stroke-hair) solid var(--line);">
-      <span style="color:var(--text2);">${escapeHtml(r.title)}<span style="color:var(--text3);font-size:var(--text-xs);margin-left:6px;">${Math.round(r.share * 100)}%</span></span>
+  const rows = split.map(r => `<div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--os-hair);">
+      <span style="color:var(--os-second);">${escapeHtml(r.title)}<span style="color:var(--os-muted);font-size:12.5px;margin-left:6px;">${Math.round(r.share * 100)}%</span></span>
       <span class="mono-num" style="font-weight:600;white-space:nowrap;">${fmt(r.total, cur)}</span>
     </div>`).join('');
 
   el.style.display = '';
-  el.innerHTML = `<div style="background:var(--cream);border:var(--stroke-hair) solid var(--line);border-radius:var(--r3);padding:14px 18px;margin-bottom:18px;">
-      <div style="font-size:var(--text-2xs);font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--text3);margin-bottom:8px;">What each title earned on this invoice</div>
+  el.innerHTML = `<div style="background:var(--os-ground);border:1px solid var(--os-hair);border-radius:var(--os-r-tile);padding:14px 18px;margin-bottom:18px;">
+      <div style="font-size:12.5px;font-weight:700;color:var(--os-muted);margin-bottom:8px;">What each title earned on this invoice</div>
       ${rows}
       <div style="display:flex;justify-content:space-between;gap:12px;padding:8px 0 0;">
-        <span style="color:var(--text3);font-size:var(--text-sm);">Invoice total</span>
+        <span style="color:var(--os-muted);font-size:13px;">Invoice total</span>
         <span class="mono-num" style="font-weight:700;white-space:nowrap;">${fmt(inv.total || 0, cur)}</span>
       </div>
-      <div style="font-size:var(--text-xs);color:var(--text3);line-height:1.6;margin-top:8px;">Any discount and tax are shared out in proportion to each title's lines, so these add up to the invoice total. Not shown on the copy the shop receives.</div>
+      <div style="font-size:12.5px;color:var(--os-muted);line-height:1.6;margin-top:8px;">Any discount and tax are shared out in proportion to each title's lines, so these add up to the invoice total. Not shown on the copy the shop receives.</div>
     </div>`;
 }
 
@@ -1672,12 +1673,12 @@ function renderInvoicePaperHTML(inv, { showChase = false } = {}) {
     return `<div class="inv-meta-sub no-print" style="margin-top:4px;">⏰ Reminded ${chase.count === 1 ? 'once' : `${chase.count} times`}${when ? `, last on ${escapeHtml(when)}` : ''}</div>`;
   })();
   const divergedNote = inv.ledgerDivergedAt
-    ? `<div class="inv-meta-sub" style="margin-top:6px;color:var(--red);font-weight:600;">⚠ ledger changed since invoiced — reopen to re-import amounts</div>`
+    ? `<div class="inv-meta-sub" style="margin-top:6px;color:var(--os-text-bad);font-weight:600;">⚠ ledger changed since invoiced — reopen to re-import amounts</div>`
     : '';
 
   const dyn = isDynamicStripeLink(inv);
-  const testBadge = (dyn && inv.stripe.livemode === false) ? `<span style="display:inline-block;margin-left:8px;background:var(--red-bg);color:var(--red);font-size:var(--text-3xs);font-weight:700;letter-spacing:.16em;text-transform:uppercase;padding:3px 8px;border-radius:var(--r-pill);">Test mode</span>` : '';
-  const dynBadge = dyn ? `<div style="display:inline-flex;align-items:center;gap:6px;background:var(--surface-inverse);color:var(--gold-text);font-size:var(--text-3xs);font-weight:700;letter-spacing:.18em;text-transform:uppercase;padding:5px 12px;border-radius:var(--r-pill);margin-bottom:10px;">✓ Stripe checkout · exact amount${testBadge ? ' ' : ''}${testBadge}</div>` : '';
+  const testBadge = (dyn && inv.stripe.livemode === false) ? `<span style="display:inline-block;margin-left:8px;background:var(--os-red);color:var(--os-text-bad);font-size:12.5px;font-weight:700;padding:3px 8px;border-radius:var(--os-r-pill);">Test mode</span>` : '';
+  const dynBadge = dyn ? `<div style="display:inline-flex;align-items:center;gap:6px;background:var(--os-inset);color:var(--os-ink);font-size:12.5px;font-weight:700;padding:5px 12px;border-radius:var(--os-r-pill);margin-bottom:10px;">✓ Stripe checkout · exact amount${testBadge ? ' ' : ''}${testBadge}</div>` : '';
   const payCopy = dyn
     ? `Click below to pay <strong>${fmt(inv.total || 0, cur)}</strong> via Stripe Checkout.`
     : `Click below to pay <strong>${fmt(inv.total || 0, cur)}</strong> securely, or scan the QR with your phone.`;
@@ -1736,12 +1737,12 @@ function renderInvoicePaperHTML(inv, { showChase = false } = {}) {
       </div>
       <div>
         <label>Issue date</label>
-        <strong>${fmtD(inv.date)}</strong>
-        ${inv.dueDate ? `<div class="inv-meta-sub">Due ${fmtD(inv.dueDate)}</div>` : ''}
+        <strong>${fmtPaperD(inv.date)}</strong>
+        ${inv.dueDate ? `<div class="inv-meta-sub">Due ${fmtPaperD(inv.dueDate)}</div>` : ''}
       </div>
       <div>
         <label>Amount due</label>
-        <strong style="color:${statusCls === 'paid' ? '#1d7a4a' : '#0e0c0a'};font-size:var(--text-lg);">${fmt(inv.total || 0, cur)}</strong>
+        <strong style="color:${statusCls === 'paid' ? '#1d7a4a' : '#0e0c0a'};font-size:19px;">${fmt(inv.total || 0, cur)}</strong>
         <div class="inv-meta-sub">${totalQty} item${totalQty === 1 ? '' : 's'}</div>
         ${settlesLine}
         ${chaseNote}
@@ -1958,7 +1959,7 @@ function invoiceEmailPlainText(inv) {
   return [
     `Hi ${inv.storeContact || inv.storeName || 'there'},`,
     ``,
-    `Your invoice ${inv.num} for ${fmt(inv.total || 0, cur)} is below. Issued ${fmtD(inv.date)}${inv.dueDate ? ', due ' + fmtD(inv.dueDate) : ''}.`,
+    `Your invoice ${inv.num} for ${fmt(inv.total || 0, cur)} is below. Issued ${fmtPaperD(inv.date)}${inv.dueDate ? ', due ' + fmtPaperD(inv.dueDate) : ''}.`,
     payUrl ? `` : null,
     payUrl ? `Pay securely online${isDynamicStripeLink(inv) ? ' (exact amount via Stripe)' : ''}: ${payUrl}` : null,
     inv.notes ? `` : null,
@@ -2017,7 +2018,7 @@ function buildInvoiceEmailHTML(inv) {
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;border-top:1px solid #eadfca;border-bottom:1px solid #eadfca;margin-bottom:22px;">
           <tr>
             <td style="padding:16px 12px 16px 0;vertical-align:top;width:45%;"><div style="font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#6b6459;font-weight:700;margin-bottom:6px;">Billed to</div><div style="font-weight:700;">${escapeHtml(inv.storeName || '—')}</div><div style="font-size:12px;line-height:1.5;color:#756e64;margin-top:4px;">${billedTo}</div></td>
-            <td style="padding:16px 12px;vertical-align:top;"><div style="font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#6b6459;font-weight:700;margin-bottom:6px;">Issue date</div><div style="font-weight:700;">${fmtD(inv.date)}</div>${inv.dueDate ? `<div style="font-size:12px;color:#756e64;margin-top:4px;">Due ${fmtD(inv.dueDate)}</div>` : ''}</td>
+            <td style="padding:16px 12px;vertical-align:top;"><div style="font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#6b6459;font-weight:700;margin-bottom:6px;">Issue date</div><div style="font-weight:700;">${fmtPaperD(inv.date)}</div>${inv.dueDate ? `<div style="font-size:12px;color:#756e64;margin-top:4px;">Due ${fmtPaperD(inv.dueDate)}</div>` : ''}</td>
             <td align="right" style="padding:16px 0 16px 12px;vertical-align:top;"><div style="font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#6b6459;font-weight:700;margin-bottom:6px;">Amount due</div><div style="font-size:22px;font-weight:800;color:#0e0c0a;">${fmt(inv.total || 0, cur)}</div></td>
           </tr>
         </table>

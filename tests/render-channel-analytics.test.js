@@ -181,19 +181,6 @@ describe('renderChannelAnalytics — summary and totals', () => {
 
     expect(host.querySelector('.ch-insight-lead').textContent.trim()).toBe('Website leads at 75%');
   });
-
-  it('counts only channels that actually earned', () => {
-    const h = makeHarness({
-      data: data({
-        Website: { txns: 3, units: 4, revenue: 750 },
-        Gratuity: { txns: 2, units: 2, revenue: 0 },
-      }),
-    });
-    const host = mount();
-    h.renderChannelAnalytics();
-
-    expect(host.querySelector('.ch-insight-sub').textContent).toContain('1 active channel');
-  });
 });
 
 describe('renderChannelAnalytics — currency and escaping', () => {

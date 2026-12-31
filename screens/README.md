@@ -38,6 +38,6 @@ around can't reach.
 
 ## Corners
 
-Screen style sheets read corner sizes from the `--corner-*` variables in `src/styles/system.css`
-(`scripts/check-corners.mjs`, `tests/corners.test.js`). Sign-in, Open Call, Shipping, the Tax Centre and printed or
-emailed paper keep their own typed sizes.
+Screen style sheets read corner sizes from the `--os-r-*` variables in `src/styles/one-style.css` and `base.css`
+(`scripts/check-corners.mjs`, `tests/corners.test.js`). Sign-in, Open Call and printed or emailed paper keep their own
+typed sizes.

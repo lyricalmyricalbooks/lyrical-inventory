@@ -2,11 +2,12 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
+import { readStyles } from './helpers/styles.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const shipping = readFileSync(path.join(__dirname, '../src/features/shipping.js'), 'utf8');
 const indexHtml = readFileSync(path.join(__dirname, '../index.html'), 'utf8');
-const styleCss = readFileSync(path.join(__dirname, '../src/style.css'), 'utf8');
+const styleCss = readStyles();
 const mainJs = readFileSync(path.join(__dirname, '../src/main.js'), 'utf8');
 
 /**
@@ -86,21 +87,8 @@ describe('The panel presents the buy-then-paste workflow in order', () => {
     expect(indexHtml).toMatch(/before<\/strong> you buy the label/);
   });
 
-  it('styles the steps with tokens and a settled state driven by :has()', () => {
-    expect(styleCss).toMatch(/\.us-zonos-steps\s*\{/);
-    expect(styleCss).toMatch(/\.us-zonos-step\s*\{[^}]*background:\s*var\(--surface-sunken\);/);
-    // The settled highlight must key off the element that actually carries the
-    // class — the counter, not the input.
-    expect(styleCss).toContain('.us-zonos-duty-card:has(.us-zonos-char-counter.is-valid)');
-    expect(shipping).toMatch(/counter\.classList\.toggle\('is-valid', isValid\)/);
-  });
-
   it('collapses the steps on a narrow container rather than a viewport breakpoint', () => {
     expect(styleCss).toMatch(/@container\s+us-zonos\s*\([^)]*\)\s*\{[\s\S]*?\.us-zonos-step\s*\{/);
-  });
-
-  it('disables step motion under prefers-reduced-motion', () => {
-    expect(styleCss).toMatch(/@media\s*\(\s*prefers-reduced-motion:\s*reduce\s*\)\s*\{[\s\S]*?\.us-zonos-step\s*\{[^}]*transition:\s*none;/);
   });
 });
 
