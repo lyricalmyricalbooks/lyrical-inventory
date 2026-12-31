@@ -73,6 +73,7 @@ Tie suggestions to what just changed: lead with any edge case, offline-sync risk
 > - **Serverless Backend:** Firebase Firestore database and static hosting on GitHub Pages. No server or secret keys in client code.
 > - **Offline Resilience:** Must work fully offline (PWA) and synchronize local queue states later.
 > - **Local helper server:** `backend/server.js` (`npm run dev:backend`) is a local helper for carrier and email APIs; its keys stay in `backend/.env`, never in client code.
+> - **Load on demand:** Shipping, the Tax Centre and receipts are fetched after start-up. Reach them only through their `src/features/*-door.js`; importing the file itself puts it back in the first download (`tests/lazy-screens.test.js` fails).
 > - **Layout:** feature code lives in `src/features/`, shared helpers in `src/lib/`; `src/main.js` is the wiring hub, so don't grow it.
 
 > [!WARNING]

@@ -52,19 +52,11 @@ import {
   undoSubscriptionLogEntry,
 } from '../lib/subscription-monitor.js';
 import { dismissAppAlert, pushAppAlert } from '../lib/app-alert.js';
+import { _warmGeminiModelCache } from '../lib/gemini-quota.js';
 import {
-  _localReceiptCell,
-  autoAttachLearnedSubscriptionReceipts,
-  backfillMissingGmailReceipts,
-  clearReceiptScanReview,
-  getPendingWebcamReceipt,
-  getWaitingReceiptDrafts,
-  loadReceiptFolderHandle,
-  resolveLocalReceiptFile,
-  saveReceiptBestEffort,
-  setPendingWebcamReceipt,
-  warmReceiptScan,
-  _warmGeminiModelCache,
+  _localReceiptCell, autoAttachLearnedSubscriptionReceipts, backfillMissingGmailReceipts, clearReceiptScanReview,
+  getPendingWebcamReceipt, getWaitingReceiptDrafts, loadReceiptFolderHandle, resolveLocalReceiptFile,
+  saveReceiptBestEffort, setPendingWebcamReceipt, warmReceiptScan
 } from './receipts.js';
 import { openM, closeM, confirmDialog } from '../lib/modal.js';
 import { renderShippingReconciliationWorklist } from './shipping-orders.js';

@@ -25,6 +25,19 @@
 // `call` and the stubs then resolve to undefined rather than rejecting, so a
 // tap or a start-up step doesn't leave an unhandled error behind; `get` still
 // rejects, for callers that need to know.
+/**
+ * A file dragged onto a screen that is still loading. The browser opens a dropped file unless it is told not to at once, and
+ * empties the drop as soon as the handler returns, so both are dealt with here and the screen gets the files when it arrives.
+ */
+function keepDrop(arg) {
+  if (arg?.type !== 'dragover' && arg?.type !== 'drop') return arg;
+  arg.preventDefault();
+  if (arg.type !== 'drop' || !arg.dataTransfer?.files?.length || typeof DataTransfer !== 'function') return arg;
+  const dataTransfer = new DataTransfer();
+  for (const file of arg.dataTransfer.files) dataTransfer.items.add(file);
+  return { type: 'drop', dataTransfer, target: arg.target, currentTarget: arg.currentTarget, preventDefault() {}, stopPropagation() {} };
+}
+
 export function lazyFeature(load, names, {
   target = typeof window === 'undefined' ? null : window,
   onError = null,
@@ -59,7 +72,7 @@ export function lazyFeature(load, names, {
 
   const stubs = {};
   for (const name of names) {
-    stubs[name] = (...args) => call(name, ...args);
+    stubs[name] = (...args) => call(name, ...args.map(keepDrop));
   }
 
   return { get, call, stubs, module: () => mod };

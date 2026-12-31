@@ -78,7 +78,7 @@ describe('bulk reimbursement never adds currencies together', () => {
     ]);
   });
   it('is used for the request summary', () => {
-    expect(receiptsSrc).toContain("totalsByCurrency(items, cur).map(t => fmt(t.total, t.code)).join(' + ')");
+    expect(read('src/features/book-expenses.js')).toContain("totalsByCurrency(items, cur).map(t => fmt(t.total, t.code)).join(' + ')");
   });
 });
 

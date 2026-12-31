@@ -50,7 +50,7 @@ import { friendlyOpenRouterError, runOpenRouterTurn } from '../lib/openrouter-ch
 import { claudeOn, friendlyClaudeError, runClaudeTurn, withClaude } from '../lib/claude-chat.js';
 import { friendlyVertexError, runVertexTurn, shortVertexModelLabel, vertexOn } from '../lib/vertex-chat.js';
 import { closeIntelExchange, trimIntelHistory } from '../lib/intel-history.js';
-import { EXPENSE_CATEGORIES } from './receipts.js';
+import { EXPENSE_CATEGORIES } from './book-expenses.js';
 import { _tcGetTripsSummaryAll, saveTaxCenter } from './tax-records.js';
 import { _tcBuildLedger } from './taxcentre.js';
 import { lockedBankPeriodFor } from '../lib/bank-reconcile.js';

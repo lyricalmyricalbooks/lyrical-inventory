@@ -55,7 +55,8 @@ import {
   today,
 } from '../main.js';
 import { BOOKS, BOOK_LIST, states, activeBook, getState, getBook } from '../core/store.js';
-import { renderExpenses, saveReceiptToLocalFile, readShippingFieldsFromReceipt, uploadReceiptToCloud } from './receipts.js';
+import { renderExpenses } from './book-expenses.js';
+import { saveReceiptToLocalFile, readShippingFieldsFromReceipt, uploadReceiptToCloud } from './receipts.js';
 import { isOurCloudReceipt } from '../lib/receipt-storage.js';
 import { openReviewInbox } from './review-inbox.js';
 import { commitRecoveredWebsiteOrder, orders, renderOrders } from './website-orders.js';
@@ -9879,7 +9880,7 @@ async function onInlinePostageChange(inputEl) {
   h.postagePaid = val;
   h.manualPostagePaid = true;
   await window.saveState(bookId);
-  
+
   shipAnalysisRecentlySavedOrderId = orderIdentifier;
   showToast(`Postage cost updated for Order #${h.num}`, 'ok');
   renderShippingAnalysisHub();
@@ -9906,7 +9907,7 @@ async function onInlineShippingPaidChange(inputEl) {
   h.shippingPaid = val;
   h.manualShippingPaid = true;
   await window.saveState(bookId);
-  
+
   shipAnalysisRecentlySavedOrderId = orderIdentifier;
   showToast(`Customer paid amount updated for Order #${h.num}`, 'ok');
   renderShippingAnalysisHub();
@@ -9922,7 +9923,7 @@ async function unlinkManualShippingPaid(bookId, orderIdentifier) {
 
   delete h.manualShippingPaid;
   await window.saveState(bookId);
-  
+
   showToast(`Cleared manual customer paid amount for Order #${h.num}`, 'ok');
   renderShippingAnalysisHub();
 }
@@ -10829,7 +10830,7 @@ function getSmartShippingRecommendations(allOrders, shippoExpenses, optWeightOve
     book = BOOK_LIST.find(b => b.id === activeBookId);
   }
   const bookWeightKg = getWeightInKg(1, book || BOOK_LIST[0]);
-  
+
   const weightOverride = optWeightOverride || getShipWeightOverride();
   let weightKg = bookWeightKg;
   if (weightOverride === 'under_0.5') weightKg = 0.3;
@@ -10839,7 +10840,7 @@ function getSmartShippingRecommendations(allOrders, shippoExpenses, optWeightOve
   else if (weightOverride !== 'default') {
     weightKg = parseFloat(weightOverride) || bookWeightKg;
   }
-  
+
   let bandName = 'Under 0.5 kg';
   if (weightKg >= 2) bandName = 'Over 2 kg';
   else if (weightKg > 1) bandName = '1 - 2 kg';
@@ -10886,7 +10887,7 @@ function getSmartShippingRecommendations(allOrders, shippoExpenses, optWeightOve
         singleCosts.push(v.cost);
       }
     }
-    
+
     const pctFn = typeof getShipRecoPercentile === 'function' ? getShipRecoPercentile : () => 75;
     const pct = pctFn();
 
@@ -11339,7 +11340,7 @@ function buildShippingPnLHtml(allOrders, relevantExpenses, shippoExpenses, bookF
 function buildShippingCarrierScorecardHtml(allOrders, relevantExpenses) {
   // ── 2. Carrier Efficiency Scorecard ──
   const carrierStats = {};
-  
+
   // A. Process linked Shippo expenses
   relevantExpenses.forEach(e => {
     const { provider, service } = parseCarrierInfo(e.desc);
@@ -11432,7 +11433,7 @@ function buildShippingRegionSplitHtml(allOrders, shippoExpenses) {
     const linked = orderNumber ? shippoExpenses.filter(e =>
       e.shippingMatchStatus === 'matched' && normalizeShippingOrderNumber(e.shippingOrderNumber) === orderNumber
     ) : [];
-    
+
     const cost = o.manualPostagePaid
       ? (Number(o.postagePaid) || 0)
       : linked.reduce((sum, e) => sum + (Number(e.baseAmount) || Number(e.amount) || 0), 0);
@@ -11554,7 +11555,7 @@ function buildShippingWeightBandHtml(allOrders, shippoExpenses) {
       const cost = o.manualPostagePaid
         ? (Number(o.postagePaid) || 0)
         : linked.reduce((sum, e) => sum + (Number(e.baseAmount) || Number(e.amount) || 0), 0);
-      
+
       const revenue = Number(o.shippingPaid) || 0;
 
       const band = shipAnalysisWeightBand(weightKg);
@@ -11899,7 +11900,7 @@ function buildShippingLedgerHtml(allOrders, shippoExpenses) {
     const linked = linkedExpensesFor(orderNumber);
 
     const isLinked = linked.length > 0;
-    
+
     // Find if there's a suggested match
     const suggested = orderNumber ? (TAX_CENTER.businessExpenses || []).filter(e =>
       String(e?.ref || '').startsWith('shippo:') &&
@@ -12041,11 +12042,11 @@ function buildShippingLedgerHtml(allOrders, shippoExpenses) {
         <td class="shipping-pnl-money" data-label="Customer paid">
           <div style="display:flex; align-items:center; justify-content:flex-end; gap:6px;">
             ${o.manualShippingPaid ? `<button class="btn sm ghost" onclick="unlinkManualShippingPaid(${jsArg(o.bookId)}, ${jsArg(o.id || o.num)})" title="Clear manual override" aria-label="Clear manual shipping override" style="padding:0 4px; font-size:12.5px; opacity:0.6; min-width: unset; height: auto;">✕</button>` : ''}
-            <input type="number" inputmode="decimal" step="0.01" min="0" 
-              class="inline-postage-input" 
-              value="${(Number(o.shippingPaid) || 0).toFixed(2)}" 
-              data-book-id="${escapeHtml(o.bookId)}" 
-              data-order-id="${escapeHtml(o.id || o.num)}" 
+            <input type="number" inputmode="decimal" step="0.01" min="0"
+              class="inline-postage-input"
+              value="${(Number(o.shippingPaid) || 0).toFixed(2)}"
+              data-book-id="${escapeHtml(o.bookId)}"
+              data-order-id="${escapeHtml(o.id || o.num)}"
               onchange="onInlineShippingPaidChange(this)"
             />
             <span style="font-size:12.5px; color: var(--os-muted); font-weight: 600;">CAD</span>
@@ -12053,11 +12054,11 @@ function buildShippingLedgerHtml(allOrders, shippoExpenses) {
         </td>
         <td class="shipping-pnl-money" data-label="Postage">
           <div style="display:flex; align-items:center; justify-content:flex-end; gap:6px;">
-            <input type="number" inputmode="decimal" step="0.01" min="0" 
-              class="inline-postage-input ${isSavedSuccess ? 'saved-success' : ''}" 
-              value="${postageCostCAD.toFixed(2)}" 
-              data-book-id="${escapeHtml(o.bookId)}" 
-              data-order-id="${escapeHtml(o.id || o.num)}" 
+            <input type="number" inputmode="decimal" step="0.01" min="0"
+              class="inline-postage-input ${isSavedSuccess ? 'saved-success' : ''}"
+              value="${postageCostCAD.toFixed(2)}"
+              data-book-id="${escapeHtml(o.bookId)}"
+              data-order-id="${escapeHtml(o.id || o.num)}"
               onchange="onInlinePostageChange(this)"
             />
             <span style="font-size:12.5px; color: var(--os-muted); font-weight: 600;">CAD</span>
@@ -12088,8 +12089,8 @@ function buildShippingLedgerHtml(allOrders, shippoExpenses) {
     }
     for (let p = startPage; p <= endPage; p++) {
       pageButtons += `
-        <button class="btn sm ${p === currentPage ? 'primary' : 'ghost'}" 
-                onclick="changeShipAnalysisPage(${p})" 
+        <button class="btn sm ${p === currentPage ? 'primary' : 'ghost'}"
+                onclick="changeShipAnalysisPage(${p})"
                 style="min-width:32px; padding:4px 8px;">${p}</button>
       `;
     }
@@ -12281,18 +12282,18 @@ function buildShippingInsightsHtml(allOrders, shippoExpenses, carrierTableHtml, 
           <div style="display:flex; gap:6px; align-items:center; margin-bottom:10px;">
             <div style="flex:1;">
               <span style="font-size:12.5px; color:var(--os-second); display:block; margin-bottom:2px;">Base ($)</span>
-              <input type="number" inputmode="decimal" step="0.50" min="0" value="${currentBase.toFixed(2)}" 
+              <input type="number" inputmode="decimal" step="0.50" min="0" value="${currentBase.toFixed(2)}"
                 onblur="updateManualShippingRates(${jsArg(meta.key)}, 'base', this.value)"
                 style="width:100%; padding:6px 8px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); text-align:right; font-family:var(--os-font); outline:none;" />
             </div>
             <div style="flex:1;">
               <span style="font-size:12.5px; color:var(--os-second); display:block; margin-bottom:2px;">Add-on ($)</span>
-              <input type="number" inputmode="decimal" step="0.50" min="0" value="${currentAddon.toFixed(2)}" 
+              <input type="number" inputmode="decimal" step="0.50" min="0" value="${currentAddon.toFixed(2)}"
                 onblur="updateManualShippingRates(${jsArg(meta.key)}, 'addon', this.value)"
                 style="width:100%; padding:6px 8px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); text-align:right; font-family:var(--os-font); outline:none;" />
             </div>
           </div>
-          <button class="btn sm ghost" onclick="applySmartShippingRates(${jsArg(meta.key)}, ${recoBase}, ${recoAddon})" 
+          <button class="btn sm ghost" onclick="applySmartShippingRates(${jsArg(meta.key)}, ${recoBase}, ${recoAddon})"
             style="width:100%; font-size:12.5px; padding:4px; border-radius:var(--os-r-field); text-align:center; font-weight:600; display:flex; align-items:center; justify-content:center; gap:4px; height:28px; border:1px dashed var(--os-hair); cursor:pointer;">
             ⚡ Apply Recommended
           </button>
@@ -12311,7 +12312,7 @@ function buildShippingInsightsHtml(allOrders, shippoExpenses, carrierTableHtml, 
   const activeBookIdForWeight = shipAnalysisBookFilter;
   const filteredBookForWeight = activeBookIdForWeight !== 'all' ? BOOK_LIST.find(b => b.id === activeBookIdForWeight) : null;
   const bookWeightKg = getWeightInKg(1, filteredBookForWeight || BOOK_LIST[0]);
-  
+
   const weightOverride = getShipWeightOverride();
   const recoMode = getShipRecoMode();
   const recoPercentile = getShipRecoPercentile();
@@ -12426,14 +12427,14 @@ function buildShippingInsightsHtml(allOrders, shippoExpenses, carrierTableHtml, 
                 <option value="over_2" ${weightOverride === 'over_2' ? 'selected' : ''}>Over 2 kg (2.5 kg)</option>
                 <option value="custom" ${!['default','under_0.5','0.5_1','1_2','over_2'].includes(weightOverride) ? 'selected' : ''}>Custom Weight...</option>
               </select>
-              <input id="ship-reco-custom-weight-input" type="number" inputmode="decimal" step="0.1" min="0.01" value="${!['default','under_0.5','0.5_1','1_2','over_2'].includes(weightOverride) ? parseFloat(weightOverride).toFixed(2) : bookWeightKg.toFixed(2)}" 
+              <input id="ship-reco-custom-weight-input" type="number" inputmode="decimal" step="0.1" min="0.01" value="${!['default','under_0.5','0.5_1','1_2','over_2'].includes(weightOverride) ? parseFloat(weightOverride).toFixed(2) : bookWeightKg.toFixed(2)}"
                 onchange="onShipRecoCustomWeightChange(this.value)"
                 style="display:${!['default','under_0.5','0.5_1','1_2','over_2'].includes(weightOverride) ? 'inline-block' : 'none'}; width:60px; padding:3px 6px; font-size:12.5px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); text-align:right; font-family:var(--os-font); outline:none; margin-left:4px;" />
               <span style="font-size:12.5px; color:var(--os-muted); font-weight:400; margin-left:4px;">(${recoData.bandName})</span>
             </div>
-            
+
             <div style="border-left:1px solid var(--os-hair); height:16px;"></div>
-            
+
             <div style="display:flex; align-items:center; gap:4px;">
               <span style="font-size:14px;">⚙️</span> Methodology:
               <select id="ship-reco-mode-select" onchange="onShipRecoModeChange(this.value)" style="padding:4px 8px; font-size:12.5px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); outline:none; font-weight:600; cursor:pointer; margin-left:4px;">
@@ -12709,7 +12710,7 @@ function downloadFilteredShippingLedgerCSV() {
   // table it was exported from — the worst kind of wrong number, because it is
   // the one that gets sent to an accountant.
   const shippoExpenses = (TAX_CENTER.businessExpenses || []).filter(isPostageExpense);
-  
+
   // ⚡ Bolt Optimization: Pre-compute shippoExpenses by order number for O(1) lookups
   // replacing repeated O(N) array traversals (filter) in the filter and aggregate loops below.
   const shippoExpensesByOrder = new Map();
@@ -12813,7 +12814,7 @@ function downloadFilteredShippingLedgerCSV() {
     const carrier = o.manualPostagePaid
       ? 'Manual Override'
       : (linked.length > 0 ? parseCarrierInfo(linked[0].desc).provider : 'Unlinked');
-    
+
     const region = REGION_LABELS[shipmentRegion(o.shipCountry)];
     const ref = linked.length > 0 ? linked[0].ref : (o.manualPostagePaid ? 'Manual Override' : 'Unlinked');
 

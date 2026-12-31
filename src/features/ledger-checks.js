@@ -19,9 +19,9 @@ import { escapeHtml } from '../lib/html.js';
 import { roundCents } from '../lib/money.js';
 import { moneyLinkHtml, bankSnapshot } from './money-links.js';
 import { renderTaxCenter, taxCentre } from './taxcentre-door.js';
-import { saveTaxCenter } from './tax-records.js';
+import { _setExpenseAmount, saveTaxCenter } from './tax-records.js';
 import { openEditExpense } from './tax-entries.js';
-import { _setExpenseAmount, openGmailFinder } from './receipts.js';
+import { receipts } from './receipts-door.js';
 import { voidHistEntry, unvoidHistEntry } from './sales-ledger.js';
 import { expensesRepaidBySettlement } from '../lib/receipt-storage.js';
 import '../styles/pages/ledger-checks.css';
@@ -708,7 +708,7 @@ async function searchEmail(id) {
   const at = Date.parse(`${f.search.date}T12:00:00Z`);
   const day = (offset) => (Number.isFinite(at) ? new Date(at + offset * 86400000).toISOString().slice(0, 10) : '');
   if (typeof window.switchTab === 'function') window.switchTab('receipts');
-  const opened = await openGmailFinder({ query: f.search.query, from: day(-7), to: day(3) });
+  const opened = await receipts.call('openGmailFinder', { query: f.search.query, from: day(-7), to: day(3) });
   if (!opened) showToast('Could not open the Gmail finder. Open Receipts › Email Receipt Import and search for the shop there.', 'warn', 5000);
 }
 

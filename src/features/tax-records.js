@@ -4,6 +4,7 @@ import { renderTaxCenter } from './taxcentre-door.js';
 import { TAX_CENTER, isAuthor, _fxRateCache, today, loadTaxCenter, $ } from '../main.js';
 import { newRecurringId, recurringDueCharges, firstUnpostedCharge, normalizeRecurring } from '../lib/recurring.js';
 import { roundCents } from '../lib/money.js';
+import { findSubscriptionDoubles } from '../lib/subscription-receipts.js';
 import { datedCadRate } from '../lib/sale-fx.js';
 import { canonicalExpenseCategory } from '../lib/expense-categories.js';
 
@@ -242,6 +243,23 @@ function tcCloseTripDropdown(inputId) {
   if (btn?.classList.contains('tc-trip-dropdown-btn')) btn.setAttribute('aria-expanded', 'false');
 }
 
+/**
+ * Expenses filed beside a subscription charge for the same payment, so the
+ * cost is in the books twice — see findSubscriptionDoubles.
+ */
+function subscriptionDoubleEntries() {
+  return findSubscriptionDoubles(TAX_CENTER.recurring || [], TAX_CENTER.businessExpenses || []);
+}
+
+/** Change a ledger line's amount and its value in the base currency with it. */
+function _setExpenseAmount(row, value) {
+  const baseCur = (TAX_CENTER.settings?.baseCurrency || 'CAD').toUpperCase();
+  row.amount = value;
+  if (row.fxRate) row.baseAmount = roundCents(value * row.fxRate);
+  else if (String(row.currency || baseCur).toUpperCase() === baseCur) row.baseAmount = value;
+  else { row.baseAmount = null; row.fxMissing = true; }
+}
+
 export {
   saveTaxCenter,
   _tcEnsureRecurringIds,
@@ -256,4 +274,6 @@ export {
   _tcExpenseBaseAmount,
   _tcGetTripsSummaryAll,
   tcCloseTripDropdown,
+  subscriptionDoubleEntries,
+  _setExpenseAmount,
 };

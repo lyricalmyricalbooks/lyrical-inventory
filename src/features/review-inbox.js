@@ -22,18 +22,9 @@ import {
   summarizeReviewQueue,
 } from '../lib/review-queue.js';
 import { $, isAuthor, refreshAttentionSurfaces, showToast } from '../main.js';
-import {
-  EXPENSE_CATEGORIES,
-  discardReviewedReceipt,
-  editReviewedReceipt,
-  fileReviewedReceipts,
-  hydrateReviewedReceiptEmail,
-  openEmailReceiptImportModal,
-  reviewableReceiptDrafts,
-  settleSubscriptionDouble,
-  subscriptionDoubleEntries,
-  syncShippoForReview,
-} from './receipts.js';
+import { EXPENSE_CATEGORIES } from './book-expenses.js';
+import { receipts, waitingReceipts } from './receipts-door.js';
+import { subscriptionDoubleEntries } from './tax-records.js';
 import { labelReviewEntries, postageOrderChoices } from './shipping-orders.js';
 import { shippingScreen } from './shipping-door.js';
 
@@ -68,7 +59,7 @@ function isNarrow() {
 
 /** What is waiting right now, for the inbox and for the landing page's counts. */
 function reviewQueueSnapshot({ refresh = false } = {}) {
-  const { drafts, isDuplicate, subscriptionMatch, shippoMatch } = reviewableReceiptDrafts({ refresh });
+  const { drafts, isDuplicate, subscriptionMatch, shippoMatch } = waitingReceipts({ refresh });
   const entries = labelReviewEntries();
   const doubles = subscriptionDoubleEntries();
   const items = buildReviewQueue({ receiptDrafts: drafts, isDuplicate, subscriptionMatch, shippoMatch, labels: entries, doubles });
@@ -400,7 +391,7 @@ function maybeHydrateSelectedShippoEmail(selected) {
   const msgId = draft?.msgId || '';
   if (!msgId || _hydratedMsgIds.has(msgId)) return;
   _hydratedMsgIds.add(msgId);
-  hydrateReviewedReceiptEmail(draft).then(changed => {
+  receipts.call('hydrateReviewedReceiptEmail', draft).then(changed => {
     if (changed && reviewInboxIsOpen()) renderReviewInbox({ focusDetail: false });
   }).catch(() => {});
 }
@@ -553,7 +544,7 @@ async function fileOne(key) {
   if (!row?.draft) return;
   const { item, draft } = row;
   const sub = item.subscription;
-  const counts = await fileReviewedReceipts([draft]);
+  const counts = await receipts.call('fileReviewedReceipts', [draft]);
   if (!counts) { showToast('That receipt is no longer waiting.', 'warn'); }
   else if (counts.saved === false) showToast('Could not save your books — nothing was removed. Please try again.', 'err');
   else if (counts.attachFailed) showToast(draft._attachError || 'Could not save the receipt file locally or to cloud storage. Unlock your folder or reconnect and try again.', 'err');
@@ -579,7 +570,7 @@ async function fileAllReady() {
   );
   if (!ok) return;
   const drafts = ready.map(i => _rows.get(i.key)?.draft).filter(Boolean);
-  const counts = await fileReviewedReceipts(drafts);
+  const counts = await receipts.call('fileReviewedReceipts', drafts);
   if (!counts) { showToast('Those receipts are no longer waiting.', 'warn'); }
   else if (counts.saved === false) { showToast('Could not save your books — nothing was removed. Please try again.', 'err'); }
   else {
@@ -607,26 +598,26 @@ async function discardOne(key) {
     { title: 'Not a business cost', okLabel: 'Leave it out', danger: true },
   );
   if (!ok) return;
-  await discardReviewedReceipt(row.draft);
+  await receipts.call('discardReviewedReceipt', row.draft);
   await afterChange(key);
 }
 
 async function setSeparate(key, separate) {
   const draft = _rows.get(key)?.draft;
-  if (!draft || !editReviewedReceipt(draft, 'notSubscription', separate)) return;
+  if (!draft || !receipts.call('editReviewedReceipt', draft, 'notSubscription', separate)) return;
   renderReviewInbox({ focusDetail: true });
   refreshAttentionSurfaces();
 }
 
 async function setShippoSeparate(key, separate) {
   const draft = _rows.get(key)?.draft;
-  if (!draft || !editReviewedReceipt(draft, 'shippoMode', separate ? 'separate' : '')) return;
+  if (!draft || !receipts.call('editReviewedReceipt', draft, 'shippoMode', separate ? 'separate' : '')) return;
   renderReviewInbox({ focusDetail: true });
   refreshAttentionSurfaces();
 }
 
 async function syncShippo(key) {
-  const res = await syncShippoForReview();
+  const res = await receipts.call('syncShippoForReview') ?? { ok: false };
   if (!res.ok) {
     const msg = res.reason === 'no-key' ? 'Connect Shippo in Settings first.'
       : res.reason === 'offline' ? 'Reconnect to the internet to sync Shippo labels.'
@@ -647,7 +638,7 @@ async function mergeDouble(key) {
     { title: 'Counted twice', okLabel: 'Merge them' },
   );
   if (!ok) return;
-  if (await settleSubscriptionDouble(item.expenseId, { merge: true })) showToast('Merged. That cost is now counted once.', 'ok');
+  if (await receipts.call('settleSubscriptionDouble', item.expenseId, { merge: true })) showToast('Merged. That cost is now counted once.', 'ok');
   else showToast('That pair is no longer in your books, or the change could not be saved.', 'warn');
   await afterChange(key);
 }
@@ -655,7 +646,7 @@ async function mergeDouble(key) {
 async function keepDoubleApart(key) {
   const item = _rows.get(key)?.item;
   if (!item) return;
-  if (await settleSubscriptionDouble(item.expenseId, { merge: false })) showToast('Kept as two separate costs.', 'ok');
+  if (await receipts.call('settleSubscriptionDouble', item.expenseId, { merge: false })) showToast('Kept as two separate costs.', 'ok');
   else showToast('That pair is no longer in your books, or the change could not be saved.', 'warn');
   await afterChange(key);
 }
@@ -708,7 +699,7 @@ const ACTIONS = {
     if (ref) handOffToShipping('openRecoverWebsiteOrder', ref);
   },
   fileAllReady: (_key, btn) => run('fileAllReady', fileAllReady, btn),
-  fullTable() { closeM('review-inbox'); openEmailReceiptImportModal({ review: true }); },
+  fullTable() { closeM('review-inbox'); receipts.call('openEmailReceiptImportModal', { review: true }); },
   linkCertain: () => run('linkCertain', async () => { await shippingScreen.call('linkConfidentShippingMatchesNow'); await afterChange(_selectedKey); }),
   close() { closeM('review-inbox'); },
 };
@@ -733,7 +724,7 @@ function wire() {
       const refs = [...host.querySelectorAll(`[data-ri-shippo-ref][data-ri-key="${CSS.escape(key)}"]:checked`)]
         .map(el => el.dataset.riShippoRef)
         .filter(Boolean);
-      if (!draft || !editReviewedReceipt(draft, 'shippoTargetRefs', refs)) return;
+      if (!draft || !receipts.call('editReviewedReceipt', draft, 'shippoTargetRefs', refs)) return;
       renderReviewInbox();
       const focusBack = host.querySelector(`[data-ri-shippo-ref="${CSS.escape(shippoCb.dataset.riShippoRef)}"][data-ri-key="${CSS.escape(key)}"]`) || $('ri-detail-title');
       focusBack?.focus?.();
@@ -745,7 +736,7 @@ function wire() {
     const draft = _rows.get(key)?.draft;
     const beforeSub = subscriptionShape(_rows.get(key)?.item);
     const beforeShippo = shippoShape(_rows.get(key)?.item);
-    if (!draft || !editReviewedReceipt(draft, field.dataset.riField, field.value)) return;
+    if (!draft || !receipts.call('editReviewedReceipt', draft, field.dataset.riField, field.value)) return;
     // An edit can change what the receipt is — a typed amount that now differs
     // from the subscription's, a subscription chosen, or a date matching a Shippo
     // label. Then the whole pane is redrawn, and the cursor goes back to the box.
@@ -783,9 +774,17 @@ function openReviewInbox({ filter = 'all', key = '' } = {}) {
   _selectedKey = key;
   _view = key ? 'detail' : 'list';
   _returnToInbox = false;
-  reviewableReceiptDrafts({ refresh: true });
+  waitingReceipts({ refresh: true });
   openM('review-inbox');
   renderReviewInbox({ focusDetail: false });
+  // Opened before receipts have loaded: show them as soon as they have.
+  if (!receipts.module()) {
+    receipts.get().then(() => {
+      if (!reviewInboxIsOpen()) return;
+      waitingReceipts({ refresh: true });
+      renderReviewInbox({ focusDetail: false });
+    }, () => undefined);
+  }
 }
 
 export {

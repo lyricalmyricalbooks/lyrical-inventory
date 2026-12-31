@@ -4,7 +4,10 @@
 // one save brings the whole ledger into step.
 import { TAX_CENTER, saveState } from '../main.js';
 import { states } from '../core/store.js';
-import { copyOfReceipt, discardReviewedReceipt, editReviewedReceipt, fileReviewedReceipts, openBankDesk, returnReviewedReceipt, reviewableReceiptDrafts } from '../features/receipts.js';
+import {
+  copyOfReceipt, discardReviewedReceipt, editReviewedReceipt, fileReviewedReceipts, openBankDesk,
+  returnReviewedReceipt, reviewableReceiptDrafts
+} from '../features/receipts.js';
 import { saveTaxCenter } from '../features/tax-records.js';
 import { cleanBankRules } from '../lib/bank-sort.js';
 import { cleanEnterpriseRules } from '../lib/bank-rules.js';
