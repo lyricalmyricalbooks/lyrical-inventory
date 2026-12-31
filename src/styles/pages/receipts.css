@@ -869,6 +869,7 @@ button.email-connected-pill:hover { opacity: .88 }
 .bank-source .finder-note { margin: 0; font: 400 14px/1.5 var(--os-font) }
 .bank-more-body .bank-source { background: var(--os-hover); border-radius: var(--os-r-tile); --on: var(--os-tile) }
 .bank-head.is-clear { background: var(--os-tile); --on: var(--os-inset) }
+.bank-head.is-closed { background: var(--os-mint); --on: var(--os-tile) }
 .bank-tally .bank-tally-title { font: 700 30px/1.15 var(--os-font); letter-spacing: -.035em; color: inherit }
 .bank-tally .bank-tally-sub { font: 400 14px/1.4 var(--os-font); color: inherit }
 .bank-check .finder-period-btn, .bank-seg .bank-seg-btn { min-height: 34px; padding: 0 14px; border: 0; border-radius: var(--os-r-pill); font: 600 13px/1 var(--os-font) }

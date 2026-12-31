@@ -290,7 +290,7 @@ export function sortCharges({ lines = [], expenses = [], links = {}, answers = {
       done.push({ line, as: 'receipt', by: 'you', part: true, expense: allById.get(part), why: 'Part of this receipt, paid in more than one charge' });
       continue;
     }
-    if (as === 'personal' || as === 'transfer' || as === 'cash') { aside.push({ line, as, by: 'you' }); continue; }
+    if (as === 'personal' || as === 'transfer' || as === 'cash' || as === 'author') { aside.push({ line, as, by: 'you' }); continue; }
     if (as === 'subscription') { done.push(kept(line, answers[line.id]?.subId, { by: 'you' })); continue; }
 
     const splitRec = splits?.[line.id];
@@ -648,6 +648,7 @@ export function cleanBankData(saved, { maxLines = 3000 } = {}) {
     refunds: objMap(saved?.refunds),
     recon: objMap(saved?.recon),
     prefs: objMap(saved?.prefs),
+    auto: objMap(saved?.auto),
     splits: objMap(saved?.splits),
     memos: objMap(saved?.memos),
     depositAnswers: objMap(saved?.depositAnswers),
@@ -691,6 +692,8 @@ export function mergeBankData(saved, local) {
     refunds: mergeStamped(s.refunds, l.refunds),
     recon: mergeStamped(s.recon, l.recon),
     prefs: mergeStamped(s.prefs, l.prefs),
+    // What the app did by itself, or would have done, line by line (lib/bank-auto.js).
+    auto: mergeStamped(s.auto, l.auto),
     who: mergeStamped(s.who, l.who),
     rules: mergeEnterpriseRuleArrays(mergeRules(s.rules, l.rules), s.rules, l.rules),
     cursors: { ...(l.cursors || {}), ...(s.cursors || {}) },

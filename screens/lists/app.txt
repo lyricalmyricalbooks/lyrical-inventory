@@ -12,6 +12,7 @@ ask:src/agent/desk.js#action/ask[words built in code]
 ask:src/agent/desk.js#mount/ask[Approve book expense]
 ask:src/features/bank-check.js#onClick/ask[Disconnect *? Charges already here stay. Plaid’s Trial does ]
 ask:src/features/bank-check.js#onClick/ask[Remove every statement line? Your receipts are not touched, ]
+ask:src/features/bank-check.js#reopenMonth/ask[Reopen *?]
 ask:src/features/bigcartel.js#dismissAllBigCartelGaps/ask[Clear the whole list?]
 ask:src/features/bigcartel.js#renumberPlaceholderOrder/ask[Use the real order number]
 ask:src/features/bigcartel.js#stopUsingBigCartel/ask[Stop using Big Cartel?]
@@ -381,6 +382,7 @@ page:pop-up/review-inbox
 page:pop-up/save-book-preset
 page:pop-up/send-books
 page:pop-up/shipping-label
+page:pop-up/shop-box
 page:pop-up/stock-transfer
 page:pop-up/sync-conflicts
 page:pop-up/tc-cat-detail
@@ -451,6 +453,7 @@ popup:index.html#page/div[m-review-inbox]
 popup:index.html#page/div[m-save-book-preset]
 popup:index.html#page/div[m-send-books]
 popup:index.html#page/div[m-shipping-label]
+popup:index.html#page/div[m-shop-box]
 popup:index.html#page/div[m-stock-transfer]
 popup:index.html#page/div[m-sync-conflicts]
 popup:index.html#page/div[m-tc-cat-detail]
@@ -490,6 +493,7 @@ print:src/features/invoices.js
 print:src/features/pos.js
 print:src/features/receipts.js
 print:src/features/shipping.js
+print:src/features/shop-box.js
 print:src/features/taxcentre.js
 print:src/lib/batch-shipping.js
 print:src/lib/hand-label.js

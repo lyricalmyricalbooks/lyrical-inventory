@@ -772,6 +772,17 @@ function automationSignals(ctx, out) {
     });
   }
 
+  // Shops running out, with the next box worked out: one line for all of them.
+  const boxes = Array.isArray(a.shopBoxes) ? a.shopBoxes : [];
+  if (boxes.length) {
+    out.push({
+      id: `orders-shop-boxes:${boxes.map(b => `${b.store}-${b.copies}`).join('|')}`, group: 'orders', status: 'info', icon: '📦',
+      label: boxes.length === 1 ? `A box is ready for ${boxes[0].store}` : `Boxes are ready for ${boxes.length} shops`,
+      detail: `${boxes.slice(0, 3).map(b => `${b.store}: ${b.copies} ${plural(b.copies, 'copy', 'copies')}`).join('. ')}${boxes.length > 3 ? `. And ${boxes.length - 3} more` : ''}. ${boxes.length === 1 ? 'It is' : 'They are'} nearly out. Nothing leaves your count until you send it.`,
+      fix: openAction('shop-boxes', boxes.length === 1 ? 'See the box' : 'See the boxes'),
+    });
+  }
+
   // Months of the bank check that ended with something left: one line on the
   // list, opening the newest. Their charges aren't counted again below.
   const months = Array.isArray(a.bankMonths) ? a.bankMonths : [];

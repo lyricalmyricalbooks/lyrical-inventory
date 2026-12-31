@@ -49,7 +49,7 @@ export const LOOKS = names(`
   bulkCheckChanged bulkQtyChanged clearConLedgerFilter clearConSearchAndFilter clearHistChanFilter goToPayLinkSetup gotoSysBackupPage
   profit.pick reconCancelKey reconClearFilters reconEditKey reconUpdateDefaults reconcileOpenInvoice selectAllChCurrency
   setConLedgerStore setStoresPhoneFilter setThemePreference toggleConGroup toggleConLedgerType toggleConLedgerUnpaid toggleProdCostCalcExpense
-  toggleStoreRow needsYou.toggle store.ask next retry yearEnd.show yearEnd.excel yearEnd.change yearEnd.keep yearEnd.page pack.get pack.receipts pack.year pack.done pack.undone slip.open slip.excel slip.year slip.edit inc.ask inc.edit inc.cat inc.line inc.excel inc.year gst.ask gst.done gst.edit gst.excel gst.group gst.line gst.more gst.period
+  toggleStoreRow needsYou.toggle store.ask box.count box.print next retry yearEnd.show yearEnd.excel yearEnd.change yearEnd.keep yearEnd.page pack.get pack.receipts pack.year pack.done pack.undone slip.open slip.excel slip.year slip.edit inc.ask inc.edit inc.cat inc.line inc.excel inc.year gst.ask gst.done gst.edit gst.excel gst.group gst.line gst.more gst.period
   onBookTitleInput onCampaignSegmentChange onConSearchInput onConsignPaymentCurrencyChange onConsignSaleCurrencyChange onCurrencyModeChange
   onCurrencyRateModeChange onCustomAccentInput onDiscountInput onDiscountTypeChange onExpenseCurrencyChange onInvoiceCurrencyChange
   onInvoiceDueDateChange onInvoiceIssueDateChange onInvoiceStoreChange onManualCurrencyChange onRecoverWebsiteOrderBookChange
@@ -80,7 +80,7 @@ export const BY = {
   sale: names('submitManual fairCharge posConfirmSale ql.log reconcileRecordSale'),
   gift: names('submitGratuity toggleGratuityExpense backfillGratuityExpenses'),
   cost: names('submitExpense submitTaxExpense submitBatchExpenses logExpenseForTrip'),
-  sent_to_shop: names('confirmSend confirmBulkSend'),
+  sent_to_shop: names('confirmSend confirmBulkSend box.send'),
   shop_sold: names('confirmSale approvePendingTransferSale'),
   shop_returned: names('confirmReturn'),
   new_shop: names('addStore'),
@@ -235,6 +235,7 @@ export const OWN = {
   'Keys and passwords': names('clearStoredStripeKey editShippoApiKey savePaymentConfig updateGlobalPaymentMethod toggleBookUseGlobal saveBigCartelSettings ocSaveResendConfig saveAnalyticsUrl'),
   'Signing in and connecting accounts': names('logout tryGoogleLogin connect connectSheets disconnectSheets disconnectAnalytics authorizeReceiptFolder chooseBackupFolder setupReceiptFolder ocSaveSenderConfig'),
   'Which AI answers': names('tc.claudeCheck tc.claudeOn tc.vertexRefresh tc.vertexSelect tc.vertexTest tc.vertexToggle'),
+  'Putting a shop\'s box off': names('box.not'),
   'Counting what is really on the shelf': names('yearEnd.count yearEnd.cost yearEnd.save fair.settle'),
   'What the tax return says': names('gst.dates gst.fill gst.how gst.none gst.own gst.since gst.undo gst.use inc.map inc.own inc.type slip.home slip.who slip.back'),
   'Only tries a connection': names(`

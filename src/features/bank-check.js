@@ -94,8 +94,11 @@ import { spotlight, findByData, trailHtml } from './money-links.js';
 import { shopHistory, guessCharge, planReview, splitPersonalFirst, publishingWordCategory, shopKey, bankAiPrompt, bankAiSchema, readBankAi, aiExamples, AI_BATCH, ASK_ABOVE_DEFAULT, RECEIPT_WAIT_DAYS } from '../lib/bank-brain.js';
 import { comboMatches, partMatches, refundPairs, accountsHeld, monthsHeld, monthCheck, accountOf } from '../lib/bank-combine.js';
 import { bankDay } from '../lib/bank-day.js';
-import { OPEN_DEPOSITS_KEY, firstStep, hasReceipt, monthBounds, monthOfLine, monthTitle, monthToOpen, monthWords, monthsOfLines, planMonth, stepCount } from '../lib/bank-month.js';
-import { calm, monthActions, monthSteps, renderReceipts, renderStatements, renderStripeAsk, renderTellPreview, renderYes, yesLabel } from '../lib/bank-month-view.js';
+import { autoMode } from '../lib/auto-done.js';
+import { doneForYou, judgeAll, trialResult, whatWasDone } from '../lib/bank-auto.js';
+import { OPEN_DEPOSITS_KEY, firstStep, firstTaxMonth, hasReceipt, missingReceipts, monthBounds, monthOfLine, monthTitle, monthToOpen, monthWords, monthsOfLines, planMonth, stepCount } from '../lib/bank-month.js';
+import { checkBalance, linesToCheck, monthClosed, monthGlance, monthLocks, monthNeeds } from '../lib/month-close.js';
+import { calm, monthActions, monthSteps, renderAutoRules, renderChoice, renderGlance, renderReceipts, renderStatements, renderStripeAsk, renderSure, renderTellPreview, renderYes, yesLabel, yesWords } from '../lib/bank-month-view.js';
 import { askStripe, assignPayouts } from '../lib/bank-stripe-payouts.js';
 import '../styles/pages/bank-check.css';
 
@@ -120,7 +123,7 @@ let data = {
   lines: [], links: {}, linkTimes: {}, answers: {}, who: {}, rules: [], cursors: {},
   gone: {}, ai: {}, combos: {}, parts: {}, refunds: {}, recon: {}, prefs: {},
   splits: {}, memos: {}, depositAnswers: {}, depositLinks: {}, depositCats: {}, shopPaid: {}, noReceipt: {},
-  reconciliations: {}, accountMeta: {}, auditLog: [],
+  reconciliations: {}, accountMeta: {}, auditLog: [], auto: {},
 };
 
 const READY_PREVIEW_COUNT = 5;
@@ -227,6 +230,7 @@ let savingSelf = false;
 function onExternalBankData(uid, next) {
   if (!deps || savingSelf || uid !== uidOf()) return;
   data = cleanBankData(mergeBankData(cleanBankData(next, { maxLines: MAX_LINES }), data), { maxLines: MAX_LINES });
+  judged = null;
   if (host && !filing) render();
 }
 
@@ -266,6 +270,7 @@ function checkPeriodLock(id) {
 }
 
 async function load() {
+  judged = null;
   const uid = uidOf();
   if (loadedFor === uid) {
     const local = readLocal(uid);
@@ -284,6 +289,7 @@ async function load() {
 }
 
 async function save({ replace = false, dropCursor = '' } = {}) {
+  judged = null;
   const uid = uidOf();
   data = cleanBankData(data, { maxLines: MAX_LINES });
   savingSelf = true;
@@ -356,7 +362,7 @@ async function mountBankCheck(element, dependencies) {
   await load();
   payouts = readPayouts();
   render();
-  explainPayouts();
+  const explained = explainPayouts();
   syncLedger().then(done => {
     const parts = [];
     if (done?.healed) parts.push(healedText(done.healed));
@@ -365,14 +371,14 @@ async function mountBankCheck(element, dependencies) {
     if (!parts.length) return;
     message = parts.join(' ');
     render();
-  }).catch(error => console.warn('[bank-check] ledger filing', error));
+  }).catch(error => console.warn('[bank-check] ledger filing', error)).then(() => explained).then(keepUp).catch(error => console.warn('[bank-check] by itself', error));
   loadPlaid().then(render);
   deps.restoreFoundReceipts?.().then(render, () => {});
   noteOpenDeposits();
   askAiForLeftovers();
 }
 
-const ANSWER_WORD = { business: 'Business', personal: 'Personal', transfer: 'Transfer', cash: 'Business cash', split: 'Part business', subscription: 'Monthly bill', none: 'Not needed', refunded: 'Refunded' };
+const ANSWER_WORD = { business: 'Business', personal: 'Personal', transfer: 'Transfer', cash: 'Business cash', author: 'Author payment', split: 'Part business', subscription: 'Monthly bill', none: 'Not needed', refunded: 'Refunded' };
 const LEVEL_WORD = { sure: 'Sure', likely: 'Likely', guess: 'A guess' };
 const LEVEL_TONE = { sure: 'emerald', likely: 'gold', guess: 'amber' };
 
@@ -861,7 +867,7 @@ function render() {
     })}${renderMonth()}`;
   } else if (pile === 'rules') {
     const ent = enterpriseContext();
-    workspaceHtml = renderEnterpriseRulesView({
+    workspaceHtml = renderAutoRules({ ...autoMode(data.prefs?.auto), limit: askAbove() }) + renderEnterpriseRulesView({
       rules: data.rules,
       draft: ruleDraft,
       preview: rulePreview,
@@ -907,10 +913,10 @@ function render() {
   }
 
   const words = view ? monthWords(view) : null;
-  const top = view ? `<section class="bank-head bm-top${words.clear ? ' is-clear' : ''}" aria-label="${esc(monthTitle(shownMonth))}">
+  const top = view ? `<section class="bank-head bm-top${words.clear ? ' is-clear' : ''}${view.closed ? ' is-closed' : ''}" aria-label="${esc(monthTitle(shownMonth))}">
         <div class="bm-ring">${ringHtml(view.total ? view.answered / view.total * 100 : 100, `${view.answered} of ${view.total} lines have an answer`)}<b aria-hidden="true">${view.answered} of ${view.total}</b></div>
         <div class="bank-tally"><p class="bank-tally-title">${esc(words.title)}</p><p class="bank-tally-sub">${esc(words.sub)}</p></div>
-        <div class="bank-head-actions">${monthActions({ months: monthsOfLines(data.lines), month: shownMonth, name: monthTitle, canSync: banks.length > 0, busy, piles: PILES.map(([value, label]) => [value, label, PILE_NOTE[value]]) })}</div>
+        <div class="bank-head-actions">${monthActions({ months: monthsOfLines(data.lines), month: shownMonth, name: monthTitle, canSync: banks.length > 0, busy, piles: PILES.map(([value, label]) => [value, label, PILE_NOTE[value]]), reopen: monthLocks(view, data.reconciliations).length > 0 })}</div>
       </section>
       ${renderMessage()}` : '';
   host.innerHTML = `
@@ -1015,7 +1021,7 @@ function extraMatches(result, rest) {
 }
 
 /** `inMonth`: the month's own step two, which has said yes to the sure ones already. */
-function renderReview(result, { inMonth = false } = {}) {
+function renderReview(result, { inMonth = false, why = new Map() } = {}) {
   const { review, confirm } = result;
   const bills = review.filter(item => item.bill);
   const rest0 = review.filter(item => !item.bill);
@@ -1025,7 +1031,8 @@ function renderReview(result, { inMonth = false } = {}) {
   const matches = confirm.length + extra.combos.length + extra.parts.length;
   if (!inMonth && !review.length && !confirm.length && !extra.refunds.length) return emptyPile('All caught up', 'Every charge in these dates has an answer. New charges show up here.');
   const series = repeatSeries(data.lines);
-  const ask = plan.ask;
+  // In the month, a sure one the app won't do by itself is asked about here, with the reason.
+  const ask = [...plan.ask, ...(inMonth ? plan.ready.filter(item => why.has(item.line.id)) : [])].map(item => (why.has(item.line.id) ? { ...item, why: why.get(item.line.id) } : item));
   const { possibleBusiness, likelyPersonal } = splitPersonalFirst(ask);
   const renderAskRows = list => (groupShops
     ? sortReviewGroups(groupReview(list), sortState).map(group => (group.items.length > 1 ? groupRow(group, series) : reviewRow(group.items[0], series)))
@@ -1359,6 +1366,7 @@ function reviewRow(item, series = null) {
   else if (recipient) note = `E-transfer to ${recipientLabel(recipient)}. Your answer is remembered for the next ones.`;
   else if (item.noReceipt) note = 'This shop usually sends a receipt, and none came.';
   else if (item.held === 'amount') note = `Over ${money(askAbove(), line.currency)}, so the app asks first.`;
+  else if (item.why) note = `${item.why}.`;
   const kbCls = activeLineId === line.id ? ' is-kb-focus' : '';
   return `<li class="bank-row bank-row-review${kbCls}" data-bank-line="${esc(line.id)}">${lineText(line)}
     ${guessNote(suggest, note, { lineId: line.id, cash, compact: true })}
@@ -1489,6 +1497,11 @@ async function run(kind, task) {
 function onInput(event) {
   const el = event.target;
   if (!el?.matches) return;
+  if (el.matches('[data-bank-balance]')) {
+    typing[el.dataset.account] = { ...typing[el.dataset.account], [el.dataset.bankBalance]: el.value };
+    el.removeAttribute('aria-invalid');
+    return;
+  }
   if (month) {
     if (el.matches('[data-bank-month-start]')) { month.start = el.value; return; }
     if (el.matches('[data-bank-month-end]')) { month.end = el.value; return; }
@@ -1549,6 +1562,12 @@ function onKeydown(event) {
   if (event.key === 'Enter' && input) {
     event.preventDefault();
     if (saveSplit(input.dataset.bankSplitAmount)) commit();
+    return;
+  }
+  const balance = event.target.closest?.('[data-bank-balance]');
+  if (event.key === 'Enter' && balance) {
+    event.preventDefault();
+    checkMonthBalance(balance.dataset.account);
     return;
   }
   if (event.key === 'Escape') {
@@ -1612,8 +1631,9 @@ async function onChange(event) {
   // What a yes to all leaves out. Only the button's words change, so the tick keeps its place.
   if (t.matches?.('[data-bank-yes-pick]')) {
     if (t.checked) unticked.delete(t.dataset.bankYesPick); else unticked.add(t.dataset.bankYesPick);
-    const on = host.querySelectorAll('[data-bank-yes-pick]:checked').length;
-    const button = host.querySelector('[data-bank-yes-all]');
+    const card = t.closest('.bm-card') || host;
+    const on = card.querySelectorAll('[data-bank-yes-pick]:checked').length;
+    const button = card.querySelector('[data-bank-yes-all], [data-bank-sure-all]');
     if (button) { button.textContent = yesLabel(on); button.disabled = !on; }
     return;
   }
@@ -1825,6 +1845,7 @@ async function onChange(event) {
 }
 
 async function commit() {
+  judged = null;
   render();
   const saved = await save();
   if (!saved) render();
@@ -2214,7 +2235,7 @@ function moveBack(id) {
   const recipient = etransferRecipient(line);
   const own = answerOf(data.answers, id);
   if (data.links[id] === 'none') setLink(id, undefined);
-  if (HAND_ANSWERS.includes(own) || own === 'subscription' || own === 'multi_split') {
+  if (HAND_ANSWERS.includes(own) || own === 'author' || own === 'subscription' || own === 'multi_split') {
     cannotKeep.delete(id);
     data.answers[id] = { as: '', at: now };
     if (recipient && answerOf(data.who, recipient) === own) data.who[recipient] = { as: '', at: now };
@@ -2281,7 +2302,7 @@ async function makeSubscription(id) {
   const now = Date.now();
   let count = 0;
   for (const lineId of series.ids) {
-    if (['personal', 'transfer', 'cash', 'split'].includes(answerOf(data.answers, lineId)) || reconciledLineMap(data.reconciliations).has(lineId)) continue;
+    if (['personal', 'transfer', 'cash', 'author', 'split'].includes(answerOf(data.answers, lineId)) || reconciledLineMap(data.reconciliations).has(lineId)) continue;
     data.answers[lineId] = { as: 'subscription', subId: String(sub.id), at: now };
     if (data.links[lineId] === 'none' || data.links[lineId] === 'nomatch') setLink(lineId, undefined);
     count++;
@@ -2330,7 +2351,7 @@ function openMonth() {
 
 function showMonth(month) {
   shownMonth = month;
-  step = ''; message = ''; offer = null; madeSub = ''; undoEntry = null; activeLineId = '';
+  step = ''; message = ''; offer = null; madeSub = ''; undoEntry = null; activeLineId = ''; typing = {};
   unticked.clear(); selectedIds.clear();
   render();
   aiTried = false;
@@ -2345,26 +2366,176 @@ function monthPlan(charges = sorted(), deposits = computeDeposits(), reconMap = 
     month: shownMonth, lines: data.lines, charges, deposits, plan, extra, copies,
     depositAnswers: data.depositAnswers, noReceipt: data.noReceipt, locked: new Set(reconMap.keys()),
     matchedThrough: account => String(latestLockedReconciliation(data.reconciliations, account)?.statementDate || ''),
+    auto: autoNow() === 'off' ? null : { verdicts: verdicts(), done: doneByItself() },
   });
 }
 
+// ── WHAT THE APP DOES BY ITSELF ──────────────────────────────────────────────
+// Everyday costs and exact payments. Two weeks of showing only, then the owner
+// chooses. The rules are lib/auto-done.js; this writes them down and takes them back.
+
+let judged = null;     // every open line judged, until something changes
+let working = false;
+
+/** 'off' until there is something to try it on. */
+function autoNow() {
+  const { mode } = autoMode(data.prefs?.auto);
+  return mode === 'new' ? 'off' : mode;
+}
+const booksReady = () => !deps?.ledgerReady || deps.ledgerReady();
+
+function verdicts() {
+  if (judged) return judged;
+  judged = withEveryDate(() => {
+    const charges = sorted();
+    const rest = charges.review.filter(item => !item.bill);
+    const extra = extraMatches(charges, rest);
+    const { books, states } = enterpriseContext();
+    return judgeAll({
+      charges, deposits: computeDeposits(charges), history: brain().history, limit: askAbove(), lines: data.lines, books, states,
+      plan: planReview(rest.filter(item => !extra.usedLines.has(item.line.id)), { history: brain().history, askAbove: askAbove() }),
+      depositAnswers: data.depositAnswers, locked: new Set(reconciledLineMap(data.reconciliations).keys()), from: firstTaxMonth(),
+    });
+  });
+  // One it did before and the owner changed is never done again.
+  for (const [id, v] of judged) if (v.auto && (data.auto[id]?.done || data.auto[id]?.undone)) judged.set(id, { ...v, auto: false, why: 'You changed this one' });
+  return judged;
+}
+
+const didNow = () => whatWasDone({ charges: withEveryDate(sorted), answers: data.answers, depositAnswers: data.depositAnswers, depositLinks: data.depositLinks });
+const doneByItself = () => (Object.values(data.auto).some(a => a?.done) ? doneForYou(data.auto, didNow(), data.lines) : []);
+
+/** Notes what it would have done, before the owner answers, so the two weeks can be scored. */
+function noteTrial(ids) {
+  let noted = 0;
+  for (const [id, v] of verdicts()) {
+    if (!v.auto || data.auto[id]?.said || (ids && !ids.includes(id))) continue;
+    data.auto[id] = { said: v.code, at: Date.now() };
+    noted++;
+  }
+  return noted;
+}
+
+/** After new lines or a fresh look: does what it may, or notes what it would have done. */
+async function keepUp() {
+  if (!data.lines.length || !booksReady()) return;
+  const { mode } = autoMode(data.prefs?.auto);
+  if (mode === 'off') return;
+  if (mode === 'on') { await doForYou(); return; }
+  if (mode === 'new') data.prefs.auto = { startedOn: localDay(), at: Date.now() };
+  if (noteTrial() || mode === 'new') await save();
+  render();
+}
+
+/** Files and marks what it is sure of. A payment that could not be marked goes back to the questions. */
+async function doForYou() {
+  if (working || filing || autoNow() !== 'on' || !booksReady()) return;
+  const list = [...verdicts().values()].filter(v => v.auto);
+  if (!list.length) return;
+  working = true;
+  try {
+    const at = Date.now();
+    for (const y of list) {
+      const { id } = y;
+      const [what] = yesWords(y);
+      writeYes(y, at);
+      data.auto[id] = {
+        done: true, code: y.code, what, name: y.name || (y.kind === 'match' ? y.row.payee : prettyShop(y.line.description)) || 'Charge',
+        why: y.kind === 'match' && y.row.bestMatch.answer === 'consignment' ? 'Marked paid' : y.why, at,
+      };
+    }
+    audit('by_itself', `Did ${list.length} line(s) by itself`);
+    render();
+    await save();
+    noteOpenDeposits();
+    await syncShopSales();
+    for (const { id, kind, row } of list) {
+      const marks = kind === 'author' || row?.bestMatch.kind === 'invoice';
+      if (marks && deps.payShopSales && !data.shopPaid[id]?.rows?.length) putBack(id);
+    }
+    await syncLedger().catch(error => console.warn('[bank-check] ledger filing', error));
+    await addReceiptsFor(list.filter(y => y.kind === 'charge').map(y => y.id));
+    await save();
+  } finally { working = false; }
+  render();
+}
+
+/** The emailed receipt of a cost it filed goes with it. */
+async function addReceiptsFor(ids) {
+  if (!ids.length || !deps.addFoundReceipt) return;
+  const rows = missingReceipts(withEveryDate(sorted).done, data.noReceipt).filter(r => ids.includes(r.id));
+  for (const [id, found] of foundFor(rows)) {
+    const where = costOf(rows.find(r => r.id === id));
+    const refs = await deps.addFoundReceipt(found.id, where).catch(() => null);
+    if (refs && data.auto[id]) data.auto[id] = { ...data.auto[id], receipt: { id: found.id, where, refs }, at: Date.now() };
+  }
+}
+
+/** Unanswered again, and never done by itself again. */
+function putBack(id) {
+  const at = Date.now();
+  if (isMoneyInLine(lineById(id))) {
+    data.depositAnswers[id] = { value: '', at };
+    data.depositLinks[id] = { id: '', at };
+  } else data.answers[id] = { as: 'review', at };
+  data.auto[id] = { undone: true, at };
+}
+
+async function undoByItself(id) {
+  const a = data.auto[id];
+  if (!a?.done || checkPeriodLock(id)) return;
+  if (a.receipt && !(await Promise.resolve(deps.dropFoundReceipt?.(a.receipt.id, a.receipt.where, a.receipt.refs)).catch(() => false))) {
+    message = 'Could not take the receipt off that cost. Try again when you are connected.';
+    render();
+    return;
+  }
+  putBack(id);
+  audit('undo', `Undid what the app did: ${a.name}`, { lineId: id });
+  message = `${a.name} is under Tell me now.`; offer = null; undoEntry = null;
+  await commit();
+}
+
+async function setAuto(choice) {
+  if (choice !== 'on' && choice !== 'off') return;
+  data.prefs.auto = { ...data.prefs.auto, choice, at: Date.now() };
+  message = choice === 'on' ? 'The app does these for you from now on. Each one has an Undo.' : 'The app asks you about every line.';
+  offer = null; undoEntry = null; step = '';
+  await save();
+  render();
+  await doForYou();
+}
+
+/** New bank lines came in while another page is open. Nothing is drawn. */
+async function doForYouQuietly(dependencies) {
+  deps ||= dependencies;
+  if (!deps.publisher?.()) return;
+  await load();
+  payouts = readPayouts();
+  await explainPayouts();
+  await keepUp();
+}
+
 function renderMonthView(view, { charges, deposits, reconMap }) {
+  view.closed = monthClosed(view, data.reconciliations);
   // A step picked by hand gives way to the next one once it is finished.
   if (step && step === doneAt.step && doneAt.count > 0 && !stepCount(view, step)) step = '';
   const active = step || firstStep(view);
   doneAt = { step: active, count: stepCount(view, active) };
+  const mode = autoNow();
   const currency = baseCurrency();
+  if (view.closed && !step) return renderGlance(view, monthGlance(view, charges, deposits), { name: monthTitle(shownMonth), currency, canOpen: Boolean(deps.openTaxes) });
   const canFind = Boolean(deps.findBankReceipt);
   const found = foundFor(view.receipts);
   let body;
   if (active === 'yes') {
     const side = [renderTellPreview(named(view)), renderReceipts(view, { canFind, currency, found, adding })].filter(Boolean);
-    body = `${renderYes(view, unticked)}${side.length ? `<div class="bm-two">${side.join('')}</div>` : ''}`;
+    body = `${renderYes(view, unticked, mode)}${side.length ? `<div class="bm-two">${side.join('')}</div>` : ''}`;
   } else if (active === 'tell') body = renderTell(view, charges, deposits, reconMap);
   else if (active === 'receipts') body = renderReceipts(view, { all: true, canFind, currency, found, adding });
-  else body = renderStatements(view);
+  else body = renderStatements(view, monthNeeds(view) === 'balance' ? typing : null);
   const stuck = stripeProblem === 'permission' && deposits.all.some(r => r.proc?.processor === 'stripe' && !r.ans);
-  return `${monthSteps(view, active, currency)}${body}${stuck ? renderStripeAsk() : ''}`;
+  const choice = mode === 'choose' ? renderChoice(trialResult(data.auto, didNow())) : '';
+  return `${monthSteps(view, active, currency, mode)}${choice}${body}${stuck ? renderStripeAsk() : ''}`;
 }
 
 let doneAt = { step: '', count: 0 };
@@ -2378,7 +2549,7 @@ function named(view) {
 
 function renderTell(view, charges, deposits, reconMap) {
   if (!view.tell.count && !view.waiting.length) return calm('Nothing to tell', 'Every line this month has an answer.');
-  const settled = new Set(view.yes.flatMap(y => [y.row?.hint?.chargeId, y.id]).filter(Boolean));
+  const settled = new Set([...view.yes, ...view.tell.sure].flatMap(y => [y.row?.hint?.chargeId, y.id]).filter(Boolean));
   const left = { ...charges, review: charges.review.filter(x => !settled.has(x.line.id) || x.hold), confirm: charges.confirm.filter(x => !settled.has(x.line.id)) };
   const asked = new Set(view.tell.deposits.map(r => r.line.id));
   const ready = deposits.ready.filter(r => asked.has(r.line.id)), review = deposits.review.filter(r => asked.has(r.line.id));
@@ -2387,45 +2558,54 @@ function renderTell(view, charges, deposits, reconMap) {
     deposits: { ...none, ready, review, all: [...ready, ...review] }, currency: baseCurrency(), memos: data.memos, depositCats: data.depositCats,
     reconciledMap: reconMap, selectedIds, openMenuId, activeLineId,
   }) : '';
-  return `${money}${renderReview(left, { inMonth: true })}`;
+  const why = new Map(view.tell.ask.filter(x => x.why).map(x => [x.line.id, x.why]));
+  return `${renderSure(view.tell.sure, unticked)}${money}${renderReview(left, { inMonth: true, why })}`;
 }
 
 /** Everything ticked in step one, written down together so one Undo takes it all back. */
-async function sayYes() {
+async function sayYes(which = 'yes') {
   const now = Date.now();
-  const list = monthPlan().yes.filter(y => !unticked.has(y.id));
+  const view = monthPlan();
+  const list = (which === 'sure' ? view.tell.sure : view.yes).filter(y => !unticked.has(y.id));
   if (!list.length) return;
+  if (which === 'yes' && autoNow() !== 'off') noteTrial(list.map(y => y.id));
   recordUndoSnapshot(list.flatMap(y => [y.id, y.charge?.id, y.row?.hint?.chargeId]).filter(Boolean), `yes to ${list.length}`);
-  for (const y of list) {
-    const { id } = y;
-    if (y.kind === 'refund') data.refunds[y.charge.id] = { by: id, at: now };
-    else if (y.kind === 'charge') {
-      const { as, category } = y.item.suggest;
-      data.answers[id] = as === 'business' && category ? { as, cat: category, at: now } : { as, at: now };
-    } else if (y.kind === 'match') {
-      const m = y.row.bestMatch;
-      data.depositAnswers[id] = { value: m.answer || 'payout', at: now };
-      data.depositLinks[id] = { id: m.id, ids: matchedIds(m), label: m.label, pay: true, at: now };
-    } else {
-      const { answer: value, cat, chargeId } = y.row.hint;
-      data.depositAnswers[id] = { value, at: now };
-      if (value === 'other_income') data.depositCats[id] = { value: cat || 'Other Business Income', at: now };
-      if (chargeId) data.refunds[chargeId] = { by: id, at: now };
-    }
-  }
+  for (const y of list) writeYes(y, now);
   audit('yes_all', `Said yes to ${list.length} line(s) in ${monthTitle(shownMonth)}`);
   message = `${list.length} line${list.length === 1 ? '' : 's'} sorted.`; offer = null; madeSub = '';
   await commit();
 }
 
+/** What a yes to this line means, written down. */
+function writeYes(y, now) {
+  const { id } = y;
+  if (y.kind === 'author') data.answers[id] = { as: 'author', books: y.books, at: now };
+  else if (y.kind === 'refund') data.refunds[y.charge.id] = { by: id, at: now };
+  else if (y.kind === 'charge') {
+    const { as, category } = y.item.suggest;
+    data.answers[id] = as === 'business' && category ? { as, cat: category, at: now } : { as, at: now };
+  } else if (y.kind === 'match') {
+    const m = y.row.bestMatch;
+    data.depositAnswers[id] = { value: m.answer || 'payout', at: now };
+    data.depositLinks[id] = { id: m.id, ids: matchedIds(m), label: m.label, pay: true, inv: true, at: now };
+  } else {
+    const { answer: value, cat, chargeId } = y.row.hint;
+    data.depositAnswers[id] = { value, at: now };
+    if (value === 'other_income') data.depositCats[id] = { value: cat || 'Other Business Income', at: now };
+    if (chargeId) data.refunds[chargeId] = { by: id, at: now };
+  }
+}
+
 /** Out of the sure list, and asked about in step two. */
 async function notThis(id) {
   if (checkPeriodLock(id)) return;
-  const y = monthPlan().yes.find(x => x.id === id);
+  const view = monthPlan();
+  const y = [...view.yes, ...view.tell.sure].find(x => x.id === id);
   if (!y) return;
+  if (autoNow() !== 'off') noteTrial([id]);
   const at = Date.now();
   recordUndoSnapshot([id, y.charge?.id].filter(Boolean), y.name);
-  if (y.kind === 'charge') data.answers[id] = { as: 'review', at };
+  if (y.kind === 'charge' || y.kind === 'author') data.answers[id] = { as: 'review', at };
   else {
     if (y.kind === 'refund') data.refunds[y.charge.id] = { no: id, at };
     data.depositAnswers[id] = { value: '', at };
@@ -2491,6 +2671,63 @@ async function findAllReceipts() {
   if (!opened) { message = 'Could not open the Gmail finder. Open the Gmail Finder tab and search for the shop there.'; render(); }
 }
 
+// ── THE LAST NUMBER ──────────────────────────────────────────────────────────
+
+let typing = {};   // account → what is typed, and what the check said
+
+async function checkMonthBalance(account) {
+  const view = monthPlan();
+  if (monthNeeds(view) !== 'balance') { render(); return; }
+  const t = typing[account] = { ...typing[account], say: '', wrong: '', lines: [], compare: false };
+  const copies = new Set(bankCopies(data.lines, { answers: data.answers, links: data.links }).keys());
+  const out = checkBalance({ month: shownMonth, account, lines: data.lines, closing: t.closing, opening: t.opening, reconciliations: data.reconciliations, accountMeta: data.accountMeta, copies });
+  if (out.status === 'closed') {
+    const { recon } = out;
+    data.reconciliations[recon.id] = recon;
+    audit('recon_lock', `Locked ${recon.account} reconciliation through ${recon.statementDate} (${money(recon.endingBalance, baseCurrency())})`, { account, reconId: recon.id });
+    delete typing[account];
+    offer = null; undoEntry = null; step = '';
+    judged = null;
+    await save();
+    const left = monthPlan().accountsOpen;
+    message = left ? `${account} matches. ${left === 1 ? 'One more number' : `${left} more numbers`} to go.` : '';
+    render();
+    return;
+  }
+  if (out.status === 'off') {
+    t.say = `The app has ${money(Math.abs(fromCents(out.differenceCents)), baseCurrency())} ${out.differenceCents > 0 ? 'less' : 'more'} than the statement.`;
+    t.lines = linesToCheck({ month: shownMonth, account, lines: data.lines, differenceCents: out.differenceCents, accountOf })
+      .map(l => ({ ...l, name: prettyShop(l.line.description) || l.line.description }));
+    if (!t.lines.length) t.say += ' Look for a line on the statement that isn’t in the app.';
+    t.compare = true;
+  } else if (out.status === 'opening') {
+    t.wrong = 'opening';
+    t.first = true;
+    t.say = 'This account hasn’t been checked before, so the app needs the balance it started the month with too.';
+  } else if (out.status === 'earlier') {
+    t.say = 'An earlier month of this account isn’t matched yet. Close that one first.';
+  } else if (out.status === 'unreadable') {
+    t.wrong = 'closing';
+    t.say = 'Type the balance as a number, like 642.18.';
+  }
+  render();
+  host.querySelector('[data-bank-balance][aria-invalid="true"]')?.focus();
+}
+
+async function reopenMonth() {
+  const locks = monthLocks(monthPlan(), data.reconciliations);
+  const name = monthTitle(shownMonth);
+  if (!locks.length || (deps.confirm && !await deps.confirm(`Its lines can be changed again. You type the closing balance${locks.length === 1 ? '' : 's'} once more to close it.`, { title: `Reopen ${name}?`, okText: `Reopen ${name}` }))) return;
+  for (const rec of locks) {
+    data.reconciliations[rec.id] = reopenReconciliation(rec, 'Owner reopened');
+    audit('recon_reopen', `Reopened reconciliation ${rec.account} (${rec.statementDate})`, { account: rec.account, reconId: rec.id });
+  }
+  step = ''; offer = null; undoEntry = null; judged = null;
+  message = `${name} is open again.`;
+  await save();
+  render();
+}
+
 function matchStatement(account) {
   selectedAccount = account;
   reconDraft = null;
@@ -2529,11 +2766,14 @@ async function explainPayouts() {
 
 // ── A SHOP'S PAYMENT MARKS ITS SALES PAID ────────────────────────────────────
 
-/** The consignment sales a deposit's yes stands for, or none once that yes is taken back. */
+/** What a yes stands for: the shop's sales or the invoices a deposit pays, or what an author is owed. None once that yes is taken back. */
 function salesPaidBy(depositId) {
+  if (answerOf(data.answers, depositId) === 'author') return (data.answers[depositId].books || []).map(b => `author:${b.bookId}:${b.cents}`);
   const link = data.depositLinks[depositId];
   if (!link?.pay || answerOfDeposit(depositId) !== 'consignment') return [];
-  return matchedIds(link).filter(id => id.startsWith('consale:'));
+  const ids = matchedIds(link), sales = ids.filter(id => id.startsWith('consale:'));
+  // Only a yes given since invoices could be marked from here.
+  return sales.length || !link.inv ? sales : ids.filter(id => id.startsWith('inv:'));
 }
 const answerOfDeposit = id => data.depositAnswers[id]?.value || '';
 
@@ -2546,21 +2786,35 @@ function syncShopSales() {
 
 async function markShopSales() {
   if (!deps?.payShopSales) return '';
-  let paid = 0, owed = 0, changed = false;
-  for (const id of new Set([...Object.keys(data.depositLinks), ...Object.keys(data.shopPaid)])) {
+  const paid = { consale: 0, inv: 0, author: 0 }, owed = { ...paid };
+  let stuck = 0, changed = false;
+  const count = (into, rows) => { for (const r of rows || []) into[String(r.id).split(':')[0]]++; };
+  const authors = Object.keys(data.answers).filter(id => answerOf(data.answers, id) === 'author');
+  for (const id of new Set([...Object.keys(data.depositLinks), ...authors, ...Object.keys(data.shopPaid)])) {
     const want = salesPaidBy(id);
     const key = want.join('+');
     const had = data.shopPaid[id];
     if ((had?.key || '') === key) continue;
-    if (had?.rows?.length) owed += await deps.oweShopSales(had.rows);
-    const rows = want.length ? await deps.payShopSales(want) : [];
+    if (had?.rows?.length) {
+      const back = await deps.oweShopSales(had.rows);
+      count(owed, had.rows.slice(0, back));
+      stuck += had.rows.length - back;
+    }
+    const rows = want.length ? await (want[0].startsWith('consale:') ? deps.payShopSales(want) : deps.payShopSales(want, lineById(id))) : [];
     // Not on this device yet: the next save tries again.
     data.shopPaid[id] = { key: rows ? key : '', rows: rows || [], at: Date.now() };
-    paid += rows?.length || 0;
+    count(paid, rows);
     changed = true;
   }
   if (changed) await save();
-  return [paid ? `${paid} consignment sale${paid === 1 ? '' : 's'} marked paid by the shop.` : '', owed ? `${owed} consignment sale${owed === 1 ? ' is' : 's are'} owed by the shop again.` : ''].filter(Boolean).join(' ');
+  const many = (n, one, more) => (n ? `${n} ${n === 1 ? one : more}` : '');
+  return [
+    many(paid.consale, 'consignment sale marked paid by the shop.', 'consignment sales marked paid by the shop.'),
+    many(paid.inv, 'invoice marked paid.', 'invoices marked paid.'), many(paid.author, 'author payment recorded.', 'author payments recorded.'),
+    many(owed.consale, 'consignment sale is owed by the shop again.', 'consignment sales are owed by the shop again.'),
+    many(owed.inv, 'invoice is unpaid again.', 'invoices are unpaid again.'), many(owed.author, 'author payment taken back.', 'author payments taken back.'),
+    many(stuck, 'had changed since, so it was left as it is.', 'had changed since, so they were left as they are.'),
+  ].filter(Boolean).join(' ');
 }
 
 async function askAiForLeftovers(force = false) {
@@ -2782,6 +3036,9 @@ async function onClick(event) {
   if (ds.bankStep) { step = ds.bankStep; render(); return; }
   if (ds.bankShowMonth) { showMonth(ds.bankShowMonth); return; }
   if ('bankYesAll' in ds) { await sayYes(); return; }
+  if ('bankSureAll' in ds) { await sayYes('sure'); return; }
+  if (ds.bankAutoUndo) { await undoByItself(ds.bankAutoUndo); return; }
+  if (ds.bankAutoSet) { await setAuto(ds.bankAutoSet); return; }
   if (ds.bankYesNo) { await notThis(ds.bankYesNo); return; }
   if (ds.bankFoundYes) { await addFound(ds.bankFoundYes); return; }
   if (ds.bankFoundNo) { await notThisReceipt(ds.bankFoundNo); return; }
@@ -2795,6 +3052,9 @@ async function onClick(event) {
   }
   if ('bankFindAll' in ds) { await findAllReceipts(); return; }
   if (ds.bankMonthMatch) { matchStatement(ds.bankMonthMatch); return; }
+  if (ds.bankBalanceCheck) { await checkMonthBalance(ds.bankBalanceCheck); return; }
+  if ('bankReopenMonth' in ds) { await reopenMonth(); return; }
+  if ('bankTaxes' in ds) { deps.openTaxes(); return; }
   if (ds.bankPile) { selectedIds.clear(); pile = ds.bankPile; message = ''; offer = null; madeSub = ''; undoEntry = null; openMenuId = ''; activeLineId = ''; render(); return; }
 
   // Account cards & Opening Balance editor
@@ -2992,7 +3252,7 @@ async function onClick(event) {
     const depAns = ds.matchAnswer || 'payout';
     data.depositAnswers[id] = { value: depAns, at: now };
     const label = computeDeposits().ready.find(r => r.line.id === id && r.bestMatch?.id === ds.matchId)?.bestMatch.label || '';
-    data.depositLinks[id] = { id: ds.matchId || '', ids: matchedIds(ds.matchId), label, pay: true, at: now };
+    data.depositLinks[id] = { id: ds.matchId || '', ids: matchedIds(ds.matchId), label, pay: true, inv: true, at: now };
     audit('deposit_match', `Accepted deposit match (${depAns}) for ${lineById(id)?.description || id}`, { lineId: id });
     message = 'Deposit matched.';
     await commit();
@@ -3163,7 +3423,7 @@ async function onClick(event) {
     if (isMoneyInLine(line)) {
       const picked = depositPool().filter(x => ids.includes(String(x.id)));
       data.depositAnswers[id] = { value: picked[0]?.answer || 'payout', at: now };
-      data.depositLinks[id] = { ids, id: ids[0], label: picked.length === 1 ? picked[0].label : `${ids.length} matched records`, ...(picked.length === ids.length && picked.reduce((sum, x) => sum + x.cents, 0) === Math.abs(toCents(line.amount)) ? { pay: true } : {}), at: now };
+      data.depositLinks[id] = { ids, id: ids[0], label: picked.length === 1 ? picked[0].label : `${ids.length} matched records`, ...(picked.length === ids.length && picked.reduce((sum, x) => sum + x.cents, 0) === Math.abs(toCents(line.amount)) ? { pay: true, inv: true } : {}), at: now };
     } else if (ids.length === 1) {
       setLink(id, ids[0]);
       data.combos[id] = { at: now };
@@ -3465,7 +3725,7 @@ async function onClick(event) {
   }
   if ('bankClear' in ds) {
     if (deps.confirm && !(await deps.confirm('Remove every statement line? Your receipts are not touched, your bank rules stay, and connected banks can send their charges again.'))) return;
-    data = cleanBankData({ rules: data.rules, who: data.who, accountMeta: data.accountMeta, reconciliations: data.reconciliations, shopPaid: data.shopPaid }, { maxLines: MAX_LINES });
+    data = cleanBankData({ rules: data.rules, who: data.who, accountMeta: data.accountMeta, reconciliations: data.reconciliations, shopPaid: data.shopPaid, prefs: data.prefs, auto: data.auto }, { maxLines: MAX_LINES });
     audit('clear_lines', 'Removed statement lines');
     offer = null;
     if (await save({ replace: true })) message = 'Statement lines removed.';
@@ -3513,7 +3773,7 @@ async function onClick(event) {
       const loginNote = wantLogin.length ? ` ${wantLogin.join(' and ')} ${wantLogin.length === 1 ? 'wants' : 'want'} you to log in again first: press Log in again next to ${wantLogin.length === 1 ? 'it' : 'each'} above.` : '';
       const added = data.lines.length - before;
       const ledger = await syncLedger().catch(() => null);
-      if (added > 0) { shownMonth = ''; explainPayouts(); aiTried = false; setTimeout(() => askAiForLeftovers(), 0); deps.onBankUpdated?.(); }
+      if (added > 0) { shownMonth = ''; explainPayouts().then(keepUp).catch(error => console.warn('[bank-check] by itself', error)); aiTried = false; setTimeout(() => askAiForLeftovers(), 0); deps.onBankUpdated?.(); }
       const filedNote = ledger?.filed ? ` ${ledger.filed} business charge${ledger.filed === 1 ? '' : 's'} filed in your expense ledger.` : '';
       return `${added > 0 ? `${added} new charge${added === 1 ? '' : 's'} came in.` : 'No new charges.'}${filedNote}${unfinished ? ' There are more: press Get new charges again.' : ''}${loginNote}`;
     });
@@ -3723,4 +3983,4 @@ const bankDesk = {
   },
 };
 
-export { mountBankCheck, focusBankLine, focusBankMonth, bankDesk };
+export { mountBankCheck, focusBankLine, focusBankMonth, bankDesk, doForYouQuietly };
