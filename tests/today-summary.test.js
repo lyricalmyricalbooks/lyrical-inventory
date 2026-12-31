@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { salesForDay, unsentSalesForDay } from '../src/lib/today-summary.js';
+import { copiesOnHand, salesForDay, unsentSalesForDay } from '../src/lib/today-summary.js';
 
 const DAY = '2026-10-08';
 const row = (o) => ({ num: 'A1', chan: 'In Person', qty: 1, price: 10, date: DAY, ...o });
@@ -77,6 +77,11 @@ describe('unsentSalesForDay', () => {
     expect(unsentSalesForDay([{ id: 'a', hist: [plain], savedHist: [{ ...plain }] }], day).sales).toBe(0);
     expect(unsentSalesForDay([{ id: 'a', hist: [plain], savedHist: [] }], day).sales).toBe(1);
   });
+});
+
+test('copiesOnHand counts each listed book once and no other saved state', () => {
+  const states = { a: { stock: 51 }, b: { stock: 87 }, practice: { stock: 40 }, all: { stock: 120 } };
+  expect(copiesOnHand([{ id: 'a' }, { id: 'b' }, { id: 'notLoadedYet' }], states)).toBe(138);
 });
 
 test('unitsByStep: copies per step, in the order asked for, ignoring days outside it', async () => {

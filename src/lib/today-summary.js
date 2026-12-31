@@ -81,6 +81,18 @@ export function unsentSalesForDay(books, day) {
 }
 
 /**
+ * Copies on hand across the books given. Goes by the list of books, never by
+ * every saved state: with All books open there is also an empty state kept under
+ * "all", which starts with a whole print run in it.
+ * @param {{ id: string }[]} books
+ * @param {Record<string, { stock?: number }>} states
+ * @returns {number}
+ */
+export function copiesOnHand(books, states) {
+  return books.reduce((n, book) => n + (Number(states[book.id]?.stock) || 0), 0);
+}
+
+/**
  * Copies sold per step of time, for the small bar charts: `keyOf(row)` names the
  * step a row falls in (a day, a month) and `keys` lists the steps to draw, oldest
  * first. Counts the same rows as salesInPeriod.
