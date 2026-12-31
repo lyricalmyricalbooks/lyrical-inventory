@@ -20,8 +20,6 @@
 import { dayLeafHtml, personHtml, renderCustomerTiles } from './bento.js';
 import {
   $,
-  fetchStripePaymentsForReconcile,
-  getReconStripeKey,
   openCallScreen,
   renderCustomersStat,
   sheetsUrl,
@@ -30,6 +28,7 @@ import {
 } from '../main.js';
 import { BOOKS, BOOK_LIST, states } from '../core/store.js';
 import { codeToSymbol } from './pos.js';
+import { fetchStripePaymentsForReconcile, getReconStripeKey } from './stripe-payments.js';
 import { getAllAppliedIds, orders } from './website-orders.js';
 import { parseMarkdownToHtml } from '../lib/markdown.js';
 import { withCampaignFooter, campaignFooterHtml } from '../lib/campaign-footer.js';

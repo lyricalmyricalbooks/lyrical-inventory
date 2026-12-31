@@ -37,7 +37,8 @@ const MAIN_IMPORT_BUDGET = {
   // back into the first download.
   // 10 -> 8 when the Website orders screen moved out to website-orders.js:
   // the scanned order list and the applied-ids cache come from that sibling.
-  'customers.js': 8,
+  // 8 -> 6 when Stripe payments moved out to stripe-payments.js.
+  'customers.js': 6,
   // 23 -> 24 for commitRecoveredWebsiteOrder: the reconciliation worklist can
   // now rebuild a website order the Gmail scan missed, and writing one to the
   // ledger touches the applied-ids cache, the scan memory and the Sheets sync —
@@ -68,7 +69,9 @@ const MAIN_IMPORT_BUDGET = {
   // 16 -> 12 when the Website orders screen moved out to website-orders.js:
   // applyOne, commitRecoveredWebsiteOrder and the scan memory come from that
   // sibling.
-  'bigcartel.js': 12,
+  // 12 -> 6 when the Payments page moved out: the list and its memory come from
+  // payments-list.js and stripe-payments.js.
+  'bigcartel.js': 6,
   // +1 for ensurePdfJs: the printable trip report rasterises PDF receipts, and
   // that primitive stays in main.js. The receipt-file primitives it used to
   // take from main.js now come from receipts.js instead. Dropped again when the
@@ -128,7 +131,7 @@ const MAIN_IMPORT_BUDGET = {
   // links through the Stripe helper and its key, jumps to the POS tab, and
   // shows toasts.
   // 4 -> 3 when the screen moved out to fair-setup.js: the jump went with it.
-  'fair-kit.js': 2,
+  'fair-kit.js': 1,
   // Set at extraction: the coming trips (TAX_CENTER), the role check that hides
   // them from an author, the jump to the POS tab, today and showToast.
   'fair-setup.js': 5,
@@ -147,7 +150,7 @@ const MAIN_IMPORT_BUDGET = {
   // states, defaultState) and writes TAX_CENTER, converts with the FX cache and
   // the live / dated rate fetches, reads the Stripe key, and gates the sweep on
   // the role check; plus showToast / today.
-  'stripe-fees.js': 8,
+  'stripe-fees.js': 6,
   // Set at extraction, one over the default: the register records each line
   // through the shared sale writer (recordOrder, withActiveBook, activeBook,
   // states, saveState, voidHistEntry), repaints history, dashboard and header,
@@ -230,8 +233,13 @@ const MAIN_IMPORT_BUDGET = {
   // Set at extraction: a late invoice is chased through the books' own save,
   // and the test book is left out; the rest is $ / sheetsUrl / showToast / today.
   'payment-reminders.js': 6,
-  // Set at extraction: the Stripe key and showToast.
-  'stripe-links.js': 2,
+  'stripe-links.js': 1,
+  // Set at extraction: a payment becomes a sale through the books' own save, at
+  // the day's exchange rate; the rest is TAX_CENTER, isAuthor and today.
+  'stripe-payments.js': 5,
+  // Set at extraction: the background check that records ready sales and its two
+  // switches stay in main.js until they move too, with the repaints and the jumps.
+  'payments-list.js': 10,
   // Set at extraction, when the bookshops left main.js.
   'bookshops.js': 5,
   'bookshop-sales.js': 8,
@@ -377,6 +385,8 @@ const MIN_EXPORTS = {
   'settings-home.js': 5,
   'payment-reminders.js': 13,
   'stripe-links.js': 3,
+  'stripe-payments.js': 16,
+  'payments-list.js': 16,
   'bookshops.js': 22,
   'bookshop-sales.js': 17,
   'bookshop-ledger.js': 13,

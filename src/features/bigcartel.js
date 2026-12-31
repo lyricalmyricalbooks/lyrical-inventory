@@ -17,13 +17,7 @@
 // time, so no import is read before it is initialised.
 import {
   $,
-  _reconFindPayment,
-  _reconSession,
-  classifyStripePayment,
-  getReconMemory,
   isAuthor,
-  renderReconcile,
-  saveReconMemory,
   scheduleRender,
   sheetsUrl,
   showToast,
@@ -31,7 +25,9 @@ import {
 } from '../main.js';
 import { BOOKS, states } from '../core/store.js';
 import { deviceNotifyPrefOn, notifyDevice, renderDeviceNotifySwitches, toggleDeviceNotify } from '../lib/device-notify.js';
+import { _reconFindPayment, _reconSession, renderReconcile } from './payments-list.js';
 import { syncToSheets } from './sheets-bridge.js';
+import { classifyStripePayment, getReconMemory, saveReconMemory } from './stripe-payments.js';
 import { callCloud, hasBackend, isCloudRoute } from '../lib/cloud-api.js';
 import { applyOne, commitRecoveredWebsiteOrder, getScanMemory, saveScanMemory } from './website-orders.js';
 import { openM, closeM, confirmDialog } from '../lib/modal.js';

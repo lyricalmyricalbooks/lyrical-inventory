@@ -1,5 +1,5 @@
 // The readers' steps (readers.js), through the same functions as the Customers page.
-import { getReconStripeKey } from '../../main.js';
+import { getReconStripeKey } from '../../features/stripe-payments.js';
 import {
   MAILING_LIST, _customerSuppress, _custEmailKey, _isCustomerSuppressed, addSubscribers, buildCustomerList, campaignsNow, customerPullDeeper, customerPullStripe, keepCampaignDraft, mailingListHas, mailingSubsArray,
   removeFromMailingList, toggleCustomerSuppress, toggleMailingAutoAdd,

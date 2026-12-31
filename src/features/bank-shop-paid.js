@@ -3,13 +3,14 @@
 // the bank check marked itself is ever put back. An invoice the money pays and an
 // e-transfer to an author go the same way. Loaded on demand, it is the bank
 // check's one way to main.js: that, and the Stripe key payouts are read with.
-import { getReconStripeKey, renderHist, saveState, sheetsUrl } from '../main.js';
+import { renderHist, saveState, sheetsUrl } from '../main.js';
 import { BOOKS, states } from '../core/store.js';
 import { hasBackend } from '../lib/cloud-api.js';
 import { consignmentSyncPayload, histMirrorForLedger } from '../lib/consignment.js';
 import { getBookCurrencyCode, roundCents } from '../lib/money.js';
 import { fromCents, toCents } from '../lib/cents.js';
 import { renderLedger } from './bookshop-ledger.js';
+import { getReconStripeKey } from './stripe-payments.js';
 import { maybeAutoPayInvoiceForLedger, settleLedgerSalePaid } from './bookshop-sales.js';
 import { renderStores } from './bookshops.js';
 import { settlePayoutRequests, updateDash } from './dashboard.js';
