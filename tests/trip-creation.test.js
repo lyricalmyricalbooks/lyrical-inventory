@@ -10,15 +10,15 @@ const css = readStyles();
 describe('Business trip creation', () => {
   it('exposes a New trip entry point and a create/edit modal in the markup', () => {
     expect(html).toContain('id="tc-new-trip-btn"');
-    expect(html).toContain('onclick="openNewTrip()"');
+    expect(html).toContain(`data-action='["openNewTrip"]'`);
     expect(html).toContain('id="m-tc-new-trip"');
     // Every field the form collects.
     ['name', 'dest', 'start', 'end', 'budget', 'purpose', 'notes'].forEach(f => {
       expect(html).toContain(`id="tc-new-trip-${f}"`);
     });
-    expect(html).toContain('onclick="saveNewTrip()"');
-    expect(html).toContain('onclick="deleteTripRecord()"');
-    expect(html).toContain('onclick="openEditTripDetails()"');
+    expect(html).toContain(`data-action='["saveNewTrip"]'`);
+    expect(html).toContain(`data-action='["deleteTripRecord"]'`);
+    expect(html).toContain(`data-action='["openEditTripDetails"]'`);
   });
 
   it('styles the new trip form and the planned-trip card states', () => {
@@ -78,8 +78,8 @@ describe('_tcTripRecords / _tcFindTripRecord', () => {
 
 describe('Trip expense shortcut & printable report', () => {
   it('offers both actions from the trip detail modal', () => {
-    expect(html).toContain('onclick="logExpenseForTrip()"');
-    expect(html).toContain('onclick="exportTripPDF()"');
+    expect(html).toContain(`data-action='["logExpenseForTrip"]'`);
+    expect(html).toContain(`data-action='["exportTripPDF"]'`);
     // The shortcut needs a scroll target on the expense form card.
     expect(html).toContain('id="tc-expense-form-card"');
   });

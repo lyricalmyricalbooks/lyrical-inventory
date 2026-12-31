@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { beforeEach, expect, test } from 'vitest';
 import { copiesOnHand as copiesOnHandFn, salesForDay as salesForDayFn, unsentSalesForDay as unsentSalesForDayFn } from '../src/lib/today-summary.js';
 import { PUBLISHER_ONLY_TABS } from '../src/lib/help-guide.js';
+import { pageOpenedBy, pressPasses } from '../src/lib/actions.js';
 import { moreIconFor, moreIconHtml } from '../src/lib/more-icons.js';
 import { storesOwedTotals, moneyTotalText } from '../src/lib/money-totals.js';
 import { normalizeCurrencyCode } from '../src/lib/money.js';
@@ -16,10 +17,10 @@ const mainJs = readFileSync(path.join(__dirname, '../src/main.js'), 'utf8');
 // Run the real phone-nav block from main.js against the real markup, without
 // booting the whole app (which needs Firebase).
 const start = mainJs.indexOf('const MNAV_TABS');
-const end = mainJs.indexOf('Object.assign(window, { openMoreSheet, closeMoreSheet });');
+const end = mainJs.indexOf('exposeToPage({ openMoreSheet, closeMoreSheet });');
 const block = mainJs.slice(start, end).replace(/export function/g, 'function');
 // renderBookChips lives with the book switcher; the side menu only calls it.
-const api = new Function('renderBookChips', 'moreIconFor', 'moreIconHtml', `${block}; return { openMoreSheet, closeMoreSheet, syncMoreNavState, refreshMoreDot };`);
+const api = new Function('renderBookChips', 'moreIconFor', 'moreIconHtml', 'pageOpenedBy', 'pressPasses', `${block}; return { openMoreSheet, closeMoreSheet, syncMoreNavState, refreshMoreDot };`);
 let chipCalls = [];
 const renderBookChips = (container, opts) => chipCalls.push({ container, opts });
 
@@ -28,7 +29,7 @@ beforeEach(() => {
   document.body.innerHTML = html.slice(html.indexOf('<body'), html.lastIndexOf('</body>')).replace(/^<body[^>]*>/, '');
   chipCalls = [];
   window.matchMedia = (q) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} });
-  nav = api(renderBookChips, moreIconFor, moreIconHtml);
+  nav = api(renderBookChips, moreIconFor, moreIconHtml, pageOpenedBy, pressPasses);
 });
 
 const moreLabels = () => [...document.querySelectorAll('#more-sheet-body .snav:not([hidden]) .snav-label')].map((n) => n.textContent);
@@ -143,7 +144,7 @@ test('manual entry lives under More and only one destination is announced', () =
   expect(selected).toHaveLength(1);
   expect(selected[0].textContent).toContain('More');
   // Still one tap away from Sell and from Today.
-  expect(document.querySelector('#tab-pos .phone-sell-head [onclick="switchTab(\'manual\')"]')).not.toBeNull();
+  expect(document.querySelector(`#tab-pos .phone-sell-head [data-action='["switchTab","manual"]']`)).not.toBeNull();
   expect(document.querySelector('#tab-today [data-action="nav.tab"][data-go="manual"]')).not.toBeNull();
 });
 
@@ -236,7 +237,7 @@ test('Today so far says so when nothing has sold yet', () => {
 test('phone side menu: the top bar menu button opens it, with book chips and Today first', () => {
   window.matchMedia = (q) => ({ matches: q.includes('max-width: 768px'), media: q, addEventListener() {}, removeEventListener() {} });
   const button = document.getElementById('phone-menu-btn');
-  expect(button.getAttribute('onclick')).toBe('openMoreSheet()');
+  expect(button.dataset.action).toBe('["openMoreSheet"]');
   expect(button.getAttribute('aria-controls')).toBe('more-sheet');
   nav.openMoreSheet();
   expect(button.getAttribute('aria-expanded')).toBe('true');
@@ -258,9 +259,9 @@ test('the menu button carries the "something needs you" dot', () => {
 
 test('the side menu holds the account', () => {
   const foot = document.querySelector('#more-sheet .more-sheet-foot');
-  expect(foot.querySelector('[onclick*="openReviewInbox"]')).not.toBeNull();
-  expect(foot.querySelector('[onclick="toggleTheme()"]')).not.toBeNull();
-  expect(foot.querySelector('[onclick="logout()"]')).not.toBeNull();
+  expect(foot.querySelector('[data-action*="openReviewInbox"]')).not.toBeNull();
+  expect(foot.querySelector(`[data-action='["toggleTheme"]']`)).not.toBeNull();
+  expect(foot.querySelector(`[data-action='["logout"]']`)).not.toBeNull();
 });
 
 test('Today ledger: sold, taken, on hand and what stores owe, money kept per currency', () => {

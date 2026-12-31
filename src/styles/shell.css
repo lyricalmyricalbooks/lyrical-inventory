@@ -117,6 +117,8 @@
 .header-menu-sep { height: 1px; margin: 8px 12px; background: var(--os-hair) }
 .acct-status { padding: 4px 12px }
 .acct-status-row { display: flex; flex-wrap: wrap; gap: 4px 10px }
+.acct-status-row a { color: var(--os-ink); text-decoration: none }
+.acct-status-row a:hover { text-decoration: underline }
 /* the menu's foot already holds the account on a computer */
 @media (min-width: 769px) { .pub-shell .account-panel > :is(.acct-status, .acct-status + .header-menu-sep, .theme-seg-row ~ *) { display: none } }
 .profile-toggle-group { gap: 4px; margin: 6px 4px; padding: 4px; border-radius: var(--os-r-pill); background: var(--os-inset); --on: var(--os-tile) }
@@ -179,7 +181,7 @@
 .more-sheet-who b { color: var(--os-rail-ink); font-size: 14px }
 .more-sheet-acct-actions { display: flex; gap: 8px; padding: 4px 12px }
 .more-sheet-link { min-height: 44px; padding: 0 16px; border-radius: var(--os-r-pill); background: var(--os-rail-lit); color: var(--os-rail-ink); font: 600 13px/1 var(--os-font) }
-body.bc-off :is(.snav, .tab-btn, .mnav-btn)[onclick*="'bigcartel'"] { display: none !important }
+body.bc-off :is(.snav, .tab-btn, .mnav-btn)[data-action*='"bigcartel"'] { display: none !important }
 
 /* ---- the rest ---- */
 .sync-chip { position: fixed; left: 16px; bottom: 16px; z-index: 900; align-items: flex-start; gap: 12px; max-width: min(360px, calc(100vw - 32px)); padding: 12px 16px; border: 1px solid var(--os-hair); border-radius: var(--os-r-field); background: var(--os-tile); box-shadow: var(--os-menu-shadow); --on: var(--os-inset) }

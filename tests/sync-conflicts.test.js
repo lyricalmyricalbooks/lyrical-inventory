@@ -365,11 +365,11 @@ describe('wiring', () => {
     expect(modal.firstElementChild.classList.contains('modal-title')).toBe(true);
     expect(document.querySelector('#sync-conflicts-live').getAttribute('aria-live')).toBe('polite');
     expect(document.querySelector('#sync-conflicts-body').contains(document.querySelector('#sync-conflicts-live'))).toBe(false);
-    expect(document.querySelector('#tab-backups #sync-review-card #sync-review-open').getAttribute('onclick')).toBe('openSyncConflicts()');
+    expect(document.querySelector('#tab-backups #sync-review-card #sync-review-open').dataset.action).toBe('["openSyncConflicts"]');
   });
 
-  it('exposes the inline handlers and restores through the same recompute as a merge', () => {
-    expect(mainJs).toMatch(/Object\.assign\(window, \{ openSyncConflicts, keepSyncConflict, restoreSyncConflict/);
+  it('hands its functions to the page and restores through the same recompute as a merge', () => {
+    expect(mainJs).toMatch(/exposeToPage\(\{ openSyncConflicts, keepSyncConflict, restoreSyncConflict/);
     const fn = mainJs.slice(mainJs.indexOf('async function restoreSyncConflict'), mainJs.indexOf('// Another tab on this device recorded'));
     expect(fn).toContain('confirmDialog(');
     expect(fn).not.toMatch(/window\.confirm|\bconfirm\(/);

@@ -42,9 +42,9 @@ describe('QR codes: a book without a payment link', () => {
 describe('Customers: filters and exports fold on phone', () => {
   it('folds the filters behind a toggle and the exports into the More menu', () => {
     expect(indexHtml).toMatch(/class="cust-fold cust-filter-fold"[\s\S]*id="cust-filter-toggle"[\s\S]*aria-expanded="false"[\s\S]*class="cust-filter-grid"/);
-    expect(indexHtml).toMatch(/id="cust-more-menu"[\s\S]*onclick="copyCustomerEmails\(\)"/);
+    expect(indexHtml).toMatch(/id="cust-more-menu"[\s\S]*data-action='\["copyCustomerEmails"\]'/);
     // Existing ids and handlers survive the move.
-    for (const keep of ['id="cust-search"', 'oninput="filterCustomers(this.value)"', 'id="cust-body"', 'onclick="exportCustomersCSV()"', 'onclick="emailCustomerSegment()"']) {
+    for (const keep of ['id="cust-search"', `data-on-input='["filterCustomers","$value"]'`, 'id="cust-body"', `data-action='["exportCustomersCSV"]'`, `data-action='["emailCustomerSegment"]'`]) {
       expect(indexHtml).toContain(keep);
     }
   });
@@ -66,7 +66,7 @@ describe('Intelligence: the acknowledged privacy note becomes one line', () => {
   it('adds a one-line summary with a Details toggle beside the full card', () => {
     expect(indexHtml).toMatch(/id="intel-privacy-line"[^>]*hidden/);
     expect(indexHtml).toMatch(/Only chat sends figures to AI/);
-    expect(indexHtml).toMatch(/id="intel-privacy-toggle"[^>]*onclick="toggleIntelPrivacyDetails\(\)"/);
+    expect(indexHtml).toMatch(/id="intel-privacy-toggle"[^>]*data-action='\["toggleIntelPrivacyDetails"\]'/);
     expect(indexHtml).toContain('id="intel-disclosure"');
   });
 

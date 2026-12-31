@@ -464,7 +464,7 @@ describe('wiring', () => {
 
   it('has a To-do tab panel and a sidebar way to reach it', () => {
     expect(indexHtml).toContain('id="tab-todo"');
-    expect(indexHtml).toContain("switchTab('todo')");
+    expect(indexHtml).toContain(`data-action='["switchTab","todo"]'`);
   });
 
   it('keeps the To-do tab away from authors', () => {

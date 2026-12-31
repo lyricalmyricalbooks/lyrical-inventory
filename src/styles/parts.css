@@ -254,7 +254,7 @@ td.r { font-feature-settings: "tnum" 1, "cv05" 1; font-variant-numeric: tabular-
 }
 .alert-card ul { margin: 4px 0 0; padding-left: 18px }
 .alert-card li { margin-bottom: 4px }
-button[onclick="refreshUmamiStats()"] { display: inline-flex; align-items: center; justify-content: center; gap: 6px }
+button[data-action='["refreshUmamiStats"]'] { display: inline-flex; align-items: center; justify-content: center; gap: 6px }
 @media (max-width: 768px) {
   .has-phone-seg > select { display: none }
   :where(.tab-panel) summary, .modal summary { min-height: 44px; display: flex; align-items: center }

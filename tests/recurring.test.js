@@ -520,7 +520,7 @@ describe('recurring subscriptions panel markup', () => {
       expect(taxcentre, `.${cls} written but never read`)
         .toContain(`.${cls}`);
     });
-    expect(html).toContain('addRecurringRateChange()');
+    expect(html).toContain(`data-action='["addRecurringRateChange"]'`);
     expect(taxcentre).toContain('function addRecurringRateChange');
     expect(taxcentre).toContain('function removeRecurringRateChange');
   });

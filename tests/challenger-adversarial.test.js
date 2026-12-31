@@ -43,7 +43,7 @@ describe('Challenger 1 Adversarial Suite: Zero Blank States & Miller Chunking', 
     expect(html).toContain('No online copies yet');
     expect(html).toContain('💾');
     expect(html).toContain('Save a copy now');
-    expect(html).toContain('createSystemBackupNow()');
+    expect(html).toContain(`data-action='["createSystemBackupNow"]'`);
   });
 });
 

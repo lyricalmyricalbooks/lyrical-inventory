@@ -440,7 +440,7 @@ describe('cloud fallback wiring', () => {
     expect(appSource).toContain('async function reclaimCloudReceipts');
     expect(appSource).toContain('async function reclaimCloudReceiptsNow');
     expect(html).toContain('id="tc-reclaim-btn"');
-    expect(html).toContain('onclick="reclaimCloudReceiptsNow()"');
+    expect(html).toContain(`data-action='["reclaimCloudReceiptsNow"]'`);
   });
 
   it('shows a neutral storage readout in the Tax Centre', () => {

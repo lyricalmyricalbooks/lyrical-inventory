@@ -40,6 +40,7 @@ import { toCsv } from '../lib/csv.js';
 import { downloadCsv } from '../lib/download.js';
 import { fmtD, getBookCurrencyCode, normalizeCurrencyCode, salePayment } from '../lib/money.js';
 import { describeCustomerFilters, joinFilterLabels } from '../lib/customer-segment.js';
+import { calls } from '../lib/actions.js';
 import { storageRead } from '../lib/safe-storage.js';
 import { unionById } from '../lib/unread-settings.js';
 import { callCloud, isCloudRoute, makeIdempotencyKey } from '../lib/cloud-api.js';
@@ -1285,6 +1286,14 @@ function cancelCampaignSending() {
   $('c-send-cancel-btn').disabled = true;
 }
 
+/** The same button once everything is sent: put it back to stopping the next send, and leave. */
+function closeCampaignSending() {
+  const btn = $('c-send-cancel-btn');
+  btn.dataset.action = calls('cancelCampaignSending');
+  btn.textContent = '✕ Abort Send';
+  $('c-send-overlay').classList.remove('active');
+}
+
 async function sendCampaignLaunch() {
   const subject = $('c-subject').value.trim();
   const body = $('c-body').value.trim();
@@ -1420,11 +1429,7 @@ async function finishCampaignSend(subject, body, replyTo, draftId, wasAborted) {
   const btn = $('c-send-cancel-btn');
   btn.textContent = '✕ Close Window';
   btn.disabled = false;
-  btn.onclick = () => {
-    $('c-send-overlay').classList.remove('active');
-    btn.onclick = cancelCampaignSending;
-    btn.textContent = '✕ Abort Send';
-  };
+  btn.dataset.action = calls('closeCampaignSending');
 
   await keepSentCampaign({
     subject, body, segment: $('c-segment').value, replyTo, draftId,
@@ -1730,6 +1735,7 @@ export {
   sendSingleEmailViaBackend,
   sendTestEmailCampaign,
   cancelCampaignSending,
+  closeCampaignSending,
   sendCampaignLaunch,
   sendNextCampaignEmail,
   finishCampaignSend,

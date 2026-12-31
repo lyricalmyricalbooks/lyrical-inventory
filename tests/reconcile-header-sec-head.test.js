@@ -29,7 +29,7 @@ test('Stripe reconciliation header uses the shared .sec-head structure, not a ba
   // The sync button and last-synced status still exist with their original
   // ids/handler, just moved into the shared badges slot instead of a one-off
   // inline flex row.
-  expect(block).toMatch(/id="recon-sync-btn"[^>]*onclick="reconcileSync\(\)"/);
+  expect(block).toMatch(/id="recon-sync-btn"[^>]*data-action='\["reconcileSync"\]'/);
   expect(block).toMatch(/class="sec-head-note" id="recon-last-sync"/);
 
   // No leftover one-off wrapper for the old header row.

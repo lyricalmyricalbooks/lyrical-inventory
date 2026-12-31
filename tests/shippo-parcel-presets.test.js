@@ -102,8 +102,8 @@ describe('Customs declared-total hint', () => {
 
   it('is wired to the quantity and value inputs in index.html', () => {
     expect(indexContent).toContain('id="sp-customs-total"');
-    expect(indexContent).toContain('oninput="updateShippoCustomsTotalHint()"');
-    expect(indexContent).toContain('oninput="onShippoQuantityChange()"');
+    expect(indexContent).toContain(`data-on-input='["updateShippoCustomsTotalHint"]'`);
+    expect(indexContent).toContain(`data-on-input='["onShippoQuantityChange"]'`);
   });
 
   // Typing a new quantity has to move the box and the declared total together.
@@ -201,8 +201,8 @@ describe('Incoterm preference memory', () => {
   });
 
   it('reloads the preference whenever the destination country changes', () => {
-    expect(indexContent).toContain('onchange="onShippoDestCountryChange()"');
-    expect(indexContent).toContain('onchange="onShippoIncotermChange()"');
+    expect(indexContent).toContain(`data-on-change='["onShippoDestCountryChange"]'`);
+    expect(indexContent).toContain(`data-on-change='["onShippoIncotermChange"]'`);
   });
 });
 
@@ -212,8 +212,8 @@ describe('Save to Book Preset UI & Persistence', () => {
     expect(indexContent).toContain('id="sbp-target-book"');
     expect(indexContent).toContain('id="sbp-specs-preview"');
     expect(indexContent).toContain('id="sbp-confirm-btn"');
-    expect(indexContent).toContain('onclick="openSaveBookPresetModal()"');
-    expect(indexContent).toContain('onclick="confirmSaveBookPreset()"');
+    expect(indexContent).toContain(`data-action='["openSaveBookPresetModal"]'`);
+    expect(indexContent).toContain(`data-action='["confirmSaveBookPreset"]'`);
   });
 
   it('updates a book record with custom metric dimensions, weight, and customs info', () => {

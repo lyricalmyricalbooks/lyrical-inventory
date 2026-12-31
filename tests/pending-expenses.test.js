@@ -12,13 +12,13 @@ describe('Pending / to-confirm expenses — wiring', () => {
   it('exposes the panel, its entry points and the note modal in the markup', () => {
     expect(html).toContain('id="tc-pending-list"');
     expect(html).toContain('id="tc-pending-count"');
-    expect(html).toContain('onclick="openPendingExpense()"');
+    expect(html).toContain(`data-action='["openPendingExpense"]'`);
     expect(html).toContain('id="m-tc-pending"');
     ['desc', 'cat', 'amount', 'cur', 'date', 'remind', 'trip', 'note'].forEach(f => {
       expect(html).toContain(`id="tc-pending-${f}"`);
     });
-    expect(html).toContain('onclick="savePendingExpense()"');
-    expect(html).toContain('onclick="deletePendingExpense()"');
+    expect(html).toContain(`data-action='["savePendingExpense"]'`);
+    expect(html).toContain(`data-action='["deletePendingExpense"]'`);
   });
 
   it('styles the pending panel and its due-state badges', () => {

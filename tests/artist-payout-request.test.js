@@ -37,9 +37,9 @@ describe('artist payout request', () => {
     expect(mainJs).toMatch(/notifyPublisherSubmission\(\s*'Payout Request',/);
   });
 
-  it('exposes requestArtistPayout for the inline onclick handler', () => {
+  it('exposes requestArtistPayout to the button that asks for it', () => {
     // The dashboard module declares it; main.js puts it on window.
-    expect(mainJs).toMatch(/Object\.assign\(window, \{[^}]*\brequestArtistPayout,/);
+    expect(mainJs).toMatch(/exposeToPage\(\{[^}]*\brequestArtistPayout,/);
   });
 
   it('Code.gs flags payout/reimbursement kinds as action-required', () => {

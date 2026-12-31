@@ -971,7 +971,7 @@ describe('verifier wiring', () => {
 
   it('has the verify button and the panel it renders into', () => {
     expect(indexHtml).toContain('id="ship-verify-btn"');
-    expect(indexHtml).toContain('onclick="verifyDestinationAddress()"');
+    expect(indexHtml).toContain(`data-action='["verifyDestinationAddress"]'`);
     expect(indexHtml).toContain('id="ship-dest-verify-panel"');
   });
 

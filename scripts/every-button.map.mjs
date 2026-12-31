@@ -8,15 +8,15 @@ const names = (s) => s.trim().split(/\s+/);
 export const LOOKS_LIKE = /^(open|close|switch|show|render|filter|print|preview|download|export|copy|calculate|recalc|calc|focus)(?=[A-Z])/;
 /** …or by name: choosing, typing or scrolling in a form that has its own Save. */
 export const LOOKS = names(`
-  acceptIntelDisclosure addInvoiceItem addProfitTier addRecurringRateChange applyAll applyBatchExpenseBulk applyBulkCategoryToEmailDrafts
+  acceptIntelDisclosure addInvoiceItem addProfitTier addRecurringRateChange applyAll applyBatchExpenseBulk applyBulkCategoryToEmailDrafts batchExpenseDragOver batchExpenseDragLeave
   applyCalculatedProdCost applyDiscountPreset applyInvoiceDueTerm attemptCloseModal batchExpenseAddBlankRow batchExpenseDrop
   batchExpenseFilesChosen bulkApplyQty clearAddStoreForm clearConSearch clearHistSearch clearIntelThread clearNotificationHistory
   clearShippoDestSelection lc.gmail tcPendingRemindIn removeLetterheadLogo cloudcosts.month cloudcosts.toggle deselectDuplicateBatchExpenses deselectDuplicateEmailDrafts dismissPwaUpdate
-  editInvoiceFromView editCampaignDraft editArtistPayout expFileChosen expFileDrop expFileClear
+  editInvoiceFromView editCampaignDraft editArtistPayout expFileChosen expFileDragOver expFileDragLeave expFileDrop expFileClear
   bookForm.close nav.booknet booknet.addPerson booknet.cancel booknet.edit booknet.reload booknet.removePerson
   fair.step fair.search fair.print fair.cancel fair.done fair.details fair.addTo fair.editList fair.tidy fair.count fair.countLess fair.countMore fair.countRest fair.why
   fairOpenCharge fairOpenSummary fairOpenToday fairShareSummary fairShowQR fairSetName fairSetCurrency
-  formatLetterhead handleSelectExistingStore histSearchInput insertTemplateTag invoice.togglePayBox
+  formatLetterhead keepLetterheadSelection pasteLetterheadPlainText handleSelectExistingStore histSearchInput insertTemplateTag invoice.togglePayBox
   invoice.webpage invoice.editBusinessDetails nav.book nav.more nav.tab phint posMobileView posPickPayment posPriceQuick posPricePreview
   posResetPrice savePosPrice moneyCard.setUpPayLink posSearchFilter posSetCurrency posSyncPaymentSeg posRemoveItem posUpdateQty posCheckout pos.scan ql.close ql.listen ql.read
   ql.field ql.include ql.fullForm ql.askInstead ql.again quickLog.open receiptsSubNavKeydown reconOnFilter refreshCurrencyPreview
@@ -24,7 +24,7 @@ export const LOOKS = names(`
   setActivityFilter setConSection setConStatusFilter setCustomerBookFilter setCustomerChannelFilter setCustomerOrdersFilter
   setCustomerSpendFilter setHelpAudience setInventoryAdjustmentMode setInvoiceBillToMode setManualMode setProdCostCalcFilter
   setShippoDestCategoryFilter setStockTransferDirection ship.getAllRates ship.openArchive stepBookModal stepStockTransfer stripeSubNavKeydown
-  stopIntelTurn sendIntelMessage intelComposerKey tcExpFileChosen tcExpFileClear tcExpFileDrop tcFilterTripDropdown tcGalleryFilterChange
+  stopIntelTurn sendIntelMessage intelComposerKey tcExpFileChosen tcExpFileDragOver tcExpFileDragLeave tcOpenTripDropdown tcExpFileClear tcExpFileDrop tcFilterTripDropdown tcGalleryFilterChange
   tcGallerySearchInput tcJumpToFixPreflightIssues tcLedgerSearchInput tcLedgerTypeFilter tcLightboxNav tcLightboxReset tcLightboxRotate
   tcLightboxZoom tcNewTripValidate tcPendingValidate tcSetTripsView tcSetVaultView tcSubNavKeydown tcToggleTripDropdown tcYearChange
   toggleAllBatchExpenses toggleAllConGroups toggleAllFilteredProdCost toggleAllHelp toggleAnalyticsHeight toggleBigCartelGapPanel
@@ -256,7 +256,7 @@ export const OWN = {
     addReceiptsFromModal addReceiptsToExpense attachReceiptToExpenseRow relinkEditExpenseReceipt runReceiptOrganizer scanAllBatchExpenses
     scanProjectReceiptWithAI scanReceiptWithAI applyBatchScanFix batchScanAndRelinkReceipts import removeEditExpenseReceipt
     removeReceiptFromExpense handleOcCsvDrop handleOcCsvUpload triggerOcCsvUpload
-    handleBackupImportFile handleBookRestoreImportFile handleImportFile confirmImport import.dateOrder`),
+    handleBackupImportFile handleBookRestoreImportFile handleImportFile confirmImport confirmRestoreBookDataFromSheets import.dateOrder`),
 };
 
 /** Not something to ask the assistant for yet, by screen. Shorten these: take a name out as soon as it can. */

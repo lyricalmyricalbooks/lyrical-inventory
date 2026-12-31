@@ -377,11 +377,11 @@ describe('The checklist is reachable in the UI', () => {
   it('has a button and a place to render on the Canada Post card', () => {
     expect(indexHtml).toContain('id="tc-cp-readiness-btn"');
     expect(indexHtml).toContain('id="cp-live-readiness"');
-    expect(indexHtml).toContain('checkLiveShippingReadinessHandler()');
+    expect(indexHtml).toContain(`data-action='["checkLiveShippingReadinessHandler"]'`);
   });
 
   it('reports the Zonos Account Key verdict as it is typed', () => {
-    expect(indexHtml).toContain('oninput="renderZonosAccountKeyHint()"');
+    expect(indexHtml).toContain(`data-on-input='["renderZonosAccountKeyHint"]'`);
     expect(indexHtml).toContain('id="tc-zonos-account-key-hint"');
   });
 });

@@ -212,7 +212,7 @@ describe('describeHistorySearch', () => {
 describe('the search bar in the page', () => {
   it('is permanent markup, so typing never loses the caret', () => {
     // A field rebuilt by innerHTML on every keystroke drops focus mid-word.
-    expect(html).toMatch(/id="hist-search"[^>]*oninput="histSearchInput\(this\.value\)"/);
+    expect(html).toMatch(/id="hist-search"[^>]*data-on-input='\["histSearchInput","\$value"\]'/);
     expect(mainJs).not.toMatch(/innerHTML[^\n]*id="hist-search"/);
   });
 
@@ -234,13 +234,13 @@ describe('the search bar in the page', () => {
   });
 
   it('offers a way to clear the search, hidden until there is one to clear', () => {
-    expect(html).toMatch(/id="hist-search-clear"[^>]*onclick="clearHistSearch\(\)"[^>]*hidden/);
+    expect(html).toMatch(/id="hist-search-clear"[^>]*data-action='\["clearHistSearch"\]'[^>]*hidden/);
   });
 });
 
 describe('renderHist wiring', () => {
-  it('exposes both handlers on window so the inline attributes resolve', () => {
-    expect(mainJs).toMatch(/Object\.assign\(window, \{ histSearchInput, clearHistSearch \}\)/);
+  it('exposes both handlers on window so the page can call them', () => {
+    expect(mainJs).toMatch(/exposeToPage\(\{ histSearchInput, clearHistSearch \}\)/);
   });
 
   it('searches the rows the channel filter already narrowed, so the two compose', () => {

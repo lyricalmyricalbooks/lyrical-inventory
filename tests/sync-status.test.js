@@ -207,7 +207,7 @@ describe('wiring', () => {
   });
 
   it('exposes the retry handler the chip button calls by name', () => {
-    expect(indexHtml).toContain('onclick="retrySyncNow()"');
+    expect(indexHtml).toContain(`data-action='["retrySyncNow"]'`);
     expect(mainJs).toContain('function retrySyncNow');
     expect(mainJs).toMatch(/renderSyncChip,\s*retrySyncNow,/);
   });

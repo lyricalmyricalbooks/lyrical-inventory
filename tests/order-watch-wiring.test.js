@@ -314,15 +314,15 @@ describe('the shipping tab is up to date, and the markup is wired', () => {
   });
 
   it('wires every button on the card', () => {
-    expect(indexContent).toContain('onclick="shipNewOrderFromAlert(event)"');
-    expect(indexContent).toContain('onclick="reviewNewOrdersFromAlert(event)"');
-    expect(indexContent).toContain('onclick="dismissNewOrderAlert(event)"');
+    expect(indexContent).toContain(`data-action='["shipNewOrderFromAlert","$event"]'`);
+    expect(indexContent).toContain(`data-action='["reviewNewOrdersFromAlert","$event"]'`);
+    expect(indexContent).toContain(`data-action='["dismissNewOrderAlert","$event"]'`);
     expect(indexContent).toContain('aria-label="Dismiss new order notification"');
   });
 
   it('has both automation switches on the Big Cartel tab', () => {
-    expect(indexContent).toContain('onchange="toggleBigCartelAutoRecord()"');
-    expect(indexContent).toContain('onchange="toggleBigCartelOrderNotify()"');
+    expect(indexContent).toContain(`data-on-change='["toggleBigCartelAutoRecord"]'`);
+    expect(indexContent).toContain(`data-on-change='["toggleBigCartelOrderNotify"]'`);
     expect(appSource).toContain('window.toggleBigCartelAutoRecord = toggleBigCartelAutoRecord');
     expect(appSource).toContain('window.toggleBigCartelOrderNotify = toggleBigCartelOrderNotify');
   });
@@ -461,7 +461,7 @@ describe('recording a fresh order without opening the shipping form', () => {
 
   it('is on the card and reachable from it', () => {
     expect(indexContent).toContain('id="new-order-alert-record"');
-    expect(indexContent).toContain('onclick="recordNewOrderFromAlert(event)"');
+    expect(indexContent).toContain(`data-action='["recordNewOrderFromAlert","$event"]'`);
     expect(appSource).toContain('window.recordNewOrderFromAlert = recordNewOrderFromAlert;');
   });
 });

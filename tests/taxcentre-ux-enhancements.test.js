@@ -16,7 +16,7 @@ describe('Tax Centre UX Enhancements Suite (#2, #3, #10, #15, #18, #19)', () => 
     it('sets role="tablist" and aria-label on .tc-sub-nav', () => {
       expect(html).toContain('role="tablist"');
       expect(html).toContain('aria-label="Tax Centre Navigation"');
-      expect(html).toContain('onkeydown="tcSubNavKeydown(event)"');
+      expect(html).toContain(`data-on-keydown='["tcSubNavKeydown","$event"]'`);
     });
 
     it('sets role="tab", aria-selected, aria-controls and tabindex on subtabs', () => {
@@ -79,7 +79,7 @@ describe('Tax Centre UX Enhancements Suite (#2, #3, #10, #15, #18, #19)', () => 
     });
 
     it('wires the Tax Season Export button in index.html to openTaxSeasonPreflightModal()', () => {
-      expect(html).toContain('onclick="openTaxSeasonPreflightModal()"');
+      expect(html).toContain(`data-action='["openTaxSeasonPreflightModal"]'`);
     });
   });
 
@@ -124,9 +124,9 @@ describe('Tax Centre UX Enhancements Suite (#2, #3, #10, #15, #18, #19)', () => 
       expect(html).toContain('id="m-tc-receipt-lightbox"');
       expect(html).toContain('id="tc-lightbox-img"');
       expect(html).toContain('id="tc-lightbox-canvas"');
-      expect(html).toContain('onclick="tcLightboxZoom(0.25)"');
-      expect(html).toContain('onclick="tcLightboxRotate()"');
-      expect(html).toContain('onclick="tcLightboxReset()"');
+      expect(html).toContain(`data-action='["tcLightboxZoom",0.25]'`);
+      expect(html).toContain(`data-action='["tcLightboxRotate"]'`);
+      expect(html).toContain(`data-action='["tcLightboxReset"]'`);
       expect(html).toContain('id="tc-lightbox-prev-btn"');
       expect(html).toContain('id="tc-lightbox-next-btn"');
     });

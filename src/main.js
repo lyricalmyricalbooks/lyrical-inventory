@@ -239,6 +239,7 @@ import {
   formatLetterhead,
   loadLetterheadLogo,
   pasteLetterheadPlainText,
+  keepLetterheadSelection,
   previewLetterhead,
   printLetterhead,
   removeLetterheadLogo,
@@ -315,7 +316,7 @@ import {
   announceBookChanged, announceBookSaved, onBookEvent,
 } from './core/store.js';
 import { lazyFeature } from './lib/lazy-feature.js';
-import { onActionFailure, registerActions } from './lib/actions.js';
+import { allowOnPage, calls, exposeToPage, onActionFailure, pageOpenedBy, pressPasses, registerActions } from './lib/actions.js';
 import { OPEN_CALL_EXPORTS } from './lib/opencall-handlers.js';
 import { parseMarkdownToHtml } from './lib/markdown.js';
 import { readableSubmissions } from './lib/submissions.js';
@@ -487,6 +488,7 @@ import {
   sendSingleEmailViaBackend,
   sendTestEmailCampaign,
   cancelCampaignSending,
+  closeCampaignSending,
   sendCampaignLaunch,
   sendNextCampaignEmail,
   finishCampaignSend,
@@ -4212,7 +4214,7 @@ export async function restoreSyncConflict(id, { asked = false } = {}) {
 
 // Another tab on this device recorded or cleared one — keep this tab's badge honest.
 window.addEventListener('storage', (e) => { if (e.key === SYNC_CONFLICTS_KEY) refreshSyncConflictUi(); });
-Object.assign(window, { openSyncConflicts, keepSyncConflict, restoreSyncConflict, refreshSyncConflictUi });
+exposeToPage({ openSyncConflicts, keepSyncConflict, restoreSyncConflict, refreshSyncConflictUi });
 // First paint, so a conflict recorded in an earlier session is flagged on load.
 refreshSyncConflictUi();
 
@@ -5605,7 +5607,7 @@ function refreshMoreDot() {
   const dot = document.getElementById('mnav-more-dot');
   if (!dot) return;
   const hasBadge = [...document.querySelectorAll('#pub-sidebar .nav-badge, #pub-sidebar .health-badge, #pub-sidebar .bc-gap-badge')]
-    .some((b) => !b.hidden && b.style.display !== 'none' && b.closest('.snav') && !MNAV_TABS.some((t) => b.closest('.snav').getAttribute('onclick')?.includes(`'${t}'`)));
+    .some((b) => !b.hidden && b.style.display !== 'none' && b.closest('.snav') && !MNAV_TABS.some((t) => pressPasses(b.closest('.snav'), t)));
   dot.hidden = !hasBadge;
   const more = document.getElementById('mnav-more');
   if (hasBadge) more?.setAttribute('aria-label', 'More, something needs your attention');
@@ -5617,7 +5619,7 @@ function refreshMoreDot() {
 
 
 function iconiseMoreTile(button) {
-  const name = moreIconFor(button.getAttribute('onclick'));
+  const name = moreIconFor(pageOpenedBy(button));
   const stamp = button.querySelector('.snav-ic');
   if (!name || !stamp) return;
   stamp.removeAttribute('data-ink');
@@ -5644,9 +5646,9 @@ export function openMoreSheet() {
   // them all, since it also opens from the header menu button.
   const phone = window.matchMedia?.('(max-width: 768px)').matches;
   body.querySelectorAll('.snav').forEach((b) => {
-    if (!phone && MNAV_TABS.some((t) => b.getAttribute('onclick')?.includes(`'${t}'`))) b.hidden = true;
+    if (!phone && MNAV_TABS.some((t) => pressPasses(b, t))) b.hidden = true;
     const current = document.querySelector('.tab-panel.active')?.id?.replace(/^tab-/, '');
-    if (current && b.getAttribute('onclick')?.includes(`'${current}'`)) b.setAttribute('aria-current', 'page');
+    if (current && pressPasses(b, current)) b.setAttribute('aria-current', 'page');
   });
   if (typeof sheet.showModal === 'function') sheet.showModal(); else sheet.setAttribute('open', '');
   document.getElementById('mnav-more')?.setAttribute('aria-expanded', 'true');
@@ -5673,7 +5675,7 @@ document.getElementById('more-sheet')?.addEventListener('close', () => {
   document.getElementById('phone-menu-btn')?.setAttribute('aria-expanded', 'false');
 });
 
-Object.assign(window, { openMoreSheet, closeMoreSheet });
+exposeToPage({ openMoreSheet, closeMoreSheet });
 // Badges light up when a sync or a background check finishes, not only when
 // the owner changes screens, so the More dot follows them as they change.
 observeSidebarBadges(document.getElementById('pub-sidebar'), refreshMoreDot);
@@ -5799,12 +5801,7 @@ export function switchTab(name) {
   closeSideAccount();
 
   document.querySelectorAll('.tab-btn, .header-action-btn, .header-menu-item, .snav, .mnav-btn').forEach((b) => {
-    // We match by checking onclick text to be safe if order ever changes
-    if (b.getAttribute('onclick')?.includes(`'${name}'`)) {
-      b.classList.add('active');
-    } else {
-      b.classList.remove('active');
-    }
+    b.classList.toggle('active', pressPasses(b, name));
   });
 
   syncMoreNavState(name);
@@ -6279,7 +6276,7 @@ export function togglePhoneChannels() {
   renderPhoneBooks(BOOK_LIST.filter(b => !isTestBook(b)));
   $('all-books-phone')?.querySelector('.phone-mix-more')?.focus();
 }
-Object.assign(window, { cyclePhoneBooksSort, togglePhoneChannels });
+exposeToPage({ cyclePhoneBooksSort, togglePhoneChannels });
 
 // Book strips on the combined "All Books" overview.
 function renderAllBooksStrips(allBooksVisible) {
@@ -7963,7 +7960,7 @@ export function updateContextBanners() {
 // ── DASHBOARD (per book) ──
 // The per-book dashboard and the author money card on it live in
 // features/dashboard.js; its inline handlers are on window from here on.
-Object.assign(window, {
+exposeToPage({
   shareArtistSettlement,
   toggleArtistPayoutForm,
   fillArtistPayoutFull,
@@ -8285,7 +8282,7 @@ function histNoSearchMatchHtml(described) {
     </div>`;
 }
 
-Object.assign(window, { histSearchInput, clearHistSearch });
+exposeToPage({ histSearchInput, clearHistSearch });
 
 // Read-only Order-History row for a consignment movement (shipment out / return
 // back). These live in the ledger, but showing them inline — with the same
@@ -9253,7 +9250,7 @@ async function handleImportFile(event) {
       }
       const confirmBtn = $('import-confirm-btn');
       if (confirmBtn) {
-        confirmBtn.setAttribute('onclick', 'confirmImport()');
+        confirmBtn.dataset.action = calls('confirmImport');
         // The Sheets restore preview rewrites this button's label (dropping the
         // count inside it); put the import label back before filling it in.
         confirmBtn.innerHTML = 'Import <span id="import-count">0</span> orders';
@@ -10940,7 +10937,7 @@ window.backfillGratuityExpenses = async function () {
 
 // ── CONSIGNMENT ── the bookshops are in features/bookshops.js, what they sell, return and pay in
 // features/bookshop-sales.js, and the ledger table in features/bookshop-ledger.js.
-Object.assign(window, {
+exposeToPage({
   toggleStoreRow,
   setStoresPhoneFilter,
   setConSection,
@@ -11668,7 +11665,7 @@ async function restoreBookDataFromSheets() {
 
     const confirmBtn = $('import-confirm-btn');
     if (confirmBtn) {
-      confirmBtn.setAttribute('onclick', 'confirmRestoreBookDataFromSheets()');
+      confirmBtn.dataset.action = calls('confirmRestoreBookDataFromSheets');
       confirmBtn.innerHTML = `Restore ${recordRows.length} record${recordRows.length === 1 ? '' : 's'}`;
     }
     setImportReady(true);
@@ -12328,8 +12325,8 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ── Settings: the list, letterhead, profit shares and payment methods each have their own file in features/ ──
-Object.assign(window, {
-  previewLetterhead, saveLetterhead, loadLetterheadLogo, removeLetterheadLogo, printLetterhead, formatLetterhead, pasteLetterheadPlainText,
+exposeToPage({
+  previewLetterhead, saveLetterhead, loadLetterheadLogo, removeLetterheadLogo, printLetterhead, formatLetterhead, pasteLetterheadPlainText, keepLetterheadSelection,
   updateGlobalPaymentMethod, toggleBookUseGlobal, savePaymentConfig, renderBookPaymentConfig, openSettingsSection, switchSettingsSubTab,
 });
 registerActions(settingsActions);
@@ -12693,7 +12690,7 @@ function showAuthorBookFrame(bookId) {
 // features/tax-entries.js. Started here, where that code used to run inline,
 // so its listeners come up at the same point in start-up as before.
 initTaxEntries();
-Object.assign(window, {
+exposeToPage({
   snapReceipt,
   snapReceiptChosen,
   downloadFullTaxSeasonExport,
@@ -12815,7 +12812,7 @@ document.addEventListener('DOMContentLoaded', () => {
 // window from this point on.
 initPos();
 initFairSetup();
-Object.assign(window, {
+exposeToPage({
   posSearchFilter,
   fairOpenCharge,
   fairShowQR,
@@ -12877,7 +12874,7 @@ export function renderFairSyncPill() {
 // The background Stripe check lives in features/stripe-watch.js, the card sales
 // it records in features/stripe-auto-sales.js, and refunds, disputes and
 // reversals in features/stripe-reversals.js. These are named in alert buttons.
-Object.assign(window, {
+exposeToPage({
   openInvoiceFromAlert, openStripeWorklistFromAlert, reverseRefundedSalesFromAlert, reverseStoreOrdersFromAlert,
   sweepStripeInvoicePayments, toggleStripeSaleAuto, undoLastReversalFromAlert,
 });
@@ -12891,8 +12888,8 @@ registerActions(paymentsListActions);
 // Making Stripe payment links lives in features/stripe-links.js.
 
 // Global exposure for HTML handlers (cleaned up)
-Object.assign(window, openCallScreen.stubs);
-Object.assign(window, {
+exposeToPage(openCallScreen.stubs);
+exposeToPage({
   confirmDialog, promptDialog, notify,
   renderCustomers, filterCustomers, toggleCustFold, customerPullStripe, copyCustomerEmails, exportCustomersCSV,
   toggleCustomerSuppress, setCustomerBookFilter, customerPullDeeper,
@@ -12901,7 +12898,7 @@ Object.assign(window, {
   toggleMailingAutoAdd, emailCustomerSegment, emailMailingList, copyMailingListEmails, exportMailingListCSV,
   setCustomerChannelFilter, setCustomerSpendFilter, setCustomerOrdersFilter, checkMailingEmailTypo, applyMailingEmailCorrection,
   switchCustomersSubTab, openCampaignWizard, closeCampaignWizard, insertTemplateTag, updateCampaignPreview,
-  onCampaignSegmentChange, saveCampaignDraft, editCampaignDraft, deleteCampaign, sendTestEmailCampaign, sendCampaignLaunch, cancelCampaignSending, onForceMockChange, updateCampaignModeStatus, retryCampaignEmail,
+  onCampaignSegmentChange, saveCampaignDraft, editCampaignDraft, deleteCampaign, sendTestEmailCampaign, sendCampaignLaunch, cancelCampaignSending, closeCampaignSending, onForceMockChange, updateCampaignModeStatus, retryCampaignEmail,
   fetchStripeFeesByYear, downloadStripeFeesAuditCSV, clearStoredStripeKey, insertStripeFeesIntoLedger, reconcileStripeAgainstSales, stripeFeesEditKey, stripeFeesShowCompare,
   reconcileSync, renderReconcile, reconcileRecordSale, reconcileApplyBigCartel, reconcileOpenInvoice, reconcileDismiss, reconcileUndo,
   reconOnFilter, reconClearFilters, reconEditKey, reconCancelKey,
@@ -12949,7 +12946,7 @@ Object.assign(window, {
 window.openFairKitModal = openFairKitModal;
 // Declared in features/pos-books.js, likewise free of import-time side
 // effects, so the register-only book dialog's handlers are registered here.
-Object.assign(window, {
+exposeToPage({
   openPosBookModal,
   closePosBookModal,
   generatePosBookStripeLink,
@@ -13704,23 +13701,13 @@ document.addEventListener('click', (e) => {
   }
 });
 
-// Vite serves this file as an ES module, so top-level function declarations are
-// module-scoped instead of becoming window properties. The HTML markup and many
-// rendered templates intentionally use compact inline handlers; keep those
-// legacy entry points available so every visible button can invoke its action.
-function exposeLegacyInlineHandlers() {
-  // The Intelligence panel's buttons are rendered from template strings, so
-  // every one of its handlers has to be reachable off window at click time.
-  // Its names lead the list below.
-  // Screens that load on demand get a stub under each name until they arrive
-  // (a screen that has already arrived keeps its real functions).
-  if (!intelScreen.module()) Object.assign(window, intelScreen.stubs);
-  if (!inventoryValuationTools.module()) Object.assign(window, inventoryValuationTools.stubs);
-  if (!sheetsTab.module()) Object.assign(window, sheetsTab.stubs);
-  if (!shippingScreen.module()) Object.assign(window, shippingScreen.stubs);
-  if (!taxCentre.module()) Object.assign(window, taxCentre.stubs);
-  if (!receipts.module()) Object.assign(window, receipts.stubs);
-  Object.assign(window, {
+// The functions a button or a field may call by name (see lib/actions.js). This
+// file is a module, so nothing in it is reachable from the page otherwise.
+function exposePageFunctions() {
+  // Screens that load on demand put a stand-in under each name until they
+  // arrive, then their own functions in its place.
+  for (const screen of [intelScreen, inventoryValuationTools, sheetsTab, shippingScreen, taxCentre, receipts]) exposeToPage(screen.stubs);
+  exposeToPage({
     revealUpdatingScreen, hideUpdatePrompt, bindUpdatePromptInteractions, isTestBook, isTestBookId,
     ownersFromBooks, saveCatalogWithDeletions, loadCatalog, syncCatalog, switchBookModalTab,
     stepBookModal, updateBookModalFinancials, onBookTitleInput, selectBookAccentPreset, onCustomAccentInput, applyBookParcelPreset,
@@ -13874,7 +13861,17 @@ function exposeLegacyInlineHandlers() {
   });
 }
 
-exposeLegacyInlineHandlers();
+exposePageFunctions();
+// These are put on window where they are written.
+allowOnPage([
+  'backfillGratuityExpenses', 'checkBigCartelLedgerGaps', 'clearNotificationHistory', 'copyAuthorQR', 'disconnectAnalytics',
+  'dismissAllBigCartelGaps', 'dismissNewOrderAlert', 'dismissPwaUpdate', 'downloadAuthorQR', 'leaveTestProfile', 'loadBigCartelData',
+  'openNotificationsPanel', 'openReviewInbox', 'recordNewOrderFromAlert', 'refreshUmamiStats', 'resetTestProfile', 'restoreBigCartelGaps',
+  'reviewNewOrdersFromAlert', 'saveAnalyticsUrl', 'saveBigCartelSettings', 'setActivityFilter', 'setManualMode', 'shipNewOrderFromAlert',
+  'switchBigCartelSubTab', 'testBigCartelConnection', 'toggleAnalyticsHeight', 'toggleBigCartelAutoRecord', 'toggleBigCartelGapPanel',
+  'toggleBigCartelOrderNotify', 'toggleGratuityExpense', 'triggerPwaUpdate', 'tryGoogleLogin', 'updateGratuityExpenseHint',
+  'updateGratuitySourceHint',
+]);
 
 // Bind to window to allow HTML onclick access
 // ═══════════════════════════════════════════════════════════════════════

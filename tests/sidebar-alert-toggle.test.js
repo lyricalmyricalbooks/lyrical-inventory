@@ -10,7 +10,7 @@ const js = fs.readFileSync(path.join(dirname, '../src/main.js'), 'utf8');
 describe('sidebar alert control', () => {
   it('lives in the sidebar account menu, not the navigation list', () => {
     expect(html).toMatch(/id="sidebar-alert-toggle"[\s\S]*?role="menuitemcheckbox"[\s\S]*?aria-checked="false"/);
-    expect(html).toContain('onclick="toggleSidebarAlerts()"');
+    expect(html).toContain(`data-action='["toggleSidebarAlerts"]'`);
     const menu = html.slice(html.indexOf('id="side-acct-menu"'), html.indexOf('</aside>'));
     expect(menu).toContain('id="sidebar-alert-toggle"');
     const navs = html.slice(html.indexOf('<aside id="pub-sidebar"'), html.indexOf('id="side-acct"'));

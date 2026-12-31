@@ -25,7 +25,7 @@ test('Book Catalog and Test Book Catalog markup use the sec-head titles/kicker/s
   expect(catBlock).toMatch(/class="section-hed sec-head-title">Book Catalog</);
   expect(catBlock).toMatch(/class="section-subcopy">/);
   expect(catBlock).toMatch(/class="sec-head-badges"/);
-  expect(catBlock).toMatch(/onclick="openAddBookModal\(\)"/);
+  expect(catBlock).toContain(`data-action='["openAddBookModal"]'`);
 
   const testStart = html.indexOf('<div class="sec-head cat-settings-head is-muted">');
   const testEnd = html.indexOf('id="test-catalog-list"', testStart);

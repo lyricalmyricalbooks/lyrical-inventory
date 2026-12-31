@@ -107,13 +107,13 @@ describe('arming and boot wiring', () => {
 
 describe('what the publisher can do by hand', () => {
   it('offers a reminder and a promised-to-pay date on the invoice', () => {
-    expect(indexHtml).toContain('onclick="remindInvoiceFromView()"');
-    expect(indexHtml).toContain('onclick="snoozeInvoiceFromView()"');
+    expect(indexHtml).toContain(`data-action='["remindInvoiceFromView"]'`);
+    expect(indexHtml).toContain(`data-action='["snoozeInvoiceFromView"]'`);
     expect(mainJs).toContain('remindInvoiceFromView, remindInvoiceFromList, snoozeInvoiceFromView,');
   });
 
   it('gives the test reminder and the review list somewhere to live', () => {
-    expect(indexHtml).toContain('onclick="sendTestReminderEmail()"');
+    expect(indexHtml).toContain(`data-action='["sendTestReminderEmail"]'`);
     expect(indexHtml).toContain('no invoice is touched or counted as chased');
     expect(indexHtml).toContain('id="reminder-review-body"');
     expect(mainJs).toContain('openReminderReview, reminderReviewMarkPaid, reminderReviewHoldOff, sendTestReminderEmail,');

@@ -264,7 +264,7 @@ describe('the shipping tab shows what was filled in for you', () => {
   it('has a summary line and an opt-out for automatic rates', () => {
     expect(indexContent).toContain('id="ship-order-prefill-summary"');
     expect(indexContent).toContain('id="ship-auto-quote-toggle"');
-    expect(indexContent).toContain('onchange="onShippoAutoQuoteToggle()"');
+    expect(indexContent).toContain(`data-on-change='["onShippoAutoQuoteToggle"]'`);
     // Announced, so the summary is not silent to a screen reader.
     expect(indexContent).toMatch(/id="ship-order-prefill-summary"[^>]*aria-live="polite"/);
   });

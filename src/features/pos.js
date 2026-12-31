@@ -1241,7 +1241,7 @@ function fairSetCurrency(code) {
 // their existing success/warning feedback.
 async function posConfigureRates({ silent = false } = {}) {
   const currencies = getPOSCurrencies().filter(c => c !== 'CAD');
-  const btn = document.querySelector('[onclick="posConfigureRates()"]');
+  const btn = document.querySelector(`[data-action='["posConfigureRates"]']`);
   if (btn) { btn.disabled = true; btn.textContent = 'Fetching…'; }
 
   let fetched = 0, failed = [];

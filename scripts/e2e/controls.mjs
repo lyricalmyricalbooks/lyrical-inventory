@@ -8,14 +8,13 @@ await rig.run(async () => {
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 844 });
     const result = await page.evaluate(async () => {
-      const { registeredActions } = await import('/src/lib/actions.js');
+      const { registeredActions, isExposed, callsOf, pageOpenedBy } = await import('/src/lib/actions.js');
       const missing = new Set();
       const checked = new Set();
-      const tabs = [...new Set([...document.querySelectorAll('.snav[onclick]')]
-        .map(el => el.getAttribute('onclick').match(/switchTab\('([\w-]+)'\)/)?.[1]).filter(Boolean))];
+      const tabs = [...new Set([...document.querySelectorAll('.snav')].map(el => pageOpenedBy(el)).filter(Boolean))];
       window.switchBook('harbour');
       for (const tab of tabs) {
-        const button = [...document.querySelectorAll('.snav[onclick]')].find(el => el.getAttribute('onclick').includes("switchTab('" + tab + "')"));
+        const button = [...document.querySelectorAll('.snav')].find(el => pageOpenedBy(el) === tab);
         button.click();
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         if (!document.getElementById('tab-' + tab)?.classList.contains('active')) missing.add(tab + ' did not open');
@@ -24,9 +23,16 @@ await rig.run(async () => {
           if (!el.getClientRects().length || el.disabled) continue;
           for (const key of ['action', 'onChange', 'onInput']) {
             const name = el.dataset[key];
-            if (!name?.includes('.')) continue;
+            if (!name?.includes('.') || name.startsWith('[')) continue;
             checked.add(name);
             if (!names.has(name)) missing.add(tab + ' / ' + name);
+          }
+          for (const attr of ['data-action', 'data-on-change', 'data-on-input', 'data-on-enter']) {
+            for (const [name] of callsOf(el, attr)) {
+              if (name.startsWith('$')) continue;
+              checked.add(name);
+              if (!isExposed(name) || typeof window[name] !== 'function') missing.add(tab + ' / ' + name);
+            }
           }
           for (const attr of ['onclick', 'onchange', 'oninput']) {
             const name = el.getAttribute(attr)?.match(/^\s*(?:return\s+)?([\w$]+)\s*\(/)?.[1];

@@ -20,7 +20,7 @@ describe('Sheets UX Enhancements (#4 & #7)', () => {
       expect(indexHtml).toContain('id="copy-gas-code-btn"');
       expect(indexHtml).toContain('class="btn sm copy-gas-btn"');
       expect(indexHtml).toContain('id="gas-script-ver-tag"');
-      expect(indexHtml).toContain('onclick="copyGasCode()"');
+      expect(indexHtml).toContain(`data-action='["copyGasCode"]'`);
     });
 
     it('main.js updates gas-script-ver-tag and applies copied feedback on copyGasCode()', () => {

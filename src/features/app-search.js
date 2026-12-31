@@ -15,6 +15,7 @@ import { openM, closeM } from '../lib/modal.js';
 import { registerActions } from '../lib/actions.js';
 import { WEBSITE_TAB_NAME, websiteAdmin } from '../lib/app-switch.js';
 import { costIconHtml, coverHtml } from './bento.js';
+import { pageOpenedBy } from '../lib/actions.js';
 import { moreIconFor, moreIconHtml } from '../lib/more-icons.js';
 import { cleanQuery, searchEverything } from '../lib/app-search.js';
 import { searchMoneyRecords } from '../lib/money-search.js';
@@ -48,7 +49,7 @@ function isOpen() {
 /** Every page in the side menu that this shop shows, under its own name. */
 function menuPages() {
   return [...document.querySelectorAll('#pub-sidebar .snav')].flatMap((b) => {
-    const tab = /switchTab\('([\w-]+)'\)/.exec(b.getAttribute('onclick') || '')?.[1];
+    const tab = pageOpenedBy(b);
     return tab && b.style.display !== 'none' && !b.hidden ? [{ tab, title: b.querySelector('.snav-label')?.textContent }] : [];
   });
 }
@@ -81,7 +82,7 @@ function picHtml(pic, title) {
   // The website's copy of a book wears the same colour as this app's.
   if (pic === 'book') return coverHtml({ title }, BOOK_LIST.findIndex(b => b?.title === title));
   if (pic === 'expenses') { const icon = costIconHtml(title); if (!icon.includes('is-plain')) return icon; }
-  if (pic.startsWith('page:')) return `<span class="bn-cost is-plain" aria-hidden="true">${moreIconHtml(moreIconFor(`switchTab('${pic.slice(5)}')`) || 'today')}</span>`;
+  if (pic.startsWith('page:')) return `<span class="bn-cost is-plain" aria-hidden="true">${moreIconHtml(moreIconFor(pic.slice(5)) || 'today')}</span>`;
   const [icon, tone] = PICS[pic] || PICS.web;
   return `<span class="bn-cost is-${tone}" aria-hidden="true">${moreIconHtml(icon)}</span>`;
 }

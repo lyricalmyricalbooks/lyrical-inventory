@@ -20,8 +20,8 @@ describe('Robust Inventory Valuation Suite & CSV Export', () => {
 
   it('declares calculateInventoryValuationData, openInventoryValuationModal, and printInventoryValuationReport', () => {
     // Declared as plain functions (not `window.x = function`) so eslint's
-    // no-undef can see them — they reach the inline onclick handlers via
-    // exposeLegacyInlineHandlers like every other handler.
+    // no-undef can see them — buttons reach them by name
+    // through exposePageFunctions like every other one.
     expect(mainContent).toContain('function calculateInventoryValuationData()');
     expect(mainContent).toContain('function openInventoryValuationModal()');
     expect(mainContent).toContain('function printInventoryValuationReport()');
@@ -44,7 +44,7 @@ describe('Robust Inventory Valuation Suite & CSV Export', () => {
     expect(indexContent).toContain('id="wo-date"');
     expect(indexContent).toContain('id="wo-evidence"');
     expect(indexContent).toContain('id="wo-stock-effect"');
-    expect(indexContent).toContain('onchange="setInventoryAdjustmentMode(');
+    expect(indexContent).toContain(`data-on-change='["setInventoryAdjustmentMode",`);
   });
 
   it('implements every inventory adjustment handler called by the modal', () => {

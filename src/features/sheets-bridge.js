@@ -52,7 +52,7 @@ import { callCloud, hasBackend, isCloudRoute, makeIdempotencyKey, queueSheetsOut
 // for the answer, and reports the sheet's own words when it refuses.
 async function testSheets() {
   if (isCloudRoute('sheets')) {
-    const btn = $('cloud-test-sheets-btn') || document.querySelector('[onclick="testSheets()"]');
+    const btn = $('cloud-test-sheets-btn') || document.querySelector(`[data-action='["testSheets"]']`);
     const prev = btn ? btn.textContent : '';
     if (btn) { btn.textContent = 'Testing…'; btn.disabled = true; }
     try {
@@ -66,7 +66,7 @@ async function testSheets() {
     return;
   }
   if (!sheetsUrl) { showToast('Connect your Google Sheet first', 'warn'); return; }
-  const btn = document.querySelector('[onclick="testSheets()"]');
+  const btn = document.querySelector(`[data-action='["testSheets"]']`);
   const prev = btn ? btn.textContent : '';
   if (btn) { btn.textContent = 'Testing…'; btn.disabled = true; }
   const num = 'TEST-' + Date.now().toString().slice(-4);

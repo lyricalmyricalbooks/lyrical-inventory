@@ -9,10 +9,9 @@ const ICON_FOR_TAB = {
   backups: 'backups', help: 'help', booknet: 'books',
 };
 
-/** The icon name for a menu button's onclick text, e.g. "switchTab('todo')" → 'todo'. '' if none. */
-export function moreIconFor(onclickText) {
-  const m = /switchTab\('([a-z-]+)'\)/.exec(String(onclickText || ''));
-  return (m && ICON_FOR_TAB[m[1]]) || '';
+/** The icon name for a page of the app, e.g. 'reconcile' → 'payments'. '' if none. */
+export function moreIconFor(page) {
+  return ICON_FOR_TAB[page] || '';
 }
 
 export function moreIconHtml(name) {
