@@ -421,9 +421,9 @@ export const demoStates = {
 };
 
 // Per-viewer browser storage the rig sets before boot. Empty on purpose:
-// the Payments/Stripe reconcile screen (renderReconcile, main.js ~24900) reads
+// the Payments/Stripe reconcile screen (renderReconcile, features/payments-list.js) reads
 // window._reconPayments, which only reconcileSync() fills from a live Stripe
-// fetch (fetchStripePaymentsForReconcile, main.js ~24395). Its localStorage
+// fetch (fetchStripePaymentsForReconcile, features/stripe-payments.js). Its localStorage
 // key 'lm-stripe-reconcile' holds only the logged/dismissed memory for those
 // charges, not the payments, so it cannot light up the screen on its own.
 // Website orders are likewise not cheap to seed: the Big Cartel orders cache

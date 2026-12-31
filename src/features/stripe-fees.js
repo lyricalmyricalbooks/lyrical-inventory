@@ -18,7 +18,6 @@ import { localDay } from '../lib/calendar-day.js';
 import {
   TAX_CENTER,
   _fxRateCache,
-  getReconStripeKey,
   isAuthor,
   resolveExpenseRate,
   showToast,
@@ -26,6 +25,7 @@ import {
 } from '../main.js';
 import { BOOK_LIST, states, defaultState } from '../core/store.js';
 import { renderTaxCenter } from './taxcentre-door.js';
+import { getReconStripeKey } from './stripe-payments.js';
 import { saveTaxCenter } from './tax-records.js';
 import { confirmDialog } from '../lib/modal.js';
 import { pushAppAlert } from '../lib/app-alert.js';

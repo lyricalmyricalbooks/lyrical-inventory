@@ -369,7 +369,7 @@ describe('the rest of the app around a website sale', () => {
   });
 
   it('classifies a website Stripe payment as coming in from the website', async () => {
-    const c = app.main.classifyStripePayment({ id: 'ch_new', piId: 'pi_x', amount: 92, currency: 'CAD', created: Date.now(), description: '', metadata: { order_id: 'WEB-STRIPE' } });
+    const c = (await import('../src/features/stripe-payments.js')).classifyStripePayment({ id: 'ch_new', piId: 'pi_x', amount: 92, currency: 'CAD', created: Date.now(), description: '', metadata: { order_id: 'WEB-STRIPE' } });
     expect(c).toEqual({ kind: 'website', ref: 'WEB-STRIPE' });
   });
 });
@@ -428,8 +428,8 @@ describe('review fixes, through the real app', () => {
     push(webOrder('WEB-FRESH'));
     await waitFor(() => expect(state().hist.some(h => h.webOrderId === 'WEB-FRESH')).toBe(true));
     localStorage.removeItem('lm-website-link-seen');
-    expect(app.main.classifyStripePayment({ id: 'ch_f', amount: 1, currency: 'CAD', created: Date.now(), description: '', metadata: { order_id: 'WEB-FRESH' } }).kind).toBe('website');
-    expect(app.main.classifyStripePayment({ id: 'ch_g', amount: 1, currency: 'CAD', created: Date.now(), description: '', metadata: { order_id: 'WEB-NOPE' } }).kind).not.toBe('website');
+    expect((await import('../src/features/stripe-payments.js')).classifyStripePayment({ id: 'ch_f', amount: 1, currency: 'CAD', created: Date.now(), description: '', metadata: { order_id: 'WEB-FRESH' } }).kind).toBe('website');
+    expect((await import('../src/features/stripe-payments.js')).classifyStripePayment({ id: 'ch_g', amount: 1, currency: 'CAD', created: Date.now(), description: '', metadata: { order_id: 'WEB-NOPE' } }).kind).not.toBe('website');
   });
 
   it('says "Needs a look", not "Up to date", while orders are set aside', async () => {

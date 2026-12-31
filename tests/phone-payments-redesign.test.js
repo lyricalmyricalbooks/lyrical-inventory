@@ -4,8 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 
 // Payments screen (#tab-reconcile) on a phone: the worklist first, settings
-// folded away, record cards instead of inline-styled rows. String assertions
-// on the shipped source, in the style of phone-record-cards-riso.test.js.
+// folded away. What the list itself draws and does is in
+// payments-list-screen.test.js.
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(path.join(__dirname, '..', p), 'utf8');
 const html = read('index.html');
@@ -14,13 +14,6 @@ const layout = read('src/lib/phone-layout.js');
 
 // The Payments panel, from its opening comment to the Customers panel.
 const panel = html.slice(html.indexOf('id="tab-reconcile"'), html.indexOf('id="tab-customers"'));
-
-// Text of one function body in main.js, from its declaration to the next top-level function.
-const fnBody = (sig, next) => {
-  const start = main.indexOf(sig);
-  expect(start).toBeGreaterThan(-1);
-  return main.slice(start, main.indexOf(next, start + sig.length));
-};
 
 describe('payment settings fold away', () => {
   test('key row, auto-record toggle, short codes and notify toggle sit in the open Payment settings card', () => {
@@ -41,21 +34,9 @@ describe('payment settings fold away', () => {
     expect(block).toContain('id="payment-methods-config-container"');
     expect(block).toContain('id="pm-global-list"');
   });
-
-  test('renderReconcile sets the payment-methods fold once: open on a wide screen', () => {
-    expect(main).toContain('_reconInitFolds();');
-    const init = fnBody('function _reconInitFolds(', 'function reconOnFilter(');
-    expect(init).toMatch(/\[\['pm-settings', wide\]\]/);
-    expect(init).toMatch(/el\.open = open;/);
-    expect(init).toMatch(/dataset\.foldInit/);
-  });
 });
 
 describe('reconciled payments render as record cards', () => {
-  test('the reconciled tbody has the id the record config targets', () => {
-    expect(main).toContain('<tbody id="recon-matched-body">');
-  });
-
   test('RECORDS maps recon-matched-body: Customer leads, Date/Amount/Status/Undo summarised', () => {
     expect(layout).toMatch(/'recon-matched-body': \{ lead: 2, summary: \[0, 1, 3, 4\] \}/);
   });
@@ -67,34 +48,9 @@ describe('reconciled payments render as record cards', () => {
 });
 
 describe('card and summary markup', () => {
-  test('no inline styles on the row and card functions; layout lives in the stylesheet', () => {
-    const cards = fnBody('function _reconShortDate(', 'let activeStripeSubTab');
-    expect(cards).not.toMatch(/style="/);
-    expect(cards).toMatch(/class="sp-fields"/);
-    expect(cards).toMatch(/sp-f-book/);
-    expect(cards).toMatch(/class="sp-need-actions"/);
-  });
-
-  test('the converted-total hint is a visible line keyed to the book choice', () => {
-    expect(main).toMatch(/Choose a book to calculate the converted total\./);
-    expect(main).toMatch(/id="recon-hint-\$\{idSafe\}"/);
-    expect(main).toMatch(/const hint = document\.getElementById\(`\$\{prefix\}hint-\$\{id\}`\);/);
-  });
-
   test('there is no four-figure summary card over the list any more', () => {
     expect(panel).not.toContain('id="recon-summary"');
     expect(main).not.toContain('recon-stats');
-  });
-
-  test('book, copies, paid, currency and rate sit in one row; the order number folds away', () => {
-    const card = fnBody('function _reconNeedCard(', 'function _reconAutoRow(');
-    const fields = card.slice(card.indexOf('<div class="sp-fields">'), card.indexOf('<details class="sp-order">'));
-    for (const id of ['recon-book-', 'recon-qty-', 'recon-amount-', 'recon-currency-', 'recon-rate-']) expect(fields).toContain(id);
-    expect(card.slice(card.indexOf('<details class="sp-order">'))).toContain('recon-num-');
-  });
-
-  test('the search box shows only for a list long enough to need it, its layout left to the stylesheet', () => {
-    expect(main).toContain("toolbarEl.style.display = payments.length > 6 ? '' : 'none';");
   });
 });
 
@@ -115,23 +71,5 @@ describe('one inbox instead of a toolbar of filters', () => {
 
   test('the settings come after the list', () => {
     expect(panel.indexOf('id="recon-settings"')).toBeGreaterThan(panel.indexOf('id="recon-matched"'));
-  });
-
-  test('the list is drawn as "Worked out by the app" (Confirm per row) over "Needs a book"', () => {
-    const render = fnBody('export function renderReconcile() {', 'export function _reconFindPayment(');
-    const worked = render.indexOf('Worked out by the app');
-    expect(worked).toBeGreaterThan(-1);
-    expect(render.indexOf('Needs a book')).toBeGreaterThan(worked);
-    expect(render).toMatch(/data-action="recon\.confirmReady">Confirm all \$\{ready\.length\}/);
-    expect(main).toMatch(/data-action="recon\.confirmOne"/);
-    expect(render).toContain('All caught up — every payment is sorted.');
-    expect(render).not.toMatch(/_reconFilter\.group|_reconBulk/);
-  });
-
-  test('Done is a fold with Undo on named actions, not inline handlers', () => {
-    const render = fnBody('export function renderReconcile() {', 'export function _reconFindPayment(');
-    expect(render).toMatch(/<details class="recon-fold recon-done"/);
-    expect(render).toMatch(/data-action="recon\.undo"/);
-    expect(render).not.toContain('onclick="(function(el)');
   });
 });

@@ -1,7 +1,8 @@
 // The tidying steps (tidy.js), through the same functions as the buttons in the Tax Centre, on Receipts and on To-do.
-import { TAX_CENTER, getReconStripeKey, hiddenTodoCount, restoreDismissedTodoSignals } from '../../main.js';
+import { TAX_CENTER, hiddenTodoCount, restoreDismissedTodoSignals } from '../../main.js';
 import { checkSteps } from '../../features/ledger-checks.js';
 import { sweepStripeFees } from '../../features/stripe-fees.js';
+import { getReconStripeKey } from '../../features/stripe-payments.js';
 import {
   _tcPendingList, applySubscriptionIdea, dismissDeductionGap, dismissReceiptNotice, dismissSubscriptionIdea,
   forgetSubscriptionLinks, getDismissedReceiptNotices, isReceiptNoticeDismissed, openCostGaps,
