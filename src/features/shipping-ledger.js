@@ -7,7 +7,8 @@ import {
   SHIP_ANALYSIS_PAGE_SIZE, shipAnalysisCarrierFilter, shipAnalysisCurrentPage, shipAnalysisMarginFilter,
   shipAnalysisRecentlySavedOrderId, shipAnalysisRegionFilter, shipAnalysisSearchQuery, shipAnalysisWeightFilter,
 } from './shipping-costs.js';
-import { fetchShippoAddressVerification, labelRefundControlHtml } from './shipping.js';
+import { labelRefundControlHtml } from './label-refunds.js';
+import { fetchShippoAddressVerification } from './shipping.js';
 import {
   addressFromOrder, addressSignature, addressValidationBlocker, countryFallbackWarning, isDeliverable,
   orderAddressPatch, persistableVerification, storedVerificationIsCurrent, verificationVerdict,

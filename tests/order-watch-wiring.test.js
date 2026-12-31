@@ -1,6 +1,7 @@
 // The app watching for orders on its own, and the card it raises when it finds
 // one. These cover the wiring around lib/order-watch.js: the memory of what has
 // been announced, the gates on polling, and the notification itself.
+import { readFeatures } from './helpers/features.js';
 import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
@@ -471,9 +472,8 @@ describe('device notification wiring', () => {
   const read = (rel) => fs.readFileSync(path.resolve(__dirname, '..', rel), 'utf8');
 
   it('no feature builds a notification by hand, which Android refuses', () => {
-    for (const file of ['src/main.js', 'src/features/bigcartel.js', 'src/features/shipping.js']) {
-      expect(read(file)).not.toContain('new Notification(');
-    }
+    expect(read('src/main.js')).not.toContain('new Notification(');
+    expect(readFeatures()).not.toContain('new Notification(');
   });
 
   it('the service worker handles a press, and loads the script that does it', () => {
