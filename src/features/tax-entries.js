@@ -117,7 +117,7 @@ function _tcCloseTripPickersOnOutsideClick(e) {
   }
 }
 
-function exportTripCSV(tripName) {
+function exportTripCSV(tripName = _tcOpenTripName) {
   const detail = window._tcTripDetail;
   if (!detail || !detail.byName || !detail.byName[tripName]) {
     showToast('⚠ Trip details not found', 'warn');
@@ -146,7 +146,7 @@ function exportTripCSV(tripName) {
   showToast(`✓ Exported ${items.length} expenses to ${safeFilename}`);
 }
 
-async function setTripBudgetPrompt(tripName) {
+async function setTripBudgetPrompt(tripName = _tcOpenTripName) {
   if (!tripName) return;
   if (!TAX_CENTER.tripBudgets) TAX_CENTER.tripBudgets = {};
   const currentBudget = TAX_CENTER.tripBudgets[tripName] || '';

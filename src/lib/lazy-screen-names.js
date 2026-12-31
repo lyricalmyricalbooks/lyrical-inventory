@@ -94,7 +94,7 @@ export const TAX_CENTRE_WINDOW_NAMES = [
   'tcRenderQuickTripChips', 'tcUpdateTripSelectedPreview', 'tcClearSelectedTrip', 'tcOpenTripDropdown',
   'tcToggleTripDropdown', 'tcFilterTripDropdown', 'tcSelectTripOption', 'openNewTrip', 'openEditTripDetails',
   'tcNewTripValidate', 'saveNewTrip', 'deleteTripRecord', 'logExpenseForTrip', 'exportTripPDF', '_tcTripReportReceipts',
-  '_tcIsPdfName', '_tcBlobToDataUrl', 'openPendingExpense', 'tcPendingValidate', 'tcPendingRemindIn', 'savePendingExpense',
+  '_tcIsPdfName', '_tcBlobToDataUrl', 'openPendingExpense', 'openPendingForTrip', 'tcPendingValidate', 'tcPendingRemindIn', 'savePendingExpense',
   'deletePendingExpense', 'snoozePendingExpense', 'confirmPendingExpense', '_tcPendingList', '_tcPdfToImages',
   '_tcResolveReceiptImages', 'testGeminiKeyFromSettings',
 ];
