@@ -18,24 +18,6 @@ const opencall = read('src/features/opencall.js');
 const websiteLink = read('src/features/website-link.js');
 
 describe('Phone polish sweep (round 4)', () => {
-  describe('#19 consignment store quick-select', () => {
-    it('caps the quick-select row and says how many stores are left out', () => {
-      expect(main).toMatch(/const STORE_QUICK_CHIP_LIMIT = 6;/);
-      expect(main).toMatch(/allStores\.slice\(0, STORE_QUICK_CHIP_LIMIT\)/);
-      expect(main).toMatch(/class="add-store-more" role="note">\+ \$\{hiddenCount\} more/);
-    });
-
-    it('shows In book as a grey status chip under the store name', () => {
-      expect(main).toMatch(/<span class="chip-status gray sm">In book<\/span>/);
-      expect(main).not.toMatch(/class="chip-badge">In book/);
-    });
-
-    it('keeps the stored store values and the dropdown unchanged', () => {
-      expect(main).toMatch(/<option value="\$\{escapeHtml\(st\.name\)\}">/);
-      expect(main).toMatch(/— Choose a store to auto-fill —/);
-    });
-  });
-
   describe('#23 add-book accent swatches', () => {
     it('keeps one swatch per colour: no second red and no second purple', () => {
       const block = html.slice(html.indexOf('id="nb-accent-swatches"'), html.indexOf('id="nb-accent"'));

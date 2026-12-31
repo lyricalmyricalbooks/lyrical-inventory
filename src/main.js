@@ -2,11 +2,11 @@
 import { TEST_PROFILE_ACTIVE } from './test-profile-boot.js';
 // The app's one look, shared with the website's admin (src/styles/CLAUDE.md).
 import './styles/index.css';
-import { coverHtml, moveHtml, personHtml, renderTodayBento, showOnlyTodo, storeBarHtml, todoBoardHtml } from './features/bento.js';
+import { coverHtml, personHtml, renderTodayBento, showOnlyTodo, todoBoardHtml } from './features/bento.js';
 import { plural } from './lib/plural.js';
 import { moreIconFor, moreIconHtml } from './lib/more-icons.js';
 import { phoneBooksHtml, nextPhoneBooksSort } from './lib/phone-books.js';
-import { foldFooterActions, initPhoneLayouts } from './lib/phone-layout.js';
+import { initPhoneLayouts } from './lib/phone-layout.js';
 import { initFolioIcons } from './lib/folio-icons.js';
 import { createPhonePageMemory, initPhoneWorkspace, observeSidebarBadges } from './lib/phone-workspace.js';
 const phonePages = createPhonePageMemory(window);
@@ -41,7 +41,6 @@ import { renderQrCode } from './lib/qrcode.js';
 import { buildActivityFeed } from './lib/activity-feed.js';
 import { initNeedsYou, renderNeedsYou } from './features/needs-you.js';
 import { setPageHead } from './features/page-head.js';
-import { storeStepsHtml } from './features/store-next-step.js';
 import { buildAttentionSignals, SIGNAL_GROUPS, GROUP_LABELS, isUrgent } from './lib/attention-signals.js';
 import { stripeChargeOfRow, findSaleForCharge, saleTrail } from './lib/money-trail.js';
 import { authorExpensesOwed, storesOwedTotals, moneyTotalText } from './lib/money-totals.js';
@@ -75,8 +74,6 @@ import {
   openM,
   promptDialog,
   refreshUnsavedMarkers,
-  rebaselineModal,
-  modalFieldsChanged,
   topOpenModalId,
   validateFields,
 } from './lib/modal.js';
@@ -162,7 +159,6 @@ import {
   roundCents,
   putCurrencyFirst,
   setSelectCurrency,
-  PICKER_CURRENCIES,
 } from './lib/money.js';
 import {
   getPaperSafeText,
@@ -206,7 +202,6 @@ import {
 import { createSyncOverflowStore } from './lib/sync-queue-overflow.js';
 import { partHashesOf } from './lib/merge-state.js';
 import { loadFxHistory, saveFxHistory, datesNeedingRates, fillDatedRates, datedRateKey } from './lib/sale-fx.js';
-import { consignmentSaleAmounts, expectedConsignmentPayment, consignmentPaymentRecord, consignmentFxSummary, splitConsignmentPayment, storeSaleCurrency } from './lib/consignment-fx.js';
 import { DATED_RATE_SOURCES, frankfurterUrl } from './lib/fx-sources.js';
 import { taxCentre, taxCentreActions, renderTaxCenter, openTaxCentre, loadTaxCentreWhenIdle } from './features/taxcentre-door.js';
 import { receipts, whenReceiptsLoad, saveReceiptBestEffort } from './features/receipts-door.js';
@@ -382,7 +377,7 @@ export const sheetsTab = lazyFeature(() => import('./features/sheets-simulator.j
 // Tax reminders load once the books are in; until then To-do has none.
 const taxDatesFeature = lazyFeature(() => import('./features/tax-dates.js'), []);
 // The next box for each shop running out: on its card and in To-do.
-const shopBoxes = lazyFeature(() => import('./features/shop-box.js'), []);
+export const shopBoxes = lazyFeature(() => import('./features/shop-box.js'), []);
 const bookNetScreen = lazyFeature(() => import('./features/booknet.js'), [], { onError: lazyLoadFailed('BookNet') });
 export const quickLogFeature = lazyFeature(() => import('./features/quick-log.js'), [], {
   onError: lazyLoadFailed('Quick log'),
@@ -736,7 +731,60 @@ import {
   voidHistEntry,
   writeOrderToLedger,
 } from './features/sales-ledger.js';
-import { editStoreEntry, recordStoreReturn, recordStoreSale, shipToStore, storeSalePrice, syncLedgerVoid, voidStoreEntry } from './features/consignment-moves.js';
+import { editStoreEntry, storeSalePrice, syncLedgerVoid, voidStoreEntry } from './features/consignment-moves.js';
+import {
+  addStore,
+  bulkApplyQty,
+  bulkCheckChanged,
+  bulkQtyChanged,
+  bulkRowEls,
+  clearAddStoreForm,
+  confirmBulkSend,
+  confirmEditStore,
+  confirmSend,
+  getConsignmentStoresAcrossBooks,
+  handleSelectExistingStore,
+  openBulkSend,
+  openEditStore,
+  openSend,
+  populateAddStoreDirectory,
+  removeStore,
+  renderStores,
+  setStoresPhoneFilter,
+  storeById,
+  toggleStoreRow,
+  updateBulkSendSummary,
+  updateSendPreview,
+} from './features/bookshops.js';
+import {
+  confirmConsignPayment,
+  confirmReturn,
+  confirmSale,
+  markHistoryConsignmentPaid,
+  markPaid,
+  maybeAutoPayInvoiceForLedger,
+  onConsignPaymentCurrencyChange,
+  onConsignSaleCurrencyChange,
+  openConsignPayment,
+  openRet,
+  openSale,
+  settleLedgerSalePaid,
+  updateConsignPaymentPreview,
+  updateConsignSalePreview,
+} from './features/bookshop-sales.js';
+import {
+  clearConLedgerFilter,
+  exportConsignmentLedgerCSV,
+  initBookshops,
+  invoiceBadgeHTML,
+  renderLedger,
+  setConLedgerStore,
+  setConSection,
+  showStoreLedger,
+  toggleConLedgerFilter,
+  toggleConLedgerType,
+  toggleConLedgerUnpaid,
+} from './features/bookshop-ledger.js';
 import {
   applyAll,
   applyOne,
@@ -812,16 +860,14 @@ import {
 import { sheetTabKey } from './lib/sheet-sync.js';
 import { IN_PERSON_CHANNELS } from './lib/channel-mix.js';
 import { mapImportRow, planImportRefunds } from './lib/import-columns.js';
-import { csvToObjects, toCsv } from './lib/csv.js';
+import { csvToObjects } from './lib/csv.js';
 import { plainChanges, kindLabel, parseBuildDate, relativeWhen, dayHeading } from './lib/whats-new.js';
-import { downloadCsv } from './lib/download.js';
 import { OC_STAGES } from './lib/opencall.js';
 import { deriveOnHand, syncStoredStock, buildOrderTimeline, inventoryBreakdown, deduplicateDirectConsignmentSales, recalculateBookStatsFromHistory, orderStockPreview, orderStockPreviewCopy, deriveStockBreakdown, transferAuthorStock, isVoidStale } from './lib/inventory.js';
 import { fairSyncPill } from './lib/fair-mode.js';
-import { histMirrorForLedger, reconcileConsignmentMirrors, ledgerSaleIndexForHistMirror, consignmentSyncPayload, collectUniqueConsignmentStores, consignmentLedgerTotals, storeBalanceSlug, storeBalanceComparison } from './lib/consignment.js';
+import { reconcileConsignmentMirrors, ledgerSaleIndexForHistMirror } from './lib/consignment.js';
 import { payLinkLetter } from './lib/pay-link-letter.js';
 import { reminderSettings, reminderBlockReason,invoiceReminderState, dueForReminder, dueForReminderTomorrow, buildReminderEmail, canSendNow, daysLate, describeReminderSweep, describeReminderNotice, sampleReminderInvoice } from './lib/payment-reminders.js';
-import { LEDGER_TYPE_FILTERS, emptyLedgerFilter, ledgerFilterIsActive, ledgerStoreOptions, filterLedgerEntries, ledgerTypeCounts, describeLedgerFilter, ledgerTotalsScope } from './lib/consignment-ledger-filter.js';
 import { filterHistoryRows, historySearchIsActive, describeHistorySearch } from './lib/order-history-search.js';
 import { resolveCountryCode } from './lib/countries.js';
 import { PUBLISHER_ONLY_TABS, AUTHOR_ONLY_TABS, helpTabOpenFor, helpQueryWords, helpMatches } from './lib/help-guide.js';
@@ -2935,7 +2981,6 @@ export const today = () => localDay();
 // states[bookId] = { stock, sold, revenue, chStats, hist, stores, ledger, doneIds }
 window.authorSubmissions = {}; // Tracks pending expenses/sales by Authors
 const _unreadableSubsTold = new Set(); // books whose unreadable submissions were already mentioned
-export let activeId = null;
 let fbReady = false, lastSavedHashes = {}, lastSaveTimes = {};
 // The cloud copy (per part, as _fbSave stores it) that each book's screen was
 // last built on. It is the merge base for the next save of that screen. The
@@ -10921,1252 +10966,20 @@ window.backfillGratuityExpenses = async function () {
   }
 }
 
-function storeById(id) { return getState().stores.find(s => s.id === id); }
-
-export function getConsignmentStoresAcrossBooks() {
-  return collectUniqueConsignmentStores(states, BOOK_LIST);
-}
-
-const STORE_QUICK_CHIP_LIMIT = 6;
-
-export function populateAddStoreDirectory() {
-  const wrap = $('add-store-preset-wrap');
-  if (!wrap) return;
-  const allStores = getConsignmentStoresAcrossBooks();
-  if (!allStores || !allStores.length) {
-    wrap.style.display = 'none';
-    return;
-  }
-  wrap.style.display = 'block';
-
-  const pill = $('add-store-count-pill');
-  if (pill) {
-    pill.textContent = `${allStores.length} store${allStores.length === 1 ? '' : 's'} across catalogue`;
-  }
-
-  const currentStores = (getState().stores || []).map(s => (s.name || '').trim().toLowerCase());
-
-  const select = $('ns-existing-store-select');
-  if (select) {
-    select.innerHTML = `<option value="">— Choose a store to auto-fill —</option>` +
-      allStores.map(st => {
-        const inThisBook = currentStores.includes(st.name.toLowerCase());
-        const loc = [st.city, st.country].filter(Boolean).join(', ');
-        const meta = [loc, `${st.rate}% cut`, `in ${st.books.length} book${st.books.length > 1 ? 's' : ''}`].filter(Boolean).join(' · ');
-        const badge = inThisBook ? ' · [already in this book]' : '';
-        return `<option value="${escapeHtml(st.name)}">${escapeHtml(st.name)}${meta ? ` (${escapeHtml(meta)})` : ''}${badge}</option>`;
-      }).join('');
-    select.value = '';
-  }
-
-  const chipsList = $('add-store-quick-chips');
-  if (chipsList) {
-    // Only the first few stores get a quick-select row; the dropdown above
-    // lists every store, and the note below says how many are left out.
-    const shown = allStores.slice(0, STORE_QUICK_CHIP_LIMIT);
-    const hiddenCount = allStores.length - shown.length;
-    chipsList.innerHTML = shown.map(st => {
-      const inThisBook = currentStores.includes(st.name.toLowerCase());
-      const loc = st.city || st.country || '';
-      return `<button type="button" class="store-quick-chip" data-store-name="${escapeHtml(st.name)}" onclick="handleSelectExistingStore(${escapeHtml(JSON.stringify(st.name))})" title="${escapeHtml(st.name)}${loc ? ` · ${escapeHtml(loc)}` : ''}">
-        <span class="chip-dot" aria-hidden="true"></span>
-        <span class="chip-copy">
-          <span class="chip-name">${escapeHtml(st.name)}</span>
-          ${loc ? `<span class="chip-meta">${escapeHtml(loc)}</span>` : ''}
-          ${inThisBook ? `<span class="chip-status gray sm">In book</span>` : ''}
-        </span>
-      </button>`;
-    }).join('') + (hiddenCount > 0
-      ? `<div class="add-store-more" role="note">+ ${hiddenCount} more. Pick them from the list above.</div>`
-      : '');
-  }
-
-  const banner = $('add-store-selected-banner');
-  if (banner) banner.style.display = 'none';
-  const warn = $('add-store-warning-banner');
-  if (warn) warn.style.display = 'none';
-}
-
-export function handleSelectExistingStore(storeName) {
-  if (!storeName || !storeName.trim()) {
-    clearAddStoreForm();
-    return;
-  }
-  const cleanName = storeName.trim();
-  const allStores = getConsignmentStoresAcrossBooks();
-  const st = allStores.find(s => s.name.toLowerCase() === cleanName.toLowerCase());
-  if (!st) return;
-
-  if ($('ns-name')) $('ns-name').value = st.name;
-  if ($('ns-contact')) $('ns-contact').value = st.contact || '';
-  if ($('ns-email')) $('ns-email').value = st.email || '';
-  if ($('ns-phone')) $('ns-phone').value = st.phone || '';
-  if ($('ns-address')) $('ns-address').value = st.address || '';
-  if ($('ns-city')) $('ns-city').value = st.city || '';
-  if ($('ns-region')) $('ns-region').value = st.region || '';
-  if ($('ns-postal')) $('ns-postal').value = st.postal || '';
-  if ($('ns-country')) $('ns-country').value = st.country || '';
-  if ($('ns-website')) $('ns-website').value = st.website || '';
-  if ($('ns-rate')) $('ns-rate').value = st.rate != null ? st.rate : '40';
-  if ($('ns-terms')) $('ns-terms').value = st.terms || '';
-  if ($('ns-notes')) $('ns-notes').value = st.notes || '';
-
-  const modal = $('m-add-store');
-  if (modal) clearFieldErrors(modal);
-
-  const select = $('ns-existing-store-select');
-  if (select && select.value !== st.name) {
-    select.value = st.name;
-  }
-
-  const chips = document.querySelectorAll('#add-store-quick-chips .store-quick-chip');
-  chips.forEach(chip => {
-    chip.classList.toggle('is-selected', chip.getAttribute('data-store-name') === st.name);
-  });
-
-  ['ns-name', 'ns-contact', 'ns-email', 'ns-phone', 'ns-address', 'ns-city', 'ns-region', 'ns-postal', 'ns-country', 'ns-website', 'ns-rate', 'ns-terms', 'ns-notes'].forEach(id => {
-    const el = $(id);
-    if (el) {
-      el.classList.remove('input-autofilled');
-      void el.offsetWidth;
-      el.classList.add('input-autofilled');
-    }
-  });
-
-  const banner = $('add-store-selected-banner');
-  const bannerText = $('add-store-banner-text');
-  if (banner && bannerText) {
-    const bookListStr = st.books && st.books.length ? st.books.map(b => escapeHtml(b)).join(', ') : 'other catalogue titles';
-    bannerText.innerHTML = `Auto-filled details from <strong>${escapeHtml(st.name)}</strong> · Stocked in <em>${bookListStr}</em>`;
-    banner.style.display = 'flex';
-  }
-
-  const warn = $('add-store-warning-banner');
-  if (warn) {
-    const currentStore = (getState().stores || []).find(s => (s.name || '').trim().toLowerCase() === st.name.toLowerCase());
-    if (currentStore) {
-      warn.innerHTML = `ℹ️ <strong>${escapeHtml(st.name)}</strong> is already in this book's accounts (${currentStore.outstanding} copies outstanding). Saving will add an additional store record.`;
-      warn.style.display = 'block';
-    } else {
-      warn.style.display = 'none';
-    }
-  }
-}
-
-export function clearAddStoreForm() {
-  ['ns-name', 'ns-contact', 'ns-email', 'ns-phone', 'ns-address', 'ns-city', 'ns-region', 'ns-postal', 'ns-country', 'ns-website', 'ns-terms', 'ns-notes'].forEach(id => {
-    if ($(id)) $(id).value = '';
-  });
-  if ($('ns-rate')) $('ns-rate').value = '40';
-  const select = $('ns-existing-store-select');
-  if (select) select.value = '';
-  const chips = document.querySelectorAll('#add-store-quick-chips .store-quick-chip');
-  chips.forEach(chip => chip.classList.remove('is-selected'));
-  const banner = $('add-store-selected-banner');
-  if (banner) banner.style.display = 'none';
-  const warn = $('add-store-warning-banner');
-  if (warn) warn.style.display = 'none';
-  const modal = $('m-add-store');
-  if (modal) clearFieldErrors(modal);
-}
-
-function addStore() {
-  if (!validateFields([
-    { id: 'ns-name', test: v => v.trim().length > 0, msg: 'Store name is required' },
-    { id: 'ns-rate', test: v => { if (v.trim() === '') return true; const n = parseFloat(v); return !isNaN(n) && n >= 0 && n <= 100; }, msg: 'Commission must be between 0 and 100' },
-  ])) return;
-  const name = $('ns-name').value.trim();
-  getState().stores.push({ id: Date.now(), name, contact: $('ns-contact').value.trim(), email: $('ns-email').value.trim(), phone: $('ns-phone').value.trim(), address: $('ns-address').value.trim(), city: $('ns-city').value.trim(), region: $('ns-region').value.trim(), postal: $('ns-postal').value.trim(), country: $('ns-country').value.trim(), website: $('ns-website').value.trim(), terms: $('ns-terms').value.trim(), rate: (() => { const r = parseFloat($('ns-rate').value); return Number.isFinite(r) ? r : 40; })(), notes: $('ns-notes').value.trim(), sent: 0, sold: 0, returned: 0, outstanding: 0, amountOwed: 0 });
-  closeM('add-store');
-  clearAddStoreForm();
-  renderStores(); updateDash(); saveState(activeBook); showToast('✓ Store added');
-}
-export function renderStores() {
-  const s = getState(), el = $('stores-list'), book = getBook(), cur = book.currency;
-  setConTabCount('stores', s.stores.length);
-  if (!s.stores.length) {
-    el.innerHTML = `<div class="empty-state sys-empty">
-      <div class="e-icon" aria-hidden="true">🏪</div>
-      <h3>No consignment stores yet</h3>
-      <p>Add a shop that carries this book. You’ll see what is on its shelf, what it sold and what it owes you.</p>
-      <div class="empty-actions">
-        <button class="btn gold" onclick="openM('add-store')">+ Add consignment store</button>
-      </div>
-    </div>`;
-    return;
-  }
-  // ⚡ Bolt Optimization: tally the ledger ONCE per render, grouped by store,
-  // instead of re-walking every ledger row for each store card (was
-  // stores × ledger rows; now ledger rows + stores).
-  const ledgerTally = new Map();
-  for (const e of s.ledger || []) {
-    let t = ledgerTally.get(e.storeId);
-    if (!t) { t = { sent: 0, sold: 0, returned: 0, rows: 0 }; ledgerTally.set(e.storeId, t); }
-    // Counted including voided rows: the "Ledger" button below exists to show
-    // this store's paper trail, and a void is part of that trail even though
-    // it moved nothing.
-    t.rows += 1;
-    if (e.voided) continue;
-    if (e.type === 'Shipment') t.sent += e.qty || 0;
-    else if (e.type === 'Sale') t.sold += e.qty || 0;
-    else if (e.type === 'Return') t.returned += e.qty || 0;
-  }
-  el.innerHTML = s.stores.map(st => {
-    const sp = st.outstanding === 0 && st.sent > 0 ? '<span class="pill gray">Settled</span>' : st.amountOwed > 0 ? '<span class="pill amber">Payment due</span>' : '<span class="pill green">Active</span>';
-
-    // ── #3: Double-entry ledger balance check ───────────────────────────────
-    const tally = ledgerTally.get(st.id);
-    const ledgerSent = tally?.sent ?? 0, ledgerSold = tally?.sold ?? 0, ledgerReturned = tally?.returned ?? 0;
-    const ledgerRows = tally?.rows ?? 0;
-    const calculatedOutstanding = ledgerSent - ledgerSold - ledgerReturned;
-    const isUnbalanced = (ledgerSent > 0 || st.sent > 0) && (
-      st.sent !== ledgerSent ||
-      st.sold !== ledgerSold ||
-      st.outstanding !== calculatedOutstanding
-    );
-    // The mismatch used to be a red chip whose only explanation lived in a
-    // `title` tooltip — unreachable on the tablet this screen is actually used
-    // on. It is now a real button opening a native popover (top layer, Esc and
-    // click-away for free) that names WHICH figure disagrees and by how much.
-    const balancePopId = `store-balance-pop-${storeBalanceSlug(st.id)}`;
-    const balanceRows = storeBalanceComparison(st, {
-      sent: ledgerSent, sold: ledgerSold, returned: ledgerReturned, outstanding: calculatedOutstanding,
-    });
-    const rowOff = key => (isUnbalanced && balanceRows.find(r => r.key === key)?.off ? ' is-off' : '');
-    const unbalancedBadge = isUnbalanced
-      ? `<button type="button" class="pill red store-balance-flag" popovertarget="${balancePopId}" title="These figures disagree with the ledger — open for the details" aria-label="These figures disagree with the ledger — open for the details">⚠ Doesn't match</button>`
-      : '';
-    const unbalancedPopover = isUnbalanced
-      ? `<div id="${balancePopId}" class="store-balance-pop" popover aria-labelledby="${balancePopId}-title">
-        <div class="store-balance-pop-head">
-          <span class="store-balance-pop-eyebrow">${escapeHtml(st.name)}</span>
-          <button type="button" class="store-balance-pop-close" popovertarget="${balancePopId}" popovertargetaction="hide" aria-label="Close">✕</button>
-        </div>
-        <div class="store-balance-pop-title" id="${balancePopId}-title">These figures don't match the ledger</div>
-        <p class="store-balance-pop-copy">The card shows the running totals saved against this store. The ledger column re-counts every shipment, sale and return you have actually recorded for them. Where the two differ, the ledger is the one to trust.</p>
-        <table class="tbl store-balance-tbl"><thead><tr><th>Figure</th><th class="r">On the card</th><th class="r">In the ledger</th></tr></thead><tbody>${
-  balanceRows.map(r => `<tr class="store-balance-row${r.off ? ' is-off' : ''}"><td>${r.label}</td><td class="r">${r.card ?? '—'}</td><td class="r">${r.ledger ?? '—'}</td></tr>`).join('')
-}</tbody></table>
-        <p class="store-balance-pop-foot">A gap almost always means a shipment, sale or return happened but never got written down. Add the missing entry in the consignment ledger below and the two columns line up again.</p>
-      </div>`
-      : '';
-    // Marking the individual figure that disagrees means the card answers
-    // "which number is wrong?" at a glance, before the popover is opened.
-    const outstandingCell = `<div class="sk-v ${st.outstanding > 0 ? 'warn' : ''}${rowOff('outstanding')}">${st.outstanding ?? 0}</div>`;
-    const sentCell = `<div class="sk-v${rowOff('sent')}">${st.sent ?? 0}</div>`;
-    const soldCell = `<div class="sk-v${rowOff('sold')}">${st.sold ?? 0}</div>`;
-
-    return `<div class="store-card" data-owes="${st.amountOwed > 0 ? 1 : 0}" data-holds="${st.outstanding > 0 ? 1 : 0}">${storePhoneRowHtml(st, cur, isUnbalanced)}<div class="store-head">${personHtml(st.name)}<div class="store-head-who"><div class="store-name">${escapeHtml(st.name)}</div><div class="store-meta">${[[st.city, 'city'], [st.contact, 'contact'], [st.email, 'email']].filter(([v]) => v).map(([v, k]) => `<span class="store-meta-${k}">${escapeHtml(v)}</span>`).join('')}<span class="store-meta-rate">${st.rate}% commission</span></div></div><div class="store-head-flags">${sp}${unbalancedBadge}</div></div><div class="store-kpis"><div class="sk"><div class="sk-l">Sent</div>${sentCell}</div><div class="sk"><div class="sk-l">Sold</div>${soldCell}</div><div class="sk"><div class="sk-l">On shelf</div>${outstandingCell}</div><div class="sk"><div class="sk-l">Owed</div><div class="sk-v ${st.amountOwed > 0 ? 'warn' : ''}">${st.amountOwed > 0 ? fmt(st.amountOwed, cur) : '—'}</div></div></div>${storeBarHtml(st)}<div class="store-actions">${storeStepsHtml(st, cur)}<button class="btn sm" onclick="openRet(${escapeHtml(JSON.stringify(st.id))})" ${!st.outstanding ? 'disabled' : ''}>Return</button><button class="btn sm" onclick="showStoreLedger(${escapeHtml(JSON.stringify(st.id))})" ${ledgerRows ? '' : 'disabled'} title="${ledgerRows ? `Show this store's ${ledgerRows} ledger entr${ledgerRows === 1 ? 'y' : 'ies'} below` : 'Nothing in the ledger for this store yet'}">Ledger</button><button class="btn sm" onclick="openEditStore(${escapeHtml(JSON.stringify(st.id))})">Edit</button><button class="btn sm danger-btn" onclick="removeStore(${escapeHtml(JSON.stringify(st.id))})">Remove</button></div>${unbalancedPopover}</div>`;
-  }).join('');
-  // Return, Ledger, Edit and Remove fold behind "More". A fresh innerHTML means
-  // fresh buttons, so every card is folded again here.
-  el.querySelectorAll('.store-actions').forEach(group => foldFooterActions(group, { keep: group.querySelector('[data-action="store.ask"]') ? 3 : 2, label: 'More' }));
-  renderStoresPhoneHead(s.stores, cur);
-  shopBoxes.module()?.markBoxes();
-}
-
-// ── Phone Stores: a work queue ─────────────────────────────────────────
-// Each store card leads with one summary row (initials, city, copies on the
-// shelf, what it owes and one status word). On a phone the rest of the card
-// stays folded until that row is tapped; wider screens never show the row.
-function storeInitials(name) {
-  const words = String(name || '').replace(/^the\s+/i, '').split(/\s+/).filter(Boolean);
-  return ((words[0]?.[0] || '') + (words[1]?.[0] || words[0]?.[1] || '')).toUpperCase() || '··';
-}
-function storePhoneStatus(st, unbalanced) {
-  if (unbalanced) return { text: "⚠ Doesn't match", tone: 'red' };
-  if (st.amountOwed > 0) return { text: '! Payment due', tone: 'amber' };
-  if (st.outstanding === 0 && st.sent > 0) return { text: '✓ Settled', tone: 'plain' };
-  if (st.outstanding > 0) return { text: '● On shelf', tone: 'green' };
-  return { text: '○ No books yet', tone: 'plain' };
-}
-function storePhoneRowHtml(st, cur, unbalanced) {
-  const status = storePhoneStatus(st, unbalanced);
-  const meta = [st.city, `${st.outstanding ?? 0} on shelf`].filter(Boolean).map(escapeHtml).join(' · ');
-  return `<button type="button" class="store-row" aria-expanded="false" onclick="toggleStoreRow(this)">
-    <span class="store-row-tag is-${status.tone}" aria-hidden="true">${escapeHtml(storeInitials(st.name))}</span>
-    <span class="store-row-txt"><span class="store-row-name">${escapeHtml(st.name)}</span><span class="store-row-meta">${meta}</span></span>
-    <span class="store-row-end"><span class="store-row-owed tnum">${st.amountOwed > 0 ? escapeHtml(fmt(st.amountOwed, cur)) : '—'}</span><span class="phone-pill is-${status.tone}">${escapeHtml(status.text)}</span></span>
-  </button>`;
-}
-export function toggleStoreRow(button) {
-  const card = button.closest('.store-card');
-  const open = card.classList.toggle('is-open');
-  button.setAttribute('aria-expanded', String(open));
-}
-
-let storesPhoneFilter = 'all';
-function renderStoresPhoneHead(stores, cur) {
-  const head = $('stores-phone-head');
-  const list = $('stores-list');
-  if (!head || !list) return;
-  let shelf = 0, holding = 0;
-  for (const st of stores) {
-    shelf += st.outstanding || 0;
-    if (st.outstanding > 0) holding += 1;
-  }
-  // The same rule as the dashboard and the Today ledger.
-  const owedNow = storesOwedTotals([{ stores, currency: cur }], cur);
-  const owing = owedNow.count;
-  const owedText = moneyTotalText(owedNow.byCurrency, '', { whole: true });
-  const chip = (key, label, n) => `<button type="button" class="book-chip${storesPhoneFilter === key ? ' is-on' : ''}" aria-pressed="${storesPhoneFilter === key}" onclick="setStoresPhoneFilter('${key}')">${label} <span class="tnum">${n}</span></button>`;
-  head.innerHTML = stores.length ? `<div class="phone-ledger is-three">
-      <div class="ledger-fig${owedText ? ' is-owed' : ''}"><span class="ledger-label">Owed</span><span class="ledger-value tnum">${owedText ? escapeHtml(owedText) : '—'}</span></div>
-      <div class="ledger-fig"><span class="ledger-label">On shelves</span><span class="ledger-value tnum">${shelf}</span></div>
-      <div class="ledger-fig"><span class="ledger-label">Stores</span><span class="ledger-value tnum">${stores.length}</span></div>
-    </div>
-    <div class="phone-chips" role="group" aria-label="Show stores">${chip('owe', 'Owe you', owing)}${chip('holds', 'Holding books', holding)}${chip('all', 'All', stores.length)}</div>` : '';
-  list.dataset.phoneFilter = storesPhoneFilter;
-}
-export function setStoresPhoneFilter(key) {
-  storesPhoneFilter = ['owe', 'holds'].includes(key) ? key : 'all';
-  const s = getState();
-  renderStoresPhoneHead(s.stores, getBook().currency);
-}
-Object.assign(window, { toggleStoreRow, setStoresPhoneFilter });
-async function removeStore(id) {
-  if (!(await confirmDialog('Remove this store?', { okLabel: 'Remove', danger: true }))) return;
-  getState().stores = getState().stores.filter(s => s.id !== id);
-  renderStores(); updateDash(); saveState(activeBook);
-}
-function openEditStore(id) { activeId = id; const st = storeById(id); if (!st) return; $('es-name').value = st.name; $('es-contact').value = st.contact || ''; $('es-email').value = st.email || ''; $('es-phone').value = st.phone || ''; $('es-address').value = st.address || ''; $('es-city').value = st.city || ''; $('es-region').value = st.region || ''; $('es-postal').value = st.postal || ''; $('es-country').value = st.country || ''; $('es-website').value = st.website || ''; $('es-terms').value = st.terms || ''; $('es-rate').value = st.rate; $('es-notes').value = st.notes || ''; { const bookCode = getBookCurrencyCode(getBook()); fillConsignCurrencySelect($('es-currency'), bookCode, storeSaleCurrency(st, bookCode, [bookCode, ...PICKER_CURRENCIES])); } openM('edit-store'); }
-function confirmEditStore() {
-  const st = storeById(activeId); if (!st) return;
-  if (!validateFields([
-    { id: 'es-name', test: v => v.trim().length > 0, msg: 'Store name is required' },
-    { id: 'es-rate', test: v => { if (v.trim() === '') return true; const n = parseFloat(v); return !isNaN(n) && n >= 0 && n <= 100; }, msg: 'Commission must be between 0 and 100' },
-  ])) return;
-  const name = $('es-name').value.trim();
-  st.name = name; st.contact = $('es-contact').value.trim(); st.email = $('es-email').value.trim(); st.phone = $('es-phone').value.trim(); st.address = $('es-address').value.trim(); st.city = $('es-city').value.trim(); st.region = $('es-region').value.trim(); st.postal = $('es-postal').value.trim(); st.country = $('es-country').value.trim(); st.website = $('es-website').value.trim(); st.terms = $('es-terms').value.trim(); { const r = parseFloat($('es-rate').value); if (Number.isFinite(r)) st.rate = r; } st.notes = $('es-notes').value.trim();
-  { const bookCode = getBookCurrencyCode(getBook()), code = $('es-currency') ? $('es-currency').value : ''; if (code && code !== bookCode) st.currency = code; else delete st.currency; }
-  closeM('edit-store'); renderStores(); updateDash(); saveState(activeBook); showToast('✓ Store updated');
-}
-function openSend(id) { activeId = id; const st = storeById(id); $('send-sname').textContent = st.name; $('send-rate').value = st.rate; openM('send-books'); updateSendPreview(); }
-// One line above the buttons saying what the send will move, so a wrong count
-// or the wrong store is caught before it reaches the stock figures.
-function updateSendPreview() {
-  const el = $('send-preview'); if (!el) return;
-  const s = getState(), st = storeById(activeId), qty = parseInt($('send-qty').value) || 0;
-  if (!st || qty <= 0) { el.textContent = ''; return; }
-  if (qty > s.stock) { el.textContent = `Only ${s.stock} in stock`; return; }
-  el.innerHTML = moveHtml([{ label: 'With you', from: s.stock, to: s.stock - qty, tone: 'mint' }, { label: 'On their shelf', from: st.outstanding, to: st.outstanding + qty, tone: 'sky' }]);
-}
-function confirmSend() {
-  const s = getState(), st = storeById(activeId);
-  if (!validateFields([
-    { id: 'send-qty', test: v => (parseInt(v) || 0) > 0, msg: 'Enter a quantity greater than 0' },
-    { id: 'send-qty', test: v => (parseInt(v) || 0) <= s.stock, msg: `Only ${s.stock} in stock` },
-    { id: 'send-rate', test: v => { const n = parseFloat(v); return !isNaN(n) && n >= 0 && n <= 100; }, msg: 'Commission must be between 0 and 100' },
-  ])) return;
-  const qty = parseInt($('send-qty').value) || 0, date = $('send-date').value, rate = Number.isFinite(parseFloat($('send-rate').value)) ? parseFloat($('send-rate').value) : st.rate, notes = $('send-notes').value.trim();
-  shipToStore(activeBook, st.id, { qty, rate, date, notes });
-  closeM('send-books'); renderStores(); renderLedger(); updateDash();
-  showToast(`✓ ${qty} books sent to ${st.name}`);
-}
-
-// ── BULK SEND (ship to several stores in one pass) ──────────────────────
-function openBulkSend() {
-  const s = getState();
-  if (!s.stores.length) { showToast('Add a store first', 'warn'); return; }
-  $('bulk-send-list').innerHTML = s.stores.map(st => `<label class="bulk-send-row">
-    <input type="checkbox" class="bulk-send-check" data-sid="${st.id}" onchange="bulkCheckChanged(${jsArg(st.id)})">
-    <span class="bulk-send-info"><span class="bulk-send-name">${escapeHtml(st.name)}</span>${st.city ? `<span class="bulk-send-city"> · ${escapeHtml(st.city)}</span>` : ''}<br><span class="bulk-send-meta">${st.rate}% commission · <span class="mono-num">${st.outstanding}</span> outstanding</span></span>
-    <input type="number" class="bulk-send-qty" data-sid="${st.id}" min="0" value="0" inputmode="numeric" oninput="bulkQtyChanged(${jsArg(st.id)})">
-  </label>`).join('');
-  $('bulk-qty').value = '10';
-  $('bulk-date').value = today();
-  $('bulk-rate').value = '';
-  $('bulk-notes').value = '';
-  $('bulk-send-stock').textContent = s.stock;
-  updateBulkSendSummary();
-  openM('bulk-send');
-}
-function bulkRowEls(sid) {
-  return {
-    cb: document.querySelector(`#bulk-send-list .bulk-send-check[data-sid="${sid}"]`),
-    qty: document.querySelector(`#bulk-send-list .bulk-send-qty[data-sid="${sid}"]`),
-  };
-}
-function bulkApplyQty() {
-  const q = parseInt($('bulk-qty').value) || 0;
-  getState().stores.forEach(st => {
-    const { cb, qty } = bulkRowEls(st.id);
-    if (cb) cb.checked = q > 0;
-    if (qty) qty.value = q;
-  });
-  updateBulkSendSummary();
-}
-function bulkQtyChanged(sid) {
-  const { cb, qty } = bulkRowEls(sid);
-  const q = qty ? parseInt(qty.value) || 0 : 0;
-  if (cb) cb.checked = q > 0;
-  updateBulkSendSummary();
-}
-function bulkCheckChanged(sid) {
-  const { cb, qty } = bulkRowEls(sid);
-  if (cb && qty) {
-    if (cb.checked && (parseInt(qty.value) || 0) <= 0) qty.value = parseInt($('bulk-qty').value) || 1;
-    else if (!cb.checked) qty.value = 0;
-  }
-  updateBulkSendSummary();
-}
-function updateBulkSendSummary() {
-  let total = 0, count = 0;
-  getState().stores.forEach(st => {
-    const { cb, qty } = bulkRowEls(st.id);
-    const q = qty ? parseInt(qty.value) || 0 : 0;
-    if (cb && cb.checked && q > 0) { total += q; count++; }
-  });
-  const stock = getState().stock;
-  $('bulk-send-total').textContent = total;
-  $('bulk-send-count').textContent = count;
-  const totEl = $('bulk-send-total');
-  if (totEl) totEl.style.color = total > stock ? 'var(--os-text-bad)' : '';
-}
-function confirmBulkSend() {
-  const s = getState();
-  const rateRaw = $('bulk-rate').value.trim();
-  const overrideRate = rateRaw === '' ? null : parseFloat(rateRaw);
-  if (overrideRate !== null && (isNaN(overrideRate) || overrideRate < 0 || overrideRate > 100)) { showToast('Commission override must be between 0 and 100', 'err'); return; }
-  const date = $('bulk-date').value || today();
-  const notes = $('bulk-notes').value.trim();
-  const picks = [];
-  s.stores.forEach(st => {
-    const { cb, qty } = bulkRowEls(st.id);
-    const q = qty ? parseInt(qty.value) || 0 : 0;
-    if (cb && cb.checked && q > 0) picks.push({ st, qty: q });
-  });
-  if (!picks.length) { showToast('Select at least one store and a quantity', 'warn'); return; }
-  const totalQty = picks.reduce((a, p) => a + p.qty, 0);
-  if (totalQty > s.stock) { showToast(`Only ${s.stock} in stock — you selected ${totalQty}`, 'err'); return; }
-  picks.forEach((p, i) => {
-    shipToStore(activeBook, p.st.id, { qty: p.qty, rate: overrideRate !== null ? overrideRate : p.st.rate, date, notes, id: Date.now() + i, save: false });
-  });
-  closeM('bulk-send'); renderStores(); renderLedger(); updateDash(); saveState(activeBook);
-  showToast(`✓ Sent ${totalQty} book${totalQty > 1 ? 's' : ''} to ${picks.length} store${picks.length > 1 ? 's' : ''}`);
-}
-// ── Consignment in another currency ─────────────────────────────────────
-// A shop abroad sells at its own price and may pay in its own money. The ledger
-// still keeps one book-currency figure per sale (every total adds those up);
-// the foreign side rides along on the row. See lib/consignment-fx.js.
-function fillConsignCurrencySelect(sel, bookCode, selected) {
-  if (!sel) return;
-  const codes = [bookCode, ...PICKER_CURRENCIES.filter(c => c !== bookCode)];
-  sel.innerHTML = codes.map(c => `<option value="${c}">${c} ${escapeHtml(getSym(c))}${c === bookCode ? ' · book' : ''}</option>`).join('');
-  setSelectCurrency(sel, selected || bookCode);
-}
-
-// The rate for `date` (falling back to today's) as "1 from = rate to", or 0.
-async function lookupConsignRate(from, to, date) {
-  if (from === to) return 1;
-  try {
-    if (/^\d{4}-\d{2}-\d{2}$/.test(date || '') && date <= today()) {
-      const dated = await fetchHistoricalRate(from, to, date);
-      if (dated && dated.rate) return dated.rate;
-    }
-    const live = await fetchLiveRate(from, to);
-    return (live && live.rate) || 0;
-  } catch (e) { return 0; }
-}
-
-// Shows the rate row for a foreign currency and fills it from the lookup.
-// `token` guards against a slow answer for an earlier choice landing late.
-const _consignFxToken = { sale: 0, cp: 0 };
-async function refreshConsignRate(prefix, cur, bookCode, date, onDone) {
-  const row = $(`${prefix}-fx-row`), input = $(`${prefix}-fx-rate`), note = $(`${prefix}-fx-note`);
-  const modalId = prefix === 'sale' ? 'record-sale' : 'consign-payment';
-  const token = ++_consignFxToken[prefix === 'sale' ? 'sale' : 'cp'];
-  if (!row || !input) return;
-  if (cur === bookCode) { row.hidden = true; input.value = ''; input.dataset.cur = ''; onDone(); return; }
-  row.hidden = false;
-  $(`${prefix}-fx-from`).textContent = `1 ${cur} =`;
-  $(`${prefix}-fx-to`).textContent = bookCode;
-  // A rate belongs to one currency: switching currency drops the old one.
-  if (input.dataset.cur !== cur) { input.value = ''; input.dataset.cur = cur; }
-  if (note) { note.textContent = 'Looking up the exchange rate…'; note.classList.remove('warn'); }
-  // A rate typed before the lookup answers is the user's: keep it.
-  const typedBefore = input.value;
-  onDone();
-  const rate = await lookupConsignRate(cur, bookCode, date);
-  if (token !== _consignFxToken[prefix === 'sale' ? 'sale' : 'cp']) return;
-  if (rate) {
-    const wasClean = !modalFieldsChanged(modalId);
-    if (input.value === typedBefore) input.value = Number(rate).toFixed(4);
-    rebaselineModal(modalId, wasClean);
-    refreshUnsavedMarkers();
-    if (note) note.textContent = prefix === 'sale'
-      ? 'Looked up for the sale date. Change it if your bank used a different rate.'
-      : 'Looked up for the date received. Change it to match your bank statement.';
-  } else if (note) {
-    note.textContent = 'Couldn’t look up a rate (offline?). Type the rate from your bank statement.';
-    note.classList.add('warn');
-    if (!input.value) input.focus();
-  }
-  onDone();
-}
-
-// The shop's last price in its own currency, from its latest sale recorded in
-// that currency — a Rome shop's €20 is the useful default, not the book's
-// CA$40 relabelled as euros. 0 when it has none.
-function lastStoreSalePrice(s, storeId, code) {
-  for (let i = (s.ledger || []).length - 1; i >= 0; i--) {
-    const e = s.ledger[i];
-    if (e.type === 'Sale' && !e.voided && e.storeId === storeId && e.sale && e.sale.currency === code && Number(e.sale.unitPrice) > 0) return Number(e.sale.unitPrice);
-  }
-  return 0;
-}
-function openSale(id) {
-  activeId = id; const s = getState(), book = getBook(), bookCode = getBookCurrencyCode(book), st = storeById(id);
-  // Each store remembers the currency it sells in (set the last time a sale
-  // was recorded for it, or on Edit store), so a shop abroad opens in euros.
-  const saleCode = storeSaleCurrency(st, bookCode, [bookCode, ...PICKER_CURRENCIES]);
-  fillConsignCurrencySelect($('sale-cur'), bookCode, saleCode);
-  $('sale-fx-row').hidden = true; $('sale-fx-rate').value = ''; $('sale-fx-rate').dataset.cur = '';
-  const lastPrice = saleCode === bookCode ? book.listPrice : lastStoreSalePrice(s, id, saleCode);
-  $('sale-price').value = lastPrice ? Number(lastPrice).toFixed(2) : '';
-  $('sale-sname').textContent = st.name;
-  // The "draft an invoice after saving" shortcut only makes sense where the
-  // Invoices panel is available (publisher, single-book view).
-  const invRow = $('sale-invoice-row');
-  if (invRow) invRow.style.display = invoicesVisibleHere() ? '' : 'none';
-  if ($('sale-makeinvoice')) $('sale-makeinvoice').checked = false;
-  openM('record-sale');
-  if (saleCode !== bookCode) onConsignSaleCurrencyChange();
-  else updateConsignSalePreview();
-}
-function onConsignSaleCurrencyChange() {
-  const bookCode = getBookCurrencyCode(getBook());
-  refreshConsignRate('sale', $('sale-cur').value, bookCode, $('sale-date').value, updateConsignSalePreview);
-}
-function consignSaleFormAmounts() {
-  const book = getBook(), st = storeById(activeId);
-  if (!st) return null;
-  return consignmentSaleAmounts({
-    qty: parseInt($('sale-qty').value) || 0,
-    unitPrice: parseFloat($('sale-price').value) || 0,
-    commission: st.rate,
-    saleCur: $('sale-cur').value,
-    bookCur: getBookCurrencyCode(book),
-    fxRate: parseFloat($('sale-fx-rate').value),
-  });
-}
-function updateConsignSalePreview() {
-  const el = $('sale-preview'); if (!el) return;
-  const st = storeById(activeId), bookCode = getBookCurrencyCode(getBook());
-  const a = consignSaleFormAmounts();
-  if (!st || !a) { el.textContent = $('sale-cur').value !== bookCode ? 'Add an exchange rate to see what this is worth in ' + bookCode + '.' : ''; return; }
-  if (!a.gross) { el.textContent = ''; return; }
-  const qty = parseInt($('sale-qty').value) || 0;
-  el.innerHTML = moveHtml([
-    ...(qty > 0 && qty <= st.outstanding ? [{ label: 'On their shelf', from: st.outstanding, to: st.outstanding - qty, tone: 'sky' }] : []),
-    { label: `You’re owed, after their ${st.rate}%`, text: a.sale ? `${fmt(a.sale.due, a.sale.currency)} ≈ ${fmt(a.due, bookCode)}` : fmt(a.due, bookCode), tone: 'mint' },
-  ]);
-}
-function confirmSale() {
-  const book = getBook(), cur = book.currency, st = storeById(activeId);
-  const bookCode = getBookCurrencyCode(book), saleCur = $('sale-cur').value || bookCode;
-  if (!validateFields([
-    { id: 'sale-qty', test: v => (parseInt(v) || 0) > 0, msg: 'Enter a quantity greater than 0' },
-    { id: 'sale-qty', test: v => (parseInt(v) || 0) <= st.outstanding, msg: `Only ${st.outstanding} outstanding` },
-    { id: 'sale-price', test: v => (parseFloat(v) || 0) > 0, msg: 'Enter a price greater than 0' },
-    ...(saleCur !== bookCode ? [{ id: 'sale-fx-rate', test: v => (parseFloat(v) || 0) > 0, msg: `Enter how many ${bookCode} one ${saleCur} is worth` }] : []),
-  ])) return;
-  const qty = parseInt($('sale-qty').value) || 0, date = $('sale-date').value, paid = $('sale-paid').value, notes = $('sale-notes').value.trim();
-  const amounts = consignSaleFormAmounts();
-  if (!amounts) return;
-  // Capture before closeM clears modal state: open a prefilled invoice afterward?
-  const makeInvoice = invoicesVisibleHere() && $('sale-makeinvoice') && $('sale-makeinvoice').checked;
-  const invoiceStoreId = st.id;
-  const pub = amounts.due;
-  // Remember the store's currency for its next sale (cleared back to the
-  // book's when a sale is recorded in the book's own currency).
-  if (saleCur !== bookCode) st.currency = saleCur; else delete st.currency;
-  // Marked paid on the spot: the money came in the currency the shop sold in.
-  let payment = null;
-  if (paid === 'paid') {
-    const exp = expectedConsignmentPayment({ amountDue: pub, ...(amounts.sale ? { sale: amounts.sale } : {}) }, bookCode);
-    const rec = consignmentPaymentRecord({ amountDue: pub, bookCur: bookCode, payCur: exp.currency, payAmount: exp.amount, fxRate: amounts.sale ? amounts.sale.rate : 1, date });
-    if (rec && rec.currency !== bookCode) payment = rec;
-  }
-  recordStoreSale(activeBook, st.id, { qty, amountDue: pub, paid, date, notes, sale: amounts.sale || null, payment });
-  closeM('record-sale'); renderStores(); renderLedger(); renderHist(); updateDash();
-  showToast(amounts.sale
-    ? `✓ Sale recorded — ${fmt(amounts.sale.due, amounts.sale.currency)} (≈ ${fmt(pub, cur)}) due to you`
-    : `✓ Sale recorded — ${fmt(pub, cur)} due to you`);
-  // Hand straight off to the invoice editor, prefilled from this store's
-  // unpaid sales (which now includes the one just recorded).
-  if (makeInvoice) setTimeout(() => openCreateInvoice(invoiceStoreId), 160);
-}
-function openRet(id) { activeId = id; $('ret-sname').textContent = storeById(id).name; openM('return'); updateReturnPreview(); }
-function updateReturnPreview() {
-  const el = $('ret-preview'), st = storeById(activeId), qty = parseInt($('ret-qty').value) || 0;
-  if (!el || !st || qty <= 0) { if (el) el.textContent = ''; return; }
-  if (qty > st.outstanding) { el.textContent = `Only ${st.outstanding} on their shelf`; return; }
-  const { stock } = getState();
-  el.innerHTML = moveHtml([{ label: 'On their shelf', from: st.outstanding, to: st.outstanding - qty, tone: 'sky' },
-    $('ret-cond').value.startsWith('Good') ? { label: 'With you', from: stock, to: stock + qty, tone: 'mint' } : { label: 'Written off', text: `${qty} ${plural(qty, 'copy', 'copies')}`, tone: 'apricot' }]);
-}
-$('m-return')?.addEventListener('input', updateReturnPreview); // the number typed and the condition picked
-function confirmReturn() {
-  const st = storeById(activeId);
-  if (!validateFields([
-    { id: 'ret-qty', test: v => (parseInt(v) || 0) > 0, msg: 'Enter a quantity greater than 0' },
-    { id: 'ret-qty', test: v => (parseInt(v) || 0) <= st.outstanding, msg: `Only ${st.outstanding} outstanding` },
-  ])) return;
-  const qty = parseInt($('ret-qty').value) || 0, date = $('ret-date').value, cond = $('ret-cond').value, notes = $('ret-notes').value.trim();
-  const { good } = recordStoreReturn(activeBook, st.id, { qty, date, cond, notes });
-  closeM('return'); renderStores(); renderLedger(); updateDash();
-  showToast(good ? `✓ ${qty} books returned to stock` : `✓ ${qty} books written off`);
-}
-// ── Invoice ↔ Ledger ↔ History consistency helpers ───────────────────────
-// Single source of truth for keeping the three views cross-referenced. All
-// operate on an in-book state `s = getState()`, so multi-book is automatic.
-// invoiceId/paidState/ledgerDivergedAt stay LOCAL-ONLY. invoiceNum is the one
-// exception: it is mirrored to the Google Sheet's "Invoice" column on every
-// consignment row sync (see consignmentSyncPayload) so the sheet tracks renames.
-// histMirrorForLedger / stampLedgerInvoiceLink / reconcileConsignmentMirrors /
-// syncHistMirrorFromLedger / ledgerSaleIndexForHistMirror / consignmentSyncPayload
-// are pure and live in ./lib/consignment.js (tested there); they're imported at
-// the top of this module.
-
-// Canonical "mark this sale paid": guards pending/non-voided, reduces the store's
-// owed, flips ledger + hist mirror state. Returns true if it actually changed.
-// Looks ledger rows up by id in one pass, so walking an invoice's lines costs
-// one scan of the ledger instead of one scan per line. Keeps the first row for
-// a repeated id, exactly like the `.find` it replaces.
-export function ledgerById(s) {
-  const map = new Map();
-  for (const x of (s.ledger || [])) if (x && !map.has(x.id)) map.set(x.id, x);
-  return map;
-}
-
-export function settleLedgerSalePaid(s, e) {
-  if (!e || e.status !== 'pending' || e.voided) return false;
-  const st = (s.stores || []).find(x => x.id === e.storeId);
-  if (st) st.amountOwed = roundCents(Math.max(0, (st.amountOwed || 0) - (e.amountDue || 0)));
-  e.status = 'paid'; e.paid = 'paid';
-  const h = histMirrorForLedger(s, e);
-  if (h) h.paidState = 'paid';
-  return true;
-}
-
-// Decision #1: when the last unpaid linked sale of an invoice becomes paid via
-// the ledger, auto-flip the invoice to PAID. Only flips draft/sent invoices; skips
-// cancelled/already-paid and invoices with zero resolvable (non-voided) sales.
-export function maybeAutoPayInvoiceForLedger(s, e) {
-  if (!e || !e.invoiceId) return;
-  const inv = (s.invoices || []).find(i => i.id === e.invoiceId);
-  if (!inv || (inv.status !== 'draft' && inv.status !== 'sent')) return;
-  // ⚡ Bolt Optimization: Loop fusion - Combine map, filter, and some into a single loop
-  // to avoid intermediate array allocations and multiple passes over the ledger.
-  let hasLinked = false;
-  let allPaid = true;
-  const ledger = ledgerById(s);
-  for (const it of (inv.items || [])) {
-    if (it._ledgerId) {
-      const e = ledger.get(it._ledgerId);
-      if (e && !e.voided) {
-        hasLinked = true;
-        if (e.status !== 'paid') {
-          allPaid = false;
-          break; // Early exit once an unpaid linked sale is found
-        }
-      }
-    }
-  }
-
-  if (!hasLinked || !allPaid) return;
-  inv.status = 'paid'; inv.paidAt = Date.now(); inv.paidMethod = 'Ledger';
-  // Paid now, so its Stripe link must stop taking money (as applyInvoicePaid does).
-  if (inv.stripe?.paymentLinkId) deactivateStripePaymentLink(inv.stripe.paymentLinkId);
-}
-
-// A small clickable badge linking a ledger/history row back to its invoice; '' when
-// unlinked. Reused by the ledger and history renderers. viewInvoice is global.
-function invoiceBadgeHTML(invoiceId, invoiceNum) {
-  if (!invoiceId || !invoiceNum) return '';
-  return `<button class="pill gray" style="font-size:12.5px;cursor:pointer;margin-left:6px;" onclick="viewInvoice(${jsArg(invoiceId)})">🧾 ${escapeHtml(invoiceNum)}</button>`;
-}
-
-// "Mark paid" asks what actually arrived: a shop abroad may pay in its own
-// currency (or the bank may convert it), so the amount, currency and rate are
-// recorded on the row and the store's owed balance clears either way.
-// One form, two callers: a single ledger sale ("Mark paid" on the row) or a
-// whole invoice ("✓ Mark paid" in the invoice view), whose payment is shared
-// across the sales it bills.
-//   { kind: 'sale', lid }            — a ledger Sale row in the current book
-//   { kind: 'invoice', id, bookId }  — an invoice and the book that holds it
-let _cpCtx = null;
-
-// Everything the form needs about what is being paid, resolved fresh each
-// time so a sync landing while the form is open can't leave it stale.
-function consignPaymentTarget() {
-  if (!_cpCtx) return null;
-  if (_cpCtx.kind === 'sale') {
-    const s = getState(), book = getBook(), e = s.ledger.find(x => x.id === _cpCtx.lid);
-    if (!e) return null;
-    const bookCode = getBookCurrencyCode(book);
-    return { s, book, bookCode, rows: [e], baseDue: e.amountDue, expected: expectedConsignmentPayment(e, bookCode), name: e.storeName || '' };
-  }
-  const { inv, bookId, s } = invoiceHome(_cpCtx.id);
-  if (!inv) return null;
-  const book = BOOKS[bookId] || getBook(), bookCode = getBookCurrencyCode(book);
-  const invCode = normalizeCurrencyCode(inv.currencyCode || getBookCurrencyCode({ currency: inv.currency || book.currency }), bookCode);
-
-  // ⚡ Bolt Optimization: Loop fusion - Combine map, filter, and reduce into a single loop
-  // to avoid intermediate array allocations and multiple passes over the items.
-  const rows = [];
-  let sumAmountDue = 0;
-  const ledger = ledgerById(s);
-  for (const it of (inv.items || [])) {
-    if (it._ledgerId) {
-      const e = ledger.get(it._ledgerId);
-      if (e && e.status === 'pending' && !e.voided) {
-        rows.push(e);
-        sumAmountDue += (Number(e.amountDue) || 0);
-      }
-    }
-  }
-
-  // What the ledger expects in the book's currency: the linked sales it will
-  // clear, or — with none linked — the invoice total when it's already in
-  // the book's currency. Otherwise there's nothing to measure a shortfall by.
-  const baseDue = rows.length ? roundCents(sumAmountDue)
-    : (invCode === bookCode ? Number(inv.total) || 0 : null);
-  return { s, book, bookId, bookCode, inv, rows, baseDue, expected: { currency: invCode, amount: roundCents(Number(inv.total) || 0) }, name: inv.num || '' };
-}
-
-export function openConsignPayment(ctx) {
-  _cpCtx = ctx;
-  const t = consignPaymentTarget();
-  if (!t) { _cpCtx = null; return; }
-  const { bookCode, expected } = t;
-  $('cp-sname').textContent = t.name;
-  if (ctx.kind === 'invoice') {
-    const n = t.rows.length;
-    $('cp-expected').textContent = `Invoice total: ${fmt(expected.amount, expected.currency)}.` +
-      (n ? ` Marks its ${n} linked sale${n === 1 ? '' : 's'} paid (${fmt(t.baseDue, bookCode)} in the ledger).` : '');
-  } else {
-    $('cp-expected').textContent = expected.currency !== bookCode
-      ? `Owed for this sale: ${fmt(expected.amount, expected.currency)} (recorded as ${fmt(t.baseDue, bookCode)}).`
-      : `Owed for this sale: ${fmt(t.baseDue, bookCode)}.`;
-  }
-  fillConsignCurrencySelect($('cp-cur'), bookCode, expected.currency);
-  $('cp-amount').value = expected.amount.toFixed(2);
-  $('cp-date').value = today();
-  $('cp-fx-row').hidden = true; $('cp-fx-rate').value = ''; $('cp-fx-rate').dataset.cur = '';
-  openM('consign-payment');
-  onConsignPaymentCurrencyChange();
-}
-
-// "Mark paid" asks what actually arrived: a shop abroad may pay in its own
-// currency (or the bank may convert it), so the amount, currency and rate are
-// recorded on the row and the store's owed balance clears either way.
-function markPaid(lid) {
-  const e = getState().ledger.find(x => x.id === lid);
-  if (!e || e.status !== 'pending' || e.voided) return;
-  openConsignPayment({ kind: 'sale', lid });
-}
-function onConsignPaymentCurrencyChange() {
-  const t = consignPaymentTarget(); if (!t) return;
-  refreshConsignRate('cp', $('cp-cur').value, t.bookCode, $('cp-date').value, updateConsignPaymentPreview);
-}
-function consignPaymentFormRecord(t = consignPaymentTarget()) {
-  if (!t) return null;
-  return consignmentPaymentRecord({
-    amountDue: t.baseDue == null ? 0 : t.baseDue,
-    bookCur: t.bookCode,
-    payCur: $('cp-cur').value,
-    payAmount: parseFloat($('cp-amount').value) || 0,
-    fxRate: parseFloat($('cp-fx-rate').value),
-    date: $('cp-date').value,
-  });
-}
-// With nothing to measure against (a foreign invoice with no linked sales),
-// a payment can't be "short" — record it as exactly what arrived.
-function withoutDifferenceIfUnmeasured(rec, t) {
-  if (rec && t && t.baseDue == null) rec.difference = 0;
-  return rec;
-}
-// "Harbour Lights owes $40.00 → $0.00": what marking these sales paid takes off
-// the store's Owed figure. Only when they all belong to one store.
-function consignPaymentOwedLine(t) {
-  const drop = new Map();
-  for (const e of t.rows) if (e.status === 'pending' && !e.voided) drop.set(e.storeId, (drop.get(e.storeId) || 0) + (Number(e.amountDue) || 0));
-  if (drop.size !== 1) return '';
-  const [[id, amount]] = drop;
-  const st = (t.s.stores || []).find(x => x.id === id);
-  if (!st) return '';
-  const before = roundCents(st.amountOwed || 0);
-  return `${st.name} owes ${fmt(before, t.bookCode)} → ${fmt(roundCents(Math.max(0, before - amount)), t.bookCode)}.`;
-}
-function updateConsignPaymentPreview() {
-  const el = $('cp-preview'); if (!el) return;
-  const t = consignPaymentTarget(); if (!t) return;
-  const owed = consignPaymentOwedLine(t);
-  const show = (text, warn = false) => { el.textContent = [owed, text].filter(Boolean).join(' '); el.classList.toggle('warn', warn); };
-  const bookCode = t.bookCode;
-  const rec = withoutDifferenceIfUnmeasured(consignPaymentFormRecord(t), t);
-  if (!rec) { show($('cp-cur').value !== bookCode ? `Add an exchange rate to see what this is worth in ${bookCode}.` : ''); return; }
-  if (!rec.amount) { show(''); return; }
-  const worth = rec.currency !== bookCode ? `Worth ${fmt(rec.convertedTotal, bookCode)}. ` : '';
-  // Paid in the invoice's own currency: compare with the invoice total
-  // directly, so a partial payment shows in the number the shop was billed.
-  if (t.inv && rec.currency === t.expected.currency) {
-    const gap = roundCents(rec.amount - t.expected.amount);
-    if (gap < 0) { show(`${worth}That’s ${fmt(-gap, rec.currency)} less than the invoice total. It still counts as paid in full.`, true); return; }
-    if (gap > 0) { show(`${worth}That’s ${fmt(gap, rec.currency)} more than the invoice total.`); return; }
-    show(`${worth}Matches the invoice total.`); return;
-  }
-  if (t.baseDue == null || Math.abs(rec.difference) < 0.01) { show(`${worth}${t.baseDue == null ? '' : 'Matches what’s owed.'}`.trim()); return; }
-  show(rec.difference < 0
-    ? `${worth}That’s ${fmt(-rec.difference, bookCode)} less than recorded — usually the exchange rate or a bank fee. It still counts as paid.`
-    : `${worth}That’s ${fmt(rec.difference, bookCode)} more than recorded.`, rec.difference < 0);
-}
-function confirmConsignPayment() {
-  const t = consignPaymentTarget();
-  if (!t) { closeM('consign-payment'); return; }
-  const { s, bookCode } = t, payCur = $('cp-cur').value || bookCode;
-  if (!validateFields([
-    { id: 'cp-amount', test: v => (parseFloat(v) || 0) > 0, msg: 'Enter the amount you received' },
-    ...(payCur !== bookCode ? [{ id: 'cp-fx-rate', test: v => (parseFloat(v) || 0) > 0, msg: `Enter how many ${bookCode} one ${payCur} is worth` }] : []),
-  ])) return;
-  const rec = withoutDifferenceIfUnmeasured(consignPaymentFormRecord(t), t);
-  if (!rec) return;
-  // Only stamp a payment that tells you something the row doesn't already:
-  // another currency, or a different amount than was owed.
-  const worthStamping = r => r.currency !== bookCode || Math.abs(r.difference) >= 0.01;
-  if (t.inv) {
-    // Share it across the linked sales BEFORE settling (settling is what
-    // takes them off the pending list), then settle through the one writer.
-    const parts = splitConsignmentPayment(rec, t.rows);
-    t.rows.forEach((e, i) => { if (worthStamping(parts[i])) e.payment = parts[i]; });
-    if (rec.currency !== bookCode || Math.abs(rec.amount - t.expected.amount) >= 0.01 || rec.currency !== t.expected.currency) t.inv.payment = rec;
-    applyInvoicePaid(t.inv, t.bookId, s);
-    for (const e of t.rows) if (hasBackend('sheets', sheetsUrl) && e.sheetsId) {
-      try { syncToSheets(consignmentSyncPayload(t.book, e)); } catch (err) { console.error(err); }
-    }
-    const after = _cpCtx && _cpCtx.after;
-    closeM('consign-payment');
-    renderInvoices(); renderStores(); renderLedger(); renderHist(); updateDash();
-    // Opened from the invoice view → refresh it; from elsewhere → let that
-    // screen repaint itself instead of popping the invoice open.
-    if (after) after(); else viewInvoice(t.inv.id);
-    showToast(rec.currency !== bookCode
-      ? `✓ ${t.inv.num} paid — ${fmt(rec.amount, rec.currency)} (≈ ${fmt(rec.convertedTotal, bookCode)})`
-      : `✓ ${t.inv.num} marked paid`);
-    return;
-  }
-  const e = t.rows[0];
-  // Canonical settle (reduces owed, flips ledger + hist mirror); then auto-flip
-  // the invoice to paid if this was its last unpaid linked sale (decision #1).
-  if (!settleLedgerSalePaid(s, e)) { closeM('consign-payment'); return; }
-  if (worthStamping(rec)) e.payment = rec;
-  maybeAutoPayInvoiceForLedger(s, e);
-  if (hasBackend('sheets', sheetsUrl) && e.sheetsId) {
-    try { syncToSheets(consignmentSyncPayload(t.book, e)); } catch (err) { console.error(err); }
-  }
-  closeM('consign-payment');
-  renderLedger(); renderStores(); renderInvoices(); renderHist(); updateDash(); saveState(activeBook);
-  showToast(rec.currency !== bookCode
-    ? `✓ ${fmt(rec.amount, rec.currency)} received (≈ ${fmt(rec.convertedTotal, bookCode)}) — sale marked paid`
-    : `✓ Payment of ${fmt(rec.amount, bookCode)} marked as received`);
-}
-
-async function markHistoryConsignmentPaid(num) {
-  const s = getState();
-  const h = s.hist.find(x => x.num === num);
-  if (!h) return;
-  let e = null;
-  if (h.sheetsId) {
-    e = s.ledger.find(x => x.type === 'Sale' && x.sheetsId === h.sheetsId);
-  }
-  if (!e) {
-    e = s.ledger.find(x =>
-      x.type === 'Sale' &&
-      x.storeName === h.notes &&
-      x.date === h.date &&
-      (x.qty || 0) === (h.qty || 0) &&
-      Math.abs((x.amountDue || 0) - (h.price * h.qty)) < 0.01
-    );
-  }
-  if (!e) {
-    showToast('Could not find corresponding consignment entry in ledger', 'err');
-    return;
-  }
-  // markPaid opens the payment form, which is its own confirmation.
-  markPaid(e.id);
-}
-// The ledger sits directly under the Stores and Invoices panels, both of which
-// already offer an icon, a sentence and a way forward when empty — this one
-// said "No entries." and stopped, which read as unfinished next to them. The
-// two routes into the ledger are shipping stock out and recording what sold,
-// so those are the exits offered.
-function consignmentLedgerEmptyHtml() {
-  return `<div class="empty-state sys-empty">
-      <div class="e-icon" aria-hidden="true">📒</div>
-      <strong>Nothing in the consignment ledger yet</strong>
-      <span>Every shipment you send a store, every copy they sell and every book that comes back is recorded here, with what each sale still owes you.</span>
-      <div class="sys-empty-actions">
-        <button class="btn gold lg" onclick="openM('add-store')">+ Add a store</button>
-        <button class="btn lg" onclick="openBulkSend()">📦 Send books out</button>
-      </div>
-    </div>`;
-}
-
-// The total the table never had. One row per currency the ledger was recorded
-// in — deliberately not one combined figure, because adding CA$ to € would
-// produce a number that is wrong in both.
-function consignmentLedgerFootHtml(totals, scope = '') {
-  if (!totals || !totals.length) return '';
-  // When the table has been narrowed to one store, the totals underneath are
-  // that store's — saying so inline is the difference between "the shops owe me
-  // €84" and "this shop owes me €84", which are very different sentences to act
-  // on.
-  const scopeTag = scope ? ` <span class="ledger-total-scope">${escapeHtml(scope)}</span>` : '';
-  return totals.map((t) => {
-    const owed = t.outstanding ?? 0;
-    const settled = t.paid ?? 0;
-    const sym = getSym(t.code);
-    const unpaid = t.outstandingCount ?? 0;
-    const settledNote = settled > 0
-      ? `${sym}${settled.toFixed(2)} settled`
-      : 'nothing settled yet';
-    // All-clear is worth stating outright: it is the answer to "is anyone
-    // behind on paying me?", and a bare 0.00 does not read as reassurance.
-    const label = owed > 0
-      ? `Still owed to you${scopeTag}<span class="ledger-total-sub">${unpaid} unpaid sale${unpaid === 1 ? '' : 's'} · ${escapeHtml(settledNote)}</span>`
-      : `All settled${scopeTag}<span class="ledger-total-sub">no unpaid sales · ${escapeHtml(settledNote)}</span>`;
-    const valueClass = owed > 0 ? 'ledger-total-val is-owed' : 'ledger-total-val is-clear';
-    const codeTag = totals.length > 1
-      ? ` <span class="chip-status gray">${escapeHtml(t.code)}</span>`
-      : '';
-    return `<tr class="ledger-total-row">
-        <td colspan="5" class="ledger-total-label">${label}</td>
-        <td class="r mono-num ${valueClass}">${sym}${owed.toFixed(2)}</td>
-        <td colspan="2">${owed > 0 ? '<span class="pill amber">● Outstanding</span>' : '<span class="pill green">✓ Clear</span>'}${codeTag}</td>
-      </tr>`;
-  }).join('');
-}
-
-// ── CONSIGNMENT LEDGER FILTER ───────────────────────────────────────────
-// Which slice of the ledger is on screen. Carries the book it was set on for
-// the same reason `histChanFilter` does: switching books must not leave a
-// filter pointing at a store that belongs to a different title, which would
-// render an empty table with no obvious cause.
-let conLedgerFilter = { ...emptyLedgerFilter(), bookId: null };
-
-function activeConLedgerFilter() {
-  if (conLedgerFilter.bookId !== activeBook) conLedgerFilter = { ...emptyLedgerFilter(), bookId: activeBook };
-  return conLedgerFilter;
-}
-
-function setConLedgerFilter(patch) {
-  conLedgerFilter = { ...activeConLedgerFilter(), ...patch, bookId: activeBook };
-  renderLedger();
-}
-
-function setConLedgerStore(storeId) {
-  setConLedgerFilter({ storeId: storeId ? String(storeId) : null });
-}
-
-// Type chips and the unpaid chip are toggles, not a radio set: pressing the one
-// that is already on clears it, which is what the ✕ the pressed state grows is
-// promising.
-function toggleConLedgerType(type) {
-  const cur = activeConLedgerFilter();
-  setConLedgerFilter({ type: cur.type === type ? null : type });
-}
-
-function toggleConLedgerUnpaid() {
-  setConLedgerFilter({ unpaidOnly: !activeConLedgerFilter().unpaidOnly });
-}
-
-function clearConLedgerFilter() {
-  conLedgerFilter = { ...emptyLedgerFilter(), bookId: activeBook };
-  renderLedger();
-}
-
-// Jump from a store card straight to that store's rows. This is the whole point
-// of the filter: the card says a shop owes you money, and this is the one click
-// that shows which sales that is.
-function showStoreLedger(storeId) {
-  setConLedgerFilter({ storeId: storeId ? String(storeId) : null, type: null, unpaidOnly: false });
-  // On a phone the ledger is its own section and its filter starts folded, so
-  // open both before scrolling, or the jump lands on a hidden control.
-  setConSection('ledger');
-  setConLedgerFilterOpen(true);
-  const wrap = $('con-ledger-filter');
-  if (wrap && typeof wrap.scrollIntoView === 'function') {
-    wrap.scrollIntoView({ behavior: _prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
-  }
-  const sel = $('con-ledger-store');
-  if (sel && typeof sel.focus === 'function') sel.focus({ preventScroll: true });
-}
-
-/**
- * The controls above the ledger. Rebuilt on every ledger render so the store
- * picker and the chip counts can never describe a ledger that has since changed
- * underneath them.
- */
-// ── Consignment sections on a phone ─────────────────────────────────────
-// Stores, Invoices and Ledger take turns on a phone (the tab row is in
-// index.html). Above 768px the CSS shows all three and this state is unused.
-// The choice is remembered for the session, so a reload comes back to it. An
-// Invoices choice falls back to Stores while the bills are not shown (non-
-// publisher, or no single title open), and comes back once they are.
-const CON_SECTIONS = ['stores', 'invoices', 'ledger'];
-const CON_SECTION_KEY = 'lm-con-section';
-function readConSectionChoice() {
-  try {
-    const v = sessionStorage.getItem(CON_SECTION_KEY);
-    return CON_SECTIONS.includes(v) ? v : 'stores';
-  } catch (_) {
-    return 'stores';
-  }
-}
-let conSectionChoice = readConSectionChoice();
-export function applyConSection() {
-  const panel = $('tab-consignment');
-  if (!panel) return;
-  const invoicesSec = $('invoices-section');
-  const invoicesShown = !!invoicesSec && invoicesSec.style.display !== 'none';
-  const invoicesTab = $('con-tab-invoices');
-  if (invoicesTab) invoicesTab.hidden = !invoicesShown;
-  const active = conSectionChoice === 'invoices' && !invoicesShown ? 'stores' : conSectionChoice;
-  panel.dataset.conActive = active;
-  panel.querySelectorAll('[role="tab"][data-con-tab]').forEach((tab) => {
-    const on = tab.dataset.conTab === active;
-    tab.setAttribute('aria-selected', String(on));
-    tab.tabIndex = on ? 0 : -1;
-  });
-}
-function setConSection(name) {
-  conSectionChoice = CON_SECTIONS.includes(name) ? name : 'stores';
-  try { sessionStorage.setItem(CON_SECTION_KEY, conSectionChoice); } catch (_) { /* blocked: the choice lasts this visit */ }
-  applyConSection();
-}
-// Arrow keys move between the tabs, as a tablist does; the focused tab opens.
-function onConSectionTabKey(e) {
-  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
-  const tabs = [...e.currentTarget.querySelectorAll('[role="tab"]')].filter((t) => !t.hidden);
-  const at = tabs.indexOf(e.target);
-  if (at < 0) return;
-  const to = e.key === 'Home' ? 0
-    : e.key === 'End' ? tabs.length - 1
-      : (at + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length;
-  e.preventDefault();
-  tabs[to].focus();
-  setConSection(tabs[to].dataset.conTab);
-}
-// The count on each tab is the length the screen has just rendered, so it
-// cannot disagree with the list under it. Empty when there is nothing to say.
-export function setConTabCount(name, n) {
-  const el = document.querySelector(`[data-con-count="${name}"]`);
-  if (el) el.textContent = Number.isFinite(n) && n > 0 ? String(n) : '';
-}
-// Phone: the ledger's filter controls start folded. The status line stays
-// outside the fold so its live region keeps announcing.
-function setConLedgerFilterOpen(open) {
-  const bar = $('con-ledger-filter');
-  if (!bar) return;
-  bar.classList.toggle('is-open', !!open);
-  $('con-ledger-filter-toggle')?.setAttribute('aria-expanded', String(!!open));
-}
-function toggleConLedgerFilter() {
-  setConLedgerFilterOpen(!$('con-ledger-filter')?.classList.contains('is-open'));
-}
-Object.assign(window, { setConSection, toggleConLedgerFilter });
-applyConSection();
-$('con-section-tabs')?.addEventListener('keydown', onConSectionTabKey);
-
-function renderLedgerFilterBar(entries, filter, stores, described) {
-  const bar = $('con-ledger-filter');
-  const controls = $('con-ledger-controls');
-  const status = $('con-ledger-status');
-  if (!bar || !controls || !status) return;
-  // Nothing to narrow: one store and a handful of rows is faster to read than
-  // to filter, and an inert control bar over an empty table reads as broken.
-  // A filter that is already on always keeps the bar — hiding the only way to
-  // clear it would strand the owner on a table they can't widen again.
-  if (!described.active && (!entries.length || (stores.length < 2 && entries.length < 8))) {
-    controls.innerHTML = '';
-    status.innerHTML = '';
-    bar.hidden = true;
-    return;
-  }
-  bar.hidden = false;
-
-  // Phone: the controls fold behind a button that says how many filters are on.
-  const activeFilters = (filter.storeId ? 1 : 0) + (filter.type ? 1 : 0) + (filter.unpaidOnly ? 1 : 0);
-  const toggle = $('con-ledger-filter-toggle');
-  if (toggle) toggle.textContent = activeFilters ? `Filter · ${activeFilters} active` : 'Filter';
-
-  const counts = ledgerTypeCounts(entries, { ...filter, type: null });
-  const storeOpts = stores.map((st) => {
-    const selected = filter.storeId && String(st.id) === String(filter.storeId) ? ' selected' : '';
-    return `<option value="${escapeHtml(String(st.id))}"${selected}>${escapeHtml(st.name)} (${st.count})</option>`;
-  }).join('');
-
-  const typeChips = LEDGER_TYPE_FILTERS.map((t) => {
-    const on = filter.type === t.key;
-    const n = counts[t.key] ?? 0;
-    // A type with no rows left under the current store is disabled rather than
-    // hidden, so the row of chips keeps the same shape as you move between
-    // stores instead of shuffling under the cursor.
-    const dead = n === 0 && !on;
-    return `<button type="button" class="ledger-toggle-btn${on ? ' is-on' : ''}" aria-pressed="${on ? 'true' : 'false'}"${dead ? ' disabled' : ''} onclick="toggleConLedgerType('${escapeHtml(t.key)}')" title="${on ? 'Showing only these — click to show every kind of entry again' : `Show only what was ${escapeHtml(t.label.toLowerCase())}`}"><span class="con-group-toggle-icon" aria-hidden="true">${t.glyph}</span>${escapeHtml(t.label)} <span class="ledger-chip-count mono-num">${n}</span></button>`;
-  }).join('');
-
-  const unpaidOn = !!filter.unpaidOnly;
-  const unpaidCount = counts.unpaid ?? 0;
-  const unpaidChip = (unpaidCount > 0 || unpaidOn)
-    ? `<button type="button" class="ledger-toggle-btn is-alert${unpaidOn ? ' is-on' : ''}" aria-pressed="${unpaidOn ? 'true' : 'false'}" onclick="toggleConLedgerUnpaid()" title="${unpaidOn ? 'Showing only sales that have not been paid for — click to show every entry again' : 'Show only the sales a store still owes you for'}"><span class="con-group-toggle-icon" aria-hidden="true">⚠</span>Still unpaid <span class="ledger-chip-count mono-num">${unpaidCount}</span></button>`
-    : '';
-
-  const clearBtn = described.active
-    ? `<button type="button" class="btn sm" onclick="clearConLedgerFilter()">✕ Show everything</button>`
-    : '';
-
-  const chipParts = described.parts.length
-    ? ` <span class="ledger-filter-scope">${described.parts.map((p) => escapeHtml(p)).join(' · ')}</span>`
-    : '';
-
-  controls.innerHTML = `<label class="ledger-filter-field">
-        <span class="ledger-filter-label">Store</span>
-        <select id="con-ledger-store" class="ledger-filter-select" onchange="setConLedgerStore(this.value)">
-          <option value=""${filter.storeId ? '' : ' selected'}>All stores (${entries.length})</option>
-          ${storeOpts}
-        </select>
-      </label>
-      <div class="ledger-filter-chips">${typeChips}${unpaidChip}${clearBtn}</div>`;
-  status.innerHTML = `<strong class="mono-num">${escapeHtml(described.headline)}</strong>${chipParts} <span class="ledger-filter-detail">${escapeHtml(described.detail)}</span>`;
-}
-
-// The ledger has rows, but not for what was asked. Says which filter is doing
-// the hiding and offers the way back, rather than reading like a book with no
-// consignment history at all.
-function consignmentLedgerNoMatchHtml(described) {
-  return `<div class="empty-state sys-empty">
-      <div class="e-icon" aria-hidden="true">🔍</div>
-      <strong>No entries match this filter</strong>
-      <span>${escapeHtml(described.detail)}</span>
-      <div class="sys-empty-actions">
-        <button class="btn gold lg" onclick="clearConLedgerFilter()">✕ Show everything</button>
-      </div>
-    </div>`;
-}
-
+// ── CONSIGNMENT ── the bookshops are in features/bookshops.js, what they sell, return and pay in
+// features/bookshop-sales.js, and the ledger table in features/bookshop-ledger.js.
 Object.assign(window, {
+  toggleStoreRow,
+  setStoresPhoneFilter,
+  setConSection,
+  toggleConLedgerFilter,
   setConLedgerStore,
   toggleConLedgerType,
   toggleConLedgerUnpaid,
   clearConLedgerFilter,
   showStoreLedger,
 });
-
-// Notes cell for a ledger row, with the shop's own currency and what was
-// actually received underneath when either differs from the book's.
-function consignNotesCell(e) {
-  const fx = consignmentFxSummary(e, bookCurrencyCode(getBook()));
-  const notes = escapeHtml(e.notes || '');
-  if (!fx) return notes || '<span class="con-no-note">—</span>';
-  return `${notes ? notes + '<br>' : ''}<span class="mono-num" style="font-size:12.5px;">${escapeHtml(fx)}</span>`;
-}
-export function renderLedger() {
-  const s = getState(), book = getBook(), cur = book.currency, b = $('ledger-body');
-  const ledgerBookCode = bookCurrencyCode(book);
-  // Same rule as the History table: an amount renders in the currency its row
-  // was recorded in, so a pre-change entry can't masquerade as the new one.
-  const ledgerCur = e => (e.cur && normalizeCurrencyCode(e.cur, ledgerBookCode) !== ledgerBookCode) ? getSym(e.cur) : cur;
-  const foot = $('ledger-foot');
-  setConTabCount('ledger', s.ledger.length);
-  if (!s.ledger.length) {
-    const bar = $('con-ledger-filter');
-    if (bar) { bar.innerHTML = ''; bar.hidden = true; }
-    b.innerHTML = `<tr class="ledger-empty-row"><td colspan="8">${consignmentLedgerEmptyHtml()}</td></tr>`;
-    if (foot) foot.innerHTML = '';
-    return;
-  }
-
-  // The filter narrows which rows are painted and which rows the totals are
-  // taken over. It never re-orders, re-tallies or mutates the ledger — the loop
-  // below still walks `s.ledger` itself, so every row keeps the index
-  // `openEditLedger()` needs.
-  const filter = activeConLedgerFilter();
-  const stores = ledgerStoreOptions(s.ledger);
-  const matched = filterLedgerEntries(s.ledger, filter);
-  const visible = ledgerFilterIsActive(filter) ? new Set(matched) : null;
-  const storeName = filter.storeId
-    ? (stores.find((st) => String(st.id) === String(filter.storeId))?.name ?? '')
-    : '';
-  const described = describeLedgerFilter(filter, { shown: matched.length, total: s.ledger.length, storeName });
-  renderLedgerFilterBar(s.ledger, filter, stores, described);
-
-  if (!matched.length) {
-    b.innerHTML = `<tr class="ledger-empty-row"><td colspan="8">${consignmentLedgerNoMatchHtml(described)}</td></tr>`;
-    if (foot) foot.innerHTML = '';
-    return;
-  }
-
-  const pill = e => {
-    if (e.voided) return '<span class="void-badge">Void</span>';
-    if (e.type === 'Shipment') return '<span class="pill blue">Sent</span>';
-    if (e.status === 'paid') return '<span class="pill green">Paid</span>';
-    if (e.status === 'pending') return '<span class="pill amber">Pending</span>';
-    if (e.status === 'restocked') return '<span class="pill green">Restocked</span>';
-    if (e.status === 'written off') return '<span class="pill red">Written off</span>';
-    return `<span class="pill gray">${e.status}</span>`;
-  };
-  // ⚡ Bolt Optimization: Use backward loop to avoid multiple array allocations from .map().reverse().map()
-  let html = '';
-  for (let i = s.ledger.length - 1; i >= 0; i--) {
-    const e = s.ledger[i];
-    if (visible && !visible.has(e)) continue;
-    const voided = e.voided ? ' voided' : '';
-    const editBtn = `<button class="edit-btn" onclick="openEditLedger(${i})" title="Edit entry" aria-label="Edit entry">✎</button>`;
-    // Cross-link Sale rows back to the invoice that bills them (absent id → '').
-    const invBadge = e.type === 'Sale' ? invoiceBadgeHTML(e.invoiceId, e.invoiceNum) : '';
-    html += `<tr class="${voided}"><td class="mono-num" style="font-size:13px;color:var(--os-muted);">${fmtD(e.date)}</td><td style="font-weight:600;">${escapeHtml(e.storeName)}${editBtn}</td><td>${escapeHtml(e.type)}</td><td class="r">${e.qty}</td><td class="r">${e.type === 'Sale' ? e.rate + '%' : '—'}</td><td class="r" style="font-weight:600;">${e.amountDue > 0 ? fmt(e.amountDue, ledgerCur(e)) : '—'}</td><td style="font-size:13px;color:var(--os-muted);">${consignNotesCell(e)}</td><td>${pill(e)}${e.status === 'pending' && !e.voided ? ` <button class="btn sm" style="margin-left:6px;" onclick="markPaid(${e.id})">Mark paid</button>` : ''}${invBadge}</td></tr>`;
-  }
-  b.innerHTML = html;
-  if (foot) foot.innerHTML = consignmentLedgerFootHtml(consignmentLedgerTotals(matched, ledgerBookCode), ledgerTotalsScope(filter, storeName));
-}
-
-// Export the current book's consignment ledger (shipments, sales, returns) as a
-// CSV for accounting — independent of the full Google Sheets sync so it works
-// offline and without a connected sheet.
-function exportConsignmentLedgerCSV() {
-  const s = getState(), book = getBook(), rows = s.ledger || [];
-  if (!rows.length) { showToast('No ledger entries to export', 'warn'); return; }
-  // Refresh each Sale's invoice number from its live invoice before exporting so
-  // accountants reconciling the CSV see which invoice billed each sale.
-  reconcileConsignmentMirrors(s);
-  const curCode = getBookCurrencyCode(book);
-  const header = ['Date', 'Store', 'Type', 'Qty', 'Commission %', 'Due to you', 'Currency', 'Status', 'Voided', 'Invoice', 'Notes'];
-  // Chronological order (the on-screen table shows newest first; a CSV reads
-  // better oldest→newest for a running statement).
-  const sorted = [...rows].sort((a, b) => { const da = a.date || '', db = b.date || ''; return da < db ? -1 : da > db ? 1 : 0; });
-  const out = [header];
-  for (const e of sorted) {
-    out.push([
-      e.date || '',
-      e.storeName || '',
-      e.type || '',
-      e.qty ?? '',
-      e.type === 'Sale' ? (e.rate ?? '') : '',
-      e.amountDue ? Number(e.amountDue).toFixed(2) : '',
-      normalizeCurrencyCode(e.cur, curCode),
-      e.voided ? 'VOID' : (e.status || ''),
-      e.voided ? 'YES' : '',
-      e.invoiceNum || '',
-      e.notes || ''
-    ]);
-  }
-  const slug = String(book.id || book.title || 'book').replace(/[^a-z0-9]+/gi, '-').toLowerCase();
-  downloadCsv(toCsv(out), `consignment-ledger-${slug}-${today()}.csv`);
-  showToast('✓ Consignment ledger exported');
-}
+initBookshops();
 
 // ── INVOICES ── live in features/invoices.js (publisher-only, inside the Consignment tab).
 
