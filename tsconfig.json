@@ -1,11 +1,11 @@
-// Type checking for the money, stock and sync rules — `npm run typecheck`,
-// run in CI. Dev-only: tsc never emits anything, Vite doesn't read this, and
-// nothing here reaches the app. The files are plain JS with JSDoc types; the
-// shared record shapes live in src/types/ledger.d.ts.
+// Type checking for the whole app: `npm run typecheck`, run in CI. Dev-only:
+// tsc never emits anything, Vite doesn't read this, and nothing here reaches
+// the app. The files are plain JS with JSDoc types; the shared record shapes
+// live in src/types/.
 //
-// Grows file by file: add a file to "files", fix what it reports, commit.
-// "strict" is off for now — strictNullChecks alone reports ~40 places where a
-// record field may be missing, which is the next ratchet.
+// Every file is checked. What was already reported when a file joined is
+// counted in scripts/types-baseline.json, and the count may only go down
+// (scripts/check-types.mjs). "strict" is off for now.
 {
   "compilerOptions": {
     "allowJs": true,
@@ -14,16 +14,9 @@
     "target": "es2022",
     "module": "esnext",
     "moduleResolution": "bundler",
-    "lib": ["es2022", "dom"],
+    "lib": ["es2024", "dom", "dom.iterable"],
     "strict": false,
     "skipLibCheck": true
   },
-  "files": [
-    "src/lib/money.js",
-    "src/lib/cents.js",
-    "src/lib/inventory.js",
-    "src/lib/consignment.js",
-    "src/lib/merge-state.js",
-    "src/core/store.js"
-  ]
+  "include": ["src/**/*.js", "src/types/*.d.ts"]
 }

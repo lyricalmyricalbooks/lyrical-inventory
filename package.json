@@ -19,7 +19,7 @@
     "lint:contrast": "node scripts/check-contrast.mjs",
     "lint:buttons": "node scripts/every-button.mjs",
     "lint:tokens": "node scripts/check-tokens.mjs",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "node scripts/check-types.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:rules": "bash scripts/rules-emulator.sh",

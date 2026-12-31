@@ -1,7 +1,7 @@
 // Which order each postage cost belongs to: linking, setting aside, clearing
 // copies of the same label, and recording a website order the books are missing.
 import { $, renderHist, showToast, TAX_CENTER, today } from '../main.js';
-import { activeBook, BOOK_LIST, BOOKS, getState, states } from '../core/store.js';
+import { activeBook, BOOK_LIST, BOOKS, states } from '../core/store.js';
 import { renderPostageMatchWorklist } from './postage-match.js';
 import { cpText } from './postage-sweeps.js';
 import { renderShippingAnalysisHub } from './shipping-costs.js';
@@ -211,7 +211,7 @@ function onRecoverWebsiteOrderBookChange() {
   if (book && symEl) symEl.textContent = getBookCurrencyCode(book);
   const stockEl = $('rwo-stock-hint');
   if (stockEl) {
-    const stock = Number(getState(bookId)?.stock ?? 0);
+    const stock = Number(states[bookId]?.stock ?? 0);
     const qty = Math.max(1, parseInt($('rwo-qty')?.value || '1', 10) || 1);
     stockEl.textContent = book
       ? `${book.title} stock ${stock} → ${Math.max(0, stock - qty)} after saving`

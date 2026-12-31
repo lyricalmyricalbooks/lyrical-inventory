@@ -208,7 +208,7 @@ function shippingMethodOf(method) {
  *   off the copies kept, shared the same way. Refunds of shipping or tax beyond
  *   the merchandise are not taken out of the books' sales.
  *
- * @returns {{ books: { [bookId]: { kept: number, unitNet: number } }, refundCAD: number, refundUnknown: boolean }}
+ * @returns {{ books: Record<string, { kept: number, unitNet: number }>, refundCAD: number, refundUnknown: boolean }}
  */
 export function websiteBookMoney(web = {}, ids = webBookIdsWithRows(web)) {
   const books = web.books && typeof web.books === 'object' ? web.books : {};

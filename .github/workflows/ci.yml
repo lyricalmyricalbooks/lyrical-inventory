@@ -90,8 +90,8 @@ jobs:
       - name: Every button the assistant knows
         run: npm run lint:buttons
 
-      # JSDoc types on the money, stock and consignment rules (tsconfig.json).
-      # Catches a count or price that could be text being summed as a number.
+      # Types over the whole app (scripts/check-types.mjs): nothing new, and the older reports only go down.
+      # Catches a count or price that could be text being summed as a number, or a save nobody waits for.
       - name: Type check
         run: npm run typecheck
 
