@@ -14,12 +14,18 @@ import {
 
 const CP_TRACKING = 'EE123456789CA';
 
-const cpShipment = { shipmentId: 'ship-1', trackingPin: CP_TRACKING, createdAt: '2026-09-02T10:00:00Z' };
+// The shapes docs/shipping-api-openapi.yaml gives for a shipment's details and receipt.
+const cpShipment = { shipmentId: 'ship-1' };
 const cpDetails = {
-  'shipment-detail': {
-    destination: {
-      name: 'Dana Okafor',
-      addressDetails: { addressLine1: '43 Palm St', city: 'Ottawa', postalZipCode: 'k1v8l5' },
+  shipmentStatus: 'created',
+  trackingPin: CP_TRACKING,
+  shipmentDetail: {
+    expectedMailingDate: '2026-09-02T00:00:00.000Z',
+    deliverySpec: {
+      destination: {
+        name: 'Dana Okafor',
+        addressDetails: { addressLine1: '43 Palm St', city: 'Ottawa', postalZipCode: 'k1v8l5' },
+      },
     },
   },
 };
@@ -96,6 +102,14 @@ describe('Canada Post, asked directly', () => {
     const entry = normalizeCanadaPostShipment(cpShipment, cpDetails, {}, {});
     expect(entry.amount).toBeNull();
     expect(needsAmount(entry)).toBe(true);
+  });
+
+  it('names the customer, not the post office a parcel is waiting at', () => {
+    const { deliverySpec } = cpDetails.shipmentDetail;
+    const entry = normalizeCanadaPostShipment(cpShipment, { ...cpDetails, shipmentDetail: { deliverySpec: {
+      destination: { name: 'Post Office 12', addressDetails: { postalZipCode: 'K1A0B1' } }, recipient: deliverySpec.destination,
+    } } });
+    expect(entry).toMatchObject({ recipientName: 'Dana Okafor', recipientPostal: 'k1v8l5' });
   });
 
   it('survives a shipment with nothing on it', () => {

@@ -261,7 +261,7 @@ async function onInlinePostageChange(inputEl) {
   await window.saveState(bookId);
 
   shipAnalysisRecentlySavedOrderId = orderIdentifier;
-  showToast(`Postage cost updated for Order #${h.num}`, 'ok');
+  showToast(`Postage cost updated for Order #${String(h.num || '').replace(/^#/, '')}`, 'ok');
   renderShippingAnalysisHub();
 
   setTimeout(() => {
@@ -288,7 +288,7 @@ async function onInlineShippingPaidChange(inputEl) {
   await window.saveState(bookId);
 
   shipAnalysisRecentlySavedOrderId = orderIdentifier;
-  showToast(`Customer paid amount updated for Order #${h.num}`, 'ok');
+  showToast(`Customer paid amount updated for Order #${String(h.num || '').replace(/^#/, '')}`, 'ok');
   renderShippingAnalysisHub();
 
   setTimeout(() => {
@@ -303,7 +303,7 @@ async function unlinkManualShippingPaid(bookId, orderIdentifier) {
   delete h.manualShippingPaid;
   await window.saveState(bookId);
 
-  showToast(`Cleared manual customer paid amount for Order #${h.num}`, 'ok');
+  showToast(`Cleared manual customer paid amount for Order #${String(h.num || '').replace(/^#/, '')}`, 'ok');
   renderShippingAnalysisHub();
 }
 

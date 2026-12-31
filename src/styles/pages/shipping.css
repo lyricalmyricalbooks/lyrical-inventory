@@ -202,15 +202,15 @@
 .manual-link-empty { text-align: center; padding: 3rem 1rem; color: var(--os-muted); font-size: 14px }
 .custom-dest-trigger { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; background: var(--os-ground); cursor: pointer; min-height: 42px; user-select: none; --on: var(--os-tile) }
 .custom-dest-search-bar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--os-tile); --on: var(--os-inset) }
-.custom-dest-chips { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 2px }
+.custom-dest-chips { display: flex; flex-shrink: 0; gap: 4px; overflow-x: auto; padding-bottom: 2px }
 .custom-dest-list { overflow-y: auto; max-height: 250px; display: flex; flex-direction: column; gap: 4px }
 .custom-dest-item { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: var(--os-r-field); cursor: pointer; border: 1px solid transparent }
 .custom-dest-item-header { display: flex; align-items: center; justify-content: space-between; gap: 8px }
-.custom-dest-item-title { font-size: 14px; font-weight: 600; color: var(--os-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-.custom-dest-item-badge { font-size: 12.5px; font-weight: 600; padding: 2px 6px; border-radius: var(--os-r-field); white-space: nowrap }
-.custom-dest-item-sub { font-size: 12.5px; color: var(--os-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.custom-dest-item-title { font-size: 14px; font-weight: 600; color: var(--os-ink); min-width: 0; overflow-wrap: anywhere }
+.custom-dest-item-badge { flex-shrink: 0; font-size: 12.5px; font-weight: 600; padding: 2px 6px; border-radius: var(--os-r-field); white-space: nowrap }
+.custom-dest-item-sub { font-size: 12.5px; color: var(--os-muted); line-height: 1.45 }
 .custom-dest-item-parcel { margin-top: 3px; font-size: 12.5px; line-height: 1.45; color: var(--os-second); overflow: hidden; text-overflow: ellipsis }
-.custom-dest-item-warn { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: var(--os-r-pill); font-size: 12.5px; font-weight: 700; background: var(--os-apricot); color: var(--os-text-warn); border: 1px solid var(--os-hair) }
+.custom-dest-item-warn { display: inline-block; padding: 1px 6px; border-radius: var(--os-r-pill); font-size: 12.5px; font-weight: 700; background: var(--os-apricot); color: var(--os-text-warn); border: 1px solid var(--os-hair) }
 .postage-match-head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end }
 .postage-match-row { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr) minmax(0, 1.1fr) auto; gap: 14px; align-items: start; padding: 14px 16px; background: var(--os-inset); border: 1px solid var(--os-hair); border-radius: var(--os-r-field); --on: var(--os-tile) }
 .postage-match-cost { display: flex; flex-direction: column; gap: 3px; min-width: 0 }
@@ -235,7 +235,7 @@
 .rate-coverage-note { margin-bottom: 10px; padding: 10px 14px; border-radius: var(--os-r-field); background: var(--os-inset); border: 1px solid var(--os-hair); font-size: 13px; line-height: 1.5; color: var(--os-second); --on: var(--os-tile) }
 .ship-reco-paid { display: flex; justify-content: space-between; gap: 8px; padding-top: 3px; margin-top: 3px; border-top: 1px solid var(--os-hair) }
 .ship-reco-paid-note { margin: 4px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--os-text-bad) }
-.custom-dest-item-done { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: var(--os-r-pill); font-size: 12.5px; font-weight: 700; color: var(--os-text-good); border: 1px solid currentColor }
+.custom-dest-item-done { display: inline-block; padding: 1px 6px; border-radius: var(--os-r-pill); font-size: 12.5px; font-weight: 700; color: var(--os-text-good); border: 1px solid currentColor }
 .cp-next-order { margin-top: 12px; padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; background: var(--os-tile); border: 1px solid var(--os-hair); border-radius: var(--os-r-field); font-size: 13px; color: var(--os-ink); --on: var(--os-inset) }
 .cp-next-order-text { display: flex; flex-direction: column; gap: 2px; min-width: 0 }
 .cp-next-order-kicker { font-size: 12.5px; font-weight: 700; color: var(--os-muted) }

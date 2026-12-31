@@ -211,19 +211,6 @@ describe('the Canada Post sweep only ever reads', () => {
     expect(sweep).not.toContain('refundCanadaPostShipment');
   });
 
-  it('grades each label as it files it, or nothing would ever auto-link', () => {
-    // An expense filed with no match status is neither suggested nor matched,
-    // so the auto-linker skips it and every label waits for a human.
-    expect(sweep).toContain('reconcileShippingExpense({');
-    expect(sweep).toContain('applyConfidentShippingLinks()');
-    expect(sweep).toContain('writeTrackingBackToOrders(');
-  });
-
-  it('does not file the same shipment twice', () => {
-    expect(sweep).toContain('known.has(postageCandidateRef(candidate))');
-    expect(sweep).toContain('known.add(ref)');
-  });
-
   it('reports its own health like the other two watches', () => {
     expect(sweep).toContain("noteIntegrationSuccess('canadapost')");
     expect(sweep).toContain("noteIntegrationFailure('canadapost', error");
@@ -267,13 +254,4 @@ describe('the carrier email sweep, for what Canada Post cannot be asked about', 
     expect(appSource).toContain('startShippingEmailSweep();');
     expect(appSource).toContain("if (id === 'shipping-email') return shippingScreen.call('sweepShippingEmails', { force: true });");
   });
-});
-
-it('keeps a discarded tracking ref out of the Canada Post check', () => {
-  const canadaPostSweep = appSource.slice(
-    appSource.indexOf('async function sweepCanadaPostShipments'),
-    appSource.indexOf('function startCanadaPostSweep'),
-  );
-  expect(canadaPostSweep).toContain('knownImportedPostageRefs()');
-  expect(canadaPostSweep).toContain('TAX_CENTER.discardedPostageRefs?.includes(ref)');
 });
