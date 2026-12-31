@@ -178,6 +178,7 @@ function receiptFinderDependencies() {
   return {
     user: () => window._fbAuth?.currentUser,
     publisher: () => !!window.IS_PUBLISHER && !isAuthor(),
+    openTaxes: () => { switchTab('taxcenter'); taxCentre.call('switchTaxCenterSubTab', 'ledger'); },
     // Receipt reading runs through the same Apps Script deployment that syncs
     // the Google Sheet, so there is no second address for the publisher to
     // deploy, paste and keep up to date.
@@ -358,7 +359,7 @@ function receiptFinderDependencies() {
       }
     },
     stripeKey: () => import('./bank-shop-paid.js').then(m => m.stripeKey()),
-    payShopSales: ids => import('./bank-shop-paid.js').then(m => m.payShopSales(ids)),
+    payShopSales: (ids, line) => import('./bank-shop-paid.js').then(m => m.payShopSales(ids, line)),
     oweShopSales: rows => import('./bank-shop-paid.js').then(m => m.oweShopSales(rows)),
     bankEnterpriseData: () => ({
       books: BOOKS,
@@ -3892,6 +3893,12 @@ function openBankCheck() {
     console.error('[bank-check] Could not open', error);
     showToast('Could not open the bank check: ' + error.message, 'err');
   });
+}
+
+/** New bank lines came in while another page is open: does what the owner lets the app do. */
+function doBankForYou() {
+  import('./bank-check.js').then(m => m.doForYouQuietly({ ...receiptFinderDependencies(), confirm: confirmDialog }))
+    .catch(error => console.warn('[bank-check] by itself', error));
 }
 
 /** Receipts › Bank check on one charge, from a link on another page. */
@@ -8708,6 +8715,8 @@ function startReceiptEmailSweep() {
     loadSetting: key => (typeof window._fbLoadSettings === 'function' ? window._fbLoadSettings(key) : null),
     saveSetting: (key, value) => (typeof window._fbSaveSettings === 'function' ? window._fbSaveSettings(key, value) : false),
     reconcileSubscriptions: opts => taxCentre.call('reconcileSubscriptionsLive', opts),
+    // Costs and payments file themselves once the owner has said so on the Bank check.
+    onBankDataSynced: bank => { if (bank?.prefs?.auto?.choice === 'on') doBankForYou(); },
   });
   // The AI keys are only used when something is read, so a dead one used to
   // surface mid-scan. Test them quietly once a week instead.

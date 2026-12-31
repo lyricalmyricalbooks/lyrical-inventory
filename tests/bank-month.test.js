@@ -66,7 +66,7 @@ describe('one month of the bank check', () => {
     let p = month(base);
     expect([firstStep(p), monthWords(p, NOW).title]).toEqual(['receipts', 'November: 1 receipt to find']);
     p = month({ ...base, noReceipt: { a: { none: true } } });
-    expect([firstStep(p), monthWords(p, NOW).title]).toEqual(['statement', 'November: 1 statement to check']);
+    expect([firstStep(p), monthWords(p, NOW).title]).toEqual(['statement', 'November: one number left']);
     p = month({ ...base, noReceipt: { a: { none: true } }, matchedThrough: () => '2026-11-30' });
     expect(monthWords(p, NOW)).toMatchObject({ title: 'November is closed', clear: true });
     p = month({ ...base, noReceipt: { a: { none: true } }, today: '2026-11-20' });

@@ -462,6 +462,8 @@ const sheetsTab = lazyFeature(() => import('./features/sheets-simulator.js'), SH
 });
 // Tax reminders load once the books are in; until then To-do has none.
 const taxDatesFeature = lazyFeature(() => import('./features/tax-dates.js'), []);
+// The next box for each shop running out: on its card and in To-do.
+const shopBoxes = lazyFeature(() => import('./features/shop-box.js'), []);
 const bookNetScreen = lazyFeature(() => import('./features/booknet.js'), [], { onError: lazyLoadFailed('BookNet') });
 export const quickLogFeature = lazyFeature(() => import('./features/quick-log.js'), [], {
   onError: lazyLoadFailed('Quick log'),
@@ -4699,6 +4701,7 @@ async function loadAllBooks({ settingsLoaded } = {}) {
   setSyncState('ok', '<b>Firestore</b> · connected · live sync on');
   updateSubheader(new Date().toLocaleTimeString());
   renderCurrent();
+  if (isPublisherSession()) void shopBoxes.get().then((m) => m.startShopBoxes(), () => undefined);
   if (isPublisherSession()) void taxDatesFeature.get().then((m) => { refreshAttentionSurfaces(); m.renderTodayTax(); }, () => undefined);
   noteStartupFinished();
   noteDeviceCopyFresh();
@@ -7096,6 +7099,7 @@ function automationTodoInput() {
     labelsToMatch: review.labels,
     syncConflicts: safe(() => listConflicts(syncConflictStorage()).length, 0),
     websiteLink: safe(() => websiteLinkTodo(), null),
+    shopBoxes: safe(() => shopBoxes.module()?.boxesWaiting() || [], []),
     taxDates: safe(() => taxDatesFeature.module()?.remindersNow() || [], []),
   };
 }
@@ -7393,6 +7397,7 @@ function runTodoAction(name, { bookId = '', num = '' } = {}) {
   // inbox; `num` says which kind to open it on.
   if (name === 'review-inbox') { openReviewInbox({ filter: num === 'receipt' || num === 'label' ? num : 'all' }); return; }
   if (name === 'file-ready-receipts' || name === 'receipt-inbox') { openReviewInbox({ filter: 'receipt' }); return; }
+  if (name === 'shop-boxes') { shopBoxes.call('openBox'); return; }
   if (name === 'tax-done') { taxDatesFeature.module()?.markTaxDone(num); return; }
   if (name === 'qr-arrived') { confirmPrintedQrArrived(num); return; }
   if (name === 'sync-conflicts') { openSyncConflicts(); return; }
@@ -11220,6 +11225,7 @@ export function renderStores() {
   // fresh buttons, so every card is folded again here.
   el.querySelectorAll('.store-actions').forEach(group => foldFooterActions(group, { keep: group.querySelector('[data-action="store.ask"]') ? 3 : 2, label: 'More' }));
   renderStoresPhoneHead(s.stores, cur);
+  shopBoxes.module()?.markBoxes();
 }
 
 // ── Phone Stores: a work queue ─────────────────────────────────────────

@@ -68,9 +68,12 @@ export function missingReceipts(done, noReceipt = {}) {
  * @param {Set<string>} [o.locked]  lines in a locked statement
  * @param {Set<string>} [o.copies]
  * @param {(account: string) => string} [o.matchedThrough]  the last statement date matched for an account
+ * @param {{ verdicts: Map<string, { auto: boolean, why: string }>, done: any[] } | null} [o.auto]
+ *   What the app may do by itself (lib/bank-auto.js). With it, `yes` holds only
+ *   those, the rest it is sure of go to `tell.sure`, and each question says why.
  * @param {string} [o.today]
  */
-export function planMonth({ month, lines, charges, deposits, plan, extra, depositAnswers = {}, noReceipt = {}, locked = new Set(), copies = new Set(), matchedThrough = () => '', today = localDay() }) {
+export function planMonth({ month, lines, charges, deposits, plan, extra, depositAnswers = {}, noReceipt = {}, locked = new Set(), copies = new Set(), matchedThrough = () => '', auto = null, today = localDay() }) {
   const { from, to } = monthBounds(month);
   const inMonth = l => l && l.date >= from && l.date <= to;
   const yes = [], depositsToTell = [];
@@ -89,17 +92,48 @@ export function planMonth({ month, lines, charges, deposits, plan, extra, deposi
   // A charge a refund on offer pays back is settled with it, so it isn't asked about twice.
   const paidBack = new Set(yes.map(y => y.row?.hint?.chargeId).filter(Boolean));
   const open = item => !paidBack.has(item.line.id);
-  const toAsk = plan.ask.filter(open);
+  let toAsk = plan.ask.filter(open);
   for (const item of plan.ready.filter(open)) {
     if (locked.has(item.line.id)) toAsk.push(item);
     else yes.push({ id: item.line.id, kind: 'charge', line: item.line, name: prettyShop(item.line.description) || 'Charge', item });
   }
-  yes.sort((a, b) => String(b.line.date).localeCompare(String(a.line.date)));
+  let sure = [], toTell = depositsToTell;
+  if (auto) {
+    const judged = id => (locked.has(id) ? null : auto.verdicts.get(id));
+    const may = [], rest = [];
+    for (const y of yes) {
+      const v = judged(y.id);
+      if (v?.auto) may.push({ ...y, why: v.why });
+      // Only the everyday costs and the payments wait for the app's own yes. A
+      // match it isn't allowed to make is a question; so is an unusual cost.
+      else if (y.kind === 'match' && v) toTell.push({ ...y.row, why: v.why });
+      else if (y.kind === 'charge' && y.item.suggest.as === 'business') toAsk.push({ ...y.item, why: v?.why || '' });
+      else rest.push(y);
+    }
+    toTell = toTell.filter(row => {
+      const v = judged(row.line.id);
+      if (!v?.auto) { row.why ||= row.bestMatch ? v?.why || '' : ''; return true; }
+      if (!may.some(y => y.id === row.line.id)) may.push({ id: row.line.id, kind: 'match', line: row.line, name: row.payee || 'Deposit', row, why: v.why });
+      return false;
+    });
+    toAsk = toAsk.filter(item => {
+      const v = judged(item.line.id);
+      if (!v?.auto) { item.why ||= v?.why || ''; return true; }
+      may.push({ id: item.line.id, kind: v.author ? 'author' : 'charge', line: item.line, name: v.author || prettyShop(item.line.description) || 'Charge', item, why: v.why, books: v.books });
+      return false;
+    });
+    yes.length = 0;
+    yes.push(...may);
+    sure = rest;
+  }
+  const newest = (a, b) => String(b.line.date).localeCompare(String(a.line.date));
+  yes.sort(newest);
+  sure.sort(newest);
 
   const bills = charges.review.filter(item => item.bill && open(item));
   const confirm = charges.confirm.filter(open);
   const waiting = plan.waiting.filter(open);
-  const tellCount = toAsk.length + bills.length + confirm.length + extra.combos.length + extra.parts.length + depositsToTell.length;
+  const tellCount = toAsk.length + bills.length + confirm.length + extra.combos.length + extra.parts.length + toTell.length + sure.length;
 
   const receipts = missingReceipts(charges.done, noReceipt);
   const held = (lines || []).filter(l => inMonth(l) && !copies.has(l.id));
@@ -109,11 +143,12 @@ export function planMonth({ month, lines, charges, deposits, plan, extra, deposi
     byAccount.set(name, (byAccount.get(name) || 0) + 1);
   }
   const accounts = [...byAccount].map(([name, count]) => ({ name, count, through: matchedThrough(name), matched: matchedThrough(name) >= to })).sort((a, b) => a.name.localeCompare(b.name));
-  const unanswered = new Set([...yes.map(y => y.id), ...[...toAsk, ...bills, ...confirm, ...waiting, ...extra.combos, ...depositsToTell].map(x => x.line.id), ...extra.parts.flatMap(p => p.lines.map(l => l.id))]);
+  const unanswered = new Set([...[...yes, ...sure].map(y => y.id), ...[...toAsk, ...bills, ...confirm, ...waiting, ...extra.combos, ...toTell].map(x => x.line.id), ...extra.parts.flatMap(p => p.lines.map(l => l.id))]);
   const answered = held.filter(l => !unanswered.has(l.id)).length;
   return {
     month, from, to, ended: today > to,
-    yes, tell: { ask: toAsk, bills, confirm, combos: extra.combos, parts: extra.parts, deposits: depositsToTell, count: tellCount },
+    yes, done: (auto?.done || []).filter(d => inMonth(d.line)).sort(newest),
+    tell: { sure, ask: toAsk, bills, confirm, combos: extra.combos, parts: extra.parts, deposits: toTell, count: tellCount },
     waiting, receipts, receiptCents: receipts.reduce((sum, r) => sum + r.cents, 0),
     accounts, accountsOpen: accounts.filter(a => !a.matched).length,
     total: held.length, answered, toGo: yes.length + tellCount,
@@ -122,24 +157,28 @@ export function planMonth({ month, lines, charges, deposits, plan, extra, deposi
 
 /** The step to show when none was picked: the first with something left. */
 export function firstStep(plan) {
+  if (plan.done?.length && (plan.toGo || plan.receipts.length)) return 'yes';
   if (plan.yes.length) return 'yes';
   if (plan.tell.count) return 'tell';
   if (plan.receipts.length) return 'receipts';
   return 'statement';
 }
 
-export const stepCount = (plan, step) => ({ yes: plan.yes.length, tell: plan.tell.count, receipts: plan.receipts.length, statement: plan.accountsOpen })[step];
+export const stepCount = (plan, step) => ({ yes: plan.yes.length + (plan.done?.length || 0), tell: plan.tell.count, receipts: plan.receipts.length, statement: plan.accountsOpen })[step];
 
 /** What the top of the page says about the month. */
 export function monthWords(plan, now = new Date()) {
   const name = monthTitle(plan.month, now);
   const n = (count, one, many) => `${count} ${count === 1 ? one : many}`;
   const wait = plan.waiting.length ? ` ${n(plan.waiting.length, 'charge is', 'charges are')} still waiting for a receipt to arrive.` : '';
-  if (plan.toGo) return { title: `${name}: ${n(plan.toGo, 'line', 'lines')} to go`, sub: `Four short steps, then the month is closed.${wait}`, clear: false };
+  const did = plan.done?.length ? `${plan.done.length} ${plan.done.length === 1 ? 'was' : 'were'} done for you this month.` : '';
+  if (plan.toGo) return { title: `${name}: ${n(plan.toGo, 'line', 'lines')} to go`, sub: `${did || 'Four short steps, then the month is closed.'}${wait}`, clear: false };
   if (plan.receipts.length) return { title: `${name}: ${n(plan.receipts.length, 'receipt', 'receipts')} to find`, sub: `Every line has an answer.${wait}`, clear: false };
   if (!plan.ended) return { title: `${name} is up to date`, sub: `Check it against the bank’s statement once the month ends.${wait}`, clear: true };
-  if (plan.accountsOpen) return { title: `${name}: ${n(plan.accountsOpen, 'statement', 'statements')} to check`, sub: `Every line has an answer and every cost has its receipt.${wait}`, clear: false };
-  return { title: `${name} is closed`, sub: `Every line has an answer and the statement matches.${wait}`, clear: !plan.waiting.length };
+  if (plan.accountsOpen && wait) return { title: `${name}: ${n(plan.accountsOpen, 'statement', 'statements')} to check`, sub: wait.trim(), clear: false };
+  if (plan.accountsOpen) return { title: `${name}: ${plan.accountsOpen === 1 ? 'one number' : `${plan.accountsOpen} numbers`} left`, sub: `Type ${plan.accountsOpen === 1 ? 'it' : 'them'} in and the month closes by itself.`, clear: false };
+  const day = plan.closed?.byItself && plan.closed.at ? new Date(plan.closed.at).toLocaleDateString('en-CA', { month: 'long', day: 'numeric' }) : '';
+  return { title: `${name} is closed`, sub: day ? `It closed by itself on ${day}.` : `Every line has an answer and the statement matches.${wait}`, clear: !plan.waiting.length };
 }
 
 /** Where the bank check keeps how many deposits each month still has open, so the To-do list needn't work them out. */
@@ -183,6 +222,7 @@ export function unfinishedMonths({ lines, charges, openDeposits = {}, noReceipt 
 /** "3 lines to answer, 2 receipts to find and 1 statement to check". */
 export function leftInMonth(m) {
   const say = (n, one, many) => (n ? [`${n} ${n === 1 ? one : many}`] : []);
+  if (m.statements && !(m.charges + m.deposits + m.receipts)) return `only the closing balance${m.statements === 1 ? ' is' : 's are'} left to type in`;
   const parts = [...say(m.charges + m.deposits, 'line to answer', 'lines to answer'), ...say(m.receipts, 'receipt to find', 'receipts to find'), ...say(m.statements, 'statement to check', 'statements to check')];
   return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0] || '';
 }

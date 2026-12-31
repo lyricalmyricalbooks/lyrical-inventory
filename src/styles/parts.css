@@ -347,7 +347,7 @@ tbody.sys-long-list > tr { content-visibility: auto; contain-intrinsic-size: aut
 .tc-trip-form .form-group { margin-bottom: 0; min-width: 0 }
 .tc-pending-count.is-empty { display: none }
 .pos-line-btn.danger { min-width: 44px; padding: 7px 9px; margin-left: 6px; color: var(--os-text-bad); background: var(--os-red); border-color: var(--os-red); font-size: 13px }
-.bulk-send-row:hover { background: var(--os-inset) }
+.bulk-send-row:hover { background: var(--os-inset); --on: var(--os-tile) }
 .custom-dest-trigger.active { outline: none }
 .rec-monitor-dot.is-warn { background: var(--os-text-warn) }
 .ps-stat-val.is-muted { color: var(--os-second) }

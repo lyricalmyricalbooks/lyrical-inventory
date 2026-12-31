@@ -26,6 +26,7 @@ const ALL_FIELDS = [
   'reconciliations',
   'accountMeta',
   'auditLog',
+  'auto',
 ];
 
 function fullBankFixture() {
@@ -67,6 +68,7 @@ function fullBankFixture() {
     },
     accountMeta: { 'TD Chequing': { openingBalance: 1000, kind: 'checking', at: 100 } },
     auditLog: [{ id: 'aud1', at: 100, action: 'lock', summary: 'Locked Nov 2026' }],
+    auto: { l1: { at: 100, how: 'cost' } },
   };
 }
 

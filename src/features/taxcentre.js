@@ -1692,12 +1692,12 @@ function _tcLedgerKey(sourceType, sourceId, itemId) {
 /** What the trail lines read, gathered once per repaint rather than per row. */
 // Expenses not joined to a bank charge yet, each with the charge that looks
 // like the same purchase (same amount within a few days, as the Bank check
-// matches them). Charges already answered as personal, a transfer or "not
+// matches them). Charges already answered as personal, a transfer, a payment to an author or "not
 // needed" are left out, and so is any pair the publisher turned down there.
 function bankSuggestionsFor(bank, expenses) {
   if (!bank || !Array.isArray(bank.lines) || !bank.lines.length) return () => null;
   const answers = bank.answers || {};
-  const aside = new Set(['personal', 'transfer', 'cash', 'none']);
+  const aside = new Set(['personal', 'transfer', 'cash', 'author', 'none']);
   const byExpense = new Map();
   try {
     matchBankLines(bank.lines, expenses.filter(e => e && !e.bankLine), { links: bank.links || {} }).matched

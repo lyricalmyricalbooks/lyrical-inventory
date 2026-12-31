@@ -274,6 +274,9 @@
 :where(.bank-check) .bm-head > div { flex: 1 1 190px; min-width: 0 }
 :where(.bank-check) .bm-rows > li { display: grid; align-items: center; gap: 4px 14px; padding: 12px 24px; border-top: 1px solid var(--os-hair) }
 :where(.bank-check) .bm-yes > li { grid-template-columns: 20px 38px minmax(0, 1.1fr) minmax(0, 1.4fr) 100px auto }
+:where(.bank-check) .bm-yes.bm-did > li { grid-template-columns: 38px minmax(0, 1.1fr) minmax(0, 1.4fr) 100px auto }
+:where(.bank-check) .bm-auto-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 4px 24px 18px }
+:where(.bank-check) .bm-choice { padding-bottom: 12px }
 :where(.bank-check) .bm-short > li { grid-template-columns: 38px minmax(0, 1fr) auto }
 :where(.bank-check) :is(.bm-name, .bm-what) b { font: 600 15px/1.35 var(--os-font); overflow-wrap: anywhere }
 :where(.bank-check) .bm-what b { font-weight: 500 }
@@ -301,6 +304,11 @@
   :where(.bank-check) .bm-yes .bm-sum { grid-column: 4; grid-row: 1 }
   :where(.bank-check) .bm-yes .bm-what { grid-column: 3 / -1 }
   :where(.bank-check) .bm-yes .btn { display: none }
+  :where(.bank-check) .bm-yes.bm-did > li { grid-template-columns: 38px minmax(0, 1fr) auto }
+  :where(.bank-check) .bm-did .bm-name { grid-column: 2 }
+  :where(.bank-check) .bm-did .bm-sum { grid-column: 3 }
+  :where(.bank-check) .bm-did .bm-what { grid-column: 2 }
+  :where(.bank-check) .bm-did .btn { display: inline-flex; grid-column: 3; justify-self: end }
 }
 @media (max-width: 768px) {
   :where(.bank-check) .bm-found .bm-name { flex-basis: 100% }
@@ -308,6 +316,23 @@
 }
 :where(.bank-check) .bm-rows > li:first-child { border-top: 0 }
 :where(.bank-check) .bm-short.is-wide > li { grid-template-columns: 38px minmax(0, 1fr) auto minmax(0, auto) }
+:where(.bank-check) .bm-short.is-wide .bm-acts:has(.bm-balance) { align-items: flex-end }
+:where(.bank-check) .bm-balance { display: grid; gap: 4px; font: 400 13px/1.3 var(--os-font); color: var(--os-second) }
+:where(.bank-check) .bm-balance input { width: 170px; text-align: right; font-variant-numeric: tabular-nums }
+:where(.bank-check) .bm-off { grid-column: 2 / -1; display: grid; justify-items: start; gap: 8px; margin-top: 6px; padding: 12px 14px; border-radius: var(--os-r-small); background: var(--os-inset); --on: var(--os-tile); font: 400 14px/1.45 var(--os-font) }
+:where(.bank-check) .bm-off p { margin: 0 }
+:where(.bank-check) .bm-off-line { display: flex; justify-content: space-between; gap: 16px; width: 100% }
+:where(.bank-check) .bm-off-line small { display: block; color: var(--os-second) }
+:where(.bank-check) .bm-glance { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 4px 24px 16px }
+:where(.bank-check) .bm-glance > div { padding: 14px 16px; border-radius: var(--os-r-small); background: var(--on) }
+:where(.bank-check) .bm-glance dt { font: 400 13px/1.3 var(--os-font); color: var(--os-second) }
+:where(.bank-check) .bm-glance dd { margin: 4px 0 0; font: 600 22px/1.2 var(--os-font); letter-spacing: -.02em; font-variant-numeric: tabular-nums }
+@container (max-width: 720px) {
+  :where(.bank-check) .bm-glance { grid-template-columns: 1fr 1fr; padding: 4px 16px 10px }
+  :where(.bank-check) .bm-balance { flex: 1 1 130px }
+  :where(.bank-check) .bm-balance input { width: 100% }
+  :where(.bank-check) .bm-off { grid-column: 1 / -1 }
+}
 :where(.bank-check) .bm-found .bm-name small { color: inherit; opacity: .85 }
 @container (max-width: 720px) {
   :where(.bank-check) .bm-short.is-wide > li { grid-template-columns: 38px minmax(0, 1fr) auto }

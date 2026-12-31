@@ -106,6 +106,22 @@ function saleRowGross(row) {
   return roundCents(qty * price);
 }
 
+const invoiceCurrency = (inv, bookCur) => normalizeCurrencyCode(inv.currencyCode || inv.currency, bookCur);
+
+/** Why an invoice is never marked paid without asking, or ''. */
+function unsureInvoice(inv, state, bookCur) {
+  if (inv.status === 'paid') return 'That invoice is paid already';
+  if (!inv.id) return 'Have a look at this one';
+  if (inv.status === 'draft') return 'That invoice was never sent';
+  if (bookCur && invoiceCurrency(inv, bookCur) !== bookCur) return 'Billed in another currency';
+  const sales = new Set((inv.items || []).map(it => String(it?._ledgerId || '')).filter(Boolean));
+  if (!sales.size) return '';
+  const others = (state?.invoices || []).filter(o => o && o !== inv && !o.voided && !['void', 'cancelled'].includes(o.status));
+  if (others.some(o => (o.items || []).some(it => sales.has(String(it?._ledgerId || ''))))) return 'Has a sale that is on another invoice';
+  const rows = (state?.ledger || []).filter(l => l && sales.has(String(l.id)));
+  return rows.length < sales.size || rows.some(l => l.voided || l.status !== 'pending') ? 'Check the sales on that invoice' : '';
+}
+
 /**
  * Build a unified pool of recorded business money-in targets across all books
  * (sales/payouts, consignment payments & open invoices, author debt repayments,
@@ -204,14 +220,15 @@ export function buildDepositMatchPool({
 
     // 3. Invoices (open/sent/paid in state.invoices)
     for (const inv of state?.invoices || []) {
-      if (!inv || inv.voided || inv.status === 'void') continue;
+      if (!inv || inv.voided || inv.status === 'void' || inv.status === 'cancelled') continue;
       const amt = Math.abs(Number(inv.total ?? inv.amount ?? 0));
       const num = inv.invoiceNum || inv.num || '';
       push({
         id: invoiceId(bookId, inv),
         kind: 'invoice',
         answer: 'consignment',
-        currency: normalizeCurrencyCode(inv.currency, bookCurrency(bookId)),
+        currency: invoiceCurrency(inv, bookCurrency(bookId)),
+        unsure: unsureInvoice(inv, state, bookCurrency(bookId)),
         bookId,
         bookTitle,
         date: String(inv.date || inv.issuedDate || '').slice(0, 10),
