@@ -4,7 +4,8 @@
 // Every sheet is a function from plain data to a whole page of HTML. Which
 // books, how many and at what price is decided on the fair set-up page
 // (fair-setup.js); nothing here reads the screen.
-import { createStripePaymentLinkForAmount, getReconStripeKey, showToast } from '../main.js';
+import { getReconStripeKey, showToast } from '../main.js';
+import { createStripePaymentLinkForAmount } from './stripe-links.js';
 import { codeToSymbol, convertCurrency, currencyToCode, posFormat } from './pos.js';
 import { escapeHtml } from '../lib/html.js';
 import { fairDates } from '../lib/fair-plan.js';

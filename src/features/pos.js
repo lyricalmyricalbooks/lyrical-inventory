@@ -25,7 +25,6 @@ import {
   _syncQueueHeldInMemory,
   _syncRetrying,
   copyTextWithFallback,
-  createStripePaymentLinkForAmount,
   fetchLiveRate,
   isAuthor,
   posExtraBooks,
@@ -40,6 +39,7 @@ import {
   today,
   updateHeader,
 } from '../main.js';
+import { createStripePaymentLinkForAmount } from './stripe-links.js';
 import { BOOKS, states, activeBook, withActiveBook } from '../core/store.js';
 import { recordOrder, voidHistEntry } from './sales-ledger.js';
 import { updateDash } from './dashboard.js';

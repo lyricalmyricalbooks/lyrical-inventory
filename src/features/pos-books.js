@@ -19,7 +19,6 @@
 import {
   $,
   copyTextWithFallback,
-  createStripePaymentLinkForBook,
   posExtraBooks,
   saveCatalogWithDeletions,
   showToast,
@@ -28,6 +27,7 @@ import {
 } from '../main.js';
 import { BOOKS } from '../core/store.js';
 import { posCart, renderPOS } from './pos.js';
+import { createStripePaymentLinkForBook } from './stripe-links.js';
 import { closeM, confirmDialog, openM } from '../lib/modal.js';
 import { setSelectCurrency } from '../lib/money.js';
 import { hexToRgba } from '../lib/color.js';
