@@ -41,7 +41,7 @@ import { recordStoreReturn, recordStoreSale, shipToStore, voidStoreEntry } from 
 import { TC_CATEGORIES, _tcGuessCategory, recordBusinessExpense } from './tax-entries.js';
 import { renderTaxCenter } from './taxcentre-door.js';
 import { saveTaxCenter } from './tax-records.js';
-import { renderExpenses } from './receipts.js';
+import { renderExpenses } from './book-expenses.js';
 import { updateDash } from './dashboard.js';
 import { registerActions } from '../lib/actions.js';
 import { anyAiReady } from '../lib/claude-chat.js';

@@ -782,7 +782,7 @@ describe('AI scan wiring', () => {
     expect(mainJs).toContain('async function scanReceiptWithAI');
     expect(mainJs).not.toContain('into a very strict JSON format');
 
-    const shared = mainJs.match(/_runReceiptScan\(\{/g) || [];
+    const shared = mainJs.match(/_runReceiptScan(?:\(|', )\{/g) || [];
     expect(shared.length).toBeGreaterThanOrEqual(2);
   });
 

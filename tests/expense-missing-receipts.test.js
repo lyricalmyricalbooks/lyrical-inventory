@@ -10,7 +10,7 @@ import { expenseMissingReceipt } from '../src/lib/receipt-storage.js';
 // and missing on the other. Both are what these tests hold in place.
 
 const html = fs.readFileSync(path.join(process.cwd(), 'index.html'), 'utf8');
-const receipts = fs.readFileSync(path.join(process.cwd(), 'src/features/receipts.js'), 'utf8');
+const receipts = fs.readFileSync(path.join(process.cwd(), 'src/features/book-expenses.js'), 'utf8');
 
 const expense = (over = {}) => ({ id: 1, desc: 'Padded envelopes x20', cat: 'Supplies', amount: 24.5, ...over });
 

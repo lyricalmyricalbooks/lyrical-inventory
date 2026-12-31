@@ -117,11 +117,11 @@ describe('Open Call loads on demand', () => {
   });
 });
 
-// Shipping and the Tax Centre are the app's largest screens. Each has a door (features/…-door.js), the only way in from
+// Shipping, the Tax Centre and receipts are the app's largest parts. Each has a door (features/…-door.js), the only way in from
 // anything that loads at start-up.
-describe('Shipping and the Tax Centre load on demand', () => {
+describe('Shipping, the Tax Centre and receipts load on demand', () => {
   it('are out of reach of every static import from the start-up file', () => {
-    const lazy = ['src/features/shipping.js', 'src/features/taxcentre.js'];
+    const lazy = ['src/features/shipping.js', 'src/features/taxcentre.js', 'src/features/receipts.js'];
     const seen = new Set();
     const visit = (file, via) => {
       if (seen.has(file) || !file.endsWith('.js') || !fs.existsSync(file)) return;
@@ -142,7 +142,7 @@ describe('Shipping and the Tax Centre load on demand', () => {
       names = await import('../src/lib/lazy-screen-names.js');
     }, 30000);
 
-    it.each([['shippingScreen', 'SHIPPING_WINDOW_NAMES', 12], ['taxCentre', 'TAX_CENTRE_WINDOW_NAMES', 9]])('%s has every function its buttons and the other screens ask it for', (door, list, atLeast) => {
+    it.each([['shippingScreen', 'SHIPPING_WINDOW_NAMES', 12], ['taxCentre', 'TAX_CENTRE_WINDOW_NAMES', 9], ['receipts', 'RECEIPT_WINDOW_NAMES', 14]])('%s has every function its buttons and the other screens ask it for', (door, list, atLeast) => {
       const mod = app.main[door].module();
       expect(names[list].filter(n => typeof mod[n] !== 'function' || app.window[n] !== mod[n])).toEqual([]);
 

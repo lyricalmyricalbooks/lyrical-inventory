@@ -50,172 +50,10 @@ import { authorExpensesOwed, storesOwedTotals, moneyTotalText } from './lib/mone
 import { ledgerCheckSummary, openLedgerChecks } from './features/ledger-checks.js';
 import { initMoneyLinks, registerMoneyOpener, setMoneyLinkNotifier, whenDrawn, spotlight, findByData, trailMenuHtml, moneyLinkHtml, moneyWorkWaiting } from './features/money-links.js';
 import {
-  RECEIPT_SCAN_SCHEMA,
-  _applyScanCategory,
-  _applyScanCurrency,
-  _buildReceiptScanPrompt,
-  _callGeminiForReceipts,
-  _emailBodyToReceiptFile,
-  _expenseHasReceipt,
-  _extractReceiptFromFile,
-  _fileToBase64,
-  _findDuplicateExpense,
-  _inboxItemToDraft,
-  _isLikelyDuplicateExpense,
-  _localReceiptCell,
-  _prepareReceiptUpload,
-  _receiptMimeFor,
-  _runReceiptScan,
-  _saveDraftReceiptFiles,
-  _selectedFileParts,
-  _setEmailAttExcluded,
-  _setReceiptCamStatus,
-  _stopReceiptCamStream,
-  applyBatchExpenseBulk,
-  applyBulkCategoryToEmailDrafts,
-  applyDirectGmailPresetQuery,
-  addReceiptsFromModal,
-  addReceiptsToExpense,
-  applyGmailPresetQuery,
-  attachReceiptToExpenseRow,
-  authorizeReceiptFolder,
-  backfillReceiptCache,
-  batchExpenseAddBlankRow,
-  batchExpenseDestinations,
-  batchExpenseDragLeave,
-  batchExpenseDragOver,
-  batchExpenseDrop,
-  batchExpenseFilesChosen,
-  batchScanAndRelinkReceipts,
-  cacheAllReceiptsNow,
-  cacheReceiptFile,
-  calcExpenseFx,
-  cancelEmailReceiptExtraction,
-  captureReceiptPhoto,
-  checkReceiptFolderHealth,
-  chooseOrganizerSource,
-  closeBatchExpenseModal,
-  closeCloudReceiptsModal,
-  closeEmailReceiptImportModal,
-  closeExportReceiptsModal,
-  closeReceiptCameraModal,
-  closeReceiptOrganizer,
-  cloudReceiptOwners,
-  cloudReceiptQueue,
-  copyReceiptDiagnostic,
-  deleteCachedReceipt,
-  deselectDuplicateBatchExpenses,
-  deselectDuplicateEmailDrafts,
-  evictReceiptCacheToBudget,
-  expFileChosen,
-  expFileClear,
-  expFileDragLeave,
-  expFileDragOver,
-  expFileDrop,
-  exportReceiptsZip,
-  extractReceiptsFromEmailText,
-  formatReceiptDiagnostic,
-  importEmailReceiptDrafts,
-  importDirectGmailEmails,
-  inferReceiptCategory,
-  listCachedReceiptMeta,
-  listFilesRecursive,
-  loadGmailInboxDrafts,
-  loadReceiptFolderHandle,
-  localizeInboxReceiptFiles,
-  makeReceiptPreview,
-  normalizeReceiptDate,
-  onExpenseCurrencyChange,
-  openBatchExpenseModal,
-  openBlobInTab,
-  openCloudReceiptsModal,
-  openEmailReceiptImportModal,
-  openBankCheck,
-  openBankCheckAt,
-  focusExpenseRow,
-  openExpenseReceipts,
-  openExportReceiptsModal,
-  openReceiptCacheDb,
-  openReceiptCameraModal,
-  openReceiptHandleDb,
-  openReceiptOrganizer,
-  organizerCandidateExpenses,
-  organizerReadUnclear,
-  parseEmlOrText,
-  readCachedReceipt,
-  readReceiptBytes,
-  readReceiptFiles,
-  receiptExportYears,
-  receiptFolderReachable,
-  receiptWaitingDays,
-  receiptsForExport,
-  reclaimCloudReceipts,
-  reclaimCloudReceiptsNow,
-  reclaimOneReceipt,
-  removeBatchExpenseRow,
-  removeReceiptFromExpense,
-  renderBatchExpenseModal,
-  renderBatchExpenseRows,
-  renderEmailPreviewContent,
-  renderEmailReceiptDrafts,
-  renderExpenses,
-  renderGmailChips,
-  renderGmailEmailsList,
-  renderDirectGmailChips,
-  renderDirectGmailEmailsList,
-  renderOrganizerTable,
-  renderReceiptCacheStatus,
-  renderReceiptFolderAlert,
-  closeReceiptFolderAlert,
-  renderReceiptProblemPanel,
-  requestBulkReimbursement,
-  applyBatchScanFix,
-  rescanBatchExpenseRow,
-  resolveLocalReceiptFile,
-  retakeReceiptPhoto,
-  retryFailedEmailExtractions,
-  backfillMissingGmailReceipts,
-  runReceiptExport,
-  runReceiptOrganizer,
-  saveReceiptBestEffort,
-  saveReceiptFolderHandle,
-  saveReceiptToLocalFile,
-  scanAllBatchExpenses,
-  scanProjectReceiptWithAI,
-  searchDirectGmailEmails,
-  searchGmailEmails,
-  setBatchExpenseDest,
-  setupReceiptFolder,
-  startEmailInboxWatcher,
-  submitBatchExpenses,
-  submitExpense,
-  summarizeReceiptProblems,
-  switchEmailImportTab,
-  handleEmailImportPrimaryAction,
-  toggleAllBatchExpenses,
-  toggleAllEmailDrafts,
-  toggleAllGmailSelections,
-  toggleAllDirectGmailSelections,
-  toggleDirectEmailPreview,
-  toggleDirectGmailSelection,
-  toggleEmailPreview,
-  toggleEmailRowSelection,
-  toggleExpenseReceiptFilter,
-  toggleExpenseReimburseSelect,
-  toggleOrganizerSkip,
-  updateEmailInboxBadge,
-  updateExpenseForm,
-  uploadReceiptToCloud,
-  useReceiptPhoto,
-  viewLocalReceipt,
-  voidExpense,
-  removeBookExpense,
-  dismissEmailReceiptDraft,
-  openReceiptSweepReviewFromAlert,
-  fileReadyReceiptsFromAlert,
-  startReceiptEmailSweep,
-  sweepReceiptEmails,
-} from './features/receipts.js';
+  calcExpenseFx, onExpenseCurrencyChange, focusExpenseRow, openReceiptCacheDb, readCachedReceipt, renderExpenses,
+  requestBulkReimbursement, toggleExpenseReceiptFilter, toggleExpenseReimburseSelect, updateExpenseForm, voidExpense,
+  removeBookExpense
+} from './features/book-expenses.js';
 import {
   appendCurrencyLog,
   applyCurrencyChange,
@@ -374,6 +212,7 @@ import { loadFxHistory, saveFxHistory, datesNeedingRates, fillDatedRates, datedR
 import { consignmentSaleAmounts, expectedConsignmentPayment, consignmentPaymentRecord, consignmentFxSummary, splitConsignmentPayment, storeSaleCurrency } from './lib/consignment-fx.js';
 import { DATED_RATE_SOURCES, frankfurterUrl } from './lib/fx-sources.js';
 import { taxCentre, taxCentreActions, renderTaxCenter, openTaxCentre, loadTaxCentreWhenIdle } from './features/taxcentre-door.js';
+import { receipts, whenReceiptsLoad, saveReceiptBestEffort } from './features/receipts-door.js';
 import {
   _tcFindTripRecord, _tcGetTripsSummaryAll, _tcTripRecords, processRecurringExpenses, saveTaxCenter,
   tcCloseTripDropdown
@@ -435,7 +274,7 @@ import { storageGet, storageSet, storageRead, storageRemove } from './lib/safe-s
 // Still re-exported for the screens that take them from main.js; new code
 // imports them from ./core/store.js directly.
 export { BOOKS, BOOK_LIST, states, activeBook, defaultState, getState, getBook, withActiveBook };
-export { shippingScreen, taxCentre };
+export { shippingScreen, taxCentre, receipts };
 
 // Buttons that name an action (data-action) instead of carrying inline code;
 // see lib/actions.js. Screens move onto this one at a time.
@@ -478,7 +317,8 @@ onActionFailure(name => {
 });
 
 registerActions({
-  ...intelActionStubs, ...bigCartelActions, ...shippingActions, ...taxCentreActions,  'quickLog.open': () => quickLogFeature.call('openQuickLog'),
+  ...intelActionStubs, ...bigCartelActions, ...shippingActions, ...taxCentreActions,
+  'quickLog.open': () => quickLogFeature.call('openQuickLog'),
   // Phone navigation: the bottom bar, the Today tiles and rows, the All Books list.
   'nav.tab': el => switchTab(el.dataset.go),
   'nav.book': el => { switchBook(el.dataset.book); if (el.dataset.go) switchTab(el.dataset.go); },
@@ -4678,6 +4518,8 @@ async function refreshDailyRates() {
 // books; the open-call migration and the render wait for it.
 async function loadAllBooks({ settingsLoaded } = {}) {
   setSyncState('syncing', '<b>Firestore</b> · loading all books.');
+  // Receipts are fetched while the books are on their way, so the first page can count the ones waiting.
+  whenReceiptsLoad(() => {});
   // The Tax Centre is read alongside the books (it needs nothing from them),
   // and the day's exchange-rate download finishes after the first render
   // instead of before it — see loadTaxCenter.
@@ -4693,7 +4535,7 @@ async function loadAllBooks({ settingsLoaded } = {}) {
   // this update that is every one of them; afterwards only what changed.
   scheduleMoneyOutSheetSyncAll();
   _attentionReady = true;
-  startEmailInboxWatcher();
+  whenReceiptsLoad(m => { m.startEmailInboxWatcher(); refreshAttentionSurfaces(); });
   // Orders from the shop's website, once every book is here to match them against.
   startWebsiteLink();
   // A link from the website to one of its orders can open now.
@@ -7533,7 +7375,8 @@ function activityHtml(ev) {
 let _attentionReady = false;
 
 function logNewlyUrgentSignals(result) {
-  if (!result || isAuthor() || !_attentionReady) return;
+  // Nor before receipts have loaded: "none waiting" would clear away messages about ones that are.
+  if (!result || isAuthor() || !_attentionReady || !receipts.module()) return;
   let changed = dropFalseStockNotifications(result.signals.map(sig => sig.id)) > 0;
   // Work that has been dealt with clears its own message away.
   const review = reviewQueueSnapshot().summary;
@@ -8608,7 +8451,7 @@ registerMoneyOpener('bookExpense', async (ref) => {
   return focusExpenseRow(ref.id);
 });
 
-registerMoneyOpener('bank', async (ref) => openBankCheckAt(ref.id, ref.year));
+registerMoneyOpener('bank', async (ref) => receipts.call('openBankCheckAt', ref.id, ref.year));
 registerMoneyOpener('checks', openLedgerChecks);
 
 setMoneyLinkNotifier(text => showToast(text, 'warn'));
@@ -13694,17 +13537,17 @@ async function initializeBackupFolderDisplay() {
     // the publisher's machine. Quiet on the way through — a startup pass that
     // finds nothing should say nothing.
     if (window.IS_PUBLISHER) {
-      setTimeout(async () => {
+      setTimeout(() => whenReceiptsLoad(async (m) => {
         // Health first: it sets the banner, and both passes below need to know
         // whether the folder is answering before they touch it.
-        await checkReceiptFolderHealth();
-        await reclaimCloudReceipts({ interactive: false });
+        await m.checkReceiptFolderHealth();
+        await m.reclaimCloudReceipts({ interactive: false });
         // Then give anything filed before the cache existed a standby copy, a
         // batch at a time — those are the receipts a folder move would strand.
-        await backfillReceiptCache({ interactive: false });
-        renderReceiptFolderAlert();
-        renderReceiptCacheStatus();
-      }, 2000); // Wait for initial app load
+        await m.backfillReceiptCache({ interactive: false });
+        m.renderReceiptFolderAlert();
+        m.renderReceiptCacheStatus();
+      }), 2000); // Wait for initial app load
     }
   } catch (e) {
     updateBackupFolderDisplay('Backup folder: Browser Downloads (default)');
@@ -15842,7 +15685,7 @@ async function boot(forcedBook) {
         // publisher to open the modal and press Extract. Everything it finds
         // still lands in that same review table, checked or not — nothing is
         // filed until she looks at it.
-        startReceiptEmailSweep();
+        whenReceiptsLoad(m => m.startReceiptEmailSweep());
         // A fault recorded before the last reload is still a fault. Painted
         // here so the mark is on the tab from the first render rather than
         // only after the next failed check.
@@ -19009,26 +18852,14 @@ Object.assign(window, {
   pushAllToSheets, backfillAndResync, copyGasCode, saveProductionCosts, savePaymentLinks,
   handleImportFile, confirmImport, setImportDateOrder, undoImport, closeImportNotice,
   saveArtistPaymentLink, markArtistTransferReceived, settleArtistTransferKeepShare, settleArtistTransferKeepAll, markExpenseReceived,
-  submitExpense, voidExpense, toggleExpenseReceiptFilter, toggleExpenseReimburseSelect, requestBulkReimbursement, markPaid, markHistoryConsignmentPaid, removeStore, addProfitTier, removeProfitTier,
+  voidExpense, toggleExpenseReceiptFilter, toggleExpenseReimburseSelect, requestBulkReimbursement, markPaid, markHistoryConsignmentPaid, removeStore, addProfitTier, removeProfitTier,
   saveProfitTiers, renderProfitSettings, updateProfitTierField, renderProfitTierList,
   createSystemBackupNow, restoreSystemBackup, restoreBookFromBackup, applyBookRestore, gotoSysBackupPage, handleBackupImportFile, handleBookRestoreImportFile,
   chooseBackupFolder, exportToJSON, exportAllToCSV,
   submitTaxExpense, renderTaxCenter,
-  removeLedgerEntry, setupReceiptFolder, authorizeReceiptFolder, viewLocalReceipt,
-  reclaimCloudReceiptsNow, cacheAllReceiptsNow, openCloudReceiptsModal, closeCloudReceiptsModal,
+  removeLedgerEntry,
   switchStripeSubTab, stripeSubNavKeydown,
-  copyReceiptDiagnostic, openExportReceiptsModal, closeExportReceiptsModal, runReceiptExport,
-  openReceiptOrganizer, closeReceiptOrganizer, chooseOrganizerSource, organizerReadUnclear,
-  toggleOrganizerSkip, runReceiptOrganizer,
-  batchScanAndRelinkReceipts, attachReceiptToExpenseRow,
-  openReceiptCameraModal, closeReceiptCameraModal, captureReceiptPhoto, retakeReceiptPhoto, useReceiptPhoto,
-  scanReceiptWithAI, scanProjectReceiptWithAI,
-  openBatchExpenseModal, closeBatchExpenseModal, setBatchExpenseDest, batchExpenseAddBlankRow,
-  removeBatchExpenseRow, rescanBatchExpenseRow, applyBatchScanFix, toggleAllBatchExpenses, deselectDuplicateBatchExpenses,
-  applyBatchExpenseBulk, scanAllBatchExpenses, submitBatchExpenses,
-  openEmailReceiptImportModal, closeEmailReceiptImportModal, openBankCheck, extractReceiptsFromEmailText, importEmailReceiptDrafts, importDirectGmailEmails, handleEmailImportPrimaryAction, toggleAllEmailDrafts,
-  switchEmailImportTab, searchGmailEmails, applyGmailPresetQuery, applyDirectGmailPresetQuery, toggleEmailPreview, toggleEmailRowSelection, toggleAllGmailSelections,
-  searchDirectGmailEmails, renderDirectGmailChips, renderDirectGmailEmailsList, toggleDirectEmailPreview, toggleDirectGmailSelection, toggleAllDirectGmailSelections,
+  scanReceiptWithAI,
   showCategoryDetail, changeExpenseCategory,
   showTripDetail, openEditTrip, saveTripAssignment, renameTripPrompt,
   openEditExpense, relinkEditExpenseReceipt, removeEditExpenseReceipt, clearEditExpFile, saveExpenseEdit, openEditSale,
@@ -19819,6 +19650,7 @@ function exposeLegacyInlineHandlers() {
   if (!sheetsTab.module()) Object.assign(window, sheetsTab.stubs);
   if (!shippingScreen.module()) Object.assign(window, shippingScreen.stubs);
   if (!taxCentre.module()) Object.assign(window, taxCentre.stubs);
+  if (!receipts.module()) Object.assign(window, receipts.stubs);
   Object.assign(window, {
     revealUpdatingScreen, hideUpdatePrompt, bindUpdatePromptInteractions, isTestBook, isTestBookId,
     ownersFromBooks, saveCatalogWithDeletions, loadCatalog, syncCatalog, switchBookModalTab,
@@ -19850,32 +19682,12 @@ function exposeLegacyInlineHandlers() {
     fetchLiveRate, fetchHistoricalRate, onManualCurrencyChange, calcFx,
     calcManualFxRate, onExpenseCurrencyChange, calcExpenseFx,
     saveArtistPaymentLink,
-    isGratuityExpense, renderArtistReimburseBanner, updateExpenseForm, submitExpense, voidExpense,
-    scanProjectReceiptWithAI, inferReceiptCategory, normalizeReceiptDate, parseEmlOrText,
-    readReceiptFiles, openEmailReceiptImportModal, closeEmailReceiptImportModal,
-    startEmailInboxWatcher, updateEmailInboxBadge, _inboxItemToDraft, loadGmailInboxDrafts,
-    localizeInboxReceiptFiles, switchEmailImportTab, renderGmailChips, applyGmailPresetQuery, applyDirectGmailPresetQuery,
-    searchGmailEmails, renderGmailEmailsList, toggleEmailRowSelection, toggleAllGmailSelections,
-    searchDirectGmailEmails, renderDirectGmailChips, renderDirectGmailEmailsList, toggleDirectEmailPreview, toggleDirectGmailSelection, toggleAllDirectGmailSelections,
-    importDirectGmailEmails, handleEmailImportPrimaryAction,
-    toggleEmailPreview, _emailBodyToReceiptFile, _selectedFileParts, renderEmailPreviewContent,
-    _setEmailAttExcluded, _callGeminiForReceipts, extractReceiptsFromEmailText, _findDuplicateExpense,
-    _runReceiptScan, _extractReceiptFromFile, _prepareReceiptUpload, _receiptMimeFor, _fileToBase64,
-    _applyScanCurrency, _applyScanCategory, _buildReceiptScanPrompt, RECEIPT_SCAN_SCHEMA,
-    openBatchExpenseModal, closeBatchExpenseModal, renderBatchExpenseModal, setBatchExpenseDest,
-    batchExpenseDestinations, batchExpenseAddBlankRow, removeBatchExpenseRow, rescanBatchExpenseRow,
+    isGratuityExpense, renderArtistReimburseBanner, updateExpenseForm, voidExpense,
     // Receipt dropzone handlers. These were `window.x = function …` at column 0,
     // which runs at import time — not allowed once they move into a feature
     // module. They are plain declarations now and reach the inline on*=
     // attributes in index.html the same way every other handler here does.
-    addReceiptsFromModal, addReceiptsToExpense, openExpenseReceipts, removeReceiptFromExpense, expFileChosen, expFileClear, expFileDragOver, expFileDragLeave, expFileDrop,
-    batchExpenseFilesChosen, batchExpenseDragOver, batchExpenseDragLeave, batchExpenseDrop,
-    toggleAllBatchExpenses, deselectDuplicateBatchExpenses, applyBatchExpenseBulk,
-    renderBatchExpenseRows, scanAllBatchExpenses, submitBatchExpenses,
-    _isLikelyDuplicateExpense, _expenseHasReceipt, renderEmailReceiptDrafts, toggleAllEmailDrafts,
-    deselectDuplicateEmailDrafts, applyBulkCategoryToEmailDrafts, cancelEmailReceiptExtraction,
-    retryFailedEmailExtractions,
-    _saveDraftReceiptFiles, importEmailReceiptDrafts, renderExpenses, handleImportFile,
+    renderExpenses, handleImportFile,
     confirmImport, updateManualForm, phint, submitManual, recordOrderPendingTransfer,
     markArtistTransferReceived, settleArtistTransferKeepShare, settleArtistTransferKeepAll,
     renderArtistTransfers, markExpenseReceived, renderPendingExpenses, submitGratuity, storeById,
@@ -19919,24 +19731,11 @@ function exposeLegacyInlineHandlers() {
     syncBatchToSheets, fetchSheetsCapabilities, orderRowPayload, shippingPurchaseRowPayload,
     pushAllToSheets, updateBulkProgress, addSheetsLog, renderSheetsLog, loadGasCode, copyGasCode,
     verifyUrl, backupFileName, openBackupHandleDb, saveBackupFolderHandle, loadBackupFolderHandle,
-    updateBackupFolderDisplay, writeBackupToChosenFolder, chooseBackupFolder, openReceiptHandleDb,
-    saveReceiptFolderHandle, loadReceiptFolderHandle, setupReceiptFolder, _setReceiptCamStatus,
-    openReceiptCameraModal, _stopReceiptCamStream, closeReceiptCameraModal, captureReceiptPhoto,
-    retakeReceiptPhoto, useReceiptPhoto, authorizeReceiptFolder, saveReceiptToLocalFile,
-    uploadReceiptToCloud, saveReceiptBestEffort, cloudReceiptOwners,
-    openReceiptCacheDb, cacheReceiptFile, readCachedReceipt, listCachedReceiptMeta,
-    evictReceiptCacheToBudget, deleteCachedReceipt, makeReceiptPreview, openBlobInTab,
-    checkReceiptFolderHealth, receiptFolderReachable, backfillReceiptCache, cacheAllReceiptsNow,
-    cloudReceiptQueue, receiptWaitingDays, openCloudReceiptsModal, closeCloudReceiptsModal,
-    summarizeReceiptProblems, formatReceiptDiagnostic, renderReceiptProblemPanel, copyReceiptDiagnostic,
+    updateBackupFolderDisplay, writeBackupToChosenFolder, chooseBackupFolder,
+    openReceiptCacheDb, readCachedReceipt,
     switchStripeSubTab, switchPOSSubTab,
-    receiptsForExport, receiptExportYears, readReceiptBytes, exportReceiptsZip,
-    openExportReceiptsModal, closeExportReceiptsModal, runReceiptExport,
-    listFilesRecursive, organizerCandidateExpenses, openReceiptOrganizer, closeReceiptOrganizer,
-    chooseOrganizerSource, organizerReadUnclear, renderOrganizerTable, toggleOrganizerSkip,
-    runReceiptOrganizer,
-    _localReceiptCell, viewLocalReceipt, initializeBackupFolderDisplay, reclaimCloudReceipts,
-    reclaimOneReceipt, reclaimCloudReceiptsNow, backfillMissingGmailReceipts, exportToJSON, maybeAutoDownloadDailyBackup,
+    initializeBackupFolderDisplay,
+    exportToJSON, maybeAutoDownloadDailyBackup,
     updateLastBackupDisplay, checkDailyBackup, buildBackupPayload, saveSystemBackups,
     loadSystemBackups, renderSystemBackups, gotoSysBackupPage, createSystemBackup,
     ensureDailySystemBackup, maybeRunDailyBackup, startDailyBackupWatcher, createSystemBackupNow,
@@ -19956,9 +19755,8 @@ function exposeLegacyInlineHandlers() {
     tcCloseTripDropdown,
     exportTripCSV, setTripBudgetPrompt,
     _tcTripRecords, _tcFindTripRecord,
-    resolveLocalReceiptFile, ensurePdfJs,
+    ensurePdfJs,
     openEditTrip, saveTripAssignment, renderEditExpenseReceipts, relinkEditExpenseReceipt, removeEditExpenseReceipt, clearEditExpFile,
-    batchScanAndRelinkReceipts, attachReceiptToExpenseRow,
     openEditSale, openEditExpense, saveExpenseEdit, showTripDetail,
     renameTripPrompt, showCategoryDetail, scanReceiptWithAI,
     getShippingReconciliationOrders,
@@ -20046,18 +19844,14 @@ window.recheckIntegration = (id) => {
   if (id === 'shipping-email') return shippingScreen.call('sweepShippingEmails', { force: true });
   if (id === 'stripe') return sweepStripeInvoicePayments({ force: true });
   if (id === 'stripe-fees') return sweepStripeFees({ force: true });
-  if (id === 'receipt-scan') return sweepReceiptEmails({ force: true });
+  if (id === 'receipt-scan') return receipts.call('sweepReceiptEmails', { force: true });
   if (id === 'bank') return import('./lib/bank-watch.js').then(m => m.checkBankHealth({ force: true }));
   if (id === 'website-link') return import('./features/website-link.js').then(m => m.publishWebsiteLinkNow({ books: Object.keys(BOOKS) }));
   return undefined;
 };
-window.openReceiptSweepReviewFromAlert = openReceiptSweepReviewFromAlert;
-window.fileReadyReceiptsFromAlert = fileReadyReceiptsFromAlert;
-window.dismissEmailReceiptDraft = dismissEmailReceiptDraft;
 window.openInvoiceFromAlert = openInvoiceFromAlert;
 window.sweepStripeInvoicePayments = sweepStripeInvoicePayments;
 window.sweepStripeFees = sweepStripeFees;
-window.sweepReceiptEmails = sweepReceiptEmails;
 window.shipNewOrderFromAlert = shipNewOrderFromAlert;
 window.recordNewOrderFromAlert = recordNewOrderFromAlert;
 window.toggleBigCartelAutoRecord = toggleBigCartelAutoRecord;
@@ -20071,7 +19865,6 @@ window.prefillShippingFromBigCartelOrder = prefillShippingFromBigCartelOrder;
 
 window.extractBigCartelAddress = extractBigCartelAddress;
 window.getFallbackShippingPhone = getFallbackShippingPhone;
-window.closeReceiptFolderAlert = closeReceiptFolderAlert;
 window.syncBigCartelShippingPaid = syncBigCartelShippingPaid;
 window.triggerBigCartelShippingSync = triggerBigCartelShippingSync;
 

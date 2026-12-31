@@ -102,3 +102,26 @@ export const TAX_CENTRE_WINDOW_NAMES = [
 export const TAX_CENTRE_ACTION_NAMES = [
   'tc.claudeOn', 'tc.claudeCheck', 'tc.vertexToggle', 'tc.vertexSelect', 'tc.vertexTest', 'tc.vertexRefresh',
 ];
+
+// Reading, importing and filing receipts (features/receipts.js, through receipts-door.js).
+export const RECEIPT_WINDOW_NAMES = [
+  'dismissEmailReceiptDraft', 'closeReceiptFolderAlert', 'submitExpense', 'setupReceiptFolder', 'authorizeReceiptFolder',
+  'viewLocalReceipt', 'reclaimCloudReceiptsNow', 'cacheAllReceiptsNow', 'openCloudReceiptsModal', 'closeCloudReceiptsModal',
+  'copyReceiptDiagnostic', 'openExportReceiptsModal', 'closeExportReceiptsModal', 'runReceiptExport', 'openReceiptOrganizer',
+  'closeReceiptOrganizer', 'chooseOrganizerSource', 'organizerReadUnclear', 'toggleOrganizerSkip', 'runReceiptOrganizer',
+  'batchScanAndRelinkReceipts', 'attachReceiptToExpenseRow', 'openReceiptCameraModal', 'closeReceiptCameraModal',
+  'captureReceiptPhoto', 'retakeReceiptPhoto', 'useReceiptPhoto', 'scanProjectReceiptWithAI', 'openBatchExpenseModal',
+  'closeBatchExpenseModal', 'batchExpenseAddBlankRow', 'removeBatchExpenseRow', 'rescanBatchExpenseRow', 'applyBatchScanFix',
+  'toggleAllBatchExpenses', 'deselectDuplicateBatchExpenses', 'applyBatchExpenseBulk', 'scanAllBatchExpenses',
+  'submitBatchExpenses', 'openEmailReceiptImportModal', 'closeEmailReceiptImportModal', 'openBankCheck',
+  'importEmailReceiptDrafts', 'handleEmailImportPrimaryAction', 'toggleAllEmailDrafts', 'switchEmailImportTab',
+  'searchGmailEmails', 'applyGmailPresetQuery', 'applyDirectGmailPresetQuery', 'toggleEmailPreview',
+  'toggleEmailRowSelection', 'toggleAllGmailSelections', 'searchDirectGmailEmails', 'toggleDirectEmailPreview',
+  'toggleDirectGmailSelection', 'toggleAllDirectGmailSelections', '_setEmailAttExcluded', 'addReceiptsFromModal',
+  'addReceiptsToExpense', 'openExpenseReceipts', 'removeReceiptFromExpense', 'expFileChosen', 'expFileClear',
+  'expFileDragOver', 'expFileDragLeave', 'expFileDrop', 'batchExpenseFilesChosen', 'batchExpenseDragOver',
+  'batchExpenseDragLeave', 'batchExpenseDrop', 'deselectDuplicateEmailDrafts', 'applyBulkCategoryToEmailDrafts',
+  'cancelEmailReceiptExtraction', 'retryFailedEmailExtractions', 'openReceiptSweepReviewFromAlert',
+  'fileReadyReceiptsFromAlert', 'uploadReceiptToCloud', 'saveReceiptBestEffort', 'setBatchExpenseDest',
+  'extractReceiptsFromEmailText', 'importDirectGmailEmails', 'sweepReceiptEmails',
+];

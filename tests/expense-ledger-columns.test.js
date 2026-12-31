@@ -5,7 +5,7 @@ import { expect, test } from 'vitest';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(path.join(__dirname, p), 'utf8');
-const receipts = read('../src/features/receipts.js');
+const receipts = read('../src/features/book-expenses.js');
 
 test('both expense row shapes use the shared date, lead and money cells', () => {
   // The awaiting-approval row and the ordinary row must line up column for column.

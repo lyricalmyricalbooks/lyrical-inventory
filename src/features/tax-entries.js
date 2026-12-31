@@ -61,14 +61,7 @@ import { fmt, getBookCurrencyCode, getSym, roundCents, setSelectCurrency } from 
 import { typedGst } from '../lib/receipt-gst.js';
 import { followableUrl } from '../lib/receipt-links.js';
 import { datedCadRate, saleCadAmounts } from '../lib/sale-fx.js';
-import {
-  _localReceiptCell,
-  _runReceiptScan,
-  getPendingWebcamReceipt,
-  saveReceiptBestEffort,
-  saveReceiptToLocalFile,
-  setPendingWebcamReceipt,
-} from './receipts.js';
+import { receipts, saveReceiptBestEffort } from './receipts-door.js';
 import { renderTaxCenter, taxCentre } from './taxcentre-door.js';
 import { _tcFindTripRecord, saveTaxCenter, tcCloseTripDropdown } from './tax-records.js';
 import { anyAiReady } from '../lib/claude-chat.js';
@@ -500,7 +493,7 @@ function syncEditExpFileName() {
 function clearEditExpFile() {
   const input = $('edit-exp-file');
   if (input) input.value = '';
-  setPendingWebcamReceipt(null);
+  receipts.module()?.setPendingWebcamReceipt(null);
   const preview = $('edit-exp-file-preview');
   if (preview) preview.textContent = '';
   syncEditExpFileName();
@@ -558,7 +551,7 @@ async function saveExpenseEdit() {
 
     for (let i = 0; i < pickedFiles.length; i++) {
       const file = pickedFiles[i];
-      const pendingCam = getPendingWebcamReceipt();
+      const pendingCam = receipts.module()?.getPendingWebcamReceipt();
       if (pendingCam && pendingCam.name === file.name && pendingCam.size === file.size) {
         addedRefs.push(pendingCam.url);
         continue;
@@ -693,7 +686,7 @@ async function saveExpenseEdit() {
     if (submitBtn) { submitBtn.textContent = oldText; submitBtn.disabled = false; }
     if (shouldClose) {
       _editingExpense = null;
-      setPendingWebcamReceipt(null);
+      receipts.module()?.setPendingWebcamReceipt(null);
     }
   }
 }
@@ -717,7 +710,7 @@ function showTripDetail(tripName) {
   }).join(' ');
 
   const rows = sorted.map(item => {
-    const refCell = _localReceiptCell(item);
+    const refCell = receipts.module()?._localReceiptCell(item) ?? '';
     const origSym = getSym(item.origCurrency || 'CAD');
     const origDisplay = `${origSym}${Number(item.origAmount || 0).toFixed(2)}`;
     return `
@@ -806,7 +799,8 @@ function showCategoryDetail(catName) {
       if (match) legacyReceipt = match[1];
       displayRef = '';
     }
-    const links = _localReceiptCell(item) || (legacyReceipt ? _localReceiptCell({ receipt: legacyReceipt }) : '');
+    const cell = (row) => receipts.module()?._localReceiptCell(row) ?? '';
+    const links = cell(item) || (legacyReceipt ? cell({ receipt: legacyReceipt }) : '');
     const refCell = [
       links,
       displayRef ? `<span style="font-size:12.5px;color:var(--os-muted);">${displayRef}</span>` : '',
@@ -850,7 +844,7 @@ function showCategoryDetail(catName) {
 // Tax Center receipt scan. `keyId` lets a first-time user scan with the key
 // still sitting unsaved in the Config box.
 async function scanReceiptWithAI() {
-  return _runReceiptScan({
+  return receipts.call('_runReceiptScan', {
     fileId: 'tc-exp-file', btnId: 'tc-ai-scan-btn', keyId: 'tc-api-key',
     descId: 'tc-exp-desc', dateId: 'tc-exp-date', amountId: 'tc-exp-amount',
     curId: 'tc-exp-cur', catId: 'tc-exp-cat',
@@ -968,7 +962,7 @@ async function submitTaxExpense() {
       // Webcam captures are written to the local folder immediately on
       // "Use Photo", so reuse that path instead of writing the same bytes
       // a second time (which would create a duplicate file).
-      const pendingCam = getPendingWebcamReceipt();
+      const pendingCam = receipts.module()?.getPendingWebcamReceipt();
       if (pendingCam && pendingCam.name === file.name && pendingCam.size === file.size) {
         receiptUrl = pendingCam.url;
         receiptStorage = 'local';
@@ -1031,7 +1025,7 @@ async function submitTaxExpense() {
     if (typeof window.tcExpFileChosen === 'function') window.tcExpFileChosen();
     const filePreview = $('tc-exp-file-preview');
     if (filePreview) filePreview.textContent = '';
-    setPendingWebcamReceipt(null);
+    receipts.module()?.setPendingWebcamReceipt(null);
   } catch (e) {
     console.error('Error logging business expense', e);
     showToast('⚠ Error logging expense', 'err');

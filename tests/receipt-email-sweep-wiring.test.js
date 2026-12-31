@@ -303,8 +303,8 @@ describe('health, boot, and the Check now button', () => {
   });
 
   it('is started at boot and reachable from the Check now button', () => {
-    expect(appSource).toContain('startReceiptEmailSweep();');
-    expect(appSource).toContain("if (id === 'receipt-scan') return sweepReceiptEmails({ force: true });");
+    expect(appSource).toContain('whenReceiptsLoad(m => m.startReceiptEmailSweep());');
+    expect(appSource).toContain("if (id === 'receipt-scan') return receipts.call('sweepReceiptEmails', { force: true });");
   });
 
   it('marks the Receipts screen when the receipt scan stops answering', () => {

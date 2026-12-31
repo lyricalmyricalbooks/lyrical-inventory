@@ -87,7 +87,7 @@ describe('batch expense sheet', () => {
 
 describe('remove still asks first', () => {
   it('voidExpense goes through the confirm dialog', () => {
-    const receipts = read('src/features/receipts.js');
+    const receipts = read('src/features/book-expenses.js');
     const fn = receipts.slice(receipts.indexOf('async function voidExpense('));
     expect(fn.slice(0, 600)).toContain('await confirmDialog(');
   });

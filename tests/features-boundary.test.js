@@ -17,6 +17,7 @@ const featureDir = path.join(root, 'src/features');
 const MAIN_IMPORT_BUDGET = {
   'shipping-door.js': 1,
   'taxcentre-door.js': 1,
+  'receipts-door.js': 1,
   'tax-records.js': 6,
   'shipping-orders.js': 7,
   'bento.js': 0,
@@ -361,6 +362,7 @@ const MIN_EXPORTS = {
   // Shipping's door (it loads on demand) and the few questions other screens ask about shipping while they draw.
   'shipping-door.js': 3,
   'taxcentre-door.js': 5,
+  'receipts-door.js': 4,
   'tax-records.js': 12,
   'shipping-orders.js': 12,
   // One job: the name and line at the top of every page.
@@ -479,7 +481,7 @@ describe('feature modules are the only home of what they own', () => {
       // in tests/lazy-screens.test.js instead.
       const lazy = new RegExp(`lazyFeature\\(\\(\\) => import\\('\\./features/${file.replace('.', '\\.')}'\\)`).test(mainJs);
       // A tab loaded on demand by another feature (the bank check, by receipts.js; Year end, by taxcentre.js) or one of its pages.
-      const lazyOwner = { 'shipping.js': 'shipping-door.js', 'taxcentre.js': 'taxcentre-door.js', 'bank-check.js': 'receipts.js', 'bank-shop-paid.js': 'receipts.js', 'year-end.js': 'taxcentre.js', 'stock-count.js': 'year-end.js', 'gst-return.js': 'year-end.js', 'income-tax.js': 'year-end.js', 'author-slips.js': 'year-end.js', 'tax-pack.js': 'year-end.js' }[file];
+      const lazyOwner = { 'receipts.js': 'receipts-door.js', 'shipping.js': 'shipping-door.js', 'taxcentre.js': 'taxcentre-door.js', 'bank-check.js': 'receipts.js', 'bank-shop-paid.js': 'receipts.js', 'year-end.js': 'taxcentre.js', 'stock-count.js': 'year-end.js', 'gst-return.js': 'year-end.js', 'income-tax.js': 'year-end.js', 'author-slips.js': 'year-end.js', 'tax-pack.js': 'year-end.js' }[file];
       const lazyInFeature = !!lazyOwner
         && !!fs.readFileSync(path.join(featureDir, lazyOwner), 'utf8').match(new RegExp(`(?:import\\(|from )'\\./${file.replace('.', '\\.')}'`));
 
