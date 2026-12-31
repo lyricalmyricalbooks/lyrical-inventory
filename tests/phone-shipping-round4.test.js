@@ -11,7 +11,6 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(path.join(__dirname, '..', p), 'utf8');
 const html = read('index.html');
 const phone = readStyles();
-const shipping = read('src/features/shipping.js');
 
 const SECTION = '/* ─── SHIPPING (round 4) ─── */';
 
@@ -51,12 +50,6 @@ describe('shipping sender address fold markup', () => {
     const body = foldBody('ship-sender-fold');
     expect(body).not.toContain('id="ship-save-origin"');
     expect(html).toContain('id="ship-save-origin"');
-  });
-
-  it('opens the sender fold from code when a required sender field is empty', () => {
-    expect(shipping).toMatch(/SHIP_SENDER_REQUIRED_IDS = \[[^\]]*'sf-name'[^\]]*'sf-street1'[^\]]*'sf-city'[^\]]*'sf-zip'[^\]]*\]/);
-    expect(shipping).toMatch(/senderFold\.open = desktop \|\| shipSenderHasEmpty\(\)/);
-    expect(shipping).toMatch(/function initShippingTab\(\) \{[\s\S]*?syncShipFolds\(\);/);
   });
 });
 

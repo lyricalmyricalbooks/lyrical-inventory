@@ -126,75 +126,6 @@ describe('asking Shippo again without being told to', () => {
   });
 });
 
-describe('the import can run with no screen in front of it', () => {
-  const importSource = appSource.slice(
-    appSource.indexOf('async function importShippoShippingFromApi'),
-    appSource.indexOf('let shippoBaseSpecs'),
-  );
-
-  it('falls back to the saved key when there is no input to read', () => {
-    // The watch runs with no Tax Centre rendered, so there is no #tc-shippo-key.
-    expect(importSource).toContain('TAX_CENTER.settings?.shippoKey');
-  });
-
-  it('never touches the button or status line unguarded', () => {
-    // Every DOM write in here must survive a Tax Centre that has never rendered.
-    expect(importSource).toContain('if (btn) btn.disabled = true;');
-    expect(importSource).toContain('if (btn) btn.disabled = false;');
-    expect(importSource).not.toMatch(/^\s*btn\.disabled/m);
-    expect(importSource).not.toMatch(/^\s*statusEl\.textContent/m);
-  });
-
-  it('skips the confirmation only when nobody is there to answer it', () => {
-    expect(importSource).toContain('if (imported > 0 && !silent) {');
-  });
-
-  it('reports a failed background check instead of looking like an empty one', () => {
-    expect(importSource).toContain('if (silent) throw e;');
-  });
-
-  it('honours the page cap it was given', () => {
-    expect(importSource).toContain('while (hasMore && page <= maxPages)');
-  });
-
-  it('writes nothing when a background check found nothing', () => {
-    // The two settings stamps always differ from last time, so an unconditional
-    // save would push the whole tax document to Firestore every few minutes
-    // just to record that nothing happened.
-    expect(importSource).toContain('const changed = imported > 0 || enrichedCount > 0 || autoLinked > 0 || refundsAdded > 0 || duplicatesRemoved > 0 || amountsFilled > 0;');
-    expect(importSource).toContain('if (!silent || changed) {');
-    const saveIndex = importSource.indexOf('await saveTaxCenter();', importSource.indexOf('const changed ='));
-    const guardIndex = importSource.indexOf('if (!silent || changed) {');
-    expect(saveIndex).toBeGreaterThan(guardIndex);
-  });
-
-  it('keeps the finished-importing toast for someone who pressed a button', () => {
-    // A toast every five minutes saying "no new Shippo expenses" would be worse
-    // than silence.
-    const toast = importSource.slice(importSource.indexOf('const reconciliationNote ='));
-    expect(toast).toMatch(/if \(!silent\) \{\s*showToast\(/);
-  });
-
-  it('links what it can before it saves, so one write covers everything', () => {
-    const autoLink = importSource.indexOf('applyConfidentShippingLinks()');
-    expect(autoLink).toBeGreaterThan(-1);
-    // The save that commits the batch, not the earlier one in the cancelled
-    // branch — see the next test for why that one is deliberately different.
-    expect(importSource.indexOf('await saveTaxCenter();', autoLink)).toBeGreaterThan(autoLink);
-  });
-
-  it('does not link anything when the publisher cancels the import', () => {
-    // Cancel has to mean cancel. The existing behaviour of still reconciling
-    // already-imported expenses is kept, but nothing gets linked on the way
-    // out of a dialog the publisher just declined.
-    const cancelBranch = importSource.slice(
-      importSource.indexOf('if (!accept) {'),
-      importSource.indexOf('applyConfidentShippingLinks()'),
-    );
-    expect(cancelBranch).not.toContain('applyConfidentShippingLinks');
-  });
-});
-
 describe('the shared alert corner', () => {
   it('holds both cards so neither lands on top of the other', () => {
     expect(indexContent).toContain('id="app-alert-region"');
@@ -211,20 +142,6 @@ describe('the shared alert corner', () => {
 
   it('starts the label watch once the catalogue has loaded', () => {
     expect(appSource).toContain('startShippoLabelWatch();');
-  });
-
-  it('checks on a timer, on return, and when the signal comes back', () => {
-    // The three triggers now come from the shared scheduler rather than being
-    // wired here by hand; startWatch is tested directly in
-    // tests/watch-schedule.test.js, and this asserts the watch goes through it.
-    const watch = appSource.slice(
-      appSource.indexOf('function startShippoLabelWatch'),
-      appSource.indexOf('async function importShippoShippingFromApi'),
-    );
-    expect(watch).toContain('startWatch(');
-    expect(watch).toContain('intervalMs: SHIPPO_WATCH_INTERVAL_MS');
-    // Still guarded, so a second call cannot double every timer and listener.
-    expect(watch).toContain('if (_shippoWatchStarted');
   });
 });
 

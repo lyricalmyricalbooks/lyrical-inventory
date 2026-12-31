@@ -4,7 +4,7 @@ import { $, isAuthor, renderHist, saveState, showToast, TAX_CENTER, today } from
 import { states } from '../core/store.js';
 import { markLabelRefundArrived, notRefunded, requestLabelRefund } from './label-refunds.js';
 import { renderShippingAnalysisHub } from './shipping-costs.js';
-import { persistShippingOriginFromForm, renderShippingWalkthroughSteps } from './shipping.js';
+import { persistShippingOriginFromForm, renderShippingWalkthroughSteps } from './shipping-form.js';
 import { findOrderAcrossBooks, renderUnifiedPostPurchasePanel } from './shippo-labels.js';
 import { setCarrierTilePrice, shippingFormFingerprint } from './shippo-rates.js';
 import { saveTaxCenter } from './tax-records.js';

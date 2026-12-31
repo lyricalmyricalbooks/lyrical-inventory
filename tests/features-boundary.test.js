@@ -54,7 +54,7 @@ const MAIN_IMPORT_BUDGET = {
   // 19 -> 16 when the Website orders screen moved out to website-orders.js:
   // commitRecoveredWebsiteOrder, the scanned order list and renderOrders come
   // from that sibling.
-  'shipping.js': 16,
+  'shipping.js': 8,
   // 16 -> 19 when the storefront became the ledger's reconciliation source.
   // Comparing Big Cartel's orders against the ledger and adding a missing one
   // needs three main.js internals and no more: commitRecoveredWebsiteOrder (the
@@ -255,6 +255,16 @@ const MAIN_IMPORT_BUDGET = {
   'customs.js': 4,
   'tracking-check.js': 3,
   'chitchats.js': 7,
+  'shipping-form.js': 4,
+  'order-prefill.js': 3,
+  'address-check.js': 4,
+  'parcel-size.js': 3,
+  'ship-queue.js': 6,
+  'shipping-followups.js': 5,
+  'parcel-watch.js': 4,
+  'postage-links.js': 5,
+  'postage-import.js': 9,
+  'postage-sweeps.js': 5,
   'canadapost-rates.js': 3,
   'canadapost-labels.js': 7,
   'shippo-labels.js': 10,
@@ -419,6 +429,16 @@ const MIN_EXPORTS = {
   'shippo-rates.js': 14,
   'tracking-check.js': 2,
   'chitchats.js': 8,
+  'shipping-form.js': 8,
+  'order-prefill.js': 8,
+  'address-check.js': 10,
+  'parcel-size.js': 13,
+  'shipping-followups.js': 10,
+  'parcel-watch.js': 3,
+  'postage-links.js': 16,
+  'postage-import.js': 14,
+  'postage-sweeps.js': 7,
+  'shipping.js': 9,
   'canadapost-rates.js': 5,
   'canadapost-labels.js': 12,
   'shippo-labels.js': 13,
@@ -551,7 +571,7 @@ describe('feature modules are the only home of what they own', () => {
       // in tests/lazy-screens.test.js instead.
       const lazy = new RegExp(`lazyFeature\\(\\(\\) => import\\('\\./features/${file.replace('.', '\\.')}'\\)`).test(mainJs);
       // A tab loaded on demand by another feature (the bank check, by receipts.js; Year end, by taxcentre.js) or one of its pages.
-      const lazyOwner = { 'shipping-costs.js': 'shipping.js', 'shipping-prices.js': 'shipping.js', 'shipping-ledger.js': 'shipping.js', 'postage-match.js': 'shipping.js', 'shippo-rates.js': 'shipping.js', 'customs.js': 'shipping.js', 'tracking-check.js': 'shipping.js', 'chitchats.js': 'shipping.js', 'canadapost-rates.js': 'shipping.js', 'canadapost-labels.js': 'shipping.js', 'shippo-labels.js': 'shipping.js', 'batch-shipping.js': 'shipping.js', 'label-refunds.js': 'shipping.js', 'receipts.js': 'receipts-door.js', 'shipping.js': 'shipping-door.js', 'taxcentre.js': 'taxcentre-door.js', 'bank-check.js': 'receipts.js', 'bank-shop-paid.js': 'receipts.js', 'year-end.js': 'taxcentre.js', 'stock-count.js': 'year-end.js', 'gst-return.js': 'year-end.js', 'income-tax.js': 'year-end.js', 'author-slips.js': 'year-end.js', 'tax-pack.js': 'year-end.js' }[file];
+      const lazyOwner = { 'shipping-costs.js': 'shipping.js', 'shipping-prices.js': 'shipping.js', 'shipping-ledger.js': 'shipping.js', 'postage-match.js': 'shipping.js', 'shippo-rates.js': 'shipping.js', 'customs.js': 'shipping.js', 'tracking-check.js': 'shipping.js', 'chitchats.js': 'shipping.js', 'canadapost-rates.js': 'shipping.js', 'canadapost-labels.js': 'shipping.js', 'shippo-labels.js': 'shipping.js', 'batch-shipping.js': 'shipping.js', 'label-refunds.js': 'shipping.js', 'shipping-form.js': 'shipping.js', 'order-prefill.js': 'shipping.js', 'address-check.js': 'shipping.js', 'parcel-size.js': 'shipping.js', 'ship-queue.js': 'shipping.js', 'shipping-followups.js': 'shipping.js', 'parcel-watch.js': 'shipping.js', 'postage-links.js': 'shipping.js', 'postage-import.js': 'shipping.js', 'postage-sweeps.js': 'shipping.js', 'receipts.js': 'receipts-door.js', 'shipping.js': 'shipping-door.js', 'taxcentre.js': 'taxcentre-door.js', 'bank-check.js': 'receipts.js', 'bank-shop-paid.js': 'receipts.js', 'year-end.js': 'taxcentre.js', 'stock-count.js': 'year-end.js', 'gst-return.js': 'year-end.js', 'income-tax.js': 'year-end.js', 'author-slips.js': 'year-end.js', 'tax-pack.js': 'year-end.js' }[file];
       const lazyInFeature = !!lazyOwner
         && !!fs.readFileSync(path.join(featureDir, lazyOwner), 'utf8').match(new RegExp(`(?:import\\(|from )'\\./${file.replace('.', '\\.')}'`));
 
