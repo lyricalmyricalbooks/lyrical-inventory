@@ -15,10 +15,10 @@
 // throwing at click time.
 import { localDay } from '../lib/calendar-day.js';
 import { coverHtml, renderDashBento } from './bento.js';
+import { calculateArtistEarnings } from './profit-settings.js';
 import {
   $,
   animateCountValue,
-  calculateArtistEarnings,
   chanLabel,
   channelColor,
   fetchLiveRate,

@@ -16,9 +16,7 @@
 // throwing at click time.
 import {
   $,
-  acceptedBookPaymentLink,
   applyConSection,
-  getAcceptedPaymentMethodsForBook,
   invoicesAwaitingReminder,
   isAuthor,
   isTestBook,
@@ -36,6 +34,7 @@ import {
   today,
 } from '../main.js';
 import { BOOKS, BOOK_LIST, states, activeBook, getState, getBook } from '../core/store.js';
+import { acceptedBookPaymentLink, getAcceptedPaymentMethodsForBook } from './book-payments.js';
 import { localDay, localDayPlus } from '../lib/calendar-day.js';
 import { consignmentSyncPayload, stampLedgerInvoiceLink } from '../lib/consignment.js';
 import { splitConsignmentPayment } from '../lib/consignment-fx.js';

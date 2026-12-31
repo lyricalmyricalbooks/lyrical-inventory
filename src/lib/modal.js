@@ -99,8 +99,13 @@ export function rebaselineModal(id, wasClean) {
 }
 
 let _modalReturnFocus = null;
+// Pop-ups still animating shut, each with the function that calls that off. A
+// second question can follow the first at once in the same dialog; without
+// this the first one's close would hide it, unanswered, a moment later.
+const _closing = new WeakMap();
 export function openM(id) {
   const el = $('m-' + id); if (!el) return;
+  _closing.get(el)?.();
   el.classList.remove('closing');
   clearFieldErrors(el);
   _clearUnsavedMarker(el);
@@ -143,13 +148,18 @@ export function closeM(id) {
   if (prefersReducedMotion()) { el.style.display = 'none'; clearFieldErrors(el); return; }
   el.classList.add('closing');
   let t;
+  const stop = () => {
+    el.removeEventListener('animationend', done);
+    clearTimeout(t);
+    _closing.delete(el);
+  };
   const done = () => {
+    stop();
     el.style.display = 'none';
     el.classList.remove('closing');
     clearFieldErrors(el);
-    el.removeEventListener('animationend', done);
-    clearTimeout(t);
   };
+  _closing.set(el, stop);
   t = setTimeout(done, 240); // fallback if animationend doesn't fire
   el.addEventListener('animationend', done);
 }
