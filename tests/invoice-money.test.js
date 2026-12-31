@@ -147,6 +147,17 @@ describe('billing a shop for its consignment sales, then marking it paid', () =>
     return inv;
   }
 
+  it('asks only for the sales no other invoice asks for yet', async () => {
+    const first = await invoiceThePendingSales();
+    const shop = state().stores[0].id;
+    const [billed] = state().ledger.filter(e => e.type === 'Sale' && e.storeId === shop);
+    state().ledger.push({ ...billed, id: 990001, invoiceId: null, invoiceNum: null, qty: 1, amountDue: 24 });
+    win.openCreateInvoice(shop);
+    expect(document.querySelectorAll('#inv-items-body .inv-item-row')).toHaveLength(1);
+    expect(state().ledger.find(e => e.id === billed.id).invoiceId).toBe(first.id);
+    state().ledger = state().ledger.filter(e => e.id !== 990001);
+  });
+
   it('links each sale to the invoice', async () => {
     const inv = await invoiceThePendingSales();
     expect(inv.total).toBe(72);

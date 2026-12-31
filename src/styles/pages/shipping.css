@@ -602,7 +602,7 @@
 @media (max-width: 768px) {
   .ship-key-setup input { flex: 1 1 180px; width: auto }
 }
-.shipping-pnl-tracking-link:hover { color: var(--os-inset); text-decoration: underline }
+.shipping-pnl-tracking-link:hover { color: var(--os-ink-hover); text-decoration: underline }
 body.bc-off .dest-chip[data-cat="bc"], body.bc-off #ship-bc-queue, body.bc-off #ship-prefill-bc-group { display: none }
 @media (max-width: 768px) {
   #ship-bc-sync-btn { height: auto !important }

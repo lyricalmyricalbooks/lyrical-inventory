@@ -1145,7 +1145,12 @@ function prefillFromPendingSales(forceStoreId) {
   const store = (s.stores || []).find(st => st.id === storeId);
   if (!store) return;
   // pull all unpaid, un-voided Sale ledger entries for that store
-  const pending = (s.ledger || []).filter(e => e.storeId === storeId && e.type === 'Sale' && !e.voided && e.status !== 'paid');
+  const unpaid = (s.ledger || []).filter(e => e.storeId === storeId && e.type === 'Sale' && !e.voided && e.status !== 'paid');
+  // A new invoice opened for a shop starts from the sales no other invoice asks for yet, so nobody is billed twice.
+  // The import button still offers every unpaid sale, with a warning when it is saved.
+  const live = new Set((s.invoices || []).filter(i => i.status !== 'cancelled').map(i => i.id));
+  const fresh = unpaid.filter(e => !e.invoiceId || !live.has(e.invoiceId));
+  const pending = forceStoreId && fresh.length ? fresh : unpaid;
   if (!pending.length) {
     showToast('No unpaid consignment sales for this store', 'warn');
     if (!invoiceCtx.items.length) addInvoiceItem();

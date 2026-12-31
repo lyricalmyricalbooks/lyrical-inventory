@@ -1589,7 +1589,7 @@ function _localReceiptCell(item) {
       const label = shippoRow && hasShippoReceipt
         ? (isLocalLabel ? 'Label' : 'Receipt')
         : (multi ? `View ${idx + 1}` : 'View Local');
-      return `<a href="#" title="${escapeHtml(base)}" onclick="event.preventDefault(); viewLocalReceipt(${escapeHtml(JSON.stringify(fn))})" style="color:var(--os-inset);text-decoration:underline;">${label}</a>`;
+      return `<a href="#" title="${escapeHtml(base)}" onclick="event.preventDefault(); viewLocalReceipt(${escapeHtml(JSON.stringify(fn))})" style="color:var(--os-ink);text-decoration:underline;">${label}</a>`;
     }
     // A stored Shippo label link is signed and expires a year after the label
     // was created, so linking to it directly hands the owner a link that dies
@@ -1599,16 +1599,16 @@ function _localReceiptCell(item) {
     if (shippoTx && isExpiringLabelUrl(r)) {
       const expired = isLabelUrlExpired(r);
       const label = multi && !shippoRow ? `Label ${idx + 1}` : 'Label';
-      return `<a href="#" title="${expired ? 'This saved link has expired — opens a fresh one from Shippo' : 'Opens a fresh link from Shippo'}" onclick="event.preventDefault(); openShippoLabel(${jsArg(String(item.ref))})" style="color:var(--os-inset);text-decoration:underline;">${label}${expired ? ' ↻' : ''}</a>`;
+      return `<a href="#" title="${expired ? 'This saved link has expired — opens a fresh one from Shippo' : 'Opens a fresh link from Shippo'}" onclick="event.preventDefault(); openShippoLabel(${jsArg(String(item.ref))})" style="color:var(--os-ink);text-decoration:underline;">${label}${expired ? ' ↻' : ''}</a>`;
     }
     const label = multi && !shippoRow ? `Receipt ${idx + 1}` : 'Receipt';
     const href = followableUrl(r);
     return href
-      ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener" style="color:var(--os-inset);">${label}</a>`
+      ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener" style="color:var(--os-ink);">${label}</a>`
       : `<span style="color:var(--os-muted);" title="This receipt reference cannot be opened">${label}</span>`;
   });
   if (shippoRow && !hasShippoReceipt) {
-    cells.push(`<a href="#" data-ref="${escapeHtml(String(item.ref))}" title="Look up the Shippo invoice that paid for this label and attach it" onclick="event.preventDefault(); findShippoReceipts(this)" style="color:var(--os-inset);text-decoration:underline;">Find receipt</a>`);
+    cells.push(`<a href="#" data-ref="${escapeHtml(String(item.ref))}" title="Look up the Shippo invoice that paid for this label and attach it" onclick="event.preventDefault(); findShippoReceipts(this)" style="color:var(--os-ink);text-decoration:underline;">Find receipt</a>`);
   }
   return cells.join(' · ');
 }

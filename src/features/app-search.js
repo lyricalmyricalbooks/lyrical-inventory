@@ -22,7 +22,7 @@ import { encodeMoneyRef, decodeMoneyRef } from '../lib/money-trail.js';
 import { fmt } from '../lib/money.js';
 import { isAuthor, isPublisherSession, isTestBook, switchBook, switchTab } from '../main.js';
 import { BOOK_LIST, states } from '../core/store.js';
-import { buildCustomerList, filterCustomers } from './customers.js';
+import { buildCustomerList, filterCustomers, switchCustomersSubTab } from './customers.js';
 import { websiteSearchSources } from './website-link.js';
 
 const MODAL = 'app-search';
@@ -186,6 +186,7 @@ function openBook(bookId) {
 function openCustomer(email) {
   close();
   switchTab('customers');
+  switchCustomersSubTab('audience');
   const box = $('cust-search');
   if (box) box.value = email;
   filterCustomers(email);
