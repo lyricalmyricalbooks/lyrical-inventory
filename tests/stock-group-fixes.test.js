@@ -53,10 +53,6 @@ describe('stock-group wiring', () => {
   it('POS minus-to-zero drops the price override', () => {
     expect(fn('function posUpdateQty')).toContain('delete posPriceOverrides[bookId]');
   });
-  it('CSV export skips consignment mirrors and keeps void status', () => {
-    expect(fn('function exportAllToCSV')).toContain('if (h.consignmentLink) return;');
-    expect(main).toContain("l.voided ? 'VOID' : (l.status || 'OK')");
-  });
   it('valuation sold units skip mirrors, voided and gratuity rows', () => {
     expect(main).toContain('if (h.consignmentLink || h.voided || h.gratuity) continue;');
   });

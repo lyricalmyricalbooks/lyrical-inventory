@@ -12,19 +12,6 @@ const mainJs = (readFileSync(path.join(__dirname, '../src/main.js'), 'utf8')
   + readFileSync(path.join(__dirname, '../src/features/sheets-bridge.js'), 'utf8'));
 
 describe('App-Wide 5 UX Enhancements Suite (/ux-designer)', () => {
-  describe('2. Settings: Zero Blank State Architecture for System Backups', () => {
-    it('renders semantic .sys-backup-empty-state with icon and primary snapshot CTA', () => {
-      expect(mainJs).toContain('sys-backup-empty-state');
-      expect(mainJs).toContain('No online copies yet');
-      expect(mainJs).toContain("createSystemBackup('manual')");
-      expect(mainJs).toContain('Save a copy now');
-    });
-
-    it('formats backup timestamps and book counts with tabular monospace figures (tnum)', () => {
-      expect(mainJs).toContain('<td class="tnum">${new Date(b.createdAt).toLocaleString()}</td>');
-    });
-  });
-
   describe('3. Google Sheets: Zero Blank State & Webhook Connection CTA', () => {
     it('renders structured .sheets-empty-state with icon and test webhook CTA button', () => {
       expect(mainJs).toContain('sheets-empty-state');

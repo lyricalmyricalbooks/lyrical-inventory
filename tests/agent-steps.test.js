@@ -527,7 +527,7 @@ describe('copies and this device', () => {
     const manifest = [];
     const load = window._fbLoadSettings;
     window._fbLoadSettings = async (key, o) => (/backup/i.test(key) ? manifest : load(key, o));
-    app.main.onlineCopies().length = 0;
+    (await import('../src/features/backups.js')).onlineCopies().length = 0;
     localStorage.removeItem('lyrical_sync_conflicts_v1');
     await app.resetBook('night', { hist: [{ num: '#1', qty: 1, price: 40, date: '2026-12-01', chan: 'Direct' }], ledger: [], stores: [], expenses: [], artistPayouts: [], invoices: [] });
     vi.useFakeTimers({ toFake: ['setTimeout'], shouldAdvanceTime: true });

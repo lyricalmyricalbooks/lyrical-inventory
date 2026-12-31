@@ -451,6 +451,8 @@ const MIN_EXPORTS = {
   'booknet.js': 3,
   // One line of what waits for the owner: work it out, draw it, wire it.
   'needs-you.js': 3,
+  // One button: every record as a spreadsheet.
+  'records-export.js': 1,
   // The black button on a shop's card: where it leads, and its markup.
   'store-next-step.js': 2,
 };

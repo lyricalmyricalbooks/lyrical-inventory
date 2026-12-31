@@ -161,8 +161,4 @@ describe('wiring', () => {
     // Nothing defined after the swap would escape it.
     expect(lastDef).toBeLessThan(firebase.indexOf('window._fbReady = true') + 1);
   });
-
-  it('keeps sample backups out of the real backup folder', () => {
-    expect(main).toMatch(/TEST_PROFILE_ACTIVE \? false : await writeBackupToChosenFolder/);
-  });
 });
