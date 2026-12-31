@@ -25,7 +25,6 @@
 import {
   $,
   _fxRateCache,
-  calculateArtistEarnings,
   filterArtistEarningsByYear,
   isExpenseAwaitingRate,
   isTestBook,
@@ -44,6 +43,7 @@ import {
 } from '../main.js';
 import { BOOKS, BOOK_LIST, states, defaultState, withActiveBook } from '../core/store.js';
 import { voidHistEntry } from './sales-ledger.js';
+import { calculateArtistEarnings } from './profit-settings.js';
 import { editArtistPayout, findArtistPayout, settlePayoutRequests, undoRecordedArtistSettlement } from './dashboard.js';
 import { ledgerSaleIndexForHistMirror } from '../lib/consignment.js';
 import { csvCell, toCsv } from '../lib/csv.js';

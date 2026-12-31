@@ -224,6 +224,11 @@ const MAIN_IMPORT_BUDGET = {
   // whether the start-up preview is still showing, and the catalogue save that
   // puts a missing ISBN on a book.
   'booknet.js': 4,
+  // Set at extraction, when Settings left main.js.
+  'letterhead.js': 2,
+  'profit-settings.js': 5,
+  'book-payments.js': 8,
+  'settings-home.js': 9,
 };
 
 const featureFiles = fs.existsSync(featureDir)
@@ -359,6 +364,10 @@ describe('feature module boundary', () => {
 // description of the module rather than a better one. So it gets its own floor,
 // still high enough that the module cannot quietly decay into a stray helper.
 const MIN_EXPORTS = {
+  'letterhead.js': 10,
+  'profit-settings.js': 12,
+  'book-payments.js': 19,
+  'settings-home.js': 5,
   // Shipping's door (it loads on demand) and the few questions other screens ask about shipping while they draw.
   'shipping-door.js': 3,
   'taxcentre-door.js': 5,

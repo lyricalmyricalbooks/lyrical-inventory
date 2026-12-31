@@ -219,7 +219,7 @@ export async function loadApp({ books = [makeBook()], states: initialStates = {}
     async answerConfirm(ok = true) {
       await vi.waitFor(() => {
         const overlay = document.getElementById('m-confirm');
-        if (!overlay || overlay.style.display !== 'flex') throw new Error('confirm dialog not open');
+        if (!overlay || overlay.style.display !== 'flex' || overlay.classList.contains('closing')) throw new Error('confirm dialog not open');
       }, { timeout: 2000, interval: 5 });
       document.getElementById(ok ? 'm-confirm-ok' : 'm-confirm-cancel').click();
       await settle();

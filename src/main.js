@@ -4,7 +4,7 @@ import { TEST_PROFILE_ACTIVE } from './test-profile-boot.js';
 import './styles/index.css';
 import { coverHtml, moveHtml, personHtml, renderTodayBento, showOnlyTodo, storeBarHtml, todoBoardHtml } from './features/bento.js';
 import { plural } from './lib/plural.js';
-import { moreIconFor, moreIconHtml, settingsIconFor } from './lib/more-icons.js';
+import { moreIconFor, moreIconHtml } from './lib/more-icons.js';
 import { phoneBooksHtml, nextPhoneBooksSort } from './lib/phone-books.js';
 import { foldFooterActions, initPhoneLayouts } from './lib/phone-layout.js';
 import { initFolioIcons } from './lib/folio-icons.js';
@@ -22,9 +22,8 @@ installGasAuth(() => (typeof window._fbGetIdToken === 'function' ? window._fbGet
 import { registerSW } from 'virtual:pwa-register';
 import { startUpdateChecks } from './lib/update-check.js';
 import { startDeviceSpaceWatch } from './lib/device-space.js';
-import { refreshProblemsCard } from './lib/problem-report.js';
 import { restoredSale } from './lib/restored-sale.js';
-import { calcArtistEarnings, heldSaleShare, tierEffectiveCap } from './lib/earnings.js';
+import { heldSaleShare, tierEffectiveCap } from './lib/earnings.js';
 import { planArtistSettlement, applyArtistSettlement, planSettlementForPayment, expensesInSettleUp, pricedExpensesTag, pricedExpensesFromTag } from './lib/artist-settlement.js';
 import { restoreRecords } from './lib/storage-mode.js';
 import { createStripePriceAndLink } from './lib/stripe-payment-link.js';
@@ -34,7 +33,6 @@ import { escapeHtml, safeHttpUrl, jsArg } from './lib/html.js';
 import { planSheetsConnectionSync } from './lib/sheets-url.js';
 import { legacyCopy } from './lib/clipboard.js';
 import { needsSettleUp, settleByHandMenu } from './lib/settle-up-view.js';
-import { normalizeLetterhead, renderLetterhead, renderLetterheadElement, sanitizeLetterheadNode } from './lib/letterhead.js';
 import { bookSizeMessage, bookSizeReport } from './lib/book-size.js';
 import { keepPreviewEdits } from './lib/tax-center-preview.js';
 import { classifyImportRows, importBatches, importDateIssues, newImportId, parseImportDate } from './lib/import-batch.js';
@@ -132,7 +130,6 @@ import {
   integrationBackoffMs,
   noteIntegrationFailure,
   noteIntegrationSuccess,
-  renderConnections,
   renderIntegrationBadges,
 } from './lib/integration-watch.js';
 import {
@@ -221,7 +218,6 @@ import {
   reconcileApplyBigCartel,
   autoCheckBigCartelLedgerGaps,
   refreshBigCartelVisibility,
-  stopUsingBigCartel,
   startBigCartelOrderWatch,
   refreshBigCartelOrdersIfDue,
   dismissNewOrderAlert,
@@ -289,6 +285,55 @@ import {
 } from './features/backups.js';
 import { exportAllToCSV } from './features/records-export.js';
 import {
+  formatLetterhead,
+  loadLetterheadLogo,
+  pasteLetterheadPlainText,
+  previewLetterhead,
+  printLetterhead,
+  removeLetterheadLogo,
+  saveLetterhead,
+} from './features/letterhead.js';
+import {
+  _renderPaymentLinkFields,
+  _renderProductionCostFields,
+  confirmBreakEvenTierMoves,
+  confirmProductionCostsCleared,
+  getAcceptedPaymentMethodsForBook,
+  getEffectiveBookPaymentLink,
+  loadPaymentLinks,
+  loadProductionCosts,
+  loadWebsitePaymentMethods,
+  persistProductionCosts,
+  renderBookPaymentConfig,
+  renderPaymentConfig,
+  savePaymentConfig,
+  savePaymentLinks,
+  saveProductionCosts,
+  saveWebsitePaymentMethods,
+  toggleBookUseGlobal,
+  updateGlobalPaymentMethod,
+} from './features/book-payments.js';
+import {
+  addProfitTier,
+  calculateArtistEarnings,
+  forgetProfitBook,
+  psApplyTemplate,
+  psRenderSummary,
+  psSimulateSplit,
+  removeProfitTier,
+  renderProfitSettings,
+  renderProfitTierList,
+  saveProfitTiers,
+  updateProfitTierField,
+} from './features/profit-settings.js';
+import {
+  activeSettingsSubTab,
+  openSettingsSection,
+  renderSettingsHome,
+  settingsActions,
+  switchSettingsSubTab,
+} from './features/settings-home.js';
+import {
   BOOKS, BOOK_LIST, states, activeBook, setBooks, refreshBookList, setActiveBook,
   defaultState, getState, getBook, withActiveBook, isSafeKey,
   announceBookChanged, announceBookSaved, onBookEvent,
@@ -327,11 +372,11 @@ export const inventoryValuationTools = lazyFeature(() => import('./features/inve
   onError: lazyLoadFailed('Stock valuation'),
 });
 // Quick log (the header's microphone) loads on its first tap.
-const cloudServicesScreen = lazyFeature(() => import('./features/cloud-services.js'), [], {
+export const cloudServicesScreen = lazyFeature(() => import('./features/cloud-services.js'), [], {
   onError: (e) => showToast(`Could not open Cloud services: ${e.message}`, 'err'),
 });
 // The Google Sheet tab's cards and the Test Profile's practice spreadsheet.
-const sheetsTab = lazyFeature(() => import('./features/sheets-simulator.js'), SHEETS_TAB_WINDOW_NAMES, {
+export const sheetsTab = lazyFeature(() => import('./features/sheets-simulator.js'), SHEETS_TAB_WINDOW_NAMES, {
   onError: lazyLoadFailed('The Google Sheet tab'),
 });
 // Tax reminders load once the books are in; until then To-do has none.
@@ -729,7 +774,7 @@ import {
 } from './features/website-link.js';
 import { STRIPE_CHARGE_PI_KEY, isWebsiteFulfilled, promisedPreorders, rememberChargeIntents } from './lib/website-link.js';
 import { startAppSearch } from './features/app-search.js';
-import { cloudCostsRow, preloadCloudCosts, renderCloudCosts, startCloudCosts } from './features/cloud-costs.js';
+import { startCloudCosts } from './features/cloud-costs.js';
 import { BACKEND_FEATURES, callCloud, hasBackend, isCloudRoute, loadBackendRoutes, queueSheetsOutbox } from './lib/cloud-api.js';
 import { appSwitchBooksReady, openWebsiteDetailDiffs, openWebsiteShopBooks, refreshAppSwitch, startAppSwitch } from './features/app-switch.js';
 import { WEBSITE_TAB_NAME, openOnWebsiteHtml, websiteOrderUrl } from './lib/app-switch.js';
@@ -1019,8 +1064,6 @@ startDeviceSpaceWatch();
 // ═══════════════════════════════════════════════════════
 // BOOKS / BOOK_LIST live in ./core/store.js (setBooks keeps them in step).
 let editingBookId = null;
-let WEBSITE_PAYMENT_METHODS = ['stripe', 'paypal', 'interac', 'cash_card'];
-let pmSelectedBookId = '';
 // IDs of DEFAULT_BOOKS that the user has explicitly removed. Persisted in the
 // catalog Firebase doc so the merge below doesn't resurrect them on next load.
 let deletedDefaultIds = [];
@@ -2293,7 +2336,9 @@ async function saveBookFromModal() {
   _bookFromWebsiteKey = '';
 
   showToast(editingBookId ? '✓ Book updated' : '✓ Book added to catalog');
-  closeAddBookModal();
+  // Saved, so there is nothing to lose: close without the unsaved-changes question.
+  closeM('add-book');
+  resetBookForm();
   if (fromWebsiteKey) noteBookAddedFromWebsite(fromWebsiteKey, id);
   buildBookSwitcher();
   renderCatalogList();
@@ -2483,7 +2528,7 @@ export async function dropBookRecord(id, { fresh = false } = {}) {
   }
   buildBookSwitcher();
   renderCatalogList();
-  if (psActiveBookId === id) psActiveBookId = null;
+  forgetProfitBook(id);
   renderProfitSettings();
   // If the deleted book was being viewed, fall back to the All Books overview.
   if (activeBook === id) switchBook('all');
@@ -6144,7 +6189,7 @@ function showCatalogueSkeleton() {
 }
 
 // ── ALL BOOKS OVERVIEW
-function updateAllOverview() {
+export function updateAllOverview() {
   const allBooksVisible = BOOK_LIST.filter(b => !isTestBook(b));
   renderAllBooksStrips(allBooksVisible);
   renderCombinedChannelAnalytics(allBooksVisible);
@@ -7748,7 +7793,7 @@ function renderNotificationsPanel() {
   }).join('');
 }
 
-function openNotificationsPanel() {
+export function openNotificationsPanel() {
   renderNotificationsPanel();
   renderDeviceNotifySwitches();
   openM('notifications');
@@ -13154,7 +13199,7 @@ window.withButtonLoading = withButtonLoading;
 export function addLog(lid, msg, type = '') { const el = $(lid); el.style.display = 'block'; const s = document.createElement('span'); s.className = 'log-line ' + type; s.textContent = new Date().toLocaleTimeString() + ' · ' + msg; el.appendChild(s); el.scrollTop = el.scrollHeight; }
 
 // ── GOOGLE SHEETS & CLOUD STATUS
-let _cloudStatusCache = {
+export let _cloudStatusCache = {
   loaded: false,
   spreadsheetId: '',
   spreadsheetUrl: '',
@@ -13497,1047 +13542,12 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden) _processQueue();
 });
 
-// ── PAYMENT LINKS
-function _renderProductionCostFields() {
-  const container = $('production-cost-fields');
-  if (!container) return;
-  container.innerHTML = BOOK_LIST.map(book => `
-    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-      <div style="display:flex;align-items:center;gap:8px;min-width:220px;">
-        <div style="width:8px;height:8px;border-radius:50%;background:${escapeHtml(book.accent || '')};flex-shrink:0;"></div>
-        <span style="font-size:14px;font-weight:600;color:var(--os-ink);">${escapeHtml(book.title)}</span>
-        <span style="font-size:12.5px;color:var(--os-muted);">${book.currency}</span>
-      </div>
-      <div class="form-group" style="flex:1;margin:0;">
-        <div class="price-wrap">
-          <span class="sym">${book.currency}</span>
-          <input type="number" inputmode="decimal" id="pc-${book.id}" value="${book.productionCost || ''}" placeholder="0.00" step="0.01" min="0">
-        </div>
-      </div>
-    </div>`).join('');
-}
-
-// The per-book cost map mirrors the catalog, so both save paths write every
-// book — not just the ones on screen — and the device copy never lags the cloud.
-async function persistProductionCosts() {
-  const stored = {};
-  BOOK_LIST.forEach(b => { stored[b.id] = b.productionCost || 0; });
-  await window._fbSaveSettings('productionCosts', stored);
-  storageSet('lm-production-costs', JSON.stringify(stored));
-}
-
-function confirmProductionCostsCleared(titles) {
-  const which = titles.length === 1 ? `"${titles[0]}"` : `${titles.length} books`;
-  return confirmDialog(
-    `The production cost for ${which} is now blank or zero. Saved like this, `
-    + `${titles.length === 1 ? 'it' : 'they'} will show as already broken even.`,
-    {
-      title: 'Save a zero production cost?',
-      details: titles.length > 1 ? titles.map(t => [t, 'No cost']) : [],
-      okLabel: 'Save anyway',
-      cancelLabel: 'Go back',
-      danger: true,
-    }
-  );
-}
-
-// Moving a break-even target changes the progress bar the owner watches, so
-// it is never done silently. Declining keeps the targets and still saves.
-function confirmBreakEvenTierMoves(changes) {
-  return confirmDialog(
-    'Your break-even target follows the production cost. Update it to match the new cost?',
-    {
-      title: changes.length === 1 ? 'Update the break-even target?' : 'Update break-even targets?',
-      details: changes.map(({ book, move }) => [
-        book.title,
-        `${fmt(move.from, book.currency)} → ${fmt(move.to, book.currency)}`,
-      ]),
-      okLabel: changes.length === 1 ? 'Update target' : 'Update targets',
-      cancelLabel: 'Keep my target' + (changes.length === 1 ? '' : 's'),
-    }
-  );
-}
-
-async function saveProductionCosts() {
-  await syncCatalog();
-  const edits = [];
-  BOOK_LIST.forEach(book => {
-    const inp = $('pc-' + book.id);
-    if (!inp) return;
-    const previousCost = book.productionCost || 0;
-    edits.push({ book, previousCost, ...readProductionCostInput(inp.value, previousCost) });
-  });
-
-  const cleared = edits.filter(e => e.suspicious);
-  if (cleared.length && !(await confirmProductionCostsCleared(cleared.map(e => e.book.title)))) {
-    $('pc-' + cleared[0].book.id)?.focus();
-    return;
-  }
-
-  const moves = edits
-    .filter(e => e.previousCost !== e.value)
-    .map(e => ({ book: e.book, move: breakEvenTierMove(e.book.profitTiers, e.previousCost, e.value) }))
-    .filter(c => c.move);
-  const moveTiers = moves.length ? await confirmBreakEvenTierMoves(moves) : false;
-
-  edits.forEach(e => { e.book.productionCost = e.value; });
-  if (moveTiers) moves.forEach(({ book, move }) => applyBreakEvenTierMove(book.profitTiers, move));
-
-  await persistProductionCosts();
-  // Persist synced profitTiers so the threshold survives a page reload
-  await saveCatalogWithDeletions();
-  showToast('✓ Break-even targets saved');
-  if (activeBook && activeBook !== 'all') updateDash();
-  else updateAllOverview();
-}
-
-async function loadProductionCosts() {
-  try {
-    // Try Firebase first
-    const stored = await window._fbLoadSettings('productionCosts');
-    if (stored) { BOOK_LIST.forEach(b => { if (stored[b.id] != null) b.productionCost = stored[b.id]; }); return; }
-  } catch (_) { }
-  // Fallback to localStorage
-  try {
-    const stored = JSON.parse(storageRead('lm-production-costs') || '{}');
-    BOOK_LIST.forEach(b => { if (stored[b.id] != null) b.productionCost = stored[b.id]; });
-  } catch (_) { }
-}
-
-function _renderPaymentLinkFields() {
-  const container = $('payment-link-fields');
-  if (!container) return;
-  container.innerHTML = BOOK_LIST.map(book => `
-    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-      <div style="display:flex;align-items:center;gap:8px;min-width:200px;">
-        <div style="width:8px;height:8px;border-radius:50%;background:${escapeHtml(book.accent || '')};flex-shrink:0;"></div>
-        <span style="font-size:14px;font-weight:600;color:var(--os-ink);">${escapeHtml(book.title)}</span>
-      </div>
-      <div class="form-group" style="flex:1;margin:0;">
-        <input type="text" id="pl-${book.id}" value="${escapeHtml(book.paymentLink || '')}" placeholder="https://paypal.me/… or email@interac.ca">
-      </div>
-    </div>`).join('');
-}
-
-async function savePaymentLinks() {
-  await syncCatalog();
-  BOOK_LIST.forEach(book => {
-    const inp = $('pl-' + book.id);
-    if (inp) book.paymentLink = inp.value.trim();
-  });
-  const stored = {};
-  BOOK_LIST.forEach(b => stored[b.id] = b.paymentLink || '');
-  // Save to Firebase (syncs across all devices) + localStorage as fallback
-  await window._fbSaveSettings('paymentLinks', stored);
-  storageSet('lm-payment-links', JSON.stringify(stored));
-  showToast('✓ Payment links saved');
-  if (activeBook && activeBook !== 'all') renderArtistTransfers();
-}
-
-async function loadPaymentLinks() {
-  try {
-    // Try Firebase first
-    const stored = await window._fbLoadSettings('paymentLinks');
-    if (stored) { BOOK_LIST.forEach(b => { if (stored[b.id]) b.paymentLink = stored[b.id]; }); return; }
-  } catch (_) { }
-}
-
-async function loadWebsitePaymentMethods() {
-  try {
-    // Strict: a failed read keeps the methods already loaded instead of
-    // resetting to all four (which the next save would write to the cloud).
-    const stored = await window._fbLoadSettings('websitePaymentMethods', { strict: true });
-    if (stored && Array.isArray(stored)) {
-      WEBSITE_PAYMENT_METHODS = stored;
-    } else {
-      WEBSITE_PAYMENT_METHODS = ['stripe', 'paypal', 'interac', 'cash_card'];
-    }
-  } catch (e) {
-    console.warn('Failed to load website payment methods', e);
-  }
-}
-
-async function saveWebsitePaymentMethods() {
-  if (isAuthor()) return;
-  try {
-    await window._fbSaveSettings('websitePaymentMethods', WEBSITE_PAYMENT_METHODS);
-  } catch (e) {
-    console.error('Failed to save website payment methods', e);
-  }
-}
-
-export function getAcceptedPaymentMethodsForBook(bookId) {
-  const book = BOOKS[bookId];
-  if (!book) return WEBSITE_PAYMENT_METHODS;
-  if (book.useGlobalMethods ?? true) {
-    return WEBSITE_PAYMENT_METHODS;
-  }
-  return book.acceptedMethods || ['stripe', 'paypal', 'interac', 'cash_card'];
-}
-
-// The book's own payment link, but only one whose method the book accepts:
-// Stripe first, then a PayPal link, then an Interac e-Transfer email. Empty
-// when none qualifies. Shared by the book's checkout links and by invoices
-// that carry no link of their own, so the two always pick the same one.
-export function acceptedBookPaymentLink(book, acceptedMethods) {
-  if (acceptedMethods.includes('stripe') && book.stripeLink) return book.stripeLink;
-  if (acceptedMethods.includes('paypal') && book.paymentLink && /paypal/i.test(book.paymentLink)) return book.paymentLink;
-  if (acceptedMethods.includes('interac') && book.paymentLink && /^[^\s@]+@[^\s@]+$/.test(book.paymentLink)) return book.paymentLink;
-  return '';
-}
-
-function getEffectiveBookPaymentLink(book) {
-  if (!book) return '';
-  const url = acceptedBookPaymentLink(book, getAcceptedPaymentMethodsForBook(book.id));
-  return url || book.stripeLink || book.paymentLink || '';
-}
-
-function renderPaymentConfig() {
-  // Global Website list
-  const globalList = $('pm-global-list');
-  if (globalList) {
-    const methods = [
-      { id: 'stripe', title: 'Stripe Checkout', desc: 'Accept credit card payments via Stripe links.' },
-      { id: 'paypal', title: 'PayPal', desc: 'Accept PayPal payments.' },
-      { id: 'interac', title: 'Interac e-Transfer', desc: 'Accept email bank transfers.' },
-      { id: 'cash_card', title: 'Cash/Card (local)', desc: 'Accept physical cash/cards for manual checkouts.' }
-    ];
-
-    globalList.innerHTML = methods.map(m => {
-      const checked = WEBSITE_PAYMENT_METHODS.includes(m.id) ? 'checked' : '';
-      return `
-        <label class="pm-toggle-row">
-          <div class="pm-toggle-label">
-            <span class="pm-toggle-title">${m.title}</span>
-            <span class="pm-toggle-desc">${m.desc}</span>
-          </div>
-          <span class="pm-switch">
-            <input type="checkbox" class="pm-global-checkbox" value="${m.id}" ${checked} onchange="window.updateGlobalPaymentMethod('${m.id}', this.checked)">
-            <span class="pm-track"></span>
-          </span>
-        </label>
-      `;
-    }).join('');
-  }
-
-  // Populate book selector dropdown
-  const bookSelect = $('pm-book-select');
-  if (bookSelect) {
-    const currentVal = bookSelect.value || pmSelectedBookId || (BOOK_LIST[0]?.id || '');
-    bookSelect.innerHTML = BOOK_LIST.map(b => `<option value="${b.id}">${escapeHtml(b.title)}</option>`).join('');
-    bookSelect.value = currentVal;
-    pmSelectedBookId = currentVal;
-  }
-
-  renderBookPaymentConfig();
-}
-
-window.updateGlobalPaymentMethod = function (id, checked) {
-  if (checked) {
-    if (!WEBSITE_PAYMENT_METHODS.includes(id)) WEBSITE_PAYMENT_METHODS.push(id);
-  } else {
-    WEBSITE_PAYMENT_METHODS = WEBSITE_PAYMENT_METHODS.filter(m => m !== id);
-  }
-  // Sync the UI if any books are using global settings
-  renderBookPaymentConfig();
-};
-
-function renderBookPaymentConfig() {
-  const bookId = $('pm-book-select')?.value;
-  if (!bookId) return;
-  pmSelectedBookId = bookId;
-  const book = BOOKS[bookId];
-  if (!book) return;
-
-  const useGlobal = book.useGlobalMethods ?? true;
-  const globalCb = $('pm-book-use-global');
-  if (globalCb) globalCb.checked = useGlobal;
-
-  const bookList = $('pm-book-list');
-  if (bookList) {
-    const methods = [
-      { id: 'stripe', title: 'Stripe Checkout', desc: 'Accept credit card payments via Stripe links.' },
-      { id: 'paypal', title: 'PayPal', desc: 'Accept PayPal payments.' },
-      { id: 'interac', title: 'Interac e-Transfer', desc: 'Accept email bank transfers.' },
-      { id: 'cash_card', title: 'Cash/Card (local)', desc: 'Accept physical cash/cards for manual checkouts.' }
-    ];
-
-    const activeMethods = useGlobal ? WEBSITE_PAYMENT_METHODS : (book.acceptedMethods || ['stripe', 'paypal', 'interac', 'cash_card']);
-
-    bookList.innerHTML = methods.map(m => {
-      const checked = activeMethods.includes(m.id) ? 'checked' : '';
-      const disabled = useGlobal ? 'disabled' : '';
-      return `
-        <label class="pm-toggle-row ${useGlobal ? 'disabled' : ''}">
-          <div class="pm-toggle-label">
-            <span class="pm-toggle-title">${m.title}</span>
-            <span class="pm-toggle-desc">${m.desc}</span>
-          </div>
-          <span class="pm-switch">
-            <input type="checkbox" class="pm-book-checkbox" value="${m.id}" ${checked} ${disabled}>
-            <span class="pm-track"></span>
-          </span>
-        </label>
-      `;
-    }).join('');
-  }
-}
-
-window.toggleBookUseGlobal = function () {
-  const bookId = pmSelectedBookId;
-  if (!bookId || !BOOKS[bookId]) return;
-  const useGlobal = $('pm-book-use-global').checked;
-  BOOKS[bookId].useGlobalMethods = useGlobal;
-  renderBookPaymentConfig();
-};
-
-window.savePaymentConfig = async function () {
-  if (isAuthor()) return;
-
-  const bookId = pmSelectedBookId;
-  if (bookId && BOOKS[bookId]) {
-    const book = BOOKS[bookId];
-    book.useGlobalMethods = $('pm-book-use-global').checked;
-    if (!book.useGlobalMethods) {
-      const bookCheckboxes = document.querySelectorAll('.pm-book-checkbox');
-      const selected = [];
-      bookCheckboxes.forEach(cb => {
-        if (cb.checked) selected.push(cb.value);
-      });
-      book.acceptedMethods = selected;
-    }
-  }
-
-  // Save global website settings
-  const globalCheckboxes = document.querySelectorAll('.pm-global-checkbox');
-  const globalSelected = [];
-  globalCheckboxes.forEach(cb => {
-    if (cb.checked) globalSelected.push(cb.value);
-  });
-  WEBSITE_PAYMENT_METHODS = globalSelected;
-
-  await saveWebsitePaymentMethods();
-  await saveCatalogWithDeletions();
-
-  showToast('✓ Payment methods saved successfully');
-  renderPaymentConfig();
-};
-
-window.renderBookPaymentConfig = renderBookPaymentConfig;
-
-// ── PROFIT SHARING LOGIC
-let psActiveBookId = null;
-let psSimGross = null;   // "what-if" gross revenue for the live earnings preview
-let activeSettingsSubTab = 'home';
-const LETTERHEAD_KEY = 'lm-letterhead';
-const LETTERHEAD_FIELDS = ['name', 'address', 'email', 'website', 'phone', 'recipient', 'date', 'subject', 'signoff', 'signature', 'accent'];
-let letterheadLogo = '';
-let letterheadLoaded = false;
-
-export function readLetterhead() {
-  try { return normalizeLetterhead(JSON.parse(storageRead(LETTERHEAD_KEY) || '{}'), getInvoiceSettings()); }
-  catch (e) { return normalizeLetterhead({}, getInvoiceSettings()); }
-}
-
-function currentLetterhead() {
-  const value = { logo: letterheadLogo };
-  LETTERHEAD_FIELDS.forEach(field => { value[field] = $('lh-' + field)?.value || ''; });
-  value.body = $('lh-body')?.innerText || '';
-  value.bodyHtml = sanitizeLetterheadNode($('lh-body'));
-  return normalizeLetterhead(value, undefined, { bodyHtmlSanitized: true });
-}
-
-function loadLetterhead() {
-  if (letterheadLoaded) return;
-  const saved = readLetterhead();
-  LETTERHEAD_FIELDS.forEach(field => { if ($('lh-' + field)) $('lh-' + field).value = saved[field]; });
-  if ($('lh-body')) $('lh-body').innerHTML = saved.bodyHtml || escapeHtml(saved.body).replace(/\r\n|\n|\r/g, '<br>');
-  letterheadLogo = saved.logo;
-  letterheadLoaded = true;
-  previewLetterhead();
-}
-
-/** The stored letterhead changed from outside its form: the form reads it again. */
-export function letterheadChanged() {
-  if (!letterheadLoaded) return;
-  letterheadLoaded = false;
-  loadLetterhead();
-}
-
-function previewLetterhead() {
-  const host = $('letterhead-preview');
-  if (host) host.replaceChildren(renderLetterheadElement(currentLetterhead()));
-}
-
-function saveLetterhead() {
-  try {
-    localStorage.setItem(LETTERHEAD_KEY, JSON.stringify(currentLetterhead()));
-    showToast('Letterhead saved in this browser');
-  } catch (e) {
-    showToast('Could not save letterhead. Try a smaller logo.', 'warn');
-  }
-}
-
-function loadLetterheadLogo(event) {
-  const file = event.target.files?.[0];
-  if (!file) return;
-  if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.type) || file.size > 1024 * 1024) {
-    showToast('Choose a PNG, JPEG, WebP or GIF under 1 MB', 'warn');
-    event.target.value = '';
-    return;
-  }
-  const reader = new FileReader();
-  reader.onload = () => { letterheadLogo = String(reader.result || ''); previewLetterhead(); };
-  reader.readAsDataURL(file);
-}
-
-function removeLetterheadLogo() {
-  letterheadLogo = '';
-  if ($('lh-logo')) $('lh-logo').value = '';
-  previewLetterhead();
-}
-
-const LETTERHEAD_FORMAT_COMMANDS = new Set(['bold', 'italic', 'underline', 'insertUnorderedList', 'insertOrderedList', 'justifyLeft', 'justifyCenter', 'justifyRight', 'removeFormat']);
-function formatLetterhead(command) {
-  if (!LETTERHEAD_FORMAT_COMMANDS.has(command)) return;
-  const editor = $('lh-body');
-  if (!editor) return;
-  editor.focus();
-  document.execCommand('styleWithCSS', false, false);
-  document.execCommand(command, false, null);
-  previewLetterhead();
-}
-
-function pasteLetterheadPlainText(event) {
-  event.preventDefault();
-  document.execCommand('insertText', false, event.clipboardData?.getData('text/plain') || '');
-  previewLetterhead();
-}
-
-function printLetterhead() {
-  const doc = renderLetterhead(currentLetterhead());
-  const frame = document.createElement('iframe');
-  frame.style.cssText = 'position:fixed;width:0;height:0;border:0;opacity:0';
-  frame.setAttribute('title', 'Letterhead print view');
-  frame.onload = () => {
-    const win = frame.contentWindow;
-    win.onafterprint = () => frame.remove();
-    win.focus();
-    win.print();
-  };
-  frame.srcdoc = `<!doctype html><html><head><title>Letterhead</title><style>
-    @page{size:letter;margin:0}*{box-sizing:border-box}body{margin:0;color:#26211e;font:11pt/1.65 Georgia,serif}
-    .letterhead-page{width:8.5in;min-height:11in;padding:.7in .75in .6in;display:flex;flex-direction:column;background:#fff}
-    .letterhead-paper-header{display:flex;justify-content:space-between;align-items:center;gap:28px;border-bottom:1px solid var(--letter-accent);padding-bottom:22px;margin-bottom:46px}
-    .letterhead-brand{display:flex;align-items:center;gap:18px;min-width:0}.letterhead-logo{max-width:76px;max-height:70px;object-fit:contain}
-    .letterhead-name{font-size:21pt;line-height:1.12;letter-spacing:-.025em;font-weight:700;overflow-wrap:anywhere}.letterhead-contact{max-width:240px;text-align:right;font:8pt/1.55 Arial,sans-serif;color:#5b5651;overflow-wrap:anywhere}
-    .letterhead-meta{display:flex;justify-content:space-between;gap:20px;line-height:1.5;margin-bottom:32px}.letterhead-meta>div:last-child{white-space:nowrap}
-    .letterhead-subject{font:700 12pt/1.35 Arial,sans-serif;margin:0 0 25px}.letterhead-body{line-height:1.7;overflow-wrap:anywhere}
-    .letterhead-body p{margin:0 0 1em}.letterhead-body ul,.letterhead-body ol{padding-left:1.5em;margin:.5em 0 1em}
-    .letterhead-signoff{line-height:1.6;margin-top:28px}.letterhead-signoff:empty{display:none}.letterhead-paper-footer{margin-top:auto;border-top:1px solid #d8d3cd;padding-top:10px;text-align:center;color:#6a655f;font:8pt Arial,sans-serif}
-  </style></head><body>${doc}</body></html>`;
-  document.body.appendChild(frame);
-}
-
-Object.assign(window, { previewLetterhead, saveLetterhead, loadLetterheadLogo, removeLetterheadLogo, printLetterhead, formatLetterhead, pasteLetterheadPlainText });
-
-// ── Settings › All settings ────────────────────────────────────────────────
-// One row per part of the set-up, with where it stands. Parts kept on this
-// screen open their own section; the rest open the screen they still live on.
-// Statuses are read from what the other screens already show (the key cards'
-// pills, the Sheet badge), so this list can never disagree with them.
-const SETTINGS_PILL_TONE = { ok: 'is-ready', need: 'is-attention', plain: 'is-idle' };
-
-function settingsPillState(keys) {
-  const pills = keys.map((k) => document.getElementById(`tc-service-status-${k}`)).filter(Boolean);
-  const ready = pills.filter((p) => p.classList.contains('is-ready')).length;
-  const attention = pills.some((p) => p.classList.contains('is-attention'));
-  return { ready, total: pills.length, attention };
-}
-
-function cloudServicesRowStatus() {
-  if (TEST_PROFILE_ACTIVE) return { status: 'Test mode', tone: 'plain' };
-  const cloudCount = BACKEND_FEATURES.filter((f) => isCloudRoute(f.key)).length;
-  const { loaded, googleConnected, spreadsheetId, spreadsheetUrl, lastError } = _cloudStatusCache;
-  if (lastError) return { status: 'Needs attention', tone: 'need' };
-  if (!loaded) return { status: 'Open', tone: 'plain' };
-  if (!googleConnected && !spreadsheetId && !spreadsheetUrl && cloudCount === 0) {
-    return { status: 'Not set up', tone: 'plain' };
-  }
-  if (!googleConnected) return { status: 'Needs Google', tone: 'need' };
-  if (isCloudRoute('sheets') && !spreadsheetId && !spreadsheetUrl) return { status: 'Needs Sheet', tone: 'need' };
-  return { status: cloudCount > 0 ? 'Connected' : 'Ready', tone: 'ok' };
-}
-
-function settingsHomeGroups() {
-  const ship = settingsPillState(['shippo', 'canadapost', 'chitchats', 'zonos']);
-  const ai = settingsPillState(['gemini']);
-  const cloudAi = TAX_CENTER.settings?.aiProvider !== 'legacy' && isCloudRoute('receiptAi');
-  const cloudSheetRoute = isCloudRoute('sheets');
-  const cloudLinked = Boolean(_cloudStatusCache.spreadsheetId || _cloudStatusCache.spreadsheetUrl);
-  const sheetOn = cloudSheetRoute ? cloudLinked : Boolean(sheetsUrl);
-  const sheetStatus = cloudSheetRoute
-    ? (cloudLinked ? 'Connected (Cloud)' : 'Not linked')
-    : (sheetOn ? 'Connected' : 'Not connected');
-  const bookCount = BOOK_LIST.length;
-  return [
-    {
-      label: 'Store & books',
-      rows: [
-        { title: 'Books and profit', sub: 'Book list, print runs and author profit shares',
-          status: bookCount === 1 ? '1 book' : `${bookCount} books`, tone: 'plain', part: 'catalog' },
-        document.body.classList.contains('bc-off')
-          ? { title: 'Big Cartel', sub: 'Switched off. Open it to connect a store again', status: 'Off', tone: 'plain', screen: 'bigcartel' }
-          : { title: 'Big Cartel', sub: 'Shop orders and stock, on the Big Cartel screen', status: 'Open', tone: 'plain', screen: 'bigcartel' },
-        { title: 'Stripe', sub: 'Payments, card reader & Stripe fees, on the Stripe screen', status: 'Open', tone: 'plain', screen: 'reconcile' },
-      ],
-    },
-    {
-      label: 'Connections & Cloud',
-      rows: [
-        { title: 'Cloud services', sub: 'Google sign-in, Sheet access and service checks', ...cloudServicesRowStatus(), part: 'cloudservices' },
-        { title: 'Google Sheet', sub: cloudSheetRoute ? 'Sync status, full rebuild, and sync log' : 'A copy of every sale and expense',
-          status: sheetStatus, tone: sheetOn ? 'ok' : (cloudSheetRoute ? 'need' : 'plain'), part: 'sync' },
-        { title: 'Shipping', sub: 'Shippo, Canada Post, Chit Chats and Zonos keys',
-          status: ship.total ? `${ship.ready} of ${ship.total} set` : 'Open',
-          tone: ship.attention ? 'need' : ship.ready ? 'ok' : 'plain', part: 'shipping' },
-        { title: 'AI and receipts', sub: 'Choose a model for Intelligence and receipt scans',
-          status: cloudAi ? 'Google Cloud' : ai.ready ? 'Set' : 'Needs a key', tone: cloudAi ? 'plain' : ai.ready ? 'ok' : 'need', part: 'ai' },
-      ],
-    },
-    {
-      label: 'Tools',
-      rows: [
-        { title: 'Letterhead', sub: 'Letters on your own stationery', status: 'Open', tone: 'plain', part: 'letterhead' },
-        { title: 'Notifications', sub: 'What the app tells you about, on this device', status: 'Open', tone: 'plain', screen: 'notifications' },
-        { title: 'Backups', sub: 'Download or restore snapshots (daily cloud backups run automatically)', status: 'Open', tone: 'plain', screen: 'backups' },
-        { title: 'Cloud costs', sub: 'What Google charges for each of your apps', ...cloudCostsRow(), part: 'cloudcosts' },
-      ],
-    },
-  ];
-}
-
-function renderSettingsHome() {
-  const list = document.getElementById('settings-home-list');
-  if (!list) return;
-  // Fill the key cards first so their pills, which the rows read, are current.
-  // If their file is still on its way, the list is drawn again when it is here.
-  if (taxCentre.module()) taxCentre.call('_tcRenderStatusHeaders');
-  else taxCentre.get().then(renderSettingsHome, () => {});
-  list.innerHTML = settingsHomeGroups().map((group) => `
-    <section class="settings-home-group" aria-label="${escapeHtml(group.label)}">
-      <h3 class="settings-home-group-label">${escapeHtml(group.label)}</h3>
-      <div class="card settings-home-list">
-        ${group.rows.map((r) => `
-          <button type="button" class="settings-home-row" data-action="settings.go" ${r.part ? `data-part="${r.part}"` : `data-screen="${r.screen}"`}>
-            <span class="settings-home-ic" aria-hidden="true">${moreIconHtml(settingsIconFor(r.part || r.screen))}</span>
-            <span class="settings-home-text"><span class="settings-home-title">${escapeHtml(r.title)}</span><span class="settings-home-sub">${escapeHtml(r.sub)}</span></span>
-            ${r.status === 'Open' ? '' : `<span class="tc-service-status ${SETTINGS_PILL_TONE[r.tone]}">${escapeHtml(r.status)}</span>`}
-            <span class="settings-home-chev" aria-hidden="true">›</span>
-          </button>`).join('')}
-      </div>
-    </section>`).join('');
-  renderConnections();
-  void refreshProblemsCard();
-  // Last month's total on the Cloud costs row, once it has loaded.
-  if (cloudCostsRow().status === 'Open') {
-    void preloadCloudCosts().then(() => {
-      if (activeSettingsSubTab === 'home' && cloudCostsRow().status !== 'Open') renderSettingsHome();
-    });
-  }
-}
-
-/** Open Settings at one part, e.g. from the Shipping screen's "Change in Settings". */
-function openSettingsSection(sub = 'home', focusId = '') {
-  if (isAuthor()) return;
-  switchTab('sheets');
-  switchSettingsSubTab(sub);
-  if (focusId) setTimeout(() => document.getElementById(focusId)?.focus(), 60);
-}
-window.openSettingsSection = openSettingsSection;
-
-registerActions({
-  // A row on Settings › All settings: a part of this screen, or another screen.
-  'settings.go': (el) => {
-    const { part, screen } = el.dataset;
-    if (part) switchSettingsSubTab(part);
-    else if (screen === 'notifications') openNotificationsPanel();
-    else if (screen) switchTab(screen);
-  },
-  'settings.open': (el) => openSettingsSection(el.dataset.part || 'home'),
-  'profit.pick': (el) => { psActiveBookId = el.dataset.book; psSimGross = null; renderProfitSettings(); },
-  'bigcartel.stop': () => stopUsingBigCartel(),
+// ── Settings: the list, letterhead, profit shares and payment methods each have their own file in features/ ──
+Object.assign(window, {
+  previewLetterhead, saveLetterhead, loadLetterheadLogo, removeLetterheadLogo, printLetterhead, formatLetterhead, pasteLetterheadPlainText,
+  updateGlobalPaymentMethod, toggleBookUseGlobal, savePaymentConfig, renderBookPaymentConfig, openSettingsSection, switchSettingsSubTab,
 });
-
-function switchSettingsSubTab(subTabName) {
-  activeSettingsSubTab = subTabName;
-  const sheetBadge = $('sheets-badge2');
-  if (sheetBadge) sheetBadge.hidden = subTabName === 'cloudservices';
-  const subTabs = ['home', 'profit', 'catalog', 'shipping', 'ai', 'sync', 'letterhead', 'cloudcosts', 'cloudservices'];
-  subTabs.forEach(tab => {
-    const btn = document.getElementById('btn-subtab-' + tab);
-    const sec = document.getElementById('settings-sec-' + tab);
-    if (btn && sec) {
-      if (tab === subTabName) {
-        btn.classList.add('active');
-        sec.style.display = 'block';
-      } else {
-        btn.classList.remove('active');
-        sec.style.display = 'none';
-      }
-    }
-  });
-  if (subTabName === 'sync') {
-    sheetsTab.call('updateSheetsTabUI');
-  }
-  if (subTabName === 'letterhead') loadLetterhead();
-  // Cloud costs has no tab of its own (it opens from All settings), so All settings stays lit as the way back.
-  if (subTabName === 'cloudcosts') {
-    document.getElementById('btn-subtab-home')?.classList.add('active');
-    void renderCloudCosts();
-  }
-  if (subTabName === 'cloudservices') {
-    document.getElementById('btn-subtab-home')?.classList.add('active');
-    void cloudServicesScreen.call('renderCloudServices');
-  }
-  if (subTabName === 'home') renderSettingsHome();
-  if (subTabName === 'shipping' || subTabName === 'ai') taxCentre.call('_tcRenderStatusHeaders');
-}
-window.switchSettingsSubTab = switchSettingsSubTab;
-
-function renderProfitSettings() {
-  if (isAuthor()) return;
-  const card = $('profit-sharing-settings-card');
-  if (!card) return;
-  card.style.display = '';
-
-  // Re-render the selector every time, but preserve the current selection
-  const selectorCont = $('ps-book-selector-container');
-  if (selectorCont) {
-    const currentVal = psActiveBookId || '';
-    selectorCont.innerHTML = `
-      <label for="ps-book-selector">Book</label>
-      <select id="ps-book-selector">
-        <option value="">Select a book…</option>
-        ${BOOK_LIST.map(b => `<option value="${escapeHtml(b.id)}" ${b.id === currentVal ? 'selected' : ''}>${escapeHtml(b.title)}</option>`).join('')}
-      </select>
-    `;
-    const sel = $('ps-book-selector');
-    if (sel) {
-      sel.addEventListener('change', () => {
-        psActiveBookId = sel.value || null;
-        psSimGross = null;   // reset the preview when switching books
-        renderProfitTierList();
-      });
-    }
-  }
-
-  renderProfitTierList();
-}
-
-// Walk an arbitrary gross-revenue figure through the configured tiers and return
-// the artist/publisher split + per-tier breakdown. Mirrors calcArtistEarnings'
-// tier walk (using the same shared tierEffectiveCap) but for a single what-if
-// number rather than the real sales history.
-function psSimulateSplit(tiers, productionCost, gross) {
-  const capOf = (t) => tierEffectiveCap(t, productionCost);
-  const sorted = [...tiers].sort((a, b) => {
-    const ca = capOf(a), cb = capOf(b);
-    return (ca == null ? Infinity : ca) - (cb == null ? Infinity : cb);
-  });
-  const rows = sorted.map(t => ({ tier: t, revenue: 0, artist: 0 }));
-  let cumulative = 0, remaining = Math.max(0, gross), totalArtist = 0;
-  let guard = 0;
-  while (remaining > 0.001 && guard++ < 1000) {
-    const found = sorted.findIndex(t => { const c = capOf(t); return c != null && cumulative < c; });
-    const i = found === -1 ? sorted.length - 1 : found;
-    const c = capOf(sorted[i]);
-    const isLast = i === sorted.length - 1 || c == null;
-    const capacity = isLast ? remaining : Math.min(remaining, c - cumulative);
-    if (capacity <= 0) break;
-    const pct = parseFloat(sorted[i].artistPct) || 0;
-    const earned = capacity * (pct / 100);
-    rows[i].revenue += capacity;
-    rows[i].artist += earned;
-    totalArtist += earned;
-    cumulative += capacity;
-    remaining -= capacity;
-  }
-  return { sorted, rows, totalArtist, publisher: Math.max(0, gross) - totalArtist, gross: Math.max(0, gross) };
-}
-
-function renderProfitTierList() {
-  const list = $('profit-tier-list');
-  const actions = $('ps-actions');
-  const summary = $('ps-summary');
-  if (!list) return;
-
-  list.innerHTML = '';
-  if (summary) summary.innerHTML = '';
-
-  // No book selected — friendly prompt + how it works
-  if (!psActiveBookId || !BOOKS[psActiveBookId]) {
-    if (actions) actions.style.display = 'none';
-    list.innerHTML = `
-      <div class="ps-pick">${BOOK_LIST.map((b, i) => `<button type="button" class="ps-pick-book" data-action="profit.pick" data-book="${escapeHtml(b.id)}">${coverHtml(b, i)}<span><strong>${escapeHtml(b.title)}</strong><small>${b.profitTiers?.length ? `${b.profitTiers.length} stage${b.profitTiers.length === 1 ? '' : 's'}` : 'Not set up'}</small></span></button>`).join('')}</div>`;
-    return;
-  }
-
-  const book = BOOKS[psActiveBookId];
-  if (!book.profitTiers) book.profitTiers = [];
-  const tiers = book.profitTiers;
-  const cur = book.currency || '€';
-  const productionCost = book.productionCost || 0;
-
-  if (actions) actions.style.display = 'flex';
-
-  // No tiers yet — offer a one-click recommended template
-  if (tiers.length === 0) {
-    const pcText = productionCost > 0 ? fmt(productionCost, cur) : 'your production cost';
-    list.innerHTML = `
-      <div class="ps-start">
-        <h4>No stages yet</h4>
-        <p>Start with two: 15% until <b>${pcText}</b> is earned back, then 35%.</p>
-        <button class="btn gold" id="ps-quickstart-btn">Start with two stages</button>
-      </div>`;
-    const qs = $('ps-quickstart-btn');
-    if (qs) qs.addEventListener('click', psApplyTemplate);
-    return;
-  }
-
-  // ── Context strip: production cost + where the book stands today
-  let liveStats = null;
-  try { liveStats = calculateArtistEarnings(psActiveBookId); } catch (_) { liveStats = null; }
-  const ctx = document.createElement('div');
-  ctx.className = 'ps-stat-grid cols-auto';
-  const ctxItem = (label, val, accent) => `
-    <div class="ps-stat-card${accent === 'gold' ? ' tone-gold' : ''}">
-      <div class="ps-stat-label">${label}</div>
-      <div class="ps-stat-val">${val}</div>
-    </div>`;
-  let ctxHtml = ctxItem('Production cost', productionCost > 0 ? fmt(productionCost, cur) : 'Not set', productionCost > 0 ? '' : 'gold');
-  if (liveStats) {
-    ctxHtml += ctxItem('Revenue to date', fmt(liveStats.cumulativeRevenue, cur), 'gold');
-    ctxHtml += ctxItem('Artist earned', fmt(liveStats.totalArtistEarned, cur), '');
-  }
-  ctx.innerHTML = ctxHtml;
-  list.appendChild(ctx);
-
-  // ── Tier cards. Keep references so live edits update derived UI without a
-  // full re-render (which would steal focus from the input being typed in).
-  const rowRefreshers = [];
-  const capOf = (t) => tierEffectiveCap(t, productionCost);
-
-  tiers.forEach((t, i) => {
-    const isLast = i === tiers.length - 1;
-    const row = document.createElement('div');
-    row.className = 'tier-card';
-
-    // Top line: stage badge + covered revenue range + remove button
-    const top = document.createElement('div');
-    top.className = 'tier-card-header';
-
-    const badge = document.createElement('span');
-    badge.className = 'tier-badge';
-    badge.textContent = String(i + 1);
-
-    const range = document.createElement('div');
-    range.className = 'tier-range';
-
-    const removeBtn = document.createElement('button');
-    removeBtn.className = 'tier-remove-btn';
-    removeBtn.innerHTML = '✕';
-    removeBtn.title = 'Remove this tier';
-    removeBtn.setAttribute('aria-label', 'Remove tier');
-    removeBtn.addEventListener('click', () => {
-      book.profitTiers.splice(i, 1);
-      renderProfitTierList();
-    });
-    top.appendChild(badge);
-    top.appendChild(range);
-    top.appendChild(removeBtn);
-    row.appendChild(top);
-
-    // Input grid: Label · Threshold · Artist %
-    const grid = document.createElement('div');
-    grid.className = 'settings-form-grid';
-
-    const makeField = (labelText, type, val, placeholder, onChange) => {
-      const wrap = document.createElement('div');
-      wrap.className = 'form-group';
-      wrap.style.margin = '0';
-      const lbl = document.createElement('label');
-      lbl.textContent = labelText;
-      const inp = document.createElement('input');
-      inp.type = type;
-      inp.value = val;
-      if (placeholder) inp.placeholder = placeholder;
-      inp.style.width = '100%';
-      let last = inp.value;
-      const handle = () => { if (inp.value === last) return; last = inp.value; onChange(inp.value); psUpdateDerived(); };
-      inp.addEventListener('input', handle);
-      inp.addEventListener('change', handle);
-      wrap.appendChild(lbl);
-      wrap.appendChild(inp);
-      return wrap;
-    };
-
-    grid.appendChild(makeField('Stage label', 'text', t.label, 'e.g. Pre break-even', v => { t.label = v; }));
-
-    // Threshold: editable except the final tier (always uncapped)
-    const threshWrap = document.createElement('div');
-    threshWrap.className = 'form-group';
-    threshWrap.style.margin = '0';
-    const threshLbl = document.createElement('label');
-    threshLbl.textContent = `Up to (${cur} gross)`;
-    threshWrap.appendChild(threshLbl);
-    if (isLast) {
-      const pill = document.createElement('div');
-      pill.className = 'tier-open-end';
-      pill.textContent = 'No limit';
-      threshWrap.appendChild(pill);
-    } else {
-      const inp = document.createElement('input');
-      inp.type = 'number';
-      inp.inputMode = 'decimal';
-      inp.value = t.revenueUpTo || '';
-      inp.placeholder = 'e.g. production cost';
-      inp.style.width = '100%';
-      let last = inp.value;
-      const handle = () => { if (inp.value === last) return; last = inp.value; t.revenueUpTo = parseFloat(inp.value) || 0; psUpdateDerived(); };
-      inp.addEventListener('input', handle);
-      inp.addEventListener('change', handle);
-      threshWrap.appendChild(inp);
-    }
-    grid.appendChild(threshWrap);
-
-    grid.appendChild(makeField('Artist %', 'number', t.artistPct, '', v => { t.artistPct = parseFloat(v) || 0; }));
-    row.appendChild(grid);
-
-    // Split bar: artist vs publisher share for this tier
-    const split = document.createElement('div');
-    split.className = 'tier-split';
-    const bar = document.createElement('div');
-    bar.className = 'tier-split-bar';
-    const artistFill = document.createElement('i');
-    bar.appendChild(artistFill);
-    const cap = document.createElement('div');
-    cap.className = 'tier-split-key';
-    split.appendChild(bar);
-    split.appendChild(cap);
-    row.appendChild(split);
-
-    list.appendChild(row);
-
-    // Per-row refresher: recompute range text + split bar from current values
-    rowRefreshers.push(() => {
-      const pct = Math.max(0, Math.min(100, parseFloat(t.artistPct) || 0));
-      artistFill.style.width = pct + '%';
-      cap.innerHTML = `<span>Author ${pct}%</span><span>You ${Math.round((100 - pct) * 10) / 10}%</span>`;
-      const prevCap = i > 0 ? capOf(tiers[i - 1]) : 0;
-      const from = i === 0 ? fmt(0, cur) : (prevCap != null ? fmt(prevCap, cur) : '—');
-      const thisCap = capOf(t);
-      const to = thisCap != null ? fmt(thisCap, cur) : '∞';
-      range.textContent = `${from}  →  ${to}`;
-    });
-  });
-
-  // ── Legend
-  const hint = document.createElement('div');
-  hint.className = 'tier-hint';
-  hint.textContent = 'A stage called “break-even” ends when the book has paid for itself. The last stage has no limit.';
-  list.appendChild(hint);
-
-  // ── Validation + live preview live in #ps-summary so they redraw on every edit
-  psUpdateDerived = function () {
-    rowRefreshers.forEach(fn => fn());
-    psRenderSummary(book, cur, productionCost);
-  };
-  psUpdateDerived();
-}
-
-// Re-assigned inside renderProfitTierList so input handlers can refresh derived
-// UI (range text, split bars, validation, preview) without rebuilding inputs.
-let psUpdateDerived = () => { };
-
-// Recommended starter: lower share until break-even, higher share after.
-function psApplyTemplate() {
-  if (!psActiveBookId || !BOOKS[psActiveBookId]) return;
-  const book = BOOKS[psActiveBookId];
-  const pc = book.productionCost || 0;
-  book.profitTiers = [
-    { label: 'Pre Break-even', revenueUpTo: pc || 1000, artistPct: 15 },
-    { label: 'Post Break-even', revenueUpTo: null, artistPct: 35 },
-  ];
-  psSimGross = null;
-  renderProfitTierList();
-  showToast('Template applied — adjust the numbers, then Save');
-}
-
-// Validation warnings + a what-if earnings simulator, rendered into #ps-summary.
-function psRenderSummary(book, cur, productionCost) {
-  const summary = $('ps-summary');
-  if (!summary) return;
-  const tiers = book.profitTiers || [];
-  const capOf = (t) => tierEffectiveCap(t, productionCost);
-
-  // ── Validation
-  const warnings = [];
-  if (productionCost <= 0 && tiers.some(t => (t.label || '').toLowerCase().includes('break'))) {
-    warnings.push('A “break-even” stage caps at the production cost, but this book’s production cost is 0. Set it in <b>Book Catalog → Edit</b> so the cap works.');
-  }
-  if (tiers.some(t => { const p = parseFloat(t.artistPct); return isNaN(p) || p < 0 || p > 100; })) {
-    warnings.push('Every artist % should be between 0 and 100.');
-  }
-  // Effective caps should rise across stages (sorted view)
-  const sortedCaps = tiers.map(capOf).filter(c => c != null);
-  for (let i = 1; i < sortedCaps.length; i++) {
-    if (sortedCaps[i] <= sortedCaps[i - 1]) { warnings.push('Stage thresholds should increase — each “Up to” must be larger than the one before.'); break; }
-  }
-  // Percentages are meant to climb as costs are recovered
-  const sortedByCap = [...tiers].sort((a, b) => { const ca = capOf(a), cb = capOf(b); return (ca == null ? Infinity : ca) - (cb == null ? Infinity : cb); });
-  for (let i = 1; i < sortedByCap.length; i++) {
-    if ((parseFloat(sortedByCap[i].artistPct) || 0) < (parseFloat(sortedByCap[i - 1].artistPct) || 0)) {
-      warnings.push('Usually the artist’s % rises after break-even — a later stage currently pays a lower % than an earlier one. Intentional? Otherwise bump it up.');
-      break;
-    }
-  }
-
-  const validationHtml = warnings.length
-    ? `<div class="alert-card">
-         <span style="font-size:19px;line-height:1;margin-top:2px;">⚠️</span>
-         <div>
-           <b style="font-weight:700;">Check these settings:</b>
-           <ul>${warnings.map(w => `<li>${w}</li>`).join('')}</ul>
-         </div>
-       </div>`
-    : '';
-
-  // ── What-if simulator
-  let defaultGross = productionCost > 0 ? Math.round(productionCost * 2) : 1000;
-  try { const st = calculateArtistEarnings(psActiveBookId); if (st && st.cumulativeRevenue > 0) defaultGross = Math.round(st.cumulativeRevenue); } catch (_) { }
-  const gross = psSimGross == null ? defaultGross : psSimGross;
-  const sim = psSimulateSplit(tiers, productionCost, gross);
-  const artistPct = sim.gross > 0 ? (sim.totalArtist / sim.gross) * 100 : 0;
-
-  const tierRowsHtml = sim.sorted.map((t, i) => {
-    const r = sim.rows[i];
-    if (r.revenue <= 0.001) return '';
-    const c = capOf(t);
-    const label = escapeHtml(t.label || `Stage ${i + 1}`);
-    const cTxt = c != null ? `up to ${fmt(c, cur)}` : 'no ceiling';
-    return `<div class="preview-table-row">
-        <span>${label} <small>${cTxt} · ${parseFloat(t.artistPct) || 0}%</small></span>
-        <span title="Sales in this stage">${fmt(r.revenue, cur)}</span>
-        <span title="What the author earns from it">${fmt(r.artist, cur)}</span>
-      </div>`;
-  }).join('');
-
-  summary.innerHTML = `
-    ${validationHtml}
-    <div class="preview-container">
-      <div class="preview-title-row">
-        <h4>Try it out</h4>
-        <label class="ps-sim-field"><span>If the book earns ${escapeHtml(cur)}</span>
-          <input id="ps-sim-input" type="number" inputmode="decimal" step="0.01" value="${gross}"></label>
-      </div>
-      <div class="preview-bar">
-        <div class="preview-bar-fill" style="width:${Math.max(0, Math.min(100, artistPct))}%;"></div>
-      </div>
-      <div class="preview-summary-values">
-        <span><small>Author, ${artistPct.toFixed(1)}%</small><strong>${fmt(sim.totalArtist, cur)}</strong></span>
-        <span><small>You</small><strong>${fmt(sim.publisher, cur)}</strong></span>
-      </div>
-      <div class="preview-table">
-        <div class="preview-table-header">
-          <span>Stage</span><span>Sales</span><span>Author</span>
-        </div>
-        <div>${tierRowsHtml || '<p class="tier-hint">Type an amount to see the split.</p>'}</div>
-      </div>
-    </div>`;
-
-  const simInput = $('ps-sim-input');
-  if (simInput) {
-    simInput.addEventListener('change', () => {
-      const v = parseFloat(simInput.value);
-      psSimGross = isNaN(v) ? 0 : v;
-      psRenderSummary(book, cur, productionCost);
-    });
-  }
-}
-
-function addProfitTier() {
-  if (!psActiveBookId || !BOOKS[psActiveBookId]) {
-    showToast('Select a book first', 'warn');
-    return;
-  }
-  const book = BOOKS[psActiveBookId];
-  if (!book.profitTiers) book.profitTiers = [];
-  const tiers = book.profitTiers;
-  const productionCost = book.productionCost || 0;
-
-  if (tiers.length === 0) {
-    // First tier: pre break-even. Revenue threshold = production cost.
-    tiers.push({ label: 'Pre Break-even', revenueUpTo: productionCost || 1000, artistPct: 15 });
-  } else if (tiers.length === 1) {
-    // Second tier: post break-even. No ceiling — this is the final tier.
-    tiers.push({ label: 'Post Break-even', revenueUpTo: null, artistPct: 35 });
-  } else {
-    // Additional tiers: insert before the last (unlimited) tier
-    const prev = tiers[tiers.length - 2];
-    const newThreshold = prev.revenueUpTo ? prev.revenueUpTo * 2 : productionCost * 2;
-    const lastTier = tiers.pop(); // pull off the unlimited final tier
-    tiers.push({ label: `Tier ${tiers.length + 1}`, revenueUpTo: newThreshold, artistPct: Math.max(lastTier.artistPct + 5, 10) });
-    tiers.push(lastTier);  // put unlimited tier back at the end
-  }
-  renderProfitTierList();
-}
-
-function removeProfitTier(idx) {
-  if (!psActiveBookId || !BOOKS[psActiveBookId]) return;
-  BOOKS[psActiveBookId].profitTiers.splice(idx, 1);
-  renderProfitTierList();
-}
-
-function updateProfitTierField(idx, field, val) {
-  if (!psActiveBookId || !BOOKS[psActiveBookId]) return;
-  const tier = BOOKS[psActiveBookId].profitTiers[idx];
-  if (!tier) return;
-  if (field === 'upTo' || field === 'artistPct') tier[field] = parseFloat(val) || 0;
-  else tier[field] = val;
-}
-
-async function saveProfitTiers() {
-  if (!psActiveBookId) { showToast('No book selected', 'warn'); return; }
-  const ind = $('ps-save-indicator');
-  if (ind) ind.classList.add('show');
-
-  const editedTiers = BOOKS[psActiveBookId] ? BOOKS[psActiveBookId].profitTiers : null;
-
-  try {
-    await syncCatalog();
-    if (BOOKS[psActiveBookId] && editedTiers) {
-      BOOKS[psActiveBookId].profitTiers = editedTiers;
-    }
-    await saveCatalogWithDeletions();
-    showToast('✓ Profit tiers saved');
-    if (activeBook === psActiveBookId) updateDash();
-  } catch (e) {
-    showToast('⚠ Error saving tiers', 'err');
-  } finally {
-    if (ind) setTimeout(() => ind.classList.remove('show'), 1500);
-  }
-}
-
-// Thin wrapper over the pure calcArtistEarnings (src/lib/earnings.js) that
-// resolves the book/state from app globals. The money math itself is unit-tested
-// in tests/earnings.test.js.
-export function calculateArtistEarnings(bookId) {
-  const book = BOOKS[bookId];
-  if (!book) return null;
-  const s = states[bookId] || defaultState(book);
-  return calcArtistEarnings(book, s);
-}
+registerActions(settingsActions);
 
 // ── FINANCIAL CENTER LOGIC
 /**
