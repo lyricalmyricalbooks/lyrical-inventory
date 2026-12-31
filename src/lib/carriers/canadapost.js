@@ -13,6 +13,7 @@
  * - Offline-first fallback estimation for Canadian domestic and cross-border shipments
  */
 
+import { localDay } from '../calendar-day.js';
 import {
   addLabelToArchive,
   findArchivedLabel,
@@ -820,7 +821,7 @@ export function generateCanadaPostLabelSvg({
   const formattedPin = cleanPin.replace(/(\d{4})(?=\d)/g, '$1 ');
   const sName = CANADAPOST_SERVICES[serviceCode]?.name || serviceName || 'Expedited Parcel';
   const isCrossBorder = stCountry !== 'CA';
-  const todayDate = new Date().toISOString().split('T')[0];
+  const todayDate = localDay();
 
   const barcodeBars = generateCode128SvgBars(cleanPin, { x: 80, y: 590, width: 640, height: 110 });
 

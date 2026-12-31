@@ -201,6 +201,11 @@ function receiptFinderDependencies() {
     categories: EXPENSE_CATEGORIES, inferCategory: inferReceiptCategory,
     ruleCategory: (vendor, description) => findExpenseRule(TAX_CENTER.expenseRules, { vendor, description }, { allowed: EXPENSE_CATEGORIES })?.category || '',
     habitCategory: vendor => vendorFilingHabit(vendor, _receiptHabitIndex(), { allowed: EXPENSE_CATEGORIES })?.category || '',
+    // The same answer for a screen full of charges: the ledger is read once.
+    habitReader: () => {
+      const index = _receiptHabitIndex();
+      return vendor => vendorFilingHabit(vendor, index, { allowed: EXPENSE_CATEGORIES })?.category || '';
+    },
     toast: showToast, confirm: confirmDialog,
     prepareFolder: ensureReceiptFolderPermission,
     saveLocal: (file, meta) => saveReceiptToLocalFile(

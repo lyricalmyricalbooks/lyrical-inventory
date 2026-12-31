@@ -7,6 +7,8 @@ import { toCents, fromCents, sumMoney } from './cents.js';
 import { getBookCurrencyCode, normalizeCurrencyCode, roundCents } from './money.js';
 import { canonicalExpenseCategory } from './expense-categories.js';
 import { shopWords } from './bank-match.js';
+import { dayMs } from './memo-text.js';
+import { dayIndex } from './day-index.js';
 import { prettyShop } from './bank-names.js';
 import { accountOf } from './bank-combine.js';
 import { findMatchingBankRule, bankLineDirection } from './bank-rules.js';
@@ -40,9 +42,7 @@ function wordTokens(text) {
 }
 
 function dayNum(isoDate) {
-  const s = String(isoDate || '').slice(0, 10);
-  const t = Date.parse(s + 'T12:00:00Z');
-  return Number.isFinite(t) ? Math.floor(t / 86400000) : NaN;
+  return dayMs(isoDate) / 86400000;
 }
 
 /**
@@ -284,21 +284,62 @@ export function buildDepositMatchPool({
   return pool;
 }
 
+/** The most a deposit and a record may differ and still be the same money: 5 cents. */
+const SAME_MONEY = 5;
+
+/** @type {WeakMap<any[], ReturnType<typeof readPool>>} */
+const poolsRead = new WeakMap();
+
+/**
+ * A pool read once, for a screen full of deposits that each look through it:
+ * which records share a word with a deposit or are for its amount, and which
+ * sales are from the days before it. Records keep the pool's order.
+ * @param {any[]} pool
+ */
+function readPool(pool) {
+  const byWord = new Map(), byCents = new Map(), byCurrency = new Map();
+  const add = (map, key, i) => { const list = map.get(key); if (list) list.push(i); else map.set(key, [i]); };
+  pool.forEach((item, i) => {
+    if (!item || item.card) return;
+    add(byCents, item.cents, i);
+    for (const w of new Set(Array.isArray(item.words) ? item.words : [])) add(byWord, w, i);
+  });
+  const sales = pool.filter(item => item && !item.card && item.kind === 'sale');
+  const salesNear = dayIndex(sales);
+  const undated = sales.flatMap((s, i) => (Number.isFinite(dayNum(s.date)) ? [] : [i]));
+  const inOrder = (list, places) => [...new Set(places)].sort((a, b) => a - b).map(i => list[i]);
+  return {
+    hasCards: pool.some(item => item?.card),
+    /** Records in this currency, or that don't say theirs. */
+    inCurrency(currency) {
+      if (!byCurrency.has(currency)) byCurrency.set(currency, pool.filter(p => !p?.currency || p.currency === currency));
+      return byCurrency.get(currency);
+    },
+    /** Records that share a word or are for the same money. */
+    alike(words, cents) {
+      const places = [];
+      for (const w of words) for (const i of byWord.get(w) || []) places.push(i);
+      for (let c = cents - SAME_MONEY; c <= cents + SAME_MONEY; c++) for (const i of byCents.get(c) || []) places.push(i);
+      return inOrder(pool, places);
+    },
+    /** Sales from two weeks before a day to two days after, and those with no date. */
+    salesAround: day => inOrder(sales, [...salesNear([day * 86400000], 14, 2), ...undated]),
+  };
+}
+
+function poolRead(pool) {
+  let read = poolsRead.get(pool);
+  if (!read) poolsRead.set(pool, read = readPool(pool));
+  return read;
+}
+
 /**
  * Bounded subset-sum matcher (up to `maxItems` = 4 sales within recent window)
  * to recognize a Stripe / Big Cartel / Square batch payout deposit.
  */
-function findPayoutBatch(targetCents, salesPool, lineDay, maxItems = 4) {
-  if (!Number.isFinite(lineDay) || targetCents <= 0) return null;
-  const nearby = salesPool
-    .filter(item => {
-      if (item.kind !== 'sale' || item.cents > targetCents + 50) return false;
-      const d = dayNum(item.date);
-      if (!Number.isFinite(d)) return true;
-      const diff = lineDay - d;
-      return diff >= -2 && diff <= 14;
-    })
-    .slice(0, 16);
+function findPayoutBatch(targetCents, salesNearby, maxItems = 4) {
+  if (targetCents <= 0) return null;
+  const nearby = salesNearby.filter(item => item.cents <= targetCents + 50).slice(0, 16);
 
   if (nearby.length < 2) return null;
 
@@ -355,6 +396,7 @@ export function matchDepositCandidate(line, pool, { maxDays = 14, usedIds = null
   const proc = detectProcessorPayout(line);
   const currency = String(line.currency || 'CAD').toUpperCase();
   const candidates = [];
+  const read = poolRead(pool || []);
 
   // Stripe's own list of what is in the payout beats anything worked out from amounts.
   if (payout) {
@@ -363,15 +405,15 @@ export function matchDepositCandidate(line, pool, { maxDays = 14, usedIds = null
   }
   // A Stripe payout is card sales less their fees and nothing else, so it is
   // matched to those alone: a cash sale for the same amount isn't it.
-  if (proc?.processor === 'stripe' && (pool || []).some(p => p?.card)) {
+  if (proc?.processor === 'stripe' && read.hasCards) {
     const run = currency === 'CAD' ? matchCardPayout(targetCents, line.date, pool, usedIds) : null;
     return { candidates: run ? [run] : [], best: run };
   }
-  const paidBy = matchStorePayment(targetCents, line.date, (pool || []).filter(p => !p?.currency || p.currency === currency), store, usedIds);
+  const paidBy = matchStorePayment(targetCents, line.date, read.inCurrency(currency), store, usedIds);
   if (paidBy) candidates.push(paidBy);
 
-  for (const item of pool || []) {
-    if (!item || item.card || isUsed(item, usedIds) || paidBy?.ids.includes(item.id)) continue;
+  for (const item of read.alike(words, targetCents)) {
+    if (isUsed(item, usedIds) || paidBy?.ids.includes(item.id)) continue;
     if (item.currency && item.currency !== currency) continue;
     const diffCents = Math.abs(targetCents - item.cents);
     const itemWords = Array.isArray(item.words) ? item.words : [];
@@ -384,7 +426,7 @@ export function matchDepositCandidate(line, pool, { maxDays = 14, usedIds = null
     // Money back comes from the shop that was paid, after it was paid.
     if (item.kind === 'expense_refund' && (wordHits === 0 || proc || itemDay > lineDay)) continue;
     if (daysApart > maxDays * 2 && wordHits === 0) continue;
-    if (diffCents > 5 && (wordHits === 0 || sameSignPct > 0.15)) continue;
+    if (diffCents > SAME_MONEY && (wordHits === 0 || sameSignPct > 0.15)) continue;
 
     let score = 0;
     if (diffCents === 0) score += 70;
@@ -412,7 +454,9 @@ export function matchDepositCandidate(line, pool, { maxDays = 14, usedIds = null
 
   const hasSingleExact = paidBy || candidates.some(c => c.diffCents <= 2 && c.kind !== 'expense_refund');
   if (!hasSingleExact) {
-    const batch = findPayoutBatch(targetCents, (pool || []).filter(p => !p.card && !isUsed(p, usedIds) && (!p.currency || p.currency === currency)), lineDay);
+    const batch = Number.isFinite(lineDay)
+      ? findPayoutBatch(targetCents, read.salesAround(lineDay).filter(p => !isUsed(p, usedIds) && (!p.currency || p.currency === currency)))
+      : null;
     if (batch) candidates.push(batch);
   }
 

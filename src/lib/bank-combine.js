@@ -126,13 +126,21 @@ export function refundPairs(lines, claimable, refunds = {}) {
   const turnedDown = new Set(Object.values(refunds || {}).filter(e => e?.no).map(e => `${e.no}`));
   const out = [];
   const used = new Set();
+  // Only a charge for the very same money can be the one taken back.
+  const charges = new Map();
+  for (const c of all) {
+    if (!(c.amount > 0) || !can.has(c.id)) continue;
+    const list = charges.get(cents(c.amount));
+    if (list) list.push(c);
+    else charges.set(cents(c.amount), [c]);
+  }
   for (const refund of all.filter(l => l.amount < 0).sort((a, b) => (a.date < b.date ? -1 : 1))) {
     if (answered.has(refund.id)) continue;
     const want = -cents(refund.amount);
     const shop = shopOfLine(refund);
-    const charge = all.find(c => c.amount > 0 && can.has(c.id) && !used.has(c.id) && !answered.has(c.id)
+    const charge = (charges.get(want) || []).find(c => !used.has(c.id) && !answered.has(c.id)
       && !(turnedDown.has(refund.id) && refunds?.[c.id]?.no === refund.id)
-      && cents(c.amount) === want && (c.currency || 'CAD') === (refund.currency || 'CAD')
+      && (c.currency || 'CAD') === (refund.currency || 'CAD')
       && (() => { const g = gap(c.date, refund.date); return g !== null && g >= 0 && g <= REFUND_DAYS; })()
       && sameShop(shop, shopOfLine(c)));
     if (!charge) continue;

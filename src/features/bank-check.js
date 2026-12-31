@@ -4,6 +4,7 @@
 // 100% client-side — uses Firebase chunked storage (lib/bank-store.js) and
 // localStorage offline cache with zero Google Sheet script changes.
 
+import { localDay, localDayPlus } from '../lib/calendar-day.js';
 import { prettyShop, sameShopText } from '../lib/bank-names.js';
 import { escapeHtml as esc } from '../lib/html.js';
 import { moreIconHtml } from '../lib/more-icons.js';
@@ -50,6 +51,7 @@ import {
   matchedIds,
   detectProcessorPayout,
 } from '../lib/bank-deposits.js';
+import { memoText } from '../lib/memo-text.js';
 import { storeNames } from '../lib/bank-deposit-hints.js';
 import {
   reconciledLineMap,
@@ -311,10 +313,9 @@ function range() {
   if (everyDate) return {};
   if (pile === 'month') return shownMonth ? monthBounds(shownMonth) : {};
   const today = new Date();
-  const iso = d => d.toISOString().slice(0, 10);
   if (period === 'all') return {};
   if (period === 'year') return { from: `${today.getFullYear()}-01-01` };
-  return { from: iso(new Date(today.getTime() - Number(period) * 86400000)) };
+  return { from: localDayPlus(-Number(period), today) };
 }
 
 async function idToken() { return deps.user()?.getIdToken?.(); }
@@ -378,10 +379,16 @@ const LEVEL_TONE = { sure: 'emerald', likely: 'gold', guess: 'amber' };
 
 const categories = () => (Array.isArray(deps?.categories) ? deps.categories : (enterpriseContext().taxCategories || []));
 
+/** How each shop is usually filed: the ledger read once, each shop worked out once. */
+function habitLookup() {
+  const read = deps.habitReader?.() || deps.habitCategory;
+  return memoText(description => { try { return read?.(description) || ''; } catch { return ''; } });
+}
+
 let brainCache = null;
 function buildBrain() {
   const copies = bankCopies(data.lines, { answers: data.answers, links: data.links });
-  brainCache = { history: shopHistory({ lines: data.lines, answers: data.answers, links: data.links, expenses: ledgerCosts(), skip: new Set(copies.keys()) }) };
+  brainCache = { history: shopHistory({ lines: data.lines, answers: data.answers, links: data.links, expenses: ledgerCosts(), skip: new Set(copies.keys()) }), habit: habitLookup() };
   return brainCache;
 }
 const brain = () => brainCache || buildBrain();
@@ -394,7 +401,7 @@ function guessFor(line, rule = null) {
     rule,
     allowed,
     sortingRule: safe(l => deps.ruleCategory?.(l.description, l.bankText)),
-    habit: safe(l => deps.habitCategory?.(l.description)),
+    habit: l => brain().habit(l.description),
     words: safe(l => publishingWordCategory(l, allowed)),
     ai: data.ai[line.id],
   });
@@ -403,7 +410,7 @@ function guessFor(line, rule = null) {
 function categoryFor(line) {
   const g = line ? guessFor(line) : null;
   if (g?.as === 'business' && g.category) return g.category;
-  try { return deps.ruleCategory?.(line.description, line.bankText) || deps.habitCategory?.(line.description) || ''; } catch { return ''; }
+  try { return deps.ruleCategory?.(line.description, line.bankText) || brain().habit(line.description); } catch { return ''; }
 }
 
 function askAbove() {
@@ -449,11 +456,11 @@ function linesInPeriod() {
   return (data.lines || []).filter(l => l && (!from || l.date >= from) && (!to || l.date <= to));
 }
 
-function computeDeposits() {
+/** `charges` is every charge sorted, whatever its date, when the caller already has it. */
+function computeDeposits(charges = sortCharges(sortInput())) {
   const ent = enterpriseContext();
   const pairs = transferPairMap(data.lines);
   const copies = new Set(bankCopies(data.lines, { answers: data.answers, links: data.links }).keys());
-  const charges = sortCharges(sortInput());
   const idsOf = (list, ok = () => true) => new Set(list.filter(ok).map(x => x.line.id));
   const refunds = new Map();
   for (const r of refundPairs(data.lines, idsOf(charges.done, x => x.as === 'business' || x.as === 'receipt'), data.refunds)) refunds.set(r.refund.id, r.charge.id);
@@ -697,7 +704,7 @@ function ensureReconDraft(accountSummaries) {
     const openRec = Object.values(data.reconciliations || {}).find(r => r && r.status === 'open' && r.account === acc);
     const lastLocked = latestLockedReconciliation(data.reconciliations, acc);
     const accLines = (data.lines || []).filter(l => l && !l.isCopy && accountOf(l).name === acc);
-    const latestDate = accLines.reduce((m, l) => (String(l.date || '') > m ? String(l.date).slice(0, 10) : m), '') || new Date().toISOString().slice(0, 10);
+    const latestDate = accLines.reduce((m, l) => (String(l.date || '') > m ? String(l.date).slice(0, 10) : m), '') || localDay();
 
     if (openRec) {
       reconDraft = {
@@ -2314,7 +2321,7 @@ const withEveryDate = fn => { everyDate = true; try { return fn(); } finally { e
 function openMonth() {
   if (shownMonth && monthsOfLines(data.lines).includes(shownMonth)) return;
   const open = withEveryDate(() => {
-    const charges = sorted(), deposits = computeDeposits();
+    const charges = sorted(), deposits = computeDeposits(charges); // every date, so one sort does for both
     return new Set([...charges.review, ...charges.confirm, ...deposits.ready.filter(r => !r.ans), ...deposits.review].map(x => x.line.id));
   });
   shownMonth = monthToOpen(data.lines, open);
@@ -2468,7 +2475,7 @@ async function notThisReceipt(id) {
 /** How many deposits each month still has open, kept for the To-do list. */
 function noteOpenDeposits() {
   try {
-    const { ready, review } = withEveryDate(computeDeposits);
+    const { ready, review } = withEveryDate(() => computeDeposits());
     const open = {};
     for (const { line } of [...ready.filter(r => !r.ans), ...review]) open[monthOfLine(line)] = (open[monthOfLine(line)] || 0) + 1;
     localStorage.setItem(`${OPEN_DEPOSITS_KEY}:${uidOf()}`, JSON.stringify(open));
@@ -2624,7 +2631,7 @@ function monthForm() {
   if (!month || !accounts.some(a => a.key === month.account)) {
     const first = accounts[0];
     const months = monthsHeld(data.lines, first.key);
-    const thisMonth = new Date().toISOString().slice(0, 7);
+    const thisMonth = localDay().slice(0, 7);
     const pick = months.find(m => m < thisMonth) || months[0] || thisMonth;
     const saved = data.recon[`${first.key}|${pick}`];
     month = { account: first.key, month: pick, card: saved ? !!saved.card : first.card, start: saved?.start ?? '', end: saved?.end ?? '', result: null };

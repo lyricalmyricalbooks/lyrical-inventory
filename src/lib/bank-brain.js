@@ -19,6 +19,7 @@
 // Nothing here files anything: it only says what a charge looks like. Filing
 // stays with bank-sort.js and a press of a button. Pure.
 
+import { localDay } from './calendar-day.js';
 import { shopWords } from './bank-match.js';
 import { normalizeRuleText } from './expense-rules.js';
 
@@ -297,7 +298,7 @@ export function splitPersonalFirst(items) {
  *  - ask:     everything else, each with its guess (if any) shown
  * Each item keeps its own fields; `held` says why a sure guess was kept back.
  */
-export function planReview(items, { history = null, askAbove = ASK_ABOVE_DEFAULT, today = new Date().toISOString().slice(0, 10) } = {}) {
+export function planReview(items, { history = null, askAbove = ASK_ABOVE_DEFAULT, today = localDay() } = {}) {
   const ready = [], waiting = [], ask = [];
   const now = dayNumber(today);
   for (const item of items || []) {

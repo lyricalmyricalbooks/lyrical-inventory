@@ -11402,6 +11402,14 @@ function markExpenseReceived(id) {
   showToast(`✓ Expense marked as received — ${fmt(e.amount, cur)}`);
 }
 
+// A long list of these made the whole dashboard slow to open: the first few
+// show, and the rest open on a tap.
+const PENDING_PREVIEW = 10;
+let _allPendingFor = ''; // the book whose full list is open
+registerActions({
+  'pending.all': () => { _allPendingFor = _allPendingFor === activeBook ? '' : activeBook; renderPendingExpenses(); },
+});
+
 export function renderPendingExpenses() {
   const s = getState(), book = getBook(), cur = book.currency;
   const pending = authorExpensesOwed(s, cur).rows.slice();
@@ -11424,7 +11432,10 @@ export function renderPendingExpenses() {
     : isAuthor()
       ? `<button type="button" class="btn sm gold" onclick="goToPayLinkSetup()" title="Add the link your publisher pays you back through">Set up your payment link →</button>`
       : `<button type="button" class="btn sm outline" onclick="askAuthorForPayLink()" title="Send the author simple steps to add the link you'll pay them back through">✉ Ask author to add payment link</button>`;
-  list.innerHTML = pending.map(e => `
+  const open = _allPendingFor === activeBook;
+  const foldable = pending.length > PENDING_PREVIEW + 2; // never a tap for one or two more
+  const more = foldable ? `<button type="button" class="btn sm" style="place-self:center;margin-block:var(--space-2) var(--space-4);" data-action="pending.all" aria-expanded="${open}">${open ? 'Show fewer' : `Show all ${pending.length}`}</button>` : '';
+  list.innerHTML = (foldable && !open ? pending.slice(0, PENDING_PREVIEW) : pending).map(e => `
     <div class="pending-card">
       <div>
         <div class="pending-card-head">
@@ -11438,7 +11449,7 @@ export function renderPendingExpenses() {
         ${settle.ids.has(String(e.id)) ? settleHtml + (settle.publisherPays ? payHtml : '') : payHtml}
         <button class="btn gold" onclick="markExpenseReceived(${e.id})">✓ Mark received</button>
       </div>
-    </div>`).join('');
+    </div>`).join('') + more;
 }
 
 window.toggleGratuityExpense = function () {

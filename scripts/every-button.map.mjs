@@ -36,7 +36,7 @@ export const LOOKS = names(`
   fillArtistPayoutFull toggleArtistPayoutForm intel.apply intel.dismiss intel.preview intel.provider intel.scrollTo
   intel.select intel.starter intel.toggle addInvoiceBookLine removeInvoiceItem updateInvoiceItem viewInvoice viewLocalReceipt lc.edit
   lc.filter lc.fold lc.more lc.open lc.quietopen lc.amount lc.category lc.currency lc.date lc.price lc.ask organizerReadUnclear
-  chooseOrganizerSource toggleOrganizerSkip exp.all exp.more localRefPath applyDirectGmailPresetQuery applyGmailPresetQuery
+  chooseOrganizerSource toggleOrganizerSkip exp.all exp.more pending.all localRefPath applyDirectGmailPresetQuery applyGmailPresetQuery
   toggleAllDirectGmailSelections toggleAllEmailDrafts toggleAllGmailSelections toggleDirectEmailPreview toggleDirectGmailSelection
   toggleEmailPreview toggleEmailRowSelection toggleExpenseReimburseSelect _setEmailAttExcluded removeBatchExpenseRow selectSimSheetTab
   clearSimulatedSheet changeShipAnalysisPage clearAllShipAnalysisFilters onShipAnalysisSearch setShipAnalysisMarginFilter ship.copyTracking

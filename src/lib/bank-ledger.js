@@ -14,6 +14,7 @@
 import { shopWords } from './bank-match.js';
 import { textSimilarity } from './receipt-match.js';
 import { dayMs, wholeDays as dayGap } from './memo-text.js';
+import { dayIndex } from './day-index.js';
 
 const cents = value => (typeof value === 'number' && Number.isFinite(value) ? Math.round(value * 100) : null);
 
@@ -138,6 +139,30 @@ export function bankCopies(lines, { answers = {}, links = {} } = {}) {
 export const WIDE_DAYS_BEFORE = 90;
 export const WIDE_DAYS_AFTER = 20;
 const NEAR_DAYS = 7;
+
+/**
+ * The costs worth showing nearReceipt and appCostFor for a charge: those from
+ * the week around it, and those of exactly its amount whatever their day.
+ * Made once for a ledger and asked per charge, so a long ledger isn't read
+ * again for every one. Costs come back in the order they were given.
+ * @param {any[]} costs
+ */
+export function costsWorthALook(costs) {
+  const near = dayIndex(costs);
+  const byCents = new Map();
+  costs.forEach((e, i) => {
+    const c = cents(Number(e?.amount));
+    if (c === null) return;
+    const list = byCents.get(c);
+    if (list) list.push(i);
+    else byCents.set(c, [i]);
+  });
+  return line => {
+    const days = [line.bought, line.date].filter(Boolean).map(dayMs).filter(Number.isFinite);
+    const places = new Set([...near(days, NEAR_DAYS, NEAR_DAYS), ...(byCents.get(cents(line.amount)) || [])]);
+    return [...places].sort((a, b) => a - b).map(i => costs[i]);
+  };
+}
 
 /**
  * A cost already in the ledger that this charge probably paid, though the

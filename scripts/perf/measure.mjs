@@ -90,7 +90,12 @@ for (const sizeName of sizes) {
         return performance.now() - start;
       }, code);
       await page.waitForTimeout(1500);
-      const block = await page.evaluate(() => window.__lt.reduce((a, d) => a + Math.max(0, d - 50), 0));
+      // A step still working after 1.5 s is only counted once it stops: the
+      // browser reports a long task when it ends (Bank check hid ten seconds here).
+      const block = await page.evaluate(async () => {
+        for (let seen = -1; seen !== window.__lt.length;) { seen = window.__lt.length; await new Promise(r => setTimeout(r, 300)); }
+        return window.__lt.reduce((a, d) => a + Math.max(0, d - 50), 0);
+      });
       (all[label] ||= []).push({ paint, block });
       if (args.profile && run === 0) {
         const { profile } = await cdp.send('Profiler.stop');

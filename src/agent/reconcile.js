@@ -2,6 +2,7 @@
 // coverage gaps, credit-exhausted local fallback, and imported-message trust
 // boundaries. Pure and DOM-/Firebase-free.
 
+import { localDay } from '../lib/calendar-day.js';
 import { reminderBlockReason } from '../lib/payment-reminders.js';
 
 const INVISIBLE_RE = /[\u0000-\u0008\u000B-\u001F\u007F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF\u{E0000}-\u{E007F}]/gu;
@@ -55,7 +56,7 @@ export function goalDue(goal, today) {
  * store-billing prompts that no longer have unbilled pending sales.
  */
 export function reconcileWorkAgainstLive(workItems = [], ctx = {}) {
-  const today = ctx.today || new Date().toISOString().slice(0, 10);
+  const today = ctx.today || localDay();
   const states = ctx.states || {};
   const resolved = [];
   const kept = [];

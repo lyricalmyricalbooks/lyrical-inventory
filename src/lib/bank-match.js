@@ -17,6 +17,7 @@
 import { splitDelimitedRecords } from './csv.js';
 import { textSimilarity } from './receipt-match.js';
 import { memoText, dayMs } from './memo-text.js';
+import { dayIndex } from './day-index.js';
 
 const cents = value => (typeof value === 'number' && Number.isFinite(value) ? Math.round(value * 100) : null);
 
@@ -259,8 +260,8 @@ export function matchBankLines(lines, expenses, { links = {}, from = '', to = ''
     }
   }
   const candidates = [];
-  // Every receipt's day, read once: this is compared with every charge.
-  const poolDays = pool.map(e => dayMs(e.date));
+  // Only receipts from the days around a charge can match it.
+  const receiptsNear = dayIndex(pool);
   for (const line of out) {
     // 'nomatch': the publisher turned down a suggested receipt for this line.
     if (usedLine.has(line.id) || links[line.id] === 'nomatch') continue;
@@ -268,12 +269,11 @@ export function matchBankLines(lines, expenses, { links = {}, from = '', to = ''
     const lineShop = shopWords(line.description);
     // The day of the purchase when the bank sent it, else the day it posted.
     const lineDays = [line.bought, line.date].filter(Boolean).map(dayMs).filter(Number.isFinite);
-    for (let i = 0; i < pool.length; i++) {
-      const gap = lineDays.map(day => Math.round((day - poolDays[i]) / 86400000))
-        .find(g => g >= -MATCH_DAYS_BEFORE && g <= MATCH_DAYS_AFTER) ?? null;
-      if (gap === null) continue;
+    for (const i of receiptsNear(lineDays, MATCH_DAYS_AFTER, MATCH_DAYS_BEFORE)) {
       const expense = pool[i];
       if (usedExpense.has(String(expense.id))) continue;
+      const gap = lineDays.map(day => Math.round((day - dayMs(expense.date)) / 86400000))
+        .find(g => g >= -MATCH_DAYS_BEFORE && g <= MATCH_DAYS_AFTER);
       const name = textSimilarity(lineShop, shopWords(expenseShop(expense)));
       const sameCurrency = !expense.currency || expense.currency === line.currency;
       const amountCents = sameCurrency ? cents(Number(expense.amount))
