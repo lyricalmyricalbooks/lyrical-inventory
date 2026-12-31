@@ -48,15 +48,17 @@ async function pressImport(ok) {
 // ── Canada Post ──
 let shipments;
 const parcel = (over = {}) => ({ pin: NUMBER, name: 'Mara Quist', postal: 'V6B2W9', charged: 18.45, ...over });
+/** Answers in the shapes docs/shipping-api-openapi.yaml gives. */
 async function canadaPost({ targetEndpoint }) {
   const id = (targetEndpoint.match(/\/shipments\/([^/?]+)/) || [])[1];
-  if (!id) return { json: { shipments: { link: Object.keys(shipments).map((s) => ({ href: `https://post.example/shipments/${s}` })) } } };
+  if (!id) return { json: Object.keys(shipments).map((s) => ({ rel: 'shipment', href: `https://post.example/shipments/${s}`, mediaType: 'application/json' })) };
   const p = shipments[id];
   if (/receipt/.test(targetEndpoint)) return { json: p.charged ? { ccReceiptDetails: { chargeAmount: p.charged, currency: 'CAD' } } : {} };
   if (/price/.test(targetEndpoint)) return { json: {} };
+  const destination = { name: p.name, addressDetails: { addressLine1: '1 Main Street', city: 'Vancouver', postalZipCode: p.postal } };
   return { json: {
-    shipmentId: id, trackingPin: p.pin, createdAt: '2026-11-03T15:00:00Z',
-    'shipment-detail': { destination: { name: p.name, addressDetails: { addressLine1: '1 Main Street', city: 'Vancouver', postalZipCode: p.postal } } },
+    shipmentStatus: 'created', trackingPin: p.pin,
+    shipmentDetail: { expectedMailingDate: '2026-11-03T00:00:00.000Z', deliverySpec: { destination }, ...p.more },
   } };
 }
 const sweepPost = () => shipping.sweepCanadaPostShipments({ force: true });
@@ -178,11 +180,47 @@ describe('labels bought on the Shippo website', () => {
 });
 
 describe('labels bought on the Canada Post website', () => {
+  it('files one with its price, links it, and puts the number on the order', async () => {
+    expect(await sweepPost()).toMatchObject({ filed: 1, linked: 1, stamped: 1, blank: 0 });
+    expect(costs()).toEqual([expect.objectContaining({ ref: `postage:${NUMBER}`, amount: 18.45, shippingOrderNumber: '#LYRI-100001' })]);
+    expect(order()).toMatchObject({ trackingNumber: NUMBER, shipped: true });
+    expect(appAlertEntries().map((a) => a.id)).toContain('postage-sweep-canada-post');
+  });
+
+  it('leaves the price for you when Canada Post gives none', async () => {
+    shipments['S-1'].charged = 0;
+    expect(await sweepPost()).toMatchObject({ filed: 1, blank: 1 });
+    expect(costs()[0]).toMatchObject({ amountUnknown: true, date: '2026-11-03' });
+  });
+
+  it('files several with an id each, and none whose money was asked back', async () => {
+    shipments = { 'S-1': parcel(), 'S-2': parcel({ pin: 7099999999999998 }), 'S-3': parcel({ pin: 'LE055214725CA', more: { refundRequestInfo: { serviceTicketId: '1' } } }) };
+    expect((await sweepPost()).filed).toBe(2);
+    expect(new Set(costs().map((c) => c.id)).size).toBe(2);
+    expect(costs().map((c) => c.trackingNumber).sort()).toEqual(['7099999999999998', NUMBER]);
+  });
+
+  it('files nothing for a label bought in this app', async () => {
+    tax().businessExpenses = [{ id: 1, ref: `canadapost:${NUMBER}`, trackingPin: NUMBER, cat: 'Shipping & Postage', amount: 18.45, currency: 'CAD', date: '2026-11-03' }];
+    expect((await sweepPost()).filed).toBe(0);
+    expect(costs()).toHaveLength(1);
+  });
+
   it('only ever reads, and never accepts a made-up answer', async () => {
     await sweepPost();
-    expect(post.read.mock.calls.length).toBeGreaterThan(1);
+    expect(post.read.mock.calls.length).toBeGreaterThan(2);
     for (const [call] of post.read.mock.calls) expect(call).toMatchObject({ jsonPayload: '', isShipment: false, allowSimulation: false });
     expect(post.read.mock.calls.every(([call]) => !call.method)).toBe(true);
+  });
+
+  it('files a parcel once, and never one you threw away', async () => {
+    await sweepPost();
+    expect((await sweepPost()).filed).toBe(0);
+    expect(costs()).toHaveLength(1);
+    tax().businessExpenses = [];
+    tax().discardedPostageRefs = [`postage:${NUMBER}`];
+    expect((await sweepPost()).filed).toBe(0);
+    expect(costs()).toEqual([]);
   });
 
   it('looks back a day before the last check, since a missed label is silent', async () => {
@@ -219,6 +257,12 @@ describe('labels found in the carriers\u2019 emails', () => {
     expect((await sweepMail()).filed).toBe(0);
   });
 
+  it('gives each label in one reading its own id', async () => {
+    inbox = [letter(), letter({ id: 'm2', body: 'Tracking number: 1Z999AA10123456784\nTotal charged: $24.10' })];
+    expect((await sweepMail()).filed).toBe(2);
+    expect(new Set(costs().map((c) => c.id)).size).toBe(2);
+  });
+
   it('looks back a day before the last check', async () => {
     localStorage.setItem('lm-shipping-email-sweep-last', String(Date.parse('2026-11-10T12:00:00Z')));
     await sweepMail();
@@ -234,6 +278,13 @@ describe('labels found in the carriers\u2019 emails', () => {
 
 describe('one label is one cost, whichever way it arrives', () => {
   const onShippo = () => { shippo.pages = [[label('t1', { tracking_number: NUMBER })]]; };
+
+  it('keeps Canada Post\u2019s record when Shippo has the same number', async () => {
+    onShippo();
+    await sweepPost();
+    expect(await silently()).toMatchObject({ imported: 0, alreadyImported: 1 });
+    expect(costs().map((c) => c.ref)).toEqual([`postage:${NUMBER}`]);
+  });
 
   it('skips a Canada Post parcel or an email that Shippo already filed', async () => {
     onShippo();

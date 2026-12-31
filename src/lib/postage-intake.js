@@ -100,15 +100,19 @@ function candidate(fields) {
  */
 export function normalizeCanadaPostShipment(shipment = {}, details = {}, receipt = {}, price = {}) {
   const ship = shipment || {};
-  const detail = details?.['shipment-detail'] || details?.shipmentDetail || details || {};
-  const destination = detail.destination || detail.recipient || {};
+  // The details answer: `trackingPin` at the top, the address inside
+  // `shipmentDetail.deliverySpec`. A parcel sent to a post office for pick-up
+  // has the counter as `destination` and the customer as `recipient`.
+  const detail = details?.shipmentDetail || {};
+  const spec = detail.deliverySpec || {};
+  const destination = spec.recipient || spec.destination || {};
   const address = destination.addressDetails || destination['address-details'] || {};
   const cc = receipt?.ccReceiptDetails || receipt?.['cc-receipt-details'] || {};
 
   return candidate({
-    trackingNumber: ship.trackingPin || ship['tracking-pin'] || ship.trackingNumber || '',
+    trackingNumber: ship.trackingPin || details?.trackingPin || '',
     carrier: 'Canada Post',
-    date: cc.authTimestamp || ship.createdAt || ship['created-at'] || ship.date || '',
+    date: cc.authTimestamp || ship.createdAt || detail.expectedMailingDate || '',
     amount: cc.chargeAmount ?? price?.dueAmount ?? price?.['due-amount'] ?? null,
     currency: cc.currency || 'CAD',
     recipientName: destination.name || destination.company || '',

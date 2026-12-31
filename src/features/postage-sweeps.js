@@ -136,7 +136,8 @@ async function cpRead(endpoint, credentials, isTest) {
 
 /** The shipment ids in a Get Shipments response, however it nests them. */
 function cpShipmentIdsFrom(payload) {
-  const links = payload?.shipments?.link || payload?.shipments || payload?.link || [];
+  // Canada Post answers with a plain list of links.
+  const links = Array.isArray(payload) ? payload : (payload?.shipments?.link || payload?.shipments || payload?.link || []);
   const list = Array.isArray(links) ? links : [links];
   return list.map(entry => {
     // The spec returns each shipment as a link whose href doubles as the Get
@@ -216,7 +217,8 @@ async function sweepCanadaPostShipments({ force = false, pins = [] } = {}) {
         console.warn('Canada Post shipment details read failed', shipmentId, err);
         return null;
       });
-      if (!details) continue;
+      // A label whose money was asked back is not a cost.
+      if (!details || details.shipmentDetail?.refundRequestInfo) continue;
       let candidate = normalizeCanadaPostShipment({ shipmentId }, details, {}, {});
       if (!candidate.trackingNumber || known.has(postageCandidateRef(candidate)) || tracked.has(candidate.trackingNumber)) continue;
 
@@ -242,7 +244,7 @@ async function sweepCanadaPostShipments({ force = false, pins = [] } = {}) {
       // auto-linker would skip it and every one of these would sit in the
       // worklist waiting for a human, which is the whole thing this is meant to
       // remove.
-      const expense = buildPostageExpense(candidate);
+      const expense = buildPostageExpense({ ...candidate, date: candidate.date || today() }, { id: Date.now() + filed });
       Object.assign(expense, reconcileShippingExpense({
         recipientName: expense.recipientName,
         recipientPostal: expense.recipientPostal,
@@ -611,7 +613,8 @@ async function sweepShippingEmails({ force = false, pins = [] } = {}) {
       if (!ref || known.has(ref) || tracked.has(candidate.trackingNumber)) return;
       known.add(ref);
 
-      const expense = buildPostageExpense(candidate);
+      // Every email is read in the same instant, so the count keeps the ids apart.
+      const expense = buildPostageExpense(candidate, { id: Date.now() + filed });
       expense.postageEmailFrom = cpText(email.from);
       expense.postageEmailSubject = cpText(email.subject);
       Object.assign(expense, reconcileShippingExpense({

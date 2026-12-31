@@ -135,7 +135,7 @@ function renderCustomShippoDestPicker() {
       category: 'orders',
       catLabel: websiteOrder ? 'Website order' : 'Order',
       icon: '📦',
-      title: `${h.num ? 'Order #' + h.num + ' · ' : ''}${h.shipName}`,
+      title: `${h.num ? 'Order #' + String(h.num).replace(/^#/, '') + ' · ' : ''}${h.shipName}`,
       sub: `${h.shipAddr1 ? h.shipAddr1 + ', ' : ''}${h.shipCity || ''} ${h.shipCountry || ''}`,
       parcelSummary: describeParcelPlan(orderParcelPlan(parcelLines, BOOKS)),
       value: JSON.stringify(addrObj),
@@ -448,12 +448,12 @@ function filterShippoDestMenu() {
       destCountryRaw = parsed.countryRaw || '';
     } catch (_) { destCountry = ''; }
     const phoneWarning = (item.missingPhone && destCountry && destCountry !== originCountry)
-      ? '<span class="custom-dest-item-warn" title="No recipient phone on file — required for international labels">⚠ no phone</span>'
+      ? ' <span class="custom-dest-item-warn" title="No recipient phone on file — required for international labels">⚠ no phone</span>'
       : '';
     // No country means no label. Said here, in the picker, rather than at the
     // rate call — the row is where someone is choosing who to ship to.
     const countryWarning = (!destCountry && destCountryRaw)
-      ? `<span class="custom-dest-item-warn" title="${escapeHtml(destCountryRaw)} is not a country we recognize — set the destination country before buying a label">⚠ check country</span>`
+      ? ` <span class="custom-dest-item-warn" title="${escapeHtml(destCountryRaw)} is not a country we recognize — set the destination country before buying a label">⚠ check country</span>`
       : '';
     return `
       <div class="custom-dest-item ${isSelected ? 'selected' : ''}${item.shipped ? ' is-shipped' : ''}" onclick="selectShippoDestCustomItem(${masterIdx}, event)">
@@ -461,7 +461,7 @@ function filterShippoDestMenu() {
           <span class="custom-dest-item-title">${item.icon} ${escapeHtml(item.title)}</span>
           <span class="custom-dest-item-badge ${item.category}">${escapeHtml(item.catLabel)}</span>
         </div>
-        <div class="custom-dest-item-sub">${escapeHtml(item.sub)}${item.shipped ? '<span class="custom-dest-item-done">✓ shipped</span>' : ''}${countryWarning}${phoneWarning}</div>
+        <div class="custom-dest-item-sub">${escapeHtml(item.sub)}${item.shipped ? ' <span class="custom-dest-item-done">✓ shipped</span>' : ''}${countryWarning}${phoneWarning}</div>
         ${item.parcelSummary ? `<div class="custom-dest-item-parcel">📦 ${escapeHtml(item.parcelSummary)}</div>` : ''}
       </div>`;
   }).join('');
