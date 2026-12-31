@@ -67,7 +67,7 @@ import {
   _warmGeminiModelCache,
 } from './receipts.js';
 import { openM, closeM, confirmDialog } from '../lib/modal.js';
-import { renderShippingReconciliationWorklist } from './shipping.js';
+import { renderShippingReconciliationWorklist } from './shipping-orders.js';
 import { openReviewInbox } from './review-inbox.js';
 import { renderStripeFeesReport } from './stripe-fees.js';
 import { doubleKey } from '../lib/review-queue.js';
