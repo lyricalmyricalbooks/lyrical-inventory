@@ -1,9 +1,12 @@
 // The steps with copies and this device (app.js), through the same functions as the buttons on their own pages. Whatever
 // replaces records makes a fresh copy first, and stops when that copy could not be saved.
 import {
-  _ccFetchRates, _restoreBookStats, emptyBookRecords, keepSyncConflict, onlineCopies, openOnlineCopy, openSyncClashes, putBackEverything, putBackOneBook, readOnlineCopies, rebuildBookFromSheet, restateBook, restoreSyncConflict,
-  saveSafetyCopy, sheetRowsOf, sheetsUrl, showToast,
+  _ccFetchRates, emptyBookRecords, keepSyncConflict, openSyncClashes, rebuildBookFromSheet, restateBook, restoreSyncConflict, saveSafetyCopy,
+  sheetRowsOf, sheetsUrl, showToast,
 } from '../../main.js';
+import {
+  _restoreBookStats, onlineCopies, openOnlineCopy, putBackEverything, putBackOneBook, readOnlineCopies,
+} from '../../features/backups.js';
 import { BOOKS, states } from '../../core/store.js';
 import { loadReceiptFolderHandle, reclaimCloudReceipts } from '../../features/receipts.js';
 import { hasBackend } from '../../lib/cloud-api.js';
