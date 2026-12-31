@@ -27,8 +27,6 @@ import {
   TAX_CENTER,
   isAuthor,
   renderHist,
-  renderLedger,
-  renderStores,
   saveState,
   showToast,
   switchBook,
@@ -36,6 +34,8 @@ import {
   today,
 } from '../main.js';
 import { BOOKS, states, activeBook, withActiveBook } from '../core/store.js';
+import { renderLedger } from './bookshop-ledger.js';
+import { renderStores } from './bookshops.js';
 import { recordGratuity, unvoidHistEntry, voidHistEntry, writeOrderToLedger } from './sales-ledger.js';
 import { recordStoreReturn, recordStoreSale, shipToStore, voidStoreEntry } from './consignment-moves.js';
 import { TC_CATEGORIES, _tcGuessCategory, recordBusinessExpense } from './tax-entries.js';

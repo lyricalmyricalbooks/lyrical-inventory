@@ -1,7 +1,8 @@
 // Saves what a change card says (change-rules.js) once the owner has said yes, and takes it back. Every job goes through
 // the same function its own screen uses. What each one hands back is plain data for the journal: what Undo needs, and what
 // the record looked like once saved, so an Undo never writes over something done since.
-import { TAX_CENTER, recomputeAfters, saveState, settleLedgerSalePaid, sheetsUrl } from '../main.js';
+import { TAX_CENTER, recomputeAfters, saveState, sheetsUrl } from '../main.js';
+import { settleLedgerSalePaid } from '../features/bookshop-sales.js';
 import { BOOKS, states, withActiveBook } from '../core/store.js';
 import { editHistEntry, unvoidHistEntry, voidHistEntry } from '../features/sales-ledger.js';
 import { editStoreEntry, storeSalePrice, voidStoreEntry } from '../features/consignment-moves.js';

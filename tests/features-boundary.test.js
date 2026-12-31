@@ -175,12 +175,10 @@ const MAIN_IMPORT_BUDGET = {
   'tax-entries.js': 18,
   // Set at extraction: invoices read and write every book's state and its
   // ledger (BOOKS, BOOK_LIST, getBook, getState, states, saveState,
-  // ledgerById, settleLedgerSalePaid, renderLedger, renderHist), the book's
-  // accepted payment methods and link, the Consignment tab's section and count
-  // helpers and its payment dialog, the reminder sweep, and the Sheets URL
+  // renderHist), the book's accepted payment methods and link, the reminder sweep, and the Sheets URL
   // for the emailed copy; plus $ / showToast / today / the role and test-book
   // checks.
-  'invoices.js': 19,
+  'invoices.js': 12,
   // Set at extraction: the dashboard reads every book's state (BOOKS, getBook,
   // getState, states, saveState) and the author earnings and transfers, the
   // channel labels and colours, the live FX rate for a foreign payout, the
@@ -229,6 +227,10 @@ const MAIN_IMPORT_BUDGET = {
   'profit-settings.js': 5,
   'book-payments.js': 8,
   'settings-home.js': 9,
+  // Set at extraction, when the bookshops left main.js.
+  'bookshops.js': 5,
+  'bookshop-sales.js': 8,
+  'bookshop-ledger.js': 3,
 };
 
 const featureFiles = fs.existsSync(featureDir)
@@ -368,6 +370,9 @@ const MIN_EXPORTS = {
   'profit-settings.js': 12,
   'book-payments.js': 19,
   'settings-home.js': 5,
+  'bookshops.js': 22,
+  'bookshop-sales.js': 17,
+  'bookshop-ledger.js': 13,
   // Shipping's door (it loads on demand) and the few questions other screens ask about shipping while they draw.
   'shipping-door.js': 3,
   'taxcentre-door.js': 5,
@@ -511,7 +516,7 @@ describe('feature modules are the only home of what they own', () => {
         // guards the inverse: that the import block is real and non-empty.
         // New composed features may belong to another feature rather than
         // main.js. Check the actual owner without introducing a needless cycle.
-        const parent = { 'receipt-finder.js': 'receipts.js', 'fair-kit.js': 'fair-setup.js' }[file];
+        const parent = { 'receipt-finder.js': 'receipts.js', 'fair-kit.js': 'fair-setup.js', 'store-next-step.js': 'bookshops.js' }[file];
         const owner = parent ? fs.readFileSync(path.join(featureDir, parent), 'utf8') : mainJs;
         const prefix = parent ? './' : './features/';
         const m = owner.match(

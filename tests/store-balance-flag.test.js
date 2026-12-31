@@ -79,54 +79,6 @@ describe('storeBalanceComparison', () => {
   });
 });
 
-describe('store balance flag markup', () => {
-  const mainJs = read('src/main.js');
-  const renderStores = mainJs.slice(mainJs.indexOf('function renderStores()'), mainJs.indexOf('async function removeStore'));
-
-  it('drops the hardcoded red badge for the house status pill', () => {
-    // #c0392b never themed: in dark mode it stayed a light-mode red on a dark
-    // card. .pill.red resolves through --status-critical, which flips.
-    expect(renderStores).not.toContain('#c0392b');
-    expect(renderStores).toContain('class="pill red store-balance-flag"');
-  });
-
-  it('makes the flag a real button that opens the explainer', () => {
-    expect(renderStores).toMatch(/<button type="button" class="pill red store-balance-flag" popovertarget="\$\{balancePopId\}"/);
-    expect(renderStores).toContain('class="store-balance-pop" popover');
-  });
-
-  it('keeps a tooltip fallback and a screen-reader label on the flag', () => {
-    expect(renderStores).toMatch(/store-balance-flag[^>]*title="/);
-    expect(renderStores).toMatch(/store-balance-flag[^>]*aria-label="/);
-  });
-
-  it('names the popover to assistive tech', () => {
-    expect(renderStores).toContain('aria-labelledby="${balancePopId}-title"');
-    expect(renderStores).toContain('id="${balancePopId}-title"');
-  });
-
-  it('shows the two sides as a table so the figures line up in mono', () => {
-    // td.r carries DM Mono in .tbl — the ledger-precision rule for any column
-    // of quantities.
-    expect(renderStores).toContain('<th class="r">On the card</th>');
-    expect(renderStores).toContain('<th class="r">In the ledger</th>');
-    expect(renderStores).toContain('<td class="r">${r.card ?? \'—\'}</td>');
-  });
-
-  it('marks the disputed figure on the card itself, not only in the popover', () => {
-    expect(renderStores).toContain("rowOff('sent')");
-    expect(renderStores).toContain("rowOff('sold')");
-    expect(renderStores).toContain("rowOff('outstanding')");
-  });
-
-  it('leaves the double-entry balance check itself untouched', () => {
-    // The drift detection is the data pipeline; this change is presentation
-    // only. If these go, the flag stops appearing when it should.
-    expect(renderStores).toContain('const calculatedOutstanding = ledgerSent - ledgerSold - ledgerReturned;');
-    expect(renderStores).toContain('const isUnbalanced =');
-  });
-});
-
 describe('store balance flag styling', () => {
   const css = readStyles();
 

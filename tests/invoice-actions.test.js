@@ -14,12 +14,14 @@ const sales = () => [
 
 let app;
 let jobs;
+let openConsignPayment;
 const state = () => app.main.states[HARBOUR];
 const saved = () => app.cloud.lastSave(HARBOUR)?.state;
 
 beforeAll(async () => {
   app = await loadApp({ books: [makeBook({ id: HARBOUR, title: 'Harbour Lights', currency: 'CA$', listPrice: 40 })] });
   jobs = await import('../src/agent/invoice-actions.js');
+  ({ openConsignPayment } = await import('../src/features/bookshop-sales.js'));
 }, 30000);
 
 beforeEach(async () => {
@@ -91,7 +93,7 @@ describe('marking it paid', () => {
 
     await app.resetBook(HARBOUR, { stores: [{ ...STORE }], ledger: sales(), invoices: [], invoiceSeq: 0 });
     const again = await bill();
-    app.main.openConsignPayment({ kind: 'invoice', id: again.id, bookId: HARBOUR });
+    openConsignPayment({ kind: 'invoice', id: again.id, bookId: HARBOUR });
     app.window.confirmConsignPayment();
     await app.settle();
     expect(state().ledger.map((e) => [e.status, e.payment])).toEqual(bySelf.ledger.map((e) => [e.status, e.payment]));

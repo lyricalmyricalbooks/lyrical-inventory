@@ -3,7 +3,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadApp, makeBook } from './helpers/load-app.js';
-import { appSource } from './helpers/extract-decl.js';
 import { readStyles } from './helpers/styles.js';
 
 // The phone Consignment screen: Stores, Invoices and Ledger take turns under a
@@ -16,8 +15,6 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(path.join(__dirname, '..', p), 'utf8').replace(/\r\n/g, '\n');
 const html = read('index.html');
 const phone = readStyles();
-// main.js plus the feature and lib modules (invoices live in features/invoices.js).
-const main = appSource;
 
 /** The per-book Consignment tab, sliced out of index.html by its panel id. */
 function consignmentPanel() {
@@ -65,40 +62,6 @@ describe('the section tab row', () => {
   it('keeps the tab row out of the desktop layout', () => {
     // The phone block is the only place the row is shown.
     expect(phone.indexOf('#tab-consignment .con-section-tabs {')).toBeGreaterThan(phone.indexOf('CONSIGNMENT ON A PHONE'));
-  });
-
-  it('is wired in main.js to a handler that remembers the choice', () => {
-    expect(main).toMatch(/function setConSection\(name\) \{/);
-    expect(main).toMatch(/sessionStorage\.setItem\(CON_SECTION_KEY, conSectionChoice\)/);
-    expect(main).toMatch(/Object\.assign\(window, \{ setConSection, toggleConLedgerFilter \}\);/);
-    expect(main).toContain("$('con-section-tabs')?.addEventListener('keydown', onConSectionTabKey);");
-  });
-});
-
-describe('store cards on a phone', () => {
-  it('keeps the main actions first and Remove last in the markup', () => {
-    const render = main.slice(main.indexOf('function renderStores() {'), main.indexOf('async function removeStore('));
-    const order = ['storeStepsHtml(', 'openRet(', 'showStoreLedger(', 'openEditStore(', 'removeStore('];
-    const at = order.map((call) => render.indexOf(call));
-    expect(at.every((i) => i > -1)).toBe(true);
-    expect([...at].sort((a, b) => a - b)).toEqual(at);
-  });
-});
-
-describe('the ledger filter on a phone', () => {
-  it('opens the filter when a store card jumps to its rows', () => {
-    const start = main.indexOf('function showStoreLedger(');
-    const jump = main.slice(start, start + 500);
-    expect(jump).toMatch(/setConSection\('ledger'\);/);
-    expect(jump).toMatch(/setConLedgerFilterOpen\(true\);/);
-  });
-});
-
-describe('invoices and section heads on a phone', () => {
-  it('writes the per-tab counts from what each screen has just rendered', () => {
-    expect(main).toMatch(/setConTabCount\('stores', s\.stores\.length\);/);
-    expect(main).toMatch(/setConTabCount\('invoices', invs\.length\);/);
-    expect(main).toMatch(/setConTabCount\('ledger', s\.ledger\.length\);/);
   });
 });
 

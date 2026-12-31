@@ -2,8 +2,11 @@
 // unbilled sales, mark an invoice paid, and take either one back. The rules are
 // the invoice screen's own (features/invoices.js and lib/invoice-actions.js).
 import {
-  fetchHistoricalRate, fetchLiveRate, ledgerById, renderHist, renderLedger, renderStores, saveState, sheetsUrl, today,
+  fetchHistoricalRate, fetchLiveRate, renderHist, saveState, sheetsUrl, today,
 } from '../main.js';
+import { renderLedger } from '../features/bookshop-ledger.js';
+import { ledgerById } from '../features/bookshop-sales.js';
+import { renderStores } from '../features/bookshops.js';
 import { updateDash } from '../features/dashboard.js';
 import { BOOKS, states } from '../core/store.js';
 import { localDayPlus } from '../lib/calendar-day.js';
