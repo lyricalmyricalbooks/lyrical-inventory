@@ -245,6 +245,11 @@ const MAIN_IMPORT_BUDGET = {
   'stripe-reversals.js': 3,
   // It settles other people's records: the author transfers and settle-up links it calls are still main.js's.
   'stripe-watch.js': 10,
+  // Set at extraction, when the shipping costs page and postage matching left shipping.js, which loads them.
+  'shipping-costs.js': 5,
+  'shipping-prices.js': 4,
+  'shipping-ledger.js': 6,
+  'postage-match.js': 5,
   // Set at extraction, when the bookshops left main.js.
   'bookshops.js': 5,
   'bookshop-sales.js': 8,
@@ -396,6 +401,10 @@ const MIN_EXPORTS = {
   'stripe-reversals.js': 11,
   // Start it, run it now, the market-day summary, and the invoice its card opens.
   'stripe-watch.js': 4,
+  // Pages of the shipping screen; shipping.js, which loads on demand, hands on what their buttons ask for.
+  'shipping-prices.js': 18,
+  'shipping-ledger.js': 7,
+  'postage-match.js': 12,
   'bookshops.js': 22,
   'bookshop-sales.js': 17,
   'bookshop-ledger.js': 13,
@@ -501,7 +510,7 @@ describe('feature modules are the only home of what they own', () => {
   featureFiles.forEach(file => {
     describe(`src/features/${file}`, () => {
       const src = fs.readFileSync(path.join(featureDir, file), 'utf8');
-      const exportBlock = src.match(/export\s*\{([\s\S]*)\}\s*;?\s*$/);
+      const exportBlock = src.match(/export\s*\{([^{}]*)\}\s*;?\s*$/);
       const exported = exportBlock
         ? exportBlock[1].split(',').map(s => s.trim()).filter(Boolean)
         : [];
@@ -523,7 +532,7 @@ describe('feature modules are the only home of what they own', () => {
       // in tests/lazy-screens.test.js instead.
       const lazy = new RegExp(`lazyFeature\\(\\(\\) => import\\('\\./features/${file.replace('.', '\\.')}'\\)`).test(mainJs);
       // A tab loaded on demand by another feature (the bank check, by receipts.js; Year end, by taxcentre.js) or one of its pages.
-      const lazyOwner = { 'receipts.js': 'receipts-door.js', 'shipping.js': 'shipping-door.js', 'taxcentre.js': 'taxcentre-door.js', 'bank-check.js': 'receipts.js', 'bank-shop-paid.js': 'receipts.js', 'year-end.js': 'taxcentre.js', 'stock-count.js': 'year-end.js', 'gst-return.js': 'year-end.js', 'income-tax.js': 'year-end.js', 'author-slips.js': 'year-end.js', 'tax-pack.js': 'year-end.js' }[file];
+      const lazyOwner = { 'shipping-costs.js': 'shipping.js', 'shipping-prices.js': 'shipping.js', 'shipping-ledger.js': 'shipping.js', 'postage-match.js': 'shipping.js', 'receipts.js': 'receipts-door.js', 'shipping.js': 'shipping-door.js', 'taxcentre.js': 'taxcentre-door.js', 'bank-check.js': 'receipts.js', 'bank-shop-paid.js': 'receipts.js', 'year-end.js': 'taxcentre.js', 'stock-count.js': 'year-end.js', 'gst-return.js': 'year-end.js', 'income-tax.js': 'year-end.js', 'author-slips.js': 'year-end.js', 'tax-pack.js': 'year-end.js' }[file];
       const lazyInFeature = !!lazyOwner
         && !!fs.readFileSync(path.join(featureDir, lazyOwner), 'utf8').match(new RegExp(`(?:import\\(|from )'\\./${file.replace('.', '\\.')}'`));
 

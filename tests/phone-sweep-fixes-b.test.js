@@ -12,7 +12,6 @@ const read = (p) => readFileSync(path.join(__dirname, '..', p), 'utf8');
 const html = read('index.html');
 const phone = readStyles();
 const opencallJs = read('src/features/opencall.js');
-const shippingJs = read('src/features/shipping.js');
 
 const SECTION = '/* ─── SWEEP FIXES B (round 4) ─── */';
 
@@ -26,13 +25,10 @@ describe('sweep B phone section', () => {
   it('keeps the shipping header stacked and the sync button at full label height', () => {
     expect(phone).toMatch(/#ship-analysis-hub \.shipping-pnl-header > div:last-child \{[^}]*align-items: stretch/);
     expect(phone).toMatch(/#ship-bc-sync-btn \{[^}]*height: auto !important/);
-    expect(shippingJs).toContain('id="ship-bc-sync-btn"');
-    expect(shippingJs).toContain('Sync Big Cartel Shipping');
   });
 
   it('lets the shipping order search take the row so its placeholder is not cut off', () => {
     expect(phone).toMatch(/#ship-analysis-hub \.pill-search-input \{ width: 100%/);
-    expect(shippingJs).toContain('placeholder="Order #, name..."');
   });
 
   it('shortens the contributor search placeholder', () => {

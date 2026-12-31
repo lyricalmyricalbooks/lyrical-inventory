@@ -165,16 +165,7 @@ describe('the country pickers are built from the shared table', () => {
   });
 });
 
-describe('nothing classifies an order with the US-defaulting resolver', () => {
-  const shipping = fs.readFileSync(path.join(root, 'src/features/shipping.js'), 'utf8');
-
-  // normalizeCountryCode still ends in 'US' so the Shipping tab's own form has
-  // something selected. That default must never reach a region bucket again.
-  it('routes every region decision through shipmentRegion', () => {
-    expect(shipping).not.toMatch(/normalizeCountryCode\(o\.shipCountry/);
-    expect(shipping).toMatch(/shipmentRegion\(o\.shipCountry\)/);
-  });
-});
+// That an order's region never comes from the US-defaulting resolver is checked on the drawn page, in tests/shipping-costs-screen.test.js.
 
 describe('ISO-style "Name, Republic of" spellings', () => {
   it('reads "Korea, Republic of" as South Korea', () => {
