@@ -27,7 +27,7 @@ const measure = (phone) => {
 // Long names wrapping, book covers and the menu bar over the last row are how the app is meant to look. A phone moves a
 // table's heads out of sight, because each row carries its own labels. A chart's figures
 // sit beside their bars, and Add order stays in reach at the foot of its form.
-const FINE = /^OUTSIDE \S+ tr "|^(ELLIPSIS|WRAPBTN|NARROW |TALLWRAP [3-5] lines (b|span) )|bn-cover|by (button\.mnav-btn|span\.mnav-label|svg )|cf-chart-val|"＋ Add order"/;
+const FINE = /^OUTSIDE \S+ tr "|^(ELLIPSIS|WRAPBTN|NARROW |TALLWRAP [3-5] lines (b|span) )|bn-cover|by (nav\.mnav|button\.mnav-btn|span\.mnav-label|svg )|cf-chart-val|"＋ Add order"/;
 
 /** Words too close in colour to what is behind them. */
 const faint = () => {
