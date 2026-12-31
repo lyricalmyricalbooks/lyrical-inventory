@@ -1,5 +1,5 @@
 // Tax dates: only the ones that apply, on the right day, and gone once done.
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildAttentionSignals } from '../src/lib/attention-signals.js';
 import { dueText, taxDates, taxReminders, taxYear } from '../src/lib/tax-dates.js';
 import { loadApp, makeBook } from './helpers/load-app.js';
@@ -71,12 +71,28 @@ describe('ticking a date off', () => {
   }, 30000);
   beforeEach(() => { delete app.main.TAX_CENTER.taxDone; app.main.TAX_CENTER.gst = { registered: 'no' }; app.main.TAX_CENTER.incomeTax = { type: 'sole' }; });
 
-  it('remembers the day, and can be put back', () => {
+  it('puts the date back when the save fails, and never says it is done', async () => {
+    const save = vi.spyOn(window, '_fbSaveSettings').mockResolvedValue(false);
+    const said = [];
+    const watch = new MutationObserver(() => said.push(document.body.textContent));
+    watch.observe(document.body, { childList: true, subtree: true, characterData: true });
+    await dates.markTaxDone('pay:2026');
+    await Promise.resolve();
+    watch.disconnect();
+    expect(save).toHaveBeenCalledOnce();
+    save.mockRestore();
+    expect(app.main.TAX_CENTER.taxDone).toEqual({});
+    expect(dates.datesFor(2026).find((d) => d.id === 'pay:2026').done).toBe(false);
+    expect(said.some((t) => t.includes('That was not saved'))).toBe(true);
+    expect(said.some((t) => t.includes('✓ Done. You can undo it'))).toBe(false);
+  });
+
+  it('remembers the day, and can be put back', async () => {
     const { year, id } = { year: 2026, id: 'pay:2026' };
-    dates.markTaxDone(id);
+    await dates.markTaxDone(id);
     expect(app.main.TAX_CENTER.taxDone).toEqual({ [id]: app.main.today() });
     expect(dates.datesFor(year).find((d) => d.id === id).done).toBe(true);
-    dates.markTaxDone(id, false);
+    await dates.markTaxDone(id, false);
     expect(app.main.TAX_CENTER.taxDone).toEqual({});
   });
 });

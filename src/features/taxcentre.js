@@ -2199,6 +2199,9 @@ function tcPendingRemindIn(days) {
   el.value = localDayPlus(days, new Date(`${today()}T00:00:00`));
 }
 
+/** A pending expense for the trip that is open. */
+const openPendingForTrip = () => openPendingExpense(null, _tcOpenTripName);
+
 function openPendingExpense(id, prefillTrip) {
   const item = id ? _tcFindPending(id) : null;
   _tcPendingEditingId = item ? item.id : null;
@@ -6274,6 +6277,7 @@ export {
   openEditTripDetails,
   openNewTrip,
   addRecurringRateChange,
+  openPendingForTrip,
   openPendingExpense,
   openReceiptLightbox,
   openRecurringEditor,

@@ -133,14 +133,22 @@ async function download() {
   }
 }
 
+/** Shown at once, and again after the save, in case it had to be put back. */
+async function tick(id, done) {
+  const saved = markTaxDone(id, done);
+  redraw();
+  await saved;
+  redraw();
+}
+
 function wire() {
   if (wired) return;
   wired = true;
   registerActions({
     'pack.year': (el) => { year = Number(el.value); redraw(); },
     'pack.get': download,
-    'pack.done': (el) => { markTaxDone(el.dataset.id); redraw(); },
-    'pack.undone': (el) => { markTaxDone(el.dataset.id, false); redraw(); },
+    'pack.done': (el) => tick(el.dataset.id, true),
+    'pack.undone': (el) => tick(el.dataset.id, false),
     'pack.receipts': () => tcFilterLedgerByReceiptStorage('missing', true),
   });
 }

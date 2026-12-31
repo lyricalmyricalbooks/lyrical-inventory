@@ -172,6 +172,17 @@ describe('a counter receipt', () => {
   });
 });
 
+it('shows the stock of the book you pick when writing down a missing website order', async () => {
+  app.window.switchBook('bk');
+  app.main.states.bk.stock = 40;
+  app.main.states.other.stock = 7;
+  screen.openRecoverWebsiteOrder('shippo:e2');
+  expect(text($('rwo-stock-hint'))).toContain('Harbour Lights stock 40');
+  $('rwo-book').value = 'other';
+  screen.onRecoverWebsiteOrderBookChange();
+  expect(text($('rwo-stock-hint'))).toBe('Night Walks stock 7 → 6 after saving');
+});
+
 it('saves the price for one region without touching the others', async () => {
   app.window.switchBook('bk');
   app.window.switchTab('shipping');

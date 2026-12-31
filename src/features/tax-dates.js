@@ -26,17 +26,26 @@ function remindersNow() {
   return kept.list;
 }
 
-/** Tick a date off, or put it back. */
-function markTaxDone(id, done = true) {
-  if (TAX_CENTER._preview) { showToast('Your Tax Centre is still loading. Try again in a moment.', 'warn'); return; }
-  const before = TAX_CENTER.taxDone;
-  const next = { ...before };
-  if (done) next[id] = today(); else delete next[id];
+/** Set a date as done on `day`, or as still to do when there is no day. */
+function noteTaxDone(id, day) {
+  const next = { ...TAX_CENTER.taxDone };
+  if (day) next[id] = day; else delete next[id];
   TAX_CENTER.taxDone = next;
-  if (saveTaxCenter() === false) { TAX_CENTER.taxDone = before; showToast('That didn’t save. Try again.', 'err'); return; }
   kept = null;
   refreshAttentionSurfaces();
   renderTodayTax();
+}
+
+/** Tick a date off, or put it back. It changes straight away, and changes back if the save fails. */
+async function markTaxDone(id, done = true) {
+  if (TAX_CENTER._preview) { showToast('Your Tax Centre is still loading. Try again in a moment.', 'warn'); return; }
+  const before = TAX_CENTER.taxDone?.[id];
+  noteTaxDone(id, done ? today() : '');
+  if ((await saveTaxCenter()) === false) {
+    noteTaxDone(id, before);
+    showToast('That was not saved. Check your connection and try again.', 'err', 6000);
+    return;
+  }
   if (done) showToast('✓ Done. You can undo it in Tax Centre, Year end.', 'ok', 5000);
 }
 

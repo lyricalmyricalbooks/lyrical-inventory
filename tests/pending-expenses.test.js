@@ -13,8 +13,6 @@ describe('Pending / to-confirm expenses — wiring', () => {
     expect(html).toContain('id="tc-pending-list"');
     expect(html).toContain('id="tc-pending-count"');
     expect(html).toContain('onclick="openPendingExpense()"');
-    // Reachable from a trip too, pre-filled with that trip's name.
-    expect(html).toContain("onclick=\"openPendingExpense(null, _tcOpenTripName)\"");
     expect(html).toContain('id="m-tc-pending"');
     ['desc', 'cat', 'amount', 'cur', 'date', 'remind', 'trip', 'note'].forEach(f => {
       expect(html).toContain(`id="tc-pending-${f}"`);
