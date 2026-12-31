@@ -237,9 +237,14 @@ const MAIN_IMPORT_BUDGET = {
   // Set at extraction: a payment becomes a sale through the books' own save, at
   // the day's exchange rate; the rest is TAX_CENTER, isAuthor and today.
   'stripe-payments.js': 5,
-  // Set at extraction: the background check that records ready sales and its two
-  // switches stay in main.js until they move too, with the repaints and the jumps.
-  'payments-list.js': 10,
+  // 10 -> 7 when the background Stripe check moved out to stripe-watch.js and
+  // stripe-auto-sales.js: left are the repaint, the jumps, the save and the toast.
+  'payments-list.js': 7,
+  // Set at extraction, when the background Stripe check left main.js.
+  'stripe-auto-sales.js': 4,
+  'stripe-reversals.js': 3,
+  // It settles other people's records: the author transfers and settle-up links it calls are still main.js's.
+  'stripe-watch.js': 10,
   // Set at extraction, when the bookshops left main.js.
   'bookshops.js': 5,
   'bookshop-sales.js': 8,
@@ -387,6 +392,10 @@ const MIN_EXPORTS = {
   'stripe-links.js': 3,
   'stripe-payments.js': 16,
   'payments-list.js': 16,
+  'stripe-auto-sales.js': 14,
+  'stripe-reversals.js': 11,
+  // Start it, run it now, the market-day summary, and the invoice its card opens.
+  'stripe-watch.js': 4,
   'bookshops.js': 22,
   'bookshop-sales.js': 17,
   'bookshop-ledger.js': 13,

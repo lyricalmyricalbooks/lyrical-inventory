@@ -1811,7 +1811,7 @@ function announceNewBigCartelOrders(bcOrders = []) {
  *
  * Offered for reversal rather than reversed: only the publisher knows whether
  * the book came back. The void itself is the ledger's job and lives in
- * main.js (reverseStoreOrdersFromAlert); this finds them, marks each row so it
+ * stripe-reversals.js (reverseStoreOrdersFromAlert); this finds them, marks each row so it
  * is raised once, and says so.
  */
 function raiseStoreReversals(bcOrders = []) {
