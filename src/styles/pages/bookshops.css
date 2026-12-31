@@ -180,10 +180,15 @@
   .inv-c-store-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 }
 .store-head-who { flex: 1; min-width: 0 }
+.store-box { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 14px; padding: 11px 14px; border-radius: var(--os-r-small); background: var(--os-mint); color: var(--os-ink); font: 400 14px/1.45 var(--os-font) }
+.store-box .ic { flex: none; width: 18px; height: 18px; margin-top: 1px }
+.shop-box-text { margin: 0 0 10px; font: 400 15px/1.45 var(--os-font) }
+.shop-box-text.is-note { margin: 14px 0 0; font-size: 14px; color: var(--os-second) }
 @media (min-width: 769px) {
   .inv-c-num ~ .inv-c-cell { grid-row: 1 / span 2 }
   .store-card:last-child:nth-child(odd) > .store-head { grid-area: head }
   .store-card:last-child:nth-child(odd) > .store-kpis { grid-area: kpis; align-self: end }
+  .store-card:last-child:nth-child(odd) > .store-box { grid-column: 1 / -1 }
   .store-card:last-child:nth-child(odd) > .store-actions { grid-area: acts; align-items: center; align-self: end }
 }
 @media (max-width: 768px) {

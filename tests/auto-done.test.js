@@ -56,7 +56,8 @@ describe('a payment ticked off by itself', () => {
   });
   it.each([
     ['a cent off', row({ ...run, diffCents: 1 }), {}, 'Not the exact amount'],
-    ['two invoices alike', row(invoice, { candidates: [invoice, { ...invoice, id: 'inv:harbour:8' }] }), {}, 'Fits more than one thing'],
+    ['two invoices alike', row(invoice, { candidates: [invoice, { ...invoice, id: 'inv:harbour:8' }] }), {}, 'Fits two invoices'],
+    ['an invoice billed twice', row({ ...invoice, unsure: 'Has a sale that is on another invoice' }), {}, 'Has a sale that is on another invoice'],
     ['another shop for the same money', row(run, { candidates: [run, { ...invoice, storeName: 'Blue Heron' }] }), {}, 'Fits more than one thing'],
     ['no name on it', row(invoice, { store: '' }), {}, 'No name I recognize'],
     ['the wrong name on it', row(invoice, { store: 'Blue Heron' }), {}, 'No name I recognize'],

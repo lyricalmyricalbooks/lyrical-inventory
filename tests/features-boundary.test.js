@@ -363,6 +363,8 @@ const MIN_EXPORTS = {
   'author-slips.js': 2,
   'tax-pack.js': 1,
   'tax-dates.js': 4,
+  // One pop-up: start it, mark the shops' cards, count for the To-do list, open it.
+  'shop-box.js': 4,
   'year-end.js': 1,
   // The pictures in the Colophon tiles: only drawing, no records.
   'bento.js': 8,

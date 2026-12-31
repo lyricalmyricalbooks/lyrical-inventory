@@ -27,7 +27,7 @@ export const LEVELS = ['sure', 'likely', 'guess'];
 /** Answers it takes this many times, all the same, before a shop is "sure". */
 export const SURE_AFTER = 3;
 /** A charge above this is always asked about, however sure the guess. */
-export const ASK_ABOVE_DEFAULT = 150;
+export const ASK_ABOVE_DEFAULT = 250;
 /** Days a charge from a shop that usually sends a receipt waits for it. */
 export const RECEIPT_WAIT_DAYS = 7;
 

@@ -96,3 +96,17 @@ export function planBoxes({ books, states, notNow = {}, now = Date.now() }) {
   }
   return { boxes, late };
 }
+
+export const boxCopies = rows => rows.reduce((n, r) => n + r.qty, 0);
+
+/** "5 Harbour Lights, 3 Meadow Hymns" */
+export const boxLine = box => box.books.map(b => `${b.qty} ${b.title}`).join(', ');
+
+/** "sells 3 a month", "sells 1 or 2 a month", "sells 1 every 3 months" */
+export function paceWords(pace) {
+  if (!(pace > 0)) return 'none sold lately';
+  const every = Math.round(1 / pace);
+  if (pace < 0.75 && every > 1) return `sells 1 every ${every} months`;
+  const low = Math.floor(pace), part = pace - low;
+  return low && part > 0.25 && part < 0.75 ? `sells ${low} or ${low + 1} a month` : `sells ${Math.max(1, Math.round(pace))} a month`;
+}

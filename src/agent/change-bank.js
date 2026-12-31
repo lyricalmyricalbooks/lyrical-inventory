@@ -16,7 +16,7 @@ export const OPENING = 'Your bank lines are not open here. If a bank or card is 
 
 /** What a line can be, in the card's words. */
 const OUT = {
-  business: 'a business cost', split: 'part business', personal: 'personal', transfer: 'a transfer between your own accounts', cash: 'cash taken out', subscription: 'the charge of a subscription',
+  business: 'a business cost', split: 'part business', personal: 'personal', transfer: 'a transfer between your own accounts', cash: 'cash taken out', author: 'a payment to an author', subscription: 'the charge of a subscription',
 };
 const IN = {
   payout: 'sales paid out to you', consignment: 'a shop paying you', debt_repayment: 'an author paying you back', other_income: 'other income', refund: 'a refund', transfer_in: 'a transfer between your own accounts',

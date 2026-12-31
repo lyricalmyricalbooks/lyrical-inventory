@@ -17,7 +17,7 @@ let deps, costs, sale, store;
 async function mount(lines, saved = {}) {
   vi.resetModules();
   localStorage.clear();
-  localStorage.setItem(KEY, JSON.stringify({ lines, links: {}, answers: {}, who: {}, rules: [], cursors: {}, ...saved }));
+  localStorage.setItem(KEY, JSON.stringify({ lines, links: {}, answers: {}, who: {}, rules: [], cursors: {}, prefs: { auto: { startedOn: '2026-01-01', choice: 'off', at: 1 } }, ...saved }));
   const { mountBankCheck } = await import('../src/features/bank-check.js');
   const host = document.createElement('div');
   document.body.replaceChildren(host);

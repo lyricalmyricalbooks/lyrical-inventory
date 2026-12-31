@@ -140,7 +140,7 @@ export function assignUnlinkedBankLines(subscriptions = [], bankData = null, exp
     if (lineId && (linkedLineIds.has(lineId) || copies.has(line.id))) continue;
     const ans = answerOf(answers, line.id);
     const link = links[line.id];
-    if (['personal', 'transfer', 'cash', 'none', 'business', 'split', 'multi_split', 'review'].includes(ans)) continue;
+    if (['personal', 'transfer', 'cash', 'author', 'none', 'business', 'split', 'multi_split', 'review'].includes(ans)) continue;
     if (link === 'none' || link === 'nomatch' || (link && activeExpenseIds.has(String(link)))) continue;
 
     const lineCur = upper(line.currency || 'CAD');
@@ -265,7 +265,7 @@ export function collectSubscriptionEvidence(sub, {
     if (lineId && (seenLineIds.has(lineId) || covCopies.has(line.id))) continue;
     const ans = answerOf(answers, line.id);
     const link = links[line.id];
-    if (['personal', 'transfer', 'cash', 'none'].includes(ans) || link === 'none' || link === 'nomatch') continue;
+    if (['personal', 'transfer', 'cash', 'author', 'none'].includes(ans) || link === 'none' || link === 'nomatch') continue;
 
     const identity = bankIdentity(line, s);
     if (!identity) continue;
@@ -750,7 +750,7 @@ export function detectUntrackedSeries({ subscriptions = [], bankData = null, dis
   const eligible = cov.lines.filter(line => {
     if (!line || !(line.amount > 0) || !parseYmd(line.date)) return false;
     const ans = answerOf(answers, line.id);
-    if (['personal', 'transfer', 'cash', 'none', 'subscription'].includes(ans)) return false;
+    if (['personal', 'transfer', 'cash', 'author', 'none', 'subscription'].includes(ans)) return false;
     if (links[line.id] === 'none') return false;
     if (pairs.has(line.id) || bankSaysTransfer(line)) return false;
     return !subs.some(sub => {

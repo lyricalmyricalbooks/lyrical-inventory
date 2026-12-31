@@ -5156,6 +5156,20 @@
   <div class="modal-footer"><button class="btn" onclick="attemptCloseModal('send-books')">Cancel</button><button class="btn gold" onclick="confirmSend()">Send books</button></div>
 </div></div>
 
+<div class="overlay" id="m-shop-box" style="display:none;"><div class="modal" role="dialog" aria-modal="true">
+  <div class="modal-title">
+    <div class="modal-title-left">
+      <span class="modal-title-badge" aria-hidden="true">📦</span>
+      <span>A box for <span id="shop-box-name"></span></span>
+    </div>
+    <button type="button" class="btn tx modal-close-btn" onclick="attemptCloseModal('shop-box')" aria-label="Close dialog" title="Close (Esc)">✕</button>
+  </div>
+  <p class="shop-box-text" id="shop-box-more"></p>
+  <div id="shop-box-rows"></div>
+  <p class="shop-box-text is-note" id="shop-box-note" role="status"></p>
+  <div class="modal-footer"><button type="button" class="btn" data-action="box.not">Not this time</button><button type="button" class="btn" id="shop-box-print" data-action="box.print">Print packing list</button><button type="button" class="btn gold" id="shop-box-send" data-action="box.send">Send books</button></div>
+</div></div>
+
 <div class="overlay" id="m-bulk-send" style="display:none;"><div class="modal" role="dialog" aria-modal="true">
   <div class="modal-title">
     <div class="modal-title-left">

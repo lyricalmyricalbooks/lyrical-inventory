@@ -7,14 +7,14 @@
 // For the first two weeks it only shows what it would have done.
 
 import { currencyCode } from './bank-ledger.js';
-import { SURE_AFTER, shopKey } from './bank-brain.js';
+import { ASK_ABOVE_DEFAULT, SURE_AFTER, shopKey } from './bank-brain.js';
 import { etransferRecipient, isEtransferOut, recipientLabel } from './bank-sort.js';
 import { dayMs, localDay, localDayPlus } from './calendar-day.js';
 import { toCents } from './cents.js';
 import { normalizeRuleText } from './expense-rules.js';
 
 /** A cost over this is asked about until the owner picks another limit. */
-export const AUTO_LIMIT = 250;
+export const AUTO_LIMIT = ASK_ABOVE_DEFAULT;
 export const TRIAL_DAYS = 14;
 const REMEMBER = 12;      // the last charges a shop's usual amount is read from
 const DOUBLE_DAYS = 3;    // the same amount at the same shop this close may be a double
@@ -79,7 +79,7 @@ export function judgeCharge(item, { history = new Map(), usual = new Map(), doub
   if (suggest.level !== 'sure' || !suggest.category || suggest.category === 'Other') return no('Needs a category');
   if (!h.cats?.[suggest.category]) return no('Filed more than one way before');
   const cents = toCents(line.amount), past = usual.get(`${shopKey(line)}|${curOf(line)}`);
-  if (past && past.length >= SURE_AFTER && cents > Math.max(...past) * 1.25) return no('More than usual');
+  if (past && past.length >= SURE_AFTER && cents > Math.max(...past) * 1.25) return no(cents > Math.max(...past) * 3 ? 'Far more than usual' : 'More than usual');
   if (!nearUsual(cents, past)) return no('Not the usual amount');
   if (!(Number(limit) >= 0) || cents > toCents(limit)) return no('Over your limit');
   if (doubles.has(line.id) || inBooks(line)) return no('May be a double');
@@ -108,7 +108,8 @@ export function judgeDeposit(row, { putBack = false } = {}) {
   if (!m) return no('Nothing it fits');
   if (m.diffCents !== 0 || m.complete === false) return no('Not the exact amount');
   const rivals = (row.candidates || []).filter(c => c !== m && c.diffCents === 0 && c.kind !== 'expense_refund' && !sharesRecord(c, m) && !sameDebt(c, m));
-  if (rivals.length) return no('Fits more than one thing');
+  if (rivals.length) return no([m, ...rivals].every(x => x.kind === 'invoice') ? `Fits ${rivals.length === 1 ? 'two' : rivals.length + 1} invoices` : 'Fits more than one thing');
+  if (m.unsure) return no(m.unsure);
   if (row.proc?.processor === 'stripe') return m.score >= 98 && (m.items || []).every(i => i.card) && m.items?.length ? yes('Adds up to the cent') : no('Not sure which sales');
   if (m.kind === 'invoice' || (m.answer === 'consignment' && SALES.includes(m.kind))) {
     const store = storeOf(m);

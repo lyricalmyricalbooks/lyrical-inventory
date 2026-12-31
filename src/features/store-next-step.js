@@ -26,7 +26,7 @@ function storeStepsHtml(st, cur) {
   const id = escapeHtml(JSON.stringify(st.id));
   const owes = st.amountOwed > 0 && invoicesVisibleHere();
   return `${owes ? `<button type="button" class="btn sm gold" data-action="store.ask" data-store="${escapeHtml(st.id)}">Ask for ${escapeHtml(fmt(st.amountOwed, cur))}</button>` : ''}`
-    + `<button type="button" class="btn sm${owes ? '' : ' gold'}" onclick="openSend(${id})">Send books</button>`
+    + `<button type="button" class="btn sm${owes ? '' : ' gold'}" data-send-to="${escapeHtml(st.id)}" onclick="openSend(${id})">Send books</button>`
     + `<button type="button" class="btn sm" onclick="openSale(${id})" ${st.outstanding ? '' : 'disabled'}>Record sale</button>`;
 }
 
