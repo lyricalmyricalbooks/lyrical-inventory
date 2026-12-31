@@ -11,6 +11,7 @@ The one guide for every AI helper working on the shop's inventory app. Edit rule
 npm ci                 # install (Node 24 per .nvmrc; npm, package-lock.json)
 npm run dev            # Vite dev server
 npm test               # Vitest, once (tests/*.test.js); npm run test:watch to watch
+npm run test:rules     # who can read and write what, against the real rules engines (needs Java; CI runs it when a rules file changes)
 npm run lint           # ESLint over src
 npm run lint:contrast  # colour-contrast ratchet (scripts/contrast-baseline.json)
 npm run lint:tokens    # design-token ratchet (scripts/token-baseline.json)
@@ -27,7 +28,7 @@ On Windows PowerShell, use `npm.cmd` in place of `npm` if scripts are blocked.
 CI (`.github/workflows/ci.yml`) runs lint, lint:contrast, lint:buttons, typecheck, test, build and check:size on every PR, and e2e when a changed file
 can affect the app (its `changes` job). `ready to merge` is green when all of them passed; a skipped e2e counts as passed. There is also a weekly
 "Calendar check" (`scripts/check-staleness.mjs`) that warns when Node or the CDN-loaded Firebase SDK goes stale.
-`deploy.yml` publishes `main` to GitHub Pages. It can fail silently after a merge ("artifact not found"), so check the deploy run after merging.
+`deploy.yml` publishes `main` to GitHub Pages once CI has passed on it, so a red `main` is not live. It can fail silently after a merge ("artifact not found"), so check the deploy run after merging.
 
 ## Layout
 
