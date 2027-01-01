@@ -87,6 +87,13 @@ describe('ticking a date off', () => {
     expect(said.some((t) => t.includes('✓ Done. You can undo it'))).toBe(false);
   });
 
+  it('pressed Done then Undo with neither saved, goes back to not done', async () => {
+    const save = vi.spyOn(window, '_fbSaveSettings').mockResolvedValue(false);
+    await Promise.all([dates.markTaxDone('pay:2026'), dates.markTaxDone('pay:2026', false)]);
+    save.mockRestore();
+    expect(app.main.TAX_CENTER.taxDone).toEqual({});
+  });
+
   it('remembers the day, and can be put back', async () => {
     const { year, id } = { year: 2026, id: 'pay:2026' };
     await dates.markTaxDone(id);
