@@ -11,13 +11,14 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
+import { readScreen } from './helpers/features.js';
 import { loadApp, makeBook } from './helpers/load-app.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const read = (rel) => readFileSync(path.join(here, '..', rel), 'utf8');
 const qrJs = read('src/features/payment-qr.js');
-const customersJs = read('src/features/customers.js');
-const intelJs = read('src/features/intel.js');
+const customersJs = readScreen('customers');
+const intelJs = readScreen('intel');
 const indexHtml = read('index.html');
 
 describe('QR codes: a book without a payment link', () => {
@@ -72,10 +73,10 @@ describe('Intelligence: the acknowledged privacy note becomes one line', () => {
 
   it('shows the line only after acknowledgement and keeps the card hidden until Details is opened', () => {
     expect(intelJs).toMatch(/const accepted = disclosureAccepted\(\);/);
-    expect(intelJs).toMatch(/gate\.hidden = accepted && !intelPrivacyDetailsOpen;/);
+    expect(intelJs).toMatch(/gate\.hidden = accepted && !intel\.intelPrivacyDetailsOpen;/);
     expect(intelJs).toMatch(/privacyLine\.hidden = !accepted;/);
     expect(intelJs).toMatch(/function toggleIntelPrivacyDetails\(\)/);
-    expect(intelJs).toMatch(/intelPrivacyDetailsOpen = false;\s*\n\s*const gate/);
+    expect(intelJs).toMatch(/intel\.intelPrivacyDetailsOpen = false;\s*\n\s*const gate/);
   });
 });
 

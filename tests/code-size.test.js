@@ -1,6 +1,6 @@
 // A file or a function that keeps growing ends up as the one nobody dares change. A file holds 1,000 lines at most and a
-// function 150 of its own (the functions written inside it are counted apart). The few bigger ones are listed with their
-// limit, and a limit only ever goes down: split some of it out instead of raising one.
+// function 150 of its own (the functions written inside it are counted apart). No file is over, so there is no list of
+// files to add to: split instead. The two bigger functions are listed with their limit, which only ever goes down.
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseAst } from 'vite';
@@ -12,26 +12,6 @@ const FUNCTION = 150;
 /** A listed limit this far above the real size has to come down with it. */
 const SLACK = 100;
 
-const BIG_FILES = {
-  'lib/carriers/canadapost.js': 3250,
-  'features/receipt-finder.js': 2350,
-  'agent/month-end-review.js': 2050,
-  'features/dashboard.js': 1750,
-  'features/website-link.js': 1750,
-  'features/pos.js': 1700,
-  'features/tax-entries.js': 1600,
-  'features/customers.js': 1550,
-  'features/intel.js': 1500,
-  'features/email-receipts.js': 1350,
-  'lib/ledger-checks.js': 1350,
-  'features/canadapost-labels.js': 1250,
-  'features/shipping-costs.js': 1250,
-  'lib/website-link.js': 1200,
-  'agent/mcp-bridge.js': 1200,
-  'lib/publisher-intel-tools.js': 1150,
-  'features/receipt-batch.js': 1100,
-  'features/stripe-fees.js': 1050,
-};
 /** Both only join up the parts of the assistant. */
 const BIG_FUNCTIONS = { 'agent/desk.js mount': 200, 'agent/home.js createHome': 175 };
 
@@ -78,7 +58,7 @@ function compare(sizes, usual, listed) {
 }
 
 it('no file grows past its limit', () => {
-  expect(compare(files.map((f) => [f, read(f).split('\n').length - 1]), FILE, BIG_FILES)).toEqual([]);
+  expect(compare(files.map((f) => [f, read(f).split('\n').length - 1]), FILE, {})).toEqual([]);
 });
 
 it('no function grows past its limit', () => {

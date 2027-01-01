@@ -181,10 +181,10 @@ describe('posOnHandFor', () => {
 });
 
 describe('posStockLines', () => {
-  const build = (posCart, books, onHand = {}) => buildHarness({
+  const build = (cart, books, onHand = {}) => buildHarness({
     names: ['posStockLines'],
     deps: {
-      posCart,
+      till: { cart },
       posResolveBook: id => books[id] || null,
       posOnHandFor: id => (id in onHand ? onHand[id] : null),
     },

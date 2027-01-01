@@ -36,6 +36,7 @@ export interface Screens {
   openEditExpense: typeof import('../features/tax-entries.js').openEditExpense;
   refreshAttentionSurfaces: typeof import('../features/todo-screens.js').refreshAttentionSurfaces;
   noteBookAddedFromWebsite: typeof import('../features/website-link.js').noteBookAddedFromWebsite;
+  noteWebsiteTodo: typeof import('../features/website-link.js').noteWebsiteTodo;
   renderWebsiteLinkCard: typeof import('../features/website-link.js').renderWebsiteLinkCard;
   // Offered by Shipping, the Tax Centre and Receipts when each is loaded.
   closeCanadaPostLabelModal: typeof import('../features/canadapost-labels.js').closeCanadaPostLabelModal;

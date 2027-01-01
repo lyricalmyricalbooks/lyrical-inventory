@@ -27,7 +27,7 @@ beforeEach(() => {
 const $ = (id) => document.getElementById(id);
 
 function posApi() {
-  const src = slice('function posSyncReviewBar', 'function posMobileView');
+  const src = ['posSyncReviewBar', 'posSyncPaymentSeg', 'posPickPayment'].map((name) => `${slice(`function ${name}`, '\n}\n')}\n}`).join('\n');
   return new Function('$', `${src}; return { posSyncReviewBar, posSyncPaymentSeg, pick: posPickPayment };`)($);
 }
 

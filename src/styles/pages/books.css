@@ -745,7 +745,7 @@ html:has(.publisher-action-banner[style*="flex"]) #dash-pending-approvals-alert 
 @media (max-width: 768px) {
   #book-context-dash .book-context-title { font-size: 19px }
   #book-context-dash .bn-cover { width: 60px; padding: 9px 8px }
-  #book-context-dash .bn-cover b { font-size: 8.5px; overflow-wrap: normal }
+  #book-context-dash .bn-cover b { font-size: 8.5px; /* token-ok: lettering on a small cover */ overflow-wrap: normal }
   #book-context-dash :is(.bn-cover small, .dash-price) { display: none }
 }
 .ps-ledger-card { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--os-gap); margin: 0; padding: 0; border: 0; border-radius: 0; background: none; overflow: visible; --on: inherit }

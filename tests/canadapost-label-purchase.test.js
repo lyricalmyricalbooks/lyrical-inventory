@@ -320,7 +320,8 @@ describe('The ledger records what Canada Post charged, not what was quoted', () 
 
 describe('label creation refuses to guess a Canada Post endpoint', () => {
   it('sends a purchase to the endpoint registry rather than building a path inline', async () => {
-    const libSrc = fs.readFileSync(path.join(root, 'src/lib/carriers/canadapost.js'), 'utf8');
+    const dir = path.join(root, 'src/lib/carriers');
+    const libSrc = fs.readdirSync(dir).filter((f) => f.startsWith('canadapost')).map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n');
     expect(libSrc).toMatch(/resolveShipmentEndpoint\(\{/);
     // The retired path shape must not reappear as a live call site.
     expect(libSrc).not.toMatch(/\$\{[^}]*baseUrl\}\/rs\//);

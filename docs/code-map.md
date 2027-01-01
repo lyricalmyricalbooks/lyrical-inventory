@@ -122,7 +122,10 @@ One file per screen or job.
 - `bookshop-ledger.js` The consignment ledger under the bookshops: the table, its filter, its totals and its spreadsheet, and the Stores / Invoices / Ledger tabs a phone shows
 - `bookshop-sales.js` What a bookshop sells, sends back and pays, and keeping its ledger rows, the order history and its invoices saying the same thing
 - `bookshops.js` The Consignment tab's bookshops: their cards, adding, editing and removing one, and sending books to one shop or to several at once
-- `canadapost-labels.js` Canada Post labels: buying one, showing, printing and downloading it, the past labels list, voiding, and handing the day's labels over
+- `canadapost-labels-after.js` What happens once a label is bought: the order is marked shipped, its cost is filed and the label is shown
+- `canadapost-labels-request.js` Reading the Shipping form for a label: both addresses, the parcel, customs, and what is missing
+- `canadapost-labels-window.js` The window a label opens in: seeing it, printing it, saving it, and the labels bought before
+- `canadapost-labels.js` Canada Post labels on the Shipping page: buying one, and cancelling or sending the day’s list
 - `canadapost-rates.js` Canada Post prices for the parcel in the form, and the card they show on
 - `carrier-accounts.js` Which couriers are connected, from the keys saved in Settings
 - `cash-flow.js` The cash-flow chart and the month picked on it
@@ -133,15 +136,37 @@ One file per screen or job.
 - `consignment-table.js` What every bookshop holds and owes, over every book: the table on All books
 - `cost-drop.js` Dropping a receipt file on a cost, or on the Log a business expense form
 - `cost-gaps.js` Costs with no record, costs that look misfiled, and the categories panel
+- `customers-buyers.js` Customers: everyone who has bought, once each, put together from the books, waiting website orders and Stripe
+- `customers-filters.js` Customers: which buyers are being looked at: the five filters, and the strip that says who they leave
+- `customers-mailing-clicks.js` Customers: joining, leaving and unsubscribing, and the typing help beside the newsletter list's email box
+- `customers-mailing.js` Customers: the newsletter list itself: who is on it, keeping it, and drawing it
+- `customers-newsletter-send.js` Customers: sending a newsletter: who gets it, a test copy, the paced sending, and trying one again
+- `customers-newsletter-write.js` Customers: writing a newsletter: the form, its preview, and keeping it as a draft
+- `customers-newsletters.js` Customers: the newsletters kept here, drafts and sent, and the two lists that show them
+- `customers-page.js` Customers: the page: its three tabs, the table of buyers, and the filters as they are pressed
+- `customers-share.js` Customers: taking people out of the app: copying addresses, a Gmail draft to them, and the spreadsheets
 - `customers-stat.js` How many people have bought, and how many came back: the line on All books
-- `customers.js` Customers — the Customers tab: the de-duplicated buyer list and its filters, the opt-out (suppression) list, the curated mailing list, and in-app email campaigns (drafts, test sends, the paced send loop and its retry list)
+- `customers-stripe.js` Customers: bringing in the people who paid by card, from Stripe
+- `customers-unsubscribed.js` Customers: who has unsubscribed, and reading the customer lists from the cloud without losing this device's changes
+- `customers.js` Customers — what the rest of the app asks of the Customers tab: the de-duplicated buyer list and its filters, the opt-out (suppression) list, the curated mailing list, and in-app email campaigns (drafts, test sends, the paced send loop and…
 - `customs.js` Parcels leaving the country: who pays the duty, the customs form's figures, the Zonos declaration and what the shop still needs before a real label
-- `dashboard.js` The per-book dashboard: the headline numbers and channel mix (updateDash), the stock drift banner and allocation bar, the expenses and break-even blocks, the author's profit tiers, and the author money card that sits on it — what is owed…
+- `dashboard-costs.js` What a book cost to make, and how far its sales have paid that back
+- `dashboard-payout-form.js` The form that records a payment to an author
+- `dashboard-payout-list.js` The payments an author was sent and the ones they asked for, as a list
+- `dashboard-payouts.js` The payments made to an author: saving one, taking one out, and asking for one
+- `dashboard-sales.js` The sales of a book for its overview: by channel, and what counts as earned
+- `dashboard-settle.js` Settling up with an author: the agreed amount, sharing it, and writing it down
+- `dashboard-share.js` The author’s share of a book on its overview: what is owed, and the card that says so
+- `dashboard.js` The overview of one book: its stock, its sales by channel and its costs
 - `edit-entry.js` Correcting a sale or a consignment line: the Edit pop-up, its save, voiding it, and counting stock again from the history
 - `email-parts.js` The parts of an email a receipt can be read from: its words, its attachments, or the email itself kept as a page
 - `email-receipt-read.js` Reading the receipts out of the ticked emails
 - `email-receipt-state.js` What the email receipt screens share while the app is open: the emails found, the ones ticked, and the receipts read from them that still wait for a look
-- `email-receipts.js` The Email receipts window: pasting or dropping an email, the receipts waiting for a look, and filing them as expenses
+- `email-receipts-drafts.js` The list of receipts to check before they are filed: its fields and its ticks
+- `email-receipts-file.js` Filing the checked receipts as costs, each with its files, and never twice
+- `email-receipts-inbox.js` Receipts the Gmail add-on sent over: watching for new ones and turning each into a draft
+- `email-receipts-tabs.js` The tabs of the receipts window: found in Gmail, pasted in, and the bank check
+- `email-receipts.js` Receipts that came by email: the window they are checked in, its tabs, and the bank check that opens from it
 - `expense-card.js` The book page's card of expenses an author is waiting to be paid back
 - `expense-form.js` The expense form, and dropping a receipt file on it
 - `fair-kit.js` Fair kit — the paper a stall needs: the packing list, the price sign, the pay-by-phone codes and the tally sheet, and the one window they print from
@@ -154,7 +179,11 @@ One file per screen or job.
 - `help-page.js` The Help page: two guides (artist and publisher) on one page, plus a word search
 - `history-page.js` A book's History: every sale and consignment movement in date order, searched, filtered and checked against the book's totals
 - `income-tax.js` Tax Centre › Year end › Income tax: the year on the CRA's own lines, with the sales, costs and author payments behind each one
-- `intel.js` The Intelligence panel — ask the books a question in plain English
+- `intel-apply.js` Changing records the AI suggested, after the owner says yes, and taking it back
+- `intel-cards.js` The cards that do something: a plan to approve, a button to press, a record to keep
+- `intel-state.js` The conversation with the AI: keeping it, and which AI answers
+- `intel-view.js` Drawing the chat: what was said, the cards under it, and the starters
+- `intel.js` The AI chat: asking a question, and what comes back
 - `inventory-valuation.js` Inventory valuation — the publisher's stock-asset report (cost basis and retail value of every unsold copy, on hand and out on consignment), its CSV and printable versions, and the inventory adjustment form that records a write-off or a…
 - `invoices-form.js` Writing an invoice: who it is for, its number, its dates and its discount
 - `invoices-lines.js` The lines of the invoice being written, its discount, and what it adds up to
@@ -199,6 +228,15 @@ One file per screen or job.
 - `pending-expenses.js` Costs still to confirm: adding, snoozing and confirming them
 - `phone-forms.js` Forms: a choice of a few becomes a row of buttons (everywhere with data-seg-wide, otherwise on a phone), a count gets less and more buttons, and on a phone long parts fold away
 - `pos-books.js` Register-only books: books that exist only at the Point of Sale (a zine, a friend's title on the table) with their own price, accent and Stripe payment link
+- `pos-cart.js` The register: what is in the cart, what each line costs, and what is left on the table
+- `pos-codes.js` The register: payment codes a customer scans, for the whole sale or one line
+- `pos-fair-day.js` The register at a book fair: opening today's sales, the fair's name, and the summary to share
+- `pos-fair.js` The register at a book fair: the tiles, the amount to take, and the day so far
+- `pos-money.js` The register: its currencies, its exchange rates, and how an amount is written
+- `pos-page.js` The register: drawing the page: the books, the cart and the total
+- `pos-price.js` The register: changing the price of one line, and the exchange rates
+- `pos-sale.js` The register: a sale written into the books, and its receipt
+- `pos-state.js` The register: what it is holding right now, and the books it can sell
 - `pos.js` The register: the Point of Sale tab and Fair Mode on a phone
 - `postage-import.js` Bringing in postage bought through Shippo: labels, receipts, refunds and what each one really cost, by hand or by the check that runs while the app is open
 - `postage-links.js` Which order each postage cost belongs to: linking, setting aside, clearing copies of the same label, and recording a website order the books are missing
@@ -209,12 +247,26 @@ One file per screen or job.
 - `profit-settings.js` Settings, Books and profit: how a book's sales are shared with its author, stage by stage, with a try-it-out preview
 - `quick-log.js` Quick log: say (or type) what happened — "log a gratuity for the Hound" — check the card, press Log it
 - `receipt-ai.js` Asking the AI to read a receipt: preparing the picture, the questions, and making sense of the answer
-- `receipt-batch.js` Entering many receipts at once
+- `receipt-batch-read.js` Reading the receipts with the AI, a few at a time
+- `receipt-batch-rows.js` Drawing the rows of the window and what each one still needs
+- `receipt-batch-save.js` Saving the receipts: the business ledger or the book they belong to
+- `receipt-batch-state.js` The receipts in the window, and the facts about one: its book, its currency, whether it is already filed
+- `receipt-batch.js` Many receipts at once: the window, adding files and rows, and the changes made to all of them
 - `receipt-camera.js` Taking a picture of a receipt with the camera
 - `receipt-duplicates.js` Whether a receipt is for a cost that is already in the books
 - `receipt-export.js` Downloading every receipt as one ZIP
 - `receipt-files.js` Where a receipt's file is kept: this device, the receipt folder and the cloud, and opening it again
-- `receipt-finder.js` Receipts found in Gmail: the search, the list to check, and filing them as costs
+- `receipt-finder-aside.js` The emails that held no receipt, the senders that are always or never read, and links to open by hand
+- `receipt-finder-connection.js` The connection to Gmail and to the reader: signing in, checking both, and what the page says about them
+- `receipt-finder-draft.js` One receipt that was found: its fields, its checks and the charge it was paid with
+- `receipt-finder-file.js` Filing a found receipt as a cost, now or once back online, and its files
+- `receipt-finder-press.js` What each button and field of the page does
+- `receipt-finder-progress.js` What a scan is doing and how it went: the bar, the report and the emails that could not be read
+- `receipt-finder-scan.js` Reading the emails: the search, a few at a time, and reading some again
+- `receipt-finder-setup.js` Settings of the finder: the reader it uses, the daily check, the senders and trying it out
+- `receipt-finder-state.js` What the receipt finder holds: the receipts found, what was read, and saving both
+- `receipt-finder-view.js` Drawing the page: its numbers, its piles and the list
+- `receipt-finder.js` Receipts found in Gmail: opening the page, and the services other screens ask it for
 - `receipt-folder.js` The receipt folder on this computer: connecting it, asking for permission again, and relinking files it lost
 - `receipt-organizer.js` Loose scans in the receipt folder: reading them and filing each one with its expense
 - `receipt-reclaim.js` Moving receipts from the cloud to this computer's folder, and the list of uploads still waiting
@@ -237,7 +289,9 @@ One file per screen or job.
 - `sheets-simulator.js` Google Sheets sandbox simulator — what the practice (test) book writes to instead of a real spreadsheet
 - `ship-form-values.js` What the label form holds: the address parcels are sent from, and whether anything has changed since prices were asked for
 - `ship-queue.js` Orders waiting to be posted, and the list of addresses the form can be filled in from
-- `shipping-costs.js` The shipping costs page: what customers paid for shipping against what postage cost, its filters, the by-hand fixes to an order's postage, and the profit, carrier, region and weight tables
+- `shipping-costs-charts.js` The shipping numbers and their charts: by carrier, by region and by weight
+- `shipping-costs-edit.js` Correcting an order’s shipping: what was paid, what it cost, which label it was, and setting it aside
+- `shipping-costs.js` What shipping cost against what the customer paid: the page itself and its file
 - `shipping-door.js` The way in to Shipping (./shipping.js), the app's largest screen
 - `shipping-filters.js` Which orders the postage page is showing: its filters, its search and its page number
 - `shipping-followups.js` After an order is recorded: orders still waiting to be posted, and whether what customers pay for shipping covers what it costs
@@ -253,7 +307,11 @@ One file per screen or job.
 - `stock-transfer.js` Moving copies between the publisher's shelf and the author's
 - `store-next-step.js` The black button on a shop's card: the one next step for that shop
 - `stripe-auto-sales.js` Card payments that record themselves: which ones may, writing them, the switch that turns it off, and the card-reader payments still to match
-- `stripe-fees.js` Stripe fees: the yearly Stripe fees report (balance transactions pulled from Stripe and totalled by year and currency), filing those fees into the Tax Centre as business expenses, the fortnightly background sweep that does that filing on…
+- `stripe-fees-check.js` Checking the sales against Stripe, and the file of every fee
+- `stripe-fees-ledger.js` Filing Stripe’s fees as costs, once each, by hand or by themselves
+- `stripe-fees-read.js` Reading every charge and fee from Stripe, and adding them up by month
+- `stripe-fees-view.js` The page of Stripe fees: its cards, its chart and its table
+- `stripe-fees.js` Stripe’s fees, year by year: fetching them, and the page they are on
 - `stripe-links.js` Making Stripe payment links: one for a book at its list price, one for any amount, and the "Make the link" button in the book form
 - `stripe-payments.js` A Stripe payment and the sale it becomes: reading payments from Stripe, telling what each one is for, what was already recorded or set aside, and writing the sale to the right book
 - `stripe-reversals.js` Card sales whose money went back: refunds and disputes read from Stripe, raised once each, and the publisher's one-tap reversal with its Undo
@@ -265,7 +323,12 @@ One file per screen or job.
 - `sync-status.js` What the app says about saving: the dot and word in the header and the side menu, the "not uploaded yet" chip, and the pill on the register and the phone home
 - `tax-connections.js` Settings for the AI readers and the carriers: saving the keys, testing them, and the status pills
 - `tax-dates.js` Tax reminders: the dates that apply to this shop, on Today, in To-do and on Tax Centre › Year end › Overview
-- `tax-entries.js` Tax Centre — entering and correcting the ledger: the add-expense form, the phone receipt snap and AI receipt scan, the edit dialogs for expenses, sales, author payouts and trip assignments, removing a ledger line, the trip and category…
+- `tax-entries-edit.js` Changing a cost that is already filed, and its receipts
+- `tax-entries-rules.js` Which category a cost goes in: the guess, the rules the owner wrote, and the card they are on
+- `tax-entries-snap.js` A photo of a receipt, read by the AI into the cost form
+- `tax-entries-trips.js` Trips in the Tax Centre: one trip’s costs, its budget, its name and its file
+- `tax-entries-year.js` The file with a whole year for the accountant
+- `tax-entries.js` Costs in the Tax Centre: adding one, and taking one out
 - `tax-ledger.js` The ledger tab: every sale and cost in one list, its filters and pages, and the spreadsheet of it
 - `tax-pack.js` Tax Centre › Year end › Overview: the year's four big numbers, what is still missing, and one download with everything in it
 - `tax-preflight.js` The check before tax season: what is still missing, and the full export
@@ -282,6 +345,13 @@ One file per screen or job.
 - `trip-report.js` The printable report of one trip, with its receipts
 - `trips.js` Trips: the list, choosing one for a cost, and creating or changing one
 - `web-analytics.js` The Web Analytics page: the shop's visitor figures, shown from the analytics service's own shared page (Umami or Plausible), with five figures on top when the service answers
+- `website-link-cards.js` Website orders: drawing what needs the owner, what came in, and how the link is doing
+- `website-link-details.js` Website orders: where a book reads differently in the two apps, and which one to keep
+- `website-link-import.js` Website orders: turning each paid order from the website into ordinary sale rows
+- `website-link-publish.js` Website orders: telling the website the stock numbers it follows, and which orders are done
+- `website-link-shop.js` Website orders: the books only the website has, and adding or linking them
+- `website-link-state.js` Website orders: what is known about the link right now, and the small questions every part of it asks
+- `website-link-storage.js` Website orders: the Storage check: what the old database still holds, and copying it over
 - `website-link.js` Website orders — the shop's website and this app, kept in step
 - `website-orders.js` Website orders: the Gmail scan and the queue it fills
 - `website-shipment.js` What the website has been told about an order's parcel
@@ -316,10 +386,19 @@ The assistant.
 - `jobs.js` The bigger jobs: asked for once, laid out across both apps, with a yes for each part
 - `journal.js` The assistant's own records: written on this device first, then sent to the cloud
 - `lessons.js` What the owner marked wrong
-- `mcp-bridge.js` External proposal access via standard MCP (2025-11-25)
+- `mcp-bridge.js` The door outside AI helpers come through: it reads, it may suggest, and it never changes a record
+- `mcp-redact.js` What an outside AI helper may see: names, keys and contact details are taken out first
+- `mcp-tools.js` What an outside AI helper may ask for: its tools, its pages and its ready-made questions
+- `mcp-words.js` The shape of a question and an answer between the app and an outside AI helper
 - `money-card.js` The two cards he checks before money changes: a new invoice, and marking one paid
+- `month-end-books.js` What each book did in the month: its sales, its costs, its author, its stores and its invoices
+- `month-end-checks.js` What else has to be right before a month is closed: Stripe, subscriptions, customers, backups and sync
+- `month-end-compare.js` The review against the owner’s own figures for the month
 - `month-end-live-feeds.js` Pure read-only adapters normalizing genuinely present in-memory and cached shop records into the schema consumed by `runMonthEndReview()`
-- `month-end-review.js` The multi-currency month-end review, reconciliation against manual shop reports, publisher-only access guard, and operational metrics tracker
+- `month-end-money.js` Money in the month-end review: one total per currency, and the rate used for each
+- `month-end-review.js` The month-end review: everything a month needs before it can be closed, worked out from the records and never guessed
+- `month-end-sample.js` A made-up shop, to try the month-end review on
+- `month-end-words.js` Small facts the month-end review needs: which month, which currency, which kind of sale
 - `planner.js` What the assistant can look up about the shop, area by area, and the stock forecast
 - `plans.js` Planning a bigger job from the chat: asks the website to work it out, puts this app's parts in Approvals, and keeps the card in the chat true to what became of each part
 - `practice-result.js` What a practice needs to count as passed, and how its results are kept (one record, "practice", in the assistant's journal, so every device of the owner's knows)
@@ -533,7 +612,12 @@ Helpers that know nothing about the app.
 - `invoices.js` An invoice bills a STORE, not a book — one invoice can list copies of several titles (see the "Un Fantastico Altrove + The Hound" case)
 - `lazy-feature.js` Load a screen's module the first time it's needed instead of in the first download
 - `lazy-screen-names.js` The names the page reaches on screens that load on demand (see ./lazy-feature.js and ./opencall-handlers.js for the first one)
-- `ledger-checks.js` Mistakes in costs that ARE in the books: the same cost entered twice, an amount with a slipped decimal, a date in the wrong year, a shop billed in the wrong currency, and costs left as "Other" that the owner's own habits say belong…
+- `ledger-checks-doubles.js` The same cost filed twice
+- `ledger-checks-odd.js` Costs worth a second look: a price that jumped, a missing receipt, an unusual amount or a new shop
+- `ledger-checks-sales.js` A sale written down twice, or at the wrong price
+- `ledger-checks-slips.js` A cost typed wrong: its amount, its date, its currency or its category
+- `ledger-checks-words.js` What the checks on costs share: shop names, days, and how an amount is said
+- `ledger-checks.js` Looking over the costs for mistakes: runs every check and puts what it finds in order
 - `letter-tile.js` A name's first letter on a pastel tile
 - `letterhead.js` The letterhead: what it prints, cleaned of anything unsafe
 - `link-details.js` Book details that differ between the shop's website and this app
@@ -579,7 +663,11 @@ Helpers that know nothing about the app.
 - `print-sheet-layout.js` Page-space maths for the two fair printouts (tally sheet + payment QR sheet)
 - `problem-report.js` Settings › Problems this week
 - `production-cost.js` Adding up what a book cost to make from the expenses already recorded: which ones count, and what they come to in the book's own currency
-- `publisher-intel-tools.js` The read API the Intelligence panel hands to the model
+- `publisher-intel-checks.js` What looks wrong or is missing in the records, for the AI chat
+- `publisher-intel-edits.js` Changes the AI chat suggests
+- `publisher-intel-read.js` Looking things up for the AI chat: sales, the ledger, costs, events and books
+- `publisher-intel-schemas.js` How each tool is described to the AI
+- `publisher-intel-tools.js` What the AI chat may look up in the records: runs the tool it asked for
 - `qr-presets.js` Pure helpers for "fair presets" — named snapshots of the printable payment-QR sheet setup (layout, base currency, which price columns, which books, and the per-book price overrides)
 - `qrcode.js` Zero-dependency ISO/IEC 18004 QR Code encoder (Byte mode, UTF-8, versions 1–40)
 - `quick-log.js` Quick log: turning a sentence ("log a gratuity for the Hound", "sold two Altrove at the fair for 25 each", "spent 18 dollars on postage") into entries for the publisher to check before anything is saved
@@ -658,7 +746,11 @@ Helpers that know nothing about the app.
 - `vertex-chat.js` Google Cloud Model Garden (Vertex AI) client transport
 - `watch-schedule.js` The one place that decides when something running by itself should run
 - `website-invoice.js` The invoice a bookshop's website order turns into, as pure rules
-- `website-link.js` The website ↔ inventory app link, as pure rules
+- `website-link-back.js` What this app tells the website: its stock, and where a parcel is
+- `website-link-order.js` A website order as this app reads it: its number, its books and its money
+- `website-link-plan.js` What to do with each website order: add it, change it, or ask the owner
+- `website-link-rows.js` The ledger rows a website order should have, and what to change in the ones already there
+- `website-link.js` The rules between this app and the website, in one place to import from
 - `website-todo.js` One to-do list across both apps, and books offered from the website
 - `whats-new.js` "What's new" — turns the repository's commit history into notes a shop owner can read
 - `zip.js` A minimal ZIP writer — enough to hand someone a folder of receipts
@@ -668,12 +760,22 @@ Helpers that know nothing about the app.
 
 The shipping companies.
 
+- `canadapost-account.js` The Canada Post account: its keys, the live and the practice set, and what is wrong with a key that was typed
+- `canadapost-after.js` After a label is bought: cancelling it, asking for the money back, and sending the day’s list of parcels
+- `canadapost-archive.js` The labels bought before, kept on this device so they can be printed again
+- `canadapost-ask.js` Asking Canada Post: through the cloud, the Google Sheet script or the local helper, and what a refusal means
+- `canadapost-buy.js` Buying a label
 - `canadapost-endpoints.js` Canada Post API endpoint registry
 - `canadapost-errors.js` Reading what Canada Post said went wrong — once, in one place
+- `canadapost-label-file.js` Fetching the label and the day’s list of parcels as files
+- `canadapost-parcel.js` A parcel as Canada Post wants it described, customs included, and reading its answer
+- `canadapost-picture.js` The practice label drawn by the app itself, with its barcode
+- `canadapost-rates.js` Canada Post prices: asking for them, reading the answer, and an estimate when there is no connection
 - `canadapost-shipment-diagnosis.js` Turning a refused shipment into something the shop owner can act on
 - `canadapost-shipment.js` Canada Post Shipping API 8.0.0 — reading what Create Shipment gives back
+- `canadapost-test.js` Trying the connection, and looking up where a parcel is
 - `canadapost-throttle.js` Canada Post call pacing — one place, and one queue per product
-- `canadapost.js` Canada Post Direct REST API & Rating Client
+- `canadapost.js` Canada Post: everything the app may ask of it, in one place to import from
 - `chitchats-endpoints.js` Documented v1 resources only; never send account tokens to arbitrary URLs
 - `chitchats-state.js` Durable per-account recovery records contain no API tokens or signed labels
 - `chitchats.js` Chit Chats: prices, labels, refunds and the cost each label adds

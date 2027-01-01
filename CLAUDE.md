@@ -45,13 +45,13 @@ On Windows PowerShell, use `npm.cmd` if scripts are blocked.
 - No secret key in the pages.
 
 **How code is written here**
-- **Change a book only with `changeBook`** (`src/actions/change-book.js`), never by hand plus `saveState`.
+- **Change a book only with `changeBook`** (`src/actions/change-book.js`), never by hand plus `saveState` (`tests/house-rules.test.js`, which also checks drawing and asking, below).
 - **Money:** whole cents through `src/lib/cents.js`; read `docs/money-rules.md` first. An author's share is worked out on the full sale price, before Stripe's fees.
 - **Draw with `draw(el, html)`** (`src/lib/draw.js`), not `innerHTML`.
 - **A button names what it calls, as data:** `data-action='["switchTab","shipping"]'` in `index.html`, `${on.click('openEditHist', i)}` in a template, and the function is handed to `exposeToPage`. Code in markup is refused (top of `src/lib/actions.js`).
 - **Shipping, the Tax Centre and receipts load on demand:** reach them only through their `src/features/*-door.js` (`tests/lazy-screens.test.js`).
 - **Ask with `confirmDialog` and `promptDialog`** (`src/lib/modal.js`), never the browser's own boxes.
-- A file stays under 1,000 lines and a function under 150. The older big files have limits that only go down (`tests/code-size.test.js`): split, don't raise.
+- A file stays under 1,000 lines and a function under 150 (`tests/code-size.test.js`): split, don't raise. A screen's files share its name: `invoices.js` is the door others import from, `invoices-state.js` what it remembers.
 - The server keeps copies of some `src/lib/` files. After editing one listed in `scripts/sync-functions-shared.mjs`, run that script; if it now imports another file, add that file to the list. CI checks this, `npm test` doesn't.
 - Shipping starts in kg, g and cm.
 

@@ -154,11 +154,7 @@ function harness({
       AbortController, DOMException
     },
     moduleState: `
-      let _batchExpenseRows = [];
-      let _batchExpenseDest = 'business';
-      let _batchExpenseUid = 0;
-      let _batchScanAbort = null;
-      let _batchExpenseBusy = false;
+      const batch = { rows: [], dest: 'business', uid: 0, scanAbort: null, busy: false };
     `,
     returns: `({
       newRow: _batchExpenseNewRow,
@@ -177,10 +173,10 @@ function harness({
       postBusiness: _postBatchToBusinessLedger,
       postProject: _postBatchToProjectLedger,
       warmRates: _warmBatchExpenseRates,
-      setDest: (d) => { _batchExpenseDest = d; },
-      setRows: (r) => { _batchExpenseRows = r; },
-      getRows: () => _batchExpenseRows,
-      getDest: () => _batchExpenseDest
+      setDest: (d) => { batch.dest = d; },
+      setRows: (r) => { batch.rows = r; },
+      getRows: () => batch.rows,
+      getDest: () => batch.dest
     })`
   });
 
@@ -734,11 +730,7 @@ function domHarness() {
       Event
     },
     moduleState: `
-      let _batchExpenseRows = [];
-      let _batchExpenseDest = 'business';
-      let _batchExpenseUid = 0;
-      let _batchScanAbort = null;
-      let _batchExpenseBusy = false;
+      const batch = { rows: [], dest: 'business', uid: 0, scanAbort: null, busy: false };
     `,
     returns: `({
       renderModal: renderBatchExpenseModal,
@@ -748,7 +740,7 @@ function domHarness() {
       applyBulk: applyBatchExpenseBulk,
       remove: removeBatchExpenseRow,
       progress: _batchExpenseProgress,
-      getRows: () => _batchExpenseRows
+      getRows: () => batch.rows
     })`
   });
 }
