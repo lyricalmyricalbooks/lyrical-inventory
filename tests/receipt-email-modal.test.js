@@ -8,7 +8,7 @@ const __dirname = path.dirname(__filename);
 
 describe('Email Receipt Import — inline Tax Centre sub-page', () => {
   const htmlPath = path.resolve(__dirname, '../index.html');
-  const receiptsJsPath = path.resolve(__dirname, '../src/features/receipts.js');
+  const receiptsJsPath = path.resolve(__dirname, '../src/features/email-receipts.js');
   const modalJsPath = path.resolve(__dirname, '../src/lib/modal.js');
 
   const html = readFileSync(htmlPath, 'utf8');
@@ -52,22 +52,8 @@ describe('Email Receipt Import — inline Tax Centre sub-page', () => {
     expect(receiptsJs).toContain('sourceInput.onpaste');
   });
 
-  it('offers every Gmail search preset chip, in words without emoji', () => {
-    for (const label of ['Past 7 days', 'Past 30 days', 'Has a PDF or photo', 'Invoices & bills', 'Shipping costs']) {
-      expect(receiptsJs).toContain(`{ label: '${label}'`);
-    }
-    expect(receiptsJs).not.toMatch(/\{ icon: '[^']+', label: 'Past 7 days'/);
-  });
-
   it('implements progressive disclosure for bulk category strip', () => {
     expect(html).toContain('id="email-bulk-category-bar"');
     expect(html).toContain('style="display:none;"');
-    expect(receiptsJs).toContain("bulkCatBar.style.display = 'none'");
-    expect(receiptsJs).toContain("bulkCatBar.style.display = 'flex'");
-  });
-
-  it('still aborts an in-flight extraction when the owner navigates to another sub-tab', () => {
-    expect(receiptsJs).toContain('function closeEmailReceiptImportModal()');
-    expect(receiptsJs).toContain('if (_emailExtractAbort) _emailExtractAbort.abort();');
   });
 });

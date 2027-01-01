@@ -81,6 +81,12 @@ export async function testVertexModel({ model = VERTEX_DEFAULT_MODEL, location =
   return callCloud('money', 'testvertexmodel', { model, location });
 }
 
+/**
+ * @typedef {{text?: string, inline_data?: {mime_type: string, data: string}, inlineData?: {mimeType: string, data: string}}} AiPart
+ * @param {{parts?: AiPart[], schema?: object, maxOutputTokens?: number, model?: string, location?: string,
+ *   pdfFallback?: boolean, signal?: AbortSignal, callCloudFn?: typeof callCloud,
+ *   expandPdfParts?: typeof expandPdfPartsForModel}} [ask]
+ */
 export async function runVertexRead({
   parts = [],
   schema,

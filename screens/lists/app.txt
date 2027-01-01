@@ -43,6 +43,8 @@ ask:src/features/dashboard.js#deleteArtistPayout/ask[Delete this payout record?]
 ask:src/features/dashboard.js#editArtistPayout/ask[Edit settled payout]
 ask:src/features/dashboard.js#recordArtistSettlement/ask[Record author settlement]
 ask:src/features/dashboard.js#undoRecordedArtistSettlement/ask[Undo settlement]
+ask:src/features/expense-form.js#_submitExpenseNow/ask[Possible duplicate expense]
+ask:src/features/expense-form.js#removeReceiptFromExpense/ask[Remove receipt]
 ask:src/features/fair-setup.js#changeCurrency/ask[Charge in * instead?]
 ask:src/features/fair-setup.js#copyFrom/ask[Use the earlier set-up?]
 ask:src/features/fair-setup.js#deleteFair/ask[Delete the set-up for *?]
@@ -91,16 +93,14 @@ ask:src/features/postage-links.js#discardImportedPostageExpense/ask[Discard impo
 ask:src/features/postage-match.js#autoMatchPostageReceipts/ask[Match postage by name]
 ask:src/features/postage-match.js#promptLedgerTracking/ask[Add tracking number]
 ask:src/features/postage-match.js#scanAllPostageReceipts/ask[Read all receipts]
+ask:src/features/receipt-batch.js#submitBatchExpenses/ask[Possible duplicates]
+ask:src/features/receipt-camera.js#useReceiptPhoto/ask[Save photo locally]
 ask:src/features/receipt-finder.js#onClick/ask[Remove all * emails from this list? They stay in Gmail and a]
-ask:src/features/receipts.js#_submitExpenseNow/ask[Possible duplicate expense]
-ask:src/features/receipts.js#batchScanAndRelinkReceipts/ask[Batch Re-link Receipts]
-ask:src/features/receipts.js#batchScanAndRelinkReceipts/ask[Batch Re-link Results]
-ask:src/features/receipts.js#handleFolderError/ask[* Would you like to re-select the connected folder now?]
-ask:src/features/receipts.js#reclaimCloudReceipts/ask[Move receipts to your folder]
-ask:src/features/receipts.js#removeReceiptFromExpense/ask[Remove receipt]
-ask:src/features/receipts.js#runReceiptOrganizer/ask[Tidy receipts into a new folder]
-ask:src/features/receipts.js#submitBatchExpenses/ask[Possible duplicates]
-ask:src/features/receipts.js#useReceiptPhoto/ask[Save photo locally]
+ask:src/features/receipt-folder.js#batchScanAndRelinkReceipts/ask[Batch Re-link Receipts]
+ask:src/features/receipt-folder.js#batchScanAndRelinkReceipts/ask[Batch Re-link Results]
+ask:src/features/receipt-folder.js#handleFolderError/ask[* Would you like to re-select the connected folder now?]
+ask:src/features/receipt-organizer.js#runReceiptOrganizer/ask[Tidy receipts into a new folder]
+ask:src/features/receipt-reclaim.js#reclaimCloudReceipts/ask[Move receipts to your folder]
 ask:src/features/review-inbox.js#discardOne/ask[Not a business cost]
 ask:src/features/review-inbox.js#fileAllReady/ask[File the ready receipts]
 ask:src/features/review-inbox.js#mergeDouble/ask[Counted twice]
@@ -272,6 +272,7 @@ fold:src/features/cloud-services.js#renderCloudServices/details[cs-details]~2
 fold:src/features/dashboard.js#getPayoutHistoryHtml/details
 fold:src/features/dashboard.js#moneyCardMore/details[ps-money-more]
 fold:src/features/dashboard.js#moneyCardMore/details[ps-money-more]~2
+fold:src/features/email-receipts.js#renderEmailReceiptDrafts/details[email-receipt-source]
 fold:src/features/fair-setup.js#booksHtml/details[fs-extra]
 fold:src/features/fair-setup.js#printHtml/details[fs-tile fs-settings]
 fold:src/features/gst-return.js#returnHtml/details[gst-help]
@@ -290,7 +291,6 @@ fold:src/features/receipt-finder.js#renderHealth/details[finder-health-more]
 fold:src/features/receipt-finder.js#renderLinkOnly/details[finder-failures finder-links]
 fold:src/features/receipt-finder.js#renderReport/details[finder-report]
 fold:src/features/receipt-finder.js#renderSetAside/details[finder-failures finder-setaside]
-fold:src/features/receipts.js#renderEmailReceiptDrafts/details[email-receipt-source]
 fold:src/features/shipping-prices.js#buildShippingInsightsHtml/details[shipping-pnl-insights]
 fold:src/features/stock-count.js#tableHtml/details[yc-none]
 fold:src/features/stripe-fees.js#_sfActivityTable/details[sf-details]
@@ -476,8 +476,8 @@ popup:src/agent/desk.js#mount/div[ag-drawer ag-root]
 popup:src/features/canadapost-labels.js#showCanadaPostLabelModal/div[cp-label-modal-content]
 popup:src/features/canadapost-labels.js#showCanadaPostLabelModal/div[cp-label-modal-overlay]
 popup:src/features/fair-setup.js#printHtml/button[fs-sheet]
-popup:src/features/receipts.js#renderDirectGmailEmailsList/div[email-preview-drawer]
-popup:src/features/receipts.js#renderGmailEmailsList/div[email-preview-drawer]
+popup:src/features/gmail-receipts.js#renderDirectGmailEmailsList/div[email-preview-drawer]
+popup:src/features/gmail-receipts.js#renderGmailEmailsList/div[email-preview-drawer]
 popup:src/lib/bank-enterprise-view.js#renderAuditDrawer/section[bank-section bank-audit-drawer]
 popup:src/lib/bank-enterprise-view.js#renderInspectorDrawer/aside[bank-drawer]
 popup:src/lib/bank-enterprise-view.js#renderInspectorDrawer/dialog[bank-drawer-backdrop]
@@ -495,7 +495,7 @@ print:src/features/inventory-valuation.js
 print:src/features/invoices.js
 print:src/features/letterhead.js
 print:src/features/pos.js
-print:src/features/receipts.js
+print:src/features/receipt-reclaim.js
 print:src/features/shipping.js
 print:src/features/shop-box.js
 print:src/features/taxcentre.js

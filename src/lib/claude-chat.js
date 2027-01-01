@@ -284,6 +284,9 @@ export async function runClaudeRead({ parts = [], schema, maxOutputTokens = 8192
  * When both sides fail, the error from the other AIs is the one thrown: its
  * wording and status are what the callers already act on (stopping a scan on a
  * refused key, and so on). Claude's own reason goes along as `claudeError`.
+ *
+ * @param {{claude: (() => Promise<any>) | null, others: (() => Promise<any>) | null, claudeFirst?: boolean,
+ *   onSwitch?: (error: any, to: {toClaude: boolean}) => void}} ask
  */
 export async function withClaude({ claude, others, claudeFirst = false, onSwitch }) {
   if (!claude) return others();
