@@ -183,7 +183,7 @@
   :is(.oc-empty-icon) { filter: grayscale(1) contrast(1.15) }
 }
 .oc-layout textarea { background: var(--os-inset); padding: 10px 14px; width: 100%; outline: none; transition: all 0.2s ease }
-.oc-layout select { background: var(--os-inset); padding: 10px 14px; width: 100%; outline: none; transition: all 0.2s ease; -webkit-appearance: none; background-image: var(--select-arrow); background-repeat: no-repeat; background-position: right 12px center; background-size: 14px; padding-right: 36px; cursor: pointer }
+.oc-layout select { background: var(--os-inset); padding: 10px 14px; width: 100%; outline: none; transition: all 0.2s ease; background-image: var(--select-arrow); background-repeat: no-repeat; background-position: right 12px center; background-size: 14px; padding-right: 36px; cursor: pointer }
 .oc-sched-digest input { margin: 0; cursor: pointer }
 .oc-queue-row-main strong, .oc-note strong, .oc-latest-meta strong, .oc-fieldset legend { color: var(--os-ink) }
 .oc-inbox-credit input { flex: 1; max-width: 260px; padding: 5px 9px; font-size: 12.5px; color: var(--os-ink); border: 1px solid var(--os-line); border-radius: var(--os-r-field); background: var(--os-inset) }
@@ -286,9 +286,9 @@
   .oc-view:hover, .oc-icon-btn:active { transition: none; transform: none }
 }
 .oc-layout input[type="text"], .oc-layout input[type="search"], .oc-layout input[type="email"] { background: var(--os-inset); padding: 10px 14px; width: 100%; outline: none; transition: all 0.2s ease }
-.oc-layout input:hover, .oc-layout select:hover, .oc-layout textarea:hover { background: var(--os-ground) }
+.oc-layout input:hover, .oc-layout select:hover, .oc-layout textarea:hover { background-color: var(--os-ground) }
 .oc-layout input:focus, .oc-layout textarea:focus { background: var(--os-tile) }
-.oc-layout select:focus { background: var(--os-tile); background-image: var(--select-arrow) }
+.oc-layout select:focus { background-color: var(--os-tile) }
 .oc-layout a[href^="mailto:"] { color: var(--os-ink); font-weight: 600; text-decoration: none; border-bottom: 1px dashed rgba(232,  64,  42, 0.4); transition: all 0.15s ease }
 .oc-gmail-links a:hover { text-decoration: underline }
 .oc-layout input:focus-visible, .oc-layout select:focus-visible, .oc-layout textarea:focus-visible { outline: 3px solid rgba(255, 107, 85, 0.38); outline-offset: 2px }

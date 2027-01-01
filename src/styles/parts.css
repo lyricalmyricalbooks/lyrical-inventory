@@ -498,11 +498,14 @@ tbody.sys-long-list > tr { content-visibility: auto; contain-intrinsic-size: aut
 .e-icon.fo-icon-box .ic, .dz-icon.fo-icon-box .ic { width: 30px; height: 30px }
 .modal-title-badge.fo-icon-box .ic { width: 18px; height: 18px }
 .switch input:checked + .track { background: var(--os-ink) }
-.tip[data-tip]:hover::after { content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 8px); background: var(--os-rail); color: var(--os-rail-ink); font-size: 12.5px; font-weight: 500; line-height: 1.4; white-space: normal; width: max-content; max-width: 220px; padding: 8px 12px; border-radius: var(--os-r-field); z-index: 1300; pointer-events: none; animation: overlayIn .14s ease }
-.tip[data-tip]:focus-visible::after, .tip[data-tip]:focus::after { content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); background: var(--os-rail); color: var(--os-rail-ink); font-size: 12.5px; font-weight: 500; line-height: 1.4; white-space: normal; width: max-content; max-width: 220px; padding: 8px 12px; border-radius: var(--os-r-field); box-shadow: var(--os-menu-shadow); z-index: 1300; pointer-events: none; animation: overlayIn .14s ease }
-.tip[data-tip]:hover::before { content: ''; position: absolute; left: 50%; bottom: calc(100% + 3px); border: 5px solid transparent; border-top-color: var(--os-rail); z-index: 1300; pointer-events: none }
-.tip[data-tip]:focus-visible::before, .tip[data-tip]:focus::before { content: ''; position: absolute; left: 50%; bottom: calc(100% + 3px); transform: translateX(-50%); border: 5px solid transparent; border-top-color: var(--os-rail); z-index: 1300; pointer-events: none }
-@media (prefers-reduced-motion: reduce) {
+/* A phone draws the tip beside its mark; a computer has the bubble of lib/hover-tips.js. */
+@media (max-width: 768px) {
+  .tip[data-tip]:hover::after { content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 8px); background: var(--os-rail); color: var(--os-rail-ink); font-size: 12.5px; font-weight: 500; line-height: 1.4; white-space: normal; width: max-content; max-width: 220px; padding: 8px 12px; border-radius: var(--os-r-field); z-index: 1300; pointer-events: none; animation: overlayIn .14s ease }
+  .tip[data-tip]:focus-visible::after, .tip[data-tip]:focus::after { content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); background: var(--os-rail); color: var(--os-rail-ink); font-size: 12.5px; font-weight: 500; line-height: 1.4; white-space: normal; width: max-content; max-width: 220px; padding: 8px 12px; border-radius: var(--os-r-field); box-shadow: var(--os-menu-shadow); z-index: 1300; pointer-events: none; animation: overlayIn .14s ease }
+  .tip[data-tip]:hover::before { content: ''; position: absolute; left: 50%; bottom: calc(100% + 3px); border: 5px solid transparent; border-top-color: var(--os-rail); z-index: 1300; pointer-events: none }
+  .tip[data-tip]:focus-visible::before, .tip[data-tip]:focus::before { content: ''; position: absolute; left: 50%; bottom: calc(100% + 3px); transform: translateX(-50%); border: 5px solid transparent; border-top-color: var(--os-rail); z-index: 1300; pointer-events: none }
+}
+@media (max-width: 768px) and (prefers-reduced-motion: reduce) {
   .tip[data-tip]:hover::after, .tip[data-tip]:focus-visible::after { animation: none }
 }
 @media (max-width: 768px) {
@@ -1137,6 +1140,8 @@ div:has(> .pending-card) { display: grid; grid-template-columns: minmax(0, 1fr);
   .todo-tile { min-width: 0; padding: 14px 12px; grid-template-columns: minmax(0, 1fr) auto }
 }
 .cl-menu { width: 248px; margin: 0; padding: 8px; border: 0; border-radius: var(--os-r-tile); background: var(--os-tile); color: var(--os-ink); box-shadow: var(--os-modal-shadow); --on: var(--os-inset) }
+@media (max-width: 768px) { :is(#cust-more-menu, #fs-more, .cl-menu-trail) .ic { display: none } } /* these menus have icons on a computer */
+@media (min-width: 769px) { .cl-menu { padding: 6px; border-radius: var(--os-r-small); background: var(--float); box-shadow: var(--os-menu-shadow); --on: var(--float-on) } }
 @media (max-width: 768px) {
   .cl-menu { position: fixed; position-area: none; width: auto; margin: 0; inset: auto 10px 10px }
 }
@@ -1342,3 +1347,50 @@ html:has(.overlay[style*="flex"] ~ .overlay[style*="flex"]) { background: color-
 }
 /* The page's own line shows under its name (src/features/page-head.js) */
 [data-page-line] { display: none !important }
+/* ---- what opens over the page on a computer: a drop-down list, the calendar, a hover tip, a More menu ---- */
+@media (min-width: 769px) {
+  :where(select:not([multiple], [size])) { display: inline-flex; align-items: center; overflow: clip; overflow-clip-margin: content-box 8px; white-space: nowrap }
+  select:not([multiple], [size]), ::picker(select) { appearance: base-select }
+  select::picker-icon { display: none }
+  select:open { box-shadow: inset 0 0 0 2px var(--os-ink) }
+  ::picker(select) { position-try-order: normal; min-width: max(anchor-size(self-inline), 180px); max-width: 420px; max-height: 372px; margin: 6px 0; padding: 6px; border: 0; border-radius: var(--os-r-small); background: var(--float); color: var(--os-ink); box-shadow: var(--os-menu-shadow); scrollbar-width: thin; scrollbar-color: var(--os-line) transparent; --on: var(--float-on) }
+  option { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 6px 12px; border-radius: var(--os-r-field); font: 500 14px/1.3 var(--os-font); letter-spacing: 0; text-transform: none; white-space: normal; color: var(--os-ink); cursor: pointer }
+  option { background: none }
+  option:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--float-on) 55%, var(--float)); outline: none }
+  option:checked { background: var(--float-on); font-weight: 600 }
+  option:disabled { color: var(--os-muted); cursor: default }
+  option::checkmark { order: 1; margin-left: auto; width: 16px; height: 16px; content: ""; background: var(--os-ink); mask: var(--tick) center / contain no-repeat }
+  option:not(:checked)::checkmark { visibility: hidden }
+  option[data-tone]::before { content: ""; flex: none; width: 20px; height: 30px; border-radius: var(--os-r-cover); background: linear-gradient(90deg, color-mix(in srgb, var(--os-ink) 10%, transparent) 3px, transparent 3px) var(--tone) }
+  option[data-tone="mint"] { --tone: var(--os-mint) }
+  option[data-tone="apricot"] { --tone: var(--os-apricot) }
+  option[data-tone="sky"] { --tone: var(--os-sky) }
+  option[data-tone="lilac"] { --tone: var(--os-lilac) }
+  optgroup { padding-top: 8px; font: 600 13px/1.3 var(--os-font); color: var(--os-second) }
+
+  input:is([type="date"], [type="month"])::-webkit-calendar-picker-indicator { width: 18px; height: 18px; padding: 0; opacity: 1; filter: none; background: var(--os-second); mask: var(--calendar) center / contain no-repeat; pointer-events: none }
+  input[type="search"]::-webkit-search-cancel-button { appearance: none; width: 20px; height: 20px; border-radius: var(--os-r-pill); background: var(--os-second); mask: var(--cross) center / 14px no-repeat; cursor: pointer }
+}
+.bn-cal { position: fixed; inset: auto; width: 312px; margin: 0; padding: 14px; border: 0; border-radius: var(--os-r-tile); background: var(--float); color: var(--os-ink); box-shadow: var(--os-menu-shadow); --on: var(--float-on) }
+.bn-cal-head { display: flex; align-items: center; gap: 6px; margin-bottom: 8px }
+.bn-cal-title { margin-right: auto; padding: 8px 10px; border: 0; border-radius: var(--os-r-field); background: none; color: var(--os-ink); font: 600 16px/1.2 var(--os-font); letter-spacing: -.02em; cursor: pointer }
+.bn-cal-title:disabled { cursor: default }
+.bn-cal-title:hover:enabled { background: var(--on) }
+.bn-cal-step { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: var(--os-r-pill); background: var(--on); color: var(--os-ink); cursor: pointer }
+.bn-cal-step:hover { background: var(--os-line) }
+.bn-cal-step .ic { width: 16px; height: 16px; transform: rotate(90deg) }
+.bn-cal-step.is-next .ic { transform: rotate(-90deg) }
+.bn-cal-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center }
+.bn-cal-days > span { padding: 6px 0; font: 500 12.5px/1.2 var(--os-font); color: var(--os-muted) }
+.bn-cal-months { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px }
+.bn-cal [data-day] { position: relative; min-height: 38px; padding: 0; border: 0; border-radius: var(--os-r-field); background: none; color: var(--os-ink); font: 500 14px/1 var(--os-font); font-variant-numeric: tabular-nums; cursor: pointer }
+.bn-cal-months [data-day] { min-height: 48px; background: var(--on) }
+.bn-cal [data-day]:hover:enabled { background: var(--os-line) }
+.bn-cal .is-out { color: var(--os-muted) }
+.bn-cal .is-today { font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--os-line) }
+.bn-cal [data-day][aria-pressed="true"] { background: var(--os-ink); color: var(--os-on-ink); font-weight: 600 }
+.bn-cal [data-day][aria-pressed="true"]:hover { background: var(--os-ink-hover) }
+.bn-cal [data-day]:disabled { opacity: .35; cursor: not-allowed }
+.bn-cal-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 12px }
+.bn-tip { position: fixed; inset: auto; width: max-content; max-width: 280px; margin: 0; padding: 8px 12px; border: 0; border-radius: var(--os-r-field); background: var(--os-rail); color: var(--os-rail-ink); font: 500 13px/1.4 var(--os-font); text-wrap: pretty; white-space: pre-line; overflow: hidden; pointer-events: none }
+[data-theme="dark"] .bn-tip { background: var(--os-ink); color: var(--os-on-ink) }

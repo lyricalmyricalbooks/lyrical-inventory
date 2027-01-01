@@ -1,6 +1,7 @@
 /** Adding or changing a subscription, with its price changes over time. */
 import { now, on } from '../lib/actions.js';
 import { TC_CATEGORIES } from './tax-entries.js';
+import { openCalendar } from '../lib/date-picker.js';
 import { draw } from '../lib/draw.js';
 import { openM, closeM, confirmDialog } from '../lib/modal.js';
 import { escapeHtml } from '../lib/html.js';
@@ -96,7 +97,7 @@ function addRecurringRateChange(prefillDate = '', prefillAmount = '', prefillNot
   const last = dates[dates.length - 1];
   // showPicker throws outside a user gesture in some browsers; the focus above
   // is the part that has to work, so never let the convenience break the add.
-  if (last) { last.focus(); if (!prefillDate) { try { last.showPicker?.(); } catch { /* no picker */ } } }
+  if (last) { last.focus(); if (!prefillDate) { try { if (!openCalendar(/** @type {HTMLInputElement} */ (last))) last.showPicker?.(); } catch { /* no picker */ } } }
   updateRecurringPreview();
 }
 

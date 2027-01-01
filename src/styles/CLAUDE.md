@@ -24,6 +24,7 @@ The owner asked for one Colophon bento style in place of about 30 stacked sheets
 - **Colour comes from the book, or means something is waiting.** Tiles are white. Apricot is late, low, owed or waiting. Small icon squares carry the other pastels. Charts take the `--viz-*` tokens (`base.css`).
 - **A book is shown by its cover** wherever it is named (`bookCoverHtml`, `coverStackHtml`, `bookLineHtml` in `bento.js`), always in its own colour (`bookTone`). A pop-up about the chosen book says so with `data-about-book`.
 - **A choice of a few is buttons, not a dropdown,** on a computer: `data-seg-wide` on the `<select>` (`features/phone-forms.js`), `bookPickHtml` for a book, `.bn-step` for a count.
+- **What opens over a page is ours too, on a computer:** write a plain `<select>`, date field, `title` or `.cl-menu` and it gets the look by itself (`features/drop-lists.js`, `lib/date-picker.js`, `lib/hover-tips.js`, end of `parts.css`). Such a surface uses `--float`.
 - Say how much is waiting beside the thing that opens it (`.bn-waiting`).
 - One black button on a screen or a card, and it is the next step ("Ask for CA$28.80", "Buy the label"). Others are grey, rare ones go under More. No arrows on buttons.
 - Page name and one line under it sit in the top bar (`src/features/page-head.js`, words from the page's `data-page-line`).

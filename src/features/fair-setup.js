@@ -6,6 +6,7 @@
 // Every tap and keystroke is saved at once. A keystroke never redraws the list
 // (a phone would drop its keyboard): it saves, then update() refreshes the
 // numbers around the field.
+import { moreIconHtml } from '../lib/more-icons.js';
 import { states } from '../core/store.js';
 import { draw } from '../lib/draw.js';
 import { deriveOnHand } from '../lib/inventory.js';
@@ -227,10 +228,10 @@ function countdownHtml(plan) {
 function moreMenuHtml(plan) {
   const others = fairPlans().filter((p) => p.id !== plan.id && !p.id.startsWith('old-')).sort((a, b) => (b.start || '9').localeCompare(a.start || '9')).slice(0, 6);
   const trips = isAuthor() ? [] : tripsToPlan(TAX_CENTER.trips, fairPlans(), today()).slice(0, 3);
-  const item = (action, label, id = '') => `<button type="button" class="cl-menu-item" data-action="${action}"${id ? ` data-id="${escapeHtml(id)}"` : ''}>${escapeHtml(label)}</button>`;
+  const item = (action, label, id = '', icon = 'pencil') => `<button type="button" class="cl-menu-item" data-action="${action}"${id ? ` data-id="${escapeHtml(id)}"` : ''}>${moreIconHtml(icon)}${escapeHtml(label)}</button>`;
   return `<button type="button" class="btn" popovertarget="fs-more">More</button><div id="fs-more" class="cl-menu" popover>
-    ${item('fair.details', 'Change name or dates')}${trips.map((t) => item('fair.trip', `Set up ${t.name}`, t.id)).join('')}${item('fair.new', 'Set up another fair')}
-    ${others.map((p) => item('fair.open', `Open ${p.name || 'fair without a name'}`, p.id)).join('')}${item('fair.delete', 'Delete this set-up')}</div>`;
+    ${item('fair.details', 'Change name or dates')}${trips.map((t) => item('fair.trip', `Set up ${t.name}`, t.id, 'plane')).join('')}${item('fair.new', 'Set up another fair', '', 'plus')}
+    ${others.map((p) => item('fair.open', `Open ${p.name || 'fair without a name'}`, p.id, 'folder')).join('')}${item('fair.delete', 'Delete this set-up', '', 'trash')}</div>`;
 }
 
 function copyHtml(plan) {
