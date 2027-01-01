@@ -177,6 +177,7 @@ export function artistSettlementStatement(book, balance, date, recorded = false)
   return lines.join('\n');
 }
 
+/** @param {any} book @param {any} state @param {any} plan @param {{ date?: string, method?: string, notes?: string }} [how] */
 export function applyArtistSettlement(book, state, plan, { date, method = '', notes = '' } = {}) {
   if (!plan?.hasWork || state._loadFailed || fingerprint(book, state) !== plan.signature) return { ok: false, reason: 'changed' };
   const parsedDate = Date.parse(`${date}T12:00:00Z`);

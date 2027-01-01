@@ -10,8 +10,8 @@ import { expect, test } from 'vitest';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const mainJs = readFileSync(path.join(__dirname, '../src/main.js'), 'utf8');
 
-test('renderArtistTransfers and renderPendingExpenses render the shared .pending-card class', () => {
-  expect(mainJs).toMatch(/class="pending-card\$\{t\.status === 'pending' \? ' is-pending' : ''\}"/);
+// The sales awaiting transfer use the same card: author-money-screens.test.js.
+test('renderPendingExpenses renders the shared .pending-card class', () => {
   expect(mainJs).toMatch(/class="pending-card">/);
   expect(mainJs).toMatch(/class="pile-chip">\$\{escapeHtml\(e\.cat\)\}/);
 });

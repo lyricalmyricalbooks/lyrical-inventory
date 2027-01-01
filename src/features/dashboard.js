@@ -15,6 +15,7 @@
 // throwing at click time.
 import { localDay } from '../lib/calendar-day.js';
 import { coverHtml, renderDashBento } from './bento.js';
+import { renderArtistTransfers, settlementPayState } from './author-money.js';
 import { calculateArtistEarnings } from './profit-settings.js';
 import {
   $,
@@ -25,11 +26,9 @@ import {
   isAuthor,
   isPublisherSession,
   notifyUrl,
-  renderArtistTransfers,
   renderHist,
   renderPendingExpenses,
   saveState,
-  settlementPayState,
   sheetsUrl,
   showToast,
   syncQueue,

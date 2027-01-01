@@ -1,9 +1,10 @@
 // The steps with being paid (money.js), through the same functions as the buttons on their own pages.
 import {
-  findKeptAllPayout, keepArtistPaymentLink, markArtistTransferReceived, mintArtistTransferPayLink, posExtraBooks,
-  recordKeptAllAsReceived, saveCatalogWithDeletions, settleArtistTransferKeepAll, settleArtistTransferKeepShare, sheetsUrl, syncCatalog, TAX_CENTER, transferPayUrl,
+  findKeptAllPayout, keepArtistPaymentLink, posExtraBooks, recordKeptAllAsReceived, saveCatalogWithDeletions, sheetsUrl, syncCatalog, TAX_CENTER,
 } from '../../main.js';
 import { BOOKS, states } from '../../core/store.js';
+import { mintArtistTransferPayLink, transferPayUrl } from '../../features/author-links.js';
+import { markArtistTransferReceived, settleArtistTransferKeepAll, settleArtistTransferKeepShare } from '../../features/author-settling.js';
 import { _isCustomerSuppressed, sendSingleEmailViaBackend } from '../../features/customers.js';
 import { bookRows } from '../../features/fair-setup.js';
 import { holdInvoiceReminders } from '../../features/payment-reminders.js';
