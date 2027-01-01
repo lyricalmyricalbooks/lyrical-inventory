@@ -105,7 +105,7 @@ let soon = 0;
 /** The same, once, however many changes ask. */
 export function redrawSoon() { if (!soon && root) soon = window.setTimeout(() => { soon = 0; redraw(); }, 60); }
 /** Only the list under a search field, so the field keeps its cursor. @param {string} html */
-export function redrawList(html) { const now = top(), bd = now && made.get(now.id)?.querySelector('.bd'); if (bd) draw(bd, html); }
+export function redrawList(html) { const now = top(), bd = now && made.get(now.id)?.querySelector('.bd'); if (bd) draw(bd.querySelector('[data-found]') || bd, html); }
 /** Do this once the screen with this name is the one showing. @param {string} screen @param {() => void} run */
 export function whenAt(screen, run) { if (top()?.place.screen === screen && !sheetIsOpen()) run(); else arriving = { screen, run }; }
 export const scrollToTop = () => { const now = top(); (now && made.get(now.id)?.querySelector('.bd'))?.scrollTo?.({ top: 0, behavior: 'smooth' }); };
@@ -129,7 +129,7 @@ export function showSheet(name, args) {
   sheetNow = { name, args };
   if (fresh) for (const k of ['cash', 'price']) delete S.typed[k];
   fill();
-  part('.stage').classList.add('open'); part('.view').toggleAttribute('inert', true);
+  root.classList.add('up'); part('.stage').classList.add('open'); part('.view').toggleAttribute('inert', true);
   part('.sheet').style.transform = ''; part('.sheet .in').scrollTop = 0;
   openSheet(); dock();
   part('#ph-sheet-t').focus({ preventScroll: true });
@@ -138,7 +138,7 @@ export function showSheet(name, args) {
 export function sheetGone() {
   sheetNow = null;
   if (!root) return;
-  part('.stage').classList.remove('open'); part('.view').toggleAttribute('inert', false); part('.sheet').style.transform = '';
+  root.classList.remove('up'); part('.stage').classList.remove('open'); part('.view').toggleAttribute('inert', false); part('.sheet').style.transform = '';
   dock();
   if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true });
   before = null;

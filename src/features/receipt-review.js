@@ -287,6 +287,11 @@ export async function openBankDesk() {
   return (await bankDesk.open({ ...screens.receiptFinderDependencies(), confirm: confirmDialog })) ? bankDesk : null;
 }
 
+/** The same, as the phone's Bank screen presses it: bank-check.js bankHand, or null. */
+export async function openBankHand() {
+  return (await openBankDesk()) ? (await import('./bank-check.js')).bankHand : null;
+}
+
 /**
  * Settle one of those: merge the extra expense into the subscription's charge
  * (its receipt moves onto the charge, the extra line goes), or keep the two

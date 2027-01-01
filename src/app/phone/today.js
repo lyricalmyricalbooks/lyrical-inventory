@@ -66,7 +66,7 @@ export function todayScreen() {
     : `<div class="card"><h2>No sales yet</h2><p class="sm">Everything sold today shows up here, from the table, the website and the shops.</p></div>`}
       ${fairCard()}
       ${sec('More for today')}${list([
-    row({ t: 'Everything to do', d: waiting().length ? `${many(waiting().length, 'thing')} waiting` : 'Nothing waiting', pic: mark('tally'), act: to('page', 'todo') }),
+    row({ t: 'Everything to do', d: waiting().length ? `${many(waiting().length, 'thing')} waiting` : 'Nothing waiting', pic: mark('tally'), act: to('todo') }),
     row({ t: 'Notifications', d: 'Payments, parcels and sales', pic: mark('bell'), act: tool('notifications') }),
     row({ t: 'Add a sale from before', d: 'One that already happened', pic: mark('pencil'), act: to('add') }),
   ])}`,

@@ -11,19 +11,30 @@ import { followPage as follow, pressed, showPage, stopFollowing } from './frame.
 import { bookScreen, booksScreen, bookSheet, countScreen, countSheet } from './books.js';
 import { history, saleSheet } from './history.js';
 import { S, btn, ic, pageTop, tabTop, tool } from './kit.js';
+import { askScreen, askSheetMore, showAsk } from './ask.js';
 import { artistLinkSheet, artistScreen, artistSheet, heldSheet, payoutScreen, payoutSheet, statementSheet } from './artist.js';
 import { invoiceHoldSheet, invoicePaidSheet, invoiceScreen, invoiceSheet } from './invoice.js';
 import { artistsScreen, invoicesScreen, moneyScreen, snapScreen } from './money.js';
 import { fairsScreen, moreScreen, reorderScreen } from './more.js';
 import { emailBookSheet, emailOrderSheet, ordersScreen } from './orders.js';
+import { bankCatSheet, bankLineSheet, bankAllSheet, bankLinesScreen, bankScreen } from './bank.js';
+import { labelSheet, labelsScreen, parcelSheet, postageScreen, shippingHome } from './parcels.js';
 import { back, backTo, go, hashOf, startNav, stopNav, top } from './nav.js';
 import * as press from './press.js';
 import * as pressMoney from './press-money.js';
+import * as pressJobs from './press-jobs.js';
+import * as pressTax from './press-tax.js';
+import * as pressMore from './press-more.js';
+import { bookNetHome } from './booknet.js';
+import { callMailScreen, callScreen, callSheet, callerScreen, callerSheet } from './call.js';
+import { peopleMore, peopleScreen, personScreen } from './people.js';
+import { todoScreen } from './todo.js';
 import { receiptScreen, receiptsScreen } from './to-file.js';
 import { basket, cashSheet, charge, closeDay, priceSheet, qrSheet, registerSheet, sell, sold } from './sell.js';
 import { mount, mounted, paint, redraw, redrawSoon, sheetGone, showSheet, unmount } from './shell.js';
 import { afterSheet, askSheet, newShopSheet, paidSheet, sendScreen, sendToSheet, shopScreen, shopsScreen, shopSheet, visitScreen, visitSheet, whichSheet } from './shops.js';
 import { titles } from './shelf.js';
+import { categoriesScreen, checkNoSheet, checksScreen, checksSheet, comingScreen, comingSheet, ledgerScreen, repeatingAllSheet, repeatingScreen, repeatingSheet, taxScreen, taxSheet, tripSheet, tripsScreen, yearEndScreen } from './tax.js';
 import { addScreen, pickScreen, putOff, todayScreen, waiting } from './today.js';
 
 /** @typedef {import('./kit.js').Screen} Screen @typedef {import('./kit.js').Sheet} Sheet */
@@ -37,13 +48,19 @@ const SCREENS = {
   history, add: addScreen, pick: pickScreen, more: moreScreen, reorder: reorderScreen, fairs: fairsScreen,
   invoices: invoicesScreen, artists: artistsScreen, snap: snapScreen, orders: ordersScreen,
   invoice: invoiceScreen, artist: artistScreen, payout: payoutScreen, receipts: receiptsScreen, receipt: receiptScreen,
-  page: () => ({ hd: pageTop(''), raw: '' }),
+  tax: taxScreen, checks: checksScreen, ledger: ledgerScreen, coming: comingScreen, repeating: repeatingScreen, trips: tripsScreen, categories: categoriesScreen, yearend: yearEndScreen,
+  shipping: shippingHome, labels: labelsScreen, postage: postageScreen, bank: bankScreen, banklines: bankLinesScreen,
+  todo: todoScreen, booknet: bookNetHome, people: peopleScreen, person: personScreen, call: callScreen, callmail: callMailScreen, caller: callerScreen,
+  ask: askScreen, page: () => ({ hd: pageTop(''), raw: '' }),
 };
 /** @type {Record<string, (...args: any[]) => Sheet>} */
 const SHEETS = {
+  people: peopleMore, call: callSheet, caller: callerSheet,
   sale: saleSheet, register: registerSheet, cash: cashSheet, qr: () => qrSheet(redrawSoon), price: priceSheet, count: countSheet, book: bookSheet, 'send-to': sendToSheet,
   shop: shopSheet, which: whichSheet, visit: visitSheet, 'new-shop': newShopSheet, 'got-paid': paidSheet, ask: askSheet, after: afterSheet, 'email-book': emailBookSheet, 'email-order': emailOrderSheet,
   invoice: invoiceSheet, 'inv-hold': invoiceHoldSheet, 'inv-paid': invoicePaidSheet, artist: artistSheet, payout: payoutSheet, held: heldSheet, statement: statementSheet, 'artist-link': artistLinkSheet,
+  'ask-more': askSheetMore, tax: taxSheet, checks: checksSheet, 'check-no': checkNoSheet, coming: comingSheet, repeating: repeatingSheet, 'repeating-all': repeatingAllSheet, trip: tripSheet,
+  parcel: parcelSheet, label: labelSheet, 'bank-cat': bankCatSheet, 'bank-line': bankLineSheet, 'bank-all': bankAllSheet,
 };
 
 /** The books aren't here yet: say so, rather than that there are none. @param {string} tab @returns {Screen} */
@@ -63,7 +80,7 @@ const stillOpening = () => !titles().length && (catalogLoadFailed || Date.now() 
 /** @param {import('./nav.js').Place} place @returns {Screen} */
 function screen(place) {
   const name = SCREENS[place.screen] ? place.screen : 'today';
-  if (stillOpening() && name !== 'more' && name !== 'page') return opening(TAB_NAMES[name] ? name : 'today');
+  if (stillOpening() && !['more', 'page', 'ask'].includes(name)) return opening(TAB_NAMES[name] ? name : 'today');
   const s = SCREENS[name](place.arg);
   // What is on screen may be this phone's own copy while the latest comes in, or there may be no signal. Selling goes on either way.
   if (s.tab && s.bd) {
@@ -74,10 +91,10 @@ function screen(place) {
 }
 /** @param {import('./nav.js').Place} place */
 function shown(place) {
-  const framed = place.screen === 'page';
-  document.documentElement.classList.toggle('ph-frame', framed);
+  const asks = place.screen === 'ask', framed = asks || place.screen === 'page';
+  document.documentElement.classList.toggle('ph-frame', framed); document.documentElement.classList.toggle('ph-ask', asks);
   hideOld(!framed);
-  if (framed) showPage(place.arg); else stopFollowing();
+  if (asks) showAsk(place.arg); else if (framed) showPage(place.arg); else stopFollowing();
   fairSetAwake(['sell', 'charge', 'sold'].includes(place.screen));
   if (place.screen === 'charge' && !basket().n) setTimeout(() => { if (top()?.place.screen === 'charge' && !basket().n) backTo('sell'); }, 0);
   if (place.screen !== 'charge') delete S.pick.failed;
@@ -105,7 +122,7 @@ export function start() {
   listen(document, 'click', pressed, true);
   listen(document, 'keydown', pressed, true);
   listen(document, 'modal-close', redrawSoon, true);
-  for (const type of ['online', 'offline', 'website-link-changed']) listen(window, type, redrawSoon);
+  for (const type of ['online', 'offline', 'website-link-changed', 'open-call-changed']) listen(window, type, redrawSoon);
   listen(document, 'visibilitychange', () => { if (!document.hidden) redrawSoon(); });
   undo.push(onBookEvent('book-changed', redrawSoon), onBookEvent('book-saved', redrawSoon), onFairPlans(redrawSoon));
   wireDeck(root);
@@ -119,7 +136,7 @@ export function stop() {
   undo = [];
   stopFollowing(); stopNav(); unmount();
   hideOld(false); fairSetAwake(false);
-  document.documentElement.classList.remove('ph-on', 'ph-frame');
+  document.documentElement.classList.remove('ph-on', 'ph-frame', 'ph-ask', 'ph-ask-in');
 }
 /** @param {string} name */
 export function followPage(name) { if (mounted()) follow(name); }
@@ -156,7 +173,7 @@ const pageNames = () => ({
   showPhoneCart: press.showPhoneCart, showPhonePrice: press.showPhonePrice, showPhoneFailed: press.showPhoneFailed, showPhoneLater: press.showPhoneLater, showPhoneWebsiteSales: press.showPhoneWebsiteSales, showPhoneCountAll: press.showPhoneCountAll,
   phoneUndo: press.phoneUndo, phoneCharge: press.phoneCharge, phoneUndoSale: press.phoneUndoSale, phoneVoidSale: press.phoneVoidSale, phoneShopSold: press.phoneShopSold, phoneSendBooks: press.phoneSendBooks,
   phoneShopPaid: press.phoneShopPaid, phoneAddShop: press.phoneAddShop, phoneCountDone: press.phoneCountDone, phoneEmailOrder: press.phoneEmailOrder, phoneHideOrder: press.phoneHideOrder, phoneFairPack: press.phoneFairPack, phoneFairTick: press.phoneFairTick,
-  ...byName(pressMoney),
+  ...byName(pressMoney), ...byName(pressTax), ...byName(pressJobs), ...byName(pressMore),
 });
 /** For tests. */
 export const inside = { go, back, hashOf, showSheet, SCREENS, SHEETS };

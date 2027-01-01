@@ -62,6 +62,11 @@ function ordersAlreadyCarryingPostage() {
     .map(expense => expense.shippingOrderNumber);
 }
 
+/** The orders a postage cost most likely paid for, the best first. @param {any} expense */
+function postageOrdersFor(expense) {
+  return suggestPostageMatches(expense, getShippingReconciliationOrders(), { takenOrderNumbers: ordersAlreadyCarryingPostage(), limit: 6 });
+}
+
 /**
  * Every other order stays reachable below the ranked ones: a surname the
  * matcher could not read must never become an order the owner cannot pick.
@@ -654,6 +659,8 @@ export {
   linkPostageExpense,
   onPostageRecipientInput,
   postageNameMatches,
+  postageOrdersFor,
+  postageExpenseKey as postageKey,
   promptLedgerTracking,
   renderPostageMatchWorklist,
   savePostageLink,

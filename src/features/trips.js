@@ -400,11 +400,9 @@ function logExpenseForTrip(tripName) {
   showToast(`Logging to “${name}” — fill in the expense below`);
 }
 
-function _tcRenderTripsPanel(selectedYear, baseCurrency) {
-  const tripBody = $('tc-trip-body');
-  const cardsGrid = $('tc-trip-cards-grid');
-  const statsBar = $('tc-trip-stats-bar');
-
+/** Every trip of a year by name, the ones with no cost yet too: what it cost, by category, and its own record. @param {string} selectedYear */
+function tripsOf(selectedYear) {
+  /** @type {Record<string, any>} */
   const tripSummary = {};
   // Declared trips show up even with zero expenses — that is the whole point of
   // being able to create one before you have spent anything on it. A trip with
@@ -442,6 +440,15 @@ function _tcRenderTripsPanel(selectedYear, baseCurrency) {
 
     tripSummary[t].items.push({ ...e, baseAmount: eBase, origCurrency: eCur, origAmount: e.amount || 0 });
   });
+  return tripSummary;
+}
+
+function _tcRenderTripsPanel(selectedYear, baseCurrency) {
+  const tripBody = $('tc-trip-body');
+  const cardsGrid = $('tc-trip-cards-grid');
+  const statsBar = $('tc-trip-stats-bar');
+
+  const tripSummary = tripsOf(selectedYear);
 
   window._tcTripDetail = { baseCurrency, byName: tripSummary };
 
@@ -583,6 +590,7 @@ function drawTripCards(baseCurrency, cardsGrid, tripList) {
 }
 
 export {
+  tripsOf,
   _tcRenderTripsPanel, deleteTripRecord, logExpenseForTrip, openEditTripDetails, openNewTrip, saveNewTrip,
   tcClearSelectedTrip, tcFilterTripDropdown, tcNewTripValidate, tcOpenTripDropdown, tcRenderQuickTripChips,
   tcSelectTripOption, tcSetTripsView, tcToggleTripDropdown, tcUpdateTripSelectedPreview,

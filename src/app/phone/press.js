@@ -2,7 +2,7 @@
 // are first; the ones that write a record are at the end, and each of those goes through the same step the desktop uses.
 import { switchBook } from '../../core/navigation.js';
 import { screens } from '../../core/screens.js';
-import { intelScreen, inventoryValuationTools, quickLogFeature } from '../../core/lazy-screens.js';
+import { inventoryValuationTools, quickLogFeature } from '../../core/lazy-screens.js';
 import { isTestBookId } from '../../core/test-books.js';
 import { BOOKS, BOOK_LIST, states } from '../../core/store.js';
 import { openCameraScanner } from '../../lib/barcode-scan.js';
@@ -27,6 +27,7 @@ import { chooseOldLayout } from '../phone-door.js';
 import { logout } from '../sign-in.js';
 import { applyOne, cancelOrder, emailOrders, fetchOrders, restoreOrder, unapplyOne } from '../../features/website-orders.js';
 import { runStorageCheck } from '../../features/website-link.js';
+import { pressDesk } from './ask.js';
 import { REASONS } from './books.js';
 import { inBook, quietly } from './frame.js';
 import { takeBack } from './history.js';
@@ -38,6 +39,11 @@ import { redraw, redrawList, redrawSoon, saved, say, scrollToTop, showSheet, tak
 import { saveBox, savePaid, saveShop, saveSold } from './shops.js';
 import { counts, titles } from './shelf.js';
 import { MONEY_TOOLS } from './press-money.js';
+import { JOB_TOOLS } from './press-jobs.js';
+import { TAX_TOOLS } from './press-tax.js';
+import { MORE_TOOLS } from './press-more.js';
+import { callList } from './call.js';
+import { peopleList } from './people.js';
 import { putOff } from './today.js';
 
 const here = () => top()?.place.screen || '';
@@ -63,12 +69,7 @@ export function openPhoneSheet(name, ...args) {
 export const closePhoneSheet = () => closeSheet();
 export const closePhoneScreen = () => back();
 export const openPhoneAgain = () => redraw();
-export const openPhoneDesk = () => {
-  if (window.shopAgent) { window.shopAgent.open(); return; }
-  // Not switched on yet on this device: its own page says what it is and has the switch.
-  void intelScreen.get().catch(() => {});
-  go(hashOf('page', 'intel'));
-};
+export const openPhoneDesk = () => go(hashOf('ask'));
 
 /** "book:record" as the two it is made of. The record's own id, as it is stored. @param {string} pair @param {'stores' | 'ledger'} list */
 function inTwo(pair, list) {
@@ -80,8 +81,10 @@ const onRecord = (pair, run, list = 'stores') => { const { bookId, id } = inTwo(
 
 /** @type {Record<string, (...args: any[]) => void>} */
 const TOOLS = {
-  ...MONEY_TOOLS,
+  ...MONEY_TOOLS, ...TAX_TOOLS, ...JOB_TOOLS, ...MORE_TOOLS,
   search: () => openAppSearch(),
+  desk: (what, key) => { pressDesk(what, key); },
+  'desk-more': () => window.shopAgent?.open(),
   'quick-log': () => { void quickLogFeature.call('openQuickLog'); },
   notifications: () => openNotificationsPanel(),
   review: (key = '') => openReviewInbox({ key }),
@@ -156,8 +159,10 @@ export function showPhoneTyped(key, value) {
   // Somebody is in that very field: drawing it again would take their cursor.
   if (document.activeElement?.id !== `ph-${key}`) redraw();
 }
+/** What is typed in a search box changes the list under it, and leaves the box alone. @type {Record<string, () => string>} */
+const LISTS = { sell: sellList, people: peopleList, call: callList };
 /** @param {string} key @param {string} value */
-export function showPhoneFound(key, value) { S.typed[key] = value; redrawList(sellList()); }
+export function showPhoneFound(key, value) { S.typed[key] = value; redrawList((LISTS[key] || sellList)()); }
 /** @param {string} key @param {string} k @param {number} max @param {string} was */
 export function showPhoneKey(key, k, max, was) { S.typed[key] = typeKey(S.typed[key] ?? was, k, max); redraw(); }
 /** @param {string} tray @param {string} id @param {number} by @param {number} max */

@@ -8,7 +8,7 @@ import { go, hashOf, placeFrom, top } from './nav.js';
 /** Pages about one book: which book is part of their address. */
 const OF_A_BOOK = new Set(['dashboard', 'website', 'manual', 'consignment', 'history', 'expenses', 'opencall']);
 /** Pages the phone has its own screen for. */
-const OWN = { today: 'today', 'all-overview': 'books', pos: 'sell' };
+const OWN = { today: 'today', 'all-overview': 'books', pos: 'sell', intel: 'ask', todo: 'todo', booknet: 'booknet', customers: 'people', opencall: 'call' };
 const AFTER_A_PRESS_MS = 4000;
 const SETTLE_MS = 60, SAME_PRESS_MS = 500;
 

@@ -547,6 +547,30 @@
 .ph .acts.tight { margin-top: 12px; }
 .ph .said { white-space: pre-wrap; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
 .ph .shot { display: block; width: 100%; border-radius: var(--r-mid); }
+/* One card at a time with nothing behind it: a cost to check, a bank line, postage without its order. */
+.ph .deck.one { height: auto; margin-bottom: 14px; }
+.ph .deck.one .c.front { position: relative; height: auto; min-height: 168px; }
+.ph .deck .c.front.plain { background: var(--tile); color: var(--ink); }
+.ph .deck.one strong { font-size: var(--ph-f34); line-height: 1.08; letter-spacing: -.03em; overflow-wrap: anywhere; }
+.ph .deck.one .a { flex-wrap: wrap; padding-top: 16px; }
+.ph .deck.one .a .b { padding: 0 16px; }
+.ph .deck.one p { max-width: none; }
+.ph span.prog { display: block; }
+.ph .card.shares { padding: 6px 18px; }
+.ph .card.shares button { display: block; width: 100%; padding: 13px 0 11px; border-top: 1px solid var(--line); }
+.ph .card.shares button:first-child { border-top: 0; }
+.ph .card.shares .prog { height: 8px; margin: 9px 0 4px; }
+.ph .pick.two { padding: 0 16px 0 0; gap: 0; }
+.ph .pick.two .tickb { flex: none; width: 62px; padding: 20px 14px 20px 16px; align-self: stretch; display: flex; align-items: center; }
+.ph .tickb[aria-pressed=true] .box { background: var(--ink); border-color: var(--ink); color: var(--onk); }
+.ph .tickb[aria-pressed=true] .box .ic { display: block; }
+.ph .bd > .prog { background: var(--tile); margin: -6px 4px 12px; }
+.ph .sec + .by { margin: -4px 4px 12px; }
+.ph .segs { display: flex; gap: 4px; margin-top: 8px; max-width: 220px; }
+.ph .segs i { flex: 1; height: 6px; border-radius: var(--os-r-pill); background: var(--inset); }
+.ph .segs .y { background: var(--ink); }
+.ph .card.todo .top1 { margin-bottom: 0; align-items: center; }
+.ph .card.todo .rb { margin: -8px -10px -8px 0; align-self: flex-start; }
 @media (prefers-reduced-motion: reduce) { .ph, .ph * { animation: none !important; transition: none !important; } }
 
 /* While the phone app is on, the old page stays behind it and its own bars are gone. */
@@ -560,6 +584,17 @@ html.ph-frame .ph .scr { animation: none; }
 html.ph-frame .ph .scr:not(:last-child) { visibility: hidden; }
 html.ph-frame .ph .dock { display: none; }
 html.ph-frame body { padding-top: calc(64px + env(safe-area-inset-top, 0px)); }
+html.ph-frame .ph.up { height: 100dvh; background: none; }
+html.ph-frame .ph.up .stage { background: none; }
+html.ph-frame .ph.up .scr { bottom: auto; height: calc(64px + env(safe-area-inset-top, 0px)); }
+html.ph-frame body { --mnav-h: 0px; }
+/* The assistant has the whole screen: its pages are in the three dots, so its own switch and headings go. */
+html.ph-ask #tab-intel.ag-home { padding: 0 16px 12px; }
+html.ph-ask.ph-frame.ph-on #tab-intel.ag-home > .ag-root { margin: 0; }
+html.ph-ask #tab-intel.ag-home > .ag-root .ag-bar, html.ph-ask #tab-intel .ag-talk-head [data-agent], html.ph-ask-in #tab-intel.ag-secondary > .ag-root > .ag-line:first-child, html.ph-ask #tab-intel .ag-talk-head:not(:has(select, [data-action])) { display: none; }
+html.ph-ask #tab-intel .ag-scroll, html.ph-ask #tab-intel .ag-asks { border-radius: var(--ph-r-card); }
+html.ph-ask #tab-intel .ag-note-top h2 { font-size: var(--ph-f25); }
+html.ph-ask #tab-intel.ag-secondary { padding: 0 16px 24px; }
 @keyframes ph-inR { from { transform: translateX(100%); } }
 @keyframes ph-outR { to { transform: translateX(100%); } }
 @keyframes ph-inL { from { transform: translateX(-24%); opacity: .5; } }

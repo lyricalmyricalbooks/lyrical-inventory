@@ -29,7 +29,7 @@ export function moneyScreen() {
     row({ t: 'Invoices', d: invoiceWords(), pic: mark('doc'), act: to('invoices') }),
     row({ t: 'Artists', d: owed.length ? `You owe ${moneys(artistSum)}` : 'Nobody is waiting to be paid', pic: mark('person'), act: to('artists') }),
   ])}
-      <div class="apps under1">${app('Tax Centre', 'tax', to('page', 'taxcenter'))}${app('Card payments', 'card', to('page', 'reconcile'))}${app('Receipts', 'slip', to('receipts'))}${app('Costs of a book', 'scale', to('pick', 'expenses'))}${app('Every sale', 'chart', to('history'))}${app('Pay codes', 'qr', to('page', 'qrcodes'))}</div>`,
+      <div class="apps under1">${app('Tax Centre', 'tax', to('tax'))}${app('Card payments', 'card', to('page', 'reconcile'))}${app('Receipts', 'slip', to('receipts'))}${app('Costs of a book', 'scale', to('pick', 'expenses'))}${app('Every sale', 'chart', to('history'))}${app('Pay codes', 'qr', to('page', 'qrcodes'))}</div>`,
   };
 }
 

@@ -183,59 +183,66 @@ function rowsHtml(f) {
   return `<ul class="lc-rows" aria-label="The entries this is about">${items}${more}</ul>`;
 }
 
-/** The main button for a finding, or '' when opening the rows is the fix. */
-function primaryAction(f) {
-  const id = escapeHtml(f.id);
-  const r = f.rows?.[0];
-  const editBtn = (label) => r && (r.scope === 'business' || r.scope === 'book')
-    ? `<button type="button" class="btn gold sm sys-target" data-action="lc.edit" data-scope="${escapeHtml(r.scope)}" data-book="${escapeHtml(r.bookId || '')}" data-id="${escapeHtml(String(r.id))}">${escapeHtml(label)}</button>`
-    : '';
+/**
+ * The main answer to a finding: a step of this page, a row to change, or a link to where it can be put right. Null when
+ * opening the rows is the fix. @returns {{ label: string, step?: string, row?: any, ref?: any } | null}
+ */
+function mainAnswer(f) {
+  const r = f.rows?.[0], business = r?.scope === 'business';
+  const edit = (label) => (r && (business || r.scope === 'book') ? { label, row: r } : null);
+  const bank = () => (f.bankIds?.[0] ? { label: 'Show in Bank check', ref: { to: 'bank', id: f.bankIds[0] } } : null);
   switch (f.kind) {
     case 'double':
-      if (f.canFold) return `<button type="button" class="btn gold sm sys-target" data-action="lc.fold" data-id="${id}">Keep one</button>`;
-      return f.canRemove ? `<button type="button" class="btn gold sm sys-target" data-action="lc.remove" data-id="${id}">Remove the copy</button>` : '';
+      if (f.canFold) return { label: 'Keep one', step: 'lc.fold' };
+      return f.canRemove ? { label: 'Remove the copy', step: 'lc.remove' } : null;
     case 'sale-double':
-      return saleFor(f.rows?.[1]).locked ? '' : `<button type="button" class="btn gold sm sys-target" data-action="lc.void" data-id="${id}">Void the extra sale</button>`;
+      return saleFor(f.rows?.[1]).locked ? null : { label: 'Void the extra sale', step: 'lc.void' };
     case 'sale-price': {
       const ref = r && refFor(r);
-      return ref ? moneyLinkHtml(ref, 'Open the sale to fix it', 'btn gold sm sys-target lc-link-btn') : '';
+      return ref ? { label: 'Open the sale to fix it', ref } : null;
     }
     case 'rate':
-      return `<button type="button" class="btn gold sm sys-target" data-action="lc.rates" data-id="${id}">Look up the rates</button>`;
+      return { label: 'Look up the rates', step: 'lc.rates' };
     case 'receipt':
-      return f.rows.length === 1 ? editBtn('Add the receipt') : '';
+      return f.rows.length === 1 ? edit('Add the receipt') : null;
     case 'unusual':
     case 'newshop':
-      return editBtn('Check it');
+      return edit('Check it');
     case 'mixedcat': {
       const n = f.rows.filter(x => x.scope === 'business').length;
-      return n ? `<button type="button" class="btn gold sm sys-target" data-action="lc.mixedcat" data-id="${id}">Move ${n === 1 ? 'it' : `all ${n}`} to ${escapeHtml(f.suggestedCategory)}</button>` : '';
+      return n ? { label: `Move ${n === 1 ? 'it' : `all ${n}`} to ${f.suggestedCategory}`, step: 'lc.mixedcat' } : null;
     }
     case 'tax':
     case 'amount':
-      if (f.suggested != null && r?.scope === 'business') {
-        return `<button type="button" class="btn gold sm sys-target" data-action="lc.amount" data-id="${id}">Change to ${fmtMoney(f.suggested, f.currency)}</button>`;
-      }
-      return editBtn(f.amount === 0 ? 'Add the amount' : 'Fix the amount');
+      return f.suggested != null && business ? { label: `Change to ${plainMoney(f.suggested, f.currency)}`, step: 'lc.amount' } : edit(f.amount === 0 ? 'Add the amount' : 'Fix the amount');
     case 'date':
-      return f.suggestedDate && r?.scope === 'business'
-        ? `<button type="button" class="btn gold sm sys-target" data-action="lc.date" data-id="${id}">Change to ${escapeHtml(shortDate(f.suggestedDate))}</button>`
-        : editBtn('Fix the date');
+      return f.suggestedDate && business ? { label: `Change to ${shortDate(f.suggestedDate)}`, step: 'lc.date' } : edit('Fix the date');
     case 'currency':
-      return f.suggestedCurrency && r?.scope === 'business'
-        ? `<button type="button" class="btn gold sm sys-target" data-action="lc.currency" data-id="${id}">Change to ${escapeHtml(f.suggestedCurrency)}</button>`
-        : editBtn('Fix the currency');
+      return f.suggestedCurrency && business ? { label: `Change to ${f.suggestedCurrency}`, step: 'lc.currency' } : edit('Fix the currency');
     case 'category':
-      return r?.scope === 'business'
-        ? `<button type="button" class="btn gold sm sys-target" data-action="lc.category" data-id="${id}">Move to ${escapeHtml(f.suggestedCategory)}</button>`
-        : editBtn(`Review: move to ${f.suggestedCategory}`);
+      return business ? { label: `Move to ${f.suggestedCategory}`, step: 'lc.category' } : edit(`Review: move to ${f.suggestedCategory}`);
     case 'price':
-      if (f.subId) return `<button type="button" class="btn gold sm sys-target" data-action="lc.price" data-id="${id}">Update to ${fmtMoney(f.suggested, f.currency)}</button>`;
-      return f.bankIds?.[0] ? moneyLinkHtml({ to: 'bank', id: f.bankIds[0] }, 'Show in Bank check', 'btn gold sm sys-target lc-link-btn') : '';
+      return f.subId ? { label: `Update to ${plainMoney(f.suggested, f.currency)}`, step: 'lc.price' } : bank();
     case 'bank-double':
-      return f.bankIds?.[0] ? moneyLinkHtml({ to: 'bank', id: f.bankIds[0] }, 'Show in Bank check', 'btn gold sm sys-target lc-link-btn') : '';
-    default: return '';
+      return bank();
+    default: return null;
   }
+}
+const plainMoney = (amount, currency) => `${currency || ''} ${Number(amount || 0).toFixed(2)}`;
+
+/** What each step's button carries on this page. @type {Record<string, string>} */
+const STEP_BUTTON = {
+  'lc.fold': 'data-action="lc.fold"', 'lc.remove': 'data-action="lc.remove"', 'lc.void': 'data-action="lc.void"', 'lc.rates': 'data-action="lc.rates"', 'lc.mixedcat': 'data-action="lc.mixedcat"',
+  'lc.amount': 'data-action="lc.amount"', 'lc.date': 'data-action="lc.date"', 'lc.currency': 'data-action="lc.currency"', 'lc.category': 'data-action="lc.category"', 'lc.price': 'data-action="lc.price"',
+};
+
+/** The main button for a finding, or '' when opening the rows is the fix. */
+function primaryAction(f) {
+  const a = mainAnswer(f);
+  if (!a) return '';
+  if (a.ref) return moneyLinkHtml(a.ref, a.label, 'btn gold sm sys-target lc-link-btn');
+  if (a.row) return `<button type="button" class="btn gold sm sys-target" data-action="lc.edit" data-scope="${escapeHtml(a.row.scope)}" data-book="${escapeHtml(a.row.bookId || '')}" data-id="${escapeHtml(String(a.row.id))}">${escapeHtml(a.label)}</button>`;
+  return `<button type="button" class="btn gold sm sys-target" ${STEP_BUTTON[a.step]} data-id="${escapeHtml(f.id)}">${escapeHtml(a.label)}</button>`;
 }
 
 /** A second, quieter way to act, when a card has one. */
@@ -778,6 +785,12 @@ const checkSteps = {
   leave: (id) => saveNote(id, { status: 'dismissed', at: new Date().toISOString() }, 'Left alone from now on'),
   showAll: () => saveNote('', undefined, 'Showing everything again'),
   quietShop, unquietShop, applyMixedCategory, removeCopy, foldDouble, lookUpRates, undoLast,
+  /** What the phone's Checks screen shows and presses (src/app/phone/tax.js): the same answers as the card's own buttons. */
+  main: mainAnswer, no: (f) => NOT_A_MISTAKE[f.kind] || 'Not a mistake', hidden: () => currentChecks().hidden,
+  press: (step, id) => ({
+    'lc.fold': foldDouble, 'lc.remove': removeCopy, 'lc.void': voidExtraSale, 'lc.rates': () => lookUpRates(), 'lc.mixedcat': applyMixedCategory,
+    'lc.amount': applyAmount, 'lc.date': applyDate, 'lc.currency': applyCurrency, 'lc.category': applyCategory, 'lc.price': applyPrice,
+  })[step]?.(id),
 };
 
 export { checkSteps, initLedgerChecks, renderLedgerChecks, ledgerCheckSummary, openLedgerChecks, updateLedgerChecksBadge };

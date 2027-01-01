@@ -481,8 +481,12 @@ export function bookNetNow() {
   const entries = read();
   const { prints } = buildOnix({ titles: entries.filter((e) => e.included), publisher, number: 0, sentAt: new Date(0) });
   const since = changesSince(feed.last?.prints, prints);
-  return { entries, number: nextNumber(), changed: since && since.added.length + since.changed.length + since.gone.length };
+  const touched = since ? [...since.added, ...since.changed] : [];
+  return { entries, last: feed.last || null, touched: entries.filter((e) => touched.includes(recordReference(e.record, publisher))).map((e) => e.id), number: nextNumber(), changed: since && since.added.length + since.changed.length + since.gone.length };
 }
+
+/** One title's details, from the phone's own list. @param {string} id @param {string} [at] */
+export function openBookNetEntry(id, at) { wire(); openEditor(id, at); }
 
 /** From the Edit book form: BookNet's page with that book's details open. */
 async function openBookNetFor(bookId) {
@@ -512,4 +516,4 @@ function wire() {
   });
 }
 
-export { openBookNetFor, refreshBookNet, renderBookNet };
+export { checkWords, nameOf, openBookNetFor, refreshBookNet, renderBookNet };

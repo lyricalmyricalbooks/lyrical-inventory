@@ -57,7 +57,8 @@ describe('every screen', () => {
   });
 
   const places = [['today'], ['books'], ['shops'], ['money'], ['sell'], ['book', 'harbour'], ['shop', 'driftwood books'], ['visit', 'driftwood books'], ['send', 'driftwood books'], ['count', 'tides'], ['history'], ['add'],
-    ['pick', 'expenses'], ['more'], ['reorder'], ['fairs'], ['invoices'], ['artists'], ['snap'], ['orders'], ['closeday'], ['invoice', 'inv1'], ['artist', 'harbour'], ['artist', 'tides'], ['payout', 'harbour'], ['receipts'], ['receipt', 'gone']];
+    ['pick', 'expenses'], ['more'], ['reorder'], ['fairs'], ['invoices'], ['artists'], ['snap'], ['orders'], ['closeday'], ['invoice', 'inv1'], ['artist', 'harbour'], ['artist', 'tides'], ['payout', 'harbour'], ['receipts'], ['receipt', 'gone'],
+    ['todo'], ['tax'], ['checks'], ['ledger'], ['coming'], ['repeating'], ['trips'], ['categories'], ['yearend'], ['shipping'], ['labels'], ['postage'], ['bank'], ['banklines'], ['booknet'], ['people'], ['person', 'nobody@example.com'], ['call'], ['callmail'], ['caller', 'gone']];
   it.each(places)('%s %s opens', async (screen, arg = '') => {
     await open(screen, arg);
     expect(words()).not.toContain('This screen stopped working');
@@ -66,7 +67,8 @@ describe('every screen', () => {
   });
 
   const sheets = [['register'], ['count'], ['book', 'harbour'], ['send-to', 'harbour'], ['shop', 'driftwood books'], ['which', 'edit-shop', 'driftwood books', 'Which?'], ['visit'], ['new-shop'], ['got-paid', 'driftwood books'], ['ask', 'driftwood books'], ['after', 'driftwood books'], ['sale', `Book Fair|POS-1|${today()}`], ['email-book'],
-    ['invoice', 'inv1'], ['inv-hold', 'inv1'], ['inv-paid', 'inv1'], ['artist', 'harbour'], ['payout', 'harbour', 'none'], ['held', 'harbour', 'none'], ['statement', 'harbour'], ['artist-link', 'harbour']];
+    ['invoice', 'inv1'], ['inv-hold', 'inv1'], ['inv-paid', 'inv1'], ['artist', 'harbour'], ['payout', 'harbour', 'none'], ['held', 'harbour', 'none'], ['statement', 'harbour'], ['artist-link', 'harbour'],
+    ['ask-more'], ['tax'], ['checks'], ['check-no', 'gone'], ['coming', 'gone'], ['repeating', 'gone'], ['repeating-all'], ['trip', 'gone'], ['parcel', '#LM-1'], ['label', 'gone'], ['bank-cat', 'gone'], ['bank-line', 'gone'], ['bank-all'], ['people'], ['call'], ['caller', 'gone']];
   it.each(sheets)('the %s sheet opens', async (name, ...args) => {
     window.openPhoneSheet(name, ...args); await wait(60);
     expect(words(sheet())).not.toContain('Something went wrong');
