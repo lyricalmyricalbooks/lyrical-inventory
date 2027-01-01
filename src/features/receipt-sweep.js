@@ -6,6 +6,7 @@ import { startAiKeyWatch } from '../lib/ai-key-check.js';
 import { fetchSheetsCapabilities } from './sheets-bridge.js';
 import { anyAiReady } from '../lib/claude-chat.js';
 import { mergeReceiptDrafts, receiptSweepWindowStart } from '../lib/receipt-drafts.js';
+import { anyJobOn } from '../lib/money-jobs.js';
 import { dismissAppAlert, pushAppAlert } from '../lib/app-alert.js';
 import { describeReceiptSweep, isReadyToFile } from '../lib/receipt-ready.js';
 import { openReviewInbox } from './review-inbox.js';
@@ -33,6 +34,7 @@ import {
 } from './receipt-waiting.js';
 import { _selectedFileParts } from './email-parts.js';
 import { _buildDuplicateExpenseIndex, _isLikelyDuplicateExpense } from './receipt-duplicates.js';
+import { fileOnTheirOwn } from './receipt-jobs.js';
 import { screens } from '../core/screens.js';
 import { cloud } from '../data/cloud.js';
 import { readJson, storageRead, storageSet, writeJson } from '../data/device.js';
@@ -289,7 +291,8 @@ export async function sweepReceiptEmails({ force = false } = {}) {
       writePersistedEmailReceiptDrafts(mail.drafts);
       writeReceiptSweepPending([...pending, ...newPendingEntries]);
       const autoRes = await autoAttachLearnedSubscriptionReceipts().catch(() => ({ attachedRefs: [] }));
-      const autoSet = new Set(autoRes?.attachedRefs || []);
+      const filedRefs = await fileOnTheirOwn().catch(error => { console.warn('[receipts] by itself', error); return []; });
+      const autoSet = new Set([...(autoRes?.attachedRefs || []), ...filedRefs]);
       const remainingFound = foundDrafts.filter(d => !autoSet.has(d.ref || d.msgId));
       if (_emailImportTabVisible() && !_emailDraftsHaveManualReview()) {
         screens.renderEmailReceiptDrafts(mail.drafts);
@@ -339,7 +342,7 @@ export function startReceiptEmailSweep() {
     saveSetting: (key, value) => (typeof cloud.saveSettings === 'function' ? cloud.saveSettings(key, value) : false),
     reconcileSubscriptions: opts => taxCentre.call('reconcileSubscriptionsLive', opts),
     // Costs and payments file themselves once the owner has said so on the Bank check.
-    onBankDataSynced: bank => { if (bank?.prefs?.auto?.choice === 'on') doBankForYou(); },
+    onBankDataSynced: bank => { if (anyJobOn(bank?.prefs)) doBankForYou(); },
   });
   // The AI keys are only used when something is read, so a dead one used to
   // surface mid-scan. Test them quietly once a week instead.

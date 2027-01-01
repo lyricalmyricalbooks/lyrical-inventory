@@ -1,11 +1,10 @@
 // Money: what was kept this month, receipts to file, invoices, and what each artist is owed. Every figure comes from the same
 // sums as the desktop pages (shelf.js says which).
-import { BOOKS, states } from '../../core/store.js';
-import { isTestBookId } from '../../core/test-books.js';
+import { BOOKS } from '../../core/store.js';
 import { today } from '../../lib/calendar-day.js';
 import { on, now } from '../../lib/actions.js';
-import { invoiceAmountOwed, invoiceCurrencyCode } from '../../lib/invoice-payments.js';
 import { roundCents } from '../../lib/money.js';
+import { codeOn, invoices } from '../../features/money-sums.js';
 import { reviewQueueSnapshot } from '../../features/review-inbox.js';
 import { S, app, big, btn, chips, clear, coverOf, esc, ic, list, many, money, moneys, mark, monthName, note, pageTop, row, sec, shortDate, tabTop, to } from './kit.js';
 import { artists, monthMoney } from './shelf.js';
@@ -35,16 +34,6 @@ export function moneyScreen() {
 
 // ── Invoices ───────────────────────────────────────────
 
-/** Every invoice of every book, newest first. @returns {{ bookId: string, inv: any, left: number, state: 'draft' | 'late' | 'open' | 'paid' | 'off' }[]} */
-export function invoices() {
-  const day = today();
-  return Object.keys(states).filter((id) => BOOKS[id] && !isTestBookId(id)).flatMap((bookId) => (states[bookId].invoices || []).filter(Boolean).map((inv) => {
-    const left = invoiceAmountOwed(inv);
-    const state = /** @type {'draft' | 'late' | 'open' | 'paid' | 'off'} */ (inv.status === 'paid' ? 'paid' : inv.status === 'cancelled' ? 'off' : inv.status === 'draft' ? 'draft' : inv.dueDate && inv.dueDate < day ? 'late' : 'open');
-    return { bookId, inv, left, state };
-  })).sort((a, b) => String(b.inv.date || '').localeCompare(String(a.inv.date || '')));
-}
-export const codeOn = (/** @type {any} */ inv) => invoiceCurrencyCode(inv) || 'CAD';
 /** What is still owed, by currency. @param {ReturnType<typeof invoices>} rows */
 function owedOn(rows) {
   /** @type {Record<string, number>} */

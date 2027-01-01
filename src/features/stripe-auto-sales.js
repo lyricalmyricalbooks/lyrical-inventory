@@ -14,11 +14,13 @@ import { getBookCurrencyCode, normalizeCurrencyCode } from '../lib/money.js';
 import { readJson, readStoredList, storageRead, storageSet, writeJson } from '../data/device.js';
 import { booksInDescription, saleCodes, splitSalePlan } from '../lib/sale-codes.js';
 import { describeCardSales, stripeSalePlan } from '../lib/stripe-sale-autorecord.js';
+import { STRIPE_BOOK_PICKS_KEY, sureBook } from '../lib/stripe-book-picks.js';
 import { stripeOrderNumber } from '../lib/stripe-sale-defaults.js';
 import { splitFee, withSaleFee } from '../lib/stripe-sale-fee.js';
 import { SYNC_TONES } from '../lib/sync-status.js';
 import { switchTab } from '../core/navigation.js';
 import { isAuthor } from '../core/session.js';
+import { TAX_CENTER } from '../core/tax-book.js';
 import { showToast } from '../lib/toast.js';
 import { getReconMemory, getReconStripeKey, saveReconMemory } from '../core/stripe-memory.js';
 import { screens } from '../core/screens.js';
@@ -74,6 +76,11 @@ const STRIPE_SALE_RAISED_KEY = 'lm-stripe-sale-raised';
 function stripeSaleAutoEnabled() {
   return storageRead(STRIPE_SALE_AUTO_KEY) !== '0';
 }
+
+/** Payments with the same words as one placed by hand before go on the same book. 'new' until the owner says yes or no. */
+const STRIPE_SALE_PICKED_KEY = 'lm-stripe-sale-picked';
+const placedBeforeState = () => ({ 1: 'on', 0: 'off' })[storageRead(STRIPE_SALE_PICKED_KEY)] || 'new';
+const setPlacedBefore = (choice) => storageSet(STRIPE_SALE_PICKED_KEY, choice === 'on' ? '1' : '0');
 
 /**
  * When automatic recording began on this device. Set the first time it is
@@ -131,7 +138,8 @@ async function autoRecordStripeSale(payment, rawClassification, { raise = true }
   if (lines.length > 1 || (lines.length === 1 && lines[0].stated)) {
     return recordReaderSplitSale(payment, lines);
   }
-  const describedId = lines.length === 1 ? lines[0].bookId : '';
+  const describedId = lines.length === 1 ? lines[0].bookId
+    : !rawClassification.bookId && rawClassification.kind === 'direct' && placedBeforeState() === 'on' ? sureBook(TAX_CENTER?.[STRIPE_BOOK_PICKS_KEY], payment) : '';
   const classification = describedId ? { ...rawClassification, bookId: describedId } : rawClassification;
   const book = classification.bookId ? BOOKS[classification.bookId] : null;
   const options = {
@@ -371,11 +379,13 @@ export {
   noteRaisedStripeSale,
   noteReaderPaymentForDay,
   openStripeWorklistFromAlert,
+  placedBeforeState,
   readRaisedStripeSales,
   readReaderPaymentsByDay,
   readUnmatchedReaderPayments,
   recordReadyStripeSales,
   renderStripePaidNotifyToggle,
+  setPlacedBefore,
   showCardSaleAlert,
   stripeSaleAutoEnabled,
   toggleStripePaidNotify,

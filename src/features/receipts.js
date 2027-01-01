@@ -106,6 +106,8 @@ export {
   fileReviewedReceipts, getWaitingReceiptDrafts, hydrateReviewedReceiptEmail, openBankDesk, openBankHand, returnReviewedReceipt,
   reviewableReceiptDrafts, settleSubscriptionDouble, syncShippoForReview, updateEmailInboxBadge,
 } from './receipt-review.js';
+export { fileOnTheirOwn, receiptsThatFile, undoFiledReceipt } from './receipt-jobs.js';
+export { fileWithUndo, takeReceiptBack, whyReceiptStays } from './receipt-undo.js';
 export { _runReceiptScan, clearReceiptScanReview } from './receipt-scan.js';
 export {
   applyBatchExpenseBulk, applyBatchScanFix, batchExpenseAddBlankRow, batchExpenseDestinations, batchExpenseDragLeave,

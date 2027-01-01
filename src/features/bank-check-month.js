@@ -69,8 +69,9 @@ export function verdicts() {
   return bank.judged;
 }
 
-const didNow = () => whatWasDone({ charges: withEveryDate(sorted), answers: bank.data.answers, depositAnswers: bank.data.depositAnswers, depositLinks: bank.data.depositLinks });
-const doneByItself = () => (Object.values(bank.data.auto).some(a => a?.done) ? doneForYou(bank.data.auto, didNow(), bank.data.lines) : []);
+/** What stands for each line now, in short codes. */
+export const didNow = () => whatWasDone({ charges: withEveryDate(sorted), answers: bank.data.answers, depositAnswers: bank.data.depositAnswers, depositLinks: bank.data.depositLinks });
+export const doneByItself = () => (Object.values(bank.data.auto).some(a => a?.done) ? doneForYou(bank.data.auto, didNow(), bank.data.lines) : []);
 
 /** Notes what it would have done, before the owner answers, so the two weeks can be scored. */
 export function noteTrial(ids) {
