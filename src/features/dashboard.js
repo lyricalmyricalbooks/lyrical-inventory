@@ -68,7 +68,8 @@ import {
   settleUpHtml,
   settleUpModel,
 } from '../lib/settle-up-view.js';
-import { makeEventId, syncToSheets } from '../core/sheet-queue.js';
+import { makeEventId } from '../core/sheet-queue.js';
+import { sendRow } from '../actions/change-book.js';
 import { notifyPublisherSubmission } from './sheets-bridge.js';
 import { on } from '../lib/actions.js';
 import { fetchLiveRate } from '../core/exchange-rates.js';
@@ -891,14 +892,14 @@ function syncArtistSettlementSales(bookId, record) {
     const nativeCur = getBookCurrencyCode(book);
     const totalNative = roundCents(h.qty * h.price);
     const marker = h.artistPending ? '[PENDING ARTIST TRANSFER — NET SETTLEMENT UNDONE]' : '[AUTHOR NET SETTLEMENT RECORDED]';
-    syncToSheets({
+    sendRow(() => ({
       type: 'order', book: book.title, date: h.date, num: h.num, chan: h.chan,
       qty: h.qty, price: h.price, total: totalNative, stockAfter: h.after ?? state.stock,
       notes: `${h.notes || ''} ${marker}`, sheetsId: h.sheetsId || '', currency: nativeCur,
       paymentCurrency: normalizeCurrencyCode(h.payment?.currency || nativeCur, 'CAD'),
       paymentAmount: salePayment(h)?.amount ?? totalNative, paymentRate: h.payment?.rate ?? '',
       convertedTotal: cadEquivalentForSale({ nativeCurrency: nativeCur, totalNative, payment: salePayment(h) }),
-    });
+    }));
   }
 }
 

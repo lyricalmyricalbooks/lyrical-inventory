@@ -13,8 +13,8 @@ vi.mock('../src/core/session.js', () => ({ isAuthor: () => false }));
 
 const { BOOKS, states } = await import('../src/core/store.js');
 const { changeBook, lastChanges, sendRow } = await import('../src/actions/change-book.js');
-const { writeOrderToLedger } = await import('../src/actions/sales-ledger.js');
-const { shipToStores, recordStoreSale, voidStoreEntry } = await import('../src/actions/consignment-moves.js');
+const { correctSale, unvoidSale, voidSale, writeOrderToLedger } = await import('../src/actions/sales-ledger.js');
+const { correctStoreEntry, shipToStores, recordStoreSale, voidStoreEntry } = await import('../src/actions/consignment-moves.js');
 
 const emptyBook = () => ({
   stock: 100, sold: 0, revenue: 0, hist: [], expenses: [], invoices: [], artistPayouts: [], artistTransfers: [], chStats: {}, ledger: [],
@@ -51,6 +51,49 @@ describe('a change that works', () => {
     writeOrderToLedger('hound', { num: '#2', chan: 'Fair', qty: 1, price: 30, notes: 'For a customer' });
     expect(lastChanges(Date.now() + 5000)).toMatch(/^Sale recorded 5s ago/);
     expect(lastChanges()).not.toMatch(/customer|hound|30/);
+  });
+});
+
+describe('voiding and correcting', () => {
+  const sell = () => { const row = writeOrderToLedger('hound', { num: '#1', chan: 'Fair', qty: 3, price: 30 }); saves.length = sent.length = 0; return row; };
+
+  it('a void and its undo are one save each, and the sheet follows', () => {
+    const row = sell();
+    voidSale('hound', row, { voidedReason: 'Refunded' });
+    expect(states.hound).toMatchObject({ stock: 100, sold: 0, revenue: 0 });
+    expect(row).toMatchObject({ voided: true, voidedReason: 'Refunded' });
+    unvoidSale('hound', row);
+    expect(states.hound).toMatchObject({ stock: 97, sold: 3, revenue: 90 });
+    expect(row.voidedReason).toBeUndefined();
+    expect(saves).toEqual(['hound', 'hound']);
+    expect(sent[0]).toMatchObject({ action: 'delete', savesBefore: 1 });
+  });
+
+  it('a corrected sale moves the figures once', () => {
+    const row = sell();
+    correctSale('hound', row, { qty: 5, price: 20 });
+    expect(states.hound).toMatchObject({ stock: 95, sold: 5, revenue: 100 });
+    expect(row).toMatchObject({ qty: 5, price: 20, after: 95, edited: true });
+    expect(saves).toEqual(['hound']);
+  });
+
+  it('a corrected shop sale moves what the shop owes', () => {
+    shipToStores('hound', [{ storeId: 1, qty: 5 }]);
+    const { entry } = recordStoreSale('hound', 1, { qty: 2, amountDue: 36 });
+    saves.length = 0;
+    correctStoreEntry('hound', entry, { qty: 3 });
+    expect(states.hound.stores[0]).toMatchObject({ sold: 3, outstanding: 2, amountOwed: 54 });
+    expect(states.hound.revenue).toBe(54);
+    expect(saves).toEqual(['hound']);
+  });
+
+  it('refuses a row that is not in that book, and changes nothing', () => {
+    const row = sell();
+    for (const wrong of [() => voidSale('zine', row), () => unvoidSale('zine', row), () => correctSale('zine', row, { qty: 1 }), () => voidSale('hound', null), () => correctStoreEntry('hound', {}, {})]) {
+      expect(wrong).toThrow('Unknown');
+    }
+    expect(row.voided).toBeUndefined();
+    expect(saves).toEqual([]);
   });
 });
 

@@ -10,7 +10,7 @@
 // Each entry is saved by the same function its own form uses —
 // recordGratuity and writeOrderToLedger (sales-ledger.js), recordBusinessExpense
 // (tax-entries.js), shipToStore / recordStoreSale / recordStoreReturn
-// (consignment-moves.js), voidHistEntry for a refund — so a spoken entry and a
+// (consignment-moves.js), voidSale for a refund — so a spoken entry and a
 // typed one can never land differently, and they share the offline queue and
 // Sheet sync. Undo reverses them the way the app always does: a sale, gift or
 // shop movement is voided (stock back, its expense with it, the Sheet row
@@ -23,8 +23,8 @@
 // Publisher only: the button is hidden for authors, and every entry point
 // checks again. Loaded on first use, so it costs nothing at start-up.
 
-import { BOOKS, states, activeBook, withActiveBook } from '../core/store.js';
-import { recordGratuity, unvoidHistEntry, voidHistEntry, writeOrderToLedger } from '../actions/sales-ledger.js';
+import { BOOKS, states, activeBook } from '../core/store.js';
+import { recordGratuity, unvoidSale, voidSale, writeOrderToLedger } from '../actions/sales-ledger.js';
 import { recordStoreReturn, recordStoreSale, shipToStore, voidStoreEntry } from '../actions/consignment-moves.js';
 import { TC_CATEGORIES, _tcGuessCategory, recordBusinessExpense } from './tax-entries.js';
 import { registerActions } from '../lib/actions.js';
@@ -45,7 +45,6 @@ import { today } from '../lib/calendar-day.js';
 import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { switchBook, switchTab } from '../core/navigation.js';
 import { isAuthor } from '../core/session.js';
-import { saveState } from '../core/book-saves.js';
 import { showToast } from '../lib/toast.js';
 import { screens } from '../core/screens.js';
 import { renderTaxCenter } from './taxcentre-door.js';
@@ -553,12 +552,9 @@ export async function saveEntry(e, i = 0) {
     return { kind: 'ledger', bookId: e.bookId, id: entry.id, shops: true };
   }
   if (e.type === 'refund') {
-    const s = states[e.bookId], book = BOOKS[e.bookId];
-    const row = s?.hist?.find(h => h.num === e.saleNum && !h.voided);
-    if (!row) throw new Error(`The ${book?.title || ''} sale to take back was not found`);
-    withActiveBook(e.bookId, () => voidHistEntry(s, book, row));
-    row.voidedReason = 'Refunded from Quick log';
-    saveState(e.bookId);
+    const row = states[e.bookId]?.hist?.find(h => h.num === e.saleNum && !h.voided);
+    if (!row) throw new Error(`The ${BOOKS[e.bookId]?.title || ''} sale to take back was not found`);
+    voidSale(e.bookId, row, { voidedReason: 'Refunded from Quick log' });
     return { kind: 'refund', bookId: e.bookId, num: row.num };
   }
   const { entry } = await recordBusinessExpense({ desc: String(e.description).trim(), cat: e.category || 'Other', currency: e.currency || baseCurrency(), amount: Number(e.amount), date: e.date, trip: e.fair || '' });
@@ -610,7 +606,6 @@ async function logAll() {
  */
 export function takeBack(logged) {
   if (isAuthor()) return 0;
-  const touchedBooks = new Set();
   let expenses = false;
   let shops = false;
   let undone = 0;
@@ -619,26 +614,18 @@ export function takeBack(logged) {
     if (l.kind === 'ledger') {
       const row = states[l.bookId]?.ledger?.find(x => x.id === l.id && !x.voided);
       if (!row) continue;
-      voidStoreEntry(l.bookId, row);
-      row.voidedReason = 'Undone from Quick log';
-      touchedBooks.add(l.bookId);
+      voidStoreEntry(l.bookId, row, { marks: { voidedReason: 'Undone from Quick log' } });
       shops = true;
       undone++;
     } else if (l.kind === 'refund') {
-      const s = states[l.bookId], book = BOOKS[l.bookId];
-      const row = s?.hist?.find(h => h.num === l.num && h.voided);
+      const row = states[l.bookId]?.hist?.find(h => h.num === l.num && h.voided);
       if (!row) continue;
-      withActiveBook(l.bookId, () => unvoidHistEntry(s, book, row));
-      delete row.voidedReason;
-      touchedBooks.add(l.bookId);
+      unvoidSale(l.bookId, row);
       undone++;
     } else if (l.kind === 'hist') {
-      const s = states[l.bookId], book = BOOKS[l.bookId];
-      const row = s?.hist?.find(h => h.num === l.num && !h.voided);
+      const row = states[l.bookId]?.hist?.find(h => h.num === l.num && !h.voided);
       if (!row) continue;
-      withActiveBook(l.bookId, () => voidHistEntry(s, book, row));
-      row.voidedReason = 'Undone from Quick log';
-      touchedBooks.add(l.bookId);
+      voidSale(l.bookId, row, { voidedReason: 'Undone from Quick log' });
       undone++;
     } else {
       const list = TAX_CENTER.businessExpenses || [];
@@ -649,7 +636,6 @@ export function takeBack(logged) {
       undone++;
     }
   }
-  for (const id of touchedBooks) saveState(id);
   if (expenses) saveTaxCenter();
   repaint({ expenses: true, tax: expenses, shops });
   return undone;

@@ -1,13 +1,12 @@
 // Correcting a sale or a consignment line: the Edit pop-up, its save, voiding it, and counting stock again from the history.
-import { saveState } from '../core/book-saves.js';
 import { renderAll } from '../core/navigation.js';
-import { recomputeAfters } from '../core/recompute.js';
 import { isAuthor } from '../core/session.js';
 import { sheetsUrl } from '../core/sheet-address.js';
 import { activeBook, getBook, getState } from '../core/store.js';
-import { editStoreEntry, storeSalePrice, voidStoreEntry } from '../actions/consignment-moves.js';
+import { changeBook } from '../actions/change-book.js';
+import { correctStoreEntry, storeSalePrice, voidStoreEntry } from '../actions/consignment-moves.js';
 import { findKeptAllPayout, recordKeptAllAsReceived } from './kept-all.js';
-import { editHistEntry, unvoidHistEntry, voidHistEntry } from '../actions/sales-ledger.js';
+import { correctSale, unvoidSale, voidSale } from '../actions/sales-ledger.js';
 import { exposeToPage } from '../lib/actions.js';
 import { WEBSITE_TAB_NAME, websiteOrderUrl } from '../lib/app-switch.js';
 import { chanLabel } from '../lib/channel-colors.js';
@@ -166,8 +165,8 @@ export function openEditLedger(idx) {
   openM('edit-entry');
 }
 
-function saveHistEntryEdit(s, book) {
-  editHistEntry(s, book, s.hist[editCtx.idx], {
+function saveHistEntryEdit(s) {
+  correctSale(activeBook, s.hist[editCtx.idx], {
     qty: parseInt($('edit-qty').value),
     price: parseFloat($('edit-price').value),
     chan: $('edit-chan').value,
@@ -186,13 +185,13 @@ function saveLedgerEntryEdit(s, book) {
   // touched: leaving it out keeps the exact one, so a notes or copies edit doesn't drift the amount by a cent.
   const typed = parseFloat($('edit-l-price')?.value ?? '');
   const price = typed === Number((storeSalePrice(e, book) || 0).toFixed(2)) ? undefined : typed;
-  const { invoiceNum, unlinked } = editStoreEntry(s, book, e, {
+  const { invoiceNum, unlinked } = correctStoreEntry(activeBook, e, {
     date: $('edit-l-date').value,
     notes: $('edit-l-notes').value.trim(),
     qty: parseInt($('edit-l-qty').value),
     rate: parseFloat($('edit-l-rate').value),
     price,
-  });
+  }).result;
   if (invoiceNum !== undefined) {
     showToast(`This sale is on invoice ${invoiceNum} — reopen it to re-import the new amount.`, 'warn', 4500);
   }
@@ -206,14 +205,13 @@ export function saveEntryEdit() {
   const s = getState(), book = getBook();
   if (editCtx.kind === 'hist' && s.hist[editCtx.idx]?.artistSettlementId) { showToast('Undo the author settlement before changing this sale.', 'warn'); return; }
   if (editCtx.kind === 'hist') {
-    saveHistEntryEdit(s, book);
+    saveHistEntryEdit(s);
   } else {
     saveLedgerEntryEdit(s, book);
   }
 
-  recomputeAfters(s, book);
   closeM('edit-entry');
-  renderAll(); screens.updateDash(); saveState(activeBook);
+  renderAll(); screens.updateDash();
   if ($('tab-taxcenter') && $('tab-taxcenter').classList.contains('active')) {
     renderTaxCenter();
   }
@@ -237,15 +235,14 @@ export async function recalcOnHand() {
     { title: 'Recalculate on-hand', okLabel: 'Apply' }
   );
   if (!ok) return;
-  s.stock = derived;
-  recomputeAfters(s, book);
-  renderAll(); screens.updateDash(); saveState(activeBook);
+  changeBook(activeBook, 'Copies on hand recalculated', (now) => { now.stock = derived; });
+  renderAll(); screens.updateDash();
   showToast(`✓ On-hand recalculated: ${current} → ${derived}`);
 }
 
 export function voidEntry() {
   if (!editCtx) return;
-  const s = getState(), book = getBook();
+  const s = getState();
 
   if (editCtx.kind === 'hist') {
     const h = s.hist[editCtx.idx];
@@ -253,10 +250,10 @@ export function voidEntry() {
     if (h.artistSettlementId) { showToast('Undo the author settlement before voiding this sale.', 'warn'); return; }
     if (h.webOrderId) { showToast(WEBSITE_SALE_LOCKED, 'warn', 5000); return; }
     if (!h.voided) {
-      voidHistEntry(s, book, h);
+      voidSale(activeBook, h);
       showToast('Entry voided — stock & revenue reversed (Sheets row delete queued)', 'warn');
     } else {
-      unvoidHistEntry(s, book, h);
+      unvoidSale(activeBook, h);
       showToast('Entry unvoided — effects restored (Sheets row restore queued)');
     }
   } else {
@@ -276,7 +273,7 @@ export function voidEntry() {
   }
 
   closeM('edit-entry');
-  renderAll(); screens.updateDash(); saveState(activeBook);
+  renderAll(); screens.updateDash();
 }
 
 /** Let the page's buttons reach this. */

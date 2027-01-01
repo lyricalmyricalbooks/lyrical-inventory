@@ -20,10 +20,10 @@
 // throwing at click time.
 import { copyTextWithFallback } from '../lib/clipboard.js';
 import { createStripePaymentLinkForAmount } from './stripe-links.js';
-import { saveState } from '../core/book-saves.js';
-import { BOOKS, states, activeBook, withActiveBook } from '../core/store.js';
+import { BOOKS, states, activeBook } from '../core/store.js';
 import { registerSyncView, renderFairSyncPill } from './sync-status.js';
-import { recordOrder, voidHistEntry } from '../actions/sales-ledger.js';
+import { changeBook } from '../actions/change-book.js';
+import { voidSale, writeOrderToLedger } from '../actions/sales-ledger.js';
 import { escapeHtml } from '../lib/html.js';
 import { closeM, confirmDialog, openM, promptDialog } from '../lib/modal.js';
 import { buildPaymentMeta, getBookCurrencyCode, getSym, normalizeCurrencyCode, roundCents } from '../lib/money.js';
@@ -913,15 +913,10 @@ function fairShowUndo(text) {
 function voidRegisterSale(saleNum, bookIds, reason) {
   let undone = 0;
   for (const bookId of bookIds) {
-    const s = states[bookId];
-    const book = BOOKS[bookId];
-    const h = s?.hist?.find((x) => x.num === saleNum && x.chan === 'Book Fair' && !x.voided);
+    const h = states[bookId]?.hist?.find((x) => x.num === saleNum && x.chan === 'Book Fair' && !x.voided);
     if (!h) continue;
     if (h.artistSettlementId) { showToast('Undo the author settlement before voiding this sale.', 'warn'); continue; }
-    // voidHistEntry's Sheets sync names the active book.
-    withActiveBook(bookId, () => voidHistEntry(s, book, h));
-    h.voidedReason = reason;
-    saveState(bookId);
+    voidSale(bookId, h, { voidedReason: reason });
     undone++;
   }
   return undone;
@@ -1465,25 +1460,21 @@ function recordRegisterLine(row, { method, currency, saleNum, comp = isCompMetho
     basePrice, txnCurCode, convertedUnitInTxnCur, nativePerTxnRate, priceNote, saleNum
   );
 
-  // recordOrder is the single shared sale-writing function used by manual
-  // entry. It reads the active book, so point it at this row's book.
+  // The same step a sale typed in by hand goes through. The register redraws
+  // once, after the last book.
   // A comp keeps the Book Fair channel so the register's Today list,
   // Void and Undo still find it, but is flagged a gratuity so it is
   // never counted as a sale or as income.
   const extra = comp ? { gratuity: true, gratSource: isAuthor() ? 'author' : 'publisher' } : undefined;
-  withActiveBook(book.id, () => recordOrder(num, chan, qty, basePrice, notes, payment, { date, extra }));
-  // A comp is a marketing expense, at what the copies cost to print.
-  if (comp) {
-    const expense = compExpense(book, { qty, date: date || today(), num, fair });
-    const st = states[book.id];
-    if (expense && st) {
-      if (!Array.isArray(st.expenses)) st.expenses = [];
-      st.expenses.unshift(expense);
-      saveState(book.id);
-      return true;
-    }
-  }
-  return false;
+  return changeBook(book.id, comp ? 'Register comp recorded' : 'Register sale recorded', (s) => {
+    writeOrderToLedger(book.id, { num, chan, qty, price: basePrice, notes, payment, enteredBy: isAuthor() ? 'Artist' : 'Publisher', date, extra });
+    // A comp is a marketing expense, at what the copies cost to print.
+    const expense = comp && compExpense(book, { qty, date: date || today(), num, fair });
+    if (!expense) return false;
+    if (!Array.isArray(s.expenses)) s.expenses = [];
+    s.expenses.unshift(expense);
+    return true;
+  }).result;
 }
 
 async function posConfirmSale() {

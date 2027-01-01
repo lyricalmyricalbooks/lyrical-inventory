@@ -1,12 +1,13 @@
 // Saves what a change card says (change-rules.js) once the owner has said yes, and takes it back. Every job goes through
 // the same function its own screen uses. What each one hands back is plain data for the journal: what Undo needs, and what
 // the record looked like once saved, so an Undo never writes over something done since.
-import { BOOKS, states, withActiveBook } from '../core/store.js';
-import { editHistEntry, unvoidHistEntry, voidHistEntry } from '../actions/sales-ledger.js';
-import { editStoreEntry, storeSalePrice, voidStoreEntry } from '../actions/consignment-moves.js';
+import { BOOKS, states } from '../core/store.js';
+import { changeBook, sendRow } from '../actions/change-book.js';
+import { correctSale, unvoidSale, voidSale } from '../actions/sales-ledger.js';
+import { correctStoreEntry, storeSalePrice, voidStoreEntry } from '../actions/consignment-moves.js';
 import { settlePayoutRequests, syncArtistSettlementSales } from '../features/dashboard.js';
 import { processRecurringExpenses } from '../features/tax-records.js';
-import { makeEventId, syncToSheets } from '../core/sheet-queue.js';
+import { makeEventId } from '../core/sheet-queue.js';
 import { createInvoice, createShopInvoice, madeInvoiceBlock, payInvoice, previewShopInvoice, removeMadeInvoice, reviseInvoice, undoPayment } from './invoice-actions.js';
 import { applyArtistSettlement, undoArtistSettlement } from '../lib/artist-settlement.js';
 import { consignmentPaymentRecord } from '../lib/consignment-fx.js';
@@ -20,8 +21,6 @@ import { BANK_SAVES, takeBankBack, whyBankStays } from './change-bank-saves.js';
 import { SETTING_SAVES, takeSettingBack, whyRuleStays } from './change-settings-saves.js';
 import { findRecord, invoiceAfter, invoiceItems, invoiceTotals, lookChange, mark } from './change-rules.js';
 import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
-import { recomputeAfters } from '../core/recompute.js';
-import { saveState } from '../core/book-saves.js';
 import { sheetsUrl } from '../core/sheet-address.js';
 import { settleLedgerSalePaid } from '../core/store-ledger.js';
 
@@ -33,18 +32,18 @@ const SINCE = 'It has been changed since, so nothing was undone.';
 const putBack = (rec, before) => { for (const [k, v] of Object.entries(plain(before))) if (v === null) delete rec[k]; else rec[k] = v; };
 const insert = (list, row, index) => { if (!list.some((x) => String(x.id) === String(row.id))) list.splice(Math.min(index, list.length), 0, row); };
 const sheetRow = (book, e) => {
-  if (!hasBackend('sheets', sheetsUrl) || !e.sheetsId) return;
-  try { syncToSheets(consignmentSyncPayload(book, e)); } catch (err) { console.error(err); }
+  if (hasBackend('sheets', sheetsUrl) && e.sheetsId) sendRow(() => consignmentSyncPayload(book, e));
 };
 
 /** Cancel an entry, or make it count again. */
 async function flip(e, rec, cancel) {
-  const { s, book } = at(e);
-  if (e.on === 'shop_entry') voidStoreEntry(e.bookId, rec, { undo: !cancel });
-  else withActiveBook(e.bookId, () => (cancel ? voidHistEntry : unvoidHistEntry)(s, book, rec));
-  if (cancel) rec.voidedReason = 'Cancelled with the assistant';
-  else delete rec.voidedReason;
-  await saveState(e.bookId);
+  const marks = { voidedReason: 'Cancelled with the assistant' };
+  await changeBook(e.bookId, cancel ? 'Entry cancelled with the assistant' : 'Entry brought back with the assistant', () => {
+    if (e.on === 'shop_entry') voidStoreEntry(e.bookId, rec, cancel ? { marks } : { undo: true });
+    else if (cancel) voidSale(e.bookId, rec, marks);
+    else unvoidSale(e.bookId, rec);
+    if (!cancel) delete rec.voidedReason;
+  }).saved;
 }
 
 /** Correct an entry. Returns the old values of what moved, in the words correct itself takes. */
@@ -56,22 +55,22 @@ async function correct(e, rec) {
   if (e.qty) old.qty = rec.qty;
   const inv = rec.invoiceId && (s.invoices || []).find((i) => i.id === rec.invoiceId);
   if (inv) old.diverged = inv.ledgerDivergedAt || 0;
-  if (e.on === 'sale') {
-    if (e.price) old.price = rec.price;
-    if (e.channel) old.channel = rec.chan;
-    withActiveBook(e.bookId, () => editHistEntry(s, book, rec, { qty: e.qty, price: e.price, chan: e.channel, date: e.day, notes: e.notes }));
-  } else {
-    if (e.rate !== undefined) old.rate = rec.rate;
-    // The exact price goes back too: worked out again from a rounded share it could land a cent away.
-    if (rec.type === 'Sale' && (e.qty || e.price || e.rate !== undefined)) old.price = storeSalePrice(rec, book);
-    editStoreEntry(s, book, rec, { date: e.day, notes: e.notes, qty: e.qty, rate: e.rate, price: e.price });
-  }
-  if (inv && e.diverged !== undefined) {
-    if (e.diverged) inv.ledgerDivergedAt = e.diverged;
-    else delete inv.ledgerDivergedAt;
-  }
-  recomputeAfters(s, book);
-  await saveState(e.bookId);
+  await changeBook(e.bookId, 'Entry corrected with the assistant', () => {
+    if (e.on === 'sale') {
+      if (e.price) old.price = rec.price;
+      if (e.channel) old.channel = rec.chan;
+      correctSale(e.bookId, rec, { qty: e.qty, price: e.price, chan: e.channel, date: e.day, notes: e.notes });
+    } else {
+      if (e.rate !== undefined) old.rate = rec.rate;
+      // The exact price goes back too: worked out again from a rounded share it could land a cent away.
+      if (rec.type === 'Sale' && (e.qty || e.price || e.rate !== undefined)) old.price = storeSalePrice(rec, book);
+      correctStoreEntry(e.bookId, rec, { date: e.day, notes: e.notes, qty: e.qty, rate: e.rate, price: e.price });
+    }
+    if (inv && e.diverged !== undefined) {
+      if (e.diverged) inv.ledgerDivergedAt = e.diverged;
+      else delete inv.ledgerDivergedAt;
+    }
+  }).saved;
   return old;
 }
 
@@ -104,11 +103,12 @@ const SAVES = {
     const paid = consignmentPaymentRecord({ amountDue: rec.amountDue, bookCur: code, payCur: code, payAmount: line.money, fxRate: 1, date: e.date });
     const store = (s.stores || []).find((x) => x.id === rec.storeId);
     const owed = Number(store?.amountOwed) || 0;
-    settleLedgerSalePaid(s, rec);
-    // Only a payment that says something the row doesn't is kept on it, as the form does.
-    if (Math.abs(paid.difference) >= 0.01) rec.payment = paid;
-    sheetRow(book, rec);
-    await saveState(e.bookId);
+    await changeBook(e.bookId, 'Shop sale marked paid', () => {
+      settleLedgerSalePaid(s, rec);
+      // Only a payment that says something the row doesn't is kept on it, as the form does.
+      if (Math.abs(paid.difference) >= 0.01) rec.payment = paid;
+      sheetRow(book, rec);
+    }).saved;
     return { owed: roundCents(owed - (Number(store?.amountOwed) || 0)), shops: true };
   },
   async invoice_paid(e, { rec, line }) {
@@ -132,36 +132,37 @@ const SAVES = {
   to_author: (e) => handOver(e, e.qty),
   from_author: (e) => handOver(e, -e.qty),
   async author_paid(e) {
-    const { s, book } = at(e);
-    const row = { id: makeEventId(), date: e.date, amount: e.amount, method: e.method || '', notes: e.notes || '', cur: getBookCurrencyCode(book) };
-    (s.artistPayouts ||= []).push(row);
-    settlePayoutRequests(e.bookId);
-    await saveState(e.bookId);
+    const row = { id: makeEventId(), date: e.date, amount: e.amount, method: e.method || '', notes: e.notes || '', cur: getBookCurrencyCode(at(e).book) };
+    await changeBook(e.bookId, 'Author paid', (s) => {
+      (s.artistPayouts ||= []).push(row);
+      settlePayoutRequests(e.bookId);
+    }).saved;
     return { row: row.id, after: mark('author_payment', row) };
   },
   async settle_author(e, { plan }) {
-    const { s, book } = at(e);
-    const out = applyArtistSettlement(book, s, plan, { date: e.date, method: e.method || '', notes: '' });
-    if (!out.ok) throw Error('Something between you and the author changed just now. Ask again for a fresh card.');
-    settlePayoutRequests(e.bookId);
-    await saveState(e.bookId);
-    syncArtistSettlementSales(e.bookId, out.record);
-    return { row: out.record.id };
+    const { result: record, saved } = changeBook(e.bookId, 'Settled with the author', (s, book) => {
+      const out = applyArtistSettlement(book, s, plan, { date: e.date, method: e.method || '', notes: '' });
+      if (!out.ok) throw Error('Something between you and the author changed just now. Ask again for a fresh card.');
+      settlePayoutRequests(e.bookId);
+      syncArtistSettlementSales(e.bookId, out.record);
+      return out.record;
+    });
+    await saved;
+    return { row: record.id };
   },
   async undo_author_payment(e, { rec }) {
-    const { s } = at(e);
-    const index = s.artistPayouts.indexOf(rec);
-    s.artistPayouts.splice(index, 1);
-    settlePayoutRequests(e.bookId);
-    await saveState(e.bookId);
+    const index = at(e).s.artistPayouts.indexOf(rec);
+    await changeBook(e.bookId, 'Author payment undone', (s) => {
+      s.artistPayouts.splice(index, 1);
+      settlePayoutRequests(e.bookId);
+    }).saved;
     return { row: plain(rec), index };
   },
   async remove_cost(e, { rec }) {
     const list = e.bookId ? states[e.bookId].expenses : costs();
     const index = list.indexOf(rec);
-    list.splice(index, 1);
-    if (e.bookId) await saveState(e.bookId);
-    else await saveTaxCenter();
+    if (e.bookId) await changeBook(e.bookId, 'Expense removed', () => { list.splice(index, 1); }).saved;
+    else { list.splice(index, 1); await saveTaxCenter(); }
     return { row: plain(rec), index, tax: !e.bookId };
   },
   async new_subscription(e) {
@@ -213,19 +214,18 @@ const SAVES = {
     return { row: plain(rec), index, filed: filed.map((x) => x.id), budget, tax: true };
   },
   async remove_shop(e) {
-    const { s } = at(e);
-    const index = s.stores.findIndex((x) => x.id === e.storeId);
-    const [row] = s.stores.splice(index, 1);
-    await saveState(e.bookId);
+    const { stores } = at(e).s;
+    const index = stores.findIndex((x) => x.id === e.storeId);
+    const row = stores[index];
+    await changeBook(e.bookId, 'Shop removed', () => { stores.splice(index, 1); }).saved;
     return { row: plain(row), index, shops: true };
   },
 };
 const made = (e, { invoice }) => ({ made: { bookId: e.bookId, invoiceId: invoice.id, num: invoice.num, updatedAt: invoice.updatedAt }, shops: true, bills: true });
 async function handOver(e, delta) {
-  const { s, book } = at(e);
-  const { transfer } = transferAuthorStock(s, book, delta, e.notes || '', e.date);
-  await saveState(e.bookId);
-  return { row: transfer.id };
+  const { result, saved } = changeBook(e.bookId, 'Copies moved to or from the author', (s, book) => transferAuthorStock(s, book, delta, e.notes || '', e.date));
+  await saved;
+  return { row: result.transfer.id };
 }
 
 /** Save one change. `fresh` reads the records as they are at that moment. Returns what Undo needs. */
@@ -305,11 +305,24 @@ export function whyChangeStays(l, ctx) {
 export async function takeChangeBack(l, ctx) {
   if (l.bank || l.receipt) return takeBankBack(l);
   if (l.group || l.rule) return takeSettingBack(l);
-  const { s, book } = at(l);
   const now = l.id ? findRecord(l.id, ctx)?.rec : null;
+  // What has a step of its own goes back through that.
   switch (l.do) {
     case 'cancel': case 'bring_back': return flip(l, now, l.do === 'bring_back');
     case 'correct': return void await correct(opposite(l), now);
+    case 'invoice_paid': return undoPayment(l.pay);
+    case 'bill_shop': case 'new_invoice': return removeMadeInvoice(l.made);
+    case 'change_invoice': return void reviseInvoice(l.bookId, now.id, l.before);
+  }
+  if (l.bookId) await changeBook(l.bookId, 'Undone with the assistant', () => putRecordsBack(l, now)).saved;
+  else putRecordsBack(l, now);
+  if (l.tax) await saveTaxCenter();
+}
+
+/** The records as they were before one saved change. */
+function putRecordsBack(l, now) {
+  const { s, book } = at(l);
+  switch (l.do) {
     case 'shop_paid': {
       now.status = 'pending'; now.paid = 'pending';
       delete now.payment;
@@ -320,13 +333,9 @@ export async function takeChangeBack(l, ctx) {
       sheetRow(book, now);
       break;
     }
-    case 'invoice_paid': return undoPayment(l.pay);
-    case 'bill_shop': case 'new_invoice': return removeMadeInvoice(l.made);
-    case 'change_invoice': return void reviseInvoice(l.bookId, now.id, l.before);
     case 'write_off':
       voidStoreEntry(l.bookId, s.ledger.find((r) => r.id === l.row));
       TAX_CENTER.businessExpenses = costs().filter((x) => x.id !== l.row);
-      await saveTaxCenter();
       break;
     case 'to_author': case 'from_author': {
       const move = s.stockTransfers.find((t) => t.id === l.row);
@@ -365,6 +374,4 @@ export async function takeChangeBack(l, ctx) {
     case 'remove_shop': insert(s.stores ||= [], l.row, l.index); break;
     default: throw Error('That can not be undone here.');
   }
-  if (l.bookId) await saveState(l.bookId);
-  if (l.tax) await saveTaxCenter();
 }

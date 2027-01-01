@@ -61,14 +61,14 @@ import {
 } from '../lib/link-details.js';
 import { coverHtml } from './bento.js';
 import { addWebsiteInvoice, updateWebsiteInvoice } from './invoices.js';
-import { syncHistRowToSheets, unvoidHistEntry, voidHistEntry, writeOrderToLedger } from '../actions/sales-ledger.js';
+import { changeBook } from '../actions/change-book.js';
+import { syncHistRowToSheets, unvoidSale, voidSale, writeOrderToLedger } from '../actions/sales-ledger.js';
 import { _fxRateCache, fetchHistoricalRate } from '../core/exchange-rates.js';
 import { TAX_CENTER } from '../core/tax-book.js';
 import { scheduleRender } from '../core/navigation.js';
 import { $ } from '../lib/dom.js';
 import { isTestBook } from '../lib/test-book.js';
-import { recomputeAfters } from '../core/recompute.js';
-import { saveState } from '../core/book-saves.js';
+import { whenSaved } from '../core/book-saves.js';
 import { showToast } from '../lib/toast.js';
 import { SEEN_KEY } from '../core/website-sale.js';
 import { SENT_KEY, sentMap } from './website-shipment.js';
@@ -458,14 +458,15 @@ async function importOnce() {
   const counts = { added: 0, linked: 0, updated: 0 };
   const marks = [];
   go.forEach(plan => {
-    plan.actions.forEach(action => {
-      const result = applyAction(action, plan);
-      if (result) { touched.add(action.bookId); counts[result]++; }
-    });
-    const web = _docs.get(plan.orderId)?.web;
-    if (web && web.trade) {
-      const billed = invoiceForPlan(plan, web);
-      if (billed) touched.add(billed);
+    try {
+      const done = applyPlan(plan);
+      done.books.forEach(id => touched.add(id));
+      done.results.forEach(result => { counts[result]++; });
+    } catch (e) {
+      // Nothing of it is left half done in a book, and it is not marked as brought in: it is tried again, and the
+      // other orders still come in. Thrown again on its own so the error log gets it.
+      setTimeout(() => { throw e; }, 0);
+      return;
     }
     marks.push({ orderId: plan.orderId, hash: plan.hash, effect: plan.effect, decisions: plan.decisions || {}, replyAt: plan.replyAt });
   });
@@ -473,7 +474,7 @@ async function importOnce() {
 
   if (touched.size) {
     scheduleRender();
-    await Promise.all([...touched].map(id => saveState(id)));
+    await Promise.all([...touched].map(whenSaved));
   }
   const res = await publishWebsiteLinkNow({ marks, books: [...touched] });
   if (counts.added || counts.linked || counts.updated) {
@@ -493,17 +494,35 @@ async function importOnce() {
 }
 
 /**
- * A bookshop's order on invoice: draft its invoice in the same save as its sale
- * (so one the owner deletes never comes back), then follow what the website
- * says about the money. Returns the book whose invoices changed, or ''.
+ * Bring one order into its books, one change for each book. A bookshop's order
+ * on invoice gets its invoice drafted in the same change as its sale (so one
+ * the owner deletes never comes back); otherwise its invoice follows what the
+ * website says about the money. Returns the books changed and what each step counted as.
  */
-function invoiceForPlan(plan, web) {
-  const first = plan.actions.find(a => a.bookId === web.firstBook) || plan.actions[0];
-  if (first && (first.kind === 'new' || first.kind === 'adopt')) {
-    const bookId = addWebsiteInvoice({ ...web, orderId: plan.orderId }, first.bookId);
-    if (bookId) return bookId;
+function applyPlan(plan) {
+  const books = new Set();
+  const results = [];
+  const web = _docs.get(plan.orderId)?.web;
+  const trade = web && web.trade ? { ...web, orderId: plan.orderId } : null;
+  const first = trade && (plan.actions.find(a => a.bookId === web.firstBook) || plan.actions[0]);
+  let billed = false;
+  for (const bookId of new Set(plan.actions.map(a => a.bookId))) {
+    if (!states[bookId] || !BOOKS[bookId]) continue;
+    const actions = plan.actions.filter(a => a.bookId === bookId);
+    changeBook(bookId, 'Website order brought in', () => {
+      actions.forEach(action => {
+        const result = applyAction(action, plan);
+        if (result) { books.add(bookId); results.push(result); }
+      });
+      if (actions.includes(first) && (first.kind === 'new' || first.kind === 'adopt') && addWebsiteInvoice(trade, bookId)) {
+        billed = true;
+        books.add(bookId);
+      }
+    });
   }
-  return updateWebsiteInvoice({ ...web, orderId: plan.orderId });
+  const followed = trade && !billed ? updateWebsiteInvoice(trade) : '';
+  if (followed) books.add(followed);
+  return { books, results };
 }
 
 /** Why a website sale no longer counts, in the owner's words. */
@@ -511,7 +530,7 @@ function voidReason(paymentStatus) {
   return paymentStatus === 'cancelled' ? 'Cancelled on the website' : 'Refunded on the website';
 }
 
-/** Apply one planned change to the books. Returns what it counted as, or ''. */
+/** Apply one planned step, inside the change to its book. Returns what it counted as, or ''. */
 function applyAction(action, plan) {
   const s = states[action.bookId];
   const book = BOOKS[action.bookId];
@@ -525,9 +544,10 @@ function applyAction(action, plan) {
   if (action.kind === 'replace') {
     const h = s.hist.find(r => rowKey(r) === action.key);
     if (!h || h.voided) return '';
-    h.webReplacedBy = action.replacedBy;
-    voidHistEntry(s, book, h);
-    h.voidedReason = 'Same sale as a website order — the website’s copy replaces it';
+    voidSale(action.bookId, h, {
+      webReplacedBy: action.replacedBy,
+      voidedReason: 'Same sale as a website order — the website’s copy replaces it',
+    });
     return 'linked';
   }
   if (!action.patch) return '';
@@ -535,40 +555,37 @@ function applyAction(action, plan) {
     ? s.hist.find(r => r && (r.uid === action.uid || r.webOrderId === plan.orderId))
     : s.hist.find(r => rowKey(r) === action.key);
   if (!h) return '';
-  applyRowPatch(s, book, h, action.patch);
+  applyRowPatch(action.bookId, h, action.patch);
   return action.kind === 'adopt' ? 'linked' : 'updated';
 }
 
 function addWebsiteRow(bookId, row) {
   const s = states[bookId];
-  const book = BOOKS[bookId];
   if (row.voided) {
     // Refunded with every copy back before it was ever brought in: kept as a
     // record, moves nothing, never sent to the sheet.
     s.hist.unshift({ recordedAt: new Date().toISOString(), enteredBy: 'Website', voidedAt: Date.now(), ...row, voidedReason: voidReason(row.webPaymentStatus) });
-    recomputeAfters(s, book);
     return;
   }
   const { num, chan, qty, price, notes, payment, date, sheetsId, ...extra } = row;
   writeOrderToLedger(bookId, { num, chan, qty, price, notes, payment: payment || null, enteredBy: 'Website', date, sheetsId, extra });
   const saved = s.hist.find(h => h && h.uid === row.uid);
   // The order row went to the sheet with the sale; its shipping row too.
-  if (saved && (Number(saved.shippingPaid) || 0) > 0) syncHistRowToSheets(saved, book, { order: false });
+  if (saved && (Number(saved.shippingPaid) || 0) > 0) syncHistRowToSheets(saved, BOOKS[bookId], { order: false });
 }
 
-function applyRowPatch(s, book, h, patch) {
+function applyRowPatch(bookId, h, patch) {
+  const s = states[bookId];
   const { voided, ...rest } = patch;
   if (voided === true && !h.voided) {
     // Void with the copies it had, so the reversal matches what was taken off.
-    voidHistEntry(s, book, h);
-    Object.assign(h, rest, { voidedReason: voidReason(rest.webPaymentStatus || h.webPaymentStatus) });
-    recomputeAfters(s, book);
+    voidSale(bookId, h, { ...rest, voidedReason: voidReason(rest.webPaymentStatus || h.webPaymentStatus) });
     return;
   }
   if (voided === false && h.voided) {
     // A refund the bank rejected: the sale counts again, at the website's numbers.
     Object.assign(h, rest);
-    unvoidHistEntry(s, book, h);
+    unvoidSale(bookId, h);
     return;
   }
   if (!h.voided && Object.prototype.hasOwnProperty.call(rest, 'qty')) {
@@ -577,8 +594,7 @@ function applyRowPatch(s, book, h, patch) {
     s.stock = Math.max(0, (Number(s.stock) || 0) - delta);
   }
   Object.assign(h, rest);
-  recomputeAfters(s, book);
-  if (!h.voided) syncHistRowToSheets(h, book);
+  if (!h.voided) syncHistRowToSheets(h, BOOKS[bookId]);
 }
 
 // ── Publish ────────────────────────────────────────────────────────────────
@@ -802,11 +818,11 @@ async function copyOldRecords(bookId, button) {
     // Compare again right now, so only what is still missing is added.
     const old = await window._fbReadOldBookCopy(bookId);
     const s = states[bookId];
-    const added = old && s ? restoreRecords(s, missingFromNew(old, s)) : 0;
+    const copy = old && s && changeBook(bookId, 'Records copied from the old storage', () => restoreRecords(s, missingFromNew(old, s)));
+    const added = copy ? copy.result : 0;
     if (added) {
-      recomputeAfters(s, BOOKS[bookId]);
       scheduleRender();
-      await saveState(bookId);
+      await copy.saved;
     }
     showToast(added ? `✓ ${added} record${added === 1 ? '' : 's'} copied into ${entry.title}` : `${entry.title} already has them all`, 'ok', 5000);
   } catch (e) {
@@ -828,9 +844,8 @@ async function leaveOldRecords(bookId, button) {
   );
   if (!ok) return;
   if (button) button.disabled = true;
-  s[OLD_COPY_REVIEWED] = entry.oldTs;
   try {
-    await saveState(bookId);
+    await changeBook(bookId, 'Old storage looked at', () => { s[OLD_COPY_REVIEWED] = entry.oldTs; }).saved;
     showToast(`✓ ${entry.title} kept as it is`, 'ok', 4000);
   } catch (e) {
     console.error('[storage check] could not save the choice', e);

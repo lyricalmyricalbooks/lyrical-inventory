@@ -45,9 +45,9 @@ describe('stock-group wiring', () => {
     expect(v).toContain('h.artistPending');
     expect(v).toContain('s.artistTransfers.splice');
   });
-  it('ledger delete of a live sale reverses it via voidHistEntry', () => {
+  it('ledger delete of a live sale reverses it via voidSale', () => {
     const r = fn('async function removeLedgerEntry');
-    expect(r).toContain('voidHistEntry(s, BOOKS[bid], h)');
+    expect(r).toContain('voidSale(bid, h)');
     expect(r).toContain("type === 'shippingIncome'");
   });
   it('POS minus-to-zero drops the price override', () => {
@@ -84,8 +84,8 @@ describe('remaining stock-group fixes', () => {
     expect(fn('function unvoidHistEntry(')).toContain('deductSaleFromStockBreakdown(s, h.qty, true)');
   });
   it('undoing a reversal syncs under the sale own book', () => {
-    expect(main).toContain('withActiveBook(item.bookId, () => unvoidHistEntry(st, book, row))');
-    expect(main).toContain('withActiveBook(item.bookId, () => voidHistEntry(st, book, row))');
+    expect(main).toContain('unvoidSale(item.bookId, row)');
+    expect(main).toContain('voidSale(item.bookId, row, ');
   });
   it('the no-access message survives the sign-out it triggers', () => {
     expect(main).toContain('setupGate(_pendingGateMsg)');

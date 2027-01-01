@@ -22,8 +22,9 @@
 // eslint's no-undef (an error, checked in CI) is what keeps the import list
 // honest: an identifier that isn't imported fails the build rather than
 // throwing at click time.
-import { BOOK_LIST, BOOKS, defaultState, states, withActiveBook } from '../core/store.js';
-import { voidHistEntry } from '../actions/sales-ledger.js';
+import { BOOK_LIST, BOOKS, defaultState, states } from '../core/store.js';
+import { changeBook } from '../actions/change-book.js';
+import { voidSale } from '../actions/sales-ledger.js';
 import { calculateArtistEarnings } from './profit-settings.js';
 import { editArtistPayout, findArtistPayout, settlePayoutRequests, undoRecordedArtistSettlement } from './dashboard.js';
 import { ledgerSaleIndexForHistMirror } from '../lib/consignment.js';
@@ -52,7 +53,6 @@ import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { switchBook, switchTab } from '../core/navigation.js';
 import { $ } from '../lib/dom.js';
 import { isTestBook } from '../lib/test-book.js';
-import { saveState } from '../core/book-saves.js';
 import { showToast } from '../lib/toast.js';
 import { isTestBookId } from '../core/test-books.js';
 import { filterArtistEarningsByYear, isExpenseAwaitingRate } from '../core/financials.js';
@@ -226,10 +226,7 @@ async function removeLedgerEntry(type, bid, id) {
     saveTaxCenter();
   } else if (type === 'bookExpense') {
     const s = states[bid];
-    if (s && s.expenses) {
-      s.expenses = s.expenses.filter(e => String(e.id) !== String(id));
-      saveState(bid);
-    }
+    if (s && s.expenses) changeBook(bid, 'Expense deleted', () => { s.expenses = s.expenses.filter(e => String(e.id) !== String(id)); });
   } else if (type === 'artistPayout') {
     // These ledger rows are built from `artistPayouts` (the recorded payments),
     // not `artistTransfers` (cash the artist is still holding) — deleting from
@@ -238,9 +235,10 @@ async function removeLedgerEntry(type, bid, id) {
     if (s && s.artistPayouts) {
       const gone = s.artistPayouts.find(p => String(p.id) === String(id));
       if (payoutNetted(gone) > 0.005) reopenedDebt = true;
-      removeOneByKey(s.artistPayouts, id);
-      settlePayoutRequests(bid);
-      saveState(bid);
+      changeBook(bid, 'Author payment deleted', () => {
+        removeOneByKey(s.artistPayouts, id);
+        settlePayoutRequests(bid);
+      });
     }
   } else if (type === 'sale') {
     const s = states[bid];
@@ -249,19 +247,17 @@ async function removeLedgerEntry(type, bid, id) {
       // channel totals, Sheets row) before the row goes; an already-voided
       // one has nothing left to reverse.
       const h = s.hist.find(x => String(x.id ?? x.num) === String(id));
-      if (h && !h.voided && !h.consignmentLink && BOOKS[bid]) {
-        // The void's Sheets sync names the on-screen book, so point it at this one.
-        withActiveBook(bid, () => voidHistEntry(s, BOOKS[bid], h));
-      }
-      removeOneByKey(s.hist, id);
-      saveState(bid);
+      changeBook(bid, 'Sale deleted', () => {
+        if (h && !h.voided && !h.consignmentLink) voidSale(bid, h);
+        removeOneByKey(s.hist, id);
+      });
     }
   } else if (type === 'shippingIncome') {
     // Shipping income is derived from the sale's shippingPaid; clear it there.
     const s = states[bid];
     const sid = String(id).replace(/-shipping-income$/, '');
     const h = s?.hist?.find(x => String(x.id ?? x.num) === sid);
-    if (h) { h.shippingPaid = 0; saveState(bid); }
+    if (h) changeBook(bid, 'Shipping income removed', () => { h.shippingPaid = 0; });
   }
 
   renderTaxCenter();
@@ -620,7 +616,7 @@ async function saveExpenseEdit() {
       const s = states[bid];
       if (s && s.expenses) {
         exp = s.expenses.find(e => String(e.id) === String(id));
-        if (exp) {
+        if (exp) await changeBook(bid, 'Expense corrected', () => {
           const prevAmount = exp.amount, prevCurrency = exp.currency;
           exp.desc = desc;
           exp.cat = cat;
@@ -644,8 +640,7 @@ async function saveExpenseEdit() {
           } else {
             delete exp.receiptCloudAt;
           }
-          await saveState(bid);
-        }
+        }).saved;
       }
     }
 

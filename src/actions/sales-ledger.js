@@ -8,8 +8,9 @@
 // they send their Sheet rows their own way. recordOrder is its on-screen wrapper (the open book,
 // then repaint); recordOrderPendingTransfer is the direct-to-artist variant
 // that counts the copies sold but holds the revenue until the artist forwards
-// it. voidHistEntry / unvoidHistEntry are the exact reverse and its undo, and
-// syncHistoryVoidDeletion keeps the Sheet in step with a void.
+// it. voidSale / unvoidSale are the exact reverse and its undo, and correctSale
+// puts a recorded sale right. The functions they are made of (voidHistEntry and
+// so on) only move the records: call those inside a change that does more.
 import { BOOKS, states, activeBook, getBook } from '../core/store.js';
 import { notesWithInvoiceDiscount, typedAmount } from '../lib/consignment.js';
 import { bookCurrencyCode } from '../lib/currency-migration.js';
@@ -244,6 +245,35 @@ async function recordGratuity(bookId, { qty = 1, ref = '', notes = '', date, gra
   }).result;
 }
 
+/** Only a row that really sits in this book's history can be changed. */
+function saleOf(s, h) {
+  if (!h || !Array.isArray(s.hist) || !s.hist.includes(h)) throw new Error('Unknown sale');
+  return h;
+}
+
+/**
+ * Void one sale: the Void button, a refund, an undo. What `marks` says (why it was voided) is put on the row.
+ * @param {string} bookId
+ * @param {any} h a row of that book's history
+ * @param {object} [marks]
+ */
+function voidSale(bookId, h, marks = {}) {
+  return changeBook(bookId, 'Sale voided', (s, book) => {
+    voidHistEntry(s, book, saleOf(s, h), { recompute: false });
+    Object.assign(h, marks);
+  });
+}
+
+/** The sale counts again. @param {string} bookId @param {any} h */
+function unvoidSale(bookId, h) {
+  return changeBook(bookId, 'Sale brought back', (s, book) => unvoidHistEntry(s, book, saleOf(s, h), { recompute: false }));
+}
+
+/** Put a recorded sale right. @param {string} bookId @param {any} h @param {object} fields see editHistEntry */
+function correctSale(bookId, h, fields) {
+  return changeBook(bookId, 'Sale corrected', (s, book) => editHistEntry(s, book, saleOf(s, h), fields));
+}
+
 /**
  * Void one sale in a book's history: stock back, revenue and channel totals
  * out, the Sheets row queued for deletion. Shared by the Void button and the
@@ -291,7 +321,7 @@ function voidHistEntry(s, book, h, { recompute = true } = {}) {
 }
 
 /** The exact reverse of voidHistEntry: the sale counts again. */
-function unvoidHistEntry(s, book, h) {
+function unvoidHistEntry(s, book, h, { recompute = true } = {}) {
   if (!h || !h.voided) return;
   // Re-take the copies against today's shelf, recording afresh how many
   // were actually there.
@@ -319,14 +349,14 @@ function unvoidHistEntry(s, book, h) {
   h.voided = false;
   delete h.voidedAt;
   delete h.voidedReason;
-  recomputeAfters(s, book);
+  if (recompute) recomputeAfters(s, book);
   syncHistoryVoidDeletion(h, false, book);
 }
 
 /**
  * Correct a sale already in the history: its old effect comes off, the new one goes on. Shared by the edit window and
  * the assistant. A website sale's copies, channel and order number follow the website; only price, date and notes are
- * the owner's. Callers recompute, save and repaint.
+ * the owner's. correctSale is the whole step: this only moves the records.
  */
 function editHistEntry(s, book, h, { num, chan, qty, price, date, notes } = {}) {
   const old = JSON.parse(JSON.stringify(h));
@@ -369,15 +399,43 @@ function editHistEntry(s, book, h, { num, chan, qty, price, date, notes } = {}) 
 
 export {
   addSaleToState,
+  correctSale,
   editHistEntry,
   recordGratuity,
   recordOrder,
   writeOrderToLedger,
   voidHistEntry,
   unvoidHistEntry,
+  unvoidSale,
+  voidSale,
   recordOrderPendingTransfer,
   syncHistoryVoidDeletion,
 };
+
+/** The Google Sheet row of a sale already in the history. */
+function savedSaleSheetRow(h, book, nativeCur) {
+  const totalNative = h.qty * h.price;
+  return {
+    type: 'order',
+    book: book.title,
+    date: h.date,
+    num: h.num,
+    chan: h.chan,
+    qty: h.qty,
+    price: h.price,
+    total: totalNative,
+    stockAfter: h.after,
+    notes: h.notes || '',
+    sheetsId: h.sheetsId || '',
+    currency: nativeCur,
+    paymentCurrency: normalizeCurrencyCode(h.payment?.currency || nativeCur, 'CAD'),
+    paymentAmount: salePayment(h)?.amount ?? totalNative,
+    paymentRate: h.payment?.rate ?? '',
+    convertedTotal: cadEquivalentForSale({ nativeCurrency: nativeCur, totalNative, payment: salePayment(h) }),
+    enteredBy: h.enteredBy || '',
+    status: 'OK'
+  };
+}
 
 /**
  * Upsert one sale's Google Sheet row (and, with `shipping`, the row for the
@@ -389,30 +447,7 @@ export {
 export function syncHistRowToSheets(h, book, { order = true, shipping = true } = {}) {
   if (!h || !book || !hasBackend('sheets', sheetsUrl) || h.consignmentLink) return;
   const nativeCur = normalizeCurrencyCode(getBookCurrencyCode(book), 'CAD');
-  if (order) {
-    const totalNative = h.qty * h.price;
-    const cadEquiv = cadEquivalentForSale({ nativeCurrency: nativeCur, totalNative, payment: salePayment(h) });
-    sendRow({
-      type: 'order',
-      book: book.title,
-      date: h.date,
-      num: h.num,
-      chan: h.chan,
-      qty: h.qty,
-      price: h.price,
-      total: totalNative,
-      stockAfter: h.after,
-      notes: h.notes || '',
-      sheetsId: h.sheetsId || '',
-      currency: nativeCur,
-      paymentCurrency: normalizeCurrencyCode(h.payment?.currency || nativeCur, 'CAD'),
-      paymentAmount: salePayment(h)?.amount ?? totalNative,
-      paymentRate: h.payment?.rate ?? '',
-      convertedTotal: cadEquiv,
-      enteredBy: h.enteredBy || '',
-      status: 'OK'
-    });
-  }
+  if (order) sendRow(() => savedSaleSheetRow(h, book, nativeCur));
   if (shipping && (Number(h.shippingPaid || 0) || 0) > 0) {
     sendRow(() => shippingPurchaseRowPayload(book, nativeCur, h));
   }

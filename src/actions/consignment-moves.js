@@ -109,10 +109,11 @@ function syncLedgerVoid(e, isVoided, book) {
 /**
  * Void a consignment row, or un-void one (`undo: true`): the shop's counts,
  * stock and revenue move back, its history mirror follows, and the Sheet row
- * is queued for deletion (or restored). Callers repaint.
+ * is queued for deletion (or restored). What `marks` says (why it was voided)
+ * is put on the row. Callers repaint.
  */
-function voidStoreEntry(bookId, e, { undo = false } = {}) {
-  changeBook(bookId, undo ? 'Shop entry brought back' : 'Shop entry voided', (s, book) => {
+function voidStoreEntry(bookId, e, { undo = false, marks = {} } = {}) {
+  return changeBook(bookId, undo ? 'Shop entry brought back' : 'Shop entry voided', (s, book) => {
     // Only a row that really sits in this book's ledger can be voided.
     if (!Array.isArray(s.ledger) || !s.ledger.includes(e)) throw new Error('Unknown ledger row');
     const st = (s.stores || []).find(x => x.id === e.storeId);
@@ -146,14 +147,23 @@ function voidStoreEntry(bookId, e, { undo = false } = {}) {
       delete e.voidedAt;
       syncLedgerVoid(e, false, book);
     }
+    Object.assign(e, marks);
     syncHistMirrorFromLedger(s, e, mirror);
+  });
+}
+
+/** Put a shop entry right. @param {string} bookId @param {any} e @param {object} fields see editStoreEntry */
+function correctStoreEntry(bookId, e, fields) {
+  return changeBook(bookId, 'Shop entry corrected', (s, book) => {
+    if (!Array.isArray(s.ledger) || !s.ledger.includes(e)) throw new Error('Unknown ledger row');
+    return editStoreEntry(s, book, e, fields);
   });
 }
 
 /**
  * Correct a consignment row already in the ledger. Copies are reconciled against stock on hand and the shop's counters,
  * so the ledger, the shop's card and inventory never drift apart. Shared by the edit window and the assistant. A missing
- * price keeps the exact one the row carries. Callers recompute, save and repaint. Returns what the owner should know:
+ * price keeps the exact one the row carries. correctStoreEntry is the whole step. Returns what the owner should know:
  * `{ invoiceNum }` when the sale sits on an invoice (which is never rewritten), `{ unlinked }` for an old row the Sheet
  * can't find.
  */
@@ -223,4 +233,4 @@ function storeSalePrice(e, book) {
   return consignSaleUnitPrice(e, book.listPrice);
 }
 
-export { editStoreEntry, storeSalePrice, shipToStore, shipToStores, recordStoreSale, recordStoreReturn, voidStoreEntry, syncLedgerVoid };
+export { correctStoreEntry, editStoreEntry, storeSalePrice, shipToStore, shipToStores, recordStoreSale, recordStoreReturn, voidStoreEntry, syncLedgerVoid };

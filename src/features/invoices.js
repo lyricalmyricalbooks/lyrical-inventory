@@ -87,6 +87,7 @@ import { sendSingleEmailViaBackend } from './send-email.js';
 import { ledgerById } from '../core/store-ledger.js';
 import { applyInvoicePaid, deactivateStripePaymentLink, isDynamicStripeLink } from './invoice-paid.js';
 import { screens } from '../core/screens.js';
+import { changeBook } from '../actions/change-book.js';
 
 export function openInvoiceTemplateSettings() {
   const s = getInvoiceSettings();
@@ -2063,8 +2064,10 @@ export function updateWebsiteInvoice(web) {
   if (next === 'paid') {
     applyInvoicePaid(hit.inv, hit.ownerBookId, states[hit.ownerBookId], { method: 'Marked paid on the website', paidAt: Date.parse(web.sourceUpdatedAt || '') || Date.now() });
   } else {
-    hit.inv.status = 'cancelled';
-    hit.inv.updatedAt = Date.now();
+    changeBook(hit.ownerBookId, 'Invoice withdrawn by the website', () => {
+      hit.inv.status = 'cancelled';
+      hit.inv.updatedAt = Date.now();
+    });
     if (hit.inv.stripe?.paymentLinkId) deactivateStripePaymentLink(hit.inv.stripe.paymentLinkId);
   }
   return hit.ownerBookId;

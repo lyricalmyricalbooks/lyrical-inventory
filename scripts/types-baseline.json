@@ -334,11 +334,6 @@
  "src/features/taxcentre.js": {
   "TS2345": 4
  },
- "src/features/website-orders.js": {
-  "TS2362": 1,
-  "TS2363": 1,
-  "TS2365": 1
- },
  "src/features/year-end.js": {
   "TS2345": 1,
   "TS2349": 1
