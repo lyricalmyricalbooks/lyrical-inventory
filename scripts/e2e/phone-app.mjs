@@ -81,7 +81,8 @@ await rig.run(async () => {
   check(!await page.locator('#ph-app .stage.open').count(), 'closes the sheet first');
   check(/Driftwood/.test(await top().innerText()), 'and stays on the shop');
   await page.goBack(); await pause();
-  check(/Shops/.test(await top().locator('h1').first().innerText()), 'then goes back to Shops');
+  const words = await top().innerText();
+  check(/Add a shop/.test(words) && await page.evaluate(() => location.hash) === '#m/shops', 'then goes back to Shops', words.slice(0, 120));
 
   step('An older page in the frame, and the old layout');
   await page.evaluate(() => window.openPhoneScreen('page', 'taxcenter')); await pause(800);
