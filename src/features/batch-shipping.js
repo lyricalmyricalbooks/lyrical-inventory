@@ -16,7 +16,7 @@ import { renderShippoRateReadiness } from './shippo-rates.js';
 import { countryFallbackWarning } from '../lib/address-verification.js';
 import {
   addressVerdictBlocker, BATCH_LOOKBACK_DAYS, batchCustomsDeclaration, buildLabelPrintPage, describeBatchTotal,
-  isBatchCandidate, originBlocker, pickCheapestRate, preflightBlocker, scaledParcel,
+  isBatchCandidate, originBlocker, pickCheapestRate, preflightBlocker, printWhenLoaded, scaledParcel,
 } from '../lib/batch-shipping.js';
 import { findExistingLabel } from '../lib/carriers/label-duplicate-guard.js';
 import { pendingShippoPurchases } from '../lib/carriers/shippo-recovery.js';
@@ -452,6 +452,7 @@ function printBatchLabels() {
   win.document.open();
   win.document.write(buildLabelPrintPage(labels));
   win.document.close();
+  printWhenLoaded(win);
 }
 
 /** Hands a held-back order to the normal one-order form. */

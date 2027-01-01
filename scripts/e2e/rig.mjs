@@ -35,6 +35,8 @@ export async function startRig(name, { port = 5299, beforeLoad = null } = {}) {
     if (msg.type() === 'error' && msg.text().startsWith('[actions]')) {
       pageErrors.push(msg.text().split(' failed')[0] + ' failed');
     }
+    // Something the page's policy refused to run (scripts/page-policy.mjs).
+    if (/Content Security Policy/.test(msg.text())) pageErrors.push(msg.text().slice(0, 300));
   });
   // Only the dev server answers; everything else fails like a phone with no signal.
   await page.route('**/*', (route) => (route.request().url().startsWith(base) ? route.continue() : route.abort()));

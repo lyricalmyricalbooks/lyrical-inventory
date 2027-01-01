@@ -112,7 +112,6 @@ describe('buildLabelPrintPage', () => {
     expect(html.match(/class="sheet"/g)).toHaveLength(2);
     expect(html).toContain('size: 4in 6in');
     expect(html).toContain('href="https://x/c.pdf"');
-    expect(html).toContain('window.print()');
   });
   it('escapes what it puts in the page', async () => {
     const { buildLabelPrintPage } = await import('../src/lib/batch-shipping.js');

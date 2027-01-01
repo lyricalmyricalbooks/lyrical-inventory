@@ -6,6 +6,7 @@ import { createHash } from 'crypto';
 import { fileURLToPath } from 'url';
 import { execSync } from 'child_process';
 import { firebaseCdnPrecacheEntries } from './scripts/firebase-cdn-precache.mjs';
+import { pagePolicy } from './scripts/page-policy.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -117,6 +118,7 @@ export default defineConfig({
     ],
   },
   plugins: [
+    pagePolicy(),
     syncAppsScriptPlugin(),
     VitePWA({
       registerType: 'prompt',
