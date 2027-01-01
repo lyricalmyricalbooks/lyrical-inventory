@@ -25,6 +25,8 @@ import { openEditBookField, openTodoItem } from '../../features/todo-actions.js'
 import { forceSync } from '../load-books.js';
 import { chooseOldLayout } from '../phone-door.js';
 import { logout } from '../sign-in.js';
+import { applyOne, cancelOrder, fetchOrders, restoreOrder, unapplyOne } from '../../features/website-orders.js';
+import { runStorageCheck } from '../../features/website-link.js';
 import { REASONS } from './books.js';
 import { inBook, quietly } from './frame.js';
 import { takeBack } from './history.js';
@@ -107,6 +109,9 @@ const TOOLS = {
       if (next.to === 'invoice') screens.viewInvoice(next.id); else screens.openCreateInvoice(id);
     });
   },
+  // An email that names no book counts for the one on screen, so the book is picked first, as on the desktop page.
+  'look-in-email': (bookId) => inBook(bookId, () => { void fetchOrders().finally(redraw); redraw(); }),
+  'storage-check': () => { void runStorageCheck().finally(redraw); redraw(); },
   theme: () => { toggleTheme(); redraw(); },
   refresh: () => { void Promise.resolve(forceSync()).then(redrawSoon); say('Checking for changes'); },
   'old-layout': () => { quietly(() => switchBook('all')); void chooseOldLayout(true); showToast('This is the old layout. “Use the phone app” is under More.', 'ok', 6000); },
@@ -169,6 +174,7 @@ export function showPhoneCart(id, by) {
 export function showPhonePrice(id) { usePrice(id); closeSheet(redraw); }
 /** The code didn't go through: nothing was sold, and the other ways to pay are still there. */
 export function showPhoneFailed() { newCode(); closeSheet(() => { S.pick.failed = '1'; redraw(); }); }
+export function showPhoneWebsiteSales() { S.pick.hist = 'Website'; go(hashOf('history')); }
 /** @param {string} id */
 export function showPhoneLater(id) { putOff(id); redraw(); }
 export function showPhoneCountAll() {
@@ -220,6 +226,17 @@ export function phoneAddShop() {
   if (key.startsWith('!')) { say(key.slice(1), { bad: true }); return; }
   go(hashOf('send', key));
   say('Added');
+}
+/** An order found in the email goes into its book, as Apply does on the desktop page. @param {string} id */
+export function phoneEmailOrder(id) {
+  applyOne(id);
+  document.getElementById('toast')?.classList.remove('show');
+  closeSheet(() => { redraw(); saved('In the books', () => unapplyOne(id)); });
+}
+/** @param {string} num */
+export function phoneHideOrder(num) {
+  cancelOrder(num);
+  closeSheet(() => { redraw(); saved('Hidden', () => restoreOrder(num)); });
 }
 /** Same as the app says: nothing to write. Fewer: they come off, as a write-off. @param {string} id */
 export async function phoneCountDone(id) {

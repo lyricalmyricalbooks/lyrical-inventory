@@ -8,6 +8,8 @@ import { demoBooks, demoStates, demoSettings, demoLocalStorage, demoLocalStorage
 
 try {
   localStorage.clear();
+  // The walks and pictures made before the phone app look at the old layout. ?ls=lm:phone-view=new opens the phone app.
+  localStorage.setItem('lm:phone-view', 'old');
   // Opening the app once a day downloads a JSON backup; mark today's as done.
   localStorage.setItem('lm-last-backup-ts', String(Date.now()));
   for (const [k, v] of Object.entries({ ...demoLocalStorage, ...demoLocalStorageExtra })) localStorage.setItem(k, v);

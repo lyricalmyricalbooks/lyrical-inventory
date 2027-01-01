@@ -26,7 +26,6 @@
   --ph-f68: 68px;
   --ph-f74: 74px;
   --ph-f88: 88px;
-  --ph-f9: 9px;
   --ph-ease1: cubic-bezier(.3,1.3,.5,1);
   --ph-ease2: cubic-bezier(.2,1.4,.4,1);
   --ph-ease3: cubic-bezier(.2,.8,.2,1);
@@ -475,7 +474,9 @@
 .ph .acts .b { padding: 0 14px; }
 .ph label.b { position: relative; }
 .ph label.b:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
-.ph .deck .front { touch-action: pan-y; transition: transform .18s ease; }
+.ph .deck { height: auto; padding-bottom: 18px; }
+.ph .deck .front { position: relative; height: auto; min-height: 232px; touch-action: pan-y; transition: transform .18s ease; }
+.ph .deck .a { padding-top: 18px; }
 .ph .deck strong { font-size: clamp(24px, 7.4vw, 30px); line-height: 1.08; letter-spacing: -.03em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .ph .deck p { max-width: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .ph .deck .a .w { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -489,22 +490,25 @@
 .ph .scr.black label.b.k { background: var(--ph-cream); color: var(--ph-ink); }
 .ph .scr.black label.b.i { background: var(--ph-night-tile); color: var(--ph-cream); }
 /* A printed cover. The inventory app keeps no photos of the books. */
+.ph .shelf .t, .ph .row .d { overflow-wrap: anywhere; }
+.ph .acts + .list, .ph .acts + .card, .ph .shelf + .list, .ph .acts + .note2 { margin-top: 10px; }
 .ph .cvr { display: flex; align-items: flex-end; overflow: hidden; flex: none; background: var(--os-sky); color: var(--os-on-colour); }
-.ph .cvr b { display: none; font-weight: 700; letter-spacing: -.02em; line-height: 1.08; text-align: left; overflow-wrap: break-word; }
 .ph .cvr.is-lilac { background: var(--os-lilac); }
 .ph .cvr.is-mint { background: var(--os-mint); }
 .ph .cvr.is-apricot { background: var(--os-apricot); }
-.ph .cvr.th, .ph .cvr.sq, .ph .cvr.cv { align-items: center; justify-content: center; }
-.ph .cvr.th b, .ph .cvr.sq b, .ph .pile.xl .cvr b { display: block; font-size: var(--ph-f9); padding: 5px; text-align: center; letter-spacing: 0; max-height: 100%; overflow: hidden; }
+.ph .cvr b { display: none; width: 100%; font-weight: 700; letter-spacing: -.02em; line-height: 1.08; text-align: left; overflow-wrap: anywhere; }
+.ph .cvr i { display: none; font-style: normal; font-weight: 700; letter-spacing: -.02em; }
+.ph .cvr.th, .ph .cvr.sq { align-items: center; justify-content: center; }
+.ph .cvr.th i { display: block; font-size: 16px; }
+.ph .cvr.sq i { display: block; font-size: 30px; }
 .ph .cvr.sq { width: 108px; height: 108px; }
-.ph .cvr.sq b { font-size: 13px; padding: 10px; }
 .ph .cvr.sm0 { width: 48px; height: 48px; border-radius: var(--r-small); }
-.ph .cvr.pho { width: 100%; height: 132px; }
+.ph .cvr.pho { width: 100%; height: 118px; }
 .ph .cvr.pho b { display: block; font-size: 19px; padding: 14px; }
-.ph .cvr.full { width: 100%; height: 100%; padding-bottom: 34px; }
-.ph .cvr.full b { display: block; font-size: 40px; padding: 24px 20px; }
-.ph .cvr.wide { position: absolute; right: 20px; bottom: 88px; width: 0; height: 0; }
-.ph .pile.xl .cvr b { font-size: 13px; padding: 8px; }
+.ph .hero.cvr { height: 240px; padding: 76px 20px 52px; }
+.ph .hero.cvr h1 { font-size: clamp(30px, 9.6vw, 40px); overflow-wrap: anywhere; }
+.ph .cvr.wide { display: none; }
+.ph .pile.xl .cvr b { display: block; font-size: 13px; padding: 9px; }
 @media (prefers-reduced-motion: reduce) { .ph, .ph * { animation: none !important; transition: none !important; } }
 
 /* While the phone app is on, the old page stays behind it and its own bars are gone. */

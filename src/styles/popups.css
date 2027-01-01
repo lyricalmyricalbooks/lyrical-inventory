@@ -653,3 +653,14 @@
   .book-modal-stepper { align-items: stretch }
   .book-modal-stepper .modal-tab-btn { justify-content: flex-start; min-width: 0; padding: 8px 6px; border-radius: var(--os-r-small); font: 600 13px/1.25 var(--os-font); white-space: normal }
 }
+/* "Payment sent" and "Thank you" fill a phone's screen, in the same green as a finished sale in the phone app. */
+@media (max-width: 768px) {
+  .thanks-overlay { padding: 0; background: var(--os-mint) }
+  .thanks-riso { display: flex; flex-direction: column; align-items: center; width: 100%; max-width: none; height: 100%; min-height: 100dvh; padding: 24px 20px calc(24px + env(safe-area-inset-bottom)); border-radius: 0; background: none; box-shadow: none; color: var(--os-on-colour) }
+  .thanks-riso::before { display: none }
+  .thanks-stamp { margin: auto 0 28px; padding: 0; background: none }
+  .thanks-stamp span:first-child { color: var(--os-on-colour) }
+  .thanks-riso .thanks-title { color: var(--os-on-colour); font-size: 38px }
+  .thanks-riso .thanks-body { margin-bottom: auto; color: var(--os-on-colour); font-size: 16px }
+  .thanks-riso .thanks-close { width: 100%; min-height: 56px; background: var(--os-on-colour); color: var(--os-mint) }
+}

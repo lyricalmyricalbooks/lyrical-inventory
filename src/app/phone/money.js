@@ -7,7 +7,7 @@ import { on, now } from '../../lib/actions.js';
 import { invoiceAmountOwed, invoiceCurrencyCode } from '../../lib/invoice-payments.js';
 import { roundCents } from '../../lib/money.js';
 import { reviewQueueSnapshot } from '../../features/review-inbox.js';
-import { S, app, big, btn, chips, clear, coverOf, esc, ic, list, longDate, many, money, moneys, mark, monthName, note, pageTop, row, sec, tabTop, to, tool } from './kit.js';
+import { S, app, big, btn, chips, clear, coverOf, esc, ic, list, many, money, moneys, mark, monthName, note, pageTop, row, sec, shortDate, tabTop, to, tool } from './kit.js';
 import { artists, monthMoney } from './shelf.js';
 
 /** @returns {import('./kit.js').Screen} */
@@ -69,7 +69,7 @@ export function invoicesScreen() {
     bd: `${big(esc(moneys(owedOn(open), all.length ? 'All paid' : 'No invoices')), open.length ? `waiting on ${many(open.length, 'invoice')}` : 'Nobody owes you on an invoice')}
       ${all.length ? chips('invoices', [['open', 'Waiting', open.length], ['draft', 'Not sent', all.filter((r) => r.state === 'draft').length], ['paid', 'Paid'], ['all', 'All']], open.length ? 'open' : 'all') : ''}
       ${list(shown.slice(0, 120).map(({ bookId, inv, left, state }) => row({
-    t: inv.storeName || inv.num || 'An invoice', d: [inv.num, state === 'late' || state === 'open' ? (inv.dueDate ? `${state === 'late' ? 'late since' : 'due'} ${longDate(inv.dueDate)}` : 'no due date') : WORD[state].toLowerCase()].filter(Boolean).join(', '), warn: state === 'late',
+    t: inv.storeName || inv.num || 'An invoice', d: [inv.num, state === 'late' || state === 'open' ? (inv.dueDate ? `${state === 'late' ? 'late since' : 'due'} ${shortDate(inv.dueDate)}` : 'no due date') : WORD[state].toLowerCase()].filter(Boolean).join(', '), warn: state === 'late',
     pic: coverOf(bookId, 'th'), end: esc(money(state === 'paid' || state === 'off' ? Number(inv.total) || 0 : left, codeOn(inv))), act: tool('see-invoice', bookId, String(inv.id)),
   })), 'None of these.')}
       <div class="acts">${btn(`${ic('plus')}Write one`, to('shops'), 'w')}</div><p class="sm pad">An invoice starts from a shop: open the shop, then Ask for it.</p>`,

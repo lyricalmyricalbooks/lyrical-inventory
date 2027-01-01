@@ -9,7 +9,7 @@ import { S, btn, chips, clock, coverOf, esc, list, longDate, many, money, moneys
 import { titles } from './shelf.js';
 
 /**
- * @typedef {{ key: string, num: string, chan: string, date: string, at: number, how: string, lines: { bookId: string, qty: number, amount: number, cur: string }[], totals: Record<string, number>, voided: boolean, free: boolean }} Sale
+ * @typedef {{ key: string, num: string, chan: string, date: string, at: number, how: string, lines: { bookId: string, qty: number, amount: number, cur: string }[], totals: Record<string, number>, voided: boolean, free: boolean, who: string }} Sale
  */
 const CHANNEL = { 'Book Fair': 'At the table', Consignment: 'A bookshop', Website: 'The website', Gratuity: 'Gift' };
 const nameOf = (/** @type {string} */ chan) => CHANNEL[chan] || chan || 'A sale';
@@ -24,7 +24,7 @@ export function salesWhere(wanted) {
       if (!h || !wanted(h)) return;
       const key = h.num ? `${h.chan}|${h.num}|${h.date}` : `row|${id}|${i}`;
       let sale = by.get(key);
-      if (!sale) { sale = { key, num: String(h.num || ''), chan: h.chan || '', date: String(h.date || ''), at: 0, how: '', lines: [], totals: {}, voided: true, free: true }; by.set(key, sale); }
+      if (!sale) { sale = { key, num: String(h.num || ''), chan: h.chan || '', date: String(h.date || ''), at: 0, how: '', lines: [], totals: {}, voided: true, free: true, who: String(h.shipName || '') }; by.set(key, sale); }
       const qty = Number(h.qty) || 0, paid = h.chan === 'Book Fair' ? salePayment(h) : null;
       const took = !!paid?.currency && Number(paid.amount) > 0;
       const amount = took ? Number(paid.amount) : qty * (Number(h.price) || 0), cur = took ? paid.currency : h.cur || code;
@@ -38,9 +38,9 @@ export function salesWhere(wanted) {
 }
 /** @param {Sale} s */
 const what = (s) => s.lines.map((l) => `${l.qty > 1 ? `${l.qty} × ` : ''}${BOOKS[l.bookId]?.title || 'A book'}`).join(', ');
-/** @param {Sale} s */
-export function saleRow(s) {
-  const said = [s.voided ? 'Taken back' : s.how || nameOf(s.chan), s.at ? clock(s.at) : ''].filter(Boolean).join(', ');
+/** @param {Sale} s @param {string} [under] in place of how it was paid and when */
+export function saleRow(s, under = '') {
+  const said = [s.voided ? 'Taken back' : under || s.how || nameOf(s.chan), s.at && !under ? clock(s.at) : ''].filter(Boolean).join(', ');
   const sum = s.free && !s.voided ? 'Free' : esc(moneys(s.voided ? Object.fromEntries(s.lines.map((l) => [l.cur, l.amount])) : s.totals, money(0, s.lines[0]?.cur || 'CAD')));
   return row({ t: what(s), d: said, pic: coverOf(s.lines[0].bookId, 'th'), end: s.voided ? `<s>${sum}</s>` : sum, act: sheet('sale', s.key) }).replace(/<svg class="ic g".*?<\/svg>/, '');
 }
@@ -60,7 +60,7 @@ export function history() {
   const sumOf = (/** @type {Sale[]} */ list) => { /** @type {Record<string, number>} */ const t = {}; for (const s of list) for (const [c, n] of Object.entries(s.totals)) t[c] = (t[c] || 0) + n; return moneys(t); };
   return {
     hd: pageTop('History'),
-    bd: `${chips('hist', KINDS, 'all')}${[...days].map(([d, sales]) => `${sec(name(d), `<span class="sm">${esc(sumOf(sales))}</span>`)}<div class="list">${sales.map(saleRow).join('')}</div>`).join('') || note('No sales here yet.')}
+    bd: `${chips('hist', KINDS, 'all')}${[...days].map(([d, sales]) => `${sec(name(d), `<span class="sm">${esc(sumOf(sales))}</span>`)}<div class="list">${sales.map((s) => saleRow(s)).join('')}</div>`).join('') || note('No sales here yet.')}
       ${all.length > some.length ? `<div class="acts">${btn('Show older sales', on.click('showPhoneChoice', 'histMost', String(most + PAGE)), 'w')}</div>` : ''}`,
   };
 }

@@ -57,7 +57,7 @@ describe('every screen', () => {
   });
 
   const places = [['today'], ['books'], ['shops'], ['money'], ['sell'], ['book', 'harbour'], ['shop', 'driftwood books'], ['visit', 'driftwood books'], ['send', 'driftwood books'], ['count', 'tides'], ['history'], ['add'],
-    ['pick', 'expenses'], ['more'], ['reorder'], ['fairs'], ['invoices'], ['artists'], ['snap'], ['closeday']];
+    ['pick', 'expenses'], ['more'], ['reorder'], ['fairs'], ['invoices'], ['artists'], ['snap'], ['orders'], ['closeday']];
   it.each(places)('%s %s opens', async (screen, arg = '') => {
     await open(screen, arg);
     expect(words()).not.toContain('This screen stopped working');
@@ -65,7 +65,7 @@ describe('every screen', () => {
     for (const b of topLayer().querySelectorAll('button')) expect((b.getAttribute('aria-label') || b.textContent).trim(), b.outerHTML.slice(0, 200)).not.toBe('');
   });
 
-  const sheets = [['register'], ['count'], ['book', 'harbour'], ['send-to', 'harbour'], ['shop', 'driftwood books'], ['which', 'edit-shop', 'driftwood books', 'Which?'], ['visit'], ['new-shop'], ['got-paid', 'driftwood books'], ['ask', 'driftwood books'], ['after', 'driftwood books']];
+  const sheets = [['register'], ['count'], ['book', 'harbour'], ['send-to', 'harbour'], ['shop', 'driftwood books'], ['which', 'edit-shop', 'driftwood books', 'Which?'], ['visit'], ['new-shop'], ['got-paid', 'driftwood books'], ['ask', 'driftwood books'], ['after', 'driftwood books'], ['sale', `Book Fair|POS-1|${today()}`], ['email-book']];
   it.each(sheets)('the %s sheet opens', async (name, ...args) => {
     window.openPhoneSheet(name, ...args); await wait(60);
     expect(words(sheet())).not.toContain('Something went wrong');

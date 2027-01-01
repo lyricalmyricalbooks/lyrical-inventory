@@ -7,7 +7,7 @@ import { today } from '../../lib/calendar-day.js';
 import { fairDates, fairPhase, normalizePlan, packTotals } from '../../lib/fair-plan.js';
 import { fairPlans, saveFairPlan } from '../../lib/fair-plan-store.js';
 import { registerSyncView } from '../../features/sync-status.js';
-import { S, app, big, btn, cover, coverOf, esc, ic, list, longDate, many, mark, note, pageTop, row, sec, seg, to, tool } from './kit.js';
+import { S, app, big, btn, cover, coverOf, esc, ic, list, many, mark, note, pageTop, row, sec, seg, shortDate, to, tool } from './kit.js';
 import { counts, titles } from './shelf.js';
 import { waiting } from './today.js';
 
@@ -20,7 +20,7 @@ export function moreScreen() {
     bd: `<button type="button" class="find fullw" ${tool('search')}>${ic('search')}<span>Find a book, a shop, an order</span></button>
       ${sec('Every day')}<div class="apps">${app('To-do', 'tally', to('page', 'todo'), waiting().length)}${app('Notifications', 'bell', tool('notifications'))}${app('History', 'history', to('history'))}${app('Add a sale', 'pencil', to('add'))}${app('Pay codes', 'qr', to('page', 'qrcodes'))}${app('Fairs', 'bag', to('fairs'))}</div>
       ${sec('Books and shops')}<div class="apps">${app('What to reprint', 'box', to('reorder'))}${page('BookNet', 'barn', 'booknet')}${app('Invoices', 'doc', to('invoices'))}${app('Artists', 'person', to('artists'))}${app('Open call', 'flag', to('pick', 'opencall'))}${page('All books', 'layers', 'all-overview')}</div>
-      ${sec('Online')}<div class="apps">${app('Website orders', 'globe', to('pick', 'website'))}${page('Shipping', 'truck', 'shipping')}${page('Big Cartel', 'barn', 'bigcartel')}${page('Customers', 'people', 'customers')}${page('Web numbers', 'chart', 'webanalytics')}${page('Assistant', 'spark', 'intel')}</div>
+      ${sec('Online')}<div class="apps">${app('Website orders', 'globe', to('orders'))}${page('Shipping', 'truck', 'shipping')}${page('Big Cartel', 'barn', 'bigcartel')}${page('Customers', 'people', 'customers')}${page('Web numbers', 'chart', 'webanalytics')}${page('Assistant', 'spark', 'intel')}</div>
       ${sec('Money')}<div class="apps">${page('Tax Centre', 'tax', 'taxcenter')}${page('Card payments', 'card', 'reconcile')}${page('Receipts', 'slip', 'receipts')}</div>
       ${sec('The app')}${list([
     `<a class="row wr" href="${esc(websiteAdmin())}" target="lm-website-admin" rel="noopener">${mark('globe')}<span class="m"><span class="t">Website admin</span><span class="d">Orders, pages and customers</span></span>${ic('link', 'g')}</a>`,
@@ -47,7 +47,7 @@ export function reorderScreen() {
     return { b, c, when: t?.likelyDepletionDate || '', qty: t?.suggestedQty || 0, rate: t?.dailyRate || 0, unsure: !t || p.uncertain };
   });
   const out = rows.filter((r) => !r.c.here), soon = rows.filter((r) => r.c.here && (r.c.low || (r.when && r.qty > 0))).sort((a, b) => (a.when || '9').localeCompare(b.when || '9')), fine = rows.filter((r) => !out.includes(r) && !soon.includes(r));
-  const words = (/** @type {(typeof rows)[number]} */ r) => (!r.c.here ? (r.c.inShops ? `None here, ${r.c.inShops} in shops` : 'None left anywhere') : r.when ? `Runs out around ${longDate(r.when)}` : r.unsure ? 'Not enough sales yet to say' : 'Nothing sold lately');
+  const words = (/** @type {(typeof rows)[number]} */ r) => (!r.c.here ? (r.c.inShops ? `None here, ${r.c.inShops} in shops` : 'None left anywhere') : r.when ? `Runs out around ${shortDate(r.when)}` : r.unsure ? 'Not enough sales yet to say' : 'Nothing sold lately');
   const line = (/** @type {(typeof rows)[number]} */ r) => row({ t: r.b.title, d: words(r), warn: !!r.when && soon.includes(r), pic: cover(r.b, 'th'), end: String(r.c.here), small: r.qty ? `print ${r.qty} or more` : 'here', act: to('book', r.b.id) });
   return {
     hd: pageTop('What to reprint'),

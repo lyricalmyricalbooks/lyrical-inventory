@@ -744,7 +744,7 @@ function sold(state) {
   return ((state && state.hist) || []).filter(h => h && !h.voided).length;
 }
 
-async function runStorageCheck() {
+export async function runStorageCheck() {
   if (_storageRunning || !online() || typeof cloud.readOldBookCopy !== 'function' || typeof cloud.readNewBookCopy !== 'function') return;
   if (!Object.keys(BOOKS).every(id => states[id])) return;
   _storageRunning = true;
@@ -875,6 +875,9 @@ export function websiteLinkTodo() {
     detailDiffs: shopHere() ? detailDiffsToShow().length : 0,
   };
 }
+
+/** The same for the phone's own Website orders screen, with how the link is doing and the last storage check. */
+export const websiteLinkView = () => ({ on: _started, status: statusLine(), needYou: websiteLinkTodo().needYou, storage: _storage, checking: _storageRunning });
 
 // Tell the To-do list and the landing rail when what they show has changed.
 function noteTodo() {

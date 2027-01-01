@@ -42,10 +42,12 @@ export const pick = (key, value) => on.click('showPhoneChoice', key, value);
 export const tool = (what, ...args) => on.click('openPhoneTool', what, ...args);
 
 const TONES = ['sky', 'lilac', 'mint', 'apricot'];
-/** A printed cover in one of the four soft colours. The inventory app keeps no photos of the books. @param {{ id?: string, title?: string } | undefined} book @param {string} [cls] */
+/** @param {{ id?: string } | undefined} book */
+export const toneOf = (book) => TONES[Math.max(0, BOOK_LIST.findIndex((b) => b.id === book?.id)) % TONES.length];
+/** A printed cover in one of the four soft colours: its title where there is room for it, else two letters. The inventory app keeps no photos of the books. @param {{ id?: string, title?: string } | undefined} book @param {string} [cls] */
 export function cover(book, cls = '') {
-  const i = Math.max(0, BOOK_LIST.findIndex((b) => b.id === book?.id));
-  return `<span class="cvr is-${TONES[i % TONES.length]}${cls ? ` ${cls}` : ''}" aria-hidden="true"><b>${esc(book?.title || '')}</b></span>`;
+  const title = book?.title || '', two = title.split(/[\s_]+/).filter((w) => /^[\p{L}\p{N}]/u.test(w)).slice(0, 2).map((w) => [...w][0]).join('').toUpperCase();
+  return `<span class="cvr is-${toneOf(book)}${cls ? ` ${cls}` : ''}" aria-hidden="true"><b>${esc(title)}</b><i>${esc(two)}</i></span>`;
 }
 /** @param {string} id @param {string} [cls] */
 export const coverOf = (id, cls) => cover(BOOKS[id], cls);

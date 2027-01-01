@@ -3,7 +3,7 @@ import { BOOKS, states } from '../../core/store.js';
 import { on } from '../../lib/actions.js';
 import { calculateBreakEven } from '../../lib/breakeven.js';
 import { recognizedRevenueOf } from '../../features/dashboard.js';
-import { S, btn, big, cover, coverOf, esc, ic, initials, keys, list, many, mark, money, note, opts, pageTop, row, sec, seg, sheet, tabTop, to, tool } from './kit.js';
+import { S, btn, big, cover, coverOf, esc, ic, initials, keys, list, many, mark, money, note, opts, pageTop, row, sec, seg, sheet, tabTop, to, toneOf, tool } from './kit.js';
 import { codeOf, counts, shops, titles, whereCopiesWent } from './shelf.js';
 
 /** @returns {import('./kit.js').Screen} */
@@ -40,7 +40,7 @@ export function bookScreen(id) {
   return {
     cls: 'bk',
     hd: pageTop('', `<button type="button" class="rb" ${sheet('book', id)} aria-label="More">${ic('dots')}</button>`),
-    bd: `<div class="hero">${cover(b, 'full')}</div><div class="lift"><h1>${esc(b.title)}</h1><p class="sub by">${esc([b.author, b.listPrice ? money(b.listPrice, code) : ''].filter(Boolean).join(', '))}</p>
+    bd: `<div class="hero cvr is-${toneOf(b)}"><h1>${esc(b.title)}</h1></div><div class="lift"><p class="sub by">${esc([b.author, b.listPrice ? money(b.listPrice, code) : ''].filter(Boolean).join(', '))}</p>
       <div class="three"><div><b${c.low ? ' class="warn"' : ''}>${c.here}</b><span class="sm">Here</span></div><div><b>${c.inShops}</b><span class="sm">In shops</span></div><div><b>${c.sold}</b><span class="sm">Sold</span></div></div>
       <div class="split" aria-hidden="true"><i class="a" ${wide(c.here)}></i><i class="c" ${wide(c.inShops)}></i><i class="z" ${wide(c.sold)}></i></div>${went ? `<p class="sm in1">${esc(went)}</p>` : ''}
       <div class="acts">${btn('Count', to('count', id), 'w s')}${btn('Send to a shop', sheet('send-to', id), 'w s', !c.here)}</div>

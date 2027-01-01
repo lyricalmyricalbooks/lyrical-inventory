@@ -250,7 +250,7 @@ export const OWN = {
   'Big Cartel, retired': names(`
     bigcartel.stop checkBigCartelLedgerGaps dismissAllBigCartelGaps restoreBigCartelGaps toggleBigCartelAutoRecord toggleBigCartelOrderNotify
     bc.addToLedger bc.address bc.renumber bc.setAside bc.ship bc.undoSetAside reconcileApplyBigCartel triggerBigCartelShippingSync
-    applyOne cancelOrder reapplyOne restoreOrder unapplyOne`),
+    applyOne cancelOrder reapplyOne restoreOrder unapplyOne phoneEmailOrder phoneHideOrder`),
   'Only on the notice, to take back what the app just did by itself': names('undoLastReversalFromAlert'),
   'Only in a window that is open, to try one failed email again': names('retryCampaignEmail'),
   'Happens by itself; the button only hurries it': names(`

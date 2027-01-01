@@ -579,6 +579,12 @@ function isOrderEligibleForApply(order, appliedIds, cancelledNumsSet) {
          !cancelledNumsSet.has(order.orderNum);
 }
 
+/** What the last look through the email found that is in no book yet, whichever book it is for. */
+export function emailOrders() {
+  const applied = getAllAppliedIds(), mem = getScanMemory(), hidden = new Set(mem.cancelledNums || []);
+  return { looking: _webScanning, last: mem.lastScan || '', found: orders.filter(o => isOrderEligibleForApply(o, applied, hidden)) };
+}
+
 export function applyAll() {
   const applied = getAllAppliedIds();
   const mem = getScanMemory();

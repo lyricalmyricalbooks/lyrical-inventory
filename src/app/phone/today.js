@@ -62,7 +62,7 @@ export function todayScreen() {
       <div class="askb"><button type="button" ${on.click('openPhoneDesk')}>${ic('spark')}Ask the assistant</button><button type="button" class="rb" ${tool('quick-log')} aria-label="Say what happened">${ic('mic')}</button></div>
       <div class="duo"><button type="button" ${to('snap')}>${ic('camera')}<span>Snap<small>A receipt</small></span></button><button type="button" ${to('add')}>${ic('plus')}<span>Add<small>Sale, cost, return</small></span></button></div>
       ${sec('Sold today', `<button type="button" ${to('history')}>All sales</button>`)}
-      ${sales.length ? `<div class="card soldt"><div class="between"><div><div class="big">${esc(moneys(sold.totals, money(0, 'CAD')))}</div><p class="sm">${many(sold.sales, 'sale')}, ${many(sold.units, 'copy', 'copies')}</p></div>${pile(covers)}</div>${sales.slice(0, 3).map(saleRow).join('')}</div>`
+      ${sales.length ? `<div class="card soldt"><div class="between"><div><div class="big">${esc(moneys(sold.totals, money(0, 'CAD')))}</div><p class="sm">${many(sold.sales, 'sale')}, ${many(sold.units, 'copy', 'copies')}</p></div>${pile(covers)}</div>${sales.slice(0, 3).map((s) => saleRow(s)).join('')}</div>`
     : `<div class="card"><h2>No sales yet</h2><p class="sm">Everything sold today shows up here, from the table, the website and the shops.</p></div>`}
       ${fairCard()}
       ${sec('More for today')}${list([
@@ -84,7 +84,7 @@ export function addScreen() {
       row({ t: 'Copies a shop sold', d: 'Count the shelf, or type what they tell you', pic: mark('shop'), act: to('shops') }),
       row({ t: 'A cost, with its receipt', d: 'Take a picture of it', pic: mark('camera'), act: to('snap') }),
       row({ t: 'A cost of one book', d: 'Printing, postage, a fee', pic: mark('slip'), act: to('pick', 'expenses') }),
-      row({ t: 'A website order', d: 'Look at the orders waiting', pic: mark('globe'), act: to('pick', 'website') }),
+      row({ t: 'A website order', d: 'Look at the orders waiting', pic: mark('globe'), act: to('orders') }),
       first ? row({ t: 'A new book', d: 'Title, price and how many were printed', pic: mark('books'), act: tool('new-book') }) : '',
     ])}`,
   };

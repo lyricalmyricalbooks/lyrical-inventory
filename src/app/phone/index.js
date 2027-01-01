@@ -13,6 +13,7 @@ import { history, saleSheet } from './history.js';
 import { S, btn, ic, pageTop, tabTop, tool } from './kit.js';
 import { artistsScreen, invoicesScreen, moneyScreen, snapScreen } from './money.js';
 import { fairsScreen, moreScreen, reorderScreen } from './more.js';
+import { emailBookSheet, emailOrderSheet, ordersScreen } from './orders.js';
 import { back, backTo, go, hashOf, startNav, stopNav, top } from './nav.js';
 import * as press from './press.js';
 import { basket, cashSheet, charge, closeDay, priceSheet, qrSheet, registerSheet, sell, sold } from './sell.js';
@@ -30,13 +31,13 @@ const SCREENS = {
   book: bookScreen, count: (id) => countScreen(id, press.leftToCount()),
   shop: shopScreen, visit: visitScreen, send: sendScreen,
   history, add: addScreen, pick: pickScreen, more: moreScreen, reorder: reorderScreen, fairs: fairsScreen,
-  invoices: invoicesScreen, artists: artistsScreen, snap: snapScreen,
+  invoices: invoicesScreen, artists: artistsScreen, snap: snapScreen, orders: ordersScreen,
   page: () => ({ hd: pageTop(''), raw: '' }),
 };
 /** @type {Record<string, (...args: any[]) => Sheet>} */
 const SHEETS = {
   sale: saleSheet, register: registerSheet, cash: cashSheet, qr: () => qrSheet(redrawSoon), price: priceSheet, count: countSheet, book: bookSheet, 'send-to': sendToSheet,
-  shop: shopSheet, which: whichSheet, visit: visitSheet, 'new-shop': newShopSheet, 'got-paid': paidSheet, ask: askSheet, after: afterSheet,
+  shop: shopSheet, which: whichSheet, visit: visitSheet, 'new-shop': newShopSheet, 'got-paid': paidSheet, ask: askSheet, after: afterSheet, 'email-book': emailBookSheet, 'email-order': emailOrderSheet,
 };
 
 /** The books aren't here yet: say so, rather than that there are none. @param {string} tab @returns {Screen} */
@@ -98,7 +99,7 @@ export function start() {
   listen(document, 'click', pressed, true);
   listen(document, 'keydown', pressed, true);
   listen(document, 'modal-close', redrawSoon, true);
-  for (const type of ['online', 'offline']) listen(window, type, redrawSoon);
+  for (const type of ['online', 'offline', 'website-link-changed']) listen(window, type, redrawSoon);
   listen(document, 'visibilitychange', () => { if (!document.hidden) redrawSoon(); });
   undo.push(onBookEvent('book-changed', redrawSoon), onBookEvent('book-saved', redrawSoon), onFairPlans(redrawSoon));
   wireDeck(root);
@@ -144,9 +145,9 @@ const pageNames = () => ({
   openPhoneScreen: press.openPhoneScreen, openPhoneTab: press.openPhoneTab, openPhoneSheet: press.openPhoneSheet, closePhoneSheet: press.closePhoneSheet, closePhoneScreen: press.closePhoneScreen,
   openPhoneAgain: press.openPhoneAgain, openPhoneDesk: press.openPhoneDesk, openPhoneTool: press.openPhoneTool, openPhoneReceipts: press.openPhoneReceipts,
   showPhoneChoice: press.showPhoneChoice, showPhoneTyped: press.showPhoneTyped, showPhoneFound: press.showPhoneFound, showPhoneKey: press.showPhoneKey, showPhoneStep: press.showPhoneStep,
-  showPhoneCart: press.showPhoneCart, showPhonePrice: press.showPhonePrice, showPhoneFailed: press.showPhoneFailed, showPhoneLater: press.showPhoneLater, showPhoneCountAll: press.showPhoneCountAll,
+  showPhoneCart: press.showPhoneCart, showPhonePrice: press.showPhonePrice, showPhoneFailed: press.showPhoneFailed, showPhoneLater: press.showPhoneLater, showPhoneWebsiteSales: press.showPhoneWebsiteSales, showPhoneCountAll: press.showPhoneCountAll,
   phoneUndo: press.phoneUndo, phoneCharge: press.phoneCharge, phoneUndoSale: press.phoneUndoSale, phoneVoidSale: press.phoneVoidSale, phoneShopSold: press.phoneShopSold, phoneSendBooks: press.phoneSendBooks,
-  phoneShopPaid: press.phoneShopPaid, phoneAddShop: press.phoneAddShop, phoneCountDone: press.phoneCountDone, phoneFairPack: press.phoneFairPack, phoneFairTick: press.phoneFairTick,
+  phoneShopPaid: press.phoneShopPaid, phoneAddShop: press.phoneAddShop, phoneCountDone: press.phoneCountDone, phoneEmailOrder: press.phoneEmailOrder, phoneHideOrder: press.phoneHideOrder, phoneFairPack: press.phoneFairPack, phoneFairTick: press.phoneFairTick,
 });
 /** For tests. */
 export const inside = { go, back, hashOf, showSheet, SCREENS, SHEETS };

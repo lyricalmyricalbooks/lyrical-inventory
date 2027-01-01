@@ -35,7 +35,7 @@ function grid() {
   return `<div class="grid">${books.map((b) => {
     const id = String(b.id), n = posCart[id] || 0, have = left(b), at = priceOn(b);
     const stock = have === null ? (isPosOnlyBook(id) ? 'Guest' : '') : have - n > 0 ? `${have - n} left` : have > 0 ? 'All in here' : 'None left';
-    return `<div class="tile${n ? ' on' : ''}${have === 0 ? ' no' : ''}"><button type="button" class="hit" ${on.click('showPhoneCart', id, 1)} aria-label="Add ${esc(b.title)}, ${at === null ? 'no rate yet' : price(at)}">${cover(b, 'pho')}<span class="x"><span class="t">${esc(b.title)}</span><span class="d"><span class="num">${at === null ? 'No rate' : price(at)}</span><span>${stock}</span></span></span></button>${n ? `<span class="q2"><button type="button" ${on.click('showPhoneCart', id, -1)} aria-label="One fewer ${esc(b.title)}">${ic('minus')}</button><b>${n}</b></span>` : ''}</div>`;
+    return `<div class="tile${n ? ' on' : ''}${have === 0 ? ' no' : ''}"><button type="button" class="hit" ${on.click('showPhoneCart', id, 1)} aria-label="Add ${esc(b.title)}, ${at === null ? 'no rate yet' : price(at)}">${cover(b, 'pho')}<span class="x"><span class="d"><span class="num">${at === null ? 'No rate' : price(at)}</span><span>${stock}</span></span></span></button>${n ? `<span class="q2"><button type="button" ${on.click('showPhoneCart', id, -1)} aria-label="One fewer ${esc(b.title)}">${ic('minus')}</button><b>${n}</b></span>` : ''}</div>`;
   }).join('') || note('No book has that name. Try a shorter word.')}</div>`;
 }
 
