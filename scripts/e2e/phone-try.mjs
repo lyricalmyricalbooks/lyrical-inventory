@@ -82,7 +82,8 @@ try {
   await frame.evaluate(() => window.openPhoneTab('shops')); await pause();
   await frame.evaluate(() => window.openPhoneScreen('shop', 'north quay books')); await pause();
   check(/North Quay/.test(await top().innerText()), 'a shop opens');
-  await page.goBack(); await pause(700);
+  // The browser's own Back, from the page around the frame: page.goBack() would wait for that page to move, and it stays.
+  await page.evaluate(() => history.back()); await pause(900);
   check(page.url().startsWith(base) && /Add a shop/.test(await top().innerText()), 'Back goes to Shops', (await top().innerText()).slice(0, 120));
 
   step('No errors');

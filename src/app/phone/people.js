@@ -55,6 +55,6 @@ export function personScreen(email) {
       ${ids.length ? sec('What they bought') + list(ids.map((id) => { const t = [...(p.books || [])][ids.indexOf(id)] || ''; return row({ t, pic: coverOf(id, 'th'), act: tool('history', id, p.name || p.email) }); })) : ''}
       ${sec('Newsletter')}<button type="button" class="pick" ${on.click('phoneReader', email, !on_)} aria-pressed="${on_ && !off}"${off ? ' disabled' : ''}><span class="box">${ic('check')}</span><span class="m"><span class="b6 blk">On the newsletter</span><span class="sm blk">${off ? 'They left the list' : on_ ? 'They get what you send' : 'They don’t get it'}</span></span></button>
       <button type="button" class="pick" ${on.click('phoneNoMail', email)} aria-pressed="${off}"><span class="box">${ic('check')}</span><span class="m"><span class="b6 blk">Don’t email them</span><span class="sm blk">For someone who asked to be left out</span></span></button>`,
-    ft: `${btn('Copy email', tool('copy-text', email), 'w')}<a class="b k w" href="mailto:${esc(encodeURIComponent(email).replace('%40', '@'))}">${ic('mail')}Write</a>`,
+    ft: `${btn('Copy email', tool('copy-text', email), 'w')}<a class="b k w" href="mailto:${esc(encodeURI(email).replace(/[?#&]/g, encodeURIComponent))}">${ic('mail')}Write</a>`,
   };
 }
