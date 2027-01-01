@@ -46,6 +46,16 @@ describe('the calendar', () => {
     expect(input.value).toBe('2027-01-12');
     expect(heard.mock.calls.flat()).toEqual(['input', 'change']);
   });
+  it('keeps the keyboard on a day that can be picked', () => {
+    openCalendar(field('<input type="date" value="2027-01-01" min="2026-12-30" max="2027-01-01">'));
+    const press = (key) => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    press('ArrowRight');
+    expect(document.activeElement).toBe(day('2027-01-01'));
+    press('PageUp');
+    expect(document.activeElement).toBe(day('2026-12-30'));
+    press('ArrowRight');
+    expect(document.activeElement).toBe(day('2026-12-31'));
+  });
   it('offers no Clear where a date is needed, and leaves a phone its own wheel', () => {
     openCalendar(field('<input type="date" required>'));
     expect(document.querySelector('.bn-cal [data-cal="clear"]')).toBeNull();

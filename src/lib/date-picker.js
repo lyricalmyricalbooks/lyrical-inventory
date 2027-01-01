@@ -75,8 +75,15 @@ function pageHtml() {
       cell(key, String(Number(key.slice(8))), say(dateOf(key), { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }), key.slice(0, 7) !== at.slice(0, 7))).join('')}</div>${foot}`;
 }
 
+/** Never on a day that can't be picked: a button that can't be pressed can't hold the keyboard either. */
+function keepInRange() {
+  if (field?.max && at > field.max) at = keyOf(dateOf(field.max));
+  if (field?.min && at < field.min) at = keyOf(dateOf(field.min));
+}
+
 function show(focus = true) {
   if (!box) return;
+  keepInRange();
   draw(box, pageHtml());
   if (focus) /** @type {HTMLElement | null} */ (box.querySelector('[data-day][tabindex="0"]'))?.focus();
 }
@@ -164,8 +171,7 @@ export function openCalendar(input) {
   field = input;
   months = false;
   at = input.value ? keyOf(dateOf(input.value)) : localDay();
-  if (!input.value && input.max && at > input.max) at = keyOf(dateOf(input.max));
-  if (!input.value && input.min && at < input.min) at = keyOf(dateOf(input.min));
+  keepInRange();
   const name = input.labels?.[0]?.firstChild?.textContent?.trim() || input.getAttribute('aria-label') || 'Date';
   box.setAttribute('aria-label', `Calendar for ${name}`);
   draw(box, pageHtml());
