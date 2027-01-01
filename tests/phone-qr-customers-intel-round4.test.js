@@ -15,13 +15,13 @@ import { loadApp, makeBook } from './helpers/load-app.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const read = (rel) => readFileSync(path.join(here, '..', rel), 'utf8');
-const mainJs = read('src/main.js');
+const qrJs = read('src/features/payment-qr.js');
 const customersJs = read('src/features/customers.js');
 const intelJs = read('src/features/intel.js');
 const indexHtml = read('index.html');
 
 describe('QR codes: a book without a payment link', () => {
-  const render = mainJs.match(/function renderAllQRCodes\(\)[\s\S]*?\n\}\n/)[0];
+  const render = qrJs.match(/function renderAllQRCodes\(\)[\s\S]*?\n\}\n/)[0];
 
   it('offers one "Set payment link" action that opens the book editor', () => {
     expect(render).toMatch(/addEventListener\('click', \(\) => window\.openEditBookModal\(book\.id\)\)/);

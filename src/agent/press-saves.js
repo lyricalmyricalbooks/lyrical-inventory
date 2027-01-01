@@ -1,6 +1,7 @@
 // Behind the named buttons (press-rules.js): what they are checked against, and doing the one thing that was pressed. Each
 // job goes through the same function as the button on its own screen, already agreed to. Nothing here asks or retries.
-import { dropBookRecord, isAuthor, isPublisherSession, isSubmissionApproved, sheetsUrl } from '../main.js';
+import { isAuthor, isPublisherSession, isSubmissionApproved, sheetsUrl } from '../main.js';
+import { dropBookRecord } from '../features/book-catalogue.js';
 import { BOOKS, states } from '../core/store.js';
 import { campaignsNow, deleteCampaign, getSegmentRecipients, sendCampaignNow } from '../features/customers.js';
 import { undoRecordedArtistSettlement } from '../features/dashboard.js';

@@ -24,7 +24,6 @@ import {
   _fxRateCache,
   _syncQueueHeldInMemory,
   _syncRetrying,
-  copyTextWithFallback,
   fetchLiveRate,
   isAuthor,
   posExtraBooks,
@@ -39,6 +38,7 @@ import {
   today,
   updateHeader,
 } from '../main.js';
+import { copyTextWithFallback } from '../lib/clipboard.js';
 import { createStripePaymentLinkForAmount } from './stripe-links.js';
 import { BOOKS, states, activeBook, withActiveBook } from '../core/store.js';
 import { recordOrder, voidHistEntry } from './sales-ledger.js';

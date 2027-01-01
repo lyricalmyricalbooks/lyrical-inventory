@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import { collectExpenses, convertExpenseToTargetCurrency, isProductionCategory } from '../src/lib/production-cost.js';
 
 describe('Production Cost Calculator from Tax Centre', () => {
   let mockTaxCenter;
@@ -98,87 +99,8 @@ describe('Production Cost Calculator from Tax Centre', () => {
     };
   });
 
-  function getNormalizedCurCode(cur) {
-    if (!cur) return 'CAD';
-    if (cur === '€' || cur === 'EUR') return 'EUR';
-    if (cur === '$' || cur === 'CAD') return 'CAD';
-    if (cur === 'USD' || cur === 'US$') return 'USD';
-    if (cur === 'GBP' || cur === '£') return 'GBP';
-    if (cur === 'MXN') return 'MXN';
-    return cur;
-  }
-
-  function convertExpenseToTargetCurrency(amt, fromCur, toCur, fxRates) {
-    if (!amt || isNaN(amt)) return 0;
-    fromCur = getNormalizedCurCode(fromCur);
-    toCur = getNormalizedCurCode(toCur);
-    if (fromCur === toCur) return amt;
-
-    const pairKey = `${fromCur}_${toCur}`;
-    if (fxRates && fxRates[pairKey]) {
-      return amt * fxRates[pairKey];
-    }
-
-    const invPairKey = `${toCur}_${fromCur}`;
-    if (fxRates && fxRates[invPairKey] && fxRates[invPairKey] > 0) {
-      return amt / fxRates[invPairKey];
-    }
-
-    const fromToCad = fromCur === 'CAD' ? 1 : (fxRates?.[`${fromCur}_CAD`] || 1);
-    const toToCad = toCur === 'CAD' ? 1 : (fxRates?.[`${toCur}_CAD`] || 1);
-
-    if (toToCad > 0) {
-      return (amt * fromToCad) / toToCad;
-    }
-
-    return amt;
-  }
-
-  function isProductionCategory(cat) {
-    if (!cat) return false;
-    const lower = cat.toLowerCase();
-    return lower.includes('print') || lower.includes('manufactur') || lower.includes('product') ||
-           lower.includes('suppl') || lower.includes('proof') || lower.includes('bind') ||
-           lower.includes('paper') || lower.includes('press') || lower.includes('cost of goods');
-  }
-
-  function collectAllExpenses(taxCenter, states, books) {
-    const list = [];
-    (taxCenter.businessExpenses || []).forEach(e => {
-      list.push({
-        id: String(e.id),
-        date: e.date,
-        desc: e.desc,
-        vendor: e.vendor || '',
-        category: e.category || 'General',
-        amount: Number(e.amount) || 0,
-        currency: getNormalizedCurCode(e.currency),
-        bookId: e.bookId || ''
-      });
-    });
-
-    Object.entries(states || {}).forEach(([bId, s]) => {
-      if (s && Array.isArray(s.expenses)) {
-        s.expenses.forEach(e => {
-          list.push({
-            id: `book_${bId}_${e.id}`,
-            date: e.date,
-            desc: e.desc,
-            vendor: e.vendor || '',
-            category: e.category || 'Production',
-            amount: Number(e.amount) || 0,
-            currency: getNormalizedCurCode(e.currency || books[bId]?.currency || 'CAD'),
-            bookId: bId
-          });
-        });
-      }
-    });
-
-    return list;
-  }
-
   it('aggregates expenses from both global Tax Centre and per-book states', () => {
-    const all = collectAllExpenses(mockTaxCenter, mockStates, mockBooks);
+    const all = collectExpenses(mockTaxCenter, mockStates, mockBooks);
     expect(all.length).toBe(5);
     expect(all.some(e => e.id === '101')).toBe(true);
     expect(all.some(e => e.id === 'book_collective_201')).toBe(true);
@@ -205,7 +127,7 @@ describe('Production Cost Calculator from Tax Centre', () => {
   });
 
   it('filters expenses by production presets and search query', () => {
-    const all = collectAllExpenses(mockTaxCenter, mockStates, mockBooks);
+    const all = collectExpenses(mockTaxCenter, mockStates, mockBooks);
     
     // Search for "foil"
     const query = 'foil';
@@ -219,7 +141,7 @@ describe('Production Cost Calculator from Tax Centre', () => {
   });
 
   it('computes exact break-even production cost sum for collective photobook', () => {
-    const all = collectAllExpenses(mockTaxCenter, mockStates, mockBooks);
+    const all = collectExpenses(mockTaxCenter, mockStates, mockBooks);
     const selectedIds = new Set(['101', '102', 'book_collective_201']); // 4000 EUR + 2000 EUR + 300 EUR
 
     let totalEUR = 0;

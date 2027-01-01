@@ -144,15 +144,15 @@ const MAIN_IMPORT_BUDGET = {
   // 14 -> 11 when the sale write path moved out: writeOrderToLedger and the
   // void / un-void come from sales-ledger.js. 11 -> 12: isTestBook, so the
   // storage check keeps the test book's old copy off the To-do list.
-  // 12 -> 13: openAddBookFromWebsite. "Add to the app" on a book the website
-  // sells opens main.js's own Add new book form, filled in; the form, its
-  // validation and its save stay main.js's, so one name crosses the seam
-  // instead of the form's dozen fields. (Moving to the Website orders tab
-  // lives in app-switch.js, which already reaches the navigation.)
-  // 11 -> 12: applyBookDetailFromWebsite. "Use the website's" on Details that
-  // differ from the website changes one field of a book through main.js's own
-  // catalogue save (latest catalogue first, Sheets rename), not a second copy.
-  'website-link.js': 12,
+  // 12 -> 10: the Add book form and the one-detail save it opens for a book the
+  // website sells come from book-form.js and book-catalogue.js.
+  'website-link.js': 10,
+  // Set at extraction, when adding, editing and removing a book left main.js.
+  'book-form.js': 16,
+  'book-catalogue.js': 13,
+  'book-currency.js': 10,
+  'production-cost.js': 4,
+  'payment-qr.js': 4,
   // Set at extraction: the practice book's fake spreadsheet reads which book is
   // open, whether it is the test book, and the real sheet's two URLs (for the
   // cards it hides and shows), plus the usual $ / showToast.
@@ -176,7 +176,7 @@ const MAIN_IMPORT_BUDGET = {
   // register-only book list (posExtraBooks), saves through the catalog
   // (syncCatalog, saveCatalogWithDeletions), checks ids against BOOKS, mints a
   // Stripe link, previews the accent and copies the link; plus $ / showToast.
-  'pos-books.js': 7,
+  'pos-books.js': 6,
   // Set at extraction: filing fees reads every book's state (BOOK_LIST,
   // states, defaultState) and writes TAX_CENTER, converts with the FX cache and
   // the live / dated rate fetches, reads the Stripe key, and gates the sweep on
@@ -193,7 +193,7 @@ const MAIN_IMPORT_BUDGET = {
   // 26 -> 25 when the dashboard moved out: updateDash comes from dashboard.js.
   // 25 -> 23 when the sale write path moved out: recordOrder and
   // voidHistEntry come from sales-ledger.js.
-  'pos.js': 18,
+  'pos.js': 17,
   // Set at extraction: entering and correcting ledger lines reaches into
   // every book's state (BOOKS, BOOK_LIST, states, defaultState, saveState,
   // switchBook), the other ledger editors it hands off to (openEditHist,
@@ -255,7 +255,7 @@ const MAIN_IMPORT_BUDGET = {
   // main.js it needs the toast, the navigation (the Edit book form opens it),
   // whether the start-up preview is still showing, and the catalogue save that
   // puts a missing ISBN on a book.
-  'booknet.js': 4,
+  'booknet.js': 3,
   // Set at extraction, when Settings left main.js.
   'letterhead.js': 2,
   'profit-settings.js': 5,

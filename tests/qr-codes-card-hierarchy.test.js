@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
 
-const mainJs = readFileSync(path.join(__dirname, '../src/main.js'), 'utf8').replace(/\r\n/g, '\n');
+const qrJs = readFileSync(path.join(__dirname, '../src/features/payment-qr.js'), 'utf8').replace(/\r\n/g, '\n');
 const indexHtml = readFileSync(path.join(__dirname, '../index.html'), 'utf8').replace(/\r\n/g, '\n');
 
 // The all-books QR page used to be one long inline-style string per card:
@@ -31,7 +31,7 @@ test('Download leads Copy in the actions row', () => {
   // primary. The redesign keeps both buttons but the primary (gold) is the
   // one on the right (Download), so at a fair table the seller reaches for
   // the action they mean 99% of the time.
-  const render = mainJs.match(/function renderAllQRCodes\(\)[\s\S]*?\n\}\n/);
+  const render = qrJs.match(/function renderAllQRCodes\(\)[\s\S]*?\n\}\n/);
   expect(render, 'renderAllQRCodes present').not.toBeNull();
   const src = render[0];
 
@@ -62,7 +62,7 @@ test('renderAllQRCodes writes no inline background/border/font/color styles', ()
   // The point of the redesign: every wrapper goes through a class. A future
   // edit sneaking `style="background:..."` back onto the card is exactly the
   // regression that put us here in the first place.
-  const render = mainJs.match(/function renderAllQRCodes\(\)[\s\S]*?\n\}\n/);
+  const render = qrJs.match(/function renderAllQRCodes\(\)[\s\S]*?\n\}\n/);
   const src = render[0];
   expect(src).not.toMatch(/style="[^"]*background\s*:/);
   expect(src).not.toMatch(/style="[^"]*border\s*:/);

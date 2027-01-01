@@ -483,6 +483,8 @@ export function encodeQrMatrix(text, ecLevel = 'M') {
 /**
  * Renders a QR code into a container as a crisp <canvas> (suitable for both
  * on-screen display and `canvas.toDataURL('image/png')` downloads).
+ * @param {Element} container
+ * @param {{ text?: string, width?: number, height?: number, colorDark?: string, colorLight?: string, correctLevel?: string, quietZone?: number }} [options]
  */
 export function renderQrCode(container, {
   text,

@@ -62,7 +62,7 @@
   "TS2554": 4
  },
  "src/agent/record-entries.js": {
-  "TS2345": 2
+  "TS2345": 1
  },
  "src/agent/steps/app.js": {
   "TS2741": 1
@@ -157,7 +157,7 @@
  "src/features/booknet.js": {
   "TS2322": 1,
   "TS2339": 3,
-  "TS2345": 2
+  "TS2345": 1
  },
  "src/features/bookshop-ledger.js": {
   "TS2322": 2,
@@ -227,7 +227,7 @@
  "src/features/invoices.js": {
   "TS2339": 25,
   "TS2345": 2,
-  "TS2353": 3,
+  "TS2353": 1,
   "TS2367": 3,
   "TS2741": 2
  },
@@ -261,13 +261,10 @@
   "TS2345": 2,
   "TS2353": 1
  },
- "src/features/pos-books.js": {
-  "TS2353": 1
- },
  "src/features/pos.js": {
   "TS2322": 1,
   "TS2339": 3,
-  "TS2353": 2,
+  "TS2353": 1,
   "TS2741": 1
  },
  "src/features/postage-import.js": {
@@ -592,7 +589,6 @@
   "TS2339": 19
  },
  "src/lib/qrcode.js": {
-  "TS2339": 1,
   "TS2345": 2,
   "TS2554": 2
  },
@@ -703,14 +699,14 @@
  "src/main.js": {
   "TS1345": 2,
   "TS2322": 17,
-  "TS2339": 91,
+  "TS2339": 79,
   "TS2345": 6,
-  "TS2353": 13,
+  "TS2353": 10,
   "TS2362": 9,
   "TS2363": 3,
   "TS2365": 17,
   "TS2488": 2,
-  "TS2554": 3,
+  "TS2554": 2,
   "TS2559": 1,
   "TS2740": 2,
   "TS2769": 2

@@ -3,8 +3,9 @@
 // same. Only what Quick log can't do is saved here: a cost on one book, a reprint, a new shop, book or fair. A change to
 // what is already there is change-saves.js.
 import {
-  TAX_CENTER, addBookRecord, applyBookDetailFromWebsite, dropBookRecord, isAuthor, recomputeAfters, resolveExpenseRate, saveState, today,
+  TAX_CENTER, isAuthor, recomputeAfters, resolveExpenseRate, saveState, today,
 } from '../main.js';
+import { addBookRecord, applyBookDetailFromWebsite, dropBookRecord } from '../features/book-catalogue.js';
 import { BOOKS, activeBook, states } from '../core/store.js';
 import { missingRows, repaint, saveEntry, takeBack } from '../features/quick-log.js';
 import { TC_CATEGORIES, _tcGuessCategory } from '../features/tax-entries.js';

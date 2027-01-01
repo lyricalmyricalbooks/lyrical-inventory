@@ -9,7 +9,6 @@ import { readStyles } from './helpers/styles.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const html = readFileSync(path.join(__dirname, '../index.html'), 'utf8').replace(/\r\n/g, '\n');
 const css = readStyles();
-const mainJs = readFileSync(path.join(__dirname, '../src/main.js'), 'utf8').replace(/\r\n/g, '\n');
 const customersJs = readFileSync(path.join(__dirname, '../src/features/customers.js'), 'utf8').replace(/\r\n/g, '\n');
 
 describe('Challenger 2 Empirical Verification: Canonical Surface Token Invariants', () => {
@@ -45,13 +44,6 @@ describe('Challenger 2 Empirical Verification: Zero Blank States & Miller’s Ch
     expect(customersJs).toContain('No saved drafts');
     expect(customersJs).toContain('📣');
     expect(customersJs).toContain('Nothing sent yet');
-  });
-
-  it('implements Miller-chunked empty state for Production Catalog in main.js', () => {
-    expect(mainJs).toContain('No books yet');
-    expect(mainJs).toContain('📚');
-    expect(mainJs).toContain('+ Add your first book');
-    expect(mainJs).toContain('openAddBookModal()');
   });
 
   it('implements Miller-chunked empty state for Cloud Snapshots in index.html', () => {

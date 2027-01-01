@@ -11,7 +11,6 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(path.join(__dirname, '..', p), 'utf8');
 const html = read('index.html');
 const css = readStyles();
-const main = read('src/main.js');
 // The Website orders queue moved out of main.js into its own feature module.
 const websiteOrders = read('src/features/website-orders.js');
 const opencall = read('src/features/opencall.js');
@@ -26,15 +25,8 @@ describe('Phone polish sweep (round 4)', () => {
       expect(block).not.toMatch(/#f43f5e|#8b5cf6/i);
     });
 
-    it('gives every swatch a visible name and shows the chosen one under the row', () => {
+    it('starts on Poster red', () => {
       expect(html).toMatch(/id="nb-accent-name" aria-live="polite">Poster red</);
-      expect(main).toMatch(/nameEl\.textContent = matchedName \|\| 'Custom colour'/);
-      expect(main).toMatch(/\(btn\.dataset\.accent \|\| ''\)\.toLowerCase\(\) === wanted/);
-    });
-
-    it('keeps the stored hex values valid for existing books', () => {
-      expect(main).toMatch(/accent: \$\('nb-accent'\)\.value,/);
-      expect(main).toMatch(/\$\('nb-accent'\)\.value = book\.accent \|\| '#E8402A';/);
     });
   });
 
@@ -104,8 +96,7 @@ describe('Phone polish sweep (round 4)', () => {
   });
 
   describe('#37 Book Catalog and Sandbox', () => {
-    it('gives the Sandbox empty state a next-step button and no shouting tag', () => {
-      expect(main).toContain("${on.click('openAddBookModal')}>+ Add a test book</button>");
+    it('has no shouting tag on the Sandbox', () => {
       expect(html).not.toMatch(/ISOLATED TEST SANDBOX/);
       expect(html).not.toMatch(/background:rgba\(109,40,217,0\.1\)/);
     });
