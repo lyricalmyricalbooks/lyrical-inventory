@@ -1234,7 +1234,7 @@ html:has(.overlay[style*="flex"] ~ .overlay[style*="flex"]) { background: color-
 .copy-gas-btn-icon { line-height: 1 }
 
 /* What an author owes: one row per batch of books, then how it gets paid */
-.metric-banner-items .apb-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px; min-height: 64px; padding: 14px 0; border-top: 1px solid var(--os-hair) }
+.metric-banner-items .mbi-row.apb-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px; min-height: 64px; padding: 14px 0; border-top: 1px solid var(--os-hair) }
 .apb-stamp { display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0 8px; border-radius: var(--os-r-field); background: var(--os-inset); font: 700 15px/1 var(--os-font) }
 .apb-what { font: var(--os-strong) }
 .apb-row.is-pending .apb-what { font-weight: 400; color: var(--os-second) }
@@ -1242,8 +1242,8 @@ html:has(.overlay[style*="flex"] ~ .overlay[style*="flex"]) { background: color-
 .apb-status.is-done { color: var(--os-text-good); font-weight: 600 }
 .apb-status.is-warn { color: var(--os-text-warn); font-weight: 600 }
 @media (max-width: 768px) {
-  .metric-banner-items .apb-row { grid-template-columns: auto minmax(0, 1fr) }
-  .metric-banner-items .apb-row > :nth-child(3) { grid-column: 2; justify-self: start; text-align: left }
+  .metric-banner-items .mbi-row.apb-row { grid-template-columns: auto minmax(0, 1fr) }
+  .metric-banner-items .mbi-row.apb-row > :nth-child(3) { grid-column: 2; justify-self: start; text-align: left }
 }
 /* The page's own line shows under its name (src/features/page-head.js) */
 [data-page-line] { display: none !important }
