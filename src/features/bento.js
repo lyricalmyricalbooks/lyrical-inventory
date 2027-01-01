@@ -31,7 +31,9 @@ function barsHtml(values, labels, said) {
 function coverHtml(book, i = 0) {
   const at = BOOK_LIST.findIndex(b => b === book || (book?.id ? b.id === book.id : b.title === book?.title));
   if (at >= 0) i = at;
-  return `<span class="bn-cover is-${COVER_TONES[Math.max(0, i) % COVER_TONES.length]}" aria-hidden="true"${at < 0 ? '' : ` data-cover-of="${escapeHtml(BOOK_LIST[at].id)}"`}><b>${escapeHtml(book?.title || '')}</b><small>${escapeHtml(book?.author || '')}</small>${at < 0 ? '' : coverPhotoHtml(BOOK_LIST[at])}</span>`;
+  // A photo goes only on a book known for certain: two editions can share a title.
+  const known = at >= 0 && (book === BOOK_LIST[at] || !!book?.id || BOOK_LIST.filter(b => b.title === book?.title).length === 1) ? BOOK_LIST[at] : null;
+  return `<span class="bn-cover is-${COVER_TONES[Math.max(0, i) % COVER_TONES.length]}" aria-hidden="true"${known ? ` data-cover-of="${escapeHtml(known.id)}"` : ''}><b>${escapeHtml(book?.title || '')}</b><small>${escapeHtml(book?.author || '')}</small>${known ? coverPhotoHtml(known) : ''}</span>`;
 }
 
 /** The two colours of a book's dot: the one picked for it (phones) and its cover's (computers). shell.css chooses. */

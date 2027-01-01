@@ -9,7 +9,7 @@ const row = (cover, over = {}) => ({ inventoryBookId: 'harbour', title: 'Harbour
 const photoIn = (html) => { const t = document.createElement('template'); t.innerHTML = html; return t.content.querySelector('img')?.getAttribute('src') || ''; };
 
 beforeAll(async () => {
-  await loadApp({ books: [{ id: 'harbour', title: 'Harbour Lights', author: 'M. Okafor', isbn: '978-1-23456-789-7' }, { id: 'meadow', title: 'Meadow', author: 'A. Ruiz' }], overrides: { watchWebsiteLinkStatus: (cb) => { heard = cb; return () => {}; } } });
+  await loadApp({ books: [{ id: 'harbour', title: 'Harbour Lights', author: 'M. Okafor', isbn: '978-1-23456-789-7' }, { id: 'meadow', title: 'Meadow', author: 'A. Ruiz' }, { id: 'tide-hb', title: 'Tide', author: 'B' }, { id: 'tide-pb', title: 'Tide', author: 'B' }], overrides: { watchWebsiteLinkStatus: (cb) => { heard = cb; return () => {}; } } });
   bento = await import('../src/features/bento.js');
   await vi.waitFor(() => { if (!heard) throw new Error('the app is not watching yet'); }, { timeout: 8000 });
 });
@@ -27,6 +27,11 @@ describe('covers from the website', () => {
     send([row('https://x.test/i.webp', { inventoryBookId: 'other', isbn: '9781234567897' })]);
     expect(photoIn(bento.bookCoverHtml('harbour'))).toBe('https://x.test/i.webp');
     expect(photoIn(bento.coverHtml({ title: 'Not in the catalogue' }, 0))).toBe('');
+  });
+  it('never puts one edition’s photo on another that shares its title', () => {
+    send([row('https://x.test/hb.webp', { inventoryBookId: 'tide-hb' }), row('https://x.test/pb.webp', { inventoryBookId: 'tide-pb' })]);
+    expect(photoIn(bento.coverHtml({ title: 'Tide', author: 'B' }, 3))).toBe('');
+    expect(photoIn(bento.coverHtml({ id: 'tide-pb', title: 'Tide' }))).toBe('https://x.test/pb.webp');
   });
   it('refuses an address that is not a plain https one', () => {
     send([row('javascript:alert(1)')]);
