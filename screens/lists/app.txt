@@ -479,6 +479,7 @@ popup:src/lib/bank-enterprise-view.js#renderInspectorDrawer/dialog[bank-drawer-b
 popup:src/lib/barcode-scan.js#openCameraScanner/div[dialog]
 popup:src/lib/barcode-scan.js#openCameraScanner/div[scan-overlay]
 popup:src/lib/batch-shipping.js#buildLabelPrintPage/div[sheet]
+popup:src/lib/date-picker.js#makeBox/div[dialog]
 popup:src/lib/phone-books.js#phoneBooksHtml/div[phone-sheet phone-rank]
 print:src/features/bank-check-table.js
 print:src/features/batch-shipping.js

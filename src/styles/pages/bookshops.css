@@ -3,13 +3,22 @@
 .store-head-flags { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: none }
 .store-balance-flag { position: relative; border: 0; cursor: pointer; font-weight: 700 }
 .store-balance-pop { display: none; flex-direction: column; gap: 12px; margin: auto; width: min(420px,calc(100vw - 32px)); padding: 16px; border: 1px solid var(--os-text-bad); border-radius: var(--os-r-tile); background: var(--os-tile); color: var(--os-ink); box-shadow: var(--os-modal-shadow); --on: var(--os-inset) }
-.store-balance-pop-head { display: flex; align-items: center; justify-content: space-between; gap: 12px }
+.store-balance-pop-head { display: flex; align-items: center; gap: 14px }
+.store-balance-pop-head > div { flex: 1; min-width: 0 }
 .store-balance-pop-eyebrow { font-size: 12.5px; font-weight: 700; color: var(--os-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .store-balance-pop-close { min-width: 44px; min-height: 44px; width: 44px; height: 44px; padding: 0; flex: none; border: 0; border-radius: var(--os-r-field); background: none; cursor: pointer; color: var(--os-second); font-size: 15px; line-height: 1; display: flex; align-items: center; justify-content: center; --on: inherit }
-.store-balance-pop-title { font-size: 19px; color: var(--os-ink); text-wrap: balance }
+.store-balance-pop-title { font: 600 19px/1.25 var(--os-font); letter-spacing: -.02em; color: var(--os-ink); text-wrap: balance }
 .store-balance-pop-copy { margin: 0; font-size: 13px; line-height: 1.6; color: var(--os-second); text-wrap: pretty }
 .store-balance-pop-foot { margin: 0; font-size: 13px; line-height: 1.6; text-wrap: pretty; color: var(--os-muted) }
 .store-balance-tbl { width: 100%; border: 1px solid var(--os-hair); border-radius: var(--os-r-field); overflow: hidden; border-collapse: separate; border-spacing: 0 }
+@media (max-width: 768px) {
+  .store-balance-pop-head .bn-cost { display: none }
+  .store-balance-pop-head > div { display: flex; flex-direction: column-reverse }
+}
+@media (min-width: 769px) {
+  .store-balance-pop { width: min(460px,calc(100vw - 32px)); padding: 24px; border: 0 }
+  .store-balance-tbl { border: 0; border-radius: var(--os-r-small); background: var(--os-inset) }
+}
 @media (prefers-reduced-motion: no-preference) {
   .store-balance-pop { opacity: 1; transform: translateY(0) scale(1) }
 }
@@ -252,7 +261,7 @@
   #stores-list:has(.store-card) { overflow: hidden; padding: 6px; border: 0; border-radius: var(--os-r-tile); background: var(--os-tile); display: block; --on: var(--os-inset) }
 }
 @media (min-width: 1024px) {
-  .store-card > * { margin: 0 }
+  .store-card > :not(:where([popover])) { margin: 0 }
   .store-kpis { display: grid; grid-template-columns: repeat(3, 1fr) 1.5fr }
   .store-actions { flex-wrap: wrap; display: flex; gap: 8px; padding: 0; border: 0 }
   .stores-phone-head { grid-template-columns: 1fr auto; align-items: end; gap: var(--os-gap); margin-bottom: var(--os-gap); display: grid }

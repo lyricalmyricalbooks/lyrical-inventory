@@ -111,9 +111,11 @@
 .more-trigger .acct-dot { display: none }
 .more-badge { position: absolute; top: -6px; right: -4px }
 .book-dropdown-menu, .header-menu-panel { display: none; position: absolute; top: calc(100% + 8px); right: 0; z-index: 300; min-width: 260px; max-height: calc(100dvh - 100px); overflow-y: auto; padding: 8px; border-radius: var(--os-r-small); background: var(--os-tile); color: var(--os-ink); box-shadow: var(--os-menu-shadow); --on: var(--os-inset) }
+@media (min-width: 769px) { .book-dropdown-menu, .header-menu-panel { background: var(--float); --on: var(--float-on) } }
 .book-dropdown-menu.open, #book-dropdown.open .book-dropdown-menu, .header-menu.open .header-menu-panel { display: block }
 .book-dd-item, .header-menu-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 42px; padding: 6px 12px; border-radius: var(--os-r-field); font: 500 14px/1.3 var(--os-font); text-align: left }
 .book-dd-item:hover, .header-menu-item:hover { background: var(--os-hover) }
+[data-theme="dark"] :is(.book-dd-item, .header-menu-item):is(:hover, .active) { background: var(--on) }
 .book-dd-item.active { background: var(--os-inset); font-weight: 600; --on: var(--os-tile) }
 .hmi-ico { display: grid; place-items: center; width: 18px }
 .hmi-txt { display: flex; flex-direction: column; gap: 2px }
@@ -424,6 +426,8 @@ a.notif-action:hover { text-decoration: underline }
 #m-fair-charge .modal { --pop: var(--os-apricot) }
 #m-batch-expense .modal { max-width: min(1120px, 96vw) }
 #m-stock-transfer .modal { max-width: 560px !important }
+#m-app-search mark { background: none; color: inherit }
+@media (min-width: 769px) { #m-app-search mark { border-radius: var(--os-r-cover); background: var(--os-mint) } } /* token-ok: a mark round a few letters */
 #m-app-search .as-group { padding: 14px 12px 6px; border: 0; background: none; --on: inherit }
 #m-app-search .as-group-label { font: 600 13px/1.3 var(--os-font); color: var(--os-second) }
 #m-app-search .as-row { gap: 14px; min-height: 60px; padding: 8px 12px; border: 0; border-radius: var(--os-r-small); background: none; --on: inherit }

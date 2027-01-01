@@ -3,7 +3,7 @@ import { installBackClose } from '../lib/back-close.js';
 import { today } from '../lib/calendar-day.js';
 import { $ } from '../lib/dom.js';
 import { attemptCloseModal, clearFieldError, configureModals, refreshUnsavedMarkers, topOpenModalId } from '../lib/modal.js';
-import { nameBookInPopup } from '../features/bento.js';
+import { bookSpokenOf, nameBookInPopup } from '../features/bento.js';
 import { refreshPhoneSegs } from '../features/phone-forms.js';
 import { activeBook } from '../core/store.js';
 import { populateAddStoreDirectory } from '../features/bookshops.js';
@@ -42,6 +42,7 @@ function followModals() {
         populateAddStoreDirectory();
       }
       if (el.hasAttribute('data-about-book')) nameBookInPopup(el, activeBook);
+      if (id === 'confirm') nameBookInPopup(el, bookSpokenOf(`${$('m-confirm-title')?.textContent} ${$('m-confirm-body')?.textContent}`));
       refreshPhoneSegs(el);
     },
   });
@@ -62,7 +63,7 @@ export function startPopUps() {
 
     // Esc closes the topmost open modal.
     document.addEventListener('keydown', (e) => {
-      if (e.key !== 'Escape' || document.querySelector('.cl-menu:popover-open')) return; // an open More menu closes first
+      if (e.key !== 'Escape') return; // an open menu, list or calendar closes first: drop-lists.js keeps its Esc
       const top = topOverlayId();
       if (!top) return;
       // Handled here, so the browser doesn't also pass Esc to the back-gesture

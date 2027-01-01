@@ -195,6 +195,7 @@ One file per screen or job.
 - `dashboard-settle.js` Settling up with an author: the agreed amount, sharing it, and writing it down
 - `dashboard-share.js` The author’s share of a book on its overview: what is owed, and the card that says so
 - `dashboard.js` The overview of one book: its stock, its sales by channel and its costs
+- `drop-lists.js` Drop-down lists on a computer: the list a <select> opens is the app's own (parts.css), with a book's cover beside its name
 - `edit-entry.js` Correcting a sale or a consignment line: the Edit pop-up, its save, voiding it, and counting stock again from the history
 - `email-parts.js` The parts of an email a receipt can be read from: its words, its attachments, or the email itself kept as a page
 - `email-receipt-read.js` Reading the receipts out of the ticked emails
@@ -602,6 +603,7 @@ Helpers that know nothing about the app.
 - `currency-menu.js` The menu of currencies for a bookshop's sale or payment
 - `currency-migration.js` Restating a book's money into a different currency
 - `customer-segment.js` Plain-language description of the buyer filters
+- `date-picker.js` The app's own calendar, on a computer, in place of the browser's grey one
 - `dates.js` How the app shows a date to a person
 - `day-index.js` Finding the rows near a day without reading all of them
 - `deductibility.js` How much of a category's spend the CRA lets the business deduct
@@ -634,6 +636,7 @@ Helpers that know nothing about the app.
 - `guarded-screen.js` Runs one screen-drawing step so that, if it throws, the person hears about it once and the steps after it still run (see screen-guard.js)
 - `hand-label.js` The label printed for a parcel posted by hand (stamp or counter postage)
 - `help-guide.js` Help tab rules shared by the Help page, the menu and the tests: who can open which tab, and how a search query is matched against a question
+- `hover-tips.js` Hover tips in the app's own look, on a computer: what a `title` or a `data-tip` says, in one dark bubble over the page
 - `html.js` Canonical HTML-escaping helper
 - `import-batch.js` Spreadsheet import (features/sales-import.js): reading each row's date without guessing quietly, and telling one import's rows apart so the whole import can be undone in one step
 - `import-columns.js` Reading one spreadsheet row of an order-history import: which column is the order number, the date, the quantity and the price, whatever the export called them, and what number a formatted cell really holds
