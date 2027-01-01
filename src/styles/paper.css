@@ -194,3 +194,11 @@
   #invoice-print-area .inv-meta-grid > div:first-child { grid-column: 1 / -1 }
   #invoice-print-area .inv-items th, #invoice-print-area .inv-items td { padding-left: 4px; padding-right: 4px }
 }
+/* The invoice as it is read on a phone. What is printed, emailed or saved as a PDF keeps the full page. */
+@media screen and (max-width: 768px) {
+  #invoice-print-area .inv-totals { width: 100% }
+  #invoice-print-area .inv-pay { flex-direction: column; align-items: stretch }
+  #invoice-print-area .inv-pay .inv-pay-info { min-width: 0 }
+  #invoice-print-area .inv-pay .pay-btn { display: block; text-align: center }
+  #invoice-print-area .inv-pay .inv-qr { align-self: center; max-width: 100% }
+}

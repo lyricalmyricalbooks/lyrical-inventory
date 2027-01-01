@@ -31,6 +31,44 @@ export async function saveArtistPayout(bookId) {
   finally { artistPayoutSaving.delete(bookId); }
 }
 
+/** A payout as it is kept. @param {any} book @param {{ date: string, method: string, notes: string, nativeAmount: number, code: string, amount: number, rate: number, fx: boolean, plan?: any }} given */
+function payoutFields(book, { date, method, notes, nativeAmount, code, amount, rate, fx, plan }) {
+  return {
+    date: date || today(),
+    // Rounded before it is stored: the preview and every total downstream work
+    // in whole cents, so a raw 33.333 here would make the ledger disagree with
+    // the figure the publisher was shown when they saved it.
+    amount: roundCents(nativeAmount),
+    method: (method || '').trim(),
+    notes: (notes || '').trim(),
+    cur: bookCurrencyCode(book),
+    payment: buildPaymentMeta({ book, qty: 1, unitPrice: roundCents(nativeAmount), fxEnabled: fx, fxCur: code, fxAmt: amount, fxRate: rate }),
+    // Debts cleared by this payment. Stored on the payout (not on the debt) so
+    // deleting the payout reopens them automatically.
+    ...(plan ? { offsets: plan.applied } : {}),
+  };
+}
+
+/** Write down a payment to the artist, in the book's own money. Its id. @param {string} bookId @param {{ date: string, method: string, notes: string, amount: number }} given */
+export async function keepArtistPayout(bookId, { date, method, notes, amount }) {
+  const book = BOOKS[bookId], id = makeEventId(), code = bookCurrencyCode(book);
+  await changeBook(bookId, 'Payout recorded', (s) => {
+    (s.artistPayouts ||= []).push({ id, ...payoutFields(book, { date, method, notes, nativeAmount: amount, code, amount, rate: 1, fx: false }) });
+    settlePayoutRequests(bookId);
+  }).saved;
+  screens.renderProfitSharingBreakdown(bookId);
+  return id;
+}
+/** Take a payout's record away. @param {string} bookId @param {any} payoutId */
+export async function dropArtistPayout(bookId, payoutId) {
+  await changeBook(bookId, 'Payout deleted', (s) => {
+    s.artistPayouts = (s.artistPayouts || []).filter((/** @type {any} */ p) => String(p.id) !== String(payoutId));
+    // Removing a payout can put a request back into the red, so re-evaluate
+    // before the write rather than leaving a settled flag that no longer holds.
+    settlePayoutRequests(bookId);
+  }).saved;
+}
+
 async function saveArtistPayoutNow(bookId) {
   const book = BOOKS[bookId];
   const s = states[bookId];
@@ -59,23 +97,7 @@ async function saveArtistPayoutNow(bookId) {
     if (!Number.isFinite(nativeAmount) || nativeAmount <= 0) { showToast('⚠ Enter a valid amount', 'warn'); return; }
   }
 
-  const fields = {
-    date: dateEl.value || today(),
-    // Rounded before it is stored: the preview and every total downstream work
-    // in whole cents, so a raw 33.333 here would make the ledger disagree with
-    // the figure the publisher was shown when they saved it.
-    amount: roundCents(nativeAmount),
-    method: (methodEl.value || '').trim(),
-    notes: (notesEl.value || '').trim(),
-    cur: bookCurrencyCode(book),
-    payment: buildPaymentMeta({
-      book, qty: 1, unitPrice: roundCents(nativeAmount),
-      fxEnabled: isFx && !cashFree, fxCur: code, fxAmt: amount, fxRate: rate,
-    }),
-  };
-  // Debts cleared by this payment. Stored on the payout (not on the debt) so
-  // deleting the payout reopens them automatically.
-  if (plan) fields.offsets = plan.applied;
+  const fields = payoutFields(book, { date: dateEl.value, method: methodEl.value, notes: notesEl.value, nativeAmount, code, amount, rate, fx: isFx && !cashFree, plan });
 
   const editingId = _editingPayout && _editingPayout.bookId === bookId ? _editingPayout.id : null;
   const existing = editingId ? findArtistPayout(bookId, editingId) : null;
@@ -163,12 +185,7 @@ export async function deleteArtistPayout(bookId, payoutId) {
   const reopened = !!(gone && Array.isArray(gone.offsets) && gone.offsets.length);
   // Awaited so the toast and the repaint follow a confirmed write, matching
   // every other change in this panel.
-  await changeBook(bookId, 'Payout deleted', () => {
-    s.artistPayouts = s.artistPayouts.filter(p => String(p.id) !== String(payoutId));
-    // Removing a payout can put a request back into the red, so re-evaluate
-    // before the write rather than leaving a settled flag that no longer holds.
-    settlePayoutRequests(bookId);
-  }).saved;
+  await dropArtistPayout(bookId, payoutId);
   if (_editingPayout && _editingPayout.bookId === bookId && String(_editingPayout.id) === String(payoutId)) {
     resetArtistPayoutForm(bookId);
   }

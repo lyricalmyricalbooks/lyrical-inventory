@@ -31,7 +31,7 @@ export {
   onInvoiceLineKey, onDiscountTypeChange, onDiscountInput, applyDiscountPreset, recalcInvoiceTotals,
 } from './invoices-lines.js';
 export { viewInvoice, editInvoiceFromView, markInvoicePaidFromView, copyInvoicePayLink } from './invoices-view.js';
-export { effectivePaymentLink, invoiceShownPayLink, invoicePaymentTarget } from './invoices-state.js';
+export { effectivePaymentLink, invoiceShownPayLink, invoicePaymentTarget, pointAtInvoice } from './invoices-state.js';
 export { renderInvoicePaperHTML, collectInvoicePaperCss, invoicePaperBodyWithQR, buildStandaloneInvoiceHTML } from './invoices-paper.js';
 export {
   printInvoice, printInvoiceViaPopup, downloadInvoiceHTML, ensurePdfLibs, buildInvoicePdfAttachment, downloadInvoicePDF,

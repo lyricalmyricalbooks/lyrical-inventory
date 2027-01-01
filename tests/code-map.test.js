@@ -8,6 +8,7 @@ const src = path.resolve(import.meta.dirname, '../src');
 const FOLDERS = {
   '': 'Starting the app',
   app: 'Joins it up: pages, sign-in, what the buttons may call',
+  'app/phone': 'The phone app: its own screens below 769px',
   actions: 'What may be done to a book, always through changeBook',
   core: 'The books, saving, who is signed in',
   features: 'One file per screen or job',

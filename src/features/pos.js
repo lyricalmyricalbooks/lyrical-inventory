@@ -31,17 +31,17 @@ export {
   figuresReady, recordRegisterLine, repaintAfterSale, _posItemToManualPayload, posPreparePendingSale, posCheckout,
   posConfirmSale, posPrintReceipt,
 } from './pos-sale.js';
-export { fairHere, posBooksMap, posResolveBook, isPosOnlyBook } from './pos-state.js';
-export { registerBooks, buildPOSCartRows } from './pos-cart.js';
+export { fairHere, posBooksMap, posResolveBook, isPosOnlyBook, till } from './pos-state.js';
+export { registerBooks, buildPOSCartRows, posBaseUnit, posOnHandFor, posStockLines } from './pos-cart.js';
 export {
   posCadRate, currencyToCode, convertCurrency, _getPosDefaultCurrency, codeToSymbol, getPOSCurrencies,
   loadPosExchangeRates, posFormat, savePosExchangeRates,
 } from './pos-money.js';
 export { renderPOS, posSyncPaymentSeg } from './pos-page.js';
-export { _showPosQR, copyPosQRLink, downloadPosQR, posGenerateSaleQR, posGenerateLineQR } from './pos-codes.js';
-export { fairTotalsText } from './pos-fair.js';
-export { renderPOSFxStatus, openPosPriceModal, posPriceQuick, posPricePreview, savePosPrice, posResetPrice, posConfigureRates } from './pos-price.js';
-export { fairOpenToday, fairVoidSale, fairSetName, fairTileNoneLeft, fairOpenSummary, fairShareSummary } from './pos-fair-day.js';
+export { _showPosQR, copyPosQRLink, downloadPosQR, posGenerateSaleQR, posGenerateLineQR, posSaleLink } from './pos-codes.js';
+export { fairTodaySales, fairTotalsText } from './pos-fair.js';
+export { renderPOSFxStatus, openPosPriceModal, posPriceQuick, posPricePreview, savePosPrice, posResetPrice, posSetLinePrice, posConfigureRates } from './pos-price.js';
+export { fairOpenToday, fairVoidSale, fairSetName, fairTileNoneLeft, fairOpenSummary, fairShareSummary, fairSummaryData } from './pos-fair-day.js';
 
 export function posSearchFilter(val) {
   till.search = (val || '').toLowerCase().trim();

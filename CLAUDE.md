@@ -32,6 +32,7 @@ On Windows PowerShell, use `npm.cmd` if scripts are blocked.
 **What a merge publishes:** only the pages. `deploy.yml` puts `main` on GitHub Pages once CI has passed on it. Security rules and `functions/` go live only when someone runs `firebase deploy` (the commands are in `README.md` and `docs/firebase-migration-setup.md`), so say so in the reply when you change them. Until then the new pages run against the old rules and server: they must still work.
 
 ## Where sales come from
+- **Phone app:** [docs/phone-app.md](docs/phone-app.md).
 - **Website (the shop's own backend):** the shop's website (a separate repo and Firebase project) writes each paid order, refund and dispatch into `websiteOrders/{orderId}` in this app's Firestore. The app records it through the normal ledger save and publishes `websiteStockFeed/{bookId}` back. This app is the master stock count and never takes or refunds payments. Contract: [docs/website-link.md](docs/website-link.md); wiring in `src/features/website-link.js`, pure rules in `src/lib/website-link.js`.
 - **Stripe:** no webhooks. The browser asks Stripe while the app is open. Ledger rows are keyed `stripe-<chargeId>` (split `-2`, recorded again `-rN`), and the merge removes doubles by that key. Build on the Payments inbox (Needs you / Ready / Done), not new cards.
 - **Gmail order scan** (`src/features/website-orders.js`) is the older, email-based path.

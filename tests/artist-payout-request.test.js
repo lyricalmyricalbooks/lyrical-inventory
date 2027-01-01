@@ -71,10 +71,10 @@ describe('artist payout request', () => {
   });
 
   it('re-evaluates the lifecycle on every payout write and delete', () => {
-    for (const handler of ['saveArtistPayoutNow', 'deleteArtistPayout']) {
-      const fn = mainJs.match(new RegExp(`async function ${handler}\\([\\s\\S]*?\\n\\}`))[0];
-      expect(fn).toContain('settlePayoutRequests(bookId)');
-    }
+    const body = (name) => mainJs.match(new RegExp(`async function ${name}\\([\\s\\S]*?\\n\\}`))[0];
+    for (const handler of ['saveArtistPayoutNow', 'keepArtistPayout', 'dropArtistPayout']) expect(body(handler)).toContain('settlePayoutRequests(bookId)');
+    // Deleting one goes through dropArtistPayout, which the phone app presses too.
+    expect(body('deleteArtistPayout')).toContain('dropArtistPayout(bookId');
   });
 
   it('reads the live figures rather than a payout-date heuristic', () => {

@@ -14,7 +14,7 @@ function render(expenses) {
   const win = {};
 
   const panel = buildHarness({
-    names: ['TC_CATEGORY_RANK_DOTS', '_tcRenderCategoryPanel'],
+    names: ['TC_CATEGORY_RANK_DOTS', 'categoriesOf', '_tcRenderCategoryPanel'],
     deps: {
       $: (id) => (els[id] ||= el()),
       escapeHtml: (s) => String(s).replace(/[&<>"']/g, (c) => (

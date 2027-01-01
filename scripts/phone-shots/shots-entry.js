@@ -12,6 +12,8 @@ const openedBefore = shared && localStorage.getItem('shots-opened') === '1';
 
 if (!openedBefore) try {
   localStorage.clear();
+  // The walks and pictures made before the phone app look at the old layout. ?ls=lm:phone-view=new opens the phone app.
+  localStorage.setItem('lm:phone-view', 'old');
   if (shared) localStorage.setItem('shots-opened', '1');
   // Opening the app once a day downloads a JSON backup; mark today's as done.
   localStorage.setItem('lm-last-backup-ts', String(Date.now()));

@@ -56,11 +56,11 @@ export {
 } from './tax-ledger.js';
 export { _tcRenderRecurringSubscriptions, tcSetRecurringFilter, tcShowRecurringCharges } from './subscriptions.js';
 export {
-  _tcRenderCategoryPanel, dismissDeductionGap, openCostGaps, renderDeductionGaps, restoreDeductionGaps,
+  _tcRenderCategoryPanel, categoriesOf, dismissDeductionGap, openCostGaps, renderDeductionGaps, restoreDeductionGaps,
   snoozeDeductionGap,
 } from './cost-gaps.js';
 export {
-  _tcRenderTripsPanel, deleteTripRecord, logExpenseForTrip, openEditTripDetails, openNewTrip, saveNewTrip,
+  _tcRenderTripsPanel, tripsOf, deleteTripRecord, logExpenseForTrip, openEditTripDetails, openNewTrip, saveNewTrip,
   tcClearSelectedTrip, tcFilterTripDropdown, tcNewTripValidate, tcOpenTripDropdown, tcRenderQuickTripChips,
   tcSelectTripOption, tcSetTripsView, tcToggleTripDropdown, tcUpdateTripSelectedPreview,
 } from './trips.js';

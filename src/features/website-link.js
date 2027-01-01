@@ -45,6 +45,8 @@ import { copyOldExtras, copyOldRecords, leaveOldRecords, runStorageCheck, storag
 export { runWebsiteImport } from './website-link-import.js';
 export { scheduleWebsiteFeedPublish, publishWebsiteLinkNow } from './website-link-publish.js';
 export { noteBookAddedFromWebsite } from './website-link-shop.js';
+export { runStorageCheck } from './website-link-storage.js';
+export { coverPhoto } from './website-link-photos.js';
 
 // ── Start, watch ───────────────────────────────────────────────────────────
 
@@ -161,6 +163,9 @@ export function websiteLinkTodo() {
     detailDiffs: shopHere() ? detailDiffsToShow().length : 0,
   };
 }
+
+/** The same for the phone's own Website orders screen, with how the link is doing and the last storage check. */
+export const websiteLinkView = () => ({ on: site.started, status: statusLine(), needYou: websiteLinkTodo().needYou, storage: site.storage, checking: !!site.storageRunning });
 
 // Tell the To-do list and the landing rail when what they show has changed.
 export function noteWebsiteTodo() {

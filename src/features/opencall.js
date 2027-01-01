@@ -80,6 +80,7 @@ export function ocToggleSection(key, dflt = false) {
 }
 
 export function renderOpenCall() {
+  dispatchEvent(new Event('open-call-changed')); // the phone's own screen of it
   const body = $('opencall-body');
   if (!body) return;
 

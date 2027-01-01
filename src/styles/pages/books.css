@@ -1029,3 +1029,10 @@ html:has(.publisher-action-banner[style*="flex"]) #dash-pending-approvals-alert 
 @media (max-width: 768px) {
   .book-chip { height: 40px; padding: 0 16px }
 }
+/* Two money tiles side by side on a phone: a long figure gets smaller to fit its tile. It used to lose its last digits. */
+@media (max-width: 768px) {
+  #tab-dashboard .kpi-grid-primary .kpi, #profit-tier-list .ps-stat-card { container-type: inline-size }
+  #tab-dashboard .kpi-grid-primary .kpi .kpi-value { font-size: clamp(15px, 14cqi, 30px) }
+  #tab-dashboard .kpi-grid-primary :is(.kpi.is-lead, #d-revenue-kpi) .kpi-value { font-size: clamp(15px, 14cqi, 38px) }
+  #profit-tier-list .ps-stat-card .ps-stat-val, #profit-tier-list .ps-stat-card:not(:first-child) .ps-stat-val { font-size: clamp(14px, 14cqi, 30px); white-space: nowrap }
+}

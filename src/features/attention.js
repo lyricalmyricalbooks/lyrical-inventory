@@ -164,6 +164,11 @@ export function rememberDismissedSignal(id) {
 export function forgetDismissedSignals() {
   storageRemove(TODO_DISMISSED_KEY);
 }
+/** Put one back. @param {string} id */
+export function recallDismissedSignal(id) {
+  const { [id]: _gone, ...rest } = getDismissedTodoSignals();
+  writeJson(TODO_DISMISSED_KEY, rest);
+}
 export const hiddenTodoCount = () => Object.keys(getDismissedTodoSignals()).length;
 
 /**

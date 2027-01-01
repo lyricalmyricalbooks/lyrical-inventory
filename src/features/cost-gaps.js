@@ -24,30 +24,37 @@ import { showToast } from '../lib/toast.js';
 // a single muted dot, and every row is named in text beside its dot.
 const TC_CATEGORY_RANK_DOTS = ['#0072B2', '#D55E00', '#CC79A7', '#009E73'];
 
+/** A ledger's costs by category: what left the account, and the part of it that counts for tax. @param {any[]} allLedger */
+function categoriesOf(allLedger) {
+  // ⚡ Bolt: Loop Fusion. Combined filter, foreach and reduce into a single pass to eliminate intermediate arrays
+  /** @type {Record<string, any>} */
+  const catSummary = {};
+  let grandTotal = 0;
+  let totalTxns = 0;
+  for (let i = 0; i < allLedger.length; i++) {
+    const ex = allLedger[i];
+    if (!ex.isIncome) {
+      const c = ex.cat || 'Uncategorized';
+      if (!catSummary[c]) catSummary[c] = { total: 0, spent: 0, rate: deductibleRate(c), count: 0, items: [] };
+      // `total` is what the CRA lets us deduct (Meals & Entertainment is
+      // capped at 50%); `spent` is what actually left the bank account.
+      const deductible = deductibleAmount(c, ex.baseAmount);
+      catSummary[c].total += deductible;
+      catSummary[c].spent += ex.baseAmount;
+      catSummary[c].count++;
+      catSummary[c].items.push(ex);
+      grandTotal += deductible;
+      totalTxns++;
+    }
+  }
+  return { catSummary, grandTotal, totalTxns };
+}
+
 function _tcRenderCategoryPanel(allLedger, baseCurrency) {
   const catBody = $('tc-category-body');
   const catFoot = $('tc-category-foot');
   if (catBody) {
-    // ⚡ Bolt: Loop Fusion. Combined filter, foreach and reduce into a single pass to eliminate intermediate arrays
-    const catSummary = {};
-    let grandTotal = 0;
-    let totalTxns = 0;
-    for (let i = 0; i < allLedger.length; i++) {
-      const ex = allLedger[i];
-      if (!ex.isIncome) {
-        const c = ex.cat || 'Uncategorized';
-        if (!catSummary[c]) catSummary[c] = { total: 0, spent: 0, rate: deductibleRate(c), count: 0, items: [] };
-        // `total` is what the CRA lets us deduct (Meals & Entertainment is
-        // capped at 50%); `spent` is what actually left the bank account.
-        const deductible = deductibleAmount(c, ex.baseAmount);
-        catSummary[c].total += deductible;
-        catSummary[c].spent += ex.baseAmount;
-        catSummary[c].count++;
-        catSummary[c].items.push(ex);
-        grandTotal += deductible;
-        totalTxns++;
-      }
-    }
+    const { catSummary, grandTotal, totalTxns } = categoriesOf(allLedger);
     const catList = Object.keys(catSummary).map(c => ({ name: c, ...catSummary[c] })).sort((a, b) => b.total - a.total);
 
     // Stash by index so the detail modal can read transactions without escaping issues.
@@ -309,6 +316,7 @@ function restoreDeductionGaps() {
 }
 
 export {
+  categoriesOf,
   _tcRenderCategoryPanel, dismissDeductionGap, openCostGaps, renderDeductionGaps, restoreDeductionGaps,
   snoozeDeductionGap,
 };

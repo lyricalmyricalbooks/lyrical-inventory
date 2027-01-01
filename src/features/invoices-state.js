@@ -13,6 +13,9 @@ export const openInvoice = {
   viewId: null,
 };
 
+/** The one the invoice buttons act on, for a screen that shows an invoice its own way. @param {any} id */
+export function pointAtInvoice(id) { openInvoice.viewId = id; }
+
 export function effectivePaymentLink(inv) {
   const book = invoiceOwnerBook(inv);
   const acceptedMethods = getAcceptedPaymentMethodsForBook(book.id);

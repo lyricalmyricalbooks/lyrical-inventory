@@ -67,7 +67,7 @@ export async function fairTileNoneLeft(bookId) {
   if (ok) window.posUpdateQty(bookId, 1);
 }
 
-function fairSummaryData() {
+export function fairSummaryData() {
   const day = fairTodaySales();
   const left = {};
   for (const id of Object.keys(BOOKS)) left[id] = posOnHandFor(id);

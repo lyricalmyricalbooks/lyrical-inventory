@@ -23,11 +23,48 @@ Joins it up: pages, sign-in, what the buttons may call.
 - `move-to-firestore.js` Moving a book, or every book, from the old database to the new one and back
 - `page-names.js` The functions a button or a field on the page may call by name (see lib/actions.js), file by file
 - `pages.js` Going from page to page, and from book to book
+- `phone-door.js` The way in to the phone app (./phone/index.js): its own screens for a phone, in place of the desktop layout below 769px
 - `pop-ups.js` How every pop-up closes: a tap outside it, Esc, or the phone's back gesture, asking first about unsaved typing
 - `repaint.js` Drawing the page on screen again after something changed: only the page being looked at, and once for a burst of changes
 - `screens.js` Every screen another screen may ask to draw itself or open a record (see core/screens.js)
 - `sign-in.js` Who is signing in, and what opens for them: every book for the publisher, one book for its author, the door for anyone else
 - `startup-preview.js` The first thing on screen on a device that has opened the app before: the copy it already holds, marked as updating
+
+## src/app/phone/
+
+The phone app: its own screens below 769px.
+
+- `artist.js` One artist: what one of you owes the other, how that adds up, and writing down a payment
+- `ask.js` The assistant
+- `bank.js` The bank, one line at a time: what was it for?
+- `booknet.js` BookNet: which books are in the file, what is missing, where BookNet and the app differ, and the file itself
+- `books.js` Books: how many of each are here, and one book's whole story
+- `call.js` The open call: who is in it, what each artist waits for, and one artist
+- `frame.js` A page of the desktop app, shown as it is under the phone app's top bar
+- `history.js` Every sale, a day at a time, across all the books: one row for one customer, however many books they took
+- `icons.js` The phone app's own pictures: simple lines on a 24 by 24 square. kit.js draws them
+- `index.js` The phone app: Today, Books, Shops and Money along the bottom, and Sell one tap away. phone-door.js fetches it on a phone
+- `invoice.js` One invoice: who owes it, what is on it, and the next thing to do with it
+- `kit.js` The parts every phone screen is made of, as text for the page
+- `money.js` Money: what was kept this month, receipts to file, invoices, and what each artist is owed
+- `more.js` Everything else: every tool the desktop has, by name; what runs out; and the fairs
+- `nav.js` Moving around the phone app
+- `orders.js` Website orders: what came in by itself, older ones found in the email, and the check that every book's records are where they belong
+- `parcels.js` Shipping: what is waiting to go out, the labels already bought, and postage that still needs its order
+- `people.js` Everyone who bought a book, and the newsletter list
+- `press-jobs.js` What the buttons about parcels and bank lines do
+- `press-money.js` What the buttons about invoices, artists and receipts do
+- `press-more.js` What the buttons about to-dos, customers, BookNet and the open call do
+- `press-tax.js` What the buttons about tax do: each is the Tax Centre's own step (features/taxcentre.js, ledger-checks.js, tax-dates.js), or its own form, which opens over the phone's screen
+- `press.js` What every button on the phone's screens does. index.js puts these on the page by name
+- `sell.js` Sell: it fills the screen, with no menus
+- `shelf.js` What the phone screens read out of the books: the titles, the shops across every book, and a month's money
+- `shell.js` What holds the phone's screens: the layers that slide, the dock, the sheet that comes up, and the message with Undo
+- `shops.js` Bookshops: what they owe, what they hold, and the visit itself
+- `tax.js` The Tax Centre: what the year kept, and the jobs around it
+- `to-file.js` What came in by itself and waits to be filed: receipts found in the email or snapped, postage labels, and a cost counted twice
+- `today.js` Today: one thing at a time, what sold, the fair that is next
+- `todo.js` Everything to do, in full: the same list as the To-do page (features/attention.js), grouped, each with the button that fixes it
 
 ## src/actions/
 
@@ -349,6 +386,7 @@ One file per screen or job.
 - `website-link-cards.js` Website orders: drawing what needs the owner, what came in, and how the link is doing
 - `website-link-details.js` Website orders: where a book reads differently in the two apps, and which one to keep
 - `website-link-import.js` Website orders: turning each paid order from the website into ordinary sale rows
+- `website-link-photos.js` The photos of the books that the website sends with its list, for the phone app's covers
 - `website-link-publish.js` Website orders: telling the website the stock numbers it follows, and which orders are done
 - `website-link-shop.js` Website orders: the books only the website has, and adding or linking them
 - `website-link-state.js` Website orders: what is known about the link right now, and the small questions every part of it asks

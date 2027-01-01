@@ -90,6 +90,21 @@ export async function copyArtistSettlement(bookId, payoutId = '') {
   }
 }
 
+/** Write a settle-up down as it was shown. Its record, or null when the figures have moved since. @param {string} bookId @param {any} plan @param {{ date: string, method: string, notes: string }} how */
+export async function keepArtistSettlement(bookId, plan, how) {
+  const { result: outcome, saved } = changeBook(bookId, 'Author settlement recorded', (s, now) => {
+    const done = applyArtistSettlement(now, s, plan, how);
+    if (done.ok) settlePayoutRequests(bookId);
+    return done;
+  });
+  if (!outcome.ok) return null;
+  await saved;
+  syncArtistSettlementSales(bookId, outcome.record);
+  if (bookId === activeBook) { screens.renderHist(); screens.updateDash(); screens.renderArtistTransfers(); }
+  screens.renderProfitSharingBreakdown(bookId);
+  return outcome.record;
+}
+
 export async function recordArtistSettlement(bookId) {
   if (!isPublisherSession() || isAuthor() || artistSettlementBusy.has(bookId)) return;
   const plan = artistSettlementPreviews.get(bookId);
@@ -106,16 +121,7 @@ export async function recordArtistSettlement(bookId) {
     const message = direction === 'to-publisher' ? `Confirm the author has paid you ${cash}.`
       : direction === 'to-artist' ? `Confirm you have paid the author ${cash}.` : 'Confirm both balances should be offset without a cash payment.';
     if (!(await confirmDialog(`${message}\n\nThis clears the held sales and both outstanding balances in this calculation. The settlement stays in the payment history and can be undone.`, { title: 'Record author settlement', okLabel: 'Record settlement' }))) return;
-    const { result: outcome, saved } = changeBook(bookId, 'Author settlement recorded', (s, now) => {
-      const done = applyArtistSettlement(now, s, plan, { date, method, notes });
-      if (done.ok) settlePayoutRequests(bookId);
-      return done;
-    });
-    if (!outcome.ok) { screens.renderProfitSharingBreakdown(bookId); showToast('The balances changed — the figures above are now up to date. Check them, then record again.', 'warn'); return; }
-    await saved;
-    syncArtistSettlementSales(bookId, outcome.record);
-    if (bookId === activeBook) { screens.renderHist(); screens.updateDash(); screens.renderArtistTransfers(); }
-    screens.renderProfitSharingBreakdown(bookId);
+    if (!(await keepArtistSettlement(bookId, plan, { date, method, notes }))) { screens.renderProfitSharingBreakdown(bookId); showToast('The balances changed — the figures above are now up to date. Check them, then record again.', 'warn'); return; }
     showToast(artistSettlementIssues(states[bookId]).size ? 'Settlement recorded — overlapping settlements need review in payment history'
       : bookIsWaiting(bookId) ? 'Settlement recorded on this device — waiting to synchronize' : 'Settlement recorded — both balances cleared');
   } finally { artistSettlementBusy.delete(bookId); }

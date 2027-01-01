@@ -63,15 +63,22 @@ export function posPricePreview() {
   }
 }
 
+/** One line's own price, in the book's own currency. False when it isn't a price. */
+export function posSetLinePrice(bookId, val) {
+  const book = posResolveBook(bookId);
+  if (!book || !(val >= 0)) return false;
+  // Make sure the line is actually in the cart (Adjust implies selling one).
+  if (!till.cart[bookId]) till.cart[bookId] = 1;
+  if (val === posBaseUnit(book).unit) delete till.prices[bookId];
+  else till.prices[bookId] = Math.round(val * 100) / 100;
+  return true;
+}
+
 export function savePosPrice() {
   const book = posResolveBook(till.pricing);
   if (!book) return;
   const val = parseFloat($('pp-price').value);
-  if (!(val >= 0) || isNaN(val)) { showToast('Enter a valid price (0 or more)', 'warn'); return; }
-  // Make sure the line is actually in the cart (Adjust implies selling one).
-  if (!till.cart[till.pricing]) till.cart[till.pricing] = 1;
-  if (val === posBaseUnit(book).unit) delete till.prices[till.pricing];
-  else till.prices[till.pricing] = Math.round(val * 100) / 100;
+  if (!posSetLinePrice(till.pricing, val)) { showToast('Enter a valid price (0 or more)', 'warn'); return; }
   closeM('pos-price');
   till.pricing = null;
   renderPOS();

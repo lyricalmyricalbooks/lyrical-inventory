@@ -14,14 +14,32 @@ import { DEPOSIT_CHANGES, DEPOSIT_CLICKS, DETAIL_CHANGES, DETAIL_CLICKS, openIns
 import { explainPayouts, healedText, labelsText, noteOpenDeposits, readPayouts, syncLedger } from './bank-check-ledger.js';
 import { CHECK_CLICKS, checkMonthBalance, MONTH_CHANGES, MONTH_CLICKS, showMonth, YES_CHANGES } from './bank-check-month-clicks.js';
 import { RULE_CHANGES, RULE_CLICKS } from './bank-check-rules.js';
-import { pileOf, sorted } from './bank-check-sorting.js';
-import { audit, bank, lineById, load, save } from './bank-check-state.js';
+import { pileOf, readyItems, sorted } from './bank-check-sorting.js';
+import { bankDesk } from './bank-check-helper.js';
+import { audit, bank, lineById, load, save, withEveryDate } from './bank-check-state.js';
 import { RECON_CHANGES, RECON_CLICKS, TABLE_CHANGES, TABLE_CLICKS } from './bank-check-table.js';
 import { onExternalBankData, render } from './bank-check-view.js';
 import { findByData, spotlight } from './money-links.js';
 
-export { bankDesk } from './bank-check-helper.js';
+export { bankDesk };
 export { doForYouQuietly } from './bank-check-by-itself.js';
+
+const NOWHERE = { closest: () => null };
+/** For the phone's Bank screen (src/app/phone/bank.js): this page's own answers, pressed without the page being open. */
+export const bankHand = {
+  lines: () => bankDesk.lines(),
+  /** The charges the app is sure of, which one press files. */
+  ready: () => withEveryDate(() => readyItems()).length,
+  /** One of the page's own buttons, by what it carries. @param {Record<string, string>} ds @returns {Promise<string>} what the page says about it */
+  async press(ds) {
+    const act = ANSWER_CLICKS.find(([when]) => when(/** @type {any} */ (ds)));
+    if (act) await withEveryDate(() => act[1](/** @type {any} */ (ds), /** @type {any} */ (NOWHERE)));
+    return bank.message;
+  },
+  /** What the last answer can be taken back as, or nothing. */
+  undoName: () => bank.undoEntry?.label || '',
+  undo: undoLast,
+};
 
 export async function mountBankCheck(element, dependencies) {
   bank.deps = dependencies;

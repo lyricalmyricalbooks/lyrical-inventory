@@ -12,6 +12,7 @@ import { guardScreen } from '../lib/guarded-screen.js';
 import { AUTHOR_ONLY_TABS, PUBLISHER_ONLY_TABS } from '../lib/help-guide.js';
 import { escapeHtml } from '../lib/html.js';
 import { getBookCurrencyCode, putCurrencyFirst } from '../lib/money.js';
+import { notePageOpened } from './phone-door.js';
 import { createPhonePageMemory } from '../lib/phone-workspace.js';
 import { isTestBook } from '../lib/test-book.js';
 import { updateAllOverview } from '../features/all-books.js';
@@ -114,6 +115,7 @@ export function switchBook(bookId) {
     guardScreen('all-overview', updateAllOverview);
     guardScreen('header', updateHeader);
     syncMoreNavState('all-overview');
+    notePageOpened('all-overview');
   } else {
     $('tab-bar').style.display = '';
     applyBookAccentTokens(bookId);
@@ -195,6 +197,7 @@ export function switchTab(name) {
     phonePages.enter(overviewKey);
     return;
   }
+  notePageOpened(name);
 
   const needsBook = activeBook === 'all' && BOOK_SCOPED_TABS.has(name);
 

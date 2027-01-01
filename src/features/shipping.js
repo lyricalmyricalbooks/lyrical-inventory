@@ -124,7 +124,7 @@ export {
   setShipRecoPercentile, updateManualShippingRates, updateShippingSimulation,
 } from './shipping-prices.js';
 export {
-  autoMatchPostageReceipts, dismissPostageExpense, linkPostageExpense, onPostageRecipientInput, postageNameMatches,
+  autoMatchPostageReceipts, dismissPostageExpense, linkPostageExpense, onPostageRecipientInput, postageKey, postageNameMatches, postageOrdersFor,
   promptLedgerTracking, renderPostageMatchWorklist, savePostageLink, savePostageTracking, scanAllPostageReceipts,
   scanPostageReceipt, unlinkedPostageExpenses,
 } from './postage-match.js';
@@ -143,6 +143,7 @@ export {
 export { renderShippingWalkthroughSteps, setLastBoughtLabel } from './shipping-form.js';
 export { persistShippingOriginFromForm, savedShippingOrigin } from './ship-form-values.js';
 export { getWeightInKg, getWeightInLbs, parseCarrierInfo } from '../lib/postage-facts.js';
+export { listArchivedShipments } from '../lib/carriers/canadapost.js';
 export { findOrderAcrossBooks } from '../core/order-lookup.js';
 export {
   changeShipAnalysisPage, clearAllShipAnalysisFilters, onShipAnalysisBookFilterChange, onShipAnalysisSearch,

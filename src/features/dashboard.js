@@ -24,14 +24,14 @@ import { calculateArtistEarnings } from './profit-settings.js';
 export { chStatsWithHeld, recognizedRevenueOf, _revMemo, heldGrossOf } from './dashboard-sales.js';
 export {
   undoRecordedArtistSettlement, shareArtistSettlement, toggleArtistSettlementForm, copyArtistSettlement,
-  recordArtistSettlement, syncArtistSettlementSales,
+  recordArtistSettlement, syncArtistSettlementSales, keepArtistSettlement,
 } from './dashboard-settle.js';
 export { settlePayoutRequests, getPayoutHistoryHtml } from './dashboard-payout-list.js';
 export {
   editArtistPayout, findArtistPayout, toggleArtistPayoutForm, fillArtistPayoutFull, previewArtistPayout,
   onArtistPayoutNetChange, onArtistPayoutCurrencyChange,
 } from './dashboard-payout-form.js';
-export { saveArtistPayout, requestArtistPayout, deleteArtistPayout } from './dashboard-payouts.js';
+export { saveArtistPayout, requestArtistPayout, deleteArtistPayout, keepArtistPayout, dropArtistPayout } from './dashboard-payouts.js';
 export {
   getArtistHeldHtml, getOwedCardDetails, getProfitTiersHtml, getRevenueProgressHtml, renderProfitSharingBreakdown,
 } from './dashboard-share.js';

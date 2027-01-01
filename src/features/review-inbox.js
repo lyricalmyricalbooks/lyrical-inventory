@@ -655,9 +655,8 @@ async function keepDoubleApart(key) {
   await afterChange(key);
 }
 
-async function linkOne(key) {
+async function linkOne(key, number = $('ri-order-select')?.value) {
   const row = _rows.get(key);
-  const number = $('ri-order-select')?.value;
   if (!row?.entry) return;
   if (!number) { showToast('Choose an order first.', 'warn'); return; }
   if (await shippingScreen.call('linkPostageToOrder', row.entry.expense.ref, number)) await afterChange(key);
@@ -691,7 +690,7 @@ const ACTIONS = {
   syncShippo: (key, btn) => run('syncShippo', () => syncShippo(key), btn),
   merge: key => run('merge', () => mergeDouble(key)),
   keepApart: key => run('keepApart', () => keepDoubleApart(key)),
-  link: key => run('link', () => linkOne(key)),
+  link: (key, _btn, number) => run('link', () => linkOne(key, number)),
   setAside: key => run('setAside', () => setAside(key)),
   removeLabel: key => run('removeLabel', () => removeLabel(key)),
   amount(key) {
@@ -707,6 +706,17 @@ const ACTIONS = {
   linkCertain: () => run('linkCertain', async () => { await shippingScreen.call('linkConfidentShippingMatchesNow'); await afterChange(_selectedKey); }),
   close() { closeM('review-inbox'); },
 };
+
+/**
+ * Do what one of the inbox's buttons does, for a list shown somewhere else (the phone's own).
+ * @param {string} action a name in ACTIONS @param {string} key @param {string} [number] the order a label goes with
+ */
+async function pressReview(action, key, number) {
+  const snap = reviewQueueSnapshot();
+  _items = snap.items;
+  _rows = snap.rows;
+  await ACTIONS[action](key, null, number);
+}
 
 function wire() {
   if (_wired) return;
@@ -793,6 +803,7 @@ function openReviewInbox({ filter = 'all', key = '' } = {}) {
 
 export {
   openReviewInbox,
+  pressReview,
   reviewQueueSnapshot,
   renderReviewInbox,
   reviewInboxIsOpen,

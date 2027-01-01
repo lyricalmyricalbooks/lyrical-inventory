@@ -7,7 +7,7 @@
 import { moreIconHtml } from '../lib/more-icons.js';
 import { activeBook, BOOK_LIST, getBook, getState, states } from '../core/store.js';
 import { cornerIconHtml, moveHtml, personHtml, storeBarHtml } from './bento.js';
-import { shipToStore, shipToStores } from '../actions/consignment-moves.js';
+import { addShop, shipToStore, shipToStores } from '../actions/consignment-moves.js';
 import { storeStepsHtml } from './store-next-step.js';
 import { collectUniqueConsignmentStores, storeBalanceComparison, storeBalanceSlug } from '../lib/consignment.js';
 import { storeSaleCurrency } from '../lib/consignment-fx.js';
@@ -182,9 +182,8 @@ export function addStore() {
     { id: 'ns-name', test: v => v.trim().length > 0, msg: 'Store name is required' },
     { id: 'ns-rate', test: v => { if (v.trim() === '') return true; const n = parseFloat(v); return !isNaN(n) && n >= 0 && n <= 100; }, msg: 'Commission must be between 0 and 100' },
   ])) return;
-  const name = $('ns-name').value.trim();
-  const store = { id: Date.now(), name, contact: $('ns-contact').value.trim(), email: $('ns-email').value.trim(), phone: $('ns-phone').value.trim(), address: $('ns-address').value.trim(), city: $('ns-city').value.trim(), region: $('ns-region').value.trim(), postal: $('ns-postal').value.trim(), country: $('ns-country').value.trim(), website: $('ns-website').value.trim(), terms: $('ns-terms').value.trim(), rate: (() => { const r = parseFloat($('ns-rate').value); return Number.isFinite(r) ? r : 40; })(), notes: $('ns-notes').value.trim(), sent: 0, sold: 0, returned: 0, outstanding: 0, amountOwed: 0 };
-  changeBook(activeBook, 'Shop added', (s) => { s.stores.push(store); });
+  const fields = Object.fromEntries(['name', 'contact', 'email', 'phone', 'address', 'city', 'region', 'postal', 'country', 'website', 'terms', 'notes'].map(f => [f, $(`ns-${f}`).value.trim()]));
+  addShop(activeBook, { ...fields, name: fields.name, rate: parseFloat($('ns-rate').value) });
   closeM('add-store');
   clearAddStoreForm();
   renderStores(); screens.updateDash(); showToast('✓ Store added');

@@ -103,7 +103,7 @@ export {
 } from './receipt-ai.js';
 export {
   _expenseHasReceipt, autoAttachLearnedSubscriptionReceipts, copyOfReceipt, discardReviewedReceipt, editReviewedReceipt,
-  fileReviewedReceipts, getWaitingReceiptDrafts, hydrateReviewedReceiptEmail, openBankDesk, returnReviewedReceipt,
+  fileReviewedReceipts, getWaitingReceiptDrafts, hydrateReviewedReceiptEmail, openBankDesk, openBankHand, returnReviewedReceipt,
   reviewableReceiptDrafts, settleSubscriptionDouble, syncShippoForReview, updateEmailInboxBadge,
 } from './receipt-review.js';
 export { _runReceiptScan, clearReceiptScanReview } from './receipt-scan.js';
