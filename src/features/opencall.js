@@ -49,8 +49,7 @@ export {
   openOcBulkRemoveModal, closeOcBulkRemoveModal, renderOcBulkRemoveModalContent, ocBulkRemoveSelectAll,
   ocBulkRemoveUpdateCount, ocBulkRemoveFilter, executeOcBulkRemove, ocBulkEligible_, ocUpdateBulkPreview,
 } from './opencall-bulk.js';
-export { OC_INBOX_LABELS, ocAddedOn_, ocInitials, ocRowStatus_ } from './opencall-words.js';
-export { ocActiveProject_ } from './opencall-state.js';
+export { ocInitials } from './opencall-words.js';
 export {
   ocToggleResend, ocSaveResendConfig, ocSaveSenderConfig, ocFetchMailSenderInfo, ocSetServerSchedule,
   ocRefreshScheduleStatus_, ocLoadSenderAliases, ocSaveSchedule_,
