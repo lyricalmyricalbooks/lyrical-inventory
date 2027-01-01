@@ -245,12 +245,12 @@ tr.hist-row:hover { background: var(--os-hover) }
   .hist-ledger tr:not(:has(> td[colspan])) { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1.5fr) 28px 70px 76px 40px 80px 80px 76px; column-gap: 9px; padding-inline: 18px 14px }
 }
 @media (min-width: 1280px) and (max-width: 1439px) { /* token-ok: one table or row that needs its own step */
-  .hist-ledger tr:not(:has(> td[colspan])) { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1.5fr) 30px 76px 82px 46px 80px 84px 124px; column-gap: 11px }
+  .hist-ledger tr:not(:has(> td[colspan])) { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1.5fr) 30px 76px 82px 46px 80px 84px 80px; column-gap: 11px }
 }
 @media (min-width: 769px) {
   #tab-history .tbl td .chip-status.gray { font: 400 13px/1.4 var(--os-font) !important }
   #tab-history .tbl td .chip-status.gray { padding: 0; background: none; white-space: normal; color: var(--os-second); --on: inherit }
-  #tab-history .hist-ledger td:nth-child(2) .ch-badge { padding: 3px 10px; background: color-mix(in srgb, var(--chan, var(--os-line)) 42%, var(--os-tile)); color: var(--os-ink) }
+  #tab-history .hist-ledger td:nth-child(2) .ch-badge { padding: 3px 8px; background: color-mix(in srgb, var(--chan, var(--os-line)) 42%, var(--os-tile)); color: var(--os-ink) }
   [data-theme="dark"] #tab-history .hist-ledger td:nth-child(2) .ch-badge { background: color-mix(in srgb, var(--chan, var(--os-line)) 26%, var(--os-tile)) }
   .hist-none, .hist-none + br { display: none }
   .exp-ledger tr.ledger-total-row > .ledger-total-label { grid-area: 1 / 1 }
