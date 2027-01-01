@@ -21,7 +21,7 @@ Read this whenever verifying, auditing, debugging, or modifying financial calcul
 > - **Never** apply FX rate conversion (e.g. from USD, EUR, GBP) to customer shipping.
 
 ### C. Multi-Currency Stamping
-- Sales must permanently store `entry.cur` and `payment.rate`.
+- Sales must permanently store `entry.cur`, `payment.rate` and `payment.convertedTotal`. Older rows without them are resolved by `lib/currency-migration.js`.
 - A change to a book's default currency must **never** retroactively alter historical entries.
 
 ---
@@ -38,7 +38,8 @@ Read this whenever verifying, auditing, debugging, or modifying financial calcul
    $$\text{Owed to Artist} = \text{Earned} - \sum \text{Cash Payouts} - \sum \text{Offsets} - \text{Held Share}$$
    $$\text{Debt Open} = \sum \text{Receivables} - \sum \text{Offsets}$$
    Debts and their offsets are restated together on a currency change.
-4. **Ledger Sequence Continuity (`_after` / `after`):**
+4. **Stripe:** gross charge = net payout + processing fee + application fee.
+5. **Ledger Sequence Continuity (`_after` / `after`):**
    - Verify that sequential stock mutation events chain unbroken: $\text{OnHand}_{t} = \text{OnHand}_{t-1} + \Delta\text{Stock}_t$.
    - Voided entries must have zero effect on $\text{OnHand}$ while preserving the audit row.
 
@@ -56,4 +57,4 @@ npm test -- tests/money.test.js tests/consignment.test.js tests/shipping-reconci
 - [ ] Confirm no FX rate conversion is applied to shipping fees.
 - [ ] Confirm template literals use defensive fallbacks: `${row.amount ?? 0}`.
 - [ ] Confirm all numbers and currency amounts render with tabular figures (`font-feature-settings: "tnum" 1` or `font-family: 'DM Mono', monospace`).
-- [ ] Verify `IS_PUBLISHER` checks isolate author views from global financial mutations.
+- [ ] Verify `IS_PUBLISHER` checks isolate author views from global financial mutations: an author reads only their own books and payouts, never other authors' terms or the shop's expenses.

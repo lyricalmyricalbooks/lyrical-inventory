@@ -11,7 +11,7 @@ describe('agent guides', () => {
   });
 
   it('keeps CLAUDE.md short enough to load on every task', () => {
-    expect(readFileSync(at('CLAUDE.md'), 'utf8').length, 'Move detail to docs/, .agents/skills/ or a CLAUDE.md beside the code').toBeLessThan(18_000);
+    expect(readFileSync(at('CLAUDE.md'), 'utf8').length, 'Move detail to docs/ or a CLAUDE.md beside the code').toBeLessThan(18_000);
   });
 
   it('sends anyone changing a screen to the style guide, which keeps the owner\'s never-restyle pages', () => {
