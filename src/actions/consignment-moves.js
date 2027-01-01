@@ -28,6 +28,17 @@ function consignmentChannel(s) {
   return s.chStats['Consignment'];
 }
 
+/** A shop that starts carrying the book. @param {string} bookId @param {{ name: string, rate?: number, [field: string]: any }} fields @returns {any} the shop */
+function addShop(bookId, { name, rate = 40, ...fields }) {
+  const text = (/** @type {string} */ k) => String(fields[k] ?? '').trim();
+  const shop = {
+    id: Date.now(), name, contact: text('contact'), email: text('email'), phone: text('phone'), address: text('address'), city: text('city'), region: text('region'),
+    postal: text('postal'), country: text('country'), website: text('website'), terms: text('terms'), rate: Number.isFinite(rate) ? rate : 40, notes: text('notes'),
+    sent: 0, sold: 0, returned: 0, outstanding: 0, amountOwed: 0,
+  };
+  return changeBook(bookId, 'Shop added', (s) => { s.stores.push(shop); return shop; }).result;
+}
+
 /** Copies leave stock for a shop's shelf. */
 function shipToStore(bookId, storeId, { qty, rate, date, notes = '', id = Date.now() }) {
   return changeBook(bookId, 'Copies sent to a shop', (s, book) => {
@@ -233,4 +244,4 @@ function storeSalePrice(e, book) {
   return consignSaleUnitPrice(e, book.listPrice);
 }
 
-export { correctStoreEntry, editStoreEntry, storeSalePrice, shipToStore, shipToStores, recordStoreSale, recordStoreReturn, voidStoreEntry, syncLedgerVoid };
+export { addShop, correctStoreEntry, editStoreEntry, storeSalePrice, shipToStore, shipToStores, recordStoreSale, recordStoreReturn, voidStoreEntry, syncLedgerVoid };

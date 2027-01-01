@@ -1055,15 +1055,22 @@ function posPricePreview() {
   }
 }
 
+/** One line's own price, in the book's own currency. False when it isn't a price. */
+function posSetLinePrice(bookId, val) {
+  const book = posResolveBook(bookId);
+  if (!book || !(val >= 0)) return false;
+  // Make sure the line is actually in the cart (Adjust implies selling one).
+  if (!posCart[bookId]) posCart[bookId] = 1;
+  if (val === posBaseUnit(book).unit) delete posPriceOverrides[bookId];
+  else posPriceOverrides[bookId] = Math.round(val * 100) / 100;
+  return true;
+}
+
 function savePosPrice() {
   const book = posResolveBook(_posPriceEditId);
   if (!book) return;
   const val = parseFloat($('pp-price').value);
-  if (!(val >= 0) || isNaN(val)) { showToast('Enter a valid price (0 or more)', 'warn'); return; }
-  // Make sure the line is actually in the cart (Adjust implies selling one).
-  if (!posCart[_posPriceEditId]) posCart[_posPriceEditId] = 1;
-  if (val === posBaseUnit(book).unit) delete posPriceOverrides[_posPriceEditId];
-  else posPriceOverrides[_posPriceEditId] = Math.round(val * 100) / 100;
+  if (!posSetLinePrice(_posPriceEditId, val)) { showToast('Enter a valid price (0 or more)', 'warn'); return; }
   closeM('pos-price');
   _posPriceEditId = null;
   renderPOS();
@@ -1134,12 +1141,26 @@ function downloadPosQR() {
 // QR for the whole cart at the exact total (discounts included), in the
 // transaction currency the customer is paying.
 async function posGenerateSaleQR() {
-  const rows = buildPOSCartRows();
-  if (!rows.length) { showToast('Cart is empty', 'warn'); return; }
-  if (rows.some((r) => r.convertedLine === null)) {
-    showToast('Set FX rates first — some lines have no rate for ' + posTransactionCurrency, 'warn', 5000);
-    return;
+  const btn = $('pos-sale-qr-btn');
+  const restore = btn ? btn.innerHTML : '';
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Creating…'; }
+  try {
+    const link = await posSaleLink();
+    if (link.problem) { showToast(link.problem, 'warn', 5000); return; }
+    _showPosQR(link.url, link.amount, link.words);
+    showToast('✓ Payment QR ready');
+  } catch (e) {
+    showToast('Stripe: ' + (e.message || e), 'err', 6000);
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerHTML = restore; }
   }
+}
+
+/** The payment link for what is in the cart, or `problem` in words. Throws when Stripe says no. @returns {Promise<{ url?: string, amount?: string, words?: string, problem?: string }>} */
+async function posSaleLink() {
+  const rows = buildPOSCartRows();
+  if (!rows.length) return { problem: 'Cart is empty' };
+  if (rows.some((r) => r.convertedLine === null)) return { problem: 'Set FX rates first — some lines have no rate for ' + posTransactionCurrency };
 
   // ⚡ Bolt Optimization: Loop Fusion
   // Calculate total and units in a single pass instead of multiple .reduce() calls
@@ -1149,26 +1170,16 @@ async function posGenerateSaleQR() {
     units += r.qty || 0;
   }
 
-  const desc = rows.length === 1
+  const words = rows.length === 1
     ? `${rows[0].book.title}${rows[0].qty > 1 ? ` ×${rows[0].qty}` : ''}`
     : `Book fair sale — ${units} item${units === 1 ? '' : 's'}`;
-  const btn = $('pos-sale-qr-btn');
-  const restore = btn ? btn.innerHTML : '';
-  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Creating…'; }
-  try {
-    const url = await createStripePaymentLinkForAmount({
-      amountMajor: total,
-      currencyCode: posTransactionCurrency,
-      description: desc,
-      metadata: { source: 'pos_sale', sku: rows.length === 1 ? rows[0].book.id : 'pos-multi' },
-    });
-    _showPosQR(url, posFormat(total, posTransactionCurrency), desc);
-    showToast('✓ Payment QR ready');
-  } catch (e) {
-    showToast('Stripe: ' + (e.message || e), 'err', 6000);
-  } finally {
-    if (btn) { btn.disabled = false; btn.innerHTML = restore; }
-  }
+  const url = await createStripePaymentLinkForAmount({
+    amountMajor: total,
+    currencyCode: posTransactionCurrency,
+    description: words,
+    metadata: { source: 'pos_sale', sku: rows.length === 1 ? rows[0].book.id : 'pos-multi' },
+  });
+  return { url, amount: posFormat(total, posTransactionCurrency), words };
 }
 
 // QR for a single cart line at its adjusted price, in the transaction currency.
@@ -1678,4 +1689,6 @@ export {
   posConfirmSale,
   posPrintReceipt,
   posSyncPaymentSeg,
+  // The phone's own register (app/phone/sell.js)
+  posTransactionCurrency, posBaseUnit, posStockLines, posOnHandFor, posSetLinePrice, posSaleLink, fairTodaySales, fairSummaryData,
 };

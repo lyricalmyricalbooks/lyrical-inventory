@@ -2,6 +2,7 @@
 import { authorIsSignedIn, lockedBook } from '../core/session.js';
 import { BOOKS } from '../core/store.js';
 import { $ } from '../lib/dom.js';
+import { startPhoneApp } from './phone-door.js';
 import { applyBookAccentTokens } from '../features/book-accent.js';
 import { syncRoleUI, updateRoleToggleButton } from '../features/role-view.js';
 
@@ -36,6 +37,7 @@ export function showAppShell(role, bookId) {
   }
   updateRoleToggleButton();
   syncRoleUI();
+  startPhoneApp();
 }
 
 // An artist's own book on its dashboard tab, nothing else (boot, and the

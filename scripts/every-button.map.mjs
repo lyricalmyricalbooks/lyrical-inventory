@@ -80,24 +80,24 @@ export const LOOKS = names(`
  * or prepareButton, an entry of recordEntries, a job of planJob, or proposeEdits (a detail put right where it stands).
  */
 export const BY = {
-  sale: names('submitManual fairCharge posConfirmSale ql.log reconcileRecordSale'),
+  sale: names('submitManual fairCharge posConfirmSale ql.log reconcileRecordSale phoneCharge'),
   gift: names('submitGratuity toggleGratuityExpense backfillGratuityExpenses'),
   cost: names('submitExpense submitTaxExpense submitBatchExpenses logExpenseForTrip'),
-  sent_to_shop: names('confirmSend confirmBulkSend box.send'),
-  shop_sold: names('confirmSale approvePendingTransferSale'),
+  sent_to_shop: names('confirmSend confirmBulkSend box.send phoneSendBooks'),
+  shop_sold: names('confirmSale approvePendingTransferSale phoneShopSold'),
   shop_returned: names('confirmReturn'),
-  new_shop: names('addStore'),
+  new_shop: names('addStore phoneAddShop'),
   new_book: names('saveBookFromModal'),
   new_fair: names('saveNewTrip'),
   proposeEdits: names(`
     saveExpenseEdit saveProfitTiers setTripBudgetPrompt confirmEditStore changeExpenseCategory saveTripAssignment
     requestBulkReimbursement markExpenseReceived settleUp.markExpenseReceived`),
-  cancel: names('voidEntry fairVoidSale fairUndoLastSale ql.undo bc.voidDuplicate import.undo lc.void'),
+  cancel: names('voidEntry fairVoidSale fairUndoLastSale ql.undo bc.voidDuplicate import.undo lc.void phoneUndo phoneUndoSale phoneVoidSale'),
   correct: names('saveEntryEdit'),
-  shop_paid: names('confirmConsignPayment markPaid'),
+  shop_paid: names('confirmConsignPayment markPaid phoneShopPaid'),
   invoice_paid: names('markInvoicePaidFromView reminderReviewMarkPaid'),
   new_invoice: names('saveInvoice'),
-  write_off: names('submitInventoryWriteOff'),
+  write_off: names('submitInventoryWriteOff phoneCountDone'),
   to_author: names('submitStockTransfer'),
   author_paid: names('saveArtistPayout'),
   settle_author: names('recordArtistSettlement'),
@@ -194,8 +194,8 @@ export const BY = {
   author_sent_it_after_all: names('convertKeptAllToReceived'),
   table_book: names('savePosBook generatePosBookStripeLink'),
   remove_table_book: names('removePosBook removeCurrentPosBook'),
-  pack_fair: names('fair.copy fair.currency fair.dates fair.extra fair.extraGone fair.fill fair.float fair.less fair.more fair.name fair.price fair.qty fair.trip'),
-  fair_checklist: names('fair.tick fair.checkGone'),
+  pack_fair: names('fair.copy fair.currency fair.dates fair.extra fair.extraGone fair.fill fair.float fair.less fair.more fair.name fair.price fair.qty fair.trip phoneFairPack'),
+  fair_checklist: names('fair.tick fair.checkGone phoneFairTick'),
   fair_sheets: names('fair.sheet fair.setting'),
   till_rates: names('posConfigureRates'),
   // Taxes and tidying (src/agent/steps/tidy.js)

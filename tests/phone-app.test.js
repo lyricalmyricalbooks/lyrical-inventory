@@ -1,0 +1,173 @@
+// The phone app (src/app/phone/): every screen opens and says something, and the things done on it land in the books exactly as
+// they do from the desktop forms. The numbers are checked on the book itself, not on the screen.
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { loadApp, makeBook } from './helpers/load-app.js';
+import { today } from '../src/lib/calendar-day.js';
+
+/** @type {Awaited<ReturnType<typeof loadApp>>} */
+let app;
+let phone;
+const states = {
+  harbour: {
+    stock: 20, sold: 3, revenue: 120,
+    stores: [{ id: 11, name: 'Driftwood Books', city: 'Halifax', email: 'shop@example.com', phone: '902 555 0100', rate: 40, sent: 8, sold: 2, returned: 0, outstanding: 6, amountOwed: 48 }],
+    ledger: [
+      { id: 101, type: 'Shipment', storeId: 11, storeName: 'Driftwood Books', qty: 8, date: '2026-11-02', amountDue: 0 },
+      { id: 102, type: 'Sale', storeId: 11, storeName: 'Driftwood Books', qty: 2, date: '2026-12-01', amountDue: 48, status: 'pending' },
+    ],
+    hist: [{ num: 'POS-1', chan: 'Book Fair', qty: 1, price: 40, date: today(), notes: 'Card', sheetsId: 'evt_1' }],
+    invoices: [{ id: 'inv1', num: 'HAR-001', storeId: 11, storeName: 'Driftwood Books', total: 48, currency: 'CAD', status: 'sent', date: '2026-12-01', dueDate: '2026-12-20', items: [] }],
+  },
+  tides: { stock: 4, sold: 0, revenue: 0, stores: [], ledger: [], hist: [], invoices: [] },
+};
+const fresh = () => structuredClone(states);
+const wait = (ms = 30) => new Promise((r) => setTimeout(r, ms));
+const root = () => document.getElementById('ph-app');
+const topLayer = () => root().querySelector('.scr:not([inert])');
+const words = (el = topLayer()) => (el?.textContent || '').replace(/\s+/g, ' ').trim();
+/** Press what a person would press, by what it says. */
+async function press(text, where = topLayer()) {
+  const all = [...where.querySelectorAll('button, a, label')].filter((b) => !b.disabled);
+  const hit = all.find((b) => (b.getAttribute('aria-label') || b.textContent).replace(/\s+/g, ' ').trim() === text) || all.find((b) => (b.getAttribute('aria-label') || b.textContent).includes(text));
+  if (!hit) throw new Error(`Nothing to press says "${text}". There is: ${all.map((b) => b.getAttribute('aria-label') || b.textContent.trim()).join(' | ')}`);
+  hit.click();
+  await wait(60);
+}
+const sheet = () => root().querySelector('.sheet');
+const sheetOpen = () => root().querySelector('.stage').classList.contains('open');
+async function open(screen, arg = '') { window.openPhoneScreen(screen, arg); await wait(60); }
+async function home() { if (sheetOpen()) { window.closePhoneSheet(); await wait(60); } window.openPhoneTab('today'); await wait(60); }
+
+beforeAll(async () => {
+  vi.stubGlobal('matchMedia', (query) => ({ matches: query === '(max-width: 768px)', media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
+  window.scrollTo = () => {};
+  app = await loadApp({ books: [makeBook({ maxPrint: 29, productionCost: 900, profitTiers: [{ label: 'Always', artistPct: 30 }] }), makeBook({ id: 'tides', title: 'Low Tides', author: 'Ben Sample', listPrice: 25, threshold: 6, maxPrint: 4 })], states: fresh() });
+  await vi.waitFor(() => { if (!root()?.querySelector('.scr')) throw new Error('the phone app has not started'); }, { timeout: 8000 });
+  phone = await import('../src/app/phone/index.js');
+  await wait(1000);
+}, 60000);
+beforeEach(async () => { const s = fresh(); await app.resetBook('harbour', s.harbour); await app.resetBook('tides', s.tides); await home(); });
+afterAll(() => { phone?.stop(); });
+
+describe('every screen', () => {
+  it('starts on Today, with the old page out of reach behind it', () => {
+    expect(document.documentElement.classList.contains('ph-on')).toBe(true);
+    expect(words()).toContain('Sold today');
+    expect(document.getElementById('main-app').hasAttribute('inert')).toBe(true);
+  });
+
+  const places = [['today'], ['books'], ['shops'], ['money'], ['sell'], ['book', 'harbour'], ['shop', 'driftwood books'], ['visit', 'driftwood books'], ['send', 'driftwood books'], ['count', 'tides'], ['history'], ['add'],
+    ['pick', 'expenses'], ['more'], ['reorder'], ['fairs'], ['invoices'], ['artists'], ['snap'], ['closeday']];
+  it.each(places)('%s %s opens', async (screen, arg = '') => {
+    await open(screen, arg);
+    expect(words()).not.toContain('This screen stopped working');
+    expect(words().length).toBeGreaterThan(15);
+    for (const b of topLayer().querySelectorAll('button')) expect((b.getAttribute('aria-label') || b.textContent).trim(), b.outerHTML.slice(0, 200)).not.toBe('');
+  });
+
+  const sheets = [['register'], ['count'], ['book', 'harbour'], ['send-to', 'harbour'], ['shop', 'driftwood books'], ['which', 'edit-shop', 'driftwood books', 'Which?'], ['visit'], ['new-shop'], ['got-paid', 'driftwood books'], ['ask', 'driftwood books'], ['after', 'driftwood books']];
+  it.each(sheets)('the %s sheet opens', async (name, ...args) => {
+    window.openPhoneSheet(name, ...args); await wait(60);
+    expect(words(sheet())).not.toContain('Something went wrong');
+    expect(sheet().querySelector('#ph-sheet-t').textContent.trim()).not.toBe('');
+    expect(sheetOpen()).toBe(true);
+  });
+
+  it('shows an older page in the frame, and Back returns', async () => {
+    await open('page', 'history/harbour');
+    expect(document.documentElement.classList.contains('ph-frame')).toBe(true);
+    expect(document.getElementById('main-app').hasAttribute('inert')).toBe(false);
+    expect(document.getElementById('tab-history').style.display).toBe('block');
+    window.closePhoneScreen(); await wait(450);
+    expect(document.documentElement.classList.contains('ph-frame')).toBe(false);
+    expect(words()).toContain('Sold today');
+  });
+});
+
+describe('selling', () => {
+  it('records a card sale at the register, and takes it back into the basket', async () => {
+    await press('Sell', root().querySelector('.dock'));
+    await wait(400);
+    await press('Add Harbour Lights'); await press('Add Harbour Lights');
+    await press('Charge'); await wait(400);
+    expect(words()).toContain('CA$80');
+    await press('Card reader'); await app.settle(); await wait(400);
+    expect(words()).toContain('Paid by card reader');
+    expect(app.main.states.harbour.stock).toBe(18);
+    const sale = app.main.states.harbour.hist.find((h) => h.num !== 'POS-1');
+    expect(sale).toMatchObject({ qty: 2, price: 40, chan: 'Book Fair' });
+    await press('Take it back'); await app.settle(); await wait(400);
+    expect(app.main.states.harbour.stock).toBe(20);
+    expect(app.main.states.harbour.hist.find((h) => h.num === sale.num).voided).toBe(true);
+    expect(app.main.states.harbour.hist.find((h) => h.num === 'POS-1').voided).toBeFalsy();
+    expect(words()).toContain('CA$80');
+    await press('One fewer'); await press('One fewer');
+  });
+
+  it('works out the change in cash', async () => {
+    await open('sell'); await press('Add Low Tides'); await press('Charge'); await wait(400);
+    await press('Cash'); await press('4', sheet()); await press('0', sheet());
+    expect(words(sheet())).toContain('Give back');
+    expect(words(sheet())).toContain('CA$15');
+    await press('I gave back', sheet()); await app.settle(); await wait(500);
+    expect(words()).toContain('Give back CA$15');
+    expect(app.main.states.tides.stock).toBe(3);
+  });
+});
+
+describe('bookshops', () => {
+  it('counts a shelf, writes the sale at the shop’s share, and undoes it', async () => {
+    await open('shops'); await open('shop', 'driftwood books'); await open('visit', 'driftwood books');
+    await press('One fewer left of Harbour Lights');
+    await press('1 copy sold'); await app.settle(); await wait(500);
+    const s = app.main.states.harbour;
+    expect(s.stores[0]).toMatchObject({ outstanding: 5, sold: 3, amountOwed: 72 });
+    expect(s.ledger.at(-1)).toMatchObject({ type: 'Sale', qty: 1, amountDue: 24 });
+    expect(sheetOpen()).toBe(true);
+    window.phoneUndo(); await app.settle(); await wait(200);
+    expect(s.stores[0]).toMatchObject({ outstanding: 6, sold: 2, amountOwed: 48 });
+  });
+
+  it('sends a book the shop never had, and undoes it', async () => {
+    await open('shop', 'driftwood books'); await open('send', 'driftwood books');
+    await press('One more of Low Tides'); await press('Send'); await app.settle(); await wait(500);
+    const s = app.main.states.tides;
+    expect(s.stock).toBe(3);
+    expect(s.stores[0]).toMatchObject({ name: 'Driftwood Books', city: 'Halifax', rate: 40, outstanding: 1 });
+    window.phoneUndo(); await app.settle(); await wait(200);
+    expect(s.stock).toBe(4);
+  });
+
+  it('writes down a payment, and undoes it', async () => {
+    await open('shop', 'driftwood books'); window.openPhoneSheet('got-paid', 'driftwood books'); await wait(60);
+    await press('They paid CA$48', sheet()); await app.settle(); await wait(200);
+    const s = app.main.states.harbour;
+    expect(s.ledger.find((e) => e.id === 102).status).toBe('paid');
+    expect(s.stores[0].amountOwed).toBe(0);
+    window.phoneUndo(); await app.settle(); await wait(200);
+    expect(s.ledger.find((e) => e.id === 102).status).toBe('pending');
+    expect(s.stores[0].amountOwed).toBe(48);
+  });
+
+  it('adds a shop and starts its first box', async () => {
+    await open('shops'); window.openPhoneSheet('new-shop'); await wait(60);
+    const set = (key, v) => { const el = sheet().querySelector(`#ph-${key}`); el.focus(); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
+    set('shop-name', 'Mill Road Books'); set('shop-rate', '35');
+    await press('Next: their first box', sheet()); await app.settle(); await wait(500);
+    expect(words()).toContain('For Mill Road Books');
+    expect(app.main.states.harbour.stores.at(-1)).toMatchObject({ name: 'Mill Road Books', rate: 35, outstanding: 0 });
+  });
+});
+
+describe('going back to the old layout', () => {
+  it('leaves, stays away, and comes back', async () => {
+    window.openPhoneTool('old-layout'); await wait(80);
+    expect(root()).toBeNull();
+    expect(localStorage.getItem('lm:phone-view')).toBe('old');
+    expect(document.documentElement.classList.contains('ph-on')).toBe(false);
+    expect(document.getElementById('main-app').hasAttribute('inert')).toBe(false);
+    window.openPhoneApp(); await wait(80);
+    expect(words()).toContain('Sold today');
+    expect(localStorage.getItem('lm:phone-view')).toBeNull();
+  });
+});
