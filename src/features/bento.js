@@ -33,6 +33,11 @@ function coverHtml(book, i = 0) {
   return `<span class="bn-cover is-${COVER_TONES[Math.max(0, i) % COVER_TONES.length]}" aria-hidden="true"><b>${escapeHtml(book?.title || '')}</b><small>${escapeHtml(book?.author || '')}</small></span>`;
 }
 
+/** The two colours of a book's dot: the one picked for it (phones) and its cover's (computers). shell.css chooses. */
+function bookDotStyle(id) {
+  return `--own: ${BOOKS[id]?.accent || 'transparent'}; --tone: var(--viz-${bookTone(id)})`;
+}
+
 /** A book's own colour, the same on every page: where it stands in the catalogue. */
 function bookTone(id) {
   return COVER_TONES[Math.max(0, BOOK_LIST.findIndex(b => b.id === id)) % COVER_TONES.length];
@@ -322,7 +327,7 @@ export {
   bookCoverHtml,
   bookLineHtml,
   bookPickHtml,
-  bookTone,
+  bookDotStyle, bookTone,
   coverStackHtml,
   everyBookPicked,
   moveHtml,
