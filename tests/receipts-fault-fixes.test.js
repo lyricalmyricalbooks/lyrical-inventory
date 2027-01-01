@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { buildHarness, extractDecl } from './helpers/extract-decl.js';
+import { readFeatures } from './helpers/features.js';
 import { escapeHtml } from '../src/lib/html.js';
 import { roundCents } from '../src/lib/money.js';
 import { datedCadRate } from '../src/lib/sale-fx.js';
@@ -14,7 +15,7 @@ import { toLocalRef, gmailMessageIdOf, backfillableGmailExpenses, writeReceiptRe
 import { extensionFor } from '../src/lib/receipt-naming.js';
 
 const read = (p) => fs.readFileSync(path.join(process.cwd(), p), 'utf8');
-const receiptsSrc = read('src/features/receipts.js');
+const receiptsSrc = readFeatures();
 const taxSrc = read('src/features/taxcentre.js');
 
 // ── Tax Centre ───────────────────────────────────────────────────────────
@@ -112,7 +113,7 @@ describe('reclaiming cloud receipts', () => {
   });
 
   it('saves each expense\'s new links before deleting its cloud copies, and rolls back on a failed save', () => {
-    const loop = receiptsSrc.slice(receiptsSrc.indexOf('const cloudToDelete = [];'), receiptsSrc.indexOf("if (btn) { btn.disabled = false; btn.textContent = btnText; }\n\n  // Keep the last batch"));
+    const loop = extractDecl('reclaimCloudReceipts');
     expect(loop.indexOf('saveTaxCenter()')).toBeGreaterThan(-1);
     expect(loop.indexOf('saveTaxCenter()')).toBeLessThan(loop.indexOf('_fbDeleteReceipt(url)'));
     expect(loop).toContain('if (!saved) {');
@@ -122,7 +123,7 @@ describe('reclaiming cloud receipts', () => {
 
 describe('batch re-link only matches the same file name', () => {
   it('no longer attaches a file just because its name contains the expense date', () => {
-    const fn = receiptsSrc.slice(receiptsSrc.indexOf('async function batchScanAndRelinkReceipts'), receiptsSrc.indexOf('async function attachReceiptToExpenseRow'));
+    const fn = extractDecl('batchScanAndRelinkReceipts');
     expect(fn).not.toContain('f.name.includes(exp.date)');
     expect(fn).toContain('f.name.toLowerCase() === baseFilename.toLowerCase()');
   });
@@ -134,7 +135,7 @@ describe('Paste & Upload pairs a draft with its own file', () => {
     names: ['_pastedDraftFileIndex', '_saveDraftReceiptFiles'],
     deps: {
       localizeInboxReceiptFiles: async () => [], saveReceiptToLocalFile: async () => null,
-      _emailContentCache: {}, _emailBodyToReceiptFile: () => null, atob, File, console,
+      mail: { contents: {} }, _emailBodyToReceiptFile: () => null, atob, File, console,
     },
     returns: '_saveDraftReceiptFiles',
   });
@@ -195,7 +196,7 @@ describe('Gmail add-on receipts keep every staged file', () => {
   });
 
   it('only deletes the staging copies after the expenses are saved', () => {
-    const fn = receiptsSrc.slice(receiptsSrc.indexOf('async function _fileReceiptDrafts'), receiptsSrc.indexOf('// ── The receipt inbox scans itself'));
+    const fn = extractDecl('_fileReceiptDrafts');
     expect(fn.indexOf('const saved = (await saveTaxCenter()) !== false;')).toBeGreaterThan(-1);
     expect(fn.indexOf('const saved = (await saveTaxCenter()) !== false;')).toBeLessThan(fn.indexOf('_fbDeleteReceipt(url)'));
     expect(fn).toContain('const inboxIds = saved ?');
@@ -207,12 +208,12 @@ describe('a hand-run extraction keeps the drafts already waiting', () => {
     const set = buildHarness({
       names: ['_setManualDrafts'],
       deps: {},
-      moduleState: `let _emailReceiptDrafts = [
+      moduleState: `const mail = {}; mail.drafts = [
         { ref: 'receipt-email:a', msgId: 'a', _fromSweep: true, amount: 12 },
         { ref: '', _inboxId: 'i1', amount: 5 },
         { ref: '', amount: 99 },
       ];`,
-      returns: '({ set: _setManualDrafts, get: () => _emailReceiptDrafts })',
+      returns: '({ set: _setManualDrafts, get: () => mail.drafts })',
     });
     set.set([{ ref: 'receipt-email:a', msgId: 'a', amount: 1 }, { ref: '', amount: 7 }, { ref: 'receipt-email:b', msgId: 'b', amount: 3 }]);
     expect(set.get().map(d => d.amount)).toEqual([12, 5, 7, 3]);
@@ -318,7 +319,7 @@ describe('the receipt sweep', () => {
         console: { warn: () => {} },
       },
       moduleState: `
-        let _receiptSweeping = false; let _emailReceiptDrafts = [];
+        let _receiptSweeping = false; const mail = {}; mail.drafts = [];
         const RECEIPT_SWEEP_INTERVAL_MS = 1800000; const RECEIPT_SWEEP_COLD_START_DAYS = 14;
         const RECEIPT_SWEEP_LIST_LIMIT = 25; const RECEIPT_SWEEP_EXTRACT_CAP = 2;
       `,
@@ -502,7 +503,7 @@ describe('email receipt import filing & Tax Centre save contract', () => {
         showToast: () => {},
         _updateEmailExtractButtonLabel: () => {},
       },
-      moduleState: "let _activeEmailImportTab = 'gmail';",
+      moduleState: "const mail = {}; mail.activeTab = 'gmail';",
       returns: 'switchEmailImportTab',
     });
 
@@ -558,9 +559,9 @@ describe('email receipt import filing & Tax Centre save contract', () => {
       },
       moduleState: `
         let _importingEmailDrafts = false;
-        let _emailReceiptDrafts = [{ vendor: 'Google Play', amount: 30.5, currency: 'CAD', include: true }];
+        const mail = {}; mail.drafts = [{ vendor: 'Google Play', amount: 30.5, currency: 'CAD', include: true }];
       `,
-      returns: '({ run: importEmailReceiptDrafts, clear: () => { _emailReceiptDrafts = []; }, getBusy: () => _importingEmailDrafts })',
+      returns: '({ run: importEmailReceiptDrafts, clear: () => { mail.drafts = []; }, getBusy: () => _importingEmailDrafts })',
     });
 
     await h.run();
@@ -604,9 +605,9 @@ describe('email receipt import filing & Tax Centre save contract', () => {
       },
       moduleState: `
         let _importingEmailDrafts = false;
-        let _emailReceiptDrafts = [{ vendor: 'Shop', amount: 10, include: true }];
+        const mail = {}; mail.drafts = [{ vendor: 'Shop', amount: 10, include: true }];
       `,
-      returns: '({ run: importEmailReceiptDrafts, drafts: () => _emailReceiptDrafts, busy: () => _importingEmailDrafts })',
+      returns: '({ run: importEmailReceiptDrafts, drafts: () => mail.drafts, busy: () => _importingEmailDrafts })',
     });
 
     await failedSave.run();
@@ -635,7 +636,7 @@ describe('email receipt import filing & Tax Centre save contract', () => {
       },
       moduleState: `
         let _importingEmailDrafts = false;
-        let _emailReceiptDrafts = [{ vendor: 'Shop', amount: 10, include: true }];
+        const mail = {}; mail.drafts = [{ vendor: 'Shop', amount: 10, include: true }];
       `,
       returns: '({ run: importEmailReceiptDrafts, busy: () => _importingEmailDrafts })',
     });
@@ -679,9 +680,9 @@ describe('email receipt import filing & Tax Centre save contract', () => {
       },
       moduleState: `
         let _importingEmailDrafts = false;
-        let _emailReceiptDrafts = [{ vendor: 'Shop', amount: 10, include: true }];
+        const mail = {}; mail.drafts = [{ vendor: 'Shop', amount: 10, include: true }];
       `,
-      returns: '({ run: importEmailReceiptDrafts, clear: () => { _emailReceiptDrafts = []; } })',
+      returns: '({ run: importEmailReceiptDrafts, clear: () => { mail.drafts = []; } })',
     });
 
     await h.run();
@@ -722,10 +723,10 @@ describe('email receipt import filing & Tax Centre save contract', () => {
         console,
       },
       moduleState: `
-        let _directGmailSelectedIds = new Set(['m1']);
-        let _directGmailEmailsFetched = [{ id: 'm1', from: 'Shop <shop@example.com>', subject: 'Order #1', date: '2026-11-26' }];
+        const mail = {}; mail.archiveSelectedIds = new Set(['m1']);
+        mail.archiveFound = [{ id: 'm1', from: 'Shop <shop@example.com>', subject: 'Order #1', date: '2026-11-26' }];
       `,
-      returns: '({ run: importDirectGmailEmails, selected: () => [..._directGmailSelectedIds] })',
+      returns: '({ run: importDirectGmailEmails, selected: () => [...mail.archiveSelectedIds] })',
     });
 
     await h.run();
@@ -749,7 +750,7 @@ describe('email receipt import filing & Tax Centre save contract', () => {
           uploaded.push({ name: file.name, type: file.type, folder });
           return `https://cloud/${file.name}`;
         },
-        _emailContentCache: {},
+        mail: { contents: {} },
         sheetsUrl: '',
         hasBackend: (_f, url) => Boolean(url),
         _fetchEmailContent: async () => null,
@@ -846,7 +847,7 @@ describe('physical receipt attachment filing and backfill', () => {
           return `local://2026/Software & Subscriptions/${meta.index}_${file.name}`;
         },
         uploadReceiptToCloud: async () => '',
-        _emailContentCache: {
+        mail: { contents: {
           m1: {
             id: 'm1',
             subject: 'Invoice',
@@ -854,7 +855,7 @@ describe('physical receipt attachment filing and backfill', () => {
             date: '2026-11-27',
             body: 'Paid $30.50',
           },
-        },
+        } },
         sheetsUrl: '',
         hasBackend: (_f, url) => Boolean(url),
         _fetchEmailContent: async () => null,
@@ -928,7 +929,7 @@ describe('physical receipt attachment filing and backfill', () => {
         updateEmailInboxBadge: () => {},
         renderTaxCenter: () => {},
       },
-      moduleState: 'let _emailReceiptDrafts = []; let _emailInboxItems = [];',
+      moduleState: 'const mail = {}; mail.drafts = []; mail.inboxItems = [];',
       returns: '_fileReceiptDrafts',
     });
 

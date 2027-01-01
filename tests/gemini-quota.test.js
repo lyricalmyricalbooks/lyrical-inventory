@@ -23,14 +23,14 @@ const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 
 describe('the quota state is genuinely shared', () => {
   it('is the one module both callers import from', () => {
-    expect(read('src/features/receipts.js')).toMatch(/from '\.\.\/lib\/gemini-quota\.js'/);
+    expect(read('src/features/receipt-ai.js')).toMatch(/from '\.\.\/lib\/gemini-quota\.js'/);
     expect(read('src/lib/gemini-chat.js')).toMatch(/from '\.\/gemini-quota\.js'/);
   });
 
   it('does not leave a second copy behind in the receipt scanner', () => {
     // A second declaration would satisfy every import while the two callers
     // paused independently — the exact bug this move exists to prevent.
-    const receipts = read('src/features/receipts.js');
+    const receipts = read('src/features/receipt-ai.js');
     expect(receipts).not.toMatch(/^function _geminiNoteThrottle/m);
     expect(receipts).not.toMatch(/^let _geminiCooldownUntil/m);
     expect(receipts).not.toMatch(/^function _geminiModelChain/m);
@@ -39,7 +39,7 @@ describe('the quota state is genuinely shared', () => {
   it('keeps the receipt-shaped parts with the receipt call', () => {
     // The thinking ladder and the byte cap are about the shape of a receipt
     // request, not about the account, and moving them would have been wrong.
-    const receipts = read('src/features/receipts.js');
+    const receipts = read('src/features/receipt-ai.js');
     expect(receipts).toMatch(/^const GEMINI_THINKING_MODES/m);
     expect(receipts).toMatch(/^const GEMINI_SINGLE_ATTEMPT_BYTES/m);
     expect(read('src/lib/gemini-quota.js')).not.toMatch(/GEMINI_THINKING_MODES/);

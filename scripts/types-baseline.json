@@ -3,7 +3,7 @@
   "TS2554": 1
  },
  "src/agent/change-saves.js": {
-  "TS2339": 9,
+  "TS2339": 7,
   "TS2353": 1
  },
  "src/agent/change-settings-saves.js": {
@@ -69,7 +69,6 @@
   "TS2554": 4
  },
  "src/agent/record-entries.js": {
-  "TS2339": 4,
   "TS2345": 2
  },
  "src/agent/steps/app.js": {
@@ -134,9 +133,6 @@
  "src/features/app-switch.js": {
   "TS2353": 1
  },
- "src/features/author-slips.js": {
-  "TS2322": 1
- },
  "src/features/backups.js": {
   "TS2345": 2
  },
@@ -154,14 +150,14 @@
   "TS2339": 4
  },
  "src/features/bigcartel.js": {
-  "TS2353": 4,
+  "TS2353": 3,
   "TS2362": 1,
   "TS2363": 1,
   "TS2365": 1
  },
  "src/features/book-expenses.js": {
   "TS2322": 1,
-  "TS2339": 4,
+  "TS2339": 1,
   "TS2810": 1
  },
  "src/features/book-payments.js": {
@@ -230,15 +226,7 @@
   "TS2362": 1,
   "TS2363": 1
  },
- "src/features/gst-return.js": {
-  "TS2322": 1,
-  "TS2339": 1
- },
- "src/features/income-tax.js": {
-  "TS2322": 1
- },
  "src/features/intel.js": {
-  "TS2339": 1,
   "TS2740": 1
  },
  "src/features/inventory-valuation.js": {
@@ -256,9 +244,6 @@
  },
  "src/features/label-refunds.js": {
   "TS2353": 2
- },
- "src/features/ledger-checks.js": {
-  "TS2339": 4
  },
  "src/features/letterhead.js": {
   "TS2345": 1
@@ -278,11 +263,10 @@
   "TS2345": 1
  },
  "src/features/parcel-watch.js": {
-  "TS2339": 1,
-  "TS2353": 1
+  "TS2339": 1
  },
  "src/features/payment-reminders.js": {
-  "TS2353": 7
+  "TS2353": 6
  },
  "src/features/payments-list.js": {
   "TS2345": 2,
@@ -293,17 +277,17 @@
  },
  "src/features/pos.js": {
   "TS2322": 1,
-  "TS2339": 4,
+  "TS2339": 3,
   "TS2353": 2,
   "TS2741": 1
  },
  "src/features/postage-import.js": {
-  "TS2353": 2,
+  "TS2353": 1,
   "TS2739": 1
  },
  "src/features/postage-sweeps.js": {
   "TS2339": 1,
-  "TS2353": 3,
+  "TS2353": 1,
   "TS2741": 1
  },
  "src/features/profit-settings.js": {
@@ -325,10 +309,7 @@
   "TS2741": 8
  },
  "src/features/receipts.js": {
-  "TS2322": 3,
-  "TS2339": 31,
-  "TS2353": 4,
-  "TS2741": 3
+  "TS2339": 4
  },
  "src/features/records-export.js": {
   "TS2322": 5,
@@ -336,7 +317,7 @@
   "TS2363": 1
  },
  "src/features/sales-ledger.js": {
-  "TS2339": 17,
+  "TS2339": 16,
   "TS2345": 2
  },
  "src/features/sheets-bridge.js": {
@@ -356,9 +337,6 @@
  "src/features/shipping-costs.js": {
   "TS2322": 1,
   "TS2345": 1
- },
- "src/features/shipping-followups.js": {
-  "TS2353": 1
  },
  "src/features/shipping-form.js": {
   "TS2339": 6
@@ -385,7 +363,6 @@
   "TS2353": 2
  },
  "src/features/stripe-fees.js": {
-  "TS2353": 1,
   "TS2739": 2
  },
  "src/features/stripe-links.js": {
@@ -401,18 +378,15 @@
  "src/features/stripe-watch.js": {
   "TS2322": 3,
   "TS2339": 5,
-  "TS2353": 3
+  "TS2353": 2
  },
  "src/features/tax-entries.js": {
   "TS2322": 1,
-  "TS2339": 9,
+  "TS2339": 3,
   "TS2365": 1
  },
- "src/features/tax-pack.js": {
-  "TS2322": 1
- },
  "src/features/taxcentre.js": {
-  "TS2339": 6,
+  "TS2339": 1,
   "TS2345": 5,
   "TS2353": 2,
   "TS2358": 1,
@@ -441,8 +415,7 @@
   "TS2339": 1
  },
  "src/lib/ai-key-check.js": {
-  "TS2339": 1,
-  "TS2353": 1
+  "TS2339": 1
  },
  "src/lib/app-search.js": {
   "TS2339": 1
@@ -500,7 +473,6 @@
   "TS2339": 1
  },
  "src/lib/bank-watch.js": {
-  "TS2353": 1,
   "TS2741": 1
  },
  "src/lib/bigcartel-ledger-gap.js": {
@@ -552,14 +524,11 @@
   "TS2339": 3,
   "TS2554": 3
  },
- "src/lib/device-space.js": {
-  "TS2353": 1
- },
  "src/lib/earnings.js": {
   "TS2345": 1
  },
  "src/lib/expense-categories.js": {
-  "TS2339": 4
+  "TS2339": 2
  },
  "src/lib/expense-totals.js": {
   "TS2339": 10
@@ -613,7 +582,7 @@
   "TS2339": 6
  },
  "src/lib/ledger-checks.js": {
-  "TS2339": 34,
+  "TS2339": 33,
   "TS2353": 4
  },
  "src/lib/market-day.js": {
@@ -630,7 +599,7 @@
   "TS2554": 2
  },
  "src/lib/openrouter-chat.js": {
-  "TS2339": 11
+  "TS2339": 10
  },
  "src/lib/order-parcel-prefill.js": {
   "TS2339": 4
@@ -716,7 +685,6 @@
   "TS2363": 3
  },
  "src/lib/subscription-watch.js": {
-  "TS2353": 1,
   "TS2739": 1,
   "TS2741": 1
  },
@@ -744,10 +712,7 @@
   "TS2339": 2
  },
  "src/lib/vertex-chat.js": {
-  "TS2339": 11
- },
- "src/lib/watch-schedule.js": {
-  "TS2339": 1
+  "TS2339": 7
  },
  "src/lib/website-link.js": {
   "TS2339": 8,
@@ -770,13 +735,13 @@
  "src/main.js": {
   "TS1345": 2,
   "TS2322": 17,
-  "TS2339": 106,
-  "TS2345": 7,
+  "TS2339": 96,
+  "TS2345": 6,
   "TS2353": 13,
   "TS2362": 9,
   "TS2363": 3,
   "TS2365": 17,
-  "TS2488": 3,
+  "TS2488": 2,
   "TS2554": 3,
   "TS2559": 1,
   "TS2739": 1,

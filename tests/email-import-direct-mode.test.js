@@ -2,12 +2,12 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
+import { extractDecl } from './helpers/extract-decl.js';
 import { readStyles } from './helpers/styles.js';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const html = readFileSync(path.join(root, 'index.html'), 'utf8');
 const styles = readStyles();
-const receipts = readFileSync(path.join(root, 'src/features/receipts.js'), 'utf8');
 
 test('email importer has a separate Gmail no-AI mode and a scrollable results list', () => {
   expect(html).toMatch(/id="email-tab-direct"[\s\S]*?Gmail Import/);
@@ -24,7 +24,7 @@ test('email importer has a separate Gmail no-AI mode and a scrollable results li
 });
 
 test('direct Gmail import archives originals without using the AI extraction path', () => {
-  const directImport = receipts.match(/async function importDirectGmailEmails\(\)\s*\{([\s\S]*?)\n\}\s*\n\s*async function importEmailReceiptDrafts\(/)?.[1] || '';
+  const directImport = extractDecl('importDirectGmailEmails');
   expect(directImport).toContain('_fetchEmailContent');
   expect(directImport).toContain('_saveDraftReceiptFiles');
   expect(directImport).toContain('amountUnknown: true');

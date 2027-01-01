@@ -390,7 +390,11 @@ export async function runOpenRouterTurn({
 
 const NO_PROVIDER = /no endpoints found|no available providers?|provider.*(?:unavailable|support)/i;
 
-/** Read structured text, images or PDFs using the same saved backup as chat. */
+/**
+ * Read structured text, images or PDFs using the same saved backup as chat.
+ * @param {{apiKey?: string, model?: string, parts?: import('./vertex-chat.js').AiPart[], schema?: object,
+ *   maxOutputTokens?: number, signal?: AbortSignal, fetchImpl?: typeof fetch}} [ask]
+ */
 export async function runOpenRouterRead({
   apiKey, model = DEFAULT_OPENROUTER_MODEL, parts = [], schema,
   maxOutputTokens = 8192, signal, fetchImpl = fetch,

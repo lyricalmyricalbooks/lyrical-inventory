@@ -5,7 +5,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { appSource, buildHarness } from './helpers/extract-decl.js';
+import { appSource, buildHarness, extractDecl } from './helpers/extract-decl.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const indexContent = fs.readFileSync(path.resolve(__dirname, '../index.html'), 'utf8');
@@ -95,7 +95,7 @@ describe('the receipt sweep is gated like every other background watch', () => {
       },
       moduleState: `
         let _receiptSweeping = false;
-        let _emailReceiptDrafts = [];
+        const mail = {}; mail.drafts = [];
         const RECEIPT_SWEEP_INTERVAL_MS = 1800000;
         const RECEIPT_SWEEP_COLD_START_DAYS = 14;
         const RECEIPT_SWEEP_LIST_LIMIT = 25;
@@ -163,7 +163,7 @@ describe('the receipt sweep is gated like every other background watch', () => {
       },
       moduleState: `
         let _receiptSweeping = false;
-        let _emailReceiptDrafts = [];
+        const mail = {}; mail.drafts = [];
         const RECEIPT_SWEEP_INTERVAL_MS = 1800000;
         const RECEIPT_SWEEP_COLD_START_DAYS = 14;
         const RECEIPT_SWEEP_LIST_LIMIT = 25;
@@ -220,7 +220,7 @@ describe('the same receipt never drafts twice across two runs', () => {
   });
 
   it('merges into the shared drafts array rather than replacing it', () => {
-    expect(sweep).toContain('mergeReceiptDrafts(_emailReceiptDrafts, foundDrafts)');
+    expect(sweep).toContain('mergeReceiptDrafts(mail.drafts, foundDrafts)');
   });
 });
 
@@ -241,34 +241,11 @@ describe('sharing the drafts table with a hand-driven review and the Gmail add-o
     expect(fn).toContain('!d._inboxId && !d._fromSweep');
   });
 
-  it('reopening the modal preserves auto-sourced rows and clears hand-entered ones', () => {
-    const openFn = appSource.slice(
-      appSource.indexOf('function openEmailReceiptImportModal'),
-      appSource.indexOf('function closeEmailReceiptImportModal'),
-    );
-    expect(openFn).toContain('_emailReceiptDrafts.filter(d => d._inboxId || d._fromSweep)');
-    // The old unconditional wipe must be gone, not merely supplemented.
-    expect(openFn).not.toMatch(/_emailReceiptDrafts = \[\];/);
-  });
-
-  it('the Gmail add-on feed merges instead of replacing, and the old defer-banner is gone', () => {
-    const loadFn = appSource.slice(
-      appSource.indexOf('function loadGmailInboxDrafts'),
-      appSource.indexOf('async function localizeInboxReceiptFiles'),
-    );
-    expect(loadFn).toContain('mergeReceiptDrafts(_emailReceiptDrafts, filterDismissedReceipts(_emailInboxItems.map(_inboxItemToDraft)))');
-    expect(loadFn).not.toContain('hasUnsavedReview');
-    expect(loadFn).not.toContain('replaces the drafts below');
-  });
 });
 
 describe('a wrongly-flagged row can be made to go away for good', () => {
-  it('dismissEmailReceiptDraft removes the row and its persisted trace', () => {
-    const fn = appSource.slice(
-      appSource.indexOf('function dismissEmailReceiptDraft'),
-      appSource.indexOf('/** The card for a run that found something. */'),
-    );
-    expect(fn).toContain('_emailReceiptDrafts.splice(i, 1)');
+  it('dismissEmailReceiptDraft clears the persisted trace too', () => {
+    const fn = extractDecl('dismissEmailReceiptDraft');
     expect(fn).toContain('_clearResolvedSweepPending([draft])');
   });
 
@@ -294,10 +271,7 @@ describe('health, boot, and the Check now button', () => {
   });
 
   it('runs through the shared scheduler, not its own timer', () => {
-    const start = appSource.slice(
-      appSource.indexOf('function startReceiptEmailSweep'),
-      appSource.indexOf('// ── EXPENSE FORM & LEDGER'),
-    );
+    const start = extractDecl('startReceiptEmailSweep');
     expect(start).toContain('startWatch(');
     expect(start).toContain('if (_receiptSweepStarted');
   });

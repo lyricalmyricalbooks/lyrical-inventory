@@ -69,6 +69,10 @@ export function effectiveInterval(baseMs, backoffMs = 0) {
  * Returns a stop function. Guarding against a second start is the caller's, so
  * that a watch which has already armed does not silently double every timer and
  * listener it owns.
+ *
+ * @param {() => void} poll
+ * @param {{intervalMs?: number, win?: Window | null, doc?: Document | null, immediate?: boolean}} [opts]
+ * @returns {() => void}
  */
 export function startWatch(poll, {
   intervalMs,

@@ -114,6 +114,33 @@ export interface StockTransfer {
 }
 
 /** A book's whole saved state (states[bookId]). */
+/** One cost: on a book's own Expenses page, or in the Tax Centre's business expenses. */
+export interface ExpenseRow {
+  id?: number;
+  desc?: string;
+  vendor?: string;
+  cat?: string;
+  currency?: string;
+  amount?: number;
+  /** Worth in the home currency; empty while no rate is known (`fxMissing`). */
+  baseAmount?: number | null;
+  fxRate?: number | null;
+  fxMissing?: boolean;
+  date?: string;
+  ref?: string;
+  /** Where the receipt's file is kept; more than one is joined by receipt-storage.js. */
+  receipt?: string;
+  /** Set while the receipt's file waits in the cloud to come down to the receipt folder. */
+  receiptCloudAt?: string;
+  gst?: NumberLike;
+  trip?: string;
+  voided?: boolean;
+  deleted?: boolean;
+  // The screens that file a cost add fields of their own.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  [key: string]: any;
+}
+
 export interface BookState {
   stock?: number;
   authorStock?: number;
@@ -126,6 +153,7 @@ export interface BookState {
   stores?: Store[];
   ledger?: LedgerRow[];
   doneIds?: string[];
+  expenses?: ExpenseRow[];
   invoices?: Array<Record<string, unknown>>;
   invoiceSeq?: number;
   [key: string]: unknown;

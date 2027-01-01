@@ -63,7 +63,7 @@ export function ruleMatches(rule, text) {
  * @param {{vendor?: string, description?: string}} subject
  * @param {{allowed?: string[]|null}} [opts]  only categories this form offers;
  *   a rule pointing anywhere else is skipped rather than half-applied
- * @returns {{rule: object, category: string}|null}
+ * @returns {{rule: {match: string, cat: string}, category: string}|null}
  */
 export function findExpenseRule(rules, subject, { allowed = null } = {}) {
   const text = [subject?.vendor, subject?.description].filter(Boolean).join(' \u0000 ');
