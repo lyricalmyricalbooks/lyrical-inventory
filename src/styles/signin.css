@@ -14,7 +14,7 @@
 #pw-gate .pw-inner { flex: 1; border: 1px solid rgba(242,237,225,0.45); display: flex; flex-direction: column; padding: clamp(22px,min(4vw,4vh),56px); position: relative }
 #pw-gate .pw-corner-label { position: absolute; top: clamp(12px,2vw,20px); right: clamp(16px,2.5vw,28px) }
 #pw-gate .pw-tag-row { margin-top: 14px }
-#pw-gate .pw-marker { font-family: var(--os-font); font-size: clamp(20px,2.4vw,30px); letter-spacing: 0.04em; color: #0c0b0a; background: #f2ede1; padding: 3px 16px; display: inline-block; transform: rotate(-3deg) }
+#pw-gate .pw-marker { font-family: 'Permanent Marker', cursive; font-size: clamp(20px,2.4vw,30px); letter-spacing: 0.04em; color: #0c0b0a; background: #f2ede1; padding: 3px 16px; display: inline-block; transform: rotate(-3deg) }
 #pw-gate .pw-band { flex: 1 1 auto; min-height: clamp(64px,10vh,120px); position: relative; margin: clamp(16px,3vh,52px) 0; overflow: hidden; border-top: 2px solid rgba(242,237,225,0.25); border-bottom: 2px solid rgba(242,237,225,0.25); display: flex; align-items: center }
 #pw-gate .pw-band-stripe { position: absolute; left: -60px; width: 140%; background: #f2ede1; transform: rotate(-7deg) }
 #pw-gate .pw-band-stripe-1 { top: 42%; height: 22px }
