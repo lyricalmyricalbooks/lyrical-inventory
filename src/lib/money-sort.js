@@ -46,17 +46,19 @@ const isOpen = (/** @type {any} */ l) => !l.locked && (l.place === 'waiting' || 
  * Everything to answer, each thing once: what one press can answer comes first, then the newest. `skip` holds the ids put off for now, which go to the end; `sure` the
  * bank lines one press already covers, which are left out.
  * @param {{ lines?: any[], reviews?: any[], payments?: any[], sure?: Set<string>, skip?: string[] }} from
- * @returns {{ id: string, kind: 'charge' | 'deposit' | 'receipt' | 'label' | 'double' | 'payment', date: string, name: string, amount: number, currency: string, line?: any, review?: any, pay?: any }[]}
+ * @returns {{ id: string, kind: 'charge' | 'deposit' | 'receipt' | 'label' | 'double' | 'payment', date: string, name: string, amount: number, currency: string, line?: any, review?: any, filed?: any, pay?: any }[]}
  */
 export function toSort({ lines = [], reviews = [], payments = [], sure = new Set(), skip = [] }) {
   const open = lines.filter((l) => isOpen(l) && !sure.has(l.id));
   const waiting = reviews.filter((r) => r.kind === 'receipt' && !r.duplicate);
   const pairs = receiptsForCharges(open.filter((l) => l.out && !l.maybe && !l.bill), waiting);
   const paired = new Set([...pairs.values()].map((r) => r.key));
+  // A receipt for a charge that is a cost already is that cost's proof, never a second cost.
+  const filed = new Map([...receiptsForCharges(lines.filter((l) => l.out && !isOpen(l) && l.as === 'business'), reviews.filter((r) => r.kind === 'receipt' && !paired.has(r.key)))].map(([id, r]) => [r.key, lines.find((l) => l.id === id)]));
   /** @type {any[]} */
   const all = [
     ...open.map((l) => ({ id: `line:${l.id}`, kind: l.out ? 'charge' : 'deposit', date: l.date, name: l.name, amount: l.amount, currency: l.currency, line: l, review: pairs.get(l.id) || null })),
-    ...reviews.filter((r) => !paired.has(r.key)).map((r) => ({ id: `review:${r.key}`, kind: r.kind, date: r.draft?.date || r.date || '', name: r.draft?.vendor || r.title, amount: r.draft?.amountUnknown ? 0 : Number(r.draft?.amount) || 0, currency: String(r.draft?.currency || 'CAD').toUpperCase(), review: r })),
+    ...reviews.filter((r) => !paired.has(r.key)).map((r) => ({ id: `review:${r.key}`, kind: r.kind, date: r.draft?.date || r.date || '', name: r.draft?.vendor || r.title, amount: r.draft?.amountUnknown ? 0 : Number(r.draft?.amount) || 0, currency: String(r.draft?.currency || 'CAD').toUpperCase(), review: r, filed: filed.get(r.key) || null })),
     ...payments.map((p) => ({ id: `pay:${p.id}`, kind: 'payment', date: p.date, name: p.customer || p.description || 'A card payment', amount: Number(p.amount) || 0, currency: p.currency, pay: p })),
   ];
   const at = (/** @type {any} */ x) => skip.indexOf(x.id);
@@ -84,8 +86,10 @@ export function questionFor(x, bookTitle = '') {
   if (x.kind === 'deposit') return x.line.maybe ? { ask: `Is this ${x.line.maybe.label}?`, yes: 'Yes, it is', how: 'deposit', file: '' } : { ask: 'Where did this money come from?', yes: '', how: '', file: '' };
   if (x.kind === 'receipt') {
     const r = x.review;
+    if (x.filed) return { ask: 'Is this the receipt for that charge? You already filed it.', yes: 'Yes, keep it there', how: 'onto', file: '' };
     if (r.subscription && !r.subscription.needsAnswer && !r.subscription.ambiguous) return { ask: `Is this the receipt for ${r.subscription.name}?`, yes: 'Yes, keep it there', how: 'file', file: '' };
     if (r.state === 'needs-you' || r.shippo?.needsChoice) return { ask: 'The app couldn’t read all of this one. What is it?', yes: '', how: '', file: '' };
+    if (r.duplicate) return { ask: 'This cost is in your books already. Keep the receipt with it?', yes: 'Yes, keep it there', how: 'file', file: '' };
     return { ask: `Is this ${r.draft?.category || 'a business cost'}${onBook}?`, yes: 'Yes, file it', how: 'file', file: r.draft?.category || '' };
   }
   if (x.kind === 'double') return { ask: 'Is this the same cost counted twice?', yes: 'Yes, merge them', how: 'merge', file: '' };

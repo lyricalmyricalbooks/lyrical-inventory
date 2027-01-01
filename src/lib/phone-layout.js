@@ -151,6 +151,7 @@ function enhanceSections(nav) {
       // A leading emoji is decoration the phone hides; the option is the words.
       const words = button.cloneNode(true);
       words.querySelectorAll('.lead-emoji').forEach(el => el.remove());
+      words.querySelectorAll('[class*="badge"]').forEach(el => { el.textContent = el.style.display === 'none' || !el.textContent.trim() ? '' : ` (${el.textContent.trim()})`; });
       const option = new Option(words.textContent.trim(), String(index));
       option.disabled = button.disabled || button.hidden || button.style.display === 'none';
       option.selected = button.classList.contains('active') || button.getAttribute('aria-selected') === 'true';

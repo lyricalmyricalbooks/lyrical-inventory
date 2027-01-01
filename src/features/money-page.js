@@ -6,12 +6,13 @@ import { localDay } from '../lib/calendar-day.js';
 import { draw } from '../lib/draw.js';
 import { on } from '../lib/actions.js';
 import { AUTO_SAVES, autoHtml } from './money-auto.js';
-import { IN_LOOKS, IN_SAVES, inHtml } from './money-in.js';
+import { IN_LOOKS, IN_SAVES, inHtml, readOwing } from './money-in.js';
 import { moneyPart, renderMoneyStrip, setMoneyWaiting } from './money-nav.js';
 import { OUT_LOOKS, outHtml } from './money-out.js';
-import { SORT_LOOKS, SORT_SAVES, sortHtml } from './money-sorting.js';
+import { SORT_LOOKS, SORT_SAVES, frontOfSorting, sortHtml } from './money-sorting.js';
 import { M, clearPicks, say } from './money-state.js';
-import { esc } from './money-parts.js';
+import { costsWithoutReceipt, sumsOf } from '../lib/money-figures.js';
+import { costsNow, esc, moneys } from './money-parts.js';
 import { loadPaymentsQuietly } from './payments-piles.js';
 import { updateMoneyBadges } from './todo-screens.js';
 
@@ -41,11 +42,22 @@ export function renderMoney() {
   renderMoneyStrip();
   if (part === 'sort') void loadPaymentsQuietly().then((/** @type {any} */ came) => { if (came) renderMoney(); });
 }
-M.redraw = renderMoney;
+const redraw = () => { renderMoney(); M.watch?.(); };
+M.redraw = redraw;
+
+/** What the phone's Money tab shows of this page. It asks again each time `changed` is called. @param {(said: typeof M.said) => void} changed */
+export function moneyFront(changed) {
+  M.month ||= localDay().slice(0, 7);
+  M.watch = () => { const said = M.said; if (said) say(''); changed(said); };
+  const front = frontOfSorting();
+  setMoneyWaiting(M.waiting);
+  void loadPaymentsQuietly().then((/** @type {any} */ came) => { if (came) redraw(); });
+  return { ...front, waiting: M.waiting, busy: M.busy, ready: !!M.hand || M.failed, owed: moneys(sumsOf(readOwing())), noReceipt: costsWithoutReceipt(costsNow()).length };
+}
 
 /** Every press on the page. @param {string} what @param {...any} args */
 export async function moneyPress(what, ...args) {
-  if (LOOKS[what]) { LOOKS[what](...args); renderMoney(); return; }
+  if (LOOKS[what]) { LOOKS[what](...args); redraw(); return; }
   const save = what === 'undo' ? M.said?.undo : SAVES[what];
   if (!save || M.busy) return;
   M.busy = true;
@@ -62,6 +74,6 @@ export async function moneyPress(what, ...args) {
   } finally {
     M.busy = false;
     $('money-body')?.removeAttribute('aria-busy');
-    renderMoney();
+    redraw();
   }
 }

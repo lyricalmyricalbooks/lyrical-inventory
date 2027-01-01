@@ -33,6 +33,8 @@ export const M = {
   /** How many costs are listed. */
   most: 12,
   redraw: () => {},
+  /** The phone's own Money tab, told when something changed. @type {null | (() => void)} */
+  watch: null,
 };
 
 /** The bank check's working, asked for once. The page draws without it and again when it arrives. */

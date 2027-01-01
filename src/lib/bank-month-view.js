@@ -18,9 +18,9 @@ const from = line => (/\be-?transfer\b/i.test(line.description || '') ? 'e-trans
 const signed = line => (line.amount < 0 ? `+${money(-line.amount, line.currency)}` : money(line.amount, line.currency));
 const AS = { personal: 'Personal', transfer: 'Transfer', cash: 'Business cash' };
 
-/** The black, white and small words of the four steps. */
+/** The four steps, on the month's own tile: how many are left in each, or a tick. */
 export function monthSteps(plan, active, currency, mode = 'off') {
-  const step = (id, title, count, left, done) => `<button type="button" class="bm-step" data-bank-step="${id}" aria-pressed="${active === id}">
+  const step = (id, title, count, left, done) => `<button type="button" class="bm-step${count ? '' : ' is-done'}" data-bank-step="${id}" aria-pressed="${active === id}">
       <span class="bm-step-name">${title}</span>
       ${count ? `<strong>${count}</strong>` : `<strong class="bm-step-ok">${moreIconHtml('check')}</strong>`}
       <span class="bm-step-note">${esc(count ? left : done)}</span></button>`;

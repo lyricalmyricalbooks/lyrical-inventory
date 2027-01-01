@@ -139,7 +139,7 @@ import {
 } from '../features/payment-reminders.js';
 import {
   reconCancelKey, reconcileApplyOrder, reconcileDismiss, reconcileOpenInvoice, reconcileRecordSale, reconcileSync, reconcileUndo, reconClearFilters,
-  reconEditKey, reconOnFilter, reconUpdateDefaults, renderReconcile, stripeSubNavKeydown, switchStripeSubTab,
+  reconEditKey, reconOnFilter, reconUpdateDefaults, renderReconcile, switchStripeSubTab,
 } from '../features/payments-list.js';
 import {
   closePosBookModal, copyPosBookLink, downloadPosBookQR, generatePosBookStripeLink, openPosBookModal, _posSlugId, removeCurrentPosBook,
@@ -191,6 +191,7 @@ import {
   updateStockTransferPreview,
 } from '../features/stock-transfer.js';
 import { openMoney } from '../features/money-nav.js';
+import { openStripeFees, setStripeKeptYear } from '../features/stripe-kept.js';
 import { openStripeWorklistFromAlert, toggleStripePaidNotify, toggleStripeSaleAuto } from '../features/stripe-auto-sales.js';
 import {
   aggregateStripeTransactions, clearStoredStripeKey, downloadStripeFeesAuditCSV, fetchStripeFeesByYear, fetchStripeTransactions,
@@ -400,7 +401,7 @@ function nameMoney() {
   });
   exposeToPage({
     reconCancelKey, reconcileApplyOrder, reconcileDismiss, reconcileOpenInvoice, reconcileRecordSale, reconcileSync, reconcileUndo, reconClearFilters,
-    reconEditKey, reconOnFilter, reconUpdateDefaults, renderReconcile, stripeSubNavKeydown, switchStripeSubTab,
+    reconEditKey, reconOnFilter, reconUpdateDefaults, renderReconcile, switchStripeSubTab,
   });
   exposeToPage({
     closePosBookModal, copyPosBookLink, downloadPosBookQR, generatePosBookStripeLink, openPosBookModal, _posSlugId, removeCurrentPosBook,
@@ -444,7 +445,7 @@ function nameMoney() {
     onStockTransferQtyChange, openStockTransferModal, setStockTransferDirection, stepStockTransfer, submitStockTransfer,
     updateStockTransferPreview,
   });
-  exposeToPage({ openMoney });
+  exposeToPage({ openMoney, openStripeFees, setStripeKeptYear });
   exposeToPage({ openStripeWorklistFromAlert, toggleStripePaidNotify, toggleStripeSaleAuto });
   exposeToPage({
     aggregateStripeTransactions, clearStoredStripeKey, downloadStripeFeesAuditCSV, fetchStripeFeesByYear, fetchStripeTransactions,

@@ -56,11 +56,13 @@ function coverStackHtml(ids) {
 }
 
 /** Pick a book by its cover: buttons that set the dropdown `selectId` (features/phone-forms.js). Eight at most, the ones in
- *  `first` before the others; with a longer catalogue the dropdown stays in view for the rest. */
-function bookPickHtml(selectId, chosen = '', first = []) {
+ *  `first` before the others; with a longer catalogue the dropdown stays in view for the rest. `large` shows the whole cover. 
+ *  @param {string} selectId @param {string} [chosen] @param {string[]} [first] @param {'small' | 'large'} [size] */
+function bookPickHtml(selectId, chosen = '', first = [], size = 'small') {
   const ids = [...new Set([chosen, ...first, ...BOOK_LIST.map(b => b.id)])].filter(id => BOOKS[id]).slice(0, 8);
-  return `<div class="bn-pick" role="group" aria-label="Pick the book">${ids.map(id =>
-    `<button type="button" aria-pressed="${id === chosen}" data-pick-book="${escapeHtml(id)}" ${on.click('pickBook', selectId, id)}>${bookCoverHtml(id, 'small')}<span>${escapeHtml(BOOKS[id].title)}</span></button>`).join('')}</div>`;
+  const large = size === 'large';
+  return `<div class="bn-pick${large ? ' mp-covers' : ''}" role="group" aria-label="Pick the book">${ids.map(id =>
+    `<button type="button" aria-pressed="${id === chosen}" data-pick-book="${escapeHtml(id)}"${large ? ` aria-label="${escapeHtml(BOOKS[id].title)}"` : ''} ${on.click('pickBook', selectId, id)}>${bookCoverHtml(id, size)}${large ? '' : `<span>${escapeHtml(BOOKS[id].title)}</span>`}</button>`).join('')}</div>`;
 }
 
 /** Whether every book fits on the buttons, so the dropdown has nothing to add. */

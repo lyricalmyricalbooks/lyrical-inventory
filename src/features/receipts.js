@@ -107,6 +107,7 @@ export {
   reviewableReceiptDrafts, settleSubscriptionDouble, syncShippoForReview, updateEmailInboxBadge,
 } from './receipt-review.js';
 export { fileOnTheirOwn, receiptsThatFile, undoFiledReceipt } from './receipt-jobs.js';
+export { putReceiptOnCost } from './receipt-onto-cost.js';
 export { fileWithUndo, takeReceiptBack, whyReceiptStays } from './receipt-undo.js';
 export { _runReceiptScan, clearReceiptScanReview } from './receipt-scan.js';
 export {

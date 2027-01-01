@@ -1,7 +1,10 @@
 // The small pictures of the Money page: a till receipt, a bank card, a book cover of any size, a switch, and how a sum is written.
-import { BOOKS, BOOK_LIST } from '../core/store.js';
+import { BOOKS, BOOK_LIST, states } from '../core/store.js';
+import { TAX_CENTER } from '../core/tax-book.js';
+import { isTestBookId } from '../core/test-books.js';
 import { now, on } from '../lib/actions.js';
 import { localDay } from '../lib/calendar-day.js';
+import { allCanonicalExpenses } from '../lib/expense-categories.js';
 import { escapeHtml as esc } from '../lib/html.js';
 import { fmt, fmtWhole } from '../lib/money.js';
 import { moreIconHtml } from '../lib/more-icons.js';
@@ -42,6 +45,9 @@ export const row = ({ pic = '', name, line = '', end = '', more = '', cls = '', 
   const inside = `${pic}<span class="mp-row-txt"><b>${esc(name)}</b>${line ? `<small>${esc(line)}</small>` : ''}</span>${end ? `<span class="mp-sum">${esc(end)}</span>` : ''}`;
   return `<li class="mp-row ${cls}">${does ? `<button type="button" class="mp-row-press" ${does}>${inside}</button>` : inside}${more}</li>`;
 };
+
+/** Every cost that counts: the press's own and each real book's. */
+export const costsNow = () => allCanonicalExpenses({ taxCenter: TAX_CENTER, states }).filter((e) => !e._bookId || (BOOKS[e._bookId] && !isTestBookId(e._bookId)));
 
 /** A till receipt with the shop and the total on it. */
 export const paperHtml = (/** @type {string} */ name, /** @type {string} */ sum, cls = '') => `<span class="mp-paper ${cls}" aria-hidden="true"><b>${esc(name)}</b><i></i><i></i><i></i><i></i><strong>${esc(sum)}</strong></span>`;

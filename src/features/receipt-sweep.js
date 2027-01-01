@@ -124,7 +124,7 @@ export function openReceiptSweepReviewFromAlert(event) {
  * something irrelevant to show up. One click and it's gone for good, not
  * back on the next run.
  */
-export async function dismissEmailReceiptDraft(i) {
+export async function dismissEmailReceiptDraft(i, { quiet = false } = {}) {
   const draft = mail.drafts[i];
   if (!draft) return;
   if (!rememberDismissedReceipt(draft)) {
@@ -141,7 +141,7 @@ export async function dismissEmailReceiptDraft(i) {
   writePersistedEmailReceiptDrafts(mail.drafts);
   screens.renderEmailReceiptDrafts(mail.drafts);
   screens.updateEmailInboxBadge();
-  showToast('Receipt discarded. It will stay out of this inbox.', 'ok');
+  if (!quiet) showToast('Receipt discarded. It will stay out of this inbox.', 'ok');
 }
 
 /**

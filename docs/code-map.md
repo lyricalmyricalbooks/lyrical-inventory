@@ -47,7 +47,7 @@ The phone app: its own screens below 769px.
 - `index.js` The phone app: Today, Books, Shops and Money along the bottom, and Sell one tap away. phone-door.js fetches it on a phone
 - `invoice.js` One invoice: who owes it, what is on it, and the next thing to do with it
 - `kit.js` The parts every phone screen is made of, as text for the page
-- `money.js` Money: what was kept this month, receipts to file, invoices, and what each artist is owed
+- `money.js` Money: the first thing to sort, what you are owed, what was kept this month, invoices, and what each artist is owed
 - `more.js` Everything else: every tool the desktop has, by name; what runs out; and the fairs
 - `nav.js` Moving around the phone app
 - `orders.js` Website orders: what came in by itself, older ones found in the email, and the check that every book's records are where they belong
@@ -214,6 +214,7 @@ One file per screen or job.
 - `expense-form.js` The expense form, and dropping a receipt file on it
 - `fair-kit.js` Fair kit — the paper a stall needs: the packing list, the price sign, the pay-by-phone codes and the tally sheet, and the one window they print from
 - `fair-setup.js` Fair set-up: the register's "Fair kit" page
+- `find-receipts.js` The one way to the receipt finder, from any page that shows a missing receipt
 - `gmail-receipts.js` Searching Gmail for receipts, ticking emails, previewing them, and saving their files without the assistant
 - `gratuity.js` Gifted copies: logging one, and filling in the cost of gifts logged before costs were kept
 - `gst-return.js` Tax Centre › Year end › GST/HST: the return on the CRA's own lines, with the sales and receipts behind each one, and a list of receipts whose tax was never written down
@@ -276,6 +277,7 @@ One file per screen or job.
 - `parcel-watch.js` Following posted parcels to the door, and saying when one arrives or is stuck
 - `payment-qr.js` QR codes people scan to pay: one book's code with its own price and currency, every book's on the QR codes page, and the author's own
 - `payment-reminders.js` Chasing a late invoice: the automatic reminder, the heads-up the day before, the review list, the test email, and the by-hand buttons on an invoice
+- `payments-cards.js` What a card payment looks like on the Stripe page: the one that needs a book, the ones behind it, the ones the app worked out, and the ones that are done
 - `payments-list.js` The Payments page: which Stripe payments have not yet made it into the books
 - `payments-piles.js` The Stripe payments in their piles: waiting for a book, worked out by the app, and done
 - `pending-expenses.js` Costs still to confirm: adding, snoozing and confirming them
@@ -322,7 +324,9 @@ One file per screen or job.
 - `receipt-finder.js` Receipts found in Gmail: opening the page, and the services other screens ask it for
 - `receipt-folder.js` The receipt folder on this computer: connecting it, asking for permission again, and relinking files it lost
 - `receipt-jobs.js` Receipts that file themselves, once the owner has said yes to it: complete, under the limit, and from a shop filed the same way every time
+- `receipt-onto-cost.js` A receipt that waits for a yes goes onto a cost that is already in the books, instead of being filed as a second one
 - `receipt-organizer.js` Loose scans in the receipt folder: reading them and filing each one with its expense
+- `receipt-overview.js` The first page of Receipts: the costs with no receipt, the newest ones you have, and where they are all kept. receipt-vault.js draws the full set of pictures and the viewer
 - `receipt-reclaim.js` Moving receipts from the cloud to this computer's folder, and the list of uploads still waiting
 - `receipt-review.js` Receipts waiting for a yes: what is a duplicate, and what belongs to a subscription or a postage label already filed
 - `receipt-scan.js` Scanning one receipt into the expense form, and the review of what it read
@@ -367,6 +371,7 @@ One file per screen or job.
 - `stripe-fees-read.js` Reading every charge and fee from Stripe, and adding them up by month
 - `stripe-fees-view.js` The page of Stripe fees: its cards, its chart and its table
 - `stripe-fees.js` Stripe’s fees, year by year: fetching them, and the page they are on
+- `stripe-kept.js` What Stripe kept, beside the payments: one year's fees, month by month, and the three things to do with them
 - `stripe-links.js` Making Stripe payment links: one for a book at its list price, one for any amount, and the "Make the link" button in the book form
 - `stripe-payments.js` A Stripe payment and the sale it becomes: reading payments from Stripe, telling what each one is for, what was already recorded or set aside, and writing the sale to the right book
 - `stripe-reversals.js` Card sales whose money went back: refunds and disputes read from Stripe, raised once each, and the publisher's one-tap reversal with its Undo

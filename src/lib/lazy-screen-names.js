@@ -84,7 +84,7 @@ export const TAX_CENTRE_WINDOW_NAMES = [
   'tcShowRecurringCharges', 'tcMoveRecurringDay', 'tcKeepRecurringDay', 'tcOpenSubscriptionsFromAlert',
   'tcReviewSubscriptionDoubles', 'tcCloseSubscriptionDoublesNote', 'setTcLedgerPage', 'dismissReceiptNotice',
   'resetDismissedReceiptNotices', 'switchTaxCenterSubTab', 'switchReceiptsSubTab', 'receiptsSubNavKeydown',
-  'renderReceiptsPage', 'tcSubNavKeydown', 'tcFilterLedgerByReceiptStorage', 'openTaxSeasonPreflightModal',
+  'renderReceiptsPage', 'tcSubNavKeydown', 'tcFilterLedgerByReceiptStorage', 'findReceiptsInEmail', 'showEveryMissingReceipt', 'openTaxSeasonPreflightModal',
   'tcJumpToFixPreflightIssues', 'executeFullTaxSeasonExport', 'tcSetVaultView', 'tcGallerySearchInput',
   'tcGalleryFilterChange', '_tcRenderReceiptGallery', 'setTcGalleryPage', 'openReceiptLightbox', 'tcLightboxZoom',
   'tcLightboxRotate', 'tcLightboxReset', 'tcLightboxNav', 'tcExpenseRowDragOver', 'tcExpenseRowDragLeave', 'tcExpenseRowDrop',

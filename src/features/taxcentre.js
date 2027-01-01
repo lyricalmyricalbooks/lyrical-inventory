@@ -84,6 +84,8 @@ export {
   setTcGalleryPage, tcGalleryFilterChange, tcGallerySearchInput, tcLightboxNav, tcLightboxReset, tcLightboxRotate,
   tcLightboxZoom, tcSetVaultView,
 } from './receipt-vault.js';
+export { findReceiptsInEmail } from './find-receipts.js';
+export { showEveryMissingReceipt } from './receipt-overview.js';
 export { executeFullTaxSeasonExport, openTaxSeasonPreflightModal, tcJumpToFixPreflightIssues } from './tax-preflight.js';
 export {
   _tcBuildCashFlowChart, _tcCashFlowBucketRows, _tcDeltaChip, _tcRenderCashFlowSummary,

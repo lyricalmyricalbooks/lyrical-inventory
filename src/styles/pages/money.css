@@ -9,54 +9,8 @@
 .mp-col { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: var(--os-gap); min-width: 0 }
 .mp-col > :only-child { grid-row: 1 / -1 }
 
-/* A tile, and what is on it. */
-.mp-tile { position: relative; min-width: 0; padding: 24px; border-radius: var(--os-r-tile); background: var(--os-tile); color: var(--os-ink); --on: var(--os-inset); --soft: var(--os-second) }
-.mp-tile:is(.is-apricot, .is-mint, .is-sky) { --on: color-mix(in srgb, var(--os-tile) 62%, transparent); --soft: color-mix(in srgb, var(--os-ink) 78%, transparent) }
-.mp-tile.is-apricot { background: var(--os-apricot) }
-.mp-tile.is-mint { background: var(--os-mint) }
-.mp-tile.is-sky { background: var(--os-sky) }
-.mp-tile.is-ink { background: var(--os-rail); color: var(--os-rail-ink); --on: var(--os-rail-lit); --soft: var(--os-rail-text) }
-.mp-tile h3 { color: inherit; overflow-wrap: anywhere }
-/* A cover in the tile's own colour would vanish on it. */
-.mp-tile.is-apricot .bn-cover.is-apricot { background: var(--os-lilac) }
-.mp-tile.is-mint .bn-cover.is-mint { background: var(--os-sky) }
-.mp-tile p { color: var(--soft) }
-.mp-tile :is(.mp-big, .mp-mid, .mp-who) { color: inherit }
-.mp-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px }
-.mp-head.is-end { align-items: flex-end }
-.mp-head > div:first-child { min-width: 0 }
-.mp-big { font: 600 40px/1.05 var(--os-font); letter-spacing: -.035em; overflow-wrap: anywhere; font-variant-numeric: tabular-nums }
-.mp-mid { font: 600 30px/1.1 var(--os-font); letter-spacing: -.03em; overflow-wrap: anywhere }
-.mp-small, .mp-tile p.mp-small { font-size: 13px; color: var(--soft) }
-.mp-who { margin-top: 8px; font-size: 16px; overflow-wrap: anywhere }
-.mp-link { display: inline-flex; align-items: center; min-height: 32px; color: inherit; font: var(--os-button); text-decoration: underline; text-underline-offset: 3px }
-.mp-link:hover { text-decoration-thickness: 2px }
-.mp-tile.is-ink .mp-head .mp-link { min-height: 24px; font-weight: 500; font-size: 13px; color: var(--soft) }
-.mp-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px }
-.mp-acts > .btn { min-height: 48px; padding: 0 22px; font-size: 15px }
-.mp-acts > .mp-plain { margin-left: auto; padding: 0 8px; background: none }
-.mp-acts > .mp-plain:hover { text-decoration: underline; text-underline-offset: 3px }
-.btn.mp-white { background: var(--os-tile) }
-.btn.mp-white:hover { background: var(--os-hover) }
-.mp-empty { display: grid; justify-items: center; gap: 12px; padding: 32px 16px; text-align: center }
 .mp-from { margin: -6px 0 -4px }
 
-/* A list row: a picture, who and why, and a sum. */
-.mp-list { list-style: none; margin-top: 8px }
-.mp-row { display: flex; align-items: center; gap: 12px; min-height: 64px; padding-block: 2px; border-top: 1px solid var(--os-hair) }
-.mp-list > :first-child { border-top: 0 }
-.mp-tile.is-ink .mp-row { min-height: 56px; border-color: var(--os-rail-lit) }
-.mp-row-press { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; align-self: stretch; padding: 10px 0; color: inherit; text-align: left }
-.mp-row-press:hover b { text-decoration: underline; text-underline-offset: 3px }
-.mp-row > .mp-row-txt { padding: 8px 0 }
-.mp-row-txt { display: grid; flex: 1; gap: 2px; min-width: 0 }
-.mp-row-txt > b { font-size: 15px; line-height: 1.3; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden }
-.mp-row-txt > small { font-size: 13px; line-height: 1.35; color: var(--soft); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden }
-.mp-sum { flex: none; font: 600 15px/1.2 var(--os-font); font-variant-numeric: tabular-nums; text-align: right }
-.mp-pic { display: grid; place-items: center; width: 40px; flex: none }
-.mp-row.is-late { margin: 4px -12px; padding: 0 12px; border: 0; border-radius: var(--os-r-small); background: color-mix(in srgb, var(--os-apricot) 32%, var(--os-tile)) }
-.mp-row.is-late small { color: var(--os-text-warn) }
-.mp-row.is-late + .mp-row { border-top: 0 }
 
 /* The charge, its receipt and its book, held together by a dashed line. */
 .mp-pics { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); justify-items: center; gap: 16px; min-height: 290px; margin: 20px 0 24px }
@@ -69,19 +23,9 @@
 .mp-card > span { display: flex; justify-content: space-between; gap: 8px; font-size: 14px }
 .mp-card > span > b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .mp-card > strong { font: 600 24px/1 var(--os-font); letter-spacing: -.02em }
-.mp-paper { position: relative; display: block; width: min(176px, 90%); aspect-ratio: .78; padding: 20px 18px; background: var(--os-tile); transform: rotate(2deg);
-  clip-path: polygon(0 0, 100% 0, 100% 96%, 90% 100%, 80% 96%, 70% 100%, 60% 96%, 50% 100%, 40% 96%, 30% 100%, 20% 96%, 10% 100%, 0 96%) }
-.mp-paper > b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-bottom: 14px; font-size: 16px; line-height: 1.15; overflow-wrap: anywhere }
-.mp-paper > i { display: block; height: 5px; margin-top: 9px; border-radius: var(--os-r-pill); background: color-mix(in srgb, var(--os-ink) 12%, transparent) }
-.mp-paper > i:nth-of-type(1) { width: 55% }
-.mp-paper > i:nth-of-type(3) { width: 82% }
-.mp-paper > i:nth-of-type(4) { width: 68% }
-.mp-paper > strong { position: absolute; inset: auto 18px 28px; padding-top: 8px; border-top: 1px solid var(--os-line); font-size: 19px; letter-spacing: -.02em }
 .mp-paper.is-none { background: var(--os-apricot); clip-path: none; border: 2px dashed color-mix(in srgb, var(--os-ink) 38%, transparent); border-radius: var(--os-r-badge) }
 .mp-pics .bn-cover.is-large { width: min(160px, 100%); transform: rotate(-2deg) }
 .mp-pics .bn-cover.is-large b { font-size: 19px }
-.mp-ask { margin-bottom: 16px; font: 600 24px/1.2 var(--os-font) }
-.mp-head + .mp-ask { margin-top: 24px }
 .mp-tile.is-lead { display: flex; flex-direction: column; min-height: 420px; padding: 28px }
 .mp-tile.is-lead > .mp-pics { flex: 1 }
 .mp-tile.is-lead > p + .mp-acts, .mp-tile.is-lead > :is(p, h3):first-child { margin-top: auto }
@@ -93,19 +37,8 @@
 .mp-change { display: grid; gap: 14px; margin-bottom: 20px }
 .mp-cat { display: grid; gap: 6px; max-width: 340px; font: var(--os-strong) }
 .mp-cat > select { min-height: 48px; background-color: var(--os-tile) }
-.mp-covers { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; max-height: 420px; margin-bottom: 18px; padding: 3px; overflow-y: auto; scrollbar-width: thin }
 .mp-change > .mp-covers { grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); max-height: 250px; margin: 0 -3px }
-.mp-covers > button { display: grid; place-items: center; padding: 14px 8px; border-radius: var(--os-r-small); background: var(--on) }
-.mp-covers > button:hover { background: var(--os-tile) }
-.mp-covers > button[aria-pressed="true"] { background: var(--os-tile); box-shadow: inset 0 0 0 2.5px var(--os-ink) }
-.mp-covers .bn-cover.is-large { width: 100px; padding: 12px 10px 10px 14px }
-.mp-covers .bn-cover.is-large b { font-size: 13px }
 .mp-press { display: grid; place-items: center; width: 60px; aspect-ratio: 2 / 3; border: 2px dashed var(--os-line); border-radius: var(--os-r-badge); font: 600 12.5px/1.2 var(--os-font) }
-.mp-step { display: inline-flex; align-items: center; gap: 4px; min-height: 48px; padding: 4px; border-radius: var(--os-r-pill); background: var(--on) }
-.mp-step > button { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; font: 600 19px/1 var(--os-font) }
-.mp-step > button:hover:not(:disabled) { background: var(--os-tile) }
-.mp-step > button:disabled { opacity: .35; cursor: default }
-.mp-step > b { min-width: 74px; text-align: center }
 
 /* The month, one tick for each thing in it. */
 .mp-tile.is-ink > .mp-mid { margin: 14px 0 4px }
@@ -142,17 +75,11 @@
 .mp-fan > :nth-child(3) { transform: rotate(7deg) }
 .mp-fan > :only-child { transform: rotate(4deg) }
 .mp-head + .mp-big { margin: 10px 0 6px }
-.mp-bars { display: flex; align-items: flex-end; gap: 5px; height: 96px; margin-top: 20px }
-.mp-bars > i { flex: 1; height: max(12px, var(--h)); border-radius: var(--os-r-pill); background: var(--viz-mint) }
-.mp-bars > .is-none { height: 5px; background: var(--os-hair) }
-.mp-bars > .is-most { background: var(--os-ink) }
-.mp-ends { display: flex; justify-content: space-between; margin-top: 8px; font-size: 13px }
 .mp-dots { display: flex; align-items: center; width: 78px; flex: none }
 .mp-dots > i { position: relative; width: 10px; height: 10px; border-radius: 50%; background: var(--os-line) }
 .mp-dots > i + i { margin-left: 24px }
 .mp-dots > i + i::before { content: ""; position: absolute; right: 100%; top: 4px; width: 24px; height: 2px; background: inherit }
 .mp-dots.is-1 > i:nth-child(1), .mp-dots.is-2 > i:nth-child(-n+2), .mp-dots.is-3 > i { background: var(--os-ink) }
-.mp-month { width: auto; min-height: 34px; padding-block: 0; font-size: 13px }
 
 /* Money out. */
 .mp-split { display: flex; gap: 4px; height: 42px; margin-top: 20px }
@@ -172,10 +99,6 @@
 .mp-missing > :last-child { margin-top: auto }
 .mp-missing > p.mp-big { margin-top: auto }
 .mp-missing.is-mint > :last-child { margin-top: 6px }
-.mp-two { display: flex; margin: 18px 0 24px 8px }
-.mp-two > i { width: 74px; height: 94px; border: 2px dashed color-mix(in srgb, var(--os-ink) 42%, transparent); border-radius: var(--os-r-badge); background: var(--os-apricot) }
-.mp-two > i:first-child { transform: rotate(-7deg) }
-.mp-two > i:last-child { margin: -4px 0 4px -14px; transform: rotate(5deg) }
 .mp-pay { display: flex; flex-direction: column }
 .mp-pay > :last-child { margin-top: auto }
 .mp-pay > .mp-mid { margin-top: auto }
@@ -184,20 +107,12 @@
 .mp-tools { display: flex; align-items: center; gap: 8px }
 .mp-tools > select { width: auto; max-width: 230px; min-height: 34px; padding-block: 0; font-size: 13px }
 .mp-tools > [aria-pressed="true"] { background: var(--os-apricot); color: var(--os-on-colour) }
-.mp-sheet { width: 32px; height: 40px; flex: none; border-radius: var(--os-r-mini); background: linear-gradient(var(--os-line) 0 0) 7px 10px / 18px 3px, linear-gradient(var(--os-line) 0 0) 7px 17px / 12px 3px, linear-gradient(var(--os-line) 0 0) 7px 24px / 18px 3px, var(--os-inset); background-repeat: no-repeat, no-repeat, no-repeat, repeat }
-.mp-sheet.is-none { background: none; border: 1.5px dashed var(--os-dot-needs) }
 .mp-cost { display: grid; grid-template-columns: minmax(0, 1fr) 104px minmax(92px, auto); align-items: center; gap: 16px; min-height: 64px; border-top: 1px solid var(--os-hair) }
 .mp-cost > .mp-row-press { display: grid; grid-template-columns: 32px minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1.2fr); gap: 16px }
 .mp-for { display: flex; align-items: center; gap: 10px; min-width: 0 }
 .mp-for > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .mp-has { font-size: 13px; color: var(--soft) }
 
-/* A switch. */
-.mp-switch { position: relative; width: 46px; height: 28px; flex: none; border-radius: var(--os-r-pill); background: var(--os-line) }
-.mp-switch::before { content: ""; position: absolute; inset: -8px }
-.mp-switch::after { content: ""; position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; border-radius: 50%; background: var(--os-tile) }
-.mp-switch[aria-checked="true"] { background: var(--os-ink) }
-.mp-switch[aria-checked="true"]::after { left: 22px }
 
 /* What was just done, with its Undo. */
 .mp-said { position: fixed; z-index: 60; left: calc(50% + var(--os-rail-w) / 2); bottom: 28px; display: flex; align-items: center; gap: 6px; max-width: min(620px, calc(100vw - 32px)); padding: 6px 6px 6px 22px; border-radius: var(--os-r-pill); background: var(--os-rail); color: var(--os-rail-ink); transform: translateX(-50%); box-shadow: var(--shadow); --on: var(--os-rail-lit) }
@@ -214,20 +129,13 @@
   .mp-offer { align-items: flex-start; flex-direction: column; gap: 16px }
 }
 @media (max-width: 768px) {
-  .mp-tile { padding: 18px }
   .mp-tile.is-lead { min-height: 0; padding: 20px }
   .mp-grid.is-in, .mp-grid.is-out { grid-template-columns: minmax(0, 1fr) }
-  .mp-big { font-size: 38px }
   .mp-pics { gap: 8px; min-height: 0 }
   .mp-card { padding: 12px }
   .mp-card > strong { font-size: 15px }
   .mp-card .ic { display: none }
-  .mp-paper { padding: 14px 10px }
-  .mp-paper > strong { inset: auto 10px 18px; font-size: 14px }
-  .mp-paper > b { font-size: 13px; margin-bottom: 6px }
   .mp-pics .bn-cover.is-large b { font-size: 14px }
-  .mp-acts > .gold { flex: 1 0 100% }
-  .mp-covers { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .mp-dots { display: none }
   .mp-kinds { grid-template-columns: minmax(0, 1fr) }
   .mp-head:has(> .mp-tools) { flex-direction: column }

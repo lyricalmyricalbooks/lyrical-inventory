@@ -67,6 +67,7 @@ function pictures(/** @type {any} */ x, /** @type {string} */ bookId, /** @type 
     else if (x.line.maybe) parts.push(pic(paperHtml(x.line.maybe.label.split(' · ')[0], sum), caption('Your books', 'the same amount')));
     else if (x.kind === 'charge' && (how === 'cat' || !how)) parts.push(pic(noPaper, caption('Email', 'no receipt yet')));
   } else if (x.kind === 'double') parts.push(pic(paperHtml(x.name, sum), caption('Subscription', 'counted')), pic(paperHtml(x.name, sum), caption('Receipt', 'counted too')));
+  else if (x.filed) parts.push(pic(cardHtml(x.filed.account || 'Your bank', sum, 'bank'), caption('Bank', `filed, ${shortDate(x.filed.date)}`)), pic(paperHtml(x.name, sum), caption('Email', 'receipt found')));
   else parts.push(pic(paperHtml(x.name, x.amount ? sum : 'No total'), caption(x.kind === 'label' ? 'Label' : 'Email', x.kind === 'label' ? shortDate(x.date) : 'no bank charge yet')));
   if (bookId) parts.push(pic(bookCoverHtml(bookId, 'large'), caption('Book', M.pick.book ? 'your pick' : 'a guess')));
   return `<div class="mp-pics is-${parts.length}">${parts.join('')}</div>`;
@@ -163,10 +164,21 @@ function firstTile() {
   return `<section class="mp-tile is-mint is-lead"><p class="mp-big">All sorted</p><p>Every charge, receipt and card payment has an answer. New ones show here as they come in.</p></section>`;
 }
 
+/** The thing in front, with its one question. @param {any[]} all */
+function leadTile(all) {
+  const x = all[0];
+  return x ? `<section class="mp-tile is-apricot is-lead"><div class="mp-head"><div><p class="mp-big">${x.amount ? `${x.kind === 'deposit' || x.kind === 'payment' ? '+' : ''}${esc(money(x.amount, x.currency))}` : 'No total yet'}</p><p class="mp-who"><b>${esc(x.name || 'No name on it')}</b>${x.date ? `, ${longDate(x.date)}` : ''}</p></div><span class="mp-small">1 of ${all.length}</span></div>${askBody(x)}</section>` : firstTile();
+}
+/** The first question for the phone's Money tab, and the next few. */
+export function frontOfSorting() {
+  const all = readSorting(), m = M.hand?.month();
+  return { lead: leadTile(all), next: all.slice(1, 4).map((x) => ({ id: x.id, name: x.name || 'No name on it', ask: shortAsk(x), sum: x.amount ? money(x.amount, x.currency) : '' })), sure: sureTile(), month: m?.total ? { name: monthName(m.month), total: m.total, done: m.answered } : null };
+}
+
 export function sortHtml() {
-  const all = readSorting(), x = all[0];
+  const all = readSorting();
   const rest = all.slice(1), some = M.all ? rest.slice(0, MOST) : rest.slice(0, NEXT);
-  const lead = x ? `<section class="mp-tile is-apricot is-lead"><div class="mp-head"><div><p class="mp-big">${x.amount ? `${x.kind === 'deposit' || x.kind === 'payment' ? '+' : ''}${esc(money(x.amount, x.currency))}` : 'No total yet'}</p><p class="mp-who"><b>${esc(x.name || 'No name on it')}</b>${x.date ? `, ${longDate(x.date)}` : ''}</p></div><span class="mp-small">1 of ${all.length}</span></div>${askBody(x)}</section>` : firstTile();
+  const lead = leadTile(all);
   const next = rest.length ? `<section class="mp-tile mp-next"><div class="mp-head"><h3>Next</h3></div><ul class="mp-list">${some.map(listRow).join('')}</ul>${rest.length > some.length ? `<button type="button" class="mp-link" ${act('all')}>See all ${rest.length}</button>` : ''}</section>` : '';
   const side = `${monthTile()}${next}`;
   return `<div class="mp-grid is-lead${side ? '' : ' is-alone'}">${lead}${side ? `<div class="mp-col">${side}</div>` : ''}</div>${offerHtml(all)}${sureTile()}`;
@@ -190,9 +202,21 @@ async function fileCharge(/** @type {any} */ x, /** @type {string} */ cat, /** @
   const held = bookId ? !text : !isOpen(h.lines().find((/** @type {any} */ l) => l.id === id) || { place: '' });
   if (!held) return say(text || 'That didn’t hold. Open it in Bank check.');
   const undoFile = h.undoMark();
-  const added = x.review ? await h.addReceipt(String(x.date).slice(0, 7), id) : false;
-  const where = bookId ? `${cat}, for ${titleOf(bookId)}` : cat;
-  say(`Filed as ${where}${added ? ', with its receipt' : ''}.`, added ? async () => { await h.undo(h.undoMark()); return h.undo(undoFile); } : () => h.undo(undoFile));
+  const where = bookId ? `${cat}, for ${titleOf(bookId)}` : cat, found = x.review ? await h.addReceipt(String(x.date).slice(0, 7), id) : false;
+  const foundMark = found ? h.undoMark() : null;
+  // The finder keeps its own receipts; one that came by the email sweep is put on the cost from the list it waits in.
+  const takeOff = x.review && !found ? await receipts.call('putReceiptOnCost', x.review.draft, { bookId, bankLine: id }).catch(() => null) : null;
+  say(`Filed as ${where}${found || takeOff ? ', with its receipt' : x.review ? '. Its receipt couldn’t be added yet, so it still waits here' : ''}.`, async () => {
+    if (found) await h.undo(foundMark);
+    if (takeOff) await takeOff();
+    return h.undo(undoFile);
+  });
+}
+
+/** A receipt for a charge that was filed before goes on that cost. */
+async function keepOnFiled(/** @type {any} */ x) {
+  const takeOff = await receipts.call('putReceiptOnCost', x.review.draft, { bankLine: x.filed.id }).catch(() => null);
+  say(takeOff ? 'The receipt is on that cost.' : 'The receipt couldn’t be kept. Check your connection or your receipts folder, and try again.', takeOff);
 }
 
 async function record(/** @type {any} */ x) {
@@ -211,6 +235,7 @@ async function yes(/** @type {string} */ id) {
   if (q.how === 'deposit') return inBank(() => h.acceptDeposit(x.line.id));
   if (q.how === 'pair' || q.how === 'cat') return fileCharge(x, q.file, bookId);
   if (q.how === 'record' || x.kind === 'payment') return record(x);
+  if (q.how === 'onto') return keepOnFiled(x);
   if (q.how === 'file' || q.how === 'merge') return pressReview(q.how, x.review.key);
   if (WHAT_ELSE.has(q.how)) return inBank(() => h.press({ line: x.line.id, bankAnswer: q.how }));
 }

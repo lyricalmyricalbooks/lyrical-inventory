@@ -1302,104 +1302,91 @@
 <!-- STRIPE (PAYMENTS & PROCESSING FEES) -->
 <div class="tab-panel" id="tab-reconcile" style="display:none;">
   <div class="mp-strip" data-money-strip="reconcile" hidden></div>
-  <div class="settings-sub-nav stripe-sub-nav" role="tablist" aria-label="Stripe Navigation" data-on-keydown='["stripeSubNavKeydown","$event"]'>
-    <button class="settings-sub-tab active" id="btn-stripetab-payments" role="tab" aria-selected="true" aria-controls="stripe-sec-payments" tabindex="0" data-action='["switchStripeSubTab","payments"]'><span class="lead-emoji" aria-hidden="true">💳 </span>Payments to reconcile</button>
-    <button class="settings-sub-tab" id="btn-stripetab-fees" role="tab" aria-selected="false" aria-controls="stripe-sec-fees" tabindex="-1" data-action='["switchStripeSubTab","fees"]'><span class="lead-emoji" aria-hidden="true">📊 </span>Stripe fees</button>
-  </div>
-
-  <div id="stripe-sec-payments" class="stripe-section settings-section" role="tabpanel" aria-labelledby="btn-stripetab-payments">
-  <!-- Phone order is set by #tab-reconcile rules in styles/pages/stripe.css (worklist first, settings folded at the bottom). -->
-  <div class="recon-layout">
-  <div class="sec-head">
-    <div class="sec-head-titles">
-      <div class="sec-kicker"><span class="sec-kicker-dot"></span>Stripe</div>
-      <div class="section-hed sec-head-title">Stripe payments to reconcile</div>
-      <p class="section-subcopy">
-        Most payments are recorded by themselves. Pick the book for the rest.</p>
-    </div>
-    <div class="sec-head-badges">
-      <button class="btn ink recon-sync" id="recon-sync-btn" data-action='["reconcileSync"]'>↻ Sync from Stripe</button>
-      <span class="sec-head-note" id="recon-last-sync">Not synced yet</span>
-    </div>
-  </div>
-
-  <div id="recon-status" class="recon-status"></div>
-  <div id="recon-toolbar" class="recon-toolbar" style="display:none;">
-    <input type="search" id="recon-search" class="recon-search" placeholder="Find a payment: name, email, note or amount" aria-label="Find a payment" autocomplete="off" data-on-input='["reconOnFilter"]'>
-  </div>
-  <div id="recon-needs"><div class="sp-empty"><span class="sp-empty-card" aria-hidden="true"></span><span>Press <b>Sync from Stripe</b> to pull your payments and see which ones still need logging.</span></div></div>
-  <div id="recon-matched"></div>
-
-  <!-- Payment settings: one open card under the worklist: the Stripe key, the
-       automatic recording, the card-reader codes and alerts. -->
-  <section class="sp-settings" id="recon-settings" aria-labelledby="recon-settings-h">
-    <h2 class="sp-settings-h" id="recon-settings-h">Payment settings</h2>
-    <div class="sp-settings-card">
-      <div id="recon-keyrow" class="recon-keyrow sp-set-row">
-        <input type="password" id="recon-key" placeholder="rk_live_… or sk_live_… (reused from Tax Centre / Invoices if already saved)" autocomplete="off">
+  <div id="stripe-sec-payments" class="stripe-section settings-section">
+  <div class="recon-layout mp-sides">
+    <div class="recon-main mp-col">
+      <div id="recon-status" class="recon-status"></div>
+      <div id="recon-toolbar" class="recon-toolbar" style="display:none;">
+        <input type="search" id="recon-search" class="recon-search" placeholder="Find a payment: name, email, note or amount" aria-label="Find a payment" autocomplete="off" data-on-input='["reconOnFilter"]'>
       </div>
-      <label class="sp-set-row sp-toggle-row" id="stripe-sale-auto-wrap">
-        <span class="sp-set-text"><span class="sp-set-title">Record card payments for a book automatically</span><span class="sp-set-note">Paid by QR code or link, the sale is recorded and the stock comes off. For the card reader, type the book’s short code in the description.</span></span>
-        <span class="switch"><input type="checkbox" id="stripe-sale-auto-cb" checked data-on-change='["toggleStripeSaleAuto"]'><span class="track"></span></span>
-      </label>
-      <section class="sp-set-row sale-codes-box" aria-labelledby="sale-codes-title">
-        <span class="sp-set-title" id="sale-codes-title">Short codes for the card reader</span>
-        <span class="sp-set-note">Type the code or part of the title. Add a number for more copies (<b>2 hound</b>) and a comma between books.</span>
-        <ul class="sale-codes-list" id="stripe-sale-codes"><li class="sale-codes-empty">Your books’ codes appear here once your catalogue has loaded.</li></ul>
-      </section>
-      <label class="sp-set-row sp-toggle-row" id="stripe-paid-notify-wrap">
-        <span class="sp-set-text"><span class="sp-set-title">Tell me when an invoice is paid or an author pays</span><span class="sp-set-note" id="stripe-paid-notify-note" data-device-notify-note="payments"></span></span>
-        <span class="switch"><input type="checkbox" id="stripe-paid-notify-cb" data-device-notify="payments" data-on-change='["toggleStripePaidNotify"]'><span class="track"></span></span>
-      </label>
+      <div id="recon-needs"></div>
+      <div id="recon-matched"></div>
     </div>
-  </section>
-
-  <!-- Accepted payment methods: not part of the Stripe mockup, kept as a quiet
-       fold under the settings card. -->
-  <details class="recon-fold" id="pm-settings">
-    <summary>Accepted payment methods</summary>
-    <div id="payment-methods-config-container" class="recon-fold-body">
-      <p class="lead-note">What people can pay with on invoices and QR pages.</p>
-      <div class="card payment-methods-card">
-        <div class="payment-methods-grid">
-          <!-- Global Website Settings -->
-          <div class="payment-methods-col">
-            <h4 class="payment-methods-title">Every book</h4>
-            <div class="payment-methods-list" id="pm-global-list">
-              <!-- Populated by JS -->
-            </div>
+    <div class="recon-side mp-col">
+      <section class="mp-tile is-mint sp-connection" id="recon-connection">
+        <div><h3 id="recon-conn-title">Connected to Stripe</h3><p class="mp-small" id="recon-last-sync">Not checked yet</p></div>
+        <button type="button" class="btn mp-white" id="recon-sync-btn" data-action='["reconcileSync"]'><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-rotate"/></svg>Sync</button>
+      </section>
+      <section class="mp-tile" id="stripe-kept"></section>
+      <!-- The switches, then a fold for each thing that is set once. -->
+      <section class="mp-tile sp-settings" id="recon-settings" aria-labelledby="recon-settings-h">
+        <h3 id="recon-settings-h">Settings</h3>
+        <label class="sp-set-row sp-toggle-row" id="stripe-sale-auto-wrap">
+          <span class="sp-set-text"><span class="sp-set-title">Record sales automatically</span><span class="sp-set-note">A payment through a book’s QR code or link is recorded, and the copy comes off stock.</span></span>
+          <span class="switch"><input type="checkbox" id="stripe-sale-auto-cb" checked data-on-change='["toggleStripeSaleAuto"]'><span class="track"></span></span>
+        </label>
+        <label class="sp-set-row sp-toggle-row" id="stripe-paid-notify-wrap">
+          <span class="sp-set-text"><span class="sp-set-title">Tell me when someone pays</span><span class="sp-set-note" id="stripe-paid-notify-note" data-device-notify-note="payments"></span></span>
+          <span class="switch"><input type="checkbox" id="stripe-paid-notify-cb" data-device-notify="payments" data-on-change='["toggleStripePaidNotify"]'><span class="track"></span></span>
+        </label>
+        <details class="sp-set-fold sale-codes-box">
+          <summary>Short codes for the card reader</summary>
+          <div class="sp-set-body">
+            <p class="sp-set-note">Type the code or part of the title in the reader’s description. Add a number for more copies (<b>2 hound</b>) and a comma between books.</p>
+            <ul class="sale-codes-list" id="stripe-sale-codes"><li class="sale-codes-empty">Your books’ codes appear here once your catalogue has loaded.</li></ul>
           </div>
-          <!-- Book-Level Settings -->
-          <div class="payment-methods-col">
-            <h4 class="payment-methods-title">One book</h4>
-            <div class="form-group" style="margin-bottom:14px;">
-              <label for="pm-book-select">Select a book</label>
-              <select id="pm-book-select" data-on-change='["renderBookPaymentConfig"]'></select>
-            </div>
-            <div style="display:flex; flex-direction:column; gap:10px; margin-top:8px;">
-              <label class="pm-toggle-row" id="pm-book-use-global-wrap">
-                <div class="pm-toggle-label">
-                  <span class="pm-toggle-title">Same as every book</span>
-                  <span class="pm-toggle-desc">Turn off to choose for this book only.</span>
+        </details>
+      <details class="sp-set-fold" id="pm-settings">
+        <summary>Ways people can pay</summary>
+        <div id="payment-methods-config-container" class="sp-set-body">
+          <p class="lead-note">What people can pay with on invoices and QR pages.</p>
+          <div class="card payment-methods-card">
+            <div class="payment-methods-grid">
+              <!-- Global Website Settings -->
+              <div class="payment-methods-col">
+                <h4 class="payment-methods-title">Every book</h4>
+                <div class="payment-methods-list" id="pm-global-list">
+                  <!-- Populated by JS -->
                 </div>
-                <span class="pm-switch"><input type="checkbox" id="pm-book-use-global" data-on-change='["toggleBookUseGlobal"]'><span class="pm-track"></span></span>
-              </label>
-              <div id="pm-book-list" style="display:flex; flex-direction:column; gap:10px; margin-top:4px;">
-                <!-- Populated by JS -->
+              </div>
+              <!-- Book-Level Settings -->
+              <div class="payment-methods-col">
+                <h4 class="payment-methods-title">One book</h4>
+                <div class="form-group" style="margin-bottom:14px;">
+                  <label for="pm-book-select">Select a book</label>
+                  <select id="pm-book-select" data-on-change='["renderBookPaymentConfig"]'></select>
+                </div>
+                <div style="display:flex; flex-direction:column; gap:10px; margin-top:8px;">
+                  <label class="pm-toggle-row" id="pm-book-use-global-wrap">
+                    <div class="pm-toggle-label">
+                      <span class="pm-toggle-title">Same as every book</span>
+                      <span class="pm-toggle-desc">Turn off to choose for this book only.</span>
+                    </div>
+                    <span class="pm-switch"><input type="checkbox" id="pm-book-use-global" data-on-change='["toggleBookUseGlobal"]'><span class="pm-track"></span></span>
+                  </label>
+                  <div id="pm-book-list" style="display:flex; flex-direction:column; gap:10px; margin-top:4px;">
+                    <!-- Populated by JS -->
+                  </div>
+                </div>
               </div>
             </div>
+            <div class="card-actions pm-save">
+              <button class="btn gold lg" data-action='["savePaymentConfig"]'>Save payment methods</button>
+            </div>
           </div>
         </div>
-        <div class="card-actions pm-save">
-          <button class="btn gold lg" data-action='["savePaymentConfig"]'>Save payment methods</button>
-        </div>
-      </div>
+      </details>
+        <details class="sp-set-fold" id="recon-keyfold">
+          <summary>Stripe key</summary>
+          <div class="sp-set-body"><div id="recon-keyrow" class="recon-keyrow"><input type="password" id="recon-key" placeholder="rk_live_… or sk_live_…" autocomplete="off"></div></div>
+        </details>
+      </section>
     </div>
-  </details>
   </div>
   </div> <!-- /#stripe-sec-payments -->
 
-  <div id="stripe-sec-fees" class="stripe-section settings-section" role="tabpanel" aria-labelledby="btn-stripetab-fees" style="display:none;">
+  <div id="stripe-sec-fees" class="stripe-section settings-section" style="display:none;">
+    <button type="button" class="mp-link sp-back" data-action='["switchStripeSubTab","payments"]'>Back to payments</button>
     <div class="sp-fees" id="tc-stripe-card">
       <div class="sec-head sp-head">
         <div class="sec-head-titles">
@@ -3069,100 +3056,65 @@
 
   <!-- Receipts Sub-navigation -->
   <div class="settings-sub-nav receipts-sub-nav" role="tablist" aria-label="Receipts Navigation" data-on-keydown='["receiptsSubNavKeydown","$event"]'>
-    <button class="settings-sub-tab active" id="btn-recptab-vault" role="tab" aria-selected="true" aria-controls="recp-sec-vault" tabindex="0" data-action='["switchReceiptsSubTab","vault"]'><span class="lead-emoji" aria-hidden="true">🗂️ </span>Receipts vault</button>
-    <button class="settings-sub-tab tc-email-import-tab" id="btn-recptab-email-import" role="tab" aria-selected="false" aria-controls="recp-sec-email-import" tabindex="-1" data-action='["switchReceiptsSubTab","email-import"]'><span class="lead-emoji" aria-hidden="true">📧 </span>Email receipts<span id="email-inbox-badge" class="tc-email-import-badge" style="display:none;"></span></button>
+    <button class="settings-sub-tab active" id="btn-recptab-vault" role="tab" aria-selected="true" aria-controls="recp-sec-vault" tabindex="0" data-action='["switchReceiptsSubTab","vault"]'><span class="lead-emoji" aria-hidden="true">🗂️ </span>All receipts</button>
+    <button class="settings-sub-tab tc-email-import-tab" id="btn-recptab-email-import" role="tab" aria-selected="false" aria-controls="recp-sec-email-import" tabindex="-1" data-action='["switchReceiptsSubTab","email-import"]'><span class="lead-emoji" aria-hidden="true">📧 </span>From email<span id="email-inbox-badge" class="tc-email-import-badge" style="display:none;"></span></button>
     <button class="settings-sub-tab" id="btn-recptab-bank" role="tab" aria-selected="false" aria-controls="recp-sec-bank" tabindex="-1" data-action='["switchReceiptsSubTab","bank"]'><span class="lead-emoji" aria-hidden="true">🏦 </span>Bank check</button>
   </div>
 
   <!-- 1. RECEIPTS VAULT SECTION -->
   <div id="recp-sec-vault" class="tc-section settings-section" role="tabpanel" aria-labelledby="btn-recptab-vault">
-    <!-- View Switcher -->
-    <div class="tc-vault-view-switch">
-      <button type="button" class="tc-vault-view-btn active" id="btn-vault-view-overview" data-action='["tcSetVaultView","overview"]'>Overview</button>
-      <button type="button" class="tc-vault-view-btn" id="btn-vault-view-gallery" data-action='["tcSetVaultView","gallery"]'>Pictures <span id="tc-vault-gallery-count">0</span></button>
-    </div>
-
-    <!-- Overview View -->
+    <!-- What is missing, the newest ones and where they are kept (src/features/receipt-overview.js) -->
     <div id="tc-vault-overview-view">
-      <!-- RECEIPT LIBRARY & ARCHIVES -->
-      <div class="card tc-receipts-card" style="margin-bottom:1.5rem;">
-        <div class="rec-head tc-receipts-head">
-          <div class="tc-receipts-head-info">
-            <div class="rec-card-title tc-receipts-title">
-              <span class="tc-receipts-title-icon">🗂</span>
-              <span>Your receipts</span>
-            </div>
-            <div class="rec-card-sub tc-receipts-sub">Every cost needs one at tax time.</div>
-          </div>
-          <div class="tc-receipts-head-action">
-            <button class="btn gold tc-hero-export-btn" type="button" data-action='["openExportReceiptsModal"]' id="tc-export-receipts-btn" style="display:none;" title="Download every receipt, sorted into folders by year and category, with a summary sheet">⬇ Download all receipts…</button>
-          </div>
+      <div class="tc-receipts-card mp-sides">
+        <div class="mp-col">
+          <div id="tc-folder-alert" class="tc-folder-alert" style="display:none;"></div>
+          <div id="tc-receipt-problems" class="tc-receipt-problems" style="display:none;"></div>
+          <section class="mp-tile rv-missing" id="rv-missing" aria-label="Costs with no receipt"></section>
+          <section class="mp-tile" aria-label="Newest receipts">
+            <div class="mp-head"><h3>Newest receipts</h3><button type="button" class="btn sm" id="btn-vault-view-gallery" data-action='["tcSetVaultView","gallery"]'>See all <span id="tc-vault-gallery-count">0</span></button></div>
+            <div class="rv-slips" id="rv-newest"></div>
+          </section>
         </div>
-
-        <div id="tc-cloud-backlog" class="tc-cloud-backlog" style="display:none;"></div>
-        <div id="tc-folder-alert" class="tc-folder-alert" style="display:none;"></div>
-        <div id="tc-receipt-problems" class="tc-receipt-problems" style="display:none;"></div>
-        <div id="tc-cache-status" class="tc-cache-status" style="display:none;"></div>
-
-        <div class="tc-receipts-actions" role="group" aria-label="Receipt tools">
-          <button class="tc-action-card" type="button" data-action='["cacheAllReceiptsNow"]' id="tc-cache-btn">
-            <span class="bn-cost is-mint" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-save"/></svg></span>
-            <span class="tc-action-title">Keep copies on this device</span>
-            <span class="tc-action-desc">They open with no internet.</span>
-          </button>
-          <button class="tc-action-card" type="button" data-action='["openCloudReceiptsModal"]' id="tc-view-cloud-btn" style="display:none;">
-            <span class="bn-cost is-sky" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-cloud"/></svg></span>
-            <span class="tc-action-title">Look through online receipts</span>
-            <span class="tc-action-desc">Everything backed up online.</span>
-          </button>
-          <button class="tc-action-card" type="button" data-action='["openReceiptOrganizer"]' id="tc-organize-btn">
-            <span class="bn-cost is-lilac" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-folder"/></svg></span>
-            <span class="tc-action-title">Sort a messy receipt folder…</span>
-            <span class="tc-action-desc">Named and filed by year.</span>
-          </button>
-        </div>
-
-        <details class="tc-receipts-advanced">
-          <summary class="tc-folder-summary">
-            <span class="tc-folder-summary-left">
-              <span class="tc-folder-summary-icon">📁</span>
-              <span>Folder and repairs</span>
-            </span>
-            <span class="tc-folder-summary-chevron">▾</span>
-          </summary>
-          <div class="tc-folder-drawer">
-            <div class="tc-storage-actions">
-              <button class="btn sm" type="button" data-action='["setupReceiptFolder"]'><span class="lead-emoji" aria-hidden="true">📁 </span>Choose folder…</button>
-              <button class="btn gold sm" type="button" id="tc-exp-storage-auth-btn" data-action='["authorizeReceiptFolder"]' style="display:none;">Authorize access</button>
-              <button class="btn sm" type="button" data-action='["reclaimCloudReceiptsNow"]' id="tc-reclaim-btn" title="Also write cloud receipts into your local folder"><span class="lead-emoji" aria-hidden="true">☁️ </span>Copy cloud receipts to my folder</button>
-              <button class="btn sm" type="button" data-action='["batchScanAndRelinkReceipts"]' id="tc-relink-batch-btn" title="Scan and automatically repair mislinked receipt files across all expenses"><span class="lead-emoji" aria-hidden="true">🔍 </span>Re-link all receipts</button>
-              <button class="btn sm" type="button" data-action='["resetDismissedReceiptNotices"]' id="tc-reset-notices-btn" style="display:none;" title="Restore dismissed receipt alert notices">↺ Restore dismissed notices</button>
+        <div class="mp-col">
+          <section class="mp-tile is-mint" aria-label="Where receipts are kept">
+            <div id="tc-cloud-backlog" class="tc-cloud-backlog"></div>
+            <div id="tc-cache-status" class="tc-cache-status" style="display:none;"></div>
+          </section>
+          <section class="mp-tile rv-tools" aria-label="Receipt tools">
+            <h3>Look after them</h3>
+            <div class="mp-gos">
+            <button class="mp-go" type="button" data-action='["cacheAllReceiptsNow"]' id="tc-cache-btn"><span>Keep copies on this device</span></button>
+            <button class="mp-go" type="button" data-action='["openCloudReceiptsModal"]' id="tc-view-cloud-btn" style="display:none;"><span>Look through online receipts</span></button>
+            <button class="mp-go" type="button" data-action='["openReceiptOrganizer"]' id="tc-organize-btn"><span>Sort a messy receipt folder</span></button>
+            <button class="mp-go" type="button" data-action='["openExportReceiptsModal"]' id="tc-export-receipts-btn" style="display:none;" title="Every receipt, in folders by year and category, with a summary sheet"><span>Download all receipts</span></button>
+            <details class="sp-set-fold tc-receipts-advanced"><summary>Folder and repairs</summary>
+              <div class="sp-set-body tc-storage-actions">
+                <button class="btn sm" type="button" data-action='["setupReceiptFolder"]'>Choose folder</button>
+                <button class="btn gold sm" type="button" id="tc-exp-storage-auth-btn" data-action='["authorizeReceiptFolder"]' style="display:none;">Allow access</button>
+                <button class="btn sm" type="button" data-action='["reclaimCloudReceiptsNow"]' id="tc-reclaim-btn" title="Also write online receipts into your folder">Copy online receipts to my folder</button>
+                <button class="btn sm" type="button" data-action='["batchScanAndRelinkReceipts"]' id="tc-relink-batch-btn" title="Find receipt files that lost their cost, and join them again">Match files to costs again</button>
+                <button class="btn sm" type="button" data-action='["resetDismissedReceiptNotices"]' id="tc-reset-notices-btn" style="display:none;">Show hidden notices again</button>
+              </div>
+            </details>
             </div>
-          </div>
-        </details>
+          </section>
+        </div>
       </div>
     </div>
 
-    <!-- Visual Gallery View -->
+    <!-- Every receipt as a slip -->
     <div id="tc-vault-gallery-view" style="display:none;">
-      <div class="card" style="margin-bottom:1.5rem;">
-        <div class="row-between" style="margin-bottom:1rem;flex-wrap:wrap;gap:10px;">
-          <div>
-            <div class="section-hed">Receipt pictures</div>
-            <div style="font-size:12.5px;color:var(--os-muted);">Every receipt and invoice, as pictures.</div>
-          </div>
-          <div class="tc-search-bar" style="margin-bottom:0;">
-            <div class="tc-search-wrapper">
-                      <input type="search" id="tc-gallery-search" class="tc-search-input" placeholder="Search description, trip, vendor…" aria-label="Search receipt gallery" data-on-input='["tcGallerySearchInput","$value"]'>
-            </div>
-            <select id="tc-gallery-category" class="tc-filter-select" aria-label="Filter receipt gallery by category" data-on-change='["tcGalleryFilterChange"]'>
-              <option value="all">All Categories</option>
-            </select>
-          </div>
+      <button type="button" class="mp-link rv-back" id="btn-vault-view-overview" data-action='["tcSetVaultView","overview"]'>Back to receipts</button>
+      <section class="mp-tile" aria-label="Every receipt">
+        <div class="mp-head rv-find"><h3>Every receipt</h3>
+          <input type="search" id="tc-gallery-search" class="tc-search-input" placeholder="Shop, trip or date" aria-label="Search every receipt" data-on-input='["tcGallerySearchInput","$value"]'>
+          <select id="tc-gallery-category" class="tc-filter-select" aria-label="Kind of cost" data-on-change='["tcGalleryFilterChange"]'>
+            <option value="all">Every kind</option>
+          </select>
         </div>
-        <div id="tc-gallery-grid" class="tc-gallery-grid"></div>
-        <div id="tc-gallery-pagination" style="margin-top:1rem;"></div>
-      </div>
+        <div id="tc-gallery-grid" class="rv-slips"></div>
+        <div id="tc-gallery-pagination"></div>
+      </section>
     </div>
   </div> <!-- /#recp-sec-vault -->
 
@@ -3188,26 +3140,20 @@
            receipt in does not need a guess. -->
       <div class="modal-tabs segmented-control email-import-tabs" role="tablist" aria-label="How to bring receipts in">
         <button type="button" class="modal-tab-btn" id="email-tab-review" data-action='["switchEmailImportTab","review"]' role="tab" aria-selected="false" aria-controls="email-panel-review">
-          <span class="email-tab-head"><span class="tab-icon" aria-hidden="true">🧾</span> Review <span class="tc-email-import-badge" id="email-review-tab-badge" style="display:none;"></span></span>
-          <span class="email-tab-sub">Check before filing</span>
+          <span class="email-tab-head"><span class="tab-icon" aria-hidden="true">🧾</span> To check <span class="tc-email-import-badge" id="email-review-tab-badge" style="display:none;"></span></span>
         </button>
         <button type="button" class="modal-tab-btn active" id="email-tab-gmail" data-action='["switchEmailImportTab","gmail"]' role="tab" aria-selected="true" aria-controls="email-panel-gmail">
-          <span class="email-tab-head"><span class="tab-icon" aria-hidden="true">📬</span> Gmail finder</span>
-          <span class="email-tab-sub">AI finds and reads receipts</span>
+          <span class="email-tab-head"><span class="tab-icon" aria-hidden="true">📬</span> Find in Gmail</span>
         </button>
         <button type="button" class="modal-tab-btn" id="email-tab-manual" data-action='["switchEmailImportTab","manual"]' role="tab" aria-selected="false" aria-controls="email-panel-manual">
           <span class="email-tab-head"><span class="tab-icon" aria-hidden="true">📂</span> Paste or upload</span>
-          <span class="email-tab-sub">A PDF, photo or email text</span>
         </button>
         <button type="button" class="modal-tab-btn" id="email-tab-direct" data-action='["switchEmailImportTab","direct"]' role="tab" aria-selected="false" aria-controls="email-panel-direct">
-          <span class="email-tab-head"><span class="tab-icon" aria-hidden="true">✉️</span> Gmail import <span class="email-no-ai-tag">No AI</span></span>
-          <span class="email-tab-sub">Keep the original email as is</span>
+          <span class="email-tab-head"><span class="tab-icon" aria-hidden="true">✉️</span> Save an email as it is</span>
         </button>
       </div>
 
-      <div id="email-panel-review" role="tabpanel" aria-labelledby="email-tab-review" style="display:none;">
-        <p class="email-panel-intro">Review each found receipt and its source before filing. Discard receipts that do not belong in your records.</p>
-      </div>
+      <div id="email-panel-review" role="tabpanel" aria-labelledby="email-tab-review" style="display:none;"></div>
 
       <!-- Gmail finder panel. src/features/receipt-finder.js renders the whole
            finder into this element when the tab opens; this is only what shows
@@ -3240,7 +3186,7 @@
               <input type="file" id="email-receipt-files" accept=".eml,.txt,.html,.htm,.pdf,image/*" multiple hidden>
               <div class="email-dropzone-icon" aria-hidden="true">📤</div>
               <div class="email-dropzone-title">Drop files here, or click to choose</div>
-              <div class="email-dropzone-sub" id="email-receipt-dropzone-sub">PDF invoices, receipt photos, or saved emails (.eml, .txt) — up to 25 MB each</div>
+              <div class="email-dropzone-sub" id="email-receipt-dropzone-sub">PDF invoices, receipt photos, or saved emails (.eml, .txt), up to 25 MB each</div>
             </div>
             <ul id="email-receipt-files-list" class="email-file-chips" aria-label="Files ready to read"></ul>
           </div>
@@ -3277,7 +3223,7 @@
       <!-- Shared Fallback Category & Info Bar (Progressive Disclosure) -->
       <div id="email-bulk-category-bar" class="email-bulk-category-strip" style="display:none;">
         <div class="email-bulk-cat-controls">
-          <label for="email-receipt-default-cat" class="email-field-label" style="margin:0;">Bulk category:</label>
+          <label for="email-receipt-default-cat" class="email-field-label" style="margin:0;">Kind of cost for every ticked one</label>
           <select id="email-receipt-default-cat" class="email-cat-select">
             <option>Other</option>
             <option>Software &amp; Subscriptions</option>
@@ -3298,9 +3244,8 @@
             <option>Books, Research &amp; Reference</option>
             <option>Events &amp; Exhibitions</option>
           </select>
-          <button type="button" class="btn sm" data-action='["applyBulkCategoryToEmailDrafts"]' title="Apply this category to all selected rows">Apply to selected</button>
+          <button type="button" class="btn sm" data-action='["applyBulkCategoryToEmailDrafts"]' >Set it</button>
         </div>
-        <div class="email-bulk-cat-note">Live FX rates auto-fetched on import · Gemini AI</div>
       </div>
 
       <!-- Primary Action -->

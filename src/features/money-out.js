@@ -2,24 +2,20 @@
 // press in one list. A cost is changed where it is kept: the expense ledger, or its book's own Expenses page.
 import { _fxRateCache } from '../core/exchange-rates.js';
 import { switchBook, switchTab } from '../core/navigation.js';
-import { BOOKS, states } from '../core/store.js';
 import { TAX_CENTER } from '../core/tax-book.js';
-import { isTestBookId } from '../core/test-books.js';
 import { now, on } from '../lib/actions.js';
 import { today } from '../lib/calendar-day.js';
-import { allCanonicalExpenses } from '../lib/expense-categories.js';
 import { costInCad, costsWithoutReceipt, payNext, spentIn, sumsOf } from '../lib/money-figures.js';
 import { amountOnDate, nextRecurringDate } from '../lib/recurring.js';
+import { findReceiptsInEmail } from './find-receipts.js';
 import { openMoneyRecord } from './money-links.js';
 import { M } from './money-state.js';
-import { act, bookCoverHtml, btn, esc, longDate, many, money, moneys, monthPicker, row, sheetHtml, shortDate, square, titleOf } from './money-parts.js';
+import { act, bookCoverHtml, btn, costsNow, esc, longDate, many, money, moneys, monthPicker, row, sheetHtml, shortDate, square, titleOf } from './money-parts.js';
 import { artists, titles } from './money-sums.js';
 import { receipts } from './receipts-door.js';
 import { taxCentre } from './taxcentre-door.js';
 
 const TONES = ['apricot', 'mint', 'sky', 'lilac', 'other', 'pale'];
-/** Every cost that counts: the press's own and each real book's. */
-export const costsNow = () => allCanonicalExpenses({ taxCenter: TAX_CENTER, states }).filter((e) => !e._bookId || (BOOKS[e._bookId] && !isTestBookId(e._bookId)));
 const sumOf = (/** @type {any} */ e) => money(Number(e.amount) || 0, String(e.currency || 'CAD').toUpperCase());
 const nameOf = (/** @type {any} */ e) => e.vendor || e.desc || 'A cost';
 
@@ -69,10 +65,7 @@ export function outHtml() {
 export const OUT_LOOKS = {
   cost(bookId, id) { void openMoneyRecord(bookId ? { to: 'bookExpense', book: bookId, id } : { to: 'ledger', src: 'businessExpense', id }); },
   addReceipt(kind, bookId, id) { void receipts.call('attachReceiptToExpenseRow', kind, bookId, id); },
-  findReceipts() {
-    switchTab('receipts');
-    void Promise.resolve(taxCentre.call('switchReceiptsSubTab', 'email-import')).then(() => receipts.call('switchEmailImportTab', 'gmail'));
-  },
+  findReceipts: findReceiptsInEmail,
   pay(kind, id) { if (kind === 'artist') switchBook(id); else void taxCentre.call('openRecurringEditor', id); },
   whose(id) { M.book = id; M.most = 12; },
   noReceipt() { M.noReceipt = !M.noReceipt; M.most = 12; },

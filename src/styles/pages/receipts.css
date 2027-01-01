@@ -10,7 +10,6 @@
 .scan-read-text { flex: 1 1 calc(100% - 1em - 8px); min-width: 0; text-wrap: pretty }
 .scan-read-note { margin-top: 0 }
 .tc-storage-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center }
-.email-tab-head { display: inline-flex; align-items: center; gap: 4px }
 .tc-email-import-tab { position: relative }
 .tc-email-import-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; margin-left: 7px; padding: 0 5px; background: var(--os-apricot); color: var(--os-text-warn); font-size: 12.5px; vertical-align: middle }
 .email-search-row { display: flex; gap: 8px; margin-bottom: 8px }
@@ -30,10 +29,9 @@
 .email-file-chip-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--os-ink); font-weight: 500 }
 .email-file-chip-size { color: var(--os-muted); font-feature-settings: 'tnum' 1; white-space: nowrap }
 .email-file-chip-x { width: 44px; height: 44px; flex: none; border: 0; background: transparent; color: var(--os-muted); cursor: pointer; border-radius: var(--os-r-field); --on: inherit }
-.email-bulk-category-strip { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 12px; padding: 8px 12px; background: var(--os-inset); flex-wrap: wrap; --on: var(--os-tile) }
+.email-bulk-category-strip { display: flex; align-items: center; gap: 12px; flex-wrap: wrap }
 .email-bulk-cat-controls { display: flex; align-items: center; gap: 8px }
 .email-cat-select { width: 220px }
-.email-bulk-cat-note { font-size: 12.5px; color: var(--os-muted) }
 .bx-dest-single { font-size: 13px; color: var(--os-second) }
 .bx-dest-label { display: block; font-size: 14px; font-weight: 600; color: var(--os-ink) }
 .bx-col-check { width: 34px }
@@ -48,11 +46,6 @@
 @media (max-width: 1100px) {
   .bx-tbl-wrap { max-height: none }
 }
-.tc-receipts-head-info { flex: 1; min-width: 260px }
-.tc-receipts-head-action { flex: none }
-.tc-cloud-backlog { display: flex; flex-direction: column; gap: 12px }
-.tc-gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin-top: 8px }
-.tc-cache-desc { flex: 1; min-width: 200px }
 .tc-folder-alert-inner { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap }
 .tc-folder-alert-icon, .tc-problem-icon { font-size: 14px; line-height: 1; flex-shrink: 0 }
 .tc-folder-alert-text { font-size: 12.5px; line-height: 1.45; color: var(--os-text-bad); flex: 1; min-width: 220px }
@@ -60,8 +53,6 @@
 .tc-problem-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; color: var(--os-text-bad); font-weight: 700 }
 .tc-problem-list { margin: 0 0 8px 0; padding-left: 16px; color: var(--os-ink) }
 .tc-problem-action { margin-top: 8px }
-.tc-folder-summary-left { display: inline-flex; align-items: center; gap: 8px }
-.tc-folder-summary-chevron { font-size: 13px; color: var(--os-second) }
 .cloud-receipt-meta { font-size: 12.5px; color: var(--os-muted); margin-top: 3px }
 .cloud-receipt-dest { font-size: 12.5px; color: var(--os-muted); margin-top: 4px }
 .cloud-receipt-empty { padding: 20px; text-align: center; color: var(--os-muted); font-size: 13px }
@@ -97,13 +88,7 @@
   .email-preview-drawer { animation: none }
 }
 .email-preview-body { background: var(--os-tile); border: 1px solid var(--os-hair); border-radius: var(--os-r-field); padding: 10px 12px; max-height: 180px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 8px; color: var(--os-second); line-height: 1.6; --on: var(--os-inset) }
-.erd-table-wrap { margin-bottom: 0; border-color: var(--os-hair); overflow: visible }
-.erd-table { width: 100%; table-layout: fixed }
 .email-receipt-source { margin-top: 6px; font-size: 12.5px; color: var(--os-second); overflow-wrap: anywhere }
-@media (max-width: 1100px) {
-  .erd-table-wrap { overflow-x: auto }
-  .erd-table { min-width: 760px }
-}
 .email-extract-progress { background: var(--os-inset); border: 1px solid var(--os-hair); border-radius: var(--os-r-field); padding: 8px 12px; margin-bottom: 10px; font-size: 13px; color: var(--os-second); --on: var(--os-tile) }
 .email-extract-progress-head { display: flex; align-items: center; gap: 8px }
 .email-extract-progress-bar { margin-top: 6px; height: 4px; border-radius: var(--os-r-field); background: var(--os-hair); overflow: hidden }
@@ -113,7 +98,6 @@
 .tc-integrations-icon-badge { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; flex-shrink: 0 }
 .tc-integrations-title { margin: 0; font-size: 19px; font-weight: 700; color: var(--os-ink); display: flex; align-items: center; gap: 10px }
 .tc-integrations-sub { font-size: 12.5px; color: var(--os-muted); line-height: 1.45; margin-top: 4px; max-width: 68ch }
-.tc-cache-badge { display: inline-block; padding: 5px 12px; border-radius: var(--os-r-pill); background: var(--os-inset); color: var(--os-ink); font: 600 12.5px/1.4 var(--os-font); white-space: nowrap }
 .finder-dup-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px }
 .exp-more-count { color: var(--os-second); font-size: 13px; margin-left: 8px }
 @media (max-width: 768px) {
@@ -275,17 +259,14 @@
 .exp-receipt-thumb img { width: 100%; height: 100%; object-fit: cover; display: block }
 .scan-read-checks li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 12.5px; line-height: 1.45; color: var(--os-second) }
 button.email-connected-pill { cursor: pointer }
-.email-ai-copy strong, .tc-cache-desc strong { color: var(--os-ink) }
+.email-ai-copy strong { color: var(--os-ink) }
 .bx-tbl input, .bx-tbl select { margin: 0; width: 100% }
 .bx-cell-amount select { flex: 0 0 66px }
 .bx-cell-amount input { text-align: right }
 .tc-folder-alert-text strong { font-weight: 700 }
 .tc-problem-list li, .email-receipt-source div { margin: 3px 0 }
 .email-card-date::before { content: '·'; margin-right: 8px; color: var(--os-hair) }
-.erd-table th, .erd-table td { padding: 9px 10px }
 .email-receipt-source summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--accent-color) }
-.erd-table input { max-width: 100%; min-width: 0; box-sizing: border-box }
-.erd-table select { max-width: 100%; min-width: 0; box-sizing: border-box; width: 100% }
 .email-extract-progress-bar span { display: block; height: 100%; background: var(--os-ink) }
 .exp-more-row td { text-align: center; padding: 12px 8px }
 @media (max-width: 768px) {
@@ -347,8 +328,7 @@ button.email-connected-pill { cursor: pointer }
 .custom-dest-item.selected { border-color: var(--os-line); background: var(--os-inset); --on: var(--os-tile) }
 .rec-monitor-dot.is-off { background: var(--os-muted) }
 .tc-service-status.is-off { background: var(--os-inset); color: var(--os-muted); border-color: var(--os-hair); --on: var(--os-tile) }
-.tc-cache-bar.is-cached, .finder-draft:hover { border-color: transparent }
-.tc-action-card:disabled { opacity: .55; cursor: default }
+.finder-draft:hover { border-color: transparent }
 .finder-conn-bar[data-state="lapsed"] { border-inline-start: 3px solid var(--os-text-warn) }
 .finder-period-btn:hover { color: var(--os-ink) }
 .finder-period-btn[aria-pressed="true"] { background: var(--on); color: var(--os-ink); border-color: transparent }
@@ -401,16 +381,6 @@ button.email-connected-pill { cursor: pointer }
 button.email-connected-pill:hover { opacity: .88 }
 .organizer-table tr.needs-review { background: var(--os-apricot) }
 .email-card-check input[type="checkbox"], .email-select-all input[type="checkbox"] { width: 16px; height: 16px; margin: 0; cursor: pointer; accent-color: var(--os-ink) }
-.erd-table th:nth-child(1) { width: 34px; padding-right: 0 }
-.erd-table th:nth-child(2) { width: 124px }
-.erd-table th:nth-child(3) { width: auto }
-.erd-table th:nth-child(4) { width: 17% }
-.erd-table th:nth-child(5) { width: 14% }
-.erd-table th:nth-child(6) { width: 172px }
-.erd-table th:nth-child(7) { width: 88px; padding-left: 0 }
-.erd-table td:nth-child(1) { padding-right: 0 }
-.erd-table td:nth-child(7) { padding-left: 0 }
-.erd-table input[type="text"], .erd-table input[type="date"], .erd-table input[type="number"] { width: 100% }
 .email-extract-progress-head span:nth-child(2) { flex: 1 }
 .finder-more > summary:hover { color: var(--os-ink) }
 .finder-edit-grid input[type=number] { text-align: right }
@@ -431,9 +401,7 @@ button.email-connected-pill:hover { opacity: .88 }
 @container (max-width: 639px) {
   .rf .rf-search input { width: 100% }
 }
-.erd-table td:nth-child(7) button { min-height: 44px }
 .finder-more[open] > summary::before { transform: rotate(90deg) }
-.tc-receipts-advanced[open] .tc-folder-summary-chevron { transform: rotate(180deg) }
 .appr-btn.approve .ico { font-size: 14px; line-height: 1 }
 @media (max-width: 768px) {
   :is(.tab-panel, .modal) .phone-records .appr-btn { height: 44px }
@@ -552,7 +520,6 @@ button.email-connected-pill:hover { opacity: .88 }
   .bank-tiles { grid-template-columns: 1fr 1fr; gap: 10px }
   .bank-tile { padding: 14px 16px }
 }
-.tc-folder-summary-icon { display: none }
 .bank-hello p { margin: 0; font: 400 15px/1.5 var(--os-font); color: inherit }
 .bank-hello-pic i { display: grid; place-items: center; width: 68px; height: 68px; margin: 0 -6px; border-radius: var(--os-r-tile); background: var(--os-lilac); color: var(--os-ink); transform: rotate(-8deg) }
 .bank-tile strong { grid-column: 1; font: 700 30px/1 var(--os-font); letter-spacing: -.035em }
@@ -589,9 +556,6 @@ button.email-connected-pill:hover { opacity: .88 }
   .bank-table .bank-td-num { grid-column: 3; grid-row: 1 }
 }
 .finder-gate > :not(.finder-next-num) { flex: 1 1 auto; min-width: 0 }
-@media (max-width: 768px) {
-  .email-import-tabs .email-tab-sub { display: none }
-}
 .ps-balance-bar i.is-off { background: color-mix(in srgb, var(--os-tile) 70%, transparent) }
 .bank-hello-pic i:nth-child(2) { z-index: 1; background: var(--os-tile); transform: translateY(-8px); --on: var(--os-inset) }
 .bank-hello-pic i:nth-child(3) { background: var(--os-sky); transform: rotate(8deg) }
@@ -627,8 +591,6 @@ button.email-connected-pill:hover { opacity: .88 }
   .bank-row:not(.bank-row-review, .bank-group):has(> .bank-actions-quiet) > .bank-actions { grid-column: 4; flex-wrap: nowrap; justify-content: flex-end }
 }
 .rf:has(> .finder-gate.is-start):not(:has(> .finder-gate[hidden])) :is(.rf-progress-wrap, .rf-work) { display: none }
-#tab-receipts .tc-alert-glyph { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--os-r-field); background: var(--os-apricot); color: var(--os-ink) }
-#tab-receipts .tc-receipt-alert { align-items: center }
 @media (max-width: 768px) {
   .email-search-row, .exp-receipt-item { flex-wrap: wrap }
 }
@@ -639,7 +601,6 @@ button.email-connected-pill:hover { opacity: .88 }
   .exp-receipt-actions, .email-search-row .btn { width: 100% }
   .rf-head-text { flex: 1 }
 }
-#tab-receipts .tc-alert-glyph .ic { width: 19px; height: 19px }
 @media (min-width: 769px) {
   .exp-ledger:has(.exp-h-select) { --sel: 32px }
   .exp-ledger :is(.exp-h-desc, .exp-desc) { grid-area: desc }
@@ -663,8 +624,7 @@ button.email-connected-pill:hover { opacity: .88 }
 }
 @media (max-width: 768px) {
   .bx-tbl .bx-cell-amount input { flex: 1 }
-  .bx-tbl tr td:nth-child(n + 3), #tab-receipts .tc-receipt-stat-grid > :last-child:nth-child(odd) { grid-column: 1 / -1 }
-  .email-import-tabs .modal-tab-btn .email-tab-head { justify-content: flex-start }
+  .bx-tbl tr td:nth-child(n + 3) { grid-column: 1 / -1 }
 }
 @media (min-width: 769px) {
   :where(.exp-ledger) tr > :is(.exp-h-paid, td:nth-last-child(2):not([colspan])) { grid-area: paid }
@@ -675,15 +635,10 @@ button.email-connected-pill:hover { opacity: .88 }
 @media (min-width: 769px) {
   .exp-ledger tbody .exp-desc:has(+ td + .exp-ref) ~ .exp-ref::before { content: "\00b7"; margin: 0 6px 0 -8px }
 }
-#tab-receipts .tc-action-title { align-self: end }
-#tab-receipts .tc-action-desc { align-self: start }
-#tab-receipts .tc-action-card .bn-cost { grid-row: 1 / span 2; width: 48px; height: 48px; border-radius: var(--os-r-small) }
-#tab-receipts .tc-action-card .bn-cost .ic { width: 22px; height: 22px }
 .finder-failures { margin-block: 16px; border: 1px solid var(--os-hair); border-radius: var(--os-r-tile); background: var(--os-tile); overflow: hidden; border-color: var(--os-hair); border-width: 1px; --on: var(--os-inset) }
 .finder-next { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; margin-block: 0 16px; border-color: var(--os-hair); border-width: 1px }
 .finder-pile { text-align: start; cursor: pointer; font: inherit; border-color: var(--os-hair); border-width: 1px }
 .finder-tabs { flex-wrap: wrap; border-color: var(--os-hair); border-width: 1px }
-.tc-receipts-card { border-color: var(--os-hair); border-width: 1px }
 .finder-next-num { font-size: 38px; line-height: 1; font-variant-numeric: tabular-nums; color: var(--os-ink); min-width: 1ch; font-weight: 600; letter-spacing: -.02em }
 :where(.receipt-panel) { display: flex; flex-direction: column; gap: 10px; background: var(--os-hover); border: 1.5px dashed var(--os-hair); border-radius: var(--os-r-field) }
 .finder-scan-btn, .finder-stop-btn { white-space: nowrap; padding-inline: 24px }
@@ -706,14 +661,10 @@ button.email-connected-pill:hover { opacity: .88 }
 #email-panel-gmail .rf .finder-draft-x:focus-visible, #email-panel-gmail .rf .finder-draft > summary:hover .finder-draft-x { border-color: var(--os-hair) }
 .appr-btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; cursor: pointer; touch-action: manipulation; transform: none; border: 0; border-radius: var(--os-r-pill); background: var(--on); color: var(--os-ink); font: 600 14px/1.2 var(--os-font); min-height: 34px; padding: 0 14px; font-size: 14px }
 :is(.tc-trip-stat-card, .rec-stat, .tc-receipt-tile, .tc-action-card, .tc-trip-card, .rec-monitor-bar, .tc-cache-bar, .tc-receipts-advanced) { border: 0; border-radius: var(--os-r-small); background: var(--os-hover) }
-.tc-folder-summary { display: flex; align-items: center; justify-content: space-between; cursor: pointer; user-select: none; color: var(--os-ink); border: 0 }
 .appr-btn.approve { background: var(--os-ink); color: var(--os-on-ink) }
 .appr-btn.reject { background: var(--on); color: var(--os-ink) }
 :is(.preset-chip-btn, .pos-discount-btn, .dest-chip, .pos-pay-opt, .phone-mode-opt, .phone-seg-opt):is(.active, .is-active, .selected, [aria-pressed="true"], [aria-checked="true"], [aria-selected="true"]) { background: var(--os-ink); color: var(--os-on-ink) }
 .email-connected-pill { white-space: nowrap; margin-left: auto; align-self: center; border: 0; outline: 0 }
-@media (max-width: 768px) {
-  .tc-vault-view-btn { white-space: nowrap; padding-inline: 10px }
-}
 .bank-check { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--os-gap) }
 .bank-sources { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--os-gap) }
 .bank-source { display: grid; align-content: start; gap: 10px; padding: 24px; border: 0; border-radius: var(--os-r-tile); background: var(--os-tile); --on: var(--os-inset) }
@@ -787,24 +738,9 @@ button.email-connected-pill:hover { opacity: .88 }
   .bank-recon-eq-grid { grid-template-columns: 1fr 1fr; gap: 10px }
   .bank-toolbar { flex-direction: column; align-items: stretch }
 }
-.tc-vault-view-switch { display: inline-flex; gap: 4px; width: auto; margin: 0 0 var(--os-gap); padding: 4px; border: 0; border-radius: var(--os-r-pill); background: var(--os-inset); --on: var(--os-tile) }
-.tc-vault-view-btn { cursor: pointer; display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 16px; border: 0; border-radius: var(--os-r-pill); background: none; color: var(--os-second); font: 600 13px/1 var(--os-font) }
-.tc-receipts-head { align-items: center; margin: 0; padding: 0; border: 0 }
-.tc-receipts-title { display: inline-flex; align-items: center; gap: 8px; margin: 0; font: 600 24px/1.25 var(--os-font); letter-spacing: -.02em }
-.tc-receipts-title-icon { display: none }
-.tc-receipts-sub { max-width: none }
-.tc-receipts-sub { font: 400 14px/1.5 var(--os-font) !important }
-.tc-cache-bar { display: flex; align-items: center; gap: 8px; color: var(--os-second); flex-wrap: wrap; padding: 14px 20px; border-radius: var(--os-r-tile); background: var(--os-tile); font: 400 13px/1.45 var(--os-font); --on: var(--os-inset) }
 .tc-folder-alert { padding: 14px 20px; border-radius: var(--os-r-tile); background: var(--os-tile); font: 400 13px/1.45 var(--os-font); --on: var(--os-inset) }
-.tc-receipts-actions { flex-wrap: wrap; align-items: center; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--os-gap); margin: 0 }
-.tc-action-card { flex-direction: column; color: var(--os-ink); cursor: pointer; min-height: 84px; border: 0; padding: 20px; border-radius: var(--os-r-tile); background: var(--os-tile); --on: var(--os-inset) }
-.tc-action-title { font: 600 15px/1.35 var(--os-font) }
-.tc-action-desc { color: var(--os-second); font: 400 13px/1.45 var(--os-font) }
-.tc-receipts-advanced { overflow: hidden; margin: 0; border-radius: var(--os-r-tile); background: var(--os-tile); --on: var(--os-inset) }
-.tc-folder-drawer { padding: 0 20px 20px; border: 0; background: none; --on: inherit }
 .email-import-workspace { padding: 0 !important }
 .email-import-workspace { gap: var(--os-gap); background: none; --on: inherit }
-.email-import-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); display: grid; gap: var(--os-gap); margin: 0; padding: 0; border: 0; background: none; --on: inherit }
 .email-no-ai-tag { align-items: center; margin-left: 4px; padding: 2px 6px; border-radius: var(--os-r-pill); background: var(--os-mint); color: var(--os-text-good); font-size: 12.5px; display: none }
 .rf { flex-direction: column; display: grid; gap: var(--os-gap); padding: 0 }
 .rf-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 16px; align-items: center; margin: 0; padding: 0; border: 0 }
@@ -843,7 +779,6 @@ button.email-connected-pill:hover { opacity: .88 }
 .email-step-num { align-items: center; justify-content: center; width: 22px; height: 22px; margin-right: 4px; border-radius: 50%; background: var(--os-rail); color: var(--os-rail-ink); font-size: 12.5px; font-weight: 700; display: none }
 .email-field-label { display: inline-flex; align-items: center; color: var(--os-ink); margin: 0; font: 600 15px/1.35 var(--os-font) }
 @media (max-width: 768px) {
-  .email-import-tabs { grid-template-columns: 1fr 1fr; gap: 10px }
   .finder-gate { padding: 20px }
 }
 .bank-source h4, .bank-section-head h4 { margin: 0; color: var(--os-ink); letter-spacing: -.015em; font: 600 19px/1.3 var(--os-font) }
@@ -862,7 +797,6 @@ button.email-connected-pill:hover { opacity: .88 }
 @media (max-width: 768px) {
   .bank-table td { display: block; white-space: normal; border: 0 }
 }
-.tc-receipts-advanced > summary { padding: 18px 20px; background: none; font: 600 15px/1.35 var(--os-font); --on: inherit }
 .finder-gate-steps li { justify-items: start; color: var(--os-second); font-size: 13px; line-height: 1.6; flex-direction: column; align-items: flex-start; gap: 6px; display: flex; padding: 20px; border: 0; border-radius: var(--os-r-small); background: var(--on) }
 .finder-gate-steps strong { font: 600 15px/1.35 var(--os-font); color: inherit }
 .finder-gate-steps span { font: 400 14px/1.5 var(--os-font); color: inherit }
@@ -907,9 +841,7 @@ button.email-connected-pill:hover { opacity: .88 }
   .bank-periods .finder-period-btn { flex: 1 1 auto; padding: 0 8px }
   .bank-tools .finder-period-btn { flex: 1; background: var(--on) }
 }
-.tc-action-card:hover { background: var(--os-hover) }
 .email-import-workspace > .tc-integrations-head, .finder-gate[hidden], .finder-gate .finder-next-num { display: none }
-.email-import-tabs .email-tab-head { font: 600 15px/1.35 var(--os-font); color: inherit }
 .finder-gate.is-start, .bank-seg .bank-seg-btn:hover { background: var(--os-tile) }
 .finder-gate .finder-gate-hed { letter-spacing: -.03em; margin: 0 0 18px; font: 700 24px/1.2 var(--os-font); color: inherit }
 .finder-gate-steps .btn { margin-top: auto }
@@ -928,13 +860,9 @@ button.email-connected-pill:hover { opacity: .88 }
   .bank-line.has-letter .bank-row-chk { margin: 0 0 0 auto; opacity: 1; width: 20px; height: 20px }
 }
 .rf:has(> .finder-gate.is-start):not(:has(> .finder-gate[hidden])) :is(.finder-conn-bar, .rf-tiles, .finder-day-btn, .rf-search) { display: none }
-#tc-cloud-backlog { margin: 0; padding: 0; border: 0; background: none; --on: inherit }
 #tc-cache-status { margin: 0 }
 :is(#email-panel-gmail, #email-panel-manual, #email-panel-direct, #email-panel-review) { padding: 24px; border: 0; border-radius: var(--os-r-tile); background: var(--os-tile); --on: var(--os-inset) }
 #email-panel-gmail { container-type: inline-size; padding: 0; background: none; --on: inherit }
-#tc-vault-overview-view > .tc-receipts-card { padding: 0 !important }
-#tc-vault-overview-view > .tc-receipts-card { display: flex; flex-direction: column; gap: var(--os-gap); background: none; --on: inherit }
-#tab-receipts .email-import-tabs { border-radius: 0; overflow: visible }
 .bx-dest-btn { flex: 1 1 200px; text-align: left; padding: 12px 16px; cursor: pointer; border: 0; border-radius: var(--os-r-small); background: var(--on) }
 .bx-dest-sub { display: block; color: var(--os-muted); margin-top: 2px; font-size: 13px }
 .email-zero-state { justify-items: center; gap: 6px; text-align: center; display: grid; padding: 40px 20px }
@@ -1014,7 +942,6 @@ button.email-connected-pill:hover { opacity: .88 }
 @media (max-width: 768px) {
   .exp-receipt-actions .btn { flex: 1 }
   .bx-tbl .bx-cell-amount { gap: 8px; display: flex }
-  #tab-receipts .email-import-tabs button.modal-tab-btn { overflow: hidden }
 }
 @media (min-width: 769px) {
   .exp-ledger tbody .exp-ref { font: 400 13px/1.5 var(--os-font) !important }
@@ -1038,8 +965,6 @@ button.email-connected-pill:hover { opacity: .88 }
   .exp-ledger thead tr > :is(.exp-h-cat, .exp-h-ref, .exp-h-cad) { height: 1px; overflow: hidden; clip-path: inset(50%); position: absolute }
 }
 .bx-tbl .bx-col-actions .btn { place-items: center; display: inline-grid; width: 42px }
-#tab-receipts .tc-action-card { display: grid !important }
-#tab-receipts .tc-action-card { grid-template-columns: auto minmax(0, 1fr); align-items: center; text-align: left; gap: 2px 14px }
 #email-panel-gmail .rf-title { font: 700 19px/1.25 var(--os-font) !important }
 @media (max-width: 768px) {
  .email-dropzone { min-height: 150px }
@@ -1053,3 +978,76 @@ button.email-connected-pill:hover { opacity: .88 }
  .rf-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)) }
  .rf-cards { grid-template-columns: 1fr }
  .rf .finder-draft { margin: 0 } }
+
+/* All receipts: what is missing, slips of the newest, and where they are kept (src/features/receipt-overview.js). */
+.rv-missing .mp-two { margin: 4px 12px 0 0 }
+.rv-missing > .mp-list { margin: 12px 0 18px }
+.rv-missing .mp-sheet { border-color: color-mix(in srgb, var(--os-ink) 42%, transparent) }
+.rv-missing .mp-row { border-color: color-mix(in srgb, var(--os-ink) 12%, transparent) }
+.rv-slips { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 22px 16px; margin-top: 18px }
+#rv-newest { grid-template-columns: repeat(4, minmax(0, 1fr)) }
+.rv-slips > .mp-empty { grid-column: 1 / -1 }
+.rv-slip { display: grid; justify-items: center; gap: 10px; min-width: 0; padding: 18px 10px 12px; border-radius: var(--os-r-small); background: var(--on) }
+.rv-slip .mp-paper { width: 100%; padding: 16px 14px; transform: none; text-align: left }
+.rv-slip:hover .mp-paper { transform: rotate(-2deg) }
+.rv-slip .mp-paper > b { font-size: 13px; margin-bottom: 8px; min-height: 2.3em }
+.rv-slip .mp-paper > strong { inset: auto 14px 22px; font-size: 15px }
+.rv-slip small { font-size: 13px; color: var(--soft) }
+.rv-tools .sp-set-fold > summary { padding: 0; border-radius: 0; background: none }
+.rv-back { margin-bottom: 12px }
+.rv-find { flex-wrap: wrap; align-items: center }
+.rv-find > h3 { flex: 1 1 160px }
+.rv-find > input { flex: 0 1 260px }
+.rv-find > select { flex: 0 1 200px; width: auto }
+.rv-tools { padding-bottom: 12px }
+.rv-tools > .mp-gos { margin: 10px 0 0 }
+#tc-cache-status { padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--os-ink) 12%, transparent); font-size: 13px; line-height: 1.45 }
+@media (max-width: 768px) {
+  .rv-slips, #rv-newest { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
+  .rv-find > * { flex: 1 1 100% }
+}
+
+/* From email: which way in, and the receipts waiting for a yes, one tile each. */
+#tab-receipts .email-import-tabs { display: flex; justify-self: start; gap: 2px; width: fit-content; max-width: 100%; margin: 0; padding: 5px; border-radius: var(--os-r-pill); background: var(--os-tile); overflow-x: auto; scrollbar-width: none; --on: var(--os-inset) }
+#tab-receipts .email-import-tabs .modal-tab-btn { flex: none; min-height: 40px; padding: 0 16px; background: none; font: 600 14px/1 var(--os-font); white-space: nowrap }
+#tab-receipts .email-import-tabs .modal-tab-btn.active { background: var(--on); color: var(--os-ink) }
+.email-import-tabs .tab-icon { display: none }
+.email-tab-head { display: inline-flex; align-items: center; gap: 8px }
+.erd-head, .erd-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px }
+.erd-head { margin-bottom: 14px; font-size: 15px }
+.erd-head .is-warn, .erd-says .is-warn { color: var(--os-text-warn); font-weight: 600 }
+.erd-says .is-bad { color: var(--os-text-bad); font-weight: 600 }
+.erd-foot { margin-top: 14px }
+.erd-foot > p { font-size: 13px; color: var(--os-second) }
+.erd-foot > .btn { min-height: 48px; padding: 0 24px; font-size: 15px }
+.erd-picks { display: flex; flex-wrap: wrap; gap: 6px }
+.erd-list { display: grid; gap: var(--os-gap); list-style: none }
+.erd-card { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: start; gap: 12px 16px }
+.erd-card.is-dup { background: color-mix(in srgb, var(--os-apricot) 32%, var(--os-tile)); --on: var(--os-tile) }
+.erd-card > input[type="checkbox"] { width: 20px; height: 20px; margin: 11px 0 0; accent-color: var(--os-ink) }
+.erd-card :is(.erd-what, .erd-sum, .erd-more) > * { min-width: 0; border: 0; background-color: transparent }
+.erd-card :is(.erd-what, .erd-sum) > :hover { background-color: var(--on) }
+.erd-what { display: grid; gap: 2px }
+.erd-what > input { width: 100%; min-height: 32px; padding: 0 10px; margin-left: -10px; color: var(--soft); font-size: 14px }
+.erd-what > input:first-child { min-height: 42px; color: inherit; font: 600 19px/1.2 var(--os-font) }
+.erd-sum { display: flex; align-items: center }
+.erd-sum > input { width: 128px; min-height: 42px; padding: 0 8px; text-align: right; font: 600 19px/1.2 var(--os-font); font-variant-numeric: tabular-nums; appearance: textfield }
+.erd-sum > input[aria-invalid] { background-color: var(--os-apricot) }
+.erd-sum > select { width: 84px; padding-left: 8px; font-size: 14px }
+.erd-more { grid-column: 2 / -1; display: grid; grid-template-columns: 160px minmax(0, 1.3fr) minmax(0, 1fr); gap: 8px }
+.erd-card .erd-more > :is(input, select) { width: 100%; background-color: var(--on) }
+#email-panel-review:empty { position: absolute; padding: 0; background: none }
+.erd-says { grid-column: 2; display: grid; justify-items: start; gap: 4px; font-size: 13px }
+.erd-drop { grid-column: 3; justify-self: end; align-self: end }
+@media (max-width: 768px) {
+  .erd-card { grid-template-columns: 22px minmax(0, 1fr); gap: 10px 12px }
+  .erd-sum { grid-column: 2; justify-self: start; margin-left: -10px }
+  .erd-sum > input { text-align: left; padding: 0 10px }
+  .erd-more { grid-column: 1 / -1 }
+  .erd-says { grid-column: 2 }
+  .erd-more { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) }
+  .erd-more > select { grid-column: 1 / -1; grid-row: 1 }
+  .erd-drop { grid-column: 2; justify-self: start }
+  .erd-foot > .btn { width: 100% }
+  #tab-receipts .email-import-tabs { width: 100% }
+}

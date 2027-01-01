@@ -1,5 +1,5 @@
 /** The receipts vault: where every receipt is kept, the gallery and the picture viewer. */
-import { now, on } from '../lib/actions.js';
+import { on } from '../lib/actions.js';
 import { BOOKS, states } from '../core/store.js';
 import { ensurePdfJs } from '../lib/external-scripts.js';
 import { draw } from '../lib/draw.js';
@@ -9,7 +9,7 @@ import { openM } from '../lib/modal.js';
 import { escapeHtml } from '../lib/html.js';
 import { fmt } from '../lib/money.js';
 import { backfillableGmailExpenses, receiptOwners, summarizeReceiptStorage } from '../lib/receipt-storage.js';
-import { _tcLedgerSpecialFilter } from './tax-ledger.js';
+import { placesHtml, renderMissingReceipts, renderNewestReceipts, slipHtml } from './receipt-overview.js';
 import { _tcIsPdfName } from './trip-report.js';
 import { TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
@@ -80,128 +80,18 @@ function _tcRenderReceiptStorage() {
   if (exportBtn) exportBtn.style.display = s.totalFiles ? '' : 'none';
 
   const countBadge = $('tc-vault-gallery-count');
-  if (countBadge) countBadge.textContent = String(s.totalFiles || 0);
+  if (countBadge) countBadge.textContent = String(_tcAllReceiptItems().length);
 
-  if (!s.totalFiles && !s.withoutReceipts) {
-    el.style.display = 'none';
-    el.innerHTML = '';
-    return;
-  }
-
-  const isSelected = (type) => _tcLedgerSpecialFilter === type ? ' is-selected-filter' : '';
-
-  // Stat grid tiles
-  // What is missing comes first on a computer: it is the only tile that asks for anything.
-  const wide = window.matchMedia?.('(min-width: 769px)').matches !== false;
-  /** @type {string[]} */
-  const tiles = [];
-  /** @type {string[]} */
-  const missing = [];
-  if (s.withoutReceipts) {
-    missing.push(`
-      <div class="tc-receipt-tile is-warning${isSelected('missing')}" role="button" tabindex="0" ${on.click('tcFilterLedgerByReceiptStorage', 'missing')} data-keys title="Click to filter ledger to expenses missing receipts">
-        <div class="tc-tile-icon">⚠️</div>
-        <div class="tc-tile-body">
-          <div class="tc-tile-num">${s.withoutReceipts.toLocaleString()}</div>
-          <div class="tc-tile-label">Missing receipt</div>
-          <div class="tc-tile-hint">Add them before you file your taxes</div>
-        </div>
-        <span class="tc-tile-go" aria-hidden="true">See which ones</span>
-      </div>
-    `);
-  }
-  if (wide) tiles.push(...missing);
-
-  tiles.push(`
-    <div class="tc-receipt-tile${isSelected('local')}" role="button" tabindex="0" ${on.click('tcFilterLedgerByReceiptStorage', 'local')} data-keys title="Click to filter ledger to expenses stored in your local folder">
-      <div class="tc-tile-icon is-mint">📁</div>
-      <div class="tc-tile-body">
-        <div class="tc-tile-num">${s.localFiles}</div>
-        <div class="tc-tile-label">In your folder</div>
-        <div class="tc-tile-hint">Saved in the receipts folder on this computer</div>
-      </div>
-    </div>
-  `);
-
-  tiles.push(`
-    <div class="tc-receipt-tile ${s.cloudFiles ? 'is-active' : ''}${isSelected('cloud')}" role="button" tabindex="0" ${on.click('tcFilterLedgerByReceiptStorage', 'cloud')} data-keys title="Click to filter ledger to expenses saved in cloud backup">
-      <div class="tc-tile-icon is-sky">☁️</div>
-      <div class="tc-tile-body">
-        <div class="tc-tile-num">${s.cloudFiles}</div>
-        <div class="tc-tile-label">Backed up online</div>
-        <div class="tc-tile-hint">Stored safely online</div>
-      </div>
-    </div>
-  `);
-
-  if (s.linkedFiles) {
-    tiles.push(`
-      <div class="tc-receipt-tile${isSelected('linked')}" role="button" tabindex="0" ${on.click('tcFilterLedgerByReceiptStorage', 'linked')} data-keys title="Click to filter ledger to expenses with external receipt links">
-        <div class="tc-tile-icon is-lilac">🔗</div>
-        <div class="tc-tile-body">
-          <div class="tc-tile-num">${s.linkedFiles}</div>
-          <div class="tc-tile-label">Web links</div>
-        <div class="tc-tile-hint">Receipts saved as a link to another website</div>
-        </div>
-      </div>
-    `);
-  }
-
-  if (s.linkOnlyExpenses) {
-    tiles.push(`
-      <div class="tc-receipt-tile is-notice${isSelected('label')}" role="button" tabindex="0" ${on.click('tcFilterLedgerByReceiptStorage', 'label')} data-keys title="Click to filter ledger to expenses with shipping labels only">
-        <div class="tc-tile-icon">🏷️</div>
-        <div class="tc-tile-body">
-          <div class="tc-tile-num">${s.linkOnlyExpenses}</div>
-          <div class="tc-tile-label">Shipping label only</div>
-        <div class="tc-tile-hint">Postage with a label but no Shippo receipt yet</div>
-        </div>
-      </div>
-    `);
-  }
-  if (!wide) tiles.push(...missing);
-
-  // Actionable advisory alerts (dismissible)
-  const notices = [];
+  const items = _tcAllReceiptItems();
+  window._tcGalleryRenderedItems = items;
   const dismissed = getDismissedReceiptNotices();
-
-  const gmailMissing = backfillableGmailExpenses(TAX_CENTER.businessExpenses || []).length;
-  // The tile above already counts them; the notice is only worth its room when it can fetch some.
-  if (s.withoutReceipts && gmailMissing && !dismissed.missing) {
-    notices.push(`
-      <div class="tc-receipt-alert is-warn" id="tc-notice-missing">
-        <span class="tc-alert-glyph" aria-hidden="true"><svg class="ic" focusable="false"><use href="#ic-alert"/></svg></span>
-        <div class="tc-alert-info">
-          <strong>${s.withoutReceipts} expense${s.withoutReceipts === 1 ? '' : 's'} without a receipt</strong>
-          ${gmailMissing ? `<button type="button" class="btn gold sm tc-alert-cta" data-tc-action="backfill-gmail-receipts">Fetch ${gmailMissing} missing Gmail receipt${gmailMissing === 1 ? '' : 's'}</button>` : ''}
-        </div>
-        <button class="tc-alert-dismiss" type="button" ${on.click('dismissReceiptNotice', 'missing')} title="Dismiss this notice" aria-label="Dismiss notice">✕</button>
-      </div>
-    `);
-  }
-  if (s.linkOnlyExpenses && !dismissed.shippo) {
-    notices.push(`
-      <div class="tc-receipt-alert is-info" id="tc-notice-shippo">
-        <span class="tc-alert-glyph" aria-hidden="true"><svg class="ic" focusable="false"><use href="#ic-link"/></svg></span>
-        <div class="tc-alert-info">
-          <strong>${s.linkOnlyExpenses} postage expense${s.linkOnlyExpenses === 1 ? ' has' : 's have'} a shipping label but no receipt.</strong>
-          <span>Shippo sends a receipt for postage each week. Fetch them here.</span>
-          <button type="button" class="btn sm ink tc-alert-cta" ${on.click('findShippoReceipts', now('this'))}>Find my Shippo receipts</button>
-        </div>
-        <button class="tc-alert-dismiss" type="button" ${on.click('dismissReceiptNotice', 'shippo')} title="Dismiss this notice" aria-label="Dismiss notice">✕</button>
-      </div>
-    `);
-  }
-
-  if (resetBtn) {
-    resetBtn.style.display = (dismissed.missing || dismissed.shippo) ? '' : 'none';
-  }
-
-  el.className = (s.withoutReceipts || s.linkOnlyExpenses) ? 'tc-cloud-backlog is-stale' : 'tc-cloud-backlog';
-  el.innerHTML = `<div class="tc-receipt-stat-head">Where they are</div><div class="tc-receipt-stat-grid">${tiles.join('')}</div>`
-    + (notices.length ? `<div class="tc-receipt-alert-stack">${notices.join('')}</div>` : '');
+  const fromGmail = backfillableGmailExpenses(TAX_CENTER.businessExpenses || []).length;
+  if (resetBtn) resetBtn.style.display = (dismissed.missing || dismissed.shippo) ? '' : 'none';
+  renderMissingReceipts({ fromGmail: dismissed.missing ? 0 : fromGmail, postage: dismissed.shippo ? 0 : s.linkOnlyExpenses });
+  renderNewestReceipts(items);
+  draw(el, placesHtml(s));
   el.style.display = '';
-  const backfillBtn = el.querySelector('[data-tc-action="backfill-gmail-receipts"]');
+  const backfillBtn = $('rv-missing')?.querySelector('[data-tc-action="backfill-gmail-receipts"]');
   if (backfillBtn) {
     backfillBtn.addEventListener('click', async () => {
       const prevText = backfillBtn.textContent;
@@ -235,14 +125,10 @@ function tcSetVaultView(mode) {
 
   if (btnOverview && btnGallery && secOverview && secGallery) {
     if (_tcVaultViewMode === 'gallery') {
-      btnGallery.classList.add('active');
-      btnOverview.classList.remove('active');
       secGallery.style.display = '';
       secOverview.style.display = 'none';
       _tcRenderReceiptGallery();
     } else {
-      btnOverview.classList.add('active');
-      btnGallery.classList.remove('active');
       secOverview.style.display = '';
       secGallery.style.display = 'none';
       _tcRenderReceiptStorage();
@@ -334,7 +220,7 @@ function _tcRenderReceiptGallery() {
   const catSel = $('tc-gallery-category');
   if (catSel && catSel.options.length <= 1) {
     const cats = Array.from(new Set(allItems.map(i => i.cat).filter(Boolean))).sort();
-    draw(catSel, '<option value="all">All Categories</option>' + cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join(''));
+    draw(catSel, '<option value="all">Every kind</option>' + cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join(''));
   }
 
   // Filter items
@@ -346,7 +232,6 @@ function _tcRenderReceiptGallery() {
     filtered = filtered.filter(i => `${i.desc} ${i.cat} ${i.trip} ${i.date} ${i.receiptRef}`.toLowerCase().includes(_tcGallerySearch));
   }
 
-  const baseCurrency = TAX_CENTER.settings?.baseCurrency || 'CAD';
   const totalPages = Math.max(1, Math.ceil(filtered.length / TC_GALLERY_PAGE_SIZE));
   if (_tcGalleryPage >= totalPages) _tcGalleryPage = totalPages - 1;
   if (_tcGalleryPage < 0) _tcGalleryPage = 0;
@@ -358,49 +243,14 @@ function _tcRenderReceiptGallery() {
 
   if (pageItems.length === 0) {
     draw(grid, `<div class="empty-state" style="grid-column:1/-1;padding:40px 20px;">
-      <div class="e-icon">🗂</div>
-      <div>${_tcGallerySearch || _tcGalleryCategory !== 'all' ? 'No receipts match your search filter' : 'No receipts attached yet. Drop receipts when logging expenses.'}</div>
+            <div>${_tcGallerySearch || _tcGalleryCategory !== 'all' ? 'No receipts match your search filter' : 'No receipts attached yet. Drop receipts when logging expenses.'}</div>
     </div>`);
     const pg = $('tc-gallery-pagination');
     if (pg) pg.innerHTML = '';
     return;
   }
 
-  draw(grid, pageItems.map((item, idx) => {
-    const isPdf = _tcIsPdfName(item.receiptRef);
-    const globalIdx = pageStart + idx;
-    const isCloud = item.receiptRef.startsWith('cloud://');
-    const isLocal = item.receiptRef.startsWith('local://');
-    const storageBadge = isCloud
-      ? '<span class="pill blue" style="font-size:12.5px;">☁️ Cloud</span>'
-      : isLocal
-        ? '<span class="pill green" style="font-size:12.5px;">📁 Local</span>'
-        : '<span class="pill gray" style="font-size:12.5px;">🔗 Link</span>';
-
-    const thumbHtml = isPdf
-      ? `<div class="tc-gallery-pdf-badge"><span style="font-size:28px;">📄</span><span style="font-size:12.5px;font-weight:700;margin-top:4px;">PDF DOCUMENT</span></div>`
-      : `<div class="tc-gallery-img-thumb"><span style="font-size:28px;">🧾</span></div>`;
-
-    return `
-      <div class="tc-gallery-card" role="button" tabindex="0" ${on.click('openReceiptLightbox', globalIdx)} data-keys title="Click to preview receipt: ${escapeHtml(item.desc)}">
-        <div class="tc-gallery-thumb-wrap">
-          ${thumbHtml}
-          <div class="tc-gallery-card-badges">
-            ${storageBadge}
-          </div>
-        </div>
-        <div class="tc-gallery-card-body">
-          <div class="tc-gallery-card-title">${escapeHtml(item.desc)}</div>
-          <div class="tc-gallery-card-meta">
-            <span>📅 ${escapeHtml(item.date || '—')}</span>
-            <span>•</span>
-            <span style="color:var(--os-text-bad);font-weight:700;">-${fmt(item.amount, baseCurrency)}</span>
-          </div>
-          <div style="font-size:12.5px;color:var(--os-muted);margin-top:2px;">${escapeHtml(item.cat)}</div>
-        </div>
-      </div>
-    `;
-  }).join(''));
+  draw(grid, pageItems.map((item, idx) => slipHtml(item, pageStart + idx)).join(''));
 
   // Render pagination controls
   const pgWrap = $('tc-gallery-pagination');
