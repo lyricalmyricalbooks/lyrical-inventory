@@ -13,6 +13,7 @@ import { receiptDuplicate, receiptExpense } from '../src/lib/receipt-finder.js';
 import { flushReceiptOutbox } from '../src/lib/receipt-finder-outbox.js';
 import { toLocalRef, gmailMessageIdOf, backfillableGmailExpenses, writeReceiptRefs, isOurCloudReceipt } from '../src/lib/receipt-storage.js';
 import { extensionFor } from '../src/lib/receipt-naming.js';
+import { readScreen } from './helpers/features.js';
 
 const read = (p) => fs.readFileSync(path.join(process.cwd(), p), 'utf8');
 const receiptsSrc = readFeatures();
@@ -411,7 +412,7 @@ describe('an oversized attachment no longer blocks filing', () => {
     expect(e.emailAttachments.map(a => a.downloadUrl)).toEqual(['', 'u-ok']);
   });
   it('the files step skips an attachment with no bytes instead of throwing', () => {
-    const src = read('src/features/receipt-finder.js');
+    const src = readScreen('receipt-finder');
     expect(src).not.toContain('Original attachment missing');
     expect(src).toContain("if (entry.skipped) { output.push(''); continue; }");
   });

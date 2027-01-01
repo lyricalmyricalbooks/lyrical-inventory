@@ -13,25 +13,9 @@ const FUNCTION = 150;
 const SLACK = 100;
 
 const BIG_FILES = {
-  'lib/carriers/canadapost.js': 3250,
-  'features/invoices.js': 2450,
-  'features/receipt-finder.js': 2350,
-  'agent/month-end-review.js': 2050,
-  'features/dashboard.js': 1750,
   'features/website-link.js': 1750,
   'features/pos.js': 1700,
-  'features/tax-entries.js': 1600,
   'features/customers.js': 1550,
-  'features/intel.js': 1500,
-  'features/email-receipts.js': 1350,
-  'lib/ledger-checks.js': 1350,
-  'features/canadapost-labels.js': 1250,
-  'features/shipping-costs.js': 1250,
-  'lib/website-link.js': 1200,
-  'agent/mcp-bridge.js': 1200,
-  'lib/publisher-intel-tools.js': 1150,
-  'features/receipt-batch.js': 1100,
-  'features/stripe-fees.js': 1050,
 };
 /** Both only join up the parts of the assistant. */
 const BIG_FUNCTIONS = { 'agent/desk.js mount': 200, 'agent/home.js createHome': 175 };

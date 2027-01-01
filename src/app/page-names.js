@@ -15,7 +15,7 @@ import { dismissAppAlert, markAppAlertReviewed, openWebPage } from '../lib/app-a
 import { addLog, withButtonLoading } from '../lib/busy-button.js';
 import { triggerCardAnimations } from '../lib/card-animations.js';
 import { channelColor } from '../lib/channel-colors.js';
-import { loadExternalScript } from '../lib/external-scripts.js';
+import { ensurePdfJs, loadExternalScript } from '../lib/external-scripts.js';
 import { escapeHtml } from '../lib/html.js';
 import { renderIntegrationBadges } from '../lib/integration-watch.js';
 import { parseMarkdownToHtml } from '../lib/markdown.js';
@@ -112,7 +112,7 @@ import { renderConsignHistRow, renderHist, showAllHist, showMoreHist } from '../
 import {
   addInvoiceBookLine, addInvoiceItem, applyDiscountPreset, applyInvoiceDueTerm, buildInvoiceEmailHTML, buildStandaloneInvoiceHTML,
   collectInvoicePaperCss, copyInvoiceEmailToClipboard, copyInvoicePayLink, createStripePaymentLinkForInvoice, deleteInvoice,
-  downloadInvoiceHTML, downloadInvoicePDF, duplicateInvoiceFromView, editInvoiceFromView, effectivePaymentLink, emailInvoice, ensurePdfJs,
+  downloadInvoiceHTML, downloadInvoicePDF, duplicateInvoiceFromView, editInvoiceFromView, effectivePaymentLink, emailInvoice,
   ensurePdfLibs, focusLastInvoiceLine, getInvoiceCurrency, invoiceEmailPlainText, invoicePaperBodyWithQR, invoiceShownPayLink,
   markInvoicePaidFromView, nextInvoiceNumber, onDiscountInput, onDiscountTypeChange, onInvoiceCurrencyChange, onInvoiceDueDateChange,
   onInvoiceIssueDateChange, onInvoiceLineKey, onInvoiceStoreChange, openCreateInvoice, openInvoiceTemplateSettings, prefillFromPendingSales,

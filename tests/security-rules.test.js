@@ -222,7 +222,7 @@ describe('website link rules', () => {
 
   it('the app writes exactly those fields (src/data/firebase/ and the pure planner agree with the rules)', () => {
     const fb = cloudSource;
-    const lib = read('src/lib/website-link.js');
+    const lib = ['website-link', 'website-link-plan', 'website-link-rows', 'website-link-back', 'website-link-order'].map((f) => read(`src/lib/${f}.js`)).join('\n');
     // Orders: only imported, pending and dotted app.* paths.
     expect(lib).toMatch(/imported: \{/);
     expect(lib).toContain("'app.shipment': shipment, 'app.shipmentWaiting': true");

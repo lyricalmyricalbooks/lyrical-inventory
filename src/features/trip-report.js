@@ -1,5 +1,5 @@
 /** The printable report of one trip, with its receipts. */
-import { ensurePdfJs } from './invoices.js';
+import { ensurePdfJs } from '../lib/external-scripts.js';
 import { pdfSource } from '../lib/external-scripts.js';
 import { _tcOpenTripName } from './tax-entries.js';
 import { loadReceiptFolderHandle, resolveLocalReceiptFile } from './receipts.js';
