@@ -35,8 +35,7 @@ can affect the app (its `changes` job). `ready to merge` is green when all of th
 ```
 index.html              App shell (single page, offline PWA)
 src/main.js             App wiring, tabs and many screens (~20k lines; grep before adding, never grow it)
-src/core/               The books (store.js), how they save (book-saves.js, waiting-changes.js, cloud-copy.js) and every figure
-                        worked out from their records (recompute.js); imports only src/lib
+src/core/               Books, saving, offline queue
 src/features/           One file per screen or workflow (pos, receipts, invoices, taxcentre, shipping, website-link...)
 src/lib/                Shared helpers, mostly pure and tested (cents.js for money, csv, carriers/, consignment...)
 src/firebase.js         Firestore + Auth
