@@ -20,7 +20,7 @@ import { invoiceBook, keepInvoicePaid } from './invoice.js';
 import { S, shortDate, typed } from './kit.js';
 import { localDayPlus } from '../../lib/calendar-day.js';
 import { back, backTo, closeSheet, top } from './nav.js';
-import { redraw, saved, say, whenAt } from './shell.js';
+import { alone, redraw, saved, say, whenAt } from './shell.js';
 
 const off = () => document.getElementById('toast')?.classList.remove('show');
 /** The app's own invoice steps work on the one that is open. @param {string} id @param {(inv: any, bookId: string) => any} run */
@@ -84,7 +84,9 @@ export function phoneDropInvoice(id) {
 // ── Artists ────────────────────────────────────────────
 
 /** @param {string} bookId */
-export async function phonePayArtist(bookId) {
+export const phonePayArtist = (bookId) => alone(`payout:${bookId}`, () => payArtist(bookId));
+/** @param {string} bookId */
+async function payArtist(bookId) {
   const p = payoutOf(bookId);
   if (!p || !(p.amount > 0)) return;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(p.date)) { say('Pick the day first.', { bad: true }); return; }
@@ -135,12 +137,12 @@ export function phoneArtistLink(bookId) {
 // ── Receipts ───────────────────────────────────────────
 
 /** One of the review inbox's own buttons. Back to the list once this one has left it. @param {string} what @param {string} key */
-export async function phoneReview(what, key) {
+export const phoneReview = (what, key) => alone(`review:${key}`, async () => {
   await pressReview(what, key);
   if (key && top()?.place.screen === 'receipt' && !reviewQueueSnapshot().rows.has(key)) back(); else redraw();
-}
+});
 /** @param {string} key @param {string} number */
-export async function phoneReviewOrder(key, number) { await pressReview('link', key, number); delete S.pick[`label:${key}`]; if (!reviewQueueSnapshot().rows.has(key)) back(); else redraw(); }
+export const phoneReviewOrder = (key, number) => alone(`review:${key}`, async () => { await pressReview('link', key, number); delete S.pick[`label:${key}`]; if (!reviewQueueSnapshot().rows.has(key)) back(); else redraw(); });
 /** @param {string} key @param {string} field @param {string} value */
 export function phoneReviewField(key, field, value) {
   const draft = reviewQueueSnapshot().rows.get(key)?.draft;

@@ -160,6 +160,32 @@ describe('bookshops', () => {
     await press('They paid', sheet()); await app.settle(); await wait(200);
     expect(app.main.states.harbour.ledger.find((e) => e.id === 102)).toMatchObject({ status: 'paid', payment: { currency: 'EUR', amount: 40, rate, convertedTotal: owed, difference: 0 } });
   });
+  it('opens the invoice again when its payment is taken back', async () => {
+    const s = fresh(); s.harbour.ledger[1].invoiceId = 'inv1'; s.harbour.invoices[0].items = [{ desc: 'Two copies', _ledgerId: 102 }];
+    await app.resetBook('harbour', s.harbour);
+    const inv = () => app.main.states.harbour.invoices[0];
+    await open('shop', 'driftwood books'); window.openPhoneSheet('got-paid', 'driftwood books'); await wait(60);
+    await press('They paid CA$48', sheet()); await app.settle(); await wait(200);
+    expect(inv().status).toBe('paid');
+    window.phoneUndo(); await app.settle(); await wait(200);
+    expect(inv().status).toBe('sent'); expect(inv()).not.toHaveProperty('paidAt'); expect(inv()).not.toHaveProperty('paidMethod');
+    expect(app.main.states.harbour.ledger.find((e) => e.id === 102)).toMatchObject({ status: 'pending' });
+  });
+
+  it('a second quick tap neither pays twice nor leaves the screen', async () => {
+    const s = fresh(); s.harbour.stores[0].amountOwed = 72;
+    s.harbour.ledger.push({ ...s.harbour.ledger[1], id: 103, qty: 1, amountDue: 24, date: '2026-12-05' });
+    await app.resetBook('harbour', s.harbour);
+    await open('shop', 'driftwood books'); window.openPhoneSheet('got-paid', 'driftwood books'); await wait(60);
+    await press('1 copy', sheet());
+    const b = [...sheet().querySelectorAll('button')].find((x) => x.textContent.includes('They paid CA$48'));
+    b.click(); b.click(); await app.settle(); await wait(300);
+    expect(app.main.states.harbour.stores[0].amountOwed).toBe(24);
+    expect(app.main.states.harbour.ledger.find((e) => e.id === 103).status).toBe('pending');
+    expect(words()).toContain('Driftwood Books');
+    expect(sheet().hasAttribute('inert')).toBe(true);
+  });
+
   it('adds a shop and starts its first box', async () => {
     await open('shops'); window.openPhoneSheet('new-shop'); await wait(60);
     const set = (key, v) => { const el = sheet().querySelector(`#ph-${key}`); el.focus(); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
@@ -198,7 +224,8 @@ describe('an artist', () => {
     await open('artist', 'harbour'); await open('payout', 'harbour');
     const was = app.main.states.harbour.artistPayouts?.length || 0, el = topLayer().querySelector('input');
     el.value = '5'; el.dispatchEvent(new Event('input', { bubbles: true }));
-    await press('Write it down'); await app.settle(); await wait(500);
+    const b = [...topLayer().querySelectorAll('button')].find((x) => x.textContent.includes('Write it down'));
+    b.click(); b.click(); await app.settle(); await wait(500);
     const s = app.main.states.harbour;
     expect(s.artistPayouts).toHaveLength(was + 1);
     expect(s.artistPayouts.at(-1)).toMatchObject({ amount: 5, method: 'E-transfer', date: today() });

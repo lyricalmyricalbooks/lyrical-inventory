@@ -1,6 +1,6 @@
 // Bookshops: what they owe, what they hold, and the visit itself. A shop is one shop here, whichever books it carries; its
 // records stay one to a book, and every one is written by the same steps the desktop forms use (actions/).
-import { BOOKS } from '../../core/store.js';
+import { BOOKS, states } from '../../core/store.js';
 import { addShop, recordStoreSale, shipToStore, voidStoreEntry } from '../../actions/consignment-moves.js';
 import { changeBook } from '../../actions/change-book.js';
 import { oweShopSale, payShopSale } from '../../actions/invoice-paid.js';
@@ -213,7 +213,7 @@ export function paidSheet(key) {
 export function savePaid(key) {
   const s = shopOf(key), off = S.tray[`unpaid:${key}`] || {};
   if (!s) return null;
-  /** @type {{ bookId: string, e: any, owed: number }[]} */
+  /** @type {{ bookId: string, e: any, owed: number, inv: any }[]} */
   const done = [];
   for (const { bookId, e } of unpaidSales(s)) {
     if (off[rowKey({ bookId, e })]) continue;
@@ -222,11 +222,26 @@ export function savePaid(key) {
     // when a book changes currency the sum owed is restated and the sale's rate is not.
     const owed = Number(e.amountDue) || 0, was = Number(e.sale?.rate), fxRate = roundCents(due.amount * was) === roundCents(owed) ? was : owed / due.amount;
     const rec = due.currency === code && roundCents(due.amount) === roundCents(owed) ? null : consignmentPaymentRecord({ amountDue: owed, bookCur: code, payCur: due.currency, payAmount: due.amount, fxRate, date: today() });
+    const inv = invoiceFor(bookId, e), before = inv && { id: inv.id, status: inv.status, link: inv.stripe?.url || '' };
     const out = payShopSale(bookId, e, rec).result;
-    if (out.ok) done.push({ bookId, e, owed: out.owed || 0 });
+    // The last sale on an invoice marks the invoice paid too, so taking it back has to open that again.
+    if (out.ok) done.push({ bookId, e, owed: out.owed || 0, inv: before && before.status !== 'paid' && inv.status === 'paid' ? { ...before, paidAt: inv.paidAt } : null });
   }
   delete S.tray[`unpaid:${key}`];
-  return { n: done.length, undo: () => done.forEach((d) => oweShopSale(d.bookId, d.e, d.owed)) };
+  return { n: done.length, undo: () => done.forEach(oweAgain) };
+}
+const invoiceFor = (/** @type {string} */ bookId, /** @type {any} */ e) => e.invoiceId && (states[bookId]?.invoices || []).find((/** @type {any} */ i) => i.id === e.invoiceId);
+/** A payment written down by mistake: the sale is owed again, and so is the invoice it settled. @param {{ bookId: string, e: any, owed: number, inv: any }} d */
+function oweAgain({ bookId, e, owed, inv }) {
+  changeBook(bookId, 'Shop payment taken back', (s) => {
+    oweShopSale(bookId, e, owed);
+    delete e.payment;
+    const now = inv && s.invoices.find((/** @type {any} */ i) => i.id === inv.id);
+    if (!now || now.status !== 'paid' || now.paidAt !== inv.paidAt) return;
+    now.status = inv.status; delete now.paidAt; delete now.paidMethod;
+    // Paying switched its Stripe link off for good, so a dead one isn't left on it.
+    if (inv.link && now.stripe?.url === inv.link) { delete now.stripe; if (now.paymentLink === inv.link) now.paymentLink = ''; }
+  });
 }
 /** Asking never sends anything by itself: it opens the invoice, with its email and reminder buttons. @param {string} key @returns {import('./kit.js').Sheet} */
 export function askSheet(key) {

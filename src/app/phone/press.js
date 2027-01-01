@@ -35,7 +35,7 @@ import { S, many, typeKey } from './kit.js';
 import { packMore, tickOff } from './more.js';
 import { back, backTo, closeSheet, go, hashOf, sheetIsOpen, top } from './nav.js';
 import { chargeIn, newCode, recordSale, sellList, takeBackLast, usePrice } from './sell.js';
-import { redraw, redrawList, redrawSoon, saved, say, scrollToTop, showSheet, takeUndo, whenAt } from './shell.js';
+import { alone, redraw, redrawList, redrawSoon, saved, say, scrollToTop, showSheet, takeUndo, whenAt } from './shell.js';
 import { saveBox, savePaid, saveShop, saveSold } from './shops.js';
 import { counts, titles } from './shelf.js';
 import { MONEY_TOOLS } from './press-money.js';
@@ -223,10 +223,10 @@ export function phoneSendBooks(key) {
   backTo('shop', key);
 }
 /** @param {string} key */
-export function phoneShopPaid(key) {
+export const phoneShopPaid = (key) => alone(`paid:${key}`, () => new Promise((shut) => {
   const done = savePaid(key);
-  closeSheet(() => { redraw(); if (done?.n) saved('Paid. Written down.', done.undo); });
-}
+  closeSheet(() => { redraw(); if (done?.n) saved('Paid. Written down.', done.undo); shut(undefined); });
+}));
 export function phoneAddShop() {
   const key = saveShop();
   if (key.startsWith('!')) { say(key.slice(1), { bad: true }); return; }
@@ -246,7 +246,9 @@ export function phoneHideOrder(num) {
   closeSheet(() => { redraw(); saved('Hidden', () => restoreOrder(num)); });
 }
 /** Same as the app says: nothing to write. Fewer: they come off, as a write-off. @param {string} id */
-export async function phoneCountDone(id) {
+export const phoneCountDone = (id) => alone(`count:${id}`, () => countDone(id));
+/** @param {string} id */
+async function countDone(id) {
   const key = `count:${id}`, was = counts(id).here, v = S.typed[key] === undefined || S.typed[key] === '' ? was : Number(S.typed[key]), gone = was - v, title = BOOKS[id]?.title || '';
   if (gone > 0) {
     const why = S.pick.why || 'Damaged';

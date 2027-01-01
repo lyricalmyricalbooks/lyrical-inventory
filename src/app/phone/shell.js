@@ -129,7 +129,7 @@ export function showSheet(name, args) {
   sheetNow = { name, args };
   if (fresh) for (const k of ['cash', 'price']) delete S.typed[k];
   fill();
-  root.classList.add('up'); part('.stage').classList.add('open'); part('.view').toggleAttribute('inert', true);
+  root.classList.add('up'); part('.stage').classList.add('open'); part('.sheet').toggleAttribute('inert', false); part('.view').toggleAttribute('inert', true);
   part('.sheet').style.transform = ''; part('.sheet .in').scrollTop = 0;
   openSheet(); dock();
   part('#ph-sheet-t').focus({ preventScroll: true });
@@ -138,7 +138,8 @@ export function showSheet(name, args) {
 export function sheetGone() {
   sheetNow = null;
   if (!root) return;
-  root.classList.remove('up'); part('.stage').classList.remove('open'); part('.view').toggleAttribute('inert', false); part('.sheet').style.transform = '';
+  // It is still sliding away: a second tap on its button must not do the thing twice.
+  root.classList.remove('up'); part('.stage').classList.remove('open'); part('.sheet').toggleAttribute('inert', true); part('.view').toggleAttribute('inert', false); part('.sheet').style.transform = '';
   dock();
   if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true });
   before = null;
@@ -169,5 +170,9 @@ export function say(text, more = {}) {
 }
 export function hush() { undo = null; if (root) part('.told').classList.remove('on'); }
 export function takeUndo() { const run = undo; hush(); run?.(); }
+/** @type {Set<string>} */
+const going = new Set();
+/** One at a time: a second tap while the first is still saving does nothing. @param {string} key @param {() => Promise<any>} run */
+export async function alone(key, run) { if (going.has(key)) return; going.add(key); try { await run(); } finally { going.delete(key); } }
 /** Something was written down: say so, with the app's own way back from it. @param {string} text @param {(() => void) | undefined} undo */
 export const saved = (text, undo) => say(text, undo ? { undo: () => { undo(); redraw(); say('Taken back'); } } : {});

@@ -63,7 +63,7 @@ const placeKey = (/** @type {Place} */ p) => `${p.screen}/${p.arg}`;
 
 function read() {
   if (at.sheet && !sheetMark()) {
-    at.sheet = false; view.sheet(false);
+    at.sheet = closing = false; view.sheet(false);
     const then = after; after = undefined;
     then?.();
   }
@@ -89,16 +89,17 @@ export function stopNav() {
   at.layers = []; at.sheet = false; after = undefined;
 }
 
+let closing = false;
 /** Closes the sheet, then does the next thing. @param {() => void} [then] */
 export function closeSheet(then) {
   if (!at.sheet) { then?.(); return; }
   after = then;
-  if (sheetMark()) history.back();
-  else { at.sheet = false; view.sheet(false); after = undefined; then?.(); }
+  // A second tap before the browser has gone back must not go back a whole screen as well.
+  if (sheetMark()) { if (!closing) { closing = true; history.back(); } } else { at.sheet = false; view.sheet(false); after = undefined; then?.(); }
 }
 export function openSheet() {
   if (at.sheet) return;
-  at.sheet = true;
+  at.sheet = true; closing = false;
   history.pushState({ phSheet: true }, '', urlFor(location.hash));
 }
 export const sheetIsOpen = () => at.sheet;
