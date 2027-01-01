@@ -20,6 +20,7 @@ import { showToast } from '../lib/toast.js';
 import { BOOKS, states } from '../core/store.js';
 import { TAX_CENTER } from '../core/tax-book.js';
 import { renderTaxCenter } from './taxcentre-door.js';
+import { cloud } from '../data/cloud.js';
 
 /**
  * Shrink an oversized receipt photo to something worth keeping as a standby.
@@ -305,7 +306,7 @@ export async function saveReceiptToLocalFile(file, subfolderName = '', meta = nu
  * @param {{onProgress?: (progress: {bytesTransferred: number, totalBytes: number}) => void}} [opts]
  */
 export async function uploadReceiptToCloud(file, subfolderName = 'General', { onProgress } = {}) {
-  if (typeof window._fbUploadReceipt !== 'function') {
+  if (typeof cloud.uploadReceipt !== 'function') {
     throw new Error('Cloud receipt storage is unavailable.');
   }
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -359,7 +360,7 @@ export async function uploadReceiptToCloud(file, subfolderName = 'General', { on
   resetStall();
 
   try {
-    return await window._fbUploadReceipt(uploadFile, `${safeFolder}/${stamp}_${cleanName}`, {
+    return await cloud.uploadReceipt(uploadFile, `${safeFolder}/${stamp}_${cleanName}`, {
       contentType,
       signal: controller.signal,
       onProgress: (snap) => {

@@ -1,3 +1,4 @@
+import { tellScript } from '../data/sheet-script.js';
 import { aiOff, noteAiOff } from '../lib/ai-switch.js';
 import { areas, inspect } from './planner.js';
 import { buildAttentionSignals } from '../lib/attention-signals.js';
@@ -51,6 +52,8 @@ import { handedOver, websiteEdits, websiteLinkOn, websiteSwitches } from './webs
 import { createPlans } from './plans.js';
 import { monthIn } from './jobs.js';
 import './desk.css';
+import { cloud } from '../data/cloud.js';
+import { storageRead, storageRemove, storageSet } from '../data/device.js';
 
 const el = (id) => document.getElementById(id);
 const esc = (v) => escapeHtml(String(v ?? ''));
@@ -107,14 +110,14 @@ async function copyDraft(button) {
 }
 
 export async function mount(app) {
-  const uid = window._fbAuth?.currentUser?.uid;
+  const uid = cloud.auth?.currentUser?.uid;
   if (!uid || !app.allowed()) {
     current?.hide();
     return;
   }
   if (current?.uid === uid) return current.show();
   current?.dispose();
-  const authorized = () => !abort.signal.aborted && window._fbAuth?.currentUser?.uid === uid && app.allowed();
+  const authorized = () => !abort.signal.aborted && cloud.auth?.currentUser?.uid === uid && app.allowed();
   const ready = () => active && authorized() && app.ready();
   const abort = new AbortController();
   const listen = (obj, event, handler) => obj.addEventListener(event, handler, { signal: abort.signal });
@@ -169,7 +172,7 @@ export async function mount(app) {
   root.after(home.desk);
   home.draftSlot.append(draft);
   const nodes = [root, home.desk, drawer, trigger, ...briefs];
-  let active = localStorage.getItem('lm-agent-enabled') === '1' && localStorage.getItem('lm-agent-owner') === uid;
+  let active = storageRead('lm-agent-enabled') === '1' && storageRead('lm-agent-owner') === uid;
   let db,
     intel,
     page = 'assistant',
@@ -360,11 +363,11 @@ export async function mount(app) {
     notice = said;
   };
   const settings = () => get('settings') || { id: 'settings', kind: 'settings', limit: 80 };
-  const usage = () => Number(localStorage.getItem('lm-agent-count:' + uid + ':' + today()) || 0);
+  const usage = () => Number(storageRead('lm-agent-count:' + uid + ':' + today()) || 0);
   const spendCall = () => {
     if (!ready() || usage() >= Number(settings().limit))
       throw Error('Daily AI limit reached. Local reviews are still available.');
-    localStorage.setItem('lm-agent-count:' + uid + ':' + today(), String(usage() + 1));
+    storageSet('lm-agent-count:' + uid + ':' + today(), String(usage() + 1));
   };
   // Two ways out to a model: plain fetch, and the cloud function Vertex uses.
   // Both count against the same daily limit.
@@ -950,13 +953,13 @@ export async function mount(app) {
       getBusinessExpenses: () => app.context().input?.taxCenter?.businessExpenses || [],
       getBankData: () => app.bankData?.() || null,
       supportsAtomic: !!(
-        window.agentCloud?.commitBookExpense &&
+        cloud.desk?.commitBookExpense &&
         navigator.onLine &&
         app.isFirestoreBook?.(expenseDraft?.bookId || '')
       ),
       hasSheets: !!app.hasSheets?.(),
-      commitAtomic: (args) => window.agentCloud.commitBookExpense(args),
-      verifyExpense: ({ uid: u, bookId, operationId }) => window.agentCloud.verifyBookExpense(u, bookId, operationId),
+      commitAtomic: (args) => cloud.desk.commitBookExpense(args),
+      verifyExpense: ({ uid: u, bookId, operationId }) => cloud.desk.verifyBookExpense(u, bookId, operationId),
       exportExpenseRow: app.exportExpenseRow,
       uploadReceipt: uploadFile
         ? async (op) => {
@@ -984,19 +987,14 @@ export async function mount(app) {
   async function sheet(action, data) {
     const url = app.sheets();
     if (!url || !authorized() || !navigator.onLine) throw Error('Connect your Google Sheet and go online first.');
-    const idToken = await window._fbAuth.currentUser.getIdToken();
+    const idToken = await cloud.auth.currentUser.getIdToken();
     if (
       !authorized() ||
       app.sheets() !== url ||
       !/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)
     )
       throw Error('Check the Sheet connection.');
-    const res = await fetch(url, {
-      method: 'POST',
-      body: JSON.stringify({ action, idToken, payload: data }),
-      signal: AbortSignal.timeout(20000),
-    });
-    const out = await res.json();
+    const out = await tellScript(url, action, data, { idToken, signal: AbortSignal.timeout(20000) });
     if (!out.ok || !authorized()) throw Error(out.error || 'Paste the v68 Sheet script and redeploy it.');
     return out;
   }
@@ -1140,8 +1138,8 @@ export async function mount(app) {
     error = '';
     notice = '';
     if (a === 'enable') {
-      localStorage.setItem('lm-agent-owner', uid);
-      localStorage.setItem('lm-agent-enabled', '1');
+      storageSet('lm-agent-owner', uid);
+      storageSet('lm-agent-enabled', '1');
       active = true;
       await init();
       return;
@@ -1153,7 +1151,7 @@ export async function mount(app) {
       case 'disable':
         intel.stopIntelTurn();
         active = false;
-        localStorage.removeItem('lm-agent-enabled');
+        storageRemove('lm-agent-enabled');
         hide();
         show();
         return;
@@ -1181,7 +1179,7 @@ export async function mount(app) {
         }
         const { loadAndRenderMonthEndPanel } = await import('./views/month-end-panel.js');
         if (!authorized() || !ready()) return;
-        const currentUid = window._fbAuth?.currentUser?.uid || '';
+        const currentUid = cloud.auth?.currentUser?.uid || '';
         const ctx = app.context();
         const html = await loadAndRenderMonthEndPanel({
           context: {
@@ -1382,7 +1380,7 @@ export async function mount(app) {
         break;
       case 'verify-op': {
         if (!x || x.opType !== BOOK_EXPENSE_OP_TYPE) return;
-        if (!window.agentCloud?.verifyBookExpense || !navigator.onLine) {
+        if (!cloud.desk?.verifyBookExpense || !navigator.onLine) {
           throw Error('Reconnect to verify saved records on the server.');
         }
         const verified = await verifyBookExpenseOp(x, {
@@ -2369,7 +2367,7 @@ export async function mount(app) {
           hasFileToUpload: hasFile,
         });
         const supportsAtomic = !!(
-          window.agentCloud?.commitBookExpense &&
+          cloud.desk?.commitBookExpense &&
           navigator.onLine &&
           app.isFirestoreBook?.(bookId)
         );

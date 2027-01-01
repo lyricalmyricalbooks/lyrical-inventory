@@ -31,7 +31,7 @@ import { posOversellSummary, posStockView } from '../lib/pos-stock.js';
 import { FAIR_SEARCH_OVER, FAIR_UNDO_MS, appendRegisterLog, compExpense, registerLogAsHist, removeRegisterSale, countLabel, isCompMethod, fairDaySummary, fairNameOff, fairTileHtml, keepScreenAwake, readCurrentFair, readLastMethod, registerSalesForDay, rememberMethod, saveCurrentFair, soldLabel, undoOpen } from '../lib/fair-mode.js';
 import { fairPhase, fairSales } from '../lib/fair-plan.js';
 import { fairToday } from '../lib/fair-plan-store.js';
-import { storageSet, storageRead } from '../lib/safe-storage.js';
+import { readJson, storageRead, storageSet, writeJson } from '../data/device.js';
 import { bareIsbn } from '../lib/app-search.js';
 import { printReceipt } from '../lib/print-look.js';
 import { bookForCode, cameraScanSupported, openCameraScanner } from '../lib/barcode-scan.js';
@@ -89,7 +89,7 @@ function isPosOnlyBook(id) {
 const POS_CURRENCY_KEY = 'lm-pos-currency';
 function _getPosDefaultCurrency() {
   // The currency last charged in on this device, e.g. EUR at a fair abroad.
-  try { const saved = localStorage.getItem(POS_CURRENCY_KEY); if (saved) return saved; } catch (_) { /* private mode */ }
+  const saved = storageRead(POS_CURRENCY_KEY); if (saved) return saved;
   const firstBook = Object.values(posBooksMap())[0];
   return firstBook ? currencyToCode(firstBook.currency) : 'EUR';
 }
@@ -100,25 +100,16 @@ let posFollowsFair = false;
 const FAIR_CURRENCY_KEY = 'lm-fair-currency';
 /** The fair's currency, unless the seller switched to another at this fair. */
 function fairCurrencyChoice(plan) {
-  try {
-    const v = JSON.parse(localStorage.getItem(FAIR_CURRENCY_KEY) || 'null');
-    if (v?.fair === plan.id && v.plan === plan.currency && v.code) return v.code;
-  } catch (_) { /* none chosen */ }
+  const v = readJson(FAIR_CURRENCY_KEY, null);
+  if (v?.fair === plan.id && v.plan === plan.currency && v.code) return v.code;
   return plan.currency;
 }
 function posCurrencyChosenOnDevice() {
-  try { return !!localStorage.getItem(POS_CURRENCY_KEY); } catch (_) { return false; }
+  return !!storageRead(POS_CURRENCY_KEY);
 }
 
 function loadPosExchangeRates() {
-  try {
-    const raw = localStorage.getItem(POS_FX_STORAGE_KEY);
-    if (!raw) return { ...POS_DEFAULT_CAD_RATES };
-    const parsed = JSON.parse(raw);
-    return { ...POS_DEFAULT_CAD_RATES, ...parsed, CAD: 1 };
-  } catch {
-    return { ...POS_DEFAULT_CAD_RATES };
-  }
+  return { ...POS_DEFAULT_CAD_RATES, ...readJson(POS_FX_STORAGE_KEY, {}), CAD: 1 };
 }
 
 /**
@@ -1205,10 +1196,8 @@ async function posGenerateLineQR(bookId) {
 function posSetCurrency(code) {
   posTransactionCurrency = code || posTransactionCurrency;
   const plan = fairHere()?.plan;
-  try {
-    if (plan) localStorage.setItem(FAIR_CURRENCY_KEY, JSON.stringify({ fair: plan.id, plan: plan.currency, code: posTransactionCurrency }));
-    else localStorage.setItem(POS_CURRENCY_KEY, posTransactionCurrency);
-  } catch (_) { /* private mode */ }
+  if (plan) writeJson(FAIR_CURRENCY_KEY, { fair: plan.id, plan: plan.currency, code: posTransactionCurrency });
+  else storageSet(POS_CURRENCY_KEY, posTransactionCurrency);
   renderPOS();
 }
 
@@ -1471,7 +1460,6 @@ function recordRegisterLine(row, { method, currency, saleNum, comp = isCompMetho
     // A comp is a marketing expense, at what the copies cost to print.
     const expense = comp && compExpense(book, { qty, date: date || today(), num, fair });
     if (!expense) return false;
-    if (!Array.isArray(s.expenses)) s.expenses = [];
     s.expenses.unshift(expense);
     return true;
   }).result;

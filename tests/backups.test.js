@@ -1,6 +1,7 @@
 // Copies of everything, in the real app: making one, putting everything or one book back, and the spreadsheet.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadApp, makeBook } from './helpers/load-app.js';
+import { cloud } from '../src/data/cloud.js';
 
 let app;
 let kept;
@@ -19,9 +20,9 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   kept = {}; files = [];
-  window._fbSaveBackupSnapshot = async (id, snap) => { kept[id] = JSON.parse(JSON.stringify(snap)); };
-  window._fbLoadBackupSnapshot = async (id) => kept[id] || null;
-  window._fbDeleteBackupSnapshot = async (id) => { delete kept[id]; };
+  cloud.saveBackupSnapshot = async (id, snap) => { kept[id] = JSON.parse(JSON.stringify(snap)); };
+  cloud.loadBackupSnapshot = async (id) => kept[id] || null;
+  cloud.deleteBackupSnapshot = async (id) => { delete kept[id]; };
   window.URL.createObjectURL = (blob) => { files.push(blob); return 'blob:copy'; };
   window.URL.revokeObjectURL = () => {};
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});

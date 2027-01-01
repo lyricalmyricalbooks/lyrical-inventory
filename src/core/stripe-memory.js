@@ -1,5 +1,5 @@
 // What the app remembers about Stripe: the key, and which payments were recorded or set aside.
-import { storageRead, storageSet } from '../lib/safe-storage.js';
+import { readJson, storageSet } from '../data/device.js';
 import { STRIPE_DISMISSALS_KEY, mergeDismissedMap, withDismissals } from '../lib/stripe-dismissals.js';
 import { TAX_CENTER, saveTaxCenter } from './tax-book.js';
 import { isAuthor } from './session.js';
@@ -17,7 +17,7 @@ function _sharedStripeDismissals() {
 
 export function getReconMemory() {
   let m;
-  try { m = JSON.parse(storageRead(RECON_MEMORY_KEY) || '{}') || {}; } catch (_) { m = {}; }
+  m = readJson(RECON_MEMORY_KEY, {});
   m.recorded = m.recorded || {};   // chargeId -> { bookId, num, at }
   // chargeId -> true: its sale was undone from the Payments list, so it is
   // back in the list to record against the right book.

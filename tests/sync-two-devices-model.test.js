@@ -5,7 +5,7 @@
 // and the stored totals must match the sales.
 //
 // It drives the same pieces the real save uses (splitState / mergePart /
-// stitchState, as in firebase.js _fbSave, and the totals rebuild run on every
+// stitchState, as in data/firebase/books.js saveBook, and the totals rebuild run on every
 // merge), with a seeded random generator so any failure can be replayed: the
 // failing seed is printed, and a seed that ever fails belongs in REGRESSIONS.
 import { describe, expect, it } from 'vitest';
@@ -66,7 +66,7 @@ function makeWorld(seed, { edits }) {
     normalize(d.state);
   }
 
-  // _fbSave, part by part: merge each changed part against the base this
+  // saveBook, part by part: merge each changed part against the base this
   // device last synced, write what changed, and take the merged result.
   function save(d) {
     const parts = splitState(clone(d.state));
@@ -90,7 +90,7 @@ function makeWorld(seed, { edits }) {
     const final = splitState(stitched);
     for (const p of Object.keys(final)) {
       const json = JSON.stringify(final[p]);
-      // As _fbSave: a part read from the server is compared with the server's copy.
+      // As saveBook: a part read from the server is compared with the server's copy.
       const known = dirty.includes(p) ? remote[p] : d.hashes[p];
       if (json !== known) cloud[p] = JSON.parse(json);
       if (json !== known || dirty.includes(p)) d.hashes[p] = json;

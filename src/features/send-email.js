@@ -1,21 +1,22 @@
 // Sending one email through whichever mail service is connected.
+import { tellScript } from '../data/sheet-script.js';
 import { parseMarkdownToHtml } from '../lib/markdown.js';
 import { hasHtmlTag } from '../lib/html.js';
-import { storageRead } from '../lib/safe-storage.js';
+import { storageGet, storageRead } from '../data/device.js';
 import { callCloud, isCloudRoute, makeIdempotencyKey } from '../lib/cloud-api.js';
 import { $ } from '../lib/dom.js';
 import { sheetsUrl } from '../core/sheet-address.js';
 
 export async function sendSingleEmailViaBackend(to, subject, body, replyTo, htmlBody = null, threadId = null, captureThread = false, attachments = null) {
   const useResend = storageRead('lm-oc-use-resend') === 'true';
-  const resendKey = storageRead('lm-resend-api-key') || '';
-  const resendFrom = storageRead('lm-resend-from') || '';
+  const resendKey = storageGet('lm-resend-api-key');
+  const resendFrom = storageGet('lm-resend-from');
 
   // Configured "send as" identity (a verified Gmail alias + display name) for
   // valid SPF/DKIM on a custom domain. Applied server-side only when the alias
   // is actually verified, so an empty/stale value is harmless.
-  const fromAlias = storageRead('lm-oc-fromalias') || '';
-  const fromName = storageRead('lm-oc-fromname') || '';
+  const fromAlias = storageGet('lm-oc-fromalias');
+  const fromName = storageGet('lm-oc-fromname');
 
   const isLocal = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
   // Replying into — or capturing — a Gmail thread only works through the Apps
@@ -50,7 +51,7 @@ export async function sendSingleEmailViaBackend(to, subject, body, replyTo, html
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': 'Bearer ' + (storageRead('lm-auth-token') || ''),
+        'Authorization': 'Bearer ' + (storageGet('lm-auth-token')),
         'X-Resend-Api-Key': resendKey,
         'X-Resend-From': resendFrom
       },
@@ -76,7 +77,7 @@ export async function sendSingleEmailViaBackend(to, subject, body, replyTo, html
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': 'Bearer ' + (storageRead('lm-auth-token') || '')
+        'Authorization': 'Bearer ' + (storageGet('lm-auth-token'))
       },
       body: JSON.stringify({ to, subject, body: finalPlainBody, htmlBody: finalHtmlBody, replyTo, simulated: true, threadId, captureThread })
     });
@@ -104,25 +105,14 @@ export async function sendSingleEmailViaBackend(to, subject, body, replyTo, html
     return data;
   } else {
     if (!sheetsUrl) throw new Error('Google Sheets/Webhook not connected. Please connect your sheet first.');
-    const payload = {
-      version: 2,
-      action: 'sendcampaignemail',
-      payload: {
-        to, subject, body: finalPlainBody, htmlBody: finalHtmlBody, replyTo, threadId, captureThread, fromAlias, fromName,
-        // A file (currently just the invoice PDF on a payment reminder) to
-        // attach — [{filename, mimeType, base64}]. Only the real Apps Script
-        // path knows how to attach it (v43+); the local mock backend above
-        // never sends real mail, so there's nothing worth wiring it into there.
-        attachments: attachments && attachments.length ? attachments : undefined,
-      }
-    };
-    const res = await fetch(sheetsUrl, {
-      method: 'POST',
-      mode: 'cors',
-      body: JSON.stringify(payload)
+    const data = await tellScript(sheetsUrl, 'sendcampaignemail', {
+      to, subject, body: finalPlainBody, htmlBody: finalHtmlBody, replyTo, threadId, captureThread, fromAlias, fromName,
+      // A file (currently just the invoice PDF on a payment reminder) to
+      // attach — [{filename, mimeType, base64}]. Only the real Apps Script
+      // path knows how to attach it (v43+); the local mock backend above
+      // never sends real mail, so there's nothing worth wiring it into there.
+      attachments: attachments && attachments.length ? attachments : undefined,
     });
-    if (!res.ok) throw new Error('Sheets connection failed');
-    const data = await res.json();
     if (data.error) throw new Error(data.error);
     return data;
   }

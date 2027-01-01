@@ -13,7 +13,7 @@ import {
 } from '../lib/receipt-scan-checks.js';
 import { closeM, confirmDialog, openM } from '../lib/modal.js';
 import { scannedGst, typedGst } from '../lib/receipt-gst.js';
-import { storageRead } from '../lib/safe-storage.js';
+import { storageRead } from '../data/device.js';
 import { EXPENSE_CATEGORIES } from './book-expenses.js';
 import { on } from '../lib/actions.js';
 import { _runExtractionPool } from './email-receipt-read.js';
@@ -32,6 +32,7 @@ import { addLog } from '../lib/busy-button.js';
 import { screens } from '../core/screens.js';
 import { _buildDuplicateExpenseIndex, _findDuplicateExpense } from './receipt-duplicates.js';
 import { renderTaxCenter } from './taxcentre-door.js';
+import { cloud } from '../data/cloud.js';
 
 // ── BATCH EXPENSE ENTRY
 // One-at-a-time is the right shape for a single subscription charge. It is the
@@ -930,8 +931,6 @@ async function _postBatchToProjectLedger(rows) {
   await _warmBatchExpenseRates([native, ...rows.map(r => r.currency)], 'CAD');
 
   const author = isAuthor();
-  const s = getState();
-  if (!s.expenses) s.expenses = [];
 
   let logged = 0, receiptsLost = 0, done = 0;
   const failedUids = new Set();
@@ -1000,7 +999,7 @@ async function _postBatchToProjectLedger(rows) {
 
     if (author) {
       try {
-        await window._fbSubmitActivity(bookId, 'expenses', entry);
+        await cloud.submitActivity(bookId, 'expenses', entry);
         addLog('log-expenses', `${cat}: ${desc} — ${fmt(amount, currency)} (Submitted)`, 'ok');
         logged++;
       } catch (e) {

@@ -19,6 +19,7 @@
 import { assertAiOn } from './ai-switch.js';
 import { runIntelTool } from './publisher-intel-tools.js';
 import { toJsonSchema } from './openrouter-chat.js';
+import { cloud } from '../data/cloud.js';
 
 export const STOCKROOM_CLAUDE_URL = 'https://us-central1-lyricalmyrical-web-v2.cloudfunctions.net/stockroomClaude';
 
@@ -76,7 +77,7 @@ export function claudeMeterLine(meter) {
  * words (the website writes them), with `status`, `rest` and `__viaClaude`.
  */
 export async function askStockroomClaude(payload, {
-  getIdToken = () => (typeof window !== 'undefined' && window._fbGetIdToken ? window._fbGetIdToken() : ''),
+  getIdToken = () => (typeof window !== 'undefined' && cloud.getIdToken ? cloud.getIdToken() : ''),
   fetchImpl = (typeof fetch === 'function' ? fetch.bind(globalThis) : null),
   signal,
 } = {}) {

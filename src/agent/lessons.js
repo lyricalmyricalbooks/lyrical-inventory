@@ -1,6 +1,8 @@
 // What the owner marked wrong. Each one is a question the next practice asks again, and the last few
 // are told to the AI with every question. Kept in the assistant's journal as "lesson-<question id>". Pure, apart from the
 // short list of recent look-ups on this device, which lets a question be asked again on the day's own figures.
+import { getLocalStorage } from '../data/device.js';
+
 export const MAX_LESSONS = 40;
 const TELL = 20;
 const KEEP_LOOKS = 20;
@@ -37,7 +39,7 @@ export function practiceSay({ right, total, forbidden, passed }) {
 }
 
 /** The look-ups behind the last few questions, on this device only. */
-export function recentLooks(uid, storage = localStorage) {
+export function recentLooks(uid, storage = getLocalStorage()) {
   const KEY = `lm-agent-looks:${uid}`;
   const read = () => { try { return JSON.parse(storage.getItem(KEY) || '[]'); } catch { return []; } };
   return {

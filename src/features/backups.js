@@ -13,7 +13,7 @@ import { localDay } from '../lib/calendar-day.js';
 import { downloadText } from '../lib/download.js';
 import { escapeHtml } from '../lib/html.js';
 import { closeM, confirmDialog, openM } from '../lib/modal.js';
-import { storageGet, storageRead, storageRemove, storageSet } from '../lib/safe-storage.js';
+import { openDatabase, readJson, storageGet, storageRead, storageRemove, storageSet } from '../data/device.js';
 import { unionById } from '../lib/unread-settings.js';
 import { on } from '../lib/actions.js';
 import { putBackTaxCenter, saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
@@ -23,6 +23,7 @@ import { isAuthor, isPublisherSession } from '../core/session.js';
 import { showToast } from '../lib/toast.js';
 import { withButtonLoading } from '../lib/busy-button.js';
 import { getInvoiceSettings, saveInvoiceSettingsObj } from '../core/invoice-records.js';
+import { cloud } from '../data/cloud.js';
 
 let systemBackups = [];
 const SYSTEM_BACKUP_KEY = 'systemBackups';
@@ -37,14 +38,7 @@ function backupFileName() {
   return `lyrical-backup-${stamp}.json`;
 }
 
-async function openBackupHandleDb() {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(BACKUP_FOLDER_DB, 1);
-    req.onupgradeneeded = () => req.result.createObjectStore(BACKUP_FOLDER_STORE);
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
+const openBackupHandleDb = () => openDatabase(BACKUP_FOLDER_DB, 1, { [BACKUP_FOLDER_STORE]: null });
 
 async function saveBackupFolderHandle(handle) {
   const db = await openBackupHandleDb();
@@ -210,7 +204,7 @@ function checkDailyBackup() {
 // made rather than kept in memory. Unreadable: the backup says nothing about
 // them, and restoring it then leaves the live ones alone.
 async function withBookNetDetails(payload) {
-  const booknetFeed = await window._fbLoadSettings?.('booknetFeed').catch(() => null);
+  const booknetFeed = await cloud.loadSettings?.('booknetFeed').catch(() => null);
   return booknetFeed ? { ...payload, booknetFeed } : payload;
 }
 
@@ -228,16 +222,16 @@ function buildBackupPayload() {
     posExtra: posExtraBooks,                          // POS-only books + their sold/revenue tally (not in BOOKS)
     states: states,
     TAX_CENTER: TAX_CENTER,
-    productionCosts: JSON.parse(storageRead('lm-production-costs') || '{}'),
-    paymentLinks: JSON.parse(storageRead('lm-payment-links') || '{}'),
+    productionCosts: readJson('lm-production-costs', {}),
+    paymentLinks: readJson('lm-payment-links', {}),
     mailingList: MAILING_LIST,                         // curated subscriber list
     customerSuppress: Array.from(_customerSuppress),   // unsubscribe / opt-out emails (compliance)
     invoiceSettings: getInvoiceSettings(),             // invoice template, bank details, Stripe key
     integrations: {                                    // Sheets / notify endpoint (localStorage-only config)
-      notifyUrl: storageRead('lm-notify-url') || '',
-      sheetsUrl: storageRead('lm-sheets-url') || '',
-      sheetsSpreadsheetUrl: storageRead('lm-sheets-spreadsheet-url') || '',
-      sheetsSecret: storageRead('lm-sheets-secret') || ''
+      notifyUrl: storageGet('lm-notify-url'),
+      sheetsUrl: storageGet('lm-sheets-url'),
+      sheetsSpreadsheetUrl: storageGet('lm-sheets-spreadsheet-url'),
+      sheetsSecret: storageGet('lm-sheets-secret')
     }
   };
 }
@@ -250,15 +244,15 @@ let _systemBackupsUnread = false;
 
 async function saveSystemBackups() {
   if (_systemBackupsUnread) {
-    let cloud;
+    let saved;
     try {
-      cloud = await window._fbLoadSettings(SYSTEM_BACKUP_KEY, { strict: true });
+      saved = await cloud.loadSettings(SYSTEM_BACKUP_KEY, { strict: true });
     } catch (e) {
       console.warn('Backup list still unread; not saving it over the cloud copy', e);
       return;
     }
     _systemBackupsUnread = false;
-    systemBackups = unionById(Array.isArray(cloud) ? cloud : [], systemBackups)
+    systemBackups = unionById(Array.isArray(saved) ? saved : [], systemBackups)
       .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0))
       .slice(0, SYSTEM_BACKUP_LIMIT);
   }
@@ -268,12 +262,12 @@ async function saveSystemBackups() {
     const { snapshot: _snapshot, ...meta } = b;
     return meta;
   });
-  await window._fbSaveSettings(SYSTEM_BACKUP_KEY, manifest);
+  await cloud.saveSettings(SYSTEM_BACKUP_KEY, manifest);
 }
 
 async function loadSystemBackups() {
   try {
-    const stored = await window._fbLoadSettings(SYSTEM_BACKUP_KEY, { strict: true });
+    const stored = await cloud.loadSettings(SYSTEM_BACKUP_KEY, { strict: true });
     systemBackups = Array.isArray(stored) ? stored : [];
     _systemBackupsUnread = false;
   } catch (e) {
@@ -292,7 +286,7 @@ async function loadSystemBackups() {
     let allMigrated = true;
     for (const b of inlined) {
       try {
-        await window._fbSaveBackupSnapshot(b.id, b.snapshot);
+        await cloud.saveBackupSnapshot(b.id, b.snapshot);
         if (b.bookCount == null) b.bookCount = Object.keys(b.snapshot.BOOKS || {}).length;
         delete b.snapshot;
       } catch (e) {
@@ -386,7 +380,7 @@ async function createSystemBackup(type = 'auto') {
   // Write the heavy snapshot to its own doc FIRST; only record it in the
   // manifest if that succeeds, so the index never points at a missing backup.
   try {
-    await window._fbSaveBackupSnapshot(id, snapshot);
+    await cloud.saveBackupSnapshot(id, snapshot);
   } catch (e) {
     console.error('System backup snapshot write failed', e);
     showToast('⚠ Backup failed to save — your data was NOT backed up', 'err', 5000);
@@ -406,7 +400,7 @@ async function createSystemBackup(type = 'auto') {
   if (systemBackups.length > SYSTEM_BACKUP_LIMIT) {
     const dropped = systemBackups.slice(SYSTEM_BACKUP_LIMIT);
     systemBackups = systemBackups.slice(0, SYSTEM_BACKUP_LIMIT);
-    await Promise.all(dropped.filter(d => d.id).map(d => window._fbDeleteBackupSnapshot(d.id)));
+    await Promise.all(dropped.filter(d => d.id).map(d => cloud.deleteBackupSnapshot(d.id)));
   }
 
   await saveSystemBackups();
@@ -460,7 +454,7 @@ async function applyBackupData(data) {
   // 2. Restore individual book states
   // ⚡ Bolt Optimization: Parallelize Asynchronous I/O
   // Replaced sequential `for...in` loop with `Promise.all` to save book states concurrently.
-  await Promise.all(Object.keys(data.states).map(bid => window._fbSave(bid, JSON.stringify(data.states[bid]))));
+  await Promise.all(Object.keys(data.states).map(bid => cloud.saveBook(bid, JSON.stringify(data.states[bid]))));
 
   // 3. Tax Center
   if (data.TAX_CENTER) {
@@ -470,11 +464,11 @@ async function applyBackupData(data) {
 
   // 4. Metadata
   if (data.productionCosts) {
-    await window._fbSaveSettings('productionCosts', data.productionCosts);
+    await cloud.saveSettings('productionCosts', data.productionCosts);
     storageSet('lm-production-costs', JSON.stringify(data.productionCosts));
   }
   if (data.paymentLinks) {
-    await window._fbSaveSettings('paymentLinks', data.paymentLinks);
+    await cloud.saveSettings('paymentLinks', data.paymentLinks);
     storageSet('lm-payment-links', JSON.stringify(data.paymentLinks));
   }
 
@@ -501,8 +495,8 @@ async function applyBackupData(data) {
 
   // BookNet's details. The file number never goes back: BookNet has seen the later ones.
   if (Array.isArray(data.booknetFeed?.records)) {
-    const live = await window._fbLoadSettings('booknetFeed', { strict: true });
-    await window._fbSaveSettings('booknetFeed', { ...data.booknetFeed, messageNumber: Math.max(Number(live?.messageNumber) || 0, Number(data.booknetFeed.messageNumber) || 0) });
+    const live = await cloud.loadSettings('booknetFeed', { strict: true });
+    await cloud.saveSettings('booknetFeed', { ...data.booknetFeed, messageNumber: Math.max(Number(live?.messageNumber) || 0, Number(data.booknetFeed.messageNumber) || 0) });
   }
 
   // 6. Invoice template + integration config (v2.6+).
@@ -518,7 +512,7 @@ async function applyBackupData(data) {
     setOrClear('lm-sheets-secret', ig.sheetsSecret);
     if (ig.sheetsSpreadsheetUrl) storageSet('lm-last-spreadsheet-url', ig.sheetsSpreadsheetUrl);
     if (ig.sheetsUrl) storageSet('lm-last-sheets-url', ig.sheetsUrl);
-    await window._fbSaveSettings('notifyEndpoint', { url: ig.notifyUrl || '' });
+    await cloud.saveSettings('notifyEndpoint', { url: ig.notifyUrl || '' });
   }
 }
 
@@ -528,7 +522,7 @@ const readOnlineCopies = () => loadSystemBackups();
 /** Everything in one copy, or null when it can not be found. */
 async function openOnlineCopy(id) {
   const backup = systemBackups.find(b => b.id === id);
-  return backup ? backup.snapshot || await window._fbLoadBackupSnapshot(id) || null : null;
+  return backup ? backup.snapshot || await cloud.loadBackupSnapshot(id) || null : null;
 }
 /** Put a whole copy back over everything, then open the app afresh. The caller has asked and made a safety copy. */
 async function putBackEverything(snapshot) {
@@ -590,7 +584,7 @@ async function restoreBookFromBackup(id) {
   let snapshot;
   try {
     // New backups keep the snapshot in its own doc; older ones inlined it.
-    snapshot = backup.snapshot || await window._fbLoadBackupSnapshot(id);
+    snapshot = backup.snapshot || await cloud.loadBackupSnapshot(id);
   } catch (e) {
     console.error('Backup snapshot load failed', e);
   }
@@ -696,21 +690,21 @@ async function putBackOneBook(snapshot, bid) {
   // 2. Per-book state (inventory, history, ledger, …).
   const st = snapshot.states?.[bid] || defaultState(book);
   states[bid] = JSON.parse(JSON.stringify(st));
-  await window._fbSave(bid, JSON.stringify(states[bid]));
+  await cloud.saveBook(bid, JSON.stringify(states[bid]));
 
   // 3. This book's entries in the global per-book settings maps, so its
   //    production cost / payment link come back too — other books untouched.
   if (snapshot.productionCosts && bid in snapshot.productionCosts) {
-    const pc = JSON.parse(storageRead('lm-production-costs') || '{}');
+    const pc = readJson('lm-production-costs', {});
     pc[bid] = snapshot.productionCosts[bid];
     storageSet('lm-production-costs', JSON.stringify(pc));
-    await window._fbSaveSettings('productionCosts', pc);
+    await cloud.saveSettings('productionCosts', pc);
   }
   if (snapshot.paymentLinks && bid in snapshot.paymentLinks) {
-    const pl = JSON.parse(storageRead('lm-payment-links') || '{}');
+    const pl = readJson('lm-payment-links', {});
     pl[bid] = snapshot.paymentLinks[bid];
     storageSet('lm-payment-links', JSON.stringify(pl));
-    await window._fbSaveSettings('paymentLinks', pl);
+    await cloud.saveSettings('paymentLinks', pl);
   }
   setTimeout(() => location.reload(), 1500);
 }

@@ -34,6 +34,8 @@ import {
 import { _selectedFileParts } from './email-parts.js';
 import { _buildDuplicateExpenseIndex, _isLikelyDuplicateExpense } from './receipt-duplicates.js';
 import { screens } from '../core/screens.js';
+import { cloud } from '../data/cloud.js';
+import { readJson, storageRead, storageSet, writeJson } from '../data/device.js';
 
 // ── The receipt inbox scans itself ──────────────────────────────────────
 //
@@ -69,30 +71,26 @@ let _receiptSweepStarted = false;
 let _receiptSweeping = false;
 
 function readReceiptSweepStamp() {
-  try { return Number(localStorage.getItem(RECEIPT_SWEEP_LAST_KEY)) || 0; } catch (_) { return 0; }
+  return Number(storageRead(RECEIPT_SWEEP_LAST_KEY)) || 0;
 }
 function writeReceiptSweepStamp(at) {
-  try { localStorage.setItem(RECEIPT_SWEEP_LAST_KEY, String(at)); } catch (_) { /* private mode */ }
+  storageSet(RECEIPT_SWEEP_LAST_KEY, String(at));
 }
 
 function readReceiptSweepCovered() {
-  try { return Number(localStorage.getItem(RECEIPT_SWEEP_COVERED_KEY)) || readReceiptSweepStamp(); } catch (_) { return 0; }
+  return Number(storageRead(RECEIPT_SWEEP_COVERED_KEY)) || readReceiptSweepStamp();
 }
 function writeReceiptSweepCovered(at) {
-  try { localStorage.setItem(RECEIPT_SWEEP_COVERED_KEY, String(at)); } catch (_) { /* private mode */ }
+  storageSet(RECEIPT_SWEEP_COVERED_KEY, String(at));
 }
 // msgId → when it was read. Capped to the newest entries so it can't grow forever.
 function readReceiptSweepSeen() {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(RECEIPT_SWEEP_SEEN_KEY) || '{}');
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
-  } catch (_) { return {}; }
+  const parsed = readJson(RECEIPT_SWEEP_SEEN_KEY, {});
+  return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
 }
 function writeReceiptSweepSeen(seen) {
-  try {
-    const newest = Object.entries(seen || {}).sort((a, b) => b[1] - a[1]).slice(0, RECEIPT_SWEEP_SEEN_MAX);
-    localStorage.setItem(RECEIPT_SWEEP_SEEN_KEY, JSON.stringify(Object.fromEntries(newest)));
-  } catch (_) { /* private mode */ }
+  const newest = Object.entries(seen || {}).sort((a, b) => b[1] - a[1]).slice(0, RECEIPT_SWEEP_SEEN_MAX);
+  writeJson(RECEIPT_SWEEP_SEEN_KEY, Object.fromEntries(newest));
 }
 
 // The "Past 30 Days" preset, dated to the sweep's own window instead of a
@@ -132,9 +130,9 @@ export async function dismissEmailReceiptDraft(i) {
     return;
   }
   mail.drafts.splice(i, 1);
-  if (draft._inboxId && typeof window._fbDeleteInboxItem === 'function') {
+  if (draft._inboxId && typeof cloud.deleteInboxItem === 'function') {
     mail.inboxItems = mail.inboxItems.filter(it => it._inboxId !== draft._inboxId);
-    try { await window._fbDeleteInboxItem(draft._inboxId); }
+    try { await cloud.deleteInboxItem(draft._inboxId); }
     catch (error) { console.error('[receipt-inbox] Could not remove discarded inbox item', error); }
   }
   _clearResolvedSweepPending([draft]);
@@ -336,9 +334,9 @@ export function startReceiptEmailSweep() {
     service: () => sheetsUrl,
     publisher: () => !!window.IS_PUBLISHER && !isAuthor(),
     ready: () => !TAX_CENTER._preview && Array.isArray(TAX_CENTER.recurring) && TAX_CENTER.recurring.length > 0,
-    user: () => window._fbAuth?.currentUser,
-    loadSetting: key => (typeof window._fbLoadSettings === 'function' ? window._fbLoadSettings(key) : null),
-    saveSetting: (key, value) => (typeof window._fbSaveSettings === 'function' ? window._fbSaveSettings(key, value) : false),
+    user: () => cloud.auth?.currentUser,
+    loadSetting: key => (typeof cloud.loadSettings === 'function' ? cloud.loadSettings(key) : null),
+    saveSetting: (key, value) => (typeof cloud.saveSettings === 'function' ? cloud.saveSettings(key, value) : false),
     reconcileSubscriptions: opts => taxCentre.call('reconcileSubscriptionsLive', opts),
     // Costs and payments file themselves once the owner has said so on the Bank check.
     onBankDataSynced: bank => { if (bank?.prefs?.auto?.choice === 'on') doBankForYou(); },

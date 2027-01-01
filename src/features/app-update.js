@@ -8,7 +8,7 @@ import { exposeToPage } from '../lib/actions.js';
 import { $ } from '../lib/dom.js';
 import { escapeHtml } from '../lib/html.js';
 import { openM } from '../lib/modal.js';
-import { storageRead, storageSet } from '../lib/safe-storage.js';
+import { storageRead, storageSet } from '../data/device.js';
 import { showToast } from '../lib/toast.js';
 import { startUpdateChecks } from '../lib/update-check.js';
 import { dayHeading, kindLabel, parseBuildDate, plainChanges, relativeWhen } from '../lib/whats-new.js';

@@ -15,6 +15,7 @@ vi.mock('../src/lib/watch-schedule.js', async (original) => {
 import { loadApp, makeBook } from './helpers/load-app.js';
 import { appAlertEntries, clearAppAlerts } from '../src/lib/app-alert.js';
 import { setRoutesCacheForTest } from '../src/lib/cloud-api.js';
+import { cloud } from '../src/data/cloud.js';
 
 const $ = (id) => document.getElementById(id);
 const NUMBER = 'EE123456789CA';
@@ -96,7 +97,7 @@ beforeEach(async () => {
   inbox = [letter()];
   gmail = [];
   setRoutesCacheForTest({ gmail: 'cloud' });
-  window._fbCallCloud = async (fn, req) => {
+  cloud.callServer = async (fn, req) => {
     gmail.push(req);
     return { emails: req.op === 'listreceiptemails' ? inbox.map(({ id }) => ({ id })) : inbox };
   };
@@ -106,7 +107,7 @@ beforeEach(async () => {
   tax().removedDuplicatePostage = [];
   tax().settings = { shippoKey: 'shippo_test_saved', cpApiKey: 'a'.repeat(32), cpApiSecret: 'b'.repeat(32), cpCustomerNumber: '0001234567' };
   saves = [];
-  window._fbSaveSettings = async (name, value) => { if (name === 'taxCenter') saves.push(JSON.parse(JSON.stringify(value))); return true; };
+  cloud.saveSettings = async (name, value) => { if (name === 'taxCenter') saves.push(JSON.parse(JSON.stringify(value))); return true; };
 });
 
 describe('the regular checks', () => {
@@ -270,7 +271,7 @@ describe('labels found in the carriers\u2019 emails', () => {
   });
 
   it('counts an error in the answer as a failure', async () => {
-    window._fbCallCloud = async () => ({ error: 'bad query' });
+    cloud.callServer = async () => ({ error: 'bad query' });
     expect(await sweepMail()).toBeNull();
     expect(localStorage.getItem('lm-shipping-email-sweep-last')).toBeNull();
   });

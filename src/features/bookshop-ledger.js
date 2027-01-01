@@ -18,6 +18,7 @@ import { today } from '../lib/calendar-day.js';
 import { $ } from '../lib/dom.js';
 import { showToast } from '../lib/toast.js';
 import { screens } from '../core/screens.js';
+import { visitRead, visitSet } from '../data/device.js';
 
 // A small clickable badge linking a ledger row back to its invoice; '' when
 // unlinked. viewInvoice is global.
@@ -142,12 +143,8 @@ function showStoreLedger(storeId) {
 const CON_SECTIONS = ['stores', 'invoices', 'ledger'];
 const CON_SECTION_KEY = 'lm-con-section';
 function readConSectionChoice() {
-  try {
-    const v = sessionStorage.getItem(CON_SECTION_KEY);
-    return CON_SECTIONS.includes(v) ? v : 'stores';
-  } catch (_) {
-    return 'stores';
-  }
+  const v = visitRead(CON_SECTION_KEY);
+  return CON_SECTIONS.includes(v) ? v : 'stores';
 }
 let conSectionChoice = null; // read from the session the first time it is needed
 function applyConSection() {
@@ -168,7 +165,7 @@ function applyConSection() {
 }
 function setConSection(name) {
   conSectionChoice = CON_SECTIONS.includes(name) ? name : 'stores';
-  try { sessionStorage.setItem(CON_SECTION_KEY, conSectionChoice); } catch (_) { /* blocked: the choice lasts this visit */ }
+  visitSet(CON_SECTION_KEY, conSectionChoice);
   applyConSection();
 }
 // Arrow keys move between the tabs, as a tablist does; the focused tab opens.

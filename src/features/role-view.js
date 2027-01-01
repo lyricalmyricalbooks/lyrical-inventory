@@ -9,6 +9,7 @@ import { $ } from '../lib/dom.js';
 import { escapeHtml } from '../lib/html.js';
 import { showToast } from '../lib/toast.js';
 import { screens } from '../core/screens.js';
+import { visitRead } from '../data/device.js';
 
 export function updateRoleToggleButton() {
   const btn = $('role-toggle-btn');
@@ -106,7 +107,7 @@ export function syncRoleUI() {
   if (wm && isPublisherSession() && activeBook !== 'all' && inAuthorPreview(activeBook)) {
     wm.textContent = `${BOOKS[activeBook].title} · Author view preview`;
     wm.style.display = '';
-  } else if (wm && !authorIsSignedIn() &&!(sessionStorage.getItem('lm-unlocked') || '').startsWith('author:')) {
+  } else if (wm && !authorIsSignedIn() &&!(visitRead('lm-unlocked') || '').startsWith('author:')) {
     wm.style.display = 'none';
   }
 

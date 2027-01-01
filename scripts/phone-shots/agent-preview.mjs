@@ -21,7 +21,7 @@ await rig.run(async () => {
   await page.evaluate((records) => {
     localStorage.setItem('lm_intel_disclosure_v1', 'yes');
     const rows = new Map(records.map((r) => [r.id, { id: r.id, revision: 1, payload: JSON.stringify({ updated: Date.now(), ...r }) }]));
-    window.agentCloud = {
+    window.__shotsDoor.desk = {
       async pull() { return [...rows.values()]; },
       async push(_uid, record) {
         const next = { id: record.id, revision: (rows.get(record.id)?.revision || 0) + 1, payload: record.payload };

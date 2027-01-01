@@ -1,5 +1,6 @@
 // Labels bought outside the app, found on a timer: asking Canada Post what was
 // bought, and reading the carriers' emails for the rest.
+import { askScript } from '../data/sheet-script.js';
 import { orderLines } from '../core/order-lookup.js';
 import { applyConfidentShippingLinks, knownImportedPostageRefs } from './postage-links.js';
 import { websiteLedgerRows } from './shipping-followups.js';
@@ -32,6 +33,7 @@ import { sheetsUrl } from '../core/sheet-address.js';
 import { screens } from '../core/screens.js';
 import { cpText } from '../lib/shipping-row.js';
 import { renderTaxCenter } from './taxcentre-door.js';
+import { storageRead, storageSet } from '../data/device.js';
 
 // ─── Watching for labels bought somewhere else ────────────────────────────
 //
@@ -80,11 +82,11 @@ let _cpSweepStarted = false;
 let _cpSweeping = false;
 
 function readCpSweepStamp() {
-  try { return Number(localStorage.getItem(CP_SWEEP_LAST_KEY)) || 0; } catch (_) { return 0; }
+  return Number(storageRead(CP_SWEEP_LAST_KEY)) || 0;
 }
 
 function writeCpSweepStamp(at) {
-  try { localStorage.setItem(CP_SWEEP_LAST_KEY, String(at)); } catch (_) { /* private mode */ }
+  storageSet(CP_SWEEP_LAST_KEY, String(at));
 }
 
 /** `YYYYMMDD`, the only date format Get Shipments accepts. */
@@ -493,11 +495,11 @@ let _emailSweepStarted = false;
 let _emailSweeping = false;
 
 function readEmailSweepStamp() {
-  try { return Number(localStorage.getItem(EMAIL_SWEEP_LAST_KEY)) || 0; } catch (_) { return 0; }
+  return Number(storageRead(EMAIL_SWEEP_LAST_KEY)) || 0;
 }
 
 function writeEmailSweepStamp(at) {
-  try { localStorage.setItem(EMAIL_SWEEP_LAST_KEY, String(at)); } catch (_) { /* private mode */ }
+  storageSet(EMAIL_SWEEP_LAST_KEY, String(at));
 }
 
 export async function gmailJson(action, params) {
@@ -513,14 +515,7 @@ export async function gmailJson(action, params) {
     if (data && data.error) throw new Error(String(data.error));
     return data || {};
   }
-  const url = `${sheetsUrl}${sheetsUrl.includes('?') ? '&' : '?'}action=${action}&${params}`;
-  const res = await fetch(url, { method: 'GET', mode: 'cors' });
-  if (!res.ok) {
-    const err = new Error(`Gmail search failed (${res.status})`);
-    err.status = res.status;
-    throw err;
-  }
-  const data = await res.json();
+  const data = await askScript(sheetsUrl, action, String(params));
   // Apps Script reports its own failures as HTTP 200 plus {error}, so a bad
   // query or a stale deployment arrives looking like a success.
   if (data && data.error) throw new Error(String(data.error));

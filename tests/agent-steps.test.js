@@ -2,6 +2,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadApp, makeBook } from './helpers/load-app.js';
 import { AREAS, STEPS, STEP_KINDS } from '../src/agent/steps/index.js';
+import { cloud } from '../src/data/cloud.js';
 
 let STEP_DOES; let app; let intel; let rules; let rec; let look; let oc; let sent; let answer; let results;
 const call = () => oc.ocNow_().projects.rivers;
@@ -21,7 +22,7 @@ const refusal = async (tool, args, more) => (await prepare(tool, args, more)).er
 const find = (args) => look.lookUpRecords(args, rec.entriesContext());
 
 beforeAll(async () => {
-  app = await loadApp({ books: [makeBook({ id: 'night', title: 'Night Walks', author: 'Ada Quill', currency: 'CA$' })], overrides: { _fbReadBackendRoutes: async () => ({ mail: 'cloud', gmail: 'cloud' }) } });
+  app = await loadApp({ books: [makeBook({ id: 'night', title: 'Night Walks', author: 'Ada Quill', currency: 'CA$' })], overrides: { readBackendRoutes: async () => ({ mail: 'cloud', gmail: 'cloud' }) } });
   intel = await import('../src/features/intel.js');
   rules = await import('../src/agent/press-rules.js');
   look = await import('../src/agent/change-rules.js');
@@ -34,7 +35,7 @@ beforeEach(async () => {
   (await import('../src/lib/cloud-api.js')).setRoutesCacheForTest({ mail: 'cloud', gmail: 'cloud' });
   sent = []; results = []; answer = async () => ({ success: true, threadId: 't-new' });
   window.fetch = async (_url, req) => { const body = req?.body ? JSON.parse(req.body) : {}; sent.push(body); const out = await answer(body, _url); return { ok: true, json: async () => out, text: async () => '' }; };
-  window._fbCallCloud = async (fn, req) => { sent.push({ fn, op: req.op, ...req.payload }); return answer(req.payload); };
+  cloud.callServer = async (fn, req) => { sent.push({ fn, op: req.op, ...req.payload }); return answer(req.payload); };
   window.shopAgent = { ready: () => true, changed: () => {}, claim: async () => true, result: async (b, status) => { results.push({ status, items: b.items }); } };
   localStorage.removeItem('lm-oc-last-deadline');
   const data = oc.ocNow_();
@@ -170,8 +171,8 @@ describe('readers', () => {
   const reader = (find) => look.lookUpRecords({ kind: 'reader', find }, rec.entriesContext()).records[0].id;
   beforeEach(async () => {
     customers = await import('../src/features/customers.js');
-    window._fbSaveSettings = async () => true;
-    window._fbLoadSettings = async () => null;
+    cloud.saveSettings = async () => true;
+    cloud.loadSettings = async () => null;
     customers._setMailingList({ subs: { 'ann@example.com': { email: 'ann@example.com', name: 'Ann Lee', added: '2026-01-01' } }, autoAdd: false, removed: {} });
     customers._setCustomerSuppress(new Set(['gone@example.com']));
     await app.resetBook('night', { hist: [{ num: 'A1', qty: 2, price: 30, date: '2026-12-01', chan: 'Direct', customer: 'Bo Tan', shipName: 'Bo Tan', shipEmail: 'bo@example.com' }], ledger: [], stores: [], invoices: [], artistPayouts: [], expenses: [] });
@@ -219,8 +220,8 @@ describe('shipping', () => {
   beforeEach(async () => {
     ship = await import('../src/features/shipping.js');
     tax = app.main.TAX_CENTER;
-    window._fbSaveSettings = async () => true;
-    window._fbSaveCatalog = async () => true;
+    cloud.saveSettings = async () => true;
+    cloud.saveCatalog = async () => true;
     await app.resetBook('night', {
       hist: [
         { num: '#AAAA-1', qty: 1, price: 40, date: '2026-12-01', chan: 'Website', shipName: 'Bo Tan', shipEmail: 'bo@example.com', shipAddr1: '1 Elm St', shipCity: 'Toronto', shipProvince: 'ON', shipPostal: 'M5V 1A1', shipCountry: 'Canada', shippingPaid: 16 },
@@ -313,8 +314,8 @@ describe('being paid', () => {
   const night = () => app.main.states.night;
   let stripe;
   beforeEach(async () => {
-    window._fbSaveSettings = async () => true;
-    window._fbSaveCatalog = async () => true;
+    cloud.saveSettings = async () => true;
+    cloud.saveCatalog = async () => true;
     (await import('../src/lib/fair-plan-store.js')).resetFairPlans();
     for (const k of Object.keys(localStorage)) if (k.startsWith('lm-fair-plans')) localStorage.removeItem(k);
     Object.assign(app.main.BOOKS.night, { listPrice: 40, stripeLink: '', authorEmail: 'ada@example.com', profitTiers: [{ upTo: null, artistPct: 50 }] });
@@ -433,8 +434,7 @@ describe('taxes and tidying', () => {
   const today = new Date().toISOString().slice(0, 10);
   const ago = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
   beforeEach(async () => {
-    window._fbSaveSettings = async () => true;
-    window._fbSaveTaxCenter = async () => true;
+    cloud.saveSettings = async () => true;
     localStorage.removeItem('lm_dismissed_receipt_notices');
     await app.resetBook('night', { hist: [], ledger: [], stores: [], expenses: [], artistPayouts: [], invoices: [] });
     Object.assign(tax(), {
@@ -518,15 +518,15 @@ describe('copies and this device', () => {
   let kept; let saves;
   beforeEach(async () => {
     kept = {}; saves = true;
-    window._fbSaveSettings = async () => true;
-    window._fbSaveCatalog = async () => true;
-    window._fbSave = async () => true;
-    window._fbSaveBackupSnapshot = async (id, snap) => { if (!saves) throw Error('offline'); kept[id] = JSON.parse(JSON.stringify(snap)); };
-    window._fbLoadBackupSnapshot = async (id) => kept[id] || null;
-    window._fbDeleteBackupSnapshot = async () => {};
+    cloud.saveSettings = async () => true;
+    cloud.saveCatalog = async () => true;
+    cloud.saveBook = async () => true;
+    cloud.saveBackupSnapshot = async (id, snap) => { if (!saves) throw Error('offline'); kept[id] = JSON.parse(JSON.stringify(snap)); };
+    cloud.loadBackupSnapshot = async (id) => kept[id] || null;
+    cloud.deleteBackupSnapshot = async () => {};
     const manifest = [];
-    const load = window._fbLoadSettings;
-    window._fbLoadSettings = async (key, o) => (/backup/i.test(key) ? manifest : load(key, o));
+    const load = cloud.loadSettings;
+    cloud.loadSettings = async (key, o) => (/backup/i.test(key) ? manifest : load(key, o));
     (await import('../src/features/backups.js')).onlineCopies().length = 0;
     localStorage.removeItem('lyrical_sync_conflicts_v1');
     await app.resetBook('night', { hist: [{ num: '#1', qty: 1, price: 40, date: '2026-12-01', chan: 'Direct' }], ledger: [], stores: [], expenses: [], artistPayouts: [], invoices: [] });
@@ -584,7 +584,7 @@ describe('the BookNet file', () => {
   const saved = (title) => app.cloud.settings.booknetFeed?.records.find((r) => r.id === title);
   const files = [];
   beforeEach(async () => {
-    window._fbSaveSettings = async (key, value) => { app.cloud.settings[key] = structuredClone(value); return true; };
+    cloud.saveSettings = async (key, value) => { app.cloud.settings[key] = structuredClone(value); return true; };
     app.cloud.settings.booknetFeed = {
       v: 1, messageNumber: 7, last: null,
       records: [
@@ -592,7 +592,7 @@ describe('the BookNet file', () => {
         { id: 'old-one', title: 'Old One', price_cad: '20.00', status: 'stock' },
       ],
     };
-    window._fbLoadSettings = async (key) => structuredClone(app.cloud.settings[key] ?? null);
+    cloud.loadSettings = async (key) => structuredClone(app.cloud.settings[key] ?? null);
     files.length = 0;
     window.URL.createObjectURL = (blob) => { files.push(blob); return 'blob:onix'; };
     window.URL.revokeObjectURL = () => {};
@@ -637,7 +637,7 @@ describe('the BookNet file', () => {
     expect(await refusal('booknetStep', { do: 'booknet_settle', id: walks, use: 'app' })).toContain('agree about that book');
   });
   it('says so when the details can’t be read', async () => {
-    window._fbSaveSettings = async () => false;
+    cloud.saveSettings = async () => false;
     const b = await stage('booknetStep', { do: 'booknet_details', id: walks, details: [{ field: 'pages', value: '90' }] });
     expect((await press(b)).textContent).toContain('could not be saved');
     expect(saved('night-walks').pages).toBeUndefined();

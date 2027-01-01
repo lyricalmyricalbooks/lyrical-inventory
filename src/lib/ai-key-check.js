@@ -12,6 +12,7 @@
 // working key clears both. Being offline, rate-limited or a Google outage says
 // nothing about the key, so those are left alone and tried again next time.
 
+import { getLocalStorage } from '../data/device.js';
 import { noteIntegrationFailure, noteIntegrationSuccess } from './integration-watch.js';
 import { browserWatchState, dueForCheck, startWatch } from './watch-schedule.js';
 
@@ -84,7 +85,7 @@ let busy = false;
  * changed in Settings is the one tested.
  */
 export function startAiKeyWatch(settings, {
-  store = typeof localStorage === 'undefined' ? null : localStorage,
+  store = getLocalStorage(),
   fetchImpl,
   now = () => Date.now(),
 } = {}) {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { extractDecl } from './helpers/extract-decl.js';
+import { deviceCode, extractDecl } from './helpers/extract-decl.js';
 
 // Every order lookup (address copy, one-touch shipping, the Shipping tab's
 // destination pickers) reads orders through one helper: the live list once the
@@ -9,6 +9,7 @@ function harness(bigCartelData, saved) {
     getItem: () => (saved === undefined ? null : JSON.stringify(saved)),
   };
   const body = `
+    ${deviceCode}
     ${extractDecl('loadCachedBigCartelOrders')}
     ${extractDecl('getBigCartelOrders')}
     return getBigCartelOrders;

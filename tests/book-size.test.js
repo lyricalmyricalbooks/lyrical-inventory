@@ -9,6 +9,7 @@ import {
   FIRESTORE_PART_LIMIT, RTDB_STRING_LIMIT, bookSizeMessage, bookSizeReport, partSizes,
   settingSizeMessage, settingSizeReport,
 } from '../src/lib/book-size.js';
+import { cloud } from '../src/data/cloud.js';
 
 // A website order with its shipping details, about 600 bytes stored.
 const webRow = (i) => ({
@@ -63,7 +64,7 @@ describe('saving a nearly full book', () => {
     // No print run: the stored count is then the only count, so a change to it is a change to save.
     app = await loadApp({ books: [makeBook({ id: 'harbour', maxPrint: null })] });
   }, 30000);
-  beforeEach(() => { app.window._useFirestoreForBook = () => true; });
+  beforeEach(() => { cloud.bookIsMoved = () => true; });
 
   it('warns once per session, still saves, and reports it', async () => {
     const rowBytes = partSizes({ hist: [webRow(1)] }).hist;

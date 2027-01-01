@@ -15,6 +15,7 @@
 
 import { escapeHtml as esc } from './html.js';
 import { countryName } from './countries.js';
+import { storageSet } from '../data/device.js';
 
 export const HAND_LABEL_ORIENTATION_KEY = 'lm-hand-label-orientation';
 
@@ -161,7 +162,7 @@ export function wireHandLabel(win) {
     doc.body.className = to;
     doc.getElementById('page-size').textContent = `@page { margin: 0; size: ${to === 'landscape' ? '6in 4in' : '4in 6in'}; }`;
     sides.forEach((b) => b.setAttribute('aria-pressed', String(b.getAttribute('data-o') === to)));
-    try { localStorage.setItem(HAND_LABEL_ORIENTATION_KEY, to); } catch { /* the choice just isn't kept */ }
+    storageSet(HAND_LABEL_ORIENTATION_KEY, to);
   };
   doc.querySelector('.print').addEventListener('click', () => win.print());
   sides.forEach((b) => b.addEventListener('click', () => turn(b.getAttribute('data-o'))));

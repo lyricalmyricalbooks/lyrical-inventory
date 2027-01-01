@@ -2,6 +2,7 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
 import { loadApp, makeBook } from './helpers/load-app.js';
 import { modalFieldsChanged } from '../src/lib/modal.js';
+import { cloud } from '../src/data/cloud.js';
 
 let app;
 let win;
@@ -79,8 +80,8 @@ beforeAll(async () => {
 beforeEach(() => {
   uploadedFiles = [];
   app.setOnline(true);
-  win._fbUploadReceipt = defaultUploadStub();
-  win._fbSaveSettings = async (key, data) => {
+  cloud.uploadReceipt = defaultUploadStub();
+  cloud.saveSettings = async (key, data) => {
     app.cloud.settings[key] = data;
     return true;
   };
@@ -93,8 +94,8 @@ beforeEach(() => {
 
 afterEach(async () => {
   app.setOnline(true);
-  win._fbUploadReceipt = defaultUploadStub();
-  win._fbSaveSettings = async (key, data) => {
+  cloud.uploadReceipt = defaultUploadStub();
+  cloud.saveSettings = async (key, data) => {
     app.cloud.settings[key] = data;
     return true;
   };
@@ -240,7 +241,7 @@ describe('Review Inbox — Shippo receipt filing end-to-end', () => {
   });
 
   it('surfaces _attachError on file-save failure (never "choose what it is first") and files on retry', async () => {
-    win._fbUploadReceipt = async () => { throw new Error('Permission denied for cloud upload'); };
+    cloud.uploadReceipt = async () => { throw new Error('Permission denied for cloud upload'); };
     const draft = shippoDraft({ msgId: 'msg_attach_err', shippoMode: 'separate' });
     await setup({ drafts: [draft] });
 
@@ -256,7 +257,7 @@ describe('Review Inbox — Shippo receipt filing end-to-end', () => {
     expect(detail().querySelector('.ri-error')?.textContent).toContain('Could not save the receipt file');
 
     // Recover storage and retry from the Review Inbox.
-    win._fbUploadReceipt = defaultUploadStub();
+    cloud.uploadReceipt = defaultUploadStub();
     button('file').click();
     await app.settle(12);
 
@@ -269,7 +270,7 @@ describe('Review Inbox — Shippo receipt filing end-to-end', () => {
     const draft = shippoDraft({ msgId: 'msg_save_fail', shippoMode: 'separate' });
     await setup({ expenses: [existing], drafts: [draft] });
 
-    win._fbSaveSettings = async (key) => {
+    cloud.saveSettings = async (key) => {
       if (key === 'taxCenter') throw new Error('Firestore unavailable');
       return true;
     };
@@ -284,7 +285,7 @@ describe('Review Inbox — Shippo receipt filing end-to-end', () => {
     expect(button('file')).not.toBeNull();
 
     // Restore cloud save and retry.
-    win._fbSaveSettings = async (key, data) => {
+    cloud.saveSettings = async (key, data) => {
       app.cloud.settings[key] = data;
       return true;
     };

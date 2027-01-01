@@ -25,7 +25,7 @@ describe('the policy in the page', () => {
 
   it('names outside files one by one, and lets in every one the app loads', () => {
     expect(OUTSIDE_CODE.filter((u) => /cdnjs|sheetjs|plaid/.test(u)).every((u) => u.endsWith('.js'))).toBe(true);
-    const sdk = [...fs.readFileSync('src/firebase.js', 'utf8').matchAll(/"(https:\/\/www\.gstatic\.com\/[^"]+)"/g)].map((m) => m[1]);
+    const sdk = [...fs.readFileSync('src/data/firebase/sdk.js', 'utf8').matchAll(/"(https:\/\/www\.gstatic\.com\/[^"]+)"/g)].map((m) => m[1]);
     expect(sdk.length).toBeGreaterThan(5);
     for (const url of sdk) expect(OUTSIDE_CODE.some((u) => url.startsWith(u)), url).toBe(true);
   });

@@ -4,6 +4,7 @@ import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import { loadApp, makeBook } from './helpers/load-app.js';
 import { entriesHtml } from '../src/agent/views/entries-view.js';
 import { escapeHtml } from '../src/lib/html.js';
+import { cloud } from '../src/data/cloud.js';
 
 const TODAY_ISH = /^\d{4}-\d{2}-\d{2}$/;
 let app; let rec; let entriesMod; let rules;
@@ -64,7 +65,7 @@ beforeAll(async () => {
   rec = await import('../src/agent/record-entries.js');
   entriesMod = await import('../src/agent/entries.js');
   rules = await import('../src/agent/change-rules.js');
-  window._fbSaveSettings = async () => true;
+  cloud.saveSettings = async () => true;
 }, 30000);
 beforeEach(async () => {
   await app.resetBook('night', { expenses: [{ id: 'e1', date: '2026-05-15', desc: 'Proofreading', cat: 'Other', amount: 300, currency: 'CAD' }], hist: [plain(SALE), { num: 'C-1', sheetsId: 'C-1', chan: 'Consignment', date: '2026-06-03', qty: 3, price: 27, notes: 'Corner Books', paidState: 'pending', consignmentLink: true, cur: 'CAD' }], ledger: [shipped(), shopSale()], stores: [corner()], invoices: [invoice()], artistPayouts: [], stockTransfers: [], authorStock: 0, stock: 86, sold: 7, revenue: 261 });

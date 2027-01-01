@@ -4,7 +4,7 @@
 import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import { makeScreenGuard } from '../src/lib/screen-guard.js';
 import { parseSubmissionData, readableSubmissions } from '../src/lib/submissions.js';
-import { storageGet, storageSet } from '../src/lib/safe-storage.js';
+import { storageGet, storageSet } from '../src/data/device.js';
 import { loadApp, makeBook } from './helpers/load-app.js';
 
 describe('screen guard', () => {
@@ -87,7 +87,7 @@ describe('the app with a broken submission or screen', () => {
   beforeAll(async () => {
     app = await loadApp({
       books: [makeBook({ id: 'harbour' })],
-      overrides: { _fbWatchSubmissions: (bookId, cb) => { subWatchers[bookId] = cb; return () => {}; } },
+      overrides: { watchSubmissions: (bookId, cb) => { subWatchers[bookId] = cb; return () => {}; } },
     });
   }, 30000);
   beforeEach(() => app.resetBook('harbour', { hist: [] }));

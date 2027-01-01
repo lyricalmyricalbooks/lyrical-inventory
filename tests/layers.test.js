@@ -4,7 +4,9 @@
 //   features     one file per screen or job          agent   the assistant, which works the screens
 //   actions      what may be done to a book: a sale, a void, copies to a shop. The only place that changes its records
 //   core         the books, saving, who is signed in
-//   lib          helpers that know nothing about the app
+//   data         where things are kept: the cloud, behind one door (src/data/cloud.js), and this device, behind another
+//                (src/data/device.js)
+//   lib          helpers that know nothing about the app; the few that keep something ask at those doors
 // Nor may files need each other in a circle: then none can be understood, tested or loaded without the rest. When one
 // screen has to have another redrawn or opened, it asks through `screens` (src/core/screens.js).
 import fs from 'node:fs';
@@ -13,14 +15,15 @@ import { describe, expect, it } from 'vitest';
 
 const src = path.resolve(import.meta.dirname, '../src');
 const MAY_USE = {
-  lib: ['lib'],
-  core: ['core', 'lib', 'test-profile-boot.js'],
-  actions: ['actions', 'core', 'lib'],
-  features: ['features', 'agent', 'actions', 'core', 'lib', 'test-profile-boot.js'],
-  agent: ['agent', 'features', 'actions', 'core', 'lib'],
-  app: ['app', 'agent', 'features', 'actions', 'core', 'lib', 'test-profile-boot.js'],
-  'main.js': ['app', 'features', 'actions', 'core', 'lib', 'firebase.js', 'test-profile-boot.js'],
-  'firebase.js': ['lib'],
+  lib: ['lib', 'data/cloud.js', 'data/device.js', 'data/sheet-script.js'],
+  data: ['data', 'lib'],
+  core: ['core', 'data', 'lib', 'test-profile-boot.js'],
+  actions: ['actions', 'core', 'data', 'lib'],
+  features: ['features', 'agent', 'actions', 'core', 'data', 'lib', 'test-profile-boot.js'],
+  agent: ['agent', 'features', 'actions', 'core', 'data', 'lib'],
+  app: ['app', 'agent', 'features', 'actions', 'core', 'data', 'lib', 'test-profile-boot.js'],
+  'main.js': ['app', 'features', 'actions', 'core', 'data', 'lib', 'firebase.js', 'test-profile-boot.js'],
+  'firebase.js': ['data', 'lib'],
   'test-profile-boot.js': ['lib'],
 };
 
@@ -60,8 +63,25 @@ describe('the layers', () => {
   });
 
   it('lean only on the ones under them', () => {
-    const wrong = files.flatMap((file) => uses[file].filter((other) => !MAY_USE[layer(file)]?.includes(layer(other))).map((other) => `${file} uses ${other}`));
+    const wrong = files.flatMap((file) => uses[file].filter((other) => ![layer(other), other].some((name) => MAY_USE[layer(file)]?.includes(name))).map((other) => `${file} uses ${other}`));
     expect(wrong).toEqual([]);
+  });
+
+  it('reach the cloud only at its door', () => {
+    const inside = files.filter((f) => !f.startsWith('data/firebase/') && uses[f].some((other) => other.startsWith('data/firebase/')));
+    expect(inside).toEqual(['firebase.js']);
+  });
+
+  it('keep things on this device only at its door', () => {
+    const code = (file) => fs.readFileSync(path.join(src, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '');
+    const around = files.filter((f) => /\b(localStorage|sessionStorage|indexedDB)\b/.test(code(f)));
+    // The practice profile lives one floor down: it swaps what the door opens onto.
+    expect(around.sort()).toEqual(['data/device.js', 'firebase.js', 'lib/test-profile.js', 'test-profile-boot.js']);
+  });
+
+  it('send the Google Sheet script nothing except at its door', () => {
+    const around = files.filter((f) => f !== 'data/sheet-script.js' && /fetch(Impl)?\((sheetsUrl|destUrl|endpoint)\b|action: '(proxy|receipt|oc|plaid|getmail|sendcampaign)/i.test(fs.readFileSync(path.join(src, f), 'utf8')));
+    expect(around).toEqual([]);
   });
 
   it('need nothing in a circle', () => {

@@ -309,8 +309,8 @@ describe('reclaiming one receipt from the cloud', () => {
           File: class { constructor(parts, name, opts) { this.parts = parts; this.name = name; this.type = opts?.type; } },
           saveReceiptToLocalFile: saveImpl,
           toLocalRef,
-          window: {
-            _fbDeleteReceipt: deleteImpl || (async (url) => { deleted.push(url); }),
+          cloud: {
+            deleteReceipt: deleteImpl || (async (url) => { deleted.push(url); }),
           },
           console: { error: () => {}, warn: () => {} },
         },

@@ -8,6 +8,7 @@ import { describeAppInErrors, reportClientError } from './lib/client-errors.js';
 // The app's one look, shared with the website's admin (src/styles/CLAUDE.md).
 import './styles/index.css';
 import './firebase.js';
+import { cloud } from './data/cloud.js';
 import { onCatalogueSaved } from './core/catalogue.js';
 import { startNavigation } from './core/navigation.js';
 import { authorIsSignedIn } from './core/session.js';
@@ -80,7 +81,7 @@ import { initStartup, startSignIn } from './app/sign-in.js';
 // reporting a failed start.
 window.__lmAppLoaded = true;
 describeAppInErrors({ role: () => (authorIsSignedIn() ? 'author' : 'anon'), book: () => activeBook, changes: lastChanges });
-installGasAuth(() => (typeof window._fbGetIdToken === 'function' ? window._fbGetIdToken() : ''));
+installGasAuth(() => cloud.getIdToken());
 
 // ── How the pieces reach each other
 startNavigation({ switchTab, switchBook, renderAll, renderCurrent, scheduleRender, updateAllOverview, updateHeader });
@@ -161,5 +162,5 @@ startPageNames();
 
 // ── Sign-in, and then the books
 startSignIn();
-if (window._fbReady) { initStartup(); }
+if (cloud.ready) { initStartup(); }
 else { document.addEventListener('firebase-ready', initStartup); }

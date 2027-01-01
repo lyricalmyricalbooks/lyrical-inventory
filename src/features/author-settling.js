@@ -212,7 +212,6 @@ export async function settleArtistTransferKeepShare(transferId, { bookId = activ
   const { saved } = changeBook(bookId, 'Author kept their share', () => {
     countHeldSale(s, book, t, h, 'Artist kept their share', 'ARTIST KEPT SHARE');
     // Record the artist's share as a payout — they already hold that cash.
-    if (!s.artistPayouts) s.artistPayouts = [];
     if (share > 0) {
       s.artistPayouts.push({
         id: makeEventId(),
@@ -257,7 +256,6 @@ export async function settleArtistTransferKeepAll(transferId, { bookId = activeB
     countHeldSale(s, book, t, h, 'Artist kept full amount (publisher cut forgiven)', 'ARTIST KEPT ALL — PUBLISHER CUT FORGIVEN');
     // Record the artist's share as a payout (they hold it), with the forgiven
     // cut alongside so the sale can still be turned back into a full transfer.
-    if (!s.artistPayouts) s.artistPayouts = [];
     s.artistPayouts.push({
       id: makeEventId(),
       date: today(),

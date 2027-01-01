@@ -18,7 +18,7 @@ import { fmtD } from '../lib/money.js';
 import {
   dropFalseStockNotifications, logNotification, newlyUrgent, pruneResolvedNotifications, readSeenUrgent, writeSeenUrgent,
 } from '../lib/notification-log.js';
-import { storageRead } from '../lib/safe-storage.js';
+import { storageRead, storageSet } from '../data/device.js';
 import { fixControlHtml, notificationHtml, reviewCardHtml, todoRowHtml } from '../lib/todo-html.js';
 import { TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
@@ -64,9 +64,7 @@ function renderSidebarAlertPreference() {
 
 export function toggleSidebarAlerts() {
   _sidebarAlertsHidden = !_sidebarAlertsHidden;
-  try {
-    localStorage.setItem(SIDEBAR_ALERTS_HIDDEN_KEY, String(_sidebarAlertsHidden));
-  } catch (_) { /* the in-memory preference still works for this session */ }
+  storageSet(SIDEBAR_ALERTS_HIDDEN_KEY, String(_sidebarAlertsHidden));
   renderSidebarAlertPreference();
   screens.refreshAppSwitch();
   showToast(_sidebarAlertsHidden ? 'Navigation alerts hidden' : 'Navigation alerts are visible again', 'ok', 2600);
@@ -169,7 +167,7 @@ let _activityFilter = 'all';
 /** @param {string} value */
 export function setActivityFilter(value) {
   _activityFilter = value === 'auto' ? 'auto' : 'all';
-  try { localStorage.setItem(ACTIVITY_FILTER_KEY, _activityFilter); } catch (_) { /* storage blocked */ }
+  storageSet(ACTIVITY_FILTER_KEY, _activityFilter);
   renderOverviewRail();
 }
 

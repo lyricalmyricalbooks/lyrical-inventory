@@ -10,9 +10,8 @@ import { TAX_CENTER } from '../core/tax-book.js';
 import { isTestBookId } from '../core/test-books.js';
 import { today } from '../lib/calendar-day.js';
 import { hasBackend, isCloudRoute, queueSheetsOutbox } from '../lib/cloud-api.js';
-import { storageGet } from '../lib/safe-storage.js';
+import { getLocalStorage, readJson, storageGet } from '../data/device.js';
 import { loadFxHistory } from '../lib/sale-fx.js';
-import { getLocalStorage } from '../lib/sync-queue-store.js';
 import { showToast } from '../lib/toast.js';
 import { fixControlHtml } from '../lib/todo-html.js';
 import { attentionInput, visibleAttentionResult } from '../features/attention.js';
@@ -26,6 +25,7 @@ import { postToSheets } from '../core/sheet-queue.js';
 import { openSyncClashes } from '../features/sync-review.js';
 import { openEditBookField, openTodoItem } from '../features/todo-actions.js';
 import { TEST_PROFILE_ACTIVE } from '../test-profile-boot.js';
+import { cloud } from '../data/cloud.js';
 
 export function showHelperDesk(name) {
   if (TEST_PROFILE_ACTIVE || !(name === 'intel' || window.shopAgent || storageGet('lm-agent-enabled') === '1')) return;
@@ -50,12 +50,10 @@ export function showHelperDesk(name) {
     fixControl: (fix, cls) => fixControlHtml(fix, cls),
     sheets: () => sheetsUrl,
     hasSheets: () => hasBackend('sheets', sheetsUrl),
-    isFirestoreBook: (bookId) => !!window._useFirestoreForBook?.(bookId),
+    isFirestoreBook: (bookId) => !!cloud.bookIsMoved?.(bookId),
     bankData: () => {
-      try {
-        const uid = window._fbAuth?.currentUser?.uid || '';
-        return JSON.parse(localStorage.getItem(`lyrical-bank-check-v1:${uid}`) || 'null');
-      } catch { return null; }
+      const uid = cloud.auth?.currentUser?.uid || '';
+      return readJson(`lyrical-bank-check-v1:${uid}`, null);
     },
     saveReceipt: (file, bookTitle, meta) => saveReceiptBestEffort(file, bookTitle, meta),
     exportExpenseRow: async (payload) => {
@@ -79,7 +77,7 @@ export function showHelperDesk(name) {
         throw err;
       }
     },
-    sheetRowState: (id) => window._fbSheetsOutboxState?.(id),
+    sheetRowState: (id) => cloud.sheetsOutboxState?.(id),
     removeExpense: removeBookExpense,
     onExpenseSaved: (bookId, expense) => {
       const st = states[bookId];

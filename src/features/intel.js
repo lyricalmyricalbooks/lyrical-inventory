@@ -52,6 +52,7 @@ import { saveCatalogWithDeletions } from '../core/catalogue.js';
 import { isAuthor, isPublisherSession } from '../core/session.js';
 import { changeBook } from '../actions/change-book.js';
 import { showToast } from '../lib/toast.js';
+import { readJson, storageRead, storageSet, writeJson } from '../data/device.js';
 
 const THREAD_KEY = 'lm_intel_thread';
 const DISCLOSURE_KEY = 'lm_intel_disclosure_v1';
@@ -82,7 +83,7 @@ const $i = (id) => document.getElementById(id);
 
 function loadIntelThread() {
   try {
-    const saved = JSON.parse(localStorage.getItem(THREAD_KEY) || 'null');
+    const saved = readJson(THREAD_KEY, null);
     if (!saved) return;
     INTEL_MESSAGES = Array.isArray(saved.messages) ? saved.messages : [];
     // Re-trimmed on the way in: a thread saved before trimming respected
@@ -104,20 +105,15 @@ function loadIntelThread() {
 
 function saveIntelThread() {
   window.shopAgent?.changed(INTEL_PROPOSALS);
-  try {
-    localStorage.setItem(THREAD_KEY, JSON.stringify({
-      messages: INTEL_MESSAGES.slice(-40),
-      history: trimIntelHistory(INTEL_HISTORY, HISTORY_LIMIT),
-      proposals: [...INTEL_PROPOSALS.values()].slice(-20),
-    }));
-  } catch (_) {
-    // Private browsing, or a full quota. The thread still works for this
-    // session; only its survival across a reload is lost.
-  }
+  writeJson(THREAD_KEY, {
+    messages: INTEL_MESSAGES.slice(-40),
+    history: trimIntelHistory(INTEL_HISTORY, HISTORY_LIMIT),
+    proposals: [...INTEL_PROPOSALS.values()].slice(-20),
+  });
 }
 
 function disclosureAccepted() {
-  try { return localStorage.getItem(DISCLOSURE_KEY) === 'yes'; } catch (_) { return false; }
+  return storageRead(DISCLOSURE_KEY) === 'yes';
 }
 
 /**
@@ -128,15 +124,13 @@ function disclosureAccepted() {
  */
 function intelProviderPref() {
   const fallback = vertexOn(TAX_CENTER?.settings) ? 'vertex' : 'auto';
-  try {
-    const v = localStorage.getItem(PROVIDER_KEY);
-    return v === 'vertex' || v === 'gemini' || v === 'backup' || v === 'claude' || v === 'auto' ? v : fallback;
-  } catch (_) { return fallback; }
+  const v = storageRead(PROVIDER_KEY);
+  return v === 'vertex' || v === 'gemini' || v === 'backup' || v === 'claude' || v === 'auto' ? v : fallback;
 }
 
 function setIntelProviderPref(value) {
   const allowed = value === 'vertex' || value === 'gemini' || value === 'backup' || value === 'claude' || value === 'auto';
-  try { localStorage.setItem(PROVIDER_KEY, allowed ? value : (vertexOn(TAX_CENTER?.settings) ? 'vertex' : 'auto')); } catch (_) { /* still works this session */ }
+  storageSet(PROVIDER_KEY, allowed ? value : (vertexOn(TAX_CENTER?.settings) ? 'vertex' : 'auto'));
   renderIntel();
 }
 
@@ -1041,7 +1035,7 @@ function toggleIntelPrivacyDetails() {
 }
 
 function acceptIntelDisclosure() {
-  try { localStorage.setItem(DISCLOSURE_KEY, 'yes'); } catch (_) { /* nothing to do */ }
+  storageSet(DISCLOSURE_KEY, 'yes');
   intelPrivacyDetailsOpen = false;
   const gate = $i('intel-disclosure');
   if (gate) gate.hidden = true;

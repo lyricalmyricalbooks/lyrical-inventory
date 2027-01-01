@@ -13,6 +13,7 @@ import { TAX_CENTER } from '../core/tax-book.js';
 import { switchTab } from '../core/navigation.js';
 import { isAuthor } from '../core/session.js';
 import { changeOrders } from '../actions/change-orders.js';
+import { storageRead, storageSet } from '../data/device.js';
 
 // ── Following parcels to the door ─────────────────────────────────────────
 //
@@ -30,11 +31,11 @@ let _deliveryWatchStarted = false;
 let _deliveryChecking = false;
 
 function readDeliveryWatchStamp() {
-  try { return Number(localStorage.getItem(DELIVERY_WATCH_LAST_KEY)) || 0; } catch (_) { return 0; }
+  return Number(storageRead(DELIVERY_WATCH_LAST_KEY)) || 0;
 }
 
 function writeDeliveryWatchStamp(at) {
-  try { localStorage.setItem(DELIVERY_WATCH_LAST_KEY, String(at)); } catch (_) { /* private mode */ }
+  storageSet(DELIVERY_WATCH_LAST_KEY, String(at));
 }
 
 /** Every shipped ledger row, with the book it lives in so the answer can be saved back. */

@@ -12,15 +12,16 @@ import {
   setRoutesCacheForTest,
 } from '../src/lib/cloud-api.js';
 import { renderCloudServices } from '../src/features/cloud-services.js';
+import { cloud } from '../src/data/cloud.js';
 
 describe('cloud-api.js', () => {
   beforeEach(() => {
     setRoutesCacheForTest({});
-    delete window._fbCallCloud;
-    delete window._fbWriteSheetsOutbox;
-    delete window._fbReadBackendRoutes;
-    delete window._fbReadCloudConfig;
-    delete window._fbReadOpsState;
+    delete cloud.callServer;
+    delete cloud.writeSheetsOutbox;
+    delete cloud.readBackendRoutes;
+    delete cloud.readCloudConfig;
+    delete cloud.readOpsState;
     document.body.innerHTML = '';
     sessionStorage.clear();
   });
@@ -48,9 +49,9 @@ describe('cloud-api.js', () => {
     expect(isRetryableCloudError(new Error('network down'))).toBe(true);
   });
 
-  it('routes callCloud through window._fbCallCloud with idempotencyKey and blocks Test Profile', async () => {
+  it('routes callCloud through cloud.callServer with idempotencyKey and blocks Test Profile', async () => {
     const spy = vi.fn(async () => ({ ok: true }));
-    window._fbCallCloud = spy;
+    cloud.callServer = spy;
     const key = makeIdempotencyKey('cp');
     expect(key.startsWith('cp:')).toBe(true);
 
@@ -70,8 +71,8 @@ describe('cloud-api.js', () => {
     vi.useFakeTimers();
     const writeSpy = vi.fn(async () => ({ ok: true }));
     const callSpy = vi.fn(async () => ({ ok: true }));
-    window._fbWriteSheetsOutbox = writeSpy;
-    window._fbCallCloud = callSpy;
+    cloud.writeSheetsOutbox = writeSpy;
+    cloud.callServer = callSpy;
 
     await queueSheetsOutbox('evt-1', { book: 'Hound', qty: 1 });
     expect(writeSpy).toHaveBeenCalledWith('evt-1', { book: 'Hound', qty: 1 });
@@ -94,7 +95,7 @@ describe('cloud-api.js', () => {
     document.body.innerHTML = '<div id="cs-body"></div>';
     sessionStorage.setItem('lm-test-profile', '1');
     const callSpy = vi.fn(async () => ({ ok: true }));
-    window._fbCallCloud = callSpy;
+    cloud.callServer = callSpy;
 
     await renderCloudServices();
 
@@ -108,8 +109,8 @@ describe('cloud-api.js', () => {
 
   it('shows the selected cloud model without duplicate key warnings and flags failed rows', async () => {
     document.body.innerHTML = '<div id="cs-body"></div>';
-    window._fbReadCloudConfig = async () => ({ spreadsheetId: 'linked' });
-    window._fbCallCloud = async fn => fn === 'money'
+    cloud.readCloudConfig = async () => ({ spreadsheetId: 'linked' });
+    cloud.callServer = async fn => fn === 'money'
       ? { vertex: { enabled: true, model: 'example-model' } }
       : { pending: 0, failed: 2 };
     await renderCloudServices();
@@ -125,28 +126,28 @@ describe('cloud-api.js', () => {
     document.body.innerHTML = '<div id="cs-body"></div>';
     const spreadsheetId = 'abcdefghij1234567890';
     const save = vi.fn();
-    window._fbSaveCloudConfig = save;
-    window._fbCallCloud = async () => ({});
+    cloud.saveCloudConfig = save;
+    cloud.callServer = async () => ({});
     await renderCloudServices();
     const input = document.querySelector('#cs-sheet-url');
     input.value = spreadsheetId;
     const button = document.querySelector('#cs-sheet-save');
-    window._fbCallCloud = async () => { throw new Error('Access denied'); };
+    cloud.callServer = async () => { throw new Error('Access denied'); };
     button.click();
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(save).not.toHaveBeenCalled();
-    window._fbCallCloud = async () => ({ ok: true, spreadsheetId });
+    cloud.callServer = async () => ({ ok: true, spreadsheetId });
     button.click();
     await vi.waitFor(() => expect(save).toHaveBeenCalledWith({ spreadsheetId, spreadsheetUrl: spreadsheetId }));
-    delete window._fbSaveCloudConfig;
+    delete cloud.saveCloudConfig;
   });
 
   it('renders live Cloud services status, active service account, and Gmail OAuth row', async () => {
     document.body.innerHTML = '<div id="cs-body"></div>';
-    window._fbReadBackendRoutes = async () => ({ shipping: 'cloud' });
-    window._fbReadCloudConfig = async () => ({});
-    window._fbReadOpsState = async () => ({ connected: true, email: 'shop@example.com' });
-    window._fbCallCloud = async (fn, req) => {
+    cloud.readBackendRoutes = async () => ({ shipping: 'cloud' });
+    cloud.readCloudConfig = async () => ({});
+    cloud.readOpsState = async () => ({ connected: true, email: 'shop@example.com' });
+    cloud.callServer = async (fn, req) => {
       if (fn === 'money' && req.op === 'aistatus') {
         return { mailMode: 'gmail', plaidConfigured: true, receiptAi: { geminiApiKey: true, openRouterApiKey: true } };
       }
@@ -173,10 +174,10 @@ describe('cloud-api.js', () => {
 
   it('reveals third-party email and Mailgun fields only when selected', async () => {
     document.body.innerHTML = '<div id="cs-body"></div>';
-    window._fbReadBackendRoutes = async () => ({ mail: 'cloud' });
-    window._fbReadCloudConfig = async () => ({ mailProvider: 'resend' });
-    window._fbReadOpsState = async () => ({ connected: true, email: 'shop@example.com' });
-    window._fbCallCloud = async (fn, req) => (fn === 'money' && req.op === 'aistatus'
+    cloud.readBackendRoutes = async () => ({ mail: 'cloud' });
+    cloud.readCloudConfig = async () => ({ mailProvider: 'resend' });
+    cloud.readOpsState = async () => ({ connected: true, email: 'shop@example.com' });
+    cloud.callServer = async (fn, req) => (fn === 'money' && req.op === 'aistatus'
       ? { mailMode: 'transactional', mailConfigured: true, receiptAi: {} }
       : { serviceAccount: '', pending: 0, failed: 0 });
 

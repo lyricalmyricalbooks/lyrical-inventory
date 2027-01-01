@@ -1,3 +1,4 @@
+import { openDatabase } from '../data/device.js';
 import { mergeFinderSnapshot } from './receipt-finder.js';
 
 // Dedicated, account-scoped outbox: the existing book queue cannot store global
@@ -9,15 +10,10 @@ import { mergeFinderSnapshot } from './receipt-finder.js';
 // token record the megabytes of saved mail) on every keystroke.
 const tokenKey = uid => `${uid}::gmail-token`;
 
-export function createReceiptFinderStore(indexedDB = globalThis.indexedDB) {
+export function createReceiptFinderStore(idb = undefined) {
   async function transaction(uid, mode, action) {
     if (!uid) throw new Error('Sign in to access saved receipts');
-    const db = await new Promise((resolve, reject) => {
-      const req = indexedDB.open('lyrical-receipt-finder', 1);
-      req.onupgradeneeded = () => req.result.createObjectStore('mailboxes');
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    });
+    const db = await openDatabase('lyrical-receipt-finder', 1, { mailboxes: null }, idb);
     return new Promise((resolve, reject) => {
       const tx = db.transaction('mailboxes', mode);
       const req = action(tx.objectStore('mailboxes'), uid);

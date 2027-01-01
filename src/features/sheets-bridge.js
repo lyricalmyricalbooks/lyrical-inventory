@@ -5,6 +5,8 @@
 // waiting, is src/core/sheet-queue.js.
 import { bookInSyncWithCloud } from '../core/book-saves.js';
 import { changeBook } from '../actions/change-book.js';
+import { readJson, writeJson } from '../data/device.js';
+import { whoAnswers } from '../data/sheet-script.js';
 import { activeBook, BOOKS, getBook, states } from '../core/store.js';
 import { confirmDialog } from '../lib/modal.js';
 import { escapeHtml } from '../lib/html.js';
@@ -363,20 +365,16 @@ async function fetchSheetsCapabilities() {
 const SHEETS_CAPS_KEY = 'lm-sheets-caps-v1';
 async function readSheetsCapabilities(url) {
   try {
-    const res = await fetch(url);
-    if (!res.ok) return null;
-    const data = await res.json().catch(() => null);
+    const { report: data } = await whoAnswers(url);
     if (!data || typeof data.service !== 'string') return null;
     const caps = data.capabilities || {};
-    try { localStorage.setItem(SHEETS_CAPS_KEY, JSON.stringify({ url, caps })); } catch (_) { /* keep going */ }
+    writeJson(SHEETS_CAPS_KEY, { url, caps });
     return caps;
   } catch (_) { return null; }
 }
 function savedSheetsCaps(url) {
-  try {
-    const saved = JSON.parse(localStorage.getItem(SHEETS_CAPS_KEY) || 'null');
-    return saved && saved.url === url && saved.caps && typeof saved.caps === 'object' ? saved.caps : null;
-  } catch (_) { return null; }
+  const saved = readJson(SHEETS_CAPS_KEY, null);
+  return saved && saved.url === url && saved.caps && typeof saved.caps === 'object' ? saved.caps : null;
 }
 // A deployment's answer is reused for this long before it is asked again, so an
 // old script that lacks a capability is not pinged on every save. The answer
@@ -526,13 +524,12 @@ function pruneScope(bookIds) {
 // everything again.
 const SHEETS_MONEY_OUT_KEY = 'lm-sheets-money-out-v1';
 function readMoneyOutSent(url) {
-  let v = null;
-  try { v = JSON.parse(localStorage.getItem(SHEETS_MONEY_OUT_KEY) || 'null'); } catch (_) { v = null; }
-  if (!v || typeof v !== 'object' || v.url !== url || !v.books || typeof v.books !== 'object') return { url, books: {} };
+  const v = readJson(SHEETS_MONEY_OUT_KEY, null);
+  if (!v || v.url !== url || !v.books || typeof v.books !== 'object') return { url, books: {} };
   return v;
 }
 function writeMoneyOutSent(v) {
-  try { localStorage.setItem(SHEETS_MONEY_OUT_KEY, JSON.stringify(v)); } catch (e) { console.warn('Could not remember the expense rows sent', e); }
+  if (!writeJson(SHEETS_MONEY_OUT_KEY, v)) console.warn('Could not remember the expense rows sent');
 }
 function rememberMoneyOutRows(rowsByBook) {
   const url = sheetsDestKey();
@@ -722,16 +719,12 @@ async function queueSheetsRename(from, to, bookColor) {
 // Sheet screen can say whether the sheet is known to be complete.
 const SHEETS_LAST_FULL_SYNC_KEY = 'lm-sheets-last-full-sync-v1';
 function rememberFullSync(total, failed) {
-  try {
-    localStorage.setItem(SHEETS_LAST_FULL_SYNC_KEY, JSON.stringify({ url: realSheetsUrl(), at: Date.now(), total, failed }));
-  } catch (_) { /* the line just stays as it was */ }
+  writeJson(SHEETS_LAST_FULL_SYNC_KEY, { url: realSheetsUrl(), at: Date.now(), total, failed });
   renderLastFullSync();
 }
 function readLastFullSync() {
-  try {
-    const v = JSON.parse(localStorage.getItem(SHEETS_LAST_FULL_SYNC_KEY) || 'null');
-    return v && v.url === realSheetsUrl() && Number.isFinite(v.at) ? v : null;
-  } catch (_) { return null; }
+  const v = readJson(SHEETS_LAST_FULL_SYNC_KEY, null);
+  return v && v.url === realSheetsUrl() && Number.isFinite(v.at) ? v : null;
 }
 const _lastSyncFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 function lastFullSyncText(last, waiting) {
@@ -890,9 +883,8 @@ async function verifyUrl() {
   // A read-only check: it asks the script who it is and never writes a row.
   // "Test connection" is the button that sends a (labelled) test row.
   try {
-    const res = await fetch(sheetsUrl);
-    if (res.ok) {
-      const data = await res.json().catch(() => null);
+    const { ok, status, report: data } = await whoAnswers(sheetsUrl);
+    if (ok) {
       if (data && typeof data.service === 'string' && data.service.indexOf('lyrical-sheets-webhook') === 0) {
         showToast(`✓ Connection verified: ${data.sheetName || 'Active'}`);
         addSheetsLog('System', 'Verify', 'Handshake successful', 'ok');
@@ -915,7 +907,7 @@ async function verifyUrl() {
       }
     } else {
       showToast('⚠ Your sheet script didn\'t answer. Use "Test connection" to try sending a row.', 'warn', 7000);
-      addSheetsLog('System', 'Verify', `No answer (status ${res.status})`, 'err');
+      addSheetsLog('System', 'Verify', `No answer (status ${status})`, 'err');
     }
   } catch (e) {
     showToast('⚠ Couldn\'t reach your sheet script. Use "Test connection" to try sending a row.', 'warn', 7000);

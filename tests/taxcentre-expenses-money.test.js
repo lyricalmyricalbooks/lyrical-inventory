@@ -8,6 +8,7 @@
 // the rates a test lists exist; anything else fails like no network.
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { loadApp, makeBook } from './helpers/load-app.js';
+import { cloud as door } from '../src/data/cloud.js';
 
 let app;
 let win;
@@ -49,8 +50,8 @@ async function logExpense({ desc, cat = 'Office Supplies', currency = 'CAD', amo
 beforeAll(async () => {
   app = await loadApp({ books: [makeBook({ id: 'harbour', title: 'Harbour Lights' })] });
   win = app.window;
-  const realSave = win._fbSaveSettings;
-  win._fbSaveSettings = async (key, data) => {
+  const realSave = door.saveSettings;
+  door.saveSettings = async (key, data) => {
     settingsSaves.push({ key, data: JSON.parse(JSON.stringify(data)) });
     return realSave(key, data);
   };

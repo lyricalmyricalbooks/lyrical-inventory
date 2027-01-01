@@ -7,6 +7,7 @@
  *   full-fidelity offline reprints with zero network latency.
  */
 
+import { openDatabase } from '../../data/device.js';
 import { archiveKeyForPin } from './label-archive.js';
 
 export const LABEL_CACHE_DB = 'lm-shipping-labels-db';
@@ -22,25 +23,7 @@ export function labelCacheKey(pin) {
 /**
  * Open the IndexedDB database instance. Returns null if IndexedDB is not supported.
  */
-export async function openLabelCacheDb() {
-  if (typeof indexedDB === 'undefined') return null;
-
-  return new Promise((resolve) => {
-    try {
-      const req = indexedDB.open(LABEL_CACHE_DB, 1);
-      req.onupgradeneeded = () => {
-        const db = req.result;
-        if (!db.objectStoreNames.contains(LABEL_CACHE_STORE)) {
-          db.createObjectStore(LABEL_CACHE_STORE, { keyPath: 'pin' });
-        }
-      };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => resolve(null);
-    } catch {
-      resolve(null);
-    }
-  });
-}
+export const openLabelCacheDb = () => openDatabase(LABEL_CACHE_DB, 1, { [LABEL_CACHE_STORE]: 'pin' }).catch(() => null);
 
 /**
  * Store a downloaded label PDF Blob in IndexedDB.

@@ -9,6 +9,7 @@ import {
 } from '../src/lib/vertex-chat.js';
 import { checkReceiptFinderService, describeAiTest } from '../src/lib/receipt-finder-client.js';
 import { setRoutesCacheForTest } from '../src/lib/cloud-api.js';
+import { cloud } from '../src/data/cloud.js';
 
 describe('vertex-chat client', () => {
   it('detects Model Garden readiness without any API keys', () => {
@@ -123,8 +124,8 @@ describe('vertex-chat client', () => {
     });
 
     setRoutesCacheForTest({ receiptAi: 'cloud' });
-    const prevCall = window._fbCallCloud;
-    window._fbCallCloud = vi.fn(async () => ({
+    const prevCall = cloud.callServer;
+    cloud.callServer = vi.fn(async () => ({
       ok: true,
       aiProvider: 'vertex',
       vertex: { enabled: true, model: VERTEX_DEFAULT_MODEL, location: 'global' },
@@ -135,7 +136,7 @@ describe('vertex-chat client', () => {
       expect(check.level).toBe('ready');
       expect(check.headline).toContain(VERTEX_DEFAULT_MODEL);
     } finally {
-      window._fbCallCloud = prevCall;
+      cloud.callServer = prevCall;
       setRoutesCacheForTest({});
     }
   });

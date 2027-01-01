@@ -38,6 +38,7 @@ import { isAuthor } from '../core/session.js';
 import { showToast } from '../lib/toast.js';
 import { getReconStripeKey } from '../core/stripe-memory.js';
 import { renderTaxCenter } from './taxcentre-door.js';
+import { readJson, storageRead, storageRemove, storageSet, writeJson } from '../data/device.js';
 
 const _STRIPE_TYPE_LABELS = {
   charge: 'Customer payments',
@@ -189,14 +190,12 @@ let _sfKeyEditing = false;
 let _sfCompareOpen = false;
 
 function loadSavedStripeFeesReport() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STRIPE_FEES_REPORT_KEY) || 'null');
-    return saved && saved.version === REPORT_VERSION && Array.isArray(saved.years) ? saved : null;
-  } catch (_) { return null; }
+  const saved = readJson(STRIPE_FEES_REPORT_KEY, null);
+  return saved && saved.version === REPORT_VERSION && Array.isArray(saved.years) ? saved : null;
 }
 
 function saveStripeFeesReport(report) {
-  try { localStorage.setItem(STRIPE_FEES_REPORT_KEY, JSON.stringify(report)); } catch (_) { /* private mode or full */ }
+  writeJson(STRIPE_FEES_REPORT_KEY, report);
 }
 
 function _sfMoney(minor, cur) {
@@ -790,7 +789,7 @@ let _stripeFeeWatchStarted = false;
 let _stripeFeeSweeping = false;
 
 function readStripeFeeStamp() {
-  try { return Number(localStorage.getItem(STRIPE_FEE_LAST_KEY)) || 0; } catch (_) { return 0; }
+  return Number(storageRead(STRIPE_FEE_LAST_KEY)) || 0;
 }
 
 function writeStripeFeeStamp(at) {
@@ -798,7 +797,7 @@ function writeStripeFeeStamp(at) {
   // every run including the ones that file nothing, and saveTaxCenter()
   // serialises the whole ledger. TAX_CENTER keeps stripeFeesLastImportAt, which
   // records the last time money actually moved.
-  try { localStorage.setItem(STRIPE_FEE_LAST_KEY, String(at)); } catch (_) { /* private mode */ }
+  storageSet(STRIPE_FEE_LAST_KEY, String(at));
 }
 
 /** The card announcing fees that filed themselves. */
@@ -976,7 +975,7 @@ export async function clearStoredStripeKey() {
     if (keyEl) keyEl.value = '';
     // The saved report goes with the key: forgetting Stripe on a shared
     // computer shouldn't leave its figures behind in the browser.
-    try { localStorage.removeItem(STRIPE_FEES_REPORT_KEY); } catch (_) { /* private mode */ }
+    storageRemove(STRIPE_FEES_REPORT_KEY);
     _sfReport = null;
     window._stripeFeesAudit = [];
     window._stripeFeesLedgerData = [];

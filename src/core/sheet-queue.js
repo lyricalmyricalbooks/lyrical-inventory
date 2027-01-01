@@ -2,12 +2,13 @@
 // time, trying again after a failure, and the log of what happened to each. A change to a book hands its row to
 // syncToSheets and carries on; being offline only means the row waits. The Sheet page (features/sheets-bridge.js) draws
 // the log and the "Sync all data" bar, and is asked through `screens` because this file draws nothing itself.
+import { sendText } from '../data/sheet-script.js';
 import { BOOKS, activeBook } from './store.js';
 import { sheetsUrl } from './sheet-address.js';
 import { isTestBookId } from './test-books.js';
 import { screens } from './screens.js';
 import { sheetLogLabel, sheetLogSummary, sortSheetPayloads } from '../lib/sheet-sync.js';
-import { readStoredList } from '../lib/stored-list.js';
+import { readStoredList, writeJson } from '../data/device.js';
 import { hasBackend, isCloudRoute, queueSheetsOutbox } from '../lib/cloud-api.js';
 import { isTestBook } from '../lib/test-book.js';
 import { showToast } from '../lib/toast.js';
@@ -50,11 +51,10 @@ function mergeForeignSheetsQueue() {
   }
 }
 export function persistSheetsQueue() {
-  try {
-    localStorage.setItem(SHEETS_QUEUE_KEY, JSON.stringify(_sheetsQueue));
+  if (writeJson(SHEETS_QUEUE_KEY, _sheetsQueue)) {
     _sheetsQuotaWarned = false;
-  } catch (e) {
-    console.warn('Could not persist the Sheets queue', e);
+  } else {
+    console.warn('Could not persist the Sheets queue');
     if (!_sheetsQuotaWarned && typeof showToast === 'function') {
       _sheetsQuotaWarned = true;
       showToast('⚠ Browser storage is full — keep this tab open until Google Sheets finishes syncing', 'warn', 7000);
@@ -62,15 +62,10 @@ export function persistSheetsQueue() {
   }
 }
 export function persistSheetsLog() {
-  try {
-    localStorage.setItem(SHEETS_LOG_KEY, JSON.stringify(sheetsLog));
-  } catch (e) {
-    // Trim the log and try once more — it is the expendable half of the pair.
-    try {
-      sheetsLog = sheetsLog.slice(0, 40);
-      localStorage.setItem(SHEETS_LOG_KEY, JSON.stringify(sheetsLog));
-    } catch (_) { /* give up on persisting history, keep delivering rows */ }
-  }
+  if (writeJson(SHEETS_LOG_KEY, sheetsLog)) return;
+  // Trim the log and try once more: it is the expendable half of the pair, and rows are delivered either way.
+  sheetsLog = sheetsLog.slice(0, 40);
+  writeJson(SHEETS_LOG_KEY, sheetsLog);
 }
 export function makeEventId() { return `evt-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`; }
 
@@ -83,13 +78,7 @@ async function fetchSheetsWithTimeout(url, payload, mode, timeoutMs) {
   const controller = typeof AbortController === 'function' ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
   try {
-    return await fetch(url, {
-      method: 'POST',
-      mode,
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: payload,
-      ...(controller ? { signal: controller.signal } : {})
-    });
+    return await sendText(url, payload, { mode, signal: controller?.signal });
   } finally {
     if (timer) clearTimeout(timer);
   }

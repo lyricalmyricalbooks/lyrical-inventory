@@ -274,8 +274,12 @@ describe('the shipping tab shows what was filled in for you', () => {
   });
 
   it('treats a missing or unreadable browser store as "on"', () => {
-    expect(appSource).toMatch(/localStorage\.getItem\(AUTO_QUOTE_PREF_KEY\) !== 'off'/);
-    expect(appSource).toMatch(/catch \(_\) \{ return true; \}/);
+    expect(appSource).toMatch(/return storageRead\(AUTO_QUOTE_PREF_KEY\) !== 'off'/);
+    const on = (localStorage) => buildHarness({ names: ['AUTO_QUOTE_PREF_KEY', 'autoQuoteEnabled'], deps: { localStorage }, returns: 'autoQuoteEnabled()' });
+    expect(on({ getItem: () => null })).toBe(true);
+    expect(on({ getItem: () => { throw new Error('blocked'); } })).toBe(true);
+    expect(on(undefined)).toBe(true);
+    expect(on({ getItem: () => 'off' })).toBe(false);
   });
 
   it('sends the order’s books along with its address', () => {

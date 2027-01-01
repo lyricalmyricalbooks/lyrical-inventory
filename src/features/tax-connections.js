@@ -19,6 +19,7 @@ import { loadTaxCenter, saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
 import { isAuthor } from '../core/session.js';
 import { showToast } from '../lib/toast.js';
+import { cloud } from '../data/cloud.js';
 
 /* ── Integration connection pills ─────────────────────────────────────────
    Each service header carries a one-word verdict — Connected, Not connected,
@@ -538,8 +539,8 @@ async function saveTaxCenterSettings() {
     TAX_CENTER.settings.cpEnabled = cpEnabled;
 
     await saveTaxCenter();
-    if (aiProvider && typeof window._fbSaveCloudConfig === 'function') {
-      await window._fbSaveCloudConfig({
+    if (aiProvider && typeof cloud.saveCloudConfig === 'function') {
+      await cloud.saveCloudConfig({
         aiProvider,
         vertexModel: vertexModel || VERTEX_DEFAULT_MODEL,
         vertexLocation,

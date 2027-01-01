@@ -14,7 +14,7 @@ import {
   buildReminderEmail, canSendNow, daysLate, describeReminderNotice, describeReminderSweep, dueForReminder,
   dueForReminderTomorrow, invoiceReminderState, reminderBlockReason, reminderSettings, sampleReminderInvoice,
 } from '../lib/payment-reminders.js';
-import { storageRead } from '../lib/safe-storage.js';
+import { readJson, storageRead, storageSet, writeJson } from '../data/device.js';
 import { SYNC_TONES } from '../lib/sync-status.js';
 import { startWatch } from '../lib/watch-schedule.js';
 import { on } from '../lib/actions.js';
@@ -52,16 +52,12 @@ let _reminderSweeping = false;
 
 /** How many were sent today, from this browser. Resets when the date changes. */
 function reminderDayCount() {
-  try {
-    const raw = JSON.parse(storageRead(REMINDER_DAY_KEY) || '{}');
-    return raw && raw.day === today() ? (Number(raw.count) || 0) : 0;
-  } catch (_) { return 0; }
+  const raw = readJson(REMINDER_DAY_KEY, {});
+  return raw && raw.day === today() ? (Number(raw.count) || 0) : 0;
 }
 
 function bumpReminderDayCount(by = 1) {
-  try {
-    localStorage.setItem(REMINDER_DAY_KEY, JSON.stringify({ day: today(), count: reminderDayCount() + by }));
-  } catch (_) { /* private mode — the per-invoice log is the real guard */ }
+  writeJson(REMINDER_DAY_KEY, { day: today(), count: reminderDayCount() + by });
 }
 
 /**
@@ -223,13 +219,11 @@ const REMINDER_NOTICE_KEY = 'lm-invoice-reminder-notice';
 
 /** Has the heads-up already been given today, from this browser? */
 function reminderNoticeShownToday() {
-  try { return storageRead(REMINDER_NOTICE_KEY) === today(); }
-  catch (_) { return false; }
+  return storageRead(REMINDER_NOTICE_KEY) === today();
 }
 
 function markReminderNoticeShown() {
-  try { localStorage.setItem(REMINDER_NOTICE_KEY, today()); }
-  catch (_) { /* private mode — a repeated card is the harmless failure here */ }
+  storageSet(REMINDER_NOTICE_KEY, today());
 }
 
 /** Everything across every book that tomorrow's sweep would chase. */

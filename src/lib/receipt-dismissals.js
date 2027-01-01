@@ -1,3 +1,5 @@
+import { getLocalStorage } from '../data/device.js';
+
 const STORAGE_KEY = 'lm-dismissed-email-receipts-v1';
 
 export function dismissalKey(receipt = {}) {
@@ -7,7 +9,7 @@ export function dismissalKey(receipt = {}) {
   return '';
 }
 
-function dismissedKeys(storage = globalThis.localStorage) {
+function dismissedKeys(storage = getLocalStorage()) {
   try {
     const saved = JSON.parse(storage?.getItem(STORAGE_KEY) || '[]');
     return new Set(Array.isArray(saved) ? saved.filter(key => typeof key === 'string') : []);
@@ -16,12 +18,12 @@ function dismissedKeys(storage = globalThis.localStorage) {
   }
 }
 
-export function filterDismissedReceipts(receipts = [], storage = globalThis.localStorage) {
+export function filterDismissedReceipts(receipts = [], storage = getLocalStorage()) {
   const dismissed = dismissedKeys(storage);
   return (receipts || []).filter(receipt => !dismissed.has(dismissalKey(receipt)));
 }
 
-export function rememberDismissedReceipt(receipt, storage = globalThis.localStorage) {
+export function rememberDismissedReceipt(receipt, storage = getLocalStorage()) {
   const key = dismissalKey(receipt);
   if (!key) return false;
   const dismissed = dismissedKeys(storage);
@@ -35,7 +37,7 @@ export function rememberDismissedReceipt(receipt, storage = globalThis.localStor
 }
 
 /** A discarded receipt that is wanted after all. */
-export function forgetDismissedReceipt(receipt, storage = globalThis.localStorage) {
+export function forgetDismissedReceipt(receipt, storage = getLocalStorage()) {
   const dismissed = dismissedKeys(storage);
   if (!dismissed.delete(dismissalKey(receipt))) return;
   try { storage?.setItem(STORAGE_KEY, JSON.stringify([...dismissed])); } catch (_) { /* it stays discarded on this device */ }

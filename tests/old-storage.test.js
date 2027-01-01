@@ -36,7 +36,7 @@ describe('what only the old storage has', () => {
       .flatMap(f => (f.isDirectory() ? files(path.join(dir, f.name)) : f.name.endsWith('.js') ? [path.join(dir, f.name)] : []));
     const used = new Set([BANK_KEY, `${BANK_LINES_KEY}1`]);
     for (const file of files(path.resolve(import.meta.dirname, '../src'))) {
-      for (const m of fs.readFileSync(file, 'utf8').matchAll(/_fb(?:Load|Save)Settings(?:\?\.)?\('(\w+)'/g)) used.add(m[1]);
+      for (const m of fs.readFileSync(file, 'utf8').matchAll(/\b(?:load|save)Settings(?:\?\.)?\('(\w+)'/g)) used.add(m[1]);
     }
     expect(used.size).toBeGreaterThan(10);
     expect([...used].filter(key => !OLD_SETTING_KEYS.includes(key))).toEqual([]);

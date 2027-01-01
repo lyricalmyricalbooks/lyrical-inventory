@@ -7,8 +7,10 @@
 // short list in plain words: what happened, how often, where and when last.
 // The reports themselves are trimmed after 60 days so they never pile up.
 
+import { getLocalStorage } from '../data/device.js';
 import { escapeHtml } from './html.js';
 import { formatSyncAge } from './sync-status.js';
+import { cloud } from '../data/cloud.js';
 
 export const PROBLEM_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 export const PROBLEM_KEEP_MS = 60 * 24 * 60 * 60 * 1000;
@@ -100,7 +102,7 @@ export function problemsHtml(problems, now = Date.now()) {
 }
 
 /** Whether the daily trim of old reports is due on this device. */
-export function pruneDue(store = typeof localStorage === 'undefined' ? null : localStorage, now = Date.now()) {
+export function pruneDue(store = getLocalStorage(), now = Date.now()) {
   try {
     const last = Number(store?.getItem(PRUNE_KEY)) || 0;
     if (now - last < PRUNE_EVERY_MS) return false;
@@ -118,12 +120,12 @@ export function pruneDue(store = typeof localStorage === 'undefined' ? null : lo
 export async function refreshProblemsCard(doc = typeof document === 'undefined' ? null : document, now = Date.now()) {
   const box = doc?.getElementById('settings-problems');
   const wrap = doc?.getElementById('settings-problems-wrap');
-  if (!box || !wrap || typeof window === 'undefined' || typeof window._fbReadClientErrors !== 'function') return;
+  if (!box || !wrap || typeof window === 'undefined' || typeof cloud.readClientErrors !== 'function') return;
   wrap.hidden = false;
   let rows = null;
-  try { rows = await window._fbReadClientErrors(now - PROBLEM_WINDOW_MS); } catch (_) { rows = null; }
+  try { rows = await cloud.readClientErrors(now - PROBLEM_WINDOW_MS); } catch (_) { rows = null; }
   box.innerHTML = problemsHtml(rows === null ? null : summarizeProblems(rows, now), now);
-  if (pruneDue(undefined, now) && typeof window._fbPruneClientErrors === 'function') {
-    window._fbPruneClientErrors(now - PROBLEM_KEEP_MS).catch(() => {});
+  if (pruneDue(undefined, now) && typeof cloud.pruneClientErrors === 'function') {
+    cloud.pruneClientErrors(now - PROBLEM_KEEP_MS).catch(() => {});
   }
 }

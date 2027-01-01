@@ -1,4 +1,5 @@
 // The Google Sheet: connecting it, knowing whether it is up to date, and sending what waited once it can be reached.
+import { sendText, whoAnswers } from '../data/sheet-script.js';
 import { sheetsTab } from '../core/lazy-screens.js';
 import {
   EXPECTED_SCRIPT_VERSION, noteSheetVersion, notifyUrl, setSheetAddress, sheetsSpreadsheetUrl, sheetsUrl,
@@ -13,11 +14,12 @@ import { BACKEND_FEATURES, isCloudRoute, loadBackendRoutes } from '../lib/cloud-
 import { $ } from '../lib/dom.js';
 import { safeHttpUrl } from '../lib/html.js';
 import { confirmDialog } from '../lib/modal.js';
-import { storageRead, storageRemove, storageSet } from '../lib/safe-storage.js';
+import { storageGet, storageRemove, storageSet } from '../data/device.js';
 import { normalizeAppsScriptUrl, planSheetsConnectionSync } from '../lib/sheets-url.js';
 import { showToast } from '../lib/toast.js';
 import { TEST_PROFILE_ACTIVE } from '../test-profile-boot.js';
 import { screens } from '../core/screens.js';
+import { cloud } from '../data/cloud.js';
 
 export let _cloudStatusCache = {
   loaded: false,
@@ -42,8 +44,8 @@ export async function refreshCloudStatus() {
   await loadBackendRoutes().catch(() => ({}));
   if (!TEST_PROFILE_ACTIVE) {
     const [cfg, oauth] = await Promise.all([
-      window._fbReadCloudConfig?.().catch(() => ({})) || {},
-      window._fbReadOpsState?.('googleOAuthStatus').catch(() => null),
+      cloud.readCloudConfig?.().catch(() => null),
+      cloud.readOpsState?.('googleOAuthStatus').catch(() => null),
     ]);
     _cloudStatusCache = {
       loaded: true,
@@ -120,15 +122,12 @@ export function updateSheetsBadge() {
 export async function probeSheetsConnection(url) {
   // 1. Try a GET handshake first (Most reliable for initial verification)
   try {
-    const res = await fetch(url);
-    if (res.ok) {
-      const json = await res.json().catch(() => null);
-      // Match any deployed version (…-v2, -v4, …) so a server bump doesn't
-      // silently fail the fast GET handshake and fall back to a POST that
-      // writes a throwaway "Connection Probe" row.
-      if (json && typeof json.service === 'string' && json.service.indexOf('lyrical-sheets-webhook') === 0) {
-        return { ok: true, method: 'GET', sheetName: json.sheetName };
-      }
+    const { report: json } = await whoAnswers(url);
+    // Match any deployed version (…-v2, -v4, …) so a server bump doesn't
+    // silently fail the fast GET handshake and fall back to a POST that
+    // writes a throwaway "Connection Probe" row.
+    if (json && typeof json.service === 'string' && json.service.indexOf('lyrical-sheets-webhook') === 0) {
+      return { ok: true, method: 'GET', sheetName: json.sheetName };
     }
   } catch (e) {
     console.warn('GET probe failed', e);
@@ -153,12 +152,7 @@ export async function probeSheetsConnection(url) {
     }
   };
 
-  const res = await fetch(url, {
-    method: 'POST',
-    mode: 'cors',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify(probePayload)
-  });
+  const res = await sendText(url, JSON.stringify(probePayload));
 
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const json = await res.json().catch(() => null);
@@ -194,10 +188,10 @@ export async function connectSheets() {
   // Share the endpoint so artist sessions on other devices can send the
   // approval-needed email when they submit a payment/expense.
   storageSet('lm-notify-url', normalizedUrl);
-  await window._fbSaveSettings('notifyEndpoint', { url: normalizedUrl });
+  await cloud.saveSettings('notifyEndpoint', { url: normalizedUrl });
   // Publisher-only copy of the whole connection, so the publisher's other
   // devices (a phone) pick it up at sign-in instead of re-pasting both links.
-  await window._fbSaveSettings('sheetsConnection', { url: normalizedUrl, spreadsheetUrl: spreadUrl || '' });
+  await cloud.saveSettings('sheetsConnection', { url: normalizedUrl, spreadsheetUrl: spreadUrl || '' });
   if (spreadUrl) {
     storageSet('lm-sheets-spreadsheet-url', spreadUrl);
     storageSet('lm-last-spreadsheet-url', spreadUrl);
@@ -222,8 +216,8 @@ export async function disconnectSheets() {
   storageRemove('lm-sheets-spreadsheet-url');
   storageRemove('lm-sheets-secret');
   storageRemove('lm-notify-url');
-  await window._fbSaveSettings('notifyEndpoint', { url: '' });
-  await window._fbSaveSettings('sheetsConnection', { url: '', spreadsheetUrl: '' });
+  await cloud.saveSettings('notifyEndpoint', { url: '' });
+  await cloud.saveSettings('sheetsConnection', { url: '', spreadsheetUrl: '' });
   $('sheets-setup-card').style.display = '';
   $('sheets-connected-card').style.display = 'none';
   const warningEl = $('sheets-version-warning');
@@ -238,16 +232,16 @@ export async function disconnectSheets() {
 export async function syncSheetsConnectionWithCloud() {
   try {
     const plan = planSheetsConnectionSync({
-      localUrl: storageRead('lm-sheets-url') || '',
-      localSpreadsheetUrl: storageRead('lm-sheets-spreadsheet-url') || '',
+      localUrl: storageGet('lm-sheets-url'),
+      localSpreadsheetUrl: storageGet('lm-sheets-spreadsheet-url'),
       // Strict: a failed read must not look like "no link saved", or an old
       // link on this device would be written over the current one.
-      conn: await window._fbLoadSettings('sheetsConnection', { strict: true }),
+      conn: await cloud.loadSettings('sheetsConnection', { strict: true }),
       notifyUrl,
       normalize: normalizeAppsScriptUrl,
     });
     if (plan.action === 'backfill') {
-      await window._fbSaveSettings('sheetsConnection', { url: plan.url, spreadsheetUrl: plan.spreadsheetUrl });
+      await cloud.saveSettings('sheetsConnection', { url: plan.url, spreadsheetUrl: plan.spreadsheetUrl });
       return;
     }
     if (plan.action !== 'adopt') return;
@@ -295,20 +289,17 @@ export async function checkSheetsVersion() {
   if (!warningEl || !sheetsUrl) return;
 
   try {
-    const res = await fetch(sheetsUrl);
-    if (res.ok) {
-      const data = await res.json().catch(() => null);
-      if (data && data.service && data.service.indexOf('lyrical-sheets-webhook') === 0) {
-        const deployedVer = data.scriptVersion || 'unknown';
-        // Remembered so the To-do list and the notifications rail can report an
-        // out-of-date spreadsheet without re-fetching it on every render.
-        noteSheetVersion(deployedVer);
-        if (deployedVer !== EXPECTED_SCRIPT_VERSION) {
-          if (versionEl) versionEl.textContent = deployedVer;
-          warningEl.style.display = 'block';
-        } else {
-          warningEl.style.display = 'none';
-        }
+    const { report: data } = await whoAnswers(sheetsUrl);
+    if (data && data.service && data.service.indexOf('lyrical-sheets-webhook') === 0) {
+      const deployedVer = data.scriptVersion || 'unknown';
+      // Remembered so the To-do list and the notifications rail can report an
+      // out-of-date spreadsheet without re-fetching it on every render.
+      noteSheetVersion(deployedVer);
+      if (deployedVer !== EXPECTED_SCRIPT_VERSION) {
+        if (versionEl) versionEl.textContent = deployedVer;
+        warningEl.style.display = 'block';
+      } else {
+        warningEl.style.display = 'none';
       }
     }
   } catch (e) {

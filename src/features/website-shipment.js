@@ -2,7 +2,7 @@
 import { appShipmentFor, describeWebShipment, linkedPostageFor } from '../lib/website-link.js';
 import { states } from '../core/store.js';
 import { TAX_CENTER } from '../core/tax-book.js';
-import { readJson } from '../lib/stored-json.js';
+import { readJson } from '../data/device.js';
 
 export const SENT_KEY = 'lm-website-shipments-sent';
 let _sent = null;               // orderId → shipment hash this device sent

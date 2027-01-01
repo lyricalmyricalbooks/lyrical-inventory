@@ -1,4 +1,5 @@
 /** The receipt folder on this computer: connecting it, asking for permission again, and relinking files it lost. */
+import { openDatabase } from '../data/device.js';
 import { isTestProfileActive } from '../lib/test-profile.js';
 import { confirmDialog } from '../lib/modal.js';
 import { renderTaxCenter, taxCentre } from './taxcentre-door.js';
@@ -12,14 +13,7 @@ const RECEIPT_FOLDER_DB = 'lm-receipt-folder-db';
 const RECEIPT_FOLDER_STORE = 'handles';
 const RECEIPT_FOLDER_KEY = 'preferred-receipt-folder';
 // ── LOCAL RECEIPT FILING
-async function openReceiptHandleDb() {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(RECEIPT_FOLDER_DB, 1);
-    req.onupgradeneeded = () => req.result.createObjectStore(RECEIPT_FOLDER_STORE);
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
+const openReceiptHandleDb = () => openDatabase(RECEIPT_FOLDER_DB, 1, { [RECEIPT_FOLDER_STORE]: null });
 
 // The Test Profile is a sandbox: the folder handle sits in device storage the
 // sandbox does not namespace, so reading it there would file test receipts in

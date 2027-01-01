@@ -8,10 +8,11 @@ import { renderCurrent } from './repaint.js';
 import { exposeToPage } from '../lib/actions.js';
 import { confirmDialog, promptDialog } from '../lib/modal.js';
 import { showToast } from '../lib/toast.js';
+import { cloud } from '../data/cloud.js';
 
 export async function toggleFirestoreMode() {
   if (!activeBook || activeBook === 'all') return;
-  const isCurrentlyFS = window._useFirestoreForBook(activeBook);
+  const isCurrentlyFS = cloud.bookIsMoved(activeBook);
 
   if (!isCurrentlyFS) {
     if (!(await confirmDialog(
@@ -24,13 +25,13 @@ export async function toggleFirestoreMode() {
     ))) return;
 
     // --- Migrate global settings on first book ---
-    const isFirstMigration = !window._useFirestoreGlobal();
+    const isFirstMigration = !cloud.appIsMoved();
     if (isFirstMigration) {
       try {
         showToast('Migrating global settings to Firestore…', 'ok');
 
         // TEMPORARILY enable global flag to perform the save to Firestore
-        window._enableFirestoreGlobal();
+        cloud.moveApp();
 
         // Mirror current memory state to Firestore
         await saveCatalogWithDeletions();
@@ -42,13 +43,13 @@ export async function toggleFirestoreMode() {
           if (BOOKS[bid].productionCost != null) prodCosts[bid] = BOOKS[bid].productionCost;
           if (BOOKS[bid].artistPaymentLink) payLinks[bid] = BOOKS[bid].artistPaymentLink;
         });
-        await window._fbSaveSettings('productionCosts', prodCosts);
-        await window._fbSaveSettings('paymentLinks', payLinks);
+        await cloud.saveSettings('productionCosts', prodCosts);
+        await cloud.saveSettings('paymentLinks', payLinks);
 
         showToast('✓ Global settings migrated', 'ok', 3000);
       } catch (e) {
         console.error('Global settings migration failed:', e);
-        window._disableFirestoreGlobal();
+        cloud.moveAppBack();
         showToast('⚠ Failed to migrate global settings — check console', 'err', 5000);
         return;
       }
@@ -56,18 +57,18 @@ export async function toggleFirestoreMode() {
 
     // --- Migrate this book's data ---
     try {
-      window._setBookFirestoreMode(activeBook, true);
+      cloud.setBookMoved(activeBook, true);
       await saveState(activeBook);
       await loadBook(activeBook);
       showToast(`✓ ${BOOKS[activeBook]?.title || activeBook} migrated to Cloud Firestore`, 'ok', 4000);
     } catch (e) {
       console.error('Book migration failed:', e);
-      window._setBookFirestoreMode(activeBook, false);
+      cloud.setBookMoved(activeBook, false);
       showToast('⚠ Failed to migrate book data', 'err');
     }
 
   } else {
-    const anyOtherFSBook = Object.keys(BOOKS).some(id => id !== activeBook && window._useFirestoreForBook(id));
+    const anyOtherFSBook = Object.keys(BOOKS).some(id => id !== activeBook && cloud.bookIsMoved(id));
 
     if (!(await confirmDialog(
       `Revert "${BOOKS[activeBook]?.title || activeBook}" back to Realtime Database?\n\n` +
@@ -77,13 +78,13 @@ export async function toggleFirestoreMode() {
     ))) return;
 
     // --- Revert this book ---
-    window._setBookFirestoreMode(activeBook, false);
+    cloud.setBookMoved(activeBook, false);
     await saveState(activeBook);
     await loadBook(activeBook);
 
     // --- Revert global settings if no more books are on Firestore ---
     if (!anyOtherFSBook) {
-      window._disableFirestoreGlobal();
+      cloud.moveAppBack();
       await saveTaxCenter();
       await saveCatalogWithDeletions();
     }
@@ -111,14 +112,14 @@ async function performFullMigration() {
   document.body.style.opacity = '0.7';
 
   try {
-    const success = await window._fbMassMigrate(BOOKS);
+    const success = await cloud.moveEverything(BOOKS);
     if (!success) throw new Error("Migration utility returned false.");
 
     // Globally enable Firestore
-    window._enableFirestoreGlobal();
+    cloud.moveApp();
     // Enable for all books — persisted to Firestore so ALL devices pick this up
     Object.keys(BOOKS).forEach(id => {
-      window._setBookFirestoreMode(id, true);
+      cloud.setBookMoved(id, true);
     });
 
     showToast('✓ FULL MIGRATION SUCCESSFUL! RELOADING...', 'ok', 100000);

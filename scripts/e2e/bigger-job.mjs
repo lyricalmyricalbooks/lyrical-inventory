@@ -7,7 +7,7 @@ await rig.run(async () => {
   page.setDefaultTimeout(8000);
   await page.evaluate(() => {
     const real = window.fetch.bind(window);
-    window._fbGetIdToken = async () => 'made-up';
+    window.__shotsDoor.getIdToken = async () => 'made-up';
     window.__asked = [];
     const plan = (job, over) => ({ job: job.job, key: job.job, title: 'A plan', basis: 'From your records.', input: job, edit: '', rows: [], texts: [], links: [], notes: [], ...over });
     const answers = {
@@ -30,7 +30,7 @@ await rig.run(async () => {
       return new Response(JSON.stringify(body.job ? answers[body.job.job](body.job) : { on: true }), { status: 200, headers: { 'Content-Type': 'application/json' } });
     };
     const rows = new Map();
-    window.agentCloud = {
+    window.__shotsDoor.desk = {
       async pull() { return [...rows.values()]; },
       async push(_uid, record) {
         const next = { id: record.id, revision: (rows.get(record.id)?.revision || 0) + 1, payload: record.payload };

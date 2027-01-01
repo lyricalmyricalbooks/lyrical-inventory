@@ -27,11 +27,11 @@ export function createFakeCloud(books, initialStates = {}) {
     catalog,
     books: {},
     settings: {},
-    /** Every _fbSave call, in order: { bookId, json, state }. */
+    /** Every saveBook call, in order: { bookId, json, state }. */
     saves: [],
     /** Every fault the app reported through reportClientError. */
     errorReports: [],
-    /** How _fbSave answers. Default: accept the write verbatim. */
+    /** How saveBook answers. Default: accept the write verbatim. */
     saveImpl: null,
     savesFor(bookId) { return cloud.saves.filter(s => s.bookId === bookId); },
     lastSave(bookId) { const list = cloud.savesFor(bookId); return list[list.length - 1]; },
@@ -43,34 +43,33 @@ export function createFakeCloud(books, initialStates = {}) {
 }
 
 /**
- * Point every window._fb* function src/firebase.js defined at `cloud`.
+ * Put these made-up records behind the app's one door to the cloud (src/data/cloud.js).
  * Call after src/main.js has been imported and before signing in.
  */
-export function installFakeFirebase(win, cloud) {
-  // Replace every Firebase-backed global with a harmless async no-op first, so
-  // an unanticipated call can't reach the SDK stubs and throw; then give the
-  // ones whose results matter a real in-memory implementation.
-  for (const key of Object.keys(win)) {
-    if (key.startsWith('_fb') && typeof win[key] === 'function') {
-      win[key] = async () => null;
-    }
+export function installFakeFirebase(door, cloud) {
+  // Everything behind the door becomes a harmless async no-op first, so an
+  // unanticipated call can't reach the SDK stubs and throw; then the ones
+  // whose results matter get a real in-memory implementation.
+  for (const key of Object.keys(door)) {
+    if (typeof door[key] === 'function' && key !== 'finishMerge') door[key] = async () => null;
   }
+  door.desk = undefined; // the assistant's own records; a walk-through that needs them brings its own
   const unsub = () => {};
-  Object.assign(win, {
-    _fbLoadModeFlags: async () => {},
-    _useFirestoreForBook: () => true,
-    _useFirestoreGlobal: () => true,
-    _fbLoadCatalog: async () => JSON.parse(JSON.stringify(cloud.catalog)),
-    _fbSaveCatalog: async (cat) => { cloud.catalog = JSON.parse(JSON.stringify(cat)); },
-    _fbLoadSettings: async (key) => cloud.settings[key] ?? null,
-    _fbSaveSettings: async (key, data) => { cloud.settings[key] = data; },
-    _fbLoad: async (bookId) => cloud.books[bookId] ?? null,
-    _fbWatch: () => unsub,
-    _fbWatchSubmissions: () => unsub,
-    _fbWatchEmailInbox: () => unsub,
-    _fbOnAuthStateChanged: () => unsub,
-    _fbLogClientError: async (entry) => { cloud.errorReports.push(entry); },
-    _fbSave: async (bookId, json) => {
+  Object.assign(door, {
+    loadStorageFlags: async () => {},
+    bookIsMoved: () => true,
+    appIsMoved: () => true,
+    loadCatalog: async () => JSON.parse(JSON.stringify(cloud.catalog)),
+    saveCatalog: async (cat) => { cloud.catalog = JSON.parse(JSON.stringify(cat)); },
+    loadSettings: async (key) => cloud.settings[key] ?? null,
+    saveSettings: async (key, data) => { cloud.settings[key] = data; },
+    loadBook: async (bookId) => cloud.books[bookId] ?? null,
+    watchBook: () => unsub,
+    watchSubmissions: () => unsub,
+    watchEmailInbox: () => unsub,
+    watchSignIn: () => unsub,
+    logClientError: async (entry) => { cloud.errorReports.push(entry); },
+    saveBook: async (bookId, json) => {
       cloud.saves.push({ bookId, json, state: JSON.parse(json) });
       return cloud.saveImpl(bookId, json);
     },

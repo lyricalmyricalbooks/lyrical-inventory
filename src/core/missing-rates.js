@@ -9,8 +9,9 @@ import { today } from '../lib/calendar-day.js';
 import { bookCurrencyCode } from '../lib/currency-migration.js';
 import { getBookCurrencyCode, roundCents } from '../lib/money.js';
 import { datesNeedingRates, fillDatedRates, saveFxHistory } from '../lib/sale-fx.js';
-import { getLocalStorage } from '../lib/sync-queue-store.js';
+import { getLocalStorage } from '../data/device.js';
 import { isTestBook } from '../lib/test-book.js';
+import { cloud } from '../data/cloud.js';
 
 const addDays = (iso, n) => {
   const d = new Date(`${iso}T12:00:00Z`);
@@ -81,7 +82,7 @@ export async function healExpenseRates() {
     e.fxMissing = false;
     fixed++;
   }
-  if (fixed) await window._fbSaveSettings('taxCenter', TAX_CENTER);
+  if (fixed) await cloud.saveSettings('taxCenter', TAX_CENTER);
   // Book expenses. Any foreign one saved offline with no rate is flagged
   // fxMissing (a gift, or a book expense edited offline) and filled in here.
   // Gifted copies also get the older 1:1 repair: amount is in the book's

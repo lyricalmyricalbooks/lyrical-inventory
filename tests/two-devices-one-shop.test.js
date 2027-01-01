@@ -1,8 +1,9 @@
 // Two devices change the same shop before either has seen the other: what it owes counts both sales. Runs the real save
-// path (saveState in main.js, _fbSave in firebase.js) against an in-memory Firestore.
+// path (saveState in main.js, saveBook in data/firebase/books.js) against an in-memory Firestore.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { createFakeFirestore } from './helpers/fake-firestore.js';
 import { loadApp, makeBook } from './helpers/load-app.js';
+import { cloud as door } from '../src/data/cloud.js';
 
 const BOOK = 'harbour';
 const cloud = createFakeFirestore();
@@ -16,7 +17,8 @@ beforeAll(async () => {
   cloud.install();
   await import('../src/firebase.js');
   const real = {};
-  for (const k of ['_fbSave', '_fbLoad', '_fbWatch', '_fbBaseFor', '_fbDeleteBook']) real[k] = window[k];
+  for (const k of ['saveBook', 'loadBook', 'watchBook', 'baseFor', 'deleteBook']) real[k] = door[k];
+  door.moveApp(); door.setBookMoved(BOOK, true); // every record is in the newer storage
   app = await loadApp({ books: [makeBook({ id: BOOK })], overrides: real });
 }, 30000);
 afterAll(() => cloud.uninstall());
@@ -35,7 +37,7 @@ describe('one shop, two devices', () => {
     cloud.setSilent(true);
     const other = clone(app.main.states[BOOK]);
     sell(other, 2);
-    await window._fbSave(BOOK, JSON.stringify(other), { base: window._fbBaseFor(BOOK) });
+    await door.saveBook(BOOK, JSON.stringify(other), { base: door.baseFor(BOOK) });
     cloud.setSilent(false);
 
     sell(app.main.states[BOOK], 3);

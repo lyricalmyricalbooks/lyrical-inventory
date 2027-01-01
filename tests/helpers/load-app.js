@@ -1,5 +1,5 @@
 /**
- * Boot the REAL app (src/main.js + src/firebase.js) inside a test, with an
+ * Boot the REAL app (src/main.js + src/data/firebase/) inside a test, with an
  * in-memory fake cloud standing in for Firebase.
  *
  * Why this exists: most suites used to read main.js as text and grep it,
@@ -9,10 +9,10 @@
  * ── How it works ─────────────────────────────────────────────────────────
  *  1. vite.config.js's `test.alias` swaps every Firebase SDK module on the
  *     gstatic CDN (any version) and `virtual:pwa-register` for inert stubs in
- *     tests/helpers/stubs/. src/firebase.js still runs for real on top of them.
+ *     tests/helpers/stubs/. src/data/firebase/ still runs for real on top of them.
  *  2. The <body> markup of index.html is put into the document before import,
  *     since main.js looks up its elements by id at import time and at boot.
- *  3. After import, every window._fb* function src/firebase.js defined is
+ *  3. After import, everything behind src/data/cloud.js is
  *     replaced with a fake backed by `cloud` (below) — nothing leaves the
  *     process. `fetch` is stubbed to reject, like a device with no network.
  *  4. The stubbed onAuthStateChanged captured the app's sign-in callback; the
@@ -50,11 +50,11 @@
  *               `saveState`, … as exported). Exported `let` bindings are live.
  *   window    – the app's global handlers (window.saveArtistPayout, …) — the
  *               functions the screen's onclick/oninput attributes call.
- *   cloud     – the fake backend. `cloud.saves` is every _fbSave call as
+ *   cloud     – the fake backend. `cloud.saves` is every saveBook call as
  *               { bookId, json, state } (state parsed from the JSON sent);
  *               `cloud.savesFor(id)` / `cloud.lastSave(id)` filter it;
- *               `cloud.books[id]` is the JSON _fbLoad will hand back;
- *               `cloud.saveImpl(bookId, json)` decides what _fbSave answers —
+ *               `cloud.books[id]` is the JSON loadBook will hand back;
+ *               `cloud.saveImpl(bookId, json)` decides what saveBook answers —
  *               reassign it to return { ok:false }, a merge result, or throw.
  *               `cloud.errorReports` collects what reportClientError sent.
  *   await resetBook(id, partialState) – back online, empty offline queue,
@@ -125,7 +125,7 @@ const settle = async (rounds = 5) => {
  *                                the app fills the rest from defaultState)
  * @param {boolean} [opts.quiet]  capture the app's console output into
  *                                `app.logs` instead of printing it (default)
- * @param {object}  [opts.overrides] extra window._fb* fakes, installed after
+ * @param {object}  [opts.overrides] extra fakes behind the cloud's door, installed after
  *                                the defaults and before sign-in, so code that
  *                                starts at boot (the website link) uses them
  * @param {object}  [opts.storage] localStorage entries the device already
@@ -188,8 +188,9 @@ export async function loadApp({ books = [makeBook()], states: initialStates = {}
   await main.taxCentre?.get();
   await main.receipts?.get();
 
-  installFakeFirebase(window, cloud);
-  Object.assign(window, overrides);
+  const { cloud: door } = await import('../../src/data/cloud.js');
+  installFakeFirebase(door, cloud);
+  Object.assign(door, overrides);
 
   // Sign in as the publisher: runs the real startup path against the fakes.
   await (user ? signInAs(user) : signInAsPublisher());

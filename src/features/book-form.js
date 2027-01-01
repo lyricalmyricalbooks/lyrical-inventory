@@ -8,7 +8,7 @@ import { applyBreakEvenTierMove, breakEvenTierMove, readProductionCostInput } fr
 import { hexToRgba } from '../lib/color.js';
 import { attemptCloseModal, closeM, fieldError, openM, refreshUnsavedMarkers, validateFields } from '../lib/modal.js';
 import { normalizeCurrencyCode, setSelectCurrency } from '../lib/money.js';
-import { storageSet } from '../lib/safe-storage.js';
+import { storageSet } from '../data/device.js';
 import { sheetTabKey } from '../lib/sheet-sync.js';
 import { DEFAULT_BOOKS, catalogLoadFailed, deletedDefaultIds, saveCatalogWithDeletions } from '../core/catalogue.js';
 import { renderCurrent } from '../core/navigation.js';
@@ -23,6 +23,7 @@ import { applyBookAccentTokens } from './book-accent.js';
 import { buildBookSwitcher } from './book-menu.js';
 import { persistProductionCosts } from '../core/book-payment-settings.js';
 import { screens } from '../core/screens.js';
+import { cloud } from '../data/cloud.js';
 
 /** The book the form is editing, or null while adding one. @type {string | null} */
 let editingBookId = null;
@@ -493,7 +494,7 @@ async function saveBookFromModal() {
   await persistProductionCosts();
   const payLinks = {};
   BOOK_LIST.forEach(b => { payLinks[b.id] = b.paymentLink || ''; });
-  await window._fbSaveSettings('paymentLinks', payLinks);
+  await cloud.saveSettings('paymentLinks', payLinks);
   // The device copy is a convenience; a full device must not stop the save.
   storageSet('lm-payment-links', JSON.stringify(payLinks));
 

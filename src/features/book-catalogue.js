@@ -19,6 +19,7 @@ import { syncCatalog } from '../core/catalogue-refresh.js';
 import { buildBookSwitcher } from './book-menu.js';
 import { persistProductionCosts } from '../core/book-payment-settings.js';
 import { screens } from '../core/screens.js';
+import { cloud } from '../data/cloud.js';
 
 /**
  * "Use the website's" on Website orders › Details that differ from the website:
@@ -175,8 +176,8 @@ export async function dropBookRecord(id, { fresh = false } = {}) {
     deletedDefaultIds.push(id);
   }
   await saveCatalogWithDeletions();
-  if (typeof window._fbDeleteBook === 'function') {
-    try { await window._fbDeleteBook(id); } catch (e) {
+  if (typeof cloud.deleteBook === 'function') {
+    try { await cloud.deleteBook(id); } catch (e) {
       console.warn('fbDeleteBook failed', e);
       showToast('⚠ Cloud delete failed — local data removed but cloud copy may remain', 'err', 5000);
     }

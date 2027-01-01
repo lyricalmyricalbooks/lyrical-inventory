@@ -8,6 +8,7 @@
 // Check the browser quota separately from quick saves. Browsers account for
 // strings differently, so test spare capacity before warning about quick saves.
 
+import { getLocalStorage } from '../data/device.js';
 import { readNotificationLog, removeNotification } from './notification-log.js';
 import { dismissAppAlert, pushAppAlert } from './app-alert.js';
 import { startWatch } from './watch-schedule.js';
@@ -29,7 +30,7 @@ export function sizeWords(bytes) {
 }
 
 /** Bytes this site's localStorage holds (two per character, conservative estimate). */
-export function quickSaveBytes(store = typeof localStorage === 'undefined' ? null : localStorage) {
+export function quickSaveBytes(store = getLocalStorage()) {
   if (!store) return 0;
   let chars = 0;
   try {
@@ -92,7 +93,7 @@ export function describeDeviceSpace({ usage = 0, quota = 0, pressure = null } = 
 /** One look. Returns the card it showed, or null. Never throws. */
 export async function checkDeviceSpace({
   nav = typeof navigator === 'undefined' ? null : navigator,
-  store = typeof localStorage === 'undefined' ? null : localStorage,
+  store = getLocalStorage(),
 } = {}) {
   let usage = 0, quota = 0;
   try {
@@ -119,7 +120,7 @@ export async function checkDeviceSpace({
 }
 
 /** Look now and then twice a day while the app is open. */
-export function startDeviceSpaceWatch({ store = typeof localStorage === 'undefined' ? null : localStorage, now = () => Date.now() } = {}) {
+export function startDeviceSpaceWatch({ store = getLocalStorage(), now = () => Date.now() } = {}) {
   // Always revalidate on startup, even if another tab checked recently.
   let last = -Infinity;
   return startWatch(() => {

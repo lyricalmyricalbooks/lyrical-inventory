@@ -19,8 +19,7 @@ import { websiteLinkTodo } from './website-link.js';
 import { SIGNAL_GROUPS, buildAttentionSignals, isUrgent } from '../lib/attention-signals.js';
 import { OC_STAGES } from '../lib/opencall.js';
 import { unshippedOrders } from '../lib/order-followups.js';
-import { storageRead } from '../lib/safe-storage.js';
-import { readStoredList } from '../lib/stored-list.js';
+import { readJson, readStoredList, storageRemove, writeJson } from '../data/device.js';
 import { STORE_REVERSAL_PENDING_KEY } from '../lib/store-reversals.js';
 import { isTestBook } from '../lib/test-book.js';
 import { today } from '../lib/calendar-day.js';
@@ -157,19 +156,15 @@ const TODO_DISMISSED_KEY = 'lm-dismissed-todo-signals';
 
 /** @returns {Record<string, boolean>} */
 function getDismissedTodoSignals() {
-  try {
-    return JSON.parse(storageRead(TODO_DISMISSED_KEY) || '{}');
-  } catch (_) {
-    return {};
-  }
+  return readJson(TODO_DISMISSED_KEY, {});
 }
 
 /** @param {string} id */
 export function rememberDismissedSignal(id) {
-  localStorage.setItem(TODO_DISMISSED_KEY, JSON.stringify({ ...getDismissedTodoSignals(), [id]: true }));
+  writeJson(TODO_DISMISSED_KEY, { ...getDismissedTodoSignals(), [id]: true });
 }
 export function forgetDismissedSignals() {
-  localStorage.removeItem(TODO_DISMISSED_KEY);
+  storageRemove(TODO_DISMISSED_KEY);
 }
 export const hiddenTodoCount = () => Object.keys(getDismissedTodoSignals()).length;
 

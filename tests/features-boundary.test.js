@@ -41,12 +41,12 @@ describe('feature module boundary', () => {
       const src = fs.readFileSync(path.join(featureDir, file), 'utf8');
 
       it('runs nothing at module-evaluation time', () => {
-        // Names this module pulls from src/lib. Those modules are leaves — they
+        // Names this module pulls from src/lib, or from the door to this device. Those modules are leaves — they
         // import nothing from main.js or from each other's cycle — so they are
         // fully evaluated before this module's body runs. Deriving a value from
         // one at import time is safe, and several modules legitimately do.
         const libImported = new Set(
-          [...src.matchAll(/import\s*\{([^}]*)\}\s*from\s*'\.\.\/lib\/[^']+'/g)]
+          [...src.matchAll(/import\s*\{([^}]*)\}\s*from\s*'\.\.\/(?:lib\/[^']+|data\/device\.js)'/g)]
             .flatMap(m => m[1].split(',').map(s => s.trim().split(/\s+as\s+/).pop()))
             .filter(Boolean),
         );

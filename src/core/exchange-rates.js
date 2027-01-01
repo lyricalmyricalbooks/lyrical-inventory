@@ -4,7 +4,7 @@
 import { today } from '../lib/calendar-day.js';
 import { DATED_RATE_SOURCES, frankfurterUrl } from '../lib/fx-sources.js';
 import { datedRateKey, loadFxHistory, saveFxHistory } from '../lib/sale-fx.js';
-import { getLocalStorage } from '../lib/sync-queue-store.js';
+import { getLocalStorage } from '../data/device.js';
 
 export let _fxRateCache = { 'CAD_CAD': 1 };
 

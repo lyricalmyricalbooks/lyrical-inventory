@@ -3,7 +3,7 @@ import { letterheadChanged, readLetterhead } from '../features/letterhead.js';
 import { renderExpenseRules } from '../features/tax-entries.js';
 import { addBankRule, changeBankRule } from '../lib/bank-sort.js';
 import { addExpenseRule, removeExpenseRule } from '../lib/expense-rules.js';
-import { storageRead, storageSet } from '../lib/safe-storage.js';
+import { readJson, storageRead, storageSet } from '../data/device.js';
 import { THEME_STORAGE_KEY } from '../lib/theme.js';
 import { bankNow } from './change-bank-saves.js';
 import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
@@ -15,7 +15,7 @@ const AUTO = 'lm-stripe-sale-auto';
 const FROM = 'lm-shippo-origin-';
 const FULL = 'This device could not keep that setting (private browsing or full storage).';
 const LOOKS = { day: 'light', night: 'dark', 'follow the device': 'system' };
-const parsed = (k) => { try { return JSON.parse(storageRead(k) || '{}') || {}; } catch { return {}; } };
+const parsed = (k) => { return readJson(k, {}); };
 
 /** The settings as they are, in the shape change-settings.js reads. */
 export const settingsNow = () => ({

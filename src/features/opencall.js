@@ -15,6 +15,7 @@
 // eslint's no-undef (an error, checked in CI) is what keeps the import list
 // honest: an identifier that isn't imported fails the build rather than
 // throwing at click time.
+import { askScript, tellScript } from '../data/sheet-script.js';
 import { BOOKS } from '../core/store.js';
 import { callCloud, hasBackend, isCloudRoute } from '../lib/cloud-api.js';
 import { _isCustomerSuppressed, mailingListHas, openCampaignWizard, suggestEmailTypo, switchCustomersSubTab } from './customers.js';
@@ -34,7 +35,7 @@ import {
   ocMatchesSearch, ocSortContributors, OC_NUDGE_AFTER_DAYS, ocStageStates,
   ocNextEmailKey, ocFieldWords, ocTrimQuotedReply,
 } from '../lib/opencall.js';
-import { storageRead, storageSet } from '../lib/safe-storage.js';
+import { readJson, storageGet, storageRead, storageSet, writeJson } from '../data/device.js';
 import { mergeOpenCallData } from '../lib/unread-settings.js';
 import { now, on } from '../lib/actions.js';
 import { today } from '../lib/calendar-day.js';
@@ -44,6 +45,7 @@ import { isAuthor } from '../core/session.js';
 import { sheetsUrl } from '../core/sheet-address.js';
 import { showToast } from '../lib/toast.js';
 import { sendSingleEmailViaBackend } from './send-email.js';
+import { cloud } from '../data/cloud.js';
 
 let ocImportOpen = false;
 let ocSortBy = 'dateDesc';
@@ -1173,7 +1175,7 @@ function ocInboxHtml_(inboxItems, contributorsById) {
 function ocOutboxHtml_(activeProj, outboxItems, contributorsById) {
   if (!outboxItems.length) return '';
   const outboxStageLabels = { cmykSent: 'Request files', preorderSent: 'Pre-order' };
-  const outboxDl = storageRead('lm-oc-last-deadline') || '';
+  const outboxDl = storageGet('lm-oc-last-deadline');
   const rows = outboxItems.map(e => {
     const c = contributorsById.get(e.contributorId);
     const tmpl = activeProj.templates ? activeProj.templates[e.stageKey] : null;
@@ -1625,7 +1627,7 @@ function ocNextEmailPreviewHtml_(c, proj) {
   if (!tmpl) {
     return `<div class="oc-next-email"><div class="oc-panel-label">Next email · ${label}</div><div class="oc-panel-meta">Uses the built-in wording — save your own under “Emails &amp; settings”.</div></div>`;
   }
-  const savedDate = storageRead('lm-oc-last-deadline') || '';
+  const savedDate = storageGet('lm-oc-last-deadline');
   const ctx = { project: proj.title, date: savedDate };
   const raw = (tmpl.subject || '') + '\n' + (tmpl.body || '');
   const asksForDate = key !== 'nudgeCredit' && key !== 'nudgeFiles' && raw.includes('{{date}}');
@@ -1689,10 +1691,7 @@ async function ocFetchThread_(threadId) {
     if (isCloudRoute('gmail')) {
       data = await callCloud('gmail', 'getthreadcontent', { threadId });
     } else {
-      const url = sheetsUrl + (sheetsUrl.includes('?') ? '&' : '?') + 'action=getThreadContent&threadId=' + encodeURIComponent(threadId);
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      data = await res.json();
+      data = await askScript(sheetsUrl, 'getThreadContent', { threadId });
     }
     if (data.error) throw new Error(data.error);
     const entry = { at: Date.now(), messages: Array.isArray(data.messages) ? data.messages : [] };
@@ -1785,7 +1784,7 @@ async function ocSendQuickReply(cId) {
   if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
   const html = escapeHtml(text).replace(/\n/g, '<br>');
   try {
-    const resp = await sendSingleEmailViaBackend(c.email, subject, text, localStorage.getItem('lm-oc-replyto') || '', html, threadId, !threadId);
+    const resp = await sendSingleEmailViaBackend(c.email, subject, text, storageGet('lm-oc-replyto'), html, threadId, !threadId);
     delete _ocReplyDrafts[cId];
     // A brand-new email becomes their conversation, so step emails follow it.
     if (!threadId && resp?.threadId) {
@@ -1906,7 +1905,7 @@ function ocComposeNudge(cId) {
   if (!key) { showToast('Nothing to remind this artist about right now', 'warn'); return; }
   ocEnsureTemplates_(proj);
   const tmpl = proj.templates[key];
-  const ctx = { project: proj.title, date: storageRead('lm-oc-last-deadline') || '' };
+  const ctx = { project: proj.title, date: storageGet('lm-oc-last-deadline') };
   const subject = ocMergeTemplate(tmpl.subject, c, ctx);
   const body = ocMergeTemplate(ocTemplateBodyHtml_(tmpl.body), c, ctx);
   openOcEmailPreviewModal(cId, 'nudge', subject, body, c);
@@ -1985,11 +1984,11 @@ function ocTemplatesEditorHtml_(activeProj) {
 function ocAutomationHtml_(sched, lastScannedVal) {
   const open = ocUiOpen_('sender', false);
   const useResend = storageRead('lm-oc-use-resend') === 'true';
-  const ocFromAlias = storageRead('lm-oc-fromalias') || '';
-  const ocFromName = storageRead('lm-oc-fromname') || '';
+  const ocFromAlias = storageGet('lm-oc-fromalias');
+  const ocFromName = storageGet('lm-oc-fromname');
   const scanDays = storageRead('lm-oc-scan-days') || '120';
   let ocAliasCache = [];
-  try { ocAliasCache = JSON.parse(localStorage.getItem('lm-oc-alias-cache') || '[]'); } catch (_) { ocAliasCache = []; }
+  ocAliasCache = readJson('lm-oc-alias-cache', []);
   const summary = [
     `from ${ocFromAlias || 'your Gmail'}`,
     sched.enabled ? `auto-check ${sched.minutes === 30 ? 'every 30 min' : 'hourly'}` : 'auto-check off',
@@ -2042,10 +2041,10 @@ function ocAutomationHtml_(sched, lastScannedVal) {
           <label class="oc-check-line"><input type="checkbox" id="oc-use-resend" ${on.change('ocToggleResend', now('checked'))} ${useResend ? 'checked' : ''}> Send through Resend on this computer</label>
           <div id="oc-resend-fields" style="display:${useResend ? 'flex' : 'none'};flex-direction:column;gap:8px;">
             <label class="oc-field"><span>Resend API key</span>
-              <input id="oc-resend-key" type="password" placeholder="re_..." value="${escapeHtml(storageRead('lm-resend-api-key') || '')}" ${on.input('ocSaveResendConfig')}>
+              <input id="oc-resend-key" type="password" placeholder="re_..." value="${escapeHtml(storageGet('lm-resend-api-key'))}" ${on.input('ocSaveResendConfig')}>
             </label>
             <label class="oc-field"><span>Sender email (verified)</span>
-              <input id="oc-resend-from" type="email" placeholder="e.g. hello@yourdomain.com" value="${escapeHtml(storageRead('lm-resend-from') || '')}" ${on.input('ocSaveResendConfig')}>
+              <input id="oc-resend-from" type="email" placeholder="e.g. hello@yourdomain.com" value="${escapeHtml(storageGet('lm-resend-from'))}" ${on.input('ocSaveResendConfig')}>
             </label>
           </div>
           <div class="oc-add-hint">Only for testing on a developer machine. On the live site, sending goes through your connected Google account.</div>
@@ -2080,18 +2079,13 @@ async function ocFetchMailSenderInfo() {
     return data;
   }
   if (!sheetsUrl) throw new Error('Google Sheet not connected');
-  const res = await fetch(sheetsUrl, {
-    method: 'POST', mode: 'cors',
-    body: JSON.stringify({ version: 2, action: 'getmailsenderinfo', payload: {} })
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const data = await res.json();
+  const data = await tellScript(sheetsUrl, 'getmailsenderinfo', {});
   if (data.error) throw new Error(data.error);
   return data;
 }
 
 function _ocScheduleCache() {
-  try { return JSON.parse(localStorage.getItem('lm-oc-schedule-cache')) || {}; } catch (_) { return {}; }
+  return readJson('lm-oc-schedule-cache', {});
 }
 
 function _ocScheduleCacheSet(data) {
@@ -2106,12 +2100,7 @@ async function _ocScheduleRequest(op, extra = {}) {
     if (data?.error) throw new Error(data.error);
     return data;
   }
-  const res = await fetch(sheetsUrl, {
-    method: 'POST', mode: 'cors',
-    body: JSON.stringify({ version: 2, action: 'ocschedule', payload: { op, ...extra } })
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const data = await res.json();
+  const data = await tellScript(sheetsUrl, 'ocschedule', { op, ...extra });
   if (data.error) throw new Error(data.error);
   return data;
 }
@@ -2141,12 +2130,7 @@ async function ocPushSnapshot_() {
     if (data?.error) throw new Error(data.error);
     return data;
   }
-  const res = await fetch(sheetsUrl, {
-    method: 'POST', mode: 'cors',
-    body: JSON.stringify({ version: 2, action: 'syncopencallsnapshot', payload: { contributors: ocSnapshotContributors_() } })
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const data = await res.json();
+  const data = await tellScript(sheetsUrl, 'syncopencallsnapshot', { contributors: ocSnapshotContributors_() });
   if (data.error) throw new Error(data.error);
   return data;
 }
@@ -2210,7 +2194,7 @@ async function ocLoadSenderAliases() {
   try {
     const info = await ocFetchMailSenderInfo();
     const aliases = Array.isArray(info.aliases) ? info.aliases : [];
-    localStorage.setItem('lm-oc-alias-cache', JSON.stringify(aliases));
+    writeJson('lm-oc-alias-cache', aliases);
     const dl = $('oc-alias-options');
     if (dl) dl.innerHTML = aliases.map(a => `<option value="${escapeHtml(a)}"></option>`).join('');
     if (aliases.length) {
@@ -2284,7 +2268,7 @@ function ocShowThreadField(show) {
 
 /** Keeps a small setting on this device. */
 function ocRemember(key, value) {
-  localStorage.setItem(key, value);
+  storageSet(key, value);
 }
 
 function ocHideInlineThread(cId) {
@@ -2533,7 +2517,7 @@ async function ocOutboxSendAll() {
 
   // Resolve every entry up front; rows with blank merge fields or no saved
   // template are held back rather than sent half-filled.
-  const dl = storageRead('lm-oc-last-deadline') || '';
+  const dl = storageGet('lm-oc-last-deadline');
   const ctx = { project: proj.title, date: dl };
   const jobs = [];
   const held = [];
@@ -2581,7 +2565,7 @@ async function ocOutboxSendAll() {
   const btn = $('oc-outbox-sendall-btn');
   if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Sending…'; }
   const statusEl = $('oc-outbox-status');
-  const replyTo = storageRead('lm-oc-replyto') || '';
+  const replyTo = storageGet('lm-oc-replyto');
   let sent = 0;
   let failed = 0;
   try {
@@ -2688,10 +2672,10 @@ async function ocKeep_() {
 async function loadOpenCalls() {
   let data = null;
   try {
-    data = await window._fbLoadSettings('openCalls', { strict: true });
+    data = await cloud.loadSettings('openCalls', { strict: true });
     _ocCloudRead = true;
   } catch (_) { _ocCloudRead = false; }
-  if (!data) { try { data = JSON.parse(localStorage.getItem(OPENCALL_KEY)); } catch (_) { } }
+  if (!data) { data = readJson(OPENCALL_KEY, null); }
   _ocBlankStart = !(data && typeof data === 'object' && data.projects);
   if (data && typeof data === 'object' && data.projects) {
     OPENCALL_DATA = data;
@@ -2739,27 +2723,27 @@ async function _persistOpenCalls() {
   });
   if (!_ocCloudRead) {
     try {
-      const cloud = await window._fbLoadSettings('openCalls', { strict: true });
+      const saved = await cloud.loadSettings('openCalls', { strict: true });
       _ocCloudRead = true;
-      if (cloud && typeof cloud === 'object' && cloud.projects) {
+      if (saved && typeof saved === 'object' && saved.projects) {
         const blank = _ocBlankStart && OPENCALL_DATA.projects.default;
         if (blank && !(blank.contributors || []).length) {
           delete OPENCALL_DATA.projects.default;
           OPENCALL_DATA.activeProjectId = '';
         }
-        OPENCALL_DATA = mergeOpenCallData(cloud, OPENCALL_DATA);
+        OPENCALL_DATA = mergeOpenCallData(saved, OPENCALL_DATA);
         renderOpenCall(); // show the projects and contributors the cloud had
       }
       _ocBlankStart = false;
     } catch (_) {
-      try { localStorage.setItem(OPENCALL_KEY, JSON.stringify(OPENCALL_DATA)); } catch (_) { }
+      writeJson(OPENCALL_KEY, OPENCALL_DATA);
       showToast('Saved on this device only. Your open calls could not be reached; try again when online.', 'warn', 6000);
       updateOpenCallBadges();
       return;
     }
   }
-  await window._fbSaveSettings('openCalls', OPENCALL_DATA);
-  try { localStorage.setItem(OPENCALL_KEY, JSON.stringify(OPENCALL_DATA)); } catch (_) { }
+  await cloud.saveSettings('openCalls', OPENCALL_DATA);
+  writeJson(OPENCALL_KEY, OPENCALL_DATA);
   updateOpenCallBadges();
   ocScheduleSnapshotPush_();
 }
@@ -3181,7 +3165,7 @@ async function ocPreviewModalSend(cId, stageKey) {
   // Let the browser's parser produce the text version; a tag-stripping regex
   // can leave half-tags behind in the plain-text copy.
   const plainBody = new DOMParser().parseFromString(htmlBody, 'text/html').body.textContent || '';
-  const replyTo = storageRead('lm-oc-replyto') || '';
+  const replyTo = storageGet('lm-oc-replyto');
 
   const replyThread = $('oc-preview-reply-thread')?.checked || false;
   const threadId = replyThread ? ($('oc-preview-thread-id')?.value || '').trim() : null;
@@ -3248,14 +3232,7 @@ function ocPreviewModalEditInWizard(cId, _stageKey) {
 }
 
 async function ocGmailJob_(action, payload) {
-  let data;
-  if (isCloudRoute('gmail')) {
-    data = await callCloud('gmail', action, payload);
-  } else {
-    const res = await fetch(sheetsUrl, { method: 'POST', mode: 'cors', body: JSON.stringify({ version: 2, action, payload }) });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    data = await res.json();
-  }
+  const data = await (isCloudRoute('gmail') ? callCloud('gmail', action, payload) : tellScript(sheetsUrl, action, payload));
   if (data.error) throw new Error(data.error);
   return data;
 }
@@ -3571,10 +3548,7 @@ async function ocToggleInlineThread(cId, threadId, title) {
     if (isCloudRoute('gmail')) {
       data = await callCloud('gmail', 'getthreadcontent', { threadId });
     } else {
-      const destUrl = sheetsUrl + (sheetsUrl.includes('?') ? '&' : '?') + 'action=getThreadContent&threadId=' + threadId;
-      const res = await fetch(destUrl);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      data = await res.json();
+      data = await askScript(sheetsUrl, 'getThreadContent', { threadId });
     }
     if (data.error) throw new Error(data.error);
 
@@ -3758,10 +3732,7 @@ async function downloadOcAttachment(messageId, name, btnEl) {
     if (isCloudRoute('gmail')) {
       data = await callCloud('gmail', 'getattachment', { messageId, name });
     } else {
-      const destUrl = sheetsUrl + (sheetsUrl.includes('?') ? '&' : '?') + 'action=getAttachment&messageId=' + encodeURIComponent(messageId) + '&name=' + encodeURIComponent(name);
-      const res = await fetch(destUrl);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      data = await res.json();
+      data = await askScript(sheetsUrl, 'getAttachment', { messageId, name });
     }
     if (data.error) throw new Error(data.error);
 

@@ -15,6 +15,7 @@
 // Cycles with both main.js and shipping.js. Safe for the reason asserted in
 // tests/features-boundary.test.js: nothing here runs at module-evaluation
 // time, so no import is read before it is initialised.
+import { tellScript } from '../data/sheet-script.js';
 import { BOOKS, states } from '../core/store.js';
 import { deviceNotifyPrefOn, notifyDevice, renderDeviceNotifySwitches, toggleDeviceNotify } from '../lib/device-notify.js';
 import { _reconFindPayment, _reconSession } from './payments-list.js';
@@ -45,7 +46,7 @@ import { legacyCopy } from '../lib/clipboard.js';
 import { pushAppAlert } from '../lib/app-alert.js';
 import { logNotification } from '../lib/notification-log.js';
 import { STORE_REVERSAL_PENDING_KEY, storeReversalsToRaise } from '../lib/store-reversals.js';
-import { readStoredList } from '../lib/stored-list.js';
+import { readJson, readStoredList, storageRead, storageRemove, storageSet, writeJson } from '../data/device.js';
 import { resolveCountryCode } from '../lib/countries.js';
 import { fmt, getBookCurrencyCode } from '../lib/money.js';
 import { normalizeShippingOrderNumber } from '../lib/shipping-reconciliation.js';
@@ -68,6 +69,7 @@ import { showToast } from '../lib/toast.js';
 import { getReconMemory, saveReconMemory } from '../core/stripe-memory.js';
 import { shippingPurchaseRowPayload } from '../lib/shipping-row.js';
 import { screens } from '../core/screens.js';
+import { cloud } from '../data/cloud.js';
 
 function reconcileApplyBigCartel(idSafe) {
   const p = _reconFindPayment(idSafe);
@@ -255,7 +257,7 @@ let activeBigCartelSubTab = 'products';
 async function loadBigCartelConfig() {
   if (bigCartelConfig) return bigCartelConfig;
   try {
-    bigCartelConfig = await window._fbLoadSettings('bigCartelConfig') || { subdomain: '', username: '', password: '' };
+    bigCartelConfig = await cloud.loadSettings('bigCartelConfig') || { subdomain: '', username: '', password: '' };
     return bigCartelConfig;
   } catch (e) {
     console.error('Error loading Big Cartel settings:', e);
@@ -323,14 +325,14 @@ async function stopUsingBigCartel() {
   if (!ok) return;
   try {
     const empty = { subdomain: '', username: '', password: '' };
-    await window._fbSaveSettings('bigCartelConfig', empty);
+    await cloud.saveSettings('bigCartelConfig', empty);
     bigCartelConfig = empty;
   } catch (e) {
     showToast('Couldn’t save that just now: ' + e.message, 'err');
     return;
   }
   [BC_GAP_CACHE_KEY, BC_SEEN_ORDERS_KEY, 'lm-bigcartel-orders-cache'].forEach(k => {
-    try { localStorage.removeItem(k); } catch (_) { /* storage blocked */ }
+    storageRemove(k);
   });
   bigCartelData = { store: null, products: [], orders: [] };
   _bcGapResult = null;
@@ -380,29 +382,9 @@ async function fetchBigCartel(endpoint, accountId = '') {
       method: 'GET',
     });
   } else {
-    const payload = {
-      version: 2,
-      action: 'proxybigcartel',
-      eventId: 'bigcartel-' + Date.now(),
-      payload: {
-        url: url,
-        username: config.username,
-        password: config.password,
-        method: 'GET'
-      }
-    };
-
-    const res = await fetch(sheetsUrl, {
-      method: 'POST',
-      mode: 'cors',
-      body: JSON.stringify(payload)
-    });
-
-    if (!res.ok) {
-      throw new Error(`HTTP error! status: ${res.status}`);
-    }
-
-    data = await res.json();
+    data = await tellScript(sheetsUrl, 'proxybigcartel', {
+      url, username: config.username, password: config.password, method: 'GET',
+    }, { eventId: 'bigcartel-' + Date.now() });
   }
   if (data.error) {
     throw new Error(data.error);
@@ -458,31 +440,11 @@ async function testBigCartelConnection() {
     if (isCloudRoute('shipping')) {
       data = await callCloud('shipping', 'bigcartel', { url, username, password, method: 'GET' });
     } else {
-      const payload = {
-        version: 2,
-        action: 'proxybigcartel',
-        eventId: 'bigcartel-test-' + Date.now(),
-        payload: {
-          url: url,
-          username: username,
-          password: password,
-          method: 'GET'
-        }
-      };
-
       if (!sheetsUrl) {
         throw new Error('Google Sheets Connection URL is not set in Settings -> Sheets.');
       }
 
-      const res = await fetch(sheetsUrl, {
-        method: 'POST',
-        mode: 'cors',
-        body: JSON.stringify(payload)
-      });
-
-      if (!res.ok) throw new Error(`Webhook error: ${res.status}`);
-
-      data = await res.json();
+      data = await tellScript(sheetsUrl, 'proxybigcartel', { url, username, password, method: 'GET' }, { eventId: 'bigcartel-test-' + Date.now() });
     }
     if (!data || data.error) throw new Error(data ? data.error : 'Connection failed');
     if (data.code !== 200) throw new Error(`API error ${data.code}`);
@@ -523,7 +485,7 @@ async function saveBigCartelSettings() {
 
   try {
     const config = { subdomain, username, password };
-    await window._fbSaveSettings('bigCartelConfig', config);
+    await cloud.saveSettings('bigCartelConfig', config);
     bigCartelConfig = config;
     showToast('✓ Big Cartel credentials saved & synced', 'ok');
 
@@ -989,25 +951,12 @@ function cachedBigCartelIncluded() {
 
 function cacheBigCartelOrders(orders, included) {
   _cachedIncludedMemo = null;
-  try {
-    localStorage.setItem('lm-bigcartel-orders-cache', JSON.stringify({
-      timestamp: Date.now(),
-      orders: orders || [],
-      included: included || []
-    }));
-  } catch (e) {
-    console.warn('Failed to cache Big Cartel orders to localStorage', e);
-  }
+  const kept = writeJson('lm-bigcartel-orders-cache', { timestamp: Date.now(), orders: orders || [], included: included || [] });
+  if (!kept) console.warn('Big Cartel orders could not be kept on this device');
 }
 
 function loadCachedBigCartelOrders() {
-  try {
-    const raw = localStorage.getItem('lm-bigcartel-orders-cache');
-    if (!raw) return null;
-    return JSON.parse(raw);
-  } catch (_) {
-    return null;
-  }
+  return readJson('lm-bigcartel-orders-cache', null);
 }
 
 function getBigCartelIncluded() {
@@ -1548,19 +1497,17 @@ function readBcGapDismissed() {
 }
 
 function writeBcGapDismissed(nums) {
-  try { localStorage.setItem(BC_GAP_DISMISSED_KEY, JSON.stringify(nums)); } catch (e) { /* storage full or blocked */ }
+  writeJson(BC_GAP_DISMISSED_KEY, nums);
 }
 
 function readBcGapCache() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(BC_GAP_CACHE_KEY) || 'null');
-    if (!raw || !raw.checkedAt) return null;
-    return raw;
-  } catch (e) { return null; }
+  const raw = readJson(BC_GAP_CACHE_KEY, null);
+  if (!raw || !raw.checkedAt) return null;
+  return raw;
 }
 
 function writeBcGapCache(payload) {
-  try { localStorage.setItem(BC_GAP_CACHE_KEY, JSON.stringify(payload)); } catch (e) { /* storage full or blocked */ }
+  writeJson(BC_GAP_CACHE_KEY, payload);
 }
 
 /**
@@ -1764,14 +1711,12 @@ let _bcLastOrderCheckAt = 0;
 let _newOrderAlert = null;
 
 function readSeenOrders() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(BC_SEEN_ORDERS_KEY) || 'null');
-    return Array.isArray(raw) ? raw : null;
-  } catch (e) { return null; }
+  const raw = readJson(BC_SEEN_ORDERS_KEY, null);
+  return Array.isArray(raw) ? raw : null;
 }
 
 function writeSeenOrders(nums) {
-  try { localStorage.setItem(BC_SEEN_ORDERS_KEY, JSON.stringify(nums)); } catch (e) { /* storage full or blocked */ }
+  writeJson(BC_SEEN_ORDERS_KEY, nums);
 }
 
 /**
@@ -1832,7 +1777,7 @@ function raiseStoreReversals(bcOrders = []) {
 
   const pending = readStoredList(STORE_REVERSAL_PENDING_KEY);
   found.forEach(item => { if (!pending.some(p => p.sheetsId === item.sheetsId)) pending.push(item); });
-  try { localStorage.setItem(STORE_REVERSAL_PENDING_KEY, JSON.stringify(pending)); } catch (e) { /* storage full */ }
+  writeJson(STORE_REVERSAL_PENDING_KEY, pending);
 
   const full = pending.filter(item => item.full);
   const partial = found.filter(item => !item.full);
@@ -1862,7 +1807,7 @@ const BC_AUTO_RECORD_KEY = 'lm-bc-auto-record';
  * this exists to solve, so the safe default is to record.
  */
 function autoRecordEnabled() {
-  try { return localStorage.getItem(BC_AUTO_RECORD_KEY) !== '0'; } catch (e) { return true; }
+  return storageRead(BC_AUTO_RECORD_KEY) !== '0';
 }
 
 /** Whether she asked for a notification on this device when an order comes in. */
@@ -1957,7 +1902,7 @@ function renderOrderAutomationToggles() {
 function toggleBigCartelAutoRecord() {
   const cb = $('bc-auto-record-cb');
   if (!cb) return;
-  try { localStorage.setItem(BC_AUTO_RECORD_KEY, cb.checked ? '1' : '0'); } catch (e) { /* storage blocked */ }
+  storageSet(BC_AUTO_RECORD_KEY, cb.checked ? '1' : '0');
   showToast(cb.checked
     ? '✓ New website orders will be recorded and stock updated automatically'
     : 'New website orders will wait for you to record them');
@@ -2223,12 +2168,12 @@ function catalogBooks() {
  * visible either way, so rolling it up hides the work, never the warning.
  */
 function bcGapCollapsed() {
-  try { return localStorage.getItem(BC_GAP_COLLAPSED_KEY) === '1'; } catch (e) { return false; }
+  return storageRead(BC_GAP_COLLAPSED_KEY) === '1';
 }
 
 function toggleBigCartelGapPanel() {
   const next = !bcGapCollapsed();
-  try { localStorage.setItem(BC_GAP_COLLAPSED_KEY, next ? '1' : '0'); } catch (e) { /* storage blocked */ }
+  storageSet(BC_GAP_COLLAPSED_KEY, next ? '1' : '0');
   renderBigCartelLedgerGaps();
 }
 

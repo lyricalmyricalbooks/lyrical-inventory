@@ -45,17 +45,17 @@ beforeAll(async () => {
   app = await loadApp({
     books: [makeBook({ id: BOOK, title: 'Harbour Lights' })],
     overrides: {
-      _fbWatchWebsiteOrders: (cb) => { link.ordersCb = cb; return () => {}; },
-      _fbWatchWebsiteLinkStatus: (cb) => { link.statusCb = cb; cb(status()); return () => {}; },
-      _fbMarkLinkSwitchedOn: async (at) => at,
-      _fbPublishWebsiteLink: async () => ({ ok: true, at: new Date().toISOString(), feeds: 0, accepted: [], refused: [], sent: [], current: [], blocked: [], unavailable: [] }),
-      _fbWriteAppTodo: async (todo) => { link.todos.push(todo); return true; },
-      _fbRequestWebsiteLink: async (key, value, drop) => {
+      watchWebsiteOrders: (cb) => { link.ordersCb = cb; return () => {}; },
+      watchWebsiteLinkStatus: (cb) => { link.statusCb = cb; cb(status()); return () => {}; },
+      markLinkSwitchedOn: async (at) => at,
+      publishWebsiteLink: async () => ({ ok: true, at: new Date().toISOString(), feeds: 0, accepted: [], refused: [], sent: [], current: [], blocked: [], unavailable: [] }),
+      writeAppTodo: async (todo) => { link.todos.push(todo); return true; },
+      requestWebsiteLink: async (key, value, drop) => {
         link.asks.push({ key, value, drop });
         if (link.askImpl) return link.askImpl();
         return true;
       },
-      _fbSetShopBookDismissed: async (key, at) => { link.dismissals.push({ key, at }); return true; },
+      setShopBookDismissed: async (key, at) => { link.dismissals.push({ key, at }); return true; },
     },
   });
   await app.resetBook(BOOK, { hist: [webRow('WEB-1', 'paid')] });

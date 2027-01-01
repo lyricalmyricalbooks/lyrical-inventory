@@ -12,6 +12,8 @@ import { settledLineIds } from '../lib/bank-sort.js';
 import { likelyReceipts } from '../lib/bank-found-receipts.js';
 import { withTimeLimit } from '../lib/time-limit.js';
 import { isCloudRoute } from '../lib/cloud-api.js';
+import { cloud } from '../data/cloud.js';
+import { readJson } from '../data/device.js';
 
 const LABELS = { all: 'All', ready: 'Ready', review: 'Needs review', duplicate: 'Duplicates', queued: 'Waiting to file', imported: 'Filed', ignored: 'Dismissed' };
 // The three piles the screen is organised around. Each receipt status belongs
@@ -210,12 +212,12 @@ function renderConnection() {
 }
 
 async function refreshCloudGmailStatus() {
-  if (!isCloudRoute('gmail') || typeof window._fbReadOpsState !== 'function') {
+  if (!isCloudRoute('gmail') || typeof cloud.readOpsState !== 'function') {
     cloudGmailEmail = '';
     return;
   }
   try {
-    const status = await window._fbReadOpsState('googleOAuthStatus');
+    const status = await cloud.readOpsState('googleOAuthStatus');
     cloudGmailEmail = status?.connected && status?.email ? String(status.email).toLowerCase() : '';
     if (cloudGmailEmail) {
       state.account = cloudGmailEmail;
@@ -268,7 +270,7 @@ async function startReceiptFinder(dependencies) {
     window.addEventListener('offline', () => announce('Offline. Saved receipts can be reviewed and queued for import.'));
     // Reset immediately on auth changes; a former publisher must not keep a
     // token or mailbox view while an author is signed in on the same browser.
-    window._fbOnAuthStateChanged?.(user => {
+    cloud.watchSignIn?.(user => {
       if (user?.uid !== uid) {
         const owner = uid;
         controller?.abort(); accessToken = ''; tokenExpiresAt = 0; cloudGmailEmail = ''; uid = ''; state = emptyState(); resetRemovals();
@@ -707,7 +709,7 @@ const wide = () => (host?.clientWidth || 0) >= 900;
 // charges still have no receipt at all. Nothing here reaches the network.
 function loadBankMatches() {
   let saved = null;
-  try { saved = JSON.parse(localStorage.getItem(`${BANK_LOCAL_KEY}:${uid}`) || 'null'); } catch { saved = null; }
+  saved = readJson(`${BANK_LOCAL_KEY}:${uid}`, null);
   const lines = Array.isArray(saved?.lines) ? saved.lines : [];
   if (!lines.length) return null;
   const from = localDayPlus(-90);
@@ -1350,7 +1352,7 @@ async function toggleConnection() {
     announce('Gmail disconnected on this device. Saved receipts remain available.');
     render(); return;
   }
-  const granted = await window._fbConnectReceiptGmail();
+  const granted = await cloud.connectReceiptGmail();
   // Older builds handed back a bare token string; treat that as a full hour.
   const token = typeof granted === 'string' ? granted : granted?.token;
   const expiresAt = typeof granted === 'string' ? Date.now() + 55 * 60 * 1000 : Number(granted?.expiresAt) || 0;
@@ -1393,9 +1395,9 @@ async function loadDailySweep(endpoint, report) {
 let senderRulesLoaded = '';
 const senderRules = () => normalizeSenderRules(state.senderRules);
 async function loadSenderRules() {
-  if (senderRulesLoaded === uid || typeof window._fbLoadSettings !== 'function') return;
+  if (senderRulesLoaded === uid || typeof cloud.loadSettings !== 'function') return;
   senderRulesLoaded = uid;
-  const saved = await window._fbLoadSettings('receiptSenders');
+  const saved = await cloud.loadSettings('receiptSenders');
   if (saved && active()) { state.senderRules = normalizeSenderRules(saved); await persist(); render(); }
 }
 
@@ -1403,7 +1405,7 @@ async function setSenderRule(domain, kind) {
   state.senderRules = withSenderRule(state.senderRules, domain, kind);
   await persist();
   render();
-  if (typeof window._fbSaveSettings === 'function') await window._fbSaveSettings('receiptSenders', state.senderRules);
+  if (typeof cloud.saveSettings === 'function') await cloud.saveSettings('receiptSenders', state.senderRules);
   announce(kind === 'never'
     ? `Emails from ${domain} will not be read for receipts, here or in the hourly check.`
     : `Emails from ${domain} will be read again.`);

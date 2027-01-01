@@ -20,6 +20,7 @@
 // eslint's no-undef (an error, checked in CI) is what keeps the import list
 // honest: an identifier that isn't imported fails the build rather than
 // throwing at click time.
+import { askScript } from '../data/sheet-script.js';
 import { coverHtml } from './bento.js';
 import { BOOKS, BOOK_LIST, states, activeBook, getBook, isSafeKey } from '../core/store.js';
 import { localDay, today } from '../lib/calendar-day.js';
@@ -28,7 +29,6 @@ import { stockToReturn } from '../lib/inventory.js';
 import { fmt, fmtD, getBookCurrencyCode } from '../lib/money.js';
 import { addSaleToState, syncHistoryVoidDeletion } from '../actions/sales-ledger.js';
 import { changeBook, sendRow } from '../actions/change-book.js';
-import { readScriptJson } from '../lib/script-reply.js';
 import { callCloud, hasBackend, isCloudRoute } from '../lib/cloud-api.js';
 import {
   findShippingLedgerOrder, linkablePostageExpenses, ordersWithLabels, renderOrderShippingSummary, setOrderShipped,
@@ -36,7 +36,7 @@ import {
 import { shippingScreen } from './shipping-door.js';
 import { isWebsiteFulfilled } from '../lib/website-link.js';
 import { on, registerActions } from '../lib/actions.js';
-import { storageSet, storageRead } from '../lib/safe-storage.js';
+import { readJson, storageRead, storageSet } from '../data/device.js';
 import { switchTab } from '../core/navigation.js';
 import { $ } from '../lib/dom.js';
 import { sheetsUrl } from '../core/sheet-address.js';
@@ -51,7 +51,7 @@ import { screens } from '../core/screens.js';
 // ── WEBSITE ORDERS — persistent scan memory
 const SCAN_MEMORY_KEY = 'lm-scan-memory';
 export function getScanMemory() {
-  try { return JSON.parse(localStorage.getItem(SCAN_MEMORY_KEY) || '{}'); } catch (e) { return {}; }
+  return readJson(SCAN_MEMORY_KEY, {});
 }
 export function saveScanMemory(mem) {
   storageSet(SCAN_MEMORY_KEY, JSON.stringify(mem));
@@ -647,13 +647,7 @@ async function scanGmailWithRetries(sheetsUrl, daysBack, onStatus, maxRetries = 
       if (isCloudRoute('gmail')) {
         data = await callCloud('gmail', 'scangmail', { daysBack });
       } else {
-        const destUrl = sheetsUrl + (sheetsUrl.includes('?') ? '&' : '?') + 'action=scanGmail&daysBack=' + daysBack;
-        const res = await fetch(destUrl, {
-          method: 'GET',
-          mode: 'cors'
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        data = await readScriptJson(res);
+        data = await askScript(sheetsUrl, 'scanGmail', { daysBack });
       }
       if (!data.ok) throw new Error(data.error || 'Server returned failure');
       return { parsed: data };

@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { loadApp, makeBook } from './helpers/load-app.js';
+import { cloud } from '../src/data/cloud.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const mainContent = ['boot', 'sign-in'].map((f) => fs.readFileSync(path.join(__dirname, '..', 'src', 'app', `${f}.js`), 'utf8')).join('\n');
@@ -30,17 +31,17 @@ describe('startup does not wait on one read before starting the next', () => {
       // This device loaded the mode flags before and kept a copy.
       storage: { fs_mode_global: 'true' },
       overrides: {
-        _fbLoadModeFlags: () => flags.promise.then(() => { flagsDone = true; }),
-        _fbLoadCatalog: async (opts) => {
+        loadStorageFlags: () => flags.promise.then(() => { flagsDone = true; }),
+        loadCatalog: async (opts) => {
           calls.catalog.push({ opts, flagsDone });
           const { createFakeCloud } = await import('./helpers/fake-cloud.js');
           return createFakeCloud([makeBook({ id: 'harbour' }), makeBook({ id: 'lanterns', title: 'Lanterns' })]).catalog;
         },
-        _fbLoadSettings: async (key) => {
+        loadSettings: async (key) => {
           if (key === 'paymentLinks') { await paymentLinks.promise; paymentLinksDone = true; }
           return null;
         },
-        _fbLoad: async (bookId) => { calls.book.push({ bookId, paymentLinksDone }); return null; },
+        loadBook: async (bookId) => { calls.book.push({ bookId, paymentLinksDone }); return null; },
       },
     });
     // The exchange-rate service never answers.
@@ -112,7 +113,7 @@ describe('startup wiring', () => {
 
   it('only uses an early startup read when the loaded flags name the same store', () => {
     const startup = mainContent.match(/async function initStartup\(\)[\s\S]*?\n\}\n/)?.[0] || '';
-    expect(startup).toContain('window._useFirestoreGlobal() === early.global');
+    expect(startup).toContain('cloud.appIsMoved() === early.global');
     expect(startup.indexOf('await flagsLoaded')).toBeLessThan(startup.indexOf('await Promise.all([loadCatalog('));
   });
 });

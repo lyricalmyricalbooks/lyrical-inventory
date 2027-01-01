@@ -1,13 +1,14 @@
 // Durable per-account recovery records contain no API tokens or signed labels.
+import { readJson, writeJson } from '../../data/device.js';
 export function chitChatsStateKey({ clientId, isTest }) {
   return `lm-chitchats-v1:${isTest ? 'test' : 'live'}:${clientId}`;
 }
 export function readChitChatsState(account) {
-  try { return JSON.parse(localStorage.getItem(chitChatsStateKey(account)) || '{}'); } catch (_) { return {}; }
+  return readJson(chitChatsStateKey(account), {});
 }
 export function saveChitChatsState(account, value) {
   // Failure must stop a purchase: charging without a durable recovery ID is unsafe.
-  localStorage.setItem(chitChatsStateKey(account), JSON.stringify(value));
+  writeJson(chitChatsStateKey(account), value);
 }
 export function safeChitChatsRecord(shipment) {
   const { postage_label_pdf_url, postage_label_png_url, postage_label_zpl_url, ...record } = shipment;

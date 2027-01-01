@@ -1192,7 +1192,7 @@ function renderProfitSharingBreakdown(bookId) {
 
 // Recording and editing payouts is a publisher-only action, and not just by
 // convention: `artistPayouts` is absent from the author-writable part list in
-// firestore.rules, and _fbSave commits every dirty part as one batch that
+// firestore.rules, and saveBook commits every dirty part as one batch that
 // Firestore rejects wholesale if any document is denied. An author who used
 // this form would get a permission-denied that saveState treats as retryable
 // and re-queues forever — so the form is never rendered for them at all.

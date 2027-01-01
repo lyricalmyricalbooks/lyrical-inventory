@@ -2,6 +2,7 @@
 import { bookInSyncWithCloud, saveState } from '../core/book-saves.js';
 import { cloudReady, lastSaveTimes, lastSavedHashes, liveBaseFor, noteScreenBase } from '../core/cloud-copy.js';
 import { openCallScreen, shopBoxes, taxDatesFeature } from '../core/lazy-screens.js';
+import { openBook } from '../core/open-book.js';
 import { recomputeAfters } from '../core/recompute.js';
 import { isAuthor, isPublisherSession } from '../core/session.js';
 import { noteDeviceCopyFresh, noteStartupFinished } from '../core/startup-state.js';
@@ -24,6 +25,7 @@ import { setSyncState } from '../features/sync-status.js';
 import { refreshAttentionSurfaces } from '../features/todo-screens.js';
 import { startWebsiteLink } from '../features/website-link.js';
 import { invalidateAppliedIds } from '../core/applied-orders.js';
+import { cloud } from '../data/cloud.js';
 
 const _unreadableSubsTold = new Set(); // books whose unreadable submissions were already mentioned
 
@@ -35,9 +37,9 @@ export async function loadBook(bookId) {
     // A book added after the move to the new storage still lives in the old one,
     // out of the website link's reach: move it over before reading it.
     let lateRecords = [];
-    if (window.IS_PUBLISHER && typeof window._fbAdoptBook === 'function') {
+    if (window.IS_PUBLISHER && typeof cloud.adoptBook === 'function') {
       try {
-        const moved = await window._fbAdoptBook(bookId);
+        const moved = await cloud.adoptBook(bookId);
         if (moved && Array.isArray(moved.late)) lateRecords = moved.late;
         // Moved, and the copy was checked record by record against the old one.
         if (moved && moved.decision === 'adopted' && moved.state) {
@@ -48,30 +50,20 @@ export async function loadBook(bookId) {
         }
       } catch (e) { console.warn('Could not move book to the new storage', bookId, e); }
     }
-    const json = await window._fbLoad(bookId);
+    const json = await cloud.loadBook(bookId);
     // What the screen is about to be built on: the copy just read.
     noteScreenBase(bookId, liveBaseFor(bookId));
     const book = BOOKS[bookId];
-    if (json) {
-      const loaded = JSON.parse(json);
-      states[bookId] = { ...defaultState(book), ...loaded };
-    } else {
-      states[bookId] = defaultState(book);
-    }
+    const loaded = json ? JSON.parse(json) : undefined;
     // A change made here that hasn't uploaded yet (say, a sale recorded offline
     // before a reload) isn't in the cloud copy. Show it: the next edit is built
     // on the screen and supersedes the queued change, so a screen without it
     // made that edit silently drop it. lastSavedHashes stays on the cloud copy
     // below, so the book still reads as having something to send.
     const pending = [...syncQueue].reverse().find(item => item.bookId === bookId && !item.adopted);
-    if (pending) states[bookId] = { ...defaultState(book), ...JSON.parse(JSON.stringify(pending.state)) };
-    if (!states[bookId].doneIds) states[bookId].doneIds = [];
-    if (!states[bookId].artistTransfers) states[bookId].artistTransfers = [];
-    if (!states[bookId].artistPayouts) states[bookId].artistPayouts = [];
-    if (!states[bookId].expenses) states[bookId].expenses = [];
+    states[bookId] = openBook(book, pending ? JSON.parse(JSON.stringify(pending.state)) : loaded);
     // Sync artist payment link to book object so publisher can read it in reimbursements
     if (states[bookId].artistPaymentLink) BOOKS[bookId].artistPaymentLink = states[bookId].artistPaymentLink;
-    recomputeAfters(states[bookId], BOOKS[bookId]);
     lastSavedHashes[bookId] = pending && json ? json : JSON.stringify(states[bookId]);
     // Sales another device saved to the old storage while this book was moving:
     // add them through the normal save, which only adds to the cloud copy.
@@ -80,7 +72,7 @@ export async function loadBook(bookId) {
       saveState(bookId).catch(e => console.warn('Could not save records found during the move', bookId, e));
     }
     // Watch for live updates
-    window._fbWatchSubmissions(bookId, data => {
+    cloud.watchSubmissions(bookId, data => {
       // Cleaned once here so no screen that lists them can trip over one
       // unreadable document (see lib/submissions.js).
       const { clean, dropped } = readableSubmissions(data);
@@ -98,7 +90,7 @@ export async function loadBook(bookId) {
       else scheduleTodoBadgeRefresh();
     });
 
-    window._fbWatch(bookId, json2 => {
+    cloud.watchBook(bookId, json2 => {
       noteDeviceCopyFresh();
       if (json2 === lastSavedHashes[bookId]) return;
       // This book has an unsent change. Replacing the screen with the cloud
@@ -111,11 +103,7 @@ export async function loadBook(bookId) {
       // what it has and the next good copy replaces it.
       let loaded;
       try { loaded = JSON.parse(json2); } catch (e) { reportClientError('watch-unreadable', `${bookId}: ${e && e.message}`); return; }
-      states[bookId] = { ...defaultState(book), ...loaded };
-      if (!states[bookId].doneIds) states[bookId].doneIds = [];
-      if (!states[bookId].artistTransfers) states[bookId].artistTransfers = [];
-      if (!states[bookId].artistPayouts) states[bookId].artistPayouts = [];
-      recomputeAfters(states[bookId], BOOKS[bookId]);
+      states[bookId] = openBook(book, loaded);
       lastSavedHashes[bookId] = json2;
       noteScreenBase(bookId, liveBaseFor(bookId));
       // Another device saved this book. Its expense rows reach the sheet even if

@@ -1,6 +1,7 @@
 // What Settings keeps: profit stages, payment methods, production costs and the letterhead. Runs the real app.
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { loadApp, makeBook } from './helpers/load-app.js';
+import { cloud } from '../src/data/cloud.js';
 
 let app;
 const $ = (id) => document.getElementById(id);
@@ -81,9 +82,9 @@ describe('payment methods', () => {
 
   it('keeps the list it has when the saved one cannot be read', async () => {
     const before = app.window.getAcceptedPaymentMethodsForBook('other');
-    const load = window._fbLoadSettings;
-    window._fbLoadSettings = async () => { throw new Error('offline'); };
-    try { await app.window.loadWebsitePaymentMethods(); } finally { window._fbLoadSettings = load; }
+    const load = cloud.loadSettings;
+    cloud.loadSettings = async () => { throw new Error('offline'); };
+    try { await app.window.loadWebsitePaymentMethods(); } finally { cloud.loadSettings = load; }
     expect(app.window.getAcceptedPaymentMethodsForBook('other')).toEqual(before);
   });
 });

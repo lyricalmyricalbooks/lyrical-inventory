@@ -37,6 +37,7 @@ import { isTestBook } from '../lib/test-book.js';
 import { changeBook, sendRow } from '../actions/change-book.js';
 import { showToast } from '../lib/toast.js';
 import { renderTaxCenter } from './taxcentre-door.js';
+import { cloud } from '../data/cloud.js';
 
 function calculateInventoryValuationData() {
   const items = [];
@@ -320,7 +321,7 @@ async function writeOffCopies(bookId, { quantity, date, reason, evidence, notes 
   const record = createInventoryDisposalExpense(input);
   (TAX_CENTER.businessExpenses ||= []).unshift(record);
   let saved = false;
-  try { saved = await window._fbSaveSettings('taxCenter', TAX_CENTER); } catch (error) { console.error(error); }
+  try { saved = await cloud.saveSettings('taxCenter', TAX_CENTER); } catch (error) { console.error(error); }
   if (!saved) {
     TAX_CENTER.businessExpenses = TAX_CENTER.businessExpenses.filter(e => e.id !== record.id);
     throw new Error('The write-off was not saved. Check your connection and try again.');
@@ -377,7 +378,7 @@ async function submitInventoryWriteOff() {
   }
   TAX_CENTER.businessExpenses.unshift(record);
   try {
-    const saved = await window._fbSaveSettings('taxCenter', TAX_CENTER);
+    const saved = await cloud.saveSettings('taxCenter', TAX_CENTER);
     if (!saved) throw new Error('Tax Centre settings save was rejected');
   } catch (error) {
     TAX_CENTER.businessExpenses = previousExpenses;

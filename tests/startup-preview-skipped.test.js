@@ -18,9 +18,9 @@ describe('startup preview with a book missing from the device', () => {
       books,
       storage: { fs_mode_global: 'true', fs_mode_harbour: 'true', fs_mode_lanterns: 'true' },
       overrides: {
-        _fbLoadModeFlags: () => server,
-        _fbPeekCachedCatalog: async () => JSON.parse(JSON.stringify(catalog)),
-        _fbPeekCachedBook: async (id) => { previewTried = true; return id === 'harbour' ? { stock: 77 } : null; },
+        loadStorageFlags: () => server,
+        peekCachedCatalog: async () => JSON.parse(JSON.stringify(catalog)),
+        peekCachedBook: async (id) => { previewTried = true; return id === 'harbour' ? { stock: 77 } : null; },
       },
     });
     const { states } = (await import('./helpers/app-names.js')).appNames(await import('../src/main.js'));

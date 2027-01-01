@@ -2,6 +2,7 @@
 // one checkout. Driven through the real app, like sale-recording-behaviour.
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { loadApp, makeBook } from './helpers/load-app.js';
+import { cloud } from '../src/data/cloud.js';
 
 const HARBOUR = 'harbour';
 const FABLE = 'fable';
@@ -57,8 +58,8 @@ describe('the register holds up at a busy fair', () => {
   it('records the sale straight away, even when the connection hangs', async () => {
     // A catalogue load that never answers — a fair with one bar of signal.
     const never = new Promise(() => {});
-    const original = win._fbLoadCatalog;
-    win._fbLoadCatalog = () => never;
+    const original = cloud.loadCatalog;
+    cloud.loadCatalog = () => never;
     try {
       fillCart({ [HARBOUR]: 2 });
       win.posConfirmSale(); // deliberately not awaited
@@ -67,7 +68,7 @@ describe('the register holds up at a busy fair', () => {
       expect(state(HARBOUR).hist[0]).toMatchObject({ qty: 2, chan: 'Book Fair' });
       expect(state(HARBOUR).stock).toBe(98);
     } finally {
-      win._fbLoadCatalog = original;
+      cloud.loadCatalog = original;
     }
   });
 
@@ -150,8 +151,8 @@ describe('register-only books', () => {
     // The guest title's tally save never answers — a connection that drops
     // mid-save. Every other catalogue save goes through.
     const never = new Promise(() => {});
-    const original = win._fbSaveCatalog;
-    win._fbSaveCatalog = (cat) => ((cat?._posExtra?.[id]?.sold || 0) > 0 ? never : original(cat));
+    const original = cloud.saveCatalog;
+    cloud.saveCatalog = (cat) => ((cat?._posExtra?.[id]?.sold || 0) > 0 ? never : original(cat));
     try {
       win.posSetCurrency('CAD');
       win.posUpdateQty(id, 1);
@@ -170,7 +171,7 @@ describe('register-only books', () => {
       expect(state(HARBOUR).hist).toHaveLength(1);
       expect(state(HARBOUR).hist[0]).toMatchObject({ qty: 1, chan: 'Book Fair' });
     } finally {
-      win._fbSaveCatalog = original;
+      cloud.saveCatalog = original;
     }
   });
 

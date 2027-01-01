@@ -1,7 +1,7 @@
 // Edits made on two devices at once — keeping the version the merge set aside.
 //
 // Why this exists: when a device saves a book and the cloud copy moved on since
-// it last looked, _fbSave three-way merges each part (src/lib/merge-state.js).
+// it last looked, saveBook three-way merges each part (src/lib/merge-state.js).
 // If the SAME record was changed on both sides, this device's version wins and
 // the other device's version is reported in `conflicts` — and until now that
 // report went to a 7-second toast and the console, then was gone for good. A
@@ -30,7 +30,7 @@ export const MAX_SYNC_CONFLICTS = 50;
 //
 // The merge compares whole rows, including fields the app recomputes from the
 // rows themselves after every merge (recomputeAfters() in core/recompute.js, which
-// window._normalizeMergedState runs on the merged state before it is saved).
+// cloud.finishMerge runs on the merged state before it is saved).
 // A difference confined to those fields is not an edit anybody made — it is
 // the two devices having done the arithmetic over different sets of rows, and
 // the recompute has already overwritten both versions with the right answer.

@@ -115,31 +115,32 @@ describe('sandbox cloud', () => {
     const realNew = vi.fn();
     const signIn = () => 'real sign-in';
     const target = {
-      _fbSave: realSave, _fbSomethingAddedLater: realNew, _fbWatchSomethingNew: vi.fn(),
-      _fbSignInWithGoogle: signIn, _fbAuth: { real: true },
+      saveBook: realSave, somethingAddedLater: realNew, watchSomethingNew: vi.fn(),
+      signInWithGoogle: signIn, auth: { real: true }, desk: { push: realNew }, finishMerge: null,
     };
     installSandboxBackend(target, memoryStorage());
-    await target._fbSave('b', '{}');
-    await target._fbSomethingAddedLater('x');
+    await target.saveBook('b', '{}');
+    await target.somethingAddedLater('x');
     expect(realSave).not.toHaveBeenCalled();
     expect(realNew).not.toHaveBeenCalled();
-    expect(typeof target._fbWatchSomethingNew(() => {})).toBe('function');
-    expect(target._fbSignInWithGoogle).toBe(signIn);
-    expect(target._fbAuth).toEqual({ real: true });
+    expect(typeof target.watchSomethingNew(() => {})).toBe('function');
+    expect(target.signInWithGoogle).toBe(signIn);
+    expect(target.auth).toEqual({ real: true });
+    expect(target.desk).toBeUndefined(); // the assistant's own records are real ones
   });
 
   it('starts from the sample catalogue and keeps what is saved on the device', async () => {
     const store = createNamespacedStorage(memoryStorage());
     const b = createSandboxBackend(store);
-    const catalog = await b._fbLoadCatalog();
+    const catalog = await b.loadCatalog();
     expect(Object.keys(catalog)).toEqual([SAMPLE_BOOK_ID]);
     expect(catalog[SAMPLE_BOOK_ID].isTest).toBeUndefined();
-    expect(await b._fbLoad(SAMPLE_BOOK_ID)).toBeNull();
-    expect(await b._fbSave(SAMPLE_BOOK_ID, '{"stock":3}')).toEqual({ ok: true, merged: false });
-    expect(await b._fbLoad(SAMPLE_BOOK_ID)).toBe('{"stock":3}');
-    expect(await b._fbSaveSettings('taxCenter', { a: 1 })).toBe(true);
-    expect(await b._fbLoadSettings('taxCenter')).toEqual({ a: 1 });
-    expect(await b._fbLoadSettings('notifyEndpoint')).toBeNull();
+    expect(await b.loadBook(SAMPLE_BOOK_ID)).toBeNull();
+    expect(await b.saveBook(SAMPLE_BOOK_ID, '{"stock":3}')).toEqual({ ok: true, merged: false });
+    expect(await b.loadBook(SAMPLE_BOOK_ID)).toBe('{"stock":3}');
+    expect(await b.saveSettings('taxCenter', { a: 1 })).toBe(true);
+    expect(await b.loadSettings('taxCenter')).toEqual({ a: 1 });
+    expect(await b.loadSettings('notifyEndpoint')).toBeNull();
   });
 });
 
@@ -154,11 +155,10 @@ describe('wiring', () => {
   });
 
   it('swaps the cloud functions after they are all defined', () => {
-    const install = firebase.indexOf('installSandboxBackend(window');
-    const lastDef = firebase.lastIndexOf('window._fb');
-    expect(install).toBeGreaterThan(0);
-    expect(firebase.indexOf('window._fbReady = true')).toBeGreaterThan(install);
-    // Nothing defined after the swap would escape it.
-    expect(lastDef).toBeLessThan(firebase.indexOf('window._fbReady = true') + 1);
+    const install = firebase.indexOf('installSandboxBackend(cloud');
+    expect(install).toBeGreaterThan(firebase.indexOf('connectCloud(firebaseCloud)'));
+    expect(firebase.indexOf('cloud.ready = true')).toBeGreaterThan(install);
+    // Nothing put behind the door after the swap would escape it.
+    expect(firebase.match(/connectCloud\(/g)).toHaveLength(1);
   });
 });

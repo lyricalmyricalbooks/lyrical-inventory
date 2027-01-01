@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readOldCopyCached } from '../src/lib/old-copy-cache.js';
+import { cloudSource } from './helpers/cloud-source.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
@@ -60,9 +61,9 @@ describe('old-storage copy cache (Storage check)', () => {
     await expect(readOldCopyCached('b1', { readTs, readFull: async () => null, cache: memoryCache() })).rejects.toThrow('offline');
   });
 
-  it('is what _fbReadOldBookCopy uses', () => {
-    const src = read('src/firebase.js');
-    const start = src.indexOf('window._fbReadOldBookCopy = async');
+  it('is what readOldBookCopy uses', () => {
+    const src = cloudSource;
+    const start = src.indexOf('export const readOldBookCopy = async');
     const body = src.slice(start, src.indexOf('\n};', start));
     expect(body).toMatch(/readOldCopyCached\(/);
     expect(body).toMatch(/\/ts`/);
@@ -70,7 +71,7 @@ describe('old-storage copy cache (Storage check)', () => {
 });
 
 describe('writes skipped when nothing changed', () => {
-  const src = read('src/firebase.js');
+  const src = cloudSource;
 
   it('a merged setting unchanged since it was loaded or saved is not re-sent', () => {
     const start = src.indexOf('async function writeMergedSetting(');
@@ -81,7 +82,7 @@ describe('writes skipped when nothing changed', () => {
   });
 
   it('the book-owner map is only written when the server copy differs', () => {
-    const start = src.indexOf('window._fbSaveBookOwners = async');
+    const start = src.indexOf('export const saveBookOwners = async');
     const body = src.slice(start, src.indexOf('\n};', start));
     expect(body).toMatch(/getDocFromServer\(doc\(fs, 'settings', 'bookOwners'\)\)/);
     expect(body).toMatch(/if \(!same\) await setDoc\(doc\(fs, 'settings', 'bookOwners'\), clean\)/);
@@ -93,8 +94,8 @@ describe('legacy open-call migration reads nothing of its own', () => {
     const oc = read('src/features/opencall.js');
     const start = oc.indexOf('async function migrateLegacyOpenCalls(');
     const body = oc.slice(start, oc.indexOf('\n}\n', start));
-    expect(body).not.toMatch(/_fbLoad\(/);
-    expect(body).not.toMatch(/_fbSave\(/);
+    expect(body).not.toMatch(/cloud\.loadBook\(/);
+    expect(body).not.toMatch(/cloud\.saveBook\(/);
     const load = oc.slice(oc.indexOf('async function loadOpenCalls('), oc.indexOf('async function _persistOpenCalls('));
     expect(load).not.toMatch(/migrateLegacyOpenCalls\(/);
     const main = read('src/app/load-books.js');

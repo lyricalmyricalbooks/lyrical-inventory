@@ -18,6 +18,7 @@ import { bankHealthAlert, banksNeedingYou, bankWantsLogin } from './bank-health.
 import { dismissAppAlert, pushAppAlert } from './app-alert.js';
 import { integrationBackoffMs, noteIntegrationFailure, noteIntegrationSuccess } from './integration-watch.js';
 import { browserWatchState, dueForCheck, effectiveInterval, startWatch } from './watch-schedule.js';
+import { readJson, writeJson } from '../data/device.js';
 
 export const SUB_MONITOR_INTERVAL_MS = 3 * 60 * 60 * 1000;
 const SUB_MONITOR_TICK_MS = 30 * 60 * 1000;
@@ -29,18 +30,11 @@ let busy = false;
 let started = false;
 
 function readLocalJson(key) {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(key) || 'null');
-    return parsed && typeof parsed === 'object' ? parsed : null;
-  } catch (_) {
-    return null;
-  }
+  return readJson(key, null);
 }
 
 function writeLocalJson(key, value) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch (_) { /* private mode or quota full */ }
+  writeJson(key, value);
 }
 
 /** Last recorded live monitoring status on this device. */

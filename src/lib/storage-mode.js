@@ -14,7 +14,7 @@ import { LIST_PARTS, insertRow, keyRows, splitState, stitchState } from './merge
  *             or the book is already there)
  *   'adopt'   move it: it has no Firestore copy, so its old-storage records
  *             are copied across, checked against the old copy (compareCopies)
- *             and only then is the book switched over (_fbAdoptBook)
+ *             and only then is the book switched over (adoptBook)
  *   'kept'    both storages hold a copy (a book moved back by hand long ago):
  *             copying either way could lose the newer one, so leave it
  *   'unknown' the Firestore copy couldn't be checked (offline): try next time

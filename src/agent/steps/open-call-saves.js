@@ -3,7 +3,7 @@ import { hasBackend } from '../../lib/cloud-api.js';
 import { _isCustomerSuppressed } from '../../features/customers.js';
 import { escapeHtml } from '../../lib/html.js';
 import { newContributor, ocApplyProposal, ocMergeTemplate, ocOutboxKey, ocProposalKey } from '../../lib/opencall.js';
-import { storageRead } from '../../lib/safe-storage.js';
+import { storageGet, storageRead } from '../../data/device.js';
 import { parseMarkdownToHtml } from '../../lib/markdown.js';
 import { keyOf, plural } from './frame.js';
 import { EMAILS, callOf, named, partOf, sortOutEmail, sortOutQueue, stageKey } from './open-call.js';
@@ -19,7 +19,7 @@ function facts() {
   const oc = page();
   if (!oc) return null;
   return {
-    data: oc.ocNow_(), now: Date.now(), date: storageRead('lm-oc-last-deadline') || '', schedule: oc._ocScheduleCache(), everyChoices: EVERY,
+    data: oc.ocNow_(), now: Date.now(), date: storageGet('lm-oc-last-deadline'), schedule: oc._ocScheduleCache(), everyChoices: EVERY,
     canMail: hasBackend('mail', sheetsUrl), canRead: hasBackend('gmail', sheetsUrl), isSuppressed: _isCustomerSuppressed,
     templates(p) { oc.ocEnsureTemplates_(p); return p.templates; },
     eligible: (p, key) => oc.ocBulkEligible_(p, key, false),
@@ -60,7 +60,7 @@ async function sendEach(jobs, sendOne, onStep) {
   const left = jobs.length - sent - failed;
   return done(failed ? `${sent} of ${jobs.length} went. ${plural(failed, 'email')} did not: ${why}${left ? `. ${left} ${left === 1 ? 'was' : 'were'} not tried.` : ''}` : '');
 }
-const replyTo = () => storageRead('lm-oc-replyto') || '';
+const replyTo = () => storageGet('lm-oc-replyto');
 const mergeWith = (p, c, t, date) => ({ subject: ocMergeTemplate(t.subject, c, { project: p.title, date }), body: ocMergeTemplate(t.body, c, { project: p.title, date }), replyTo: replyTo() });
 
 const does = {

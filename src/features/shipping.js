@@ -17,6 +17,7 @@
 // The cycle with main.js is safe for the reason set out in
 // tests/features-boundary.test.js: nothing here runs at module-evaluation
 // time. eslint's no-undef, an error in CI, keeps the import list below honest.
+import { askScript } from '../data/sheet-script.js';
 import { callCloud, hasBackend, isCloudRoute } from '../lib/cloud-api.js';
 import { HAND_LABEL_ORIENTATION_KEY, buildHandLabelDocument, returnLines, wireHandLabel } from '../lib/hand-label.js';
 import { activeBook, BOOK_LIST, BOOKS, getAllStores, getBook, getState, states } from '../core/store.js';
@@ -34,7 +35,7 @@ import {
 import { fmtD, roundCents } from '../lib/money.js';
 import { bigCartelOrderLines } from '../lib/bigcartel-ledger-gap.js';
 import { registerActions, registeredActions } from '../lib/actions.js';
-import { storageRead } from '../lib/safe-storage.js';
+import { storageRead } from '../data/device.js';
 import { setOrderShipped } from './shipping-orders.js';
 import { loadShippoIncotermPreference, updateShippoCustomsTotalHint } from './customs.js';
 import { openChitChatsLabelHandler, recoverChitChatsRecords, requestChitChatsRefundHandler } from './chitchats.js';
@@ -189,10 +190,7 @@ async function backfillShipping() {
     if (isCloudRoute('gmail')) {
       parsed = await callCloud('gmail', 'scangmail', { daysBack });
     } else {
-      const destUrl = sheetsUrl + (sheetsUrl.includes('?') ? '&' : '?') + 'action=scanGmail&daysBack=' + daysBack;
-      const res = await fetch(destUrl, { method: 'GET', mode: 'cors' });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      parsed = await res.json();
+      parsed = await askScript(sheetsUrl, 'scanGmail', { daysBack });
     }
     if (!parsed || !parsed.ok) throw new Error(parsed?.error || 'Server returned failure');
   } catch (e) {
@@ -255,7 +253,6 @@ async function backfillShipping() {
           // and a later void would subtract an amount that was never added.
           const delta = roundCents(Number(h.qty) * (netPrice - (Number(h.price) || 0)));
           st.revenue = roundCents((Number(st.revenue) || 0) + delta);
-          if (!st.chStats) st.chStats = {};
           if (!st.chStats.Website) st.chStats.Website = { txns: 0, units: 0, revenue: 0 };
           st.chStats.Website.revenue = roundCents((Number(st.chStats.Website.revenue) || 0) + delta);
           h.price = netPrice;
@@ -370,7 +367,7 @@ function printShippingLabel() {
   const origin = savedShippingOrigin();
   const fallbackFrom = [origin.name || 'Sender', origin.street1 || '', [origin.city, origin.state, origin.zip].filter(Boolean).join(' '), origin.country || 'Canada'].filter(Boolean);
   let orientation = 'portrait';
-  try { orientation = localStorage.getItem(HAND_LABEL_ORIENTATION_KEY) || 'portrait'; } catch (_) { /* private mode */ }
+  orientation = storageRead(HAND_LABEL_ORIENTATION_KEY) || 'portrait';
   const doc = buildHandLabelDocument({
     to: {
       name: h.shipName, addr1: h.shipAddr1, addr2: h.shipAddr2, city: h.shipCity,

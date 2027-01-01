@@ -22,7 +22,7 @@ import {
 import { checkMarketCards, describeMarketCards } from '../lib/market-card-check.js';
 import { describeMarketDay, latestMarketDay, summariseMarketDay } from '../lib/market-day.js';
 import { fmt, getSym } from '../lib/money.js';
-import { storageRead } from '../lib/safe-storage.js';
+import { storageGet, storageRead, storageSet } from '../data/device.js';
 import { stripeOrderNumber } from '../lib/stripe-sale-defaults.js';
 import { SYNC_TONES } from '../lib/sync-status.js';
 import { browserWatchState, dueForCheck, effectiveInterval, startWatch } from '../lib/watch-schedule.js';
@@ -78,11 +78,11 @@ function notifyDeviceInvoicePayment(said, firstInvoiceId) {
 }
 
 function readStripeInvoiceStamp() {
-  try { return Number(storageRead(STRIPE_INVOICE_LAST_KEY)) || 0; } catch (_) { return 0; }
+  return Number(storageRead(STRIPE_INVOICE_LAST_KEY)) || 0;
 }
 
 function writeStripeInvoiceStamp(at) {
-  try { localStorage.setItem(STRIPE_INVOICE_LAST_KEY, String(at)); } catch (_) { /* private mode */ }
+  storageSet(STRIPE_INVOICE_LAST_KEY, String(at));
 }
 
 /**
@@ -420,7 +420,7 @@ function showMarketDaySummaryIfDue() {
   const rows = [];
   Object.entries(states).forEach(([bookId, st]) => (st?.hist || []).forEach(entry => rows.push({ bookId, entry })));
   let shownFor = '';
-  try { shownFor = storageRead(MARKET_DAY_SHOWN_KEY) || ''; } catch (_) { /* storage blocked */ }
+  shownFor = storageGet(MARKET_DAY_SHOWN_KEY);
   const day = latestMarketDay(rows, { today: today(), shownFor });
   if (!day) return;
   // Scanning every book's history for recorded charges is the costly part, so
@@ -435,7 +435,7 @@ function showMarketDaySummaryIfDue() {
     unmatched,
   });
   const said = describeMarketDay(summary);
-  try { localStorage.setItem(MARKET_DAY_SHOWN_KEY, day); } catch (_) { /* storage blocked */ }
+  storageSet(MARKET_DAY_SHOWN_KEY, day);
   if (!said.count) return;
   // Register and reader side by side. Only when Stripe is connected: without
   // it every card sale would look like one with no payment behind it.

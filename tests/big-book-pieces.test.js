@@ -1,17 +1,18 @@
 // A book whose sales history outgrows one cloud record (Firestore's 1 MiB)
 // keeps saving: the history is stored in pieces and read back whole.
 //
-// Runs the real save path end to end (saveState in main.js, _fbSave / _fbLoad
-// / _fbWatch in firebase.js) against an in-memory Firestore.
+// Runs the real save path end to end (saveState in main.js, saveBook / loadBook
+// / watchBook in data/firebase/books.js) against an in-memory Firestore.
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { createFakeFirestore } from './helpers/fake-firestore.js';
 import { loadApp, makeBook } from './helpers/load-app.js';
 import { CHUNKED, ONE_RECORD_BYTES, textsFromDocs, utf8Bytes } from '../src/lib/stored-chunks.js';
+import { cloud } from '../src/data/cloud.js';
 
 const BOOK = 'harbour';
 const store = createFakeFirestore();
 let app;
-let kept; // the real firebase.js functions, kept before the harness swaps in fakes
+let kept; // the real functions, kept before the harness swaps in fakes
 
 // A website order with its shipping details, about 600 bytes stored.
 const webRow = (id) => ({
@@ -34,9 +35,10 @@ const histHead = () => store.docs.get(`books/${BOOK}/data/hist`);
 beforeAll(async () => {
   store.install();
   await import('../src/firebase.js');
-  kept = { save: window._fbSaveBackupSnapshot, load: window._fbLoadBackupSnapshot, del: window._fbDeleteBackupSnapshot, publish: window._fbPublishWebsiteLink };
+  kept = { save: cloud.saveBackupSnapshot, load: cloud.loadBackupSnapshot, del: cloud.deleteBackupSnapshot, publish: cloud.publishWebsiteLink };
   const real = {};
-  for (const k of ['_fbSave', '_fbLoad', '_fbWatch', '_fbBaseFor', '_fbDeleteBook']) real[k] = window[k];
+  for (const k of ['saveBook', 'loadBook', 'watchBook', 'baseFor', 'deleteBook']) real[k] = cloud[k];
+  cloud.moveApp(); cloud.setBookMoved(BOOK, true); // every record is in the newer storage
   app = await loadApp({ books: [makeBook({ id: BOOK })], overrides: real });
 }, 30000);
 
@@ -62,7 +64,7 @@ describe('a sales history bigger than one cloud record', () => {
     }
     expect(cloudHist()).toEqual(hist);
 
-    const loaded = JSON.parse(await window._fbLoad(BOOK));
+    const loaded = JSON.parse(await cloud.loadBook(BOOK));
     expect(loaded.hist).toEqual(hist);
   }, 30000);
 
@@ -115,12 +117,12 @@ describe('a sales history bigger than one cloud record', () => {
   it('refuses to load a history with a piece missing rather than showing half of it', async () => {
     await app.resetBook(BOOK, { hist: bigHistory() });
     store.docs.delete(`books/${BOOK}/data/hist@2`);
-    await expect(window._fbLoad(BOOK)).rejects.toThrow(/Piece 2 of/);
+    await expect(cloud.loadBook(BOOK)).rejects.toThrow(/Piece 2 of/);
   }, 30000);
 
   it('removes every piece when the book is deleted', async () => {
     await app.resetBook(BOOK, { hist: bigHistory() });
-    await window._fbDeleteBook(BOOK);
+    await cloud.deleteBook(BOOK);
     expect(docIds()).toEqual([]);
   }, 30000);
 });
@@ -130,19 +132,13 @@ describe('a system backup bigger than one cloud record', () => {
 
   it('saves in pieces, reads back whole, and deletes every piece', async () => {
     const real = kept;
-    const was = window._useFirestoreGlobal;
-    window._useFirestoreGlobal = () => true;
-    try {
-      await real.save('sb-1', snapshot);
-      const ids = [...store.docs.keys()].filter(k => k.startsWith('backups/')).sort();
-      expect(ids.length).toBeGreaterThan(2);
-      expect(store.docs.get('backups/sb-1')).toMatchObject({ data: CHUNKED });
-      expect(await real.load('sb-1')).toEqual(snapshot);
-      await real.del('sb-1');
-      expect([...store.docs.keys()].filter(k => k.startsWith('backups/'))).toEqual([]);
-    } finally {
-      window._useFirestoreGlobal = was;
-    }
+    await real.save('sb-1', snapshot);
+    const ids = [...store.docs.keys()].filter(k => k.startsWith('backups/')).sort();
+    expect(ids.length).toBeGreaterThan(2);
+    expect(store.docs.get('backups/sb-1')).toMatchObject({ data: CHUNKED });
+    expect(await real.load('sb-1')).toEqual(snapshot);
+    await real.del('sb-1');
+    expect([...store.docs.keys()].filter(k => k.startsWith('backups/'))).toEqual([]);
   }, 30000);
 });
 
@@ -152,10 +148,9 @@ describe('the website link for a book whose history is in pieces', () => {
     expect(histHead().chunks).toBeGreaterThan(1);
     store.docs.set('settings/catalog', { data: JSON.stringify({ [BOOK]: { title: 'Harbour Lights', price: 40 } }) });
     const auth = globalThis.__firebaseStub.auth;
-    const was = { user: auth.currentUser, pub: window.IS_PUBLISHER, global: window._useFirestoreGlobal };
+    const was = { user: auth.currentUser, pub: window.IS_PUBLISHER };
     auth.currentUser = { email: 'publisher@example.com' };
     window.IS_PUBLISHER = true;
-    window._useFirestoreGlobal = () => true;
     try {
       const res = await kept.publish({ bookIds: [BOOK] });
       expect(res.unavailable).toEqual([]);
@@ -164,7 +159,6 @@ describe('the website link for a book whose history is in pieces', () => {
     } finally {
       auth.currentUser = was.user;
       window.IS_PUBLISHER = was.pub;
-      window._useFirestoreGlobal = was.global;
     }
   }, 30000);
 });

@@ -11,14 +11,15 @@ import { BANK_CHECK_INTERVAL_MS, bankHealthAlert, banksNeedingYou } from './bank
 import { dismissAppAlert, pushAppAlert } from './app-alert.js';
 import { integrationBackoffMs, noteIntegrationFailure, noteIntegrationSuccess } from './integration-watch.js';
 import { browserWatchState, dueForCheck, effectiveInterval, startWatch } from './watch-schedule.js';
+import { storageRead, storageSet } from '../data/device.js';
 
 const STAMP_KEY = 'lm-bank-health-checked';
 let deps = null;
 let busy = false;
 let started = false;
 
-const readStamp = () => { try { return Number(localStorage.getItem(STAMP_KEY)) || 0; } catch (_) { return 0; } };
-const writeStamp = (at) => { try { localStorage.setItem(STAMP_KEY, String(at)); } catch (_) { /* private mode */ } };
+const readStamp = () => { return Number(storageRead(STAMP_KEY)) || 0; };
+const writeStamp = (at) => { storageSet(STAMP_KEY, String(at)); };
 
 /**
  * One check. Returns the banks that need the publisher, or null when it didn't

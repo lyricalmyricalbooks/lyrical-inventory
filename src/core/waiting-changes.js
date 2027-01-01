@@ -7,15 +7,16 @@ import { TEST_PROFILE_ACTIVE } from '../test-profile-boot.js';
 import { BOOKS } from './store.js';
 import { liveBaseFor } from './cloud-copy.js';
 import { shown } from './saving-screen.js';
+import { getLocalStorage, getSessionStorage } from '../data/device.js';
 import { createSyncOverflowStore } from '../lib/sync-queue-overflow.js';
 import {
-  getLocalStorage, getSyncTabId, isOrphanQueueKey, loadSyncQueue, markTabAlive, markTabGone, persistSyncQueue, queueKeyFor,
+  getSyncTabId, isOrphanQueueKey, loadSyncQueue, markTabAlive, markTabGone, persistSyncQueue, queueKeyFor,
   readOrphanQueues, releaseOrphanKeys, SYNC_TAB_HEARTBEAT_MS,
 } from '../lib/sync-queue-store.js';
 
 /** @typedef {{ bookId: string, state: any, ts: number, base?: any, qid?: string, after?: string, adopted?: boolean, retryAt?: number }} WaitingChange */
 
-const SYNC_TAB_ID = getSyncTabId((() => { try { return window.sessionStorage; } catch (_) { return null; } })(), getLocalStorage());
+const SYNC_TAB_ID = getSyncTabId(getSessionStorage(), getLocalStorage());
 const QUEUE_KEY = queueKeyFor(SYNC_TAB_ID);
 // Loaded through a guard: an unreadable stored queue (or storage that throws on
 // access) used to throw right here, at module load, and the app never started.
@@ -43,10 +44,7 @@ export function whenChangesWait(fn) { send = fn; }
 
 // The queue kept in IndexedDB when localStorage is full (sync-queue-overflow.js).
 // The Test Profile gets its own, as it gets its own localStorage.
-const overflow = createSyncOverflowStore(
-  typeof indexedDB === 'undefined' ? undefined : indexedDB,
-  TEST_PROFILE_ACTIVE ? 'lm-sync-overflow-test' : 'lm-sync-overflow',
-);
+const overflow = createSyncOverflowStore(undefined, TEST_PROFILE_ACTIVE ? 'lm-sync-overflow-test' : 'lm-sync-overflow');
 /** Where this tab's queue lives in IndexedDB: 'none', 'pending' (a write is on
  *  its way) or 'stored' (localStorage was full, so it is kept there instead). */
 let overflowState = 'none';

@@ -175,7 +175,10 @@ describe('Sheets delivery queue (core/sheet-queue.js)', () => {
     expect(persist).not.toBeNull();
     // A full localStorage used to throw out of the delivery loop before it
     // could release its lock, stopping Sheets syncing for the whole session.
-    expect((persist[0].match(/try \{/g) || []).length).toBeGreaterThanOrEqual(2);
+    // Both go through the door to this device's storage, which says "not kept" instead of throwing (device-storage.test.js).
+    expect((persist[0].match(/writeJson\(/g) || []).length).toBeGreaterThanOrEqual(2);
+    expect(persist[0]).not.toMatch(/localStorage\./);
+    expect(persist[0]).toMatch(/if \(writeJson\(SHEETS_QUEUE_KEY, _sheetsQueue\)\) \{[\s\S]*\} else \{[\s\S]*storage is full/);
   });
 
   it('never reports an unconfirmable no-cors send as Written', () => {

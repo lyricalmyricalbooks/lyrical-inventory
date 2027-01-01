@@ -11,7 +11,7 @@ await rig.run(async () => {
     card('website-price', { area: 'catalog', bookId: 'harbour', reason: 'Change the price of Harbour Lights.' }, { edits: [{ target: 'book', id: 'harbour', bookId: 'harbour', field: 'listPrice', value: '26', was: '24' }] });
     card('website-stock', { area: 'stock', bookId: 'harbour', reason: '20 more copies arrived from the printer.' });
     card('website-todo', { area: 'other', bookId: '', reason: 'Count the shelf before the fair.' });
-    window.agentCloud = {
+    window.__shotsDoor.desk = {
       async pull() { return [...rows.values()]; },
       async push(uid, record, proposal) {
         if (proposal && rows.get(proposal.id)?.payload !== proposal.payload) throw Error('Stale proposal');

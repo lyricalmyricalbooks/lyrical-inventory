@@ -95,7 +95,7 @@ describe('record-payout form markup', () => {
   });
 
   it('never renders the record/edit form for an author', () => {
-    // artistPayouts is not author-writable in firestore.rules, and _fbSave
+    // artistPayouts is not author-writable in firestore.rules, and saveBook
     // commits every dirty part as one batch — an author using this form would
     // queue a permission-denied write forever.
     const fn = mainJs.match(/function getPayoutFormHtml\([\s\S]*?\n\}/)[0];

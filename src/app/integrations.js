@@ -1,7 +1,7 @@
 // The connected services in Settings: which sections are folded, and Check now.
 import { BOOKS } from '../core/store.js';
 import { exposeToPage } from '../lib/actions.js';
-import { storageRead, storageSet } from '../lib/safe-storage.js';
+import { storageRead, storageSet } from '../data/device.js';
 import { refreshBigCartelOrdersIfDue } from '../features/bigcartel.js';
 import { receipts } from '../features/receipts-door.js';
 import { shippingScreen } from '../features/shipping-door.js';

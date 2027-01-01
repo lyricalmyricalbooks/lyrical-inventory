@@ -12,7 +12,7 @@ import { registerActions } from '../lib/actions.js';
 import { escapeHtml } from '../lib/html.js';
 import { confirmDialog } from '../lib/modal.js';
 import { roundCents } from '../lib/money.js';
-import { storageRead, storageSet } from '../lib/safe-storage.js';
+import { readJson, storageSet } from '../data/device.js';
 import {
   CHECK_GROUPS, FAIR_SHEETS, WHY_EXTRA, WHY_MISSING, comeHome, copyPlan, countBack, fairDates, fairPhase, fairSales, goingIds, lastFair, newId, newPlan,
   normalizePlan, packTotals, packWarnings, pickPlan, plansToCopy, soldLastTime, suggestCopies, tripsToPlan,
@@ -62,7 +62,7 @@ const typedNumber = (v) => Number(String(v).replace(',', '.').replace(/[^\d.]/g,
 
 // ── WHICH FAIR ──────────────────────────────────────────────────────────
 function openId() {
-  try { const v = JSON.parse(storageRead(OPEN_KEY) || 'null'); return v?.day === today() ? v.id : ''; } catch { return ''; }
+  const v = readJson(OPEN_KEY, null); return v?.day === today() ? v.id : '';
 }
 function remember(id) { storageSet(OPEN_KEY, JSON.stringify({ id, day: today() })); }
 

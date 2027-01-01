@@ -1,6 +1,7 @@
 // The practice starts only when the owner presses for it: nothing here may ask the AI by itself (the owner's standing
 // instruction, 24 December 2026). A repeat is kept beside the last result ("practice-again") and takes its place only when
 // it is finished, so the assistant carries on meanwhile. If it fails, the assistant rests: it answers, and prepares nothing.
+import { getLocalStorage } from '../data/device.js';
 import { aiOff, aiOffError } from '../lib/ai-switch.js';
 import { callCloud } from '../lib/cloud-api.js';
 import { INTEL_TOOL_SCHEMAS } from '../lib/publisher-intel-tools.js';
@@ -17,7 +18,7 @@ const PRINT = typeof __AGENT_PRINT__ === 'undefined' ? '' : __AGENT_PRINT__;
  * host: { uid, signal, get(id), records(), save(record), ai() → { model, location } or null, ready(), websiteOn(),
  * context() (the planner's), intelContext(), entriesContext() (what an entry is checked against), aiName, changed(), ended() }.
  */
-export function createPractising(host, { storage = localStorage, now = () => Date.now(), online = () => navigator.onLine, print = PRINT, load = () => import('./practice.js') } = {}) {
+export function createPractising(host, { storage = getLocalStorage(), now = () => Date.now(), online = () => navigator.onLine, print = PRINT, load = () => import('./practice.js') } = {}) {
   const looks = recentLooks(host.uid, storage);
   let going = null;
   const lessons = () => lessonsOf(host.records());

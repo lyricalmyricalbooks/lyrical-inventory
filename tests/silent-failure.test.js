@@ -3,48 +3,48 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { extractDecl } from './helpers/extract-decl.js';
+import { cloudSource } from './helpers/cloud-source.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
-const firebaseJs = fs.readFileSync(path.join(root, 'src/firebase.js'), 'utf8');
 
 // An author records a sale, the write fails, and the app says "✓ Order
 // submitted for approval". The log records a success, an email goes to the
 // publisher announcing the submission, and the sale exists nowhere. That is
 // what these guard against.
 //
-// src/firebase.js imports from gstatic and connects on load, so it cannot be
+// src/data/firebase/ imports from gstatic and connects on load, so it is not
 // imported here. For the two functions whose entire contract is "does the
 // failure escape", the source is the only place to assert it — and a source
 // assertion is adequate for exactly that question, where it would not be for
 // asserting behaviour.
 function bodyOf(name) {
-  const start = firebaseJs.indexOf(`window.${name} = async (`);
-  if (start === -1) throw new Error(`${name} not found in src/firebase.js`);
-  const end = firebaseJs.indexOf('\n};', start);
+  const start = cloudSource.indexOf(`export const ${name} = async (`);
+  if (start === -1) throw new Error(`${name} not found in src/data/firebase/`);
+  const end = cloudSource.indexOf('\n};', start);
   if (end === -1) throw new Error(`no close for ${name}`);
-  return firebaseJs.slice(start, end);
+  return cloudSource.slice(start, end);
 }
 
-describe('_fbSubmitActivity propagates failure', () => {
+describe('submitActivity propagates failure', () => {
   it('rethrows so the callers\' error handling can run', () => {
     // Both call sites in main.js already had a catch that toasts and reports.
     // While this swallowed, none of it was reachable.
-    const body = bodyOf('_fbSubmitActivity');
+    const body = bodyOf('submitActivity');
     expect(body).toMatch(/catch[\s\S]*throw e;/);
   });
 });
 
 describe('settings writes report whether they landed', () => {
-  it('_fbSaveSettings returns false and toasts on failure', () => {
-    const body = bodyOf('_fbSaveSettings');
+  it('saveSettings returns false and toasts on failure', () => {
+    const body = bodyOf('saveSettings');
     expect(body).toMatch(/catch[\s\S]*showToast/);
     expect(body).toMatch(/catch[\s\S]*return false;/);
     expect(body).toMatch(/return true;/);
   });
 
-  it('_fbSaveCatalog returns false and toasts on failure', () => {
-    const body = bodyOf('_fbSaveCatalog');
+  it('saveCatalog returns false and toasts on failure', () => {
+    const body = bodyOf('saveCatalog');
     expect(body).toMatch(/catch[\s\S]*showToast/);
     expect(body).toMatch(/catch[\s\S]*return false;/);
     expect(body).toMatch(/return true;/);

@@ -53,7 +53,7 @@ await rig.run(async () => {
   const visit = async () => {
     await page.evaluate(() => {
       const rows=new Map();
-      window.agentCloud={
+      window.__shotsDoor.desk={
         async pull(){return [...rows.values()];},
         async push(uid,record,proposal){
           if(proposal && rows.get(proposal.id)?.payload!==proposal.payload)throw Error('Stale proposal');
@@ -129,11 +129,11 @@ await rig.run(async () => {
   // Another account on the same device, then the first one again: each sees only its own work.
   const as=async(uid)=>{
     await page.evaluate((id)=>{
-      const own=(window.__clouds||={mine:window.agentCloud});
+      const own=(window.__clouds||={mine:window.__shotsDoor.desk});
       own[id]||=(()=>{const rows=new Map();return {async pull(){return [...rows.values()];},async push(_u,r){const next={id:r.id,revision:r.revision+1,payload:r.payload};rows.set(r.id,next);return next;}};})();
-      window.__first||=window._fbAuth.currentUser;
-      window._fbAuth.currentUser=id==='mine'?window.__first:{...window.__first,uid:id};
-      window.agentCloud=own[id];
+      window.__first||=window.__shotsDoor.auth.currentUser;
+      window.__shotsDoor.auth.currentUser=id==='mine'?window.__first:{...window.__first,uid:id};
+      window.__shotsDoor.desk=own[id];
       window.shopAgent.dispose();
       window.switchTab('dashboard');
       window.switchTab('intel');

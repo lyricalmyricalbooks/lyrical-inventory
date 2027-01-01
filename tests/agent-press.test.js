@@ -1,6 +1,7 @@
 // The named buttons: what a card says, that only the press it was drawn for does anything, and that it is done once.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadApp, makeBook } from './helpers/load-app.js';
+import { cloud } from '../src/data/cloud.js';
 
 let app; let intel; let rules; let rec; let customers; let sent; let answer; let claims; let results;
 const M = () => app.main;
@@ -26,14 +27,14 @@ const press = async (b, card = drawn(b)) => {
 const refusal = async (args, more) => (await prepare(args, more)).error || '';
 
 beforeAll(async () => {
-  app = await loadApp({ books: [makeBook({ id: 'night', title: 'Night Walks', author: 'Ada Quill', currency: 'CA$' }), makeBook({ id: 'gone', title: 'Old Zine' })], overrides: { _fbReadBackendRoutes: async () => ({ mail: 'cloud' }) } });
+  app = await loadApp({ books: [makeBook({ id: 'night', title: 'Night Walks', author: 'Ada Quill', currency: 'CA$' }), makeBook({ id: 'gone', title: 'Old Zine' })], overrides: { readBackendRoutes: async () => ({ mail: 'cloud' }) } });
   intel = await import('../src/features/intel.js');
   rules = await import('../src/agent/press-rules.js');
   rec = await import('../src/agent/record-entries.js');
   customers = await import('../src/features/customers.js');
   window.jspdf = { jsPDF: class {} };
   window.html2canvas = async () => { throw new Error('no canvas in tests'); };
-  window._fbSaveSettings = async () => true;
+  cloud.saveSettings = async () => true;
 }, 30000);
 beforeEach(async () => {
   await app.resetBook('night', { hist: [], ledger: [], stores: [{ id: 7, name: 'Corner Books', rate: 40 }], invoices: [invoice()], artistPayouts: [], expenses: [] });

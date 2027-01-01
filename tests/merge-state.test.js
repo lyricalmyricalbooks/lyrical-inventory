@@ -281,11 +281,11 @@ describe('mergePart dispatch', () => {
 
 // ── assembleParts ───────────────────────────────────────────────────────────
 //
-// _fbLoad and _fbWatch now read the whole books/{id}/data collection in one
+// loadBook and watchBook now read the whole books/{id}/data collection in one
 // call instead of eight per-document reads, so neither of them gets a snapshot
 // per expected part any more — they get whichever documents exist. This is the
 // piece that turns that sparse set back into a full state, and it is the only
-// part of that change that can be tested without a live Firestore: firebase.js
+// part of that change that can be tested without a live Firestore: data/firebase/
 // imports from gstatic and connects on load, so the suite cannot import it.
 describe('assembleParts', () => {
   it('covers metadata plus every list part, in stitch order', () => {
@@ -309,7 +309,7 @@ describe('assembleParts', () => {
   });
 
   it('reports nothing present for a book with no documents at all', () => {
-    // This is what tells _fbLoad to fall back to the RTDB copy rather than
+    // This is what tells loadBook to fall back to the RTDB copy rather than
     // treating an unmigrated book as empty and overwriting it.
     const { parts, present } = assembleParts({});
     expect(present).toEqual([]);

@@ -1,4 +1,5 @@
 // Putting a book's records back from the Google Sheet, and clearing a book. A safety copy is saved first.
+import { askScript } from '../data/sheet-script.js';
 import { saveState } from '../core/book-saves.js';
 import { lastSavedHashes } from '../core/cloud-copy.js';
 import { renderAll } from '../core/navigation.js';
@@ -60,10 +61,7 @@ async function readBookFromSheet(book) {
   if (isCloudRoute('sheets')) {
     data = await callCloud('sheets', 'getbookdata', { book: book.title });
   } else {
-    const url = sheetsUrl + (sheetsUrl.includes('?') ? '&' : '?') + 'action=getBookData&book=' + encodeURIComponent(book.title);
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
-    data = await res.json().catch(() => null);
+    data = await askScript(sheetsUrl, 'getBookData', { book: book.title });
   }
   if (!data) throw new Error('Invalid JSON response from Google Sheets');
   return data;

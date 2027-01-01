@@ -1,8 +1,9 @@
 // The one way a book reaches the cloud. saveState sends the book on screen, or leaves the change waiting on this device
 // (waiting-changes.js) when the cloud can't be reached; sendWaitingChanges sends what waited. Either way the save is merged
 // with whatever another device wrote meanwhile, and the joined result comes back to the screen.
-import { BOOKS, activeBook, announceBookChanged, announceBookSaved, defaultState, states } from './store.js';
+import { BOOKS, activeBook, announceBookChanged, announceBookSaved, states } from './store.js';
 import { cloudReady, forgetCloudCopy, lastSaveTimes, lastSavedHashes, noteScreenBase, screenBaseFor } from './cloud-copy.js';
+import { completeBook, openBook } from './open-book.js';
 import { recomputeAfters } from './recompute.js';
 import { shown } from './saving-screen.js';
 import {
@@ -12,11 +13,12 @@ import {
 import { bookSizeMessage, bookSizeReport } from '../lib/book-size.js';
 import { syncStoredStock } from '../lib/inventory.js';
 import { partHashesOf } from '../lib/merge-state.js';
-import { storageRead } from '../lib/safe-storage.js';
+import { storageRead, storageSet } from '../data/device.js';
 import { pickNextSyncItem } from '../lib/sync-queue-store.js';
+import { cloud } from '../data/cloud.js';
 
 /** @typedef {import('./waiting-changes.js').WaitingChange} WaitingChange */
-/** @typedef {{ ok?: boolean, permanent?: boolean, code?: string, reason?: string, merged?: boolean, state?: any, conflicts?: any[] } | undefined} SaveAnswer what window._fbSave says */
+/** @typedef {{ ok?: boolean, permanent?: boolean, code?: string, reason?: string, merged?: boolean, state?: any, conflicts?: any[] } | undefined} SaveAnswer what cloud.saveBook says */
 
 const titleOf = (bookId) => (BOOKS[bookId] && BOOKS[bookId].title) || bookId;
 const onScreen = (bookId) => activeBook === bookId || activeBook === 'all';
@@ -27,16 +29,14 @@ const LAST_CLOUD_SYNC_KEY = 'lm-last-cloud-sync';
 /** Epoch ms of the last confirmed cloud write, persisted so a reload while
  *  offline still knows how stale the cloud copy is. @type {number | null} */
 export let lastCloudSyncAt = (() => {
-  try {
-    const raw = Number(storageRead(LAST_CLOUD_SYNC_KEY));
-    return Number.isFinite(raw) && raw > 0 ? raw : null;
-  } catch (_) { return null; }   // private mode / blocked storage
+  const raw = Number(storageRead(LAST_CLOUD_SYNC_KEY));
+  return Number.isFinite(raw) && raw > 0 ? raw : null;   // private mode / blocked storage
 })();
 
 /** Stamp a confirmed cloud write. Storage failures are never worth throwing on. */
 function markCloudSynced() {
   lastCloudSyncAt = Date.now();
-  try { localStorage.setItem(LAST_CLOUD_SYNC_KEY, String(lastCloudSyncAt)); } catch (_) { /* non-fatal */ }
+  storageSet(LAST_CLOUD_SYNC_KEY, String(lastCloudSyncAt));
 }
 
 // ── Sending what waited
@@ -103,7 +103,7 @@ export async function sendWaitingChanges() {
     // An item saved by an older build has no base: an empty one makes the merge a
     // union, which may keep a row another device deleted but never drops one.
     /** @type {SaveAnswer} */
-    const res = await window._fbSave(item.bookId, JSON.stringify(item.state), { base: item.base || {} });
+    const res = await cloud.saveBook(item.bookId, JSON.stringify(item.state), { base: item.base || {} });
     if (res && res.ok === false && res.permanent) { changeRefused(item, res); return; }
     // The server copy couldn't be read, so nothing was written and the queued
     // change is still pending. Treat it exactly like a failed write: keep it
@@ -197,8 +197,7 @@ function matchScreenToLanded({ bookId, state }, newerPending) {
   // was built on, so the sale appears and nothing on screen is lost.
   if (screenJson === lastSavedHashes[bookId]) {
     const book = BOOKS[bookId];
-    states[bookId] = book ? { ...defaultState(book), ...JSON.parse(json) } : JSON.parse(json);
-    if (book) recomputeAfters(states[bookId], book);
+    states[bookId] = book ? openBook(book, JSON.parse(json)) : JSON.parse(json);
     lastSavedHashes[bookId] = json;
     noteScreenBase(bookId, partHashesOf(state));
     if (onScreen(bookId)) shown.redraw();
@@ -309,12 +308,12 @@ async function saveStateNow(bookId, rebase) {
   }
   // This book's load failed, so `state` is the empty default standing in for
   // data we never saw — not the book. Writing it would push an empty ledger
-  // over the real one. The three-way merge in _fbSave would treat the unknown
+  // over the real one. The three-way merge in saveBook would treat the unknown
   // base as empty and union the two, so nothing would actually be lost, but a
   // save here still can't mean what the user intends: they are looking at a
   // blank screen and any edit is reasoning about the wrong data.
   //
-  // Self-clearing: _fbWatch replaces states[bookId] wholesale when real data
+  // Self-clearing: watchBook replaces states[bookId] wholesale when real data
   // arrives, and the marker is a property of the object it replaces.
   if (state._loadFailed) {
     shown.say(`⚠ Not saving — ${titleOf(bookId)} never loaded, so this screen isn't its real data. Reload first.`, 'err', 6000);
@@ -339,8 +338,8 @@ async function saveStateNow(bookId, rebase) {
       return undefined;
     }
     /** @type {SaveAnswer} */
-    const res = await window._fbSave(bookId, json, base ? { base } : undefined);
-    // Couldn't read the server copy, so _fbSave declined to overwrite it rather
+    const res = await cloud.saveBook(bookId, json, base ? { base } : undefined);
+    // Couldn't read the server copy, so saveBook declined to overwrite it rather
     // than risk erasing a change made on another device. Queue and retry.
     if (res && res.ok === false) {
       queueSync(bookId, JSON.parse(json), base);
@@ -375,7 +374,7 @@ function bookLanded(bookId, state, json, res) {
     shown.merged(bookId, res.conflicts);
     saveAgain.add(bookId);
   } else if (merged) {
-    // Another device had written since we last synced and _fbSave merged the
+    // Another device had written since we last synced and saveBook merged the
     // two. Adopt the reconciled state locally so the screen matches the cloud
     // instead of the version we tried to push.
     adoptMergedState(bookId, res);
@@ -404,7 +403,7 @@ function bookLanded(bookId, state, json, res) {
 /** @type {Map<string, string>} */
 const sizeWarned = new Map();
 function checkBookSize(bookId, state, json) {
-  const firestore = typeof window._useFirestoreForBook === 'function' ? !!window._useFirestoreForBook(bookId) : true;
+  const firestore = typeof cloud.bookIsMoved === 'function' ? !!cloud.bookIsMoved(bookId) : true;
   const report = bookSizeReport(state, { firestore, json });
   if (report.level === 'ok' || sizeWarned.get(bookId) === report.level) return report;
   sizeWarned.set(bookId, report.level);
@@ -415,14 +414,14 @@ function checkBookSize(bookId, state, json) {
 
 // ── Joining two devices' changes
 
-// Take on the state _fbSave reconciled with another device's copy, so the
+// Take on the state saveBook reconciled with another device's copy, so the
 // screen shows what the cloud actually holds rather than the version this
 // device tried to push.
 function adoptMergedState(bookId, res) {
   const book = BOOKS[bookId];
   // Backfill any key the merge dropped (deleted on both sides) the same way
   // loadBook does, so a renderer can't trip over a missing array.
-  states[bookId] = book ? { ...defaultState(book), ...res.state } : res.state;
+  states[bookId] = book ? completeBook(book, res.state) : res.state;
   // Track the server's version, not the defaults-filled local one — if they
   // differ, the next saveState writes the difference instead of skipping it.
   lastSavedHashes[bookId] = JSON.stringify(res.state);
@@ -440,12 +439,12 @@ export function forgetBookSync(bookId) {
 /** Once, as the app starts. */
 export function startSaving() {
   whenChangesWait(sendWaitingChanges);
-  // Called by _fbSave once a three-way merge has produced a combined state, before
+  // Called by saveBook once a three-way merge has produced a combined state, before
   // any of it is written. stock, revenue, per-channel stats and each history row's
   // running balance are all derived from hist/ledger, so after rows from two
   // devices are interleaved they have to be recomputed — otherwise the merged blob
   // would carry one device's totals against both devices' rows.
-  window._normalizeMergedState = (bookId, merged) => {
+  cloud.finishMerge = (bookId, merged) => {
     try {
       const book = BOOKS[bookId];
       if (book && merged) recomputeAfters(merged, book);

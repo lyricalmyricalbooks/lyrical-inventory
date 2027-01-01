@@ -19,6 +19,8 @@ import { OPEN_DEPOSITS_KEY, firstTaxMonth, hasReceipt, monthOfLine, unfinishedMo
 import { ledgerFilingStatus, REPORT_VERSION } from '../lib/stripe-fees-report.js';
 import { closeM } from '../lib/modal.js';
 import { prefersReducedMotion } from '../lib/motion.js';
+import { cloud } from '../data/cloud.js';
+import { readJson, storageRead } from '../data/device.js';
 
 const openers = new Map();
 
@@ -114,16 +116,13 @@ function findByData(root, selector, key, value) {
  * nothing here reaches the network.
  */
 function bankSnapshot() {
-  try {
-    const uid = window._fbAuth?.currentUser?.uid || '';
-    if (!uid) return null;
-    const saved = JSON.parse(localStorage.getItem(`${BANK_LOCAL_KEY}:${uid}`) || 'null');
-    return saved && typeof saved === 'object' ? saved : null;
-  } catch { return null; }
+  const uid = cloud.auth?.currentUser?.uid || '';
+  if (!uid) return null;
+  return readJson(`${BANK_LOCAL_KEY}:${uid}`, null);
 }
 
 function openDeposits() {
-  try { return JSON.parse(localStorage.getItem(`${OPEN_DEPOSITS_KEY}:${window._fbAuth?.currentUser?.uid || ''}`) || '{}') || {}; } catch { return {}; }
+  return readJson(`${OPEN_DEPOSITS_KEY}:${cloud.auth?.currentUser?.uid || ''}`, {});
 }
 
 // The Stripe fees screen keeps its last report on this device (stripe-fees.js).
@@ -134,9 +133,9 @@ const STRIPE_FEES_REPORT_KEY = 'lm-stripe-fees-report';
 let bankWork = { key: '', value: { bankToSort: 0, bankMonths: [] } };
 
 function bankWorkWaiting(expenses, subscriptions, now) {
-  const uid = window._fbAuth?.currentUser?.uid || '';
+  const uid = cloud.auth?.currentUser?.uid || '';
   const costs = expenses.map(e => [e?.id, e?.date, e?.amount, e?.currency, e?.vendor, e?.desc, e?.ref, e?.bankLine, e?.recurringId, e?.deleted, e?.voided, hasReceipt(e)].join('|')).join('\n');
-  const key = [localDay(now), localStorage.getItem(`${BANK_LOCAL_KEY}:${uid}`), localStorage.getItem(`${OPEN_DEPOSITS_KEY}:${uid}`), JSON.stringify(subscriptions), costs].join('\n\n');
+  const key = [localDay(now), storageRead(`${BANK_LOCAL_KEY}:${uid}`), storageRead(`${OPEN_DEPOSITS_KEY}:${uid}`), JSON.stringify(subscriptions), costs].join('\n\n');
   if (key === bankWork.key) return bankWork.value;
   let value = { bankToSort: 0, bankMonths: [] };
   const bank = bankSnapshot();
@@ -168,7 +167,7 @@ function moneyWorkWaiting(businessExpenses = [], { states = {}, books = {}, subs
   const { bankToSort, bankMonths } = bankWorkWaiting([...businessExpenses, ...bookCostsForBank(states, books)], subscriptions, now);
   const feeYears = [];
   try {
-    const report = JSON.parse(localStorage.getItem(STRIPE_FEES_REPORT_KEY) || 'null');
+    const report = readJson(STRIPE_FEES_REPORT_KEY, null);
     if (report && report.version === REPORT_VERSION && Array.isArray(report.years)) {
       const thisYear = now.getFullYear();
       report.years.filter(y => Number(y) < thisYear).forEach((year) => {

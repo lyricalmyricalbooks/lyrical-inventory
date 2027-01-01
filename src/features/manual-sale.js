@@ -16,6 +16,7 @@ import { PAYMENT_TYPE_DIRECT_TO_ARTIST, buildPaymentMeta, fmt, getBookCurrencyCo
 import { isPermissionDenied } from '../lib/permission-denied.js';
 import { showToast } from '../lib/toast.js';
 import { screens } from '../core/screens.js';
+import { cloud } from '../data/cloud.js';
 
 let _manualFxRate = null;
 
@@ -185,7 +186,7 @@ function resolveManualSalePricing(book, qty, rawPrice, cur) {
 // approval instead of recording it directly.
 async function submitManualAuthorRoute(entryPayload, directToArtist, book, num, qty, price, paymentType) {
   try {
-    await window._fbSubmitActivity(activeBook, 'sales', entryPayload);
+    await cloud.submitActivity(activeBook, 'sales', entryPayload);
     addLog('log-manual', `${num}: -${qty} @ ${fmt(price, book.currency)} — (Submitted)`, 'warn');
     const isArtistPayment = directToArtist;
     const notifyKind = isArtistPayment ? 'Artist Payment Approval' : 'Sale';

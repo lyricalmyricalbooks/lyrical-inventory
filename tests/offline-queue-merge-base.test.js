@@ -2,12 +2,7 @@
 // not the newest one. When the merge base moved under a queued change, another
 // device's sale looked like our own starting point and the flush erased it.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const firebaseJs = fs.readFileSync(path.resolve(__dirname, '../src/firebase.js'), 'utf8');
+import { cloudSource } from './helpers/cloud-source.js';
 
 describe('queueSync keeps the base a queued change was made on', () => {
   let waiting;
@@ -16,7 +11,8 @@ describe('queueSync keeps the base a queued change was made on', () => {
   beforeEach(async () => {
     vi.resetModules();
     localStorage.clear();
-    window._fbBaseFor = () => ({ ...baseNow });
+    const { cloud } = await import('../src/data/cloud.js');
+    cloud.baseFor = () => ({ ...baseNow });
     waiting = await import('../src/core/waiting-changes.js');
   });
 
@@ -46,9 +42,9 @@ describe('queueSync keeps the base a queued change was made on', () => {
   });
 });
 
-describe('_fbSave fixes its merge base before reading the server', () => {
-  const start = firebaseJs.indexOf('window._fbSave = async (');
-  const body = firebaseJs.slice(start, firebaseJs.indexOf('\n};', start));
+describe('saveBook fixes its merge base before reading the server', () => {
+  const start = cloudSource.indexOf('export const saveBook = async (');
+  const body = cloudSource.slice(start, cloudSource.indexOf('\n};', start));
 
   it('takes the caller\'s base, or a copy of the current one, before the await', () => {
     const baseAt = body.indexOf('const base = opts.base || { ...hashes }');

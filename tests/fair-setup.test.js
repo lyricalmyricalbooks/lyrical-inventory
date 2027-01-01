@@ -5,6 +5,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { loadApp, makeBook } from './helpers/load-app.js';
 import { resetFairPlans, fairPlans, saveFairPlan } from '../src/lib/fair-plan-store.js';
 import { newPlan } from '../src/lib/fair-plan.js';
+import { cloud } from '../src/data/cloud.js';
 
 const HARBOUR = 'harbour';
 const ORCHARD = 'orchard';
@@ -208,14 +209,14 @@ describe('counting what came home', () => {
     over();
     type(`#fs-c-${HARBOUR}`, '7');
     why(HARBOUR, 'lost');
-    const real = win._fbSaveSettings;
-    win._fbSaveSettings = async () => false;
+    const real = cloud.saveSettings;
+    cloud.saveSettings = async () => false;
     await save();
     expect(state()).toMatchObject({ stock: 100 });
     expect($('.fs-gaprow').textContent).toContain('3 missing');
-    win._fbSaveSettings = async () => true;
+    cloud.saveSettings = async () => true;
     await save();
-    win._fbSaveSettings = real;
+    cloud.saveSettings = real;
     expect(state().ledger.filter((e) => e.type === 'Inventory Disposal')).toMatchObject([{ qty: 3, fair: 'f1', date: ahead(-1) }]);
     expect(state().stock).toBe(97);
     expect($('.fs-book-id small').textContent).toBe('10 packed, 0 sold, 3 written off. All there.');

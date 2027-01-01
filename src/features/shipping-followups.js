@@ -23,6 +23,7 @@ import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { switchTab } from '../core/navigation.js';
 import { $ } from '../lib/dom.js';
 import { isAuthor } from '../core/session.js';
+import { readJson, storageGet, storageSet, writeJson } from '../data/device.js';
 
 // ── After an order is recorded ────────────────────────────────────────────
 //
@@ -46,11 +47,11 @@ function websiteLedgerRows() {
 }
 
 function readStamp(key) {
-  try { return localStorage.getItem(key) || ''; } catch (_) { return ''; }
+  return storageGet(key);
 }
 
 function writeStamp(key, value) {
-  try { localStorage.setItem(key, value); } catch (_) { /* storage blocked */ }
+  storageSet(key, value);
 }
 
 /** Once a day: the paid orders still waiting to go out. */
@@ -238,7 +239,7 @@ function checkNewPostageLosses({ justBought = null } = {}) {
     if (known) known.postage = Math.max(Number(known.postage) || 0, Number(justBought.postage) || 0);
   }
   let seen = null;
-  try { const raw = JSON.parse(localStorage.getItem(POSTAGE_LOSS_SEEN_KEY) || 'null'); seen = Array.isArray(raw) ? raw : null; } catch (_) { seen = null; }
+  const raw = readJson(POSTAGE_LOSS_SEEN_KEY, null); seen = Array.isArray(raw) ? raw : null;
   // A label bought in the app is news even on a device that has never
   // checked before — that is exactly the moment worth speaking up — but the
   // older losers it would find alongside it are not.
@@ -247,7 +248,7 @@ function checkNewPostageLosses({ justBought = null } = {}) {
     seen = newPostageLosses(orders, null, { today: today() }).remember.filter(id => id !== num);
   }
   const { fresh, remember } = newPostageLosses(orders, seen, { today: today() });
-  try { localStorage.setItem(POSTAGE_LOSS_SEEN_KEY, JSON.stringify(remember)); } catch (_) { /* storage blocked */ }
+  writeJson(POSTAGE_LOSS_SEEN_KEY, remember);
   const said = describePostageLosses(fresh);
   if (said.count) {
     pushAppAlert({

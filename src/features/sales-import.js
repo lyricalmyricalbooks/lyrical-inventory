@@ -15,7 +15,7 @@ import { classifyImportRows, importBatches, importDateIssues, newImportId, parse
 import { mapImportRow, planImportRefunds } from '../lib/import-columns.js';
 import { closeM, confirmDialog, openM } from '../lib/modal.js';
 import { fmtD, getBookCurrencyCode, normalizeCurrencyCode } from '../lib/money.js';
-import { storageRead, storageSet } from '../lib/safe-storage.js';
+import { storageRead, storageSet } from '../data/device.js';
 import { showToast } from '../lib/toast.js';
 import { screens } from '../core/screens.js';
 

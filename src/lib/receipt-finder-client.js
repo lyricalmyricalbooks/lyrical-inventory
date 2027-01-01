@@ -1,11 +1,13 @@
 // Gmail reading + the receipt-AI call, kept free of DOM so both can be tested
 // directly. The AI half talks to the publisher's Apps Script deployment; the
 // Gmail half talks to Google with a read-only token held by the browser.
+import { postToScript, sendText, tellScript, whoAnswers } from '../data/sheet-script.js';
 import { assertAiOn } from './ai-switch.js';
 import { receiptFileForAi } from './receipt-finder.js';
 import { receiptMarkup, receiptLinkOnly } from './receipt-signals.js';
 import { readScriptJson } from './script-reply.js';
 import { callCloud, isCloudRoute } from './cloud-api.js';
+import { cloud } from '../data/cloud.js';
 
 // Exactly what the Apps Script accepts. Sending anything else makes the script
 // reject the whole email ("Unsupported attachment"), so an email carrying one
@@ -439,10 +441,10 @@ export async function extractFoundReceipts({ endpoint, idToken, email, signal, f
     const cloudFiles = [];
     for (const file of usable) {
       const b64 = toStandardBase64(file.base64);
-      if (b64.length > 5 * 1024 * 1024 && typeof window !== 'undefined' && typeof window._fbUploadReceiptImport === 'function') {
+      if (b64.length > 5 * 1024 * 1024 && typeof window !== 'undefined' && typeof cloud.uploadReceiptImport === 'function') {
         const bytes = decodeGmailBase64(file.base64);
         const blob = new File([bytes], file.name || 'receipt.pdf', { type: file.mime });
-        const storagePath = await window._fbUploadReceiptImport(blob, email.id || 'scan');
+        const storagePath = await cloud.uploadReceiptImport(blob, email.id || 'scan');
         cloudFiles.push({ storagePath, mimeType: file.mime });
       } else {
         cloudFiles.push({ inlineData: { mimeType: file.mime, data: b64 } });
@@ -464,7 +466,7 @@ export async function extractFoundReceipts({ endpoint, idToken, email, signal, f
     if (!Array.isArray(data.receipts)) throw new Error('Receipt AI returned an invalid response. Retry this email.');
     return data;
   }
-  const res = await fetchImpl(endpoint, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body, signal, redirect: 'follow' });
+  const res = await sendText(endpoint, body, { signal, fetchImpl });
   if (!res.ok) throw new Error(`Receipt AI request failed (${res.status})`);
   const data = await readScriptJson(res);
   if (!data.ok) {
@@ -489,13 +491,7 @@ export async function receiptDailySchedule({ endpoint, idToken, op = 'status', e
     return data;
   }
   if (!FINDER_ENDPOINT_PATTERN.test(endpoint || '')) throw new Error('Connect your Google Sheet script first');
-  const res = await fetchImpl(endpoint, {
-    method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-    body: JSON.stringify({ version: 2, action: 'receiptDailySchedule', idToken, payload: { op, enabled, hour, every } }),
-    signal, redirect: 'follow',
-  });
-  if (!res.ok) throw new Error(`The script did not answer (${res.status}).`);
-  const data = await readScriptJson(res);
+  const data = await tellScript(endpoint, 'receiptDailySchedule', { op, enabled, hour, every }, { idToken, fetchImpl, signal });
   if (!data.ok) throw new Error(data.error || 'Could not change the daily scan.');
   return data;
 }
@@ -523,11 +519,7 @@ export async function fetchReceiptLink({ endpoint, idToken, link, fetchImpl = fe
   }
   if (!FINDER_ENDPOINT_PATTERN.test(endpoint || '') || !/^https:\/\//i.test(link || '')) return { reason: 'No script to download it' };
   try {
-    const res = await fetchImpl(endpoint, {
-      method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-      body: JSON.stringify({ version: 2, action: 'receiptLinkFetch', idToken, payload: { link } }),
-      signal, redirect: 'follow',
-    });
+    const res = await postToScript(endpoint, 'receiptLinkFetch', { link }, { idToken, fetchImpl, signal });
     if (!res.ok) return { reason: `The script did not answer (${res.status})` };
     const data = await readScriptJson(res);
     if (!data.ok) return { reason: data.reason || data.error || 'Could not download it' };
@@ -631,12 +623,7 @@ export async function testReceiptAiService({ endpoint, idToken = '', fetchImpl =
   if (isCloudRoute('receiptAi')) {
     return callCloud('money', 'testreceiptai');
   }
-  const res = await fetchImpl(endpoint, {
-    method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-    body: JSON.stringify({ version: 2, action: 'testReceiptAi', idToken }), signal, redirect: 'follow',
-  });
-  if (!res.ok) throw new Error(`The script did not answer the test (${res.status}).`);
-  return readScriptJson(res);
+  return tellScript(endpoint, 'testReceiptAi', undefined, { idToken, fetchImpl, signal });
 }
 
 // Turns that live result into the same shape the setup panel already renders.
@@ -744,9 +731,8 @@ export async function checkReceiptFinderService({ endpoint, fetchImpl = fetch, s
   }
   let report;
   try {
-    const res = await fetchImpl(endpoint, { method: 'GET', signal, redirect: 'follow' });
-    if (!res.ok) throw new Error(String(res.status));
-    report = await res.json();
+    ({ report } = await whoAnswers(endpoint, { signal, fetchImpl }));
+    if (!report) throw new Error('No answer that can be read');
   } catch (error) {
     if (error?.name === 'AbortError') throw error;
     return { level: 'error', fix: 'use-sheets', headline: 'The script did not answer.',

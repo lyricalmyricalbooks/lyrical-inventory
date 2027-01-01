@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadApp, makeBook } from './helpers/load-app.js';
+import { cloud as door } from '../src/data/cloud.js';
 
 // A new phone on a bad signal can't read the Tax Centre at start-up. That used
 // to look like "no Tax Centre yet", and the next save (the daily exchange
@@ -21,17 +22,17 @@ describe('a Tax Centre and backup list that could not be read at start-up', () =
     app = await loadApp({
       books: [makeBook({ id: 'harbour' })],
       overrides: {
-        _fbLoadSettings: async (key, opts) => {
+        loadSettings: async (key, opts) => {
           if (key === 'taxCenter' || key === 'systemBackups') {
             if (!(key === 'taxCenter' ? reachable : backupsReachable)) { if (opts && opts.strict) throw new Error('offline'); return null; }
             return key === 'taxCenter' ? JSON.parse(JSON.stringify(cloudTax)) : [oldBackup];
           }
           return null;
         },
-        _fbSaveBackupSnapshot: async () => true,
-        _fbDeleteBackupSnapshot: async () => true,
-        // As firebase.js does: a Tax Centre still marked unread is not saved.
-        _fbSaveSettings: async (key, data) => {
+        saveBackupSnapshot: async () => true,
+        deleteBackupSnapshot: async () => true,
+        // As the real save does: a Tax Centre still marked unread is not saved.
+        saveSettings: async (key, data) => {
           if (key === 'taxCenter' && data && data._preview) return false;
           saved[key] = JSON.parse(JSON.stringify(data));
           return true;
@@ -44,7 +45,7 @@ describe('a Tax Centre and backup list that could not be read at start-up', () =
   it('holds Tax Centre saves instead of writing an empty one', async () => {
     await vi.waitFor(() => { if (!main.TAX_CENTER._preview) throw new Error('not held'); }, { timeout: 5000, interval: 10 });
     main.TAX_CENTER.businessExpenses.unshift({ ...ink });
-    await window._fbSaveSettings('taxCenter', main.TAX_CENTER);
+    await door.saveSettings('taxCenter', main.TAX_CENTER);
     expect(saved.taxCenter).toBeUndefined();
   });
 

@@ -1,7 +1,7 @@
 // Settings, Letterhead: a letter on the press's own stationery, kept on this device, previewed as it is typed, and printed.
 import { escapeHtml } from '../lib/html.js';
 import { normalizeLetterhead, renderLetterhead, renderLetterheadElement, sanitizeLetterheadNode } from '../lib/letterhead.js';
-import { storageRead } from '../lib/safe-storage.js';
+import { readJson, writeJson } from '../data/device.js';
 import { $ } from '../lib/dom.js';
 import { showToast } from '../lib/toast.js';
 import { getInvoiceSettings } from '../core/invoice-records.js';
@@ -12,8 +12,7 @@ let letterheadLogo = '';
 let letterheadLoaded = false;
 
 function readLetterhead() {
-  try { return normalizeLetterhead(JSON.parse(storageRead(LETTERHEAD_KEY) || '{}'), getInvoiceSettings()); }
-  catch (e) { return normalizeLetterhead({}, getInvoiceSettings()); }
+  return normalizeLetterhead(readJson(LETTERHEAD_KEY, {}), getInvoiceSettings());
 }
 
 function currentLetterhead() {
@@ -47,12 +46,8 @@ function previewLetterhead() {
 }
 
 function saveLetterhead() {
-  try {
-    localStorage.setItem(LETTERHEAD_KEY, JSON.stringify(currentLetterhead()));
-    showToast('Letterhead saved in this browser');
-  } catch (e) {
-    showToast('Could not save letterhead. Try a smaller logo.', 'warn');
-  }
+  if (writeJson(LETTERHEAD_KEY, currentLetterhead())) showToast('Letterhead saved in this browser');
+  else showToast('Could not save letterhead. Try a smaller logo.', 'warn');
 }
 
 function loadLetterheadLogo(event) {

@@ -30,6 +30,7 @@ import { isTestBookId } from '../core/test-books.js';
 import { calculateFinancials } from '../core/financials.js';
 import { screens } from '../core/screens.js';
 import { renderTaxCenter } from './taxcentre-door.js';
+import { readJson, writeJson } from '../data/device.js';
 
 function downloadTaxReport() {
   const year = $('fin-year-selector').value;
@@ -124,13 +125,11 @@ let _tcPrefsRestored = false;
 
 function _tcSaveLedgerPrefs() {
   const yearEl = $('tc-year');
-  try {
-    localStorage.setItem(TC_LEDGER_PREFS_KEY, JSON.stringify({
-      search: _tcLedgerSearch,
-      type: _tcLedgerType,
-      year: yearEl ? yearEl.value : 'all',
-    }));
-  } catch (e) { /* ignore quota / private-mode errors */ }
+  writeJson(TC_LEDGER_PREFS_KEY, {
+    search: _tcLedgerSearch,
+    type: _tcLedgerType,
+    year: yearEl ? yearEl.value : 'all',
+  });
 }
 
 // Offer the coming year even before its first entry. Record years outside the
@@ -160,7 +159,7 @@ function _tcRestoreLedgerPrefs() {
   if (_tcPrefsRestored) return;
   _tcPrefsRestored = true;
   let p = {};
-  try { p = JSON.parse(localStorage.getItem(TC_LEDGER_PREFS_KEY) || '{}') || {}; } catch (e) { p = {}; }
+  p = readJson(TC_LEDGER_PREFS_KEY, {});
   if (typeof p.search === 'string') {
     _tcLedgerSearch = p.search;
     const el = $('tc-ledger-search'); if (el) el.value = p.search;

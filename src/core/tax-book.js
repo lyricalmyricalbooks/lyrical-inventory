@@ -1,6 +1,6 @@
 // The Tax Centre's own records: business expenses, subscriptions and settings. Read at start-up, saved as one document.
 //
-// Until the cloud's copy has been read, TAX_CENTER carries a `_preview` mark and refuses to be saved (_fbSaveSettings), so an
+// Until the cloud's copy has been read, TAX_CENTER carries a `_preview` mark and refuses to be saved (saveSettings), so an
 // empty or old copy can never replace the real one.
 import { _fxRateCache } from './exchange-rates.js';
 import { renderCurrent } from './navigation.js';
@@ -8,6 +8,7 @@ import { isAuthor } from './session.js';
 import { noteAiOff } from '../lib/ai-switch.js';
 import { today } from '../lib/calendar-day.js';
 import { keepPreviewEdits } from '../lib/tax-center-preview.js';
+import { cloud } from '../data/cloud.js';
 
 /** @type {import('../types/ledger').TaxCentre} */
 export let TAX_CENTER = { businessExpenses: [], recurring: [], settings: { baseCurrency: 'CAD', geminiKey: '' } };
@@ -45,7 +46,7 @@ export function startTaxBook(hooks) { around = hooks; }
 export async function saveTaxCenter({ rethrow = false } = {}) {
   if (isAuthor()) return;
   try {
-    const ok = await window._fbSaveSettings('taxCenter', TAX_CENTER);
+    const ok = await cloud.saveSettings('taxCenter', TAX_CENTER);
     return ok !== false;
   } catch (e) {
     console.error(e);
@@ -65,7 +66,7 @@ export async function loadTaxCenter({ ratesInBackground = false } = {}) {
   try {
     let json;
     try {
-      json = await window._fbLoadSettings('taxCenter', { strict: true }); // handles FS → RTDB fallback internally
+      json = await cloud.loadSettings('taxCenter', { strict: true }); // handles FS → RTDB fallback internally
     } catch (readError) {
       // Couldn't read the cloud copy (a new phone on a bad signal). Treating
       // that as "no Tax Centre yet" let the daily rate download, or the next
@@ -102,8 +103,8 @@ export async function loadTaxCenter({ ratesInBackground = false } = {}) {
     }
     if (keptPreviewEdits) saveTaxCenter();
     // Keep Google Cloud Model Garden synced across devices from cloudConfig.
-    if (typeof window !== 'undefined' && typeof window._fbReadCloudConfig === 'function') {
-      const cfg = await window._fbReadCloudConfig().catch(() => null);
+    if (typeof window !== 'undefined' && typeof cloud.readCloudConfig === 'function') {
+      const cfg = await cloud.readCloudConfig().catch(() => null);
       if (cfg) noteAiOff(cfg.aiOff);
       if (cfg && (cfg.aiProvider || cfg.vertexModel)) {
         if (!TAX_CENTER.settings) TAX_CENTER.settings = {};

@@ -4,14 +4,13 @@
 // ═══════════════════════════════════════════════════════════════════════
 import { BOOKS, activeBook, getBook, getState, states } from './store.js';
 import { findInvoiceAcrossBooks } from '../lib/invoices.js';
-import { storageSet } from '../lib/safe-storage.js';
+import { readJson, storageSet } from '../data/device.js';
 import { isAuthor } from './session.js';
 
 const INVOICE_SETTINGS_KEY = 'lm-invoice-settings';
 
 export function getInvoiceSettings() {
-  try { return JSON.parse(localStorage.getItem(INVOICE_SETTINGS_KEY) || '{}'); }
-  catch (e) { return {}; }
+  return readJson(INVOICE_SETTINGS_KEY, {});
 }
 
 export function saveInvoiceSettingsObj(o) { return storageSet(INVOICE_SETTINGS_KEY, JSON.stringify(o || {})); }
