@@ -130,7 +130,16 @@ export function draw(el, html) {
   if (following && (beingFilledIn(el) || openedForm(el, next))) { left = true; return; }
   const at = /** @type {any} */ (el.ownerDocument.activeElement);
   const place = at && at !== el && el.contains(at) && at.id ? { id: at.id, tag: at.tagName } : null;
+  // A list of choices drawn on its own: the one picked is not in any choice, so it goes back to the one the markup picks.
+  // A page that is only following a change leaves what somebody chose, if it is still there.
+  const list = /** @type {any} */ (el.tagName === 'SELECT' ? el : null);
+  const chosen = list && following && touched.has(el) && !asDrawn(el) ? list.value : null;
+  const picked = list && /** @type {any} */ (next).selectedIndex;
   drawInside(el, next);
+  if (list) {
+    list.selectedIndex = picked;
+    if (chosen !== null && [...list.options].some((option) => option.value === chosen)) list.value = chosen;
+  }
   // The field somebody is in had to be replaced: put them back in the new one.
   if (place && !el.contains(at)) {
     const again = /** @type {HTMLElement | null} */ (el.querySelector(`#${CSS.escape(place.id)}`));

@@ -83,6 +83,22 @@ describe('what is made again', () => {
     expect(box.querySelector('p').textContent).toBe('2');
   });
 
+  test('a list of choices drawn on its own goes back to the one the markup picks', () => {
+    box.innerHTML = '<select id="s"></select>';
+    const list = document.getElementById('s');
+    const choices = (more = '') => `<option value="a">A</option><option value="b" selected>B</option><option value="c">C</option>${more}`;
+    draw(list, choices());
+    expect(list.value).toBe('b');
+    list.value = 'c';
+    list.dispatchEvent(new Event('change', { bubbles: true }));
+    refreshing(() => draw(list, choices('<option value="d">D</option>')));
+    expect([list.value, list.options.length]).toEqual(['c', 4]);
+    draw(list, choices());
+    expect([list.value, list.options.length]).toEqual(['b', 3]);
+    draw(list, '<option value="a">A</option><option value="b">B</option>');
+    expect(list.value).toBe('a');
+  });
+
   test('a form somebody opened is left alone until it is closed, and says so', () => {
     const page = (n) => `<p>${n}</p><div id="f" hidden><input value=""></div>`;
     draw(box, page(1));
