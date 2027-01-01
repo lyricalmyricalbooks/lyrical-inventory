@@ -4,7 +4,7 @@ import { BOOK_LIST, activeBook } from '../core/store.js';
 import { exposeToPage } from '../lib/actions.js';
 import { $ } from '../lib/dom.js';
 import { escapeHtml } from '../lib/html.js';
-import { bookCoverHtml } from './bento.js';
+import { bookCoverHtml, bookDotStyle } from './bento.js';
 import { isTestBook } from '../lib/test-book.js';
 
 let _bookDropdownOutsideHandler = null;
@@ -55,7 +55,7 @@ export function buildBookSwitcher() {
     item.setAttribute('role', 'option');
     item.setAttribute('aria-selected', String(isActive));
     item.onclick = (e) => { e.stopPropagation(); switchBook(it.id); closeBookDropdown(); };
-    item.innerHTML = `${bookCoverHtml(it.id) || '<span class="book-dd-dot"></span>'}${escapeHtml(it.title)}`;
+    item.innerHTML = `${bookCoverHtml(it.id)}<span class="book-dd-dot" style="${escapeHtml(bookDotStyle(it.id))}"></span>${escapeHtml(it.title)}`;
     menu.appendChild(item);
   });
 }
