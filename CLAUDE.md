@@ -166,4 +166,4 @@ Internal work (tests, refactors, CI) is hidden automatically; leave them out.
 
 ## Claude Code notes
 - `.claude/skills/run-lyrical-inventory/` runs and screenshots the app; use it for every change the owner can see.
-- `.agents/skills/release-manager/` holds the release procedure.
+- `.claude/skills/release-manager/`: merge, prove it is live, go back.
