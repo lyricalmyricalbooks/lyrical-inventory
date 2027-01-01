@@ -152,7 +152,11 @@ let _renderScheduled = false;
 export function scheduleRender() {
   if (_renderScheduled) return;
   _renderScheduled = true;
-  const run = () => { _renderScheduled = false; refreshing(renderCurrent); };
+  const run = () => {
+    _renderScheduled = false;
+    // A part left alone because of an open form catches up once the form is closed, which takes a press.
+    if (refreshing(renderCurrent)) document.addEventListener('click', scheduleRender, { once: true });
+  };
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
   else setTimeout(run, 16);
 }

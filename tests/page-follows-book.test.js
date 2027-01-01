@@ -67,6 +67,28 @@ test('a payout being typed survives a sale made on another device', async () => 
   expect($('d-sold').textContent).toBe('2');
 });
 
+test('a payout opened to be corrected stays open and filled in, and the page catches up once it is closed', async () => {
+  app.window.switchTab('dashboard');
+  changeBook(BOOK, 'Payout recorded', (s) => {
+    (s.artistPayouts ||= []).push({ id: 'pay-1', amount: 30, cur: 'CA$', date: '2026-02-01', method: 'Cash' });
+  });
+  await aFrame();
+  const form = () => $(`artist-payout-form-${BOOK}`);
+  const panel = () => form().closest('[id^="d-"], [id*="sharing"]')?.textContent ?? '';
+  await app.window.editArtistPayout(BOOK, 'pay-1');
+  const before = panel();
+  soldElsewhere('THERE-3');
+  await aFrame();
+  expect(form().hidden).toBe(false);
+  expect($(`ap-amount-${BOOK}`).value).toBe('30.00');
+  expect($(`ap-save-${BOOK}`).textContent).toBe('Update payout');
+  form().querySelector('[data-action*="toggleArtistPayoutForm"]').click();
+  await aFrame();
+  expect(form().hidden).toBe(true);
+  expect($(`ap-amount-${BOOK}`).value).toBe('');
+  expect(panel()).not.toBe(before);
+});
+
 test('drawing a page never changes a book, which would draw it again for ever', async () => {
   changeBook(BOOK, 'Sale recorded', (s, book) => { addSaleToState(s, book, { ...sale, num: 'HERE-2' }); });
   for (const page of ['dashboard', 'history', 'consignment', 'expenses', 'website', 'today', 'pos', 'todo']) {

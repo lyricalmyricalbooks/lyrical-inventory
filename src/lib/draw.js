@@ -14,17 +14,22 @@ const FIELDS = 'input, select, textarea';
 const WHOLE = new Set(['TR', 'INPUT', 'SELECT', 'TEXTAREA', 'svg']);
 
 let following = false;
+let left = false;
 
 /**
  * Redraw a page nobody asked to see redrawn: another device sold a copy. A fold somebody opened stays open, and a part of
  * the page where somebody is filling something in is left until they are done: the rest of a form (the rate beside an
- * amount in dollars) goes with what they have picked so far.
+ * amount in dollars) goes with what they have picked so far. So is a form somebody opened, typed in or not: opening a
+ * payout to correct it fills it in by code.
  * @param {() => void} render
+ * @returns {boolean} whether a part was left as it was, so it still shows what it did before
  */
 export function refreshing(render) {
   const before = following;
   following = true;
+  left = false;
   try { render(); } finally { following = before; }
+  return left;
 }
 
 /** Fields a person has typed in or changed. Code that fills one in says nothing. @type {WeakSet<EventTarget>} */
@@ -41,6 +46,10 @@ const asDrawn = (/** @type {any} */ field) => {
 };
 
 const beingFilledIn = (/** @type {Element} */ el) => [...el.querySelectorAll(FIELDS)].some((field) => touched.has(field) && !asDrawn(field));
+
+/** A form the markup draws shut, that somebody has opened. */
+const openedForm = (/** @type {Element} */ el, /** @type {Element} */ next) => [...next.querySelectorAll('[id][hidden]')].some((shut) => (
+  shut.querySelector(FIELDS) && el.querySelector(`#${CSS.escape(shut.id)}:not([hidden])`)));
 
 /** @param {any} field what it holds now, beyond its markup */
 const held = (field) => (field.type === 'checkbox' || field.type === 'radio' ? field.checked
@@ -115,10 +124,10 @@ let aside;
  */
 export function draw(el, html) {
   if (!el.firstElementChild || el.namespaceURI !== 'http://www.w3.org/1999/xhtml') { el.innerHTML = html; return; }
-  if (following && beingFilledIn(el)) return;
   aside ??= document.implementation.createHTMLDocument('');
   const next = aside.importNode(el, false);
   next.innerHTML = html;
+  if (following && (beingFilledIn(el) || openedForm(el, next))) { left = true; return; }
   const at = /** @type {any} */ (el.ownerDocument.activeElement);
   const place = at && at !== el && el.contains(at) && at.id ? { id: at.id, tag: at.tagName } : null;
   drawInside(el, next);

@@ -83,6 +83,19 @@ describe('what is made again', () => {
     expect(box.querySelector('p').textContent).toBe('2');
   });
 
+  test('a form somebody opened is left alone until it is closed, and says so', () => {
+    const page = (n) => `<p>${n}</p><div id="f" hidden><input value=""></div>`;
+    draw(box, page(1));
+    const form = document.getElementById('f');
+    form.hidden = false;
+    form.querySelector('input').value = '30.00';
+    expect(refreshing(() => draw(box, page(2)))).toBe(true);
+    expect(form.isConnected && form.querySelector('input').value).toBe('30.00');
+    form.hidden = true;
+    expect(refreshing(() => draw(box, page(3)))).toBe(false);
+    expect(box.querySelector('p').textContent).toBe('3');
+  });
+
   test('and a fold somebody opened stays open', () => {
     const page = (n) => `<details><summary>More</summary>${n}</details>`;
     draw(box, page(1));
