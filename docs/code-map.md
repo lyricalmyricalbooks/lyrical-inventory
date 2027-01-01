@@ -151,6 +151,17 @@ One file per screen or job.
 - `more-sheet.js` The phone's bar along the bottom, and the sheet behind its More button
 - `needs-you.js` The one line at the top of every page that says what is waiting for the owner, in place of the old banners
 - `notifications-panel.js` The notification history: the bell and its count, the window that lists everything, the latest few on the landing page, and where a pressed phone notification leads
+- `opencall-bulk.js` Emailing many contributors at once, and removing many at once
+- `opencall-contributors.js` Adding, changing, ticking off and removing contributors, and their photos
+- `opencall-import.js` Bringing contributors in: pasted rows, a spreadsheet, or the emails they sent
+- `opencall-list.js` The list of contributors: its filters, its rows, and choosing some of them
+- `opencall-panel.js` One contributor, opened: their details, photos, next email and latest emails
+- `opencall-replies.js` Reading the replies, and the inbox of changes they suggest
+- `opencall-schedule.js` Checking for replies by itself: the timer on the Google Sheet script, and who the emails are sent from
+- `opencall-send.js` Sending one contributor an email, looking at it first, and the queue of emails waiting to go
+- `opencall-state.js` The open calls themselves: loading and saving them, the one that is open, and what the screen remembers
+- `opencall-templates.js` The wording of the emails: the editor, its preview, and the merge fields
+- `opencall-words.js` The short words the Open Call screen puts on a contributor: where they stand, what is wrong, how long ago
 - `opencall.js` Open Call — the submissions pipeline for a call for contributors: intake, per-stage email templates and sends, reply scanning, the review inbox, and the bulk send/remove tools
 - `order-prefill.js` Picking an order fills in its parcel and gets its prices, without another click
 - `page-head.js` The top of every page: its name, then one line under it saying what the page is for

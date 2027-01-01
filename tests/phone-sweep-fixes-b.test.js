@@ -1,3 +1,4 @@
+import { readScreen } from './helpers/features.js';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,7 +12,7 @@ import { readStyles } from './helpers/styles.js';
 const read = (p) => readFileSync(path.join(__dirname, '..', p), 'utf8');
 const html = read('index.html');
 const phone = readStyles();
-const opencallJs = read('src/features/opencall.js');
+const opencallJs = readScreen('opencall');
 
 const SECTION = '/* ─── SWEEP FIXES B (round 4) ─── */';
 

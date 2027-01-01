@@ -1,3 +1,4 @@
+import { readScreen } from './helpers/features.js';
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -5,7 +6,7 @@ import { withCampaignFooter, campaignFooterHtml } from '../src/lib/campaign-foot
 
 const read = (f) => fs.readFileSync(path.join(process.cwd(), f), 'utf8');
 const customers = read('src/features/customers.js');
-const opencall = read('src/features/opencall.js');
+const opencall = readScreen('opencall');
 const intel = read('src/features/intel.js');
 
 describe('campaign footer', () => {

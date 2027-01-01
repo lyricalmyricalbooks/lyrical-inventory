@@ -16,6 +16,8 @@ export interface Screens {
   updateDash: typeof import('../features/dashboard.js').updateDash;
   renderPendingExpenses: typeof import('../features/expense-card.js').renderPendingExpenses;
   renderHist: typeof import('../features/history-page.js').renderHist;
+  renderOpenCall: typeof import('../features/opencall.js').renderOpenCall;
+  renderOcList: typeof import('../features/opencall-list.js').renderOcList;
   openCreateInvoice: typeof import('../features/invoices.js').openCreateInvoice;
   renderInvoices: typeof import('../features/invoices.js').renderInvoices;
   viewInvoice: typeof import('../features/invoices.js').viewInvoice;
