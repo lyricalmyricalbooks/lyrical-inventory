@@ -2,7 +2,8 @@
 //
 // GitHub Pages can't send headers, so the policy rides in a <meta> tag. Only the app's own files, the two small scripts
 // written in index.html (by fingerprint) and the exact outside files below may run. Anything else, such as code hidden
-// in a customer's name or an email, is refused. Vite puts it in the page, in development and in the build, so the walk-throughs in
+// in a customer's name or an email, is refused. A new outside script goes in src/lib/external-scripts.js; a window the
+// app opens follows the same policy, so the app wires its buttons (wireHandLabel in src/lib/hand-label.js). Vite puts it in the page, in development and in the build, so the walk-throughs in
 // scripts/e2e run under the same policy as the live app.
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
