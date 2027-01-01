@@ -121,6 +121,18 @@ describe('what is done there is kept', () => {
     expect(words()).toContain('No line has that in it.');
     box.value = ''; box.dispatchEvent(new Event('input', { bubbles: true })); box.blur();
   });
+  it('puts the ledger it shows in the spreadsheet', async () => {
+    /** @type {Blob[]} */
+    const files = []; const was = URL.createObjectURL; URL.createObjectURL = (b) => { files.push(b); return 'blob:x'; };
+    const csv = async (/** @type {number} */ n) => { await until(() => files.length === n); return files[n - 1].text(); };
+    try {
+      await open('ledger'); window.showPhoneTyped('ledger', 'hill street'); await wait();
+      window.openPhoneSheet('tax'); await wait(); await press('The ledger as a spreadsheet', sheet());
+      const some = await csv(1); expect(some).toMatch(/Hill Street/); expect(some).not.toMatch(/Studio share/i);
+      window.showPhoneChoice('tax-year', '2026'); await open('tax'); window.openPhoneSheet('tax'); await wait(); await press('The ledger as a spreadsheet', sheet());
+      const days = (await csv(2)).split('\r\n').slice(1).filter(Boolean); expect(days.length).toBeGreaterThan(1); for (const d of days) expect(d).toMatch(/^"?2026-/);
+    } finally { URL.createObjectURL = was; window.showPhoneTyped('ledger', ''); window.showPhoneChoice('tax-year', ''); }
+  });
   it('says which order a postage cost was for', async () => {
     await open('postage');
     window.showPhoneChoice('postage:7007', '#LM-1256'); await wait();

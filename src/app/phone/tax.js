@@ -121,13 +121,17 @@ function opens(r) {
   return '';
 }
 const MOST = 60;
-/** The lines that fit what is picked and typed, and what they come to. */
+/** The year's lines, newest first; on the Ledger, only the ones that fit what is picked and typed. @param {any} m @param {boolean} fit */
+export function ledgerRows(m, fit) {
+  const kind = (fit && S.pick.ledger) || 'all', words = fit ? (S.typed.ledger || '').trim().toLowerCase() : '';
+  return m._tcBuildLedger(yearPicked()).allLedger.filter((/** @type {any} */ r) => (kind === 'in' ? r.isIncome : kind === 'out' ? !r.isIncome : kind === 'none' ? noReceipt(r) : true) && (!words || `${r.date} ${r.type} ${r.desc} ${r.cat} ${r.ref} ${r.origAmount}`.toLowerCase().includes(words)))
+    .sort((/** @type {any} */ a, /** @type {any} */ b) => String(b.date || '').localeCompare(String(a.date || '')));
+}
+/** The lines on the Ledger, and what they come to. */
 export function ledgerList() {
   const m = centre();
   if (!m) return '';
-  const kind = S.pick.ledger || 'all', words = (S.typed.ledger || '').trim().toLowerCase(), all = m._tcBuildLedger(yearPicked()).allLedger;
-  const rows = all.filter((/** @type {any} */ r) => (kind === 'in' ? r.isIncome : kind === 'out' ? !r.isIncome : kind === 'none' ? noReceipt(r) : true) && (!words || `${r.date} ${r.type} ${r.desc} ${r.cat} ${r.ref} ${r.origAmount}`.toLowerCase().includes(words)))
-    .sort((/** @type {any} */ a, /** @type {any} */ b) => String(b.date || '').localeCompare(String(a.date || '')));
+  const rows = ledgerRows(m, true);
   const sum = (/** @type {(r: any) => boolean} */ of) => rows.filter(of).reduce((/** @type {number} */ n, /** @type {any} */ r) => n + (r.baseAmount || 0), 0), inn = sum((r) => r.isIncome), out = sum((r) => !r.isIncome);
   const some = Number(S.pick['ledger-more'] || MOST);
   return `<div class="card">${sums([['In', cad(inn)], ['Out', cad(out)], ['Left', `${inn < out ? '−' : ''}${cad(Math.abs(inn - out))}`, true]])}</div><div class="in1"></div>

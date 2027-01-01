@@ -245,6 +245,33 @@ describe('an artist', () => {
     expect(s.artistTransfers).toHaveLength(0);
   });
 
+  it('who owes as much as they are owed is cleared without a payment', async () => {
+    const s = fresh(); s.harbour.hist[0].price = 70;
+    s.harbour.hist.push({ num: 'ART-2', chan: 'Direct', qty: 1, price: 30, date: today(), notes: '', artistPending: true });
+    s.harbour.artistTransfers = [{ id: 't2', num: 'ART-2', date: today(), qty: 1, price: 30, total: 30 }];
+    await app.resetBook('harbour', s.harbour);
+    await open('artist', 'harbour');
+    expect(words()).toContain('All square');
+    await press('Clear both sides'); expect(words()).toContain('nothing is sent');
+    await press('Write it down'); await app.settle(); await wait(500);
+    const now = app.main.states.harbour;
+    expect(now.artistPayouts.at(-1).settlement.balance.direction).toBe('settled');
+    expect(now.artistTransfers).toHaveLength(0);
+    expect(words()).not.toContain('Clear both sides');
+    window.phoneUndo(); await app.settle(); await wait(300);
+    expect(app.main.states.harbour.artistTransfers).toHaveLength(1);
+  });
+
+  it('changes a payment on the book’s own page, where its form is', async () => {
+    const s = fresh(); s.harbour.artistPayouts = [{ id: 'p9', amount: 4, date: '2026-12-02', method: 'Cash' }];
+    await app.resetBook('harbour', s.harbour);
+    await open('artist', 'harbour'); window.openPhoneSheet('payout', 'harbour', 'p9'); await wait(60);
+    await press('Change it', sheet());
+    await vi.waitFor(() => { expect(document.getElementById('artist-payout-form-harbour')?.hidden).toBe(false); }, { timeout: 5000 });
+    expect(document.getElementById('tab-dashboard').classList.contains('active')).toBe(true);
+    expect(document.getElementById('ap-amount-harbour').value).toBe('4.00');
+  });
+
   it('keeps a payment link, and refuses something that isn’t one', async () => {
     await open('artist', 'harbour'); window.openPhoneSheet('artist-link', 'harbour'); await wait(60);
     const el = sheet().querySelector('input'); el.value = 'nope'; el.dispatchEvent(new Event('input', { bubbles: true }));

@@ -6,8 +6,9 @@ import { markTaxDone } from '../../features/tax-dates.js';
 import { taxCentre } from '../../features/taxcentre-door.js';
 import { quietly } from './frame.js';
 import { S } from './kit.js';
-import { closeSheet, go, hashOf } from './nav.js';
+import { closeSheet, go, hashOf, top } from './nav.js';
 import { redraw, saved, say } from './shell.js';
+import { ledgerRows } from './tax.js';
 
 const TRIES = 50, EVERY_MS = 100;
 /** Wait for a part of an older page to be there, then press it. @param {() => boolean} press */
@@ -33,7 +34,11 @@ const form = (name, ...args) => quietly(() => { void Promise.resolve(taxCentre.c
 /** @type {Record<string, (...args: any[]) => void>} */
 export const TAX_TOOLS = {
   'tax-ready': () => form('openTaxSeasonPreflightModal'),
-  'tax-csv': () => form('downloadTaxLedgerCSV'),
+  // The lines on this phone: the year picked here, and on the Ledger what is searched for there too.
+  'tax-csv': () => {
+    const fit = top()?.place.screen === 'ledger';
+    void taxCentre.get().then((m) => { window._tcLedgerExport = { rows: ledgerRows(m, fit), baseCurrency: 'CAD' }; return taxCentre.call('downloadTaxLedgerCSV'); }).then(redraw);
+  },
   'change-cost': (scope, bookId, id) => quietly(() => screens.openEditExpense(scope === 'book' ? 'bookExpense' : 'businessExpense', bookId, id)),
   'coming-new': (trip) => form('openPendingExpense', null, trip || ''),
   'coming-change': (id) => form('openPendingExpense', id),

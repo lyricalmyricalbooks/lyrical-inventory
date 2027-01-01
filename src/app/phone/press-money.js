@@ -14,12 +14,13 @@ import { receipts } from '../../features/receipts-door.js';
 import { shippingScreen } from '../../features/shipping-door.js';
 import { pickProfitBook } from '../../features/profit-settings.js';
 import { openSettingsSection } from '../../features/settings-home.js';
-import { clearPayout, payoutOf, statementOf } from './artist.js';
-import { inBook } from './frame.js';
+import { canOffset, clearPayout, payoutOf, statementOf } from './artist.js';
+import { inBook, quietly } from './frame.js';
 import { invoiceBook, keepInvoicePaid } from './invoice.js';
 import { S, shortDate, typed } from './kit.js';
 import { localDayPlus } from '../../lib/calendar-day.js';
-import { back, backTo, closeSheet, top } from './nav.js';
+import { back, backTo, closeSheet, go, hashOf, top } from './nav.js';
+import { once } from './press-tax.js';
 import { alone, redraw, saved, say, whenAt } from './shell.js';
 
 const off = () => document.getElementById('toast')?.classList.remove('show');
@@ -48,7 +49,15 @@ export const MONEY_TOOLS = {
   'paid-invoice-other': (id) => onInvoice(id, (inv, bookId) => screens.openConsignPayment({ kind: 'invoice', id: inv.id, bookId, after: redraw })),
   'ask-link': (bookId) => inBook(bookId, () => askAuthorForPayLink()),
   'share-of': (bookId) => { openSettingsSection('profit'); pickProfitBook(bookId); },
-  'change-payout': (bookId, payoutId) => inBook(bookId, () => { void editArtistPayout(bookId, payoutId); }),
+  // Its form is a part of the book's own page, so that page has to be the one on screen.
+  'change-payout': (bookId, payoutId) => {
+    go(hashOf('page', `dashboard/${bookId}`));
+    once(() => {
+      if (!document.getElementById('tab-dashboard')?.classList.contains('active') || !document.getElementById(`artist-payout-form-${bookId}`)) return false;
+      quietly(() => { void editArtistPayout(bookId, payoutId).then(() => document.getElementById(`artist-payout-form-${bookId}`)?.scrollIntoView?.({ block: 'center' })); });
+      return true;
+    });
+  },
   'copy-settlement': (bookId, payoutId) => { void copy((states[bookId]?.artistPayouts || []).find((/** @type {any} */ p) => String(p.id) === payoutId)?.settlement?.statement || ''); },
   'copy-statement': (bookId) => { void copy(statementOf(bookId)); },
   'share-statement': (bookId) => { void share(`Statement, ${BOOKS[bookId].title}`, statementOf(bookId)); },
@@ -88,7 +97,7 @@ export const phonePayArtist = (bookId) => alone(`payout:${bookId}`, () => payArt
 /** @param {string} bookId */
 async function payArtist(bookId) {
   const p = payoutOf(bookId);
-  if (!p || !(p.amount > 0)) return;
+  if (!p || !(p.amount > 0 || canOffset(p))) return;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(p.date)) { say('Pick the day first.', { bad: true }); return; }
   const how = { date: p.date, method: p.method, notes: p.notes };
   /** @type {() => void} */

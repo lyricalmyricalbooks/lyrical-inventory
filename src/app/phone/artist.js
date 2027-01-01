@@ -27,11 +27,12 @@ export function artistScreen(id) {
   const { s, bal, code, stats, plan, name } = a, sum = (/** @type {number} */ n) => esc(money(n, code)), model = settleUpModel(bal), who = esc(first(name));
   const held = (s.artistTransfers || []).filter((/** @type {any} */ t) => t), issues = artistSettlementIssues(s);
   const paid = [...(s.artistPayouts || [])].filter((/** @type {any} */ p) => p && !p.voided).sort((x, y) => String(y.date || '').localeCompare(String(x.date || ''))), asked = (s.payoutRequests || []).filter((/** @type {any} */ r) => r && !r.settled).at(-1);
-  const even = bal.direction === 'settled', link = safeHttpUrl(String(s.artistPaymentLink || '').trim());
+  const even = bal.direction === 'settled', cancels = even && plan.hasWork && !plan.error, link = safeHttpUrl(String(s.artistPaymentLink || '').trim());
   const lines = bal.direction === 'to-publisher' ? [model.left, model.right] : [model.right, model.left];
   return {
     hd: pageTop(esc(b.title), dots(sheet('artist', id))),
     bd: `${big(even ? 'All square' : sum(bal.amount), even ? `with ${esc(name)}` : bal.direction === 'to-artist' ? `you send ${esc(name)}` : `${esc(name)} sends you`)}
+      ${cancels ? note('What you owe each other comes to the same sum, so no money has to move. Write that down to clear both sides.') : ''}
       ${asked ? note(`${who} asked for ${sum(Number(asked.amount) || 0)}${asked.requestedAt ? ` on ${shortDate(asked.requestedAt)}` : ''}.`, 'hot') : ''}
       <div class="card">${sums([...lines[0].rows.map((/** @type {any} */ r) => /** @type {[string, string]} */ ([esc(r.label), sum(r.amount)])), ...lines[1].rows.map((/** @type {any} */ r) => /** @type {[string, string]} */ ([esc(r.label), `−${sum(r.amount)}`])),
     [even ? 'Nothing to send' : bal.direction === 'to-artist' ? 'You send' : 'They send', sum(even ? 0 : bal.amount), true]])}</div>
@@ -40,7 +41,7 @@ export function artistScreen(id) {
       ${sec('Payments')}${list(paid.slice(0, 30).map((/** @type {any} */ p) => row({ t: money(Number(p.amount) || 0, code), d: [p.settlement ? 'Settled up' : p.method, p.date && shortDate(p.date)].filter(Boolean).join(', '), warn: issues.has(p.id), pic: mark('send'), act: sheet('payout', id, String(p.id)) })), 'None written down yet.')}
       ${sec('In all')}<div class="card">${sums([['Earned so far', sum(stats.totalArtistEarned || 0)], ['Paid so far', sum(stats.totalPaidToArtist || 0)]])}</div>
       ${sec('Where they get paid')}${list([link ? `<a class="row wr" href="${esc(link)}" target="_blank" rel="noopener">${mark('link')}<span class="m"><span class="t">Open their payment link</span><span class="d">Pay there, then write it down here</span></span>${ic('link', 'g')}</a>` : '', row({ t: link ? 'Change the link' : 'Add their payment link', d: link ? '' : 'PayPal, Wise or wherever they get paid', pic: mark('pencil'), act: sheet('artist-link', id) })])}`,
-    ft: btn(`${ic('send')}Statement`, sheet('statement', id), 'w') + (even || plan.error ? '' : btn('Write a payment', to('payout', id), 'k w')),
+    ft: btn(`${ic('send')}Statement`, sheet('statement', id), 'w') + (plan.error || (even && !cancels) ? '' : btn(cancels ? 'Clear both sides' : 'Write a payment', to('payout', id), 'k w')),
   };
 }
 /** @param {string} id @returns {import('./kit.js').Sheet} */
@@ -60,22 +61,25 @@ export function payoutOf(id) {
   if (!a) return null;
   const whole = a.both || a.bal.direction !== 'to-artist', all = whole ? a.bal.amount : Math.max(0, roundCents(a.stats.owedToArtist || 0)), amount = whole ? all : roundCents(Number(typed(`pay:${id}`, all.toFixed(2))) || 0);
   // Money going both ways is settled as one sum; an artist who is only owed can be paid part of it.
-  return { ...a, all, amount, whole, date: typed(`payday:${id}`, today()), method: S.pick[`payhow:${id}`] || HOW[0], notes: typed(`paynote:${id}`) };
+  return { ...a, all, amount, whole, date: typed(`payday:${id}`, today()), method: a.bal.direction === 'settled' ? '' : S.pick[`payhow:${id}`] || HOW[0], notes: typed(`paynote:${id}`) };
 }
+/** Both sides come to the same sum: nothing to send, and still something to write down. @param {{ whole: boolean, amount: number, plan: any, bal: any }} p */
+export const canOffset = (p) => p.whole && p.bal.direction === 'settled' && p.plan.hasWork && !p.plan.error;
 /** @param {string} id @returns {import('./kit.js').Screen} */
 export function payoutScreen(id) {
   const p = payoutOf(id);
-  if (!p || p.bal.direction === 'settled') return { hd: pageTop('', '', 'x'), bd: note('Nothing is owed either way.', 'ok') };
+  const offset = !!p && canOffset(p);
+  if (!p || (p.bal.direction === 'settled' && !offset)) return { hd: pageTop('', '', 'x'), bd: note('Nothing is owed either way.', 'ok') };
   const sum = (/** @type {number} */ n) => esc(money(n, p.code)), theySend = p.bal.direction === 'to-publisher', says = p.whole ? null : describePayout(p.amount, p.all);
   return {
-    hd: pageTop('Write a payment', coverOf(id, 'th sm0'), 'x'),
-    bd: `<h1 class="ask">${theySend ? `${esc(first(p.name))} sent you` : `You sent ${esc(first(p.name))}`}</h1>
-      ${p.whole ? `<div class="card"><div class="big mid1">${sum(p.all)}</div><p class="sm">This settles both sides at once: what you owe them, and what they owe you.</p></div><div class="in1"></div>` : box(`How much, in ${p.code}`, `pay:${id}`, p.all.toFixed(2), { mode: 'decimal', under: `All of it is ${sum(p.all)}` })}
-      ${choose('How', `payhow:${id}`, HOW, HOW[0])}${box('The day', `payday:${id}`, today(), { type: 'date' })}${box('A note', `paynote:${id}`, '', { place: 'If you want one' })}
+    hd: pageTop(offset ? 'Clear both sides' : 'Write a payment', coverOf(id, 'th sm0'), 'x'),
+    bd: `<h1 class="ask">${offset ? 'You are even' : theySend ? `${esc(first(p.name))} sent you` : `You sent ${esc(first(p.name))}`}</h1>
+      ${p.whole ? `<div class="card"><div class="big mid1">${sum(p.all)}</div><p class="sm">${offset ? 'What you owe each other is the same, so nothing is sent. This clears both.' : 'This settles both sides at once: what you owe them, and what they owe you.'}</p></div><div class="in1"></div>` : box(`How much, in ${p.code}`, `pay:${id}`, p.all.toFixed(2), { mode: 'decimal', under: `All of it is ${sum(p.all)}` })}
+      ${offset ? '' : choose('How', `payhow:${id}`, HOW, HOW[0])}${box('The day', `payday:${id}`, today(), { type: 'date' })}${box('A note', `paynote:${id}`, '', { place: 'If you want one' })}
       ${says ? `<div class="card">${sums([['Still owed after this', sum(Math.max(0, roundCents(p.all - p.amount))), true]])}</div>${says.tone === 'over' || p.amount > p.all + 0.004 ? note(`That is ${sum(roundCents(p.amount - p.all))} more than you owe. It comes off what they earn next.`, 'hot') : ''}` : ''}
       ${!p.whole && p.bal.expensesOwed > 0.004 ? note(`${sum(p.bal.expensesOwed)} of costs they paid for you is apart from this. Mark that paid back on <button type="button" class="line" ${to('page', `expenses/${id}`)}>the book’s costs</button>.`) : ''}
       <p class="sm pad">This only writes it down. No money moves. ${p.whole ? '' : `For another currency, use <button type="button" class="line" ${to('page', `dashboard/${id}`)}>the full page</button>.`}</p>`,
-    ft: btn('Write it down', on.click('phonePayArtist', id), 'k w', !(p.amount > 0)),
+    ft: btn('Write it down', on.click('phonePayArtist', id), 'k w', !(p.amount > 0 || offset)),
   };
 }
 export const clearPayout = (/** @type {string} */ id) => { for (const k of ['pay', 'payday', 'paynote']) delete S.typed[`${k}:${id}`]; delete S.pick[`payhow:${id}`]; };
