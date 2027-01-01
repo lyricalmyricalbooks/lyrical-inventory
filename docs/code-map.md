@@ -388,7 +388,7 @@ One file per screen or job.
 - `website-link-cards.js` Website orders: drawing what needs the owner, what came in, and how the link is doing
 - `website-link-details.js` Website orders: where a book reads differently in the two apps, and which one to keep
 - `website-link-import.js` Website orders: turning each paid order from the website into ordinary sale rows
-- `website-link-photos.js` The photos of the books that the website sends with its list, for the phone app's covers
+- `website-link-photos.js` The photos of the books that the website sends with its list
 - `website-link-publish.js` Website orders: telling the website the stock numbers it follows, and which orders are done
 - `website-link-shop.js` Website orders: the books only the website has, and adding or linking them
 - `website-link-state.js` Website orders: what is known about the link right now, and the small questions every part of it asks
