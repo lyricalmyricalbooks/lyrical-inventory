@@ -295,6 +295,7 @@ fold:src/features/shipping-prices.js#buildShippingInsightsHtml/details[shipping-
 fold:src/features/stock-count.js#tableHtml/details[yc-none]
 fold:src/features/stripe-fees.js#_sfActivityTable/details[sf-details]
 fold:src/features/taxcentre.js#diagnoseCanadaPostHandler/details
+fold:src/features/website-link.js#extrasHtml/details[wl-details]
 fold:src/features/website-link.js#storageHtml/details[wl-details]
 fold:src/features/website-orders.js#renderOrders/details[phone-order-details]
 fold:src/lib/bank-enterprise-view.js#renderDepositsView/details[finder-failures bank-list]

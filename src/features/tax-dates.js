@@ -36,13 +36,24 @@ function noteTaxDone(id, day) {
   renderTodayTax();
 }
 
+// Dates with a save on its way: how many, and the day last known to be saved.
+const changing = new Map();
+
 /** Tick a date off, or put it back. It changes straight away, and changes back if the save fails. */
 async function markTaxDone(id, done = true) {
   if (TAX_CENTER._preview) { showToast('Your Tax Centre is still loading. Try again in a moment.', 'warn'); return; }
-  const before = TAX_CENTER.taxDone?.[id];
-  noteTaxDone(id, done ? today() : '');
-  if ((await saveTaxCenter()) === false) {
-    noteTaxDone(id, before);
+  const open = changing.get(id) || { saves: 0, saved: TAX_CENTER.taxDone?.[id] };
+  changing.set(id, open);
+  open.saves += 1;
+  const day = done ? today() : '';
+  noteTaxDone(id, day);
+  const ok = (await saveTaxCenter()) !== false;
+  if (ok) open.saved = day;
+  open.saves -= 1;
+  if (!open.saves) changing.delete(id);
+  if (!ok) {
+    // A newer press on the same date is still saving: that one decides what shows.
+    if (!open.saves) noteTaxDone(id, open.saved);
     showToast('That was not saved. Check your connection and try again.', 'err', 6000);
     return;
   }

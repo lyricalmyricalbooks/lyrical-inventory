@@ -70,6 +70,7 @@ export const collection = (...parts) => handle('col:' + parts.slice(1).join('/')
 export const query = (ref) => ref;
 export const where = () => handle('where');
 export const limit = () => handle('limit');
+export const documentId = () => handle('documentId');
 // A suite that needs the real src/firebase.js read/write paths can set
 // globalThis.__firebaseStub.firestore = { getDocs, getDocFromServer, ... } to
 // answer them from its own in-memory store (see tests/helpers/fake-firestore.js).
@@ -106,4 +107,5 @@ export const runTransaction = fsHook('runTransaction', async (_fs, fn) => {
   }
   return out;
 });
+export const getCountFromServer = fsHook('getCountFromServer', async () => ({ data: () => ({ count: 0 }) }));
 export const deleteField = () => ({ __deleteField: true });
