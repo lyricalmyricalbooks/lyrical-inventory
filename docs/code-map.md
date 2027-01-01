@@ -91,7 +91,23 @@ One file per screen or job.
 - `author-settling.js` What happens when an author's money arrives: the sales they collected are marked received and counted as revenue, by hand or from their Stripe payment, including the two ways an author may keep part or all of a sale
 - `author-slips.js` Tax Centre › Year end › Author slips: who was paid what, which CRA slip each author gets, and what to type in its boxes
 - `backups.js` Copies of everything (Settings, Backups): the file saved to this computer once a day, the online copy made once a day, and putting everything or one book back from either
-- `bank-check.js` Bank check: QuickBooks-grade enterprise transaction feed, money-in/deposits matching, statement-cycle reconciliation with period lock, multi-condition priority rules, multi-category/book splits, manual Find Match, and audit trail. 100%…
+- `bank-check-answer-clicks.js` The buttons that answer a charge, or take its answer back
+- `bank-check-answers.js` Answering a charge: the answer, its undo, a split, a monthly bill and a found receipt
+- `bank-check-banks.js` Connecting a bank, getting its new charges, and disconnecting it
+- `bank-check-by-itself.js` What the app answers by itself, and saying yes to the rest of the month at once
+- `bank-check-details.js` The side panel of one line, and the answers to money coming in
+- `bank-check-helper.js` What the AI helper may ask of the Bank check
+- `bank-check-ledger.js` Filing the answers in the books: each charge once, deposits as income, and shop sales marked paid
+- `bank-check-month-clicks.js` The buttons of the month: moving between months, yes to all, balances and the statement check
+- `bank-check-month.js` The month on screen: what is left to answer, what was done by itself, and the check against the statement
+- `bank-check-piles.js` The lists of charges: the ones to review, the ones done and the ones set aside
+- `bank-check-rows.js` The rows of the page: one charge with its guess, its answers and its match
+- `bank-check-rules.js` The rule builder: writing, trying, ordering and removing a rule
+- `bank-check-sorting.js` Sorting the lines: what each charge and deposit looks like, and which ones the filters leave on screen
+- `bank-check-state.js` What the Bank check page is showing and the lines it holds: loading them, saving them, and which dates are on screen
+- `bank-check-table.js` The tools above the lists: filters, sorting, choosing many at once, and the files they download
+- `bank-check-view.js` Drawing the page: the top, the piles, the side panel and the banks
+- `bank-check.js` Bank check: every charge and deposit from the bank, sorted, matched to the books and closed a month at a time
 - `bank-shop-paid.js` A shop's payment matched on the Bank check also marks the consignment sales it pays for as paid, and taking the match back makes them owed again
 - `batch-shipping.js` Several orders in one pass: check the addresses, price each box, buy the labels and print them together
 - `bento.js` The pictures inside the bento tiles: a stock ring, small bar charts, book covers and line icons

@@ -13,7 +13,6 @@ const FUNCTION = 150;
 const SLACK = 100;
 
 const BIG_FILES = {
-  'features/bank-check.js': 4000,
   'lib/carriers/canadapost.js': 3250,
   'features/invoices.js': 2450,
   'features/receipt-finder.js': 2350,
