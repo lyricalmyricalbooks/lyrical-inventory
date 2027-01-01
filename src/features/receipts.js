@@ -6,9 +6,6 @@
  * receipts-door.js. Nothing in any of these files runs while it loads, which is what lets them use each other.
  */
 import { checkSubscriptionsLive } from '../lib/subscription-watch.js';
-import {
-  $, TAX_CENTER, _fxRateCache, isAuthor, resolveExpenseRate, saveState, sheetsUrl, showToast, switchTab, today,
-} from '../main.js';
 import { BOOKS, states } from '../core/store.js';
 import { TAX_CATEGORIES, recordBusinessExpense } from './tax-entries.js';
 import { findExpenseRule } from '../lib/expense-rules.js';
@@ -19,9 +16,7 @@ import { confirmDialog } from '../lib/modal.js';
 import { bankSubscriptionMatch } from '../lib/bank-recurring.js';
 import { shopWords } from '../lib/bank-match.js';
 import { renderTaxCenter, taxCentre } from './taxcentre-door.js';
-import {
-  _setExpenseAmount, addSubscriptionFromBank, postSubscriptionChargeEarly, refreshRecurringCharges, saveTaxCenter,
-} from './tax-records.js';
+import { _setExpenseAmount, addSubscriptionFromBank, postSubscriptionChargeEarly, refreshRecurringCharges } from './tax-records.js';
 import { receiptRefsOf, writeReceiptRefs } from '../lib/receipt-storage.js';
 import { isShippoInvoiceReceipt, matchShippoReceiptDraftToExpenses } from '../lib/carriers/shippo-invoices.js';
 import { addFoundReceipt, dropFoundReceipt, foundReceiptsFor, startReceiptFinder } from './receipt-finder.js';
@@ -35,6 +30,15 @@ import { saveReceiptToLocalFile } from './receipt-files.js';
 import { ensureReceiptFolderPermission } from './receipt-folder.js';
 import { _shippoMatchForReview, syncShippoForReview, _subscriptionMatch, _keepReceiptWithSubscription } from './receipt-review.js';
 import { _receiptHabitIndex } from './receipt-scan.js';
+import { today } from '../lib/calendar-day.js';
+import { _fxRateCache, resolveExpenseRate } from '../core/exchange-rates.js';
+import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
+import { switchTab } from '../core/navigation.js';
+import { $ } from '../lib/dom.js';
+import { isAuthor } from '../core/session.js';
+import { saveState } from '../core/book-saves.js';
+import { sheetsUrl } from '../core/sheet-address.js';
+import { showToast } from '../lib/toast.js';
 
 // Asked for by their buttons and by other screens through this file, which loads on demand.
 export {

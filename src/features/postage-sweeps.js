@@ -1,13 +1,11 @@
 // Labels bought outside the app, found on a timer: asking Canada Post what was
 // bought, and reading the carriers' emails for the rest.
-import { renderHist, saveState, sheetsUrl, TAX_CENTER, today } from '../main.js';
 import { states } from '../core/store.js';
 import { applyConfidentShippingLinks, knownImportedPostageRefs } from './postage-links.js';
 import { renderCustomShippoDestPicker } from './ship-queue.js';
 import { renderShippingAnalysisHub } from './shipping-costs.js';
 import { websiteLedgerRows } from './shipping-followups.js';
 import { getShippingReconciliationOrders, postageExpenses } from './shipping-orders.js';
-import { saveTaxCenter } from './tax-records.js';
 import { renderTaxCenter } from './taxcentre-door.js';
 import { pushAppAlert } from '../lib/app-alert.js';
 import { bigCartelTrackingByOrder, shipmentDate, trackingToStamp } from '../lib/bigcartel-tracking.js';
@@ -30,6 +28,11 @@ import {
   isUnresolvedShippoPostage, normalizeShippingOrderNumber, reconcileShippingExpense,
 } from '../lib/shipping-reconciliation.js';
 import { browserWatchState, dueForCheck, effectiveInterval, startWatch } from '../lib/watch-schedule.js';
+import { today } from '../lib/calendar-day.js';
+import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
+import { saveState } from '../core/book-saves.js';
+import { sheetsUrl } from '../core/sheet-address.js';
+import { renderHist } from './history-page.js';
 
 // ─── Watching for labels bought somewhere else ────────────────────────────
 //

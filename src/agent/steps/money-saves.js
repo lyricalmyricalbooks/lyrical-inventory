@@ -1,7 +1,4 @@
 // The steps with being paid (money.js), through the same functions as the buttons on their own pages.
-import {
-  findKeptAllPayout, keepArtistPaymentLink, posExtraBooks, recordKeptAllAsReceived, saveCatalogWithDeletions, sheetsUrl, syncCatalog, TAX_CENTER,
-} from '../../main.js';
 import { BOOKS, states } from '../../core/store.js';
 import { mintArtistTransferPayLink, transferPayUrl } from '../../features/author-links.js';
 import { markArtistTransferReceived, settleArtistTransferKeepAll, settleArtistTransferKeepShare } from '../../features/author-settling.js';
@@ -19,6 +16,12 @@ import { getSym } from '../../lib/money.js';
 import { payLinkLetter } from '../../lib/pay-link-letter.js';
 import { findRecord } from '../change-rules.js';
 import { keyOf } from './frame.js';
+import { TAX_CENTER } from '../../core/tax-book.js';
+import { posExtraBooks, saveCatalogWithDeletions } from '../../core/catalogue.js';
+import { sheetsUrl } from '../../core/sheet-address.js';
+import { keepArtistPaymentLink } from '../../features/author-owed.js';
+import { findKeptAllPayout, recordKeptAllAsReceived } from '../../features/kept-all.js';
+import { syncCatalog } from '../../features/catalogue-refresh.js';
 
 const isKey = (k) => /^(rk|sk)_/.test(String(k || '').trim());
 const facts = () => ({

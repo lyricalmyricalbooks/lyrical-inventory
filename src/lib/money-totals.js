@@ -29,7 +29,7 @@ function bucketsOf(map, firstCode) {
 
 /**
  * Receipts not yet paid back on one book.
- * @returns {{ rows: object[], count: number, byCurrency: {code:string, amount:number}[] }}
+ * @returns {{ rows: import('../types/ledger').ExpenseRow[], count: number, byCurrency: {code:string, amount:number}[] }}
  */
 export function authorExpensesOwed(state, bookCode) {
   const fallback = normalizeCurrencyCode(bookCode, 'CAD');

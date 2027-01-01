@@ -1,9 +1,5 @@
 // The list of books in Settings › Catalogue, and the changes made to it from outside the book form: a detail taken from the
 // website, a book the assistant adds, and removing one.
-import {
-  $, DEFAULT_BOOKS, buildBookSwitcher, catalogLoadFailed, deletedDefaultIds, isTestBook, renderCurrent,
-  saveCatalogWithDeletions, showToast, switchBook, syncCatalog,
-} from '../main.js';
 import { forgetBookSync, saveState } from '../core/book-saves.js';
 import { BOOKS, BOOK_LIST, activeBook, defaultState, refreshBookList, states } from '../core/store.js';
 import { coverHtml } from './bento.js';
@@ -15,6 +11,13 @@ import { hexToRgba } from '../lib/color.js';
 import { escapeHtml } from '../lib/html.js';
 import { confirmDialog } from '../lib/modal.js';
 import { sheetTabKey } from '../lib/sheet-sync.js';
+import { DEFAULT_BOOKS, catalogLoadFailed, deletedDefaultIds, saveCatalogWithDeletions } from '../core/catalogue.js';
+import { renderCurrent, switchBook } from '../core/navigation.js';
+import { $ } from '../lib/dom.js';
+import { isTestBook } from '../lib/test-book.js';
+import { showToast } from '../lib/toast.js';
+import { syncCatalog } from './catalogue-refresh.js';
+import { buildBookSwitcher } from './book-menu.js';
 
 /**
  * "Use the website's" on Website orders › Details that differ from the website:

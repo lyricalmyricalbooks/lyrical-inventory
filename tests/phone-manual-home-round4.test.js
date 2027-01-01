@@ -11,7 +11,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(path.join(__dirname, '..', p), 'utf8');
 const html = read('index.html');
 const phone = readStyles();
-const mainJs = read('src/main.js');
+const mainJs = read('src/features/manual-sale.js') + read('src/features/history-page.js');
 
 const SECTION = '/* ─── MANUAL ENTRY + HOME (round 4) ─── */';
 

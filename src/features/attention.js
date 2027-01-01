@@ -4,9 +4,6 @@
 // Nothing here is stored. A signal lives exactly as long as the thing it describes is true, so restocking a book is what
 // clears its low-stock warning. The one thing layered on top is dismissal: "not relevant to me", never "done", kept on this
 // device alone.
-import {
-  EXPECTED_SCRIPT_VERSION, TAX_CENTER, _sheetsDeployedVersion, sheetsUrl, shopBoxes, taxDatesFeature, today,
-} from '../main.js';
 import { openSyncClashes } from './sync-review.js';
 import { syncQueue } from '../core/waiting-changes.js';
 import { BOOKS, BOOK_LIST, states } from '../core/store.js';
@@ -27,6 +24,10 @@ import { storageRead } from '../lib/safe-storage.js';
 import { readStoredList } from '../lib/stored-list.js';
 import { STORE_REVERSAL_PENDING_KEY } from '../lib/store-reversals.js';
 import { isTestBook } from '../lib/test-book.js';
+import { today } from '../lib/calendar-day.js';
+import { TAX_CENTER } from '../core/tax-book.js';
+import { EXPECTED_SCRIPT_VERSION, _sheetsDeployedVersion, sheetsUrl } from '../core/sheet-address.js';
+import { shopBoxes, taxDatesFeature } from '../core/lazy-screens.js';
 
 // ── Once the books are in
 

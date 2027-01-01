@@ -194,7 +194,7 @@ describe('wiring', () => {
   });
 
   it('renders the chip on boot so a reload while offline still warns', () => {
-    expect(mainJs).toMatch(/initStickyOffset\(\);[\s\S]{0,400}?startSyncStatus\(/);
+    expect(mainJs).toMatch(/^startSyncStatus\(/m);
     expect(statusJs).toMatch(/export function startSyncStatus\([\s\S]*?\n {2}renderSyncChip\(\);\n\}/);
   });
 

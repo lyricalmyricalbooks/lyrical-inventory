@@ -20,20 +20,9 @@
 // eslint's no-undef (an error, checked in CI) is what keeps the import list
 // honest: an identifier that isn't imported fails the build rather than
 // throwing at click time.
-import {
-  $,
-  WEBSITE_SALE_LOCKED,
-  addLog,
-  recomputeAfters,
-  saveState,
-  sheetsUrl,
-  showToast,
-  switchTab,
-  today,
-} from '../main.js';
 import { coverHtml } from './bento.js';
 import { BOOKS, BOOK_LIST, states, activeBook, getBook, isSafeKey } from '../core/store.js';
-import { localDay } from '../lib/calendar-day.js';
+import { localDay, today } from '../lib/calendar-day.js';
 import { escapeHtml } from '../lib/html.js';
 import { stockToReturn } from '../lib/inventory.js';
 import { fmt, fmtD, getBookCurrencyCode } from '../lib/money.js';
@@ -50,6 +39,14 @@ import { shippingScreen } from './shipping-door.js';
 import { isWebsiteFulfilled } from '../lib/website-link.js';
 import { on, registerActions } from '../lib/actions.js';
 import { storageSet, storageRead } from '../lib/safe-storage.js';
+import { switchTab } from '../core/navigation.js';
+import { $ } from '../lib/dom.js';
+import { recomputeAfters } from '../core/recompute.js';
+import { saveState } from '../core/book-saves.js';
+import { sheetsUrl } from '../core/sheet-address.js';
+import { showToast } from '../lib/toast.js';
+import { addLog } from '../lib/busy-button.js';
+import { WEBSITE_SALE_LOCKED } from './edit-entry.js';
 
 // The orders the last Gmail scan found, for every book. fetchOrders replaces
 // the list; everything else reads it.

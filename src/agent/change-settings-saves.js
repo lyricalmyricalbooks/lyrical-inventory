@@ -1,14 +1,14 @@
 // Saves a setting or a sorting rule from a change card (change-settings.js), and takes it back.
-import { TAX_CENTER, setThemePreference } from '../main.js';
 import { letterheadChanged, readLetterhead } from '../features/letterhead.js';
 import { getInvoiceSettings, saveInvoiceSettingsObj } from '../features/invoices.js';
-import { saveTaxCenter } from '../features/tax-records.js';
 import { renderExpenseRules } from '../features/tax-entries.js';
 import { addBankRule, changeBankRule } from '../lib/bank-sort.js';
 import { addExpenseRule, removeExpenseRule } from '../lib/expense-rules.js';
 import { storageRead, storageSet } from '../lib/safe-storage.js';
 import { THEME_STORAGE_KEY } from '../lib/theme.js';
 import { bankNow } from './change-bank-saves.js';
+import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
+import { setThemePreference } from '../features/theme-controls.js';
 
 const LETTER = 'lm-letterhead';
 const AUTO = 'lm-stripe-sale-auto';

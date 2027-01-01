@@ -2,7 +2,6 @@
 // author's request to be paid back. Drawn whenever a book is open, so it loads with the app; reading and filing receipts is in
 // ./receipts.js, which does not.
 import { cacheKeyFor } from '../lib/receipt-cache.js';
-import { $, today, showToast, saveState, isAuthor, TAX_CENTER, _fxRateCache, fetchLiveRate } from '../main.js';
 import { getBook, activeBook, getState, BOOKS, states } from '../core/store.js';
 import { getBookCurrencyCode, putCurrencyFirst, setSelectCurrency, fmt, fmtD, normalizeCurrencyCode } from '../lib/money.js';
 import { storageRead } from '../lib/safe-storage.js';
@@ -26,6 +25,13 @@ import { _warmGeminiModelCache } from '../lib/gemini-quota.js';
 import { expensesInSettleUp } from '../lib/artist-settlement.js';
 import { bookExpenseTrail } from '../lib/money-trail.js';
 import { trailHtml, whenDrawn, spotlight, findByData } from './money-links.js';
+import { today } from '../lib/calendar-day.js';
+import { _fxRateCache, fetchLiveRate } from '../core/exchange-rates.js';
+import { TAX_CENTER } from '../core/tax-book.js';
+import { $ } from '../lib/dom.js';
+import { showToast } from '../lib/toast.js';
+import { saveState } from '../core/book-saves.js';
+import { isAuthor } from '../core/session.js';
 
 const RECEIPT_CACHE_DB = 'lm-receipt-cache-db';
 

@@ -1,5 +1,4 @@
 /** Scanning one receipt into the expense form, and the review of what it read. */
-import { $, TAX_CENTER, showToast, today } from '../main.js';
 import { states, getState, getBook } from '../core/store.js';
 import { findExpenseRule } from '../lib/expense-rules.js';
 import { anyAiReady } from '../lib/claude-chat.js';
@@ -17,6 +16,10 @@ import {
   _parseReceiptAmount,
 } from './receipt-ai.js';
 import { _findDuplicateExpense } from './receipt-review.js';
+import { today } from '../lib/calendar-day.js';
+import { TAX_CENTER } from '../core/tax-book.js';
+import { $ } from '../lib/dom.js';
+import { showToast } from '../lib/toast.js';
 
 // In-flight scan, so a second click cancels instead of hitting a dead button.
 let _receiptScanAbort = null;

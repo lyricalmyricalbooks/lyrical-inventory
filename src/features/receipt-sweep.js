@@ -3,7 +3,6 @@ import { hasBackend } from '../lib/cloud-api.js';
 import { startBankWatch } from '../lib/bank-watch.js';
 import { startSubscriptionMonitorWatch, checkSubscriptionsLive } from '../lib/subscription-watch.js';
 import { startAiKeyWatch } from '../lib/ai-key-check.js';
-import { TAX_CENTER, isAuthor, sheetsUrl, showToast } from '../main.js';
 import { fetchSheetsCapabilities } from './sheets-bridge.js';
 import { anyAiReady } from '../lib/claude-chat.js';
 import { mergeReceiptDrafts, receiptSweepWindowStart } from '../lib/receipt-drafts.js';
@@ -32,6 +31,10 @@ import {
   _buildDuplicateExpenseIndex, _isLikelyDuplicateExpense,
 } from './receipt-review.js';
 import { receiptFinderDependencies } from './receipts.js';
+import { TAX_CENTER } from '../core/tax-book.js';
+import { isAuthor } from '../core/session.js';
+import { sheetsUrl } from '../core/sheet-address.js';
+import { showToast } from '../lib/toast.js';
 
 // ── The receipt inbox scans itself ──────────────────────────────────────
 //

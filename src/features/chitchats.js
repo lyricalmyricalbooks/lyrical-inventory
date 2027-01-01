@@ -1,15 +1,13 @@
 // Chit Chats: prices, buying a label, bringing in labels bought on their site,
 // and asking for a refund.
-import { $, isAuthor, renderHist, saveState, showToast, TAX_CENTER, today } from '../main.js';
 import { states } from '../core/store.js';
 import { markLabelRefundArrived, notRefunded, requestLabelRefund } from './label-refunds.js';
 import { renderShippingAnalysisHub } from './shipping-costs.js';
 import { persistShippingOriginFromForm, renderShippingWalkthroughSteps } from './shipping-form.js';
 import { findOrderAcrossBooks, renderUnifiedPostPurchasePanel } from './shippo-labels.js';
 import { setCarrierTilePrice, shippingFormFingerprint } from './shippo-rates.js';
-import { saveTaxCenter } from './tax-records.js';
 import { renderTaxCenter } from './taxcentre-door.js';
-import { localDay, localDayPlus } from '../lib/calendar-day.js';
+import { localDay, localDayPlus, today } from '../lib/calendar-day.js';
 import { normalizeStateOrProvince } from '../lib/carriers/canadapost.js';
 import { readChitChatsState, safeChitChatsRecord, saveChitChatsState } from '../lib/carriers/chitchats-state.js';
 import {
@@ -26,6 +24,12 @@ import { escapeHtml } from '../lib/html.js';
 import { confirmDialog } from '../lib/modal.js';
 import { roundCents } from '../lib/money.js';
 import { normalizeShippingOrderNumber, writeShippingLink } from '../lib/shipping-reconciliation.js';
+import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
+import { $ } from '../lib/dom.js';
+import { isAuthor } from '../core/session.js';
+import { saveState } from '../core/book-saves.js';
+import { showToast } from '../lib/toast.js';
+import { renderHist } from './history-page.js';
 
 /**
  * Calculate Direct Canada Post Rates for the current shipment form

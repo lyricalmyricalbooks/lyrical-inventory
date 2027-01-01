@@ -22,26 +22,7 @@
 // eslint's no-undef (an error, checked in CI) is what keeps the import list
 // honest: an identifier that isn't imported fails the build rather than
 // throwing at click time.
-import {
-  $,
-  _fxRateCache,
-  filterArtistEarningsByYear,
-  isExpenseAwaitingRate,
-  isTestBook,
-  isTestBookId,
-  loadTaxCenter,
-  openEditHist,
-  openEditLedger,
-  resolveExpenseRate,
-  saveState,
-  showToast,
-  switchBook,
-  switchTab,
-  TAX_CENTER,
-  today,
-  WEBSITE_SALE_LOCKED,
-} from '../main.js';
-import { BOOKS, BOOK_LIST, states, defaultState, withActiveBook } from '../core/store.js';
+import { BOOK_LIST, BOOKS, defaultState, states, withActiveBook } from '../core/store.js';
 import { voidHistEntry } from './sales-ledger.js';
 import { calculateArtistEarnings } from './profit-settings.js';
 import { editArtistPayout, findArtistPayout, settlePayoutRequests, undoRecordedArtistSettlement } from './dashboard.js';
@@ -63,8 +44,19 @@ import { followableUrl } from '../lib/receipt-links.js';
 import { datedCadRate, saleCadAmounts } from '../lib/sale-fx.js';
 import { receipts, saveReceiptBestEffort } from './receipts-door.js';
 import { renderTaxCenter, taxCentre } from './taxcentre-door.js';
-import { _tcFindTripRecord, saveTaxCenter, tcCloseTripDropdown } from './tax-records.js';
+import { _tcFindTripRecord, tcCloseTripDropdown } from './tax-records.js';
 import { anyAiReady } from '../lib/claude-chat.js';
+import { today } from '../lib/calendar-day.js';
+import { _fxRateCache, resolveExpenseRate } from '../core/exchange-rates.js';
+import { loadTaxCenter, saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
+import { switchBook, switchTab } from '../core/navigation.js';
+import { $ } from '../lib/dom.js';
+import { isTestBook } from '../lib/test-book.js';
+import { saveState } from '../core/book-saves.js';
+import { showToast } from '../lib/toast.js';
+import { isTestBookId } from '../core/test-books.js';
+import { filterArtistEarningsByYear, isExpenseAwaitingRate } from '../core/financials.js';
+import { WEBSITE_SALE_LOCKED, openEditHist, openEditLedger } from './edit-entry.js';
 
 // ── TAX CENTER LOGIC
 const TC_CATEGORIES = [

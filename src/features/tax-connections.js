@@ -1,6 +1,5 @@
 /** Settings for the AI readers and the carriers: saving the keys, testing them, and the status pills. */
 import { isCloudRoute } from '../lib/cloud-api.js';
-import { $, TAX_CENTER, isAuthor, loadTaxCenter, showToast } from '../main.js';
 import { _geminiClearRest } from '../lib/gemini-quota.js';
 import { escapeHtml } from '../lib/html.js';
 import { testZonosConnection } from '../lib/zonos.js';
@@ -16,7 +15,10 @@ import {
   diagnoseCanadaPostConnection, inspectCanadaPostCredentials, resolveCanadaPostCredentials,
   migrateCanadaPostCredentials, readCanadaPostCredentialSet, credentialSetIsConfigured, CANADAPOST_CREDENTIAL_FIELDS,
 } from '../lib/carriers/canadapost.js';
-import { saveTaxCenter } from './tax-records.js';
+import { loadTaxCenter, saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
+import { $ } from '../lib/dom.js';
+import { isAuthor } from '../core/session.js';
+import { showToast } from '../lib/toast.js';
 
 /* ── Integration connection pills ─────────────────────────────────────────
    Each service header carries a one-word verdict — Connected, Not connected,

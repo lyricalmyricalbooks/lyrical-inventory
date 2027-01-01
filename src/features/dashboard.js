@@ -13,26 +13,10 @@
 // eslint's no-undef (an error, checked in CI) is what keeps the import list
 // honest: an identifier that isn't imported fails the build rather than
 // throwing at click time.
-import { localDay } from '../lib/calendar-day.js';
+import { localDay, today } from '../lib/calendar-day.js';
 import { coverHtml, renderDashBento } from './bento.js';
 import { renderArtistTransfers, settlementPayState } from './author-money.js';
 import { calculateArtistEarnings } from './profit-settings.js';
-import {
-  $,
-  animateCountValue,
-  chanLabel,
-  channelColor,
-  fetchLiveRate,
-  isAuthor,
-  isPublisherSession,
-  notifyUrl,
-  renderHist,
-  renderPendingExpenses,
-  sheetsUrl,
-  showToast,
-  today,
-  updateContextBanners,
-} from '../main.js';
 import { saveState } from '../core/book-saves.js';
 import { BOOKS, BOOK_LIST, states, activeBook, getState, getBook } from '../core/store.js';
 import { bookIsWaiting, syncQueue } from '../core/waiting-changes.js';
@@ -86,6 +70,14 @@ import {
 } from '../lib/settle-up-view.js';
 import { makeEventId, notifyPublisherSubmission, syncToSheets } from './sheets-bridge.js';
 import { on } from '../lib/actions.js';
+import { fetchLiveRate } from '../core/exchange-rates.js';
+import { $, setFigure as animateCountValue } from '../lib/dom.js';
+import { isAuthor, isPublisherSession } from '../core/session.js';
+import { notifyUrl, sheetsUrl } from '../core/sheet-address.js';
+import { showToast } from '../lib/toast.js';
+import { renderHist } from './history-page.js';
+import { chanLabel, channelColor } from '../lib/channel-colors.js';
+import { renderPendingExpenses } from './expense-card.js';
 
 // ── DASHBOARD (per book)
 // Gross of direct-to-artist sales the artist has collected but not yet forwarded.
@@ -1722,3 +1714,15 @@ export {
   renderProfitSharingBreakdown,
   syncArtistSettlementSales,
 };
+
+// ── BOOK CONTEXT BANNERS
+export function updateContextBanners() {
+  if (!activeBook || activeBook === 'all') return;
+  const book = getBook();
+  ['dash', 'web', 'man', 'con', 'hist', 'exp'].forEach(sfx => {
+    const t = $('bc-title-' + sfx);
+    if (t) t.textContent = book.title;
+  });
+  const dashMeta = $('bc-meta-dash');
+  if (dashMeta) dashMeta.textContent = book.author || '—';
+}

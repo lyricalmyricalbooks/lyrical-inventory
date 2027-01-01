@@ -1,5 +1,4 @@
 /** Taking a picture of a receipt with the camera. */
-import { $, showToast } from '../main.js';
 import { BOOKS } from '../core/store.js';
 import { _editingExpense } from './tax-entries.js';
 import { escapeHtml } from '../lib/html.js';
@@ -7,6 +6,8 @@ import { confirmDialog } from '../lib/modal.js';
 import { on } from '../lib/actions.js';
 import { saveReceiptToLocalFile } from './receipt-files.js';
 import { loadReceiptFolderHandle, setupReceiptFolder } from './receipt-folder.js';
+import { $ } from '../lib/dom.js';
+import { showToast } from '../lib/toast.js';
 
 // ── WEBCAM RECEIPT CAPTURE
 let _receiptCamStream = null;

@@ -1,14 +1,16 @@
 /** Costs still to confirm: adding, snoozing and confirming them. */
 import { on } from '../lib/actions.js';
-import { $, TAX_CENTER, _fxRateCache, showToast, today } from '../main.js';
 import { TC_CATEGORIES, _tcOpenTripName } from './tax-entries.js';
 import { openM, closeM, confirmDialog } from '../lib/modal.js';
 import { escapeHtml } from '../lib/html.js';
-import { localDayPlus } from '../lib/calendar-day.js';
+import { localDayPlus, today } from '../lib/calendar-day.js';
 import { fmt, getSym, setSelectCurrency } from '../lib/money.js';
-import { saveTaxCenter } from './tax-records.js';
 import { renderTaxCenter } from './taxcentre.js';
 import { tcSelectTripOption } from './trips.js';
+import { _fxRateCache } from '../core/exchange-rates.js';
+import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
+import { $ } from '../lib/dom.js';
+import { showToast } from '../lib/toast.js';
 
 // ── PENDING / TO-CONFIRM EXPENSES ─────────────────────────────────────────
 // Costs the publisher knows about but cannot log yet: the amount is unknown,

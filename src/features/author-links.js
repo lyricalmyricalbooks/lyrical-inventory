@@ -1,7 +1,6 @@
 // The Stripe links an author pays their publisher through: one for each sale they collected, one for all of them, and one for
 // the single net amount when money is owed both ways. Made on the publisher's device and kept on the book, so the author's Pay
 // button opens Stripe with the amount filled in.
-import { isPublisherSession, saveState, showToast } from '../main.js';
 import { BOOKS, activeBook, states } from '../core/store.js';
 import { renderArtistTransfers } from './author-money.js';
 import { renderProfitSharingBreakdown } from './dashboard.js';
@@ -11,6 +10,9 @@ import { planArtistSettlement, pricedExpensesTag } from '../lib/artist-settlemen
 import { bookCurrencyCode } from '../lib/currency-migration.js';
 import { fmt, roundCents, transferAmount } from '../lib/money.js';
 import { needsSettleUp } from '../lib/settle-up-view.js';
+import { isPublisherSession } from '../core/session.js';
+import { saveState } from '../core/book-saves.js';
+import { showToast } from '../lib/toast.js';
 
 // Version 2 links send the author back to the app after paying (see
 // createStripePaymentLinkForAmount). Older links can't confirm a payment, so

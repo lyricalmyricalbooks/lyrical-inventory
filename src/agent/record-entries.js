@@ -2,16 +2,12 @@
 // cost or shop movement goes through Quick log's own save (quick-log.js), so a told entry and a typed one land the
 // same. Only what Quick log can't do is saved here: a cost on one book, a reprint, a new shop, book or fair. A change to
 // what is already there is change-saves.js.
-import {
-  TAX_CENTER, isAuthor, recomputeAfters, resolveExpenseRate, saveState, today,
-} from '../main.js';
 import { addBookRecord, applyBookDetailFromWebsite, dropBookRecord } from '../features/book-catalogue.js';
 import { BOOKS, activeBook, states } from '../core/store.js';
 import { missingRows, repaint, saveEntry, takeBack } from '../features/quick-log.js';
 import { TC_CATEGORIES, _tcGuessCategory } from '../features/tax-entries.js';
 import { renderInvoices } from '../features/invoices.js';
 import { renderTaxCenter } from '../features/taxcentre-door.js';
-import { saveTaxCenter } from '../features/tax-records.js';
 import { bankNow, bankRulesNow, readyBank, receiptsNow, settleBank } from './change-bank-saves.js';
 import { settingsNow } from './change-settings-saves.js';
 import { pressFacts } from './press-saves.js';
@@ -22,6 +18,12 @@ import { BANK_LOCAL_KEY } from '../lib/bank-match.js';
 import { findExpenseRule } from '../lib/expense-rules.js';
 import { getBookCurrencyCode, getSym, roundCents } from '../lib/money.js';
 import { deriveOnHandRaw } from '../lib/inventory.js';
+import { today } from '../lib/calendar-day.js';
+import { resolveExpenseRate } from '../core/exchange-rates.js';
+import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
+import { isAuthor } from '../core/session.js';
+import { recomputeAfters } from '../core/recompute.js';
+import { saveState } from '../core/book-saves.js';
 
 /** The bank lines and finished months this device keeps for whoever is signed in, or null. */
 export function currentBankData() {

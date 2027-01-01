@@ -1,6 +1,5 @@
 // Checking tracking numbers that are already on orders, and the Canada Post
 // account they were bought on.
-import { $, showToast, TAX_CENTER } from '../main.js';
 import { getShippingReconciliationOrders } from './shipping-orders.js';
 import {
   getLastPurchasedShipmentContext, resolveCanadaPostCredentials, validateCanadaPostAccount,
@@ -10,6 +9,9 @@ import { escapeHtml } from '../lib/html.js';
 import {
   classifyTrackingResult, collectVerifiableShipments, describeTrackingAudit, summarizeTrackingAudit,
 } from '../lib/tracking-audit.js';
+import { TAX_CENTER } from '../core/tax-book.js';
+import { $ } from '../lib/dom.js';
+import { showToast } from '../lib/toast.js';
 
 /**
  * Verify the Canada Post account configuration and, when a PIN is supplied,

@@ -1,5 +1,4 @@
 // "Add up printing costs": pick recorded expenses in the Add or Edit book form, and use their total as the book's production cost.
-import { $, TAX_CENTER, _fxRateCache, showToast } from '../main.js';
 import { BOOKS, states } from '../core/store.js';
 import { editingBookId, updateBookModalFinancials } from './book-form.js';
 import { on } from '../lib/actions.js';
@@ -9,6 +8,10 @@ import { fmtD } from '../lib/money.js';
 import {
   collectExpenses, convertExpenseToTargetCurrency, getCurSymbolForCode, getNormalizedCurCode, isProductionCategory,
 } from '../lib/production-cost.js';
+import { _fxRateCache } from '../core/exchange-rates.js';
+import { TAX_CENTER } from '../core/tax-book.js';
+import { $ } from '../lib/dom.js';
+import { showToast } from '../lib/toast.js';
 
 /** @type {Set<string>} */
 let _tccSelectedExpenseIds = new Set();

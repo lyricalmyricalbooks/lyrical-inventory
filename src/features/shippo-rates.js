@@ -1,6 +1,5 @@
 // Getting prices for a parcel: what the form still needs before it can quote, the
 // carrier tiles, the Shippo quote itself, and what to charge the customer.
-import { $, normalizeCountryCode, showToast, TAX_CENTER } from '../main.js';
 import { chitChatsAccount } from './chitchats.js';
 import { calculateZonosDutiesHandler, isInternationalShipment } from './customs.js';
 import { rateCoverageNoteHtml, rateCoverageTagHtml, selectedOrderShippingPaid } from './shipping-followups.js';
@@ -13,11 +12,14 @@ import { resolveCanadaPostCredentials } from '../lib/carriers/canadapost.js';
 import { carrierQuoteDisclosure } from '../lib/carriers/quote-disclosure.js';
 import { describePendingShippoTx, findPendingShippoBlock } from '../lib/carriers/shippo-recovery.js';
 import { shippoLabelExtras, toShippoParcel } from '../lib/carriers/shippo-rules.js';
-import { resolveCountryCode } from '../lib/countries.js';
+import { normalizeCountryCode, resolveCountryCode } from '../lib/countries.js';
 import { escapeHtml } from '../lib/html.js';
 import { _prefersReducedMotion, clearFieldErrors, confirmDialog, validateFields } from '../lib/modal.js';
 import { normalizeShippingOrderNumber } from '../lib/shipping-reconciliation.js';
 import { on } from '../lib/actions.js';
+import { TAX_CENTER } from '../core/tax-book.js';
+import { $ } from '../lib/dom.js';
+import { showToast } from '../lib/toast.js';
 
 function isCanadaPostRate(rate) {
   const provider = String(rate?.provider || '').toLowerCase();

@@ -118,3 +118,19 @@ export function onBookEvent(type, fn) {
   bookEvents.addEventListener(type, listener);
   return () => bookEvents.removeEventListener(type, listener);
 }
+
+export function getAllStores() {
+  const stores = [];
+  const seenIds = new Set();
+  Object.values(states).forEach(s => {
+    if (s && Array.isArray(s.stores)) {
+      s.stores.forEach(st => {
+        if (!seenIds.has(st.id)) {
+          seenIds.add(st.id);
+          stores.push(st);
+        }
+      });
+    }
+  });
+  return stores;
+}

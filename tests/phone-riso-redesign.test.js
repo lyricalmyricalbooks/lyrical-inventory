@@ -11,7 +11,7 @@ import { calls } from '../src/lib/actions.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(path.join(__dirname, '..', p), 'utf8');
 const html = read('index.html');
-const mainJs = read('src/main.js');
+const mainJs = read('src/features/all-books.js') + read('src/features/today-page.js');
 const riso = readStyles();
 
 describe('All Books on a phone', () => {

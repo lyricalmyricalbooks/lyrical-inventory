@@ -1,6 +1,5 @@
 /** Costs with no record, costs that look misfiled, and the categories panel. */
 import { now, on, registerActions, registeredActions } from '../lib/actions.js';
-import { $, TAX_CENTER, isAuthor, showToast, today } from '../main.js';
 import { BOOKS, states } from '../core/store.js';
 import { escapeHtml } from '../lib/html.js';
 import { fmt } from '../lib/money.js';
@@ -8,7 +7,12 @@ import { DEFAULT_SNOOZE_DAYS, findDeductionGaps, gapNoteState, snoozeUntil } fro
 import { findCategoryMismatches } from '../lib/category-fit.js';
 import { renderLedgerChecks } from './ledger-checks.js';
 import { deductibleAmount, deductibleRate } from '../lib/deductibility.js';
-import { _tcGetTripsSummaryAll, saveTaxCenter } from './tax-records.js';
+import { _tcGetTripsSummaryAll } from './tax-records.js';
+import { today } from '../lib/calendar-day.js';
+import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
+import { $ } from '../lib/dom.js';
+import { isAuthor } from '../core/session.js';
+import { showToast } from '../lib/toast.js';
 
 // Rank-based dot colors for the category breakdown — the same colour-vision-
 // safe Okabe-Ito set as the sales-channel chart (CHANNEL_COLORS in main.js)

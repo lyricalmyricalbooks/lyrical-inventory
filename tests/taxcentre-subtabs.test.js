@@ -4,7 +4,7 @@ import { readFileSync } from 'fs';
 import { resolve } from 'path';
 
 const html = readFileSync(resolve(__dirname, '../index.html'), 'utf8');
-const mainJs = readFileSync(resolve(__dirname, '../src/main.js'), 'utf8');
+const mainJs = readFileSync(resolve(__dirname, '../src/app/page-names.js'), 'utf8');
 
 describe('Tax Centre, Receipts & Stripe Sub-Navigation Layout', () => {
   it('defines the Tax Centre subtab buttons (Expenses & Ledger, Missing Costs) in index.html', () => {

@@ -35,7 +35,7 @@ const HELP = `commands (one per line; # starts a comment):
   fill <css> <value>    type into an input
   key <key>             press a key (Enter, Escape ...)
   modal <id>            open a pop-up by id with openM(), e.g. modal add-store
-  eval <js>             run JS in the page, print the result as JSON (window.__shotsMain = src/main.js exports)
+  eval <js>             run JS in the page, print the result as JSON (window.__shotsMain = its functions and books)
   use <bookId>          choose the current book (demo ids: harbour meadow ember tidal; all = every book)
   book <id>             print a book's stock and newest 3 History rows
   size phone|desktop|WxH   new browser context at that size (reloads the app)

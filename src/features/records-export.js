@@ -1,10 +1,11 @@
 // Every book's sales, consignment records and expenses as one spreadsheet (Settings, Backups, Download spreadsheet).
-import { showToast, today } from '../main.js';
 import { BOOKS, defaultState, states } from '../core/store.js';
 import { toCsv } from '../lib/csv.js';
 import { downloadCsv } from '../lib/download.js';
 import { salePayment } from '../lib/money.js';
 import { expensesWithSettlements } from '../lib/receipt-storage.js';
+import { today } from '../lib/calendar-day.js';
+import { showToast } from '../lib/toast.js';
 
 function exportAllToCSV() {
   const rows = [[

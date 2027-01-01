@@ -1,13 +1,15 @@
 /** Dropping a receipt file on a cost, or on the Log a business expense form. */
-import { $, TAX_CENTER, saveState, showToast } from '../main.js';
 import { BOOKS, states } from '../core/store.js';
 import { dropFilesIntoInput, setDropzoneDrag } from '../lib/dropzone.js';
 import {
   clearReceiptScanReview, getPendingWebcamReceipt, saveReceiptBestEffort, setPendingWebcamReceipt, warmReceiptScan,
 } from './receipts.js';
 import { MAX_RECEIPT_PICKS } from '../lib/receipt-picks.js';
-import { saveTaxCenter } from './tax-records.js';
 import { renderTaxCenter } from './taxcentre.js';
+import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
+import { $ } from '../lib/dom.js';
+import { saveState } from '../core/book-saves.js';
+import { showToast } from '../lib/toast.js';
 
 function tcExpenseRowDragOver(e, row) {
   e.preventDefault();

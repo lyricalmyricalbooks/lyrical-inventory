@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 
 const makeLink = vi.fn(async () => 'https://buy.example/new');
 let key = '';
-vi.mock('../src/main.js', () => ({ showToast: vi.fn() }));
+vi.mock('../src/lib/toast.js', () => ({ showToast: vi.fn() }));
 vi.mock('../src/features/stripe-payments.js', () => ({ getReconStripeKey: () => key }));
 vi.mock('../src/features/stripe-links.js', () => ({ createStripePaymentLinkForAmount: (...a) => makeLink(...a) }));
 vi.mock('../src/features/pos.js', () => ({

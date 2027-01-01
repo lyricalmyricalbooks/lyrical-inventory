@@ -2,16 +2,16 @@
 // answered with Bank check's own working (features/bank-check.js bankDesk) and a receipt is filed the way its own page
 // files it. Bank answers are written down one by one and saved together once the card is through (settleBank), because
 // one save brings the whole ledger into step.
-import { TAX_CENTER, saveState } from '../main.js';
 import { states } from '../core/store.js';
 import {
   copyOfReceipt, discardReviewedReceipt, editReviewedReceipt, fileReviewedReceipts, openBankDesk,
   returnReviewedReceipt, reviewableReceiptDrafts
 } from '../features/receipts.js';
-import { saveTaxCenter } from '../features/tax-records.js';
 import { cleanBankRules } from '../lib/bank-sort.js';
 import { cleanEnterpriseRules } from '../lib/bank-rules.js';
 import { dismissalKey } from '../lib/receipt-dismissals.js';
+import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
+import { saveState } from '../core/book-saves.js';
 
 const plain = (v) => JSON.parse(JSON.stringify(v ?? null));
 const LATER = 'Your bank lines are still opening, so nothing was undone. Try again in a moment.';

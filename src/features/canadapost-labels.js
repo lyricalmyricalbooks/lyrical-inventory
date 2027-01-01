@@ -1,6 +1,5 @@
 // Canada Post labels: buying one, showing, printing and downloading it, the past
 // labels list, voiding, and handing the day's labels over. Buying spends real money.
-import { $, isAuthor, renderHist, saveState, showToast, TAX_CENTER, today } from '../main.js';
 import { states } from '../core/store.js';
 import { _cpRatesQuotedFor, canadaPostQuoteFingerprint, hideCanadaPostRatesCard } from './canadapost-rates.js';
 import {
@@ -14,7 +13,6 @@ import { nextOrderCardHtml } from './ship-queue.js';
 import { checkNewPostageLosses, websiteLedgerRows } from './shipping-followups.js';
 import { renderShippingWalkthroughSteps, savedShippingOrigin, setLastBoughtLabel } from './shipping-form.js';
 import { confirmNoExistingLabel } from './shippo-labels.js';
-import { saveTaxCenter } from './tax-records.js';
 import { renderTaxCenter } from './taxcentre-door.js';
 import { isDeliverable } from '../lib/address-verification.js';
 import {
@@ -31,6 +29,13 @@ import { roundCents } from '../lib/money.js';
 import { normalizeShippingOrderNumber, writeShippingLink } from '../lib/shipping-reconciliation.js';
 import { buildZonosPrepayDeepLink, formatDeclarationId } from '../lib/zonos.js';
 import { on } from '../lib/actions.js';
+import { today } from '../lib/calendar-day.js';
+import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
+import { $ } from '../lib/dom.js';
+import { isAuthor } from '../core/session.js';
+import { saveState } from '../core/book-saves.js';
+import { showToast } from '../lib/toast.js';
+import { renderHist } from './history-page.js';
 
 /**
  * Open or print Canada Post purchased shipping label PDF / Vector In-App Modal

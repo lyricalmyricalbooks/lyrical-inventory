@@ -1,7 +1,6 @@
 // Card payments that record themselves: which ones may, writing them, the
 // switch that turns it off, and the card-reader payments still to match. Used
 // by the background check (stripe-watch.js) and by Sync on the Payments page.
-import { isAuthor, renderHist, showToast, switchTab } from '../main.js';
 import { BOOKS, states } from '../core/store.js';
 import { updateDash } from './dashboard.js';
 import { reconcileSync } from './payments-list.js';
@@ -20,6 +19,10 @@ import { describeCardSales, stripeSalePlan } from '../lib/stripe-sale-autorecord
 import { stripeOrderNumber } from '../lib/stripe-sale-defaults.js';
 import { splitFee, withSaleFee } from '../lib/stripe-sale-fee.js';
 import { SYNC_TONES } from '../lib/sync-status.js';
+import { switchTab } from '../core/navigation.js';
+import { isAuthor } from '../core/session.js';
+import { showToast } from '../lib/toast.js';
+import { renderHist } from './history-page.js';
 
 /**
  * Reflect the saved preference (and whatever the browser's permission actually

@@ -1,13 +1,13 @@
 // Tax Centre › Year end: the row of pages along the top, and whichever one is open.
 // Loaded the first time the tab is opened, with every page behind it.
 import '../styles/pages/year-end.css';
-import { TAX_CENTER } from '../main.js';
 import { registerActions } from '../lib/actions.js';
 import { renderAuthorSlips } from './author-slips.js';
 import { renderGst } from './gst-return.js';
 import { renderIncomeTax } from './income-tax.js';
 import { renderYearEnd } from './stock-count.js';
 import { renderTaxPack } from './tax-pack.js';
+import { TAX_CENTER } from '../core/tax-book.js';
 
 const PAGES = [['pack', 'Overview', 'pack-root', renderTaxPack], ['stock', 'Stock count', 'yc-root', renderYearEnd], ['gst', 'GST/HST', 'gst-root', renderGst], ['income', 'Income tax', 'inc-root', renderIncomeTax], ['authors', 'Author slips', 'slip-root', renderAuthorSlips]];
 let page = 'pack';

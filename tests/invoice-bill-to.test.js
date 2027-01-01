@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { extractDecl, mainJs } from './helpers/extract-decl.js';
+import { extractDecl, mainJs, pageNames } from './helpers/extract-decl.js';
 import {
   BILL_TO_PERSON,
   BILL_TO_STORE,
@@ -238,6 +238,6 @@ describe('the invoice editor markup and save path', () => {
   });
 
   it('exposes the switch to the markup that calls it', () => {
-    expect(mainJs).toContain('setInvoiceBillToMode, prefillFromPendingSales');
+    expect([...pageNames()]).toEqual(expect.arrayContaining(['setInvoiceBillToMode', 'prefillFromPendingSales']));
   });
 });

@@ -58,9 +58,6 @@
   "TS2353": 1,
   "TS2554": 4
  },
- "src/agent/record-entries.js": {
-  "TS2345": 1
- },
  "src/agent/steps/app.js": {
   "TS2741": 1
  },
@@ -144,8 +141,7 @@
   "TS2810": 1
  },
  "src/features/book-payments.js": {
-  "TS2339": 1,
-  "TS2345": 1
+  "TS2339": 1
  },
  "src/features/booknet.js": {
   "TS2322": 1,
@@ -157,19 +153,17 @@
   "TS2365": 1
  },
  "src/features/bookshop-sales.js": {
-  "TS2322": 3,
+  "TS2322": 1,
   "TS2339": 5,
   "TS2345": 1,
-  "TS2362": 4,
+  "TS2362": 2,
   "TS2363": 1,
-  "TS2365": 4,
   "TS2741": 1
  },
  "src/features/bookshops.js": {
-  "TS2322": 2,
   "TS2339": 39,
   "TS2345": 1,
-  "TS2365": 9
+  "TS2365": 4
  },
  "src/features/canadapost-labels.js": {
   "TS2353": 3
@@ -184,20 +178,18 @@
  },
  "src/features/consignment-moves.js": {
   "TS2339": 5,
-  "TS2362": 9
+  "TS2362": 1
  },
  "src/features/customers.js": {
-  "TS2339": 4,
-  "TS2363": 1
+  "TS2339": 4
  },
  "src/features/customs.js": {
   "TS2339": 15,
   "TS2561": 2
  },
  "src/features/dashboard.js": {
-  "TS2339": 12,
-  "TS2362": 2,
-  "TS2365": 7
+  "TS2339": 2,
+  "TS2365": 1
  },
  "src/features/fair-setup.js": {
   "TS2322": 1,
@@ -211,14 +203,12 @@
  "src/features/inventory-valuation.js": {
   "TS2345": 6,
   "TS2362": 1,
-  "TS2363": 1,
   "TS2741": 1
  },
  "src/features/invoices.js": {
   "TS2339": 25,
   "TS2345": 2,
   "TS2353": 1,
-  "TS2367": 3,
   "TS2741": 2
  },
  "src/features/label-refunds.js": {
@@ -263,15 +253,12 @@
   "TS2741": 1
  },
  "src/features/profit-settings.js": {
-  "TS2339": 17,
-  "TS2345": 3,
-  "TS2362": 1,
-  "TS2365": 3
+  "TS2345": 1
  },
  "src/features/quick-log.js": {
   "TS2339": 2,
   "TS2345": 1,
-  "TS2353": 2,
+  "TS2353": 1,
   "TS2741": 1
  },
  "src/features/receipt-finder.js": {
@@ -288,7 +275,7 @@
   "TS2363": 1
  },
  "src/features/sales-ledger.js": {
-  "TS2339": 15,
+  "TS2339": 9,
   "TS2345": 2
  },
  "src/features/sheets-bridge.js": {
@@ -338,7 +325,7 @@
  },
  "src/features/stripe-watch.js": {
   "TS2322": 3,
-  "TS2339": 5,
+  "TS2339": 4,
   "TS2353": 1
  },
  "src/features/tax-entries.js": {
@@ -350,10 +337,9 @@
  },
  "src/features/website-orders.js": {
   "TS2339": 2,
-  "TS2353": 2,
   "TS2362": 1,
-  "TS2363": 2,
-  "TS2365": 3
+  "TS2363": 1,
+  "TS2365": 1
  },
  "src/features/year-end.js": {
   "TS2345": 1,
@@ -538,9 +524,6 @@
  "src/lib/market-day.js": {
   "TS2554": 1
  },
- "src/lib/modal.js": {
-  "TS2339": 1
- },
  "src/lib/old-copy-cache.js": {
   "TS2339": 2
  },
@@ -668,18 +651,6 @@
  "src/lib/zonos.js": {
   "TS2339": 25,
   "TS2345": 2
- },
- "src/main.js": {
-  "TS2322": 2,
-  "TS2339": 23,
-  "TS2345": 6,
-  "TS2353": 3,
-  "TS2362": 9,
-  "TS2363": 3,
-  "TS2365": 17,
-  "TS2488": 1,
-  "TS2554": 2,
-  "TS2769": 2
  },
  "src/test-profile-boot.js": {
   "TS2345": 1

@@ -1,11 +1,13 @@
 // The box and its weight: each book's saved parcel, changing units, and growing
 // the parcel with the number of copies.
-import { $, saveCatalogWithDeletions, showToast } from '../main.js';
 import { activeBook, BOOK_LIST, BOOKS } from '../core/store.js';
 import { updateShippoCustomsTotalHint } from './customs.js';
 import { renderShippoRateReadiness } from './shippo-rates.js';
 import { escapeHtml } from '../lib/html.js';
 import { closeM, openM } from '../lib/modal.js';
+import { saveCatalogWithDeletions } from '../core/catalogue.js';
+import { $ } from '../lib/dom.js';
+import { showToast } from '../lib/toast.js';
 
 let shippoBaseSpecs = { length: 25, width: 20, height: 2.5, dim_unit: 'cm', weight: 0.5, weight_unit: 'kg' };
 const setShippoBaseSpecs = (specs) => { shippoBaseSpecs = specs; };

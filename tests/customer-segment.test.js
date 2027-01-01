@@ -18,7 +18,7 @@ import { readStyles } from './helpers/styles.js';
 
 const html = fs.readFileSync(path.join(process.cwd(), 'index.html'), 'utf8');
 const css = readStyles();
-const main = fs.readFileSync(path.join(process.cwd(), 'src/main.js'), 'utf8');
+const main = fs.readFileSync(path.join(process.cwd(), 'src/app/page-names.js'), 'utf8');
 const customers = fs.readFileSync(path.join(process.cwd(), 'src/features/customers.js'), 'utf8');
 
 const ids = (entries) => entries.map(e => e.id);

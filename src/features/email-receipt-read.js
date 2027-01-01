@@ -1,5 +1,4 @@
 /** Reading the receipts out of the ticked emails. */
-import { $, TAX_CENTER, showToast, today } from '../main.js';
 import { fetchSheetsCapabilities } from './sheets-bridge.js';
 import { escapeHtml } from '../lib/html.js';
 import { anyAiReady } from '../lib/claude-chat.js';
@@ -17,6 +16,10 @@ import {
 } from './receipt-ai.js';
 import { EMAIL_EXTRACT_CONCURRENCY } from './receipt-batch.js';
 import { _gmailAction } from './receipt-review.js';
+import { today } from '../lib/calendar-day.js';
+import { TAX_CENTER } from '../core/tax-book.js';
+import { $ } from '../lib/dom.js';
+import { showToast } from '../lib/toast.js';
 
 function _buildReceiptPrompt() {
   const allowedCats = EXPENSE_CATEGORIES.join(' | ');

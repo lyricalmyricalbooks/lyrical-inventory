@@ -54,18 +54,6 @@ import {
   rowKey,
   websiteQuietSince,
 } from '../lib/website-link.js';
-import {
-  $,
-  TAX_CENTER,
-  _fxRateCache,
-  fetchHistoricalRate,
-  isTestBook,
-  recomputeAfters,
-  saveState,
-  scheduleRender,
-  showToast,
-  syncHistRowToSheets,
-} from '../main.js';
 import { applyBookDetailFromWebsite } from './book-catalogue.js';
 import { openAddBookFromWebsite } from './book-form.js';
 import { BOOKS, BOOK_LIST, states, onBookEvent } from '../core/store.js';
@@ -82,6 +70,15 @@ import {
 import { coverHtml } from './bento.js';
 import { addWebsiteInvoice, updateWebsiteInvoice } from './invoices.js';
 import { unvoidHistEntry, voidHistEntry, writeOrderToLedger } from './sales-ledger.js';
+import { _fxRateCache, fetchHistoricalRate } from '../core/exchange-rates.js';
+import { TAX_CENTER } from '../core/tax-book.js';
+import { scheduleRender } from '../core/navigation.js';
+import { $ } from '../lib/dom.js';
+import { isTestBook } from '../lib/test-book.js';
+import { recomputeAfters } from '../core/recompute.js';
+import { saveState } from '../core/book-saves.js';
+import { showToast } from '../lib/toast.js';
+import { syncHistRowToSheets } from './edit-entry.js';
 
 const SENT_KEY = 'lm-website-shipments-sent';
 const SEEN_KEY = 'lm-website-link-seen';

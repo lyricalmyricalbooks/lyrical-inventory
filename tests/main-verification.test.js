@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { FEATURE_PATHS, LIB_PATHS, CORE_PATHS } from './helpers/extract-decl.js';
+import { APP_PATHS, FEATURE_PATHS, LIB_PATHS, CORE_PATHS } from './helpers/extract-decl.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -13,7 +13,7 @@ describe('main.js window binding verification', () => {
   const mainContent = fs.readFileSync(mainJsPath, 'utf8');
   const indexHtml = fs.readFileSync(indexHtmlPath, 'utf8');
 
-  // exposePageFunctions lives in main.js, but the functions it
+  // startPageNames lives in app/page-names.js, but the functions it
   // exposes may now be declared in a feature module and imported. The invariant
   // is unchanged — every exposed name must be defined somewhere in the app —
   // so the search widens to the feature modules rather than the check being
@@ -25,26 +25,24 @@ describe('main.js window binding verification', () => {
   // window for the inline on*= handlers in index.html.
   const readAll = (paths) => paths.map(f => fs.readFileSync(f, 'utf8'));
   const appSource = [mainContent]
+    .concat(readAll(APP_PATHS))
     .concat(readAll(FEATURE_PATHS))
     .concat(readAll(LIB_PATHS))
     // ...and src/core, where getState, defaultState and the shared book data live.
     .concat(readAll(CORE_PATHS))
     .join('\n');
 
-  it('declares every variable/function handed to the page in exposePageFunctions', () => {
+  it('declares every variable/function handed to the page in startPageNames', () => {
     expect(fs.existsSync(mainJsPath)).toBe(true);
 
-    // Find the exposePageFunctions block
-    const blockMatch = appSource.match(/function exposePageFunctions\(\)\s*\{([\s\S]+?)\n\}/);
+    // Find the startPageNames block
+    const blockMatch = appSource.match(/function startPageNames\(\)\s*\{([\s\S]+?)\n\}/);
     expect(blockMatch).not.toBeNull();
 
     // Extract inside exposeToPage({ ... })
-    const assignMatch = blockMatch[1].match(/exposeToPage\(\{([\s\S]+?)\}\)/);
-    expect(assignMatch).not.toBeNull();
-
-    const exposedNames = assignMatch[1]
-      .split(',')
-      .map(name => name.trim())
+    const exposedNames = [...blockMatch[1].matchAll(/exposeToPage\(\{([\s\S]+?)\}\)/g)]
+      .flatMap(m => m[1].split(','))
+      .map(name => name.split(':').pop().trim())
       .filter(name => name.length > 0 && !name.startsWith('//'));
 
     expect(exposedNames.length).toBeGreaterThan(100);

@@ -1,9 +1,5 @@
 // The Add book and Edit book form: its three steps, the running figures beside it, and saving it. Changing a book's currency is
 // book-currency.js; adding up what it cost to print is production-cost.js; the list of books is book-catalogue.js.
-import {
-  $, DEFAULT_BOOKS, applyBookAccentTokens, buildBookSwitcher, catalogLoadFailed, deletedDefaultIds, isAuthor, isPublisherSession,
-  isTestBook, recomputeAfters, renderCurrent, saveCatalogWithDeletions, saveState, showToast, syncCatalog, updateModalAccentPreview,
-} from '../main.js';
 import { BOOKS, BOOK_LIST, activeBook, defaultState, refreshBookList, states } from '../core/store.js';
 import { renderCatalogList } from './book-catalogue.js';
 import { applyCurrencyResult, offerSheetsResyncAfterRestate, openCurrencyChangeDialog } from './book-currency.js';
@@ -17,6 +13,18 @@ import { attemptCloseModal, closeM, fieldError, openM, refreshUnsavedMarkers, va
 import { normalizeCurrencyCode, setSelectCurrency } from '../lib/money.js';
 import { storageSet } from '../lib/safe-storage.js';
 import { sheetTabKey } from '../lib/sheet-sync.js';
+import { DEFAULT_BOOKS, catalogLoadFailed, deletedDefaultIds, saveCatalogWithDeletions } from '../core/catalogue.js';
+import { renderCurrent } from '../core/navigation.js';
+import { $ } from '../lib/dom.js';
+import { isAuthor, isPublisherSession } from '../core/session.js';
+import { isTestBook } from '../lib/test-book.js';
+import { recomputeAfters } from '../core/recompute.js';
+import { saveState } from '../core/book-saves.js';
+import { showToast } from '../lib/toast.js';
+import { updateModalAccentPreview } from '../lib/accent-preview.js';
+import { syncCatalog } from './catalogue-refresh.js';
+import { applyBookAccentTokens } from './book-accent.js';
+import { buildBookSwitcher } from './book-menu.js';
 
 /** The book the form is editing, or null while adding one. @type {string | null} */
 let editingBookId = null;

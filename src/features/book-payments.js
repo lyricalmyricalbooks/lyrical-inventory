@@ -1,8 +1,5 @@
 // What each book cost to make and how it can be paid for: the production cost and payment link of every book, and the payment
 // methods accepted everywhere or for one book. Read once at start-up and written to the cloud and this device together.
-import {
-  $, isAuthor, saveCatalogWithDeletions, showToast, syncCatalog, updateAllOverview
-} from '../main.js';
 import { BOOKS, BOOK_LIST, activeBook } from '../core/store.js';
 import { renderArtistTransfers } from './author-money.js';
 import { updateDash } from './dashboard.js';
@@ -12,6 +9,12 @@ import { confirmDialog } from '../lib/modal.js';
 import { fmt } from '../lib/money.js';
 import { storageRead, storageSet } from '../lib/safe-storage.js';
 import { now, on } from '../lib/actions.js';
+import { saveCatalogWithDeletions } from '../core/catalogue.js';
+import { updateAllOverview } from '../core/navigation.js';
+import { $ } from '../lib/dom.js';
+import { isAuthor } from '../core/session.js';
+import { showToast } from '../lib/toast.js';
+import { syncCatalog } from './catalogue-refresh.js';
 
 let WEBSITE_PAYMENT_METHODS = ['stripe', 'paypal', 'interac', 'cash_card'];
 let pmSelectedBookId = '';

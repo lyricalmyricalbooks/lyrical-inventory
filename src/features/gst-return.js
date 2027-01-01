@@ -3,10 +3,8 @@
 // never written down. A shop that isn't registered sees how near it is to
 // having to be. It changes no sale; the only thing it writes on an expense is
 // the tax the owner types. The sums are in src/lib/gst-return.js.
-import { TAX_CENTER, _fxRateCache, isAuthor, saveState, showToast, today } from '../main.js';
 import { BOOKS, states } from '../core/store.js';
 import { openEditExpense, showGstFields } from './tax-entries.js';
-import { saveTaxCenter } from './tax-records.js';
 import { registerActions } from '../lib/actions.js';
 import { toCsv } from '../lib/csv.js';
 import { fmtD } from '../lib/dates.js';
@@ -17,6 +15,12 @@ import { escapeHtml } from '../lib/html.js';
 import { redrawInPlace } from '../lib/redraw-in-place.js';
 import { typedGst } from '../lib/receipt-gst.js';
 import { isTestBookEntry } from '../lib/test-book.js';
+import { today } from '../lib/calendar-day.js';
+import { _fxRateCache } from '../core/exchange-rates.js';
+import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
+import { isAuthor } from '../core/session.js';
+import { saveState } from '../core/book-saves.js';
+import { showToast } from '../lib/toast.js';
 
 const OFTEN = [['year', 'Once a year'], ['quarter', 'Every three months'], ['month', 'Every month'], ['other', 'Other dates']];
 const HOW = [['in', '5% is in the price'], ['on', '5% was added on top'], ['none', 'No tax was charged'], ['own', 'Other, I’ll type the tax']];

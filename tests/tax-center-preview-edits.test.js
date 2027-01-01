@@ -70,7 +70,7 @@ describe('an expense logged while the Tax Centre is still loading', () => {
         _fbPeekCachedSetting: async (key) => (key === 'taxCenter' ? { businessExpenses: [paper] } : null),
       },
     });
-    main = await import('../src/main.js');
+    main = (await import('./helpers/app-names.js')).appNames(await import('../src/main.js'));
     await vi.waitFor(() => { if (!main.TAX_CENTER._preview) throw new Error('no preview yet'); }, { timeout: 10000, interval: 5 });
     // What logging an expense does before its (refused) save.
     main.TAX_CENTER.businessExpenses.unshift({ ...ink });

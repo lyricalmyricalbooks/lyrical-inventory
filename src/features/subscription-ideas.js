@@ -5,7 +5,6 @@ import { loadBankCloud, onBankDataWritten, persistBankData } from '../lib/bank-s
 import { on, registerActions, registeredActions } from '../lib/actions.js';
 import { subscriptionFromSeries } from '../lib/bank-recurring.js';
 import { buildSubscriptionSuggestions } from '../lib/subscription-suggestions.js';
-import { $, TAX_CENTER, _fxRateCache, calculateFinancials, isAuthor, loadTaxCenter, showToast, today } from '../main.js';
 import { checkSubscriptionsLive, readSubscriptionMonitorState } from '../lib/subscription-watch.js';
 import { runLiveSubscriptionPass, undoSubscriptionLogEntry } from '../lib/subscription-monitor.js';
 import { dismissAppAlert, pushAppAlert } from '../lib/app-alert.js';
@@ -17,12 +16,17 @@ import { escapeHtml } from '../lib/html.js';
 import { fmt } from '../lib/money.js';
 import { bankSnapshot } from './money-links.js';
 import { localYmd, normalizeRecurring } from '../lib/recurring.js';
-import {
-  _tcEnsureRecurringIds, _tcFindRecurring, addSubscriptionFromBank, processRecurringExpenses, saveTaxCenter,
-} from './tax-records.js';
+import { _tcEnsureRecurringIds, _tcFindRecurring, addSubscriptionFromBank, processRecurringExpenses } from './tax-records.js';
 import { openRecurringEditor, updateRecurringPreview, toggleRecurringPause } from './subscription-editor.js';
 import { _tcRenderRecurringSubscriptions } from './subscriptions.js';
 import { switchTaxCenterSubTab, renderTaxCenter } from './taxcentre.js';
+import { today } from '../lib/calendar-day.js';
+import { _fxRateCache } from '../core/exchange-rates.js';
+import { loadTaxCenter, saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
+import { $ } from '../lib/dom.js';
+import { isAuthor } from '../core/session.js';
+import { showToast } from '../lib/toast.js';
+import { calculateFinancials } from '../core/financials.js';
 
 /** Open one subscription in the Tax Centre, in its editor. */
 function openSubscriptionFromElsewhere(id) {

@@ -1,6 +1,5 @@
 // The shipping ledger: one row an order, with its postage, its tracking and the
 // address check that can be run on it or on all of them.
-import { $, normalizeCountryCode, renderHist, saveState, showToast, TAX_CENTER } from '../main.js';
 import { BOOK_LIST, states } from '../core/store.js';
 import {
   guessCarrier, parseCarrierInfo, parseTrackingNumber, passesShipAnalysisFilters, renderShippingAnalysisHub,
@@ -13,7 +12,7 @@ import {
   addressFromOrder, addressSignature, addressValidationBlocker, countryFallbackWarning, isDeliverable,
   orderAddressPatch, persistableVerification, storedVerificationIsCurrent, verificationVerdict,
 } from '../lib/address-verification.js';
-import { REGION_LABELS } from '../lib/countries.js';
+import { normalizeCountryCode, REGION_LABELS } from '../lib/countries.js';
 import { escapeHtml } from '../lib/html.js';
 import { confirmDialog } from '../lib/modal.js';
 import {
@@ -22,6 +21,11 @@ import {
 import { receiptLinkTarget } from '../lib/receipt-links.js';
 import { normalizeShippingOrderNumber } from '../lib/shipping-reconciliation.js';
 import { now, on } from '../lib/actions.js';
+import { TAX_CENTER } from '../core/tax-book.js';
+import { $ } from '../lib/dom.js';
+import { saveState } from '../core/book-saves.js';
+import { showToast } from '../lib/toast.js';
+import { renderHist } from './history-page.js';
 
 // ─── Address verification from the shipping ledger ────────────────────────
 //

@@ -1,7 +1,4 @@
 /** The expense form, and dropping a receipt file on it. */
-import {
-  $, addLog, isAuthor, isPermissionDenied, reportClientError, resolveExpenseRate, saveState, showToast, today,
-} from '../main.js';
 import { BOOKS, states, activeBook, getState, getBook } from '../core/store.js';
 import { updateDash } from './dashboard.js';
 import { resetCategoryAutofill } from './tax-entries.js';
@@ -21,6 +18,15 @@ import { now, on } from '../lib/actions.js';
 import { warmReceiptScan } from './receipt-ai.js';
 import { uploadReceiptToCloud, saveReceiptBestEffort } from './receipt-files.js';
 import { clearReceiptScanReview, _runReceiptScan } from './receipt-scan.js';
+import { today } from '../lib/calendar-day.js';
+import { resolveExpenseRate } from '../core/exchange-rates.js';
+import { $ } from '../lib/dom.js';
+import { isAuthor } from '../core/session.js';
+import { reportClientError } from '../lib/client-errors.js';
+import { saveState } from '../core/book-saves.js';
+import { showToast } from '../lib/toast.js';
+import { addLog } from '../lib/busy-button.js';
+import { isPermissionDenied } from '../lib/permission-denied.js';
 
 // ── RECEIPT CAPTURE ─────────────────────────────────────────────────────
 // The dropzone, the email/Gmail receipt import, the AI scan and batch expense

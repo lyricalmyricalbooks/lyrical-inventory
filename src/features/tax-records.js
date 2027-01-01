@@ -1,24 +1,16 @@
 // The Tax Centre records other screens change without opening it: saving them, posting the subscription charges that are due,
 // and what each trip cost. Kept apart from ./taxcentre.js so those screens don't pull the whole Tax Centre in.
 import { renderTaxCenter } from './taxcentre-door.js';
-import { TAX_CENTER, isAuthor, _fxRateCache, today, loadTaxCenter, $ } from '../main.js';
 import { newRecurringId, recurringDueCharges, firstUnpostedCharge, normalizeRecurring } from '../lib/recurring.js';
 import { roundCents } from '../lib/money.js';
 import { findSubscriptionDoubles } from '../lib/subscription-receipts.js';
 import { datedCadRate } from '../lib/sale-fx.js';
 import { canonicalExpenseCategory } from '../lib/expense-categories.js';
-
-async function saveTaxCenter({ rethrow = false } = {}) {
-  if (isAuthor()) return;
-  try {
-    const ok = await window._fbSaveSettings('taxCenter', TAX_CENTER);
-    return ok !== false;
-  } catch (e) {
-    console.error(e);
-    if (rethrow) throw e;
-    return false;
-  }
-}
+import { today } from '../lib/calendar-day.js';
+import { _fxRateCache } from '../core/exchange-rates.js';
+import { TAX_CENTER, loadTaxCenter, saveTaxCenter } from '../core/tax-book.js';
+import { isAuthor } from '../core/session.js';
+import { $ } from '../lib/dom.js';
 
 /**
  * Give every subscription a stable id, in place, so the editor and the row
@@ -261,7 +253,6 @@ function _setExpenseAmount(row, value) {
 }
 
 export {
-  saveTaxCenter,
   _tcEnsureRecurringIds,
   _tcFindRecurring,
   processRecurringExpenses,

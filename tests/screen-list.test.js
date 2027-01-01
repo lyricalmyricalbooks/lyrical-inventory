@@ -15,8 +15,8 @@ it('the code draws no screen that is not on the list', () => {
 it('catches a new pop-up, menu, tab, question and email', () => {
   const root = mkdtempSync(path.join(tmpdir(), 'screens-'));
   try {
-    mkdirSync(path.join(root, 'src'));
-    cpSync('src/main.js', path.join(root, 'src/main.js'));
+    mkdirSync(path.join(root, 'src/app'), { recursive: true });
+    cpSync('src/app/pages.js', path.join(root, 'src/app/pages.js'));
     writeFileSync(path.join(root, 'index.html'), '<div class="overlay" id="m-old"></div>');
     const list = path.join(root, 'list.txt');
     writeFileSync(list, listText(root));

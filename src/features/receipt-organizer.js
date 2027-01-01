@@ -1,5 +1,4 @@
 /** Loose scans in the receipt folder: reading them and filing each one with its expense. */
-import { $, TAX_CENTER, showToast } from '../main.js';
 import { TAX_CATEGORIES, TC_CATEGORIES } from './tax-entries.js';
 import { escapeHtml } from '../lib/html.js';
 import { anyAiReady } from '../lib/claude-chat.js';
@@ -13,6 +12,9 @@ import {
   _callAiForReceipts, _prepareReceiptUpload, RECEIPT_SCAN_SCHEMA, _buildReceiptScanPrompt, _parseReceiptJson,
 } from './receipt-ai.js';
 import { cloudReceiptOwners } from './receipt-reclaim.js';
+import { TAX_CENTER } from '../core/tax-book.js';
+import { $ } from '../lib/dom.js';
+import { showToast } from '../lib/toast.js';
 
 // ── RECEIPT ORGANIZER
 // A one-time tidy-up for a folder that already exists: fifty-odd PDFs named by

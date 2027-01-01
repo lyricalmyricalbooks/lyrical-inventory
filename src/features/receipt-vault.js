@@ -1,6 +1,5 @@
 /** The receipts vault: where every receipt is kept, the gallery and the picture viewer. */
 import { now, on } from '../lib/actions.js';
-import { $, TAX_CENTER, isTestBookId } from '../main.js';
 import { BOOKS, states } from '../core/store.js';
 import { ensurePdfJs } from './invoices.js';
 import { pdfSource } from '../lib/external-scripts.js';
@@ -11,6 +10,9 @@ import { fmt } from '../lib/money.js';
 import { backfillableGmailExpenses, receiptOwners, summarizeReceiptStorage } from '../lib/receipt-storage.js';
 import { _tcLedgerSpecialFilter } from './tax-ledger.js';
 import { _tcIsPdfName } from './trip-report.js';
+import { TAX_CENTER } from '../core/tax-book.js';
+import { $ } from '../lib/dom.js';
+import { isTestBookId } from '../core/test-books.js';
 
 /**
  * Where the receipts live, stated neutrally.

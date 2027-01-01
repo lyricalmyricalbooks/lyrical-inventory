@@ -1,9 +1,6 @@
 // The background Stripe check, every five minutes while the app is open: it
 // settles invoices that were paid, hands card payments to stripe-auto-sales.js,
 // refunds and disputes to stripe-reversals.js, and sums up the last market day.
-import {
-  isAuthor, renderHist, saveState, showToast, switchBook, switchTab, today,
-} from '../main.js';
 import { BOOKS, states } from '../core/store.js';
 import { ensureSettlementLink } from './author-links.js';
 import { notifyAuthorPaid, settleArtistTransfersFromStripe } from './author-settling.js';
@@ -36,6 +33,12 @@ import { storageRead } from '../lib/safe-storage.js';
 import { stripeOrderNumber } from '../lib/stripe-sale-defaults.js';
 import { SYNC_TONES } from '../lib/sync-status.js';
 import { browserWatchState, dueForCheck, effectiveInterval, startWatch } from '../lib/watch-schedule.js';
+import { today } from '../lib/calendar-day.js';
+import { switchBook, switchTab } from '../core/navigation.js';
+import { isAuthor } from '../core/session.js';
+import { saveState } from '../core/book-saves.js';
+import { showToast } from '../lib/toast.js';
+import { renderHist } from './history-page.js';
 
 // ─── Consignment invoices that settle themselves ──────────────────────────
 //

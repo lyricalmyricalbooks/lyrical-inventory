@@ -1,9 +1,6 @@
 // The Payments page: which Stripe payments have not yet made it into the books.
 // Payments the app can place wait for one Confirm; the rest wait for a book.
 // What a payment is, and writing its sale, is in stripe-payments.js.
-import {
-  TAX_CENTER, isAuthor, renderAll, saveState, showToast, switchBook, switchTab,
-} from '../main.js';
 import { BOOKS, BOOK_LIST, activeBook, states } from '../core/store.js';
 import { renderPaymentConfig } from './book-payments.js';
 import { updateDash } from './dashboard.js';
@@ -17,7 +14,6 @@ import {
   _reconLoggedPayments, _reconMarkRecorded, _reconRecordedChargeIds, classifyStripePayment, fetchStripePaymentsForReconcile,
   getReconMemory, resolveStripeRate, saveReconMemory,
 } from './stripe-payments.js';
-import { saveTaxCenter } from './tax-records.js';
 import { taxCentre } from './taxcentre-door.js';
 import { escapeHtml } from '../lib/html.js';
 import { confirmDialog } from '../lib/modal.js';
@@ -28,6 +24,11 @@ import { STRIPE_BOOK_PICKS_KEY, rememberedBook, withPick } from '../lib/stripe-b
 import { booksFittingAmount, paidUnitPrice, suggestedBook, wholeCopies } from '../lib/stripe-sale-autorecord.js';
 import { stripeOrderNumber } from '../lib/stripe-sale-defaults.js';
 import { on } from '../lib/actions.js';
+import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
+import { renderAll, switchBook, switchTab } from '../core/navigation.js';
+import { isAuthor } from '../core/session.js';
+import { saveState } from '../core/book-saves.js';
+import { showToast } from '../lib/toast.js';
 
 async function reconcileSync() {
   const btn = document.getElementById('recon-sync-btn');

@@ -1,5 +1,4 @@
 // Open Call's steps (open-call.js), through the same functions as its own page.
-import { openCallScreen, sheetsUrl, today } from '../../main.js';
 import { hasBackend } from '../../lib/cloud-api.js';
 import { _isCustomerSuppressed, sendSingleEmailViaBackend } from '../../features/customers.js';
 import { escapeHtml } from '../../lib/html.js';
@@ -8,6 +7,9 @@ import { storageRead } from '../../lib/safe-storage.js';
 import { parseMarkdownToHtml } from '../../lib/markdown.js';
 import { keyOf, plural } from './frame.js';
 import { EMAILS, callOf, named, partOf, sortOutEmail, sortOutQueue, stageKey } from './open-call.js';
+import { today } from '../../lib/calendar-day.js';
+import { sheetsUrl } from '../../core/sheet-address.js';
+import { openCallScreen } from '../../core/lazy-screens.js';
 
 const EVERY = [30, 60];
 const page = () => openCallScreen.module();

@@ -1,8 +1,4 @@
 /** Entering many receipts at once. */
-import {
-  $, TAX_CENTER, _fxRateCache, addLog, fetchLiveRate, isAuthor, reportClientError, resolveExpenseRate, saveState,
-  showToast, today,
-} from '../main.js';
 import { activeBook, getState, getBook } from '../core/store.js';
 import { updateDash } from './dashboard.js';
 import { TC_CATEGORIES } from './tax-entries.js';
@@ -18,7 +14,6 @@ import {
 } from '../lib/receipt-scan-checks.js';
 import { closeM, confirmDialog, openM } from '../lib/modal.js';
 import { renderTaxCenter } from './taxcentre-door.js';
-import { saveTaxCenter } from './tax-records.js';
 import { scannedGst, typedGst } from '../lib/receipt-gst.js';
 import { storageRead } from '../lib/safe-storage.js';
 import { EXPENSE_CATEGORIES, renderExpenses } from './book-expenses.js';
@@ -28,6 +23,15 @@ import { inferReceiptCategory, normalizeReceiptDate, _extractReceiptFromFile, _p
 import { uploadReceiptToCloud, saveReceiptBestEffort } from './receipt-files.js';
 import { _buildDuplicateExpenseIndex, _findDuplicateExpense } from './receipt-review.js';
 import { _receiptHabitIndex } from './receipt-scan.js';
+import { today } from '../lib/calendar-day.js';
+import { _fxRateCache, fetchLiveRate, resolveExpenseRate } from '../core/exchange-rates.js';
+import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
+import { $ } from '../lib/dom.js';
+import { isAuthor } from '../core/session.js';
+import { reportClientError } from '../lib/client-errors.js';
+import { saveState } from '../core/book-saves.js';
+import { showToast } from '../lib/toast.js';
+import { addLog } from '../lib/busy-button.js';
 
 // ── BATCH EXPENSE ENTRY
 // One-at-a-time is the right shape for a single subscription charge. It is the

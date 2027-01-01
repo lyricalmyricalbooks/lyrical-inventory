@@ -1,9 +1,7 @@
 // After an order is recorded: orders still waiting to be posted, and whether what
 // customers pay for shipping covers what it costs.
-import { $, isAuthor, switchTab, TAX_CENTER, today } from '../main.js';
 import { BOOKS, states } from '../core/store.js';
 import { postageExpenses } from './shipping-orders.js';
-import { saveTaxCenter } from './tax-records.js';
 import { dismissAppAlert, pushAppAlert } from '../lib/app-alert.js';
 import { shipmentRegion } from '../lib/countries.js';
 import { escapeHtml } from '../lib/html.js';
@@ -20,6 +18,11 @@ import {
 import { linkedShippingSummary, normalizeShippingOrderNumber, writeShippingLink } from '../lib/shipping-reconciliation.js';
 import { SYNC_TONES } from '../lib/sync-status.js';
 import { startWatch } from '../lib/watch-schedule.js';
+import { today } from '../lib/calendar-day.js';
+import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
+import { switchTab } from '../core/navigation.js';
+import { $ } from '../lib/dom.js';
+import { isAuthor } from '../core/session.js';
 
 // ── After an order is recorded ────────────────────────────────────────────
 //

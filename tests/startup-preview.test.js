@@ -41,7 +41,7 @@ describe('startup preview from the device\'s copy', () => {
           : null),
       },
     });
-    main = await import('../src/main.js');
+    main = (await import('./helpers/app-names.js')).appNames(await import('../src/main.js'));
     await vi.waitFor(() => { if (!main.states.harbour) throw new Error('no preview yet'); }, { timeout: 10000, interval: 5 });
     seen.seq = main.states.harbour.invoiceSeq;
     seen.preview = !!main.states.harbour._preview;

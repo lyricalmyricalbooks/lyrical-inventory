@@ -1,5 +1,4 @@
 // Following posted parcels to the door, and saying when one arrives or is stuck.
-import { isAuthor, saveState, switchTab, TAX_CENTER } from '../main.js';
 import { states } from '../core/store.js';
 import { describeShippoError } from '../lib/address-verification.js';
 import { dismissAppAlert, pushAppAlert } from '../lib/app-alert.js';
@@ -10,6 +9,10 @@ import { integrationBackoffMs, noteIntegrationFailure, noteIntegrationSuccess } 
 import { SYNC_TONES } from '../lib/sync-status.js';
 import { browserWatchState, dueForCheck, effectiveInterval, startWatch } from '../lib/watch-schedule.js';
 import { isShippoTestKey } from '../lib/website-link.js';
+import { TAX_CENTER } from '../core/tax-book.js';
+import { switchTab } from '../core/navigation.js';
+import { isAuthor } from '../core/session.js';
+import { saveState } from '../core/book-saves.js';
 
 // ── Following parcels to the door ─────────────────────────────────────────
 //

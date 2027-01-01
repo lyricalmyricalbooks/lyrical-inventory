@@ -1,10 +1,6 @@
 // Copies of everything (Settings, Backups): the file saved to this computer once a day, the online copy made once a day, and
 // putting everything or one book back from either. Putting the catalogue and the Tax Centre back goes through main.js, which
 // holds them. The assistant's steps (src/agent/steps/app-saves.js) use the same functions as the buttons.
-import {
-  $, TAX_CENTER, isAuthor, isPublisherSession, posExtraBooks, putBackCatalog, putBackCatalogBook, putBackTaxCenter,
-  showToast, withButtonLoading
-} from '../main.js';
 import { TEST_PROFILE_ACTIVE } from '../test-profile-boot.js';
 import { BOOKS, defaultState, states } from '../core/store.js';
 import { coverHtml } from './bento.js';
@@ -14,7 +10,6 @@ import {
 } from './customers.js';
 import { getInvoiceSettings, saveInvoiceSettingsObj } from './invoices.js';
 import { whenReceiptsLoad } from './receipts-door.js';
-import { saveTaxCenter } from './tax-records.js';
 import { localDay } from '../lib/calendar-day.js';
 import { downloadText } from '../lib/download.js';
 import { escapeHtml } from '../lib/html.js';
@@ -22,6 +17,12 @@ import { closeM, confirmDialog, openM } from '../lib/modal.js';
 import { storageGet, storageRead, storageRemove, storageSet } from '../lib/safe-storage.js';
 import { unionById } from '../lib/unread-settings.js';
 import { on } from '../lib/actions.js';
+import { putBackTaxCenter, saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
+import { posExtraBooks, putBackCatalog, putBackCatalogBook } from '../core/catalogue.js';
+import { $ } from '../lib/dom.js';
+import { isAuthor, isPublisherSession } from '../core/session.js';
+import { showToast } from '../lib/toast.js';
+import { withButtonLoading } from '../lib/busy-button.js';
 
 let systemBackups = [];
 const SYSTEM_BACKUP_KEY = 'systemBackups';

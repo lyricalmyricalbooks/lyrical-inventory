@@ -1,9 +1,7 @@
 /** Searching Gmail for receipts, ticking emails, previewing them, and saving their files without the assistant. */
 import { hasBackend, isCloudRoute } from '../lib/cloud-api.js';
-import { $, TAX_CENTER, sheetsUrl, showToast, today } from '../main.js';
 import { escapeHtml } from '../lib/html.js';
 import { renderTaxCenter } from './taxcentre-door.js';
-import { saveTaxCenter } from './tax-records.js';
 import { isOurCloudReceipt } from '../lib/receipt-storage.js';
 import { isShippoInvoiceReceipt, matchShippoReceiptDraftToExpenses } from '../lib/carriers/shippo-invoices.js';
 import { RECEIPT_QUERY, RECEIPT_NOISE } from '../lib/receipt-finder.js';
@@ -14,6 +12,11 @@ import { _attachShippoEmailToMatchedExpenses, _saveDraftReceiptFiles } from './e
 import { normalizeReceiptDate } from './receipt-ai.js';
 import { ensureReceiptFolderPermission } from './receipt-folder.js';
 import { _gmailAction } from './receipt-review.js';
+import { today } from '../lib/calendar-day.js';
+import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
+import { $ } from '../lib/dom.js';
+import { sheetsUrl } from '../core/sheet-address.js';
+import { showToast } from '../lib/toast.js';
 
 // toLocaleDateString with options builds a fresh Intl.DateTimeFormat on every
 // call, and both Gmail lists run it once per email on every re-render (each

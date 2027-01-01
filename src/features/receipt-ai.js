@@ -1,7 +1,6 @@
 /** Asking the AI to read a receipt: preparing the picture, the questions, and making sense of the answer. */
-import { TAX_CENTER, today } from '../main.js';
 import { TAX_CATEGORIES } from './tax-entries.js';
-import { localDay } from '../lib/calendar-day.js';
+import { localDay, today } from '../lib/calendar-day.js';
 import { runOpenRouterRead, friendlyOpenRouterError } from '../lib/openrouter-chat.js';
 import { anyAiReady, runClaudeRead, withClaude } from '../lib/claude-chat.js';
 import { vertexOn, runVertexRead, friendlyVertexError } from '../lib/vertex-chat.js';
@@ -13,6 +12,7 @@ import { EXPENSE_CATEGORIES, readCachedReceipt } from './book-expenses.js';
 import { cacheReceiptFile, resolveLocalReceiptFile, _noteReceiptFolderHealth } from './receipt-files.js';
 import { loadReceiptFolderHandle } from './receipt-folder.js';
 import { _receiptScanHome } from './receipt-scan.js';
+import { TAX_CENTER } from '../core/tax-book.js';
 
 function inferReceiptCategory(vendor, description) {
   const hay = `${vendor || ''} ${description || ''}`.toLowerCase();

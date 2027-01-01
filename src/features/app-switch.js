@@ -24,18 +24,14 @@ import {
 } from '../lib/app-switch.js';
 import { isTestProfileActive } from '../lib/test-profile.js';
 import { parseAppRouteHash } from '../lib/website-todo.js';
-import {
-  isAuthor,
-  isPublisherSession,
-  isTestBook,
-  showHistoryOrder,
-  showToast,
-  switchBook,
-  switchTab,
-} from '../main.js';
 import { BOOKS, BOOK_LIST, states, activeBook } from '../core/store.js';
 import { renderWebsiteLinkCard, websiteNotSentCount, websiteOrderDoc } from './website-link.js';
 import { openAppSearch } from './app-search.js';
+import { switchBook, switchTab } from '../core/navigation.js';
+import { isAuthor, isPublisherSession } from '../core/session.js';
+import { isTestBook } from '../lib/test-book.js';
+import { showToast } from '../lib/toast.js';
+import { showHistoryOrder } from './history-page.js';
 
 const TWA_KEY = 'lm-in-android-app';
 const OFFLINE_WORDS = 'You’re offline. The website opens once you’re back online.';

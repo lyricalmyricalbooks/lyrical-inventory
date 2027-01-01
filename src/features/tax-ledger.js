@@ -2,10 +2,7 @@
 import { matchBankLines } from '../lib/bank-match.js';
 import { answerOf } from '../lib/bank-sort.js';
 import { now, on } from '../lib/actions.js';
-import {
-  $, TAX_CENTER, _fxRateCache, calculateFinancials, isAuthor, isTestBook, isTestBookId, showToast, today,
-} from '../main.js';
-import { BOOKS, BOOK_LIST, states, defaultState } from '../core/store.js';
+import { BOOK_LIST, BOOKS, defaultState, states } from '../core/store.js';
 import { TC_CATEGORIES } from './tax-entries.js';
 import { _localReceiptCell } from './receipts.js';
 import { escapeHtml } from '../lib/html.js';
@@ -13,7 +10,7 @@ import { csvRow, toCsv } from '../lib/csv.js';
 import { downloadCsv } from '../lib/download.js';
 import { fmt, getSym, getBookCurrencyCode, roundCents } from '../lib/money.js';
 import { payoutNetted, payoutDebtCollected } from '../lib/earnings.js';
-import { isTestBookEntry } from '../lib/test-book.js';
+import { isTestBook, isTestBookEntry } from '../lib/test-book.js';
 import { reconcileConsignmentMirrors } from '../lib/consignment.js';
 import { saleCadAmounts, datedCadRate } from '../lib/sale-fx.js';
 import { canonicalExpenseCategory } from '../lib/expense-categories.js';
@@ -24,6 +21,14 @@ import {
   isReceiptExemptExpense, receiptRefsOf, isWebReceiptLink, hasOnlyShippingLabels, settlementRepaidLookup,
 } from '../lib/receipt-storage.js';
 import { switchTaxCenterSubTab, renderTaxCenter } from './taxcentre.js';
+import { today } from '../lib/calendar-day.js';
+import { _fxRateCache } from '../core/exchange-rates.js';
+import { TAX_CENTER } from '../core/tax-book.js';
+import { $ } from '../lib/dom.js';
+import { isAuthor } from '../core/session.js';
+import { showToast } from '../lib/toast.js';
+import { isTestBookId } from '../core/test-books.js';
+import { calculateFinancials } from '../core/financials.js';
 
 function downloadTaxReport() {
   const year = $('fin-year-selector').value;

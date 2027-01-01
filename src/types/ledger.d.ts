@@ -75,7 +75,7 @@ export interface LedgerRow {
 
 /** A store a book is consigned to (state.stores), with its running counts. */
 export interface Store {
-  id?: string;
+  id?: string | number;
   name?: string;
   contact?: string;
   email?: string;
@@ -90,10 +90,11 @@ export interface Store {
   /** Store's cut, percent. */
   rate?: NumberLike;
   notes?: string;
-  sent?: NumberLike;
-  sold?: NumberLike;
-  returned?: NumberLike;
-  outstanding?: NumberLike;
+  /** The app's own running counts, always numbers. */
+  sent?: number;
+  sold?: number;
+  returned?: number;
+  outstanding?: number;
   amountOwed?: NumberLike;
   [key: string]: unknown;
 }
@@ -213,7 +214,18 @@ export interface Book {
   /** A currency code or symbol, e.g. 'CAD' or 'CA$'. */
   currency?: string;
   maxPrint?: number;
-  listPrice?: NumberLike;
+  listPrice?: number;
+  /** What printing the whole run cost, in the book's currency. */
+  productionCost?: number;
+  /** Free copies set aside for the publisher and the author to give away. */
+  pubGratuity?: number;
+  authorGratuity?: number;
+  /** Warn when this few copies are left. */
+  threshold?: number;
+  /** The colour the book is drawn in. */
+  accent?: string;
+  /** How the author's share steps up as the book sells: see lib/earnings.js. */
+  profitTiers?: Array<{ revenueUpTo?: number | null; artistPct?: number; type?: string; [key: string]: unknown }>;
   author?: string;
   authorEmail?: string;
   [key: string]: unknown;

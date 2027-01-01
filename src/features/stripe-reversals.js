@@ -1,7 +1,6 @@
 // Card sales whose money went back: refunds and disputes read from Stripe,
 // raised once each, and the publisher's one-tap reversal with its Undo. The
 // background check (stripe-watch.js) finds them; nothing is reversed by itself.
-import { renderHist, saveState, showToast } from '../main.js';
 import { BOOKS, states, withActiveBook } from '../core/store.js';
 import { updateDash } from './dashboard.js';
 import { unvoidHistEntry, voidHistEntry } from './sales-ledger.js';
@@ -14,6 +13,9 @@ import { STORE_REVERSAL_PENDING_KEY } from '../lib/store-reversals.js';
 import { readStoredList } from '../lib/stored-list.js';
 import { describeDisputes, describeRefunds, disputesToRaise, refundsToRaise } from '../lib/stripe-sale-autorecord.js';
 import { SYNC_TONES } from '../lib/sync-status.js';
+import { saveState } from '../core/book-saves.js';
+import { showToast } from '../lib/toast.js';
+import { renderHist } from './history-page.js';
 
 /**
  * Every Stripe object of one kind (refunds, disputes) made since `since`,

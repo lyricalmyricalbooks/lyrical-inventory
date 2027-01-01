@@ -1,6 +1,5 @@
 // Chasing a late invoice: the automatic reminder, the heads-up the day before,
 // the review list, the test email, and the by-hand buttons on an invoice.
-import { $, isTestBookId, saveState, sheetsUrl, showToast, today } from '../main.js';
 import { BOOKS, states } from '../core/store.js';
 import { personHtml } from './bento.js';
 import { openConsignPayment } from './bookshop-sales.js';
@@ -10,7 +9,7 @@ import {
   renderInvoices, viewInvoice,
 } from './invoices.js';
 import { pushAppAlert } from '../lib/app-alert.js';
-import { localDayPlus } from '../lib/calendar-day.js';
+import { localDayPlus, today } from '../lib/calendar-day.js';
 import { hasBackend } from '../lib/cloud-api.js';
 import { escapeHtml } from '../lib/html.js';
 import { invoiceAmountOwed } from '../lib/invoice-payments.js';
@@ -24,6 +23,11 @@ import { storageRead } from '../lib/safe-storage.js';
 import { SYNC_TONES } from '../lib/sync-status.js';
 import { startWatch } from '../lib/watch-schedule.js';
 import { on } from '../lib/actions.js';
+import { $ } from '../lib/dom.js';
+import { saveState } from '../core/book-saves.js';
+import { sheetsUrl } from '../core/sheet-address.js';
+import { showToast } from '../lib/toast.js';
+import { isTestBookId } from '../core/test-books.js';
 
 // ── CHASING A LATE INVOICE ──────────────────────────────────────────────────
 //

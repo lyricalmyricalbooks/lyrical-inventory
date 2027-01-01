@@ -21,15 +21,6 @@
 // eslint's no-undef (an error, checked in CI) is what keeps the import list
 // honest: an identifier that isn't imported fails the build rather than
 // throwing at click time.
-import {
-  isAuthor,
-  recomputeAfters,
-  renderHist,
-  resolveExpenseRate,
-  saveState,
-  syncHistRowToSheets,
-  today,
-} from '../main.js';
 import { BOOKS, states, activeBook, getState, getBook } from '../core/store.js';
 import { notesWithInvoiceDiscount, typedAmount } from '../lib/consignment.js';
 import { bookCurrencyCode } from '../lib/currency-migration.js';
@@ -39,6 +30,13 @@ import { cadEquivalentForSale, correctedPayment, getBookCurrencyCode, heldTransf
 import { updateDash } from './dashboard.js';
 import { makeEventId, syncToSheets } from './sheets-bridge.js';
 import { invalidateAppliedIds } from './website-orders.js';
+import { today } from '../lib/calendar-day.js';
+import { resolveExpenseRate } from '../core/exchange-rates.js';
+import { isAuthor } from '../core/session.js';
+import { recomputeAfters } from '../core/recompute.js';
+import { saveState } from '../core/book-saves.js';
+import { renderHist } from './history-page.js';
+import { syncHistRowToSheets } from './edit-entry.js';
 
 function recordOrder(num, chan, qty, price, notes, payment = null, { date, enteredBy: enteredByOverride, extra } = {}) {
   const enteredBy = enteredByOverride || (isAuthor() ? 'Artist' : 'Publisher');
@@ -95,6 +93,10 @@ function writeOrderToLedger(bookId, opts = {}) {
  * (an order from the scan, a recovered order, an import), so the activity
  * feed files it under the sale's own date rather than the moment it was typed.
  * Returns the new row.
+ *
+ * @param {import('../types/ledger').BookState} s
+ * @param {import('../types/ledger').Book} book
+ * @param {{ num?: string, chan?: string, qty?: any, price?: any, notes?: string, payment?: any, enteredBy?: string, date?: string, sheetsId?: string, extra?: object, stamp?: boolean }} [sale]
  */
 function addSaleToState(s, book, { num = '', chan, qty, price, notes = '', payment = null, enteredBy = 'Publisher', date, sheetsId, extra = {}, stamp = true } = {}) {
   // Copies actually taken (fewer than qty when the sale oversold), recorded
@@ -200,6 +202,9 @@ function syncHistoryVoidDeletion(h, isVoided, book = getBook()) {
  * moment, and switching books meanwhile once saved the gift to the wrong one.
  * Callers repaint. Returns `{ ok: false, reason: 'stock' }` when there are not
  * enough copies on hand, and then nothing is changed.
+ *
+ * @param {string} bookId
+ * @param {{ qty?: number, ref?: string, notes?: string, date?: string, gratSource?: string, expenseEach?: number }} [gift]
  */
 async function recordGratuity(bookId, { qty = 1, ref = '', notes = '', date, gratSource = 'publisher', expenseEach = 0 } = {}) {
   // Own keys only: a book id is a picked or spoken value, and "__proto__"

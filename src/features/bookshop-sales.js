@@ -1,9 +1,6 @@
 // What a bookshop sells, sends back and pays, and keeping its ledger rows, the
 // order history and its invoices saying the same thing. The shops themselves
 // are in bookshops.js; the ledger table is in bookshop-ledger.js.
-import {
-  $, fetchHistoricalRate, fetchLiveRate, renderHist, saveState, sheetsUrl, showToast, today,
-} from '../main.js';
 import { activeBook, BOOKS, getBook, getState } from '../core/store.js';
 import { moveHtml } from './bento.js';
 import { renderLedger } from './bookshop-ledger.js';
@@ -24,6 +21,13 @@ import { escapeHtml } from '../lib/html.js';
 import { closeM, modalFieldsChanged, openM, rebaselineModal, refreshUnsavedMarkers, validateFields } from '../lib/modal.js';
 import { PICKER_CURRENCIES, fmt, getBookCurrencyCode, getSym, normalizeCurrencyCode, roundCents, setSelectCurrency } from '../lib/money.js';
 import { plural } from '../lib/plural.js';
+import { today } from '../lib/calendar-day.js';
+import { fetchHistoricalRate, fetchLiveRate } from '../core/exchange-rates.js';
+import { $ } from '../lib/dom.js';
+import { saveState } from '../core/book-saves.js';
+import { sheetsUrl } from '../core/sheet-address.js';
+import { showToast } from '../lib/toast.js';
+import { renderHist } from './history-page.js';
 
 // The shop whose Record sale or Return pop-up is open.
 let activeId = null;

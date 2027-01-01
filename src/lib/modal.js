@@ -24,7 +24,7 @@ let _prepareOpen = null;
 let _onStackChange = null;
 
 /**
- * @param {{prepareOpen?: (id: string, el: HTMLElement) => void}} opts
+ * @param {{prepareOpen?: (id: string, el: HTMLElement) => void, onStackChange?: () => void}} [opts]
  *   prepareOpen runs after the overlay is shown but BEFORE the unsaved-changes
  *   snapshot is taken, so anything it seeds counts as a default rather than a
  *   user edit.

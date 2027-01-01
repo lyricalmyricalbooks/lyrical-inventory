@@ -157,7 +157,7 @@ describe('the mark that outlives the card', () => {
 
 describe('the Check now button reaches the right watch', () => {
   it('forces a check past the backoff', () => {
-    expect(appSource).toContain("window.recheckIntegration");
+    expect(appSource).toMatch(/exposeToPage\(\{[^}]*\brecheckIntegration\b/);
     expect(appSource).toContain("refreshBigCartelOrdersIfDue({ force: true })");
     expect(appSource).toContain("shippingScreen.call('refreshShippoLabelsIfDue', { force: true })");
   });

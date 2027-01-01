@@ -2,7 +2,6 @@
 // missing, and one download with everything in it. It only reads; the one
 // thing it saves is the day a pack was downloaded. The sums and the summary
 // page are in src/lib/tax-pack.js.
-import { TAX_CENTER, _fxRateCache, isAuthor, showToast, today } from '../main.js';
 import { BOOKS, states } from '../core/store.js';
 import { authorSlips } from './author-slips.js';
 import { gstReturns } from './gst-return.js';
@@ -10,7 +9,6 @@ import { incomeReturn } from './income-tax.js';
 import { collectReceiptFiles, ensureReceiptFolderPermission, receiptsForExport } from './receipts.js';
 import { stockRowsAt, stockWorthAt } from './stock-count.js';
 import { datesFor, markTaxDone } from './tax-dates.js';
-import { saveTaxCenter } from './tax-records.js';
 import { tcFilterLedgerByReceiptStorage } from './taxcentre.js';
 import { registerActions } from '../lib/actions.js';
 import { slipCsvRows } from '../lib/author-slips.js';
@@ -27,6 +25,11 @@ import { keepUntil, packMissing, summaryHtml, transactionRows } from '../lib/tax
 import { dueText } from '../lib/tax-dates.js';
 import { isTestBookEntry } from '../lib/test-book.js';
 import { createZip, textEntry } from '../lib/zip.js';
+import { today } from '../lib/calendar-day.js';
+import { _fxRateCache } from '../core/exchange-rates.js';
+import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
+import { isAuthor } from '../core/session.js';
+import { showToast } from '../lib/toast.js';
 
 let year = 0;
 let working = '';

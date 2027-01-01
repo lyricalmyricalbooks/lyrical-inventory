@@ -1,6 +1,5 @@
 /** Adding or changing a subscription, with its price changes over time. */
 import { now, on } from '../lib/actions.js';
-import { $, TAX_CENTER, _fxRateCache, loadTaxCenter, showToast, today } from '../main.js';
 import { TC_CATEGORIES } from './tax-entries.js';
 import { openM, closeM, confirmDialog } from '../lib/modal.js';
 import { escapeHtml } from '../lib/html.js';
@@ -11,10 +10,15 @@ import {
   lastPostedChargeDate, monthlyEquivalent, newRecurringId, nextRateChange, nextRecurringDate, normalizeRecurring,
   recurringDueCharges, recurringStatus, relativeDayLabel, resumedLastInjected, upcomingCharges,
 } from '../lib/recurring.js';
-import { _tcEnsureRecurringIds, _tcFindRecurring, processRecurringExpenses, saveTaxCenter } from './tax-records.js';
+import { _tcEnsureRecurringIds, _tcFindRecurring, processRecurringExpenses } from './tax-records.js';
 import { _tcRenderRecurringSignals, _tcWireRecurringSuggestionActions } from './subscription-ideas.js';
 import { _tcRecurringChargeCount } from './subscriptions.js';
 import { renderTaxCenter } from './taxcentre.js';
+import { today } from '../lib/calendar-day.js';
+import { _fxRateCache } from '../core/exchange-rates.js';
+import { loadTaxCenter, saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
+import { $ } from '../lib/dom.js';
+import { showToast } from '../lib/toast.js';
 
 // ── Recurring subscription editor ───────────────────────────────────────────
 // One modal serves both "add" and "edit"; _tcEditingRecurring holds the id of

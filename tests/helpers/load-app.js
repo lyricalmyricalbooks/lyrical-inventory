@@ -46,7 +46,7 @@
  *   (IS_AUTHOR_MODE) isn't reachable through it yet.
  *
  * What you get back:
- *   main      – the live module namespace of src/main.js (`states`, `BOOKS`,
+ *   main      – every name the app has, whichever file holds it (`states`, `BOOKS`,
  *               `saveState`, … as exported). Exported `let` bindings are live.
  *   window    – the app's global handlers (window.saveArtistPayout, …) — the
  *               functions the screen's onclick/oninput attributes call.
@@ -174,7 +174,7 @@ export async function loadApp({ books = [makeBook()], states: initialStates = {}
   const cloud = createFakeCloud(books, initialStates);
   const defaultSaveImpl = cloud.defaultSaveImpl;
 
-  const main = await import('../../src/main.js');
+  const main = (await import('./app-names.js')).appNames(await import('../../src/main.js'));
   // Screens main.js loads on demand (src/lib/lazy-feature.js) are fetched
   // during start-up. In the installed app that fetch comes from the offline
   // copy and finishes long before the books' cloud reads; here the first import

@@ -1,10 +1,10 @@
 /** The receipt folder on this computer: connecting it, asking for permission again, and relinking files it lost. */
-import { TAX_CENTER, showToast } from '../main.js';
 import { isTestProfileActive } from '../lib/test-profile.js';
 import { confirmDialog } from '../lib/modal.js';
 import { renderTaxCenter, taxCentre } from './taxcentre-door.js';
-import { saveTaxCenter } from './tax-records.js';
 import { reclaimCloudReceipts } from './receipt-reclaim.js';
+import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
+import { showToast } from '../lib/toast.js';
 
 // IndexedDB names for the folder handle and the on-device receipt cache.
 // They moved out of main.js with this domain; nothing else uses them.

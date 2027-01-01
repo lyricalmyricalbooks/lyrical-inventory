@@ -1,6 +1,5 @@
 // What the buttons on a to-do item do: open the thing it is about, or deal with it on the spot. One handler serves every
 // surface the items appear on, because those are redrawn whole each time and a listener per button would pile up.
-import { $, renderHist, shopBoxes, showToast, switchBook, switchTab, taxDatesFeature, today } from '../main.js';
 import { openSyncConflicts } from './sync-review.js';
 import { retrySyncNow, saveState } from '../core/book-saves.js';
 import { BOOKS, states } from '../core/store.js';
@@ -18,6 +17,12 @@ import { dismissAppAlert, pushAppAlert } from '../lib/app-alert.js';
 import { _prefersReducedMotion, closeM, confirmDialog } from '../lib/modal.js';
 import { readStoredList } from '../lib/stored-list.js';
 import { STORE_REVERSAL_PENDING_KEY } from '../lib/store-reversals.js';
+import { today } from '../lib/calendar-day.js';
+import { switchBook, switchTab } from '../core/navigation.js';
+import { $ } from '../lib/dom.js';
+import { showToast } from '../lib/toast.js';
+import { shopBoxes, taxDatesFeature } from '../core/lazy-screens.js';
+import { renderHist } from './history-page.js';
 
 const scrollBehavior = () => (_prefersReducedMotion() ? 'auto' : 'smooth');
 

@@ -1,11 +1,9 @@
 // Postage bought at a counter, matched to the order it was for: the worklist,
 // reading a receipt for its name and tracking number, and the link itself.
-import { $, isAuthor, saveState, showToast, TAX_CENTER } from '../main.js';
 import { states } from '../core/store.js';
 import { readShippingFieldsFromReceipt } from './receipts.js';
 import { renderShippingAnalysisHub } from './shipping-costs.js';
 import { getShippingReconciliationOrders } from './shipping-orders.js';
-import { saveTaxCenter } from './tax-records.js';
 import { renderTaxCenter } from './taxcentre-door.js';
 import { anyAiReady } from '../lib/claude-chat.js';
 import { escapeHtml } from '../lib/html.js';
@@ -19,6 +17,11 @@ import {
 import { receiptLinkTarget } from '../lib/receipt-links.js';
 import { normalizeShippingOrderNumber } from '../lib/shipping-reconciliation.js';
 import { on } from '../lib/actions.js';
+import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
+import { $ } from '../lib/dom.js';
+import { isAuthor } from '../core/session.js';
+import { saveState } from '../core/book-saves.js';
+import { showToast } from '../lib/toast.js';
 
 // ── MATCHING COUNTER-BOUGHT POSTAGE TO ITS ORDER ────────────────────────
 //

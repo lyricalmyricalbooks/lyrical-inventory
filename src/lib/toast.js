@@ -24,3 +24,8 @@ export function showToast(msg, type = 'ok', dur = 2800) {
   clearTimeout(timer);
   timer = setTimeout(hide, Math.max(dur, MIN_MS[type] || 0));
 }
+
+/** The same message, kept up a little longer. @param {string} msg @param {'ok' | 'warn' | 'err'} [type] */
+export function notify(msg, type = 'warn') {
+  showToast(msg, type, 3600);
+}

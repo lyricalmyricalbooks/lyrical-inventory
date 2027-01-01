@@ -2,328 +2,14 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { APP_PATHS } from './helpers/extract-decl.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
 const mainJs = fs.readFileSync(path.join(root, 'src/main.js'), 'utf8');
 const featureDir = path.join(root, 'src/features');
-// Recorded seam size per feature module — see the assertion below.
-// Lowered across the board when the modal primitives moved to src/lib/modal.js:
-// openM/closeM/confirmDialog are now imported from that leaf module instead of
-// from main.js, so they no longer count against any feature's seam.
-// Lowered again when the shared book data moved to src/core/store.js: BOOKS,
-// BOOK_LIST, states, activeBook and the getState/getBook/defaultState/
-// withActiveBook helpers come from there now, which imports nothing.
-const MAIN_IMPORT_BUDGET = {
-  'shipping-door.js': 1,
-  'taxcentre-door.js': 1,
-  'receipts-door.js': 1,
-  'tax-records.js': 6,
-  'shipping-orders.js': 7,
-  'bento.js': 0,
-  'app-update.js': 0,
-  'help-page.js': 0,
-  'practice-books.js': 0,
-  'theme-controls.js': 0,
-  'web-analytics.js': 0,
-  'page-head.js': 0,
-  // 17 -> 8 when the Customers tab moved out to customers.js: the six
-  // mailing-list / campaign names Open Call used now come from that sibling,
-  // and the template-editor helpers (parseMarkdownToHtml and friends) moved in
-  // here, where their only other caller lives.
-  'opencall.js': 7,
-  // Set at extraction. The buyer list reads the order history (orders, states,
-  // BOOKS, BOOK_LIST), the Stripe reconciliation fetch and key, the applied-ids
-  // cache, the audience summary card and the POS currency symbol; the rest is
-  // the usual $ / showToast / today / sheetsUrl.
-  // 13 -> 14 when Open Call started loading on demand: the repaint after a
-  // mailing-list change goes through main.js's openCallScreen loader instead of
-  // a static import of opencall.js, which would have pulled the whole screen
-  // back into the first download.
-  // 10 -> 8 when the Website orders screen moved out to website-orders.js:
-  // the scanned order list and the applied-ids cache come from that sibling.
-  // 8 -> 6 when Stripe payments moved out to stripe-payments.js.
-  'customers.js': 6,
-  // 23 -> 24 for commitRecoveredWebsiteOrder: the reconciliation worklist can
-  // now rebuild a website order the Gmail scan missed, and writing one to the
-  // ledger touches the applied-ids cache, the scan memory and the Sheets sync —
-  // three main.js internals. One name across the seam is cheaper than three.
-  // 24 -> 25 for switchTab, when labels bought outside the app started
-  // announcing themselves. The notification can appear on any screen and its
-  // Review button has to reach the worklist, which lives two navigations deep
-  // in the Tax Centre; the second of those (switchTaxCenterSubTab) comes from
-  // taxcentre.js and costs nothing here. Without switchTab the panel would be
-  // revealed behind whatever the publisher is actually looking at — a button
-  // that appears to do nothing. No cheaper route exists: app-shell navigation
-  // is main.js's, and nothing already across this seam can perform it.
-  // 19 -> 16 when the Website orders screen moved out to website-orders.js:
-  // commitRecoveredWebsiteOrder, the scanned order list and renderOrders come
-  // from that sibling.
-  'shipping.js': 8,
-  // 16 -> 19 when the storefront became the ledger's reconciliation source.
-  // Comparing Big Cartel's orders against the ledger and adding a missing one
-  // needs three main.js internals and no more: commitRecoveredWebsiteOrder (the
-  // single write path a website order takes, already shared with shipping.js),
-  // the scan memory (so a later Gmail scan cannot re-apply an order added here),
-  // and scheduleRender. The alternative was nine names — BOOK_LIST, activeBook,
-  // saveState and three separate renderers among them — every one of which had a
-  // cheaper equivalent already across the seam.
-  // 19 -> 20 for isAuthor, when new orders started being recorded without a
-  // button press: an unattended ledger write has to check the role itself,
-  // because no person is there to have been refused the button.
-  // 16 -> 12 when the Website orders screen moved out to website-orders.js:
-  // applyOne, commitRecoveredWebsiteOrder and the scan memory come from that
-  // sibling.
-  // 12 -> 6 when the Payments page moved out: the list and its memory come from
-  // payments-list.js and stripe-payments.js.
-  'bigcartel.js': 6,
-  // +1 for ensurePdfJs: the printable trip report rasterises PDF receipts, and
-  // that primitive stays in main.js. The receipt-file primitives it used to
-  // take from main.js now come from receipts.js instead. Dropped again when the
-  // Log Business Expense dropzone handlers moved in from main.js: they belong to
-  // this tab's own form, and bringing them here cost one name ($) while the
-  // expense ledger they used to reach through main.js left with the receipts.
-  // 19 -> 16 when the rest of the Tax Centre moved out to tax-entries.js:
-  // the category list, the open trip and the payout editor now come from that
-  // sibling.
-  // 11 -> 4 when every part of it became a file of its own.
-  'taxcentre.js': 4,
-  'tax-ledger.js': 9,
-  'cost-drop.js': 4,
-  'subscriptions.js': 3,
-  'subscription-ideas.js': 8,
-  'subscription-editor.js': 6,
-  'trips.js': 4,
-  'trip-report.js': 2,
-  'pending-expenses.js': 5,
-  'tax-connections.js': 5,
-  'receipt-vault.js': 3,
-  'cost-gaps.js': 5,
-  'tax-preflight.js': 5,
-  'cash-flow.js': 3,
-  // Went 15 -> 24 when receipt capture joined: the AI-scanner names stopped
-  // crossing the seam as predicted, but capture brought fourteen dependencies
-  // of its own, because it talks to the expense ledger, the FX rates and the
-  // Sheets bridge in ways the filing half never did. Holding at 24 now that the
-  // ledger itself has moved in — renderExpenses stopped crossing, but the form
-  // it came with needs the book/state helpers in its place.
-  // 24 -> 20 when the expense editor moved out to tax-entries.js: the two
-  // category lists and the expense being edited now come from that sibling.
-  // 20 -> 19 when the dashboard moved out: updateDash comes from dashboard.js.
-  // 14 -> 10 when every receipt screen became a file of its own. Each takes only what its screen needs.
-  'receipts.js': 10,
-  'email-receipt-read.js': 4,
-  'email-receipt-state.js': 0,
-  'email-receipts.js': 8,
-  'expense-form.js': 9,
-  'gmail-receipts.js': 5,
-  'receipt-ai.js': 2,
-  'receipt-batch.js': 11,
-  'receipt-camera.js': 2,
-  'receipt-export.js': 2,
-  'receipt-files.js': 2,
-  'receipt-folder.js': 2,
-  'receipt-organizer.js': 3,
-  'receipt-reclaim.js': 4,
-  'receipt-review.js': 5,
-  'receipt-scan.js': 4,
-  'receipt-sweep.js': 4,
-  // Composed by receipts.js with injected adapters; no main.js cycle at all.
-  'receipt-finder.js': 0,
-  // Opened on demand from the receipts window, with injected adapters.
-  'bank-check.js': 0,
-  // Set at creation. The one way money pages open each other's records: each
-  // page hands main.js an opener, and links are data-only buttons. A leaf over
-  // src/lib, with nothing from main.js.
-  'money-links.js': 0,
-  // The review inbox is a window over receipts.js and shipping.js, which hold its
-  // data. From main.js it needs only the DOM lookup, the role check, the toast,
-  // (the call that repaints the landing page comes from todo-screens.js).
-  'review-inbox.js': 3,
-  // Set at extraction, when the to-do list and the notification history left main.js. They import one way: todo-actions >
-  // todo-screens > notifications-panel > attention, which works out what needs doing.
-  'attention.js': 7,
-  'notifications-panel.js': 4,
-  'todo-screens.js': 6,
-  'todo-actions.js': 8,
-  // What the app says about saving: main.js hands it the few drawings it needs as it starts.
-  'sync-status.js': 0,
-  'sync-review.js': 3,
-  // Set at creation. The website link writes website orders into the ledger
-  // through the same five calls a hand-entered sale and a void use
-  // (writeOrderToLedger, voidHistEntry, unvoidHistEntry, recomputeAfters,
-  // syncHistRowToSheets), saves through saveState, reads the books, states, the
-  // Tax Centre postage and dated FX rates (with the fetch that fills them), and
-  // repaints with scheduleRender — plus $ / showToast.
-  // 14 -> 11 when the sale write path moved out: writeOrderToLedger and the
-  // void / un-void come from sales-ledger.js. 11 -> 12: isTestBook, so the
-  // storage check keeps the test book's old copy off the To-do list.
-  // 12 -> 10: the Add book form and the one-detail save it opens for a book the
-  // website sells come from book-form.js and book-catalogue.js.
-  'website-link.js': 10,
-  // Set at extraction, when adding, editing and removing a book left main.js.
-  'book-form.js': 16,
-  'author-links.js': 3,
-  'author-settling.js': 5,
-  'author-money.js': 5,
-  'book-catalogue.js': 13,
-  'book-currency.js': 10,
-  'production-cost.js': 4,
-  'payment-qr.js': 4,
-  // Set at extraction: the practice book's fake spreadsheet reads which book is
-  // open, whether it is the test book, and the real sheet's two URLs (for the
-  // cards it hides and shows), plus the usual $ / showToast.
-  'sheets-simulator.js': 5,
-  // 9 -> 4 when the register moved out to pos.js: the POS book list and
-  // currency helpers now come from that sibling. What is left mints door-price
-  // links through the Stripe helper and its key, jumps to the POS tab, and
-  // shows toasts.
-  // 4 -> 3 when the screen moved out to fair-setup.js: the jump went with it.
-  'fair-kit.js': 1,
-  // Set at extraction: the coming trips (TAX_CENTER), the role check that hides
-  // them from an author, the jump to the POS tab, today and showToast.
-  'fair-setup.js': 5,
-  // Set at extraction: the valuation reads every book's state (BOOKS,
-  // BOOK_LIST, states, defaultState, activeBook, isTestBook), the dated FX
-  // cache, and writes write-offs into TAX_CENTER and through saveState; the
-  // role check gates the adjustment form. The rest is $ / showToast / today.
-  'inventory-valuation.js': 8,
-  // 11 -> 9 when the register moved out to pos.js (the cart and renderPOS come
-  // from that sibling). The register-only book dialog reads and writes the
-  // register-only book list (posExtraBooks), saves through the catalog
-  // (syncCatalog, saveCatalogWithDeletions), checks ids against BOOKS, mints a
-  // Stripe link, previews the accent and copies the link; plus $ / showToast.
-  'pos-books.js': 6,
-  // Set at extraction: filing fees reads every book's state (BOOK_LIST,
-  // states, defaultState) and writes TAX_CENTER, converts with the FX cache and
-  // the live / dated rate fetches, reads the Stripe key, and gates the sweep on
-  // the role check; plus showToast / today.
-  'stripe-fees.js': 6,
-  // Set at extraction, one over the default: the register records each line
-  // through the shared sale writer (recordOrder, withActiveBook, activeBook,
-  // states, saveState, voidHistEntry), repaints history, dashboard and header,
-  // reads the catalog it sells from (BOOKS, posExtraBooks, syncCatalog,
-  // saveCatalogWithDeletions, isAuthor), shows the offline queue on the fair
-  // pill (syncQueue, _syncQueueHeldInMemory, _syncRetrying, renderFairSyncPill,
-  // startupPreviewActive), converts with the FX cache and live rate, mints
-  // sale links through the Stripe helper; plus $ / showToast / today / copy.
-  // 26 -> 25 when the dashboard moved out: updateDash comes from dashboard.js.
-  // 25 -> 23 when the sale write path moved out: recordOrder and
-  // voidHistEntry come from sales-ledger.js.
-  'pos.js': 17,
-  // Set at extraction: entering and correcting ledger lines reaches into
-  // every book's state (BOOKS, BOOK_LIST, states, defaultState, saveState,
-  // switchBook), the other ledger editors it hands off to (openEditHist,
-  // openEditLedger), the author-payout records (find / edit / settle / undo
-  // the settlement, the earnings totals the export reads), the sale void
-  // (voidHistEntry, withActiveBook), the website-sale lock, the FX cache and
-  // the rate-waiting checks, and TAX_CENTER / loadTaxCenter; plus $ /
-  // showToast / today / switchTab / the test-book filters.
-  // 28 -> 24 when the dashboard moved out: the four author-payout helpers
-  // (find / edit / settle / undo the settlement) come from dashboard.js.
-  // 24 -> 23 when the sale write path moved out: voidHistEntry comes from
-  // sales-ledger.js.
-  'tax-entries.js': 18,
-  // Set at extraction: invoices read and write every book's state and its
-  // ledger (BOOKS, BOOK_LIST, getBook, getState, states, saveState,
-  // renderHist), the book's accepted payment methods and link, and the Sheets URL
-  // for the emailed copy; plus $ / showToast / today / the role and test-book
-  // checks.
-  'invoices.js': 10,
-  // Set at extraction: the dashboard reads every book's state (BOOKS, getBook,
-  // getState, states, saveState) and the author earnings and transfers, the
-  // channel labels and colours, the live FX rate for a foreign payout, the
-  // settlement link and notify URL, the Sheets URL and sync queue for the
-  // payout request, and repaints history, expenses and the context banners;
-  // plus $ / showToast / today / the role checks / the count animation.
-  'dashboard.js': 17,
-  // Set at extraction: a sale reads and writes the book's state (BOOKS,
-  // states, getBook, getState, saveState), recomputes the running Stock After,
-  // repaints history, re-syncs an un-voided row to the Sheet, forgets the
-  // applied-order cache, and reads the open book and role for recordOrder;
-  // plus today / sheetsUrl.
-  // 8 -> 7 when the Website orders screen moved out: invalidateAppliedIds
-  // comes from website-orders.js, which owns the cache.
-  // 7 -> 8: recordGratuity moved here from main.js (shared by the gratuity
-  // form and Quick log) and books its expense at resolveExpenseRate's rate.
-  'sales-ledger.js': 8,
-  // Set at extraction: the Gmail scan and its queue read the Sheets URL,
-  // write through saveState and recomputeAfters, log to the scan log, and
-  // refuse to revert a sale the website owns (WEBSITE_SALE_LOCKED); plus
-  // $ / showToast / today.
-  // 8 -> 9 for switchTab: "Buy the label" on an order opens Shipping with that order in it.
-  'website-orders.js': 9,
-  // Written as feature modules from the start; both are handed what they need.
-  'needs-you.js': 0,
-  'store-next-step.js': 0,
-  // Set at creation. The switcher shows only for the publisher in their own
-  // view (isPublisherSession, isAuthor) and says so with a toast; a deep link
-  // from the website finds the order's sales in the books (BOOKS, BOOK_LIST,
-  // states, isTestBook, activeBook) and opens them (showHistoryOrder, or
-  // switchBook + switchTab for the Website orders card).
-  'app-switch.js': 7,
-  // Written as a feature module from the start: it reads one summary through
-  // window._fbReadCloudCosts and needs nothing from main.js.
-  'cloud-costs.js': 0,
-  // Lazy-loaded Settings › Cloud services screen: reads/writes through cloud-api.js
-  // and window._fb* helpers with zero imports from main.js.
-  'cloud-services.js': 0,
-  // Set at creation. The BookNet page reads the books from core/store.js; from
-  // main.js it needs the toast, the navigation (the Edit book form opens it),
-  // whether the start-up preview is still showing, and the catalogue save that
-  // puts a missing ISBN on a book.
-  'booknet.js': 3,
-  // Set at extraction, when Settings left main.js.
-  'letterhead.js': 2,
-  'profit-settings.js': 5,
-  'book-payments.js': 7,
-  'settings-home.js': 8,
-  // Set at extraction: a late invoice is chased through the books' own save,
-  // and the test book is left out; the rest is $ / sheetsUrl / showToast / today.
-  'payment-reminders.js': 6,
-  'stripe-links.js': 1,
-  // Set at extraction: a payment becomes a sale through the books' own save, at
-  // the day's exchange rate; the rest is TAX_CENTER, isAuthor and today.
-  'stripe-payments.js': 5,
-  // 10 -> 7 when the background Stripe check moved out to stripe-watch.js and
-  // stripe-auto-sales.js: left are the repaint, the jumps, the save and the toast.
-  'payments-list.js': 7,
-  // Set at extraction, when the background Stripe check left main.js.
-  'stripe-auto-sales.js': 4,
-  'stripe-reversals.js': 3,
-  // It settles other people's records: the author transfers and settle-up links it calls are still main.js's.
-  'stripe-watch.js': 7,
-  // Set at extraction, when the shipping costs page and postage matching left shipping.js, which loads them.
-  'shipping-costs.js': 5,
-  'shipping-prices.js': 4,
-  'shipping-ledger.js': 6,
-  'postage-match.js': 5,
-  // Set at extraction, when the carriers and their labels left shipping.js the same way.
-  'shippo-rates.js': 4,
-  'customs.js': 4,
-  'tracking-check.js': 3,
-  'chitchats.js': 7,
-  'shipping-form.js': 4,
-  'order-prefill.js': 3,
-  'address-check.js': 4,
-  'parcel-size.js': 3,
-  'ship-queue.js': 6,
-  'shipping-followups.js': 5,
-  'parcel-watch.js': 4,
-  'postage-links.js': 5,
-  'postage-import.js': 9,
-  'postage-sweeps.js': 5,
-  'canadapost-rates.js': 3,
-  'canadapost-labels.js': 7,
-  'shippo-labels.js': 10,
-  'batch-shipping.js': 5,
-  'label-refunds.js': 5,
-  // Set at extraction, when the bookshops left main.js.
-  'bookshops.js': 5,
-  'bookshop-sales.js': 8,
-  'bookshop-ledger.js': 3,
-};
-
+// What goes on around the pages (src/app) and the doors to screens that are fetched later (src/core/lazy-screens.js).
+const aroundSources = [...APP_PATHS, path.join(root, 'src/core/lazy-screens.js')].map(f => fs.readFileSync(f, 'utf8'));
 const featureFiles = fs.existsSync(featureDir)
   ? fs.readdirSync(featureDir).filter(f => f.endsWith('.js'))
   : [];
@@ -420,25 +106,8 @@ describe('feature module boundary', () => {
         expect(offending.filter(line => !RUNS_ON_IMPORT[file]?.includes(line))).toEqual([]);
       });
 
-      it('imports from main.js by explicit name, not wholesale', () => {
-        // A namespace import would make the coupling invisible and let it grow
-        // without anyone noticing.
-        expect(src).not.toMatch(/import\s+\*\s+as\s+\w+\s+from\s+'\.\.\/main\.js'/);
-      });
-
-      it('keeps its dependency on main.js within its recorded budget', () => {
-        const m = src.match(/import\s*\{([^}]*)\}\s*from\s*'\.\.\/main\.js'/);
-        if (MAIN_IMPORT_BUDGET[file] !== 0) expect(m).not.toBeNull();
-        const names = m ? m[1].split(',').map(s => s.trim()).filter(Boolean) : [];
-        // Not a style rule: this number is the actual seam between the feature
-        // and the rest of the app. Budgets are per module and set at the count
-        // the extraction achieved, so the check catches coupling *growing*
-        // rather than asserting one number suits every feature. Shipping's is
-        // larger than Open Call's because it genuinely straddles more of the
-        // app — the tax centre, orders, the ledger and the Big Cartel bridge.
-        // Lower a budget when a module sheds a dependency; think hard before
-        // raising one.
-        expect(names.length).toBeLessThanOrEqual(MAIN_IMPORT_BUDGET[file] ?? 25);
+      it('takes nothing from main.js, which only starts the app', () => {
+        expect(src).not.toMatch(/(?:from |import\()'\.\.\/main\.js'/);
       });
     });
   });
@@ -471,8 +140,8 @@ describe('feature modules are the only home of what they own', () => {
       // Something has to ask for it: the app's own wiring or another screen, at start-up or (tests/lazy-screens.test.js) when
       // it is first opened. That each name asked for exists is checked for every file below.
       it('is asked for by the rest of the app', () => {
-        const asks = new RegExp(`(?:import\\(|from )'\\./(?:features/)?${file.replace('.', '\\.')}'`);
-        expect(asks.test(mainJs) || featureFiles.some(other => other !== file && asks.test(fs.readFileSync(path.join(featureDir, other), 'utf8')))).toBe(true);
+        const asks = new RegExp(`(?:import\\(|from )'\\.\\.?/(?:features/)?${file.replace('.', '\\.')}'`);
+        expect([mainJs, ...aroundSources].some(text => asks.test(text)) || featureFiles.some(other => other !== file && asks.test(fs.readFileSync(path.join(featureDir, other), 'utf8')))).toBe(true);
       });
     });
   });
@@ -487,22 +156,12 @@ describe('feature modules are the only home of what they own', () => {
 // there — lint stayed clean and `npm run build` failed. Tests run before the
 // build in CI, so this puts the failure where it can be read.
 describe('cross-module imports resolve', () => {
-  // main.js has no trailing export block; its exports are inline, apart from
-  // the odd `export { name };` for a declaration that sits in a section being
-  // edited elsewhere (codeToSymbol, which customers.js takes from the POS code).
-  const mainExports = new Set([
-    ...[...mainJs.matchAll(/^export (?:async )?function ([A-Za-z_$][\w$]*)/gm)].map(m => m[1]),
-    ...[...mainJs.matchAll(/^export (?:const|let|var) ([A-Za-z_$][\w$]*)/gm)].map(m => m[1]),
-    ...[...mainJs.matchAll(/^export \{([^}]*)\};?$/gm)]
-      .flatMap(m => m[1].split(',').map(s => s.trim()).filter(Boolean)),
-  ]);
-
   const sources = Object.fromEntries(
     featureFiles.map(f => [f, fs.readFileSync(path.join(featureDir, f), 'utf8')]));
 
-  it('main.js: every name it takes from a feature is exported there', () => {
+  it('main.js and src/app: every name taken from a feature is exported there', () => {
     const missing = [];
-    for (const m of mainJs.matchAll(/import\s*\{([^}]*)\}\s*from\s*'\.\/features\/([\w.-]+)'/g)) {
+    for (const m of [mainJs, ...aroundSources].join('\n').matchAll(/import\s*\{([^}]*)\}\s*from\s*'\.\.?\/features\/([\w.-]+)'/g)) {
       const exported = exportsOf(sources[m[2]] || '');
       m[1].split(',').map(s => s.trim().split(/\s+as\s+/)[0]).filter(Boolean)
         .forEach(n => { if (!exported.has(n)) missing.push(`${n} from ${m[2]}`); });
@@ -512,12 +171,6 @@ describe('cross-module imports resolve', () => {
 
   featureFiles.forEach(file => {
     const src = sources[file];
-
-    it(`${file}: every name it takes from main.js is exported there`, () => {
-      const m = src.match(/import\s*\{([^}]*)\}\s*from\s*'\.\.\/main\.js'/);
-      const names = m ? m[1].split(',').map(s => s.trim()).filter(Boolean) : [];
-      expect(names.filter(n => !mainExports.has(n))).toEqual([]);
-    });
 
     it(`${file}: every name it takes from a sibling module is exported there`, () => {
       const missing = [];

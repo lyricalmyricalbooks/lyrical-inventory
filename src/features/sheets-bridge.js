@@ -16,20 +16,8 @@
 //
 // _sheetsQueue is exported as a live binding for main.js's start-up resume to
 // read; only this module ever reassigns it.
-import {
-  $,
-  EXPECTED_SCRIPT_VERSION,
-  checkSheetsVersion,
-  isAuthor,
-  isTestBook,
-  isTestBookId,
-  notifyUrl,
-  sheetsUrl,
-  showToast,
-  today,
-} from '../main.js';
 import { bookInSyncWithCloud, saveState } from '../core/book-saves.js';
-import { BOOKS, states, activeBook, getBook } from '../core/store.js';
+import { activeBook, BOOKS, getBook, states } from '../core/store.js';
 import { shippingPurchaseRowPayload } from './shipping-orders.js';
 import { confirmDialog } from '../lib/modal.js';
 import { escapeHtml } from '../lib/html.js';
@@ -41,6 +29,14 @@ import { diffSheetRows, isMoneyOutRow, moneyOutSheetRows } from '../lib/sheet-ro
 import { readStoredList } from '../lib/stored-list.js';
 import { callCloud, hasBackend, isCloudRoute, makeIdempotencyKey, queueSheetsOutbox } from '../lib/cloud-api.js';
 import { on } from '../lib/actions.js';
+import { today } from '../lib/calendar-day.js';
+import { $ } from '../lib/dom.js';
+import { EXPECTED_SCRIPT_VERSION, notifyUrl, sheetsUrl } from '../core/sheet-address.js';
+import { isAuthor } from '../core/session.js';
+import { isTestBook } from '../lib/test-book.js';
+import { showToast } from '../lib/toast.js';
+import { isTestBookId } from '../core/test-books.js';
+import { checkSheetsVersion } from './sheets-connection.js';
 
 // Write one row and say what actually happened to it.
 //

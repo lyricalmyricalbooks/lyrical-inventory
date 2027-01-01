@@ -6,7 +6,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { appSource, buildHarness } from './helpers/extract-decl.js';
+import { appSource, buildHarness, pageNames } from './helpers/extract-decl.js';
 import { describeOrderOutcomes, autoRecordBlocker } from '../src/lib/order-watch.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -323,8 +323,7 @@ describe('the shipping tab is up to date, and the markup is wired', () => {
   it('has both automation switches on the Big Cartel tab', () => {
     expect(indexContent).toContain(`data-on-change='["toggleBigCartelAutoRecord"]'`);
     expect(indexContent).toContain(`data-on-change='["toggleBigCartelOrderNotify"]'`);
-    expect(appSource).toContain('window.toggleBigCartelAutoRecord = toggleBigCartelAutoRecord');
-    expect(appSource).toContain('window.toggleBigCartelOrderNotify = toggleBigCartelOrderNotify');
+    expect([...pageNames()]).toEqual(expect.arrayContaining(['toggleBigCartelAutoRecord', 'toggleBigCartelOrderNotify']));
   });
 
   it('starts the watch once the catalogue has loaded', () => {
@@ -462,7 +461,7 @@ describe('recording a fresh order without opening the shipping form', () => {
   it('is on the card and reachable from it', () => {
     expect(indexContent).toContain('id="new-order-alert-record"');
     expect(indexContent).toContain(`data-action='["recordNewOrderFromAlert","$event"]'`);
-    expect(appSource).toContain('window.recordNewOrderFromAlert = recordNewOrderFromAlert;');
+    expect([...pageNames()]).toEqual(expect.arrayContaining(['recordNewOrderFromAlert']));
   });
 });
 

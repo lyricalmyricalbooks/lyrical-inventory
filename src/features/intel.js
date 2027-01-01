@@ -13,14 +13,6 @@
 // so an author session cannot read any of this whatever the UI does.
 
 import { AI_OFF, aiOff } from '../lib/ai-switch.js';
-import {
-  TAX_CENTER,
-  isAuthor,
-  isPublisherSession,
-  saveCatalogWithDeletions,
-  saveState,
-  showToast,
-} from '../main.js';
 import { attentionInput } from './attention.js';
 import { BOOKS, states } from '../core/store.js';
 import { bulkModes, previewBulk } from '../lib/intel-bulk.js';
@@ -51,10 +43,15 @@ import { claudeOn, friendlyClaudeError, runClaudeTurn, withClaude } from '../lib
 import { friendlyVertexError, runVertexTurn, shortVertexModelLabel, vertexOn } from '../lib/vertex-chat.js';
 import { closeIntelExchange, trimIntelHistory } from '../lib/intel-history.js';
 import { EXPENSE_CATEGORIES } from './book-expenses.js';
-import { _tcGetTripsSummaryAll, saveTaxCenter } from './tax-records.js';
+import { _tcGetTripsSummaryAll } from './tax-records.js';
 import { _tcBuildLedger } from './taxcentre.js';
 import { lockedBankPeriodFor } from '../lib/bank-reconcile.js';
 import { expensesRepaidBySettlement } from '../lib/receipt-storage.js';
+import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
+import { saveCatalogWithDeletions } from '../core/catalogue.js';
+import { isAuthor, isPublisherSession } from '../core/session.js';
+import { saveState } from '../core/book-saves.js';
+import { showToast } from '../lib/toast.js';
 
 const THREAD_KEY = 'lm_intel_thread';
 const DISCLOSURE_KEY = 'lm_intel_disclosure_v1';

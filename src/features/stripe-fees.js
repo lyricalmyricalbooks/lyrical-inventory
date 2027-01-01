@@ -14,19 +14,10 @@
 // eslint's no-undef (an error, checked in CI) is what keeps the import list
 // honest: an identifier that isn't imported fails the build rather than
 // throwing at click time.
-import { localDay } from '../lib/calendar-day.js';
-import {
-  TAX_CENTER,
-  _fxRateCache,
-  isAuthor,
-  resolveExpenseRate,
-  showToast,
-  today,
-} from '../main.js';
+import { localDay, today } from '../lib/calendar-day.js';
 import { BOOK_LIST, states, defaultState } from '../core/store.js';
 import { renderTaxCenter } from './taxcentre-door.js';
 import { getReconStripeKey } from './stripe-payments.js';
-import { saveTaxCenter } from './tax-records.js';
 import { confirmDialog } from '../lib/modal.js';
 import { pushAppAlert } from '../lib/app-alert.js';
 import { integrationBackoffMs, noteIntegrationFailure, noteIntegrationSuccess } from '../lib/integration-watch.js';
@@ -43,6 +34,10 @@ import {
   buildStripeFeeReport, busiestMonth, compareWithPriorYear, describeAge, effectiveRate,
   ledgerFilingStatus, ledgerRowsFromReport, mergeReportYears, REPORT_VERSION, SALES_TYPES,
 } from '../lib/stripe-fees-report.js';
+import { _fxRateCache, resolveExpenseRate } from '../core/exchange-rates.js';
+import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
+import { isAuthor } from '../core/session.js';
+import { showToast } from '../lib/toast.js';
 
 // ── STRIPE FEES BY YEAR
 function _stripeMinorToMajor(amt, cur) {

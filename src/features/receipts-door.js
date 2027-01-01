@@ -3,7 +3,7 @@
 // start-up may import ./receipts.js itself; a book's own list of expenses is in ./book-expenses.js.
 import { lazyFeature } from '../lib/lazy-feature.js';
 import { RECEIPT_WINDOW_NAMES } from '../lib/lazy-screen-names.js';
-import { showToast } from '../main.js';
+import { showToast } from '../lib/toast.js';
 
 const load = () => import('./receipts.js');
 

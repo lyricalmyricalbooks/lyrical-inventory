@@ -1,7 +1,6 @@
 // Orders waiting to be posted, and the list of addresses the form can be filled
 // in from.
-import { $, getAllStores, normalizeCountryCode, showToast, TAX_CENTER, today } from '../main.js';
-import { BOOKS, states } from '../core/store.js';
+import { BOOKS, getAllStores, states } from '../core/store.js';
 import { dismissAddressVerification } from './address-check.js';
 import { extractBigCartelAddress, getBigCartelIncluded, getBigCartelOrders } from './bigcartel.js';
 import { closeCanadaPostLabelModal } from './canadapost-labels.js';
@@ -11,9 +10,8 @@ import { websiteLedgerRows } from './shipping-followups.js';
 import { getFallbackShippingPhone } from './shipping-orders.js';
 import { renderShippingWalkthroughSteps, setLastBoughtLabel } from './shipping-form.js';
 import { renderShippoRateReadiness } from './shippo-rates.js';
-import { saveTaxCenter } from './tax-records.js';
 import { bigCartelOrderLines, bigCartelOrderNumber } from '../lib/bigcartel-ledger-gap.js';
-import { resolveCountryCode } from '../lib/countries.js';
+import { normalizeCountryCode, resolveCountryCode } from '../lib/countries.js';
 import { folioIconFor } from '../lib/folio-icons.js';
 import { escapeHtml } from '../lib/html.js';
 import { withAutoLocalPickup } from '../lib/local-pickup.js';
@@ -28,6 +26,10 @@ import { normalizeShippingOrderNumber } from '../lib/shipping-reconciliation.js'
 import { storeReversal } from '../lib/store-reversals.js';
 import { isWebsiteFulfilled } from '../lib/website-link.js';
 import { now, on } from '../lib/actions.js';
+import { today } from '../lib/calendar-day.js';
+import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
+import { $ } from '../lib/dom.js';
+import { showToast } from '../lib/toast.js';
 
 // The ship-to address for a consignment store, shared by the destination
 // dropdown and the searchable picker so both fill the form the same way.

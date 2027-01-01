@@ -1,10 +1,6 @@
 // Buying a label through Shippo and recording it on the order and in expenses.
 // Buying spends real money: one purchase at a time, and never a second label
 // for an order without asking.
-import {
-  _fxRateCache, $, fetchHistoricalRate, fetchLiveRate, normalizeCountryCode, renderHist, saveState, showToast,
-  TAX_CENTER, today,
-} from '../main.js';
 import { states } from '../core/store.js';
 import { allOrderHistory } from './batch-shipping.js';
 import { renderExpenses } from './book-expenses.js';
@@ -17,7 +13,6 @@ import { nextOrderCardHtml } from './ship-queue.js';
 import { checkNewPostageLosses } from './shipping-followups.js';
 import { renderShippingWalkthroughSteps, setLastBoughtLabel } from './shipping-form.js';
 import { shippingFormFingerprint } from './shippo-rates.js';
-import { saveTaxCenter } from './tax-records.js';
 import { renderTaxCenter } from './taxcentre-door.js';
 import { isDeliverable } from '../lib/address-verification.js';
 import { describeExistingLabel, findExistingLabel, websiteLabelWords } from '../lib/carriers/label-duplicate-guard.js';
@@ -34,6 +29,14 @@ import { isOurCloudReceipt } from '../lib/receipt-storage.js';
 import { findOrderInAnyBook } from '../lib/ship-queue.js';
 import { enrichShippoExpense, normalizeShippingOrderNumber } from '../lib/shipping-reconciliation.js';
 import { isShippoTestKey } from '../lib/website-link.js';
+import { today } from '../lib/calendar-day.js';
+import { _fxRateCache, fetchHistoricalRate, fetchLiveRate } from '../core/exchange-rates.js';
+import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
+import { $ } from '../lib/dom.js';
+import { normalizeCountryCode } from '../lib/countries.js';
+import { saveState } from '../core/book-saves.js';
+import { showToast } from '../lib/toast.js';
+import { renderHist } from './history-page.js';
 
 // Shippo weighs a customs line as quantity x net_weight and rejects the whole
 // shipment with "Combined weight of all Customs Items on the Customs

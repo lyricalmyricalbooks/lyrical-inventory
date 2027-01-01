@@ -21,13 +21,15 @@ import {
   receiptKey,
   summarizeReviewQueue,
 } from '../lib/review-queue.js';
-import { $, isAuthor, showToast } from '../main.js';
 import { refreshAttentionSurfaces } from './todo-screens.js';
 import { EXPENSE_CATEGORIES } from './book-expenses.js';
 import { receipts, waitingReceipts } from './receipts-door.js';
 import { subscriptionDoubleEntries } from './tax-records.js';
 import { labelReviewEntries, postageOrderChoices } from './shipping-orders.js';
 import { shippingScreen } from './shipping-door.js';
+import { $ } from '../lib/dom.js';
+import { isAuthor } from '../core/session.js';
+import { showToast } from '../lib/toast.js';
 
 /** Modals the inbox steps aside for; it comes back when they close. */
 const HAND_OFF_MODALS = ['edit-expense', 'recover-website-order'];

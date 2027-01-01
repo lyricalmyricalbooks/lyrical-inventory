@@ -1,13 +1,12 @@
 /** The Email receipts window: pasting or dropping an email, the receipts waiting for a look, and filing them as expenses. */
 import { hasBackend } from '../lib/cloud-api.js';
-import { $, TAX_CENTER, isAuthor, resolveExpenseRate, sheetsUrl, showToast, switchTab, today } from '../main.js';
 import { escapeHtml } from '../lib/html.js';
 import { mergeReceiptDrafts, needsReceiptAmount } from '../lib/receipt-drafts.js';
 import { filterDismissedReceipts } from '../lib/receipt-dismissals.js';
 import { PICKER_CURRENCIES, roundCents } from '../lib/money.js';
 import { closeM, confirmDialog, openM } from '../lib/modal.js';
 import { renderTaxCenter, taxCentre } from './taxcentre-door.js';
-import { refreshRecurringCharges, saveTaxCenter } from './tax-records.js';
+import { refreshRecurringCharges } from './tax-records.js';
 import { subscriptionMatchLine } from '../lib/subscription-receipts.js';
 import { backfillableGmailExpenses, gmailMessageIdOf, isOurCloudReceipt, writeReceiptRefs } from '../lib/receipt-storage.js';
 import { describeDestination } from '../lib/receipt-naming.js';
@@ -29,6 +28,14 @@ import {
 } from './receipt-review.js';
 import { readReceiptSweepPending, _clearResolvedSweepPending } from './receipt-sweep.js';
 import { receiptFinderDependencies } from './receipts.js';
+import { today } from '../lib/calendar-day.js';
+import { resolveExpenseRate } from '../core/exchange-rates.js';
+import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
+import { switchTab } from '../core/navigation.js';
+import { $ } from '../lib/dom.js';
+import { isAuthor } from '../core/session.js';
+import { sheetsUrl } from '../core/sheet-address.js';
+import { showToast } from '../lib/toast.js';
 
 async function _attachShippoEmailToMatchedExpenses(matchedExpenses, receiptFiles, { invoiceId = '', msgId = '' } = {}) {
   const cleanFiles = (Array.isArray(receiptFiles) ? receiptFiles : []).filter(Boolean);

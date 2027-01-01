@@ -18,20 +18,6 @@
 // eslint's no-undef (an error, checked in CI) is what keeps the import list
 // honest: an identifier that isn't imported fails the build rather than
 // throwing at click time.
-import {
-  $,
-  _fxRateCache,
-  fetchLiveRate,
-  isAuthor,
-  posExtraBooks,
-  renderHist,
-  saveCatalogWithDeletions,
-  showToast,
-  startupPreviewActive,
-  syncCatalog,
-  today,
-  updateHeader,
-} from '../main.js';
 import { copyTextWithFallback } from '../lib/clipboard.js';
 import { createStripePaymentLinkForAmount } from './stripe-links.js';
 import { saveState } from '../core/book-saves.js';
@@ -52,6 +38,16 @@ import { printReceipt } from '../lib/print-look.js';
 import { bookForCode, cameraScanSupported, openCameraScanner } from '../lib/barcode-scan.js';
 import { on, registerActions } from '../lib/actions.js';
 import { renderQrCode } from '../lib/qrcode.js';
+import { today } from '../lib/calendar-day.js';
+import { _fxRateCache, fetchLiveRate } from '../core/exchange-rates.js';
+import { posExtraBooks, saveCatalogWithDeletions } from '../core/catalogue.js';
+import { updateHeader } from '../core/navigation.js';
+import { $ } from '../lib/dom.js';
+import { isAuthor } from '../core/session.js';
+import { showToast } from '../lib/toast.js';
+import { renderHist } from './history-page.js';
+import { syncCatalog } from './catalogue-refresh.js';
+import { startupPreviewActive } from '../core/startup-state.js';
 
 // ── EVENT POS ──
 let posCart = {};

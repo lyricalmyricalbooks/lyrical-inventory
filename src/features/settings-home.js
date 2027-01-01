@@ -4,9 +4,6 @@
 // screen open their own section; the rest open the screen they still live on.
 // Statuses are read from what the other screens already show (the key cards'
 // pills, the Sheet badge), so this list can never disagree with them.
-import {
-  $, TAX_CENTER, _cloudStatusCache, cloudServicesScreen, isAuthor, sheetsTab, sheetsUrl, switchTab
-} from '../main.js';
 import { openNotificationsPanel } from './notifications-panel.js';
 import { TEST_PROFILE_ACTIVE } from '../test-profile-boot.js';
 import { BOOK_LIST } from '../core/store.js';
@@ -20,6 +17,13 @@ import { escapeHtml } from '../lib/html.js';
 import { renderConnections } from '../lib/integration-watch.js';
 import { moreIconHtml, settingsIconFor } from '../lib/more-icons.js';
 import { refreshProblemsCard } from '../lib/problem-report.js';
+import { TAX_CENTER } from '../core/tax-book.js';
+import { switchTab } from '../core/navigation.js';
+import { $ } from '../lib/dom.js';
+import { isAuthor } from '../core/session.js';
+import { sheetsUrl } from '../core/sheet-address.js';
+import { cloudServicesScreen, sheetsTab } from '../core/lazy-screens.js';
+import { _cloudStatusCache } from './sheets-connection.js';
 
 let activeSettingsSubTab = 'home';
 const SETTINGS_PILL_TONE = { ok: 'is-ready', need: 'is-attention', plain: 'is-idle' };

@@ -18,14 +18,6 @@
 // honest: an identifier that isn't imported fails the build rather than
 // throwing at click time.
 import { dayLeafHtml, personHtml, renderCustomerTiles } from './bento.js';
-import {
-  $,
-  openCallScreen,
-  renderCustomersStat,
-  sheetsUrl,
-  showToast,
-  today,
-} from '../main.js';
 import { BOOKS, BOOK_LIST, states } from '../core/store.js';
 import { codeToSymbol } from './pos.js';
 import { fetchStripePaymentsForReconcile, getReconStripeKey } from './stripe-payments.js';
@@ -44,6 +36,12 @@ import { calls, on } from '../lib/actions.js';
 import { storageRead } from '../lib/safe-storage.js';
 import { unionById } from '../lib/unread-settings.js';
 import { callCloud, isCloudRoute, makeIdempotencyKey } from '../lib/cloud-api.js';
+import { today } from '../lib/calendar-day.js';
+import { $ } from '../lib/dom.js';
+import { sheetsUrl } from '../core/sheet-address.js';
+import { showToast } from '../lib/toast.js';
+import { openCallScreen } from '../core/lazy-screens.js';
+import { renderCustomersStat } from './customers-stat.js';
 
 // ── CUSTOMERS / MAILING LIST ────────────────────────────────────────────────
 // Aggregates every buyer we can identify into one de-duplicated contact list

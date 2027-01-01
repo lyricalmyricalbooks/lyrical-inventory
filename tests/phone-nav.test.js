@@ -8,19 +8,21 @@ import { PUBLISHER_ONLY_TABS } from '../src/lib/help-guide.js';
 import { callList, calls, on, pageOpenedBy, pressPasses } from '../src/lib/actions.js';
 import { moreIconFor, moreIconHtml } from '../src/lib/more-icons.js';
 import { storesOwedTotals, moneyTotalText } from '../src/lib/money-totals.js';
+import { extractDecl } from './helpers/extract-decl.js';
 import { normalizeCurrencyCode } from '../src/lib/money.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const html = readFileSync(path.join(__dirname, '../index.html'), 'utf8');
-const mainJs = readFileSync(path.join(__dirname, '../src/main.js'), 'utf8');
+const read = (file) => readFileSync(path.join(__dirname, '../src', file), 'utf8');
+const mainJs = read('app/pages.js');
+/** A screen's own code, without what it takes from other files: each test stands in for those. */
+const codeOf = (file) => read(file).replace(/^import [\s\S]*?;\n/gm, '').replace(/^export /gm, '');
 
-// Run the real phone-nav block from main.js against the real markup, without
-// booting the whole app (which needs Firebase).
-const start = mainJs.indexOf('const MNAV_TABS');
-const end = mainJs.indexOf('exposeToPage({ openMoreSheet, closeMoreSheet });');
-const block = mainJs.slice(start, end).replace(/export function/g, 'function');
+// Run the real phone-nav code against the real markup, without booting the
+// whole app (which needs Firebase).
+const moreSheet = codeOf('features/more-sheet.js');
 // renderBookChips lives with the book switcher; the side menu only calls it.
-const api = new Function('renderBookChips', 'moreIconFor', 'moreIconHtml', 'pageOpenedBy', 'pressPasses', `${block}; return { openMoreSheet, closeMoreSheet, syncMoreNavState, refreshMoreDot };`);
+const api = new Function('exposeToPage', 'renderBookChips', 'moreIconFor', 'moreIconHtml', 'pageOpenedBy', 'pressPasses', `${moreSheet}; startMoreSheet(); return { openMoreSheet, closeMoreSheet, syncMoreNavState, refreshMoreDot };`);
 let chipCalls = [];
 const renderBookChips = (container, opts) => chipCalls.push({ container, opts });
 
@@ -29,7 +31,7 @@ beforeEach(() => {
   document.body.innerHTML = html.slice(html.indexOf('<body'), html.lastIndexOf('</body>')).replace(/^<body[^>]*>/, '');
   chipCalls = [];
   window.matchMedia = (q) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} });
-  nav = api(renderBookChips, moreIconFor, moreIconHtml, pageOpenedBy, pressPasses);
+  nav = api(() => {}, renderBookChips, moreIconFor, moreIconHtml, pageOpenedBy, pressPasses);
 });
 
 const moreLabels = () => [...document.querySelectorAll('#more-sheet-body .snav:not([hidden]) .snav-label')].map((n) => n.textContent);
@@ -94,7 +96,7 @@ test('Today on the bottom bar opens the Today page', () => {
   expect(home.dataset.action).toBe('nav.tab');
   expect(home.dataset.go).toBe('today');
   expect(document.getElementById('tab-today')).not.toBeNull();
-  expect(mainJs).toMatch(/if \(name === 'today'\) renderTodayHub\(\);/);
+  expect(mainJs).toMatch(/today: \(\) => renderTodayHub\(\),/);
 });
 
 test('Today gives selling, orders, tasks and receipt capture a real button', () => {
@@ -108,10 +110,7 @@ test('Today gives selling, orders, tasks and receipt capture a real button', () 
 // Run the Today renderers from main.js against the real markup, with the app's
 // own state stood in for.
 function todayApi({ activeBook, renderOrders = () => {}, books = {}, states = {}, syncQueue = [], lastSavedHashes = {} }) {
-  const start = mainJs.indexOf('// "Sold today · all books" on the phone home.');
-  const end = mainJs.indexOf('// ── Phone "More" sheet');
-  expect(start).toBeGreaterThan(-1);
-  const src = mainJs.slice(start, end).replace('export function', 'function') + '; return { renderTodayHub, renderTodaySoFar };';
+  const src = codeOf('features/today-page.js') + '; return { renderTodayHub, renderTodaySoFar };';
   const sync = [];
   const api = new Function('$', 'activeBook', 'renderOrders', 'BOOKS', 'states', 'getBookCurrencyCode', 'copiesOnHand', 'salesForDay', 'today', 'fairTotalsText', 'renderFairSyncPill', 'escapeHtml', 'isTestBook', 'fmtWhole', 'renderBookChips', 'unsentSalesForDay', 'syncQueue', 'lastSavedHashes', 'storesOwedTotals', 'moneyTotalText', 'renderTodayBento', 'taxDatesFeature', 'on', 'callList', src)(
     (id) => document.getElementById(id), activeBook, renderOrders, books, states, (b) => normalizeCurrencyCode(b?.currency, 'CAD'),
@@ -157,10 +156,9 @@ test('Home in All books does not reuse another book’s order count', () => {
 });
 
 test('reopening a manual sale preserves its entered price; a different book gets its own price', () => {
-  const start = mainJs.indexOf('function updateManualForm()');
-  const end = mainJs.indexOf('// Keeps the live order-preview', start);
+  const form = extractDecl('updateManualForm');
   let bookId = 'first';
-  const make = () => new Function('$', 'getBook', 'activeBook', 'isAuthor', 'phint', mainJs.slice(start, end) + '; return updateManualForm;')((id) => document.getElementById(id), () => ({ title: bookId, listPrice: bookId === 'first' ? 20 : 30 }), bookId, () => false, () => {});
+  const make = () => new Function('$', 'getBook', 'activeBook', 'isAuthor', 'phint', form + '; return updateManualForm;')((id) => document.getElementById(id), () => ({ title: bookId, listPrice: bookId === 'first' ? 20 : 30 }), bookId, () => false, () => {});
   make()();
   document.getElementById('m-price').value = '13.25';
   make()();
@@ -253,7 +251,7 @@ test('phone side menu: the top bar menu button opens it, with book chips and Tod
 });
 
 test('the menu button carries the "something needs you" dot', () => {
-  expect(mainJs).toMatch(/getElementById\('phone-menu-dot'\)/);
+  expect(moreSheet).toMatch(/getElementById\('phone-menu-dot'\)/);
   expect(html).toMatch(/id="phone-menu-dot" hidden/);
 });
 

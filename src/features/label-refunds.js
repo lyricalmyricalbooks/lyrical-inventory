@@ -1,11 +1,9 @@
 // Asking a carrier for a label's money back, and noting when it arrives.
-import { renderHist, saveState, showToast, TAX_CENTER, today } from '../main.js';
 import { renderExpenses } from './book-expenses.js';
 import { voidCanadaPostLabelAction } from './canadapost-labels.js';
 import { requestChitChatsRefundHandler } from './chitchats.js';
 import { renderShippingAnalysisHub } from './shipping-costs.js';
 import { findOrderAcrossBooks } from './shippo-labels.js';
-import { saveTaxCenter } from './tax-records.js';
 import { renderTaxCenter } from './taxcentre-door.js';
 import { readChitChatsState, saveChitChatsState } from '../lib/carriers/chitchats-state.js';
 import {
@@ -16,6 +14,11 @@ import { isSettledRefund, parseRefund } from '../lib/carriers/shippo-invoices.js
 import { confirmDialog } from '../lib/modal.js';
 import { findPostageByKey, postageExpenseKey } from '../lib/postage-matching.js';
 import { on } from '../lib/actions.js';
+import { today } from '../lib/calendar-day.js';
+import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
+import { saveState } from '../core/book-saves.js';
+import { showToast } from '../lib/toast.js';
+import { renderHist } from './history-page.js';
 
 /** A carrier that never answered may still have done it, so that is never called a no. */
 const notRefunded = (error, err) => ({ ok: false, error, unsure: Boolean(err) && noAnswer(err) });

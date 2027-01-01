@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { calledNames } from '../scripts/page-calls.mjs';
-import { FEATURE_PATHS, LIB_PATHS, CORE_PATHS } from './helpers/extract-decl.js';
+import { APP_PATHS, FEATURE_PATHS, LIB_PATHS, CORE_PATHS } from './helpers/extract-decl.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
@@ -23,7 +23,9 @@ const libSources = LIB_PATHS.map(f => fs.readFileSync(f, 'utf8'));
 // src/core too: the shared book data and its helpers (getState, getBook, …)
 // are defined in core/store.js and re-exposed on window by main.js.
 const coreSources = CORE_PATHS.map(f => fs.readFileSync(f, 'utf8'));
-const appSources = [mainJs, ...featureSources, ...libSources, ...coreSources];
+// src/app names most of what the page may call (src/app/page-names.js).
+const aroundSources = APP_PATHS.map(f => fs.readFileSync(f, 'utf8'));
+const appSources = [mainJs, ...aroundSources, ...featureSources, ...libSources, ...coreSources];
 const union = (fn) => appSources.reduce((acc, src) => {
   for (const name of fn(src)) acc.add(name);
   return acc;

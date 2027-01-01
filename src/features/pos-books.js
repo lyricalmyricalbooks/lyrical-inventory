@@ -16,14 +16,6 @@
 // eslint's no-undef (an error, checked in CI) is what keeps the import list
 // honest: an identifier that isn't imported fails the build rather than
 // throwing at click time.
-import {
-  $,
-  posExtraBooks,
-  saveCatalogWithDeletions,
-  showToast,
-  syncCatalog,
-  updateModalAccentPreview,
-} from '../main.js';
 import { copyTextWithFallback } from '../lib/clipboard.js';
 import { BOOKS } from '../core/store.js';
 import { posCart, renderPOS } from './pos.js';
@@ -32,6 +24,11 @@ import { closeM, confirmDialog, openM } from '../lib/modal.js';
 import { setSelectCurrency } from '../lib/money.js';
 import { hexToRgba } from '../lib/color.js';
 import { renderQrCode } from '../lib/qrcode.js';
+import { posExtraBooks, saveCatalogWithDeletions } from '../core/catalogue.js';
+import { $ } from '../lib/dom.js';
+import { showToast } from '../lib/toast.js';
+import { updateModalAccentPreview } from '../lib/accent-preview.js';
+import { syncCatalog } from './catalogue-refresh.js';
 
 // The register-only book the dialog is editing, or null when adding one.
 let editingPosBookId = null;

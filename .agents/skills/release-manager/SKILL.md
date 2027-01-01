@@ -31,7 +31,7 @@ Use this skill when managing Git branches, creating pull requests, bumping scrip
 Whenever `apps-script/Code.gs` is updated:
 - [ ] Bump version in `apps-script/Code.gs` (`scriptVersion: 'vNN'`)
 - [ ] Add changelog entry in header comment of `apps-script/Code.gs`
-- [ ] Bump version in `src/main.js` (`EXPECTED_SCRIPT_VERSION = 'vNN'`)
+- [ ] Bump version in `src/core/sheet-address.js` (`EXPECTED_SCRIPT_VERSION = 'vNN'`)
 - [ ] Copy `apps-script/Code.gs` verbatim into `public/gas-code.txt`
 
 ---

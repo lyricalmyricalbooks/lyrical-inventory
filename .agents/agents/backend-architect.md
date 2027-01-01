@@ -41,7 +41,7 @@ graph TD
 
 Whenever `Code.gs` behavior is updated (new action, changed response shape, new sync logic):
 1. Bump `scriptVersion: 'vNN'` and `service: 'lyrical-sheets-webhook-vNN'` in `apps-script/Code.gs`.
-2. Bump `EXPECTED_SCRIPT_VERSION` in `src/main.js`.
+2. Bump `EXPECTED_SCRIPT_VERSION` in `src/core/sheet-address.js`.
 3. Add a version entry to the changelog comment block at the top of `apps-script/Code.gs`.
 4. Copy `apps-script/Code.gs` verbatim to `public/gas-code.txt`.
 

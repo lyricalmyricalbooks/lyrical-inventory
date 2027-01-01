@@ -23,7 +23,7 @@ describe('startup preview with a book missing from the device', () => {
         _fbPeekCachedBook: async (id) => { previewTried = true; return id === 'harbour' ? { stock: 77 } : null; },
       },
     });
-    const { states } = await import('../src/main.js');
+    const { states } = (await import('./helpers/app-names.js')).appNames(await import('../src/main.js'));
     await vi.waitFor(() => { if (!previewTried) throw new Error('preview not tried'); }, { timeout: 10000, interval: 5 });
     await new Promise(r => setTimeout(r, 20));
     statesBeforeServer = Object.keys(states);

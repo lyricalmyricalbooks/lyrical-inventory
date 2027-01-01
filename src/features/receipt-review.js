@@ -1,7 +1,6 @@
 /** Receipts waiting for a yes: what is a duplicate, and what belongs to a subscription or a postage label already filed. */
 import { callCloud, hasBackend, isCloudRoute } from '../lib/cloud-api.js';
 import { findAutoAttachableSubscriptionReceipts } from '../lib/subscription-monitor.js';
-import { $, TAX_CENTER, _fxRateCache, sheetsUrl, today } from '../main.js';
 import { escapeHtml } from '../lib/html.js';
 import { needsReceiptAmount } from '../lib/receipt-drafts.js';
 import { pushAppAlert } from '../lib/app-alert.js';
@@ -9,7 +8,7 @@ import { dismissalKey, filterDismissedReceipts, forgetDismissedReceipt } from '.
 import { fmtCode, roundCents } from '../lib/money.js';
 import { confirmDialog } from '../lib/modal.js';
 import { renderTaxCenter } from './taxcentre-door.js';
-import { postSubscriptionChargeEarly, saveTaxCenter, subscriptionDoubleEntries } from './tax-records.js';
+import { postSubscriptionChargeEarly, subscriptionDoubleEntries } from './tax-records.js';
 import { learnedSenders, matchReceiptToSubscription, priceChangeFrom, receiptProofFields } from '../lib/subscription-receipts.js';
 import { isOurCloudReceipt } from '../lib/receipt-storage.js';
 import {
@@ -27,6 +26,11 @@ import { normalizeReceiptDate } from './receipt-ai.js';
 import { ensureReceiptFolderPermission } from './receipt-folder.js';
 import { readReceiptSweepPending, dismissEmailReceiptDraft } from './receipt-sweep.js';
 import { receiptFinderDependencies } from './receipts.js';
+import { today } from '../lib/calendar-day.js';
+import { _fxRateCache } from '../core/exchange-rates.js';
+import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
+import { $ } from '../lib/dom.js';
+import { sheetsUrl } from '../core/sheet-address.js';
 
 // ── The review inbox's view of the receipt queue ───────────────────────────
 //
