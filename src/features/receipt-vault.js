@@ -1,7 +1,7 @@
 /** The receipts vault: where every receipt is kept, the gallery and the picture viewer. */
 import { now, on } from '../lib/actions.js';
 import { BOOKS, states } from '../core/store.js';
-import { ensurePdfJs } from './invoices.js';
+import { ensurePdfJs } from '../lib/external-scripts.js';
 import { draw } from '../lib/draw.js';
 import { pdfSource } from '../lib/external-scripts.js';
 import { backfillMissingGmailReceipts, loadReceiptFolderHandle, resolveLocalReceiptFile } from './receipts.js';

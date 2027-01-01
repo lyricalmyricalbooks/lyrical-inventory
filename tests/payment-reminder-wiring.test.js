@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { extractDecl, mainJs, pageNames } from './helpers/extract-decl.js';
+import { readScreen } from './helpers/features.js';
 import { REMINDER_DEFAULTS, reminderSettings } from '../src/lib/payment-reminders.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -232,7 +233,7 @@ describe('Apps Script attachment support (v43)', () => {
 describe('the "Chased" / "Reminded" date on an invoice', () => {
   // toISOString() is the UTC day: a reminder sent at 8pm in Toronto read as
   // tomorrow. The day shown must be the publisher's own calendar day.
-  const src = readFileSync(path.join(__dirname, '../src/features/invoices.js'), 'utf8');
+  const src = readScreen('invoices');
   it('uses the local calendar day, never the UTC one', () => {
     expect(src).not.toMatch(/lastAt\)\.toISOString\(\)/);
     expect(src).toContain('localDay(remState.lastAt)');

@@ -156,7 +156,17 @@ One file per screen or job.
 - `income-tax.js` Tax Centre › Year end › Income tax: the year on the CRA's own lines, with the sales, costs and author payments behind each one
 - `intel.js` The Intelligence panel — ask the books a question in plain English
 - `inventory-valuation.js` Inventory valuation — the publisher's stock-asset report (cost basis and retail value of every unsold copy, on hand and out on consignment), its CSV and printable versions, and the inventory adjustment form that records a write-off or a…
-- `invoices.js` Invoices — the publisher's invoices inside the Consignment tab: the invoice template settings, the exact-amount Stripe payment link per invoice (also used by the register and the fair kit for their QR codes), invoices that span several…
+- `invoices-form.js` Writing an invoice: who it is for, its number, its dates and its discount
+- `invoices-lines.js` The lines of the invoice being written, its discount, and what it adds up to
+- `invoices-numbers.js` The next invoice number, and the currency an invoice is in
+- `invoices-paper.js` The invoice as a page: what is on it, and its look as a file of its own
+- `invoices-pdf.js` Printing an invoice, and saving it as a file or a PDF
+- `invoices-save.js` Saving an invoice in the book it belongs to, and taking one out
+- `invoices-send.js` Emailing an invoice: its words, its look, and sending it
+- `invoices-settings.js` What goes on every invoice: who it is from, and how it can be paid
+- `invoices-state.js` The invoice being written and the one being read, and the small facts every invoice file needs
+- `invoices-view.js` Reading one invoice: the window it opens in and its buttons
+- `invoices.js` The Invoices tab of a book: the list, its numbers, and where invoices are sent from
 - `kept-all.js` A sale whose author kept all the money: recording that the publisher's share has since come in
 - `label-refunds.js` Asking a carrier for a label's money back, and noting when it arrives
 - `ledger-checks.js` Tax Centre › Checks › "Mistakes and double charges": the findings from src/lib/ledger-checks.js as cards the owner can act on, put off or wave away
