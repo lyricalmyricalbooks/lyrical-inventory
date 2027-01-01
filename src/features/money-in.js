@@ -6,7 +6,8 @@ import { screens } from '../core/screens.js';
 import { BOOKS, activeBook, states } from '../core/store.js';
 import { localDayPlus, today } from '../lib/calendar-day.js';
 import { cameInEachDay, saleTracks, sumsOf, whoOwes } from '../lib/money-figures.js';
-import { getBookCurrencyCode } from '../lib/money.js';
+import { getBookCurrencyCode, salePayment } from '../lib/money.js';
+import { saleCadAmounts } from '../lib/sale-fx.js';
 import { M, bankReady } from './money-state.js';
 import { act, bookCoverHtml, btn, esc, longDate, many, money, moneys, monthPicker, row, shortDate, square, tallBars, titleOf } from './money-parts.js';
 import { artists, codeOf, codeOn, invoices, shops, titles } from './money-sums.js';
@@ -15,7 +16,7 @@ import { remindInvoiceFromList } from './payment-reminders.js';
 const MOST = 6, TRACKS = 6, BACK = 45;
 /** @type {any[]} */
 let owing = [];
-export const readOwing = () => (owing = whoOwes({ shops: shops(), invoices: invoices(), artists: artists(), codeOf, codeOn, today: today() }));
+export const readOwing = () => (owing = whoOwes({ shops: shops(), invoices: invoices(), artists: artists(), codeOf, codeOn, today: today(), books: titles() }));
 
 function owedTile() {
   const owed = sumsOf(owing), late = sumsOf(owing, 'late'), books = [...new Set(owing.flatMap((r) => r.books))].slice(0, 3);
@@ -52,11 +53,17 @@ function owingTile() {
     ${owing.length ? `<ul class="mp-list">${some.map(owingRow).join('')}</ul>${owing.length > some.length ? `<button type="button" class="mp-link" ${act('all')}>See all ${owing.length}</button>` : ''}` : `<div class="mp-empty">${square('check', 'mint')}<p>Nobody owes you anything</p></div>`}</section>`;
 }
 
+/** What the customer paid, in their own money where the sale kept it. */
+function saleSum(/** @type {any} */ h, /** @type {string} */ code) {
+  const pay = salePayment(h);
+  return pay && Number(pay.amount) > 0 ? { amount: Number(pay.amount), currency: String(pay.currency) } : { amount: saleCadAmounts(h, code).merchandise, currency: code };
+}
+
 /** Sales paid by card and not at the bank yet, and the payments that arrived. */
 function tracks() {
   const lines = M.hand ? M.hand.lines().filter((/** @type {any} */ l) => !l.out && l.place === 'done' && (l.as === 'payout' || l.as === 'consignment')) : [], from = localDayPlus(-BACK);
   const last = lines.filter((/** @type {any} */ l) => l.as === 'payout').reduce((/** @type {string} */ d, /** @type {any} */ l) => (l.date > d ? l.date : d), ''), since = [last, localDayPlus(-14)].sort().pop() || '';
-  const paid = titles().flatMap((b) => (states[b.id].hist || []).filter((h) => h && !h.voided && String(h.sheetsId || '').startsWith('stripe-') && String(h.date) > since).map((h) => ({ id: `sale:${b.id}:${h.sheetsId}`, book: b.id, name: b.title, date: String(h.date), amount: (Number(h.price) || 0) + (Number(h.shippingPaid) || 0), currency: String(h.cur || codeOf(b.id)), paid: true })));
+  const paid = titles().flatMap((b) => (states[b.id].hist || []).filter((h) => h && !h.voided && String(h.sheetsId || '').startsWith('stripe-') && String(h.date) > since).map((h) => ({ id: `sale:${b.id}:${h.sheetsId}`, book: b.id, name: b.title, date: String(h.date), ...saleSum(h, codeOf(b.id)), paid: true })));
   return saleTracks([...paid, ...lines.filter((/** @type {any} */ l) => l.date >= from).map((/** @type {any} */ l) => ({ id: `line:${l.id}`, book: '', name: l.with || l.name, date: l.date, amount: l.amount, currency: l.currency, inBank: true }))], TRACKS);
 }
 const dots = (/** @type {number} */ step) => `<span class="mp-dots is-${step}" aria-hidden="true"><i></i><i></i><i></i></span>`;

@@ -42,8 +42,11 @@ export function whyReceiptStays(l) {
   return '';
 }
 
-/** Takes the cost out again and puts the receipt back with the ones waiting. @param {any} l */
+/** Takes the cost out again and puts the receipt back with the ones waiting. Refuses when a finished bank month counts on it. @param {any} l */
 export async function takeReceiptBack(l) {
+  const gone = (l.rows || []).filter((/** @type {any} */ r) => !r.was).map((/** @type {any} */ r) => String(r.id));
+  const hand = gone.length ? await openBankHand() : null, locked = hand?.lockedOn(gone);
+  if (locked) throw Error(locked);
   for (const { id, was } of l.rows || []) {
     if (was) reset(costs().find((x) => String(x.id) === String(id)), was);
     else TAX_CENTER.businessExpenses = costs().filter((x) => String(x.id) !== String(id));
@@ -52,7 +55,6 @@ export async function takeReceiptBack(l) {
   const saved = l.rows?.length ? await saveTaxCenter() : true;
   returnReviewedReceipt(l.receipt, l.files);
   // A bank charge that had settled on this cost stands on its own again, so it is never left with no cost at all.
-  const gone = (l.rows || []).filter((/** @type {any} */ r) => !r.was).map((/** @type {any} */ r) => String(r.id));
-  if (gone.length) await (await openBankHand())?.unlink(gone);
+  await hand?.unlink(gone);
   return saved !== false;
 }

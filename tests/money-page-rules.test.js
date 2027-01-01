@@ -53,6 +53,13 @@ describe('what you are owed', () => {
     expect(sumsOf(whoOwes({ ...from, shops: [shop(60)], invoices: [bill('i', 60)] }))).toEqual({ CAD: 60 });
     expect(sumsOf(whoOwes({ ...from, shops: [shop(100)], invoices: [bill('i', 60)] }))).toEqual({ CAD: 100 });
   });
+  it('shares an invoice for two books out before it is set against each balance', () => {
+    const two = { ...bill('i', 100), inv: { id: 'i', storeId: 's', num: 'i', dueDate: '2026-12-20', currencyCode: 'CAD', total: 100, items: [{ bookId: 'bk', qty: 1, unitPrice: 60 }, { bookId: 'b2', qty: 1, unitPrice: 40 }] } };
+    const both = { key: 'quay', name: 'Quay Books', parts: [{ bookId: 'bk', st: { id: 's', amountOwed: 60 } }, { bookId: 'b2', st: { id: 't', amountOwed: 40 } }] };
+    const books = [{ id: 'bk', title: 'A' }, { id: 'b2', title: 'B' }];
+    expect(sumsOf(whoOwes({ ...from, books, shops: [both], invoices: [two] }))).toEqual({ CAD: 100 });
+    expect(sumsOf(whoOwes({ ...from, books, shops: [{ ...both, parts: [both.parts[0]] }], invoices: [two] }))).toEqual({ CAD: 100 });
+  });
   it('never adds currencies together, and says what is late', () => {
     const rows = whoOwes({ ...from, shops: [], invoices: [{ ...bill('a', 20), state: 'late' }, bill('b', 30, { currencyCode: 'USD' })] });
     expect(sumsOf(rows)).toEqual({ CAD: 20, USD: 30 });

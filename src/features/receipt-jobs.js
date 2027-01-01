@@ -65,7 +65,8 @@ export async function undoFiledReceipt(jobs, key) {
   if (!a?.undo) return 'That one was already taken back.';
   const why = whyReceiptStays(a.undo);
   if (why) return why === 'since' ? 'You changed that cost since, so it was left as it is.' : 'That cost isn’t on this device yet. Let the app sync and try again.';
-  const saved = await takeReceiptBack(a.undo);
+  let saved;
+  try { saved = await takeReceiptBack(a.undo); } catch (error) { return /** @type {any} */ (error).message; }
   await jobs.forget(key);
   return saved ? '' : 'Taken back on this device, but not saved yet. Check your connection.';
 }

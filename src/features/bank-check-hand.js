@@ -20,6 +20,9 @@ const press = async (/** @type {any[]} */ clicks, /** @type {Record<string, stri
   return bank.message;
 };
 
+/** The charges matched to these costs. @param {string[]} costIds */
+const linesOn = (costIds) => Object.entries(bank.data.links).filter(([, cost]) => costIds.includes(String(cost))).map(([id]) => id);
+
 export const bankHand = {
   lines: () => bankDesk.lines(),
   /** The charges the app is sure of, which one press files. */
@@ -52,9 +55,11 @@ export const bankHand = {
     return 'That line couldn’t be filed that way. Open it in Bank check.';
   },
 
+  /** Why these costs have to stay: a charge matched to one is in a finished month. @param {string[]} costIds @returns {string} */
+  lockedOn: (costIds) => (linesOn(costIds).some((id) => checkPeriodLock(id)) ? bank.message : ''),
   /** These costs are gone: a charge that was matched to one is filed by itself again. @param {string[]} costIds */
   async unlink(costIds) {
-    const lines = Object.entries(bank.data.links).filter(([, cost]) => costIds.includes(String(cost))).map(([id]) => id);
+    const lines = linesOn(costIds);
     for (const id of lines) setLink(id, undefined);
     if (lines.length) await commit();
   },

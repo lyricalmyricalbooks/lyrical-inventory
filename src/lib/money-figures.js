@@ -4,6 +4,7 @@ import { localDayPlus } from './calendar-day.js';
 import { fromCents, toCents } from './cents.js';
 import { daysBetween } from './fair-plan.js';
 import { onlyOnPaper } from './income-tax.js';
+import { allocate, invoiceBookSplit } from './invoices.js';
 import { roundCents } from './money.js';
 import { expenseMissingReceipt } from './receipt-storage.js';
 import { datedCadRate, saleCadAmounts } from './sale-fx.js';
@@ -78,10 +79,10 @@ export function cameInEachDay({ books, states, rates, currencyOf }, month) {
 
 /**
  * Everyone who owes you, the late ones first. A shop's balance and its invoices are two records of the same debt, so for each
- * book and currency the larger of the two counts, never both.
- * @param {{ shops: any[], invoices: any[], artists: any[], codeOf: (bookId: string) => string, codeOn: (inv: any) => string, today: string }} from
+ * book and currency the larger of the two counts, never both. An invoice for several books is shared out between them first.
+ * @param {{ shops: any[], invoices: any[], artists: any[], codeOf: (bookId: string) => string, codeOn: (inv: any) => string, today: string, books?: any[] }} from
  */
-export function whoOwes({ shops, invoices, artists, codeOf, codeOn, today }) {
+export function whoOwes({ shops, invoices, artists, codeOf, codeOn, today, books: titles = [] }) {
   const open = invoices.filter((r) => (r.state === 'late' || r.state === 'open') && r.left > 0.004);
   const used = new Set();
   /** @type {any[]} */
@@ -92,14 +93,22 @@ export function whoOwes({ shops, invoices, artists, codeOf, codeOn, today }) {
     /** @type {Sums} */
     const late = {};
     const mine = [], books = new Set();
-    for (const { bookId, st } of shop.parts) {
-      const bills = open.filter((r) => r.bookId === bookId && r.inv.storeId != null && String(r.inv.storeId) === String(st.id));
-      /** @type {Sums} */
-      const billed = {};
-      for (const r of bills) { used.add(r); mine.push(r); addTo(billed, codeOn(r.inv), r.left); if (r.state === 'late') addTo(late, codeOn(r.inv), r.left); }
-      const code = codeOf(bookId), balance = Number(st.amountOwed) || 0;
+    /** @type {Map<string, Sums>} */
+    const billedFor = new Map();
+    for (const r of open) {
+      if (!shop.parts.some((/** @type {any} */ p) => r.bookId === p.bookId && r.inv.storeId != null && String(r.inv.storeId) === String(p.st.id))) continue;
+      used.add(r); mine.push(r);
+      if (r.state === 'late') addTo(late, codeOn(r.inv), r.left);
+      const split = invoiceBookSplit(r.inv, r.bookId, titles), on = split.length ? split : [{ bookId: r.bookId, total: 1 }];
+      allocate(r.left, on.map((x) => toCents(x.total))).forEach((part, i) => billedFor.set(on[i].bookId, addTo(billedFor.get(on[i].bookId) || {}, codeOn(r.inv), part)));
+    }
+    /** @type {Map<string, number>} */
+    const balances = new Map();
+    for (const { bookId, st } of shop.parts) balances.set(bookId, (balances.get(bookId) || 0) + (Number(st.amountOwed) || 0));
+    for (const bookId of new Set([...balances.keys(), ...billedFor.keys()])) {
+      const code = codeOf(bookId), billed = billedFor.get(bookId) || {};
       for (const c of new Set([...Object.keys(billed), code])) {
-        const sum = Math.max(billed[c] || 0, c === code ? balance : 0);
+        const sum = Math.max(billed[c] || 0, c === code ? balances.get(bookId) || 0 : 0);
         if (sum > 0.004) { addTo(owed, c, sum); books.add(bookId); }
       }
     }

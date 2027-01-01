@@ -91,10 +91,20 @@ it('files a bank charge again when the receipt that stood for it is taken back',
   costs = [{ id: 'R', vendor: 'Ink House', amount: 58.1, currency: 'CAD', date: localDayPlus(-15), ref: 'receipt-email:m1' }];
   const { bank } = await import('../src/features/bank-check-state.js');
   bank.data.links.ink = 'R';
+  expect(hand.lockedOn(['R'])).toBe('');
   costs = [];
   await hand.unlink(['R']);
   expect(costs.map((c) => [c.bankLine, c.amount])).toEqual([['ink', 58.1]]);
   expect(kept().links.ink).not.toBe('R');
+});
+
+it('says a cost a finished month counts on has to stay', async () => {
+  await open();
+  const { bank } = await import('../src/features/bank-check-state.js');
+  bank.data.links.ink = 'R';
+  bank.data.reconciliations = { r: { account: 'TD Chequing ••1', statementDate: localDayPlus(-1), status: 'locked', clearedIds: ['ink'] } };
+  expect(hand.lockedOn(['R'])).toContain('Locked');
+  expect(hand.lockedOn(['other'])).toBe('');
 });
 
 it('can take back a match, and “not that one”', async () => {
