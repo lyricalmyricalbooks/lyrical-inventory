@@ -738,6 +738,7 @@ Helpers that know nothing about the app.
 - `sale-codes.js` Short codes for books, and reading a card-reader description
 - `sale-fx.js` The exchange rate a past sale (or payout) is reported at
 - `sales-tracker-presets.js` Pure helpers for "fair presets" on the printable sales-tracker sheet — a named snapshot of the tally sheet setup (layout, currency, which titles, how many copies of each are packed for the trip, and any one-off titles that aren't in the…
+- `save-arrived.js` Did a save that was on its way when the app closed reach the cloud?
 - `screen-guard.js` Keep one broken screen from taking the rest of the app down with it
 - `script-reply.js` The Google Sheet script answers in JSON, but when its deployment is wrong (access not set to "Anyone", an old link, Google's own error page) it sends back an HTML page
 - `settle-up-view.js` The "Settle up" panel: one screen for when the author owes the publisher (cut of copies they sold and kept the cash for, other debts) at the same time as the publisher owes the author (unpaid earnings)

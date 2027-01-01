@@ -129,6 +129,43 @@ describe('saving while offline', () => {
   });
 });
 
+describe('closing the app while a save is on its way', () => {
+  it('leaves the sale waiting on this device, and adds nothing when no save is running', async () => {
+    const sent = [];
+    app.cloud.saveImpl = () => new Promise((done) => { sent.push(done); });
+    recordSale();
+    const saved = app.main.saveState(BOOK);
+    window.dispatchEvent(new Event('pagehide'));
+    expect(app.waiting.syncQueue.map((c) => c.state.hist[0].num)).toEqual(['S-1']);
+    expect(Object.keys(localStorage).some((k) => k.startsWith('lm-sync-queue') && localStorage.getItem(k).includes('S-1'))).toBe(true);
+    app.cloud.saveImpl = () => ({ ok: true });
+    sent.forEach((done) => done({ ok: true }));
+    await saved;
+    await new Promise((r) => setTimeout(r, 20)); // the copy that waited is sent too
+    await app.resetBook(BOOK, {});
+    window.dispatchEvent(new Event('pagehide'));
+    expect(app.waiting.syncQueue).toHaveLength(0);
+  });
+});
+
+describe('a waiting change whose upload was cut off', () => {
+  it('remembers on the device that it was sent, and what was sent before a later correction', async () => {
+    app.cloud.saveImpl = () => ({ ok: false, reason: 'write-failed' });
+    recordSale();
+    await app.main.saveState(BOOK);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(app.waiting.syncQueue[0].sent[0].hist).toContain('S-1');
+    expect(app.waiting.syncQueue[0].tried).toBe(true);
+    state().hist[0].price = 14;
+    await app.main.saveState(BOOK);
+    const [now] = app.waiting.syncQueue;
+    expect(now.state.hist[0].price).toBe(14);
+    expect(now.sent.length).toBeGreaterThan(0);
+    expect(now.sent[0].hist).not.toContain('"price":14');
+    expect(Object.keys(localStorage).some((k) => k.startsWith('lm-sync-queue') && localStorage.getItem(k).includes('"sent":['))).toBe(true);
+  });
+});
+
 describe('when the cloud copy could not be verified ({ ok: false })', () => {
   beforeEach(() => {
     app.cloud.saveImpl = () => ({ ok: false, reason: 'server-read-failed' });

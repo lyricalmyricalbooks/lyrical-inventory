@@ -66,7 +66,7 @@ export function stableStringify(value) {
   return '{' + keys.map(k => JSON.stringify(k) + ':' + stableStringify(value[k])).join(',') + '}';
 }
 
-const same = (a, b) => stableStringify(a) === stableStringify(b);
+export const same = (a, b) => stableStringify(a) === stableStringify(b);
 
 // Identity for a hist row. hist entries have no id field — they're
 // {num, chan, qty, price, after, notes, date, ...} — so rows minted before this
@@ -246,7 +246,7 @@ export function partsToCompare(changed) {
   return out;
 }
 
-function groupRows(part, rows) {
+export function groupRows(part, rows) {
   const map = new Map();
   (rows || []).forEach(row => {
     const k = mergeKeyFor(part, row);

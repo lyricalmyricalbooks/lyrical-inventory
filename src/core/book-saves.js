@@ -2,13 +2,13 @@
 // (waiting-changes.js) when the cloud can't be reached; sendWaitingChanges sends what waited. Either way the save is merged
 // with whatever another device wrote meanwhile, and the joined result comes back to the screen.
 import { BOOKS, activeBook, announceBookChanged, announceBookSaved, states } from './store.js';
-import { cloudReady, forgetCloudCopy, lastSaveTimes, lastSavedHashes, noteScreenBase, screenBaseFor } from './cloud-copy.js';
+import { cloudReady, forgetCloudCopy, lastSaveTimes, lastSavedHashes, liveBaseFor, noteScreenBase, screenBaseFor } from './cloud-copy.js';
 import { completeBook, openBook } from './open-book.js';
 import { recomputeAfters } from './recompute.js';
 import { shown } from './saving-screen.js';
 import {
-  _syncQueueHeldInMemory, bookIsWaiting, dropChange, forgetWaitingChanges, keptInLargerStorage, leaveToTheOtherTab, queueSync, saveSyncQueueToDevice,
-  setInFlight, showWaitingCount, syncQueue, takenByAnotherTab, takenFromLargerStorage, whenChangesWait,
+  _syncQueueHeldInMemory, bookIsWaiting, changedParts, dropChange, forgetWaitingChanges, keptInLargerStorage, leaveToTheOtherTab, maybeArrived,
+  queueSync, saveSyncQueueToDevice, setInFlight, showWaitingCount, syncQueue, takenByAnotherTab, takenFromLargerStorage, whenChangesWait,
 } from './waiting-changes.js';
 import { bookSizeMessage, bookSizeReport } from '../lib/book-size.js';
 import { syncStoredStock } from '../lib/inventory.js';
@@ -102,13 +102,20 @@ export async function sendWaitingChanges() {
   try {
     // An item saved by an older build has no base: an empty one makes the merge a
     // union, which may keep a row another device deleted but never drops one.
+    const sent = maybeArrived(item);
+    // Noted on the device first: if the app closes before the answer, the next start asks whether this got there.
+    const first = !item.tried;
+    if (first) { item.tried = true; saveSyncQueueToDevice(); }
     /** @type {SaveAnswer} */
-    const res = await cloud.saveBook(item.bookId, JSON.stringify(item.state), { base: item.base || {} });
+    const res = await cloud.saveBook(item.bookId, JSON.stringify(item.state), { base: item.base || {}, ...(sent.length ? { sent } : {}) });
     if (res && res.ok === false && res.permanent) { changeRefused(item, res); return; }
     // The server copy couldn't be read, so nothing was written and the queued
     // change is still pending. Treat it exactly like a failed write: keep it
     // queued and let the backoff retry rather than dropping it.
-    if (res && res.ok === false) throw new Error(res.reason || 'save-unverified');
+    if (res && res.ok === false) {
+      if (first && res.reason !== 'write-failed') item.tried = false; // nothing was written
+      throw new Error(res.reason || 'save-unverified');
+    }
     changeLanded(item, res);
   } catch (e) {
     changeFailed(item, e);
@@ -275,8 +282,21 @@ export async function saveState(bookId) {
   }
 }
 
+/** What each running save sent, and the cloud copy it was made on. @type {Map<string, { json: string, base?: Record<string, string> }>} */
+const onTheirWay = new Map();
+
 /** Settles once the running save of this book has reached the cloud, or waits on this device. @param {string} bookId */
 export const whenSaved = (bookId) => saveRuns.get(bookId) || Promise.resolve();
+
+/**
+ * The app is closing. A save still on its way is only in memory, so on a slow line a sale closed straight after was gone.
+ * Leave a copy waiting on this device, with what had been sent: if the cloud got that after all, it isn't added again.
+ */
+function keepRunningSaves() {
+  for (const [bookId, { json, base = liveBaseFor(bookId) || {} }] of onTheirWay) {
+    if (states[bookId]) queueSync(bookId, states[bookId], base, [changedParts(JSON.parse(json), base)]);
+  }
+}
 
 /** True while a save of this book is running (the live listener stands aside). @param {string} bookId */
 const saveInFlight = (bookId) => saveRuns.has(bookId);
@@ -337,17 +357,20 @@ async function saveStateNow(bookId, rebase) {
       shown.status('ok', '<b>Firestore</b> · changes queued (offline)');
       return undefined;
     }
+    onTheirWay.set(bookId, { json, base });
     /** @type {SaveAnswer} */
     const res = await cloud.saveBook(bookId, json, base ? { base } : undefined);
+    onTheirWay.delete(bookId);
     // Couldn't read the server copy, so saveBook declined to overwrite it rather
     // than risk erasing a change made on another device. Queue and retry.
     if (res && res.ok === false) {
-      queueSync(bookId, JSON.parse(json), base);
+      queueSync(bookId, JSON.parse(json), base, res.reason === 'write-failed' ? [changedParts(JSON.parse(json), base)] : []);
       shown.status('error', '<b>Firestore</b> · could not verify cloud copy · retrying…');
       return undefined;
     }
     return bookLanded(bookId, state, json, res);
   } catch (e) {
+    onTheirWay.delete(bookId);
     console.error('Firebase Save Error [%s]:', bookId, e);
     // The optimistic UI already shows this change, but the cloud write
     // failed. Queue it (with backoff retry) so the change is never lost
@@ -439,6 +462,7 @@ export function forgetBookSync(bookId) {
 /** Once, as the app starts. */
 export function startSaving() {
   whenChangesWait(sendWaitingChanges);
+  window.addEventListener('pagehide', keepRunningSaves);
   // Called by saveBook once a three-way merge has produced a combined state, before
   // any of it is written. stock, revenue, per-channel stats and each history row's
   // running balance are all derived from hist/ledger, so after rows from two
