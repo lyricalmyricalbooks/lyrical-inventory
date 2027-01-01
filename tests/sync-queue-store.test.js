@@ -220,27 +220,28 @@ describe('sync chip wording when the queue is only held in memory', () => {
   });
 });
 
-describe('main.js wiring', () => {
+describe('wiring', () => {
   const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-  const mainJs = readFileSync(join(root, 'src/main.js'), 'utf8');
+  const waitingJs = readFileSync(join(root, 'src/core/waiting-changes.js'), 'utf8');
+  const statusJs = readFileSync(join(root, 'src/features/sync-status.js'), 'utf8');
 
   it('no longer parses or writes the queue key unguarded', () => {
-    expect(mainJs).not.toMatch(/JSON\.parse\(localStorage\.getItem\('lm-sync-queue'/);
-    expect(mainJs).not.toMatch(/localStorage\.setItem\('lm-sync-queue'/);
-    expect(mainJs).toMatch(/loadSyncQueue\(getLocalStorage\(\), SYNC_QUEUE_STORAGE_KEY\)/);
+    expect(waitingJs).not.toMatch(/JSON\.parse\(localStorage\.getItem\('lm-sync-queue'/);
+    expect(waitingJs).not.toMatch(/localStorage\.setItem\('lm-sync-queue'/);
+    expect(waitingJs).toMatch(/loadSyncQueue\(getLocalStorage\(\), QUEUE_KEY\)/);
   });
 
   it('queueSync still kicks off the upload after a failed device write', () => {
-    const start = mainJs.indexOf('function queueSync(');
-    const body = mainJs.slice(start, mainJs.indexOf('\n}\n', start));
+    const start = waitingJs.indexOf('function queueSync(');
+    const body = waitingJs.slice(start, waitingJs.indexOf('\n}\n', start));
     const persistAt = body.indexOf('saveSyncQueueToDevice()');
     expect(persistAt).toBeGreaterThan(-1);
-    expect(body.indexOf('updatePendingIndicator()')).toBeGreaterThan(persistAt);
-    expect(body.indexOf('processSyncQueue()')).toBeGreaterThan(persistAt);
+    expect(body.indexOf('showWaitingCount()')).toBeGreaterThan(persistAt);
+    expect(body.indexOf('send()')).toBeGreaterThan(persistAt);
   });
 
   it('feeds the memory-only state to the sync chip', () => {
-    expect(mainJs).toMatch(/heldInMemory:\s*_syncQueueHeldInMemory/);
+    expect(statusJs).toMatch(/heldInMemory:\s*_syncQueueHeldInMemory/);
   });
 });
 

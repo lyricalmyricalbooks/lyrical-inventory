@@ -2,7 +2,7 @@
 // uploaded by this one, but this screen never showed it. The next sale made
 // here must not write over it.
 //
-// Runs the real save path end to end: saveState / processSyncQueue in main.js
+// Runs the real save path end to end: saveState / sendWaitingChanges in core/book-saves.js
 // and _fbLoad / _fbSave / _fbWatch in firebase.js, against an in-memory
 // Firestore (tests/helpers/fake-firestore.js).
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
@@ -44,7 +44,7 @@ beforeEach(async () => {
 function queueUnseenSale(id) {
   const s = JSON.parse(JSON.stringify(state()));
   s.hist.unshift(sale(id));
-  app.main.syncQueue.push({ bookId: BOOK, state: s, base: window._fbBaseFor(BOOK), ts: Date.now(), qid: `gone-tab#${id}`, adopted: true });
+  app.waiting.syncQueue.push({ bookId: BOOK, state: s, base: window._fbBaseFor(BOOK), ts: Date.now(), qid: `gone-tab#${id}`, adopted: true });
 }
 
 describe('a change this screen never showed', () => {
@@ -133,10 +133,10 @@ describe('a change for a book no longer in the catalogue', () => {
   it('is set aside once the catalogue has loaded, so "changes pending" clears', async () => {
     const s = JSON.parse(JSON.stringify(state()));
     app.setOnline(false);
-    app.main.syncQueue.push({ bookId: 'gone-book', state: s, base: null, ts: Date.now(), qid: 'gone#1' });
-    expect(app.main.syncQueue.some(i => i.bookId === 'gone-book')).toBe(true);
-    expect(app.main.parkSyncItemsForMissingBooks()).toBe(1);
-    expect(app.main.syncQueue.some(i => i.bookId === 'gone-book')).toBe(false);
+    app.waiting.syncQueue.push({ bookId: 'gone-book', state: s, base: null, ts: Date.now(), qid: 'gone#1' });
+    expect(app.waiting.syncQueue.some(i => i.bookId === 'gone-book')).toBe(true);
+    expect(app.waiting.parkSyncItemsForMissingBooks()).toBe(1);
+    expect(app.waiting.syncQueue.some(i => i.bookId === 'gone-book')).toBe(false);
     expect(app.queued().some(i => i.bookId === 'gone-book')).toBe(false);
     const parked = JSON.parse(localStorage.getItem('lyrical_parked_sync_v1'));
     expect(parked.map(i => i.bookId)).toContain('gone-book');
@@ -149,8 +149,8 @@ describe('a change for a book no longer in the catalogue', () => {
   it('leaves changes for books still in the catalogue alone', async () => {
     app.setOnline(false);
     queueUnseenSale('S-kept');
-    expect(app.main.parkSyncItemsForMissingBooks()).toBe(0);
-    expect(app.main.syncQueue.some(i => i.bookId === BOOK)).toBe(true);
+    expect(app.waiting.parkSyncItemsForMissingBooks()).toBe(0);
+    expect(app.waiting.syncQueue.some(i => i.bookId === BOOK)).toBe(true);
     app.setOnline(true);
     await app.settle(20);
     expect(cloudHist()).toContain('S-kept');

@@ -1,13 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildHarness } from './helpers/extract-decl.js';
-import {
-  deriveOnHand,
-  syncStoredStock,
-  buildOrderTimeline,
-  deduplicateDirectConsignmentSales,
-  recalculateBookStatsFromHistory,
-} from '../src/lib/inventory.js';
-import { reconcileConsignmentMirrors } from '../src/lib/consignment.js';
+import { recomputeAfters } from '../src/core/recompute.js';
 
 // recomputeAfters is the function every stock and balance figure in the app
 // depends on. It runs on every book load, after every sync merge, and before
@@ -24,21 +16,7 @@ import { reconcileConsignmentMirrors } from '../src/lib/consignment.js';
 
 const book = { id: 'hound', title: 'The Hound', maxPrint: 100, listPrice: 20, currency: 'CA$' };
 
-const harness = () => buildHarness({
-  names: ['reconcileConsignmentChannel', 'reconcileStores', 'recomputeAfters'],
-  deps: {
-    deriveOnHand,
-    syncStoredStock,
-    buildOrderTimeline,
-    deduplicateDirectConsignmentSales,
-    recalculateBookStatsFromHistory,
-    reconcileConsignmentMirrors,
-    getBook: () => book,
-  },
-  returns: 'recomputeAfters',
-});
-
-const run = (state) => { const s = JSON.parse(JSON.stringify(state)); harness()(s, book); return s; };
+const run = (state) => { const s = JSON.parse(JSON.stringify(state)); recomputeAfters(s, book); return s; };
 
 describe('recomputeAfters — stock', () => {
   it('derives on-hand from the print run less what has left', () => {
@@ -128,7 +106,7 @@ describe('recomputeAfters — the running balance written to the Sheet', () => {
     };
     const once = run(state);
     const twice = JSON.parse(JSON.stringify(once));
-    harness()(twice, book);
+    recomputeAfters(twice, book);
     expect(twice).toEqual(once);
   });
 });

@@ -55,7 +55,6 @@ import {
   copyAuthorQR, copyBookQR, copyPaymentLink, downloadAuthorQR, downloadBookQR, downloadPaymentQR, generateSingleBookStripeQR,
   openPaymentQRModal, renderAllQRCodes, renderAuthorQRPage, updateSingleBookPaymentQR,
 } from './features/payment-qr.js';
-import { bookSizeMessage, bookSizeReport } from './lib/book-size.js';
 import { keepPreviewEdits } from './lib/tax-center-preview.js';
 import { classifyImportRows, importBatches, importDateIssues, newImportId, parseImportDate } from './lib/import-batch.js';
 import { ensureXlsx, loadExternalScript } from './lib/external-scripts.js';
@@ -93,10 +92,6 @@ import { bookFeeTotals } from './lib/stripe-sale-fee.js';
 import { renderIntegrationBadges } from './lib/integration-watch.js';
 import { isGratuityExpense } from './lib/receipt-storage.js';
 import {
-  SYNC_CONFLICTS_KEY, recordConflicts, listConflicts, dismissConflict, locateConflictTarget,
-  applyConflictRestore, describeRecord, renderConflictListHtml, describeConflictCount,
-} from './lib/sync-conflicts.js';
-import {
   PAYMENT_TYPE_DIRECT_TO_ARTIST,
   buildPaymentMeta,
   salePayment,
@@ -132,15 +127,12 @@ import {
   writeThemePreference,
 } from './lib/theme.js';
 import { initStickyOffset } from './lib/sticky-header.js';
-import { describeSyncStatus } from './lib/sync-status.js';
+import { openSyncClashes, refreshSyncConflictUi, reportMergeOutcome, startSyncReview } from './features/sync-review.js';
+import { renderFairSyncPill, setSyncState, startSyncStatus } from './features/sync-status.js';
+import { showToast } from './lib/toast.js';
 import { STARTUP_HISTORY_KEY, recordStartup, describeStartup } from './lib/startup-timing.js';
 import { DEVICE_COPY_KEY, describeCopyAge } from './lib/device-copy.js';
-import {
-  getLocalStorage, loadSyncQueue, persistSyncQueue, queueKeyFor, getSyncTabId, markTabAlive, markTabGone,
-  readOrphanQueues, releaseOrphanKeys, pickNextSyncItem, SYNC_TAB_HEARTBEAT_MS, isOrphanQueueKey,
-} from './lib/sync-queue-store.js';
-import { createSyncOverflowStore } from './lib/sync-queue-overflow.js';
-import { partHashesOf } from './lib/merge-state.js';
+import { getLocalStorage } from './lib/sync-queue-store.js';
 import { loadFxHistory, saveFxHistory, datesNeedingRates, fillDatedRates, datedRateKey } from './lib/sale-fx.js';
 import { DATED_RATE_SOURCES, frankfurterUrl } from './lib/fx-sources.js';
 import { taxCentre, taxCentreActions, renderTaxCenter, openTaxCentre, loadTaxCentreWhenIdle } from './features/taxcentre-door.js';
@@ -289,8 +281,12 @@ import {
 import {
   BOOKS, BOOK_LIST, states, activeBook, setBooks, refreshBookList, setActiveBook,
   defaultState, getState, getBook, withActiveBook, isSafeKey,
-  announceBookChanged, announceBookSaved, onBookEvent,
+  announceBookChanged, onBookEvent,
 } from './core/store.js';
+import { bookInSyncWithCloud, saveState, sendWaitingChanges } from './core/book-saves.js';
+import { cloudReady, lastSavedHashes, lastSaveTimes, liveBaseFor, noteCloudReady, noteScreenBase } from './core/cloud-copy.js';
+import { recomputeAfters } from './core/recompute.js';
+import { parkSyncItemsForMissingBooks, syncQueue } from './core/waiting-changes.js';
 import { lazyFeature } from './lib/lazy-feature.js';
 import { allowOnPage, callList, calls, exposeToPage, on, onActionFailure, pageOpenedBy, pressPasses, registerActions } from './lib/actions.js';
 import { OPEN_CALL_EXPORTS } from './lib/opencall-handlers.js';
@@ -307,6 +303,7 @@ import { storageGet, storageSet, storageRead, storageRemove } from './lib/safe-s
 // Still re-exported for the screens that take them from main.js; new code
 // imports them from ./core/store.js directly.
 export { BOOKS, BOOK_LIST, states, activeBook, defaultState, getState, getBook, withActiveBook };
+export { recomputeAfters, saveState, showToast };
 export { shippingScreen, taxCentre, receipts };
 
 // Buttons that name an action (data-action) instead of carrying inline code;
@@ -799,8 +796,7 @@ import { mapImportRow, planImportRefunds } from './lib/import-columns.js';
 import { csvToObjects } from './lib/csv.js';
 import { plainChanges, kindLabel, parseBuildDate, relativeWhen, dayHeading } from './lib/whats-new.js';
 import { fixControlHtml } from './lib/todo-html.js';
-import { deriveOnHand, syncStoredStock, buildOrderTimeline, inventoryBreakdown, deduplicateDirectConsignmentSales, recalculateBookStatsFromHistory, orderStockPreview, orderStockPreviewCopy, deriveStockBreakdown, transferAuthorStock, isVoidStale } from './lib/inventory.js';
-import { fairSyncPill } from './lib/fair-mode.js';
+import { deriveOnHand, buildOrderTimeline, inventoryBreakdown, recalculateBookStatsFromHistory, orderStockPreview, orderStockPreviewCopy, deriveStockBreakdown, transferAuthorStock, isVoidStale } from './lib/inventory.js';
 import { reconcileConsignmentMirrors, ledgerSaleIndexForHistMirror } from './lib/consignment.js';
 import { filterHistoryRows, historySearchIsActive, describeHistorySearch } from './lib/order-history-search.js';
 import { resolveCountryCode } from './lib/countries.js';
@@ -1234,21 +1230,6 @@ export async function syncCatalog() {
 
 // The book form, its print-cost adder and the list of books are features/book-form.js, production-cost.js and book-catalogue.js.
 
-/** Forget how a book that is being removed was last saved, and anything of it still waiting to upload. */
-export function forgetBookSync(id) {
-  // The cloud copy this screen was built on is about to be deleted: a book
-  // re-added under the same id must not merge against it, or its first save
-  // would treat everything the old book also had as deleted.
-  delete screenBases[id];
-  delete lastSavedHashes[id];
-  // Its changes still waiting to upload would write the deleted book back.
-  if (syncQueue.some(item => item.bookId === id)) {
-    syncQueue = syncQueue.filter(item => item.bookId !== id);
-    saveSyncQueueToDevice();
-    updatePendingIndicator();
-  }
-}
-
 // ═══════════════════════════════════════════════════════
 //  ACCESS CONTROL
 //  Decided at sign-in from the account's email: the publisher sees every
@@ -1325,631 +1306,9 @@ export const today = () => localDay();
 // states[bookId] = { stock, sold, revenue, chStats, hist, stores, ledger, doneIds }
 window.authorSubmissions = {}; // Tracks pending expenses/sales by Authors
 const _unreadableSubsTold = new Set(); // books whose unreadable submissions were already mentioned
-let fbReady = false, lastSavedHashes = {}, lastSaveTimes = {};
-// The cloud copy (per part, as _fbSave stores it) that each book's screen was
-// last built on. It is the merge base for the next save of that screen. The
-// live base in firebase.js (window._fsHashes) moves on whenever the cloud does,
-// including when a change this screen never showed uploads (one queued in an
-// earlier session, say); merging against it then made that change look like
-// part of our own starting point, and the next sale wrote over it.
-const screenBases = {};
-function noteScreenBase(bookId, base) {
-  if (base && typeof base === 'object' && Object.keys(base).length) screenBases[bookId] = { ...base };
-  else delete screenBases[bookId];
-}
-function screenBaseFor(bookId) {
-  return screenBases[bookId] ? { ...screenBases[bookId] } : undefined;
-}
-// Loaded through a guard: an unreadable stored queue (or storage that throws on
-// access) used to throw right here, at module load, and the app never started.
-// Anything unreadable is copied aside to 'lm-sync-queue-corrupt' first.
-//
-// Each open tab keeps its own queue under its own key (see sync-queue-store.js):
-// two tabs sharing one key erased each other's offline sales. A reload of the
-// same tab keeps its id, so it picks its own queue straight back up.
-const SYNC_TAB_ID = getSyncTabId((() => { try { return window.sessionStorage; } catch (_) { return null; } })(), getLocalStorage());
-const SYNC_QUEUE_STORAGE_KEY = queueKeyFor(SYNC_TAB_ID);
-const _syncQueueLoad = loadSyncQueue(getLocalStorage(), SYNC_QUEUE_STORAGE_KEY);
 
-// The queue kept in IndexedDB when localStorage is full (sync-queue-overflow.js).
-// The Test Profile gets its own, as it gets its own localStorage.
-const _syncOverflow = createSyncOverflowStore(
-  typeof indexedDB === 'undefined' ? undefined : indexedDB,
-  TEST_PROFILE_ACTIVE ? 'lm-sync-overflow-test' : 'lm-sync-overflow',
-);
-/** Where this tab's queue lives in IndexedDB: 'none', 'pending' (a write is on
- *  its way) or 'stored' (localStorage was full, so it is kept there instead). */
-let _syncOverflowState = 'none';
-/** Whether this tab has ever written to (or read its own) IndexedDB record. */
-let _syncOverflowUsed = false;
-let _syncSaveSeq = 0;
-/** Resolves true once the latest save of the queue has landed somewhere. */
-let _syncOverflowWrite = Promise.resolve(true);
-// Every IndexedDB step runs after the one before it, so a clear made after a
-// write can't land before it, and a later write always has the last word.
-let _syncOverflowChain = Promise.resolve();
-function overflowStep(fn) {
-  const step = _syncOverflowChain.then(fn, fn);
-  _syncOverflowChain = step.catch(() => {});
-  return step;
-}
-
-export let syncQueue = _syncQueueLoad.queue;
-markTabAlive(getLocalStorage(), SYNC_TAB_ID);
-/** The queue item being uploaded right now, if any. queueSync never replaces it. */
-let _syncInFlightItem = null;
-
-let _syncRetryTimer = null;
-let _syncRetryAttempt = 0;
-let _syncFlushing = false;
-
-// ── Persistent sync chip ───────────────────────────────────────────────────
-// The queue below has always been reliable; what it lacked was a face. The
-// account-menu dot and the one-shot toast are both easy to miss, so a phone
-// that drops signal at a market has read "Live" until the next save was
-// attempted. These three pieces of state feed the always-visible chip
-// (#sync-chip) via describeSyncStatus() — see src/lib/sync-status.js.
-const LAST_CLOUD_SYNC_KEY = 'lm-last-cloud-sync';
-/** True once a queue drain has thrown and is backing off; cleared on success. */
-export let _syncRetrying = false;
-/** Epoch ms of the last confirmed cloud write, persisted so a reload while
- *  offline still knows how stale the cloud copy is. */
-let _lastCloudSyncAt = (() => {
-  try {
-    const raw = Number(storageRead(LAST_CLOUD_SYNC_KEY));
-    return Number.isFinite(raw) && raw > 0 ? raw : null;
-  } catch (_) { return null; }   // private mode / blocked storage
-})();
-let _syncChipTimer = null;
-/** True while the latest queue could not be written to device storage (full or
- *  blocked), i.e. some queued change exists only in this open tab. Drives the
- *  one-per-streak warning toast and the chip's "keep the app open" wording;
- *  cleared by the next successful write or by the queue draining. */
-export let _syncQueueHeldInMemory = false;
-
-if (_syncQueueLoad.discarded) {
-  console.warn('Offline sync queue was unreadable and was set aside', _syncQueueLoad);
-  // Deferred so the toast host exists and the rest of the module has loaded.
-  setTimeout(() => {
-    showToast(
-      _syncQueueLoad.queue.length
-        ? '⚠ Some changes waiting on this device to upload couldn\'t be read. The rest will still upload — check your latest sales reached the cloud.'
-        : '⚠ Changes waiting on this device to upload couldn\'t be read. Check your latest sales reached the cloud.',
-      'err',
-      9000,
-    );
-  }, 0);
-}
-
-/**
- * Mirror the in-memory queue to device storage. Never throws — a full or
- * blocked storage must not stop the upload from being attempted (the change is
- * still in memory and processSyncQueue can deliver it). Instead the publisher is
- * told, once per failure streak, to keep the app open until it uploads.
- * Same precedent as persistSheetsQueue().
- * @returns {boolean} whether the write landed
- */
-function saveSyncQueueToDevice() {
-  const seq = ++_syncSaveSeq;
-  const res = persistSyncQueue(getLocalStorage(), syncQueue, SYNC_QUEUE_STORAGE_KEY);
-  if (res.ok || !syncQueue.length) {
-    // Landed, or there is nothing left that could be lost.
-    _syncQueueHeldInMemory = false;
-    _syncOverflowState = 'none';
-    // Clear any IndexedDB copy, after any write to it still on its way, so a
-    // restart can't replay changes that have since uploaded.
-    if (_syncOverflowUsed) overflowStep(() => _syncOverflow.remove(SYNC_QUEUE_STORAGE_KEY));
-    _syncOverflowWrite = Promise.resolve(res.ok);
-    return res.ok;
-  }
-  console.warn(`Could not store the offline sync queue (${res.reason}), keeping it in the device's larger storage`, res.error);
-  // localStorage is full (or refused): keep the queue in IndexedDB, which has
-  // far more room. Only if that fails too is the change at risk. Marked
-  // pending straight away, so nothing mistakes the missing localStorage copy
-  // for another tab having taken the queue over.
-  _syncOverflowUsed = true;
-  _syncOverflowState = 'pending';
-  const snapshot = JSON.parse(JSON.stringify(syncQueue));
-  _syncOverflowWrite = overflowStep(() => _syncOverflow.put(SYNC_QUEUE_STORAGE_KEY, snapshot)).then(ok => {
-    // A later save has already decided where the queue lives, and its own
-    // step runs after this one.
-    if (seq !== _syncSaveSeq) return ok;
-    if (ok) {
-      _syncOverflowState = 'stored';
-      _syncQueueHeldInMemory = false;
-      // Drop the older, smaller copy so a restart doesn't replay it. Removing
-      // can't hit the quota.
-      try { getLocalStorage()?.removeItem(SYNC_QUEUE_STORAGE_KEY); } catch (_) { /* left; qids dedupe it */ }
-      renderSyncChip();
-      return true;
-    }
-    _syncOverflowState = 'none';
-    if (!_syncQueueHeldInMemory) {
-      _syncQueueHeldInMemory = true;
-      renderSyncChip();
-      showToast(
-        res.reason === 'quota'
-          ? '⚠ This device is out of storage, so your change couldn\'t be saved on it. Keep the app open until it uploads, or it could be lost.'
-          : '⚠ This device wouldn\'t let the app save your change. Keep the app open until it uploads, or it could be lost.',
-        'err',
-        9000,
-      );
-    }
-    return false;
-  });
-  return false;
-}
-
-/**
- * The IndexedDB version of syncQueueTakenByAnotherTab: while this tab's queue
- * lives there, a tab that took it over (this one looked closed: frozen in the
- * background, or its heartbeat couldn't be written on a full device) removed
- * the record. Uploading the in-memory copy then would send it a second time.
- */
-async function syncOverflowTakenByAnotherTab() {
-  if (_syncOverflowState !== 'stored' || !syncQueue.some(item => !item.adopted)) return false;
-  const seq = _syncSaveSeq;
-  const present = await overflowStep(() => _syncOverflow.has(SYNC_QUEUE_STORAGE_KEY));
-  if (seq !== _syncSaveSeq || _syncOverflowState !== 'stored') return false;
-  return present === null ? null : !present;
-}
-
-// Changes kept in IndexedDB by this tab before a reload, or by a tab that is
-// gone, are taken back into this tab's queue: stored here first, and only then
-// removed from where they were. Marked `adopted` so a new edit on this screen,
-// which never showed them, can't supersede them.
-let _ownOverflowRead = false;
-export async function adoptOverflowSyncChanges() {
-  // This tab's own record is read back once, at startup (it is what a reload
-  // left behind). After that this tab writes and clears it itself, and a read
-  // racing that clear must not bring back changes that already uploaded.
-  const readOwn = !_ownOverflowRead;
-  const storage = getLocalStorage();
-  const take = await overflowStep(async () => {
-    const now = Date.now();
-    const records = await _syncOverflow.readMatching(key => key === SYNC_QUEUE_STORAGE_KEY
-      ? readOwn && !_ownOverflowRead
-      : isOrphanQueueKey(storage, key, SYNC_TAB_ID, now));
-    if (records !== null) _ownOverflowRead = true;
-    return records || [];
-  });
-  if (take.some(r => r.key === SYNC_QUEUE_STORAGE_KEY)) _syncOverflowUsed = true;
-  if (!take.length) return;
-  const have = new Set(syncQueue.map(item => item.qid).filter(Boolean));
-  const fresh = [];
-  take.forEach(r => r.queue.forEach((item, i) => {
-    if (!item || typeof item.bookId !== 'string' || !item.state || typeof item.state !== 'object') return;
-    const qid = item.qid || `${r.key}#${item.ts || 0}#${i}`;
-    if (have.has(qid)) return;
-    have.add(qid);
-    fresh.push({ ...item, qid, adopted: true });
-  }));
-  syncQueue.push(...fresh);
-  saveSyncQueueToDevice();
-  const stored = await _syncOverflowWrite;
-  if (!stored) {
-    syncQueue = syncQueue.filter(item => !fresh.includes(item));
-    return;
-  }
-  // Stored under this tab's key now (in localStorage, or as this tab's own
-  // overflow record): the old records can go.
-  await Promise.all(take.filter(r => r.key !== SYNC_QUEUE_STORAGE_KEY || _syncOverflowState === 'none')
-    .map(r => overflowStep(() => _syncOverflow.remove(r.key))));
-  if (fresh.length) {
-    console.info(`[sync] took back ${fresh.length} change(s) kept in the device's larger storage`);
-    updatePendingIndicator();
-    processSyncQueue();
-  }
-}
-
-// Ask the browser not to clear this site's storage when the device runs low,
-// once, the first time a change waits to upload. Installed apps are usually
-// granted this without a prompt.
-let _persistStorageAsked = false;
-function askToKeepDeviceStorage() {
-  if (_persistStorageAsked) return;
-  _persistStorageAsked = true;
-  try {
-    const st = typeof navigator !== 'undefined' ? navigator.storage : null;
-    if (!st || typeof st.persist !== 'function') return;
-    Promise.resolve(typeof st.persisted === 'function' ? st.persisted() : false)
-      .then(already => (already ? true : st.persist()))
-      .catch(() => { /* not granted; storage behaves as before */ });
-  } catch (_) { /* unsupported */ }
-}
-
-/** Stamp a confirmed cloud write. Storage failures are never worth throwing on. */
-function markCloudSynced(at = Date.now()) {
-  _lastCloudSyncAt = at;
-  try { localStorage.setItem(LAST_CLOUD_SYNC_KEY, String(at)); } catch (_) { /* non-fatal */ }
-}
-
-/**
- * Paint the persistent offline / not-yet-uploaded chip. Idempotent and cheap —
- * safe to call from every sync transition. The wording and the decision to show
- * anything at all live in the pure describeSyncStatus(); this only writes DOM.
- */
-function renderSyncChip() {
-  const host = document.getElementById('sync-chip');
-  if (!host) return;
-  const view = describeSyncStatus({
-    online: typeof navigator === 'undefined' || navigator.onLine !== false,
-    pending: syncQueue.length,
-    retrying: _syncRetrying,
-    lastSyncedAt: _lastCloudSyncAt,
-    heldInMemory: _syncQueueHeldInMemory,
-  });
-
-  renderFairSyncPill();
-  // Today's "waiting to upload" line follows the queue as it fills and drains.
-  if (document.getElementById('tab-today')?.classList.contains('active')) renderTodayLedger();
-  host.hidden = !view.visible;
-  host.classList.toggle('is-offline', view.tone === 'offline');
-  host.classList.toggle('is-pending', view.tone === 'pending');
-  host.classList.toggle('is-failed', view.tone === 'failed');
-
-  const set = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
-  set('sync-chip-ico', view.icon ?? '');
-  set('sync-chip-title', view.title ?? '');
-  set('sync-chip-detail', view.detail ?? '');
-  set('sync-chip-meta', view.meta ?? '');
-  host.setAttribute('aria-label', view.srText ?? '');
-
-  const action = document.getElementById('sync-chip-action');
-  if (action) {
-    action.hidden = !view.action;
-    if (view.action) {
-      action.textContent = view.action.label;
-      action.title = view.action.title;
-    }
-  }
-
-  // "Last upload 14 min ago" goes stale on its own, so keep a slow tick running
-  // only while the chip is actually on screen.
-  clearInterval(_syncChipTimer);
-  _syncChipTimer = null;
-  if (view.visible && view.meta) _syncChipTimer = setInterval(renderSyncChip, 60_000);
-}
-
-/**
- * Drop the backoff and drain the queue immediately. Wired to the chip's
- * "Try again now" button — the moment a publisher knows the connection is back
- * is usually well before the next scheduled retry.
- */
-export function retrySyncNow() {
-  clearTimeout(_syncRetryTimer);
-  _syncRetryTimer = null;
-  _syncRetryAttempt = 0;
-  syncQueue.forEach(item => { delete item.retryAt; });
-  processSyncQueue();
-}
-
-// ── Other tabs' leftover changes ───────────────────────────────────────────
-// A tab closed (or frozen) before its offline changes uploaded leaves them under
-// its own key. Any live tab adopts them: stored under this tab's key first, and
-// only then removed from the old one, so a failed write leaves them where they
-// were. Web Locks (where the browser has them) stop two tabs adopting the same
-// change at once and uploading it twice.
-export async function adoptOrphanedSyncChanges() {
-  const storage = getLocalStorage();
-  if (!storage) return;
-  const adopt = async () => {
-    const { items, keys } = readOrphanQueues(storage, SYNC_TAB_ID);
-    if (!keys.length) return;
-    const have = new Set(syncQueue.map(item => item.qid).filter(Boolean));
-    const fresh = items.filter(item => !have.has(item.qid));
-    syncQueue.push(...fresh);
-    const stored = saveSyncQueueToDevice() || await _syncOverflowWrite;
-    if (!stored) {
-      // Couldn't store them here: leave them under the old key for a later pass.
-      syncQueue = syncQueue.filter(item => !fresh.includes(item));
-      return;
-    }
-    releaseOrphanKeys(storage, keys);
-    if (fresh.length) {
-      console.info(`[sync] adopted ${fresh.length} change(s) left by another tab`);
-      updatePendingIndicator();
-      processSyncQueue();
-    }
-  };
-  try {
-    if (typeof navigator !== 'undefined' && navigator.locks && typeof navigator.locks.request === 'function') {
-      await navigator.locks.request('lm-sync-adopt', adopt);
-    } else {
-      await adopt();
-    }
-  } catch (e) {
-    console.warn('[sync] could not adopt another tab\'s changes', e);
-  }
-}
-
-/**
- * True when another tab has adopted this tab's queue (this tab was frozen long
- * enough to look closed, e.g. restored from the back-forward cache). Its key is
- * gone though the last write here landed, so uploading the in-memory copy would
- * send those changes a second time.
- */
-function syncQueueTakenByAnotherTab() {
-  if (!syncQueue.some(item => !item.adopted) || _syncQueueHeldInMemory || _syncOverflowState !== 'none') return false;
-  const storage = getLocalStorage();
-  if (!storage) return false;
-  try { return storage.getItem(SYNC_QUEUE_STORAGE_KEY) === null; } catch (_) { return false; }
-}
-
-setInterval(() => {
-  markTabAlive(getLocalStorage(), SYNC_TAB_ID);
-  adoptOrphanedSyncChanges();
-  adoptOverflowSyncChanges();
-}, SYNC_TAB_HEARTBEAT_MS);
-window.addEventListener('pagehide', () => markTabGone(getLocalStorage(), SYNC_TAB_ID));
-window.addEventListener('pageshow', (e) => {
-  if (!e.persisted) return;
-  markTabAlive(getLocalStorage(), SYNC_TAB_ID);
-  processSyncQueue();
-});
-setTimeout(adoptOrphanedSyncChanges, 0);
-setTimeout(adoptOverflowSyncChanges, 0);
-
-// Persist a not-yet-saved book state so an optimistic UI change is never
-// lost. Only the LATEST snapshot per book is kept — a newer edit supersedes
-// an older queued one, so rapid edits don't grow the queue unbounded.
-function queueSync(bookId, state, baseOverride) {
-  // Keep the merge base of the change this one supersedes: the newer snapshot
-  // was still made on top of it, not on whatever the cloud holds now. Without
-  // it the flush can't tell another device's edits from our own starting point.
-  //
-  // Never supersede the change that is uploading right now (removing the wrong
-  // item when it landed dropped this edit), nor one adopted from another tab
-  // (this tab's screen never showed it, so this snapshot doesn't contain it).
-  const replaceable = item => item.bookId === bookId && !item.adopted && item !== _syncInFlightItem;
-  const prior = syncQueue.find(replaceable);
-  const uploading = !prior && _syncInFlightItem && _syncInFlightItem.bookId === bookId && !_syncInFlightItem.adopted
-    ? _syncInFlightItem : null;
-  const base = (prior && prior.base)
-    || (uploading && uploading.base)
-    || baseOverride
-    || (typeof window._fbBaseFor === 'function' ? window._fbBaseFor(bookId) : undefined);
-  // Made on top of the uploading snapshot: once that lands, this merges against
-  // it (processSyncQueue swaps the base in). Until then it waits behind it.
-  const after = (prior && prior.after) || (uploading && uploading.qid) || undefined;
-  syncQueue = syncQueue.filter(item => !replaceable(item));
-  // A copy, not the live object: later edits mutate states[bookId] in place,
-  // and the queued snapshot has to stay the one this base describes.
-  syncQueue.push({
-    bookId, state: JSON.parse(JSON.stringify(state)), ts: Date.now(), base,
-    qid: `${SYNC_TAB_ID}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
-    ...(after ? { after } : {}),
-  });
-  // Must not throw: the upload below is attempted whether or not the device
-  // copy landed, so a full storage can't strand the change with no retry.
-  saveSyncQueueToDevice();
-  askToKeepDeviceStorage();
-  updatePendingIndicator();
-  processSyncQueue();
-}
-
-// Reflects the number of pending (queued, not-yet-saved) book states in the
-// sync status bar so an optimistic change that hasn't reached the cloud yet
-// is always visible to the user.
-function updatePendingIndicator() {
-  const n = syncQueue.length;
-  if (n > 0) {
-    setSyncState('syncing', `<b>Firestore</b> · ${n} change${n === 1 ? '' : 's'} pending…`);
-  }
-  renderSyncChip();
-}
-
-// Changes held because their book left the catalogue (deleted on another
-// device, or its id renamed). Once the cloud's catalogue has loaded and still
-// lacks the book, they can never be sent, so they move out of the queue and
-// the "changes pending" note can clear. They are kept on this device rather
-// than thrown away, in case one is ever needed again.
-const PARKED_SYNC_STORAGE_KEY = 'lyrical_parked_sync_v1';
-const PARKED_SYNC_LIMIT = 20;
-export function parkSyncItemsForMissingBooks() {
-  const held = syncQueue.filter(item => !BOOKS[item.bookId]);
-  if (!held.length) return 0;
-  const ls = getLocalStorage();
-  try {
-    const prev = JSON.parse((ls && ls.getItem(PARKED_SYNC_STORAGE_KEY)) || '[]');
-    const parked = (Array.isArray(prev) ? prev : []).concat(held.map(item => ({ ...item, parkedAt: Date.now() })));
-    if (ls) ls.setItem(PARKED_SYNC_STORAGE_KEY, JSON.stringify(parked.slice(-PARKED_SYNC_LIMIT)));
-  } catch (e) {
-    console.warn('Could not keep the parked changes on this device', e);
-  }
-  console.warn(`[sync] ${held.length} change(s) for books no longer in the catalogue were set aside: ${[...new Set(held.map(i => i.bookId))].join(', ')}`);
-  syncQueue = syncQueue.filter(item => BOOKS[item.bookId]);
-  saveSyncQueueToDevice();
-  updatePendingIndicator();
-  return held.length;
-}
-
-async function processSyncQueue() {
-  if (_syncFlushing) return;
-  if (!navigator.onLine || !fbReady || !syncQueue.length) return;
-  let takenFromOverflow = false;
-  if (_syncOverflowState === 'stored') {
-    _syncFlushing = true;
-    try { takenFromOverflow = await syncOverflowTakenByAnotherTab(); } finally { _syncFlushing = false; }
-    if (takenFromOverflow === null) {
-      // An aborted read tells us nothing about ownership. Keep the queue
-      // intact and recheck before either uploading or dropping these rows.
-      clearTimeout(_syncRetryTimer);
-      _syncRetryTimer = setTimeout(processSyncQueue, 5000);
-      return;
-    }
-    if (takenFromOverflow) _syncOverflowState = 'none';
-  }
-  if (takenFromOverflow || syncQueueTakenByAnotherTab()) {
-    // Another tab took these over and uploads them; sending them too would
-    // record them twice. Keep only what was adopted here.
-    syncQueue = syncQueue.filter(item => item.adopted);
-    saveSyncQueueToDevice();
-    updatePendingIndicator();
-    if (!syncQueue.length) return;
-  }
-  // A change for a book that isn't in the catalogue (deleted on another device,
-  // say) is held, not sent: uploading it would bring the book's data back.
-  const item = pickNextSyncItem(syncQueue.filter(i => BOOKS[i.bookId]));
-  if (!item) {
-    // Everything left is backing off after a failure (or waiting behind a
-    // change that is); wake for the soonest retry.
-    const now = Date.now();
-    const waits = syncQueue.map(i => i.retryAt).filter(t => t && t > now);
-    if (waits.length) {
-      clearTimeout(_syncRetryTimer);
-      _syncRetryTimer = setTimeout(processSyncQueue, Math.min(...waits) - now);
-    }
-    return;
-  }
-  _syncFlushing = true;
-  _syncInFlightItem = item;
-  try {
-    // An item saved by an older build has no base: an empty one makes the merge a
-    // union, which may keep a row another device deleted but never drops one.
-    const res = await window._fbSave(item.bookId, JSON.stringify(item.state), { base: item.base || {} });
-    // Permanent Firestore rejections (permission-denied, invalid-argument, etc.)
-    // will never succeed on retry — drop the poison-pill item from the retry loop
-    // instead of spinning every 30s forever.
-    if (res && res.ok === false && res.permanent) {
-      console.error('[sync] permanently rejected by cloud, stopping retries for', item.bookId, res.code);
-      _syncInFlightItem = null;
-      const atPerm = syncQueue.indexOf(item);
-      if (atPerm !== -1) syncQueue.splice(atPerm, 1);
-      saveSyncQueueToDevice();
-      _syncFlushing = false;
-      _syncRetrying = syncQueue.some(other => other.retryAt && other.retryAt > Date.now());
-      updatePendingIndicator();
-      setSyncState('error', `<b>Firestore</b> · save rejected (${res.code || 'error'})`);
-      renderSyncChip();
-      if (syncQueue.length) processSyncQueue();
-      return;
-    }
-    // The server copy couldn't be read, so nothing was written and the queued
-    // change is still pending. Treat it exactly like a failed write: keep it
-    // queued and let the backoff retry rather than dropping it.
-    if (res && res.ok === false) throw new Error(res.reason || 'save-unverified');
-
-    // Remove exactly this item. syncQueue.shift() removed whatever was at the
-    // head by then, which an edit queued during the upload could have changed.
-    _syncInFlightItem = null;
-    const at = syncQueue.indexOf(item);
-    if (at !== -1) syncQueue.splice(at, 1);
-    // An edit queued while this was uploading was made on top of this snapshot,
-    // so this snapshot (not the base this one carried) is its merge base.
-    if (item.qid) {
-      syncQueue.forEach(next => {
-        if (next.after === item.qid) { next.base = partHashesOf(item.state); delete next.after; }
-      });
-    }
-    const newerPending = syncQueue.some(other => other.bookId === item.bookId);
-
-    // This is the path that matters after a stretch offline: whatever the other
-    // device wrote while we were away is now merged in, so adopt the reconciled
-    // state instead of leaving the screen on our pre-merge copy — unless a newer
-    // change to this book is still queued: the screen already shows it, and its
-    // own upload merges and adopts the result.
-    if (res && res.merged && res.state) {
-      if (!newerPending) adoptMergedState(item.bookId, res);
-      else reportMergeOutcome(item.bookId, res.conflicts);
-      lastSaveTimes[item.bookId] = Date.now();
-    } else {
-      // Mark this exact snapshot as saved so saveState won't re-send it.
-      const json = JSON.stringify(item.state);
-      const screen = states[item.bookId];
-      const screenJson = screen ? JSON.stringify(screen) : null;
-      if (screen && screenJson === json) {
-        lastSavedHashes[item.bookId] = json;
-        lastSaveTimes[item.bookId] = Date.now();
-        noteScreenBase(item.bookId, partHashesOf(item.state));
-      } else if (screen && !newerPending) {
-        // A change this screen never showed (queued in an earlier session or by
-        // another tab) is now the cloud copy. Untouched since it was loaded:
-        // show that copy. Otherwise merge the two, against the copy the screen
-        // was built on, so the sale appears and nothing on screen is lost.
-        if (screenJson === lastSavedHashes[item.bookId]) {
-          const book = BOOKS[item.bookId];
-          states[item.bookId] = book ? { ...defaultState(book), ...JSON.parse(json) } : JSON.parse(json);
-          if (book) recomputeAfters(states[item.bookId], book);
-          lastSavedHashes[item.bookId] = json;
-          noteScreenBase(item.bookId, partHashesOf(item.state));
-          if (activeBook === item.bookId || activeBook === 'all') renderCurrent();
-        } else {
-          Promise.resolve().then(() => saveState(item.bookId))
-            .catch(e => console.warn('[sync] could not merge an uploaded change into the screen', e));
-        }
-      }
-    }
-    // Cannot throw. This item IS uploaded; a storage error here used to land in
-    // the catch below, report a false "Save failed" and stall the queue.
-    saveSyncQueueToDevice();
-    // Still backing off on another book's change? Keep the retry state (and the
-    // chip saying so) until that one lands too.
-    if (!syncQueue.some(other => other.retryAt && other.retryAt > Date.now())) {
-      _syncRetryAttempt = 0;
-      _syncRetrying = false;
-    }
-    _syncFlushing = false;
-    markCloudSynced();
-    announceBookSaved(item.bookId);
-    if (syncQueue.length) {
-      updatePendingIndicator();
-      processSyncQueue();
-    } else {
-      setSyncState('ok', '<b>Firestore</b> · connected · live sync on');
-      showToast('✅ All changes synced');
-      renderSyncChip();
-    }
-  } catch (e) {
-    console.error('Queue sync failed', e);
-    _syncFlushing = false;
-    _syncInFlightItem = null;
-    // Schedule an automatic retry with exponential backoff (capped at 30s)
-    // so a transient failure reconciles itself without user action.
-    _syncRetryAttempt++;
-    _syncRetrying = true;
-    const delay = Math.min(30000, 2000 * Math.pow(2, _syncRetryAttempt - 1));
-    // This change backs off on its own, so one book the cloud keeps refusing
-    // (a permission error, an oversized record) can't hold up every other book.
-    item.retryAt = Date.now() + delay;
-    setSyncState('error', `<b>Firestore</b> · ${syncQueue.length} pending · retrying…`);
-    if (_syncRetryAttempt === 1) {
-      // Don't claim "saved locally" when the device just refused to store it.
-      showToast(
-        _syncQueueHeldInMemory
-          ? '⚠ Save failed — keep the app open; your change will retry but isn\'t stored on this device'
-          : '⚠ Save failed — your change is saved locally and will retry',
-        'err',
-        _syncQueueHeldInMemory ? 8000 : 4000,
-      );
-    }
-    renderSyncChip();
-    clearTimeout(_syncRetryTimer);
-    _syncRetryTimer = setTimeout(processSyncQueue, delay);
-    // Other books' changes needn't wait out this one's backoff.
-    if (pickNextSyncItem(syncQueue)) setTimeout(processSyncQueue, 0);
-  }
-}
-
-// Connection changes are reflected the INSTANT they happen, not at the next
-// save attempt. Before this, walking out of Wi-Fi range at a market changed
-// nothing on screen — the status still read "Live" until something was sold.
-window.addEventListener('online', () => {
-  // A restored connection means the backoff clock is stale: drain now.
-  _syncRetryAttempt = 0;
-  syncQueue.forEach(item => { delete item.retryAt; });
-  clearTimeout(_syncRetryTimer);
-  _syncRetryTimer = null;
-  if (!syncQueue.length) setSyncState('ok', '<b>Firestore</b> · connected · live sync on');
-  renderSyncChip();
-  processSyncQueue();
-});
-window.addEventListener('offline', () => {
-  // setSyncState detects "offline" in the message and shows the amber dot; the
-  // chip carries the part that explains what happens to the work in the queue.
-  setSyncState('ok', '<b>Firestore</b> · offline · changes save on this device');
-  renderSyncChip();
-});
+// How a book is saved, and what waits when it can't be: core/book-saves.js and core/waiting-changes.js. What the app says
+// about it: features/sync-status.js.
 
 export let sheetsUrl = storageGet('lm-sheets-url');
 export let sheetsSpreadsheetUrl = storageGet('lm-sheets-spreadsheet-url');
@@ -1977,21 +1336,6 @@ if (sheetsUrl) {
 }
 
 
-// ── TOAST
-// A problem stays up long enough to read: an error that vanished in under
-// three seconds was often gone before anyone looked down at it. Problems can
-// also be pressed away, so a long one never sits over a button.
-const TOAST_MIN_MS = { warn: 5000, err: 7000 };
-
-export function showToast(msg, type = 'ok', dur = 2800) {
-  const t = $('toast'); t.textContent = msg;
-  t.className = 'toast show' + (type === 'warn' ? ' warn' : type === 'err' ? ' err' : '');
-  if (!t._bound) {
-    t._bound = true;
-    t.addEventListener('click', () => { clearTimeout(t._t); t.classList.remove('show'); });
-  }
-  clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), Math.max(dur, TOAST_MIN_MS[type] || 0));
-}
 // Expose so modules loaded before main.js completes (firebase.js) can call back.
 window.showToast = showToast;
 
@@ -2127,10 +1471,13 @@ initTheme();
 // initTheme() above for running here rather than on DOMContentLoaded.
 initStickyOffset();
 
-// Paint the sync chip on boot. This is the case a reload used to lose entirely:
-// open the app already offline, or with writes still queued from last session,
-// and nothing on screen said so until the next save was attempted.
-renderSyncChip();
+startSyncStatus({
+  redraw: renderCurrent,
+  merged: reportMergeOutcome,
+  problem: reportClientError,
+  // Today's "waiting to upload" line follows the queue as it fills and drains.
+  follow: () => { if ($('tab-today')?.classList.contains('active')) renderTodayLedger(); },
+});
 
 /** The open book's own colour, used for its dot. Everything else on a page is ink. */
 export function applyBookAccentTokens(bookId) {
@@ -2155,444 +1502,13 @@ function notify(msg, type = 'warn') {
   showToast(msg, type, 3600);
 }
 
-// ── SYNC UI
-function setSyncState(status, msg) {
-  // saveState() reports the offline/queued case as status 'ok' with a "queued
-  // (offline)" message; collapsing that to "Live" would falsely read as fully
-  // synced — dangerous in the publisher shell where #side-sync-text is the only
-  // visible status. Detect it and surface "Offline" + an amber (syncing) dot.
-  const offline = (status === 'ok') && (/queued|offline/i.test(msg || '') ||
-    (typeof navigator !== 'undefined' && navigator.onLine === false));
-  // Derive the short word + dot class ONCE so header and sidebar can't drift.
-  const word = status === 'syncing' ? 'Saving…' : status === 'error' ? 'Sync error' : offline ? 'Offline' : 'Live';
-  const dotCls = 'sync-dot' + (status === 'syncing' || offline ? ' syncing' : status === 'error' ? ' error' : '');
-
-  const dot = $('sync-dot'), label = $('sync-label'), time = $('sync-time');
-  dot.className = dotCls;
-  label.innerHTML = msg; time.textContent = new Date().toLocaleTimeString();
-  // Mirror the live state into the publisher app-shell sidebar footer account
-  // (desktop shell only; ids are guarded so authors/mobile are unaffected).
-  const sideDot = $('side-sync-dot'), sideText = $('side-sync-text');
-  if (sideDot) sideDot.className = dotCls;
-  if (sideText) sideText.textContent = word;
-  // The phone side menu carries the same word.
-  const drawerSync = $('more-sheet-sync');
-  if (drawerSync) drawerSync.textContent = word;
-  // The chip reads the same three facts this function is reacting to, so keep
-  // the two in lockstep rather than letting a caller update one and not the
-  // other. It is a no-op whenever there is nothing outstanding to say.
-  renderSyncChip();
-}
-
-// ── FIREBASE (per-book)
-// One save per book at a time. Two overlapping saves both took the merge base
-// from before either landed, so the second saw the first's new sales as another
-// device's additions and the merge kept them twice. A save asked for while one
-// is in flight now waits and runs once, afterwards, with whatever the book holds
-// by then; callers awaiting it resolve when that later save is done.
-const _saveRuns = new Map();
-const _saveAgain = new Set();
-
-export async function saveState(bookId) {
-  // The count on hand is what the records add up to, set here before anything
-  // is saved or redrawn, so no screen can show a hand-adjusted figure.
-  // Only a book this device actually holds: a name like "__proto__" must never
-  // reach an object it doesn't own.
-  if (Object.prototype.hasOwnProperty.call(states, bookId) && Object.prototype.hasOwnProperty.call(BOOKS, bookId)) {
-    syncStoredStock(states[bookId], BOOKS[bookId]);
-  }
-  // Whatever changed the book, it is being saved: everything that follows a
-  // change (the Google Sheet's expense rows, the header counts) hears it here.
-  // See wireBookEvents.
-  announceBookChanged(bookId);
-  if (_saveRuns.has(bookId)) {
-    _saveAgain.add(bookId);
-    return _saveRuns.get(bookId);
-  }
-  const run = (async () => {
-    let base;
-    do {
-      _saveAgain.delete(bookId);
-      base = await saveStateNow(bookId, base);
-    } while (_saveAgain.has(bookId) || base);
-  })();
-  _saveRuns.set(bookId, run);
-  try {
-    await run;
-  } finally {
-    _saveRuns.delete(bookId);
-  }
-}
-
-/** True while a save of this book is running (the live listener stands aside). */
-function saveInFlight(bookId) {
-  return _saveRuns.has(bookId);
-}
-
-/**
- * True when this device holds the book as the cloud has it: nothing waiting to
- * upload and no save running. While a change is waiting, the live listener
- * ignores other devices' updates to the book, so this device's copy may be
- * missing their newest records — the Google Sheet tidy-up leaves such a book
- * alone rather than remove rows for records it simply hasn't seen yet.
- */
-export function bookInSyncWithCloud(bookId) {
-  return !syncQueue.some(item => item.bookId === bookId) && !saveInFlight(bookId);
-}
-
-// `rebase` is the merge base for a save that follows a merged one: the snapshot
-// that save sent. Returns such a base when this save merged but the book was
-// edited while it ran, so the follow-up save merges those edits in rather than
-// writing over what the other device added.
-async function saveStateNow(bookId, rebase) {
-  const state = states[bookId];
-  if (!state) {
-    console.warn(`saveState: No local state found for bookId: ${bookId}`);
-    setSyncState('error', '<b>Firestore</b> · missing state object');
-    return;
-  }
-  // This book's load failed, so `state` is the empty default standing in for
-  // data we never saw — not the book. Writing it would push an empty ledger
-  // over the real one. The three-way merge in _fbSave would treat the unknown
-  // base as empty and union the two, so nothing would actually be lost, but a
-  // save here still can't mean what the user intends: they are looking at a
-  // blank screen and any edit is reasoning about the wrong data.
-  //
-  // Self-clearing: _fbWatch replaces states[bookId] wholesale when real data
-  // arrives, and the marker is a property of the object it replaces.
-  if (state._loadFailed) {
-    const title = (BOOKS[bookId] && BOOKS[bookId].title) || bookId;
-    showToast(`⚠ Not saving — ${title} never loaded, so this screen isn't its real data. Reload first.`, 'err', 6000);
-    setSyncState('error', '<b>Firestore</b> · not saving · book failed to load');
-    return;
-  }
-
-  const json = JSON.stringify(state);
-  if (json === lastSavedHashes[bookId]) return;
-  const size = checkBookSize(bookId, state, json);
-  setSyncState('syncing', '<b>Firestore</b> · saving…');
-  // Merged against the cloud copy this screen was built on (see screenBases),
-  // not whatever the cloud holds by now.
-  const base = rebase || screenBaseFor(bookId);
-  try {
-    // A change for this book is already waiting in the queue: this edit was
-    // made on top of it, so it must go out after it and merge against the
-    // same base, not race it with a direct write.
-    if (!fbReady || !navigator.onLine || syncQueue.some(item => item.bookId === bookId)) {
-      queueSync(bookId, state, base);
-      setSyncState('ok', '<b>Firestore</b> · changes queued (offline)');
-      return;
-    }
-    const res = await window._fbSave(bookId, json, base ? { base } : undefined);
-    // Couldn't read the server copy, so _fbSave declined to overwrite it rather
-    // than risk erasing a change made on another device. Queue and retry.
-    if (res && res.ok === false) {
-      queueSync(bookId, JSON.parse(json), base);
-      setSyncState('error', '<b>Firestore</b> · could not verify cloud copy · retrying…');
-      return;
-    }
-    // Edited while the save was in flight? Then the screen holds more than was
-    // sent, and the follow-up save (saveState runs one) must carry it.
-    const editedSince = states[bookId] !== state || JSON.stringify(states[bookId]) !== json;
-    // Another device had written since we last synced and _fbSave merged the
-    // two. Adopt the reconciled state locally so the screen matches the cloud
-    // instead of the version we tried to push.
-    if (res && res.merged && res.state) {
-      if (editedSince) {
-        // Adopting would wipe the new edit off the screen. Leave it, mark the
-        // book dirty against what the cloud now holds, and have the follow-up
-        // merge it with the snapshot just sent as base.
-        lastSavedHashes[bookId] = JSON.stringify(res.state);
-        reportMergeOutcome(bookId, res.conflicts);
-        _saveAgain.add(bookId);
-        lastSaveTimes[bookId] = Date.now();
-        markCloudSynced();
-        announceBookSaved(bookId);
-        return partHashesOf(JSON.parse(json));
-      }
-      adoptMergedState(bookId, res);
-    } else {
-      lastSavedHashes[bookId] = json;
-      // The cloud now holds exactly what was sent.
-      noteScreenBase(bookId, partHashesOf(JSON.parse(json)));
-    }
-    lastSaveTimes[bookId] = Date.now();
-    // A confirmed cloud write — this is what "Last upload …" on the sync chip
-    // measures from, so the next offline stretch can say how stale the cloud is.
-    markCloudSynced();
-    // The cloud now holds this book as saved: the stock number the website
-    // follows is published from that saved copy (see features/website-link.js).
-    announceBookSaved(bookId);
-    setSyncState('ok', '<b>Firestore</b> · saved · live sync on');
-    const ind = $('save-ind'); if (ind) { ind.classList.add('show'); setTimeout(() => ind.classList.remove('show'), 2000); }
-  } catch (e) {
-    console.error('Firebase Save Error [%s]:', bookId, e);
-    // The optimistic UI already shows this change, but the cloud write
-    // failed. Queue it (with backoff retry) so the change is never lost
-    // and reconciles automatically instead of silently diverging.
-    queueSync(bookId, states[bookId] || state, base);
-    // Too big for one cloud record: say that, not a generic retry, since
-    // retrying alone won't get it through.
-    if (size.level === 'over') setSyncState('error', '<b>Firestore</b> · book too big to save · kept on this device');
-  }
-  return undefined;
-}
-
-// Warn once per session per book when its fullest cloud record passes 70% of
-// the size cap, and again if it goes over. A save past the cap is refused
-// whole (see lib/book-size.js), so this is the only notice the owner gets
-// before a book stops saving.
-const _bookSizeWarned = new Map();
-function checkBookSize(bookId, state, json) {
-  const firestore = typeof window._useFirestoreForBook === 'function' ? !!window._useFirestoreForBook(bookId) : true;
-  const report = bookSizeReport(state, { firestore, json });
-  if (report.level === 'ok' || _bookSizeWarned.get(bookId) === report.level) return report;
-  _bookSizeWarned.set(bookId, report.level);
-  const title = (BOOKS[bookId] && BOOKS[bookId].title) || bookId;
-  showToast(bookSizeMessage(report, title), report.level === 'over' ? 'err' : 'warn', 9000);
-  reportClientError('book-size', `${report.part} ${report.bytes}/${report.limit} bytes (${report.level})`, { source: bookId });
-  return report;
-}
-
-// Called by _fbSave once a three-way merge has produced a combined state, before
-// any of it is written. stock, revenue, per-channel stats and each history row's
-// running balance are all derived from hist/ledger, so after rows from two
-// devices are interleaved they have to be recomputed — otherwise the merged blob
-// would carry one device's totals against both devices' rows.
-window._normalizeMergedState = (bookId, merged) => {
-  try {
-    const book = BOOKS[bookId];
-    if (book && merged) recomputeAfters(merged, book);
-  } catch (e) {
-    console.error('[sync] could not recompute merged state', e);
-  }
-  return merged;
-};
-
-// Take on the state _fbSave reconciled with another device's copy, so the
-// screen shows what the cloud actually holds rather than the version this
-// device tried to push.
-function adoptMergedState(bookId, res) {
-  const book = BOOKS[bookId];
-  // Backfill any key the merge dropped (deleted on both sides) the same way
-  // loadBook does, so a renderer can't trip over a missing array.
-  states[bookId] = book ? { ...defaultState(book), ...res.state } : res.state;
-  // Track the server's version, not the defaults-filled local one — if they
-  // differ, the next saveState writes the difference instead of skipping it.
-  lastSavedHashes[bookId] = JSON.stringify(res.state);
-  noteScreenBase(bookId, partHashesOf(res.state));
-  if (activeBook === bookId || activeBook === 'all') renderCurrent();
-  reportMergeOutcome(bookId, res.conflicts);
-}
-
-// A merge is normal and needs no alarm; a conflict means the same record was
-// edited in two places and one version was dropped, which the user should hear
-// about rather than discover in the ledger later — and, since the dropped
-// version used to vanish with the toast, it is now kept on this device (see
-// src/lib/sync-conflicts.js) and can be compared and brought back from the
-// "Edits made on two devices" card on the Backups tab.
-function reportMergeOutcome(bookId, conflicts) {
-  const all = Array.isArray(conflicts) ? conflicts : [];
-  if (all.length) console.warn('[sync] merge conflicts — this device\'s version was kept:', all);
-  let added = [];
-  let unsaved = 0;
-  try {
-    const book = BOOKS[bookId];
-    ({ added, unsaved = 0 } = recordConflicts(syncConflictStorage(), {
-      bookId,
-      bookTitle: (book && book.title) || bookId,
-      cur: book ? getBookCurrencyCode(book) : '',
-      conflicts: all,
-    }));
-  } catch (e) {
-    // Recording is a safety net; it must never turn a successful save into an error.
-    console.warn('[sync] could not record merge conflicts', e);
-  }
-  refreshSyncConflictUi();
-  // Only conflicts a person can act on are counted. Two devices disagreeing
-  // about a running balance the app has already recomputed is not news.
-  const n = added.length;
-  if (unsaved) {
-    showToast(
-      `⚠ ${n + unsaved} record${n + unsaved === 1 ? ' was' : 's were'} changed on two devices at once — this device's version was kept. This device is out of storage, so ${unsaved === 1 ? 'the other version' : `${unsaved} of the other versions`} couldn't be kept for review.`,
-      'warn', 10000
-    );
-    return;
-  }
-  if (!n) {
-    showToast('↩ Merged in changes from another device', 'ok', 4000);
-    return;
-  }
-  const where = isPublisherSession() ? ' Compare them under Backups → Needs review.' : '';
-  showToast(
-    `⚠ ${n} record${n === 1 ? ' was' : 's were'} changed on two devices at once — this device's version was kept.${where}`,
-    'warn', 9000
-  );
-}
-
-// ── EDITS MADE ON TWO DEVICES — REVIEW ───────────────────────────────────────
-// The review screen for the conflicts recorded above. Publisher-only: it lives
-// on the Backups tab (which authors can't open), and restoring rewrites a
-// book's ledger, which author sessions never do.
-
-/** The records two devices changed at once and that still wait for a choice. */
-export const openSyncClashes = () => listConflicts(syncConflictStorage());
-
-export function syncConflictStorage() {
-  try { return window.localStorage; } catch { return null; }
-}
-
-// Paints the Backups card, the sidebar badge and (if open) the review list
-// from what is stored. Cheap — a localStorage read and a few text writes.
-function refreshSyncConflictUi() {
-  try {
-    const n = listConflicts(syncConflictStorage()).length;
-    const card = $('sync-review-card');
-    if (card) card.classList.toggle('has-items', n > 0);
-    const kicker = $('sync-review-kicker');
-    if (kicker) kicker.textContent = n ? 'Needs review' : 'All clear';
-    const status = $('sync-review-status');
-    if (status) status.textContent = describeConflictCount(n);
-    const open = $('sync-review-open');
-    if (open) open.hidden = n === 0;
-
-    const nav = document.querySelector('#pub-sidebar .snav[title="Backups"]');
-    if (nav) {
-      let badge = nav.querySelector('.sync-review-badge');
-      if (!badge && n) {
-        badge = document.createElement('span');
-        badge.className = 'sync-review-badge pill red';
-        nav.appendChild(badge);
-      }
-      if (badge) {
-        badge.hidden = n === 0;
-        badge.textContent = String(n);
-        badge.setAttribute('aria-label', `${n} record${n === 1 ? '' : 's'} changed on two devices need${n === 1 ? 's' : ''} review`);
-      }
-    }
-    const ov = $('m-sync-conflicts');
-    if (ov && ov.style.display === 'flex') renderSyncConflictList();
-  } catch (e) {
-    console.warn('[sync] could not paint the review card', e);
-  }
-}
-
-function renderSyncConflictList() {
-  const body = $('sync-conflicts-body');
-  if (!body) return;
-  const entries = listConflicts(syncConflictStorage());
-  body.innerHTML = renderConflictListHtml(entries);
-  const count = $('sync-conflicts-count');
-  if (count) count.textContent = entries.length ? `${entries.length} to review` : '';
-}
-
-export function openSyncConflicts() {
-  renderSyncConflictList();
-  openM('sync-conflicts');
-}
-
-// The live region is permanent markup in the dialog, so it survives the list
-// being rebuilt and still gets announced.
-function announceSyncConflict(msg) {
-  const live = $('sync-conflicts-live');
-  if (live) live.textContent = msg;
-}
-
-// After a card goes away, put keyboard focus on the next one's first button
-// (or the dialog's Close button) instead of dropping it on <body>.
-function afterSyncConflictAction(index) {
-  refreshSyncConflictUi();
-  const items = document.querySelectorAll('#sync-conflicts-body .sc-item');
-  const next = items[Math.min(index, items.length - 1)];
-  const target = (next && next.querySelector('button')) || $('sync-conflicts-close');
-  if (target) { try { target.focus(); } catch { /* focus is best-effort */ } }
-}
-
-function syncConflictIndex(id) {
-  return listConflicts(syncConflictStorage()).findIndex(e => e.id === id);
-}
-
-export function keepSyncConflict(id) {
-  const entries = listConflicts(syncConflictStorage());
-  const index = entries.findIndex(e => e.id === id);
-  if (index === -1) { afterSyncConflictAction(0); return; }
-  dismissConflict(syncConflictStorage(), id);
-  announceSyncConflict(`Kept this device's version: ${describeRecord(entries[index])}.`);
-  afterSyncConflictAction(index);
-}
-
-/** Use the other device's version of a record. `asked` is the helper's card, which said what is replaced. */
-export async function restoreSyncConflict(id, { asked = false } = {}) {
-  if (!isPublisherSession()) { showToast('Only the publisher can change these records.', 'err'); return; }
-  const entry = listConflicts(syncConflictStorage()).find(e => e.id === id);
-  if (!entry) { afterSyncConflictAction(0); return; }
-  const summary = describeRecord(entry);
-  const book = BOOKS[entry.bookId];
-  if (!book) {
-    showToast(`“${entry.bookTitle || 'That book'}” is no longer in your catalogue, so this can't be put back. Choose “Keep this device's version” to clear it.`, 'warn', 7000);
-    return;
-  }
-  const loaded = () => { const s = states[entry.bookId]; return s && !s._loadFailed ? s : null; };
-  if (!loaded()) {
-    showToast(`${book.title} hasn't loaded on this device yet. Open it — or reload once you're back online — then try again.`, 'warn', 7000);
-    return;
-  }
-
-  let target = locateConflictTarget(loaded(), entry);
-  if (target.status === 'restored') {
-    dismissConflict(syncConflictStorage(), id);
-    announceSyncConflict(`Already using the other device's version: ${summary}.`);
-    afterSyncConflictAction(Math.max(0, syncConflictIndex(id)));
-    return;
-  }
-  if (target.status === 'changed' || target.status === 'missing') {
-    const ok = asked || await confirmDialog(
-      target.status === 'missing'
-        ? `“${summary}” has been deleted on this device since the two versions clashed. Using the other device's version will add it back to ${book.title}.`
-        : `“${summary}” has been edited again on this device since the two versions clashed. Using the other device's version will replace those newer edits as well.`,
-      { title: 'This record has changed since', okLabel: "Use the other device's version", cancelLabel: 'Leave it as it is', danger: true }
-    );
-    if (!ok) return;
-    // The dialog was open for a while; look again rather than trust the old answer.
-    if (!loaded()) { showToast(`${book.title} is reloading — try again in a moment.`, 'warn', 5000); return; }
-    target = locateConflictTarget(loaded(), entry);
-  }
-
-  const index = Math.max(0, syncConflictIndex(id));
-  const s = loaded();
-  applyConflictRestore(s, entry, target);
-  // loadBook copies this one setting onto the book object; keep them agreeing.
-  if (target.loc.kind === 'value' && target.loc.field === 'artistPaymentLink') book.artistPaymentLink = s.artistPaymentLink;
-  // Same recompute the merge path runs, so stock, revenue, store counts and
-  // every running balance reflect the restored record before it is saved.
-  recomputeAfters(s, book);
-  invalidateAppliedIds();
-  dismissConflict(syncConflictStorage(), id);
-  if (activeBook === entry.bookId || activeBook === 'all') renderCurrent();
-  saveState(entry.bookId).catch(e => console.error('[sync] save after restore failed', e));
-
-  announceSyncConflict(`Now using the other device's version: ${summary}.`);
-  const list = target.loc.kind === 'row' ? target.loc.list : '';
-  // Expenses reach the sheet by themselves on the next save; sales and
-  // consignment rows are only rewritten by Sync all data.
-  const sheetNote = sheetsUrl && ['hist', 'ledger'].includes(list)
-    ? ' Your Google Sheet isn’t updated automatically — use “Sync all data” on the Sheets tab.'
-    : '';
-  showToast(`✓ Restored the other device's version.${sheetNote}`, 'ok', sheetNote ? 7000 : 3500);
-  afterSyncConflictAction(index);
-}
-
-// Another tab on this device recorded or cleared one — keep this tab's badge honest.
-window.addEventListener('storage', (e) => { if (e.key === SYNC_CONFLICTS_KEY) refreshSyncConflictUi(); });
-exposeToPage({ openSyncConflicts, keepSyncConflict, restoreSyncConflict, refreshSyncConflictUi });
-// First paint, so a conflict recorded in an earlier session is flagged on load.
-refreshSyncConflictUi();
+startSyncReview();
 
 export async function loadBook(bookId) {
   if (!isSafeKey(bookId)) return;
   setSyncState('syncing', '<b>Firestore</b> · loading…');
   try {
-    if (!fbReady) throw new Error('not ready');
+    if (!cloudReady) throw new Error('not ready');
     // A book added after the move to the new storage still lives in the old one,
     // out of the website link's reach: move it over before reading it.
     let lateRecords = [];
@@ -2611,7 +1527,7 @@ export async function loadBook(bookId) {
     }
     const json = await window._fbLoad(bookId);
     // What the screen is about to be built on: the copy just read.
-    noteScreenBase(bookId, typeof window._fbBaseFor === 'function' ? window._fbBaseFor(bookId) : undefined);
+    noteScreenBase(bookId, liveBaseFor(bookId));
     const book = BOOKS[bookId];
     if (json) {
       const loaded = JSON.parse(json);
@@ -2667,7 +1583,7 @@ export async function loadBook(bookId) {
       // adopts the result instead. Same while a save is in flight: the snapshot
       // may be that save's own echo, older than an edit made since, and the
       // save already reads and merges the server copy.
-      if (syncQueue.some(item => item.bookId === bookId) || saveInFlight(bookId)) return;
+      if (!bookInSyncWithCloud(bookId)) return;
       // A copy that can't be read is skipped, not applied: the screen keeps
       // what it has and the next good copy replaces it.
       let loaded;
@@ -2678,7 +1594,7 @@ export async function loadBook(bookId) {
       if (!states[bookId].artistPayouts) states[bookId].artistPayouts = [];
       recomputeAfters(states[bookId], BOOKS[bookId]);
       lastSavedHashes[bookId] = json2;
-      noteScreenBase(bookId, typeof window._fbBaseFor === 'function' ? window._fbBaseFor(bookId) : undefined);
+      noteScreenBase(bookId, liveBaseFor(bookId));
       // Another device saved this book. Its expense rows reach the sheet even if
       // that device has no sheet connected, and the website's stock follows the
       // cloud copy (wireBookEvents, startWebsiteLink).
@@ -3081,7 +1997,7 @@ function setRatesUpdating(on) {
 
 async function forceSync() {
   // Still starting up: the first load is already on its way.
-  if (!fbReady) { showToast('Still loading — the latest copy is on its way'); return; }
+  if (!cloudReady) { showToast('Still loading — the latest copy is on its way'); return; }
   if (isAuthor() && activeBook) { await loadBook(activeBook); renderCurrent(); }
   else {
     // loadAllBooks() already awaits loadTaxCenter(). Calling it again here
@@ -4260,7 +3176,7 @@ export function switchTab(name) {
               bigCartelOrdersCache: safeRead(() => storage?.getItem?.('lm-bigcartel-orders-cache') || null, null),
               stripeFeesReport: safeRead(() => storage?.getItem?.('lm-stripe-fees-report') || null, null),
               authorSubmissions: window.authorSubmissions || null,
-              syncConflictCount: safeRead(() => listConflicts(syncConflictStorage()).length, 0),
+              syncConflictCount: safeRead(() => openSyncClashes().length, 0),
             };
           },
           intel: () => intelScreen.get(), switchTab, switchBook, editBook: openEditBookField, openTodoItem, openFairKitModal, attention: visibleAttentionResult, remindInvoice: remindInvoiceFromList,
@@ -7721,93 +6637,6 @@ function saveEntryEdit() {
   showToast('✓ Entry updated');
 }
 
-// Keep the "Consignment" line in Sales by channel honest by deriving it from
-// the consignment ledger — the canonical record of each sale — instead of
-// trusting the running chStats counter. That counter can drift out of sync
-// with the per-store tallies (older entries, partial updates, a sale recorded
-// before this channel was tracked), which is exactly how a store can show
-// "Sold 6" while the channel still reads 0. Rebuilding from the ledger makes
-// the figure self-healing on every load and after any void/unvoid.
-function reconcileConsignmentChannel(s) {
-  if (!s || !Array.isArray(s.hist)) return;
-
-  let txns = 0, units = 0, revenue = 0;
-  for (const h of s.hist) {
-    if (h.consignmentLink && !h.voided) {
-      txns++;
-      units += (h.qty || 0);
-      revenue += (h.qty || 0) * (h.price || 0);
-    }
-  }
-
-  if (txns > 0) {
-    s.chStats = s.chStats || {};
-    s.chStats['Consignment'] = { txns, units, revenue };
-  } else if (s.chStats && s.chStats['Consignment']) {
-    // No live consignment sales on record — drop a stale all-zero line so it
-    // doesn't linger as a confusing "Consignment  0  0  $0.00" row. A non-zero
-    // legacy figure is left alone.
-    const c = s.chStats['Consignment'];
-    if (!(c.txns || c.units || c.revenue)) delete s.chStats['Consignment'];
-  }
-}
-
-function reconcileStores(s) {
-  if (!s || !Array.isArray(s.stores) || !Array.isArray(s.ledger)) return;
-  // The ledger is the source of truth for consignment movement. Each store's
-  // running counters (sent/sold/returned/outstanding) are nudged per action,
-  // so they can drift out of sync after an offline merge, an interrupted save,
-  // or a void/unvoid that touched one counter but not another. The classic
-  // symptom is a phantom "outstanding" that doesn't match sent − sold − returned
-  // (e.g. 6 sent, 6 sold, but 1 outstanding). Rebuild the unit counters from the
-  // non-voided ledger so they always reconcile. amountOwed is left untouched —
-  // payments are settled separately, not purely from these ledger rows.
-  const tally = new Map(); // storeId -> {sent, sold, returned}
-  for (const e of s.ledger) {
-    if (e.voided || e.storeId == null) continue;
-    let t = tally.get(e.storeId);
-    if (!t) { t = { sent: 0, sold: 0, returned: 0 }; tally.set(e.storeId, t); }
-    const qty = e.qty || 0;
-    if (e.type === 'Shipment') t.sent += qty;
-    else if (e.type === 'Sale') t.sold += qty;
-    else if (e.type === 'Return') t.returned += qty;
-  }
-  for (const st of s.stores) {
-    const t = tally.get(st.id);
-    // Skip stores with no ledger history (e.g. legacy data) so we never wipe
-    // counters we can't rebuild from events.
-    if (!t) continue;
-    st.sent = t.sent;
-    st.sold = t.sold;
-    st.returned = t.returned;
-    st.outstanding = Math.max(0, t.sent - t.sold - t.returned);
-  }
-}
-
-export function recomputeAfters(s, book) {
-  const bk = book || getBook();
-  deduplicateDirectConsignmentSales(s);
-  // Re-derive consignment mirrors from their canonical ledger rows BEFORE the
-  // stats are rebuilt below — recalculateBookStatsFromHistory reads s.hist, so
-  // a mirror still carrying a sale's pre-edit amount would book that stale
-  // figure as revenue (and the Tax Center would report it) even though the
-  // ledger, the store card and the Google Sheet all show the corrected one.
-  reconcileConsignmentMirrors(s);
-  recalculateBookStatsFromHistory(s);
-  syncStoredStock(s, bk);
-  reconcileConsignmentChannel(s);
-  reconcileStores(s);
-  // Stock After mirrors the History view: a single running balance over the
-  // full timeline (direct sales + consignment movements) from the print run
-  // down to the records-true on-hand. Computing it here too keeps each entry's
-  // stored `after` — the value synced to the Google Sheet — agreeing with the
-  // app instead of anchoring to a header count that may have drifted.
-  const timeline = buildOrderTimeline(s, bk);
-  for (const r of timeline) {
-    if (r.type === 'hist') r.h.after = r._after;
-  }
-}
-
 // User-triggered repair for on-hand drift (e.g. a consignment that didn't
 // reduce inventory, or an offline-merge hiccup). Shows the before/after and
 // the assumption before touching anything, since maxPrint is the baseline.
@@ -8000,7 +6829,8 @@ export async function saveSafetyCopy() {
 export async function emptyBookRecords(bookId) {
   states[bookId] = defaultState(BOOKS[bookId]); lastSavedHashes[bookId] = '';
   renderAll();
-  return (await saveState(bookId)) !== false;
+  await saveState(bookId);
+  return true;
 }
 
 async function resetBookData() {
@@ -9046,11 +7876,11 @@ async function boot(forcedBook) {
   initializeBackupFolderDisplay();
   checkDailyBackup();
   maybeAutoDownloadDailyBackup();
-  // No processSyncQueue() here: the books are loading by now, and a queued
+  // Nothing waiting is sent here: the books are loading by now, and a queued
   // change is sent once its book has loaded (initFn), not raced against it.
 
   function initFn(settingsLoaded) {
-    fbReady = true;
+    noteCloudReady();
     if (forcedBook) {
       // Author mode — load only this book
       setActiveBook(forcedBook);
@@ -9065,7 +7895,7 @@ async function boot(forcedBook) {
         noteDeviceCopyFresh();
         // Send anything queued before the app was last closed. The call before
         // initFn runs while Firestore isn't ready yet, so it can't.
-        processSyncQueue();
+        sendWaitingChanges();
         // Fire-and-forget: a stall with no signal must still finish booting,
         // so this isn't awaited and its own failures are swallowed silently.
         window.posConfigureRates({ silent: true });
@@ -9084,7 +7914,7 @@ async function boot(forcedBook) {
       loadAllBooks({ settingsLoaded }).then(async () => {
         await prepareTestProfile();
         // Send anything queued before the app was last closed (see author branch).
-        processSyncQueue();
+        sendWaitingChanges();
         maybeRunDailyBackup(true); startDailyBackupWatcher();
         window.posConfigureRates({ silent: true });
         // Ask the storefront whether any sale is missing from the ledger. Runs
@@ -9314,24 +8144,6 @@ exposeToPage({
 });
 
 // The Tax Centre ledger shortcuts are installed by initTaxEntries() above (features/tax-entries.js).
-
-// ── Upload status pill ───────────────────────────────────────────────────
-export function renderFairSyncPill() {
-  const view = fairSyncPill({
-    online: typeof navigator === 'undefined' || navigator.onLine !== false,
-    pending: syncQueue.length,
-    retrying: _syncRetrying,
-    atRisk: _syncQueueHeldInMemory,
-  });
-  // The register's pill and the phone home's strip say the same thing.
-  for (const id of ['fm-sync', 'today-sync']) {
-    const pill = $(id);
-    if (!pill) continue;
-    pill.textContent = view.text;
-    pill.dataset.tone = view.tone;
-    pill.setAttribute('aria-label', view.srText);
-  }
-}
 
 // The tax-season CSV export (downloadFullTaxSeasonExport) lives in features/tax-entries.js.
 
@@ -10184,8 +8996,7 @@ function exposePageFunctions() {
     updateSingleBookPaymentQR, generateSingleBookStripeQR,
     copyPaymentLink, downloadPaymentQR, renderAllQRCodes, renderAuthorQRPage, copyBookQR, downloadBookQR, copyAuthorQR, downloadAuthorQR,
     loadAuthorViewOverrides, saveAuthorViewOverrides, isPublisherSession, isAuthor,
-    animateCountValue, triggerCardAnimations, queueSync, updatePendingIndicator, processSyncQueue,
-    renderSyncChip, retrySyncNow,
+    animateCountValue, triggerCardAnimations,
     defaultState, getState, getBook, showToast, confirmDialog, promptDialog, notify, setSyncState, saveState,
     loadBook, toggleFirestoreMode, loadTaxCenter, saveTaxCenter, processRecurringExpenses,
     refreshDailyRates, loadAllBooks, forceSync, buildBookSwitcher, toggleBookDropdown,
@@ -10240,7 +9051,7 @@ function exposePageFunctions() {
     buildInvoiceEmailHTML, copyInvoiceEmailToClipboard, emailInvoice, collectInvoicePaperCss,
     invoicePaperBodyWithQR, buildStandaloneInvoiceHTML, downloadInvoiceHTML, loadExternalScript,
     ensurePdfLibs, downloadInvoicePDF, findKeptAllPayout, convertKeptAllToReceived, openEditHist,
-    openEditLedger, saveEntryEdit, syncLedgerVoid, reconcileConsignmentChannel, reconcileStores,
+    openEditLedger, saveEntryEdit, syncLedgerVoid,
     recomputeAfters, recalcOnHand, setStockTransferDirection, openStockTransferModal, stepStockTransfer, onStockTransferQtyChange, updateStockTransferPreview, submitStockTransfer, syncHistoryVoidDeletion, voidEntry, resetBookData,
     parseAndValidateDate, restoreBookDataFromSheets, confirmRestoreBookDataFromSheets,
     _modalFieldSig, _prefersReducedMotion, openM, closeM, attemptCloseModal, fieldError,

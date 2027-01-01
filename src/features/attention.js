@@ -5,8 +5,10 @@
 // clears its low-stock warning. The one thing layered on top is dismissal: "not relevant to me", never "done", kept on this
 // device alone.
 import {
-  EXPECTED_SCRIPT_VERSION, TAX_CENTER, _sheetsDeployedVersion, sheetsUrl, shopBoxes, syncConflictStorage, syncQueue, taxDatesFeature, today,
+  EXPECTED_SCRIPT_VERSION, TAX_CENTER, _sheetsDeployedVersion, sheetsUrl, shopBoxes, taxDatesFeature, today,
 } from '../main.js';
+import { openSyncClashes } from './sync-review.js';
+import { syncQueue } from '../core/waiting-changes.js';
 import { BOOKS, BOOK_LIST, states } from '../core/store.js';
 import { bigCartelOrdersToReview } from './bigcartel.js';
 import { ledgerCheckSummary } from './ledger-checks.js';
@@ -24,7 +26,6 @@ import { unshippedOrders } from '../lib/order-followups.js';
 import { storageRead } from '../lib/safe-storage.js';
 import { readStoredList } from '../lib/stored-list.js';
 import { STORE_REVERSAL_PENDING_KEY } from '../lib/store-reversals.js';
-import { listConflicts } from '../lib/sync-conflicts.js';
 import { isTestBook } from '../lib/test-book.js';
 
 // ── Once the books are in
@@ -136,7 +137,7 @@ export function automationTodoInput() {
     receiptsWaiting: review.receipts,
     receiptsReady: safe(() => reviewQueueSnapshot().items.filter(i => i.kind === 'receipt' && i.state === 'ready').length, 0),
     labelsToMatch: review.labels,
-    syncConflicts: safe(() => listConflicts(syncConflictStorage()).length, 0),
+    syncConflicts: safe(() => openSyncClashes().length, 0),
     websiteLink: safe(() => websiteLinkTodo(), null),
     shopBoxes: safe(() => shopBoxes.module()?.boxesWaiting() || [], []),
     taxDates: safe(() => taxDatesFeature.module()?.remindersNow() || [], []),

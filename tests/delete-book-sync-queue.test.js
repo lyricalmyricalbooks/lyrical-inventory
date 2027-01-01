@@ -39,15 +39,15 @@ describe('deleting a book with changes still queued', () => {
 
   it('holds, rather than sends, a queued change for a book no longer in the catalogue', async () => {
     app.setOnline(false);
-    app.main.syncQueue.push({ bookId: 'removed-elsewhere', state: { hist: [] }, ts: Date.now(), qid: 'q-removed' });
+    app.waiting.syncQueue.push({ bookId: 'removed-elsewhere', state: { hist: [] }, ts: Date.now(), qid: 'q-removed' });
     sell(KEEP); await app.main.saveState(KEEP);
     app.setOnline(true);
     await app.settle(20);
     expect(app.cloud.savesFor('removed-elsewhere')).toHaveLength(0);
     expect(app.cloud.savesFor(KEEP)).toHaveLength(1);
-    expect(app.main.syncQueue.map(i => i.bookId)).toEqual(['removed-elsewhere']);
+    expect(app.waiting.syncQueue.map(i => i.bookId)).toEqual(['removed-elsewhere']);
     // Leave the next test an empty queue.
-    app.main.syncQueue.splice(0);
+    app.waiting.syncQueue.splice(0);
   });
 
 });

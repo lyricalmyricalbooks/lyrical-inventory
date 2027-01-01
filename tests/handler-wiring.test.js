@@ -50,7 +50,7 @@ function lateNames(screen) {
   return [...list.matchAll(/'([A-Za-z_$][\w$]*)'/g)].map((q) => q[1]);
 }
 
-/** Names a button may call: what main.js hands to exposeToPage and allowOnPage. */
+/** Names a button may call: what the app hands to exposeToPage and allowOnPage. */
 function callableNames(source) {
   const names = new Set();
   // exposeToPage({ a, b, c: d })
@@ -102,12 +102,13 @@ function definedNames(source) {
 // the Section 10 valuation and disposal workflows were implemented.
 const KNOWN_DEAD_HANDLERS = [];
 
-const exposed = exposedNames(mainJs);
-const defined = union(definedNames);
-const callable = callableNames(mainJs);
-const htmlHandlers = calledNames(html, { page: true });
 // actions.js itself only names made-up ones, in its comments.
-const templateHandlers = union((src) => (src.includes('export function exposeToPage') ? [] : calledNames(src)));
+const outsideActions = (read) => union((src) => (src.includes('export function exposeToPage') ? [] : read(src)));
+const exposed = outsideActions(exposedNames);
+const defined = union(definedNames);
+const callable = outsideActions(callableNames);
+const htmlHandlers = calledNames(html, { page: true });
+const templateHandlers = outsideActions(calledNames);
 
 describe('what buttons call', () => {
   it('finds handlers to check in both index.html and main.js templates', () => {

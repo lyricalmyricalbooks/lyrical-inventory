@@ -13,8 +13,7 @@
 // main.js <-> feature import cycle safe.
 //
 // posCart is exported as a live binding for pos-books.js; only this module
-// reassigns it. syncQueue and the two sync flags are read live from main.js
-// for the end-of-day summary's upload line.
+// reassigns it.
 //
 // eslint's no-undef (an error, checked in CI) is what keeps the import list
 // honest: an identifier that isn't imported fails the build rather than
@@ -22,32 +21,29 @@
 import {
   $,
   _fxRateCache,
-  _syncQueueHeldInMemory,
-  _syncRetrying,
   fetchLiveRate,
   isAuthor,
   posExtraBooks,
-  renderFairSyncPill,
   renderHist,
   saveCatalogWithDeletions,
-  saveState,
   showToast,
   startupPreviewActive,
   syncCatalog,
-  syncQueue,
   today,
   updateHeader,
 } from '../main.js';
 import { copyTextWithFallback } from '../lib/clipboard.js';
 import { createStripePaymentLinkForAmount } from './stripe-links.js';
+import { saveState } from '../core/book-saves.js';
 import { BOOKS, states, activeBook, withActiveBook } from '../core/store.js';
+import { registerSyncView, renderFairSyncPill } from './sync-status.js';
 import { recordOrder, voidHistEntry } from './sales-ledger.js';
 import { updateDash } from './dashboard.js';
 import { escapeHtml } from '../lib/html.js';
 import { closeM, confirmDialog, openM, promptDialog } from '../lib/modal.js';
 import { buildPaymentMeta, getBookCurrencyCode, getSym, normalizeCurrencyCode, roundCents } from '../lib/money.js';
 import { posOversellSummary, posStockView } from '../lib/pos-stock.js';
-import { FAIR_SEARCH_OVER, FAIR_UNDO_MS, appendRegisterLog, compExpense, registerLogAsHist, removeRegisterSale, countLabel, isCompMethod, fairDaySummary, fairNameOff, fairSyncPill, fairTileHtml, keepScreenAwake, readCurrentFair, readLastMethod, registerSalesForDay, rememberMethod, saveCurrentFair, soldLabel, undoOpen } from '../lib/fair-mode.js';
+import { FAIR_SEARCH_OVER, FAIR_UNDO_MS, appendRegisterLog, compExpense, registerLogAsHist, removeRegisterSale, countLabel, isCompMethod, fairDaySummary, fairNameOff, fairTileHtml, keepScreenAwake, readCurrentFair, readLastMethod, registerSalesForDay, rememberMethod, saveCurrentFair, soldLabel, undoOpen } from '../lib/fair-mode.js';
 import { fairPhase, fairSales } from '../lib/fair-plan.js';
 import { fairToday } from '../lib/fair-plan-store.js';
 import { storageSet, storageRead } from '../lib/safe-storage.js';
@@ -837,9 +833,7 @@ function fairOpenSummary() {
   const sum = fairSummaryData();
   const fair = fairHere();
   $('fm-summary-title').textContent = fair ? `End of day · ${fair.name}` : 'End of day';
-  const pill = fairSyncPill({
-    online: navigator.onLine !== false, pending: syncQueue.length, retrying: _syncRetrying, atRisk: _syncQueueHeldInMemory,
-  });
+  const pill = registerSyncView();
   const synced = pill.tone === 'ok';
   const methodRows = sum.methods.map((m) => `<li class="fm-sum-row"><span>${escapeHtml(m.label)}<small>${m.sales} ${m.sales === 1 ? 'sale' : 'sales'}</small></span><strong class="tnum">${escapeHtml(fairTotalsText(m.totals))}</strong></li>`).join('');
   const titleRows = sum.titles.map((t) => `<li class="fm-sum-row"><span>${escapeHtml(t.title)}<small>${t.units} sold${t.left === null ? '' : ` · ${t.left} left`}</small></span><strong class="tnum">${escapeHtml(fairTotalsText(t.totals))}</strong></li>`).join('');

@@ -1,6 +1,8 @@
 // What the buttons on a to-do item do: open the thing it is about, or deal with it on the spot. One handler serves every
 // surface the items appear on, because those are redrawn whole each time and a listener per button would pile up.
-import { $, openSyncConflicts, renderHist, retrySyncNow, saveState, shopBoxes, showToast, switchBook, switchTab, taxDatesFeature, today } from '../main.js';
+import { $, renderHist, shopBoxes, showToast, switchBook, switchTab, taxDatesFeature, today } from '../main.js';
+import { openSyncConflicts } from './sync-review.js';
+import { retrySyncNow, saveState } from '../core/book-saves.js';
 import { BOOKS, states } from '../core/store.js';
 import { openWebsiteDetailDiffs, openWebsiteShopBooks } from './app-switch.js';
 import { forgetDismissedSignals, rememberDismissedSignal } from './attention.js';

@@ -319,7 +319,7 @@ async function confirmSuggestedShippoLink(orderNum, expenseKey) {
   const label = String(expense.ref || '').replace('shippo:', '') || 'that receipt';
   try {
     await persistManualShippingLink(expense, orderNum, () => saveTaxCenter());
-    showToast(`Linked ${orderNum} to ${label} ✓`, 'success');
+    showToast(`Linked ${orderNum} to ${label} ✓`);
     renderShippingAnalysisHub();
 
     const row = document.getElementById(`shipping-ledger-row-${escapeHtml(orderNum)}`);
@@ -434,7 +434,7 @@ async function doManualShippoLink(orderNum, expenseKey) {
   const label = String(expense.ref || '').replace('shippo:', '') || 'that receipt';
   try {
     await persistManualShippingLink(expense, orderNum, () => saveTaxCenter());
-    showToast(`Linked ${orderNum} to ${label} ✓`, 'success');
+    showToast(`Linked ${orderNum} to ${label} ✓`);
     closeManualShippoLinkModal();
     renderShippingAnalysisHub();
 

@@ -28,14 +28,14 @@ import {
   notifyUrl,
   renderHist,
   renderPendingExpenses,
-  saveState,
   sheetsUrl,
   showToast,
-  syncQueue,
   today,
   updateContextBanners,
 } from '../main.js';
+import { saveState } from '../core/book-saves.js';
 import { BOOKS, BOOK_LIST, states, activeBook, getState, getBook } from '../core/store.js';
+import { bookIsWaiting, syncQueue } from '../core/waiting-changes.js';
 import {
   applyArtistSettlement,
   artistSettlementIssues,
@@ -867,7 +867,7 @@ async function recordArtistSettlement(bookId) {
     if (bookId === activeBook) { renderHist(); updateDash(); renderArtistTransfers(); }
     renderProfitSharingBreakdown(bookId);
     showToast(artistSettlementIssues(states[bookId]).size ? 'Settlement recorded — overlapping settlements need review in payment history'
-      : syncQueue.some(q => q.bookId === bookId) ? 'Settlement recorded on this device — waiting to synchronize' : 'Settlement recorded — both balances cleared');
+      : bookIsWaiting(bookId) ? 'Settlement recorded on this device — waiting to synchronize' : 'Settlement recorded — both balances cleared');
   } finally { artistSettlementBusy.delete(bookId); }
 }
 

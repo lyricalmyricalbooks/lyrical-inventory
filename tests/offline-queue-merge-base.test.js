@@ -1,45 +1,48 @@
 // A change made offline must be merged against the cloud copy it was made on,
 // not the newest one. When the merge base moved under a queued change, another
 // device's sale looked like our own starting point and the flush erased it.
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildHarness } from './helpers/extract-decl.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const firebaseJs = fs.readFileSync(path.resolve(__dirname, '../src/firebase.js'), 'utf8');
 
 describe('queueSync keeps the base a queued change was made on', () => {
-  function harness(baseNow) {
-    const deps = {
-      syncQueue: [],
-      _syncInFlightItem: null,
-      SYNC_TAB_ID: 'tab-test',
-      window: { _fbBaseFor: vi.fn(() => ({ ...baseNow })) },
-      saveSyncQueueToDevice: vi.fn(),
-      askToKeepDeviceStorage: vi.fn(),
-      updatePendingIndicator: vi.fn(),
-      processSyncQueue: vi.fn(),
-    };
-    const api = buildHarness({ names: ['queueSync'], deps, returns: '{ queueSync, q: () => syncQueue }' });
-    return { ...api, deps };
-  }
+  let waiting;
+  let baseNow;
+
+  beforeEach(async () => {
+    vi.resetModules();
+    localStorage.clear();
+    window._fbBaseFor = () => ({ ...baseNow });
+    waiting = await import('../src/core/waiting-changes.js');
+  });
 
   it('records the current base on a first queued change', () => {
-    const h = harness({ hist: 'v1' });
-    h.queueSync('b1', { n: 1 });
-    expect(h.q()[0].base).toEqual({ hist: 'v1' });
+    baseNow = { hist: 'v1' };
+    waiting.queueSync('b1', { n: 1 });
+    expect(waiting.syncQueue[0].base).toEqual({ hist: 'v1' });
   });
 
   it('keeps the older base when a newer edit supersedes the queued one', () => {
-    const base = { hist: 'v1' };
-    const h = harness(base);
-    h.queueSync('b1', { n: 1 });
-    base.hist = 'v2-from-other-device';
-    h.queueSync('b1', { n: 2 });
-    expect(h.q()).toHaveLength(1);
-    expect(h.q()[0]).toMatchObject({ state: { n: 2 }, base: { hist: 'v1' } });
+    baseNow = { hist: 'v1' };
+    waiting.queueSync('b1', { n: 1 });
+    baseNow = { hist: 'v2-from-other-device' };
+    waiting.queueSync('b1', { n: 2 });
+    expect(waiting.syncQueue).toHaveLength(1);
+    expect(waiting.syncQueue[0]).toMatchObject({ state: { n: 2 }, base: { hist: 'v1' } });
+  });
+
+  it('still asks for the upload when the device refuses to keep the change', () => {
+    const send = vi.fn();
+    waiting.whenChangesWait(send);
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError'); });
+    waiting.queueSync('b1', { n: 1 });
+    full.mockRestore();
+    expect(send).toHaveBeenCalledOnce();
+    expect(waiting.syncQueue).toHaveLength(1);
   });
 });
 

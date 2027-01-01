@@ -21,18 +21,21 @@ vi.mock('../src/main.js', () => ({
   BOOKS: app.BOOKS,
   EXPECTED_SCRIPT_VERSION: 'v60',
   activeBook: 'zine',
-  bookInSyncWithCloud: (id) => !app.unsent.has(id),
   checkSheetsVersion: () => {},
   getBook: () => app.BOOKS.zine,
   isAuthor: () => false,
   isTestBook: (b) => !!(b && (b.isTest || String(b.title).toLowerCase() === 'test')),
   isTestBookId: (id) => String(id).toLowerCase() === 'test',
   notifyUrl: '',
-  saveState: async () => {},
   sheetsUrl: SHEET_URL,
   showToast: () => {},
   states: app.states,
   today: () => '2026-10-10',
+}));
+
+vi.mock('../src/core/book-saves.js', () => ({
+  bookInSyncWithCloud: (id) => !app.unsent.has(id),
+  saveState: async () => {},
 }));
 
 // The shared book data the bridge reads now comes from core/store.js.
