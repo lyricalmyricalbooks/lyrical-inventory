@@ -7,7 +7,7 @@ import { on, now } from '../../lib/actions.js';
 import { invoiceAmountOwed, invoiceCurrencyCode } from '../../lib/invoice-payments.js';
 import { roundCents } from '../../lib/money.js';
 import { reviewQueueSnapshot } from '../../features/review-inbox.js';
-import { S, app, big, btn, chips, clear, coverOf, esc, ic, list, many, money, moneys, mark, monthName, note, pageTop, row, sec, shortDate, tabTop, to, tool } from './kit.js';
+import { S, app, big, btn, chips, clear, coverOf, esc, ic, list, many, money, moneys, mark, monthName, note, pageTop, row, sec, shortDate, tabTop, to } from './kit.js';
 import { artists, monthMoney } from './shelf.js';
 
 /** @returns {import('./kit.js').Screen} */
@@ -22,14 +22,14 @@ export function moneyScreen() {
     tab: 'money', hd: tabTop('Money'),
     bd: `${big(esc(money(Math.abs(m.left), 'CAD')), kept ? `kept so far in ${monthName(month)}` : `more went out than came in during ${monthName(month)}`)}
       <div class="card inout"><div><span>In</span><b>${esc(money(m.in, 'CAD'))}</b></div><div class="split" aria-hidden="true"><i class="a" style="width:${part.toFixed(1)}%"></i><i class="c" style="width:${(100 - part).toFixed(1)}%"></i></div><div><span>Out</span><b>${esc(money(m.out, 'CAD'))}</b></div>${m.artists > 0 ? `<p class="sm in1">${esc(money(m.artists, 'CAD'))} of it went to artists</p>` : ''}</div>
-      ${sec(snap.summary.total ? `${many(snap.summary.total, 'thing')} to file` : 'Receipts', snap.summary.total > 1 ? `<button type="button" ${tool('review')}>See all</button>` : '')}
-      ${snap.items.length ? `<div class="rail">${snap.items.slice(0, 8).map((i) => `<div class="slip"><p class="sm">${i.kind === 'label' ? 'A postage label' : i.kind === 'double' ? 'Counted twice?' : 'A receipt'}</p><h2>${esc(i.title)}</h2><p class="under">${esc(i.subtitle || '')}</p>${btn('Look and file it', tool('review', i.key), 'k full')}</div>`).join('')}</div>` : clear('All filed', 'Receipts from your email and photos wait here.')}
+      ${sec(snap.summary.total ? `${many(snap.summary.total, 'thing')} to file` : 'Receipts', snap.summary.total > 1 ? `<button type="button" ${to('receipts')}>See all</button>` : '')}
+      ${snap.items.length ? `<div class="rail">${snap.items.slice(0, 8).map((i) => `<div class="slip"><p class="sm">${i.kind === 'label' ? 'A postage label' : i.kind === 'double' ? 'Counted twice?' : 'A receipt'}</p><h2>${esc(i.title)}</h2><p class="under">${esc(i.subtitle || '')}</p>${btn('Look and file it', to('receipt', i.key), 'k full')}</div>`).join('')}</div>` : clear('All filed', 'Receipts from your email and photos wait here.')}
       <div class="acts">${btn(`${ic('camera')}Snap a receipt`, to('snap'), 'w')}</div>
       ${sec('Also here')}${list([
     row({ t: 'Invoices', d: invoiceWords(), pic: mark('doc'), act: to('invoices') }),
     row({ t: 'Artists', d: owed.length ? `You owe ${moneys(artistSum)}` : 'Nobody is waiting to be paid', pic: mark('person'), act: to('artists') }),
   ])}
-      <div class="apps under1">${app('Tax Centre', 'tax', to('page', 'taxcenter'))}${app('Card payments', 'card', to('page', 'reconcile'))}${app('Receipts', 'slip', to('page', 'receipts'))}${app('Costs of a book', 'scale', to('pick', 'expenses'))}${app('Every sale', 'chart', to('history'))}${app('Pay codes', 'qr', to('page', 'qrcodes'))}</div>`,
+      <div class="apps under1">${app('Tax Centre', 'tax', to('page', 'taxcenter'))}${app('Card payments', 'card', to('page', 'reconcile'))}${app('Receipts', 'slip', to('receipts'))}${app('Costs of a book', 'scale', to('pick', 'expenses'))}${app('Every sale', 'chart', to('history'))}${app('Pay codes', 'qr', to('page', 'qrcodes'))}</div>`,
   };
 }
 
@@ -44,7 +44,7 @@ export function invoices() {
     return { bookId, inv, left, state };
   })).sort((a, b) => String(b.inv.date || '').localeCompare(String(a.inv.date || '')));
 }
-const codeOn = (/** @type {any} */ inv) => invoiceCurrencyCode(inv) || 'CAD';
+export const codeOn = (/** @type {any} */ inv) => invoiceCurrencyCode(inv) || 'CAD';
 /** What is still owed, by currency. @param {ReturnType<typeof invoices>} rows */
 function owedOn(rows) {
   /** @type {Record<string, number>} */
@@ -70,7 +70,7 @@ export function invoicesScreen() {
       ${all.length ? chips('invoices', [['open', 'Waiting', open.length], ['draft', 'Not sent', all.filter((r) => r.state === 'draft').length], ['paid', 'Paid'], ['all', 'All']], open.length ? 'open' : 'all') : ''}
       ${list(shown.slice(0, 120).map(({ bookId, inv, left, state }) => row({
     t: inv.storeName || inv.num || 'An invoice', d: [inv.num, state === 'late' || state === 'open' ? (inv.dueDate ? `${state === 'late' ? 'late since' : 'due'} ${shortDate(inv.dueDate)}` : 'no due date') : WORD[state].toLowerCase()].filter(Boolean).join(', '), warn: state === 'late',
-    pic: coverOf(bookId, 'th'), end: esc(money(state === 'paid' || state === 'off' ? Number(inv.total) || 0 : left, codeOn(inv))), act: tool('see-invoice', bookId, String(inv.id)),
+    pic: coverOf(bookId, 'th'), end: esc(money(state === 'paid' || state === 'off' ? Number(inv.total) || 0 : left, codeOn(inv))), act: to('invoice', String(inv.id)),
   })), 'None of these.')}
       <div class="acts">${btn(`${ic('plus')}Write one`, to('shops'), 'w')}</div><p class="sm pad">An invoice starts from a shop: open the shop, then Ask for it.</p>`,
   };
@@ -86,7 +86,7 @@ export function artistsScreen() {
   for (const a of owed) sum[a.code] = roundCents((sum[a.code] || 0) + a.pay);
   const line = (/** @type {(typeof all)[number]} */ a) => {
     const sum = a.pay || a.back;
-    return row({ t: a.name, d: BOOKS[a.id].title, pic: coverOf(a.id, 'th'), end: sum > 0.004 ? esc(money(sum, a.code)) : '', small: a.pay ? 'to pay them' : a.back ? 'they owe you' : a.set ? 'Even' : 'No share set', act: to('page', `dashboard/${a.id}`) });
+    return row({ t: a.name, d: BOOKS[a.id].title, pic: coverOf(a.id, 'th'), end: sum > 0.004 ? esc(money(sum, a.code)) : '', small: a.pay ? 'to pay them' : a.back ? 'they owe you' : a.set ? 'Even' : 'No share set', act: to('artist', a.id) });
   };
   return {
     hd: pageTop('Artists'),

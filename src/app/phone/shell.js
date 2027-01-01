@@ -169,3 +169,5 @@ export function say(text, more = {}) {
 }
 export function hush() { undo = null; if (root) part('.told').classList.remove('on'); }
 export function takeUndo() { const run = undo; hush(); run?.(); }
+/** Something was written down: say so, with the app's own way back from it. @param {string} text @param {(() => void) | undefined} undo */
+export const saved = (text, undo) => say(text, undo ? { undo: () => { undo(); redraw(); say('Taken back'); } } : {});

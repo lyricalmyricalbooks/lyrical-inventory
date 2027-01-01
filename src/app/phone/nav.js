@@ -9,7 +9,7 @@ const KEEP = 7;
 export const HOME = '#m/today';
 const TABS = new Set(['today', 'books', 'shops', 'money']);
 /** These come up from the bottom, over what was there, and have a cross in place of the arrow. */
-const RISES = new Set(['sell', 'charge', 'sold', 'count', 'visit', 'send']);
+const RISES = new Set(['sell', 'charge', 'sold', 'count', 'visit', 'send', 'payout']);
 
 /** @param {string} hash @returns {Place | null} null for an address that isn't the phone app's */
 export function placeFrom(hash) {

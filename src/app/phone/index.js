@@ -11,11 +11,15 @@ import { followPage as follow, pressed, showPage, stopFollowing } from './frame.
 import { bookScreen, booksScreen, bookSheet, countScreen, countSheet } from './books.js';
 import { history, saleSheet } from './history.js';
 import { S, btn, ic, pageTop, tabTop, tool } from './kit.js';
+import { artistLinkSheet, artistScreen, artistSheet, heldSheet, payoutScreen, payoutSheet, statementSheet } from './artist.js';
+import { invoiceHoldSheet, invoicePaidSheet, invoiceScreen, invoiceSheet } from './invoice.js';
 import { artistsScreen, invoicesScreen, moneyScreen, snapScreen } from './money.js';
 import { fairsScreen, moreScreen, reorderScreen } from './more.js';
 import { emailBookSheet, emailOrderSheet, ordersScreen } from './orders.js';
 import { back, backTo, go, hashOf, startNav, stopNav, top } from './nav.js';
 import * as press from './press.js';
+import * as pressMoney from './press-money.js';
+import { receiptScreen, receiptsScreen } from './to-file.js';
 import { basket, cashSheet, charge, closeDay, priceSheet, qrSheet, registerSheet, sell, sold } from './sell.js';
 import { mount, mounted, paint, redraw, redrawSoon, sheetGone, showSheet, unmount } from './shell.js';
 import { afterSheet, askSheet, newShopSheet, paidSheet, sendScreen, sendToSheet, shopScreen, shopsScreen, shopSheet, visitScreen, visitSheet, whichSheet } from './shops.js';
@@ -32,12 +36,14 @@ const SCREENS = {
   shop: shopScreen, visit: visitScreen, send: sendScreen,
   history, add: addScreen, pick: pickScreen, more: moreScreen, reorder: reorderScreen, fairs: fairsScreen,
   invoices: invoicesScreen, artists: artistsScreen, snap: snapScreen, orders: ordersScreen,
+  invoice: invoiceScreen, artist: artistScreen, payout: payoutScreen, receipts: receiptsScreen, receipt: receiptScreen,
   page: () => ({ hd: pageTop(''), raw: '' }),
 };
 /** @type {Record<string, (...args: any[]) => Sheet>} */
 const SHEETS = {
   sale: saleSheet, register: registerSheet, cash: cashSheet, qr: () => qrSheet(redrawSoon), price: priceSheet, count: countSheet, book: bookSheet, 'send-to': sendToSheet,
   shop: shopSheet, which: whichSheet, visit: visitSheet, 'new-shop': newShopSheet, 'got-paid': paidSheet, ask: askSheet, after: afterSheet, 'email-book': emailBookSheet, 'email-order': emailOrderSheet,
+  invoice: invoiceSheet, 'inv-hold': invoiceHoldSheet, 'inv-paid': invoicePaidSheet, artist: artistSheet, payout: payoutSheet, held: heldSheet, statement: statementSheet, 'artist-link': artistLinkSheet,
 };
 
 /** The books aren't here yet: say so, rather than that there are none. @param {string} tab @returns {Screen} */
@@ -141,6 +147,8 @@ function wireDeck(root) {
   listen(root, 'pointerup', end); listen(root, 'pointercancel', end);
 }
 
+/** The ones a file of buttons gives to the page: each is called phoneSomething. @param {Record<string, any>} file */
+const byName = (file) => Object.fromEntries(Object.entries(file).filter(([name]) => name.startsWith('phone')));
 const pageNames = () => ({
   openPhoneScreen: press.openPhoneScreen, openPhoneTab: press.openPhoneTab, openPhoneSheet: press.openPhoneSheet, closePhoneSheet: press.closePhoneSheet, closePhoneScreen: press.closePhoneScreen,
   openPhoneAgain: press.openPhoneAgain, openPhoneDesk: press.openPhoneDesk, openPhoneTool: press.openPhoneTool, openPhoneReceipts: press.openPhoneReceipts,
@@ -148,6 +156,7 @@ const pageNames = () => ({
   showPhoneCart: press.showPhoneCart, showPhonePrice: press.showPhonePrice, showPhoneFailed: press.showPhoneFailed, showPhoneLater: press.showPhoneLater, showPhoneWebsiteSales: press.showPhoneWebsiteSales, showPhoneCountAll: press.showPhoneCountAll,
   phoneUndo: press.phoneUndo, phoneCharge: press.phoneCharge, phoneUndoSale: press.phoneUndoSale, phoneVoidSale: press.phoneVoidSale, phoneShopSold: press.phoneShopSold, phoneSendBooks: press.phoneSendBooks,
   phoneShopPaid: press.phoneShopPaid, phoneAddShop: press.phoneAddShop, phoneCountDone: press.phoneCountDone, phoneEmailOrder: press.phoneEmailOrder, phoneHideOrder: press.phoneHideOrder, phoneFairPack: press.phoneFairPack, phoneFairTick: press.phoneFairTick,
+  ...byName(pressMoney),
 });
 /** For tests. */
 export const inside = { go, back, hashOf, showSheet, SCREENS, SHEETS };

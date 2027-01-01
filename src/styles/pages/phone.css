@@ -489,7 +489,9 @@
 .ph .cam .paper { transform: rotate(-3deg); }
 .ph .scr.black label.b.k { background: var(--ph-cream); color: var(--ph-ink); }
 .ph .scr.black label.b.i { background: var(--ph-night-tile); color: var(--ph-cream); }
-/* A printed cover. The inventory app keeps no photos of the books. */
+/* A cover: the book's photo where the website has sent one, and otherwise drawn from its title. */
+.ph .cvr { position: relative; }
+.ph .cvr img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
 .ph .shelf .t, .ph .row .d { overflow-wrap: anywhere; }
 .ph .acts + .list, .ph .acts + .card, .ph .shelf + .list, .ph .acts + .note2 { margin-top: 10px; }
 .ph .cvr { display: flex; align-items: flex-end; overflow: hidden; flex: none; background: var(--os-sky); color: var(--os-on-colour); }
@@ -509,6 +511,42 @@
 .ph .hero.cvr h1 { font-size: clamp(30px, 9.6vw, 40px); overflow-wrap: anywhere; }
 .ph .cvr.wide { display: none; }
 .ph .pile.xl .cvr b { display: block; font-size: 13px; padding: 9px; }
+/* Forms, sums and figures on the screens for invoices, artists, tax, shipping and the bank. */
+.ph .fld select, .ph .fld textarea { width: 100%; min-height: 56px; margin: 0; border: 0; box-shadow: none; border-radius: var(--r-mid); background: var(--tile); color: var(--ink); padding: 0 16px; font-size: var(--ph-f17); }
+.ph .fld select { appearance: none; height: 56px; padding-right: 40px; background-image: linear-gradient(45deg, transparent 50%, var(--second) 50%), linear-gradient(-45deg, transparent 50%, var(--second) 50%); background-size: 7px 7px; background-position: right 22px center, right 15px center; background-repeat: no-repeat; text-overflow: ellipsis; }
+.ph .fld textarea { padding: 15px 16px; resize: none; line-height: 1.4; }
+.ph .sheet .fld select, .ph .sheet .fld textarea, .ph .card .fld input, .ph .card .fld select, .ph .card .fld textarea { background-color: var(--inset); }
+.ph .fld small { display: block; font-size: 14px; color: var(--second); margin: 6px 4px 0; }
+.ph .fld input[type="date"] { appearance: none; text-align: left; }
+.ph .fld input::-webkit-date-and-time-value { text-align: left; }
+.ph .half { display: flex; gap: 10px; }
+.ph .half > * { flex: 1; }
+.ph .kv > div { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; font-size: 15px; color: var(--second); }
+.ph .kv b { color: var(--ink); font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ph .kv .tt { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 13px; font-size: var(--ph-f17); color: var(--ink); font-weight: 600; }
+.ph .kv .tt b { font-weight: 700; }
+.ph .nums { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.ph .nums > * { flex: 1 1 30%; background: var(--tile); border-radius: var(--r-card); padding: 15px 14px 14px; text-align: left; }
+.ph .nums.h > * { flex-basis: 38%; }
+.ph .nums b { display: block; font-size: clamp(19px, 6vw, 24px); line-height: 1.05; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.ph .nums span { display: block; font-size: 13px; line-height: 1.3; color: var(--second); margin-top: 5px; }
+.ph .card + .nums, .ph .nums + .card, .ph .nums + .list { margin-top: 10px; }
+.ph .bars2 { display: flex; align-items: flex-end; gap: 4px; margin-top: 18px; height: 112px; }
+.ph .bars2 button { flex: 1; min-width: 0; height: 112px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 7px; font-size: 12.5px; color: var(--second); overflow: hidden; }
+.ph .bars2 i { display: block; width: 100%; max-width: 30px; border-radius: var(--r-tiny); background: var(--inset); }
+.ph .bars2 [aria-pressed=true] { color: var(--ink); font-weight: 600; }
+.ph .bars2 [aria-pressed=true] i { background: var(--ink); }
+.ph .paper.wide { width: 100%; border-radius: var(--r-small); padding: 22px 20px; font-size: 14px; margin-bottom: 10px; }
+.ph .paper.wide h3 { text-align: left; font-size: 19px; }
+.ph .paper.wide div { gap: 14px; }
+.ph .paper.wide span:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ph .paper.wide .ln0 { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--ph-dash); }
+.ph .paper .qr1 { display: block; width: 112px; height: 112px; margin: 16px auto 4px; }
+.ph .paper .qr1 svg { display: block; width: 100%; height: 100%; }
+.ph .apps + .list, .ph .apps + .card { margin-top: 10px; }
+.ph .acts.tight { margin-top: 12px; }
+.ph .said { white-space: pre-wrap; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
+.ph .shot { display: block; width: 100%; border-radius: var(--r-mid); }
 @media (prefers-reduced-motion: reduce) { .ph, .ph * { animation: none !important; transition: none !important; } }
 
 /* While the phone app is on, the old page stays behind it and its own bars are gone. */

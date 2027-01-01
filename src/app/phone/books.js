@@ -3,7 +3,7 @@ import { BOOKS, states } from '../../core/store.js';
 import { on } from '../../lib/actions.js';
 import { calculateBreakEven } from '../../lib/breakeven.js';
 import { recognizedRevenueOf } from '../../features/dashboard.js';
-import { S, btn, big, cover, coverOf, esc, ic, initials, keys, list, many, mark, money, note, opts, pageTop, row, sec, seg, sheet, tabTop, to, toneOf, tool } from './kit.js';
+import { S, btn, big, cover, coverOf, esc, ic, initials, keys, list, many, mark, money, note, opts, pageTop, photo, row, sec, seg, sheet, tabTop, to, toneOf, tool } from './kit.js';
 import { codeOf, counts, shops, titles, whereCopiesWent } from './shelf.js';
 
 /** @returns {import('./kit.js').Screen} */
@@ -30,7 +30,7 @@ export function booksScreen() {
 export function bookScreen(id) {
   const b = BOOKS[id], s = states[id];
   if (!b || !s) return { hd: pageTop(''), bd: note('This book isn’t here any more.') };
-  const c = counts(id), code = codeOf(id), where = whereCopiesWent(id), total = Math.max(1, c.here + c.inShops + c.sold);
+  const pic = photo(b), c = counts(id), code = codeOf(id), where = whereCopiesWent(id), total = Math.max(1, c.here + c.inShops + c.sold);
   const wide = (/** @type {number} */ n) => `style="width:${(n / total * 100).toFixed(1)}%"`;
   const shelves = shops().filter((x) => x.parts.some((p) => p.bookId === id && (Number(p.st.outstanding) || 0) > 0));
   // What has come in for this book, and what its author is still holding, as on the book's own page.
@@ -40,14 +40,14 @@ export function bookScreen(id) {
   return {
     cls: 'bk',
     hd: pageTop('', `<button type="button" class="rb" ${sheet('book', id)} aria-label="More">${ic('dots')}</button>`),
-    bd: `<div class="hero cvr is-${toneOf(b)}"><h1>${esc(b.title)}</h1></div><div class="lift"><p class="sub by">${esc([b.author, b.listPrice ? money(b.listPrice, code) : ''].filter(Boolean).join(', '))}</p>
+    bd: `<div class="hero cvr is-${toneOf(b)}">${pic || `<h1>${esc(b.title)}</h1>`}</div><div class="lift">${pic ? `<h1>${esc(b.title)}</h1>` : ''}<p class="sub by">${esc([b.author, b.listPrice ? money(b.listPrice, code) : ''].filter(Boolean).join(', '))}</p>
       <div class="three"><div><b${c.low ? ' class="warn"' : ''}>${c.here}</b><span class="sm">Here</span></div><div><b>${c.inShops}</b><span class="sm">In shops</span></div><div><b>${c.sold}</b><span class="sm">Sold</span></div></div>
       <div class="split" aria-hidden="true"><i class="a" ${wide(c.here)}></i><i class="c" ${wide(c.inShops)}></i><i class="z" ${wide(c.sold)}></i></div>${went ? `<p class="sm in1">${esc(went)}</p>` : ''}
       <div class="acts">${btn('Count', to('count', id), 'w s')}${btn('Send to a shop', sheet('send-to', id), 'w s', !c.here)}</div>
       ${shelves.length ? `${sec('Where they are')}${list(shelves.map((x) => row({ t: x.name, d: x.city, pic: `<span class="av">${initials(x.name)}</span>`, end: String(x.parts.filter((p) => p.bookId === id).reduce((n, p) => n + (Number(p.st.outstanding) || 0), 0)), act: to('shop', x.key) })))}` : ''}
       ${sec('Money')}<div class="card"><div class="big mid1">${esc(money(made, code))}</div><p class="sm">has come in for it so far</p>${be ? `<div class="prog"><i style="width:${Math.min(100, Math.round(made / cost * 100))}%"></i></div><p class="sm">${be.broken ? `It has paid for its ${esc(money(cost, code))} printing` : `${esc(money(be.remaining, code))} until it pays for its printing`}</p>` : ''}</div>
       ${sec('Everything about it')}${list([
-    row({ t: 'Artist’s share and payouts', act: to('page', `dashboard/${id}`), lo: true }),
+    row({ t: 'Artist’s share and payouts', act: to('artist', id), lo: true }),
     row({ t: 'Every sale', act: to('page', `history/${id}`), lo: true }),
     row({ t: 'Costs', act: to('page', `expenses/${id}`), lo: true }),
     row({ t: 'Shops and invoices', act: to('page', `consignment/${id}`), lo: true }),

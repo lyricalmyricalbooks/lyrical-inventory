@@ -4,6 +4,7 @@ import { BOOKS, BOOK_LIST } from '../../core/store.js';
 import { now, on } from '../../lib/actions.js';
 import { escapeHtml as esc } from '../../lib/html.js';
 import { fmt, fmtWhole } from '../../lib/money.js';
+import { coverPhoto } from '../../features/website-link.js';
 import { PICTURES } from './icons.js';
 
 export { esc };
@@ -44,11 +45,13 @@ export const tool = (what, ...args) => on.click('openPhoneTool', what, ...args);
 const TONES = ['sky', 'lilac', 'mint', 'apricot'];
 /** @param {{ id?: string } | undefined} book */
 export const toneOf = (book) => TONES[Math.max(0, BOOK_LIST.findIndex((b) => b.id === book?.id)) % TONES.length];
-/** A printed cover in one of the four soft colours: its title where there is room for it, else two letters. The inventory app keeps no photos of the books. @param {{ id?: string, title?: string } | undefined} book @param {string} [cls] */
+/** A cover: the book's photo, where the website has sent one, over a printed one in one of the four soft colours with its title, or two letters where there is no room. @param {{ id?: string, title?: string, isbn?: string } | undefined} book @param {string} [cls] */
 export function cover(book, cls = '') {
   const title = book?.title || '', two = title.split(/[\s_]+/).filter((w) => /^[\p{L}\p{N}]/u.test(w)).slice(0, 2).map((w) => [...w][0]).join('').toUpperCase();
-  return `<span class="cvr is-${toneOf(book)}${cls ? ` ${cls}` : ''}" aria-hidden="true"><b>${esc(title)}</b><i>${esc(two)}</i></span>`;
+  return `<span class="cvr is-${toneOf(book)}${cls ? ` ${cls}` : ''}" aria-hidden="true"><b>${esc(title)}</b><i>${esc(two)}</i>${photo(book)}</span>`;
 }
+/** @param {any} book */
+export const photo = (book) => { const url = coverPhoto(book); return url ? `<img src="${esc(url)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''; };
 /** @param {string} id @param {string} [cls] */
 export const coverOf = (id, cls) => cover(BOOKS[id], cls);
 /** @param {string[]} ids @param {string} [cls] */
@@ -103,10 +106,35 @@ export function typeKey(was, k, max) {
 }
 /** @param {string} label @param {string} key @param {string} [more] other attributes */
 export const field = (label, key, more = '') => `<label class="fld"><span>${label}</span><input id="ph-${key}" autocomplete="off" ${on.input('showPhoneTyped', key, now('value'))} value="${esc(S.typed[key] || '')}" ${more}></label>`;
+/** What is typed in a box, or what it started with. @param {string} key @param {string | number} [was] */
+export const typed = (key, was = '') => S.typed[key] ?? String(was);
+/** A box with something in it already: its type, what it starts with. @param {string} label @param {string} key @param {string | number} [was] @param {{ type?: string, mode?: string, place?: string, under?: string }} [how] */
+export const box = (label, key, was = '', { type = 'text', mode = '', place = '', under = '' } = {}) => `<label class="fld"><span>${label}</span><input id="ph-${esc(key)}" type="${type}" autocomplete="off"${mode ? ` inputmode="${mode}"` : ''}${place ? ` placeholder="${esc(place)}"` : ''} ${on.input('showPhoneTyped', key, now('value'))} ${on.change('openPhoneAgain')} value="${esc(typed(key, was))}">${under ? `<small>${under}</small>` : ''}</label>`;
+/** The same, for more than a line. @param {string} label @param {string} key @param {string} [was] @param {string} [place] */
+export const longBox = (label, key, was = '', place = '') => `<label class="fld"><span>${label}</span><textarea id="ph-${esc(key)}" rows="3" placeholder="${esc(place)}" ${on.input('showPhoneTyped', key, now('value'))}>${esc(typed(key, was))}</textarea></label>`;
+/** One of a list, with the phone's own picker. @param {string} label @param {string} key @param {([string, string] | string)[]} list @param {string} [was] */
+export const choose = (label, key, list, was = '') => `<label class="fld"><span>${label}</span><select id="ph-${esc(key)}" ${on.change('showPhoneChoice', key, now('value'))}>${list.map((o) => { const [v, t] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}"${(S.pick[key] ?? was) === v ? ' selected' : ''}>${esc(t)}</option>`; }).join('')}</select></label>`;
+/** What makes up a figure, a line each. A last one marked true is the sum. Ready-made text. @param {([string, string, boolean?] | false | null | undefined | '')[]} rows */
+export const sums = (rows) => `<div class="kv">${rows.map((r) => (r ? `<div${r[2] ? ' class="tt"' : ''}><span>${r[0]}</span><b>${r[1]}</b></div>` : '')).join('')}</div>`;
+/** Two to six figures side by side. Ready-made text. @param {[string, string, string?][]} list */
+export const figures = (list) => `<div class="nums${list.length === 4 || list.length === 2 ? ' h' : ''}">${list.map(([n, t, act]) => (act ? `<button type="button" ${act}><b>${n}</b><span>${t}</span></button>` : `<div><b>${n}</b><span>${t}</span></div>`)).join('')}</div>`;
+/** The three dots at the top right, for what is done less often. @param {string} act */
+export const dots = (act) => `<button type="button" class="rb" ${act} aria-label="More">${ic('dots')}</button>`;
+/** @param {string} t @param {string} icon @param {string} act @param {string} [d] */
+export const item = (t, icon, act, d = '') => row({ t, d, pic: ic(icon), act, lo: true });
+/** Bars you can press, the picked one's words above them. @param {string} key @param {{ name: string, short?: string, n: number, said: string }[]} bars @param {string} [under] */
+export function barChart(key, bars, under = '') {
+  const most = Math.max(1, ...bars.map((b) => b.n)), at = Math.min(bars.length - 1, Number(S.pick[key] ?? bars.length - 1)), now_ = bars[at];
+  if (!now_) return '';
+  return `<div class="card"><div class="big mid1" aria-live="polite">${now_.said}</div><p class="sm">${now_.name}${under ? `, ${under}` : ''}</p><div class="bars2">${bars.map((b, i) => `<button type="button" ${pick(key, String(i))} aria-pressed="${i === at}" aria-label="${b.name}, ${b.said}"><i style="height:${Math.max(5, Math.round(b.n / most * 84))}px"></i>${b.short || b.name.slice(0, 3)}</button>`).join('')}</div></div>`;
+}
 /** @param {string} title @param {string} under */
 export const clear = (title, under = '') => `<div class="clear"><span class="tick">${ic('check')}</span><div><h2>${title}</h2>${under ? `<p class="sm">${under}</p>` : ''}</div></div>`;
 /** @param {string} text @param {string} [tone] */
 export const note = (text, tone = '') => `<div class="note2${tone ? ` ${tone}` : ''}">${ic(tone === 'ok' ? 'check' : tone ? 'alert' : 'help')}<span>${text}</span></div>`;
+
+/** Something is on its way: grey where it will be. @param {string} what */
+export const loading = (what) => `<div class="wait" role="status"><span class="vh">${what}</span><i></i><i></i></div>`;
 
 const DAY = new Intl.DateTimeFormat('en-CA', { weekday: 'long' }), DATE = new Intl.DateTimeFormat('en-CA', { month: 'long', day: 'numeric' }), SHORT = new Intl.DateTimeFormat('en-CA', { month: 'short', day: 'numeric' });
 const TIME = new Intl.DateTimeFormat('en-CA', { hour: 'numeric', minute: '2-digit' });

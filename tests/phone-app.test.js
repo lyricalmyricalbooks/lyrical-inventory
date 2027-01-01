@@ -57,7 +57,7 @@ describe('every screen', () => {
   });
 
   const places = [['today'], ['books'], ['shops'], ['money'], ['sell'], ['book', 'harbour'], ['shop', 'driftwood books'], ['visit', 'driftwood books'], ['send', 'driftwood books'], ['count', 'tides'], ['history'], ['add'],
-    ['pick', 'expenses'], ['more'], ['reorder'], ['fairs'], ['invoices'], ['artists'], ['snap'], ['orders'], ['closeday']];
+    ['pick', 'expenses'], ['more'], ['reorder'], ['fairs'], ['invoices'], ['artists'], ['snap'], ['orders'], ['closeday'], ['invoice', 'inv1'], ['artist', 'harbour'], ['artist', 'tides'], ['payout', 'harbour'], ['receipts'], ['receipt', 'gone']];
   it.each(places)('%s %s opens', async (screen, arg = '') => {
     await open(screen, arg);
     expect(words()).not.toContain('This screen stopped working');
@@ -65,7 +65,8 @@ describe('every screen', () => {
     for (const b of topLayer().querySelectorAll('button')) expect((b.getAttribute('aria-label') || b.textContent).trim(), b.outerHTML.slice(0, 200)).not.toBe('');
   });
 
-  const sheets = [['register'], ['count'], ['book', 'harbour'], ['send-to', 'harbour'], ['shop', 'driftwood books'], ['which', 'edit-shop', 'driftwood books', 'Which?'], ['visit'], ['new-shop'], ['got-paid', 'driftwood books'], ['ask', 'driftwood books'], ['after', 'driftwood books'], ['sale', `Book Fair|POS-1|${today()}`], ['email-book']];
+  const sheets = [['register'], ['count'], ['book', 'harbour'], ['send-to', 'harbour'], ['shop', 'driftwood books'], ['which', 'edit-shop', 'driftwood books', 'Which?'], ['visit'], ['new-shop'], ['got-paid', 'driftwood books'], ['ask', 'driftwood books'], ['after', 'driftwood books'], ['sale', `Book Fair|POS-1|${today()}`], ['email-book'],
+    ['invoice', 'inv1'], ['inv-hold', 'inv1'], ['inv-paid', 'inv1'], ['artist', 'harbour'], ['payout', 'harbour', 'none'], ['held', 'harbour', 'none'], ['statement', 'harbour'], ['artist-link', 'harbour']];
   it.each(sheets)('the %s sheet opens', async (name, ...args) => {
     window.openPhoneSheet(name, ...args); await wait(60);
     expect(words(sheet())).not.toContain('Something went wrong');
@@ -156,6 +157,65 @@ describe('bookshops', () => {
     await press('Next: their first box', sheet()); await app.settle(); await wait(500);
     expect(words()).toContain('For Mill Road Books');
     expect(app.main.states.harbour.stores.at(-1)).toMatchObject({ name: 'Mill Road Books', rate: 35, outstanding: 0 });
+  });
+});
+
+describe('an invoice', () => {
+  it('is marked paid with its sales, and nothing twice', async () => {
+    const s = app.main.states.harbour;
+    s.invoices[0].items = [{ description: 'Harbour Lights', qty: 2, rate: 24, _ledgerId: 102 }]; s.ledger[1].invoiceId = 'inv1';
+    await open('invoice', 'inv1');
+    expect(words()).toContain('Driftwood Books'); expect(words()).toContain('late');
+    await press('They paid'); await press('They paid CA$48', sheet()); await app.settle(); await wait(300);
+    expect(s.invoices[0]).toMatchObject({ status: 'paid', paidMethod: 'E-transfer' });
+    expect(s.ledger.find((e) => e.id === 102).status).toBe('paid');
+    expect(s.stores[0].amountOwed).toBe(0);
+    expect(words()).toContain('Paid');
+    expect(s.hist.filter((h) => !h.voided)).toHaveLength(1);
+  });
+
+  it('holds off reminders until the day they promised, and undoes it', async () => {
+    await open('invoice', 'inv1'); window.openPhoneSheet('inv-hold', 'inv1'); await wait(60);
+    await press('In a week', sheet()); await press('Hold off', sheet()); await app.settle(); await wait(300);
+    expect(app.main.states.harbour.invoices[0].remindAfter).toMatch(/^\d{4}-\d\d-\d\d$/);
+    window.phoneUndo(); await app.settle(); await wait(100);
+    expect(app.main.states.harbour.invoices[0].remindAfter || '').toBe('');
+  });
+});
+
+describe('an artist', () => {
+  it('is paid part of what is owed, and the record comes off again', async () => {
+    await open('artist', 'harbour'); await open('payout', 'harbour');
+    const was = app.main.states.harbour.artistPayouts?.length || 0, el = topLayer().querySelector('input');
+    el.value = '5'; el.dispatchEvent(new Event('input', { bubbles: true }));
+    await press('Write it down'); await app.settle(); await wait(500);
+    const s = app.main.states.harbour;
+    expect(s.artistPayouts).toHaveLength(was + 1);
+    expect(s.artistPayouts.at(-1)).toMatchObject({ amount: 5, method: 'E-transfer', date: today() });
+    expect(words()).toContain('CA$5');
+    window.phoneUndo(); await app.settle(); await wait(200);
+    expect(s.artistPayouts).toHaveLength(was);
+  });
+
+  it('who still holds money for a copy they sold settles both sides in one go', async () => {
+    const s = app.main.states.harbour;
+    s.hist.push({ num: 'ART-1', chan: 'Direct', qty: 1, price: 40, date: today(), notes: '', artistPending: true });
+    s.artistTransfers = [{ id: 't1', num: 'ART-1', date: today(), qty: 1, price: 40, total: 40 }];
+    await open('artist', 'harbour');
+    expect(words()).toContain('What happened with the money?');
+    window.openPhoneSheet('held', 'harbour', 't1'); await wait(60);
+    await press('They kept their share and sent me mine', sheet()); await app.answerConfirm(true); await app.settle(); await wait(400);
+    expect(s.artistTransfers).toHaveLength(0);
+  });
+
+  it('keeps a payment link, and refuses something that isn’t one', async () => {
+    await open('artist', 'harbour'); window.openPhoneSheet('artist-link', 'harbour'); await wait(60);
+    const el = sheet().querySelector('input'); el.value = 'nope'; el.dispatchEvent(new Event('input', { bubbles: true }));
+    window.phoneArtistLink('harbour'); await wait(60);
+    expect(app.main.states.harbour.artistPaymentLink || '').toBe('');
+    el.value = 'https://pay.example.com/ada'; el.dispatchEvent(new Event('input', { bubbles: true }));
+    window.phoneArtistLink('harbour'); await app.settle(); await wait(200);
+    expect(app.main.states.harbour.artistPaymentLink).toBe('https://pay.example.com/ada');
   });
 });
 

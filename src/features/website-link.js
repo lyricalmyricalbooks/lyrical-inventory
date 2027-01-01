@@ -1696,6 +1696,25 @@ export function websiteSearchSources() {
   return { shopBooks, orders };
 }
 
+/** The list the website last sent, which `coverPhoto` has read. @type {any} */
+let _photosFrom = null;
+/** @type {Map<string, string>} */
+let _photos = new Map();
+/** A book's photo, where the website has sent one: for the edition linked to it, or one with the same ISBN. Empty when there is none. @param {any} book */
+export function coverPhoto(book) {
+  if (!_link.catalog || !book) return '';
+  if (_photosFrom !== _link.catalog) {
+    _photosFrom = _link.catalog; _photos = new Map();
+    const keep = (/** @type {string} */ key, /** @type {any} */ raw) => { const url = photoAddress(raw?.cover); if (key && url && !_photos.has(key)) _photos.set(key, url); };
+    for (const b of _link.catalog.linked || []) keep(`id:${b?.inventoryBookId}`, b);
+    for (const b of [...(_link.catalog.linked || []), ...(_link.catalog.books || [])]) { const isbn = bareIsbn(b?.isbn); if (isbn) keep(`isbn:${isbn}`, b); }
+  }
+  const isbn = bareIsbn(book.isbn);
+  return _photos.get(`id:${book.id}`) || (isbn && _photos.get(`isbn:${isbn}`)) || '';
+}
+const bareIsbn = (/** @type {any} */ v) => String(v || '').replace(/[^0-9Xx]/g, '').toUpperCase();
+const photoAddress = (/** @type {any} */ v) => { const s = String(v || '').trim(); return /^https:\/\/[^\s"'<>]+$/i.test(s) || s.startsWith(`${location.origin}/`) ? s : ''; };
+
 // ── For the app switcher ───────────────────────────────────────────────────
 
 /**

@@ -34,9 +34,10 @@ import { S, many, typeKey } from './kit.js';
 import { packMore, tickOff } from './more.js';
 import { back, backTo, closeSheet, go, hashOf, sheetIsOpen, top } from './nav.js';
 import { chargeIn, newCode, recordSale, sellList, takeBackLast, usePrice } from './sell.js';
-import { redraw, redrawList, redrawSoon, say, scrollToTop, showSheet, takeUndo, whenAt } from './shell.js';
+import { redraw, redrawList, redrawSoon, saved, say, scrollToTop, showSheet, takeUndo, whenAt } from './shell.js';
 import { saveBox, savePaid, saveShop, saveSold } from './shops.js';
 import { counts, titles } from './shelf.js';
+import { MONEY_TOOLS } from './press-money.js';
 import { putOff } from './today.js';
 
 const here = () => top()?.place.screen || '';
@@ -79,6 +80,7 @@ const onRecord = (pair, run, list = 'stores') => { const { bookId, id } = inTwo(
 
 /** @type {Record<string, (...args: any[]) => void>} */
 const TOOLS = {
+  ...MONEY_TOOLS,
   search: () => openAppSearch(),
   'quick-log': () => { void quickLogFeature.call('openQuickLog'); },
   notifications: () => openNotificationsPanel(),
@@ -93,7 +95,6 @@ const TOOLS = {
   'edit-book': (id, field) => inBook(id, () => { if (field) openEditBookField(id, field); else openEditBookModal(id); }),
   'to-author': (id) => inBook(id, () => openStockTransferModal()),
   'sell-one': (id) => { posUpdateQty(id, 1); go(hashOf('charge')); },
-  'see-invoice': (bookId, id) => inBook(bookId, () => { const inv = (states[bookId]?.invoices || []).find((/** @type {any} */ i) => String(i?.id) === id); if (inv) screens.viewInvoice(inv.id); }),
   'box-for': (key, bookId) => { S.tray[`send:${key}`] = { [bookId]: 1 }; go(hashOf('send', key)); },
   refill: (key) => { S.tray[`send:${key}`] = { ...S.tray[`refill:${key}`] }; go(hashOf('send', key)); },
   'return-shop': (pair) => onRecord(pair, openRet),
@@ -106,7 +107,7 @@ const TOOLS = {
     const { bookId } = inTwo(pair, 'stores');
     onRecord(pair, (id) => {
       const next = askTarget(states[bookId], invoicesForBook(states, BOOK_LIST, bookId, isTestBookId).map((r) => r.inv), id);
-      if (next.to === 'invoice') screens.viewInvoice(next.id); else screens.openCreateInvoice(id);
+      if (next.to === 'invoice') go(hashOf('invoice', String(next.id))); else screens.openCreateInvoice(id);
     });
   },
   // An email that names no book counts for the one on screen, so the book is picked first, as on the desktop page.
@@ -186,8 +187,6 @@ export function showPhoneCountAll() {
 // ── Saving ─────────────────────────────────────────────
 
 export const phoneUndo = () => takeUndo();
-/** @param {string} text @param {(() => void) | undefined} undo */
-const saved = (text, undo) => say(text, undo ? { undo: () => { undo(); redraw(); say('Taken back'); } } : {});
 
 /** @param {string} method @param {boolean} [printedQr] */
 export function phoneCharge(method, printedQr = false) {

@@ -21,7 +21,7 @@ export function moreScreen() {
       ${sec('Every day')}<div class="apps">${app('To-do', 'tally', to('page', 'todo'), waiting().length)}${app('Notifications', 'bell', tool('notifications'))}${app('History', 'history', to('history'))}${app('Add a sale', 'pencil', to('add'))}${app('Pay codes', 'qr', to('page', 'qrcodes'))}${app('Fairs', 'bag', to('fairs'))}</div>
       ${sec('Books and shops')}<div class="apps">${app('What to reprint', 'box', to('reorder'))}${page('BookNet', 'barn', 'booknet')}${app('Invoices', 'doc', to('invoices'))}${app('Artists', 'person', to('artists'))}${app('Open call', 'flag', to('pick', 'opencall'))}${page('All books', 'layers', 'all-overview')}</div>
       ${sec('Online')}<div class="apps">${app('Website orders', 'globe', to('orders'))}${page('Shipping', 'truck', 'shipping')}${page('Customers', 'people', 'customers')}${page('Web numbers', 'chart', 'webanalytics')}${page('Assistant', 'spark', 'intel')}</div>
-      ${sec('Money')}<div class="apps">${page('Tax Centre', 'tax', 'taxcenter')}${page('Card payments', 'card', 'reconcile')}${page('Receipts', 'slip', 'receipts')}</div>
+      ${sec('Money')}<div class="apps">${page('Tax Centre', 'tax', 'taxcenter')}${page('Card payments', 'card', 'reconcile')}${app('Receipts', 'slip', to('receipts'))}</div>
       ${sec('The app')}${list([
     `<a class="row wr" href="${esc(websiteAdmin())}" target="lm-website-admin" rel="noopener">${mark('globe')}<span class="m"><span class="t">Website admin</span><span class="d">Orders, pages and customers</span></span>${ic('link', 'g')}</a>`,
     row({ t: 'Settings', d: 'Google Sheet, prices, the assistant', pic: mark('sliders'), act: to('page', 'sheets') }),

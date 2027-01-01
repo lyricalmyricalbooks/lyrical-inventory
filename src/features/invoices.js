@@ -1405,6 +1405,8 @@ export async function deleteInvoice(id = invoiceCtx?.editingId, { asked = false 
 
 // ── invoice view (printable) ────────────────────────────────────────────
 export let currentViewInvoiceId = null;
+/** The one the buttons below act on, for a screen that shows an invoice its own way. @param {any} id */
+export function pointAtInvoice(id) { currentViewInvoiceId = id; }
 
 // What each title on this invoice is worth — the publisher's own breakdown of a
 // bill the shop pays as one amount. Shown above the invoice preview and left off
