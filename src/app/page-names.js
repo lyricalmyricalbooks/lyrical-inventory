@@ -242,6 +242,18 @@ import { deactivateStripePaymentLink, isDynamicStripeLink, maybeAutoPayInvoiceFo
 export function startPageNames() {
   // Screens that load on demand put a stand-in under each name until they arrive, then their own functions in its place.
   for (const screen of [openCallScreen, intelScreen, inventoryValuationTools, sheetsTab, shippingScreen, taxCentre, receipts]) exposeToPage(screen.stubs);
+  nameShell();
+  nameBooks();
+  nameMoney();
+  // These are put on window where they are written.
+  allowOnPage([
+    'approveSubmission', 'backfillGratuityExpenses', 'clearHistChanFilter', 'drillToChannel', 'recheckIntegration', 'rejectSubmission',
+    'setManualMode', 'toggleGratuityExpense', 'tryGoogleLogin', 'updateGratuityExpenseHint', 'updateGratuitySourceHint',
+  ]);
+}
+
+/** Saving, signing in, pop-ups, menus and the pages themselves. */
+function nameShell() {
   exposeToPage({ saveState });
   exposeToPage({ loadCatalog, ownersFromBooks, saveCatalogWithDeletions });
   exposeToPage({ fetchHistoricalRate, fetchLiveRate });
@@ -294,6 +306,10 @@ export function startPageNames() {
     shipNewOrderFromAlert, switchBigCartelSubTab, syncBigCartelShippingPaid, testBigCartelConnection, toggleBigCartelAutoRecord,
     toggleBigCartelGapPanel, toggleBigCartelOrderNotify, triggerBigCartelShippingSync,
   });
+}
+
+/** Books, stores, customers and authors. */
+function nameBooks() {
   exposeToPage({ deleteBook, renderCatalogList });
   exposeToPage({ onCurrencyModeChange, onCurrencyRateModeChange, refreshCurrencyPreview, restateBookCurrency });
   exposeToPage({
@@ -364,6 +380,10 @@ export function startPageNames() {
   exposeToPage({ updateHeader });
   exposeToPage({ closeHeaderMenus, closeSideAccount, toggleHeaderMenu, toggleSideAccount });
   exposeToPage({ renderConsignHistRow, renderHist, showAllHist, showMoreHist });
+}
+
+/** Invoices, the till, Stripe, Google Sheets and the Tax Centre. */
+function nameMoney() {
   exposeToPage({
     addInvoiceBookLine, addInvoiceItem, applyDiscountPreset, applyInvoiceDueTerm, buildInvoiceEmailHTML, buildStandaloneInvoiceHTML,
     collectInvoicePaperCss, copyInvoiceEmailToClipboard, copyInvoicePayLink, createStripePaymentLinkForInvoice,
@@ -461,9 +481,4 @@ export function startPageNames() {
     applyAll, applyOne, cancelOrder, fetchOrders, getAllAppliedIds, getScanMemory, reapplyOne, renderOrders, restoreOrder, saveScanMemory,
     unapplyOne,
   });
-  // These are put on window where they are written.
-  allowOnPage([
-    'approveSubmission', 'backfillGratuityExpenses', 'clearHistChanFilter', 'drillToChannel', 'recheckIntegration', 'rejectSubmission',
-    'setManualMode', 'toggleGratuityExpense', 'tryGoogleLogin', 'updateGratuityExpenseHint', 'updateGratuitySourceHint',
-  ]);
 }

@@ -350,21 +350,7 @@ export async function _runReceiptScan(cfg) {
       catEl.dataset.scanPicked = '1';
     }
 
-    // Writing `.value` fires nothing, so both forms' FX preview kept showing
-    // the previous receipt's conversion until the user touched a field.
-    for (const id of [cfg.curId, cfg.amountId, cfg.descId, cfg.dateId, cfg.catId, cfg.refId]) {
-      const el = id && $(id);
-      if (!el) continue;
-      el.dispatchEvent(new Event('input', { bubbles: true }));
-      el.dispatchEvent(new Event('change', { bubbles: true }));
-      el.classList.add('tc-field-extracted');
-      setTimeout(() => el.classList.remove('tc-field-extracted'), 2200);
-    }
-    // The Tax Centre's description box re-categorises by keyword as it is
-    // typed into, and the input event above counts as typing — so "Google
-    // Ads" read and filed as Marketing was quietly refiled as Software by the
-    // word "google". What the scan chose stands.
-    if (chosenCategory && catEl.value !== chosenCategory) catEl.value = chosenCategory;
+    tellTheForm(cfg, catEl, chosenCategory);
 
     if (!applied.length) {
       showToast('⚠ Could not read that receipt — try a sharper, straighter photo', 'err');
@@ -387,49 +373,7 @@ export async function _runReceiptScan(cfg) {
     if (dateConcern) explained.add('date');
     if (cur && !cur.ok) explained.add('currency');
     const unexplained = [...aiUnsure].filter(f => !explained.has(f) && cfg[RECEIPT_SCAN_FIELD_IDS[f]] && $(cfg[RECEIPT_SCAN_FIELD_IDS[f]]));
-    const checks = scanReadChecks({
-      math,
-      dateConcern,
-      date,
-      duplicate: _scanLedgerDuplicate(cfg.dest, { date, amount, currency }),
-      rule: rule && chosenCategory === rule.category ? rule.rule : null,
-      habit: habit && chosenCategory === habit.category ? habit : null,
-      habitOverrode: !!habit && chosenCategory === habit.category && habit.category !== aiCategory,
-      vendor,
-      currency,
-      home: _receiptScanHome(cfg.dest),
-      currencyAdded: cur?.added ? cur.code : '',
-      currencyRefused: cur && !cur.ok ? cur.code : '',
-      missing: missing.map(w => RECEIPT_SCAN_FIELD_WORDS[w]),
-      unsure: unexplained.map(f => RECEIPT_SCAN_FIELD_WORDS[f]),
-      lowConfidence: lowConf,
-      formatDate: fmtD,
-    });
-    const unsure = new Set([...aiUnsure, ...explained]);
-    if (lowConf) { unsure.add('amount'); unsure.add('date'); }
-    for (const field of unsure) {
-      const el = cfg[RECEIPT_SCAN_FIELD_IDS[field]] && $(cfg[RECEIPT_SCAN_FIELD_IDS[field]]);
-      if (el) _markReceiptScanField(el);
-    }
-    _renderReceiptScanReview(cfg, {
-      checks,
-      addsUp: math.status === 'adds-up',
-      currency,
-      tax: _parseReceiptAmount(parsed.tax),
-      // Shown in the summary only where the form has nowhere to put it.
-      reference: refEl ? '' : String(parsed.reference || '').trim(),
-      fromMemory: !!parsed.fromMemory,
-    });
-
-    // The old blanket "✓ Receipt data extracted" fired even when three of four
-    // fields were empty, which is exactly when the user needed to look.
-    // It agrees with the summary: never "✓" while the summary asks for a look.
-    const needsLook = warnings.length || lowConf || checks.some(c => c.tone === 'warn');
-    showToast(
-      `${needsLook ? '⚠' : '✓'} Read ${applied.join(', ')}${warnings.length ? ` · check ${warnings.join(', ')}` : ''}${lowConf ? ' · low confidence' : ''}${parsed.fromMemory ? ' · remembered from an earlier scan' : ''}${needsLook && cfg.resultId && $(cfg.resultId) ? ' · see the summary under the scan button' : ''}`,
-      needsLook ? 'warn' : 'ok',
-      needsLook ? 4200 : 2800
-    );
+    showScanResult({ cfg, parsed, applied, warnings, vendor, amount, date, cur, rule, habit, aiCategory, chosenCategory, refEl, lowConf, currency, math, dateConcern, missing, aiUnsure, explained, unexplained });
   } catch (e) {
     if (e && e.name === 'AbortError') {
       showToast(timedOut ? '⚠ Scan timed out — check your connection and retry' : 'Scan cancelled', 'warn');
@@ -443,4 +387,70 @@ export async function _runReceiptScan(cfg) {
     shimmerFields.forEach(el => el.classList.remove('tc-field-shimmer'));
     if (btn) { btn.textContent = oldText; btn.disabled = false; }
   }
+}
+
+/** Lets the form know its boxes were filled. */
+function tellTheForm(cfg, catEl, chosenCategory) {
+  // Writing `.value` fires nothing, so both forms' FX preview kept showing
+  // the previous receipt's conversion until the user touched a field.
+  for (const id of [cfg.curId, cfg.amountId, cfg.descId, cfg.dateId, cfg.catId, cfg.refId]) {
+    const el = id && $(id);
+    if (!el) continue;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    el.classList.add('tc-field-extracted');
+    setTimeout(() => el.classList.remove('tc-field-extracted'), 2200);
+  }
+  // The Tax Centre's description box re-categorises by keyword as it is
+  // typed into, and the input event above counts as typing — so "Google
+  // Ads" read and filed as Marketing was quietly refiled as Software by the
+  // word "google". What the scan chose stands.
+  if (chosenCategory && catEl.value !== chosenCategory) catEl.value = chosenCategory;
+}
+
+/** Says what was read and what to check. */
+function showScanResult({ cfg, parsed, applied, warnings, vendor, amount, date, cur, rule, habit, aiCategory, chosenCategory, refEl, lowConf, currency, math, dateConcern, missing, aiUnsure, explained, unexplained }) {
+  const checks = scanReadChecks({
+    math,
+    dateConcern,
+    date,
+    duplicate: _scanLedgerDuplicate(cfg.dest, { date, amount, currency }),
+    rule: rule && chosenCategory === rule.category ? rule.rule : null,
+    habit: habit && chosenCategory === habit.category ? habit : null,
+    habitOverrode: !!habit && chosenCategory === habit.category && habit.category !== aiCategory,
+    vendor,
+    currency,
+    home: _receiptScanHome(cfg.dest),
+    currencyAdded: cur?.added ? cur.code : '',
+    currencyRefused: cur && !cur.ok ? cur.code : '',
+    missing: missing.map(w => RECEIPT_SCAN_FIELD_WORDS[w]),
+    unsure: unexplained.map(f => RECEIPT_SCAN_FIELD_WORDS[f]),
+    lowConfidence: lowConf,
+    formatDate: fmtD,
+  });
+  const unsure = new Set([...aiUnsure, ...explained]);
+  if (lowConf) { unsure.add('amount'); unsure.add('date'); }
+  for (const field of unsure) {
+    const el = cfg[RECEIPT_SCAN_FIELD_IDS[field]] && $(cfg[RECEIPT_SCAN_FIELD_IDS[field]]);
+    if (el) _markReceiptScanField(el);
+  }
+  _renderReceiptScanReview(cfg, {
+    checks,
+    addsUp: math.status === 'adds-up',
+    currency,
+    tax: _parseReceiptAmount(parsed.tax),
+    // Shown in the summary only where the form has nowhere to put it.
+    reference: refEl ? '' : String(parsed.reference || '').trim(),
+    fromMemory: !!parsed.fromMemory,
+  });
+
+  // The old blanket "✓ Receipt data extracted" fired even when three of four
+  // fields were empty, which is exactly when the user needed to look.
+  // It agrees with the summary: never "✓" while the summary asks for a look.
+  const needsLook = warnings.length || lowConf || checks.some(c => c.tone === 'warn');
+  showToast(
+    `${needsLook ? '⚠' : '✓'} Read ${applied.join(', ')}${warnings.length ? ` · check ${warnings.join(', ')}` : ''}${lowConf ? ' · low confidence' : ''}${parsed.fromMemory ? ' · remembered from an earlier scan' : ''}${needsLook && cfg.resultId && $(cfg.resultId) ? ' · see the summary under the scan button' : ''}`,
+    needsLook ? 'warn' : 'ok',
+    needsLook ? 4200 : 2800
+  );
 }

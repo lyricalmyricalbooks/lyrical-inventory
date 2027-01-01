@@ -215,7 +215,7 @@ export function starterChipsForContext(ctx = {}) {
   ];
 }
 
-export function renderDrawerHtml({
+export function renderDrawerHtml(/** @type {{ ctx?: Record<string, any>, chips?: any[], recentStepLedgerHtml?: string, areas?: Record<string, any>, needsHtml?: string, btn?: any, esc?: any }} */ {
   ctx = {},
   chips = [],
   recentStepLedgerHtml = '',

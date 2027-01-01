@@ -366,6 +366,79 @@ export function runLiveSubscriptionPass({
     now,
   });
 
+  ({ changed, bankChanged, linkedBankCount } = linkBankPayments({ baseCurrency, fxRates, nowMs, nextExpenses, nextBank, subById, hasActiveFingerprint, newLogs, bankUpdates, changed, bankChanged, linkedBankCount, plans }));
+
+  // Step B: Run detectors with exclusive bank assignment & waiting receipt drafts.
+  let sugResult = buildSubscriptionSuggestions({
+    subscriptions: nextSubs,
+    expenses: nextExpenses,
+    bankData: nextBank,
+    receiptDrafts,
+    dismissedSeries,
+    now,
+  });
+
+  // Step C: Apply eligible auto-adjustments for `monitorMode === 'auto'`.
+  let scheduleChanged = false;
+  for (const sub of nextSubs) {
+    if (!sub || !sub.id) continue;
+    if (normalizeRecurring(sub).monitorMode !== 'auto') continue;
+    const mine = sugResult.bySubId.get(sub.id) || [];
+    const ev = sugResult.evidenceBySubId.get(sub.id) || null;
+    const latestObs = ev?.observations?.length ? ev.observations[ev.observations.length - 1] : null;
+    if (latestObs && latestObs.date && (latestObs.date > (sub.lastVerifiedDate || '') || (latestObs.date === sub.lastVerifiedDate && latestObs.source !== sub.lastVerifiedSource))) {
+      sub.lastVerifiedDate = latestObs.date;
+      sub.lastVerifiedSource = latestObs.source;
+      sub.lastVerifiedAt = nowMs;
+      changed = true;
+    }
+
+    ({ changed, scheduleChanged } = applySuggestions({ now, nowMs, newLogs, changed, scheduleChanged, sub, mine }));
+  }
+
+  // Step D: Prepend new logs, deduplicated and capped to SUBSCRIPTION_LOG_LIMIT.
+  const combinedLogs = dedupeSubscriptionLog(
+    newLogs.length ? [...newLogs, ...nextLog] : nextLog,
+  ).slice(0, SUBSCRIPTION_LOG_LIMIT);
+
+  // Step E: Recompute suggestions and row health after adjustments.
+  if (scheduleChanged) {
+    sugResult = buildSubscriptionSuggestions({
+      subscriptions: nextSubs,
+      expenses: nextExpenses,
+      bankData: nextBank,
+      receiptDrafts,
+      dismissedSeries,
+      now,
+    });
+  }
+
+  const healthBySubId = new Map();
+  for (const sub of nextSubs) {
+    if (!sub || !sub.id) continue;
+    const ev = sugResult.evidenceBySubId.get(sub.id) || null;
+    healthBySubId.set(sub.id, subscriptionHealthStatus(sub, ev, { now, recentLogs: combinedLogs }));
+  }
+
+  return {
+    changed,
+    bankChanged,
+    subscriptions: nextSubs,
+    expenses: nextExpenses,
+    bankUpdates,
+    subscriptionLog: combinedLogs,
+    newLogs,
+    pendingSuggestions: sugResult.suggestions,
+    bySubId: sugResult.bySubId,
+    evidenceBySubId: sugResult.evidenceBySubId,
+    healthBySubId,
+    bankCoverageDate: sugResult.bankCoverageDate,
+    linkedBankCount,
+  };
+}
+
+/** Each bank payment goes onto the subscription it paid for. */
+function linkBankPayments({ baseCurrency, fxRates, nowMs, nextExpenses, nextBank, subById, hasActiveFingerprint, newLogs, bankUpdates, changed, bankChanged, linkedBankCount, plans }) {
   for (const plan of plans) {
     const sub = subById.get(String(plan.subId));
     if (!sub || normalizeRecurring(sub).monitorMode !== 'auto') continue;
@@ -446,158 +519,97 @@ export function runLiveSubscriptionPass({
       newLogs.push(entry);
     }
   }
+  return { changed, bankChanged, linkedBankCount };
+}
 
-  // Step B: Run detectors with exclusive bank assignment & waiting receipt drafts.
-  let sugResult = buildSubscriptionSuggestions({
-    subscriptions: nextSubs,
-    expenses: nextExpenses,
-    bankData: nextBank,
-    receiptDrafts,
-    dismissedSeries,
-    now,
-  });
-
-  // Step C: Apply eligible auto-adjustments for `monitorMode === 'auto'`.
-  let scheduleChanged = false;
-  for (const sub of nextSubs) {
-    if (!sub || !sub.id) continue;
-    if (normalizeRecurring(sub).monitorMode !== 'auto') continue;
-    const mine = sugResult.bySubId.get(sub.id) || [];
-    const ev = sugResult.evidenceBySubId.get(sub.id) || null;
-    const latestObs = ev?.observations?.length ? ev.observations[ev.observations.length - 1] : null;
-    if (latestObs && latestObs.date && (latestObs.date > (sub.lastVerifiedDate || '') || (latestObs.date === sub.lastVerifiedDate && latestObs.source !== sub.lastVerifiedSource))) {
-      sub.lastVerifiedDate = latestObs.date;
-      sub.lastVerifiedSource = latestObs.source;
-      sub.lastVerifiedAt = nowMs;
+/** Makes the changes that are certain, and keeps the rest as suggestions. */
+function applySuggestions({ now, nowMs, newLogs, changed, scheduleChanged, sub, mine }) {
+  for (const sug of mine) {
+    if (sug.kind === 'resume') {
+      const wasPaused = !!sub.paused;
+      const prevEndDate = sub.endDate || '';
+      const prevLastInjected = sub.lastInjected || '';
+      sub.paused = false;
+      sub.endDate = '';
+      if (wasPaused) sub.lastInjected = resumedLastInjected(sub, now);
+      sub.lastAutoAdjustedAt = nowMs;
       changed = true;
+      scheduleChanged = true;
+      newLogs.push({
+        id: nextLogId(),
+        at: nowMs,
+        subId: String(sub.id),
+        subName: sub.desc || 'Subscription',
+        kind: 'resume',
+        shortLabel: 'Resumed after charge',
+        title: `${sub.desc || 'Subscription'} resumed automatically`,
+        detail: sug.detail,
+        fingerprint: sug.fingerprint,
+        before: { paused: wasPaused, endDate: prevEndDate, lastInjected: prevLastInjected },
+        undone: false,
+        acknowledged: false,
+      });
+      continue;
     }
 
-    for (const sug of mine) {
-      if (sug.kind === 'resume') {
-        const wasPaused = !!sub.paused;
-        const prevEndDate = sub.endDate || '';
-        const prevLastInjected = sub.lastInjected || '';
-        sub.paused = false;
-        sub.endDate = '';
-        if (wasPaused) sub.lastInjected = resumedLastInjected(sub, now);
-        sub.lastAutoAdjustedAt = nowMs;
-        changed = true;
-        scheduleChanged = true;
-        newLogs.push({
-          id: nextLogId(),
-          at: nowMs,
-          subId: String(sub.id),
-          subName: sub.desc || 'Subscription',
-          kind: 'resume',
-          shortLabel: 'Resumed after charge',
-          title: `${sub.desc || 'Subscription'} resumed automatically`,
-          detail: sug.detail,
-          fingerprint: sug.fingerprint,
-          before: { paused: wasPaused, endDate: prevEndDate, lastInjected: prevLastInjected },
-          undone: false,
-          acknowledged: false,
-        });
-        continue;
+    if (sug.kind === 'price-change' || sug.kind === 'price-drift') {
+      const { oldAmount, newAmount, effectiveFrom, note } = sug.payload || {};
+      if (!isSafeAutoPriceDelta(oldAmount, newAmount)) continue;
+      const patch = priceChangeFrom(sub, effectiveFrom, newAmount);
+      if (!patch) continue;
+      const prevAmount = sub.amount;
+      const prevRateChanges = clone(sub.rateChanges || []);
+      if (patch.rateChanges && note) {
+        patch.rateChanges = patch.rateChanges.map(r => (
+          r.effectiveFrom === effectiveFrom ? { ...r, note: `Auto-adjusted (${note.toLowerCase()})` } : r
+        ));
       }
+      Object.assign(sub, patch);
+      sub.lastAutoAdjustedAt = nowMs;
+      changed = true;
+      scheduleChanged = true;
+      const cur = upper(sub.currency || 'CAD');
+      newLogs.push({
+        id: nextLogId(),
+        at: nowMs,
+        subId: String(sub.id),
+        subName: sub.desc || 'Subscription',
+        kind: sug.kind,
+        shortLabel: `Now ${fmt(newAmount, cur)}`,
+        title: `${sub.desc || 'Subscription'} price adjusted to ${fmt(newAmount, cur)}`,
+        detail: `${sug.detail} Effective ${effectiveFrom}.`,
+        fingerprint: sug.fingerprint,
+        before: { amount: prevAmount, rateChanges: prevRateChanges },
+        undone: false,
+        acknowledged: false,
+      });
+      continue;
+    }
 
-      if (sug.kind === 'price-change' || sug.kind === 'price-drift') {
-        const { oldAmount, newAmount, effectiveFrom, note } = sug.payload || {};
-        if (!isSafeAutoPriceDelta(oldAmount, newAmount)) continue;
-        const patch = priceChangeFrom(sub, effectiveFrom, newAmount);
-        if (!patch) continue;
-        const prevAmount = sub.amount;
-        const prevRateChanges = clone(sub.rateChanges || []);
-        if (patch.rateChanges && note) {
-          patch.rateChanges = patch.rateChanges.map(r => (
-            r.effectiveFrom === effectiveFrom ? { ...r, note: `Auto-adjusted (${note.toLowerCase()})` } : r
-          ));
-        }
-        Object.assign(sub, patch);
-        sub.lastAutoAdjustedAt = nowMs;
-        changed = true;
-        scheduleChanged = true;
-        const cur = upper(sub.currency || 'CAD');
-        newLogs.push({
-          id: nextLogId(),
-          at: nowMs,
-          subId: String(sub.id),
-          subName: sub.desc || 'Subscription',
-          kind: sug.kind,
-          shortLabel: `Now ${fmt(newAmount, cur)}`,
-          title: `${sub.desc || 'Subscription'} price adjusted to ${fmt(newAmount, cur)}`,
-          detail: `${sug.detail} Effective ${effectiveFrom}.`,
-          fingerprint: sug.fingerprint,
-          before: { amount: prevAmount, rateChanges: prevRateChanges },
-          undone: false,
-          acknowledged: false,
-        });
-        continue;
-      }
-
-      if (sug.kind === 'day-shift' && sug.payload?.canAutoApply && Array.isArray(sug.payload.rateChanges)) {
-        const prevRateChanges = clone(sub.rateChanges || []);
-        const prevDayHintDismissed = sub.dayHintDismissed;
-        sub.rateChanges = clone(sug.payload.rateChanges);
-        sub.lastAutoAdjustedAt = nowMs;
-        changed = true;
-        scheduleChanged = true;
-        newLogs.push({
-          id: nextLogId(),
-          at: nowMs,
-          subId: String(sub.id),
-          subName: sub.desc || 'Subscription',
-          kind: 'day-shift',
-          shortLabel: `Moved to ${ordinalDay(sug.payload.day)}`,
-          title: `${sub.desc || 'Subscription'} billing day moved to ${ordinalDay(sug.payload.day)}`,
-          detail: `${sug.detail} Applies from ${sug.payload.nextDate}.`,
-          fingerprint: sug.fingerprint,
-          before: { rateChanges: prevRateChanges, dayHintDismissed: prevDayHintDismissed, day: sug.payload.day },
-          undone: false,
-          acknowledged: false,
-        });
-      }
+    if (sug.kind === 'day-shift' && sug.payload?.canAutoApply && Array.isArray(sug.payload.rateChanges)) {
+      const prevRateChanges = clone(sub.rateChanges || []);
+      const prevDayHintDismissed = sub.dayHintDismissed;
+      sub.rateChanges = clone(sug.payload.rateChanges);
+      sub.lastAutoAdjustedAt = nowMs;
+      changed = true;
+      scheduleChanged = true;
+      newLogs.push({
+        id: nextLogId(),
+        at: nowMs,
+        subId: String(sub.id),
+        subName: sub.desc || 'Subscription',
+        kind: 'day-shift',
+        shortLabel: `Moved to ${ordinalDay(sug.payload.day)}`,
+        title: `${sub.desc || 'Subscription'} billing day moved to ${ordinalDay(sug.payload.day)}`,
+        detail: `${sug.detail} Applies from ${sug.payload.nextDate}.`,
+        fingerprint: sug.fingerprint,
+        before: { rateChanges: prevRateChanges, dayHintDismissed: prevDayHintDismissed, day: sug.payload.day },
+        undone: false,
+        acknowledged: false,
+      });
     }
   }
-
-  // Step D: Prepend new logs, deduplicated and capped to SUBSCRIPTION_LOG_LIMIT.
-  const combinedLogs = dedupeSubscriptionLog(
-    newLogs.length ? [...newLogs, ...nextLog] : nextLog,
-  ).slice(0, SUBSCRIPTION_LOG_LIMIT);
-
-  // Step E: Recompute suggestions and row health after adjustments.
-  if (scheduleChanged) {
-    sugResult = buildSubscriptionSuggestions({
-      subscriptions: nextSubs,
-      expenses: nextExpenses,
-      bankData: nextBank,
-      receiptDrafts,
-      dismissedSeries,
-      now,
-    });
-  }
-
-  const healthBySubId = new Map();
-  for (const sub of nextSubs) {
-    if (!sub || !sub.id) continue;
-    const ev = sugResult.evidenceBySubId.get(sub.id) || null;
-    healthBySubId.set(sub.id, subscriptionHealthStatus(sub, ev, { now, recentLogs: combinedLogs }));
-  }
-
-  return {
-    changed,
-    bankChanged,
-    subscriptions: nextSubs,
-    expenses: nextExpenses,
-    bankUpdates,
-    subscriptionLog: combinedLogs,
-    newLogs,
-    pendingSuggestions: sugResult.suggestions,
-    bySubId: sugResult.bySubId,
-    evidenceBySubId: sugResult.evidenceBySubId,
-    healthBySubId,
-    bankCoverageDate: sugResult.bankCoverageDate,
-    linkedBankCount,
-  };
+  return { changed, scheduleChanged };
 }
 
 /**

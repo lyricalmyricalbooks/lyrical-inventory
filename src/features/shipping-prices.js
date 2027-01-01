@@ -285,97 +285,7 @@ function buildShippingInsightsHtml(allOrders, shippoExpenses, carrierTableHtml, 
 
   let columnsHtml = '';
   Object.keys(regionMeta).forEach(key => {
-    const meta = regionMeta[key];
-    const data = recoData.results[key];
-    const paidInfo = paidByRegion[key];
-    const current = targetRates[key] || { base: 0, addon: 0 };
-    const currentBase = current.base;
-    const currentAddon = current.addon;
-    const recoBase = data.recoBase;
-    const recoAddon = data.recoAddon;
-
-    let statusBadgeHtml = '';
-    let borderStyle = 'border:1px solid var(--os-hair);';
-    if (data.N === 0) {
-      statusBadgeHtml = `<span style="background:rgba(107,102,94,0.08); color:var(--os-muted); font-size:12.5px; font-weight:700; padding:2px 8px; border-radius:var(--os-r-pill); border:1px solid rgba(107,102,94,0.15);">Default</span>`;
-    } else if (currentBase < recoBase) {
-      statusBadgeHtml = `<span style="background:rgba(201,75,50,0.08); color:var(--os-text-bad); font-size:12.5px; font-weight:700; padding:2px 8px; border-radius:var(--os-r-pill); border:1px solid rgba(201,75,50,0.15);">⚠️ Undercharged</span>`;
-      borderStyle = 'border:1px solid rgba(201,75,50,0.3); box-shadow:var(--os-menu-shadow);';
-    } else {
-      statusBadgeHtml = `<span style="background:rgba(29,122,74,0.08); color:var(--os-text-good); font-size:12.5px; font-weight:700; padding:2px 8px; border-radius:var(--os-r-pill); border:1px solid rgba(29,122,74,0.15);">✓ Optimized</span>`;
-    }
-
-    const confidenceColor = data.confidence === 'High' ? 'var(--os-text-good)' : data.confidence === 'Medium' ? 'var(--os-ink)' : 'var(--os-muted)';
-    const avgCostStr = data.avgCost !== null ? `$${data.avgCost.toFixed(2)} CAD` : '—';
-    const p90CostStr = data.p90Cost !== null ? `$${data.p90Cost.toFixed(2)} CAD` : '—';
-
-    columnsHtml += `
-      <div class="shipping-reco-col" style="background:var(--os-inset); border-radius:var(--os-r-field); padding:18px; display:flex; flex-direction:column; justify-content:space-between; position:relative; overflow:hidden; min-height:330px; transition: all 0.2s ease-in-out; ${borderStyle}">
-        <div>
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-            <h4 style="font-size:14px; font-weight:700; color:var(--os-ink); margin:0; display:flex; align-items:center; gap:6px;">
-              <span style="font-size:16px;">${meta.icon}</span> ${meta.name}
-            </h4>
-            ${statusBadgeHtml}
-          </div>
-
-          <div style="background:var(--os-tile); border:1px solid var(--os-hair); border-radius:var(--os-r-field); padding:10px 12px; margin-bottom:14px; box-shadow:inset 0 1px 3px rgba(0,0,0,0.02);">
-            <label style="font-size:12.5px; font-weight:700; color:var(--os-muted); display:block; margin-bottom:4px;">Recommended Rate</label>
-            <div style="display:flex; justify-content:space-between; align-items:baseline;">
-              <span style="font-size:19px; font-weight:800; color:var(--os-ink);">$${recoBase.toFixed(2)} <span style="font-size:12.5px; font-weight:400; color:var(--os-muted);">base</span></span>
-              <span style="font-size:14px; font-weight:600; color:var(--os-second);">+$${recoAddon.toFixed(2)} <span style="font-size:12.5px; font-weight:400; color:var(--os-muted);">add-on</span></span>
-            </div>
-          </div>
-
-          <div style="font-size:12.5px; color:var(--os-muted); margin-bottom:16px; line-height:1.7;">
-            <div style="display:flex; justify-content:space-between; border-bottom:1px solid rgba(0,0,0,0.04); padding-bottom:3px;">
-              <span>Confidence:</span>
-              <span style="font-weight:700; color:${confidenceColor};">${data.confidence}</span>
-            </div>
-            <div style="display:flex; justify-content:space-between; border-bottom:1px solid rgba(0,0,0,0.04); padding-bottom:3px; margin-top:3px;">
-              <span>Historical labels:</span>
-              <strong style="color:var(--os-ink);">${data.N}</strong>
-            </div>
-            <div style="display:flex; justify-content:space-between; border-bottom:1px solid rgba(0,0,0,0.04); padding-bottom:3px; margin-top:3px;">
-              <span>Avg postage cost:</span>
-              <strong style="color:var(--os-ink);">${avgCostStr}</strong>
-            </div>
-            <div style="display:flex; justify-content:space-between; padding-bottom:3px; margin-top:3px;">
-              <span>90th percentile cost:</span>
-              <strong style="color:var(--os-ink);">${p90CostStr}</strong>
-            </div>
-            ${paidInfo ? `
-            <div class="ship-reco-paid${paidInfo.undercharging ? ' is-short' : ''}">
-              <span>Customers actually paid:</span>
-              <strong class="tnum">$${paidInfo.typicalPaid.toFixed(2)}</strong>
-            </div>
-            ${paidInfo.undercharging ? `<p class="ship-reco-paid-note">About $${paidInfo.shortBy.toFixed(2)} less than a typical label to ${escapeHtml(REGION_NAMES[key])} over the last six months.</p>` : ''}` : ''}
-          </div>
-        </div>
-
-        <div style="border-top:1px solid var(--os-hair); padding-top:12px; margin-top:auto;">
-          <label style="font-size:12.5px; font-weight:700; color:var(--os-muted); display:block; margin-bottom:8px;">Current Store Setup</label>
-          <div style="display:flex; gap:6px; align-items:center; margin-bottom:10px;">
-            <div style="flex:1;">
-              <span style="font-size:12.5px; color:var(--os-second); display:block; margin-bottom:2px;">Base ($)</span>
-              <input type="number" inputmode="decimal" step="0.50" min="0" value="${currentBase.toFixed(2)}"
-                ${on.blur('updateManualShippingRates', String(meta.key), 'base', now('value'))}
-                style="width:100%; padding:6px 8px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); text-align:right; font-family:var(--os-font); outline:none;" />
-            </div>
-            <div style="flex:1;">
-              <span style="font-size:12.5px; color:var(--os-second); display:block; margin-bottom:2px;">Add-on ($)</span>
-              <input type="number" inputmode="decimal" step="0.50" min="0" value="${currentAddon.toFixed(2)}"
-                ${on.blur('updateManualShippingRates', String(meta.key), 'addon', now('value'))}
-                style="width:100%; padding:6px 8px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); text-align:right; font-family:var(--os-font); outline:none;" />
-            </div>
-          </div>
-          <button class="btn sm ghost" ${on.click('applySmartShippingRates', String(meta.key), recoBase, recoAddon)}
-            style="width:100%; font-size:12.5px; padding:4px; border-radius:var(--os-r-field); text-align:center; font-weight:600; display:flex; align-items:center; justify-content:center; gap:4px; height:28px; border:1px dashed var(--os-hair); cursor:pointer;">
-            ⚡ Apply Recommended
-          </button>
-        </div>
-      </div>
-    `;
+    columnsHtml = regionColumn({ recoData, targetRates, regionMeta, paidByRegion, columnsHtml, key });
   });
 
   let bookOptionsHtml = '';
@@ -394,83 +304,9 @@ function buildShippingInsightsHtml(allOrders, shippoExpenses, carrierTableHtml, 
   const recoPercentile = getShipRecoPercentile();
   const isInsightsOpen = storageRead(`lm-ship-insights-open-${shipAnalysisBookFilter}`) !== 'false';
 
-  let pctLabel = '75th';
-  if (recoPercentile === 90) pctLabel = '90th';
-  else if (recoPercentile === 50) pctLabel = '50th';
+  const explanationText = explainAdvice(recoMode, recoPercentile);
 
-  let explanationText = `Analyzes historical shipping labels and order quantities to calculate optimized rates. Base price targets the ${pctLabel} percentile of actual postage for outlier coverage; add-ons reflect average incremental weight costs.`;
-  if (recoMode === 'cpost') {
-    explanationText = `Using fixed Canada Post flat-rates. Risk profiles and statistical percentiles are inactive when not using blended history.`;
-  }
-
-  const sandboxHtml = `
-    <section class="shipping-reco-container" style="background:var(--os-inset); border:1px solid var(--os-hair); border-radius:var(--os-r-tile); padding:20px; margin:0 20px 20px 20px; box-shadow:var(--os-menu-shadow);">
-      <h3 style="font-family:var(--os-font); font-size:19px; color:var(--os-ink); margin:0 0 6px; font-weight:700;">
-        🧪 Live Rate Simulation Sandbox
-      </h3>
-      <p style="font-size:13px; color:var(--os-muted); margin:0 0 16px; line-height:1.5;">
-        Test how your current and recommended shipping rates perform against actual weight calculations and estimated postage costs.
-      </p>
-
-      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:20px; align-items:start;">
-        <!-- Controls -->
-        <div style="display:flex; flex-direction:column; gap:12px;">
-          <div class="form-group" style="margin:0;">
-            <label style="font-size:12.5px; font-weight:700;  color:var(--os-muted); margin-bottom:4px; display:block;">Select Book</label>
-            <select id="sim-book-select" ${on.change('updateShippingSimulation')} style="width:100%; padding:8px 12px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); outline:none; font-weight:600; cursor:pointer;">
-              ${bookOptionsHtml}
-            </select>
-          </div>
-
-          <div style="display:flex; gap:12px;">
-            <div class="form-group" style="flex:1; margin:0;">
-              <label style="font-size:12.5px; font-weight:700;  color:var(--os-muted); margin-bottom:4px; display:block;">Quantity</label>
-              <input type="number" inputmode="numeric" id="sim-qty-input" value="1" min="1" max="100" ${on.input('updateShippingSimulation')} style="width:100%; padding:8px 12px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); outline:none; text-align:right; font-family:var(--os-font);" />
-            </div>
-            <div class="form-group" style="flex:1; margin:0;">
-              <label style="font-size:12.5px; font-weight:700;  color:var(--os-muted); margin-bottom:4px; display:block;">Destination</label>
-              <select id="sim-region-select" ${on.change('updateShippingSimulation')} style="width:100%; padding:8px 12px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); outline:none; font-weight:600; cursor:pointer;">
-                <option value="ON">Ontario 🍁</option>
-                <option value="CA">Rest of Canada 🇨🇦</option>
-                <option value="US">United States 🇺🇸</option>
-                <option value="intl">International 🌐</option>
-              </select>
-            </div>
-          </div>
-
-          <div style="display:flex; gap:12px;">
-            <div class="form-group" style="flex:1; margin:0;">
-              <label style="font-size:12.5px; font-weight:700;  color:var(--os-muted); margin-bottom:4px; display:block;">Packaging Tare</label>
-              <select id="sim-tare-select" ${on.change('updateShippingSimulation')} style="width:100%; padding:8px 12px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); outline:none; font-weight:600; cursor:pointer;">
-                <option value="0">None (0 g)</option>
-                <option value="0.05" selected>Bubble Mailer (+50 g)</option>
-                <option value="0.15">Cardboard Box (+150 g)</option>
-                <option value="0.30">Heavy Box (+300 g)</option>
-              </select>
-            </div>
-            <div class="form-group" style="flex:1; margin:0;">
-              <label style="font-size:12.5px; font-weight:700;  color:var(--os-muted); margin-bottom:4px; display:block;">
-                Manual Weight <span style="font-weight:400; text-transform:none; color:var(--os-muted);">(kg)</span>
-              </label>
-              <input type="number" inputmode="decimal" id="sim-weight-override" placeholder="Auto-calculated" step="0.05" min="0" ${on.input('updateShippingSimulation')} style="width:100%; padding:8px 12px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); outline:none; text-align:right; font-family:var(--os-font);" />
-            </div>
-          </div>
-
-          <div class="form-group" style="margin:0;">
-            <label style="font-size:12.5px; font-weight:700;  color:var(--os-muted); margin-bottom:4px; display:block;">
-              Custom Postage Override <span style="font-weight:400; text-transform:none; color:var(--os-muted);">(optional)</span>
-            </label>
-            <input type="number" inputmode="decimal" id="sim-postage-override" placeholder="Use default band fallback" step="0.50" min="0" ${on.input('updateShippingSimulation')} style="width:100%; padding:8px 12px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); outline:none; text-align:right; font-family:var(--os-font);" />
-          </div>
-        </div>
-
-        <!-- Results -->
-        <div id="sim-results-panel" style="background:var(--os-tile); border:1px solid var(--os-hair); border-radius:var(--os-r-field); padding:16px; min-height:190px; display:flex; flex-direction:column; justify-content:space-between; box-shadow:none;">
-          <!-- Will be populated dynamically via updateShippingSimulation() -->
-        </div>
-      </div>
-    </section>
-  `;
+  const sandboxHtml = sandboxHtmlFor(bookOptionsHtml);
 
   const insightsHtml = `
     <details class="shipping-pnl-insights" ${isInsightsOpen ? 'open' : ''} ${on.toggle('onShipInsightsToggle', now('open'))} style="margin-bottom: 24px !important;">
@@ -540,6 +376,196 @@ function buildShippingInsightsHtml(allOrders, shippoExpenses, carrierTableHtml, 
     </details>
   `;
 
+  const statsHtml = statsHtmlFor(carrierTableHtml, splitTableHtml, weightTableHtml);
+
+
+  return { insightsHtml, statsHtml };
+}
+
+/** Try a price before using it. */
+function sandboxHtmlFor(bookOptionsHtml) {
+  const sandboxHtml = `
+    <section class="shipping-reco-container" style="background:var(--os-inset); border:1px solid var(--os-hair); border-radius:var(--os-r-tile); padding:20px; margin:0 20px 20px 20px; box-shadow:var(--os-menu-shadow);">
+      <h3 style="font-family:var(--os-font); font-size:19px; color:var(--os-ink); margin:0 0 6px; font-weight:700;">
+        🧪 Live Rate Simulation Sandbox
+      </h3>
+      <p style="font-size:13px; color:var(--os-muted); margin:0 0 16px; line-height:1.5;">
+        Test how your current and recommended shipping rates perform against actual weight calculations and estimated postage costs.
+      </p>
+
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:20px; align-items:start;">
+        <!-- Controls -->
+        <div style="display:flex; flex-direction:column; gap:12px;">
+          <div class="form-group" style="margin:0;">
+            <label style="font-size:12.5px; font-weight:700;  color:var(--os-muted); margin-bottom:4px; display:block;">Select Book</label>
+            <select id="sim-book-select" ${on.change('updateShippingSimulation')} style="width:100%; padding:8px 12px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); outline:none; font-weight:600; cursor:pointer;">
+              ${bookOptionsHtml}
+            </select>
+          </div>
+
+          <div style="display:flex; gap:12px;">
+            <div class="form-group" style="flex:1; margin:0;">
+              <label style="font-size:12.5px; font-weight:700;  color:var(--os-muted); margin-bottom:4px; display:block;">Quantity</label>
+              <input type="number" inputmode="numeric" id="sim-qty-input" value="1" min="1" max="100" ${on.input('updateShippingSimulation')} style="width:100%; padding:8px 12px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); outline:none; text-align:right; font-family:var(--os-font);" />
+            </div>
+            <div class="form-group" style="flex:1; margin:0;">
+              <label style="font-size:12.5px; font-weight:700;  color:var(--os-muted); margin-bottom:4px; display:block;">Destination</label>
+              <select id="sim-region-select" ${on.change('updateShippingSimulation')} style="width:100%; padding:8px 12px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); outline:none; font-weight:600; cursor:pointer;">
+                <option value="ON">Ontario 🍁</option>
+                <option value="CA">Rest of Canada 🇨🇦</option>
+                <option value="US">United States 🇺🇸</option>
+                <option value="intl">International 🌐</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="display:flex; gap:12px;">
+            <div class="form-group" style="flex:1; margin:0;">
+              <label style="font-size:12.5px; font-weight:700;  color:var(--os-muted); margin-bottom:4px; display:block;">Packaging Tare</label>
+              <select id="sim-tare-select" ${on.change('updateShippingSimulation')} style="width:100%; padding:8px 12px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); outline:none; font-weight:600; cursor:pointer;">
+                <option value="0">None (0 g)</option>
+                <option value="0.05" selected>Bubble Mailer (+50 g)</option>
+                <option value="0.15">Cardboard Box (+150 g)</option>
+                <option value="0.30">Heavy Box (+300 g)</option>
+              </select>
+            </div>
+            <div class="form-group" style="flex:1; margin:0;">
+              <label style="font-size:12.5px; font-weight:700;  color:var(--os-muted); margin-bottom:4px; display:block;">
+                Manual Weight <span style="font-weight:400; text-transform:none; color:var(--os-muted);">(kg)</span>
+              </label>
+              <input type="number" inputmode="decimal" id="sim-weight-override" placeholder="Auto-calculated" step="0.05" min="0" ${on.input('updateShippingSimulation')} style="width:100%; padding:8px 12px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); outline:none; text-align:right; font-family:var(--os-font);" />
+            </div>
+          </div>
+
+          <div class="form-group" style="margin:0;">
+            <label style="font-size:12.5px; font-weight:700;  color:var(--os-muted); margin-bottom:4px; display:block;">
+              Custom Postage Override <span style="font-weight:400; text-transform:none; color:var(--os-muted);">(optional)</span>
+            </label>
+            <input type="number" inputmode="decimal" id="sim-postage-override" placeholder="Use default band fallback" step="0.50" min="0" ${on.input('updateShippingSimulation')} style="width:100%; padding:8px 12px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); outline:none; text-align:right; font-family:var(--os-font);" />
+          </div>
+        </div>
+
+        <!-- Results -->
+        <div id="sim-results-panel" style="background:var(--os-tile); border:1px solid var(--os-hair); border-radius:var(--os-r-field); padding:16px; min-height:190px; display:flex; flex-direction:column; justify-content:space-between; box-shadow:none;">
+          <!-- Will be populated dynamically via updateShippingSimulation() -->
+        </div>
+      </div>
+    </section>
+  `;
+  return sandboxHtml;
+}
+
+/** One part of the world: what it costs to send there and what to charge. */
+function regionColumn({ recoData, targetRates, regionMeta, paidByRegion, columnsHtml, key }) {
+  const meta = regionMeta[key];
+  const data = recoData.results[key];
+  const paidInfo = paidByRegion[key];
+  const current = targetRates[key] || { base: 0, addon: 0 };
+  const currentBase = current.base;
+  const currentAddon = current.addon;
+  const recoBase = data.recoBase;
+  const recoAddon = data.recoAddon;
+
+  let statusBadgeHtml = '';
+  let borderStyle = 'border:1px solid var(--os-hair);';
+  if (data.N === 0) {
+    statusBadgeHtml = `<span style="background:rgba(107,102,94,0.08); color:var(--os-muted); font-size:12.5px; font-weight:700; padding:2px 8px; border-radius:var(--os-r-pill); border:1px solid rgba(107,102,94,0.15);">Default</span>`;
+  } else if (currentBase < recoBase) {
+    statusBadgeHtml = `<span style="background:rgba(201,75,50,0.08); color:var(--os-text-bad); font-size:12.5px; font-weight:700; padding:2px 8px; border-radius:var(--os-r-pill); border:1px solid rgba(201,75,50,0.15);">⚠️ Undercharged</span>`;
+    borderStyle = 'border:1px solid rgba(201,75,50,0.3); box-shadow:var(--os-menu-shadow);';
+  } else {
+    statusBadgeHtml = `<span style="background:rgba(29,122,74,0.08); color:var(--os-text-good); font-size:12.5px; font-weight:700; padding:2px 8px; border-radius:var(--os-r-pill); border:1px solid rgba(29,122,74,0.15);">✓ Optimized</span>`;
+  }
+
+  const confidenceColor = data.confidence === 'High' ? 'var(--os-text-good)' : data.confidence === 'Medium' ? 'var(--os-ink)' : 'var(--os-muted)';
+  const avgCostStr = data.avgCost !== null ? `$${data.avgCost.toFixed(2)} CAD` : '—';
+  const p90CostStr = data.p90Cost !== null ? `$${data.p90Cost.toFixed(2)} CAD` : '—';
+
+  columnsHtml += `
+      <div class="shipping-reco-col" style="background:var(--os-inset); border-radius:var(--os-r-field); padding:18px; display:flex; flex-direction:column; justify-content:space-between; position:relative; overflow:hidden; min-height:330px; transition: all 0.2s ease-in-out; ${borderStyle}">
+        <div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <h4 style="font-size:14px; font-weight:700; color:var(--os-ink); margin:0; display:flex; align-items:center; gap:6px;">
+              <span style="font-size:16px;">${meta.icon}</span> ${meta.name}
+            </h4>
+            ${statusBadgeHtml}
+          </div>
+
+          <div style="background:var(--os-tile); border:1px solid var(--os-hair); border-radius:var(--os-r-field); padding:10px 12px; margin-bottom:14px; box-shadow:inset 0 1px 3px rgba(0,0,0,0.02);">
+            <label style="font-size:12.5px; font-weight:700; color:var(--os-muted); display:block; margin-bottom:4px;">Recommended Rate</label>
+            <div style="display:flex; justify-content:space-between; align-items:baseline;">
+              <span style="font-size:19px; font-weight:800; color:var(--os-ink);">$${recoBase.toFixed(2)} <span style="font-size:12.5px; font-weight:400; color:var(--os-muted);">base</span></span>
+              <span style="font-size:14px; font-weight:600; color:var(--os-second);">+$${recoAddon.toFixed(2)} <span style="font-size:12.5px; font-weight:400; color:var(--os-muted);">add-on</span></span>
+            </div>
+          </div>
+
+          <div style="font-size:12.5px; color:var(--os-muted); margin-bottom:16px; line-height:1.7;">
+            <div style="display:flex; justify-content:space-between; border-bottom:1px solid rgba(0,0,0,0.04); padding-bottom:3px;">
+              <span>Confidence:</span>
+              <span style="font-weight:700; color:${confidenceColor};">${data.confidence}</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; border-bottom:1px solid rgba(0,0,0,0.04); padding-bottom:3px; margin-top:3px;">
+              <span>Historical labels:</span>
+              <strong style="color:var(--os-ink);">${data.N}</strong>
+            </div>
+            <div style="display:flex; justify-content:space-between; border-bottom:1px solid rgba(0,0,0,0.04); padding-bottom:3px; margin-top:3px;">
+              <span>Avg postage cost:</span>
+              <strong style="color:var(--os-ink);">${avgCostStr}</strong>
+            </div>
+            <div style="display:flex; justify-content:space-between; padding-bottom:3px; margin-top:3px;">
+              <span>90th percentile cost:</span>
+              <strong style="color:var(--os-ink);">${p90CostStr}</strong>
+            </div>
+            ${paidInfo ? `
+            <div class="ship-reco-paid${paidInfo.undercharging ? ' is-short' : ''}">
+              <span>Customers actually paid:</span>
+              <strong class="tnum">$${paidInfo.typicalPaid.toFixed(2)}</strong>
+            </div>
+            ${paidInfo.undercharging ? `<p class="ship-reco-paid-note">About $${paidInfo.shortBy.toFixed(2)} less than a typical label to ${escapeHtml(REGION_NAMES[key])} over the last six months.</p>` : ''}` : ''}
+          </div>
+        </div>
+
+        <div style="border-top:1px solid var(--os-hair); padding-top:12px; margin-top:auto;">
+          <label style="font-size:12.5px; font-weight:700; color:var(--os-muted); display:block; margin-bottom:8px;">Current Store Setup</label>
+          <div style="display:flex; gap:6px; align-items:center; margin-bottom:10px;">
+            <div style="flex:1;">
+              <span style="font-size:12.5px; color:var(--os-second); display:block; margin-bottom:2px;">Base ($)</span>
+              <input type="number" inputmode="decimal" step="0.50" min="0" value="${currentBase.toFixed(2)}"
+                ${on.blur('updateManualShippingRates', String(meta.key), 'base', now('value'))}
+                style="width:100%; padding:6px 8px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); text-align:right; font-family:var(--os-font); outline:none;" />
+            </div>
+            <div style="flex:1;">
+              <span style="font-size:12.5px; color:var(--os-second); display:block; margin-bottom:2px;">Add-on ($)</span>
+              <input type="number" inputmode="decimal" step="0.50" min="0" value="${currentAddon.toFixed(2)}"
+                ${on.blur('updateManualShippingRates', String(meta.key), 'addon', now('value'))}
+                style="width:100%; padding:6px 8px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); text-align:right; font-family:var(--os-font); outline:none;" />
+            </div>
+          </div>
+          <button class="btn sm ghost" ${on.click('applySmartShippingRates', String(meta.key), recoBase, recoAddon)}
+            style="width:100%; font-size:12.5px; padding:4px; border-radius:var(--os-r-field); text-align:center; font-weight:600; display:flex; align-items:center; justify-content:center; gap:4px; height:28px; border:1px dashed var(--os-hair); cursor:pointer;">
+            ⚡ Apply Recommended
+          </button>
+        </div>
+      </div>
+    `;
+  return columnsHtml;
+}
+
+/** Says how the advice was worked out. */
+function explainAdvice(recoMode, recoPercentile) {
+  let pctLabel = '75th';
+  if (recoPercentile === 90) pctLabel = '90th';
+  else if (recoPercentile === 50) pctLabel = '50th';
+
+  let explanationText = `Analyzes historical shipping labels and order quantities to calculate optimized rates. Base price targets the ${pctLabel} percentile of actual postage for outlier coverage; add-ons reflect average incremental weight costs.`;
+  if (recoMode === 'cpost') {
+    explanationText = `Using fixed Canada Post flat-rates. Risk profiles and statistical percentiles are inactive when not using blended history.`;
+  }
+  return explanationText;
+}
+
+/** The figures at the top. */
+function statsHtmlFor(carrierTableHtml, splitTableHtml, weightTableHtml) {
   const statsHtml = `
     <div class="shipping-pnl-insights" style="margin-bottom: 24px !important; padding: 0;">
       <div class="shipping-pnl-insights-grid" style="border-top: none;">
@@ -558,9 +584,7 @@ function buildShippingInsightsHtml(allOrders, shippoExpenses, carrierTableHtml, 
       </div>
     </div>
   `;
-
-
-  return { insightsHtml, statsHtml };
+  return statsHtml;
 }
 
 function updateShippingSimulation() {

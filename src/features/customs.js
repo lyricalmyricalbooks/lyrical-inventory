@@ -393,7 +393,7 @@ function renderShippoIncotermHint() {
   }
 }
 
-async function calculateZonosDutiesHandler({ shippingAmount, carrierName } = {}) {
+async function calculateZonosDutiesHandler(/** @type {{ shippingAmount?: any, carrierName?: any }} */ { shippingAmount, carrierName } = {}) {
   const sfCountryCode = $('sf-country')?.value || 'CA';
   const stCountryCode = $('st-country')?.value || 'US';
   const stState = $('st-state')?.value || '';
@@ -463,8 +463,7 @@ async function calculateZonosDutiesHandler({ shippingAmount, carrierName } = {})
       result = estimateOfflineLandedCost({
         destCountryCode: stCountryCode,
         declaredValueCad: unitValue * qty,
-        shippingCostCad: finalShippingAmount,
-        hsCode
+        shippingCostCad: finalShippingAmount
       });
     }
 
@@ -474,14 +473,13 @@ async function calculateZonosDutiesHandler({ shippingAmount, carrierName } = {})
     const offlineResult = estimateOfflineLandedCost({
       destCountryCode: stCountryCode,
       declaredValueCad: unitValue * qty,
-      shippingCostCad: finalShippingAmount,
-      hsCode
+      shippingCostCad: finalShippingAmount
     });
     renderZonosDutyCard(offlineResult, { stCountryCode, qty, unitValue, hsCode, errorNote: err.message });
   }
 }
 
-function renderZonosDutyCard(calc, { stCountryCode, qty, unitValue, hsCode, errorNote } = {}) {
+function renderZonosDutyCard(calc = undefined, /** @type {{ stCountryCode?: any, qty?: number, unitValue?: any, hsCode?: any, errorNote?: any }} */ { stCountryCode, qty, unitValue, hsCode, errorNote } = {}) {
   const card = $('zonos-duty-card');
   if (!card) return;
   card.style.display = 'block';

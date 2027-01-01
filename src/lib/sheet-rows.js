@@ -47,6 +47,7 @@ function hasId(record) {
 export function expenseRowPayload(book, bookId, e) {
   const currency = normalizeCurrencyCode(e.currency || e.origCurrency || getBookCurrencyCode(book), 'CAD');
   const amount = roundCents(Number(e.amount) || 0);
+  /** @type {string | number} */
   let cad = '';
   if (currency === 'CAD') cad = amount;
   else if (Number(e.baseAmount) > 0) cad = roundCents(Number(e.baseAmount));

@@ -112,6 +112,7 @@ export const CANADAPOST_FAILURE_CATEGORIES = Object.freeze([
   'outage',
 ]);
 
+/** @type {ReadonlyArray<readonly [string, { prefix: string, min: number, max: number }]>} */
 const CODE_RANGES = Object.freeze([
   ['auth', CANADAPOST_AUTH_CODES],
   ['authorization', CANADAPOST_AUTHORIZATION_CODES],

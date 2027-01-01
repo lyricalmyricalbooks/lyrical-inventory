@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPractising } from '../src/agent/practising.js';
 import { correctionsOf, lessonKey, makeLesson, practiceSay, recentLooks } from '../src/agent/lessons.js';
@@ -49,9 +49,10 @@ describe('a practice the owner starts', () => {
     expect(p.auto).toBeUndefined();
     expect(p.passed('m')).toBe(true);
     expect(p.resting()).toBeNull();
-    const desk = readFileSync('src/agent/desk.js', 'utf8');
+    const desk = readdirSync('src/agent').filter((f) => /^desk.*\.js$/.test(f))
+      .map((f) => readFileSync('src/agent/' + f, 'utf8')).join('\n');
     expect(desk.match(/practising\.start\(/g)).toHaveLength(1);
-    expect(desk).toMatch(/case 'practise':\s+void practising\.start\(/);
+    expect(desk).toMatch(/\n {2}practise: [^\n]*=> \{\s+(?:void )?hq\.practising\.start\(/);
   });
 
   it('keeps the last pass until the repeat is finished, then says how it went', async () => {

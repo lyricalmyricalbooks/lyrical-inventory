@@ -165,7 +165,7 @@ function hideCanadaPostRatesCard() {
   card.innerHTML = '';
 }
 
-function renderCanadaPostRatesCard(quotes, { stCountryCode, isOffline, isDisabled, errorNote, isTest, quotedFor } = {}) {
+function renderCanadaPostRatesCard(quotes, /** @type {{ stCountryCode?: any, isOffline?: any, isDisabled?: any, errorNote?: any, isTest?: any, quotedFor?: any }} */ { stCountryCode, isOffline, isDisabled, errorNote, isTest, quotedFor } = {}) {
   const card = $('canadapost-rates-card');
   if (!card) return;
   card.style.display = 'block';
@@ -212,34 +212,7 @@ function renderCanadaPostRatesCard(quotes, { stCountryCode, isOffline, isDisable
 
   // Which Canada Post account a purchase actually bills is not obvious from the rates alone,
   // so the environment and customer number are stated before any Buy Label button.
-  const accountBanner = `
-    <div class="cp-account-banner ${env.mode === 'live' ? 'is-live' : 'is-sandbox'}">
-      <div class="cp-account-banner-head">
-        <span class="pill ${env.mode === 'live' ? 'green' : 'gold'} sm">${escapeHtml(env.label)}</span>
-        <span class="tnum cp-account-host">${escapeHtml(env.hostname)}</span>
-        <span class="cp-account-cust">Account <span class="tnum">${escapeHtml(audit.customerNumber || '—')}</span></span>
-      </div>
-      <div class="cp-account-banner-note">${escapeHtml(env.description)}</div>
-      ${audit.errors.map(e => `<div class="cp-account-banner-error">✕ ${escapeHtml(e)}</div>`).join('')}
-      ${audit.warnings.map(w => `<div class="cp-account-banner-warn">⚠ ${escapeHtml(w)}</div>`).join('')}
-      <div class="cp-account-banner-actions">
-        <input type="text" id="cp-check-pin" class="cp-account-pin-input tnum" placeholder="Tracking PIN (optional)" inputmode="numeric" autocomplete="off" aria-label="Canada Post tracking PIN to verify">
-        <button class="btn sm tag cp-label-action-btn" id="cp-check-account-btn" type="button" ${on.click('checkCanadaPostAccountAndPinHandler')} title="Verify your Canada Post account settings and confirm a tracking PIN exists">
-          <span>🔍</span>
-          <span>Check Account &amp; Tracking PIN</span>
-        </button>
-        <button class="btn sm tag cp-label-action-btn" id="cp-verify-shipped-btn" type="button" ${on.click('verifyShippedTrackingPinsHandler')} title="Ask Canada Post about every shipped order's tracking number">
-          <span>📦</span>
-          <span>Verify All Shipped Orders</span>
-        </button>
-        <button class="btn sm tag cp-label-action-btn" id="cp-past-labels-btn" type="button" ${on.click('showArchivedCanadaPostLabels')} title="Reprint a label you already bought — works offline">
-          <span>🗂️</span>
-          <span>Reprint a Past Label</span>
-        </button>
-      </div>
-      <div id="cp-account-check-result" class="cp-account-check-result" style="display:none;"></div>
-    </div>
-  `;
+  const accountBanner = accountBannerFor(env, audit);
 
   // Canada Post returns an empty list for a route the account has no agreement
   // on, and separately for a parcel no service can carry.
@@ -275,31 +248,7 @@ function renderCanadaPostRatesCard(quotes, { stCountryCode, isOffline, isDisable
   const customerPaid = selectedOrderShippingPaid();
   const coverageNote = rateCoverageNoteHtml((quotes || []).map(q => q.totalPrice), customerPaid);
 
-  const rateRows = (quotes || []).map(q => `
-    <div class="cp-rate-row">
-      <div style="flex:1;min-width:180px;">
-        <div style="font-weight:700;font-size:14px;color:var(--os-ink);">${escapeHtml(q.serviceName)}</div>
-        <div style="font-size:12.5px;color:var(--os-muted);margin-top:3px;display:flex;align-items:center;gap:6px;">
-          <span>⏱️ ${escapeHtml(q.estimatedSpeed || 'Standard')}</span>
-          ${q.deliveryDate ? `<span>· Est. ${escapeHtml(q.deliveryDate)}</span>` : ''}
-        </div>
-      </div>
-      <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
-        <div style="text-align:right;">
-          <strong class="tnum" style="font-size:15px;color:var(--os-ink);font-weight:800;">${q.totalPrice.toFixed(2)} CAD</strong>
-          ${q.taxes > 0 ? `<div class="tnum" style="font-size:12.5px;color:var(--os-muted);">incl. ${q.taxes.toFixed(2)} tax</div>` : ''}
-          ${rateCoverageTagHtml(q.totalPrice, customerPaid)}
-        </div>
-        <button class="btn sm gold cp-buy-btn" type="button"
-          ${canBuy ? '' : 'disabled aria-disabled="true"'}
-          ${on.click('buyCanadaPostLabelHandler', String(q.serviceCode), String(q.serviceName), q.totalPrice, now('this'))}
-          title="${canBuy ? `Buy an official ${escapeHtml(q.serviceName)} label from Canada Post` : escapeHtml(blockedReason)}">
-          <span aria-hidden="true">🏷️</span>
-          <span>Buy Label</span>
-        </button>
-      </div>
-    </div>
-  `).join('');
+  const rateRows = rateRowsFor({ quotes, blockedReason, canBuy, customerPaid });
 
   draw(card, `
     <div class="cp-rate-header">
@@ -328,6 +277,69 @@ function renderCanadaPostRatesCard(quotes, { stCountryCode, isOffline, isDisable
     ${errorNote ? `<div style="font-size:12.5px;color:var(--os-muted);margin-top:8px;font-style:italic;">Note: ${escapeHtml(errorNote)}</div>` : ''}
     <div id="cp-purchased-label-panel" style="display:none;"></div>
   `);
+}
+
+/** Which Canada Post account will be billed. */
+function accountBannerFor(env, audit) {
+  const accountBanner = `
+    <div class="cp-account-banner ${env.mode === 'live' ? 'is-live' : 'is-sandbox'}">
+      <div class="cp-account-banner-head">
+        <span class="pill ${env.mode === 'live' ? 'green' : 'gold'} sm">${escapeHtml(env.label)}</span>
+        <span class="tnum cp-account-host">${escapeHtml(env.hostname)}</span>
+        <span class="cp-account-cust">Account <span class="tnum">${escapeHtml(audit.customerNumber || '—')}</span></span>
+      </div>
+      <div class="cp-account-banner-note">${escapeHtml(env.description)}</div>
+      ${audit.errors.map(e => `<div class="cp-account-banner-error">✕ ${escapeHtml(e)}</div>`).join('')}
+      ${audit.warnings.map(w => `<div class="cp-account-banner-warn">⚠ ${escapeHtml(w)}</div>`).join('')}
+      <div class="cp-account-banner-actions">
+        <input type="text" id="cp-check-pin" class="cp-account-pin-input tnum" placeholder="Tracking PIN (optional)" inputmode="numeric" autocomplete="off" aria-label="Canada Post tracking PIN to verify">
+        <button class="btn sm tag cp-label-action-btn" id="cp-check-account-btn" type="button" ${on.click('checkCanadaPostAccountAndPinHandler')} title="Verify your Canada Post account settings and confirm a tracking PIN exists">
+          <span>🔍</span>
+          <span>Check Account &amp; Tracking PIN</span>
+        </button>
+        <button class="btn sm tag cp-label-action-btn" id="cp-verify-shipped-btn" type="button" ${on.click('verifyShippedTrackingPinsHandler')} title="Ask Canada Post about every shipped order's tracking number">
+          <span>📦</span>
+          <span>Verify All Shipped Orders</span>
+        </button>
+        <button class="btn sm tag cp-label-action-btn" id="cp-past-labels-btn" type="button" ${on.click('showArchivedCanadaPostLabels')} title="Reprint a label you already bought — works offline">
+          <span>🗂️</span>
+          <span>Reprint a Past Label</span>
+        </button>
+      </div>
+      <div id="cp-account-check-result" class="cp-account-check-result" style="display:none;"></div>
+    </div>
+  `;
+  return accountBanner;
+}
+
+/** One row for each service. */
+function rateRowsFor({ quotes, blockedReason, canBuy, customerPaid }) {
+  const rateRows = (quotes || []).map(q => `
+    <div class="cp-rate-row">
+      <div style="flex:1;min-width:180px;">
+        <div style="font-weight:700;font-size:14px;color:var(--os-ink);">${escapeHtml(q.serviceName)}</div>
+        <div style="font-size:12.5px;color:var(--os-muted);margin-top:3px;display:flex;align-items:center;gap:6px;">
+          <span>⏱️ ${escapeHtml(q.estimatedSpeed || 'Standard')}</span>
+          ${q.deliveryDate ? `<span>· Est. ${escapeHtml(q.deliveryDate)}</span>` : ''}
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+        <div style="text-align:right;">
+          <strong class="tnum" style="font-size:15px;color:var(--os-ink);font-weight:800;">${q.totalPrice.toFixed(2)} CAD</strong>
+          ${q.taxes > 0 ? `<div class="tnum" style="font-size:12.5px;color:var(--os-muted);">incl. ${q.taxes.toFixed(2)} tax</div>` : ''}
+          ${rateCoverageTagHtml(q.totalPrice, customerPaid)}
+        </div>
+        <button class="btn sm gold cp-buy-btn" type="button"
+          ${canBuy ? '' : 'disabled aria-disabled="true"'}
+          ${on.click('buyCanadaPostLabelHandler', String(q.serviceCode), String(q.serviceName), q.totalPrice, now('this'))}
+          title="${canBuy ? `Buy an official ${escapeHtml(q.serviceName)} label from Canada Post` : escapeHtml(blockedReason)}">
+          <span aria-hidden="true">🏷️</span>
+          <span>Buy Label</span>
+        </button>
+      </div>
+    </div>
+  `).join('');
+  return rateRows;
 }
 
 export {

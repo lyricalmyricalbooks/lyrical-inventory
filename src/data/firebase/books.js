@@ -57,82 +57,7 @@ export const saveBook = async (bookId, json, opts = {}) => {
       const hasMetaDirty = dirty.includes('metadata');
       const readParts = hasMetaDirty ? dirty : [...dirty, 'metadata'];
 
-      const mergeForSave = (snaps) => {
-        const emptyFor = emptyPart;
-        const merged = { ...parts };
-        const conflicts = [];
-        let didMerge = false;
-        const snapByPart = Object.fromEntries(readParts.map((p, i) => [p, snaps[i]]));
-
-        dirty.forEach((p) => {
-          const snap = snapByPart[p];
-          const remoteJson = snap.exists ? snap.text : null;
-          const baseJson = Object.prototype.hasOwnProperty.call(base, p) ? base[p] : null;
-          if (remoteJson === baseJson) return; // nobody else touched it
-
-          // Diverged. A null base (this device never read the part — a fresh tab
-          // that wrote before loading, or a change queued by an older build) is
-          // treated as empty and flagged as unknown, which makes the merge a
-          // union: it may keep a row the other device deleted, but it will never
-          // drop one (dropping loses money) or count a sale both sides already
-          // hold twice (doubling invents it).
-          didMerge = true;
-          const remoteVal = remoteJson != null ? (safeParse(remoteJson) ?? emptyFor(p)) : emptyFor(p);
-          const baseVal = baseJson != null ? (safeParse(baseJson) ?? emptyFor(p)) : emptyFor(p);
-          const res = mergePart(p, baseVal, remoteVal, parts[p], { baseKnown: baseJson != null });
-          merged[p] = res.value;
-          res.conflicts.forEach(c => conflicts.push(c));
-        });
-
-        // What each store owes, from both devices' sales and payments. Needs a known starting point for both parts.
-        if (didMerge && base.stores != null && base.ledger != null && dirty.includes('stores')) {
-          const at = (texts) => ({ stores: safeParse(texts.stores) ?? [], ledger: safeParse(texts.ledger) ?? [] });
-          const textOf = (p) => (snapByPart[p].exists ? snapByPart[p].text : '[]');
-          mergeStoresOwed({ base: at(base), remote: at({ stores: textOf('stores'), ledger: textOf('ledger') }), local: parts, merged, conflicts });
-        }
-
-        // If another part diverged and metadata wasn't in `dirty`, three-way merge
-        // metadata too before _normalizeMergedState recomputes derived totals,
-        // so we never overwrite another device's invoices/payoutRequests/invoiceSeq.
-        if (didMerge && !hasMetaDirty) {
-          const metaSnap = snapByPart.metadata;
-          const remoteMetaJson = metaSnap && metaSnap.exists ? metaSnap.text : null;
-          const baseMetaJson = Object.prototype.hasOwnProperty.call(base, 'metadata') ? base.metadata : null;
-          if (remoteMetaJson !== baseMetaJson && remoteMetaJson != null) {
-            const remoteMetaVal = safeParse(remoteMetaJson) ?? emptyFor('metadata');
-            const baseMetaVal = baseMetaJson != null ? (safeParse(baseMetaJson) ?? emptyFor('metadata')) : emptyFor('metadata');
-            const metaRes = mergePart('metadata', baseMetaVal, remoteMetaVal, parts.metadata, { baseKnown: baseMetaJson != null });
-            merged.metadata = metaRes.value;
-            metaRes.conflicts.forEach(c => conflicts.push(c));
-          }
-        }
-
-        let stitched = stitchState(merged);
-
-        // Let the app recompute the values derived from the merged rows (stock,
-        // revenue, per-entry running balance) before any of it is persisted, so
-        // the stored blob is self-consistent in a single write.
-        if (didMerge && cloud.finishMerge) {
-          try { stitched = cloud.finishMerge(bookId, stitched) || stitched; }
-          catch (e) { console.error('[FB] merge normalize failed', e); }
-        }
-
-        // A part just read from the server is compared with what the server
-        // holds, not with this device's last-known copy: when the merge happens
-        // to land back on that copy (say the totals came out as they were
-        // before the other device's change), comparing with it skipped the
-        // write and left the server's part out of step with the rest.
-        const serverJson = {};
-        readParts.forEach((p, i) => { serverJson[p] = snaps[i].exists ? snaps[i].text : null; });
-        const finalParts = splitState(stitched);
-        const pending = [];
-        Object.keys(finalParts).forEach(p => {
-          const partJson = JSON.stringify(finalParts[p]);
-          const known = Object.prototype.hasOwnProperty.call(serverJson, p) ? serverJson[p] : hashes[p];
-          if (known !== partJson) pending.push({ part: p, partJson });
-        });
-        return { pending, didMerge, stitched, conflicts };
-      };
+      const mergeForSave = mergerFor({ bookId, parts, hashes, dirty, base, hasMetaDirty, readParts });
 
       // Read the server's current copy of every part we're about to change,
       // merge, and write, as ONE transaction. Reading first and writing in a
@@ -211,6 +136,87 @@ export const saveBook = async (bookId, json, opts = {}) => {
     return { ok: false, merged: false, permanent, code: e?.code || '', reason: permanent ? e.code : 'write-failed' };
   }
 };
+
+/** Joins this device's changes with what another device saved. */
+function mergerFor({ bookId, parts, hashes, dirty, base, hasMetaDirty, readParts }) {
+  const mergeForSave = (snaps) => {
+    const emptyFor = emptyPart;
+    const merged = { ...parts };
+    const conflicts = [];
+    let didMerge = false;
+    const snapByPart = Object.fromEntries(readParts.map((p, i) => [p, snaps[i]]));
+
+    dirty.forEach((p) => {
+      const snap = snapByPart[p];
+      const remoteJson = snap.exists ? snap.text : null;
+      const baseJson = Object.prototype.hasOwnProperty.call(base, p) ? base[p] : null;
+      if (remoteJson === baseJson) return; // nobody else touched it
+
+      // Diverged. A null base (this device never read the part — a fresh tab
+      // that wrote before loading, or a change queued by an older build) is
+      // treated as empty and flagged as unknown, which makes the merge a
+      // union: it may keep a row the other device deleted, but it will never
+      // drop one (dropping loses money) or count a sale both sides already
+      // hold twice (doubling invents it).
+      didMerge = true;
+      const remoteVal = remoteJson != null ? (safeParse(remoteJson) ?? emptyFor(p)) : emptyFor(p);
+      const baseVal = baseJson != null ? (safeParse(baseJson) ?? emptyFor(p)) : emptyFor(p);
+      const res = mergePart(p, baseVal, remoteVal, parts[p], { baseKnown: baseJson != null });
+      merged[p] = res.value;
+      res.conflicts.forEach(c => conflicts.push(c));
+    });
+
+    // What each store owes, from both devices' sales and payments. Needs a known starting point for both parts.
+    if (didMerge && base.stores != null && base.ledger != null && dirty.includes('stores')) {
+      const at = (texts) => ({ stores: safeParse(texts.stores) ?? [], ledger: safeParse(texts.ledger) ?? [] });
+      const textOf = (p) => (snapByPart[p].exists ? snapByPart[p].text : '[]');
+      mergeStoresOwed({ base: at(base), remote: at({ stores: textOf('stores'), ledger: textOf('ledger') }), local: parts, merged, conflicts });
+    }
+
+    // If another part diverged and metadata wasn't in `dirty`, three-way merge
+    // metadata too before _normalizeMergedState recomputes derived totals,
+    // so we never overwrite another device's invoices/payoutRequests/invoiceSeq.
+    if (didMerge && !hasMetaDirty) {
+      const metaSnap = snapByPart.metadata;
+      const remoteMetaJson = metaSnap && metaSnap.exists ? metaSnap.text : null;
+      const baseMetaJson = Object.prototype.hasOwnProperty.call(base, 'metadata') ? base.metadata : null;
+      if (remoteMetaJson !== baseMetaJson && remoteMetaJson != null) {
+        const remoteMetaVal = safeParse(remoteMetaJson) ?? emptyFor('metadata');
+        const baseMetaVal = baseMetaJson != null ? (safeParse(baseMetaJson) ?? emptyFor('metadata')) : emptyFor('metadata');
+        const metaRes = mergePart('metadata', baseMetaVal, remoteMetaVal, parts.metadata, { baseKnown: baseMetaJson != null });
+        merged.metadata = metaRes.value;
+        metaRes.conflicts.forEach(c => conflicts.push(c));
+      }
+    }
+
+    let stitched = stitchState(merged);
+
+    // Let the app recompute the values derived from the merged rows (stock,
+    // revenue, per-entry running balance) before any of it is persisted, so
+    // the stored blob is self-consistent in a single write.
+    if (didMerge && cloud.finishMerge) {
+      try { stitched = cloud.finishMerge(bookId, stitched) || stitched; }
+      catch (e) { console.error('[FB] merge normalize failed', e); }
+    }
+
+    // A part just read from the server is compared with what the server
+    // holds, not with this device's last-known copy: when the merge happens
+    // to land back on that copy (say the totals came out as they were
+    // before the other device's change), comparing with it skipped the
+    // write and left the server's part out of step with the rest.
+    const serverJson = {};
+    readParts.forEach((p, i) => { serverJson[p] = snaps[i].exists ? snaps[i].text : null; });
+    const finalParts = splitState(stitched);
+    const pending = [];
+    Object.keys(finalParts).forEach(p => {
+      const partJson = JSON.stringify(finalParts[p]);
+      const known = Object.prototype.hasOwnProperty.call(serverJson, p) ? serverJson[p] : hashes[p];
+      if (known !== partJson) pending.push({ part: p, partJson });
+    });
+    return { pending, didMerge, stitched, conflicts };
+  };
+  return mergeForSave;
+}
 
 export const loadBook = async (bookId) => {
   try {

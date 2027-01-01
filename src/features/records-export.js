@@ -47,7 +47,7 @@ function exportAllToCSV() {
         h.chan || '',
         h.qty ?? '',
         h.price ?? '',
-        (h.qty || 0) * (h.price || 0),
+        (Number(h.qty) || 0) * (Number(h.price) || 0),
         h.payment?.currency || '',
         salePayment(h)?.amount ?? '',
         h.payment?.rate ?? '',

@@ -118,7 +118,7 @@ async function reach(call) {
 }
 
 /** "20% off" comes in the way a code's does as often as in its own. */
-const saleOf = ({ type, value, ...input }) => (type === 'percentage' && value && !input.percentOff ? { ...input, percentOff: value } : input);
+const saleOf = (/** @type {Record<string, any>} */ { type, value, ...input }) => (type === 'percentage' && value && !input.percentOff ? { ...input, percentOff: value } : input);
 
 export async function runWebsiteTool(name, args = {}, ask = askStockroomClaude) {
   const { look, change, ...input } = args || {};

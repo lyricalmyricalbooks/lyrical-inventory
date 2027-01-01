@@ -494,6 +494,7 @@ export function buildCustomerList() {
     }
   });
 
+  /** @type {any[] & { _noEmail?: number }} */
   const list = Array.from(map.values());
   // ⚡ Bolt Optimization: Use string comparison instead of localeCompare for sorting ISO "YYYY-MM-DD" dates
   list.sort((a, b) => {

@@ -41,7 +41,7 @@ export function isCompMethod(method) {
  * A CAD book has its CAD value now; another currency is left flagged for the
  * rate healer, never booked 1:1. Null when the book has no cost to go on.
  */
-export function compExpense(book, { qty, date, num, fair = '' } = {}) {
+export function compExpense(book, /** @type {{ qty?: number, date?: string, num?: string, fair?: string }} */ { qty, date, num, fair = '' } = {}) {
   const cost = Number(book && book.productionCost);
   const run = Number(book && book.maxPrint);
   const copies = Number(qty);

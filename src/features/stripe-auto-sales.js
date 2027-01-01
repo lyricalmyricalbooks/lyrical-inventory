@@ -115,6 +115,7 @@ function noteRaisedStripeSale(chargeId) {
 /**
  * Record one Stripe payment as a sale if it is safe to, and say what happened.
  * Returns null when there is nothing worth telling the publisher about.
+ * @returns {Promise<Record<string, any> | null>}
  */
 async function autoRecordStripeSale(payment, rawClassification, { raise = true } = {}) {
   if (!stripeSaleAutoEnabled()) return null;

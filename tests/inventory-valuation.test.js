@@ -6,7 +6,7 @@ import { unitCostOf } from '../src/lib/stock-count.js';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { appSource } from './helpers/extract-decl.js';
+import { appSource, extractDecl } from './helpers/extract-decl.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -88,14 +88,14 @@ describe('Robust Inventory Valuation Suite & CSV Export', () => {
     const mockShowToast = (msg) => { toastMessage = msg; };
 
     // Extract calculateInventoryValuationData and downloadInventoryValuationCSV
-    const calcMatch = mainContent.match(/function calculateInventoryValuationData\(\)\s*\{([\s\S]+?)\n\}/);
+    const calcMatch = [extractDecl('calculateInventoryValuationData')];
     expect(calcMatch).not.toBeNull();
 
     const csvMatch = mainContent.match(/function downloadInventoryValuationCSV\(\)\s*\{([\s\S]+?)\n\}/);
     expect(csvMatch).not.toBeNull();
 
     // The CSV names any title it leaves out for want of an exchange rate.
-    const helperMatch = mainContent.match(/function unconvertedTitles[\s\S]+?\nconst cadMoney[^\n]+/);
+    const helperMatch = mainContent.match(/function unconvertedTitles[\s\S]+?\nconst cad = [^\n]+/);
     expect(helperMatch).not.toBeNull();
     const leftOutHelpers = helperMatch[0];
 
@@ -106,7 +106,7 @@ describe('Robust Inventory Valuation Suite & CSV Export', () => {
       'today', 'BOOK_LIST', 'states', 'defaultState', 'getBookCurrencyCode', '_fxRateCache', 'csvCell', 'downloadCsv', 'showToast', 'TAX_CENTER', 'inventoryAdjustmentCsvRows', 'deriveStockBreakdown', 'unitCostOf',
       `
         function isTestBook() { return false; }
-        function calculateInventoryValuationData() { ${calcMatch[1]} }
+        ${calcMatch[0]}
         ${leftOutHelpers}
         return function() { ${csvMatch[1]} }
       `
@@ -153,7 +153,7 @@ describe('Robust Inventory Valuation Suite & CSV Export', () => {
     const mockGetBookCurrencyCode = () => 'CAD';
     const mockFxRateCache = {};
 
-    const calcMatch = mainContent.match(/function calculateInventoryValuationData\(\)\s*\{([\s\S]+?)\n\}/);
+    const calcMatch = [extractDecl('calculateInventoryValuationData')];
     const factory = new Function(
       'BOOK_LIST', 'states', 'defaultState', 'getBookCurrencyCode', '_fxRateCache', 'deriveStockBreakdown', 'unitCostOf',
       `

@@ -125,7 +125,7 @@ function invoiceAmountLabel(inv) {
  * of that order is a reminder recorded as `failed` when the send throws, which
  * shows on the invoice and can be retried by hand — much the better failure.
  */
-async function sendInvoiceReminder(inv, bookId, { kind = 'auto', message = '' } = {}) {
+async function sendInvoiceReminder(inv, bookId, /** @type {{ kind?: string, message?: string }} */ { kind = 'auto', message = '' } = {}) {
   const s = states[bookId];
   if (!s || !inv) return { ok: false, error: 'missing invoice' };
   const to = String(inv.storeEmail || '').trim();

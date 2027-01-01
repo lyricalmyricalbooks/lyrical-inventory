@@ -76,7 +76,7 @@ export function claudeMeterLine(meter) {
  * One request to the website. Throws an Error whose message is already plain
  * words (the website writes them), with `status`, `rest` and `__viaClaude`.
  */
-export async function askStockroomClaude(payload, {
+export async function askStockroomClaude(payload, /** @type {{ getIdToken?: (...args: any[]) => any, fetchImpl?: typeof fetch, signal?: AbortSignal }} */ {
   getIdToken = () => (typeof window !== 'undefined' && cloud.getIdToken ? cloud.getIdToken() : ''),
   fetchImpl = (typeof fetch === 'function' ? fetch.bind(globalThis) : null),
   signal,
@@ -163,6 +163,7 @@ export function toClaudeMessages(contents) {
       return;
     }
     if (entry.role === 'model') {
+      /** @type {Record<string, any>[]} */
       const blocks = text ? [{ type: 'text', text }] : [];
       calls.forEach((p, i) => blocks.push({ type: 'tool_use', id: callId(turn, i, p.functionCall.name), name: p.functionCall.name, input: p.functionCall.args || {} }));
       push('assistant', blocks);
@@ -189,7 +190,7 @@ function toGeminiParts(content) {
  * One question end to end, tools and all. Same return shape as runIntelTurn()
  * in gemini-chat.js, plus `via: 'claude'`.
  */
-export async function runClaudeTurn({
+export async function runClaudeTurn(/** @type {{ history?: any[], userText?: any, tools?: any[], ctx?: Record<string, any>, systemInstruction?: string, signal?: AbortSignal, maxRounds?: any, executeTool?: any, onToolStep?: any, beforeRound?: any, [key: string]: any }} */ {
   history = [],
   userText,
   tools = [],
@@ -250,7 +251,7 @@ export async function runClaudeTurn({
  * `parts` as the other readers (`{ text }`, `{ inline_data: { mime_type, data } }`)
  * and returns `{ text, truncated, model, via }` with the JSON answer as text.
  */
-export async function runClaudeRead({ parts = [], schema, maxOutputTokens = 8192, signal, ...transport } = {}) {
+export async function runClaudeRead(/** @type {{ parts?: any[], schema?: any, maxOutputTokens?: number, signal?: AbortSignal, [key: string]: any }} */ { parts = [], schema, maxOutputTokens = 8192, signal, ...transport } = {}) {
   const content = parts.map(part => {
     if (typeof part.text === 'string') return { type: 'text', text: part.text };
     const file = part.inline_data || part.inlineData;

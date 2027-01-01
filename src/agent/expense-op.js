@@ -108,7 +108,7 @@ export function approvedExpenseFingerprint(op) {
 }
 
 /** Builds a permanent book-expense operation record ready to store in the journal. */
-export function buildBookExpenseOperation({
+export function buildBookExpenseOperation(/** @type {{ operationId?: any, proposalId?: string, bookId?: string, book?: import('../types/ledger').Book, expense?: import('../types/ledger').ExpenseRow, bankLine?: string, bankAccount?: string, receiptRefs?: any[], emailMsgId?: string, fileHash?: string, hasFileToUpload?: boolean, allowSharedReceipt?: boolean, now?: any }} */ {
   operationId,
   proposalId = '',
   bookId,
@@ -185,6 +185,7 @@ export function buildBookExpenseOperation({
 /** Materializes the book expense object stamped with its permanent `operationId`. */
 export function buildExpenseRecord(op, nowIso = new Date().toISOString()) {
   const v = op.approvedValues;
+  /** @type {import('../types/ledger').ExpenseRow} */
   const row = {
     id: op.expenseId,
     operationId: op.operationId,
@@ -357,58 +358,8 @@ export async function executeBookExpenseOp(inputOp, deps = {}) {
   }
 
   // 2. Receipt step (tracked independently, before ledger commit)
-  if (op.receiptStatus === 'pending' && typeof deps.uploadReceipt === 'function') {
-    try {
-      const uploaded = await deps.uploadReceipt(op);
-      if (uploaded?.refs?.length) {
-        op.receiptRefs = [...new Set([...op.receiptRefs, ...uploaded.refs])];
-        op.receiptStatus = 'saved';
-      } else if (uploaded?.status === 'unknown') {
-        op.receiptStatus = 'unknown';
-        op.expenseStatus = 'blocked';
-        op.status = 'Unknown — check receipt';
-        op.checkItems = ['Check your receipt folder or cloud storage before uploading this receipt again.'];
-        op.summary = 'The receipt upload outcome could not be confirmed. Expense was not saved.';
-        await persist();
-        return op;
-      } else {
-        op.receiptStatus = 'failed';
-        op.expenseStatus = 'blocked';
-        op.status = 'Receipt failed';
-        op.summary = uploaded?.error || 'Could not save the receipt. Expense was not saved.';
-        await persist();
-        return op;
-      }
-      await persist();
-    } catch (err) {
-      const unknown = isAmbiguousSaveError(err);
-      op.receiptStatus = unknown ? 'unknown' : 'failed';
-      op.expenseStatus = 'blocked';
-      op.status = unknown ? 'Unknown — check receipt' : 'Receipt failed';
-      if (unknown) {
-        op.checkItems = ['Check your receipt folder or cloud storage before uploading this receipt again.'];
-      }
-      op.summary = err?.message || 'Could not save the receipt. Expense was not saved.';
-      await persist();
-      return op;
-    }
-
-    // Re-check auth, book, currency, locked period, and duplicate refs after async upload
-    const postUpload = checkBookExpensePreconditions(op, env());
-    if (!postUpload.ok) {
-      op.expenseStatus = 'blocked';
-      if (postUpload.reason === 'duplicate-receipt') {
-        op.receiptStatus = 'duplicate';
-        op.receiptMatches = postUpload.matches || [];
-        op.status = 'Receipt flagged';
-      } else {
-        op.status = 'Blocked';
-      }
-      op.summary = postUpload.message;
-      await persist();
-      return op;
-    }
-  }
+  const stopped = await saveReceiptFirst({ deps, op, persist, env });
+  if (stopped) return stopped;
 
   // 3. Atomic expense + completion record commit (where supported)
   if (!deps.supportsAtomic || typeof deps.commitAtomic !== 'function') {
@@ -500,6 +451,63 @@ export async function executeBookExpenseOp(inputOp, deps = {}) {
 
   // 5. Separate Sheet export step (never rolls back or duplicates the expense)
   return runSheetExportStep(op, pre.book, verified.expense, deps, now, persist);
+}
+
+/** Keeps the receipt before anything is written. Gives the job back when it has to stop here. */
+async function saveReceiptFirst({ deps, op, persist, env }) {
+  if (op.receiptStatus === 'pending' && typeof deps.uploadReceipt === 'function') {
+    try {
+      const uploaded = await deps.uploadReceipt(op);
+      if (uploaded?.refs?.length) {
+        op.receiptRefs = [...new Set([...op.receiptRefs, ...uploaded.refs])];
+        op.receiptStatus = 'saved';
+      } else if (uploaded?.status === 'unknown') {
+        op.receiptStatus = 'unknown';
+        op.expenseStatus = 'blocked';
+        op.status = 'Unknown — check receipt';
+        op.checkItems = ['Check your receipt folder or cloud storage before uploading this receipt again.'];
+        op.summary = 'The receipt upload outcome could not be confirmed. Expense was not saved.';
+        await persist();
+        return op;
+      } else {
+        op.receiptStatus = 'failed';
+        op.expenseStatus = 'blocked';
+        op.status = 'Receipt failed';
+        op.summary = uploaded?.error || 'Could not save the receipt. Expense was not saved.';
+        await persist();
+        return op;
+      }
+      await persist();
+    } catch (err) {
+      const unknown = isAmbiguousSaveError(err);
+      op.receiptStatus = unknown ? 'unknown' : 'failed';
+      op.expenseStatus = 'blocked';
+      op.status = unknown ? 'Unknown — check receipt' : 'Receipt failed';
+      if (unknown) {
+        op.checkItems = ['Check your receipt folder or cloud storage before uploading this receipt again.'];
+      }
+      op.summary = err?.message || 'Could not save the receipt. Expense was not saved.';
+      await persist();
+      return op;
+    }
+
+    // Re-check auth, book, currency, locked period, and duplicate refs after async upload
+    const postUpload = checkBookExpensePreconditions(op, env());
+    if (!postUpload.ok) {
+      op.expenseStatus = 'blocked';
+      if (postUpload.reason === 'duplicate-receipt') {
+        op.receiptStatus = 'duplicate';
+        op.receiptMatches = postUpload.matches || [];
+        op.status = 'Receipt flagged';
+      } else {
+        op.status = 'Blocked';
+      }
+      op.summary = postUpload.message;
+      await persist();
+      return op;
+    }
+  }
+  return null;
 }
 
 async function runSheetExportStep(op, book, expense, deps, now, persist) {

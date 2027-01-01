@@ -359,7 +359,7 @@ export function findLedgerGaps(bcOrders = [], included = [], {
  * because the storefront supplies it and the shipping portal wants it, the
  * second so this row's provenance is readable later.
  */
-export function buildBigCartelOrderEntry(gap = {}, {
+export function buildBigCartelOrderEntry(gap = {}, /** @type {{ bookId?: string, qty?: number, price?: number, stockAfter?: number, address?: Record<string, any>, notes?: string }} */ {
   bookId: _bookId,
   qty: qtyOverride,
   price: priceOverride,

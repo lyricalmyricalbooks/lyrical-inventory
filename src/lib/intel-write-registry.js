@@ -296,7 +296,7 @@ export function lookupField(target, field) {
 /**
  * Turn one requested change into a stored value, or say why it cannot be.
  *
- * @returns {{ok:true, value:*, spec:object} | {ok:false, error:string}}
+ * @returns {{ok:boolean, value?:any, spec?:Record<string, any>, error?:string}}
  */
 export function prepareFieldValue(target, field, rawValue, ctx = {}) {
   const spec = lookupField(target, field);

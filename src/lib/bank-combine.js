@@ -33,9 +33,9 @@ const MAX_RECEIPTS = 3;
 
 /**
  * Charges that equal two or three receipts from the same shop, added up.
- * @param {object[]} lines  charges still needing an answer
- * @param {object[]} pool   receipts no charge has claimed
- * @returns {{line:object, expenses:object[]}[]}
+ * @param {Record<string, any>[]} lines  charges still needing an answer
+ * @param {Record<string, any>[]} pool   receipts no charge has claimed
+ * @returns {{line:Record<string, any>, expenses:Record<string, any>[]}[]}
  */
 export function comboMatches(lines, pool) {
   const free = (pool || []).filter(e => e && e.id != null && !e.deleted && !e.voided && !e.recurringId && cents(Number(e.amount)) > 0);
@@ -80,9 +80,9 @@ function subsetSum(items, want, amountOf) {
 
 /**
  * A receipt paid in two or three charges from the same shop.
- * @param {object[]} lines  charges still needing an answer
- * @param {object[]} pool   receipts no charge has claimed
- * @returns {{expense:object, lines:object[]}[]}
+ * @param {Record<string, any>[]} lines  charges still needing an answer
+ * @param {Record<string, any>[]} pool   receipts no charge has claimed
+ * @returns {{expense:Record<string, any>, lines:Record<string, any>[]}[]}
  */
 export function partMatches(lines, pool) {
   const charges = (lines || []).filter(l => l && l.amount > 0);
@@ -109,11 +109,11 @@ export function partMatches(lines, pool) {
 /**
  * Money back from a shop, paired with the charge it reverses: same shop, the
  * very same amount, the charge first and no more than 90 days before.
- * @param {object[]} lines  every line held (money in has a negative amount)
+ * @param {Record<string, any>[]} lines  every line held (money in has a negative amount)
  * @param {Set<string>|string[]} claimable  charge ids whose cost is in the books
  *   (filed as business, or matched to a receipt) and could be taken out again
- * @param {object} refunds  answers already given: {chargeId: {by, at} | {no, at}}
- * @returns {{refund:object, charge:object}[]}
+ * @param {Record<string, any>} refunds  answers already given: {chargeId: {by, at} | {no, at}}
+ * @returns {{refund:Record<string, any>, charge:Record<string, any>}[]}
  */
 export function refundPairs(lines, claimable, refunds = {}) {
   const can = claimable instanceof Set ? claimable : new Set(claimable || []);
@@ -184,10 +184,10 @@ export function monthsHeld(lines, accountKey) {
  * money that left (charges minus money in) equals opening minus closing; for a
  * credit card it equals closing minus opening (what is owed went up).
  *
- * @param {object[]} lines every line held
+ * @param {Record<string, any>[]} lines every line held
  * @param {{account:string, month:string, start:number, end:number, card:boolean}} statement
  * @param {{copies?: Map<string,string>, open?: Set<string>}} [o] copies (counted once) and charges still to answer
- * @returns {{ok:boolean, held:number, expected:number, difference:number, count:number, open:number, causes:string[], suspects:object[]}}
+ * @returns {{ok:boolean, adds:boolean, held:number, expected:number, difference:number, count:number, open:number, causes:string[], suspects:Record<string, any>[]}}
  *   Amounts in dollars. `suspects` are lines that may explain the difference.
  */
 export function monthCheck(lines, statement, { copies = new Map(), open = new Set() } = {}) {

@@ -31,7 +31,7 @@ async function stripePost(key, path, params, label, { permissionHint = false } =
  * @param {URLSearchParams} priceParams - Everything for the Price.
  * @param {URLSearchParams} linkParams - Everything for the link except the price id.
  * @param {{ permissionHint?: boolean }} [opts] - Add the key-scope hint to a failed Price.
- * @returns {Promise<{ price: object, link: object }>}
+ * @returns {Promise<{ price: Record<string, any>, link: Record<string, any> }>}
  */
 export async function createStripePriceAndLink(key, priceParams, linkParams, opts = {}) {
   const price = await stripePost(key, 'prices', priceParams, 'Stripe price', opts);

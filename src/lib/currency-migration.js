@@ -241,7 +241,7 @@ export function collectNativeAmounts(state, book) {
 // Records already stamped `to` are SKIPPED, not re-converted. That is what
 // makes this safe to re-run after a half-finished migration (offline tab, lost
 // connection mid-apply) without doubling anyone's revenue.
-export function planCurrencyChange({ state, book, from, to, rateFor, skip }) {
+export function planCurrencyChange(/** @type {{ state?: import('../types/ledger').BookState, book?: import('../types/ledger').Book, from?: any, to?: any, rateFor?: any, skip?: any }} */ { state, book, from, to, rateFor, skip }) {
   const fromCode = normalizeCurrencyCode(from, 'CAD');
   const toCode = normalizeCurrencyCode(to, 'CAD');
   const getRate = typeof rateFor === 'function' ? rateFor : () => Number(rateFor) || 0;
@@ -296,7 +296,7 @@ export function planCurrencyChange({ state, book, from, to, rateFor, skip }) {
 //   cur  — the currency its numbers are now in
 //   _fx  — { from, to, rate, at } audit trail of the move
 // Returns { converted, stamped } counts.
-export function applyCurrencyChange(plan, { at } = {}) {
+export function applyCurrencyChange(plan, /** @type {{ at?: any }} */ { at } = {}) {
   if (!plan || !plan.changes) return { converted: 0, stamped: 0 };
   const when = at || new Date().toISOString();
   const touched = new Set();

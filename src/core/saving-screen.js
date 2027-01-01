@@ -9,7 +9,7 @@
  * @property {() => void} saved                                           one book just reached the cloud
  * @property {() => void} redraw                                          the book on screen has changed underneath
  * @property {(bookId: string, conflicts?: any[]) => void} merged          another device's changes were joined in
- * @property {(kind: string, message: string, extra?: object) => void} problem  for the error log
+ * @property {(kind: string, message: string, extra?: Record<string, any>) => void} problem  for the error log
  */
 
 /** @type {SavingScreen} */

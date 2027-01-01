@@ -71,7 +71,7 @@ export function cleanSuggestQuery(text) {
 const COMPASS = new Set(['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw', 'north', 'south', 'east', 'west']);
 
 /** The request URL. */
-export function buildSuggestUrl({ text } = {}) {
+export function buildSuggestUrl(/** @type {{ text?: string }} */ { text } = {}) {
   const params = new URLSearchParams({ q: cleanSuggestQuery(text), limit: String(SUGGEST_LIMIT) });
   return `${PHOTON_URL}?${params.toString()}`;
 }

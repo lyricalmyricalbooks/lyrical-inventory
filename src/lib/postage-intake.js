@@ -240,7 +240,7 @@ export function needsAmount(entry = {}) {
  * turn a whole column into NaN. The flag is what the UI reads; the zero is
  * never presented as the price.
  */
-export function buildPostageExpense(entry = {}, { id = Date.now() } = {}) {
+export function buildPostageExpense(entry = {}, /** @type {{ id?: string | number }} */ { id = Date.now() } = {}) {
   const unknown = needsAmount(entry);
   const carrier = clean(entry.carrier);
   const tracking = normalizeTrackingNumber(entry.trackingNumber);

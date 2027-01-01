@@ -433,6 +433,10 @@ export async function applyBigCartelTracking(orders = [], included = []) {
  * background tab. Uses the switch that already exists for new-order
  * notifications, so there is one setting, not two. Best-effort: a browser that
  * blocks notifications changes nothing here.
+ * @param {string} title
+ * @param {string} body
+ * @param {string} tag
+ * @param {Record<string, any>} [open] where pressing it goes
  */
 function notifyDeviceShipping(title, body, tag, open = { to: 'tab', tab: 'shipping' }) {
   notifyDevice({ kind: 'orders', title, body, tag, open });

@@ -144,9 +144,9 @@ const CHECK_WARN = 'warn';
  * @param {object}  input.sender        Sender fields as the form has them.
  * @param {object}  input.destination   Destination fields, including countryCode.
  * @param {object}  input.dutyRoute     Result of resolveDutyPrepaymentRoute for this destination.
- * @returns {{mode: string, ready: boolean, blockers: string[], warnings: string[], checks: object[]}}
+ * @returns {{mode: string, ready: boolean, blockers: string[], warnings: string[], checks: Record<string, any>[]}}
  */
-export function assessLiveShippingReadiness({
+export function assessLiveShippingReadiness(/** @type {{ settings?: Record<string, any>, credentials?: any, accountAudit?: any, sender?: Record<string, any>, destination?: Record<string, any>, dutyRoute?: any }} */ {
   settings = {},
   credentials = null,
   accountAudit = null,

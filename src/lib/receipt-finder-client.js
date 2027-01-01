@@ -484,7 +484,7 @@ export async function extractFoundReceipts({ endpoint, idToken, email, signal, f
 // app only ever asks it to arm, disarm or report itself.
 // The script checks every action's sign-in (since v53), so the token goes with
 // it; without one the switch was refused and the hourly check never armed.
-export async function receiptDailySchedule({ endpoint, idToken, op = 'status', enabled, hour = 5, every = 'hour', fetchImpl = fetch, signal }) {
+export async function receiptDailySchedule(/** @type {{ endpoint?: string, idToken?: string, op?: string, enabled?: any, hour?: number, every?: string, fetchImpl?: typeof fetch, signal?: AbortSignal }} */ { endpoint, idToken, op = 'status', enabled, hour = 5, every = 'hour', fetchImpl = fetch, signal }) {
   if (isCloudRoute('gmail')) {
     const data = await callCloud('gmail', 'receiptdailyschedule', { op, enabled, hour, every });
     if (!data?.ok) throw new Error(data?.error || 'Could not change the daily scan.');
@@ -618,7 +618,7 @@ export function describeFinderSetup(report) {
 
 // Asks the deployment to actually call Gemini once. `idToken` is only needed
 // when the publisher turned on the optional publisher check.
-export async function testReceiptAiService({ endpoint, idToken = '', fetchImpl = fetch, signal }) {
+export async function testReceiptAiService(/** @type {{ endpoint?: string, idToken?: string, fetchImpl?: typeof fetch, signal?: AbortSignal }} */ { endpoint, idToken = '', fetchImpl = fetch, signal }) {
   assertAiOn();
   if (isCloudRoute('receiptAi')) {
     return callCloud('money', 'testreceiptai');
@@ -627,7 +627,8 @@ export async function testReceiptAiService({ endpoint, idToken = '', fetchImpl =
 }
 
 // Turns that live result into the same shape the setup panel already renders.
-export function describeAiTest(result, { cloud = isCloudRoute('receiptAi') } = {}) {
+/** @returns {Record<string, any>} */
+export function describeAiTest(result, /** @type {{ cloud?: any }} */ { cloud = isCloudRoute('receiptAi') } = {}) {
   if (!result?.ok) {
     return { level: 'error', headline: result?.error || 'The AI test did not run.',
       steps: [cloud ? 'Check Settings › All settings › Cloud services and try again.' : 'Redeploy your Google Sheet script as a new version, then test again.'] };
@@ -684,7 +685,7 @@ export function describeAiTest(result, { cloud = isCloudRoute('receiptAi') } = {
   return { level: failure.blocksScan ? 'error' : 'warn', headline, steps: [help], blocksScan: failure.blocksScan };
 }
 
-export async function checkReceiptFinderService({ endpoint, fetchImpl = fetch, signal }) {
+export async function checkReceiptFinderService(/** @type {{ endpoint?: string, fetchImpl?: typeof fetch, signal?: AbortSignal }} */ { endpoint, fetchImpl = fetch, signal }) {
   if (isCloudRoute('receiptAi')) {
     try {
       const status = await callCloud('money', 'aistatus');

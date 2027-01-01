@@ -105,7 +105,7 @@ function sameCharge(a, b) {
  * answer on a shop group used to answer both copies and file the cost twice);
  * only Move back on a copy (`notCopy`) says it is a charge of its own.
  */
-export function bankCopies(lines, { answers = {}, links = {} } = {}) {
+export function bankCopies(lines, /** @type {{ answers?: Record<string, any>, links?: Record<string, any> }} */ { answers = {}, links = {} } = {}) {
   const out = new Map();
   const list = (lines || []).filter(l => l && l.amount > 0 && l.date);
   const touched = l => !!(answers?.[l.id]?.as || (links?.[l.id] && links[l.id] !== 'nomatch'));
@@ -260,8 +260,8 @@ const receiptOn = row => !!(row.receipt || (Array.isArray(row.receiptFiles) && r
  * the extra rows to take out. A subscription's own charge is never dropped,
  * nor a row with a receipt on it.
  *
- * @param {object[]} expenses  the Tax Centre's business expenses
- * @param {object} links       bank line id → the row or receipt it is linked to
+ * @param {import('../types/ledger').ExpenseRow[]} expenses  the Tax Centre's business expenses
+ * @param {Record<string, any>} links       bank line id → the row or receipt it is linked to
  */
 export function bankRowDoubles(expenses, links = {}) {
   const live = (expenses || []).filter(e => e && !e.deleted && !e.voided);
@@ -285,7 +285,7 @@ export function bankRowDoubles(expenses, links = {}) {
       continue;
     }
     if (rows.length < 2) continue;
-    const ranked = [...rows].sort((a, b) => (b === target) - (a === target) || receiptOn(b) - receiptOn(a) || Number(a.id) - Number(b.id));
+    const ranked = [...rows].sort((a, b) => Number(b === target) - Number(a === target) || Number(receiptOn(b)) - Number(receiptOn(a)) || Number(a.id) - Number(b.id));
     const keep = ranked[0];
     const drop = ranked.slice(1).filter(r => !receiptOn(r));
     if (drop.length) out.push({ lineId, keep, drop });

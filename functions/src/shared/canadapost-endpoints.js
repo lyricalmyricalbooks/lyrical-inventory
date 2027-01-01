@@ -160,7 +160,7 @@ export function resolveMobo({ mailedBy = '', mobo = '' } = {}) {
  * One builder for every call rather than a helper per path, so a new call
  * cannot quietly reintroduce an inline string.
  */
-export function buildCanadaPostEndpoint({
+export function buildCanadaPostEndpoint(/** @type {{ baseUrl?: string, path?: string, mailedBy?: string, mobo?: string, [key: string]: any }} */ {
   baseUrl = '',
   path = '',
   mailedBy = '',

@@ -199,24 +199,7 @@ export async function reclaimCloudReceipts({ interactive = false } = {}) {
     };
 
     const cloudToDelete = [];
-    for (const ref of refs) {
-      // Only our own stored files can be downloaded. An external link — a
-      // Shippo label, a vendor's invoice page — belongs to another site, and a
-      // browser cannot read its bytes however many times we ask.
-      if (!isOurCloudReceipt(ref)) { next.push(ref); continue; }
-      const localRef = await reclaimOneReceipt(ref, { ...meta, index: next.length }, problems, { keepCloud: true });
-      if (localRef) {
-        next.push(localRef);
-        cloudToDelete.push(ref);
-        changed = true;
-        moved++;
-      } else {
-        // Keep the cloud reference — a receipt that didn't come down is still
-        // reachable where it is, and the next reclaim will try again.
-        next.push(ref);
-        failed++;
-      }
-    }
+    ({ moved, failed, changed } = await keepLocally({ moved, failed, problems, refs, next, changed, meta, cloudToDelete }));
 
     if (!changed) continue;
     const prevFiles = Array.isArray(exp.receiptFiles) ? exp.receiptFiles.slice() : exp.receiptFiles;
@@ -257,6 +240,37 @@ export async function reclaimCloudReceipts({ interactive = false } = {}) {
     }
   }
 
+  sayWhatMoved({ interactive, dirHandle, btn, btnText, moved, failed, problems });
+  if (interactive) renderReceiptProblemPanel();
+
+  return { moved, failed, problems };
+}
+
+/** x */
+async function keepLocally({ moved, failed, problems, refs, next, changed, meta, cloudToDelete }) {
+  for (const ref of refs) {
+    // Only our own stored files can be downloaded. An external link — a
+    // Shippo label, a vendor's invoice page — belongs to another site, and a
+    // browser cannot read its bytes however many times we ask.
+    if (!isOurCloudReceipt(ref)) { next.push(ref); continue; }
+    const localRef = await reclaimOneReceipt(ref, { ...meta, index: next.length }, problems, { keepCloud: true });
+    if (localRef) {
+      next.push(localRef);
+      cloudToDelete.push(ref);
+      changed = true;
+      moved++;
+    } else {
+      // Keep the cloud reference — a receipt that didn't come down is still
+      // reachable where it is, and the next reclaim will try again.
+      next.push(ref);
+      failed++;
+    }
+  }
+  return { moved, failed, changed };
+}
+
+/** Says how many were moved, and what could not be. */
+function sayWhatMoved({ interactive, dirHandle, btn, btnText, moved, failed, problems }) {
   if (btn) { btn.disabled = false; btn.textContent = btnText; }
 
   // Keep the last batch's failures so the Receipts panel can explain them and
@@ -287,9 +301,6 @@ export async function reclaimCloudReceipts({ interactive = false } = {}) {
       7000
     );
   }
-  if (interactive) renderReceiptProblemPanel();
-
-  return { moved, failed, problems };
 }
 
 // The failures from the most recent move, for the diagnostic panel.

@@ -86,7 +86,7 @@ export function expenseCad(e, rates) {
  * Every author payment, in CAD: what was paid, what was settled by keeping
  * money the author owed, and a cut of the shop's own that was let go.
  */
-export function authorPayments({ books, states, rates = {}, skip = () => false }) {
+export function authorPayments(/** @type {{ books?: Record<string, any>, states?: Record<string, import('../types/ledger').BookState>, rates?: Record<string, any>, skip?: (...args: any[]) => any }} */ { books, states, rates = {}, skip = () => false }) {
   const out = [];
   for (const [bookId, book] of Object.entries(books)) {
     if (!book || skip(bookId, book)) continue;
@@ -112,7 +112,7 @@ export const onlyOnPaper = (e) => !!(e.simulated || e.comp || e.gratuity || e.in
  * `gst` is TAX_CENTER.gst, `map` the owner's category choices, `own` the
  * numbers only the owner knows: { home, car, equipment }.
  */
-export function buildIncomeReturn({ year, type = 'sole', sales, expenses, payments = [], stock = {}, gst = {}, map = {}, own = {}, rates = {} }) {
+export function buildIncomeReturn(/** @type {{ year?: any, type?: string, sales?: any, expenses?: import('../types/ledger').ExpenseRow[], payments?: any[], stock?: Record<string, any>, gst?: Record<string, any>, map?: Record<string, any>, own?: Record<string, any>, rates?: Record<string, any> }} */ { year, type = 'sole', sales, expenses, payments = [], stock = {}, gst = {}, map = {}, own = {}, rates = {} }) {
   const inYear = (row) => String(row.date || '').slice(0, 4) === String(year);
   const registeredOn = (day) => gst.registered === 'yes' && (!gst.since || String(day || '').slice(0, 10) >= gst.since);
   const sum = (rows, key = 'cad') => roundCents(rows.reduce((n, r) => n + r[key], 0));

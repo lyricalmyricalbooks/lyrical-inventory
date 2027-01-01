@@ -87,7 +87,7 @@ function wordCategoryIndex(expenses) {
  * than the one it is filed under, judged only against this business's own
  * history of filing those same words.
  *
- * @param {object} ctx  { books, states, taxCenter }
+ * @param {Record<string, any>} ctx  { books, states, taxCenter }
  */
 export function findCategoryMismatches(ctx = {}) {
   const expenses = allCanonicalExpenses(ctx).filter(e => str(e.desc));

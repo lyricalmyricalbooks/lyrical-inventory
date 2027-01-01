@@ -41,7 +41,7 @@ export function stripeReviewReasonText(reason) {
  * publisher entered by hand long ago, and recording those now would count every
  * one of them twice.
  */
-export function stripeSalePlan(payment = {}, {
+export function stripeSalePlan(payment = {}, /** @type {{ classification?: Record<string, any>, book?: import('../types/ledger').Book, bookCurrency?: string, likelyLogged?: boolean, autoSince?: number, conversionRate?: any }} */ {
   classification = {},
   book = null,
   bookCurrency = '',
@@ -123,7 +123,7 @@ export function paidUnitPrice(payment = {}, book = null, bookCurrency = '') {
  *
  * `bookCurrencyOf(book)` gives a book's own three-letter currency.
  */
-export function booksFittingAmount(payment = {}, books = {}, bookCurrencyOf = () => '') {
+export function booksFittingAmount(payment = {}, books = {}, bookCurrencyOf = (/** @type {any} */ _book) => '') {
   if (!payment || !(Number(payment.amount) > 0)) return [];
   return Object.values(books || {}).filter(book => {
     if (!book?.id) return false;
@@ -312,7 +312,7 @@ export function disputesToRaise(disputes = [], sales = []) {
 }
 
 /** What the alert says about disputed sales. `dueText(ms)` formats the reply deadline. */
-export function describeDisputes(items = [], dueText = () => '') {
+export function describeDisputes(items = [], dueText = (/** @type {number} */ _ms) => '') {
   const list = (Array.isArray(items) ? items : []).filter(Boolean);
   if (!list.length) return { count: 0, title: '', detail: '' };
   const charges = new Set(list.map(item => item.chargeId));

@@ -53,6 +53,7 @@ function positiveQty(value) {
  */
 export function parcelLinesFromLedgerEntry(entry = {}, bookId = '', rawBooks = {}) {
   const books = rawBooks && typeof rawBooks === 'object' ? rawBooks : {};
+  /** @type {Record<string, any>} */
   const row = entry && typeof entry === 'object' ? entry : {};
   const id = clean(bookId) || clean(row.bookId) || clean(row._bookId);
   if (!id || !books[id]) return [];

@@ -284,37 +284,7 @@ function buildShippingLedgerHtml(allOrders, shippoExpenses) {
   // every book for each order. Buckets keep the expenses' original order and
   // the first book with an id wins, exactly as the old filter()/find() did.
   const matchedByOrder = new Map();
-  for (const e of shippoExpenses) {
-    if (e.shippingMatchStatus !== 'matched') continue;
-    const key = normalizeShippingOrderNumber(e.shippingOrderNumber);
-    if (!key) continue;
-    const bucket = matchedByOrder.get(key);
-    if (bucket) bucket.push(e); else matchedByOrder.set(key, [e]);
-  }
-  const linkedExpensesFor = (orderNumber) => (orderNumber && matchedByOrder.get(orderNumber)) || [];
-  const booksById = new Map();
-  for (const b of BOOK_LIST) if (!booksById.has(b.id)) booksById.set(b.id, b);
-  const bookFor = (id) => booksById.get(id);
-  // ── 5. Side-by-Side Shipping Ledger Pagination ──
-  // Apply all interactive filters before pagination
-  const filteredLedgerOrders = allOrders.filter(o => {
-    if (shipAnalysisMarginFilter === 'dismissed') return o.excludeFromShipping === true;
-    if (o.excludeFromShipping) return false;
-
-    return passesShipAnalysisFilters(o, linkedExpensesFor, bookFor);
-  }).filter(o => {
-    if (!shipAnalysisSearchQuery) return true;
-    const orderNum = String(o.num || '').toLowerCase();
-    const name = String(o.shipName || o.name || '').toLowerCase();
-    return orderNum.includes(shipAnalysisSearchQuery) || name.includes(shipAnalysisSearchQuery);
-  });
-
-  const totalOrders = filteredLedgerOrders.length;
-  const totalPages = Math.ceil(totalOrders / SHIP_ANALYSIS_PAGE_SIZE) || 1;
-  const currentPage = Math.min(shipAnalysisCurrentPage, totalPages);
-  const startIndex = (currentPage - 1) * SHIP_ANALYSIS_PAGE_SIZE;
-  const endIndex = Math.min(startIndex + SHIP_ANALYSIS_PAGE_SIZE, totalOrders);
-  const paginatedOrders = filteredLedgerOrders.slice(startIndex, endIndex);
+  const { linkedExpensesFor, bookFor, totalOrders, totalPages, currentPage, startIndex, endIndex, paginatedOrders } = pageOfOrders(allOrders, shippoExpenses, matchedByOrder);
 
   let ledgerRowsHtml = '';
   paginatedOrders.forEach(o => {
@@ -324,123 +294,12 @@ function buildShippingLedgerHtml(allOrders, shippoExpenses) {
     const isLinked = linked.length > 0;
 
     // Find if there's a suggested match
-    const suggested = orderNumber ? (TAX_CENTER.businessExpenses || []).filter(e =>
-      String(e?.ref || '').startsWith('shippo:') &&
-      e.shippingMatchStatus !== 'matched' &&
-      normalizeShippingOrderNumber(e.shippingOrderNumber) === orderNumber
-    ) : [];
-    const isSuggested = suggested.length > 0;
-
-    const postageCostCAD = o.manualPostagePaid
-      ? (Number(o.postagePaid) || 0)
-      : linked.reduce((sum, e) => sum + (Number(e.baseAmount) || Number(e.amount) || 0), 0);
-
-    const customerPaidBase = (Number(o.shippingPaid) || 0);
-    const margin = customerPaidBase - postageCostCAD;
-
-    const isUndercharged = isLinked && (margin < 0);
-    const marginClass = margin >= 0 ? 'positive' : 'negative';
-
-    const status = o.excludeFromShipping
-      ? { label: 'Dismissed', className: 'neutral' }
-      : o.localPickup
-        ? { label: 'Local pick-up', className: 'matched' }
-      : o.manualPostagePaid
-        ? { label: 'Manual', className: 'matched' }
-        : (!isLinked && !isSuggested
-          ? { label: 'Needs link', className: 'needs-link' }
-          : isSuggested
-            ? { label: 'Suggested', className: 'suggested' }
-            : isUndercharged
-              ? { label: 'Undercharged', className: 'undercharged' }
-              : { label: 'Matched', className: 'matched' });
+    const { suggested, isSuggested, postageCostCAD, margin, marginClass, status } = rowStanding({ o, orderNumber, linked, isLinked });
 
     const book = bookFor(o.bookId);
     const isSavedSuccess = (o.id === shipAnalysisRecentlySavedOrderId || o.num === shipAnalysisRecentlySavedOrderId);
 
-    let linkBtn = '';
-    let trackingLinkHtml = '';
-    let expenseRefHtml = '';
-
-    if (linked.length > 0) {
-      const primary = linked[0];
-      const parsedCarrier = parseCarrierInfo(primary.desc).provider;
-      // A tracking number stored on the expense wins over one scraped out of
-      // the description: the stored one was typed off the receipt or read from
-      // the label, while the scrape is a guess at a "#…" in free text.
-      const tracking = normalizeTrackingNumber(primary.trackingNumber)
-        || parseTrackingNumber(primary.desc)
-        || normalizeTrackingNumber(o.trackingNumber)
-        || '';
-      const carrier = primary.trackingCarrier || guessCarrier(tracking, primary.trackingUrl, parsedCarrier);
-      const url = primary.trackingUrl || trackingUrlFor(tracking, carrier) || '';
-      const refLabel = String(primary.ref || '').replace(/^shippo:/, '') || 'No reference';
-
-      // `local://…` is a path into the connected folder, not a URL. Rendering
-      // it as an href produced a link that looked ordinary and did nothing at
-      // all when clicked — which is every counter receipt, since those are
-      // saved to the folder rather than to a carrier's website.
-      const refTarget = receiptLinkTarget(primary.receipt);
-      const refLink = refTarget.kind === 'local'
-        ? `<button type="button" class="shipping-pnl-tracking-link as-link" ${on.click('viewLocalReceipt', String(refTarget.path))} title="Open the receipt saved in your folder">${escapeHtml(refLabel)}</button>`
-        : refTarget.kind === 'url'
-          ? `<a href="${escapeHtml(refTarget.href)}" target="_blank" rel="noopener" class="shipping-pnl-tracking-link" title="Open the label or receipt">${escapeHtml(refLabel)}</a>`
-          : `<div style="font-weight:600; color:var(--os-ink);">${escapeHtml(refLabel)}</div>`;
-
-      expenseRefHtml = `
-        ${refLink}
-        <div style="font-size:12.5px; color:var(--os-muted); margin-top:2px;">
-          ${escapeHtml(primary.desc || 'Postage')}
-        </div>`;
-
-      if (tracking) {
-        const shown = formatTrackingNumber(tracking) || tracking;
-        trackingLinkHtml = url
-          ? `<a href="${escapeHtml(url)}" target="_blank" class="shipping-pnl-tracking-link">${escapeHtml(carrier || 'Tracking')}: ${escapeHtml(shown)}</a>`
-          : `${escapeHtml(carrier || 'Tracking')}: ${escapeHtml(shown)}`;
-      } else {
-        // Actionable rather than a dead dash: this is the one place the owner
-        // can put the number in, and every other row already offers it.
-        trackingLinkHtml = `<button class="btn sm ghost" style="font-size:12.5px; padding:3px 8px;" ${on.click('promptLedgerTracking', String(postageExpenseKey(primary)))}>+ Add tracking</button>`;
-      }
-    } else if (o.localPickup) {
-      expenseRefHtml = `<span style="color:var(--os-muted); font-style:italic;" title="${o.autoLocalPickup ? `Recognised from the checkout option “${escapeHtml(o.shippingMethod)}”` : 'Marked as picked up'}">Picked up in person${o.autoLocalPickup ? ' · from checkout' : ''}</span>`;
-      trackingLinkHtml = `<span style="color:var(--os-muted); font-style:italic;">—</span>`;
-    } else {
-      expenseRefHtml = `<span style="color:var(--os-muted); font-style:italic;">Unlinked</span>`;
-      trackingLinkHtml = `<span style="color:var(--os-muted); font-style:italic;">—</span>`;
-
-      if (isSuggested) {
-        const suggestedItem = suggested[0];
-        linkBtn = `
-          <button class="btn sm" ${on.click('confirmSuggestedShippoLink', String(o.num), String(postageExpenseKey(suggestedItem)))} style="font-size:12.5px; padding:3px 8px; background:var(--os-text-good); border-color:var(--os-text-good); color:var(--os-on-ink);">
-            Confirm Match
-          </button>`;
-      }
-    }
-
-    let actionBtn = '';
-    if (!o.excludeFromShipping && !isLinked && !isSuggested && !o.localPickup) {
-      actionBtn = `
-        <div style="margin-top:6px; display:flex; gap:4px; align-items:center; flex-wrap:wrap;">
-          <button class="btn sm" ${on.click('openManualShippoLinkModal', String(o.num))} style="font-size:12.5px; padding:3px 8px;">Link</button>
-          <button class="btn sm ghost" ${on.click('markShippingOrderLocalPickup', String(o.bookId), String(o.id || o.num))} style="font-size:12.5px; padding:3px 8px; min-width:unset;" title="The customer collected this in person — no postage to link">Pick-up</button>
-          <button class="btn sm ghost" ${on.click('dismissShippingAnalysisOrder', String(o.bookId), String(o.id || o.num))} style="font-size:12.5px; padding:3px 8px; color:var(--os-muted); min-width:unset;" title="Dismiss order from calculations">✕ Dismiss</button>
-        </div>`;
-    } else if (isLinked || o.manualPostagePaid) {
-      const mainBtn = o.localPickup
-        ? `<button class="btn sm ghost" ${on.click('unmarkShippingOrderLocalPickup', String(o.bookId), String(o.id || o.num))} style="font-size:12.5px; padding:3px 8px; opacity:0.7;" title="This order was shipped after all">Not pick-up</button>`
-        : o.manualPostagePaid
-        ? `<button class="btn sm ghost" ${on.click('unlinkManualPostage', String(o.bookId), String(o.id || o.num))} style="font-size:12.5px; padding:3px 8px; opacity:0.7;">Clear manual</button>`
-        : `<button class="btn sm ghost" ${on.click('unlinkShippoExpense', String(postageExpenseKey(linked[0])))} style="font-size:12.5px; padding:3px 8px; opacity:0.7;">Unlink</button>`;
-      const refundHtml = (!o.localPickup && !o.manualPostagePaid) ? labelRefundControlHtml(linked[0]) : '';
-      actionBtn = `
-        <div style="margin-top:6px; display:flex; gap:4px; align-items:center; flex-wrap:wrap;">
-          ${mainBtn}
-          ${refundHtml}
-          <button class="btn sm ghost" ${on.click('dismissShippingAnalysisOrder', String(o.bookId), String(o.id || o.num))} style="font-size:12.5px; padding:3px 8px; color:var(--os-muted); min-width:unset;" title="Dismiss order from calculations">✕ Dismiss</button>
-        </div>`;
-    }
+    const { linkBtn, trackingLinkHtml, expenseRefHtml, actionBtn } = rowControls({ o, linked, isLinked, suggested, isSuggested });
 
     const checkboxHtml = !o.excludeFromShipping
       ? `<label class="ship-check-hit"><input type="checkbox" class="ship-order-checkbox" value="${escapeHtml(o.bookId + '|' + (o.id || o.num))}" aria-label="Select order ${escapeHtml(o.num)}" ${on.change('updateShipAnalysisBatchActionUI')} /></label>`
@@ -500,34 +359,7 @@ function buildShippingLedgerHtml(allOrders, shippoExpenses) {
     `;
   });
 
-  let paginationHtml = '';
-  if (totalPages > 1) {
-    let pageButtons = '';
-    const maxVisible = 5;
-    let startPage = Math.max(1, currentPage - Math.floor(maxVisible / 2));
-    let endPage = Math.min(totalPages, startPage + maxVisible - 1);
-    if (endPage - startPage + 1 < maxVisible) {
-      startPage = Math.max(1, endPage - maxVisible + 1);
-    }
-    for (let p = startPage; p <= endPage; p++) {
-      pageButtons += `
-        <button class="btn sm ${p === currentPage ? 'primary' : 'ghost'}"
-                ${on.click('changeShipAnalysisPage', p)}
-                style="min-width:32px; padding:4px 8px;">${p}</button>
-      `;
-    }
-
-    paginationHtml = `
-      <div style="display:flex; align-items:center; justify-content:space-between; padding:12px 16px; border-top:1px solid var(--os-hair); font-size:13px; color:var(--os-muted); flex-wrap:wrap; gap:12px;">
-        <div>Showing ${startIndex + 1} - ${endIndex} of ${totalOrders} orders</div>
-        <div style="display:flex; gap:4px; align-items:center;">
-          <button class="btn sm" ${on.click('changeShipAnalysisPage', currentPage - 1)} ${currentPage === 1 ? 'disabled' : ''}>Prev</button>
-          ${pageButtons}
-          <button class="btn sm" ${on.click('changeShipAnalysisPage', currentPage + 1)} ${currentPage === totalPages ? 'disabled' : ''}>Next</button>
-        </div>
-      </div>
-    `;
-  }
+  const paginationHtml = paginationFor({ totalOrders, totalPages, currentPage, startIndex, endIndex });
 
   const ledgerTableHtml = ledgerRowsHtml
     ? `
@@ -563,6 +395,206 @@ function buildShippingLedgerHtml(allOrders, shippoExpenses) {
     : `<div class="shipping-pnl-empty">No direct website orders are available for shipping analysis yet.</div>`;
 
   const hasActiveFilters = (shipAnalysisCarrierFilter !== 'all' || shipAnalysisRegionFilter !== 'all' || shipAnalysisWeightFilter !== 'all');
+  const activeFiltersBannerHtml = activeFiltersBanner(hasActiveFilters);
+
+
+  return { ledgerTableHtml, activeFiltersBannerHtml };
+}
+
+/** The orders that pass the filters, and the page of them to show. */
+function pageOfOrders(allOrders, shippoExpenses, matchedByOrder) {
+  for (const e of shippoExpenses) {
+    if (e.shippingMatchStatus !== 'matched') continue;
+    const key = normalizeShippingOrderNumber(e.shippingOrderNumber);
+    if (!key) continue;
+    const bucket = matchedByOrder.get(key);
+    if (bucket) bucket.push(e); else matchedByOrder.set(key, [e]);
+  }
+  const linkedExpensesFor = (orderNumber) => (orderNumber && matchedByOrder.get(orderNumber)) || [];
+  const booksById = new Map();
+  for (const b of BOOK_LIST) if (!booksById.has(b.id)) booksById.set(b.id, b);
+  const bookFor = (id) => booksById.get(id);
+  // ── 5. Side-by-Side Shipping Ledger Pagination ──
+  // Apply all interactive filters before pagination
+  const filteredLedgerOrders = allOrders.filter(o => {
+    if (shipAnalysisMarginFilter === 'dismissed') return o.excludeFromShipping === true;
+    if (o.excludeFromShipping) return false;
+
+    return passesShipAnalysisFilters(o, linkedExpensesFor, bookFor);
+  }).filter(o => {
+    if (!shipAnalysisSearchQuery) return true;
+    const orderNum = String(o.num || '').toLowerCase();
+    const name = String(o.shipName || o.name || '').toLowerCase();
+    return orderNum.includes(shipAnalysisSearchQuery) || name.includes(shipAnalysisSearchQuery);
+  });
+
+  const totalOrders = filteredLedgerOrders.length;
+  const totalPages = Math.ceil(totalOrders / SHIP_ANALYSIS_PAGE_SIZE) || 1;
+  const currentPage = Math.min(shipAnalysisCurrentPage, totalPages);
+  const startIndex = (currentPage - 1) * SHIP_ANALYSIS_PAGE_SIZE;
+  const endIndex = Math.min(startIndex + SHIP_ANALYSIS_PAGE_SIZE, totalOrders);
+  const paginatedOrders = filteredLedgerOrders.slice(startIndex, endIndex);
+  return { linkedExpensesFor, bookFor, totalOrders, totalPages, currentPage, startIndex, endIndex, paginatedOrders };
+}
+
+/** How one order stands: linked, suggested, and what it made or lost. */
+function rowStanding({ o, orderNumber, linked, isLinked }) {
+  const suggested = orderNumber ? (TAX_CENTER.businessExpenses || []).filter(e =>
+    String(e?.ref || '').startsWith('shippo:') &&
+    e.shippingMatchStatus !== 'matched' &&
+    normalizeShippingOrderNumber(e.shippingOrderNumber) === orderNumber
+  ) : [];
+  const isSuggested = suggested.length > 0;
+
+  const postageCostCAD = o.manualPostagePaid
+    ? (Number(o.postagePaid) || 0)
+    : linked.reduce((sum, e) => sum + (Number(e.baseAmount) || Number(e.amount) || 0), 0);
+
+  const customerPaidBase = (Number(o.shippingPaid) || 0);
+  const margin = customerPaidBase - postageCostCAD;
+
+  const isUndercharged = isLinked && (margin < 0);
+  const marginClass = margin >= 0 ? 'positive' : 'negative';
+
+  const status = o.excludeFromShipping
+    ? { label: 'Dismissed', className: 'neutral' }
+    : o.localPickup
+      ? { label: 'Local pick-up', className: 'matched' }
+    : o.manualPostagePaid
+      ? { label: 'Manual', className: 'matched' }
+      : (!isLinked && !isSuggested
+        ? { label: 'Needs link', className: 'needs-link' }
+        : isSuggested
+          ? { label: 'Suggested', className: 'suggested' }
+          : isUndercharged
+            ? { label: 'Undercharged', className: 'undercharged' }
+            : { label: 'Matched', className: 'matched' });
+  return { suggested, isSuggested, postageCostCAD, margin, marginClass, status };
+}
+
+/** The buttons and links on one order's row. */
+function rowControls({ o, linked, isLinked, suggested, isSuggested }) {
+  let linkBtn = '';
+  let trackingLinkHtml = '';
+  let expenseRefHtml = '';
+
+  if (linked.length > 0) {
+    const primary = linked[0];
+    const parsedCarrier = parseCarrierInfo(primary.desc).provider;
+    // A tracking number stored on the expense wins over one scraped out of
+    // the description: the stored one was typed off the receipt or read from
+    // the label, while the scrape is a guess at a "#…" in free text.
+    const tracking = normalizeTrackingNumber(primary.trackingNumber)
+      || parseTrackingNumber(primary.desc)
+      || normalizeTrackingNumber(o.trackingNumber)
+      || '';
+    const carrier = primary.trackingCarrier || guessCarrier(tracking, primary.trackingUrl, parsedCarrier);
+    const url = primary.trackingUrl || trackingUrlFor(tracking, carrier) || '';
+    const refLabel = String(primary.ref || '').replace(/^shippo:/, '') || 'No reference';
+
+    // `local://…` is a path into the connected folder, not a URL. Rendering
+    // it as an href produced a link that looked ordinary and did nothing at
+    // all when clicked — which is every counter receipt, since those are
+    // saved to the folder rather than to a carrier's website.
+    const refTarget = receiptLinkTarget(primary.receipt);
+    const refLink = refTarget.kind === 'local'
+      ? `<button type="button" class="shipping-pnl-tracking-link as-link" ${on.click('viewLocalReceipt', String(refTarget.path))} title="Open the receipt saved in your folder">${escapeHtml(refLabel)}</button>`
+      : refTarget.kind === 'url'
+        ? `<a href="${escapeHtml(refTarget.href)}" target="_blank" rel="noopener" class="shipping-pnl-tracking-link" title="Open the label or receipt">${escapeHtml(refLabel)}</a>`
+        : `<div style="font-weight:600; color:var(--os-ink);">${escapeHtml(refLabel)}</div>`;
+
+    expenseRefHtml = `
+        ${refLink}
+        <div style="font-size:12.5px; color:var(--os-muted); margin-top:2px;">
+          ${escapeHtml(primary.desc || 'Postage')}
+        </div>`;
+
+    if (tracking) {
+      const shown = formatTrackingNumber(tracking) || tracking;
+      trackingLinkHtml = url
+        ? `<a href="${escapeHtml(url)}" target="_blank" class="shipping-pnl-tracking-link">${escapeHtml(carrier || 'Tracking')}: ${escapeHtml(shown)}</a>`
+        : `${escapeHtml(carrier || 'Tracking')}: ${escapeHtml(shown)}`;
+    } else {
+      // Actionable rather than a dead dash: this is the one place the owner
+      // can put the number in, and every other row already offers it.
+      trackingLinkHtml = `<button class="btn sm ghost" style="font-size:12.5px; padding:3px 8px;" ${on.click('promptLedgerTracking', String(postageExpenseKey(primary)))}>+ Add tracking</button>`;
+    }
+  } else if (o.localPickup) {
+    expenseRefHtml = `<span style="color:var(--os-muted); font-style:italic;" title="${o.autoLocalPickup ? `Recognised from the checkout option “${escapeHtml(o.shippingMethod)}”` : 'Marked as picked up'}">Picked up in person${o.autoLocalPickup ? ' · from checkout' : ''}</span>`;
+    trackingLinkHtml = `<span style="color:var(--os-muted); font-style:italic;">—</span>`;
+  } else {
+    expenseRefHtml = `<span style="color:var(--os-muted); font-style:italic;">Unlinked</span>`;
+    trackingLinkHtml = `<span style="color:var(--os-muted); font-style:italic;">—</span>`;
+
+    if (isSuggested) {
+      const suggestedItem = suggested[0];
+      linkBtn = `
+          <button class="btn sm" ${on.click('confirmSuggestedShippoLink', String(o.num), String(postageExpenseKey(suggestedItem)))} style="font-size:12.5px; padding:3px 8px; background:var(--os-text-good); border-color:var(--os-text-good); color:var(--os-on-ink);">
+            Confirm Match
+          </button>`;
+    }
+  }
+
+  let actionBtn = '';
+  if (!o.excludeFromShipping && !isLinked && !isSuggested && !o.localPickup) {
+    actionBtn = `
+        <div style="margin-top:6px; display:flex; gap:4px; align-items:center; flex-wrap:wrap;">
+          <button class="btn sm" ${on.click('openManualShippoLinkModal', String(o.num))} style="font-size:12.5px; padding:3px 8px;">Link</button>
+          <button class="btn sm ghost" ${on.click('markShippingOrderLocalPickup', String(o.bookId), String(o.id || o.num))} style="font-size:12.5px; padding:3px 8px; min-width:unset;" title="The customer collected this in person — no postage to link">Pick-up</button>
+          <button class="btn sm ghost" ${on.click('dismissShippingAnalysisOrder', String(o.bookId), String(o.id || o.num))} style="font-size:12.5px; padding:3px 8px; color:var(--os-muted); min-width:unset;" title="Dismiss order from calculations">✕ Dismiss</button>
+        </div>`;
+  } else if (isLinked || o.manualPostagePaid) {
+    const mainBtn = o.localPickup
+      ? `<button class="btn sm ghost" ${on.click('unmarkShippingOrderLocalPickup', String(o.bookId), String(o.id || o.num))} style="font-size:12.5px; padding:3px 8px; opacity:0.7;" title="This order was shipped after all">Not pick-up</button>`
+      : o.manualPostagePaid
+      ? `<button class="btn sm ghost" ${on.click('unlinkManualPostage', String(o.bookId), String(o.id || o.num))} style="font-size:12.5px; padding:3px 8px; opacity:0.7;">Clear manual</button>`
+      : `<button class="btn sm ghost" ${on.click('unlinkShippoExpense', String(postageExpenseKey(linked[0])))} style="font-size:12.5px; padding:3px 8px; opacity:0.7;">Unlink</button>`;
+    const refundHtml = (!o.localPickup && !o.manualPostagePaid) ? labelRefundControlHtml(linked[0]) : '';
+    actionBtn = `
+        <div style="margin-top:6px; display:flex; gap:4px; align-items:center; flex-wrap:wrap;">
+          ${mainBtn}
+          ${refundHtml}
+          <button class="btn sm ghost" ${on.click('dismissShippingAnalysisOrder', String(o.bookId), String(o.id || o.num))} style="font-size:12.5px; padding:3px 8px; color:var(--os-muted); min-width:unset;" title="Dismiss order from calculations">✕ Dismiss</button>
+        </div>`;
+  }
+  return { linkBtn, trackingLinkHtml, expenseRefHtml, actionBtn };
+}
+
+/** Previous and next. */
+function paginationFor({ totalOrders, totalPages, currentPage, startIndex, endIndex }) {
+  let paginationHtml = '';
+  if (totalPages > 1) {
+    let pageButtons = '';
+    const maxVisible = 5;
+    let startPage = Math.max(1, currentPage - Math.floor(maxVisible / 2));
+    let endPage = Math.min(totalPages, startPage + maxVisible - 1);
+    if (endPage - startPage + 1 < maxVisible) {
+      startPage = Math.max(1, endPage - maxVisible + 1);
+    }
+    for (let p = startPage; p <= endPage; p++) {
+      pageButtons += `
+        <button class="btn sm ${p === currentPage ? 'primary' : 'ghost'}"
+                ${on.click('changeShipAnalysisPage', p)}
+                style="min-width:32px; padding:4px 8px;">${p}</button>
+      `;
+    }
+
+    paginationHtml = `
+      <div style="display:flex; align-items:center; justify-content:space-between; padding:12px 16px; border-top:1px solid var(--os-hair); font-size:13px; color:var(--os-muted); flex-wrap:wrap; gap:12px;">
+        <div>Showing ${startIndex + 1} - ${endIndex} of ${totalOrders} orders</div>
+        <div style="display:flex; gap:4px; align-items:center;">
+          <button class="btn sm" ${on.click('changeShipAnalysisPage', currentPage - 1)} ${currentPage === 1 ? 'disabled' : ''}>Prev</button>
+          ${pageButtons}
+          <button class="btn sm" ${on.click('changeShipAnalysisPage', currentPage + 1)} ${currentPage === totalPages ? 'disabled' : ''}>Next</button>
+        </div>
+      </div>
+    `;
+  }
+  return paginationHtml;
+}
+
+/** Which filters are on, with a way to clear them. */
+function activeFiltersBanner(hasActiveFilters) {
   let activeFiltersBannerHtml = '';
   if (hasActiveFilters) {
     let filterBadges = '';
@@ -603,9 +635,7 @@ function buildShippingLedgerHtml(allOrders, shippoExpenses) {
       </div>
     `;
   }
-
-
-  return { ledgerTableHtml, activeFiltersBannerHtml };
+  return activeFiltersBannerHtml;
 }
 
 export {

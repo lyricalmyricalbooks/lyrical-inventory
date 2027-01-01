@@ -128,30 +128,7 @@ export function buildStockProjection(book, state, today, plan = {}) {
   const { publisherOnHand, authorHeld } = deriveStockBreakdown(datedState, book);
   const rawNegative = deriveOnHandRaw(datedState, book) < 0;
 
-  const ordinarySales = visibleHist.filter(
-    (h) =>
-      !h.voided &&
-      !h.gratuity &&
-      h.chan !== 'Gratuity' &&
-      !h.consignmentLink &&
-      !h.artistPending &&
-      !isFairSale(h) &&
-      isIsoDay(h.date) &&
-      daysBetween(today, h.date) >= 0 &&
-      daysBetween(today, h.date) < 90,
-  );
-  const fairSales = visibleHist.filter(
-    (h) =>
-      !h.voided &&
-      !h.gratuity &&
-      h.chan !== 'Gratuity' &&
-      !h.consignmentLink &&
-      !h.artistPending &&
-      isFairSale(h) &&
-      isIsoDay(h.date) &&
-      daysBetween(today, h.date) >= 0 &&
-      daysBetween(today, h.date) < 90,
-  );
+  const { ordinarySales, fairSales } = recentSales(today, visibleHist);
   const sumQty = (rows) => rows.reduce((n, h) => n + posInt(h.qty), 0);
   const volume = [30, 60, 90].map((w) => sumQty(ordinarySales.filter((h) => daysBetween(today, h.date) < w)));
   const fairCopies = sumQty(fairSales);
@@ -251,36 +228,7 @@ export function buildStockProjection(book, state, today, plan = {}) {
 
   const lastOrderDate = isIsoDay(plan.deadline) && leadDays > 0 ? addDays(plan.deadline, -leadDays) : null;
   const optionShortage = Math.max(typical.shortage, Math.max(0, fairTarget - availableToPackToday));
-  const options = {
-    reducePack: {
-      packQty: packedNow,
-      shortfall: Math.max(0, fairTarget - packedNow),
-      note: 'Packs only copies verified available today without touching author copies or buffers.',
-    },
-    retrieveCopies: {
-      retrievableCopies,
-      stores: stores.filter((s) => s.retrievable > 0).map((s) => ({ id: s.id, name: s.name, qty: s.retrievable })),
-      remainingShortfall: Math.max(0, optionShortage - retrievableCopies),
-      note: 'Quiet stores whose shelf count matches the ledger. Discrepant stores are excluded.',
-    },
-    orderReprint: {
-      suggestedQty: typical.suggestedQty,
-      minimumRun,
-      landedCostByCurrency: typical.landedCostByCurrency,
-      lastOrderDate,
-      note: lastOrderDate && lastOrderDate < today ? 'Past the last practical order date for this deadline.' : 'Covers projected demand, commitments, and buffer.',
-    },
-  };
-
-  const sources = {
-    publisherOnHand: [{ kind: 'inventory', id: book?.id || '', qty: publisherOnHand, date: today }],
-    authorHeld: [{ kind: 'authorStock', id: book?.id || '', qty: authorHeld, date: today }],
-    ordinarySales: ordinarySales.map((h) => ({ kind: 'sale', id: h.sheetsId || h.id || h.num || h.date, qty: posInt(h.qty), date: h.date })),
-    fairSales: fairSales.map((h) => ({ kind: 'fair-sale', id: h.sheetsId || h.id || h.num || h.date, qty: posInt(h.qty), date: h.date })),
-    commitments: commitments.sources,
-    incoming: confirmedArrivals.map((a) => ({ kind: 'incoming', id: a.id, qty: posInt(a.qty), date: a.arrivalDate })),
-    stores: stores.flatMap((s) => s.sources),
-  };
+  const { options, sources } = optionsAndSources({ book, today, publisherOnHand, authorHeld, ordinarySales, fairSales, minimumRun, commitments, confirmedArrivals, stores, retrievableCopies, fairTarget, packedNow, typical, lastOrderDate, optionShortage });
 
   const projection = {
     bookId: book?.id || '',
@@ -313,6 +261,70 @@ export function buildStockProjection(book, state, today, plan = {}) {
   };
   projection.packingFingerprint = packingFingerprint(projection);
   return projection;
+}
+
+/** The last 90 days' sales, at fairs and everywhere else. */
+function recentSales(today, visibleHist) {
+  const ordinarySales = visibleHist.filter(
+    (h) =>
+      !h.voided &&
+      !h.gratuity &&
+      h.chan !== 'Gratuity' &&
+      !h.consignmentLink &&
+      !h.artistPending &&
+      !isFairSale(h) &&
+      isIsoDay(h.date) &&
+      daysBetween(today, h.date) >= 0 &&
+      daysBetween(today, h.date) < 90,
+  );
+  const fairSales = visibleHist.filter(
+    (h) =>
+      !h.voided &&
+      !h.gratuity &&
+      h.chan !== 'Gratuity' &&
+      !h.consignmentLink &&
+      !h.artistPending &&
+      isFairSale(h) &&
+      isIsoDay(h.date) &&
+      daysBetween(today, h.date) >= 0 &&
+      daysBetween(today, h.date) < 90,
+  );
+  return { ordinarySales, fairSales };
+}
+
+/** What could be done, and where each figure came from. */
+function optionsAndSources({ book, today, publisherOnHand, authorHeld, ordinarySales, fairSales, minimumRun, commitments, confirmedArrivals, stores, retrievableCopies, fairTarget, packedNow, typical, lastOrderDate, optionShortage }) {
+  const options = {
+    reducePack: {
+      packQty: packedNow,
+      shortfall: Math.max(0, fairTarget - packedNow),
+      note: 'Packs only copies verified available today without touching author copies or buffers.',
+    },
+    retrieveCopies: {
+      retrievableCopies,
+      stores: stores.filter((s) => s.retrievable > 0).map((s) => ({ id: s.id, name: s.name, qty: s.retrievable })),
+      remainingShortfall: Math.max(0, optionShortage - retrievableCopies),
+      note: 'Quiet stores whose shelf count matches the ledger. Discrepant stores are excluded.',
+    },
+    orderReprint: {
+      suggestedQty: typical.suggestedQty,
+      minimumRun,
+      landedCostByCurrency: typical.landedCostByCurrency,
+      lastOrderDate,
+      note: lastOrderDate && lastOrderDate < today ? 'Past the last practical order date for this deadline.' : 'Covers projected demand, commitments, and buffer.',
+    },
+  };
+
+  const sources = {
+    publisherOnHand: [{ kind: 'inventory', id: book?.id || '', qty: publisherOnHand, date: today }],
+    authorHeld: [{ kind: 'authorStock', id: book?.id || '', qty: authorHeld, date: today }],
+    ordinarySales: ordinarySales.map((h) => ({ kind: 'sale', id: h.sheetsId || h.id || h.num || h.date, qty: posInt(h.qty), date: h.date })),
+    fairSales: fairSales.map((h) => ({ kind: 'fair-sale', id: h.sheetsId || h.id || h.num || h.date, qty: posInt(h.qty), date: h.date })),
+    commitments: commitments.sources,
+    incoming: confirmedArrivals.map((a) => ({ kind: 'incoming', id: a.id, qty: posInt(a.qty), date: a.arrivalDate })),
+    stores: stores.flatMap((s) => s.sources),
+  };
+  return { options, sources };
 }
 
 /** Deterministic fingerprint used to detect stale packing lists after any sale or commitment change. */

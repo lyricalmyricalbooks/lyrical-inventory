@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { appSource } from './helpers/extract-decl.js';
+import { appSource, extractDecl } from './helpers/extract-decl.js';
 import { resolveCountryCode } from '../src/lib/countries.js';
 import fs from 'fs';
 import path from 'path';
@@ -28,7 +28,7 @@ describe('Big Cartel Orders Enhancements (#2, #3, #4, #6)', () => {
     expect(extractItemsFunc).not.toBeNull();
 
     matchBigCartelOrderToCatalog = new Function('order', 'included', 'BOOKS', 'function escapeHtml(s){return String(s||"");}\n' + extractItemsFunc[0] + '\n' + catalogFunc[0] + '\n' + matchFunc[0] + '\nreturn matchBigCartelOrderToCatalog(order, included, BOOKS);');
-    const extractAddrFunc = mainContent.match(/function extractBigCartelAddress\([^)]*\)\s*\{([\s\S]+?)\n\}/);
+    const extractAddrFunc = [extractDecl('extractBigCartelAddress')];
 
     formatBigCartelOrderAddress = new Function('resolveCountryCode', 'order', extractAddrFunc[0] + '\n' + formatFunc[0] + '\nreturn formatBigCartelOrderAddress(order);').bind(null, resolveCountryCode);
     extractBigCartelOrderItems = new Function('order', 'included', 'customBooks', 'function escapeHtml(s){return String(s||"");}\n' + extractItemsFunc[0] + '\nreturn extractBigCartelOrderItems(order, included, customBooks);');
@@ -158,7 +158,7 @@ describe('Big Cartel Orders Enhancements (#2, #3, #4, #6)', () => {
 
     beforeEach(() => {
       const mainContent = appSource;
-      const extractFuncMatch = mainContent.match(/function extractBigCartelAddress\([^)]*\)\s*\{([\s\S]+?)\n\}/);
+      const extractFuncMatch = [extractDecl('extractBigCartelAddress')];
 
       expect(extractFuncMatch).not.toBeNull();
 
@@ -249,7 +249,7 @@ describe('Big Cartel Orders Enhancements (#2, #3, #4, #6)', () => {
 
     beforeEach(() => {
       const mainContent = appSource;
-      const extractFuncMatch = mainContent.match(/function extractBigCartelAddress\([^)]*\)\s*\{([\s\S]+?)\n\}/);
+      const extractFuncMatch = [extractDecl('extractBigCartelAddress')];
 
       extractBigCartelAddress = new Function('resolveCountryCode', 'order', 'orderId', 'included',
         extractFuncMatch[0] +

@@ -11,6 +11,7 @@
 // and money/quantity fields allow strings. The code coerces with Number(); the
 // types say so rather than pretending the data is cleaner than it is.
 
+/* eslint-disable @typescript-eslint/no-explicit-any */
 /** A number as it may be stored: a real number, or text from a form or Sheet. */
 export type NumberLike = number | string;
 
@@ -51,11 +52,21 @@ export interface HistRow {
   consignmentLink?: boolean;
   directToArtist?: boolean;
   paymentType?: string;
+  /** What the buyer paid for postage. */
+  shippingPaid?: number;
+  shipName?: string;
+  shipAddr1?: string;
+  shipEmail?: string;
+  /** The address check's answer: `status` and the `corrections` it offers. */
+  addrVerify?: any;
+  /** Who bought it, as the payment or the website gave it. */
+  customer?: any;
   [key: string]: unknown;
 }
 
 /** One row of a book's consignment ledger (state.ledger). */
 export interface LedgerRow {
+  id?: any;
   type?: string;
   storeName?: string;
   qty?: NumberLike;
@@ -114,9 +125,7 @@ export interface StockTransfer {
   authorHeld: number;
 }
 
-/** A book's whole saved state (states[bookId]). */
 /** One cost: on a book's own Expenses page, or in the Tax Centre's business expenses. */
-/* eslint-disable @typescript-eslint/no-explicit-any */
 export interface ExpenseRow {
   /** The time it was filed, in milliseconds; a label bought in the app has text. */
   id?: any;
@@ -162,8 +171,24 @@ export interface TaxCentre {
   settings: Record<string, any>;
   [key: string]: any;
 }
-/* eslint-enable @typescript-eslint/no-explicit-any */
+/** An invoice (state.invoices). The Invoices page, Stripe and the website add fields of their own. */
+export interface Invoice {
+  id?: string;
+  num?: string;
+  status?: string;
+  date?: string;
+  currency?: string;
+  currencyCode?: string;
+  items?: any[];
+  paymentLink?: string;
+  /** The Stripe link made for it: `url` and `paymentLinkId`. */
+  stripe?: any;
+  /** Part payments Stripe has taken towards it. */
+  stripePartPayments?: any[];
+  [key: string]: any;
+}
 
+/** A book's whole saved state (states[bookId]). */
 export interface BookState {
   stock?: number;
   authorStock?: number;
@@ -184,7 +209,11 @@ export interface BookState {
   transferBundle?: PayLink & { ids: Array<number | string> };
   /** The one Stripe link for the net amount when money is owed both ways. */
   settlementLink?: PayLink;
-  invoices?: Array<Record<string, unknown>>;
+  invoices?: Invoice[];
+  /** Payouts the author has asked for. */
+  payoutRequests?: any[];
+  /** Where the author is paid, as a link. */
+  artistPaymentLink?: string;
   invoiceSeq?: number;
   [key: string]: unknown;
 }
@@ -228,5 +257,10 @@ export interface Book {
   profitTiers?: Array<{ revenueUpTo?: number | null; artistPct?: number; type?: string; [key: string]: unknown }>;
   author?: string;
   authorEmail?: string;
+  /** Worth of one copy on a customs form. */
+  shipCustomsVal?: any;
+  totalPrinted?: number;
+  /** Ways to pay an invoice for this book, when it doesn't follow the shop's own. */
+  acceptedMethods?: string[];
   [key: string]: unknown;
 }

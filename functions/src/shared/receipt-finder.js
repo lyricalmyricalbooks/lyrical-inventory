@@ -142,6 +142,7 @@ export function emailDay(dateHeader) {
 export function normalizeFoundReceipt(raw, source, index = 0) {
   const confidence = typeof raw.confidence === 'number' && Number.isFinite(raw.confidence)
     ? Math.max(0, Math.min(1, raw.confidence)) : 0;
+  /** @type {Record<string, any>} */
   const draft = {
     id: `${source.account}:${source.id}:${index}`, messageId: source.id, account: source.account,
     vendor: String(raw.vendor || '').slice(0, 250), description: String(raw.description || '').slice(0, 1000),
@@ -273,7 +274,8 @@ export function receiptReviewStatus(draft, expenses = []) {
   return 'ready';
 }
 
-export function receiptExpense(draft, rate, receiptFiles = []) {
+/** `receiptFiles` is a list of saved files, or `{ bodyRef, attachmentRefs, hasCloud }` naming which is which. */
+export function receiptExpense(draft, rate, /** @type {any} */ receiptFiles = []) {
   if (receiptProblems(draft).length) throw new Error(receiptProblems(draft).join('. '));
   if (!Number.isFinite(rate) || rate <= 0) throw new Error('A currency conversion rate is required');
   const structured = receiptFiles && !Array.isArray(receiptFiles) && typeof receiptFiles === 'object';
@@ -339,6 +341,7 @@ export function mergeFinderSnapshot(previous, incoming) {
 
 // The few words on a receipt's row saying why it is waiting, taken from the
 // first thing that holds it back. The full list is in the receipt's panel.
+/** @type {Array<[RegExp, string]>} */
 const WAIT_WORDS = [
   [/GST\/HST/, 'No GST/HST number'],
   [/line items do not add up/i, 'Line items don’t add up'],

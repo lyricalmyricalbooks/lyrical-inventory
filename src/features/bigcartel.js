@@ -167,38 +167,7 @@ function extractBigCartelAddress(orderOrAttr = {}, orderId = '', included = []) 
   const buyerObj = attr.buyer || {};
   const billingAddrObj = attr.billing_address || {};
 
-  const nameParts = [
-    attr.shipping_name,
-    shippingAddrObj.name,
-    shippingAddrObj.recipient_name,
-    (attr.shipping_first_name || attr.shipping_last_name) ? `${attr.shipping_first_name || ''} ${attr.shipping_last_name || ''}`.trim() : '',
-    (shippingAddrObj.first_name || shippingAddrObj.last_name) ? `${shippingAddrObj.first_name || ''} ${shippingAddrObj.last_name || ''}`.trim() : '',
-    attr.customer_name,
-    attr.buyer_name,
-    (attr.buyer_first_name || attr.buyer_last_name) ? `${attr.buyer_first_name || ''} ${attr.buyer_last_name || ''}`.trim() : '',
-    (attr.customer_first_name || attr.customer_last_name) ? `${attr.customer_first_name || ''} ${attr.customer_last_name || ''}`.trim() : '',
-    customerObj.name,
-    (customerObj.first_name || customerObj.last_name) ? `${customerObj.first_name || ''} ${customerObj.last_name || ''}`.trim() : '',
-    buyerObj.name,
-    (buyerObj.first_name || buyerObj.last_name) ? `${buyerObj.first_name || ''} ${buyerObj.last_name || ''}`.trim() : '',
-    attr.billing_name,
-    billingAddrObj.name,
-    (attr.billing_first_name || attr.billing_last_name) ? `${attr.billing_first_name || ''} ${attr.billing_last_name || ''}`.trim() : '',
-    (attr.first_name || attr.last_name) ? `${attr.first_name || ''} ${attr.last_name || ''}`.trim() : '',
-    attr.name,
-    incName
-  ].filter(Boolean);
-
-  const recipientName = (nameParts[0] || attr.buyer_email || attr.customer_email || attr.email || 'Customer').trim();
-
-  const phoneParts = [
-    pickPhone(attr),
-    pickPhone(shippingAddrObj),
-    pickPhone(buyerObj),
-    pickPhone(customerObj),
-    pickPhone(billingAddrObj),
-    incPhone
-  ].filter(Boolean);
+  const { recipientName, phoneParts } = nameAndPhone({ attr, pickPhone, incName, incPhone, shippingAddrObj, customerObj, buyerObj, billingAddrObj });
 
   const recipientPhone = (phoneParts[0] || '').toString().trim();
 
@@ -249,6 +218,43 @@ function extractBigCartelAddress(orderOrAttr = {}, orderId = '', included = []) 
     // instead of quietly presenting as a US address.
     countryRaw: rawCountry,
   };
+}
+
+/** Who it goes to, and their phone number. */
+function nameAndPhone({ attr, pickPhone, incName, incPhone, shippingAddrObj, customerObj, buyerObj, billingAddrObj }) {
+  const nameParts = [
+    attr.shipping_name,
+    shippingAddrObj.name,
+    shippingAddrObj.recipient_name,
+    (attr.shipping_first_name || attr.shipping_last_name) ? `${attr.shipping_first_name || ''} ${attr.shipping_last_name || ''}`.trim() : '',
+    (shippingAddrObj.first_name || shippingAddrObj.last_name) ? `${shippingAddrObj.first_name || ''} ${shippingAddrObj.last_name || ''}`.trim() : '',
+    attr.customer_name,
+    attr.buyer_name,
+    (attr.buyer_first_name || attr.buyer_last_name) ? `${attr.buyer_first_name || ''} ${attr.buyer_last_name || ''}`.trim() : '',
+    (attr.customer_first_name || attr.customer_last_name) ? `${attr.customer_first_name || ''} ${attr.customer_last_name || ''}`.trim() : '',
+    customerObj.name,
+    (customerObj.first_name || customerObj.last_name) ? `${customerObj.first_name || ''} ${customerObj.last_name || ''}`.trim() : '',
+    buyerObj.name,
+    (buyerObj.first_name || buyerObj.last_name) ? `${buyerObj.first_name || ''} ${buyerObj.last_name || ''}`.trim() : '',
+    attr.billing_name,
+    billingAddrObj.name,
+    (attr.billing_first_name || attr.billing_last_name) ? `${attr.billing_first_name || ''} ${attr.billing_last_name || ''}`.trim() : '',
+    (attr.first_name || attr.last_name) ? `${attr.first_name || ''} ${attr.last_name || ''}`.trim() : '',
+    attr.name,
+    incName
+  ].filter(Boolean);
+
+  const recipientName = (nameParts[0] || attr.buyer_email || attr.customer_email || attr.email || 'Customer').trim();
+
+  const phoneParts = [
+    pickPhone(attr),
+    pickPhone(shippingAddrObj),
+    pickPhone(buyerObj),
+    pickPhone(customerObj),
+    pickPhone(billingAddrObj),
+    incPhone
+  ].filter(Boolean);
+  return { recipientName, phoneParts };
 }
 
 let bigCartelConfig = null;
@@ -2550,7 +2556,7 @@ async function renumberPlaceholderOrder(placeholderNum, realNum) {
     }
     syncToSheets({
       type: 'order', book: book.title, date: entry.date, num: entry.num, chan: 'Website',
-      qty: entry.qty, price: entry.price, total: entry.qty * entry.price, stockAfter: entry.after,
+      qty: entry.qty, price: entry.price, total: Number(entry.qty) * Number(entry.price), stockAfter: entry.after,
       notes: entry.notes, sheetsId: entry.sheetsId, currency: getBookCurrencyCode(book),
     });
     if (entry.shippingPaid > 0) {

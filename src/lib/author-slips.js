@@ -30,7 +30,7 @@ export function lastDay(year, month) {
 export const costKey = (e) => `${e._scope || ''}:${e._bookId || ''}:${e.id}`;
 
 /** Every author in the catalogue, by name: { id, name, emails }. */
-export function authorsOf(books, skip = () => false) {
+export function authorsOf(books, skip = (/** @type {string} */ _bookId, /** @type {any} */ _book) => false) {
   const people = new Map();
   for (const [bookId, book] of Object.entries(books)) {
     if (!book || skip(bookId, book)) continue;
