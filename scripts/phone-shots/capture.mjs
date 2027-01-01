@@ -43,7 +43,7 @@ const ALL_TABS = ['today', 'pos', 'manual', 'dashboard', 'all-overview', 'todo',
 // Pop-ups opened bare with openM(); the ones that need a record are filled with demo data.
 const ALL_MODALS = ['add-store', 'send-books', 'bulk-send', 'record-sale', 'consign-payment', 'return',
   'edit-expense', 'invoice-edit', 'invoice-settings', 'shipping-label', 'import', 'add-book',
-  'stock-transfer', 'batch-expense', 'tc-new-trip', 'notifications'];
+  'stock-transfer', 'library-copies', 'batch-expense', 'tc-new-trip', 'notifications'];
 
 const widths = list(args.widths, ['375', '414']).map(Number);
 const themes = list(args.themes, ['light', 'dark']);

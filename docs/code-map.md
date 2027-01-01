@@ -40,6 +40,7 @@ The phone app: its own screens below 769px.
 - `booknet.js` BookNet: which books are in the file, what is missing, where BookNet and the app differ, and the file itself
 - `books.js` Books: how many of each are here, and one book's whole story
 - `call.js` The open call: who is in it, what each artist waits for, and one artist
+- `checklist.js` A new book's checklist on the phone: a card on the book's screen, and the sheet with every step
 - `frame.js` A page of the desktop app, shown as it is under the phone app's top bar
 - `history.js` Every sale, a day at a time, across all the books: one row for one customer, however many books they took
 - `icons.js` The phone app's own pictures: simple lines on a 24 by 24 square. kit.js draws them
@@ -150,6 +151,7 @@ One file per screen or job.
 - `bento.js` The pictures inside the bento tiles: a stock ring, small bar charts, book covers and line icons
 - `book-accent.js` The open book's own colour
 - `book-catalogue.js` The list of books in Settings › Catalogue, and the changes made to it from outside the book form: a detail taken from the website, a book the assistant adds, and removing one
+- `book-checklist.js` A new book's checklist, on its own page: what is done, what is waiting, and the pop-up for the national library's copies
 - `book-currency.js` Changing a book's currency is not a cosmetic edit
 - `book-expenses.js` A book's own expenses: the list with its totals and receipt pictures, the form's currency and category, removing one, and an author's request to be paid back
 - `book-form.js` The Add book and Edit book form: its three steps, the running figures beside it, and saving it
@@ -578,6 +580,7 @@ Helpers that know nothing about the app.
 - `bank-watch.js` Asking, twice a day, whether a linked bank needs the publisher
 - `barcode-scan.js` Book barcodes: the camera scanner built into Android Chrome (BarcodeDetector, free, no download), and the matching of a scanned or typed code to a book
 - `batch-shipping.js` Buying labels for several orders at once, without buying a wrong one
+- `book-checklist.js` The checklist for a new book: its ISBN, BookNet, the website, press copies and the national library's copies
 - `book-size.js` How close a book is to the most the cloud can save for it
 - `breakeven.js` When a book has earned back what it cost to make, and the profit tiers that move with that cost
 - `busy-button.js` A button that is busy, and the running log under a long job

@@ -50,6 +50,23 @@ beforeEach(async () => { const s = fresh(); await app.resetBook('harbour', s.har
 afterAll(() => { phone?.stop(); });
 
 describe('every screen', () => {
+  it('lets a step be left out while its answer hasn’t come', async () => {
+    const { bookChecklist, showChecklist } = await import('../src/features/book-checklist.js');
+    await showChecklist('harbour');
+    expect(bookChecklist('harbour').steps.find((s) => s.id === 'website').state).toBe('check');
+    await open('book', 'harbour'); window.openPhoneSheet('checklist', 'harbour'); await wait(60);
+    await press('Website', sheet());
+    await press('Not for this book', sheet()); await wait(100);
+    expect(app.main.BOOKS.harbour.checklist.skip).toEqual(['website']);
+  });
+  it('opens the form for a copy given away, not the sale form', async () => {
+    const form = document.getElementById('tab-manual');
+    window.setManualMode('sale');
+    await open('book', 'harbour'); window.openPhoneSheet('book', 'harbour'); await wait(60);
+    await press('Give a copy away', sheet()); await wait(60);
+    expect(form.classList.contains('active')).toBe(true);
+    expect(form.classList.contains('is-gift')).toBe(true);
+  });
   it('starts on Today, with the old page out of reach behind it', () => {
     expect(document.documentElement.classList.contains('ph-on')).toBe(true);
     expect(words()).toContain('Sold today');
@@ -66,7 +83,7 @@ describe('every screen', () => {
     for (const b of topLayer().querySelectorAll('button')) expect((b.getAttribute('aria-label') || b.textContent).trim(), b.outerHTML.slice(0, 200)).not.toBe('');
   });
 
-  const sheets = [['register'], ['count'], ['book', 'harbour'], ['send-to', 'harbour'], ['shop', 'driftwood books'], ['which', 'edit-shop', 'driftwood books', 'Which?'], ['visit'], ['new-shop'], ['got-paid', 'driftwood books'], ['ask', 'driftwood books'], ['after', 'driftwood books'], ['sale', `Book Fair|POS-1|${today()}`], ['email-book'],
+  const sheets = [['register'], ['count'], ['book', 'harbour'], ['send-to', 'harbour'], ['shop', 'driftwood books'], ['which', 'edit-shop', 'driftwood books', 'Which?'], ['visit'], ['new-shop'], ['got-paid', 'driftwood books'], ['ask', 'driftwood books'], ['after', 'driftwood books'], ['sale', `Book Fair|POS-1|${today()}`], ['email-book'], ['checklist', 'harbour'],
     ['invoice', 'inv1'], ['inv-hold', 'inv1'], ['inv-paid', 'inv1'], ['artist', 'harbour'], ['payout', 'harbour', 'none'], ['held', 'harbour', 'none'], ['statement', 'harbour'], ['artist-link', 'harbour'],
     ['ask-more'], ['tax'], ['checks'], ['check-no', 'gone'], ['coming', 'gone'], ['repeating', 'gone'], ['repeating-all'], ['trip', 'gone'], ['parcel', '#LM-1'], ['label', 'gone'], ['bank-cat', 'gone'], ['bank-line', 'gone'], ['bank-all'], ['people'], ['call'], ['caller', 'gone']];
   it.each(sheets)('the %s sheet opens', async (name, ...args) => {
@@ -99,7 +116,8 @@ describe('selling', () => {
     expect(app.main.states.harbour.stock).toBe(18);
     const sale = app.main.states.harbour.hist.find((h) => h.num !== 'POS-1');
     expect(sale).toMatchObject({ qty: 2, price: 40, chan: 'Book Fair' });
-    await press('Take it back'); await app.settle(); await wait(400);
+    const back = [...topLayer().querySelectorAll('button')].find((x) => x.textContent.includes('Take it back'));
+    back.click(); back.click(); await app.settle(); await wait(400);
     expect(app.main.states.harbour.stock).toBe(20);
     expect(app.main.states.harbour.hist.find((h) => h.num === sale.num).voided).toBe(true);
     expect(app.main.states.harbour.hist.find((h) => h.num === 'POS-1').voided).toBeFalsy();
@@ -129,6 +147,13 @@ describe('bookshops', () => {
     expect(sheetOpen()).toBe(true);
     window.phoneUndo(); await app.settle(); await wait(200);
     expect(s.stores[0]).toMatchObject({ outstanding: 6, sold: 2, amountOwed: 48 });
+  });
+
+  it('keeps the money a shop sells in when it gets a new title', async () => {
+    const s = fresh(); s.harbour.stores[0].currency = 'EUR'; await app.resetBook('harbour', s.harbour);
+    await open('shop', 'driftwood books'); await open('send', 'driftwood books');
+    await press('One more of Low Tides'); await press('Send'); await app.settle(); await wait(500);
+    expect(app.main.states.tides.stores[0]).toMatchObject({ name: 'Driftwood Books', currency: 'EUR' });
   });
 
   it('sends a book the shop never had, and undoes it', async () => {

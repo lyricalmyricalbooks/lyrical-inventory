@@ -1,0 +1,37 @@
+/* A new book's checklist on its page, and the pop-up for the national library's copies (features/book-checklist.js). */
+.nb:not([hidden]) { display: block }
+.nb { padding: 22px 24px 24px; border-radius: var(--os-r-tile); background: var(--os-tile); --on: var(--os-inset) }
+.nb header { display: flex; align-items: center; gap: 14px; margin-bottom: 16px }
+.nb h2 { margin: 0; font: 600 22px/1.2 var(--os-font); letter-spacing: -.01em; color: var(--os-ink) }
+.nb header p { flex: 1; margin: 0; font-size: 15px; color: var(--os-second) }
+.nb ol { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; padding: 0; list-style: none }
+.nb li { display: flex; flex: 1 1 150px; flex-direction: column; min-width: 0; min-height: 148px; padding: 16px; border-radius: var(--os-r-small); background: var(--os-inset); color: var(--os-ink); --on: var(--os-tile) }
+.nb li i { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: var(--os-r-field); background: var(--os-tile); color: var(--os-second) }
+.nb li .ic { width: 20px; height: 20px }
+.nb li b { font: 600 16px/1.3 var(--os-font) }
+.nb li span { font-size: 14px; line-height: 1.4; color: var(--os-second); overflow-wrap: anywhere }
+.nb-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: auto; padding-bottom: 14px }
+.nb-top .btn { padding-inline: 10px }
+.nb li.is-done i { background: var(--os-mint); color: var(--os-on-colour) }
+.nb li.is-next { background: var(--os-apricot); order: -1; flex: 1 0 100%; min-height: 0 }
+.nb li.is-next :is(b, span) { color: var(--os-on-colour) }
+.nb-go { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: auto; padding-top: 14px }
+.nb-go > div { display: grid; min-width: 0 }
+.nb-go .btn { flex: none }
+.d-book-more:not([hidden]) { display: inline-flex }
+@media (min-width: 1280px) {
+  .nb ol { flex-wrap: nowrap }
+  .nb li { flex: 1 1 0 }
+  .nb li.is-next { flex: 2.25 1 0; order: 0; min-height: 148px }
+}
+@media (max-width: 768px) {
+  .nb { padding: 18px 16px; margin-bottom: 14px }
+  .nb li { flex: 1 0 100%; min-height: 0 }
+  .nb-top { padding-bottom: 10px }
+}
+.lc-rule { display: flex; align-items: center; gap: 14px; margin: 0 0 18px; padding: 16px; border-radius: var(--os-r-small); background: var(--os-inset); font-size: 15px; line-height: 1.45 }
+.lc-rule strong { display: grid; place-items: center; flex: none; width: 56px; height: 56px; border-radius: var(--os-r-small); background: var(--os-mint); color: var(--os-on-colour); font: 600 28px/1 var(--os-font) }
+.lc-label { margin: 0; font: 600 14px/1.4 var(--os-font) }
+.lc-address { margin: 4px 0 16px; font: 400 15px/1.5 var(--os-font) }
+.lc-address a { color: inherit; font-weight: 600; text-underline-offset: 3px }
+.lc-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 14px }

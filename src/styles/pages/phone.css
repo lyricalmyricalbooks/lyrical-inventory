@@ -195,6 +195,17 @@
 .ph .late { background: var(--apricot); color: var(--oncol); border-radius: var(--r-big); padding: 20px; margin-bottom: 10px; }
 .ph .late .cv { box-shadow: 0 0 0 3px var(--apricot); }
 .ph .hot { width: 100%; display: block; background: var(--apricot); color: var(--oncol); border-radius: var(--r-big); }
+.ph .card.newb { display: flex; align-items: center; gap: 14px; margin: 14px 0; text-align: left; }
+.ph .newb .m { flex: 1; min-width: 0; }
+.ph .newb b, .ph .step1 b { display: block; font-weight: 600; font-size: var(--ph-f17); }
+.ph .newb .parts { display: flex; gap: 4px; margin-top: 10px; }
+.ph .newb .parts i { flex: 1; height: 6px; border-radius: var(--os-r-pill); background: currentColor; opacity: .2; }
+.ph .newb .parts i.on { opacity: 1; }
+.ph .sheet .card.step1 { background: var(--apricot); margin-top: 10px; }
+.ph .step1 p { margin-top: 8px; font-size: 15px; line-height: 1.45; }
+.ph .step1 a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.ph .av.ok { background: var(--mint); color: var(--oncol); }
+.ph .stack { display: grid; gap: 8px; width: 100%; }
 .ph .arrow { width: 56px; height: 56px; border-radius: var(--os-r-pill); background: var(--oncol); color: var(--ph-white); display: flex; align-items: center; justify-content: center; flex: none; }
 [data-theme="dark"] .ph .arrow { color: var(--ph-ink); }
 .ph .rail { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -16px; padding: 0 16px; scrollbar-width: none; }

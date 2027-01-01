@@ -66,6 +66,25 @@ export async function applyBookDetailFromWebsite(bookId, patch, stillDiffers = (
   return { ok: true };
 }
 
+/**
+ * A book's new book checklist (features/book-checklist.js): whether it is on, and the steps left out. `change` is given the
+ * latest saved one, so what another device did stays.
+ * @param {string} bookId @param {(now: any) => any} change @returns {Promise<{ ok: boolean }>}
+ */
+export async function saveBookChecklist(bookId, change) {
+  if (!window.IS_PUBLISHER) return { ok: false };
+  await syncCatalog();
+  const book = BOOKS[bookId];
+  if (catalogLoadFailed || !book) return { ok: false };
+  const next = change(book.checklist);
+  if (next === book.checklist) return { ok: true };
+  BOOKS[bookId] = { ...book, checklist: next };
+  refreshBookList();
+  await saveCatalogWithDeletions();
+  renderCurrent();
+  return { ok: true };
+}
+
 /** Add one book with the Add book form's own defaults (the assistant's card, once approved). { ok } or { ok: false, reason }. */
 export async function addBookRecord(details) {
   if (!window.IS_PUBLISHER || !details?.id || !details.title) return { ok: false, reason: 'missing' };
@@ -78,7 +97,7 @@ export async function addBookRecord(details) {
     threshold: 10, pubGratuity: 0, authorGratuity: 0, paymentLink: 'https://paypal.me/lyricalmyricalbooks', stripeLink: '',
     accent: '#E8402A', accentBg: hexToRgba('#E8402A', 0.1), urlParam: id, authorEmail: '', profitTiers: [],
     acceptedMethods: ['stripe', 'paypal', 'interac', 'cash_card'], useGlobalMethods: true,
-    shipLength: null, shipWidth: null, shipHeight: null, shipDimUnit: 'cm', shipWeight: null, shipWeightUnit: 'kg', shipHsCode: '490199',
+    shipLength: null, shipWidth: null, shipHeight: null, shipDimUnit: 'cm', shipWeight: null, shipWeightUnit: 'kg', shipHsCode: '490199', checklist: { on: true },
     ...details,
   };
   refreshBookList();

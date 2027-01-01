@@ -10,7 +10,7 @@ const { step, check } = rig;
 const SHOP = 'driftwood books';
 const SCREENS = ['today', 'books', 'shops', 'money', 'sell', 'book harbour', `shop ${SHOP}`, `visit ${SHOP}`, `send ${SHOP}`, 'count harbour', 'history', 'add', 'pick expenses', 'more', 'reorder', 'fairs', 'invoices', 'artists', 'snap', 'orders', 'closeday',
   'invoice inv-meadow-002', 'artist harbour', 'payout harbour', 'receipts', 'todo', 'tax', 'checks', 'ledger', 'coming', 'repeating', 'trips', 'categories', 'yearend', 'shipping', 'labels', 'postage', 'bank', 'banklines', 'booknet', 'people', 'call', 'callmail'];
-const SHEETS = [['register'], ['count'], ['book', 'harbour'], ['send-to', 'harbour'], ['shop', SHOP], ['visit'], ['new-shop'], ['got-paid', SHOP], ['ask', SHOP], ['email-book'],
+const SHEETS = [['register'], ['count'], ['book', 'harbour'], ['send-to', 'harbour'], ['shop', SHOP], ['visit'], ['new-shop'], ['got-paid', SHOP], ['ask', SHOP], ['email-book'], ['checklist', 'harbour'],
   ['invoice', 'inv-meadow-002'], ['inv-hold', 'inv-meadow-002'], ['inv-paid', 'inv-meadow-002'], ['artist', 'harbour'], ['statement', 'harbour'], ['artist-link', 'harbour'], ['ask-more'], ['tax'], ['checks'], ['repeating-all'], ['bank-all'], ['bank-cat', 'none'], ['people'], ['call']];
 const pause = (ms = 450) => page.waitForTimeout(ms);
 const top = () => page.locator('#ph-app .scr:not([inert])');
