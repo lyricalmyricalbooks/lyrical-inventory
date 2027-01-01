@@ -10,7 +10,7 @@
 import { fairOnDay, plansFromDoc, plansFromPresets, plansToDoc } from './fair-plan.js';
 import { mergeSettingDoc } from './merge-state.js';
 import { loadQrPresets } from './qr-presets.js';
-import { storageRead, storageSet } from './safe-storage.js';
+import { getLocalStorage, readJson, storageSet } from '../data/device.js';
 import { loadStPresets } from './sales-tracker-presets.js';
 import { cloud } from '../data/cloud.js';
 
@@ -40,7 +40,7 @@ function keepHere() {
 
 /** Fairs saved the old way on this device, once, as fairs to copy from. */
 function oldSavedFairs() {
-  try { return plansFromPresets(loadStPresets(window.localStorage), loadQrPresets(window.localStorage)); } catch { return []; }
+  try { return plansFromPresets(loadStPresets(getLocalStorage()), loadQrPresets(getLocalStorage())); } catch { return []; }
 }
 
 function open() {
@@ -49,7 +49,7 @@ function open() {
   clearTimeout(timer);
   uid = who; plans = []; base = null; unsent = false; readAt = 0;
   let kept = null;
-  try { kept = JSON.parse(storageRead(`${KEY}:${uid}`) || 'null'); } catch { /* unreadable: start clean */ }
+  kept = readJson(`${KEY}:${uid}`, null);
   if (kept?.doc) {
     plans = plansFromDoc(kept.doc); base = kept.base || null; unsent = !!kept.unsent;
   } else {

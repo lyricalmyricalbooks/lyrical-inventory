@@ -1,7 +1,7 @@
 // Which of the two cloud databases each book, and the app itself, is kept in: the first one it was built on, or the newer
 // one every book was moved to. Kept in the cloud so every device agrees, with a copy on this device for the next start.
 import { doc, fs, getDoc, setDoc } from './sdk.js';
-import { storageRead, storageSet } from '../../lib/safe-storage.js';
+import { storageKeys, storageRead, storageSet } from '../device.js';
 
 // localStorage is used as a fast local cache only.
 let _modeFlags = {}; // in-memory cache after loadStorageFlags() resolves
@@ -27,12 +27,10 @@ async function loadModeFlags() {
       // Write back to localStorage so the cache is warm for next startup. A
       // full device must not drop into the catch below, which would lay this
       // device's older flags over the ones just read from the server.
-      try {
-        Object.keys(_modeFlags).forEach(k => storageSet(k, String(_modeFlags[k])));
-      } catch (e) { console.warn('[FB] Could not cache mode flags on this device', e); }
+      Object.keys(_modeFlags).forEach(k => storageSet(k, String(_modeFlags[k])));
     } else {
       // First ever load — seed from whatever localStorage has (migration path)
-      const keys = Object.keys(localStorage).filter(k => k.startsWith('fs_mode_'));
+      const keys = storageKeys('fs_mode_');
       keys.forEach(k => { _modeFlags[k] = storageRead(k) === 'true'; });
       if (keys.length > 0) {
         // Persist the local state to Firestore so other devices pick it up
@@ -40,9 +38,9 @@ async function loadModeFlags() {
       }
     }
   } catch (e) {
-    console.warn('[FB] Could not load mode flags from Firestore, using localStorage cache', e);
+    console.warn('[FB] Could not load mode flags from Firestore, using the flags kept on this device', e);
     // Fall back gracefully to localStorage
-    const keys = Object.keys(localStorage).filter(k => k.startsWith('fs_mode_'));
+    const keys = storageKeys('fs_mode_');
     keys.forEach(k => { _modeFlags[k] = storageRead(k) === 'true'; });
   }
 }

@@ -7,6 +7,7 @@
 // short list in plain words: what happened, how often, where and when last.
 // The reports themselves are trimmed after 60 days so they never pile up.
 
+import { getLocalStorage } from '../data/device.js';
 import { escapeHtml } from './html.js';
 import { formatSyncAge } from './sync-status.js';
 import { cloud } from '../data/cloud.js';
@@ -101,7 +102,7 @@ export function problemsHtml(problems, now = Date.now()) {
 }
 
 /** Whether the daily trim of old reports is due on this device. */
-export function pruneDue(store = typeof localStorage === 'undefined' ? null : localStorage, now = Date.now()) {
+export function pruneDue(store = getLocalStorage(), now = Date.now()) {
   try {
     const last = Number(store?.getItem(PRUNE_KEY)) || 0;
     if (now - last < PRUNE_EVERY_MS) return false;

@@ -1,6 +1,6 @@
 // What the label form holds: the address parcels are sent from, and whether anything has changed since prices were asked for.
 import { normalizeCountryCode } from '../lib/countries.js';
-import { storageSet } from '../lib/safe-storage.js';
+import { storageGet, storageSet } from '../data/device.js';
 import { $ } from '../lib/dom.js';
 
 /**
@@ -14,7 +14,7 @@ import { $ } from '../lib/dom.js';
  */
 export function savedShippingOrigin() {
   const read = (key) => {
-    try { return localStorage.getItem(key) || ''; } catch (_) { return ''; }
+    return storageGet(key);
   };
   return {
     name: read('lm-shippo-origin-name'),

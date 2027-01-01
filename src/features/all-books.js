@@ -16,7 +16,7 @@ import { escapeHtml } from '../lib/html.js';
 import { moneyTotalText, storesOwedTotals } from '../lib/money-totals.js';
 import { fmtWhole } from '../lib/money.js';
 import { nextPhoneBooksSort, phoneBooksHtml } from '../lib/phone-books.js';
-import { storageGet, storageSet } from '../lib/safe-storage.js';
+import { storageGet, storageSet } from '../data/device.js';
 import { isTestBook } from '../lib/test-book.js';
 import { promisedPreorders } from '../lib/website-link.js';
 

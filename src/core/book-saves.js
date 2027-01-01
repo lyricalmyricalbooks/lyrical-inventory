@@ -12,7 +12,7 @@ import {
 import { bookSizeMessage, bookSizeReport } from '../lib/book-size.js';
 import { syncStoredStock } from '../lib/inventory.js';
 import { partHashesOf } from '../lib/merge-state.js';
-import { storageRead } from '../lib/safe-storage.js';
+import { storageRead, storageSet } from '../data/device.js';
 import { pickNextSyncItem } from '../lib/sync-queue-store.js';
 import { cloud } from '../data/cloud.js';
 
@@ -28,16 +28,14 @@ const LAST_CLOUD_SYNC_KEY = 'lm-last-cloud-sync';
 /** Epoch ms of the last confirmed cloud write, persisted so a reload while
  *  offline still knows how stale the cloud copy is. @type {number | null} */
 export let lastCloudSyncAt = (() => {
-  try {
-    const raw = Number(storageRead(LAST_CLOUD_SYNC_KEY));
-    return Number.isFinite(raw) && raw > 0 ? raw : null;
-  } catch (_) { return null; }   // private mode / blocked storage
+  const raw = Number(storageRead(LAST_CLOUD_SYNC_KEY));
+  return Number.isFinite(raw) && raw > 0 ? raw : null;   // private mode / blocked storage
 })();
 
 /** Stamp a confirmed cloud write. Storage failures are never worth throwing on. */
 function markCloudSynced() {
   lastCloudSyncAt = Date.now();
-  try { localStorage.setItem(LAST_CLOUD_SYNC_KEY, String(lastCloudSyncAt)); } catch (_) { /* non-fatal */ }
+  storageSet(LAST_CLOUD_SYNC_KEY, String(lastCloudSyncAt));
 }
 
 // ── Sending what waited

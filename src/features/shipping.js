@@ -34,7 +34,7 @@ import {
 import { fmtD, roundCents } from '../lib/money.js';
 import { bigCartelOrderLines } from '../lib/bigcartel-ledger-gap.js';
 import { registerActions, registeredActions } from '../lib/actions.js';
-import { storageRead } from '../lib/safe-storage.js';
+import { storageRead } from '../data/device.js';
 import { setOrderShipped } from './shipping-orders.js';
 import { loadShippoIncotermPreference, updateShippoCustomsTotalHint } from './customs.js';
 import { openChitChatsLabelHandler, recoverChitChatsRecords, requestChitChatsRefundHandler } from './chitchats.js';
@@ -370,7 +370,7 @@ function printShippingLabel() {
   const origin = savedShippingOrigin();
   const fallbackFrom = [origin.name || 'Sender', origin.street1 || '', [origin.city, origin.state, origin.zip].filter(Boolean).join(' '), origin.country || 'Canada'].filter(Boolean);
   let orientation = 'portrait';
-  try { orientation = localStorage.getItem(HAND_LABEL_ORIENTATION_KEY) || 'portrait'; } catch (_) { /* private mode */ }
+  orientation = storageRead(HAND_LABEL_ORIENTATION_KEY) || 'portrait';
   const doc = buildHandLabelDocument({
     to: {
       name: h.shipName, addr1: h.shipAddr1, addr2: h.shipAddr2, city: h.shipCity,

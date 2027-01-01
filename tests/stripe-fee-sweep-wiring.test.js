@@ -163,7 +163,7 @@ describe('the fortnightly sweep and the ledger', () => {
       appSource.indexOf('function writeStripeFeeStamp'),
       appSource.indexOf('/** The card announcing fees that filed themselves. */'),
     ).replace(/\/\/[^\n]*/g, '');
-    expect(stamp).toContain('localStorage.setItem(STRIPE_FEE_LAST_KEY');
+    expect(stamp).toContain('storageSet(STRIPE_FEE_LAST_KEY');
     expect(stamp).not.toContain('saveTaxCenter');
   });
 

@@ -11,6 +11,7 @@
 
 import { BANK_LOCAL_KEY } from './bank-match.js';
 import { cleanBankData, mergeBankData } from './bank-sort.js';
+import { readJson, writeJson } from '../data/device.js';
 
 export const BANK_KEY = 'bankCheck';
 export const BANK_LINES_KEY = 'bankCheckLines';
@@ -108,20 +109,11 @@ export function notifyBankDataWritten(uid, data) {
 }
 
 function readLocalBank(storageKey) {
-  try {
-    if (typeof localStorage === 'undefined') return null;
-    const parsed = JSON.parse(localStorage.getItem(storageKey) || 'null');
-    return parsed && typeof parsed === 'object' ? parsed : null;
-  } catch {
-    return null;
-  }
+  return readJson(storageKey, null);
 }
 
 function writeLocalBank(storageKey, value) {
-  try {
-    if (typeof localStorage === 'undefined') return;
-    localStorage.setItem(storageKey, JSON.stringify(value));
-  } catch { /* private mode or quota full */ }
+  writeJson(storageKey, value);
 }
 
 /**

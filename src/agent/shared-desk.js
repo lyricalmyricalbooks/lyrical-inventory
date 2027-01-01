@@ -1,6 +1,7 @@
 // The morning note, the owner's rules and the record are one for both apps. They live with the website's Assistant
 // (docs/website-link.md › One note, one set of rules, one record); this keeps the last copy on the device, so the page
 // opens at once and still says something useful with no connection.
+import { getLocalStorage } from '../data/device.js';
 import { askStockroomClaude } from '../lib/claude-chat.js';
 import { toKeep } from './record.js';
 
@@ -20,7 +21,7 @@ const sum = (text) => {
   return h.toString(36);
 };
 
-export function sharedDesk(uid, { ask = askStockroomClaude, storage = localStorage, now = () => Date.now(), online = () => navigator.onLine } = {}) {
+export function sharedDesk(uid, { ask = askStockroomClaude, storage = getLocalStorage(), now = () => Date.now(), online = () => navigator.onLine } = {}) {
   const NOTE = `lm-agent-note:${uid}`;
   const TOLD = `lm-agent-told:${uid}`;
   const read = (key) => { try { return JSON.parse(storage.getItem(key) || 'null'); } catch { return null; } };

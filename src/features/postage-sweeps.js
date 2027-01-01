@@ -32,6 +32,7 @@ import { sheetsUrl } from '../core/sheet-address.js';
 import { screens } from '../core/screens.js';
 import { cpText } from '../lib/shipping-row.js';
 import { renderTaxCenter } from './taxcentre-door.js';
+import { storageRead, storageSet } from '../data/device.js';
 
 // ─── Watching for labels bought somewhere else ────────────────────────────
 //
@@ -80,11 +81,11 @@ let _cpSweepStarted = false;
 let _cpSweeping = false;
 
 function readCpSweepStamp() {
-  try { return Number(localStorage.getItem(CP_SWEEP_LAST_KEY)) || 0; } catch (_) { return 0; }
+  return Number(storageRead(CP_SWEEP_LAST_KEY)) || 0;
 }
 
 function writeCpSweepStamp(at) {
-  try { localStorage.setItem(CP_SWEEP_LAST_KEY, String(at)); } catch (_) { /* private mode */ }
+  storageSet(CP_SWEEP_LAST_KEY, String(at));
 }
 
 /** `YYYYMMDD`, the only date format Get Shipments accepts. */
@@ -493,11 +494,11 @@ let _emailSweepStarted = false;
 let _emailSweeping = false;
 
 function readEmailSweepStamp() {
-  try { return Number(localStorage.getItem(EMAIL_SWEEP_LAST_KEY)) || 0; } catch (_) { return 0; }
+  return Number(storageRead(EMAIL_SWEEP_LAST_KEY)) || 0;
 }
 
 function writeEmailSweepStamp(at) {
-  try { localStorage.setItem(EMAIL_SWEEP_LAST_KEY, String(at)); } catch (_) { /* private mode */ }
+  storageSet(EMAIL_SWEEP_LAST_KEY, String(at));
 }
 
 export async function gmailJson(action, params) {

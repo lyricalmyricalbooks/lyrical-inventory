@@ -1,5 +1,5 @@
 // Where this shop's Google Sheet is, and which version of its script this app expects.
-import { storageGet, storageSet } from '../lib/safe-storage.js';
+import { storageGet, storageSet } from '../data/device.js';
 import { normalizeAppsScriptUrl } from '../lib/sheets-url.js';
 
 /** The Apps Script `scriptVersion` the client expects. Bump this (and the value in apps-script/Code.gs) whenever Code.gs gains

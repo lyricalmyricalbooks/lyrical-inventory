@@ -14,7 +14,7 @@ import { escapeHtml } from '../lib/html.js';
 import { withAutoLocalPickup } from '../lib/local-pickup.js';
 import { _prefersReducedMotion } from '../lib/modal.js';
 import { describeParcelPlan, orderParcelPlan, parcelLinesFromLedgerEntry } from '../lib/order-parcel-prefill.js';
-import { storageRead } from '../lib/safe-storage.js';
+import { storageRead } from '../data/device.js';
 import {
   bigCartelShipQueue, nextOrderToShip, ordersStillToShip, queueCardClosed, shippedOrderNumbers, storefrontSaysShipped,
   waitingPhrase,

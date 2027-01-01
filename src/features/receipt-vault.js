@@ -13,6 +13,7 @@ import { _tcIsPdfName } from './trip-report.js';
 import { TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
 import { isTestBookId } from '../core/test-books.js';
+import { readJson, storageRemove, writeJson } from '../data/device.js';
 
 /**
  * Where the receipts live, stated neutrally.
@@ -30,11 +31,7 @@ import { isTestBookId } from '../core/test-books.js';
 const DISMISSED_NOTICES_KEY = 'lm-dismissed-receipt-notices';
 
 function getDismissedReceiptNotices() {
-  try {
-    return JSON.parse(localStorage.getItem(DISMISSED_NOTICES_KEY) || '{}');
-  } catch (_) {
-    return {};
-  }
+  return readJson(DISMISSED_NOTICES_KEY, {});
 }
 
 function isReceiptNoticeDismissed(key) {
@@ -46,7 +43,7 @@ function dismissReceiptNotice(key) {
   try {
     const map = getDismissedReceiptNotices();
     map[key] = true;
-    localStorage.setItem(DISMISSED_NOTICES_KEY, JSON.stringify(map));
+    if (!writeJson(DISMISSED_NOTICES_KEY, map)) throw new Error('This device could not keep it');
     _tcRenderReceiptStorage();
     if (typeof window !== 'undefined' && typeof window.showToast === 'function') {
       window.showToast('Notice dismissed', 'ok', 3000);
@@ -58,7 +55,7 @@ function dismissReceiptNotice(key) {
 
 function resetDismissedReceiptNotices() {
   try {
-    localStorage.removeItem(DISMISSED_NOTICES_KEY);
+    storageRemove(DISMISSED_NOTICES_KEY);
     _tcRenderReceiptStorage();
     if (typeof window !== 'undefined' && typeof window.showToast === 'function') {
       window.showToast('✓ Dismissed notices restored', 'ok', 3000);

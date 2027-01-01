@@ -14,6 +14,7 @@ import { isTestBook } from '../lib/test-book.js';
 import { SAMPLE_BOOK_ID, TEST_PROFILE_FLAG, clearTestStorage, isSampleDataSeeded, markSampleDataSeeded } from '../lib/test-profile.js';
 import { showToast } from '../lib/toast.js';
 import { TEST_PROFILE_ACTIVE } from '../test-profile-boot.js';
+import { getLocalStorage, visitRemove, visitSet } from '../data/device.js';
 
 /** Opens a book; handed over at start-up. */
 let openBook = (_bookId) => {};
@@ -56,7 +57,7 @@ function selectProfileTab(type) {
 }
 
 function enterTestProfile() {
-  try { sessionStorage.setItem(TEST_PROFILE_FLAG, '1'); } catch (_) {
+  if (!visitSet(TEST_PROFILE_FLAG, '1')) {
     showToast('⚠ This browser blocked the Test Profile (private mode?)', 'err');
     return;
   }
@@ -64,7 +65,7 @@ function enterTestProfile() {
 }
 
 function leaveTestProfile() {
-  try { sessionStorage.removeItem(TEST_PROFILE_FLAG); } catch (_) { /* reload decides */ }
+  visitRemove(TEST_PROFILE_FLAG);
   location.reload();
 }
 
@@ -74,7 +75,7 @@ async function resetTestProfile() {
     'Throw away everything done in the Test Profile and start again from the sample books?\n\nYour real books are not affected.',
     { title: 'Reset sample data', okLabel: 'Reset' },
   ))) return;
-  clearTestStorage(window.__realLocalStorage || localStorage);
+  clearTestStorage(window.__realLocalStorage || getLocalStorage());
   location.reload();
 }
 
@@ -84,10 +85,10 @@ export async function prepareTestProfile() {
   const banner = $('test-profile-banner');
   if (banner) banner.hidden = false;
   const book = BOOKS[SAMPLE_BOOK_ID];
-  if (book && !isSampleDataSeeded(localStorage)) {
+  if (book && !isSampleDataSeeded(getLocalStorage())) {
     states[SAMPLE_BOOK_ID] = sampleRecords(book);
     await saveState(SAMPLE_BOOK_ID);
-    markSampleDataSeeded(localStorage);
+    markSampleDataSeeded(getLocalStorage());
   }
   if (book && activeBook === 'all') openBook(SAMPLE_BOOK_ID);
 }

@@ -18,6 +18,7 @@ import { $ } from '../lib/dom.js';
 import { showToast } from '../lib/toast.js';
 import { carrierConnections } from './carrier-accounts.js';
 import { screens } from '../core/screens.js';
+import { storageRead, storageSet } from '../data/device.js';
 
 // ─── One-touch order → parcel → quote ─────────────────────────────────────
 //
@@ -37,11 +38,11 @@ const AUTO_QUOTE_PREF_KEY = 'lm-ship-auto-quote';
 
 /** Whether an order should pull its own rates. On unless switched off. */
 function autoQuoteEnabled() {
-  try { return localStorage.getItem(AUTO_QUOTE_PREF_KEY) !== 'off'; } catch (_) { return true; }
+  return storageRead(AUTO_QUOTE_PREF_KEY) !== 'off';
 }
 
 function setShippoAutoQuote(enabled) {
-  try { localStorage.setItem(AUTO_QUOTE_PREF_KEY, enabled ? 'on' : 'off'); } catch (_) { /* private mode */ }
+  storageSet(AUTO_QUOTE_PREF_KEY, enabled ? 'on' : 'off');
   const box = $('ship-auto-quote-toggle');
   if (box) box.checked = enabled;
 }

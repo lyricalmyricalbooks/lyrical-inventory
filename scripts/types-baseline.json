@@ -277,8 +277,7 @@
   "TS2339": 3
  },
  "src/features/sheets-simulator.js": {
-  "TS2322": 2,
-  "TS2739": 2
+  "TS2322": 2
  },
  "src/features/ship-queue.js": {
   "TS2322": 1,

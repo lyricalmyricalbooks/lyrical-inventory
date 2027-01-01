@@ -53,6 +53,7 @@ import {
   missingSenderFields,
   senderAddressIsPlaceholder,
 } from '../shipping-readiness.js';
+import { readJson, writeJson } from '../../data/device.js';
 
 // The modern Developer Portal serves both environments from ONE host. The old
 // ct.soa-gw / soa-gw split is gone, so which environment a request lands in is
@@ -680,17 +681,14 @@ export let lastPurchasedShipmentContext = null;
 export function setLastPurchasedShipmentContext(ctx) {
   lastPurchasedShipmentContext = ctx;
   try {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem('lm_last_cp_shipment', JSON.stringify(ctx));
-      // Also keep it alongside every earlier purchase, so a label bought last
-      // week can still be reprinted when Canada Post is unreachable. Test-mode
-      // shipments are kept too — they stay flagged `isSimulated` wherever they
-      // are listed, and a sandbox run that cannot be reprinted cannot rehearse
-      // the reprint path, which is most of what a sandbox run is for.
-      const archive = addLabelToArchive(readLabelArchive(), ctx);
-      localStorage.setItem(LABEL_ARCHIVE_KEY, JSON.stringify(archive));
-    }
-  } catch (_) {}
+    writeJson('lm_last_cp_shipment', ctx);
+    // Also keep it alongside every earlier purchase, so a label bought last
+    // week can still be reprinted when Canada Post is unreachable. Test-mode
+    // shipments are kept too — they stay flagged `isSimulated` wherever they
+    // are listed, and a sandbox run that cannot be reprinted cannot rehearse
+    // the reprint path, which is most of what a sandbox run is for.
+    writeJson(LABEL_ARCHIVE_KEY, addLabelToArchive(readLabelArchive(), ctx));
+  } catch (_) { /* the label is bought: remembering it must not fail the purchase */ }
 }
 
 const LABEL_ARCHIVE_KEY = 'lm_cp_label_archive';
@@ -698,9 +696,8 @@ const LABEL_ARCHIVE_KEY = 'lm_cp_label_archive';
 /** Every purchase still held on this device, newest first. */
 export function readLabelArchive() {
   try {
-    if (typeof localStorage === 'undefined') return [];
-    const raw = localStorage.getItem(LABEL_ARCHIVE_KEY);
-    return raw ? pruneLabelArchive(JSON.parse(raw)) : [];
+    const kept = readJson(LABEL_ARCHIVE_KEY, null);
+    return kept ? pruneLabelArchive(kept) : [];
   } catch (_) {
     return [];
   }
@@ -727,7 +724,6 @@ export function listArchivedShipments() {
 /** Mark archived labels as transmitted after a successful manifest transmit. */
 export function markArchivedShipmentsTransmitted() {
   try {
-    if (typeof localStorage === 'undefined') return 0;
     const archive = readLabelArchive();
     let updated = 0;
     const next = archive.map(entry => {
@@ -743,7 +739,7 @@ export function markArchivedShipmentsTransmitted() {
       };
     });
     if (updated > 0) {
-      localStorage.setItem(LABEL_ARCHIVE_KEY, JSON.stringify(next));
+      writeJson(LABEL_ARCHIVE_KEY, next);
     }
     if (lastPurchasedShipmentContext && !lastPurchasedShipmentContext.isSimulated && lastPurchasedShipmentContext.manifestRequired) {
       lastPurchasedShipmentContext = {
@@ -751,7 +747,7 @@ export function markArchivedShipmentsTransmitted() {
         manifestRequired: false,
         shipmentStatus: 'transmitted'
       };
-      try { localStorage.setItem('lm_last_cp_shipment', JSON.stringify(lastPurchasedShipmentContext)); } catch (_) {}
+      writeJson('lm_last_cp_shipment', lastPurchasedShipmentContext);
     }
     return updated;
   } catch (_) {
@@ -760,14 +756,7 @@ export function markArchivedShipmentsTransmitted() {
 }
 
 export function getLastPurchasedShipmentContext() {
-  if (lastPurchasedShipmentContext) return lastPurchasedShipmentContext;
-  try {
-    if (typeof localStorage !== 'undefined') {
-      const saved = localStorage.getItem('lm_last_cp_shipment');
-      if (saved) return JSON.parse(saved);
-    }
-  } catch (_) {}
-  return null;
+  return lastPurchasedShipmentContext || readJson('lm_last_cp_shipment', null);
 }
 
 /**

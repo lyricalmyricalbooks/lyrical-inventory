@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { appSource, buildHarness } from './helpers/extract-decl.js';
+import { appSource, buildHarness, deviceCode } from './helpers/extract-decl.js';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -164,7 +164,7 @@ describe('Incoterm preference memory', () => {
     expect(loadMatch).not.toBeNull();
     const { select, localStorage } = makeHarness({ 'lm-shippo-incoterm-GB': 'DDU' });
     const run = new Function('$', 'normalizeCountryCode', 'localStorage', 'renderShippoIncotermHint', 'destCountryCode',
-      `${prefixMatch[0]}\n${loadMatch[0]}\nreturn loadShippoIncotermPreference(destCountryCode);`);
+      `${deviceCode}\n${prefixMatch[0]}\n${loadMatch[0]}\nreturn loadShippoIncotermPreference(destCountryCode);`);
 
     run((id) => (id === 'sp-incoterm' ? select : undefined), (c) => String(c || '').toUpperCase(), localStorage, () => {}, 'GB');
     expect(select.value).toBe('DDU');
@@ -173,7 +173,7 @@ describe('Incoterm preference memory', () => {
   it('falls back to auto for a country with no stored choice, so US never inherits DDU', () => {
     const { select, localStorage } = makeHarness({ 'lm-shippo-incoterm-GB': 'DDU' });
     const run = new Function('$', 'normalizeCountryCode', 'localStorage', 'renderShippoIncotermHint', 'destCountryCode',
-      `${prefixMatch[0]}\n${loadMatch[0]}\nreturn loadShippoIncotermPreference(destCountryCode);`);
+      `${deviceCode}\n${prefixMatch[0]}\n${loadMatch[0]}\nreturn loadShippoIncotermPreference(destCountryCode);`);
 
     select.value = 'DDU';
     run((id) => (id === 'sp-incoterm' ? select : undefined), (c) => String(c || '').toUpperCase(), localStorage, () => {}, 'US');
@@ -183,7 +183,7 @@ describe('Incoterm preference memory', () => {
   it('ignores a stored value that is not a valid option', () => {
     const { select, localStorage } = makeHarness({ 'lm-shippo-incoterm-FR': 'BOGUS' });
     const run = new Function('$', 'normalizeCountryCode', 'localStorage', 'renderShippoIncotermHint', 'destCountryCode',
-      `${prefixMatch[0]}\n${loadMatch[0]}\nreturn loadShippoIncotermPreference(destCountryCode);`);
+      `${deviceCode}\n${prefixMatch[0]}\n${loadMatch[0]}\nreturn loadShippoIncotermPreference(destCountryCode);`);
 
     run((id) => (id === 'sp-incoterm' ? select : undefined), (c) => String(c || '').toUpperCase(), localStorage, () => {}, 'FR');
     expect(select.value).toBe('auto');
@@ -194,7 +194,7 @@ describe('Incoterm preference memory', () => {
     const { select, store, localStorage } = makeHarness({});
     select.value = 'DAP';
     const run = new Function('$', 'normalizeCountryCode', 'localStorage', 'destCountryCode',
-      `${prefixMatch[0]}\n${saveMatch[0]}\nreturn saveShippoIncotermPreference(destCountryCode);`);
+      `${deviceCode}\n${prefixMatch[0]}\n${saveMatch[0]}\nreturn saveShippoIncotermPreference(destCountryCode);`);
 
     run((id) => (id === 'sp-incoterm' ? select : undefined), (c) => String(c || '').toUpperCase(), localStorage, 'FR');
     expect(store['lm-shippo-incoterm-FR']).toBe('DAP');

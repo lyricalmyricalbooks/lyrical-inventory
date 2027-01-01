@@ -1,6 +1,7 @@
 // Receipts found in email that are waiting to be looked at, kept on this device until they are.
 import { mail } from './email-receipt-state.js';
 import { TAX_CENTER } from '../core/tax-book.js';
+import { readJson, storageRemove, writeJson } from '../data/device.js';
 
 const RECEIPT_SWEEP_PENDING_KEY = 'lm-receipt-sweep-pending';
 
@@ -10,11 +11,11 @@ const RECEIPT_SWEEP_PENDING_KEY = 'lm-receipt-sweep-pending';
 // review — the drafts themselves live only in memory, so this persisted list
 // is the one thing standing between a reload and losing one for good.
 export function readReceiptSweepPending() {
-  try { return JSON.parse(localStorage.getItem(RECEIPT_SWEEP_PENDING_KEY) || '[]'); } catch (_) { return []; }
+  return readJson(RECEIPT_SWEEP_PENDING_KEY, []);
 }
 
 export function writeReceiptSweepPending(list) {
-  try { localStorage.setItem(RECEIPT_SWEEP_PENDING_KEY, JSON.stringify(list || [])); } catch (_) { /* private mode */ }
+  writeJson(RECEIPT_SWEEP_PENDING_KEY, list || []);
 }
 
 // Drop every resolved draft's msgId from the pending list, once anything has
@@ -33,23 +34,14 @@ export function _clearResolvedSweepPending(resolvedDrafts) {
 const EMAIL_RECEIPT_DRAFTS_KEY = 'lm-email-receipt-drafts';
 
 export function readPersistedEmailReceiptDrafts() {
-  try {
-    const raw = localStorage.getItem(EMAIL_RECEIPT_DRAFTS_KEY);
-    return raw ? JSON.parse(raw) : [];
-  } catch (_) {
-    return [];
-  }
+  return readJson(EMAIL_RECEIPT_DRAFTS_KEY, []);
 }
 
 export function writePersistedEmailReceiptDrafts(drafts) {
-  try {
-    if (!drafts || !drafts.length) {
-      localStorage.removeItem(EMAIL_RECEIPT_DRAFTS_KEY);
-    } else {
-      localStorage.setItem(EMAIL_RECEIPT_DRAFTS_KEY, JSON.stringify(drafts));
-    }
-  } catch (_) {
-    /* private mode / quota */
+  if (!drafts || !drafts.length) {
+    storageRemove(EMAIL_RECEIPT_DRAFTS_KEY);
+  } else {
+    writeJson(EMAIL_RECEIPT_DRAFTS_KEY, drafts);
   }
 }
 

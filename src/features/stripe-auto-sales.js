@@ -10,9 +10,8 @@ import { dismissAppAlert, pushAppAlert } from '../lib/app-alert.js';
 import { notifyDevice, renderDeviceNotifySwitches, toggleDeviceNotify } from '../lib/device-notify.js';
 import { escapeHtml } from '../lib/html.js';
 import { getBookCurrencyCode, normalizeCurrencyCode } from '../lib/money.js';
-import { storageRead } from '../lib/safe-storage.js';
+import { readJson, readStoredList, storageRead, storageSet, writeJson } from '../data/device.js';
 import { booksInDescription, saleCodes, splitSalePlan } from '../lib/sale-codes.js';
-import { readStoredList } from '../lib/stored-list.js';
 import { describeCardSales, stripeSalePlan } from '../lib/stripe-sale-autorecord.js';
 import { stripeOrderNumber } from '../lib/stripe-sale-defaults.js';
 import { splitFee, withSaleFee } from '../lib/stripe-sale-fee.js';
@@ -73,7 +72,7 @@ const STRIPE_SALE_AUTO_SINCE_KEY = 'lm-stripe-sale-auto-since';
 const STRIPE_SALE_RAISED_KEY = 'lm-stripe-sale-raised';
 
 function stripeSaleAutoEnabled() {
-  try { return storageRead(STRIPE_SALE_AUTO_KEY) !== '0'; } catch (_) { return true; }
+  return storageRead(STRIPE_SALE_AUTO_KEY) !== '0';
 }
 
 /**
@@ -82,16 +81,11 @@ function stripeSaleAutoEnabled() {
  * entered by hand — is never recorded a second time.
  */
 function stripeSaleAutoSince() {
-  try {
-    const stored = Number(storageRead(STRIPE_SALE_AUTO_SINCE_KEY));
-    if (stored > 0) return stored;
-    const now = Date.now();
-    localStorage.setItem(STRIPE_SALE_AUTO_SINCE_KEY, String(now));
-    return now;
-  } catch (_) {
-    // Storage blocked: no safe "since", so nothing is recorded automatically.
-    return Number.POSITIVE_INFINITY;
-  }
+  const stored = Number(storageRead(STRIPE_SALE_AUTO_SINCE_KEY));
+  if (stored > 0) return stored;
+  const now = Date.now();
+  // Storage blocked or full: no safe "since", so nothing is recorded automatically.
+  return storageSet(STRIPE_SALE_AUTO_SINCE_KEY, String(now)) ? now : Number.POSITIVE_INFINITY;
 }
 
 // When this version's counting rules first ran on this device (see
@@ -99,15 +93,11 @@ function stripeSaleAutoSince() {
 const STRIPE_SALE_RULES_SINCE_KEY = 'lm-stripe-sale-rules-v2-since';
 
 function stripeSaleRulesSince() {
-  try {
-    const stored = Number(storageRead(STRIPE_SALE_RULES_SINCE_KEY));
-    if (stored > 0) return stored;
-    const now = Date.now();
-    localStorage.setItem(STRIPE_SALE_RULES_SINCE_KEY, String(now));
-    return now;
-  } catch (_) {
-    return Number.POSITIVE_INFINITY;
-  }
+  const stored = Number(storageRead(STRIPE_SALE_RULES_SINCE_KEY));
+  if (stored > 0) return stored;
+  const now = Date.now();
+  // The same when it cannot be kept.
+  return storageSet(STRIPE_SALE_RULES_SINCE_KEY, String(now)) ? now : Number.POSITIVE_INFINITY;
 }
 
 function readRaisedStripeSales() {
@@ -118,7 +108,7 @@ function noteRaisedStripeSale(chargeId) {
   const list = readRaisedStripeSales();
   if (list.includes(chargeId)) return;
   list.push(chargeId);
-  try { localStorage.setItem(STRIPE_SALE_RAISED_KEY, JSON.stringify(list.slice(-300))); } catch (_) { /* storage full */ }
+  writeJson(STRIPE_SALE_RAISED_KEY, list.slice(-300));
 }
 
 /**
@@ -293,10 +283,7 @@ function recordReaderSplitSale(payment, lines) {
 const READER_DAY_KEY = 'lm-reader-payments-by-day';
 
 function readReaderPaymentsByDay() {
-  try {
-    const raw = JSON.parse(storageRead(READER_DAY_KEY) || '{}');
-    return raw && typeof raw === 'object' ? raw : {};
-  } catch (_) { return {}; }
+  return readJson(READER_DAY_KEY, {});
 }
 
 function noteReaderPaymentForDay(payment) {
@@ -308,7 +295,7 @@ function noteReaderPaymentForDay(payment) {
   list.push({ id: payment.id, amount: payment.amount, currency: payment.currency });
   all[day] = list;
   Object.keys(all).sort().slice(0, -14).forEach(key => { delete all[key]; });
-  try { localStorage.setItem(READER_DAY_KEY, JSON.stringify(all)); } catch (_) { /* storage full */ }
+  writeJson(READER_DAY_KEY, all);
 }
 
 // Reader payments the app could not match to a book, by the day they were
@@ -316,10 +303,7 @@ function noteReaderPaymentForDay(payment) {
 const READER_UNMATCHED_KEY = 'lm-reader-unmatched';
 
 function readUnmatchedReaderPayments() {
-  try {
-    const raw = JSON.parse(storageRead(READER_UNMATCHED_KEY) || '{}');
-    return raw && typeof raw === 'object' ? raw : {};
-  } catch (_) { return {}; }
+  return readJson(READER_UNMATCHED_KEY, {});
 }
 
 function noteUnmatchedReaderPayment(payment) {
@@ -331,7 +315,7 @@ function noteUnmatchedReaderPayment(payment) {
   all[day] = ids;
   // Only the last couple of weeks matter to a morning-after summary.
   Object.keys(all).sort().slice(0, -14).forEach(key => { delete all[key]; });
-  try { localStorage.setItem(READER_UNMATCHED_KEY, JSON.stringify(all)); } catch (_) { /* storage full */ }
+  writeJson(READER_UNMATCHED_KEY, all);
 }
 
 function showCardSaleAlert(outcomes) {
@@ -374,7 +358,7 @@ function renderStripeSaleAutoToggle() {
 function toggleStripeSaleAuto() {
   const cb = document.getElementById('stripe-sale-auto-cb');
   if (!cb) return;
-  try { localStorage.setItem(STRIPE_SALE_AUTO_KEY, cb.checked ? '1' : '0'); } catch (_) { /* private mode */ }
+  storageSet(STRIPE_SALE_AUTO_KEY, cb.checked ? '1' : '0');
   showToast(cb.checked
     ? '✓ Card payments for a book will be recorded as sales automatically'
     : 'Card payments will wait for you in this list');

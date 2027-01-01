@@ -6,6 +6,7 @@ import { appIsMoved, modeFlagsSettled } from './which-storage.js';
 import { settingLabel, settingSizeMessage, settingSizeReport } from '../../lib/book-size.js';
 import { mergeSettingDoc, stableStringify } from '../../lib/merge-state.js';
 import { showToast } from '../../lib/toast.js';
+import { storageRead, storageRemove, writeJson } from '../device.js';
 
 // Returns true when the write landed (or, for the merged settings, was kept on
 // this device to merge and send once the cloud can be read — see
@@ -50,12 +51,12 @@ function pendingSettingKey(key) {
 
 function keepPendingSetting(key, base, json) {
   _pendingSettings[key] = { base, json };
-  try { localStorage.setItem(pendingSettingKey(key), JSON.stringify({ base, json })); } catch (_) { /* kept in memory */ }
+  writeJson(pendingSettingKey(key), { base, json });
 }
 
 function dropPendingSetting(key) {
   delete _pendingSettings[key];
-  try { localStorage.removeItem(pendingSettingKey(key)); } catch (_) { /* nothing stored */ }
+  storageRemove(pendingSettingKey(key));
 }
 
 function scheduleSettingsRetry(ms = 30000) {
@@ -108,7 +109,7 @@ if (typeof window !== 'undefined' && window.addEventListener) window.addEventLis
 // copy, with any change this device kept from an earlier session merged in.
 function withPendingSetting(key, cloudJson) {
   let stored = null;
-  try { stored = safeParse(localStorage.getItem(pendingSettingKey(key))); } catch (_) { /* none */ }
+  stored = safeParse(storageRead(pendingSettingKey(key)));
   const pending = _pendingSettings[key] || stored;
   if (!pending || typeof pending.json !== 'string') return safeParse(cloudJson);
   const local = safeParse(pending.json);

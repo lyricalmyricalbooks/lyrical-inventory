@@ -39,15 +39,15 @@ src/app/                Joins it up: pages, sign-in, names buttons may call
 src/actions/            What may be done to a book (a sale, a void...), through changeBook
 src/core/               Books, saving, offline queue
 src/features/           One file per screen or job (pos, invoices, shipping...)
-src/lib/                Shared helpers, mostly pure (cents.js for money, csv, carriers/...)
-src/data/               The cloud, by cloud.js
+src/lib/                Shared helpers (cents.js for money, csv, carriers/...)
+src/data/               The doors: cloud.js, and device.js for this device
 src/styles/             The one set of styles: one-style.css (shared with the website admin), base, parts, shell, popups,
                         pages/ one sheet per page; see src/styles/CLAUDE.md
-apps-script/            Google Apps Script (Code.gs; copy verbatim to public/gas-code.txt, see warning below)
+apps-script/            Google Apps Script (Code.gs; also in public/gas-code.txt, see below)
 backend/server.js       Optional local Node helper (npm run dev:backend / dev:all); not deployed
 android/                Android wrapper assets
 tests/                  Vitest tests
-docs/                   Carrier API rules (Canada Post, Chit Chats), receipt finder setup, design hand-offs
+docs/                   Carrier API rules, receipt finder setup, design hand-offs
 firestore.rules, database.rules.json, storage.rules   Security rules
 ```
 

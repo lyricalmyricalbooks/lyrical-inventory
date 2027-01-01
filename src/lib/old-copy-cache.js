@@ -13,6 +13,8 @@
 // The answer is the same as reading the whole record every time: a matching
 // stamp returns the very text that was downloaded with it.
 
+import { openDatabase } from '../data/device.js';
+
 export const OLD_COPY_DB = 'lm-old-copy-cache';
 export const OLD_COPY_STORE = 'books';
 
@@ -40,22 +42,7 @@ export async function readOldCopyCached(bookId, { readTs, readFull, cache = null
   return full.json;
 }
 
-function openDb() {
-  if (typeof indexedDB === 'undefined') return Promise.resolve(null);
-  return new Promise((resolve) => {
-    try {
-      const req = indexedDB.open(OLD_COPY_DB, 1);
-      req.onupgradeneeded = () => {
-        const db = req.result;
-        if (!db.objectStoreNames.contains(OLD_COPY_STORE)) db.createObjectStore(OLD_COPY_STORE);
-      };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => resolve(null);
-    } catch (_) {
-      resolve(null);
-    }
-  });
-}
+const openDb = () => openDatabase(OLD_COPY_DB, 1, { [OLD_COPY_STORE]: null }).catch(() => null);
 
 function run(mode, fn) {
   return openDb().then(db => {

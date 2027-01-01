@@ -36,7 +36,7 @@ import {
 import { shippingScreen } from './shipping-door.js';
 import { isWebsiteFulfilled } from '../lib/website-link.js';
 import { on, registerActions } from '../lib/actions.js';
-import { storageSet, storageRead } from '../lib/safe-storage.js';
+import { readJson, storageRead, storageSet } from '../data/device.js';
 import { switchTab } from '../core/navigation.js';
 import { $ } from '../lib/dom.js';
 import { sheetsUrl } from '../core/sheet-address.js';
@@ -51,7 +51,7 @@ import { screens } from '../core/screens.js';
 // ── WEBSITE ORDERS — persistent scan memory
 const SCAN_MEMORY_KEY = 'lm-scan-memory';
 export function getScanMemory() {
-  try { return JSON.parse(localStorage.getItem(SCAN_MEMORY_KEY) || '{}'); } catch (e) { return {}; }
+  return readJson(SCAN_MEMORY_KEY, {});
 }
 export function saveScanMemory(mem) {
   storageSet(SCAN_MEMORY_KEY, JSON.stringify(mem));

@@ -4,7 +4,7 @@
 import { cacheKeyFor } from '../lib/receipt-cache.js';
 import { getBook, activeBook, getState, BOOKS, states } from '../core/store.js';
 import { getBookCurrencyCode, putCurrencyFirst, setSelectCurrency, fmt, fmtD, normalizeCurrencyCode } from '../lib/money.js';
-import { storageRead } from '../lib/safe-storage.js';
+import { openDatabase, storageRead } from '../data/device.js';
 import { escapeHtml } from '../lib/html.js';
 import { confirmDialog } from '../lib/modal.js';
 import { syncToSheets } from '../core/sheet-queue.js';
@@ -46,21 +46,7 @@ const RECEIPT_CACHE_META_STORE = 'meta';
 // a moved folder invalidates the stored handle, and every lookup strategy runs
 // through that handle, so they all fail together and the whole ledger stops
 // rendering at once.
-async function openReceiptCacheDb() {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(RECEIPT_CACHE_DB, 2);
-    req.onupgradeneeded = () => {
-      if (!req.result.objectStoreNames.contains(RECEIPT_CACHE_STORE)) {
-        req.result.createObjectStore(RECEIPT_CACHE_STORE, { keyPath: 'key' });
-      }
-      if (!req.result.objectStoreNames.contains(RECEIPT_CACHE_META_STORE)) {
-        req.result.createObjectStore(RECEIPT_CACHE_META_STORE, { keyPath: 'key' });
-      }
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
+const openReceiptCacheDb = () => openDatabase(RECEIPT_CACHE_DB, 2, { [RECEIPT_CACHE_STORE]: 'key', [RECEIPT_CACHE_META_STORE]: 'key' });
 
 function _cacheTx(db, mode, storeName = RECEIPT_CACHE_STORE) {
   return db.transaction(storeName, mode).objectStore(storeName);

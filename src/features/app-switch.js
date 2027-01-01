@@ -33,6 +33,7 @@ import { isTestBook } from '../lib/test-book.js';
 import { showToast } from '../lib/toast.js';
 import { showHistoryOrder } from './history-page.js';
 import { screens } from '../core/screens.js';
+import { visitRead, visitSet } from '../data/device.js';
 
 const TWA_KEY = 'lm-in-android-app';
 const OFFLINE_WORDS = 'You’re offline. The website opens once you’re back online.';
@@ -61,11 +62,11 @@ function publisherHere() {
 /** An installed app (home screen or the Android app) rather than a browser tab. */
 function inInstalledApp() {
   let seen = false;
-  try { seen = sessionStorage.getItem(TWA_KEY) === '1'; } catch (_) { /* storage blocked */ }
+  seen = visitRead(TWA_KEY) === '1';
   const referrer = (typeof document !== 'undefined' && document.referrer) || '';
   if (!seen && referrer.startsWith('android-app://')) {
     // The Android app's referrer is only on the page it first opened.
-    try { sessionStorage.setItem(TWA_KEY, '1'); } catch (_) { /* fine */ }
+    visitSet(TWA_KEY, '1');
     seen = true;
   }
   return isStandalone({

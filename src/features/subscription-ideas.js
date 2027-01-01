@@ -27,6 +27,7 @@ import { calculateFinancials } from '../core/financials.js';
 import { screens } from '../core/screens.js';
 import { renderTaxCenter } from './taxcentre-door.js';
 import { cloud } from '../data/cloud.js';
+import { writeJson } from '../data/device.js';
 
 /** Open one subscription in the Tax Centre, in its editor. */
 function openSubscriptionFromElsewhere(id) {
@@ -608,16 +609,14 @@ function _tcWireRecurringSuggestionActions() {
         res = await checkSubscriptionsLive({ force: true, syncBanks: true });
         rec = res ? res.reconciled : await reconcileSubscriptionsLive({ force: true });
         if (!res && rec && rec.saved !== false) {
-          try {
-            const prev = readSubscriptionMonitorState();
-            localStorage.setItem('lm-sub-monitor-state', JSON.stringify({
-              ...prev,
-              lastCheckedAt: Date.now(),
-              sources: [...new Set(['ledger', ...(Array.isArray(prev?.sources) ? prev.sources : [])])],
-              lastError: '',
-              lastAutoCount: Array.isArray(rec?.newLogs) ? rec.newLogs.length : 0,
-            }));
-          } catch (_) { /* ignore */ }
+          const prev = readSubscriptionMonitorState();
+          writeJson('lm-sub-monitor-state', {
+            ...prev,
+            lastCheckedAt: Date.now(),
+            sources: [...new Set(['ledger', ...(Array.isArray(prev?.sources) ? prev.sources : [])])],
+            lastError: '',
+            lastAutoCount: Array.isArray(rec?.newLogs) ? rec.newLogs.length : 0,
+          });
         }
       } finally {
         _tcMonitorBusy = false;

@@ -12,6 +12,7 @@ import { checkAppUpdate } from '../features/app-update.js';
 import { openPayLinkSetupIfAsked } from '../features/author-money.js';
 import { syncSheetsConnectionWithCloud } from '../features/sheets-connection.js';
 import { cloud } from '../data/cloud.js';
+import { storageSet, visitRemove } from '../data/device.js';
 
 async function tryGoogleLogin() {
   const err = $('pw-err');
@@ -28,7 +29,7 @@ async function tryGoogleLogin() {
 
 export function logout() {
   cloud.signOutOfCloud().then(() => {
-    sessionStorage.removeItem('lm-author-view-overrides');
+    visitRemove('lm-author-view-overrides');
     window.location.reload();
   });
 }
@@ -101,7 +102,7 @@ export async function initStartup() {
       const loadNotifySettings = async () => {
         try {
           const ep = await (useEarly ? early.notify : cloud.loadSettings('notifyEndpoint'));
-          if (ep && ep.url) { setSheetAddress({ notify: ep.url }); localStorage.setItem('lm-notify-url', ep.url); }
+          if (ep && ep.url) { setSheetAddress({ notify: ep.url }); storageSet('lm-notify-url', ep.url); }
         } catch (_) { }
       };
 
@@ -109,7 +110,7 @@ export async function initStartup() {
         try {
           const ac = await (useEarly ? early.analytics : cloud.loadSettings('analyticsConfig'));
           if (ac && ac.url) {
-            localStorage.setItem('lm-analytics-url', ac.url);
+            storageSet('lm-analytics-url', ac.url);
           }
         } catch (_) { }
       };

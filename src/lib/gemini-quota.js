@@ -40,6 +40,7 @@ import {
   rankFreeGeminiModels,
 } from './gemini-models.js';
 import { noteIntegrationFailure, noteIntegrationSuccess } from './integration-watch.js';
+import { readJson, writeJson } from '../data/device.js';
 
 // Gemini 2.0 Flash and 2.0 Flash-Lite were retired on 2026-06-01 — keeping them
 // in the fallback chain meant every escalation re-uploaded the whole payload to
@@ -109,16 +110,10 @@ function _geminiKeyId(apiKey) {
  * correct answer for it, because there is no way to tell which key wrote it.
  */
 function _readGeminiModelCache(apiKey) {
-  try {
-    if (typeof localStorage === 'undefined') return null;
-    const saved = JSON.parse(localStorage.getItem(GEMINI_MODEL_CACHE_KEY) || 'null');
-    if (!saved || !Array.isArray(saved.models) || !saved.models.length) return null;
-    if (apiKey && saved.keyId !== _geminiKeyId(apiKey)) return null;
-    return saved;
-  } catch (_) {
-    // A corrupt or unreadable cache is not worth failing a scan over.
-    return null;
-  }
+  const saved = readJson(GEMINI_MODEL_CACHE_KEY, null);
+  if (!saved || !Array.isArray(saved.models) || !saved.models.length) return null;
+  if (apiKey && saved.keyId !== _geminiKeyId(apiKey)) return null;
+  return saved;
 }
 
 // The chain for this scan. Whatever was discovered comes first; the built-in
@@ -172,9 +167,9 @@ export function _warmGeminiModelCache(apiKey) {
       // An empty ranking means the answer was unusable, not that this key has
       // no readers. Keeping yesterday's list beats replacing it with nothing.
       if (!ranked.length) return;
-      localStorage.setItem(GEMINI_MODEL_CACHE_KEY, JSON.stringify({
+      writeJson(GEMINI_MODEL_CACHE_KEY, {
         at: Date.now(), models: ranked, keyId: _geminiKeyId(apiKey),
-      }));
+      });
     } catch (_) {
       // Offline, blocked, rate-limited: the built-in list still works.
     } finally {

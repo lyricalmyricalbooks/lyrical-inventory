@@ -7,7 +7,7 @@ import { writeOrderToLedger } from '../actions/sales-ledger.js';
 import { localDay, today } from '../lib/calendar-day.js';
 import { stripeChargeOfRow } from '../lib/money-trail.js';
 import { getBookCurrencyCode, normalizeCurrencyCode, roundCents, salePayment } from '../lib/money.js';
-import { storageRead } from '../lib/safe-storage.js';
+import { readJson, storageRead, storageSet, writeJson } from '../data/device.js';
 import { createStripeRateResolver, stripeOrderNumber } from '../lib/stripe-sale-defaults.js';
 import { feeFromBalanceTransaction, saleFeesToFill, withSaleFee } from '../lib/stripe-sale-fee.js';
 import { STRIPE_CHARGE_PI_KEY, rememberChargeIntents } from '../lib/website-link.js';
@@ -97,10 +97,8 @@ export async function fetchStripePaymentsForReconcile(maxPages = 3, { since = 0 
   }
   // Remember which PaymentIntent each charge belongs to, so a sale recorded
   // from Stripe can be recognised later as a website order (website-link.js).
-  try {
-    const known = JSON.parse(storageRead(STRIPE_CHARGE_PI_KEY) || '{}');
-    localStorage.setItem(STRIPE_CHARGE_PI_KEY, JSON.stringify(rememberChargeIntents(known, out)));
-  } catch (_) { /* storage full or blocked: only the link's matching is less sure */ }
+  const known = readJson(STRIPE_CHARGE_PI_KEY, {});
+  writeJson(STRIPE_CHARGE_PI_KEY, rememberChargeIntents(known, out));
   return out;
 }
 
@@ -294,10 +292,7 @@ let _rateResolver = null;
 export function resolveStripeRate(payment, bookCurrency, options) {
   _rateResolver ||= createStripeRateResolver({
     fetchRate: fetchHistoricalRate,
-    storage: {
-      getItem: key => storageRead(key),
-      setItem: (key, value) => localStorage.setItem(key, value),
-    },
+    storage: { getItem: storageRead, setItem: storageSet },
   });
   return _rateResolver(payment, bookCurrency, options);
 }

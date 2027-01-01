@@ -1,4 +1,5 @@
 import { cloud } from '../data/cloud.js';
+import { openDatabase } from '../data/device.js';
 
 // A write is durable locally before it can be offered to the server.
 // A stale revision never wins by clock order or by automatically retrying.
@@ -7,12 +8,7 @@ import { cloud } from '../data/cloud.js';
 const isPractice = (payload) => JSON.parse(payload).kind === 'practice';
 
 export function journal(uid, authorized, desk = cloud.desk) {
-  const ready = new Promise((resolve, reject) => {
-    const req = indexedDB.open('lm-agent-v1:' + uid, 1);
-    req.onupgradeneeded = () => req.result.createObjectStore('records', { keyPath: 'id' });
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
+  const ready = openDatabase('lm-agent-v1:' + uid, 1, { records: 'id' });
   const check = () => {
     if (!authorized()) throw Error('Publisher session changed');
   };

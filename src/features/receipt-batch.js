@@ -13,7 +13,7 @@ import {
 } from '../lib/receipt-scan-checks.js';
 import { closeM, confirmDialog, openM } from '../lib/modal.js';
 import { scannedGst, typedGst } from '../lib/receipt-gst.js';
-import { storageRead } from '../lib/safe-storage.js';
+import { storageRead } from '../data/device.js';
 import { EXPENSE_CATEGORIES } from './book-expenses.js';
 import { on } from '../lib/actions.js';
 import { _runExtractionPool } from './email-receipt-read.js';

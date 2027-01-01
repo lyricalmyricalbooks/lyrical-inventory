@@ -1,21 +1,21 @@
 // Sending one email through whichever mail service is connected.
 import { parseMarkdownToHtml } from '../lib/markdown.js';
 import { hasHtmlTag } from '../lib/html.js';
-import { storageRead } from '../lib/safe-storage.js';
+import { storageGet, storageRead } from '../data/device.js';
 import { callCloud, isCloudRoute, makeIdempotencyKey } from '../lib/cloud-api.js';
 import { $ } from '../lib/dom.js';
 import { sheetsUrl } from '../core/sheet-address.js';
 
 export async function sendSingleEmailViaBackend(to, subject, body, replyTo, htmlBody = null, threadId = null, captureThread = false, attachments = null) {
   const useResend = storageRead('lm-oc-use-resend') === 'true';
-  const resendKey = storageRead('lm-resend-api-key') || '';
-  const resendFrom = storageRead('lm-resend-from') || '';
+  const resendKey = storageGet('lm-resend-api-key');
+  const resendFrom = storageGet('lm-resend-from');
 
   // Configured "send as" identity (a verified Gmail alias + display name) for
   // valid SPF/DKIM on a custom domain. Applied server-side only when the alias
   // is actually verified, so an empty/stale value is harmless.
-  const fromAlias = storageRead('lm-oc-fromalias') || '';
-  const fromName = storageRead('lm-oc-fromname') || '';
+  const fromAlias = storageGet('lm-oc-fromalias');
+  const fromName = storageGet('lm-oc-fromname');
 
   const isLocal = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
   // Replying into — or capturing — a Gmail thread only works through the Apps
@@ -50,7 +50,7 @@ export async function sendSingleEmailViaBackend(to, subject, body, replyTo, html
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': 'Bearer ' + (storageRead('lm-auth-token') || ''),
+        'Authorization': 'Bearer ' + (storageGet('lm-auth-token')),
         'X-Resend-Api-Key': resendKey,
         'X-Resend-From': resendFrom
       },
@@ -76,7 +76,7 @@ export async function sendSingleEmailViaBackend(to, subject, body, replyTo, html
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': 'Bearer ' + (storageRead('lm-auth-token') || '')
+        'Authorization': 'Bearer ' + (storageGet('lm-auth-token'))
       },
       body: JSON.stringify({ to, subject, body: finalPlainBody, htmlBody: finalHtmlBody, replyTo, simulated: true, threadId, captureThread })
     });

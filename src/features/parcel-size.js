@@ -8,6 +8,7 @@ import { saveCatalogWithDeletions } from '../core/catalogue.js';
 import { $ } from '../lib/dom.js';
 import { showToast } from '../lib/toast.js';
 import { screens } from '../core/screens.js';
+import { writeJson } from '../data/device.js';
 
 let shippoBaseSpecs = { length: 25, width: 20, height: 2.5, dim_unit: 'cm', weight: 0.5, weight_unit: 'kg' };
 const setShippoBaseSpecs = (specs) => { shippoBaseSpecs = specs; };
@@ -280,7 +281,7 @@ async function saveBookParcel(bookId, { length, width, height: singleHeight, wei
   // Sync with Firestore & localStorage
   try {
     await saveCatalogWithDeletions();
-    localStorage.setItem('lm-catalog-backup', JSON.stringify(BOOKS));
+    writeJson('lm-catalog-backup', BOOKS);
   } catch (err) {
     console.error('Error saving book preset:', err);
   }

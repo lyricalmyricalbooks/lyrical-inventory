@@ -35,6 +35,7 @@ import { _selectedFileParts } from './email-parts.js';
 import { _buildDuplicateExpenseIndex, _isLikelyDuplicateExpense } from './receipt-duplicates.js';
 import { screens } from '../core/screens.js';
 import { cloud } from '../data/cloud.js';
+import { readJson, storageRead, storageSet, writeJson } from '../data/device.js';
 
 // ── The receipt inbox scans itself ──────────────────────────────────────
 //
@@ -70,30 +71,26 @@ let _receiptSweepStarted = false;
 let _receiptSweeping = false;
 
 function readReceiptSweepStamp() {
-  try { return Number(localStorage.getItem(RECEIPT_SWEEP_LAST_KEY)) || 0; } catch (_) { return 0; }
+  return Number(storageRead(RECEIPT_SWEEP_LAST_KEY)) || 0;
 }
 function writeReceiptSweepStamp(at) {
-  try { localStorage.setItem(RECEIPT_SWEEP_LAST_KEY, String(at)); } catch (_) { /* private mode */ }
+  storageSet(RECEIPT_SWEEP_LAST_KEY, String(at));
 }
 
 function readReceiptSweepCovered() {
-  try { return Number(localStorage.getItem(RECEIPT_SWEEP_COVERED_KEY)) || readReceiptSweepStamp(); } catch (_) { return 0; }
+  return Number(storageRead(RECEIPT_SWEEP_COVERED_KEY)) || readReceiptSweepStamp();
 }
 function writeReceiptSweepCovered(at) {
-  try { localStorage.setItem(RECEIPT_SWEEP_COVERED_KEY, String(at)); } catch (_) { /* private mode */ }
+  storageSet(RECEIPT_SWEEP_COVERED_KEY, String(at));
 }
 // msgId → when it was read. Capped to the newest entries so it can't grow forever.
 function readReceiptSweepSeen() {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(RECEIPT_SWEEP_SEEN_KEY) || '{}');
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
-  } catch (_) { return {}; }
+  const parsed = readJson(RECEIPT_SWEEP_SEEN_KEY, {});
+  return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
 }
 function writeReceiptSweepSeen(seen) {
-  try {
-    const newest = Object.entries(seen || {}).sort((a, b) => b[1] - a[1]).slice(0, RECEIPT_SWEEP_SEEN_MAX);
-    localStorage.setItem(RECEIPT_SWEEP_SEEN_KEY, JSON.stringify(Object.fromEntries(newest)));
-  } catch (_) { /* private mode */ }
+  const newest = Object.entries(seen || {}).sort((a, b) => b[1] - a[1]).slice(0, RECEIPT_SWEEP_SEEN_MAX);
+  writeJson(RECEIPT_SWEEP_SEEN_KEY, Object.fromEntries(newest));
 }
 
 // The "Past 30 Days" preset, dated to the sweep's own window instead of a

@@ -8,7 +8,7 @@ import { applyBreakEvenTierMove, breakEvenTierMove, readProductionCostInput } fr
 import { hexToRgba } from '../lib/color.js';
 import { attemptCloseModal, closeM, fieldError, openM, refreshUnsavedMarkers, validateFields } from '../lib/modal.js';
 import { normalizeCurrencyCode, setSelectCurrency } from '../lib/money.js';
-import { storageSet } from '../lib/safe-storage.js';
+import { storageSet } from '../data/device.js';
 import { sheetTabKey } from '../lib/sheet-sync.js';
 import { DEFAULT_BOOKS, catalogLoadFailed, deletedDefaultIds, saveCatalogWithDeletions } from '../core/catalogue.js';
 import { renderCurrent } from '../core/navigation.js';

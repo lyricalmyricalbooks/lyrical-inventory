@@ -52,6 +52,7 @@ import { createPlans } from './plans.js';
 import { monthIn } from './jobs.js';
 import './desk.css';
 import { cloud } from '../data/cloud.js';
+import { storageRead, storageRemove, storageSet } from '../data/device.js';
 
 const el = (id) => document.getElementById(id);
 const esc = (v) => escapeHtml(String(v ?? ''));
@@ -170,7 +171,7 @@ export async function mount(app) {
   root.after(home.desk);
   home.draftSlot.append(draft);
   const nodes = [root, home.desk, drawer, trigger, ...briefs];
-  let active = localStorage.getItem('lm-agent-enabled') === '1' && localStorage.getItem('lm-agent-owner') === uid;
+  let active = storageRead('lm-agent-enabled') === '1' && storageRead('lm-agent-owner') === uid;
   let db,
     intel,
     page = 'assistant',
@@ -361,11 +362,11 @@ export async function mount(app) {
     notice = said;
   };
   const settings = () => get('settings') || { id: 'settings', kind: 'settings', limit: 80 };
-  const usage = () => Number(localStorage.getItem('lm-agent-count:' + uid + ':' + today()) || 0);
+  const usage = () => Number(storageRead('lm-agent-count:' + uid + ':' + today()) || 0);
   const spendCall = () => {
     if (!ready() || usage() >= Number(settings().limit))
       throw Error('Daily AI limit reached. Local reviews are still available.');
-    localStorage.setItem('lm-agent-count:' + uid + ':' + today(), String(usage() + 1));
+    storageSet('lm-agent-count:' + uid + ':' + today(), String(usage() + 1));
   };
   // Two ways out to a model: plain fetch, and the cloud function Vertex uses.
   // Both count against the same daily limit.
@@ -1141,8 +1142,8 @@ export async function mount(app) {
     error = '';
     notice = '';
     if (a === 'enable') {
-      localStorage.setItem('lm-agent-owner', uid);
-      localStorage.setItem('lm-agent-enabled', '1');
+      storageSet('lm-agent-owner', uid);
+      storageSet('lm-agent-enabled', '1');
       active = true;
       await init();
       return;
@@ -1154,7 +1155,7 @@ export async function mount(app) {
       case 'disable':
         intel.stopIntelTurn();
         active = false;
-        localStorage.removeItem('lm-agent-enabled');
+        storageRemove('lm-agent-enabled');
         hide();
         show();
         return;

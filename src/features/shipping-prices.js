@@ -4,7 +4,7 @@ import { activeBook, BOOK_LIST, getState } from '../core/store.js';
 import { websiteOrdersForPricing } from './shipping-followups.js';
 import { shipmentRegion } from '../lib/countries.js';
 import { escapeHtml } from '../lib/html.js';
-import { storageRead, storageSet } from '../lib/safe-storage.js';
+import { storageRead, storageSet } from '../data/device.js';
 import { REGION_NAMES, shippingPriceCheck } from '../lib/shipping-price-check.js';
 import { normalizeShippingOrderNumber } from '../lib/shipping-reconciliation.js';
 import { now, on } from '../lib/actions.js';

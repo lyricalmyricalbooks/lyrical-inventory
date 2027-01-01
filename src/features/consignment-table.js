@@ -4,7 +4,7 @@ import { defaultState, states } from '../core/store.js';
 import { exposeToPage, on } from '../lib/actions.js';
 import { $ } from '../lib/dom.js';
 import { escapeHtml } from '../lib/html.js';
-import { storageRead } from '../lib/safe-storage.js';
+import { storageRead, storageSet } from '../data/device.js';
 
 // Combined consignment table + summary stats on the "All Books" overview —
 // data grouped per book so the view can render either a flat active-first
@@ -39,7 +39,7 @@ export function renderCombinedConsignmentSummary(allBooksVisible) {
   });
   window._allConBooks = Array.from(conBookMap.values());
   if (window._allConGrouped === undefined) {
-    try { window._allConGrouped = storageRead('allConGrouped') === '1'; } catch (_) { window._allConGrouped = false; }
+    window._allConGrouped = storageRead('allConGrouped') === '1';
   }
   const sellThrough = conTotals.sent ? Math.round((conTotals.sold / conTotals.sent) * 100) : 0;
   const statsHost = $('all-con-stats');
@@ -301,7 +301,7 @@ export function toggleConGroup(bookId) {
 
 export function toggleConGrouping() {
   window._allConGrouped = !window._allConGrouped;
-  try { localStorage.setItem('allConGrouped', window._allConGrouped ? '1' : '0'); } catch (_) { /* ignore */ }
+  storageSet('allConGrouped', window._allConGrouped ? '1' : '0');
   const btn = $('all-con-group-toggle');
   if (btn) {
     btn.classList.toggle('is-on', window._allConGrouped);

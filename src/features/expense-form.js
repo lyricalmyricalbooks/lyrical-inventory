@@ -11,7 +11,7 @@ import { fmt, fmtD, getBookCurrencyCode, roundCents } from '../lib/money.js';
 import { confirmDialog, openM } from '../lib/modal.js';
 import { isLocalReceipt, isOurCloudReceipt, localRefPath, receiptRefsOf, writeReceiptRefs } from '../lib/receipt-storage.js';
 import { typedGst } from '../lib/receipt-gst.js';
-import { storageSet } from '../lib/safe-storage.js';
+import { storageSet } from '../data/device.js';
 import { _expenseFxRate, _expenseFxRateCur, _hydrateReceiptThumbs, _receiptThumbKey } from './book-expenses.js';
 import { now, on } from '../lib/actions.js';
 import { warmReceiptScan } from './receipt-ai.js';

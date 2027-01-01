@@ -4,7 +4,7 @@
 import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import { makeScreenGuard } from '../src/lib/screen-guard.js';
 import { parseSubmissionData, readableSubmissions } from '../src/lib/submissions.js';
-import { storageGet, storageSet } from '../src/lib/safe-storage.js';
+import { storageGet, storageSet } from '../src/data/device.js';
 import { loadApp, makeBook } from './helpers/load-app.js';
 
 describe('screen guard', () => {

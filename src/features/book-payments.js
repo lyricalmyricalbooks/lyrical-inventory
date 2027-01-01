@@ -5,7 +5,7 @@ import { applyBreakEvenTierMove, breakEvenTierMove, readProductionCostInput } fr
 import { escapeHtml } from '../lib/html.js';
 import { confirmDialog } from '../lib/modal.js';
 import { fmt } from '../lib/money.js';
-import { storageSet } from '../lib/safe-storage.js';
+import { storageSet } from '../data/device.js';
 import { now, on } from '../lib/actions.js';
 import { saveCatalogWithDeletions } from '../core/catalogue.js';
 import { updateAllOverview } from '../core/navigation.js';

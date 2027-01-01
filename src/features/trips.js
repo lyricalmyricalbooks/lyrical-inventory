@@ -1,5 +1,5 @@
 /** Trips: the list, choosing one for a cost, and creating or changing one. */
-import { storageGet } from '../lib/safe-storage.js';
+import { storageGet, storageSet } from '../data/device.js';
 import { now, on } from '../lib/actions.js';
 import { _tcOpenTripName } from './tax-entries.js';
 import { openM, closeM, confirmDialog } from '../lib/modal.js';
@@ -23,7 +23,7 @@ let _tcTripsViewMode = storageGet('tc_trips_view_mode', 'cards');
 
 function tcSetTripsView(mode) {
   _tcTripsViewMode = mode === 'table' ? 'table' : 'cards';
-  try { localStorage.setItem('tc_trips_view_mode', _tcTripsViewMode); } catch (e) {}
+  storageSet('tc_trips_view_mode', _tcTripsViewMode);
   const cardsBtn = $('tc-trips-btn-cards');
   const tableBtn = $('tc-trips-btn-table');
   const cardsView = $('tc-trip-cards-view');

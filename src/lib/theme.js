@@ -16,6 +16,8 @@
  * so the pre-paint bootstrap in index.html can inline the same logic.
  */
 
+import { getLocalStorage } from '../data/device.js';
+
 export const THEME_STORAGE_KEY = 'lm-theme';
 
 /** Preferences the app will accept. Anything else falls back to 'system'. */
@@ -39,7 +41,7 @@ export function normalizeThemePreference(value) {
  * and when cookies are blocked, so this never propagates — appearance is not
  * worth breaking boot over.
  */
-export function readThemePreference(storage = globalThis.localStorage) {
+export function readThemePreference(storage = getLocalStorage()) {
   try {
     return normalizeThemePreference(storage?.getItem(THEME_STORAGE_KEY));
   } catch (_) {
@@ -52,7 +54,7 @@ export function readThemePreference(storage = globalThis.localStorage) {
  * the key: "I chose to follow my OS" and "I have never touched this" behave
  * identically today, but only the stored value survives a future default flip.
  */
-export function writeThemePreference(preference, storage = globalThis.localStorage) {
+export function writeThemePreference(preference, storage = getLocalStorage()) {
   try {
     storage?.setItem(THEME_STORAGE_KEY, normalizeThemePreference(preference));
     return true;

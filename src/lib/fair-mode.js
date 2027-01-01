@@ -1,6 +1,7 @@
 // Fair Mode: the phone register used at a stall. Pure helpers plus the
 // screen wake lock; the sale itself still goes through posConfirmSale().
 
+import { getLocalStorage } from '../data/device.js';
 import { escapeHtml as esc } from './html.js';
 import { getBookCurrencyCode, roundCents } from './money.js';
 import { on } from './actions.js';
@@ -67,14 +68,14 @@ export function compExpense(book, { qty, date, num, fair = '' } = {}) {
   };
 }
 
-export function readLastMethod(storage = globalThis.localStorage) {
+export function readLastMethod(storage = getLocalStorage()) {
   try {
     const v = storage?.getItem(METHOD_KEY);
     return FAIR_METHODS.some(m => m.value === v) ? v : 'Card';
   } catch { return 'Card'; }
 }
 
-export function rememberMethod(value, storage = globalThis.localStorage) {
+export function rememberMethod(value, storage = getLocalStorage()) {
   if (!FAIR_METHODS.some(m => m.value === value)) return;
   try { storage?.setItem(METHOD_KEY, value); } catch { /* private mode: fine */ }
 }
@@ -318,14 +319,14 @@ export function fairDaySummary(day, leftById = {}) {
 const FAIR_KEY = 'lm-fair-current';
 
 /** The fair this phone is selling at today, or null. Forgotten the next day. */
-export function readCurrentFair(dayStr, storage = globalThis.localStorage) {
+export function readCurrentFair(dayStr, storage = getLocalStorage()) {
   try {
     const v = JSON.parse(storage?.getItem(FAIR_KEY) || 'null');
     return v && v.day === dayStr && typeof v.name === 'string' && v.name.trim() ? { name: v.name.trim(), day: v.day } : null;
   } catch { return null; }
 }
 
-export function saveCurrentFair(name, dayStr, storage = globalThis.localStorage) {
+export function saveCurrentFair(name, dayStr, storage = getLocalStorage()) {
   const clean = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 80);
   try {
     // An empty name is kept too: it says "not at a fair today" even when the
@@ -336,7 +337,7 @@ export function saveCurrentFair(name, dayStr, storage = globalThis.localStorage)
 }
 
 /** Did the seller clear the fair's name on this phone today? */
-export function fairNameOff(dayStr, storage = globalThis.localStorage) {
+export function fairNameOff(dayStr, storage = getLocalStorage()) {
   try {
     const v = JSON.parse(storage?.getItem(FAIR_KEY) || 'null');
     return !!v && v.day === dayStr && v.name === '';

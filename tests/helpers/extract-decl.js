@@ -43,8 +43,11 @@ export const CORE_PATHS = [CORE_DIR, ACTIONS_DIR]
 const APP_DIR = path.resolve(__dirname, '../../src/app');
 export const APP_PATHS = fs.readdirSync(APP_DIR).filter(f => f.endsWith('.js')).map(f => path.join(APP_DIR, f));
 
+// The one door to what is kept on this device (src/data/device.js).
+export const DEVICE_PATH = path.resolve(__dirname, '../../src/data/device.js');
+
 /** main.js and every app, feature, lib and core module, concatenated. */
-export const appSource = [MAIN_JS_PATH, ...APP_PATHS, ...FEATURE_PATHS, ...LIB_PATHS, ...CORE_PATHS]
+export const appSource = [MAIN_JS_PATH, ...APP_PATHS, ...FEATURE_PATHS, ...LIB_PATHS, ...CORE_PATHS, DEVICE_PATH]
   .map(p => fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n'))
   .join('\n');
 
@@ -116,6 +119,20 @@ export function extractDecl(name, source = mainJs) {
 export const pageNames = () => new Set([...extractDecl('startPageNames').matchAll(/exposeToPage\(\{([\s\S]*?)\}\)/g)]
   .flatMap((m) => m[1].split(',').map((n) => n.split(':')[0].trim())).filter(Boolean));
 
+const DEVICE_CODE = fs.readFileSync(DEVICE_PATH, 'utf8');
+const DEVICE_NAMES = [...DEVICE_CODE.matchAll(/^export function (\w+)/gm)].map((m) => m[1]);
+/** The door as code, for a test that puts its own `localStorage` within reach of what it runs. */
+export const deviceCode = `const { ${DEVICE_NAMES.join(', ')} } = ((globalThis) => {
+${DEVICE_CODE.replace(/^export /gm, '')}
+return { ${DEVICE_NAMES.join(', ')} }; })({ localStorage });`;
+/** The app's own door to the device, over the storage a test gives, or the browser's. */
+function deviceDoor(deps) {
+  const kept = (name) => ({ get: () => (name in deps ? deps[name] : globalThis[name]) });
+  const device = Object.defineProperties({}, { localStorage: kept('localStorage'), sessionStorage: kept('sessionStorage'), indexedDB: kept('indexedDB') });
+  // eslint-disable-next-line no-new-func
+  return new Function('globalThis', `${DEVICE_CODE.replace(/^export /gm, '')}\nreturn { ${DEVICE_NAMES.join(', ')} };`)(device);
+}
+
 /**
  * Compose several extracted declarations into one runnable unit.
  *
@@ -132,7 +149,7 @@ export const pageNames = () => new Set([...extractDecl('startPageNames').matchAl
 export function buildHarness({ names, deps = {}, moduleState = '', returns }) {
   const body = names.map(n => extractDecl(n)).join('\n\n');
   // Every template says what its buttons call with these.
-  deps = { on, now, calls, callList, ...deps };
+  deps = { on, now, calls, callList, ...deviceDoor(deps), ...deps };
   // What another screen does is asked for through `screens` (src/core/screens.js); a test gives it by its plain name.
   deps.screens ??= deps;
   // And the cloud through its one door (src/data/cloud.js); a test that looks at it gives its own.

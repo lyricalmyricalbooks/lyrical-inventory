@@ -13,7 +13,7 @@ import { BACKEND_FEATURES, isCloudRoute, loadBackendRoutes } from '../lib/cloud-
 import { $ } from '../lib/dom.js';
 import { safeHttpUrl } from '../lib/html.js';
 import { confirmDialog } from '../lib/modal.js';
-import { storageRead, storageRemove, storageSet } from '../lib/safe-storage.js';
+import { storageGet, storageRemove, storageSet } from '../data/device.js';
 import { normalizeAppsScriptUrl, planSheetsConnectionSync } from '../lib/sheets-url.js';
 import { showToast } from '../lib/toast.js';
 import { TEST_PROFILE_ACTIVE } from '../test-profile-boot.js';
@@ -239,8 +239,8 @@ export async function disconnectSheets() {
 export async function syncSheetsConnectionWithCloud() {
   try {
     const plan = planSheetsConnectionSync({
-      localUrl: storageRead('lm-sheets-url') || '',
-      localSpreadsheetUrl: storageRead('lm-sheets-spreadsheet-url') || '',
+      localUrl: storageGet('lm-sheets-url'),
+      localSpreadsheetUrl: storageGet('lm-sheets-spreadsheet-url'),
       // Strict: a failed read must not look like "no link saved", or an old
       // link on this device would be written over the current one.
       conn: await cloud.loadSettings('sheetsConnection', { strict: true }),

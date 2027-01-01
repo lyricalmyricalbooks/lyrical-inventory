@@ -102,6 +102,7 @@ import { calm, monthActions, monthSteps, renderAutoRules, renderChoice, renderGl
 import { askStripe, assignPayouts } from '../lib/bank-stripe-payouts.js';
 import '../styles/pages/bank-check.css';
 import { cloud } from '../data/cloud.js';
+import { readJson, writeJson } from '../data/device.js';
 
 const LOCAL_KEY = BANK_LOCAL_KEY;
 const APP_NAMES = { shippo: 'Shippo label', chitchats: 'Chit Chats label', canadapost: 'Canada Post label' };
@@ -222,10 +223,10 @@ const shortDay = iso => bankDay(iso);
 const uidOf = () => deps?.user()?.uid || '';
 
 function readLocal(uid) {
-  try { const saved = JSON.parse(localStorage.getItem(`${LOCAL_KEY}:${uid}`) || 'null'); return saved && typeof saved === 'object' ? saved : null; } catch { return null; }
+  return readJson(`${LOCAL_KEY}:${uid}`, null);
 }
 function writeLocal(uid) {
-  try { localStorage.setItem(`${LOCAL_KEY}:${uid}`, JSON.stringify(data)); } catch { /* a full or blocked store keeps the copy in memory only */ }
+  writeJson(`${LOCAL_KEY}:${uid}`, data);
 }
 let savingSelf = false;
 function onExternalBankData(uid, next) {
@@ -2658,7 +2659,7 @@ function noteOpenDeposits() {
     const { ready, review } = withEveryDate(() => computeDeposits());
     const open = {};
     for (const { line } of [...ready.filter(r => !r.ans), ...review]) open[monthOfLine(line)] = (open[monthOfLine(line)] || 0) + 1;
-    localStorage.setItem(`${OPEN_DEPOSITS_KEY}:${uidOf()}`, JSON.stringify(open));
+    writeJson(`${OPEN_DEPOSITS_KEY}:${uidOf()}`, open);
   } catch (error) { console.warn('[bank-check] open deposits', error); }
 }
 
@@ -2746,7 +2747,7 @@ const PAYOUT_KEY = 'lyrical-bank-payouts-v1';
 const stripeDeposits = () => data.lines.filter(l => isMoneyInLine(l) && detectProcessorPayout(l)?.processor === 'stripe');
 
 function readPayouts() {
-  try { return JSON.parse(localStorage.getItem(`${PAYOUT_KEY}:${uidOf()}`) || '[]') || []; } catch { return []; }
+  return readJson(`${PAYOUT_KEY}:${uidOf()}`, []);
 }
 
 /** Asks once for each deposit still open. What Stripe said is kept on this device: a paid payout never changes. */
@@ -2761,7 +2762,7 @@ async function explainPayouts() {
   const changed = got.payouts.length !== payouts.length || got.problem !== stripeProblem;
   payouts = got.payouts.slice(-400);
   stripeProblem = got.problem;
-  try { localStorage.setItem(`${PAYOUT_KEY}:${uid}`, JSON.stringify(payouts)); } catch { /* asked again next time */ }
+  writeJson(`${PAYOUT_KEY}:${uid}`, payouts);
   if (changed && !filing) render();
 }
 

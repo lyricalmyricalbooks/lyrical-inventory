@@ -15,7 +15,7 @@ import { openInvoiceFromAlert } from './stripe-watch.js';
 import { taxCentre } from './taxcentre-door.js';
 import { dismissAppAlert, pushAppAlert } from '../lib/app-alert.js';
 import { _prefersReducedMotion, closeM, confirmDialog } from '../lib/modal.js';
-import { readStoredList } from '../lib/stored-list.js';
+import { readStoredList, storageSet } from '../data/device.js';
 import { STORE_REVERSAL_PENDING_KEY } from '../lib/store-reversals.js';
 import { today } from '../lib/calendar-day.js';
 import { switchBook, switchTab } from '../core/navigation.js';
@@ -162,7 +162,7 @@ async function reverseRefundedSales() {
   );
   if (!ok) return;
   writePendingRefundReversals([]);
-  try { localStorage.setItem(STORE_REVERSAL_PENDING_KEY, '[]'); } catch (_) { /* storage blocked */ }
+  storageSet(STORE_REVERSAL_PENDING_KEY, '[]');
   dismissAppAlert('stripe-refunds');
   dismissAppAlert('store-reversals');
   reverseSalesWithUndo(all, 'Refunded');

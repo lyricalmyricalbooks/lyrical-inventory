@@ -72,7 +72,7 @@ import { whenSaved } from '../core/book-saves.js';
 import { showToast } from '../lib/toast.js';
 import { SEEN_KEY } from '../core/website-sale.js';
 import { SENT_KEY, sentMap } from './website-shipment.js';
-import { readJson, writeJson } from '../lib/stored-json.js';
+import { readJson, storageGet, storageRead, storageSet, writeJson } from '../data/device.js';
 import { cloud } from '../data/cloud.js';
 const UNLINKED_KEY = 'lm-website-unlinked';
 const DEVICE_KEY = 'lm-website-link-device';
@@ -155,10 +155,8 @@ function build() {
 
 function deviceLabel() {
   let id = '';
-  try {
-    id = localStorage.getItem(DEVICE_KEY) || '';
-    if (!id) { id = Math.random().toString(36).slice(2, 8); localStorage.setItem(DEVICE_KEY, id); }
-  } catch (_) { /* private mode */ }
+  id = storageGet(DEVICE_KEY);
+  if (!id) { id = Math.random().toString(36).slice(2, 8); storageSet(DEVICE_KEY, id); }
   const ua = typeof navigator !== 'undefined' ? navigator.userAgent || '' : '';
   const kind = /iPhone|iPad|Android|Mobile/i.test(ua) ? 'Phone' : /Mac/i.test(ua) ? 'Mac' : /Windows/i.test(ua) ? 'Windows' : 'Computer';
   return `${kind}${id ? ' ' + id : ''}`;
@@ -203,7 +201,7 @@ function bookLoaded(bookId) {
 }
 
 function noteLinkSeen() {
-  try { if (!localStorage.getItem(SEEN_KEY)) localStorage.setItem(SEEN_KEY, new Date().toISOString()); } catch (_) { /* fine */ }
+  if (!storageRead(SEEN_KEY)) storageSet(SEEN_KEY, new Date().toISOString());
 }
 
 /**

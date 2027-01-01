@@ -35,6 +35,7 @@ import { calls, on } from '../lib/actions.js';
 import { unionById } from '../lib/unread-settings.js';
 import { isCloudRoute } from '../lib/cloud-api.js';
 import { cloud } from '../data/cloud.js';
+import { readJson, readStoredList, storageGet, writeJson } from '../data/device.js';
 import { today } from '../lib/calendar-day.js';
 import { $ } from '../lib/dom.js';
 import { sheetsUrl } from '../core/sheet-address.js';
@@ -87,10 +88,7 @@ export async function loadCustomerSuppression() {
     const stored = await _readCloudList('customerSuppress');
     if (stored && Array.isArray(stored.emails)) { _customerSuppress = new Set(stored.emails.map(_custEmailKey)); return; }
   } catch (_) { _cloudRead.customerSuppress = false; }
-  try {
-    const local = JSON.parse(localStorage.getItem(CUSTOMER_SUPPRESS_KEY) || '[]');
-    if (Array.isArray(local)) _customerSuppress = new Set(local.map(_custEmailKey));
-  } catch (_) { }
+  _customerSuppress = new Set(readStoredList(CUSTOMER_SUPPRESS_KEY).map(_custEmailKey));
 }
 export async function _persistCustomerSuppression() {
   if (!_cloudRead.customerSuppress) {
@@ -101,14 +99,14 @@ export async function _persistCustomerSuppression() {
       // this can undo, and that is the safe way round.)
       if (saved && Array.isArray(saved.emails)) saved.emails.forEach(e => _customerSuppress.add(_custEmailKey(e)));
     } catch (_) {
-      try { localStorage.setItem(CUSTOMER_SUPPRESS_KEY, JSON.stringify(Array.from(_customerSuppress))); } catch (_) { }
+      writeJson(CUSTOMER_SUPPRESS_KEY, Array.from(_customerSuppress));
       showToast('Saved on this device only. The unsubscribe list could not be reached; try again when online.', 'warn', 6000);
       return;
     }
   }
   const emails = Array.from(_customerSuppress);
   await cloud.saveSettings('customerSuppress', { emails });
-  try { localStorage.setItem(CUSTOMER_SUPPRESS_KEY, JSON.stringify(emails)); } catch (_) { }
+  writeJson(CUSTOMER_SUPPRESS_KEY, emails);
 }
 export async function toggleCustomerSuppress(encEmail) {
   const key = _custEmailKey(decodeURIComponent(encEmail));
@@ -140,7 +138,7 @@ export function mailingListHas(email) { return !!MAILING_LIST.subs[_custEmailKey
 export async function loadMailingList() {
   let data = null;
   try { data = await _readCloudList('mailingList'); } catch (_) { _cloudRead.mailingList = false; }
-  if (!data) { try { data = JSON.parse(localStorage.getItem(MAILING_LIST_KEY) || 'null'); } catch (_) { } }
+  data ||= readJson(MAILING_LIST_KEY, null);
   if (data && typeof data === 'object') MAILING_LIST = _mailingListShape(data);
 }
 function _mailingListShape(data) {
@@ -162,13 +160,13 @@ export async function _persistMailingList() {
       const saved = await _readCloudList('mailingList');
       if (saved && typeof saved === 'object') MAILING_LIST = _mergeMailingLists(_mailingListShape(saved), MAILING_LIST);
     } catch (_) {
-      try { localStorage.setItem(MAILING_LIST_KEY, JSON.stringify(MAILING_LIST)); } catch (_) { }
+      writeJson(MAILING_LIST_KEY, MAILING_LIST);
       showToast('Saved on this device only. The newsletter list could not be reached; try again when online.', 'warn', 6000);
       return;
     }
   }
   await cloud.saveSettings('mailingList', MAILING_LIST);
-  try { localStorage.setItem(MAILING_LIST_KEY, JSON.stringify(MAILING_LIST)); } catch (_) { }
+  writeJson(MAILING_LIST_KEY, MAILING_LIST);
 }
 
 // Upsert one subscriber. Returns true only when a brand-new entry is created.
@@ -371,7 +369,7 @@ let _custStripeRaw = null;
 let _custStripeRows = [];
 export function _loadCustomerStripeCache() {
   try {
-    const raw = localStorage.getItem(CUSTOMER_STRIPE_KEY) || '[]';
+    const raw = storageGet(CUSTOMER_STRIPE_KEY, '[]');
     if (raw !== _custStripeRaw) {
       const parsed = JSON.parse(raw);
       _custStripeRows = Array.isArray(parsed) ? parsed : [];
@@ -382,7 +380,7 @@ export function _loadCustomerStripeCache() {
   catch (_) { return []; }
 }
 export function _saveCustomerStripeCache(rows) {
-  try { localStorage.setItem(CUSTOMER_STRIPE_KEY, JSON.stringify(rows || [])); } catch (_) { }
+  writeJson(CUSTOMER_STRIPE_KEY, rows || []);
 }
 
 // Stable dedup key for a buyer — lowercased, trimmed email.
@@ -729,7 +727,7 @@ export const campaignsNow = () => CAMPAIGNS;
 export async function loadCampaigns() {
   let data = null;
   try { data = await _readCloudList('campaigns'); } catch (_) { _cloudRead.campaigns = false; }
-  if (!data) { try { data = JSON.parse(localStorage.getItem(CAMPAIGNS_KEY) || '[]'); } catch (_) { } }
+  data ||= readJson(CAMPAIGNS_KEY, []);
   if (Array.isArray(data)) {
     CAMPAIGNS = data;
   } else {
@@ -745,13 +743,13 @@ export async function _persistCampaigns() {
       const saved = await _readCloudList('campaigns');
       if (Array.isArray(saved)) CAMPAIGNS = unionById(saved, CAMPAIGNS);
     } catch (_) {
-      try { localStorage.setItem(CAMPAIGNS_KEY, JSON.stringify(CAMPAIGNS)); } catch (_) { }
+      writeJson(CAMPAIGNS_KEY, CAMPAIGNS);
       showToast('Saved on this device only. Your saved newsletters could not be reached; try again when online.', 'warn', 6000);
       return;
     }
   }
   await cloud.saveSettings('campaigns', CAMPAIGNS);
-  try { localStorage.setItem(CAMPAIGNS_KEY, JSON.stringify(CAMPAIGNS)); } catch (_) { }
+  writeJson(CAMPAIGNS_KEY, CAMPAIGNS);
 }
 
 export function switchCustomersSubTab(subTabName) {

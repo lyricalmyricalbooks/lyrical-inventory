@@ -3,6 +3,7 @@
 // Decided at sign-in from the account's email. The publisher can also preview
 // a book as its author sees it ("Author view"), remembered for this browser
 // tab only.
+import { visitRead, visitSet } from '../data/device.js';
 import { activeBook } from './store.js';
 
 const VIEW_KEY = 'lm-author-view-overrides';
@@ -54,8 +55,7 @@ export function isPublisherSession() {
 /** Is the screen showing what an author sees: an author, or the publisher previewing one book? */
 export function isAuthor() {
   if (authorSignedIn) return true;
-  const s = sessionStorage.getItem('lm-unlocked') || '';
-  if (s.startsWith('author:')) return true;
+  if (visitRead('lm-unlocked')?.startsWith('author:')) return true;
   return !!(isPublisherSession() && activeBook && activeBook !== 'all' && authorViewByBook[activeBook]);
 }
 
@@ -66,14 +66,14 @@ export function inAuthorPreview(bookId) {
 
 export function loadAuthorViewOverrides() {
   try {
-    authorViewByBook = JSON.parse(sessionStorage.getItem(VIEW_KEY) || '{}') || {};
+    authorViewByBook = JSON.parse(visitRead(VIEW_KEY) || '{}') || {};
   } catch (_) {
     authorViewByBook = {};
   }
 }
 
 export function saveAuthorViewOverrides() {
-  sessionStorage.setItem(VIEW_KEY, JSON.stringify(authorViewByBook));
+  visitSet(VIEW_KEY, JSON.stringify(authorViewByBook));
 }
 
 /** Switch one book between the publisher's view and its author's. @param {string} bookId @returns {boolean} now previewing */

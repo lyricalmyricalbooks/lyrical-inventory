@@ -2,6 +2,7 @@
 // two places and one version was dropped, which the user should hear about rather than discover in the ledger later. The
 // dropped version is kept on this device (lib/sync-conflicts.js) and can be compared and brought back from the "Edits made
 // on two devices" card on the Backups tab. Publisher-only: authors can't open that tab, and restoring rewrites a ledger.
+import { getLocalStorage } from '../data/device.js';
 import { BOOKS, activeBook, states } from '../core/store.js';
 import { changeBook } from '../actions/change-book.js';
 import { exposeToPage } from '../lib/actions.js';
@@ -21,7 +22,7 @@ import { invalidateAppliedIds } from '../core/applied-orders.js';
 const $ = (id) => document.getElementById(id);
 
 function storage() {
-  try { return window.localStorage; } catch { return null; }
+  return getLocalStorage();
 }
 
 /** The records two devices changed at once and that still wait for a choice. */

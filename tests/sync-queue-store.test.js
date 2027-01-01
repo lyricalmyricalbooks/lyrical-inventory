@@ -4,8 +4,9 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import {
   SYNC_QUEUE_KEY, SYNC_QUEUE_CORRUPT_KEY,
-  loadSyncQueue, persistSyncQueue, isQuotaError, getLocalStorage,
+  loadSyncQueue, persistSyncQueue, isQuotaError,
 } from '../src/lib/sync-queue-store.js';
+import { getLocalStorage } from '../src/data/device.js';
 import { describeSyncStatus } from '../src/lib/sync-status.js';
 import {
   queueKeyFor, getSyncTabId, markTabAlive, markTabGone, findOrphanQueueKeys, readOrphanQueues,

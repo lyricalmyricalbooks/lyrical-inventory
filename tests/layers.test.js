@@ -4,8 +4,9 @@
 //   features     one file per screen or job          agent   the assistant, which works the screens
 //   actions      what may be done to a book: a sale, a void, copies to a shop. The only place that changes its records
 //   core         the books, saving, who is signed in
-//   data         where things are kept: the cloud, behind one door (src/data/cloud.js)
-//   lib          helpers that know nothing about the app; the few that keep something ask the cloud at its door
+//   data         where things are kept: the cloud, behind one door (src/data/cloud.js), and this device, behind another
+//                (src/data/device.js)
+//   lib          helpers that know nothing about the app; the few that keep something ask at those doors
 // Nor may files need each other in a circle: then none can be understood, tested or loaded without the rest. When one
 // screen has to have another redrawn or opened, it asks through `screens` (src/core/screens.js).
 import fs from 'node:fs';
@@ -14,7 +15,7 @@ import { describe, expect, it } from 'vitest';
 
 const src = path.resolve(import.meta.dirname, '../src');
 const MAY_USE = {
-  lib: ['lib', 'data/cloud.js'],
+  lib: ['lib', 'data/cloud.js', 'data/device.js'],
   data: ['data', 'lib'],
   core: ['core', 'data', 'lib', 'test-profile-boot.js'],
   actions: ['actions', 'core', 'data', 'lib'],
@@ -69,6 +70,13 @@ describe('the layers', () => {
   it('reach the cloud only at its door', () => {
     const inside = files.filter((f) => !f.startsWith('data/firebase/') && uses[f].some((other) => other.startsWith('data/firebase/')));
     expect(inside).toEqual(['firebase.js']);
+  });
+
+  it('keep things on this device only at its door', () => {
+    const code = (file) => fs.readFileSync(path.join(src, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '');
+    const around = files.filter((f) => /\b(localStorage|sessionStorage|indexedDB)\b/.test(code(f)));
+    // The practice profile lives one floor down: it swaps what the door opens onto.
+    expect(around.sort()).toEqual(['data/device.js', 'firebase.js', 'lib/test-profile.js', 'test-profile-boot.js']);
   });
 
   it('need nothing in a circle', () => {

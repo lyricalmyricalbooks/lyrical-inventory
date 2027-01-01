@@ -7,8 +7,7 @@ import { showTaxCenterCopy } from '../core/tax-book.js';
 import { showAppShell, showAuthorBookFrame } from './app-frame.js';
 import { renderCurrent } from './repaint.js';
 import { DEVICE_COPY_KEY, describeCopyAge } from '../lib/device-copy.js';
-import { storageRead } from '../lib/safe-storage.js';
-import { getLocalStorage } from '../lib/sync-queue-store.js';
+import { getLocalStorage, storageRead } from '../data/device.js';
 import { setSyncState } from '../features/sync-status.js';
 import { cloud } from '../data/cloud.js';
 
@@ -46,7 +45,7 @@ export async function showStartupPreview(user, publisherAccount) {
   }
   const ids = publisherAccount ? allIds : [authorBookId];
   let flagged = false;
-  try { flagged = ids.every(id => storageRead('fs_mode_' + id) === 'true'); } catch (_) { }
+  flagged = ids.every(id => storageRead('fs_mode_' + id) === 'true');
   if (!ids.length || !flagged) return false;
   const [copies, taxCenter] = await Promise.all([
     Promise.all(ids.map(id => cloud.peekCachedBook(id))),
@@ -93,8 +92,6 @@ export async function showStartupPreview(user, publisherAccount) {
 // keeps a copy in localStorage): true/false, or null when it has never loaded
 // them and startup has no guess to make.
 export function startupCachedGlobalMode() {
-  try {
-    const v = storageRead('fs_mode_global');
-    return v === 'true' ? true : v === 'false' ? false : null;
-  } catch (_) { return null; }
+  const v = storageRead('fs_mode_global');
+  return v === 'true' ? true : v === 'false' ? false : null;
 }

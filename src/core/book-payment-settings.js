@@ -1,6 +1,6 @@
 // Each book's payment link and printing cost, and the ways to pay the website offers, as saved in the shared settings.
 import { BOOK_LIST } from './store.js';
-import { storageRead, storageSet } from '../lib/safe-storage.js';
+import { readJson, storageSet } from '../data/device.js';
 import { cloud } from '../data/cloud.js';
 
 export let WEBSITE_PAYMENT_METHODS = ['stripe', 'paypal', 'interac', 'cash_card'];
@@ -23,10 +23,8 @@ export async function loadProductionCosts() {
     if (stored) { BOOK_LIST.forEach(b => { if (stored[b.id] != null) b.productionCost = stored[b.id]; }); return; }
   } catch (_) { }
   // Fallback to localStorage
-  try {
-    const stored = JSON.parse(storageRead('lm-production-costs') || '{}');
-    BOOK_LIST.forEach(b => { if (stored[b.id] != null) b.productionCost = stored[b.id]; });
-  } catch (_) { }
+  const stored = readJson('lm-production-costs', {});
+  BOOK_LIST.forEach(b => { if (stored[b.id] != null) b.productionCost = stored[b.id]; });
 }
 
 export async function loadPaymentLinks() {

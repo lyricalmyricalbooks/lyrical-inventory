@@ -1,5 +1,6 @@
 // The connection to Firebase, and the only file that loads its code. Everything else in this folder takes what it needs
 // from here, so a new version of Firebase is a change to these lines alone.
+import { storageRead } from '../device.js';
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import { getDatabase } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
 import { getAuth, GoogleAuthProvider } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
@@ -27,7 +28,7 @@ export const db = getDatabase(app);
 export const auth = getAuth(app);
 export const storage = getStorage(app);
 export const fns = getFunctions(app, 'us-central1');
-if (typeof location !== 'undefined' && (location.hostname === 'localhost' || location.hostname === '127.0.0.1') && window.localStorage?.getItem('lm-use-fn-emulator') === '1') {
+if (typeof location !== 'undefined' && (location.hostname === 'localhost' || location.hostname === '127.0.0.1') && storageRead('lm-use-fn-emulator') === '1') {
   try { connectFunctionsEmulator(fns, '127.0.0.1', 5001); } catch (_) { /* already connected */ }
 }
 // Enable IndexedDB-backed offline persistence so Firestore reads/writes keep

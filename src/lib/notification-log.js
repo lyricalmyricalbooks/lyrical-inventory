@@ -12,6 +12,7 @@
 // Written defensively, because storage can be full or blocked and a history
 // that fails must never stop the notification itself from showing.
 
+import { getLocalStorage } from '../data/device.js';
 import { reviewTaskStillOpen } from './review-queue.js';
 
 const LOG_KEY = 'lm-notification-log';
@@ -40,7 +41,7 @@ export function notificationSource(entry = {}) {
 }
 
 function store() {
-  try { return typeof localStorage === 'undefined' ? null : localStorage; } catch (_) { return null; }
+  return getLocalStorage();
 }
 
 /**

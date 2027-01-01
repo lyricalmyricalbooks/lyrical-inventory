@@ -10,6 +10,7 @@
 // watch and the label watch need it, and neither should have to import the
 // other to say that it is not working.
 
+import { getLocalStorage } from '../data/device.js';
 import { callList, on } from './actions.js';
 import { dismissAppAlert, pushAppAlert } from './app-alert.js';
 import { escapeHtml } from './html.js';
@@ -50,7 +51,7 @@ export const INTEGRATIONS = Object.freeze({
 });
 
 const LAST_WORKED_EVERY_MS = 60 * 60 * 1000;
-const store = () => (typeof localStorage === 'undefined' ? null : localStorage);
+const store = getLocalStorage;
 const alertId = (id) => `health-${id}`;
 
 function labelFor(id) {

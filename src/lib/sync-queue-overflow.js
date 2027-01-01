@@ -16,20 +16,12 @@
  * without a browser (same pattern as receipt-finder-store.js).
  */
 
+import { openDatabase } from '../data/device.js';
+
 const STORE = 'queues';
 
-export function createSyncOverflowStore(indexedDB = globalThis.indexedDB, dbName = 'lm-sync-overflow') {
-  function open() {
-    return new Promise(resolve => {
-      if (!indexedDB || typeof indexedDB.open !== 'function') { resolve(null); return; }
-      let req;
-      try { req = indexedDB.open(dbName, 1); } catch (_) { resolve(null); return; }
-      req.onupgradeneeded = () => { try { req.result.createObjectStore(STORE); } catch (_) { /* exists */ } };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => resolve(null);
-      req.onblocked = () => resolve(null);
-    });
-  }
+export function createSyncOverflowStore(idb = undefined, dbName = 'lm-sync-overflow') {
+  const open = () => openDatabase(dbName, 1, { [STORE]: null }, idb).catch(() => null);
 
   // Resolves with `pick(request)` once the transaction has committed, or with
   // `fallback` if anything failed.

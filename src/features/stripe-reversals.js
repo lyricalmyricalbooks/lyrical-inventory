@@ -8,7 +8,7 @@ import { dismissAppAlert, pushAppAlert } from '../lib/app-alert.js';
 import { localDay } from '../lib/calendar-day.js';
 import { fmtD } from '../lib/money.js';
 import { STORE_REVERSAL_PENDING_KEY } from '../lib/store-reversals.js';
-import { readStoredList } from '../lib/stored-list.js';
+import { readStoredList, storageSet, writeJson } from '../data/device.js';
 import { describeDisputes, describeRefunds, disputesToRaise, refundsToRaise } from '../lib/stripe-sale-autorecord.js';
 import { SYNC_TONES } from '../lib/sync-status.js';
 import { showToast } from '../lib/toast.js';
@@ -92,7 +92,7 @@ function readPendingRefundReversals() {
 }
 
 function writePendingRefundReversals(list) {
-  try { localStorage.setItem(STRIPE_REFUND_PENDING_KEY, JSON.stringify(list || [])); } catch (_) { /* storage full */ }
+  writeJson(STRIPE_REFUND_PENDING_KEY, list || []);
 }
 
 /** Every ledger row recorded from a Stripe payment, with its charge. */
@@ -262,7 +262,7 @@ function reverseStoreOrdersFromAlert(event) {
   if (event) event.stopPropagation();
   dismissAppAlert('store-reversals');
   const pending = readStoredList(STORE_REVERSAL_PENDING_KEY);
-  try { localStorage.setItem(STORE_REVERSAL_PENDING_KEY, '[]'); } catch (_) { /* storage blocked */ }
+  storageSet(STORE_REVERSAL_PENDING_KEY, '[]');
   reverseSalesWithUndo(pending.filter(item => item.full), 'Refunded or cancelled on the store');
 }
 

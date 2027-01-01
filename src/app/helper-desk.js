@@ -10,9 +10,8 @@ import { TAX_CENTER } from '../core/tax-book.js';
 import { isTestBookId } from '../core/test-books.js';
 import { today } from '../lib/calendar-day.js';
 import { hasBackend, isCloudRoute, queueSheetsOutbox } from '../lib/cloud-api.js';
-import { storageGet } from '../lib/safe-storage.js';
+import { getLocalStorage, readJson, storageGet } from '../data/device.js';
 import { loadFxHistory } from '../lib/sale-fx.js';
-import { getLocalStorage } from '../lib/sync-queue-store.js';
 import { showToast } from '../lib/toast.js';
 import { fixControlHtml } from '../lib/todo-html.js';
 import { attentionInput, visibleAttentionResult } from '../features/attention.js';
@@ -53,10 +52,8 @@ export function showHelperDesk(name) {
     hasSheets: () => hasBackend('sheets', sheetsUrl),
     isFirestoreBook: (bookId) => !!cloud.bookIsMoved?.(bookId),
     bankData: () => {
-      try {
-        const uid = cloud.auth?.currentUser?.uid || '';
-        return JSON.parse(localStorage.getItem(`lyrical-bank-check-v1:${uid}`) || 'null');
-      } catch { return null; }
+      const uid = cloud.auth?.currentUser?.uid || '';
+      return readJson(`lyrical-bank-check-v1:${uid}`, null);
     },
     saveReceipt: (file, bookTitle, meta) => saveReceiptBestEffort(file, bookTitle, meta),
     exportExpenseRow: async (payload) => {

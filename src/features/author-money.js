@@ -11,7 +11,7 @@ import { escapeHtml } from '../lib/html.js';
 import { confirmDialog } from '../lib/modal.js';
 import { fmt, fmtD, isDirectToArtistSale, roundCents, transferAmount, transferQtyLabel } from '../lib/money.js';
 import { payLinkLetter } from '../lib/pay-link-letter.js';
-import { storageRead } from '../lib/safe-storage.js';
+import { readJson, storageRemove, writeJson } from '../data/device.js';
 import { settleByHandMenu } from '../lib/settle-up-view.js';
 import { switchTab } from '../core/navigation.js';
 import { $ } from '../lib/dom.js';
@@ -29,7 +29,7 @@ import { screens } from '../core/screens.js';
 const PAID_TAP_KEY = 'lm-author-paid-v2';
 const PAID_TAP_TTL = 3 * 86400000;
 function readPaidTaps() {
-  try { return JSON.parse(storageRead(PAID_TAP_KEY) || '{}') || {}; } catch (_) { return {}; }
+  return readJson(PAID_TAP_KEY, {});
 }
 function recentlyPaidTransfer(id) {
   const at = readPaidTaps()[String(id)];
@@ -40,7 +40,7 @@ function notePaidTransfer(id, alsoIds = []) {
   const now = Date.now();
   [id, ...alsoIds].forEach(x => { taps[String(x)] = now; });
   for (const k of Object.keys(taps)) if (now - taps[k] > PAID_TAP_TTL) delete taps[k];
-  try { localStorage.setItem(PAID_TAP_KEY, JSON.stringify(taps)); } catch (_) { /* private mode */ }
+  writeJson(PAID_TAP_KEY, taps);
   setTimeout(() => { try { renderArtistTransfers(); } catch (_) { /* app still loading */ } }, 400);
 }
 
@@ -63,7 +63,7 @@ function consumeTransferPaidReturn() {
 
 /** Once, as the app starts: pick up a payment Stripe has just sent the author back from. */
 export function startAuthorMoney() {
-  try { localStorage.removeItem('lm-author-paid-taps'); } catch (_) { /* private mode */ }
+  storageRemove('lm-author-paid-taps');
   consumeTransferPaidReturn();
   // The return lands in the tab Stripe opened; refresh any other open tab too.
   window.addEventListener('storage', e => { if (e.key === PAID_TAP_KEY) { try { renderArtistTransfers(); } catch (_) { /* still loading */ } } });
@@ -103,10 +103,10 @@ function latestTransferReceipt(s) {
 const RECEIPT_SEEN_KEY = 'lm-author-receipts-seen';
 function announceTransferReceipt(r, cur) {
   let seen = [];
-  try { seen = JSON.parse(storageRead(RECEIPT_SEEN_KEY) || '[]'); } catch (_) { seen = []; }
+  seen = readJson(RECEIPT_SEEN_KEY, []);
   if (!Array.isArray(seen) || seen.includes(r.chargeId)) return;
   seen = [r.chargeId, ...seen].slice(0, 30);
-  try { localStorage.setItem(RECEIPT_SEEN_KEY, JSON.stringify(seen)); } catch (_) { /* private mode */ }
+  writeJson(RECEIPT_SEEN_KEY, seen);
   showThanksPopup({
     stamp: 'Received',
     title: 'Thank you!',

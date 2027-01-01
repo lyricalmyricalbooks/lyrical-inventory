@@ -443,3 +443,23 @@ it('answers the same from a prebuilt list of logged payments as from a fresh sca
   }
   expect(cases.map(pay => api._reconLikelyAlreadyLogged(pay, { logged }))).toEqual([true, false, false, false, false]);
 });
+
+describe('when counting sales on their own began', () => {
+  for (const [name, key] of [['stripeSaleAutoSince', 'STRIPE_SALE_AUTO_SINCE_KEY'], ['stripeSaleRulesSince', 'STRIPE_SALE_RULES_SINCE_KEY']]) {
+    const since = (localStorage) => buildHarness({ names: [key, name], deps: { localStorage }, returns: `${name}()` });
+
+    it(`${name} is kept the first time and the same ever after`, () => {
+      const kept = {};
+      const storage = { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; } };
+      const first = since(storage);
+      expect(first).toBeGreaterThan(0);
+      expect(since(storage)).toBe(first);
+    });
+
+    it(`${name} records nothing on its own when this device cannot keep the day it began`, () => {
+      expect(since({ getItem: () => null, setItem() { throw new Error('full'); } })).toBe(Infinity);
+      expect(since({ getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); } })).toBe(Infinity);
+      expect(since(undefined)).toBe(Infinity);
+    });
+  }
+});

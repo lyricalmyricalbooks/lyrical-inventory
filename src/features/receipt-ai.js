@@ -14,6 +14,7 @@ import { loadReceiptFolderHandle } from './receipt-folder.js';
 import { TAX_CENTER } from '../core/tax-book.js';
 import { _receiptMimeFor } from '../lib/receipt-naming.js';
 import { getBook } from '../core/store.js';
+import { readJson, writeJson } from '../data/device.js';
 
 export function inferReceiptCategory(vendor, description) {
   const hay = `${vendor || ''} ${description || ''}`.toLowerCase();
@@ -457,14 +458,12 @@ function _receiptScanMemorySignature() {
 function _receiptScanMemoryLoad() {
   if (_receiptScanMemory) return _receiptScanMemory;
   _receiptScanMemory = new Map();
-  try {
-    const saved = JSON.parse(localStorage.getItem(RECEIPT_SCAN_MEMORY_KEY) || 'null');
-    if (saved && saved.sig === _receiptScanMemorySignature() && Array.isArray(saved.entries)) {
-      for (const [fp, parsed] of saved.entries) {
-        if (typeof fp === 'string' && parsed && typeof parsed === 'object') _receiptScanMemory.set(fp, parsed);
-      }
+  const saved = readJson(RECEIPT_SCAN_MEMORY_KEY, null);
+  if (saved && saved.sig === _receiptScanMemorySignature() && Array.isArray(saved.entries)) {
+    for (const [fp, parsed] of saved.entries) {
+      if (typeof fp === 'string' && parsed && typeof parsed === 'object') _receiptScanMemory.set(fp, parsed);
     }
-  } catch (_) { /* unreadable storage: nothing remembered */ }
+  }
   return _receiptScanMemory;
 }
 
@@ -493,12 +492,10 @@ function _receiptScanRemember(fingerprint, parsed) {
   memory.delete(fingerprint);
   memory.set(fingerprint, answer);
   while (memory.size > RECEIPT_SCAN_MEMORY_MAX) memory.delete(memory.keys().next().value);
-  try {
-    localStorage.setItem(RECEIPT_SCAN_MEMORY_KEY, JSON.stringify({
-      sig: _receiptScanMemorySignature(),
-      entries: Array.from(memory.entries())
-    }));
-  } catch (_) { /* storage full or blocked: remembered for this session only */ }
+  writeJson(RECEIPT_SCAN_MEMORY_KEY, {
+    sig: _receiptScanMemorySignature(),
+    entries: Array.from(memory.entries())
+  });
 }
 
 // Called when a receipt is attached. Starts the slow local work — reading and

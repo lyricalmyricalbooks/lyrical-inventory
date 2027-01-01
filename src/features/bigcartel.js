@@ -45,7 +45,7 @@ import { legacyCopy } from '../lib/clipboard.js';
 import { pushAppAlert } from '../lib/app-alert.js';
 import { logNotification } from '../lib/notification-log.js';
 import { STORE_REVERSAL_PENDING_KEY, storeReversalsToRaise } from '../lib/store-reversals.js';
-import { readStoredList } from '../lib/stored-list.js';
+import { readJson, readStoredList, storageRead, storageRemove, storageSet, writeJson } from '../data/device.js';
 import { resolveCountryCode } from '../lib/countries.js';
 import { fmt, getBookCurrencyCode } from '../lib/money.js';
 import { normalizeShippingOrderNumber } from '../lib/shipping-reconciliation.js';
@@ -331,7 +331,7 @@ async function stopUsingBigCartel() {
     return;
   }
   [BC_GAP_CACHE_KEY, BC_SEEN_ORDERS_KEY, 'lm-bigcartel-orders-cache'].forEach(k => {
-    try { localStorage.removeItem(k); } catch (_) { /* storage blocked */ }
+    storageRemove(k);
   });
   bigCartelData = { store: null, products: [], orders: [] };
   _bcGapResult = null;
@@ -990,25 +990,12 @@ function cachedBigCartelIncluded() {
 
 function cacheBigCartelOrders(orders, included) {
   _cachedIncludedMemo = null;
-  try {
-    localStorage.setItem('lm-bigcartel-orders-cache', JSON.stringify({
-      timestamp: Date.now(),
-      orders: orders || [],
-      included: included || []
-    }));
-  } catch (e) {
-    console.warn('Failed to cache Big Cartel orders to localStorage', e);
-  }
+  const kept = writeJson('lm-bigcartel-orders-cache', { timestamp: Date.now(), orders: orders || [], included: included || [] });
+  if (!kept) console.warn('Big Cartel orders could not be kept on this device');
 }
 
 function loadCachedBigCartelOrders() {
-  try {
-    const raw = localStorage.getItem('lm-bigcartel-orders-cache');
-    if (!raw) return null;
-    return JSON.parse(raw);
-  } catch (_) {
-    return null;
-  }
+  return readJson('lm-bigcartel-orders-cache', null);
 }
 
 function getBigCartelIncluded() {
@@ -1549,19 +1536,17 @@ function readBcGapDismissed() {
 }
 
 function writeBcGapDismissed(nums) {
-  try { localStorage.setItem(BC_GAP_DISMISSED_KEY, JSON.stringify(nums)); } catch (e) { /* storage full or blocked */ }
+  writeJson(BC_GAP_DISMISSED_KEY, nums);
 }
 
 function readBcGapCache() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(BC_GAP_CACHE_KEY) || 'null');
-    if (!raw || !raw.checkedAt) return null;
-    return raw;
-  } catch (e) { return null; }
+  const raw = readJson(BC_GAP_CACHE_KEY, null);
+  if (!raw || !raw.checkedAt) return null;
+  return raw;
 }
 
 function writeBcGapCache(payload) {
-  try { localStorage.setItem(BC_GAP_CACHE_KEY, JSON.stringify(payload)); } catch (e) { /* storage full or blocked */ }
+  writeJson(BC_GAP_CACHE_KEY, payload);
 }
 
 /**
@@ -1765,14 +1750,12 @@ let _bcLastOrderCheckAt = 0;
 let _newOrderAlert = null;
 
 function readSeenOrders() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(BC_SEEN_ORDERS_KEY) || 'null');
-    return Array.isArray(raw) ? raw : null;
-  } catch (e) { return null; }
+  const raw = readJson(BC_SEEN_ORDERS_KEY, null);
+  return Array.isArray(raw) ? raw : null;
 }
 
 function writeSeenOrders(nums) {
-  try { localStorage.setItem(BC_SEEN_ORDERS_KEY, JSON.stringify(nums)); } catch (e) { /* storage full or blocked */ }
+  writeJson(BC_SEEN_ORDERS_KEY, nums);
 }
 
 /**
@@ -1833,7 +1816,7 @@ function raiseStoreReversals(bcOrders = []) {
 
   const pending = readStoredList(STORE_REVERSAL_PENDING_KEY);
   found.forEach(item => { if (!pending.some(p => p.sheetsId === item.sheetsId)) pending.push(item); });
-  try { localStorage.setItem(STORE_REVERSAL_PENDING_KEY, JSON.stringify(pending)); } catch (e) { /* storage full */ }
+  writeJson(STORE_REVERSAL_PENDING_KEY, pending);
 
   const full = pending.filter(item => item.full);
   const partial = found.filter(item => !item.full);
@@ -1863,7 +1846,7 @@ const BC_AUTO_RECORD_KEY = 'lm-bc-auto-record';
  * this exists to solve, so the safe default is to record.
  */
 function autoRecordEnabled() {
-  try { return localStorage.getItem(BC_AUTO_RECORD_KEY) !== '0'; } catch (e) { return true; }
+  return storageRead(BC_AUTO_RECORD_KEY) !== '0';
 }
 
 /** Whether she asked for a notification on this device when an order comes in. */
@@ -1958,7 +1941,7 @@ function renderOrderAutomationToggles() {
 function toggleBigCartelAutoRecord() {
   const cb = $('bc-auto-record-cb');
   if (!cb) return;
-  try { localStorage.setItem(BC_AUTO_RECORD_KEY, cb.checked ? '1' : '0'); } catch (e) { /* storage blocked */ }
+  storageSet(BC_AUTO_RECORD_KEY, cb.checked ? '1' : '0');
   showToast(cb.checked
     ? '✓ New website orders will be recorded and stock updated automatically'
     : 'New website orders will wait for you to record them');
@@ -2224,12 +2207,12 @@ function catalogBooks() {
  * visible either way, so rolling it up hides the work, never the warning.
  */
 function bcGapCollapsed() {
-  try { return localStorage.getItem(BC_GAP_COLLAPSED_KEY) === '1'; } catch (e) { return false; }
+  return storageRead(BC_GAP_COLLAPSED_KEY) === '1';
 }
 
 function toggleBigCartelGapPanel() {
   const next = !bcGapCollapsed();
-  try { localStorage.setItem(BC_GAP_COLLAPSED_KEY, next ? '1' : '0'); } catch (e) { /* storage blocked */ }
+  storageSet(BC_GAP_COLLAPSED_KEY, next ? '1' : '0');
   renderBigCartelLedgerGaps();
 }
 

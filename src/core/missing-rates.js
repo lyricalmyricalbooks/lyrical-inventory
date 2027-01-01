@@ -9,7 +9,7 @@ import { today } from '../lib/calendar-day.js';
 import { bookCurrencyCode } from '../lib/currency-migration.js';
 import { getBookCurrencyCode, roundCents } from '../lib/money.js';
 import { datesNeedingRates, fillDatedRates, saveFxHistory } from '../lib/sale-fx.js';
-import { getLocalStorage } from '../lib/sync-queue-store.js';
+import { getLocalStorage } from '../data/device.js';
 import { isTestBook } from '../lib/test-book.js';
 import { cloud } from '../data/cloud.js';
 

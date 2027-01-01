@@ -13,7 +13,7 @@ import { renderAll } from './repaint.js';
 import { $ } from '../lib/dom.js';
 import { guardScreen } from '../lib/guarded-screen.js';
 import { renderIntegrationBadges } from '../lib/integration-watch.js';
-import { storageRead } from '../lib/safe-storage.js';
+import { storageGet } from '../data/device.js';
 import { showToast } from '../lib/toast.js';
 import { showCatalogueSkeleton, updateAllOverview } from '../features/all-books.js';
 import {
@@ -71,7 +71,7 @@ export async function boot(forcedBook) {
 
   const setupSpreadsheetInput = $('sheets-spreadsheet-input');
   if (setupSpreadsheetInput) {
-    setupSpreadsheetInput.value = sheetsSpreadsheetUrl || storageRead('lm-last-spreadsheet-url') || '';
+    setupSpreadsheetInput.value = sheetsSpreadsheetUrl || storageGet('lm-last-spreadsheet-url');
   }
 
   if (sheetsUrl) showSheetsConnected();

@@ -15,6 +15,7 @@ import { TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
 import { showToast } from '../lib/toast.js';
 import { savedShippingOrigin } from './ship-form-values.js';
+import { storageRead, storageSet } from '../data/device.js';
 
 function isInternationalShipment(fromCountry, toCountry) {
   return normalizeCountryCode(fromCountry) !== normalizeCountryCode(toCountry);
@@ -46,7 +47,7 @@ function loadShippoIncotermPreference(destCountryCode) {
   const select = $('sp-incoterm');
   if (!select) return;
   let stored = '';
-  try { stored = localStorage.getItem(`${INCOTERM_PREF_PREFIX}${country}`) || ''; } catch (_) { /* private mode */ }
+  stored = storageRead(`${INCOTERM_PREF_PREFIX}${country}`) || '';
   const allowed = Array.from(select.options).map(option => option.value);
   select.value = allowed.includes(stored) ? stored : 'auto';
   renderShippoIncotermHint();
@@ -56,7 +57,7 @@ function saveShippoIncotermPreference(destCountryCode) {
   const country = normalizeCountryCode(destCountryCode);
   const choice = String($('sp-incoterm')?.value || 'auto');
   if (!country) return;
-  try { localStorage.setItem(`${INCOTERM_PREF_PREFIX}${country}`, choice); } catch (_) { /* private mode */ }
+  storageSet(`${INCOTERM_PREF_PREFIX}${country}`, choice);
 }
 
 function onShippoDestCountryChange() {

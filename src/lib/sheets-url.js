@@ -5,13 +5,10 @@
 // lm-notify-url, lm-last-sheets-url), and a settings restore or a
 // disconnect/reconnect can leave only some of them set — so read all of them,
 // then the in-memory globals main.js keeps, before giving up.
+import { storageGet, storageRead } from '../data/device.js';
 export function getSavedSheetsUrl() {
-  try {
-    if (typeof localStorage !== 'undefined' && typeof localStorage.getItem === 'function') {
-      const url = localStorage.getItem('lm-sheets-url') || localStorage.getItem('lm-notify-url') || localStorage.getItem('lm-last-sheets-url') || '';
-      if (url) return url;
-    }
-  } catch (_) {}
+  const url = storageRead('lm-sheets-url') || storageRead('lm-notify-url') || storageGet('lm-last-sheets-url');
+  if (url) return url;
   try {
     if (typeof window !== 'undefined') {
       if (window.sheetsUrl) return window.sheetsUrl;

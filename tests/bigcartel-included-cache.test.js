@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { extractDecl } from './helpers/extract-decl.js';
+import { deviceCode, extractDecl } from './helpers/extract-decl.js';
 
 // The Shipping tab reads the saved Big Cartel cache's `included` list once per
 // order. Re-parsing the whole cache each time made opening the tab take seconds,
@@ -13,6 +13,7 @@ function harness() {
   };
   const JSONSpy = { ...JSON, parse: (s) => { parses++; return JSON.parse(s); }, stringify: JSON.stringify };
   const body = `
+    ${deviceCode}
     ${extractDecl('_cachedIncludedMemo')}
     ${extractDecl('_cachedIncludedWatching')}
     ${extractDecl('cachedBigCartelIncluded')}

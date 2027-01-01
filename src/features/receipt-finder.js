@@ -13,6 +13,7 @@ import { likelyReceipts } from '../lib/bank-found-receipts.js';
 import { withTimeLimit } from '../lib/time-limit.js';
 import { isCloudRoute } from '../lib/cloud-api.js';
 import { cloud } from '../data/cloud.js';
+import { readJson } from '../data/device.js';
 
 const LABELS = { all: 'All', ready: 'Ready', review: 'Needs review', duplicate: 'Duplicates', queued: 'Waiting to file', imported: 'Filed', ignored: 'Dismissed' };
 // The three piles the screen is organised around. Each receipt status belongs
@@ -708,7 +709,7 @@ const wide = () => (host?.clientWidth || 0) >= 900;
 // charges still have no receipt at all. Nothing here reaches the network.
 function loadBankMatches() {
   let saved = null;
-  try { saved = JSON.parse(localStorage.getItem(`${BANK_LOCAL_KEY}:${uid}`) || 'null'); } catch { saved = null; }
+  saved = readJson(`${BANK_LOCAL_KEY}:${uid}`, null);
   const lines = Array.isArray(saved?.lines) ? saved.lines : [];
   if (!lines.length) return null;
   const from = localDayPlus(-90);

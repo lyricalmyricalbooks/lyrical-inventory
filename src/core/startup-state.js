@@ -3,7 +3,7 @@ import { catalogueCopyShown } from './catalogue.js';
 import { DEVICE_COPY_KEY } from '../lib/device-copy.js';
 import { $ } from '../lib/dom.js';
 import { STARTUP_HISTORY_KEY, describeStartup, recordStartup } from '../lib/startup-timing.js';
-import { getLocalStorage } from '../lib/sync-queue-store.js';
+import { getLocalStorage } from '../data/device.js';
 
 // When this device last held the latest copy of everything: a full load, or
 // a live update since. The startup preview says how old its copy is from this

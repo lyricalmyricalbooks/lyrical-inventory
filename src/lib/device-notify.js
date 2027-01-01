@@ -17,6 +17,8 @@
 // Best-effort throughout: a blocked or missing notification must never get in
 // the way of the ledger write the news is about, which already happened.
 
+import { getLocalStorage } from '../data/device.js';
+
 /** The two things the owner can ask to be told about, and where each is remembered. */
 export const DEVICE_NOTIFY_KINDS = {
   orders: {
@@ -35,7 +37,7 @@ const ICON = 'pwa-192x192.png';
 const CLICK_MESSAGE = 'lm-notification-click';
 
 function store() {
-  try { return typeof localStorage === 'undefined' ? null : localStorage; } catch (_) { return null; }
+  return getLocalStorage();
 }
 
 export function deviceNotificationsSupported() {

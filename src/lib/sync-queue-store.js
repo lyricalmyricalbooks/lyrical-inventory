@@ -23,21 +23,6 @@ export const SYNC_QUEUE_KEY = 'lm-sync-queue';
 export const SYNC_QUEUE_CORRUPT_KEY = 'lm-sync-queue-corrupt';
 
 /**
- * Resolve window.localStorage without throwing. Some browsers throw a
- * SecurityError on the property access itself when site data is blocked.
- *
- * @returns {Storage|null}
- */
-export function getLocalStorage() {
-  try {
-    const s = globalThis.localStorage;
-    return s && typeof s.getItem === 'function' ? s : null;
-  } catch (_) {
-    return null;
-  }
-}
-
-/**
  * True for the family of errors browsers throw when storage is full (or, in
  * some older private-browsing modes, has a zero quota).
  *

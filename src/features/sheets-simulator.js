@@ -17,6 +17,7 @@ import { $ } from '../lib/dom.js';
 import { sheetsSpreadsheetUrl, sheetsUrl } from '../core/sheet-address.js';
 import { showToast } from '../lib/toast.js';
 import { isTestBookId } from '../core/test-books.js';
+import { readJson, storageRemove, writeJson } from '../data/device.js';
 
 let activeSimTab = 'Overview';
 
@@ -28,11 +29,7 @@ async function simulatePostToSheets(body) {
   const action = (payload.action || (payload.payload && payload.payload.action) || 'add').toString().toLowerCase();
 
   let mockData = {};
-  try {
-    mockData = JSON.parse(localStorage.getItem('lm-mock-sheet-data')) || {};
-  } catch (e) {
-    mockData = {};
-  }
+  mockData = readJson('lm-mock-sheet-data', {});
 
   if (!mockData['Overview']) mockData['Overview'] = [];
   if (!mockData['test1']) mockData['test1'] = [];
@@ -47,7 +44,7 @@ async function simulatePostToSheets(body) {
     Object.keys(mockData).forEach(k => {
       mockData[k] = [];
     });
-    localStorage.setItem('lm-mock-sheet-data', JSON.stringify(mockData));
+    writeJson('lm-mock-sheet-data', mockData);
     if (typeof renderMockSpreadsheet === 'function') renderMockSpreadsheet();
     return { ok: true, reset: true, replaced: 0, removed: 0 };
   }
@@ -139,7 +136,7 @@ async function simulatePostToSheets(body) {
     added++;
   }
 
-  localStorage.setItem('lm-mock-sheet-data', JSON.stringify(mockData));
+  writeJson('lm-mock-sheet-data', mockData);
   if (typeof renderMockSpreadsheet === 'function') renderMockSpreadsheet();
 
   return { ok: true, count: rows.length, added, deleted, voided, replaced };
@@ -164,11 +161,7 @@ function renderMockSpreadsheet() {
     + headers.map((h, i) => `<th scope="col"${NUMBERS.includes(i + 1) ? ' class="r"' : ''}>${h}</th>`).join('');
 
   let mockData = {};
-  try {
-    mockData = JSON.parse(localStorage.getItem('lm-mock-sheet-data')) || {};
-  } catch (e) {
-    mockData = {};
-  }
+  mockData = readJson('lm-mock-sheet-data', {});
 
   if (!mockData['Overview']) mockData['Overview'] = [];
   if (!mockData['test1']) mockData['test1'] = [];
@@ -214,7 +207,7 @@ function selectSimSheetTab(tab) {
 
 async function clearSimulatedSheet() {
   if (await confirmDialog('Your books and sales in the app are not affected.', { title: 'Clear the practice spreadsheet?', okLabel: 'Clear it', danger: true })) {
-    localStorage.removeItem('lm-mock-sheet-data');
+    storageRemove('lm-mock-sheet-data');
     activeSimTab = 'Overview';
     renderMockSpreadsheet();
     showToast("Simulated sheet cleared!");

@@ -13,7 +13,7 @@ import { localDay } from '../lib/calendar-day.js';
 import { downloadText } from '../lib/download.js';
 import { escapeHtml } from '../lib/html.js';
 import { closeM, confirmDialog, openM } from '../lib/modal.js';
-import { storageGet, storageRead, storageRemove, storageSet } from '../lib/safe-storage.js';
+import { openDatabase, readJson, storageGet, storageRead, storageRemove, storageSet } from '../data/device.js';
 import { unionById } from '../lib/unread-settings.js';
 import { on } from '../lib/actions.js';
 import { putBackTaxCenter, saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
@@ -38,14 +38,7 @@ function backupFileName() {
   return `lyrical-backup-${stamp}.json`;
 }
 
-async function openBackupHandleDb() {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(BACKUP_FOLDER_DB, 1);
-    req.onupgradeneeded = () => req.result.createObjectStore(BACKUP_FOLDER_STORE);
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
+const openBackupHandleDb = () => openDatabase(BACKUP_FOLDER_DB, 1, { [BACKUP_FOLDER_STORE]: null });
 
 async function saveBackupFolderHandle(handle) {
   const db = await openBackupHandleDb();
@@ -229,16 +222,16 @@ function buildBackupPayload() {
     posExtra: posExtraBooks,                          // POS-only books + their sold/revenue tally (not in BOOKS)
     states: states,
     TAX_CENTER: TAX_CENTER,
-    productionCosts: JSON.parse(storageRead('lm-production-costs') || '{}'),
-    paymentLinks: JSON.parse(storageRead('lm-payment-links') || '{}'),
+    productionCosts: readJson('lm-production-costs', {}),
+    paymentLinks: readJson('lm-payment-links', {}),
     mailingList: MAILING_LIST,                         // curated subscriber list
     customerSuppress: Array.from(_customerSuppress),   // unsubscribe / opt-out emails (compliance)
     invoiceSettings: getInvoiceSettings(),             // invoice template, bank details, Stripe key
     integrations: {                                    // Sheets / notify endpoint (localStorage-only config)
-      notifyUrl: storageRead('lm-notify-url') || '',
-      sheetsUrl: storageRead('lm-sheets-url') || '',
-      sheetsSpreadsheetUrl: storageRead('lm-sheets-spreadsheet-url') || '',
-      sheetsSecret: storageRead('lm-sheets-secret') || ''
+      notifyUrl: storageGet('lm-notify-url'),
+      sheetsUrl: storageGet('lm-sheets-url'),
+      sheetsSpreadsheetUrl: storageGet('lm-sheets-spreadsheet-url'),
+      sheetsSecret: storageGet('lm-sheets-secret')
     }
   };
 }
@@ -702,13 +695,13 @@ async function putBackOneBook(snapshot, bid) {
   // 3. This book's entries in the global per-book settings maps, so its
   //    production cost / payment link come back too — other books untouched.
   if (snapshot.productionCosts && bid in snapshot.productionCosts) {
-    const pc = JSON.parse(storageRead('lm-production-costs') || '{}');
+    const pc = readJson('lm-production-costs', {});
     pc[bid] = snapshot.productionCosts[bid];
     storageSet('lm-production-costs', JSON.stringify(pc));
     await cloud.saveSettings('productionCosts', pc);
   }
   if (snapshot.paymentLinks && bid in snapshot.paymentLinks) {
-    const pl = JSON.parse(storageRead('lm-payment-links') || '{}');
+    const pl = readJson('lm-payment-links', {});
     pl[bid] = snapshot.paymentLinks[bid];
     storageSet('lm-payment-links', JSON.stringify(pl));
     await cloud.saveSettings('paymentLinks', pl);
