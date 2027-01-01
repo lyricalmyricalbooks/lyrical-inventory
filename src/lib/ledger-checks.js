@@ -1081,9 +1081,11 @@ export function findUnusualAmounts(expenses, /** @type {{ today?: string, base?:
       // Judged only against what came before it, as the owner saw it at the time.
       const before = list.filter(o => o !== item && o.day <= item.day).map(o => o.value);
       if (before.length < 5) continue;
-      const usual = median(before);
+      // The quick half first: working out the usual means sorting every earlier cost.
       const top = Math.max(...before);
-      if (!(item.value >= usual * 3 && item.value >= top * 1.5)) continue;
+      if (!(item.value >= top * 1.5)) continue;
+      const usual = median(before);
+      if (!(item.value >= usual * 3)) continue;
       const e = item.e;
       const c = charged(e, e._cur);
       const shop = str(e.vendor) || str(e.desc) || 'this shop';
