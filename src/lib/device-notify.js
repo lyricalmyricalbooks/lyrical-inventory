@@ -50,7 +50,7 @@ export function deviceNotificationPermission() {
   return Notification.permission || 'default';
 }
 
-export function deviceNotifyPrefOn(kind) {
+function deviceNotifyPrefOn(kind) {
   const spec = DEVICE_NOTIFY_KINDS[kind];
   if (!spec) return false;
   try { return store()?.getItem(spec.key) === '1'; } catch (_) { return false; }
@@ -146,7 +146,7 @@ export function renderDeviceNotifySwitches(root = typeof document === 'undefined
  *   { to: 'book', book, tab }     a book's screen
  *   { to: 'labels', source }      labels waiting in the review inbox
  */
-export const NOTIFY_TABS = ['bigcartel', 'shipping', 'dashboard', 'consignment', 'todo'];
+export const NOTIFY_TABS = ['shipping', 'dashboard', 'consignment', 'todo'];
 const LABEL_SOURCES = ['email', 'canadapost'];
 
 // Book ids can be text a publisher typed, so any short string passes here; the

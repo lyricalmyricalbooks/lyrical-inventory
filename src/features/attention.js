@@ -6,7 +6,6 @@
 // device alone.
 import { syncQueue } from '../core/waiting-changes.js';
 import { BOOKS, BOOK_LIST, states } from '../core/store.js';
-import { bigCartelOrdersToReview } from './bigcartel.js';
 import { ledgerCheckSummary } from './ledger-checks.js';
 import { moneyWorkWaiting } from './money-links.js';
 import { reviewQueueSnapshot } from './review-inbox.js';
@@ -130,7 +129,6 @@ export function automationTodoInput() {
     bankChargesToSort: moneyWork.bankToSort, bankMonths: moneyWork.bankMonths,
     ledgerChecks: safe(() => ledgerCheckSummary(), { total: 0, high: 0 }),
     stripeFeeYearsToFile: moneyWork.feeYears,
-    websiteOrdersToReview: safe(() => bigCartelOrdersToReview(), 0),
     labelledOrderNums,
     cardPaymentsToMatch,
     refundsToReverse,

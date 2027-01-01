@@ -11,11 +11,10 @@
 // It is deliberately pure — no DOM, no state, no network — so the rules about
 // which book sizes the box, what may be filled in silently, and what a human
 // still has to look at are testable on their own. The DOM half lives in
-// features/shipping.js and the ledger half in features/bigcartel.js.
+// features/order-prefill.js.
 //
-// The one rule that matters most here is `autoSafe`. bigCartelOrderLines
-// returns a `confidence` per line, and 'price' means the storefront itemized
-// nothing and the book was deduced by dividing what was paid by a list price.
+// The one rule that matters most here is `autoSafe`. A line carries a
+// `confidence`, and 'price' means the order itemized nothing and the book was deduced by dividing what was paid by a list price.
 // That guess picks the wrong book whenever two titles share a price, so it is
 // good enough to pre-fill a form a publisher is looking at and NOT good enough
 // to deduct stock without being asked. Only 'exact' lines clear that bar.
@@ -42,14 +41,10 @@ function positiveQty(value) {
 }
 
 /**
- * The lines of a ledger history entry, in the same shape bigCartelOrderLines
- * produces for a storefront order.
+ * The lines of a ledger history entry, as the parcel plan reads them.
  *
  * A history row records exactly one book — that is the shape applyOne() and
- * every recovery path write — so this is always zero or one line. It exists so
- * the "Recent Ledger Orders" entries in the destination picker get the same
- * parcel treatment as the storefront ones rather than being a second-class
- * path that still makes the publisher pick the book by hand.
+ * every recovery path write — so this is always zero or one line.
  */
 export function parcelLinesFromLedgerEntry(entry = {}, bookId = '', rawBooks = {}) {
   const books = rawBooks && typeof rawBooks === 'object' ? rawBooks : {};

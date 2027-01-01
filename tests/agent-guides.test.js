@@ -10,6 +10,14 @@ describe('agent guides', () => {
     expect(existsSync(at('AGENTS.md')), 'Put rules in CLAUDE.md').toBe(false);
   });
 
+  it('reaches Codex and Antigravity, and asks every AI tool for a pull request after each change (owner, 1 January 2027)', () => {
+    const codex = readFileSync(at('.codex/config.toml'), 'utf8');
+    expect(codex).toContain('project_doc_fallback_filenames = ["CLAUDE.md"]');
+    expect(codex, 'With "never", Codex cannot commit').not.toMatch(/^approval_policy = "never"/m);
+    expect(readFileSync(at('GEMINI.md'), 'utf8')).toContain('@[CLAUDE.md](CLAUDE.md)');
+    expect(readFileSync(at('CLAUDE.md'), 'utf8')).toContain('Every finished change gets a pull request, without being asked');
+  });
+
   it('keeps CLAUDE.md short enough to load on every task', () => {
     expect(readFileSync(at('CLAUDE.md'), 'utf8').length, 'Move detail to docs/ or a CLAUDE.md beside the code').toBeLessThan(18_000);
   });

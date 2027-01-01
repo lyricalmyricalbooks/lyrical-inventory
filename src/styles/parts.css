@@ -340,9 +340,6 @@ tbody.sys-long-list > tr { content-visibility: auto; contain-intrinsic-size: aut
 .addr-suggest-item.is-active { background: var(--os-inset); border-color: var(--os-line); --on: var(--os-tile) }
 .addr-verify.ok { --verify-fg: var(--os-text-good); --verify-bg: var(--os-mint) }
 .addr-verify-skeleton-bar.wide { width: 85% }
-.bc-badge.active { background: var(--os-mint); color: var(--os-dot-good) }
-.bc-dot.connected { background: var(--os-dot-good) }
-.bc-sub-tab.active { color: var(--os-ink); border-bottom-color: var(--os-ink) }
 .tc-trip-chip.is-active { background: var(--os-inset); border-color: var(--os-ink); color: var(--os-ink); font-weight: 700; --on: var(--os-tile) }
 .tc-trip-form .form-group { margin-bottom: 0; min-width: 0 }
 .tc-pending-count.is-empty { display: none }
@@ -355,8 +352,7 @@ tbody.sys-long-list > tr { content-visibility: auto; contain-intrinsic-size: aut
 .ps-payout-form .form-group { margin-bottom: 0 }
 .ps-payout-preview.is-warn { color: var(--os-text-warn); background: var(--os-apricot);}
 .manual-link-hint.strong { background: var(--os-apricot); color: var(--os-text-warn) }
-.bc-order-automation .toggle-row, .notif-device-fold .toggle-row { margin-top: 0 }
-.bc-gap-copy .pill { align-self: flex-start; margin-top: 2px }
+.notif-device-fold .toggle-row { margin-top: 0 }
 .inv-disc-readout.is-warn { color: var(--os-text-warn) }
 .sc-empty .e-icon { color: var(--os-text-good) }
 @media (max-width: 768px) {
@@ -366,7 +362,6 @@ tbody.sys-long-list > tr { content-visibility: auto; contain-intrinsic-size: aut
   .tab-panel .card-actions { flex-direction: column; align-items: stretch; gap: 8px }
   .has-phone-seg > .phone-seg { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px }
 }
-.ship-queue-card.is-empty { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--os-muted) }
 .card-x:hover { color: var(--os-ink); background: var(--os-tile) }
 .cp-ready-head .card-x { margin-left: auto }
 .tc-rule-add .form-group { margin-bottom: 0 }
@@ -511,7 +506,6 @@ tbody.sys-long-list > tr { content-visibility: auto; contain-intrinsic-size: aut
 @media (prefers-reduced-motion: reduce) {
   .tip[data-tip]:hover::after, .tip[data-tip]:focus-visible::after { animation: none }
 }
-.ship-queue-card.is-empty > span:first-child { color: var(--os-text-good); font-weight: 700 }
 @media (max-width: 768px) {
   .tab-panel :is(input:not([type=checkbox]):not([type=radio]), select, textarea) { min-width: 0 }
   :where(.tab-panel :is(input:not([type=checkbox]):not([type=radio]), select, textarea)) { max-width: 100% }

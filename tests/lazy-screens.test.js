@@ -2,6 +2,7 @@
 // it is a separate file in the build, reached through window stubs until it
 // arrives, and must never be pulled back into the first download by a static
 // import.
+import { readScreen } from './helpers/features.js';
 import { describe, it, expect, beforeAll, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -68,10 +69,12 @@ describe('lazyFeature', () => {
 });
 
 describe('Open Call loads on demand', () => {
-  const ocSrc = read('src/features/opencall.js');
-  const exported = ocSrc.slice(ocSrc.lastIndexOf('\nexport {'))
-    .replace(/^[\s\S]*?\{/, '').replace(/\}[\s\S]*$/, '')
-    .split(',').map(s => s.trim()).filter(Boolean);
+  const ocSrc = readScreen('opencall');
+  const entry = read('src/features/opencall.js');
+  const exported = [
+    ...[...entry.matchAll(/^export \{([^}]*)\}/gm)].flatMap((m) => m[1].split(',').map(s => s.trim()).filter(Boolean)),
+    ...[...entry.matchAll(/^export (?:async )?function (\w+)/gm)].map((m) => m[1]),
+  ];
 
   it('has a window stub for every function the module exports, and nothing else', () => {
     expect([...OPEN_CALL_EXPORTS].sort()).toEqual([...exported].sort());

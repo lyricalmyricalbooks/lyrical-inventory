@@ -11,6 +11,7 @@ import {
   _reconMarkRecorded, _reconRecordedChargeIds, classifyStripePayment, fetchStripePaymentsForReconcile, resolveStripeRate,
 } from './stripe-payments.js';
 import { taxCentre } from './taxcentre-door.js';
+import { applyOne } from './website-orders.js';
 import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { confirmDialog } from '../lib/modal.js';
@@ -354,11 +355,11 @@ function _reconNeedCard(p, c) {
     </div>`;
   }
 
-  // Big Cartel order that was scanned but not yet applied → one-click apply.
+  // An order the email scan found but that is not in the books yet → one-click apply.
   if (c.kind === 'bigcartel' && c.scanned) {
     return `<div class="sp-need" data-recon-id="${idSafe}">
       ${head(`<span class="sp-pill is-green">Big Cartel ${escapeHtml(c.ref)}</span>`)}
-      <div class="sp-need-actions"><button type="button" class="btn sp-primary" ${on.click('reconcileApplyBigCartel', String(idSafe))}>Apply order</button>${_reconDismissBtn(idSafe)}</div>
+      <div class="sp-need-actions"><button type="button" class="btn sp-primary" ${on.click('reconcileApplyOrder', String(idSafe))}>Apply order</button>${_reconDismissBtn(idSafe)}</div>
     </div>`;
   }
 
@@ -868,6 +869,23 @@ async function reconcileUndo(idSafe) {
   renderReconcile();
 }
 
+/** A card payment for an order the email scan found: put that order in the books. */
+function reconcileApplyOrder(idSafe) {
+  const p = _reconFindPayment(idSafe);
+  if (!p) return;
+  const c = classifyStripePayment(p);
+  if (c.scanned) {
+    applyOne(c.scanned.id);
+    const mem = getReconMemory();
+    mem.recorded[p.id] = { bookId: c.scanned.bookId || '', num: c.ref, at: Date.now() };
+    saveReconMemory(mem);
+    _reconSession.logged++;
+    renderReconcile();
+  } else {
+    showToast('Order not found in scan — record it manually below', 'warn');
+  }
+}
+
 /** The buttons drawn with data-action; main.js registers them at start-up. */
 const paymentsListActions = {
   'recon.confirmReady': () => reconConfirmReady(),
@@ -878,14 +896,13 @@ const paymentsListActions = {
 };
 
 export {
-  _reconFindPayment,
-  _reconSession,
   paymentsListActions,
   reconCancelKey,
   reconClearFilters,
   reconEditKey,
   reconOnFilter,
   reconUpdateDefaults,
+  reconcileApplyOrder,
   reconcileDismiss,
   reconcileOpenInvoice,
   reconcileRecordSale,

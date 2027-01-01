@@ -113,7 +113,7 @@
 </script>
 
 </head>
-<body class="bc-off">
+<body>
 <!-- Line icons: one 2px stroke set in currentColor, so they take the ink, paper or
      flare of whatever they sit on and follow night mode without their own colours. -->
 <svg class="ic-sprite" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
@@ -140,7 +140,6 @@
   <symbol id="ic-qr" viewBox="0 0 24 24"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3M21 21v.01M12 7v3a2 2 0 0 1-2 2H7M3 12h.01M12 3h.01M12 16v.01M16 12h1M21 12v.01M12 21v-1"/></symbol>
   <symbol id="ic-analytics" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/></symbol>
   <symbol id="ic-sheets" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18M3 15h18M9 9v12M15 9v12"/></symbol>
-  <symbol id="ic-bigcartel" viewBox="0 0 24 24"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/></symbol>
   <symbol id="ic-settings" viewBox="0 0 24 24"><path d="M20 7h-9M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></symbol>
   <symbol id="ic-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01"/></symbol>
   <symbol id="ic-pencil" viewBox="0 0 24 24"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/></symbol>
@@ -287,7 +286,6 @@
   <div class="o3-grouplabel">Orders and shipping</div>
   <nav class="pub-nav" aria-label="Orders and shipping">
     <button type="button" class="snav" title="Website orders" data-action='["switchTab","website"]'><span class="snav-ic" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-orders"/></svg></span><span class="snav-label">Website orders</span></button>
-    <button type="button" class="snav" id="sidebar-bigcartel-btn" title="Big Cartel" data-action='["switchTab","bigcartel"]'><span class="snav-ic" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-bigcartel"/></svg></span><span class="snav-label">Big Cartel</span><span class="bc-gap-badge pill red" aria-label="orders missing from your ledger" hidden></span><span class="health-badge" data-health-badge="bigcartel" aria-label="Big Cartel is not answering" hidden></span></button>
     <button type="button" class="snav" title="Shipping" data-action='["switchTab","shipping"]'><span class="snav-ic" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-shipping"/></svg></span><span class="snav-label">Shipping</span></button>
   </nav>
 
@@ -540,7 +538,6 @@
   <button class="tab-btn" data-action='["switchTab","myqr"]' id="myqr-tab-btn" style="display:none;"><span class="lead-emoji" aria-hidden="true">📲 </span>My QR Code</button>
   <button class="tab-btn" id="help-tab-btn" data-action='["switchTab","help"]'><span class="lead-emoji" aria-hidden="true">❓ </span>Help</button>
   <button class="tab-btn" id="shipping-tab-btn" data-action='["switchTab","shipping"]'><span class="lead-emoji" aria-hidden="true">📦 </span>Shipping Rates</button>
-  <button class="tab-btn" id="bigcartel-tab-btn" data-action='["switchTab","bigcartel"]'>Big Cartel<span class="bc-gap-badge pill red" aria-label="orders missing from your ledger" hidden></span><span class="health-badge" data-health-badge="bigcartel" aria-label="Big Cartel is not answering" hidden></span></button>
   <span class="tab-author" id="tab-author"></span>
   <span class="tab-updated" id="tab-updated"></span>
 </nav>
@@ -1202,15 +1199,6 @@
          setWebScanning() swaps it for shimmer placeholders while Gmail is being
          read; the markup below is the pre-first-render state, written out so a
          cold open shows the real box rather than an empty band. -->
-    <!-- The Gmail scan cannot see an order whose confirmation email was filtered,
-         deleted, or older than the scan window. This strip is how the storefront
-         gets to contradict it: renderBigCartelGapBadge() reveals it whenever the
-         Big Cartel check finds a sale with no ledger row behind it. -->
-    <div class="bc-gap-strip" id="web-bc-gap-strip" role="status" hidden>
-      <span class="bc-gap-strip-icon" aria-hidden="true">⚠️</span>
-      <span id="web-bc-gap-strip-text">Some Big Cartel orders are not in your ledger.</span>
-      <button class="btn sm" type="button" data-action="nav.tab" data-go="bigcartel">Review them</button>
-    </div>
     <div class="web-orders-status sys-container" id="web-orders-status" aria-label="Order scan status">
       <div class="web-stat web-stat-live"><span class="web-stat-label">Ready to apply</span><strong class="web-stat-value">0</strong><span class="web-stat-sub">Nothing waiting on you</span></div>
       <div class="web-stat web-stat-live"><span class="web-stat-label">Already applied</span><strong class="web-stat-value">0</strong><span class="web-stat-sub">None recorded from this scan</span></div>
@@ -3298,160 +3286,6 @@
   </div> <!-- /#recp-sec-email-import -->
 </div> <!-- /#tab-receipts -->
 
-<!-- BIG CARTEL DASHBOARD -->
-<div class="tab-panel" id="tab-bigcartel" style="display:none;">
-  <div class="row-between" style="margin-bottom:0.5rem;">
-    <div class="section-hed"><span class="lead-emoji" aria-hidden="true">🏪 </span>Big Cartel Sync & Dashboard</div>
-    <div class="bc-connection-status">
-      <div id="bc-status-dot" class="bc-dot disconnected"></div>
-      <span id="bc-status-text">Disconnected</span>
-    </div>
-  </div>
-  <div style="font-size:13px;color:var(--os-muted);margin-bottom:1.5rem;">Configure your Big Cartel merchant API credentials, test the connection, and view your store products and orders in real-time.</div>
-
-  <!-- API Connection Card -->
-  <div class="card" style="margin-bottom:1.5rem; padding: 1.25rem 1.5rem;">
-    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:12px; align-items:flex-end;">
-      <div class="form-group" style="margin:0;">
-        <label for="bc-subdomain">Store Subdomain</label>
-        <input type="text" id="bc-subdomain" placeholder="my-store-name" style="padding:6px 12px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-ground); outline:none;">
-        <div class="bc-field-hint">The first part of your store address. If your store is my-store.bigcartel.com, type my-store.</div>
-      </div>
-      <div class="form-group" style="margin:0;">
-        <label for="bc-username">API Username / Login</label>
-        <input type="text" id="bc-username" placeholder="Subdomain or Username" style="padding:6px 12px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-ground); outline:none;">
-        <div class="bc-field-hint">The username you sign in to Big Cartel with.</div>
-      </div>
-      <div class="form-group" style="margin:0;">
-        <label for="bc-password">API Password / Token</label>
-        <input type="password" id="bc-password" placeholder="Paste your token here" autocomplete="off" style="padding:6px 12px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-ground); outline:none;">
-        <div class="bc-field-hint">The API token from your Big Cartel account. It is shown as dots.</div>
-      </div>
-      <div class="phone-connection-actions" style="display:flex; gap:8px;">
-        <button id="bc-test-btn" class="btn sm" data-action='["testBigCartelConnection"]' style="flex:1;">Test Connection</button>
-        <button id="bc-save-btn" class="btn gold sm" data-action='["saveBigCartelSettings"]' style="flex:1;">Save Settings</button>
-      </div>
-      <div class="bc-stop-row">
-        <button type="button" class="btn sm" data-action="bigcartel.stop">Stop using Big Cartel</button>
-        <span class="bc-stop-hint">For a shop that no longer sells there. Past orders stay in your history.</span>
-      </div>
-    </div>
-  </div>
-
-  <!-- Store Details (initially hidden) -->
-  <div id="bc-store-card" class="card" style="display:none; margin-bottom:1.5rem; ">
-    <div style="font-size:12.5px; font-weight:700; color:var(--os-ink); margin-bottom:12px; display:flex; align-items:center; gap:6px;">
-      <span>🔌</span> Connected Store Info
-    </div>
-    <div class="bc-details-grid">
-      <div class="bc-detail-card">
-        <div class="bc-detail-label">Store Name</div>
-        <div id="bc-store-name" class="bc-detail-val">—</div>
-      </div>
-      <div class="bc-detail-card">
-        <div class="bc-detail-label">Plan</div>
-        <div id="bc-store-plan" class="bc-detail-val" style="display:flex; align-items:center; height:24px;">—</div>
-      </div>
-      <div class="bc-detail-card">
-        <div class="bc-detail-label">Currency</div>
-        <div id="bc-store-currency" class="bc-detail-val">—</div>
-      </div>
-      <div class="bc-detail-card">
-        <div class="bc-detail-label">Contact Email</div>
-        <div id="bc-store-email" class="bc-detail-val">—</div>
-      </div>
-    </div>
-    <div style="font-size:12.5px; color:var(--os-muted); display:flex; align-items:center; gap:4px;">
-      Store Link: <a id="bc-store-url" href="#" target="_blank" style="color:var(--os-ink); font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:3px;">— <span style="font-size:12.5px;">↗</span></a>
-    </div>
-  </div>
-
-  <!-- Dashboard Navigation Sub-tabs -->
-  <div id="bc-dashboard-content" style="display:none;">
-
-    <!-- ORDERS THE LEDGER NEVER RECEIVED
-         The storefront is the record of what actually sold. Anything here is a
-         sale the app has never seen: no history row, no stock deducted, and
-         nothing for a paid shipping label to attach to. -->
-    <div class="card bc-gap-panel" id="bc-gap-panel" style="margin-bottom:1.5rem;">
-      <div class="bc-gap-head">
-        <div>
-          <div class="section-hed" style="margin:0;"><span class="lead-emoji" aria-hidden="true">📥 </span>Missing from your ledger</div>
-          <div class="bc-gap-summary" id="bc-gap-summary">Not checked yet.</div>
-        </div>
-        <div class="bc-gap-head-actions">
-          <button class="btn sm" type="button" id="bc-gap-collapse-btn" data-action='["toggleBigCartelGapPanel"]' aria-controls="bc-gap-list" aria-expanded="true">Hide list</button>
-          <button class="btn sm" type="button" data-action='["restoreBigCartelGaps"]' title="Put every order you set aside back in this list">Show set aside</button>
-          <button class="btn gold sm" type="button" id="bc-gap-check-btn" data-action='["checkBigCartelLedgerGaps"]'>Check for missing orders</button>
-          <button class="card-x" type="button" data-action='["dismissAllBigCartelGaps"]' aria-label="Set every order in this list aside" title="Clear the whole list — “Show set aside” brings it back">✕</button>
-        </div>
-      </div>
-      <!-- What happens to a new order without anyone pressing anything.
-           Wired in features/bigcartel.js (handleNewBigCartelOrders). -->
-      <div class="bc-order-automation">
-        <label class="toggle-row">
-          <span class="switch"><input type="checkbox" id="bc-auto-record-cb" checked data-on-change='["toggleBigCartelAutoRecord"]'><span class="track"></span></span>
-          <span><span class="toggle-title">Record new orders automatically</span><span class="field-note" style="display:block;margin-top:2px;">When an order names one of your books, the sale goes into your ledger and the stock comes off as soon as it’s spotted. Anything unclear waits in this list for you.</span></span>
-        </label>
-        <label class="toggle-row">
-          <span class="switch"><input type="checkbox" id="bc-order-notify-cb" data-device-notify="orders" data-on-change='["toggleBigCartelOrderNotify"]'><span class="track"></span></span>
-          <span><span class="toggle-title">Notify me on this device about new orders and shipped parcels</span><span class="field-note" id="bc-order-notify-note" data-device-notify-note="orders" style="display:block;margin-top:2px;"></span></span>
-        </label>
-      </div>
-      <div class="bc-gap-list" id="bc-gap-list"></div>
-      <div id="bc-gap-repairs-wrap" hidden>
-        <div class="section-hed" style="margin:1.25rem 0 .5rem;"><span class="lead-emoji" aria-hidden="true">🔧 </span>Orders recorded under a placeholder number</div>
-        <div style="font-size:13px;color:var(--os-muted);margin-bottom:.75rem;">These sales were added from a shipping label before the storefront could be consulted, so they carry an invented order number. Giving each one its real number keeps a single record per sale.</div>
-        <div class="bc-gap-list" id="bc-gap-repairs"></div>
-      </div>
-    </div>
-
-    <div class="bc-sub-nav">
-      <button class="bc-sub-tab active" id="bc-btn-subtab-products" data-action='["switchBigCartelSubTab","products"]'>📚 Store Products</button>
-      <button class="bc-sub-tab" id="bc-btn-subtab-orders" data-action='["switchBigCartelSubTab","orders"]'>🛍 Recent Orders</button>
-    </div>
-
-    <!-- PRODUCTS TAB -->
-    <div id="bc-sec-products" style="display:block;">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
-        <span style="font-size:14px; font-weight:600; color:var(--os-second);">Catalog Products on Big Cartel</span>
-        <button class="btn sm" data-action='["loadBigCartelData"]'>Refresh Products</button>
-      </div>
-      <div id="bc-products-grid" class="bc-grid">
-        <!-- Rendered by JS -->
-      </div>
-    </div>
-
-    <!-- ORDERS TAB -->
-    <div id="bc-sec-orders" style="display:none;">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
-        <span style="font-size:14px; font-weight:600; color:var(--os-second);">Recent Orders</span>
-        <button class="btn sm" data-action='["loadBigCartelData"]'>Refresh Orders</button>
-      </div>
-      <div class="tbl-wrap">
-        <table class="tbl">
-          <thead>
-            <tr>
-              <th>Order ID</th>
-              <th>Date</th>
-              <th>Customer</th>
-              <th>Items</th>
-              <th class="r">Tax</th>
-              <th class="r">Shipping (CAD)</th>
-              <th class="r">Total</th>
-              <th>Status</th>
-              <th class="r">Actions</th>
-            </tr>
-          </thead>
-          <tbody id="bc-orders-list">
-            <!-- Rendered by JS -->
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </div>
-</div>
-
 <!-- SHIPPING RATES CALCULATOR -->
 <div class="tab-panel" id="tab-shipping" style="display:none;">
   <div class="sec-head">
@@ -3487,8 +3321,6 @@
   <div class="shipping-grid">
     <!-- Form Side -->
     <div class="shipping-form-container" style="overflow:visible;">
-      <!-- Big Cartel orders waiting for a parcel (filled by renderBigCartelShipQueue) -->
-      <div id="ship-bc-queue"></div>
       <!-- Prefill presets -->
       <div class="card ship-prefills-card" style="margin-bottom:1.25rem; position:relative; z-index:10; overflow:visible;">
         <div style="font-size:12.5px; font-weight:700; color:var(--os-muted); margin-bottom:8px;">Quick Pre-fills</div>
@@ -3516,7 +3348,6 @@
                 </div>
                 <div class="custom-dest-chips" id="custom-ship-dest-chips">
                   <button type="button" class="dest-chip active" data-cat="all" data-action='["setShippoDestCategoryFilter","all","$event"]'>All</button>
-                  <button type="button" class="dest-chip" data-cat="bc" data-action='["setShippoDestCategoryFilter","bc","$event"]'><span class="lead-emoji" aria-hidden="true">🛒 </span>Big Cartel</button>
                   <button type="button" class="dest-chip" data-cat="stores" data-action='["setShippoDestCategoryFilter","stores","$event"]'><span class="lead-emoji" aria-hidden="true">🏬 </span>Stores</button>
                   <button type="button" class="dest-chip" data-cat="orders" data-action='["setShippoDestCategoryFilter","orders","$event"]'><span class="lead-emoji" aria-hidden="true">📦 </span>Orders</button>
                 </div>
@@ -3526,7 +3357,6 @@
             <!-- Hidden native select for form handlers & tests -->
             <select id="ship-prefill-dest" data-on-change='["onShippoPreFillDestChange"]' style="display:none;">
               <option value="">— Select an address —</option>
-              <optgroup label="Big Cartel Web Orders" id="ship-prefill-bc-group"></optgroup>
               <optgroup label="Consignment Stores" id="ship-prefill-stores-group"></optgroup>
               <optgroup label="Recent Ledger Orders" id="ship-prefill-orders-group"></optgroup>
             </select>
@@ -5052,34 +4882,6 @@
 </div><!-- /#pw-app -->
 
 <!-- MODALS -->
-<!-- BIG CARTEL RECIPIENT ADDRESS PREVIEW MODAL -->
-<div class="overlay" id="m-bc-address-preview" style="display:none;">
-  <div class="modal" role="dialog" aria-modal="true" style="max-width:480px;">
-    <div class="modal-title">
-      <div class="modal-title-left">
-        <span class="modal-title-badge" aria-hidden="true">📦</span>
-        <span>Shipping address</span>
-      </div>
-      <button type="button" class="btn tx modal-close-btn" data-action='["attemptCloseModal","bc-address-preview"]' aria-label="Close dialog" title="Close (Esc)">✕</button>
-    </div>
-    <div class="ad-order" id="bc-addr-order-subtitle">Order details</div>
-
-    <div class="ad-label">
-      <div class="ad-name" id="bc-addr-name">—</div>
-      <div class="ad-lines" id="bc-addr-lines">—</div>
-      <div class="ad-contact">
-        <div id="bc-addr-phone">Phone: —</div>
-        <div id="bc-addr-email">Email: —</div>
-      </div>
-    </div>
-
-    <div class="modal-footer">
-      <button class="btn" id="bc-addr-copy-btn"><span class="lead-emoji" aria-hidden="true">📋 </span>Copy address</button>
-      <button class="btn gold" id="bc-addr-ship-btn"><span class="lead-emoji" aria-hidden="true">📦 </span>Open in Shipping</button>
-    </div>
-  </div>
-</div>
-
 <div class="overlay" id="m-add-store" style="display:none;"><div class="modal" role="dialog" aria-modal="true">
   <div class="modal-title">
     <div class="modal-title-left">
@@ -6571,27 +6373,7 @@
      catch would be no notification at all. -->
 <div class="app-alert-region" id="app-alert-region">
 
-<!-- Raised by showNewOrderAlert() in features/bigcartel.js whenever the
-     storefront watch finds a sale the app has not seen before. -->
-<div class="app-alert new-order-alert" id="new-order-alert" hidden role="status" aria-live="polite">
-  <span class="new-order-alert-ico" aria-hidden="true">🛒</span>
-  <div class="new-order-alert-body">
-    <span class="new-order-alert-title" id="new-order-alert-title">New order</span>
-    <span class="new-order-alert-detail" id="new-order-alert-detail"></span>
-    <div class="new-order-alert-actions">
-      <button type="button" class="btn gold sm" id="new-order-alert-ship"
-              data-action='["shipNewOrderFromAlert","$event"]'><span class="lead-emoji" aria-hidden="true">📦 </span>Ship it</button>
-      <button type="button" class="btn sm" id="new-order-alert-record"
-              data-action='["recordNewOrderFromAlert","$event"]'>Record it</button>
-      <button type="button" class="btn sm" id="new-order-alert-review"
-              data-action='["reviewNewOrdersFromAlert","$event"]'>Review orders</button>
-    </div>
-  </div>
-  <button type="button" class="new-order-alert-close" id="new-order-alert-close"
-          data-action='["dismissNewOrderAlert","$event"]' aria-label="Dismiss new order notification">✕</button>
-</div>
-
-<!-- Everything else with news, rendered by lib/app-alert.js. Currently the
+<!-- The cards, rendered by lib/app-alert.js. Currently the
      Shippo label watch; keyed entries, so a check that repeats every few
      minutes updates what it already said rather than stacking another card. -->
 <div id="app-alert-stack" hidden></div>

@@ -3,10 +3,8 @@
 import { askScript } from '../data/sheet-script.js';
 import { orderLines } from '../core/order-lookup.js';
 import { applyConfidentShippingLinks, knownImportedPostageRefs } from './postage-links.js';
-import { websiteLedgerRows } from './shipping-followups.js';
-import { getShippingReconciliationOrders, postageExpenses } from './shipping-orders.js';
+import { getShippingReconciliationOrders } from './shipping-orders.js';
 import { pushAppAlert } from '../lib/app-alert.js';
-import { bigCartelTrackingByOrder, shipmentDate, trackingToStamp } from '../lib/bigcartel-tracking.js';
 import {
   resolveListShipmentsEndpoint, resolveShipmentDetailsEndpoint, resolveShipmentPriceEndpoint,
   resolveShipmentReceiptEndpoint,
@@ -20,8 +18,7 @@ import {
   buildPostageExpense, mergePostageCandidates, needsAmount, normalizeCanadaPostShipment, normalizeShippingEmail,
   postageCandidateRef, postageTrackingIndex,
 } from '../lib/postage-intake.js';
-import { normalizeTrackingNumber } from '../lib/postage-matching.js';
-import { parseShippingEmail, shippingEmailQuery, trackingEmailQuery } from '../lib/shipping-email.js';
+import { parseShippingEmail, shippingEmailQuery } from '../lib/shipping-email.js';
 import {
   isUnresolvedShippoPostage, normalizeShippingOrderNumber, reconcileShippingExpense,
 } from '../lib/shipping-reconciliation.js';
@@ -90,16 +87,7 @@ function writeCpSweepStamp(at) {
 }
 
 /** `YYYYMMDD`, the only date format Get Shipments accepts. */
-// Set when Big Cartel names a tracking number older than the normal look-back,
-// so the next sweep reaches back far enough to find that label. Cleared after.
-let _cpSweepReachBackTo = 0;
-const CP_SWEEP_MAX_REACH_DAYS = 60;
-
 function cpSweepFromDate() {
-  if (_cpSweepReachBackTo) {
-    const floor = Date.now() - CP_SWEEP_MAX_REACH_DAYS * 86400000;
-    return new Date(Math.max(floor, _cpSweepReachBackTo - 86400000)).toISOString().slice(0, 10).replace(/-/g, '');
-  }
   const last = readCpSweepStamp();
   const from = last
     // A day of overlap, because a shipment created just before the last sweep
@@ -158,7 +146,7 @@ function cpShipmentIdsFrom(payload) {
  * Returns a count of what landed and what still needs a figure, so the caller
  * can say so once rather than per shipment.
  */
-export async function sweepCanadaPostShipments({ force = false, pins = [] } = {}) {
+export async function sweepCanadaPostShipments({ force = false } = {}) {
   const settings = TAX_CENTER.settings || {};
   const credentials = resolveCanadaPostCredentials(settings);
   const isTest = !!settings.cpTestMode;
@@ -188,17 +176,6 @@ export async function sweepCanadaPostShipments({ force = false, pins = [] } = {}
     }), credentials, isTest);
 
     const ids = cpShipmentIdsFrom(listed);
-    // Tracking numbers Big Cartel knows about but the dated listing didn't
-    // return: ask for each by number too. A website label that the list leaves
-    // out can still be found this way, and it costs only a read.
-    for (const pin of pins.slice(0, 10)) {
-      const one = await cpRead(resolveListShipmentsEndpoint({
-        customerNumber: credentials.customerNumber,
-        mobo: credentials.customerNumber,
-        trackingPin: pin,
-      }), credentials, isTest).catch(() => null);
-      cpShipmentIdsFrom(one).forEach(id => { if (!ids.includes(id)) ids.push(id); });
-    }
     const known = knownImportedPostageRefs();
     // A label already filed under another road (a Shippo label on this account).
     const tracked = postageTrackingIndex(TAX_CENTER.businessExpenses || []);
@@ -267,10 +244,7 @@ export async function sweepCanadaPostShipments({ force = false, pins = [] } = {}
       const stamped = writeTrackingBackToOrders(TAX_CENTER.businessExpenses || []);
       let savedOk = true;
       await saveTaxCenter().catch(e => { savedOk = false; console.warn('Canada Post sweep save failed', e); });
-      if (savedOk) {
-        writeCpSweepStamp(Date.now());
-        _cpSweepReachBackTo = 0;
-      }
+      if (savedOk) writeCpSweepStamp(Date.now());
       renderTaxCenter();
       screens.renderShippingAnalysisHub();
       const needsReview = TAX_CENTER.businessExpenses
@@ -281,7 +255,6 @@ export async function sweepCanadaPostShipments({ force = false, pins = [] } = {}
       return { filed, linked, blank, stamped };
     }
     writeCpSweepStamp(Date.now());
-    _cpSweepReachBackTo = 0;
     return { filed: 0, linked: 0, blank: 0, stamped: 0 };
   } catch (error) {
     console.warn('Canada Post shipment sweep failed', error);
@@ -339,93 +312,6 @@ function writeTrackingBackToOrders(expenses = []) {
 
   if (stamped) screens.renderHist();
   return stamped;
-}
-
-/**
- * Tracking numbers the owner typed into Big Cartel, put onto the matching
- * orders here.
- *
- * A label bought on canadapost.ca is found by the Canada Post sweep, but the
- * sweep could only guess its order from the name and postal code. The owner
- * types the tracking number into Big Cartel every time, so once it is on the
- * order the sweep matches the label on that number exactly, and the postage
- * cost links itself.
- *
- * Same rules as writeTrackingBackToOrders: fills a blank only, never a voided
- * row. Postage already filed but unlinked is re-checked against the new
- * numbers, and anything still not found asks Canada Post straight away.
- */
-const _bcTrackingChased = new Set();
-export async function applyBigCartelTracking(orders = [], included = []) {
-  const byOrder = bigCartelTrackingByOrder(orders, included);
-  if (!byOrder.size) return { stamped: 0, linked: 0 };
-
-  const changes = trackingToStamp(websiteLedgerRows(), byOrder, normalizeShippingOrderNumber);
-  changeOrders(changes, 'Tracking numbers added', (sale, { shipment }) => {
-    sale.trackingNumber = shipment.tracking;
-    // Lets Recent Activity say where the number came from.
-    sale.trackingSource = 'bigcartel';
-    if (shipment.trackingUrl && !sale.trackingUrl) sale.trackingUrl = shipment.trackingUrl;
-    if (!sale.shipped) {
-      sale.shipped = true;
-      sale.shippedDate = shipmentDate(shipment) || sale.shippedDate || today();
-    }
-  });
-  if (changes.length) screens.renderHist();
-
-  // Re-check postage already filed against the new numbers: a label that sat
-  // in "needs review" because the name didn't match now has an exact key.
-  const fresh = new Set(changes.map(c => c.shipment.tracking));
-  let linked = 0;
-  if (fresh.size) {
-    const orders = getShippingReconciliationOrders();
-    postageExpenses().forEach(expense => {
-      if (!isUnresolvedShippoPostage(expense)) return;
-      if (!fresh.has(normalizeTrackingNumber(expense.trackingNumber))) return;
-      Object.assign(expense, reconcileShippingExpense({
-        recipientName: expense.recipientName,
-        recipientPostal: expense.recipientPostal,
-        trackingNumber: expense.trackingNumber,
-        date: expense.date,
-      }, orders));
-    });
-    linked = applyConfidentShippingLinks();
-    if (linked) {
-      await saveTaxCenter().catch(e => console.warn('Big Cartel tracking link save failed', e));
-      screens.renderShippingAnalysisHub();
-    }
-  }
-
-  // Any number with no postage behind it yet: ask Canada Post now rather than
-  // in up to half an hour, reaching back to the oldest one.
-  const filedTracking = new Set(postageExpenses().map(e => normalizeTrackingNumber(e.trackingNumber)).filter(Boolean));
-  // Each number is chased once per visit, so a parcel sent another way (not on
-  // this Canada Post account) doesn't trigger a Canada Post check every refresh.
-  const missing = changes.filter(c => !filedTracking.has(c.shipment.tracking) && !_bcTrackingChased.has(c.shipment.tracking));
-  missing.forEach(c => _bcTrackingChased.add(c.shipment.tracking));
-  if (missing.length) {
-    const oldest = Math.min(...missing.map(c => Date.parse(c.shipment.shippedAt) || Date.now()));
-    _cpSweepReachBackTo = oldest;
-    const pins = missing.map(c => c.shipment.tracking);
-    // Two independent places to find the cost: Canada Post's record of the
-    // label, and its receipt email. Whichever answers first files it; the other
-    // sees the tracking number already on the books and skips it.
-    sweepCanadaPostShipments({ force: true, pins })
-      .finally(() => sweepShippingEmails({ force: true, pins }))
-      .catch(() => {});
-  }
-
-  if (changes.length) {
-    screens.renderCustomShippoDestPicker();
-    const n = changes.length;
-    const title = `${n} order${n === 1 ? '' : 's'} marked shipped from Big Cartel`;
-    const detail = linked
-      ? `Tracking added, and ${linked} postage cost${linked === 1 ? '' : 's'} matched to ${linked === 1 ? 'its order' : 'their orders'}.`
-      : 'Tracking added. The postage cost is added once Canada Post reports the label.';
-    pushAppAlert({ id: 'bigcartel-tracking', icon: '📦', title, detail });
-    notifyDeviceShipping(title, detail, 'lm-bc-tracking');
-  }
-  return { stamped: changes.length, linked };
 }
 
 /**
@@ -533,7 +419,7 @@ export async function gmailJson(action, params) {
  * not already in the ledger under that number — which is also what stops this
  * and the Canada Post sweep filing the same Canada Post label twice.
  */
-export async function sweepShippingEmails({ force = false, pins = [] } = {}) {
+export async function sweepShippingEmails({ force = false } = {}) {
   const configured = hasBackend('gmail', sheetsUrl);
   const { online, visible } = browserWatchState();
   const due = force
@@ -559,17 +445,11 @@ export async function sweepShippingEmails({ force = false, pins = [] } = {}) {
       ? last - 86400000
       : Date.now() - EMAIL_SWEEP_COLD_START_DAYS * 86400000).toISOString().slice(0, 10);
 
-    // With tracking numbers to chase, search for those numbers in any mail
-    // from the last 60 days: the label's receipt, whoever sent it. This is a
-    // targeted look, so it leaves the regular sweep's clock alone.
-    const byPin = pins.length > 0;
-    const query = byPin
-      ? trackingEmailQuery(pins, { since: new Date(Date.now() - 60 * 86400000).toISOString().slice(0, 10) })
-      : shippingEmailQuery({ since });
+    const query = shippingEmailQuery({ since });
     const found = await gmailJson('listReceiptEmails', `limit=25&q=${encodeURIComponent(query)}`);
     const ids = (found.emails || []).map(email => cpText(email?.id)).filter(Boolean);
     if (!ids.length) {
-      if (!byPin) writeEmailSweepStamp(Date.now());
+      writeEmailSweepStamp(Date.now());
       noteIntegrationSuccess('shipping-email');
       return { filed: 0, linked: 0, blank: 0, stamped: 0 };
     }
@@ -619,7 +499,7 @@ export async function sweepShippingEmails({ force = false, pins = [] } = {}) {
       if (needsAmount(candidate)) blank++;
     });
 
-    if (!byPin) writeEmailSweepStamp(Date.now());
+    writeEmailSweepStamp(Date.now());
     noteIntegrationSuccess('shipping-email');
 
     if (filed) {

@@ -2,12 +2,9 @@
 // in from.
 import { BOOKS, getAllStores, states } from '../core/store.js';
 import { dismissAddressVerification } from './address-check.js';
-import { extractBigCartelAddress, getBigCartelIncluded, getBigCartelOrders } from './bigcartel.js';
 import { renderShippoIncotermHint, renderZonosDutyCard } from './customs.js';
 import { websiteLedgerRows } from './shipping-followups.js';
 import { getFallbackShippingPhone } from './shipping-orders.js';
-import { setLastBoughtLabel } from './shipping-form.js';
-import { bigCartelOrderLines, bigCartelOrderNumber } from '../lib/bigcartel-ledger-gap.js';
 import { normalizeCountryCode, resolveCountryCode } from '../lib/countries.js';
 import { draw } from '../lib/draw.js';
 import { folioIconFor } from '../lib/folio-icons.js';
@@ -16,12 +13,8 @@ import { withAutoLocalPickup } from '../lib/local-pickup.js';
 import { _prefersReducedMotion } from '../lib/modal.js';
 import { describeParcelPlan, orderParcelPlan, parcelLinesFromLedgerEntry } from '../lib/order-parcel-prefill.js';
 import { storageRead } from '../data/device.js';
-import {
-  bigCartelShipQueue, nextOrderToShip, ordersStillToShip, queueCardClosed, shippedOrderNumbers, storefrontSaysShipped,
-  waitingPhrase,
-} from '../lib/ship-queue.js';
+import { nextOrderToShip, ordersStillToShip, shippedOrderNumbers } from '../lib/ship-queue.js';
 import { normalizeShippingOrderNumber } from '../lib/shipping-reconciliation.js';
-import { storeReversal } from '../lib/store-reversals.js';
 import { isWebsiteFulfilled } from '../lib/website-link.js';
 import { now, on } from '../lib/actions.js';
 import { today } from '../lib/calendar-day.js';
@@ -77,36 +70,7 @@ function renderCustomShippoDestPicker() {
 
   const items = [];
 
-  // 1. Big Cartel Orders
-  const bcOrders = getBigCartelOrders();
-
-  const bcIncluded = getBigCartelIncluded();
-
-  bcOrders.forEach(o => {
-    const addrObj = extractBigCartelAddress(o, o.id, bcIncluded);
-    // The order's books travel with its address, so one pick fills the whole
-    // form rather than just the half of it that says where the parcel goes.
-    const parcelLines = bigCartelOrderLines(o, bcIncluded, BOOKS);
-
-    items.push({
-      category: 'bc',
-      catLabel: 'Big Cartel',
-      icon: '🛒',
-      title: `Order #${o.id} · ${addrObj.name}`,
-      sub: `${addrObj.street1 ? addrObj.street1 + ', ' : ''}${addrObj.city || 'Local'}${addrObj.state ? ', ' + addrObj.state : ''} ${addrObj.country}`,
-      parcelSummary: describeParcelPlan(orderParcelPlan(parcelLines, BOOKS)),
-      value: JSON.stringify({ ...addrObj, parcelLines }),
-      orderNumber: o.id,
-      placedAt: Date.parse(o.attributes?.created_at || '') || 0,
-      storefrontShipped: storefrontSaysShipped(o),
-      // Cancelled or refunded in the store: nothing to send.
-      skipQueue: Boolean(storeReversal(o)),
-      missingPhone: !getFallbackShippingPhone(addrObj.phone),
-      searchText: `order #${o.id} ${addrObj.name} ${addrObj.city} ${addrObj.state} ${addrObj.country} ${addrObj.street1}`.toLowerCase()
-    });
-  });
-
-  // 2. Consignment Stores
+  // 1. Consignment stores
   const stores = typeof getAllStores === 'function' ? getAllStores() : [];
   stores.forEach(st => {
     const addrObj = storeShippingAddress(st);
@@ -124,7 +88,7 @@ function renderCustomShippoDestPicker() {
     });
   });
 
-  // 3. Ledger Orders
+  // 2. Orders in the books
   const recentOrders = typeof getRecentShippingOrders === 'function' ? getRecentShippingOrders() : [];
   recentOrders.slice(0, 20).forEach(h => {
     const parcelLines = recentOrderParcelLines(h);
@@ -155,18 +119,16 @@ function renderCustomShippoDestPicker() {
   const hiddenNums = hiddenQueueOrders();
   items.forEach(item => {
     const num = normalizeShippingOrderNumber(item.orderNumber);
-    item.shipped = Boolean(item.storefrontShipped || (num && shipped.has(num)));
+    item.shipped = Boolean(num && shipped.has(num));
     if (num && (pickups.has(num) || hiddenNums.has(num))) item.skipQueue = true;
     if (item.websiteOrder) item.skipQueue = true;
   });
-  // Big Cartel orders waiting to ship come first, oldest at the top, so the
-  // picker and "Ship next order" follow the same queue as the Ready to ship card.
+  // Orders waiting to ship come first, so the top of the list is the next parcel.
   const rank = item => {
-    if (item.shipped || item.skipQueue) return 3;
-    if (item.category === 'bc') return 0;
-    return item.orderNumber ? 1 : 2;
+    if (item.shipped || item.skipQueue) return 2;
+    return item.orderNumber ? 0 : 1;
   };
-  items.sort((a, b) => rank(a) - rank(b) || (rank(a) === 0 ? (a.placedAt || Infinity) - (b.placedAt || Infinity) : 0));
+  items.sort((a, b) => rank(a) - rank(b));
 
   _shippoDestMasterList = items;
 
@@ -179,7 +141,6 @@ function renderCustomShippoDestPicker() {
   }
 
   filterShippoDestMenu();
-  renderBigCartelShipQueue();
 }
 
 /** Ledger orders marked (or recognised) as picked up in person — no parcel. */
@@ -192,175 +153,32 @@ function localPickupOrderNumbers() {
   return out;
 }
 
-/** Big Cartel orders still waiting for a parcel, oldest first. */
-function getBigCartelShipQueue() {
-  return bigCartelShipQueue(getBigCartelOrders(), {
-    shipped: shippedOrderNumbers(websiteLedgerRows(), normalizeShippingOrderNumber),
-    pickups: localPickupOrderNumbers(),
-    orderNumber: order => normalizeShippingOrderNumber(order.id) || bigCartelOrderNumber(order),
-    reversed: order => Boolean(storeReversal(order)),
-    normalize: normalizeShippingOrderNumber,
-    hidden: hiddenQueueOrders(),
-  });
-}
-
-// Orders the owner removed from "Ready to ship" (sent some other way, or not
+// Orders the owner took off the list of parcels to send (sent some other way, or not
 // being sent). Kept in settings so it follows them to every device.
 function hiddenQueueOrders() {
   return new Set(Object.keys(TAX_CENTER.settings?.shipQueueHidden || {}));
 }
 
-function saveShipQueueSettings() {
+function saveHiddenOrders(hidden) {
+  if (!TAX_CENTER.settings) TAX_CENTER.settings = {};
+  TAX_CENTER.settings.shipQueueHidden = hidden;
   saveTaxCenter().catch(e => console.warn('Could not save the shipping queue choice', e));
+  renderCustomShippoDestPicker();
 }
 
-/** The X on one order: take it out of the queue (it can be put back). */
+/** Take one order off the list of parcels to send (it can be put back). */
 function hideQueuedOrder(orderNumber) {
   const num = normalizeShippingOrderNumber(orderNumber);
   if (!num) return;
-  if (!TAX_CENTER.settings) TAX_CENTER.settings = {};
-  TAX_CENTER.settings.shipQueueHidden = { ...(TAX_CENTER.settings.shipQueueHidden || {}), [num]: today() };
-  saveShipQueueSettings();
-  renderCustomShippoDestPicker();
-  showToast(`Removed ${num} from Ready to ship — "Show removed" puts it back`);
+  saveHiddenOrders({ ...(TAX_CENTER.settings?.shipQueueHidden || {}), [num]: today() });
+  showToast(`${num} no longer counts as waiting to ship`);
 }
 
-/** Undo for the X: put one removed order back in the queue. */
+/** Put one removed order back on that list. */
 function unhideQueuedOrder(orderNumber) {
-  const num = normalizeShippingOrderNumber(orderNumber);
   const hidden = { ...(TAX_CENTER.settings?.shipQueueHidden || {}) };
-  delete hidden[num];
-  TAX_CENTER.settings.shipQueueHidden = hidden;
-  saveShipQueueSettings();
-  _shipQueueShowHidden = Object.keys(hidden).length > 0 && _shipQueueShowHidden;
-  renderCustomShippoDestPicker();
-}
-
-let _shipQueueShowAll = false;
-function toggleShipQueueShowAll() {
-  _shipQueueShowAll = !_shipQueueShowAll;
-  renderBigCartelShipQueue();
-}
-
-function reopenShipQueueCard() {
-  if (!TAX_CENTER.settings) TAX_CENTER.settings = {};
-  TAX_CENTER.settings.shipQueueClosedFor = null;
-  saveShipQueueSettings();
-  renderBigCartelShipQueue();
-}
-
-/** The X on the whole card: close it until a new order comes in. */
-function closeShipQueueCard() {
-  if (!TAX_CENTER.settings) TAX_CENTER.settings = {};
-  TAX_CENTER.settings.shipQueueClosedFor = getBigCartelShipQueue().map(q => q.orderNumber);
-  saveShipQueueSettings();
-  renderBigCartelShipQueue();
-}
-
-let _shipQueueShowHidden = false;
-function toggleShipQueueHidden() {
-  _shipQueueShowHidden = !_shipQueueShowHidden;
-  renderBigCartelShipQueue();
-}
-
-function shipQueueCloseButton() {
-  return `<button class="ship-queue-x" type="button" ${on.click('closeShipQueueCard')} aria-label="Close Ready to ship" title="Close — comes back when a new order arrives">✕</button>`;
-}
-
-/** The "Show removed (n)" link and, when open, each removed order with Put back. */
-function shipQueueHiddenHtml() {
-  const hidden = Object.keys(TAX_CENTER.settings?.shipQueueHidden || {});
-  if (!hidden.length) return '';
-  const list = _shipQueueShowHidden ? `
-    <ul class="ship-queue-hidden-list">
-      ${hidden.map(num => `
-        <li><span>${escapeHtml(num)}</span>
-          <button class="btn sm tag" type="button" ${on.click('unhideQueuedOrder', String(num))}>Put back</button></li>`).join('')}
-    </ul>` : '';
-  return `
-    <button class="ship-queue-hidden-toggle" type="button" ${on.click('toggleShipQueueHidden')} aria-expanded="${_shipQueueShowHidden}">
-      ${_shipQueueShowHidden ? 'Hide removed' : `Show removed (${hidden.length})`}
-    </button>${list}`;
-}
-
-/**
- * The "Ready to ship" card at the top of the Shipping tab: every Big Cartel
- * order still waiting for a parcel, oldest first, one tap each to load it.
- */
-function renderBigCartelShipQueue() {
-  const host = $('ship-bc-queue');
-  if (!host) return;
-  const queue = getBigCartelShipQueue();
-  if (queueCardClosed(queue.map(q => q.orderNumber), TAX_CENTER.settings?.shipQueueClosedFor ?? null)) {
-    draw(host, queue.length
-      ? `<div style="margin-bottom:0.75rem;"><button class="btn sm outline" type="button" data-action="ship.reopenQueue">Show Ready to ship (${queue.length})</button></div>`
-      : '');
-    return;
-  }
-  if (!queue.length) {
-    // Only worth saying once the store is connected and has orders at all.
-    draw(host, getBigCartelOrders().length ? `
-      <div class="card ship-queue-card is-empty" role="status">
-        <span aria-hidden="true">✓</span>
-        <span class="ship-queue-empty-text"><strong>All caught up.</strong> No Big Cartel orders are waiting to ship. ${shipQueueHiddenHtml()}</span>
-        ${shipQueueCloseButton()}
-      </div>` : '');
-    return;
-  }
-  const included = getBigCartelIncluded();
-  const MAX_ROWS = 8;
-  const visibleRows = _shipQueueShowAll ? queue : queue.slice(0, MAX_ROWS);
-  const rows = visibleRows.map(({ order, orderNumber, daysWaiting }) => {
-    const addr = extractBigCartelAddress(order, order.id, included);
-    const parcel = describeParcelPlan(orderParcelPlan(bigCartelOrderLines(order, included, BOOKS), BOOKS));
-    const place = [addr.city, addr.state || addr.country].filter(Boolean).join(', ');
-    const late = daysWaiting !== null && daysWaiting >= 3;
-    return `
-      <li class="ship-queue-row">
-        <div class="ship-queue-main">
-          <strong class="ship-queue-name">${escapeHtml(addr.name || 'Customer')}</strong>
-          <span class="ship-queue-meta">${escapeHtml(orderNumber)}${place ? ` · ${escapeHtml(place)}` : ''}</span>
-          ${parcel ? `<span class="ship-queue-meta">📦 ${escapeHtml(parcel)}</span>` : ''}
-        </div>
-        ${daysWaiting !== null ? `<span class="ship-queue-wait${late ? ' is-late' : ''}">${daysWaiting <= 0 ? 'Ordered today' : `Waiting ${escapeHtml(waitingPhrase(daysWaiting))}`}</span>` : ''}
-        <button class="btn sm outline ship-queue-btn" type="button" ${on.click('shipQueuedOrder', String(orderNumber))}>Ship</button>
-        <button class="ship-queue-x" type="button" ${on.click('hideQueuedOrder', String(orderNumber))} aria-label="Remove ${escapeHtml(orderNumber)} from Ready to ship" title="Already sent or not shipping — remove from this list">✕</button>
-      </li>`;
-  }).join('');
-  const more = queue.length - MAX_ROWS;
-  draw(host, `
-    <section class="card ship-queue-card" aria-labelledby="ship-queue-title">
-      <div class="ship-queue-head">
-        <div>
-          <h3 id="ship-queue-title" class="ship-queue-title">Ready to ship</h3>
-          <p class="ship-queue-sub">${queue.length} Big Cartel order${queue.length === 1 ? ' is' : 's are'} waiting for a parcel. Oldest first.</p>
-        </div>
-        <div class="ship-queue-head-actions">
-          <button class="btn gold ship-queue-start" type="button" ${on.click('shipQueuedOrder', String(queue[0].orderNumber))}>
-            Start with the oldest <span aria-hidden="true">→</span>
-          </button>
-          ${shipQueueCloseButton()}
-        </div>
-      </div>
-      <ul class="ship-queue-list">${rows}</ul>
-      ${more > 0 ? `<p class="ship-queue-more"><button class="btn sm outline" type="button" data-action="ship.toggleQueueAll">${_shipQueueShowAll ? 'Show fewer' : `Show all ${queue.length} orders`}</button></p>` : ''}
-      <div class="ship-queue-foot">${shipQueueHiddenHtml()}</div>
-    </section>`);
-}
-
-/** Loads one queued Big Cartel order into the form: address, box and rates. */
-async function shipQueuedOrder(orderNumber) {
-  const key = normalizeShippingOrderNumber(orderNumber);
-  const idx = _shippoDestMasterList.findIndex(item => item.category === 'bc'
-    && normalizeShippingOrderNumber(item.orderNumber) === key);
-  if (idx < 0) { showToast('That order is no longer in the list — refresh Big Cartel and try again', 'warn'); return; }
-  const panel = $('cp-purchased-label-panel');
-  if (panel) { panel.innerHTML = ''; panel.style.display = 'none'; }
-  const postPanel = $('ship-post-purchase-panel');
-  if (postPanel) { postPanel.innerHTML = ''; postPanel.style.display = 'none'; }
-  setLastBoughtLabel(null);
-  $('custom-ship-dest-trigger')?.scrollIntoView({ behavior: _prefersReducedMotion() ? 'auto' : 'smooth', block: 'center' });
-  await selectShippoDestCustomItem(idx);
+  delete hidden[normalizeShippingOrderNumber(orderNumber)];
+  saveHiddenOrders(hidden);
 }
 
 function setShippoDestMenuOpenState(isOpen) {
@@ -645,7 +463,6 @@ function getRecentShippingOrders() {
 export {
   _shippoDestMasterList,
   clearShippoDestSelection,
-  closeShipQueueCard,
   filterShippoDestMenu,
   getRecentShippingOrders,
   hiddenQueueOrders,
@@ -654,17 +471,12 @@ export {
   nextOrderCardHtml,
   recentOrderParcelLines,
   recentOrderShippingAddress,
-  renderBigCartelShipQueue,
   renderCustomShippoDestPicker,
-  reopenShipQueueCard,
   selectShippoDestCustomItem,
   setShippoDestCategoryFilter,
   setShippoDestMenuOpenState,
   shipNextOrder,
-  shipQueuedOrder,
   storeShippingAddress,
   toggleShippoDestDropdown,
-  toggleShipQueueHidden,
-  toggleShipQueueShowAll,
   unhideQueuedOrder,
 };

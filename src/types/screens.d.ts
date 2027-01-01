@@ -16,13 +16,14 @@ export interface Screens {
   updateDash: typeof import('../features/dashboard.js').updateDash;
   renderPendingExpenses: typeof import('../features/expense-card.js').renderPendingExpenses;
   renderHist: typeof import('../features/history-page.js').renderHist;
+  renderOpenCall: typeof import('../features/opencall.js').renderOpenCall;
+  renderOcList: typeof import('../features/opencall-list.js').renderOcList;
   openCreateInvoice: typeof import('../features/invoices.js').openCreateInvoice;
   renderInvoices: typeof import('../features/invoices.js').renderInvoices;
   viewInvoice: typeof import('../features/invoices.js').viewInvoice;
   invoicesAwaitingReminder: typeof import('../features/payment-reminders.js').invoicesAwaitingReminder;
   sweepPaymentReminders: typeof import('../features/payment-reminders.js').sweepPaymentReminders;
   reconcileSync: typeof import('../features/payments-list.js').reconcileSync;
-  renderReconcile: typeof import('../features/payments-list.js').renderReconcile;
   renderProfitSettings: typeof import('../features/profit-settings.js').renderProfitSettings;
   renderReviewInbox: typeof import('../features/review-inbox.js').renderReviewInbox;
   refreshSettingsHome: typeof import('../features/settings-home.js').refreshSettingsHome;

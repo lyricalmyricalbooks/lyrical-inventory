@@ -113,11 +113,26 @@ One file per screen or job.
 - `author-settling.js` What happens when an author's money arrives: the sales they collected are marked received and counted as revenue, by hand or from their Stripe payment, including the two ways an author may keep part or all of a sale
 - `author-slips.js` Tax Centre › Year end › Author slips: who was paid what, which CRA slip each author gets, and what to type in its boxes
 - `backups.js` Copies of everything (Settings, Backups): the file saved to this computer once a day, the online copy made once a day, and putting everything or one book back from either
-- `bank-check.js` Bank check: QuickBooks-grade enterprise transaction feed, money-in/deposits matching, statement-cycle reconciliation with period lock, multi-condition priority rules, multi-category/book splits, manual Find Match, and audit trail. 100%…
+- `bank-check-answer-clicks.js` The buttons that answer a charge, or take its answer back
+- `bank-check-answers.js` Answering a charge: the answer, its undo, a split, a monthly bill and a found receipt
+- `bank-check-banks.js` Connecting a bank, getting its new charges, and disconnecting it
+- `bank-check-by-itself.js` What the app answers by itself, and saying yes to the rest of the month at once
+- `bank-check-details.js` The side panel of one line, and the answers to money coming in
+- `bank-check-helper.js` What the AI helper may ask of the Bank check
+- `bank-check-ledger.js` Filing the answers in the books: each charge once, deposits as income, and shop sales marked paid
+- `bank-check-month-clicks.js` The buttons of the month: moving between months, yes to all, balances and the statement check
+- `bank-check-month.js` The month on screen: what is left to answer, what was done by itself, and the check against the statement
+- `bank-check-piles.js` The lists of charges: the ones to review, the ones done and the ones set aside
+- `bank-check-rows.js` The rows of the page: one charge with its guess, its answers and its match
+- `bank-check-rules.js` The rule builder: writing, trying, ordering and removing a rule
+- `bank-check-sorting.js` Sorting the lines: what each charge and deposit looks like, and which ones the filters leave on screen
+- `bank-check-state.js` What the Bank check page is showing and the lines it holds: loading them, saving them, and which dates are on screen
+- `bank-check-table.js` The tools above the lists: filters, sorting, choosing many at once, and the files they download
+- `bank-check-view.js` Drawing the page: the top, the piles, the side panel and the banks
+- `bank-check.js` Bank check: every charge and deposit from the bank, sorted, matched to the books and closed a month at a time
 - `bank-shop-paid.js` A shop's payment matched on the Bank check also marks the consignment sales it pays for as paid, and taking the match back makes them owed again
 - `batch-shipping.js` Several orders in one pass: check the addresses, price each box, buy the labels and print them together
 - `bento.js` The pictures inside the bento tiles: a stock ring, small bar charts, book covers and line icons
-- `bigcartel.js` Big Cartel — the storefront integration: connection settings, product and order sync, order-to-catalog matching, the address preview and copy tools, and the shipping-paid sync back into the ledger
 - `book-accent.js` The open book's own colour
 - `book-catalogue.js` The list of books in Settings › Catalogue, and the changes made to it from outside the book form: a detail taken from the website, a book the assistant adds, and removing one
 - `book-currency.js` Changing a book's currency is not a cosmetic edit
@@ -174,6 +189,17 @@ One file per screen or job.
 - `more-sheet.js` The phone's bar along the bottom, and the sheet behind its More button
 - `needs-you.js` The one line at the top of every page that says what is waiting for the owner, in place of the old banners
 - `notifications-panel.js` The notification history: the bell and its count, the window that lists everything, the latest few on the landing page, and where a pressed phone notification leads
+- `opencall-bulk.js` Emailing many contributors at once, and removing many at once
+- `opencall-contributors.js` Adding, changing, ticking off and removing contributors, and their photos
+- `opencall-import.js` Bringing contributors in: pasted rows, a spreadsheet, or the emails they sent
+- `opencall-list.js` The list of contributors: its filters, its rows, and choosing some of them
+- `opencall-panel.js` One contributor, opened: their details, photos, next email and latest emails
+- `opencall-replies.js` Reading the replies, and the inbox of changes they suggest
+- `opencall-schedule.js` Checking for replies by itself: the timer on the Google Sheet script, and who the emails are sent from
+- `opencall-send.js` Sending one contributor an email, looking at it first, and the queue of emails waiting to go
+- `opencall-state.js` The open calls themselves: loading and saving them, the one that is open, and what the screen remembers
+- `opencall-templates.js` The wording of the emails: the editor, its preview, and the merge fields
+- `opencall-words.js` The short words the Open Call screen puts on a contributor: where they stand, what is wrong, how long ago
 - `opencall.js` Open Call — the submissions pipeline for a call for contributors: intake, per-stage email templates and sends, reply scanning, the review inbox, and the bulk send/remove tools
 - `order-prefill.js` Picking an order fills in its parcel and gets its prices, without another click
 - `page-head.js` The top of every page: its name, then one line under it saying what the page is for
@@ -445,8 +471,6 @@ Helpers that know nothing about the app.
 - `bank-watch.js` Asking, twice a day, whether a linked bank needs the publisher
 - `barcode-scan.js` Book barcodes: the camera scanner built into Android Chrome (BarcodeDetector, free, no download), and the matching of a scanned or typed code to a book
 - `batch-shipping.js` Buying labels for several orders at once, without buying a wrong one
-- `bigcartel-ledger-gap.js` Catching website orders that never reached the ledger
-- `bigcartel-tracking.js` Tracking numbers typed into Big Cartel ("Mark as shipped")
 - `book-size.js` How close a book is to the most the cloud can save for it
 - `breakeven.js` When a book has earned back what it cost to make, and the profit tiers that move with that cost
 - `busy-button.js` A button that is busy, and the running log under a long job
@@ -549,7 +573,6 @@ Helpers that know nothing about the app.
 - `order-followups.js` Two things worth hearing about a website order after it is recorded
 - `order-history-search.js` Find one order in a book's whole history
 - `order-parcel-prefill.js` Turning an online order into a ready-to-quote parcel
-- `order-watch.js` Noticing a sale on your own, and saying so
 - `pay-link-letter.js` "Please add the link I should pay you back through": plain steps, and a link that drops the author straight on the box
 - `payment-reminders.js` An invoice goes out and then goes quiet
 - `pdf-links.js` The invoice PDF is a picture
@@ -611,7 +634,7 @@ Helpers that know nothing about the app.
 - `sticky-header.js` Sticky-offset publisher for the Lyrical design system
 - `stock-count.js` The year-end stock count: how many copies there were on a past day, what they cost to make, and the record kept for the tax return
 - `storage-mode.js` Which storage a book's records live in
-- `store-reversals.js` Website orders the store refunded or cancelled after they were recorded
+- `store-reversals.js` Where the reversals of store orders that wait for the publisher are kept on this device
 - `stored-chunks.js` Saving a text bigger than one cloud record can hold
 - `stripe-book-picks.js` The book the publisher picked for a kind of Stripe payment, remembered so the next payment like it lands in "Ready" with that book already filled in
 - `stripe-dismissals.js` Which Stripe payments the publisher set aside as "not an inventory sale", shared by every device she uses

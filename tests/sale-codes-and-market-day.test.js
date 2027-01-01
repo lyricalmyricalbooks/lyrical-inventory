@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { booksInDescription, saleCodes, splitSalePlan } from '../src/lib/sale-codes.js';
 import { describeMarketDay, latestMarketDay, summariseMarketDay } from '../src/lib/market-day.js';
-import { storeReversal, storeReversalsToRaise } from '../src/lib/store-reversals.js';
 import { refundsToRaise } from '../src/lib/stripe-sale-autorecord.js';
 
 const BOOKS = {
@@ -87,44 +86,6 @@ describe('comps on the morning-after card', () => {
   it('shows no card for a day of comps only', () => {
     expect(latestMarketDay([comp], { today: '2026-09-22' })).toBe('');
     expect(describeMarketDay(summariseMarketDay([comp], '2026-09-20', { books: BOOKS })).title).toBe('');
-  });
-});
-
-describe('store orders reversed after being recorded', () => {
-  const order = (id, attributes) => ({ id, attributes });
-
-  it('reads cancelled, refunded and partly refunded orders', () => {
-    expect(storeReversal(order('A', { status: 'cancelled' }))).toBe('reversed');
-    expect(storeReversal(order('A', { payment_status: 'refunded' }))).toBe('reversed');
-    expect(storeReversal(order('A', { payment_status: 'partially_refunded' }))).toBe('partial');
-    expect(storeReversal(order('A', { status: 'shipped' }))).toBe('');
-  });
-
-  it('finds the recorded row, once', () => {
-    const rows = [
-      { bookId: 'altrove', entry: { chan: 'Website', num: '#ABCD-1', sheetsId: 'bc-ABCD-1', qty: 2 } },
-      { bookId: 'altrove', entry: { chan: 'Website', num: '#ABCD-2', sheetsId: 'bc-ABCD-2', qty: 1, storeReversalNoted: true } },
-      { bookId: 'altrove', entry: { chan: 'Website', num: '#ABCD-3', qty: 1 } },
-    ];
-    const out = storeReversalsToRaise([
-      order('ABCD-1', { status: 'cancelled' }),
-      order('ABCD-2', { status: 'cancelled' }),
-      order('ABCD-3', { status: 'cancelled' }),
-    ], rows);
-    expect(out).toEqual([{ bookId: 'altrove', sheetsId: 'bc-ABCD-1', num: '#ABCD-1', qty: 2, full: true }]);
-  });
-
-  it('matches however the order number was typed, and the first store order wins', () => {
-    const rows = [
-      { bookId: 'altrove', entry: { chan: 'Website', num: 'abcd-9', sheetsId: 'bc-ABCD-9', qty: 1 } },
-      { bookId: 'hound', entry: { chan: 'Website', num: '#ABCD-9', sheetsId: 'bc-ABCD-9-2', qty: 3 } },
-      { bookId: 'hound', entry: { chan: 'Website', num: '', sheetsId: 'bc-blank', qty: 1 } },
-    ];
-    const out = storeReversalsToRaise([
-      order('#abcd-9', { payment_status: 'partially_refunded' }),
-      order('ABCD-9', { status: 'cancelled' }),
-    ], rows);
-    expect(out.map(o => [o.sheetsId, o.full])).toEqual([['bc-ABCD-9', false], ['bc-ABCD-9-2', false]]);
   });
 });
 

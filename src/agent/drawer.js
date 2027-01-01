@@ -199,9 +199,9 @@ export function starterChipsForContext(ctx = {}) {
       { label: 'Recent updates', prompt: 'Review any scheduled Open Call email updates.' },
     ];
   }
-  if (/website|bigcartel|big cartel/.test(key)) {
+  if (/website/.test(key)) {
     return [
-      { label: 'Web orders', prompt: `Summarize recent Website and Big Cartel orders${scope}.` },
+      { label: 'Web orders', prompt: `Summarize recent website orders${scope}.` },
       { label: 'Repeat buyers', prompt: `Check repeat buyers in linked orders${scope}.` },
       { label: 'Postage match', prompt: `Check orders unmatched to postage labels${scope}.` },
       { label: 'Order issues', prompt: `Flag any open online order checks${scope}.` },

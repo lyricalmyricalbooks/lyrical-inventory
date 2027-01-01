@@ -10,7 +10,6 @@ import { showToast } from '../lib/toast.js';
 import { cyclePhoneBooksSort, togglePhoneChannels } from '../features/all-books.js';
 import { askAuthorForPayLink, goToPayLinkSetup } from '../features/author-money.js';
 import { showOnlyTodo } from '../features/bento.js';
-import { bigCartelActions } from '../features/bigcartel.js';
 import { closeAddBookModal, editingBookId, resetBookForm } from '../features/book-form.js';
 import { requestArtistPayout } from '../features/dashboard.js';
 import { markExpenseReceived } from '../features/expense-card.js';
@@ -33,7 +32,7 @@ export function startActions() {
     showToast('The app couldn’t finish this action. Check whether it took effect before trying again.', 'err', 7000);
   });
   registerActions({
-    ...intelActionStubs, ...bigCartelActions, ...shippingActions, ...taxCentreActions,
+    ...intelActionStubs, ...shippingActions, ...taxCentreActions,
     'quickLog.open': () => quickLogFeature.call('openQuickLog'),
     // Phone navigation: the bottom bar, the Today tiles and rows, the All Books list.
     'nav.tab': el => switchTab(el.dataset.go),

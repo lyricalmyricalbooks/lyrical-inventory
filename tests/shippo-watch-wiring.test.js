@@ -127,16 +127,13 @@ describe('asking Shippo again without being told to', () => {
 });
 
 describe('the shared alert corner', () => {
-  it('holds both cards so neither lands on top of the other', () => {
+  it('holds the stack every card goes on', () => {
     expect(indexContent).toContain('id="app-alert-region"');
     expect(indexContent).toContain('id="app-alert-stack"');
-    // The shipped order card still exists, now inside the region.
-    expect(indexContent).toContain('id="new-order-alert"');
     const region = indexContent.slice(
       indexContent.indexOf('id="app-alert-region"'),
       indexContent.indexOf('<!-- Styled confirm dialog'),
     );
-    expect(region).toContain('id="new-order-alert"');
     expect(region).toContain('id="app-alert-stack"');
   });
 

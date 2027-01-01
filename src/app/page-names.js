@@ -40,13 +40,6 @@ import {
   restoreSystemBackup, saveBackupFolderHandle, saveSystemBackups, startDailyBackupWatcher, updateBackupFolderDisplay,
   updateLastBackupDisplay, writeBackupToChosenFolder,
 } from '../features/backups.js';
-import {
-  autoCheckBigCartelLedgerGaps, checkBigCartelLedgerGaps, dismissAllBigCartelGaps, dismissNewOrderAlert, extractBigCartelAddress,
-  loadBigCartelData, prefillShippingFromBigCartelOrder, reconcileApplyBigCartel, recordNewOrderFromAlert, refreshBigCartelOrdersIfDue,
-  renderBigCartelLedgerGaps, renderBigCartelTab, restoreBigCartelGaps, reviewNewOrdersFromAlert, saveBigCartelSettings,
-  shipNewOrderFromAlert, switchBigCartelSubTab, syncBigCartelShippingPaid, testBigCartelConnection, toggleBigCartelAutoRecord,
-  toggleBigCartelGapPanel, toggleBigCartelOrderNotify, triggerBigCartelShippingSync,
-} from '../features/bigcartel.js';
 import { deleteBook, renderCatalogList } from '../features/book-catalogue.js';
 import { onCurrencyModeChange, onCurrencyRateModeChange, refreshCurrencyPreview, restateBookCurrency } from '../features/book-currency.js';
 import {
@@ -145,7 +138,7 @@ import {
   snoozeInvoiceFromView,
 } from '../features/payment-reminders.js';
 import {
-  reconCancelKey, reconcileDismiss, reconcileOpenInvoice, reconcileRecordSale, reconcileSync, reconcileUndo, reconClearFilters,
+  reconCancelKey, reconcileApplyOrder, reconcileDismiss, reconcileOpenInvoice, reconcileRecordSale, reconcileSync, reconcileUndo, reconClearFilters,
   reconEditKey, reconOnFilter, reconUpdateDefaults, renderReconcile, stripeSubNavKeydown, switchStripeSubTab,
 } from '../features/payments-list.js';
 import {
@@ -299,13 +292,6 @@ function nameShell() {
     restoreSystemBackup, saveBackupFolderHandle, saveSystemBackups, startDailyBackupWatcher, updateBackupFolderDisplay,
     updateLastBackupDisplay, writeBackupToChosenFolder,
   });
-  exposeToPage({
-    autoCheckBigCartelLedgerGaps, checkBigCartelLedgerGaps, dismissAllBigCartelGaps, dismissNewOrderAlert, extractBigCartelAddress,
-    loadBigCartelData, prefillShippingFromBigCartelOrder, reconcileApplyBigCartel, recordNewOrderFromAlert, refreshBigCartelOrdersIfDue,
-    renderBigCartelLedgerGaps, renderBigCartelTab, restoreBigCartelGaps, reviewNewOrdersFromAlert, saveBigCartelSettings,
-    shipNewOrderFromAlert, switchBigCartelSubTab, syncBigCartelShippingPaid, testBigCartelConnection, toggleBigCartelAutoRecord,
-    toggleBigCartelGapPanel, toggleBigCartelOrderNotify, triggerBigCartelShippingSync,
-  });
 }
 
 /** Books, stores, customers and authors. */
@@ -412,7 +398,7 @@ function nameMoney() {
     snoozeInvoiceFromView,
   });
   exposeToPage({
-    reconCancelKey, reconcileDismiss, reconcileOpenInvoice, reconcileRecordSale, reconcileSync, reconcileUndo, reconClearFilters,
+    reconCancelKey, reconcileApplyOrder, reconcileDismiss, reconcileOpenInvoice, reconcileRecordSale, reconcileSync, reconcileUndo, reconClearFilters,
     reconEditKey, reconOnFilter, reconUpdateDefaults, renderReconcile, stripeSubNavKeydown, switchStripeSubTab,
   });
   exposeToPage({

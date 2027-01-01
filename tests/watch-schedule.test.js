@@ -9,7 +9,6 @@ import {
   effectiveInterval,
   startWatch,
 } from '../src/lib/watch-schedule.js';
-import { dueForRefresh } from '../src/lib/order-watch.js';
 import { dueForShippoCheck } from '../src/lib/carriers/shippo-watch.js';
 
 describe('whether a check is worth making', () => {
@@ -55,7 +54,6 @@ describe('the two watch names are one implementation', () => {
     // They were byte-identical copies. Keeping both names is fine — each reads
     // correctly at its own call site — but there must only be one behaviour,
     // or a change to what the app promises lands in one of them and not both.
-    expect(dueForRefresh).toBe(dueForCheck);
     expect(dueForShippoCheck).toBe(dueForCheck);
   });
 });

@@ -2,7 +2,6 @@
 // Buying is always a separate press.
 import { BOOKS } from '../core/store.js';
 import { destinationFilledInCode } from './address-check.js';
-import { hydrateShippingDestinationPhone } from './bigcartel.js';
 import { calculateCanadaPostRatesHandler, hideCanadaPostRatesCard } from './canadapost-rates.js';
 import { calculateChitChatsRatesHandler } from './chitchats.js';
 import { onShippoDestCountryChange, updateShippoCustomsTotalHint } from './customs.js';
@@ -218,12 +217,6 @@ async function onShippoPreFillDestChange() {
     // Fields written in code fire no input event, so the readiness line has to
     // be told the destination just filled itself in.
     screens.renderShippoRateReadiness();
-
-    // Older cached orders were fetched without the contact resources, so the phone
-    // can still be missing here — ask Big Cartel for it directly.
-    if (!$('st-phone').value && select.dataset.orderNumber) {
-      hydrateShippingDestinationPhone(select.dataset.orderNumber);
-    }
 
     // A store address is a destination and nothing more; an order also says
     // what is in the box, so it fills that in too and goes for the rates.

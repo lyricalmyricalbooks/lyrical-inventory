@@ -1,5 +1,5 @@
 // Saying when a background check has stopped working: the storage, the card,
-// the mark that outlives it, and the places the two watches report from.
+// the mark that outlives it, and the places the watch reports from.
 import { describe, it, expect, beforeEach } from 'vitest';
 import fs from 'fs';
 import path from 'path';
@@ -79,7 +79,7 @@ describe('remembering a fault across a reload', () => {
   });
 });
 
-describe('both watches report what happened', () => {
+describe('the watch reports what happened', () => {
   it('the Shippo watch records success and failure', () => {
     const watch = appSource.slice(
       appSource.indexOf('async function refreshShippoLabelsIfDue'),
@@ -90,17 +90,7 @@ describe('both watches report what happened', () => {
     expect(watch).toContain("integrationBackoffMs('shippo'");
   });
 
-  it('the storefront check records success and failure', () => {
-    const check = appSource.slice(
-      appSource.indexOf('async function checkBigCartelLedgerGaps'),
-      appSource.indexOf('async function autoCheckBigCartelLedgerGaps'),
-    );
-    expect(check).toContain("noteIntegrationSuccess('bigcartel')");
-    expect(check).toContain("noteIntegrationFailure('bigcartel', e");
-  });
-
-  it('both watches widen their interval while the service is refusing', () => {
-    expect(appSource).toContain("integrationBackoffMs('bigcartel', BC_ORDER_WATCH_INTERVAL_MS)");
+  it('widens its interval while the service is refusing', () => {
     expect(appSource).toContain("integrationBackoffMs('shippo', SHIPPO_WATCH_INTERVAL_MS)");
   });
 });
@@ -109,7 +99,6 @@ describe('the errors now say why they failed', () => {
   it('carries the status as data, not only inside the sentence', () => {
     // Without this, telling a refused key from a train tunnel means regexing
     // message text.
-    expect(appSource).toContain('bcError.status = Number(data.code) || 0;');
     expect(appSource).toContain('apiError.status = resp.status;');
     expect(appSource).toContain('lookupError.status = resp.status;');
   });
@@ -117,13 +106,10 @@ describe('the errors now say why they failed', () => {
 
 describe('the mark that outlives the card', () => {
   it('is on the navigation for every watched service', () => {
-    expect(indexContent).toContain('data-health-badge="bigcartel"');
     // Settings holds the shipping keys, so one mark there stands for every
     // shipping service. Stripe fees and the receipt scan each have their own
     // sidebar screen since the Tax Centre split, so each carries its own mark.
     expect(indexContent).toContain('data-health-badge="shippo,canadapost,shipping-email"');
-    // Big Cartel is reachable from two places, so it needs a mark at each.
-    expect(indexContent.match(/data-health-badge="bigcartel"/g)).toHaveLength(2);
     expect(indexContent.match(/data-health-badge="shippo,canadapost,shipping-email"/g)).toHaveLength(1);
     expect(indexContent.match(/data-health-badge="stripe-fees"/g)).toHaveLength(1);
     expect(indexContent.match(/data-health-badge="receipt-scan"/g)).toHaveLength(1);
@@ -158,7 +144,6 @@ describe('the mark that outlives the card', () => {
 describe('the Check now button reaches the right watch', () => {
   it('forces a check past the backoff', () => {
     expect(appSource).toMatch(/exposeToPage\(\{[^}]*\brecheckIntegration\b/);
-    expect(appSource).toContain("refreshBigCartelOrdersIfDue({ force: true })");
     expect(appSource).toContain("shippingScreen.call('refreshShippoLabelsIfDue', { force: true })");
   });
 });
@@ -171,19 +156,6 @@ describe('bugs this change fixes', () => {
     expect(names.length).toBeGreaterThan(0);
     const missing = [...new Set(names)].filter(n => !indexContent.includes(`id="tab-${n}"`));
     expect(missing).toEqual([]);
-  });
-
-  it('tells a failed storefront check from one that never ran', () => {
-    expect(appSource).toContain('Big Cartel could not be reached, so this list may be out of date.');
-    expect(appSource).toContain("_bcLastCheckFailed = true;");
-  });
-
-  it('paints the unverified connection dot in a colour that exists', () => {
-    const css = readStyles();
-    expect(appSource).toContain("'bc-dot unverified'");
-    expect(css).toContain('.bc-dot.unverified');
-    // The class it used to ask for was never written, so it painted green.
-    expect(appSource).not.toContain("'sync-dot amber'");
   });
 
   it('hands describeShippoError a status rather than an Error object', () => {

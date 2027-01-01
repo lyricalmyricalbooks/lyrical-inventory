@@ -13,10 +13,7 @@ const FUNCTION = 150;
 const SLACK = 100;
 
 const BIG_FILES = {
-  'features/opencall.js': 4150,
-  'features/bank-check.js': 4000,
   'lib/carriers/canadapost.js': 3250,
-  'features/bigcartel.js': 2900,
   'features/invoices.js': 2450,
   'features/receipt-finder.js': 2350,
   'agent/month-end-review.js': 2050,

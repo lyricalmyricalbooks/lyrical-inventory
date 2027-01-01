@@ -33,7 +33,6 @@ import {
  * is the storefront's own name rather than an internal id.
  */
 export const INTEGRATIONS = Object.freeze({
-  bigcartel: { id: 'bigcartel', label: 'Big Cartel' },
   shippo: { id: 'shippo', label: 'Shippo' },
   canadapost: { id: 'canadapost', label: 'Canada Post' },
   'canadapost-tracking': { id: 'canadapost-tracking', label: 'Parcel tracking' },
@@ -188,7 +187,7 @@ export function integrationBackoffMs(id, baseMs) {
 
 /** Settings' list of background connections on this device, worst first. */
 export function integrationConnectionRows(now = Date.now()) {
-  const labels = Object.fromEntries(Object.entries(INTEGRATIONS).filter(([id]) => id !== 'bigcartel').map(([id, v]) => [id, v.label]));
+  const labels = Object.fromEntries(Object.entries(INTEGRATIONS).map(([id, v]) => [id, v.label]));
   return connectionRows(readHealthRecords(store()), labels, now).map(row => ({
     ...row,
     fix: INTEGRATIONS[row.id]?.fix || { label: 'Check now', action: ['recheckIntegration', row.id] },

@@ -4,7 +4,6 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { localDay, localDayPlus } from '../src/lib/calendar-day.js';
 import { snoozeUntil } from '../src/lib/deduction-gaps.js';
-import { bigCartelOrderDate } from '../src/lib/bigcartel-ledger-gap.js';
 
 afterEach(() => vi.useRealTimers());
 
@@ -15,7 +14,6 @@ function inToronto(body) {
   const script = `
     import { localDay, localDayPlus } from ${JSON.stringify(pathToFileURL(resolve(root, 'src/lib/calendar-day.js')).href)};
     import { snoozeUntil } from ${JSON.stringify(pathToFileURL(resolve(root, 'src/lib/deduction-gaps.js')).href)};
-    import { bigCartelOrderDate } from ${JSON.stringify(pathToFileURL(resolve(root, 'src/lib/bigcartel-ledger-gap.js')).href)};
     const out = {};
     ${body}
     console.log(JSON.stringify(out));
@@ -35,7 +33,6 @@ describe('local calendar day', () => {
       out.year = now.getFullYear();
       out.plus30 = localDayPlus(30, now);
       out.snooze = snoozeUntil(30, now);
-      out.order = bigCartelOrderDate({ attributes: { created_at: '2027-01-01T02:30:00Z' } });
       out.bare = localDay('2026-10-08');
     `);
     expect(r.utc).toBe('2027-01-01');
@@ -43,7 +40,6 @@ describe('local calendar day', () => {
     expect(r.year).toBe(2026);
     expect(r.plus30).toBe('2027-01-30');
     expect(r.snooze).toBe('2027-01-30');
-    expect(r.order).toBe('2026-12-31');
     expect(r.bare).toBe('2026-10-08');
   });
 
@@ -58,7 +54,5 @@ describe('local calendar day', () => {
   it('passes bare dates through and rejects junk', () => {
     expect(localDay('2026-10-08')).toBe('2026-10-08');
     expect(localDay('nope')).toBe('');
-    expect(bigCartelOrderDate({ attributes: { created_at: '2026-10-08' } })).toBe('2026-10-08');
-    expect(bigCartelOrderDate({})).toBe('');
   });
 });

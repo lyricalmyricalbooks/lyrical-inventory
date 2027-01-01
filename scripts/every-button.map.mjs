@@ -27,7 +27,7 @@ export const LOOKS = names(`
   stopIntelTurn sendIntelMessage intelComposerKey tcExpFileChosen tcExpFileDragOver tcExpFileDragLeave tcOpenTripDropdown tcExpFileClear tcExpFileDrop tcFilterTripDropdown tcGalleryFilterChange
   tcGallerySearchInput tcJumpToFixPreflightIssues tcLedgerSearchInput tcLedgerTypeFilter tcLightboxNav tcLightboxReset tcLightboxRotate
   tcLightboxZoom tcNewTripValidate tcPendingValidate tcSetTripsView tcSetVaultView tcSubNavKeydown tcToggleTripDropdown tcYearChange
-  toggleAllBatchExpenses toggleAllConGroups toggleAllFilteredProdCost toggleAllHelp toggleAnalyticsHeight toggleBigCartelGapPanel
+  toggleAllBatchExpenses toggleAllConGroups toggleAllFilteredProdCost toggleAllHelp toggleAnalyticsHeight
   toggleBookDropdown toggleConGrouping toggleConLedgerFilter toggleCurrentBookView toggleCustFold toggleExpenseReceiptFilter toggleHeaderMenu
   toggleIntegrationSection toggleIntelPrivacyDetails toggleShippoDestDropdown toggleSideAccount toggleSidebarAlerts toggleTheme
   triggerPwaUpdate updateBookModalFinancials updateCampaignPreview updateConsignPaymentPreview updateConsignSalePreview
@@ -40,7 +40,7 @@ export const LOOKS = names(`
   toggleAllDirectGmailSelections toggleAllEmailDrafts toggleAllGmailSelections toggleDirectEmailPreview toggleDirectGmailSelection
   toggleEmailPreview toggleEmailRowSelection toggleExpenseReimburseSelect _setEmailAttIncluded removeBatchExpenseRow selectSimSheetTab
   clearSimulatedSheet changeShipAnalysisPage clearAllShipAnalysisFilters onShipAnalysisSearch setShipAnalysisMarginFilter ship.copyTracking
-  ship.dismissPostPurchase ship.jumpStep ship.openChitChatsLabel ship.pickSuggestion ship.reopenQueue ship.toggleQueueAll selectShippoDestCustomItem
+  ship.dismissPostPurchase ship.jumpStep ship.openChitChatsLabel ship.pickSuggestion selectShippoDestCustomItem
   toggleAllShipAnalysisOrders toggleBatchRow toggleShipAnalysisCarrierFilter toggleShipAnalysisRegionFilter toggleShipAnalysisWeightFilter
   updateManualShippingRates updateShipAnalysisBatchActionUI updateShippingSimulation reprintArchivedCanadaPostLabel setTcGalleryPage
   setTcLedgerPage tc.cat.more tc.rec.preview tc.rec.toggleLogHistory tc.rec.toggleMore tcClearCashFlowBucket tcClearLedgerFilters
@@ -58,10 +58,10 @@ export const LOOKS = names(`
   onArtistPayoutCurrencyChange onArtistPayoutNetChange onInvoiceLineKey onPostageRecipientInput onShipAnalysisBookFilterChange
   onShipRecoCustomWeightChange onShipRecoModeChange onShipRecoPercentileChange onShipRecoWeightSelectChange onOcBulkStageChange
   applyBookParcelPreset checkMailingEmailTypo prefillFromPendingSales duplicateInvoiceFromView stripeFeesShowCompare stripeFeesEditKey
-  posGenerateSaleQR posGenerateLineQR posPrintReceipt pasteZonosDeclarationId loadLetterheadLogo bc.copyAddress
-  dismissNewOrderAlert reviewNewOrdersFromAlert recordNewOrderFromAlert shipNewOrderFromAlert shipNextOrder shipQueuedOrder tcCloseSubscriptionDoublesNote
-  tcExpenseRowDrop dismissAppAlert markAppAlertReviewed dismissNotification reviewNotification import.closeNotice bc.load fetchOrders
-  loadBigCartelData refreshUmamiStats fetchStripeFeesByYear executeFullTaxSeasonExport runReceiptExport shareArtistSettlement
+  posGenerateSaleQR posGenerateLineQR posPrintReceipt pasteZonosDeclarationId loadLetterheadLogo
+  shipNextOrder tcCloseSubscriptionDoublesNote
+  tcExpenseRowDrop dismissAppAlert markAppAlertReviewed dismissNotification reviewNotification import.closeNotice fetchOrders
+  refreshUmamiStats fetchStripeFeesByYear executeFullTaxSeasonExport runReceiptExport shareArtistSettlement
   tc.rec.secondary tc.rec.ackLog scan scan-day show-all cancel searchDirectGmailEmails searchGmailEmails checkBatchOrders
   handleOcPhotoKeydown insertFormattingTag ocBackToRow ocBulkRemoveFilter ocBulkRemoveSelectAll ocBulkRemoveUpdateCount ocBulkSelectAll
   ocBulkUpdateCount ocClearFilters ocClearSelection ocComposeNudge ocComposeStageEmail ocCopyEmails ocEmailSelected ocFilterByStage
@@ -69,7 +69,7 @@ export const LOOKS = names(`
   ocReplyDraft ocSearch ocSelectAllVisible ocSelectArtist ocSetSort ocSetTmplTab ocToggleAddPanel ocToggleColorPalette ocToggleImport
   ocToggleInlineThread ocTogglePhotoPick ocToggleResend ocToggleSection ocToggleSelect ocUpdateBulkPreview ocUpdateTmplPreview
   addOcPhotoChip removeOcPhotoChip checkOcEmailTypo ocSwitchProject applyOcEmailCorrection ocApplyColor applyMailingEmailCorrection
-  applyVerifiedAddressCorrections dismissAddressVerification verifyDestinationAddress toggleShipQueueHidden
+  applyVerifiedAddressCorrections dismissAddressVerification verifyDestinationAddress
   ocRemember ocPlaceMenu handleOcCsvDragOver handleOcCsvDragLeave ocShowPhotoField ocShowThreadField ocHideInlineThread turnSheetsLogPage
   ship.copyDeclaration ship.closeNext onShipInsightsToggle tcExpenseRowDragOver tcExpenseRowDragLeave tcOpenSubscriptionsFromAlert fairTileNoneLeft
   drillToChannel
@@ -92,7 +92,7 @@ export const BY = {
   proposeEdits: names(`
     saveExpenseEdit saveProfitTiers setTripBudgetPrompt confirmEditStore changeExpenseCategory saveTripAssignment
     requestBulkReimbursement markExpenseReceived settleUp.markExpenseReceived`),
-  cancel: names('voidEntry fairVoidSale fairUndoLastSale ql.undo bc.voidDuplicate import.undo lc.void phoneUndo phoneUndoSale phoneVoidSale'),
+  cancel: names('voidEntry fairVoidSale fairUndoLastSale ql.undo import.undo lc.void phoneUndo phoneUndoSale phoneVoidSale'),
   correct: names('saveEntryEdit'),
   shop_paid: names('confirmConsignPayment markPaid phoneShopPaid'),
   invoice_paid: names('markInvoicePaidFromView reminderReviewMarkPaid'),
@@ -162,7 +162,6 @@ export const BY = {
   mark_shipped: names('toggleShipped undoMarkOrderSent'),
   local_pickup: names('markShippingOrderLocalPickup unmarkShippingOrderLocalPickup'),
   leave_out_of_figures: names('dismissShippingAnalysisOrder batchDismissShippingAnalysisOrders'),
-  take_off_ready_list: names('hideQueuedOrder unhideQueuedOrder'),
   postage_cost: names('onInlinePostageChange unlinkManualPostage'),
   customer_paid_shipping: names('onInlineShippingPaidChange unlinkManualShippingPaid'),
   check_addresses: names('verifyLedgerOrderAddress batchVerifyLedgerAddresses'),
@@ -235,21 +234,20 @@ export const BY = {
 
 /** Not the assistant's, and why. Keys, passwords, signing in and connected accounts are always the owner's own (23 December 2026). */
 export const OWN = {
-  'Keys and passwords': names('clearStoredStripeKey editShippoApiKey savePaymentConfig updateGlobalPaymentMethod toggleBookUseGlobal saveBigCartelSettings ocSaveResendConfig saveAnalyticsUrl'),
+  'Keys and passwords': names('clearStoredStripeKey editShippoApiKey savePaymentConfig updateGlobalPaymentMethod toggleBookUseGlobal ocSaveResendConfig saveAnalyticsUrl'),
   'Signing in and connecting accounts': names('logout tryGoogleLogin connect connectSheets disconnectSheets disconnectAnalytics authorizeReceiptFolder chooseBackupFolder setupReceiptFolder ocSaveSenderConfig'),
   'Which AI answers': names('tc.claudeCheck tc.claudeOn tc.vertexRefresh tc.vertexSelect tc.vertexTest tc.vertexToggle'),
   'Putting a shop\'s box off': names('box.not'),
   'Counting what is really on the shelf': names('yearEnd.count yearEnd.cost yearEnd.save fair.settle'),
   'What the tax return says': names('gst.dates gst.fill gst.how gst.none gst.own gst.since gst.undo gst.use inc.map inc.own inc.type slip.home slip.who slip.back'),
   'Only tries a connection': names(`
-    testBigCartelConnection testCanadaPostConnectionHandler testChitChatsConnectionHandler testGeminiKeyFromSettings test-reader
+    testCanadaPostConnectionHandler testChitChatsConnectionHandler testGeminiKeyFromSettings test-reader
     testOpenRouterConnectionFromSettings testSheets testZonosConnectionHandler tc.testShippoConnection notify.test sendTestNotification
     sendTestEmailCampaign sendTestReminderEmail sendOcBulkTestEmail checkCanadaPostAccountAndPinHandler diagnoseCanadaPostHandler
     checkLiveShippingReadinessHandler onForceMockChange resetTestProfile leaveTestProfile
     recheckIntegration`),
-  'Big Cartel, retired': names(`
-    bigcartel.stop checkBigCartelLedgerGaps dismissAllBigCartelGaps restoreBigCartelGaps toggleBigCartelAutoRecord toggleBigCartelOrderNotify
-    bc.addToLedger bc.address bc.renumber bc.setAside bc.ship bc.undoSetAside reconcileApplyBigCartel triggerBigCartelShippingSync
+  'An order the email scan found, put in the books on Website orders or Payments': names(`
+    reconcileApplyOrder
     applyOne cancelOrder reapplyOne restoreOrder unapplyOne phoneEmailOrder phoneHideOrder`),
   'Only on the notice, to take back what the app just did by itself': names('undoLastReversalFromAlert'),
   'Only in a window that is open, to try one failed email again': names('retryCampaignEmail'),

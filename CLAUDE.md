@@ -58,7 +58,7 @@ firestore.rules, database.rules.json, storage.rules   Security rules
 - **Website (the shop's own backend):** the shop's website (a separate repo and Firebase project) writes each paid order, refund and dispatch into `websiteOrders/{orderId}` in this app's Firestore. The app records it through the normal ledger save and publishes `websiteStockFeed/{bookId}` back. This app is the master stock count and never takes or refunds payments. Contract: [docs/website-link.md](docs/website-link.md); wiring in `src/features/website-link.js`, pure rules in `src/lib/website-link.js`.
 - **Stripe:** no webhooks. The browser polls Stripe while the app is open. Ledger rows are keyed `stripe-<chargeId>` (split `-2`, re-record `-rN`) and the merge dedupes on that key. Build on the Payments inbox (Needs you / Ready / Done), not new add-on cards.
 - **Gmail order scan** (`src/features/website-orders.js`) is the older email-based path.
-- **Big Cartel is retired.** Its code (`src/features/bigcartel.js`, `src/lib/bigcartel-*.js`, the Apps Script `proxybigcartel` action) is hidden and its background checks are off. Don't build on it or suggest it, but past Big Cartel orders must stay readable and counted. Removing the code is planned; ask the owner first.
+- **Big Cartel is retired** and its connection was removed (2027-01-01). Don't rebuild or suggest it. Past Big Cartel orders stay readable and counted (`tests/past-big-cartel-orders.test.js`). The Sheet script's `proxybigcartel` action and `functions/src/proxies/bigcartel.js` are still there, unused.
 
 ## Your job after every change
 After completing any code enhancement, end your turn with a short "Next moves" list: 5 genuinely high-value suggestions for improving the app, ranked best-first. Write for the shop owner, who is not technical: each one must make sense without looking anything up. Each suggestion is three to five lines:
@@ -98,9 +98,8 @@ Tie suggestions to what just changed: lead with any edge case, offline-sync risk
 > The owner's Google Sheet only runs the new script once they paste it in and redeploy, so say so in the PR and the reply ("paste the vNN Sheet script"); until then the connection card shows it as out of date.
 
 ## Pull Requests
-- When asked for "a new pull request", "new PR", or similar: **create it immediately** from the current branch.
-- Don't look into merge status or git history first, or ask questions.
-- **Exception — merged branch:** if the current branch's PR is already merged, treat the request as fresh work: restart the branch from the latest default branch (`git fetch origin <default> && git checkout -B <branch> origin/<default>`) before pushing. Never stack new commits onto merged history.
+- **Every finished change gets a pull request, without being asked** (every AI tool; unless the owner wants it kept local). If your tool can't, say so in the reply.
+- **Exception — merged branch:** if the current branch's PR is already merged, restart the branch from the latest default branch (`git fetch origin <default> && git checkout -B <branch> origin/<default>`) before pushing. Never stack new commits onto merged history.
 - Before pushing, run `npm test`, `npm run lint` and `npm run typecheck`; fix failures before opening the PR rather than after. Add `lint:contrast` and `lint:tokens` for style changes, and `build` + `check:size` for build config or entry points.
 - **The server keeps copies of a few `src/lib/` files** (listed in `scripts/sync-functions-shared.mjs`). After editing one, run `node scripts/sync-functions-shared.mjs`; if it now imports another file, add that file to the list. CI checks this, `npm test` doesn't.
 - **When to merge:** wait for the check named `ready to merge`, then merge (pinned to the head SHA) if there is no conflict. Never merge while it is red, pending or missing.

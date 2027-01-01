@@ -94,7 +94,7 @@ export function syncRoleUI() {
   // display value) in publisher view.
   const PUBLISHER_ONLY_IDS = [
     'todo-sidebar-btn', 'website-tab-btn', 'd-qr-btn', 'webanalytics-tab-btn',
-    'sidebar-webanalytics-btn', 'shipping-tab-btn', 'bigcartel-tab-btn', 'sidebar-bigcartel-btn',
+    'sidebar-webanalytics-btn', 'shipping-tab-btn',
   ];
   for (const id of PUBLISHER_ONLY_IDS) {
     const el = $(id);
@@ -122,8 +122,7 @@ export function syncRoleUI() {
     || $('tab-booknet')?.classList.contains('active')
     || $('tab-reconcile')?.classList.contains('active')
     || $('tab-webanalytics')?.classList.contains('active')
-    || $('tab-shipping')?.classList.contains('active')
-    || $('tab-bigcartel')?.classList.contains('active');
+    || $('tab-shipping')?.classList.contains('active');
   if (authorNow && publisherOnlyActive) switchTab('dashboard');
 
   // When switching BACK to publisher view — redirect away from author-only myqr tab

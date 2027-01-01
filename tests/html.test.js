@@ -71,8 +71,7 @@ describe('escapeHtml', () => {
     expect(html).not.toContain('id="shipping-reconciliation-list"');
   });
 
-  it('ensures bigcartel and shipping panels have tab-panel class for proper panel isolation', () => {
-    expect(html).toContain('class="tab-panel" id="tab-bigcartel"');
+  it('ensures the shipping panel has tab-panel class for proper panel isolation', () => {
     expect(html).toContain('class="tab-panel" id="tab-shipping"');
   });
 });

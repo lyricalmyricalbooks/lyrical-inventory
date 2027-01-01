@@ -338,7 +338,6 @@
 .ivs-part-head { display: flex; align-items: flex-start; gap: 14px }
 .ivs-test { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px; border-radius: var(--os-r-small); background: var(--os-inset); color: var(--os-ink); --on: var(--os-tile) }
 .bx-bulk { margin: 12px 0 0 }
-.ad-label { padding: 24px 26px; border-radius: var(--os-r-tile); background: var(--os-sky); color: var(--os-ink) }
 .scan-view { position: relative; overflow: hidden; border-radius: var(--os-r-tile); background: var(--os-ink) }
 .scan-frame { --c: var(--os-tile); --w: 34px; --t: 4px; position: absolute; inset: 24% 12%; background: linear-gradient(var(--c) 0 0) 0 0 / var(--w) var(--t), linear-gradient(var(--c) 0 0) 0 0 / var(--t) var(--w), linear-gradient(var(--c) 0 0) 100% 0 / var(--w) var(--t), linear-gradient(var(--c) 0 0) 100% 0 / var(--t) var(--w), linear-gradient(var(--c) 0 0) 0 100% / var(--w) var(--t), linear-gradient(var(--c) 0 0) 0 100% / var(--t) var(--w), linear-gradient(var(--c) 0 0) 100% 100% / var(--w) var(--t), linear-gradient(var(--c) 0 0) 100% 100% / var(--t) var(--w); background-repeat: no-repeat }
 .rwo-field-hint { display: block; margin-top: 6px; font: 400 13px/1.4 var(--os-font); color: var(--os-second) }
@@ -500,10 +499,6 @@
 .bx-toolbar-trip { gap: 14px; padding: 0 }
 .bx-opt { font: 400 13px/1.4 var(--os-font); color: var(--os-second) }
 .rr-count { margin: 0 0 10px; font: 600 14px/1.4 var(--os-font); color: var(--os-ink) }
-.ad-order { margin: 0 0 12px; font: 400 14px/1.45 var(--os-font); color: var(--os-second) }
-.ad-name { letter-spacing: -.01em; font: 700 19px/1.25 var(--os-font) }
-.ad-lines { margin-top: 6px; font: 500 15px/1.55 var(--os-font) }
-.ad-contact { display: grid; gap: 2px; margin-top: 16px; overflow-wrap: anywhere; font: 400 14px/1.5 var(--os-font) }
 .scan-box { display: flex; flex-direction: column; width: min(460px, 100%); gap: 14px; padding: 22px; border: 0; border-radius: var(--os-r-tile); background: var(--os-tile); --on: var(--os-inset) }
 .scan-title { margin: 0; color: var(--os-ink); font: 700 19px/1.25 var(--os-font); letter-spacing: -.01em }
 .scan-hint { margin: 0; font: 400 14px/1.5 var(--os-font); color: var(--os-second) }

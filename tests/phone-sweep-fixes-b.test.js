@@ -1,3 +1,4 @@
+import { readScreen } from './helpers/features.js';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,7 +12,7 @@ import { readStyles } from './helpers/styles.js';
 const read = (p) => readFileSync(path.join(__dirname, '..', p), 'utf8');
 const html = read('index.html');
 const phone = readStyles();
-const opencallJs = read('src/features/opencall.js');
+const opencallJs = readScreen('opencall');
 
 const SECTION = '/* ─── SWEEP FIXES B (round 4) ─── */';
 
@@ -22,9 +23,8 @@ describe('sweep B phone section', () => {
     expect(section).not.toMatch(/\brgba?\(/);
   });
 
-  it('keeps the shipping header stacked and the sync button at full label height', () => {
+  it('keeps the shipping header stacked', () => {
     expect(phone).toMatch(/#ship-analysis-hub \.shipping-pnl-header > div:last-child \{[^}]*align-items: stretch/);
-    expect(phone).toMatch(/#ship-bc-sync-btn \{[^}]*height: auto !important/);
   });
 
   it('lets the shipping order search take the row so its placeholder is not cut off', () => {
