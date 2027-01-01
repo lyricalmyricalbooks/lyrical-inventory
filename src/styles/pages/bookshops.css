@@ -186,15 +186,17 @@
 .shop-box-text.is-note { margin: 14px 0 0; font-size: 14px; color: var(--os-second) }
 @media (min-width: 769px) {
   .inv-c-num ~ .inv-c-cell { grid-row: 1 / span 2 }
-  .store-card:last-child:nth-child(odd) > .store-head { grid-area: head }
-  .store-card:last-child:nth-child(odd) > .store-kpis { grid-area: kpis; align-self: end }
-  .store-card:last-child:nth-child(odd) > .store-box { grid-column: 1 / -1 }
-  .store-card:last-child:nth-child(odd) > .store-actions { grid-area: acts; align-items: center; align-self: end }
 }
 @media (max-width: 768px) {
   #m-invoice-view .inv-meta-grid > :first-child { grid-column: 1 / -1 }
 }
-@media (min-width: 769px) {
+/* The odd last card takes the whole row. From 1024 up its shelf sits beside the rest; narrower, it reads like the others */
+@media (min-width: 1024px) {
+  #stores-list > .store-card:last-child:nth-child(odd) { gap: 16px 32px; display: grid; grid-template: "head shelf" auto "kpis shelf" 1fr "acts shelf" auto / minmax(0, 1fr) minmax(0, 1fr) }
+  .store-card:last-child:nth-child(odd) > .store-head { grid-area: head }
+  .store-card:last-child:nth-child(odd) > .store-kpis { grid-area: kpis; align-self: end }
+  .store-card:last-child:nth-child(odd) > .store-box { grid-column: 1 / -1 }
+  .store-card:last-child:nth-child(odd) > .store-actions { grid-area: acts; align-items: center; align-self: end }
   #stores-list > .store-card:last-child:nth-child(odd):has(.is-bare).store-card { grid-template: "head kpis" auto "acts shelf" auto / minmax(0, 1fr) minmax(0, 1fr) }
 }
 .con-empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 2.5rem 1rem }
@@ -340,7 +342,7 @@
   #tab-consignment .store-kpis .sk:last-child { display: none }
 }
 @media (min-width: 769px) {
-  #stores-list > .store-card:last-child:nth-child(odd) { grid-column: 1 / -1; gap: 16px 32px; display: grid }
+  #stores-list > .store-card:last-child:nth-child(odd) { grid-column: 1 / -1 }
   table#con-ledger-table > thead > tr { padding-block: 14px }
 }
 @media (min-width: 769px) {
