@@ -84,6 +84,7 @@ function websiteStep(linked, bookId, money) {
   if (!mine.length) return { ...step, state: 'todo', words: 'No page matched to it yet', press: 'Match it' };
   const at = { ...step, state: /** @type {const} */ ('todo'), press: 'Open it', websiteBookId: mine[0].bookId };
   if (mine.some((l) => l.status === 'scheduled')) return { ...at, words: 'Set to go live later' };
+  if (mine.every((l) => l.status === 'archived')) return { ...at, words: 'Archived on the website' };
   return { ...at, words: mine.some((l) => l.status && l.status !== 'published') ? 'Still a draft' : 'No price on it yet' };
 }
 

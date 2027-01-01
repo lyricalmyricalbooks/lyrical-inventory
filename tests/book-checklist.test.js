@@ -44,6 +44,7 @@ describe('each step', () => {
     expect(at([PAGE, { ...PAGE, price: 90 }])).toEqual(['done', 'On sale from CA$24']);
     expect(at([{ ...PAGE, status: undefined }])[0]).toBe('done');
     expect(at([{ ...PAGE, status: 'draft' }])).toEqual(['todo', 'Still a draft']);
+    expect(at([{ ...PAGE, status: 'archived' }])).toEqual(['todo', 'Archived on the website']);
     expect(at([{ ...PAGE, status: 'scheduled' }])).toEqual(['todo', 'Set to go live later']);
     expect(at([{ ...PAGE, price: null }])).toEqual(['todo', 'No price on it yet']);
     expect(at([{ ...PAGE, inventoryBookId: 'other' }])[0]).toBe('todo');

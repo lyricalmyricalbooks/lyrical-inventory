@@ -326,7 +326,7 @@ linked: [ {                               // ≤ 500: every printed website edit
   price: 40 | null,                       // CAD regular price: the edition's own (an edition without one has none),
                                           // the book's for a book without editions; null when none
   sharedWith: 1,                          // how many website editions are matched to this same app book
-  status: "published" | "draft" | "scheduled", // is the page out (1 January 2027); for the app's new book checklist
+  status: "published" | "draft" | "scheduled" | "archived", // is the page out (1 January 2027); for the app's new book checklist
 } ]
 ```
 
