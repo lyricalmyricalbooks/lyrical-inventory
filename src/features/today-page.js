@@ -11,6 +11,7 @@ import { renderOrders } from './website-orders.js';
 import { callList, on } from '../lib/actions.js';
 import { today } from '../lib/calendar-day.js';
 import { $ } from '../lib/dom.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { moneyTotalText, storesOwedTotals } from '../lib/money-totals.js';
 import { getBookCurrencyCode } from '../lib/money.js';
@@ -34,7 +35,7 @@ export function renderTodaySoFar() {
     ? `${day.sales} ${day.sales === 1 ? 'sale' : 'sales'} · ${day.units} ${day.units === 1 ? 'book' : 'books'} · ${fairTotalsText(day.totals)}`
     : 'No sales yet today';
   const figs = [[day.sales, day.sales === 1 ? 'sale' : 'sales'], [day.units, day.units === 1 ? 'book' : 'books'], [day.sales ? fairTotalsText(day.totals) : '—', 'taken']];
-  sum.innerHTML = figs.map(([v, label]) => `<span class="today-sold-fig"><b>${escapeHtml(String(v))}</b><span>${label}</span></span>`).join('');
+  draw(sum, figs.map(([v, label]) => `<span class="today-sold-fig"><b>${escapeHtml(String(v))}</b><span>${label}</span></span>`).join(''));
   sum.setAttribute('aria-label', said);
   renderFairSyncPill();
 }
@@ -99,8 +100,8 @@ export function renderTodayLedger() {
     { label: 'On hand', value: String(stock), sub: `Across ${titles} ${titles === 1 ? 'title' : 'titles'}`, tab: 'dashboard' },
     { label: 'Stores owe', value: owed || '—', sub: storesOwing ? `From ${storesOwing} ${storesOwing === 1 ? 'store' : 'stores'}` : 'Nothing owed', go: owedGo, tone: owed ? 'owed' : '' },
   ];
-  el.innerHTML = figs.map((f) => `<button type="button" class="ledger-fig${f.tone ? ` is-${f.tone}` : ''}" ${on.click(...callList(f.go || ['switchTab', f.tab]))}>
-    <span class="ledger-label">${f.label}</span><span class="ledger-value tnum">${escapeHtml(f.value)}</span><span class="ledger-sub">${escapeHtml(f.sub)}</span></button>`).join('');
+  draw(el, figs.map((f) => `<button type="button" class="ledger-fig${f.tone ? ` is-${f.tone}` : ''}" ${on.click(...callList(f.go || ['switchTab', f.tab]))}>
+    <span class="ledger-label">${f.label}</span><span class="ledger-value tnum">${escapeHtml(f.value)}</span><span class="ledger-sub">${escapeHtml(f.sub)}</span></button>`).join(''));
   renderTodayBento({ books, stock, titles, owed, storesOwing, owingBooks, totalsText: fairTotalsText });
 }
 

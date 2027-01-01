@@ -23,9 +23,9 @@ const bytesOf = text => utf8.encode(text).length;
 
 /**
  * Split the lines into pieces that each fit one cloud record.
- * @param {object[]} lines
+ * @param {Record<string, any>[]} lines
  * @param {number} [limit] bytes per piece
- * @returns {object[][]}
+ * @returns {Record<string, any>[][]}
  */
 export function linePieces(lines, limit = PIECE_BYTES) {
   const pieces = [];
@@ -44,8 +44,8 @@ export function linePieces(lines, limit = PIECE_BYTES) {
  * Save the bank check: the line pieces first, then the main record naming how
  * many there are, so a device never reads a count of pieces not yet written.
  * Stops at the first refused write (the app already said it could not save).
- * @param {object} data
- * @param {(key: string, value: object) => Promise<boolean>} saveSetting
+ * @param {Record<string, any>} data
+ * @param {(key: string, value: Record<string, any>) => Promise<boolean>} saveSetting
  * @param {{ skipLines?: boolean, pieceCount?: number }} [opts]
  * @returns {Promise<boolean>}
  */
@@ -84,8 +84,8 @@ async function loadBankCloudMeta(loadSetting) {
 /**
  * Read the bank check back as one object with every line. A piece that can't be
  * read is skipped: its lines are still on this device and merge back in.
- * @param {(key: string) => Promise<object|null>} loadSetting
- * @returns {Promise<object|null>}
+ * @param {(key: string) => Promise<Record<string, any>|null>} loadSetting
+ * @returns {Promise<Record<string, any>|null>}
  */
 export async function loadBankCloud(loadSetting) {
   const { data } = await loadBankCloudMeta(loadSetting);
@@ -93,6 +93,7 @@ export async function loadBankCloud(loadSetting) {
 }
 
 const _writeListeners = new Set();
+/** @type {Promise<any>} */
 let _bankWriteChain = Promise.resolve();
 
 /** Subscribe to canonical Bank Check local/cloud writes across modules. */

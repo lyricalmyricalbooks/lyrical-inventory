@@ -50,6 +50,7 @@ const CLAUSE_START = /^(?:log(?:ged)?\s+)?(?:a\s+|an\s+)?(gratuit|gift|gave|give
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 
+/** @type {Array<[RegExp, string]>} */
 const CURRENCY_WORDS = [
   [/\b(us|u\.s\.|american)\s+dollars?\b|\busd\b|\bus\$/, 'USD'],
   [/\beuros?\b|\beur\b|€/, 'EUR'],
@@ -363,15 +364,15 @@ function damagedCount(text, qty) {
  * Read one sentence into entries.
  *
  * @param {string} text  What was said or typed.
- * @param {object} ctx
- * @param {Record<string, any>} ctx.books   The catalogue, by id.
- * @param {string} ctx.today                 "2026-11-26".
+ * @param {object} [ctx]
+ * @param {object} [ctx.books]   The catalogue, by id.
+ * @param {string} [ctx.today]               "2026-11-26".
  * @param {string} [ctx.activeBookId]        The book on screen, used when a sale or gift names none.
  * @param {string} [ctx.baseCurrency]        The Tax Centre's currency, for an expense that names none.
  * @param {(desc: string) => string} [ctx.categorize]  An expense description → its category.
  * @param {{ id: string, name: string, bookId: string }[]} [ctx.shops]  The consignment shops, one row per book that has them.
  * @param {{ words: string, bookId: string }[]} [ctx.nicknames]  Names the publisher taught the card for a book.
- * @returns {{ entries: object[], unread: string[] }}
+ * @returns {{ entries: Record<string, any>[], unread: string[] }}
  *   `unread` holds the clauses that named no entry at all; an entry whose book
  *   or amount could not be read is still returned, with `missing` saying what.
  */
@@ -411,6 +412,7 @@ export function readQuickLog(text, ctx = {}) {
     const found = booksInDescription(forBooks, books);
     const lead = forBooks.match(/\b(\d{1,3})\b/);
     const bookWords = found.length ? '' : leftoverBookWords(forBooks);
+    /** @type {Record<string, any>[]} */
     let lines = !found.length
       ? [{ bookId: '', qty: lead ? Number(lead[1]) : 1, stated: !!lead }]
       // The book reader counts up to 99; a bigger number said for one book is its count.
@@ -536,14 +538,14 @@ export function findRefundableSale(hist = [], { qty = 1, qtySaid = false, saleDa
  * enough copies, no sale to take back); the rest is "worth a second look", the
  * same caution the forms themselves show.
  *
- * @param {object} entry
- * @param {object} ctx  `{ books, states, today, pendingQty, skipSales, fmtMoney }` —
+ * @param {Record<string, any>} entry
+ * @param {Record<string, any>} ctx  `{ books, states, today, pendingQty, skipSales, fmtMoney }` —
  *   pendingQty is copies already claimed by earlier rows on the same card, by
  *   book id for stock and by `shop:<book>:<shop>` for a shop's shelf; skipSales
  *   the sales earlier refunds on the card already take back.
- * @returns {{ blocking: string[], notes: string[], sale?: object, store?: object }}
+ * @returns {{ blocking: string[], notes: string[], sale?: Record<string, any>, store?: Record<string, any> }}
  */
-export function checkQuickLogEntry(entry, { books = {}, states = {}, today = '', pendingQty = {}, skipSales = [], fmtMoney = (n) => Number(n).toFixed(2) } = {}) {
+export function checkQuickLogEntry(entry, /** @type {{ books?: Record<string, any>, states?: Record<string, import('../types/ledger').BookState>, today?: string, pendingQty?: Record<string, any>, skipSales?: any[], fmtMoney?: (...args: any[]) => any }} */ { books = {}, states = {}, today = '', pendingQty = {}, skipSales = [], fmtMoney = (n) => Number(n).toFixed(2) } = {}) {
   const blocking = [];
   const notes = [];
   if (entry.type !== 'refund' && entry.date && today && entry.date > today) notes.push('This date is in the future.');
@@ -618,7 +620,7 @@ export function unitCostOf(book) {
 }
 
 /** The books as they stand once an entry is saved, for checking the ones after it. Copies what it changes. */
-function after(world, e, { sale, store } = {}) {
+function after(world, e, /** @type {{ sale?: import('../types/ledger').HistRow, store?: any }} */ { sale, store } = {}) {
   const s = world.states[e.bookId];
   if (!s) return world;
   const qty = Math.max(1, Number(e.qty) || 1);
@@ -638,7 +640,8 @@ function after(world, e, { sale, store } = {}) {
  * order this way, as that is how they are saved: `{ result, world }`. `result` is checkQuickLogEntry's, with `info`
  * for what a person would want to know.
  */
-export function checkInTurn(world, e, { today = '', fmtMoney } = {}) {
+export function checkInTurn(world, e, /** @type {{ today?: string, fmtMoney?: any }} */ { today = '', fmtMoney } = {}) {
+  /** @type {Record<string, any>} */
   const result = checkQuickLogEntry(e, { ...world, today, fmtMoney });
   const book = Object.hasOwn(world.books, String(e.bookId ?? '')) ? world.books[e.bookId] : null;
   if (e.type === 'gratuity' && e.expense && book && !unitCostOf(book)) {
@@ -689,7 +692,7 @@ export function describeEntry(entry, books = {}, fmtMoney = (n, cur) => `${cur |
  * card doesn't know — is dropped or left
  * for the card to ask about, never trusted.
  */
-export function entriesFromAi(answer, { books = {}, today, baseCurrency = 'CAD', categories = [], categorize = () => '', shops = [] } = {}) {
+export function entriesFromAi(answer, /** @type {{ books?: Record<string, any>, today?: string, baseCurrency?: string, categories?: any[], categorize?: (...args: any[]) => any, shops?: any[] }} */ { books = {}, today, baseCurrency = 'CAD', categories = [], categorize = () => '', shops = [] } = {}) {
   const list = Array.isArray(answer?.entries) ? answer.entries : [];
   const okDate = d => (/^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) && String(d) <= today ? String(d) : today);
   const out = [];
@@ -764,7 +767,7 @@ export const QUICK_LOG_AI_SCHEMA = {
 };
 
 /** The instructions the AI reader gets: the catalogue, today, and the rules. */
-export function quickLogAiPrompt(text, { books = {}, today, categories = [], baseCurrency = 'CAD', shops = [] } = {}) {
+export function quickLogAiPrompt(text, /** @type {{ books?: Record<string, any>, today?: string, categories?: any[], baseCurrency?: string, shops?: any[] }} */ { books = {}, today, categories = [], baseCurrency = 'CAD', shops = [] } = {}) {
   const catalogue = Object.values(books).filter(b => b?.id).map(b => `- ${b.id}: ${b.title}`).join('\n');
   const shopNames = [...new Set((shops || []).map(s => String(s?.name || '').trim()).filter(Boolean))];
   return [

@@ -7,6 +7,7 @@ import {
 } from './author-links.js';
 import { on } from '../lib/actions.js';
 import { localDay } from '../lib/calendar-day.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { confirmDialog } from '../lib/modal.js';
 import { fmt, fmtD, isDirectToArtistSale, roundCents, transferAmount, transferQtyLabel } from '../lib/money.js';
@@ -269,12 +270,12 @@ function renderAuthorSettlementBanner(banner, s, settle, transfers, cur) {
 
   const list = $('apb-transfers');
   list.style.display = transfers.length ? '' : 'none';
-  list.innerHTML = transferRowsHtml(transfers, (t, amt) => {
+  draw(list, transferRowsHtml(transfers, (t, amt) => {
     const suffix = amt ? ` · ${money(amt)} collected` : '';
     if (t.status === 'pending') return { suffix, action: '<span class="apb-status">Waiting for your publisher</span>' };
     if (amt == null) return { suffix, action: '<span class="apb-status is-warn">Tell your publisher the price</span>' };
     return { suffix, action: `<span class="apb-status">${settle.payable ? 'Included in the payment above' : 'Settled when your publisher pays you'}</span>` };
-  });
+  }));
 }
 
 // The banner when the author only holds sales money: each sale is paid in full, one by one or all at once.
@@ -307,7 +308,7 @@ function renderAuthorTransfersBanner(banner, s, transfers, cur) {
       (waitingCount ? ` ${waitingCount} more ${waitingCount === 1 ? 'sale' : 'sales'} waiting for your publisher to check — nothing to do yet.` : '');
   }
 
-  $('apb-transfers').innerHTML = transferRowsHtml(transfers, (t, amt) => {
+  draw($('apb-transfers'), transferRowsHtml(transfers, (t, amt) => {
     if (t.status === 'pending') {
       return { action: `<span class="apb-status">Waiting for your publisher${amt ? ` · ${escapeHtml(fmt(amt, cur))}` : ''}</span>` };
     }
@@ -324,7 +325,7 @@ function renderAuthorTransfersBanner(banner, s, transfers, cur) {
         ? `<a class="btn gold apb-pay" href="${escapeHtml(url)}" target="_blank" rel="noopener">Pay ${escapeHtml(fmt(amt, cur))}</a>`
         : `<span class="apb-status">Payment link on its way — your publisher's app is preparing it. Check back soon.</span>`,
     };
-  });
+  }));
 }
 
 // The sale rows under the author's banner: priced sales first, then ones still
@@ -396,7 +397,7 @@ function renderPublisherTransfers(book, allTransfers) {
   }
   if (!transfers.length) { sect.style.display = 'none'; return; }
   sect.style.display = '';
-  list.innerHTML = transfers.map(t => `
+  draw(list, transfers.map(t => `
     <div class="pending-card${t.status === 'pending' ? ' is-pending' : ''}">
       <div>
         <div class="pending-card-head">
@@ -419,7 +420,7 @@ function renderPublisherTransfers(book, allTransfers) {
           : (getReconStripeKey() && transferAmount(t) > 0 ? `<button class="btn sm outline" ${on.click('mintArtistTransferPayLink', t.id)} title="Make a Stripe link for exactly this amount, so the author doesn't have to type it">Make Stripe link</button>` : '')}
              ${settleByHandMenu(t, cur)}`}
       </div>
-    </div>`).join('');
+    </div>`).join(''));
 }
 
 export function renderArtistTransfers() {

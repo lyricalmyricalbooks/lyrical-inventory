@@ -30,6 +30,7 @@ import { editArtistPayout, findArtistPayout, settlePayoutRequests, undoRecordedA
 import { ledgerSaleIndexForHistMirror } from '../lib/consignment.js';
 import { csvCell, toCsv } from '../lib/csv.js';
 import { downloadCsv } from '../lib/download.js';
+import { draw } from '../lib/draw.js';
 import { payoutNetted } from '../lib/earnings.js';
 import { canonicalExpenseCategory } from '../lib/expense-categories.js';
 import { addExpenseRule, cleanExpenseRules, findExpenseRule, removeExpenseRule } from '../lib/expense-rules.js';
@@ -298,11 +299,11 @@ function renderEditExpenseReceipts() {
   if (!container || !_editingExpense) return;
   if (sig) sig.value = JSON.stringify(_editingExpense.files);
   if (!_editingExpense.files.length) {
-    container.innerHTML = '<span style="color:var(--os-muted);font-size:12.5px;">No receipts attached</span>';
+    draw(container, '<span style="color:var(--os-muted);font-size:12.5px;">No receipts attached</span>');
     return;
   }
 
-  container.innerHTML = _editingExpense.files.map((r, idx) => {
+  draw(container, _editingExpense.files.map((r, idx) => {
     let name = 'Receipt';
     let viewLink = '';
     if (typeof r === 'string' && r.startsWith('local://')) {
@@ -327,7 +328,7 @@ function renderEditExpenseReceipts() {
         <button class="btn tx sm" type="button" ${on.click('removeEditExpenseReceipt', idx)} style="color:var(--os-text-bad);" title="Remove receipt attachment">Remove</button>
       </div>
     </div>`;
-  }).join('');
+  }).join(''));
 }
 
 async function relinkEditExpenseReceipt(idx) {
@@ -424,7 +425,7 @@ function openEditExpense(type, bid, id) {
   // Populate dynamic category dropdown
   const catSelect = $('edit-exp-cat');
   if (catSelect) {
-    catSelect.innerHTML = TC_CATEGORIES.map(c => `<option value="${c.replace(/"/g, '&quot;')}">${c}</option>`).join('');
+    draw(catSelect, TC_CATEGORIES.map(c => `<option value="${c.replace(/"/g, '&quot;')}">${c}</option>`).join(''));
     // Fold legacy names (e.g. "Travel & Meals") so the picker preselects the current one.
     const editCat = canonicalExpenseCategory(exp.cat, 'Other');
     if (!TC_CATEGORIES.includes(editCat)) {
@@ -587,62 +588,7 @@ async function saveExpenseEdit() {
     // Find and update item
     let exp = null;
     const setGst = (e) => { if (!gstChanged) return; if (gst == null) { delete e.gst; delete e.tax; } else e.gst = gst; };
-    if (type === 'businessExpense') {
-      exp = (TAX_CENTER.businessExpenses || []).find(e => String(e.id) === String(id));
-      if (exp) {
-        exp.desc = desc;
-        exp.cat = cat;
-        exp.currency = currency;
-        exp.origCurrency = currency;
-        exp.amount = amount;
-        if (exp.amountUnknown) exp.amountUnknown = false;
-        exp.origAmount = amount;
-        exp.fxRate = fxRate || null;
-        exp.baseAmount = baseAmount;
-        exp.fxMissing = !fxRate;
-        exp.date = date;
-        exp.trip = trip;
-        setGst(exp);
-        exp.receiptFiles = [..._editingExpense.files];
-        exp.receipt = _editingExpense.files[0] || '';
-        if (exp.receiptFiles.some(isOurCloudReceipt)) {
-          if (!exp.receiptCloudAt) exp.receiptCloudAt = new Date().toISOString();
-        } else {
-          delete exp.receiptCloudAt;
-        }
-        await saveTaxCenter();
-      }
-    } else if (type === 'bookExpense') {
-      const s = states[bid];
-      if (s && s.expenses) {
-        exp = s.expenses.find(e => String(e.id) === String(id));
-        if (exp) await changeBook(bid, 'Expense corrected', () => {
-          const prevAmount = exp.amount, prevCurrency = exp.currency;
-          exp.desc = desc;
-          exp.cat = cat;
-          exp.currency = currency;
-          exp.origCurrency = currency;
-          exp.amount = amount;
-          exp.origAmount = amount;
-          // Offline with no cached rate: keep the saved CAD value if nothing it depends on changed, instead of blanking it.
-          const sameBasis = !fxRate && exp.baseAmount != null && exp.amount === prevAmount && exp.currency === prevCurrency;
-          if (!sameBasis) {
-            exp.fxRate = fxRate || null;
-            exp.baseAmount = baseAmount;
-            exp.fxMissing = !fxRate;
-          }
-          exp.date = date;
-          setGst(exp);
-          exp.receiptFiles = [..._editingExpense.files];
-          exp.receipt = _editingExpense.files[0] || '';
-          if (exp.receiptFiles.some(isOurCloudReceipt)) {
-            if (!exp.receiptCloudAt) exp.receiptCloudAt = new Date().toISOString();
-          } else {
-            delete exp.receiptCloudAt;
-          }
-        }).saved;
-      }
-    }
+    exp = await updateSavedCost({ type, bid, id, desc, cat, currency, amount, date, trip, fxRate, baseAmount, exp, setGst });
 
     // If active modals (trip detail, category detail) are open, re-render them too
     const tripModal = $('m-tc-trip-detail');
@@ -677,6 +623,67 @@ async function saveExpenseEdit() {
       receipts.module()?.setPendingWebcamReceipt(null);
     }
   }
+}
+
+/** Puts the changes onto the cost, wherever it is kept. */
+async function updateSavedCost({ type, bid, id, desc, cat, currency, amount, date, trip, fxRate, baseAmount, exp, setGst }) {
+  if (type === 'businessExpense') {
+    exp = (TAX_CENTER.businessExpenses || []).find(e => String(e.id) === String(id));
+    if (exp) {
+      exp.desc = desc;
+      exp.cat = cat;
+      exp.currency = currency;
+      exp.origCurrency = currency;
+      exp.amount = amount;
+      if (exp.amountUnknown) exp.amountUnknown = false;
+      exp.origAmount = amount;
+      exp.fxRate = fxRate || null;
+      exp.baseAmount = baseAmount;
+      exp.fxMissing = !fxRate;
+      exp.date = date;
+      exp.trip = trip;
+      setGst(exp);
+      exp.receiptFiles = [..._editingExpense.files];
+      exp.receipt = _editingExpense.files[0] || '';
+      if (exp.receiptFiles.some(isOurCloudReceipt)) {
+        if (!exp.receiptCloudAt) exp.receiptCloudAt = new Date().toISOString();
+      } else {
+        delete exp.receiptCloudAt;
+      }
+      await saveTaxCenter();
+    }
+  } else if (type === 'bookExpense') {
+    const s = states[bid];
+    if (s && s.expenses) {
+      exp = s.expenses.find(e => String(e.id) === String(id));
+      if (exp) await changeBook(bid, 'Expense corrected', () => {
+        const prevAmount = exp.amount, prevCurrency = exp.currency;
+        exp.desc = desc;
+        exp.cat = cat;
+        exp.currency = currency;
+        exp.origCurrency = currency;
+        exp.amount = amount;
+        exp.origAmount = amount;
+        // Offline with no cached rate: keep the saved CAD value if nothing it depends on changed, instead of blanking it.
+        const sameBasis = !fxRate && exp.baseAmount != null && exp.amount === prevAmount && exp.currency === prevCurrency;
+        if (!sameBasis) {
+          exp.fxRate = fxRate || null;
+          exp.baseAmount = baseAmount;
+          exp.fxMissing = !fxRate;
+        }
+        exp.date = date;
+        setGst(exp);
+        exp.receiptFiles = [..._editingExpense.files];
+        exp.receipt = _editingExpense.files[0] || '';
+        if (exp.receiptFiles.some(isOurCloudReceipt)) {
+          if (!exp.receiptCloudAt) exp.receiptCloudAt = new Date().toISOString();
+        } else {
+          delete exp.receiptCloudAt;
+        }
+      }).saved;
+    }
+  }
+  return exp;
 }
 
 function showTripDetail(tripName) {
@@ -724,19 +731,19 @@ function showTripDetail(tripName) {
   if (rec?.purpose) recBits.push(`🎯 ${escapeHtml(rec.purpose)}`);
 
   $('tc-trip-detail-title').textContent = `✈ ${tripName}`;
-  $('tc-trip-detail-summary').innerHTML = `
+  draw($('tc-trip-detail-summary'), `
     <div style="display:flex;flex-direction:column;gap:8px;">
       <div>${count} expense${count === 1 ? '' : 's'} &bull; <span style="color:var(--os-dot-bad);font-weight:bold;">Trip total: -${fmt(total, baseCurrency)}</span></div>
       ${recBits.length ? `<div style="display:flex;flex-wrap:wrap;gap:10px;font-size:13px;color:var(--os-muted);">${recBits.join('<span>·</span>')}</div>` : ''}
       ${rec?.notes ? `<div style="font-size:13px;color:var(--os-muted);font-style:italic;">${escapeHtml(rec.notes)}</div>` : ''}
       ${catPills ? `<div style="display:flex;flex-wrap:wrap;gap:6px;">${catPills}</div>` : ''}
     </div>
-  `;
-  $('tc-trip-detail-body').innerHTML = rows
+  `);
+  draw($('tc-trip-detail-body'), rows
     || `<tr><td colspan="7" style="text-align:center;color:var(--os-muted);padding:26px 12px;font-size:13px;">
           <div style="margin-bottom:10px;">No expenses assigned to this trip yet.</div>
           <button class="btn gold" ${on.click('logExpenseForTrip')}>➕ Log the first expense</button>
-        </td></tr>`;
+        </td></tr>`);
   openM('tc-trip-detail');
 }
 
@@ -824,8 +831,8 @@ function showCategoryDetail(catName) {
   const limitNote = rate < 1
     ? ` · <span style="color:var(--os-muted);">Spent ${fmt(spent, baseCurrency)}, ${Math.round(rate * 100)}% deductible (CRA limit)</span>`
     : '';
-  $('tc-cat-detail-summary').innerHTML = `${count} transaction${count === 1 ? '' : 's'} · <span style="color:var(--os-text-bad);font-weight:bold;">${rate < 1 ? 'Deductible' : 'Total'}: - ${fmt(total, baseCurrency)}</span>${limitNote}`;
-  $('tc-cat-detail-body').innerHTML = rows;
+  draw($('tc-cat-detail-summary'), `${count} transaction${count === 1 ? '' : 's'} · <span style="color:var(--os-text-bad);font-weight:bold;">${rate < 1 ? 'Deductible' : 'Total'}: - ${fmt(total, baseCurrency)}</span>${limitNote}`);
+  draw($('tc-cat-detail-body'), rows);
   openM('tc-cat-detail');
 }
 
@@ -1255,11 +1262,11 @@ function renderExpenseRules() {
   _wireRulesCard();
 
   const select = document.getElementById('tc-rule-cat');
-  if (select && !select.options.length) select.innerHTML = categoryOptions('Software & Subscriptions');
+  if (select && !select.options.length) draw(select, categoryOptions('Software & Subscriptions'));
 
   const rules = cleanExpenseRules(TAX_CENTER.expenseRules);
   if (!rules.length) {
-    list.innerHTML = '<div class="empty-state" style="padding:1rem;">No rules yet. Try one for a shop you buy from often, like "Canva" under Software &amp; Subscriptions.</div>';
+    draw(list, '<div class="empty-state" style="padding:1rem;">No rules yet. Try one for a shop you buy from often, like "Canva" under Software &amp; Subscriptions.</div>');
     return;
   }
   const rows = [...rules]
@@ -1273,7 +1280,7 @@ function renderExpenseRules() {
         <button type="button" class="btn danger-btn sm" data-action="rules.remove" data-id="${id}" aria-label="Remove the rule for ${name}">Remove</button>
       </li>`;
     }).join('');
-  list.innerHTML = `<ul class="tc-rules" aria-label="Your sorting rules">${rows}</ul>`;
+  draw(list, `<ul class="tc-rules" aria-label="Your sorting rules">${rows}</ul>`);
 }
 
 // ── Tax Centre keyboard shortcuts ──────────────────────────────────────
@@ -1307,9 +1314,9 @@ function downloadFullTaxSeasonExport() {
   const year = yearSelect ? yearSelect.value : 'all';
   const isAllTime = (year === 'all');
 
-  let csv = 'Lyricalmyrical Tax Season Export\n';
-  csv += 'Generated on: ' + today() + '\n';
-  csv += 'Tax Year: ' + (isAllTime ? 'All Time' : year) + '\n\n';
+  const csv = ['Lyricalmyrical Tax Season Export\n'];
+  csv.push('Generated on: ' + today() + '\n');
+  csv.push('Tax Year: ' + (isAllTime ? 'All Time' : year) + '\n\n');
 
   const esc = csvCell;
   // Track books exported with no saved CAD rate (fell back to 1.0 — a silently
@@ -1327,9 +1334,62 @@ function downloadFullTaxSeasonExport() {
   };
 
   // Section 1: Revenue by Book
-  csv += '--- REVENUE BY BOOK ---\n';
-  csv += 'Book Title,Gross Revenue (CAD; incl. customer shipping),Net Revenue (after COGS & Royalty),Total Units Sold\n';
+  csv.push('--- REVENUE BY BOOK ---\n');
+  csv.push('Book Title,Gross Revenue (CAD; incl. customer shipping),Net Revenue (after COGS & Royalty),Total Units Sold\n');
 
+  addRevenueByBook({ year, isAllTime, csv, esc, getAmt, flagRateIfMissing });
+
+  // Section 2: All Expenses & Payouts
+  csv.push('\n--- ALL EXPENSES & PAYOUTS ---\n');
+  // The last column marks a book expense an author settlement already paid
+  // back, so an accountant doesn't count the cost and the repayment twice.
+  csv.push('Date,Book/Entity,Category,Description,Amount (CAD),Receipt Link,Paid back in author settlement\n');
+
+  // 2a. Book-level expenses & payouts
+  addBookExpenses({ year, isAllTime, csv, esc, getAmt, flagRateIfMissing });
+
+  // 2b. Include Tax Center business expenses (General Publisher Expenses)
+  const ledger = TAX_CENTER.businessExpenses || [];
+  ledger.filter(l => {
+    if (l.voided) return false;
+    if (isAllTime) return true;
+    return l.date && l.date.startsWith(year);
+  }).forEach(l => {
+    csv.push(`${l.date},"Publisher (General)",${esc(l.cat)},${esc(l.desc)},${getAmt(l).toFixed(2)},${esc(l.receipt)},""\n`);
+  });
+
+  // Actual settlement transfers are separate from royalty credits and sales.
+  addSettlementCash({ year, isAllTime, csv, esc });
+
+  // Section 3: FX rate warnings — surface any book exported at 1.0 because no
+  // CAD rate was saved, so a wrong tax figure can't slip through unnoticed.
+  if (rateWarnings.size) {
+    csv.push('\n--- ⚠ FX RATE WARNINGS ---\n');
+    csv.push(`${esc('No saved CAD exchange rate for these books — their amounts above were exported UNCONVERTED (rate 1.0) and are NOT correct. Refresh FX rates (POS cart → Rates), then re-export.')}\n`);
+    csv.push('Book Title,Currency,Rate Used\n');
+    rateWarnings.forEach(w => { csv.push(`${esc(w.title)},${esc(w.cur)},1.00\n`); });
+  }
+
+  if (waitingExpenses.size) {
+    const n = waitingExpenses.size;
+    csv.push('\n--- ⚠ EXPENSES WAITING FOR AN EXCHANGE RATE ---\n');
+    csv.push(`${esc(`${n} expense${n === 1 ? ' is' : 's are'} still waiting for an exchange rate — counted as 0.00 CAD above, so the expense totals are NOT final. Open the Tax Centre while online to fill them in, then re-export.`)}\n`);
+  }
+
+  downloadCsv('﻿' + csv.join(''), `Lyrical_Tax_Season_${isAllTime ? 'AllTime' : year}_Export.csv`);
+
+  if (waitingExpenses.size) {
+    const n = waitingExpenses.size;
+    showToast(`⚠ ${n} expense${n === 1 ? ' is' : 's are'} still waiting for an exchange rate — totals not final.`, 'warn', 7000);
+  }
+  if (rateWarnings.size) {
+    const names = Array.from(rateWarnings.values()).map(w => `${w.title} (${w.cur})`).join(', ');
+    showToast(`⚠ Exported, but ${rateWarnings.size} book${rateWarnings.size === 1 ? '' : 's'} had no CAD rate — shown unconverted: ${names}. Refresh FX rates and re-export.`, 'warn', 7000);
+  }
+}
+
+/** What each book brought in. */
+function addRevenueByBook({ year, isAllTime, csv, esc, getAmt, flagRateIfMissing }) {
   BOOK_LIST.forEach(book => {
     if (isTestBook(book) || isTestBookId(book.id)) return;
     const s = states[book.id] || defaultState(book);
@@ -1354,7 +1414,7 @@ function downloadFullTaxSeasonExport() {
       const fx = saleCadAmounts(h, cur, _fxRateCache);
       revenueCAD = roundCents(revenueCAD + fx.merchandiseCad + fx.shippingCad);
       if (fx.missing && fx.merchandise > 0) saleRateMissing = true;
-      if (!h.gratuity) sold += (h.qty || 0);
+      if (!h.gratuity) sold += (Number(h.qty) || 0);
     }
 
     // ⚡ Bolt Optimization: Loop Fusion - Compute expTotal in a single pass without intermediate array allocation
@@ -1370,6 +1430,7 @@ function downloadFullTaxSeasonExport() {
     // Royalty
     let shares = 0;
     if (isAllTime) {
+      /** @type {any} */
       const earn = calculateArtistEarnings(book.id);
       shares = (earn && typeof earn === 'object') ? (earn.totalArtistEarned || 0) : (earn || 0);
     } else {
@@ -1382,16 +1443,12 @@ function downloadFullTaxSeasonExport() {
     const net = revenueCAD - expTotal - sharesCAD;
     flagRateIfMissing(book, cur, saleRateMissing, true);
     flagRateIfMissing(book, cur, !rawRate, shares > 0);
-    csv += `${esc(book.title)},${revenueCAD.toFixed(2)},${net.toFixed(2)},${sold}\n`;
+    csv.push(`${esc(book.title)},${revenueCAD.toFixed(2)},${net.toFixed(2)},${sold}\n`);
   });
+}
 
-  // Section 2: All Expenses & Payouts
-  csv += '\n--- ALL EXPENSES & PAYOUTS ---\n';
-  // The last column marks a book expense an author settlement already paid
-  // back, so an accountant doesn't count the cost and the repayment twice.
-  csv += 'Date,Book/Entity,Category,Description,Amount (CAD),Receipt Link,Paid back in author settlement\n';
-
-  // 2a. Book-level expenses & payouts
+/** Each book's costs, and what its author was paid. */
+function addBookExpenses({ year, isAllTime, csv, esc, getAmt, flagRateIfMissing }) {
   BOOK_LIST.forEach(book => {
     if (isTestBook(book) || isTestBookId(book.id)) return;
     const s = states[book.id] || defaultState(book);
@@ -1405,7 +1462,7 @@ function downloadFullTaxSeasonExport() {
       return e.date && e.date.startsWith(year);
     }).forEach(e => {
       const repaidOn = repaid.get(String(e.id))?.date || '';
-      csv += `${e.date},${esc(book.title)},${esc(e.cat)},${esc(e.desc)},${getAmt(e).toFixed(2)},${esc(e.receipt)},${esc(repaidOn)}\n`;
+      csv.push(`${e.date},${esc(book.title)},${esc(e.cat)},${esc(e.desc)},${getAmt(e).toFixed(2)},${esc(e.receipt)},${esc(repaidOn)}\n`);
     });
 
     // Artist Payouts — the payments actually recorded against the book.
@@ -1429,7 +1486,7 @@ function downloadFullTaxSeasonExport() {
       flagRateIfMissing(book, cur, pFx.missing, payoutRaw > 0);
       const payoutCAD = roundCents(payoutRaw * hRate);
       if (p.settlement) {
-        csv += `${p.date},${esc(book.title)},"Earnings settled",${esc('Royalty credit including earnings retained from held sales; see settlement cash section for the actual payment')},${payoutCAD.toFixed(2)},"",""\n`;
+        csv.push(`${p.date},${esc(book.title)},"Earnings settled",${esc('Royalty credit including earnings retained from held sales; see settlement cash section for the actual payment')},${payoutCAD.toFixed(2)},"",""\n`);
         return;
       }
       // Only the cash is a cash outflow; a netted slice is noted so the row
@@ -1438,59 +1495,25 @@ function downloadFullTaxSeasonExport() {
       const desc = [p.method || 'Payment to artist',
         forgiven > 0.005 ? `includes ${(forgiven * hRate).toFixed(2)} publisher cut forgiven` : '',
         netted > 0.005 ? `plus ${(netted * hRate).toFixed(2)} netted against money the artist owed` : ''].filter(Boolean).join(' — ');
-      csv += `${p.date},${esc(book.title)},"Artist Payout",${esc(desc)},${payoutCAD.toFixed(2)},"",""\n`;
+      csv.push(`${p.date},${esc(book.title)},"Artist Payout",${esc(desc)},${payoutCAD.toFixed(2)},"",""\n`);
     });
   });
+}
 
-  // 2b. Include Tax Center business expenses (General Publisher Expenses)
-  const ledger = TAX_CENTER.businessExpenses || [];
-  ledger.filter(l => {
-    if (l.voided) return false;
-    if (isAllTime) return true;
-    return l.date && l.date.startsWith(year);
-  }).forEach(l => {
-    csv += `${l.date},"Publisher (General)",${esc(l.cat)},${esc(l.desc)},${getAmt(l).toFixed(2)},${esc(l.receipt)},""\n`;
-  });
-
-  // Actual settlement transfers are separate from royalty credits and sales.
-  csv += '\n--- AUTHOR SETTLEMENT CASH (NOT ADDITIONAL SALES OR EXPENSES) ---\n';
-  csv += 'Date,Book,Currency,Money Held,Author Cut Kept,Remaining Earnings,Expenses Repaid,Other Debt Repaid,Overpayment Recovered,Cash Received,Cash Sent,Method\n';
+/** Money that changed hands with authors, apart from sales and costs. */
+function addSettlementCash({ year, isAllTime, csv, esc }) {
+  csv.push('\n--- AUTHOR SETTLEMENT CASH (NOT ADDITIONAL SALES OR EXPENSES) ---\n');
+  csv.push('Date,Book,Currency,Money Held,Author Cut Kept,Remaining Earnings,Expenses Repaid,Other Debt Repaid,Overpayment Recovered,Cash Received,Cash Sent,Method\n');
   BOOK_LIST.forEach(book => {
     if (isTestBook(book) || isTestBookId(book.id)) return;
     (states[book.id]?.artistPayouts || []).forEach(p => {
       if (!p.settlement || p.voided || (!isAllTime && !p.date?.startsWith(year))) return;
       const b = p.settlement.balance;
-      csv += [p.date, esc(book.title), esc(p.settlement.cur), b.heldGross, b.heldShare, b.royaltiesOwed,
+      csv.push([p.date, esc(book.title), esc(p.settlement.cur), b.heldGross, b.heldShare, b.royaltiesOwed,
         b.expensesOwed || 0, b.otherDebt, b.overpaid, b.direction === 'to-publisher' ? b.amount : 0,
-        b.direction === 'to-artist' ? b.amount : 0, esc(p.method || '')].join(',') + '\n';
+        b.direction === 'to-artist' ? b.amount : 0, esc(p.method || '')].join(',') + '\n');
     });
   });
-
-  // Section 3: FX rate warnings — surface any book exported at 1.0 because no
-  // CAD rate was saved, so a wrong tax figure can't slip through unnoticed.
-  if (rateWarnings.size) {
-    csv += '\n--- ⚠ FX RATE WARNINGS ---\n';
-    csv += `${esc('No saved CAD exchange rate for these books — their amounts above were exported UNCONVERTED (rate 1.0) and are NOT correct. Refresh FX rates (POS cart → Rates), then re-export.')}\n`;
-    csv += 'Book Title,Currency,Rate Used\n';
-    rateWarnings.forEach(w => { csv += `${esc(w.title)},${esc(w.cur)},1.00\n`; });
-  }
-
-  if (waitingExpenses.size) {
-    const n = waitingExpenses.size;
-    csv += '\n--- ⚠ EXPENSES WAITING FOR AN EXCHANGE RATE ---\n';
-    csv += `${esc(`${n} expense${n === 1 ? ' is' : 's are'} still waiting for an exchange rate — counted as 0.00 CAD above, so the expense totals are NOT final. Open the Tax Centre while online to fill them in, then re-export.`)}\n`;
-  }
-
-  downloadCsv('﻿' + csv, `Lyrical_Tax_Season_${isAllTime ? 'AllTime' : year}_Export.csv`);
-
-  if (waitingExpenses.size) {
-    const n = waitingExpenses.size;
-    showToast(`⚠ ${n} expense${n === 1 ? ' is' : 's are'} still waiting for an exchange rate — totals not final.`, 'warn', 7000);
-  }
-  if (rateWarnings.size) {
-    const names = Array.from(rateWarnings.values()).map(w => `${w.title} (${w.cur})`).join(', ');
-    showToast(`⚠ Exported, but ${rateWarnings.size} book${rateWarnings.size === 1 ? '' : 's'} had no CAD rate — shown unconverted: ${names}. Refresh FX rates and re-export.`, 'warn', 7000);
-  }
 }
 
 // Called once by main.js, at the point in start-up where this code used to run

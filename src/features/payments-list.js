@@ -11,6 +11,7 @@ import {
   _reconMarkRecorded, _reconRecordedChargeIds, classifyStripePayment, fetchStripePaymentsForReconcile, resolveStripeRate,
 } from './stripe-payments.js';
 import { taxCentre } from './taxcentre-door.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { confirmDialog } from '../lib/modal.js';
 import { findSaleForCharge } from '../lib/money-trail.js';
@@ -50,7 +51,7 @@ async function reconcileSync() {
       : auto.length === 1
         ? ` Recorded automatically: ${auto[0].qty} × ${escapeHtml(auto[0].bookTitle)}.`
         : ` Recorded ${auto.length} sales automatically.`;
-    if (statusEl) statusEl.innerHTML = `<span style="color:var(--os-text-good);">✓ Pulled ${payments.length} payment${payments.length === 1 ? '' : 's'} from Stripe.${autoNote}</span>`;
+    if (statusEl) draw(statusEl, `<span style="color:var(--os-text-good);">✓ Pulled ${payments.length} payment${payments.length === 1 ? '' : 's'} from Stripe.${autoNote}</span>`);
     renderReconcile();
   } catch (e) {
     const msg = String(e.message || e);
@@ -65,7 +66,7 @@ async function reconcileSync() {
     } else if (/Failed to fetch|NetworkError|CORS/i.test(msg)) {
       hint = '<br><span style="font-size:12.5px;">Your browser may be blocking the direct Stripe call (CORS). Try again, or use a restricted key.</span>';
     }
-    if (statusEl) statusEl.innerHTML = `<span style="color:var(--os-text-bad);">Error: ${escapeHtml(msg)}</span>${hint}`;
+    if (statusEl) draw(statusEl, `<span style="color:var(--os-text-bad);">Error: ${escapeHtml(msg)}</span>${hint}`);
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = '↻ Sync from Stripe'; }
   }
@@ -230,12 +231,12 @@ function reconRenderKeyRow(forceEdit) {
     // new key under it and turns into Cancel.
     if (row.dataset.drawn === (editing ? 'edit' : 'saved') + saved.slice(-4)) return;
     row.dataset.drawn = (editing ? 'edit' : 'saved') + saved.slice(-4);
-    row.innerHTML = `<div class="sp-key-line"><span class="recon-key-saved">Stripe key saved · <span class="recon-key-mask">••••${escapeHtml(saved.slice(-4))}</span></span>
+    draw(row, `<div class="sp-key-line"><span class="recon-key-saved">Stripe key saved · <span class="recon-key-mask">••••${escapeHtml(saved.slice(-4))}</span></span>
       <button type="button" class="btn sp-secondary" ${on.click(editing ? 'reconCancelKey' : 'reconEditKey')}>${editing ? 'Cancel' : 'Change'}</button></div>
-      ${editing ? '<input type="password" id="recon-key" class="sp-key-input" placeholder="rk_live_… paste a new restricted key, then Sync" autocomplete="off">' : ''}`;
+      ${editing ? '<input type="password" id="recon-key" class="sp-key-input" placeholder="rk_live_… paste a new restricted key, then Sync" autocomplete="off">' : ''}`);
   } else if (row.dataset.drawn !== 'empty') {
     row.dataset.drawn = 'empty';
-    row.innerHTML = `<input type="password" id="recon-key" class="sp-key-input" placeholder="rk_live_… or sk_live_… paste your Stripe key, then Sync" autocomplete="off">`;
+    draw(row, `<input type="password" id="recon-key" class="sp-key-input" placeholder="rk_live_… or sk_live_… paste your Stripe key, then Sync" autocomplete="off">`);
   }
 }
 
@@ -249,7 +250,7 @@ function _reconWide() {
 }
 function _reconInitFolds() {
   const wide = _reconWide();
-  [['pm-settings', wide]].forEach(([id, open]) => {
+  /** @type {Array<[string, boolean]>} */ ([['pm-settings', wide]]).forEach(([id, open]) => {
     const el = document.getElementById(id);
     if (!el || el.dataset.foldInit) return;
     el.dataset.foldInit = '1';
@@ -514,7 +515,7 @@ function renderReconcile() {
 
   const payments = window._reconPayments || [];
   if (!payments.length) {
-    needsEl.innerHTML = '<div class="sp-empty"><span class="sp-empty-card" aria-hidden="true"></span><span>Press <b>Sync from Stripe</b> to pull your payments and see which ones still need logging.</span></div>';
+    draw(needsEl, '<div class="sp-empty"><span class="sp-empty-card" aria-hidden="true"></span><span>Press <b>Sync from Stripe</b> to pull your payments and see which ones still need logging.</span></div>');
     matchedEl.innerHTML = '';
     if (toolbarEl) toolbarEl.style.display = 'none';
     return;
@@ -579,7 +580,7 @@ function renderReconcile() {
     }
     if (!ready.length && !needYou.length) html += '<div class="sp-caught-up">All caught up — every payment is sorted.</div>';
   }
-  needsEl.innerHTML = html;
+  draw(needsEl, html);
 
   needsEl.querySelectorAll('[data-recon-default]').forEach(input => {
     void reconUpdateDefaults(input.dataset.reconDefault, input.dataset.grouped === '1');
@@ -603,12 +604,12 @@ function renderReconcile() {
   </tr>`;
   }).join('');
   const wasOpen = !!matchedEl.querySelector('details[open]');
-  matchedEl.innerHTML = `<details class="recon-fold recon-done"${wasOpen ? ' open' : ''}>
+  draw(matchedEl, `<details class="recon-fold recon-done"${wasOpen ? ' open' : ''}>
     <summary>Done · ${matched.length}<span class="recon-fold-sub">recorded or set aside, with Undo</span></summary>
     <div class="recon-fold-body">
       <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Date</th><th class="r">Amount</th><th>Customer</th><th>Status</th><th></th></tr></thead><tbody id="recon-matched-body">${rows}</tbody></table></div>
     </div>
-  </details>`;
+  </details>`);
 }
 function _reconFindPayment(idSafe) {
   return (window._reconPayments || []).find(p => p.id.replace(/[^A-Za-z0-9_]/g, '') === idSafe);

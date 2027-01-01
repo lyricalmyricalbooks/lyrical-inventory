@@ -24,6 +24,7 @@ import { BOOKS, states, activeBook } from '../core/store.js';
 import { registerSyncView, renderFairSyncPill } from './sync-status.js';
 import { changeBook } from '../actions/change-book.js';
 import { voidSale, writeOrderToLedger } from '../actions/sales-ledger.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { closeM, confirmDialog, openM, promptDialog } from '../lib/modal.js';
 import { buildPaymentMeta, getBookCurrencyCode, getSym, normalizeCurrencyCode, roundCents } from '../lib/money.js';
@@ -481,7 +482,7 @@ function posRenderOversellNote(hostId, summary) {
     return;
   }
   host.hidden = false;
-  host.innerHTML = `<span class="pos-oversell-ico" aria-hidden="true">⚠</span><span><strong>More copies than you have on hand.</strong> ${escapeHtml(summary.message)} ${escapeHtml(summary.note)}</span>`;
+  draw(host, `<span class="pos-oversell-ico" aria-hidden="true">⚠</span><span><strong>More copies than you have on hand.</strong> ${escapeHtml(summary.message)} ${escapeHtml(summary.note)}</span>`);
 }
 
 function renderPOS() {
@@ -510,7 +511,7 @@ function renderPOS() {
   if (!currencyOptions.includes(posTransactionCurrency)) posTransactionCurrency = currencyOptions[0] || 'EUR';
 
   if (selectorEl) {
-    selectorEl.innerHTML = currencyOptions.map((code) => `<option value="${code}">${code}</option>`).join('');
+    draw(selectorEl, currencyOptions.map((code) => `<option value="${code}">${code}</option>`).join(''));
     selectorEl.value = posTransactionCurrency;
   }
 
@@ -533,21 +534,21 @@ function renderPOS() {
     (bareIsbn(posSearchQuery).length >= 4 && bareIsbn(b.isbn).includes(bareIsbn(posSearchQuery)))
   );
   if (!booksArr.length && posSearchQuery) {
-    grid.innerHTML = `<div class="pos-search-empty">No books match <strong>&ldquo;${escapeHtml(posSearchQuery)}&rdquo;</strong>.<span class="pos-search-empty-hint">Clear the search to see every book.</span></div>`;
+    draw(grid, `<div class="pos-search-empty">No books match <strong>&ldquo;${escapeHtml(posSearchQuery)}&rdquo;</strong>.<span class="pos-search-empty-hint">Clear the search to see every book.</span></div>`);
   } else {
-    grid.innerHTML = booksArr.map(posBookCardHtml).join('') + (allowPosOnly && !posSearchQuery ? `
+    draw(grid, booksArr.map(posBookCardHtml).join('') + (allowPosOnly && !posSearchQuery ? `
       <button type="button" class="card pos-card pos-add-tile" ${on.click('openPosBookModal')} aria-label="Add POS-only book">
         <div class="pos-add-tile-icon" aria-hidden="true">＋</div>
         <div class="pos-add-tile-title">Add POS-only book</div>
         <div class="pos-add-tile-sub">Guest / consignment titles. Stays out of your catalog &amp; ledger.</div>
       </button>
-    ` : '');
+    ` : ''));
   } // end search-filter else
 
   if (cartItemsEl) {
-    cartItemsEl.innerHTML = cartRows.length
+    draw(cartItemsEl, cartRows.length
       ? cartRows.map((row) => posCartRowHtml(row, posTransactionCurrency)).join('')
-      : posCartEmptyHtml();
+      : posCartEmptyHtml());
   }
 
   posSyncCheckoutAvailability(cartRows.length > 0);
@@ -555,7 +556,7 @@ function renderPOS() {
 
   if (subtotalEl) {
     const subtotalRows = Object.entries(mixedTotals).map(([code, amount]) => `<div>${code}: ${posFormat(amount, code)}</div>`).join('');
-    subtotalEl.innerHTML = subtotalRows || '<div>—</div>';
+    draw(subtotalEl, subtotalRows || '<div>—</div>');
   }
 
   if (totalEl) {
@@ -598,7 +599,7 @@ function renderFairMode(booksArr, titleCount, cartRows, totalText) {
   document.querySelector('#pos-subpanel-register .pos-layout')?.classList.toggle('fm-searchable', titleCount > FAIR_SEARCH_OVER);
   const here = fairHere();
   const table = fairTableLeft(here);
-  tiles.innerHTML = booksArr.map((book) => {
+  draw(tiles, booksArr.map((book) => {
     const qty = posCart[book.id] || 0;
     const sourceCode = currencyToCode(book.currency);
     const base = posBaseUnit(book, here);
@@ -606,13 +607,13 @@ function renderFairMode(booksArr, titleCount, cartRows, totalText) {
     const priceText = converted === null ? posFormat(base.unit, sourceCode) : posFormat(converted, posTransactionCurrency);
     const stock = posStockView({ onHand: posOnHandFor(book.id), inCart: qty });
     return fairTileHtml({ id: book.id, title: book.title || 'Untitled', priceText, qty, stock, accent: book.accent, atTable: table && book.id in table ? Math.max(0, table[book.id] - qty) : null });
-  }).join('') || '<p class="fm-empty">No books to sell yet. Add a book to your catalogue, or add a POS-only book on a larger screen.</p>';
+  }).join('') || '<p class="fm-empty">No books to sell yet. Add a book to your catalogue, or add a POS-only book on a larger screen.</p>');
   // Currency switch: same list and state as the full checkout's selector.
   const ccy = $('fm-currency');
   if (ccy) {
     const codes = getPOSCurrencies();
     if (ccy.dataset.codes !== codes.join()) {
-      ccy.innerHTML = codes.map((code) => `<option value="${escapeHtml(code)}">${escapeHtml(code)}</option>`).join('');
+      draw(ccy, codes.map((code) => `<option value="${escapeHtml(code)}">${escapeHtml(code)}</option>`).join(''));
       ccy.dataset.codes = codes.join();
     }
     ccy.value = posTransactionCurrency;
@@ -645,11 +646,11 @@ function renderFairMode(booksArr, titleCount, cartRows, totalText) {
 
 function fairPaintCharge(cartRows, totalText) {
   $('fm-charge-total').textContent = totalText;
-  $('fm-charge-lines').innerHTML = cartRows.map((row) => {
+  draw($('fm-charge-lines'), cartRows.map((row) => {
     const id = String(row.book.id);
     const line = row.convertedLine === null ? posFormat(row.sourceLine, row.sourceCode) : posFormat(row.convertedLine, posTransactionCurrency);
     return `<li class="fm-line"><span class="fm-line-title">${escapeHtml(row.book.title)}</span><span class="fm-line-qty tnum">×${row.qty}</span><span class="fm-line-amt tnum">${line}</span><button type="button" class="fm-line-minus" ${on.click('posUpdateQty', id, -1)} aria-label="Remove one: ${escapeHtml(row.book.title)}">−</button></li>`;
-  }).join('');
+  }).join(''));
   posRenderOversellNote('fm-charge-oversell', posOversellSummary(posStockLines()));
   const last = readLastMethod();
   document.querySelectorAll('#m-fair-charge .fm-pay-btn').forEach((btn) => {
@@ -729,12 +730,12 @@ function renderFairToday() {
   $('fm-today-total').textContent = n
     ? `${day.units} ${day.units === 1 ? 'book' : 'books'} in ${n} ${n === 1 ? 'sale' : 'sales'} · ${fairTotalsText(day.totals)}`
     : 'No register sales yet today.';
-  $('fm-today-list').innerHTML = day.sales.map((sale) => {
+  draw($('fm-today-list'), day.sales.map((sale) => {
     const lines = sale.lines.map((l) => `${escapeHtml(l.title)}${l.qty > 1 ? ` ×${l.qty}` : ''}`).join(', ');
     const time = sale.at ? _FAIR_SALE_TIME_FMT.format(new Date(sale.at)) : '';
     const num = String(sale.num);
     return `<li class="fm-today-sale"><div class="fm-today-main"><span class="fm-today-lines">${lines}</span><span class="fm-today-meta">${escapeHtml(time)}</span></div><span class="fm-today-amt tnum">${escapeHtml(fairTotalsText(sale.totals))}</span><button type="button" class="fm-today-void" ${on.click('fairVoidSale', num)} aria-label="Void this sale: ${lines}">Void</button></li>`;
-  }).join('');
+  }).join(''));
 }
 
 function fairOpenToday() {
@@ -758,7 +759,7 @@ async function fairVoidSale(saleNum) {
     let took = 0;
     for (const id of guestIds) took += removeRegisterSale(posExtraBooks[id], saleNum);
     if (took) {
-      undone = true;
+      undone += took;
       try { await saveCatalogWithDeletions(); } catch (e) { console.warn('POS-only void save failed', e); }
     }
   }
@@ -823,7 +824,7 @@ function fairOpenSummary() {
   const synced = pill.tone === 'ok';
   const methodRows = sum.methods.map((m) => `<li class="fm-sum-row"><span>${escapeHtml(m.label)}<small>${m.sales} ${m.sales === 1 ? 'sale' : 'sales'}</small></span><strong class="tnum">${escapeHtml(fairTotalsText(m.totals))}</strong></li>`).join('');
   const titleRows = sum.titles.map((t) => `<li class="fm-sum-row"><span>${escapeHtml(t.title)}<small>${t.units} sold${t.left === null ? '' : ` · ${t.left} left`}</small></span><strong class="tnum">${escapeHtml(fairTotalsText(t.totals))}</strong></li>`).join('');
-  $('fm-summary-body').innerHTML = sum.sales ? `
+  draw($('fm-summary-body'), sum.sales ? `
     <div class="fm-sum-hero"><span class="fm-sum-big tnum">${escapeHtml(fairTotalsText(sum.totals))}</span><span>${sum.units} ${sum.units === 1 ? 'book' : 'books'} in ${sum.sales} ${sum.sales === 1 ? 'sale' : 'sales'}</span></div>
     <div class="fm-sum-sync ${synced ? 'is-ok' : 'is-wait'}" role="status">${synced ? '✓ Everything is uploaded. Safe to close the app.' : `⚠ ${escapeHtml(pill.text)}. Keep the app open until this says everything is uploaded.`}</div>
     <h3 class="fm-sum-h">By way of paying</h3>
@@ -831,7 +832,7 @@ function fairOpenSummary() {
     <ul class="fm-sum-list">${methodRows}</ul>
     <h3 class="fm-sum-h">By book</h3>
     <ul class="fm-sum-list">${titleRows}</ul>`
-    : '<p class="fm-empty">No register sales yet today.</p>';
+    : '<p class="fm-empty">No register sales yet today.</p>');
   openM('fair-summary');
 }
 
@@ -1046,11 +1047,11 @@ function posPricePreview() {
   if (!(val >= 0) || isNaN(val)) { note.textContent = ''; return; }
   if (list > 0 && val < list) {
     const off = Math.round((1 - val / list) * 100);
-    note.innerHTML = `New price <strong>${posFormat(val, code)}</strong> · <span style="color:var(--os-ink);">${off}% off</span>`;
+    draw(note, `New price <strong>${posFormat(val, code)}</strong> · <span style="color:var(--os-ink);">${off}% off</span>`);
   } else if (list > 0 && val > list) {
-    note.innerHTML = `New price <strong>${posFormat(val, code)}</strong> · markup`;
+    draw(note, `New price <strong>${posFormat(val, code)}</strong> · markup`);
   } else {
-    note.innerHTML = `New price <strong>${posFormat(val, code)}</strong>`;
+    draw(note, `New price <strong>${posFormat(val, code)}</strong>`);
   }
 }
 
@@ -1110,7 +1111,7 @@ function _showPosQR(url, amountLabel, sub) {
   if (url) {
     renderQrCode(wrap, { text: url, width: 220, height: 220, colorDark: '#000', colorLight: '#fff', correctLevel: 'H' });
   } else {
-    wrap.innerHTML = '<div style="color:var(--os-muted);font-size:13px;">No payment link available.</div>';
+    draw(wrap, '<div style="color:var(--os-muted);font-size:13px;">No payment link available.</div>');
   }
   openM('pos-qr');
 }
@@ -1373,13 +1374,13 @@ function posCheckout() {
   if (fair?.plan) posPendingSale.method = `${posPendingSale.method} · ${fair.name}`;
   const { rows, method, totalCharged, timestampLabel: localeTs } = posPendingSale;
 
-  $('pos-confirm-items').innerHTML = rows.map((row) => {
+  draw($('pos-confirm-items'), rows.map((row) => {
     const lineDisplay = row.convertedLine === null ? posFormat(row.sourceLine, row.sourceCode) : posFormat(row.convertedLine, posTransactionCurrency);
     const adj = row.overridden
       ? ` <span style="font-size:12.5px;color:var(--os-ink);">(was ${posFormat(row.listUnit, row.sourceCode)} ea)</span>`
       : '';
     return `<tr><td>${escapeHtml(row.book.title)}${adj}</td><td class="r mono-num">${row.qty}</td><td class="r mono-num">${lineDisplay}</td></tr>`;
-  }).join('');
+  }).join(''));
   // Last gate before the stock actually moves — repeat the shortfall here so a
   // seller who built the cart while talking to a customer still sees it.
   posRenderOversellNote('pos-confirm-oversell', posOversellSummary(posStockLines()));
@@ -1408,7 +1409,7 @@ function repaintAfterSale() {
  * buildPOSCartRows(). Also used after a fair for a sale nobody rang up, which
  * brings the fair's own `date`. Returns whether a comp got its marketing expense.
  */
-function recordRegisterLine(row, { method, currency, saleNum, comp = isCompMethod(method), date, fair = '' }) {
+function recordRegisterLine(row, /** @type {{ method?: any, currency?: string, saleNum?: any, comp?: any, date?: string, fair?: string }} */ { method, currency, saleNum, comp = isCompMethod(method), date, fair = '' }) {
   const { book, qty } = row;
   // basePrice = native-currency unit price (what flows into revenue, ledger, and Sheets)
   const basePrice = comp ? 0 : row.sourceUnit;

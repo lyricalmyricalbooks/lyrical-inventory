@@ -536,8 +536,8 @@ export function snoozeUntil(days = DEFAULT_SNOOZE_DAYS, from = new Date()) {
  * has one — not because it matters less, but because "we cannot say" is not a
  * reason to put it at the top of somebody's day.
  *
- * @param {object} ctx  { books, states, taxCenter, tripsSummary, today }
- * @returns {{gaps, hidden, totalEstimate, scannedAt}}
+ * @param {Record<string, any>} ctx  { books, states, taxCenter, tripsSummary, today }
+ * @returns {{gaps, hidden, totalEstimate, scannedAt, note: string}}
  */
 export function findDeductionGaps(ctx = {}) {
   const today = str(ctx.today) || iso(new Date());

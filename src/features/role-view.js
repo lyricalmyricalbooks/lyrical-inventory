@@ -6,6 +6,7 @@ import { refreshUpdateBadge, renderUpdatedStamps } from './app-update.js';
 import { drawNeedsYou } from './todo-screens.js';
 import { exposeToPage } from '../lib/actions.js';
 import { $ } from '../lib/dom.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { showToast } from '../lib/toast.js';
 import { screens } from '../core/screens.js';
@@ -34,7 +35,7 @@ export function updateSubheader() {
     if (isAuthor()) {
       const book = getBook();
       const title = book && book.title ? book.title : 'Your book';
-      auth.innerHTML = `<span class="tab-author-dot" aria-hidden="true"></span><span class="tab-author-title">${escapeHtml(title)}</span><span class="tab-author-tag">Author view</span>`;
+      draw(auth, `<span class="tab-author-dot" aria-hidden="true"></span><span class="tab-author-title">${escapeHtml(title)}</span><span class="tab-author-tag">Author view</span>`);
       auth.title = `${title} · Author view`;
       auth.classList.add('on');
     } else {

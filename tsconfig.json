@@ -3,9 +3,9 @@
 // the app. The files are plain JS with JSDoc types; the shared record shapes
 // live in src/types/.
 //
-// Every file is checked. What was already reported when a file joined is
-// counted in scripts/types-baseline.json, and the count may only go down
-// (scripts/check-types.mjs). "strict" is off for now.
+// Every file is checked and none reports anything (scripts/check-types.mjs keeps
+// it so). The switches below are the parts of "strict" the app passes; the two
+// left out ask whether a value may be missing, and for a type on every name.
 {
   "compilerOptions": {
     "allowJs": true,
@@ -16,6 +16,12 @@
     "moduleResolution": "bundler",
     "lib": ["es2024", "dom", "dom.iterable"],
     "strict": false,
+    "strictBindCallApply": true,
+    "strictFunctionTypes": true,
+    "noImplicitThis": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "allowUnreachableCode": false,
     "skipLibCheck": true
   },
   "include": ["src/**/*.js", "src/types/*.d.ts"]

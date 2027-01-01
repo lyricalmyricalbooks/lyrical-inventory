@@ -10,6 +10,7 @@
 //
 // The matching is pure and tested in src/lib/app-search.js. Nothing here runs
 // at import time (tests/features-boundary.test.js).
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { openM, closeM } from '../lib/modal.js';
 import { registerActions } from '../lib/actions.js';
@@ -132,7 +133,7 @@ function render() {
   const agentRow = window.shopAgent?.open
     ? `<li role="none"><button type="button" class="as-row" role="option" id="${next()}" aria-selected="false" data-as-agent="1">${picHtml('agent', '')}<span class="as-row-copy"><span class="as-row-title">Open shop agent</span><span class="as-row-sub">Check stock, goals, receipts and approvals</span></span><span class="as-row-go" aria-hidden="true">→</span></button></li>`
     : '';
-  list.innerHTML = [
+  draw(list, [
     groupHtml('Pages', pages),
     groupHtml('Books in this app', mine),
     groupHtml('Customers', people),
@@ -143,7 +144,7 @@ function render() {
     groupHtml('Website orders', orders),
     groupHtml('On the website', last),
     agentRow,
-  ].join('');
+  ].join(''));
   list.hidden = !r.query && !agentRow;
   _active = n ? 0 : -1;
   markActive();
@@ -272,7 +273,7 @@ function openAppSearch(text = '') {
 }
 
 /** The top-bar button and the keyboard shortcuts. Once. */
-function startAppSearch({ moneySources } = {}) {
+function startAppSearch(/** @type {{ moneySources?: any }} */ { moneySources } = {}) {
   if (typeof document === 'undefined') return;
   if (typeof moneySources === 'function') _moneySources = moneySources;
   registerActions({ 'search.open': () => openAppSearch(''), 'search.close': () => close() });

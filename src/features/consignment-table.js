@@ -3,6 +3,7 @@ import { switchBook, switchTab } from '../core/navigation.js';
 import { defaultState, states } from '../core/store.js';
 import { exposeToPage, on } from '../lib/actions.js';
 import { $ } from '../lib/dom.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { storageRead, storageSet } from '../data/device.js';
 
@@ -44,7 +45,7 @@ export function renderCombinedConsignmentSummary(allBooksVisible) {
   const sellThrough = conTotals.sent ? Math.round((conTotals.sold / conTotals.sent) * 100) : 0;
   const statsHost = $('all-con-stats');
   if (statsHost) {
-    statsHost.innerHTML = `
+    draw(statsHost, `
       <div class="consignment-stat-card">
         <div class="con-stat-content">
           <span class="con-stat-label">On shelves</span>
@@ -69,7 +70,7 @@ export function renderCombinedConsignmentSummary(allBooksVisible) {
           <em class="con-stat-sub">${conTotals.sold} of ${conTotals.sent} sold</em>
         </div>
       </div>
-    `;
+    `);
   }
   const statusChip = $('all-con-status-chip');
   if (statusChip) {
@@ -184,7 +185,7 @@ export function renderConsignmentTable() {
   if (!body) return;
   const conBooks = window._allConBooks || [];
   if (!conBooks.length) {
-    body.innerHTML = '<tr class="sys-empty-row"><td colspan="8"><div class="empty-state con-empty-state"><div class="e-icon">🏪</div><strong>No stores yet</strong><p class="con-empty-msg">Open a book, then Consignment, to add the first shop that carries it.</p></div></td></tr>';
+    draw(body, '<tr class="sys-empty-row"><td colspan="8"><div class="empty-state con-empty-state"><div class="e-icon">🏪</div><strong>No stores yet</strong><p class="con-empty-msg">Open a book, then Consignment, to add the first shop that carries it.</p></div></td></tr>');
     return;
   }
 
@@ -218,11 +219,11 @@ export function renderConsignmentTable() {
       });
     });
     if (!flat.length) {
-      body.innerHTML = noMatch;
+      draw(body, noMatch);
       return;
     }
     flat.sort((a, b) => (b.r.isActive - a.r.isActive));
-    body.innerHTML = flat.map(({ r, bookId, bookTitle, bookAccent }) => conAccountRowHtml(bookId, bookTitle, r, false, bookAccent)).join('');
+    draw(body, flat.map(({ r, bookId, bookTitle, bookAccent }) => conAccountRowHtml(bookId, bookTitle, r, false, bookAccent)).join(''));
     return;
   }
 
@@ -244,7 +245,7 @@ export function renderConsignmentTable() {
   });
 
   if (!matchingBooks.length) {
-    body.innerHTML = noMatch;
+    draw(body, noMatch);
     return;
   }
 
@@ -258,7 +259,7 @@ export function renderConsignmentTable() {
   }
 
   const sortedBooks = [...matchingBooks].sort((a, b) => Number(b.totals.active > 0) - Number(a.totals.active > 0));
-  body.innerHTML = sortedBooks.map(b => {
+  draw(body, sortedBooks.map(b => {
     const isCollapsed = collapsed.has(b.id);
     const pct = b.totals.sent ? Math.round((b.totals.sold / b.totals.sent) * 100) : 0;
     const statusLabel = b.totals.active ? `${b.totals.active} active` : 'All settled';
@@ -286,7 +287,7 @@ export function renderConsignmentTable() {
     if (isCollapsed) return headerRow;
     const sortedRows = [...b.rows].sort((a, c) => (c.isActive - a.isActive));
     return headerRow + sortedRows.map(r => conAccountRowHtml(b.id, b.title, r, true, b.accent)).join('');
-  }).join('');
+  }).join(''));
 }
 
 // NOTE: these re-renders are deliberately NOT wrapped in withViewTransition()

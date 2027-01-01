@@ -49,7 +49,7 @@ const onOff = ({ is, on, off }) => ({
   },
 });
 /** A step that types one amount of money on an order, or clears it. */
-const moneyOn = ({ field, by, title, label, currency, cleared }) => ({
+const moneyOn = (/** @type {{ field: string, by?: string, title: string, label: string, currency?: any, cleared?: string }} */ { field, by, title, label, currency, cleared }) => ({
   about: 'parcel', ask: ORDER,
   read(press, args) {
     if (args.clear) { press.clear = true; return ''; }

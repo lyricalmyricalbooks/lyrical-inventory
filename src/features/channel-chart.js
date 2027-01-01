@@ -5,6 +5,7 @@ import { on } from '../lib/actions.js';
 import { sumMoney } from '../lib/cents.js';
 import { chanLabel, channelColor } from '../lib/channel-colors.js';
 import { $ } from '../lib/dom.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { fmt, transferAmount } from '../lib/money.js';
 import { isTestBook } from '../lib/test-book.js';
@@ -92,7 +93,7 @@ export function renderChannelAnalytics() {
   const byCur = window._allChData || {};
   const curKeys = Object.keys(byCur);
   if (!curKeys.length) {
-    host.innerHTML = '<div class="empty-state"><div class="e-icon">📊</div><strong>No sales yet</strong><p>Once copies sell, this shows where: online, in person or through stores.</p></div>';
+    draw(host, '<div class="empty-state"><div class="e-icon">📊</div><strong>No sales yet</strong><p>Once copies sell, this shows where: online, in person or through stores.</p></div>');
     return;
   }
   let cur = window._allChCur;
@@ -214,7 +215,7 @@ export function renderChannelAnalytics() {
     </div>`;
   }).join('');
 
-  host.innerHTML = toggle + chart + `<div class="ch-book-grid">${cards}</div>`;
+  draw(host, toggle + chart + `<div class="ch-book-grid">${cards}</div>`);
 }
 
 /** Let the page's buttons reach this. */

@@ -543,6 +543,7 @@ function queryCatalog(args = {}, ctx = {}) {
     const cur = getBookCurrencyCode(book);
     const breakdown = inventoryBreakdown(s, book);
     const stock = deriveStockBreakdown(s, book);
+    /** @type {Record<string, any>} */
     const row = {
       bookId, title: str(book.title), author: str(book.author), isbn: str(book.isbn),
       currency: cur,

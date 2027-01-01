@@ -20,7 +20,7 @@ let _taxCenterPreviewBase = null;
 /** Take the Tax Centre from a copy. The caller saves it. */
 export function putBackTaxCenter(value) { TAX_CENTER = value; }
 
-/** Show the device's own copy until the cloud's arrives. @param {object} copy */
+/** Show the device's own copy until the cloud's arrives. @param {Record<string, any>} copy */
 export function showTaxCenterCopy(copy) {
   TAX_CENTER = { businessExpenses: [], recurring: [], settings: { baseCurrency: 'CAD', geminiKey: '' }, ...copy };
   if (TAX_CENTER.settings?.rates) Object.assign(_fxRateCache, TAX_CENTER.settings.rates);

@@ -1,6 +1,7 @@
 import { changeStandIn } from './helpers/change-stand-in.js';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { appSource, extractDecl } from './helpers/extract-decl.js';
+import { draw } from '../src/lib/draw.js';
 import { shipmentRegion } from '../src/lib/countries.js';
 import fs from 'fs';
 import path from 'path';
@@ -443,7 +444,7 @@ describe('Shipping Analysis Hub Functions', () => {
       expect(updateShippingSimulationMatch).not.toBeNull();
 
       updateShippingSimulationFn = new Function(
-        'shipmentRegion', 'mockElements', 'mockState', 'mockBookList', 'mockTaxCenter', 'mockCalls',
+        'draw', 'shipmentRegion', 'mockElements', 'mockState', 'mockBookList', 'mockTaxCenter', 'mockCalls',
         `
         const BOOK_LIST = mockBookList;
         const TAX_CENTER = mockTaxCenter;
@@ -467,7 +468,7 @@ describe('Shipping Analysis Hub Functions', () => {
         ${updateShippingSimulationMatch[0]}
 
         return updateShippingSimulation();
-      `).bind(null, shipmentRegion);
+      `).bind(null, draw, shipmentRegion);
     });
 
     it('correctly calculates and renders simulation results', () => {

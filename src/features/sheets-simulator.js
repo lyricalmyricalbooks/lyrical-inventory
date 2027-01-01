@@ -8,6 +8,7 @@
 // at module-evaluation time — every export is a function called later. The
 // the page's buttons reach these through the Object.assign(window, …)
 // list in main.js's startup, as before.
+import { draw } from '../lib/draw.js';
 import { confirmDialog } from '../lib/modal.js';
 import { activeBook } from '../core/store.js';
 import { escapeHtml } from '../lib/html.js';
@@ -94,6 +95,7 @@ async function simulatePostToSheets(body) {
     const currency = item.currency || item.paymentCurrency || 'EUR';
     const total = item.amountDue ?? item.total ?? 0;
 
+    /** @type {string | number} */
     let cad = '';
     if (currency === 'CAD') {
       cad = total;
@@ -157,8 +159,8 @@ function renderMockSpreadsheet() {
   if (!headerRow || !rowsBody || !tabsContainer) return;
 
   const NUMBERS = [6, 8, 9, 10];
-  headerRow.innerHTML = '<th class="sim-n" aria-hidden="true"></th>'
-    + headers.map((h, i) => `<th scope="col"${NUMBERS.includes(i + 1) ? ' class="r"' : ''}>${h}</th>`).join('');
+  draw(headerRow, '<th class="sim-n" aria-hidden="true"></th>'
+    + headers.map((h, i) => `<th scope="col"${NUMBERS.includes(i + 1) ? ' class="r"' : ''}>${h}</th>`).join(''));
 
   let mockData = {};
   mockData = readJson('lm-mock-sheet-data', {});
@@ -168,14 +170,14 @@ function renderMockSpreadsheet() {
 
   if (!mockData[activeSimTab]) activeSimTab = 'Overview';
 
-  tabsContainer.innerHTML = Object.keys(mockData).map(tab =>
-    `<button type="button" ${on.click('selectSimSheetTab', String(tab))} class="mock-sheets-tab${tab === activeSimTab ? ' active' : ''}" aria-pressed="${tab === activeSimTab}">${escapeHtml(tab)}</button>`).join('');
+  draw(tabsContainer, Object.keys(mockData).map(tab =>
+    `<button type="button" ${on.click('selectSimSheetTab', String(tab))} class="mock-sheets-tab${tab === activeSimTab ? ' active' : ''}" aria-pressed="${tab === activeSimTab}">${escapeHtml(tab)}</button>`).join(''));
 
   const rows = mockData[activeSimTab] || [];
   if (countEl) countEl.textContent = `${rows.length} row${rows.length === 1 ? '' : 's'}`;
 
   if (rows.length === 0) {
-    rowsBody.innerHTML = `<tr class="sim-empty"><td colspan="${headers.length + 1}"><strong>Nothing here yet</strong><span>Record a sale in the Test Profile, or press Sync all data.</span></td></tr>`;
+    draw(rowsBody, `<tr class="sim-empty"><td colspan="${headers.length + 1}"><strong>Nothing here yet</strong><span>Record a sale in the Test Profile, or press Sync all data.</span></td></tr>`);
     return;
   }
 
@@ -197,7 +199,7 @@ function renderMockSpreadsheet() {
     }
     rowsHtml += `<tr${off ? ' class="is-void"' : ''}>${cellsHtml}</tr>`;
   });
-  rowsBody.innerHTML = rowsHtml;
+  draw(rowsBody, rowsHtml);
 }
 
 function selectSimSheetTab(tab) {

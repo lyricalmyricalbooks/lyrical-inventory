@@ -85,10 +85,10 @@ export function saleCadAmounts(row, cur, cache = {}) {
  * The dates, per currency, that still need a published rate: sales (and
  * payouts) of non-CAD books whose value would otherwise fall back to today's.
  *
- * @param {object} books  BOOKS
- * @param {object} states per-book states
- * @param {object} cache  the rate cache
- * @param {{currencyOf: (book: object) => string, skip?: (bookId: string, book: object) => boolean}} opts
+ * @param {Record<string, any>} books  BOOKS
+ * @param {Record<string, any>} states per-book states
+ * @param {Record<string, any>} cache  the rate cache
+ * @param {{currencyOf: (book: Record<string, any>) => string, skip?: (bookId: string, book: Record<string, any>) => boolean}} opts
  * @returns {Map<string, string[]>} currency → sorted unique dates
  */
 export function datesNeedingRates(books, states, cache, { currencyOf, skip = () => false }) {

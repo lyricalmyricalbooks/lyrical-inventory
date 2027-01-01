@@ -242,7 +242,7 @@ function goTo(w, url, deep) {
  * happen. The opener link is always kept (never noopener): it keeps both tabs
  * in the same browser group, which is where the name lookup searches.
  */
-export function openOtherApp({
+export function openOtherApp(/** @type {{ url?: string, deep?: boolean, win?: any, name?: string, standalone?: boolean, memory?: any }} */ {
   url,
   deep = false,
   win = globalThis.window,

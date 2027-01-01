@@ -2,6 +2,7 @@
 import { BOOKS, states } from '../core/store.js';
 import { editingBookId, updateBookModalFinancials } from './book-form.js';
 import { on } from '../lib/actions.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { closeM, openM } from '../lib/modal.js';
 import { fmtD } from '../lib/money.js';
@@ -133,16 +134,16 @@ function renderProdCostCalcList() {
   }
 
   if (!visible.length) {
-    listEl.innerHTML = `
+    draw(listEl, `
       <div class="tcc-empty-state">
         <strong>No expenses match</strong>
         <span>Try another word, or choose All expenses.</span>
       </div>
-    `;
+    `);
     return;
   }
 
-  listEl.innerHTML = visible.map(exp => {
+  draw(listEl, visible.map(exp => {
     const isSelected = _tccSelectedExpenseIds.has(exp.id);
     const isDifferentCur = exp.currency !== _tccTargetCurrency;
     const origSymbol = getCurSymbolForCode(exp.currency);
@@ -173,7 +174,7 @@ function renderProdCostCalcList() {
         </div>
       </div>
     `;
-  }).join('');
+  }).join(''));
 }
 
 function applyCalculatedProdCost() {

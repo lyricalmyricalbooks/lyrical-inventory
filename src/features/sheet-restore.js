@@ -13,6 +13,7 @@ import { sheetDay, today } from '../lib/calendar-day.js';
 import { callCloud, hasBackend, isCloudRoute } from '../lib/cloud-api.js';
 import { reconcileConsignmentMirrors } from '../lib/consignment.js';
 import { $ } from '../lib/dom.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { deriveOnHand, recalculateBookStatsFromHistory } from '../lib/inventory.js';
 import { closeM, confirmDialog, openM } from '../lib/modal.js';
@@ -151,13 +152,13 @@ export async function restoreBookDataFromSheets() {
       if (duplicateIds.size > 0) {
         summaryText += `<br><span style="color:var(--os-text-warn);font-weight:600;">⚠ Note: ${duplicateIds.size} duplicate event/order IDs detected in the spreadsheet (marked below). Only the last entry for each ID will be imported.</span>`;
       }
-      summary.innerHTML = summaryText;
+      draw(summary, summaryText);
     }
 
     const warnBox = $('import-warning-box');
     if (warnBox) {
       warnBox.classList.add('is-danger');
-      warnBox.innerHTML = '<strong>This replaces everything recorded for this book</strong>: its sales, history and shop records become what is in the Google Sheet.';
+      draw(warnBox, '<strong>This replaces everything recorded for this book</strong>: its sales, history and shop records become what is in the Google Sheet.');
     }
 
     const confirmBtn = $('import-confirm-btn');
@@ -168,7 +169,7 @@ export async function restoreBookDataFromSheets() {
     setImportReady(true);
 
     // Build preview table rows
-    $('import-preview-body').innerHTML = recordRows.map(r => {
+    draw($('import-preview-body'), recordRows.map(r => {
       const type = r.Type || 'order';
       const eventNum = r['Event/Num'] || '—';
       const date = parseAndValidateDate(r.Date);
@@ -200,7 +201,7 @@ export async function restoreBookDataFromSheets() {
           <td style="font-size:12.5px;color:var(--os-muted);">${escapeHtml(notes)}</td>
           <td>${badge}</td>
         </tr>`;
-    }).join('');
+    }).join(''));
 
     openM('import');
   } catch (err) {
@@ -305,98 +306,7 @@ export async function rebuildBookFromSheet(book, bookId, rows) {
         newDoneIds.push(sheetsId);
       }
 
-      if (type === 'shipping') {
-        // The postage a customer paid belongs on its order, not as a sale of
-        // its own. Matched up once every order has been rebuilt, below. It used
-        // to be dropped, so a restored website order lost its shipping and the
-        // next rebuild of the sheet deleted the postage row.
-        postageRows.push(row);
-      } else if (type === 'order') {
-        const num = row['Event/Num'] || 'IMP-' + Date.now();
-        const chan = row['Store/Chan'] || 'Website';
-        const price = parseFloat(row['Price/Rate']) || 0;
-
-        let payment = null;
-        const nativeCur = getBookCurrencyCode(book);
-        const rowCur = normalizeCurrencyCode(row.Currency || nativeCur, 'CAD');
-        if (rowCur !== nativeCur) {
-          const totalAmount = parseFloat(row['Total/Amount']) || (qty * price);
-          const cadEquiv = parseFloat(row['CAD Equivalent']) || totalAmount;
-          payment = {
-            currency: rowCur,
-            amount: totalAmount,
-            rate: totalAmount > 0 ? (cadEquiv / totalAmount) : null,
-            convertedTotal: cadEquiv
-          };
-        } else {
-          payment = {
-            currency: nativeCur,
-            amount: qty * price,
-            rate: null,
-            convertedTotal: qty * price
-          };
-        }
-
-        const sale = restoredSale({ num, chan, qty, price, after: 0, notes, date, payment, enteredBy: 'Publisher', sheetsId }, savedBySheetsId.get(sheetsId));
-        newHist.unshift(sale);
-        if (!sale.artistPending && sheetsId) settledIds.add(sheetsId);
-        // Money the artist still holds needs its line in the waiting list, or it could never be marked received.
-        if (sale.artistPending && !(s.artistTransfers || []).some(t => t.sheetsId === sheetsId)) {
-          newTransfers.push({ id: Date.now() + index, num, chan, qty, price: sale.price, total: roundCents(qty * sale.price), notes: sale.notes, date, payment: sale.payment, sheetsId });
-        }
-      } else if (type === 'consignment' && row['Event/Num'] === 'Inventory Disposal') {
-        // Copies written off never sat at a store: restoring one used to create
-        // a store with no name to hang it on.
-        newLedger.push({
-          id: Date.now() + index,
-          type: 'Inventory Disposal',
-          date,
-          qty,
-          reason: '',
-          notes,
-          status: status || 'written off',
-          sheetsId
-        });
-      } else if (type === 'consignment') {
-        const event = row['Event/Num']; // 'Shipment', 'Sale', 'Return'
-        const storeName = row['Store/Chan'];
-        const rate = parseFloat(row['Price/Rate']) || 0;
-        const amountDue = parseFloat(row['Total/Amount']) || 0;
-        const st = getOrCreateStore(storeName, rate);
-
-        const ledgerId = Date.now() + index;
-
-        newLedger.push({
-          id: ledgerId,
-          storeId: st.id,
-          storeName: st.name,
-          type: event,
-          date,
-          qty,
-          rate,
-          amountDue,
-          paid: (event === 'Sale') ? (status === 'pending' ? 'pending' : 'paid') : 'n/a',
-          notes,
-          status,
-          sheetsId,
-          invoiceNum
-        });
-
-        if (event === 'Sale') {
-          newHist.unshift({
-            num: 'CS-' + ledgerId,
-            chan: 'Consignment',
-            qty,
-            price: qty > 0 ? (amountDue / qty) : 0,
-            after: 0,
-            notes: st.name,
-            date,
-            sheetsId,
-            consignmentLink: true,
-            invoiceNum
-          });
-        }
-      }
+      restoreStoreRow({ book, s, newHist, newLedger, getOrCreateStore, postageRows, newTransfers, settledIds, savedBySheetsId, row, index, sheetsId, date, type, qty, notes, status, invoiceNum });
     });
 
     // Postage rows carry their order's id with "-shipping" on the end (or, for
@@ -460,6 +370,102 @@ export async function rebuildBookFromSheet(book, bookId, rows) {
     renderAll();
     screens.updateDash();
     return { sales: newHist.filter(h => !h.consignmentLink).length, moves: newLedger.length };
+  }
+}
+
+/** Puts one row about a store back into the book. */
+function restoreStoreRow({ book, s, newHist, newLedger, getOrCreateStore, postageRows, newTransfers, settledIds, savedBySheetsId, row, index, sheetsId, date, type, qty, notes, status, invoiceNum }) {
+  if (type === 'shipping') {
+    // The postage a customer paid belongs on its order, not as a sale of
+    // its own. Matched up once every order has been rebuilt, below. It used
+    // to be dropped, so a restored website order lost its shipping and the
+    // next rebuild of the sheet deleted the postage row.
+    postageRows.push(row);
+  } else if (type === 'order') {
+    const num = row['Event/Num'] || 'IMP-' + Date.now();
+    const chan = row['Store/Chan'] || 'Website';
+    const price = parseFloat(row['Price/Rate']) || 0;
+
+    let payment = null;
+    const nativeCur = getBookCurrencyCode(book);
+    const rowCur = normalizeCurrencyCode(row.Currency || nativeCur, 'CAD');
+    if (rowCur !== nativeCur) {
+      const totalAmount = parseFloat(row['Total/Amount']) || (qty * price);
+      const cadEquiv = parseFloat(row['CAD Equivalent']) || totalAmount;
+      payment = {
+        currency: rowCur,
+        amount: totalAmount,
+        rate: totalAmount > 0 ? (cadEquiv / totalAmount) : null,
+        convertedTotal: cadEquiv
+      };
+    } else {
+      payment = {
+        currency: nativeCur,
+        amount: qty * price,
+        rate: null,
+        convertedTotal: qty * price
+      };
+    }
+
+    const sale = restoredSale({ num, chan, qty, price, after: 0, notes, date, payment, enteredBy: 'Publisher', sheetsId }, savedBySheetsId.get(sheetsId));
+    newHist.unshift(sale);
+    if (!sale.artistPending && sheetsId) settledIds.add(sheetsId);
+    // Money the artist still holds needs its line in the waiting list, or it could never be marked received.
+    if (sale.artistPending && !(s.artistTransfers || []).some(t => t.sheetsId === sheetsId)) {
+      newTransfers.push({ id: Date.now() + index, num, chan, qty, price: sale.price, total: roundCents(qty * sale.price), notes: sale.notes, date, payment: sale.payment, sheetsId });
+    }
+  } else if (type === 'consignment' && row['Event/Num'] === 'Inventory Disposal') {
+    // Copies written off never sat at a store: restoring one used to create
+    // a store with no name to hang it on.
+    newLedger.push({
+      id: Date.now() + index,
+      type: 'Inventory Disposal',
+      date,
+      qty,
+      reason: '',
+      notes,
+      status: status || 'written off',
+      sheetsId
+    });
+  } else if (type === 'consignment') {
+    const event = row['Event/Num']; // 'Shipment', 'Sale', 'Return'
+    const storeName = row['Store/Chan'];
+    const rate = parseFloat(row['Price/Rate']) || 0;
+    const amountDue = parseFloat(row['Total/Amount']) || 0;
+    const st = getOrCreateStore(storeName, rate);
+
+    const ledgerId = Date.now() + index;
+
+    newLedger.push({
+      id: ledgerId,
+      storeId: st.id,
+      storeName: st.name,
+      type: event,
+      date,
+      qty,
+      rate,
+      amountDue,
+      paid: (event === 'Sale') ? (status === 'pending' ? 'pending' : 'paid') : 'n/a',
+      notes,
+      status,
+      sheetsId,
+      invoiceNum
+    });
+
+    if (event === 'Sale') {
+      newHist.unshift({
+        num: 'CS-' + ledgerId,
+        chan: 'Consignment',
+        qty,
+        price: qty > 0 ? (amountDue / qty) : 0,
+        after: 0,
+        notes: st.name,
+        date,
+        sheetsId,
+        consignmentLink: true,
+        invoiceNum
+      });
+    }
   }
 }
 

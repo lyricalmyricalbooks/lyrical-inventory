@@ -288,125 +288,132 @@ function computeQrSheetLayoutSizes(count, rowCount, effectiveCols, fitOnePage) {
     urlFontSize: '0.48rem',
   };
 
-  if (count === 1) {
-    // Single QR showcase / stall sign poster
-    Object.assign(sizes, {
-      headerPadding: '32px 32px 18px',
-      brandFontSize: '2.6rem',
-      taglineFontSize: '0.72rem',
-      cardPadding: '44px 36px 36px',
-      cardMaxWidth: '580px',
-      cardNumSize: '0.72rem',
-      cardNumMargin: '14px',
-      qrFrameSize: '280px',
-      qrRenderSize: 250,
-      titleFontSize: '2.1rem',
-      authorFontSize: '0.95rem',
-      priceThFontSize: '0.65rem',
-      priceTdPadding: '8px 4px',
-      priceCurFontSize: '0.82rem',
-      priceValFontSize: '1.35rem',
-      urlFontSize: '0.56rem',
-    });
-  } else if (count === 2 || (rowCount === 1 && effectiveCols === 2)) {
-    // Pair of books in a single row
-    Object.assign(sizes, {
-      headerPadding: '24px 24px 14px',
-      brandFontSize: '2.2rem',
-      taglineFontSize: '0.65rem',
-      cardPadding: '30px 22px 24px',
-      cardNumSize: '0.62rem',
-      cardNumMargin: '10px',
-      qrFrameSize: '210px',
-      qrRenderSize: 185,
-      titleFontSize: '1.5rem',
-      authorFontSize: '0.82rem',
-      priceThFontSize: '0.58rem',
-      priceTdPadding: '6px 2px',
-      priceCurFontSize: '0.72rem',
-      priceValFontSize: '1.1rem',
-      urlFontSize: '0.5rem',
-    });
-  } else if (count === 3 || (rowCount === 1 && effectiveCols === 3)) {
-    // Trio in a single row
-    Object.assign(sizes, {
-      headerPadding: '20px 20px 12px',
-      brandFontSize: '2.0rem',
-      taglineFontSize: '0.62rem',
-      cardPadding: '22px 18px 18px',
-      cardNumSize: '0.55rem',
-      cardNumMargin: '8px',
-      qrFrameSize: '160px',
-      qrRenderSize: 140,
-      titleFontSize: '1.25rem',
-      authorFontSize: '0.72rem',
-      priceThFontSize: '0.54rem',
-      priceTdPadding: '5px 0',
-      priceCurFontSize: '0.65rem',
-      priceValFontSize: '0.98rem',
-      urlFontSize: '0.48rem',
-    });
-  } else if (rowCount === 2) {
-    // 2 rows (4-6 books)
-    Object.assign(sizes, {
-      headerPadding: '16px 20px 10px',
-      brandFontSize: '1.9rem',
-      taglineFontSize: '0.6rem',
-      cardPadding: '16px 14px 14px',
-      cardNumSize: '0.5rem',
-      cardNumMargin: '6px',
-      qrFrameSize: '126px',
-      qrRenderSize: 108,
-      titleFontSize: '1.05rem',
-      authorFontSize: '0.65rem',
-      priceThFontSize: '0.5rem',
-      priceTdPadding: '3px 0',
-      priceCurFontSize: '0.58rem',
-      priceValFontSize: '0.85rem',
-      urlFontSize: '0.46rem',
-    });
-  } else if (rowCount === 3) {
-    // 3 rows (7-9 books)
-    Object.assign(sizes, {
-      headerPadding: '12px 16px 8px',
-      brandFontSize: '1.7rem',
-      taglineFontSize: '0.55rem',
-      cardPadding: '10px 8px 8px',
-      cardNumSize: '0.48rem',
-      cardNumMargin: '4px',
-      qrFrameSize: '96px',
-      qrRenderSize: 80,
-      titleFontSize: '0.9rem',
-      authorFontSize: '0.58rem',
-      priceThFontSize: '0.48rem',
-      priceTdPadding: '2px 0',
-      priceCurFontSize: '0.54rem',
-      priceValFontSize: '0.78rem',
-      urlFontSize: '0.44rem',
-    });
-  } else {
-    // 4+ rows (10+ books or dense fit-one-page)
-    Object.assign(sizes, {
-      headerPadding: '8px 14px 4px',
-      brandFontSize: '1.5rem',
-      taglineFontSize: '0.52rem',
-      cardPadding: '8px 6px 6px',
-      cardNumSize: '0.45rem',
-      cardNumMargin: '3px',
-      qrFrameSize: '78px',
-      qrRenderSize: 64,
-      titleFontSize: '0.8rem',
-      authorFontSize: '0.52rem',
-      priceThFontSize: '0.46rem',
-      priceTdPadding: '1px 0',
-      priceCurFontSize: '0.5rem',
-      priceValFontSize: '0.72rem',
-      urlFontSize: '0.42rem',
-    });
-  }
+  Object.assign(sizes, QR_SHEET_SIZES[qrSheetShape(count, rowCount, effectiveCols)]);
 
   return sizes;
 }
+
+/** Which row of QR_SHEET_SIZES fits this many codes. */
+function qrSheetShape(count, rowCount, effectiveCols) {
+  if (count === 1) return 'one';
+  if (count === 2 || (rowCount === 1 && effectiveCols === 2)) return 'pair';
+  if (count === 3 || (rowCount === 1 && effectiveCols === 3)) return 'trio';
+  if (rowCount === 2) return 'twoRows';
+  if (rowCount === 3) return 'threeRows';
+  return 'more';
+}
+
+const QR_SHEET_SIZES = {
+  // Single QR showcase / stall sign poster
+  one: {
+    headerPadding: '32px 32px 18px',
+    brandFontSize: '2.6rem',
+    taglineFontSize: '0.72rem',
+    cardPadding: '44px 36px 36px',
+    cardMaxWidth: '580px',
+    cardNumSize: '0.72rem',
+    cardNumMargin: '14px',
+    qrFrameSize: '280px',
+    qrRenderSize: 250,
+    titleFontSize: '2.1rem',
+    authorFontSize: '0.95rem',
+    priceThFontSize: '0.65rem',
+    priceTdPadding: '8px 4px',
+    priceCurFontSize: '0.82rem',
+    priceValFontSize: '1.35rem',
+    urlFontSize: '0.56rem',
+  },
+  // Pair of books in a single row
+  pair: {
+    headerPadding: '24px 24px 14px',
+    brandFontSize: '2.2rem',
+    taglineFontSize: '0.65rem',
+    cardPadding: '30px 22px 24px',
+    cardNumSize: '0.62rem',
+    cardNumMargin: '10px',
+    qrFrameSize: '210px',
+    qrRenderSize: 185,
+    titleFontSize: '1.5rem',
+    authorFontSize: '0.82rem',
+    priceThFontSize: '0.58rem',
+    priceTdPadding: '6px 2px',
+    priceCurFontSize: '0.72rem',
+    priceValFontSize: '1.1rem',
+    urlFontSize: '0.5rem',
+  },
+  // Trio in a single row
+  trio: {
+    headerPadding: '20px 20px 12px',
+    brandFontSize: '2.0rem',
+    taglineFontSize: '0.62rem',
+    cardPadding: '22px 18px 18px',
+    cardNumSize: '0.55rem',
+    cardNumMargin: '8px',
+    qrFrameSize: '160px',
+    qrRenderSize: 140,
+    titleFontSize: '1.25rem',
+    authorFontSize: '0.72rem',
+    priceThFontSize: '0.54rem',
+    priceTdPadding: '5px 0',
+    priceCurFontSize: '0.65rem',
+    priceValFontSize: '0.98rem',
+    urlFontSize: '0.48rem',
+  },
+  // 2 rows (4-6 books)
+  twoRows: {
+    headerPadding: '16px 20px 10px',
+    brandFontSize: '1.9rem',
+    taglineFontSize: '0.6rem',
+    cardPadding: '16px 14px 14px',
+    cardNumSize: '0.5rem',
+    cardNumMargin: '6px',
+    qrFrameSize: '126px',
+    qrRenderSize: 108,
+    titleFontSize: '1.05rem',
+    authorFontSize: '0.65rem',
+    priceThFontSize: '0.5rem',
+    priceTdPadding: '3px 0',
+    priceCurFontSize: '0.58rem',
+    priceValFontSize: '0.85rem',
+    urlFontSize: '0.46rem',
+  },
+  // 3 rows (7-9 books)
+  threeRows: {
+    headerPadding: '12px 16px 8px',
+    brandFontSize: '1.7rem',
+    taglineFontSize: '0.55rem',
+    cardPadding: '10px 8px 8px',
+    cardNumSize: '0.48rem',
+    cardNumMargin: '4px',
+    qrFrameSize: '96px',
+    qrRenderSize: 80,
+    titleFontSize: '0.9rem',
+    authorFontSize: '0.58rem',
+    priceThFontSize: '0.48rem',
+    priceTdPadding: '2px 0',
+    priceCurFontSize: '0.54rem',
+    priceValFontSize: '0.78rem',
+    urlFontSize: '0.44rem',
+  },
+  // 4+ rows (10+ books or dense fit-one-page)
+  more: {
+    headerPadding: '8px 14px 4px',
+    brandFontSize: '1.5rem',
+    taglineFontSize: '0.52rem',
+    cardPadding: '8px 6px 6px',
+    cardNumSize: '0.45rem',
+    cardNumMargin: '3px',
+    qrFrameSize: '78px',
+    qrRenderSize: 64,
+    titleFontSize: '0.8rem',
+    authorFontSize: '0.52rem',
+    priceThFontSize: '0.46rem',
+    priceTdPadding: '1px 0',
+    priceCurFontSize: '0.5rem',
+    priceValFontSize: '0.72rem',
+    urlFontSize: '0.42rem',
+  },
+};
 
 // What each card charges and shows. A door price needs its own payment link,
 // made once and kept with the plan (`links`), so printing twice doesn't make a
@@ -486,6 +493,15 @@ function payCodesHtml({ cards: booksData, cols = 3, fitOnePage = true, dateLine 
   });
   const qrFrameSize = `${frameSize}px`;
 
+  const cardsHtml = payCardsHtml(booksData, qrRenderSize);
+
+  const html = payCodesPage({ fitOnePage, dateLine, count, effectiveCols, headerPadding, brandFontSize, taglineFontSize, cardPadding, cardMaxWidth, cardNumSize, cardNumMargin, titleFontSize, authorFontSize, priceThFontSize, priceTdPadding, priceCurFontSize, priceValFontSize, urlFontSize, qrFrameSize, cardsHtml });
+
+  return html;
+}
+
+/** One card for each book. */
+function payCardsHtml(booksData, qrRenderSize) {
   const cardsHtml = booksData.map((book, i) => {
     const priceRows = book.prices.map((p) => `
       <tr${p.base ? ' class="base-price"' : ''}>
@@ -511,7 +527,11 @@ function payCodesHtml({ cards: booksData, cols = 3, fitOnePage = true, dateLine 
       </div>
     `;
   }).join('');
+  return cardsHtml;
+}
 
+/** The sheet to print. */
+function payCodesPage({ fitOnePage, dateLine, count, effectiveCols, headerPadding, brandFontSize, taglineFontSize, cardPadding, cardMaxWidth, cardNumSize, cardNumMargin, titleFontSize, authorFontSize, priceThFontSize, priceTdPadding, priceCurFontSize, priceValFontSize, urlFontSize, qrFrameSize, cardsHtml }) {
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -627,7 +647,6 @@ function payCodesHtml({ cards: booksData, cols = 3, fitOnePage = true, dateLine 
 
 </body>
 </html>`;
-
   return html;
 }
 

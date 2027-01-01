@@ -6,6 +6,7 @@ import { getLocalStorage } from '../data/device.js';
 import { BOOKS, activeBook, states } from '../core/store.js';
 import { changeBook } from '../actions/change-book.js';
 import { exposeToPage } from '../lib/actions.js';
+import { draw } from '../lib/draw.js';
 import { confirmDialog, openM } from '../lib/modal.js';
 import { getBookCurrencyCode } from '../lib/money.js';
 import {
@@ -110,7 +111,7 @@ function renderList() {
   const body = $('sync-conflicts-body');
   if (!body) return;
   const entries = openSyncClashes();
-  body.innerHTML = renderConflictListHtml(entries);
+  draw(body, renderConflictListHtml(entries));
   const count = $('sync-conflicts-count');
   if (count) count.textContent = entries.length ? `${entries.length} to review` : '';
 }

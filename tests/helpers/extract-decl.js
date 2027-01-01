@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { callList, calls, now, on } from '../../src/lib/actions.js';
+import { draw } from '../../src/lib/draw.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -73,6 +74,22 @@ function escapeRe(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+// The parts a long function is made of. A suite that lifts the function by name gets these with it, so what it runs or
+// reads is still the whole job.
+const PARTS = {
+  _fileReceiptDrafts: ['saveAttachedFiles', 'ratesForDrafts', 'fileShippoInvoice', 'fileSubscriptionReceipt', 'addReceiptCost'],
+  _runReceiptScan: ['tellTheForm', 'showScanResult'],
+  _tcBuildLedger: ['addSales', 'addAuthorPayments', 'addBusinessIncome'],
+  calculateInventoryValuationData: ['valueOfBook', 'addToTotals'],
+  downloadFullTaxSeasonExport: ['addRevenueByBook', 'addBookExpenses', 'addSettlementCash'],
+  exportTripPDF: ['reportPieces', 'tripPage'],
+  extractBigCartelAddress: ['nameAndPhone'],
+  rebuildBookFromSheet: ['restoreStoreRow'],
+  renderInvoicePaperHTML: ['invoicePieces'],
+  saveInvoice: ['changeSavedInvoice'],
+  startPageNames: ['nameShell', 'nameBooks', 'nameMoney'],
+};
+
 /**
  * Source text of a top-level declaration in src/main.js.
  * Handles `function f() {}`, `async function f() {}`, and single-line
@@ -91,7 +108,8 @@ export function extractDecl(name, source = mainJs) {
     const from = fnStart.index;
     const end = source.indexOf('\n}', from);
     if (end === -1) throw new Error(`extractDecl: no column-0 close brace after function ${name}`);
-    return bare(source.slice(from, end + 2));
+    const parts = (PARTS[name] || []).filter(part => source.includes(`function ${part}(`));
+    return [bare(source.slice(from, end + 2)), ...parts.map(part => extractDecl(part, source))].join('\n\n');
   }
 
   const constStart = source.match(new RegExp(`^(?:export\\s+)?(?:const|let) ${n}\\s*=`, 'm'));
@@ -149,7 +167,7 @@ function deviceDoor(deps) {
 export function buildHarness({ names, deps = {}, moduleState = '', returns }) {
   const body = names.map(n => extractDecl(n)).join('\n\n');
   // Every template says what its buttons call with these.
-  deps = { on, now, calls, callList, ...deviceDoor(deps), ...deps };
+  deps = { on, now, calls, callList, draw, ...deviceDoor(deps), ...deps };
   // What another screen does is asked for through `screens` (src/core/screens.js); a test gives it by its plain name.
   deps.screens ??= deps;
   // And the cloud through its one door (src/data/cloud.js); a test that looks at it gives its own.

@@ -734,104 +734,7 @@ async function importShippoShippingFromApi({
       const json = await fetchShippoTransactionsPageAPI(token, page);
       const rows = json.results || [];
       const CHUNK_SIZE = 10;
-      for (let i = 0; i < rows.length; i += CHUNK_SIZE) {
-        const chunk = rows.slice(i, i + CHUNK_SIZE);
-
-        const chunkResults = await Promise.all(chunk.map(async (tx, chunkIdx) => {
-          const result = { skipped: false, alreadyImported: false, staged: null, expense: null, txId: null, contextFailure: false, ref: null };
-          const status = String(tx?.status || '').toUpperCase();
-          if (!tx || status === 'REFUNDED' || status === 'ERROR' || status === 'INVALID') { result.skipped = true; return result; }
-          const txId = String(tx.object_id || '').trim();
-          if (!txId) { result.skipped = true; return result; }
-          const ref = `shippo:${txId}`;
-          result.txId = txId;
-          result.ref = ref;
-
-          if (fetchedIds.has(txId)) { result.alreadyImported = true; return result; }
-          fetchedIds.add(txId);
-
-          const existingExpense = existingExpensesByRef.get(ref);
-          // The Canada Post sweep already filed this parcel from the carrier's own
-          // record: that is the cost of record, so Shippo's copy isn't a second one.
-          // (A copy read off an email gives way to this label instead, below.)
-          const sameLabel = !existingExpense && trackedPostage.get(normalizeTrackingNumber(tx.tracking_number));
-          if (sameLabel && postageRowSource(sameLabel) === 'canadapost') {
-            // Canada Post gave no price for it: Shippo's is the figure we have.
-            if (sameLabel.amountUnknown) {
-              const cost = await getShippoTxCost(tx, token).catch(() => null);
-              if (cost && cost.currency === 'CAD' && Number.isFinite(cost.amount) && cost.amount > 0) {
-                Object.assign(sameLabel, {
-                  amount: cost.amount, origAmount: cost.amount, baseAmount: roundCents(cost.amount),
-                  currency: 'CAD', origCurrency: 'CAD', amountUnknown: false,
-                });
-                if (!cpText(sameLabel.receipt) && tx.label_url) sameLabel.receipt = tx.label_url;
-                result.filledAmount = true;
-              }
-            }
-            result.alreadyImported = true;
-            return result;
-          }
-          // A dismissed label was set aside on purpose (hand sale, personal parcel):
-          // re-enriching it would wipe that and could auto-link it to an order.
-          if (existingExpense && (existingExpense.shippingMatchStatus === 'matched' || existingExpense.shippingMatchStatus === 'dismissed')) {
-            result.alreadyImported = true;
-            return result;
-          }
-
-          let context = { shipment: {}, shippoOrder: {} };
-          let contextLoaded = true;
-          try {
-            context = await fetchShippoContext(token, tx);
-          } catch (error) {
-            console.warn(`Shippo context lookup failed for ${txId}`, error);
-            result.contextFailure = true;
-            contextLoaded = false;
-          }
-
-          if (existingExpense) {
-            const staged = stageShippoExpenseEnrichment(
-              existingExpense, tx, context.shipment, context.shippoOrder, knownOrders, contextLoaded,
-            );
-            if (staged) result.staged = staged;
-            result.alreadyImported = true;
-            return result;
-          }
-
-          const expense = await processShippoTxToExpense(
-            tx, token, txId, ref, imported + i + chunkIdx, context, knownOrders, invoiceIndex,
-          );
-
-          if (!expense) {
-            result.skipped = true;
-            return result;
-          }
-
-          result.expense = expense;
-          return result;
-        }));
-
-        for (const res of chunkResults) {
-          if (res.contextFailure) contextFailureCount++;
-          if (res.filledAmount) amountsFilled++;
-          if (res.skipped) { skipped++; continue; }
-          if (res.alreadyImported) {
-            alreadyImported++;
-            if (res.staged) {
-              const staged = res.staged;
-              stagedExistingEnrichments.push(staged);
-              enrichedCount++;
-            }
-            continue;
-          }
-          if (res.expense) {
-            pendingExpenses.push(res.expense);
-            existingExpensesByRef.set(res.ref, res.expense);
-            importedIds.add(res.txId);
-            imported++;
-            if (res.expense.currency === 'USD') totalUsd += res.expense.amount;
-          }
-        }
-      }
+      ({ enrichedCount, contextFailureCount, amountsFilled, imported, skipped, alreadyImported, totalUsd } = await readLabelPage({ token, existingExpensesByRef, importedIds, fetchedIds, pendingExpenses, stagedExistingEnrichments, knownOrders, trackedPostage, enrichedCount, contextFailureCount, amountsFilled, imported, skipped, alreadyImported, totalUsd, invoiceIndex, rows, CHUNK_SIZE }));
       hasMore = Boolean(json.next);
       page += 1;
       if (statusEl) statusEl.textContent = `Fetched ${imported + skipped} transactions…`;
@@ -842,50 +745,7 @@ async function importShippoShippingFromApi({
     // It is skipped because there is nobody at the screen to ask, and what it
     // guards is affordable without asking: only GET requests were made, no money
     // was spent, and the summary card afterwards reports every line that landed.
-    if (imported > 0 && !silent) {
-      // Build a cost breakdown so the confirmation reflects what will actually
-      // be written: total CAD, original amounts per currency, and date range.
-      const totalCad = pendingExpenses.reduce((s, e) => s + (e.baseAmount || 0), 0);
-      const byCur = {};
-      for (const e of pendingExpenses) byCur[e.currency] = (byCur[e.currency] || 0) + (e.amount || 0);
-      const curLines = Object.keys(byCur).sort()
-        .map(c => `  • ${byCur[c].toFixed(2)} ${c}`).join('\n');
-      let minDate = '', maxDate = '';
-      for (let i = 0; i < pendingExpenses.length; i++) {
-        const d = pendingExpenses[i].date;
-        if (!d) continue;
-        if (!minDate || d < minDate) minDate = d;
-        if (!maxDate || d > maxDate) maxDate = d;
-      }
-      const range = minDate ? `${minDate} → ${maxDate}` : '—';
-
-      const accept = await confirmDialog(
-        `Add ${imported} new Shippo shipping cost${imported === 1 ? '' : 's'} to your master ledger?\n\n` +
-        `Total: ${totalCad.toFixed(2)} CAD\n` +
-        `Original amounts:\n${curLines}\n` +
-        `Dates: ${range}\n` +
-        (alreadyImported ? `Already in ledger (skipped): ${alreadyImported}\n` : '') +
-        `\nOnly new labels are listed above — nothing is written until you confirm.`,
-        { title: 'Import Shippo shipping costs', okLabel: 'Add to ledger' }
-      );
-      if (!accept) {
-        if (stagedExistingEnrichments.length) {
-          applyShippoExpenseEnrichments(stagedExistingEnrichments);
-          TAX_CENTER.settings.shippoImportedObjectIds = Array.from(importedIds).slice(-10000);
-          TAX_CENTER.settings.shippoLastImportAt = new Date().toISOString();
-          await saveTaxCenter();
-          renderTaxCenter();
-        }
-        if (statusEl) statusEl.textContent = `Found ${imported} new Shippo transactions (${totalCad.toFixed(2)} CAD). Import cancelled before ledger insertion.`;
-        showToast(
-          enrichedCount
-            ? `New Shippo expense import cancelled; ${enrichedCount} existing expense${enrichedCount === 1 ? '' : 's'} reconciled`
-            : 'Shippo import cancelled before insertion',
-          enrichedCount ? 'ok' : 'warn',
-        );
-        return;
-      }
-    }
+    if (await askToAdd({ silent, statusEl, importedIds, pendingExpenses, stagedExistingEnrichments, enrichedCount, imported, alreadyImported })) return;
 
     applyShippoExpenseEnrichments(stagedExistingEnrichments);
     if (pendingExpenses.length > 0) TAX_CENTER.businessExpenses.unshift(...pendingExpenses.reverse());
@@ -920,28 +780,7 @@ async function importShippoShippingFromApi({
       await saveTaxCenter();
       renderTaxCenter();
     }
-    const dupNote = alreadyImported ? ` ${alreadyImported} already imported.` : '';
-    const enrichNote = enrichedCount ? ` ${enrichedCount} existing expense${enrichedCount === 1 ? '' : 's'} reconciled.` : '';
-    const contextNote = contextFailureCount ? ` ${contextFailureCount} label${contextFailureCount === 1 ? '' : 's'} still need review because Shippo details could not load.` : '';
-    const refundNote = refundsAdded ? ` ${refundsAdded} refund${refundsAdded === 1 ? '' : 's'} credited back.` : '';
-    // Say plainly when the money receipts could not be read, rather than
-    // leaving the owner to assume the labels are proof of payment.
-    const invoiceNote = invoiceResult.unavailable
-      ? ` ${invoiceResult.unavailable}`
-      : (invoiceResult.count ? ` Matched ${invoiceResult.count} invoice line${invoiceResult.count === 1 ? '' : 's'}.` : '');
-    const duplicateNote = duplicatesRemoved ? ` ${duplicatesRemoved} label${duplicatesRemoved === 1 ? ' was' : 's were'} counted twice (also filed from an email) — the extra cost${duplicatesRemoved === 1 ? '' : 's'} removed.` : '';
-    const reconciliationNote = `${enrichNote}${contextNote}${refundNote}${duplicateNote}${invoiceNote}`;
-    if (statusEl) statusEl.textContent = imported
-      ? `Imported ${imported} new Shippo transactions.${dupNote}${skipped ? ` ${skipped} skipped.` : ''}${totalUsd ? ` USD imported: ${totalUsd.toFixed(2)}.` : ''}${reconciliationNote}`
-      : `No new Shippo transactions to import.${dupNote}${skipped ? ` ${skipped} skipped.` : ''}${reconciliationNote}`;
-    if (!silent) {
-      showToast(
-        (imported
-          ? `Imported ${imported} new Shippo expense${imported === 1 ? '' : 's'}`
-          : (alreadyImported ? `No new Shippo expenses (${alreadyImported} already imported)` : 'No new Shippo expenses to import')) + reconciliationNote,
-        imported || enrichedCount ? 'ok' : 'warn',
-      );
-    }
+    sayWhatCameIn({ silent, statusEl, enrichedCount, contextFailureCount, imported, skipped, alreadyImported, totalUsd, invoiceResult, duplicatesRemoved, refundsAdded });
     return { imported, alreadyImported, skipped, enrichedCount, autoLinked, needsReview: reconciliationBacklog() };
   } catch (e) {
     console.error(e);
@@ -953,6 +792,184 @@ async function importShippoShippingFromApi({
     if (silent) throw e;
   } finally {
     if (btn) btn.disabled = false;
+  }
+}
+
+/** Asks before anything is added to the books. True when the answer was no. */
+async function askToAdd({ silent, statusEl, importedIds, pendingExpenses, stagedExistingEnrichments, enrichedCount, imported, alreadyImported }) {
+  if (imported > 0 && !silent) {
+    // Build a cost breakdown so the confirmation reflects what will actually
+    // be written: total CAD, original amounts per currency, and date range.
+    const totalCad = pendingExpenses.reduce((s, e) => s + (e.baseAmount || 0), 0);
+    const byCur = {};
+    for (const e of pendingExpenses) byCur[e.currency] = (byCur[e.currency] || 0) + (e.amount || 0);
+    const curLines = Object.keys(byCur).sort()
+      .map(c => `  • ${byCur[c].toFixed(2)} ${c}`).join('\n');
+    let minDate = '', maxDate = '';
+    for (let i = 0; i < pendingExpenses.length; i++) {
+      const d = pendingExpenses[i].date;
+      if (!d) continue;
+      if (!minDate || d < minDate) minDate = d;
+      if (!maxDate || d > maxDate) maxDate = d;
+    }
+    const range = minDate ? `${minDate} → ${maxDate}` : '—';
+
+    const accept = await confirmDialog(
+      `Add ${imported} new Shippo shipping cost${imported === 1 ? '' : 's'} to your master ledger?\n\n` +
+      `Total: ${totalCad.toFixed(2)} CAD\n` +
+      `Original amounts:\n${curLines}\n` +
+      `Dates: ${range}\n` +
+      (alreadyImported ? `Already in ledger (skipped): ${alreadyImported}\n` : '') +
+      `\nOnly new labels are listed above — nothing is written until you confirm.`,
+      { title: 'Import Shippo shipping costs', okLabel: 'Add to ledger' }
+    );
+    if (!accept) {
+      if (stagedExistingEnrichments.length) {
+        applyShippoExpenseEnrichments(stagedExistingEnrichments);
+        TAX_CENTER.settings.shippoImportedObjectIds = Array.from(importedIds).slice(-10000);
+        TAX_CENTER.settings.shippoLastImportAt = new Date().toISOString();
+        await saveTaxCenter();
+        renderTaxCenter();
+      }
+      if (statusEl) statusEl.textContent = `Found ${imported} new Shippo transactions (${totalCad.toFixed(2)} CAD). Import cancelled before ledger insertion.`;
+      showToast(
+        enrichedCount
+          ? `New Shippo expense import cancelled; ${enrichedCount} existing expense${enrichedCount === 1 ? '' : 's'} reconciled`
+          : 'Shippo import cancelled before insertion',
+        enrichedCount ? 'ok' : 'warn',
+      );
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Turns one page of Shippo labels into costs. */
+async function readLabelPage({ token, existingExpensesByRef, importedIds, fetchedIds, pendingExpenses, stagedExistingEnrichments, knownOrders, trackedPostage, enrichedCount, contextFailureCount, amountsFilled, imported, skipped, alreadyImported, totalUsd, invoiceIndex, rows, CHUNK_SIZE }) {
+  for (let i = 0; i < rows.length; i += CHUNK_SIZE) {
+    const chunk = rows.slice(i, i + CHUNK_SIZE);
+
+    const chunkResults = await Promise.all(chunk.map(async (tx, chunkIdx) => {
+      const result = { skipped: false, alreadyImported: false, staged: null, expense: null, txId: null, contextFailure: false, ref: null };
+      const status = String(tx?.status || '').toUpperCase();
+      if (!tx || status === 'REFUNDED' || status === 'ERROR' || status === 'INVALID') { result.skipped = true; return result; }
+      const txId = String(tx.object_id || '').trim();
+      if (!txId) { result.skipped = true; return result; }
+      const ref = `shippo:${txId}`;
+      result.txId = txId;
+      result.ref = ref;
+
+      if (fetchedIds.has(txId)) { result.alreadyImported = true; return result; }
+      fetchedIds.add(txId);
+
+      const existingExpense = existingExpensesByRef.get(ref);
+      // The Canada Post sweep already filed this parcel from the carrier's own
+      // record: that is the cost of record, so Shippo's copy isn't a second one.
+      // (A copy read off an email gives way to this label instead, below.)
+      const sameLabel = !existingExpense && trackedPostage.get(normalizeTrackingNumber(tx.tracking_number));
+      if (sameLabel && postageRowSource(sameLabel) === 'canadapost') {
+        // Canada Post gave no price for it: Shippo's is the figure we have.
+        if (sameLabel.amountUnknown) {
+          const cost = await getShippoTxCost(tx, token).catch(() => null);
+          if (cost && cost.currency === 'CAD' && Number.isFinite(cost.amount) && cost.amount > 0) {
+            Object.assign(sameLabel, {
+              amount: cost.amount, origAmount: cost.amount, baseAmount: roundCents(cost.amount),
+              currency: 'CAD', origCurrency: 'CAD', amountUnknown: false,
+            });
+            if (!cpText(sameLabel.receipt) && tx.label_url) sameLabel.receipt = tx.label_url;
+            result.filledAmount = true;
+          }
+        }
+        result.alreadyImported = true;
+        return result;
+      }
+      // A dismissed label was set aside on purpose (hand sale, personal parcel):
+      // re-enriching it would wipe that and could auto-link it to an order.
+      if (existingExpense && (existingExpense.shippingMatchStatus === 'matched' || existingExpense.shippingMatchStatus === 'dismissed')) {
+        result.alreadyImported = true;
+        return result;
+      }
+
+      let context = { shipment: {}, shippoOrder: {} };
+      let contextLoaded = true;
+      try {
+        context = await fetchShippoContext(token, tx);
+      } catch (error) {
+        console.warn(`Shippo context lookup failed for ${txId}`, error);
+        result.contextFailure = true;
+        contextLoaded = false;
+      }
+
+      if (existingExpense) {
+        const staged = stageShippoExpenseEnrichment(
+          existingExpense, tx, context.shipment, context.shippoOrder, knownOrders, contextLoaded,
+        );
+        if (staged) result.staged = staged;
+        result.alreadyImported = true;
+        return result;
+      }
+
+      const expense = await processShippoTxToExpense(
+        tx, token, txId, ref, imported + i + chunkIdx, context, knownOrders, invoiceIndex,
+      );
+
+      if (!expense) {
+        result.skipped = true;
+        return result;
+      }
+
+      result.expense = expense;
+      return result;
+    }));
+
+    for (const res of chunkResults) {
+      if (res.contextFailure) contextFailureCount++;
+      if (res.filledAmount) amountsFilled++;
+      if (res.skipped) { skipped++; continue; }
+      if (res.alreadyImported) {
+        alreadyImported++;
+        if (res.staged) {
+          const staged = res.staged;
+          stagedExistingEnrichments.push(staged);
+          enrichedCount++;
+        }
+        continue;
+      }
+      if (res.expense) {
+        pendingExpenses.push(res.expense);
+        existingExpensesByRef.set(res.ref, res.expense);
+        importedIds.add(res.txId);
+        imported++;
+        if (res.expense.currency === 'USD') totalUsd += res.expense.amount;
+      }
+    }
+  }
+  return { enrichedCount, contextFailureCount, amountsFilled, imported, skipped, alreadyImported, totalUsd };
+}
+
+/** Says what was added, in one line. */
+function sayWhatCameIn({ silent, statusEl, enrichedCount, contextFailureCount, imported, skipped, alreadyImported, totalUsd, invoiceResult, duplicatesRemoved, refundsAdded }) {
+  const dupNote = alreadyImported ? ` ${alreadyImported} already imported.` : '';
+  const enrichNote = enrichedCount ? ` ${enrichedCount} existing expense${enrichedCount === 1 ? '' : 's'} reconciled.` : '';
+  const contextNote = contextFailureCount ? ` ${contextFailureCount} label${contextFailureCount === 1 ? '' : 's'} still need review because Shippo details could not load.` : '';
+  const refundNote = refundsAdded ? ` ${refundsAdded} refund${refundsAdded === 1 ? '' : 's'} credited back.` : '';
+  // Say plainly when the money receipts could not be read, rather than
+  // leaving the owner to assume the labels are proof of payment.
+  const invoiceNote = invoiceResult.unavailable
+    ? ` ${invoiceResult.unavailable}`
+    : (invoiceResult.count ? ` Matched ${invoiceResult.count} invoice line${invoiceResult.count === 1 ? '' : 's'}.` : '');
+  const duplicateNote = duplicatesRemoved ? ` ${duplicatesRemoved} label${duplicatesRemoved === 1 ? ' was' : 's were'} counted twice (also filed from an email) — the extra cost${duplicatesRemoved === 1 ? '' : 's'} removed.` : '';
+  const reconciliationNote = `${enrichNote}${contextNote}${refundNote}${duplicateNote}${invoiceNote}`;
+  if (statusEl) statusEl.textContent = imported
+    ? `Imported ${imported} new Shippo transactions.${dupNote}${skipped ? ` ${skipped} skipped.` : ''}${totalUsd ? ` USD imported: ${totalUsd.toFixed(2)}.` : ''}${reconciliationNote}`
+    : `No new Shippo transactions to import.${dupNote}${skipped ? ` ${skipped} skipped.` : ''}${reconciliationNote}`;
+  if (!silent) {
+    showToast(
+      (imported
+        ? `Imported ${imported} new Shippo expense${imported === 1 ? '' : 's'}`
+        : (alreadyImported ? `No new Shippo expenses (${alreadyImported} already imported)` : 'No new Shippo expenses to import')) + reconciliationNote,
+      imported || enrichedCount ? 'ok' : 'warn',
+    );
   }
 }
 

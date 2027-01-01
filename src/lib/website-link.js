@@ -281,9 +281,9 @@ const MONEY_KEYS = new Set(['price', 'cur', 'merchandisePaid', 'payment', 'cadRa
  * - Tracking and the shipped flag come from `web.fulfillment`, except a label
  *   this app sent the website itself (`labelSource: 'inventory-app'`).
  *
- * @returns {{ rows: Array<{bookId: string, row: object}>, needsRate: Array<{bookId, currency, day}>, refundUnknown: boolean }}
+ * @returns {{ rows: Array<{bookId: string, row: Record<string, any>}>, needsRate: Array<{bookId, currency, day}>, refundUnknown: boolean }}
  */
-export function desiredWebsiteRows(web = {}, { bookCurrencyOf = () => 'CAD', cadRateFor = () => null, shipmentReply = null } = {}) {
+export function desiredWebsiteRows(web = {}, /** @type {{ bookCurrencyOf?: (...args: any[]) => any, cadRateFor?: (...args: any[]) => any, shipmentReply?: any }} */ { bookCurrencyOf = () => 'CAD', cadRateFor = () => null, shipmentReply = null } = {}) {
   const out = { rows: [], needsRate: [], refundUnknown: false };
   const orderId = clean(web && web.orderId);
   if (!orderId) return out;
@@ -536,7 +536,7 @@ function indexesWhere(list, test) {
  * `decisions[bookId]` holds what the owner chose in the review list:
  * `{ choice: 'same', key }` or `{ choice: 'different' }`.
  */
-export function matchExistingRows(web = {}, desired = [], histByBook = {}, {
+export function matchExistingRows(web = {}, desired = [], histByBook = {}, /** @type {{ piOfCharge?: (...args: any[]) => any, decisions?: Record<string, any>, bookCurrencyOf?: (...args: any[]) => any }} */ {
   piOfCharge = () => '',
   decisions = {},
   bookCurrencyOf = () => 'CAD',
@@ -731,7 +731,7 @@ export function planWebsiteOrder(doc = {}, ctx = {}) {
     return {
       ...base,
       status: 'test',
-      preview: [...desired.rows.map(({ bookId, row }) => ({ bookId, copies: row.voided ? 0 : row.qty })), ...rate],
+      preview: [...desired.rows.map((/** @type {{ bookId?: string, row?: any }} */ { bookId, row }) => ({ bookId, copies: row.voided ? 0 : row.qty })), ...rate],
     };
   }
   if (!PAYMENT_STATES.has(web.paymentStatus)) return { ...base, status: 'review', reasons: [{ reason: 'status' }] };
@@ -805,8 +805,8 @@ export function summarizePlans(plans = []) {
  *             whatever was last typed in and the website should not trust it
  */
 export function websiteStockFeed(state = {}, book = {}) {
-  const s = state && typeof state === 'object' ? state : {};
-  const bk = book && typeof book === 'object' ? book : {};
+  const s = /** @type {import('../types/ledger').BookState} */ (state && typeof state === 'object' ? state : {});
+  const bk = /** @type {import('../types/ledger').Book} */ (book && typeof book === 'object' ? book : {});
   const raw = deriveOnHandRaw(s, bk);
   // ON HAND as the app shows it: every copy, including those with the author.
   const { totalOnHand } = deriveStockBreakdown(s, bk);

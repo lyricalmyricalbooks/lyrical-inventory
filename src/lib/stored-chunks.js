@@ -147,7 +147,7 @@ export function textsFromDocs(docs) {
  * record and each piece, as [id, fields]) and the leftover pieces to delete
  * when the text needs fewer than `oldChunks` pieces now.
  */
-export function writesFor(name, text, { oldChunks = 0, ts = Date.now(), limit, size } = {}) {
+export function writesFor(name, text, /** @type {{ oldChunks?: number, ts?: any, limit?: any, size?: any }} */ { oldChunks = 0, ts = Date.now(), limit, size } = {}) {
   const form = storedForm(text, { limit, size });
   const sets = [[name, { data: form.data, chunks: form.chunks, ts }]];
   form.pieces.forEach((piece, i) => sets.push([pieceId(name, i + 1), { data: piece, ts }]));

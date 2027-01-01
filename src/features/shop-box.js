@@ -5,6 +5,7 @@
 import { BOOKS, activeBook, states } from '../core/store.js';
 import { registerActions } from '../lib/actions.js';
 import { fmtD } from '../lib/dates.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml as esc } from '../lib/html.js';
 import { letterHtml } from '../lib/letter-tile.js';
 import { closeM, openM } from '../lib/modal.js';
@@ -29,7 +30,7 @@ function notNow() {
   for (const { id } of books()) {
     for (const st of states[id].stores || []) {
       const key = String(st?.name || '').trim().toLowerCase();
-      if (Number.isFinite(st?.boxNotNow)) out[key] = Math.max(st.boxNotNow, out[key] ?? 0);
+      if (Number.isFinite(st?.boxNotNow)) out[key] = Math.max(Number(st.boxNotNow), out[key] ?? 0);
     }
   }
   return out;
@@ -70,9 +71,9 @@ function openBox(key = '') {
   if (!box) { showToast('No box is waiting right now', 'ok'); refresh(); return; }
   open = { box, all: !key };
   $('shop-box-name').textContent = box.store;
-  $('shop-box-rows').innerHTML = box.books.map(b => `<label class="bulk-send-row">${letterHtml(b.title)}
+  draw($('shop-box-rows'), box.books.map(b => `<label class="bulk-send-row">${letterHtml(b.title)}
     <span class="bulk-send-info"><span class="bulk-send-name">${esc(b.title)}</span><br><span class="bulk-send-meta">${b.left} left there, ${esc(paceWords(b.pace))} · ${b.withYou} with you</span></span>
-    <input type="number" class="bulk-send-qty" inputmode="numeric" min="0" max="${b.withYou}" value="${b.qty}" data-on-input="box.count" data-book="${esc(b.bookId)}" aria-label="Copies of ${esc(b.title)}"></label>`).join('');
+    <input type="number" class="bulk-send-qty" inputmode="numeric" min="0" max="${b.withYou}" value="${b.qty}" data-on-input="box.count" data-book="${esc(b.bookId)}" aria-label="Copies of ${esc(b.title)}"></label>`).join(''));
   const more = !key && boxes.length > 1 ? ` ${boxes.length - 1} more ${boxes.length === 2 ? 'box is' : 'boxes are'} waiting after this one.` : '';
   $('shop-box-more').textContent = `Enough for about two months at the pace they sell.${more}`;
   count();

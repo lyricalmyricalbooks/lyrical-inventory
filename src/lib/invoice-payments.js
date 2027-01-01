@@ -157,7 +157,7 @@ export function invoiceAmountOwed(invoice) {
  * overpaid, so one number covers both directions. `expectedMinor` is what was
  * still owed: the total less earlier card part payments.
  */
-export function judgeInvoicePayment({ payment, invoice } = {}) {
+export function judgeInvoicePayment(/** @type {{ payment?: any, invoice?: any }} */ { payment, invoice } = {}) {
   const base = { expectedMinor: null, paidMinor: null, shortfallMinor: null, currency: '' };
   if (!payment || !invoice) return { ...base, verdict: 'unreadable' };
 
@@ -224,7 +224,7 @@ export function partPaymentAlreadyNoted(invoice, chargeId) {
  * flagged, not merely flagged: the money did arrive, it is hers, and the invoice
  * should be able to say so even though it is not settled.
  */
-export function buildPartPaymentNote({ payment, judged, at = Date.now() } = {}) {
+export function buildPartPaymentNote(/** @type {{ payment?: any, judged?: any, at?: any }} */ { payment, judged, at = Date.now() } = {}) {
   return {
     chargeId: String(payment?.id || ''),
     verdict: judged?.verdict || '',

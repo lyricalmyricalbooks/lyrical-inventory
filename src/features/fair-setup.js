@@ -7,6 +7,7 @@
 // (a phone would drop its keyboard): it saves, then update() refreshes the
 // numbers around the field.
 import { states } from '../core/store.js';
+import { draw } from '../lib/draw.js';
 import { deriveOnHand } from '../lib/inventory.js';
 import { registerActions } from '../lib/actions.js';
 import { escapeHtml } from '../lib/html.js';
@@ -320,7 +321,7 @@ function afterHtml(plan) {
   const table = rows.length ? `<table><thead><tr><th scope="col">Book</th><th scope="col">Packed</th><th scope="col">Sold</th><th scope="col">Should be left</th></tr></thead><tbody>${rows.map((r) => `<tr><th scope="row">${escapeHtml(r.title)}${r.over ? `<small>${r.packed ? `${r.over} more sold than packed` : 'Sold but not on the packing list'}</small>` : ''}</th><td>${r.packed || '–'}</td><td>${r.sold ?? '–'}</td><td><b>${r.sold == null ? 'Count it' : r.packed ? r.left : '–'}</b></td></tr>`).join('')}</tbody></table>` : '<p>Nothing was packed or sold for these days.</p>';
   const cash = roundCents(plan.float + (sales.cash[plan.currency] || 0));
   const others = Object.entries(sales.cash).filter(([c, n]) => c !== plan.currency && n);
-  const taken = Object.entries(sales.totals).filter(([, n]) => n).sort(([a], [b]) => (b === plan.currency) - (a === plan.currency));
+  const taken = Object.entries(sales.totals).filter(([, n]) => n).sort(([a], [b]) => Number(b === plan.currency) - Number(a === plan.currency));
   const counting = canCount(plan) && rows.length > 0;
   const list = counting
     ? `<div class="fs-head"><div><h3>Count what came home</h3><p>${plural(left, 'copy', 'copies')} should be in the boxes. Type what you really have.</p></div><button type="button" class="btn" id="fs-rest" data-action="fair.countRest">${restWords(back)}</button></div><div class="fs-list">${rows.map((r) => countRowHtml(r, plan)).join('')}</div>`
@@ -416,9 +417,9 @@ function updateCounts(plan) {
     row.querySelector('.fs-book-id small').textContent = countNote(r);
     const gap = row.querySelector('.fs-gapslot');
     const html = gapHtml(r);
-    if (gap.dataset.is !== `${r.gap}${r.why}` && !gap.contains(document.activeElement)) { gap.innerHTML = html; gap.dataset.is = `${r.gap}${r.why}`; }
+    if (gap.dataset.is !== `${r.gap}${r.why}` && !gap.contains(document.activeElement)) { draw(gap, html); gap.dataset.is = `${r.gap}${r.why}`; }
   }
-  slot.innerHTML = countTileHtml(t);
+  draw(slot, countTileHtml(t));
   const rest = document.getElementById('fs-rest');
   if (rest) rest.textContent = restWords(t);
   if (rest) rest.hidden = !t.rows.some((r) => r.n == null && r.due >= 0 && r.packed && r.due != null);
@@ -563,7 +564,7 @@ function update() {
   el.querySelectorAll('[data-say]').forEach((n) => { n.textContent = words[n.dataset.say](plan); });
   updateCounts(plan);
   const warn = document.getElementById('fs-warn');
-  if (warn) warn.innerHTML = warningsHtml(plan);
+  if (warn) draw(warn, warningsHtml(plan));
   const bar = document.getElementById('fs-bar');
   if (bar) bar.style.width = `${plan.checks.length ? (plan.checks.filter((c) => c.done).length / plan.checks.length) * 100 : 0}%`;
   for (const b of view.books) {
@@ -804,7 +805,7 @@ function switchPOSSubTab(name) {
 }
 
 /** Open the page; `packing` ({ bookId: copies }) comes from the assistant's list. */
-function openFairKitModal({ packing } = {}) {
+function openFairKitModal(/** @type {{ packing?: any }} */ { packing } = {}) {
   switchTab('pos');
   if (packing) {
     // A list made now is for the fair ahead, not for one that is over.

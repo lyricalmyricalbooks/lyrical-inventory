@@ -23,6 +23,7 @@ import { syncToSheets } from '../core/sheet-queue.js';
 import { classifyStripePayment } from './stripe-payments.js';
 import { callCloud, hasBackend, isCloudRoute } from '../lib/cloud-api.js';
 import { applyOne, commitRecoveredWebsiteOrder, getScanMemory, saveScanMemory } from './website-orders.js';
+import { draw } from '../lib/draw.js';
 import { openM, closeM, confirmDialog } from '../lib/modal.js';
 import { getFallbackShippingPhone, getShippingReconciliationOrders } from './shipping-orders.js';
 import { shippingScreen } from './shipping-door.js';
@@ -166,38 +167,7 @@ function extractBigCartelAddress(orderOrAttr = {}, orderId = '', included = []) 
   const buyerObj = attr.buyer || {};
   const billingAddrObj = attr.billing_address || {};
 
-  const nameParts = [
-    attr.shipping_name,
-    shippingAddrObj.name,
-    shippingAddrObj.recipient_name,
-    (attr.shipping_first_name || attr.shipping_last_name) ? `${attr.shipping_first_name || ''} ${attr.shipping_last_name || ''}`.trim() : '',
-    (shippingAddrObj.first_name || shippingAddrObj.last_name) ? `${shippingAddrObj.first_name || ''} ${shippingAddrObj.last_name || ''}`.trim() : '',
-    attr.customer_name,
-    attr.buyer_name,
-    (attr.buyer_first_name || attr.buyer_last_name) ? `${attr.buyer_first_name || ''} ${attr.buyer_last_name || ''}`.trim() : '',
-    (attr.customer_first_name || attr.customer_last_name) ? `${attr.customer_first_name || ''} ${attr.customer_last_name || ''}`.trim() : '',
-    customerObj.name,
-    (customerObj.first_name || customerObj.last_name) ? `${customerObj.first_name || ''} ${customerObj.last_name || ''}`.trim() : '',
-    buyerObj.name,
-    (buyerObj.first_name || buyerObj.last_name) ? `${buyerObj.first_name || ''} ${buyerObj.last_name || ''}`.trim() : '',
-    attr.billing_name,
-    billingAddrObj.name,
-    (attr.billing_first_name || attr.billing_last_name) ? `${attr.billing_first_name || ''} ${attr.billing_last_name || ''}`.trim() : '',
-    (attr.first_name || attr.last_name) ? `${attr.first_name || ''} ${attr.last_name || ''}`.trim() : '',
-    attr.name,
-    incName
-  ].filter(Boolean);
-
-  const recipientName = (nameParts[0] || attr.buyer_email || attr.customer_email || attr.email || 'Customer').trim();
-
-  const phoneParts = [
-    pickPhone(attr),
-    pickPhone(shippingAddrObj),
-    pickPhone(buyerObj),
-    pickPhone(customerObj),
-    pickPhone(billingAddrObj),
-    incPhone
-  ].filter(Boolean);
+  const { recipientName, phoneParts } = nameAndPhone({ attr, pickPhone, incName, incPhone, shippingAddrObj, customerObj, buyerObj, billingAddrObj });
 
   const recipientPhone = (phoneParts[0] || '').toString().trim();
 
@@ -248,6 +218,43 @@ function extractBigCartelAddress(orderOrAttr = {}, orderId = '', included = []) 
     // instead of quietly presenting as a US address.
     countryRaw: rawCountry,
   };
+}
+
+/** Who it goes to, and their phone number. */
+function nameAndPhone({ attr, pickPhone, incName, incPhone, shippingAddrObj, customerObj, buyerObj, billingAddrObj }) {
+  const nameParts = [
+    attr.shipping_name,
+    shippingAddrObj.name,
+    shippingAddrObj.recipient_name,
+    (attr.shipping_first_name || attr.shipping_last_name) ? `${attr.shipping_first_name || ''} ${attr.shipping_last_name || ''}`.trim() : '',
+    (shippingAddrObj.first_name || shippingAddrObj.last_name) ? `${shippingAddrObj.first_name || ''} ${shippingAddrObj.last_name || ''}`.trim() : '',
+    attr.customer_name,
+    attr.buyer_name,
+    (attr.buyer_first_name || attr.buyer_last_name) ? `${attr.buyer_first_name || ''} ${attr.buyer_last_name || ''}`.trim() : '',
+    (attr.customer_first_name || attr.customer_last_name) ? `${attr.customer_first_name || ''} ${attr.customer_last_name || ''}`.trim() : '',
+    customerObj.name,
+    (customerObj.first_name || customerObj.last_name) ? `${customerObj.first_name || ''} ${customerObj.last_name || ''}`.trim() : '',
+    buyerObj.name,
+    (buyerObj.first_name || buyerObj.last_name) ? `${buyerObj.first_name || ''} ${buyerObj.last_name || ''}`.trim() : '',
+    attr.billing_name,
+    billingAddrObj.name,
+    (attr.billing_first_name || attr.billing_last_name) ? `${attr.billing_first_name || ''} ${attr.billing_last_name || ''}`.trim() : '',
+    (attr.first_name || attr.last_name) ? `${attr.first_name || ''} ${attr.last_name || ''}`.trim() : '',
+    attr.name,
+    incName
+  ].filter(Boolean);
+
+  const recipientName = (nameParts[0] || attr.buyer_email || attr.customer_email || attr.email || 'Customer').trim();
+
+  const phoneParts = [
+    pickPhone(attr),
+    pickPhone(shippingAddrObj),
+    pickPhone(buyerObj),
+    pickPhone(customerObj),
+    pickPhone(billingAddrObj),
+    incPhone
+  ].filter(Boolean);
+  return { recipientName, phoneParts };
 }
 
 let bigCartelConfig = null;
@@ -514,7 +521,7 @@ async function loadBigCartelData() {
       bigCartelData.included = cached.included || [];
       renderBigCartelOrders(bigCartelData.orders, bigCartelData.included);
     } else {
-      list.innerHTML = [1, 2, 3, 4].map(() => `
+      draw(list, [1, 2, 3, 4].map(() => `
         <tr class="bc-skeleton-row">
           <td><div class="skeleton-line" style="height:14px;width:70px;"></div></td>
           <td><div class="skeleton-line" style="height:14px;width:80px;"></div></td>
@@ -526,10 +533,10 @@ async function loadBigCartelData() {
           <td><div class="skeleton-line" style="height:20px;width:75px;border-radius:var(--os-r-pill);"></div></td>
           <td><div class="skeleton-line" style="height:32px;width:90px;border-radius:var(--os-r-field);"></div></td>
         </tr>
-      `).join('');
+      `).join(''));
     }
   } else {
-    container.innerHTML = '<div style="grid-column:1/-1; text-align:center; padding:3rem; color:var(--os-muted);">Loading products from Big Cartel...</div>';
+    draw(container, '<div style="grid-column:1/-1; text-align:center; padding:3rem; color:var(--os-muted);">Loading products from Big Cartel...</div>');
   }
 
   try {
@@ -562,10 +569,10 @@ async function loadBigCartelData() {
       ? 'CORS error: Check Big Cartel API or browser extensions.'
       : e.message;
     if (activeBigCartelSubTab === 'products') {
-      container.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:3rem; color:var(--os-text-bad);">Failed to load products: ${escapeHtml(msg)}</div>`;
+      draw(container, `<div style="grid-column:1/-1; text-align:center; padding:3rem; color:var(--os-text-bad);">Failed to load products: ${escapeHtml(msg)}</div>`);
     } else {
       if (!bigCartelData.orders || bigCartelData.orders.length === 0) {
-        list.innerHTML = `
+        draw(list, `
           <tr>
             <td colspan="9" style="padding:0;border:none;">
               <div class="empty-state sys-empty bc-empty-state is-error">
@@ -581,7 +588,7 @@ async function loadBigCartelData() {
               </div>
             </td>
           </tr>
-        `;
+        `);
       }
     }
   }
@@ -593,7 +600,7 @@ function renderBigCartelStoreDetails(store) {
   $('bc-store-name').textContent = store.attributes.store_name || store.attributes.subdomain;
   const planName = store.relationships?.plan?.data?.id || 'Platinum';
   const planClass = planName.toLowerCase();
-  $('bc-store-plan').innerHTML = `<span class="plan-badge ${planClass}">${planName}</span>`;
+  draw($('bc-store-plan'), `<span class="plan-badge ${planClass}">${planName}</span>`);
   $('bc-store-currency').textContent = store.relationships?.currency?.data?.id || 'CAD';
   $('bc-store-email').textContent = store.attributes.contact_email || '—';
 
@@ -607,7 +614,7 @@ function renderBigCartelProducts(products, included = []) {
   container.innerHTML = '';
 
   if (!products || products.length === 0) {
-    container.innerHTML = '<div style="grid-column:1/-1; text-align:center; padding:3rem; color:var(--os-muted);">No products found in this store.</div>';
+    draw(container, '<div style="grid-column:1/-1; text-align:center; padding:3rem; color:var(--os-muted);">No products found in this store.</div>');
     return;
   }
 
@@ -1019,7 +1026,7 @@ function renderBigCartelOrders(orders, included = []) {
   list.innerHTML = '';
 
   if (!orders || orders.length === 0) {
-    list.innerHTML = `
+    draw(list, `
       <tr>
         <td colspan="9" style="padding:0;border:none;">
           <div class="empty-state sys-empty bc-empty-state">
@@ -1035,7 +1042,7 @@ function renderBigCartelOrders(orders, included = []) {
           </div>
         </td>
       </tr>
-    `;
+    `);
     return;
   }
 
@@ -2224,7 +2231,7 @@ function renderBigCartelLedgerGaps() {
 
   const missing = _bcGapResult?.missing || [];
   if (list) {
-    list.innerHTML = pendingGaps(_bcGapResult).length
+    draw(list, pendingGaps(_bcGapResult).length
       ? missing.map(gapRowHtml).join('')
       : `<div class="empty-state" style="padding:1.5rem;">
            <div class="e-icon">✓</div>
@@ -2232,7 +2239,7 @@ function renderBigCartelLedgerGaps() {
            <div style="font-size:12.5px;color:var(--os-muted);margin-top:6px;">${autoRecordEnabled()
              ? 'New orders are recorded automatically while the app is open.'
              : 'Nothing to add. Run the check again after your next sale.'}</div>
-         </div>`;
+         </div>`);
   }
 
   if (repairs) {
@@ -2240,7 +2247,7 @@ function renderBigCartelLedgerGaps() {
       ..._bcGapConflicts.renumber.map(c => repairRowHtml(c, 'renumber')),
       ..._bcGapConflicts.duplicate.map(c => repairRowHtml(c, 'duplicate')),
     ];
-    repairs.innerHTML = rows.join('');
+    draw(repairs, rows.join(''));
     const wrap = $('bc-gap-repairs-wrap');
     if (wrap) wrap.hidden = !rows.length;
   }
@@ -2549,7 +2556,7 @@ async function renumberPlaceholderOrder(placeholderNum, realNum) {
     }
     syncToSheets({
       type: 'order', book: book.title, date: entry.date, num: entry.num, chan: 'Website',
-      qty: entry.qty, price: entry.price, total: entry.qty * entry.price, stockAfter: entry.after,
+      qty: entry.qty, price: entry.price, total: Number(entry.qty) * Number(entry.price), stockAfter: entry.after,
       notes: entry.notes, sheetsId: entry.sheetsId, currency: getBookCurrencyCode(book),
     });
     if (entry.shippingPaid > 0) {

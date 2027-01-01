@@ -1,3 +1,4 @@
+import { draw } from '../lib/draw.js';
 import { escapeHtml as esc } from '../lib/html.js';
 import { emailDay, emailSenderName as senderName, receiptQuery, normalizeFoundReceipt, receiptProblems, receiptReviewStatus, receiptReviewReasons, receiptDuplicate, receiptMoney, receiptSkipReason, receiptWaitReason, RECEIPT_STATUSES } from '../lib/receipt-finder.js';
 import { senderDomain, senderRule, normalizeSenderRules, withSenderRule, senderSuggestions, craRecordGaps, spotCheckAccuracy, sameOrderElsewhere } from '../lib/receipt-signals.js';
@@ -295,7 +296,37 @@ async function mountReceiptFinder(element, dependencies) {
   host.removeEventListener('click', onClick);
   host.removeEventListener('change', onChange);
   host.removeEventListener('toggle', onToggle, true);
-  host.innerHTML = `
+  host.innerHTML = finderPage();
+  host.addEventListener('click', onClick);
+  host.addEventListener('change', onChange);
+  host.addEventListener('toggle', onToggle, true);
+  const accountPill = document.getElementById('email-account-pill');
+  if (accountPill && accountPill.dataset.rfConnectWired !== '1') {
+    accountPill.dataset.rfConnectWired = '1';
+    accountPill.addEventListener('click', () => {
+      if (!busy && active()) toggleConnection().catch(report);
+    });
+  }
+  host.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    const row = event.target.closest?.('details[data-draft][open]');
+    if (row?.querySelector(':scope > .finder-review:popover-open')) { row.open = false; row.querySelector('summary')?.focus(); }
+  });
+  host.querySelector('[data-result-search]').addEventListener('input', event => {
+    resultQuery = event.target.value.toLowerCase(); render();
+  });
+  // Enter in any search field runs the search, as it would anywhere else.
+  host.querySelectorAll('#finder-query, #finder-sender').forEach(input => input.addEventListener('keydown', event => {
+    if (event.key === 'Enter') { event.preventDefault(); scan(false).catch(report); }
+  }));
+  // Typing an exact date means the quick period no longer describes the search.
+  host.querySelectorAll('#finder-from, #finder-to').forEach(input => input.addEventListener('input', () => markPeriod('custom')));
+  render();
+}
+
+/** The page before anything is found. */
+function finderPage() {
+  return `
     <div class="rf" data-rf data-rf-view="${view}">
     <header class="rf-head">
       <div class="rf-head-text">
@@ -412,31 +443,6 @@ async function mountReceiptFinder(element, dependencies) {
       </div>
     </div>
     </div>`;
-  host.addEventListener('click', onClick);
-  host.addEventListener('change', onChange);
-  host.addEventListener('toggle', onToggle, true);
-  const accountPill = document.getElementById('email-account-pill');
-  if (accountPill && accountPill.dataset.rfConnectWired !== '1') {
-    accountPill.dataset.rfConnectWired = '1';
-    accountPill.addEventListener('click', () => {
-      if (!busy && active()) toggleConnection().catch(report);
-    });
-  }
-  host.addEventListener('keydown', event => {
-    if (event.key !== 'Escape') return;
-    const row = event.target.closest?.('details[data-draft][open]');
-    if (row?.querySelector(':scope > .finder-review:popover-open')) { row.open = false; row.querySelector('summary')?.focus(); }
-  });
-  host.querySelector('[data-result-search]').addEventListener('input', event => {
-    resultQuery = event.target.value.toLowerCase(); render();
-  });
-  // Enter in any search field runs the search, as it would anywhere else.
-  host.querySelectorAll('#finder-query, #finder-sender').forEach(input => input.addEventListener('keydown', event => {
-    if (event.key === 'Enter') { event.preventDefault(); scan(false).catch(report); }
-  }));
-  // Typing an exact date means the quick period no longer describes the search.
-  host.querySelectorAll('#finder-from, #finder-to').forEach(input => input.addEventListener('input', () => markPeriod('custom')));
-  render();
 }
 
 function report(error) {
@@ -506,9 +512,9 @@ function renderGate() {
   const count = steps.length === 1 ? 'One quick thing' : 'Two quick things';
   const heading = `${count} before ${state.lastScan ? 'you scan again' : 'your first scan'}`;
   gate.classList.toggle('is-start', steps[0].action === 'connect');
-  gate.innerHTML = `<span class="finder-next-num" aria-hidden="true">${steps.length}</span><div class="finder-next-body"><h4 class="finder-gate-hed">${esc(heading)}</h4><ol class="finder-gate-steps">${steps.map(step => `
+  draw(gate, `<span class="finder-next-num" aria-hidden="true">${steps.length}</span><div class="finder-next-body"><h4 class="finder-gate-hed">${esc(heading)}</h4><ol class="finder-gate-steps">${steps.map(step => `
     <li><strong>${esc(step.title)}</strong><span>${esc(step.body)}</span>
-      ${step.action ? `<button type="button" class="btn gold sm" data-action="${esc(step.action)}">${esc(step.cta)}</button>` : ''}</li>`).join('')}</ol></div>`;
+      ${step.action ? `<button type="button" class="btn gold sm" data-action="${esc(step.action)}">${esc(step.cta)}</button>` : ''}</li>`).join('')}</ol></div>`);
 }
 
 function renderDailySweep() {
@@ -537,7 +543,7 @@ function renderHealth() {
   const text = blocked ? 'Receipt reader needs setting up — see above'
     : warn ? 'Your Sheet script’s AI key has a problem — the app’s own key is covering it'
       : 'Receipt reader ready';
-  item.innerHTML = `<i class="finder-dot is-${tone}" aria-hidden="true"></i><span>${esc(text)}</span>${warn && serviceProblem.steps?.[0] ? `<details class="finder-health-more"><summary>How to fix</summary><p>${esc(serviceProblem.steps[0])}</p></details>` : ''}`;
+  draw(item, `<i class="finder-dot is-${tone}" aria-hidden="true"></i><span>${esc(text)}</span>${warn && serviceProblem.steps?.[0] ? `<details class="finder-health-more"><summary>How to fix</summary><p>${esc(serviceProblem.steps[0])}</p></details>` : ''}`);
 }
 
 // Which pile is showing. Until the publisher picks one, open on whatever needs
@@ -597,7 +603,7 @@ function renderReport() {
   const tally = REPORT_ORDER.map(outcome => [outcome, rows.filter(row => row.outcome === outcome).length]).filter(([, n]) => n);
   const when = new Date(last.at);
   const whenText = Number.isFinite(when.getTime()) ? when.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
-  slot.innerHTML = `<details class="finder-report"${wasOpen ? ' open' : ''}>
+  draw(slot, `<details class="finder-report"${wasOpen ? ' open' : ''}>
     <summary><span class="finder-report-sum">What this scan did${whenText ? ` <span class="finder-report-when">${esc(whenText)}</span>` : ''}</span>
       <span class="finder-report-tally">${esc(tally.map(([outcome, n]) => `${n} ${REPORT_WORDS[outcome][0].toLowerCase()}`).join(' · '))}</span></summary>
     <ul class="finder-report-list">${sorted.map(row => `
@@ -606,7 +612,7 @@ function renderReport() {
         <span class="finder-report-outcome">${esc(REPORT_WORDS[row.outcome]?.[0] || row.outcome)}</span>
         <a class="finder-report-open" href="${esc(gmailLink(row.key))}" target="_blank" rel="noopener noreferrer" aria-label="Open in Gmail: ${esc((row.label || 'email').slice(0, 80))}">Open</a>
       </li>`).join('')}</ul>
-  </details>`;
+  </details>`);
 }
 
 function renderProgress() {
@@ -670,19 +676,19 @@ function renderAlert(counts) {
     // answer one click with one "Reconnect Gmail" toast per failed email.
     const canRetry = !busy && tokenLive();
     const subject = failures === 1 ? Object.values(state.scans).find(scan => scan.error)?.subject : '';
-    alert.innerHTML = `<span class="finder-next-num" aria-hidden="true">${failures}</span>
+    draw(alert, `<span class="finder-next-num" aria-hidden="true">${failures}</span>
       <div class="finder-next-body"><h4>${failures === 1 ? 'One email couldn’t be read.' : `${failures} emails couldn’t be read.`} ${tokenLive() ? 'Try again.' : 'Reconnect Gmail above, then try again.'}</h4>
       <p>${subject ? `“${esc(subject)}” — ` : ''}${groups.length > 1 ? `${groups.length} different reasons, listed under “Needs you” below.` : esc(groups[0].reason)}</p>
       ${state.lastHalt && !busy ? `<p class="finder-alert-note">The last scan also stopped early: ${esc(state.lastHalt)}</p>` : ''}</div>
       <div class="finder-next-actions"><button type="button" class="btn gold sm" data-action="retry-failed" ${canRetry ? '' : 'disabled'} title="${canRetry ? 'Read these emails again' : 'Reconnect Gmail first'}">Try all again</button>
-      <button type="button" class="btn sm" data-action="clear-failures" ${busy ? 'disabled' : ''}>Clear these</button></div>`;
+      <button type="button" class="btn sm" data-action="clear-failures" ${busy ? 'disabled' : ''}>Clear these</button></div>`);
   } else if (state.lastHalt && !busy) {
     // Why the last scan stopped early. The status line said it once and was
     // overwritten by the next message; this stays until a scan gets through.
     alert.className = 'finder-alert finder-next is-warn';
-    alert.innerHTML = `<span class="finder-next-num" aria-hidden="true">!</span>
+    draw(alert, `<span class="finder-next-num" aria-hidden="true">!</span>
       <div class="finder-next-body"><h4>The last scan stopped early.</h4>
-      <p>${esc(state.lastHalt)} Nothing was marked as unreadable — the next scan picks up where this one stopped.</p></div>`;
+      <p>${esc(state.lastHalt)} Nothing was marked as unreadable — the next scan picks up where this one stopped.</p></div>`);
   } else if (counts.queued) {
     // "They finish on their own once you are back online" is only true of a
     // receipt that is waiting for a connection. One that failed for a reason —
@@ -690,12 +696,12 @@ function renderAlert(counts) {
     // saying otherwise left it sitting in the queue with nobody told why.
     const stuck = state.drafts.filter(draft => draft.status === 'queued' && draft.error);
     alert.className = `finder-alert ${stuck.length ? 'is-warn' : 'is-info'}`;
-    alert.innerHTML = stuck.length
+    draw(alert, stuck.length
       ? `<span class="pill amber">● ${counts.queued} not filed yet</span>
         <p>${stuck.length === 1 ? 'One receipt' : `${stuck.length} receipts`} could not be filed. ${esc(stuck[0].error)}</p>
         <button type="button" class="btn sm" data-action="retry" ${busy || flushing ? 'disabled' : ''}>Try filing again</button>`
       : `<span class="pill amber">● ${counts.queued} waiting</span>
-        <p>${counts.queued === 1 ? 'One receipt is' : `${counts.queued} receipts are`} waiting to be filed. They finish on their own once you are back online.</p>`;
+        <p>${counts.queued === 1 ? 'One receipt is' : `${counts.queued} receipts are`} waiting to be filed. They finish on their own once you are back online.</p>`);
   } else {
     alert.className = ''; alert.replaceChildren();
   }
@@ -762,7 +768,7 @@ function renderView(piles) {
   settingsButton.querySelector('.rf-settings-word').textContent = settings ? 'Done' : 'Settings';
   settingsButton.setAttribute('aria-label', settings ? 'Done with settings, back to receipts' : 'Receipt finder settings');
   const senders = host.querySelector('[data-rf-senders]');
-  senders.innerHTML = renderSenderLists() || '<p class="rf-muted">No senders on either list yet. When you dismiss the same shop a few times, it is offered here.</p>';
+  draw(senders, renderSenderLists() || '<p class="rf-muted">No senders on either list yet. When you dismiss the same shop a few times, it is offered here.</p>');
   const ready = state.drafts.filter(draft => PILES.ready.statuses.includes(statusOf(draft)));
   const needs = state.drafts.filter(draft => PILES.needs.statuses.includes(statusOf(draft)));
   const monthStart = new Date(); monthStart.setDate(1); monthStart.setHours(0, 0, 0, 0);
@@ -772,12 +778,12 @@ function renderView(piles) {
     ? tile('No receipt yet', bankMatches.missing.length, '', bankMatches.missing.length ? 'red' : '',
       `<button type="button" class="rf-tile-link" data-rf-bank>${bankMatches.missing.length ? 'See the bank charges' : 'Every charge has one'}</button>`)
     : tile('No receipt yet', '—', '', '', '<button type="button" class="rf-tile-link" data-rf-bank>Add a bank statement</button>');
-  host.querySelector('[data-rf-tiles]').innerHTML = [
+  draw(host.querySelector('[data-rf-tiles]'), [
     tile('Ready to file', ready.length, sumText(ready)),
     tile('Needs you', piles.needs, needs.length ? sumText(needs) : piles.needs ? 'emails to read again' : 'all clear', piles.needs ? 'amber' : ''),
     bankTile,
     tile('Filed this month', filedNow, score.checked ? `${score.percent}% read right on spot checks` : 'by the finder'),
-  ].join('');
+  ].join(''));
 }
 
 function render() {
@@ -805,7 +811,7 @@ function render() {
     host.querySelector('[data-finder-results-head]').hidden = !counts.all && !piles.needs && !piles.aside;
     host.querySelector('.finder-listbar [data-action="retry"]').hidden = !counts.queued;
     host.querySelector('[data-finder-listbar]').hidden = pile !== 'ready' && pile !== 'all';
-    host.querySelector('[data-finder-tabs]').innerHTML = renderPiles(piles, pile);
+    draw(host.querySelector('[data-finder-tabs]'), renderPiles(piles, pile));
     const drafts = visibleDrafts();
     bankMatches = loadBankMatches();
     renderView(piles);
@@ -813,13 +819,13 @@ function render() {
     // On a wide screen the panel beside the list is never left blank while
     // there is something to look at: it opens the first receipt in the pile.
     if (autoPick && wide() && (pile === 'needs' || pile === 'ready') && drafts.length && !drafts.some(draft => openIds.has(draft.id))) openIds.add(drafts[0].id);
-    host.querySelector('[data-finder-list]').innerHTML = drafts.length
+    draw(host.querySelector('[data-finder-list]'), drafts.length
       ? drafts.map(draft => renderDraft(draft, openIds.has(draft.id))).join('')
-      : renderEmpty();
+      : renderEmpty());
     host.querySelector('[data-rf-pane-empty]').hidden = !drafts.length || drafts.some(draft => openIds.has(draft.id));
     host.querySelectorAll('details[data-draft][open]').forEach(syncSheet);
     host.querySelector('[data-rf-work]').classList.toggle('is-empty', !drafts.length);
-    host.querySelector('[data-finder-errors]').innerHTML = pile === 'needs' ? renderFailures() : pile === 'aside' ? renderSetAside() : '';
+    draw(host.querySelector('[data-finder-errors]'), pile === 'needs' ? renderFailures() : pile === 'aside' ? renderSetAside() : '');
     if (pile === 'aside') queueMicrotask(() => labelSetAside().catch(() => {}));
     const ready = drafts.filter(draft => statusOf(draft) === 'ready');
     const all = host.querySelector('[data-select-all]');
@@ -1461,6 +1467,7 @@ async function runSetupCheck() {
       announce('App AI keys are saved and ready to scan.');
       return;
     }
+    /** @type {Record<string, any>} */
     let result = await checkReceiptFinderService({ endpoint });
     // Settings being present is not the same as them working. When the
     // deployment can prove it, make it actually call Gemini once — a key Google
@@ -1520,6 +1527,7 @@ async function ensureServiceReady() {
   if (isCloudRoute('receiptAi')) {
     if (serviceReadyFor === 'cloud-ai') return endpoint;
     announce('Checking your Cloud receipt reading service…');
+    /** @type {Record<string, any>} */
     let result = await checkReceiptFinderService({ endpoint });
     if (result.level === 'ready' && result.report?.capabilities?.receiptSelfTest) {
       result = describeAiTest(await testReceiptAiService({ endpoint }));
@@ -1539,6 +1547,7 @@ async function ensureServiceReady() {
   if (!endpoint) throw new Error('Connect your Google Sheet first — the finder reads receipts through that same script.');
   if (serviceReadyFor === endpoint || serviceReadyFor === 'app-ai') return endpoint;
   announce('Checking your receipt reading service…');
+  /** @type {Record<string, any>} */
   let result = await checkReceiptFinderService({ endpoint });
   // Prove the key before spending a single Gmail read on it. Checking only that
   // the setting exists is what let a scan work through a mailbox failing every
@@ -1985,7 +1994,7 @@ function renderLinkOnly() {
   if (!slot) return;
   const rows = state.account ? linkOnlyRows() : [];
   if (!rows.length) { slot.replaceChildren(); return; }
-  slot.innerHTML = `<details class="finder-failures finder-links" open>
+  draw(slot, `<details class="finder-failures finder-links" open>
     <summary><span class="finder-failures-sum">${rows.length === 1 ? 'One receipt needs downloading' : `${rows.length} receipts need downloading`}</span>
       <span class="finder-failures-hint">The link needs you to sign in, so it could not be downloaded for you</span></summary>
     <ul class="finder-failures-list">${rows.map(row => `<li class="finder-failure">
@@ -1994,7 +2003,7 @@ function renderLinkOnly() {
       <a class="btn sm" href="${esc(gmailLink(row.key))}" target="_blank" rel="noopener noreferrer">Open email</a>
       <button type="button" class="btn sm" data-link-done="${esc(row.id)}">Done</button></li>`).join('')}</ul>
     <p class="finder-failures-foot">Save the receipt, then add it on the Scan a receipt screen. Press Done to clear it from this list.</p>
-  </details>`;
+  </details>`);
 }
 
 function renderAccuracy() {

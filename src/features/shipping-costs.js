@@ -10,6 +10,7 @@ import { buildShippingInsightsHtml } from './shipping-prices.js';
 import { REGION_LABELS, shipmentRegion } from '../lib/countries.js';
 import { csvCell } from '../lib/csv.js';
 import { downloadCsv } from '../lib/download.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { withAutoLocalPickup } from '../lib/local-pickup.js';
 import { confirmDialog, promptDialog } from '../lib/modal.js';
@@ -34,7 +35,7 @@ export async function editPostageCost(bookId, orderIdentifier) {
   const h = findShippingLedgerOrder(bookId, orderIdentifier);
   if (!h) return;
 
-  const current = h.postagePaid || 0;
+  const current = /** @type {any} */ (h.postagePaid || 0);
   const input = await promptDialog(`What did you pay to ship order ${h.num}, in Canadian dollars?`, current, { title: 'Postage paid', okLabel: 'Save', inputType: 'number' });
   if (input === null) return;
 
@@ -495,63 +496,128 @@ function buildShippingPnLHtml(allOrders, relevantExpenses, shippoExpenses, bookF
     let totalMarkupSum = 0;
     let markupCount = 0;
 
-    for (const o of kpiOrders) {
-      const customerPaidBase = Number(o.shippingPaid) || 0;
-      totalShippingIncome += customerPaidBase;
-
-      const orderNumber = normalizeShippingOrderNumber(o.num);
-
-      // Calculate postage cost (relevant expenses)
-      const linkedRelevant = orderNumber ? (relevantExpensesByOrder.get(orderNumber) || []) : [];
-      let costRelevant = 0;
-      if (o.manualPostagePaid) {
-        costRelevant = Number(o.postagePaid) || 0;
-      } else {
-        for (const e of linkedRelevant) {
-          costRelevant += (Number(e.baseAmount) || Number(e.amount) || 0);
-        }
-      }
-      totalPostageCost += costRelevant;
-
-      // Calculate markup (shippo expenses)
-      const linkedShippo = orderNumber ? (shippoExpensesByOrder.get(orderNumber) || []) : [];
-      const hasPostageShippo = linkedShippo.length > 0 || !!o.manualPostagePaid;
-      if (hasPostageShippo) {
-        let costShippo = 0;
-        if (o.manualPostagePaid) {
-          costShippo = Number(o.postagePaid) || 0;
-        } else {
-          for (const e of linkedShippo) {
-            costShippo += (Number(e.baseAmount) || Number(e.amount) || 0);
-          }
-        }
-        if (costShippo > 0) {
-          totalMarkupSum += ((customerPaidBase - costShippo) / costShippo) * 100;
-          markupCount++;
-        }
-      }
-    }
-
-    const netMargin = totalShippingIncome - totalPostageCost;
-    const marginClass = netMargin > 0 ? 'positive' : netMargin < 0 ? 'negative' : 'neutral';
-
-    // Average markup calculation on linked orders
-    const avgMarkup = markupCount > 0 ? (totalMarkupSum / markupCount) : 0;
-    const avgMarkupText = markupCount > 0 ? `${avgMarkup > 0 ? '+' : ''}${avgMarkup.toFixed(1)}%` : '—';
-
-    const matchedOrderNumbers = new Set(
-      shippoExpenses
-        .filter(e => e.shippingMatchStatus === 'matched')
-        .map(e => normalizeShippingOrderNumber(e.shippingOrderNumber))
-        .filter(Boolean)
-    );
-    const unmatchedCount = kpiOrders.filter(o => {
-      if (o.manualPostagePaid) return false;
-      return !matchedOrderNumbers.has(normalizeShippingOrderNumber(o.num));
-    }).length;
+    const shippingTotalsResult = shippingTotals({ shippoExpenses, shippoExpensesByOrder, relevantExpensesByOrder, kpiOrders, totalShippingIncome, totalPostageCost, totalMarkupSum, markupCount });
+    const { netMargin, marginClass, avgMarkupText, unmatchedCount } = shippingTotalsResult;
+    ({ totalShippingIncome, totalPostageCost, totalMarkupSum, markupCount } = shippingTotalsResult);
     const linkedOrderCount = kpiOrders.length - unmatchedCount;
 
+    pnlHtml = numbersBar({ bookFilterOptions, countAll, countLoss, countProfit, countMissing, countDismissed, pnlHtml, kpiOrders, totalShippingIncome, totalPostageCost, netMargin, marginClass, avgMarkupText, unmatchedCount, linkedOrderCount });
+  } else {
     pnlHtml = `
+      <div class="shipping-pnl-dashboard" style="margin-bottom: 24px; overflow: hidden;">
+        <header class="shipping-pnl-header" style="padding: 24px 32px 20px;">
+          <div>
+            <span class="shipping-pnl-eyebrow" style="margin-bottom:4px;">Author finance</span>
+            <h2 style="font-size: 1.8rem;">Shipping performance</h2>
+          </div>
+        </header>
+        <div class="shipping-pnl-toolbar">
+          <div class="toolbar-group">
+            <span class="toolbar-label">Book Filter</span>
+            <div class="pill-select-wrapper">
+              <select id="ship-analysis-book-filter" ${on.change('onShipAnalysisBookFilterChange')} class="pill-select-input">
+                ${bookFilterOptions}
+              </select>
+              <span class="pill-select-arrow">▼</span>
+            </div>
+          </div>
+          <div class="toolbar-group">
+            <span class="toolbar-label">Margin Health</span>
+            <div class="filter-segmented-control">
+              <button type="button" class="filter-segmented-pill ${shipAnalysisMarginFilter === 'all' ? 'active' : ''}" ${on.click('setShipAnalysisMarginFilter', 'all')}>
+                All <span class="filter-pill-badge">${countAll}</span>
+              </button>
+              <button type="button" class="filter-segmented-pill loss ${shipAnalysisMarginFilter === 'loss' ? 'active' : ''}" ${on.click('setShipAnalysisMarginFilter', 'loss')}>
+                Losses <span class="filter-pill-badge">${countLoss}</span>
+              </button>
+              <button type="button" class="filter-segmented-pill profit ${shipAnalysisMarginFilter === 'profit' ? 'active' : ''}" ${on.click('setShipAnalysisMarginFilter', 'profit')}>
+                Profitable <span class="filter-pill-badge">${countProfit}</span>
+              </button>
+              <button type="button" class="filter-segmented-pill missing ${shipAnalysisMarginFilter === 'missing' ? 'active' : ''}" ${on.click('setShipAnalysisMarginFilter', 'missing')}>
+                Missing <span class="filter-pill-badge">${countMissing}</span>
+              </button>
+              <button type="button" class="filter-segmented-pill dismissed ${shipAnalysisMarginFilter === 'dismissed' ? 'active' : ''}" ${on.click('setShipAnalysisMarginFilter', 'dismissed')}>
+                Dismissed <span class="filter-pill-badge">${countDismissed}</span>
+              </button>
+            </div>
+          </div>
+          <div class="toolbar-group search-group">
+            <span class="toolbar-label">Search</span>
+            <div style="position:relative; display:inline-flex; align-items:center;">
+              <input type="search" id="ship-analysis-search" placeholder="Order #, name..." value="${escapeHtml(shipAnalysisSearchQuery)}" ${on.input('onShipAnalysisSearch', now('value'))} class="pill-search-input">
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+
+  return pnlHtml;
+}
+
+/** What customers paid for shipping against what it cost. */
+function shippingTotals({ shippoExpenses, shippoExpensesByOrder, relevantExpensesByOrder, kpiOrders, totalShippingIncome, totalPostageCost, totalMarkupSum, markupCount }) {
+  for (const o of kpiOrders) {
+    const customerPaidBase = Number(o.shippingPaid) || 0;
+    totalShippingIncome += customerPaidBase;
+
+    const orderNumber = normalizeShippingOrderNumber(o.num);
+
+    // Calculate postage cost (relevant expenses)
+    const linkedRelevant = orderNumber ? (relevantExpensesByOrder.get(orderNumber) || []) : [];
+    let costRelevant = 0;
+    if (o.manualPostagePaid) {
+      costRelevant = Number(o.postagePaid) || 0;
+    } else {
+      for (const e of linkedRelevant) {
+        costRelevant += (Number(e.baseAmount) || Number(e.amount) || 0);
+      }
+    }
+    totalPostageCost += costRelevant;
+
+    // Calculate markup (shippo expenses)
+    const linkedShippo = orderNumber ? (shippoExpensesByOrder.get(orderNumber) || []) : [];
+    const hasPostageShippo = linkedShippo.length > 0 || !!o.manualPostagePaid;
+    if (hasPostageShippo) {
+      let costShippo = 0;
+      if (o.manualPostagePaid) {
+        costShippo = Number(o.postagePaid) || 0;
+      } else {
+        for (const e of linkedShippo) {
+          costShippo += (Number(e.baseAmount) || Number(e.amount) || 0);
+        }
+      }
+      if (costShippo > 0) {
+        totalMarkupSum += ((customerPaidBase - costShippo) / costShippo) * 100;
+        markupCount++;
+      }
+    }
+  }
+
+  const netMargin = totalShippingIncome - totalPostageCost;
+  const marginClass = netMargin > 0 ? 'positive' : netMargin < 0 ? 'negative' : 'neutral';
+
+  // Average markup calculation on linked orders
+  const avgMarkup = markupCount > 0 ? (totalMarkupSum / markupCount) : 0;
+  const avgMarkupText = markupCount > 0 ? `${avgMarkup > 0 ? '+' : ''}${avgMarkup.toFixed(1)}%` : '—';
+
+  const matchedOrderNumbers = new Set(
+    shippoExpenses
+      .filter(e => e.shippingMatchStatus === 'matched')
+      .map(e => normalizeShippingOrderNumber(e.shippingOrderNumber))
+      .filter(Boolean)
+  );
+  const unmatchedCount = kpiOrders.filter(o => {
+    if (o.manualPostagePaid) return false;
+    return !matchedOrderNumbers.has(normalizeShippingOrderNumber(o.num));
+  }).length;
+  return { netMargin, marginClass, avgMarkupText, unmatchedCount, totalShippingIncome, totalPostageCost, totalMarkupSum, markupCount };
+}
+
+/** The figures at the top, with the filters. */
+function numbersBar({ bookFilterOptions, countAll, countLoss, countProfit, countMissing, countDismissed, pnlHtml, kpiOrders, totalShippingIncome, totalPostageCost, netMargin, marginClass, avgMarkupText, unmatchedCount, linkedOrderCount }) {
+  pnlHtml = `
       <section class="shipping-pnl-dashboard" aria-labelledby="shipping-pnl-title">
         <header class="shipping-pnl-header">
           <div>
@@ -644,57 +710,6 @@ function buildShippingPnLHtml(allOrders, relevantExpenses, shippoExpenses, bookF
         </section>
       </section>
     `;
-  } else {
-    pnlHtml = `
-      <div class="shipping-pnl-dashboard" style="margin-bottom: 24px; overflow: hidden;">
-        <header class="shipping-pnl-header" style="padding: 24px 32px 20px;">
-          <div>
-            <span class="shipping-pnl-eyebrow" style="margin-bottom:4px;">Author finance</span>
-            <h2 style="font-size: 1.8rem;">Shipping performance</h2>
-          </div>
-        </header>
-        <div class="shipping-pnl-toolbar">
-          <div class="toolbar-group">
-            <span class="toolbar-label">Book Filter</span>
-            <div class="pill-select-wrapper">
-              <select id="ship-analysis-book-filter" ${on.change('onShipAnalysisBookFilterChange')} class="pill-select-input">
-                ${bookFilterOptions}
-              </select>
-              <span class="pill-select-arrow">▼</span>
-            </div>
-          </div>
-          <div class="toolbar-group">
-            <span class="toolbar-label">Margin Health</span>
-            <div class="filter-segmented-control">
-              <button type="button" class="filter-segmented-pill ${shipAnalysisMarginFilter === 'all' ? 'active' : ''}" ${on.click('setShipAnalysisMarginFilter', 'all')}>
-                All <span class="filter-pill-badge">${countAll}</span>
-              </button>
-              <button type="button" class="filter-segmented-pill loss ${shipAnalysisMarginFilter === 'loss' ? 'active' : ''}" ${on.click('setShipAnalysisMarginFilter', 'loss')}>
-                Losses <span class="filter-pill-badge">${countLoss}</span>
-              </button>
-              <button type="button" class="filter-segmented-pill profit ${shipAnalysisMarginFilter === 'profit' ? 'active' : ''}" ${on.click('setShipAnalysisMarginFilter', 'profit')}>
-                Profitable <span class="filter-pill-badge">${countProfit}</span>
-              </button>
-              <button type="button" class="filter-segmented-pill missing ${shipAnalysisMarginFilter === 'missing' ? 'active' : ''}" ${on.click('setShipAnalysisMarginFilter', 'missing')}>
-                Missing <span class="filter-pill-badge">${countMissing}</span>
-              </button>
-              <button type="button" class="filter-segmented-pill dismissed ${shipAnalysisMarginFilter === 'dismissed' ? 'active' : ''}" ${on.click('setShipAnalysisMarginFilter', 'dismissed')}>
-                Dismissed <span class="filter-pill-badge">${countDismissed}</span>
-              </button>
-            </div>
-          </div>
-          <div class="toolbar-group search-group">
-            <span class="toolbar-label">Search</span>
-            <div style="position:relative; display:inline-flex; align-items:center;">
-              <input type="search" id="ship-analysis-search" placeholder="Order #, name..." value="${escapeHtml(shipAnalysisSearchQuery)}" ${on.input('onShipAnalysisSearch', now('value'))} class="pill-search-input">
-            </div>
-          </div>
-        </div>
-      </div>
-    `;
-  }
-
-
   return pnlHtml;
 }
 
@@ -1037,7 +1052,7 @@ export function renderShippingAnalysisHub() {
   const { ledgerTableHtml, activeFiltersBannerHtml } = buildShippingLedgerHtml(allOrders, shippoExpenses);
   const { insightsHtml, statsHtml } = buildShippingInsightsHtml(allOrders, shippoExpenses, carrierTableHtml, splitTableHtml, weightTableHtml);
 
-  hub.innerHTML = `
+  draw(hub, `
     ${pnlHtml}
     ${statsHtml}
     <section class="postage-match" id="postage-match" aria-labelledby="postage-match-title">
@@ -1072,7 +1087,7 @@ export function renderShippingAnalysisHub() {
       ${ledgerTableHtml}
     </section>
     ${insightsHtml}
-  `;
+  `);
 
   // Rendered after the hub markup lands, because the worklist paints into a
   // container the template above just created.

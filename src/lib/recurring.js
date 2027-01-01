@@ -582,7 +582,7 @@ export function relativeDayLabel(dateStr, now = new Date()) {
   if (!p) return '';
   const target = new Date(p.y, p.m - 1, p.d);
   const todayLocal = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const days = Math.round((target - todayLocal) / 86400000);
+  const days = Math.round((target.getTime() - todayLocal.getTime()) / 86400000);
   if (days === 0) return 'today';
   if (days === 1) return 'tomorrow';
   if (days === -1) return 'yesterday';

@@ -38,7 +38,7 @@ export function withGasToken(input, init, token) {
 }
 
 export function installGasAuth(getToken, target = globalThis) {
-  if (!target.fetch || target.fetch.__gasAuth) return;
+  if (!target.fetch || /** @type {any} */ (target.fetch).__gasAuth) return;
   const original = target.fetch.bind(target);
   const wrapped = async function (input, init) {
     if (isGasUrl(input)) {

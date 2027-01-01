@@ -214,6 +214,7 @@ export function recentLinkRequests({ requests = {}, replies = {}, local = {}, no
  * oldest, until there is room for the new one.
  */
 export function prunableKeys(map = {}, { now = Date.now(), keepDays = LINK_REQUEST_KEEP_DAYS, max = LINK_MAP_MAX, adding = 1 } = {}) {
+  /** @type {Array<[string, number]>} */
   const entries = Object.entries(map || {}).map(([key, v]) => [key, ms(v && typeof v === 'object' ? v.at : v)]);
   const drop = new Set(entries.filter(([, at]) => keepDays > 0 && (!Number.isFinite(at) || now - at > keepDays * DAY)).map(([k]) => k));
   const left = entries.filter(([k]) => !drop.has(k)).sort((a, b) => (a[1] || 0) - (b[1] || 0));

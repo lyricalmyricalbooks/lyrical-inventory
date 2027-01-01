@@ -13,6 +13,7 @@ import { loadLetterhead } from './letterhead.js';
 import { pickProfitBook } from './profit-settings.js';
 import { taxCentre } from './taxcentre-door.js';
 import { BACKEND_FEATURES, isCloudRoute } from '../lib/cloud-api.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { renderConnections } from '../lib/integration-watch.js';
 import { moreIconHtml, settingsIconFor } from '../lib/more-icons.js';
@@ -109,7 +110,7 @@ function renderSettingsHome() {
   // If their file is still on its way, the list is drawn again when it is here.
   if (taxCentre.module()) taxCentre.call('_tcRenderStatusHeaders');
   else taxCentre.get().then(renderSettingsHome, () => {});
-  list.innerHTML = settingsHomeGroups().map((group) => `
+  draw(list, settingsHomeGroups().map((group) => `
     <section class="settings-home-group" aria-label="${escapeHtml(group.label)}">
       <h3 class="settings-home-group-label">${escapeHtml(group.label)}</h3>
       <div class="card settings-home-list">
@@ -121,7 +122,7 @@ function renderSettingsHome() {
             <span class="settings-home-chev" aria-hidden="true">›</span>
           </button>`).join('')}
       </div>
-    </section>`).join('');
+    </section>`).join(''));
   renderConnections();
   void refreshProblemsCard();
   // Last month's total on the Cloud costs row, once it has loaded.

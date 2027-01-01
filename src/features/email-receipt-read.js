@@ -1,5 +1,6 @@
 /** Reading the receipts out of the ticked emails. */
 import { fetchSheetsCapabilities } from './sheets-bridge.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { anyAiReady } from '../lib/claude-chat.js';
 import { _friendlyScanError } from '../lib/gemini-quota.js';
@@ -305,6 +306,45 @@ export async function extractReceiptsFromEmailText() {
   let parts = [];
   const prompt = _buildReceiptPrompt();
 
+  if (await readPickedEmails({ apiKey, btn, prev, wrap, prompt })) return;
+
+  parts.push({ text: prompt });
+
+  if (await readPastedText({ btn, prev, wrap, parts })) return;
+
+  if (wrap) draw(wrap, `<div style="font-size:13px;color:var(--os-muted);">Sending content to Gemini AI…</div>`);
+  try {
+    const out = await _callAiForReceipts(apiKey, parts, {
+      schema: RECEIPT_EXTRACTION_SCHEMA,
+      thinkingBudget: GEMINI_THINKING_SORT
+    });
+    const parsed = _parseReceiptJson(out?.text || '{}');
+    const { drafts, flagged } = _draftsFromReceiptRows(parsed.receipts, '');
+
+    _setManualDrafts(drafts);
+    screens.renderEmailReceiptDrafts(mail.drafts);
+    if (!drafts.length) {
+      showToast('No receipts detected — check your pasted text or files.', 'warn');
+    } else {
+      showToast(`✓ Found ${drafts.length} receipt${drafts.length > 1 ? 's' : ''}${flagged ? ` (${flagged} need${flagged > 1 ? '' : 's'} an amount)` : ''}`);
+    }
+  } catch (e) {
+    console.error('[email-receipt-import] Gemini failed', e);
+    if (wrap) {
+      console.error('[email-receipt-import] extraction failed', e);
+      draw(wrap, `<div style="background:rgba(220,60,60,.08);border:1px solid rgba(220,60,60,.25);border-radius:var(--os-r-field);padding:10px 14px;font-size:13px;color:var(--os-text-bad);">Could not read these emails — ${escapeHtml(_friendlyScanError(e))}</div>`);
+    }
+    showToast('Could not extract receipts', 'err');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = prev;
+    }
+  }
+}
+
+/** Reads the emails that were ticked in Gmail. */
+async function readPickedEmails({ apiKey, btn, prev, wrap, prompt }) {
   if (mail.activeTab === 'gmail') {
     const msgIds = mail.selectedIds.size
       ? Array.from(mail.selectedIds)
@@ -312,7 +352,7 @@ export async function extractReceiptsFromEmailText() {
         .map(cb => cb.getAttribute('data-msg-id'));
     if (!msgIds.length) {
       showToast('Select at least one email to extract drafts from', 'warn');
-      return;
+      return true;
     }
 
     // Emails already imported carry their message id on the expense, so this
@@ -324,7 +364,7 @@ export async function extractReceiptsFromEmailText() {
     const alreadyImported = msgIds.length - todo.length;
     if (!todo.length) {
       showToast(`All ${msgIds.length} selected email${msgIds.length === 1 ? ' is' : 's are'} already imported`, 'warn');
-      return;
+      return true;
     }
 
     mail.readAbort = new AbortController();
@@ -414,7 +454,7 @@ export async function extractReceiptsFromEmailText() {
         clearTimeout(timeoutId);
         _setManualDrafts(collected);
         screens.renderEmailReceiptDrafts(mail.drafts);
-        return;
+        return true;
       }
       console.error('[email-receipt-import] extraction failed', e);
     } finally {
@@ -439,20 +479,22 @@ export async function extractReceiptsFromEmailText() {
     } else if (!failures.length) {
       showToast('No receipts detected in the selected emails', 'warn');
     }
-    return;
+    return true;
   }
+  return false;
+}
 
-  parts.push({ text: prompt });
-
+/** Reads the text that was pasted. */
+async function readPastedText({ btn, prev, wrap, parts }) {
   {
     const pasted = ($('email-receipt-source')?.value || '').trim();
     const fileInput = $('email-receipt-files');
     const files = Array.from(fileInput?.files || []);
-    if (!pasted && !files.length) { showToast('Paste emails or attach files first', 'warn'); return; }
+    if (!pasted && !files.length) { showToast('Paste emails or attach files first', 'warn'); return true; }
 
     if (btn) btn.disabled = true;
     btn.textContent = 'Extracting…';
-    if (wrap) wrap.innerHTML = `<div style="font-size:13px;color:var(--os-muted);">Reading attachments and querying Gemini…</div>`;
+    if (wrap) draw(wrap, `<div style="font-size:13px;color:var(--os-muted);">Reading attachments and querying Gemini…</div>`);
 
     try {
       const fileParts = await readReceiptFiles(files);
@@ -470,44 +512,15 @@ export async function extractReceiptsFromEmailText() {
     } catch (e) {
       console.error('[email-receipt-import] file read failed', e);
       if (wrap) {
-        wrap.innerHTML = `<div style="background:rgba(220,60,60,.08);border:1px solid rgba(220,60,60,.25);border-radius:var(--os-r-field);padding:10px 14px;font-size:13px;color:var(--os-text-bad);">File read failed: ${escapeHtml(e.message || e)}</div>`;
+        draw(wrap, `<div style="background:rgba(220,60,60,.08);border:1px solid rgba(220,60,60,.25);border-radius:var(--os-r-field);padding:10px 14px;font-size:13px;color:var(--os-text-bad);">File read failed: ${escapeHtml(e.message || e)}</div>`);
       }
       showToast('Could not read files', 'err');
       if (btn) btn.disabled = false;
       btn.textContent = prev;
-      return;
+      return true;
     }
   }
-
-  if (wrap) wrap.innerHTML = `<div style="font-size:13px;color:var(--os-muted);">Sending content to Gemini AI…</div>`;
-  try {
-    const out = await _callAiForReceipts(apiKey, parts, {
-      schema: RECEIPT_EXTRACTION_SCHEMA,
-      thinkingBudget: GEMINI_THINKING_SORT
-    });
-    const parsed = _parseReceiptJson(out?.text || '{}');
-    const { drafts, flagged } = _draftsFromReceiptRows(parsed.receipts, '');
-
-    _setManualDrafts(drafts);
-    screens.renderEmailReceiptDrafts(mail.drafts);
-    if (!drafts.length) {
-      showToast('No receipts detected — check your pasted text or files.', 'warn');
-    } else {
-      showToast(`✓ Found ${drafts.length} receipt${drafts.length > 1 ? 's' : ''}${flagged ? ` (${flagged} need${flagged > 1 ? '' : 's'} an amount)` : ''}`);
-    }
-  } catch (e) {
-    console.error('[email-receipt-import] Gemini failed', e);
-    if (wrap) {
-      console.error('[email-receipt-import] extraction failed', e);
-      wrap.innerHTML = `<div style="background:rgba(220,60,60,.08);border:1px solid rgba(220,60,60,.25);border-radius:var(--os-r-field);padding:10px 14px;font-size:13px;color:var(--os-text-bad);">Could not read these emails — ${escapeHtml(_friendlyScanError(e))}</div>`;
-    }
-    showToast('Could not extract receipts', 'err');
-  } finally {
-    if (btn) {
-      btn.disabled = false;
-      btn.textContent = prev;
-    }
-  }
+  return false;
 }
 
 // Emails run slightly narrower than loose receipt photos: each one carries a

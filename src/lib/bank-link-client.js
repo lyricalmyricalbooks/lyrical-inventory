@@ -7,7 +7,7 @@ import { FINDER_ENDPOINT_PATTERN } from './receipt-finder-client.js';
 import { applyPlaidSync } from './bank-match.js';
 import { callCloud, isCloudRoute, makeIdempotencyKey } from './cloud-api.js';
 
-export async function plaidCall({ endpoint, idToken, fetchImpl = fetch, signal, ...payload }) {
+export async function plaidCall(/** @type {{ endpoint?: string, idToken?: string, fetchImpl?: typeof fetch, signal?: AbortSignal, [key: string]: any }} */ { endpoint, idToken, fetchImpl = fetch, signal, ...payload }) {
   if (isCloudRoute('plaid')) {
     const data = await callCloud(
       'money',
@@ -29,7 +29,7 @@ export async function plaidCall({ endpoint, idToken, fetchImpl = fetch, signal, 
  * `lines`. Returns {lines, cursor, done, gone}: `gone` the transaction ids the bank removed. Stops after `maxPages` so one call stays
  * short; the cursor it returns picks up from there next time.
  */
-export async function syncBank({ endpoint, idToken, item, cursor = '', lines = [], maxPages = 20, fetchImpl, signal }) {
+export async function syncBank(/** @type {{ endpoint?: string, idToken?: string, item?: any, cursor?: string, lines?: any[], maxPages?: number, fetchImpl?: typeof fetch, signal?: AbortSignal }} */ { endpoint, idToken, item, cursor = '', lines = [], maxPages = 20, fetchImpl, signal }) {
   let next = cursor, held = lines;
   const gone = [];
   for (let page = 0; page < maxPages; page++) {

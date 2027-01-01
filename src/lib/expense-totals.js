@@ -31,7 +31,7 @@ import { isGratuityExpense } from './receipt-storage.js';
  *   ledger yet, so counting them would promise money against a row the
  *   publisher has not accepted.
  *
- * @param {Array<object>} expenses  Ledger rows, newest-first or any order.
+ * @param {Array<Record<string, any>>} expenses  Ledger rows, newest-first or any order.
  * @param {string} bookCode         Currency to file rows that never stamped one.
  * @returns {Array<{code:string, outstanding:number, outstandingCount:number,
  *                  settled:number, settledCount:number}>}
@@ -79,7 +79,7 @@ export function expenseLedgerTotals(expenses, bookCode) {
  * still waiting to be paid back?" is the question the footer exists to answer,
  * and a zero does not read as reassurance.
  *
- * @param {object} bucket  One entry from `expenseLedgerTotals()`.
+ * @param {Record<string, any>} bucket  One entry from `expenseLedgerTotals()`.
  * @returns {{label:string, sub:string, status:'outstanding'|'clear', amount:number, code:string}}
  */
 export function expenseTotalsCopy(bucket) {

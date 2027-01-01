@@ -8,6 +8,7 @@ import { payShopSale, recordInvoicePayment } from '../actions/invoice-paid.js';
 import {
   consignmentPaymentRecord, consignmentSaleAmounts, expectedConsignmentPayment, storeSaleCurrency,
 } from '../lib/consignment-fx.js';
+import { draw } from '../lib/draw.js';
 import { closeM, modalFieldsChanged, openM, rebaselineModal, refreshUnsavedMarkers, validateFields } from '../lib/modal.js';
 import { fmt, getBookCurrencyCode, normalizeCurrencyCode, PICKER_CURRENCIES, roundCents } from '../lib/money.js';
 import { plural } from '../lib/plural.js';
@@ -124,10 +125,10 @@ export function updateConsignSalePreview() {
   if (!st || !a) { el.textContent = $('sale-cur').value !== bookCode ? 'Add an exchange rate to see what this is worth in ' + bookCode + '.' : ''; return; }
   if (!a.gross) { el.textContent = ''; return; }
   const qty = parseInt($('sale-qty').value) || 0;
-  el.innerHTML = moveHtml([
+  draw(el, moveHtml([
     ...(qty > 0 && qty <= st.outstanding ? [{ label: 'On their shelf', from: st.outstanding, to: st.outstanding - qty, tone: 'sky' }] : []),
     { label: `You’re owed, after their ${st.rate}%`, text: a.sale ? `${fmt(a.sale.due, a.sale.currency)} ≈ ${fmt(a.due, bookCode)}` : fmt(a.due, bookCode), tone: 'mint' },
-  ]);
+  ]));
 }
 export function confirmSale() {
   const book = getBook(), cur = book.currency, st = storeById(activeId);
@@ -170,8 +171,8 @@ export function updateReturnPreview() {
   if (!el || !st || qty <= 0) { if (el) el.textContent = ''; return; }
   if (qty > st.outstanding) { el.textContent = `Only ${st.outstanding} on their shelf`; return; }
   const { stock } = getState();
-  el.innerHTML = moveHtml([{ label: 'On their shelf', from: st.outstanding, to: st.outstanding - qty, tone: 'sky' },
-    $('ret-cond').value.startsWith('Good') ? { label: 'With you', from: stock, to: stock + qty, tone: 'mint' } : { label: 'Written off', text: `${qty} ${plural(qty, 'copy', 'copies')}`, tone: 'apricot' }]);
+  draw(el, moveHtml([{ label: 'On their shelf', from: st.outstanding, to: st.outstanding - qty, tone: 'sky' },
+    $('ret-cond').value.startsWith('Good') ? { label: 'With you', from: stock, to: stock + qty, tone: 'mint' } : { label: 'Written off', text: `${qty} ${plural(qty, 'copy', 'copies')}`, tone: 'apricot' }]));
 }
 export function confirmReturn() {
   const st = storeById(activeId);
@@ -374,7 +375,7 @@ export async function markHistoryConsignmentPaid(num) {
       x.storeName === h.notes &&
       x.date === h.date &&
       (x.qty || 0) === (h.qty || 0) &&
-      Math.abs((x.amountDue || 0) - (h.price * h.qty)) < 0.01
+      Math.abs((Number(x.amountDue) || 0) - (Number(h.price) * Number(h.qty))) < 0.01
     );
   }
   if (!e) {

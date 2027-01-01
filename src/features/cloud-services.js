@@ -90,58 +90,15 @@ async function renderCloudServices() {
   const receiptReady = vertexActive || Boolean(aiStatus?.receiptAi?.geminiApiKey || aiStatus?.receiptAi?.openRouterApiKey);
   const sheetProblem = Boolean(sheetError || sheetStatus?.failed || sheetStatus?.lastError);
 
-  const summaryHtml = `
-    <div class="cs-tiles" aria-label="Cloud status summary">
-      <div class="cs-tile ${inTestProfile ? '' : googleConnected ? 'is-ok' : 'is-warn'}">
-        <span class="cs-tile-ic" aria-hidden="true">${moreIconHtml('user')}</span><span class="cs-tile-label">Google account</span>
-        <span class="cs-tile-value">${inTestProfile ? 'Test mode' : googleConnected ? 'Connected' : 'Needs sign-in'}</span>
-        <span class="cs-tile-sub">${inTestProfile ? 'Paused in sandbox' : escapeHtml(googleConnected ? (oauthStatus?.email || 'Gmail & Open Call active') : 'Connect for Gmail & Open Call')}</span>
-      </div>
-      <div class="cs-tile ${inTestProfile ? '' : sheetLinked && !sheetProblem ? 'is-ok' : 'is-warn'}">
-        <span class="cs-tile-ic" aria-hidden="true">${moreIconHtml('table')}</span><span class="cs-tile-label">Google Sheet</span>
-        <span class="cs-tile-value">${inTestProfile ? 'Simulated' : sheetError ? 'Check failed' : sheetProblem ? 'Needs you' : sheetLinked ? 'Linked' : 'Not linked'}</span>
-        <span class="cs-tile-sub">${inTestProfile ? 'Using local mock sheet' : sheetError ? 'Sync status unavailable' : sheetStatus?.lastError ? escapeHtml(sheetStatus.lastError) : sheetStatus ? `${Number(sheetStatus.pending || 0)} pending · ${Number(sheetStatus.failed || 0)} failed` : (sheetLinked ? 'Saved in Cloud config' : 'Paste your Sheet URL below')}</span>
-      </div>
-      <div class="cs-tile ${inTestProfile ? '' : (mailMode === 'transactional' ? Boolean(aiStatus?.mailConfigured) : googleConnected) ? 'is-ok' : 'is-warn'}">
-        <span class="cs-tile-ic" aria-hidden="true">${moreIconHtml('mail')}</span><span class="cs-tile-label">Email</span>
-        <span class="cs-tile-value">${inTestProfile ? 'Test mode' : mailMode === 'transactional' ? escapeHtml(mailProvider || 'Transactional') : 'Gmail'}</span>
-        <span class="cs-tile-sub">${mailMode === 'transactional' ? 'Using Secret Manager mail key' : 'Uses your Google account'}</span>
-      </div>
-      <div class="cs-tile ${inTestProfile ? '' : receiptReady ? 'is-ok' : 'is-warn'}">
-        <span class="cs-tile-ic" aria-hidden="true">${moreIconHtml('camera')}</span><span class="cs-tile-label">Receipt scanning</span>
-        <span class="cs-tile-value">${inTestProfile ? 'Test mode' : !aiStatus ? 'Check failed' : vertexActive ? 'Google Cloud' : receiptReady ? 'Configured' : 'Setup needed'}</span>
-        <span class="cs-tile-sub">${inTestProfile ? 'Live checks skipped' : vertexActive ? escapeHtml(aiStatus.vertex.model) : 'AI and receipts'}</span>
-      </div>
-    </div>`;
+  const { summaryHtml, testNoticeHtml, mailStatusRow, routesHtml } = statusPieces({ inTestProfile, sheetError, oauthStatus, aiStatus, sheetStatus, routes, googleConnected, sheetLinked, mailMode, mailProvider, vertexActive, receiptReady, sheetProblem });
 
-  const testNoticeHtml = inTestProfile
-    ? `<div class="cs-notice">
-        <div class="cs-notice-icon" aria-hidden="true">!</div>
-        <div>
-          <h3>Test Profile active</h3>
-          <p>Live Cloud Functions aren’t called in the Test Profile so your real shop stays safe. Switch back to your main shop profile to connect Google, share your Sheet, or check live Cloud status.</p>
-        </div>
-      </div>`
-    : '';
+  drawCloudServices({ host, wasAdvancedOpen, inTestProfile, aiError, sheetError, oauthStatus, aiStatus, sheetStatus, cfg, googleConnected, sheetLinked, activeSa, mailMode, mailProvider, showMailExtra, showMailgunExtra, cloudCount, vertexActive, summaryHtml, testNoticeHtml, mailStatusRow, routesHtml });
 
-  const mailStatusRow = mailMode === 'transactional'
-    ? `<div class="settings-home-row"><span class="settings-home-text"><span class="settings-home-title">Transactional mail key</span><span class="settings-home-sub">Stored in Google Cloud Secret Manager.</span></span>${pill(inTestProfile ? 'idle' : aiStatus?.mailConfigured ? 'ok' : 'warn', inTestProfile ? 'Test mode' : aiStatus?.mailConfigured ? 'Ready' : 'Not set')}</div>`
-    : `<div class="settings-home-row"><span class="settings-home-text"><span class="settings-home-title">Email</span><span class="settings-home-sub">Sent from your shop’s Gmail.</span></span>${pill(inTestProfile ? 'idle' : googleConnected ? 'ok' : 'warn', inTestProfile ? 'Test mode' : googleConnected ? 'Connected' : 'Connect Google')}</div>`;
+  wireCloudServices(host, activeSa);
+}
 
-  const routesHtml = BACKEND_FEATURES.map((f) => {
-    const onCloud = routes[f.key] === 'cloud';
-    return `
-      <div class="settings-home-row">
-        <span class="settings-home-text">
-          <span class="settings-home-title">${escapeHtml(f.label)}</span>
-          <span class="settings-home-sub">${escapeHtml(f.hint)}</span>
-        </span>
-        <button type="button" class="btn sm ${onCloud ? 'gold' : ''}" data-cs-route="${escapeHtml(f.key)}" data-cs-next="${onCloud ? 'appsScript' : 'cloud'}">
-          ${onCloud ? 'Online' : 'Old script'}
-        </button>
-      </div>`;
-  }).join('');
-
+/** Draws the page. */
+function drawCloudServices({ host, wasAdvancedOpen, inTestProfile, aiError, sheetError, oauthStatus, aiStatus, sheetStatus, cfg, googleConnected, sheetLinked, activeSa, mailMode, mailProvider, showMailExtra, showMailgunExtra, cloudCount, vertexActive, summaryHtml, testNoticeHtml, mailStatusRow, routesHtml }) {
   host.innerHTML = `
     <div class="cs-stack">
       ${testNoticeHtml}
@@ -290,7 +247,66 @@ async function renderCloudServices() {
       </details>
     </div>
   `;
+}
 
+/** The pieces at the top of the page: how things stand, and what runs where. */
+function statusPieces({ inTestProfile, sheetError, oauthStatus, aiStatus, sheetStatus, routes, googleConnected, sheetLinked, mailMode, mailProvider, vertexActive, receiptReady, sheetProblem }) {
+  const summaryHtml = `
+    <div class="cs-tiles" aria-label="Cloud status summary">
+      <div class="cs-tile ${inTestProfile ? '' : googleConnected ? 'is-ok' : 'is-warn'}">
+        <span class="cs-tile-ic" aria-hidden="true">${moreIconHtml('user')}</span><span class="cs-tile-label">Google account</span>
+        <span class="cs-tile-value">${inTestProfile ? 'Test mode' : googleConnected ? 'Connected' : 'Needs sign-in'}</span>
+        <span class="cs-tile-sub">${inTestProfile ? 'Paused in sandbox' : escapeHtml(googleConnected ? (oauthStatus?.email || 'Gmail & Open Call active') : 'Connect for Gmail & Open Call')}</span>
+      </div>
+      <div class="cs-tile ${inTestProfile ? '' : sheetLinked && !sheetProblem ? 'is-ok' : 'is-warn'}">
+        <span class="cs-tile-ic" aria-hidden="true">${moreIconHtml('table')}</span><span class="cs-tile-label">Google Sheet</span>
+        <span class="cs-tile-value">${inTestProfile ? 'Simulated' : sheetError ? 'Check failed' : sheetProblem ? 'Needs you' : sheetLinked ? 'Linked' : 'Not linked'}</span>
+        <span class="cs-tile-sub">${inTestProfile ? 'Using local mock sheet' : sheetError ? 'Sync status unavailable' : sheetStatus?.lastError ? escapeHtml(sheetStatus.lastError) : sheetStatus ? `${Number(sheetStatus.pending || 0)} pending · ${Number(sheetStatus.failed || 0)} failed` : (sheetLinked ? 'Saved in Cloud config' : 'Paste your Sheet URL below')}</span>
+      </div>
+      <div class="cs-tile ${inTestProfile ? '' : (mailMode === 'transactional' ? Boolean(aiStatus?.mailConfigured) : googleConnected) ? 'is-ok' : 'is-warn'}">
+        <span class="cs-tile-ic" aria-hidden="true">${moreIconHtml('mail')}</span><span class="cs-tile-label">Email</span>
+        <span class="cs-tile-value">${inTestProfile ? 'Test mode' : mailMode === 'transactional' ? escapeHtml(mailProvider || 'Transactional') : 'Gmail'}</span>
+        <span class="cs-tile-sub">${mailMode === 'transactional' ? 'Using Secret Manager mail key' : 'Uses your Google account'}</span>
+      </div>
+      <div class="cs-tile ${inTestProfile ? '' : receiptReady ? 'is-ok' : 'is-warn'}">
+        <span class="cs-tile-ic" aria-hidden="true">${moreIconHtml('camera')}</span><span class="cs-tile-label">Receipt scanning</span>
+        <span class="cs-tile-value">${inTestProfile ? 'Test mode' : !aiStatus ? 'Check failed' : vertexActive ? 'Google Cloud' : receiptReady ? 'Configured' : 'Setup needed'}</span>
+        <span class="cs-tile-sub">${inTestProfile ? 'Live checks skipped' : vertexActive ? escapeHtml(aiStatus.vertex.model) : 'AI and receipts'}</span>
+      </div>
+    </div>`;
+
+  const testNoticeHtml = inTestProfile
+    ? `<div class="cs-notice">
+        <div class="cs-notice-icon" aria-hidden="true">!</div>
+        <div>
+          <h3>Test Profile active</h3>
+          <p>Live Cloud Functions aren’t called in the Test Profile so your real shop stays safe. Switch back to your main shop profile to connect Google, share your Sheet, or check live Cloud status.</p>
+        </div>
+      </div>`
+    : '';
+
+  const mailStatusRow = mailMode === 'transactional'
+    ? `<div class="settings-home-row"><span class="settings-home-text"><span class="settings-home-title">Transactional mail key</span><span class="settings-home-sub">Stored in Google Cloud Secret Manager.</span></span>${pill(inTestProfile ? 'idle' : aiStatus?.mailConfigured ? 'ok' : 'warn', inTestProfile ? 'Test mode' : aiStatus?.mailConfigured ? 'Ready' : 'Not set')}</div>`
+    : `<div class="settings-home-row"><span class="settings-home-text"><span class="settings-home-title">Email</span><span class="settings-home-sub">Sent from your shop’s Gmail.</span></span>${pill(inTestProfile ? 'idle' : googleConnected ? 'ok' : 'warn', inTestProfile ? 'Test mode' : googleConnected ? 'Connected' : 'Connect Google')}</div>`;
+
+  const routesHtml = BACKEND_FEATURES.map((f) => {
+    const onCloud = routes[f.key] === 'cloud';
+    return `
+      <div class="settings-home-row">
+        <span class="settings-home-text">
+          <span class="settings-home-title">${escapeHtml(f.label)}</span>
+          <span class="settings-home-sub">${escapeHtml(f.hint)}</span>
+        </span>
+        <button type="button" class="btn sm ${onCloud ? 'gold' : ''}" data-cs-route="${escapeHtml(f.key)}" data-cs-next="${onCloud ? 'appsScript' : 'cloud'}">
+          ${onCloud ? 'Online' : 'Old script'}
+        </button>
+      </div>`;
+  }).join('');
+  return { summaryHtml, testNoticeHtml, mailStatusRow, routesHtml };
+}
+
+/** What each button on the page does. */
+function wireCloudServices(host, activeSa) {
   host.querySelector('#cs-mail-provider')?.addEventListener('change', () => {
     syncMailFieldVisibility(host);
   });

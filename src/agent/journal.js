@@ -27,7 +27,7 @@ export function journal(uid, authorized, desk = cloud.desk) {
         }
         store.put(record);
       };
-      tx.oncomplete = () => resolve();
+      tx.oncomplete = () => resolve(undefined);
       tx.onabort = () => reject(Error('Work changed in another tab. Reload before continuing.'));
     });
     records.set(record.id, record);

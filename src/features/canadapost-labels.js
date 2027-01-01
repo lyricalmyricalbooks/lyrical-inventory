@@ -21,6 +21,7 @@ import {
 } from '../lib/carriers/canadapost.js';
 import { resolveCountryCode } from '../lib/countries.js';
 import { downloadBlob } from '../lib/download.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { confirmDialog } from '../lib/modal.js';
 import { roundCents } from '../lib/money.js';
@@ -73,11 +74,11 @@ function showArchivedCanadaPostLabels() {
   out.style.display = 'block';
 
   if (!labels.length) {
-    out.innerHTML = `
+    draw(out, `
       <div style="font-size:12.5px;color:var(--os-muted);line-height:1.5;">
         No labels stored on this device yet. Every label you buy from here is kept automatically,
         so you can reprint it later even with no internet.
-      </div>`;
+      </div>`);
     return;
   }
 
@@ -104,14 +105,14 @@ function showArchivedCanadaPostLabels() {
       </button>
     </div>` : '';
 
-  out.innerHTML = `
+  draw(out, `
     <div style="font-size:12.5px;font-weight:700;color:var(--os-ink);margin-bottom:4px;">
       ${labels.length} label${labels.length === 1 ? '' : 's'} stored on this device
     </div>
     <div style="font-size:12.5px;color:var(--os-muted);margin-bottom:4px;">These reprint without internet — the postage is already paid.</div>
     ${manifestBanner}
     ${rows}
-  `;
+  `);
 }
 
 /**
@@ -242,9 +243,9 @@ function renderCanadaPostLabelArtifact(artifact, context) {
   if (artifact && artifact.kind === 'pdf') {
     _cpLabelObjectUrl = URL.createObjectURL(artifact.blob);
     container.classList.add('is-pdf');
-    container.innerHTML = `<iframe id="cp-label-frame" class="cp-label-frame" src="${_cpLabelObjectUrl}" title="Official Canada Post shipping label"></iframe>`;
+    draw(container, `<iframe id="cp-label-frame" class="cp-label-frame" src="${_cpLabelObjectUrl}" title="Official Canada Post shipping label"></iframe>`);
     status.className = 'cp-label-status is-official';
-    status.innerHTML = `<span aria-hidden="true">✓</span><span><strong>Official Canada Post label.</strong> Print at 100% scale on 4&quot; × 6&quot; stock or plain paper, and tape it flat over the whole parcel face.</span>`;
+    draw(status, `<span aria-hidden="true">✓</span><span><strong>Official Canada Post label.</strong> Print at 100% scale on 4&quot; × 6&quot; stock or plain paper, and tape it flat over the whole parcel face.</span>`);
     if (printBtn) printBtn.disabled = false;
     if (downloadBtn) downloadBtn.disabled = false;
     return;
@@ -254,22 +255,22 @@ function renderCanadaPostLabelArtifact(artifact, context) {
 
   if (!artifact) {
     status.className = 'cp-label-status is-warn';
-    status.innerHTML = `<span aria-hidden="true">⚠</span><span>There is nothing stored for this shipment to show.</span>`;
-    container.innerHTML = `
+    draw(status, `<span aria-hidden="true">⚠</span><span>There is nothing stored for this shipment to show.</span>`);
+    draw(container, `
       <div class="cp-label-empty">
         <div class="cp-label-empty-icon" aria-hidden="true">🏷️</div>
         <strong>No label to display</strong>
         <p>This shipment has no stored label details. If you bought it on another device, download it from your Canada Post account.</p>
-      </div>`;
+      </div>`);
     if (printBtn) printBtn.disabled = true;
     if (downloadBtn) downloadBtn.disabled = true;
     return;
   }
 
   // The drawn copy. Say so before anyone reaches for the printer.
-  container.innerHTML = generateCanadaPostLabelSvg(context);
+  draw(container, generateCanadaPostLabelSvg(context));
   status.className = 'cp-label-status is-warn';
-  status.innerHTML = `
+  draw(status, `
     <span aria-hidden="true">⚠</span>
     <span style="flex:1;">
       <strong>This is a reference copy — Canada Post will not accept it at the counter.</strong>
@@ -281,7 +282,7 @@ function renderCanadaPostLabelArtifact(artifact, context) {
         <span aria-hidden="true">🔄</span>
         <span>Retry PDF Download</span>
       </button>
-    ` : ''}`;
+    ` : ''}`);
   if (printBtn) {
     printBtn.disabled = true;
     printBtn.textContent = 'Preview only (not mailable)';
@@ -417,58 +418,11 @@ async function buyCanadaPostLabelHandler(serviceCode, serviceName, quotedPrice, 
   // The same form-then-saved sender the go-live check reads, so what it
   // approved is what gets printed. Stand-in details are for sandbox labels
   // only; a live label never carries an invented return address.
-  const saved = savedShippingOrigin();
-  const sender = (id, savedValue, standIn) => $(id)?.value?.trim() || savedValue || (isTest ? standIn : '');
-  const sfName = sender('sf-name', saved.name, 'Lyricalmyrical Books');
-  const sfCompany = sender('sf-company', saved.company, 'Lyricalmyrical Books');
-  const sfPhone = sender('sf-phone', saved.phone, '4165550199');
-  const sfAddr = ($('sf-street1')?.value || $('sf-street')?.value || '').trim() || saved.street1;
-  const sfAddr2 = ($('sf-street2')?.value || '').trim() || saved.street2;
-  const sfCity = sender('sf-city', saved.city, 'Toronto');
-  const sfProv = sender('sf-state', saved.state, 'ON');
-  const sfZip = sender('sf-zip', saved.zip, 'M4B 1B3');
+  const { sfName, sfCompany, sfPhone, sfAddr, sfAddr2, sfCity, sfProv, sfZip, stName, stCompany, stPhone, stAddr, stAddr2, stCity, stState, stZip, stCountryCode } = readLabelAddresses(isTest);
 
-  const stName = $('st-name')?.value?.trim() || '';
-  const stCompany = $('st-company')?.value?.trim() || '';
-  const stPhone = $('st-phone')?.value?.trim() || '5555555555';
-  const stAddr = ($('st-street1')?.value || $('st-street')?.value || '').trim();
-  const stAddr2 = ($('st-street2')?.value || '').trim();
-  const stCity = $('st-city')?.value?.trim() || '';
-  const stState = $('st-state')?.value?.trim() || '';
-  const stZip = $('st-zip')?.value?.trim() || '';
-  const stCountryCode = resolveCountryCode($('st-country')?.value);
+  if (addressIncomplete({ stAddr, stCity, stZip, stCountryCode })) return;
 
-  if (!stCountryCode) {
-    showToast('⚠ Choose the recipient’s country before buying a label', 'warn');
-    $('st-country')?.focus();
-    return;
-  }
-  if (!stAddr || !stCity || !stZip) {
-    showToast('⚠ Please fill in recipient street address, city, and postal/zip code before buying a label', 'warn');
-    if (!stAddr) $('st-street1')?.focus();
-    else if (!stCity) $('st-city')?.focus();
-    else if (!stZip) $('st-zip')?.focus();
-    return;
-  }
-
-  const length = Math.max(0.1, parseFloat($('sp-length')?.value) || 20);
-  const width = Math.max(0.1, parseFloat($('sp-width')?.value) || 15);
-  const height = Math.max(0.1, parseFloat($('sp-height')?.value) || 2);
-  const dimUnit = $('sp-dim-unit')?.value || 'cm';
-  const rawWeight = parseFloat($('sp-weight')?.value) || 0.5;
-  const weightUnit = $('sp-weight-unit')?.value || 'kg';
-
-  // Normalize dimensions to cm and weight to kg
-  const lengthCm = dimUnit === 'in' ? length * 2.54 : length;
-  const widthCm = dimUnit === 'in' ? width * 2.54 : width;
-  const heightCm = dimUnit === 'in' ? height * 2.54 : height;
-  let weightKg = rawWeight;
-  if (weightUnit === 'lb') weightKg = rawWeight * 0.45359237;
-  else if (weightUnit === 'oz') weightKg = rawWeight * 0.0283495;
-  else if (weightUnit === 'g') {
-    weightKg = rawWeight < 1.0 ? rawWeight : rawWeight / 1000;
-  }
-  weightKg = Math.max(0.1, weightKg);
+  const { lengthCm, widthCm, heightCm, weightKg } = readParcel();
 
   const { apiKey, apiSecret, customerNumber, contractId } = resolveCanadaPostCredentials(TAX_CENTER.settings || {});
   const isEnabled = TAX_CENTER.settings?.cpEnabled !== false;
@@ -488,30 +442,9 @@ async function buyCanadaPostLabelHandler(serviceCode, serviceName, quotedPrice, 
   }
   const readiness = currentLiveReadiness();
   if (readiness.blockers.length) {
-    renderLiveReadinessChecklist();
-    const goSettings = typeof confirmDialog === 'function' && await confirmDialog(
-      readiness.blockers.map((b, i) => `${i + 1}. ${b}`).join('\n'),
-      {
-        title: 'Complete setup before buying a Canada Post label',
-        okLabel: 'Open Settings › Shipping',
-        cancelLabel: 'Stay here'
-      }
-    );
-    if (goSettings) window.openSettingsSection?.('shipping', 'tc-cp-key');
-    else showToast(`⚠ ${readiness.blockers[0]}`, 'err');
-    return;
+    return await showWhatIsMissing(readiness);
   }
-  if (TAX_CENTER.settings?.shippoKey) {
-    const { record: verification } = await ensureDestinationVerified();
-    if (verification?.result && !isDeliverable(verification.result)) {
-      const reason = verification.result.reasons[0]?.description || 'Address check flagged this destination as undeliverable.';
-      const overridden = await confirmDialog(
-        `${reason}\n\nBuy the Canada Post label anyway?`,
-        { title: 'Address check warning', okLabel: 'Buy anyway', cancelLabel: 'Go back', danger: true }
-      );
-      if (!overridden) return;
-    }
-  }
+  if (await addressRefused()) return;
   // Prices shown while offline are the app's own estimates, not Canada Post
   // quotes. Buying against one would post a guessed amount to the ledger as if
   // it were the real charge, and the purchase itself needs the network anyway.
@@ -563,83 +496,18 @@ async function buyCanadaPostLabelHandler(serviceCode, serviceName, quotedPrice, 
   declarationId = formatDeclarationId(declarationId);
 
   if (stCountryCode === 'US' && !validateDeclarationId(declarationId)) {
-    const partial = declarationId.length > 0;
-    showToast(partial
-      ? `🚫 That Declaration ID is only ${declarationId.length} of 13 characters`
-      : '🚫 A U.S. parcel needs a Zonos Declaration ID before you can buy the label', 'err');
-
-    const openPrepay = typeof confirmDialog === 'function' && await confirmDialog(
-      (partial
-        ? `The Declaration ID box has ${declarationId.length} of the 13 characters it needs, so it is not a complete ID yet.\n\n`
-        : 'This parcel is going to the United States, and U.S. customs requires the duty to be paid before it crosses the border.\n\n')
-      + 'What to do:\n'
-      + '1. Open the Zonos Prepay app and buy the declaration for this parcel.\n'
-      + '2. Copy the 13-character Declaration ID it gives you.\n'
-      + '3. Paste it into the Declaration ID box on this screen.\n'
-      + '4. Then buy the label.\n\n'
-      + 'The order matters: the ID has to be on the form BEFORE you buy, because it is sent to '
-      + 'Canada Post as part of the label request. Pasting it afterwards links nothing.\n\n'
-      + 'Each declaration covers one parcel only — do not reuse one from an earlier order.',
-      {
-        title: 'Declaration ID required before buying this label',
-        okLabel: 'Open Zonos Prepay',
-        cancelLabel: 'Close'
-      }
-    );
-
-    if (openPrepay && typeof window !== 'undefined' && typeof window.open === 'function') {
-      try { window.open(buildZonosPrepayDeepLink(), '_blank', 'noopener'); } catch (_) {}
-    }
-
-    // Put the cursor where the work is, rather than leaving them to hunt for
-    // the box the dialog just described.
-    const declInput = $('sp-zonos-declaration-id');
-    if (declInput && typeof declInput.focus === 'function') {
-      try {
-        declInput.scrollIntoView({ block: 'center', behavior: 'smooth' });
-        declInput.focus();
-      } catch (_) {}
-    }
-    return;
+    return await askForDeclaration(declarationId);
   }
 
   // Everything that decides whether this is the right thing to spend money on:
   // what is being bought, where it is going, how much, and which account pays.
   const destinationLine = [stCity, stState, stCountryCode].filter(Boolean).join(', ');
-  const shipTo = [
-    stName || 'Customer',
-    [stAddr, stAddr2].filter(Boolean).join(', '),
-    [destinationLine, stZip].filter(Boolean).join(' ')
-  ].filter(Boolean).join('\n');
-
-  const details = [
-    ['Service', serviceName],
-    ['Ship to', shipTo],
-    ['Price', `$${quotedPrice.toFixed(2)} CAD (quoted)`],
-    ['Account', `Canada Post ${audit.customerNumber || '—'}`]
-  ];
-  if (declarationId) details.push(['U.S. duty', `Prepaid · ${declarationId}`]);
-  else if (stCountryCode === 'US') {
-    details.push(['U.S. duty', dutyRoute.route === 'verified'
-      ? 'Prepaid automatically by your Zonos Verified Account'
-      : 'NOT prepaid — the customer is billed on delivery']);
-  }
+  const details = whatIsBeingBought({ serviceName, quotedPrice, stName, stAddr, stAddr2, stZip, stCountryCode, audit, declarationId, dutyRoute, destinationLine });
 
   const prefilledOrder = $('ship-prefill-dest')?.dataset.orderNumber || $('sp-order-num')?.value;
   if (!isTest && prefilledOrder && !(await confirmNoExistingLabel(prefilledOrder))) return;
 
-  const billingWarning = isTest
-    ? 'Sandbox Test Mode is on, but Canada Post serves test and live from the same address. '
-      + 'If the key saved in Settings is a production key, this buys a real label and charges your account.'
-    : 'This charges your live Canada Post account and cannot be undone from here — '
-      + 'a label bought by mistake has to be refunded through Canada Post.';
-
-  const confirmed = await confirmDialog(billingWarning, {
-    title: 'Buy this Canada Post label?',
-    details,
-    okLabel: `Buy Label · $${quotedPrice.toFixed(2)} CAD`,
-    cancelLabel: 'Cancel'
-  });
+  const confirmed = await askToBuyLabel(quotedPrice, isTest, details);
 
   if (!confirmed) return;
   // Recheck after the dialog: the form can change while it is open.
@@ -663,46 +531,7 @@ async function buyCanadaPostLabelHandler(serviceCode, serviceName, quotedPrice, 
   const orderNum = $('sp-order-num')?.value || `ORDER-${Date.now().toString().slice(-6)}`;
 
   try {
-    const result = await buyCanadaPostLabel({
-      serviceCode,
-      sender: {
-        name: sfName,
-        company: sfCompany,
-        phone: sfPhone,
-        address1: sfAddr,
-        address2: sfAddr2,
-        city: sfCity,
-        province: sfProv,
-        postalCode: sfZip
-      },
-      destination: {
-        name: stName || 'Customer',
-        company: stCompany,
-        phone: stPhone,
-        address1: stAddr,
-        address2: stAddr2,
-        city: stCity,
-        province: stState,
-        state: stState,
-        countryCode: stCountryCode,
-        postalCode: stZip
-      },
-      parcel: {
-        lengthCm,
-        widthCm,
-        heightCm,
-        weightKg
-      },
-      orderNum,
-      customs,
-      declarationId,
-      apiKey,
-      apiSecret,
-      customerNumber,
-      contractId,
-      zonosAccountKey: getZonosAccountKey(),
-      isTest
-    });
+    const result = await buyCanadaPostLabel(labelRequest({ serviceCode, isTest, sfName, sfCompany, sfPhone, sfAddr, sfAddr2, sfCity, sfProv, sfZip, stName, stCompany, stPhone, stAddr, stAddr2, stCity, stState, stZip, stCountryCode, lengthCm, widthCm, heightCm, weightKg, apiKey, apiSecret, customerNumber, contractId, declarationId, customs, orderNum }));
 
     // A test run walks the same path a real purchase does — order, ledger,
     // archive, label modal — so the sandbox actually rehearses the thing it is
@@ -711,117 +540,405 @@ async function buyCanadaPostLabelHandler(serviceCode, serviceName, quotedPrice, 
     // and shown as a test, so nothing it leaves behind can pass for a purchase.
     const isSim = !!result.isSimulated;
 
-    if (result.trackingPin || result.labelUrl) {
-      // The request asks Canada Post to return the postage rate, so when it
-      // does, that is what the account was billed. The quote next to the button
-      // is only a fallback: it drifts from the invoice on surcharges and tax.
-      const chargedPrice = Number.isFinite(result.postageCharged) && result.postageCharged > 0
-        ? result.postageCharged
-        : quotedPrice;
-      const priceIsConfirmed = chargedPrice !== quotedPrice || Number.isFinite(result.postageCharged);
+    declarationId = await afterLabelBought({ serviceName, quotedPrice, declarationId, orderNum, result, isSim });
+  } catch (err) {
+    console.error('Canada Post label purchase error:', err);
+    sayWhyLabelFailed(audit, err);
+  }
+  } finally {
+    setCanadaPostPurchaseBusy(false, buttonEl);
+  }
+}
 
-      showToast(
-        isSim
-          ? `✓ Test run complete — practice label created (not mailable). Reference: ${result.trackingPin}`
-          : `✓ Canada Post label purchased! Tracking PIN: ${result.trackingPin}`,
-        isSim ? 'warn' : 'ok'
+/** Points at what is missing from the address. True when something is. */
+function addressIncomplete({ stAddr, stCity, stZip, stCountryCode }) {
+  if (!stCountryCode) {
+    showToast('⚠ Choose the recipient’s country before buying a label', 'warn');
+    $('st-country')?.focus();
+    return true;
+  }
+  if (!stAddr || !stCity || !stZip) {
+    showToast('⚠ Please fill in recipient street address, city, and postal/zip code before buying a label', 'warn');
+    if (!stAddr) $('st-street1')?.focus();
+    else if (!stCity) $('st-city')?.focus();
+    else if (!stZip) $('st-zip')?.focus();
+    return true;
+  }
+  return false;
+}
+
+/** What still has to be set up, with a way to get there. */
+async function showWhatIsMissing(readiness) {
+  renderLiveReadinessChecklist();
+  const goSettings = typeof confirmDialog === 'function' && await confirmDialog(
+    readiness.blockers.map((b, i) => `${i + 1}. ${b}`).join('\n'),
+    {
+      title: 'Complete setup before buying a Canada Post label',
+      okLabel: 'Open Settings › Shipping',
+      cancelLabel: 'Stay here'
+    }
+  );
+  if (goSettings) window.openSettingsSection?.('shipping', 'tc-cp-key');
+  else showToast(`⚠ ${readiness.blockers[0]}`, 'err');
+  return;
+}
+
+/** Checks the address. True when the owner decides not to go on. */
+async function addressRefused() {
+  if (TAX_CENTER.settings?.shippoKey) {
+    const { record: verification } = await ensureDestinationVerified();
+    if (verification?.result && !isDeliverable(verification.result)) {
+      const reason = verification.result.reasons[0]?.description || 'Address check flagged this destination as undeliverable.';
+      const overridden = await confirmDialog(
+        `${reason}\n\nBuy the Canada Post label anyway?`,
+        { title: 'Address check warning', okLabel: 'Buy anyway', cancelLabel: 'Go back', danger: true }
       );
+      if (!overridden) return true;
+    }
+  }
+  return false;
+}
 
-      // Auto-mark prefilled order as Shipped in Order History
-      // A Verified Account purchase returns the Declaration ID Canada Post issued;
-      // prefer it over anything typed in, and show it on the form.
-      if (result.declarationId && result.declarationId !== declarationId) {
-        declarationId = result.declarationId;
-        const declInput = $('sp-zonos-declaration-id');
-        if (declInput) {
-          declInput.value = declarationId;
-          onZonosDeclarationIdInput(declarationId);
-        }
+/** Says what a Declaration ID is for and where to get one. */
+async function askForDeclaration(declarationId) {
+  const partial = declarationId.length > 0;
+  showToast(partial
+    ? `🚫 That Declaration ID is only ${declarationId.length} of 13 characters`
+    : '🚫 A U.S. parcel needs a Zonos Declaration ID before you can buy the label', 'err');
+
+  const openPrepay = typeof confirmDialog === 'function' && await confirmDialog(
+    (partial
+      ? `The Declaration ID box has ${declarationId.length} of the 13 characters it needs, so it is not a complete ID yet.\n\n`
+      : 'This parcel is going to the United States, and U.S. customs requires the duty to be paid before it crosses the border.\n\n')
+    + 'What to do:\n'
+    + '1. Open the Zonos Prepay app and buy the declaration for this parcel.\n'
+    + '2. Copy the 13-character Declaration ID it gives you.\n'
+    + '3. Paste it into the Declaration ID box on this screen.\n'
+    + '4. Then buy the label.\n\n'
+    + 'The order matters: the ID has to be on the form BEFORE you buy, because it is sent to '
+    + 'Canada Post as part of the label request. Pasting it afterwards links nothing.\n\n'
+    + 'Each declaration covers one parcel only — do not reuse one from an earlier order.',
+    {
+      title: 'Declaration ID required before buying this label',
+      okLabel: 'Open Zonos Prepay',
+      cancelLabel: 'Close'
+    }
+  );
+
+  if (openPrepay && typeof window !== 'undefined' && typeof window.open === 'function') {
+    try { window.open(buildZonosPrepayDeepLink(), '_blank', 'noopener'); } catch (_) {}
+  }
+
+  // Put the cursor where the work is, rather than leaving them to hunt for
+  // the box the dialog just described.
+  const declInput = $('sp-zonos-declaration-id');
+  if (declInput && typeof declInput.focus === 'function') {
+    try {
+      declInput.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      declInput.focus();
+    } catch (_) {}
+  }
+  return;
+}
+
+/** What Canada Post is asked for. */
+function labelRequest({ serviceCode, isTest, sfName, sfCompany, sfPhone, sfAddr, sfAddr2, sfCity, sfProv, sfZip, stName, stCompany, stPhone, stAddr, stAddr2, stCity, stState, stZip, stCountryCode, lengthCm, widthCm, heightCm, weightKg, apiKey, apiSecret, customerNumber, contractId, declarationId, customs, orderNum }) {
+  return {
+    serviceCode,
+    sender: {
+      name: sfName,
+      company: sfCompany,
+      phone: sfPhone,
+      address1: sfAddr,
+      address2: sfAddr2,
+      city: sfCity,
+      province: sfProv,
+      postalCode: sfZip
+    },
+    destination: {
+      name: stName || 'Customer',
+      company: stCompany,
+      phone: stPhone,
+      address1: stAddr,
+      address2: stAddr2,
+      city: stCity,
+      province: stState,
+      state: stState,
+      countryCode: stCountryCode,
+      postalCode: stZip
+    },
+    parcel: {
+      lengthCm,
+      widthCm,
+      heightCm,
+      weightKg
+    },
+    orderNum,
+    customs,
+    declarationId,
+    apiKey,
+    apiSecret,
+    customerNumber,
+    contractId,
+    zonosAccountKey: getZonosAccountKey(),
+    isTest
+  };
+}
+
+/** The lines that say where the parcel goes, what it is and what it costs. */
+function whatIsBeingBought({ serviceName, quotedPrice, stName, stAddr, stAddr2, stZip, stCountryCode, audit, declarationId, dutyRoute, destinationLine }) {
+  const shipTo = [
+    stName || 'Customer',
+    [stAddr, stAddr2].filter(Boolean).join(', '),
+    [destinationLine, stZip].filter(Boolean).join(' ')
+  ].filter(Boolean).join('\n');
+
+  const details = [
+    ['Service', serviceName],
+    ['Ship to', shipTo],
+    ['Price', `$${quotedPrice.toFixed(2)} CAD (quoted)`],
+    ['Account', `Canada Post ${audit.customerNumber || '—'}`]
+  ];
+  if (declarationId) details.push(['U.S. duty', `Prepaid · ${declarationId}`]);
+  else if (stCountryCode === 'US') {
+    details.push(['U.S. duty', dutyRoute.route === 'verified'
+      ? 'Prepaid automatically by your Zonos Verified Account'
+      : 'NOT prepaid — the customer is billed on delivery']);
+  }
+  return details;
+}
+
+/** Files the cost, marks the order as shipped and shows the label. */
+async function afterLabelBought({ serviceName, quotedPrice, declarationId, orderNum, result, isSim }) {
+  if (result.trackingPin || result.labelUrl) {
+    // The request asks Canada Post to return the postage rate, so when it
+    // does, that is what the account was billed. The quote next to the button
+    // is only a fallback: it drifts from the invoice on surcharges and tax.
+    const chargedPrice = Number.isFinite(result.postageCharged) && result.postageCharged > 0
+      ? result.postageCharged
+      : quotedPrice;
+    const priceIsConfirmed = chargedPrice !== quotedPrice || Number.isFinite(result.postageCharged);
+
+    showToast(
+      isSim
+        ? `✓ Test run complete — practice label created (not mailable). Reference: ${result.trackingPin}`
+        : `✓ Canada Post label purchased! Tracking PIN: ${result.trackingPin}`,
+      isSim ? 'warn' : 'ok'
+    );
+
+    // Auto-mark prefilled order as Shipped in Order History
+    // A Verified Account purchase returns the Declaration ID Canada Post issued;
+    // prefer it over anything typed in, and show it on the form.
+    if (result.declarationId && result.declarationId !== declarationId) {
+      declarationId = result.declarationId;
+      const declInput = $('sp-zonos-declaration-id');
+      if (declInput) {
+        declInput.value = declarationId;
+        onZonosDeclarationIdInput(declarationId);
       }
+    }
 
-      const selectedOrderNumber = normalizeShippingOrderNumber($('ship-prefill-dest')?.dataset.orderNumber || orderNum);
-      if (selectedOrderNumber) {
-        try {
-          // Every book, not just the open one or first match: a multi-book order
-          // has a hist row in each book.
-          const lines = orderLines(selectedOrderNumber);
-          if (lines.length) {
-            changeOrders(lines, 'Order sent with Canada Post', (sale) => Object.assign(sale, {
-              shipped: true, shippedDate: today(), trackingNumber: result.trackingPin || '', carrier: 'canadapost',
-              declarationId: declarationId || '', declarationSignal: result.declarationSignal || '',
-              postagePaid: chargedPrice, simulated: isSim, trackingSimulated: isSim,
-            }));
-            screens.renderHist();
-            if (!isSim) checkNewPostageLosses({ justBought: { num: selectedOrderNumber, postage: chargedPrice } });
-          }
-        } catch (e) {
-          console.warn('Auto-mark order shipped note:', e);
+    const selectedOrderNumber = markOrderShipped({ declarationId, orderNum, result, isSim, chargedPrice });
+
+    // Record business expense into TAX_CENTER ledger
+    await recordLabelCost({ serviceName, quotedPrice, declarationId, orderNum, result, isSim, chargedPrice, priceIsConfirmed });
+
+    // Display purchased label panel in card
+    showPurchasedLabel({ declarationId, result, isSim, chargedPrice, priceIsConfirmed, selectedOrderNumber });
+
+    setLastBoughtLabel({ carrier: 'canadapost', trackingNumber: result.trackingPin || '', orderNumber: selectedOrderNumber || '' });
+    screens.renderShippingWalkthroughSteps();
+
+    // Open the label straight away — the next thing anyone does after buying
+    // postage is print it. Awaited so a failure to fetch the official PDF is
+    // reported here rather than escaping as an unhandled rejection.
+    await showCanadaPostLabelModal();
+  }
+  return declarationId;
+}
+
+/** Says what went wrong, in words that help. */
+function sayWhyLabelFailed(audit, err) {
+  const msg = String(err?.message || '');
+  if (msg.includes('9174') || /payment card|payment method/i.test(msg)) {
+    if (typeof confirmDialog === 'function') {
+      confirmDialog(
+        `Canada Post could not bill this label because no default payment card is saved on your Canada Post online profile (Account #${audit.customerNumber || 'your account'}).\n\n`
+        + 'How to fix:\n'
+        + '1. Log into your Canada Post account at canadapost.ca\n'
+        + '2. Go to Profile / Business Profile → Manage Payment Methods\n'
+        + '3. Add or select your active credit card and check "Make this my default payment card"\n\n'
+        + 'Alternatively, if you hold a commercial contract with Canada Post, enter your Contract ID in Settings › Shipping to bill by account.',
+        {
+          title: '💳 Default Payment Card Required by Canada Post',
+          okLabel: 'Open Canada Post Profile',
+          cancelLabel: 'Close'
         }
-      }
-
-      // Record business expense into TAX_CENTER ledger
-      try {
-        if (!TAX_CENTER.businessExpenses) TAX_CENTER.businessExpenses = [];
-        const cpRef = `canadapost:${result.trackingPin || result.shipmentId}`;
-        const alreadyLogged = TAX_CENTER.businessExpenses.some(e => e && e.ref === cpRef);
-        if (!alreadyLogged) {
-          TAX_CENTER.businessExpenses.unshift({
-            id: `exp_cp_${Date.now()}`,
-            date: today(),
-            // Canada Post postage is billed natively in CAD; stored verbatim with no FX conversion.
-            amount: chargedPrice,
-            // `cat` is the field every postage reader checks. This row used to
-            // carry only `category`, which nothing reads, so a label bought
-            // here never reached the shipping profit figures or the Tax Centre's
-            // postage total. `category` stays for anything that read it.
-            cat: 'Shipping & Postage',
-            category: 'Shipping & Postage',
-            baseAmount: roundCents(chargedPrice),
-            fxRate: 1,
-            fxMissing: false,
-            vendor: 'Canada Post',
-            desc: `${isSim ? '[SANDBOX TEST — not a real charge] ' : ''}Canada Post ${serviceName} (PIN: ${result.trackingPin || result.shipmentId})${declarationId ? ` · Zonos: ${declarationId}` : ''}`,
-            // Marked on the row itself as well as in its description, so a test
-            // run can be filtered out of the books rather than only spotted by
-            // reading the wording.
-            simulated: isSim,
-            // Distinguishes a figure Canada Post confirmed from the quote we
-            // fell back to, so a later reconciliation knows which to trust.
-            amountConfirmed: priceIsConfirmed,
-            quotedAmount: quotedPrice,
-            ref: cpRef,
-            currency: 'CAD',
-            trackingPin: result.trackingPin || '',
-            declarationId: declarationId || '',
-            // This label was generated in-app, so its amount is already exact.
-            // These flags keep the receipt organizer from spending an AI scan re-reading it.
-            source: 'canadapost-label',
-            autoLogged: true,
-            receiptRequired: false,
-            ocrSkip: true
-          });
-          // Bought for a known order, so it belongs to that order now rather
-          // than waiting in the match-a-receipt list.
-          const orderForLabel = normalizeShippingOrderNumber($('ship-prefill-dest')?.dataset.orderNumber || orderNum);
-          // Only an order that is really in the ledger: a blank order box
-          // gets a made-up number, and a link to it would hide the postage.
-          const orderExists = orderForLabel && websiteLedgerRows()
-            .some(({ entry }) => normalizeShippingOrderNumber(entry.num) === orderForLabel);
-          if (orderExists && !isSim) writeShippingLink(TAX_CENTER.businessExpenses[0], orderForLabel, 'label');
+      ).then(openProfile => {
+        if (openProfile) {
+          window.open('https://www.canadapost-postescanada.ca/cpc/en/personal/profile.page', '_blank');
         }
-        await saveTaxCenter().catch(() => {});
-        renderTaxCenter();
-        screens.renderShippingAnalysisHub();
-      } catch (e) {
-        console.error('Failed to auto-log Canada Post expense:', e);
+      }).catch(() => {});
+    }
+  }
+  showToast(`⚠ Label purchase failed: ${err.message}`, 'err');
+}
+
+/** Who sends the parcel and who gets it, as typed. */
+function readLabelAddresses(isTest) {
+  const saved = savedShippingOrigin();
+  const sender = (id, savedValue, standIn) => $(id)?.value?.trim() || savedValue || (isTest ? standIn : '');
+  const sfName = sender('sf-name', saved.name, 'Lyricalmyrical Books');
+  const sfCompany = sender('sf-company', saved.company, 'Lyricalmyrical Books');
+  const sfPhone = sender('sf-phone', saved.phone, '4165550199');
+  const sfAddr = ($('sf-street1')?.value || $('sf-street')?.value || '').trim() || saved.street1;
+  const sfAddr2 = ($('sf-street2')?.value || '').trim() || saved.street2;
+  const sfCity = sender('sf-city', saved.city, 'Toronto');
+  const sfProv = sender('sf-state', saved.state, 'ON');
+  const sfZip = sender('sf-zip', saved.zip, 'M4B 1B3');
+
+  const stName = $('st-name')?.value?.trim() || '';
+  const stCompany = $('st-company')?.value?.trim() || '';
+  const stPhone = $('st-phone')?.value?.trim() || '5555555555';
+  const stAddr = ($('st-street1')?.value || $('st-street')?.value || '').trim();
+  const stAddr2 = ($('st-street2')?.value || '').trim();
+  const stCity = $('st-city')?.value?.trim() || '';
+  const stState = $('st-state')?.value?.trim() || '';
+  const stZip = $('st-zip')?.value?.trim() || '';
+  const stCountryCode = resolveCountryCode($('st-country')?.value);
+  return { sfName, sfCompany, sfPhone, sfAddr, sfAddr2, sfCity, sfProv, sfZip, stName, stCompany, stPhone, stAddr, stAddr2, stCity, stState, stZip, stCountryCode };
+}
+
+/** The parcel's size and weight, in cm and kg. */
+function readParcel() {
+  const length = Math.max(0.1, parseFloat($('sp-length')?.value) || 20);
+  const width = Math.max(0.1, parseFloat($('sp-width')?.value) || 15);
+  const height = Math.max(0.1, parseFloat($('sp-height')?.value) || 2);
+  const dimUnit = $('sp-dim-unit')?.value || 'cm';
+  const rawWeight = parseFloat($('sp-weight')?.value) || 0.5;
+  const weightUnit = $('sp-weight-unit')?.value || 'kg';
+
+  // Normalize dimensions to cm and weight to kg
+  const lengthCm = dimUnit === 'in' ? length * 2.54 : length;
+  const widthCm = dimUnit === 'in' ? width * 2.54 : width;
+  const heightCm = dimUnit === 'in' ? height * 2.54 : height;
+  let weightKg = rawWeight;
+  if (weightUnit === 'lb') weightKg = rawWeight * 0.45359237;
+  else if (weightUnit === 'oz') weightKg = rawWeight * 0.0283495;
+  else if (weightUnit === 'g') {
+    weightKg = rawWeight < 1.0 ? rawWeight : rawWeight / 1000;
+  }
+  weightKg = Math.max(0.1, weightKg);
+  return { lengthCm, widthCm, heightCm, weightKg };
+}
+
+/** Shows what will be bought and waits for a yes. */
+async function askToBuyLabel(quotedPrice, isTest, details) {
+  const billingWarning = isTest
+    ? 'Sandbox Test Mode is on, but Canada Post serves test and live from the same address. '
+      + 'If the key saved in Settings is a production key, this buys a real label and charges your account.'
+    : 'This charges your live Canada Post account and cannot be undone from here — '
+      + 'a label bought by mistake has to be refunded through Canada Post.';
+
+  const confirmed = await confirmDialog(billingWarning, {
+    title: 'Buy this Canada Post label?',
+    details,
+    okLabel: `Buy Label · $${quotedPrice.toFixed(2)} CAD`,
+    cancelLabel: 'Cancel'
+  });
+  return confirmed;
+}
+
+/** Marks the order this label is for as shipped. */
+function markOrderShipped({ declarationId, orderNum, result, isSim, chargedPrice }) {
+  const selectedOrderNumber = normalizeShippingOrderNumber($('ship-prefill-dest')?.dataset.orderNumber || orderNum);
+  if (selectedOrderNumber) {
+    try {
+      // Every book, not just the open one or first match: a multi-book order
+      // has a hist row in each book.
+      const lines = orderLines(selectedOrderNumber);
+      if (lines.length) {
+        changeOrders(lines, 'Order sent with Canada Post', (sale) => Object.assign(sale, {
+          shipped: true, shippedDate: today(), trackingNumber: result.trackingPin || '', carrier: 'canadapost',
+          declarationId: declarationId || '', declarationSignal: result.declarationSignal || '',
+          postagePaid: chargedPrice, simulated: isSim, trackingSimulated: isSim,
+        }));
+        screens.renderHist();
+        if (!isSim) checkNewPostageLosses({ justBought: { num: selectedOrderNumber, postage: chargedPrice } });
       }
+    } catch (e) {
+      console.warn('Auto-mark order shipped note:', e);
+    }
+  }
+  return selectedOrderNumber;
+}
 
-      // Display purchased label panel in card
-      const labelPanel = $('cp-purchased-label-panel');
-      if (labelPanel) {
-        labelPanel.style.display = 'block';
+/** Files the label's price as a cost. */
+async function recordLabelCost({ serviceName, quotedPrice, declarationId, orderNum, result, isSim, chargedPrice, priceIsConfirmed }) {
+  try {
+    if (!TAX_CENTER.businessExpenses) TAX_CENTER.businessExpenses = [];
+    const cpRef = `canadapost:${result.trackingPin || result.shipmentId}`;
+    const alreadyLogged = TAX_CENTER.businessExpenses.some(e => e && e.ref === cpRef);
+    if (!alreadyLogged) {
+      TAX_CENTER.businessExpenses.unshift({
+        id: `exp_cp_${Date.now()}`,
+        date: today(),
+        // Canada Post postage is billed natively in CAD; stored verbatim with no FX conversion.
+        amount: chargedPrice,
+        // `cat` is the field every postage reader checks. This row used to
+        // carry only `category`, which nothing reads, so a label bought
+        // here never reached the shipping profit figures or the Tax Centre's
+        // postage total. `category` stays for anything that read it.
+        cat: 'Shipping & Postage',
+        category: 'Shipping & Postage',
+        baseAmount: roundCents(chargedPrice),
+        fxRate: 1,
+        fxMissing: false,
+        vendor: 'Canada Post',
+        desc: `${isSim ? '[SANDBOX TEST — not a real charge] ' : ''}Canada Post ${serviceName} (PIN: ${result.trackingPin || result.shipmentId})${declarationId ? ` · Zonos: ${declarationId}` : ''}`,
+        // Marked on the row itself as well as in its description, so a test
+        // run can be filtered out of the books rather than only spotted by
+        // reading the wording.
+        simulated: isSim,
+        // Distinguishes a figure Canada Post confirmed from the quote we
+        // fell back to, so a later reconciliation knows which to trust.
+        amountConfirmed: priceIsConfirmed,
+        quotedAmount: quotedPrice,
+        ref: cpRef,
+        currency: 'CAD',
+        trackingPin: result.trackingPin || '',
+        declarationId: declarationId || '',
+        // This label was generated in-app, so its amount is already exact.
+        // These flags keep the receipt organizer from spending an AI scan re-reading it.
+        source: 'canadapost-label',
+        autoLogged: true,
+        receiptRequired: false,
+        ocrSkip: true
+      });
+      // Bought for a known order, so it belongs to that order now rather
+      // than waiting in the match-a-receipt list.
+      const orderForLabel = normalizeShippingOrderNumber($('ship-prefill-dest')?.dataset.orderNumber || orderNum);
+      // Only an order that is really in the ledger: a blank order box
+      // gets a made-up number, and a link to it would hide the postage.
+      const orderExists = orderForLabel && websiteLedgerRows()
+        .some(({ entry }) => normalizeShippingOrderNumber(entry.num) === orderForLabel);
+      if (orderExists && !isSim) writeShippingLink(TAX_CENTER.businessExpenses[0], orderForLabel, 'label');
+    }
+    await saveTaxCenter().catch(() => {});
+    renderTaxCenter();
+    screens.renderShippingAnalysisHub();
+  } catch (e) {
+    console.error('Failed to auto-log Canada Post expense:', e);
+  }
+}
 
-        labelPanel.innerHTML = `
+/** Shows the label that was just bought. */
+function showPurchasedLabel({ declarationId, result, isSim, chargedPrice, priceIsConfirmed, selectedOrderNumber }) {
+  const labelPanel = $('cp-purchased-label-panel');
+  if (labelPanel) {
+    labelPanel.style.display = 'block';
+
+    draw(labelPanel, `
           <div class="cp-purchased-panel"${isSim ? ' style="border-color:var(--os-text-warn);"' : ''}>
             ${isSim ? `
               <div style="display:flex;align-items:flex-start;gap:10px;margin-bottom:12px;padding:10px 14px;background:var(--os-tile);border:1px solid var(--os-text-warn);border-radius:var(--os-r-field);">
@@ -953,45 +1070,7 @@ async function buyCanadaPostLabelHandler(serviceCode, serviceName, quotedPrice, 
               </div>
             ` : ''}
           </div>
-        `;
-      }
-
-      setLastBoughtLabel({ carrier: 'canadapost', trackingNumber: result.trackingPin || '', orderNumber: selectedOrderNumber || '' });
-      screens.renderShippingWalkthroughSteps();
-
-      // Open the label straight away — the next thing anyone does after buying
-      // postage is print it. Awaited so a failure to fetch the official PDF is
-      // reported here rather than escaping as an unhandled rejection.
-      await showCanadaPostLabelModal();
-    }
-  } catch (err) {
-    console.error('Canada Post label purchase error:', err);
-    const msg = String(err?.message || '');
-    if (msg.includes('9174') || /payment card|payment method/i.test(msg)) {
-      if (typeof confirmDialog === 'function') {
-        confirmDialog(
-          `Canada Post could not bill this label because no default payment card is saved on your Canada Post online profile (Account #${audit.customerNumber || 'your account'}).\n\n`
-          + 'How to fix:\n'
-          + '1. Log into your Canada Post account at canadapost.ca\n'
-          + '2. Go to Profile / Business Profile → Manage Payment Methods\n'
-          + '3. Add or select your active credit card and check "Make this my default payment card"\n\n'
-          + 'Alternatively, if you hold a commercial contract with Canada Post, enter your Contract ID in Settings › Shipping to bill by account.',
-          {
-            title: '💳 Default Payment Card Required by Canada Post',
-            okLabel: 'Open Canada Post Profile',
-            cancelLabel: 'Close'
-          }
-        ).then(openProfile => {
-          if (openProfile) {
-            window.open('https://www.canadapost-postescanada.ca/cpc/en/personal/profile.page', '_blank');
-          }
-        }).catch(() => {});
-      }
-    }
-    showToast(`⚠ Label purchase failed: ${err.message}`, 'err');
-  }
-  } finally {
-    setCanadaPostPurchaseBusy(false, buttonEl);
+        `);
   }
 }
 

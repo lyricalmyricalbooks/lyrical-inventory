@@ -23,7 +23,9 @@ const book = (title, listPrice, over = {}) => ({
   title, author: 'Ada Quill', currency: 'CA$', listPrice, isbn: '—', maxPrint: 100, threshold: 10,
   productionCost: 1000, pubGratuity: 60, authorGratuity: 40, ...over,
 });
+/** @type {(num: string | number, date: string, chan: string, qty: number, price: number, over?: Record<string, any>) => Record<string, any>} */
 const sold = (num, date, chan, qty, price, over = {}) => ({ id: `h${num}`, num: String(num), date, chan, qty, price, cur: 'CAD', ...(chan === 'Website' ? { webOrderId: `w-${num}` } : {}), ...over });
+/** @type {(id: string, date: string, desc: string, cat: string, amount: number, over?: Record<string, any>) => Record<string, any>} */
 const cost = (id, date, desc, cat, amount, over = {}) => ({ id, date, desc, cat, amount, currency: 'CAD', baseAmount: amount, ...over });
 const FAIR = 'Toronto Word Fair';
 const receipt = { receipt: 'https://example.com/r.pdf' };

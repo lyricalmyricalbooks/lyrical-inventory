@@ -1,5 +1,6 @@
 /** Moving receipts from the cloud to this computer's folder, and the list of uploads still waiting. */
 import { costIconHtml } from './bento.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { fmt } from '../lib/money.js';
 import { closeM, confirmDialog, openM } from '../lib/modal.js';
@@ -198,24 +199,7 @@ export async function reclaimCloudReceipts({ interactive = false } = {}) {
     };
 
     const cloudToDelete = [];
-    for (const ref of refs) {
-      // Only our own stored files can be downloaded. An external link — a
-      // Shippo label, a vendor's invoice page — belongs to another site, and a
-      // browser cannot read its bytes however many times we ask.
-      if (!isOurCloudReceipt(ref)) { next.push(ref); continue; }
-      const localRef = await reclaimOneReceipt(ref, { ...meta, index: next.length }, problems, { keepCloud: true });
-      if (localRef) {
-        next.push(localRef);
-        cloudToDelete.push(ref);
-        changed = true;
-        moved++;
-      } else {
-        // Keep the cloud reference — a receipt that didn't come down is still
-        // reachable where it is, and the next reclaim will try again.
-        next.push(ref);
-        failed++;
-      }
-    }
+    ({ moved, failed, changed } = await keepLocally({ moved, failed, problems, refs, next, changed, meta, cloudToDelete }));
 
     if (!changed) continue;
     const prevFiles = Array.isArray(exp.receiptFiles) ? exp.receiptFiles.slice() : exp.receiptFiles;
@@ -256,6 +240,37 @@ export async function reclaimCloudReceipts({ interactive = false } = {}) {
     }
   }
 
+  sayWhatMoved({ interactive, dirHandle, btn, btnText, moved, failed, problems });
+  if (interactive) renderReceiptProblemPanel();
+
+  return { moved, failed, problems };
+}
+
+/** x */
+async function keepLocally({ moved, failed, problems, refs, next, changed, meta, cloudToDelete }) {
+  for (const ref of refs) {
+    // Only our own stored files can be downloaded. An external link — a
+    // Shippo label, a vendor's invoice page — belongs to another site, and a
+    // browser cannot read its bytes however many times we ask.
+    if (!isOurCloudReceipt(ref)) { next.push(ref); continue; }
+    const localRef = await reclaimOneReceipt(ref, { ...meta, index: next.length }, problems, { keepCloud: true });
+    if (localRef) {
+      next.push(localRef);
+      cloudToDelete.push(ref);
+      changed = true;
+      moved++;
+    } else {
+      // Keep the cloud reference — a receipt that didn't come down is still
+      // reachable where it is, and the next reclaim will try again.
+      next.push(ref);
+      failed++;
+    }
+  }
+  return { moved, failed, changed };
+}
+
+/** Says how many were moved, and what could not be. */
+function sayWhatMoved({ interactive, dirHandle, btn, btnText, moved, failed, problems }) {
   if (btn) { btn.disabled = false; btn.textContent = btnText; }
 
   // Keep the last batch's failures so the Receipts panel can explain them and
@@ -286,9 +301,6 @@ export async function reclaimCloudReceipts({ interactive = false } = {}) {
       7000
     );
   }
-  if (interactive) renderReceiptProblemPanel();
-
-  return { moved, failed, problems };
 }
 
 // The failures from the most recent move, for the diagnostic panel.
@@ -309,7 +321,7 @@ export function renderReceiptProblemPanel() {
     return;
   }
   const groups = summarizeReceiptProblems(_lastReceiptProblems);
-  el.innerHTML = `<div class="tc-problem-head">`
+  draw(el, `<div class="tc-problem-head">`
     + `<span class="tc-problem-icon">⚠️</span>`
     + `<div><strong>${_lastReceiptProblems.length} receipt${_lastReceiptProblems.length === 1 ? '' : 's'} could not be moved:</strong></div>`
     + `</div>`
@@ -317,7 +329,7 @@ export function renderReceiptProblemPanel() {
       `<li><strong>${g.count}×</strong> ${escapeHtml(g.reason)}</li>`).join('')}</ul>`
     + `<div class="tc-problem-action">`
     + `<button class="btn sm" type="button" ${on.click('copyReceiptDiagnostic')}>📋 Copy diagnostic report</button>`
-    + `</div>`;
+    + `</div>`);
   el.style.display = '';
 }
 
@@ -417,7 +429,7 @@ export function openCloudReceiptsModal() {
     countEl.textContent = bits.length ? bits.join(' · ') : 'Nothing stored outside your folder';
   }
 
-  body.innerHTML = rows.length
+  draw(body, rows.length
     ? rows.map(r => {
       const links = r.urls.map((u, i) => {
         const external = isExternalLink(u);
@@ -441,7 +453,7 @@ export function openCloudReceiptsModal() {
         <div class="cloud-receipt-side">${links}</div>
       </div>`;
     }).join('')
-    : '<div class="cloud-receipt-empty">Every receipt is already filed in your folder.</div>';
+    : '<div class="cloud-receipt-empty">Every receipt is already filed in your folder.</div>');
 
   openM('cloud-receipts');
 }

@@ -6,6 +6,7 @@ import { buildInvoicePdfAttachment, currentViewInvoiceId, invoiceShownPayLink } 
 import { pushAppAlert } from '../lib/app-alert.js';
 import { localDayPlus, today } from '../lib/calendar-day.js';
 import { hasBackend } from '../lib/cloud-api.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { invoiceAmountOwed } from '../lib/invoice-payments.js';
 import { confirmDialog, openM, promptDialog } from '../lib/modal.js';
@@ -124,7 +125,7 @@ function invoiceAmountLabel(inv) {
  * of that order is a reminder recorded as `failed` when the send throws, which
  * shows on the invoice and can be retried by hand — much the better failure.
  */
-async function sendInvoiceReminder(inv, bookId, { kind = 'auto', message = '' } = {}) {
+async function sendInvoiceReminder(inv, bookId, /** @type {{ kind?: string, message?: string }} */ { kind = 'auto', message = '' } = {}) {
   const s = states[bookId];
   if (!s || !inv) return { ok: false, error: 'missing invoice' };
   const to = String(inv.storeEmail || '').trim();
@@ -294,13 +295,13 @@ function renderReminderReview() {
 
   if (!batch.length) {
     if (count) count.textContent = 'Nothing waiting';
-    host.innerHTML = `<div class="empty-state"><div class="e-icon">✅</div><strong>Nobody to chase</strong><p>Invoices appear here the day before the app would send a reminder.</p></div>`;
+    draw(host, `<div class="empty-state"><div class="e-icon">✅</div><strong>Nobody to chase</strong><p>Invoices appear here the day before the app would send a reminder.</p></div>`);
     return;
   }
 
   if (count) count.textContent = `${batch.length} invoice${batch.length === 1 ? '' : 's'} · chased tomorrow`;
   const manyBooks = new Set(batch.map(r => r.bookId)).size > 1;
-  host.innerHTML = `<div class="rr-list">${batch.map(({ bookId, inv }) => {
+  draw(host, `<div class="rr-list">${batch.map(({ bookId, inv }) => {
     const late = daysLate(inv, today()) || 0;
     const book = BOOKS[bookId];
     return `<div class="rr-row">
@@ -313,7 +314,7 @@ function renderReminderReview() {
           <button type="button" class="btn" ${on.click('reminderReviewMarkPaid', String(inv.id))} title="They already paid. Settle it and send nothing.">Paid</button>
         </div>
       </div>`;
-  }).join('')}</div>`;
+  }).join('')}</div>`);
 }
 
 /** Settle one from the list — the same payment form the invoice view uses. */

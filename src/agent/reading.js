@@ -107,7 +107,7 @@ export const READ_THIS = "Read what I gave you and get ready whatever it says ha
 export function splitCsv(raw, by = "") {
   const src = String(raw || "").replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
   const top = src.slice(0, src.indexOf("\n") + 1 || undefined).replace(/"[^"]*"/g, "");
-  const sep = by || ["\t", ";", ","].map((s) => [s, top.split(s).length]).sort((a, b) => b[1] - a[1])[0][0];
+  const sep = by || ["\t", ";", ","].map((s) => ({ s, n: top.split(s).length })).sort((a, b) => b.n - a.n)[0].s;
   const rows = [[]];
   let cell = "", quoted = false;
   for (let i = 0; i < src.length; i += 1) {

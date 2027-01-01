@@ -5,6 +5,7 @@ import { _syncRetrying, forgetBackoff, lastCloudSyncAt, retrySyncNow, sendWaitin
 import { connectSavingScreen } from '../core/saving-screen.js';
 import { _syncQueueHeldInMemory, startWaitingChanges, syncQueue } from '../core/waiting-changes.js';
 import { exposeToPage } from '../lib/actions.js';
+import { draw } from '../lib/draw.js';
 import { fairSyncPill } from '../lib/fair-mode.js';
 import { describeSyncStatus } from '../lib/sync-status.js';
 import { showToast } from '../lib/toast.js';
@@ -29,7 +30,7 @@ export function setSyncState(status, msg) {
 
   const dot = $('sync-dot'), label = $('sync-label'), time = $('sync-time');
   if (dot) dot.className = dotCls;
-  if (label) label.innerHTML = msg;
+  if (label) draw(label, msg);
   if (time) time.textContent = new Date().toLocaleTimeString();
   // Mirror the live state into the publisher app-shell sidebar footer account
   // (desktop shell only; ids are guarded so authors/mobile are unaffected).

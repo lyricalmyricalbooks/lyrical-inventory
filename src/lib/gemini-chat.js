@@ -128,7 +128,7 @@ function askChain(apiKey, bodyFor, { fetchImpl, signal }) {
  * @param {number}   [o.maxRounds]
  * @returns {Promise<{text, history, toolCalls, proposals, model, rounds, hitRoundCap, truncated}>}
  */
-export async function runIntelTurn({
+export async function runIntelTurn(/** @type {{ apiKey?: string, history?: any[], userText?: any, tools?: any[], ctx?: Record<string, any>, systemInstruction?: string, fetchImpl?: typeof fetch, signal?: AbortSignal, maxRounds?: any, executeTool?: any, onToolStep?: any, beforeRound?: any }} */ {
   apiKey,
   history = [],
   userText,

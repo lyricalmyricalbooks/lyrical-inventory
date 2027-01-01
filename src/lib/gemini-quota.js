@@ -301,7 +301,7 @@ export function _geminiClearRest() {
  *   The request, already serialised, for this model at this rung of the
  *   caller's ladder (always 0 without one). Serialised by the caller so a big
  *   upload can be built once and reused across models and retries.
- * @param {(candidate: object, model: string, finish: string|undefined) => any} o.read
+ * @param {(candidate: Record<string, any>, model: string, finish: string|undefined) => any} o.read
  *   Turns Google's first candidate into the caller's result. Return nothing to
  *   say the answer was empty, and the next model is asked.
  * @param {{first: (model: string) => number, last: number, worked: (model: string, step: number) => void}} [o.ladder]
@@ -312,7 +312,7 @@ export function _geminiClearRest() {
  * @param {Function} [o.fetchImpl] Injected for tests; the global fetch otherwise.
  * @param {AbortSignal} [o.signal]
  */
-async function askGemini(apiKey, { body, read, ladder = null, singleAttemptBytes = Infinity, fetchImpl = null, signal } = {}) {
+async function askGemini(apiKey, /** @type {{ body?: any, read?: any, ladder?: any, singleAttemptBytes?: any, fetchImpl?: typeof fetch, signal?: AbortSignal }} */ { body, read, ladder = null, singleAttemptBytes = Infinity, fetchImpl = null, signal } = {}) {
   // The free-tier gate, enforced at the point of use: whatever the chain ends
   // up saying, a model that would be billed is never called.
   const free = _geminiModelChain(apiKey);

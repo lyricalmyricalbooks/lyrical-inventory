@@ -9,6 +9,7 @@ import { getFallbackShippingPhone } from './shipping-orders.js';
 import { setLastBoughtLabel } from './shipping-form.js';
 import { bigCartelOrderLines, bigCartelOrderNumber } from '../lib/bigcartel-ledger-gap.js';
 import { normalizeCountryCode, resolveCountryCode } from '../lib/countries.js';
+import { draw } from '../lib/draw.js';
 import { folioIconFor } from '../lib/folio-icons.js';
 import { escapeHtml } from '../lib/html.js';
 import { withAutoLocalPickup } from '../lib/local-pickup.js';
@@ -291,19 +292,19 @@ function renderBigCartelShipQueue() {
   if (!host) return;
   const queue = getBigCartelShipQueue();
   if (queueCardClosed(queue.map(q => q.orderNumber), TAX_CENTER.settings?.shipQueueClosedFor ?? null)) {
-    host.innerHTML = queue.length
+    draw(host, queue.length
       ? `<div style="margin-bottom:0.75rem;"><button class="btn sm outline" type="button" data-action="ship.reopenQueue">Show Ready to ship (${queue.length})</button></div>`
-      : '';
+      : '');
     return;
   }
   if (!queue.length) {
     // Only worth saying once the store is connected and has orders at all.
-    host.innerHTML = getBigCartelOrders().length ? `
+    draw(host, getBigCartelOrders().length ? `
       <div class="card ship-queue-card is-empty" role="status">
         <span aria-hidden="true">✓</span>
         <span class="ship-queue-empty-text"><strong>All caught up.</strong> No Big Cartel orders are waiting to ship. ${shipQueueHiddenHtml()}</span>
         ${shipQueueCloseButton()}
-      </div>` : '';
+      </div>` : '');
     return;
   }
   const included = getBigCartelIncluded();
@@ -327,7 +328,7 @@ function renderBigCartelShipQueue() {
       </li>`;
   }).join('');
   const more = queue.length - MAX_ROWS;
-  host.innerHTML = `
+  draw(host, `
     <section class="card ship-queue-card" aria-labelledby="ship-queue-title">
       <div class="ship-queue-head">
         <div>
@@ -344,7 +345,7 @@ function renderBigCartelShipQueue() {
       <ul class="ship-queue-list">${rows}</ul>
       ${more > 0 ? `<p class="ship-queue-more"><button class="btn sm outline" type="button" data-action="ship.toggleQueueAll">${_shipQueueShowAll ? 'Show fewer' : `Show all ${queue.length} orders`}</button></p>` : ''}
       <div class="ship-queue-foot">${shipQueueHiddenHtml()}</div>
-    </section>`;
+    </section>`);
 }
 
 /** Loads one queued Big Cartel order into the form: address, box and rates. */
@@ -427,17 +428,17 @@ function filterShippoDestMenu() {
   });
 
   if (filtered.length === 0) {
-    listContainer.innerHTML = `
+    draw(listContainer, `
       <div style="padding:16px;text-align:center;color:var(--os-muted);font-size:13px;">
         No matching addresses found.
-      </div>`;
+      </div>`);
     return;
   }
 
   const selectedVal = $('ship-prefill-dest')?.value || '';
   const originCountry = normalizeCountryCode(storageRead('lm-shippo-origin-country') || 'CA');
 
-  listContainer.innerHTML = filtered.map(item => {
+  draw(listContainer, filtered.map(item => {
     const isSelected = selectedVal === item.value;
     const masterIdx = _shippoDestMasterList.indexOf(item);
     // Carriers reject international labels without a recipient phone, so flag those rows up front.
@@ -465,7 +466,7 @@ function filterShippoDestMenu() {
         <div class="custom-dest-item-sub">${escapeHtml(item.sub)}${item.shipped ? ' <span class="custom-dest-item-done">✓ shipped</span>' : ''}${countryWarning}${phoneWarning}</div>
         ${item.parcelSummary ? `<div class="custom-dest-item-parcel">📦 ${escapeHtml(item.parcelSummary)}</div>` : ''}
       </div>`;
-  }).join('');
+  }).join(''));
 }
 
 /**
@@ -539,7 +540,7 @@ function selectShippoDestCustomItem(idx, e) {
   }
   if (icon) {
     const icName = folioIconFor(item.icon);
-    icon.innerHTML = icName ? `<svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-${icName}"/></svg>` : '';
+    draw(icon, icName ? `<svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-${icName}"/></svg>` : '');
     if (!icName) icon.textContent = item.icon;
   }
   if (clearBtn) clearBtn.style.display = 'inline-block';
@@ -569,7 +570,7 @@ function clearShippoDestSelection(e) {
     label.style.color = 'var(--os-muted)';
     label.style.fontWeight = 'normal';
   }
-  if (icon) icon.innerHTML = '<svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-search"/></svg>';
+  if (icon) draw(icon, '<svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-search"/></svg>');
   if (clearBtn) clearBtn.style.display = 'none';
 
   // Clear inputs
@@ -636,7 +637,7 @@ function getRecentShippingOrders() {
   orders.sort((a, b) => {
     const da = a.date ? new Date(a.date) : new Date(0);
     const db = b.date ? new Date(b.date) : new Date(0);
-    return db - da;
+    return Number(db) - Number(da);
   });
   return orders;
 }

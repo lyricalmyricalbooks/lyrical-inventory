@@ -107,11 +107,10 @@ export async function loadBook(bookId) {
       lastSavedHashes[bookId] = json2;
       noteScreenBase(bookId, liveBaseFor(bookId));
       // Another device saved this book. Its expense rows reach the sheet even if
-      // that device has no sheet connected, and the website's stock follows the
-      // cloud copy (wireBookEvents, startWebsiteLink).
-      announceBookChanged(bookId, 'remote');
+      // that device has no sheet connected, the website's stock follows the
+      // cloud copy, and the page on screen draws itself again (wireBookEvents, startWebsiteLink).
       invalidateAppliedIds();
-      if (activeBook === bookId || activeBook === 'all') scheduleRender();
+      announceBookChanged(bookId, 'remote');
       // Suppress the echo-toast that fires right after a local save is written to Firestore
       const timeSinceLastSave = Date.now() - (lastSaveTimes[bookId] || 0);
       if (timeSinceLastSave > 3000) {

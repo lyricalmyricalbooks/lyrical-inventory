@@ -115,7 +115,7 @@ const STYLES = `
  * switch it. The @page size is rewritten with the layout so the browser's print
  * dialog offers the matching paper orientation.
  */
-export function buildHandLabelDocument({ to = {}, from = [], orderNum = '', orientation = 'portrait' } = {}) {
+export function buildHandLabelDocument(/** @type {{ to?: Record<string, any>, from?: any[], orderNum?: string, orientation?: string }} */ { to = {}, from = [], orderNum = '', orientation = 'portrait' } = {}) {
   const start = orientation === 'landscape' ? 'landscape' : 'portrait';
   const lines = addressLines(to);
   const toLines = lines.map((line, i) => `<div${i === lines.length - 1 ? ' class="country"' : ''}>${esc(line)}</div>`).join('');

@@ -31,7 +31,7 @@ import { hasBackend } from '../lib/cloud-api.js';
 import { shippingPurchaseRowPayload } from '../lib/shipping-row.js';
 import { screens } from '../core/screens.js';
 
-function recordOrder(num, chan, qty, price, notes, payment = null, { date, enteredBy: enteredByOverride, extra } = {}) {
+function recordOrder(num, chan, qty, price, notes, payment = null, /** @type {{ date?: string, enteredBy?: any, extra?: any }} */ { date, enteredBy: enteredByOverride, extra } = {}) {
   const enteredBy = enteredByOverride || (isAuthor() ? 'Artist' : 'Publisher');
   writeOrderToLedger(activeBook, { num, chan, qty, price, notes, payment, enteredBy, date, extra });
   redrawAfterSale();
@@ -94,7 +94,7 @@ function newSaleSheetRow(book, { num, chan, qty, price, date, payment, sheetsId 
  *
  * @param {import('../types/ledger').BookState} s
  * @param {import('../types/ledger').Book} book
- * @param {{ num?: string, chan?: string, qty?: any, price?: any, notes?: string, payment?: any, enteredBy?: string, date?: string, sheetsId?: string, extra?: object, stamp?: boolean }} [sale]
+ * @param {{ num?: string, chan?: string, qty?: any, price?: any, notes?: string, payment?: any, enteredBy?: string, date?: string, sheetsId?: string, extra?: Record<string, any>, stamp?: boolean }} [sale]
  * @returns {any}
  */
 function addSaleToState(s, book, { num = '', chan, qty, price, notes = '', payment = null, enteredBy = 'Publisher', date, sheetsId, extra = {}, stamp = true } = {}) {
@@ -254,7 +254,7 @@ function saleOf(s, h) {
  * Void one sale: the Void button, a refund, an undo. What `marks` says (why it was voided) is put on the row.
  * @param {string} bookId
  * @param {any} h a row of that book's history
- * @param {object} [marks]
+ * @param {Record<string, any>} [marks]
  */
 function voidSale(bookId, h, marks = {}) {
   return changeBook(bookId, 'Sale voided', (s, book) => {
@@ -268,7 +268,7 @@ function unvoidSale(bookId, h) {
   return changeBook(bookId, 'Sale brought back', (s, book) => unvoidHistEntry(s, book, saleOf(s, h), { recompute: false }));
 }
 
-/** Put a recorded sale right. @param {string} bookId @param {any} h @param {object} fields see editHistEntry */
+/** Put a recorded sale right. @param {string} bookId @param {any} h @param {Record<string, any>} fields see editHistEntry */
 function correctSale(bookId, h, fields) {
   return changeBook(bookId, 'Sale corrected', (s, book) => editHistEntry(s, book, saleOf(s, h), fields));
 }
@@ -357,7 +357,7 @@ function unvoidHistEntry(s, book, h, { recompute = true } = {}) {
  * the assistant. A website sale's copies, channel and order number follow the website; only price, date and notes are
  * the owner's. correctSale is the whole step: this only moves the records.
  */
-function editHistEntry(s, book, h, { num, chan, qty, price, date, notes } = {}) {
+function editHistEntry(s, book, h, /** @type {{ num?: string, chan?: string, qty?: number, price?: number, date?: string, notes?: string }} */ { num, chan, qty, price, date, notes } = {}) {
   const old = JSON.parse(JSON.stringify(h));
   const fromWebsite = !!h.webOrderId;
   const newQty = fromWebsite ? old.qty : (qty || old.qty);

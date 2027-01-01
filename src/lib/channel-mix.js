@@ -35,7 +35,7 @@ export const IN_PERSON_CHANNELS = Object.freeze(['POS', 'Fair', 'Event', 'In Per
  * channel visibly small instead of stretching it to fill the cell.
  *
  * @param {Record<string, {txns?:number, units?:number, revenue?:number}>|null|undefined} chStats
- * @returns {{rows: Array<object>, totals: object}}
+ * @returns {{rows: Array<Record<string, any>>, totals: Record<string, any>}}
  */
 export function channelMixRows(chStats) {
   const rows = [];

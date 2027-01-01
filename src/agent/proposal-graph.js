@@ -185,7 +185,7 @@ function cloneItem(item) {
  * Builds a cross-screen proposal graph with locked invoice ownership/currency
  * and initial dependency recalculation.
  */
-export function createProposalGraph({ id, summary = 'Shop proposal', items = [], ctx = {} }) {
+export function createProposalGraph(/** @type {{ id?: any, summary?: string, items?: any[], ctx?: Record<string, any> }} */ { id, summary = 'Shop proposal', items = [], ctx = {} }) {
   const books = ctx.books || {};
   const graph = {
     id: String(id || (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `pg-${Date.now()}`)),
@@ -252,7 +252,7 @@ function saleLineForInvoice(item, books) {
  * money deltas strictly by currency. Preserves every invoice's original
  * `ownerBookId` and `currency` regardless of `ctx.activeBook`.
  */
-export function recalculateProposalGraph(inputGraph, ctx = {}) {
+export function recalculateProposalGraph(inputGraph, /** @type {Record<string, any>} */ ctx = {}) {
   const books = ctx.books || {};
   const states = ctx.states || {};
   const bankData = ctx.bankData || null;
@@ -378,7 +378,7 @@ export function recalculateProposalGraph(inputGraph, ctx = {}) {
 }
 
 /** Toggle select, deselect, or postpone on a single proposal item and recalculate dependents. */
-export function setProposalItemStatus(graph, itemId, nextStatus, ctx = {}) {
+export function setProposalItemStatus(graph, itemId, nextStatus, /** @type {Record<string, any>} */ ctx = {}) {
   if (!['selected', 'deselected', 'postponed'].includes(nextStatus)) {
     throw new Error(`Invalid proposal status: ${nextStatus}`);
   }

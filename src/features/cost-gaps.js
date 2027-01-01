@@ -1,6 +1,7 @@
 /** Costs with no record, costs that look misfiled, and the categories panel. */
 import { now, on, registerActions, registeredActions } from '../lib/actions.js';
 import { BOOKS, states } from '../core/store.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { fmt } from '../lib/money.js';
 import { DEFAULT_SNOOZE_DAYS, findDeductionGaps, gapNoteState, snoozeUntil } from '../lib/deduction-gaps.js';
@@ -55,7 +56,7 @@ function _tcRenderCategoryPanel(allLedger, baseCurrency) {
       byName: catSummary
     };
 
-    catBody.innerHTML = catList.map((c, i) => {
+    draw(catBody, catList.map((c, i) => {
       const pct = grandTotal > 0 ? (c.total / grandTotal) * 100 : 0;
       // Clamp so a real-but-tiny share (e.g. 0.04%) still renders a sliver instead of vanishing.
       const barWidth = pct > 0 ? Math.max(pct, 1.5) : 0;
@@ -81,17 +82,17 @@ function _tcRenderCategoryPanel(allLedger, baseCurrency) {
             <td class="r" style="font-weight:bold;color:var(--os-text-bad);">- ${fmt(c.total, baseCurrency)}<span class="tc-cat-chevron" aria-hidden="true">›</span>${c.rate < 1 ? `<span class="tc-cat-limit">${Math.round(c.rate * 100)}% of ${fmt(c.spent, baseCurrency)} spent (CRA limit)</span>` : ''}</td>
           </tr>
       `;
-    }).join('') || `<tr><td colspan="4"><div class="empty-state" style="padding:1rem;">No deductible expenses recorded</div></td></tr>`;
+    }).join('') || `<tr><td colspan="4"><div class="empty-state" style="padding:1rem;">No deductible expenses recorded</div></td></tr>`);
 
     if (catFoot) {
-      catFoot.innerHTML = catList.length ? `
+      draw(catFoot, catList.length ? `
         <tr class="tc-cat-foot-row">
           <td>${catList.length} categor${catList.length === 1 ? 'y' : 'ies'}</td>
           <td class="r">${totalTxns}</td>
           <td class="r tc-cat-foot-pct">100%</td>
           <td class="r" style="color:var(--os-text-bad);">- ${fmt(grandTotal, baseCurrency)}</td>
         </tr>
-      ` : '';
+      ` : '');
     }
   }
 }
@@ -176,16 +177,16 @@ function renderDeductionGaps() {
     : '';
 
   if (!out.gaps.length) {
-    host.innerHTML = `<div class="empty-state sys-empty">
+    draw(host, `<div class="empty-state sys-empty">
         <div class="e-icon" aria-hidden="true">🔎</div>
         <strong>Nothing obviously missing</strong>
         <span>Every fair with takings has costs against it, and the regular ones are all present.
           This checks again whenever you open it, so it will catch the next gap as it appears.</span>
-      </div>${hiddenNote}`;
+      </div>${hiddenNote}`);
     return;
   }
 
-  host.innerHTML = out.gaps.map(g => _dedGapHtml(g, cur)).join('') + hiddenNote;
+  draw(host, out.gaps.map(g => _dedGapHtml(g, cur)).join('') + hiddenNote);
 }
 
 // ── POSSIBLE MISCATEGORIZATIONS ──────────────────────────────────────────────
@@ -249,12 +250,12 @@ function renderCategoryMismatches() {
     : '';
 
   if (!findings.length) {
-    host.innerHTML = `<div class="empty-state sys-empty">
+    draw(host, `<div class="empty-state sys-empty">
         <div class="e-icon" aria-hidden="true">🏷️</div>
         <strong>Nothing looks out of place</strong>
         <span>Every expense's wording matches how you've filed similar wording before.
           This needs a real history to check against, so it says more once you have a few months of entries.</span>
-      </div>${hiddenNote}`;
+      </div>${hiddenNote}`);
     return;
   }
 
@@ -263,9 +264,9 @@ function renderCategoryMismatches() {
   if (!registeredActions().includes('tc.cat.more')) registerActions({ 'tc.cat.more': () => { _catShown += CAT_PAGE; renderCategoryMismatches(); } });
   const shown = findings.slice(0, _catShown);
   const more = findings.length - shown.length;
-  host.innerHTML = shown.map(f => _catMismatchHtml(f, cur)).join('')
+  draw(host, shown.map(f => _catMismatchHtml(f, cur)).join('')
     + (more > 0 ? `<button type="button" class="btn ghost sys-target lc-more" data-action="tc.cat.more">${more > CAT_PAGE ? `Show ${CAT_PAGE} more (${more} left)` : `Show ${more} more`}</button>` : '')
-    + hiddenNote;
+    + hiddenNote);
 }
 
 const CAT_PAGE = 8;

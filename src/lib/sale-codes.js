@@ -278,7 +278,7 @@ export function booksInDescription(text, books = {}) {
  * check that the description and the money agree. One book with no count
  * written is left to the single-book rule, which works the count out.
  */
-export function splitSalePlan(payment = {}, lines = [], books = {}, { bookCurrency = () => '' } = {}) {
+export function splitSalePlan(payment = {}, lines = [], books = {}, /** @type {{ bookCurrency?: (...args: any[]) => any }} */ { bookCurrency = () => '' } = {}) {
   const list = Array.isArray(lines) ? lines : [];
   if (!list.length) return { action: 'review', reason: 'no-book' };
   const currency = String(payment.currency || '').toUpperCase();

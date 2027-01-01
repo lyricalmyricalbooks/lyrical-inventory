@@ -12,6 +12,7 @@ import {
   appendCurrencyLog, applyCurrencyChange, bookCurrencyCode, collectNativeAmounts, describePlan, detectCurrencyMismatch,
   planCurrencyChange, stampNativeCurrency,
 } from '../lib/currency-migration.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { closeM, confirmDialog, openM } from '../lib/modal.js';
 import { fmt, fmtD, getSym, normalizeCurrencyCode } from '../lib/money.js';
@@ -111,7 +112,7 @@ export function refreshCurrencyPreview() {
 
   if ($('cc-mode-relabel')?.checked) {
     const count = collectNativeAmounts(_ccCtx.state, _ccCtx.book).length;
-    host.innerHTML = `<div class="cc-preview-empty">No number will change. ${count} amount${count === 1 ? '' : 's'} will simply be marked as already being in <strong>${escapeHtml(_ccCtx.to)}</strong>.</div>`;
+    draw(host, `<div class="cc-preview-empty">No number will change. ${count} amount${count === 1 ? '' : 's'} will simply be marked as already being in <strong>${escapeHtml(_ccCtx.to)}</strong>.</div>`);
     if (applyBtn) { applyBtn.disabled = false; applyBtn.textContent = 'Relabel'; }
     return;
   }
@@ -121,7 +122,7 @@ export function refreshCurrencyPreview() {
   _ccCtx.plan = plan;
 
   if (!plan || plan.changes.length === 0) {
-    host.innerHTML = `<div class="cc-preview-empty">${escapeHtml(describePlan(plan) || 'Enter a rate to see what will change.')}</div>`;
+    draw(host, `<div class="cc-preview-empty">${escapeHtml(describePlan(plan) || 'Enter a rate to see what will change.')}</div>`);
     if (applyBtn) { applyBtn.disabled = true; applyBtn.textContent = 'Convert'; }
     return;
   }
@@ -131,7 +132,7 @@ export function refreshCurrencyPreview() {
   const more = plan.changes.length - shown.length;
   const fromSym = getSym(plan.from), toSym = getSym(plan.to);
 
-  host.innerHTML = `
+  draw(host, `
     <div class="cc-preview-head">
       <span>${escapeHtml(describePlan(plan))}</span>
       <strong>${escapeHtml(fmt(plan.totalBefore, fromSym))} → ${escapeHtml(fmt(plan.totalAfter, toSym))}</strong>
@@ -149,7 +150,7 @@ export function refreshCurrencyPreview() {
         </tbody>
       </table>
     </div>
-    ${more > 0 ? `<p class="field-note">…and ${more} more amount${more === 1 ? '' : 's'}.</p>` : ''}`;
+    ${more > 0 ? `<p class="field-note">…and ${more} more amount${more === 1 ? '' : 's'}.</p>` : ''}`);
   if (applyBtn) { applyBtn.disabled = false; applyBtn.textContent = 'Convert'; }
 }
 

@@ -24,7 +24,7 @@ const DATED_SOURCES = new Set(DATED_RATE_SOURCES.map(source => source.name));
 // A saved rate remains available offline without depending on the current book.
 // `retry` passes through to the lookup: a person pressing Retry wants a fresh
 // try now, not the pause that follows a failure.
-export function createStripeRateResolver({ fetchRate, storage } = {}) {
+export function createStripeRateResolver(/** @type {{ fetchRate?: any, storage?: any }} */ { fetchRate, storage } = {}) {
   const memory = new Map();
   const pending = new Map();
   return async function resolve(payment, bookCurrency, { retry = false } = {}) {

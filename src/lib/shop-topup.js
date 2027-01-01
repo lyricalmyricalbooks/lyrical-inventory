@@ -45,7 +45,7 @@ function daysLate(rows, invoices, today) {
 /**
  * @param {object} o
  * @param {{ id: string, title?: string }[]} o.books  the real books
- * @param {Record<string, any>} o.states
+ * @param {object} o.states
  * @param {Record<string, number>} [o.notNow]  shop name in small letters → copies it had sold when a box was turned down
  * @param {string | number | Date} [o.now]
  * @returns {{ boxes: { key: string, store: string, copies: number, sold: number, books: { bookId: string, title: string, storeId: any, left: number, pace: number, qty: number, withYou: number }[] }[], late: { key: string, store: string, days: number }[] }}

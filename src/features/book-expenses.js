@@ -1,6 +1,7 @@
 // A book's own expenses: the list with its totals and receipt pictures, the form's currency and category, removing one, and an
 // author's request to be paid back. Drawn whenever a book is open, so it loads with the app; reading and filing receipts is in
 // ./receipts.js, which does not.
+import { draw } from '../lib/draw.js';
 import { cacheKeyFor } from '../lib/receipt-cache.js';
 import { getBook, activeBook, getState, BOOKS, states } from '../core/store.js';
 import { getBookCurrencyCode, putCurrencyFirst, setSelectCurrency, fmt, fmtD, normalizeCurrencyCode } from '../lib/money.js';
@@ -61,7 +62,7 @@ function _reqPromise(req) {
 
 function _txPromise(tx) {
   return new Promise((resolve, reject) => {
-    tx.oncomplete = () => resolve();
+    tx.oncomplete = () => resolve(undefined);
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
   });
@@ -147,7 +148,7 @@ function updateExpenseForm() {
 function populateExpenseCategoryDropdown() {
   const sel = $('exp-cat');
   if (!sel || sel.options.length) return;
-  sel.innerHTML = EXPENSE_CATEGORIES.map(c => `<option>${escapeHtml(c)}</option>`).join('');
+  draw(sel, EXPENSE_CATEGORIES.map(c => `<option>${escapeHtml(c)}</option>`).join(''));
   const last = storageRead('lastExpenseCategory');
   if (last && EXPENSE_CATEGORIES.includes(last)) sel.value = last;
 }
@@ -171,7 +172,7 @@ async function voidExpense(id) {
  * Take one expense off a book and save. The caller has already asked.
  * `sheetsId` also removes a Google Sheet row this device has not tracked yet.
  */
-async function removeBookExpense(bookId, id, { sheetsId } = {}) {
+async function removeBookExpense(bookId, id, /** @type {{ sheetsId?: any }} */ { sheetsId } = {}) {
   if (!states[bookId]) return;
   const { saved } = changeBook(bookId, 'Expense removed', (s) => { s.expenses = (s.expenses || []).filter(e => e.id !== id); });
   if (bookId === activeBook) renderExpenses();
@@ -374,7 +375,7 @@ function renderExpenses() {
   renderExpenseTiles({ expenses: expenses.filter(e => !e.voided), currency: cur, codeOf: c => normalizeCurrencyCode(c, 'CAD'), owed: moneyTotalText(owedBack.byCurrency), owedCount: owedBack.rows.length, money: fmt });
 
   if (!combined.length) {
-    body.innerHTML = `
+    draw(body, `
       <tr class="sys-empty-row">
         <td colspan="${window.IS_PUBLISHER ? 9 : (showSelectCol ? 9 : 8)}">
           <div class="empty-state exp-empty-state">
@@ -388,7 +389,7 @@ function renderExpenses() {
           </div>
         </td>
       </tr>
-    `;
+    `);
     updateBulkReimburseButton();
     return;
   }
@@ -412,9 +413,9 @@ function renderExpenses() {
   // moves these totals.
   const expTotals = expenseLedgerTotals(combined, getBookCurrencyCode(book));
 
-  $('exp-head-row').innerHTML = `<tr>${showSelectCol ? '<th class="exp-h-select"></th>' : ''}<th class="exp-h-date">Date</th><th class="exp-h-desc">Description</th><th class="exp-h-cat">Category</th><th class="exp-h-ref">Ref</th><th class="exp-h-receipt">Receipt</th><th class="r exp-h-amount">Amount</th>${window.IS_PUBLISHER ? '<th class="r exp-h-cad">Amount (CAD)</th>' : ''}<th class="exp-h-paid">Reimbursement</th><th></th></tr>`;
+  draw($('exp-head-row'), `<tr>${showSelectCol ? '<th class="exp-h-select"></th>' : ''}<th class="exp-h-date">Date</th><th class="exp-h-desc">Description</th><th class="exp-h-cat">Category</th><th class="exp-h-ref">Ref</th><th class="exp-h-receipt">Receipt</th><th class="r exp-h-amount">Amount</th>${window.IS_PUBLISHER ? '<th class="r exp-h-cad">Amount (CAD)</th>' : ''}<th class="exp-h-paid">Reimbursement</th><th></th></tr>`);
 
-  body.innerHTML = visible.map(e => {
+  draw(body, visible.map(e => {
     if (e.pendingAuth) {
       const actionCell = window.IS_PUBLISHER
         ? `<div class="approval-actions"><button class="appr-btn approve" ${on.click('approveSubmission', 'expenses', String(e._subKey))} aria-label="Approve submission"><span class="ico">✓</span>Approve</button><button class="appr-btn reject" ${on.click('rejectSubmission', 'expenses', String(e._subKey))} title="Reject submission" aria-label="Reject submission">✕</button></div>`
@@ -434,67 +435,7 @@ function renderExpenses() {
     }
 
     const isGratuity = isGratuityExpense(e);
-    const statusCell = isGratuity
-      ? '<span class="pill gray" style="font-size:12.5px;" title="Gifted-copy cost — publisher absorbed, not reimbursed to author">Publisher expense</span>'
-      : e.received
-        ? `<span class="pill green" style="font-size:12.5px;"${e.settlementId ? ` title="Paid back in the author settlement of ${escapeHtml(fmtD(e.receivedDate))}"` : ''}>✓ Received</span>`
-        : '<span style="font-size:12.5px;color:var(--os-muted);">Pending</span>';
-    const actionCell = (!e.received && !isAuthor() && !isGratuity)
-      ? `<button class="edit-btn" ${on.click('voidExpense', e.id)} title="Remove" aria-label="Remove" style="opacity:1;color:var(--os-text-bad);">✕</button>` : '';
-    const receiptRefs = receiptRefsOf(e);
-    const baseReceiptLink = receiptRefs.length ? (
-      _expenseReceiptLinks(receiptRefs)
-        + (_canManageExpenseReceipts(e) ? ` ${_manageExpenseReceiptsButton(e.id)}`
-          : (_canAddExpenseReceipt(e) ? ` ${_addExpenseReceiptButton(e.id)}` : ''))
-    ) : isGratuity
-      ? `<span class="pill gray" style="font-size:12.5px;" title="Gifted / promotional author copy (receipt exempt)">Gratuity copy</span>`
-      : isRentExpense(e)
-        ? `<span class="pill gray" style="font-size:12.5px;" title="Rent / lease payment (receipt exempt — verified via lease agreement & bank record)">Lease record</span>`
-        // A gap in the paper trail is the one thing on this row that costs money
-        // later, so its Add button is amber (or an amber pill when
-        // this person can't add one).
-        : (expenseMissingReceipt(e)
-          ? _canAddExpenseReceipt(e) ? '' : `<span class="pill amber" style="font-size:12.5px;" title="No receipt attached — this is the expense an accountant will ask you to produce at tax time">⚠ No receipt</span>`
-          : `<span class="pill gray" style="font-size:12.5px;" title="Backed by the reference in the Ref column">Ref on file</span>`)
-          + (_canAddExpenseReceipt(e) ? ` ${_addExpenseReceiptButton(e.id, expenseMissingReceipt(e))}` : '');
-    // A tracking URL can arrive straight from a carrier API response, so it is
-    // external text reaching an href — allow-listed and escaped like any other.
-    const trackHref = followableUrl(e.trackingUrl);
-    const trackLink = trackHref
-      ? ` <a href="${escapeHtml(trackHref)}" target="_blank" rel="noopener" style="font-size:12.5px;color:var(--os-muted);" title="Track shipment">· Track</a>`
-      : '';
-    const receiptCell = baseReceiptLink + trackLink;
-
-    // Calculate multi-currency stuff
-    const eCur = e.currency || cur;
-    const isBase = !eCur || eCur === 'CAD' || eCur === 'CA$' || normalizeCurrencyCode(eCur) === 'CAD';
-    let baseAmountText = '';
-    let baseAmountTitle = '';
-
-    if (window.IS_PUBLISHER) {
-      if (isBase) {
-        baseAmountText = '<span class="exp-same-currency">-</span>';
-      } else if (e.baseAmount) {
-        baseAmountText = fmt(e.baseAmount, 'CAD');
-      } else if (Number(e.fxRate) > 0) {
-        baseAmountText = fmt(e.amount * Number(e.fxRate), 'CAD');
-      } else if (_fxRateCache[`${eCur}_CAD`]) {
-        baseAmountText = fmt(e.amount * _fxRateCache[`${eCur}_CAD`], 'CAD');
-      } else {
-        baseAmountText = '<span style="color:var(--os-text-warn);" title="Missing exchange rate">⚠️</span>';
-      }
-      // Audit trail: show the exact rate used and on which date.
-      const usedRate = (Number(e.fxRate) > 0) ? Number(e.fxRate) : _fxRateCache[`${eCur}_CAD`];
-      if (!isBase && usedRate > 0) {
-        baseAmountTitle = `1 ${eCur} = ${usedRate.toFixed(4)} CAD${e.date ? ` on ${e.date}` : ''}`;
-      }
-    }
-
-    const selectCell = showSelectCol
-      ? (eligibleIds.has(e.id)
-        ? `<td><input type="checkbox" ${on.change('toggleExpenseReimburseSelect', e.id, now('checked'))} ${_expReimburseSelection.has(e.id) ? 'checked' : ''}></td>`
-        : '<td></td>')
-      : '';
+    const { statusCell, actionCell, receiptCell, eCur, baseAmountText, baseAmountTitle, selectCell } = expenseCells({ cur, showSelectCol, eligibleIds, e, isGratuity });
 
     const isSettledReimbursable = e.received && !isGratuity;
     const trail = trailHtml(bookExpenseTrail(e, { bookId: activeBook, publisher: !!window.IS_PUBLISHER && !isAuthor(), inLedger: true }));
@@ -512,10 +453,76 @@ function renderExpenses() {
     </tr>`;
   }).join('')
     + moreRow
-    + expenseTotalsFootHtml(expTotals, showSelectCol);
+    + expenseTotalsFootHtml(expTotals, showSelectCol));
 
   _hydrateReceiptThumbs(body);
   updateBulkReimburseButton();
+}
+
+/** The cells of one cost's row. */
+function expenseCells({ cur, showSelectCol, eligibleIds, e, isGratuity }) {
+  const statusCell = isGratuity
+    ? '<span class="pill gray" style="font-size:12.5px;" title="Gifted-copy cost — publisher absorbed, not reimbursed to author">Publisher expense</span>'
+    : e.received
+      ? `<span class="pill green" style="font-size:12.5px;"${e.settlementId ? ` title="Paid back in the author settlement of ${escapeHtml(fmtD(e.receivedDate))}"` : ''}>✓ Received</span>`
+      : '<span style="font-size:12.5px;color:var(--os-muted);">Pending</span>';
+  const actionCell = (!e.received && !isAuthor() && !isGratuity)
+    ? `<button class="edit-btn" ${on.click('voidExpense', e.id)} title="Remove" aria-label="Remove" style="opacity:1;color:var(--os-text-bad);">✕</button>` : '';
+  const receiptRefs = receiptRefsOf(e);
+  const baseReceiptLink = receiptRefs.length ? (
+    _expenseReceiptLinks(receiptRefs)
+      + (_canManageExpenseReceipts(e) ? ` ${_manageExpenseReceiptsButton(e.id)}`
+        : (_canAddExpenseReceipt(e) ? ` ${_addExpenseReceiptButton(e.id)}` : ''))
+  ) : isGratuity
+    ? `<span class="pill gray" style="font-size:12.5px;" title="Gifted / promotional author copy (receipt exempt)">Gratuity copy</span>`
+    : isRentExpense(e)
+      ? `<span class="pill gray" style="font-size:12.5px;" title="Rent / lease payment (receipt exempt — verified via lease agreement & bank record)">Lease record</span>`
+      // A gap in the paper trail is the one thing on this row that costs money
+      // later, so its Add button is amber (or an amber pill when
+      // this person can't add one).
+      : (expenseMissingReceipt(e)
+        ? _canAddExpenseReceipt(e) ? '' : `<span class="pill amber" style="font-size:12.5px;" title="No receipt attached — this is the expense an accountant will ask you to produce at tax time">⚠ No receipt</span>`
+        : `<span class="pill gray" style="font-size:12.5px;" title="Backed by the reference in the Ref column">Ref on file</span>`)
+        + (_canAddExpenseReceipt(e) ? ` ${_addExpenseReceiptButton(e.id, expenseMissingReceipt(e))}` : '');
+  // A tracking URL can arrive straight from a carrier API response, so it is
+  // external text reaching an href — allow-listed and escaped like any other.
+  const trackHref = followableUrl(e.trackingUrl);
+  const trackLink = trackHref
+    ? ` <a href="${escapeHtml(trackHref)}" target="_blank" rel="noopener" style="font-size:12.5px;color:var(--os-muted);" title="Track shipment">· Track</a>`
+    : '';
+  const receiptCell = baseReceiptLink + trackLink;
+
+  // Calculate multi-currency stuff
+  const eCur = e.currency || cur;
+  const isBase = !eCur || eCur === 'CAD' || eCur === 'CA$' || normalizeCurrencyCode(eCur) === 'CAD';
+  let baseAmountText = '';
+  let baseAmountTitle = '';
+
+  if (window.IS_PUBLISHER) {
+    if (isBase) {
+      baseAmountText = '<span class="exp-same-currency">-</span>';
+    } else if (e.baseAmount) {
+      baseAmountText = fmt(e.baseAmount, 'CAD');
+    } else if (Number(e.fxRate) > 0) {
+      baseAmountText = fmt(e.amount * Number(e.fxRate), 'CAD');
+    } else if (_fxRateCache[`${eCur}_CAD`]) {
+      baseAmountText = fmt(e.amount * _fxRateCache[`${eCur}_CAD`], 'CAD');
+    } else {
+      baseAmountText = '<span style="color:var(--os-text-warn);" title="Missing exchange rate">⚠️</span>';
+    }
+    // Audit trail: show the exact rate used and on which date.
+    const usedRate = (Number(e.fxRate) > 0) ? Number(e.fxRate) : _fxRateCache[`${eCur}_CAD`];
+    if (!isBase && usedRate > 0) {
+      baseAmountTitle = `1 ${eCur} = ${usedRate.toFixed(4)} CAD${e.date ? ` on ${e.date}` : ''}`;
+    }
+  }
+
+  const selectCell = showSelectCol
+    ? (eligibleIds.has(e.id)
+      ? `<td><input type="checkbox" ${on.change('toggleExpenseReimburseSelect', e.id, now('checked'))} ${_expReimburseSelection.has(e.id) ? 'checked' : ''}></td>`
+      : '<td></td>')
+    : '';
+  return { statusCell, actionCell, receiptCell, eCur, baseAmountText, baseAmountTitle, selectCell };
 }
 
 /**

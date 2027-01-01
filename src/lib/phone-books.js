@@ -52,7 +52,7 @@ function stockLine(book) {
  * sort:   'revenue' | 'sold' | 'title'
  * channelsOpen: whether the full channel table under the list is showing
  */
-export function phoneBooksHtml({ books = [], totals = {}, mix = [], sort = 'revenue', channelsOpen = false } = {}) {
+export function phoneBooksHtml(/** @type {{ books?: any[], totals?: Record<string, any>, mix?: any[], sort?: string, channelsOpen?: boolean }} */ { books = [], totals = {}, mix = [], sort = 'revenue', channelsOpen = false } = {}) {
   const sortKey = phoneBooksSortKey(sort);
   const sortLabel = PHONE_BOOK_SORTS.find((s) => s.key === sortKey).label;
   const nextLabel = PHONE_BOOK_SORTS.find((s) => s.key === nextPhoneBooksSort(sortKey)).label;

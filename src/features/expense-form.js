@@ -2,6 +2,7 @@
 import { BOOKS, states, activeBook, getState, getBook } from '../core/store.js';
 import { resetCategoryAutofill } from './tax-entries.js';
 import { notifyPublisherSubmission } from './sheets-bridge.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { dropFilesIntoInput, setDropzoneDrag } from '../lib/dropzone.js';
 import { followableUrl } from '../lib/receipt-links.js';
@@ -55,11 +56,11 @@ function renderExpFileList() {
   const list = $('exp-file-list'), dz = $('exp-dropzone'), title = $('exp-dropzone-title');
   const n = _expReceiptPicks.length;
   if (list) {
-    list.innerHTML = _expReceiptPicks.map((f, i) => `<div class="dz-file">
+    draw(list, _expReceiptPicks.map((f, i) => `<div class="dz-file">
       <div class="dz-thumb" aria-hidden="true">${/pdf/i.test(f.type || f.name) ? '📄' : '🧾'}</div>
       <div class="dz-fname" title="${escapeHtml(f.name)}">${n > 1 ? `${i + 1}. ` : ''}${escapeHtml(f.name)}</div>
       <button class="dz-remove" type="button" title="Remove this receipt" aria-label="Remove receipt ${escapeHtml(f.name)}" ${on.click('expFileClear', now('event'), i)}>×</button>
-    </div>`).join('');
+    </div>`).join(''));
   }
   if (dz) {
     dz.style.display = n >= MAX_RECEIPT_PICKS ? 'none' : 'flex';
@@ -222,50 +223,7 @@ async function _submitExpenseNow() {
     ? _expReceiptPicks.slice()
     : (fileInput && fileInput.files ? Array.from(fileInput.files) : []);
   const receiptRefs = [];
-  let anyCloud = false;
-  let lost = 0;
-  if (picks.length) {
-    const submitBtn = $('submit-exp-btn');
-    const oldText = submitBtn.textContent;
-    submitBtn.disabled = true;
-    for (let i = 0; i < picks.length; i++) {
-      if (!stillCurrent()) {
-        submitBtn.textContent = oldText;
-        submitBtn.disabled = false;
-        return;
-      }
-      const file = picks[i];
-      const of = picks.length > 1 ? ` ${i + 1} of ${picks.length}` : '';
-      if (window.IS_PUBLISHER) {
-        // Folder first, cloud as the safety net — same deal as the Tax Centre.
-        // A publisher on a machine with no folder connected used to lose the
-        // receipt here without a word.
-        submitBtn.textContent = `Saving receipt${of}…`;
-        const saved = await saveReceiptBestEffort(file, book.title, {
-          date, desc: finalDesc, cat, amount: rawAmount, currency: cur, book: book.title, index: i,
-        });
-        if (saved.ref) receiptRefs.push(saved.ref); else lost++;
-        if (saved.storage === 'cloud') anyCloud = true;
-      } else {
-        submitBtn.textContent = `Uploading receipt${of}…`;
-        try {
-          const url = await uploadReceiptToCloud(file, bookId);
-          if (url) { receiptRefs.push(url); anyCloud = true; } else lost++;
-        } catch (e) {
-          console.error(e);
-          lost++;
-        }
-      }
-    }
-    submitBtn.textContent = oldText; submitBtn.disabled = false;
-    if (lost) {
-      showToast(lost === picks.length
-        ? `⚠ ${picks.length > 1 ? 'The receipts' : 'The receipt'} could not be saved — logging the expense without ${picks.length > 1 ? 'them' : 'it'}`
-        : `⚠ ${lost} of ${picks.length} receipts could not be saved — logging the expense with the rest`, 'err', 5000);
-    } else if (anyCloud && window.IS_PUBLISHER) {
-      showToast('Receipt saved to the cloud — it moves to your folder when it\'s available', 'warn', 5000);
-    }
-  }
+  if (await saveReceipts({ bookId, cat, date, book, rawAmount, cur, stillCurrent, finalDesc, picks, receiptRefs })) return;
 
   // Store original payment info for ledger display
   const origAmount = rawAmount;
@@ -322,6 +280,55 @@ async function _submitExpenseNow() {
   resetCategoryAutofill('exp-cat', 'exp-cat-hint');
   expFileClear();
   $('exp-desc').focus();
+}
+
+/** Keeps each receipt. True when the book or account changed meanwhile. */
+async function saveReceipts({ bookId, cat, date, book, rawAmount, cur, stillCurrent, finalDesc, picks, receiptRefs }) {
+  let anyCloud = false;
+  let lost = 0;
+  if (picks.length) {
+    const submitBtn = $('submit-exp-btn');
+    const oldText = submitBtn.textContent;
+    submitBtn.disabled = true;
+    for (let i = 0; i < picks.length; i++) {
+      if (!stillCurrent()) {
+        submitBtn.textContent = oldText;
+        submitBtn.disabled = false;
+        return true;
+      }
+      const file = picks[i];
+      const of = picks.length > 1 ? ` ${i + 1} of ${picks.length}` : '';
+      if (window.IS_PUBLISHER) {
+        // Folder first, cloud as the safety net — same deal as the Tax Centre.
+        // A publisher on a machine with no folder connected used to lose the
+        // receipt here without a word.
+        submitBtn.textContent = `Saving receipt${of}…`;
+        const saved = await saveReceiptBestEffort(file, book.title, {
+          date, desc: finalDesc, cat, amount: rawAmount, currency: cur, book: book.title, index: i,
+        });
+        if (saved.ref) receiptRefs.push(saved.ref); else lost++;
+        if (saved.storage === 'cloud') anyCloud = true;
+      } else {
+        submitBtn.textContent = `Uploading receipt${of}…`;
+        try {
+          const url = await uploadReceiptToCloud(file, bookId);
+          if (url) { receiptRefs.push(url); anyCloud = true; } else lost++;
+        } catch (e) {
+          console.error(e);
+          lost++;
+        }
+      }
+    }
+    submitBtn.textContent = oldText; submitBtn.disabled = false;
+    if (lost) {
+      showToast(lost === picks.length
+        ? `⚠ ${picks.length > 1 ? 'The receipts' : 'The receipt'} could not be saved — logging the expense without ${picks.length > 1 ? 'them' : 'it'}`
+        : `⚠ ${lost} of ${picks.length} receipts could not be saved — logging the expense with the rest`, 'err', 5000);
+    } else if (anyCloud && window.IS_PUBLISHER) {
+      showToast('Receipt saved to the cloud — it moves to your folder when it\'s available', 'warn', 5000);
+    }
+  }
+  return false;
 }
 
 // Save picked files as receipts for an expense already logged. Folder first
@@ -444,11 +451,11 @@ function _renderExpenseReceiptsModal() {
   const body = $('exp-receipts-list'), sub = $('exp-receipts-sub'), addBtn = $('exp-receipts-add-btn');
   const exp = (getState().expenses || []).find(x => x.id === _openReceiptsExpenseId);
   if (!body) return;
-  if (!exp) { body.innerHTML = '<div class="empty-state">This expense is no longer in the ledger.</div>'; return; }
+  if (!exp) { draw(body, '<div class="empty-state">This expense is no longer in the ledger.</div>'); return; }
   if (sub) sub.textContent = `${exp.desc || 'Expense'} · ${fmtD(exp.date) ?? ''} · ${fmt(exp.origAmount ?? exp.amount, exp.origCurrency || exp.currency)}`;
   const refs = receiptRefsOf(exp);
   if (addBtn) addBtn.disabled = refs.length >= MAX_RECEIPT_PICKS;
-  body.innerHTML = refs.length ? refs.map((r, i) => {
+  draw(body, refs.length ? refs.map((r, i) => {
     const name = receiptRefName(r);
     const open = isLocalReceipt(r)
       ? `<button type="button" class="btn sm" ${on.click('viewLocalReceipt', localRefPath(r))}>Open</button>`
@@ -458,7 +465,7 @@ function _renderExpenseReceiptsModal() {
       <div class="exp-receipt-name"><strong>${refs.length > 1 ? `${i + 1}. ` : ''}${escapeHtml(name)}</strong><span>${isLocalReceipt(r) ? 'In your receipts folder' : (isOurCloudReceipt(r) ? 'Saved in the cloud' : 'Linked file')}</span></div>
       <div class="exp-receipt-actions">${open}<button type="button" class="btn sm danger-btn" ${on.click('removeReceiptFromExpense', i)} aria-label="Remove receipt ${escapeHtml(name)}">Remove</button></div>
     </div>`;
-  }).join('') : '<div class="exp-receipts-empty">No receipts on this expense yet.</div>';
+  }).join('') : '<div class="exp-receipts-empty">No receipts on this expense yet.</div>');
   _hydrateReceiptThumbs(body);
 }
 

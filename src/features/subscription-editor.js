@@ -1,6 +1,7 @@
 /** Adding or changing a subscription, with its price changes over time. */
 import { now, on } from '../lib/actions.js';
 import { TC_CATEGORIES } from './tax-entries.js';
+import { draw } from '../lib/draw.js';
 import { openM, closeM, confirmDialog } from '../lib/modal.js';
 import { escapeHtml } from '../lib/html.js';
 import { fmt, setSelectCurrency } from '../lib/money.js';
@@ -68,9 +69,9 @@ function _tcRenderRateRows(list) {
   const wrap = $('rec-edit-rates');
   if (!wrap) return;
   const rows = Array.isArray(list) ? list : [];
-  wrap.innerHTML = rows.length
+  draw(wrap, rows.length
     ? rows.map(r => _tcRateRowHtml(r)).join('')
-    : `<div class="rec-rate-empty">No price changes — the amount above applies to every charge.</div>`;
+    : `<div class="rec-rate-empty">No price changes — the amount above applies to every charge.</div>`);
 }
 
 /** Read the rows exactly as typed, blanks included, for validation and redraws. */
@@ -132,7 +133,7 @@ function openRecurringEditor(id = '', focus = '', prefill = null) {
 
   const catSel = $('rec-edit-cat');
   if (catSel) {
-    catSel.innerHTML = TC_CATEGORIES.map(c => `<option value="${c.replace(/"/g, '&quot;')}">${c}</option>`).join('');
+    draw(catSel, TC_CATEGORIES.map(c => `<option value="${c.replace(/"/g, '&quot;')}">${c}</option>`).join(''));
     // A record saved under a category that has since been retired keeps it
     // rather than being silently reassigned to Other on the next save.
     if (sub?.cat && !TC_CATEGORIES.includes(sub.cat)) {
@@ -142,8 +143,8 @@ function openRecurringEditor(id = '', focus = '', prefill = null) {
   }
   const freqSel = $('rec-edit-freq');
   if (freqSel) {
-    freqSel.innerHTML = RECURRING_FREQUENCIES
-      .map(f => `<option value="${f.id}">${f.label}</option>`).join('');
+    draw(freqSel, RECURRING_FREQUENCIES
+      .map(f => `<option value="${f.id}">${f.label}</option>`).join(''));
     freqSel.value = sub?.frequency || 'monthly';
   }
 
@@ -171,9 +172,9 @@ function openRecurringEditor(id = '', focus = '', prefill = null) {
   if (saveBtn) saveBtn.textContent = id ? 'Save changes' : 'Add subscription';
   const histEl = $('rec-edit-history');
   if (histEl) {
-    histEl.innerHTML = sub
+    draw(histEl, sub
       ? `Posted ${_tcRecurringChargeCount(sub)} charge(s) so far · last period logged: ${escapeHtml(sub.lastInjected || 'none')}`
-      : 'Charges are posted to the ledger automatically, from the start date onward.';
+      : 'Charges are posted to the ledger automatically, from the start date onward.');
   }
 
   openM('rec-edit');
@@ -205,7 +206,7 @@ function updateRecurringPreview() {
   const amountLbl = $('rec-edit-amount-label');
   if (amountLbl) amountLbl.textContent = draft.rateChanges.length ? 'Starting amount' : 'Amount per period';
   if (!draft.amount || !draft.startDate) {
-    el.innerHTML = '<span class="rec-dim">Enter an amount and a start date to see the running cost.</span>';
+    draw(el, '<span class="rec-dim">Enter an amount and a start date to see the running cost.</span>');
     return;
   }
   const rate = draft.currency === baseCurrency ? 1 : Number(_fxRateCache[`${draft.currency}_${baseCurrency}`]) || 0;
@@ -255,8 +256,8 @@ function updateRecurringPreview() {
       ? `<div class="rec-preview-sched"><span class="rec-dim">No further charges on this schedule.</span></div>`
       : '';
 
-  el.innerHTML = `<div class="rec-preview-money">${money}</div>
-    <div class="rec-preview-when">${escapeHtml(frequencyLabel(draft.frequency))} · ${when}</div>${changeLine}${scheduleLine}${backfill}`;
+  draw(el, `<div class="rec-preview-money">${money}</div>
+    <div class="rec-preview-when">${escapeHtml(frequencyLabel(draft.frequency))} · ${when}</div>${changeLine}${scheduleLine}${backfill}`);
 }
 
 /** Read the editor fields into a subscription-shaped draft. */

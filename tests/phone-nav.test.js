@@ -6,6 +6,7 @@ import { beforeEach, expect, test } from 'vitest';
 import { copiesOnHand as copiesOnHandFn, salesForDay as salesForDayFn, unsentSalesForDay as unsentSalesForDayFn } from '../src/lib/today-summary.js';
 import { PUBLISHER_ONLY_TABS } from '../src/lib/help-guide.js';
 import { callList, calls, on, pageOpenedBy, pressPasses } from '../src/lib/actions.js';
+import { draw } from '../src/lib/draw.js';
 import { moreIconFor, moreIconHtml } from '../src/lib/more-icons.js';
 import { storesOwedTotals, moneyTotalText } from '../src/lib/money-totals.js';
 import { extractDecl } from './helpers/extract-decl.js';
@@ -22,7 +23,7 @@ const codeOf = (file) => read(file).replace(/^import [\s\S]*?;\n/gm, '').replace
 // whole app (which needs Firebase).
 const moreSheet = codeOf('features/more-sheet.js');
 // renderBookChips lives with the book switcher; the side menu only calls it.
-const api = new Function('exposeToPage', 'renderBookChips', 'moreIconFor', 'moreIconHtml', 'pageOpenedBy', 'pressPasses', `${moreSheet}; startMoreSheet(); return { openMoreSheet, closeMoreSheet, syncMoreNavState, refreshMoreDot };`);
+const api = new Function('exposeToPage', 'renderBookChips', 'moreIconFor', 'moreIconHtml', 'pageOpenedBy', 'pressPasses', 'draw', `${moreSheet}; startMoreSheet(); return { openMoreSheet, closeMoreSheet, syncMoreNavState, refreshMoreDot };`);
 let chipCalls = [];
 const renderBookChips = (container, opts) => chipCalls.push({ container, opts });
 
@@ -31,7 +32,7 @@ beforeEach(() => {
   document.body.innerHTML = html.slice(html.indexOf('<body'), html.lastIndexOf('</body>')).replace(/^<body[^>]*>/, '');
   chipCalls = [];
   window.matchMedia = (q) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} });
-  nav = api(() => {}, renderBookChips, moreIconFor, moreIconHtml, pageOpenedBy, pressPasses);
+  nav = api(() => {}, renderBookChips, moreIconFor, moreIconHtml, pageOpenedBy, pressPasses, draw);
 });
 
 const moreLabels = () => [...document.querySelectorAll('#more-sheet-body .snav:not([hidden]) .snav-label')].map((n) => n.textContent);
@@ -112,10 +113,10 @@ test('Today gives selling, orders, tasks and receipt capture a real button', () 
 function todayApi({ activeBook, renderOrders = () => {}, books = {}, states = {}, syncQueue = [], lastSavedHashes = {} }) {
   const src = codeOf('features/today-page.js') + '; return { renderTodayHub, renderTodaySoFar };';
   const sync = [];
-  const api = new Function('$', 'activeBook', 'renderOrders', 'BOOKS', 'states', 'getBookCurrencyCode', 'copiesOnHand', 'salesForDay', 'today', 'fairTotalsText', 'renderFairSyncPill', 'escapeHtml', 'isTestBook', 'fmtWhole', 'renderBookChips', 'unsentSalesForDay', 'syncQueue', 'lastSavedHashes', 'storesOwedTotals', 'moneyTotalText', 'renderTodayBento', 'taxDatesFeature', 'on', 'callList', src)(
+  const api = new Function('$', 'activeBook', 'renderOrders', 'BOOKS', 'states', 'getBookCurrencyCode', 'copiesOnHand', 'salesForDay', 'today', 'fairTotalsText', 'renderFairSyncPill', 'escapeHtml', 'isTestBook', 'fmtWhole', 'renderBookChips', 'unsentSalesForDay', 'syncQueue', 'lastSavedHashes', 'storesOwedTotals', 'moneyTotalText', 'renderTodayBento', 'taxDatesFeature', 'on', 'callList', 'draw', src)(
     (id) => document.getElementById(id), activeBook, renderOrders, books, states, (b) => normalizeCurrencyCode(b?.currency, 'CAD'),
     copiesOnHandFn, salesForDayFn, () => '2026-10-08', (t) => Object.entries(t).map(([c, a]) => `${c} ${a.toFixed(2)}`).join(' + '), () => sync.push(1), (v) => String(v).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`),
-    (b) => !!b?.isTest, (v, c) => `${c}${Math.round(v)}`, () => {}, unsentSalesForDayFn, syncQueue, lastSavedHashes, storesOwedTotals, moneyTotalText, () => {}, { module: () => null }, on, callList);
+    (b) => !!b?.isTest, (v, c) => `${c}${Math.round(v)}`, () => {}, unsentSalesForDayFn, syncQueue, lastSavedHashes, storesOwedTotals, moneyTotalText, () => {}, { module: () => null }, on, callList, draw);
   return { ...api, sync };
 }
 

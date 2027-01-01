@@ -2,6 +2,7 @@
 // country lists, the connection line at the top and the four steps.
 import { resolveCanadaPostEnvironment } from '../lib/carriers/canadapost.js';
 import { countryOptions } from '../lib/countries.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { isShippoTestKey } from '../lib/website-link.js';
 import { TAX_CENTER } from '../core/tax-book.js';
@@ -148,13 +149,13 @@ export function renderShippingHealthStrip() {
     const pill = (ok, text, toneIfOk = 'green', glyphIfOk = '✓') =>
       `<span class="pill ${ok ? toneIfOk : 'gray'} sm">${ok ? glyphIfOk : '○'} ${escapeHtml(text)}</span>`;
 
-    strip.innerHTML = [
+    draw(strip, [
       pill(connected.canadapost, cpLabel, cpEnv.isTest ? 'gold' : 'green', cpEnv.isTest ? '●' : '✓'),
       pill(connected.shippo, shippoLabel, isShippoTestKey(shippoKey) ? 'gold' : 'green', isShippoTestKey(shippoKey) ? '●' : '✓'),
       pill(connected.chitchats, ccLabel, settings.ccTestMode ? 'gold' : 'green', settings.ccTestMode ? '●' : '✓'),
       pill(!!zonosKey, zonosLabel, 'green', '✓'),
       pill(hasSheets, relayLabel, 'green', '✓'),
-    ].join('');
+    ].join(''));
   }
 }
 
@@ -184,7 +185,7 @@ export function renderShippingWalkthroughSteps() {
     { num: 4, label: 'Buy & Print', sub: bought ? (_lastBoughtLabelState.trackingNumber || 'Label ready') : 'Select a rate', done: bought },
   ];
   const currentIdx = steps.findIndex(s => !s.done);
-  host.innerHTML = steps.map((s, i) => {
+  draw(host, steps.map((s, i) => {
     const cls = s.done ? 'is-done' : (i === currentIdx ? 'is-active' : '');
     return `<button type="button" class="ship-step ${cls}" data-action="ship.jumpStep" data-step="${s.num}">
       <span class="ship-step-num tnum">${s.done ? '✓' : s.num}</span>
@@ -193,5 +194,5 @@ export function renderShippingWalkthroughSteps() {
         <span class="ship-step-sub">${escapeHtml(s.sub)}</span>
       </span>
     </button>`;
-  }).join('');
+  }).join(''));
 }

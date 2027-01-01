@@ -23,7 +23,7 @@ function bookStripTemplate() {
   // The strip template, from the `return` that opens it to the map terminator.
   const start = mainJs.indexOf('return `<div class="book-strip"');
   expect(start).toBeGreaterThan(-1);
-  const end = mainJs.indexOf("}).join('');", start);
+  const end = mainJs.indexOf("}).join('')", start);
   expect(end).toBeGreaterThan(start);
   return mainJs.slice(start, end);
 }

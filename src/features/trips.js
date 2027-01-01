@@ -2,6 +2,7 @@
 import { storageGet, storageSet } from '../data/device.js';
 import { now, on } from '../lib/actions.js';
 import { _tcOpenTripName } from './tax-entries.js';
+import { draw } from '../lib/draw.js';
 import { openM, closeM, confirmDialog } from '../lib/modal.js';
 import { escapeHtml } from '../lib/html.js';
 import { fmt } from '../lib/money.js';
@@ -99,7 +100,7 @@ function tcRenderQuickTripChips() {
     </button>`;
   }).join('');
 
-  chipsContainer.innerHTML = chipsHtml;
+  draw(chipsContainer, chipsHtml);
 }
 
 function tcUpdateTripSelectedPreview() {
@@ -120,16 +121,16 @@ function tcUpdateTripSelectedPreview() {
 
   if (tripInfo) {
     preview.style.display = 'flex';
-    preview.innerHTML = `
+    draw(preview, `
       <span>✈ <b>Active Trip:</b> ${escapeHtml(val)} &bull; ${tripInfo.count} expense${tripInfo.count === 1 ? '' : 's'} logged (<span style="color:var(--os-dot-bad);font-weight:700;">-${fmt(tripInfo.total, baseCurrency)}</span>)</span>
       <button class="clear-btn" type="button" ${on.click('tcClearSelectedTrip', 'tc-exp-trip')} title="Clear trip assignment">✕ Clear</button>
-    `;
+    `);
   } else {
     preview.style.display = 'flex';
-    preview.innerHTML = `
+    draw(preview, `
       <span>✨ <b>New Trip:</b> ${escapeHtml(val)} (will be created on save)</span>
       <button class="clear-btn" type="button" ${on.click('tcClearSelectedTrip', 'tc-exp-trip')} title="Clear trip assignment">✕ Clear</button>
-    `;
+    `);
   }
 }
 
@@ -199,7 +200,7 @@ function tcFilterTripDropdown(inputId) {
     html = `<div style="padding:10px 12px;font-size:13px;color:var(--os-muted);text-align:center;">No existing trips. Type a name to create one!</div>`;
   }
 
-  menu.innerHTML = html;
+  draw(menu, html);
   menu.classList.add('is-open');
 }
 
@@ -449,13 +450,39 @@ function _tcRenderTripsPanel(selectedYear, baseCurrency) {
     .sort((a, b) => b.total - a.total);
 
   // Render Stats Bar
+  drawTripStats(baseCurrency, statsBar, tripList);
+
+  // Render Visual Cards Grid
+  drawTripCards(baseCurrency, cardsGrid, tripList);
+
+  // Render Table View
+    if (tripBody) {
+    draw(tripBody, tripList.map(t => `
+        <tr ${on.click('showTripDetail', now('data.trip'))} data-trip="${escapeHtml(t.name)}" style="cursor:pointer;" title="Click to view ${t.count} expense${t.count === 1 ? '' : 's'}">
+          <td style="color:var(--os-ink);text-decoration:underline;">✈ ${escapeHtml(t.name)}</td>
+          <td class="r tnum">${t.count}</td>
+          <td class="r tnum" style="font-weight:bold;color:var(--os-text-bad);">${t.count === 0 ? '<span style="color:var(--os-muted);font-weight:600;">Planned</span>' : `- ${fmt(t.total, baseCurrency)}`}</td>
+        </tr>
+    `).join('') || `<tr><td colspan="3"><div class="empty-state" style="padding:16px;"><span aria-hidden="true" style="font-size:20px;display:block;margin-bottom:4px;">✈</span><strong>No trips logged yet</strong><div style="font-size:12.5px;color:var(--os-muted);margin-top:2px;">Press <b>✈ New trip</b> above to create one.</div></div></td></tr>`);
+  }
+
+  // Sync current view mode toggle button states
+  tcSetTripsView(_tcTripsViewMode);
+
+  // Render quick chips for expense logger input
+  tcRenderQuickTripChips();
+  tcUpdateTripSelectedPreview();
+}
+
+/** The totals at the top. */
+function drawTripStats(baseCurrency, statsBar, tripList) {
   if (statsBar) {
     const totalTrips = tripList.length;
     const totalSpent = sumMoney(tripList, t => t.total);
     const topTrip = tripList[0];
     const avgSpent = totalTrips > 0 ? totalSpent / totalTrips : 0;
 
-    statsBar.innerHTML = `
+    draw(statsBar, `
       <div class="tc-trip-stat-card">
         <div class="tc-trip-stat-val">${totalTrips}</div>
         <div class="tc-trip-stat-lbl">Active Business Trips</div>
@@ -472,13 +499,15 @@ function _tcRenderTripsPanel(selectedYear, baseCurrency) {
         <div class="tc-trip-stat-val">${fmt(avgSpent, baseCurrency)}</div>
         <div class="tc-trip-stat-lbl">Average Spend per Trip</div>
       </div>
-    `;
+    `);
   }
+}
 
-  // Render Visual Cards Grid
+/** A card for each trip. */
+function drawTripCards(baseCurrency, cardsGrid, tripList) {
   if (cardsGrid) {
     if (tripList.length === 0) {
-      cardsGrid.innerHTML = `
+      draw(cardsGrid, `
         <div class="empty-state tc-trip-empty-state" style="grid-column:1/-1;">
           <div class="e-icon" aria-hidden="true">✈</div>
           <strong style="font-size:14px;font-weight:700;color:var(--os-ink);margin-bottom:4px;display:block;">No Business Trips Logged Yet</strong>
@@ -488,9 +517,9 @@ function _tcRenderTripsPanel(selectedYear, baseCurrency) {
             <span>Create your first trip</span>
           </button>
         </div>
-      `;
+      `);
     } else {
-      cardsGrid.innerHTML = tripList.map(t => {
+      draw(cardsGrid, tripList.map(t => {
         const catEntries = Object.entries(t.categories);
         const catSegs = catEntries.map(([cat, amt]) => {
           const pct = t.total > 0 ? ((amt / t.total) * 100).toFixed(1) : '0.0';
@@ -548,27 +577,9 @@ function _tcRenderTripsPanel(selectedYear, baseCurrency) {
             </div>
           </div>
         `;
-      }).join('');
+      }).join(''));
     }
   }
-
-  // Render Table View
-    if (tripBody) {
-    tripBody.innerHTML = tripList.map(t => `
-        <tr ${on.click('showTripDetail', now('data.trip'))} data-trip="${escapeHtml(t.name)}" style="cursor:pointer;" title="Click to view ${t.count} expense${t.count === 1 ? '' : 's'}">
-          <td style="color:var(--os-ink);text-decoration:underline;">✈ ${escapeHtml(t.name)}</td>
-          <td class="r tnum">${t.count}</td>
-          <td class="r tnum" style="font-weight:bold;color:var(--os-text-bad);">${t.count === 0 ? '<span style="color:var(--os-muted);font-weight:600;">Planned</span>' : `- ${fmt(t.total, baseCurrency)}`}</td>
-        </tr>
-    `).join('') || `<tr><td colspan="3"><div class="empty-state" style="padding:16px;"><span aria-hidden="true" style="font-size:20px;display:block;margin-bottom:4px;">✈</span><strong>No trips logged yet</strong><div style="font-size:12.5px;color:var(--os-muted);margin-top:2px;">Press <b>✈ New trip</b> above to create one.</div></div></td></tr>`;
-  }
-
-  // Sync current view mode toggle button states
-  tcSetTripsView(_tcTripsViewMode);
-
-  // Render quick chips for expense logger input
-  tcRenderQuickTripChips();
-  tcUpdateTripSelectedPreview();
 }
 
 export {

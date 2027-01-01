@@ -353,7 +353,7 @@ export function normalizeBillToPerson(fields) {
 // different field names — everything downstream reads these keys and nothing
 // else, and a person's own name is the contact, so `storeContact` stays empty
 // rather than printing the same name twice on the invoice.
-export function billToPayload(mode, { store, person } = {}) {
+export function billToPayload(mode, /** @type {{ store?: any, person?: any }} */ { store, person } = {}) {
   if (invoiceBillToMode({ billTo: mode }) === BILL_TO_PERSON) {
     const p = normalizeBillToPerson(person);
     return {
@@ -475,7 +475,7 @@ export function invoiceHasLineDiscounts(items) {
 // invoice-wide discount, then tax on what is left. A flat discount can never
 // exceed the subtotal — a bill showing "−€80" against €50 of books is wrong
 // even if the total is clamped to zero underneath it.
-export function computeInvoiceTotals({ items, discountType, discountValue, taxRate } = {}) {
+export function computeInvoiceTotals(/** @type {{ items?: any, discountType?: any, discountValue?: any, taxRate?: any }} */ { items, discountType, discountValue, taxRate } = {}) {
   let subtotal = 0;
   for (const it of (items || [])) subtotal += invoiceLineAmount(it);
   subtotal = round2(subtotal);

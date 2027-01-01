@@ -60,7 +60,7 @@ function looksLikeNetworkFailure(message) {
  * fifteen minutes of a publisher's day. Everything else is likelier than not to
  * be a connection that came back on its own.
  */
-export function classifyIntegrationFailure({ status, message } = {}) {
+export function classifyIntegrationFailure(/** @type {{ status?: any, message?: any }} */ { status, message } = {}) {
   const code = Number(status);
   const text = clean(message);
 
@@ -106,7 +106,7 @@ function normalizeState(state) {
  * loud, and resetting it every round is how a card starts reappearing every
  * five minutes.
  */
-export function recordFailure(state, { at = Date.now(), error } = {}) {
+export function recordFailure(state, /** @type {{ at?: any, error?: any }} */ { at = Date.now(), error } = {}) {
   const prior = normalizeState(state);
   const verdict = classifyIntegrationFailure({
     status: error?.status,
@@ -169,7 +169,7 @@ export function shouldAnnounceFailure(state) {
  * once — show only what the publisher could not otherwise know — carries over
  * here verbatim rather than being restated in different words.
  */
-export function describeIntegrationHealth({
+export function describeIntegrationHealth(/** @type {{ label?: string, state?: import('../types/ledger').BookState, online?: boolean, configured?: boolean, now?: any }} */ {
   label = 'This service',
   state,
   online = true,

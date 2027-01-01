@@ -16,7 +16,8 @@ const INSTRUCTION_PATTERNS = [
 const daysApart = (a, b) => (Date.parse(a) - Date.parse(b)) / 86400000;
 const isIsoDay = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) && Number.isFinite(Date.parse(String(v)));
 
-/** Normalizes a saved goal with deadline, priority, book/store filters, success condition, and follow-up date. */
+/** Normalizes a saved goal with deadline, priority, book/store filters, success condition, and follow-up date.
+ * @returns {Record<string, any>} */
 export function normalizeGoal(raw = {}) {
   const priority = ['normal', 'high', 'urgent'].includes(raw.priority) ? raw.priority : 'normal';
   const cadence = ['daily', 'weekly', 'monthly'].includes(raw.cadence) ? raw.cadence : 'weekly';
@@ -176,7 +177,7 @@ export function buildCoverageReport({
  * Stops immediately if `signal.aborted` or `isCancelled()` is true — remaining
  * steps never run.
  */
-export async function resumeInvestigation(task, steps, runStep, { signal = null, isCancelled = () => false, onSave = async () => {} } = {}) {
+export async function resumeInvestigation(task, steps, runStep, /** @type {{ signal?: AbortSignal, isCancelled?: (...args: any[]) => any, onSave?: (...args: any[]) => any }} */ { signal = null, isCancelled = () => false, onSave = async () => {} } = {}) {
   const verifiedSteps = Array.isArray(task?.verifiedSteps) ? [...task.verifiedSteps] : [];
   const doneIds = new Set(verifiedSteps.map((s) => s.id));
   const current = { ...task, verifiedSteps, status: 'Investigating' };

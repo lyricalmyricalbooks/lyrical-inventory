@@ -1,5 +1,6 @@
 /** The Email receipts window: pasting or dropping an email, the receipts waiting for a look, and filing them as expenses. */
 import { hasBackend } from '../lib/cloud-api.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { mergeReceiptDrafts, needsReceiptAmount } from '../lib/receipt-drafts.js';
 import { filterDismissedReceipts } from '../lib/receipt-dismissals.js';
@@ -165,12 +166,12 @@ function _renderEmailReceiptFiles() {
   const files = Array.from(input.files || []);
   const size = bytes => bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
   const icon = file => /pdf/i.test(file.type) || /\.pdf$/i.test(file.name) ? '📄' : /^image\//.test(file.type) ? '🖼️' : '✉️';
-  list.innerHTML = files.map((file, index) => `<li class="email-file-chip">
+  draw(list, files.map((file, index) => `<li class="email-file-chip">
       <span class="email-file-chip-icon" aria-hidden="true">${icon(file)}</span>
       <span class="email-file-chip-name" title="${escapeHtml(file.name)}">${escapeHtml(file.name)}</span>
       <span class="email-file-chip-size">${size(file.size)}</span>
       <button type="button" class="email-file-chip-x" data-remove-file="${index}" aria-label="Remove ${escapeHtml(file.name)}">✕</button>
-    </li>`).join('');
+    </li>`).join(''));
   screens._updateEmailExtractButtonLabel();
 }
 
@@ -600,6 +601,11 @@ export function renderEmailReceiptDrafts(receipts) {
   // addEventListener here would stack a fresh copy on every render.
   if (wrap.dataset.erdWired === '1') return;
   wrap.dataset.erdWired = '1';
+  watchDraftFields(wrap);
+}
+
+/** Keeps each draft in step with what is typed. */
+function watchDraftFields(wrap) {
   wrap.addEventListener('change', (ev) => {
     const el = ev.target;
     if (!el || !el.getAttribute) return;
@@ -956,43 +962,12 @@ export async function _fileReceiptDrafts(drafts, { fallbackCat = 'Other', attach
   // Save attached files best-effort (folder, else cloud). One slot per attached
   // file, left blank when a save fails, so a slot number always means the same
   // file and a failure doesn't shift every later draft onto its neighbour's.
-  const savedReceiptPaths = attachedFiles.map(() => '');
-  for (let i = 0; i < attachedFiles.length; i++) {
-    try {
-      const ownerDraft = drafts.find(d => _pastedDraftFileIndex(d) === i) || drafts[i] || drafts[0];
-      const fileMeta = ownerDraft ? {
-        date: ownerDraft.date || today(),
-        vendor: ownerDraft.vendor || '',
-        desc: ownerDraft.description || ownerDraft.vendor || 'Email receipt',
-        cat: EXPENSE_CATEGORIES.includes(ownerDraft.category) ? ownerDraft.category : fallbackCat,
-        amount: Number(ownerDraft.amount || 0),
-        currency: (ownerDraft.currency || baseCur).toUpperCase(),
-        index: i,
-      } : null;
-      const saved = await saveReceiptBestEffort(attachedFiles[i], 'email-imports', fileMeta);
-      savedReceiptPaths[i] = saved.ref || '';
-    } catch (_) { /* leave this slot blank */ }
-  }
-  const attachedLost = attachedFiles.length - savedReceiptPaths.filter(Boolean).length;
+  const { savedReceiptPaths, attachedLost } = await saveAttachedFiles({ drafts, fallbackCat, attachedFiles, baseCur });
 
   // Look up each foreign draft's rate for ITS OWN date up front (in parallel,
   // once per distinct currency+date) — an emailed invoice is usually weeks old,
   // and the CAD value belongs to the day it was spent, as on the manual form.
-  const baseCurUp = (TAX_CENTER.settings?.baseCurrency || 'CAD').toUpperCase();
-  const datedRates = new Map();
-  const rateKeyOf = (cur, date) => `${cur}|${date}`;
-  const ratePairs = new Map();
-  drafts.forEach(d => {
-    const cur = (d.currency || baseCurUp).toUpperCase();
-    if (cur === baseCurUp) return;
-    const date = d.date || today();
-    ratePairs.set(rateKeyOf(cur, date), [cur, date]);
-  });
-  if (ratePairs.size) {
-    await Promise.all([...ratePairs].map(async ([key, [cur, date]]) => {
-      datedRates.set(key, await resolveExpenseRate(cur, date, baseCurUp).catch(() => 0));
-    }));
-  }
+  const { datedRates, rateKeyOf } = await ratesForDrafts(drafts);
 
   // Bring the books up to date first — another device may have posted (or
   // counted early) a subscription charge since this one last looked, and the
@@ -1003,12 +978,10 @@ export async function _fileReceiptDrafts(drafts, { fallbackCat = 'Other', attach
   const expensesBefore = JSON.parse(JSON.stringify(TAX_CENTER.businessExpenses || []));
   const recurringBefore = Array.isArray(TAX_CENTER.recurring) ? JSON.parse(JSON.stringify(TAX_CENTER.recurring)) : undefined;
 
-  let imported = 0, skippedDup = 0, relinked = 0, importedNeedsAmount = 0;
-  let attached = 0, shippoAttached = 0, countedEarly = 0, attachFailed = 0;
+  const run = { imported: 0, skippedDup: 0, relinked: 0, importedNeedsAmount: 0, attached: 0, shippoAttached: 0, countedEarly: 0, attachFailed: 0, draftIdx: 0 };
   // Receipts that fit two subscriptions equally well wait for the owner to
   // say which — filing either way could count a cost twice or not at all.
   const held = [];
-  let draftIdx = 0;
   const gmailSavedByMsg = {}; // msgId → [saved local:// paths] for that email
   // ⚡ Bolt Optimization: build the ledger index once instead of letting
   // _findDuplicateExpense fall back to an O(businessExpenses) linear scan on
@@ -1036,80 +1009,12 @@ export async function _fileReceiptDrafts(drafts, { fallbackCat = 'Other', attach
       currency,
     };
 
-    let cachedEmail = (item.msgId && typeof mail.contents !== 'undefined') ? mail.contents[item.msgId] : null;
-    if (typeof isShippoInvoiceReceipt === 'function' && isShippoInvoiceReceipt(item, cachedEmail) && item.shippoMode !== 'separate') {
-      if (!cachedEmail && item.msgId && hasBackend('gmail', typeof sheetsUrl === 'string' ? sheetsUrl : '') && typeof _fetchEmailContent === 'function' && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
-        try {
-          const signal = typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined;
-          cachedEmail = await _fetchEmailContent(item.msgId, signal);
-          if (cachedEmail?.date && !item.emailDate) item.emailDate = cachedEmail.date;
-        } catch (_) { /* best-effort hydration for Shippo matching */ }
-      }
-      const fxForMatch = currency === baseCur
-        ? 1
-        : (datedRates.get(rateKeyOf(currency, item.date || today())) || 0);
-      const match = matchShippoReceiptDraftToExpenses(TAX_CENTER.businessExpenses || [], item, cachedEmail, { fxRate: fxForMatch });
-      if (match.kind === 'already-attached') {
-        skippedDup++;
-        draftIdx++;
-        continue;
-      }
-      if (match.kind === 'hold') {
-        item._attachError = match.reason === 'ambiguous'
-          ? 'This Shippo receipt could match more than one shipping label from around that day. Pick the label(s) below or choose “A separate Shippo charge”.'
-          : match.reason === 'amount-mismatch'
-            ? 'This Shippo receipt amount does not match the shipping label(s) from around that day. Pick the label(s) below or choose “A separate Shippo charge”.'
-            : 'No matching Shippo shipping label was found in your books yet. Sync Shippo labels, pick a label, or choose “A separate Shippo charge”.';
-        held.push(item);
-        continue;
-      }
-      const receiptFiles = await _saveDraftReceiptFiles(item, {
-        gmailSavedByMsg,
-        savedReceiptPaths,
-        draftIdx,
-        meta: { ...meta, vendor: 'Shippo', cat: 'Shipping & Postage' },
-        pastedText,
-      });
-      draftIdx++;
-      if (!receiptFiles.length) {
-        item._attachError = 'Could not save the receipt file locally or to cloud storage. Unlock your folder or reconnect and try again.';
-        held.push(item);
-        attachFailed++;
-        continue;
-      }
-      delete item._attachError;
-      await _attachShippoEmailToMatchedExpenses(match.expenses, receiptFiles, match);
-      attached++;
-      shippoAttached++;
-      continue;
-    }
+    if (await fileShippoInvoice({ pastedText, baseCur, savedReceiptPaths, datedRates, rateKeyOf, run, held, gmailSavedByMsg, item, currency, meta })) continue;
 
     // A receipt for a charge a subscription already counts is that charge's
     // proof, not an expense of its own. A paused subscription's receipt is
     // filed as usual: nothing in the books counts it.
-    const subMatch = _subscriptionMatch({ ...item, currency });
-    if (subMatch && !subMatch.match.paused) {
-      if (subMatch.match.covered) { skippedDup++; draftIdx++; continue; }
-      // Which subscription, and what the receipt is, are the owner's to say.
-      const choice = subMatch.ambiguous ? '' : _subscriptionAnswer(item, subMatch.match, amount);
-      if (!choice) { held.push(item); continue; }
-      const receiptFiles = await _saveDraftReceiptFiles(item, { gmailSavedByMsg, savedReceiptPaths, draftIdx, meta, pastedText });
-      draftIdx++;
-      if (!receiptFiles.length) {
-        item._attachError = 'Could not save the receipt file locally or to cloud storage. Unlock your folder or reconnect and try again.';
-        held.push(item);
-        attachFailed++;
-        continue;
-      }
-      delete item._attachError;
-      const kept = _keepReceiptWithSubscription(item, subMatch.match, { currency, amount, receiptFiles, choice });
-      if (kept === 'attached') { attached++; continue; }
-      if (kept === 'counted') { countedEarly++; continue; }
-      // The charge changed while the files were saving (a sync landed). Leave
-      // the receipt waiting rather than guess: the next look matches it afresh.
-      held.push(item);
-      continue;
-    }
+    if (await fileSubscriptionReceipt({ pastedText, savedReceiptPaths, run, held, gmailSavedByMsg, item, currency, amount, meta })) continue;
 
     // If this draft matches an existing expense that already has a receipt,
     // there's nothing to do. If it matches one that has NO receipt yet, fall
@@ -1117,19 +1022,19 @@ export async function _fileReceiptDrafts(drafts, { fallbackCat = 'Other', attach
     // this is how a previously-imported expense gets its "View Local" link.
     const dup = _findDuplicateExpense({ ...item, currency }, dupIndex);
     if (dup && _expenseHasReceipt(dup)) {
-      skippedDup++;
-      draftIdx++;
+      run.skippedDup++;
+      run.draftIdx++;
       continue;
     }
 
-    const receiptFiles = await _saveDraftReceiptFiles(item, { gmailSavedByMsg, savedReceiptPaths, draftIdx, meta, pastedText });
+    const receiptFiles = await _saveDraftReceiptFiles(item, { gmailSavedByMsg, savedReceiptPaths, draftIdx: run.draftIdx, meta, pastedText });
     const receiptPath = receiptFiles[0] || '';
-    draftIdx++;
+    run.draftIdx++;
 
     if (!receiptFiles.length) {
       item._attachError = 'Could not save the receipt file locally or to cloud storage. Unlock your folder or reconnect and try again.';
       held.push(item);
-      attachFailed++;
+      run.attachFailed++;
       continue;
     }
     delete item._attachError;
@@ -1140,56 +1045,14 @@ export async function _fileReceiptDrafts(drafts, { fallbackCat = 'Other', attach
       dup.receiptFiles = receiptFiles;
       if (receiptFiles.some(isOurCloudReceipt)) dup.receiptCloudAt = new Date().toISOString();
       if (item.msgId && !dup.emailMsgId) dup.emailMsgId = item.msgId;
-      relinked++;
+      run.relinked++;
       continue;
     }
 
     // Rates were warmed for the whole import above. None at all leaves the
     // converted value empty and flagged for the Tax Centre to fill in once
     // online, rather than booking a foreign amount 1:1.
-    const fxRate = currency === baseCur ? 1 : (datedRates.get(rateKeyOf(currency, item.date || today())) || 0);
-
-    /** @type {import('../types/ledger').ExpenseRow} */
-    const newExpense = {
-      id: Date.now() + Math.floor(Math.random() * 100000),
-      desc: item.description || item.vendor || 'Email receipt',
-      vendor: item.vendor || '',
-      cat: category,
-      currency,
-      amount,
-      amountUnknown: !!item.amountUnknown,
-      origCurrency: currency,
-      origAmount: amount,
-      fxRate: fxRate || null,
-      baseAmount: fxRate ? roundCents(amount * fxRate) : null,
-      ...(fxRate ? {} : { fxMissing: true }),
-      date: item.date || today(),
-      // The stable receipt-email:<id> ref computed at extraction time, not
-      // Gemini's free-text reference guess — see receipt-drafts.js.
-      ref: item.ref || item.reference || 'email-import',
-      receipt: receiptPath,
-      receiptFiles,
-      emailMsgId: item.msgId || '',
-      sourceSnippet: item.sourceSnippet || '',
-      importedFromEmail: true,
-      importedAt: new Date().toISOString(),
-      // The owner said it is separate from the subscription it resembles, so
-      // it is never raised as that charge counted twice.
-      ...(item.notSubscription ? { notSubscriptionDouble: true } : {}),
-      ...(item.shippoMode === 'separate' ? { notShippoLabelMatch: true } : {}),
-    };
-    // A receipt that could only be kept in the cloud is stamped so the Tax
-    // Centre counts it as waiting to come down into the folder.
-    if (receiptFiles.some(isOurCloudReceipt)) newExpense.receiptCloudAt = new Date().toISOString();
-    TAX_CENTER.businessExpenses.unshift(newExpense);
-    // Keep the index in step so a later draft in this same batch that matches
-    // this brand-new expense is still recognized as a duplicate.
-    if (!newExpense.amountUnknown) {
-      const key = _duplicateExpenseKey(newExpense.date, newExpense.amount, newExpense.currency);
-      if (!dupIndex.has(key)) dupIndex.set(key, newExpense);
-    }
-    imported++;
-    if (item.amountUnknown) importedNeedsAmount++;
+    addReceiptCost({ baseCur, datedRates, rateKeyOf, run, dupIndex, item, currency, amount, category, receiptFiles, receiptPath });
   }
 
   const saved = (await saveTaxCenter()) !== false;
@@ -1233,7 +1096,177 @@ export async function _fileReceiptDrafts(drafts, { fallbackCat = 'Other', attach
   screens.updateEmailInboxBadge();
 
   if (typeof renderTaxCenter === 'function') renderTaxCenter();
-  return { imported, importedNeedsAmount, relinked, skippedDup, attachedLost, saved, attached, shippoAttached, countedEarly, held: held.length, attachFailed };
+  return { imported: run.imported, importedNeedsAmount: run.importedNeedsAmount, relinked: run.relinked, skippedDup: run.skippedDup, attachedLost, saved, attached: run.attached, shippoAttached: run.shippoAttached, countedEarly: run.countedEarly, held: held.length, attachFailed: run.attachFailed };
+}
+
+/** Keeps each attached file, in the folder or else in the cloud. */
+async function saveAttachedFiles({ drafts, fallbackCat, attachedFiles, baseCur }) {
+  const savedReceiptPaths = attachedFiles.map(() => '');
+  for (let i = 0; i < attachedFiles.length; i++) {
+    try {
+      const ownerDraft = drafts.find(d => _pastedDraftFileIndex(d) === i) || drafts[i] || drafts[0];
+      const fileMeta = ownerDraft ? {
+        date: ownerDraft.date || today(),
+        vendor: ownerDraft.vendor || '',
+        desc: ownerDraft.description || ownerDraft.vendor || 'Email receipt',
+        cat: EXPENSE_CATEGORIES.includes(ownerDraft.category) ? ownerDraft.category : fallbackCat,
+        amount: Number(ownerDraft.amount || 0),
+        currency: (ownerDraft.currency || baseCur).toUpperCase(),
+        index: i,
+      } : null;
+      const saved = await saveReceiptBestEffort(attachedFiles[i], 'email-imports', fileMeta);
+      savedReceiptPaths[i] = saved.ref || '';
+    } catch (_) { /* leave this slot blank */ }
+  }
+  const attachedLost = attachedFiles.length - savedReceiptPaths.filter(Boolean).length;
+  return { savedReceiptPaths, attachedLost };
+}
+
+/** The exchange rate for each draft's own day. */
+async function ratesForDrafts(drafts) {
+  const baseCurUp = (TAX_CENTER.settings?.baseCurrency || 'CAD').toUpperCase();
+  const datedRates = new Map();
+  const rateKeyOf = (cur, date) => `${cur}|${date}`;
+  const ratePairs = new Map();
+  drafts.forEach(d => {
+    const cur = (d.currency || baseCurUp).toUpperCase();
+    if (cur === baseCurUp) return;
+    const date = d.date || today();
+    ratePairs.set(rateKeyOf(cur, date), [cur, date]);
+  });
+  if (ratePairs.size) {
+    await Promise.all([...ratePairs].map(async ([key, [cur, date]]) => {
+      datedRates.set(key, await resolveExpenseRate(cur, date, baseCurUp).catch(() => 0));
+    }));
+  }
+  return { datedRates, rateKeyOf };
+}
+
+/** A Shippo invoice goes onto the labels it paid for, not in as a new cost. True when it was one. */
+async function fileShippoInvoice({ pastedText, baseCur, savedReceiptPaths, datedRates, rateKeyOf, run, held, gmailSavedByMsg, item, currency, meta }) {
+  let cachedEmail = (item.msgId && typeof mail.contents !== 'undefined') ? mail.contents[item.msgId] : null;
+  if (typeof isShippoInvoiceReceipt === 'function' && isShippoInvoiceReceipt(item, cachedEmail) && item.shippoMode !== 'separate') {
+    if (!cachedEmail && item.msgId && hasBackend('gmail', typeof sheetsUrl === 'string' ? sheetsUrl : '') && typeof _fetchEmailContent === 'function' && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+      try {
+        const signal = typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined;
+        cachedEmail = await _fetchEmailContent(item.msgId, signal);
+        if (cachedEmail?.date && !item.emailDate) item.emailDate = cachedEmail.date;
+      } catch (_) { /* best-effort hydration for Shippo matching */ }
+    }
+    const fxForMatch = currency === baseCur
+      ? 1
+      : (datedRates.get(rateKeyOf(currency, item.date || today())) || 0);
+    const match = matchShippoReceiptDraftToExpenses(TAX_CENTER.businessExpenses || [], item, cachedEmail, { fxRate: fxForMatch });
+    if (match.kind === 'already-attached') {
+      run.skippedDup++;
+      run.draftIdx++;
+      return true;
+    }
+    if (match.kind === 'hold') {
+      item._attachError = match.reason === 'ambiguous'
+        ? 'This Shippo receipt could match more than one shipping label from around that day. Pick the label(s) below or choose “A separate Shippo charge”.'
+        : match.reason === 'amount-mismatch'
+          ? 'This Shippo receipt amount does not match the shipping label(s) from around that day. Pick the label(s) below or choose “A separate Shippo charge”.'
+          : 'No matching Shippo shipping label was found in your books yet. Sync Shippo labels, pick a label, or choose “A separate Shippo charge”.';
+      held.push(item);
+      return true;
+    }
+    const receiptFiles = await _saveDraftReceiptFiles(item, {
+      gmailSavedByMsg,
+      savedReceiptPaths,
+      draftIdx: run.draftIdx,
+      meta: { ...meta, vendor: 'Shippo', cat: 'Shipping & Postage' },
+      pastedText,
+    });
+    run.draftIdx++;
+    if (!receiptFiles.length) {
+      item._attachError = 'Could not save the receipt file locally or to cloud storage. Unlock your folder or reconnect and try again.';
+      held.push(item);
+      run.attachFailed++;
+      return true;
+    }
+    delete item._attachError;
+    await _attachShippoEmailToMatchedExpenses(match.expenses, receiptFiles, match);
+    run.attached++;
+    run.shippoAttached++;
+    return true;
+  }
+  return false;
+}
+
+/** A receipt for a charge a subscription already counts stays with that charge. True when it was one. */
+async function fileSubscriptionReceipt({ pastedText, savedReceiptPaths, run, held, gmailSavedByMsg, item, currency, amount, meta }) {
+  const subMatch = _subscriptionMatch({ ...item, currency });
+  if (subMatch && !subMatch.match.paused) {
+    if (subMatch.match.covered) { run.skippedDup++; run.draftIdx++; return true; }
+    // Which subscription, and what the receipt is, are the owner's to say.
+    const choice = subMatch.ambiguous ? '' : _subscriptionAnswer(item, subMatch.match, amount);
+    if (!choice) { held.push(item); return true; }
+    const receiptFiles = await _saveDraftReceiptFiles(item, { gmailSavedByMsg, savedReceiptPaths, draftIdx: run.draftIdx, meta, pastedText });
+    run.draftIdx++;
+    if (!receiptFiles.length) {
+      item._attachError = 'Could not save the receipt file locally or to cloud storage. Unlock your folder or reconnect and try again.';
+      held.push(item);
+      run.attachFailed++;
+      return true;
+    }
+    delete item._attachError;
+    const kept = _keepReceiptWithSubscription(item, subMatch.match, { currency, amount, receiptFiles, choice });
+    if (kept === 'attached') { run.attached++; return true; }
+    if (kept === 'counted') { run.countedEarly++; return true; }
+    // The charge changed while the files were saving (a sync landed). Leave
+    // the receipt waiting rather than guess: the next look matches it afresh.
+    held.push(item);
+    return true;
+  }
+  return false;
+}
+
+/** A new cost, with its receipt. */
+function addReceiptCost({ baseCur, datedRates, rateKeyOf, run, dupIndex, item, currency, amount, category, receiptFiles, receiptPath }) {
+  const fxRate = currency === baseCur ? 1 : (datedRates.get(rateKeyOf(currency, item.date || today())) || 0);
+
+  /** @type {import('../types/ledger').ExpenseRow} */
+  const newExpense = {
+    id: Date.now() + Math.floor(Math.random() * 100000),
+    desc: item.description || item.vendor || 'Email receipt',
+    vendor: item.vendor || '',
+    cat: category,
+    currency,
+    amount,
+    amountUnknown: !!item.amountUnknown,
+    origCurrency: currency,
+    origAmount: amount,
+    fxRate: fxRate || null,
+    baseAmount: fxRate ? roundCents(amount * fxRate) : null,
+    ...(fxRate ? {} : { fxMissing: true }),
+    date: item.date || today(),
+    // The stable receipt-email:<id> ref computed at extraction time, not
+    // Gemini's free-text reference guess — see receipt-drafts.js.
+    ref: item.ref || item.reference || 'email-import',
+    receipt: receiptPath,
+    receiptFiles,
+    emailMsgId: item.msgId || '',
+    sourceSnippet: item.sourceSnippet || '',
+    importedFromEmail: true,
+    importedAt: new Date().toISOString(),
+    // The owner said it is separate from the subscription it resembles, so
+    // it is never raised as that charge counted twice.
+    ...(item.notSubscription ? { notSubscriptionDouble: true } : {}),
+    ...(item.shippoMode === 'separate' ? { notShippoLabelMatch: true } : {}),
+  };
+  // A receipt that could only be kept in the cloud is stamped so the Tax
+  // Centre counts it as waiting to come down into the folder.
+  if (receiptFiles.some(isOurCloudReceipt)) newExpense.receiptCloudAt = new Date().toISOString();
+  TAX_CENTER.businessExpenses.unshift(newExpense);
+  // Keep the index in step so a later draft in this same batch that matches
+  // this brand-new expense is still recognized as a duplicate.
+  if (!newExpense.amountUnknown) {
+    const key = _duplicateExpenseKey(newExpense.date, newExpense.amount, newExpense.currency);
+    if (!dupIndex.has(key)) dupIndex.set(key, newExpense);
+  }
+  run.imported++;
+  if (item.amountUnknown) run.importedNeedsAmount++;
 }
 
 /**

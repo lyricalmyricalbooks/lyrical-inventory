@@ -5,7 +5,7 @@ import { calcArtistEarnings, describeArtistSettlement } from '../src/lib/earning
 import { mergeRows } from '../src/lib/merge-state.js';
 import { computeCashFlowMetrics } from '../src/lib/cashflow.js';
 import { planCurrencyChange, applyCurrencyChange } from '../src/lib/currency-migration.js';
-import { appSource } from './helpers/extract-decl.js';
+import { appSource, extractDecl } from './helpers/extract-decl.js';
 import { csvCell } from '../src/lib/csv.js';
 import { getBookCurrencyCode, roundCents } from '../src/lib/money.js';
 import { datedCadRate, saleCadAmounts } from '../src/lib/sale-fx.js';
@@ -161,7 +161,7 @@ describe('a linked author settlement', () => {
     const s = makeState();
     s.artistReceivables = [{ id: 'd', amount: 100 }];
     applyArtistSettlement(book, s, planArtistSettlement(book, s), { date: '2026-10-08', method: 'e-Transfer' });
-    const source = appSource.match(/function downloadFullTaxSeasonExport\(\) \{([\s\S]*?)\n\}\n/)[1];
+    const source = `${extractDecl('downloadFullTaxSeasonExport')}\ndownloadFullTaxSeasonExport();`;
     let csv = '';
     const deps = { document: { getElementById: () => ({ value: '2026' }) }, today: () => '2026-10-08',
       csvCell, BOOK_LIST: [{ ...book, id: 'harbour' }], states: { harbour: s }, defaultState: () => ({}),

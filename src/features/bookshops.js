@@ -10,6 +10,7 @@ import { shipToStore, shipToStores } from '../actions/consignment-moves.js';
 import { storeStepsHtml } from './store-next-step.js';
 import { collectUniqueConsignmentStores, storeBalanceComparison, storeBalanceSlug } from '../lib/consignment.js';
 import { storeSaleCurrency } from '../lib/consignment-fx.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { clearFieldErrors, closeM, confirmDialog, openM, validateFields } from '../lib/modal.js';
 import { fmt, getBookCurrencyCode, PICKER_CURRENCIES } from '../lib/money.js';
@@ -53,14 +54,14 @@ export function populateAddStoreDirectory() {
 
   const select = $('ns-existing-store-select');
   if (select) {
-    select.innerHTML = `<option value="">— Choose a store to auto-fill —</option>` +
+    draw(select, `<option value="">— Choose a store to auto-fill —</option>` +
       allStores.map(st => {
         const inThisBook = currentStores.includes(st.name.toLowerCase());
         const loc = [st.city, st.country].filter(Boolean).join(', ');
         const meta = [loc, `${st.rate}% cut`, `in ${st.books.length} book${st.books.length > 1 ? 's' : ''}`].filter(Boolean).join(' · ');
         const badge = inThisBook ? ' · [already in this book]' : '';
         return `<option value="${escapeHtml(st.name)}">${escapeHtml(st.name)}${meta ? ` (${escapeHtml(meta)})` : ''}${badge}</option>`;
-      }).join('');
+      }).join(''));
     select.value = '';
   }
 
@@ -70,7 +71,7 @@ export function populateAddStoreDirectory() {
     // lists every store, and the note below says how many are left out.
     const shown = allStores.slice(0, STORE_QUICK_CHIP_LIMIT);
     const hiddenCount = allStores.length - shown.length;
-    chipsList.innerHTML = shown.map(st => {
+    draw(chipsList, shown.map(st => {
       const inThisBook = currentStores.includes(st.name.toLowerCase());
       const loc = st.city || st.country || '';
       return `<button type="button" class="store-quick-chip" data-store-name="${escapeHtml(st.name)}" ${on.click('handleSelectExistingStore', st.name)} title="${escapeHtml(st.name)}${loc ? ` · ${escapeHtml(loc)}` : ''}">
@@ -83,7 +84,7 @@ export function populateAddStoreDirectory() {
       </button>`;
     }).join('') + (hiddenCount > 0
       ? `<div class="add-store-more" role="note">+ ${hiddenCount} more. Pick them from the list above.</div>`
-      : '');
+      : ''));
   }
 
   const banner = $('add-store-selected-banner');
@@ -142,7 +143,7 @@ export function handleSelectExistingStore(storeName) {
   const bannerText = $('add-store-banner-text');
   if (banner && bannerText) {
     const bookListStr = st.books && st.books.length ? st.books.map(b => escapeHtml(b)).join(', ') : 'other catalogue titles';
-    bannerText.innerHTML = `Auto-filled details from <strong>${escapeHtml(st.name)}</strong> · Stocked in <em>${bookListStr}</em>`;
+    draw(bannerText, `Auto-filled details from <strong>${escapeHtml(st.name)}</strong> · Stocked in <em>${bookListStr}</em>`);
     banner.style.display = 'flex';
   }
 
@@ -150,7 +151,7 @@ export function handleSelectExistingStore(storeName) {
   if (warn) {
     const currentStore = (getState().stores || []).find(s => (s.name || '').trim().toLowerCase() === st.name.toLowerCase());
     if (currentStore) {
-      warn.innerHTML = `ℹ️ <strong>${escapeHtml(st.name)}</strong> is already in this book's accounts (${currentStore.outstanding} copies outstanding). Saving will add an additional store record.`;
+      draw(warn, `ℹ️ <strong>${escapeHtml(st.name)}</strong> is already in this book's accounts (${currentStore.outstanding} copies outstanding). Saving will add an additional store record.`);
       warn.style.display = 'block';
     } else {
       warn.style.display = 'none';
@@ -191,14 +192,14 @@ export function renderStores() {
   const s = getState(), el = $('stores-list'), book = getBook(), cur = book.currency;
   screens.setConTabCount('stores', s.stores.length);
   if (!s.stores.length) {
-    el.innerHTML = `<div class="empty-state sys-empty">
+    draw(el, `<div class="empty-state sys-empty">
       <div class="e-icon" aria-hidden="true">🏪</div>
       <h3>No consignment stores yet</h3>
       <p>Add a shop that carries this book. You’ll see what is on its shelf, what it sold and what it owes you.</p>
       <div class="empty-actions">
         <button class="btn gold" ${on.click('openM', 'add-store')}>+ Add consignment store</button>
       </div>
-    </div>`;
+    </div>`);
     return;
   }
   // ⚡ Bolt Optimization: tally the ledger ONCE per render, grouped by store,
@@ -217,8 +218,8 @@ export function renderStores() {
     else if (e.type === 'Sale') t.sold += e.qty || 0;
     else if (e.type === 'Return') t.returned += e.qty || 0;
   }
-  el.innerHTML = s.stores.map(st => {
-    const sp = st.outstanding === 0 && st.sent > 0 ? '<span class="pill gray">Settled</span>' : st.amountOwed > 0 ? '<span class="pill amber">Payment due</span>' : '<span class="pill green">Active</span>';
+  draw(el, s.stores.map(st => {
+    const sp = st.outstanding === 0 && st.sent > 0 ? '<span class="pill gray">Settled</span>' : Number(st.amountOwed) > 0 ? '<span class="pill amber">Payment due</span>' : '<span class="pill green">Active</span>';
 
     // ── #3: Double-entry ledger balance check ───────────────────────────────
     const tally = ledgerTally.get(st.id);
@@ -262,8 +263,8 @@ export function renderStores() {
     const sentCell = `<div class="sk-v${rowOff('sent')}">${st.sent ?? 0}</div>`;
     const soldCell = `<div class="sk-v${rowOff('sold')}">${st.sold ?? 0}</div>`;
 
-    return `<div class="store-card" data-owes="${st.amountOwed > 0 ? 1 : 0}" data-holds="${st.outstanding > 0 ? 1 : 0}">${storePhoneRowHtml(st, cur, isUnbalanced)}<div class="store-head">${personHtml(st.name)}<div class="store-head-who"><div class="store-name">${escapeHtml(st.name)}</div><div class="store-meta">${[[st.city, 'city'], [st.contact, 'contact'], [st.email, 'email']].filter(([v]) => v).map(([v, k]) => `<span class="store-meta-${k}">${escapeHtml(v)}</span>`).join('')}<span class="store-meta-rate">${st.rate}% commission</span></div></div><div class="store-head-flags">${sp}${unbalancedBadge}</div></div><div class="store-kpis"><div class="sk"><div class="sk-l">Sent</div>${sentCell}</div><div class="sk"><div class="sk-l">Sold</div>${soldCell}</div><div class="sk"><div class="sk-l">On shelf</div>${outstandingCell}</div><div class="sk"><div class="sk-l">Owed</div><div class="sk-v ${st.amountOwed > 0 ? 'warn' : ''}">${st.amountOwed > 0 ? fmt(st.amountOwed, cur) : '—'}</div></div></div>${storeBarHtml(st)}<div class="store-actions">${storeStepsHtml(st, cur)}<button class="btn sm" ${on.click('openRet', st.id)} ${!st.outstanding ? 'disabled' : ''}>Return</button><button class="btn sm" ${on.click('showStoreLedger', st.id)} ${ledgerRows ? '' : 'disabled'} title="${ledgerRows ? `Show this store's ${ledgerRows} ledger entr${ledgerRows === 1 ? 'y' : 'ies'} below` : 'Nothing in the ledger for this store yet'}">Ledger</button><button class="btn sm" ${on.click('openEditStore', st.id)}>Edit</button><button class="btn sm danger-btn" ${on.click('removeStore', st.id)}>Remove</button></div>${unbalancedPopover}</div>`;
-  }).join('');
+    return `<div class="store-card" data-owes="${Number(st.amountOwed) > 0 ? 1 : 0}" data-holds="${st.outstanding > 0 ? 1 : 0}">${storePhoneRowHtml(st, cur, isUnbalanced)}<div class="store-head">${personHtml(st.name)}<div class="store-head-who"><div class="store-name">${escapeHtml(st.name)}</div><div class="store-meta">${[[st.city, 'city'], [st.contact, 'contact'], [st.email, 'email']].filter(([v]) => v).map(([v, k]) => `<span class="store-meta-${k}">${escapeHtml(v)}</span>`).join('')}<span class="store-meta-rate">${st.rate}% commission</span></div></div><div class="store-head-flags">${sp}${unbalancedBadge}</div></div><div class="store-kpis"><div class="sk"><div class="sk-l">Sent</div>${sentCell}</div><div class="sk"><div class="sk-l">Sold</div>${soldCell}</div><div class="sk"><div class="sk-l">On shelf</div>${outstandingCell}</div><div class="sk"><div class="sk-l">Owed</div><div class="sk-v ${Number(st.amountOwed) > 0 ? 'warn' : ''}">${Number(st.amountOwed) > 0 ? fmt(st.amountOwed, cur) : '—'}</div></div></div>${storeBarHtml(st)}<div class="store-actions">${storeStepsHtml(st, cur)}<button class="btn sm" ${on.click('openRet', st.id)} ${!st.outstanding ? 'disabled' : ''}>Return</button><button class="btn sm" ${on.click('showStoreLedger', st.id)} ${ledgerRows ? '' : 'disabled'} title="${ledgerRows ? `Show this store's ${ledgerRows} ledger entr${ledgerRows === 1 ? 'y' : 'ies'} below` : 'Nothing in the ledger for this store yet'}">Ledger</button><button class="btn sm" ${on.click('openEditStore', st.id)}>Edit</button><button class="btn sm danger-btn" ${on.click('removeStore', st.id)}>Remove</button></div>${unbalancedPopover}</div>`;
+  }).join(''));
   // Return, Ledger, Edit and Remove fold behind "More". A fresh innerHTML means
   // fresh buttons, so every card is folded again here.
   el.querySelectorAll('.store-actions').forEach(group => foldFooterActions(group, { keep: group.querySelector('[data-action="store.ask"]') ? 3 : 2, label: 'More' }));
@@ -281,7 +282,7 @@ function storeInitials(name) {
 }
 function storePhoneStatus(st, unbalanced) {
   if (unbalanced) return { text: "⚠ Doesn't match", tone: 'red' };
-  if (st.amountOwed > 0) return { text: '! Payment due', tone: 'amber' };
+  if (Number(st.amountOwed) > 0) return { text: '! Payment due', tone: 'amber' };
   if (st.outstanding === 0 && st.sent > 0) return { text: '✓ Settled', tone: 'plain' };
   if (st.outstanding > 0) return { text: '● On shelf', tone: 'green' };
   return { text: '○ No books yet', tone: 'plain' };
@@ -292,7 +293,7 @@ function storePhoneRowHtml(st, cur, unbalanced) {
   return `<button type="button" class="store-row" aria-expanded="false" ${on.click('toggleStoreRow', now('this'))}>
     <span class="store-row-tag is-${status.tone}" aria-hidden="true">${escapeHtml(storeInitials(st.name))}</span>
     <span class="store-row-txt"><span class="store-row-name">${escapeHtml(st.name)}</span><span class="store-row-meta">${meta}</span></span>
-    <span class="store-row-end"><span class="store-row-owed tnum">${st.amountOwed > 0 ? escapeHtml(fmt(st.amountOwed, cur)) : '—'}</span><span class="phone-pill is-${status.tone}">${escapeHtml(status.text)}</span></span>
+    <span class="store-row-end"><span class="store-row-owed tnum">${Number(st.amountOwed) > 0 ? escapeHtml(fmt(st.amountOwed, cur)) : '—'}</span><span class="phone-pill is-${status.tone}">${escapeHtml(status.text)}</span></span>
   </button>`;
 }
 export function toggleStoreRow(button) {
@@ -316,12 +317,12 @@ function renderStoresPhoneHead(stores, cur) {
   const owing = owedNow.count;
   const owedText = moneyTotalText(owedNow.byCurrency, '', { whole: true });
   const chip = (key, label, n) => `<button type="button" class="book-chip${storesPhoneFilter === key ? ' is-on' : ''}" aria-pressed="${storesPhoneFilter === key}" ${on.click('setStoresPhoneFilter', String(key))}>${label} <span class="tnum">${n}</span></button>`;
-  head.innerHTML = stores.length ? `<div class="phone-ledger is-three">
+  draw(head, stores.length ? `<div class="phone-ledger is-three">
       <div class="ledger-fig${owedText ? ' is-owed' : ''}"><span class="ledger-label">Owed</span><span class="ledger-value tnum">${owedText ? escapeHtml(owedText) : '—'}</span></div>
       <div class="ledger-fig"><span class="ledger-label">On shelves</span><span class="ledger-value tnum">${shelf}</span></div>
       <div class="ledger-fig"><span class="ledger-label">Stores</span><span class="ledger-value tnum">${stores.length}</span></div>
     </div>
-    <div class="phone-chips" role="group" aria-label="Show stores">${chip('owe', 'Owe you', owing)}${chip('holds', 'Holding books', holding)}${chip('all', 'All', stores.length)}</div>` : '';
+    <div class="phone-chips" role="group" aria-label="Show stores">${chip('owe', 'Owe you', owing)}${chip('holds', 'Holding books', holding)}${chip('all', 'All', stores.length)}</div>` : '');
   list.dataset.phoneFilter = storesPhoneFilter;
 }
 export function setStoresPhoneFilter(key) {
@@ -356,7 +357,7 @@ export function updateSendPreview() {
   const s = getState(), st = storeById(activeId), qty = parseInt($('send-qty').value) || 0;
   if (!st || qty <= 0) { el.textContent = ''; return; }
   if (qty > s.stock) { el.textContent = `Only ${s.stock} in stock`; return; }
-  el.innerHTML = moveHtml([{ label: 'With you', from: s.stock, to: s.stock - qty, tone: 'mint' }, { label: 'On their shelf', from: st.outstanding, to: st.outstanding + qty, tone: 'sky' }]);
+  draw(el, moveHtml([{ label: 'With you', from: s.stock, to: s.stock - qty, tone: 'mint' }, { label: 'On their shelf', from: st.outstanding, to: st.outstanding + qty, tone: 'sky' }]));
 }
 export function confirmSend() {
   const s = getState(), st = storeById(activeId);
@@ -375,11 +376,11 @@ export function confirmSend() {
 export function openBulkSend() {
   const s = getState();
   if (!s.stores.length) { showToast('Add a store first', 'warn'); return; }
-  $('bulk-send-list').innerHTML = s.stores.map(st => `<label class="bulk-send-row">
+  draw($('bulk-send-list'), s.stores.map(st => `<label class="bulk-send-row">
     <input type="checkbox" class="bulk-send-check" data-sid="${st.id}" ${on.change('bulkCheckChanged', String(st.id))}>
     <span class="bulk-send-info"><span class="bulk-send-name">${escapeHtml(st.name)}</span>${st.city ? `<span class="bulk-send-city"> · ${escapeHtml(st.city)}</span>` : ''}<br><span class="bulk-send-meta">${st.rate}% commission · <span class="mono-num">${st.outstanding}</span> outstanding</span></span>
     <input type="number" class="bulk-send-qty" data-sid="${st.id}" min="0" value="0" inputmode="numeric" ${on.input('bulkQtyChanged', String(st.id))}>
-  </label>`).join('');
+  </label>`).join(''));
   $('bulk-qty').value = '10';
   $('bulk-date').value = today();
   $('bulk-rate').value = '';

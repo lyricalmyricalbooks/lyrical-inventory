@@ -20,6 +20,7 @@ import { registerActions } from '../lib/actions.js';
 import { countryOptions } from '../lib/countries.js';
 import { csvToObjects } from '../lib/csv.js';
 import { downloadText } from '../lib/download.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { deriveStockBreakdown } from '../lib/inventory.js';
 import { attemptCloseModal, clearFieldErrors, closeM, fieldError, openM } from '../lib/modal.js';
@@ -113,24 +114,24 @@ async function renderBookNet() {
   wire();
   const host = $('booknet-body');
   if (!host) return;
-  if (feed) draw();
-  else host.innerHTML = stateHtml('Loading your BookNet details…');
+  if (feed) drawPage();
+  else draw(host, stateHtml('Loading your BookNet details…'));
   try {
     feed = await readFeed();
-    draw();
+    drawPage();
   } catch (e) {
     console.warn('[booknet] load failed', e);
     if (feed) return;
-    host.innerHTML = stateHtml('Your BookNet details couldn’t be loaded. Check your connection.', '<button type="button" class="btn" data-action="booknet.reload">Try again</button>');
+    draw(host, stateHtml('Your BookNet details couldn’t be loaded. Check your connection.', '<button type="button" class="btn" data-action="booknet.reload">Try again</button>'));
   }
 }
 
 /** Repaint after the books changed underneath, without reading anything. */
 function refreshBookNet() {
-  if (feed && $('tab-booknet')?.classList.contains('active')) draw();
+  if (feed && $('tab-booknet')?.classList.contains('active')) drawPage();
 }
 
-function draw() {
+function drawPage() {
   const host = $('booknet-body');
   if (!host) return;
   const entries = read();
@@ -141,12 +142,12 @@ function draw() {
   const changes = changesSince(feed.last?.prints, prints);
   const touched = new Set(changes ? [...changes.added, ...changes.changed] : []);
   const stepsOpen = Boolean(host.querySelector('.bk-steps')?.open);
-  host.innerHTML = `
+  draw(host, `
     ${tilesHtml({ inFile, out, checks, changes })}
     ${out.length ? sectionHtml('Left out', 'These books aren’t in the file yet.', out.map(outHtml).join('')) : ''}
     ${checks.length ? sectionHtml('Check these', 'BookNet and the app don’t agree. The file keeps what BookNet has until you choose.', checks.map(checkHtml).join('')) : ''}
     ${sectionHtml('In the file', 'Press a book to change what BookNet says about it.', inFile.map((e) => rowHtml(e, touched)).join('') || '<p class="bk-none">No book is ready yet.</p>')}
-    ${stepsHtml(stepsOpen)}`;
+    ${stepsHtml(stepsOpen)}`);
 }
 
 function tilesHtml({ inFile, out, checks, changes }) {
@@ -261,7 +262,7 @@ export async function download() {
     name = file;
     return { ...latest, messageNumber: number, last: { n: number, at: at.toISOString(), file, count: titles.length, prints } };
   });
-  draw();
+  drawPage();
   if (!name) return { name, noted: false };
   if (saved) showToast(`Saved ${name}. Next, drag it into BookNet’s onix folder in FileZilla.`, 'ok', 7000);
   else showToast(`Saved ${name}, but its number couldn’t be noted. Reopen this page before you make another.`, 'warn', 8000);
@@ -286,7 +287,7 @@ export async function settleDifference(id, field, use) {
     const diff = entry?.diffs.find((d) => d.field === field);
     return diff ? { ...latest, records: withRecord(latest.records, entry, patch(entry, diff)) } : null;
   });
-  draw();
+  drawPage();
   if (ok) showToast(said, 'ok', 3500);
   return ok;
 }
@@ -299,7 +300,7 @@ export async function addIsbnToApp(id) {
   const res = await applyBookDetailFromWebsite(entry.book.id, { isbn: showIsbn(isbn) }, (now) => !bareIsbn13(now.isbn));
   if (!res.ok) {
     showToast(res.reason === 'changed' ? 'That book has an ISBN now. Have another look.' : 'The app’s book list couldn’t be read. Check your connection and try again.', 'warn', 5000);
-    draw();
+    drawPage();
     return false;
   }
   // Once the app has it, BookNet follows the app, so there is nothing left to keep on the record.
@@ -310,6 +311,7 @@ export async function addIsbnToApp(id) {
 // ── One book's details ─────────────────────────────────────────────────────
 
 const YES_NO_BLANK = [['', 'My usual: no returns'], ...RETURN_CHOICES];
+/** @type {Array<[string, string, Record<string, any>[]]>} */
 const SECTIONS = [
   ['sale', 'How it’s sold', [
     { f: 'status', label: 'Availability', choices: STATUS_CHOICES, wide: true, hint: 'With “Follow my stock count”, BookNet hears in stock or out of stock from the copies you have.' },
@@ -355,6 +357,7 @@ const SECTIONS = [
   ]],
 ];
 
+/** @type {(choice: any[], chosen: any) => string} */
 const option = ([value, label], chosen) => `<option value="${escapeHtml(value)}"${value === chosen ? ' selected' : ''}>${escapeHtml(label)}</option>`;
 const fieldId = (f) => `bk-f-${f}`;
 
@@ -396,10 +399,10 @@ function openEditor(id, at = '') {
   $('bk-edit-title').textContent = nameOf(entry);
   $('bk-edit-lead').textContent = entry.record.leaveOut ? 'Left out of the file, because you chose to.'
     : entry.blocks.length ? entry.blocks.map((b) => b.text).join(' ') : entry.tips.length ? `${entry.tips.map((t) => t.text).join('. ')}. The file still works without that.` : 'Nothing is missing.';
-  $('bk-edit-fields').innerHTML = SECTIONS.map(([key, label, defs]) => {
+  draw($('bk-edit-fields'), SECTIONS.map(([key, label, defs]) => {
     const short = entry.blocks.some((b) => defs.some((d) => d.f === b.field));
     return `<details class="bk-fold" data-part="${key}"${key === wants ? ' open' : ''}><summary>${label}${short && !entry.record.leaveOut ? '<span class="pill amber">Needed</span>' : ''}</summary><div class="bk-grid">${defs.map((d) => fieldHtml(d, entry.record, entry.book)).join('')}</div></details>`;
-  }).join('');
+  }).join(''));
   openM('booknet-edit');
 }
 
@@ -439,7 +442,7 @@ export async function saveDetails(id, patch) {
   const target = entryFor(id);
   if (!target || !await changeFeed((latest) => ({ ...latest, records: withRecord(latest.records, target, patch) }))) return false;
   showToast('Saved. It goes into your next BookNet file.', 'ok', 3500);
-  draw();
+  drawPage();
   return true;
 }
 
@@ -467,7 +470,7 @@ async function saveEditor() {
   }
   closeM('booknet-edit');
   editing = null;
-  draw();
+  drawPage();
 }
 
 /** Read the saved details afresh, for the assistant. */
