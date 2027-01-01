@@ -67,6 +67,7 @@ try {
   const before = await stock();
   await frame.evaluate(() => window.openPhoneTab('today')); await pause();
   await frame.locator('#ph-app .dock .go').tap(); await pause();
+  check(!await frame.locator('#app-alert-region').isVisible(), 'no news card is over the till');
   const add = top().getByRole('button', { name: /^Add The Hound/ });
   await add.tap(); await add.tap();
   await top().getByRole('button', { name: /^Charge/ }).tap(); await pause();

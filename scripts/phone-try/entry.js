@@ -34,6 +34,8 @@ async function start() {
   });
   const web = installFakeWebsite(window, door, cloud);
   web.status = tryWebsite((id) => new URL(`covers/${id}.jpg`, document.baseURI).href);
+  // Every order is in already: the app asks, and hears that nothing is waiting.
+  door.watchWebsiteOrders = (/** @type {any} */ cb) => { web.ordersCb = cb; setTimeout(web.deliver, 0); return () => {}; };
   await signInAsPublisher();
   window._reconPayments = tryPayments;
   for (let left = 400; left && tryBooks.some((b) => !states[b.id]); left--) await new Promise((r) => setTimeout(r, 25));

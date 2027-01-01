@@ -578,6 +578,8 @@ html.ph-on:not(.ph-frame) body { overflow: hidden; }
 html.ph-on .mnav, html.ph-on .tab-bar, html.ph-on .pub-sidebar, html.ph-on #sync-chip, html.ph-on #main-app > header { display: none; }
 html.ph-on #toast { left: 16px; right: 16px; bottom: calc(100px + env(safe-area-inset-bottom, 0px)); border-radius: var(--ph-r-card); padding: 16px 22px; }
 html.ph-on .app-alert-region { top: calc(70px + env(safe-area-inset-top, 0px)); }
+/* News from a background check waits while a sale or anything else is under way, and shows again on Today, Books, Shops and Money. */
+html.ph-on:not(.ph-frame):has(.ph .dock.off) .app-alert-region { display: none; }
 /* A page with no phone screen of its own yet: the phone app is then only the bar on top, and the page scrolls under it. */
 html.ph-frame .ph { height: calc(64px + env(safe-area-inset-top, 0px)); bottom: auto; }
 html.ph-frame .ph .scr { animation: none; }
