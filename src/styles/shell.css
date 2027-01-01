@@ -101,8 +101,13 @@
 .book-dropdown-btn:hover, .more-trigger:hover { background: var(--os-hover) }
 .book-dropdown-btn .ic, .more-trigger .ic { width: 15px; height: 15px }
 #book-dropdown-label { max-width: 190px; overflow: hidden; text-overflow: ellipsis; line-height: 1.3 }
-.book-dropdown-dot, .book-dd-dot { flex: none; width: 9px; height: 9px; border-radius: var(--os-r-pill); background: var(--os-line) }
-.book-dd-item > .book-dd-dot { width: 24px; background: none }
+.book-dropdown-dot, .book-dd-dot { flex: none; width: 9px; height: 9px; border-radius: var(--os-r-pill); background: var(--own, var(--os-line)) }
+@media (min-width: 769px) {
+  .book-dropdown-dot { background: var(--tone, var(--os-line)) }
+  .book-dd-item > .book-dd-dot { width: 24px; background: none }
+  .bn-cover + .book-dd-dot { display: none }
+}
+@media (max-width: 768px) { .book-dd-item > .bn-cover { display: none } }
 .more-trigger .acct-dot { display: none }
 .more-badge { position: absolute; top: -6px; right: -4px }
 .book-dropdown-menu, .header-menu-panel { display: none; position: absolute; top: calc(100% + 8px); right: 0; z-index: 300; min-width: 260px; max-height: calc(100dvh - 100px); overflow-y: auto; padding: 8px; border-radius: var(--os-r-small); background: var(--os-tile); color: var(--os-ink); box-shadow: var(--os-menu-shadow); --on: var(--os-inset) }
