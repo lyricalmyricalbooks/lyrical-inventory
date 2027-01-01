@@ -1241,6 +1241,24 @@ html:has(.overlay[style*="flex"] ~ .overlay[style*="flex"]) { background: color-
 .apb-status { font: var(--os-small); color: var(--os-second); text-align: right }
 .apb-status.is-done { color: var(--os-text-good); font-weight: 600 }
 .apb-status.is-warn { color: var(--os-text-warn); font-weight: 600 }
+.apb-stamp small { display: none }
+.apb-stamp b:not(:last-child)::after { content: '×' }
+/* On a computer the money to send is its own tile, and each sale's count is a round ink stamp */
+@media (min-width: 769px) {
+  #author-payment-banner { padding: 8px }
+  #author-payment-banner .metric-banner-head { margin: 0; padding: 22px 24px; border-radius: var(--os-r-field); background: var(--os-inset) }
+  #author-payment-banner.is-due .metric-banner-head { background: var(--os-apricot) }
+  #author-payment-banner.is-due .metric-banner-head :is(.metric-banner-label, .metric-banner-value, .metric-banner-sub, .metric-banner-hint) { color: var(--os-on-colour) }
+  #author-payment-banner .metric-banner-value { font: 700 48px/1 var(--os-font); letter-spacing: -.045em; margin: 6px 0 }
+  #author-payment-banner .metric-banner-items { margin: 0; padding: 0 16px; border: 0 }
+  .metric-banner-items .mbi-row.apb-row { grid-template-columns: 60px minmax(0, 1fr) auto; gap: 18px; min-height: 84px; border-top: 2px dashed var(--os-hair) }
+  .metric-banner-items .mbi-row.apb-row:first-child { border-top: 0 }
+  .apb-stamp { width: 60px; height: 60px; padding: 0; align-content: center; justify-items: center; border: 2px solid var(--os-ink); border-radius: 50%; background: none; box-shadow: inset 0 0 0 3px var(--os-tile), inset 0 0 0 4px var(--os-ink); transform: rotate(-8deg) }
+  .apb-stamp b { font: 700 19px/1 var(--os-font) }
+  .apb-stamp b:not(:last-child)::after { content: none }
+  .apb-stamp small { display: block; font: 700 12.5px/1.1 var(--os-font); letter-spacing: -.02em }
+  .apb-row.is-pending .apb-stamp { border-style: dashed; box-shadow: none; opacity: .55 }
+}
 @media (max-width: 768px) {
   .metric-banner-items .mbi-row.apb-row { grid-template-columns: auto minmax(0, 1fr) }
   .metric-banner-items .mbi-row.apb-row > :nth-child(3) { grid-column: 2; justify-self: start; text-align: left }
