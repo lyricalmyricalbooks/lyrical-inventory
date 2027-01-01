@@ -315,7 +315,7 @@ function resolveWebsiteRow(local, remote) {
  * the caller can tell the user something was overwritten rather than pretending
  * the merge was clean.
  */
-export function mergeRows(part, base, remote, local, { baseKnown = true } = {}) {
+export function mergeRows(part, base, remote, local, { baseKnown = true, mayBeSaved = false } = {}) {
   const B = groupRows(part, base);
   const R = groupRows(part, remote);
   const L = groupRows(part, local);
@@ -375,6 +375,8 @@ export function mergeRows(part, base, remote, local, { baseKnown = true } = {}) 
     //  - the row carries a sheetsId. Big Cartel and Stripe imports mint it from
     //    the order or charge number so one order is one row on every device;
     //    two devices recording the same charge must net one sale, not two.
+    //  - this save may already have reached the cloud once (the app was closed
+    //    while it was on its way), so the same rows come back as the server's.
     // Union never drops a row either side holds, so nothing is lost.
     const sample = l[0] || r[0] || b[0];
     const imported = part === 'hist' && !!sample && typeof sample === 'object'
@@ -386,7 +388,7 @@ export function mergeRows(part, base, remote, local, { baseKnown = true } = {}) 
     );
     const addedL = Math.max(0, l.length - b.length);
     const addedR = Math.max(0, r.length - b.length);
-    const total = (!baseKnown || imported)
+    const total = (!baseKnown || imported || mayBeSaved)
       ? survivingBase + Math.max(addedL, addedR)
       : survivingBase + addedL + addedR;
 

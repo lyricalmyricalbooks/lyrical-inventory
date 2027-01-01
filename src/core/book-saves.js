@@ -103,7 +103,7 @@ export async function sendWaitingChanges() {
     // An item saved by an older build has no base: an empty one makes the merge a
     // union, which may keep a row another device deleted but never drops one.
     /** @type {SaveAnswer} */
-    const res = await cloud.saveBook(item.bookId, JSON.stringify(item.state), { base: item.base || {} });
+    const res = await cloud.saveBook(item.bookId, JSON.stringify(item.state), { base: item.base || {}, mayBeSaved: !!item.mayBeSaved });
     if (res && res.ok === false && res.permanent) { changeRefused(item, res); return; }
     // The server copy couldn't be read, so nothing was written and the queued
     // change is still pending. Treat it exactly like a failed write: keep it
@@ -283,7 +283,7 @@ export const whenSaved = (bookId) => saveRuns.get(bookId) || Promise.resolve();
  * Leave a copy waiting on this device: if the cloud got the save after all, sending it again joins up without a second row.
  */
 function keepRunningSaves() {
-  for (const bookId of saveRuns.keys()) if (states[bookId]) queueSync(bookId, states[bookId], screenBaseFor(bookId));
+  for (const bookId of saveRuns.keys()) if (states[bookId]) queueSync(bookId, states[bookId], screenBaseFor(bookId), true);
 }
 
 /** True while a save of this book is running (the live listener stands aside). @param {string} bookId */

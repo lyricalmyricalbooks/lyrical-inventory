@@ -57,7 +57,7 @@ export const saveBook = async (bookId, json, opts = {}) => {
       const hasMetaDirty = dirty.includes('metadata');
       const readParts = hasMetaDirty ? dirty : [...dirty, 'metadata'];
 
-      const mergeForSave = mergerFor({ bookId, parts, hashes, dirty, base, hasMetaDirty, readParts });
+      const mergeForSave = mergerFor({ bookId, parts, hashes, dirty, base, hasMetaDirty, readParts, mayBeSaved: !!opts.mayBeSaved });
 
       // Read the server's current copy of every part we're about to change,
       // merge, and write, as ONE transaction. Reading first and writing in a
@@ -138,7 +138,7 @@ export const saveBook = async (bookId, json, opts = {}) => {
 };
 
 /** Joins this device's changes with what another device saved. */
-function mergerFor({ bookId, parts, hashes, dirty, base, hasMetaDirty, readParts }) {
+function mergerFor({ bookId, parts, hashes, dirty, base, hasMetaDirty, readParts, mayBeSaved = false }) {
   const mergeForSave = (snaps) => {
     const emptyFor = emptyPart;
     const merged = { ...parts };
@@ -161,7 +161,7 @@ function mergerFor({ bookId, parts, hashes, dirty, base, hasMetaDirty, readParts
       didMerge = true;
       const remoteVal = remoteJson != null ? (safeParse(remoteJson) ?? emptyFor(p)) : emptyFor(p);
       const baseVal = baseJson != null ? (safeParse(baseJson) ?? emptyFor(p)) : emptyFor(p);
-      const res = mergePart(p, baseVal, remoteVal, parts[p], { baseKnown: baseJson != null });
+      const res = mergePart(p, baseVal, remoteVal, parts[p], { baseKnown: baseJson != null, mayBeSaved });
       merged[p] = res.value;
       res.conflicts.forEach(c => conflicts.push(c));
     });

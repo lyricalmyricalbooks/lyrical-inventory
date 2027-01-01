@@ -14,7 +14,7 @@ import {
   readOrphanQueues, releaseOrphanKeys, SYNC_TAB_HEARTBEAT_MS,
 } from '../lib/sync-queue-store.js';
 
-/** @typedef {{ bookId: string, state: any, ts: number, base?: any, qid?: string, after?: string, adopted?: boolean, retryAt?: number }} WaitingChange */
+/** @typedef {{ bookId: string, state: any, ts: number, base?: any, qid?: string, after?: string, adopted?: boolean, retryAt?: number, mayBeSaved?: boolean }} WaitingChange */
 
 const SYNC_TAB_ID = getSyncTabId(getSessionStorage(), getLocalStorage());
 const QUEUE_KEY = queueKeyFor(SYNC_TAB_ID);
@@ -154,8 +154,9 @@ export function showWaitingCount() {
  * lost. Only the LATEST snapshot per book is kept — a newer edit supersedes
  * an older queued one, so rapid edits don't grow the queue unbounded.
  * @param {string} bookId @param {any} state @param {any} [baseOverride] the cloud copy the change was made on
+ * @param {boolean} [mayBeSaved] the cloud may already have this change, so sending it must not add a row twice
  */
-export function queueSync(bookId, state, baseOverride) {
+export function queueSync(bookId, state, baseOverride, mayBeSaved = false) {
   // Keep the merge base of the change this one supersedes: the newer snapshot
   // was still made on top of it, not on whatever the cloud holds now. Without
   // it the flush can't tell another device's edits from our own starting point.
@@ -177,6 +178,7 @@ export function queueSync(bookId, state, baseOverride) {
     bookId, state: JSON.parse(JSON.stringify(state)), ts: Date.now(), base,
     qid: `${SYNC_TAB_ID}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
     ...(after ? { after } : {}),
+    ...(mayBeSaved || prior?.mayBeSaved ? { mayBeSaved: true } : {}),
   });
   // Must not throw: the upload below is attempted whether or not the device
   // copy landed, so a full storage can't strand the change with no retry.
