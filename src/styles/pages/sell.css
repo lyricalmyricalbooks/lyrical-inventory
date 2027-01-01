@@ -271,7 +271,7 @@
 }
 :where(.tab-panel) :is(.section-hed, .sec-head-title, .sec-title, .page-title, .pos-title, h2) { font: 600 24px/1.25 var(--os-font) !important }
 :where(.tab-panel) :is(.section-hed, .sec-head-title, .sec-title, .page-title, .pos-title, h2) { letter-spacing: -.02em; color: var(--os-ink) }
-:is(.rec-alert, .add-store-warning, .tc-folder-alert, .tc-receipt-problems, .bc-gap-strip, .pos-oversell-note) { background: var(--os-apricot); color: var(--os-ink) }
+:is(.rec-alert, .add-store-warning, .tc-folder-alert, .tc-receipt-problems, .pos-oversell-note) { background: var(--os-apricot); color: var(--os-ink) }
 .pos-card-title { margin-bottom: 5px; font: 700 19px/1.2 var(--os-font); letter-spacing: -.025em }
 .pos-card-sub { font: 500 14px/1.4 var(--os-font) }
 .fm-tile { border: 0; border-radius: var(--os-r-tile); background: var(--os-tile); --on: var(--os-inset) }

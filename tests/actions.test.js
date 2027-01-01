@@ -114,17 +114,14 @@ describe('in the running app', () => {
 
   it('has every button the converted screens draw registered', async () => {
     const intel = await import('../src/features/intel.js');
-    const bc = await import('../src/features/bigcartel.js');
     const names = registeredActions();
     expect(Object.keys(intel.intelActions).filter(n => !names.includes(n))).toEqual([]);
-    expect(Object.keys(bc.bigCartelActions).filter(n => !names.includes(n))).toEqual([]);
-    expect(app.window.dismissBigCartelGap).toBeUndefined();
   });
 
   it('names only registered actions in the markup those screens draw', () => {
     const names = new Set(registeredActions());
     const used = new Set();
-    for (const f of ['src/features/intel.js', 'src/features/bigcartel.js']) {
+    for (const f of ['src/features/intel.js', 'src/features/payments-list.js', 'src/features/settings-home.js']) {
       for (const m of fs.readFileSync(path.join(root, f), 'utf8').matchAll(/data-(?:action|on-change|on-input)="([\w.]+)"/g)) used.add(m[1]);
     }
     expect(used.size).toBeGreaterThan(10);

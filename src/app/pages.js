@@ -17,7 +17,6 @@ import { isTestBook } from '../lib/test-book.js';
 import { updateAllOverview } from '../features/all-books.js';
 import { renderArtistReimburseBanner } from '../features/author-owed.js';
 import { coverHtml } from '../features/bento.js';
-import { renderBigCartelTab } from '../features/bigcartel.js';
 import { applyBookAccentTokens } from '../features/book-accent.js';
 import { renderExpenses, updateExpenseForm } from '../features/book-expenses.js';
 import { closeBookDropdown } from '../features/book-menu.js';
@@ -137,7 +136,7 @@ const SHELL_TAB_LABELS = {
   pos: 'Sell', taxcenter: 'Tax Centre', receipts: 'Receipts', reconcile: 'Stripe', qrcodes: 'QR codes',
   customers: 'Customers', opencall: 'Open Call', sheets: 'Settings', backups: 'Backups',
   myqr: 'My QR Code', webanalytics: 'Web Analytics', shipping: 'Shipping',
-  bigcartel: 'Big Cartel', booknet: 'BookNet', todo: 'To-do', intel: 'Intelligence', today: 'Today', help: 'Help'
+  booknet: 'BookNet', todo: 'To-do', intel: 'Intelligence', today: 'Today', help: 'Help'
 };
 
 // What each page draws when it is opened. Some also bring in the part of the app they need.
@@ -167,7 +166,6 @@ const DRAW_ON_ARRIVAL = {
   pos: () => { renderPOS(); renderPOSFxStatus(); switchPOSSubTab(activePOSSubTab); },
   webanalytics: () => renderWebAnalytics(),
   shipping: () => shippingScreen.call('initShippingTab'),
-  bigcartel: () => renderBigCartelTab(),
   todo: () => renderTodoTab(),
   intel: () => intelScreen.call('renderIntel'),
   backups: () => refreshSyncConflictUi(),
@@ -179,6 +177,8 @@ export function switchTab(name) {
   if (isAuthor() && PUBLISHER_ONLY_TABS.has(name)) name = 'dashboard';
   // publisher redirected away from author-only myqr tab
   if (!isAuthor() && AUTHOR_ONLY_TABS.has(name)) name = 'dashboard';
+  // a page the app no longer has (a link saved before it was taken out) opens the dashboard, not a blank screen
+  if (!$('tab-' + name)) name = 'dashboard';
 
   const phoneScope = `${isAuthor() ? 'author' : 'publisher'}:${activeBook}:`;
   const previousPanel = document.querySelector('.tab-panel.active');
@@ -221,7 +221,7 @@ export function switchTab(name) {
     m.classList.toggle('has-active', !!m.querySelector('.header-menu-item.active'));
   });
 
-  // Hide all tab panels (including bigcartel and future panels)
+  // Hide all tab panels 
   document.querySelectorAll('.tab-panel').forEach(p => {
     p.classList.remove('active');
     p.style.display = 'none';

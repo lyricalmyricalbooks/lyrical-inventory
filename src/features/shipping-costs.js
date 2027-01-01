@@ -627,9 +627,6 @@ function numbersBar({ bookFilterOptions, countAll, countLoss, countProfit, count
           </div>
           <div style="display:flex; flex-direction:column; align-items:flex-end; gap:8px;">
             <div style="display:flex; align-items:center; gap:8px;">
-              <button class="btn" id="ship-bc-sync-btn" ${on.click('triggerBigCartelShippingSync')}>
-                <span>🔄</span> Sync Big Cartel Shipping
-              </button>
               <a class="shipping-pnl-action" href="#shipping-pnl-ledger">Review reconciliation</a>
             </div>
             <div class="shipping-pnl-header-meta" style="margin-top: 4px;">

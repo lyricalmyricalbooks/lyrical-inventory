@@ -22,7 +22,6 @@ export interface Screens {
   invoicesAwaitingReminder: typeof import('../features/payment-reminders.js').invoicesAwaitingReminder;
   sweepPaymentReminders: typeof import('../features/payment-reminders.js').sweepPaymentReminders;
   reconcileSync: typeof import('../features/payments-list.js').reconcileSync;
-  renderReconcile: typeof import('../features/payments-list.js').renderReconcile;
   renderProfitSettings: typeof import('../features/profit-settings.js').renderProfitSettings;
   renderReviewInbox: typeof import('../features/review-inbox.js').renderReviewInbox;
   refreshSettingsHome: typeof import('../features/settings-home.js').refreshSettingsHome;

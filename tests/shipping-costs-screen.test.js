@@ -64,9 +64,8 @@ describe('what shipping took in and what it cost', () => {
     expect(region('intl')).toMatch(/International 2 29\.00 CAD/);
   });
 
-  it('keeps the search box, the sync button, and a tap-sized box on every row', () => {
+  it('keeps the search box and a tap-sized box on every row', () => {
     expect($('ship-analysis-search').placeholder).toBe('Order #, name...');
-    expect(text($('ship-bc-sync-btn'))).toContain('Sync Big Cartel Shipping');
     expect(all('.ship-order-checkbox').every((b) => b.closest('label.ship-check-hit'))).toBe(true);
     expect($('selectAllShipOrders').closest('label.ship-check-hit')).not.toBeNull();
   });

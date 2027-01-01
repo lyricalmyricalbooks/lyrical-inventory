@@ -150,116 +150,6 @@ describe('fetching rates without being asked', () => {
   });
 });
 
-describe('recording the sale on the way to the label', () => {
-  const order = {
-    id: 'GPWT-916083',
-    attributes: { status: 'completed', created_at: '2026-09-01T10:00:00Z', total: '65.00' },
-  };
-
-  function recordHarness({ ledgerNumbers = [], commit = null } = {}) {
-    const seen = { commits: [], linked: 0, renders: 0 };
-    const harness = buildHarness({
-      names: ['recordBigCartelOrderIfMissing'],
-      deps: {
-        BOOKS,
-        bigCartelOrderNumber: (o) => `#${o.id}`,
-        bigCartelLedgerNumbers: () => ledgerNumbers,
-        sameOrderNumber: (a, b) => String(a).toUpperCase() === String(b).toUpperCase(),
-        findLedgerGaps: () => ({
-          missing: [{ num: '#GPWT-916083', orderId: 'GPWT-916083', date: '2026-09-01', qty: 2, unitPrice: 30, email: 'a@b.c' }],
-        }),
-        getBigCartelIncluded: () => [],
-        extractBigCartelAddress: () => ({ name: 'Dana', street1: '1 Main' }),
-        commitRecoveredWebsiteOrder: commit || ((bookId, form) => {
-          seen.commits.push({ bookId, ...form });
-          return { num: '#GPWT-916083' };
-        }),
-        buildBigCartelOrderEntry: () => ({ num: '#GPWT-916083' }),
-        renderBigCartelLedgerGaps: () => { seen.renders++; },
-        renderBigCartelGapBadge: () => {},
-        scheduleRender: () => {},
-        shippingScreen: { call: async (name) => { expect(name).toBe('autoLinkPostageForOrder'); seen.linked = 1; return 1; } },
-        console: { error() {}, warn() {} },
-      },
-      moduleState: 'let _bcGapResult = { missing: [{ num: "#GPWT-916083" }] };',
-      returns: '{ recordBigCartelOrderIfMissing }',
-    });
-    return { ...harness, seen };
-  }
-
-  const exactPlan = () => orderParcelPlan(
-    [{ title: 'Altrove', bookId: 'altrove', qty: 2, unitPrice: 30, confidence: 'exact' }], BOOKS);
-
-  it('records an order that names one catalogue book outright', async () => {
-    const { recordBigCartelOrderIfMissing, seen } = recordHarness();
-    const result = await recordBigCartelOrderIfMissing(order, exactPlan());
-
-    expect(result).toMatchObject({ status: 'recorded', qty: 2, linked: 1, bookTitle: 'Altrove' });
-    expect(seen.commits).toEqual([{ bookId: 'altrove', qty: 2, price: 30 }]);
-    // The review queue is redrawn so its badge stops claiming this is missing.
-    expect(seen.renders).toBe(1);
-  });
-
-  it('refuses to move stock for a box holding two different titles', async () => {
-    const plan = orderParcelPlan([
-      { bookId: 'altrove', qty: 1, confidence: 'exact' },
-      { bookId: 'hound', qty: 1, confidence: 'exact' },
-    ], BOOKS);
-    const { recordBigCartelOrderIfMissing, seen } = recordHarness();
-
-    expect((await recordBigCartelOrderIfMissing(order, plan)).status).toBe('needs-review');
-    expect(seen.commits).toEqual([]);
-  });
-
-  it('refuses to move stock for a book deduced from the amount paid', async () => {
-    const plan = orderParcelPlan([{ bookId: 'altrove', qty: 2, confidence: 'price' }], BOOKS);
-    const { recordBigCartelOrderIfMissing, seen } = recordHarness();
-
-    expect((await recordBigCartelOrderIfMissing(order, plan)).status).toBe('needs-review');
-    expect(seen.commits).toEqual([]);
-  });
-
-  it('does not record the same order twice', async () => {
-    const { recordBigCartelOrderIfMissing, seen } = recordHarness({ ledgerNumbers: ['#GPWT-916083'] });
-
-    expect((await recordBigCartelOrderIfMissing(order, exactPlan())).status).toBe('already-recorded');
-    expect(seen.commits).toEqual([]);
-  });
-
-  it('reports a failed save rather than pretending the sale is recorded', async () => {
-    const { recordBigCartelOrderIfMissing } = recordHarness({
-      commit: () => { throw new Error('no such book'); },
-    });
-    expect((await recordBigCartelOrderIfMissing(order, exactPlan())).status).toBe('failed');
-  });
-
-  it('still reports the sale as recorded when linking postage fails', async () => {
-    const { recordBigCartelOrderIfMissing } = buildHarness({
-      names: ['recordBigCartelOrderIfMissing'],
-      deps: {
-        BOOKS,
-        bigCartelOrderNumber: (o) => `#${o.id}`,
-        bigCartelLedgerNumbers: () => [],
-        sameOrderNumber: (a, b) => a === b,
-        findLedgerGaps: () => ({ missing: [{ num: '#GPWT-916083', qty: 2, unitPrice: 30 }] }),
-        getBigCartelIncluded: () => [],
-        extractBigCartelAddress: () => ({}),
-        commitRecoveredWebsiteOrder: () => ({ num: '#GPWT-916083' }),
-        buildBigCartelOrderEntry: () => ({}),
-        renderBigCartelLedgerGaps: () => {},
-        renderBigCartelGapBadge: () => {},
-        scheduleRender: () => {},
-        autoLinkPostageForOrder: async () => { throw new Error('offline'); },
-        console: { error() {}, warn() {} },
-      },
-      moduleState: 'let _bcGapResult = null;',
-      returns: '{ recordBigCartelOrderIfMissing }',
-    });
-    const result = await recordBigCartelOrderIfMissing(order, exactPlan());
-    expect(result).toMatchObject({ status: 'recorded', linked: 0 });
-  });
-});
-
 describe('the shipping tab shows what was filled in for you', () => {
   it('has a summary line and an opt-out for automatic rates', () => {
     expect(indexContent).toContain('id="ship-order-prefill-summary"');
@@ -283,10 +173,8 @@ describe('the shipping tab shows what was filled in for you', () => {
   });
 
   it('sends the order’s books along with its address', () => {
-    // Both destination lists carry what was bought, so choosing either fills
+    // The list of recent orders carries what was bought, so choosing one fills
     // the box as well as the recipient.
-    expect(appSource).toContain('parcelLines: bigCartelOrderLines(o, bcIncluded, BOOKS)');
-    expect(appSource).toContain('JSON.stringify({ ...addrObj, parcelLines })');
     expect(appSource).toContain('parcelLinesFromLedgerEntry(h, h._bookId, BOOKS)');
   });
 

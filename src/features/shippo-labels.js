@@ -299,7 +299,7 @@ export function renderUnifiedPostPurchasePanel({
           <button class="card-x" type="button" data-action="ship.dismissPostPurchase" aria-label="Dismiss">✕</button>
         </div>
       </div>
-      ${orderNumber ? `<p class="ship-bought-note">Order <strong>${escapeHtml(orderNumber)}</strong> marked shipped locally. Remember to paste the tracking number in Big Cartel if you notify buyers there.</p>` : ''}
+      ${orderNumber ? `<p class="ship-bought-note">Order <strong>${escapeHtml(orderNumber)}</strong> marked shipped locally.</p>` : ''}
       ${nextOrderCardHtml(orderNumber)}
     </div>
   `);

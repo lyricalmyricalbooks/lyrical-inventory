@@ -69,7 +69,8 @@ export async function openWork(hq, x) {
     submissions: 'opencall',
     customer: 'customers',
     website: 'website',
-    bigcartel: 'bigcartel',
+    // A saved Big Cartel job opens the orders, where those sales still are.
+    bigcartel: 'website',
     shipping: 'shipping',
     connections: 'sheets',
     subscriptions: 'taxcenter',

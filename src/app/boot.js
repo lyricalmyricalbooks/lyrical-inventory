@@ -20,7 +20,6 @@ import {
   checkDailyBackup, initializeBackupFolderDisplay, maybeAutoDownloadDailyBackup, maybeRunDailyBackup, startDailyBackupWatcher,
   updateLastBackupDisplay,
 } from '../features/backups.js';
-import { autoCheckBigCartelLedgerGaps, refreshBigCartelVisibility, startBigCartelOrderWatch } from '../features/bigcartel.js';
 import { renderCatalogList } from '../features/book-catalogue.js';
 import { buildBookSwitcher } from '../features/book-menu.js';
 import { loadCampaigns, loadCustomerSuppression, loadMailingList } from '../features/customers.js';
@@ -121,19 +120,7 @@ export async function boot(forcedBook) {
         sendWaitingChanges();
         maybeRunDailyBackup(true); startDailyBackupWatcher();
         window.posConfigureRates({ silent: true });
-        // Ask the storefront whether any sale is missing from the ledger. Runs
-        // only once the books are loaded (the comparison needs the history it
-        // is comparing against), silent by design, and served from a recent
-        // cache when there is one. A website order that never reached the app
-        // is invisible everywhere until something goes looking for it.
-        // A shop that no longer sells on Big Cartel doesn't see it in the menus.
-        refreshBigCartelVisibility().catch(() => { /* offline: leave it as it is */ });
-        autoCheckBigCartelLedgerGaps()
-          // Then keep asking. The boot check alone leaves an app that stays
-          // open all day blind to every sale after the first minute of it.
-          .then(startBigCartelOrderWatch)
-          .catch(() => { /* offline or not configured */ });
-        // The other half of the same journey: labels bought elsewhere, where each
+        // Labels bought elsewhere, where each
         // parcel is, and paid orders still to send. Started after the books load
         // because linking a label needs the order history to link it to.
         startShippingWatches();

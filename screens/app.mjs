@@ -11,7 +11,7 @@ import { codeList, mainTabs, popups, ROOT, stamp } from "./list.mjs";
 import CANT from "./recipes.mjs";
 
 // Sub-tabs the desktop layout keeps behind cards or hides: each is opened through its own button, whichever screen holds it.
-const HOLDS = { "btn-subtab": "sheets", "btn-custtab": "customers", "btn-stripetab": "reconcile", "btn-tctab": "taxcenter", "btn-recptab": "receipts", "btn-pos-subtab": "pos", "bc-btn-subtab": "bigcartel", "con-tab": "consignment", "man-mode": "manual", "email-tab": "receipts", "book-modal-tab": "pop-up/add-book", "inv-billto-tab": "pop-up/invoice-edit" };
+const HOLDS = { "btn-subtab": "sheets", "btn-custtab": "customers", "btn-stripetab": "reconcile", "btn-tctab": "taxcenter", "btn-recptab": "receipts", "btn-pos-subtab": "pos", "con-tab": "consignment", "man-mode": "manual", "email-tab": "receipts", "book-modal-tab": "pop-up/add-book", "inv-billto-tab": "pop-up/invoice-edit" };
 const subTabs = () => codeList().items.filter((i) => i.kind === "tab" && i.file === "index.html").flatMap((i) => {
   const page = Object.entries(HOLDS).find(([start]) => i.name.startsWith(`${start}-`))?.[1];
   return page ? [{ page, name: `${page} tab ${i.name}`, shallow: true, covers: i.id, do: (p) => p.evaluate((id) => document.getElementById(id)?.click(), i.name) }] : [];

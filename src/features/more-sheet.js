@@ -28,7 +28,7 @@ export function syncMoreNavState(name) {
 export function refreshMoreDot() {
   const dot = document.getElementById('mnav-more-dot');
   if (!dot) return;
-  const hasBadge = [...document.querySelectorAll('#pub-sidebar .nav-badge, #pub-sidebar .health-badge, #pub-sidebar .bc-gap-badge')]
+  const hasBadge = [...document.querySelectorAll('#pub-sidebar .nav-badge, #pub-sidebar .health-badge')]
     .some((b) => !b.hidden && b.style.display !== 'none' && b.closest('.snav') && !MNAV_TABS.some((t) => pressPasses(b.closest('.snav'), t)));
   dot.hidden = !hasBadge;
   const more = document.getElementById('mnav-more');

@@ -6,20 +6,13 @@ import { askScript } from '../data/sheet-script.js';
 import { callCloud, hasBackend, isCloudRoute } from '../lib/cloud-api.js';
 import { draw } from '../lib/draw.js';
 import { HAND_LABEL_ORIENTATION_KEY, buildHandLabelDocument, returnLines, wireHandLabel } from '../lib/hand-label.js';
-import { activeBook, BOOK_LIST, BOOKS, getAllStores, getBook, getState, states } from '../core/store.js';
+import { activeBook, BOOK_LIST, getAllStores, getBook, getState, states } from '../core/store.js';
 import { _prefersReducedMotion, closeM, openM } from '../lib/modal.js';
-import {
-  extractBigCartelAddress,
-  getBigCartelIncluded,
-  getBigCartelOrders,
-  refreshBigCartelOrdersIfDue,
-} from './bigcartel.js';
 import {
   countryIsUnrecognized,
   countryName,
 } from '../lib/countries.js';
 import { fmtD, roundCents } from '../lib/money.js';
-import { bigCartelOrderLines } from '../lib/bigcartel-ledger-gap.js';
 import { registerActions, registeredActions } from '../lib/actions.js';
 import { storageRead } from '../data/device.js';
 import { setOrderShipped } from './shipping-orders.js';
@@ -29,8 +22,7 @@ import { closeCanadaPostLabelModal, transmitCanadaPostManifestHandler, voidCanad
 import { bindRateReadinessWatchers, renderShippoRateReadiness } from './shippo-rates.js';
 import { setShippoBaseSpecs } from './parcel-size.js';
 import {
-  getRecentShippingOrders, recentOrderParcelLines, recentOrderShippingAddress, renderCustomShippoDestPicker, reopenShipQueueCard,
-  storeShippingAddress, toggleShipQueueShowAll,
+  getRecentShippingOrders, recentOrderParcelLines, recentOrderShippingAddress, renderCustomShippoDestPicker, storeShippingAddress,
 } from './ship-queue.js';
 import { autoQuoteEnabled, onShippoPreFillDestChange, renderOrderPrefillSummary, setShippoAutoQuote } from './order-prefill.js';
 import {
@@ -75,14 +67,12 @@ export {
   saveShippoLabelLocally, startShippoLabelWatch,
 } from './postage-import.js';
 export {
-  _shippoDestMasterList, clearShippoDestSelection, closeShipQueueCard, filterShippoDestMenu, getRecentShippingOrders,
-  hiddenQueueOrders, hideQueuedOrder, localPickupOrderNumbers, nextOrderCardHtml, renderBigCartelShipQueue,
-  renderCustomShippoDestPicker, reopenShipQueueCard, selectShippoDestCustomItem, setShippoDestCategoryFilter,
-  setShippoDestMenuOpenState, shipNextOrder, shipQueuedOrder, toggleShippoDestDropdown, toggleShipQueueHidden,
-  toggleShipQueueShowAll, unhideQueuedOrder,
+  _shippoDestMasterList, clearShippoDestSelection, filterShippoDestMenu, getRecentShippingOrders, hiddenQueueOrders,
+  hideQueuedOrder, localPickupOrderNumbers, nextOrderCardHtml, renderCustomShippoDestPicker, selectShippoDestCustomItem,
+  setShippoDestCategoryFilter, setShippoDestMenuOpenState, shipNextOrder, toggleShippoDestDropdown, unhideQueuedOrder,
 } from './ship-queue.js';
 export {
-  applyBigCartelTracking, startCanadaPostSweep, startShippingEmailSweep, sweepCanadaPostShipments,
+  startCanadaPostSweep, startShippingEmailSweep, sweepCanadaPostShipments,
   sweepShippingEmails,
 } from './postage-sweeps.js';
 export {
@@ -409,11 +399,10 @@ function initShippingTab() {
   exposeShippingActions();
 
   // Populate pre-fill dropdowns
-  const bcGroup = $('ship-prefill-bc-group');
   const storesGroup = $('ship-prefill-stores-group');
   const ordersGroup = $('ship-prefill-orders-group');
 
-  fillOrderPicker(bcGroup, storesGroup, ordersGroup);
+  fillOrderPicker(storesGroup, ordersGroup);
 
   // Populate book preset dropdown
   const presetSelect = $('ship-preset-book');
@@ -439,11 +428,6 @@ function initShippingTab() {
     weight_unit: $('sp-weight-unit').value || 'kg'
   });
   renderCustomShippoDestPicker();
-  // Ask Big Cartel for anything new so the "Ready to ship" queue is current.
-  // Skipped quietly offline or when it was checked a moment ago.
-  refreshBigCartelOrdersIfDue()
-    .then(fetched => { if (fetched) renderCustomShippoDestPicker(); })
-    .catch(() => {});
   bindDestinationVerificationWatchers();
   renderDestinationVerification();
   bindAddressSuggestions();
@@ -462,10 +446,8 @@ function initShippingTab() {
 
 /** What the buttons on the page may call. */
 function exposeShippingActions() {
-  if (!registeredActions().includes('ship.reopenQueue')) {
+  if (!registeredActions().includes('ship.transmitManifest')) {
     registerActions({
-      'ship.reopenQueue': () => reopenShipQueueCard(),
-      'ship.toggleQueueAll': () => toggleShipQueueShowAll(),
       'ship.transmitManifest': () => transmitCanadaPostManifestHandler(),
       'ship.openChitChatsLabel': (el) => openChitChatsLabelHandler(el.dataset.shipmentId),
       'ship.copyTracking': (el) => {
@@ -497,37 +479,7 @@ function exposeShippingActions() {
 }
 
 /** The orders and stores a parcel can be for. */
-function fillOrderPicker(bcGroup, storesGroup, ordersGroup) {
-  if (bcGroup) {
-    bcGroup.innerHTML = '';
-    const bcOrders = getBigCartelOrders();
-
-    if (bcOrders.length === 0) {
-      const opt = document.createElement('option');
-      opt.disabled = true;
-      opt.textContent = 'No Big Cartel orders found';
-      bcGroup.appendChild(opt);
-    } else {
-      // Read once, not per order: without the Big Cartel tab opened first this
-      // re-parsed the whole saved order cache twice for every order listed.
-      const bcIncluded = getBigCartelIncluded();
-      bcOrders.forEach(o => {
-        // Pass the whole order: dropping `relationships` hides the included
-        // customer/shipping_address resources that carry the phone number.
-        const addrObj = extractBigCartelAddress(o, o.id, bcIncluded);
-        const opt = document.createElement('option');
-        // What was bought rides along with where it is going, so choosing this
-        // option fills the box as well as the address.
-        opt.value = JSON.stringify({
-          ...addrObj,
-          parcelLines: bigCartelOrderLines(o, bcIncluded, BOOKS),
-        });
-        opt.textContent = `Order #${o.id} - ${addrObj.name} (${addrObj.city || 'Local'}, ${addrObj.country})`;
-        bcGroup.appendChild(opt);
-      });
-    }
-  }
-
+function fillOrderPicker(storesGroup, ordersGroup) {
   if (storesGroup) {
     storesGroup.innerHTML = '';
     const stores = getAllStores();

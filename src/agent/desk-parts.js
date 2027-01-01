@@ -25,7 +25,6 @@ export const routes = {
   customers: 'Customers',
   shipping: 'Shipping',
   website: 'Website',
-  bigcartel: 'Big Cartel',
   reconcile: 'Payments',
   taxcenter: 'Tax Centre',
   receipts: 'Receipts',

@@ -36,7 +36,6 @@
   .order-actions { width: 100% }
 }
 .recon-toggle { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--os-second); font-weight: 600; cursor: pointer; user-select: none }
-.bc-gap-strip { align-items: center; flex-wrap: wrap; gap: 10px 14px; padding: 12px 14px; margin-bottom: 16px; font-size: 12.5px; line-height: 1.45 }
 .wl-card { container-type: inline-size; container-name: wl; margin: 0; color: var(--os-ink); min-width: 0 }
 .wl-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap }
 .wl-head-titles { min-width: 0; display: flex; flex-direction: column; gap: 4px }
@@ -107,10 +106,6 @@
 }
 .alert-card.success { background: var(--os-mint); border-color: var(--os-hair); color: var(--os-text-good) }
 .postage-match-row.is-scanning { border-color: var(--os-line) }
-.bc-gap-strip .btn { margin-left: auto; flex-shrink: 0 }
-@media (max-width: 768px) {
-  .bc-gap-strip .btn { margin-left: 0; width: 100% }
-}
 .phone-order-details > .phone-order-contact { display: block }
 .ri-chip.is-needs-you, .wl-chip.is-needs-you { background: var(--os-red); color: var(--os-text-bad) }
 .wl-card[hidden] { display: none }
@@ -183,7 +178,6 @@
 @media (max-width: 768px) {
   #tab-website .web-orders-status { grid-template-columns: repeat(3,minmax(0,1fr)) }
 }
-body.bc-off #web-bc-gap-strip { display: none }
 @media (max-width: 768px) {
   #tab-website .web-orders-status .web-stat { grid-column: auto }
   #tab-website .web-orders-actions .recon-toggle { margin: 0 !important }

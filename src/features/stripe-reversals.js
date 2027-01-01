@@ -255,8 +255,8 @@ function undoLastReversalFromAlert(event) {
 }
 
 // ── Website orders the store reversed ──────────────────────────────────────
-// The storefront check (features/bigcartel.js) finds them and keeps the list;
-// the reversal happens here because voiding a sale is the ledger's job.
+// The old storefront check kept the list of these. It is gone, but a list it left
+// on this device is still worked through here.
 
 function reverseStoreOrdersFromAlert(event) {
   if (event) event.stopPropagation();
