@@ -55,9 +55,10 @@ export async function dismissShippingAnalysisOrder(bookId, orderIdentifier, { as
   const h = findShippingLedgerOrder(bookId, orderIdentifier);
   if (!h) return;
 
-  const ok = asked || await confirmDialog(`Are you sure you want to dismiss order "${h.num}" from the shipping ledger and calculations? It will be hidden.`, {
+  const ok = asked || await confirmDialog(`Order ${h.num} is hidden here and left out of the shipping figures.`, {
+    title: 'Leave this order out?',
     danger: false,
-    okLabel: 'Dismiss Order'
+    okLabel: 'Leave it out'
   });
   if (!ok) return;
 
@@ -151,9 +152,10 @@ export async function batchDismissShippingAnalysisOrders() {
   const checkboxes = document.querySelectorAll('.ship-order-checkbox:checked');
   if (checkboxes.length === 0) return;
 
-  const ok = await confirmDialog(`Are you sure you want to dismiss ${checkboxes.length} selected orders from the calculations?`, {
+  const ok = await confirmDialog('They are hidden here and left out of the shipping figures.', {
+    title: `Leave ${checkboxes.length} ${checkboxes.length === 1 ? 'order' : 'orders'} out?`,
     danger: false,
-    okLabel: 'Dismiss Selected'
+    okLabel: 'Leave them out'
   });
   if (!ok) return;
 

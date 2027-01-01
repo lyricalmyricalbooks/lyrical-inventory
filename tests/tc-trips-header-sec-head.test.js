@@ -16,7 +16,7 @@ test('Business Trips markup uses the sec-head titles/kicker/subcopy/badges struc
   expect(block).toMatch(/class="tc-trips-header sec-head is-muted"/);
   expect(block).toMatch(/class="sec-head-titles"/);
   expect(block).toMatch(/class="sec-kicker"><span class="sec-kicker-dot"><\/span>/);
-  expect(block).toMatch(/class="section-hed sec-head-title">Business Trips & Event Portfolio</);
+  expect(block).toMatch(/class="section-hed sec-head-title">Trips and events</);
   expect(block).toMatch(/class="section-subcopy">/);
   expect(block).toMatch(/class="sec-head-badges"/);
   // The view toggle and New trip button still exist, just moved into the shared slot.

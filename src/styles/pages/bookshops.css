@@ -81,6 +81,10 @@
 }
 .store-quick-chip.is-selected { background: var(--os-ink); color: var(--os-on-ink); border-color: transparent }
 .store-quick-chip .chip-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--os-ink-hover) }
+@media (min-width: 769px) {
+  .store-quick-chip .chip-dot { display: none }
+  .store-quick-chip .chip-status { margin-top: 2px }
+}
 .store-quick-chip .chip-meta { color: var(--os-muted); font-weight: 500 }
 .store-quick-chip .chip-copy { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0 }
 .store-actions .phone-more-toggle { display: none }
@@ -343,7 +347,7 @@
   table#con-ledger-table > :is(thead, tbody) > tr:not(:has(> td[colspan])) { grid-template-columns: 96px minmax(0, 1fr) 76px 40px 52px 92px 236px; column-gap: 16px; align-items: center; padding: 14px 20px 14px 24px; display: grid }
   :where(table#con-ledger-table) > :is(thead, tbody) > tr:not(:has(> td[colspan])) > :is(th, td) { display: block; min-width: 0; grid-row: 1; width: auto }
   :where(table#con-ledger-table) > :is(thead, tbody) > tr:not(:has(> td[colspan])) > :is(th, td) { padding: 0 !important; border: 0 !important }
-  #stores-list > .store-card > .store-kpis { margin-top: auto }
+  #stores-list > .store-card > .store-actions { margin-top: auto }
 }
 @media (max-width: 768px) {
   #tab-consignment .store-card + .store-card { border-radius: 0; border-top: 1px solid var(--os-hair) }
@@ -375,3 +379,11 @@
 @media (max-width: 360px) { /* token-ok: one table or row that needs its own step */
  .store-kpis { grid-template-columns: 1fr } }
 #tab-consignment .store-actions .phone-more-toggle { font-size: 13px }
+/* All books: every bookshop over every book. A book is its cover on a computer, a dot on a phone; a count is a plain number. */
+@media (min-width: 769px) {
+  .bn-cover + .con-group-dot, .con-expand-toggle-btn > #all-con-expand-icon, .con-group-toggle-icon { display: none }
+  .all-consignment-table .con-outstanding-badge { padding: 0; border: 0; background: none; color: var(--os-ink); font: 700 15px/1.3 var(--os-font) }
+  .all-consignment-table .tbl tbody tr:nth-child(even):not(:hover) { background: transparent }
+  .all-consignment-table .tbl tbody tr + tr > td { border-top: 1px solid var(--os-hair) }
+}
+@media (max-width: 768px) { :is(.con-row-book-title, .con-group-lead-wrap) > .bn-cover { display: none } }

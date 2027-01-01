@@ -48,19 +48,19 @@ export function populateAddStoreDirectory() {
 
   const pill = $('add-store-count-pill');
   if (pill) {
-    pill.textContent = `${allStores.length} store${allStores.length === 1 ? '' : 's'} across catalogue`;
+    pill.textContent = `${allStores.length} store${allStores.length === 1 ? '' : 's'}`;
   }
 
   const currentStores = (getState().stores || []).map(s => (s.name || '').trim().toLowerCase());
 
   const select = $('ns-existing-store-select');
   if (select) {
-    draw(select, `<option value="">— Choose a store to auto-fill —</option>` +
+    draw(select, `<option value="">Pick a store</option>` +
       allStores.map(st => {
         const inThisBook = currentStores.includes(st.name.toLowerCase());
         const loc = [st.city, st.country].filter(Boolean).join(', ');
         const meta = [loc, `${st.rate}% cut`, `in ${st.books.length} book${st.books.length > 1 ? 's' : ''}`].filter(Boolean).join(' · ');
-        const badge = inThisBook ? ' · [already in this book]' : '';
+        const badge = inThisBook ? ' · already has this book' : '';
         return `<option value="${escapeHtml(st.name)}">${escapeHtml(st.name)}${meta ? ` (${escapeHtml(meta)})` : ''}${badge}</option>`;
       }).join(''));
     select.value = '';
@@ -80,7 +80,7 @@ export function populateAddStoreDirectory() {
         <span class="chip-copy">
           <span class="chip-name">${escapeHtml(st.name)}</span>
           ${loc ? `<span class="chip-meta">${escapeHtml(loc)}</span>` : ''}
-          ${inThisBook ? `<span class="chip-status gray sm">In book</span>` : ''}
+          ${inThisBook ? `<span class="chip-status gray sm">Has this book</span>` : ''}
         </span>
       </button>`;
     }).join('') + (hiddenCount > 0
@@ -332,7 +332,7 @@ export function setStoresPhoneFilter(key) {
   renderStoresPhoneHead(s.stores, getBook().currency);
 }
 export async function removeStore(id) {
-  if (!(await confirmDialog('Remove this store?', { okLabel: 'Remove', danger: true }))) return;
+  if (!(await confirmDialog('It comes off this book\'s list of stores.', { title: 'Remove this store?', okLabel: 'Remove', danger: true }))) return;
   changeBook(activeBook, 'Shop removed', (s) => { s.stores = s.stores.filter(x => x.id !== id); });
   renderStores(); screens.updateDash();
 }

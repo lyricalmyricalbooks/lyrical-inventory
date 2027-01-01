@@ -199,8 +199,8 @@ export function renderOcImportGmailModal() {
 
   const resultsHtml = _ocSubmissionResults.length > 0
     ? `<div style="display:flex;gap:6px;margin:10px 0 6px;">
-         <button type="button" class="btn sm" ${on.click('ocImportGmailSelectAll', true)}>Select All</button>
-         <button type="button" class="btn sm" ${on.click('ocImportGmailSelectAll', false)}>Deselect All</button>
+         <button type="button" class="btn sm" ${on.click('ocImportGmailSelectAll', true)}>Select all</button>
+         <button type="button" class="btn sm" ${on.click('ocImportGmailSelectAll', false)}>Deselect all</button>
          <span style="font-size:12.5px;color:var(--os-muted);margin-left:auto;align-self:center;">${_ocSubmissionResults.length} found</span>
        </div>` +
     _ocSubmissionResults.map((s, idx) => {
@@ -239,7 +239,7 @@ export function renderOcImportGmailModal() {
 
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;border-top:1px solid var(--os-hair);padding-top:14px;">
         <button class="btn" ${on.click('closeOcImportGmailModal')}>Close</button>
-        <button class="btn gold" id="oc-sub-import-btn" ${on.click('ocImportGmailConfirm')} ${_ocSubmissionResults.length ? '' : 'disabled'}>Import Selected</button>
+        <button class="btn gold" id="oc-sub-import-btn" ${on.click('ocImportGmailConfirm')} ${_ocSubmissionResults.length ? '' : 'disabled'}>Import selected</button>
       </div>
     </div>`);
 }

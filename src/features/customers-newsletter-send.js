@@ -91,7 +91,7 @@ export function cancelCampaignSending() {
 export function closeCampaignSending() {
   const btn = $('c-send-cancel-btn');
   btn.dataset.action = calls('cancelCampaignSending');
-  btn.textContent = '✕ Abort Send';
+  btn.textContent = '✕ Stop sending';
   $('c-send-overlay').classList.remove('active');
 }
 
@@ -112,13 +112,13 @@ export async function sendCampaignLaunch() {
   if (invalidRecs.length > 0) {
     const invalidList = invalidRecs.map(r => `${r.name || 'Unnamed'} (${r.email || 'no email'})`).join(', ');
     const proceed = await confirmDialog(
-      `Warning: ${invalidRecs.length} recipient(s) have invalid email addresses and will fail:\n\n${invalidList.substring(0, 300)}${invalidList.length > 300 ? '...' : ''}\n\nDo you want to proceed anyway?`,
-      { danger: true }
+      `These addresses don't work, so they won't get it:\n\n${invalidList.substring(0, 300)}${invalidList.length > 300 ? '...' : ''}\n\nEveryone else still will.`,
+      { title: `${invalidRecs.length} ${invalidRecs.length === 1 ? 'address doesn\'t' : 'addresses don\'t'} work`, okLabel: 'Carry on without them', danger: true }
     );
     if (!proceed) return;
   }
 
-  const ok = await confirmDialog(`Are you sure you want to send this campaign to ${recs.length} recipient(s)?`);
+  const ok = await confirmDialog('It goes out straight away, and a sent email can\'t be taken back.', { title: `Send this newsletter to ${recs.length} ${recs.length === 1 ? 'person' : 'people'}?`, okLabel: 'Send newsletter' });
   if (!ok) return;
 
   $('c-send-overlay').classList.add('active');
@@ -210,14 +210,14 @@ export async function sendNextCampaignEmail(subject, body, replyTo, draftId) {
 export async function finishCampaignSend(subject, body, replyTo, draftId, wasAborted) {
   _campaignSendingActive = false;
   $('c-send-progress-fill').style.width = '100%';
-  $('c-send-progress-text').textContent = wasAborted ? 'Sending Aborted' : 'Campaign Completed!';
+  $('c-send-progress-text').textContent = wasAborted ? 'Sending stopped' : 'Campaign Completed!';
 
   $('c-send-log-console').insertAdjacentHTML('beforeend', `
     <div style="font-weight:bold;margin-top:8px;" id="c-send-finished-summary">[FINISHED] Success: ${_campaignSuccessCount} · Failed: ${_campaignFailCount}</div>
   `);
 
   const btn = $('c-send-cancel-btn');
-  btn.textContent = '✕ Close Window';
+  btn.textContent = '✕ Close';
   btn.disabled = false;
   btn.dataset.action = calls('closeCampaignSending');
 

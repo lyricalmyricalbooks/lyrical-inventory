@@ -9,7 +9,7 @@ const html = readFileSync(path.join(__dirname, '../index.html'), 'utf8').replace
 test('Book Catalog settings cards no longer hand-roll a Playfair caption', () => {
   // The old one-off heading treatment (raw inline Playfair 17px div) must be
   // gone from both the live and the test-book catalog cards.
-  expect(html).not.toMatch(/font-family:'Playfair Display',serif;font-size:17px;margin-bottom:4px;">Book Catalog</);
+  expect(html).not.toMatch(/font-family:'Playfair Display',serif;font-size:17px;margin-bottom:4px;">Book catalog</);
   expect(html).not.toMatch(/<span>Test books<\/span>/);
 });
 
@@ -22,7 +22,7 @@ test('Book Catalog and Test Book Catalog markup use the sec-head titles/kicker/s
 
   expect(catBlock).toMatch(/class="sec-head-titles"/);
   expect(catBlock).toMatch(/class="sec-kicker"><span class="sec-kicker-dot"><\/span>/);
-  expect(catBlock).toMatch(/class="section-hed sec-head-title">Book Catalog</);
+  expect(catBlock).toMatch(/class="section-hed sec-head-title">Book catalog</);
   expect(catBlock).toMatch(/class="section-subcopy">/);
   expect(catBlock).toMatch(/class="sec-head-badges"/);
   expect(catBlock).toContain(`data-action='["openAddBookModal"]'`);

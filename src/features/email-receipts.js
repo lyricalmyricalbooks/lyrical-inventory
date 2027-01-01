@@ -76,7 +76,7 @@ export function openEmailReceiptImportModal({ review = false } = {}) {
   if (bulkCatBar) bulkCatBar.style.display = mail.drafts.length ? 'flex' : 'none';
 
   // A notification opens the actual review rows; ordinary entry opens them
-  // whenever saved drafts are waiting, so they do not hide behind Gmail Finder.
+  // whenever saved drafts are waiting, so they do not hide behind Gmail finder.
   switchEmailImportTab(review || mail.drafts.length ? 'review' : 'gmail');
 
   // The preset chips, the default query and the results list all render into

@@ -384,7 +384,7 @@ One file per screen or job.
 - `tracking-check.js` Checking tracking numbers that are already on orders, and the Canada Post account they were bought on
 - `trip-report.js` The printable report of one trip, with its receipts
 - `trips.js` Trips: the list, choosing one for a cost, and creating or changing one
-- `web-analytics.js` The Web Analytics page: the shop's visitor figures, shown from the analytics service's own shared page (Umami or Plausible), with five figures on top when the service answers
+- `web-analytics.js` The Web analytics page: the shop's visitor figures, shown from the analytics service's own shared page (Umami or Plausible), with five figures on top when the service answers
 - `website-link-cards.js` Website orders: drawing what needs the owner, what came in, and how the link is doing
 - `website-link-details.js` Website orders: where a book reads differently in the two apps, and which one to keep
 - `website-link-import.js` Website orders: turning each paid order from the website into ordinary sale rows

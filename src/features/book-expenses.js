@@ -236,7 +236,7 @@ function _expenseReceiptLinks(refs) {
     const name = receiptRefName(r);
     const thumb = `<span class="exp-receipt-thumb" data-thumb-key="${_receiptThumbKey(r)}" aria-hidden="true">${receiptLooksLikeImage(r) || isLocalReceipt(r) ? '🧾' : '📄'}</span>`;
     if (isLocalReceipt(r)) {
-      return `<a href="#" class="exp-receipt-link" title="${escapeHtml(name)}" ${on.click(['$prevent'], ['viewLocalReceipt', localRefPath(r)])}>${thumb}${refs.length > 1 ? label : 'View Local'}</a>`;
+      return `<a href="#" class="exp-receipt-link" title="${escapeHtml(name)}" ${on.click(['$prevent'], ['viewLocalReceipt', localRefPath(r)])}>${thumb}${refs.length > 1 ? label : 'View local'}</a>`;
     }
     const href = followableUrl(r);
     return href
@@ -419,7 +419,7 @@ function renderExpenses() {
     if (e.pendingAuth) {
       const actionCell = window.IS_PUBLISHER
         ? `<div class="approval-actions"><button class="appr-btn approve" ${on.click('approveSubmission', 'expenses', String(e._subKey))} aria-label="Approve submission"><span class="ico">✓</span>Approve</button><button class="appr-btn reject" ${on.click('rejectSubmission', 'expenses', String(e._subKey))} title="Reject submission" aria-label="Reject submission">✕</button></div>`
-        : `<span style="font-size:12.5px;color:var(--os-text-warn);">Awaiting Publisher</span>`;
+        : `<span style="font-size:12.5px;color:var(--os-text-warn);">Waiting for the publisher</span>`;
       return `<tr class="is-awaiting">
         ${showSelectCol ? '<td></td>' : ''}
         <td class="date-cell">${costIconHtml(e.cat)}${fmtD(e.date) ?? '—'}</td>
@@ -467,7 +467,7 @@ function expenseCells({ cur, showSelectCol, eligibleIds, e, isGratuity }) {
       ? `<span class="pill green" style="font-size:12.5px;"${e.settlementId ? ` title="Paid back in the author settlement of ${escapeHtml(fmtD(e.receivedDate))}"` : ''}>✓ Received</span>`
       : '<span style="font-size:12.5px;color:var(--os-muted);">Pending</span>';
   const actionCell = (!e.received && !isAuthor() && !isGratuity)
-    ? `<button class="edit-btn" ${on.click('voidExpense', e.id)} title="Remove" aria-label="Remove" style="opacity:1;color:var(--os-text-bad);">✕</button>` : '';
+    ? `<button class="edit-btn exp-remove" ${on.click('voidExpense', e.id)} title="Remove this expense" aria-label="Remove this expense">✕</button>` : '';
   const receiptRefs = receiptRefsOf(e);
   const baseReceiptLink = receiptRefs.length ? (
     _expenseReceiptLinks(receiptRefs)
@@ -500,7 +500,7 @@ function expenseCells({ cur, showSelectCol, eligibleIds, e, isGratuity }) {
 
   if (window.IS_PUBLISHER) {
     if (isBase) {
-      baseAmountText = '<span class="exp-same-currency">-</span>';
+      baseAmountText = '<span class="exp-same-currency">—</span>';
     } else if (e.baseAmount) {
       baseAmountText = fmt(e.baseAmount, 'CAD');
     } else if (Number(e.fxRate) > 0) {

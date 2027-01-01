@@ -534,7 +534,7 @@ async function putBackEverything(snapshot) {
 async function restoreSystemBackup(id) {
   const backup = systemBackups.find(b => b.id === id);
   if (!backup) return;
-  if (!(await confirmDialog('Restore this system backup? This will OVERWRITE your current database and reload the app. A safety backup of the current state is saved first, so you can undo it.', { title: 'Restore backup', okLabel: 'Restore', danger: true }))) return;
+  if (!(await confirmDialog('Everything in the app goes back to how it was in this copy, and the app reloads. What you have now is saved first, so you can undo it.', { title: 'Restore backup', okLabel: 'Restore', danger: true }))) return;
   try {
     // New backups keep the snapshot in its own doc; older ones inlined it.
     const snapshot = await openOnlineCopy(id);

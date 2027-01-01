@@ -183,7 +183,7 @@ function renderChitChatsPortal(message = '') {
       </div>
       <div class="ship-rate-cta">
         <strong class="ship-rate-price tnum">${rate.totalPrice.toFixed(2)} CAD</strong>
-        <button class="btn gold sm cp-buy-btn" type="button" data-cc-buy="${index}" ${pending.length ? 'disabled' : ''}><span aria-hidden="true">🏷️</span><span>Buy Label</span></button>
+        <button class="btn gold sm cp-buy-btn" type="button" data-cc-buy="${index}" ${pending.length ? 'disabled' : ''}><span aria-hidden="true">🏷️</span><span>Buy label</span></button>
       </div>
     </div>`).join('')}</div>
     ${archive.length ? '<div class="sect ship-cc-archive-hed">Saved Chit Chats shipments — PDFs reprint offline</div>' : ''}

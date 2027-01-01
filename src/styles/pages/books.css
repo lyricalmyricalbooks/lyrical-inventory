@@ -688,7 +688,9 @@
 .all-consignment-table tr td { border-left: 0 !important }
 html:has(.publisher-action-banner[style*="flex"]) #dash-pending-approvals-alert { display: none !important }
 .con-filter-btn .con-filter-badge { border-radius: var(--os-r-pill); background: transparent; font: 500 13px/1 var(--os-font) }
-.consignment-stat-grid > :nth-child(1), .consignment-stat-grid > :nth-child(3) { background: var(--os-tile) }
+@media (max-width: 768px) {
+  .consignment-stat-grid > :nth-child(1), .consignment-stat-grid > :nth-child(3) { background: var(--os-tile) }
+}
 @media (max-width: 768px) {
   .ch-badge[data-phone-label] { font-size: 0 !important }
   .ch-badge[data-phone-label]::after { font-size: 12.5px }
@@ -703,7 +705,8 @@ html:has(.publisher-action-banner[style*="flex"]) #dash-pending-approvals-alert 
   #d-expenses-sect * { color: inherit }
   #d-pending-expenses-list { border-radius: var(--os-r-tile); background: var(--os-tile); display: grid; --on: var(--os-inset) }
   #danger-zone-block { border: 0; border-radius: var(--os-r-tile) }
-  #danger-zone-block { padding: 8px 22px !important; gap: 0 !important }
+  #danger-zone-block { padding: 8px 22px !important; gap: 0 !important; --on: var(--os-inset) }
+  #danger-zone-block .btn { background: var(--on) }
 }
 @media (max-width: 768px) {
   #book-context-dash { align-items: stretch !important }
@@ -912,7 +915,7 @@ html:has(.publisher-action-banner[style*="flex"]) #dash-pending-approvals-alert 
   #d-pending-expenses-list .pending-card-meta { grid-area: 1 / 2 / span 2; flex-wrap: wrap; align-items: center; gap: 4px 8px; display: flex; margin: 0 }
   #d-pending-expenses-list .pending-card-sep { display: none }
   #d-pending-expenses-list .pending-card-desc { order: -1; flex: 1 0 100%; font: 600 15px/1.4 var(--os-font); color: var(--os-ink) }
-  #d-pending-expenses-list .pending-card-note { grid-area: 1 / 2 / span 2; align-self: end; justify-self: end; margin: 0 24px 0 0; font: 400 13px/1.5 var(--os-font); color: var(--os-second) }
+  #d-pending-expenses-list .pending-card-note { grid-area: 1 / 2 / span 2; align-self: center; justify-self: end; margin: 0 24px 0 0; font: 400 13px/1.5 var(--os-font); color: var(--os-second) }
 }
 @media (max-width: 768px) {
   #d-pending-expenses-list > .pending-card { border-radius: 0; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding-block: 14px }
@@ -956,6 +959,9 @@ html:has(.publisher-action-banner[style*="flex"]) #dash-pending-approvals-alert 
 @container (min-width: 480px) {
   #tab-dashboard .ch-mix-tbl :is(th, td) { padding-inline: 8px }
 }
+@media (min-width: 769px) {
+  #tab-dashboard .tbl :is(th, tfoot td).r { padding-right: 14px }
+}
 #tab-dashboard .stock-actions > div { margin-left: 0 !important }
 @media (min-width: 769px) {
   #d-pending-expenses-list .pending-card-sep:nth-of-type(4) { display: none }
@@ -967,7 +973,7 @@ html:has(.publisher-action-banner[style*="flex"]) #dash-pending-approvals-alert 
 #profit-tier-list .ps-stat-card * { color: var(--os-ink) }
 #tab-dashboard .stock-alert.ok { border: 0; padding: 4px 0; border-radius: var(--os-r-field); background: var(--os-tile); color: var(--os-ink); --on: var(--os-inset) }
 @media (min-width: 769px) {
-  #tab-dashboard .stock-block > .stock-actions { margin-top: auto }
+  #tab-dashboard .stock-block { justify-content: space-between }
 }
 #tab-dashboard .stock-stage .bar-track { height: 16px; border-radius: var(--os-r-pill) }
 #tab-dashboard .stock-stage .bar-meta-lead { font: 700 24px/1.15 var(--os-font); letter-spacing: -.03em }

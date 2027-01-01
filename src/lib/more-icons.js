@@ -20,7 +20,7 @@ export function moreIconHtml(name) {
 
 const ICON_FOR_SETTING = {
   catalog: 'books', reconcile: 'payments', cloudservices: 'cloud', sync: 'table',
-  shipping: 'shipping', ai: 'sparkles', letterhead: 'mail', notifications: 'bell', backups: 'backups', cloudcosts: 'expenses',
+  shipping: 'shipping', ai: 'sparkles', letterhead: 'mail', notifications: 'bell', backups: 'backups', booknet: 'books', cloudcosts: 'expenses',
 };
 
 /** The icon name for a row on Settings › All settings. */

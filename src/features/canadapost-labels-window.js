@@ -165,7 +165,7 @@ export async function showCanadaPostLabelModal(shipmentContext) {
               </button>
               <a href="${escapeHtml(trackingUrl)}" target="_blank" rel="noopener noreferrer" class="btn sm tag cp-label-action-btn" style="text-decoration:none;color:var(--os-ink);">
                 <span aria-hidden="true">🔍</span>
-                <span>Track Parcel</span>
+                <span>Track parcel</span>
               </a>
               <button class="btn sm tag cp-label-action-btn" type="button" style="color:var(--os-text-bad);" ${on.click('voidCanadaPostLabelAction', String(cleanPin))} title="Cancel and request postage refund">
                 <span aria-hidden="true">↩️</span>
@@ -253,7 +253,7 @@ function renderCanadaPostLabelArtifact(artifact, context) {
     ${context.labelUrl ? `
       <button class="btn sm gold cp-label-action-btn" type="button" ${on.click('retryFetchCanadaPostLabelArtifact')} style="margin-left:auto;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;">
         <span aria-hidden="true">🔄</span>
-        <span>Retry PDF Download</span>
+        <span>Retry PDF download</span>
       </button>
     ` : ''}`);
   if (printBtn) {

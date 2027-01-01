@@ -183,7 +183,7 @@ function resetBookForm() {
   _bookFromWebsiteKey = '';
   if ($('book-modal-badge')) $('book-modal-badge').textContent = '✨ New Release';
   $('add-book-modal-title').textContent = 'Add new book';
-  $('add-book-save-btn').textContent = 'Save Book';
+  $('add-book-save-btn').textContent = 'Save book';
   $('nb-id').disabled = false;
   $('nb-id').value = '';
   if ($('nb-id')) $('nb-id').dataset.manual = '';
@@ -256,7 +256,7 @@ function openEditBookModal(id) {
   if ($('book-modal-badge')) $('book-modal-badge').textContent = '📖 Project Settings';
   $('add-book-modal-title').textContent = `Edit book · ${book.title}`;
   if ($('nb-booknet')) $('nb-booknet').hidden = false;
-  $('add-book-save-btn').textContent = 'Save Changes';
+  $('add-book-save-btn').textContent = 'Save changes';
   $('nb-id').disabled = true;
   $('nb-id').value = book.id || '';
   if ($('nb-id')) $('nb-id').dataset.manual = 'true';

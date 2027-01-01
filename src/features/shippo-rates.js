@@ -614,7 +614,7 @@ function showRates({ shippoQuotedFor, labelOptions, list, rates, fastestId, chea
                 <div class="rate-price">${parseFloat(r.amount).toFixed(2)} ${escapeHtml(r.currency)}</div>
                 ${rateCoverageTagHtml(parseFloat(r.amount), customerPaid, r.currency)}
               </div>
-              <button class="btn gold sm rate-buy-btn" type="button" ${activePendingShippo ? 'disabled aria-disabled="true"' : ''} ${on.click('buyShippoLabel', String(r.object_id), String(r.provider), String(r.servicelevel.name), parseFloat(r.amount), String(r.currency))}><span aria-hidden="true">🏷️</span><span>Buy Label</span></button>
+              <button class="btn gold sm rate-buy-btn" type="button" ${activePendingShippo ? 'disabled aria-disabled="true"' : ''} ${on.click('buyShippoLabel', String(r.object_id), String(r.provider), String(r.servicelevel.name), parseFloat(r.amount), String(r.currency))}><span aria-hidden="true">🏷️</span><span>Buy label</span></button>
             </div>
           </div>
         `;

@@ -63,7 +63,9 @@ a.todo-fix { text-decoration: none }
 .todo-row-actions { flex: none; align-self: center; display: flex; align-items: center; margin-left: auto; margin-right: 0 }
 @media (min-width: 769px) {
   .todo-kind .todo-row { flex-wrap: wrap; display: flex; gap: 8px 12px }
-  .todo-kind .todo-row-actions { gap: 2px; margin-right: -8px }
+  .todo-kind .todo-row-actions { gap: 4px }
+  .todo-row-actions > .todo-dismiss { order: -1 }
+  #tab-todo > .sec-head { display: none }
 }
 #todo-total-chip { white-space: nowrap; background: var(--os-tile); --on: var(--os-inset) }
 @media (max-width: 768px) {

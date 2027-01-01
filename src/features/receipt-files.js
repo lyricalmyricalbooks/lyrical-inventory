@@ -286,7 +286,7 @@ export async function saveReceiptToLocalFile(file, subfolderName = '', meta = nu
       if (typeof _noteReceiptFolderHealth === 'function') _noteReceiptFolderHealth(false);
       return null;
     }
-    await handleFolderError(e, 'Error Saving Receipt', 'Receipt file save failed. The folder may have been moved or disconnected.');
+    await handleFolderError(e, 'The receipt wasn’t saved', 'Receipt file save failed. The folder may have been moved or disconnected.');
     return null;
   }
 }
@@ -455,7 +455,7 @@ export function _localReceiptCell(item) {
       const isLocalLabel = shippoRow && (support.includes(r) || (multi && /shippo[-_]?label|shippo_[a-f0-9]{16,}/i.test(base)));
       const label = shippoRow && hasShippoReceipt
         ? (isLocalLabel ? 'Label' : 'Receipt')
-        : (multi ? `View ${idx + 1}` : 'View Local');
+        : (multi ? `View ${idx + 1}` : 'View local');
       return `<a href="#" title="${escapeHtml(base)}" ${on.click(['$prevent'], ['viewLocalReceipt', fn])} style="color:var(--os-ink);text-decoration:underline;">${label}</a>`;
     }
     // A stored Shippo label link is signed and expires a year after the label
@@ -586,7 +586,7 @@ export function renderReceiptFolderAlert() {
     + `<strong>Your receipts folder can't be found.</strong> It was probably moved or renamed. `
     + `Receipts still open from offline device cache, and new uploads save to cloud until you reconnect.`
     + `</div>`
-    + `<button class="btn sm gold" type="button" ${on.click('setupReceiptFolder')}>Reconnect Folder</button>`
+    + `<button class="btn sm gold" type="button" ${on.click('setupReceiptFolder')}>Reconnect folder</button>`
     + `<button class="card-x" type="button" ${on.click('closeReceiptFolderAlert')} aria-label="Close this warning" title="Close until you next open the app">✕</button>`
     + `</div>`);
   el.style.display = '';
@@ -767,7 +767,7 @@ export async function viewLocalReceipt(path) {
   _noteReceiptFolderHealth(false);
   const reconnected = await handleFolderError(
     new Error(`Receipt "${path}" not found`),
-    'Receipt Not Found',
+    'Receipt not found',
     dirHandle
       ? 'That receipt isn\'t in the connected folder and no saved copy is stored on this device. The folder may have been moved.'
       : 'No receipts folder is connected on this device, and no saved copy of this receipt is stored here.'

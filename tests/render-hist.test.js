@@ -542,7 +542,7 @@ describe('renderHist — pending author submissions', () => {
     h.renderHist();
 
     const body = document.getElementById('hist-body');
-    expect(body.textContent).toContain('Awaiting Publisher');
+    expect(body.textContent).toContain('Waiting for the publisher');
     expect(body.querySelector('.appr-btn')).toBeNull();
   });
 

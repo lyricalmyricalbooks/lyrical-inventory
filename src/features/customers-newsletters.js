@@ -70,7 +70,7 @@ export async function keepSentCampaign({ subject, body, segment, replyTo, draftI
 
 /** `asked`: the owner has already said yes, on the assistant's own button. */
 export async function deleteCampaign(id, { asked = false } = {}) {
-  const ok = asked || await confirmDialog('Are you sure you want to delete this campaign?', { danger: true });
+  const ok = asked || await confirmDialog('It goes for good. Nobody is emailed.', { title: 'Delete this newsletter?', okLabel: 'Delete newsletter', danger: true });
   if (!ok) return;
 
   CAMPAIGNS = CAMPAIGNS.filter(c => c.id !== id);

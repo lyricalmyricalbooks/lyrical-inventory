@@ -388,7 +388,7 @@ export async function ocDeleteProject() {
   const currentId = call.data.activeProjectId;
   const current = call.data.projects[currentId];
   if (!current) return;
-  const ok = await confirmDialog(`Are you sure you want to delete project "${current.title}" and all its contributors?`, { danger: true, okLabel: 'Delete' });
+  const ok = await confirmDialog(`"${current.title}" and everyone in it go for good.`, { title: 'Delete this open call?', danger: true, okLabel: 'Delete' });
   if (!ok) return;
 
   delete call.data.projects[currentId];

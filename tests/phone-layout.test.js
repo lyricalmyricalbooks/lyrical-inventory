@@ -134,7 +134,7 @@ test('the fold never hides the main gold action or a step button that is hidden 
     <button class="btn" id="cancel">Cancel</button>
     <button class="btn" id="back" style="display:none;">Back</button>
     <button class="btn" id="next">Next</button>
-    <button class="btn gold" id="save">Save Book</button>
+    <button class="btn gold" id="save">Save book</button>
   </div></div></div>`;
   stop = initPhoneLayouts(document.body);
   expect(document.querySelector('.phone-more-toggle')).toBeNull();

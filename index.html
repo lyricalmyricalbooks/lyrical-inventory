@@ -280,7 +280,6 @@
     <button type="button" class="snav" title="Books" data-action='["switchTab","dashboard"]'><span class="snav-ic" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-dashboard"/></svg></span><span class="snav-label">Books</span></button>
     <button type="button" class="snav" title="History" data-action='["switchTab","history"]'><span class="snav-ic" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-history"/></svg></span><span class="snav-label">History</span></button>
     <button type="button" class="snav" title="Bookshops" data-action='["switchTab","consignment"]'><span class="snav-ic" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-consignment"/></svg></span><span class="snav-label">Bookshops</span><span class="health-badge" data-health-badge="stripe" aria-label="Stripe is not answering, so invoice payments may be missed" hidden></span></button>
-    <button type="button" class="snav" title="BookNet" data-action='["switchTab","booknet"]'><span class="snav-ic" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-books"/></svg></span><span class="snav-label">BookNet</span></button>
     <button type="button" class="snav" id="todo-sidebar-btn" title="To-do" data-action='["switchTab","todo"]'><span class="snav-ic" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-todo"/></svg></span><span class="snav-label">To-do</span><span class="nav-badge todo-nav-badge" aria-label="things needing attention" hidden></span></button>
   </nav>
 
@@ -302,7 +301,7 @@
   <nav class="pub-nav" aria-label="People">
     <button type="button" class="snav" title="Customers" data-action='["switchTab","customers"]'><span class="snav-ic" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-customers"/></svg></span><span class="snav-label">Customers</span></button>
     <button type="button" class="snav" title="Open Call" data-action='["switchTab","opencall"]'><span class="snav-ic" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-opencall"/></svg></span><span class="snav-label">Open Call</span><span class="nav-badge" id="oc-nav-badge" style="display:none;margin-left:8px;">0</span></button>
-    <button type="button" class="snav" id="sidebar-webanalytics-btn" title="Web Analytics" data-action='["switchTab","webanalytics"]'><span class="snav-ic" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-analytics"/></svg></span><span class="snav-label">Web Analytics</span></button>
+    <button type="button" class="snav" id="sidebar-webanalytics-btn" title="Web analytics" data-action='["switchTab","webanalytics"]'><span class="snav-ic" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-analytics"/></svg></span><span class="snav-label">Web analytics</span></button>
     <button type="button" class="snav" title="Intelligence" data-action='["switchTab","intel"]'><span class="snav-ic" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-intel"/></svg></span><span class="snav-label">Intelligence</span></button>
   </nav>
 
@@ -535,7 +534,7 @@
   <button class="tab-btn" data-action='["switchTab","consignment"]'>Bookshops<span class="health-badge" data-health-badge="stripe" aria-label="Stripe is not answering, so invoice payments may be missed" hidden></span></button>
   <button class="tab-btn" data-action='["switchTab","history"]'>History</button>
   <button class="tab-btn" data-action='["switchTab","expenses"]'>Expenses</button>
-  <button class="tab-btn" id="webanalytics-tab-btn" data-action='["switchTab","webanalytics"]'>Web Analytics</button>
+  <button class="tab-btn" id="webanalytics-tab-btn" data-action='["switchTab","webanalytics"]'>Web analytics</button>
   <button class="tab-btn" data-action='["switchTab","myqr"]' id="myqr-tab-btn" style="display:none;"><span class="lead-emoji" aria-hidden="true">📲 </span>My QR Code</button>
   <button class="tab-btn" id="help-tab-btn" data-action='["switchTab","help"]'><span class="lead-emoji" aria-hidden="true">❓ </span>Help</button>
   <button class="tab-btn" id="shipping-tab-btn" data-action='["switchTab","shipping"]'><span class="lead-emoji" aria-hidden="true">📦 </span>Shipping Rates</button>
@@ -655,7 +654,7 @@
       <details class="help-q"><summary>How do I pay back an artist’s expense?</summary><div class="help-a"><p>Artists add costs in <b>Expenses</b>. The Dashboard shows <b>Reimbursements due</b> while any are waiting. Review each one (the receipt photo helps) before paying it back.</p><p class="help-go-row"><button type="button" class="btn sm sys-target" data-go="expenses">Open Expenses</button></p></div></details>
       <details class="help-q"><summary>How do I keep track of shops holding books?</summary><div class="help-a"><p>Use <b>Bookshops</b>: add the shop, record the copies you dropped off, then record sales and payments as the shop reports them. It shows what each shop still holds and owes.</p><p class="help-go-row"><button type="button" class="btn sm sys-target" data-go="consignment">Open Bookshops</button></p></div></details>
       <details class="help-q"><summary>Where do I check money came in?</summary><div class="help-a"><p><b>Stripe</b> lines up what customers paid against the sales in the books, so you can spot anything missing or doubled, and tracks your Stripe processing fees.</p><p class="help-go-row"><button type="button" class="btn sm sys-target" data-go="reconcile">Open Stripe</button></p></div></details>
-      <details class="help-q"><summary>Where are my receipts and email imports?</summary><div class="help-a"><p>Open <b>Receipts</b> to browse your Receipts Vault, check storage, or import receipts from Gmail and uploaded files.</p><p class="help-go-row"><button type="button" class="btn sm sys-target" data-go="receipts">Open Receipts</button></p></div></details>
+      <details class="help-q"><summary>Where are my receipts and email imports?</summary><div class="help-a"><p>Open <b>Receipts</b> to browse your Receipts vault, check storage, or import receipts from Gmail and uploaded files.</p><p class="help-go-row"><button type="button" class="btn sm sys-target" data-go="receipts">Open Receipts</button></p></div></details>
       <details class="help-q"><summary>Where do I check my numbers for taxes?</summary><div class="help-a"><p>Open <b>Tax Centre</b> for totals by year and expense category, ready to hand to your accountant.</p><p class="help-go-row"><button type="button" class="btn sm sys-target" data-go="taxcenter">Open Tax Centre</button></p></div></details>
     </section>
     <section class="help-sec" id="help-safe" data-audience="publisher">
@@ -683,7 +682,7 @@
     <div class="sec-head-titles">
       <div class="sec-kicker"><span class="sec-kicker-dot"></span>Payments</div>
       <div class="section-hed sec-head-title">Payment QR codes<span class="hed-tail">all books</span></div>
-      <p class="section-subcopy" data-page-line>Each code opens the book's Stripe page. Download or print one and hand it to an artist for in-person sales. Change the link in <strong>Book Catalog → Edit</strong>.</p>
+      <p class="section-subcopy" data-page-line>Each code opens the book's Stripe page. Download or print one and hand it to an artist for in-person sales. Change the link in <strong>Book catalog → Edit</strong>.</p>
     </div>
   </div>
   <div id="qr-all-grid" class="qr-grid"></div>
@@ -693,11 +692,12 @@
 <div class="tab-panel bk-page" id="tab-booknet" style="display:none;">
   <div class="sec-head is-muted">
     <div class="sec-head-titles">
-      <div class="sec-kicker"><span class="sec-kicker-dot"></span>Books</div>
+      <div class="sec-kicker"><span class="sec-kicker-dot"></span>Settings</div>
       <div class="section-hed sec-head-title">BookNet<span class="hed-tail">all books</span></div>
       <p class="section-subcopy" data-page-line>One file tells bookshops and libraries about your books. It’s built from your live books each time you download it.</p>
     </div>
   </div>
+  <button type="button" class="settings-sub-tab bk-back" data-action="settings.open" data-part="home"><span aria-hidden="true">‹</span>All settings</button>
   <div id="booknet-body"></div>
 </div>
 
@@ -707,7 +707,7 @@
     <div class="sec-head-titles">
       <div class="sec-kicker"><span class="sec-kicker-dot"></span>To-do</div>
       <div class="section-hed sec-head-title">Things worth your attention</div>
-      <p class="section-subcopy" data-page-line>Everything the app can see that still needs entering, fixing or chasing. Items disappear on their own once you've dealt with them — there is nothing to tick off. If one doesn't apply to you, dismiss it with the ✕.</p>
+      <p class="section-subcopy" data-page-line>What still needs entering, fixing or chasing. Each one goes by itself once it's done.</p>
     </div>
     <div class="sec-head-badges">
       <span class="pill gold" id="todo-total-chip">—</span>
@@ -955,7 +955,7 @@
     </div>
     <div style="display:flex;align-items:center;gap:12px;">
       <button class="btn gold sm" id="d-email-artist-btn" data-action='["emailArtistForPayment"]' style="font-size:12.5px;display:none;"><span class="lead-emoji" aria-hidden="true">✉ </span>Email artist for payment</button>
-      <button class="btn gold sm" id="d-qr-btn" data-action='["openPaymentQRModal"]' style="font-size:12.5px;">Payment QR Code</button>
+      <button class="btn gold sm" id="d-qr-btn" data-action='["openPaymentQRModal"]' style="font-size:12.5px;">Payment QR code</button>
       <span id="d-notify-status" class="pill gray" style="font-size:12.5px;display:none;" title="Whether artist submissions can email you for approval"></span>
       <div class="d-book-more" id="d-book-more" hidden>
         <button type="button" class="row-more" popovertarget="d-book-menu" aria-haspopup="menu" aria-label="More for this book">⋯</button>
@@ -1078,7 +1078,7 @@
   <div class="overview-section" id="dash-stores" data-phone-fold>
     <div class="sec-head is-muted">
       <div class="sec-head-titles">
-        <div class="sec-kicker"><span class="sec-kicker-dot"></span>Retail Partners</div>
+        <div class="sec-kicker"><span class="sec-kicker-dot"></span>Retail partners</div>
         <div class="section-hed sec-head-title">Bookshops</div>
         <p class="section-subcopy">What each shop has sold and still owes.</p>
       </div>
@@ -1149,7 +1149,7 @@
       <div class="sec-head-titles">
         <div class="sec-kicker"><span class="sec-kicker-dot"></span>Admin</div>
         <div class="section-hed sec-head-title">Danger zone</div>
-        <p class="section-subcopy">Actions here change or overwrite this book's records and can't be undone.</p>
+        <p class="section-subcopy">These change or replace this book's records, and can't be undone.</p>
       </div>
     </div>
     <div id="danger-zone-block" style="display:none;background:var(--os-tile);border-radius:var(--os-r-tile);border:1px solid var(--os-hair);padding:1.25rem;box-shadow:none;display:flex;flex-direction:column;gap:1.25rem;">
@@ -1158,12 +1158,12 @@
         <button class="btn danger-btn" data-action='["resetBookData"]'>⚠ Reset book data</button>
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;padding-top:1.25rem;border-top:1px solid var(--os-hair);">
-        <div style="flex:1;min-width:200px;"><div style="font-weight:700;font-size:14px;margin-bottom:3px;">Backfill past gratuity expenses</div><div style="font-size:13px;color:var(--os-muted);">Automatically creates expense ledger entries for any past gratuities that weren't expensed, using the book's current production cost.</div></div>
-        <button class="btn outline" data-action='["backfillGratuityExpenses"]'>Backfill past gratuities</button>
+        <div style="flex:1;min-width:200px;"><div style="font-weight:700;font-size:14px;margin-bottom:3px;">Add missing gratuity expenses</div><div style="font-size:13px;color:var(--os-muted);">Copies you gave away before the app counted their cost get an expense now, at what the book costs to make today.</div></div>
+        <button class="btn" data-action='["backfillGratuityExpenses"]'>Add the missing ones</button>
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;padding-top:1.25rem;border-top:1px solid var(--os-hair);">
-        <div style="flex:1;min-width:200px;"><div style="font-weight:700;font-size:14px;margin-bottom:3px;">Restore book data from Google Sheets</div><div style="font-size:13px;color:var(--os-muted);">Pulls all sales and consignment records for this book from your connected Google Sheet. <strong style="color:var(--os-text-warn);">Warning: This will overwrite the local sales, history, and consignment records for this book.</strong></div></div>
-        <button class="btn gold outline" id="d-restore-sheets-btn" data-action='["restoreBookDataFromSheets"]'>Sync from Google Sheet</button>
+        <div style="flex:1;min-width:200px;"><div style="font-weight:700;font-size:14px;margin-bottom:3px;">Restore book data from Google Sheets</div><div style="font-size:13px;color:var(--os-muted);">Brings back this book's sales and bookshop records from your Google Sheet. <strong style="color:var(--os-text-warn);">What is here now is replaced.</strong></div></div>
+        <button class="btn" id="d-restore-sheets-btn" data-action='["restoreBookDataFromSheets"]'>Sync from Google Sheet</button>
       </div>
     </div>
   </div>
@@ -1200,9 +1200,9 @@
       </div>
       <div class="web-orders-actions">
         <label class="recon-toggle" title="Show orders that are already applied or cancelled" style="margin-right: 8px;">
-          <input type="checkbox" id="show-all-orders-chk" data-on-change='["renderOrders"]'> Show applied/hidden
+          <input type="checkbox" id="show-all-orders-chk" data-on-change='["renderOrders"]'> Show finished orders
         </label>
-        <button class="btn" id="backfill-shipping-btn" data-action='["backfillShipping"]' title="Re-scan Gmail and fill in missing shipping addresses on already-applied orders">Backfill shipping info</button>
+        <button class="btn" id="backfill-shipping-btn" data-action='["backfillShipping"]' title="Look through Gmail again for the address of any finished order that has none">Find missing addresses</button>
         <button class="btn ink" id="scan-btn" data-action='["fetchOrders"]'>Scan Gmail</button>
       </div>
     </div>
@@ -1457,10 +1457,10 @@
         <input aria-label="Search" type="search" id="cust-search" data-on-input='["filterCustomers","$value"]' placeholder="Search name or email…">
       </div>
       <div class="cust-filter">
-        <select aria-label="Book Purchased" id="cust-book-filter" data-on-change='["setCustomerBookFilter","$value"]'><option value="">All books</option></select>
+        <select aria-label="Book purchased" id="cust-book-filter" data-on-change='["setCustomerBookFilter","$value"]'><option value="">All books</option></select>
       </div>
       <div class="cust-filter">
-        <select aria-label="Sales Channel" id="cust-channel-filter" data-on-change='["setCustomerChannelFilter","$value"]'>
+        <select aria-label="Sales channel" id="cust-channel-filter" data-on-change='["setCustomerChannelFilter","$value"]'>
           <option value="">All channels</option>
           <option value="Website">Website</option>
           <option value="In Person">In Person</option>
@@ -1470,7 +1470,7 @@
         </select>
       </div>
       <div class="cust-filter">
-        <select aria-label="Total Spend" id="cust-spend-filter" data-on-change='["setCustomerSpendFilter","$value"]'>
+        <select aria-label="Total spend" id="cust-spend-filter" data-on-change='["setCustomerSpendFilter","$value"]'>
           <option value="">Any amount</option>
           <option value="25">&gt; $25.00</option>
           <option value="50">&gt; $50.00</option>
@@ -1479,7 +1479,7 @@
         </select>
       </div>
       <div class="cust-filter">
-        <select aria-label="Order Count" id="cust-orders-filter" data-on-change='["setCustomerOrdersFilter","$value"]'>
+        <select aria-label="Order count" id="cust-orders-filter" data-on-change='["setCustomerOrdersFilter","$value"]'>
           <option value="">All buyers</option>
           <option value="repeat">Repeat buyers (2+ orders)</option>
           <option value="single">Single order</option>
@@ -1808,7 +1808,7 @@
   <div class="overview-section" id="con-sec-stores" data-con-section="stores">
     <div class="sec-head">
       <div class="sec-head-titles">
-        <div class="sec-kicker"><span class="sec-kicker-dot"></span>Retail Partners</div>
+        <div class="sec-kicker"><span class="sec-kicker-dot"></span>Retail partners</div>
         <div class="section-hed sec-head-title">Bookshops</div>
         <p class="section-subcopy" data-page-line>What each shop holds and owes you.</p>
       </div>
@@ -2023,7 +2023,7 @@
   <div id="tc-trip-detail-summary" style="font-size:14px;color:var(--os-second);margin-bottom:14px;"></div>
   <div class="tbl-wrap" style="max-height:60vh;overflow:auto;">
     <table class="tbl">
-      <thead><tr><th>Date</th><th>Description</th><th>Tax Category</th><th>Receipt</th><th class="r">Amount (Orig)</th><th class="r">Amount (CAD)</th><th></th></tr></thead>
+      <thead><tr><th>Date</th><th>Description</th><th>Tax category</th><th>Receipt</th><th class="r">Amount (Orig)</th><th class="r">Amount (CAD)</th><th></th></tr></thead>
       <tbody id="tc-trip-detail-body"></tbody>
     </table>
   </div>
@@ -2249,7 +2249,7 @@
       <select id="rec-edit-cat" data-on-change='["updateRecurringPreview"]'></select>
     </div>
     <div class="form-group">
-      <label for="rec-edit-freq">Billing cadence</label>
+      <label for="rec-edit-freq">How often</label>
       <select id="rec-edit-freq" data-on-change='["updateRecurringPreview"]'></select>
     </div>
   </div>
@@ -2281,7 +2281,7 @@
     <div class="rec-rates-head">
       <div>
         <strong>Price changes</strong>
-        <em>Rent going up, or a plan re-pricing? Add the new amount and the date it starts. Every charge before that date keeps the old price — including ones still to be posted.</em>
+        <em>Going up or down? Add the new amount and the day it starts. Charges before that day keep the old price.</em>
       </div>
       <button type="button" class="btn sm" id="rec-edit-rate-add" data-action='["addRecurringRateChange"]'>+ Add price change</button>
     </div>
@@ -2290,11 +2290,11 @@
 
   <div class="g2" style="margin-bottom:12px;">
     <div class="form-group">
-      <label for="rec-edit-monitor">Live monitoring</label>
+      <label for="rec-edit-monitor">When the price changes</label>
       <select id="rec-edit-monitor" data-on-change="tc.rec.preview">
-        <option value="auto">Auto-adjust automatically</option>
-        <option value="alert">Alert only — ask before changing</option>
-        <option value="manual">Manual — don’t monitor automatically</option>
+        <option value="auto">Change it here by itself</option>
+        <option value="alert">Ask me first</option>
+        <option value="manual">Don’t watch for it</option>
       </select>
     </div>
     <div class="form-group">
@@ -2309,7 +2309,7 @@
     <input type="checkbox" id="rec-edit-paused" data-on-change='["updateRecurringPreview"]'>
     <span>
       <strong>Pause this subscription</strong>
-      <em>Keeps the record and its history, but stops posting charges to the ledger.</em>
+      <em>Keeps its history and stops adding new charges.</em>
     </span>
   </label>
 
@@ -2410,7 +2410,7 @@
   <div class="modal-title">
     <div class="modal-title-left">
       <span class="modal-title-badge" aria-hidden="true">📦</span>
-      <span>Tax Season Audit Pre-Flight Check</span>
+      <span>Ready for tax time?</span>
     </div>
     <button type="button" class="btn tx modal-close-btn" data-action='["attemptCloseModal","tc-preflight"]' aria-label="Close dialog" title="Close (Esc)">✕</button>
   </div>
@@ -2421,7 +2421,7 @@
     <button class="btn" type="button" data-action='["attemptCloseModal","tc-preflight"]'>Cancel</button>
     <div style="display:flex;gap:8px;">
       <button class="btn tag" type="button" id="tc-preflight-fix-btn" data-action='["tcJumpToFixPreflightIssues"]' style="display:none;"><span class="lead-emoji" aria-hidden="true">🔍 </span>Review &amp; Fix Missing Receipts</button>
-      <button class="btn gold" type="button" id="tc-preflight-export-btn" data-action='["executeFullTaxSeasonExport"]'>⬇ Download Tax Season Export</button>
+      <button class="btn gold" type="button" id="tc-preflight-export-btn" data-action='["executeFullTaxSeasonExport"]'>⬇ Download tax season export</button>
     </div>
   </div>
 </div></div>
@@ -2430,12 +2430,12 @@
 <div class="overlay" id="m-tc-receipt-lightbox" style="display:none;"><div class="modal tc-lightbox-modal modal-max-90" role="dialog" aria-modal="true" style="max-width:960px;width:95vw;display:flex;flex-direction:column;">
   <div class="tc-lightbox-header" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding-bottom:12px;border-bottom:1px solid var(--os-hair);margin-bottom:12px;flex-wrap:wrap;">
     <div>
-      <div class="tc-lightbox-title" id="tc-lightbox-title" style="font-family:var(--os-font);font-size:19px;font-weight:700;color:var(--os-ink);">Receipt Preview</div>
+      <div class="tc-lightbox-title" id="tc-lightbox-title" style="font-family:var(--os-font);font-size:19px;font-weight:700;color:var(--os-ink);">Receipt preview</div>
       <div class="tc-lightbox-meta" id="tc-lightbox-meta" style="font-size:13px;color:var(--os-second);margin-top:3px;"></div>
     </div>
     <div class="tc-lightbox-actions" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-      <button class="btn sm" type="button" data-action='["tcLightboxZoom",-0.25]' title="Zoom Out" aria-label="Zoom out"><span class="lead-emoji" aria-hidden="true">🔍</span>−</button>
-      <button class="btn sm" type="button" data-action='["tcLightboxZoom",0.25]' title="Zoom In" aria-label="Zoom in"><span class="lead-emoji" aria-hidden="true">🔍</span>+</button>
+      <button class="btn sm" type="button" data-action='["tcLightboxZoom",-0.25]' title="Zoom out" aria-label="Zoom out"><span class="lead-emoji" aria-hidden="true">🔍</span>−</button>
+      <button class="btn sm" type="button" data-action='["tcLightboxZoom",0.25]' title="Zoom in" aria-label="Zoom in"><span class="lead-emoji" aria-hidden="true">🔍</span>+</button>
       <button class="btn sm" type="button" data-action='["tcLightboxRotate"]' title="Rotate 90°" aria-label="Rotate 90 degrees">↻ Rotate</button>
       <button class="btn sm" type="button" data-action='["tcLightboxReset"]' title="Reset Zoom &amp; Rotation">↺ Reset</button>
       <a class="btn sm" id="tc-lightbox-open-external" href="#" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;" title="Open in new window">↗ Open</a>
@@ -2467,7 +2467,7 @@
   <div class="modal-title">
     <div class="modal-title-left">
       <span class="modal-title-badge" aria-hidden="true">📷</span>
-      <span>Capture Receipt</span>
+      <span>Photograph a receipt</span>
     </div>
     <button type="button" class="btn tx modal-close-btn" data-action='["closeReceiptCameraModal"]' aria-label="Close dialog" title="Close (Esc)">✕</button>
   </div>
@@ -2492,7 +2492,7 @@
     <button class="btn" data-action='["closeReceiptCameraModal"]'>Cancel</button>
     <button class="btn gold outline" data-action='["retakeReceiptPhoto"]' id="receipt-cam-retake-btn" style="display:none;">↻ Retake</button>
     <button class="btn gold" data-action='["captureReceiptPhoto"]' id="receipt-cam-capture-btn"><span class="lead-emoji" aria-hidden="true">📷 </span>Snap</button>
-    <button class="btn gold" data-action='["useReceiptPhoto"]' id="receipt-cam-use-btn" style="display:none;">✓ Use Photo</button>
+    <button class="btn gold" data-action='["useReceiptPhoto"]' id="receipt-cam-use-btn" style="display:none;">✓ Use photo</button>
   </div>
 </div></div>
 
@@ -2510,7 +2510,7 @@
   </div>
   <div class="organizer-actions">
     <button class="btn gold outline sm" type="button" data-action='["chooseOrganizerSource"]'><span class="lead-emoji" aria-hidden="true">📁 </span>Choose the folder…</button>
-    <button class="btn gold outline sm" type="button" data-action='["organizerReadUnclear"]' id="organizer-ocr-btn" title="Read the files whose names don't say enough, using AI"><span class="lead-emoji" aria-hidden="true">✨ </span>Read the unclear ones</button>
+    <button class="btn sm" type="button" data-action='["organizerReadUnclear"]' id="organizer-ocr-btn" title="Read the files whose names don't say enough, using AI"><span class="lead-emoji" aria-hidden="true">✨ </span>Read the unclear ones</button>
   </div>
   <div id="organizer-status" class="tc-field-hint" aria-live="polite"></div>
   <div id="organizer-body" class="organizer-body"></div>
@@ -2629,23 +2629,23 @@
     <button type="button" class="btn tx modal-close-btn" data-action='["attemptCloseModal","inventory-writeoff-modal"]' aria-label="Close dialog" title="Close (Esc)">✕</button>
   </div>
   <div style="font-size:13px; color:var(--os-muted); margin-top:-6px; margin-bottom:16px;">
-    Document a year-end Section 10 valuation or permanently remove disposed copies. Review the exported record with your accountant before filing.
+    Lower what your stock is worth at year end, or take out copies that are gone for good.
   </div>
 
   <form id="writeoff-form" data-on-submit='[["$prevent"],["submitInventoryWriteOff"]]'>
     <div class="inventory-adjustment-modes" role="radiogroup" aria-label="Inventory adjustment type">
       <label class="inventory-adjustment-mode is-active" id="wo-mode-valuation-label">
         <input type="radio" id="wo-mode-valuation" name="wo-mode" value="valuation" checked data-on-change='["setInventoryAdjustmentMode","$value"]'>
-        <span><strong>Section 10 valuation</strong><small>Lower the tax value; keep every copy in stock.</small></span>
+        <span><strong>Worth less now</strong><small>The value drops and every copy stays in stock. The tax office calls this a section 10 valuation.</small></span>
       </label>
       <label class="inventory-adjustment-mode" id="wo-mode-disposal-label">
         <input type="radio" id="wo-mode-disposal" name="wo-mode" value="disposal" data-on-change='["setInventoryAdjustmentMode","$value"]'>
-        <span><strong>Physical disposal</strong><small>Remove destroyed, lost, or unusable copies.</small></span>
+        <span><strong>Copies are gone</strong><small>Takes lost, destroyed or unusable copies out of stock.</small></span>
       </label>
     </div>
 
     <div class="form-group" style="margin-bottom:12px;">
-      <label for="wo-book-id">Select Book Title</label>
+      <label for="wo-book-id">Which book</label>
       <select id="wo-book-id" class="input" required data-on-change='["onWriteOffBookChange","$value"]'></select>
     </div>
 
@@ -2662,49 +2662,49 @@
       </div>
 
       <div class="form-group">
-        <label for="wo-qty">Quantity (Units)</label>
+        <label for="wo-qty">How many copies</label>
         <input type="number" inputmode="numeric" id="wo-qty" class="input tnum" min="1" step="1" value="1" required data-on-input='["recalcWriteOffValue"]' style="font-family:var(--os-font);">
       </div>
     </div>
 
     <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
       <div class="form-group">
-        <label for="wo-date">Valuation / disposal date</label>
+        <label for="wo-date">Date</label>
         <input type="date" id="wo-date" class="input" required data-on-change='["recalcWriteOffValue"]'>
       </div>
       <div class="form-group" id="wo-nrv-wrap">
-        <label for="wo-nrv">NRV per unit</label>
+        <label for="wo-nrv">What one copy is worth now</label>
         <input type="number" id="wo-nrv" class="input tnum" min="0" step="0.01" value="0" required inputmode="decimal" data-on-input='["recalcWriteOffValue"]'>
       </div>
     </div>
 
-    <div style="background:var(--os-inset); border:1px solid var(--os-line); border-radius:var(--os-r-field); padding:10px 12px; margin-bottom:14px; font-size:13px;">
-      <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
-        <span style="color:var(--os-muted);">Unit Cost Basis:</span>
-        <strong id="wo-unit-cost" style="font-family:var(--os-font);">$0.00 CAD</strong>
+    <div class="wo-sum">
+      <div>
+        <span>What one copy cost to make</span>
+        <strong id="wo-unit-cost">$0.00 CAD</strong>
       </div>
-      <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
-        <span style="color:var(--os-muted);" id="wo-total-label">Proposed valuation adjustment:</span>
-        <strong id="wo-total-deduction" style="font-family:var(--os-font); color:var(--os-text-bad); font-size:14px;">$0.00 CAD</strong>
+      <div>
+        <span id="wo-total-label">Comes off your stock’s value</span>
+        <strong id="wo-total-deduction">$0.00 CAD</strong>
       </div>
       <div id="wo-stock-effect" class="inventory-adjustment-effect" role="status" aria-live="polite">
-        Physical stock is unchanged. This is stored as a non-cash Tax Centre adjustment.
+        Every copy stays in stock. No money moves.
       </div>
     </div>
 
     <div class="form-group" style="margin-bottom:16px;">
-      <label for="wo-evidence">Evidence supporting value or disposal</label>
-      <textarea id="wo-evidence" class="input inventory-adjustment-notes" required placeholder="Dated market listings, sales history, condition photos, liquidation quote, or destruction record"></textarea>
+      <label for="wo-evidence">What shows this is right</label>
+      <textarea id="wo-evidence" class="input inventory-adjustment-notes" required placeholder="Photos, recent prices, a quote, or how the copies were lost"></textarea>
     </div>
 
     <div class="form-group" style="margin-bottom:16px;">
-      <label for="wo-notes">Accountant notes <span style="font-weight:400;color:var(--os-muted);">(optional)</span></label>
-      <textarea id="wo-notes" class="input inventory-adjustment-notes" placeholder="Method, assumptions, reviewer, or related documentation"></textarea>
+      <label for="wo-notes">Notes for your records <span style="font-weight:400;color:var(--os-muted);">(optional)</span></label>
+      <textarea id="wo-notes" class="input inventory-adjustment-notes" placeholder="How you worked it out"></textarea>
     </div>
 
     <div class="modal-footer" style="justify-content:flex-end;">
       <button type="button" class="btn" data-action='["attemptCloseModal","inventory-writeoff-modal"]'>Cancel</button>
-      <button type="submit" id="wo-submit" class="btn gold">Record valuation adjustment</button>
+      <button type="submit" id="wo-submit" class="btn gold">Save the new value</button>
     </div>
   </form>
 </div></div>
@@ -2728,7 +2728,7 @@
     <div class="card cf-card" style="margin-bottom:1.5rem;">
     <div class="cf-head">
         <div class="cf-head-left">
-            <span class="cf-title">Cash Flow Summary</span>
+            <span class="cf-title">Cash flow summary</span>
             <select id="tc-year" aria-label="Filter cash flow by year" data-on-change='["tcYearChange","$value"]'>
                 <option value="all">All Time</option>
                 <option value="2026">2026</option>
@@ -2785,12 +2785,12 @@
   </div>
 
   <div class="card" id="tc-expense-form-card" style="margin-bottom:1.5rem;">
-    <div class="section-hed" style="margin-bottom:1rem;">Log Business Expense</div>
+    <div class="section-hed" style="margin-bottom:1rem;">Log business expense</div>
     <div class="expense-grid">
       <div class="expense-fields">
         <div class="form-group"><label for="tc-exp-desc">Description (Auto-categorizes)</label><input type="text" id="tc-exp-desc" placeholder="e.g. Squarespace or Shopify"></div>
         <div class="g2">
-          <div class="form-group"><label for="tc-exp-cat">Tax Category</label>
+          <div class="form-group"><label for="tc-exp-cat">Tax category</label>
             <select id="tc-exp-cat">
               <option>Software & Subscriptions</option>
               <option>Marketing & Advertising</option>
@@ -2868,7 +2868,7 @@
       </div>
     </div>
     <div style="margin-top:16px;">
-      <button class="btn gold" style="width:100%;height:48px;font-size:15px;font-weight:600;letter-spacing:.02em;" data-action='["submitTaxExpense"]' id="tc-submit-exp-btn">Log Business Expense</button>
+      <button class="btn gold" style="width:100%;height:48px;font-size:15px;font-weight:600;letter-spacing:.02em;" data-action='["submitTaxExpense"]' id="tc-submit-exp-btn">Log business expense</button>
       <div style="margin-top:8px;text-align:center;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;">
         <button class="btn tx tc-batch-btn" style="font-size:13px;padding:4px 12px;color:var(--os-muted);" data-action='["openBatchExpenseModal","business"]' title="Drop in a whole pile of receipts, scan them together and log them in one pass"><span class="lead-emoji" aria-hidden="true">🧾 </span>Log several at once</button>
       </div>
@@ -2890,7 +2890,7 @@
   <div class="card rec-card" style="margin-bottom:1.5rem;">
     <div class="rec-head">
       <div>
-        <div class="rec-card-title">Recurring Subscriptions</div>
+        <div class="rec-card-title">Recurring subscriptions</div>
         <div class="rec-card-sub">Standing costs that post themselves to the ledger each period — hosting, software, rent, phone.</div>
       </div>
       <button class="btn gold" data-action='["openRecurringEditor"]'>+ Add subscription</button>
@@ -2914,7 +2914,7 @@
   <div class="card rec-card" id="tc-rules-card" style="margin-bottom:1.5rem;">
     <div class="rec-head">
       <div>
-        <div class="rec-card-title">Sorting Rules</div>
+        <div class="rec-card-title">Sorting rules</div>
         <div class="rec-card-sub">Say where a shop's expenses go, once. New expenses that mention it, whether typed, scanned or found in your email, start in that category. You can always pick a different one, and expenses already logged stay as they are.</div>
       </div>
     </div>
@@ -2928,8 +2928,8 @@
 
   <div class="tc-trips-header sec-head is-muted">
     <div class="sec-head-titles">
-      <div class="sec-kicker"><span class="sec-kicker-dot"></span>Trip Tracking</div>
-      <div class="section-hed sec-head-title">Business Trips & Event Portfolio</div>
+      <div class="sec-kicker"><span class="sec-kicker-dot"></span>Trip tracking</div>
+      <div class="section-hed sec-head-title">Trips and events</div>
       <p class="section-subcopy">Group multi-expense business trips & fairs while maintaining tax-deductible category totals.</p>
     </div>
     <div class="sec-head-badges">
@@ -2958,7 +2958,7 @@
     <div class="section-hed">Expense Categorization (Tax Return Ready)</div>
   </div>
   <div class="tbl-wrap" style="margin-bottom:1.5rem;"><table class="tbl tc-cat-tbl">
-    <thead><tr><th>Tax Category</th><th class="r">Txns</th><th class="r">% of Total</th><th class="r">Total Deductible (CAD)</th></tr></thead>
+    <thead><tr><th>Tax category</th><th class="r">Txns</th><th class="r">% of total</th><th class="r">Total deductible (CAD)</th></tr></thead>
     <tbody id="tc-category-body"></tbody>
     <tfoot id="tc-category-foot"></tfoot>
   </table></div>
@@ -2974,7 +2974,7 @@
         <option value="2023">2023</option>
       </select>
       <button class="btn tag" data-action='["downloadTaxLedgerCSV"]'>Export Ledger CSV</button>
-      <button class="btn tag" data-action='["openInventoryValuationModal"]' style="color:var(--os-ink); border-color:var(--os-line);" title="Open comprehensive Inventory Valuation Asset Report & Export"><span class="lead-emoji" aria-hidden="true">📦 </span>Inventory Valuation</button>
+      <button class="btn tag" data-action='["openInventoryValuationModal"]' style="color:var(--os-ink); border-color:var(--os-line);" title="Open comprehensive Inventory Valuation Asset Report & Export"><span class="lead-emoji" aria-hidden="true">📦 </span>What your stock is worth</button>
       <button class="btn gold" data-action='["openTaxSeasonPreflightModal"]'><span class="lead-emoji" aria-hidden="true">📦 </span>Tax Season Export</button>
     </div>
   </div>
@@ -2991,7 +2991,7 @@
     <span id="tc-ledger-filter-chip"></span>
   </div>
   <div class="tbl-wrap tc-ledger-wrap sys-sticky-head"><table class="tbl tc-ledger-tbl">
-    <thead><tr><th>Date</th><th>Type</th><th>Description</th><th>Tax Category</th><th>Receipt/Ref</th><th class="r">Amount (Orig)</th><th class="r">Amount (CAD)</th><th class="r">Actions</th></tr></thead>
+    <thead><tr><th>Date</th><th>Type</th><th>Description</th><th>Tax category</th><th>Receipt/Ref</th><th class="r">Amount (Orig)</th><th class="r">Amount (CAD)</th><th class="r">Actions</th></tr></thead>
     <tbody id="tc-ledger-body"></tbody>
     <tfoot id="tc-ledger-foot"></tfoot>
   </table></div>
@@ -3056,8 +3056,8 @@
 
   <!-- Receipts Sub-navigation -->
   <div class="settings-sub-nav receipts-sub-nav" role="tablist" aria-label="Receipts Navigation" data-on-keydown='["receiptsSubNavKeydown","$event"]'>
-    <button class="settings-sub-tab active" id="btn-recptab-vault" role="tab" aria-selected="true" aria-controls="recp-sec-vault" tabindex="0" data-action='["switchReceiptsSubTab","vault"]'><span class="lead-emoji" aria-hidden="true">🗂️ </span>Receipts Vault</button>
-    <button class="settings-sub-tab tc-email-import-tab" id="btn-recptab-email-import" role="tab" aria-selected="false" aria-controls="recp-sec-email-import" tabindex="-1" data-action='["switchReceiptsSubTab","email-import"]'><span class="lead-emoji" aria-hidden="true">📧 </span>Email Receipt Import<span id="email-inbox-badge" class="tc-email-import-badge" style="display:none;"></span></button>
+    <button class="settings-sub-tab active" id="btn-recptab-vault" role="tab" aria-selected="true" aria-controls="recp-sec-vault" tabindex="0" data-action='["switchReceiptsSubTab","vault"]'><span class="lead-emoji" aria-hidden="true">🗂️ </span>Receipts vault</button>
+    <button class="settings-sub-tab tc-email-import-tab" id="btn-recptab-email-import" role="tab" aria-selected="false" aria-controls="recp-sec-email-import" tabindex="-1" data-action='["switchReceiptsSubTab","email-import"]'><span class="lead-emoji" aria-hidden="true">📧 </span>Email receipts<span id="email-inbox-badge" class="tc-email-import-badge" style="display:none;"></span></button>
     <button class="settings-sub-tab" id="btn-recptab-bank" role="tab" aria-selected="false" aria-controls="recp-sec-bank" tabindex="-1" data-action='["switchReceiptsSubTab","bank"]'><span class="lead-emoji" aria-hidden="true">🏦 </span>Bank check</button>
   </div>
 
@@ -3164,10 +3164,10 @@
       <div class="tc-integrations-head">
         <div class="tc-integrations-icon-badge" aria-hidden="true">📧</div>
         <div class="tc-integrations-headings">
-          <div class="tc-integrations-title"><span>Email Receipt Import</span></div>
+          <div class="tc-integrations-title"><span>Email receipts</span></div>
           <div class="tc-integrations-sub">Find the proof, check the details, file it once.</div>
         </div>
-        <button type="button" class="pill green email-connected-pill" id="email-account-pill">● Gmail Connected</button>
+        <button type="button" class="pill green email-connected-pill" id="email-account-pill">● Gmail connected</button>
       </div>
 
       <!-- Sub-Tabs: Apple/Linear-style Segmented Control. Each tab says in a
@@ -3179,15 +3179,15 @@
           <span class="email-tab-sub">Check before filing</span>
         </button>
         <button type="button" class="modal-tab-btn active" id="email-tab-gmail" data-action='["switchEmailImportTab","gmail"]' role="tab" aria-selected="true" aria-controls="email-panel-gmail">
-          <span class="email-tab-head"><span class="tab-icon" aria-hidden="true">📬</span> Gmail Finder</span>
+          <span class="email-tab-head"><span class="tab-icon" aria-hidden="true">📬</span> Gmail finder</span>
           <span class="email-tab-sub">AI finds and reads receipts</span>
         </button>
         <button type="button" class="modal-tab-btn" id="email-tab-manual" data-action='["switchEmailImportTab","manual"]' role="tab" aria-selected="false" aria-controls="email-panel-manual">
-          <span class="email-tab-head"><span class="tab-icon" aria-hidden="true">📂</span> Paste &amp; Upload</span>
+          <span class="email-tab-head"><span class="tab-icon" aria-hidden="true">📂</span> Paste or upload</span>
           <span class="email-tab-sub">A PDF, photo or email text</span>
         </button>
         <button type="button" class="modal-tab-btn" id="email-tab-direct" data-action='["switchEmailImportTab","direct"]' role="tab" aria-selected="false" aria-controls="email-panel-direct">
-          <span class="email-tab-head"><span class="tab-icon" aria-hidden="true">✉️</span> Gmail Import <span class="email-no-ai-tag">No AI</span></span>
+          <span class="email-tab-head"><span class="tab-icon" aria-hidden="true">✉️</span> Gmail import <span class="email-no-ai-tag">No AI</span></span>
           <span class="email-tab-sub">Keep the original email as is</span>
         </button>
       </div>
@@ -3196,7 +3196,7 @@
         <p class="email-panel-intro">Review each found receipt and its source before filing. Discard receipts that do not belong in your records.</p>
       </div>
 
-      <!-- Gmail Finder panel. src/features/receipt-finder.js renders the whole
+      <!-- Gmail finder panel. src/features/receipt-finder.js renders the whole
            finder into this element when the tab opens; this is only what shows
            for the moment before it does. -->
       <div id="email-panel-gmail" role="tabpanel" aria-labelledby="email-tab-gmail">
@@ -3206,7 +3206,7 @@
         </div>
       </div>
 
-      <!-- Paste & Upload panel -->
+      <!-- Paste or upload panel -->
       <div id="email-panel-manual" role="tabpanel" aria-labelledby="email-tab-manual" style="display:none;">
         <p class="email-panel-intro">Got a receipt that never came by Gmail? Paste its text, or add the PDF or a photo. The AI reads it and lays out the details for you to check before anything is filed.</p>
 
@@ -3307,7 +3307,7 @@
       <p class="section-subcopy" data-page-line>Pick an order, compare live rates across Canada Post, Shippo, and Chit Chats, buy and print labels, and track every parcel.</p>
     </div>
     <div class="sec-head-badges">
-      <button type="button" class="btn sm outline" id="ship-top-archive-btn" data-action="ship.openArchive">Past Labels / Reprint</button>
+      <button type="button" class="btn sm outline" id="ship-top-archive-btn" data-action="ship.openArchive">Past labels / reprint</button>
       <div id="ship-key-setup-group" class="ship-key-setup" style="display:flex; gap:8px; align-items:center;">
         <button type="button" class="btn sm" data-action='["editShippoApiKey"]'>Settings › Shipping</button>
       </div>
@@ -3339,7 +3339,7 @@
         <div class="g2">
           <div class="form-group" style="position:relative;">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
-              <label style="margin-bottom:0;">Load Destination From</label>
+              <label style="margin-bottom:0;">Load destination from</label>
               <span id="ship-dest-count-badge" style="font-size:12.5px;color:var(--os-muted);font-weight:500;"></span>
             </div>
             <div id="custom-ship-dest-wrapper" class="custom-dest-wrapper">
@@ -3375,13 +3375,13 @@
           </div>
           <div class="form-group">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-              <label style="margin-bottom:0;">Load Package From</label>
+              <label style="margin-bottom:0;">Load package from</label>
             </div>
             <select id="ship-preset-book" data-on-change='["onShippoBookPresetChange"]'>
               <option value="">— Select book preset —</option>
             </select>
             <div class="ship-preset-save-row">
-              <button type="button" class="btn sm outline" id="ship-save-preset-quick-btn" data-action='["openSaveBookPresetModal"]' title="Save current specifications to a book preset"><span class="lead-emoji" aria-hidden="true">💾 </span>Save to Preset</button>
+              <button type="button" class="btn sm outline" id="ship-save-preset-quick-btn" data-action='["openSaveBookPresetModal"]' title="Save current specifications to a book preset"><span class="lead-emoji" aria-hidden="true">💾 </span>Save to a book</button>
             </div>
           </div>
         </div>
@@ -3409,10 +3409,10 @@
               <span id="ship-sender-fold-line" class="ship-sender-fold-line">From: add your sender address</span>
               <span class="ship-sender-fold-edit">Edit</span>
             </summary>
-          <div class="form-group" style="margin-bottom:8px;"><label>Sender Name</label><input type="text" id="sf-name" placeholder="Lyricalmyrical Books"></div>
+          <div class="form-group" style="margin-bottom:8px;"><label>Sender name</label><input type="text" id="sf-name" placeholder="Lyricalmyrical Books"></div>
           <div class="form-group" style="margin-bottom:8px;"><label>Company</label><input type="text" id="sf-company" placeholder="Optional"></div>
           <div class="form-group" style="margin-bottom:8px;"><label>Phone <span style="font-size:12.5px;color:var(--os-muted);text-transform:none;letter-spacing:0;">required for international</span></label><input type="tel" id="sf-phone" placeholder="+1 416 555 0123"></div>
-          <div class="form-group" style="margin-bottom:8px;"><label>Street Address</label><input type="text" id="sf-street1" placeholder="123 Bookish Way"></div>
+          <div class="form-group" style="margin-bottom:8px;"><label>Street address</label><input type="text" id="sf-street1" placeholder="123 Bookish Way"></div>
           <div class="form-group" style="margin-bottom:8px;"><label>Apt/Suite</label><input type="text" id="sf-street2" placeholder="Optional"></div>
           <div class="phone-address-grid" style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
             <div class="form-group" style="margin-bottom:8px;"><label>City</label><input type="text" id="sf-city" placeholder="Toronto"></div>
@@ -3438,16 +3438,16 @@
         <div class="card" style="margin-bottom:0; height:100%;">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
             <div style="font-size:13px; font-weight:600; color:var(--os-second); white-space:nowrap;">Destination (To)</div>
-            <button class="btn sm tag" id="ship-verify-btn" data-action='["verifyDestinationAddress"]' style="margin:0; padding:4px 10px; font-size:12.5px; font-weight:600;"><span class="lead-emoji" aria-hidden="true">🔍 </span>Verify Address</button>
+            <button class="btn sm tag" id="ship-verify-btn" data-action='["verifyDestinationAddress"]' style="margin:0; padding:4px 10px; font-size:12.5px; font-weight:600;"><span class="lead-emoji" aria-hidden="true">🔍 </span>Verify address</button>
           </div>
           <div class="phone-address-grid" style="display:grid; grid-template-columns:1.4fr 1fr; gap:8px;">
-            <div class="form-group" style="margin-bottom:8px;"><label for="st-name">Recipient Name</label><input type="text" id="st-name" placeholder="John Doe"></div>
+            <div class="form-group" style="margin-bottom:8px;"><label for="st-name">Recipient name</label><input type="text" id="st-name" placeholder="John Doe"></div>
             <div class="form-group" style="margin-bottom:8px;"><label for="sp-order-num">Order # <span style="font-size:12.5px;color:var(--os-muted);text-transform:none;letter-spacing:0;">optional</span></label><input type="text" id="sp-order-num" placeholder="#1042"></div>
           </div>
           <div class="form-group" style="margin-bottom:8px;"><label>Company</label><input type="text" id="st-company" placeholder="Optional"></div>
           <div class="form-group" style="margin-bottom:8px;"><label>Phone <span style="font-size:12.5px;color:var(--os-muted);text-transform:none;letter-spacing:0;">required for international</span></label><input type="tel" id="st-phone" placeholder="+1 604 555 0123"></div>
           <div class="form-group addr-suggest-wrap" style="margin-bottom:8px;">
-            <label for="st-street1">Street Address</label>
+            <label for="st-street1">Street address</label>
             <!-- autocomplete off: the browser would offer the publisher's own
                  address, not the buyer's, on top of the suggestions below. -->
             <input type="text" id="st-street1" placeholder="Start typing — e.g. 456 Reading Ave" autocomplete="off">
@@ -3481,7 +3481,7 @@
       <!-- Parcel Specs Card -->
       <div class="card" style="margin-top:1.25rem;">
         <div style="font-size:13px; font-weight:700; color:var(--os-muted); margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-          <span>Parcel Specifications</span>
+          <span>Parcel specifications</span>
           <span style="font-size:12.5px; font-weight:400; text-transform:none; color:var(--os-muted);">Auto-scales height &amp; weight with quantity</span>
         </div>
         <div class="phone-parcel-grid" style="display:grid; grid-template-columns: repeat(4, 1fr); gap:8px;">
@@ -3502,11 +3502,11 @@
             <input type="number" inputmode="numeric" id="sp-qty" value="1" min="1" data-on-input='["onShippoQuantityChange"]'>
           </div>
           <div class="form-group">
-            <label>Total Weight</label>
+            <label>Total weight</label>
             <input type="number" inputmode="decimal" id="sp-weight" value="0.5" step="0.01" data-on-input='["updateShippoBaseSpecsFromInputs"]'>
           </div>
           <div class="form-group">
-            <label>Weight Unit</label>
+            <label>Weight unit</label>
             <select id="sp-weight-unit" data-on-change='["onShippoWeightUnitChange","$this"]'>
               <option value="kg">Kilograms (kg)</option>
               <option value="g">Grams (g)</option>
@@ -3734,7 +3734,7 @@
           <div id="ship-results-placeholder" class="empty-state ship-empty-state">
             <div class="e-icon" aria-hidden="true">📦</div>
             <strong>Ready to quote postage</strong>
-            <p class="ship-empty-copy">Confirm the recipient and box on the left, then press <strong>Get Postage Rates</strong> (or pick one carrier tile) to compare prices and buy a label.</p>
+            <p class="ship-empty-copy">Confirm the recipient and box on the left, then press <strong>Get postage rates</strong> (or pick one carrier tile) to compare prices and buy a label.</p>
           </div>
 
           <!-- Loading State -->
@@ -3903,7 +3903,7 @@
           <div class="pos-oversell-note" id="pos-oversell-note" role="status" aria-live="polite" hidden></div>
           <button class="btn gold lg pos-checkout-cta" id="pos-checkout-btn" data-action='["posCheckout"]'>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-            Complete Sale
+            Complete sale
           </button>
           <button class="btn pos-checkout-cta pos-checkout-cta-alt" id="pos-sale-qr-btn" data-action='["posGenerateSaleQR"]'>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><path d="M14 14h3v3h-3zM20 14h1v1h-1zM14 20h3v1h-3zM20 17h1v4h-4v-1"></path></svg>
@@ -3924,8 +3924,8 @@
 <!-- WEB ANALYTICS (publisher only) -->
 <div class="tab-panel" id="tab-webanalytics" style="display:none;">
   <div class="row-between" style="margin-bottom: 1.5rem;">
-    <div class="section-hed">Web Analytics</div>
-    <span class="sheets-badge off" id="webanalytics-status-badge">Not Connected</span>
+    <div class="section-hed">Web analytics</div>
+    <span class="sheets-badge off" id="webanalytics-status-badge">Not connected</span>
   </div>
 
   <!-- Connected State -->
@@ -3954,7 +3954,7 @@
         </div>
         <div style="display: flex; align-items: center; gap: 10px;">
           <span id="webanalytics-api-status" style="font-size:12.5px; color: var(--os-muted);"></span>
-          <button class="btn sm" data-action='["refreshUmamiStats"]' title="Refresh API metrics">↻ Refresh Stats</button>
+          <button class="btn sm" data-action='["refreshUmamiStats"]' title="Refresh API metrics">↻ Refresh stats</button>
         </div>
       </div>
 
@@ -4002,7 +4002,7 @@
         </div>
 
         <div class="analytics-kpi-card">
-          <div class="analytics-kpi-label">Bounce Rate</div>
+          <div class="analytics-kpi-label">Bounce rate</div>
           <div class="analytics-kpi-value" id="umami-kpi-bounces">—</div>
           <div class="analytics-kpi-change" id="umami-change-bounces"></div>
           <div class="analytics-kpi-sparkline" aria-hidden="true">
@@ -4016,7 +4016,7 @@
         </div>
 
         <div class="analytics-kpi-card">
-          <div class="analytics-kpi-label">Avg Duration</div>
+          <div class="analytics-kpi-label">Average visit</div>
           <div class="analytics-kpi-value" id="umami-kpi-duration">—</div>
           <div class="analytics-kpi-change" id="umami-change-duration"></div>
           <div class="analytics-kpi-sparkline" aria-hidden="true">
@@ -4075,8 +4075,8 @@
   <!-- Settings Page Sub-navigation -->
   <div class="settings-sub-nav" aria-label="Settings section">
     <button class="settings-sub-tab active" id="btn-subtab-home" data-action='["switchSettingsSubTab","home"]'>All settings</button>
-    <button class="settings-sub-tab" id="btn-subtab-catalog" data-action='["switchSettingsSubTab","catalog"]'><span class="lead-emoji" aria-hidden="true">📚 </span>Book Catalog</button>
-    <button class="settings-sub-tab" id="btn-subtab-profit" data-action='["switchSettingsSubTab","profit"]'><span class="lead-emoji" aria-hidden="true">⚖️ </span>Profit Tiers</button>
+    <button class="settings-sub-tab" id="btn-subtab-catalog" data-action='["switchSettingsSubTab","catalog"]'><span class="lead-emoji" aria-hidden="true">📚 </span>Book catalog</button>
+    <button class="settings-sub-tab" id="btn-subtab-profit" data-action='["switchSettingsSubTab","profit"]'><span class="lead-emoji" aria-hidden="true">⚖️ </span>Profit tiers</button>
     <button class="settings-sub-tab" id="btn-subtab-shipping" data-action='["switchSettingsSubTab","shipping"]'><span class="lead-emoji" aria-hidden="true">📦 </span>Shipping</button>
     <button class="settings-sub-tab" id="btn-subtab-ai" data-action='["switchSettingsSubTab","ai"]'><span class="lead-emoji" aria-hidden="true">♊ </span>AI and receipts</button>
     <button class="settings-sub-tab" id="btn-subtab-sync" data-action='["switchSettingsSubTab","sync"]'><span class="lead-emoji" aria-hidden="true">📊 </span>Google Sheet</button>
@@ -4086,7 +4086,7 @@
     <button class="settings-sub-tab" id="btn-subtab-cloudservices" hidden data-action="settings.open" data-part="cloudservices">Cloud services</button>
   </div>
 
-  <!-- All settings: grouped into calm Folio categories (Store & books, Connections & Cloud, Tools).
+  <!-- All settings: grouped into calm Folio categories (Store & books, Connections, Tools).
        Filled by renderSettingsHome() in main.js. -->
   <div id="settings-sec-home" class="settings-section">
     <p class="settings-home-intro">Everything the app needs set up once, in one place.</p>
@@ -4137,7 +4137,7 @@
             </div>
             <div class="tc-form-actions-row">
               <button class="btn outline" id="tc-shippo-btn" data-action='["importShippoShippingFromApi"]'>Import postage costs</button>
-              <button class="btn outline" id="tc-shippo-test-btn" type="button" data-action="tc.testShippoConnection">Test Connection</button>
+              <button class="btn outline" id="tc-shippo-test-btn" type="button" data-action="tc.testShippoConnection">Test connection</button>
             </div>
             <div id="tc-shippo-status" class="tc-status-msg">Refunded labels are left out.</div>
 
@@ -4183,7 +4183,7 @@
                 </label>
               </div>
               <div class="tc-form-actions-buttons">
-                <button id="tc-zonos-test-btn" class="btn outline" data-action='["testZonosConnectionHandler"]'>Test Connection</button>
+                <button id="tc-zonos-test-btn" class="btn outline" data-action='["testZonosConnectionHandler"]'>Test connection</button>
               </div>
             </div>
                         <div id="tc-zonos-status" class="tc-status-msg"></div>
@@ -4273,7 +4273,7 @@
             </div>
             <div class="tc-form-actions-row">
               <div class="tc-form-actions-buttons">
-                <button id="tc-cp-test-btn" class="btn outline" data-action='["testCanadaPostConnectionHandler"]' title="Test whichever set of keys the Sandbox switch has selected">Test Connection</button>
+                <button id="tc-cp-test-btn" class="btn outline" data-action='["testCanadaPostConnectionHandler"]' title="Test whichever set of keys the Sandbox switch has selected">Test connection</button>
                 <button id="tc-cp-diagnose-btn" class="btn outline" data-action='["diagnoseCanadaPostHandler"]' title="Try the selected set of keys against both Canada Post gateways, with and without the customer number, and report which combination works">Diagnose</button>
                 <button id="tc-cp-readiness-btn" class="btn outline" data-action='["checkLiveShippingReadinessHandler"]' title="Check everything needed to buy a real, mailable label">Check Live Readiness</button>
               </div>
@@ -4318,7 +4318,7 @@
             </div>
             <div class="tc-form-actions-row">
               <div class="tc-form-actions-buttons">
-                <button id="tc-cc-test-btn" class="btn outline" data-action='["testChitChatsConnectionHandler"]'>Test Connection</button>
+                <button id="tc-cc-test-btn" class="btn outline" data-action='["testChitChatsConnectionHandler"]'>Test connection</button>
                 <button id="tc-cc-import-btn" class="btn outline" data-action='["importChitChatsShippingHandler",{"full":true}]'>Import paid shipments</button>
               </div>
             </div>
@@ -4533,7 +4533,7 @@
       <div class="sec-head cat-settings-head">
         <div class="sec-head-titles">
           <div class="sec-kicker"><span class="sec-kicker-dot"></span>Library Settings</div>
-          <div class="section-hed sec-head-title">Book Catalog</div>
+          <div class="section-hed sec-head-title">Book catalog</div>
           <p class="section-subcopy">Edit a book here and it changes everywhere.</p>
         </div>
         <div class="sec-head-badges">
@@ -4578,8 +4578,8 @@
 
       <!-- Actions (revealed once a book is selected) -->
       <div id="ps-actions" style="display:none;gap:10px;align-items:center;flex-wrap:wrap;margin-top:1.25rem;padding-top:1.1rem;border-top:1px solid var(--os-hair);">
-         <button class="btn sm" data-action='["addProfitTier"]'>+ Add Tier</button>
-         <button class="btn gold" data-action='["saveProfitTiers"]'>Save Profit Tiers</button>
+         <button class="btn sm" data-action='["addProfitTier"]'>+ Add tier</button>
+         <button class="btn gold" data-action='["saveProfitTiers"]'>Save profit tiers</button>
          <span id="ps-save-indicator" class="save-indicator">Syncing...</span>
        </div>
     </div>
@@ -4736,7 +4736,7 @@
                         </div>
                         <button id="copy-gas-code-btn" class="btn sm copy-gas-btn" data-action='["copyGasCode"]'>
                           <span class="copy-gas-btn-icon" aria-hidden="true">📋</span>
-                          <span class="copy-gas-btn-label">Copy Code</span>
+                          <span class="copy-gas-btn-label">Copy code</span>
                         </button>
                       </div>
                       <pre id="gas-code" class="gas-code-pre">Loading the latest backend code…</pre>
@@ -4803,7 +4803,7 @@
   <div id="backup-reminder" style="display:none;background:var(--os-inset);border:1px solid var(--os-line);border-radius:var(--os-r-field);padding:1.25rem;margin-bottom:1.5rem;align-items:center;gap:16px;">
     <div style="font-size:24px;">📥</div>
     <div style="flex:1;">
-      <div style="font-weight:700;font-size:14px;color:var(--os-ink);margin-bottom:4px;">Daily Backup Recommended</div>
+      <div style="font-weight:700;font-size:14px;color:var(--os-ink);margin-bottom:4px;">Daily backup recommended</div>
       <div style="font-size:13px;color:var(--os-second);line-height:1.5;">It's been over 24 hours since your last local JSON backup. Download a fresh snapshot to keep your data safe on your computer.</div>
     </div>
     <button class="btn gold sm" data-action='["exportToJSON","$event"]'>Download now</button>
@@ -4907,26 +4907,26 @@
     <div class="add-store-preset-header">
       <div class="add-store-preset-label">
         <span class="preset-icon" aria-hidden="true">🏪</span>
-        <span>Choose from existing catalogue stores</span>
+        <span>A store you already work with</span>
       </div>
-      <span id="add-store-count-pill" class="pill gold">0 stores</span>
+      <span id="add-store-count-pill" class="pill gray">0 stores</span>
     </div>
     <div class="form-group" style="margin-bottom:8px;">
       <label for="ns-existing-store-select" class="sr-only">Select an existing store</label>
       <select id="ns-existing-store-select" data-on-change='["handleSelectExistingStore","$value"]'>
-        <option value="">— Choose a store to auto-fill —</option>
+        <option value="">Pick a store</option>
       </select>
     </div>
     <div id="add-store-chips-wrap" class="add-store-chips-wrap">
-      <div class="add-store-chips-label">Quick select:</div>
+      <div class="add-store-chips-label">Or press its name to fill in the form</div>
       <div id="add-store-quick-chips" class="add-store-chips-list" role="list"></div>
     </div>
     <div id="add-store-selected-banner" class="add-store-banner" style="display:none;">
       <div class="add-store-banner-copy">
         <span class="add-store-banner-icon">✓</span>
-        <span id="add-store-banner-text">Auto-filled details</span>
+        <span id="add-store-banner-text">Details filled in</span>
       </div>
-      <button type="button" class="btn sm" data-action='["clearAddStoreForm"]' title="Clear form to enter a new store">Clear / New</button>
+      <button type="button" class="btn sm" data-action='["clearAddStoreForm"]' title="Clear form to enter a new store">Start a new store</button>
     </div>
     <div id="add-store-warning-banner" class="add-store-warning" style="display:none;"></div>
   </div>
@@ -5164,12 +5164,12 @@
     </div>
     <button type="button" class="btn tx modal-close-btn" data-action='["attemptCloseModal","edit-expense"]' aria-label="Close dialog" title="Close (Esc)">✕</button>
   </div>
-  <div class="edit-modal-type" id="edit-exp-modal-type-badge">Business Expense</div>
+  <div class="edit-modal-type" id="edit-exp-modal-type-badge">Business expense</div>
 
   <div>
     <div class="g2" style="margin-bottom:12px;">
       <div class="form-group"><label for="edit-exp-desc">Description</label><input id="edit-exp-desc" type="text"></div>
-      <div class="form-group"><label for="edit-exp-cat">Tax Category</label>
+      <div class="form-group"><label for="edit-exp-cat">Tax category</label>
         <select id="edit-exp-cat">
           <!-- Filled dynamically by JS -->
         </select>
@@ -5667,22 +5667,22 @@
       <button type="button" class="btn tx modal-close-btn" data-action='["attemptCloseModal","save-book-preset"]' aria-label="Close dialog" title="Close (Esc)">✕</button>
     </div>
     <div style="font-size:13px; color:var(--os-muted); margin-bottom:1rem;">
-      Save current dimensions, weight, and customs declarations directly onto a catalogue book record. Future shipments for this book will load these specifications automatically.
+      The size, weight and customs details go onto the book. Its next parcels are filled in with them.
     </div>
 
     <div class="form-group" style="margin-bottom:1rem;">
       <label for="sbp-target-book" style="font-size:12.5px; font-weight:700;  color:var(--os-second); margin-bottom:6px;">Book</label>
       <select id="sbp-target-book" data-on-change='["renderSaveBookPresetPreview"]'>
-        <option value="">— Select a catalogue book to update —</option>
+        <option value="">Pick a book</option>
       </select>
     </div>
 
-    <div style="font-size:12.5px; font-weight:700; color:var(--os-muted); margin-bottom:8px;">Specifications Summary</div>
+    <div style="font-size:12.5px; font-weight:700; color:var(--os-muted); margin-bottom:8px;">What is saved</div>
     <div id="sbp-specs-preview" style="margin-bottom:1.25rem;"></div>
 
     <div class="modal-footer" style="justify-content:space-between;">
       <button class="btn" type="button" data-action='["attemptCloseModal","save-book-preset"]'>Cancel</button>
-      <button class="btn gold" id="sbp-confirm-btn" type="button" data-action='["confirmSaveBookPreset"]'><span class="lead-emoji" aria-hidden="true">💾 </span>Save Preset to Book</button>
+      <button class="btn gold" id="sbp-confirm-btn" type="button" data-action='["confirmSaveBookPreset"]'><span class="lead-emoji" aria-hidden="true">💾 </span>Save to this book</button>
     </div>
   </div>
 </div>
@@ -5851,10 +5851,10 @@
     <!-- Quick Preset Parcel Chips -->
     <div class="preset-chips-wrap">
       <span style="font-size:10.5px;color:var(--os-muted);align-self:center;margin-right:2px;" hidden>Presets:</span>
-      <button type="button" class="preset-chip-btn" data-action='["applyBookParcelPreset","trade"]'><span class="lead-emoji" aria-hidden="true">📘 </span><span>Standard Trade<small>22×15×2 cm · 450g</small></span></button>
+      <button type="button" class="preset-chip-btn" data-action='["applyBookParcelPreset","trade"]'><span class="lead-emoji" aria-hidden="true">📘 </span><span>Standard trade<small>22×15×2 cm · 450g</small></span></button>
       <button type="button" class="preset-chip-btn" data-action='["applyBookParcelPreset","monograph"]'><span class="lead-emoji" aria-hidden="true">📖 </span><span>Hardcover<small>30×24×3 cm · 1.1kg</small></span></button>
       <button type="button" class="preset-chip-btn" data-action='["applyBookParcelPreset","zine"]'><span class="lead-emoji" aria-hidden="true">📄 </span><span>Zine<small>21×14×0.5 cm · 120g</small></span></button>
-      <button type="button" class="preset-chip-btn" data-action='["applyBookParcelPreset","boxset"]'><span class="lead-emoji" aria-hidden="true">📦 </span><span>Box Set<small>32×26×8 cm · 2.5kg</small></span></button>
+      <button type="button" class="preset-chip-btn" data-action='["applyBookParcelPreset","boxset"]'><span class="lead-emoji" aria-hidden="true">📦 </span><span>Box set<small>32×26×8 cm · 2.5kg</small></span></button>
     </div>
 
     <div class="shipping-dims-grid">
@@ -5935,7 +5935,7 @@
       <button class="btn" type="button" data-action="bookForm.close">Cancel</button>
       <button class="btn" type="button" id="book-modal-prev-btn" data-action='["stepBookModal",-1]' style="display:none;">← Back</button>
       <button class="btn" type="button" id="book-modal-next-btn" data-action='["stepBookModal",1]'>Next: price and shipping</button>
-      <button class="btn gold" id="add-book-save-btn" data-action='["saveBookFromModal"]'>Save Book</button>
+      <button class="btn gold" id="add-book-save-btn" data-action='["saveBookFromModal"]'>Save book</button>
     </div>
   </div>
 </div></div>
@@ -6094,7 +6094,7 @@
   <div class="modal-footer">
     <button class="btn" data-action='["closePosBookModal"]'>Cancel</button>
     <button class="btn danger-btn" id="pb-remove-btn" style="display:none;" data-action='["removeCurrentPosBook"]'>Remove</button>
-    <button class="btn gold" id="pb-save-btn" data-action='["savePosBook"]'>Add to POS</button>
+    <button class="btn gold" id="pb-save-btn" data-action='["savePosBook"]'>Add to the table</button>
   </div>
 </div></div>
 
@@ -6121,10 +6121,10 @@
   <div class="form-group" style="margin-bottom:8px;">
     <label for="pp-price">Custom price</label>
     <div style="display:flex;align-items:center;gap:8px;">
-      <span id="pp-cur-sym" style="font-family:var(--os-font);font-size:15px;color:var(--os-second);"></span>
+      <span id="pp-cur-sym" class="pp-cur" style="font-family:var(--os-font);font-size:15px;color:var(--os-second);"></span>
       <input id="pp-price" type="number" step="0.01" min="0" inputmode="decimal" style="flex:1;" data-on-input='["posPricePreview"]'>
     </div>
-    <div style="font-size:12.5px;color:var(--os-muted);margin-top:4px;">In the book's own currency — the cart converts it for you.</div>
+    <div style="font-size:12.5px;color:var(--os-muted);margin-top:4px;">In the book's own currency. The cart converts it for you.</div>
   </div>
   <div id="pp-preview" style="font-size:14px;color:var(--os-ink);min-height:18px;margin-bottom:10px;"></div>
 
@@ -6158,7 +6158,7 @@
   </div>
   <div class="modal-footer">
     <button class="btn" data-action='["attemptCloseModal","pos-qr"]'>Close</button>
-    <button class="btn" data-action='["downloadPosQR"]'>Download Image</button>
+    <button class="btn" data-action='["downloadPosQR"]'>Download image</button>
     <button class="btn gold fm-qr-paid" id="pos-qr-record" data-action='["fairCharge","Stripe QR"]' hidden>✓ Paid — record sale</button>
   </div>
 </div></div>
@@ -6197,8 +6197,8 @@
   <div class="pos-oversell-note" id="fm-charge-oversell" role="status" aria-live="polite" hidden></div>
   <div class="fm-pay-label" id="fm-pay-label">How are they paying?</div>
   <div class="fm-pay" role="group" aria-labelledby="fm-pay-label">
-    <button type="button" class="fm-pay-btn" data-fm-method="Card" data-action='["fairCharge","Card"]'><span aria-hidden="true">💳</span> Card reader</button>
-    <button type="button" class="fm-pay-btn" data-fm-method="Stripe QR" data-action='["fairShowQR"]'><span aria-hidden="true">▦</span> QR / Stripe</button>
+    <button type="button" class="fm-pay-btn" data-fm-method="Card" data-action='["fairCharge","Card"]'><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-payments"/></svg> Card reader</button>
+    <button type="button" class="fm-pay-btn" data-fm-method="Stripe QR" data-action='["fairShowQR"]'><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-qr"/></svg> QR code</button>
     <details class="fm-pay-other">
       <summary>Other ways to pay</summary>
       <div class="fm-pay-other-row">
@@ -6221,11 +6221,11 @@
   <div class="modal-title">
     <div class="modal-title-left">
       <span class="modal-title-badge" aria-hidden="true">✨</span>
-      <span>Confirm Event Sale</span>
+      <span>Check this sale</span>
     </div>
     <button type="button" class="btn tx modal-close-btn" data-action='["attemptCloseModal","pos-sale-confirm"]' aria-label="Close dialog" title="Close (Esc)">✕</button>
   </div>
-  <div style="font-size:13px;color:var(--os-muted);margin-bottom:1rem;">Review the sale details before finalizing. Catalog books deduct inventory immediately; POS-only titles are tallied on the card.</div>
+  <div style="font-size:13px;color:var(--os-muted);margin-bottom:1rem;">Your own books come off stock as soon as you confirm.</div>
   <div class="tbl-wrap" style="margin-bottom:1rem;">
     <table class="tbl">
       <thead><tr><th>Item</th><th class="r">Qty</th><th class="r">Line</th></tr></thead>
@@ -6239,7 +6239,7 @@
       <strong id="pos-confirm-payment" class="pos-confirm-meta-val"></strong>
     </div>
     <div class="pos-confirm-meta-cell">
-      <span class="pos-confirm-meta-label">Timestamp</span>
+      <span class="pos-confirm-meta-label">When</span>
       <strong id="pos-confirm-timestamp" class="pos-confirm-meta-val mono-num"></strong>
     </div>
   </div>
@@ -6352,7 +6352,7 @@
   </div>
   <div class="pwa-prompt-actions">
     <button type="button" class="btn sm" data-action='["dismissPwaUpdate","$event"]'>Later</button>
-    <button type="button" class="btn sm gold" data-action='["triggerPwaUpdate"]'>Update Now</button>
+    <button type="button" class="btn sm gold" data-action='["triggerPwaUpdate"]'>Update now</button>
   </div>
 </div>
 
@@ -6489,14 +6489,14 @@
         <input type="radio" name="cc-mode" id="cc-mode-convert" value="convert" checked data-on-change='["onCurrencyModeChange"]'>
         <span class="cc-mode-body">
           <span class="cc-mode-title">Convert the amounts</span>
-          <span class="cc-mode-sub" id="cc-mode-convert-sub">Restate every stored figure at an exchange rate. Prices, totals, ledger and payouts all move together.</span>
+          <span class="cc-mode-sub" id="cc-mode-convert-sub">Every price, total and payout is worked out again at an exchange rate.</span>
         </span>
       </label>
       <label class="cc-mode" for="cc-mode-relabel">
         <input type="radio" name="cc-mode" id="cc-mode-relabel" value="relabel" data-on-change='["onCurrencyModeChange"]'>
         <span class="cc-mode-body">
-          <span class="cc-mode-title">Relabel only — the numbers were always right</span>
-          <span class="cc-mode-sub" id="cc-mode-relabel-sub">Leave every figure untouched and just correct the symbol. Use this when only the label was wrong.</span>
+          <span class="cc-mode-title">Only change the symbol</span>
+          <span class="cc-mode-sub" id="cc-mode-relabel-sub">Every figure stays as it is. For when the numbers were right and only the currency was wrong.</span>
         </span>
       </label>
     </div>
@@ -6506,8 +6506,8 @@
         <div class="form-group">
           <label for="cc-rate-mode">Which rate</label>
           <select id="cc-rate-mode" data-on-change='["onCurrencyRateModeChange"]'>
-            <option value="historical">Rate on each entry's own date (accurate)</option>
-            <option value="flat">One rate for everything (simple)</option>
+            <option value="historical">Each day’s own rate</option>
+            <option value="flat">One rate for all</option>
           </select>
         </div>
         <div class="form-group">
@@ -6561,13 +6561,13 @@
 <!-- Campaign Email Sending Progress Overlay -->
 <div class="send-overlay" id="c-send-overlay">
   <div class="send-modal">
-    <div style="font-family:var(--os-font);font-size:19px;font-weight:700;margin-bottom:6px;">Sending Campaign</div>
+    <div style="font-family:var(--os-font);font-size:19px;font-weight:700;margin-bottom:6px;">Sending the newsletter</div>
     <div id="c-send-progress-text" style="font-size:14px;color:var(--os-second);">Preparing email delivery...</div>
     <div class="send-progress-track">
       <div class="send-progress-fill" id="c-send-progress-fill"></div>
     </div>
     <div style="font-size:12.5px;color:var(--os-muted);margin-bottom:10px;">Please keep Lyricalmyrical Inventory open until sending finishes.</div>
-    <button class="btn sm" id="c-send-cancel-btn" data-action='["cancelCampaignSending"]'>✕ Abort Send</button>
+    <button class="btn sm" id="c-send-cancel-btn" data-action='["cancelCampaignSending"]'>✕ Stop sending</button>
     <div class="send-log-console" id="c-send-log-console"></div>
   </div>
 </div>
@@ -6621,8 +6621,8 @@
     <div class="form-group" style="margin-bottom:12px;">
       <label>Which way</label>
       <div class="st-dir-toggle" style="display:flex;gap:8px;margin-top:4px;">
-        <button type="button" class="btn sm is-on st-dir-btn" id="st-dir-to-author" data-action='["setStockTransferDirection","to_author"]' style="flex:1;"><span class="lead-emoji lead-ic" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-consignment"/></svg><span>→</span><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-user"/></svg></span>Hand off to Author</button>
-        <button type="button" class="btn sm st-dir-btn" id="st-dir-from-author" data-action='["setStockTransferDirection","from_author"]' style="flex:1;"><span class="lead-emoji lead-ic" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-user"/></svg><span>→</span><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-consignment"/></svg></span>Return to Publisher</button>
+        <button type="button" class="btn sm is-on st-dir-btn" id="st-dir-to-author" data-action='["setStockTransferDirection","to_author"]' style="flex:1;"><span class="lead-emoji lead-ic" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-consignment"/></svg><span>→</span><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-user"/></svg></span>Give to the author</button>
+        <button type="button" class="btn sm st-dir-btn" id="st-dir-from-author" data-action='["setStockTransferDirection","from_author"]' style="flex:1;"><span class="lead-emoji lead-ic" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-user"/></svg><span>→</span><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-consignment"/></svg></span>Back to you</button>
       </div>
     </div>
 
@@ -6646,7 +6646,7 @@
 
     <div class="modal-footer">
       <button type="button" class="btn" data-action='["attemptCloseModal","stock-transfer"]'>Cancel</button>
-      <button type="button" class="btn gold" id="st-submit-btn" data-action='["submitStockTransfer"]'>Confirm Transfer</button>
+      <button type="button" class="btn gold" id="st-submit-btn" data-action='["submitStockTransfer"]'>Move the copies</button>
     </div>
   </div>
 </div>

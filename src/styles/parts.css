@@ -967,6 +967,7 @@ table thead, table thead tr { background: transparent; border-bottom: 1px solid 
 #profit-sharing-settings-card .form-group select { padding-right: 38px }
 
 .fo-icon-box { line-height: 0; font-size: 0; border: 0; border-radius: var(--os-r-pill); background: var(--os-inset); color: var(--os-ink); --on: var(--os-tile) }
+.segmented-control .fo-icon-box { background: none; color: inherit; --on: inherit }
 .btn { display: inline-flex; touch-action: manipulation; transform: none }
 .progress-pct { font: 500 13px/1.4 var(--os-font) !important }
 .sk { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 14px 16px; border: 0; border-radius: var(--os-r-small); background: var(--os-hover); --on: var(--os-tile) }
@@ -1368,6 +1369,7 @@ html:has(.overlay[style*="flex"] ~ .overlay[style*="flex"]) { background: color-
   option[data-tone="lilac"] { --tone: var(--os-lilac) }
   optgroup { padding-top: 8px; font: 600 13px/1.3 var(--os-font); color: var(--os-second) }
 
+  input[list]::-webkit-calendar-picker-indicator { display: none !important }
   input:is([type="date"], [type="month"])::-webkit-calendar-picker-indicator { width: 18px; height: 18px; padding: 0; opacity: 1; filter: none; background: var(--os-second); mask: var(--calendar) center / contain no-repeat; pointer-events: none }
   input[type="search"]::-webkit-search-cancel-button { appearance: none; width: 20px; height: 20px; border-radius: var(--os-r-pill); background: var(--os-second); mask: var(--cross) center / 14px no-repeat; cursor: pointer }
 }

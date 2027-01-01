@@ -131,13 +131,16 @@ export function switchBook(bookId) {
 
 // ── TABS
 // Friendly destination labels for the publisher app-shell top bar (#shell-page-title).
+// Pages with their own row in Settings instead of a place in the menu: Settings stays lit on them.
+const IN_SETTINGS = new Set(['booknet', 'backups']);
+
 const SHELL_TAB_LABELS = {
   'all-overview': 'All books',
   dashboard: 'Books', website: 'Website orders', manual: 'Add a sale',
   consignment: 'Bookshops', history: 'History', expenses: 'Expenses',
   pos: 'Sell', taxcenter: 'Tax Centre', receipts: 'Receipts', reconcile: 'Stripe', qrcodes: 'QR codes',
   customers: 'Customers', opencall: 'Open Call', sheets: 'Settings', backups: 'Backups',
-  myqr: 'My QR Code', webanalytics: 'Web Analytics', shipping: 'Shipping',
+  myqr: 'My QR Code', webanalytics: 'Web analytics', shipping: 'Shipping',
   booknet: 'BookNet', todo: 'To-do', intel: 'Intelligence', today: 'Today', help: 'Help'
 };
 
@@ -207,7 +210,7 @@ export function switchTab(name) {
   closeSideAccount();
 
   document.querySelectorAll('.tab-btn, .header-action-btn, .header-menu-item, .snav, .mnav-btn').forEach((b) => {
-    b.classList.toggle('active', pressPasses(b, name));
+    b.classList.toggle('active', pressPasses(b, IN_SETTINGS.has(name) ? 'sheets' : name));
   });
 
   syncMoreNavState(name);

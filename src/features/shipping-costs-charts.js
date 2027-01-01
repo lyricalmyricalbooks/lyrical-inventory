@@ -111,7 +111,7 @@ export function buildShippingPnLHtml(allOrders, relevantExpenses, shippoExpenses
         </header>
         <div class="shipping-pnl-toolbar">
           <div class="toolbar-group">
-            <span class="toolbar-label">Book Filter</span>
+            <span class="toolbar-label">Book filter</span>
             <div class="pill-select-wrapper">
               <select id="ship-analysis-book-filter" ${on.change('onShipAnalysisBookFilterChange')} class="pill-select-input">
                 ${bookFilterOptions}
@@ -120,7 +120,7 @@ export function buildShippingPnLHtml(allOrders, relevantExpenses, shippoExpenses
             </div>
           </div>
           <div class="toolbar-group">
-            <span class="toolbar-label">Margin Health</span>
+            <span class="toolbar-label">Margin health</span>
             <div class="filter-segmented-control">
               <button type="button" class="filter-segmented-pill ${shipAnalysisMarginFilter === 'all' ? 'active' : ''}" ${on.click('setShipAnalysisMarginFilter', 'all')}>
                 All <span class="filter-pill-badge">${countAll}</span>
@@ -233,7 +233,7 @@ function numbersBar({ bookFilterOptions, countAll, countLoss, countProfit, count
         </header>
         <div class="shipping-pnl-toolbar">
           <div class="toolbar-group">
-            <span class="toolbar-label">Book Filter</span>
+            <span class="toolbar-label">Book filter</span>
             <div class="pill-select-wrapper">
               <select id="ship-analysis-book-filter" ${on.change('onShipAnalysisBookFilterChange')} class="pill-select-input">
                 ${bookFilterOptions}
@@ -242,7 +242,7 @@ function numbersBar({ bookFilterOptions, countAll, countLoss, countProfit, count
             </div>
           </div>
           <div class="toolbar-group">
-            <span class="toolbar-label">Margin Health</span>
+            <span class="toolbar-label">Margin health</span>
             <div class="filter-segmented-control">
               <button type="button" class="filter-segmented-pill ${shipAnalysisMarginFilter === 'all' ? 'active' : ''}" ${on.click('setShipAnalysisMarginFilter', 'all')}>
                 All <span class="filter-pill-badge">${countAll}</span>
@@ -374,7 +374,7 @@ export function buildShippingCarrierScorecardHtml(allOrders, relevantExpenses) {
           <tr>
             <th style="text-align:left;">Carrier</th>
             <th style="text-align:center; width:80px;">Shipments</th>
-            <th style="text-align:right; width:120px;">Total Cost</th>
+            <th style="text-align:right; width:120px;">Total cost</th>
             <th style="text-align:right; width:120px;">Avg/Package</th>
           </tr>
         </thead>
@@ -442,8 +442,8 @@ export function buildShippingRegionSplitHtml(allOrders, shippoExpenses) {
           <th style="text-align:left;">Region</th>
           <th style="text-align:center; width:70px;">Orders</th>
           <th style="text-align:right; width:100px;">Charged</th>
-          <th style="text-align:right; width:100px;">Actual Cost</th>
-          <th style="text-align:right; width:100px;">Net Margin</th>
+          <th style="text-align:right; width:100px;">Actual cost</th>
+          <th style="text-align:right; width:100px;">Net margin</th>
         </tr>
       </thead>
       <tbody>
@@ -562,9 +562,9 @@ ${margin.toFixed(2)} CAD</td>
         <tr>
           <th style="text-align:left;">Weight Band</th>
           <th style="text-align:center; width:65px;">Shipments</th>
-          <th style="text-align:right; width:90px;">Total Cost</th>
-          <th style="text-align:right; width:90px;">Avg Cost</th>
-          <th style="text-align:right; width:90px;">Net Margin</th>
+          <th style="text-align:right; width:90px;">Total cost</th>
+          <th style="text-align:right; width:90px;">Average cost</th>
+          <th style="text-align:right; width:90px;">Net margin</th>
         </tr>
       </thead>
       <tbody>

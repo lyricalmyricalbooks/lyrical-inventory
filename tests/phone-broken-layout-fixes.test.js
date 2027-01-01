@@ -25,7 +25,7 @@ test('the Dashboard channel table is a phone record list keyed on its real colum
 
 test('the Tax Centre category and trip totals are phone record lists keyed on their real columns', () => {
   // Category headers: 0 Tax Category, 1 Txns, 2 % of Total, 3 Total Deductible (CAD).
-  expect(html).toMatch(/<th>Tax Category<\/th><th class="r">Txns<\/th><th class="r">% of Total<\/th><th class="r">Total Deductible \(CAD\)<\/th>/);
+  expect(html).toMatch(/<th>Tax category<\/th><th class="r">Txns<\/th><th class="r">% of total<\/th><th class="r">Total deductible \(CAD\)<\/th>/);
   expect(layout).toMatch(/'tc-category-body': \{ lead: 0, summary: \[1, 3\] \}/);
   // Trip headers: 0 Trip, 1 Expenses, 2 Total (CAD).
   expect(html).toMatch(/<th>Trip<\/th><th class="r">Expenses<\/th><th class="r">Total \(CAD\)<\/th>/);

@@ -112,3 +112,8 @@
   #tab-expenses .tbl-wrap:has(.exp-ledger) { overflow: hidden; border-radius: var(--os-r-tile); background: var(--os-tile); --on: var(--os-inset) }
 }
 #tab-expenses .sect > span:first-child { font: 600 24px/1.25 var(--os-font); letter-spacing: -.025em; color: var(--os-ink) }
+@media (min-width: 769px) {
+  .exp-remove { width: 32px; height: 32px; margin: 0; opacity: 1; border: 0; border-radius: var(--os-r-pill); background: var(--os-inset); color: var(--os-second); --on: var(--os-tile) }
+  .tbl tbody tr:hover .exp-remove { background: var(--os-inset); color: var(--os-second) }
+  .tbl tbody tr .exp-remove:hover { background: var(--os-red); color: var(--os-ink) }
+}

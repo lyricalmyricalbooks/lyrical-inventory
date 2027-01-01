@@ -18,6 +18,7 @@ function makeConsignmentHarness() {
     deps: {
       $: (id) => document.getElementById(id),
       escapeHtml,
+      bookCoverHtml: () => '',
       window: globalThis.window,
       switchBook: () => {},
       switchTab: () => {},

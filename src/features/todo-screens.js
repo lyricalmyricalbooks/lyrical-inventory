@@ -178,6 +178,20 @@ export function setActivityFilter(value) {
   renderOverviewRail();
 }
 
+/** What a line's icon stands for, which gives its colour on a computer: money in, a parcel, money out, or something that came back or waits. */
+const ACTIVITY_COLOUR = {
+  sale: 'in', 'sale-auto': 'in', 'consign-sale': 'in', 'invoice-paid': 'in', 'invoice-part': 'in',
+  shipped: 'parcel', delivered: 'parcel', 'consign-shipment': 'parcel', 'stock-transfer': 'parcel',
+  expense: 'out', payout: 'out', gratuity: 'out',
+  invoice: 'wait', 'invoice-reminder': 'wait', 'payout-request': 'wait',
+};
+
+/** A day without its year while it is clear which one is meant, as the times beside it are written. @param {string} date */
+function recentDay(date) {
+  const full = fmtD(date);
+  return Date.now() - new Date(date).getTime() < 300 * 86400000 ? full.replace(/,? \d{4}$/, '') : full;
+}
+
 /** One line of history. The amount keeps its own currency — never a total. */
 function activityHtml(ev) {
   const toneClass = ev.tone === 'pos' ? ' is-pos' : ev.tone === 'neg' ? ' is-neg' : '';
@@ -185,8 +199,8 @@ function activityHtml(ev) {
   const amount = ev.amount
     ? `<span class="activity-amt${toneClass} mono-num">${escapeHtml(ev.amount)}</span>`
     : '';
-  const when = ev.timestamp ? webScanRelativeTime(ev.timestamp) : fmtD(ev.date);
-  return `<div class="activity-item">
+  const when = ev.timestamp ? webScanRelativeTime(ev.timestamp) : recentDay(ev.date);
+  return `<div class="activity-item" data-kind="${ACTIVITY_COLOUR[ev.kind] || ''}">
       <span class="activity-dot" aria-hidden="true">${escapeHtml(ev.icon || '')}</span>
       <div class="activity-body">
         <div class="activity-text">${autoChip}${escapeHtml(ev.text || '')}</div>

@@ -202,7 +202,7 @@ tr.hist-row:hover { background: var(--os-hover) }
 }
 @media (min-width: 769px) {
   #tab-history .approval-actions { gap: 4px }
-  .hist-fee-note { grid-area: 2 / 1; margin: 12px 4px 0; max-width: none }
+  .hist-fee-note { grid-area: 2 / 1; margin: 12px 20px 0; max-width: none }
   .hist-ledger, .hist-ledger :is(thead, tbody) { display: block; width: 100%; min-width: 0 }
 }
 @media (max-width: 768px) {
@@ -225,6 +225,7 @@ tr.hist-row:hover { background: var(--os-hover) }
   .hist-ledger td:nth-child(1) { font: 600 14px/1.4 var(--os-font) !important }
   .hist-ledger td:nth-child(1) { grid-column: 1; overflow-wrap: anywhere }
   .hist-ledger td:nth-child(2) { grid-column: 2; flex-wrap: wrap; align-items: center; gap: 4px 6px; display: flex }
+  .hist-ledger tbody td:nth-child(2) { grid-row: 1 / span 2; align-self: center }
   .exp-ledger tr.ledger-total-row { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; display: grid; padding: 14px 24px; background: color-mix(in srgb, var(--os-apricot) 38%, var(--os-tile)) }
 }
 :where(.tbl) :is(.sys-empty-row, .hist-empty-row, .ledger-empty-row) > td { padding: 0 !important }
@@ -237,7 +238,7 @@ tr.hist-row:hover { background: var(--os-hover) }
   .hist-ledger tr > :is(th, td) { display: block; min-width: 0; grid-row: 1; width: auto }
   .hist-ledger tr > :is(th, td) { padding: 0 !important; border: 0 !important }
   .hist-ledger thead th:nth-child(7) { height: 1px; overflow: hidden; clip-path: inset(50%); position: absolute; width: 1px }
-  .hist-ledger tbody td:nth-child(7) { flex-wrap: wrap; align-items: baseline; gap: 0 14px; margin-top: 3px; grid-area: 2 / 1 / auto / span 2; display: flex }
+  .hist-ledger tbody td:nth-child(7) { flex-wrap: wrap; align-items: baseline; gap: 0 14px; margin-top: 3px; grid-area: 2 / 1; min-width: 0; overflow-wrap: anywhere; display: flex }
   .hist-ledger tbody td:nth-child(7) { font: 400 13px/1.5 var(--os-font) !important; color: var(--os-second) !important }
   .hist-ledger tr > :first-child::before, .hist-ledger tbody td:nth-child(7):empty { display: none }
 }

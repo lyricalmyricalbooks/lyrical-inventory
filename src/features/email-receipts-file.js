@@ -183,7 +183,7 @@ export async function _saveDraftReceiptFiles(item, ctx) {
   const fallback = item.receipt || paired || '';
   if (fallback) return [fallback];
 
-  // Text-only Paste & Upload receipt (or metadata-only inbox item without URLs/msgId):
+  // Text-only Paste or upload receipt (or metadata-only inbox item without URLs/msgId):
   // save a formatted HTML record (or plain text in cloud) so the expense still owns a file,
   // while never masking a pasted row whose own attached file failed to save.
   const hasMetadataBody = Boolean(pastedText || item.emailSubject || item.emailFrom || item.sourceSnippet || item.description || item.vendor);
@@ -262,7 +262,7 @@ export async function importEmailReceiptDrafts() {
           <div style="font-size:13px;color:var(--os-second);margin-bottom:12px;">${escapeHtml(summary)}</div>
           <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
             <button type="button" class="btn gold sm" data-erd-done="ledger">${filedAny ? 'Open in your ledger' : 'View in Tax Centre Ledger'}</button>
-            <button type="button" class="btn sm" data-erd-done="gmail">Check Gmail Finder</button>
+            <button type="button" class="btn sm" data-erd-done="gmail">Check Gmail finder</button>
           </div>
         </div>`;
         // Lands on the receipt just filed (the newest, when several were),

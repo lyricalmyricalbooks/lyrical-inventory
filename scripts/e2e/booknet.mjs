@@ -49,14 +49,15 @@ const BOOKS = [
 ];
 
 await rig.run(async () => {
-  rig.step('Open BookNet from the menu');
+  rig.step('Open BookNet from Settings');
   await page.evaluate(async (books) => {
     const store = await import('/src/core/store.js');
     store.setBooks(Object.fromEntries(books.map((b) => [b.id, b])));
     for (const b of books) store.states[b.id] = store.defaultState(b);
     window.__shotsCloud.catalog = { ...window.__shotsCloud.catalog, ...Object.fromEntries(books.map((b) => [b.id, b])) };
-    window.switchTab('booknet');
+    window.switchTab('sheets');
   }, BOOKS);
+  await page.locator('#settings-home-list button', { hasText: 'BookNet' }).click();
   await body.getByRole('button', { name: 'Download BookNet file' }).waitFor();
   rig.check((await body.locator('.bk-lead').innerText()).includes('8 books'), 'eight books are ready');
   rig.check((await body.innerText()).includes('no ISBN yet'), 'the zine is left out, and it says why');

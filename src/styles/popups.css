@@ -35,6 +35,9 @@
 .inventory-adjustment-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px }
 .inventory-adjustment-mode { display: flex; gap: 8px; align-items: flex-start; min-height: 44px; padding: 12px; cursor: pointer }
 .inventory-adjustment-notes { field-sizing: content }
+.wo-sum { background: var(--os-inset); border-radius: var(--os-r-field); padding: 14px 16px; margin-bottom: 14px; font-size: 13px; --on: var(--os-tile) }
+.wo-sum > div:not(.inventory-adjustment-effect) { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 6px; color: var(--os-second) }
+.wo-sum strong { color: var(--os-ink); font-size: 14px }
 .inventory-adjustment-effect { font-size: 12.5px; color: var(--os-muted); line-height: 1.45 }
 @media (max-width: 768px) {
   .inventory-adjustment-modes { grid-template-columns: 1fr }
@@ -118,6 +121,7 @@
 .inv-disc-mode { flex: 0 0 auto }
 .inv-chip-row { display: flex; align-items: center; flex-wrap: wrap; gap: 4px }
 .inv-disc-readout { font-size: 12.5px; line-height: 1.45; color: var(--os-second); margin-top: 8px; min-height: 1.4em }
+@media (min-width: 769px) { .inv-disc-readout:empty { display: none } }
 .sc-modal { max-width: 768px }
 .notif-log { display: flex; flex-direction: column; gap: 8px; max-height: min(60vh, 560px); overflow-y: auto; padding-right: 2px }
 .notif-device-lede { margin: 0 }
@@ -242,6 +246,10 @@
 .iv-footer-actions .iv-adjust-btn { order: -1; margin-right: auto }
 .edit-diff .old { text-decoration: line-through }
 .edit-diff .arr, .tc-trip-dropdown-btn:hover { color: var(--os-ink) }
+@media (min-width: 769px) {
+  .tc-trip-dropdown-btn { font-size: 0 }
+  .tc-trip-dropdown-btn::before { content: ''; width: 7px; height: 7px; margin: -3px auto 0; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg) }
+}
 @media (max-width: 768px) {
   .modal-footer .btn { flex: 1 1 auto }
 }
@@ -393,6 +401,11 @@
 .modal-title { position: sticky; top: 0; z-index: 10; display: flex }
 .add-store-chips-label { color: var(--os-muted); margin-bottom: 6px; font-weight: 600 }
 .add-store-chips-list { flex-wrap: wrap; overflow-y: auto; padding: 2px 2px 4px; max-height: 196px }
+@media (min-width: 769px) {
+  .add-store-chips-list { max-height: none }
+  .add-store-chips-list > .add-store-more { grid-column: 1 / -1 }
+  .fm-pay-btn { display: flex; align-items: center; justify-content: center; gap: 8px }
+}
 .edit-modal-type { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: var(--os-r-pill); background: var(--os-inset); color: var(--os-muted); margin-bottom: 1rem; font-weight: 600; --on: var(--os-tile) }
 .tc-trip-input-container input { width: 100%; padding-right: 48px }
 .ri-detail-head h3 { margin: 0; font-size: 24px; line-height: 1.2; color: var(--os-ink); overflow-wrap: anywhere; font-weight: 600; letter-spacing: -.02em }
@@ -420,6 +433,13 @@
 .ql-mic { display: grid; place-items: center; min-height: 44px; cursor: pointer; background: var(--os-inset); color: var(--os-ink); --on: var(--os-tile) }
 .add-store-preset-label { display: flex; align-items: center; gap: 6px; color: var(--os-second); font: 600 14px/1.4 var(--os-font) }
 .modal-footer::before { content: ''; position: absolute; left: 0; right: 0; height: 12px; pointer-events: none; bottom: calc(100% + 1px); background: linear-gradient(to top, var(--os-tile), transparent); display: none }
+.fm-pay-btn .ic { width: 20px; height: 20px }
+@media (min-width: 769px) {
+  .fm-pay-other > summary { list-style: none; display: flex; align-items: center; gap: 8px }
+  .fm-pay-other > summary::after { content: ''; width: 7px; height: 7px; margin-top: -3px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg) }
+  .fm-pay-other[open] > summary::after { margin-top: 3px; transform: rotate(-135deg) }
+  .fm-pay-other > summary::-webkit-details-marker { display: none }
+}
 .fm-pay-other > summary { cursor: pointer; padding: 12px 0; font: 600 14px/1.4 var(--os-font) }
 .fm-pay-btn[data-fm-method="Card"] { background: var(--on); color: var(--os-ink) }
 .add-store-preset-label .preset-icon, .modal .modal-title::after { display: none }
@@ -622,7 +642,7 @@
 #m-add-book .g2 { gap: 16px }
 #m-add-book .preset-chips-wrap { grid-template-columns: repeat(4, minmax(0, 1fr)); display: grid; gap: 10px; margin-bottom: 18px }
 #m-add-book .preset-chip-btn { grid-template-columns: 20px minmax(0, 1fr); align-items: center; gap: 8px; text-align: left; display: grid; min-height: 64px; padding: 10px 12px; border-radius: var(--os-r-small); white-space: normal }
-#m-quick-log .ql-input-row { flex-wrap: wrap; align-items: stretch }
+#m-quick-log .ql-input-row { flex-wrap: wrap; align-items: stretch; row-gap: 12px }
 #m-quick-log .ql-mic { width: 44px; height: 44px }
 #m-quick-log .ql-read { margin-left: auto; padding-inline: 22px; background: var(--os-ink); color: var(--os-on-ink) }
 .pb-qr #pb-qr-note { font: 500 14px/1.4 var(--os-font) !important; color: var(--os-ink) !important }
@@ -676,3 +696,4 @@
   .thanks-riso .thanks-body { margin-bottom: auto; color: var(--os-on-colour); font-size: 16px }
   .thanks-riso .thanks-close { width: 100%; min-height: 56px; background: var(--os-on-colour); color: var(--os-mint) }
 }
+.pp-cur:empty { display: none }

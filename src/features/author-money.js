@@ -403,7 +403,7 @@ function renderPublisherTransfers(book, allTransfers) {
         <div class="pending-card-head">
           <span class="pill amber">⏳ Awaiting transfer</span>
           <span class="pending-card-num">${escapeHtml(t.num)}</span>
-          ${t.status === 'pending' ? `<span class="pill gray" style="font-size:12.5px;">Pending Approval</span>` : ''}
+          ${t.status === 'pending' ? `<span class="pill gray" style="font-size:12.5px;">Pending approval</span>` : ''}
         </div>
         <div class="pending-card-meta">${[fmtD(t.date), escapeHtml(t.chan || ''), transferQtyLabel(t)].filter(Boolean).join(' · ')} · <strong class="pending-card-highlight">${transferAmount(t) == null ? 'Amount missing — check this sale' : `${fmt(transferAmount(t), cur)} held`}</strong></div>
         <div class="pending-card-note">${escapeHtml(t.notes) || '—'}</div>

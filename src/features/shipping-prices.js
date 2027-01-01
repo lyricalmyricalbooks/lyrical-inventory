@@ -322,7 +322,7 @@ function buildShippingInsightsHtml(allOrders, shippoExpenses, carrierTableHtml, 
         <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:18px; flex-wrap:wrap; gap:12px;">
           <div>
             <h3 style="font-family:var(--os-font); font-size:20px; color:var(--os-ink); margin:0; display:flex; align-items:center; gap:8px; font-weight:700;">
-              <span>🪄</span> Smart Shipping Rate Recommendations
+              <span>🪄</span> Smart shipping rate recommendations
             </h3>
             <p style="font-size:13px; color:var(--os-muted); margin:4px 0 0; line-height:1.5; max-width:650px;">
               ${explanationText}
@@ -526,7 +526,7 @@ function regionColumn({ recoData, targetRates, regionMeta, paidByRegion, columns
         </div>
 
         <div style="border-top:1px solid var(--os-hair); padding-top:12px; margin-top:auto;">
-          <label style="font-size:12.5px; font-weight:700; color:var(--os-muted); display:block; margin-bottom:8px;">Current Store Setup</label>
+          <label style="font-size:12.5px; font-weight:700; color:var(--os-muted); display:block; margin-bottom:8px;">Current store setup</label>
           <div style="display:flex; gap:6px; align-items:center; margin-bottom:10px;">
             <div style="flex:1;">
               <span style="font-size:12.5px; color:var(--os-second); display:block; margin-bottom:2px;">Base ($)</span>

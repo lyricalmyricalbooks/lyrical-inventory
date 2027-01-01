@@ -304,5 +304,5 @@ export async function findReceipt(id) {
   const day = offset => new Date(Date.parse(`${line.date}T12:00:00Z`) + offset * 86400000).toISOString().slice(0, 10);
   const query = (shopWords(line.description) || line.description || '').split(' ').slice(0, 3).join(' ');
   const opened = await bank.deps.findBankReceipt({ query, from: day(-5), to: day(3) });
-  if (!opened) { bank.message = 'Could not open the Gmail finder. Open the Gmail Finder tab and search for the shop there.'; render(); }
+  if (!opened) { bank.message = 'Could not open the Gmail finder. Open the Gmail finder tab and search for the shop there.'; render(); }
 }

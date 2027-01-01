@@ -14,7 +14,7 @@ export const BACKEND_FEATURES = [
   { key: 'plaid', label: 'Bank connections (Plaid)', hint: 'Bank Check sync, connect, and disconnect' },
   { key: 'receiptAi', label: 'Receipt AI extraction', hint: 'Gemini + OpenRouter invoice reader and pre-scan self-test' },
   { key: 'mail', label: 'Email delivery', hint: 'Publisher alerts, author payments, Open Call & mailing-list campaigns' },
-  { key: 'gmail', label: 'Gmail & Open Call scans', hint: 'Email Receipt Import, Receipts & Shippo searches, Big Cartel & Open Call scans' },
+  { key: 'gmail', label: 'Gmail & Open Call scans', hint: 'Email receipts, Receipts & Shippo searches, Big Cartel & Open Call scans' },
   { key: 'sheets', label: 'Google Sheets sync', hint: 'Outbox writes, book-tab reads, reset, prune & rename' },
 ];
 

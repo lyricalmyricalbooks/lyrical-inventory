@@ -348,7 +348,7 @@ async function verifyDestinationAddress() {
     console.error('Shippo address verification failed', error);
     showToast(`❌ Could not verify the address: ${error.message}`, 'err', 7000);
   } finally {
-    if (button) { button.disabled = false; button.innerHTML = priorLabel ?? '🔍 Verify Address'; }
+    if (button) { button.disabled = false; button.innerHTML = priorLabel ?? '🔍 Verify address'; }
   }
 }
 

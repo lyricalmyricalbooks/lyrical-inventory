@@ -73,7 +73,7 @@ export async function searchGmailEmails() {
     return;
   }
   if (!navigator.onLine) {
-    showToast('Offline — reconnect to search Gmail. You can still use Paste & Upload.', 'warn');
+    showToast('Offline — reconnect to search Gmail. You can still use Paste or upload.', 'warn');
     return;
   }
   const queryInput = $('email-gmail-search-query');
@@ -630,7 +630,7 @@ export function renderEmailPreviewContent(msgId, container) {
 
   draw(container, `
     <div style="display:flex;flex-direction:column;gap:4px;">
-      <div style="font-weight:700;font-size:12.5px;color:var(--os-second);margin-bottom:4px;">Email Body Preview:</div>
+      <div style="font-weight:700;font-size:12.5px;color:var(--os-second);margin-bottom:4px;">Email body preview:</div>
       <div class="email-preview-body">${esc(truncatedBody)}</div>
       ${attachmentsHtml}
     </div>

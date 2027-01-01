@@ -105,7 +105,7 @@ function openTab(tab) {
 
 /** Open one invoice itself, by its id. */
 function openInvoice(inv) {
-  return { label: inv.num ? `Open ${inv.num}` : 'Open the invoice', kind: 'invoice', num: String(inv.id) };
+  return { label: 'Open invoice', kind: 'invoice', num: String(inv.id) };
 }
 
 /** Open a money page by its money-links destination ("bank", "stripeFees"). */

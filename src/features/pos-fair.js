@@ -33,7 +33,7 @@ export function renderFairMode(booksArr, titleCount, cartRows, totalText) {
     const priceText = converted === null ? posFormat(base.unit, sourceCode) : posFormat(converted, till.currency);
     const stock = posStockView({ onHand: posOnHandFor(book.id), inCart: qty });
     return fairTileHtml({ id: book.id, title: book.title || 'Untitled', priceText, qty, stock, accent: book.accent, atTable: table && book.id in table ? Math.max(0, table[book.id] - qty) : null });
-  }).join('') || '<p class="fm-empty">No books to sell yet. Add a book to your catalogue, or add a POS-only book on a larger screen.</p>');
+  }).join('') || '<p class="fm-empty">No books to sell yet. Add a book to your catalogue, or add a book for the table on a larger screen.</p>');
   // Currency switch: same list and state as the full checkout's selector.
   const ccy = $('fm-currency');
   if (ccy) {

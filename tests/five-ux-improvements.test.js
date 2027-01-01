@@ -20,7 +20,7 @@ describe('5 High-Impact UX Improvements Suite', () => {
 
     it('renders semantic empty trip card and table rows', () => {
       expect(taxcentreJs).toContain('tc-trip-empty-state');
-      expect(taxcentreJs).toContain('No Business Trips Logged Yet');
+      expect(taxcentreJs).toContain('No trips yet');
       expect(taxcentreJs).not.toContain('background:rgba(28,25,23,0.82)');
     });
   });

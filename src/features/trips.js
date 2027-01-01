@@ -492,7 +492,7 @@ function drawTripStats(baseCurrency, statsBar, tripList) {
     draw(statsBar, `
       <div class="tc-trip-stat-card">
         <div class="tc-trip-stat-val">${totalTrips}</div>
-        <div class="tc-trip-stat-lbl">Active Business Trips</div>
+        <div class="tc-trip-stat-lbl">Active business trips</div>
       </div>
       <div class="tc-trip-stat-card">
         <div class="tc-trip-stat-val" style="color:var(--os-dot-bad);">${fmt(totalSpent, baseCurrency)}</div>
@@ -504,7 +504,7 @@ function drawTripStats(baseCurrency, statsBar, tripList) {
       </div>
       <div class="tc-trip-stat-card">
         <div class="tc-trip-stat-val">${fmt(avgSpent, baseCurrency)}</div>
-        <div class="tc-trip-stat-lbl">Average Spend per Trip</div>
+        <div class="tc-trip-stat-lbl">Average spend per trip</div>
       </div>
     `);
   }
@@ -517,7 +517,7 @@ function drawTripCards(baseCurrency, cardsGrid, tripList) {
       draw(cardsGrid, `
         <div class="empty-state tc-trip-empty-state" style="grid-column:1/-1;">
           <div class="e-icon" aria-hidden="true">✈</div>
-          <strong style="font-size:14px;font-weight:700;color:var(--os-ink);margin-bottom:4px;display:block;">No Business Trips Logged Yet</strong>
+          <strong style="font-size:14px;font-weight:700;color:var(--os-ink);margin-bottom:4px;display:block;">No trips yet</strong>
           <p style="font-size:12.5px;color:var(--os-second);max-width:380px;margin:0 auto 12px;line-height:1.45;">Create a trip (e.g. "Toronto Book Fair") and every travel, lodging and booth expense you assign to it totals here, ready for your tax return.</p>
           <button class="btn gold sm" type="button" ${on.click('openNewTrip')} style="min-height:44px;display:inline-flex;align-items:center;gap:6px;">
             <span aria-hidden="true">✈</span>

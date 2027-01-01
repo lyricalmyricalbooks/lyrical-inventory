@@ -26,6 +26,7 @@ describe('the tools menu', () => {
       expect(tabs).toContain(tab);
     }
     expect(tabs).not.toContain('backups');
+    expect(tabs).not.toContain('booknet');
   });
 
   it('copies the same groups into the phone sheet', () => {
@@ -37,11 +38,21 @@ describe('the tools menu', () => {
 });
 
 describe('Settings', () => {
+  it('holds BookNet: its row opens the page, Settings stays lit, and All settings leads back', () => {
+    app.main.switchTab('sheets');
+    const row = [...document.querySelectorAll('#settings-home-list button')].find((b) => b.textContent.includes('BookNet'));
+    row.click();
+    expect($('tab-booknet').classList.contains('active')).toBe(true);
+    expect($('sidebar-settings-btn').classList.contains('active')).toBe(true);
+    $('tab-booknet').querySelector('[data-part="home"]').click();
+    expect(shown('tab-sheets')).toBe(true);
+  });
+
   it('opens on the grouped list of every part, each with its status', () => {
     app.window.switchTab('sheets');
     expect(shown('settings-sec-home')).toBe(true);
     const groups = [...document.querySelectorAll('#settings-home-list .settings-home-group-label')].map((el) => el.textContent);
-    expect(groups).toEqual(['Store & books', 'Connections & Cloud', 'Tools']);
+    expect(groups).toEqual(['Store & books', 'Connections', 'Tools']);
     const rows = [...document.querySelectorAll('#settings-home-list .settings-home-row')];
     const titles = rows.map((r) => r.querySelector('.settings-home-title').textContent);
     expect(titles).toEqual(expect.arrayContaining(['Books and profit', 'Shipping', 'AI and receipts', 'Google Sheet', 'Backups', 'Cloud services']));
@@ -67,7 +78,7 @@ describe('Settings', () => {
     await app.settle();
     expect(app.cloud.settings.taxCenter.settings.shippoKey).toBe('shippo_live_abc12345');
     app.window.switchTab('shipping');
-    expect($('ship-key-status-text').textContent).toMatch(/Configured/);
+    expect($('ship-key-status-text').textContent).toMatch(/configured/);
     // No second box to type it into on the Shipping screen any more.
     expect($('ship-api-key-input')).toBeNull();
   });

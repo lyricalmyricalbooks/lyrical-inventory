@@ -303,7 +303,7 @@ function accountBannerFor(env, audit) {
         </button>
         <button class="btn sm tag cp-label-action-btn" id="cp-past-labels-btn" type="button" ${on.click('showArchivedCanadaPostLabels')} title="Reprint a label you already bought — works offline">
           <span>🗂️</span>
-          <span>Reprint a Past Label</span>
+          <span>Reprint a past label</span>
         </button>
       </div>
       <div id="cp-account-check-result" class="cp-account-check-result" style="display:none;"></div>
@@ -334,7 +334,7 @@ function rateRowsFor({ quotes, blockedReason, canBuy, customerPaid }) {
           ${on.click('buyCanadaPostLabelHandler', String(q.serviceCode), String(q.serviceName), q.totalPrice, now('this'))}
           title="${canBuy ? `Buy an official ${escapeHtml(q.serviceName)} label from Canada Post` : escapeHtml(blockedReason)}">
           <span aria-hidden="true">🏷️</span>
-          <span>Buy Label</span>
+          <span>Buy label</span>
         </button>
       </div>
     </div>

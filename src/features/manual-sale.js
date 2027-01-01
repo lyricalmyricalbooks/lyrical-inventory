@@ -206,7 +206,7 @@ async function submitManualAuthorRoute(entryPayload, directToArtist, book, num, 
       showToast('✓ Order submitted for approval');
     }
 
-    // Update UI so the "Amount Owed" banner updates immediately
+    // Update UI so the "Amount owed" banner updates immediately
     screens.updateDash();
 
   } catch (e) {

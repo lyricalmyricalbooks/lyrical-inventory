@@ -396,10 +396,17 @@ a.notif-action:hover { text-decoration: underline }
 .activity-dot { position: relative; z-index: 1; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 1px solid var(--os-hair); font-size: 13px; width: 32px; height: 32px; background: var(--os-sky) }
 #tab-bar .tab-btn::after, #tab-bar .tab-btn::before { display: none }
 :where(#tab-bar) .tab-btn:hover { background: var(--os-hover) }
-.activity-item:nth-child(4n + 2) .activity-dot { background: var(--os-mint) }
-.activity-item:nth-child(4n + 3) .activity-dot { background: var(--os-apricot) }
-.activity-item:nth-child(4n) .activity-dot { background: var(--os-lilac) }
+@media (min-width: 769px) {
+  .activity-dot { background: var(--os-inset); border: 0 }
+  .activity-item[data-kind="in"] .activity-dot { background: var(--os-mint) }
+  .activity-item[data-kind="parcel"] .activity-dot { background: var(--os-sky) }
+  .activity-item[data-kind="out"] .activity-dot { background: var(--os-lilac) }
+  .activity-item[data-kind="wait"] .activity-dot { background: var(--os-apricot) }
+}
 @media (max-width: 768px) {
+  .activity-item:nth-child(4n + 2) .activity-dot { background: var(--os-mint) }
+  .activity-item:nth-child(4n + 3) .activity-dot { background: var(--os-apricot) }
+  .activity-item:nth-child(4n) .activity-dot { background: var(--os-lilac) }
   #pw-app:not(.pub-shell) #tab-bar { left: 12px; right: 12px; bottom: 12px; -webkit-mask-image: none; mask-image: none; margin: 0; width: auto; box-shadow: var(--os-menu-shadow) }
 }
 .ql-check { margin: 0; text-wrap: pretty; font: 400 14px/1.45 var(--os-font); color: var(--os-second) }

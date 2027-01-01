@@ -131,7 +131,7 @@ function onShippoBookPresetChange({ silent = false } = {}) {
 
   if (!silent) {
     if (source === 'generic') {
-      showToast(`⚠ ${book.title} has no shipping specs — quoting on generic 25×20×2.5 cm / 0.5 kg. Set its dimensions in the book editor or click "Save to Book Preset".`, 'warn', 6000);
+      showToast(`⚠ ${book.title} has no shipping specs — quoting on generic 25×20×2.5 cm / 0.5 kg. Set its dimensions in the book editor or click "Save to a book".`, 'warn', 6000);
     } else {
       showToast(`✓ Package preset loaded: ${book.title}`);
     }
@@ -180,11 +180,11 @@ function renderSaveBookPresetPreview() {
   const formattedWeight = singleWeight ? (singleWeight >= 10 ? (Math.round(singleWeight * 100) / 100) : (Math.round(singleWeight * 10000) / 10000)) : '—';
 
   const scalingNote = qty > 1
-    ? `<div class="sbp-scale-note" style="margin-top:10px;padding:8px 10px;background:var(--os-inset);border-radius:var(--os-r-field);font-size:12.5px;color:var(--os-ink);line-height:1.45;">ℹ Automatically normalized per copy from total quantity of <strong>${qty}</strong>: single-copy height is <strong>${formattedHeight} ${escapeHtml(dimUnit)}</strong> and weight is <strong>${formattedWeight} ${escapeHtml(weightUnit)}</strong>.</div>`
+    ? `<div class="sbp-scale-note" style="margin-top:10px;padding:8px 10px;background:var(--os-inset);border-radius:var(--os-r-field);font-size:12.5px;color:var(--os-ink);line-height:1.45;">Worked out for one copy from <strong>${qty}</strong>: height <strong>${formattedHeight} ${escapeHtml(dimUnit)}</strong>, weight <strong>${formattedWeight} ${escapeHtml(weightUnit)}</strong>.</div>`
     : '';
 
   draw(preview, `
-    <div class="sbp-spec-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--os-tile);border:1px solid var(--os-hair);border-radius:var(--os-r-field);padding:10px 12px;">
+    <div class="sbp-spec-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--os-inset);border-radius:var(--os-r-field);padding:14px 16px;">
       <div class="sbp-spec-item" style="display:flex;flex-direction:column;gap:2px;">
         <label style="font-size:12.5px;font-weight:700;color:var(--os-muted);">Dimensions (Per Copy)</label>
         <span style="font-family:var(--os-font);font-size:14px;font-weight:700;color:var(--os-ink);">${length} × ${width} × ${formattedHeight} ${escapeHtml(dimUnit)}</span>
@@ -202,11 +202,11 @@ function renderSaveBookPresetPreview() {
         <span style="font-family:var(--os-font);font-size:14px;font-weight:700;color:var(--os-ink);">${escapeHtml(hsCode || '—')}</span>
       </div>
       <div class="sbp-spec-item" style="display:flex;flex-direction:column;gap:2px;">
-        <label style="font-size:12.5px;font-weight:700;color:var(--os-muted);">Default Incoterm</label>
+        <label style="font-size:12.5px;font-weight:700;color:var(--os-muted);">Who pays duties</label>
         <span style="font-size:13px;font-weight:600;color:var(--os-ink);">${escapeHtml(incoterm || 'Auto')}</span>
       </div>
       <div class="sbp-spec-item" style="grid-column:1 / -1;display:flex;flex-direction:column;gap:2px;border-top:1px solid rgba(255,255,255,0.06);padding-top:6px;margin-top:2px;">
-        <label style="font-size:12.5px;font-weight:700;color:var(--os-muted);">Customs Description</label>
+        <label style="font-size:12.5px;font-weight:700;color:var(--os-muted);">Customs description</label>
         <span style="font-size:13px;color:var(--os-second);font-weight:500;">${escapeHtml(customsDesc || 'Printed books')}</span>
       </div>
     </div>

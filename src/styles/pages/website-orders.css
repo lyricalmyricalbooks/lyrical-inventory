@@ -217,7 +217,7 @@
 :where(#tab-website) .apply-all-cta { width: auto; min-height: 46px; margin: 0 0 0 auto; padding: 0 26px }
 @media (min-width: 769px) {
   .wl-card { padding: 24px }
-  .wl-facts { grid-template-columns: 1.35fr 1fr 1fr 1.35fr }
+  .wl-facts { grid-template-columns: repeat(4, minmax(0, 1fr)) }
   .wl-section { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; align-items: center; margin-top: var(--os-gap); padding: 20px 22px; border-radius: var(--os-r-tile); background: var(--os-inset); --on: var(--os-tile) }
   .wl-section > * { grid-column: 1 / -1; margin: 0 }
   .web-orders-hero { display: flex; align-items: center }

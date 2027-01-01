@@ -368,7 +368,7 @@ function buildShippingLedgerHtml(allOrders, shippoExpenses) {
           <span style="font-size:13px; font-weight:600; color:var(--os-ink);"><span id="ship-analysis-batch-count">0</span> orders selected</span>
           <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
             <button class="btn sm" id="ship-analysis-batch-verify" ${on.click('batchVerifyLedgerAddresses')} title="Check every selected address with Shippo">⌖ Verify addresses</button>
-            <button class="btn sm ghost" ${on.click('batchDismissShippingAnalysisOrders')} style="color:var(--os-muted); border:1px solid var(--os-hair);">✕ Dismiss Selected</button>
+            <button class="btn sm ghost" ${on.click('batchDismissShippingAnalysisOrders')} style="color:var(--os-muted); border:1px solid var(--os-hair);">✕ Leave the chosen ones out</button>
           </div>
         </div>
         <table class="shipping-pnl-ledger-table">
