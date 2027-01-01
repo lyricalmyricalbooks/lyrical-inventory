@@ -124,12 +124,15 @@ describe('Open Call loads on demand', () => {
 // anything that loads at start-up.
 describe('Shipping, the Tax Centre and receipts load on demand', () => {
   it('are out of reach of every static import from the start-up file', () => {
+    // A screen's own files (shipping-costs-edit.js beside shipping-costs.js) come with it.
     const lazy = ['src/features/shipping.js', 'src/features/shipping-costs.js', 'src/features/shipping-prices.js', 'src/features/shipping-ledger.js', 'src/features/postage-match.js', 'src/features/shippo-rates.js', 'src/features/customs.js', 'src/features/tracking-check.js', 'src/features/chitchats.js', 'src/features/canadapost-rates.js', 'src/features/canadapost-labels.js', 'src/features/shippo-labels.js', 'src/features/batch-shipping.js', 'src/features/label-refunds.js', 'src/features/shipping-form.js', 'src/features/order-prefill.js', 'src/features/address-check.js', 'src/features/parcel-size.js', 'src/features/ship-queue.js', 'src/features/shipping-followups.js', 'src/features/parcel-watch.js', 'src/features/postage-links.js', 'src/features/postage-import.js', 'src/features/postage-sweeps.js', 'src/features/taxcentre.js', 'src/features/tax-ledger.js', 'src/features/cost-drop.js', 'src/features/subscriptions.js', 'src/features/subscription-ideas.js', 'src/features/subscription-editor.js', 'src/features/trips.js', 'src/features/trip-report.js', 'src/features/pending-expenses.js', 'src/features/tax-connections.js', 'src/features/receipt-vault.js', 'src/features/cost-gaps.js', 'src/features/tax-preflight.js', 'src/features/cash-flow.js', 'src/features/receipts.js', 'src/features/email-receipt-read.js', 'src/features/email-receipt-state.js', 'src/features/email-receipts.js', 'src/features/expense-form.js', 'src/features/gmail-receipts.js', 'src/features/receipt-ai.js', 'src/features/receipt-batch.js', 'src/features/receipt-camera.js', 'src/features/receipt-export.js', 'src/features/receipt-files.js', 'src/features/receipt-folder.js', 'src/features/receipt-organizer.js', 'src/features/receipt-reclaim.js', 'src/features/receipt-review.js', 'src/features/receipt-scan.js', 'src/features/receipt-sweep.js'];
+    const own = ['shipping-costs', 'canadapost-labels', 'email-receipts', 'receipt-batch', 'receipt-finder'];
+    const isLazy = (f) => lazy.includes(f) || own.some((n) => f.startsWith(`src/features/${n}`));
     const seen = new Set();
     const visit = (file, via) => {
       if (seen.has(file) || !file.endsWith('.js') || !fs.existsSync(file)) return;
       seen.add(file);
-      if (lazy.includes(path.relative(root, file))) throw new Error(`${path.relative(root, file)} is back in the first download, through ${via}`);
+      if (isLazy(path.relative(root, file))) throw new Error(`${path.relative(root, file)} is back in the first download, through ${via}`);
       const src = fs.readFileSync(file, 'utf8');
       for (const m of src.matchAll(/^(?:import|export)\b[^;'"(]*?(?:from\s*)?'(\.[^']*)'/gm)) visit(path.resolve(path.dirname(file), m[1]), path.relative(root, file));
     };

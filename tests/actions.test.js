@@ -121,7 +121,7 @@ describe('in the running app', () => {
   it('names only registered actions in the markup those screens draw', () => {
     const names = new Set(registeredActions());
     const used = new Set();
-    for (const f of ['src/features/intel.js', 'src/features/payments-list.js', 'src/features/settings-home.js']) {
+    for (const f of ['src/features/intel.js', 'src/features/intel-view.js', 'src/features/intel-cards.js', 'src/features/payments-list.js', 'src/features/settings-home.js']) {
       for (const m of fs.readFileSync(path.join(root, f), 'utf8').matchAll(/data-(?:action|on-change|on-input)="([\w.]+)"/g)) used.add(m[1]);
     }
     expect(used.size).toBeGreaterThan(10);

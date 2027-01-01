@@ -126,6 +126,7 @@ describe('Shipping Analysis Hub Functions', () => {
         const { changeBook, changeOrders } = (${changeStandIn})({ states, saveState: async (b) => { mockCalls.push('saveState:' + b); } });
         const showToast = (msg) => { mockCalls.push('showToast:' + msg); };
         const renderShippingAnalysisHub = () => { mockCalls.push('render'); };
+        const screens = { renderShippingAnalysisHub };
         ${extractDecl('findShippingLedgerOrder')}
       `;
 
