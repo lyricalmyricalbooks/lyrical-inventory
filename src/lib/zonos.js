@@ -339,98 +339,9 @@ export async function calculateZonosLandedCost(/** @type {{ apiKey?: string, ori
     method = 'DAP'; // Zonos maps DDU delivery to DAP
   }
 
-  const parties = [
-    {
-      type: 'ORIGIN',
-      location: {
-        countryCode: originCountry,
-        ...(originState ? { administrativeAreaCode: originState } : {}),
-        ...(originZip ? { postalCode: originZip } : {})
-      }
-    },
-    {
-      type: 'DESTINATION',
-      location: {
-        countryCode: destCountry,
-        ...(destState ? { administrativeAreaCode: destState } : {}),
-        ...(destZip ? { postalCode: destZip } : {})
-      }
-    }
-  ];
+  const { parties, cartons, shipmentRating, landedCost } = zonosInput({ currency, originCountry, originState, originZip, destCountry, destState, destZip, length, width, height, dimensionalUnit, weight, weightUnit, shippingAmount, shippingName, method });
 
-  const cartons = [
-    {
-      length,
-      width,
-      height,
-      dimensionalUnit,
-      weight,
-      weightUnit,
-      type: 'PACKAGE'
-    }
-  ];
-
-  const shipmentRating = {
-    amount: shippingAmount,
-    currencyCode: currency.toUpperCase(),
-    displayName: shippingName,
-    serviceLevelCode: 'STANDARD'
-  };
-
-  const landedCost = {
-    currencyCode: currency.toUpperCase(),
-    endUse: 'FOR_RESALE',
-    tariffRate: 'MAXIMUM',
-    method
-  };
-
-  const mutation = `
-    mutation CalculateLandedCost(
-      $parties: [PartyCreateWorkflowInput!]!
-      $items: [ItemCreateWorkflowInput!]!
-      $cartons: [CartonCreateWorkflowInput!]!
-      $shipmentRating: ShipmentRatingCreateWorkflowInput!
-      $landedCost: LandedCostWorkFlowInput!
-    ) {
-      partyCreateWorkflow(input: $parties) { id type }
-      itemCreateWorkflow(input: $items) { id amount }
-      cartonsCreateWorkflow(input: $cartons) { id }
-      shipmentRatingCreateWorkflow(input: $shipmentRating) { id amount displayName }
-      landedCostCalculateWorkflow(input: $landedCost) {
-        id
-        currencyCode
-        method
-        landedCostGuaranteeCode
-        deMinimis {
-          type
-          threshold
-          note
-        }
-        amountSubtotals {
-          duties
-          taxes
-          fees
-          landedCostTotal
-        }
-        duties {
-          amount
-          description
-          note
-        }
-        taxes {
-          amount
-          description
-          type
-          note
-        }
-        fees {
-          amount
-          description
-          type
-        }
-      }
-    }
-  `;
+  const mutation = landedCostQuery();
 
   const json = await executeZonosGraphQL({
     query: mutation,
@@ -487,6 +398,107 @@ export async function calculateZonosLandedCost(/** @type {{ apiKey?: string, ori
     })),
     raw: quote
   };
+}
+
+/** Who sells, who buys, and what is in the box. */
+function zonosInput({ currency, originCountry, originState, originZip, destCountry, destState, destZip, length, width, height, dimensionalUnit, weight, weightUnit, shippingAmount, shippingName, method }) {
+  const parties = [
+    {
+      type: 'ORIGIN',
+      location: {
+        countryCode: originCountry,
+        ...(originState ? { administrativeAreaCode: originState } : {}),
+        ...(originZip ? { postalCode: originZip } : {})
+      }
+    },
+    {
+      type: 'DESTINATION',
+      location: {
+        countryCode: destCountry,
+        ...(destState ? { administrativeAreaCode: destState } : {}),
+        ...(destZip ? { postalCode: destZip } : {})
+      }
+    }
+  ];
+
+  const cartons = [
+    {
+      length,
+      width,
+      height,
+      dimensionalUnit,
+      weight,
+      weightUnit,
+      type: 'PACKAGE'
+    }
+  ];
+
+  const shipmentRating = {
+    amount: shippingAmount,
+    currencyCode: currency.toUpperCase(),
+    displayName: shippingName,
+    serviceLevelCode: 'STANDARD'
+  };
+
+  const landedCost = {
+    currencyCode: currency.toUpperCase(),
+    endUse: 'FOR_RESALE',
+    tariffRate: 'MAXIMUM',
+    method
+  };
+  return { parties, cartons, shipmentRating, landedCost };
+}
+
+/** The question Zonos is asked. */
+function landedCostQuery() {
+  const mutation = `
+    mutation CalculateLandedCost(
+      $parties: [PartyCreateWorkflowInput!]!
+      $items: [ItemCreateWorkflowInput!]!
+      $cartons: [CartonCreateWorkflowInput!]!
+      $shipmentRating: ShipmentRatingCreateWorkflowInput!
+      $landedCost: LandedCostWorkFlowInput!
+    ) {
+      partyCreateWorkflow(input: $parties) { id type }
+      itemCreateWorkflow(input: $items) { id amount }
+      cartonsCreateWorkflow(input: $cartons) { id }
+      shipmentRatingCreateWorkflow(input: $shipmentRating) { id amount displayName }
+      landedCostCalculateWorkflow(input: $landedCost) {
+        id
+        currencyCode
+        method
+        landedCostGuaranteeCode
+        deMinimis {
+          type
+          threshold
+          note
+        }
+        amountSubtotals {
+          duties
+          taxes
+          fees
+          landedCostTotal
+        }
+        duties {
+          amount
+          description
+          note
+        }
+        taxes {
+          amount
+          description
+          type
+          note
+        }
+        fees {
+          amount
+          description
+          type
+        }
+      }
+    }
+  `;
+  return mutation;
 }
 
 /**

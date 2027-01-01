@@ -53,6 +53,7 @@ describe('saveBook fixes its merge base before reading the server', () => {
   });
 
   it('compares the server against that base, not the live one', () => {
-    expect(body).toContain('hasOwnProperty.call(base, p) ? base[p] : null');
+    expect(body).toContain('mergerFor({ bookId, parts, hashes, dirty, base,');
+    expect(cloudSource.slice(cloudSource.indexOf('function mergerFor('))).toContain('hasOwnProperty.call(base, p) ? base[p] : null');
   });
 });

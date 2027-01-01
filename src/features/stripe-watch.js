@@ -263,40 +263,7 @@ async function sweepStripeInvoicePayments({ force = false } = {}) {
 
       // A payment for one book — its QR code, its payment link — becomes a sale
       // on its own. The rules for when it may are in lib/stripe-sale-autorecord.js.
-      if (c.kind === 'artist_transfer') {
-        const r = settleArtistTransfersFromStripe(payment);
-        if (r && r.settled) {
-          touchedBooks.add(r.bookId);
-          notifyAuthorPaid(r, payment);
-        } else if (r && r.problem && !readRaisedStripeSales().includes(payment.id)) {
-          // Raised once per charge — the sweep sees the same charge every 5 minutes.
-          noteRaisedStripeSale(payment.id);
-          const book = BOOKS[r.bookId];
-          pushAppAlert({
-            id: `author-paid-problem-${payment.id}`,
-            icon: '⚠️',
-            title: `${book.author || 'An author'} sent a payment that doesn't match`,
-            detail: r.problem === 'changed'
-              ? `${book.title}: they paid ${fmt(Number(payment.amount) || 0, book.currency)} for settle-up, but the account no longer matches it — it may already have been settled by hand, or they now owe more after another sale they collected — so nothing was recorded. Check it in Stripe: refund it if it was paid twice, or settle the difference with them before recording it by hand.`
-              : `${book.title}: it came in ${r.problem === 'short' ? 'for less than' : 'in a different currency from'} what they owed, so nothing was marked received. Check it in Stripe and settle it by hand.`,
-            actionLabel: 'Open book',
-            action: [['switchBook', r.bookId], ['switchTab', 'dashboard']],
-          });
-        }
-        continue;
-      }
-
-      if (c.kind === 'direct') {
-        const outcome = await autoRecordStripeSale(payment, c);
-        if (outcome) {
-          cardSales.push(outcome);
-          if (outcome.action === 'record') {
-            touchedBooks.add(outcome.bookId);
-            recorded.push({ chargeId: payment.id, bookId: outcome.bookId, num: stripeOrderNumber(payment) });
-          }
-        }
-        continue;
-      }
+      if (await recordOwnKind({ touchedBooks, recorded, cardSales, payment, c })) continue;
 
       if (c.kind !== 'invoice' || !c.inv || !c.bookId) continue;
 
@@ -341,66 +308,7 @@ async function sweepStripeInvoicePayments({ force = false } = {}) {
     // settled does not sit in her review list looking unhandled. Written once
     // for the sweep rather than per invoice: it is one whole blob in browser
     // storage, and re-reading and re-writing it inside the loop earns nothing.
-    if (recorded.length) {
-      const mem = getReconMemory();
-      const at = Date.now();
-      recorded.forEach(r => { mem.recorded[r.chargeId] = { bookId: r.bookId, num: r.num, at }; });
-      saveReconMemory(mem);
-    }
-
-    // Only move the checkpoint when the whole window was read; otherwise the
-    // charges that were cut off would fall out of the next window unseen.
-    if (!payments.truncated) writeStripeInvoiceStamp(Date.now());
-    noteIntegrationSuccess('stripe');
-    showMarketDaySummaryIfDue();
-
-    // Refunds of older charges, which the payment list above cannot see: it
-    // is filtered by when a charge was made, and a refund can come weeks later.
-    try {
-      // Listed before the charge flags, as disputes are, so a refund seen in
-      // both is noted under its own id and not counted twice later.
-      refundSignals.unshift(...await fetchStripeRefundsSince(stripeInvoiceSweepSince()));
-    } catch (error) {
-      // A restricted key without refund access still gets the recent ones above.
-      console.warn('Stripe refund check skipped', error);
-    }
-    raiseRefundedStripeSales(refundSignals);
-
-    // Disputes come weeks after the sale, like refunds, so they are asked for
-    // by when they were opened. Listed before the charge flags so a dispute
-    // seen in both is raised with its id and reply deadline.
-    try {
-      disputeSignals.unshift(...await fetchStripeDisputesSince(stripeInvoiceSweepSince()));
-    } catch (error) {
-      // A restricted key without dispute access still gets the flags above.
-      console.warn('Stripe dispute check skipped', error);
-    }
-    raiseDisputedStripeSales(disputeSignals);
-
-    // A sale recorded in the background (a card payment above, another
-    // device) changes what an author owes on a book nobody has open. Re-make
-    // any settle-up pay link whose amount went stale, so the author's Pay
-    // button doesn't wait for the publisher to open that book.
-    for (const id of Object.keys(states)) {
-      if (BOOKS[id]?.profitTiers?.length) ensureSettlementLink(id);
-    }
-
-    if (cardSales.length) {
-      screens.renderHist();
-      screens.updateDash();
-      if (typeof window.renderAllOverview === 'function') window.renderAllOverview();
-      showCardSaleAlert(cardSales);
-    }
-
-    if (settled || attention) {
-      // Repainted once for the whole sweep, not once per invoice.
-      screens.renderInvoices();
-      screens.renderStores();
-      screens.renderLedger();
-      screens.renderHist();
-      screens.updateDash();
-      showInvoicePaymentAlert({ settled, attention, first, totals });
-    }
+    await afterSweep({ payments, settled, attention, first, totals, recorded, cardSales, refundSignals, disputeSignals });
     return { settled, attention, books: touchedBooks.size };
   } catch (error) {
     console.warn('Stripe invoice payment sweep failed', error);
@@ -408,6 +316,109 @@ async function sweepStripeInvoicePayments({ force = false } = {}) {
     return null;
   } finally {
     _stripeInvoiceSweeping = false;
+  }
+}
+
+/** A payment that is for one book, or to an author, is recorded on its own. True when it was. */
+async function recordOwnKind({ touchedBooks, recorded, cardSales, payment, c }) {
+  if (c.kind === 'artist_transfer') {
+    const r = settleArtistTransfersFromStripe(payment);
+    if (r && r.settled) {
+      touchedBooks.add(r.bookId);
+      notifyAuthorPaid(r, payment);
+    } else if (r && r.problem && !readRaisedStripeSales().includes(payment.id)) {
+      // Raised once per charge — the sweep sees the same charge every 5 minutes.
+      noteRaisedStripeSale(payment.id);
+      const book = BOOKS[r.bookId];
+      pushAppAlert({
+        id: `author-paid-problem-${payment.id}`,
+        icon: '⚠️',
+        title: `${book.author || 'An author'} sent a payment that doesn't match`,
+        detail: r.problem === 'changed'
+          ? `${book.title}: they paid ${fmt(Number(payment.amount) || 0, book.currency)} for settle-up, but the account no longer matches it — it may already have been settled by hand, or they now owe more after another sale they collected — so nothing was recorded. Check it in Stripe: refund it if it was paid twice, or settle the difference with them before recording it by hand.`
+          : `${book.title}: it came in ${r.problem === 'short' ? 'for less than' : 'in a different currency from'} what they owed, so nothing was marked received. Check it in Stripe and settle it by hand.`,
+        actionLabel: 'Open book',
+        action: [['switchBook', r.bookId], ['switchTab', 'dashboard']],
+      });
+    }
+    return true;
+  }
+
+  if (c.kind === 'direct') {
+    const outcome = await autoRecordStripeSale(payment, c);
+    if (outcome) {
+      cardSales.push(outcome);
+      if (outcome.action === 'record') {
+        touchedBooks.add(outcome.bookId);
+        recorded.push({ chargeId: payment.id, bookId: outcome.bookId, num: stripeOrderNumber(payment) });
+      }
+    }
+    return true;
+  }
+  return false;
+}
+
+/** Saves what was found, looks for refunds of older charges, and says what was recorded. */
+async function afterSweep({ payments, settled, attention, first, totals, recorded, cardSales, refundSignals, disputeSignals }) {
+  if (recorded.length) {
+    const mem = getReconMemory();
+    const at = Date.now();
+    recorded.forEach(r => { mem.recorded[r.chargeId] = { bookId: r.bookId, num: r.num, at }; });
+    saveReconMemory(mem);
+  }
+
+  // Only move the checkpoint when the whole window was read; otherwise the
+  // charges that were cut off would fall out of the next window unseen.
+  if (!payments.truncated) writeStripeInvoiceStamp(Date.now());
+  noteIntegrationSuccess('stripe');
+  showMarketDaySummaryIfDue();
+
+  // Refunds of older charges, which the payment list above cannot see: it
+  // is filtered by when a charge was made, and a refund can come weeks later.
+  try {
+    // Listed before the charge flags, as disputes are, so a refund seen in
+    // both is noted under its own id and not counted twice later.
+    refundSignals.unshift(...await fetchStripeRefundsSince(stripeInvoiceSweepSince()));
+  } catch (error) {
+    // A restricted key without refund access still gets the recent ones above.
+    console.warn('Stripe refund check skipped', error);
+  }
+  raiseRefundedStripeSales(refundSignals);
+
+  // Disputes come weeks after the sale, like refunds, so they are asked for
+  // by when they were opened. Listed before the charge flags so a dispute
+  // seen in both is raised with its id and reply deadline.
+  try {
+    disputeSignals.unshift(...await fetchStripeDisputesSince(stripeInvoiceSweepSince()));
+  } catch (error) {
+    // A restricted key without dispute access still gets the flags above.
+    console.warn('Stripe dispute check skipped', error);
+  }
+  raiseDisputedStripeSales(disputeSignals);
+
+  // A sale recorded in the background (a card payment above, another
+  // device) changes what an author owes on a book nobody has open. Re-make
+  // any settle-up pay link whose amount went stale, so the author's Pay
+  // button doesn't wait for the publisher to open that book.
+  for (const id of Object.keys(states)) {
+    if (BOOKS[id]?.profitTiers?.length) ensureSettlementLink(id);
+  }
+
+  if (cardSales.length) {
+    screens.renderHist();
+    screens.updateDash();
+    if (typeof window.renderAllOverview === 'function') window.renderAllOverview();
+    showCardSaleAlert(cardSales);
+  }
+
+  if (settled || attention) {
+    // Repainted once for the whole sweep, not once per invoice.
+    screens.renderInvoices();
+    screens.renderStores();
+    screens.renderLedger();
+    screens.renderHist();
+    screens.updateDash();
+    showInvoicePaymentAlert({ settled, attention, first, totals });
   }
 }
 

@@ -274,6 +274,60 @@ export function sortCharges(/** @type {{ lines?: any[], expenses?: any[], links?
     const p = partOf(line.id);
     if (p) byId.delete(p);
   }
+  sortAnswered({ links, answers, splits, refunds, inRange, copies, allById, byId, business, subsById, kept, paidPeriods, done, aside, matchable, comboFor, partOf, linesById });
+  // A subscription's own ledger lines are matched by billing period below
+  // (bankSubscriptionMatch), not as receipts by day: unless a charge was
+  // already linked to one by hand.
+  const linkedIds = new Set(Object.values(links || {}).map(String));
+  const receiptPool = [...byId.values()].filter(e => !(e.recurringId && subsById.has(String(e.recurringId)) && !linkedIds.has(String(e.id))));
+  const matched = matchBankLines(matchable, receiptPool, { links });
+  const confirm = [];
+  for (const m of matched.matched) {
+    if (m.sure) done.push({ line: m.line, as: 'receipt', by: 'match', expense: m.expense, why: m.why });
+    else confirm.push({ line: m.line, expense: m.expense, why: m.why });
+  }
+  const placed = new Set([...matched.matched.map(m => m.line.id), ...matched.missing.map(l => l.id)]);
+  // Lines the old screen marked "Not needed" (links 'none'): matchBankLines
+  // leaves them out of both lists.
+  for (const line of matchable) if (!placed.has(line.id)) aside.push({ line, as: 'none', by: 'you' });
+
+  // Expenses still free after matching: a subscription the Tax Centre posted by
+  // itself may be the same charge at a slightly different amount.
+  const taken = new Set(matched.matched.map(m => String(m.expense.id)));
+  for (const [id] of byId) if (taken.has(id)) byId.delete(id);
+
+  const pending = [];
+  for (const line of matched.missing) {
+    const held = answerOf(answers, line.id) === 'review';
+    const recipient = etransferRecipient(line);
+    const rule = findBankRule(rules, line);
+    let auto = null;
+    if (!held) {
+      const remembered = recipient && answerOf(who, recipient);
+      if (BANK_ANSWERS.includes(remembered)) auto = { as: remembered, by: 'recipient', recipient };
+      else if (rule && rule.auto) auto = { as: rule.as, by: 'rule', rule };
+      else if (pairs.has(line.id)) auto = { as: 'transfer', by: 'pair' };
+      else if (bankSaysTransfer(line)) auto = { as: 'transfer', by: 'bank' };
+    }
+    pending.push({ line, held, recipient, rule, auto });
+  }
+  // Subscription bills, oldest charge first so each takes its own period.
+  const bills = new Map();
+  matchSubscriptions({ links, pool, byId, subsById, paidPeriods, pending, bills });
+  // The costs around each charge that no other charge has taken yet.
+  const worthALook = costsWorthALook([...byId.values()]);
+  const freeAround = line => worthALook(line).filter(e => byId.has(String(e.id)));
+  sortPending({ links, category, guess, byId, business, subsById, kept, review, done, aside, confirm, pending, bills, freeAround });
+  const newest = (a, b) => (a.line.date < b.line.date ? 1 : a.line.date > b.line.date ? -1 : 0);
+  // Subscription charges no bank charge paid still show as "no charge found".
+  const billed = new Set([...bills.values()].filter(b => b.line).map(b => String(b.line.id)));
+  const unpaid = [...byId.values()].filter(e => e.recurringId && subsById.has(String(e.recurringId)) && !linkedIds.has(String(e.id)) && !billed.has(String(e.id))
+    && (!from || String(e.date || '') >= from) && (!to || String(e.date || '') <= to));
+  return { review: review.sort(newest), confirm: confirm.sort(newest), done: done.sort(newest), aside: aside.sort(newest), unmatched: [...matched.unmatched, ...unpaid] };
+}
+
+/** The charges that already have an answer. */
+function sortAnswered({ links, answers, splits, refunds, inRange, copies, allById, byId, business, subsById, kept, paidPeriods, done, aside, matchable, comboFor, partOf, linesById }) {
   for (const line of inRange) {
     const as = answerOf(answers, line.id);
     if (copies.has(line.id)) { aside.push({ line, as: 'copy', by: 'copy', of: copies.get(line.id) }); continue; }
@@ -323,44 +377,10 @@ export function sortCharges(/** @type {{ lines?: any[], expenses?: any[], links?
       }
     }
   }
-  // A subscription's own ledger lines are matched by billing period below
-  // (bankSubscriptionMatch), not as receipts by day: unless a charge was
-  // already linked to one by hand.
-  const linkedIds = new Set(Object.values(links || {}).map(String));
-  const receiptPool = [...byId.values()].filter(e => !(e.recurringId && subsById.has(String(e.recurringId)) && !linkedIds.has(String(e.id))));
-  const matched = matchBankLines(matchable, receiptPool, { links });
-  const confirm = [];
-  for (const m of matched.matched) {
-    if (m.sure) done.push({ line: m.line, as: 'receipt', by: 'match', expense: m.expense, why: m.why });
-    else confirm.push({ line: m.line, expense: m.expense, why: m.why });
-  }
-  const placed = new Set([...matched.matched.map(m => m.line.id), ...matched.missing.map(l => l.id)]);
-  // Lines the old screen marked "Not needed" (links 'none'): matchBankLines
-  // leaves them out of both lists.
-  for (const line of matchable) if (!placed.has(line.id)) aside.push({ line, as: 'none', by: 'you' });
+}
 
-  // Expenses still free after matching: a subscription the Tax Centre posted by
-  // itself may be the same charge at a slightly different amount.
-  const taken = new Set(matched.matched.map(m => String(m.expense.id)));
-  for (const [id] of byId) if (taken.has(id)) byId.delete(id);
-
-  const pending = [];
-  for (const line of matched.missing) {
-    const held = answerOf(answers, line.id) === 'review';
-    const recipient = etransferRecipient(line);
-    const rule = findBankRule(rules, line);
-    let auto = null;
-    if (!held) {
-      const remembered = recipient && answerOf(who, recipient);
-      if (BANK_ANSWERS.includes(remembered)) auto = { as: remembered, by: 'recipient', recipient };
-      else if (rule && rule.auto) auto = { as: rule.as, by: 'rule', rule };
-      else if (pairs.has(line.id)) auto = { as: 'transfer', by: 'pair' };
-      else if (bankSaysTransfer(line)) auto = { as: 'transfer', by: 'bank' };
-    }
-    pending.push({ line, held, recipient, rule, auto });
-  }
-  // Subscription bills, oldest charge first so each takes its own period.
-  const bills = new Map();
+/** Charges that look like a subscription that is already tracked. */
+function matchSubscriptions({ links, pool, byId, subsById, paidPeriods, pending, bills }) {
   if (subsById.size) {
     for (const p of [...pending].sort((a, b) => (a.line.date < b.line.date ? -1 : a.line.date > b.line.date ? 1 : 0))) {
       // A personal or transfer answer from a rule or a recipient still wins: only
@@ -373,9 +393,10 @@ export function sortCharges(/** @type {{ lines?: any[], expenses?: any[], links?
       bills.set(p.line.id, bill);
     }
   }
-  // The costs around each charge that no other charge has taken yet.
-  const worthALook = costsWorthALook([...byId.values()]);
-  const freeAround = line => worthALook(line).filter(e => byId.has(String(e.id)));
+}
+
+/** What is left: a rule, a likely match, or a question. */
+function sortPending({ links, category, guess, byId, business, subsById, kept, review, done, aside, confirm, pending, bills, freeAround }) {
   for (const { line, held, recipient, rule, auto } of pending) {
     const bill = bills.get(line.id);
     if (bill) {
@@ -430,12 +451,6 @@ export function sortCharges(/** @type {{ lines?: any[], expenses?: any[], links?
     }
     review.push(item);
   }
-  const newest = (a, b) => (a.line.date < b.line.date ? 1 : a.line.date > b.line.date ? -1 : 0);
-  // Subscription charges no bank charge paid still show as "no charge found".
-  const billed = new Set([...bills.values()].filter(b => b.line).map(b => String(b.line.id)));
-  const unpaid = [...byId.values()].filter(e => e.recurringId && subsById.has(String(e.recurringId)) && !linkedIds.has(String(e.id)) && !billed.has(String(e.id))
-    && (!from || String(e.date || '') >= from) && (!to || String(e.date || '') <= to));
-  return { review: review.sort(newest), confirm: confirm.sort(newest), done: done.sort(newest), aside: aside.sort(newest), unmatched: [...matched.unmatched, ...unpaid] };
 }
 
 /**

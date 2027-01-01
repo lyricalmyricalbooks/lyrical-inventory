@@ -296,7 +296,37 @@ async function mountReceiptFinder(element, dependencies) {
   host.removeEventListener('click', onClick);
   host.removeEventListener('change', onChange);
   host.removeEventListener('toggle', onToggle, true);
-  host.innerHTML = `
+  host.innerHTML = finderPage();
+  host.addEventListener('click', onClick);
+  host.addEventListener('change', onChange);
+  host.addEventListener('toggle', onToggle, true);
+  const accountPill = document.getElementById('email-account-pill');
+  if (accountPill && accountPill.dataset.rfConnectWired !== '1') {
+    accountPill.dataset.rfConnectWired = '1';
+    accountPill.addEventListener('click', () => {
+      if (!busy && active()) toggleConnection().catch(report);
+    });
+  }
+  host.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    const row = event.target.closest?.('details[data-draft][open]');
+    if (row?.querySelector(':scope > .finder-review:popover-open')) { row.open = false; row.querySelector('summary')?.focus(); }
+  });
+  host.querySelector('[data-result-search]').addEventListener('input', event => {
+    resultQuery = event.target.value.toLowerCase(); render();
+  });
+  // Enter in any search field runs the search, as it would anywhere else.
+  host.querySelectorAll('#finder-query, #finder-sender').forEach(input => input.addEventListener('keydown', event => {
+    if (event.key === 'Enter') { event.preventDefault(); scan(false).catch(report); }
+  }));
+  // Typing an exact date means the quick period no longer describes the search.
+  host.querySelectorAll('#finder-from, #finder-to').forEach(input => input.addEventListener('input', () => markPeriod('custom')));
+  render();
+}
+
+/** The page before anything is found. */
+function finderPage() {
+  return `
     <div class="rf" data-rf data-rf-view="${view}">
     <header class="rf-head">
       <div class="rf-head-text">
@@ -413,31 +443,6 @@ async function mountReceiptFinder(element, dependencies) {
       </div>
     </div>
     </div>`;
-  host.addEventListener('click', onClick);
-  host.addEventListener('change', onChange);
-  host.addEventListener('toggle', onToggle, true);
-  const accountPill = document.getElementById('email-account-pill');
-  if (accountPill && accountPill.dataset.rfConnectWired !== '1') {
-    accountPill.dataset.rfConnectWired = '1';
-    accountPill.addEventListener('click', () => {
-      if (!busy && active()) toggleConnection().catch(report);
-    });
-  }
-  host.addEventListener('keydown', event => {
-    if (event.key !== 'Escape') return;
-    const row = event.target.closest?.('details[data-draft][open]');
-    if (row?.querySelector(':scope > .finder-review:popover-open')) { row.open = false; row.querySelector('summary')?.focus(); }
-  });
-  host.querySelector('[data-result-search]').addEventListener('input', event => {
-    resultQuery = event.target.value.toLowerCase(); render();
-  });
-  // Enter in any search field runs the search, as it would anywhere else.
-  host.querySelectorAll('#finder-query, #finder-sender').forEach(input => input.addEventListener('keydown', event => {
-    if (event.key === 'Enter') { event.preventDefault(); scan(false).catch(report); }
-  }));
-  // Typing an exact date means the quick period no longer describes the search.
-  host.querySelectorAll('#finder-from, #finder-to').forEach(input => input.addEventListener('input', () => markPeriod('custom')));
-  render();
 }
 
 function report(error) {

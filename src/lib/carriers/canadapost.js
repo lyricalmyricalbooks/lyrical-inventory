@@ -894,7 +894,21 @@ export function generateCanadaPostLabelSvg(/** @type {{ serviceCode?: string, se
     <line x1="15" y1="770" x2="785" y2="770" stroke="#000000" stroke-width="3"/>
 
     <!-- CUSTOMS & US ZONOS DUTY PREPAYMENT SECTION (If Applicable) -->
-    ${isCrossBorder ? `
+    ${customsPart({ customs, declarationId, sfName, isCrossBorder, todayDate })}
+
+    <!-- Drawn last so it survives on top of every block above, including in
+         print. Non-interactive and translucent enough to leave the sheet
+         readable while making its status impossible to miss. -->
+    <g opacity="0.16" transform="rotate(-32 400 600)" style="pointer-events:none;">
+      <text x="400" y="560" font-size="86" font-weight="900" fill="#B00020" text-anchor="middle" letter-spacing="4">REFERENCE COPY</text>
+      <text x="400" y="650" font-size="58" font-weight="900" fill="#B00020" text-anchor="middle" letter-spacing="3">NOT FOR MAILING</text>
+    </g>
+  </svg>`;
+}
+
+/** The customs part of the label, or the plain one for Canada. */
+function customsPart({ customs, declarationId, sfName, isCrossBorder, todayDate }) {
+  return isCrossBorder ? `
       <rect x="25" y="785" width="750" height="375" fill="#fcfcfd" stroke="#000000" stroke-width="2"/>
       <g transform="translate(45, 815)">
         <rect x="-10" y="-20" width="730" height="35" fill="#2d3748"/>
@@ -926,16 +940,7 @@ export function generateCanadaPostLabelSvg(/** @type {{ serviceCode?: string, se
           <text x="100" y="25" font-size="13" font-weight="900" fill="#ffffff" text-anchor="middle">POSTES CANADA</text>
         </g>
       </g>
-    `}
-
-    <!-- Drawn last so it survives on top of every block above, including in
-         print. Non-interactive and translucent enough to leave the sheet
-         readable while making its status impossible to miss. -->
-    <g opacity="0.16" transform="rotate(-32 400 600)" style="pointer-events:none;">
-      <text x="400" y="560" font-size="86" font-weight="900" fill="#B00020" text-anchor="middle" letter-spacing="4">REFERENCE COPY</text>
-      <text x="400" y="650" font-size="58" font-weight="900" fill="#B00020" text-anchor="middle" letter-spacing="3">NOT FOR MAILING</text>
-    </g>
-  </svg>`;
+    `;
 }
 
 /**
@@ -1208,177 +1213,18 @@ export async function executeCanadaPostProxy({
 
   const runOnce = async () => {
     // 1. Try local dev / backend proxy first if running in browser.
-    if (typeof window !== 'undefined') {
-      const probe = withTimeout(isShipment ? 60000 : 8000);
-      try {
-        const proxyResp = await fetch(localProxyUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            jsonPayload,
-            method: httpMethod,
-            isTest,
-            apiKey: key,
-            apiSecret: secret,
-            targetEndpoint,
-            customerNumber,
-            zonosAccountKey,
-            scope
-          }),
-          signal: probe.signal
-        });
-        const local = await readProxyResponse(proxyResp);
-        if (local.kind === 'envelope') {
-          const data = local.json;
-          unwrapProxyEnvelope(data, { endpoint: targetEndpoint, isTest });
-          if (data.rates && Array.isArray(data.rates)) return { ok: true, rates: data.rates };
-          if (data.trackingPin && data.labelUrl) return { ok: true, ...data };
-          if (data.json) return { ok: true, json: data.json };
-          if (data.xml) return { ok: true, json: data.xml };
-          if (data.ok) return { ok: true, json: '' };
-        }
-      } catch (localErr) {
-        if (isShipment && localErr && localErr.name === 'AbortError') {
-          throw unknownPurchaseOutcomeError('the backend took too long to answer');
-        }
-        if (isDefinitiveProxyError(localErr)) {
-          if (isShipment && shouldSimulateSandboxShipment({ isTest, allowSimulation, error: localErr })) {
-            return createSimulatedShipment(localErr.message || 'Sandbox test mode simulation');
-          }
-          throw localErr;
-        }
-      } finally {
-        probe.done();
-      }
-    }
+    const local = await askLocalHelper({ targetEndpoint, jsonPayload, customerNumber, zonosAccountKey, isTest, allowSimulation, scope, key, secret, httpMethod, isShipment, localProxyUrl });
+    if (local) return local;
 
     // 2. Try Firebase Cloud Functions v2 (when routed) or legacy Apps Script proxy
-    if (isCloudRoute('shipping')) {
-      try {
-        const spendy = httpMethod === 'POST' && /(?:shipments|manifests|refunds)/i.test(String(targetEndpoint || ''));
-        const json = await callCloud(
-          'shipping',
-          'canadapost',
-          { endpoint: targetEndpoint, method: httpMethod, jsonPayload, apiKey: key, apiSecret: secret, customerNumber, zonosAccountKey, isTest, scope },
-          spendy ? { idempotencyKey: makeIdempotencyKey('cp') } : {},
-        );
-        if (json) {
-          const fakeResp = { ok: true, status: json.status || 200, text: async () => JSON.stringify(json), json: async () => json };
-          const relay = await readProxyResponse(fakeResp);
-          if (relay.kind === 'envelope') {
-            unwrapProxyEnvelope(relay.json, { endpoint: targetEndpoint, isTest });
-            const respText = typeof relay.json.json === 'string' ? relay.json.json : JSON.stringify(relay.json.json || {});
-            return { ok: true, json: respText, authMode: relay.json.authMode, mediaType: relay.json.mediaType, via: 'cloud' };
-          }
-        }
-        throw new Error('Cloud Functions did not return a readable Canada Post reply.');
-      } catch (e) {
-        // Same promise as the Google Sheet relay below: when the answer to a purchase is lost, say so, or the
-        // owner presses Buy again and pays for the label twice.
-        if (isShipment && cloudPurchaseMayHaveRun(e)) throw unknownPurchaseOutcomeError(e && e.message);
-        throw e;
-      }
-    }
+    const cloudAnswer = await askCloud({ targetEndpoint, jsonPayload, customerNumber, zonosAccountKey, isTest, scope, key, secret, httpMethod, isShipment });
+    if (cloudAnswer) return cloudAnswer;
     const sheetsUrl = getSavedSheetsUrl();
-    if (!isCloudRoute('shipping') && sheetsUrl && !sheetsUrl.includes('mock-test')) {
-      const gasProbe = withTimeout(isShipment ? 60000 : 15000);
-      try {
-        const gasResp = await postToScript(sheetsUrl, 'proxycanadapost', {
-          endpoint: targetEndpoint,
-          method: httpMethod,
-          jsonPayload,
-          apiKey: key,
-          apiSecret: secret,
-          customerNumber,
-          zonosAccountKey,
-          isTest,
-          scope
-        }, { signal: gasProbe.signal });
-        const relay = await readProxyResponse(gasResp);
-        if (relay.kind === 'envelope') {
-          const json = relay.json;
-          unwrapProxyEnvelope(json, { endpoint: targetEndpoint, isTest });
-          if (json.json) return { ok: true, json: json.json };
-          if (json.xml) return { ok: true, json: json.xml };
-          if (json.ok) return { ok: true, json: '' };
-        }
-        throw new Error(describeAppsScriptProxyFailure(relay));
-      } catch (gasErr) {
-        if (isDefinitiveProxyError(gasErr)) {
-          if (isShipment && shouldSimulateSandboxShipment({ isTest, allowSimulation, error: gasErr })) {
-            return createSimulatedShipment(gasErr.message || 'Sandbox test mode simulation');
-          }
-          throw gasErr;
-        }
-        // Once a shipment POST was sent to the relay and timed out or dropped,
-        // never fall through to direct CORS failure / simulated label — the relay
-        // may have already billed the credentialed account even if Sandbox Test Mode is toggled on.
-        if (isShipment) {
-          throw unknownPurchaseOutcomeError(gasErr && gasErr.message);
-        }
-      } finally {
-        gasProbe.done();
-      }
-    }
+    const sheetAnswer = await askSheetScript({ targetEndpoint, jsonPayload, customerNumber, zonosAccountKey, isTest, allowSimulation, scope, key, secret, httpMethod, isShipment, sheetsUrl });
+    if (sheetAnswer) return sheetAnswer;
 
     // 3. Direct fetch to Canada Post Gateway
-    try {
-      const headers = {
-        'Accept': 'application/json',
-        'Accept-language': 'en-CA'
-      };
-      if (httpMethod !== 'GET' && httpMethod !== 'DELETE') {
-        headers['Content-Type'] = 'application/json';
-      }
-      if (zonosAccountKey && zonosAccountKey.trim()) {
-        headers['X-CPC-Zonos-Key'] = zonosAccountKey.trim();
-      }
-
-      const fetchOpts = { method: httpMethod, headers };
-      if (jsonPayload && httpMethod !== 'GET' && httpMethod !== 'DELETE') {
-        fetchOpts.body = jsonPayload;
-      }
-
-      const resp = await fetch(targetEndpoint, fetchOpts);
-
-      const text = await resp.text();
-      if (!resp.ok) {
-        const err = new Error(describeCanadaPostFailure({
-          status: resp.status,
-          body: text,
-          endpoint: targetEndpoint,
-          isTest
-        }));
-        err.status = resp.status;
-        err.body = text;
-        throw err;
-      }
-      return { ok: true, json: text };
-    } catch (directErr) {
-      if (isDefinitiveProxyError(directErr)) throw directErr;
-
-      if (isShipment && (allowSimulation === null ? isSimulationAllowed({ isTest }) : !!allowSimulation)) {
-        return createSimulatedShipment(directErr.message || 'Canada Post gateway unreachable');
-      }
-
-      if (isShipment) {
-        throw new Error(
-          `Canada Post could not be reached, so no label was purchased and no shipment was created (${directErr.message}). ` +
-          'Check your connection, or run the local backend / Google Apps Script proxy, then try again.'
-        );
-      }
-      const isCors = /Failed to fetch|NetworkError|CORS|cross-origin/i.test(directErr.message || '');
-      if (isCors) {
-        throw new Error(
-          sheetsUrl
-            ? 'Canada Post connection: the request could not be routed through your Google Sheet, and Canada Post does not accept direct browser requests. ' +
-              'Open Settings, copy the latest script, and redeploy your Google Sheet web app with "Who has access" set to "Anyone".'
-            : 'Canada Post connection: Browser CORS restriction. Canada Post Web Services does not allow direct browser requests. ' +
-              'Please ensure your Google Sheet is connected in the Settings tab (or run the local backend proxy) so requests can be securely routed.'
-        );
-      }
-      throw new Error(`Canada Post connection: ${directErr.message}`);
-    }
+    return await askCanadaPost({ targetEndpoint, jsonPayload, zonosAccountKey, isTest, allowSimulation, httpMethod, isShipment, sheetsUrl });
   };
 
   let attempt = 0;
@@ -1400,6 +1246,191 @@ export async function executeCanadaPostProxy({
       await new Promise(resolve => setTimeout(resolve, Math.min(waitMs, 5000)));
       attempt += 1;
     }
+  }
+}
+
+/** Asks the helper on this computer, when there is one. */
+async function askLocalHelper({ targetEndpoint, jsonPayload, customerNumber, zonosAccountKey, isTest, allowSimulation, scope, key, secret, httpMethod, isShipment, localProxyUrl }) {
+  if (typeof window !== 'undefined') {
+    const probe = withTimeout(isShipment ? 60000 : 8000);
+    try {
+      const proxyResp = await fetch(localProxyUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          jsonPayload,
+          method: httpMethod,
+          isTest,
+          apiKey: key,
+          apiSecret: secret,
+          targetEndpoint,
+          customerNumber,
+          zonosAccountKey,
+          scope
+        }),
+        signal: probe.signal
+      });
+      const local = await readProxyResponse(proxyResp);
+      if (local.kind === 'envelope') {
+        const data = local.json;
+        unwrapProxyEnvelope(data, { endpoint: targetEndpoint, isTest });
+        if (data.rates && Array.isArray(data.rates)) return { ok: true, rates: data.rates };
+        if (data.trackingPin && data.labelUrl) return { ok: true, ...data };
+        if (data.json) return { ok: true, json: data.json };
+        if (data.xml) return { ok: true, json: data.xml };
+        if (data.ok) return { ok: true, json: '' };
+      }
+    } catch (localErr) {
+      if (isShipment && localErr && localErr.name === 'AbortError') {
+        throw unknownPurchaseOutcomeError('the backend took too long to answer');
+      }
+      if (isDefinitiveProxyError(localErr)) {
+        if (isShipment && shouldSimulateSandboxShipment({ isTest, allowSimulation, error: localErr })) {
+          return createSimulatedShipment(localErr.message || 'Sandbox test mode simulation');
+        }
+        throw localErr;
+      }
+    } finally {
+      probe.done();
+    }
+  }
+  return null;
+}
+
+/** Asks through the app's own server. */
+async function askCloud({ targetEndpoint, jsonPayload, customerNumber, zonosAccountKey, isTest, scope, key, secret, httpMethod, isShipment }) {
+  if (isCloudRoute('shipping')) {
+    try {
+      const spendy = httpMethod === 'POST' && /(?:shipments|manifests|refunds)/i.test(String(targetEndpoint || ''));
+      const json = await callCloud(
+        'shipping',
+        'canadapost',
+        { endpoint: targetEndpoint, method: httpMethod, jsonPayload, apiKey: key, apiSecret: secret, customerNumber, zonosAccountKey, isTest, scope },
+        spendy ? { idempotencyKey: makeIdempotencyKey('cp') } : {},
+      );
+      if (json) {
+        const fakeResp = { ok: true, status: json.status || 200, text: async () => JSON.stringify(json), json: async () => json };
+        const relay = await readProxyResponse(fakeResp);
+        if (relay.kind === 'envelope') {
+          unwrapProxyEnvelope(relay.json, { endpoint: targetEndpoint, isTest });
+          const respText = typeof relay.json.json === 'string' ? relay.json.json : JSON.stringify(relay.json.json || {});
+          return { ok: true, json: respText, authMode: relay.json.authMode, mediaType: relay.json.mediaType, via: 'cloud' };
+        }
+      }
+      throw new Error('Cloud Functions did not return a readable Canada Post reply.');
+    } catch (e) {
+      // Same promise as the Google Sheet relay below: when the answer to a purchase is lost, say so, or the
+      // owner presses Buy again and pays for the label twice.
+      if (isShipment && cloudPurchaseMayHaveRun(e)) throw unknownPurchaseOutcomeError(e && e.message);
+      throw e;
+    }
+  }
+  return null;
+}
+
+/** Asks through the Google Sheet. */
+async function askSheetScript({ targetEndpoint, jsonPayload, customerNumber, zonosAccountKey, isTest, allowSimulation, scope, key, secret, httpMethod, isShipment, sheetsUrl }) {
+  if (!isCloudRoute('shipping') && sheetsUrl && !sheetsUrl.includes('mock-test')) {
+    const gasProbe = withTimeout(isShipment ? 60000 : 15000);
+    try {
+      const gasResp = await postToScript(sheetsUrl, 'proxycanadapost', {
+        endpoint: targetEndpoint,
+        method: httpMethod,
+        jsonPayload,
+        apiKey: key,
+        apiSecret: secret,
+        customerNumber,
+        zonosAccountKey,
+        isTest,
+        scope
+      }, { signal: gasProbe.signal });
+      const relay = await readProxyResponse(gasResp);
+      if (relay.kind === 'envelope') {
+        const json = relay.json;
+        unwrapProxyEnvelope(json, { endpoint: targetEndpoint, isTest });
+        if (json.json) return { ok: true, json: json.json };
+        if (json.xml) return { ok: true, json: json.xml };
+        if (json.ok) return { ok: true, json: '' };
+      }
+      throw new Error(describeAppsScriptProxyFailure(relay));
+    } catch (gasErr) {
+      if (isDefinitiveProxyError(gasErr)) {
+        if (isShipment && shouldSimulateSandboxShipment({ isTest, allowSimulation, error: gasErr })) {
+          return createSimulatedShipment(gasErr.message || 'Sandbox test mode simulation');
+        }
+        throw gasErr;
+      }
+      // Once a shipment POST was sent to the relay and timed out or dropped,
+      // never fall through to direct CORS failure / simulated label — the relay
+      // may have already billed the credentialed account even if Sandbox Test Mode is toggled on.
+      if (isShipment) {
+        throw unknownPurchaseOutcomeError(gasErr && gasErr.message);
+      }
+    } finally {
+      gasProbe.done();
+    }
+  }
+  return null;
+}
+
+/** Asks Canada Post directly. */
+async function askCanadaPost({ targetEndpoint, jsonPayload, zonosAccountKey, isTest, allowSimulation, httpMethod, isShipment, sheetsUrl }) {
+  try {
+    const headers = {
+      'Accept': 'application/json',
+      'Accept-language': 'en-CA'
+    };
+    if (httpMethod !== 'GET' && httpMethod !== 'DELETE') {
+      headers['Content-Type'] = 'application/json';
+    }
+    if (zonosAccountKey && zonosAccountKey.trim()) {
+      headers['X-CPC-Zonos-Key'] = zonosAccountKey.trim();
+    }
+
+    const fetchOpts = { method: httpMethod, headers };
+    if (jsonPayload && httpMethod !== 'GET' && httpMethod !== 'DELETE') {
+      fetchOpts.body = jsonPayload;
+    }
+
+    const resp = await fetch(targetEndpoint, fetchOpts);
+
+    const text = await resp.text();
+    if (!resp.ok) {
+      const err = new Error(describeCanadaPostFailure({
+        status: resp.status,
+        body: text,
+        endpoint: targetEndpoint,
+        isTest
+      }));
+      err.status = resp.status;
+      err.body = text;
+      throw err;
+    }
+    return { ok: true, json: text };
+  } catch (directErr) {
+    if (isDefinitiveProxyError(directErr)) throw directErr;
+
+    if (isShipment && (allowSimulation === null ? isSimulationAllowed({ isTest }) : !!allowSimulation)) {
+      return createSimulatedShipment(directErr.message || 'Canada Post gateway unreachable');
+    }
+
+    if (isShipment) {
+      throw new Error(
+        `Canada Post could not be reached, so no label was purchased and no shipment was created (${directErr.message}). ` +
+        'Check your connection, or run the local backend / Google Apps Script proxy, then try again.'
+      );
+    }
+    const isCors = /Failed to fetch|NetworkError|CORS|cross-origin/i.test(directErr.message || '');
+    if (isCors) {
+      throw new Error(
+        sheetsUrl
+          ? 'Canada Post connection: the request could not be routed through your Google Sheet, and Canada Post does not accept direct browser requests. ' +
+            'Open Settings, copy the latest script, and redeploy your Google Sheet web app with "Who has access" set to "Anyone".'
+          : 'Canada Post connection: Browser CORS restriction. Canada Post Web Services does not allow direct browser requests. ' +
+            'Please ensure your Google Sheet is connected in the Settings tab (or run the local backend proxy) so requests can be securely routed.'
+      );
+    }
+    throw new Error(`Canada Post connection: ${directErr.message}`);
   }
 }
 
@@ -2155,6 +2186,64 @@ export function buildNonContractShipmentJson(/** @type {{ serviceCode?: string, 
   // being dropped and the whole shipment refused for a missing mandatory field.
   const senderName = ph(sender.name, 'Lyricalmyrical Books');
 
+  const deliverySpec = deliverySpecFor({ serviceCode, sender, destination, orderNum, intendedMethodOfPayment, outputFormat, encoding, weightKg, lengthCm, widthCm, heightCm, ph, cleanOriginZip, destCountry, cleanDestZip, cleanSenderState, cleanDestState, senderName });
+
+  if (paidByCustomer) deliverySpec.settlementInfo.paidByCustomer = String(paidByCustomer).trim();
+  if (contractId) deliverySpec.settlementInfo.contractId = String(contractId).trim();
+
+  // Canada Post treats an empty clientVoiceNumber as a malformed value rather
+  // than an absent one, so the key is only added when there is a number to put
+  // in it (or, while rehearsing, the stand-in).
+  const destPhone = ph(destination.phone, '5555555555');
+  if (destPhone) deliverySpec.destination.clientVoiceNumber = destPhone;
+
+  if (sender.address2) deliverySpec.sender.addressDetails.addressLine2 = sender.address2;
+  if (destination.address2) deliverySpec.destination.addressDetails.addressLine2 = destination.address2;
+
+  const custNum = String(customerNumber || '').trim();
+  if (custNum) {
+    deliverySpec.settlementInfo.paidByCustomer = paidByCustomer ? String(paidByCustomer).trim() : custNum;
+    if (contractId && String(contractId).trim()) {
+      deliverySpec.settlementInfo.contractId = String(contractId).trim();
+      if (!intendedMethodOfPayment || intendedMethodOfPayment === 'CreditCard') {
+        deliverySpec.settlementInfo.intendedMethodOfPayment = 'Account';
+      }
+    }
+  }
+
+  if (destination.company && destination.company.trim()) {
+    deliverySpec.destination.company = destination.company.trim();
+  }
+
+  addCustoms({ customs, weightKg, destCountry, cleanDeclId, cleanSenderState, deliverySpec });
+
+  if (Array.isArray(options) && options.length > 0) {
+    deliverySpec.options = options;
+  } else if (destCountry !== 'CA') {
+    // Canada Post requires a valid Non-Delivery Handling option (Error 8716) for all U.S. and International parcels.
+    // 'RASE' (Return at Sender's Expense) for Expedited/Parcel Air, 'RTS' (Return to Sender) for Tracked/Small Packet/Xpresspost.
+    const isParcelService = serviceCode === 'USA.EP' || serviceCode === 'INT.IP.AIR' || serviceCode === 'INT.IP.SURF';
+    const ndhCode = isParcelService ? 'RASE' : 'RTS';
+    deliverySpec.options = [
+      {
+        optionCode: ndhCode
+      }
+    ];
+  }
+
+  const payload = {
+    requestedShippingPoint: cleanOriginZip,
+    deliverySpec
+  };
+  const group = String(groupId || '').trim();
+  if (group) payload.groupId = group;
+  else if (transmitShipment) payload.transmitShipment = true;
+
+  return JSON.stringify(payload);
+}
+
+/** The parcel, who sends it and who gets it, as Canada Post wants it. */
+function deliverySpecFor({ serviceCode, sender, destination, orderNum, intendedMethodOfPayment, outputFormat, encoding, weightKg, lengthCm, widthCm, heightCm, ph, cleanOriginZip, destCountry, cleanDestZip, cleanSenderState, cleanDestState, senderName }) {
   const deliverySpec = {
     serviceCode: serviceCode,
     sender: {
@@ -2205,34 +2294,11 @@ export function buildNonContractShipmentJson(/** @type {{ serviceCode?: string, 
       intendedMethodOfPayment
     }
   };
+  return deliverySpec;
+}
 
-  if (paidByCustomer) deliverySpec.settlementInfo.paidByCustomer = String(paidByCustomer).trim();
-  if (contractId) deliverySpec.settlementInfo.contractId = String(contractId).trim();
-
-  // Canada Post treats an empty clientVoiceNumber as a malformed value rather
-  // than an absent one, so the key is only added when there is a number to put
-  // in it (or, while rehearsing, the stand-in).
-  const destPhone = ph(destination.phone, '5555555555');
-  if (destPhone) deliverySpec.destination.clientVoiceNumber = destPhone;
-
-  if (sender.address2) deliverySpec.sender.addressDetails.addressLine2 = sender.address2;
-  if (destination.address2) deliverySpec.destination.addressDetails.addressLine2 = destination.address2;
-
-  const custNum = String(customerNumber || '').trim();
-  if (custNum) {
-    deliverySpec.settlementInfo.paidByCustomer = paidByCustomer ? String(paidByCustomer).trim() : custNum;
-    if (contractId && String(contractId).trim()) {
-      deliverySpec.settlementInfo.contractId = String(contractId).trim();
-      if (!intendedMethodOfPayment || intendedMethodOfPayment === 'CreditCard') {
-        deliverySpec.settlementInfo.intendedMethodOfPayment = 'Account';
-      }
-    }
-  }
-
-  if (destination.company && destination.company.trim()) {
-    deliverySpec.destination.company = destination.company.trim();
-  }
-
+/** The customs form for a parcel leaving Canada. */
+function addCustoms({ customs, weightKg, destCountry, cleanDeclId, cleanSenderState, deliverySpec }) {
   if (destCountry !== 'CA') {
     const qty = Math.max(1, parseInt(customs?.quantity || 1, 10));
     const rawVal = String(customs?.value ?? customs?.declaredValue ?? 25).replace(/[^0-9.]/g, '');
@@ -2286,30 +2352,6 @@ export function buildNonContractShipmentJson(/** @type {{ serviceCode?: string, 
       deliverySpec.customs.usDeclarationId = cleanDeclId;
     }
   }
-
-  if (Array.isArray(options) && options.length > 0) {
-    deliverySpec.options = options;
-  } else if (destCountry !== 'CA') {
-    // Canada Post requires a valid Non-Delivery Handling option (Error 8716) for all U.S. and International parcels.
-    // 'RASE' (Return at Sender's Expense) for Expedited/Parcel Air, 'RTS' (Return to Sender) for Tracked/Small Packet/Xpresspost.
-    const isParcelService = serviceCode === 'USA.EP' || serviceCode === 'INT.IP.AIR' || serviceCode === 'INT.IP.SURF';
-    const ndhCode = isParcelService ? 'RASE' : 'RTS';
-    deliverySpec.options = [
-      {
-        optionCode: ndhCode
-      }
-    ];
-  }
-
-  const payload = {
-    requestedShippingPoint: cleanOriginZip,
-    deliverySpec
-  };
-  const group = String(groupId || '').trim();
-  if (group) payload.groupId = group;
-  else if (transmitShipment) payload.transmitShipment = true;
-
-  return JSON.stringify(payload);
 }
 
 /**
@@ -2500,30 +2542,7 @@ export async function buyCanadaPostLabel(/** @type {{ serviceCode?: string, send
   // postage is real: an undeliverable parcel is returned to an address that does
   // not exist. So the substitution is confined to test mode, and a live purchase
   // is refused here — before the network call — rather than printed and posted.
-  if (!isTest) {
-    const missing = missingSenderFields(sender);
-    if (missing.length) {
-      throw new Error(
-        `Your own ${missing.join(', ')} ${missing.length === 1 ? 'is' : 'are'} missing from the Sender panel. ` +
-        'A live label needs a real return address, so no label was bought.'
-      );
-    }
-    if (senderAddressIsPlaceholder(sender)) {
-      throw new Error(
-        'The return address is still the example one (123 Main St, Toronto). ' +
-        'Put your real address in the Sender panel before buying a live label — nothing was bought.'
-      );
-    }
-    // Canada Post requires a sender contact number. Without the stand-in this
-    // would go out empty and come back as a schema error that reads like an
-    // address fault, so name the real cause here instead.
-    if (!String(sender.phone ?? '').trim()) {
-      throw new Error(
-        'Your phone number is missing from the Sender panel, and Canada Post needs a sender contact number ' +
-        'on every shipment. No label was bought.'
-      );
-    }
-  }
+  needSenderAddress(sender, isTest);
 
   const customerId = audit.customerNumber || normalizeCustomerNumber(DEFAULT_CP_CUSTOMER_NUMBER);
   const targetEndpoint = resolveShipmentEndpoint({
@@ -2552,38 +2571,7 @@ export async function buyCanadaPostLabel(/** @type {{ serviceCode?: string, send
   });
 
   let responseData;
-  if (result.trackingPin && result.labelUrl) {
-    responseData = result;
-  } else if (result.json) {
-    // Read through the v8-tolerant parser first: it accepts the several
-    // envelope and link shapes Canada Post has used, and reports a Canada Post
-    // error as data rather than throwing, so the code can be classified.
-    const shipment = parseShipmentResponse(result.json);
-    if (!shipment.created) {
-      // Canada Post refused it. Say which of the two failures this is — a field
-      // the owner can fix, or the app wording the parcel in a way Canada Post
-      // does not recognise — because the raw description reads like the former
-      // even when it is the latter, and sends them hunting through an address
-      // book for a mistake that is not there.
-      throw new Error(describeShipmentRejection({
-        status: Number(result.status) || 0,
-        body: result.json
-      }));
-    } else {
-      let extraFields = {};
-      try {
-        extraFields = parseCanadaPostShipmentResponse(result.json);
-      } catch (msgErr) {
-        extraFields = { nonFatalWarning: msgErr.message };
-      }
-      responseData = {
-        ...extraFields,
-        ...shipment
-      };
-    }
-  } else {
-    throw new Error('Empty response from Canada Post Shipment API');
-  }
+  responseData = labelAnswer(result, responseData);
 
   const isSimulated = !!(result.isSimulated || responseData.isSimulated);
 
@@ -2623,6 +2611,100 @@ export async function buyCanadaPostLabel(/** @type {{ serviceCode?: string, send
   else declarationSignal = 'missing';
 
   // Cache shipment context for instant high-res label reproduction
+  rememberLabel({ serviceCode, sender, destination, parcel, orderNum, customs, apiKey, apiSecret, audit, customerId, responseData, isSimulated, finalDeclarationId, declarationSignal });
+
+  return {
+    ...responseData,
+    declarationId: finalDeclarationId,
+    declarationIssuedByCarrier: !!issuedDeclarationId,
+    declarationSignal,
+    declarationNextStep: describeDeclarationStep(declarationSignal, finalDeclarationId),
+    manifestRequired: !!responseData.manifestRequired,
+    manifestSignal: responseData.manifestSignal || '',
+    // The single sentence the screen shows about what to do next. Built here so
+    // the manifest step cannot be dropped by a caller that forgets to check a
+    // boolean — the surcharge for skipping it is real money.
+    nextStep: describeNextStep({
+      created: !!(responseData.trackingPin || responseData.shipmentId),
+      manifestRequired: !!responseData.manifestRequired,
+      manifestSignal: responseData.manifestSignal
+    }),
+    isSimulated,
+    simulationReason: result.simulationReason || '',
+    mode: audit.environment.mode,
+    environment: audit.environment,
+    customerNumber: customerId,
+    warnings: audit.warnings
+  };
+}
+
+/** A real label needs the shop's own address, never the worked example. */
+function needSenderAddress(sender, isTest) {
+  if (!isTest) {
+    const missing = missingSenderFields(sender);
+    if (missing.length) {
+      throw new Error(
+        `Your own ${missing.join(', ')} ${missing.length === 1 ? 'is' : 'are'} missing from the Sender panel. ` +
+        'A live label needs a real return address, so no label was bought.'
+      );
+    }
+    if (senderAddressIsPlaceholder(sender)) {
+      throw new Error(
+        'The return address is still the example one (123 Main St, Toronto). ' +
+        'Put your real address in the Sender panel before buying a live label — nothing was bought.'
+      );
+    }
+    // Canada Post requires a sender contact number. Without the stand-in this
+    // would go out empty and come back as a schema error that reads like an
+    // address fault, so name the real cause here instead.
+    if (!String(sender.phone ?? '').trim()) {
+      throw new Error(
+        'Your phone number is missing from the Sender panel, and Canada Post needs a sender contact number ' +
+        'on every shipment. No label was bought.'
+      );
+    }
+  }
+}
+
+/** What Canada Post sent back, in one shape. */
+function labelAnswer(result, responseData) {
+  if (result.trackingPin && result.labelUrl) {
+    responseData = result;
+  } else if (result.json) {
+    // Read through the v8-tolerant parser first: it accepts the several
+    // envelope and link shapes Canada Post has used, and reports a Canada Post
+    // error as data rather than throwing, so the code can be classified.
+    const shipment = parseShipmentResponse(result.json);
+    if (!shipment.created) {
+      // Canada Post refused it. Say which of the two failures this is — a field
+      // the owner can fix, or the app wording the parcel in a way Canada Post
+      // does not recognise — because the raw description reads like the former
+      // even when it is the latter, and sends them hunting through an address
+      // book for a mistake that is not there.
+      throw new Error(describeShipmentRejection({
+        status: Number(result.status) || 0,
+        body: result.json
+      }));
+    } else {
+      let extraFields = {};
+      try {
+        extraFields = parseCanadaPostShipmentResponse(result.json);
+      } catch (msgErr) {
+        extraFields = { nonFatalWarning: msgErr.message };
+      }
+      responseData = {
+        ...extraFields,
+        ...shipment
+      };
+    }
+  } else {
+    throw new Error('Empty response from Canada Post Shipment API');
+  }
+  return responseData;
+}
+
+/** Keeps what is needed to print the label again. */
+function rememberLabel({ serviceCode, sender, destination, parcel, orderNum, customs, apiKey, apiSecret, audit, customerId, responseData, isSimulated, finalDeclarationId, declarationSignal }) {
   const shipmentCtx = {
     serviceCode,
     serviceName: CANADAPOST_SERVICES[serviceCode]?.name || 'Expedited Parcel',
@@ -2663,30 +2745,6 @@ export async function buyCanadaPostLabel(/** @type {{ serviceCode?: string, send
       shipmentContext: shipmentCtx
     }).catch(() => {});
   }
-
-  return {
-    ...responseData,
-    declarationId: finalDeclarationId,
-    declarationIssuedByCarrier: !!issuedDeclarationId,
-    declarationSignal,
-    declarationNextStep: describeDeclarationStep(declarationSignal, finalDeclarationId),
-    manifestRequired: !!responseData.manifestRequired,
-    manifestSignal: responseData.manifestSignal || '',
-    // The single sentence the screen shows about what to do next. Built here so
-    // the manifest step cannot be dropped by a caller that forgets to check a
-    // boolean — the surcharge for skipping it is real money.
-    nextStep: describeNextStep({
-      created: !!(responseData.trackingPin || responseData.shipmentId),
-      manifestRequired: !!responseData.manifestRequired,
-      manifestSignal: responseData.manifestSignal
-    }),
-    isSimulated,
-    simulationReason: result.simulationReason || '',
-    mode: audit.environment.mode,
-    environment: audit.environment,
-    customerNumber: customerId,
-    warnings: audit.warnings
-  };
 }
 
 /** What a fetched label is remembered by: its tracking number, its shipment, or its address. */

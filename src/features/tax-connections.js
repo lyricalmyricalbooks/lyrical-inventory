@@ -802,15 +802,26 @@ async function testCanadaPostConnectionHandler() {
       isTest
     });
 
-    if (result.ok) {
-      if (statusEl) {
-        const modePill = audit.environment.mode === 'live'
-          ? '<span class="pill green sm">Live Production Mode</span>'
-          : '<span class="pill gold sm">Sandbox Test Mode</span>';
-        const notes = [...audit.errors, ...audit.warnings]
-          .map(n => `<div style="color:var(--os-muted);font-size:12.5px;margin-top:3px;">${escapeHtml(n)}</div>`)
-          .join('');
-        draw(statusEl, `
+    await sayItWorked({ statusEl, mode, isTest, apiKey, apiSecret, customerNumber, audit, result });
+  } catch (err) {
+    sayWhyItFailed(statusEl, customerNumber, err);
+    showToast(`⚠ Canada Post error: ${err.message}`, 'err');
+  } finally {
+    if (testBtn) { testBtn.disabled = false; testBtn.textContent = 'Test Connection'; }
+  }
+}
+
+/** Says the connection works. */
+async function sayItWorked({ statusEl, mode, isTest, apiKey, apiSecret, customerNumber, audit, result }) {
+  if (result.ok) {
+    if (statusEl) {
+      const modePill = audit.environment.mode === 'live'
+        ? '<span class="pill green sm">Live Production Mode</span>'
+        : '<span class="pill gold sm">Sandbox Test Mode</span>';
+      const notes = [...audit.errors, ...audit.warnings]
+        .map(n => `<div style="color:var(--os-muted);font-size:12.5px;margin-top:3px;">${escapeHtml(n)}</div>`)
+        .join('');
+      draw(statusEl, `
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <span style="color:var(--os-text-good);font-weight:600;">✓ Connected to Canada Post! (${result.servicesCount} services quoted)</span>
             ${modePill}
@@ -820,47 +831,50 @@ async function testCanadaPostConnectionHandler() {
           <div style="color:var(--os-muted);font-size:12.5px;margin-top:3px;">Labels will be billed to customer number <span class="tnum">${escapeHtml(audit.customerNumber || '—')}</span>.</div>
           ${notes}
         `);
-      }
-      showToast(`✓ Connected to Canada Post — ${audit.environment.label}`);
-      if (!TAX_CENTER.settings) TAX_CENTER.settings = {};
-      // Save into the set that was tested. Writing the shared slot would put a
-      // sandbox key where live shipping reads from, or the reverse.
-      const fields = CANADAPOST_CREDENTIAL_FIELDS[mode];
-      TAX_CENTER.settings[fields.apiKey] = apiKey;
-      TAX_CENTER.settings[fields.apiSecret] = apiSecret;
-      if (customerNumber) TAX_CENTER.settings[fields.customerNumber] = customerNumber;
-      TAX_CENTER.settings.cpTestMode = isTest;
-      TAX_CENTER.settings[mode === 'test' ? 'cpTestKeyVerifiedAt' : 'cpLiveKeyVerifiedAt'] = new Date().toISOString();
-      TAX_CENTER.settings.cpLastTestAt = new Date().toISOString();
-      await saveTaxCenter().catch(() => {});
     }
-  } catch (err) {
-    if (statusEl) {
-      const isAuthFail = /E002|Authentication Failure|unauthorized|HTTP 401|rejected these credentials|invalid_client/i.test(err.message);
-      const isEntitlement = /HTTP 403|refused this request|entitlement/i.test(err.message);
-      const isStaleScript = /invalid client ID or secret|not subscribed to this API|invalid_scope|Missing scope/i.test(err.message);
-      const isCors = /CORS|Google Sheet is not connected|Browser CORS restriction/i.test(err.message);
-      let extraHint = '';
-      if (isStaleScript) {
-        // The "invalid client ID or secret" wording can now only come from a
-        // Google Apps Script deployment older than v31, which guessed the
-        // authentication method from the shape of the key and gave up before
-        // it ever reached Canada Post.
-        extraHint = isCloudRoute('shipping')
-          ? `
+    showToast(`✓ Connected to Canada Post — ${audit.environment.label}`);
+    if (!TAX_CENTER.settings) TAX_CENTER.settings = {};
+    // Save into the set that was tested. Writing the shared slot would put a
+    // sandbox key where live shipping reads from, or the reverse.
+    const fields = CANADAPOST_CREDENTIAL_FIELDS[mode];
+    TAX_CENTER.settings[fields.apiKey] = apiKey;
+    TAX_CENTER.settings[fields.apiSecret] = apiSecret;
+    if (customerNumber) TAX_CENTER.settings[fields.customerNumber] = customerNumber;
+    TAX_CENTER.settings.cpTestMode = isTest;
+    TAX_CENTER.settings[mode === 'test' ? 'cpTestKeyVerifiedAt' : 'cpLiveKeyVerifiedAt'] = new Date().toISOString();
+    TAX_CENTER.settings.cpLastTestAt = new Date().toISOString();
+    await saveTaxCenter().catch(() => {});
+  }
+}
+
+/** Says what went wrong and what to do about it. */
+function sayWhyItFailed(statusEl, customerNumber, err) {
+  if (statusEl) {
+    const isAuthFail = /E002|Authentication Failure|unauthorized|HTTP 401|rejected these credentials|invalid_client/i.test(err.message);
+    const isEntitlement = /HTTP 403|refused this request|entitlement/i.test(err.message);
+    const isStaleScript = /invalid client ID or secret|not subscribed to this API|invalid_scope|Missing scope/i.test(err.message);
+    const isCors = /CORS|Google Sheet is not connected|Browser CORS restriction/i.test(err.message);
+    let extraHint = '';
+    if (isStaleScript) {
+      // The "invalid client ID or secret" wording can now only come from a
+      // Google Apps Script deployment older than v31, which guessed the
+      // authentication method from the shape of the key and gave up before
+      // it ever reached Canada Post.
+      extraHint = isCloudRoute('shipping')
+        ? `
           <div style="margin-top:6px;padding:8px 10px;background:var(--os-inset);border-radius:var(--os-r-field);font-size:12.5px;color:var(--os-second);line-height:1.45;">
             <strong>Check your Canada Post API credentials.</strong><br>
             Make sure the OAuth Client ID and Secret match the selected environment (Sandbox vs Live) and that Rating and Shipping scopes are enabled.
           </div>
         `
-          : `
+        : `
           <div style="margin-top:6px;padding:8px 10px;background:var(--os-inset);border-radius:var(--os-r-field);font-size:12.5px;color:var(--os-second);line-height:1.45;">
             <strong>Your legacy Google Sheet script is out of date.</strong><br>
             This error comes from the older script itself, not from Canada Post. Open <strong>Settings ➔ Google Sheet ➔ Legacy Apps Script setup &amp; code</strong>, copy the latest script and redeploy it, then test again.
           </div>
         `;
-      } else if (isAuthFail) {
-        extraHint = `
+    } else if (isAuthFail) {
+      extraHint = `
           <div style="margin-top:6px;padding:8px 10px;background:var(--os-red);border-radius:var(--os-r-field);font-size:12.5px;color:var(--os-second);line-height:1.45;">
             <strong>Canada Post refused this key and password.</strong><br>
             • Development / test keys only work with the <strong>Sandbox Environment</strong> toggle <strong>ON</strong>; production keys only work with it <strong>OFF</strong>. Try flipping it.<br>
@@ -868,33 +882,29 @@ async function testCanadaPostConnectionHandler() {
             • Copy both values again with no leading or trailing spaces.
           </div>
         `;
-      } else if (isEntitlement) {
-        extraHint = `
+    } else if (isEntitlement) {
+      extraHint = `
           <div style="margin-top:6px;padding:8px 10px;background:var(--os-red);border-radius:var(--os-r-field);font-size:12.5px;color:var(--os-second);line-height:1.45;">
             <strong>The key is valid but this account cannot quote rates.</strong><br>
             Sign in to the Canada Post Developer Program and confirm the account has the Rating and Shipping services enabled, and that customer number <span class="tnum">${escapeHtml(customerNumber || '—')}</span> belongs to it.
           </div>
         `;
-      } else if (isCors) {
-        extraHint = isCloudRoute('shipping')
-          ? `
+    } else if (isCors) {
+      extraHint = isCloudRoute('shipping')
+        ? `
           <div style="margin-top:6px;padding:8px 10px;background:var(--os-inset);border-radius:var(--os-r-field);font-size:12.5px;color:var(--os-second);line-height:1.45;">
             <strong>Cloud shipping proxy unavailable:</strong><br>
             Canada Post blocks direct browser calls. Check that Firebase Cloud shipping is ready under <strong>Settings ➔ Cloud services</strong> and try again.
           </div>
         `
-          : `
+        : `
           <div style="margin-top:6px;padding:8px 10px;background:var(--os-inset);border-radius:var(--os-r-field);font-size:12.5px;color:var(--os-second);line-height:1.45;">
             <strong>Backend proxy required:</strong><br>
             Canada Post blocks direct browser calls. Enable Firebase Cloud shipping in <strong>Settings ➔ Cloud services</strong> (or connect your legacy script under <strong>Settings ➔ Google Sheet</strong>).
           </div>
         `;
-      }
-      draw(statusEl, `<span style="color:var(--os-text-bad);font-weight:600;">⚠ Error: ${escapeHtml(err.message)}</span>${extraHint}`);
     }
-    showToast(`⚠ Canada Post error: ${err.message}`, 'err');
-  } finally {
-    if (testBtn) { testBtn.disabled = false; testBtn.textContent = 'Test Connection'; }
+    draw(statusEl, `<span style="color:var(--os-text-bad);font-weight:600;">⚠ Error: ${escapeHtml(err.message)}</span>${extraHint}`);
   }
 }
 

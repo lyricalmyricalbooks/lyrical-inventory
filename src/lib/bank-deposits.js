@@ -175,71 +175,13 @@ export function buildDepositMatchPool({
     const bookTitle = book.title || bookId;
 
     // 1. Recorded sales (excluding consignment mirror copies which have their own Payment rows)
-    for (const h of state?.hist || []) {
-      if (!h || h.voided || h.consignmentLink || h.gratuity) continue; // a gift brings nothing in
-      const gross = saleRowGross(h);
-      const fee = Number(h.stripeFee) || 0;
-      const net = fee > 0 && gross > fee ? roundCents(gross - fee) : gross;
-      push({
-        id: saleId(bookId, h),
-        kind: 'sale',
-        answer: 'payout',
-        currency: normalizeCurrencyCode(h.cur, bookCurrency(bookId)),
-        bookId,
-        bookTitle,
-        date: String(h.date || '').slice(0, 10),
-        amount: net,
-        grossAmount: gross,
-        feeAmount: roundCents(fee),
-        channel: String(h.chan || ''),
-        label: [bookTitle, h.chan || 'Sale', h.num || h.notes || ''].filter(Boolean).join(' · '),
-        sublabel: h.notes ? String(h.notes) : '',
-        words: wordTokens([bookTitle, h.chan, h.notes, h.num].filter(Boolean).join(' ')),
-      });
-    }
+    addBookSales({ bookCurrency, saleId, push, bookId, state, bookTitle });
 
     // 2. Consignment Payment rows from book ledger
-    for (const l of state?.ledger || []) {
-      if (!l || l.voided || l.type !== 'Payment') continue;
-      const amt = Math.abs(Number(l.amountPaid ?? l.amountDue ?? l.amount ?? 0));
-      const id = `consign:${bookId}:${l.sheetsId || `${l.storeName}-${l.date}-${amt}`}`;
-      push({
-        id,
-        kind: 'consignment_payment',
-        answer: 'consignment',
-        bookId,
-        bookTitle,
-        date: String(l.date || '').slice(0, 10),
-        amount: amt,
-        storeName: String(l.storeName || ''),
-        label: [l.storeName || 'Consignment store', bookTitle].filter(Boolean).join(' · '),
-        sublabel: l.invoiceNum ? `Invoice ${l.invoiceNum}` : 'Consignment payment',
-        words: wordTokens([l.storeName, l.invoiceNum, bookTitle].filter(Boolean).join(' ')),
-      });
-    }
+    addStorePayments({ push, bookId, state, bookTitle });
 
     // 3. Invoices (open/sent/paid in state.invoices)
-    for (const inv of state?.invoices || []) {
-      if (!inv || inv.voided || inv.status === 'void' || inv.status === 'cancelled') continue;
-      const amt = Math.abs(Number(inv.total ?? inv.amount ?? 0));
-      const num = inv.invoiceNum || inv.num || '';
-      push({
-        id: invoiceId(bookId, inv),
-        kind: 'invoice',
-        answer: 'consignment',
-        currency: invoiceCurrency(inv, bookCurrency(bookId)),
-        unsure: unsureInvoice(inv, state, bookCurrency(bookId)),
-        bookId,
-        bookTitle,
-        date: String(inv.date || inv.issuedDate || '').slice(0, 10),
-        amount: amt,
-        storeName: String(inv.storeName || inv.to || ''),
-        invoiceNum: String(num),
-        label: [num || 'Invoice', inv.storeName || bookTitle].filter(Boolean).join(' · '),
-        sublabel: inv.status === 'paid' ? 'Paid invoice' : 'Invoice not marked paid yet',
-        words: wordTokens([inv.storeName, inv.to, num, bookTitle].filter(Boolean).join(' ')),
-      });
-    }
+    addInvoices({ bookCurrency, push, bookId, state, bookTitle });
   }
 
   // 4. Standalone invoices passed explicitly
@@ -263,6 +205,86 @@ export function buildDepositMatchPool({
   }
 
   // 5. Artist / author debt repayments
+  addDebtsAndRefunds({ expenses, bookCosts, debts, push });
+
+  return pool;
+}
+
+/** The sales written down for a book. */
+function addBookSales({ bookCurrency, saleId, push, bookId, state, bookTitle }) {
+  for (const h of state?.hist || []) {
+    if (!h || h.voided || h.consignmentLink || h.gratuity) continue; // a gift brings nothing in
+    const gross = saleRowGross(h);
+    const fee = Number(h.stripeFee) || 0;
+    const net = fee > 0 && gross > fee ? roundCents(gross - fee) : gross;
+    push({
+      id: saleId(bookId, h),
+      kind: 'sale',
+      answer: 'payout',
+      currency: normalizeCurrencyCode(h.cur, bookCurrency(bookId)),
+      bookId,
+      bookTitle,
+      date: String(h.date || '').slice(0, 10),
+      amount: net,
+      grossAmount: gross,
+      feeAmount: roundCents(fee),
+      channel: String(h.chan || ''),
+      label: [bookTitle, h.chan || 'Sale', h.num || h.notes || ''].filter(Boolean).join(' · '),
+      sublabel: h.notes ? String(h.notes) : '',
+      words: wordTokens([bookTitle, h.chan, h.notes, h.num].filter(Boolean).join(' ')),
+    });
+  }
+}
+
+/** What stores paid for. */
+function addStorePayments({ push, bookId, state, bookTitle }) {
+  for (const l of state?.ledger || []) {
+    if (!l || l.voided || l.type !== 'Payment') continue;
+    const amt = Math.abs(Number(l.amountPaid ?? l.amountDue ?? l.amount ?? 0));
+    const id = `consign:${bookId}:${l.sheetsId || `${l.storeName}-${l.date}-${amt}`}`;
+    push({
+      id,
+      kind: 'consignment_payment',
+      answer: 'consignment',
+      bookId,
+      bookTitle,
+      date: String(l.date || '').slice(0, 10),
+      amount: amt,
+      storeName: String(l.storeName || ''),
+      label: [l.storeName || 'Consignment store', bookTitle].filter(Boolean).join(' · '),
+      sublabel: l.invoiceNum ? `Invoice ${l.invoiceNum}` : 'Consignment payment',
+      words: wordTokens([l.storeName, l.invoiceNum, bookTitle].filter(Boolean).join(' ')),
+    });
+  }
+}
+
+/** A book's invoices. */
+function addInvoices({ bookCurrency, push, bookId, state, bookTitle }) {
+  for (const inv of state?.invoices || []) {
+    if (!inv || inv.voided || inv.status === 'void' || inv.status === 'cancelled') continue;
+    const amt = Math.abs(Number(inv.total ?? inv.amount ?? 0));
+    const num = inv.invoiceNum || inv.num || '';
+    push({
+      id: invoiceId(bookId, inv),
+      kind: 'invoice',
+      answer: 'consignment',
+      currency: invoiceCurrency(inv, bookCurrency(bookId)),
+      unsure: unsureInvoice(inv, state, bookCurrency(bookId)),
+      bookId,
+      bookTitle,
+      date: String(inv.date || inv.issuedDate || '').slice(0, 10),
+      amount: amt,
+      storeName: String(inv.storeName || inv.to || ''),
+      invoiceNum: String(num),
+      label: [num || 'Invoice', inv.storeName || bookTitle].filter(Boolean).join(' · '),
+      sublabel: inv.status === 'paid' ? 'Paid invoice' : 'Invoice not marked paid yet',
+      words: wordTokens([inv.storeName, inv.to, num, bookTitle].filter(Boolean).join(' ')),
+    });
+  }
+}
+
+/** Money authors paid back, and costs that came back. */
+function addDebtsAndRefunds({ expenses, bookCosts, debts, push }) {
   for (const d of debts || []) {
     if (!d || d.settled || d.voided) continue;
     const amt = Math.abs(Number(d.remaining ?? d.amount ?? 0));
@@ -297,8 +319,6 @@ export function buildDepositMatchPool({
       words: wordTokens([e.vendor, e.desc].filter(Boolean).join(' ')),
     });
   }
-
-  return pool;
 }
 
 /** The most a deposit and a record may differ and still be the same money: 5 cents. */

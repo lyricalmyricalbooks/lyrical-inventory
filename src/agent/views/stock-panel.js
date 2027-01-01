@@ -192,6 +192,63 @@ export function renderStockPlanPanel(/** @type {{ projection?: any, replay?: any
   if (displayCurrency) metaParts.push(`Book currency ${displayCurrency}`);
 
   const questions = Array.isArray(projection.uncertaintyQuestions) ? projection.uncertaintyQuestions : [];
+  const { uncertaintyHtml, scenariosHtml, optionsHtml } = scenarioPieces(projection, safeEsc, questions);
+
+  const discrepancyNote = discrepancyStores.length
+    ? `<p>Shelf count differs from the ledger at ${safeEsc(discrepancyStores.map((st) => st.name || st.id).join(', '))}. Discrepant stores are excluded from retrieval until recounted.</p>`
+    : '';
+
+  const caseBookId = String(selectedBookId || projection.bookId || '');
+  const caseHistory = Array.isArray(stockCase?.history) ? stockCase.history.slice(-5) : [];
+  const disabledAttr = ready ? '' : ' disabled';
+  const caseBtn = (evType, label) =>
+    `<button type="button" class="btn sys-target ghost" data-agent="stock-case-event" data-key="${safeEsc(`${evType}:${caseBookId}`)}"${disabledAttr}>${safeEsc(label)}</button>`;
+  const caseHtml = caseBookId
+    ? `<div class="ag-card" data-stock-case="${safeEsc(stockCase?.caseId || '')}">
+        <div class="ag-line"><h3>Stock follow-up</h3>${
+          stockCase?.caseId
+            ? statusBadge(
+                CASE_STATUS_MAP[String(stockCase.status || 'open').toLowerCase()] || 'open',
+                caseWords(stockCase.status),
+              )
+            : statusBadge('open', 'Nothing open')
+        }</div>
+        ${stockCase?.openedAt ? `<p>Opened ${safeEsc(caseDay(stockCase.openedAt))}${stockCase.closedAt ? ` · Closed ${safeEsc(caseDay(stockCase.closedAt))}` : ''}</p>` : ''}
+        ${caseNotice ? `<p role="status">${safeEsc(caseNotice)}</p>` : ''}
+        ${
+          caseHistory.length
+            ? `<details class="ag-ledger" data-fold="stock-case-history"><summary>What happened (${caseHistory.length})</summary>${caseHistory
+                .map(
+                  (h) =>
+                    `<div class="ag-ledger-row"><span class="ag-ledger-name">${safeEsc(CASE_WORDS[h.type] || 'Update')}</span><span class="ag-ledger-note">${safeEsc(h.note || '')}</span><span class="ag-ledger-dur">${safeEsc(caseDay(h.at))}</span></div>`,
+                )
+                .join('')}</details>`
+            : ''
+        }
+        <div class="ag-line">${caseBtn('pickup_promised', 'Promise pickup')}${caseBtn('delivery_slipped', 'Delivery slipped')}${caseBtn('close', 'Verify count & close')}</div>
+      </div>`
+    : '';
+
+  return `<section class="ag-card" aria-label="${safeEsc(displayTitle)}" data-ag-panel="stock-plan">
+    <div class="ag-line"><h3>${safeEsc(displayTitle)}</h3>${badges.join('')}</div>
+    ${bookSwitcherHtml}
+    ${metaParts.length ? `<p>${safeEsc(metaParts.join(' · '))}</p>` : ''}
+    ${statRow(safeEsc, 'Publisher available to pack today', availableToday)}
+    ${statRow(safeEsc, 'Author-held copies (kept separate)', authorHeld)}
+    ${statRow(safeEsc, 'Store shelves', `${storeShelfTotal} across ${stores.length} store${stores.length === 1 ? '' : 's'}`)}
+    ${statRow(safeEsc, 'Confirmed incoming (expected arrivals — not packable today)', incomingLabel)}
+    ${discrepancyNote}
+    ${caseHtml}
+    ${uncertaintyHtml}
+    ${scenariosHtml}
+    ${optionsHtml}
+    ${renderReplay(replay, safeEsc)}
+    ${renderSources(projection.sources, safeEsc)}
+  </section>`;
+}
+
+/** How sure the forecast is, the three forecasts, and what could be done. */
+function scenarioPieces(projection, safeEsc, questions) {
   const uncertaintyHtml =
     projection.uncertain || projection.demandRange || questions.length
       ? `<div class="ag-card">
@@ -262,56 +319,5 @@ export function renderStockPlanPanel(/** @type {{ projection?: any, replay?: any
       ${reprintOpt.note ? `<p>${safeEsc(reprintOpt.note)}</p>` : ''}
     </article>
   </div>`;
-
-  const discrepancyNote = discrepancyStores.length
-    ? `<p>Shelf count differs from the ledger at ${safeEsc(discrepancyStores.map((st) => st.name || st.id).join(', '))}. Discrepant stores are excluded from retrieval until recounted.</p>`
-    : '';
-
-  const caseBookId = String(selectedBookId || projection.bookId || '');
-  const caseHistory = Array.isArray(stockCase?.history) ? stockCase.history.slice(-5) : [];
-  const disabledAttr = ready ? '' : ' disabled';
-  const caseBtn = (evType, label) =>
-    `<button type="button" class="btn sys-target ghost" data-agent="stock-case-event" data-key="${safeEsc(`${evType}:${caseBookId}`)}"${disabledAttr}>${safeEsc(label)}</button>`;
-  const caseHtml = caseBookId
-    ? `<div class="ag-card" data-stock-case="${safeEsc(stockCase?.caseId || '')}">
-        <div class="ag-line"><h3>Stock follow-up</h3>${
-          stockCase?.caseId
-            ? statusBadge(
-                CASE_STATUS_MAP[String(stockCase.status || 'open').toLowerCase()] || 'open',
-                caseWords(stockCase.status),
-              )
-            : statusBadge('open', 'Nothing open')
-        }</div>
-        ${stockCase?.openedAt ? `<p>Opened ${safeEsc(caseDay(stockCase.openedAt))}${stockCase.closedAt ? ` · Closed ${safeEsc(caseDay(stockCase.closedAt))}` : ''}</p>` : ''}
-        ${caseNotice ? `<p role="status">${safeEsc(caseNotice)}</p>` : ''}
-        ${
-          caseHistory.length
-            ? `<details class="ag-ledger" data-fold="stock-case-history"><summary>What happened (${caseHistory.length})</summary>${caseHistory
-                .map(
-                  (h) =>
-                    `<div class="ag-ledger-row"><span class="ag-ledger-name">${safeEsc(CASE_WORDS[h.type] || 'Update')}</span><span class="ag-ledger-note">${safeEsc(h.note || '')}</span><span class="ag-ledger-dur">${safeEsc(caseDay(h.at))}</span></div>`,
-                )
-                .join('')}</details>`
-            : ''
-        }
-        <div class="ag-line">${caseBtn('pickup_promised', 'Promise pickup')}${caseBtn('delivery_slipped', 'Delivery slipped')}${caseBtn('close', 'Verify count & close')}</div>
-      </div>`
-    : '';
-
-  return `<section class="ag-card" aria-label="${safeEsc(displayTitle)}" data-ag-panel="stock-plan">
-    <div class="ag-line"><h3>${safeEsc(displayTitle)}</h3>${badges.join('')}</div>
-    ${bookSwitcherHtml}
-    ${metaParts.length ? `<p>${safeEsc(metaParts.join(' · '))}</p>` : ''}
-    ${statRow(safeEsc, 'Publisher available to pack today', availableToday)}
-    ${statRow(safeEsc, 'Author-held copies (kept separate)', authorHeld)}
-    ${statRow(safeEsc, 'Store shelves', `${storeShelfTotal} across ${stores.length} store${stores.length === 1 ? '' : 's'}`)}
-    ${statRow(safeEsc, 'Confirmed incoming (expected arrivals — not packable today)', incomingLabel)}
-    ${discrepancyNote}
-    ${caseHtml}
-    ${uncertaintyHtml}
-    ${scenariosHtml}
-    ${optionsHtml}
-    ${renderReplay(replay, safeEsc)}
-    ${renderSources(projection.sources, safeEsc)}
-  </section>`;
+  return { uncertaintyHtml, scenariosHtml, optionsHtml };
 }
