@@ -3,18 +3,18 @@
 // writing the sale to the right book. The Payments page (payments-list.js) and
 // the background check both use this.
 import { BOOKS, states } from '../core/store.js';
-import { writeOrderToLedger } from './sales-ledger.js';
+import { writeOrderToLedger } from '../actions/sales-ledger.js';
 import { localDay, today } from '../lib/calendar-day.js';
 import { stripeChargeOfRow } from '../lib/money-trail.js';
 import { getBookCurrencyCode, normalizeCurrencyCode, roundCents, salePayment } from '../lib/money.js';
 import { storageRead } from '../lib/safe-storage.js';
 import { createStripeRateResolver, stripeOrderNumber } from '../lib/stripe-sale-defaults.js';
-import { backfillSaleFees, feeFromBalanceTransaction, withSaleFee } from '../lib/stripe-sale-fee.js';
+import { feeFromBalanceTransaction, saleFeesToFill, withSaleFee } from '../lib/stripe-sale-fee.js';
 import { STRIPE_CHARGE_PI_KEY, rememberChargeIntents } from '../lib/website-link.js';
 import { fetchHistoricalRate } from '../core/exchange-rates.js';
 import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { isAuthor } from '../core/session.js';
-import { saveState } from '../core/book-saves.js';
+import { changeOrders } from '../actions/change-orders.js';
 import { getAllAppliedIds } from '../core/applied-orders.js';
 import { orders } from '../core/scanned-orders.js';
 import { getReconMemory, getReconStripeKey } from '../core/stripe-memory.js';
@@ -285,8 +285,7 @@ export function _reconApplySaleToBook(bookId, qty, price, payment, chargeId, not
 export async function _reconFillSaleFees(payments) {
   if (!window.IS_PUBLISHER || isAuthor()) return;
   try {
-    const changed = backfillSaleFees(states, payments);
-    for (const bookId of changed) await saveState(bookId);
+    await changeOrders(saleFeesToFill(states, payments), 'Stripe fees filled in', (sale, { payment }) => { sale.payment = payment; });
   } catch (e) { console.warn('Filling in Stripe fees on sales failed:', e); }
 }
 

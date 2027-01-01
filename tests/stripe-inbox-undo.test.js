@@ -58,7 +58,7 @@ describe('Undo in Done', () => {
       getReconMemory: () => mem, saveReconMemory: vi.fn(), _reconSession: { dismissed: 1 },
       renderReconcile: vi.fn(), showToast: vi.fn(), confirmDialog: vi.fn(async () => confirm),
       _stripeFmtMoney: (a, c) => `${c} ${a}`,
-      voidHistEntry: vi.fn((s, book, h) => { h.voided = true; }), saveState: vi.fn(),
+      voidSale: vi.fn((bookId, h) => { h.voided = true; }),
       activeBook: 'other', renderAll: vi.fn(), updateDash: vi.fn(), window: {}, stripeChargeOfRow, _reconConfirmedNow: new Map(),
     };
     const api = buildHarness({ names: ['reconcileUndo', '_reconChargeOfRow'], deps, returns: '{ reconcileUndo }' });
@@ -78,9 +78,9 @@ describe('Undo in Done', () => {
     const hist = [{ sheetsId: 'stripe-ch_1', qty: 1 }, { sheetsId: 'stripe-ch_1-2', qty: 2 }, { sheetsId: 'stripe-ch_9', qty: 1 }];
     const u = undo({ mem, hist });
     await u.reconcileUndo('ch_1');
-    expect(u.deps.voidHistEntry).toHaveBeenCalledTimes(2);
+    expect(u.deps.voidSale).toHaveBeenCalledTimes(2);
     expect(hist.map(h => !!h.voided)).toEqual([true, true, false]);
-    expect(u.deps.saveState).toHaveBeenCalledWith('b1');
+    expect(u.deps.voidSale).toHaveBeenCalledWith('b1', hist[0]);
     expect(mem.recorded.ch_1).toBeUndefined();
     expect(mem.reopened.ch_1).toBe(true);
   });
@@ -90,7 +90,7 @@ describe('Undo in Done', () => {
     const hist = [{ sheetsId: 'stripe-ch_1', qty: 1 }];
     const u = undo({ mem, hist, confirm: false });
     await u.reconcileUndo('ch_1');
-    expect(u.deps.voidHistEntry).not.toHaveBeenCalled();
+    expect(u.deps.voidSale).not.toHaveBeenCalled();
     expect(mem.recorded.ch_1).toBeTruthy();
     expect(mem.reopened.ch_1).toBeUndefined();
   });
@@ -100,6 +100,6 @@ describe('Undo in Done', () => {
     const u = undo({ mem, hist: [{ sheetsId: 'stripe-ch_1', qty: 1, artistSettlementId: 's1' }] });
     await u.reconcileUndo('ch_1');
     expect(u.deps.confirmDialog).not.toHaveBeenCalled();
-    expect(u.deps.voidHistEntry).not.toHaveBeenCalled();
+    expect(u.deps.voidSale).not.toHaveBeenCalled();
   });
 });

@@ -1,5 +1,5 @@
 // The book page's card of expenses an author is waiting to be paid back.
-import { saveState } from '../core/book-saves.js';
+import { changeBook } from '../actions/change-book.js';
 import { isAuthor } from '../core/session.js';
 import { activeBook, getBook, getState } from '../core/store.js';
 import { exposeToPage, on, registerActions } from '../lib/actions.js';
@@ -16,9 +16,7 @@ export function markExpenseReceived(id) {
   const s = getState(), book = getBook(), cur = book.currency;
   const e = s.expenses.find(x => x.id === id);
   if (!e) return;
-  e.received = true;
-  e.receivedDate = today();
-  saveState(activeBook);
+  changeBook(activeBook, 'Expense paid back', () => { e.received = true; e.receivedDate = today(); });
   renderPendingExpenses(); screens.renderExpenses(); screens.updateDash();
   showToast(`✓ Expense marked as received — ${fmt(e.amount, cur)}`);
 }

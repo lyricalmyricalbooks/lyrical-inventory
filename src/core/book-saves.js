@@ -276,6 +276,9 @@ export async function saveState(bookId) {
   }
 }
 
+/** Settles once the running save of this book has reached the cloud, or waits on this device. @param {string} bookId */
+export const whenSaved = (bookId) => saveRuns.get(bookId) || Promise.resolve();
+
 /** True while a save of this book is running (the live listener stands aside). @param {string} bookId */
 const saveInFlight = (bookId) => saveRuns.has(bookId);
 

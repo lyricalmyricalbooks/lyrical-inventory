@@ -30,7 +30,7 @@ import { browserWatchState, effectiveInterval, startWatch } from '../lib/watch-s
 import { _fxRateCache, fetchHistoricalRate, fetchLiveRate } from '../core/exchange-rates.js';
 import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
-import { saveState } from '../core/book-saves.js';
+import { changeOrders } from '../actions/change-orders.js';
 import { sheetsUrl } from '../core/sheet-address.js';
 import { showToast } from '../lib/toast.js';
 import { cpText } from '../lib/shipping-row.js';
@@ -511,7 +511,7 @@ function applyShippoRefunds(refunds) {
     .filter(r => r.startsWith('shippo-refund:')));
 
   let added = 0;
-  const touchedBooks = new Set();
+  const freed = [];
   refunds.forEach((refund, i) => {
     if (alreadyCredited.has(`shippo-refund:${refund.id}`)) return;
     const original = byRef.get(`shippo:${refund.transactionId}`);
@@ -527,19 +527,13 @@ function applyShippoRefunds(refunds) {
     added++;
     const orderNum = normalizeShippingOrderNumber(original.shippingOrderNumber);
     const tracking = original.trackingNumber || '';
-    if (orderNum) {
-      for (const [bookId, st] of Object.entries(states)) {
-        for (const h of (st?.hist || [])) {
-          if (normalizeShippingOrderNumber(h?.num) === orderNum && unshipOrderForRefund(h, tracking)) {
-            touchedBooks.add(bookId);
-          }
-        }
-      }
+    if (!orderNum) return;
+    for (const [bookId, st] of Object.entries(states)) {
+      // Tried on a copy first: an order that has since been sent with another label is left alone.
+      for (const entry of (st?.hist || [])) if (normalizeShippingOrderNumber(entry?.num) === orderNum && unshipOrderForRefund({ ...entry }, tracking)) freed.push({ bookId, entry, tracking });
     }
   });
-  for (const bookId of touchedBooks) {
-    saveState(bookId).catch(e => console.warn('Refund unship save failed', bookId, e));
-  }
+  changeOrders(freed, 'Label refunded', (sale, { tracking }) => unshipOrderForRefund(sale, tracking)).catch(e => console.warn('Refund unship save failed', e));
   return added;
 }
 

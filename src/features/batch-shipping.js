@@ -24,7 +24,6 @@ import { now, on } from '../lib/actions.js';
 import { TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
 import { normalizeCountryCode } from '../lib/countries.js';
-import { saveState } from '../core/book-saves.js';
 import { showToast } from '../lib/toast.js';
 import { savedShippingOrigin } from './ship-form-values.js';
 import { allOrderHistory, findOrderAcrossBooks } from '../core/order-lookup.js';
@@ -255,8 +254,7 @@ async function checkBatchRow(row, { shippoKey, origin, history }) {
     });
     if (early) { batchHold(row, early); return; }
 
-    const verified = await verifyOrderAddressRecord(shippoKey, row.entry, { save: false });
-    row.touched = true;
+    const verified = await verifyOrderAddressRecord(shippoKey, row.entry, row.bookId);
     const addressProblem = verified.skipped ? verified.blocker : addressVerdictBlocker(verified.result);
     if (addressProblem) { batchHold(row, addressProblem); return; }
 
@@ -271,9 +269,6 @@ async function checkBatchRow(row, { shippoKey, origin, history }) {
     batchHold(row, err.message || 'The check didn’t finish.');
   }
 }
-
-/** The address verdicts are kept on each order, same as the ledger checker. */
-const saveBatchAddresses = (rows) => Promise.all([...new Set(rows.filter(r => r.touched).map(r => r.bookId))].map(bookId => saveState(bookId).catch(() => {})));
 
 export async function checkBatchOrders() {
   if (_batch.phase !== 'idle') return;
@@ -298,7 +293,6 @@ export async function checkBatchOrders() {
     await checking;
   }
 
-  await saveBatchAddresses(_batch.rows);
   _batch.phase = 'review';
   renderBatchShipping();
   const ready = _batch.rows.filter(r => r.status === 'ready').length;
@@ -357,7 +351,6 @@ export async function quoteOrderLabels(orders = []) {
   const rows = batchCandidates().filter(r => (wanted.size ? wanted.has(r.orderNumber) : r.selected));
   const history = allOrderHistory();
   for (const row of rows) await checkBatchRow(row, { shippoKey, origin, history });
-  await saveBatchAddresses(rows);
   return {
     test: isShippoTestKey(shippoKey),
     ready: rows.filter(r => r.status === 'ready').map(({ orderNumber, bookId, rate, quotedAt }) => ({ orderNumber, bookId, quotedAt, rate: { object_id: rate.object_id, provider: rate.provider, servicelevel: { name: rate.servicelevel?.name || '' }, amount: rate.amount, currency: rate.currency } })),

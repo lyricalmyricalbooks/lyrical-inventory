@@ -22,7 +22,7 @@ beforeAll(async () => {
     storage: { 'lm-sheets-url': 'https://script.google.com/macros/s/AKfycbTESTTESTTEST/exec' },
   });
   win = app.window;
-  ({ editHistEntry } = await import('../src/features/sales-ledger.js'));
+  ({ editHistEntry } = await import('../src/actions/sales-ledger.js'));
 }, 60000);
 beforeEach(async () => { for (const id of ['harbour', 'euro']) await app.resetBook(id, {}); win.switchBook('harbour'); });
 

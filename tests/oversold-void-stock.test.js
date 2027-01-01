@@ -15,7 +15,7 @@ const book = () => app.main.BOOKS[LOOSE];
 beforeAll(async () => {
   // No print run recorded: on-hand is just the stored count.
   app = await loadApp({ books: [makeBook({ id: LOOSE, title: 'Loose Leaves', maxPrint: undefined })] });
-  ledger = await import('../src/features/sales-ledger.js');
+  ledger = await import('../src/actions/sales-ledger.js');
 }, 30000);
 
 beforeEach(async () => {

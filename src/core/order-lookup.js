@@ -18,6 +18,15 @@ export function findOrderAcrossBooks(orderNumber) {
   return null;
 }
 
+/** Every line of an order that still counts, in every book it was sold from. @returns {{ bookId: string, entry: any }[]} */
+export function orderLines(orderNumber) {
+  const wanted = normalizeShippingOrderNumber(orderNumber);
+  if (!wanted) return [];
+  return Object.entries(states).flatMap(([bookId, state]) => (state?.hist || [])
+    .filter(h => h && !h.voided && normalizeShippingOrderNumber(h.num) === wanted)
+    .map(entry => ({ bookId, entry })));
+}
+
 export function allOrderHistory() {
   return Object.values(states).flatMap(state => (Array.isArray(state?.hist) ? state.hist : []));
 }

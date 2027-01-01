@@ -12,7 +12,7 @@ import { cloudReceiptOwners, saveReceiptToLocalFile } from './receipt-files.js';
 import { loadReceiptFolderHandle, setupReceiptFolder } from './receipt-folder.js';
 import { saveTaxCenter } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
-import { saveState } from '../core/book-saves.js';
+import { changeBook } from '../actions/change-book.js';
 import { showToast } from '../lib/toast.js';
 import { renderTaxCenter } from './taxcentre-door.js';
 
@@ -220,18 +220,20 @@ export async function reclaimCloudReceipts({ interactive = false } = {}) {
     const prevFiles = Array.isArray(exp.receiptFiles) ? exp.receiptFiles.slice() : exp.receiptFiles;
     const prevReceipt = exp.receipt;
     const prevCloudAt = exp.receiptCloudAt;
-    writeReceiptRefs(exp, next);
-    // Once nothing of this expense is left in the cloud, its wait is over and
-    // the age stamp would otherwise keep ageing forever.
-    if (!cloudReceiptRefs(exp).length) delete exp.receiptCloudAt;
+    const keepLocal = () => {
+      writeReceiptRefs(exp, next);
+      // Once nothing of this expense is left in the cloud, its wait is over and
+      // the age stamp would otherwise keep ageing forever.
+      if (!cloudReceiptRefs(exp).length) delete exp.receiptCloudAt;
+    };
 
     // Save the new local links BEFORE any cloud copy is deleted. Closing the tab
     // or a failed save mid-batch must never leave a saved expense pointing at a
     // cloud file that is already gone.
     let saved = true;
     try {
-      if (scope === 'tax') saved = (await saveTaxCenter()) !== false;
-      else await saveState(bid);
+      if (scope === 'tax') { keepLocal(); saved = (await saveTaxCenter()) !== false; }
+      else await changeBook(bid, 'Receipts moved to your folder', keepLocal).saved;
     } catch (e) {
       console.error('Receipt reclaim: could not save new links', e);
       saved = false;

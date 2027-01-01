@@ -69,7 +69,7 @@ import {
   toggleConLedgerFilter, toggleConLedgerType, toggleConLedgerUnpaid,
 } from '../features/bookshop-ledger.js';
 import {
-  confirmConsignPayment, confirmReturn, confirmSale, markHistoryConsignmentPaid, markPaid, maybeAutoPayInvoiceForLedger,
+  confirmConsignPayment, confirmReturn, confirmSale, markHistoryConsignmentPaid, markPaid,
   onConsignPaymentCurrencyChange, onConsignSaleCurrencyChange, openRet, openSale, updateConsignPaymentPreview, updateConsignSalePreview,
 } from '../features/bookshop-sales.js';
 import {
@@ -81,7 +81,7 @@ import { syncCatalog } from '../core/catalogue-refresh.js';
 import {
   clearChChannelFilter, renderChannelAnalytics, selectAllChCurrency, setChBookSearch, setChBookSort, setChChannelFilter,
 } from '../features/channel-chart.js';
-import { syncLedgerVoid } from '../features/consignment-moves.js';
+import { syncLedgerVoid } from '../actions/consignment-moves.js';
 import {
   clearConSearch, clearConSearchAndFilter, onConSearchInput, openBookConsignment, renderConsignmentTable, setConStatusFilter,
   toggleAllConGroups, toggleConGroup, toggleConGrouping,
@@ -175,16 +175,16 @@ import {
   bindKpiResize, placeKpiStrip, syncRoleUI, toggleCurrentBookView, updateRoleToggleButton, updateSubheader,
 } from '../features/role-view.js';
 import { confirmImport, handleImportFile } from '../features/sales-import.js';
-import { recordOrder, recordOrderPendingTransfer, syncHistoryVoidDeletion } from '../features/sales-ledger.js';
+import { recordOrder, recordOrderPendingTransfer, syncHistoryVoidDeletion } from '../actions/sales-ledger.js';
 import { openSettingsSection, switchSettingsSubTab } from '../features/settings-home.js';
 import {
   confirmRestoreBookDataFromSheets, parseAndValidateDate, resetBookData, restoreBookDataFromSheets,
 } from '../features/sheet-restore.js';
 import {
-  addSheetsLog, backfillAndResync, backfillSheetsIds, copyGasCode, emailArtistForPayment, fetchSheetsCapabilities, loadGasCode,
-  makeEventId, notifyPublisherSubmission, orderRowPayload, persistSheetsLog, persistSheetsQueue, postToSheets, _processQueue,
-  pushAllToSheets, renderSheetsLog, retryDelayMs, sendTestNotification, sheetPayloadWithBookAccent, syncBatchToSheets, syncToSheets,
-  testSheets, turnSheetsLogPage, updateBulkProgress, verifyUrl,
+  addSheetsLog, makeEventId, persistSheetsLog, persistSheetsQueue, postToSheets, _processQueue, retryDelayMs, sheetPayloadWithBookAccent, syncBatchToSheets, syncToSheets,
+} from '../core/sheet-queue.js';
+import {
+  backfillAndResync, backfillSheetsIds, copyGasCode, emailArtistForPayment, fetchSheetsCapabilities, loadGasCode, notifyPublisherSubmission, orderRowPayload, pushAllToSheets, renderSheetsLog, sendTestNotification, testSheets, turnSheetsLogPage, updateBulkProgress, verifyUrl,
 } from '../features/sheets-bridge.js';
 import {
   checkSheetsVersion, connectSheets, disconnectSheets, probeSheetsConnection, showSheetsConnected, updateSheetsBadge,
@@ -236,7 +236,7 @@ import { _stripeMinorToMajor } from '../lib/invoice-payments.js';
 import { sendSingleEmailViaBackend } from '../features/send-email.js';
 import { shippingPurchaseRowPayload } from '../lib/shipping-row.js';
 import { settleLedgerSalePaid, storeById } from '../core/store-ledger.js';
-import { deactivateStripePaymentLink, isDynamicStripeLink } from '../features/invoice-paid.js';
+import { deactivateStripePaymentLink, isDynamicStripeLink, maybeAutoPayInvoiceForLedger } from '../actions/invoice-paid.js';
 
 /** Put every name within the page's reach. */
 export function startPageNames() {

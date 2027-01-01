@@ -240,7 +240,7 @@ describe('the worklist offers a way out of an unmatched label', () => {
     expect(appSource).toContain('commitRecoveredWebsiteOrder');
     // Stock, channel stats and the Sheets row must all move together: the
     // shared sale step moves the first two, the Website postage row follows.
-    expect(appSource).toMatch(/commitRecoveredWebsiteOrder[\s\S]{0,2600}addSaleToState\(targetState, targetBook, \{ num, chan: 'Website'/);
-    expect(appSource).toMatch(/commitRecoveredWebsiteOrder[\s\S]{0,2600}syncToSheets/);
+    expect(appSource).toMatch(/commitRecoveredWebsiteOrder[\s\S]{0,2600}recordWebsiteSale\(bookId, \{ num, qty, price/);
+    expect(appSource).toMatch(/function recordWebsiteSale[\s\S]{0,600}changeBook\([\s\S]{0,500}addSaleToState\(s, book, \{ chan: 'Website'[\s\S]{0,200}sendWebsiteSaleRows/);
   });
 });

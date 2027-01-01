@@ -3,7 +3,7 @@ import { _fxRateCache, fetchLiveRate } from '../core/exchange-rates.js';
 import { isAuthor } from '../core/session.js';
 import { activeBook, getBook, getState } from '../core/store.js';
 import { syncPhoneSegs } from './phone-forms.js';
-import { recordOrder, recordOrderPendingTransfer } from './sales-ledger.js';
+import { recordOrder, recordOrderPendingTransfer } from '../actions/sales-ledger.js';
 import { notifyPublisherSubmission } from './sheets-bridge.js';
 import { exposeToPage } from '../lib/actions.js';
 import { addLog, withButtonLoading } from '../lib/busy-button.js';

@@ -9,7 +9,8 @@ const codeGs = fs.readFileSync(path.resolve(__dirname, '../apps-script/Code.gs')
 // The Sheets bridge moved out of main.js into src/features/sheets-bridge.js;
 // these checks follow it there.
 const mainJs = (fs.readFileSync(path.resolve(__dirname, '../src/main.js'), 'utf8')
-  + fs.readFileSync(path.resolve(__dirname, '../src/features/sheets-bridge.js'), 'utf8')).replace(/\r\n/g, '\n');
+  + fs.readFileSync(path.resolve(__dirname, '../src/features/sheets-bridge.js'), 'utf8')
+  + fs.readFileSync(path.resolve(__dirname, '../src/core/sheet-queue.js'), 'utf8')).replace(/\r\n/g, '\n');
 
 // The body of doPost, which is where every sheet write happens.
 function doPostSource() {

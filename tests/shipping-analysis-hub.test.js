@@ -1,3 +1,4 @@
+import { changeStandIn } from './helpers/change-stand-in.js';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { appSource, extractDecl } from './helpers/extract-decl.js';
 import { shipmentRegion } from '../src/lib/countries.js';
@@ -121,7 +122,7 @@ describe('Shipping Analysis Hub Functions', () => {
       const mockEnvBase = `
         const states = mockStates;
         const confirmDialog = async () => true;
-        const window = { saveState: async (b) => { mockCalls.push('saveState:' + b); } };
+        const { changeBook, changeOrders } = (${changeStandIn})({ states, saveState: async (b) => { mockCalls.push('saveState:' + b); } });
         const showToast = (msg) => { mockCalls.push('showToast:' + msg); };
         const renderShippingAnalysisHub = () => { mockCalls.push('render'); };
         ${extractDecl('findShippingLedgerOrder')}

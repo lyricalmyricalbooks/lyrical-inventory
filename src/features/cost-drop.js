@@ -7,7 +7,7 @@ import {
 import { MAX_RECEIPT_PICKS } from '../lib/receipt-picks.js';
 import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
-import { saveState } from '../core/book-saves.js';
+import { changeBook } from '../actions/change-book.js';
 import { showToast } from '../lib/toast.js';
 import { renderTaxCenter } from './taxcentre-door.js';
 
@@ -100,14 +100,16 @@ async function tcExpenseRowDrop(e, row, sourceType, sourceId, itemId) {
     return;
   }
 
-  exp.receiptFiles.push(...added);
-  exp.receipt = exp.receiptFiles[0] || '';
-  if (anyCloud && !exp.receiptCloudAt) exp.receiptCloudAt = new Date().toISOString();
-
-  if (sourceType === 'businessExpense') {
-    await saveTaxCenter();
-  } else if (sourceType === 'bookExpense') {
-    await saveState(sourceId);
+  const attach = () => {
+    exp.receiptFiles.push(...added);
+    exp.receipt = exp.receiptFiles[0] || '';
+    if (anyCloud && !exp.receiptCloudAt) exp.receiptCloudAt = new Date().toISOString();
+  };
+  if (sourceType === 'bookExpense') {
+    await changeBook(sourceId, 'Receipts added to an expense', attach).saved;
+  } else {
+    attach();
+    if (sourceType === 'businessExpense') await saveTaxCenter();
   }
 
   renderTaxCenter();

@@ -99,7 +99,7 @@ const does = {
     for (const id of p.ids) {
       const { bookId, h } = orderOf(id);
       try {
-        const { skipped, result } = await verifyOrderAddressRecord(shippoKey(), h, { save: true, bookId });
+        const { skipped, result } = await verifyOrderAddressRecord(shippoKey(), h, bookId);
         if (skipped) lines.push(`${h.num}: part of the address is missing.`);
         else if (!isDeliverable(result)) lines.push(`${h.num}: Shippo can not find this address.`);
         else if (h.addrVerify?.corrections?.length) lines.push(`${h.num}: right, with a small correction to make.`);

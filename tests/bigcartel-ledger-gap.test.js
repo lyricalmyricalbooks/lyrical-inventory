@@ -210,8 +210,8 @@ describe('the ledger entry a recovered order becomes', () => {
     const start = mainJs.indexOf('\nexport function applyOne(');
     expect(start).toBeGreaterThan(-1);
     // applyOne lists the shipping details in `extra` and hands the core
-    // fields to the shared sale step (addSaleToState) by name.
-    const body = mainJs.slice(start, mainJs.indexOf('const entry = addSaleToState(', start));
+    // fields to the shared sale step (recordWebsiteSale) by name.
+    const body = mainJs.slice(start, mainJs.indexOf('recordWebsiteSale(', start));
     const literal = body.slice(body.indexOf('const extra = {'));
     const fields = new Set(Array.from(literal.matchAll(/^\s{4}(\w+):/gm), m => m[1]));
     expect(fields.size).toBeGreaterThan(10);

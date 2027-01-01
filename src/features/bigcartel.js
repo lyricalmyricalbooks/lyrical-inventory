@@ -18,7 +18,7 @@
 import { BOOKS, states } from '../core/store.js';
 import { deviceNotifyPrefOn, notifyDevice, renderDeviceNotifySwitches, toggleDeviceNotify } from '../lib/device-notify.js';
 import { _reconFindPayment, _reconSession } from './payments-list.js';
-import { syncToSheets } from './sheets-bridge.js';
+import { syncToSheets } from '../core/sheet-queue.js';
 import { classifyStripePayment } from './stripe-payments.js';
 import { callCloud, hasBackend, isCloudRoute } from '../lib/cloud-api.js';
 import { applyOne, commitRecoveredWebsiteOrder, getScanMemory, saveScanMemory } from './website-orders.js';

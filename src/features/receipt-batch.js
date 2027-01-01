@@ -26,7 +26,7 @@ import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
 import { isAuthor } from '../core/session.js';
 import { reportClientError } from '../lib/client-errors.js';
-import { saveState } from '../core/book-saves.js';
+import { changeBook } from '../actions/change-book.js';
 import { showToast } from '../lib/toast.js';
 import { addLog } from '../lib/busy-button.js';
 import { screens } from '../core/screens.js';
@@ -922,6 +922,8 @@ async function _postBatchToBusinessLedger(rows) {
 
 /** Post the batch into the active book's own expense ledger. */
 async function _postBatchToProjectLedger(rows) {
+  // Kept from the start: the rates and receipts below take a while, and another book may be open by the end.
+  const bookId = activeBook;
   const book = getBook();
   const native = getBookCurrencyCode(book);
   await _warmBatchExpenseRates(rows.map(r => r.currency), native);
@@ -963,7 +965,7 @@ async function _postBatchToProjectLedger(rows) {
     if (row.file) {
       if (author) {
         try {
-          receipt = await uploadReceiptToCloud(row.file, activeBook);
+          receipt = await uploadReceiptToCloud(row.file, bookId);
         } catch (e) {
           console.error('Batch receipt upload failed', e);
         }
@@ -998,7 +1000,7 @@ async function _postBatchToProjectLedger(rows) {
 
     if (author) {
       try {
-        await window._fbSubmitActivity(activeBook, 'expenses', entry);
+        await window._fbSubmitActivity(bookId, 'expenses', entry);
         addLog('log-expenses', `${cat}: ${desc} — ${fmt(amount, currency)} (Submitted)`, 'ok');
         logged++;
       } catch (e) {
@@ -1016,8 +1018,7 @@ async function _postBatchToProjectLedger(rows) {
   }
 
   if (entries.length) {
-    entries.reverse().forEach(e => s.expenses.unshift(e));
-    await saveState(activeBook);
+    await changeBook(bookId, 'Expenses added', (now) => { (now.expenses ||= []).unshift(...entries); }).saved;
   }
   if (author && logged) {
     // One alert for the pile. Sending the publisher an email per receipt is

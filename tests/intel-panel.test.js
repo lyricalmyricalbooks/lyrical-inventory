@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildHarness, appSource } from './helpers/extract-decl.js';
+import { changeStandIn } from './helpers/change-stand-in.js';
 import { escapeHtml } from '../src/lib/html.js';
 import { doneHtml, footHtml, sizeOf, wordsHtml } from '../src/agent/views/answer-view.js';
 import { PUBLISHER_ONLY_TABS } from '../src/lib/help-guide.js';
@@ -211,6 +212,7 @@ describe('approving a batch of changes', () => {
       console: { error: vi.fn() },
       window: {},
     };
+    deps.changeBook = changeStandIn({ states, saveState: deps.saveState, BOOKS }).changeBook;
     const api = buildHarness({
       names: ['saveGroupFor', 'liveRecordFor', 'setKey', 'saveGroups', 'planEditUndo', 'undoAppliedEdits', 'applyIntelProposal', 'toggleIntelEdit'],
       deps,

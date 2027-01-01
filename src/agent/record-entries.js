@@ -22,8 +22,7 @@ import { today } from '../lib/calendar-day.js';
 import { resolveExpenseRate } from '../core/exchange-rates.js';
 import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { isAuthor } from '../core/session.js';
-import { recomputeAfters } from '../core/recompute.js';
-import { saveState } from '../core/book-saves.js';
+import { changeBook } from '../actions/change-book.js';
 
 /** The bank lines and finished months this device keeps for whoever is signed in, or null. */
 export function currentBankData() {
@@ -72,8 +71,7 @@ async function saveBookCost(e) {
     id: freshId(), desc: e.description, cat: e.category, amount, currency: native, origAmount: e.amount, origCurrency: e.currency, date: e.date, ref: '',
     fxRate: e.currency === native ? null : rate, baseAmount: cad ? roundCents(amount * cad) : null, ...(cad ? {} : { fxMissing: true }),
   };
-  (states[e.bookId].expenses ||= []).unshift(row);
-  await saveState(e.bookId);
+  await changeBook(e.bookId, 'Expense added', (s) => { (s.expenses ||= []).unshift(row); }).saved;
   return { kind: 'bookcost', bookId: e.bookId, id: row.id };
 }
 
@@ -84,8 +82,8 @@ async function movePrintRun(bookId, copies, cost) {
   if (cost) patch.productionCost = roundCents((Number(book.productionCost) || 0) + cost);
   const out = await applyBookDetailFromWebsite(bookId, patch, (now) => now.maxPrint === book.maxPrint && (now.productionCost || 0) === (book.productionCost || 0));
   if (!out.ok) throw Error(`The print run of ${book.title} was not changed. Check your connection and try again.`);
-  recomputeAfters(states[bookId], BOOKS[bookId]);
-  await saveState(bookId);
+  // The records stay as they are; the copies on hand are worked out again from the new print run.
+  await changeBook(bookId, 'Print run changed', () => {}).saved;
 }
 
 const SAVES = {
@@ -101,8 +99,7 @@ const SAVES = {
       id: freshId(), name: e.shopName, contact: copy('contact'), email: copy('email'), phone: copy('phone'), address: copy('address'), city: e.city || copy('city'), region: copy('region'),
       postal: copy('postal'), country: copy('country'), website: copy('website'), terms: copy('terms'), rate: e.rate, notes: '', sent: 0, sold: 0, returned: 0, outstanding: 0, amountOwed: 0,
     };
-    (states[e.bookId].stores ||= []).push(store);
-    await saveState(e.bookId);
+    await changeBook(e.bookId, 'Shop added', (s) => { (s.stores ||= []).push(store); }).saved;
     return { kind: 'shop', bookId: e.bookId, id: store.id, shops: true };
   },
   async newbook(e) {
@@ -221,10 +218,9 @@ export async function takeBackEntries(logged = []) {
       undone++;
       continue;
     }
-    const s = states[l.bookId];
-    if (l.kind === 'bookcost') s.expenses = s.expenses.filter((e) => e.id !== l.id);
+    if (l.kind === 'bookcost') await changeBook(l.bookId, 'Expense removed', (s) => { s.expenses = s.expenses.filter((e) => e.id !== l.id); }).saved;
     else if (l.kind === 'print') await movePrintRun(l.bookId, -l.copies, -l.cost);
-    else if (l.kind === 'shop') { s.stores = s.stores.filter((x) => x.id !== l.id); shops = true; }
+    else if (l.kind === 'shop') { await changeBook(l.bookId, 'Shop removed', (s) => { s.stores = s.stores.filter((x) => x.id !== l.id); }).saved; shops = true; }
     else if (l.kind === 'book') await dropBookRecord(l.bookId);
     else if (l.kind === 'fair') {
       TAX_CENTER.trips = (TAX_CENTER.trips || []).filter((t) => t.id !== l.id);
@@ -232,7 +228,6 @@ export async function takeBackEntries(logged = []) {
       await saveTaxCenter();
       tax = true;
     }
-    if (l.kind === 'bookcost' || l.kind === 'shop') await saveState(l.bookId);
     undone++;
   }
   // Bank answers are put back one by one above, and saved together: one save brings the ledger into step.

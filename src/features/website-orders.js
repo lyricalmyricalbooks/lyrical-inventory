@@ -26,8 +26,8 @@ import { localDay, today } from '../lib/calendar-day.js';
 import { escapeHtml } from '../lib/html.js';
 import { stockToReturn } from '../lib/inventory.js';
 import { fmt, fmtD, getBookCurrencyCode } from '../lib/money.js';
-import { addSaleToState, syncHistoryVoidDeletion } from './sales-ledger.js';
-import { syncToSheets } from './sheets-bridge.js';
+import { addSaleToState, syncHistoryVoidDeletion } from '../actions/sales-ledger.js';
+import { changeBook, sendRow } from '../actions/change-book.js';
 import { readScriptJson } from '../lib/script-reply.js';
 import { callCloud, hasBackend, isCloudRoute } from '../lib/cloud-api.js';
 import {
@@ -39,8 +39,6 @@ import { on, registerActions } from '../lib/actions.js';
 import { storageSet, storageRead } from '../lib/safe-storage.js';
 import { switchTab } from '../core/navigation.js';
 import { $ } from '../lib/dom.js';
-import { recomputeAfters } from '../core/recompute.js';
-import { saveState } from '../core/book-saves.js';
 import { sheetsUrl } from '../core/sheet-address.js';
 import { showToast } from '../lib/toast.js';
 import { addLog } from '../lib/busy-button.js';
@@ -393,17 +391,15 @@ export function unapplyOne(id) {
   const h = state.hist[histIndex];
   if (h.webOrderId) { showToast(WEBSITE_SALE_LOCKED, 'warn', 5000); return; }
 
-  if (!h.voided) state.stock += stockToReturn(h);
-
-  state.hist.splice(histIndex, 1);
   // Totals and every later row's "stock after" are worked out again from the
-  // history, as reapplyOne does. Nudging the totals by hand left the later
-  // rows' stock counts (and the Google Sheet's copy of them) one order off.
-  recomputeAfters(state, book);
-
-  if (state.doneIds) {
-    state.doneIds = state.doneIds.filter(x => x !== id && x !== o.id);
-  }
+  // history. Nudging them by hand left the later rows' stock counts (and the
+  // Google Sheet's copy of them) one order off.
+  changeBook(targetBook, 'Website order taken back', () => {
+    if (!h.voided) state.stock += stockToReturn(h);
+    state.hist.splice(histIndex, 1);
+    if (state.doneIds) state.doneIds = state.doneIds.filter(x => x !== id && x !== o.id);
+    syncHistoryVoidDeletion(h, true, book);
+  });
 
   const mem = getScanMemory();
   if (mem.appliedNums) {
@@ -412,9 +408,6 @@ export function unapplyOne(id) {
   }
 
   invalidateAppliedIds();
-
-  syncHistoryVoidDeletion(h, true, book);
-  saveState(targetBook);
 
   renderOrders();
   if (targetBook === activeBook) screens.updateDash();
@@ -435,7 +428,7 @@ export function reapplyOne(id) {
   if (!history) { showToast('Applied order history not found', 'warn'); return; }
   const newPrice = o.price != null ? Number(o.price) : (history.price != null ? Number(history.price) : (Number(book.listPrice) || 0));
   const newQty = Number(history.qty) || Number(o.qty) || 1;
-  Object.assign(history, {
+  const receipt = {
     price: newPrice,
     subtotal: Number(o.subtotal || 0) || 0,
     discountCode: o.discountCode || '',
@@ -446,16 +439,37 @@ export function reapplyOne(id) {
     shippingPaid: Number(o.shippingPaid || 0) || 0,
     taxPaid: Number(o.taxPaid || 0) || 0,
     totalPaid: Number(o.totalPaid || 0) || 0
-  });
+  };
   // Revenue follows the corrected price, worked out from the history as every
   // load does, rather than nudged by the difference.
-  recomputeAfters(state, book);
-  saveState(targetBook);
-  syncToSheets({ type: 'order', book: book.title, date: history.date, num: history.num, chan: 'Website', qty: history.qty, price: history.price, total: history.qty * history.price, stockAfter: history.after, notes: 'Big Cartel', sheetsId: history.sheetsId, currency: getBookCurrencyCode(book) });
-  if (history.shippingPaid > 0) syncToSheets(shippingPurchaseRowPayload(book, getBookCurrencyCode(book), history));
+  changeBook(targetBook, 'Website order corrected from its receipt', () => {
+    Object.assign(history, receipt);
+    sendWebsiteSaleRows(book, history, 'Big Cartel');
+  });
   renderOrders();
   screens.updateDash();
   showToast(`✓ ${o.orderNum} updated with receipt totals`, 'ok');
+}
+
+/** A website sale's rows for the Google Sheet: the order, and the postage its customer paid. */
+function sendWebsiteSaleRows(book, sale, notes = sale.notes) {
+  const currency = getBookCurrencyCode(book);
+  sendRow(() => ({ type: 'order', book: book.title, date: sale.date, num: sale.num, chan: 'Website', qty: sale.qty, price: sale.price, total: sale.qty * sale.price, stockAfter: sale.after, notes, sheetsId: sale.sheetsId, currency }));
+  if (sale.shippingPaid > 0) sendRow(() => shippingPurchaseRowPayload(book, currency, sale));
+}
+
+/**
+ * The shared sale step moves stock, revenue and the Website totals and writes
+ * the row. An older order lands in date order, so its Stock After is its own.
+ */
+function recordWebsiteSale(bookId, sale, orderId = '') {
+  return changeBook(bookId, 'Website order recorded', (s, book) => {
+    if (orderId) (s.doneIds ||= []).push(orderId);
+    // A shop order came in on its own; the publisher didn't type it in.
+    const entry = addSaleToState(s, book, { chan: 'Website', enteredBy: 'Website', stamp: false, ...sale });
+    sendWebsiteSaleRows(book, entry);
+    return entry;
+  }).result;
 }
 
 // Shared by applyOne() and commitRecoveredWebsiteOrder(): both record the
@@ -485,8 +499,6 @@ export function applyOne(id, { deferRender = false } = {}) {
   if (!targetState || !targetBk) { showToast('Cannot find book for this order', 'err'); return; }
   // Use target book's price if not on order
   const price = o.price ?? targetBk.listPrice;
-  if (!targetState.doneIds) targetState.doneIds = [];
-  targetState.doneIds.push(id);
   const extra = {
     shipName: o.shipName || o.customer || '', shipEmail: o.email || '',
     shipAddr1: o.shipAddr1 || '', shipAddr2: o.shipAddr2 || '',
@@ -502,31 +514,20 @@ export function applyOne(id, { deferRender = false } = {}) {
     totalPaid: Number(o.totalPaid || 0) || 0,
     discountSource: o.discountSource || ''
   };
-  // The shared sale step moves stock, revenue and the Website totals and
-  // writes the row. Deterministic id derived from the Big Cartel order number
-  // so the same import on a different device produces the same id (no
-  // duplicate rows).
-  const entry = addSaleToState(targetState, targetBk, {
-    num: o.orderNum, chan: 'Website', qty: o.qty, price, notes: 'Big Cartel',
-    // A shop order came in on its own; the publisher didn't type it in.
-    enteredBy: 'Website',
+  // Deterministic id derived from the Big Cartel order number so the same
+  // import on a different device produces the same id (no duplicate rows).
+  recordWebsiteSale(targetBook, {
+    num: o.orderNum, qty: o.qty, price, notes: 'Big Cartel',
     date: (o.date && o.date !== '—') ? o.date : today(),
     sheetsId: 'bc-' + String(o.orderNum).replace(/^#/, '').replace(/[^A-Za-z0-9-]/g, ''),
-    extra, stamp: false,
-  });
-  // An older order lands in date order, so its Stock After is its own.
-  recomputeAfters(targetState, targetBk);
+    extra,
+  }, id);
   // Save scan memory — record this order num as seen
   const mem = getScanMemory();
   recordOrderNumApplied(mem, o.orderNum, { touchLastScan: true });
   saveScanMemory(mem);
-  syncToSheets({ type: 'order', book: targetBk.title, date: entry.date, num: o.orderNum, chan: 'Website', qty: o.qty, price, total: o.qty * price, stockAfter: entry.after, notes: entry.notes, sheetsId: entry.sheetsId, currency: getBookCurrencyCode(targetBk) });
-  if (entry.shippingPaid > 0) {
-    syncToSheets(shippingPurchaseRowPayload(targetBk, getBookCurrencyCode(targetBk), entry));
-  }
   addLog('log-web', `✓ ${o.orderNum} (${targetBk.title}): -${o.qty} → ${targetState.stock} remaining`, 'ok');
   if (targetState.stock <= targetBk.threshold) addLog('log-web', `⚠ ${targetBk.title} below threshold!`, 'warn');
-  saveState(targetBook);
   if (!deferRender) {
     renderOrders();
     if (targetBook === activeBook) screens.updateDash();
@@ -557,8 +558,7 @@ export function commitRecoveredWebsiteOrder(bookId, form, buildEntry) {
   // stock, revenue and the Website totals and writes the row, in date order.
   const { num, notes, date, sheetsId, chan: _chan, qty: _qty, price: _price, after: _after, ...extra } =
     buildEntry({ stockAfter: Math.max(0, targetState.stock - qty) });
-  const entry = addSaleToState(targetState, targetBook, { num, chan: 'Website', qty, price, notes, enteredBy: 'Website', date, sheetsId, extra, stamp: false });
-  recomputeAfters(targetState, targetBook);
+  const entry = recordWebsiteSale(bookId, { num, qty, price, notes, date, sheetsId, extra });
 
   // Record the number as seen so a later Gmail scan that finally turns up the
   // original confirmation email doesn't offer it as a new order to apply.
@@ -566,18 +566,8 @@ export function commitRecoveredWebsiteOrder(bookId, form, buildEntry) {
   recordOrderNumApplied(mem, entry.num);
   saveScanMemory(mem);
 
-  syncToSheets({
-    type: 'order', book: targetBook.title, date: entry.date, num: entry.num, chan: 'Website',
-    qty, price, total: qty * price, stockAfter: entry.after, notes: entry.notes,
-    sheetsId: entry.sheetsId, currency: getBookCurrencyCode(targetBook),
-  });
-  if (entry.shippingPaid > 0) {
-    syncToSheets(shippingPurchaseRowPayload(targetBook, getBookCurrencyCode(targetBook), entry));
-  }
-
   addLog('log-web', `✓ ${entry.num} (${targetBook.title}) recovered from postage: -${qty} → ${targetState.stock} remaining`, 'ok');
   if (targetState.stock <= targetBook.threshold) addLog('log-web', `⚠ ${targetBook.title} below threshold!`, 'warn');
-  saveState(bookId);
   return entry;
 }
 

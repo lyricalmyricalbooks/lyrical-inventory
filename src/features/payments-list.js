@@ -3,7 +3,7 @@
 // What a payment is, and writing its sale, is in stripe-payments.js.
 import { BOOKS, BOOK_LIST, activeBook, states } from '../core/store.js';
 import { moneyLinkHtml } from './money-links.js';
-import { voidHistEntry } from './sales-ledger.js';
+import { voidSale } from '../actions/sales-ledger.js';
 import { recordReadyStripeSales, renderStripePaidNotifyToggle, stripeSaleAutoEnabled } from './stripe-auto-sales.js';
 import { _stripeFmtMoney } from './stripe-fees.js';
 import {
@@ -23,7 +23,6 @@ import { on } from '../lib/actions.js';
 import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { renderAll, switchBook, switchTab } from '../core/navigation.js';
 import { isAuthor } from '../core/session.js';
-import { saveState } from '../core/book-saves.js';
 import { showToast } from '../lib/toast.js';
 import { getReconMemory, saveReconMemory } from '../core/stripe-memory.js';
 import { getInvoiceSettings } from '../core/invoice-records.js';
@@ -855,10 +854,9 @@ async function reconcileUndo(idSafe) {
   const touched = new Set();
   rows.forEach(({ bookId, h }) => {
     if (!BOOKS[bookId]) return;
-    voidHistEntry(states[bookId], BOOKS[bookId], h);
+    voidSale(bookId, h);
     touched.add(bookId);
   });
-  touched.forEach(bookId => saveState(bookId));
   delete mem.recorded[p.id];
   _reconConfirmedNow.delete(p.id);
   mem.reopened[p.id] = true;

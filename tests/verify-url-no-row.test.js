@@ -9,16 +9,18 @@ import { loadApp } from './helpers/load-app.js';
 const URL = 'https://script.google.com/macros/s/abc/exec';
 let app;
 let bridge;
+let queue;
 beforeAll(async () => {
   app = await loadApp({ storage: { 'lm-sheets-url': URL } });
   bridge = await import('../src/features/sheets-bridge.js');
+  queue = await import('../src/core/sheet-queue.js');
 }, 30000);
 
 function press(fetchImpl) {
   const fetchMock = vi.fn(fetchImpl);
   vi.stubGlobal('fetch', fetchMock);
-  const before = bridge._sheetsQueue.length;
-  return app.window.verifyUrl().then(() => ({ fetchMock, added: bridge._sheetsQueue.length - before }));
+  const before = queue._sheetsQueue.length;
+  return app.window.verifyUrl().then(() => ({ fetchMock, added: queue._sheetsQueue.length - before }));
 }
 
 describe('Verify URL', () => {

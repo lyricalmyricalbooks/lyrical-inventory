@@ -15,8 +15,7 @@ import { renderCurrent } from '../core/navigation.js';
 import { $ } from '../lib/dom.js';
 import { isAuthor, isPublisherSession } from '../core/session.js';
 import { isTestBook } from '../lib/test-book.js';
-import { recomputeAfters } from '../core/recompute.js';
-import { saveState } from '../core/book-saves.js';
+import { changeBook } from '../actions/change-book.js';
 import { showToast } from '../lib/toast.js';
 import { updateModalAccentPreview } from '../lib/accent-preview.js';
 import { syncCatalog } from '../core/catalogue-refresh.js';
@@ -475,16 +474,13 @@ async function saveBookFromModal() {
 
   const inputAuthorStock = parseInt($('nb-author-stock')?.value, 10);
   if (Number.isFinite(inputAuthorStock) && inputAuthorStock >= 0) {
-    states[id].authorStock = inputAuthorStock;
-    await saveState(id);
+    await changeBook(id, 'Copies with the author set', (s) => { s.authorStock = inputAuthorStock; }).saved;
   }
 
   if (currencyResult) {
-    applyCurrencyResult(currencyResult, book, states[id]);
     // Rollups (revenue, chStats) are re-derived from the now-converted prices,
     // so the headline figures agree with the individual rows.
-    recomputeAfters(states[id], book);
-    await saveState(id);
+    await changeBook(id, 'Book restated in another currency', (s) => { applyCurrencyResult(currencyResult, book, s); }).saved;
   }
   if (moveTier) applyBreakEvenTierMove(book.profitTiers, tierMove);
   // Re-adding a previously-deleted default removes it from the tombstone list.

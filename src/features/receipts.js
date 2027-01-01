@@ -41,7 +41,7 @@ import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { switchTab } from '../core/navigation.js';
 import { $ } from '../lib/dom.js';
 import { isAuthor } from '../core/session.js';
-import { saveState } from '../core/book-saves.js';
+import { changeBook } from '../actions/change-book.js';
 import { sheetsUrl } from '../core/sheet-address.js';
 import { showToast } from '../lib/toast.js';
 import { _emailBodyToReceiptFile } from './email-parts.js';
@@ -239,8 +239,7 @@ function receiptFinderDependencies() {
           enteredBy: 'Bank Check',
         };
         if (cur === 'CAD') entry.baseAmount = amt;
-        st.expenses.push(entry);
-        await saveState(targetBook);
+        await changeBook(targetBook, 'Expense added from the bank', () => { st.expenses.push(entry); }).saved;
         return entry;
       }
       TAX_CENTER.businessExpenses = TAX_CENTER.businessExpenses || [];
@@ -268,15 +267,8 @@ function receiptFinderDependencies() {
         }
       }
       for (const [bid, st] of Object.entries(states || {})) {
-        if (!st?.expenses?.length) continue;
-        let changedBook = false;
-        for (let i = st.expenses.length - 1; i >= 0; i--) {
-          if (st.expenses[i]?.bankLine === bankLine) {
-            st.expenses.splice(i, 1);
-            changedBook = true;
-          }
-        }
-        if (changedBook) await saveState(bid);
+        if (!st?.expenses?.some(e => e?.bankLine === bankLine)) continue;
+        await changeBook(bid, 'Bank expense taken out', () => { st.expenses = st.expenses.filter(e => e?.bankLine !== bankLine); }).saved;
       }
     },
     fileBankIncome: ({ bankLine, date, amount, desc, cat, account }) => {
@@ -446,9 +438,13 @@ function bankCostRow({ expenseId, bookId, bankLine }) {
 /** Sets a cost's receipt files (and `fields`) and saves; put back as it was when the save fails. */
 async function saveCostReceipts({ row, book }, refs, fields = {}) {
   const before = { ...row };
-  writeReceiptRefs(row, refs);
-  for (const [key, value] of Object.entries(fields)) { if (value === undefined) delete row[key]; else row[key] = value; }
-  const saved = await (book ? saveState(book) : saveTaxCenter());
+  const write = () => {
+    writeReceiptRefs(row, refs);
+    for (const [key, value] of Object.entries(fields)) { if (value === undefined) delete row[key]; else row[key] = value; }
+  };
+  if (!book) write();
+  /** @type {any} */
+  const saved = await (book ? changeBook(book, 'Receipts changed on a cost', write).saved : saveTaxCenter());
   if (saved !== false) { if (!book) renderTaxCenter(); return true; }
   for (const key of Object.keys(row)) if (!(key in before)) delete row[key];
   Object.assign(row, before);

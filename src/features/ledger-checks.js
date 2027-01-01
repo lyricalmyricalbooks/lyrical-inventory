@@ -9,7 +9,7 @@
 // Missing Costs cards (ids start "ledger-", so they never collide), which is
 // why "Show them again" on either list restores both.
 
-import { BOOKS, states, withActiveBook } from '../core/store.js';
+import { BOOKS, states } from '../core/store.js';
 import { runLedgerChecks, foldFields, quietKey } from '../lib/ledger-checks.js';
 import { gapNoteState, snoozeUntil, DEFAULT_SNOOZE_DAYS } from '../lib/deduction-gaps.js';
 import { registerActions } from '../lib/actions.js';
@@ -20,7 +20,8 @@ import { moneyLinkHtml, bankSnapshot } from './money-links.js';
 import { renderTaxCenter, taxCentre } from './taxcentre-door.js';
 import { _setExpenseAmount } from './tax-records.js';
 import { receipts } from './receipts-door.js';
-import { voidHistEntry, unvoidHistEntry } from './sales-ledger.js';
+import { changeBook } from '../actions/change-book.js';
+import { unvoidSale, voidSale } from '../actions/sales-ledger.js';
 import { expensesRepaidBySettlement } from '../lib/receipt-storage.js';
 import '../styles/pages/ledger-checks.css';
 import { today } from '../lib/calendar-day.js';
@@ -29,7 +30,6 @@ import { healExpenseRates } from '../core/missing-rates.js';
 import { $ } from '../lib/dom.js';
 import { isAuthor } from '../core/session.js';
 import { showToast } from '../lib/toast.js';
-import { saveState } from '../core/book-saves.js';
 import { screens } from '../core/screens.js';
 
 /** Groups the filter row offers, and the kinds in each. */
@@ -434,15 +434,14 @@ function findingById(id) {
  * `undo` puts everything back, offered on a bar above the list.
  */
 let _undo = null;
-async function commit({ message, undo = null, books = [] }) {
-  _undo = undo ? { message, undo, books } : null;
+async function commit({ message, undo = null, inBook = false }) {
+  _undo = undo ? { message, undo, inBook } : null;
   rerender();
   try { renderTaxCenter(); } catch { /* screen not drawn */ }
   if (!undo) showToast(message, 'ok', 2800);
-  books.forEach(id => { try { saveState(id); } catch (e) { console.error('Could not save the book', e); } });
   // _fbSaveSettings shows its own warning when the upload fails; the change
   // stays on this device either way, as everywhere else in the Tax Centre.
-  if (!books.length) {
+  if (!inBook) {
     try { await saveTaxCenter(); } catch (e) { console.error('Could not save that', e); }
   }
   return true;
@@ -453,11 +452,10 @@ async function undoLast() {
   _undo = null;
   if (!u) { rerender(); return; }
   u.undo();
-  (u.books || []).forEach(id => { try { saveState(id); } catch (e) { console.error('Could not save the book', e); } });
   rerender();
   try { renderTaxCenter(); } catch { /* screen not drawn */ }
   showToast('Put back as it was', 'ok', 2400);
-  if (!u.books?.length) {
+  if (!u.inBook) {
     try { await saveTaxCenter(); } catch (e) { console.error('Could not save the undo', e); }
   }
 }
@@ -576,11 +574,12 @@ async function removeCopy(id, { asked = false } = {}) {
   }
   const { list, at } = bookExpenseAt(drop.bookId, drop.id);
   if (at === -1) { rerender(); return; }
-  const [row] = list.splice(at, 1);
+  const row = list[at];
+  changeBook(drop.bookId, 'Copy of an expense removed', () => { list.splice(at, 1); });
   return commit({
     message: `Removed the copy of ${row.desc || 'that cost'} from ${BOOKS[drop.bookId]?.title || 'the book'}.`,
-    undo: () => { const l = bookExpenseAt(drop.bookId, '').list; l.splice(Math.min(at, l.length), 0, row); },
-    books: [drop.bookId],
+    undo: () => changeBook(drop.bookId, 'Copy of an expense put back', (s) => { const l = (s.expenses ||= []); l.splice(Math.min(at, l.length), 0, row); }),
+    inBook: true,
   });
 }
 
@@ -603,12 +602,11 @@ async function voidExtraSale(id) {
     { title: 'Void the extra sale', okLabel: 'Void it', danger: true },
   );
   if (!ok) return;
-  withActiveBook(r.bookId, () => voidHistEntry(states[r.bookId], book, h));
-  h.voidedReason = 'A copy, voided from Checks';
+  voidSale(r.bookId, h, { voidedReason: 'A copy, voided from Checks' });
   await commit({
     message: `Voided the extra ${book.title || ''} sale.`.replace('  ', ' '),
-    undo: () => { withActiveBook(r.bookId, () => unvoidHistEntry(states[r.bookId], book, h)); delete h.voidedReason; },
-    books: [r.bookId],
+    undo: () => unvoidSale(r.bookId, h),
+    inBook: true,
   });
 }
 

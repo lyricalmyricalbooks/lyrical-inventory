@@ -24,7 +24,7 @@ import { normalizeShippingOrderNumber, writeShippingLink } from '../lib/shipping
 import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
 import { isAuthor } from '../core/session.js';
-import { saveState } from '../core/book-saves.js';
+import { changeBook } from '../actions/change-book.js';
 import { showToast } from '../lib/toast.js';
 import { screens } from '../core/screens.js';
 import { persistShippingOriginFromForm, shippingFormFingerprint } from './ship-form-values.js';
@@ -240,21 +240,23 @@ async function applyChitChatsShipment(shipment, account, orderNumber = '') {
   if (['voided', 'canceled'].includes(shipment.status)) {
     const voidedFor = found || (existing.shippingOrderNumber ? findOrderAcrossBooks(normalizeShippingOrderNumber(existing.shippingOrderNumber)) : null);
     const labelTracking = expense.trackingNumber || shipment.id;
-    if (voidedFor && String(voidedFor.entry.trackingNumber || '').trim()
-      && unshipOrderForRefund(voidedFor.entry, labelTracking)) {
-      await saveState(voidedFor.bookId);
-    }
+    if (voidedFor && String(voidedFor.entry.trackingNumber || '').trim()) await unshipRefunded(voidedFor, labelTracking);
   }
   if (found && !['voided', 'canceled'].includes(shipment.status) && refundState(existing, expenses) === 'none') {
     const oldTracking = String(found.entry.trackingNumber || '');
     if (!oldTracking || oldTracking === expense.trackingNumber) {
-      found.entry.shipped = true; found.entry.shippedDate ||= shipment.ship_date || today();
-      found.entry.trackingNumber = expense.trackingNumber || shipment.id; found.entry.carrier = 'chitchats';
-      if (!expense.amountUnknown) found.entry.postagePaid = expense.amount;
-      await saveState(found.bookId);
+      await changeBook(found.bookId, 'Order sent with Chit Chats', () => {
+        found.entry.shipped = true; found.entry.shippedDate ||= shipment.ship_date || today();
+        found.entry.trackingNumber = expense.trackingNumber || shipment.id; found.entry.carrier = 'chitchats';
+        if (!expense.amountUnknown) found.entry.postagePaid = expense.amount;
+      }).saved;
     }
   }
 }
+
+/** The order goes back in the to-ship pile, when it was this label that sent it. */
+const unshipRefunded = ({ bookId, entry }, tracking) =>
+  changeBook(bookId, 'Label refunded', () => ({ ok: unshipOrderForRefund(entry, tracking) })).saved;
 
 async function finishChitChatsPurchase(shipment, account) {
   const state = readChitChatsState(account);
@@ -420,7 +422,7 @@ export async function requestChitChatsRefundHandler(expense, { asked = false } =
     saveChitChatsState(account, state);
     await deleteCachedLabelPdf(`chitchats:${account.isTest ? 'test:' : ''}${account.clientId}:${expense.ccShipmentId}`).catch(() => {});
     const found = findOrderAcrossBooks(expense.shippingOrderNumber);
-    if (found && unshipOrderForRefund(found.entry, expense.trackingNumber || expense.ccShipmentId)) await saveState(found.bookId);
+    if (found) await unshipRefunded(found, expense.trackingNumber || expense.ccShipmentId);
     await saveTaxCenter(); screens.renderHist(); renderTaxCenter(); screens.renderShippingAnalysisHub();
     renderChitChatsPortal('✓ Refund requested. Confirm Refund arrived only after the credit appears in Chit Chats.');
     return { ok: true };

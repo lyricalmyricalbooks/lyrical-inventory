@@ -22,7 +22,7 @@ import { updateDash } from '../features/dashboard.js';
 import { openFairKitModal } from '../features/fair-setup.js';
 import { remindInvoiceFromList } from '../features/payment-reminders.js';
 import { saveReceiptBestEffort } from '../features/receipts-door.js';
-import { postToSheets } from '../features/sheets-bridge.js';
+import { postToSheets } from '../core/sheet-queue.js';
 import { openSyncClashes } from '../features/sync-review.js';
 import { openEditBookField, openTodoItem } from '../features/todo-actions.js';
 import { TEST_PROFILE_ACTIVE } from '../test-profile-boot.js';

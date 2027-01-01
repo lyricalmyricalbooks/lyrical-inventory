@@ -1,8 +1,9 @@
 // Card sales whose money went back: refunds and disputes read from Stripe,
 // raised once each, and the publisher's one-tap reversal with its Undo. The
 // background check (stripe-watch.js) finds them; nothing is reversed by itself.
-import { BOOKS, states, withActiveBook } from '../core/store.js';
-import { unvoidHistEntry, voidHistEntry } from './sales-ledger.js';
+import { BOOKS, states } from '../core/store.js';
+import { changeBook } from '../actions/change-book.js';
+import { unvoidSale, voidSale } from '../actions/sales-ledger.js';
 import { dismissAppAlert, pushAppAlert } from '../lib/app-alert.js';
 import { localDay } from '../lib/calendar-day.js';
 import { fmtD } from '../lib/money.js';
@@ -10,7 +11,6 @@ import { STORE_REVERSAL_PENDING_KEY } from '../lib/store-reversals.js';
 import { readStoredList } from '../lib/stored-list.js';
 import { describeDisputes, describeRefunds, disputesToRaise, refundsToRaise } from '../lib/stripe-sale-autorecord.js';
 import { SYNC_TONES } from '../lib/sync-status.js';
-import { saveState } from '../core/book-saves.js';
 import { showToast } from '../lib/toast.js';
 import { getReconStripeKey } from '../core/stripe-memory.js';
 import { _stripeMinorToMajor } from '../lib/invoice-payments.js';
@@ -136,12 +136,10 @@ function findStripeSaleRow(bookId, sheetsId) {
 function raiseDisputedStripeSales(signals) {
   const found = disputesToRaise(signals, stripeRecordedSales());
   if (!found.length) return;
-  const touched = new Set();
   found.forEach(item => {
     const row = findStripeSaleRow(item.bookId, item.sheetsId);
-    if (row) { row.disputeNoted = item.disputeId || 'disputed'; touched.add(item.bookId); }
+    if (row) changeBook(item.bookId, 'Dispute noted', () => { row.disputeNoted = item.disputeId || 'disputed'; });
   });
-  touched.forEach(bookId => saveState(bookId));
   const said = describeDisputes(found, ms => fmtD(localDay(ms)));
   if (!said.count) return;
   pushAppAlert({
@@ -158,19 +156,16 @@ function raiseDisputedStripeSales(signals) {
 function raiseRefundedStripeSales(signals) {
   const found = refundsToRaise(signals, stripeRecordedSales());
   if (!found.length) return;
-  const touched = new Set();
   found.forEach(item => {
     const row = findStripeSaleRow(item.bookId, item.sheetsId);
     // Marked on the row itself, so it is raised once — on this device and on
     // any other that syncs the book — rather than on every five-minute poll.
-    if (row) {
+    if (row) changeBook(item.bookId, 'Refund noted', () => {
       row.refundNoted = item.refundId || 'refunded';
       // A partial refund is remembered so a later one that completes it can still be raised.
       if (item.full) { delete row.refundPartial; delete row.refundedSoFar; } else { row.refundPartial = true; row.refundedSoFar = Number(item.refunded) || 0; }
-      touched.add(item.bookId);
-    }
+    });
   });
-  touched.forEach(bookId => saveState(bookId));
 
   const pending = readPendingRefundReversals();
   found.filter(item => item.full).forEach(item => {
@@ -216,21 +211,15 @@ let _lastReversal = [];
 function reverseSalesWithUndo(items, reason) {
   let reversed = 0;
   let copies = 0;
-  const touched = new Set();
   const done = [];
   (items || []).forEach(item => {
-    const st = states[item.bookId];
-    const book = BOOKS[item.bookId];
     const row = findStripeSaleRow(item.bookId, item.sheetsId);
-    if (!st || !book || !row || row.voided) return;
-    withActiveBook(item.bookId, () => voidHistEntry(st, book, row));
-    row.voidedReason = reason;
+    if (!BOOKS[item.bookId] || !row || row.voided) return;
+    voidSale(item.bookId, row, { voidedReason: reason });
     reversed++;
     copies += Number(row.qty) || 0;
-    touched.add(item.bookId);
     done.push({ bookId: item.bookId, sheetsId: item.sheetsId });
   });
-  touched.forEach(bookId => saveState(bookId));
   if (!reversed) { showToast('Those sales were already reversed', 'warn'); return; }
   _lastReversal = done;
   screens.renderHist();
@@ -252,17 +241,12 @@ function undoLastReversalFromAlert(event) {
   const rows = _lastReversal;
   _lastReversal = [];
   let restored = 0;
-  const touched = new Set();
   rows.forEach(item => {
-    const st = states[item.bookId];
-    const book = BOOKS[item.bookId];
     const row = findStripeSaleRow(item.bookId, item.sheetsId);
-    if (!st || !book || !row || !row.voided) return;
-    withActiveBook(item.bookId, () => unvoidHistEntry(st, book, row));
+    if (!BOOKS[item.bookId] || !row || !row.voided) return;
+    unvoidSale(item.bookId, row);
     restored++;
-    touched.add(item.bookId);
   });
-  touched.forEach(bookId => saveState(bookId));
   if (!restored) { showToast('Nothing to undo', 'warn'); return; }
   screens.renderHist();
   screens.updateDash();

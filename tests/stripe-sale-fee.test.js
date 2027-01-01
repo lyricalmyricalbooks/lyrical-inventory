@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
-  backfillSaleFees, bookFeeTotals, feeFromBalanceTransaction, splitFee, withSaleFee,
+  bookFeeTotals, feeFromBalanceTransaction, saleFeesToFill, splitFee, withSaleFee,
 } from '../src/lib/stripe-sale-fee.js';
+
+/** What the app does with the fees found: put each on its sale. */
+const backfillSaleFees = (states, payments) => {
+  const found = saleFeesToFill(states, payments);
+  found.forEach(({ entry, payment }) => { entry.payment = payment; });
+  return [...new Set(found.map(({ bookId }) => bookId))];
+};
 
 describe('the Stripe fee kept on each card sale', () => {
   it('reads the fee and its currency from the balance transaction', () => {

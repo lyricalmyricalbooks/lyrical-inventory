@@ -1,10 +1,10 @@
 // Bringing in sales from a spreadsheet: read the file, settle its dates, show what is new, record it, and take it back if it was wrong.
-import { saveState } from '../core/book-saves.js';
-import { recomputeAfters } from '../core/recompute.js';
 import { isAuthor } from '../core/session.js';
 import { activeBook, getBook, getState } from '../core/store.js';
-import { addSaleToState, unvoidHistEntry, voidHistEntry } from './sales-ledger.js';
-import { orderRowPayload, syncBatchToSheets } from './sheets-bridge.js';
+import { changeBook } from '../actions/change-book.js';
+import { addSaleToState, unvoidSale, voidSale } from '../actions/sales-ledger.js';
+import { syncBatchToSheets } from '../core/sheet-queue.js';
+import { orderRowPayload } from './sheets-bridge.js';
 import { calls, exposeToPage } from '../lib/actions.js';
 import { today } from '../lib/calendar-day.js';
 import { csvToObjects } from '../lib/csv.js';
@@ -245,35 +245,37 @@ export function confirmImport() {
   let imported = 0, skipped = 0, refunded = 0;
   const added = [];
 
-  // Refunds first: each voids its sale the way the Void button does, marked
-  // with this import so undoing the import brings the sale back.
-  _importRefundNums.forEach(num => {
-    const rows = s.hist.filter(h => !h.voided && String(h.num) === num);
-    if (rows.some(h => h.artistSettlementId || h.webOrderId)) return;
-    rows.forEach(h => {
-      voidHistEntry(s, book, h, { recompute: false });
-      h.voidedReason = 'Refunded (spreadsheet import)';
-      h.refundedByImport = importExtra.importId;
-      h.refundedByImportAt = importExtra.importedAt;
-      h.refundedByImportName = importExtra.importName;
-      refunded++;
+  // The whole file goes in, or none of it.
+  changeBook(activeBook, 'Sales imported', () => {
+    // Refunds first: each voids its sale the way the Void button does, marked
+    // with this import so undoing the import brings the sale back.
+    _importRefundNums.forEach(num => {
+      const rows = s.hist.filter(h => !h.voided && String(h.num) === num);
+      if (rows.some(h => h.artistSettlementId || h.webOrderId)) return;
+      rows.forEach(h => {
+        voidSale(activeBook, h, {
+          voidedReason: 'Refunded (spreadsheet import)',
+          refundedByImport: importExtra.importId,
+          refundedByImportAt: importExtra.importedAt,
+          refundedByImportName: importExtra.importName,
+        });
+        refunded++;
+      });
+    });
+
+    // Add in reverse so newest ends up at top after unshift
+    [..._importRows].reverse().forEach(r => {
+      if (existingNums.has(r.num)) { skipped++; return; } // skip duplicates
+      existingNums.add(r.num); // also catches repeats inside the same file
+      // The shared sale step gives each row an id of its own, so the sheet row
+      // can be updated or removed later. These used to arrive with none and were
+      // never sent: they only reached the sheet through Sync all data, which
+      // appended them again on every press.
+      added.push(addSaleToState(s, book, { num: r.num, chan: r.chan, qty: r.qty, price: r.price, notes: r.notes, date: r.date, stamp: false, extra: importExtra }));
+      imported++;
     });
   });
 
-  // Add in reverse so newest ends up at top after unshift
-  [..._importRows].reverse().forEach(r => {
-    if (existingNums.has(r.num)) { skipped++; return; } // skip duplicates
-    existingNums.add(r.num); // also catches repeats inside the same file
-    // The shared sale step gives each row an id of its own, so the sheet row
-    // can be updated or removed later. These used to arrive with none and were
-    // never sent: they only reached the sheet through Sync all data, which
-    // appended them again on every press.
-    added.push(addSaleToState(s, book, { num: r.num, chan: r.chan, qty: r.qty, price: r.price, notes: r.notes, date: r.date, stamp: false, extra: importExtra }));
-    imported++;
-  });
-
-  recomputeAfters(s, book);
-  saveState(activeBook);
   if (added.length) {
     const nativeCur = normalizeCurrencyCode(getBookCurrencyCode(book), 'CAD');
     syncBatchToSheets(added.map(h => orderRowPayload(book, nativeCur, h)), `${book.title} · imported orders`);
@@ -296,7 +298,7 @@ export function confirmImport() {
 // removed), so it can still be brought back row by row. Rows already paid out
 // in an author settlement are left alone and counted.
 export async function undoImport(importId) {
-  const s = getState(), book = getBook();
+  const bookId = activeBook, s = getState();
   const rows = (s.hist || []).filter(h => h.importId === importId && !h.voided);
   // Sales this import voided as refunded. A file of only refunds adds no rows,
   // and it still has to be undoable.
@@ -315,19 +317,16 @@ export async function undoImport(importId) {
   if (refundedRows.length) parts.push(`${refundedRows.length} sale${refundedRows.length === 1 ? '' : 's'} it marked as refunded will count again.`);
   const ok = await confirmDialog(parts.join(' '), { title: `Undo this import${name}?`, okLabel: 'Undo import', danger: true });
   if (!ok) return;
-  undoable.forEach(h => {
-    voidHistEntry(s, book, h, { recompute: false });
-    h.voidedReason = 'Import undone';
+  changeBook(bookId, 'Import undone', () => {
+    undoable.forEach(h => voidSale(bookId, h, { voidedReason: 'Import undone' }));
+    // Sales this import voided as refunded count again.
+    refundedRows.forEach(h => {
+      unvoidSale(bookId, h);
+      delete h.refundedByImport;
+      delete h.refundedByImportAt;
+      delete h.refundedByImportName;
+    });
   });
-  // Sales this import voided as refunded count again.
-  refundedRows.forEach(h => {
-    unvoidHistEntry(s, book, h);
-    delete h.refundedByImport;
-    delete h.refundedByImportAt;
-    delete h.refundedByImportName;
-  });
-  recomputeAfters(s, book);
-  saveState(activeBook);
   screens.renderHist();
   screens.updateDash();
   showToast(`Import undone: ${undoable.length} order${undoable.length === 1 ? '' : 's'} voided${refundedRows.length ? `, ${refundedRows.length} refunded sale${refundedRows.length === 1 ? '' : 's'} restored` : ''}${locked.length ? `. ${locked.length} in an author settlement or matched to a website order ${locked.length === 1 ? 'was' : 'were'} kept` : ''}.`, locked.length ? 'warn' : 'ok', 5000);

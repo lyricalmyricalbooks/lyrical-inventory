@@ -17,7 +17,8 @@ const __dirname = path.dirname(__filename);
 // The Sheets bridge moved out of main.js into src/features/sheets-bridge.js;
 // these checks follow it there.
 const mainJs = (fs.readFileSync(path.resolve(__dirname, '../src/features/sheets-connection.js'), 'utf8')
-  + fs.readFileSync(path.resolve(__dirname, '../src/features/sheets-bridge.js'), 'utf8'));
+  + fs.readFileSync(path.resolve(__dirname, '../src/features/sheets-bridge.js'), 'utf8')
+  + fs.readFileSync(path.resolve(__dirname, '../src/core/sheet-queue.js'), 'utf8'));
 const codeGs = fs.readFileSync(path.resolve(__dirname, '../apps-script/Code.gs'), 'utf8');
 
 describe('sheet row classification', () => {
@@ -138,7 +139,7 @@ describe('chronological ordering of sheet rows', () => {
   });
 });
 
-describe('Sheets delivery queue (features/sheets-bridge.js)', () => {
+describe('Sheets delivery queue (core/sheet-queue.js)', () => {
   it('labels queued rows through the shared classifier, not an order/else ternary', () => {
     expect(mainJs).toContain("from '../lib/sheet-sync.js'");
     expect(mainJs).toContain('const typeLabel = sheetLogLabel(payload);');
@@ -170,7 +171,7 @@ describe('Sheets delivery queue (features/sheets-bridge.js)', () => {
   });
 
   it('persists the queue and log without ever throwing', () => {
-    const persist = mainJs.match(/function persistSheetsQueue\(\)[\s\S]+?\nfunction persistSheetsLog\(\)[\s\S]+?\n\}/);
+    const persist = mainJs.match(/function persistSheetsQueue\(\)[\s\S]+?\n(?:export )?function persistSheetsLog\(\)[\s\S]+?\n\}/);
     expect(persist).not.toBeNull();
     // A full localStorage used to throw out of the delivery loop before it
     // could release its lock, stopping Sheets syncing for the whole session.

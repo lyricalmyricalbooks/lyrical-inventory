@@ -1,3 +1,4 @@
+import { changeStandIn } from './helpers/change-stand-in.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { SHIPPING_WINDOW_NAMES } from '../src/lib/lazy-screen-names.js';
 import fs from 'node:fs';
@@ -588,6 +589,7 @@ function buildLedgerVerifier({ fetchImpl, states, saveState = vi.fn(async () => 
       'ledgerOrderAddress',
       'findLedgerOrder',
       'fetchShippoAddressVerification',
+      'checkOrderAddress',
       'verifyOrderAddressRecord',
       'verifyLedgerOrderAddress',
       'batchVerifyLedgerAddresses',
@@ -598,7 +600,7 @@ function buildLedgerVerifier({ fetchImpl, states, saveState = vi.fn(async () => 
       $: (id) => document.getElementById(id),
       fetch: fetchImpl,
       states,
-      saveState,
+      ...changeStandIn({ states, saveState }),
       confirmDialog,
       TAX_CENTER: { settings: { shippoKey: 'shippo_test_token' } },
       showToast: (message, type = 'ok') => { toasts.push({ message, type }); },

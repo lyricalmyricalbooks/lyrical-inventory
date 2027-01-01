@@ -14,11 +14,11 @@ let pending = [];   // held until the database is ready (start-up errors)
 let sending = false;
 
 /** What the app knows about itself. Handed over at start-up, so this file needs nothing from it. */
-let describe = { role: () => undefined, book: () => '' };
+let describe = { role: () => undefined, book: () => '', changes: () => '' };
 
-/** @param {{ role: () => string | undefined, book: () => string | null }} app */
+/** @param {{ role: () => string | undefined, book: () => string | null, changes?: () => string }} app `changes` is what was last done to a book, in words */
 export function describeAppInErrors(app) {
-  describe = app;
+  describe = { changes: () => '', ...app };
 }
 
 const signature = (entry) => [entry.kind, entry.message, entry.source, entry.line].join('|');
@@ -53,7 +53,7 @@ export function reportClientError(kind, message, extra = {}) {
     const entry = {
       kind,
       message: String(message ?? 'unknown').slice(0, 500),
-      stack: String(extra.stack || '').slice(0, 2000),
+      stack: [field(() => describe.changes() && `After: ${describe.changes()}`, ''), String(extra.stack || '')].filter(Boolean).join('\n').slice(0, 2000),
       source: String(extra.source || '').slice(0, 300),
       line: Number(extra.line) || 0,
       // Enough to act on, without book data, customer details or anything else private.

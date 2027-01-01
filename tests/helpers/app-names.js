@@ -21,7 +21,7 @@ import * as catalogueRefresh from '../../src/core/catalogue-refresh.js';
 import * as editEntry from '../../src/features/edit-entry.js';
 import * as historyPage from '../../src/features/history-page.js';
 import * as receiptsDoor from '../../src/features/receipts-door.js';
-import * as salesLedger from '../../src/features/sales-ledger.js';
+import * as salesLedger from '../../src/actions/sales-ledger.js';
 import * as shippingDoor from '../../src/features/shipping-door.js';
 import * as taxCentreDoor from '../../src/features/taxcentre-door.js';
 import * as websiteOrders from '../../src/features/website-orders.js';

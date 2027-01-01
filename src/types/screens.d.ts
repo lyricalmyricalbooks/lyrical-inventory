@@ -26,6 +26,9 @@ export interface Screens {
   renderProfitSettings: typeof import('../features/profit-settings.js').renderProfitSettings;
   renderReviewInbox: typeof import('../features/review-inbox.js').renderReviewInbox;
   refreshSettingsHome: typeof import('../features/settings-home.js').refreshSettingsHome;
+  pruneScope: typeof import('../features/sheets-bridge.js').pruneScope;
+  renderSheetsLog: typeof import('../features/sheets-bridge.js').renderSheetsLog;
+  updateBulkProgress: typeof import('../features/sheets-bridge.js').updateBulkProgress;
   checkSheetsVersion: typeof import('../features/sheets-connection.js').checkSheetsVersion;
   sweepStripeInvoicePayments: typeof import('../features/stripe-watch.js').sweepStripeInvoicePayments;
   openSyncClashes: typeof import('../features/sync-review.js').openSyncClashes;

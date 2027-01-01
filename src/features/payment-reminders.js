@@ -19,7 +19,7 @@ import { SYNC_TONES } from '../lib/sync-status.js';
 import { startWatch } from '../lib/watch-schedule.js';
 import { on } from '../lib/actions.js';
 import { $ } from '../lib/dom.js';
-import { saveState } from '../core/book-saves.js';
+import { changeBook } from '../actions/change-book.js';
 import { sheetsUrl } from '../core/sheet-address.js';
 import { showToast } from '../lib/toast.js';
 import { isTestBookId } from '../core/test-books.js';
@@ -135,9 +135,10 @@ async function sendInvoiceReminder(inv, bookId, { kind = 'auto', message = '' } 
   if (!to) return { ok: false, error: 'no email address' };
 
   const entry = { at: Date.now(), kind, to, status: 'sending', error: '' };
-  inv.reminders = Array.isArray(inv.reminders) ? inv.reminders : [];
-  inv.reminders.push(entry);
-  saveState(bookId);
+  changeBook(bookId, 'Reminder going out', () => {
+    inv.reminders = Array.isArray(inv.reminders) ? inv.reminders : [];
+    inv.reminders.push(entry);
+  });
 
   const settings = getInvoiceSettings();
   // Built before the email copy, so the copy can say "I've attached the
@@ -154,15 +155,13 @@ async function sendInvoiceReminder(inv, bookId, { kind = 'auto', message = '' } 
 
   try {
     await sendSingleEmailViaBackend(to, mail.subject, mail.text, settings.email || '', mail.html, null, false, attachment ? [attachment] : null);
-    entry.status = 'sent';
+    changeBook(bookId, 'Reminder sent', () => { entry.status = 'sent'; });
     bumpReminderDayCount(1);
-    saveState(bookId);
     return { ok: true };
   } catch (error) {
-    entry.status = 'failed';
-    entry.error = String((error && error.message) || error || 'send failed').slice(0, 200);
-    saveState(bookId);
-    return { ok: false, error: entry.error };
+    const why = String((error && error.message) || error || 'send failed').slice(0, 200);
+    changeBook(bookId, 'Reminder not sent', () => { entry.status = 'failed'; entry.error = why; });
+    return { ok: false, error: why };
   }
 }
 
@@ -523,9 +522,9 @@ async function remindInvoiceFromList(id) {
  * and everybody else should carry on being chased.
  */
 function holdInvoiceReminders(inv, bookId, day) {
-  inv.remindAfter = day;
+  const { saved } = changeBook(bookId, 'Reminders held', () => { inv.remindAfter = day; });
   screens.renderInvoices();
-  return saveState(bookId);
+  return saved;
 }
 async function snoozeInvoiceFromView() {
   if (!currentViewInvoiceId) return;

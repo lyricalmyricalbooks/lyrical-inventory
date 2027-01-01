@@ -29,11 +29,11 @@ import { browserWatchState, dueForCheck, effectiveInterval, startWatch } from '.
 import { today } from '../lib/calendar-day.js';
 import { switchBook, switchTab } from '../core/navigation.js';
 import { isAuthor } from '../core/session.js';
-import { saveState } from '../core/book-saves.js';
+import { changeBook } from '../actions/change-book.js';
 import { showToast } from '../lib/toast.js';
 import { getReconMemory, getReconStripeKey, saveReconMemory } from '../core/stripe-memory.js';
 import { invoiceHome } from '../core/invoice-records.js';
-import { applyInvoicePaid } from './invoice-paid.js';
+import { applyInvoicePaid } from '../actions/invoice-paid.js';
 import { screens } from '../core/screens.js';
 
 // ─── Consignment invoices that settle themselves ──────────────────────────
@@ -126,13 +126,9 @@ function markRefundedPartPayment(chargeId) {
   const id = String(chargeId || '').trim();
   if (!id) return;
   for (const bookId of Object.keys(states)) {
-    let changed = false;
-    (states[bookId].invoices || []).forEach(inv => {
-      (Array.isArray(inv?.stripePartPayments) ? inv.stripePartPayments : []).forEach(p => {
-        if (p && String(p.chargeId || '').trim() === id && !p.refunded) { p.refunded = true; changed = true; }
-      });
-    });
-    if (changed) saveState(bookId);
+    const parts = (states[bookId].invoices || []).flatMap(inv => (Array.isArray(inv?.stripePartPayments) ? inv.stripePartPayments : []))
+      .filter(p => p && String(p.chargeId || '').trim() === id && !p.refunded);
+    if (parts.length) changeBook(bookId, 'Part payment refunded', () => { parts.forEach(p => { p.refunded = true; }); });
   }
 }
 
@@ -315,9 +311,10 @@ async function sweepStripeInvoicePayments({ force = false } = {}) {
         // without a record the next poll would rediscover it and re-raise a card
         // she had just dismissed, every five minutes, forever.
         if (partPaymentAlreadyNoted(inv, payment.id)) continue;
-        if (!Array.isArray(inv.stripePartPayments)) inv.stripePartPayments = [];
-        inv.stripePartPayments.push(buildPartPaymentNote({ payment, judged }));
-        saveState(c.bookId);
+        changeBook(c.bookId, 'Part payment noted on an invoice', () => {
+          if (!Array.isArray(inv.stripePartPayments)) inv.stripePartPayments = [];
+          inv.stripePartPayments.push(buildPartPaymentNote({ payment, judged }));
+        });
         touchedBooks.add(c.bookId);
         attention++;
         if (!first) first = inv.id;

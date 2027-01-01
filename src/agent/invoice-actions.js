@@ -9,21 +9,17 @@ import { localDayPlus, today } from '../lib/calendar-day.js';
 import { billToPayload, BILL_TO_PERSON, BILL_TO_STORE, computeInvoiceTotals, deriveInvoiceBookIds } from '../lib/invoices.js';
 import { consignmentSaleLine, finishSnapshot, paymentSnapshot, reversePayment, unbilledSales } from '../lib/invoice-actions.js';
 import { consignmentPaymentRecord } from '../lib/consignment-fx.js';
-import { consignmentSyncPayload } from '../lib/consignment.js';
 import { getBookCurrencyCode, getSym, roundCents } from '../lib/money.js';
-import { hasBackend } from '../lib/cloud-api.js';
 import {
   attachStripeLink, bumpInvoiceSeq, dropInvoice, emailInvoice, invoicePaymentTarget, linkInvoiceSales, nextInvoiceNumber,
-  recordInvoicePayment, renderInvoices, wantsStripeLink,
+  renderInvoices, wantsStripeLink,
 } from '../features/invoices.js';
-import { syncToSheets } from '../features/sheets-bridge.js';
 import { fetchHistoricalRate, fetchLiveRate } from '../core/exchange-rates.js';
-import { saveState } from '../core/book-saves.js';
-import { sheetsUrl } from '../core/sheet-address.js';
+import { changeBook } from '../actions/change-book.js';
 import { renderHist } from '../features/history-page.js';
 import { getInvoiceSettings, invoiceHome } from '../core/invoice-records.js';
 import { ledgerById } from '../core/store-ledger.js';
-import { deactivateStripePaymentLink } from '../features/invoice-paid.js';
+import { deactivateStripePaymentLink, recordInvoicePayment, sendShopSaleRow } from '../actions/invoice-paid.js';
 
 function repaint() {
   for (const fn of [renderInvoices, renderStores, renderLedger, renderHist, updateDash]) {
@@ -85,7 +81,7 @@ export function createInvoice(bookId, { storeId, billTo, items, totals, dueDate,
 }
 
 function fileInvoice(bookId, to, { items, totals, dueDate, notes = '' }) {
-  const { s, book } = bookState(bookId);
+  const { book } = bookState(bookId);
   const num = nextInvoiceNumber([bookId]);
   const currency = getBookCurrencyCode(book);
   const payload = {
@@ -107,11 +103,11 @@ function fileInvoice(bookId, to, { items, totals, dueDate, notes = '' }) {
     updatedAt: Date.now(),
   };
   payload.bookIds = deriveInvoiceBookIds(payload, bookId, Object.values(BOOKS));
-  s.invoices = s.invoices || [];
-  s.invoices.push(payload);
-  bumpInvoiceSeq(s, book, num);
-  linkInvoiceSales(s, book, payload);
-  saveState(bookId);
+  changeBook(bookId, 'Invoice made', (s) => {
+    (s.invoices ||= []).push(payload);
+    bumpInvoiceSeq(s, book, num);
+    linkInvoiceSales(s, book, payload);
+  });
   repaint();
   return { invoice: payload, link: payLink(payload) };
 }
@@ -124,16 +120,17 @@ export function reviseInvoice(bookId, invoiceId, fields) {
   const { s } = bookState(bookId);
   const inv = s.invoices.find((i) => i.id === invoiceId);
   const before = inv.total;
-  // What it never had is taken off again when a change is undone.
-  for (const [k, v] of Object.entries(fields)) if (v === null) delete inv[k]; else inv[k] = v;
-  inv.updatedAt = Date.now();
-  if (inv.total !== before && inv.stripe) {
+  const needsNewLink = changeBook(bookId, 'Invoice changed', () => {
+    // What it never had is taken off again when a change is undone.
+    for (const [k, v] of Object.entries(fields)) if (v === null) delete inv[k]; else inv[k] = v;
+    inv.updatedAt = Date.now();
+    if (inv.total === before || !inv.stripe) return false;
     deactivateStripePaymentLink(inv.stripe.paymentLinkId);
     if (inv.paymentLink === inv.stripe.url) inv.paymentLink = '';
     delete inv.stripe;
-    payLink(inv);
-  }
-  saveState(bookId);
+    return true;
+  }).result;
+  if (needsNewLink) payLink(inv);
   repaint();
   return inv;
 }
@@ -154,9 +151,7 @@ export function madeInvoiceBlock(made) {
 export function removeMadeInvoice(made) {
   const block = madeInvoiceBlock(made);
   if (block) throw Error(block);
-  const { s, book } = bookState(made.bookId);
-  dropInvoice(s, book, s.invoices.find((i) => i.id === made.invoiceId));
-  saveState(made.bookId);
+  changeBook(made.bookId, 'Invoice taken back', (s, book) => dropInvoice(s, book, s.invoices.find((i) => i.id === made.invoiceId)));
   repaint();
 }
 
@@ -214,20 +209,17 @@ export function payInvoice(invoiceId, { amount, currency, date, rate, method }) 
 }
 
 export function undoPayment(snap) {
-  const { s, book } = bookState(snap.bookId);
-  const changed = reversePayment(s, snap);
-  const inv = s.invoices.find((i) => i.id === snap.invoiceId);
-  // Paying it switched the Stripe link off for good, so a dead one is not left on the invoice.
-  if (snap.stripeLink && inv.stripe?.url === snap.stripeLink) {
-    delete inv.stripe;
-    if (inv.paymentLink === snap.stripeLink) inv.paymentLink = '';
-  }
-  saveState(snap.bookId);
-  if (hasBackend('sheets', sheetsUrl)) {
-    for (const e of changed) if (e.sheetsId) {
-      try { syncToSheets(consignmentSyncPayload(book, e)); } catch (err) { console.error(err); }
+  bookState(snap.bookId);
+  changeBook(snap.bookId, 'Invoice payment taken back', (s, book) => {
+    const changed = reversePayment(s, snap);
+    const inv = s.invoices.find((i) => i.id === snap.invoiceId);
+    // Paying it switched the Stripe link off for good, so a dead one is not left on the invoice.
+    if (snap.stripeLink && inv.stripe?.url === snap.stripeLink) {
+      delete inv.stripe;
+      if (inv.paymentLink === snap.stripeLink) inv.paymentLink = '';
     }
-  }
+    for (const e of changed) sendShopSaleRow(book, e);
+  });
   repaint();
 }
 

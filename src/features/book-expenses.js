@@ -7,7 +7,8 @@ import { getBookCurrencyCode, putCurrencyFirst, setSelectCurrency, fmt, fmtD, no
 import { storageRead } from '../lib/safe-storage.js';
 import { escapeHtml } from '../lib/html.js';
 import { confirmDialog } from '../lib/modal.js';
-import { syncToSheets, notifyPublisherSubmission } from './sheets-bridge.js';
+import { syncToSheets } from '../core/sheet-queue.js';
+import { notifyPublisherSubmission } from './sheets-bridge.js';
 import { expenseTotalsCopy, expenseLedgerTotals, totalsByCurrency } from '../lib/expense-totals.js';
 import { followableUrl } from '../lib/receipt-links.js';
 import { receiptLinkLabel, MAX_RECEIPT_PICKS } from '../lib/receipt-picks.js';
@@ -29,7 +30,7 @@ import { _fxRateCache, fetchLiveRate } from '../core/exchange-rates.js';
 import { TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
 import { showToast } from '../lib/toast.js';
-import { saveState } from '../core/book-saves.js';
+import { changeBook } from '../actions/change-book.js';
 import { isAuthor } from '../core/session.js';
 import { screens } from '../core/screens.js';
 
@@ -185,12 +186,11 @@ async function voidExpense(id) {
  * `sheetsId` also removes a Google Sheet row this device has not tracked yet.
  */
 async function removeBookExpense(bookId, id, { sheetsId } = {}) {
-  const s = states[bookId];
-  if (!s) return;
-  s.expenses = (s.expenses || []).filter(e => e.id !== id);
+  if (!states[bookId]) return;
+  const { saved } = changeBook(bookId, 'Expense removed', (s) => { s.expenses = (s.expenses || []).filter(e => e.id !== id); });
   if (bookId === activeBook) renderExpenses();
   screens.updateDash();
-  await saveState(bookId);
+  await saved;
   if (sheetsId) await syncToSheets({ action: 'delete', type: 'expense', book: BOOKS[bookId]?.title, sheetsId });
 }
 

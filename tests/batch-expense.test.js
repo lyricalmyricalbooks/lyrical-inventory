@@ -1,3 +1,4 @@
+import { changeStandIn } from './helpers/change-stand-in.js';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -106,7 +107,7 @@ function harness({
 
       // ── persistence & network
       saveTaxCenter: async () => { saved.taxCenter++; },
-      saveState: async () => { saved.state++; },
+      ...changeStandIn({ states: { bk1: bookState }, saveState: async () => { saved.state++; } }),
       saveReceiptBestEffort: saveReceipt,
       uploadReceiptToCloud: uploadCloud,
       notifyPublisherSubmission: async (kind, data, summary) => notified.push({ kind, data, summary }),

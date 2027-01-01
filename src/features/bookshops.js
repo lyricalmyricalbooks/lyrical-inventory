@@ -6,7 +6,7 @@
 // are in consignment-moves.js.
 import { activeBook, BOOK_LIST, getBook, getState, states } from '../core/store.js';
 import { moveHtml, personHtml, storeBarHtml } from './bento.js';
-import { shipToStore } from './consignment-moves.js';
+import { shipToStore, shipToStores } from '../actions/consignment-moves.js';
 import { storeStepsHtml } from './store-next-step.js';
 import { collectUniqueConsignmentStores, storeBalanceComparison, storeBalanceSlug } from '../lib/consignment.js';
 import { storeSaleCurrency } from '../lib/consignment-fx.js';
@@ -18,7 +18,7 @@ import { foldFooterActions } from '../lib/phone-layout.js';
 import { now, on } from '../lib/actions.js';
 import { today } from '../lib/calendar-day.js';
 import { $ } from '../lib/dom.js';
-import { saveState } from '../core/book-saves.js';
+import { changeBook } from '../actions/change-book.js';
 import { showToast } from '../lib/toast.js';
 import { shopBoxes } from '../core/lazy-screens.js';
 import { storeById } from '../core/store-ledger.js';
@@ -181,10 +181,11 @@ export function addStore() {
     { id: 'ns-rate', test: v => { if (v.trim() === '') return true; const n = parseFloat(v); return !isNaN(n) && n >= 0 && n <= 100; }, msg: 'Commission must be between 0 and 100' },
   ])) return;
   const name = $('ns-name').value.trim();
-  getState().stores.push({ id: Date.now(), name, contact: $('ns-contact').value.trim(), email: $('ns-email').value.trim(), phone: $('ns-phone').value.trim(), address: $('ns-address').value.trim(), city: $('ns-city').value.trim(), region: $('ns-region').value.trim(), postal: $('ns-postal').value.trim(), country: $('ns-country').value.trim(), website: $('ns-website').value.trim(), terms: $('ns-terms').value.trim(), rate: (() => { const r = parseFloat($('ns-rate').value); return Number.isFinite(r) ? r : 40; })(), notes: $('ns-notes').value.trim(), sent: 0, sold: 0, returned: 0, outstanding: 0, amountOwed: 0 });
+  const store = { id: Date.now(), name, contact: $('ns-contact').value.trim(), email: $('ns-email').value.trim(), phone: $('ns-phone').value.trim(), address: $('ns-address').value.trim(), city: $('ns-city').value.trim(), region: $('ns-region').value.trim(), postal: $('ns-postal').value.trim(), country: $('ns-country').value.trim(), website: $('ns-website').value.trim(), terms: $('ns-terms').value.trim(), rate: (() => { const r = parseFloat($('ns-rate').value); return Number.isFinite(r) ? r : 40; })(), notes: $('ns-notes').value.trim(), sent: 0, sold: 0, returned: 0, outstanding: 0, amountOwed: 0 };
+  changeBook(activeBook, 'Shop added', (s) => { s.stores.push(store); });
   closeM('add-store');
   clearAddStoreForm();
-  renderStores(); screens.updateDash(); saveState(activeBook); showToast('✓ Store added');
+  renderStores(); screens.updateDash(); showToast('✓ Store added');
 }
 export function renderStores() {
   const s = getState(), el = $('stores-list'), book = getBook(), cur = book.currency;
@@ -330,8 +331,8 @@ export function setStoresPhoneFilter(key) {
 }
 export async function removeStore(id) {
   if (!(await confirmDialog('Remove this store?', { okLabel: 'Remove', danger: true }))) return;
-  getState().stores = getState().stores.filter(s => s.id !== id);
-  renderStores(); screens.updateDash(); saveState(activeBook);
+  changeBook(activeBook, 'Shop removed', (s) => { s.stores = s.stores.filter(x => x.id !== id); });
+  renderStores(); screens.updateDash();
 }
 export function openEditStore(id) { activeId = id; const st = storeById(id); if (!st) return; $('es-name').value = st.name; $('es-contact').value = st.contact || ''; $('es-email').value = st.email || ''; $('es-phone').value = st.phone || ''; $('es-address').value = st.address || ''; $('es-city').value = st.city || ''; $('es-region').value = st.region || ''; $('es-postal').value = st.postal || ''; $('es-country').value = st.country || ''; $('es-website').value = st.website || ''; $('es-terms').value = st.terms || ''; $('es-rate').value = st.rate; $('es-notes').value = st.notes || ''; { const bookCode = getBookCurrencyCode(getBook()); fillConsignCurrencySelect($('es-currency'), bookCode, storeSaleCurrency(st, bookCode, [bookCode, ...PICKER_CURRENCIES])); } openM('edit-store'); }
 export function confirmEditStore() {
@@ -341,9 +342,11 @@ export function confirmEditStore() {
     { id: 'es-rate', test: v => { if (v.trim() === '') return true; const n = parseFloat(v); return !isNaN(n) && n >= 0 && n <= 100; }, msg: 'Commission must be between 0 and 100' },
   ])) return;
   const name = $('es-name').value.trim();
-  st.name = name; st.contact = $('es-contact').value.trim(); st.email = $('es-email').value.trim(); st.phone = $('es-phone').value.trim(); st.address = $('es-address').value.trim(); st.city = $('es-city').value.trim(); st.region = $('es-region').value.trim(); st.postal = $('es-postal').value.trim(); st.country = $('es-country').value.trim(); st.website = $('es-website').value.trim(); st.terms = $('es-terms').value.trim(); { const r = parseFloat($('es-rate').value); if (Number.isFinite(r)) st.rate = r; } st.notes = $('es-notes').value.trim();
+    changeBook(activeBook, 'Shop details changed', () => {
+    st.name = name; st.contact = $('es-contact').value.trim(); st.email = $('es-email').value.trim(); st.phone = $('es-phone').value.trim(); st.address = $('es-address').value.trim(); st.city = $('es-city').value.trim(); st.region = $('es-region').value.trim(); st.postal = $('es-postal').value.trim(); st.country = $('es-country').value.trim(); st.website = $('es-website').value.trim(); st.terms = $('es-terms').value.trim(); { const r = parseFloat($('es-rate').value); if (Number.isFinite(r)) st.rate = r; } st.notes = $('es-notes').value.trim();
   { const bookCode = getBookCurrencyCode(getBook()), code = $('es-currency') ? $('es-currency').value : ''; if (code && code !== bookCode) st.currency = code; else delete st.currency; }
-  closeM('edit-store'); renderStores(); screens.updateDash(); saveState(activeBook); showToast('✓ Store updated');
+  });
+  closeM('edit-store'); renderStores(); screens.updateDash(); showToast('✓ Store updated');
 }
 export function openSend(id) { activeId = id; const st = storeById(id); $('send-sname').textContent = st.name; $('send-rate').value = st.rate; openM('send-books'); updateSendPreview(); }
 // One line above the buttons saying what the send will move, so a wrong count
@@ -443,9 +446,7 @@ export function confirmBulkSend() {
   if (!picks.length) { showToast('Select at least one store and a quantity', 'warn'); return; }
   const totalQty = picks.reduce((a, p) => a + p.qty, 0);
   if (totalQty > s.stock) { showToast(`Only ${s.stock} in stock — you selected ${totalQty}`, 'err'); return; }
-  picks.forEach((p, i) => {
-    shipToStore(activeBook, p.st.id, { qty: p.qty, rate: overrideRate !== null ? overrideRate : p.st.rate, date, notes, id: Date.now() + i, save: false });
-  });
-  closeM('bulk-send'); renderStores(); screens.renderLedger(); screens.updateDash(); saveState(activeBook);
+  shipToStores(activeBook, picks.map(p => ({ storeId: p.st.id, qty: p.qty, rate: overrideRate !== null ? overrideRate : p.st.rate, date, notes })));
+  closeM('bulk-send'); renderStores(); screens.renderLedger(); screens.updateDash();
   showToast(`✓ Sent ${totalQty} book${totalQty > 1 ? 's' : ''} to ${picks.length} store${picks.length > 1 ? 's' : ''}`);
 }

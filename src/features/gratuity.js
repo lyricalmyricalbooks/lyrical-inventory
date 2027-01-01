@@ -1,8 +1,8 @@
 // Gifted copies: logging one, and filling in the cost of gifts logged before costs were kept.
-import { saveState } from '../core/book-saves.js';
+import { changeBook } from '../actions/change-book.js';
 import { resolveExpenseRate } from '../core/exchange-rates.js';
 import { activeBook, getBook, getState, states } from '../core/store.js';
-import { recordGratuity } from './sales-ledger.js';
+import { recordGratuity } from '../actions/sales-ledger.js';
 import { exposeToPage } from '../lib/actions.js';
 import { addLog, withButtonLoading } from '../lib/busy-button.js';
 import { today } from '../lib/calendar-day.js';
@@ -69,7 +69,7 @@ export async function submitGratuity(ev) {
     const expenseIt = $('g-expense-cb') && $('g-expense-cb').checked;
     const expenseEach = expenseIt ? (parseFloat($('g-exp-val').value) || 0) : 0;
     // The save itself (stock, history row, optional expense, Sheet row) is
-    // recordGratuity in features/sales-ledger.js, shared with Quick log.
+    // recordGratuity in actions/sales-ledger.js, shared with Quick log.
     const bookId = activeBook;
     const done = await recordGratuity(bookId, { qty, ref, notes, date, gratSource, expenseEach });
     if (!done.ok) { showToast('⚠ Not enough stock on hand', 'warn'); return; }
@@ -94,10 +94,10 @@ export async function submitGratuity(ev) {
 }
 
 async function backfillGratuityExpenses() {
+  const bookId = activeBook;
   const book = getBook();
   const s = getState();
   if (!s.hist) return;
-  if (!s.expenses) s.expenses = [];
 
   const unitCost = (book.productionCost || 0) / (book.maxPrint || 1);
   if (unitCost <= 0) {
@@ -105,14 +105,15 @@ async function backfillGratuityExpenses() {
     return;
   }
 
-  let added = 0;
-  let patched = 0;
+  // Every rate is looked up first, then all of them are written in one change.
+  const missing = [];
+  const unpriced = [];
   // find all gratuities in history
   const gratuities = s.hist.filter(h => h.gratuity && !h.voided);
 
   const currency = getBookCurrencyCode(book);
   for (const h of gratuities) {
-    const existing = s.expenses.find(e => e.ref === h.num || (e.date === h.date && e.desc.includes(h.notes || 'Gifted')));
+    const existing = [...(s.expenses || []), ...missing].find(e => e.ref === h.num || (e.date === h.date && e.desc.includes(h.notes || 'Gifted')));
     if (existing && existing.currency) continue;
     const amount = Number(h.qty) * unitCost;
     // Each gift's own date's rate; none to hand leaves the CAD value empty and
@@ -122,15 +123,10 @@ async function backfillGratuityExpenses() {
     const fxFlag = cadRate ? {} : { fxMissing: true };
 
     if (existing) {
-      existing.currency = currency;
-      existing.origAmount = amount;
-      existing.origCurrency = currency;
-      existing.baseAmount = baseAmount;
-      Object.assign(existing, fxFlag);
-      patched++;
+      unpriced.push({ existing, fields: { currency, origAmount: amount, origCurrency: currency, baseAmount, ...fxFlag } });
     } else {
-      s.expenses.push({
-        id: Date.now() + Math.floor(Math.random() * 1000) + added,
+      missing.push({
+        id: Date.now() + Math.floor(Math.random() * 1000) + missing.length,
         desc: `Gratuity: ${h.notes || 'Gifted copy'}`,
         cat: 'Marketing & Advertising',
         amount: amount,
@@ -144,16 +140,18 @@ async function backfillGratuityExpenses() {
         received: false,
         gratuity: true
       });
-      added++;
     }
   }
 
+  const added = missing.length, patched = unpriced.length;
   if (added > 0 || patched > 0) {
-    // sort expenses to keep newest first
-    s.expenses.sort((a, b) => b.id - a.id);
+    changeBook(bookId, 'Gifted copies added to expenses', (now) => {
+      unpriced.forEach(({ existing, fields }) => Object.assign(existing, fields));
+      // sort expenses to keep newest first
+      now.expenses = [...(now.expenses || []), ...missing].sort((a, b) => b.id - a.id);
+    });
     screens.renderExpenses();
     screens.updateDash();
-    saveState(activeBook);
     renderTaxCenter();
     showToast(`✓ Backfilled ${added} and fixed ${patched} past gratuity expenses`);
   } else {

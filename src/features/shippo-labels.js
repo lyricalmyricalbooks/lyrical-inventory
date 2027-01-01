@@ -1,7 +1,6 @@
 // Buying a label through Shippo and recording it on the order and in expenses.
 // Buying spends real money: one purchase at a time, and never a second label
 // for an order without asking.
-import { states } from '../core/store.js';
 import { readShippoCustomsValue, resolveShippoIncoterm } from './customs.js';
 import { getShippingReconciliationOrders } from './shipping-orders.js';
 import { ensureDestinationVerified } from './address-check.js';
@@ -28,11 +27,11 @@ import { _fxRateCache, fetchHistoricalRate, fetchLiveRate } from '../core/exchan
 import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
 import { normalizeCountryCode } from '../lib/countries.js';
-import { saveState } from '../core/book-saves.js';
+import { changeOrders } from '../actions/change-orders.js';
 import { showToast } from '../lib/toast.js';
 import { screens } from '../core/screens.js';
 import { shippingFormFingerprint } from './ship-form-values.js';
-import { allOrderHistory } from '../core/order-lookup.js';
+import { allOrderHistory, orderLines } from '../core/order-lookup.js';
 import { renderTaxCenter } from './taxcentre-door.js';
 
 // Shippo weighs a customs line as quantity x net_weight and rejects the whole
@@ -588,38 +587,23 @@ async function recordShippoTransactionResult({ data, provider, serviceName, amou
 
   // Auto-mark the order as Shipped, in every book that sold an item on it.
   const selectedOrderNumber = normalizeShippingOrderNumber(orderNumber);
-  const matchingOrders = [];
-  if (selectedOrderNumber) {
-    for (const [bookId, st] of Object.entries(states)) {
-      for (const entry of (st?.hist || [])) {
-        if (!entry?.voided && normalizeShippingOrderNumber(entry?.num) === selectedOrderNumber) {
-          matchingOrders.push({ bookId, entry });
-        }
-      }
-    }
-  }
+  const matchingOrders = orderLines(selectedOrderNumber);
   if (matchingOrders.length && isReturn) {
-    const touched = new Set();
-    for (const { bookId, entry } of matchingOrders) {
-      entry.returnTrackingNumber = trackingNumber || '';
-      entry.returnLabelDate = today();
-      if (shippoCarrierToken(provider)) entry.returnCarrier = shippoCarrierToken(provider);
-      touched.add(bookId);
-    }
-    await Promise.all([...touched].map(bookId => saveState(bookId).catch(e => console.warn('Shippo return saveState failed', bookId, e))));
+    await changeOrders(matchingOrders, 'Return label bought', (sale) => {
+      sale.returnTrackingNumber = trackingNumber || '';
+      sale.returnLabelDate = today();
+      if (shippoCarrierToken(provider)) sale.returnCarrier = shippoCarrierToken(provider);
+    }).catch(e => console.warn('Saving the return label on its order failed', e));
     screens.renderHist();
   } else if (matchingOrders.length) {
-    const touched = new Set();
-    for (const { bookId, entry } of matchingOrders) {
-      entry.shipped = true;
-      entry.shippedDate = today();
-      entry.trackingNumber = trackingNumber || '';
-      if (shippoCarrierToken(provider)) entry.shippoCarrier = shippoCarrierToken(provider);
-      if (isShippoTestKey(shippoKey)) entry.trackingSimulated = true;
-      else delete entry.trackingSimulated;
-      touched.add(bookId);
-    }
-    await Promise.all([...touched].map(bookId => saveState(bookId).catch(e => console.warn('Shippo saveState failed', bookId, e))));
+    await changeOrders(matchingOrders, 'Order sent with Shippo', (sale) => {
+      sale.shipped = true;
+      sale.shippedDate = today();
+      sale.trackingNumber = trackingNumber || '';
+      if (shippoCarrierToken(provider)) sale.shippoCarrier = shippoCarrierToken(provider);
+      if (isShippoTestKey(shippoKey)) sale.trackingSimulated = true;
+      else delete sale.trackingSimulated;
+    }).catch(e => console.warn('Saving the label on its order failed', e));
     screens.renderHist();
     if (String(currency || '').toUpperCase() === 'CAD') {
       checkNewPostageLosses({ justBought: { num: selectedOrderNumber, postage: Number(amount) || 0 } });

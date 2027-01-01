@@ -49,6 +49,7 @@ vi.mock('../src/features/sheets-simulator.js', () => ({ simulatePostToSheets: as
 // A fresh copy per test: the bridge remembers what the deployment can do for
 // the rest of a session, and each test sets up its own deployment.
 let bridge;
+let queue;
 
 let gs;
 let deployment; // what the fake deployment advertises
@@ -71,13 +72,13 @@ function routeFetchToAppsScript() {
 
 // Deliver everything queued, the way the app's retry loop eventually would.
 async function drainQueue() {
-  for (let i = 0; i < 400 && bridge._sheetsQueue.length; i++) {
-    const head = bridge._sheetsQueue[0];
+  for (let i = 0; i < 400 && queue._sheetsQueue.length; i++) {
+    const head = queue._sheetsQueue[0];
     if (head) head.nextTryAt = 0;
-    await bridge._processQueue();
+    await queue._processQueue();
     await new Promise(r => setTimeout(r, 0));
   }
-  expect(bridge._sheetsQueue.length, 'queue should drain').toBe(0);
+  expect(queue._sheetsQueue.length, 'queue should drain').toBe(0);
 }
 
 const ids = (tab) => gs.ss.dataRows(tab).map(r => r[0]).sort();
@@ -91,6 +92,9 @@ beforeEach(async () => {
   app.unsent.clear();
   vi.resetModules();
   bridge = await import('../src/features/sheets-bridge.js');
+  queue = await import('../src/core/sheet-queue.js');
+  // app/screens.js does this when the app starts.
+  (await import('../src/core/screens.js')).offerScreens(bridge);
   for (const k of Object.keys(app.BOOKS)) delete app.BOOKS[k];
   for (const k of Object.keys(app.states)) delete app.states[k];
   app.BOOKS.zine = { id: 'zine', title: 'Night Zine', currency: 'CA$', accent: '#aa3344', maxPrint: 100 };
@@ -181,7 +185,7 @@ describe('Sync all data makes the sheet match the app', () => {
     await bridge.pushAllToSheets({ skipConfirm: true });
     // Before the queue drains, a new sale is recorded and written live.
     app.states.zine.hist.push(sale({ num: '#1003', sheetsId: 'evt-s3' }));
-    bridge.syncToSheets({ type: 'order', book: 'Night Zine', date: '2026-09-04', num: '#1003', chan: 'Fair', qty: 1, price: 30, total: 30, currency: 'CAD', sheetsId: 'evt-s3' });
+    queue.syncToSheets({ type: 'order', book: 'Night Zine', date: '2026-09-04', num: '#1003', chan: 'Fair', qty: 1, price: 30, total: 30, currency: 'CAD', sheetsId: 'evt-s3' });
     await drainQueue();
     expect(ids('Night Zine')).toEqual(['evt-s1', 'evt-s3']);
   });
@@ -190,7 +194,7 @@ describe('Sync all data makes the sheet match the app', () => {
     app.states.zine.hist.push(sale());
     gs.post({ eventId: 'evt-gone', action: 'add', payload: { action: 'add', type: 'order', book: 'Night Zine', date: '2026-09-01', num: '#0', qty: 1, price: 1, total: 1, currency: 'CAD', sheetsId: 'evt-gone' } });
     await bridge.pushAllToSheets({ skipConfirm: true });
-    const prune = bridge._sheetsQueue.find(i => i.payload && i.payload.action === 'prune');
+    const prune = queue._sheetsQueue.find(i => i.payload && i.payload.action === 'prune');
     expect(prune).toBeTruthy();
     prune.queuedAt = Date.now() - 16 * 60 * 1000;
     await drainQueue();
@@ -223,7 +227,7 @@ describe('Sync all data makes the sheet match the app', () => {
     app.states.zine.hist.push(sale());
     app.states.zine.expenses.push({ id: 501, desc: 'Paper', cat: 'Printing', amount: 120, currency: 'CAD', date: '2026-08-20' });
     await bridge.pushAllToSheets({ skipConfirm: true });
-    expect(bridge._sheetsQueue.some(i => i.payload && i.payload.action === 'prune')).toBe(false);
+    expect(queue._sheetsQueue.some(i => i.payload && i.payload.action === 'prune')).toBe(false);
     await drainQueue();
     expect(ids('Night Zine')).toEqual(['evt-s1']);
   });
@@ -426,7 +430,7 @@ describe('v57: duplicates, renames, speed and the last-sync line', () => {
     deployment = (caps) => { const c = { ...caps }; delete c.renameBook; return c; };
     gs.post({ eventId: 'a', action: 'add', payload: order() });
     await bridge.queueSheetsRename('Night Zine', 'New Title');
-    expect(bridge._sheetsQueue).toHaveLength(0);
+    expect(queue._sheetsQueue).toHaveLength(0);
   });
 
   it('lays out the summary once, then only updates its numbers', () => {
@@ -454,7 +458,7 @@ describe('v57: duplicates, renames, speed and the last-sync line', () => {
   });
 
   it('the app marks a write as deferrable only while another waits behind it', async () => {
-    for (const n of [1, 2, 3]) bridge.syncToSheets(order({ sheetsId: 'evt-q' + n, num: '#' + n }));
+    for (const n of [1, 2, 3]) queue.syncToSheets(order({ sheetsId: 'evt-q' + n, num: '#' + n }));
     await drainQueue();
     const posts = globalThis.fetch.mock.calls
       .filter(([, init]) => init && init.method === 'POST')

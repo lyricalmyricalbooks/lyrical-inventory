@@ -96,7 +96,7 @@ describe('a comp is recorded as a gratuity', () => {
     await p;
     await app.settle();
     expect(state().expenses).toHaveLength(0);
-    const { unvoidHistEntry } = await import('../src/features/sales-ledger.js');
+    const { unvoidHistEntry } = await import('../src/actions/sales-ledger.js');
     unvoidHistEntry(state(), app.main.BOOKS[HARBOUR], h);
     expect(state().expenses).toHaveLength(1);
     expect(state().expenses[0].ref).toBe(h.num);

@@ -10,7 +10,7 @@ import { isWebsiteFulfilled } from '../lib/website-link.js';
 import { isPostageExpense } from '../lib/postage-matching.js';
 import { today } from '../lib/calendar-day.js';
 import { TAX_CENTER } from '../core/tax-book.js';
-import { saveState } from '../core/book-saves.js';
+import { changeBook } from '../actions/change-book.js';
 import { $ } from '../lib/dom.js';
 import { isAuthor } from '../core/session.js';
 import { orders } from '../core/scanned-orders.js';
@@ -83,14 +83,15 @@ export function renderOrderShippingSummary(order, expenses = linkablePostageExpe
 }
 
 export function setOrderShipped(bookId, h, on) {
-  if (on) {
-    h.shipped = true;
-    h.shippedDate = today();
-  } else {
-    delete h.shipped;
-    delete h.shippedDate;
-  }
-  const saved = saveState(bookId);
+  const { saved } = changeBook(bookId, on ? 'Order marked as sent' : 'Order back on the waiting list', () => {
+    if (on) {
+      h.shipped = true;
+      h.shippedDate = today();
+    } else {
+      delete h.shipped;
+      delete h.shippedDate;
+    }
+  });
   screens.renderHist();
   return saved;
 }
