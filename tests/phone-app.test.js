@@ -66,7 +66,7 @@ describe('every screen', () => {
     for (const b of topLayer().querySelectorAll('button')) expect((b.getAttribute('aria-label') || b.textContent).trim(), b.outerHTML.slice(0, 200)).not.toBe('');
   });
 
-  const sheets = [['register'], ['count'], ['book', 'harbour'], ['send-to', 'harbour'], ['shop', 'driftwood books'], ['which', 'edit-shop', 'driftwood books', 'Which?'], ['visit'], ['new-shop'], ['got-paid', 'driftwood books'], ['ask', 'driftwood books'], ['after', 'driftwood books'], ['sale', `Book Fair|POS-1|${today()}`], ['email-book'],
+  const sheets = [['register'], ['count'], ['book', 'harbour'], ['send-to', 'harbour'], ['shop', 'driftwood books'], ['which', 'edit-shop', 'driftwood books', 'Which?'], ['visit'], ['new-shop'], ['got-paid', 'driftwood books'], ['ask', 'driftwood books'], ['after', 'driftwood books'], ['sale', `Book Fair|POS-1|${today()}`], ['email-book'], ['checklist', 'harbour'],
     ['invoice', 'inv1'], ['inv-hold', 'inv1'], ['inv-paid', 'inv1'], ['artist', 'harbour'], ['payout', 'harbour', 'none'], ['held', 'harbour', 'none'], ['statement', 'harbour'], ['artist-link', 'harbour'],
     ['ask-more'], ['tax'], ['checks'], ['check-no', 'gone'], ['coming', 'gone'], ['repeating', 'gone'], ['repeating-all'], ['trip', 'gone'], ['parcel', '#LM-1'], ['label', 'gone'], ['bank-cat', 'gone'], ['bank-line', 'gone'], ['bank-all'], ['people'], ['call'], ['caller', 'gone']];
   it.each(sheets)('the %s sheet opens', async (name, ...args) => {

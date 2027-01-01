@@ -6,6 +6,7 @@
 @import './shell.css';
 @import './pages/today.css';
 @import './pages/books.css';
+@import './pages/book-checklist.css';
 @import './pages/history.css';
 @import './pages/bookshops.css';
 @import './pages/todo.css';

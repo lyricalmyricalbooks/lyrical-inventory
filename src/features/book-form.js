@@ -353,6 +353,8 @@ function bookFromForm(id, currentBook) {
   return {
     // Start from the stored book so fields this form doesn't list survive an edit.
     ...currentBook,
+    // A book added from now on starts with the new book checklist.
+    ...(editingBookId ? {} : { checklist: { on: true } }),
     id,
     title: $('nb-title').value.trim(),
     author: $('nb-author').value.trim(),

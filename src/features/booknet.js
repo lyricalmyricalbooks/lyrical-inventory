@@ -485,6 +485,9 @@ export function bookNetNow() {
   return { entries, last: feed.last || null, touched: entries.filter((e) => touched.includes(recordReference(e.record, publisher))).map((e) => e.id), number: nextNumber(), changed: since && since.added.length + since.changed.length + since.gone.length };
 }
 
+/** One of the app's books as BookNet's file has it: undefined before the details are read, null when it isn't there. @param {string} bookId */
+export const bookNetEntry = (bookId) => (feed ? read().find((e) => e.book?.id === bookId) || null : undefined);
+
 /** One title's details, from the phone's own list. @param {string} id @param {string} [at] */
 export function openBookNetEntry(id, at) { wire(); openEditor(id, at); }
 
