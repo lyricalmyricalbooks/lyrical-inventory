@@ -262,7 +262,7 @@ export async function mount(app) {
       }
       if (ref?.name) {
         const scope = (ref.formId && container.querySelector(`#${safeEscId(ref.formId)}`)) || container;
-        return scope.querySelector(`[name="${ref.name.replace(/"/g, '\\"')}"]`);
+        return [...scope.querySelectorAll('[name]')].find((field) => field.getAttribute('name') === ref.name) || null;
       }
       return null;
     };
