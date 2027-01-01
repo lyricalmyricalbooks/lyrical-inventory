@@ -2,9 +2,7 @@
 // reading a receipt for its name and tracking number, and the link itself.
 import { states } from '../core/store.js';
 import { readShippingFieldsFromReceipt } from './receipts.js';
-import { renderShippingAnalysisHub } from './shipping-costs.js';
 import { getShippingReconciliationOrders } from './shipping-orders.js';
-import { renderTaxCenter } from './taxcentre-door.js';
 import { anyAiReady } from '../lib/claude-chat.js';
 import { escapeHtml } from '../lib/html.js';
 import { confirmDialog, promptDialog } from '../lib/modal.js';
@@ -22,6 +20,8 @@ import { $ } from '../lib/dom.js';
 import { isAuthor } from '../core/session.js';
 import { saveState } from '../core/book-saves.js';
 import { showToast } from '../lib/toast.js';
+import { screens } from '../core/screens.js';
+import { renderTaxCenter } from './taxcentre-door.js';
 
 // ── MATCHING COUNTER-BOUGHT POSTAGE TO ITS ORDER ────────────────────────
 //
@@ -305,7 +305,7 @@ async function savePostageLink(expense, orderNumber, { recipientName = '', track
   if (tracking) await storeTrackingOnOrder(orderNumber, tracking, patch.trackingUrl || '');
 
   renderPostageMatchWorklist();
-  renderShippingAnalysisHub();
+  screens.renderShippingAnalysisHub();
   renderTaxCenter();
   showToast(`✓ ${fmt(expense.amount || 0, expense.currency || 'CAD')} postage linked to ${orderNumber}`);
   return true;
@@ -400,7 +400,7 @@ async function autoMatchPostageReceipts({ asked = false } = {}) {
   }
 
   renderPostageMatchWorklist();
-  renderShippingAnalysisHub();
+  screens.renderShippingAnalysisHub();
   renderTaxCenter();
   showToast(`✓ Linked ${applied.length} postage receipt${applied.length === 1 ? '' : 's'} by name`);
   return applied.length;
@@ -650,7 +650,7 @@ async function savePostageTracking(expense, entered) {
   if (tracking && expense.shippingOrderNumber) {
     await storeTrackingOnOrder(expense.shippingOrderNumber, tracking, expense.trackingUrl || '');
   }
-  renderShippingAnalysisHub();
+  screens.renderShippingAnalysisHub();
   renderPostageMatchWorklist();
   showToast(tracking ? '✓ Tracking number saved' : 'Tracking number cleared');
   return true;

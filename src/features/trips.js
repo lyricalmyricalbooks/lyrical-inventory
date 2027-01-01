@@ -12,11 +12,11 @@ import {
   _tcEmptyTripBucket, _tcExpenseBaseAmount, _tcFindTripRecord, _tcGetTripsSummaryAll, _tcTripRecords, tcCloseTripDropdown,
 } from './tax-records.js';
 import { _tcForgetConfirming } from './pending-expenses.js';
-import { renderTaxCenter } from './taxcentre.js';
 import { today } from '../lib/calendar-day.js';
 import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
 import { showToast } from '../lib/toast.js';
+import { renderTaxCenter } from './taxcentre-door.js';
 
 // Read at load: a throw here (site data blocked) would stop the app starting.
 let _tcTripsViewMode = storageGet('tc_trips_view_mode', 'cards');

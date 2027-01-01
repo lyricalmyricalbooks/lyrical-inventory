@@ -1,6 +1,5 @@
 // The Tax Centre records other screens change without opening it: saving them, posting the subscription charges that are due,
 // and what each trip cost. Kept apart from ./taxcentre.js so those screens don't pull the whole Tax Centre in.
-import { renderTaxCenter } from './taxcentre-door.js';
 import { newRecurringId, recurringDueCharges, firstUnpostedCharge, normalizeRecurring } from '../lib/recurring.js';
 import { roundCents } from '../lib/money.js';
 import { findSubscriptionDoubles } from '../lib/subscription-receipts.js';
@@ -11,6 +10,7 @@ import { _fxRateCache } from '../core/exchange-rates.js';
 import { TAX_CENTER, loadTaxCenter, saveTaxCenter } from '../core/tax-book.js';
 import { isAuthor } from '../core/session.js';
 import { $ } from '../lib/dom.js';
+import { renderTaxCenter } from './taxcentre-door.js';
 
 /**
  * Give every subscription a stable id, in place, so the editor and the row

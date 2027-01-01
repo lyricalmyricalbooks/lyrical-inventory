@@ -1,11 +1,7 @@
 // Which order each postage cost belongs to: linking, setting aside, clearing
 // copies of the same label, and recording a website order the books are missing.
 import { activeBook, BOOK_LIST, BOOKS, states } from '../core/store.js';
-import { renderPostageMatchWorklist } from './postage-match.js';
-import { cpText } from './postage-sweeps.js';
-import { renderShippingAnalysisHub } from './shipping-costs.js';
 import { getShippingReconciliationOrders, renderShippingReconciliationWorklist } from './shipping-orders.js';
-import { renderTaxCenter } from './taxcentre-door.js';
 import { commitRecoveredWebsiteOrder, renderOrders } from './website-orders.js';
 import { dismissAppAlert, pushAppAlert } from '../lib/app-alert.js';
 import { escapeHtml } from '../lib/html.js';
@@ -23,6 +19,8 @@ import { $ } from '../lib/dom.js';
 import { showToast } from '../lib/toast.js';
 import { orders } from '../core/scanned-orders.js';
 import { screens } from '../core/screens.js';
+import { cpText } from '../lib/shipping-row.js';
+import { renderTaxCenter } from './taxcentre-door.js';
 
 function knownImportedPostageRefs() {
   return new Set([
@@ -100,8 +98,8 @@ async function discardImportedPostageExpense(ref) {
   }
   dismissAppAlert(`postage-sweep-${expense.postageSource === 'email' ? 'your-email' : 'canada-post'}`);
   renderTaxCenter();
-  renderShippingAnalysisHub();
-  renderPostageMatchWorklist();
+  screens.renderShippingAnalysisHub();
+  screens.renderPostageMatchWorklist();
   showToast('Imported label discarded and removed from Shipping & Postage', 'ok');
 }
 
@@ -471,7 +469,7 @@ async function linkConfidentShippingMatchesNow() {
     return;
   }
   renderTaxCenter();
-  renderShippingAnalysisHub();
+  screens.renderShippingAnalysisHub();
   const left = reconciliationBacklog();
   showToast(`✓ Linked ${linked} label${linked === 1 ? '' : 's'}${left ? ` — ${left} still need${left === 1 ? 's' : ''} you` : ''}`);
 }

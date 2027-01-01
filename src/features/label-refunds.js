@@ -1,9 +1,4 @@
 // Asking a carrier for a label's money back, and noting when it arrives.
-import { voidCanadaPostLabelAction } from './canadapost-labels.js';
-import { requestChitChatsRefundHandler } from './chitchats.js';
-import { renderShippingAnalysisHub } from './shipping-costs.js';
-import { findOrderAcrossBooks } from './shippo-labels.js';
-import { renderTaxCenter } from './taxcentre-door.js';
 import { readChitChatsState, saveChitChatsState } from '../lib/carriers/chitchats-state.js';
 import {
   canRequestRefund, describeRefundRefusal, refundCarrier, refundCredit, refundState, shippoTransactionId,
@@ -18,6 +13,8 @@ import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { saveState } from '../core/book-saves.js';
 import { showToast } from '../lib/toast.js';
 import { screens } from '../core/screens.js';
+import { findOrderAcrossBooks } from '../core/order-lookup.js';
+import { renderTaxCenter } from './taxcentre-door.js';
 
 /** A carrier that never answered may still have done it, so that is never called a no. */
 const notRefunded = (error, err) => ({ ok: false, error, unsure: Boolean(err) && noAnswer(err) });
@@ -44,7 +41,7 @@ async function recordLabelRefundRequest(expense, { status = 'REQUESTED', refundI
   await saveTaxCenter().catch(e => console.warn('Refund save failed', e));
   renderTaxCenter();
   screens.renderExpenses();
-  renderShippingAnalysisHub();
+  screens.renderShippingAnalysisHub();
 }
 
 /**
@@ -65,10 +62,10 @@ async function requestLabelRefund(expenseKey, { asked = false } = {}) {
 
   const carrier = refundCarrier(expense);
   if (carrier === 'chitchats') {
-    return requestChitChatsRefundHandler(expense, { asked });
+    return screens.requestChitChatsRefundHandler(expense, { asked });
   }
   if (carrier === 'canadapost') {
-    return voidCanadaPostLabelAction(expense.trackingPin || String(expense.ref).slice('canadapost:'.length), { asked });
+    return screens.voidCanadaPostLabelAction(expense.trackingPin || String(expense.ref).slice('canadapost:'.length), { asked });
   }
 
   const shippoKey = TAX_CENTER.settings?.shippoKey || '';
@@ -138,7 +135,7 @@ async function markLabelRefundArrived(expenseKey, { asked = false } = {}) {
   await saveTaxCenter().catch(() => {});
   renderTaxCenter();
   screens.renderExpenses();
-  renderShippingAnalysisHub();
+  screens.renderShippingAnalysisHub();
   showToast('✓ Refund recorded');
   return true;
 }

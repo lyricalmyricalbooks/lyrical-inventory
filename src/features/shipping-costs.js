@@ -2,10 +2,9 @@
 // cost, its filters, the by-hand fixes to an order's postage, and the profit,
 // carrier, region and weight tables. Loads with shipping.js, its owner.
 import { BOOK_LIST, states } from '../core/store.js';
-import { renderPostageMatchWorklist } from './postage-match.js';
 import { buildShippingLedgerHtml } from './shipping-ledger.js';
 import { findShippingLedgerOrder, getShippingReconciliationOrders } from './shipping-orders.js';
-import { buildShippingInsightsHtml, updateShippingSimulation } from './shipping-prices.js';
+import { buildShippingInsightsHtml } from './shipping-prices.js';
 import { REGION_LABELS, shipmentRegion } from '../lib/countries.js';
 import { csvCell } from '../lib/csv.js';
 import { downloadCsv } from '../lib/download.js';
@@ -13,8 +12,7 @@ import { escapeHtml } from '../lib/html.js';
 import { withAutoLocalPickup } from '../lib/local-pickup.js';
 import { confirmDialog, promptDialog } from '../lib/modal.js';
 import {
-  carrierFromTracking, findPostageByKey, isPostageExpense, isPostageLinked, postageExpenseKey, postageRecipientName,
-  suggestPostageMatches,
+  findPostageByKey, isPostageExpense, isPostageLinked, postageExpenseKey, postageRecipientName, suggestPostageMatches,
 } from '../lib/postage-matching.js';
 import { normalizeShippingOrderNumber, persistManualShippingLink } from '../lib/shipping-reconciliation.js';
 import { now, on } from '../lib/actions.js';
@@ -23,8 +21,14 @@ import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
 import { isAuthor } from '../core/session.js';
 import { showToast } from '../lib/toast.js';
+import { getWeightInKg, parseCarrierInfo } from '../lib/postage-facts.js';
+import { screens } from '../core/screens.js';
+import {
+  markOrderJustSaved, passesShipAnalysisFilters, shipAnalysisBookFilter, shipAnalysisCarrierFilter, shipAnalysisMarginFilter,
+  shipAnalysisRegionFilter, shipAnalysisSearchQuery, shipAnalysisWeightBand, shipAnalysisWeightFilter,
+} from './shipping-filters.js';
 
-async function editPostageCost(bookId, orderIdentifier) {
+export async function editPostageCost(bookId, orderIdentifier) {
   const h = findShippingLedgerOrder(bookId, orderIdentifier);
   if (!h) return;
 
@@ -45,7 +49,7 @@ async function editPostageCost(bookId, orderIdentifier) {
   renderShippingAnalysisHub();
 }
 
-async function unlinkManualPostage(bookId, orderIdentifier) {
+export async function unlinkManualPostage(bookId, orderIdentifier) {
   const h = findShippingLedgerOrder(bookId, orderIdentifier);
   if (!h) return;
 
@@ -57,7 +61,7 @@ async function unlinkManualPostage(bookId, orderIdentifier) {
   renderShippingAnalysisHub();
 }
 
-async function dismissShippingAnalysisOrder(bookId, orderIdentifier, { asked = false } = {}) {
+export async function dismissShippingAnalysisOrder(bookId, orderIdentifier, { asked = false } = {}) {
   const h = findShippingLedgerOrder(bookId, orderIdentifier);
   if (!h) return;
 
@@ -77,7 +81,7 @@ async function dismissShippingAnalysisOrder(bookId, orderIdentifier, { asked = f
 // person, so there is no postage to link. Recording it as a $0 manual postage
 // keeps every total and margin that already understands manual postage
 // correct, and the flag lets the row say *why* it is zero.
-async function markShippingOrderLocalPickup(bookId, orderIdentifier) {
+export async function markShippingOrderLocalPickup(bookId, orderIdentifier) {
   const h = findShippingLedgerOrder(bookId, orderIdentifier);
   if (!h) return;
 
@@ -103,7 +107,7 @@ function applyAutoLocalPickups(orders) {
   });
 }
 
-async function unmarkShippingOrderLocalPickup(bookId, orderIdentifier) {
+export async function unmarkShippingOrderLocalPickup(bookId, orderIdentifier) {
   const h = findShippingLedgerOrder(bookId, orderIdentifier);
   if (!h) return;
 
@@ -120,7 +124,7 @@ async function unmarkShippingOrderLocalPickup(bookId, orderIdentifier) {
   renderShippingAnalysisHub();
 }
 
-async function restoreShippingAnalysisOrder(bookId, orderIdentifier) {
+export async function restoreShippingAnalysisOrder(bookId, orderIdentifier) {
   const h = findShippingLedgerOrder(bookId, orderIdentifier);
   if (!h) return;
 
@@ -130,13 +134,13 @@ async function restoreShippingAnalysisOrder(bookId, orderIdentifier) {
   renderShippingAnalysisHub();
 }
 
-function toggleAllShipAnalysisOrders(checked) {
+export function toggleAllShipAnalysisOrders(checked) {
   const checkboxes = document.querySelectorAll('.ship-order-checkbox');
   checkboxes.forEach(cb => cb.checked = checked);
   updateShipAnalysisBatchActionUI();
 }
 
-function updateShipAnalysisBatchActionUI() {
+export function updateShipAnalysisBatchActionUI() {
   const checkboxes = document.querySelectorAll('.ship-order-checkbox:checked');
   const batchActions = $('ship-analysis-batch-actions');
   if (!batchActions) return;
@@ -149,7 +153,7 @@ function updateShipAnalysisBatchActionUI() {
   }
 }
 
-async function batchDismissShippingAnalysisOrders() {
+export async function batchDismissShippingAnalysisOrders() {
   const checkboxes = document.querySelectorAll('.ship-order-checkbox:checked');
   if (checkboxes.length === 0) return;
 
@@ -176,76 +180,7 @@ async function batchDismissShippingAnalysisOrders() {
   renderShippingAnalysisHub();
 }
 
-let shipAnalysisBookFilter = 'all';
-let shipAnalysisMarginFilter = 'all';
-let shipAnalysisCarrierFilter = 'all';
-let shipAnalysisRegionFilter = 'all';
-let shipAnalysisWeightFilter = 'all';
-let shipAnalysisSearchQuery = '';
-let shipAnalysisRecentlySavedOrderId = '';
-let shipAnalysisCurrentPage = 1;
-const SHIP_ANALYSIS_PAGE_SIZE = 10;
-
-function toggleShipAnalysisCarrierFilter(carrier) {
-  shipAnalysisCarrierFilter = shipAnalysisCarrierFilter === carrier ? 'all' : carrier;
-  shipAnalysisCurrentPage = 1;
-  renderShippingAnalysisHub();
-}
-
-function toggleShipAnalysisRegionFilter(region) {
-  shipAnalysisRegionFilter = shipAnalysisRegionFilter === region ? 'all' : region;
-  shipAnalysisCurrentPage = 1;
-  renderShippingAnalysisHub();
-}
-
-function toggleShipAnalysisWeightFilter(weightBand) {
-  shipAnalysisWeightFilter = shipAnalysisWeightFilter === weightBand ? 'all' : weightBand;
-  shipAnalysisCurrentPage = 1;
-  renderShippingAnalysisHub();
-}
-
-function clearAllShipAnalysisFilters() {
-  shipAnalysisCarrierFilter = 'all';
-  shipAnalysisRegionFilter = 'all';
-  shipAnalysisWeightFilter = 'all';
-  shipAnalysisBookFilter = 'all';
-  shipAnalysisMarginFilter = 'all';
-  shipAnalysisSearchQuery = '';
-  shipAnalysisCurrentPage = 1;
-  const bSel = $('ship-analysis-book-filter');
-  if (bSel) bSel.value = 'all';
-  const sInput = $('ship-analysis-search');
-  if (sInput) sInput.value = '';
-  renderShippingAnalysisHub();
-}
-
-function changeShipAnalysisPage(page) {
-  shipAnalysisCurrentPage = page;
-  renderShippingAnalysisHub();
-}
-
-function onShipAnalysisBookFilterChange() {
-  const select = $('ship-analysis-book-filter');
-  if (select) {
-    shipAnalysisBookFilter = select.value;
-  }
-  shipAnalysisCurrentPage = 1;
-  renderShippingAnalysisHub();
-}
-
-function setShipAnalysisMarginFilter(val) {
-  shipAnalysisMarginFilter = val;
-  shipAnalysisCurrentPage = 1;
-  renderShippingAnalysisHub();
-}
-
-function onShipAnalysisSearch(val) {
-  shipAnalysisSearchQuery = String(val || '').trim().toLowerCase();
-  shipAnalysisCurrentPage = 1;
-  renderShippingAnalysisHub();
-}
-
-async function onInlinePostageChange(inputEl) {
+export async function onInlinePostageChange(inputEl) {
   const bookId = inputEl.dataset.bookId;
   const orderIdentifier = inputEl.dataset.orderId;
   const val = parseFloat(inputEl.value);
@@ -264,16 +199,12 @@ async function onInlinePostageChange(inputEl) {
   h.manualPostagePaid = true;
   await window.saveState(bookId);
 
-  shipAnalysisRecentlySavedOrderId = orderIdentifier;
+  markOrderJustSaved(orderIdentifier);
   showToast(`Postage cost updated for Order #${String(h.num || '').replace(/^#/, '')}`, 'ok');
   renderShippingAnalysisHub();
-
-  setTimeout(() => {
-    shipAnalysisRecentlySavedOrderId = '';
-  }, 1500);
 }
 
-async function onInlineShippingPaidChange(inputEl) {
+export async function onInlineShippingPaidChange(inputEl) {
   const bookId = inputEl.dataset.bookId;
   const orderIdentifier = inputEl.dataset.orderId;
   const val = parseFloat(inputEl.value);
@@ -291,16 +222,12 @@ async function onInlineShippingPaidChange(inputEl) {
   h.manualShippingPaid = true;
   await window.saveState(bookId);
 
-  shipAnalysisRecentlySavedOrderId = orderIdentifier;
+  markOrderJustSaved(orderIdentifier);
   showToast(`Customer paid amount updated for Order #${String(h.num || '').replace(/^#/, '')}`, 'ok');
   renderShippingAnalysisHub();
-
-  setTimeout(() => {
-    shipAnalysisRecentlySavedOrderId = '';
-  }, 1500);
 }
 
-async function unlinkManualShippingPaid(bookId, orderIdentifier) {
+export async function unlinkManualShippingPaid(bookId, orderIdentifier) {
   const h = findShippingLedgerOrder(bookId, orderIdentifier);
   if (!h) return;
 
@@ -311,7 +238,7 @@ async function unlinkManualShippingPaid(bookId, orderIdentifier) {
   renderShippingAnalysisHub();
 }
 
-async function confirmSuggestedShippoLink(orderNum, expenseKey) {
+export async function confirmSuggestedShippoLink(orderNum, expenseKey) {
   // By identity, not `ref`: the suggestion pool now includes counter receipts,
   // which are created with a blank ref.
   const expense = findPostageByKey(TAX_CENTER.businessExpenses || [], expenseKey);
@@ -336,7 +263,7 @@ async function confirmSuggestedShippoLink(orderNum, expenseKey) {
   }
 }
 
-function openManualShippoLinkModal(orderNum) {
+export function openManualShippoLinkModal(orderNum) {
   // Any unlinked postage receipt, not only a Shippo one. A counter receipt is
   // the same kind of evidence and belongs in the same picker.
   const unlinkedExpenses = (TAX_CENTER.businessExpenses || []).filter(e =>
@@ -415,7 +342,7 @@ function openManualShippoLinkModal(orderNum) {
   document.body.appendChild(backdrop.firstElementChild);
 }
 
-function filterManualShippoLinkRows(query) {
+export function filterManualShippoLinkRows(query) {
   const tbody = $('manual-link-modal-rows');
   if (!tbody) return;
   const q = (query || '').toLowerCase().trim();
@@ -425,7 +352,7 @@ function filterManualShippoLinkRows(query) {
   });
 }
 
-async function doManualShippoLink(orderNum, expenseKey) {
+export async function doManualShippoLink(orderNum, expenseKey) {
   // Keyed by identity, not by `ref`: a counter receipt is created with an
   // empty ref, so `e.ref === txRef` matched whichever ref-less expense came
   // first — and linked that one's money to this order.
@@ -452,12 +379,12 @@ async function doManualShippoLink(orderNum, expenseKey) {
   }
 }
 
-function closeManualShippoLinkModal() {
+export function closeManualShippoLinkModal() {
   const el = $('manual-link-modal-backdrop');
   if (el) el.remove();
 }
 
-async function unlinkShippoExpense(expenseKey) {
+export async function unlinkShippoExpense(expenseKey) {
   const expense = findPostageByKey(TAX_CENTER.businessExpenses || [], expenseKey);
   if (!expense) {
     showToast('Expense not found.', 'err');
@@ -478,60 +405,6 @@ async function unlinkShippoExpense(expenseKey) {
     console.error('unlinkShippoExpense failed', err);
     showToast('Could not unlink. Please try again.', 'err');
   }
-}
-
-// The weight bucket an order falls in: the rows of the weight-band table and
-// the values its weight filter toggles between.
-function shipAnalysisWeightBand(weightKg) {
-  if (weightKg < 0.5) return 'Under 0.5 kg';
-  if (weightKg <= 1) return '0.5 - 1 kg';
-  if (weightKg <= 2) return '1 - 2 kg';
-  return 'Over 2 kg';
-}
-
-// Whether one order passes the hub's margin, carrier, region and weight
-// filters. The P&L cards, the ledger and its CSV export all apply these, so
-// each screen counts the same orders. `linkedFor(orderNumber)` gives the
-// order's matched postage, `bookFor(id)` its book.
-function passesShipAnalysisFilters(o, linkedFor, bookFor) {
-  if (shipAnalysisMarginFilter !== 'all') {
-    const customerPaidBase = Number(o.shippingPaid) || 0;
-    const linked = linkedFor(normalizeShippingOrderNumber(o.num));
-
-    if (shipAnalysisMarginFilter === 'missing') {
-      if (customerPaidBase !== 0) return false;
-    } else {
-      const hasPostage = linked.length > 0 || !!o.manualPostagePaid;
-      if (!hasPostage) return false;
-
-      const postageCostCAD = o.manualPostagePaid
-        ? (Number(o.postagePaid) || 0)
-        : linked.reduce((sum, e) => sum + (Number(e.baseAmount) || Number(e.amount) || 0), 0);
-      const margin = customerPaidBase - postageCostCAD;
-
-      if (shipAnalysisMarginFilter === 'loss' && margin >= 0) return false;
-      if (shipAnalysisMarginFilter === 'profit' && margin < 0) return false;
-    }
-  }
-
-  if (shipAnalysisCarrierFilter !== 'all') {
-    const linked = linkedFor(normalizeShippingOrderNumber(o.num));
-    const carrier = o.manualPostagePaid
-      ? 'Manual Override'
-      : (linked.length > 0 ? parseCarrierInfo(linked[0].desc).provider : 'Unlinked');
-    if (carrier !== shipAnalysisCarrierFilter) return false;
-  }
-
-  if (shipAnalysisRegionFilter !== 'all') {
-    if (shipmentRegion(o.shipCountry) !== shipAnalysisRegionFilter) return false;
-  }
-
-  if (shipAnalysisWeightFilter !== 'all') {
-    const weightKg = getWeightInKg(o.qty || 1, bookFor(o.bookId));
-    if (shipAnalysisWeightBand(weightKg) !== shipAnalysisWeightFilter) return false;
-  }
-
-  return true;
 }
 
 function buildShippingPnLHtml(allOrders, relevantExpenses, shippoExpenses, bookFilterOptions, marginFilterOptions, isPub) {
@@ -1093,7 +966,7 @@ ${margin.toFixed(2)} CAD</td>
   return weightTableHtml;
 }
 
-function renderShippingAnalysisHub() {
+export function renderShippingAnalysisHub() {
   const hub = $('ship-analysis-hub');
   if (!hub) return;
 
@@ -1199,11 +1072,11 @@ function renderShippingAnalysisHub() {
 
   // Rendered after the hub markup lands, because the worklist paints into a
   // container the template above just created.
-  renderPostageMatchWorklist();
-  setTimeout(updateShippingSimulation, 50);
+  screens.renderPostageMatchWorklist();
+  setTimeout(screens.updateShippingSimulation, 50);
 }
 
-function downloadFilteredShippingLedgerCSV() {
+export function downloadFilteredShippingLedgerCSV() {
   // Same postage set the on-screen ledger uses. When this said `shippo:` and
   // the hub said "every carrier", the exported CSV quietly disagreed with the
   // table it was exported from — the worst kind of wrong number, because it is
@@ -1323,124 +1196,3 @@ function downloadFilteredShippingLedgerCSV() {
   downloadCsv(csv, `Lyrical_Shipping_Ledger_${today()}.csv`);
   showToast('✓ Filtered shipping ledger CSV exported');
 }
-
-function parseCarrierInfo(desc) {
-  if (!desc || !desc.startsWith('Shipping Label:')) {
-    if (desc && desc.startsWith('Shippo shipping label')) {
-      return { provider: 'Shippo', service: 'Postage' };
-    }
-    // A carrier the owner typed into a counter-receipt description. Checked
-    // before the "Unknown" bail-out so hand-entered postage reaches the
-    // scorecard under its real carrier instead of being lumped in with
-    // everything unrecognised. Kept inline rather than in a shared helper
-    // because tests/shipping-analysis-hub.test.js extracts this function's
-    // source and evaluates it on its own.
-    const haystack = ` ${String(desc).toLowerCase()} `;
-    const named = [
-      ['canada post', 'Canada Post'], ['postes canada', 'Canada Post'], ['canadapost', 'Canada Post'],
-      ['purolator', 'Purolator'], ['fedex', 'FedEx'], ['usps', 'USPS'], ['dhl', 'DHL'],
-      ['ups ', 'UPS'], ['stallion', 'Stallion Express'], ['chit chats', 'Chit Chats'],
-    ].find(([needle]) => haystack.includes(needle));
-    if (named) return { provider: named[1], service: 'Postage' };
-    return { provider: 'Unknown', service: 'Unknown' };
-  }
-  const content = desc.replace('Shipping Label:', '').trim();
-  const lastParen = content.lastIndexOf('(');
-  const providerService = lastParen !== -1 ? content.slice(0, lastParen).trim() : content;
-  const spaceIdx = providerService.indexOf(' ');
-  if (spaceIdx === -1) return { provider: providerService, service: 'Standard' };
-  const provider = providerService.slice(0, spaceIdx).trim();
-  const service = providerService.slice(spaceIdx).trim();
-  return { provider, service };
-}
-
-function parseTrackingNumber(desc) {
-  if (!desc) return '';
-  const match = desc.match(/#([A-Za-z0-9\-_]+)/);
-  return match ? match[1] : '';
-}
-
-function guessCarrier(trackingNumber, trackingUrl, parsedCarrier) {
-  if (parsedCarrier && parsedCarrier !== 'Unknown' && parsedCarrier !== 'Shippo') {
-    return parsedCarrier;
-  }
-  try {
-    const host = new URL(String(trackingUrl || '')).hostname.toLowerCase();
-    const matchesHost = (domain) => host === domain || host.endsWith('.' + domain);
-    if (matchesHost('canadapost-postescanada.ca') || matchesHost('canadapost.ca')) return 'Canada Post';
-    if (matchesHost('ups.com')) return 'UPS';
-    if (matchesHost('fedex.com')) return 'FedEx';
-    if (matchesHost('usps.com')) return 'USPS';
-    if (matchesHost('dhl.com')) return 'DHL';
-  } catch { /* ignore non-URL values */ }
-
-  // The number's own shape, via the shared detector, so a Canada Post
-  // "LE 055 214 725 CA" is not reported as Shippo just because it arrived
-  // through a counter receipt rather than the API.
-  const byShape = carrierFromTracking(trackingNumber);
-  if (byShape) return byShape;
-
-  return parsedCarrier || 'Shippo';
-}
-
-function getWeightInLbs(qty, book) {
-  if (!book || !book.shipWeight) return 1.2 * qty;
-  const w = parseFloat(book.shipWeight) || 0;
-  const unit = (book.shipWeightUnit || 'kg').toLowerCase();
-  let weightInLbs = w * qty;
-  if (unit === 'oz') weightInLbs = weightInLbs / 16;
-  else if (unit === 'kg') weightInLbs = weightInLbs * 2.20462;
-  else if (unit === 'g') weightInLbs = weightInLbs / 453.592;
-  return weightInLbs;
-}
-
-function getWeightInKg(qty, book) {
-  const lbs = getWeightInLbs(qty, book);
-  return lbs * 0.45359237;
-}
-
-export {
-  batchDismissShippingAnalysisOrders,
-  changeShipAnalysisPage,
-  clearAllShipAnalysisFilters,
-  closeManualShippoLinkModal,
-  confirmSuggestedShippoLink,
-  dismissShippingAnalysisOrder,
-  doManualShippoLink,
-  downloadFilteredShippingLedgerCSV,
-  editPostageCost,
-  filterManualShippoLinkRows,
-  getWeightInKg,
-  getWeightInLbs,
-  guessCarrier,
-  markShippingOrderLocalPickup,
-  onInlinePostageChange,
-  onInlineShippingPaidChange,
-  onShipAnalysisBookFilterChange,
-  onShipAnalysisSearch,
-  openManualShippoLinkModal,
-  parseCarrierInfo,
-  parseTrackingNumber,
-  passesShipAnalysisFilters,
-  renderShippingAnalysisHub,
-  restoreShippingAnalysisOrder,
-  setShipAnalysisMarginFilter,
-  SHIP_ANALYSIS_PAGE_SIZE,
-  shipAnalysisBookFilter,
-  shipAnalysisCarrierFilter,
-  shipAnalysisCurrentPage,
-  shipAnalysisMarginFilter,
-  shipAnalysisRecentlySavedOrderId,
-  shipAnalysisRegionFilter,
-  shipAnalysisSearchQuery,
-  shipAnalysisWeightFilter,
-  toggleAllShipAnalysisOrders,
-  toggleShipAnalysisCarrierFilter,
-  toggleShipAnalysisRegionFilter,
-  toggleShipAnalysisWeightFilter,
-  unlinkManualPostage,
-  unlinkManualShippingPaid,
-  unlinkShippoExpense,
-  unmarkShippingOrderLocalPickup,
-  updateShipAnalysisBatchActionUI,
-};

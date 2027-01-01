@@ -1,9 +1,9 @@
 /** Scanning one receipt into the expense form, and the review of what it read. */
-import { states, getState, getBook } from '../core/store.js';
+import { states, getState } from '../core/store.js';
 import { findExpenseRule } from '../lib/expense-rules.js';
 import { anyAiReady } from '../lib/claude-chat.js';
 import { _friendlyScanError } from '../lib/gemini-quota.js';
-import { fmtD, getBookCurrencyCode } from '../lib/money.js';
+import { fmtD } from '../lib/money.js';
 import { allCanonicalExpenses } from '../lib/expense-categories.js';
 import {
   checkReceiptMath, scanDateConcern, scanMoney, scanReadChecks, scanUncertainFields, vendorFilingHabit,
@@ -12,14 +12,14 @@ import {
 import { scannedGst } from '../lib/receipt-gst.js';
 import { EXPENSE_CATEGORIES } from './book-expenses.js';
 import {
-  normalizeReceiptDate, RECEIPT_SCAN_TIMEOUT_MS, _applyScanCurrency, _applyScanCategory, _extractReceiptFromFile,
-  _parseReceiptAmount,
+  _applyScanCategory, _applyScanCurrency, _extractReceiptFromFile, normalizeReceiptDate, _parseReceiptAmount, RECEIPT_SCAN_TIMEOUT_MS,
+  _receiptScanHome,
 } from './receipt-ai.js';
-import { _findDuplicateExpense } from './receipt-review.js';
 import { today } from '../lib/calendar-day.js';
 import { TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
 import { showToast } from '../lib/toast.js';
+import { _findDuplicateExpense } from './receipt-duplicates.js';
 
 // In-flight scan, so a second click cancels instead of hitting a dead button.
 let _receiptScanAbort = null;
@@ -32,20 +32,11 @@ let _receiptScanAbort = null;
 // receipt: whether the figures on the receipt add up, whether it is already
 // logged, whether the date makes sense, and how this shop is usually filed.
 
-// The currency of the ledger a scan is filling — what the reader assumes when
-// the receipt itself gives no clue.
-function _receiptScanHome(dest) {
-  if (dest === 'project') {
-    const book = getBook();
-    if (book) return getBookCurrencyCode(book);
-  }
-  return String(TAX_CENTER.settings?.baseCurrency || 'CAD').toUpperCase();
-}
 
 // Every past expense by who it was paid to, across the business ledger and
 // every book. Built per scan (once per batch), never cached: it must reflect
 // whatever was filed a minute ago.
-function _receiptHabitIndex() {
+export function _receiptHabitIndex() {
   return vendorHabitIndex(allCanonicalExpenses({ taxCenter: TAX_CENTER, states }));
 }
 
@@ -102,7 +93,7 @@ function _unmarkReceiptScanField(el) {
  * Put the scan summary away and unmark its fields — a new receipt was picked,
  * the old one removed, or the expense logged. Exported for the file pickers.
  */
-function clearReceiptScanReview(resultId) {
+export function clearReceiptScanReview(resultId) {
   const box = resultId && $(resultId);
   if (!box) return;
   box.hidden = true;
@@ -251,7 +242,7 @@ function _renderReceiptScanReview(cfg, review) {
 // field ids; everything else is shared so the two forms can't drift apart the
 // way their two hand-written prompts did. `cfg.dest` ('business' | 'project')
 // says which ledger the form writes to, and `cfg.resultId` where the summary goes.
-async function _runReceiptScan(cfg) {
+export async function _runReceiptScan(cfg) {
   const fileInput = $(cfg.fileId);
   const btn = $(cfg.btnId);
 
@@ -453,5 +444,3 @@ async function _runReceiptScan(cfg) {
     if (btn) { btn.textContent = oldText; btn.disabled = false; }
   }
 }
-
-export { _receiptHabitIndex, _receiptScanHome, _runReceiptScan, clearReceiptScanReview };

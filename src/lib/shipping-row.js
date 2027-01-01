@@ -22,3 +22,5 @@ export function shippingPurchaseRowPayload(book, nativeCur, h) {
     status: 'OK'
   };
 }
+
+export const cpText = (value) => String(value ?? '').trim();

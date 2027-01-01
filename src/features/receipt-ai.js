@@ -6,15 +6,16 @@ import { anyAiReady, runClaudeRead, withClaude } from '../lib/claude-chat.js';
 import { vertexOn, runVertexRead, friendlyVertexError } from '../lib/vertex-chat.js';
 import { _friendlyScanError, askGemini, askGeminiOrBackup } from '../lib/gemini-quota.js';
 import { geminiUsesThinkingLevel } from '../lib/gemini-models.js';
-import { setSelectCurrency } from '../lib/money.js';
+import { getBookCurrencyCode, setSelectCurrency } from '../lib/money.js';
 import { isCurrencyCode, parseScannedAmount } from '../lib/receipt-scan-checks.js';
 import { EXPENSE_CATEGORIES, readCachedReceipt } from './book-expenses.js';
 import { cacheReceiptFile, resolveLocalReceiptFile, _noteReceiptFolderHealth } from './receipt-files.js';
 import { loadReceiptFolderHandle } from './receipt-folder.js';
-import { _receiptScanHome } from './receipt-scan.js';
 import { TAX_CENTER } from '../core/tax-book.js';
+import { _receiptMimeFor } from '../lib/receipt-naming.js';
+import { getBook } from '../core/store.js';
 
-function inferReceiptCategory(vendor, description) {
+export function inferReceiptCategory(vendor, description) {
   const hay = `${vendor || ''} ${description || ''}`.toLowerCase();
   if (typeof TAX_CATEGORIES === 'object' && TAX_CATEGORIES) {
     for (const kw in TAX_CATEGORIES) {
@@ -68,7 +69,7 @@ function inferReceiptCategory(vendor, description) {
 }
 
 // Best-effort date normalization to YYYY-MM-DD
-function normalizeReceiptDate(s) {
+export function normalizeReceiptDate(s) {
   if (!s) return '';
   // Format in LOCAL time. toISOString() converts to UTC, so any evening
   // timestamp ("2026-03-05 20:14") rolled forward a day west of Greenwich —
@@ -89,7 +90,7 @@ const GEMINI_SINGLE_ATTEMPT_BYTES = 2_000_000;
 // receipts are in here, which figures belong together — so that path keeps a
 // small allowance rather than none.
 const GEMINI_THINKING_READ = 0;
-const GEMINI_THINKING_SORT = 512;
+export const GEMINI_THINKING_SORT = 512;
 
 // How the thinking control is spelled, cheapest-first, ending in not asking at
 // all. Model families disagree: some take a token budget, some take a named
@@ -128,7 +129,7 @@ function _geminiThinkingPatch(mode, budget) {
 // straight to the backup once Google's allowance is known to be spent, instead
 // of paying three refused requests and a few seconds of backoff on every
 // receipt in a batch. What stays here is how a receipt failure is worded.
-async function _callAiForReceipts(apiKey, parts, opts = {}) {
+export async function _callAiForReceipts(apiKey, parts, opts = {}) {
   if (opts.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
   if (vertexOn(TAX_CENTER.settings) && !opts.withoutVertex) {
     try {
@@ -197,7 +198,7 @@ function _callAiWithClaude(apiKey, parts, opts) {
 // takes. Walking the model chain, the shared pause, stepping past a model this
 // key cannot use and stopping on a dead key all happen in askGemini
 // (gemini-quota.js) — the same code the assistant uses.
-async function _callGeminiForReceipts(apiKey, parts, opts = {}) {
+export async function _callGeminiForReceipts(apiKey, parts, opts = {}) {
   const {
     signal,
     schema,
@@ -263,7 +264,7 @@ async function _callGeminiForReceipts(apiKey, parts, opts = {}) {
 // Structured output beats prompt rules: `enum` stops a near-miss category like
 // "Software" from being silently rerouted to Other, and NUMBER stops
 // Number("1,234.56") -> NaN from silently dropping the row.
-const RECEIPT_EXTRACTION_SCHEMA = {
+export const RECEIPT_EXTRACTION_SCHEMA = {
   type: 'OBJECT',
   properties: {
     receipts: {
@@ -310,25 +311,11 @@ const RECEIPT_SCAN_MIN_SHORT_EDGE = 1000;
 const RECEIPT_SCAN_MAX_PIXELS = 4_000_000;
 const RECEIPT_SCAN_JPEG_QUALITY = 0.82;
 // Under this, re-encoding costs more time than the smaller upload saves.
-const RECEIPT_SCAN_SKIP_DOWNSCALE_BYTES = 220_000;
+export const RECEIPT_SCAN_SKIP_DOWNSCALE_BYTES = 220_000;
 // A scan that never settles left the button reading "Scanning..." forever.
-const RECEIPT_SCAN_TIMEOUT_MS = 45_000;
+export const RECEIPT_SCAN_TIMEOUT_MS = 45_000;
 
-const RECEIPT_MIME_BY_EXT = {
-  jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp',
-  gif: 'image/gif', heic: 'image/heic', heif: 'image/heif', pdf: 'application/pdf'
-};
-
-// Some Android pickers and share targets hand over a File with an empty
-// `type`. That empty string went straight into `mime_type` and Gemini rejected
-// the request outright.
-function _receiptMimeFor(file) {
-  if (file && file.type) return file.type;
-  const ext = String(file?.name || '').split('.').pop().toLowerCase();
-  return RECEIPT_MIME_BY_EXT[ext] || 'application/octet-stream';
-}
-
-function _fileToBase64(file) {
+export function _fileToBase64(file) {
   return new Promise((resolve, reject) => {
     const r = new FileReader();
     // The old scan awaited `reader.onload` alone. A read failure (file removed
@@ -351,7 +338,7 @@ function _fileToBase64(file) {
 // uploadable: every downscale failure path (HEIC on a browser that can't
 // decode it, a canvas taint, an OOM on a huge scan) falls back to the
 // original bytes rather than failing the scan.
-async function _prepareReceiptUpload(file) {
+export async function _prepareReceiptUpload(file) {
   const mime = _receiptMimeFor(file);
   const raw = async () => ({ mime, base64: await _fileToBase64(file), scaled: false, bytes: file.size });
   if (!/^image\//.test(mime) || file.size <= RECEIPT_SCAN_SKIP_DOWNSCALE_BYTES) return raw();
@@ -519,7 +506,7 @@ function _receiptScanRemember(fingerprint, parsed) {
 // form, so pressing AI Scan goes straight to the upload. Only when a reader key
 // is set: with no key the button can't scan, and the phone shouldn't do the
 // work anyway.
-function warmReceiptScan(file) {
+export function warmReceiptScan(file) {
   if (!file) return;
   const hasKey = anyAiReady(TAX_CENTER.settings);
   if (!hasKey) return;
@@ -532,7 +519,7 @@ function warmReceiptScan(file) {
 // fenced the output, added a preamble, returned "$1,234.56" as a string, or
 // invented a category outside the ledger's list. A response schema makes the
 // shape non-negotiable, so the regex salvage below is only a backstop.
-const RECEIPT_SCAN_SCHEMA = {
+export const RECEIPT_SCAN_SCHEMA = {
   type: 'OBJECT',
   properties: {
     vendor: { type: 'STRING' },
@@ -580,7 +567,7 @@ const RECEIPT_SCAN_SCHEMA = {
 // answers signature (which calls this with no arguments), or every answer
 // would be forgotten at midnight. `home` is the currency of the ledger being
 // filled, used only when nothing on the receipt says otherwise.
-function _buildReceiptScanPrompt({ asOf = '', home = 'CAD', pages = 1 } = {}) {
+export function _buildReceiptScanPrompt({ asOf = '', home = 'CAD', pages = 1 } = {}) {
   const intro = pages > 1
     ? `These ${pages} images are parts of ONE purchase (e.g. an invoice and its payment receipt, or the pages of one bill) for a book publisher's bookkeeping. Read them together and answer once for the purchase; the total may be on any of them. Never add up the same total printed on two of them.`
     : 'Read this ONE receipt or invoice for a book publisher\'s bookkeeping.';
@@ -609,7 +596,7 @@ shipTracking: the tracking/article/barcode number exactly as printed, preferring
 // receipt — both ledgers convert any currency the exchange-rate lookup knows
 // at the moment the expense is logged — and only a code that is not a real
 // currency at all is refused and reported.
-function _applyScanCurrency(el, code) {
+export function _applyScanCurrency(el, code) {
   if (!el || !code) return null;
   const want = String(code).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3);
   if (!want) return null;
@@ -627,7 +614,7 @@ function _applyScanCurrency(el, code) {
   return { ok: true, code: want };
 }
 
-function _applyScanCategory(el, category, vendor, description) {
+export function _applyScanCategory(el, category, vendor, description) {
   if (!el) return false;
   // A category this form offers is taken as it is, even one outside the AI's
   // list — that is how a remembered filing habit ("Artist Royalties") lands.
@@ -653,7 +640,7 @@ function _applyScanCategory(el, category, vendor, description) {
 // `file` may be one File or several that make up ONE purchase (an invoice and
 // its payment slip, a two-page bill): they are read together in one request
 // and answered with one combined reading.
-async function _extractReceiptFromFile(apiKey, file, opts = {}) {
+export async function _extractReceiptFromFile(apiKey, file, opts = {}) {
   const { signal, asOf = '', home = 'CAD' } = opts;
   const files = (Array.isArray(file) ? file : [file]).filter(Boolean);
   const prints = await Promise.all(files.map(_receiptScanFingerprint));
@@ -692,7 +679,7 @@ async function _extractReceiptFromFile(apiKey, file, opts = {}) {
  * same folder → cached-copy → URL ladder viewLocalReceipt() uses. Returns null
  * when the file cannot be found anywhere, so callers can say so plainly.
  */
-async function loadReceiptFileForScan(receiptRef) {
+export async function loadReceiptFileForScan(receiptRef) {
   const ref = String(receiptRef || '').trim();
   if (!ref) return null;
 
@@ -741,7 +728,7 @@ async function loadReceiptFileForScan(receiptRef) {
  * @param {string} receiptRef
  * @param {{signal?: AbortSignal}} [opts]
  */
-async function readShippingFieldsFromReceipt(receiptRef, { signal } = {}) {
+export async function readShippingFieldsFromReceipt(receiptRef, { signal } = {}) {
   const apiKey = TAX_CENTER.settings?.geminiKey || '';
   if (!anyAiReady(TAX_CENTER.settings)) throw new Error('choose a Google Cloud Model Garden model in Settings › AI and receipts first');
   const file = await loadReceiptFileForScan(receiptRef);
@@ -759,11 +746,11 @@ async function readShippingFieldsFromReceipt(receiptRef, { signal } = {}) {
 // Gemini sometimes returns "1,234.56" or "$45.00" despite the NUMBER schema.
 // Coercing here beats the old silent `.filter()` drop. The rules live in
 // receipt-scan-checks.js: the old strip-to-digits read "12,50 $" as 1250.
-function _parseReceiptAmount(v) {
+export function _parseReceiptAmount(v) {
   return parseScannedAmount(v);
 }
 
-function _parseReceiptJson(text) {
+export function _parseReceiptJson(text) {
   try {
     return JSON.parse(text);
   } catch (_) {
@@ -783,14 +770,16 @@ function _parseReceiptJson(text) {
  * Shared with Quick log, so a spoken sentence is read by the same chain and
  * with the same free-tier rules as a receipt.
  */
-function readWithAppAi(parts, opts = {}) {
+export function readWithAppAi(parts, opts = {}) {
   return _callAiForReceipts(TAX_CENTER.settings?.geminiKey || '', parts, opts);
 }
 
-export {
-  GEMINI_THINKING_SORT, RECEIPT_EXTRACTION_SCHEMA, RECEIPT_SCAN_SCHEMA, RECEIPT_SCAN_SKIP_DOWNSCALE_BYTES,
-  RECEIPT_SCAN_TIMEOUT_MS, _applyScanCategory, _applyScanCurrency, _buildReceiptScanPrompt, _callAiForReceipts,
-  _callGeminiForReceipts, _extractReceiptFromFile, _fileToBase64, _parseReceiptAmount, _parseReceiptJson,
-  _prepareReceiptUpload, _receiptMimeFor, inferReceiptCategory, loadReceiptFileForScan, normalizeReceiptDate,
-  readShippingFieldsFromReceipt, readWithAppAi, warmReceiptScan,
-};
+// The currency of the ledger a scan is filling — what the reader assumes when
+// the receipt itself gives no clue.
+export function _receiptScanHome(dest) {
+  if (dest === 'project') {
+    const book = getBook();
+    if (book) return getBookCurrencyCode(book);
+  }
+  return String(TAX_CENTER.settings?.baseCurrency || 'CAD').toUpperCase();
+}

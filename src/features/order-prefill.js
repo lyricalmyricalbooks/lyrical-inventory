@@ -8,8 +8,7 @@ import { calculateChitChatsRatesHandler } from './chitchats.js';
 import { onShippoDestCountryChange, updateShippoCustomsTotalHint } from './customs.js';
 import { onShippoBookPresetChange, scaleShippoSpecsForQty } from './parcel-size.js';
 import { getFallbackShippingPhone } from './shipping-orders.js';
-import { renderShippingWalkthroughSteps } from './shipping-form.js';
-import { calculateShippoRates, carrierConnections, renderShippoRateReadiness, shippoRateFormState } from './shippo-rates.js';
+import { calculateShippoRates, shippoRateFormState } from './shippo-rates.js';
 import { resolveCountryCode } from '../lib/countries.js';
 import { escapeHtml } from '../lib/html.js';
 import { describeParcelPlan, orderParcelPlan } from '../lib/order-parcel-prefill.js';
@@ -17,6 +16,8 @@ import { normalizeShippingOrderNumber } from '../lib/shipping-reconciliation.js'
 import { TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
 import { showToast } from '../lib/toast.js';
+import { carrierConnections } from './carrier-accounts.js';
+import { screens } from '../core/screens.js';
 
 // ─── One-touch order → parcel → quote ─────────────────────────────────────
 //
@@ -87,7 +88,7 @@ function applyOrderParcelPlan(plan) {
     customsDescription.value = plan.customsDescription;
   }
   updateShippoCustomsTotalHint();
-  renderShippoRateReadiness();
+  screens.renderShippoRateReadiness();
   return { source, qty };
 }
 
@@ -142,7 +143,7 @@ async function calculateAllShippingRates() {
     tasks.push(calculateCanadaPostRatesHandler());
   }
   await Promise.allSettled(tasks);
-  renderShippingWalkthroughSteps();
+  screens.renderShippingWalkthroughSteps();
 }
 
 async function maybeAutoQuoteRates(state) {
@@ -214,7 +215,7 @@ async function onShippoPreFillDestChange() {
     hideCanadaPostRatesCard();
     // Fields written in code fire no input event, so the readiness line has to
     // be told the destination just filled itself in.
-    renderShippoRateReadiness();
+    screens.renderShippoRateReadiness();
 
     // Older cached orders were fetched without the contact resources, so the phone
     // can still be missing here — ask Big Cartel for it directly.

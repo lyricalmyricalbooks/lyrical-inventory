@@ -3,13 +3,10 @@
 import { BOOKS, getAllStores, states } from '../core/store.js';
 import { dismissAddressVerification } from './address-check.js';
 import { extractBigCartelAddress, getBigCartelIncluded, getBigCartelOrders } from './bigcartel.js';
-import { closeCanadaPostLabelModal } from './canadapost-labels.js';
 import { renderShippoIncotermHint, renderZonosDutyCard } from './customs.js';
-import { onShippoPreFillDestChange, renderOrderPrefillSummary } from './order-prefill.js';
 import { websiteLedgerRows } from './shipping-followups.js';
 import { getFallbackShippingPhone } from './shipping-orders.js';
-import { renderShippingWalkthroughSteps, setLastBoughtLabel } from './shipping-form.js';
-import { renderShippoRateReadiness } from './shippo-rates.js';
+import { setLastBoughtLabel } from './shipping-form.js';
 import { bigCartelOrderLines, bigCartelOrderNumber } from '../lib/bigcartel-ledger-gap.js';
 import { normalizeCountryCode, resolveCountryCode } from '../lib/countries.js';
 import { folioIconFor } from '../lib/folio-icons.js';
@@ -30,6 +27,7 @@ import { today } from '../lib/calendar-day.js';
 import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
 import { showToast } from '../lib/toast.js';
+import { screens } from '../core/screens.js';
 
 // The ship-to address for a consignment store, shared by the destination
 // dropdown and the searchable picker so both fill the form the same way.
@@ -505,7 +503,7 @@ function nextOrderCardHtml(justShipped) {
 
 /** Loads the next unsent order into the form and scrolls back up to it. */
 async function shipNextOrder(justShipped = '') {
-  closeCanadaPostLabelModal();
+  screens.closeCanadaPostLabelModal();
   const shipped = shippedOrderNumbers(websiteLedgerRows(), normalizeShippingOrderNumber);
   const next = nextOrderToShip(_shippoDestMasterList.filter(i => !i.shipped && !i.skipQueue), shipped, justShipped, normalizeShippingOrderNumber);
   if (!next) {
@@ -551,7 +549,7 @@ function selectShippoDestCustomItem(idx, e) {
   // the click not having registered.
   setShippoDestMenuOpenState(false);
 
-  return onShippoPreFillDestChange();
+  return screens.onShippoPreFillDestChange();
 }
 
 function clearShippoDestSelection(e) {
@@ -588,9 +586,9 @@ function clearShippoDestSelection(e) {
   renderZonosDutyCard();
   renderShippoIncotermHint();
   dismissAddressVerification();
-  renderOrderPrefillSummary(null);
-  renderShippoRateReadiness();
-  renderShippingWalkthroughSteps();
+  screens.renderOrderPrefillSummary(null);
+  screens.renderShippoRateReadiness();
+  screens.renderShippingWalkthroughSteps();
 }
 
 /** Every title on a picker order, as parcel lines (the first row plus any other rows of the same order). */

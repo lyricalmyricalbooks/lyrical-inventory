@@ -36,23 +36,21 @@ import { bigCartelOrderLines } from '../lib/bigcartel-ledger-gap.js';
 import { registerActions, registeredActions } from '../lib/actions.js';
 import { storageRead } from '../lib/safe-storage.js';
 import { setOrderShipped } from './shipping-orders.js';
-import { renderShippingAnalysisHub } from './shipping-costs.js';
 import { loadShippoIncotermPreference, updateShippoCustomsTotalHint } from './customs.js';
-import { openChitChatsLabelHandler, recoverChitChatsRecords } from './chitchats.js';
-import { transmitCanadaPostManifestHandler } from './canadapost-labels.js';
+import { openChitChatsLabelHandler, recoverChitChatsRecords, requestChitChatsRefundHandler } from './chitchats.js';
+import { closeCanadaPostLabelModal, transmitCanadaPostManifestHandler, voidCanadaPostLabelAction } from './canadapost-labels.js';
 import { bindRateReadinessWatchers, renderShippoRateReadiness } from './shippo-rates.js';
 import { setShippoBaseSpecs } from './parcel-size.js';
 import {
-  getRecentShippingOrders, recentOrderParcelLines, recentOrderShippingAddress, renderCustomShippoDestPicker,
-  reopenShipQueueCard, storeShippingAddress, toggleShipQueueShowAll,
+  getRecentShippingOrders, recentOrderParcelLines, recentOrderShippingAddress, renderCustomShippoDestPicker, reopenShipQueueCard,
+  storeShippingAddress, toggleShipQueueShowAll,
 } from './ship-queue.js';
-import { autoQuoteEnabled, setShippoAutoQuote } from './order-prefill.js';
+import { autoQuoteEnabled, onShippoPreFillDestChange, renderOrderPrefillSummary, setShippoAutoQuote } from './order-prefill.js';
 import {
   bindAddressSuggestions, bindDestinationVerificationWatchers, renderDestinationVerification,
 } from './address-check.js';
 import {
-  persistShippingOriginFromForm, populateCountryDatalist, populateCountrySelect, renderShippingHealthStrip,
-  renderShippingWalkthroughSteps, savedShippingOrigin, syncShipFolds,
+  populateCountryDatalist, populateCountrySelect, renderShippingHealthStrip, renderShippingWalkthroughSteps, syncShipFolds,
 } from './shipping-form.js';
 import { today } from '../lib/calendar-day.js';
 import { $ } from '../lib/dom.js';
@@ -60,7 +58,12 @@ import { saveState } from '../core/book-saves.js';
 import { sheetsUrl } from '../core/sheet-address.js';
 import { showToast } from '../lib/toast.js';
 import { addLog } from '../lib/busy-button.js';
-import { screens } from '../core/screens.js';
+import { offerScreens, screens } from '../core/screens.js';
+import { persistShippingOriginFromForm, savedShippingOrigin } from './ship-form-values.js';
+import { renderPostageMatchWorklist } from './postage-match.js';
+import { renderShippingAnalysisHub } from './shipping-costs.js';
+import { updateShippingSimulation } from './shipping-prices.js';
+import { checkPendingShippoPurchase } from './shippo-labels.js';
 
 // Asked for by their buttons and by other screens through this file, which loads on demand.
 export {
@@ -129,7 +132,7 @@ export {
 } from './shippo-rates.js';
 export {
   buildShippoCustomsDeclaration, buyShippoLabel, checkPendingShippoPurchase, collectShippoMessages,
-  findOrderAcrossBooks, renderShippoDiagnostics, shippoCustomsNetWeight,
+  renderShippoDiagnostics, shippoCustomsNetWeight,
 } from './shippo-labels.js';
 export { labelRefundControlHtml, markLabelRefundArrived, requestLabelRefund } from './label-refunds.js';
 export { checkCanadaPostAccountAndPinHandler, verifyShippedTrackingPinsHandler } from './tracking-check.js';
@@ -154,18 +157,22 @@ export {
   verifyLedgerOrderAddress, verifyOrderAddressRecord,
 } from './shipping-ledger.js';
 export {
-  batchDismissShippingAnalysisOrders, changeShipAnalysisPage, clearAllShipAnalysisFilters, closeManualShippoLinkModal,
-  confirmSuggestedShippoLink, dismissShippingAnalysisOrder, doManualShippoLink, downloadFilteredShippingLedgerCSV,
-  editPostageCost, filterManualShippoLinkRows, getWeightInKg, getWeightInLbs, markShippingOrderLocalPickup,
-  onInlinePostageChange, onInlineShippingPaidChange, onShipAnalysisBookFilterChange, onShipAnalysisSearch,
-  openManualShippoLinkModal, parseCarrierInfo, renderShippingAnalysisHub, restoreShippingAnalysisOrder,
-  setShipAnalysisMarginFilter, toggleAllShipAnalysisOrders, toggleShipAnalysisCarrierFilter,
-  toggleShipAnalysisRegionFilter, toggleShipAnalysisWeightFilter, unlinkManualPostage, unlinkManualShippingPaid,
-  unlinkShippoExpense, unmarkShippingOrderLocalPickup, updateShipAnalysisBatchActionUI,
+  batchDismissShippingAnalysisOrders, closeManualShippoLinkModal, confirmSuggestedShippoLink,
+  dismissShippingAnalysisOrder, doManualShippoLink, downloadFilteredShippingLedgerCSV, editPostageCost,
+  filterManualShippoLinkRows, markShippingOrderLocalPickup, onInlinePostageChange, onInlineShippingPaidChange,
+  openManualShippoLinkModal, renderShippingAnalysisHub, restoreShippingAnalysisOrder, toggleAllShipAnalysisOrders,
+  unlinkManualPostage, unlinkManualShippingPaid, unlinkShippoExpense, unmarkShippingOrderLocalPickup,
+  updateShipAnalysisBatchActionUI,
 } from './shipping-costs.js';
+export { renderShippingWalkthroughSteps, setLastBoughtLabel } from './shipping-form.js';
+export { persistShippingOriginFromForm, savedShippingOrigin } from './ship-form-values.js';
+export { getWeightInKg, getWeightInLbs, parseCarrierInfo } from '../lib/postage-facts.js';
+export { findOrderAcrossBooks } from '../core/order-lookup.js';
 export {
-  persistShippingOriginFromForm, renderShippingWalkthroughSteps, savedShippingOrigin, setLastBoughtLabel,
-} from './shipping-form.js';
+  changeShipAnalysisPage, clearAllShipAnalysisFilters, onShipAnalysisBookFilterChange, onShipAnalysisSearch,
+  setShipAnalysisMarginFilter, toggleShipAnalysisCarrierFilter, toggleShipAnalysisRegionFilter,
+  toggleShipAnalysisWeightFilter,
+} from './shipping-filters.js';
 
 async function backfillShipping() {
   const log = 'log-web';
@@ -590,3 +597,10 @@ export {
   initShippingTab,
   editShippoApiKey,
 };
+
+// What other files may ask of these screens once they are loaded (see core/screens.js).
+offerScreens({
+  closeCanadaPostLabelModal, voidCanadaPostLabelAction, requestChitChatsRefundHandler, onShippoPreFillDestChange,
+  renderOrderPrefillSummary, renderPostageMatchWorklist, renderCustomShippoDestPicker, renderShippingAnalysisHub,
+  renderShippingWalkthroughSteps, updateShippingSimulation, checkPendingShippoPurchase, renderShippoRateReadiness,
+});

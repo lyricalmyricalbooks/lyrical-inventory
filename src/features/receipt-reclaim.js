@@ -1,33 +1,20 @@
 /** Moving receipts from the cloud to this computer's folder, and the list of uploads still waiting. */
-import { BOOKS, states } from '../core/store.js';
 import { costIconHtml } from './bento.js';
 import { escapeHtml } from '../lib/html.js';
 import { fmt } from '../lib/money.js';
 import { closeM, confirmDialog, openM } from '../lib/modal.js';
-import { renderTaxCenter } from './taxcentre-door.js';
 import {
-  cloudReceiptRefs, externalLinkRefs, isExternalLink, isOurCloudReceipt, receiptOwners, receiptRefsOf, toLocalRef,
-  writeReceiptRefs,
+  cloudReceiptRefs, externalLinkRefs, isExternalLink, isOurCloudReceipt, receiptRefsOf, toLocalRef, writeReceiptRefs,
 } from '../lib/receipt-storage.js';
 import { describeDestination } from '../lib/receipt-naming.js';
 import { on } from '../lib/actions.js';
-import { saveReceiptToLocalFile } from './receipt-files.js';
+import { cloudReceiptOwners, saveReceiptToLocalFile } from './receipt-files.js';
 import { loadReceiptFolderHandle, setupReceiptFolder } from './receipt-folder.js';
-import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
+import { saveTaxCenter } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
 import { saveState } from '../core/book-saves.js';
 import { showToast } from '../lib/toast.js';
-
-/**
- * Every expense the reclaim walks, bound to this app's live data.
- *
- * Reads the in-memory `states` rather than re-fetching each book: writing back
- * through saveState() then merges with whatever else is on screen, instead of
- * racing a stale copy over an edit the owner just made somewhere else.
- */
-function cloudReceiptOwners() {
-  return receiptOwners(TAX_CENTER.businessExpenses, states, BOOKS);
-}
+import { renderTaxCenter } from './taxcentre-door.js';
 
 /**
  * Fetch one cloud receipt down into the connected folder and drop the cloud
@@ -39,7 +26,7 @@ function cloudReceiptOwners() {
  * the receipt exactly where it was, so a reclaim that runs at a bad moment
  * costs nothing but a retry.
  */
-async function reclaimOneReceipt(url, meta, problems = null, { keepCloud = false } = {}) {
+export async function reclaimOneReceipt(url, meta, problems = null, { keepCloud = false } = {}) {
   // Record why this one failed rather than collapsing every cause into null.
   // A whole batch failing identically is the signature of a systemic problem —
   // an object that no longer exists, revoked access, a blocked request — and
@@ -100,7 +87,7 @@ async function reclaimOneReceipt(url, meta, problems = null, { keepCloud = false
  * Groups by the actual reason, because forty receipts failing the same way is a
  * single problem with one fix, not forty problems.
  */
-function summarizeReceiptProblems(problems) {
+export function summarizeReceiptProblems(problems) {
   const groups = new Map();
   (problems || []).forEach(p => {
     const key = `${p.stage}: ${p.detail}`;
@@ -113,7 +100,7 @@ function summarizeReceiptProblems(problems) {
 }
 
 /** Plain-text diagnostic for the clipboard. */
-function formatReceiptDiagnostic(problems, context = {}) {
+export function formatReceiptDiagnostic(problems, context = {}) {
   const groups = summarizeReceiptProblems(problems);
   const lines = [
     'Lyricalmyrical Inventory — receipt move diagnostic',
@@ -139,7 +126,7 @@ function formatReceiptDiagnostic(problems, context = {}) {
  * them costs nothing measurable and removes any chance of two writes racing for
  * the same name.
  */
-async function reclaimCloudReceipts({ interactive = false } = {}) {
+export async function reclaimCloudReceipts({ interactive = false } = {}) {
   if (!window.IS_PUBLISHER) {
     if (interactive) showToast('⚠ Only the publisher account files receipts locally', 'warn');
     return { moved: 0, failed: 0 };
@@ -310,7 +297,7 @@ let _lastReceiptProblemContext = {};
  * the detail on the clipboard. This is the instrument that answers "why did all
  * forty fail" without asking a non-technical owner to open devtools.
  */
-function renderReceiptProblemPanel() {
+export function renderReceiptProblemPanel() {
   const el = $('tc-receipt-problems');
   if (!el) return;
   if (!_lastReceiptProblems.length) {
@@ -331,7 +318,7 @@ function renderReceiptProblemPanel() {
   el.style.display = '';
 }
 
-async function copyReceiptDiagnostic() {
+export async function copyReceiptDiagnostic() {
   const text = formatReceiptDiagnostic(_lastReceiptProblems, _lastReceiptProblemContext);
   try {
     await navigator.clipboard.writeText(text);
@@ -345,7 +332,7 @@ async function copyReceiptDiagnostic() {
 }
 
 /** Tax Centre button target — the reclaim, with prompts and a spoken result. */
-async function reclaimCloudReceiptsNow() {
+export async function reclaimCloudReceiptsNow() {
   return reclaimCloudReceipts({ interactive: true });
 }
 
@@ -353,7 +340,7 @@ async function reclaimCloudReceiptsNow() {
  * The receipts currently waiting in the cloud, oldest first, with everything the
  * viewer needs to describe each one.
  */
-function cloudReceiptQueue(now = new Date()) {
+export function cloudReceiptQueue(now = new Date()) {
   const rows = [];
   cloudReceiptOwners().forEach(({ exp, subfolder, scope }) => {
     // Both kinds, labelled — the owner needs to see that a Shippo label is a
@@ -382,7 +369,7 @@ function cloudReceiptQueue(now = new Date()) {
   return rows.sort((a, b) => b.waitingDays - a.waitingDays);
 }
 
-function receiptWaitingDays(exp, now = new Date()) {
+export function receiptWaitingDays(exp, now = new Date()) {
   const raw = exp.receiptCloudAt || exp.date || '';
   if (!raw) return 0;
   const d = new Date(raw);
@@ -398,7 +385,7 @@ function receiptWaitingDays(exp, now = new Date()) {
  * filed. A link to a Shippo label is somebody else's file: openable in a tab,
  * never downloadable, and not proof of payment in any case.
  */
-function openCloudReceiptsModal() {
+export function openCloudReceiptsModal() {
   const rows = cloudReceiptQueue();
   const modal = $('m-cloud-receipts');
   const body = $('cloud-receipts-body');
@@ -456,12 +443,6 @@ function openCloudReceiptsModal() {
   openM('cloud-receipts');
 }
 
-function closeCloudReceiptsModal() {
+export function closeCloudReceiptsModal() {
   closeM('cloud-receipts');
 }
-
-export {
-  closeCloudReceiptsModal, cloudReceiptOwners, cloudReceiptQueue, copyReceiptDiagnostic, formatReceiptDiagnostic,
-  openCloudReceiptsModal, receiptWaitingDays, reclaimCloudReceipts, reclaimCloudReceiptsNow, reclaimOneReceipt,
-  renderReceiptProblemPanel, summarizeReceiptProblems,
-};

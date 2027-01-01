@@ -48,7 +48,7 @@ import { _tcFindTripRecord, tcCloseTripDropdown } from './tax-records.js';
 import { anyAiReady } from '../lib/claude-chat.js';
 import { today } from '../lib/calendar-day.js';
 import { _fxRateCache, resolveExpenseRate } from '../core/exchange-rates.js';
-import { loadTaxCenter, saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
+import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { switchBook, switchTab } from '../core/navigation.js';
 import { $ } from '../lib/dom.js';
 import { isTestBook } from '../lib/test-book.js';

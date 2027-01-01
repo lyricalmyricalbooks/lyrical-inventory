@@ -1,6 +1,5 @@
 // Parcels leaving the country: who pays the duty, the customs form's figures,
 // the Zonos declaration and what the shop still needs before a real label.
-import { savedShippingOrigin } from './shipping-form.js';
 import {
   resolveCanadaPostCredentials, validateCanadaPostAccount, validateDeclarationId,
 } from '../lib/carriers/canadapost.js';
@@ -15,6 +14,7 @@ import { on } from '../lib/actions.js';
 import { TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
 import { showToast } from '../lib/toast.js';
+import { savedShippingOrigin } from './ship-form-values.js';
 
 function isInternationalShipment(fromCountry, toCountry) {
   return normalizeCountryCode(fromCountry) !== normalizeCountryCode(toCountry);

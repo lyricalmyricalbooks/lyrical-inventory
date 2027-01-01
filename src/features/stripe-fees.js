@@ -16,7 +16,6 @@
 // throwing at click time.
 import { localDay, today } from '../lib/calendar-day.js';
 import { BOOK_LIST, states, defaultState } from '../core/store.js';
-import { renderTaxCenter } from './taxcentre-door.js';
 import { confirmDialog } from '../lib/modal.js';
 import { pushAppAlert } from '../lib/app-alert.js';
 import { integrationBackoffMs, noteIntegrationFailure, noteIntegrationSuccess } from '../lib/integration-watch.js';
@@ -38,6 +37,7 @@ import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { isAuthor } from '../core/session.js';
 import { showToast } from '../lib/toast.js';
 import { getReconStripeKey } from '../core/stripe-memory.js';
+import { renderTaxCenter } from './taxcentre-door.js';
 
 const _STRIPE_TYPE_LABELS = {
   charge: 'Customer payments',

@@ -8,7 +8,6 @@ import { activeBook, getBook, getState } from '../core/store.js';
 import { editStoreEntry, storeSalePrice, voidStoreEntry } from './consignment-moves.js';
 import { findKeptAllPayout, recordKeptAllAsReceived } from './kept-all.js';
 import { editHistEntry, unvoidHistEntry, voidHistEntry } from './sales-ledger.js';
-import { renderTaxCenter } from './taxcentre-door.js';
 import { exposeToPage } from '../lib/actions.js';
 import { WEBSITE_TAB_NAME, websiteOrderUrl } from '../lib/app-switch.js';
 import { chanLabel } from '../lib/channel-colors.js';
@@ -21,6 +20,7 @@ import { fmt, roundCents } from '../lib/money.js';
 import { showToast } from '../lib/toast.js';
 import { WEBSITE_SALE_LOCKED } from '../core/website-sale.js';
 import { screens } from '../core/screens.js';
+import { renderTaxCenter } from './taxcentre-door.js';
 
 let editCtx = null; // { kind:'hist'|'ledger', idx, snapshot }
 

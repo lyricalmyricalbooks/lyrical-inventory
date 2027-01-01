@@ -7,13 +7,11 @@ import {
   renderLiveReadinessChecklist,
 } from './customs.js';
 import { noAnswer, notRefunded, recordLabelRefundRequest } from './label-refunds.js';
-import { renderShippingAnalysisHub } from './shipping-costs.js';
 import { ensureDestinationVerified } from './address-check.js';
 import { nextOrderCardHtml } from './ship-queue.js';
 import { checkNewPostageLosses, websiteLedgerRows } from './shipping-followups.js';
-import { renderShippingWalkthroughSteps, savedShippingOrigin, setLastBoughtLabel } from './shipping-form.js';
+import { setLastBoughtLabel } from './shipping-form.js';
 import { confirmNoExistingLabel } from './shippo-labels.js';
-import { renderTaxCenter } from './taxcentre-door.js';
 import { isDeliverable } from '../lib/address-verification.js';
 import {
   buyCanadaPostLabel, fetchCanadaPostLabelArtifact, fetchCanadaPostManifestArtifact, generateCanadaPostLabelSvg,
@@ -36,6 +34,8 @@ import { isAuthor } from '../core/session.js';
 import { saveState } from '../core/book-saves.js';
 import { showToast } from '../lib/toast.js';
 import { screens } from '../core/screens.js';
+import { savedShippingOrigin } from './ship-form-values.js';
+import { renderTaxCenter } from './taxcentre-door.js';
 
 /**
  * Open or print Canada Post purchased shipping label PDF / Vector In-App Modal
@@ -822,7 +822,7 @@ async function buyCanadaPostLabelHandler(serviceCode, serviceName, quotedPrice, 
         }
         await saveTaxCenter().catch(() => {});
         renderTaxCenter();
-        renderShippingAnalysisHub();
+        screens.renderShippingAnalysisHub();
       } catch (e) {
         console.error('Failed to auto-log Canada Post expense:', e);
       }
@@ -968,7 +968,7 @@ async function buyCanadaPostLabelHandler(serviceCode, serviceName, quotedPrice, 
       }
 
       setLastBoughtLabel({ carrier: 'canadapost', trackingNumber: result.trackingPin || '', orderNumber: selectedOrderNumber || '' });
-      renderShippingWalkthroughSteps();
+      screens.renderShippingWalkthroughSteps();
 
       // Open the label straight away — the next thing anyone does after buying
       // postage is print it. Awaited so a failure to fetch the official PDF is

@@ -21,8 +21,6 @@ const MAY_USE = {
   'firebase.js': ['lib'],
   'test-profile-boot.js': ['lib'],
 };
-// Circles still to be untied, with how many files are in each. They may only get smaller.
-const KNOWN_CIRCLES = { 'features/receipts.js': 16, 'features/shipping-costs.js': 20, 'features/taxcentre.js': 10 };
 
 const files = fs.readdirSync(src, { recursive: true }).map(String).filter((f) => f.endsWith('.js')).map((f) => f.replaceAll(path.sep, '/'));
 const layer = (file) => file.split('/')[0];
@@ -65,24 +63,42 @@ describe('the layers', () => {
   });
 
   it('need nothing in a circle', () => {
-    const left = {};
-    const fresh = circles().filter((group) => {
-      const known = Object.keys(KNOWN_CIRCLES).find((file) => group.includes(file));
-      if (known) left[known] = group.length;
-      return !known;
-    });
-    expect(fresh, 'Ask through src/core/screens.js, or move what both need to core or lib').toEqual([]);
-    // Lower the number (or take the line away) when one shrinks.
-    expect(left).toEqual(KNOWN_CIRCLES);
+    expect(circles(), 'Ask through src/core/screens.js, or move what both need to core or lib').toEqual([]);
   });
 });
 
 describe('asking another screen', () => {
-  const offered = [...fs.readFileSync(path.join(src, 'app/screens.js'), 'utf8').split('offerScreens({')[1].matchAll(/\b([a-zA-Z_]\w*)\b/g)].map((m) => m[1]);
-  const asked = new Set(files.filter((f) => f !== 'app/screens.js' && uses[f].includes('core/screens.js')).flatMap((f) => [...fs.readFileSync(path.join(src, f), 'utf8').matchAll(/\bscreens\.(?!js\b)(\w+)/g)].map((m) => m[1])));
+  const read = (file) => fs.readFileSync(path.join(src, file), 'utf8');
+  /** What each file offers: app/screens.js for the screens that are always there, and the three that load when first needed. */
+  const offers = Object.fromEntries(['app/screens.js', 'features/shipping.js', 'features/taxcentre.js', 'features/receipts.js'].map((file) => {
+    const list = read(file).split('offerScreens({')[1].split('}')[0];
+    return [file, [...list.matchAll(/[a-zA-Z_]\w*/g)].map((m) => m[0])];
+  }));
+  const asks = Object.fromEntries(files.filter((f) => uses[f].includes('core/screens.js'))
+    .map((f) => [f, [...new Set([...read(f).matchAll(/\bscreens\.(?!js\b|d\.ts)(\w+)/g)].map((m) => m[1]))]]));
 
   it('only ever asks for something a screen offers, and offers nothing nobody asks for', () => {
+    const offered = Object.values(offers).flat(), asked = new Set(Object.values(asks).flat());
     expect([...asked].filter((name) => !offered.includes(name))).toEqual([]);
     expect(offered.filter((name) => !asked.has(name))).toEqual([]);
+    expect(offered.length).toBe(new Set(offered).size);
+  });
+
+  it('asks Shipping, the Tax Centre and Receipts only from files that load with them', () => {
+    const together = (start) => {
+      const seen = new Set([start]);
+      for (const file of seen) uses[file].forEach((other) => seen.add(other));
+      return seen;
+    };
+    // Everything that can arrive by itself: the app's first download, and each file fetched later with import().
+    const fetched = files.flatMap((file) => [...read(file).matchAll(/^(?!\s*(?:\/\/|\*|\/\*)).*?\bimport\('(\.[^']+\.js)'\)/gm)]
+      .map((m) => path.posix.join(path.posix.dirname(file), m[1])));
+    expect(fetched).toEqual(expect.arrayContaining(['features/shipping.js', 'features/taxcentre.js', 'features/receipts.js', 'features/opencall.js', 'agent/desk.js']));
+    const wrong = [...new Set(['main.js', ...fetched])].flatMap((start) => {
+      const here = together(start);
+      return Object.entries(offers).slice(1).filter(([door]) => !here.has(door))
+        .flatMap(([door, names]) => [...here].flatMap((file) => (asks[file] || []).filter((n) => names.includes(n)).map((n) => `${start}: ${file} asks ${door} for ${n}`)));
+    });
+    expect(wrong, 'It may not be loaded yet: go through its *-door.js').toEqual([]);
   });
 });

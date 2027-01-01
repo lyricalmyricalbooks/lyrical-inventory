@@ -1,7 +1,6 @@
 // Where a parcel is going: checking the address can be delivered to, and
 // suggesting streets as one is typed.
 import { onShippoDestCountryChange } from './customs.js';
-import { renderShippoRateReadiness } from './shippo-rates.js';
 import { on, registerActions, registeredActions } from '../lib/actions.js';
 import { buildSuggestUrl, parseSuggestions, shouldSuggest, SUGGEST_DELAY_MS } from '../lib/address-suggest.js';
 import {
@@ -14,6 +13,7 @@ import { TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
 import { normalizeCountryCode } from '../lib/countries.js';
 import { showToast } from '../lib/toast.js';
+import { screens } from '../core/screens.js';
 
 // ─── Destination address verifier ─────────────────────────────────────────
 //
@@ -420,7 +420,7 @@ function applyVerifiedAddressCorrections() {
   };
   onShippoDestCountryChange();
   renderDestinationVerification();
-  renderShippoRateReadiness();
+  screens.renderShippoRateReadiness();
   showToast(`✓ Applied Shippo's standardized ${applied.length === 1 ? 'field' : 'fields'}: ${applied.join(', ')}`);
 }
 
@@ -557,7 +557,7 @@ function pickAddressSuggestion(index) {
   // Written in code, so no input event: tell the Shippo check and the rates
   // form directly.
   onDestinationFieldEdited();
-  renderShippoRateReadiness();
+  screens.renderShippoRateReadiness();
   const input = $('st-street1');
   input?.focus();
   // A street with no house number is a street, not an address: put the caret

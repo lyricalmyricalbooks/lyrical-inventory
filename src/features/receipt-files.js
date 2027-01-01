@@ -2,31 +2,31 @@
 import { escapeHtml } from '../lib/html.js';
 import { localDay } from '../lib/calendar-day.js';
 import { followableUrl } from '../lib/receipt-links.js';
-import { renderTaxCenter } from './taxcentre-door.js';
-import { isGratuityExpense, isRentExpense, receiptRefsOf, uniqueFileName } from '../lib/receipt-storage.js';
+import { isGratuityExpense, isRentExpense, receiptOwners, receiptRefsOf, uniqueFileName } from '../lib/receipt-storage.js';
 import {
   PREVIEW_MAX_EDGE, PREVIEW_QUALITY, cacheKeyFor, cachePlanFor, cacheStats, formatCacheSize, planEviction,
   previewDimensions, uncachedRefs,
 } from '../lib/receipt-cache.js';
-import { receiptFileName, receiptFolderPath } from '../lib/receipt-naming.js';
+import { receiptFileName, receiptFolderPath, _receiptMimeFor } from '../lib/receipt-naming.js';
 import { isExpiringLabelUrl, isLabelUrlExpired, shippoTxIdFromRef } from '../lib/carriers/shippo-invoices.js';
 import {
   RECEIPT_CACHE_META_STORE, RECEIPT_CACHE_STORE, _cacheMetaFrom, _cacheTx, _reqPromise, _txPromise,
   openReceiptCacheDb, readCachedReceipt,
 } from './book-expenses.js';
 import { now, on } from '../lib/actions.js';
-import { _receiptMimeFor } from './receipt-ai.js';
 import { loadReceiptFolderHandle, findFileHandleInDir, handleFolderError } from './receipt-folder.js';
-import { cloudReceiptOwners } from './receipt-reclaim.js';
 import { $ } from '../lib/dom.js';
 import { showToast } from '../lib/toast.js';
+import { BOOKS, states } from '../core/store.js';
+import { TAX_CENTER } from '../core/tax-book.js';
+import { renderTaxCenter } from './taxcentre-door.js';
 
 /**
  * Shrink an oversized receipt photo to something worth keeping as a standby.
  * Returns null when the image can't be decoded or is already small enough, in
  * which case the caller decides whether to store the original or skip it.
  */
-async function makeReceiptPreview(blob) {
+export async function makeReceiptPreview(blob) {
   if (typeof createImageBitmap !== 'function') return null;
   let bitmap = null;
   try {
@@ -51,7 +51,7 @@ async function makeReceiptPreview(blob) {
  * real work — a receipt that failed to cache is still filed on disk, and the
  * backfill will pick it up on a later pass.
  */
-async function cacheReceiptFile(ref, file, { kindHint = '' } = {}) {
+export async function cacheReceiptFile(ref, file, { kindHint = '' } = {}) {
   const key = cacheKeyFor(ref);
   if (!key || !file) return false;
 
@@ -112,7 +112,7 @@ async function cacheReceiptFile(ref, file, { kindHint = '' } = {}) {
 }
 
 /** Entry metadata without the blobs, for eviction planning and the readout. */
-async function listCachedReceiptMeta() {
+export async function listCachedReceiptMeta() {
   let db = null;
   try {
     db = await openReceiptCacheDb();
@@ -155,7 +155,7 @@ async function listCachedReceiptMeta() {
   }
 }
 
-async function evictReceiptCacheToBudget() {
+export async function evictReceiptCacheToBudget() {
   let db = null;
   try {
     const entries = await listCachedReceiptMeta();
@@ -181,7 +181,7 @@ async function evictReceiptCacheToBudget() {
   }
 }
 
-async function deleteCachedReceipt(ref) {
+export async function deleteCachedReceipt(ref) {
   const key = cacheKeyFor(ref);
   if (!key) return;
   let db = null;
@@ -199,7 +199,7 @@ async function deleteCachedReceipt(ref) {
   }
 }
 
-async function saveReceiptToLocalFile(file, subfolderName = '', meta = null, { promptOnError = true } = {}) {
+export async function saveReceiptToLocalFile(file, subfolderName = '', meta = null, { promptOnError = true } = {}) {
   const withLocalTimeout = (promise, ms, label) => {
     let timer;
     const timeout = new Promise((_, reject) => {
@@ -304,7 +304,7 @@ async function saveReceiptToLocalFile(file, subfolderName = '', meta = null, { p
  * @param {string} [subfolderName]
  * @param {{onProgress?: (progress: {bytesTransferred: number, totalBytes: number}) => void}} [opts]
  */
-async function uploadReceiptToCloud(file, subfolderName = 'General', { onProgress } = {}) {
+export async function uploadReceiptToCloud(file, subfolderName = 'General', { onProgress } = {}) {
   if (typeof window._fbUploadReceipt !== 'function') {
     throw new Error('Cloud receipt storage is unavailable.');
   }
@@ -393,7 +393,7 @@ async function uploadReceiptToCloud(file, subfolderName = 'General', { onProgres
  * @param {object | null} [meta]
  * @param {{onProgress?: (progress: {bytesTransferred: number, totalBytes: number}) => void}} [opts]
  */
-async function saveReceiptBestEffort(file, subfolderName = 'General', meta = null, { onProgress } = {}) {
+export async function saveReceiptBestEffort(file, subfolderName = 'General', meta = null, { onProgress } = {}) {
   let localRef = null;
   try {
     localRef = await saveReceiptToLocalFile(file, subfolderName, meta, { promptOnError: false });
@@ -417,7 +417,7 @@ async function saveReceiptBestEffort(file, subfolderName = 'General', meta = nul
 // new receiptFiles array (body + each attachment, each independently viewable)
 // and falls back to the single legacy receipt string. Local files open via
 // viewLocalReceipt; remote URLs open in a new tab.
-function _localReceiptCell(item) {
+export function _localReceiptCell(item) {
   const files = (Array.isArray(item.receiptFiles) && item.receiptFiles.length)
     ? item.receiptFiles
     : (item.receipt ? [item.receipt] : []);
@@ -505,7 +505,7 @@ async function fileHandleAtPath(dirHandle, path) {
   return dir.getFileHandle(filename);
 }
 
-async function resolveLocalReceiptFile(dirHandle, path) {
+export async function resolveLocalReceiptFile(dirHandle, path) {
   let fileHandle = null;
   const baseFilename = String(path || '').split('/').pop();
 
@@ -543,13 +543,13 @@ async function resolveLocalReceiptFile(dirHandle, path) {
 // dialog per receipt the owner clicks.
 let _receiptFolderReachable = true;
 
-function _noteReceiptFolderHealth(reachable) {
+export function _noteReceiptFolderHealth(reachable) {
   if (_receiptFolderReachable === reachable) return;
   _receiptFolderReachable = reachable;
   renderReceiptFolderAlert();
 }
 
-function receiptFolderReachable() {
+export function receiptFolderReachable() {
   return _receiptFolderReachable;
 }
 
@@ -565,12 +565,12 @@ function receiptFolderReachable() {
 // Closed with its X: stays closed for this visit. The folder is still missing,
 // so it comes back next time the app opens rather than being forgotten.
 let _receiptFolderAlertClosed = false;
-function closeReceiptFolderAlert() {
+export function closeReceiptFolderAlert() {
   _receiptFolderAlertClosed = true;
   renderReceiptFolderAlert();
 }
 
-function renderReceiptFolderAlert() {
+export function renderReceiptFolderAlert() {
   const el = $('tc-folder-alert');
   if (!el) return;
   if (_receiptFolderReachable || _receiptFolderAlertClosed) {
@@ -591,7 +591,7 @@ function renderReceiptFolderAlert() {
 }
 
 /** How many receipts have a standby copy on this device, and how much space. */
-async function renderReceiptCacheStatus() {
+export async function renderReceiptCacheStatus() {
   const el = $('tc-cache-status');
   if (!el) return;
   const { count, bytes, previews } = cacheStats(await listCachedReceiptMeta());
@@ -616,7 +616,7 @@ async function renderReceiptCacheStatus() {
  * when something is actually read, so this opens the `receipts/` directory —
  * cheap, and it is the one directory the app knows it created.
  */
-async function checkReceiptFolderHealth() {
+export async function checkReceiptFolderHealth() {
   const dirHandle = await loadReceiptFolderHandle().catch(() => null);
   if (!dirHandle) {
     _noteReceiptFolderHealth(true); // nothing connected is not "broken"
@@ -649,7 +649,7 @@ async function checkReceiptFolderHealth() {
  * Bounded per pass so opening the app never turns into a long disk crawl; the
  * next startup continues where this one stopped.
  */
-async function backfillReceiptCache({ limit = 40, interactive = false } = {}) {
+export async function backfillReceiptCache({ limit = 40, interactive = false } = {}) {
   if (!window.IS_PUBLISHER) return { cached: 0, missing: 0, remaining: 0 };
 
   const health = await checkReceiptFolderHealth();
@@ -704,12 +704,12 @@ async function backfillReceiptCache({ limit = 40, interactive = false } = {}) {
 }
 
 /** Tax Centre button target for the backfill. */
-async function cacheAllReceiptsNow() {
+export async function cacheAllReceiptsNow() {
   return backfillReceiptCache({ limit: 500, interactive: true });
 }
 
 /** Open a blob in a new tab, revoking the object URL once it has loaded. */
-function openBlobInTab(blob) {
+export function openBlobInTab(blob) {
   const url = URL.createObjectURL(blob);
   const win = window.open(url, '_blank');
   // Revoke late: revoking immediately can beat the new tab to the bytes.
@@ -727,7 +727,7 @@ function openBlobInTab(blob) {
  * the folder meant every receipt in the ledger stopped opening and the owner got
  * a dialog for each one they tried.
  */
-async function viewLocalReceipt(path) {
+export async function viewLocalReceipt(path) {
   const dirHandle = await loadReceiptFolderHandle().catch(() => null);
 
   if (dirHandle) {
@@ -773,10 +773,13 @@ async function viewLocalReceipt(path) {
   if (reconnected) viewLocalReceipt(path);
 }
 
-export {
-  _localReceiptCell, _noteReceiptFolderHealth, backfillReceiptCache, cacheAllReceiptsNow, cacheReceiptFile,
-  checkReceiptFolderHealth, closeReceiptFolderAlert, deleteCachedReceipt, evictReceiptCacheToBudget,
-  listCachedReceiptMeta, makeReceiptPreview, openBlobInTab, receiptFolderReachable, renderReceiptCacheStatus,
-  renderReceiptFolderAlert, resolveLocalReceiptFile, saveReceiptBestEffort, saveReceiptToLocalFile,
-  uploadReceiptToCloud, viewLocalReceipt,
-};
+/**
+ * Every expense the reclaim walks, bound to this app's live data.
+ *
+ * Reads the in-memory `states` rather than re-fetching each book: writing back
+ * through saveState() then merges with whatever else is on screen, instead of
+ * racing a stale copy over an edit the owner just made somewhere else.
+ */
+export function cloudReceiptOwners() {
+  return receiptOwners(TAX_CENTER.businessExpenses, states, BOOKS);
+}

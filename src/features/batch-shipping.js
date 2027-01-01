@@ -5,13 +5,8 @@ import { onShippoDestCountryChange } from './customs.js';
 import { ledgerOrderAddress, verifyOrderAddressRecord } from './shipping-ledger.js';
 import { getFallbackShippingPhone } from './shipping-orders.js';
 import { resolveBookPresetSpecs } from './parcel-size.js';
-import {
-  _shippoDestMasterList, hiddenQueueOrders, localPickupOrderNumbers, renderCustomShippoDestPicker,
-  selectShippoDestCustomItem,
-} from './ship-queue.js';
-import { renderShippingWalkthroughSteps, savedShippingOrigin } from './shipping-form.js';
-import { findOrderAcrossBooks, purchaseShippoRate } from './shippo-labels.js';
-import { renderShippoRateReadiness } from './shippo-rates.js';
+import { _shippoDestMasterList, hiddenQueueOrders, localPickupOrderNumbers, selectShippoDestCustomItem } from './ship-queue.js';
+import { purchaseShippoRate } from './shippo-labels.js';
 import { countryFallbackWarning } from '../lib/address-verification.js';
 import {
   addressVerdictBlocker, BATCH_LOOKBACK_DAYS, batchCustomsDeclaration, buildLabelPrintPage, describeBatchTotal,
@@ -31,6 +26,9 @@ import { $ } from '../lib/dom.js';
 import { normalizeCountryCode } from '../lib/countries.js';
 import { saveState } from '../core/book-saves.js';
 import { showToast } from '../lib/toast.js';
+import { savedShippingOrigin } from './ship-form-values.js';
+import { allOrderHistory, findOrderAcrossBooks } from '../core/order-lookup.js';
+import { screens } from '../core/screens.js';
 
 // ── BATCH SHIPPING ───────────────────────────────────────────────────────
 // Several orders, one pass: check each address with Shippo, size each box from
@@ -40,10 +38,6 @@ import { showToast } from '../lib/toast.js';
 // The rules live in lib/batch-shipping.js; this is the network and the dialog.
 
 let _batch = { phase: 'idle', rows: [] };
-
-function allOrderHistory() {
-  return Object.values(states).flatMap(state => (Array.isArray(state?.hist) ? state.hist : []));
-}
 
 function batchRowPlace(entry) {
   return [entry.shipCity, entry.shipProvince, entry.shipCountry].filter(Boolean).join(', ');
@@ -90,7 +84,7 @@ function batchCandidates() {
     .filter(row => (seen.has(row.orderNumber) ? false : seen.add(row.orderNumber)));
 }
 
-function openBatchShipping() {
+export function openBatchShipping() {
   if (!TAX_CENTER.settings?.shippoKey) {
     showToast('⚠️ Please configure your Shippo API Key first', 'warn');
     return;
@@ -183,14 +177,14 @@ function renderBatchShipping() {
   }
 }
 
-function toggleBatchRow(index, checked) {
+export function toggleBatchRow(index, checked) {
   const row = _batch.rows[index];
   if (!row) return;
   row.selected = !!checked;
   renderBatchShipping();
 }
 
-function toggleAllBatchRows(checked) {
+export function toggleAllBatchRows(checked) {
   const canTick = r => r.status === 'waiting' || r.status === 'ready';
   for (const row of _batch.rows) {
     if (canTick(row)) row.selected = !!checked;
@@ -281,7 +275,7 @@ async function checkBatchRow(row, { shippoKey, origin, history }) {
 /** The address verdicts are kept on each order, same as the ledger checker. */
 const saveBatchAddresses = (rows) => Promise.all([...new Set(rows.filter(r => r.touched).map(r => r.bookId))].map(bookId => saveState(bookId).catch(() => {})));
 
-async function checkBatchOrders() {
+export async function checkBatchOrders() {
   if (_batch.phase !== 'idle') return;
   const shippoKey = TAX_CENTER.settings?.shippoKey || '';
   if (!navigator.onLine) {
@@ -349,10 +343,10 @@ async function buyBatchRow(row) {
  * For the assistant's own button (agent/press-saves.js): the same checks and the same purchase as the batch window,
  * without the window. `orders` empty means every order this app ships.
  */
-function ordersToShip() {
+export function ordersToShip() {
   return batchCandidates();
 }
-async function quoteOrderLabels(orders = []) {
+export async function quoteOrderLabels(orders = []) {
   const shippoKey = TAX_CENTER.settings?.shippoKey || '';
   if (!shippoKey) throw new Error('Shippo is not connected. It is set up in Shipping, Settings.');
   if (!navigator.onLine) throw new Error('You are offline. Prices come from Shippo, so this needs a connection.');
@@ -371,12 +365,12 @@ async function quoteOrderLabels(orders = []) {
   };
 }
 /** Why a quoted label can't be bought any more, or "". */
-function quotedLabelProblem(quote) {
+export function quotedLabelProblem(quote) {
   if (Date.now() - quote.quotedAt >= SHIPPO_RATE_MAX_AGE_MS) return 'Its price has run out.';
   if (findExistingLabel(quote.orderNumber, { hist: allOrderHistory(), expenses: TAX_CENTER.businessExpenses || [] })) return 'It has a label already.';
   return findOrderAcrossBooks(quote.orderNumber) ? '' : 'It is not in your orders any more.';
 }
-async function buyQuotedLabels(quotes, onStep) {
+export async function buyQuotedLabels(quotes, onStep) {
   const rows = [];
   // Unfinished purchases of other orders from before this run are not this run's doubt.
   const unfinished = () => pendingShippoPurchases(TAX_CENTER.settings).length;
@@ -392,7 +386,7 @@ async function buyQuotedLabels(quotes, onStep) {
   return { rows, unsure: unfinished() > before };
 }
 
-async function buyBatchLabels() {
+export async function buyBatchLabels() {
   if (_batch.phase !== 'review') return;
   const picked = _batch.rows.filter(r => r.selected && r.status === 'ready' && r.rate);
   if (!picked.length) return;
@@ -443,7 +437,7 @@ async function buyBatchLabels() {
 }
 
 /** Opens every label bought in this batch on one page and prints it. */
-function printBatchLabels() {
+export function printBatchLabels() {
   const labels = _batch.rows
     .filter(r => r.status === 'bought' && r.labelUrl)
     .map(r => ({ url: r.labelUrl, orderNumber: r.orderNumber }));
@@ -460,14 +454,14 @@ function printBatchLabels() {
 }
 
 /** Hands a held-back order to the normal one-order form. */
-function openBatchRowInForm(index) {
+export function openBatchRowInForm(index) {
   const row = _batch.rows[index];
   if (row) return openOrderInShippingForm(row.orderNumber);
 }
 /** Put an order's address and parcel in the shipping form. */
-async function openOrderInShippingForm(orderNumber) {
+export async function openOrderInShippingForm(orderNumber) {
   const row = { orderNumber };
-  renderCustomShippoDestPicker();
+  screens.renderCustomShippoDestPicker();
   const idx = _shippoDestMasterList.findIndex(item =>
     (item.category === 'orders' || item.category === 'bc') && normalizeShippingOrderNumber(item.orderNumber) === row.orderNumber);
   closeM('batch-ship');
@@ -489,26 +483,10 @@ async function openOrderInShippingForm(orderNumber) {
     if ($('st-country')) $('st-country').value = normalizeCountryCode(h.shipCountry || 'CA') || 'CA';
     if ($('sp-order-num')) $('sp-order-num').value = row.orderNumber;
     onShippoDestCountryChange();
-    renderShippoRateReadiness();
-    renderShippingWalkthroughSteps();
+    screens.renderShippoRateReadiness();
+    screens.renderShippingWalkthroughSteps();
     showToast(`Loaded order ${row.orderNumber} into the shipping form`);
   } else {
     showToast(`Pick order ${row.orderNumber} from the Destination list to finish it by hand`, 'warn', 7000);
   }
 }
-
-export {
-  allOrderHistory,
-  buyBatchLabels,
-  buyQuotedLabels,
-  checkBatchOrders,
-  openBatchRowInForm,
-  openBatchShipping,
-  openOrderInShippingForm,
-  ordersToShip,
-  printBatchLabels,
-  quotedLabelProblem,
-  quoteOrderLabels,
-  toggleAllBatchRows,
-  toggleBatchRow,
-};

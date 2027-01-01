@@ -5,12 +5,12 @@ import { openM, closeM, confirmDialog } from '../lib/modal.js';
 import { escapeHtml } from '../lib/html.js';
 import { localDayPlus, today } from '../lib/calendar-day.js';
 import { fmt, getSym, setSelectCurrency } from '../lib/money.js';
-import { renderTaxCenter } from './taxcentre.js';
-import { tcSelectTripOption } from './trips.js';
 import { _fxRateCache } from '../core/exchange-rates.js';
 import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
 import { showToast } from '../lib/toast.js';
+import { screens } from '../core/screens.js';
+import { renderTaxCenter } from './taxcentre-door.js';
 
 // ── PENDING / TO-CONFIRM EXPENSES ─────────────────────────────────────────
 // Costs the publisher knows about but cannot log yet: the amount is unknown,
@@ -212,7 +212,7 @@ function confirmPendingExpense(id) {
   setSelectCurrency($('tc-exp-cur'), item.currency || 'CAD');
   set('tc-exp-amount', item.estAmount || '');
   set('tc-exp-date', item.expectedDate || today());
-  if ($('tc-exp-trip')) tcSelectTripOption('tc-exp-trip', item.trip || '');
+  if ($('tc-exp-trip')) screens.tcSelectTripOption('tc-exp-trip', item.trip || '');
 
   closeM('tc-pending');
   const card = $('tc-expense-form-card');

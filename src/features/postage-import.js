@@ -2,11 +2,10 @@
 // each one really cost, by hand or by the check that runs while the app is open.
 import { states } from '../core/store.js';
 import { applyConfidentShippingLinks, dropDuplicatePostage, reconciliationBacklog } from './postage-links.js';
-import { cpText, gmailJson } from './postage-sweeps.js';
+import { gmailJson } from './postage-sweeps.js';
 import { saveReceiptToLocalFile, uploadReceiptToCloud } from './receipts.js';
 import { openReviewInbox } from './review-inbox.js';
 import { getShippingReconciliationOrders, renderShippingReconciliationWorklist } from './shipping-orders.js';
-import { renderTaxCenter } from './taxcentre-door.js';
 import { describeShippoError } from '../lib/address-verification.js';
 import { dismissAppAlert, pushAppAlert } from '../lib/app-alert.js';
 import { localDay, today } from '../lib/calendar-day.js';
@@ -34,6 +33,8 @@ import { $ } from '../lib/dom.js';
 import { saveState } from '../core/book-saves.js';
 import { sheetsUrl } from '../core/sheet-address.js';
 import { showToast } from '../lib/toast.js';
+import { cpText } from '../lib/shipping-row.js';
+import { renderTaxCenter } from './taxcentre-door.js';
 
 const _rateCostCache = new Map();
 

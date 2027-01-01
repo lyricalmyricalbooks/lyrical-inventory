@@ -1,7 +1,6 @@
 /** Searching Gmail for receipts, ticking emails, previewing them, and saving their files without the assistant. */
 import { hasBackend, isCloudRoute } from '../lib/cloud-api.js';
 import { escapeHtml } from '../lib/html.js';
-import { renderTaxCenter } from './taxcentre-door.js';
 import { isOurCloudReceipt } from '../lib/receipt-storage.js';
 import { isShippoInvoiceReceipt, matchShippoReceiptDraftToExpenses } from '../lib/carriers/shippo-invoices.js';
 import { RECEIPT_QUERY, RECEIPT_NOISE } from '../lib/receipt-finder.js';
@@ -11,12 +10,13 @@ import { mail } from './email-receipt-state.js';
 import { _attachShippoEmailToMatchedExpenses, _saveDraftReceiptFiles } from './email-receipts.js';
 import { normalizeReceiptDate } from './receipt-ai.js';
 import { ensureReceiptFolderPermission } from './receipt-folder.js';
-import { _gmailAction } from './receipt-review.js';
 import { today } from '../lib/calendar-day.js';
 import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
 import { sheetsUrl } from '../core/sheet-address.js';
 import { showToast } from '../lib/toast.js';
+import { _gmailAction } from '../core/gmail-call.js';
+import { renderTaxCenter } from './taxcentre-door.js';
 
 // toLocaleDateString with options builds a fresh Intl.DateTimeFormat on every
 // call, and both Gmail lists run it once per email on every re-render (each
@@ -38,7 +38,7 @@ function formatEmailDate(formatter, value) {
 // and "payment" anywhere, so the list filled with delivery pings, promotions
 // and the shop's own sale alerts before the real receipts.
 const _RECEIPT_MAIL = `${RECEIPT_QUERY} ${RECEIPT_NOISE}`;
-const GMAIL_RECEIPT_PRESETS = [
+export const GMAIL_RECEIPT_PRESETS = [
   { label: 'Past 7 days', query: `newer_than:7d ${_RECEIPT_MAIL}` },
   { label: 'Past 30 days', query: `newer_than:30d ${_RECEIPT_MAIL}` },
   { label: 'Has a PDF or photo', query: `newer_than:90d has:attachment (filename:pdf OR filename:jpg OR filename:jpeg OR filename:png) ${_RECEIPT_MAIL}` },
@@ -46,7 +46,7 @@ const GMAIL_RECEIPT_PRESETS = [
   { label: 'Shipping costs', query: `newer_than:1y (shipping OR postage OR label OR shippo OR courier) ${RECEIPT_NOISE}` }
 ];
 
-function renderGmailChips() {
+export function renderGmailChips() {
   const chipsContainer = $('email-gmail-chips');
   if (!chipsContainer) return;
   chipsContainer.innerHTML = GMAIL_RECEIPT_PRESETS.map((p, idx) => {
@@ -54,7 +54,7 @@ function renderGmailChips() {
   }).join('');
 }
 
-function applyGmailPresetQuery(index) {
+export function applyGmailPresetQuery(index) {
   const p = GMAIL_RECEIPT_PRESETS[index];
   if (!p) return;
   mail.presetIdx = index;
@@ -66,7 +66,7 @@ function applyGmailPresetQuery(index) {
   searchGmailEmails();
 }
 
-async function searchGmailEmails() {
+export async function searchGmailEmails() {
   if (!hasBackend('gmail', sheetsUrl)) {
     showToast('Connect Google Sheets first to scan Gmail', 'warn');
     return;
@@ -181,7 +181,7 @@ async function searchGmailEmails() {
   }
 }
 
-function renderGmailEmailsList() {
+export function renderGmailEmailsList() {
   const listWrap = $('email-gmail-list-wrap');
   if (!listWrap) return;
   if (!mail.found.length) {
@@ -321,7 +321,7 @@ function renderGmailEmailsList() {
   _updateEmailExtractButtonLabel();
 }
 
-function toggleEmailRowSelection(msgId, isChecked) {
+export function toggleEmailRowSelection(msgId, isChecked) {
   _applyEmailRowSelection(msgId, isChecked);
   _syncGmailSelectAllBox();
   _updateEmailExtractButtonLabel();
@@ -355,7 +355,7 @@ function _syncGmailSelectAllBox() {
   all.indeterminate = picked > 0 && picked < total;
 }
 
-function toggleAllGmailSelections(isChecked) {
+export function toggleAllGmailSelections(isChecked) {
   // One pass over the rows, then one header sync and one button update — not
   // a full re-scan of the list per row.
   document.querySelectorAll('.gmail-email-cb').forEach(cb => {
@@ -366,7 +366,7 @@ function toggleAllGmailSelections(isChecked) {
   _updateEmailExtractButtonLabel();
 }
 
-function renderDirectGmailChips() {
+export function renderDirectGmailChips() {
   const chips = $('email-direct-chips');
   if (!chips) return;
   chips.innerHTML = GMAIL_RECEIPT_PRESETS.map((preset, index) => `
@@ -375,7 +375,7 @@ function renderDirectGmailChips() {
     </button>`).join('');
 }
 
-function applyDirectGmailPresetQuery(index) {
+export function applyDirectGmailPresetQuery(index) {
   const preset = GMAIL_RECEIPT_PRESETS[index];
   if (!preset) return;
   // A chip narrows whatever is typed in the box rather than overwriting it
@@ -401,7 +401,7 @@ function _directGmailNotice(icon, title, sub) {
   if (list) list.innerHTML = `<div class="email-zero-state"><div class="email-zero-state-icon" aria-hidden="true">${icon}</div><div class="email-zero-state-title">${escapeHtml(title)}</div><div class="email-zero-state-sub">${escapeHtml(sub)}</div></div>`;
 }
 
-async function searchDirectGmailEmails() {
+export async function searchDirectGmailEmails() {
   if (!hasBackend('gmail', sheetsUrl)) {
     _directGmailNotice('🔌', 'Connect your Google Sheet first', 'This tab reads Gmail through the same Google script that keeps your sheet in sync. Set it up once in the “Connect your Google Sheet” tab.');
     return;
@@ -447,7 +447,7 @@ function _directGmailVendor(email) {
   return named || from || 'Email receipt';
 }
 
-function renderDirectGmailEmailsList() {
+export function renderDirectGmailEmailsList() {
   const list = $('email-direct-list-wrap');
   if (!list) return;
   if (!mail.archiveFound.length) {
@@ -482,7 +482,7 @@ function renderDirectGmailEmailsList() {
   _updateEmailExtractButtonLabel();
 }
 
-function toggleDirectGmailSelection(msgId, selected) {
+export function toggleDirectGmailSelection(msgId, selected) {
   if (selected) mail.archiveSelectedIds.add(msgId);
   else mail.archiveSelectedIds.delete(msgId);
   const row = $('direct-email-row-' + msgId);
@@ -496,7 +496,7 @@ function toggleDirectGmailSelection(msgId, selected) {
   _updateEmailExtractButtonLabel();
 }
 
-function toggleAllDirectGmailSelections(selected) {
+export function toggleAllDirectGmailSelections(selected) {
   mail.archiveFound.forEach(email => {
     if (selected) mail.archiveSelectedIds.add(email.id);
     else mail.archiveSelectedIds.delete(email.id);
@@ -504,7 +504,7 @@ function toggleAllDirectGmailSelections(selected) {
   renderDirectGmailEmailsList();
 }
 
-async function toggleDirectEmailPreview(msgId) {
+export async function toggleDirectEmailPreview(msgId) {
   const row = $('direct-email-preview-row-' + msgId);
   const btn = $('direct-email-preview-btn-' + msgId);
   const drawer = $('direct-email-preview-drawer-' + msgId);
@@ -526,7 +526,7 @@ async function toggleDirectEmailPreview(msgId) {
 // Keeps the shared footer button honest about which tab's data it will act
 // on and how many emails are selected, instead of a static "Extract drafts"
 // that silently no-ops if the user is looking at the wrong tab.
-function _updateEmailExtractButtonLabel() {
+export function _updateEmailExtractButtonLabel() {
   const btn = $('email-receipt-scan-btn');
   if (!btn) return;
   if (mail.activeTab === 'gmail') {
@@ -546,12 +546,12 @@ function _updateEmailExtractButtonLabel() {
   }
 }
 
-function handleEmailImportPrimaryAction() {
+export function handleEmailImportPrimaryAction() {
   if (mail.activeTab === 'direct') return importDirectGmailEmails();
   return extractReceiptsFromEmailText();
 }
 
-async function toggleEmailPreview(msgId) {
+export async function toggleEmailPreview(msgId) {
   const row = $('email-preview-row-' + msgId);
   const btn = $('email-preview-btn-' + msgId);
   if (!row || !btn) return;
@@ -592,48 +592,7 @@ async function toggleEmailPreview(msgId) {
   }
 }
 
-// Build a self-contained HTML receipt from an email that has no file
-// attachment (e.g. an emailed HTML receipt like Anthropic/Stripe). Saving
-// this means every imported expense gets a locally-viewable receipt in the
-// ledger instead of showing "Missing".
-function _emailBodyToReceiptFile(email, item) {
-  const subject = email.subject || item.description || item.vendor || 'Email receipt';
-  const meta = [
-    email.from ? `From: ${email.from}` : '',
-    email.date ? `Date: ${email.date}` : '',
-    item.reference ? `Reference: ${item.reference}` : ''
-  ].filter(Boolean).map(escapeHtml).join('<br>');
-  const bodyHtml = escapeHtml(email.body || '').replace(/\n/g, '<br>');
-  const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(subject)}</title>
-<style>body{font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;max-width:720px;margin:24px auto;padding:0 18px;color:#1a1a1a;line-height:1.5;}
-h1{font-size:18px;margin:0 0 4px;}.meta{color:#666;font-size:12px;margin-bottom:18px;border-bottom:1px solid #ddd;padding-bottom:12px;}
-.body{font-size:13px;white-space:normal;}</style></head>
-<body><h1>${escapeHtml(subject)}</h1><div class="meta">${meta}</div><div class="body">${bodyHtml}</div></body></html>`;
-  const nameBase = (item.vendor || subject || 'receipt')
-    .replace(/[^a-zA-Z0-9.\-_ ]/g, '').trim().slice(0, 60) || 'receipt';
-  return new File([html], `${nameBase}.html`, { type: 'text/html' });
-}
-
-// Which of an email's PDF/image attachments are selected for scanning/saving.
-// The preview drawer's checkboxes only exist once the drawer has been opened
-// — so no checkboxes in the DOM means "all attachments", not "none".
-// Otherwise the common select → extract flow (which never opens a preview)
-// would silently drop every file.
-function _selectedFileParts(msgId, email) {
-  const all = (email && email.fileParts) || [];
-  const boxes = Array.from(document.querySelectorAll(`.email-att-cb-${msgId}`));
-  if (boxes.length) {
-    return boxes
-      .filter(cb => cb.checked)
-      .map(cb => all[parseInt(cb.getAttribute('data-idx'))])
-      .filter(Boolean);
-  }
-  const excluded = mail.excludedAttachments[msgId];
-  if (!excluded || !excluded.size) return all.slice();
-  return all.filter((_, idx) => !excluded.has(idx));
-}
-
-function renderEmailPreviewContent(msgId, container) {
+export function renderEmailPreviewContent(msgId, container) {
   const email = mail.contents[msgId];
   if (!email || !container) return;
 
@@ -677,13 +636,13 @@ function renderEmailPreviewContent(msgId, container) {
   `;
 }
 
-function _setEmailAttIncluded(msgId, idx, included) {
+export function _setEmailAttIncluded(msgId, idx, included) {
   if (!mail.excludedAttachments[msgId]) mail.excludedAttachments[msgId] = new Set();
   if (included) mail.excludedAttachments[msgId].delete(idx);
   else mail.excludedAttachments[msgId].add(idx);
 }
 
-async function importDirectGmailEmails() {
+export async function importDirectGmailEmails() {
   const msgIds = Array.from(mail.archiveSelectedIds);
   const selectedEmails = new Map(mail.archiveFound.map(email => [email.id, email]));
   const importedMsgIds = new Set((TAX_CENTER.businessExpenses || []).map(expense => expense.emailMsgId).filter(Boolean));
@@ -816,12 +775,3 @@ async function importDirectGmailEmails() {
     if (btn) _updateEmailExtractButtonLabel();
   }
 }
-
-export {
-  GMAIL_RECEIPT_PRESETS, _emailBodyToReceiptFile, _selectedFileParts, _setEmailAttIncluded,
-  _updateEmailExtractButtonLabel, applyDirectGmailPresetQuery, applyGmailPresetQuery, handleEmailImportPrimaryAction,
-  importDirectGmailEmails, renderDirectGmailChips, renderDirectGmailEmailsList, renderEmailPreviewContent,
-  renderGmailChips, renderGmailEmailsList, searchDirectGmailEmails, searchGmailEmails,
-  toggleAllDirectGmailSelections, toggleAllGmailSelections, toggleDirectEmailPreview, toggleDirectGmailSelection,
-  toggleEmailPreview, toggleEmailRowSelection,
-};

@@ -2,11 +2,8 @@
 // bought, and reading the carriers' emails for the rest.
 import { states } from '../core/store.js';
 import { applyConfidentShippingLinks, knownImportedPostageRefs } from './postage-links.js';
-import { renderCustomShippoDestPicker } from './ship-queue.js';
-import { renderShippingAnalysisHub } from './shipping-costs.js';
 import { websiteLedgerRows } from './shipping-followups.js';
 import { getShippingReconciliationOrders, postageExpenses } from './shipping-orders.js';
-import { renderTaxCenter } from './taxcentre-door.js';
 import { pushAppAlert } from '../lib/app-alert.js';
 import { bigCartelTrackingByOrder, shipmentDate, trackingToStamp } from '../lib/bigcartel-tracking.js';
 import {
@@ -33,6 +30,8 @@ import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { saveState } from '../core/book-saves.js';
 import { sheetsUrl } from '../core/sheet-address.js';
 import { screens } from '../core/screens.js';
+import { cpText } from '../lib/shipping-row.js';
+import { renderTaxCenter } from './taxcentre-door.js';
 
 // ─── Watching for labels bought somewhere else ────────────────────────────
 //
@@ -76,8 +75,6 @@ const CP_SWEEP_INTERVAL_MS = 30 * 60 * 1000;
 const CP_SWEEP_COLD_START_DAYS = 14;
 const CP_SWEEP_LIMIT = 50;
 const CP_SWEEP_LAST_KEY = 'lm-cp-sweep-last';
-
-const cpText = (value) => String(value ?? '').trim();
 
 let _cpSweepStarted = false;
 let _cpSweeping = false;
@@ -159,7 +156,7 @@ function cpShipmentIdsFrom(payload) {
  * Returns a count of what landed and what still needs a figure, so the caller
  * can say so once rather than per shipment.
  */
-async function sweepCanadaPostShipments({ force = false, pins = [] } = {}) {
+export async function sweepCanadaPostShipments({ force = false, pins = [] } = {}) {
   const settings = TAX_CENTER.settings || {};
   const credentials = resolveCanadaPostCredentials(settings);
   const isTest = !!settings.cpTestMode;
@@ -273,7 +270,7 @@ async function sweepCanadaPostShipments({ force = false, pins = [] } = {}) {
         _cpSweepReachBackTo = 0;
       }
       renderTaxCenter();
-      renderShippingAnalysisHub();
+      screens.renderShippingAnalysisHub();
       const needsReview = TAX_CENTER.businessExpenses
         .filter(expense => filedRefs.has(expense.ref) && isUnresolvedShippoPostage(expense)).length;
       const linkedNow = TAX_CENTER.businessExpenses
@@ -364,7 +361,7 @@ function writeTrackingBackToOrders(expenses = []) {
  * numbers, and anything still not found asks Canada Post straight away.
  */
 const _bcTrackingChased = new Set();
-async function applyBigCartelTracking(orders = [], included = []) {
+export async function applyBigCartelTracking(orders = [], included = []) {
   const byOrder = bigCartelTrackingByOrder(orders, included);
   if (!byOrder.size) return { stamped: 0, linked: 0 };
 
@@ -403,7 +400,7 @@ async function applyBigCartelTracking(orders = [], included = []) {
     linked = applyConfidentShippingLinks();
     if (linked) {
       await saveTaxCenter().catch(e => console.warn('Big Cartel tracking link save failed', e));
-      renderShippingAnalysisHub();
+      screens.renderShippingAnalysisHub();
     }
   }
 
@@ -427,7 +424,7 @@ async function applyBigCartelTracking(orders = [], included = []) {
   }
 
   if (changes.length) {
-    renderCustomShippoDestPicker();
+    screens.renderCustomShippoDestPicker();
     const n = changes.length;
     const title = `${n} order${n === 1 ? '' : 's'} marked shipped from Big Cartel`;
     const detail = linked
@@ -475,7 +472,7 @@ function showPostageSweepAlert({ filed, linked, blank, needsReview, source = 'Ca
   });
 }
 
-function startCanadaPostSweep() {
+export function startCanadaPostSweep() {
   if (_cpSweepStarted || typeof window === 'undefined') return;
   _cpSweepStarted = true;
   startWatch(() => { sweepCanadaPostShipments(); }, { intervalMs: CP_SWEEP_INTERVAL_MS });
@@ -513,7 +510,7 @@ function writeEmailSweepStamp(at) {
   try { localStorage.setItem(EMAIL_SWEEP_LAST_KEY, String(at)); } catch (_) { /* private mode */ }
 }
 
-async function gmailJson(action, params) {
+export async function gmailJson(action, params) {
   if (isCloudRoute('gmail')) {
     const sp = new URLSearchParams(params || '');
     const op = String(action || '').toLowerCase();
@@ -547,7 +544,7 @@ async function gmailJson(action, params) {
  * not already in the ledger under that number — which is also what stops this
  * and the Canada Post sweep filing the same Canada Post label twice.
  */
-async function sweepShippingEmails({ force = false, pins = [] } = {}) {
+export async function sweepShippingEmails({ force = false, pins = [] } = {}) {
   const configured = hasBackend('gmail', sheetsUrl);
   const { online, visible } = browserWatchState();
   const due = force
@@ -642,7 +639,7 @@ async function sweepShippingEmails({ force = false, pins = [] } = {}) {
       const stamped = writeTrackingBackToOrders(TAX_CENTER.businessExpenses || []);
       await saveTaxCenter().catch(e => console.warn('Shipping email sweep save failed', e));
       renderTaxCenter();
-      renderShippingAnalysisHub();
+      screens.renderShippingAnalysisHub();
       const linkedNow = TAX_CENTER.businessExpenses
         .filter(expense => filedRefs.has(expense.ref) && expense.shippingMatchStatus === 'matched').length;
       showPostageSweepAlert({
@@ -663,18 +660,8 @@ async function sweepShippingEmails({ force = false, pins = [] } = {}) {
   }
 }
 
-function startShippingEmailSweep() {
+export function startShippingEmailSweep() {
   if (_emailSweepStarted || typeof window === 'undefined') return;
   _emailSweepStarted = true;
   startWatch(() => { sweepShippingEmails(); }, { intervalMs: EMAIL_SWEEP_INTERVAL_MS });
 }
-
-export {
-  applyBigCartelTracking,
-  cpText,
-  gmailJson,
-  startCanadaPostSweep,
-  startShippingEmailSweep,
-  sweepCanadaPostShipments,
-  sweepShippingEmails,
-};

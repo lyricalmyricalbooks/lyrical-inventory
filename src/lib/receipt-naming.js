@@ -255,3 +255,17 @@ export function receiptRelativePath(meta = {}, now = new Date()) {
 export function describeDestination(meta = {}, now = new Date()) {
   return receiptFolderPath(meta, now).join(' › ');
 }
+
+const RECEIPT_MIME_BY_EXT = {
+  jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp',
+  gif: 'image/gif', heic: 'image/heic', heif: 'image/heif', pdf: 'application/pdf'
+};
+
+// Some Android pickers and share targets hand over a File with an empty
+// `type`. That empty string went straight into `mime_type` and Gemini rejected
+// the request outright.
+export function _receiptMimeFor(file) {
+  if (file && file.type) return file.type;
+  const ext = String(file?.name || '').split('.').pop().toLowerCase();
+  return RECEIPT_MIME_BY_EXT[ext] || 'application/octet-stream';
+}

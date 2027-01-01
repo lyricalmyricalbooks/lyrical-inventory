@@ -2,17 +2,13 @@
 // Buying spends real money: one purchase at a time, and never a second label
 // for an order without asking.
 import { states } from '../core/store.js';
-import { allOrderHistory } from './batch-shipping.js';
 import { readShippoCustomsValue, resolveShippoIncoterm } from './customs.js';
-import { renderShippingAnalysisHub } from './shipping-costs.js';
 import { getShippingReconciliationOrders } from './shipping-orders.js';
 import { ensureDestinationVerified } from './address-check.js';
 import { saveShippoLabelLocally } from './postage-import.js';
 import { nextOrderCardHtml } from './ship-queue.js';
 import { checkNewPostageLosses } from './shipping-followups.js';
-import { renderShippingWalkthroughSteps, setLastBoughtLabel } from './shipping-form.js';
-import { shippingFormFingerprint } from './shippo-rates.js';
-import { renderTaxCenter } from './taxcentre-door.js';
+import { setLastBoughtLabel } from './shipping-form.js';
 import { isDeliverable } from '../lib/address-verification.js';
 import { describeExistingLabel, findExistingLabel, websiteLabelWords } from '../lib/carriers/label-duplicate-guard.js';
 import {
@@ -25,7 +21,6 @@ import { confirmDialog } from '../lib/modal.js';
 import { roundCents } from '../lib/money.js';
 import { normalizeTrackingNumber, trackingUrlFor } from '../lib/postage-matching.js';
 import { isOurCloudReceipt } from '../lib/receipt-storage.js';
-import { findOrderInAnyBook } from '../lib/ship-queue.js';
 import { enrichShippoExpense, normalizeShippingOrderNumber } from '../lib/shipping-reconciliation.js';
 import { isShippoTestKey } from '../lib/website-link.js';
 import { today } from '../lib/calendar-day.js';
@@ -36,6 +31,9 @@ import { normalizeCountryCode } from '../lib/countries.js';
 import { saveState } from '../core/book-saves.js';
 import { showToast } from '../lib/toast.js';
 import { screens } from '../core/screens.js';
+import { shippingFormFingerprint } from './ship-form-values.js';
+import { allOrderHistory } from '../core/order-lookup.js';
+import { renderTaxCenter } from './taxcentre-door.js';
 
 // Shippo weighs a customs line as quantity x net_weight and rejects the whole
 // shipment with "Combined weight of all Customs Items on the Customs
@@ -47,7 +45,7 @@ import { screens } from '../core/screens.js';
 // nearest would let the rounded-up copies push the total back over the parcel
 // weight (1.00 lb over 8 copies rounds 0.125 up to 0.13, and 8 x 0.13 = 1.04),
 // which is the same 400 error by another route.
-function shippoCustomsNetWeight(parcelWeight, quantity) {
+export function shippoCustomsNetWeight(parcelWeight, quantity) {
   const weight = Math.max(0.01, parseFloat(parcelWeight) || 0.01);
   const qty = Math.max(1, parseInt(quantity, 10) || 1);
   const perUnit = Math.floor((weight / qty) * 100) / 100;
@@ -57,7 +55,7 @@ function shippoCustomsNetWeight(parcelWeight, quantity) {
   return Math.max(0.01, perUnit).toFixed(2);
 }
 
-function buildShippoCustomsDeclaration({ sfName, sfCountryCode, stCountryCode, spWeight, spWeightUnit }) {
+export function buildShippoCustomsDeclaration({ sfName, sfCountryCode, stCountryCode, spWeight, spWeightUnit }) {
   const quantity = Math.max(1, parseInt($('sp-qty')?.value, 10) || 1);
   const description = readShippoCustomsValue('sp-customs-description', 'Printed books');
   // sp-customs-value is the value of a single copy; Shippo's items[].value_amount
@@ -89,7 +87,7 @@ function buildShippoCustomsDeclaration({ sfName, sfCountryCode, stCountryCode, s
 
 const SHIPPO_IGNORED_KEYS = new Set(['text', 'message', 'detail', 'error', 'source', 'carrier', 'provider', 'code']);
 
-function collectShippoMessages(value, prefix = '') {
+export function collectShippoMessages(value, prefix = '') {
   const messages = [];
   if (!value) return messages;
   if (typeof value === 'string') return [prefix ? `${prefix}: ${value}` : value];
@@ -117,7 +115,7 @@ function collectShippoMessages(value, prefix = '') {
   return messages;
 }
 
-function renderShippoDiagnostics(data, fallbackMessage) {
+export function renderShippoDiagnostics(data, fallbackMessage) {
   const rawMessages = [];
   if (data) {
     rawMessages.push(...collectShippoMessages(data.messages, 'message'));
@@ -160,7 +158,7 @@ function renderShippoDiagnostics(data, fallbackMessage) {
  * Asks before buying a second label for an order that already has one.
  * Resolves true when the purchase should go ahead.
  */
-async function confirmNoExistingLabel(orderNumber) {
+export async function confirmNoExistingLabel(orderNumber) {
   // Every book, not just the open one: a website order for another book, or
   // one the website already shipped, must be caught too.
   const found = findExistingLabel(orderNumber, {
@@ -187,10 +185,10 @@ let _shippoPurchaseInFlight = false;
 
 // The form as it was when the Shippo rates on screen were quoted, and when.
 let _shippoRatesQuote = null;
-const setShippoRatesQuote = (quote) => { _shippoRatesQuote = quote; };
+export const setShippoRatesQuote = (quote) => { _shippoRatesQuote = quote; };
 
 /** The Shippo-only label options (signature, insurance, return) as picked on the form. */
-function readShippoLabelOptions() {
+export function readShippoLabelOptions() {
   return {
     signature: !!$('so-signature')?.checked,
     isReturn: !!$('so-return')?.checked,
@@ -204,7 +202,7 @@ function readShippoLabelOptions() {
  * fingerprint so ticking a Shippo option never makes Canada Post or Chit Chats
  * prices look out of date.
  */
-function shippoQuoteFingerprint() {
+export function shippoQuoteFingerprint() {
   const o = readShippoLabelOptions();
   return JSON.stringify([shippingFormFingerprint(), o.signature, o.isReturn, o.insureAmount]);
 }
@@ -229,7 +227,7 @@ function shippoQuoteStillGood() {
   return false;
 }
 
-async function buyShippoLabel(rateId, provider, serviceName, amount, currency) {
+export async function buyShippoLabel(rateId, provider, serviceName, amount, currency) {
   if (_shippoPurchaseInFlight) {
     showToast('A label purchase is already running — give it a moment', 'warn');
     return;
@@ -253,7 +251,7 @@ function openUnifiedPostPurchaseLabel(url) {
   }
 }
 
-function renderUnifiedPostPurchasePanel({
+export function renderUnifiedPostPurchasePanel({
   carrier = 'shippo',
   trackingNumber = '',
   labelUrl = '',
@@ -269,7 +267,7 @@ function renderUnifiedPostPurchasePanel({
   const host = $('ship-post-purchase-panel');
   if (!host) return;
   setLastBoughtLabel({ carrier, trackingNumber, labelUrl, shipmentId, orderNumber });
-  renderShippingWalkthroughSteps();
+  screens.renderShippingWalkthroughSteps();
 
   const carrierTitle = carrier === 'chitchats' ? 'Chit Chats' : (provider || 'Shippo');
   const cleanTrack = String(trackingNumber || '').trim();
@@ -393,27 +391,12 @@ async function buyShippoLabelOnce(rateId, provider, serviceName, amount, currenc
   }
 }
 
-/** The order history entry for an order number, in whichever book it was sold. */
-function findOrderAcrossBooks(orderNumber) {
-  const wanted = normalizeShippingOrderNumber(orderNumber);
-  if (!wanted) return null;
-  // A live copy of the order wins over a voided one, so a label, refund or
-  // void lands on the sale that still counts. A voided copy is the fallback.
-  const live = findOrderInAnyBook(states, wanted, normalizeShippingOrderNumber);
-  if (live) return live;
-  for (const [bookId, state] of Object.entries(states)) {
-    const entry = (state?.hist || []).find(h => normalizeShippingOrderNumber(h?.num) === wanted);
-    if (entry) return { bookId, entry };
-  }
-  return null;
-}
-
 /**
  * Buys one Shippo rate and records it: marks the order shipped, logs the
  * postage expense, links it to the order. No prompts — every caller confirms
  * with the publisher first. Throws when Shippo does not sell the label.
  */
-async function purchaseShippoRate({ rateId, provider, serviceName, amount, currency, orderNumber = '', labelFileType = '', isReturn = false }) {
+export async function purchaseShippoRate({ rateId, provider, serviceName, amount, currency, orderNumber = '', labelFileType = '', isReturn = false }) {
   const shippoKey = TAX_CENTER.settings?.shippoKey || '';
   if (!shippoKey) throw new Error('No Shippo API key saved.');
 
@@ -512,7 +495,7 @@ async function purchaseShippoRate({ rateId, provider, serviceName, amount, curre
 }
 
 /** Asks Shippo what became of the unfinished purchase in the way of `orderNumber`. */
-async function checkPendingShippoPurchase(orderNumber = '') {
+export async function checkPendingShippoPurchase(orderNumber = '') {
   const pending = findPendingShippoBlock(TAX_CENTER.settings, orderNumber);
   if (!pending) {
     showToast('No unconfirmed Shippo purchase to check.', 'ok');
@@ -718,25 +701,9 @@ async function recordShippoTransactionResult({ data, provider, serviceName, amou
       Array.from(new Set([...(TAX_CENTER.settings.shippoImportedObjectIds || []), transactionId])).slice(-10000);
     await saveTaxCenter().catch(e => console.warn('Shippo label expense save failed', e));
     renderTaxCenter();
-    renderShippingAnalysisHub();
+    screens.renderShippingAnalysisHub();
   }
   screens.renderExpenses();
 
   return { labelUrl, trackingNumber, transactionId };
 }
-
-export {
-  setShippoRatesQuote,
-  buildShippoCustomsDeclaration,
-  buyShippoLabel,
-  checkPendingShippoPurchase,
-  collectShippoMessages,
-  confirmNoExistingLabel,
-  findOrderAcrossBooks,
-  purchaseShippoRate,
-  readShippoLabelOptions,
-  renderShippoDiagnostics,
-  renderUnifiedPostPurchasePanel,
-  shippoCustomsNetWeight,
-  shippoQuoteFingerprint,
-};

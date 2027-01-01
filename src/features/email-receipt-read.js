@@ -8,20 +8,20 @@ import { receiptTextForAi } from '../lib/receipt-finder-client.js';
 import { EXPENSE_CATEGORIES } from './book-expenses.js';
 import { on } from '../lib/actions.js';
 import { mail } from './email-receipt-state.js';
-import { parseEmlOrText, readReceiptFiles, _setManualDrafts, renderEmailReceiptDrafts } from './email-receipts.js';
-import { toggleEmailRowSelection, _selectedFileParts } from './gmail-receipts.js';
 import {
   inferReceiptCategory, normalizeReceiptDate, GEMINI_THINKING_SORT, _callAiForReceipts, RECEIPT_EXTRACTION_SCHEMA,
   RECEIPT_SCAN_SKIP_DOWNSCALE_BYTES, _prepareReceiptUpload, _parseReceiptAmount, _parseReceiptJson,
 } from './receipt-ai.js';
-import { EMAIL_EXTRACT_CONCURRENCY } from './receipt-batch.js';
-import { _gmailAction } from './receipt-review.js';
 import { today } from '../lib/calendar-day.js';
 import { TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
 import { showToast } from '../lib/toast.js';
+import { _gmailAction } from '../core/gmail-call.js';
+import { _setManualDrafts } from './receipt-waiting.js';
+import { parseEmlOrText, readReceiptFiles, _selectedFileParts } from './email-parts.js';
+import { screens } from '../core/screens.js';
 
-function _buildReceiptPrompt() {
+export function _buildReceiptPrompt() {
   const allowedCats = EXPENSE_CATEGORIES.join(' | ');
   return `You extract purchase receipts/invoices from a single email for bookkeeping.
 Return JSON matching the provided schema: {"receipts":[…]}
@@ -41,7 +41,7 @@ If this email contains no purchase at all, return {"receipts":[]}.`;
 
 // Run `worker` over `items` with at most `limit` in flight. Never rejects —
 // each slot's outcome is captured so one bad email can't discard the rest.
-async function _runExtractionPool(items, limit, worker) {
+export async function _runExtractionPool(items, limit, worker) {
   const out = new Array(items.length);
   let next = 0;
   await Promise.all(
@@ -61,7 +61,7 @@ async function _runExtractionPool(items, limit, worker) {
   return out;
 }
 
-async function _fetchEmailContent(msgId, signal) {
+export async function _fetchEmailContent(msgId, signal) {
   if (mail.contents[msgId]) return mail.contents[msgId];
   const data = await _gmailAction(
     'getemailcontent',
@@ -80,7 +80,7 @@ async function _fetchEmailContent(msgId, signal) {
 // into a small handful of calls. Only used when the deployed Apps Script
 // advertises `batchEmailContent`; older deployments fall through to
 // _fetchEmailContent's one-at-a-time path inside the extraction pool.
-async function _batchFetchEmailContents(msgIds, signal) {
+export async function _batchFetchEmailContents(msgIds, signal) {
   const need = msgIds.filter(id => !mail.contents[id]);
   if (!need.length) return;
   const chunks = [];
@@ -125,7 +125,7 @@ function _base64ToFile(base64, mime, name) {
 // owner keeps for their taxes must stay the document the vendor actually sent —
 // full resolution, original format, matching the filename it is saved under.
 // Only the upload gets the shrunk version.
-async function _shrinkInlineAttachment(f) {
+export async function _shrinkInlineAttachment(f) {
   if (!f || !f.base64 || f._shrunk) return;
   f._shrunk = true;
   if (!/^image\//.test(f.mime || '')) return;
@@ -149,7 +149,7 @@ async function _shrinkInlineAttachment(f) {
 // The batch endpoint returns attachment metadata only (no base64) to keep the
 // response small. Fetch bytes for just the attachments actually selected,
 // in parallel, so a deselected multi-MB PDF never crosses the wire at all.
-async function _hydrateSelectedAttachmentBytes(msgId, files, signal) {
+export async function _hydrateSelectedAttachmentBytes(msgId, files, signal) {
   const missing = files.filter(f => f && !f.base64);
   if (!missing.length) return;
   await Promise.all(missing.map(async (f) => {
@@ -179,7 +179,7 @@ const EMAIL_SCAN_BODY_HEAD = 18_000;
 // the one figure the whole scan is for.
 const EMAIL_SCAN_BODY_TAIL = 6_000;
 
-function _trimEmailBodyForScan(body) {
+export function _trimEmailBodyForScan(body) {
   const text = String(body || '');
   if (text.length <= EMAIL_SCAN_BODY_HEAD + EMAIL_SCAN_BODY_TAIL) return text;
   return text.slice(0, EMAIL_SCAN_BODY_HEAD)
@@ -193,7 +193,7 @@ function _trimEmailBodyForScan(body) {
 // already enforces for shipping labels. A receipt that silently vanished
 // because one field was unclear is indistinguishable from a receipt that was
 // never scanned at all; this way the owner sees it and decides.
-function _draftsFromReceiptRows(rows, msgId) {
+export function _draftsFromReceiptRows(rows, msgId) {
   const list = Array.isArray(rows) ? rows : [];
   const drafts = [];
   let flagged = 0;
@@ -253,7 +253,7 @@ function _renderExtractProgress(state) {
     <div class="email-extract-progress-bar"><span style="width:${pct}%;"></span></div>`;
 }
 
-function cancelEmailReceiptExtraction() {
+export function cancelEmailReceiptExtraction() {
   if (mail.readAbort) {
     mail.readAbort.abort();
     showToast('Extraction cancelled', 'warn');
@@ -279,18 +279,18 @@ function _renderExtractSummary({ total, failures, alreadyImported, flaggedRows, 
 }
 
 let _lastFailedEmailIds = [];
-function retryFailedEmailExtractions() {
+export function retryFailedEmailExtractions() {
   if (!_lastFailedEmailIds.length) return;
   mail.selectedIds = new Set(_lastFailedEmailIds);
   document.querySelectorAll('.gmail-email-cb').forEach(cb => {
     const id = cb.getAttribute('data-msg-id');
     cb.checked = mail.selectedIds.has(id);
-    toggleEmailRowSelection(id, cb.checked);
+    screens.toggleEmailRowSelection(id, cb.checked);
   });
   extractReceiptsFromEmailText();
 }
 
-async function extractReceiptsFromEmailText() {
+export async function extractReceiptsFromEmailText() {
   const apiKey = TAX_CENTER.settings?.geminiKey;
   if (!anyAiReady(TAX_CENTER.settings)) { showToast('Choose a Google Cloud Model Garden model in Settings › AI and receipts', 'err'); return; }
   if (!navigator.onLine) {
@@ -400,7 +400,7 @@ async function extractReceiptsFromEmailText() {
         completed++;
         // Rows land as they arrive instead of after the whole batch.
         _setManualDrafts(collected);
-        renderEmailReceiptDrafts(mail.drafts);
+        screens.renderEmailReceiptDrafts(mail.drafts);
         _renderExtractProgress({ completed, total: todo.length, found: collected.length });
         return drafts;
       }).then(results => {
@@ -413,7 +413,7 @@ async function extractReceiptsFromEmailText() {
         mail.readAbort = null;
         clearTimeout(timeoutId);
         _setManualDrafts(collected);
-        renderEmailReceiptDrafts(mail.drafts);
+        screens.renderEmailReceiptDrafts(mail.drafts);
         return;
       }
       console.error('[email-receipt-import] extraction failed', e);
@@ -424,7 +424,7 @@ async function extractReceiptsFromEmailText() {
 
     _renderExtractProgress({ done: true });
     _setManualDrafts(collected);
-    renderEmailReceiptDrafts(mail.drafts);
+    screens.renderEmailReceiptDrafts(mail.drafts);
     _renderExtractSummary({
       total: todo.length,
       failures,
@@ -489,7 +489,7 @@ async function extractReceiptsFromEmailText() {
     const { drafts, flagged } = _draftsFromReceiptRows(parsed.receipts, '');
 
     _setManualDrafts(drafts);
-    renderEmailReceiptDrafts(mail.drafts);
+    screens.renderEmailReceiptDrafts(mail.drafts);
     if (!drafts.length) {
       showToast('No receipts detected — check your pasted text or files.', 'warn');
     } else {
@@ -510,8 +510,7 @@ async function extractReceiptsFromEmailText() {
   }
 }
 
-export {
-  _batchFetchEmailContents, _buildReceiptPrompt, _draftsFromReceiptRows, _fetchEmailContent,
-  _hydrateSelectedAttachmentBytes, _runExtractionPool, _shrinkInlineAttachment, _trimEmailBodyForScan,
-  cancelEmailReceiptExtraction, extractReceiptsFromEmailText, retryFailedEmailExtractions,
-};
+// Emails run slightly narrower than loose receipt photos: each one carries a
+// body and up to several attachments, so the same number of workers is a good
+// deal more in flight at once.
+export const EMAIL_EXTRACT_CONCURRENCY = 4;
