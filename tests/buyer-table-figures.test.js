@@ -32,7 +32,7 @@ test('buyer rows use the column roles instead of inline meta styling', () => {
   expect(row[0]).toMatch(/<td class="date-cell">\$\{r\.last \? fmtD\(r\.last\)/);
   // The cap lives on an inner span: `max-width` on a `td` is unreliable under
   // auto table layout, so losing the span silently loses the cap.
-  expect(row[0]).toMatch(/<td class="text-cell"><span>\$\{escapeHtml\(Array\.from\(r\.books\)/);
+  expect(row[0]).toMatch(/<td class="text-cell"><span class="bn-titled">\$\{coverStackHtml\([\s\S]{0,40}?<span>\$\{escapeHtml\(Array\.from\(r\.books\)/);
 
   // The old treatment painted money and dates as 12px muted body text, which is
   // exactly what made them unscannable.

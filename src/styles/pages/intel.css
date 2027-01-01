@@ -47,6 +47,12 @@
 #intel-bulk { margin-bottom: 16px; padding: 12px 16px }
 #intel-bulk summary { cursor: pointer; font-weight: 700; line-height: 1.5 }
 #intel-bulk p { font-size: 13px; margin: 8px 0 }
+.intel-rail-btn > .bn-tile-ic { display: none }
+@media (min-width: 769px) {
+  #tab-intel .intel-rail-group:first-child .intel-rail-btn { display: flex; align-items: center; gap: 14px }
+  .intel-rail-btn > .bn-tile-ic { display: grid }
+  #tab-intel .intel-empty-mark { width: 56px; height: 56px; border-radius: var(--os-r-field); background: var(--os-sky) }
+}
 @media (max-width: 768px) {
   #tab-intel .sec-head, #tab-intel .intel-layout { flex-direction: column }
   #tab-intel .intel-composer { position: sticky; bottom: calc(var(--mnav-h) + 10px + env(safe-area-inset-bottom)); z-index: 10; display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; column-gap: 8px; padding: 8px }
@@ -126,7 +132,7 @@
   #tab-intel.active:not(.ag-home, .ag-secondary) { display: flex !important }
   #tab-intel:not(.ag-home, .ag-secondary) > .intel-disclosure { order: 1; background: var(--os-tile); color: var(--os-ink); --on: var(--os-inset) }
 }
-#tab-intel .intel-rail-group:first-child .intel-rail-btn { letter-spacing: -.01em; min-height: 96px; margin: 0; padding: 16px 18px; border-radius: var(--os-r-tile); font: 600 15px/1.35 var(--os-font); align-items: flex-start }
+#tab-intel .intel-rail-group:first-child .intel-rail-btn { letter-spacing: -.01em; min-height: 96px; margin: 0; padding: 16px 18px; border-radius: var(--os-r-tile); font: 600 15px/1.35 var(--os-font); align-items: center; justify-content: flex-start }
 #tab-intel .intel-rail-group:not(:first-child) .intel-rail-btn { min-height: 44px; margin: 0; background: var(--on); color: var(--os-ink) }
 #tab-intel .intel-msg.is-you .intel-msg-body { border: 0; border-radius: var(--os-r-tile) var(--os-r-tile) var(--os-r-mini) var(--os-r-tile); background: var(--os-ink); color: var(--os-on-ink) }
 @media (max-width: 768px) {

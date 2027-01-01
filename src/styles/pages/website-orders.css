@@ -8,6 +8,12 @@
 .web-stat-label { display: block }
 .web-stat-live { display: flex; flex-direction: column; gap: 2px; min-height: 82px; justify-content: center }
 .web-stat-sub { color: var(--os-muted) }
+.web-stat-live, .wl-fact { position: relative }
+@media (min-width: 1024px) {
+  .web-orders-status > .web-stat.is-ready { background: var(--os-apricot); --on: var(--os-tile) }
+  .web-stat.is-ready > .bn-corner { background: var(--on) }
+  .wl-fact dt { padding-right: 48px }
+}
 @container (max-width: 430px) {
   .web-stat-live { min-height: 0 }
 }

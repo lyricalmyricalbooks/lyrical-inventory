@@ -17,6 +17,7 @@ import { localDay } from '../lib/calendar-day.js';
 import { claudeOn } from '../lib/claude-chat.js';
 import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
+import { moreIconHtml } from '../lib/more-icons.js';
 import { bulkModes, previewBulk } from '../lib/intel-bulk.js';
 import { INTEL_TOOL_SCHEMAS } from '../lib/publisher-intel-tools.js';
 import { shortVertexModelLabel, vertexOn } from '../lib/vertex-chat.js';
@@ -207,10 +208,10 @@ export function intelBatchHtml(b) {
 }
 
 const STARTERS = [
-  'How am I doing this year?',
-  'What did each fair cost me, and did it pay off?',
-  'Is anything filed under the wrong category?',
-  'Which book is closest to covering its printing cost?',
+  ['How am I doing this year?', 'analytics', 'mint'],
+  ['What did each fair cost me, and did it pay off?', 'pin', 'apricot'],
+  ['Is anything filed under the wrong category?', 'folder', 'sky'],
+  ['Which book is closest to covering its printing cost?', 'books', 'lilac'],
 ];
 
 function intelEmptyHtml() {
@@ -232,7 +233,7 @@ function intelEmptyHtml() {
  */
 function intelRailHtml() {
   const quick = STARTERS
-    .map(q => `<button type="button" class="intel-rail-btn sys-target" data-action="intel.starter">${escapeHtml(q)}</button>`)
+    .map(([q, icon, tone]) => `<button type="button" class="intel-rail-btn sys-target" data-action="intel.starter"><span class="bn-tile-ic is-${tone}" aria-hidden="true">${moreIconHtml(icon)}</span>${escapeHtml(q)}</button>`)
     .join('');
 
   const asked = [];

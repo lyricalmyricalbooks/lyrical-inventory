@@ -17,7 +17,7 @@ import { createPhonePageMemory } from '../lib/phone-workspace.js';
 import { isTestBook } from '../lib/test-book.js';
 import { updateAllOverview } from '../features/all-books.js';
 import { renderArtistReimburseBanner } from '../features/author-owed.js';
-import { coverHtml } from '../features/bento.js';
+import { bookTone, coverHtml } from '../features/bento.js';
 import { applyBookAccentTokens } from '../features/book-accent.js';
 import { renderExpenses, updateExpenseForm } from '../features/book-expenses.js';
 import { closeBookDropdown } from '../features/book-menu.js';
@@ -73,7 +73,7 @@ export function switchBook(bookId) {
   } else {
     const book = BOOKS[bookId];
     if (label) label.textContent = book.title;
-    if (dot) dot.style.background = book.accent;
+    if (dot) dot.style.background = `var(--viz-${bookTone(bookId)})`;
     // Put the book's own currency first in the price pickers.
     putCurrencyFirst($('m-price-cur'), getBookCurrencyCode(book));
     putCurrencyFirst($('exp-cur'), getBookCurrencyCode(book));

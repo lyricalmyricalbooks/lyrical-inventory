@@ -398,7 +398,7 @@ function renderHistRowHtml(row, { cur, bookCode, book, formatChannelBadge, posta
     ? `Stripe kept ${fmt(h.payment.fee, h.payment.feeCurrency)}` : '';
   const paymentInfo = [paymentSummary(h.payment, book, h), feeInfo].filter(Boolean).join(' · ');
   const shippingInfo = isWebsite ? renderOrderShippingSummary(h, postage()) : '';
-  const notesText = escapeHtml(h.notes) || '—';
+  const notesText = escapeHtml(h.notes) || '<span class="hist-none">—</span>';
   // The publisher can open a website sale's order on the website itself.
   const websiteLink = h.webOrderId && window.IS_PUBLISHER && !isAuthor() ? openOnWebsiteHtml(h.webOrderId) : '';
   const notesCell = [
@@ -478,11 +478,13 @@ export function renderHist() {
   const formatChannelBadge = (chanName) => {
     if (!chanName) return '<span class="ch-badge">—</span>';
     const c = String(chanName).trim();
-    if (c === 'Website' || c === 'Big Cartel') return `<span class="ch-badge ch-bc"><span class="ch-icon">🌐</span> Website</span>`;
-    if (IN_PERSON_CHANNELS.includes(c)) return `<span class="ch-badge ch-pos"><span class="ch-icon">💳</span> In Person</span>`;
-    if (c === 'Consignment' || c === 'Store') return `<span class="ch-badge ch-store"><span class="ch-icon">🏬</span> Store</span>`;
-    if (c === 'Direct') return `<span class="ch-badge ch-direct">Direct</span>`;
-    return `<span class="ch-badge">${escapeHtml(c)}</span>`;
+    // The same colour as on the charts. Stripe's is the ink, too dark behind words, so it stays plain.
+    const inColour = c === 'Stripe' ? '' : `style="--chan:${channelColor(IN_PERSON_CHANNELS.includes(c) ? 'In person' : c)}"`;
+    if (c === 'Website' || c === 'Big Cartel') return `<span class="ch-badge ch-bc" ${inColour}><span class="ch-icon">🌐</span> Website</span>`;
+    if (IN_PERSON_CHANNELS.includes(c)) return `<span class="ch-badge ch-pos" ${inColour}><span class="ch-icon">💳</span> In Person</span>`;
+    if (c === 'Consignment' || c === 'Store') return `<span class="ch-badge ch-store" ${inColour}><span class="ch-icon">🏬</span> Store</span>`;
+    if (c === 'Direct') return `<span class="ch-badge ch-direct" ${inColour}>Direct</span>`;
+    return `<span class="ch-badge" ${inColour}>${escapeHtml(c)}</span>`;
   };
 
   // The query is part of the signature so a new search opens at the first page

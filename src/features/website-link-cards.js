@@ -5,7 +5,7 @@ import { countWebsiteOrdersNotSent, openOnWebsiteHtml } from '../lib/app-switch.
 import { escapeHtml } from '../lib/html.js';
 import { fmt, fmtD, getSym, normalizeCurrencyCode } from '../lib/money.js';
 import { promisedPreorders } from '../lib/website-link.js';
-import { coverHtml } from './bento.js';
+import { cornerIconHtml, coverHtml } from './bento.js';
 import { ago, copies, online, quietSince, site, titleOf, UNLINKED_KEY, websiteRowsByOrder } from './website-link-state.js';
 
 // ── The card ───────────────────────────────────────────────────────────────
@@ -88,17 +88,17 @@ export function factsHtml() {
   const lastImport = site.lastImportAt || (site.link.app && site.link.app.lastImportAt) || '';
   const lastFeed = site.lastFeedAt || (site.link.app && site.link.app.lastFeedAt) || '';
   const heartbeat = site.link.website && site.link.website.at;
-  const fact = (label, value, sub = '') => `<div class="wl-fact"><dt>${escapeHtml(label)}</dt><dd class="wl-mono">${escapeHtml(value)}</dd>${sub ? `<dd class="wl-fact-sub">${escapeHtml(sub)}</dd>` : ''}</div>`;
+  const fact = (icon, tone, label, value, sub = '') => `<div class="wl-fact">${cornerIconHtml(icon, tone)}<dt>${escapeHtml(label)}</dt><dd class="wl-mono">${escapeHtml(value)}</dd>${sub ? `<dd class="wl-fact-sub">${escapeHtml(sub)}</dd>` : ''}</div>`;
   const run = site.lastRun ? [
     site.lastRun.added ? `${site.lastRun.added} added` : '',
     site.lastRun.linked ? `${site.lastRun.linked} linked` : '',
     site.lastRun.updated ? `${site.lastRun.updated} updated` : '',
   ].filter(Boolean).join(' · ') : '';
   return `<dl class="wl-facts">
-      ${fact('Last brought in', lastImport ? ago(lastImport) : 'Not yet', run)}
-      ${fact('Website orders', String(orders))}
-      ${fact('Stock sent to the website', lastFeed ? ago(lastFeed) : 'Not yet')}
-      ${fact('Website last checked in', heartbeat ? ago(heartbeat) : 'Not yet', !heartbeat ? 'It checks in every few minutes once it’s connected.' : quietSince() ? 'That’s too long: it normally checks in every five minutes.' : '')}
+      ${fact('orders', 'mint', 'Last brought in', lastImport ? ago(lastImport) : 'Not yet', run)}
+      ${fact('globe', 'sky', 'Website orders', String(orders))}
+      ${fact('books', 'lilac', 'Stock sent to the website', lastFeed ? ago(lastFeed) : 'Not yet')}
+      ${fact('clock', 'apricot', 'Website last checked in', heartbeat ? ago(heartbeat) : 'Not yet', !heartbeat ? 'It checks in every few minutes once it’s connected.' : quietSince() ? 'That’s too long: it normally checks in every five minutes.' : '')}
     </dl>`;
 }
 

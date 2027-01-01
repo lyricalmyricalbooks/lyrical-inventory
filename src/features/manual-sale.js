@@ -2,6 +2,7 @@
 import { _fxRateCache, fetchLiveRate } from '../core/exchange-rates.js';
 import { isAuthor } from '../core/session.js';
 import { activeBook, getBook, getState } from '../core/store.js';
+import { bookLineHtml } from './bento.js';
 import { syncPhoneSegs } from './phone-forms.js';
 import { recordOrder, recordOrderPendingTransfer } from '../actions/sales-ledger.js';
 import { notifyPublisherSubmission } from './sheets-bridge.js';
@@ -10,6 +11,7 @@ import { addLog, withButtonLoading } from '../lib/busy-button.js';
 import { today } from '../lib/calendar-day.js';
 import { reportClientError } from '../lib/client-errors.js';
 import { $ } from '../lib/dom.js';
+import { draw } from '../lib/draw.js';
 import { orderStockPreview, orderStockPreviewCopy } from '../lib/inventory.js';
 import { fieldError } from '../lib/modal.js';
 import { PAYMENT_TYPE_DIRECT_TO_ARTIST, buildPaymentMeta, fmt, getBookCurrencyCode, roundCents } from '../lib/money.js';
@@ -151,6 +153,8 @@ export function phint() {
   const s = getState();
   const preview = orderStockPreview(s ? s.stock : 0, q, book.threshold);
   const copy = orderStockPreviewCopy(preview, book.threshold);
+  const line = $('man-book');
+  if (line) draw(line, bookLineHtml(book, { sub: fmt(book.listPrice, book.currency), stock: preview.before, low: preview.before <= (book.threshold || 0) }));
   const beforeEl = $('m-prev-before'), afterEl = $('m-prev-after'), pillEl = $('m-prev-pill');
   if (beforeEl) beforeEl.textContent = preview.before;
   if (afterEl) afterEl.textContent = preview.displayAfter;

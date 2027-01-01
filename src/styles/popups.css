@@ -423,6 +423,14 @@
 .add-store-banner { margin-top: 10px; padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; background: var(--os-inset); color: var(--os-ink); --on: var(--os-tile) }
 :is(.tc-req, .tc-opt) { padding: 0; background: transparent; color: var(--os-muted); font: 400 12.5px/1.4 var(--os-font); --on: inherit }
 .con-group-toggle-btn.is-on { background: var(--os-mint); color: var(--os-ink) }
+.modal-title-left > :is(.bn-cover, .modal-title-book) { display: none }
+@media (min-width: 769px) {
+  .modal .modal-title-left.has-book { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 16px }
+  .modal .has-book > .modal-title-badge { display: none }
+  .has-book > .bn-cover { display: flex; grid-area: 1 / 1 / span 2 }
+  .modal .has-book > .modal-title-book { display: block; grid-area: 2 / 2; font: 400 14px/1.4 var(--os-font); letter-spacing: 0; color: var(--os-second) }
+  .has-book > :not(.modal-title-badge, .bn-cover, .modal-title-book) { align-self: end }
+}
 .modal .modal-title-badge { place-items: center; flex: none; display: grid; width: 48px; height: 48px; border: 0; border-radius: var(--os-r-small); background: var(--pop, var(--os-sky)); color: var(--os-ink) }
 .modal .modal-footer { bottom: -28px; margin: 0 0 -28px; padding: 18px 0 28px; gap: 8px }
 .modal .modal-footer { flex-wrap: wrap !important }

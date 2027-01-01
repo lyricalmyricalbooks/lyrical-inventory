@@ -487,7 +487,6 @@ tbody.sys-long-list > tr { content-visibility: auto; contain-intrinsic-size: aut
   .tab-panel .card-actions .btn { width: 100% }
   :is(.tab-panel, .modal) .tbl-wrap:has(.phone-records) { margin-inline: 0 }
   :is(.tab-panel, .modal) .phone-record-open .phone-record-toggle, .pub-shell .phone-rank-row:active { background: var(--os-inset) }
-  .form-group.invalid .phone-seg-opt { border: 1px solid var(--os-text-bad) }
   .phone-seg-opt:last-child:nth-child(odd), .kpi-grid-primary > .kpi.is-lead { grid-column: 1 / -1 }
   .cat-settings-head .sec-head-badges > .chip-status { border-radius: var(--os-r-pill) }
   .pub-shell .phone-pill.is-red { color: var(--os-text-bad); background: var(--os-red) }
@@ -560,6 +559,10 @@ input:is([type="checkbox"], [type="radio"]) { accent-color: var(--os-ink) }
 .bn-tile-ic.is-apricot { background: var(--os-apricot) }
 .bn-tile-ic.is-sky { background: var(--os-sky) }
 .bn-tile-ic.is-lilac { background: var(--os-lilac) }
+.bn-corner { position: absolute; top: 16px; right: 16px }
+@media (max-width: 1023px) {
+  .bn-corner { display: none }
+}
 .bn-cover { display: flex; flex-direction: column; justify-content: space-between; aspect-ratio: 2 / 3; padding: 9px 8px; border-radius: var(--os-r-badge); color: var(--os-ink); text-align: left; overflow: hidden }
 .bn-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 22px; border: 0; border-radius: var(--os-r-tile); background: var(--os-tile); color: var(--os-ink); text-align: left; cursor: pointer; --on: var(--os-inset) }
 .bn-tile-head { display: flex; justify-content: space-between; width: 100% }
@@ -568,7 +571,18 @@ input:is([type="checkbox"], [type="radio"]) { accent-color: var(--os-ink) }
 .bn-big { font: 700 30px/1.1 var(--os-font); letter-spacing: -.035em; font-variant-numeric: tabular-nums; margin-top: 6px }
 .bn-mid { font: 700 24px/1.15 var(--os-font); letter-spacing: -.03em; font-variant-numeric: tabular-nums }
 .bn-sub { font: 400 13px/1.4 var(--os-font); color: var(--os-muted) }
-.bn-stock { align-items: center; text-align: center; justify-content: space-between }
+.bn-stock { justify-content: flex-start }
+.bn-count { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px }
+.bn-shelf { display: grid; gap: 10px; width: 100%; margin-top: auto; padding-top: 12px }
+.bn-shelf > span { display: flex; align-items: center; gap: 12px }
+.bn-shelf-name { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; min-width: 0; font: 500 13px/1.2 var(--os-font) }
+.bn-shelf-name > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.bn-shelf-name > i { height: 6px; border-radius: var(--os-r-pill); background: linear-gradient(var(--tone), var(--tone)) 0 / var(--w) 100% no-repeat var(--os-inset) }
+.bn-shelf-name > .is-mint { --tone: var(--viz-mint) }
+.bn-shelf-name > .is-apricot { --tone: var(--viz-apricot) }
+.bn-shelf-name > .is-sky { --tone: var(--viz-sky) }
+.bn-shelf-name > .is-lilac { --tone: var(--viz-lilac) }
+.bn-shelf b { min-width: 26px; font: 600 14px/1 var(--os-font); font-variant-numeric: tabular-nums; text-align: right }
 .bn-owe { background: var(--os-tile); color: var(--os-ink); --on: var(--os-inset) }
 .bn-ring-slot, .bn-bars-slot { margin-top: auto; padding-top: 18px; width: 100% }
 .todo-kind { break-inside: avoid; margin-bottom: var(--os-gap); padding: 20px 22px 10px; border-radius: var(--os-r-tile); background: var(--os-tile); --on: var(--os-inset) }
@@ -593,9 +607,65 @@ input:is([type="checkbox"], [type="radio"]) { accent-color: var(--os-ink) }
 .bn-ring svg { width: 100%; height: 100%; transform: rotate(-90deg) }
 .bn-ring circle { fill: none; stroke-width: 4.2; stroke-linecap: round }
 .bn-ring b { position: absolute; font: 700 24px/1 var(--os-font); letter-spacing: -.02em }
-.bn-bars i { flex: 1 1 0; min-width: 2px; height: max(4px, var(--h)); border-radius: var(--os-r-mini); background: var(--os-mint) }
+.bn-bars i { flex: 1 1 0; min-width: 2px; height: max(4px, var(--h)); border-radius: var(--os-r-mini); background: var(--viz-mint) }
 .bn-cover b { font: 700 12.5px/1.15 var(--os-font); letter-spacing: -.01em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden }
 .bn-cover small { font: 500 8px/1.2 var(--os-font); opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.bn-cover { position: relative }
+@media (min-width: 769px) {
+  .bn-cover::before { content: ""; position: absolute; inset: 0 auto 0 0; width: max(3px, 7%); background: color-mix(in srgb, var(--os-ink) 10%, transparent) }
+}
+/* One cover, four sizes: a chip beside a title in a row, a small one on a button, one on a form, and a page's own book. */
+.bn-cover:is(.is-chip, .is-small, .is-mid, .is-large) { flex: none; border-radius: var(--os-r-cover) }
+.bn-cover.is-chip { width: 24px; padding: 0 }
+.bn-cover.is-small { width: 36px; padding: 0 }
+:is(.bn-cover.is-chip, .bn-cover.is-small) > *, .bn-cover.is-mid small { display: none }
+.bn-cover.is-mid { width: 60px; padding: 8px 6px 7px 10px }
+.bn-cover.is-mid b { font-size: 8.5px; overflow-wrap: normal }
+.bn-cover.is-large { width: 124px; padding: 14px 12px 12px 18px }
+.bn-cover.is-large b { font-size: 16px }
+.bn-cover.is-large small { font-size: 12.5px; white-space: normal }
+.bn-cover-stack { display: inline-flex; flex: none; vertical-align: middle }
+.bn-cover-stack > .bn-cover + .bn-cover { margin-left: -14px; outline: 2px solid var(--os-tile) }
+/* A book named beside its chip. */
+.bn-titled { display: inline-flex; align-items: center; gap: 10px; min-width: 0 }
+/* How many are waiting: apricot. Calm when the number is only for information. */
+.bn-waiting { flex: none; padding: 4px 11px; border-radius: var(--os-r-pill); background: var(--os-apricot); color: var(--os-ink); font: 600 12.5px/1.4 var(--os-font); font-variant-numeric: tabular-nums; white-space: nowrap }
+.bn-waiting.is-calm { background: var(--on) }
+/* The book a form is about, at its top. */
+.bn-book { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; padding: 12px 18px 12px 12px; border-radius: var(--os-r-small); background: var(--os-inset); --on: var(--os-tile) }
+.bn-book-txt { display: grid; gap: 2px; flex: 1; min-width: 0 }
+.bn-book-txt > strong { font: 600 19px/1.25 var(--os-font); letter-spacing: -.02em }
+.bn-book-txt > span { font: 400 14px/1.4 var(--os-font); color: var(--os-second) }
+/* A count with one fewer and one more beside it. */
+@media (min-width: 769px) {
+  .bn-step { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px; padding: 4px; border-radius: var(--os-r-pill); background: var(--on) }
+  .bn-step > button { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--os-tile); color: var(--os-ink); font: 600 19px/1 var(--os-font) }
+  .bn-step > button:hover { background: var(--os-hover) }
+  .bn-step > input { appearance: textfield; min-height: 36px; padding: 0; border: 0; background: none; font: 600 16px/1 var(--os-font); text-align: center }
+  .bn-step > input::-webkit-inner-spin-button, .bn-step > input::-webkit-outer-spin-button { appearance: none; margin: 0 }
+}
+@media (max-width: 768px) {
+  .bn-step { display: grid }
+  .bn-step > button, .phone-seg-opt > .ic { display: none }
+}
+/* A choice of a few, as buttons in place of a short menu (features/phone-forms.js). */
+.form-group.invalid .phone-seg-opt { border: 1px solid var(--os-text-bad) }
+@media (min-width: 769px) {
+  :is(.has-phone-seg, .has-wide-seg) > select[data-seg-wide], .bn-pick-all { display: none }
+  .phone-seg.is-wide { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px }
+  .is-wide > .phone-seg-opt { display: grid; place-items: center; align-content: center; gap: 7px; min-height: 48px; padding: 10px 8px; border: 0; border-radius: var(--os-r-field); text-align: center }
+  .is-wide > .phone-seg-opt:has(.ic) { min-height: 72px }
+  .is-wide .ic { width: 20px; height: 20px }
+}
+/* Pick a book by its cover. */
+.bn-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px }
+.bn-pick > button { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 62px; padding: 4px 12px 4px 4px; border: 2px solid transparent; border-radius: var(--os-r-field); background: var(--on); color: var(--os-ink); font: 600 14px/1.25 var(--os-font); text-align: left }
+.bn-pick > button:hover { background: var(--os-hover) }
+.bn-pick > button[aria-pressed="true"] { border-color: var(--os-ink); background: var(--os-tile) }
+@media (max-width: 768px) {
+  .bn-pick, #man-book { display: none }
+  #tab-reconcile .bn-cover.is-small { display: none }
+}
 .todo-tile strong { justify-self: end; font: 700 30px/1 var(--os-font); letter-spacing: -.035em }
 .todo-tile small { white-space: nowrap; font: 600 12.5px/1.3 var(--os-font); padding: 4px 9px; border-radius: var(--os-r-pill); background: var(--on) }
 .bn-split-track i { min-width: 6px; border-radius: var(--os-r-mini) }
@@ -610,11 +680,13 @@ input:is([type="checkbox"], [type="radio"]) { accent-color: var(--os-ink) }
 .bn-cover.is-lilac { background: var(--os-lilac) }
 .bn-tile:hover { background: var(--os-hover) }
 .bn-wide .bn-bars, .bn-owe .bn-label { margin-top: auto }
-.bn-stock .bn-label { align-self: flex-start }
-.bn-owe:hover { background: var(--os-tile); color: var(--os-ink) }
+.bn-owe.needs, .bn-owe.needs:hover { background: var(--os-apricot); --on: var(--os-tile) }
+@media (min-width: 769px) {
+  .bn-stat.needs { background: var(--os-apricot); --on: var(--os-tile) }
+  .bn-stat.needs > .bn-tile-ic { background: var(--on) }
+}
 .bn-owe .bn-sub, .bn-stat .bn-sub { color: inherit; opacity: .8 }
 .today-covers .bn-cover { width: 92px; margin-left: -26px }
-.bc-cover .bn-cover { width: 60px }
 .todo-tile[aria-pressed="true"] { background: var(--os-ink); color: var(--os-on-ink) }
 .tone-red .todo-kind-ic { background: var(--os-red); color: var(--os-ink) }
 .tone-amber .todo-kind-ic { background: var(--os-apricot); color: var(--os-ink) }
@@ -635,8 +707,6 @@ input:is([type="checkbox"], [type="radio"]) { accent-color: var(--os-ink) }
 .bn-split .bn-big { margin-bottom: 18px }
 .ag-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; margin-block: 12px; border: 0; border-radius: var(--os-r-tile); background: var(--os-tile); padding: 40px 14px; text-align: center; font-size: 14px; color: var(--os-second); --on: var(--os-inset) }
 .bn-bars i.is-none { background: var(--os-inset); --on: var(--os-tile) }
-.bc-cover .bn-cover b { font-size: 8.5px; overflow-wrap: normal }
-.bc-cover .bn-cover small { display: none }
 .ag-press dl { display: grid; grid-template-columns: minmax(84px, max-content) minmax(0, 1fr); gap: 0 20px; margin: 0; font-size: 15px }
 .ag-press dl > div { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; border-top: 1px solid var(--os-hair); border-color: var(--os-hair); padding: 12px 0 }
 .today-covers .bn-cover:nth-child(odd) { transform: rotate(-5deg) translateY(6px) }
@@ -646,7 +716,7 @@ input:is([type="checkbox"], [type="radio"]) { accent-color: var(--os-ink) }
 #d-revenue-kpi .bn-bars { height: 104px; gap: 8px }
 #d-revenue-kpi .bn-axis { color: rgba(239, 237, 232, .72) }
 .bn-letter { display: grid; place-items: center; width: 38px; height: 38px; flex: none; border-radius: var(--os-r-field); font: 700 15px/1 var(--os-font); color: var(--os-ink); background: var(--os-mint) }
-#d-revenue-kpi .bn-bars i { background: var(--os-mint); border-radius: var(--os-r-badge) }
+#d-revenue-kpi .bn-bars i { background: var(--viz-mint); border-radius: var(--os-r-badge) }
 @media (min-width: 1024px) {
   #man-gift-sect .g3 > :first-child { grid-column: 1 / -1 }
 }
@@ -717,8 +787,21 @@ input:is([type="checkbox"], [type="radio"]) { accent-color: var(--os-ink) }
   .wl-latest-row .bn-cover { grid-row: 1 / span 2 }
   .wl-latest-row > .pill { grid-column: 3; grid-row: 2; justify-self: end }
 }
-.bn-cost.is-mint, .bn-cost.is-apricot, .bn-cost.is-sky, .bn-cost.is-lilac { background: var(--os-tile); color: var(--os-ink); --on: var(--os-inset) }
-.store-shelf-books .is-sold { background: none; border: 1.5px dashed color-mix(in srgb, var(--os-ink) 26%, transparent); border-bottom: 0; --on: inherit }
+@media (min-width: 769px) {
+  .bn-cost.is-mint { background: var(--os-mint) }
+  .bn-cost.is-apricot { background: var(--os-apricot) }
+  .bn-cost.is-sky { background: var(--os-sky) }
+  .bn-cost.is-lilac { background: var(--os-lilac) }
+}
+@media (max-width: 768px) {
+  .bn-cost:is(.is-mint, .is-apricot, .is-sky, .is-lilac) { background: var(--os-tile); color: var(--os-ink); --on: var(--os-inset) }
+}
+@media (min-width: 769px) {
+  .store-shelf-books .is-sold { opacity: .38 }
+}
+@media (max-width: 768px) {
+  .store-shelf-books i.is-sold { background: none; border: 1.5px dashed color-mix(in srgb, var(--os-ink) 26%, transparent); border-bottom: 0; --on: inherit }
+}
 .store-head .bn-person { width: 44px; height: 44px; font-size: 15px }
 .bk-online-ic .ic { width: 26px; height: 26px }
 @media (max-width: 1023px) {
@@ -1206,11 +1289,11 @@ html:has(.overlay[style*="flex"] ~ .overlay[style*="flex"]) { background: color-
  .dropzone { min-height: 96px}}
 
 /* States that only some records reach */
-.is-s0 { background: var(--os-ink) }
-.is-s1 { background: var(--os-muted) }
-.is-s2 { background: var(--os-line) }
-.is-s3 { background: var(--os-hair); box-shadow: inset 0 0 0 1px var(--os-line) }
-.is-s4 { background: var(--os-inset); box-shadow: inset 0 0 0 1px var(--os-line) }
+.is-s0 { background: var(--viz-mint) }
+.is-s1 { background: var(--viz-sky) }
+.is-s2 { background: var(--viz-lilac) }
+.is-s3 { background: var(--viz-apricot) }
+.is-s4 { background: var(--viz-pale) }
 .sheets-badge { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: var(--os-r-pill); background: var(--os-inset); font: 600 12.5px/1.3 var(--os-font) }
 .sheets-badge.off { color: var(--os-second) }
 .pill.blue { background: var(--os-inset); color: var(--os-ink) }

@@ -118,6 +118,12 @@
 .today-card .today-card-ic { place-items: center; display: grid; width: 40px; height: 40px; border: 0; border-radius: var(--os-r-field); background: var(--os-inset) }
 .today-card-ink .today-card-ic { background: rgba(239, 237, 232, .14) }
 .today-card-ink .today-card-name { letter-spacing: -.03em; color: var(--os-rail-ink); font-size: 38px; line-height: 1.05 }
+@media (min-width: 769px) {
+  .today-row { grid-template-columns: 40px minmax(0, 1fr) auto }
+}
+@media (max-width: 768px) {
+  .today-row > .bn-waiting { display: none }
+}
 .today-row:hover { background: var(--os-hover) }
 @media (min-width: 1024px) {
   .stores-phone-head .phone-ledger { grid-template-columns: repeat(3, 1fr); gap: var(--os-gap); grid-column: 1 / -1; display: grid; border: 0; background: transparent; padding: 0; --on: inherit }

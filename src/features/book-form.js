@@ -1,5 +1,6 @@
 // The Add book and Edit book form: its three steps, the running figures beside it, and saving it. Changing a book's currency is
 // book-currency.js; adding up what it cost to print is production-cost.js; the list of books is book-catalogue.js.
+import { bookTone } from './bento.js';
 import { BOOKS, BOOK_LIST, activeBook, defaultState, refreshBookList, states } from '../core/store.js';
 import { applyCurrencyResult, offerSheetsResyncAfterRestate, openCurrencyChangeDialog } from './book-currency.js';
 import { confirmBreakEvenTierMoves, confirmProductionCostsCleared } from './book-payments.js';
@@ -521,7 +522,7 @@ async function saveBookFromModal() {
   if (activeBook && activeBook !== 'all' && BOOKS[activeBook]) {
     const ab = BOOKS[activeBook];
     const lbl = $('book-dropdown-label'); if (lbl) lbl.textContent = ab.title;
-    const dt = $('book-dropdown-dot'); if (dt) dt.style.background = ab.accent;
+    const dt = $('book-dropdown-dot'); if (dt) dt.style.background = `var(--viz-${bookTone(activeBook)})`;
     applyBookAccentTokens(activeBook);
   }
   renderCurrent();

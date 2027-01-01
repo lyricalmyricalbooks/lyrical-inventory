@@ -263,7 +263,7 @@ One file per screen or job.
 - `payment-reminders.js` Chasing a late invoice: the automatic reminder, the heads-up the day before, the review list, the test email, and the by-hand buttons on an invoice
 - `payments-list.js` The Payments page: which Stripe payments have not yet made it into the books
 - `pending-expenses.js` Costs still to confirm: adding, snoozing and confirming them
-- `phone-forms.js` Forms on a phone: a choice of a few becomes a row of buttons, and long parts fold away
+- `phone-forms.js` Forms: a choice of a few becomes a row of buttons (everywhere with data-seg-wide, otherwise on a phone), a count gets less and more buttons, and on a phone long parts fold away
 - `pos-books.js` Register-only books: books that exist only at the Point of Sale (a zine, a friend's title on the table) with their own price, accent and Stripe payment link
 - `pos-cart.js` The register: what is in the cart, what each line costs, and what is left on the table
 - `pos-codes.js` The register: payment codes a customer scans, for the whole sale or one line
@@ -375,6 +375,7 @@ One file per screen or job.
 - `taxcentre.js` The Tax Centre: the on-demand front door, its tabs, and the overview it draws
 - `theme-controls.js` Day and night mode: the Appearance buttons, and following the device while the choice is "Auto"
 - `today-page.js` Today: what has sold so far, what is waiting to be sent to the cloud, and what bookshops owe
+- `today-waiting.js` Today's workspace rows say how much is waiting behind each one
 - `todo-actions.js` What the buttons on a to-do item do: open the thing it is about, or deal with it on the spot
 - `todo-screens.js` Where the to-do list shows: its own tab, the landing page's rail with what has just happened, the "needs you" line on every page and the counts in the menu
 - `tracking-check.js` Checking tracking numbers that are already on orders, and the Canada Post account they were bought on

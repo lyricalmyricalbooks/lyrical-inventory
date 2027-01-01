@@ -17,13 +17,13 @@ export const LOOKS = names(`
   fair.step fair.search fair.print fair.cancel fair.done fair.details fair.addTo fair.editList fair.tidy fair.count fair.countLess fair.countMore fair.countRest fair.why
   fairOpenCharge fairOpenSummary fairOpenToday fairShareSummary fairShowQR fairSetName fairSetCurrency
   formatLetterhead keepLetterheadSelection pasteLetterheadPlainText handleSelectExistingStore histSearchInput insertTemplateTag invoice.togglePayBox
-  invoice.webpage invoice.editBusinessDetails nav.book nav.more nav.tab phint posMobileView posPickPayment posPriceQuick posPricePreview
+  invoice.webpage invoice.editBusinessDetails nav.book nav.more nav.tab phint pickBook posMobileView posPickPayment posPriceQuick posPricePreview
   posResetPrice savePosPrice moneyCard.setUpPayLink posSearchFilter posSetCurrency posSyncPaymentSeg posRemoveItem posUpdateQty posCheckout pos.scan ql.close ql.listen ql.read
   ql.field ql.include ql.fullForm ql.askInstead ql.again quickLog.open receiptsSubNavKeydown reconOnFilter refreshCurrencyPreview
   retakeReceiptPhoto captureReceiptPhoto snapReceipt snapReceiptChosen useReceiptPhoto search.close search.open selectBookAccentPreset selectProfileTab settings.open settings.go
   setActivityFilter setConSection setConStatusFilter setCustomerBookFilter setCustomerChannelFilter setCustomerOrdersFilter
   setCustomerSpendFilter setHelpAudience setInventoryAdjustmentMode setInvoiceBillToMode setManualMode setProdCostCalcFilter
-  setShippoDestCategoryFilter setStockTransferDirection ship.getAllRates ship.openArchive stepBookModal stepStockTransfer stripeSubNavKeydown
+  setShippoDestCategoryFilter setStockTransferDirection ship.getAllRates ship.openArchive stepBookModal stepCount stepStockTransfer stripeSubNavKeydown
   stopIntelTurn sendIntelMessage intelComposerKey tcExpFileChosen tcExpFileDragOver tcExpFileDragLeave tcOpenTripDropdown tcExpFileClear tcExpFileDrop tcFilterTripDropdown tcGalleryFilterChange
   tcGallerySearchInput tcJumpToFixPreflightIssues tcLedgerSearchInput tcLedgerTypeFilter tcLightboxNav tcLightboxReset tcLightboxRotate
   tcLightboxZoom tcNewTripValidate tcPendingValidate tcSetTripsView tcSetVaultView tcSubNavKeydown tcToggleTripDropdown tcYearChange

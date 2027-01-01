@@ -40,13 +40,24 @@
 .pos-subtab-btn { display: inline-flex }
 .pos-subpanel { display: flex; flex-direction: column }
 .fk-workspace { --fk-rail-top: 68px; flex-direction: column; min-width: 0 }
-.pos-mobile-steps, .pos-pay-seg, .pos-review-bar, .fm-tiles, .fm-bar, .fm-undo, .pos-subtab-short { display: none }
+.pos-mobile-steps, .pos-pay-select, .pos-review-bar, .fm-tiles, .fm-bar, .fm-undo, .pos-subtab-short { display: none }
+.pos-pay-seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; margin-bottom: 12px; border-radius: var(--os-r-tile); background: var(--os-inset); --on: var(--os-tile) }
+.pos-pay-opt { cursor: pointer }
+.pos-pay-opt[data-pay="Stripe QR"] { grid-column: 1 / -1 }
+.pos-card-top > .bn-cover { display: none }
+@media (min-width: 769px) {
+  .pos-card-top { display: flex; gap: 16px; margin-bottom: 16px }
+  .pos-card-top > .bn-cover { display: flex }
+  .pos-card-top > div { flex: 1; min-width: 0 }
+  .pos-card-top .pos-card-sub { font: 600 16px/1.4 var(--os-font) }
+  .pos-card.is-out .bn-cover { opacity: .5 }
+  .pos-card .pos-stock-pill.red { background: var(--os-apricot); color: var(--os-ink) }
+}
 @media (max-width: 768px) {
+  .pos-pay-head { display: none }
   .pos-review-count { min-width: 28px; padding: 3px 10px; border-radius: var(--os-r-pill); background: var(--os-ink); color: var(--os-on-ink); font-size: 13px }
   .pos-review-label { flex: 1; text-align: left; font-size: 15px; font-weight: 700 }
   .pos-review-total { font-size: 15px; font-weight: 700 }
-  .pos-pay-seg { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px; padding: 4px; border-radius: var(--os-r-tile); background: var(--os-inset); margin-bottom: 12px; --on: var(--os-tile) }
-  .pos-pay-opt { cursor: pointer }
   .fm-tile-title { overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden }
   .fm-tile-minus { position: absolute; right: 8px; bottom: 8px; width: 48px; height: 48px; border: 1px solid transparent; border-radius: var(--os-r-pill); background: var(--os-ground); color: var(--os-ink); font: 700 24px/normal var(--os-font); cursor: pointer; touch-action: manipulation; --on: var(--os-tile) }
   .fm-empty { grid-column: 1 / -1; color: var(--os-second); font-size: 13px }
@@ -132,7 +143,6 @@
   #tab-pos .pos-layout { display: block; min-width: 0 }
   #tab-pos .pos-cart-scroll { max-height: none; overflow: visible }
   :where(#tab-pos) .pos-card { min-width: 0; align-items: center; gap: 12px; min-height: 0; transform: none }
-  #tab-pos .pos-pay-select { display: none }
   #tab-pos .phone-sell-head { display: flex; gap: 12px }
   #tab-pos .pos-subtab-short { display: inline }
   #tab-pos .pos-subtab-full { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0 }
@@ -144,7 +154,6 @@
   #tab-pos .fm-undo:not([hidden]) { animation: none }
 }
 @media (max-width: 768px) {
-  #tab-pos .pos-pay-opt[data-pay="Stripe QR"] { grid-column: 1 / -1 }
   #tab-pos .fm-sync[data-tone="offline"] { border-color: var(--os-ink); background: var(--os-inset); --on: var(--os-tile) }
   #tab-pos .fm-sync[data-tone="failed"] { border-color: var(--os-text-bad) }
   #tab-pos .phone-sell-head .btn { flex: none; max-width: none }

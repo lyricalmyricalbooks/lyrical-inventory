@@ -12,6 +12,15 @@
   --search-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2367635b' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-4-4'/%3E%3C/svg%3E");
   --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2367635b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
+:root {
+  /* colours inside a chart: a sales channel, or a kind of cost. At night the pastels are dark tiles, so charts take the light inks. */
+  --viz-mint: var(--os-mint); --viz-sky: var(--os-sky); --viz-apricot: var(--os-apricot); --viz-lilac: var(--os-lilac);
+  --viz-ink: var(--os-ink); --viz-green: var(--os-dot-good); --viz-pale: var(--os-line); --viz-other: var(--os-muted);
+}
+[data-theme="dark"] {
+  --viz-mint: var(--os-text-good); --viz-sky: var(--os-focus); --viz-apricot: var(--os-text-warn);
+  --viz-lilac: oklch(from var(--os-lilac) .84 .09 h);
+}
 [data-theme="dark"] { color-scheme: dark; --search-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a9a498' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-4-4'/%3E%3C/svg%3E"); --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a9a498' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
 @font-face { font-family: 'DM Mono'; font-weight: 400; font-display: swap; src: url('../fonts/DMMono-Regular-latin.woff2') format('woff2') } /* invoices */
 @font-face { font-family: 'DM Mono'; font-weight: 500; font-display: swap; src: url('../fonts/DMMono-Medium-latin.woff2') format('woff2') }

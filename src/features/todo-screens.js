@@ -2,12 +2,13 @@
 // page and the counts in the menu. What is on the list comes from attention.js; what its buttons do is in todo-actions.js.
 import { states } from '../core/store.js';
 import { attentionBooks, automationTodoInput, booksReady, visibleAttentionResult } from './attention.js';
-import { todoBoardHtml } from './bento.js';
+import { bookCoverHtml, todoBoardHtml } from './bento.js';
 import { initNeedsYou, renderNeedsYou } from './needs-you.js';
 import {
   RAIL_NOTIFICATION_LIMIT, refreshNotifications, renderNotificationBell, renderRailLatestNotifications,
 } from './notifications-panel.js';
 import { receipts } from './receipts-door.js';
+import { drawTodayWaiting } from './today-waiting.js';
 import { reviewQueueSnapshot } from './review-inbox.js';
 import { webScanRelativeTime } from './website-orders.js';
 import { on } from '../lib/actions.js';
@@ -116,12 +117,16 @@ export function updateTodoBadge(result = visibleAttentionResult()) {
   updateMoneyBadges();
 }
 
+/** A row with the cover of its book in front, when it is about one. */
+const rowWithCover = (sig) => todoRowHtml(sig, sig.bookId ? bookCoverHtml(sig.bookId) : '');
+
 export function drawNeedsYou(result = visibleAttentionResult()) {
-  renderNeedsYou(result, { tab: visibleTabName(), hidden: isAuthor() || !isPublisherSession(), rowHtml: todoRowHtml, fixHtml: (fix, cls) => fixControlHtml(fix, cls) });
+  renderNeedsYou(result, { tab: visibleTabName(), hidden: isAuthor() || !isPublisherSession(), rowHtml: rowWithCover, fixHtml: (fix, cls) => fixControlHtml(fix, cls) });
 }
 
 // Counts beside Receipts and Stripe in the menu: the same numbers the To-do
 // list words ("4 bank charges need an answer"), so the two never disagree.
+// Today's workspace rows get theirs from the same reading.
 // The phone's More sheet copies the menu, badges included.
 function updateMoneyBadges() {
   if (!window.IS_PUBLISHER || isAuthor()) {
@@ -129,6 +134,7 @@ function updateMoneyBadges() {
     return;
   }
   const input = (() => { try { return automationTodoInput(); } catch (_) { return null; } })();
+  drawTodayWaiting(input);
   const counts = {
     receipts: Number(input?.bankChargesToSort) || 0,
     stripe: (Number(input?.cardPaymentsToMatch) || 0) + (Array.isArray(input?.stripeFeeYearsToFile) ? input.stripeFeeYearsToFile.length : 0),
@@ -299,7 +305,7 @@ export function renderTodoTab() {
     return;
   }
 
-  draw(host, todoBoardHtml(result, SIGNAL_GROUPS, GROUP_LABELS, todoRowHtml) + hiddenNote);
+  draw(host, todoBoardHtml(result, SIGNAL_GROUPS, GROUP_LABELS, rowWithCover) + hiddenNote);
 }
 
 /** Once, as the app starts. */

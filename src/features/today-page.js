@@ -102,7 +102,7 @@ export function renderTodayLedger() {
   ];
   draw(el, figs.map((f) => `<button type="button" class="ledger-fig${f.tone ? ` is-${f.tone}` : ''}" ${on.click(...callList(f.go || ['switchTab', f.tab]))}>
     <span class="ledger-label">${f.label}</span><span class="ledger-value tnum">${escapeHtml(f.value)}</span><span class="ledger-sub">${escapeHtml(f.sub)}</span></button>`).join(''));
-  renderTodayBento({ books, stock, titles, owed, storesOwing, owingBooks, totalsText: fairTotalsText });
+  renderTodayBento({ books, stock, stockOf: (id) => states[id]?.stock, titles, owed, storesOwing, owingBooks, totalsText: fairTotalsText });
 }
 
 export function renderTodayHub() {

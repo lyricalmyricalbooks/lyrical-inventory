@@ -12,11 +12,12 @@ import {
 } from './stripe-payments.js';
 import { taxCentre } from './taxcentre-door.js';
 import { applyOne } from './website-orders.js';
+import { bookCoverHtml, bookPickHtml, everyBookPicked } from './bento.js';
 import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { confirmDialog } from '../lib/modal.js';
 import { findSaleForCharge } from '../lib/money-trail.js';
-import { fmt, getBookCurrencyCode, normalizeCurrencyCode, roundCents } from '../lib/money.js';
+import { fmt, fmtD, getBookCurrencyCode, normalizeCurrencyCode, roundCents } from '../lib/money.js';
 import { booksInDescription, saleCodes } from '../lib/sale-codes.js';
 import { STRIPE_BOOK_PICKS_KEY, rememberedBook, withPick } from '../lib/stripe-book-picks.js';
 import { booksFittingAmount, paidUnitPrice, suggestedBook, wholeCopies } from '../lib/stripe-sale-autorecord.js';
@@ -209,6 +210,7 @@ function _reconRememberPicks(pairs) {
 const _RECON_SUGGEST_WHY = {
   tag: 'paid through its own link',
   named: 'its title was typed on the card reader',
+  written: 'the buyer wrote its title',
   remembered: 'you picked it for a payment like this before',
   price: 'it is the only book at this price',
 };
@@ -313,7 +315,7 @@ function _reconShortDate(d) {
 // "Nov 24 · Marta Rossi · order #A-2291", "2026-11-17 · card reader · “thing for Giulia”".
 function _reconMetaLine(p, { short = false } = {}) {
   const order = stripeOrderNumber(p);
-  const parts = [short ? _reconShortDate(p.date) : p.date];
+  const parts = [short ? _reconShortDate(p.date) : _reconWide() ? fmtD(p.date) : p.date];
   if (p.customer) parts.push(p.customer);
   else if (p.cardPresent) parts.push('card reader');
   if (p.email && (!short || !p.customer)) parts.push(p.email);
@@ -367,7 +369,11 @@ function _reconNeedCard(p, c) {
   const kindPill = c.kind === 'bigcartel'
     ? `<span class="sp-pill is-green">Big Cartel ${escapeHtml(c.ref)}</span>`
     : '<span class="sp-pill is-amber">Direct sale</span>';
-  const { pick, fits } = _reconSuggestion(p, c);
+  const found = _reconSuggestion(p, c);
+  // A title in the buyer's own words only points at the cover: someone still presses Record.
+  const written = _reconWide() && !found.pick && c.kind === 'direct' ? booksInDescription(p.description, BOOKS) : [];
+  const pick = written.length === 1 ? { bookId: written[0].bookId, why: 'written' } : found.pick;
+  const { fits } = found;
   const pickId = pick && BOOKS[pick.bookId] ? pick.bookId : '';
   const suggest = _reconSuggestPill(pick);
   return `<div class="sp-need" data-recon-id="${idSafe}">
@@ -375,7 +381,8 @@ function _reconNeedCard(p, c) {
     <div class="sp-fields">
       <div class="sp-field sp-f-book">
         <label for="recon-book-${idSafe}">Book</label>
-        <select id="recon-book-${idSafe}" ${on.change('reconUpdateDefaults', String(idSafe), false, true)}>${_reconBookOptions(pickId, !c.bookId, fits)}</select>
+        <select id="recon-book-${idSafe}"${everyBookPicked() ? ' class="bn-pick-all"' : ''} ${on.change('reconUpdateDefaults', String(idSafe), false, true)}>${_reconBookOptions(pickId, !c.bookId, fits)}</select>
+        ${bookPickHtml(`recon-book-${idSafe}`, pickId, fits)}
       </div>
       <div class="sp-field sp-f-qty">
         <label for="recon-qty-${idSafe}">Qty</label>
@@ -421,6 +428,7 @@ function _reconAutoRow(p, c) {
   return `<details class="sp-auto-row" data-recon-id="${idSafe}">
     <summary>
       <span class="sp-amt">${_stripeFmtMoney(p.amount, p.currency)}</span>
+      ${bookCoverHtml(bookId, 'small')}
       <span class="sp-auto-info"><span class="sp-auto-book">${escapeHtml(BOOKS[bookId]?.title || '')}${qty > 1 ? ` × ${qty}` : ''}</span><span class="sp-meta">${escapeHtml(_reconMetaLine(p, { short: true }))}</span></span>
       ${how ? `<span class="sp-pill is-green">${how}</span>` : ''}
       <button type="button" class="sp-confirm" data-action="recon.confirmOne" data-id="${idSafe}">Confirm</button>
@@ -435,6 +443,7 @@ function _reconConfirmedRow(p, done) {
   return `<div class="sp-auto-row is-done">
     <div class="sp-auto-line">
       <span class="sp-amt">${_stripeFmtMoney(p.amount, p.currency)}</span>
+      ${bookCoverHtml(done.bookId, 'small')}
       <span class="sp-auto-info"><span class="sp-auto-book">${escapeHtml(book)}${done.qty > 1 ? ` × ${done.qty}` : ''}</span><span class="sp-meta">${escapeHtml(_reconMetaLine(p, { short: true }))}</span></span>
       ${how ? `<span class="sp-pill is-green">${how}</span>` : ''}
       <span class="sp-confirm is-done">✓ Confirmed</span>
