@@ -84,7 +84,7 @@
 .oc-inline-add { display: flex; gap: 6px }
 .oc-queue-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px }
 .oc-ledger-wrap { container: ocledger / inline-size; display: flex; flex-direction: column; gap: 12px; scroll-margin-top: 96px }
-.oc-views { grid-template-columns: repeat(6, minmax(0, 1fr)) }
+.oc-views { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)) }
 .oc-view { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 4px; min-height: 72px; padding: 10px 12px; background: var(--os-tile); border: 1px solid transparent; color: var(--os-ink); font: inherit; text-align: left; cursor: pointer; transition: transform .15s ease, box-shadow .15s ease }
 .oc-view-label { font-size: 12.5px; font-weight: 700; letter-spacing: normal; text-transform: uppercase; color: var(--os-muted); line-height: 1.2 }
 .oc-view-num { font-family: var(--os-font); font-size: 24px; font-weight: 500; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums }
