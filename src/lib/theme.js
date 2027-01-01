@@ -84,6 +84,8 @@ export function systemPrefersDark(win = globalThis) {
  * - <meta name="theme-color"> is updated so the PWA status bar tracks.
  *
  * Returns the resolved theme.
+ * @param {string} preference
+ * @param {{ document?: Document, prefersDark?: boolean }} [options]
  */
 export function applyThemeToDocument(preference, { document: doc = globalThis.document, prefersDark } = {}) {
   const pref = normalizeThemePreference(preference);

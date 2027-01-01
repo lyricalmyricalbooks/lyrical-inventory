@@ -7,7 +7,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 describe('Umami Analytics API Helper Functions', () => {
-  const mainJsPath = path.resolve(__dirname, '../src/main.js');
+  const mainJsPath = path.resolve(__dirname, '../src/features/web-analytics.js');
   let parseUmamiShareUrl;
   let formatUmamiDuration;
   let calculateUmamiTimeframe;

@@ -16,7 +16,7 @@ import { readStyles } from './helpers/styles.js';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const styleCss = readStyles();
 const indexHtml = readFileSync(join(root, 'index.html'), 'utf8');
-const mainJs = readFileSync(join(root, 'src/main.js'), 'utf8');
+const themeJs = readFileSync(join(root, 'src/features/theme-controls.js'), 'utf8');
 
 // ---------------------------------------------------------------------------
 // Preference plumbing
@@ -252,7 +252,7 @@ describe('appearance control', () => {
   });
 
   it('exposes its handlers to the inline onclick layer', () => {
-    expect(mainJs).toMatch(/setThemePreference,\s*cycleThemePreference/);
+    expect(themeJs).toMatch(/setThemePreference,\s*cycleThemePreference/);
   });
 
   it('labels every preference', () => {
@@ -265,18 +265,18 @@ describe('switching the theme', () => {
   it('exposes toggleTheme to the inline handler layer', () => {
     // main.js is a module, so an inline onclick resolves off window at click
     // time. Missing here = a button that silently does nothing.
-    expect(mainJs).toMatch(/setThemePreference,\s*cycleThemePreference,\s*toggleTheme/);
+    expect(themeJs).toMatch(/setThemePreference,\s*cycleThemePreference,\s*toggleTheme/);
   });
 
   it('drives the toggle from the RESOLVED theme, not the preference', () => {
-    expect(mainJs).toContain('oppositeThemePreference(resolvedTheme)');
-    expect(mainJs).toMatch(/resolvedTheme = applyThemeToDocument/);
+    expect(themeJs).toContain('oppositeThemePreference(resolvedTheme)');
+    expect(themeJs).toMatch(/resolvedTheme = applyThemeToDocument/);
   });
 
   it('repaints when the OS flips under a "system" preference', () => {
     // Otherwise the icon keeps advertising the wrong destination after a
     // scheduled night-mode switch.
-    const handler = mainJs.slice(mainJs.indexOf("media?.addEventListener"), mainJs.indexOf('} catch (_) { /* matchMedia'));
+    const handler = themeJs.slice(themeJs.indexOf("media?.addEventListener"), themeJs.indexOf('} catch (_) { /* matchMedia'));
     expect(handler).toContain('renderThemeControls()');
   });
 });

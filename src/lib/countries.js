@@ -242,3 +242,25 @@ export function countryIsUnrecognized(value) {
     : String(value ?? '').trim();
   return !!text && !resolveCountryCode(text);
 }
+
+/**
+ * The code for a carrier's form, where some country has to be chosen. What
+ * can't be placed falls back to the destination list's own option of that
+ * name, then to 'US'. Nothing that sorts an order by region may use this: see
+ * shipmentRegion, which sends an unknown country to "International".
+ */
+export function normalizeCountryCode(code) {
+  const resolved = resolveCountryCode(code);
+  if (resolved) return resolved;
+  const raw = String(code ?? '').trim();
+  const select = typeof document !== 'undefined' ? document.getElementById('st-country') : null;
+  if (raw && select && select.options) {
+    const rawLower = raw.toLowerCase();
+    for (const opt of select.options) {
+      if (opt.value && (opt.value.toLowerCase() === rawLower || opt.textContent.toLowerCase() === rawLower)) {
+        return opt.value;
+      }
+    }
+  }
+  return 'US';
+}
