@@ -4,10 +4,10 @@ import { BOOKS, BOOK_LIST } from '../../core/store.js';
 import { now, on } from '../../lib/actions.js';
 import { escapeHtml as esc } from '../../lib/html.js';
 import { fmt, fmtWhole } from '../../lib/money.js';
-import { coverPhoto } from '../../features/website-link.js';
+import { coverPhotoHtml as photo } from '../../features/website-link.js';
 import { PICTURES } from './icons.js';
 
-export { esc };
+export { esc, photo };
 /**
  * A screen or a sheet, ready to show. `hd` the top, `bd` what scrolls, `ft` the foot, `tab` which of the four places it is.
  * @typedef {{ hd?: string, bd?: string, raw?: string, ft?: string, tab?: string, cls?: string, title?: string, on?: () => void }} Screen
@@ -50,8 +50,6 @@ export function cover(book, cls = '') {
   const title = book?.title || '', two = title.split(/[\s_]+/).filter((w) => /^[\p{L}\p{N}]/u.test(w)).slice(0, 2).map((w) => [...w][0]).join('').toUpperCase();
   return `<span class="cvr is-${toneOf(book)}${cls ? ` ${cls}` : ''}" aria-hidden="true"><b>${esc(title)}</b><i>${esc(two)}</i>${photo(book)}</span>`;
 }
-/** @param {any} book */
-export const photo = (book) => { const url = coverPhoto(book); return url ? `<img src="${esc(url)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''; };
 /** @param {string} id @param {string} [cls] */
 export const coverOf = (id, cls) => cover(BOOKS[id], cls);
 /** @param {string[]} ids @param {string} [cls] */

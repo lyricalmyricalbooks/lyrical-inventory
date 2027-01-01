@@ -9,6 +9,7 @@ import { folioIconFor } from '../lib/folio-icons.js';
 import { escapeHtml } from '../lib/html.js';
 import { moreIconHtml } from '../lib/more-icons.js';
 import { salesInPeriod, unitsByStep } from '../lib/today-summary.js';
+import { coverPhotoHtml } from './website-link-photos.js';
 
 const $ = id => document.getElementById(id);
 const COVER_TONES = ['mint', 'apricot', 'sky', 'lilac'];
@@ -25,12 +26,12 @@ function barsHtml(values, labels, said) {
   return `<span class="bn-bars" role="img" aria-label="${escapeHtml(said)}">${values.map((v, i) => `<i${v ? '' : ' class="is-none"'} style="--h:${Math.round(v / top * 100)}%" title="${escapeHtml(labels[i])}: ${v} ${v === 1 ? 'copy' : 'copies'}"></i>`).join('')}</span>`;
 }
 
-/** A small printed cover with the book's title. A book in the catalogue is always in its own colour (bookTone),
+/** A small printed cover with the book's title, under the website's photo of the book where it has sent one. A book in the catalogue is always in its own colour (bookTone),
  *  whatever list it is in; `i` picks the colour of one that isn't. */
 function coverHtml(book, i = 0) {
   const at = BOOK_LIST.findIndex(b => b === book || (book?.id ? b.id === book.id : b.title === book?.title));
   if (at >= 0) i = at;
-  return `<span class="bn-cover is-${COVER_TONES[Math.max(0, i) % COVER_TONES.length]}" aria-hidden="true"><b>${escapeHtml(book?.title || '')}</b><small>${escapeHtml(book?.author || '')}</small></span>`;
+  return `<span class="bn-cover is-${COVER_TONES[Math.max(0, i) % COVER_TONES.length]}" aria-hidden="true"${at < 0 ? '' : ` data-cover-of="${escapeHtml(BOOK_LIST[at].id)}"`}><b>${escapeHtml(book?.title || '')}</b><small>${escapeHtml(book?.author || '')}</small>${at < 0 ? '' : coverPhotoHtml(BOOK_LIST[at])}</span>`;
 }
 
 /** The two colours of a book's dot: the one picked for it (phones) and its cover's (computers). shell.css chooses. */
