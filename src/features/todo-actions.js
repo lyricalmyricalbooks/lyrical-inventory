@@ -53,7 +53,7 @@ export function restoreDismissedTodoSignals() {
 // ── Opening what it is about
 
 /** The book-settings fields a to-do item can open straight onto. A fixed list: ids arrive as page data. */
-const EDIT_BOOK_FIELDS = { cost: 'nb-prod', print: 'nb-max', isbn: 'nb-isbn', paylink: 'nb-payment-link' };
+const EDIT_BOOK_FIELDS = { cost: 'nb-prod', print: 'nb-max', isbn: 'nb-isbn', paylink: 'nb-paylink' };
 
 /** Open a book's settings with the missing field in view and ready to type in. @param {string} bookId @param {string} field */
 export function openEditBookField(bookId, field) {
