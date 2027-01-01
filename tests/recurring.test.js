@@ -483,7 +483,7 @@ describe('relativeDayLabel', () => {
 // empty-state row spans the wrong width and the table visibly breaks.
 describe('recurring subscriptions panel markup', () => {
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  const taxcentre = fs.readFileSync(path.join(root, 'src/features/taxcentre.js'), 'utf8');
+  const taxcentre = ['subscriptions', 'subscription-editor'].map(f => fs.readFileSync(path.join(root, `src/features/${f}.js`), 'utf8')).join('\n');
 
   it('renders a colspan matching the table header', () => {
     const head = html.slice(html.indexOf('id="tc-recurring-tbl-wrap"'));

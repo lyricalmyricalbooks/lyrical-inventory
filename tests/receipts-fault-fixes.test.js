@@ -16,7 +16,7 @@ import { extensionFor } from '../src/lib/receipt-naming.js';
 
 const read = (p) => fs.readFileSync(path.join(process.cwd(), p), 'utf8');
 const receiptsSrc = readFeatures();
-const taxSrc = read('src/features/taxcentre.js');
+const taxSrc = read('src/features/tax-ledger.js') + read('src/features/trips.js') + read('src/features/trip-report.js');
 
 // ── Tax Centre ───────────────────────────────────────────────────────────
 

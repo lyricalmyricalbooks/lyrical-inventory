@@ -81,7 +81,21 @@ const MAIN_IMPORT_BUDGET = {
   // 19 -> 16 when the rest of the Tax Centre moved out to tax-entries.js:
   // the category list, the open trip and the payout editor now come from that
   // sibling.
-  'taxcentre.js': 11,
+  // 11 -> 4 when every part of it became a file of its own.
+  'taxcentre.js': 4,
+  'tax-ledger.js': 9,
+  'cost-drop.js': 4,
+  'subscriptions.js': 3,
+  'subscription-ideas.js': 8,
+  'subscription-editor.js': 6,
+  'trips.js': 4,
+  'trip-report.js': 2,
+  'pending-expenses.js': 5,
+  'tax-connections.js': 5,
+  'receipt-vault.js': 3,
+  'cost-gaps.js': 5,
+  'tax-preflight.js': 5,
+  'cash-flow.js': 3,
   // Went 15 -> 24 when receipt capture joined: the AI-scanner names stopped
   // crossing the seam as predicted, but capture brought fourteen dependencies
   // of its own, because it talks to the expense ledger, the FX rates and the

@@ -3,11 +3,7 @@
   "TS2554": 1
  },
  "src/agent/change-saves.js": {
-  "TS2339": 7,
   "TS2353": 1
- },
- "src/agent/change-settings-saves.js": {
-  "TS2322": 1
  },
  "src/agent/change-settings.js": {
   "TS2339": 9
@@ -53,9 +49,6 @@
   "TS2339": 2,
   "TS2353": 3,
   "TS2741": 2
- },
- "src/agent/press-saves.js": {
-  "TS2339": 2
  },
  "src/agent/proposal-graph.js": {
   "TS2339": 3
@@ -143,9 +136,6 @@
   "TS2739": 1,
   "TS2741": 6
  },
- "src/features/bank-shop-paid.js": {
-  "TS2339": 5
- },
  "src/features/bento.js": {
   "TS2339": 4
  },
@@ -196,7 +186,6 @@
   "TS2353": 2
  },
  "src/features/chitchats.js": {
-  "TS2339": 3,
   "TS2353": 1,
   "TS2739": 1
  },
@@ -214,11 +203,11 @@
  },
  "src/features/dashboard.js": {
   "TS2322": 2,
-  "TS2339": 19,
+  "TS2339": 13,
   "TS2353": 1,
   "TS2362": 2,
   "TS2365": 7,
-  "TS2488": 2
+  "TS2488": 1
  },
  "src/features/fair-setup.js": {
   "TS2322": 1,
@@ -282,11 +271,9 @@
   "TS2741": 1
  },
  "src/features/postage-import.js": {
-  "TS2353": 1,
-  "TS2739": 1
+  "TS2353": 1
  },
  "src/features/postage-sweeps.js": {
-  "TS2339": 1,
   "TS2353": 1,
   "TS2741": 1
  },
@@ -300,7 +287,6 @@
   "TS2339": 2,
   "TS2345": 1,
   "TS2353": 2,
-  "TS2739": 1,
   "TS2741": 1
  },
  "src/features/receipt-finder.js": {
@@ -331,26 +317,21 @@
   "TS2322": 1,
   "TS2339": 2,
   "TS2362": 1,
-  "TS2363": 1,
-  "TS2739": 3
+  "TS2363": 1
  },
  "src/features/shipping-costs.js": {
   "TS2322": 1,
   "TS2345": 1
- },
- "src/features/shipping-form.js": {
-  "TS2339": 6
  },
  "src/features/shipping-ledger.js": {
   "TS2339": 5,
   "TS2698": 1
  },
  "src/features/shippo-labels.js": {
-  "TS2353": 1,
-  "TS2739": 2
+  "TS2353": 1
  },
  "src/features/shippo-rates.js": {
-  "TS2339": 4,
+  "TS2339": 1,
   "TS2353": 1,
   "TS2554": 1
  },
@@ -362,15 +343,11 @@
   "TS2322": 1,
   "TS2353": 2
  },
- "src/features/stripe-fees.js": {
-  "TS2739": 2
- },
  "src/features/stripe-links.js": {
   "TS2339": 2
  },
  "src/features/stripe-payments.js": {
-  "TS2339": 9,
-  "TS2739": 1
+  "TS2339": 9
  },
  "src/features/stripe-reversals.js": {
   "TS2345": 1
@@ -382,16 +359,10 @@
  },
  "src/features/tax-entries.js": {
   "TS2322": 1,
-  "TS2339": 3,
   "TS2365": 1
  },
  "src/features/taxcentre.js": {
-  "TS2339": 1,
-  "TS2345": 5,
-  "TS2353": 2,
-  "TS2358": 1,
-  "TS2488": 1,
-  "TS2739": 5
+  "TS2345": 4
  },
  "src/features/website-orders.js": {
   "TS2339": 2,
@@ -599,7 +570,7 @@
   "TS2554": 2
  },
  "src/lib/openrouter-chat.js": {
-  "TS2339": 10
+  "TS2339": 9
  },
  "src/lib/order-parcel-prefill.js": {
   "TS2339": 4
@@ -677,9 +648,6 @@
  "src/lib/submissions.js": {
   "TS2322": 1
  },
- "src/lib/subscription-monitor.js": {
-  "TS2339": 1
- },
  "src/lib/subscription-receipts.js": {
   "TS2362": 3,
   "TS2363": 3
@@ -735,7 +703,7 @@
  "src/main.js": {
   "TS1345": 2,
   "TS2322": 17,
-  "TS2339": 96,
+  "TS2339": 91,
   "TS2345": 6,
   "TS2353": 13,
   "TS2362": 9,
@@ -744,7 +712,6 @@
   "TS2488": 2,
   "TS2554": 3,
   "TS2559": 1,
-  "TS2739": 1,
   "TS2740": 2,
   "TS2769": 2
  },

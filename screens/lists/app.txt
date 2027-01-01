@@ -83,6 +83,7 @@ ask:src/features/payment-reminders.js#sendTestReminderEmail/ask[Send me a test r
 ask:src/features/payment-reminders.js#snoozeInvoiceFromView/ask[Promised to pay]
 ask:src/features/payments-list.js#reconConfirmReady/ask[Record * sale*?]
 ask:src/features/payments-list.js#reconcileUndo/ask[Undo this sale?]
+ask:src/features/pending-expenses.js#deletePendingExpense/ask[Delete the pending note “*”?]
 ask:src/features/pos-books.js#removePosBook/ask[Remove POS-only book "*"? It will disappear from the POS, th]
 ask:src/features/pos.js#fairSetName/ask[Today's fair]
 ask:src/features/pos.js#fairTileNoneLeft/ask[None left]
@@ -119,6 +120,9 @@ ask:src/features/shippo-labels.js#confirmNoExistingLabel/ask[This order already 
 ask:src/features/shippo-rates.js#calculateShippoRates/ask[words built in code]
 ask:src/features/stock-count.js#saveCount/ask[Save your stock on *?]
 ask:src/features/stripe-fees.js#insertStripeFeesIntoLedger/ask[File Stripe fees]
+ask:src/features/subscription-editor.js#removeRecurring/ask[Remove subscription]
+ask:src/features/subscription-editor.js#saveRecurringEditor/ask[Charges already posted]
+ask:src/features/subscription-editor.js#saveRecurringEditor/ask[Possible duplicate]
 ask:src/features/tax-entries.js#relinkEditExpenseReceipt/ask[Relink Receipt File]
 ask:src/features/tax-entries.js#removeLedgerEntry/ask[Are you sure you want to permanently delete this entry from ]
 ask:src/features/tax-entries.js#removeRule/ask[Remove this rule?]
@@ -126,11 +130,7 @@ ask:src/features/tax-entries.js#renameTripPrompt/ask[Rename trip]
 ask:src/features/tax-entries.js#saveExpenseEdit/ask[Receipt could not be saved]
 ask:src/features/tax-entries.js#setTripBudgetPrompt/ask[Trip budget]
 ask:src/features/tax-entries.js#submitTaxExpense/ask[Receipt could not be saved]
-ask:src/features/taxcentre.js#deletePendingExpense/ask[Delete the pending note “*”?]
-ask:src/features/taxcentre.js#deleteTripRecord/ask[words built in code]
-ask:src/features/taxcentre.js#removeRecurring/ask[Remove subscription]
-ask:src/features/taxcentre.js#saveRecurringEditor/ask[Charges already posted]
-ask:src/features/taxcentre.js#saveRecurringEditor/ask[Possible duplicate]
+ask:src/features/trips.js#deleteTripRecord/ask[words built in code]
 ask:src/features/website-link.js#copyOldRecords/ask[Copy records over]
 ask:src/features/website-link.js#leaveOldRecords/ask[Leave them out]
 ask:src/features/website-link.js#rehearsePostage/ask[Rehearse the postage]
@@ -294,7 +294,7 @@ fold:src/features/receipt-finder.js#renderSetAside/details[finder-failures finde
 fold:src/features/shipping-prices.js#buildShippingInsightsHtml/details[shipping-pnl-insights]
 fold:src/features/stock-count.js#tableHtml/details[yc-none]
 fold:src/features/stripe-fees.js#_sfActivityTable/details[sf-details]
-fold:src/features/taxcentre.js#diagnoseCanadaPostHandler/details
+fold:src/features/tax-connections.js#diagnoseCanadaPostHandler/details
 fold:src/features/website-link.js#extrasHtml/details[wl-details]
 fold:src/features/website-link.js#storageHtml/details[wl-details]
 fold:src/features/website-orders.js#renderOrders/details[phone-order-details]
@@ -498,7 +498,7 @@ print:src/features/pos.js
 print:src/features/receipt-reclaim.js
 print:src/features/shipping.js
 print:src/features/shop-box.js
-print:src/features/taxcentre.js
+print:src/features/trip-report.js
 print:src/lib/batch-shipping.js
 print:src/lib/hand-label.js
 print:src/lib/print-look.js
