@@ -5,7 +5,7 @@ import path from 'node:path';
 import { withCampaignFooter, campaignFooterHtml } from '../src/lib/campaign-footer.js';
 
 const read = (f) => fs.readFileSync(path.join(process.cwd(), f), 'utf8');
-const customers = read('src/features/customers.js');
+const customers = readScreen('customers');
 const opencall = readScreen('opencall');
 const intel = readScreen('intel');
 

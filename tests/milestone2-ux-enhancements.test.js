@@ -3,10 +3,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import { readStyles } from './helpers/styles.js';
+import { readScreen } from './helpers/features.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const styles = readStyles();
-const customersJs = readFileSync(path.join(__dirname, '../src/features/customers.js'), 'utf8');
+const customersJs = readScreen('customers');
 
 describe('Milestone 2 UX Enhancements (Features 10–17)', () => {
   describe('Feature 13: Discovered Buyers Table Action Geometry & Tabular Alignment', () => {

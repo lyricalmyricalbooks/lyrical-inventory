@@ -25,7 +25,7 @@ import { sweepStripeInvoicePayments } from '../features/stripe-watch.js';
 import { openSyncClashes } from '../features/sync-review.js';
 import { openEditExpense } from '../features/tax-entries.js';
 import { refreshAttentionSurfaces } from '../features/todo-screens.js';
-import { noteBookAddedFromWebsite, renderWebsiteLinkCard } from '../features/website-link.js';
+import { noteBookAddedFromWebsite, noteWebsiteTodo, renderWebsiteLinkCard } from '../features/website-link.js';
 
 export function startScreens() {
   offerScreens({
@@ -54,6 +54,6 @@ export function startScreens() {
     openSyncClashes,
     openEditExpense,
     refreshAttentionSurfaces,
-    noteBookAddedFromWebsite, renderWebsiteLinkCard,
+    noteBookAddedFromWebsite, noteWebsiteTodo, renderWebsiteLinkCard,
   });
 }

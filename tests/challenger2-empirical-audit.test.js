@@ -5,11 +5,12 @@ import { describe, it, expect } from 'vitest';
 import { roundCents, fmt } from '../src/lib/money.js';
 import { getContrastSafeText } from '../src/lib/color.js';
 import { readStyles } from './helpers/styles.js';
+import { readScreen } from './helpers/features.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const html = readFileSync(path.join(__dirname, '../index.html'), 'utf8').replace(/\r\n/g, '\n');
 const css = readStyles();
-const customersJs = readFileSync(path.join(__dirname, '../src/features/customers.js'), 'utf8').replace(/\r\n/g, '\n');
+const customersJs = readScreen('customers').replace(/\r\n/g, '\n');
 
 describe('Challenger 2 Empirical Verification: Canonical Surface Token Invariants', () => {
   it('prohibits undefined generic tokens like var(--surface2), var(--surface3), var(--surface4) in style.css', () => {

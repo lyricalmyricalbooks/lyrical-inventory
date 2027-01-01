@@ -18,23 +18,31 @@ await rig.run(async () => {
         button.click();
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         if (!document.getElementById('tab-' + tab)?.classList.contains('active')) missing.add(tab + ' did not open');
-        const names = new Set(registeredActions());
-        for (const el of document.querySelectorAll('button, input, select, textarea, [data-action]')) {
-          if (!el.getClientRects().length || el.disabled) continue;
-          for (const key of ['action', 'onChange', 'onInput']) {
-            const name = el.dataset[key];
-            if (!name?.includes('.') || name.startsWith('[')) continue;
-            checked.add(name);
-            if (!names.has(name)) missing.add(tab + ' / ' + name);
-          }
-          for (const attr of ['data-action', 'data-on-change', 'data-on-input', 'data-on-enter']) {
-            for (const [name] of callsOf(el, attr)) {
-              if (name.startsWith('$')) continue;
+        // A screen fetched after start-up can show its markup a moment before its buttons are wired, so give it up to 3 seconds.
+        let left;
+        for (const until = performance.now() + 3000; ;) {
+          left = new Set();
+          const names = new Set(registeredActions());
+          for (const el of document.querySelectorAll('button, input, select, textarea, [data-action]')) {
+            if (!el.getClientRects().length || el.disabled) continue;
+            for (const key of ['action', 'onChange', 'onInput']) {
+              const name = el.dataset[key];
+              if (!name?.includes('.') || name.startsWith('[')) continue;
               checked.add(name);
-              if (!isExposed(name) || typeof window[name] !== 'function') missing.add(tab + ' / ' + name);
+              if (!names.has(name)) left.add(tab + ' / ' + name);
+            }
+            for (const attr of ['data-action', 'data-on-change', 'data-on-input', 'data-on-enter']) {
+              for (const [name] of callsOf(el, attr)) {
+                if (name.startsWith('$')) continue;
+                checked.add(name);
+                if (!isExposed(name) || typeof window[name] !== 'function') left.add(tab + ' / ' + name);
+              }
             }
           }
+          if (!left.size || performance.now() > until) break;
+          await new Promise(resolve => setTimeout(resolve, 50));
         }
+        for (const name of left) missing.add(name);
       }
       return { tabs: tabs.length, checked: checked.size, missing: [...missing] };
     });
