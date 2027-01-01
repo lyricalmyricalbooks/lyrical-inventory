@@ -144,6 +144,21 @@ describe('what is done there is kept', () => {
     await press('Personal'); await until(() => /4 lines/.test(words()));
     await undo(); await until(() => /5 lines/.test(words()));
   });
+  it('takes back only the bank answer it just gave', async () => {
+    await open('bank'); await until(() => /5 lines/.test(words()));
+    await press('Personal'); await until(() => /4 lines/.test(words()));
+    window.phoneBank('bill', 'try:b2', 'rec-web'); await until(() => /3 lines/.test(words()));
+    await undo(); await until(() => /4 lines/.test(words()));
+    await open('banklines'); await until(() => /PARCEL POST 4412/.test(words()));
+    expect(words([...layer().querySelectorAll('.row')].find((r) => /PARCEL POST 4412/.test(r.textContent)))).toContain('no answer yet');
+    expect(words(layer().querySelector('[data-found]'))).toContain('Personal');
+    window.phoneBank('back', 'try:b1', ''); await wait(200);
+  });
+  it('offers a year that has only a book’s cost in it', async () => {
+    const { altrove } = app.main.states; (altrove.expenses ||= []).push({ id: 'old', date: '2024-05-01', desc: 'Paper', amount: 10 });
+    await open('ledger'); expect(words()).toContain('2024');
+    altrove.expenses.pop();
+  });
   it('ticks a tax date', async () => {
     await open('yearend'); await press('Mark as done: Pay your income tax');
     await until(() => layer().querySelector('[aria-label^="Done: Pay your income tax"]'));

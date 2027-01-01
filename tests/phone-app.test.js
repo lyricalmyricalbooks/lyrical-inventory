@@ -116,7 +116,8 @@ describe('selling', () => {
     expect(app.main.states.harbour.stock).toBe(18);
     const sale = app.main.states.harbour.hist.find((h) => h.num !== 'POS-1');
     expect(sale).toMatchObject({ qty: 2, price: 40, chan: 'Book Fair' });
-    await press('Take it back'); await app.settle(); await wait(400);
+    const back = [...topLayer().querySelectorAll('button')].find((x) => x.textContent.includes('Take it back'));
+    back.click(); back.click(); await app.settle(); await wait(400);
     expect(app.main.states.harbour.stock).toBe(20);
     expect(app.main.states.harbour.hist.find((h) => h.num === sale.num).voided).toBe(true);
     expect(app.main.states.harbour.hist.find((h) => h.num === 'POS-1').voided).toBeFalsy();
@@ -146,6 +147,13 @@ describe('bookshops', () => {
     expect(sheetOpen()).toBe(true);
     window.phoneUndo(); await app.settle(); await wait(200);
     expect(s.stores[0]).toMatchObject({ outstanding: 6, sold: 2, amountOwed: 48 });
+  });
+
+  it('keeps the money a shop sells in when it gets a new title', async () => {
+    const s = fresh(); s.harbour.stores[0].currency = 'EUR'; await app.resetBook('harbour', s.harbour);
+    await open('shop', 'driftwood books'); await open('send', 'driftwood books');
+    await press('One more of Low Tides'); await press('Send'); await app.settle(); await wait(500);
+    expect(app.main.states.tides.stores[0]).toMatchObject({ name: 'Driftwood Books', currency: 'EUR' });
   });
 
   it('sends a book the shop never had, and undoes it', async () => {
