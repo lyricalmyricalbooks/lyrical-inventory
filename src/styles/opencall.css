@@ -119,7 +119,14 @@
 .oc-lrow-note { font-size: 12.5px; color: var(--os-second); line-height: 1.45 }
 .oc-row-flags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px }
 .oc-flag { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: var(--os-r-pill); border: 1px solid var(--os-text-bad); background: var(--os-red); color: var(--os-ink); font-size: 12.5px; font-weight: 700; cursor: help }
-.oc-stamp { display: inline-grid; place-items: center; width: 30px; height: 30px; font-size: 13px; font-weight: 800; line-height: 1; border: 1px solid transparent; color: var(--os-muted) }
+/* The five steps are ink marks on one dashed thread */
+.oc-ledger-tbl td.oc-col-stage { position: relative }
+.oc-ledger-tbl td.oc-col-stage::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 2px dashed var(--os-line); opacity: .6 }
+.oc-stamp { position: relative; display: inline-grid; place-items: center; width: 30px; height: 30px; font-size: 13px; font-weight: 800; line-height: 1; border: 2px solid transparent; border-radius: var(--os-r-pill); background: var(--os-tile); color: var(--os-ink); transform: rotate(-8deg) }
+.oc-stamp.is-done { background: var(--os-mint); color: var(--os-on-colour); border-color: var(--os-ink); box-shadow: inset 0 0 0 2px var(--os-mint), inset 0 0 0 3px var(--os-ink) }
+.oc-stamp.is-you { background: var(--os-apricot); color: var(--os-on-colour) }
+.oc-stamp.is-artist { border: 2px dashed var(--os-dot-needs) }
+.oc-stamp.is-todo { border: 2px dashed var(--os-line); color: transparent }
 .oc-col-wait { font-family: var(--os-font); font-size: 12.5px; color: var(--os-muted); white-space: nowrap; font-variant-numeric: tabular-nums }
 .oc-track { display: none; grid-template-columns: repeat(5, 1fr); gap: 3px; width: min(200px, 100%); margin-top: 4px }
 .oc-track-seg { height: 6px; background: var(--os-inset); border: 1px solid var(--os-hair) }
@@ -250,8 +257,6 @@
 .oc-stage-head.is-on { border-bottom-color: var(--os-ink) }
 .oc-lrow-who:focus-visible, .oc-panel-name:focus-visible { outline: 2px solid var(--os-focus); outline-offset: 2px }
 .oc-flag.is-found { border-color: var(--os-ink); background: var(--os-inset); cursor: default }
-.oc-stamp.is-done { background: var(--os-mint); color: var(--os-text-good) }
-.oc-stamp.is-you { background: var(--os-apricot); color: var(--os-text-warn); border-color: var(--os-text-warn) }
 .oc-col-wait.is-due { color: var(--os-text-warn); font-weight: 700 }
 .oc-track-seg.is-done { background: var(--os-dot-good); border-color: var(--os-dot-good) }
 .oc-track-seg.is-next { background: var(--os-inset); border-color: var(--os-ink) }
@@ -379,7 +384,6 @@
 #tab-opencall .oc-lrow-name { font-size: 15px; font-weight: 600; letter-spacing: -.01em }
 #tab-opencall .oc-lrow-note { font-size: 13px }
 #tab-opencall .oc-stage-num { font-family: var(--os-font) }
-#tab-opencall .oc-stamp { border-radius: 999px }
 #tab-opencall .oc-col-wait { font-family: var(--os-font); font-size: 13px }
 #tab-opencall .oc-track { gap: 4px; margin-top: 6px }
 #tab-opencall .oc-track-seg { height: 6px; border: 0; border-radius: 999px; background: var(--os-line) }
@@ -430,8 +434,7 @@
 #tab-opencall .oc-view.is-alert, #tab-opencall .oc-mail-badge.sup { background: var(--os-red); color: var(--os-ink) }
 #tab-opencall .oc-view.is-on { background: var(--os-ink); color: var(--os-on-ink) }
 #tab-opencall .oc-stage-head.is-on { border-bottom-color: var(--os-ink) }
-#tab-opencall .oc-stamp.is-done, #tab-opencall .oc-mail-badge.on { background: var(--os-mint); color: var(--os-ink) }
-#tab-opencall .oc-stamp.is-you { border: 0; background: var(--os-apricot); color: var(--os-ink) }
+#tab-opencall .oc-mail-badge.on { background: var(--os-mint); color: var(--os-ink) }
 #tab-opencall .oc-track-seg.is-done { background: var(--os-dot-good) }
 #tab-opencall .oc-track-seg.is-next { background: var(--os-dot-needs) }
 #tab-opencall .oc-flag.is-found, #tab-opencall .oc-panel-callout.tone-found { background: var(--os-sky) }

@@ -10,8 +10,8 @@
     "mark a reviewed exception on the line with a /* token-ok */ comment."
   ],
   "limits": {
-    "raw-hex": 77,
-    "raw-font-size": 48,
+    "raw-hex": 48,
+    "raw-font-size": 42,
     "raw-easing": 0,
     "off-scale-breakpoint": 0,
     "raw-shadow": 0

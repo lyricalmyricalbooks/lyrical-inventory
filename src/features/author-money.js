@@ -109,22 +109,25 @@ function announceTransferReceipt(r, cur) {
   writeJson(RECEIPT_SEEN_KEY, seen);
   showThanksPopup({
     stamp: 'Received',
+    date: fmtD(localDay(r.at)),
     title: 'Thank you!',
-    body: `Your publisher received your ${fmt(r.amount, cur)} payment${r.count ? ` for ${r.count} ${r.count === 1 ? 'sale' : 'sales'}` : ''}. Nothing more to send.`,
+    amount: fmt(r.amount, cur),
+    body: `Your publisher has your payment${r.count ? ` for ${r.count} ${r.count === 1 ? 'sale' : 'sales'}` : ''}. Nothing more to send.`,
   });
 }
 
 // Riso thank-you card: a stamped paper slip over the page. One at a time;
 // Esc, the button or a click outside closes it, and focus returns to where it was.
-function showThanksPopup({ stamp = 'Paid', title = 'Thank you!', body = '' } = {}) {
+function showThanksPopup({ stamp = 'Paid', date = '', title = 'Thank you!', amount = '', body = '' } = {}) {
   document.getElementById('thanks-riso')?.remove();
   const back = /** @type {HTMLElement | null} */ (document.activeElement);
   const wrap = document.createElement('div');
   wrap.className = 'overlay thanks-overlay';
   wrap.id = 'thanks-riso';
   wrap.innerHTML = `<div class="thanks-riso" role="dialog" aria-modal="true" aria-labelledby="thanks-riso-title" aria-describedby="thanks-riso-body">
-      <div class="thanks-stamp" aria-hidden="true"><span>${escapeHtml(stamp)}</span><span>${escapeHtml(stamp)}</span></div>
+      <div class="thanks-stamp" aria-hidden="true"><span>${escapeHtml(stamp)}${date ? `<small>${escapeHtml(date)}</small>` : ''}</span></div>
       <h2 class="thanks-title" id="thanks-riso-title">${escapeHtml(title)}</h2>
+      ${amount ? `<div class="thanks-sum">${escapeHtml(amount)}</div>` : ''}
       <p class="thanks-body" id="thanks-riso-body">${escapeHtml(body)}</p>
       <button type="button" class="btn gold lg thanks-close">Lovely, close</button>
     </div>`;
@@ -208,6 +211,7 @@ const bannerActions = banner => /** @type {HTMLElement | null} */ (banner.queryS
 function openBanner(banner, amount, quiet) {
   banner.style.display = '';
   banner.classList.add('apb-riso');
+  banner.classList.toggle('is-due', !quiet); // apricot only when there is money to send
   banner.querySelector('.metric-banner-label').textContent = 'Money to send to your publisher';
   $('apb-amount').textContent = amount;
   $('apb-amount').classList.toggle('is-quiet', quiet);
@@ -335,7 +339,7 @@ function transferRowsHtml(transfers, describe) {
     const copies = qty > 0 ? `${qty} ${qty === 1 ? 'copy' : 'copies'} sold` : 'A sale';
     const what = `${copies}${t.date ? ` on ${fmtD(t.date)}` : ''}${suffix}`;
     return `<div class="mbi-row apb-row${t.status === 'pending' ? ' is-pending' : ''}">
-      <div class="apb-stamp" aria-hidden="true">${qty > 0 ? `${qty}×` : '?'}</div>
+      <div class="apb-stamp" aria-hidden="true">${qty > 0 ? `<b>${qty}</b><small>${qty === 1 ? 'copy' : 'copies'}</small>` : '<b>?</b>'}</div>
       <div class="apb-what">${escapeHtml(what)}</div>
       ${action}
     </div>`;

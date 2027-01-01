@@ -1567,7 +1567,8 @@ export function renderInvoicePaperHTML(inv, { showChase = false } = {}) {
   const payUrl = invoiceShownPayLink(inv);
   const todayStr = today();
   const overdue = inv.status === 'sent' && inv.dueDate && inv.dueDate < todayStr;
-  const statusLabel = overdue ? 'OVERDUE' : (inv.status || 'draft').toUpperCase();
+  const status = inv.status || 'draft';
+  const statusLabel = overdue ? 'Overdue' : status.charAt(0).toUpperCase() + status.slice(1);
   const statusCls = overdue ? 'overdue' : (inv.status || 'draft');
 
   const accent = book.accent || '#c8913a';
@@ -1680,7 +1681,7 @@ export function renderInvoicePaperHTML(inv, { showChase = false } = {}) {
         <strong>${fmtPaperD(inv.date)}</strong>
         ${inv.dueDate ? `<div class="inv-meta-sub">Due ${fmtPaperD(inv.dueDate)}</div>` : ''}
       </div>
-      <div>
+      <div class="inv-due ${statusCls}">
         <label>Amount due</label>
         <strong style="color:${statusCls === 'paid' ? '#1d7a4a' : '#0e0c0a'};font-size:19px;">${fmt(inv.total || 0, cur)}</strong>
         <div class="inv-meta-sub">${totalQty} item${totalQty === 1 ? '' : 's'}</div>
@@ -2161,16 +2162,10 @@ export function buildStandaloneInvoiceHTML(inv) {
     @media print{
       html,body{background:#fff !important;margin:0 !important;padding:0 !important;} /* token-ok: standalone document */
       body{padding:0 !important;}
-      .invoice-paper{
-        box-shadow:none !important;
-        border-radius:0 !important;
-        max-width:none !important;
-        padding: 20px 30px !important;
-        margin: 0 !important;
-      }
-      .invoice-paper::before{display:none !important;}
-      .invoice-paper .inv-head{margin-bottom: 16px !important;}
-      .invoice-paper .inv-meta-grid{margin-bottom: 16px !important; padding: 10px 0 !important; gap: 12px !important;}
+      .invoice-paper{border-radius:0 !important;}
+      .invoice-paper .inv-head{margin-bottom: 8px !important; padding: 20px 24px !important;}
+      .invoice-paper .inv-meta-grid{margin-bottom: 16px !important; gap: 8px !important;}
+      .invoice-paper .inv-meta-grid > div{padding: 12px 14px !important;}
       .invoice-paper .inv-items{margin-bottom: 12px !important;}
       .invoice-paper .inv-items th{padding-bottom: 6px !important;}
       .invoice-paper .inv-items td{padding: 8px 12px !important;}

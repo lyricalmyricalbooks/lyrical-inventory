@@ -155,7 +155,8 @@ describe('the thank-you', () => {
     asAuthor();
     money.renderArtistTransfers();
     expect(el('apb-amount').textContent).toBe('All paid — thank you!');
-    expect(el('thanks-riso-body').textContent).toContain('CA$120.00 payment for 2 sales');
+    expect(el('thanks-riso').querySelector('.thanks-sum').textContent).toBe('CA$120.00');
+    expect(el('thanks-riso-body').textContent).toContain('payment for 2 sales');
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     expect(el('thanks-riso')).toBeNull();
     money.renderArtistTransfers();
