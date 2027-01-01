@@ -4,6 +4,7 @@
 // What a shop sells, returns and pays is in bookshop-sales.js; the ledger under
 // the cards is in bookshop-ledger.js. The stock and ledger writes themselves
 // are in consignment-moves.js.
+import { moreIconHtml } from '../lib/more-icons.js';
 import { activeBook, BOOK_LIST, getBook, getState, states } from '../core/store.js';
 import { cornerIconHtml, moveHtml, personHtml, storeBarHtml } from './bento.js';
 import { shipToStore, shipToStores } from '../actions/consignment-moves.js';
@@ -246,10 +247,11 @@ export function renderStores() {
     const unbalancedPopover = isUnbalanced
       ? `<div id="${balancePopId}" class="store-balance-pop" popover aria-labelledby="${balancePopId}-title">
         <div class="store-balance-pop-head">
-          <span class="store-balance-pop-eyebrow">${escapeHtml(st.name)}</span>
+          <span class="bn-cost is-apricot" aria-hidden="true">${moreIconHtml('alert')}</span>
+          <div><div class="store-balance-pop-title" id="${balancePopId}-title">These figures don't match the ledger</div>
+          <span class="store-balance-pop-eyebrow">${escapeHtml(st.name)}</span></div>
           <button type="button" class="store-balance-pop-close" popovertarget="${balancePopId}" popovertargetaction="hide" aria-label="Close">✕</button>
         </div>
-        <div class="store-balance-pop-title" id="${balancePopId}-title">These figures don't match the ledger</div>
         <p class="store-balance-pop-copy">The card shows the running totals saved against this store. The ledger column re-counts every shipment, sale and return you have actually recorded for them. Where the two differ, the ledger is the one to trust.</p>
         <table class="tbl store-balance-tbl"><thead><tr><th>Figure</th><th class="r">On the card</th><th class="r">In the ledger</th></tr></thead><tbody>${
   balanceRows.map(r => `<tr class="store-balance-row${r.off ? ' is-off' : ''}"><td>${r.label}</td><td class="r">${r.card ?? '—'}</td><td class="r">${r.ledger ?? '—'}</td></tr>`).join('')

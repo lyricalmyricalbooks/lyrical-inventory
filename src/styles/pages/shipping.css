@@ -157,6 +157,7 @@
 .ship-auto-quote-title { font-size: 12.5px; font-weight: 700; color: var(--os-ink) }
 .ship-auto-quote-sub { font-size: 12.5px; line-height: 1.45; color: var(--os-second) }
 .addr-suggest-wrap { position: relative }
+@media (min-width: 769px) { .addr-suggest.addr-suggest { top: calc(100% + 6px); padding: 6px; border: 0; border-radius: var(--os-r-small); box-shadow: var(--os-menu-shadow) } }
 .addr-suggest { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 300; flex-direction: column; padding: 4px; background: var(--os-tile); border: 1px solid var(--os-hair); border-radius: var(--os-r-field); --on: var(--os-inset) }
 .addr-suggest-item { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 44px; padding: 6px 10px; border: 1px solid transparent; border-radius: var(--os-r-field); cursor: pointer }
 .addr-suggest-line { font-size: 14px; font-weight: 600; color: var(--os-ink); overflow-wrap: anywhere }

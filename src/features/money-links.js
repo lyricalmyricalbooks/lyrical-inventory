@@ -18,6 +18,7 @@ import { localDay, localDayPlus } from '../lib/calendar-day.js';
 import { OPEN_DEPOSITS_KEY, firstTaxMonth, hasReceipt, monthOfLine, unfinishedMonths } from '../lib/bank-month.js';
 import { ledgerFilingStatus, REPORT_VERSION } from '../lib/stripe-fees-report.js';
 import { closeM } from '../lib/modal.js';
+import { moreIconHtml } from '../lib/more-icons.js';
 import { prefersReducedMotion } from '../lib/motion.js';
 import { cloud } from '../data/cloud.js';
 import { readJson, storageRead } from '../data/device.js';
@@ -189,11 +190,14 @@ function moneyRefAttrs(ref) {
 }
 
 /** A small link-style button that opens a record. */
-function moneyLinkHtml(ref, label, cls = '') {
+function moneyLinkHtml(ref, label, cls = '', icon = '') {
   const attrs = moneyRefAttrs(ref);
   if (!attrs) return esc(label);
-  return `<button type="button" class="money-link${cls ? ` ${cls}` : ''}" ${attrs}>${esc(label)}</button>`;
+  return `<button type="button" class="money-link${cls ? ` ${cls}` : ''}" ${attrs}>${icon}${esc(label)}</button>`;
 }
+
+/** The icon of the page a step opens. */
+const GOES_TO = { ledger: 'tax', stripeFees: 'tax', payment: 'payments', sale: 'history', bookExpense: 'expenses', payout: 'save', invoice: 'mail', bank: 'table' };
 
 /**
  * The quiet line under a money row: where it came from, where it went. Steps
@@ -202,7 +206,7 @@ function moneyLinkHtml(ref, label, cls = '') {
  */
 function trailHtml(steps, cls = '') {
   const items = (steps || []).filter(s => s && s.text).map(step => {
-    if (step.ref && encodeMoneyRef(step.ref)) return `<li>${moneyLinkHtml(step.ref, step.text, 'money-trail-link')}</li>`;
+    if (step.ref && encodeMoneyRef(step.ref)) return `<li>${moneyLinkHtml(step.ref, step.text, 'money-trail-link', cls === 'cl-menu-trail' ? moreIconHtml(GOES_TO[step.ref.to] || 'link') : '')}</li>`;
     if (step.href) return `<li><a class="money-link money-trail-link" href="${esc(step.href)}" target="_blank" rel="noopener">${esc(step.text)}</a></li>`;
     return `<li><span class="money-trail-text">${esc(step.text)}</span></li>`;
   });

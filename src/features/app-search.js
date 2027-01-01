@@ -90,8 +90,16 @@ function picHtml(pic, title) {
   return `<span class="bn-cost is-${tone}" aria-hidden="true">${moreIconHtml(icon)}</span>`;
 }
 
+let typed = '';
+/** The words with what was typed in them marked. @param {string} words */
+function marked(words) {
+  const at = typed ? words.toLowerCase().indexOf(typed) : -1;
+  if (at < 0) return escapeHtml(words);
+  return `${escapeHtml(words.slice(0, at))}<mark>${escapeHtml(words.slice(at, at + typed.length))}</mark>${escapeHtml(words.slice(at + typed.length))}`;
+}
+
 function rowHtml({ id, kind, title, sub, href, bookId, ref, pic, tab, email }) {
-  const inner = `${picHtml(pic, title)}<span class="as-row-copy"><span class="as-row-title">${escapeHtml(title)}</span>${sub ? `<span class="as-row-sub">${escapeHtml(sub)}</span>` : ''}</span>`;
+  const inner = `${picHtml(pic, title)}<span class="as-row-copy"><span class="as-row-title">${marked(title)}</span>${sub ? `<span class="as-row-sub">${marked(sub)}</span>` : ''}</span>`;
   if (kind === 'money') {
     return `<li role="none"><button type="button" class="as-row" role="option" id="${id}" aria-selected="false" data-as-money="${escapeHtml(encodeMoneyRef(ref))}">${inner}<span class="as-row-go" aria-hidden="true">→</span></button></li>`;
   }
@@ -115,6 +123,7 @@ function render() {
   const list = $('as-results');
   const note = $('as-note');
   if (!input || !list) return;
+  typed = input.value.trim().toLowerCase();
   const r = results(input.value);
   let n = 0;
   const next = () => `as-opt-${n++}`;
