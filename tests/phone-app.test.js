@@ -59,6 +59,18 @@ describe('every screen', () => {
     await press('Not for this book', sheet()); await wait(100);
     expect(app.main.BOOKS.harbour.checklist.skip).toEqual(['website']);
   });
+  it('opens the Stripe link box for “No payment link”, and filling it in clears the to-do', async () => {
+    const card = () => topLayer().querySelector('[data-signal="catalogue-paylink:harbour"]');
+    await open('todo');
+    await press('Add payment link', card());
+    await vi.waitFor(() => expect(document.activeElement?.id).toBe('nb-paylink'), { timeout: 4000 });
+    /** @type {HTMLInputElement} */ (document.activeElement).value = 'https://buy.stripe.com/harbour';
+    await window.saveBookFromModal(); await wait(100);
+    expect(app.main.BOOKS.harbour.stripeLink).toBe('https://buy.stripe.com/harbour');
+    await home(); await open('todo');
+    expect(card()).toBeNull();
+    app.main.BOOKS.harbour.stripeLink = '';
+  });
   it('opens the form for a copy given away, not the sale form', async () => {
     const form = document.getElementById('tab-manual');
     window.setManualMode('sale');
