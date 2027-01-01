@@ -100,6 +100,8 @@ const TOOLS = {
   'new-book': () => openAddBookModal(),
   'edit-book': (id, field) => inBook(id, () => { if (field) openEditBookField(id, field); else openEditBookModal(id); }),
   'to-author': (id) => inBook(id, () => openStockTransferModal()),
+  // The page holds a sale form and a gift form, and a phone shows one at a time.
+  'give-copy': (id) => { go(hashOf('page', `manual/${id}`)); window.setManualMode?.('gift'); },
   'sell-one': (id) => { posUpdateQty(id, 1); go(hashOf('charge')); },
   'box-for': (key, bookId) => { S.tray[`send:${key}`] = { [bookId]: 1 }; go(hashOf('send', key)); },
   refill: (key) => { S.tray[`send:${key}`] = { ...S.tray[`refill:${key}`] }; go(hashOf('send', key)); },

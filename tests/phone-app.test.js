@@ -50,6 +50,14 @@ beforeEach(async () => { const s = fresh(); await app.resetBook('harbour', s.har
 afterAll(() => { phone?.stop(); });
 
 describe('every screen', () => {
+  it('opens the form for a copy given away, not the sale form', async () => {
+    const form = document.getElementById('tab-manual');
+    window.setManualMode('sale');
+    await open('book', 'harbour'); window.openPhoneSheet('book', 'harbour'); await wait(60);
+    await press('Give a copy away', sheet()); await wait(60);
+    expect(form.classList.contains('active')).toBe(true);
+    expect(form.classList.contains('is-gift')).toBe(true);
+  });
   it('starts on Today, with the old page out of reach behind it', () => {
     expect(document.documentElement.classList.contains('ph-on')).toBe(true);
     expect(words()).toContain('Sold today');

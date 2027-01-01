@@ -85,8 +85,8 @@ export const skipStep = (id, step, skip = true) => change(id, (now) => {
   const { finished: _, ...rest } = now || {};
   return { ...rest, on: true, skip: skip ? [...others, step] : others };
 });
-/** @param {string} id */
-export const showChecklist = (id) => change(id, () => ({ on: true, skip: [] }));
+/** Hidden and shown again, it keeps what was left out. A finished one starts over. @param {string} id */
+export const showChecklist = (id) => change(id, (now) => ({ on: true, skip: now?.finished ? [] : now?.skip || [] }));
 /** @param {string} id */
 export const hideChecklist = (id) => change(id, (now) => ({ ...now, on: false }));
 

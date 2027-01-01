@@ -94,6 +94,16 @@ describe('on the book’s page', () => {
     expect(app.cloud.catalog.harbour.checklist.on).toBe(false);
   });
 
+  it('keeps what was left out when it is hidden and shown again, and a finished one starts over', async () => {
+    const saved = () => app.main.BOOKS.harbour.checklist;
+    await list.showChecklist('harbour'); await list.skipStep('harbour', 'booknet');
+    await list.hideChecklist('harbour'); await list.showChecklist('harbour');
+    expect(saved()).toEqual({ on: true, skip: ['booknet'] });
+    app.cloud.catalog.harbour.checklist = { on: true, skip: ['booknet'], finished: '2027-01-01' };
+    await list.showChecklist('harbour');
+    expect(saved()).toEqual({ on: true, skip: [] });
+  });
+
   it('takes the library’s copies off the stock as given away, and voiding them brings the step back', async () => {
     await list.showChecklist('harbour'); await app.settle(10);
     await list.skipStep('harbour', 'booknet'); await list.skipStep('harbour', 'website'); await app.settle(10);

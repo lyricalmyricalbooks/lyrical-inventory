@@ -60,7 +60,7 @@ function foot(id, s) {
   if (s.state === 'check') return s.press ? btn(esc(s.press), tool('checklist-do', id, s.id), 'k full') : '';
   const main = s.id === 'library' ? btn(`I sent ${many(s.left, 'copy', 'copies')}`, on.click('phoneLibrarySent', id, s.left), 'k full', !enough(id, s))
     : s.websiteBookId ? `<a class="b k full" href="${esc(websiteBookUrl(s.websiteBookId))}" target="lm-website-admin" rel="noopener">Open its page</a>`
-      : btn(DO[s.id], s.id === 'isbn' ? tool('edit-book', id, 'isbn') : tool('checklist-do', id, s.id), 'k full');
+      : btn(DO[s.id], s.id === 'isbn' ? tool('edit-book', id, 'isbn') : s.id === 'press' ? tool('give-copy', id) : tool('checklist-do', id, s.id), 'k full');
   return `<div class="stack">${main}${btn('Not for this book', on.click('phoneStepSkip', id, s.id), 'i full')}</div>`;
 }
 
@@ -73,7 +73,6 @@ export const CHECKLIST_TOOLS = {
       const entry = bookNetScreen.module()?.bookNetEntry(id);
       if (entry) bookNetScreen.module()?.openBookNetEntry(entry.id); else { tryBookNetAgain(); redraw(); }
     } else if (step === 'website') go(hashOf('page', `website/${id}`));
-    else if (step === 'press') go(hashOf('page', `manual/${id}`));
   },
 };
 /** @param {string} id */

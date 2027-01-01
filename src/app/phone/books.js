@@ -64,7 +64,7 @@ export function bookSheet(id) {
   return {
     t: esc(BOOKS[id]?.title || ''),
     b: list([
-      r('Give a copy away', 'gift', to('page', `manual/${id}`)),
+      r('Give a copy away', 'gift', tool('give-copy', id)),
       r('Add a cost', 'slip', to('page', `expenses/${id}`)),
       r('Show its pay code', 'qr', to('page', 'qrcodes')),
       r('Hand copies to the author', 'person', tool('to-author', id)),
