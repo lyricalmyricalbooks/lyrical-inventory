@@ -183,7 +183,7 @@ function mergerFor({ bookId, parts, hashes, dirty, base, hasMetaDirty, readParts
       if (remoteMetaJson !== baseMetaJson && remoteMetaJson != null) {
         const remoteMetaVal = safeParse(remoteMetaJson) ?? emptyFor('metadata');
         const baseMetaVal = baseMetaJson != null ? (safeParse(baseMetaJson) ?? emptyFor('metadata')) : emptyFor('metadata');
-        const metaRes = mergePart('metadata', baseMetaVal, remoteMetaVal, parts.metadata, { baseKnown: baseMetaJson != null });
+        const metaRes = mergePart('metadata', baseMetaVal, remoteMetaVal, parts.metadata, { baseKnown: baseMetaJson != null, mayBeSaved });
         merged.metadata = metaRes.value;
         metaRes.conflicts.forEach(c => conflicts.push(c));
       }

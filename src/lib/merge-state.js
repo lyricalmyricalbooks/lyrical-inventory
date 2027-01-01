@@ -338,7 +338,9 @@ export function mergeRows(part, base, remote, local, { baseKnown = true, mayBeSa
       if (br && same(br, rr)) return lr;  // only local edited
       const web = part === 'hist' ? resolveWebsiteRow(lr, rr) : null;
       if (web) return web;
-      if (br && key.startsWith('sid:') && typeof br === 'object' && typeof lr === 'object' && typeof rr === 'object') {
+      // Recorded by this save, and the cloud has it: the save got there, so what differs was changed since, elsewhere.
+      if (mayBeSaved && !br && !key.startsWith('v:')) return rr;
+      if (br && (key.startsWith('sid:') || (mayBeSaved && key.startsWith('id:') && part !== 'stores')) && typeof br === 'object' && typeof lr === 'object' && typeof rr === 'object') {
         const { row, clash } = mergeRowFields(br, lr, rr);
         if (clash) conflicts.push({ part, key, local: lr, remote: rr });
         return row;
@@ -394,8 +396,8 @@ export function mergeRows(part, base, remote, local, { baseKnown = true, mayBeSa
 
     const candidates = [];
     for (let i = 0; i < shared; i++) candidates.push(resolve(l[i], r[i], b[i]));
-    for (let i = shared; i < l.length; i++) candidates.push(l[i]);
-    for (let i = shared; i < r.length; i++) candidates.push(r[i]);
+    if (mayBeSaved) for (let i = shared; i < Math.max(l.length, r.length); i++) candidates.push(resolve(l[i], r[i], b[i]));
+    else candidates.push(...l.slice(shared), ...r.slice(shared));
     survivors.set(key, candidates.slice(0, total));
   }
 
@@ -421,7 +423,7 @@ export function mergeRows(part, base, remote, local, { baseKnown = true, mayBeSa
 // arrays that aren't split into their own documents (invoices, payoutRequests,
 // openCall). Merge it key by key so an invoice added on one device doesn't
 // vanish because the other device also touched an unrelated field.
-export function mergeMetadata(base, remote, local) {
+export function mergeMetadata(base, remote, local, opts = {}) {
   const b = base && typeof base === 'object' ? base : {};
   const r = remote && typeof remote === 'object' ? remote : {};
   const l = local && typeof local === 'object' ? local : {};
@@ -463,7 +465,7 @@ export function mergeMetadata(base, remote, local) {
       const looksIdKeyed = [...r[key], ...l[key]]
         .every(x => x && typeof x === 'object' && x.id != null);
       if (looksIdKeyed) {
-        const m = mergeRows(listPart, Array.isArray(b[key]) ? b[key] : [], r[key], l[key]);
+        const m = mergeRows(listPart, Array.isArray(b[key]) ? b[key] : [], r[key], l[key], { mayBeSaved: opts.mayBeSaved });
         out[key] = m.rows;
         m.conflicts.forEach(c => conflicts.push({ ...c, part: `metadata.${key}` }));
         continue;
@@ -547,7 +549,7 @@ export function assembleParts(raw) {
 // `opts.baseKnown` is false when the caller has no base for this part at all
 // (as opposed to a base that is genuinely empty); see mergeRows.
 export function mergePart(part, base, remote, local, opts = {}) {
-  if (part === 'metadata') return mergeMetadata(base, remote, local);
+  if (part === 'metadata') return mergeMetadata(base, remote, local, opts);
   const { rows, conflicts } = mergeRows(
     part,
     Array.isArray(base) ? base : [],
