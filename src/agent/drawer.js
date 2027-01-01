@@ -1,3 +1,4 @@
+// The assistant's side panel, and what it can tell about the record open behind it.
 import { escapeHtml } from '../lib/html.js';
 import { sanitizeImportedMessage } from './reconcile.js';
 import { MIC } from './views/home-view.js';

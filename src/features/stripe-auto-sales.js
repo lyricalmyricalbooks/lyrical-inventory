@@ -52,7 +52,6 @@ async function sendTestDeviceNotification() {
 }
 
 // The notifications panel's copies of the two switches, and its test button.
-// main.js registers them at start-up.
 const deviceNewsActions = {
   'notify.switch': (el) => toggleDeviceNotify(el.dataset.deviceNotify, el.checked, showToast),
   'notify.test': () => sendTestDeviceNotification(),

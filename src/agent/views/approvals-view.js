@@ -1,3 +1,4 @@
+// The cards that wait for a yes, and the form for a cost.
 import { escapeHtml } from '../../lib/html.js';
 import { areas } from '../planner.js';
 import { workflows } from '../work.js';

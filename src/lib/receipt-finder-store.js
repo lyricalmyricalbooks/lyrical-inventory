@@ -1,3 +1,4 @@
+// Found receipts kept on this device until they are filed.
 import { openDatabase } from '../data/device.js';
 import { mergeFinderSnapshot } from './receipt-finder.js';
 

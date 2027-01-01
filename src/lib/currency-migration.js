@@ -18,7 +18,7 @@
 //    is auditable and — critically — so re-running can never double-convert.
 //
 // Kept DOM- and Firestore-free so the money math can be unit-tested without a
-// browser. main.js owns the dialog, the rate fetching and the persistence.
+// browser. features/book-currency.js owns the dialog, the rate fetching and the persistence.
 
 import { localDay } from './calendar-day.js';
 import { roundCents, normalizeCurrencyCode, CODE_TO_SYMBOL } from './money.js';
@@ -67,7 +67,7 @@ export function codeToBookSymbol(code) {
 // The property a field's stamp lives under. Almost everything uses `cur`, the
 // generic stamp this lib introduces — but expenses already had their own
 // self-describing `currency` field before this lib existed (see `e.currency ||
-// cur` throughout main.js), so a legacy expense missing THAT field is stamped
+// cur` throughout the app), so a legacy expense missing THAT field is stamped
 // on `currency` too, to match what the rest of the app already reads.
 const curKeyOf = (f) => (f && f.curKey) || 'cur';
 const curOf = (f) => f.record[curKeyOf(f)];

@@ -66,7 +66,7 @@ export function darkenColor(hex, percent) {
  * disappears against a near-black card and has to be LIGHTENED instead.
  * Getting this wrong is silent: the text renders, it just cannot be read.
  *
- * Callers pass the resolved theme (see --book-accent-text in src/main.js),
+ * Callers pass the resolved theme (see --book-accent-text in features/book-accent.js),
  * and must recompute when the theme changes — the value is baked into a custom
  * property, so it does not follow the cascade on its own.
  */

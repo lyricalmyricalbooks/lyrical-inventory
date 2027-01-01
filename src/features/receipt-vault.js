@@ -27,7 +27,7 @@ import { readJson, storageRemove, writeJson } from '../data/device.js';
  * one an accountant will actually ask about.
  *
  * The folder-unreachable banner and the offline-copies readout are rendered by
- * main.js, which owns the folder handle and the cache.
+ * receipt-folder.js, which owns the folder handle and the cache.
  */
 const DISMISSED_NOTICES_KEY = 'lm-dismissed-receipt-notices';
 

@@ -1,3 +1,4 @@
+// Filing found receipts one at a time, so one that fails does not hold up the rest.
 import { receiptDuplicate, receiptExpense, receiptProblems } from './receipt-finder.js';
 
 function flattenSavedFiles(files) {

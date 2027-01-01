@@ -1,4 +1,4 @@
-// Help tab rules shared by main.js and the tests: who can open which tab,
+// Help tab rules shared by the Help page, the menu and the tests: who can open which tab,
 // and how a search query is matched against a question.
 
 // Tabs only the publisher can open. switchTab() sends an author (or the

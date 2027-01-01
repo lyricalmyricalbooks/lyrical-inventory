@@ -2,19 +2,10 @@
 // order sync, order-to-catalog matching, the address preview and copy tools,
 // and the shipping-paid sync back into the ledger.
 //
-// The third feature lifted out of src/main.js, after Open Call and Shipping.
-// Functions moved verbatim; no logic changed.
-//
-// This module owns the four shipping-named functions the Shipping extraction
-// deliberately left behind — prefillShippingFromBigCartelOrder,
+// Four shipping-named functions live here on purpose: prefillShippingFromBigCartelOrder,
 // hydrateShippingDestinationPhone, syncBigCartelShippingPaid and
 // triggerBigCartelShippingSync. They read the storefront's API and cache, so
-// they belong to the storefront, not to shipping. Shipping now imports the
-// handful it needs from here rather than from main.js.
-//
-// Cycles with both main.js and shipping.js. Safe for the reason asserted in
-// tests/features-boundary.test.js: nothing here runs at module-evaluation
-// time, so no import is read before it is initialised.
+// they belong to the storefront, not to shipping.
 import { tellScript } from '../data/sheet-script.js';
 import { BOOKS, states } from '../core/store.js';
 import { deviceNotifyPrefOn, notifyDevice, renderDeviceNotifySwitches, toggleDeviceNotify } from '../lib/device-notify.js';
@@ -1475,7 +1466,7 @@ async function hydrateShippingDestinationPhone(orderId) {
 // is the comparison that turns that knowledge into a fix.
 //
 // Everything here is a thin shell around src/lib/bigcartel-ledger-gap.js, which
-// holds the rules, and around commitRecoveredWebsiteOrder() in main.js, which
+// holds the rules, and around commitRecoveredWebsiteOrder() in website-orders.js, which
 // already owns writing a website order to the ledger. No new ledger-mutation
 // code lives here on purpose.
 
@@ -2338,7 +2329,7 @@ function findGap(orderId) {
 /**
  * Add one storefront order to the ledger.
  *
- * The write itself is commitRecoveredWebsiteOrder() in main.js — the same
+ * The write itself is commitRecoveredWebsiteOrder() in website-orders.js — the same
  * function the shipping worklist's recovery uses, which already handles the
  * stock decrement, the channel stats, the history row, the applied-numbers
  * memory that stops a later Gmail scan double-applying, the Sheets rows, the

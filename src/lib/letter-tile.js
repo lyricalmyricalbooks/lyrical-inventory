@@ -1,3 +1,4 @@
+// A name's first letter on a pastel tile.
 import { escapeHtml } from './html.js';
 
 const TONES = ['mint', 'apricot', 'sky', 'lilac'];

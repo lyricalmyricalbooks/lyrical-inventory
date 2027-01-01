@@ -1,3 +1,4 @@
+// Chit Chats: prices, labels, refunds and the cost each label adds.
 import { postToScript } from '../../data/sheet-script.js';
 import { resolveListShipmentsEndpoint, resolveShipmentEndpoint, isChitChatsEndpoint } from './chitchats-endpoints.js';
 import { getSavedSheetsUrl } from '../sheets-url.js';

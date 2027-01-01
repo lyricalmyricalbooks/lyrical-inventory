@@ -8,7 +8,7 @@
  *
  * <html data-theme> always carries the theme on screen ('light' or 'dark'), so
  * the stylesheets have one night-mode selector: [data-theme="dark"]. What the
- * publisher picked is kept in storage, not on the page; initTheme() in main.js
+ * publisher picked is kept in storage, not on the page; features/theme-controls.js
  * listens for the device changing while the pick is 'system'. The .theme-dark
  * and .theme-light classes say the same thing for older rules and scripts.
  *

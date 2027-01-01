@@ -7,7 +7,7 @@
 // This module holds every judgement about that follow-up: whether an invoice is
 // owed one, what it should say, and when it is a decent hour to send it. It is
 // DOM-free and Firestore-free so all of it can be tested directly, and so the
-// sweep in main.js is left doing nothing but the sending.
+// sweep in features/payment-reminders.js is left doing nothing but the sending.
 //
 // Two rules shape the whole thing, because the output is real email to real
 // customers rather than a number on a screen:

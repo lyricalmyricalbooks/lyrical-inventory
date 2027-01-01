@@ -1,4 +1,4 @@
-// Phase Two · Step 7: Experimental browser WebMCP adapter.
+// Experimental browser WebMCP adapter.
 //
 // Strictly gated behind:
 //   1. Explicit publisher opt-in (`enabled === true` AND `isPublisher() === true`).

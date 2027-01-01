@@ -3,25 +3,6 @@
 // sales, author payouts and trip assignments, removing a ledger line, the trip
 // and category drill-downs, the ledger search shortcuts, and the full
 // tax-season CSV export.
-//
-// The rest of the Tax Centre screen (rendering, filtering, paging, trips,
-// recurring expenses, the other exports) lives in taxcentre.js; this is the
-// part that was still in src/main.js. Lifted out verbatim apart from two
-// things: the three inline handlers became plain function declarations
-// (main.js puts them on window), and the four listeners that used to be
-// installed as main.js evaluated (outside-click for trip pickers, two
-// page-load wirings, the ledger shortcuts) are now installed by
-// initTaxEntries(), which main.js calls at that same point in start-up. With
-// those gone, nothing here runs at module-evaluation time, which is what makes
-// the main.js <-> feature import cycle safe.
-//
-// TAX_CENTER stays in main.js (see taxcentre.js for why) and is only mutated
-// here. _editingExpense, _tcEditTripId and _tcOpenTripName are owned and
-// reassigned here; receipts.js and taxcentre.js read them as live bindings.
-//
-// eslint's no-undef (an error, checked in CI) is what keeps the import list
-// honest: an identifier that isn't imported fails the build rather than
-// throwing at click time.
 import { BOOK_LIST, BOOKS, defaultState, states } from '../core/store.js';
 import { changeBook } from '../actions/change-book.js';
 import { voidSale } from '../actions/sales-ledger.js';
@@ -1516,8 +1497,7 @@ function addSettlementCash({ year, isAllTime, csv, esc }) {
   });
 }
 
-// Called once by main.js, at the point in start-up where this code used to run
-// inline: closes trip pickers on an outside click, wires the edit-expense file
+// Called once at start-up: closes trip pickers on an outside click, wires the edit-expense file
 // name and the smart category guess once the page has loaded, and installs the
 // ledger search shortcuts.
 function initTaxEntries() {

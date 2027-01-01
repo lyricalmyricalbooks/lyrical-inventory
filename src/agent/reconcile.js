@@ -1,4 +1,4 @@
-// Phase Two · Step 3: Goal reconciliation, resumable investigations,
+// Checking goals against the records, investigations that can be picked up again,
 // coverage gaps, credit-exhausted local fallback, and imported-message trust
 // boundaries. Pure and DOM-/Firebase-free.
 

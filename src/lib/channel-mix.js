@@ -9,7 +9,7 @@
  *
  * This is the shaping step only — it reads the already-aggregated `chStats`
  * rollup and never recomputes it. `chStats` is maintained by the sale/refund
- * paths in main.js and stays the single source of truth.
+ * paths and stays the single source of truth.
  */
 
 /**

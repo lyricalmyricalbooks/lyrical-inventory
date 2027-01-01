@@ -1,6 +1,6 @@
 // The names the page reaches on screens that load on demand (see
-// ./lazy-feature.js and ./opencall-handlers.js for the first one). main.js
-// registers a stub under each of these until the screen's file arrives.
+// ./lazy-feature.js and ./opencall-handlers.js for the first one). A stub
+// is registered under each of these until the screen's file arrives.
 // tests/lazy-screens.test.js keeps each list equal to what the module offers,
 // so a new handler can't be missing its stub.
 

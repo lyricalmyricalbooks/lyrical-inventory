@@ -1,5 +1,5 @@
 // Open-call pipeline — pure helpers (no DOM, no Firebase) so they can be
-// unit-tested in isolation. The UI layer in main.js imports these.
+// unit-tested in isolation. The screen is features/opencall.js.
 
 import { splitDelimitedRecords } from './csv.js';
 

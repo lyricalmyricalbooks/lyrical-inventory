@@ -13,7 +13,7 @@
  * are queued, did the last drain fail, when did anything last reach the cloud)
  * into the copy and tone of a persistent status chip. It is deliberately pure —
  * no DOM, no globals, no timers — so the wording and the visibility rules are
- * unit-testable without a browser, and `main.js` only has to paint the result.
+ * unit-testable without a browser, and features/sync-status.js only has to paint the result.
  *
  * Visibility rule, stated once: the chip shows ONLY when there is something the
  * publisher could not otherwise know. Online with an empty queue paints nothing.

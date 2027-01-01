@@ -1,6 +1,6 @@
 // Canonical tax-category naming for the expense ledger.
 //
-// EXPENSE_CATEGORIES (main.js) has always been the list the pickers offer, but
+// EXPENSE_CATEGORIES (features/book-expenses.js) has always been the list the pickers offer, but
 // expenses were not only ever created from a picker: the gratuity auto-expense
 // wrote its own literal, the demo seed writes another, and receipts imported
 // before a category was renamed keep whatever string they were saved with. The

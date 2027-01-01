@@ -3,17 +3,6 @@
 // Tax Centre as business expenses, the fortnightly background sweep that does
 // that filing on its own, the cross-check of Stripe charges against recorded
 // sales, and the audit CSV.
-//
-// Lifted out of src/main.js as one unit, verbatim. Everything it needs from the
-// app is imported explicitly below. main.js and this module import from each
-// other; that cycle is fine because nothing here calls into main.js at
-// module-evaluation time — the top-level statements are constants, a number
-// formatter and two flags — and every export is called later, from a click
-// handler, the sweep's timer, or main.js after start-up.
-//
-// eslint's no-undef (an error, checked in CI) is what keeps the import list
-// honest: an identifier that isn't imported fails the build rather than
-// throwing at click time.
 import { localDay, today } from '../lib/calendar-day.js';
 import { BOOK_LIST, states, defaultState } from '../core/store.js';
 import { draw } from '../lib/draw.js';

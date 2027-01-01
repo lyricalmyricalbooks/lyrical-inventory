@@ -1,4 +1,4 @@
-// Phase Two · Step 7: External proposal access via standard MCP (2025-11-25).
+// External proposal access via standard MCP (2025-11-25).
 //
 // Pure, dependency-injected MCP JSON-RPC 2.0 bridge usable in two modes:
 //   - `snapshot`: offline validation against a redacted backup snapshot.

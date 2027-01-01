@@ -1,5 +1,5 @@
 // Page-space maths for the two fair printouts (tally sheet + payment QR sheet).
-// The font tiers in main.js pick the typography; these helpers size the parts
+// The font tiers on each printed page pick the typography; these helpers size the parts
 // that should actually grow or shrink with the number of books — tally rows and
 // QR codes — from the space a printed page really has, so three books fill the
 // page and forty books stay legible instead of a fixed size that's either lost

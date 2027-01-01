@@ -1,4 +1,4 @@
-// Spreadsheet import (main.js handleImportFile / confirmImport): reading each
+// Spreadsheet import (features/sales-import.js): reading each
 // row's date without guessing quietly, and telling one import's rows apart so
 // the whole import can be undone in one step.
 

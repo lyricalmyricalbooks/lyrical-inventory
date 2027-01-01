@@ -122,8 +122,7 @@ export function trackingUrlFor(value, carrierHint = '') {
 /**
  * A stable identity for one postage expense.
  *
- * NOT `ref`. Every hand-entered expense is created with `ref: ''` (main.js
- * submitTaxExpense), and `ref` stays a free-text field the owner can edit or
+ * NOT `ref`. Every hand-entered expense is created with `ref: ''` (features/tax-entries.js), and `ref` stays a free-text field the owner can edit or
  * leave blank. Keying rows off it meant every ref-less receipt shared one
  * identity: a lookup found whichever came first, and the rows shared DOM ids,
  * so a dismiss hit the wrong receipt and a second receipt's inputs read the

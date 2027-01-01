@@ -1,12 +1,7 @@
-// ── MODAL PRIMITIVES ────────────────────────────────────────────────────
+// Pop-ups: dialog open/close, focus management, the styled confirm/prompt replacements,
+// and inline form validation.
 //
-// Dialog open/close, focus management, the styled confirm/prompt replacements,
-// and inline form validation. Carved out of src/main.js.
-//
-// This is a LEAF module: it imports nothing from main.js or src/features/, so
-// it introduces no cycle. That is the whole point of it living in src/lib/ —
-// every feature module needs openM/closeM, and importing them from main.js
-// meant four more edges on an already-cyclic graph.
+// This is a LEAF module: it imports nothing from src/features/, and every feature needs openM/closeM.
 //
 // It knows about the DOM and nothing about the app's domain. The one piece of
 // app-specific behaviour that used to live in openM (seeding a date field when
@@ -74,7 +69,7 @@ export function _modalFieldSig(id) {
     .join('');
 }
 // One definition of the reduced-motion check, shared with the motion layer;
-// re-exported under the name main.js and the shipping feature already import.
+// under the name the screens import.
 export const _prefersReducedMotion = prefersReducedMotion;
 
 /**

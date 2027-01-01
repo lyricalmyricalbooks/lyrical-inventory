@@ -529,9 +529,9 @@ export function formatConflictWhen(at) {
 }
 
 // ── REVIEW SCREEN MARKUP ────────────────────────────────────────────────────
-// Built here rather than in main.js so the exact words and structure the owner
+// Built here so the exact words and structure the owner
 // sees are testable. Buttons call keepSyncConflict / restoreSyncConflict
-// (wired in main.js).
+// (features/sync-review.js).
 
 const partOf = (entry) => { const loc = conflictLocation(entry); return loc.kind === 'value' ? '' : loc.list; };
 
