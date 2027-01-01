@@ -66,7 +66,7 @@ export function stableStringify(value) {
   return '{' + keys.map(k => JSON.stringify(k) + ':' + stableStringify(value[k])).join(',') + '}';
 }
 
-const same = (a, b) => stableStringify(a) === stableStringify(b);
+export const same = (a, b) => stableStringify(a) === stableStringify(b);
 
 // Identity for a hist row. hist entries have no id field — they're
 // {num, chan, qty, price, after, notes, date, ...} — so rows minted before this
@@ -246,7 +246,7 @@ export function partsToCompare(changed) {
   return out;
 }
 
-function groupRows(part, rows) {
+export function groupRows(part, rows) {
   const map = new Map();
   (rows || []).forEach(row => {
     const k = mergeKeyFor(part, row);
@@ -315,7 +315,7 @@ function resolveWebsiteRow(local, remote) {
  * the caller can tell the user something was overwritten rather than pretending
  * the merge was clean.
  */
-export function mergeRows(part, base, remote, local, { baseKnown = true, mayBeSaved = false } = {}) {
+export function mergeRows(part, base, remote, local, { baseKnown = true } = {}) {
   const B = groupRows(part, base);
   const R = groupRows(part, remote);
   const L = groupRows(part, local);
@@ -338,9 +338,7 @@ export function mergeRows(part, base, remote, local, { baseKnown = true, mayBeSa
       if (br && same(br, rr)) return lr;  // only local edited
       const web = part === 'hist' ? resolveWebsiteRow(lr, rr) : null;
       if (web) return web;
-      // Recorded by this save, and the cloud has it: the save got there, so what differs was changed since, elsewhere.
-      if (mayBeSaved && !br && !key.startsWith('v:')) return rr;
-      if (br && (key.startsWith('sid:') || (mayBeSaved && key.startsWith('id:') && part !== 'stores')) && typeof br === 'object' && typeof lr === 'object' && typeof rr === 'object') {
+      if (br && key.startsWith('sid:') && typeof br === 'object' && typeof lr === 'object' && typeof rr === 'object') {
         const { row, clash } = mergeRowFields(br, lr, rr);
         if (clash) conflicts.push({ part, key, local: lr, remote: rr });
         return row;
@@ -377,27 +375,25 @@ export function mergeRows(part, base, remote, local, { baseKnown = true, mayBeSa
     //  - the row carries a sheetsId. Big Cartel and Stripe imports mint it from
     //    the order or charge number so one order is one row on every device;
     //    two devices recording the same charge must net one sale, not two.
-    //  - this save may already have reached the cloud once (the app was closed
-    //    while it was on its way), so the same rows come back as the server's.
     // Union never drops a row either side holds, so nothing is lost.
     const sample = l[0] || r[0] || b[0];
     const imported = part === 'hist' && !!sample && typeof sample === 'object'
       && sample.sheetsId != null && sample.sheetsId !== '';
     const shared = Math.min(l.length, r.length, b.length);
-    const goneL = Math.max(0, b.length - l.length);
-    const goneR = Math.max(0, b.length - r.length);
-    // A save that may already be there took its rows away there too: count that once, or an identical sale goes with it.
-    const survivingBase = Math.max(0, b.length - (mayBeSaved ? Math.max(goneL, goneR) : goneL + goneR));
+    const survivingBase = Math.max(
+      0,
+      b.length - Math.max(0, b.length - l.length) - Math.max(0, b.length - r.length),
+    );
     const addedL = Math.max(0, l.length - b.length);
     const addedR = Math.max(0, r.length - b.length);
-    const total = (!baseKnown || imported || mayBeSaved)
+    const total = (!baseKnown || imported)
       ? survivingBase + Math.max(addedL, addedR)
       : survivingBase + addedL + addedR;
 
     const candidates = [];
     for (let i = 0; i < shared; i++) candidates.push(resolve(l[i], r[i], b[i]));
-    if (mayBeSaved) for (let i = shared; i < Math.max(l.length, r.length); i++) candidates.push(resolve(l[i], r[i], b[i]));
-    else candidates.push(...l.slice(shared), ...r.slice(shared));
+    for (let i = shared; i < l.length; i++) candidates.push(l[i]);
+    for (let i = shared; i < r.length; i++) candidates.push(r[i]);
     survivors.set(key, candidates.slice(0, total));
   }
 
@@ -423,7 +419,7 @@ export function mergeRows(part, base, remote, local, { baseKnown = true, mayBeSa
 // arrays that aren't split into their own documents (invoices, payoutRequests,
 // openCall). Merge it key by key so an invoice added on one device doesn't
 // vanish because the other device also touched an unrelated field.
-export function mergeMetadata(base, remote, local, opts = {}) {
+export function mergeMetadata(base, remote, local) {
   const b = base && typeof base === 'object' ? base : {};
   const r = remote && typeof remote === 'object' ? remote : {};
   const l = local && typeof local === 'object' ? local : {};
@@ -465,7 +461,7 @@ export function mergeMetadata(base, remote, local, opts = {}) {
       const looksIdKeyed = [...r[key], ...l[key]]
         .every(x => x && typeof x === 'object' && x.id != null);
       if (looksIdKeyed) {
-        const m = mergeRows(listPart, Array.isArray(b[key]) ? b[key] : [], r[key], l[key], { mayBeSaved: opts.mayBeSaved });
+        const m = mergeRows(listPart, Array.isArray(b[key]) ? b[key] : [], r[key], l[key]);
         out[key] = m.rows;
         m.conflicts.forEach(c => conflicts.push({ ...c, part: `metadata.${key}` }));
         continue;
@@ -549,7 +545,7 @@ export function assembleParts(raw) {
 // `opts.baseKnown` is false when the caller has no base for this part at all
 // (as opposed to a base that is genuinely empty); see mergeRows.
 export function mergePart(part, base, remote, local, opts = {}) {
-  if (part === 'metadata') return mergeMetadata(base, remote, local, opts);
+  if (part === 'metadata') return mergeMetadata(base, remote, local);
   const { rows, conflicts } = mergeRows(
     part,
     Array.isArray(base) ? base : [],

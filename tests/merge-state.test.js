@@ -149,45 +149,6 @@ describe('mergeRows — the offline data-loss case', () => {
   });
 });
 
-describe('mergeRows — a save sent again after the app was closed', () => {
-  // An old sale has neither a uid nor a sheetsId, so a correction looks like one row gone and another added.
-  const old = { num: '', chan: 'Cash', qty: 1, price: 10, date: '2024-05-01' };
-  const fixed = { ...old, price: 12 };
-
-  it('keeps one corrected sale when the cloud already had it', () => {
-    expect(mergeRows('hist', [old], [fixed], [fixed], { mayBeSaved: true }).rows).toEqual([fixed]);
-  });
-
-  it('keeps a void made on another device after the sale had arrived', () => {
-    const sale = { num: 'S-1', qty: 1, price: 40, sheetsId: 'e-1', after: 9 };
-    const voided = { ...sale, voided: true };
-    expect(mergeRows('hist', [], [voided], [sale], { mayBeSaved: true }).rows).toEqual([voided]);
-    expect(mergeRows('ledger', [], [{ id: 7, status: 'paid' }], [{ id: 7, status: 'pending' }], { mayBeSaved: true }).rows).toEqual([{ id: 7, status: 'paid' }]);
-    const invoices = (status) => ({ invoices: [{ id: 'i-1', status }] });
-    expect(mergeMetadata({ invoices: [] }, invoices('paid'), invoices('sent'), { mayBeSaved: true }).value).toEqual(invoices('paid'));
-  });
-
-  it('keeps both a correction sent again and what was changed on top of it', () => {
-    const row = { id: 7, amountDue: 10, status: 'pending' };
-    const { rows, conflicts } = mergeRows('ledger', [row], [{ ...row, amountDue: 12, status: 'paid' }], [{ ...row, amountDue: 12 }], { mayBeSaved: true });
-    expect(rows).toEqual([{ id: 7, amountDue: 12, status: 'paid' }]);
-    expect(conflicts).toEqual([]);
-  });
-
-  it('leaves an identical sale alone when one of the two was corrected', () => {
-    const other = { ...old, num: 'B-2', price: 30 };
-    const { rows } = mergeRows('hist', [old, old], [fixed, old, other], [fixed, old], { mayBeSaved: true });
-    expect(rows).toHaveLength(3);
-    expect(rows).toEqual(expect.arrayContaining([fixed, old, other]));
-  });
-
-  it('still adds it when the cloud never got it, and keeps what another device added', () => {
-    const other = { ...old, num: 'B-2', price: 30 };
-    expect(mergeRows('hist', [old], [old], [fixed], { mayBeSaved: true }).rows).toEqual([fixed]);
-    expect(mergeRows('hist', [old], [old, other], [fixed], { mayBeSaved: true }).rows).toHaveLength(2);
-  });
-});
-
 describe('mergeRows — id-keyed parts', () => {
   it('merges ledger rows added on both sides', () => {
     const base = [{ id: 1, type: 'Shipment' }];

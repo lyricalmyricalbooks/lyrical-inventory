@@ -6,6 +6,7 @@ import { stopWatchingSubmissions } from './submissions.js';
 import { appIsMoved, bookIsMoved, noteBookMoved } from './which-storage.js';
 import { cloud } from '../cloud.js';
 import { ALL_PARTS, assembleParts, emptyPart, mergePart, mergeStoresOwed, partsToCompare, splitState, stitchState } from '../../lib/merge-state.js';
+import { saveArrived } from '../../lib/save-arrived.js';
 import { movedElsewhere } from '../../lib/storage-mode.js';
 import { chunkCount, pieceId } from '../../lib/stored-chunks.js';
 import { showToast } from '../../lib/toast.js';
@@ -49,6 +50,7 @@ export const saveBook = async (bookId, json, opts = {}) => {
       // starting point and the write overwrote it. A queued change carries the
       // base it was made on in `opts.base`.
       const base = opts.base || { ...hashes };
+      const sent = opts.sent; // what was on its way when the app closed: it may be in the cloud already
 
       // The merge, as a pure step over the server's copies (`snaps`, in the
       // order of `dirty`, each { exists, text } with any pieces joined): which
@@ -57,7 +59,7 @@ export const saveBook = async (bookId, json, opts = {}) => {
       const hasMetaDirty = dirty.includes('metadata');
       const readParts = hasMetaDirty ? dirty : [...dirty, 'metadata'];
 
-      const mergeForSave = mergerFor({ bookId, parts, hashes, dirty, base, hasMetaDirty, readParts, mayBeSaved: !!opts.mayBeSaved });
+      const mergeForSave = mergerFor({ bookId, parts, hashes, dirty, base, hasMetaDirty, readParts, sent });
 
       // Read the server's current copy of every part we're about to change,
       // merge, and write, as ONE transaction. Reading first and writing in a
@@ -138,8 +140,15 @@ export const saveBook = async (bookId, json, opts = {}) => {
 };
 
 /** Joins this device's changes with what another device saved. */
-function mergerFor({ bookId, parts, hashes, dirty, base, hasMetaDirty, readParts, mayBeSaved = false }) {
+function mergerFor({ bookId, parts, hashes, dirty, base: before, hasMetaDirty, readParts, sent }) {
   const mergeForSave = (snaps) => {
+    let base = before;
+    if (sent) {
+      const valuesOf = (texts) => Object.fromEntries(Object.keys(sent).map((p) => [p, safeParse(texts[p]) ?? emptyPart(p)]));
+      const there = { ...hashes, ...Object.fromEntries(readParts.map((p, i) => [p, snaps[i].exists ? snaps[i].text : null])) };
+      // It got there, so this device's changes start from it: only what was changed after it is still to be sent.
+      if (saveArrived(valuesOf(before), valuesOf(sent), valuesOf(there))) base = { ...before, ...sent };
+    }
     const emptyFor = emptyPart;
     const merged = { ...parts };
     const conflicts = [];
@@ -161,7 +170,7 @@ function mergerFor({ bookId, parts, hashes, dirty, base, hasMetaDirty, readParts
       didMerge = true;
       const remoteVal = remoteJson != null ? (safeParse(remoteJson) ?? emptyFor(p)) : emptyFor(p);
       const baseVal = baseJson != null ? (safeParse(baseJson) ?? emptyFor(p)) : emptyFor(p);
-      const res = mergePart(p, baseVal, remoteVal, parts[p], { baseKnown: baseJson != null, mayBeSaved });
+      const res = mergePart(p, baseVal, remoteVal, parts[p], { baseKnown: baseJson != null });
       merged[p] = res.value;
       res.conflicts.forEach(c => conflicts.push(c));
     });
@@ -183,7 +192,7 @@ function mergerFor({ bookId, parts, hashes, dirty, base, hasMetaDirty, readParts
       if (remoteMetaJson !== baseMetaJson && remoteMetaJson != null) {
         const remoteMetaVal = safeParse(remoteMetaJson) ?? emptyFor('metadata');
         const baseMetaVal = baseMetaJson != null ? (safeParse(baseMetaJson) ?? emptyFor('metadata')) : emptyFor('metadata');
-        const metaRes = mergePart('metadata', baseMetaVal, remoteMetaVal, parts.metadata, { baseKnown: baseMetaJson != null, mayBeSaved });
+        const metaRes = mergePart('metadata', baseMetaVal, remoteMetaVal, parts.metadata, { baseKnown: baseMetaJson != null });
         merged.metadata = metaRes.value;
         metaRes.conflicts.forEach(c => conflicts.push(c));
       }
