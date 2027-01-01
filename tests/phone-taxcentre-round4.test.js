@@ -10,7 +10,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(path.join(__dirname, '..', p), 'utf8');
 const html = read('index.html');
 const phone = readStyles();
-const taxJs = read('src/features/taxcentre.js');
+const taxJs = read('src/features/cost-drop.js') + read('src/features/cash-flow.js');
 
 const SECTION = '/* ─── TAX CENTRE (round 4) ─── */';
 

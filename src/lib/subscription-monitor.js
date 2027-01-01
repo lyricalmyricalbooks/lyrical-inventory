@@ -603,6 +603,9 @@ export function runLiveSubscriptionPass({
 /**
  * Reverse an automatic adjustment recorded in `TAX_CENTER.subscriptionLog`
  * and record a dismissal fingerprint so the monitor doesn't re-apply it.
+ *
+ * @param {{entryId?: string, subscriptions?: any[], expenses?: any[], subscriptionLog?: any[], baseCurrency?: string,
+ *   fxRates?: Record<string, number>, now?: Date}} [ask]
  */
 export function undoSubscriptionLogEntry({
   entryId,

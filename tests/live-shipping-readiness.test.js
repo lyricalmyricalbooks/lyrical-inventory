@@ -21,7 +21,7 @@ import { resolveDutyPrepaymentRoute } from '../src/lib/zonos.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
-const taxcentreSrc = fs.readFileSync(path.join(root, 'src/features/taxcentre.js'), 'utf8');
+const taxcentreSrc = fs.readFileSync(path.join(root, 'src/features/tax-connections.js'), 'utf8');
 const indexHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 
 // ─────────────────────────────────────────────────────────────────────────

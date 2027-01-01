@@ -5,7 +5,6 @@ import { resolve } from 'path';
 
 const html = readFileSync(resolve(__dirname, '../index.html'), 'utf8');
 const mainJs = readFileSync(resolve(__dirname, '../src/main.js'), 'utf8');
-const taxcentreJs = readFileSync(resolve(__dirname, '../src/features/taxcentre.js'), 'utf8');
 
 describe('Tax Centre, Receipts & Stripe Sub-Navigation Layout', () => {
   it('defines the Tax Centre subtab buttons (Expenses & Ledger, Missing Costs) in index.html', () => {
@@ -38,13 +37,6 @@ describe('Tax Centre, Receipts & Stripe Sub-Navigation Layout', () => {
     expect(html).toContain('id="recp-sec-email-import"');
     expect(html).toContain('id="stripe-sec-payments"');
     expect(html).toContain('id="stripe-sec-fees"');
-  });
-
-  it('declares switchTaxCenterSubTab and switchReceiptsSubTab in taxcentre.js and exports them', () => {
-    expect(taxcentreJs).toContain('function switchTaxCenterSubTab(');
-    expect(taxcentreJs).toContain('switchTaxCenterSubTab,');
-    expect(taxcentreJs).toContain('function switchReceiptsSubTab(');
-    expect(taxcentreJs).toContain('switchReceiptsSubTab,');
   });
 
   it('puts the sub-tab switches within reach of the page', () => {

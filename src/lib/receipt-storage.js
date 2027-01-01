@@ -406,7 +406,7 @@ export async function uniqueFileName(filename, exists) {
  * For the accountant export: a lookup from a ledger row to the date an author
  * settlement paid that book expense back ('' when none did). Only book
  * expenses can be repaid this way; the map per book is built once.
- * @param {Record<string, {artistPayouts?: object[]}>} statesById
+ * @param {Record<string, import('../types/ledger').BookState>} statesById
  * @returns {(row: {sourceType?: string, sourceId?: string, itemId?: unknown}) => string}
  */
 export function settlementRepaidLookup(statesById) {

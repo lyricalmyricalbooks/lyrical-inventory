@@ -4,11 +4,8 @@ import { appSource } from './helpers/extract-decl.js';
 import { resolve } from 'path';
 
 const html = readFileSync(resolve(__dirname, '../index.html'), 'utf8');
-// Receipt capture and the AI scan moved to src/features/receipts.js; the tax
-// centre's own code lives in src/features/taxcentre.js. These assertions are
-// about the app's behaviour, not which file holds it.
+// What the page's markup promises. What the buttons do: taxcentre-screens.test.js.
 const mainJs = appSource;
-const taxcentreJs = readFileSync(resolve(__dirname, '../src/features/taxcentre.js'), 'utf8');
 
 describe('Tax Centre UX Enhancements Suite (#2, #3, #10, #15, #18, #19)', () => {
   // ── #15: WAI-ARIA 1.2 Tabs Compliance
@@ -36,29 +33,6 @@ describe('Tax Centre UX Enhancements Suite (#2, #3, #10, #15, #18, #19)', () => 
       expect(html).toContain('id="stripe-sec-payments" class="stripe-section settings-section" role="tabpanel" aria-labelledby="btn-stripetab-payments"');
       expect(html).toContain('id="stripe-sec-fees" class="stripe-section settings-section" role="tabpanel" aria-labelledby="btn-stripetab-fees"');
     });
-
-    it('exports and handles tcSubNavKeydown in taxcentre.js and main.js', () => {
-      expect(taxcentreJs).toContain('function tcSubNavKeydown(');
-      expect(taxcentreJs).toContain('tcSubNavKeydown,');
-      expect(mainJs).toContain('tcSubNavKeydown,');
-    });
-  });
-
-  // ── #2: Interactive Proof-of-Payment Filter Tiles
-  describe('#2 Interactive Proof-of-Payment Filter Tiles in Receipts Vault', () => {
-    it('exports and defines tcFilterLedgerByReceiptStorage in taxcentre.js and main.js', () => {
-      expect(taxcentreJs).toContain('function tcFilterLedgerByReceiptStorage(');
-      expect(taxcentreJs).toContain('tcFilterLedgerByReceiptStorage,');
-      expect(mainJs).toContain('tcFilterLedgerByReceiptStorage,');
-    });
-
-    it('includes role="button" and click handlers on receipt storage tiles', () => {
-      expect(taxcentreJs).toContain("on.click('tcFilterLedgerByReceiptStorage', 'local')");
-      expect(taxcentreJs).toContain("on.click('tcFilterLedgerByReceiptStorage', 'cloud')");
-      expect(taxcentreJs).toContain("on.click('tcFilterLedgerByReceiptStorage', 'missing')");
-      expect(taxcentreJs).toContain("on.click('tcFilterLedgerByReceiptStorage', 'linked')");
-      expect(taxcentreJs).toContain("on.click('tcFilterLedgerByReceiptStorage', 'label')");
-    });
   });
 
   // ── #3: Tax Season Pre-Flight Audit Modal
@@ -68,14 +42,6 @@ describe('Tax Centre UX Enhancements Suite (#2, #3, #10, #15, #18, #19)', () => 
       expect(html).toContain('Tax Season Audit Pre-Flight Check');
       expect(html).toContain('id="tc-preflight-content"');
       expect(html).toContain('id="tc-preflight-export-btn"');
-    });
-
-    it('implements and exports openTaxSeasonPreflightModal, tcJumpToFixPreflightIssues, and executeFullTaxSeasonExport', () => {
-      expect(taxcentreJs).toContain('function openTaxSeasonPreflightModal(');
-      expect(taxcentreJs).toContain('function tcJumpToFixPreflightIssues(');
-      expect(taxcentreJs).toContain('function executeFullTaxSeasonExport(');
-      expect(taxcentreJs).toContain('openTaxSeasonPreflightModal,');
-      expect(mainJs).toContain('openTaxSeasonPreflightModal,');
     });
 
     it('wires the Tax Season Export button in index.html to openTaxSeasonPreflightModal()', () => {
@@ -129,18 +95,6 @@ describe('Tax Centre UX Enhancements Suite (#2, #3, #10, #15, #18, #19)', () => 
       expect(html).toContain(`data-action='["tcLightboxReset"]'`);
       expect(html).toContain('id="tc-lightbox-prev-btn"');
       expect(html).toContain('id="tc-lightbox-next-btn"');
-    });
-
-    it('implements and exports gallery and lightbox methods in taxcentre.js and main.js', () => {
-      expect(taxcentreJs).toContain('function tcSetVaultView(');
-      expect(taxcentreJs).toContain('function _tcRenderReceiptGallery(');
-      expect(taxcentreJs).toContain('function openReceiptLightbox(');
-      expect(taxcentreJs).toContain('function tcLightboxZoom(');
-      expect(taxcentreJs).toContain('function tcLightboxRotate(');
-      expect(taxcentreJs).toContain('function tcLightboxReset(');
-      expect(taxcentreJs).toContain('function tcLightboxNav(');
-      expect(mainJs).toContain('openReceiptLightbox,');
-      expect(mainJs).toContain('tcSetVaultView,');
     });
   });
 

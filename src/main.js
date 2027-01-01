@@ -4474,6 +4474,7 @@ window.performFullMigration = async () => {
 };
 
 // ── TAX CENTER STATE (Publisher Only)
+/** @type {import('./types/ledger').TaxCentre} */
 export let TAX_CENTER = { businessExpenses: [], recurring: [], settings: { baseCurrency: 'CAD', geminiKey: '' } };
 // The device's Tax Centre as first shown at startup (JSON), kept so what was
 // added while it showed can be told apart from what the cloud copy changed.

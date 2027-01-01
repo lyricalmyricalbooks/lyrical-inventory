@@ -8,7 +8,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const styleCss = readStyles();
 const indexHtml = readFileSync(path.join(__dirname, '../index.html'), 'utf8');
 const bigcartelJs = readFileSync(path.join(__dirname, '../src/features/bigcartel.js'), 'utf8');
-const taxcentreJs = readFileSync(path.join(__dirname, '../src/features/taxcentre.js'), 'utf8');
+const taxcentreJs = readFileSync(path.join(__dirname, '../src/features/trips.js'), 'utf8');
 
 describe('5 High-Impact UX Improvements Suite', () => {
   describe('1. Big Cartel Zero Blank State & Skeleton Loaders', () => {
@@ -32,7 +32,7 @@ describe('5 High-Impact UX Improvements Suite', () => {
       expect(styleCss).toMatch(/@container\s+tc-trips\s*\(\s*max-width:\s*480px\s*\)/);
     });
 
-    it('renders semantic empty trip card and table rows in taxcentre.js', () => {
+    it('renders semantic empty trip card and table rows', () => {
       expect(taxcentreJs).toContain('tc-trip-empty-state');
       expect(taxcentreJs).toContain('No Business Trips Logged Yet');
       expect(taxcentreJs).not.toContain('background:rgba(28,25,23,0.82)');

@@ -115,8 +115,10 @@ export interface StockTransfer {
 
 /** A book's whole saved state (states[bookId]). */
 /** One cost: on a book's own Expenses page, or in the Tax Centre's business expenses. */
+/* eslint-disable @typescript-eslint/no-explicit-any */
 export interface ExpenseRow {
-  id?: number;
+  /** The time it was filed, in milliseconds; a label bought in the app has text. */
+  id?: any;
   desc?: string;
   vendor?: string;
   cat?: string;
@@ -137,9 +139,29 @@ export interface ExpenseRow {
   voided?: boolean;
   deleted?: boolean;
   // The screens that file a cost add fields of their own.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   [key: string]: any;
 }
+
+/** Money paid to a book's author or artist. */
+export interface ArtistPayout {
+  id?: number | string;
+  /** A number; old records can hold text. */
+  amount?: any;
+  currency?: string;
+  date?: string;
+  voided?: boolean;
+  [key: string]: any;
+}
+
+/** The publisher's own books (TAX_CENTER): business costs, subscriptions, trips and the app's settings. */
+export interface TaxCentre {
+  businessExpenses: ExpenseRow[];
+  /** Subscriptions and other costs that repeat. */
+  recurring: any[];
+  settings: Record<string, any>;
+  [key: string]: any;
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
 
 export interface BookState {
   stock?: number;
@@ -154,6 +176,7 @@ export interface BookState {
   ledger?: LedgerRow[];
   doneIds?: string[];
   expenses?: ExpenseRow[];
+  artistPayouts?: ArtistPayout[];
   invoices?: Array<Record<string, unknown>>;
   invoiceSeq?: number;
   [key: string]: unknown;

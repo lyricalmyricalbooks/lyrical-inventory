@@ -28,7 +28,7 @@ describe('Pending / to-confirm expenses — wiring', () => {
     expect(css).toContain('.tc-due-badge');
     expect(css).toContain('.tc-due-overdue');
     // The empty list uses the shared empty-state look (styles/system.css).
-    expect(fs.readFileSync(path.join(process.cwd(), 'src/features/taxcentre.js'), 'utf8')).toContain('empty-state sys-empty tc-pending-empty');
+    expect(fs.readFileSync(path.join(process.cwd(), 'src/features/pending-expenses.js'), 'utf8')).toContain('empty-state sys-empty tc-pending-empty');
   });
 
   it('declares the full pending lifecycle', () => {
@@ -43,12 +43,6 @@ describe('Pending / to-confirm expenses — wiring', () => {
       'function tcPendingValidate',
       'function tcPendingRemindIn',
     ].forEach(sig => expect(appSource).toContain(sig));
-  });
-
-  it('renders the pending panel every time the Tax Centre renders', () => {
-    const src = fs.readFileSync(path.join(process.cwd(), 'src/features/taxcentre.js'), 'utf8');
-    const fn = src.slice(src.indexOf('\nfunction renderTaxCenter('), src.indexOf('\nfunction _tcDeltaChip('));
-    expect(fn).toContain('_tcRenderPendingPanel();');
   });
 
   it('never lets a pending note reach the ledger, category totals or a tax export', () => {
@@ -70,7 +64,7 @@ describe('Pending / to-confirm expenses — wiring', () => {
     // Regression guard: without this, confirming pending note A, abandoning the
     // form, then using "Log expense to this trip" and submitting would delete
     // note A even though the user never touched it again.
-    expect(extractDecl('logExpenseForTrip')).toContain('_tcConfirmingPendingId = null');
+    expect(extractDecl('logExpenseForTrip')).toContain('_tcForgetConfirming();');
   });
 
   it('hands over an id with quotes and backslashes as it is (CodeQL: incomplete escaping)', () => {

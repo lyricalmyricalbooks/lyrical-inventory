@@ -63,7 +63,10 @@ function openRouterHeaders(apiKey) {
   return headers;
 }
 
-/** Validate a saved key, then make the smallest practical model request. */
+/**
+ * Validate a saved key, then make the smallest practical model request.
+ * @param {{apiKey?: string, model?: string, fetchImpl?: typeof fetch}} [ask]
+ */
 export async function testOpenRouterConnection({
   apiKey,
   model = DEFAULT_OPENROUTER_MODEL,
