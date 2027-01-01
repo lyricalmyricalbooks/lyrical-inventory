@@ -7,7 +7,6 @@
 import { openNotificationsPanel } from './notifications-panel.js';
 import { TEST_PROFILE_ACTIVE } from '../test-profile-boot.js';
 import { BOOK_LIST } from '../core/store.js';
-import { stopUsingBigCartel } from './bigcartel.js';
 import { cloudCostsRow, preloadCloudCosts, renderCloudCosts } from './cloud-costs.js';
 import { loadLetterhead } from './letterhead.js';
 import { pickProfitBook } from './profit-settings.js';
@@ -67,9 +66,6 @@ function settingsHomeGroups() {
       rows: [
         { title: 'Books and profit', sub: 'Book list, print runs and author profit shares',
           status: bookCount === 1 ? '1 book' : `${bookCount} books`, tone: 'plain', part: 'catalog' },
-        document.body.classList.contains('bc-off')
-          ? { title: 'Big Cartel', sub: 'Switched off. Open it to connect a store again', status: 'Off', tone: 'plain', screen: 'bigcartel' }
-          : { title: 'Big Cartel', sub: 'Shop orders and stock, on the Big Cartel screen', status: 'Open', tone: 'plain', screen: 'bigcartel' },
         { title: 'Stripe', sub: 'Payments, card reader & Stripe fees, on the Stripe screen', status: 'Open', tone: 'plain', screen: 'reconcile' },
       ],
     },
@@ -151,7 +147,6 @@ const settingsActions = {
   },
   'settings.open': (el) => openSettingsSection(el.dataset.part || 'home'),
   'profit.pick': (el) => pickProfitBook(el.dataset.book),
-  'bigcartel.stop': () => stopUsingBigCartel(),
 };
 
 function switchSettingsSubTab(subTabName) {

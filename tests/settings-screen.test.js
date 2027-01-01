@@ -21,7 +21,7 @@ describe('the tools menu', () => {
     expect(labels).toEqual(['Sell', 'Books', 'Orders and shipping', 'Money', 'People', 'Settings and help']);
     const tabs = [...document.querySelectorAll('#pub-sidebar .snav')].map(pageOpenedBy).filter(Boolean);
     expect(new Set(tabs).size).toBe(tabs.length);
-    for (const tab of ['pos', 'manual', 'qrcodes', 'dashboard', 'history', 'consignment', 'todo', 'website', 'bigcartel',
+    for (const tab of ['pos', 'manual', 'qrcodes', 'dashboard', 'history', 'consignment', 'todo', 'website',
       'shipping', 'reconcile', 'expenses', 'taxcenter', 'customers', 'opencall', 'webanalytics', 'intel', 'sheets', 'help']) {
       expect(tabs).toContain(tab);
     }
@@ -44,7 +44,7 @@ describe('Settings', () => {
     expect(groups).toEqual(['Store & books', 'Connections & Cloud', 'Tools']);
     const rows = [...document.querySelectorAll('#settings-home-list .settings-home-row')];
     const titles = rows.map((r) => r.querySelector('.settings-home-title').textContent);
-    expect(titles).toEqual(expect.arrayContaining(['Books and profit', 'Shipping', 'AI and receipts', 'Google Sheet', 'Big Cartel', 'Backups', 'Cloud services']));
+    expect(titles).toEqual(expect.arrayContaining(['Books and profit', 'Shipping', 'AI and receipts', 'Google Sheet', 'Backups', 'Cloud services']));
     const ship = rows.find((r) => r.textContent.includes('Shippo'));
     expect(ship.querySelector('.tc-service-status').textContent).toMatch(/of 4 set/);
   });

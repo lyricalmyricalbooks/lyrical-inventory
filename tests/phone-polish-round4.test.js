@@ -30,17 +30,6 @@ describe('Phone polish sweep (round 4)', () => {
     });
   });
 
-  describe('#30 Big Cartel setup form', () => {
-    it('uses a plain text placeholder instead of dots in the token box', () => {
-      expect(html).toMatch(/id="bc-password" placeholder="Paste your token here"/);
-      expect(html).not.toMatch(/id="bc-password" placeholder="••/);
-    });
-
-    it('explains where each value comes from under its field', () => {
-      expect(html.match(/class="bc-field-hint"/g).length).toBe(3);
-    });
-  });
-
   describe('#31 Website status figures', () => {
     it('shortens the longest label', () => {
       expect(websiteLink).toMatch(/fact\('Website orders', /);

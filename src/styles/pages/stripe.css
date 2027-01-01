@@ -42,7 +42,6 @@
 .payment-methods-col { display: flex; flex-direction: column; gap: 12px }
 .pm-toggle-label { display: flex; flex-direction: column; gap: 2px }
 .pm-switch { position: relative; flex-shrink: 0 }
-.bc-badge { font-size: 12.5px; font-weight: 700; padding: 3px 8px; border-radius: var(--os-r-pill) }
 .sale-codes-list { grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); font-size: 13px; color: var(--os-second) }
 .recon-chip { padding: 6px 11px; font-size: 12.5px; font-weight: 600; border: 1px solid var(--os-hair); background: var(--os-inset); color: var(--os-second); cursor: pointer; white-space: nowrap; border-radius: var(--os-r-field); --on: var(--os-tile) }
 .recon-progress { height: 5px; background: var(--os-inset); overflow: hidden; margin: 8px 0 0; max-width: 420px; border-radius: var(--os-r-pill); --on: var(--os-tile) }
@@ -89,8 +88,6 @@
 .recon-variant > .recon-info { flex: 1 1 auto }
 .recon-variant .recon-actions { align-items: center; flex-shrink: 0; gap: 6px }
 .pm-switch .pm-track { position: absolute; inset: 0 }
-.bc-badge.hidden { background: var(--os-apricot); color: var(--os-text-warn) }
-.bc-badge.sold_out { background: var(--os-red); color: var(--os-text-bad) }
 @media (max-width: 768px) {
   :is(.switch .track, .pm-switch .pm-track) { border: 0; border-radius: var(--os-r-pill) }
 }

@@ -131,13 +131,13 @@ describe('the to-do list knows what the automations left', () => {
     books: [book], states: { hound: { stock: 50, hist } }, automation, today: '2026-09-23',
   }).byGroup.orders;
 
-  it('lists orders, card payments, refunds, receipts and labels waiting for the owner', () => {
+  it('lists card payments, refunds, receipts and labels waiting for the owner', () => {
     const ids = run({
-      websiteOrdersToReview: 2, cardPaymentsToMatch: 1, refundsToReverse: 1, storeReversals: 1,
+      cardPaymentsToMatch: 1, refundsToReverse: 1, storeReversals: 1,
       receiptsWaiting: 3, receiptsReady: 2, labelsToMatch: 4,
     }).map(s => s.id);
     expect(ids).toEqual(expect.arrayContaining([
-      'orders-review', 'orders-card-match', 'orders-reverse', 'orders-receipts', 'orders-labels',
+      'orders-card-match', 'orders-reverse', 'orders-receipts', 'orders-labels',
     ]));
   });
 

@@ -641,7 +641,7 @@
   .audience-stat-grid { grid-template-columns: 1fr 1fr; gap: 8px }
 }
 .book-strip::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; display: none }
-.ch-book-card::before, .tab-panel :is(.sec-kicker, .phone-eyebrow, .consignment-kicker, .phone-kicker, .bc-dot, .book-context-dot) { display: none }
+.ch-book-card::before, .tab-panel :is(.sec-kicker, .phone-eyebrow, .consignment-kicker, .phone-kicker, .book-context-dot) { display: none }
 .kpi-more > summary { border: 0; background: transparent; font: 600 14px/1.4 var(--os-font); color: var(--os-ink); --on: inherit }
 .metric-banner-table td, .audience-stat.focus * { color: var(--os-ink) }
 .audience-summary-card::after { content: ''; position: absolute; inset: auto 0 0; height: 4px; background: var(--os-ink); display: none }

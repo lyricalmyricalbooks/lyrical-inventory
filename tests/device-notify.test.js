@@ -121,7 +121,7 @@ describe('sending a notification to the device', () => {
 
 describe('where a press can go', () => {
   it('only trusts the known destinations', () => {
-    expect(notificationTarget({ to: 'tab', tab: 'bigcartel' })).toEqual({ to: 'tab', tab: 'bigcartel' });
+    expect(notificationTarget({ to: 'tab', tab: 'shipping' })).toEqual({ to: 'tab', tab: 'shipping' });
     expect(notificationTarget({ to: 'book', book: 'The Hound', tab: 'dashboard', extra: 1 })).toEqual({ to: 'book', book: 'The Hound', tab: 'dashboard' });
     expect(notificationTarget({ to: 'labels', source: 'email' })).toEqual({ to: 'labels', source: 'email' });
     expect(notificationTarget({ to: 'tab', tab: 'settings-danger-zone' })).toBeNull();

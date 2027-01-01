@@ -426,9 +426,6 @@ export const demoStates = {
 // fetch (fetchStripePaymentsForReconcile, features/stripe-payments.js). Its localStorage
 // key 'lm-stripe-reconcile' holds only the logged/dismissed memory for those
 // charges, not the payments, so it cannot light up the screen on its own.
-// Website orders are likewise not cheap to seed: the Big Cartel orders cache
-// ('lm-bigcartel-orders-cache', src/features/bigcartel.js:935) is a JSON:API
-// shaped payload with included relationships, so it is skipped here.
 export const demoLocalStorage = {};
 
 // Stripe payments as reconcileSync() leaves them in window._reconPayments

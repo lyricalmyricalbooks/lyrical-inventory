@@ -2,7 +2,6 @@
 import { BOOKS } from '../core/store.js';
 import { exposeToPage } from '../lib/actions.js';
 import { storageRead, storageSet } from '../data/device.js';
-import { refreshBigCartelOrdersIfDue } from '../features/bigcartel.js';
 import { receipts } from '../features/receipts-door.js';
 import { shippingScreen } from '../features/shipping-door.js';
 import { sweepStripeFees } from '../features/stripe-fees.js';
@@ -36,7 +35,6 @@ export function toggleIntegrationSection(key) {
  * which is what skips the interval gate.
  */
 function recheckIntegration(id) {
-  if (id === 'bigcartel') return refreshBigCartelOrdersIfDue({ force: true });
   if (id === 'shippo') return shippingScreen.call('refreshShippoLabelsIfDue', { force: true });
   if (id === 'canadapost') return shippingScreen.call('sweepCanadaPostShipments', { force: true });
   if (id === 'shipping-email') return shippingScreen.call('sweepShippingEmails', { force: true });

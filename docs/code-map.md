@@ -95,7 +95,6 @@ One file per screen or job.
 - `bank-shop-paid.js` A shop's payment matched on the Bank check also marks the consignment sales it pays for as paid, and taking the match back makes them owed again
 - `batch-shipping.js` Several orders in one pass: check the addresses, price each box, buy the labels and print them together
 - `bento.js` The pictures inside the bento tiles: a stock ring, small bar charts, book covers and line icons
-- `bigcartel.js` Big Cartel — the storefront integration: connection settings, product and order sync, order-to-catalog matching, the address preview and copy tools, and the shipping-paid sync back into the ledger
 - `book-accent.js` The open book's own colour
 - `book-catalogue.js` The list of books in Settings › Catalogue, and the changes made to it from outside the book form: a detail taken from the website, a book the assistant adds, and removing one
 - `book-currency.js` Changing a book's currency is not a cosmetic edit
@@ -423,8 +422,6 @@ Helpers that know nothing about the app.
 - `bank-watch.js` Asking, twice a day, whether a linked bank needs the publisher
 - `barcode-scan.js` Book barcodes: the camera scanner built into Android Chrome (BarcodeDetector, free, no download), and the matching of a scanned or typed code to a book
 - `batch-shipping.js` Buying labels for several orders at once, without buying a wrong one
-- `bigcartel-ledger-gap.js` Catching website orders that never reached the ledger
-- `bigcartel-tracking.js` Tracking numbers typed into Big Cartel ("Mark as shipped")
 - `book-size.js` How close a book is to the most the cloud can save for it
 - `breakeven.js` When a book has earned back what it cost to make, and the profit tiers that move with that cost
 - `busy-button.js` A button that is busy, and the running log under a long job
@@ -527,7 +524,6 @@ Helpers that know nothing about the app.
 - `order-followups.js` Two things worth hearing about a website order after it is recorded
 - `order-history-search.js` Find one order in a book's whole history
 - `order-parcel-prefill.js` Turning an online order into a ready-to-quote parcel
-- `order-watch.js` Noticing a sale on your own, and saying so
 - `pay-link-letter.js` "Please add the link I should pay you back through": plain steps, and a link that drops the author straight on the box
 - `payment-reminders.js` An invoice goes out and then goes quiet
 - `pdf-links.js` The invoice PDF is a picture
@@ -589,7 +585,7 @@ Helpers that know nothing about the app.
 - `sticky-header.js` Sticky-offset publisher for the Lyrical design system
 - `stock-count.js` The year-end stock count: how many copies there were on a past day, what they cost to make, and the record kept for the tax return
 - `storage-mode.js` Which storage a book's records live in
-- `store-reversals.js` Website orders the store refunded or cancelled after they were recorded
+- `store-reversals.js` Where the reversals of store orders that wait for the publisher are kept on this device
 - `stored-chunks.js` Saving a text bigger than one cloud record can hold
 - `stripe-book-picks.js` The book the publisher picked for a kind of Stripe payment, remembered so the next payment like it lands in "Ready" with that book already filled in
 - `stripe-dismissals.js` Which Stripe payments the publisher set aside as "not an inventory sale", shared by every device she uses

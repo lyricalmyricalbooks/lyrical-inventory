@@ -634,16 +634,6 @@ function automationSignals(ctx, out) {
     }
   }
 
-  const review = Number(a.websiteOrdersToReview) || 0;
-  if (review) {
-    out.push({
-      id: 'orders-review', group: 'orders', status: 'blocked', icon: '🛒',
-      label: `${review} website ${plural(review, 'order needs', 'orders need')} you`,
-      detail: 'The app could not record these on its own — usually because the book wasn’t clear, or the order held more than one title. Stock hasn’t been taken off for them yet.',
-      fix: { label: 'Sort them out', ...openTab('bigcartel') },
-    });
-  }
-
   // Orders from the shop's own website (Website orders tab) come in by
   // themselves; the ones the app couldn't match for certain wait for a person.
   websiteSignals(out, a);

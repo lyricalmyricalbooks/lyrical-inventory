@@ -7,7 +7,6 @@ import { expect, it } from 'vitest';
 
 const src = path.resolve(import.meta.dirname, '../src');
 const STILL_SAVING = {
-  'features/bigcartel.js': 5,
   'features/book-catalogue.js': 1,
   'features/practice-books.js': 1,
   'features/sheet-restore.js': 2,

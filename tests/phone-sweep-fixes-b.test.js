@@ -22,9 +22,8 @@ describe('sweep B phone section', () => {
     expect(section).not.toMatch(/\brgba?\(/);
   });
 
-  it('keeps the shipping header stacked and the sync button at full label height', () => {
+  it('keeps the shipping header stacked', () => {
     expect(phone).toMatch(/#ship-analysis-hub \.shipping-pnl-header > div:last-child \{[^}]*align-items: stretch/);
-    expect(phone).toMatch(/#ship-bc-sync-btn \{[^}]*height: auto !important/);
   });
 
   it('lets the shipping order search take the row so its placeholder is not cut off', () => {

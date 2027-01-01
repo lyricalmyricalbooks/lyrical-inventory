@@ -14,8 +14,6 @@ import { setRoutesCacheForTest } from '../src/lib/cloud-api.js';
 import { deleteCachedLabelPdf } from '../src/lib/carriers/label-cache.js';
 import { extractAmount, parseShippingEmail } from '../src/lib/shipping-email.js';
 import { isBatchCandidate } from '../src/lib/batch-shipping.js';
-import { splitGapByBook } from '../src/lib/bigcartel-ledger-gap.js';
-import { storeReversalsToRaise } from '../src/lib/store-reversals.js';
 import { cloud } from '../src/data/cloud.js';
 
 const SENDER = { name: 'Shop', phone: '4165550142', address1: '456 Montrose Ave', city: 'Toronto', province: 'ON', postalCode: 'M6G 3H1' };
@@ -151,33 +149,5 @@ describe('batch shipping candidates', () => {
     expect(isBatchCandidate({ ...base, shippingMethod: 'Local pick-up' })).toBe(false);
     expect(isBatchCandidate({ ...base, excludeFromShipping: true })).toBe(false);
     expect(isBatchCandidate(base, new Date(), { hidden: new Set(['AB-1', '#AB-1']) })).toBe(false);
-  });
-});
-
-describe('mixed-title storefront orders', () => {
-  it('splits per book at each book price', () => {
-    const out = splitGapByBook({ lines: [
-      { bookId: 'a', qty: 1, unitPrice: 20 },
-      { bookId: 'b', qty: 2, unitPrice: 15 },
-    ] });
-    expect(out.parts).toEqual([{ bookId: 'a', qty: 1, price: 20 }, { bookId: 'b', qty: 2, price: 15 }]);
-  });
-  it('leaves single-book orders alone and blocks unmatched mixes', () => {
-    expect(splitGapByBook({ lines: [{ bookId: 'a', qty: 1 }, { bookId: 'a', qty: 1 }] })).toBeNull();
-    expect(splitGapByBook({ lines: [{ bookId: 'a', qty: 1 }, { bookId: 'b', qty: 1 }, { bookId: '', qty: 1 }] })).toEqual({ blocked: true });
-  });
-});
-
-describe('partial then full refund', () => {
-  const row = noted => ({ bookId: 'a', entry: { chan: 'Website', num: '#AB-1', sheetsId: 'bc-AB-1', qty: 1, storeReversalNoted: noted } });
-  const refunded = [{ id: '1', attributes: { status: 'refunded', number: 'AB-1' } }];
-  it('raises the full refund after a partial one was noted', () => {
-    const found = storeReversalsToRaise(refunded, [row('partial')]);
-    expect(found).toHaveLength(1);
-    expect(found[0].full).toBe(true);
-  });
-  it('does not repeat a full note', () => {
-    expect(storeReversalsToRaise(refunded, [row('full')])).toEqual([]);
-    expect(storeReversalsToRaise(refunded, [row(true)])).toEqual([]);
   });
 });

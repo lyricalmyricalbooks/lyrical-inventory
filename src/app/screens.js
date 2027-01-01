@@ -15,7 +15,7 @@ import { renderPendingExpenses } from '../features/expense-card.js';
 import { renderHist } from '../features/history-page.js';
 import { openCreateInvoice, renderInvoices, viewInvoice } from '../features/invoices.js';
 import { invoicesAwaitingReminder, sweepPaymentReminders } from '../features/payment-reminders.js';
-import { reconcileSync, renderReconcile } from '../features/payments-list.js';
+import { reconcileSync } from '../features/payments-list.js';
 import { renderProfitSettings } from '../features/profit-settings.js';
 import { renderReviewInbox } from '../features/review-inbox.js';
 import { refreshSettingsHome } from '../features/settings-home.js';
@@ -44,7 +44,7 @@ export function startScreens() {
     renderHist,
     openCreateInvoice, renderInvoices, viewInvoice,
     invoicesAwaitingReminder, sweepPaymentReminders,
-    reconcileSync, renderReconcile,
+    reconcileSync,
     renderProfitSettings,
     renderReviewInbox,
     refreshSettingsHome,
