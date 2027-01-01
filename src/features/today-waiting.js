@@ -1,20 +1,14 @@
 // Today's workspace rows say how much is waiting behind each one. The numbers are the ones the pages themselves count, read
-// only while Today is showing.
+// only while Today is showing on a computer: a phone doesn't show them.
 import { BOOKS, states } from '../core/store.js';
 import { TAX_CENTER } from '../core/tax-book.js';
 import { visibleTabName } from '../core/navigation.js';
-import { MAILING_LIST, buildCustomerList, mailingListHas } from './customers.js';
+import { buildCustomerList, mailingListHas } from './customers.js';
 import { isTestBook } from '../lib/test-book.js';
 import { authorExpensesOwed } from '../lib/money-totals.js';
 import { receiptOwners, summarizeReceiptStorage } from '../lib/receipt-storage.js';
 
-/** Counting buyers reads every sale ever made, so it is done again only when a sale or the newsletter list has changed. */
-let buyers = { key: '', waiting: 0 };
-function buyersNotOnList() {
-  const key = [Object.keys(MAILING_LIST.subs).length, ...Object.values(states).map((s) => s?.hist?.length || 0)].join();
-  if (buyers.key !== key) buyers = { key, waiting: buildCustomerList().filter((b) => !mailingListHas(b.email)).length };
-  return buyers.waiting;
-}
+const buyersNotOnList = () => buildCustomerList().filter((b) => !mailingListHas(b.email)).length;
 
 /** @param {{ cardPaymentsToMatch?: number, stripeFeeYearsToFile?: unknown[], taxDates?: unknown[] } | null} input what the To-do list counts */
 function waitingBehind(input) {
@@ -30,7 +24,7 @@ function waitingBehind(input) {
 
 /** @param {any} input what the To-do list counts, or null for somebody who doesn't see it */
 export function drawTodayWaiting(input) {
-  if (!input || visibleTabName() !== 'today') return;
+  if (!input || visibleTabName() !== 'today' || window.matchMedia?.('(max-width: 768px)').matches) return;
   for (const [page, [count, words]] of Object.entries(waitingBehind(input))) {
     const row = document.querySelector(`#tab-today .today-row[data-go="${page}"]`);
     const sub = /** @type {HTMLElement|null} */ (row?.querySelector('.today-row-sub'));
