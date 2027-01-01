@@ -149,6 +149,9 @@ const MAIN_IMPORT_BUDGET = {
   'website-link.js': 10,
   // Set at extraction, when adding, editing and removing a book left main.js.
   'book-form.js': 16,
+  'author-links.js': 3,
+  'author-settling.js': 5,
+  'author-money.js': 5,
   'book-catalogue.js': 13,
   'book-currency.js': 10,
   'production-cost.js': 4,
@@ -219,7 +222,7 @@ const MAIN_IMPORT_BUDGET = {
   // settlement link and notify URL, the Sheets URL and sync queue for the
   // payout request, and repaints history, expenses and the context banners;
   // plus $ / showToast / today / the role checks / the count animation.
-  'dashboard.js': 19,
+  'dashboard.js': 17,
   // Set at extraction: a sale reads and writes the book's state (BOOKS,
   // states, getBook, getState, saveState), recomputes the running Stock After,
   // repaints history, re-syncs an un-voided row to the Sheet, forgets the
@@ -259,7 +262,7 @@ const MAIN_IMPORT_BUDGET = {
   // Set at extraction, when Settings left main.js.
   'letterhead.js': 2,
   'profit-settings.js': 5,
-  'book-payments.js': 8,
+  'book-payments.js': 7,
   'settings-home.js': 9,
   // Set at extraction: a late invoice is chased through the books' own save,
   // and the test book is left out; the rest is $ / sheetsUrl / showToast / today.
@@ -275,7 +278,7 @@ const MAIN_IMPORT_BUDGET = {
   'stripe-auto-sales.js': 4,
   'stripe-reversals.js': 3,
   // It settles other people's records: the author transfers and settle-up links it calls are still main.js's.
-  'stripe-watch.js': 10,
+  'stripe-watch.js': 7,
   // Set at extraction, when the shipping costs page and postage matching left shipping.js, which loads them.
   'shipping-costs.js': 5,
   'shipping-prices.js': 4,

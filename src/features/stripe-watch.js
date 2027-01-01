@@ -2,10 +2,11 @@
 // settles invoices that were paid, hands card payments to stripe-auto-sales.js,
 // refunds and disputes to stripe-reversals.js, and sums up the last market day.
 import {
-  ensureSettlementLink, isAuthor, notifyAuthorPaid, renderHist, saveState, settleArtistTransfersFromStripe, showToast,
-  switchBook, switchTab, today,
+  isAuthor, renderHist, saveState, showToast, switchBook, switchTab, today,
 } from '../main.js';
 import { BOOKS, states } from '../core/store.js';
+import { ensureSettlementLink } from './author-links.js';
+import { notifyAuthorPaid, settleArtistTransfersFromStripe } from './author-settling.js';
 import { renderLedger } from './bookshop-ledger.js';
 import { renderStores } from './bookshops.js';
 import { updateDash } from './dashboard.js';

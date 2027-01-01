@@ -1,9 +1,10 @@
 // What each book cost to make and how it can be paid for: the production cost and payment link of every book, and the payment
 // methods accepted everywhere or for one book. Read once at start-up and written to the cloud and this device together.
 import {
-  $, isAuthor, renderArtistTransfers, saveCatalogWithDeletions, showToast, syncCatalog, updateAllOverview
+  $, isAuthor, saveCatalogWithDeletions, showToast, syncCatalog, updateAllOverview
 } from '../main.js';
 import { BOOKS, BOOK_LIST, activeBook } from '../core/store.js';
+import { renderArtistTransfers } from './author-money.js';
 import { updateDash } from './dashboard.js';
 import { applyBreakEvenTierMove, breakEvenTierMove, readProductionCostInput } from '../lib/breakeven.js';
 import { escapeHtml } from '../lib/html.js';

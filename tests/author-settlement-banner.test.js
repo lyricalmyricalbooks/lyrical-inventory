@@ -10,7 +10,7 @@ const BOOK = 'harbour';
 const book = makeBook({ id: BOOK, title: 'Harbour', currency: 'CA$', profitTiers: [{ label: 'All', revenueUpTo: null, artistPct: 13 }] });
 const SOLD = 542.47 / 0.13;
 
-let app, win;
+let app, win, money, settling;
 const $ = id => document.getElementById(id);
 const asAuthor = () => win.sessionStorage.setItem('lm-unlocked', `author:${BOOK}`);
 const payment = (over = {}) => ({
@@ -21,6 +21,8 @@ const payment = (over = {}) => ({
 beforeAll(async () => {
   app = await loadApp({ books: [book] });
   win = app.window;
+  money = await import('../src/features/author-money.js');
+  settling = await import('../src/features/author-settling.js');
   win.switchBook(BOOK);
 }, 30000);
 
@@ -46,7 +48,7 @@ const cardPay = () => card()?.querySelector('.ps-receipt-actions a.btn');
 const cardNotice = () => card()?.querySelector('.ps-ledger-notice')?.textContent || '';
 function showAuthor() {
   asAuthor();
-  app.main.renderArtistTransfers();
+  money.renderArtistTransfers();
   win.renderProfitSharingBreakdown(BOOK);
 }
 
@@ -102,7 +104,7 @@ describe("the author's card", () => {
 
 describe('the author paying the net link', () => {
   it('records the settlement once, clears both sides, and thanks the author', async () => {
-    const r = app.main.settleArtistTransfersFromStripe(payment());
+    const r = settling.settleArtistTransfersFromStripe(payment());
     expect(r).toMatchObject({ settled: 1, total: 232.21, settlement: true });
     const s = app.main.states[BOOK];
     const record = s.artistPayouts.at(-1);
@@ -114,7 +116,7 @@ describe('the author paying the net link', () => {
     expect(s.transferReceipts[0]).toMatchObject({ amount: 232.21, chargeId: 'ch_settle' });
     // The sweep sees the same charge again five minutes later: nothing happens.
     const before = JSON.stringify(s);
-    expect(app.main.settleArtistTransfersFromStripe(payment())).toBeNull();
+    expect(settling.settleArtistTransfersFromStripe(payment())).toBeNull();
     expect(JSON.stringify(s)).toBe(before);
   });
 
@@ -122,21 +124,21 @@ describe('the author paying the net link', () => {
     const s = app.main.states[BOOK];
     s.artistPayouts.push({ id: 'p2', amount: 10, date: '2026-10-07' });
     const before = JSON.stringify(s);
-    expect(app.main.settleArtistTransfersFromStripe(payment())).toMatchObject({ settled: 0, problem: 'changed' });
+    expect(settling.settleArtistTransfersFromStripe(payment())).toMatchObject({ settled: 0, problem: 'changed' });
     expect(JSON.stringify(s)).toBe(before);
   });
 
   it('records nothing for a short payment or a different currency', () => {
     const before = JSON.stringify(app.main.states[BOOK]);
-    expect(app.main.settleArtistTransfersFromStripe(payment({ amount: 200 }))).toMatchObject({ problem: 'short' });
-    expect(app.main.settleArtistTransfersFromStripe(payment({ currency: 'USD' }))).toMatchObject({ problem: 'currency' });
+    expect(settling.settleArtistTransfersFromStripe(payment({ amount: 200 }))).toMatchObject({ problem: 'short' });
+    expect(settling.settleArtistTransfersFromStripe(payment({ currency: 'USD' }))).toMatchObject({ problem: 'currency' });
     expect(JSON.stringify(app.main.states[BOOK])).toBe(before);
   });
 });
 
 describe("the publisher's awaiting-transfer card", () => {
   it('is not listed twice: the sale sits in the Settle up ledger, with no full-price Stripe link', () => {
-    app.main.renderArtistTransfers();
+    money.renderArtistTransfers();
     expect($('artist-transfers-sect').style.display).toBe('none');
     const list = $('artist-transfers-list');
     expect(list.textContent).not.toContain('Stripe link ready');
@@ -173,7 +175,7 @@ describe('new sales coming in', () => {
   it('settles correctly when the author pays the older amount after a new sale', async () => {
     await sellAtRegister(2);
     // They paid CA$232.21 from the link they had open; CA$221.81 is due now.
-    const r = app.main.settleArtistTransfersFromStripe(payment({ amount: 232.21 }));
+    const r = settling.settleArtistTransfersFromStripe(payment({ amount: 232.21 }));
     expect(r).toMatchObject({ settlement: true, carried: 10.4 });
     const s = app.main.states[BOOK];
     expect(s.artistTransfers).toEqual([]);
@@ -202,7 +204,7 @@ describe('new sales coming in', () => {
 
 describe('the settlement in the payouts list', () => {
   it('shows the earnings it paid the artist, so the rows add up to the total', () => {
-    app.main.settleArtistTransfersFromStripe(payment());
+    settling.settleArtistTransfersFromStripe(payment());
     win.renderProfitSharingBreakdown(BOOK);
     const list = document.querySelector('#ps-dash-content .ps-payout-section');
     expect(list.textContent).toContain('Earnings paid by settlement');

@@ -197,6 +197,7 @@ async function workerRegistration() {
  * `open` is where a press should go (see notificationTarget); without one, a
  * press shows the list of notifications. `force` skips the "already looking at
  * the app" check, for the test button.
+ * @param {{ kind?: string, title?: string, body?: string, tag?: string, open?: any, force?: boolean }} [news]
  */
 export async function notifyDevice({ kind, title, body = '', tag, open = null, force = false } = {}) {
   if (!title || !tag) return false;

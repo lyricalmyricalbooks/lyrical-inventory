@@ -2,9 +2,6 @@
  "src/agent/change-rules.js": {
   "TS2554": 1
  },
- "src/agent/change-saves.js": {
-  "TS2353": 1
- },
  "src/agent/change-settings.js": {
   "TS2339": 9
  },
@@ -69,9 +66,6 @@
  },
  "src/agent/steps/booknet.js": {
   "TS2339": 1
- },
- "src/agent/steps/money-saves.js": {
-  "TS2339": 3
  },
  "src/agent/steps/open-call-saves.js": {
   "TS2345": 1
@@ -140,7 +134,7 @@
   "TS2339": 4
  },
  "src/features/bigcartel.js": {
-  "TS2353": 3,
+  "TS2353": 2,
   "TS2362": 1,
   "TS2363": 1,
   "TS2365": 1
@@ -203,11 +197,9 @@
  },
  "src/features/dashboard.js": {
   "TS2322": 2,
-  "TS2339": 13,
-  "TS2353": 1,
+  "TS2339": 12,
   "TS2362": 2,
-  "TS2365": 7,
-  "TS2488": 1
+  "TS2365": 7
  },
  "src/features/fair-setup.js": {
   "TS2322": 1,
@@ -263,7 +255,7 @@
  },
  "src/features/pos.js": {
   "TS2322": 1,
-  "TS2339": 3,
+  "TS2339": 2,
   "TS2353": 1,
   "TS2741": 1
  },
@@ -271,7 +263,6 @@
   "TS2353": 1
  },
  "src/features/postage-sweeps.js": {
-  "TS2353": 1,
   "TS2741": 1
  },
  "src/features/profit-settings.js": {
@@ -300,11 +291,11 @@
   "TS2363": 1
  },
  "src/features/sales-ledger.js": {
-  "TS2339": 16,
+  "TS2339": 15,
   "TS2345": 2
  },
  "src/features/sheets-bridge.js": {
-  "TS2339": 4
+  "TS2339": 3
  },
  "src/features/sheets-simulator.js": {
   "TS2322": 2,
@@ -338,7 +329,7 @@
  },
  "src/features/stripe-auto-sales.js": {
   "TS2322": 1,
-  "TS2353": 2
+  "TS2353": 1
  },
  "src/features/stripe-links.js": {
   "TS2339": 2
@@ -352,7 +343,7 @@
  "src/features/stripe-watch.js": {
   "TS2322": 3,
   "TS2339": 5,
-  "TS2353": 2
+  "TS2353": 1
  },
  "src/features/tax-entries.js": {
   "TS2322": 1,
@@ -392,7 +383,7 @@
   "TS2339": 1
  },
  "src/lib/artist-settlement.js": {
-  "TS2339": 2
+  "TS2339": 1
  },
  "src/lib/attention-signals.js": {
   "TS2339": 2,
@@ -489,7 +480,6 @@
   "TS2353": 1
  },
  "src/lib/device-notify.js": {
-  "TS2339": 3,
   "TS2554": 3
  },
  "src/lib/earnings.js": {
@@ -698,14 +688,14 @@
  },
  "src/main.js": {
   "TS1345": 2,
-  "TS2322": 17,
-  "TS2339": 79,
+  "TS2322": 16,
+  "TS2339": 57,
   "TS2345": 6,
-  "TS2353": 10,
+  "TS2353": 8,
   "TS2362": 9,
   "TS2363": 3,
   "TS2365": 17,
-  "TS2488": 2,
+  "TS2488": 1,
   "TS2554": 2,
   "TS2559": 1,
   "TS2740": 2,

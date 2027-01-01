@@ -177,9 +177,33 @@ export interface BookState {
   doneIds?: string[];
   expenses?: ExpenseRow[];
   artistPayouts?: ArtistPayout[];
+  /** Sales whose money the author is holding for the publisher. */
+  artistTransfers?: ArtistTransfer[];
+  /** The one Stripe link that pays every sale due, and the sales it covers. */
+  transferBundle?: PayLink & { ids: Array<number | string> };
+  /** The one Stripe link for the net amount when money is owed both ways. */
+  settlementLink?: PayLink;
   invoices?: Array<Record<string, unknown>>;
   invoiceSeq?: number;
   [key: string]: unknown;
+}
+
+/** A sale an author collected the money for, until they pass it on. */
+export interface ArtistTransfer extends HistRow {
+  id?: number | string;
+  total?: any;
+  /** The Stripe link for exactly `payAmount`. */
+  payUrl?: string;
+  payAmount?: number;
+  payLinkV?: number;
+}
+
+/** A Stripe link for an exact amount; `key` names what it covers. */
+export interface PayLink {
+  url: string;
+  amount: number;
+  key: string;
+  v: number;
 }
 
 /** A book's catalog entry (BOOKS[bookId]). */
@@ -190,5 +214,7 @@ export interface Book {
   currency?: string;
   maxPrint?: number;
   listPrice?: NumberLike;
+  author?: string;
+  authorEmail?: string;
   [key: string]: unknown;
 }
