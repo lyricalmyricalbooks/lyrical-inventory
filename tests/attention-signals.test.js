@@ -439,24 +439,8 @@ describe('the result as a whole', () => {
   });
 });
 
-describe('wiring', () => {
-  const mainJs = readFileSync(join(root, 'src/main.js'), 'utf8');
+describe('the page it shows on (what its buttons do: todo-screens.test.js)', () => {
   const indexHtml = readFileSync(join(root, 'index.html'), 'utf8');
-
-  it('is imported and used by main.js', () => {
-    expect(mainJs).toContain("from './lib/attention-signals.js'");
-    expect(mainJs).toContain('buildAttentionSignals');
-  });
-
-  it('feeds the tax centre state into the scan, so Missing Costs and recurring can be checked', () => {
-    expect(mainJs).toContain('taxCenter: TAX_CENTER');
-    expect(mainJs).toContain('tripsSummary:');
-  });
-
-  it('knows how to open the Tax Centre for a "taxcenter"-kind fix', () => {
-    expect(mainJs).toContain("fix === 'taxcenter'");
-    expect(mainJs).toContain("switchTab('taxcenter')");
-  });
 
   it('paints a notifications panel on the landing page', () => {
     expect(indexHtml).toContain('id="all-notifications"');
@@ -465,35 +449,6 @@ describe('wiring', () => {
   it('has a To-do tab panel and a sidebar way to reach it', () => {
     expect(indexHtml).toContain('id="tab-todo"');
     expect(indexHtml).toContain(`data-action='["switchTab","todo"]'`);
-  });
-
-  it('keeps the To-do tab away from authors', () => {
-    // Both halves matter: the redirect, and hiding the button that would bounce them.
-    expect(mainJs).toMatch(/name === 'todo'|'todo'/);
-    expect(mainJs).toContain('todo-sidebar-btn');
-  });
-
-  it('renders the tab when it is opened', () => {
-    expect(mainJs).toContain('renderTodoTab');
-  });
-
-  it('routes fix buttons through data attributes, not an onclick', () => {
-    expect(mainJs).toContain('data-fix=');
-    expect(mainJs).toContain("closest?.('[data-fix]')");
-    // The unsafe shape this replaced: a signal's destination inside an onclick.
-    expect(mainJs).not.toMatch(/onclick="\$\{escapeHtml\(sig\.fix/);
-  });
-
-  it('lets a signal be dismissed, routed the same safe way as the fix button', () => {
-    expect(mainJs).toContain('data-dismiss-signal=');
-    expect(mainJs).toContain("closest?.('[data-dismiss-signal]')");
-    // A signal id can embed a free-text book id — never splice it into an onclick.
-    expect(mainJs).not.toMatch(/onclick="[^"]*dismissTodoSignal/);
-  });
-
-  it('keeps a way to bring dismissed items back', () => {
-    expect(mainJs).toContain('function restoreDismissedTodoSignals');
-    expect(mainJs).toContain('restoreDismissedTodoSignals()');
   });
 });
 

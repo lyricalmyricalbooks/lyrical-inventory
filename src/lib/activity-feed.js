@@ -427,7 +427,7 @@ function businessExpenseEvents(expenses) {
  *
  * @param {Array} books   the books to include — the caller filters out test books
  * @param {Object} states  bookId → state, as held by the app
- * @param {{limit?: number}} [opts]
+ * @param {{limit?: number, businessExpenses?: any[]}} [opts]
  * @returns {Array} at most `limit` events, newest first
  */
 export function buildActivityFeed(books, states, opts = {}) {

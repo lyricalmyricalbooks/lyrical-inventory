@@ -2,7 +2,13 @@
 import { TEST_PROFILE_ACTIVE } from './test-profile-boot.js';
 // The app's one look, shared with the website's admin (src/styles/CLAUDE.md).
 import './styles/index.css';
-import { coverHtml, renderTodayBento, showOnlyTodo, todoBoardHtml } from './features/bento.js';
+import { attentionInput, noteBooksReady, visibleAttentionResult } from './features/attention.js';
+import { clearNotificationHistory, dismissNotification, openNotificationsPanel, reviewNotification, startNotifications } from './features/notifications-panel.js';
+import { openEditBookField, openTodoItem, restoreDismissedTodoSignals, startTodoActions, undoMarkOrderSent } from './features/todo-actions.js';
+import {
+  drawNeedsYou, refreshAttentionSurfaces, renderOverviewRail, renderTodoTab, setActivityFilter, startTodoScreens, toggleSidebarAlerts, updateTodoBadge,
+} from './features/todo-screens.js';
+import { coverHtml, renderTodayBento, showOnlyTodo } from './features/bento.js';
 import { plural } from './lib/plural.js';
 import { moreIconFor, moreIconHtml } from './lib/more-icons.js';
 import { phoneBooksHtml, nextPhoneBooksSort } from './lib/phone-books.js';
@@ -53,14 +59,11 @@ import { bookSizeMessage, bookSizeReport } from './lib/book-size.js';
 import { keepPreviewEdits } from './lib/tax-center-preview.js';
 import { classifyImportRows, importBatches, importDateIssues, newImportId, parseImportDate } from './lib/import-batch.js';
 import { ensureXlsx, loadExternalScript } from './lib/external-scripts.js';
-import { buildActivityFeed } from './lib/activity-feed.js';
-import { initNeedsYou, renderNeedsYou } from './features/needs-you.js';
 import { setPageHead } from './features/page-head.js';
-import { buildAttentionSignals, SIGNAL_GROUPS, GROUP_LABELS, isUrgent } from './lib/attention-signals.js';
 import { findSaleForCharge, saleTrail } from './lib/money-trail.js';
 import { authorExpensesOwed, storesOwedTotals, moneyTotalText } from './lib/money-totals.js';
-import { ledgerCheckSummary, openLedgerChecks } from './features/ledger-checks.js';
-import { initMoneyLinks, registerMoneyOpener, setMoneyLinkNotifier, whenDrawn, spotlight, findByData, trailMenuHtml, moneyWorkWaiting } from './features/money-links.js';
+import { openLedgerChecks } from './features/ledger-checks.js';
+import { initMoneyLinks, registerMoneyOpener, setMoneyLinkNotifier, whenDrawn, spotlight, findByData, trailMenuHtml } from './features/money-links.js';
 import {
   calcExpenseFx, onExpenseCurrencyChange, focusExpenseRow, openReceiptCacheDb, readCachedReceipt, renderExpenses,
   requestBulkReimbursement, toggleExpenseReceiptFilter, toggleExpenseReimburseSelect, updateExpenseForm, voidExpense,
@@ -85,30 +88,7 @@ import {
 } from './lib/modal.js';
 import { installBackClose } from './lib/back-close.js';
 import { copiesOnHand, salesForDay, unsentSalesForDay } from './lib/today-summary.js';
-import { dismissAppAlert, markAppAlertReviewed, openWebPage, pushAppAlert } from './lib/app-alert.js';
-import {
-  initDeviceNotify,
-  renderDeviceNotifySwitches,
-  setAppIconBadge,
-  setDeviceNotifyOpener,
-} from './lib/device-notify.js';
-import { unshippedOrders } from './lib/order-followups.js';
-import {
-  clearNotificationLog,
-  logNotification,
-  markInformationalNotificationsRead,
-  markNotificationKindRead,
-  newlyUrgent,
-  dropFalseStockNotifications,
-  notificationDayLabel,
-  notificationSource,
-  readSeenUrgent,
-  writeSeenUrgent,
-  readNotificationLog,
-  removeNotification,
-  pruneResolvedNotifications,
-  unreadNotificationCount,
-} from './lib/notification-log.js';
+import { dismissAppAlert, markAppAlertReviewed, openWebPage } from './lib/app-alert.js';
 import { bookFeeTotals } from './lib/stripe-sale-fee.js';
 import { renderIntegrationBadges } from './lib/integration-watch.js';
 import { isGratuityExpense } from './lib/receipt-storage.js';
@@ -195,13 +175,12 @@ import {
   syncBigCartelShippingPaid,
   toggleBigCartelGapPanel,
   triggerBigCartelShippingSync,
-  bigCartelOrdersToReview,
   bigCartelActions,
 } from './features/bigcartel.js';
 import { INTEL_WINDOW_NAMES, INTEL_ACTION_NAMES, INVENTORY_VALUATION_WINDOW_NAMES, SHEETS_TAB_WINDOW_NAMES } from './lib/lazy-screen-names.js';
 import {
   getShippingReconciliationOrders, linkablePostageExpenses, renderOrderShippingSummary, shippingPurchaseRowPayload,
-  renderShippingReconciliationWorklist, getFallbackShippingPhone, ordersWithLabels
+  renderShippingReconciliationWorklist, getFallbackShippingPhone
 } from './features/shipping-orders.js';
 import { shippingScreen, shippingActions, startShippingWatches } from './features/shipping-door.js';
 import {
@@ -275,15 +254,12 @@ import {
 } from './features/stripe-links.js';
 import {
   _reconApplyPaymentToBook, _reconApplySaleToBook, _reconFillSaleFees, _reconLikelyAlreadyLogged, _reconRecordedChargeIds,
-  getReconMemory, getReconStripeKey,
+  getReconStripeKey,
 } from './features/stripe-payments.js';
 import {
-  deviceNewsActions, openStripeWorklistFromAlert, readRaisedStripeSales, toggleStripePaidNotify, toggleStripeSaleAuto,
+  deviceNewsActions, openStripeWorklistFromAlert, toggleStripePaidNotify, toggleStripeSaleAuto,
 } from './features/stripe-auto-sales.js';
-import {
-  findStripeSaleRow, readPendingRefundReversals, reverseRefundedSalesFromAlert, reverseSalesWithUndo,
-  reverseStoreOrdersFromAlert, undoLastReversalFromAlert, writePendingRefundReversals,
-} from './features/stripe-reversals.js';
+import { reverseRefundedSalesFromAlert, reverseStoreOrdersFromAlert, undoLastReversalFromAlert } from './features/stripe-reversals.js';
 import {
   openInvoiceFromAlert, showMarketDaySummaryIfDue, startStripeInvoiceWatch, sweepStripeInvoicePayments,
 } from './features/stripe-watch.js';
@@ -316,7 +292,7 @@ import {
   announceBookChanged, announceBookSaved, onBookEvent,
 } from './core/store.js';
 import { lazyFeature } from './lib/lazy-feature.js';
-import { allowOnPage, callList, calls, exposeToPage, now, on, onActionFailure, pageOpenedBy, pressPasses, registerActions } from './lib/actions.js';
+import { allowOnPage, callList, calls, exposeToPage, on, onActionFailure, pageOpenedBy, pressPasses, registerActions } from './lib/actions.js';
 import { OPEN_CALL_EXPORTS } from './lib/opencall-handlers.js';
 import { parseMarkdownToHtml } from './lib/markdown.js';
 import { readableSubmissions } from './lib/submissions.js';
@@ -357,7 +333,7 @@ export const sheetsTab = lazyFeature(() => import('./features/sheets-simulator.j
   onError: lazyLoadFailed('The Google Sheet tab'),
 });
 // Tax reminders load once the books are in; until then To-do has none.
-const taxDatesFeature = lazyFeature(() => import('./features/tax-dates.js'), []);
+export const taxDatesFeature = lazyFeature(() => import('./features/tax-dates.js'), []);
 // The next box for each shop running out: on its card and in To-do.
 export const shopBoxes = lazyFeature(() => import('./features/shop-box.js'), []);
 const bookNetScreen = lazyFeature(() => import('./features/booknet.js'), [], { onError: lazyLoadFailed('BookNet') });
@@ -774,31 +750,20 @@ import {
   restoreOrder,
   saveScanMemory,
   unapplyOne,
-  webScanRelativeTime,
 } from './features/website-orders.js';
 // The Website orders screen moved to features/website-orders.js. These stay
 // importable from here for code that reaches the app through this module's
 // namespace (tests/helpers/load-app.js's app.main); `orders` is re-exported as
 // the live binding, so it follows each new Gmail scan.
 export { orders, getAllAppliedIds, commitRecoveredWebsiteOrder };
-import {
-  openReviewInbox,
-  renderReviewInbox,
-  reviewInboxIsOpen,
-  reviewQueueSnapshot,
-} from './features/review-inbox.js';
-import {
-  scheduleWebsiteFeedPublish,
-  startWebsiteLink,
-  websiteLinkTodo,
-} from './features/website-link.js';
+import { openReviewInbox } from './features/review-inbox.js';
+import { scheduleWebsiteFeedPublish, startWebsiteLink } from './features/website-link.js';
 import { isWebsiteFulfilled, promisedPreorders } from './lib/website-link.js';
 import { startAppSearch } from './features/app-search.js';
 import { startCloudCosts } from './features/cloud-costs.js';
 import { BACKEND_FEATURES, callCloud, hasBackend, isCloudRoute, loadBackendRoutes, queueSheetsOutbox } from './lib/cloud-api.js';
-import { appSwitchBooksReady, openWebsiteDetailDiffs, openWebsiteShopBooks, refreshAppSwitch, startAppSwitch } from './features/app-switch.js';
+import { appSwitchBooksReady, refreshAppSwitch, startAppSwitch } from './features/app-switch.js';
 import { WEBSITE_TAB_NAME, openOnWebsiteHtml, websiteOrderUrl } from './lib/app-switch.js';
-import { reviewTaskStillOpen } from './lib/review-queue.js';
 import {
   _processQueue,
   _sheetsQueue,
@@ -833,15 +798,13 @@ import { IN_PERSON_CHANNELS } from './lib/channel-mix.js';
 import { mapImportRow, planImportRefunds } from './lib/import-columns.js';
 import { csvToObjects } from './lib/csv.js';
 import { plainChanges, kindLabel, parseBuildDate, relativeWhen, dayHeading } from './lib/whats-new.js';
-import { OC_STAGES } from './lib/opencall.js';
+import { fixControlHtml } from './lib/todo-html.js';
 import { deriveOnHand, syncStoredStock, buildOrderTimeline, inventoryBreakdown, deduplicateDirectConsignmentSales, recalculateBookStatsFromHistory, orderStockPreview, orderStockPreviewCopy, deriveStockBreakdown, transferAuthorStock, isVoidStale } from './lib/inventory.js';
 import { fairSyncPill } from './lib/fair-mode.js';
 import { reconcileConsignmentMirrors, ledgerSaleIndexForHistMirror } from './lib/consignment.js';
 import { filterHistoryRows, historySearchIsActive, describeHistorySearch } from './lib/order-history-search.js';
 import { resolveCountryCode } from './lib/countries.js';
 import { PUBLISHER_ONLY_TABS, AUTHOR_ONLY_TABS, helpTabOpenFor, helpQueryWords, helpMatches } from './lib/help-guide.js';
-import { readStoredList } from './lib/stored-list.js';
-import { STORE_REVERSAL_PENDING_KEY } from './lib/store-reversals.js';
 import { isTestBook } from './lib/test-book.js';
 
 
@@ -1653,7 +1616,7 @@ function renderSyncChip() {
  * "Try again now" button — the moment a publisher knows the connection is back
  * is usually well before the next scheduled retry.
  */
-function retrySyncNow() {
+export function retrySyncNow() {
   clearTimeout(_syncRetryTimer);
   _syncRetryTimer = null;
   _syncRetryAttempt = 0;
@@ -2004,7 +1967,7 @@ export const EXPECTED_SCRIPT_VERSION = 'v68';
 // What the connected spreadsheet last told us it was running. Null until a
 // version check has actually answered — an unknown version is not a mismatch,
 // so the To-do list stays quiet rather than inventing a problem.
-let _sheetsDeployedVersion = null;
+export let _sheetsDeployedVersion = null;
 if (sheetsUrl) {
   const normalizedSavedUrl = normalizeAppsScriptUrl(sheetsUrl);
   if (normalizedSavedUrl && normalizedSavedUrl !== sheetsUrl) {
@@ -2475,7 +2438,7 @@ function reportMergeOutcome(bookId, conflicts) {
 /** The records two devices changed at once and that still wait for a choice. */
 export const openSyncClashes = () => listConflicts(syncConflictStorage());
 
-function syncConflictStorage() {
+export function syncConflictStorage() {
   try { return window.localStorage; } catch { return null; }
 }
 
@@ -2523,7 +2486,7 @@ function renderSyncConflictList() {
   if (count) count.textContent = entries.length ? `${entries.length} to review` : '';
 }
 
-function openSyncConflicts() {
+export function openSyncConflicts() {
   renderSyncConflictList();
   openM('sync-conflicts');
 }
@@ -3055,7 +3018,7 @@ async function loadAllBooks({ settingsLoaded } = {}) {
   // Catch the sheet up on expenses and artist payments — the first time after
   // this update that is every one of them; afterwards only what changed.
   scheduleMoneyOutSheetSyncAll();
-  _attentionReady = true;
+  noteBooksReady();
   whenReceiptsLoad(m => { m.startEmailInboxWatcher(); refreshAttentionSurfaces(); });
   // Orders from the shop's website, once every book is here to match them against.
   startWebsiteLink();
@@ -5339,1018 +5302,16 @@ function renderChannelAnalytics() {
   host.innerHTML = toggle + chart + `<div class="ch-book-grid">${cards}</div>`;
 }
 
-// ── NOTIFICATIONS, ACTIVITY & THE TO-DO LIST ───────────────────────────────
-//
-// Three surfaces, two derived sources, zero stored state.
-//
-// `buildAttentionSignals()` answers "what needs doing?" and feeds BOTH the
-// notifications rail on the landing page and the To-do tab — deliberately one
-// engine, because two scans would drift and start contradicting each other on
-// the same screen. `buildActivityFeed()` answers the different question of what
-// has already happened.
-//
-// The engine itself still writes nothing: a signal lives exactly as long as
-// the thing it describes is true, so restocking a book is what clears its
-// low-stock warning. The one thing layered on top is dismissal — "not
-// relevant to me", never "done" — kept out of the engine and out of Firestore
-// in a small local map (see getDismissedTodoSignals below), the same
-// device-only home the receipt vault's own dismissed-notice list already uses
-// for this same kind of decision. It never claims the underlying thing is
-// fixed, and it works offline because there is nothing to sync.
-//
-// This replaced the old inline "Pending Author Submissions" banner that used to
-// sit at the top of this page. Its two conditions (author submissions, open-call
-// contributors) are now producers inside the signal engine, so the screen has
-// one place that says what needs attention instead of two that could disagree.
-
-/** How many notifications the rail shows before deferring to the To-do tab. */
-const RAIL_NOTIFICATION_LIMIT = 5;
-/** How many past events the rail's activity panel shows. */
-const RAIL_ACTIVITY_LIMIT = 12;
-
-/** The books the publisher actually publishes — test books report nothing. */
-function attentionBooks() {
-  return BOOK_LIST.filter(b => !isTestBook(b));
-}
-
-/**
- * Everything the pure signal engine cannot work out for itself: the live
- * connections, the sync queue, and the author-submission inbox.
- */
-export function attentionInput() {
-  const submissions = Object.keys(window.authorSubmissions || {}).map(bookId => {
-    const subs = window.authorSubmissions[bookId] || {};
-    return {
-      bookId,
-      bookTitle: BOOKS[bookId]?.title || bookId,
-      sales: Object.keys(subs.sales || {}).length,
-      expenses: Object.keys(subs.expenses || {}).length,
-    };
-  });
-
-  const openCall = Object.keys(states || {}).map(bookId => {
-    const list = states[bookId]?.openCall;
-    if (!Array.isArray(list) || !list.length) return null;
-    let waiting = 0;
-    for (const c of list) {
-      if (OC_STAGES.some(st => !c[st.key])) waiting++;
-    }
-    return waiting > 0 ? { bookId, bookTitle: BOOKS[bookId]?.title || bookId, waiting } : null;
-  }).filter(Boolean);
-
-  return {
-    books: attentionBooks(),
-    states,
-    sheets: {
-      connected: !!sheetsUrl,
-      deployedVersion: _sheetsDeployedVersion,
-      expectedVersion: EXPECTED_SCRIPT_VERSION,
-    },
-    sync: {
-      online: typeof navigator === 'undefined' || navigator.onLine !== false,
-      pending: syncQueue.length,
-      failed: false,
-    },
-    submissions,
-    openCall,
-    taxCenter: TAX_CENTER,
-    tripsSummary: (() => { try { return _tcGetTripsSummaryAll() || {}; } catch (_) { return {}; } })(),
-    automation: automationTodoInput(),
-    today: today(),
-  };
-}
-
-/**
- * What the automations have set aside for the publisher, as plain counts for
- * the signal engine. Each part is guarded on its own: one feature failing to
- * answer must not empty the whole to-do list.
- */
-function automationTodoInput() {
-  const safe = (fn, fallback) => { try { return fn(); } catch (_) { return fallback; } };
-  const recorded = safe(() => _reconRecordedChargeIds(), new Set());
-  const mem = safe(() => getReconMemory(), { recorded: {}, dismissed: {} });
-  const cardPaymentsToMatch = safe(() => readRaisedStripeSales()
-    .filter(id => !recorded.has(id) && !mem.recorded?.[id] && !mem.dismissed?.[id]).length, 0);
-  const stillCounted = (item) => {
-    const row = findStripeSaleRow(item.bookId, item.sheetsId);
-    return !!row && !row.voided;
-  };
-  const refundsToReverse = safe(() => readPendingRefundReversals().filter(stillCounted).length, 0);
-  const storeReversals = safe(() => readStoredList(STORE_REVERSAL_PENDING_KEY).filter(item => item.full && stillCounted(item)).length, 0);
-  // Only the orders that would otherwise be flagged are checked for labels.
-  const labelledOrderNums = safe(() => {
-    const rows = [];
-    Object.entries(states).forEach(([bookId, st]) => (st?.hist || []).forEach(entry => rows.push({ bookId, entry })));
-    return ordersWithLabels(unshippedOrders(rows).map(o => o.num));
-  }, []);
-  // The same list the review inbox shows, so a count here and the inbox itself
-  // can never disagree about what is waiting.
-  const review = safe(() => reviewQueueSnapshot().summary, { receipts: 0, labels: 0, ready: 0 });
-  const moneyWork = safe(() => moneyWorkWaiting(TAX_CENTER.businessExpenses || [], { states, books: BOOKS, subscriptions: TAX_CENTER.recurring || [] }), { bankToSort: 0, bankMonths: [], feeYears: [] });
-  return {
-    bankChargesToSort: moneyWork.bankToSort, bankMonths: moneyWork.bankMonths,
-    ledgerChecks: safe(() => ledgerCheckSummary(), { total: 0, high: 0 }),
-    stripeFeeYearsToFile: moneyWork.feeYears,
-    websiteOrdersToReview: safe(() => bigCartelOrdersToReview(), 0),
-    labelledOrderNums,
-    cardPaymentsToMatch,
-    refundsToReverse,
-    storeReversals,
-    receiptsWaiting: review.receipts,
-    receiptsReady: safe(() => reviewQueueSnapshot().items.filter(i => i.kind === 'receipt' && i.state === 'ready').length, 0),
-    labelsToMatch: review.labels,
-    syncConflicts: safe(() => listConflicts(syncConflictStorage()).length, 0),
-    websiteLink: safe(() => websiteLinkTodo(), null),
-    shopBoxes: safe(() => shopBoxes.module()?.boxesWaiting() || [], []),
-    taxDates: safe(() => taxDatesFeature.module()?.remindersNow() || [], []),
-  };
-}
-
-// ── Dismissing a to-do item ─────────────────────────────────────────────────
-//
-// Some signals genuinely never apply to a given shop — a chapbook that will
-// never carry an ISBN, a title only ever sold in person that has no need of a
-// QR payment link. Forcing those to sit at the top of the list forever is how
-// a to-do list teaches people to stop reading it. Dismissal says "not this
-// one", stored by the signal's own id so it survives a rescan; it says nothing
-// about whether the underlying thing changed, so it is never confused with the
-// engine's own self-clearing behaviour above.
-const TODO_DISMISSED_KEY = 'lm-dismissed-todo-signals';
-const SIDEBAR_ALERTS_HIDDEN_KEY = 'lm-sidebar-alerts-hidden';
-let _sidebarAlertsHidden = false;
-
-/**
- * Lets the publisher quiet the red menu badges without pretending the work is
- * fixed. This is deliberately a display preference: the To-do items and
- * integration details remain available inside their tabs, and the same button
- * can restore the badges at any time.
- */
-function renderSidebarAlertPreference() {
-  const sidebar = $('pub-sidebar');
-  const button = $('sidebar-alert-toggle');
-  const label = $('sidebar-alert-toggle-label');
-  if (sidebar) sidebar.classList.toggle('nav-alerts-hidden', _sidebarAlertsHidden);
-  if (button) {
-    button.setAttribute('aria-checked', String(_sidebarAlertsHidden));
-    button.title = _sidebarAlertsHidden
-      ? 'Show the red notification badges in this menu'
-      : 'Hide the red notification badges in this menu';
-  }
-  if (label) label.textContent = _sidebarAlertsHidden ? 'Show menu alerts' : 'Hide menu alerts';
-}
-
-function toggleSidebarAlerts() {
-  const wasHidden = _sidebarAlertsHidden;
-  _sidebarAlertsHidden = !wasHidden;
-  try {
-    localStorage.setItem(SIDEBAR_ALERTS_HIDDEN_KEY, String(_sidebarAlertsHidden));
-  } catch (_) { /* the in-memory preference still works for this session */ }
-  renderSidebarAlertPreference();
-  refreshAppSwitch();
-  showToast(wasHidden ? 'Navigation alerts are visible again' : 'Navigation alerts hidden', 'ok', 2600);
-}
-
-try { _sidebarAlertsHidden = storageRead(SIDEBAR_ALERTS_HIDDEN_KEY) === 'true'; } catch (_) { /* storage may be blocked */ }
-renderSidebarAlertPreference();
-
-function getDismissedTodoSignals() {
-  try {
-    return JSON.parse(storageRead(TODO_DISMISSED_KEY) || '{}');
-  } catch (_) {
-    return {};
-  }
-}
-
-function dismissTodoSignal(id) {
-  if (!id) return;
-  try {
-    const map = getDismissedTodoSignals();
-    map[id] = true;
-    localStorage.setItem(TODO_DISMISSED_KEY, JSON.stringify(map));
-  } catch (e) {
-    console.error('Could not dismiss that', e);
-  }
-  renderTodoTab();
-  renderOverviewRail();
-  showToast('Dismissed — restore it anytime from the bottom of the list', 'ok', 3200);
-}
-
-export const hiddenTodoCount = () => Object.keys(getDismissedTodoSignals()).length;
-export function restoreDismissedTodoSignals() {
-  try {
-    localStorage.removeItem(TODO_DISMISSED_KEY);
-  } catch (e) {
-    console.error('Could not restore dismissed items', e);
-  }
-  renderTodoTab();
-  renderOverviewRail();
-  showToast('✓ Dismissed items are back', 'ok', 3000);
-}
-
-/**
- * What buildAttentionSignals() sees minus what the publisher has already said
- * is not relevant to them. The rail and the To-do tab both read this rather
- * than the raw engine output, for the same reason they share one engine in
- * the first place: two different-looking counts on the same screen teach
- * people to trust neither.
- */
-function visibleAttentionResult() {
-  const raw = buildAttentionSignals(attentionInput());
-  const dismissed = getDismissedTodoSignals();
-
-  // ⚡ Bolt Optimization: Optimize hiddenCount check
-  let hiddenCount = 0;
-  for (const s of raw.signals) {
-    if (dismissed[s.id]) hiddenCount++;
-  }
-
-  if (!hiddenCount) return { ...raw, hiddenCount: 0 };
-
-  // ⚡ Bolt Optimization: Loop fusion - Combine .filter() and grouping into a single pass
-  let urgent = 0;
-  const signals = [];
-  const byGroup = {};
-  for (const group of SIGNAL_GROUPS) byGroup[group] = [];
-
-  for (const s of raw.signals) {
-    if (!dismissed[s.id]) {
-      signals.push(s);
-      if (byGroup[s.group]) byGroup[s.group].push(s);
-      if (isUrgent(s)) urgent++;
-    }
-  }
-
-  return {
-    signals,
-    byGroup,
-    total: signals.length,
-    urgent,
-    hiddenCount,
-  };
-}
-
-/**
- * The attributes that make a "fix this" button work.
- *
- * The destination travels as DATA and is acted on by the delegated handler
- * below — it never lands in an onclick. escapeHtml() stops a value breaking out
- * of an attribute, but the browser decodes those entities before the JS engine
- * reads the code, so a book id containing a quote in an onclick would break out
- * of the JS string and run. Book ids are free text from the Add-book form.
- */
-/**
- * A fix that opens the website (its own to-do items, website orders not sent
- * yet) is a real link: the app switch (features/app-switch.js) handles the
- * click so the website's tab is reused, and long-press / middle-click work.
- * Only website addresses reach here (lib/website-todo.js isWebsiteHref).
- */
-function fixControlHtml(fix, cls, { quick = false } = {}) {
-  if (!fix) return '';
-  if (fix.kind === 'website' && fix.href) {
-    return `<a class="${cls}${quick ? ' is-quick' : ''}" href="${escapeHtml(fix.href)}" target="${WEBSITE_TAB_NAME}" data-open-website="todo">${escapeHtml(fix.label)} <span aria-hidden="true">↗</span></a>`;
-  }
-  return `<button type="button" class="${cls}${quick ? ' is-quick' : ''}" ${fixAttrs(fix)}>${escapeHtml(fix.label)}</button>`;
-}
-
-function fixAttrs(fix) {
-  return `data-fix="${escapeHtml(fix.kind || '')}"`
-    + (fix.bookId ? ` data-fix-book="${escapeHtml(fix.bookId)}"` : '')
-    + (fix.tab ? ` data-fix-tab="${escapeHtml(fix.tab)}"` : '')
-    + (fix.num ? ` data-fix-num="${escapeHtml(fix.num)}"` : '')
-    + (fix.section ? ` data-fix-section="${escapeHtml(fix.section)}"` : '');
-}
-
-/**
- * The one-tap extras on a signal: a quick action that does the thing right
- * here (file these receipts, reverse these sales), and — for a signal about
- * several orders — a line per order with its own button. Same data-only
- * buttons as the fix, so nothing typed can become code.
- */
-function signalExtrasHtml(sig, btnClass) {
-  const quick = sig.quick ? fixControlHtml(sig.quick, btnClass, { quick: true }) : '';
-  const items = (sig.items || []).length
-    ? `<ul class="signal-items">${sig.items.map(item => `<li>
-          <span>${escapeHtml(item.label)}</span>
-          ${item.quick ? `<button type="button" class="${btnClass} is-quick" ${fixAttrs(item.quick)}>${escapeHtml(item.quick.label)}</button>` : ''}
-        </li>`).join('')}</ul>`
-    : '';
-  return { quick, items };
-}
-
-/**
- * Every fix button on both surfaces, handled once. Delegated rather than bound
- * per render, because both panels are rebuilt wholesale on each repaint and
- * per-node listeners would accumulate.
- */
-document.addEventListener('click', (event) => {
-  const dismissBtn = event.target.closest?.('[data-dismiss-signal]');
-  if (dismissBtn) { dismissTodoSignal(dismissBtn.dataset.dismissSignal); return; }
-
-  const todoBtn = event.target.closest?.('[data-open-todo]');
-  const btn = todoBtn || event.target.closest?.('[data-fix]');
-  if (!btn) return;
-  // From the notifications window: count the message as seen and get the
-  // window out of the way of where the button leads.
-  if (btn.closest('#m-notifications')) {
-    if (btn.dataset.notifKind) reviewNotification(btn.dataset.notifKind);
-    closeM('notifications');
-  } else if (btn.dataset.notifKind) {
-    reviewNotification(btn.dataset.notifKind);
-  }
-  if (todoBtn) { openTodoItem(todoBtn.dataset.openTodo); return; }
-  const { fix, fixBook = '', fixTab = '', fixNum = '', fixSection = '' } = btn.dataset;
-  if (fix === 'retry-sync') { retrySyncNow(); return; }
-  // One invoice, or the Stripe payments waiting for a book: open the thing itself.
-  if (fix === 'invoice' && fixNum) { openInvoiceFromAlert(fixNum); return; }
-  if (fix === 'payments') { void window.openMoneyRecord?.({ to: 'payments' }); return; }
-  // Money work waiting: the bank check, or one year's Stripe fees.
-  if (fix === 'money' && fixTab) { void window.openMoneyRecord?.(fixNum ? { to: fixTab, year: fixNum } : { to: fixTab }); return; }
-  if (fix === 'tab' && fixTab) { switchTab(fixTab); return; }
-  if (fix === 'book' && fixBook) {
-    // switchBook first: switchTab alone cannot leave the all-books screen.
-    switchBook(fixBook);
-    if (fixTab) setTimeout(() => {
-      switchTab(fixTab);
-      // Land on the part of the tab the item is about, not its first section.
-      if (fixTab === 'consignment' && fixSection) {
-        setConSection(fixSection);
-        $(`${fixSection}-section`)?.scrollIntoView({ block: 'start', behavior: _prefersReducedMotion() ? 'auto' : 'smooth' });
-      }
-    }, 50);
-    return;
-  }
-  if (fix === 'edit-book' && fixBook) { openEditBookField(fixBook, fixTab); return; }
-  if (fix === 'taxcenter') {
-    switchTab('taxcenter');
-    if (fixTab) setTimeout(() => taxCentre.call('switchTaxCenterSubTab', fixTab), 50);
-    return;
-  }
-  // Named actions from the automations. A fixed list, so nothing a publisher
-  // types can ever choose what runs.
-  if (fix === 'action') runTodoAction(fixTab, { bookId: fixBook, num: fixNum });
+// The to-do list: what needs doing is in features/attention.js, where it shows in todo-screens.js, what its buttons do in
+// todo-actions.js, and the notification history in notifications-panel.js.
+startTodoScreens();
+startTodoActions();
+startNotifications();
+exposeToPage({
+  clearNotificationHistory, dismissNotification, openNotificationsPanel, openReviewInbox, restoreDismissedTodoSignals, reviewNotification,
+  setActivityFilter, toggleSidebarAlerts, undoMarkOrderSent,
 });
 
-export function refreshAttentionSurfaces() {
-  renderTodoTab();
-  renderOverviewRail();
-}
-// The website link's waiting orders and storage check feed the To-do list.
-if (typeof window !== 'undefined') window.addEventListener('website-link-todo', () => { try { refreshAttentionSurfaces(); } catch (_) { /* next render picks it up */ } });
-
-/** Tick one order off as sent, from the to-do list or the landing page. */
-function markOrderSentFromTodo(bookId, num) {
-  const row = (states[bookId]?.hist || []).find(h => h && h.num === num && h.chan === 'Website' && !h.voided);
-  if (!row) { showToast('That order is no longer in your ledger', 'warn'); return; }
-  if (row.shipped) { showToast(`${num} is already marked as sent`); refreshAttentionSurfaces(); return; }
-  row.shipped = true;
-  row.shippedDate = today();
-  saveState(bookId);
-  refreshAttentionSurfaces();
-  renderHist();
-  pushAppAlert({
-    id: 'order-marked-sent',
-    icon: '📦',
-    title: `${num} marked as sent`,
-    detail: `${row.shipName || 'The customer'}’s order won’t be flagged as waiting any more.`,
-    actionLabel: 'Undo',
-    action: ['undoMarkOrderSent', bookId, num],
-    log: false,
-  });
-}
-
-function undoMarkOrderSent(bookId, num) {
-  dismissAppAlert('order-marked-sent');
-  const row = (states[bookId]?.hist || []).find(h => h && h.num === num && h.chan === 'Website');
-  if (!row || !row.shipped) return;
-  delete row.shipped;
-  delete row.shippedDate;
-  saveState(bookId);
-  refreshAttentionSurfaces();
-  renderHist();
-  showToast(`${num} is back on the waiting list`);
-}
-window.undoMarkOrderSent = undoMarkOrderSent;
-
-// A printed-QR register sale whose payment the owner has now seen in Stripe.
-// One checkout can span several books, so every row with that number clears.
-function confirmPrintedQrArrived(num) {
-  if (!num) return;
-  let cleared = 0;
-  for (const [bookId, s] of Object.entries(states)) {
-    let touched = false;
-    for (const h of (s?.hist || [])) {
-      if (h.num === num && !h.qrConfirmed && String(h.notes || '').startsWith('Stripe QR (printed code')) {
-        h.qrConfirmed = true;
-        touched = true;
-        cleared++;
-      }
-    }
-    if (touched) saveState(bookId);
-  }
-  refreshAttentionSurfaces();
-  showToast(cleared ? '✓ Marked as paid' : 'Already marked as paid', 'ok');
-}
-
-function runTodoAction(name, { bookId = '', num = '' } = {}) {
-  if (name === 'mark-shipped') { markOrderSentFromTodo(bookId, num); return; }
-  // Receipts and labels the app found are reviewed one at a time in the review
-  // inbox; `num` says which kind to open it on.
-  if (name === 'review-inbox') { openReviewInbox({ filter: num === 'receipt' || num === 'label' ? num : 'all' }); return; }
-  if (name === 'file-ready-receipts' || name === 'receipt-inbox') { openReviewInbox({ filter: 'receipt' }); return; }
-  if (name === 'shop-boxes') { shopBoxes.call('openBox'); return; }
-  if (name === 'tax-done') { taxDatesFeature.module()?.markTaxDone(num); return; }
-  if (name === 'qr-arrived') { confirmPrintedQrArrived(num); return; }
-  if (name === 'sync-conflicts') { openSyncConflicts(); return; }
-  if (name === 'shipping-worklist') { openReviewInbox({ filter: 'label' }); return; }
-  // The website's books that aren't in this app yet, on the Website orders card.
-  if (name === 'website-shop-books') { openWebsiteShopBooks(); return; }
-  if (name === 'website-detail-diffs') { openWebsiteDetailDiffs(); return; }
-  if (name === 'reverse-sales') {
-    const refunds = readPendingRefundReversals();
-    const all = [...refunds, ...readStoredList(STORE_REVERSAL_PENDING_KEY).filter(item => item.full)];
-    if (!all.length) { showToast('Nothing left to reverse', 'ok'); return; }
-    const copies = all.reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
-    confirmDialog(
-      `Reverse ${all.length} refunded sale${all.length === 1 ? '' : 's'}?\n\nThis puts ${copies} cop${copies === 1 ? 'y' : 'ies'} back in stock and takes the sale${all.length === 1 ? '' : 's'} out of your earnings. You can undo it straight afterwards.`,
-      { title: 'Reverse refunded sales', okLabel: 'Reverse them' },
-    ).then(ok => {
-      if (!ok) return;
-      writePendingRefundReversals([]);
-      try { localStorage.setItem(STORE_REVERSAL_PENDING_KEY, '[]'); } catch (_) { /* storage blocked */ }
-      dismissAppAlert('stripe-refunds');
-      dismissAppAlert('store-reversals');
-      reverseSalesWithUndo(all, 'Refunded');
-      renderTodoTab();
-      renderOverviewRail();
-    });
-  }
-}
-
-/** One notification card. Tone follows the house amber/red/blue convention. */
-function notificationHtml(sig) {
-  const tone = sig.status === 'blocked' ? 'red' : sig.status === 'warn' ? 'amber' : 'blue';
-  // Every item leads somewhere: its own fix when it has one, otherwise its row
-  // in the to-do list, picked out, rather than the top of a long list.
-  const action = sig.fix ? fixControlHtml(sig.fix, 'notif-action') : openTodoItemButton(sig.id);
-  const extras = signalExtrasHtml(sig, 'notif-action');
-  return `<div class="notif-item tone-${tone}" data-signal="${escapeHtml(sig.id || '')}">
-      <span class="notif-ico" aria-hidden="true">${escapeHtml(sig.icon || '')}</span>
-      <div class="notif-body">
-        <div class="notif-source">From To-do list</div>
-        <div class="notif-title">${escapeHtml(sig.label || '')}</div>
-        <div class="notif-detail">${escapeHtml(sig.detail || '')}</div>
-        ${extras.items}
-        ${action || extras.quick ? `<div class="notif-meta">${extras.quick}${action}</div>` : ''}
-      </div>
-    </div>`;
-}
-
-/** The book-settings fields a to-do item can open straight onto. A fixed list: ids arrive as page data. */
-const EDIT_BOOK_FIELDS = { cost: 'nb-prod', print: 'nb-max', isbn: 'nb-isbn', paylink: 'nb-payment-link' };
-
-/** Open a book's settings with the missing field in view and ready to type in. */
-function openEditBookField(bookId, field) {
-  if (!BOOKS[bookId]) return;
-  openEditBookModal(bookId);
-  const input = $(EDIT_BOOK_FIELDS[field] || '');
-  if (!input) return;
-  // The field may be on another tab than the one the window opens at.
-  const tab = input.closest('[id^="book-panel-"]')?.id.replace('book-panel-', '');
-  if (tab) switchBookModalTab(tab);
-  setTimeout(() => {
-    input.scrollIntoView({ block: 'center', behavior: _prefersReducedMotion() ? 'auto' : 'smooth' });
-    try { input.focus({ preventScroll: true }); } catch (_) { input.focus(); }
-    if (typeof input.select === 'function' && (input.value === '—' || input.value === '0')) input.select();
-  }, 80);
-}
-
-/** A link straight to one item's row in the To-do tab. Data only: ids can hold text a publisher typed. */
-function openTodoItemButton(signalId, cls = 'notif-action') {
-  return `<button type="button" class="${cls}" data-open-todo="${escapeHtml(signalId || '')}">See it in your to-do list</button>`;
-}
-
-/**
- * Open the To-do tab on one item: scrolled into view and picked out for a
- * moment, so a link from a notification lands on the thing it was about
- * instead of the top of the list. Falls back to the list when the item has
- * since been dealt with.
- */
-function openTodoItem(signalId) {
-  switchTab('todo');
-  setTimeout(() => {
-    const row = [...document.querySelectorAll('#todo-groups .todo-row[data-signal]')]
-      .find(el => el.dataset.signal === signalId);
-    if (!row) { showToast('That one is already dealt with — here is the rest of your to-do list'); return; }
-    row.scrollIntoView({ block: 'center', behavior: _prefersReducedMotion() ? 'auto' : 'smooth' });
-    row.classList.add('is-spotlit');
-    setTimeout(() => row.classList.remove('is-spotlit'), 2400);
-  }, 60);
-}
-
-/** The landing page's card for everything waiting in the review inbox. */
-function reviewCardHtml(review) {
-  const tone = review.needsYou ? 'amber' : 'blue';
-  return `<div class="notif-item tone-${tone} notif-review">
-      <span class="notif-ico" aria-hidden="true">📥</span>
-      <div class="notif-body">
-        <div class="notif-source">Review inbox</div>
-        <div class="notif-title">${escapeHtml(review.headline)}</div>
-        <div class="notif-detail">${escapeHtml(review.detail)} Nothing goes into your books until you press a button.</div>
-        <div class="notif-meta"><button type="button" class="btn gold sm" ${on.click('openReviewInbox')}>Start reviewing</button></div>
-      </div>
-    </div>`;
-}
-
-/** One line of history. The amount keeps its own currency — never a total. */
-function activityHtml(ev) {
-  const toneClass = ev.tone === 'pos' ? ' is-pos' : ev.tone === 'neg' ? ' is-neg' : '';
-  const autoChip = ev.auto ? '<span class="activity-auto" title="Done by the app on its own">Automatic</span>' : '';
-  const amount = ev.amount
-    ? `<span class="activity-amt${toneClass} mono-num">${escapeHtml(ev.amount)}</span>`
-    : '';
-  const when = ev.timestamp ? webScanRelativeTime(ev.timestamp) : fmtD(ev.date);
-  return `<div class="activity-item">
-      <span class="activity-dot" aria-hidden="true">${escapeHtml(ev.icon || '')}</span>
-      <div class="activity-body">
-        <div class="activity-text">${autoChip}${escapeHtml(ev.text || '')}</div>
-        <div class="activity-side">${amount}<span class="activity-time mono-num">${escapeHtml(when)}</span></div>
-      </div>
-    </div>`;
-}
-
-/**
- * The count on every nav badge. Urgent only: a badge that counted the whole
- * to-do list would sit permanently at some large number and stop meaning
- * anything, which is the failure mode of every notification badge ever built.
- */
-/**
- * Anything newly urgent on the to-do list goes into the notification history
- * too, once, so that list is a complete record of what needed attention —
- * not only of the things some check happened to raise a pop-up for.
- */
-// Set once every book's records have arrived. Until then the to-do list is
-// judging half-loaded books, and what it finds is not news.
-let _attentionReady = false;
-
-function logNewlyUrgentSignals(result) {
-  // Nor before receipts have loaded: "none waiting" would clear away messages about ones that are.
-  if (!result || isAuthor() || !_attentionReady || !receipts.module()) return;
-  let changed = dropFalseStockNotifications(result.signals.map(sig => sig.id)) > 0;
-  // Work that has been dealt with clears its own message away.
-  const review = reviewQueueSnapshot().summary;
-  if (pruneResolvedNotifications({ signalIds: new Set(result.signals.map(sig => sig.id)), review })) changed = true;
-  if (changed) {
-    renderNotificationBell();
-    renderRailLatestNotifications();
-    if ($('m-notifications')?.style.display === 'flex') renderNotificationsPanel();
-  }
-  const { fresh, remember } = newlyUrgent(result.signals, readSeenUrgent());
-  writeSeenUrgent(remember);
-  if (!fresh.length) return;
-  fresh.slice(0, 5).forEach(sig => logNotification({
-    id: `todo:${sig.id}`,
-    icon: sig.icon || '⚠',
-    title: sig.label,
-    detail: sig.detail,
-    tone: sig.status === 'blocked' ? 'failed' : 'pending',
-    actionLabel: 'Open to-do',
-    action: ['switchTab', 'todo'],
-  }));
-  renderNotificationBell();
-  renderRailLatestNotifications();
-}
-
-function updateTodoBadge(result) {
-  logNewlyUrgentSignals(result);
-  const count = result ? result.urgent : 0;
-  document.querySelectorAll('.todo-nav-badge').forEach(el => {
-    el.textContent = count > 99 ? '99+' : String(count);
-    el.hidden = count === 0;
-  });
-  drawNeedsYou(result);
-  updateMoneyBadges();
-}
-function drawNeedsYou(result = visibleAttentionResult()) {
-  renderNeedsYou(result, { tab: visibleTabName(), hidden: isAuthor() || !isPublisherSession(), rowHtml: todoRowHtml, fixHtml: (fix, cls) => fixControlHtml(fix, cls) });
-}
-initNeedsYou(() => drawNeedsYou());
-
-// Counts beside Receipts and Stripe in the menu: the same numbers the To-do
-// list words ("4 bank charges need an answer"), so the two never disagree.
-// The phone's More sheet copies the menu, badges included.
-function updateMoneyBadges() {
-  if (!window.IS_PUBLISHER || isAuthor()) {
-    document.querySelectorAll('[data-money-badge]').forEach(el => { el.hidden = true; });
-    return;
-  }
-  const input = (() => { try { return automationTodoInput(); } catch (_) { return {}; } })();
-  const counts = {
-    receipts: Number(input.bankChargesToSort) || 0,
-    stripe: (Number(input.cardPaymentsToMatch) || 0) + (Array.isArray(input.stripeFeeYearsToFile) ? input.stripeFeeYearsToFile.length : 0),
-  };
-  document.querySelectorAll('[data-money-badge]').forEach(el => {
-    const n = counts[el.dataset.moneyBadge] || 0;
-    el.textContent = n > 99 ? '99+' : String(n);
-    el.hidden = n === 0;
-  });
-}
-
-// Which slice of "What's been happening" the rail shows: everything, or only
-// what the app did on its own this week. Remembered on this device.
-const ACTIVITY_FILTER_KEY = 'lm-activity-filter';
-let _activityFilter = (() => { try { return storageRead(ACTIVITY_FILTER_KEY) === 'auto' ? 'auto' : 'all'; } catch (_) { return 'all'; } })();
-
-function setActivityFilter(value) {
-  _activityFilter = value === 'auto' ? 'auto' : 'all';
-  try { localStorage.setItem(ACTIVITY_FILTER_KEY, _activityFilter); } catch (_) { /* storage blocked */ }
-  renderOverviewRail();
-}
-window.setActivityFilter = setActivityFilter;
-
-/** The landing page's right-hand rail: what needs doing, and what just happened. */
-function renderOverviewRail() {
-  if (isAuthor()) return;
-  const result = visibleAttentionResult();
-  updateTodoBadge(result);
-  renderReviewInboxButton();
-  renderNotificationBell();
-  renderRailLatestNotifications();
-
-  const notifHost = $('all-notifications');
-  if (notifHost) {
-    const urgent = result.signals.filter(isUrgent);
-    const shown = urgent.slice(0, RAIL_NOTIFICATION_LIMIT);
-    // Receipts and labels the app found are tasks too. They used to sit below
-    // this card, so a screen could say "Nothing needs you" directly above a
-    // receipt waiting to be filed. Now they are counted here, and led with.
-    const review = reviewQueueSnapshot().summary;
-    const attentionCount = urgent.length + (review.total ? 1 : 0);
-    notifHost.innerHTML = (review.total ? reviewCardHtml(review) : '') + shown.map(notificationHtml).join('');
-    if (!review.total && !shown.length) notifHost.innerHTML = `<div class="empty-state rail-empty">
-           <div class="e-icon" aria-hidden="true">✓</div>
-           <strong>Nothing needs you right now</strong>
-           <span>Stock, money owed and your connections all look healthy.</span>
-         </div>`;
-
-    const countEl = $('all-notif-count');
-    if (countEl) {
-      countEl.textContent = String(attentionCount);
-      countEl.hidden = attentionCount === 0;
-    }
-    const moreEl = $('all-notif-more');
-    if (moreEl) {
-      // Say what kind of "more" it is: more that need you, or only the
-      // calmer items. "1 more" under a count of 1 read as a contradiction.
-      const rest = result.total - shown.length;
-      const urgentLeft = urgent.length - shown.length;
-      moreEl.hidden = rest <= 0;
-      moreEl.textContent = urgentLeft > 0
-        ? `${urgentLeft} more ${urgentLeft === 1 ? 'needs' : 'need'} you · see all ${result.total} in your to-do list`
-        : `${rest} less urgent ${rest === 1 ? 'item' : 'items'} in your to-do list`;
-    }
-    // Permanent live region — only its TEXT changes, so screen readers keep it.
-    const statusEl = $('all-notif-status');
-    if (statusEl) {
-      statusEl.textContent = attentionCount
-        ? `${attentionCount} ${attentionCount === 1 ? 'thing needs' : 'things need'} your attention.`
-        : 'Nothing needs your attention.';
-    }
-  }
-
-  const activityHost = $('all-activity');
-  if (activityHost) {
-    const autoOnly = _activityFilter === 'auto';
-    document.querySelectorAll('[data-activity-filter]').forEach(btn => {
-      const on = btn.dataset.activityFilter === _activityFilter;
-      btn.classList.toggle('is-active', on);
-      btn.setAttribute('aria-pressed', String(on));
-    });
-    // "Done for you": everything the app did on its own in the last week — the
-    // quick weekly glance at what happened without anyone pressing a button.
-    const weekAgo = Date.now() - 7 * 86400000;
-    const feed = autoOnly
-      ? buildActivityFeed(attentionBooks(), states, { limit: 0, businessExpenses: TAX_CENTER.businessExpenses })
-        .filter(ev => ev.auto && ev.sortKey >= weekAgo).slice(0, 30)
-      : buildActivityFeed(attentionBooks(), states, { limit: RAIL_ACTIVITY_LIMIT, businessExpenses: TAX_CENTER.businessExpenses });
-    activityHost.innerHTML = feed.length
-      ? feed.map(activityHtml).join('')
-      : autoOnly
-        ? `<div class="empty-state rail-empty">
-             <div class="e-icon" aria-hidden="true">⚡</div>
-             <strong>Nothing done automatically this week</strong>
-             <span>Orders the app records and parcels it sees delivered will show up here.</span>
-           </div>`
-        : `<div class="empty-state rail-empty">
-           <div class="e-icon" aria-hidden="true">🕘</div>
-           <strong>Nothing has happened yet</strong>
-           <span>Sales, shipments and expenses will show up here as you record them.</span>
-         </div>`;
-  }
-}
-
-/** Keep the global Review inbox shortcut honest about the work waiting inside. */
-function renderReviewInboxButton() {
-  const btn = $('review-inbox-header-btn');
-  const badge = $('review-inbox-header-badge');
-  if (!btn || !badge) return;
-  const total = reviewQueueSnapshot().summary.total;
-  badge.textContent = total > 99 ? '99+' : String(total);
-  badge.hidden = total === 0;
-  const label = total
-    ? `Review inbox — ${total} item${total === 1 ? '' : 's'} waiting`
-    : 'Review inbox — nothing waiting';
-  btn.title = label;
-  btn.setAttribute('aria-label', label);
-  // The phone side menu's copy of the same shortcut.
-  const drawerBadge = $('more-sheet-review-badge');
-  if (drawerBadge) { drawerBadge.textContent = badge.textContent; drawerBadge.hidden = badge.hidden; }
-}
-
-// ── Notification history ───────────────────────────────────────────────────
-//
-// Every pop-up is also written to a short history (lib/notification-log.js),
-// so news the publisher missed — or dismissed — can be read again. The bell in
-// the sidebar counts what is unread; the panel lists it all; the rail shows
-// the latest few beside the to-do items.
-
-const RAIL_LATEST_LIMIT = 3;
-
-/**
- * What a logged message about receipts or labels should offer now.
- *
- * A message is a record of a moment ago; the work behind it may be finished, or
- * have grown. So its button is rebuilt from what is waiting right now: a
- * finished task says so instead of offering a button that leads nowhere, and an
- * open one always says how many are left and opens the review inbox.
- */
-function reviewTaskForNotification(item, review) {
-  const open = reviewTaskStillOpen(item.kind, review);
-  if (open === null) return null;
-  if (!open) return { done: true };
-  const isReceipt = item.kind === 'receipt-sweep' || item.kind === 'todo:orders-receipts';
-  const n = isReceipt ? review.receipts : review.labels;
-  const noun = isReceipt ? 'receipt' : 'label';
-  return { done: false, label: `Review ${n} ${noun}${n === 1 ? '' : 's'}`, action: ['openReviewInbox', { filter: noun }] };
-}
-
-/**
- * What a logged to-do message should offer now: the item's own fix while it is
- * still open (the same button the to-do list shows), a link to its row when it
- * has no fix, or "done" once it is gone — never a generic "Open to-do".
- */
-function todoActionForNotification(item, signals) {
-  if (!signals || !String(item.kind || '').startsWith('todo:')) return null;
-  const sig = signals.get(item.kind.slice(5));
-  if (!sig) return { done: true };
-  const kindAttr = ` data-notif-kind="${escapeHtml(item.kind)}"`;
-  const html = sig.fix ? fixControlHtml(sig.fix, 'notif-action') : openTodoItemButton(sig.id);
-  // Both builders open with `<a class=` or `<button type="button" class=`; tag
-  // the opening element so the click also marks this message as seen.
-  return { done: false, html: html.replace(/^<(a|button)\b/, `<$1${kindAttr}`) };
-}
-
-/** The open to-do items by id, for messages that point at one. */
-function openSignalsById(result = visibleAttentionResult()) {
-  return new Map(result.signals.map(sig => [sig.id, sig]));
-}
-
-function notificationLogItemHtml(item, review = { receipts: 0, labels: 0 }, signals = null) {
-  const tone = item.tone === 'pending' || item.tone === 'warn' ? 'amber' : item.tone === 'failed' ? 'red' : 'blue';
-  const when = webScanRelativeTime(new Date(item.at).toISOString()) || new Date(item.at).toLocaleString();
-  let task = reviewTaskForNotification(item, review);
-  // It closes the panel before it does what the message is about.
-  const button = (what, label) => `<button type="button" class="notif-action" ${on.click(['reviewNotification', item.kind], ['closeM', 'notifications'], ...callList(what))}>${escapeHtml(label)}</button>`;
-  let action = item.action && item.actionLabel ? button(item.action, item.actionLabel) : '';
-  if (task) {
-    action = task.done
-      ? '<span class="notif-done"><span aria-hidden="true">✓</span> All reviewed. Nothing left to do here.</span>'
-      : button(task.action, task.label);
-  } else {
-    const todo = todoActionForNotification(item, signals);
-    if (todo) {
-      action = todo.done
-        ? '<span class="notif-done"><span aria-hidden="true">✓</span> Done. Nothing left to do here.</span>'
-        : todo.html;
-      if (todo.done) task = { done: true };
-    }
-  }
-  return `<div class="notif-item tone-${task?.done ? 'blue' : tone}${item.read || task?.done ? '' : ' is-unread'}${task?.done ? ' is-done' : ''}">
-      <span class="notif-ico" aria-hidden="true">${escapeHtml(item.icon || '🔔')}</span>
-      <button type="button" class="notif-clear" data-uid="${escapeHtml(item.uid)}" ${on.click('dismissNotification', now('data.uid'))} title="Clear this notification" aria-label="Clear: ${escapeHtml(item.title)}">✕</button>
-      <div class="notif-body">
-        <div class="notif-source">From ${escapeHtml(notificationSource(item))}</div>
-        <div class="notif-title">${item.read ? '' : '<span class="notif-new-dot" aria-label="New"></span>'}${escapeHtml(item.title)}</div>
-        ${item.detail ? `<div class="notif-detail">${escapeHtml(item.detail)}</div>` : ''}
-        <div class="notif-meta"><span class="notif-when">${escapeHtml(when)}</span>${action}</div>
-      </div>
-    </div>`;
-}
-
-function renderNotificationBell() {
-  const unread = unreadNotificationCount();
-  // The same count on the installed app's icon, where the device shows one.
-  setAppIconBadge(unread);
-  document.querySelectorAll('.notif-unread-badge').forEach(el => {
-    el.textContent = unread > 99 ? '99+' : String(unread);
-    el.hidden = unread === 0;
-  });
-  const btn = $('notif-header-btn');
-  if (btn) {
-    const label = unread ? `Notifications — ${unread} new` : 'Notifications';
-    btn.title = label;
-    btn.setAttribute('aria-label', label);
-  }
-}
-
-function renderRailLatestNotifications() {
-  const wrap = $('all-notif-latest-wrap');
-  const host = $('all-notif-latest');
-  if (!wrap || !host) return;
-  const result = visibleAttentionResult();
-  const signals = openSignalsById(result);
-  // A to-do item already listed under "Needs you now" is not repeated here:
-  // the same words twice in one card read as two different problems.
-  // ⚡ Bolt Optimization: Replace chained .filter().slice().map() passes with an O(LIMIT) imperative loop to avoid O(N) traversal and intermediate arrays
-  const shownAbove = new Set();
-  for (const sig of result.signals) {
-    if (isUrgent(sig)) {
-      shownAbove.add(`todo:${sig.id}`);
-      if (shownAbove.size >= RAIL_NOTIFICATION_LIMIT) break;
-    }
-  }
-  // ⚡ Bolt Optimization: Replace chained .filter().slice() passes with an O(LIMIT) imperative loop to avoid O(N) traversal and intermediate arrays
-  const latest = [];
-  const log = readNotificationLog();
-  for (const item of log) {
-    if (!shownAbove.has(item.kind)) {
-      latest.push(item);
-      if (latest.length >= RAIL_LATEST_LIMIT) break;
-    }
-  }
-  wrap.hidden = !latest.length;
-  const review = reviewQueueSnapshot().summary;
-  host.innerHTML = latest.map(item => notificationLogItemHtml(item, review, signals)).join('');
-}
-
-function renderNotificationsPanel() {
-  const host = $('notif-log-list');
-  if (!host) return;
-  const list = readNotificationLog();
-  const review = reviewQueueSnapshot().summary;
-  if (!list.length) {
-    host.innerHTML = `<div class="empty-state rail-empty">
-        <div class="e-icon" aria-hidden="true">🔔</div>
-        <strong>No notifications yet</strong>
-        <span>When the app records an order, follows a parcel, files a receipt or needs you for something, it will be listed here.</span>
-      </div>`;
-    return;
-  }
-  const signals = openSignalsById();
-  let lastDay = '';
-  host.innerHTML = list.map(item => {
-    const day = notificationDayLabel(item.at);
-    const head = day !== lastDay ? `<div class="notif-log-day">${escapeHtml(day)}</div>` : '';
-    lastDay = day;
-    return head + notificationLogItemHtml(item, review, signals);
-  }).join('');
-}
-
-export function openNotificationsPanel() {
-  renderNotificationsPanel();
-  renderDeviceNotifySwitches();
-  openM('notifications');
-  // Tasks stay unread until the publisher opens their review destination.
-  markInformationalNotificationsRead();
-  renderNotificationBell();
-  renderRailLatestNotifications();
-}
-
-function reviewNotification(kind) {
-  markNotificationKindRead(kind);
-  renderNotificationBell();
-  renderRailLatestNotifications();
-}
-
-window.reviewNotification = reviewNotification;
-
-/** The ✕ on one message: clear just that one. */
-function dismissNotification(uid) {
-  if (!removeNotification(uid)) return;
-  renderNotificationBell();
-  renderRailLatestNotifications();
-  renderNotificationsPanel();
-}
-window.dismissNotification = dismissNotification;
-
-async function clearNotificationHistory() {
-  const ok = await confirmDialog('Clear the notification history on this device?\n\nNothing in your books changes — this only empties this list.', { title: 'Clear history', okLabel: 'Clear it' });
-  if (!ok) return;
-  clearNotificationLog();
-  renderNotificationsPanel();
-  renderNotificationBell();
-  renderRailLatestNotifications();
-}
-
-window.openNotificationsPanel = openNotificationsPanel;
-/** Resolves once every book's records have arrived (or after a while regardless). */
-function whenBooksLoaded(limitMs = 20000) {
-  if (_attentionReady) return Promise.resolve(true);
-  return new Promise(resolve => {
-    const started = Date.now();
-    const tick = setInterval(() => {
-      if (_attentionReady || Date.now() - started > limitMs) { clearInterval(tick); resolve(_attentionReady); }
-    }, 250);
-  });
-}
-
-/**
- * Go where a pressed phone/desktop notification points: the invoice that was
- * paid, the book an author paid for, the labels that filed themselves, or the
- * screen the news is about. It may have just reopened the app from closed, so
- * it waits for the books to load before looking anything up. With nowhere in
- * particular to go, it shows the list of what was said.
- */
-async function openNotificationTarget(target) {
-  await whenBooksLoaded();
-  if (isAuthor()) return;
-  if (!target) { openNotificationsPanel(); return; }
-  if (target.to === 'invoice') { openInvoiceFromAlert(target.id); return; }
-  if (target.to === 'labels') { shippingScreen.call('openShippingReconciliationFromAlert', null, target.source); return; }
-  if (target.to === 'book' && Object.prototype.hasOwnProperty.call(BOOKS, target.book)) switchBook(target.book);
-  switchTab(target.tab);
-}
-setDeviceNotifyOpener(openNotificationTarget);
-initDeviceNotify();
-window.openReviewInbox = openReviewInbox;
-window.clearNotificationHistory = clearNotificationHistory;
-window.onNotificationLogged = () => {
-  renderNotificationBell();
-  renderRailLatestNotifications();
-  if ($('m-notifications')?.style.display === 'flex') renderNotificationsPanel();
-  // New finds can arrive while the inbox is open; keep its list honest.
-  if (reviewInboxIsOpen()) renderReviewInbox();
-};
-
-/** One row of the To-do tab. */
-function todoRowHtml(sig) {
-  const tone = sig.status === 'blocked' ? 'red' : sig.status === 'warn' ? 'amber' : 'gray';
-  const action = sig.fix ? fixControlHtml(sig.fix, 'btn sm ghost todo-fix') : '';
-  // The signal's id can embed a book id, which is free text a publisher typed
-  // into the Add-book form and may contain a quote — exactly why fixAttrs
-  // above carries its destination as data rather than a JS-string argument.
-  // The same reasoning applies here: escapeHtml() only protects the ATTRIBUTE,
-  // so the id travels as a data-attribute for the delegated handler to read,
-  // never spliced into an onclick string.
-  const extras = signalExtrasHtml(sig, 'btn sm todo-fix');
-  return `<div class="todo-row tone-${tone}" data-signal="${escapeHtml(sig.id || '')}">
-      <span class="todo-ico" aria-hidden="true">${escapeHtml(sig.icon || '')}</span>
-      <div class="todo-copy">
-        <div class="todo-label">${escapeHtml(sig.label || '')}</div>
-        <div class="todo-detail">${escapeHtml(sig.detail || '')}</div>
-        ${extras.items}
-      </div>
-      <div class="todo-row-actions">
-        ${extras.quick}
-        ${action}
-        <button type="button" class="todo-dismiss" data-dismiss-signal="${escapeHtml(sig.id || '')}" title="Not relevant — dismiss" aria-label="Dismiss: ${escapeHtml(sig.label || 'this item')}">✕</button>
-      </div>
-    </div>`;
-}
-
-/** The To-do tab: every signal, grouped, with the urgent ones first in each group. */
-function renderTodoTab() {
-  if (isAuthor()) return;
-  const host = $('todo-groups');
-  if (!host) return;
-
-  const result = visibleAttentionResult();
-  updateTodoBadge(result);
-
-  const chip = $('todo-total-chip');
-  if (chip) chip.textContent = result.total === 0 ? 'All clear' : `${result.total} to do`;
-  const statusEl = $('todo-status');
-  if (statusEl) {
-    statusEl.textContent = result.total === 0
-      ? 'Your to-do list is empty.'
-      : `${result.total} ${result.total === 1 ? 'item' : 'items'} on your to-do list, ${result.urgent} needing attention soon.`;
-  }
-
-  const hiddenNote = result.hiddenCount
-    ? `<p class="todo-hidden">${result.hiddenCount} ${result.hiddenCount === 1 ? 'item is' : 'items are'} dismissed.
-         <button type="button" class="btn ghost sm" ${on.click('restoreDismissedTodoSignals')}>Show them again</button></p>`
-    : '';
-
-  if (!result.total) {
-    host.innerHTML = `<div class="empty-state sys-empty">
-        <div class="e-icon" aria-hidden="true">✅</div>
-        <strong>You're all caught up</strong>
-        <span>Every book has its details filled in, nobody owes you money, and your connections are working. Anything new will appear here on its own.</span>
-      </div>${hiddenNote}`;
-    return;
-  }
-
-  host.innerHTML = todoBoardHtml(result, SIGNAL_GROUPS, GROUP_LABELS, todoRowHtml) + hiddenNote;
-}
 
 // ── BOOK CONTEXT BANNERS
 export function updateContextBanners() {
@@ -6406,7 +5367,7 @@ const TAB_RENDERERS = {
 
 // Read from the DOM rather than tracked in a variable, so it cannot drift from
 // the panel the user is actually looking at.
-function visibleTabName() {
+export function visibleTabName() {
   const panel = document.querySelector('.tab-panel.active');
   return panel && panel.id.startsWith('tab-') ? panel.id.slice(4) : '';
 }
@@ -6446,7 +5407,7 @@ function scheduleTodoBadgeRefresh() {
   if (isAuthor() || _todoBadgeTimer) return;
   _todoBadgeTimer = setTimeout(() => {
     _todoBadgeTimer = null;
-    try { updateTodoBadge(visibleAttentionResult()); } catch (e) { console.warn('[todo badge] refresh failed', e); }
+    try { updateTodoBadge(); } catch (e) { console.warn('[todo badge] refresh failed', e); }
   }, 400);
 }
 
@@ -11233,7 +10194,6 @@ function exposePageFunctions() {
     toggleCurrentBookView, updateProfileTabs, selectProfileTab, switchBook,
     switchTab, updateHeader, updateAllOverview, renderCustomersStat, channelColor,
     renderChannelAnalytics, selectAllChCurrency, setChChannelFilter, clearChChannelFilter, setChBookSort, setChBookSearch, renderOverviewRail, renderTodoTab, updateContextBanners,
-    restoreDismissedTodoSignals, toggleSidebarAlerts,
     openWebPage, openBookConsignment, toggleConGroup, toggleConGrouping, toggleAllConGroups, setConStatusFilter, onConSearchInput, clearConSearch, clearConSearchAndFilter, renderConsignmentTable,
     heldGrossOf, recognizedRevenueOf,
     updateDash, getProfitTiersHtml, getRevenueProgressHtml, getOwedCardDetails,

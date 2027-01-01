@@ -1,7 +1,8 @@
 // Tax reminders: the dates that apply to this shop, on Today, in To-do and on
 // Tax Centre › Year end › Overview. Loaded once the books have arrived, so the
 // To-do list asks it for what is due. The rules are in src/lib/tax-dates.js.
-import { TAX_CENTER, isAuthor, refreshAttentionSurfaces, showToast, today } from '../main.js';
+import { TAX_CENTER, isAuthor, showToast, today } from '../main.js';
+import { refreshAttentionSurfaces } from './todo-screens.js';
 import { authorSlips } from './author-slips.js';
 import { stockWorthAt } from './stock-count.js';
 import { saveTaxCenter } from './tax-records.js';

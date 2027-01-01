@@ -5,8 +5,9 @@
 // Statuses are read from what the other screens already show (the key cards'
 // pills, the Sheet badge), so this list can never disagree with them.
 import {
-  $, TAX_CENTER, _cloudStatusCache, cloudServicesScreen, isAuthor, openNotificationsPanel, sheetsTab, sheetsUrl, switchTab
+  $, TAX_CENTER, _cloudStatusCache, cloudServicesScreen, isAuthor, sheetsTab, sheetsUrl, switchTab
 } from '../main.js';
+import { openNotificationsPanel } from './notifications-panel.js';
 import { TEST_PROFILE_ACTIVE } from '../test-profile-boot.js';
 import { BOOK_LIST } from '../core/store.js';
 import { stopUsingBigCartel } from './bigcartel.js';

@@ -1,5 +1,7 @@
 // The tidying steps (tidy.js), through the same functions as the buttons in the Tax Centre, on Receipts and on To-do.
-import { TAX_CENTER, hiddenTodoCount, restoreDismissedTodoSignals } from '../../main.js';
+import { TAX_CENTER } from '../../main.js';
+import { hiddenTodoCount } from '../../features/attention.js';
+import { restoreDismissedTodoSignals } from '../../features/todo-actions.js';
 import { checkSteps } from '../../features/ledger-checks.js';
 import { sweepStripeFees } from '../../features/stripe-fees.js';
 import { getReconStripeKey } from '../../features/stripe-payments.js';
