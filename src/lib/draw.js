@@ -13,24 +13,40 @@ const FIELDS = 'input, select, textarea';
 /** A row is replaced whole: its "Details" button and labels (src/lib/phone-layout.js) are made from all of its cells. */
 const WHOLE = new Set(['TR', 'INPUT', 'SELECT', 'TEXTAREA', 'svg']);
 
-let keepTyped = false;
+let following = false;
 
 /**
- * Redraw a page nobody asked to see redrawn: another device sold a copy. What is being typed or ticked stays.
+ * Redraw a page nobody asked to see redrawn: another device sold a copy. A fold somebody opened stays open, and a part of
+ * the page where somebody is filling something in is left until they are done: the rest of a form (the rate beside an
+ * amount in dollars) goes with what they have picked so far.
  * @param {() => void} render
  */
 export function refreshing(render) {
-  const before = keepTyped;
-  keepTyped = true;
-  try { render(); } finally { keepTyped = before; }
+  const before = following;
+  following = true;
+  try { render(); } finally { following = before; }
 }
+
+/** Fields a person has typed in or changed. Code that fills one in says nothing. @type {WeakSet<EventTarget>} */
+const touched = new WeakSet();
+if (typeof document !== 'undefined') {
+  for (const type of ['input', 'change']) document.addEventListener(type, ({ target }) => { if (target) touched.add(target); }, true);
+}
+
+const asDrawn = (/** @type {any} */ field) => {
+  if (field.type === 'checkbox' || field.type === 'radio') return field.checked === field.defaultChecked;
+  if (field.tagName !== 'SELECT') return field.value === field.defaultValue;
+  const chosen = [...field.options].findLastIndex((option) => option.defaultSelected);
+  return field.selectedIndex === Math.max(0, chosen);
+};
+
+const beingFilledIn = (/** @type {Element} */ el) => [...el.querySelectorAll(FIELDS)].some((field) => touched.has(field) && !asDrawn(field));
 
 /** @param {any} field what it holds now, beyond its markup */
 const held = (field) => (field.type === 'checkbox' || field.type === 'radio' ? field.checked
   : field.type === 'file' ? field.files.length : field.tagName === 'SELECT' ? field.selectedIndex : field.value);
 
 function sameFields(/** @type {any} */ now, /** @type {any} */ next) {
-  if (keepTyped) return true;
   if (now.matches(FIELDS)) return held(now) === held(next);
   const a = now.querySelectorAll(FIELDS);
   const b = next.querySelectorAll(FIELDS);
@@ -62,15 +78,12 @@ function same(/** @type {any} */ now, /** @type {any} */ next) {
   return alike && (now.nodeType !== 1 || sameFields(now, next));
 }
 
-/** Somebody is in the middle of typing in there. */
-const beingTyped = (/** @type {any} */ node) => {
-  const at = /** @type {any} */ (node.ownerDocument.activeElement);
-  return keepTyped && node.contains(at) && at.matches(FIELDS) && at.value !== (at.defaultValue ?? at.value);
-};
-
 /** The same box with something else in it, so only the inside needs drawing. */
-const sameBox = (/** @type {any} */ now, /** @type {any} */ next) => now.nodeType === 1 && now.nodeName === next.nodeName
-  && !WHOLE.has(now.nodeName) && now.cloneNode(false).isEqualNode(next.cloneNode(false));
+function sameBox(/** @type {any} */ now, /** @type {any} */ next) {
+  if (now.nodeType !== 1 || now.nodeName !== next.nodeName || WHOLE.has(now.nodeName)) return false;
+  if (following && now.nodeName === 'DETAILS') next.open = now.open;
+  return now.cloneNode(false).isEqualNode(next.cloneNode(false));
+}
 
 /** @param {Element} el @param {Element} next */
 function drawInside(el, next) {
@@ -85,7 +98,6 @@ function drawInside(el, next) {
   for (let i = start; i < Math.max(wasEnd, willEnd); i++) {
     const now = i < wasEnd ? was[i] : null;
     const then = i < willEnd ? will[i] : null;
-    if (now && beingTyped(now) && !(then && sameBox(now, then))) continue;
     if (!then) now?.remove();
     else if (!now) el.insertBefore(then, after);
     else if (same(now, then)) continue;
@@ -103,6 +115,7 @@ let aside;
  */
 export function draw(el, html) {
   if (!el.firstElementChild || el.namespaceURI !== 'http://www.w3.org/1999/xhtml') { el.innerHTML = html; return; }
+  if (following && beingFilledIn(el)) return;
   aside ??= document.implementation.createHTMLDocument('');
   const next = aside.importNode(el, false);
   next.innerHTML = html;

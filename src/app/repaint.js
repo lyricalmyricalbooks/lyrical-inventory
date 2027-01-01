@@ -3,6 +3,7 @@ import { bookNetScreen } from '../core/lazy-screens.js';
 import { visibleTabName } from '../core/navigation.js';
 import { isAuthor } from '../core/session.js';
 import { activeBook, onBookEvent } from '../core/store.js';
+import { refreshing } from '../lib/draw.js';
 import { guardScreen } from '../lib/guarded-screen.js';
 import { updateAllOverview } from '../features/all-books.js';
 import { refreshAppSwitch } from '../features/app-switch.js';
@@ -116,9 +117,10 @@ export function renderCurrent() {
 // have to remember the sheet sync and the header.
 //
 // The header counts, the To-do badge, the needs-you line and the app
-// switcher's count sit outside every tab, so they repaint on any change to the
-// book on screen. The tab itself is left to its own render: repainting it
-// under someone typing into one of its forms would wipe what they typed.
+// switcher's count sit outside every tab. They and the page that is showing
+// follow any change to the book on screen, whoever made it: a screen that
+// changes a book does not have to know which others show it. What somebody is
+// typing or has opened stays (refreshing, in lib/draw.js).
 let _chromeScheduled = false;
 
 function scheduleChromeRefresh() {
@@ -136,10 +138,12 @@ function scheduleChromeRefresh() {
 
 function wireBookEvents() {
   onBookEvent('book-changed', ({ bookId }) => {
+    // The revenue worked out before the change: without this it stayed on the page until something else drew it all.
+    _revMemo.clear();
     // Expenses and artist payments reach the Google Sheet whichever device
     // changed them; the sheet gets the difference.
     scheduleMoneyOutSheetSync(bookId);
-    if (activeBook === bookId || activeBook === 'all') scheduleChromeRefresh();
+    if (activeBook === bookId || activeBook === 'all') { scheduleChromeRefresh(); scheduleRender(); }
   });
 }
 
@@ -148,7 +152,7 @@ let _renderScheduled = false;
 export function scheduleRender() {
   if (_renderScheduled) return;
   _renderScheduled = true;
-  const run = () => { _renderScheduled = false; renderCurrent(); };
+  const run = () => { _renderScheduled = false; refreshing(renderCurrent); };
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
   else setTimeout(run, 16);
 }

@@ -61,23 +61,35 @@ describe('what is made again', () => {
     expect(document.activeElement.id).toBe('t');
   });
 
-  test('but not when the page is only following a change from elsewhere', () => {
+  test('but a page that is only following a change waits while somebody is filling it in', () => {
     draw(box, '<input id="t" value=""><p>1</p>');
-    document.getElementById('t').value = 'typed';
+    const field = document.getElementById('t');
+    field.value = 'typed';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
     refreshing(() => draw(box, '<input id="t" value=""><p>2</p>'));
+    expect(box.textContent).toBe('1');
     expect(document.getElementById('t').value).toBe('typed');
-    expect(box.textContent).toBe('2');
+    // Done: what they asked for is drawn, and the page follows again.
+    draw(box, '<input id="t" value=""><p>2</p>');
+    refreshing(() => draw(box, '<input id="t" value=""><p>3</p>'));
+    expect(box.textContent).toBe('3');
+    expect(document.getElementById('t').value).toBe('');
   });
 
-  test('and a field somebody is typing in is left alone even when it would be drawn differently', () => {
-    draw(box, '<div><input id="t" value="1"> of 5</div>');
-    const field = document.getElementById('t');
-    field.focus();
-    field.value = '12';
-    refreshing(() => draw(box, '<div><input id="t" value="2"> of 4</div>'));
-    expect(document.getElementById('t')).toBe(field);
-    expect(field.value).toBe('12');
-    expect(box.textContent).toBe(' of 4');
+  test('a field the app filled in itself does not hold the page up', () => {
+    draw(box, '<select id="s"><option>a</option><option>b</option></select><p>1</p>');
+    document.getElementById('s').value = 'b';
+    refreshing(() => draw(box, '<select id="s"><option>a</option><option>b</option></select><p>2</p>'));
+    expect(box.querySelector('p').textContent).toBe('2');
+  });
+
+  test('and a fold somebody opened stays open', () => {
+    const page = (n) => `<details><summary>More</summary>${n}</details>`;
+    draw(box, page(1));
+    box.querySelector('details').open = true;
+    refreshing(() => draw(box, page(2)));
+    expect(box.querySelector('details').open).toBe(true);
+    expect(box.textContent).toBe('More2');
   });
 
   test('a button somebody disabled, or an opened fold, goes back too', () => {
