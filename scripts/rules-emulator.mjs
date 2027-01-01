@@ -6,7 +6,7 @@
 // CI runs it when a rules file or this script changes (job `rules` in .github/workflows/ci.yml). It needs Java:
 //   npm run test:rules
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { deleteDoc, doc, getDoc, setDoc, setLogLevel, updateDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, documentId, getCountFromServer, getDoc, query, setDoc, setLogLevel, updateDoc, where } from 'firebase/firestore';
 import { get, ref, set } from 'firebase/database';
 import { deleteObject, getBytes, ref as fileRef, uploadString } from 'firebase/storage';
 import { readFileSync } from 'node:fs';
@@ -42,6 +42,8 @@ function as(ctx) {
   const fs = ctx.firestore(), db = ctx.database(), files = ctx.storage();
   return {
     read: p => getDoc(doc(fs, p)),
+    // How the Storage check asks whether the new storage has a record (firebase.js _fbReadOldExtras).
+    count: async (kind, id) => (await getCountFromServer(query(collection(fs, kind), where(documentId(), '==', id)))).data().count,
     write: (p, data) => setDoc(doc(fs, p), data),
     change: (p, data) => updateDoc(doc(fs, p), data),
     remove: p => deleteDoc(doc(fs, p)),
@@ -97,6 +99,15 @@ for (const [who, them] of Object.entries(strangers)) {
   await cannot(`${who} adding a receipt`, them.upload('receipts/b1/new.pdf'));
   await cannot(`${who} deleting a receipt`, them.removeFile('receipts/b1/r.pdf'));
 }
+
+// ── The Storage check's server count: right answer for the publisher, nothing for an author ──
+for (const [kind, id, n] of [['settings', 'taxCenter', 1], ['settings', 'neverSaved', 0], ['backups', 'x', 1], ['backups', 'gone', 0]]) {
+  await check(`the publisher counting ${kind}/${id} should get ${n}`, async () => {
+    const count = await publisher.count(kind, id);
+    if (count !== n) throw new Error(`got ${count}`);
+  });
+}
+await cannot('an author counting a backup', author.count('backups', 'x'));
 
 // ── An author: their own book, and the few settings its screens need ────────
 await can('an author reading their own book', author.read('books/b1/data/ledger'));

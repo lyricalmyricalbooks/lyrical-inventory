@@ -2,7 +2,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebas
 import { getDatabase, ref, set, onValue, get, push, remove } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
 import { getAuth, signInWithPopup, reauthenticateWithPopup, GoogleAuthProvider, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import { getStorage, ref as sRef, uploadBytesResumable, getDownloadURL } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js";
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, setDoc, getDoc, getDocs, getDocFromServer, getDocsFromServer, getDocFromCache, getDocsFromCache, collection, onSnapshot, deleteDoc, writeBatch, runTransaction, query, where, limit, deleteField } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, setDoc, getDoc, getDocs, getDocFromServer, getDocsFromServer, getDocFromCache, getDocsFromCache, collection, onSnapshot, deleteDoc, writeBatch, runTransaction, query, where, limit, deleteField, documentId, getCountFromServer } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 import { getFunctions, httpsCallable, connectFunctionsEmulator } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-functions.js";
 import { receiptDuplicate } from './lib/receipt-finder.js';
 import { ALL_PARTS, LIST_PARTS, assembleParts, emptyPart, splitState, stitchState, mergePart, mergeSettingDoc, mergeStoresOwed, partsToCompare, stableStringify } from './lib/merge-state.js';
@@ -1543,16 +1543,14 @@ window._fbDeleteBackupSnapshot = async (id) => {
 window._fbReadOldExtras = async (bookIds) => {
   await modeFlagsSettled();
   if (!window._useFirestoreGlobal()) return null;
-  const inCacheOrServer = async (r) => {
-    // A record this device already holds needs no download to know it exists.
-    try { if ((await getDocFromCache(r)).exists()) return true; } catch (_) { /* not on this device */ }
-    return (await getDocFromServer(r)).exists();
-  };
+  // Counted on the server: it ignores this device's copies and saves still
+  // waiting to upload, and downloads no record.
+  const onServer = async (kind, id) => (await getCountFromServer(query(collection(fs, kind), where(documentId(), '==', id)))).data().count > 0;
   return findOldOnly({
     bookIds,
     // Every old record carries its save time: ask for that, not the record.
     oldHas: async (kind, id) => (await get(ref(db, `lyrical/${kind}/${id}/ts`))).exists(),
-    newHas: (kind, id) => inCacheOrServer(doc(fs, kind, id)),
+    newHas: onServer,
     backupIds: async () => {
       const list = await window._fbLoadSettings('systemBackups', { strict: true });
       return (Array.isArray(list) ? list : []).map(b => b && b.id).filter(Boolean);
