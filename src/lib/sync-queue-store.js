@@ -76,7 +76,7 @@ function isValidItem(item) {
  *   if the copy fails the original is left where it is rather than destroyed.
  *
  * @param {Storage|null|undefined} storage
- * @returns {{queue: Array<{bookId: string, state: object, ts?: number}>,
+ * @returns {{queue: Array<any>,
  *            discarded: boolean, droppedCount: number, backedUp: boolean,
  *            unavailable: boolean}}
  */
@@ -133,7 +133,7 @@ export function loadSyncQueue(storage, key = SYNC_QUEUE_KEY) {
  *
  * @param {Storage|null|undefined} storage
  * @param {Array} queue
- * @returns {{ok: true} | {ok: false, reason: 'quota'|'unavailable'|'error', error?: unknown}}
+ * @returns {{ok: boolean, reason?: 'quota'|'unavailable'|'error', error?: unknown}}
  */
 export function persistSyncQueue(storage, queue, key = SYNC_QUEUE_KEY) {
   if (!storage) return { ok: false, reason: 'unavailable' };
@@ -271,7 +271,7 @@ export function isOrphanQueueKey(storage, key, myTabId, now = Date.now(), staleM
  * stores them under its own key, then calls releaseOrphanKeys — so a failed
  * write leaves them where they were instead of in memory only. Never throws.
  *
- * @returns {{items: object[], keys: string[]}}
+ * @returns {{items: any[], keys: string[]}}
  */
 export function readOrphanQueues(storage, myTabId, now = Date.now()) {
   const keys = findOrphanQueueKeys(storage, myTabId, now);

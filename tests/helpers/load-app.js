@@ -202,6 +202,8 @@ export async function loadApp({ books = [makeBook()], states: initialStates = {}
 
   const app = {
     main,
+    /** core/waiting-changes.js: the changes this tab still has to send. */
+    waiting: await import('../../src/core/waiting-changes.js'),
     window,
     cloud,
     logs,

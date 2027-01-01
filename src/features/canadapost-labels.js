@@ -1028,7 +1028,7 @@ async function voidCanadaPostLabelAction(pin, { asked = false } = {}) {
   try {
     if (!isSim) {
       const useVoid = context.shipmentStatus === 'created';
-      showToast(useVoid ? 'Voiding un-transmitted Canada Post label…' : 'Submitting refund request to Canada Post…', 'info');
+      showToast(useVoid ? 'Voiding un-transmitted Canada Post label…' : 'Submitting refund request to Canada Post…');
       if (useVoid) {
         await voidCanadaPostShipment({
           shipmentId,

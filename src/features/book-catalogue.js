@@ -1,9 +1,10 @@
 // The list of books in Settings › Catalogue, and the changes made to it from outside the book form: a detail taken from the
 // website, a book the assistant adds, and removing one.
 import {
-  $, DEFAULT_BOOKS, buildBookSwitcher, catalogLoadFailed, deletedDefaultIds, forgetBookSync, isTestBook, renderCurrent,
-  saveCatalogWithDeletions, saveState, showToast, switchBook, syncCatalog,
+  $, DEFAULT_BOOKS, buildBookSwitcher, catalogLoadFailed, deletedDefaultIds, isTestBook, renderCurrent,
+  saveCatalogWithDeletions, showToast, switchBook, syncCatalog,
 } from '../main.js';
+import { forgetBookSync, saveState } from '../core/book-saves.js';
 import { BOOKS, BOOK_LIST, activeBook, defaultState, refreshBookList, states } from '../core/store.js';
 import { coverHtml } from './bento.js';
 import { persistProductionCosts } from './book-payments.js';

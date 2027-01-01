@@ -29,7 +29,7 @@ export const MAX_SYNC_CONFLICTS = 50;
 // ── WHAT COUNTS AS A REAL CONFLICT ──────────────────────────────────────────
 //
 // The merge compares whole rows, including fields the app recomputes from the
-// rows themselves after every merge (recomputeAfters() in main.js, which
+// rows themselves after every merge (recomputeAfters() in core/recompute.js, which
 // window._normalizeMergedState runs on the merged state before it is saved).
 // A difference confined to those fields is not an edit anybody made — it is
 // the two devices having done the arithmetic over different sets of rows, and
@@ -233,6 +233,8 @@ const sameConflict = (e, bookId, c) =>
  * identical conflict already on file (same record, same set-aside version —
  * a retried save reporting it twice) is refreshed rather than duplicated.
  *
+ * @param {Storage | null} storage
+ * @param {{ bookId?: string, bookTitle?: string, cur?: string, conflicts?: any[], now?: number }} [found]
  * @returns {{ added: object[], entries: object[], unsaved?: number }} what was recorded, the full stored list,
  *   and how many conflicts could not be stored (device storage full)
  */

@@ -173,13 +173,13 @@ describe('two tabs on one device', () => {
     localStorage.setItem('lm-sync-queue:gone', JSON.stringify([leftover]));
     localStorage.setItem(SYNC_TAB_PREFIX + 'gone', String(Date.now() - 10 * 60_000));
 
-    await app.main.adoptOrphanedSyncChanges();
+    await app.waiting.adoptOrphanedSyncChanges();
     expect(localStorage.getItem('lm-sync-queue:gone')).toBeNull();
     await vi.waitFor(() => expect(app.queued()).toHaveLength(0));
     expect(app.cloud.savesFor(B).map(s => s.state.hist[0].num)).toEqual(['FROM-OTHER-TAB']);
 
     // Running again finds nothing more to send.
-    await app.main.adoptOrphanedSyncChanges();
+    await app.waiting.adoptOrphanedSyncChanges();
     await app.settle(10);
     expect(app.cloud.savesFor(B)).toHaveLength(1);
   });
@@ -187,7 +187,7 @@ describe('two tabs on one device', () => {
   it('leaves a live tab\'s changes to that tab', async () => {
     localStorage.setItem('lm-sync-queue:alive', JSON.stringify([{ bookId: B, ts: 1, base: {}, qid: 'alive-1', state: state(B) }]));
     localStorage.setItem(SYNC_TAB_PREFIX + 'alive', String(Date.now()));
-    await app.main.adoptOrphanedSyncChanges();
+    await app.waiting.adoptOrphanedSyncChanges();
     await app.settle(10);
     expect(localStorage.getItem('lm-sync-queue:alive')).not.toBeNull();
     expect(app.cloud.savesFor(B)).toHaveLength(0);

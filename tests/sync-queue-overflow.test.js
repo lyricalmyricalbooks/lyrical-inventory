@@ -79,7 +79,7 @@ describe('a full phone', () => {
     try {
       app.setOnline(true);
       await app.settle(20);
-      expect(app.main.syncQueue).toHaveLength(1);
+      expect(app.waiting.syncQueue).toHaveLength(1);
       expect(app.cloud.savesFor(A)).toHaveLength(0);
     } finally {
       idb.failReads = false;
@@ -99,7 +99,7 @@ describe('a full phone', () => {
     const [queue] = [...overflow().values()];
     expect(queue[0].state.hist[0].num).toBe('S-1');
     expect(app.toast()).not.toMatch(/could be lost/);
-    expect(app.main._syncQueueHeldInMemory).toBe(false);
+    expect(app.waiting._syncQueueHeldInMemory).toBe(false);
 
     Storage.prototype.setItem = realSetItem;
     app.setOnline(true);
@@ -134,11 +134,11 @@ describe('a full phone', () => {
     const leftover = { bookId: A, ts: 1, base: {}, qid: 'gone-1', state: { ...app.main.states[A], hist: [{ ...SALE, num: 'FROM-FULL-PHONE' }] } };
     overflow().set('lm-sync-queue:gone', [leftover]);
     localStorage.setItem(SYNC_TAB_PREFIX + 'gone', String(Date.now() - 10 * 60_000));
-    await app.main.adoptOverflowSyncChanges();
+    await app.waiting.adoptOverflowSyncChanges();
     await vi.waitFor(() => expect(app.queued()).toHaveLength(0));
     expect(overflow().has('lm-sync-queue:gone')).toBe(false);
     expect(app.cloud.savesFor(A).map(s => s.state.hist[0].num)).toEqual(['FROM-FULL-PHONE']);
-    await app.main.adoptOverflowSyncChanges();
+    await app.waiting.adoptOverflowSyncChanges();
     await app.settle(10);
     expect(app.cloud.savesFor(A)).toHaveLength(1);
   });
@@ -146,7 +146,7 @@ describe('a full phone', () => {
   it('leaves a live tab\'s IndexedDB queue to that tab', async () => {
     overflow().set('lm-sync-queue:alive', [{ bookId: A, ts: 1, base: {}, qid: 'alive-1', state: app.main.states[A] }]);
     localStorage.setItem(SYNC_TAB_PREFIX + 'alive', String(Date.now()));
-    await app.main.adoptOverflowSyncChanges();
+    await app.waiting.adoptOverflowSyncChanges();
     await app.settle(10);
     expect(overflow().has('lm-sync-queue:alive')).toBe(true);
     expect(app.cloud.savesFor(A)).toHaveLength(0);
@@ -161,7 +161,7 @@ describe('a full phone', () => {
     app.main.states[A].hist.unshift({ ...SALE, num: 'S-2' });
     await app.main.saveState(A);
     await vi.waitFor(() => expect(app.toast()).toMatch(/could be lost/));
-    expect(app.main._syncQueueHeldInMemory).toBe(true);
+    expect(app.waiting._syncQueueHeldInMemory).toBe(true);
     idb.failWrites = false;
     Storage.prototype.setItem = realSetItem;
     app.setOnline(true);

@@ -86,6 +86,7 @@ export async function switchDeviceNotify(kind, on) {
 /**
  * What a switch does when pressed, from any copy of it: switch, say what
  * happened through `say` (the app's toast), and repaint every copy.
+ * @param {string} kind @param {boolean} on @param {(msg: string, type?: 'ok' | 'warn' | 'err', ms?: number) => void} [say]
  */
 export async function toggleDeviceNotify(kind, on, say = () => {}) {
   const result = await switchDeviceNotify(kind, on);

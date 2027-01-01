@@ -137,10 +137,13 @@ const MAIN_IMPORT_BUDGET = {
   'review-inbox.js': 3,
   // Set at extraction, when the to-do list and the notification history left main.js. They import one way: todo-actions >
   // todo-screens > notifications-panel > attention, which works out what needs doing.
-  'attention.js': 9,
+  'attention.js': 7,
   'notifications-panel.js': 4,
   'todo-screens.js': 6,
-  'todo-actions.js': 11,
+  'todo-actions.js': 8,
+  // What the app says about saving: main.js hands it the few drawings it needs as it starts.
+  'sync-status.js': 0,
+  'sync-review.js': 3,
   // Set at creation. The website link writes website orders into the ledger
   // through the same five calls a hand-entered sale and a void use
   // (writeOrderToLedger, voidHistEntry, unvoidHistEntry, recomputeAfters,

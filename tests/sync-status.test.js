@@ -9,6 +9,8 @@ import { readStyles } from './helpers/styles.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const mainJs = readFileSync(join(root, 'src/main.js'), 'utf8');
+const statusJs = readFileSync(join(root, 'src/features/sync-status.js'), 'utf8');
+const savesJs = readFileSync(join(root, 'src/core/book-saves.js'), 'utf8');
 const indexHtml = readFileSync(join(root, 'index.html'), 'utf8');
 const systemCss = readStyles();
 
@@ -188,28 +190,29 @@ describe('describeSyncStatus — copy quality', () => {
 
 describe('wiring', () => {
   it('reflects a dropped connection immediately, not at the next save', () => {
-    expect(mainJs).toMatch(/addEventListener\('offline'/);
+    expect(statusJs).toMatch(/addEventListener\('offline'/);
   });
 
   it('renders the chip on boot so a reload while offline still warns', () => {
-    expect(mainJs).toMatch(/initStickyOffset\(\);[\s\S]{0,400}?renderSyncChip\(\);/);
+    expect(mainJs).toMatch(/initStickyOffset\(\);[\s\S]{0,400}?startSyncStatus\(/);
+    expect(statusJs).toMatch(/export function startSyncStatus\([\s\S]*?\n {2}renderSyncChip\(\);\n\}/);
   });
 
   it('stamps a confirmed cloud write so "Last upload" can be measured', () => {
-    expect(mainJs).toContain('function markCloudSynced');
+    expect(savesJs).toContain('function markCloudSynced');
     // Both write paths — the direct save and the queue drain — must stamp.
-    expect(mainJs.match(/markCloudSynced\(\)/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
+    expect(savesJs.match(/markCloudSynced\(\)/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
   });
 
   it('clears the retry flag once the queue drains', () => {
-    expect(mainJs).toContain('_syncRetrying = false');
-    expect(mainJs).toContain('_syncRetrying = true');
+    expect(savesJs).toContain('_syncRetrying = false');
+    expect(savesJs).toContain('_syncRetrying = true');
   });
 
   it('exposes the retry handler the chip button calls by name', () => {
     expect(indexHtml).toContain(`data-action='["retrySyncNow"]'`);
-    expect(mainJs).toContain('function retrySyncNow');
-    expect(mainJs).toMatch(/renderSyncChip,\s*retrySyncNow,/);
+    expect(savesJs).toContain('function retrySyncNow');
+    expect(statusJs).toMatch(/exposeToPage\(\{ retrySyncNow \}\)/);
   });
 
   it('ships the chip markup with a polite live region', () => {

@@ -358,7 +358,7 @@ describe('review screen markup', () => {
 
 describe('wiring', () => {
   const indexHtml = readFileSync(join(root, 'index.html'), 'utf8');
-  const mainJs = readFileSync(join(root, 'src/main.js'), 'utf8');
+  const reviewJs = readFileSync(join(root, 'src/features/sync-review.js'), 'utf8');
 
   it('has the dialog, its permanent live region, and the Backups card', () => {
     document.body.innerHTML = indexHtml.slice(indexHtml.indexOf('<div class="overlay" id="m-sync-conflicts"'), indexHtml.indexOf('<div class="sheets-setup"', indexHtml.indexOf('id="tab-backups"')));
@@ -370,8 +370,8 @@ describe('wiring', () => {
   });
 
   it('hands its functions to the page and restores through the same recompute as a merge', () => {
-    expect(mainJs).toMatch(/exposeToPage\(\{ openSyncConflicts, keepSyncConflict, restoreSyncConflict/);
-    const fn = mainJs.slice(mainJs.indexOf('async function restoreSyncConflict'), mainJs.indexOf('// Another tab on this device recorded'));
+    expect(reviewJs).toMatch(/exposeToPage\(\{ openSyncConflicts, keepSyncConflict, restoreSyncConflict/);
+    const fn = reviewJs.slice(reviewJs.indexOf('async function restoreSyncConflict'), reviewJs.indexOf('// Another tab on this device recorded'));
     expect(fn).toContain('confirmDialog(');
     expect(fn).not.toMatch(/window\.confirm|\bconfirm\(/);
     expect(fn.indexOf('applyConflictRestore(')).toBeLessThan(fn.indexOf('recomputeAfters('));

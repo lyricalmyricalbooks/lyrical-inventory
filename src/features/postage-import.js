@@ -321,7 +321,7 @@ async function findShippoReceipts(btn) {
     }
   } catch (e) {
     console.warn('Finding Shippo receipts failed', e);
-    showToast('Couldn’t save the Shippo receipts — nothing was changed. Try again.', 'error');
+    showToast('Couldn’t save the Shippo receipts — nothing was changed. Try again.', 'err');
   } finally {
     // The re-render may already have replaced the link; restoring a detached one is harmless.
     if (btn) { btn.disabled = false; delete btn.dataset.busy; btn.textContent = label; }

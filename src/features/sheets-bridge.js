@@ -19,17 +19,16 @@
 import {
   $,
   EXPECTED_SCRIPT_VERSION,
-  bookInSyncWithCloud,
   checkSheetsVersion,
   isAuthor,
   isTestBook,
   isTestBookId,
   notifyUrl,
-  saveState,
   sheetsUrl,
   showToast,
   today,
 } from '../main.js';
+import { bookInSyncWithCloud, saveState } from '../core/book-saves.js';
 import { BOOKS, states, activeBook, getBook } from '../core/store.js';
 import { shippingPurchaseRowPayload } from './shipping-orders.js';
 import { confirmDialog } from '../lib/modal.js';
