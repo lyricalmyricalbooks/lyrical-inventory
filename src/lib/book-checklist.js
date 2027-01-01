@@ -115,5 +115,7 @@ export function bookSteps({ book, hist, booknet, linked, money }) {
 export function checklistView(steps) {
   const shown = steps.filter((s) => s.state !== 'skip'), done = shown.filter((s) => s.state === 'done').length;
   const todo = shown.filter((s) => s.state === 'todo');
-  return { steps, shown, done, total: shown.length, todo, next: todo[0] || null, finished: done === shown.length, says: `${done} of ${shown.length} done` };
+  // A check that failed waits for a press too ("Try again"); one still being looked up has nothing to press.
+  const next = todo[0] || shown.find((s) => s.state === 'check' && s.press) || null;
+  return { steps, shown, done, total: shown.length, todo, next, finished: done === shown.length, says: `${done} of ${shown.length} done` };
 }

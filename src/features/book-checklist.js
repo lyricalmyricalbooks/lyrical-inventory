@@ -51,7 +51,7 @@ export function bookChecklist(id) {
   const view = checklistView(bookSteps({ book, hist: states[id]?.hist, booknet: bookNetKnown(id), linked, money: cad }));
   if (view.finished) { finish(id); return null; }
   // Everything known is done and the rest is still being looked up: it may be finished, so nothing is shown yet.
-  return view.todo.length ? view : null;
+  return view.next ? view : null;
 }
 /** Can this book have a list it isn't showing? @param {string | null} id */
 export const canShowChecklist = (id) => { const book = ofBook(id); return !!book && !!window.IS_PUBLISHER && !isAuthor() && !isTestBook(book) && !checklistOn(book); };

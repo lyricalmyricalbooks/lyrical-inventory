@@ -50,6 +50,15 @@ beforeEach(async () => { const s = fresh(); await app.resetBook('harbour', s.har
 afterAll(() => { phone?.stop(); });
 
 describe('every screen', () => {
+  it('lets a step be left out while its answer hasn’t come', async () => {
+    const { bookChecklist, showChecklist } = await import('../src/features/book-checklist.js');
+    await showChecklist('harbour');
+    expect(bookChecklist('harbour').steps.find((s) => s.id === 'website').state).toBe('check');
+    await open('book', 'harbour'); window.openPhoneSheet('checklist', 'harbour'); await wait(60);
+    await press('Website', sheet());
+    await press('Not for this book', sheet()); await wait(100);
+    expect(app.main.BOOKS.harbour.checklist.skip).toEqual(['website']);
+  });
   it('opens the form for a copy given away, not the sale form', async () => {
     const form = document.getElementById('tab-manual');
     window.setManualMode('sale');

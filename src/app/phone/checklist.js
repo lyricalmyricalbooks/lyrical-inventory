@@ -57,10 +57,10 @@ const enough = (id, s) => (Number(states[id]?.stock) || 0) >= s.left;
 /** @param {string} id @param {Step} s */
 function foot(id, s) {
   if (s.state === 'skip') return btn(`Bring back ${esc(s.name)}`, on.click('phoneStepBack', id, s.id), 'k full');
-  if (s.state === 'check') return s.press ? btn(esc(s.press), tool('checklist-do', id, s.id), 'k full') : '';
-  const main = s.id === 'library' ? btn(`I sent ${many(s.left, 'copy', 'copies')}`, on.click('phoneLibrarySent', id, s.left), 'k full', !enough(id, s))
-    : s.websiteBookId ? `<a class="b k full" href="${esc(websiteBookUrl(s.websiteBookId))}" target="lm-website-admin" rel="noopener">Open its page</a>`
-      : btn(DO[s.id], s.id === 'isbn' ? tool('edit-book', id, 'isbn') : s.id === 'press' ? tool('give-copy', id) : tool('checklist-do', id, s.id), 'k full');
+  const main = s.state === 'check' ? (s.press ? btn(esc(s.press), tool('checklist-do', id, s.id), 'k full') : '')
+    : s.id === 'library' ? btn(`I sent ${many(s.left, 'copy', 'copies')}`, on.click('phoneLibrarySent', id, s.left), 'k full', !enough(id, s))
+      : s.websiteBookId ? `<a class="b k full" href="${esc(websiteBookUrl(s.websiteBookId))}" target="lm-website-admin" rel="noopener">Open its page</a>`
+        : btn(DO[s.id], s.id === 'isbn' ? tool('edit-book', id, 'isbn') : s.id === 'press' ? tool('give-copy', id) : tool('checklist-do', id, s.id), 'k full');
   return `<div class="stack">${main}${btn('Not for this book', on.click('phoneStepSkip', id, s.id), 'i full')}</div>`;
 }
 

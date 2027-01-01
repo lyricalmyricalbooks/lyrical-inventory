@@ -59,6 +59,7 @@ describe('each step', () => {
     const hist = [gift(2, 'Library and Archives Canada'), gift(1, 'Quill')];
     expect(checklistView(steps({ hist })).finished).toBe(true);
     expect(checklistView(steps({ hist, linked: null }))).toMatchObject({ finished: false, next: null });
+    expect(checklistView(steps({ hist, booknet: { state: 'failed' } }))).toMatchObject({ finished: false, next: { id: 'booknet', press: 'Try again' } });
     expect([{}, { checklist: { on: false } }, { checklist: { on: true, finished: '2027-01-01' } }].some(checklistOn)).toBe(false);
   });
 });
