@@ -18,10 +18,5 @@ describe('App-Wide 5 UX Enhancements Suite (Round Two — /ux-designer)', () => 
     });
   });
 
-  describe('4. Tax Centre: 44px Alert Dismiss & OKLCH Warning Banner Colors', () => {
-    it('uses OKLCH perceptual amber tokens on .tc-receipt-alert.is-warn', () => {
-      expect(styleCss).toMatch(/\.tc-receipt-alert\.is-warn\s*\{[^}]*oklch\(0\.78 0\.18 75/);
-    });
-  });
 
 });

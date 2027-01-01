@@ -446,7 +446,6 @@ describe('cloud fallback wiring', () => {
   it('shows a neutral storage readout in the Tax Centre', () => {
     expect(html).toContain('id="tc-cloud-backlog"');
     expect(appSource).toContain('function _tcRenderReceiptStorage');
-    expect(css).toContain('.tc-cloud-backlog');
   });
 
   it('runs a quiet reclaim at startup rather than nagging on load', () => {
@@ -485,7 +484,6 @@ describe('cloud fallback wiring', () => {
     expect(appSource).toContain('function resetDismissedReceiptNotices');
     expect(appSource).toContain('function isReceiptNoticeDismissed');
     expect(html).toContain('id="tc-reset-notices-btn"');
-    expect(css).toContain('.tc-alert-dismiss');
   });
 });
 

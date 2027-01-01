@@ -250,7 +250,7 @@ describe('a wrongly-flagged row can be made to go away for good', () => {
   });
 
   it('is only offered on a row an automated source found', () => {
-    expect(appSource).toContain("(r._fromSweep || r._inboxId) ? `<button class=\"btn sm\" type=\"button\" title=\"Discard this receipt");
+    expect(appSource).toContain("(r._fromSweep || r._inboxId) ? `<button class=\"mp-link erd-drop\" type=\"button\"");
   });
 });
 
@@ -282,6 +282,6 @@ describe('health, boot, and the Check now button', () => {
   });
 
   it('marks the Receipts screen when the receipt scan stops answering', () => {
-    expect(indexContent.match(/data-health-badge="receipt-scan"/g)).toHaveLength(1);
+    expect(indexContent.match(/data-health-badge="receipt-scan"/g)).toHaveLength(2);
   });
 });

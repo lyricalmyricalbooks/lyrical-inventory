@@ -130,6 +130,7 @@ async function reconUpdateDefaults(id, grouped = false, reset = false, retry = f
   button.disabled = false; // Invalid/missing values are explained on Record.
   if (!(rate > 0) || !Number.isFinite(rate)) {
     status.textContent = `Couldn’t get the exchange rate for ${p.date}. Check your connection and retry, or type one under “Rate and order number”. `;
+    /** @type {HTMLDetailsElement | null} */ (input.closest('details.sp-order'))?.toggleAttribute('open', true);
     const again = document.createElement('button');
     again.type = 'button';
     again.className = 'btn tag sm';

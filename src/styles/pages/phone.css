@@ -224,7 +224,7 @@
 .ph .two-sums > .card + .card { margin-top: 0; }
 .ph .two-sums :is(span, small) { font-size: 14px; color: var(--second); }
 .ph .two-sums b { margin-top: 12px; font-size: var(--ph-f25); line-height: 1.1; letter-spacing: -.02em; overflow-wrap: anywhere; }
-.ph .mp-tile { --os-r-tile: var(--r-big); }
+.ph .mp-tile { border-radius: var(--r-big); }
 .ph .grid { display: flex; flex-wrap: wrap; margin: 0 -5px; }
 .ph .tile { width: calc(50% - 10px); margin: 0 5px 10px; background: var(--tile); border-radius: var(--r-card); position: relative; overflow: hidden; }
 .ph .tile .pho { display: block; width: 100%; height: 132px; object-fit: cover; }
