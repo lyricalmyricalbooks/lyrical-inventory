@@ -180,7 +180,11 @@ export function saveBox(key) {
     const like = s.parts[0].st;
     // A book the shop hasn't carried before: the shop's details go along, so its first box has somewhere to go.
     const e = changeBook(bookId, 'Copies sent to a shop', () => {
-      if (!st) st = addShop(bookId, { ...pickFields(like), name: s.name, rate: Number(like.rate) });
+      if (!st) {
+        st = addShop(bookId, { ...pickFields(like), name: s.name, rate: Number(like.rate) });
+        // The money it sells in goes along too, unless that is the book's own.
+        if (like.currency && like.currency !== codeOf(bookId)) st.currency = like.currency;
+      }
       return shipToStore(bookId, st.id, { qty, rate: Number(st.rate), date: today() });
     }).result;
     done.push({ bookId, e }); n += qty;

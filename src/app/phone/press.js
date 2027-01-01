@@ -202,9 +202,9 @@ export function phoneCharge(method, printedQr = false) {
   document.getElementById('toast')?.classList.remove('show');
   go(hashOf('sold'), true);
 }
-export async function phoneUndoSale() {
+export const phoneUndoSale = () => alone('undo-sale', async () => {
   if (await takeBackLast()) { go(hashOf('charge'), true); say('Taken back. The books are in the basket again.'); } else redraw();
-}
+});
 /** @param {string} num */
 export function phoneVoidSale(num) { closeSheet(() => { void Promise.resolve(takeBack(num)).then(redraw); }); }
 
