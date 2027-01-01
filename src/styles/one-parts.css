@@ -1,0 +1,397 @@
+/* One set of parts: page, tiles, filters, table, form, pop-up, question, menu, empty page, notice, loading. This file is the
+   same, byte for byte, in both repositories (inventory: src/styles/one-parts.css, website: src/app/admin/look/one-parts.css).
+   Change it in both together. Each app writes the same markup with its own small drawing code (src/lib/parts.js here,
+   riso/parts.tsx on the website). Values come from one-style.css. A page places a part; it never restyles one.
+   A part looks at the room it has (@container), not at the window, so it is right in a side panel and on a phone too. */
+.pt-page { container: pt / inline-size; display: grid; gap: var(--os-gap); min-width: 0; color: var(--os-ink); font: var(--os-body) }
+.pt-page > * { min-width: 0 }
+
+/* the top: a name, one line, one black button */
+.pt-head { display: flex; align-items: flex-end; gap: 16px 24px; margin-bottom: 8px }
+.pt-head > div:first-child { flex: 1; min-width: 0 }
+.pt-head h1 { margin: 0; font: var(--os-title); letter-spacing: -.035em; text-wrap: balance }
+.pt-head p { margin: 8px 0 0; max-width: 62ch; font: 400 15px/1.45 var(--os-font); color: var(--os-muted); text-wrap: pretty }
+.pt-acts { display: flex; flex: none; gap: 8px }
+
+/* buttons: black is the one next step, the rest are quiet */
+.pt-btn { --pt-on: var(--os-tile); display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 8px; min-height: var(--os-control); margin: 0; padding: 0 18px; border: 0; border-radius: var(--os-r-pill); background: var(--pt-on); color: var(--os-ink); font: var(--os-button); white-space: nowrap; cursor: pointer }
+.pt-btn svg { flex: none; width: 17px; height: 17px }
+.pt-btn:hover { background: var(--os-hover) }
+:is(.pt-list, .pt-popup, .pt-empty, .pt-notice) .pt-btn { --pt-on: var(--os-inset) }
+:is(.pt-list, .pt-popup, .pt-empty, .pt-notice) .pt-btn:hover { background: var(--os-line) }
+.pt-btn.is-main.is-main.is-main { background: var(--os-ink); color: var(--os-on-ink) }
+.pt-btn.is-main.is-main.is-main:hover { background: var(--os-ink-hover) }
+.pt-btn.is-danger { color: var(--os-text-bad) }
+.pt-btn.is-main.is-main.is-main.is-danger { background: var(--os-text-bad) }
+.pt-btn.is-main.is-main.is-main.is-danger:hover { background: color-mix(in srgb, var(--os-text-bad) 86%, black) }
+:is([data-rp-appearance="dark"], [data-theme="dark"]) .pt-btn.is-main.is-main.is-main.is-danger { background: var(--os-red); color: var(--os-text-bad) }
+.pt-btn:is(.is-open, :has(+ .pt-menu:popover-open)) { background: var(--os-ink); color: var(--os-on-ink) }
+.pt-btn:disabled:not(.is-busy):is(.pt-btn, .is-main.is-main.is-main) { background: var(--os-line); color: var(--os-muted); opacity: .7; cursor: not-allowed }
+.pt-btn.is-busy { opacity: .5 }
+.pt-btn.is-busy { cursor: progress }
+.pt-btn.is-busy::before { content: ""; width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: pt-turn .8s linear infinite }
+
+/* an icon in a soft square: the only place the pastels appear beside tiles that wait */
+.pt-ic { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: var(--os-r-field); background: var(--os-inset); color: var(--os-on-colour) }
+.pt-ic svg { width: 20px; height: 20px }
+.pt-ic.is-mint { background: var(--os-mint) }
+.pt-ic.is-sky { background: var(--os-sky) }
+.pt-ic.is-lilac { background: var(--os-lilac) }
+.pt-ic.is-apricot { background: var(--os-apricot) }
+
+/* a book, by its cover: the shop's own picture, or its colour with the title on it. It keeps its colour at night */
+.pt-cover { --pt-book: var(--os-mint); position: relative; display: flex; flex: none; flex-direction: column; justify-content: space-between; gap: 6px; width: 64px; aspect-ratio: 2 / 3; padding: 9px 6px 8px 11px; overflow: hidden; border-radius: var(--os-r-cover); background: linear-gradient(90deg, rgb(0 0 0 / .12) 5px, transparent 5px) var(--pt-book); color: var(--pt-book-ink); text-align: left; object-fit: cover }
+.pt-page, .pt-popup, .pt-menu { --os-r-cover: 3px 8px 8px 3px; --pt-r-mini: 3px 5px 5px 3px; --pt-r-bar: 6px 6px 3px 3px; --pt-r-stamp: 6px; --pt-book-ink: var(--os-on-colour) }
+.pt-cover.is-sky { --pt-book: var(--os-sky) }
+.pt-cover.is-lilac { --pt-book: var(--os-lilac) }
+.pt-cover.is-apricot { --pt-book: var(--os-apricot) }
+.pt-cover b { font: 700 12.5px/1.15 var(--os-font); letter-spacing: -.02em }
+.pt-cover small { overflow: hidden; font: 500 8px/1.2 var(--os-font); text-overflow: ellipsis; white-space: nowrap }
+.pt-cover.is-small { width: 30px; padding: 0; border-radius: var(--pt-r-mini); background-image: linear-gradient(90deg, rgb(0 0 0 / .12) 3px, transparent 3px) }
+.pt-cover.is-small > * { display: none }
+.pt-cover.is-large { width: 108px; padding: 14px 10px 12px 18px }
+.pt-cover.is-large b { font-size: 16px }
+.pt-cover.is-large small { font-size: 12.5px }
+img.pt-cover.pt-cover { padding: 0 }
+/* on a ground of its own colour the drawn cover goes dark, so it still stands out */
+:is(.pt-band, .pt-tile.is-book, .pt-popup-book) .pt-cover:not(img) { --pt-book: var(--os-rail); background-image: linear-gradient(90deg, rgb(255 255 255 / .16) 6px, transparent 6px); color: var(--os-rail-ink) }
+:is([data-rp-appearance="dark"], [data-theme="dark"]) :is(.pt-page, .pt-popup, .pt-menu) { --pt-book-ink: var(--os-on-ink) }
+:is([data-rp-appearance="dark"], [data-theme="dark"]) .pt-cover { background-color: oklch(from var(--pt-book) .84 .085 h) }
+:is([data-rp-appearance="dark"], [data-theme="dark"]) :is(.pt-band, .pt-tile.is-book, .pt-popup-book) .pt-cover:not(img) { background-color: var(--os-rail) }
+.pt-cover.is-small:not(img)::before { content: ""; position: absolute; inset: 8px 7px auto 8px; height: 3px; border-radius: var(--os-r-pill); background: currentColor; box-shadow: -2px 6px 0 -.5px currentColor, 0 26px 0 -1px currentColor; opacity: .5 }
+.pt-stack { display: flex; flex: none }
+.pt-list .pt-stack { width: 66px }
+.pt-stack .pt-cover + .pt-cover { margin-left: -12px }
+.pt-stack .pt-cover { box-shadow: 0 0 0 2px var(--os-tile) }
+.pt-stack.is-big { gap: 8px }
+.pt-stack.is-big .pt-cover { width: 64px; border-radius: var(--os-r-cover); box-shadow: none }
+.pt-stack.is-big .pt-cover + .pt-cover { margin-left: 0 }
+
+/* the one thing that waits: what it is about, drawn, and what to press. The page's black button lives here while it is up */
+.pt-job { display: grid; grid-template: "say side" 1fr "acts side" auto / minmax(0, 1fr) auto; gap: 20px 8px; min-height: 392px; padding: 28px; overflow: hidden; border-radius: var(--os-r-tile); background: var(--os-apricot); color: var(--os-on-colour) }
+.pt-job-say { grid-area: say }
+.pt-job-say strong { display: block; font: 700 48px/1 var(--os-font); letter-spacing: -.05em; font-variant-numeric: tabular-nums }
+.pt-job-say h2 { margin: 12px 0 0; font: 600 19px/1.3 var(--os-font); letter-spacing: -.02em; text-wrap: balance }
+.pt-job-say p { margin: 4px 0 0; max-width: 30ch; font: 400 15px/1.45 var(--os-font); color: inherit; text-wrap: pretty }
+.pt-job-acts { display: flex; flex-wrap: wrap; grid-area: acts; gap: 8px }
+.pt-job-acts .pt-btn:not(.is-main) { background: color-mix(in srgb, var(--os-tile) 62%, transparent) }
+.pt-job-acts .pt-btn:not(.is-main):hover { background: var(--os-tile) }
+.pt-papers { display: flex; grid-area: side; align-items: center; filter: drop-shadow(0 5px 9px rgb(0 0 0 / .13)) }
+.pt-paper { --pt-edge: conic-gradient(from -45deg at bottom, transparent, black 1deg 89deg, transparent 90deg) bottom / 16px 9px repeat-x, linear-gradient(black, black) top / 100% calc(100% - 8px) no-repeat; display: flex; flex-direction: column; gap: 9px; width: 158px; height: 240px; padding: 18px 16px 26px; background: var(--os-tile); color: var(--os-ink); mask: var(--pt-edge); rotate: -3deg }
+.pt-paper + .pt-paper { margin-left: -26px; rotate: 4deg; translate: 0 22px }
+.pt-paper b { font: 600 15px/1.2 var(--os-font); letter-spacing: -.02em }
+.pt-paper i { flex: none; width: var(--w, 90%); height: 5px; border-radius: var(--os-r-pill); background: var(--os-line); opacity: .6 }
+.pt-paper span { align-self: flex-start; padding: 4px 9px; border: 2px solid var(--os-text-bad); border-radius: var(--pt-r-stamp); color: var(--os-text-bad); font: 700 12.5px/1.1 var(--os-font); rotate: -5deg }
+.pt-paper em { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--os-line); font: 700 19px/1.1 var(--os-font); letter-spacing: -.03em; font-variant-numeric: tabular-nums }
+
+/* a book's own page: its colour across the top, its cover standing on it */
+.pt-band { display: flex; align-items: center; gap: 24px; padding: 20px 24px 20px 20px; border-radius: var(--os-r-tile); background: var(--os-mint); color: var(--os-on-colour) }
+.pt-band > div:nth-child(2) { flex: 1; min-width: 0 }
+.pt-band h1 { margin: 0; font: var(--os-title); letter-spacing: -.035em; text-wrap: balance }
+.pt-band p { margin: 8px 0 0; font: 400 15px/1.45 var(--os-font); color: inherit }
+.pt-band .pt-btn:not(.is-main) { background: color-mix(in srgb, var(--os-tile) 62%, transparent) }
+.pt-band .pt-btn:not(.is-main):hover { background: var(--os-tile) }
+:is(.pt-band, .pt-tile, .pt-empty).is-mint { background: var(--os-mint) }
+:is(.pt-band, .pt-tile, .pt-empty).is-sky { background: var(--os-sky) }
+:is(.pt-band, .pt-tile, .pt-empty).is-lilac { background: var(--os-lilac) }
+:is(.pt-band, .pt-tile, .pt-empty).is-apricot { background: var(--os-apricot) }
+
+/* figures, four at most. Apricot says "this waits for you"; one dark tile may hold the figure that tells the story */
+.pt-tiles { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: var(--os-gap) }
+.pt-tile { display: grid; grid-template: "label icon" 1fr "value icon" auto "sub icon" auto / minmax(0, 1fr) auto; gap: 4px 12px; min-height: 168px; padding: 22px; border-radius: var(--os-r-tile); background: var(--os-tile) }
+.pt-tile > :is(.pt-ic, .pt-cover) { grid-area: icon }
+.pt-tile > .pt-cover { align-self: end }
+.pt-tile-label { grid-area: label; font: 500 14px/1.35 var(--os-font) }
+.pt-tile-value { grid-area: value; font: var(--os-number); letter-spacing: -.045em; font-variant-numeric: tabular-nums }
+.pt-tile-value.is-long { font-size: 24px; line-height: 1.15; letter-spacing: -.03em; text-wrap: balance }
+.pt-tile-sub { grid-area: sub; min-height: 18px; font: var(--os-small); color: var(--os-muted) }
+.pt-tile.is-waiting { background: var(--os-apricot); color: var(--os-on-colour) }
+.pt-tile:is(.is-waiting, .is-book) .pt-tile-sub { color: inherit }
+.pt-tile.is-book { color: var(--os-on-colour) }
+.pt-tile.is-waiting .pt-ic { background: color-mix(in srgb, var(--os-tile) 62%, transparent); color: var(--os-ink) }
+.pt-tile.is-strong { grid-column: span 2; grid-template: "label bars" 1fr "value bars" auto "sub bars" auto / auto minmax(0, 1fr); column-gap: 32px; background: var(--os-rail); color: var(--os-rail-ink) }
+.pt-tile.is-strong .pt-tile-sub { color: var(--os-rail-text) }
+.pt-months { display: grid; grid-area: bars; grid-template-rows: minmax(0, 1fr) auto; gap: 7px; min-width: 0 }
+.pt-bars { --pt-bar: var(--os-mint); display: flex; align-items: flex-end; gap: 6px; min-width: 0 }
+:is([data-rp-appearance="dark"], [data-theme="dark"]) .pt-bars { --pt-bar: var(--os-text-good) }
+.pt-bars i { flex: 1; min-height: 4px; height: calc(var(--at) * 1%); border-radius: var(--pt-r-bar); background: color-mix(in srgb, var(--pt-bar) 42%, transparent) }
+.pt-bars i.is-best { background: var(--pt-bar) }
+.pt-months small { display: flex; justify-content: space-between; font: var(--os-small); color: var(--os-rail-text) }
+
+/* beside the thing that waits, the figures stand in a column */
+.pt-lead { display: grid; grid-template-columns: minmax(0, 1.72fr) minmax(0, 1fr); gap: var(--os-gap) }
+.pt-lead > .pt-tiles { grid-auto-flow: row; grid-auto-rows: 1fr }
+.pt-lead .pt-tile.is-strong { grid-column: auto; column-gap: 18px }
+.pt-lead .pt-bars { gap: 3px }
+
+/* how far along: 17 of 42 */
+.pt-meter { display: grid; gap: 7px; min-width: 132px; font: var(--os-small); color: var(--os-muted); font-variant-numeric: tabular-nums }
+.pt-meter b { font-weight: 600; color: var(--os-ink) }
+.pt-meter i { display: block; height: 7px; overflow: hidden; border-radius: var(--os-r-pill); background: var(--os-inset) }
+.pt-meter i::before { content: ""; display: block; width: calc(var(--at) * 1%); height: 100%; border-radius: inherit; background: var(--os-ink) }
+.pt-list tbody tr:hover .pt-meter i { background: var(--os-line) }
+
+/* one row that narrows the list */
+.pt-tools { display: flex; align-items: center; gap: 12px }
+.pt-pills { display: flex; flex: 1; gap: 8px; min-width: 0; overflow-x: auto; scrollbar-width: none }
+.pt-initial { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--os-inset); color: var(--os-ink); font: 700 15px/1 var(--os-font) }
+.pt-pill { display: inline-flex; flex: none; align-items: center; gap: 8px; min-height: var(--os-control); margin: 0; padding: 0 16px; border: 0; border-radius: var(--os-r-pill); background: var(--os-tile); color: var(--os-ink); font: 500 14px/1 var(--os-font); cursor: pointer }
+.pt-pill b { font-weight: 600; color: var(--os-muted); font-variant-numeric: tabular-nums }
+.pt-pill:hover { background: var(--os-hover) }
+.pt-pill[aria-pressed="true"] { background: var(--os-ink); color: var(--os-on-ink) }
+.pt-pill[aria-pressed="true"] b { color: inherit; opacity: .7 }
+.pt-search { position: relative; flex: 0 1 260px; margin: 0 }
+.pt-search svg { position: absolute; top: 50%; left: 15px; width: 17px; height: 17px; translate: 0 -50%; color: var(--os-muted); pointer-events: none }
+.pt-search .pt-input.pt-input { min-height: var(--os-control); padding-left: 40px; border-radius: var(--os-r-pill); background: var(--os-tile) }
+
+/* the list: names left, figures right, one quiet button at the end */
+.pt-list { overflow-x: auto; border-radius: var(--os-r-tile); background: var(--os-tile) }
+.pt-list table { width: 100%; margin: 0; border-collapse: collapse; background: none }
+.pt-list th, .pt-list td { padding: 14px 12px; border: 0; border-bottom: 1px solid var(--os-hair); background: none; color: inherit; font: var(--os-body); text-align: left; vertical-align: middle }
+.pt-list th { padding-top: 16px; padding-bottom: 12px; font: var(--os-label); color: var(--os-muted); white-space: nowrap }
+.pt-list :is(th, td):first-child { padding-left: 22px }
+.pt-list :is(th, td):last-child { padding-right: 16px }
+.pt-list :is(th, td).is-number { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap }
+.pt-list td.is-press { width: 1%; text-align: right }
+.pt-list td.is-total { font-weight: 600 }
+.pt-list tbody tr:last-child > td { border-bottom: 0 }
+.pt-list tbody tr:hover > td { background: var(--os-hover) }
+.pt-list .pt-btn { min-height: var(--os-control-small); padding: 0 14px; font-size: 13px }
+.pt-named { display: flex; align-items: center; gap: 14px; min-width: 0 }
+.pt-named > span:last-child { display: grid; gap: 2px; min-width: 0 }
+.pt-named strong { font: 600 15px/1.3 var(--os-font); letter-spacing: -.01em }
+.pt-named small { font: var(--os-small); color: var(--os-muted) }
+.pt-status { display: inline-flex; align-items: center; min-height: 26px; padding: 0 11px; border-radius: var(--os-r-pill); background: var(--os-inset); color: var(--os-second); font: 600 12.5px/1.1 var(--os-font); white-space: nowrap }
+.pt-status.is-good { background: var(--os-mint); color: var(--os-on-colour) }
+.pt-status.is-waiting { background: var(--os-apricot); color: var(--os-on-colour) }
+.pt-status.is-bad { background: var(--os-red); color: var(--os-text-bad) }
+
+/* a form: two questions to a row, the hint below, what is wrong in the hint's place */
+.pt-count { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; border-radius: var(--os-r-field); background: var(--os-inset) }
+.pt-count button { place-self: center; width: 34px; height: 34px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: var(--os-tile); color: var(--os-ink); font: 500 19px/1 var(--os-font); cursor: pointer }
+.pt-count button:hover { background: var(--os-line) }
+.pt-count .pt-input.pt-input { padding: 0; background: none; font-weight: 600; text-align: center; appearance: textfield }
+.pt-count .pt-input::-webkit-inner-spin-button { display: none }
+.pt-form { --pt-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8578' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); container: pt-form / inline-size; min-width: 0 }
+.pt-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 16px }
+.pt-field { display: grid; align-content: start; gap: 8px; min-width: 0 }
+.pt-field.is-wide { grid-column: 1 / -1 }
+.pt-label { display: flex; justify-content: space-between; gap: 12px; margin: 0; font: 600 13px/1.3 var(--os-font); color: var(--os-ink) }
+.pt-label i { font-style: normal; font-weight: 400; color: var(--os-muted) }
+.pt-hint { font: var(--os-small); color: var(--os-muted); text-wrap: pretty }
+.pt-input.pt-input { width: 100%; min-height: 44px; margin: 0; padding: 0 14px; border: 0; border-radius: var(--os-r-field); background-color: var(--os-inset); color: var(--os-ink); font: var(--os-body); font-size: 15px }
+textarea.pt-input.pt-input { min-height: 92px; padding-block: 12px; line-height: 1.5; resize: none; field-sizing: content }
+select.pt-input.pt-input { appearance: none; padding-right: 42px; background-image: var(--pt-arrow); background-repeat: no-repeat; background-position: right 14px center; background-size: 16px; text-overflow: ellipsis }
+.pt-input::placeholder { color: var(--os-muted); opacity: 1 }
+.pt-fix { margin: 0 0 0 8px; padding: 0; border: 0; background: none; color: var(--os-ink); font: 600 13px/1.4 var(--os-font); text-decoration: underline; text-underline-offset: 3px; cursor: pointer }
+.pt-field.is-wrong .pt-hint { font-weight: 600; color: var(--os-text-bad) }
+.pt-field.is-wrong :is(.pt-input:not(.pt-count *), .pt-count) { box-shadow: inset 0 0 0 2px var(--os-text-bad) }
+.pt-choice { display: flex; gap: 4px; padding: 4px; border-radius: var(--os-r-small); background: var(--os-inset) }
+.pt-choice button { flex: 1; min-height: 36px; margin: 0; padding: 0 12px; border: 0; border-radius: var(--os-r-field); background: none; color: var(--os-second); font: 600 14px/1.1 var(--os-font); cursor: pointer }
+.pt-choice button:hover { color: var(--os-ink) }
+.pt-choice.has-icons { gap: 8px; padding: 0; background: none }
+.pt-choice.has-icons button { display: grid; justify-items: center; align-content: center; gap: 9px; min-height: 76px; border-radius: var(--os-r-small); background: var(--os-inset); color: var(--os-ink) }
+.pt-choice.has-icons button:hover { background: var(--os-line) }
+.pt-choice svg { width: 21px; height: 21px }
+.pt-choice button[aria-pressed="true"]:is(button, :hover) { background: var(--os-ink); color: var(--os-on-ink) }
+
+/* a pop-up: named after the button that opened it, one job, one black button */
+.pt-popup { container: pt-popup / inline-size; display: flex; flex-direction: column; width: 100%; max-width: 560px; max-height: min(88dvh, 860px); overflow: hidden; border-radius: var(--os-r-tile); background: var(--os-tile); color: var(--os-ink); box-shadow: var(--os-modal-shadow); font: var(--os-body) }
+.pt-popup.is-question { max-width: 440px }
+.pt-popup.is-book { --pt-top: var(--os-mint) }
+.pt-popup.is-sky { --pt-top: var(--os-sky) }
+.pt-popup.is-lilac { --pt-top: var(--os-lilac) }
+.pt-popup.is-apricot { --pt-top: var(--os-apricot) }
+.pt-popup.is-book :is(.pt-popup-top, .pt-popup-book) { background: var(--pt-top); color: var(--os-on-colour) }
+.pt-popup.is-book .pt-popup-top { padding-bottom: 8px }
+.pt-popup.is-book .pt-popup-top h2 { font-size: 15px; letter-spacing: -.01em }
+.pt-popup.is-book .pt-close { background: color-mix(in srgb, var(--os-tile) 62%, transparent) }
+.pt-popup.is-book .pt-close:hover { background: var(--os-tile) }
+.pt-popup-book { display: flex; align-items: flex-end; gap: 20px; padding: 0 26px 22px }
+.pt-popup-book > div { flex: 1; min-width: 0 }
+.pt-popup-book strong { display: block; font: 600 30px/1.08 var(--os-font); letter-spacing: -.04em; text-wrap: balance }
+.pt-popup-book p { margin: 8px 0 0; font: 400 15px/1.4 var(--os-font); color: inherit }
+.pt-popup.is-book .pt-popup-book .pt-btn { background: color-mix(in srgb, var(--os-tile) 62%, transparent) }
+.pt-popup.is-book .pt-popup-book .pt-btn:hover { background: var(--os-tile) }
+.pt-popup.is-book .pt-popup-body { padding-top: 24px }
+.pt-popup.is-question > .pt-stack { padding: 26px 26px 0 }
+.pt-popup-top { display: flex; align-items: center; gap: 14px; padding: 24px 20px 20px 26px }
+.pt-popup-top > div { flex: 1; min-width: 0 }
+.pt-popup h2 { margin: 0; font: 600 24px/1.2 var(--os-font); letter-spacing: -.03em; text-wrap: balance }
+.pt-popup-top p { margin: 4px 0 0; color: var(--os-muted) }
+.pt-close { display: grid; flex: none; align-self: flex-start; place-items: center; width: 40px; height: 40px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: var(--os-inset); color: var(--os-ink); cursor: pointer }
+.pt-close:hover { background: var(--os-line) }
+.pt-close svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round }
+.pt-popup-body { flex: 1; min-height: 0; padding: 4px 26px 26px; overflow-y: auto; overscroll-behavior: contain; mask-image: linear-gradient(black calc(100% - 24px), transparent) }
+.pt-popup-end { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 16px 26px 24px; border-top: 1px solid var(--os-hair) }
+.pt-popup.is-question .pt-popup-end { border: 0; padding-top: 8px }
+.pt-sum { margin-right: auto }
+.pt-sum b { display: block; font: 700 30px/1.1 var(--os-font); letter-spacing: -.04em; font-variant-numeric: tabular-nums }
+.pt-sum span { font: var(--os-small); color: var(--os-muted) }
+.pt-popup-end > .is-aside { margin-right: auto; padding: 0; background: none }
+.pt-popup-end > .is-aside:hover { background: none; text-decoration: underline; text-underline-offset: 3px }
+.pt-popup.is-question .pt-popup-body { padding-bottom: 12px; font-size: 15px; color: var(--os-second); text-wrap: pretty }
+
+/* the rare jobs; what can't be undone comes last, on its own */
+.pt-menu { min-width: 264px; margin: 0; padding: 8px; border: 0; border-radius: var(--os-r-tile); background: var(--os-tile); color: var(--os-ink); box-shadow: var(--os-menu-shadow) }
+.pt-menu > .pt-named { margin: 0 0 8px; padding: 10px 10px 14px; border-bottom: 1px solid var(--os-hair) }
+.pt-menu button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; margin: 0; padding: 0 10px; border: 0; border-radius: var(--os-r-small); background: none; color: inherit; font: 500 14px/1.2 var(--os-font); text-align: left; cursor: pointer }
+.pt-menu button .pt-ic { width: 34px; height: 34px; background: var(--os-inset); color: var(--os-ink) }
+.pt-menu button .pt-ic svg { width: 17px; height: 17px }
+.pt-menu button:is(:hover, :focus-visible) .pt-ic { background: var(--os-tile) }
+.pt-menu button:is(:hover, :focus-visible) { background: var(--os-inset) }
+.pt-menu button:disabled { opacity: .45; cursor: not-allowed }
+.pt-menu .is-danger.is-danger { color: var(--os-text-bad) }
+.pt-menu .is-danger.is-danger .pt-ic { background: var(--os-red); color: var(--os-text-bad) }
+.pt-menu button:not(.is-danger) + .is-danger { margin-top: 8px }
+
+/* nothing here yet, or it could not be fetched: what will be here, and the one way on */
+.pt-empty { display: grid; justify-items: center; gap: 8px; padding: 64px 24px 68px; border-radius: var(--os-r-tile); background: var(--os-tile); color: var(--os-ink); text-align: center }
+.pt-empty > .pt-ic { width: 64px; height: 64px; margin-bottom: 12px; border-radius: var(--os-r-small) }
+.pt-empty > .pt-ic svg { width: 28px; height: 28px }
+.pt-empty h2 { margin: 0; font: 600 24px/1.2 var(--os-font); letter-spacing: -.03em; text-wrap: balance }
+.pt-empty p { margin: 0; max-width: 44ch; font: 400 15px/1.5 var(--os-font); color: var(--os-muted); text-wrap: pretty }
+.pt-empty.has-shelf { grid-template-columns: minmax(0, 1fr) auto; align-items: center; justify-items: start; gap: 48px; min-height: 372px; padding: 0 56px 0 48px; color: var(--os-on-colour); text-align: left }
+.pt-empty.has-shelf h2 { font: 600 48px/1.02 var(--os-font); letter-spacing: -.045em; max-width: 11ch }
+.pt-empty.has-shelf p { margin-top: 14px; max-width: 36ch; color: inherit }
+.pt-empty.has-shelf .pt-empty-acts { justify-content: flex-start; margin-top: 24px }
+.pt-empty:is(.has-shelf, .is-apricot) .pt-btn:not(.is-main) { background: color-mix(in srgb, var(--os-tile) 62%, transparent) }
+.pt-empty.is-apricot { color: var(--os-on-colour) }
+.pt-empty.is-apricot p { color: inherit }
+.pt-empty.is-apricot > .pt-ic { background: color-mix(in srgb, var(--os-tile) 62%, transparent) }
+.pt-shelf { display: flex; align-self: end; align-items: flex-end; gap: 8px }
+.pt-shelf .pt-cover { width: 138px; padding: 18px 12px 16px 21px; border-bottom-left-radius: 0; border-bottom-right-radius: 0 }
+.pt-shelf .pt-cover b { font-size: 19px }
+.pt-shelf .pt-cover small { font-size: 12.5px }
+.pt-shelf .pt-cover:nth-child(2) { width: 184px }
+.pt-shelf .pt-cover:nth-child(2) b { font-size: 30px }
+.pt-shelf .pt-cover:nth-child(3) { width: 120px }
+.pt-empty-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 16px }
+
+/* one line about something that happened or waits */
+.pt-notice { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 8px 8px 20px; border-radius: var(--os-r-tile); background: var(--os-tile); color: var(--os-ink) }
+.pt-notice.is-waiting::before { content: ""; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--os-dot-needs) }
+.pt-notice.is-good { background: var(--os-mint); color: var(--os-on-colour) }
+.pt-notice.is-good > p, .pt-notice.is-good strong { color: inherit }
+.pt-notice .pt-cover.is-small { width: 28px; height: 40px }
+.pt-notice.is-bad { background: var(--os-red) }
+.pt-notice.is-bad > p { color: inherit }
+.pt-notice:is(.is-good, .is-bad) .pt-btn { background: color-mix(in srgb, var(--os-tile) 62%, transparent) }
+.pt-notice:is(.is-good, .is-bad) .pt-btn:hover { background: var(--os-tile) }
+.pt-notice > p { flex: 1; min-width: 0; margin: 0; color: var(--os-muted) }
+.pt-notice strong { margin-right: 6px; font-weight: 600; color: var(--os-ink) }
+
+/* a list on its way: the same row as the list, so nothing jumps */
+.pt-wait { --pt-ghost: color-mix(in srgb, var(--os-line) 46%, var(--os-tile)); padding-top: 44px; border-radius: var(--os-r-tile); background: var(--os-tile) }
+.pt-wait div { display: flex; align-items: center; gap: 14px; height: 74px; padding: 0 16px 0 22px; border-top: 1px solid var(--os-hair); animation: pt-breathe 1.4s ease-in-out infinite alternate }
+.pt-wait i { flex: none; height: 12px; border-radius: var(--os-r-pill); background: var(--pt-ghost) }
+.pt-wait i:nth-child(1) { width: 62px; height: 44px; border-radius: var(--pt-r-stamp) }
+.pt-wait i:nth-child(2) { display: grid; flex: 0 1 180px; align-content: space-between; height: 34px; border-radius: 0; background: none }
+.pt-wait i:nth-child(2)::before, .pt-wait i:nth-child(2)::after { content: ""; height: 13px; border-radius: var(--os-r-pill); background: var(--pt-ghost) }
+.pt-wait i:nth-child(2)::after { width: 46%; height: 10px }
+.pt-wait i:nth-child(3) { width: 88px; height: 26px; margin-left: auto }
+.pt-wait i:nth-child(4) { width: 160px; height: 7px; margin: 18px 0 0 32px }
+.pt-wait i:nth-child(5) { width: 72px; height: 13px; margin-left: 30px }
+.pt-wait i:nth-child(6) { width: 124px; height: 34px; margin-left: 10px }
+@keyframes pt-breathe { to { opacity: .45 } }
+@keyframes pt-turn { to { rotate: 1turn } }
+
+/* some room */
+@container pt (max-width: 900px) {
+  .pt-lead .pt-tile.is-strong { grid-template: "label" auto "value" auto "sub" auto "bars" minmax(60px, 1fr) / minmax(0, 1fr); row-gap: 4px }
+  .pt-lead .pt-tile.is-strong .pt-months { margin-top: 8px }
+}
+@container pt (max-width: 820px) {
+  .pt-lead { grid-template-columns: minmax(0, 1fr) }
+  .pt-lead > .pt-tiles { grid-auto-flow: column }
+  .pt-empty.has-shelf { padding: 0 32px; gap: 28px }
+  .pt-shelf .pt-cover:nth-child(3) { display: none }
+}
+/* little room: a phone, or a side panel */
+@container pt (max-width: 620px) {
+  .pt-head { display: grid }
+  .pt-acts > .is-main { flex: 1 }
+  .pt-tiles, .pt-lead > .pt-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: dense; grid-auto-rows: auto }
+  .pt-job { grid-template: "say" auto "side" auto "acts" auto / minmax(0, 1fr); min-height: 0; padding: 20px }
+  .pt-job-say strong { font-size: 40px }
+  .pt-job-say p { max-width: none }
+  .pt-papers { justify-content: center; padding: 8px 0 18px }
+  .pt-paper { width: 148px; height: 196px }
+  .pt-job-acts .pt-btn { min-height: 48px }
+  .pt-job-acts .is-main { flex: 1 }
+  .pt-band { flex-wrap: wrap; gap: 16px; padding: 16px }
+  .pt-band .pt-cover { width: 76px; padding: 10px 7px 9px 14px }
+  .pt-band .pt-cover b { font-size: 12.5px }
+  .pt-band .pt-cover small { font-size: 8px } /* token-ok: lettering on a drawn cover */
+  .pt-band h1 { font-size: 30px }
+  .pt-band .pt-acts { flex: 1 0 100% }
+  .pt-empty.has-shelf { grid-template-columns: minmax(0, 1fr); gap: 36px; padding: 32px 24px 0 }
+  .pt-empty.has-shelf h2 { font-size: 30px }
+  .pt-shelf { justify-self: center }
+  .pt-shelf .pt-cover:nth-child(n) { display: flex; width: 92px; padding: 12px 8px 12px 16px }
+  .pt-shelf .pt-cover:nth-child(2) { width: 112px }
+  .pt-shelf .pt-cover:nth-child(n) b { font-size: 15px }
+  .pt-tile { min-height: 140px; padding: 16px }
+  .pt-tile-value { font-size: 30px }
+  .pt-tile-value.is-long { font-size: 19px }
+  .pt-tile > .pt-ic { width: 32px; height: 32px }
+  .pt-tile > .pt-cover { width: 46px; padding: 6px 4px 5px 8px }
+  .pt-tile > .pt-cover b { font-size: 8px } /* token-ok: lettering on a drawn cover */
+  .pt-tile > .pt-cover small { display: none }
+  .pt-pills { padding-right: 32px; mask-image: linear-gradient(90deg, black calc(100% - 36px), transparent) }
+  .pt-tools { display: grid }
+  .pt-pill, .pt-search .pt-input.pt-input, .pt-list .pt-btn { min-height: 44px }
+  .pt-input.pt-input { font-size: 16px }
+  .pt-list { background: none; overflow: visible }
+  .pt-list :is(table, tbody) { display: grid; gap: 10px }
+  .pt-list thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  .pt-list tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 16px; border-radius: var(--os-r-tile); background: var(--os-tile) }
+  .pt-list tbody tr > td:is(td, :first-child, :last-child), .pt-list tbody tr:hover > td { display: flex; align-items: center; width: auto; padding: 0; border: 0; background: none }
+  .pt-list tbody td:first-child { flex: 1 0 100% }
+  .pt-list tbody tr:is(tr, :hover)::before, .pt-list tbody tr::after { content: ""; order: 1; flex: 0 0 100%; height: 0 }
+  .pt-list tbody tr::after { order: 3 }
+  .pt-list tbody td:not(:first-child, .is-press) { order: 2 }
+  .pt-list tbody td.is-meter { order: 4; flex: 1 1 120px }
+  .pt-list tbody td.is-meter > .pt-meter { width: 100% }
+  .pt-list tbody td.is-number { order: 4 }
+  .pt-list tbody td.is-number.is-total { order: 2; flex: 1; justify-content: flex-end; gap: 2px; font-size: 19px; letter-spacing: -.02em }
+  .pt-list tbody td.is-press { order: 5; margin-left: auto }
+  .pt-wait { display: grid; gap: 10px; padding: 0; background: none }
+  .pt-wait div { display: grid; grid-template: "a b b" 44px "c c d" 26px "e f f" 44px / 66px 1fr auto; gap: 10px 14px; height: auto; padding: 16px; border: 0; border-radius: var(--os-r-tile); background: var(--os-tile) }
+  .pt-wait div > i:nth-child(n) { margin: 0; align-self: center }
+  .pt-wait i:nth-child(1) { grid-area: 1 / 1 }
+  .pt-wait i:nth-child(2) { grid-area: 1 / 2 / 2 / 4; width: 150px }
+  .pt-wait i:nth-child(4) { grid-area: 3 / 1 / 4 / 3; width: 100% }
+  .pt-wait i:nth-child(3) { grid-area: 2 / 1 / 3 / 3 }
+  .pt-wait i:nth-child(5) { grid-area: 2 / 3; justify-self: end; height: 18px }
+  .pt-wait i:nth-child(6) { grid-area: 3 / 3; height: 44px }
+  .pt-notice { flex-wrap: wrap; padding: 14px 16px }
+  .pt-notice > p { flex: 1 1 60% }
+  .pt-notice > .pt-btn { min-height: 44px }
+  .pt-empty { padding: 44px 20px 48px }
+}
+@container pt-popup (max-width: 420px) {
+  .pt-popup-book { display: grid; grid-template: "cover say" 1fr "cover act" auto / auto minmax(0, 1fr); gap: 10px 16px; padding: 0 20px 20px }
+  .pt-popup-book .pt-cover { grid-row: 1 / 3; width: 78px; padding: 10px 7px 9px 14px }
+  .pt-popup-book .pt-cover b { font-size: 13px }
+  .pt-popup-book .pt-cover small { font-size: 8px } /* token-ok: lettering on a drawn cover */
+  .pt-popup-book strong { font-size: 24px }
+  .pt-popup-book p { margin-top: 4px }
+  .pt-popup-book .pt-btn { justify-self: start; min-height: 44px }
+  .pt-popup-top { padding: 20px 16px 16px 20px }
+  .pt-popup-body { padding-inline: 20px }
+  .pt-popup.is-question > .pt-stack { padding: 20px 20px 0 }
+  .pt-popup-end { flex-wrap: wrap; padding: 14px 20px 20px }
+  .pt-popup-end > .pt-btn:not(.is-aside) { flex: 1; min-height: 48px }
+  .pt-sum { display: flex; flex: 1 0 100%; align-items: baseline; justify-content: space-between; margin-bottom: 4px }
+}
+@container pt-form (max-width: 420px) {
+  .pt-fields { grid-template-columns: minmax(0, 1fr) }
+  .pt-choice:has(> :nth-child(4)) { display: grid; grid-template-columns: 1fr 1fr }
+  .pt-choice button { min-height: 44px }
+  .pt-choice.has-icons button { gap: 6px; min-height: 64px }
+  .pt-fields { row-gap: 16px }
+  .pt-input.pt-input { font-size: 16px }
+}
+@media (max-width: 768px) { .pt-popup-end { flex-wrap: wrap } .pt-popup-end > .pt-btn:not(.is-aside) { flex: 1; min-height: 48px } .pt-popup-end > .is-aside { order: 1; flex: 1 0 100%; margin: 0 } }
+@media (prefers-reduced-motion: reduce) { .pt-wait div, .pt-btn.is-busy::before { animation: none } }

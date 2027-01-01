@@ -690,6 +690,7 @@ Helpers that know nothing about the app.
 - `order-followups.js` Two things worth hearing about a website order after it is recorded
 - `order-history-search.js` Find one order in a book's whole history
 - `order-parcel-prefill.js` Turning an online order into a ready-to-quote parcel
+- `parts.js` The finished parts every screen is built from: page, tiles, filters, table, form, pop-up, menu, empty page, notice
 - `pay-link-letter.js` "Please add the link I should pay you back through": plain steps, and a link that drops the author straight on the box
 - `payment-reminders.js` An invoice goes out and then goes quiet
 - `pdf-links.js` The invoice PDF is a picture

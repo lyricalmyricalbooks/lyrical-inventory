@@ -2,6 +2,7 @@
    shared part once; the pages only place them. See CLAUDE.md in this folder. */
 @import './one-style.css';
 @import './base.css';
+@import './one-parts.css';
 @import './parts.css';
 @import './shell.css';
 @import './pages/today.css';
