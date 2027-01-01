@@ -25,7 +25,11 @@ const featureFiles = fs.existsSync(featureDir)
 // the no-side-effects property is asserted rather than assumed.
 // Calls that may run on import, because they touch only the module's own state and a src/lib leaf. The saved Intelligence
 // chat has always been read this way; an uneven backtick earlier in the file used to hide it from the scan below.
-const RUNS_ON_IMPORT = { 'intel.js': ['loadIntelThread();'] };
+const RUNS_ON_IMPORT = {
+  'intel.js': ['loadIntelThread();'],
+  // These three load when first needed, and say then what other files may ask of them (src/core/screens.js).
+  'shipping.js': ['offerScreens({'], 'taxcentre.js': ['offerScreens({'], 'receipts.js': ['offerScreens({'],
+};
 
 describe('feature module boundary', () => {
   it('has at least one feature module to check', () => {

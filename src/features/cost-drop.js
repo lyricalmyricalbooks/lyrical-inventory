@@ -5,11 +5,11 @@ import {
   clearReceiptScanReview, getPendingWebcamReceipt, saveReceiptBestEffort, setPendingWebcamReceipt, warmReceiptScan,
 } from './receipts.js';
 import { MAX_RECEIPT_PICKS } from '../lib/receipt-picks.js';
-import { renderTaxCenter } from './taxcentre.js';
 import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
 import { saveState } from '../core/book-saves.js';
 import { showToast } from '../lib/toast.js';
+import { renderTaxCenter } from './taxcentre-door.js';
 
 function tcExpenseRowDragOver(e, row) {
   e.preventDefault();

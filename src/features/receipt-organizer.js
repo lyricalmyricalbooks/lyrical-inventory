@@ -11,10 +11,10 @@ import { now, on } from '../lib/actions.js';
 import {
   _callAiForReceipts, _prepareReceiptUpload, RECEIPT_SCAN_SCHEMA, _buildReceiptScanPrompt, _parseReceiptJson,
 } from './receipt-ai.js';
-import { cloudReceiptOwners } from './receipt-reclaim.js';
 import { TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
 import { showToast } from '../lib/toast.js';
+import { cloudReceiptOwners } from './receipt-files.js';
 
 // ── RECEIPT ORGANIZER
 // A one-time tidy-up for a folder that already exists: fifty-odd PDFs named by

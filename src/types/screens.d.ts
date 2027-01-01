@@ -33,4 +33,34 @@ export interface Screens {
   refreshAttentionSurfaces: typeof import('../features/todo-screens.js').refreshAttentionSurfaces;
   noteBookAddedFromWebsite: typeof import('../features/website-link.js').noteBookAddedFromWebsite;
   renderWebsiteLinkCard: typeof import('../features/website-link.js').renderWebsiteLinkCard;
+  // Offered by Shipping, the Tax Centre and Receipts when each is loaded.
+  closeCanadaPostLabelModal: typeof import('../features/canadapost-labels.js').closeCanadaPostLabelModal;
+  voidCanadaPostLabelAction: typeof import('../features/canadapost-labels.js').voidCanadaPostLabelAction;
+  requestChitChatsRefundHandler: typeof import('../features/chitchats.js').requestChitChatsRefundHandler;
+  onShippoPreFillDestChange: typeof import('../features/order-prefill.js').onShippoPreFillDestChange;
+  renderOrderPrefillSummary: typeof import('../features/order-prefill.js').renderOrderPrefillSummary;
+  renderPostageMatchWorklist: typeof import('../features/postage-match.js').renderPostageMatchWorklist;
+  renderCustomShippoDestPicker: typeof import('../features/ship-queue.js').renderCustomShippoDestPicker;
+  renderShippingAnalysisHub: typeof import('../features/shipping-costs.js').renderShippingAnalysisHub;
+  renderShippingWalkthroughSteps: typeof import('../features/shipping-form.js').renderShippingWalkthroughSteps;
+  updateShippingSimulation: typeof import('../features/shipping-prices.js').updateShippingSimulation;
+  checkPendingShippoPurchase: typeof import('../features/shippo-labels.js').checkPendingShippoPurchase;
+  renderShippoRateReadiness: typeof import('../features/shippo-rates.js').renderShippoRateReadiness;
+  openRecurringEditor: typeof import('../features/subscription-editor.js').openRecurringEditor;
+  toggleRecurringPause: typeof import('../features/subscription-editor.js').toggleRecurringPause;
+  updateRecurringPreview: typeof import('../features/subscription-editor.js').updateRecurringPreview;
+  _tcRenderRecurringSubscriptions: typeof import('../features/subscriptions.js')._tcRenderRecurringSubscriptions;
+  switchTaxCenterSubTab: typeof import('../features/taxcentre.js').switchTaxCenterSubTab;
+  tcSelectTripOption: typeof import('../features/trips.js').tcSelectTripOption;
+  _fileReceiptDrafts: typeof import('../features/email-receipts.js')._fileReceiptDrafts;
+  loadGmailInboxDrafts: typeof import('../features/email-receipts.js').loadGmailInboxDrafts;
+  renderEmailReceiptDrafts: typeof import('../features/email-receipts.js').renderEmailReceiptDrafts;
+  _updateEmailExtractButtonLabel: typeof import('../features/gmail-receipts.js')._updateEmailExtractButtonLabel;
+  renderDirectGmailChips: typeof import('../features/gmail-receipts.js').renderDirectGmailChips;
+  toggleEmailRowSelection: typeof import('../features/gmail-receipts.js').toggleEmailRowSelection;
+  reclaimCloudReceipts: typeof import('../features/receipt-reclaim.js').reclaimCloudReceipts;
+  _updateReviewTabBadge: typeof import('../features/receipt-review.js')._updateReviewTabBadge;
+  updateEmailInboxBadge: typeof import('../features/receipt-review.js').updateEmailInboxBadge;
+  dismissEmailReceiptDraft: typeof import('../features/receipt-sweep.js').dismissEmailReceiptDraft;
+  receiptFinderDependencies: typeof import('../features/receipts.js').receiptFinderDependencies;
 }

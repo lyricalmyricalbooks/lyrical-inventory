@@ -1,5 +1,5 @@
 /** Receipts waiting for a yes: what is a duplicate, and what belongs to a subscription or a postage label already filed. */
-import { callCloud, hasBackend, isCloudRoute } from '../lib/cloud-api.js';
+import { hasBackend } from '../lib/cloud-api.js';
 import { findAutoAttachableSubscriptionReceipts } from '../lib/subscription-monitor.js';
 import { escapeHtml } from '../lib/html.js';
 import { needsReceiptAmount } from '../lib/receipt-drafts.js';
@@ -7,30 +7,27 @@ import { pushAppAlert } from '../lib/app-alert.js';
 import { dismissalKey, filterDismissedReceipts, forgetDismissedReceipt } from '../lib/receipt-dismissals.js';
 import { fmtCode, roundCents } from '../lib/money.js';
 import { confirmDialog } from '../lib/modal.js';
-import { renderTaxCenter } from './taxcentre-door.js';
 import { postSubscriptionChargeEarly, subscriptionDoubleEntries } from './tax-records.js';
 import { learnedSenders, matchReceiptToSubscription, priceChangeFrom, receiptProofFields } from '../lib/subscription-receipts.js';
 import { isOurCloudReceipt } from '../lib/receipt-storage.js';
-import {
-  isShippoInvoiceReceipt, matchShippoReceiptDraftToExpenses, shippoLabelCandidates, shippoTxIdFromRef,
-} from '../lib/carriers/shippo-invoices.js';
+import { isShippoInvoiceReceipt, matchShippoReceiptDraftToExpenses, shippoLabelCandidates } from '../lib/carriers/shippo-invoices.js';
 import { shippingScreen } from './shipping-door.js';
 import { datedCadRate } from '../lib/sale-fx.js';
 import { _fetchEmailContent } from './email-receipt-read.js';
 import { mail } from './email-receipt-state.js';
-import {
-  readPersistedEmailReceiptDrafts, writePersistedEmailReceiptDrafts, _filterAlreadyImportedDrafts,
-  loadGmailInboxDrafts, _fileReceiptDrafts,
-} from './email-receipts.js';
 import { normalizeReceiptDate } from './receipt-ai.js';
 import { ensureReceiptFolderPermission } from './receipt-folder.js';
-import { readReceiptSweepPending, dismissEmailReceiptDraft } from './receipt-sweep.js';
-import { receiptFinderDependencies } from './receipts.js';
 import { today } from '../lib/calendar-day.js';
 import { _fxRateCache } from '../core/exchange-rates.js';
 import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
 import { sheetsUrl } from '../core/sheet-address.js';
+import {
+  _filterAlreadyImportedDrafts, readPersistedEmailReceiptDrafts, readReceiptSweepPending, writePersistedEmailReceiptDrafts,
+} from './receipt-waiting.js';
+import { _buildDuplicateExpenseIndex, _isLikelyDuplicateExpense } from './receipt-duplicates.js';
+import { screens } from '../core/screens.js';
+import { renderTaxCenter } from './taxcentre-door.js';
 
 // ── The review inbox's view of the receipt queue ───────────────────────────
 //
@@ -52,7 +49,7 @@ function _shippoFormatLabelEntry(exp) {
   };
 }
 
-function _shippoMatchForReview(draft, email = null) {
+export function _shippoMatchForReview(draft, email = null) {
   if (!draft) return null;
   const resolvedEmail = email || mail.contents[draft.msgId || draft.messageId] || null;
   if (!isShippoInvoiceReceipt(draft, resolvedEmail)) return null;
@@ -94,28 +91,7 @@ function _findWaitingDraft(draft) {
   ) || null;
 }
 
-/**
- * Ask Gmail for something, through our own server or the owner's Sheet script.
- * @param {string} cloudOp
- * @param {object} cloudPayload
- * @param {string} querySuffix
- * @param {{signal?: AbortSignal}} [opts]
- */
-async function _gmailAction(cloudOp, cloudPayload, querySuffix, { signal } = {}) {
-  if (isCloudRoute('gmail')) {
-    return callCloud('gmail', cloudOp, cloudPayload);
-  }
-  const destUrl = sheetsUrl + (sheetsUrl.includes('?') ? '&' : '?') + querySuffix;
-  const res = await fetch(destUrl, { method: 'GET', mode: 'cors', ...(signal ? { signal } : {}) });
-  if (!res.ok) {
-    const err = new Error(`HTTP ${res.status}`);
-    err.retryable = res.status >= 500;
-    throw err;
-  }
-  return res.json();
-}
-
-async function hydrateReviewedReceiptEmail(draft) {
+export async function hydrateReviewedReceiptEmail(draft) {
   const msgId = draft?.msgId || '';
   if (!msgId || mail.contents[msgId] || !hasBackend('gmail', sheetsUrl)) return false;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
@@ -133,7 +109,7 @@ async function hydrateReviewedReceiptEmail(draft) {
 }
 
 /** Pull recent Shippo shipping labels so an unmatched Shippo receipt can match right inside the review flow. */
-async function syncShippoForReview() {
+export async function syncShippoForReview() {
   const token = String(TAX_CENTER.settings?.shippoKey || '').trim();
   if (!token) return { ok: false, imported: 0, reason: 'no-key' };
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return { ok: false, imported: 0, reason: 'offline' };
@@ -154,7 +130,7 @@ async function syncShippoForReview() {
 }
 
 /** Currently waiting email receipt drafts (from memory or persisted storage). */
-function getWaitingReceiptDrafts() {
+export function getWaitingReceiptDrafts() {
   if (!mail.drafts.length) mail.drafts = readPersistedEmailReceiptDrafts();
   return mail.drafts.filter(d => d && (d._inboxId || d._fromSweep)).slice();
 }
@@ -163,7 +139,7 @@ function getWaitingReceiptDrafts() {
  * Automatically attach waiting email receipts when they match an `auto`
  * subscription cleanly from a previously-learned sender at its scheduled price.
  */
-async function autoAttachLearnedSubscriptionReceipts() {
+export async function autoAttachLearnedSubscriptionReceipts() {
   if (!mail.drafts.length) mail.drafts = readPersistedEmailReceiptDrafts();
   const eligible = findAutoAttachableSubscriptionReceipts({
     receiptDrafts: mail.drafts,
@@ -173,7 +149,7 @@ async function autoAttachLearnedSubscriptionReceipts() {
   if (!eligible.length) return { attached: 0, attachedRefs: [], names: [] };
 
   const targetDrafts = eligible.map(e => e.draft);
-  const counts = await _fileReceiptDrafts(targetDrafts, { fallbackCat: 'Other' });
+  const counts = await screens._fileReceiptDrafts(targetDrafts, { fallbackCat: 'Other' });
   const attached = (counts?.attached || 0) + (counts?.countedEarly || 0);
   if (counts?.saved === false || attached <= 0) {
     return { attached: 0, attachedRefs: [], names: [] };
@@ -195,11 +171,11 @@ async function autoAttachLearnedSubscriptionReceipts() {
 }
 
 /** The drafted receipts waiting for a person, brought up to date, plus the ledger's duplicate check. */
-function reviewableReceiptDrafts({ refresh = true } = {}) {
+export function reviewableReceiptDrafts({ refresh = true } = {}) {
   if (!mail.drafts.length) mail.drafts = readPersistedEmailReceiptDrafts();
   // Merging the add-on's queue rewrites saved drafts, so the frequent, read-only
   // callers (the landing page's counts) skip it and only the inbox itself asks.
-  if (refresh) loadGmailInboxDrafts();
+  if (refresh) screens.loadGmailInboxDrafts();
   mail.drafts = filterDismissedReceipts(_filterAlreadyImportedDrafts(mail.drafts));
   mail.drafts = mail.drafts.filter(d => d._inboxId || d._fromSweep);
   const dupIndex = _buildDuplicateExpenseIndex();
@@ -212,7 +188,7 @@ function reviewableReceiptDrafts({ refresh = true } = {}) {
 }
 
 /** Change one field of a drafted receipt, the way editing it in the table would. */
-function editReviewedReceipt(draft, field, value) {
+export function editReviewedReceipt(draft, field, value) {
   const target = _findWaitingDraft(draft);
   if (!target) return false;
   delete target._attachError;
@@ -272,15 +248,15 @@ function editReviewedReceipt(draft, field, value) {
 }
 
 /** File drafted receipts into the books. Returns what happened, or null if none of them is still waiting. */
-async function fileReviewedReceipts(drafts) {
+export async function fileReviewedReceipts(drafts) {
   await ensureReceiptFolderPermission().catch(() => false);
   const waiting = (drafts || []).map(_findWaitingDraft).filter(Boolean);
   if (!waiting.length) return null;
-  return _fileReceiptDrafts(waiting, { fallbackCat: 'Other' });
+  return screens._fileReceiptDrafts(waiting, { fallbackCat: 'Other' });
 }
 
 /** A plain copy of a waiting receipt, small enough for the assistant's journal: no pictures or files in it. */
-function copyOfReceipt(draft) {
+export function copyOfReceipt(draft) {
   const target = _findWaitingDraft(draft);
   if (!target) return null;
   const light = (v) => (Array.isArray(v) ? v.map(light) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k, x]) => !/base64|dataUrl|selectedAtts/i.test(k) && typeof x !== 'function').map(([k, x]) => [k, light(x)])) : v);
@@ -288,7 +264,7 @@ function copyOfReceipt(draft) {
 }
 
 /** Put a filed or discarded receipt back in the list to review (the assistant's Undo). */
-function returnReviewedReceipt(copy, savedFiles = []) {
+export function returnReviewedReceipt(copy, savedFiles = []) {
   if (!mail.drafts.length) mail.drafts = readPersistedEmailReceiptDrafts();
   forgetDismissedReceipt(copy);
   const { _inboxId, _cloudToDelete: _gone, ...draft } = copy;
@@ -306,9 +282,9 @@ function returnReviewedReceipt(copy, savedFiles = []) {
 }
 
 /** The bank check's own working, ready without its screen (bank-check.js bankDesk), or null. */
-async function openBankDesk() {
+export async function openBankDesk() {
   const { bankDesk } = await import('./bank-check.js');
-  return (await bankDesk.open({ ...receiptFinderDependencies(), confirm: confirmDialog })) ? bankDesk : null;
+  return (await bankDesk.open({ ...screens.receiptFinderDependencies(), confirm: confirmDialog })) ? bankDesk : null;
 }
 
 /**
@@ -318,7 +294,7 @@ async function openBankDesk() {
  * can never remove an expense that is no longer a copy of anything.
  * Returns false when the pair is gone or the save fails.
  */
-async function settleSubscriptionDouble(expenseId, { merge }) {
+export async function settleSubscriptionDouble(expenseId, { merge }) {
   const pair = subscriptionDoubleEntries().find(p => String(p.expense.id) === String(expenseId));
   if (!pair) return false;
   const { expense, line, sub } = pair;
@@ -351,22 +327,22 @@ async function settleSubscriptionDouble(expenseId, { merge }) {
 }
 
 /** Discard one drafted receipt for good. */
-async function discardReviewedReceipt(draft) {
+export async function discardReviewedReceipt(draft) {
   const target = _findWaitingDraft(draft);
   const i = target ? mail.drafts.indexOf(target) : -1;
   if (i < 0) return false;
-  await dismissEmailReceiptDraft(i);
+  await screens.dismissEmailReceiptDraft(i);
   return true;
 }
 
-function _updateReviewTabBadge(count) {
+export function _updateReviewTabBadge(count) {
   const reviewBadge = $('email-review-tab-badge');
   if (!reviewBadge) return;
   reviewBadge.textContent = count ? String(count) : '';
   reviewBadge.style.display = count ? '' : 'none';
 }
 
-function updateEmailInboxBadge() {
+export function updateEmailInboxBadge() {
   const badge = $('email-inbox-badge');
   const sweepDrafts = (mail.drafts || []).filter(d => d._fromSweep).length;
   // A sweep-found draft lives only in memory, so right after a reload — before
@@ -384,52 +360,13 @@ function updateEmailInboxBadge() {
   _updateReviewTabBadge((mail.drafts || []).length || n);
 }
 
-// The existing expense a draft would duplicate (same date, amount, currency),
-// or null. Used both to flag duplicates and to attach receipt files to an
-// already-imported expense that has none yet.
-function _duplicateExpenseKey(date, amount, currency) {
-  return `${date}|${Number(amount).toFixed(2)}|${String(currency || 'CAD').toUpperCase()}`;
-}
-
-// One pass over the ledger, keyed by the same date+amount+currency triple the
-// linear scan compared. Rebuilt per render rather than cached: the drafts
-// screen is opened against whatever the ledger holds right now.
-function _buildDuplicateExpenseIndex() {
-  const index = new Map();
-  for (const e of (TAX_CENTER.businessExpenses || [])) {
-    const key = _duplicateExpenseKey(e.date, e.amount, e.currency);
-    if (!index.has(key)) index.set(key, e);
-  }
-  return index;
-}
-
-function _findDuplicateExpense(draft, index) {
-  // An unpriced draft's amount is a placeholder, not a real figure — two
-  // different unread receipts from the same day would otherwise share a key
-  // and read as duplicates of each other. At import time that would merge one
-  // receipt's file onto the other's expense row instead of filing its own,
-  // silently dropping a receipt rather than merely flagging it.
-  if (draft?.amountUnknown) return null;
-  const key = _duplicateExpenseKey(draft.date, draft.amount, draft.currency);
-  const list = TAX_CENTER.businessExpenses || [];
-  const match = index ? (index.get(key) || null) : (list.find(e => _duplicateExpenseKey(e.date, e.amount, e.currency) === key) || null);
-  if (match && draft?.shippoMode === 'separate' && typeof shippoTxIdFromRef === 'function' && shippoTxIdFromRef(match.ref)) {
-    return list.find(e => !shippoTxIdFromRef(e.ref) && _duplicateExpenseKey(e.date, e.amount, e.currency) === key) || null;
-  }
-  return match;
-}
-
-function _isLikelyDuplicateExpense(draft, index) {
-  return !!_findDuplicateExpense(draft, index);
-}
-
 /**
  * The subscription charge a drafted receipt belongs to, from what the books
  * hold right now, or null — see lib/subscription-receipts.js. The owner's
  * answers ride on the draft: which subscription (`subscriptionId`) when two
  * fit, and `notSubscription` when it is a separate purchase.
  */
-function _subscriptionMatch(draft) {
+export function _subscriptionMatch(draft) {
   if (!draft || draft.notSubscription) return null;
   return matchReceiptToSubscription(
     draft,
@@ -449,7 +386,7 @@ function _subscriptionMatch(draft) {
  * at another amount always does — rent counted at the business share against
  * the whole rent, or an Amazon order beside Prime — and nothing is assumed.
  */
-function _subscriptionAnswer(item, match, amount) {
+export function _subscriptionAnswer(item, match, amount) {
   if (match.amountMatches) return 'keep';
   const comparable = match.sameCurrency && amount > 0 && !item.amountUnknown;
   const answer = item.subscriptionAmount;
@@ -466,7 +403,7 @@ function _subscriptionAnswer(item, match, amount) {
  * 'attached', 'counted', or '' when the charge is no longer there to keep it
  * with. `choice` is from _subscriptionAnswer.
  */
-function _keepReceiptWithSubscription(item, match, { currency, amount, receiptFiles, choice }) {
+export function _keepReceiptWithSubscription(item, match, { currency, amount, receiptFiles, choice }) {
   const sub = (TAX_CENTER.recurring || []).find(s => s.id === match.subId);
   if (!sub || !choice) return '';
   const baseCur = (TAX_CENTER.settings?.baseCurrency || 'CAD').toUpperCase();
@@ -520,7 +457,7 @@ function _keepReceiptWithSubscription(item, match, { currency, amount, receiptFi
 }
 
 // True when an expense already has at least one viewable receipt on file.
-function _expenseHasReceipt(e) {
+export function _expenseHasReceipt(e) {
   return !!(e && ((Array.isArray(e.receiptFiles) && e.receiptFiles.length) || e.receipt));
 }
 
@@ -531,7 +468,7 @@ function _expenseHasReceipt(e) {
  * this table is never kept with a charge without a visible choice — the one-off
  * purchase from a subscription's company has to be able to stay an expense.
  */
-function _subscriptionPickHtml(r, i) {
+export function _subscriptionPickHtml(r, i) {
   const result = _subscriptionMatch({ ...r, notSubscription: false });
   const m = result?.match;
   if (!m || m.paused) return '';
@@ -567,7 +504,7 @@ function _subscriptionPickHtml(r, i) {
  * label, pick one of the unreceipted Shippo labels, or mark it as a separate
  * Shippo charge (fee/adjustment/external label) — mirroring _subscriptionPickHtml.
  */
-function _shippoPickHtml(r, i) {
+export function _shippoPickHtml(r, i) {
   const shippo = _shippoMatchForReview({ ...r, shippoMode: '' });
   if (!shippo) return '';
   const opts = [];
@@ -602,12 +539,3 @@ function _shippoPickHtml(r, i) {
     .map(([value, label]) => `<option value="${escapeHtml(value)}"${value === chosen ? ' selected' : ''}${value ? '' : ' disabled'}>${escapeHtml(label)}</option>`)
     .join('')}</select>`;
 }
-
-export {
-  _buildDuplicateExpenseIndex, _duplicateExpenseKey, _expenseHasReceipt, _findDuplicateExpense, _gmailAction,
-  _isLikelyDuplicateExpense, _keepReceiptWithSubscription, _shippoMatchForReview, _shippoPickHtml,
-  _subscriptionAnswer, _subscriptionMatch, _subscriptionPickHtml, _updateReviewTabBadge,
-  autoAttachLearnedSubscriptionReceipts, copyOfReceipt, discardReviewedReceipt, editReviewedReceipt,
-  fileReviewedReceipts, getWaitingReceiptDrafts, hydrateReviewedReceiptEmail, openBankDesk, returnReviewedReceipt,
-  reviewableReceiptDrafts, settleSubscriptionDouble, syncShippoForReview, updateEmailInboxBadge,
-};

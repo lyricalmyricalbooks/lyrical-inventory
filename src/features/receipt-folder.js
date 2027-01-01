@@ -2,9 +2,9 @@
 import { isTestProfileActive } from '../lib/test-profile.js';
 import { confirmDialog } from '../lib/modal.js';
 import { renderTaxCenter, taxCentre } from './taxcentre-door.js';
-import { reclaimCloudReceipts } from './receipt-reclaim.js';
 import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { showToast } from '../lib/toast.js';
+import { screens } from '../core/screens.js';
 
 // IndexedDB names for the folder handle and the on-device receipt cache.
 // They moved out of main.js with this domain; nothing else uses them.
@@ -71,7 +71,7 @@ async function setupReceiptFolder({ reclaim = true } = {}) {
     renderTaxCenter();
     showToast('✓ Receipt folder connected');
     if (reclaim) {
-      reclaimCloudReceipts({ interactive: false }).catch(e => console.warn('Receipt folder sync failed', e));
+      screens.reclaimCloudReceipts({ interactive: false }).catch(e => console.warn('Receipt folder sync failed', e));
     }
     return dirHandle;
   } catch (e) {
@@ -87,7 +87,7 @@ async function authorizeReceiptFolder() {
     if (await handle.requestPermission({ mode: 'readwrite' }) === 'granted') {
       renderTaxCenter();
       showToast('✓ Folder access authorized');
-      reclaimCloudReceipts({ interactive: false }).catch(e => console.warn('Receipt folder sync failed', e));
+      screens.reclaimCloudReceipts({ interactive: false }).catch(e => console.warn('Receipt folder sync failed', e));
     }
   } catch (e) {
     showToast('⚠ Authorization failed', 'err');

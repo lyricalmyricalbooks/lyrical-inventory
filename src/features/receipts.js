@@ -24,12 +24,16 @@ import { addFoundReceipt, dropFoundReceipt, foundReceiptsFor, startReceiptFinder
 import { bookCostsForBank } from '../lib/bank-ledger.js';
 import { datedCadRate } from '../lib/sale-fx.js';
 import { EXPENSE_CATEGORIES } from './book-expenses.js';
-import { _attachShippoEmailToMatchedExpenses, switchEmailImportTab } from './email-receipts.js';
-import { _emailBodyToReceiptFile } from './gmail-receipts.js';
+import {
+  _attachShippoEmailToMatchedExpenses, _fileReceiptDrafts, loadGmailInboxDrafts, renderEmailReceiptDrafts, switchEmailImportTab,
+} from './email-receipts.js';
 import { inferReceiptCategory, _callAiForReceipts } from './receipt-ai.js';
 import { saveReceiptToLocalFile } from './receipt-files.js';
 import { ensureReceiptFolderPermission } from './receipt-folder.js';
-import { _shippoMatchForReview, syncShippoForReview, _subscriptionMatch, _keepReceiptWithSubscription } from './receipt-review.js';
+import {
+  _keepReceiptWithSubscription, _shippoMatchForReview, _subscriptionMatch, syncShippoForReview, updateEmailInboxBadge,
+  _updateReviewTabBadge,
+} from './receipt-review.js';
 import { _receiptHabitIndex } from './receipt-scan.js';
 import { today } from '../lib/calendar-day.js';
 import { _fxRateCache, resolveExpenseRate } from '../core/exchange-rates.js';
@@ -40,14 +44,18 @@ import { isAuthor } from '../core/session.js';
 import { saveState } from '../core/book-saves.js';
 import { sheetsUrl } from '../core/sheet-address.js';
 import { showToast } from '../lib/toast.js';
+import { _emailBodyToReceiptFile } from './email-parts.js';
+import { offerScreens } from '../core/screens.js';
+import { _updateEmailExtractButtonLabel, renderDirectGmailChips, toggleEmailRowSelection } from './gmail-receipts.js';
+import { reclaimCloudReceipts } from './receipt-reclaim.js';
+import { dismissEmailReceiptDraft } from './receipt-sweep.js';
 
 // Asked for by their buttons and by other screens through this file, which loads on demand.
 export {
   _inboxItemToDraft, _saveDraftReceiptFiles, applyBulkCategoryToEmailDrafts, backfillMissingGmailReceipts,
   closeEmailReceiptImportModal, deselectDuplicateEmailDrafts, importEmailReceiptDrafts, loadGmailInboxDrafts,
-  localizeInboxReceiptFiles, openBankCheck, openBankCheckAt, openEmailReceiptImportModal, parseEmlOrText,
-  readReceiptFiles, receiptInboxCounts, renderEmailReceiptDrafts, startEmailInboxWatcher, switchEmailImportTab,
-  toggleAllEmailDrafts,
+  localizeInboxReceiptFiles, openBankCheck, openBankCheckAt, openEmailReceiptImportModal, receiptInboxCounts,
+  renderEmailReceiptDrafts, startEmailInboxWatcher, switchEmailImportTab, toggleAllEmailDrafts,
 } from './email-receipts.js';
 export {
   attachReceiptToExpenseRow, authorizeReceiptFolder, batchScanAndRelinkReceipts, ensureReceiptFolderPermission,
@@ -64,9 +72,9 @@ export {
   saveReceiptBestEffort, saveReceiptToLocalFile, uploadReceiptToCloud, viewLocalReceipt,
 } from './receipt-files.js';
 export {
-  closeCloudReceiptsModal, cloudReceiptOwners, cloudReceiptQueue, copyReceiptDiagnostic, formatReceiptDiagnostic,
-  openCloudReceiptsModal, receiptWaitingDays, reclaimCloudReceipts, reclaimCloudReceiptsNow, reclaimOneReceipt,
-  renderReceiptProblemPanel, summarizeReceiptProblems,
+  closeCloudReceiptsModal, cloudReceiptQueue, copyReceiptDiagnostic, formatReceiptDiagnostic, openCloudReceiptsModal,
+  receiptWaitingDays, reclaimCloudReceipts, reclaimCloudReceiptsNow, reclaimOneReceipt, renderReceiptProblemPanel,
+  summarizeReceiptProblems,
 } from './receipt-reclaim.js';
 export {
   closeExportReceiptsModal, collectReceiptFiles, exportReceiptsZip, openExportReceiptsModal, readReceiptBytes,
@@ -81,22 +89,21 @@ export {
   expFileDrop, openExpenseReceipts, removeReceiptFromExpense, scanProjectReceiptWithAI, submitExpense,
 } from './expense-form.js';
 export {
-  _emailBodyToReceiptFile, _selectedFileParts, _setEmailAttIncluded, applyDirectGmailPresetQuery,
-  applyGmailPresetQuery, handleEmailImportPrimaryAction, importDirectGmailEmails, renderDirectGmailChips,
-  renderDirectGmailEmailsList, renderEmailPreviewContent, renderGmailChips, renderGmailEmailsList,
-  searchDirectGmailEmails, searchGmailEmails, toggleAllDirectGmailSelections, toggleAllGmailSelections,
-  toggleDirectEmailPreview, toggleDirectGmailSelection, toggleEmailPreview, toggleEmailRowSelection,
+  _setEmailAttIncluded, applyDirectGmailPresetQuery, applyGmailPresetQuery, handleEmailImportPrimaryAction,
+  importDirectGmailEmails, renderDirectGmailChips, renderDirectGmailEmailsList, renderEmailPreviewContent,
+  renderGmailChips, renderGmailEmailsList, searchDirectGmailEmails, searchGmailEmails, toggleAllDirectGmailSelections,
+  toggleAllGmailSelections, toggleDirectEmailPreview, toggleDirectGmailSelection, toggleEmailPreview,
+  toggleEmailRowSelection,
 } from './gmail-receipts.js';
 export {
   RECEIPT_SCAN_SCHEMA, _applyScanCategory, _applyScanCurrency, _buildReceiptScanPrompt, _callGeminiForReceipts,
-  _extractReceiptFromFile, _fileToBase64, _prepareReceiptUpload, _receiptMimeFor, inferReceiptCategory,
-  loadReceiptFileForScan, normalizeReceiptDate, readShippingFieldsFromReceipt, readWithAppAi, warmReceiptScan,
+  _extractReceiptFromFile, _fileToBase64, _prepareReceiptUpload, inferReceiptCategory, loadReceiptFileForScan,
+  normalizeReceiptDate, readShippingFieldsFromReceipt, readWithAppAi, warmReceiptScan,
 } from './receipt-ai.js';
 export {
-  _expenseHasReceipt, _findDuplicateExpense, _isLikelyDuplicateExpense, autoAttachLearnedSubscriptionReceipts,
-  copyOfReceipt, discardReviewedReceipt, editReviewedReceipt, fileReviewedReceipts, getWaitingReceiptDrafts,
-  hydrateReviewedReceiptEmail, openBankDesk, returnReviewedReceipt, reviewableReceiptDrafts,
-  settleSubscriptionDouble, syncShippoForReview, updateEmailInboxBadge,
+  _expenseHasReceipt, autoAttachLearnedSubscriptionReceipts, copyOfReceipt, discardReviewedReceipt, editReviewedReceipt,
+  fileReviewedReceipts, getWaitingReceiptDrafts, hydrateReviewedReceiptEmail, openBankDesk, returnReviewedReceipt,
+  reviewableReceiptDrafts, settleSubscriptionDouble, syncShippoForReview, updateEmailInboxBadge,
 } from './receipt-review.js';
 export { _runReceiptScan, clearReceiptScanReview } from './receipt-scan.js';
 export {
@@ -111,6 +118,10 @@ export {
   dismissEmailReceiptDraft, fileReadyReceiptsFromAlert, openReceiptSweepReviewFromAlert, startReceiptEmailSweep,
   sweepReceiptEmails,
 } from './receipt-sweep.js';
+export { _findDuplicateExpense, _isLikelyDuplicateExpense } from './receipt-duplicates.js';
+export { _receiptMimeFor } from '../lib/receipt-naming.js';
+export { _emailBodyToReceiptFile, _selectedFileParts, parseEmlOrText, readReceiptFiles } from './email-parts.js';
+export { cloudReceiptOwners } from './receipt-files.js';
 
 function receiptFinderDependencies() {
   return {
@@ -544,3 +555,10 @@ async function _finderSubscriptionOutcome(draft, email) {
 }
 
 export { openGmailFinder, receiptFinderDependencies };
+
+// What other files may ask of these screens once they are loaded (see core/screens.js).
+offerScreens({
+  _fileReceiptDrafts, loadGmailInboxDrafts, renderEmailReceiptDrafts, _updateEmailExtractButtonLabel,
+  renderDirectGmailChips, toggleEmailRowSelection, reclaimCloudReceipts, _updateReviewTabBadge, updateEmailInboxBadge,
+  dismissEmailReceiptDraft, receiptFinderDependencies,
+});

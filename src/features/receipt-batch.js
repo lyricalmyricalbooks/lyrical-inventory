@@ -12,7 +12,6 @@ import {
   checkReceiptMath, isCurrencyCode, scanDateConcern, scanMoney, scanUncertainFields, vendorFilingHabit,
 } from '../lib/receipt-scan-checks.js';
 import { closeM, confirmDialog, openM } from '../lib/modal.js';
-import { renderTaxCenter } from './taxcentre-door.js';
 import { scannedGst, typedGst } from '../lib/receipt-gst.js';
 import { storageRead } from '../lib/safe-storage.js';
 import { EXPENSE_CATEGORIES } from './book-expenses.js';
@@ -20,7 +19,6 @@ import { on } from '../lib/actions.js';
 import { _runExtractionPool } from './email-receipt-read.js';
 import { inferReceiptCategory, normalizeReceiptDate, _extractReceiptFromFile, _parseReceiptAmount } from './receipt-ai.js';
 import { uploadReceiptToCloud, saveReceiptBestEffort } from './receipt-files.js';
-import { _buildDuplicateExpenseIndex, _findDuplicateExpense } from './receipt-review.js';
 import { _receiptHabitIndex } from './receipt-scan.js';
 import { today } from '../lib/calendar-day.js';
 import { _fxRateCache, fetchLiveRate, resolveExpenseRate } from '../core/exchange-rates.js';
@@ -32,6 +30,8 @@ import { saveState } from '../core/book-saves.js';
 import { showToast } from '../lib/toast.js';
 import { addLog } from '../lib/busy-button.js';
 import { screens } from '../core/screens.js';
+import { _buildDuplicateExpenseIndex, _findDuplicateExpense } from './receipt-duplicates.js';
+import { renderTaxCenter } from './taxcentre-door.js';
 
 // ── BATCH EXPENSE ENTRY
 // One-at-a-time is the right shape for a single subscription charge. It is the
@@ -58,13 +58,8 @@ let _batchExpenseBusy = false;
 // the pile can move faster and still back off as one when it needs to.
 const BATCH_SCAN_CONCURRENCY = 5;
 
-// Emails run slightly narrower than loose receipt photos: each one carries a
-// body and up to several attachments, so the same number of workers is a good
-// deal more in flight at once.
-const EMAIL_EXTRACT_CONCURRENCY = 4;
-
 /** Where a batch can currently be posted, in the order they're offered. */
-function batchExpenseDestinations() {
+export function batchExpenseDestinations() {
   const out = [];
   // The Tax Centre ledger is publisher-only: saveTaxCenter() no-ops for an
   // author, so offering it would silently drop the whole batch.
@@ -192,7 +187,7 @@ function _batchExpenseDuplicate(row, ledgerIndex) {
   return hit ? 'ledger' : '';
 }
 
-function openBatchExpenseModal(dest) {
+export function openBatchExpenseModal(dest) {
   // Reopening mid-run would clear the rows the running batch is still walking.
   if (_batchExpenseBusy) { showToast('⚠ The batch is still working — give it a moment', 'warn'); return; }
   const options = batchExpenseDestinations();
@@ -216,13 +211,13 @@ function _onBatchExpenseModalClose() {
   if (_batchScanAbort) { _batchScanAbort.abort(); _batchScanAbort = null; }
 }
 
-function closeBatchExpenseModal() {
+export function closeBatchExpenseModal() {
   if (_batchScanAbort) { _batchScanAbort.abort(); _batchScanAbort = null; }
   closeM('batch-expense');
 }
 
 /** Destination picker, trip field and category dropdown for the chosen ledger. */
-function renderBatchExpenseModal() {
+export function renderBatchExpenseModal() {
   const options = batchExpenseDestinations();
   const destWrap = $('bx-dest');
   if (destWrap) {
@@ -289,7 +284,7 @@ function renderBatchExpenseModal() {
   renderBatchExpenseRows();
 }
 
-function setBatchExpenseDest(dest) {
+export function setBatchExpenseDest(dest) {
   if (_batchExpenseBusy) { showToast('⚠ Finish the batch first', 'warn'); return; }
   if (dest === _batchExpenseDest) return;
   _batchExpenseDest = dest;
@@ -312,7 +307,7 @@ function _batchExpenseAddFiles(files) {
   showToast(`Added ${added.length} receipt${added.length > 1 ? 's' : ''}`);
 }
 
-function batchExpenseFilesChosen() {
+export function batchExpenseFilesChosen() {
   const input = $('bx-files');
   if (!input || !input.files) return;
   _batchExpenseAddFiles(input.files);
@@ -320,21 +315,21 @@ function batchExpenseFilesChosen() {
   // the File objects now, the input is only a doorway.
   input.value = '';
 }
-function batchExpenseDragOver(ev) { setDropzoneDrag(ev, 'bx-dropzone', true); }
-function batchExpenseDragLeave(ev) { setDropzoneDrag(ev, 'bx-dropzone', false); }
-function batchExpenseDrop(ev) {
+export function batchExpenseDragOver(ev) { setDropzoneDrag(ev, 'bx-dropzone', true); }
+export function batchExpenseDragLeave(ev) { setDropzoneDrag(ev, 'bx-dropzone', false); }
+export function batchExpenseDrop(ev) {
   setDropzoneDrag(ev, 'bx-dropzone', false);
   if (ev.dataTransfer && ev.dataTransfer.files) _batchExpenseAddFiles(ev.dataTransfer.files);
 }
 
-function batchExpenseAddBlankRow() {
+export function batchExpenseAddBlankRow() {
   _batchExpenseRows.push(_batchExpenseNewRow(null));
   renderBatchExpenseRows();
   const el = document.querySelector(`[data-bx-uid="${_batchExpenseRows[_batchExpenseRows.length - 1].uid}"][data-bx-field="vendor"]`);
   if (el) el.focus();
 }
 
-function removeBatchExpenseRow(uid) {
+export function removeBatchExpenseRow(uid) {
   const row = _batchExpenseRow(uid);
   if (!row) return;
   if (row.status === 'scanning') { showToast('⚠ That receipt is still being read', 'warn'); return; }
@@ -342,12 +337,12 @@ function removeBatchExpenseRow(uid) {
   renderBatchExpenseRows();
 }
 
-function toggleAllBatchExpenses(on) {
+export function toggleAllBatchExpenses(on) {
   _batchExpenseRows.forEach(r => { r.include = !!on; });
   renderBatchExpenseRows();
 }
 
-function deselectDuplicateBatchExpenses() {
+export function deselectDuplicateBatchExpenses() {
   let n = 0;
   const dupIndex = _batchExpenseDest === 'business' ? _buildDuplicateExpenseIndex() : null;
   // Snapshot first: unticking as we go changes what _batchExpenseDuplicate
@@ -359,7 +354,7 @@ function deselectDuplicateBatchExpenses() {
 }
 
 /** Apply the toolbar's category (or date) to every selected row at once. */
-function applyBatchExpenseBulk(field) {
+export function applyBatchExpenseBulk(field) {
   const src = field === 'date' ? $('bx-bulk-date') : $('bx-bulk-cat');
   const value = src?.value || '';
   if (!value) { showToast(`⚠ Choose a ${field === 'date' ? 'date' : 'category'} first`, 'warn'); return; }
@@ -401,7 +396,7 @@ function _batchExpenseStatusCell(row, ledgerIndex) {
   return bits.join('');
 }
 
-function renderBatchExpenseRows() {
+export function renderBatchExpenseRows() {
   const wrap = $('bx-rows');
   if (!wrap) return;
   const rows = _batchExpenseRows;
@@ -668,7 +663,7 @@ function _batchErrorWithout(error, field) {
 }
 
 /** Take one of a row's suggested fixes (the "Use …" button beside a flag). */
-function applyBatchScanFix(uid, index) {
+export function applyBatchScanFix(uid, index) {
   const row = _batchExpenseRow(uid);
   const flag = row?.scanFlags?.[index];
   if (!flag?.fix) return;
@@ -679,7 +674,7 @@ function applyBatchScanFix(uid, index) {
   _paintBatchExpenseRow(row);
 }
 
-async function scanAllBatchExpenses(force) {
+export async function scanAllBatchExpenses(force) {
   if (_batchScanAbort) { _batchScanAbort.abort(); return; }
   const targets = _batchExpenseRows.filter(r => r.file && (force || r.status !== 'scanned'));
   if (!targets.length) { showToast('⚠ No receipts left to read', 'warn'); return; }
@@ -750,7 +745,7 @@ async function scanAllBatchExpenses(force) {
   }
 }
 
-async function rescanBatchExpenseRow(uid) {
+export async function rescanBatchExpenseRow(uid) {
   const row = _batchExpenseRow(uid);
   if (!row || !row.file) return;
   if (_batchScanAbort) { showToast('⚠ A scan is already running', 'warn'); return; }
@@ -786,7 +781,7 @@ async function _warmBatchExpenseRates(currencies, target) {
   await Promise.all(needed.map(c => fetchLiveRate(c, to).catch(() => null)));
 }
 
-async function submitBatchExpenses() {
+export async function submitBatchExpenses() {
   if (_batchExpenseBusy) { showToast('⚠ Still working — hang on', 'warn'); return; }
   const rows = _batchExpenseRows.filter(r => r.include !== false);
   if (!rows.length) { showToast('⚠ Nothing selected to log', 'warn'); return; }
@@ -1045,11 +1040,3 @@ async function _postBatchToProjectLedger(rows) {
   screens.updateDash();
   return { logged, failed: failedUids.size, failedUids, receiptsLost, pending: author };
 }
-
-export {
-  EMAIL_EXTRACT_CONCURRENCY, applyBatchExpenseBulk, applyBatchScanFix, batchExpenseAddBlankRow,
-  batchExpenseDestinations, batchExpenseDragLeave, batchExpenseDragOver, batchExpenseDrop, batchExpenseFilesChosen,
-  closeBatchExpenseModal, deselectDuplicateBatchExpenses, openBatchExpenseModal, removeBatchExpenseRow,
-  renderBatchExpenseModal, renderBatchExpenseRows, rescanBatchExpenseRow, scanAllBatchExpenses, setBatchExpenseDest,
-  submitBatchExpenses, toggleAllBatchExpenses,
-};

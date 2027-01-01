@@ -17,17 +17,13 @@ import { EXPENSE_CATEGORIES } from './book-expenses.js';
 import { on } from '../lib/actions.js';
 import { _fetchEmailContent, _hydrateSelectedAttachmentBytes } from './email-receipt-read.js';
 import { mail } from './email-receipt-state.js';
-import { renderDirectGmailChips, _updateEmailExtractButtonLabel, _emailBodyToReceiptFile } from './gmail-receipts.js';
-import { inferReceiptCategory, normalizeReceiptDate, _prepareReceiptUpload } from './receipt-ai.js';
+import { inferReceiptCategory, normalizeReceiptDate } from './receipt-ai.js';
 import { saveReceiptToLocalFile, uploadReceiptToCloud, saveReceiptBestEffort } from './receipt-files.js';
 import { ensureReceiptFolderPermission } from './receipt-folder.js';
 import {
-  _shippoMatchForReview, _updateReviewTabBadge, updateEmailInboxBadge, _duplicateExpenseKey,
-  _buildDuplicateExpenseIndex, _findDuplicateExpense, _isLikelyDuplicateExpense, _subscriptionMatch,
-  _subscriptionAnswer, _keepReceiptWithSubscription, _expenseHasReceipt, _subscriptionPickHtml, _shippoPickHtml,
+  _shippoMatchForReview, _subscriptionMatch, _subscriptionAnswer, _keepReceiptWithSubscription, _expenseHasReceipt, _subscriptionPickHtml,
+  _shippoPickHtml,
 } from './receipt-review.js';
-import { readReceiptSweepPending, _clearResolvedSweepPending } from './receipt-sweep.js';
-import { receiptFinderDependencies } from './receipts.js';
 import { today } from '../lib/calendar-day.js';
 import { resolveExpenseRate } from '../core/exchange-rates.js';
 import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
@@ -36,8 +32,17 @@ import { $ } from '../lib/dom.js';
 import { isAuthor } from '../core/session.js';
 import { sheetsUrl } from '../core/sheet-address.js';
 import { showToast } from '../lib/toast.js';
+import {
+  _clearResolvedSweepPending, _filterAlreadyImportedDrafts, readPersistedEmailReceiptDrafts, readReceiptSweepPending,
+  writePersistedEmailReceiptDrafts,
+} from './receipt-waiting.js';
+import { _emailBodyToReceiptFile } from './email-parts.js';
+import {
+  _buildDuplicateExpenseIndex, _duplicateExpenseKey, _findDuplicateExpense, _isLikelyDuplicateExpense,
+} from './receipt-duplicates.js';
+import { screens } from '../core/screens.js';
 
-async function _attachShippoEmailToMatchedExpenses(matchedExpenses, receiptFiles, { invoiceId = '', msgId = '' } = {}) {
+export async function _attachShippoEmailToMatchedExpenses(matchedExpenses, receiptFiles, { invoiceId = '', msgId = '' } = {}) {
   const cleanFiles = (Array.isArray(receiptFiles) ? receiptFiles : []).filter(Boolean);
   const hasCloudReceipt = cleanFiles.some(isOurCloudReceipt);
   for (const exp of matchedExpenses || []) {
@@ -57,101 +62,11 @@ async function _attachShippoEmailToMatchedExpenses(matchedExpenses, receiptFiles
     });
   }
 }
-
-// ── EMAIL RECEIPT IMPORT
-// Module-level draft store so we don't smuggle JSON through the markup.
-const EMAIL_RECEIPT_DRAFTS_KEY = 'lm-email-receipt-drafts';
-
-function readPersistedEmailReceiptDrafts() {
-  try {
-    const raw = localStorage.getItem(EMAIL_RECEIPT_DRAFTS_KEY);
-    return raw ? JSON.parse(raw) : [];
-  } catch (_) {
-    return [];
-  }
-}
-
-function writePersistedEmailReceiptDrafts(drafts) {
-  try {
-    if (!drafts || !drafts.length) {
-      localStorage.removeItem(EMAIL_RECEIPT_DRAFTS_KEY);
-    } else {
-      localStorage.setItem(EMAIL_RECEIPT_DRAFTS_KEY, JSON.stringify(drafts));
-    }
-  } catch (_) {
-    /* private mode / quota */
-  }
-}
-
-function _filterAlreadyImportedDrafts(drafts) {
-  if (!Array.isArray(drafts) || !drafts.length) return [];
-  const expenses = (typeof TAX_CENTER !== 'undefined' && TAX_CENTER.businessExpenses) || [];
-  // A receipt kept as a subscription charge's proof sits on that charge under
-  // receiptRef, since the charge's own ref says where the charge came from.
-  const importedRefs = new Set(expenses.flatMap(e => [e.ref, e.receiptRef]).filter(Boolean));
-  const importedMsgIds = new Set(expenses.map(e => e.emailMsgId).filter(Boolean));
-  return drafts.filter(d => {
-    if (d.ref && importedRefs.has(d.ref)) return false;
-    if (d.msgId && importedMsgIds.has(d.msgId)) return false;
-    return true;
-  });
-}
 let _emailInboxSeen = null; // Set of seen ids; null until the first snapshot.
-
-// Decode quoted-printable + strip MIME headers + collapse HTML to text
-function parseEmlOrText(raw) {
-  if (!raw) return '';
-  let body = String(raw);
-  // If it looks like a raw .eml (RFC 5322), drop headers up to first blank line
-  if (/^[A-Za-z-]+:\s.+\r?\n/.test(body) && /\n\r?\n/.test(body)) {
-    const idx = body.search(/\r?\n\r?\n/);
-    if (idx > 0 && idx < body.length / 2) body = body.slice(idx).trim();
-  }
-  // Naive quoted-printable decode for =XX hex pairs and soft line breaks
-  if (/=[0-9A-F]{2}/.test(body)) {
-    try {
-      body = body.replace(/=\r?\n/g, '').replace(/=([0-9A-F]{2})/g, (_, h) =>
-        String.fromCharCode(parseInt(h, 16))
-      );
-    } catch (_) { /* ignore */ }
-  }
-  // Collapse HTML to text if present
-  if (/<\w+[^>]*>/.test(body)) {
-    const doc = new DOMParser().parseFromString(body, 'text/html');
-    body = doc.body?.textContent || body;
-  }
-  return body.replace(/\r/g, '').replace(/[ \t]+\n/g, '\n').trim();
-}
-
-async function readReceiptFiles(files) {
-  const out = []; // [{kind:'text'|'inline', text?, mime?, base64?, name}]
-  for (const file of files) {
-    const name = file.name || 'attachment';
-    const isText = /^(text\/|message\/)/.test(file.type) ||
-      /\.(eml|txt|html?|md)$/i.test(name);
-    if (isText) {
-      const txt = await file.text();
-      out.push({ kind: 'text', text: parseEmlOrText(txt), name });
-    } else {
-      // Same shrink the single-receipt scan does. Attaching four phone photos
-      // here used to send four full-size captures — tens of megabytes, minutes
-      // of upload on a phone — and anything over GEMINI_SINGLE_ATTEMPT_BYTES
-      // silently gave up the model fallback chain on top of that.
-      const upload = await _prepareReceiptUpload(file);
-      out.push({
-        kind: 'inline',
-        mime: upload.mime,
-        base64: upload.base64,
-        name
-      });
-    }
-  }
-  return out;
-}
 
 let _inOpenEmailReceiptModal = false;
 
-function openEmailReceiptImportModal({ review = false } = {}) {
+export function openEmailReceiptImportModal({ review = false } = {}) {
   if (!window.IS_PUBLISHER || isAuthor()) { showToast('Publisher access required', 'warn'); return; }
   if (_inOpenEmailReceiptModal) return;
   _inOpenEmailReceiptModal = true;
@@ -209,11 +124,11 @@ function openEmailReceiptImportModal({ review = false } = {}) {
   // callers but are no longer run on open.
 
   _setupEmailPastePanel();
-  _updateEmailExtractButtonLabel();
+  screens._updateEmailExtractButtonLabel();
 
   // Surface anything the Gmail add-on has pushed in as ready-to-edit drafts.
     loadGmailInboxDrafts();
-    mountReceiptFinder($('email-panel-gmail'), receiptFinderDependencies()).catch(error => {
+    mountReceiptFinder($('email-panel-gmail'), screens.receiptFinderDependencies()).catch(error => {
       console.error('[receipt-finder] Could not open', error);
       showToast('Could not open saved receipts: ' + error.message, 'err');
     });
@@ -255,7 +170,7 @@ function _renderEmailReceiptFiles() {
       <span class="email-file-chip-size">${size(file.size)}</span>
       <button type="button" class="email-file-chip-x" data-remove-file="${index}" aria-label="Remove ${escapeHtml(file.name)}">✕</button>
     </li>`).join('');
-  _updateEmailExtractButtonLabel();
+  screens._updateEmailExtractButtonLabel();
 }
 
 function _renderEmailPasteMeta() {
@@ -310,7 +225,7 @@ function _setupEmailPastePanel() {
     };
   }
   if (sourceInput) {
-    sourceInput.oninput = () => { _renderEmailPasteMeta(); _updateEmailExtractButtonLabel(); };
+    sourceInput.oninput = () => { _renderEmailPasteMeta(); screens._updateEmailExtractButtonLabel(); };
     // A screenshot pasted into the text box becomes a receipt file rather than
     // being dropped on the floor.
     sourceInput.onpaste = e => {
@@ -328,14 +243,14 @@ function _setupEmailPastePanel() {
     clear.onclick = () => {
       sourceInput.value = '';
       _renderEmailPasteMeta();
-      _updateEmailExtractButtonLabel();
+      screens._updateEmailExtractButtonLabel();
       sourceInput.focus();
     };
   }
   _renderEmailPasteMeta();
 }
 
-function closeEmailReceiptImportModal() {
+export function closeEmailReceiptImportModal() {
   // Closing the modal must actually stop an in-flight extraction — otherwise
   // it keeps hitting Apps Script and Gemini against a hidden, orphaned UI.
   if (mail.readAbort) mail.readAbort.abort();
@@ -348,9 +263,9 @@ function closeEmailReceiptImportModal() {
 // ── Gmail add-on inbox ───────────────────────────────────────────────
 // The add-on writes draft expenses to Firestore `emailReceiptInbox`; we watch
 // that collection live and feed items into the existing review/import flow.
-function startEmailInboxWatcher() {
+export function startEmailInboxWatcher() {
   if (window.IS_PUBLISHER && !isAuthor()) {
-    startReceiptFinder(receiptFinderDependencies()).catch(error => console.error('[receipt-finder] Could not restore outbox', error));
+    startReceiptFinder(screens.receiptFinderDependencies()).catch(error => console.error('[receipt-finder] Could not restore outbox', error));
   }
   if (isAuthor() || typeof window._fbWatchEmailInbox !== 'function') return;
   window._fbWatchEmailInbox(items => {
@@ -365,7 +280,7 @@ function startEmailInboxWatcher() {
       }
     }
     _emailInboxSeen = ids;
-    updateEmailInboxBadge();
+    screens.updateEmailInboxBadge();
     // If the owner is already looking at the Email Receipt Import tab, refresh
     // the loaded drafts live.
     if (_emailImportTabVisible()) loadGmailInboxDrafts();
@@ -376,7 +291,7 @@ function startEmailInboxWatcher() {
 // switches to a different Tax Centre sub-tab (it's an inline page now, not a
 // dialog that gets dismissed) — so the section's own display, not the
 // workspace div inside it, is what says whether the owner is looking at it.
-function _emailImportTabVisible() {
+export function _emailImportTabVisible() {
   const sec = $('recp-sec-email-import');
   return !!sec && sec.style.display !== 'none';
 }
@@ -385,7 +300,7 @@ function _emailImportTabVisible() {
 // Gmail add-on's staged queue and the background sweep's own finds — rather
 // than two competing numbers on the same button.
 /** How many receipts are waiting to be filed, and how many of those are complete. For the To-do list. */
-function receiptInboxCounts() {
+export function receiptInboxCounts() {
   const sweepDrafts = (mail.drafts || []).filter(d => d._fromSweep).length;
   const persistedPending = sweepDrafts ? 0 : readReceiptSweepPending().length;
   return {
@@ -395,7 +310,7 @@ function receiptInboxCounts() {
 }
 
 // Map an inbox doc to the editable-draft shape the import table expects.
-function _inboxItemToDraft(item) {
+export function _inboxItemToDraft(item) {
   return {
     vendor: item.vendor || '',
     description: item.description || item.vendor || 'Email receipt',
@@ -425,26 +340,7 @@ function _inboxItemToDraft(item) {
   };
 }
 
-// A hand-driven review sitting in the table right now — a row that came from
-// neither the Gmail add-on's live feed nor the background sweep, so it can
-// only be there because the owner ran an extraction herself. Both auto
-// sources gate their own live re-render on this, so neither one yanks focus
-// or a half-typed edit out from under her.
-// Put a hand-run extraction's rows in the table WITHOUT discarding the rows the
-// Gmail add-on and the background sweep have waiting (and any edits made to
-// them): those stay, and the new rows follow. A freshly-read Gmail row for an
-// email the sweep already drafted is dropped, so nothing is listed twice.
-// Recomputed from the live list each call, so rows an auto source adds while a
-// slow extraction runs are kept too.
-function _setManualDrafts(manualDrafts) {
-  const waiting = (mail.drafts || []).filter(d => d._inboxId || d._fromSweep);
-  const waitingRefs = new Set(waiting.filter(d => d.msgId && d.ref).map(d => d.ref));
-  const fresh = (manualDrafts || []).filter(d => !(d.msgId && d.ref && waitingRefs.has(d.ref)));
-  mail.drafts = [...waiting, ...fresh];
-  return mail.drafts;
-}
-
-function _emailDraftsHaveManualReview() {
+export function _emailDraftsHaveManualReview() {
   return mail.drafts.some(d => !d._inboxId && !d._fromSweep);
 }
 
@@ -454,14 +350,14 @@ function _emailDraftsHaveManualReview() {
 // overwrite _emailReceiptDrafts, silently discarding any edits to a batch that
 // didn't come from the inbox queue; merging instead of replacing makes that
 // destructive case impossible, so the banner that used to defer to it is gone.
-function loadGmailInboxDrafts() {
+export function loadGmailInboxDrafts() {
   if (!mail.inboxItems.length) return;
   mail.drafts = mergeReceiptDrafts(mail.drafts, filterDismissedReceipts(mail.inboxItems.map(_inboxItemToDraft)));
   writePersistedEmailReceiptDrafts(mail.drafts);
   if (_emailImportTabVisible() && !_emailDraftsHaveManualReview()) {
     renderEmailReceiptDrafts(mail.drafts);
   }
-  updateEmailInboxBadge();
+  screens.updateEmailInboxBadge();
 }
 
 // Pull the receipt file(s) the Gmail add-on staged in Firebase Storage into the
@@ -475,7 +371,7 @@ function loadGmailInboxDrafts() {
 // here: they are listed on item._cloudToDelete for the caller to remove once
 // the expense that points at the local copies has been saved. Deleting first
 // would leave nothing to retry from if that save failed.
-async function localizeInboxReceiptFiles(item, meta = null) {
+export async function localizeInboxReceiptFiles(item, meta = null) {
   const urls = (Array.isArray(item.receiptUrls) && item.receiptUrls.length)
     ? item.receiptUrls
     : (item.receipt && /^https?:/i.test(item.receipt) ? [item.receipt] : []);
@@ -516,7 +412,7 @@ async function localizeInboxReceiptFiles(item, meta = null) {
   return refs;
 }
 
-function switchEmailImportTab(tab) {
+export function switchEmailImportTab(tab) {
   mail.activeTab = tab;
   const tabReview = $('email-tab-review');
   const tabGmail = $('email-tab-gmail');
@@ -541,19 +437,19 @@ function switchEmailImportTab(tab) {
   if (panelGmail) panelGmail.style.display = tab === 'gmail' ? 'block' : 'none';
   if (panelManual) panelManual.style.display = tab === 'manual' ? 'block' : 'none';
   if (panelDirect) panelDirect.style.display = tab === 'direct' ? 'block' : 'none';
-  if (tab === 'direct' && !$('email-direct-chips')?.childElementCount) renderDirectGmailChips();
-  _updateEmailExtractButtonLabel();
+  if (tab === 'direct' && !$('email-direct-chips')?.childElementCount) screens.renderDirectGmailChips();
+  screens._updateEmailExtractButtonLabel();
 }
 
 /** Receipts › Bank check. Loaded on first use: most visits never open it. */
 // A charge another page asked to open (a trail link). Picked out once the
 // bank screen has loaded, then forgotten.
 let _bankFocus = '';
-function openBankCheck() {
+export function openBankCheck() {
   const host = $('bank-check-host');
   if (!host) return;
   import('./bank-check.js').then(({ mountBankCheck, focusBankLine, focusBankMonth }) => mountBankCheck(host, {
-    ...receiptFinderDependencies(), confirm: confirmDialog,
+    ...screens.receiptFinderDependencies(), confirm: confirmDialog,
   }).then(() => {
     if (!_bankFocus) return;
     const id = _bankFocus;
@@ -568,23 +464,23 @@ function openBankCheck() {
 }
 
 /** New bank lines came in while another page is open: does what the owner lets the app do. */
-function doBankForYou() {
-  import('./bank-check.js').then(m => m.doForYouQuietly({ ...receiptFinderDependencies(), confirm: confirmDialog }))
+export function doBankForYou() {
+  import('./bank-check.js').then(m => m.doForYouQuietly({ ...screens.receiptFinderDependencies(), confirm: confirmDialog }))
     .catch(error => console.warn('[bank-check] by itself', error));
 }
 
 /** Receipts › Bank check on one charge, from a link on another page. */
-function openBankCheckAt(id, month = '') {
+export function openBankCheckAt(id, month = '') {
   _bankFocus = String(id || month || '');
   switchTab('receipts');
   taxCentre.call('switchReceiptsSubTab', 'bank');
   return true;
 }
 
-function renderEmailReceiptDrafts(receipts) {
+export function renderEmailReceiptDrafts(receipts) {
   const wrap = $('email-receipt-results');
   const bulkCatBar = $('email-bulk-category-bar');
-  if (typeof _updateReviewTabBadge === 'function') _updateReviewTabBadge(Array.isArray(receipts) ? receipts.length : 0);
+  if (typeof screens._updateReviewTabBadge === 'function') screens._updateReviewTabBadge(Array.isArray(receipts) ? receipts.length : 0);
   if (!wrap) return;
   if (!Array.isArray(receipts) || !receipts.length) {
     wrap.innerHTML = '<div class="empty-state" style="padding:14px;font-size:13px;color:var(--os-muted);">No receipts waiting for review.</div>';
@@ -763,7 +659,7 @@ function renderEmailReceiptDrafts(receipts) {
   });
 }
 
-function toggleAllEmailDrafts(on) {
+export function toggleAllEmailDrafts(on) {
   mail.drafts.forEach(d => { d.include = !!on; });
   writePersistedEmailReceiptDrafts(mail.drafts);
   document.querySelectorAll('[data-erd-include]').forEach(cb => { cb.checked = !!on; });
@@ -772,7 +668,7 @@ function toggleAllEmailDrafts(on) {
 // The one bulk action a re-import overlap actually calls for: untick every
 // row that already matches an existing expense, in one click instead of
 // hunting each ⚠ row individually.
-function deselectDuplicateEmailDrafts() {
+export function deselectDuplicateEmailDrafts() {
   let n = 0;
   const dupIndex = _buildDuplicateExpenseIndex();
   mail.drafts.forEach((d, i) => {
@@ -791,7 +687,7 @@ function deselectDuplicateEmailDrafts() {
 // guaranteed valid, so its "fallback" branch was unreachable) category
 // dropdown into a bulk-apply: fixing 10 miscategorised rows was previously
 // 10 separate dropdown interactions.
-function applyBulkCategoryToEmailDrafts() {
+export function applyBulkCategoryToEmailDrafts() {
   const cat = $('email-receipt-default-cat')?.value;
   if (!cat) return;
   let n = 0;
@@ -821,7 +717,7 @@ function _pastedDraftFileIndex(item) {
   return Number.isInteger(item.rowIndex) ? item.rowIndex : null;
 }
 
-async function _saveDraftReceiptFiles(item, ctx) {
+export async function _saveDraftReceiptFiles(item, ctx) {
   // Filed once and taken back: its files are kept already.
   if (item.savedFiles?.length) return item.savedFiles.slice();
   const { gmailSavedByMsg, savedReceiptPaths, draftIdx, meta = null, pastedText = '' } = ctx;
@@ -961,7 +857,7 @@ async function _saveDraftReceiptFiles(item, ctx) {
 
 let _importingEmailDrafts = false;
 
-async function importEmailReceiptDrafts() {
+export async function importEmailReceiptDrafts() {
   if (_importingEmailDrafts) return;
   const drafts = (mail.drafts || []).filter(r => r.include !== false);
   if (!drafts.length) { showToast('No drafts selected', 'warn'); return; }
@@ -1052,7 +948,7 @@ async function importEmailReceiptDrafts() {
  * inbox alert's one-tap File button (which passes none, because nothing in the
  * modal belongs to those receipts).
  */
-async function _fileReceiptDrafts(drafts, { fallbackCat = 'Other', attachedFiles = [], pastedText = '' } = {}) {
+export async function _fileReceiptDrafts(drafts, { fallbackCat = 'Other', attachedFiles = [], pastedText = '' } = {}) {
   if (!TAX_CENTER.businessExpenses) TAX_CENTER.businessExpenses = [];
   const baseCur = TAX_CENTER.settings?.baseCurrency || 'CAD';
 
@@ -1333,7 +1229,7 @@ async function _fileReceiptDrafts(drafts, { fallbackCat = 'Other', attachedFiles
   mail.drafts = mail.drafts.filter(d => !processed.has(d));
   if (saved) _clearResolvedSweepPending(done);
   writePersistedEmailReceiptDrafts(mail.drafts);
-  updateEmailInboxBadge();
+  screens.updateEmailInboxBadge();
 
   if (typeof renderTaxCenter === 'function') renderTaxCenter();
   return { imported, importedNeedsAmount, relinked, skippedDup, attachedLost, saved, attached, shippoAttached, countedEarly, held: held.length, attachFailed };
@@ -1344,7 +1240,7 @@ async function _fileReceiptDrafts(drafts, { fallbackCat = 'Other', attachedFiles
  * or cloud fallback) for Gmail-imported expenses already in the ledger that
  * have no receipt file yet.
  */
-async function backfillMissingGmailReceipts() {
+export async function backfillMissingGmailReceipts() {
   if (!window.IS_PUBLISHER || isAuthor()) { showToast('Publisher access required', 'warn'); return { attached: 0, failed: 0 }; }
   await ensureReceiptFolderPermission().catch(() => false);
   const missing = backfillableGmailExpenses(TAX_CENTER.businessExpenses || []);
@@ -1406,13 +1302,3 @@ async function backfillMissingGmailReceipts() {
   );
   return { attached, failed };
 }
-
-export {
-  _attachShippoEmailToMatchedExpenses, _emailDraftsHaveManualReview, _emailImportTabVisible, _fileReceiptDrafts,
-  _filterAlreadyImportedDrafts, _inboxItemToDraft, _saveDraftReceiptFiles, _setManualDrafts,
-  applyBulkCategoryToEmailDrafts, backfillMissingGmailReceipts, closeEmailReceiptImportModal,
-  deselectDuplicateEmailDrafts, doBankForYou, importEmailReceiptDrafts, loadGmailInboxDrafts,
-  localizeInboxReceiptFiles, openBankCheck, openBankCheckAt, openEmailReceiptImportModal, parseEmlOrText,
-  readPersistedEmailReceiptDrafts, readReceiptFiles, receiptInboxCounts, renderEmailReceiptDrafts,
-  startEmailInboxWatcher, switchEmailImportTab, toggleAllEmailDrafts, writePersistedEmailReceiptDrafts,
-};

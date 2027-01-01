@@ -1,8 +1,7 @@
 // Canada Post prices for the parcel in the form, and the card they show on.
 import { currentLiveReadiness } from './customs.js';
 import { rateCoverageNoteHtml, rateCoverageTagHtml, selectedOrderShippingPaid } from './shipping-followups.js';
-import { persistShippingOriginFromForm, savedShippingOrigin } from './shipping-form.js';
-import { setCarrierTilePrice, shippingFormFingerprint } from './shippo-rates.js';
+import { setCarrierTilePrice } from './shippo-rates.js';
 import {
   estimateOfflineCanadaPostRates, getCanadaPostRates, resolveCanadaPostCredentials, resolveCanadaPostEnvironment,
   validateCanadaPostAccount,
@@ -13,6 +12,7 @@ import { now, on } from '../lib/actions.js';
 import { TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
 import { showToast } from '../lib/toast.js';
+import { persistShippingOriginFromForm, savedShippingOrigin, shippingFormFingerprint } from './ship-form-values.js';
 
 async function calculateCanadaPostRatesHandler() {
   const card = $('canadapost-rates-card');

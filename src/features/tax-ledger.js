@@ -20,7 +20,6 @@ import { whenDrawn, spotlight, findByData, trailHtml, bankSnapshot } from './mon
 import {
   isReceiptExemptExpense, receiptRefsOf, isWebReceiptLink, hasOnlyShippingLabels, settlementRepaidLookup,
 } from '../lib/receipt-storage.js';
-import { switchTaxCenterSubTab, renderTaxCenter } from './taxcentre.js';
 import { today } from '../lib/calendar-day.js';
 import { _fxRateCache } from '../core/exchange-rates.js';
 import { TAX_CENTER } from '../core/tax-book.js';
@@ -29,6 +28,8 @@ import { isAuthor } from '../core/session.js';
 import { showToast } from '../lib/toast.js';
 import { isTestBookId } from '../core/test-books.js';
 import { calculateFinancials } from '../core/financials.js';
+import { screens } from '../core/screens.js';
+import { renderTaxCenter } from './taxcentre-door.js';
 
 function downloadTaxReport() {
   const year = $('fin-year-selector').value;
@@ -236,7 +237,7 @@ function tcFilterLedgerByReceiptStorage(storageType, keep = false) {
   if (typeof window.switchTab === 'function' && !$('tab-taxcenter')?.classList.contains('active')) {
     window.switchTab('taxcenter');
   }
-  switchTaxCenterSubTab('ledger');
+  screens.switchTaxCenterSubTab('ledger');
   renderTaxCenter();
   const target = $('tc-ledger-search') || $('tc-sec-ledger');
   if (target && _tcLedgerSpecialFilter) {
@@ -456,7 +457,7 @@ async function tcOpenLedgerEntry(ref) {
   const row = _tcBuildLedger('all').allLedger.find(matches);
   if (!row) return false;
   if (typeof window.switchTab === 'function' && !$('tab-taxcenter')?.classList.contains('active')) window.switchTab('taxcenter');
-  switchTaxCenterSubTab('ledger');
+  screens.switchTaxCenterSubTab('ledger');
   // A search or type filter left over from earlier would hide the row.
   _tcLedgerSearch = '';
   _tcLedgerType = 'all';

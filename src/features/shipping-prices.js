@@ -1,7 +1,6 @@
 // What to charge for shipping: the suggested prices worked out from past
 // postage, the price box for each region, and the what-if sliders.
 import { activeBook, BOOK_LIST, getState, states } from '../core/store.js';
-import { getWeightInKg, renderShippingAnalysisHub, shipAnalysisBookFilter } from './shipping-costs.js';
 import { websiteOrdersForPricing } from './shipping-followups.js';
 import { shipmentRegion } from '../lib/countries.js';
 import { escapeHtml } from '../lib/html.js';
@@ -13,6 +12,9 @@ import { today } from '../lib/calendar-day.js';
 import { $ } from '../lib/dom.js';
 import { saveState } from '../core/book-saves.js';
 import { showToast } from '../lib/toast.js';
+import { getWeightInKg } from '../lib/postage-facts.js';
+import { screens } from '../core/screens.js';
+import { shipAnalysisBookFilter } from './shipping-filters.js';
 
 function getShipRecoMode() {
   return storageRead(`lm-ship-reco-mode-${shipAnalysisBookFilter}`) || 'blended';
@@ -45,12 +47,12 @@ function onShipInsightsToggle(isOpen) {
 
 function onShipRecoModeChange(val) {
   setShipRecoMode(val);
-  renderShippingAnalysisHub();
+  screens.renderShippingAnalysisHub();
 }
 
 function onShipRecoPercentileChange(val) {
   setShipRecoPercentile(val);
-  renderShippingAnalysisHub();
+  screens.renderShippingAnalysisHub();
 }
 
 function onShipRecoWeightSelectChange(val) {
@@ -59,13 +61,13 @@ function onShipRecoWeightSelectChange(val) {
   } else {
     setShipWeightOverride(val);
   }
-  renderShippingAnalysisHub();
+  screens.renderShippingAnalysisHub();
 }
 
 function onShipRecoCustomWeightChange(val) {
   const parsed = Math.max(0.01, parseFloat(val) || 0.8);
   setShipWeightOverride(parsed.toString());
-  renderShippingAnalysisHub();
+  screens.renderShippingAnalysisHub();
 }
 
 function getPercentile(arr, pct) {
@@ -248,7 +250,7 @@ function updateManualShippingRates(region, type, val) {
   const floatVal = Math.max(0, parseFloat(val) || 0);
   s.shippingRates[region][type] = floatVal;
   saveState(activeBook);
-  renderShippingAnalysisHub();
+  screens.renderShippingAnalysisHub();
 }
 
 /** What a book charges for shipping, by where it goes. */
@@ -275,7 +277,7 @@ function applySmartShippingRates(region, base, addon, bookId = activeBook) {
   s.shippingRates[region].base = base;
   s.shippingRates[region].addon = addon;
   const saved = saveState(bookId);
-  renderShippingAnalysisHub();
+  screens.renderShippingAnalysisHub();
   showToast(`Applied recommended rates for ${region === 'ON' ? 'Ontario' : region === 'CA' ? 'Rest of Canada' : region === 'US' ? 'United States' : 'International'}`);
   return saved;
 }

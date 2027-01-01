@@ -1,40 +1,14 @@
 // The parts of the shipping form every carrier shares: who it is from, the
 // country lists, the connection line at the top and the four steps.
-import { _carrierTilePrices, carrierConnections, shippingFormFingerprint } from './shippo-rates.js';
 import { resolveCanadaPostEnvironment } from '../lib/carriers/canadapost.js';
-import { countryOptions, normalizeCountryCode } from '../lib/countries.js';
+import { countryOptions } from '../lib/countries.js';
 import { escapeHtml } from '../lib/html.js';
-import { storageSet } from '../lib/safe-storage.js';
 import { isShippoTestKey } from '../lib/website-link.js';
 import { TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
 import { sheetsUrl } from '../core/sheet-address.js';
-
-/**
- * The return address as last saved on the shipping form.
- *
- * Read from storage rather than the DOM because the go-live checklist can be
- * run from the Tax Centre, where the shipping form has not been populated yet —
- * and an empty input there is "this tab has not been opened", not "this
- * publisher has no address". Reporting the latter would send someone off to fix
- * an address that is already saved.
- */
-function savedShippingOrigin() {
-  const read = (key) => {
-    try { return localStorage.getItem(key) || ''; } catch (_) { return ''; }
-  };
-  return {
-    name: read('lm-shippo-origin-name'),
-    company: read('lm-shippo-origin-company'),
-    phone: read('lm-shippo-origin-phone'),
-    street1: read('lm-shippo-origin-street1'),
-    street2: read('lm-shippo-origin-street2'),
-    city: read('lm-shippo-origin-city'),
-    state: read('lm-shippo-origin-state'),
-    zip: read('lm-shippo-origin-zip'),
-    country: read('lm-shippo-origin-country') || 'CA'
-  };
-}
+import { _carrierTilePrices, shippingFormFingerprint } from './ship-form-values.js';
+import { carrierConnections } from './carrier-accounts.js';
 
 /**
  * Fills a country <select> from the full ISO list, keeping whatever was already
@@ -45,7 +19,7 @@ function savedShippingOrigin() {
  * list from the shared table means a destination nobody anticipated is
  * selectable the first time it comes up.
  */
-function populateCountrySelect(selectId) {
+export function populateCountrySelect(selectId) {
   const select = $(selectId);
   if (!select) return;
   const previous = select.value;
@@ -73,7 +47,7 @@ function populateCountrySelect(selectId) {
 }
 
 /** Fills the label modal's country suggestion list with every ISO name. */
-function populateCountryDatalist(listId) {
+export function populateCountryDatalist(listId) {
   const list = $(listId);
   if (!list || list.dataset.isoPopulated === '1') return;
   const frag = document.createDocumentFragment();
@@ -119,7 +93,7 @@ function onShipSenderEdit() {
   if (senderFold && shipSenderHasEmpty()) senderFold.open = true;
 }
 
-function syncShipFolds() {
+export function syncShipFolds() {
   const senderFold = document.getElementById('ship-sender-fold');
   const moreFold = document.getElementById('ship-more-options');
   const desktop = window.matchMedia(SHIP_DESKTOP_QUERY).matches;
@@ -136,21 +110,7 @@ function syncShipFolds() {
   if (moreFold && desktop) moreFold.open = true;
 }
 
-function persistShippingOriginFromForm() {
-  if (!$('ship-save-origin')?.checked) return;
-  const sfCountryCode = normalizeCountryCode($('sf-country')?.value || 'CA') || 'CA';
-  storageSet('lm-shippo-origin-name', ($('sf-name')?.value || '').trim());
-  storageSet('lm-shippo-origin-company', ($('sf-company')?.value || '').trim());
-  storageSet('lm-shippo-origin-phone', ($('sf-phone')?.value || '').trim());
-  storageSet('lm-shippo-origin-street1', ($('sf-street1')?.value || '').trim());
-  storageSet('lm-shippo-origin-street2', ($('sf-street2')?.value || '').trim());
-  storageSet('lm-shippo-origin-city', ($('sf-city')?.value || '').trim());
-  storageSet('lm-shippo-origin-state', ($('sf-state')?.value || '').trim());
-  storageSet('lm-shippo-origin-zip', ($('sf-zip')?.value || '').trim());
-  storageSet('lm-shippo-origin-country', sfCountryCode);
-}
-
-function renderShippingHealthStrip() {
+export function renderShippingHealthStrip() {
   const settings = TAX_CENTER.settings || {};
   const connected = carrierConnections(settings);
   const shippoKey = String(settings.shippoKey || '').trim();
@@ -199,9 +159,9 @@ function renderShippingHealthStrip() {
 }
 
 let _lastBoughtLabelState = null;
-const setLastBoughtLabel = (label) => { _lastBoughtLabelState = label; };
+export const setLastBoughtLabel = (label) => { _lastBoughtLabelState = label; };
 
-function renderShippingWalkthroughSteps() {
+export function renderShippingWalkthroughSteps() {
   const host = $('ship-walkthrough-steps');
   if (!host) return;
   const city = ($('st-city')?.value || '').trim();
@@ -235,14 +195,3 @@ function renderShippingWalkthroughSteps() {
     </button>`;
   }).join('');
 }
-
-export {
-  persistShippingOriginFromForm,
-  populateCountryDatalist,
-  populateCountrySelect,
-  renderShippingHealthStrip,
-  renderShippingWalkthroughSteps,
-  savedShippingOrigin,
-  setLastBoughtLabel,
-  syncShipFolds,
-};

@@ -27,7 +27,6 @@ import { BOOKS, states, activeBook, withActiveBook } from '../core/store.js';
 import { recordGratuity, unvoidHistEntry, voidHistEntry, writeOrderToLedger } from './sales-ledger.js';
 import { recordStoreReturn, recordStoreSale, shipToStore, voidStoreEntry } from './consignment-moves.js';
 import { TC_CATEGORIES, _tcGuessCategory, recordBusinessExpense } from './tax-entries.js';
-import { renderTaxCenter } from './taxcentre-door.js';
 import { registerActions } from '../lib/actions.js';
 import { anyAiReady } from '../lib/claude-chat.js';
 import { findExpenseRule } from '../lib/expense-rules.js';
@@ -49,6 +48,7 @@ import { isAuthor } from '../core/session.js';
 import { saveState } from '../core/book-saves.js';
 import { showToast } from '../lib/toast.js';
 import { screens } from '../core/screens.js';
+import { renderTaxCenter } from './taxcentre-door.js';
 
 const MODAL = 'quick-log';
 const CURRENCIES = ['CAD', 'USD', 'EUR', 'GBP'];

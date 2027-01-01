@@ -1,11 +1,6 @@
 // The shipping ledger: one row an order, with its postage, its tracking and the
 // address check that can be run on it or on all of them.
 import { BOOK_LIST, states } from '../core/store.js';
-import {
-  guessCarrier, parseCarrierInfo, parseTrackingNumber, passesShipAnalysisFilters, renderShippingAnalysisHub,
-  SHIP_ANALYSIS_PAGE_SIZE, shipAnalysisCarrierFilter, shipAnalysisCurrentPage, shipAnalysisMarginFilter,
-  shipAnalysisRecentlySavedOrderId, shipAnalysisRegionFilter, shipAnalysisSearchQuery, shipAnalysisWeightFilter,
-} from './shipping-costs.js';
 import { labelRefundControlHtml } from './label-refunds.js';
 import { fetchShippoAddressVerification } from './address-check.js';
 import {
@@ -26,6 +21,11 @@ import { $ } from '../lib/dom.js';
 import { saveState } from '../core/book-saves.js';
 import { showToast } from '../lib/toast.js';
 import { screens } from '../core/screens.js';
+import { guessCarrier, parseCarrierInfo, parseTrackingNumber } from '../lib/postage-facts.js';
+import {
+  SHIP_ANALYSIS_PAGE_SIZE, passesShipAnalysisFilters, shipAnalysisCarrierFilter, shipAnalysisCurrentPage, shipAnalysisMarginFilter,
+  shipAnalysisRecentlySavedOrderId, shipAnalysisRegionFilter, shipAnalysisSearchQuery, shipAnalysisWeightFilter,
+} from './shipping-filters.js';
 
 // ─── Address verification from the shipping ledger ────────────────────────
 //
@@ -100,7 +100,7 @@ async function verifyLedgerOrderAddress(bookId, orderIdentifier) {
     const { skipped, blocker, result } = await verifyOrderAddressRecord(token, order, { save: true, bookId });
     if (skipped) {
       showToast(`⚠️ ${order.num || 'Order'}: ${blocker}`, 'warn', 6000);
-      renderShippingAnalysisHub();
+      screens.renderShippingAnalysisHub();
       return;
     }
     const verdict = verificationVerdict(result.status);
@@ -109,7 +109,7 @@ async function verifyLedgerOrderAddress(bookId, orderIdentifier) {
     console.error('Ledger address verification failed', error);
     showToast(`❌ Could not verify ${order.num || 'this order'}: ${error.message}`, 'err', 7000);
   }
-  renderShippingAnalysisHub();
+  screens.renderShippingAnalysisHub();
 }
 
 /**
@@ -184,7 +184,7 @@ async function batchVerifyLedgerAddresses() {
     failed ? `${failed} failed` : '',
   ].filter(Boolean);
   showToast(notes.join(' · '), undeliverable || failed ? 'warn' : 'ok', 7000);
-  renderShippingAnalysisHub();
+  screens.renderShippingAnalysisHub();
 }
 
 /** Applies Shippo's standardized fields to the order record itself. */
@@ -200,7 +200,7 @@ async function applyLedgerAddressCorrections(bookId, orderIdentifier, { asked = 
   // there, and applying them would reintroduce it.
   if (!storedVerificationIsCurrent(stored, ledgerOrderAddress(order))) {
     showToast('That address changed since it was checked — verify it again', 'warn');
-    renderShippingAnalysisHub();
+    screens.renderShippingAnalysisHub();
     return;
   }
 
@@ -229,7 +229,7 @@ async function applyLedgerAddressCorrections(bookId, orderIdentifier, { asked = 
     return;
   }
   screens.renderHist();
-  renderShippingAnalysisHub();
+  screens.renderShippingAnalysisHub();
   showToast(`✓ Updated ${Object.keys(patch).length} field${Object.keys(patch).length === 1 ? '' : 's'} on ${order.num || 'the order'}`);
   return true;
 }

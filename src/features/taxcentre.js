@@ -29,11 +29,13 @@ import {
   TC_LEDGER_PAGE_SIZE, _tcRefreshYearOptions, _tcRestoreLedgerPrefs, _tcClampLedgerPage, _tcApplyLedgerFilter,
   _tcRenderLedgerPagination, _tcRenderLedgerFilterChip, _tcRenderLedgerFoot, _tcRenderLedgerTable, _tcBuildLedger,
 } from './tax-ledger.js';
-import { _tcRenderTripsPanel } from './trips.js';
+import { _tcRenderTripsPanel, tcSelectTripOption } from './trips.js';
 import { TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
 import { isAuthor } from '../core/session.js';
 import { showToast } from '../lib/toast.js';
+import { offerScreens } from '../core/screens.js';
+import { openRecurringEditor, toggleRecurringPause, updateRecurringPreview } from './subscription-editor.js';
 
 // Asked for by their buttons and by other screens through this file, which loads on demand.
 export {
@@ -445,3 +447,9 @@ export {
   _tcRenderStatusHeaders, openEditArtistPayout, receiptsSubNavKeydown, renderReceiptsPage, renderTaxCenter,
   switchReceiptsSubTab, switchTaxCenterSubTab, tcSubNavKeydown,
 };
+
+// What other files may ask of these screens once they are loaded (see core/screens.js).
+offerScreens({
+  openRecurringEditor, toggleRecurringPause, updateRecurringPreview, _tcRenderRecurringSubscriptions,
+  switchTaxCenterSubTab, tcSelectTripOption,
+});

@@ -6,9 +6,8 @@ import { createZip, textEntry, uniqueZipPath, zipEntryName } from '../lib/zip.js
 import { isCloudReceipt, isLocalReceipt, isOurCloudReceipt, localRefPath, receiptRefsOf } from '../lib/receipt-storage.js';
 import { receiptFileName, receiptFolderPath, vendorFrom } from '../lib/receipt-naming.js';
 import { readCachedReceipt } from './book-expenses.js';
-import { resolveLocalReceiptFile } from './receipt-files.js';
+import { cloudReceiptOwners, resolveLocalReceiptFile } from './receipt-files.js';
 import { loadReceiptFolderHandle } from './receipt-folder.js';
-import { cloudReceiptOwners } from './receipt-reclaim.js';
 import { $ } from '../lib/dom.js';
 import { showToast } from '../lib/toast.js';
 

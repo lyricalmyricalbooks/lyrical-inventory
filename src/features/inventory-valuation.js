@@ -14,7 +14,6 @@
 // honest: an identifier that isn't imported fails the build rather than
 // throwing at click time.
 import { BOOKS, BOOK_LIST, states, activeBook, defaultState } from '../core/store.js';
-import { renderTaxCenter } from './taxcentre-door.js';
 import { posCadRate } from './pos.js';
 import { makeEventId, syncToSheets } from './sheets-bridge.js';
 import { coverHtml } from './bento.js';
@@ -37,6 +36,7 @@ import { isAuthor } from '../core/session.js';
 import { isTestBook } from '../lib/test-book.js';
 import { saveState } from '../core/book-saves.js';
 import { showToast } from '../lib/toast.js';
+import { renderTaxCenter } from './taxcentre-door.js';
 
 function calculateInventoryValuationData() {
   const items = [];

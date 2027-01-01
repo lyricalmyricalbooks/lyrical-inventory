@@ -3,7 +3,6 @@ import { saveState } from '../core/book-saves.js';
 import { resolveExpenseRate } from '../core/exchange-rates.js';
 import { activeBook, getBook, getState, states } from '../core/store.js';
 import { recordGratuity } from './sales-ledger.js';
-import { renderTaxCenter } from './taxcentre-door.js';
 import { exposeToPage } from '../lib/actions.js';
 import { addLog, withButtonLoading } from '../lib/busy-button.js';
 import { today } from '../lib/calendar-day.js';
@@ -12,6 +11,7 @@ import { guardScreen } from '../lib/guarded-screen.js';
 import { fmt, getBookCurrencyCode, roundCents } from '../lib/money.js';
 import { showToast } from '../lib/toast.js';
 import { screens } from '../core/screens.js';
+import { renderTaxCenter } from './taxcentre-door.js';
 
 function toggleGratuityExpense() {
   const cb = $('g-expense-cb');

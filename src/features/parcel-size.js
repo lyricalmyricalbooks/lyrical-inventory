@@ -2,12 +2,12 @@
 // the parcel with the number of copies.
 import { activeBook, BOOK_LIST, BOOKS } from '../core/store.js';
 import { updateShippoCustomsTotalHint } from './customs.js';
-import { renderShippoRateReadiness } from './shippo-rates.js';
 import { escapeHtml } from '../lib/html.js';
 import { closeM, openM } from '../lib/modal.js';
 import { saveCatalogWithDeletions } from '../core/catalogue.js';
 import { $ } from '../lib/dom.js';
 import { showToast } from '../lib/toast.js';
+import { screens } from '../core/screens.js';
 
 let shippoBaseSpecs = { length: 25, width: 20, height: 2.5, dim_unit: 'cm', weight: 0.5, weight_unit: 'kg' };
 const setShippoBaseSpecs = (specs) => { shippoBaseSpecs = specs; };
@@ -125,7 +125,7 @@ function onShippoBookPresetChange({ silent = false } = {}) {
   };
 
   updateShippoCustomsTotalHint();
-  renderShippoRateReadiness();
+  screens.renderShippoRateReadiness();
 
   if (!silent) {
     if (source === 'generic') {

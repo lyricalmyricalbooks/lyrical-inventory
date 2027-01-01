@@ -15,26 +15,25 @@ import { browserWatchState, dueForCheck, effectiveInterval, startWatch } from '.
 import { taxCentre } from './taxcentre-door.js';
 import { receiptWorthReading } from '../lib/receipt-finder.js';
 import {
-  _buildReceiptPrompt, _runExtractionPool, _fetchEmailContent, _batchFetchEmailContents, _shrinkInlineAttachment,
-  _hydrateSelectedAttachmentBytes, _trimEmailBodyForScan, _draftsFromReceiptRows,
+  _batchFetchEmailContents, _buildReceiptPrompt, _draftsFromReceiptRows, EMAIL_EXTRACT_CONCURRENCY, _fetchEmailContent,
+  _hydrateSelectedAttachmentBytes, _runExtractionPool, _shrinkInlineAttachment, _trimEmailBodyForScan,
 } from './email-receipt-read.js';
 import { mail } from './email-receipt-state.js';
-import {
-  writePersistedEmailReceiptDrafts, _emailImportTabVisible, _emailDraftsHaveManualReview, doBankForYou,
-  renderEmailReceiptDrafts,
-} from './email-receipts.js';
-import { GMAIL_RECEIPT_PRESETS, _selectedFileParts } from './gmail-receipts.js';
+import { _emailImportTabVisible, _emailDraftsHaveManualReview, doBankForYou } from './email-receipts.js';
+import { GMAIL_RECEIPT_PRESETS } from './gmail-receipts.js';
 import { GEMINI_THINKING_SORT, _callAiForReceipts, RECEIPT_EXTRACTION_SCHEMA, _parseReceiptJson } from './receipt-ai.js';
-import { EMAIL_EXTRACT_CONCURRENCY } from './receipt-batch.js';
-import {
-  _shippoMatchForReview, _gmailAction, autoAttachLearnedSubscriptionReceipts, updateEmailInboxBadge,
-  _buildDuplicateExpenseIndex, _isLikelyDuplicateExpense,
-} from './receipt-review.js';
-import { receiptFinderDependencies } from './receipts.js';
+import { _shippoMatchForReview, autoAttachLearnedSubscriptionReceipts } from './receipt-review.js';
 import { TAX_CENTER } from '../core/tax-book.js';
 import { isAuthor } from '../core/session.js';
 import { sheetsUrl } from '../core/sheet-address.js';
 import { showToast } from '../lib/toast.js';
+import { _gmailAction } from '../core/gmail-call.js';
+import {
+  _clearResolvedSweepPending, readReceiptSweepPending, writePersistedEmailReceiptDrafts, writeReceiptSweepPending,
+} from './receipt-waiting.js';
+import { _selectedFileParts } from './email-parts.js';
+import { _buildDuplicateExpenseIndex, _isLikelyDuplicateExpense } from './receipt-duplicates.js';
+import { screens } from '../core/screens.js';
 
 // ── The receipt inbox scans itself ──────────────────────────────────────
 //
@@ -56,7 +55,6 @@ const RECEIPT_SWEEP_COLD_START_DAYS = 14;
 const RECEIPT_SWEEP_LIST_LIMIT = 25;
 const RECEIPT_SWEEP_EXTRACT_CAP = 8;
 const RECEIPT_SWEEP_LAST_KEY = 'lm-receipt-sweep-last';
-const RECEIPT_SWEEP_PENDING_KEY = 'lm-receipt-sweep-pending';
 // The moment up to which every email in the window has actually been dealt
 // with. Unlike the last-run stamp (which only paces the 30-minute check), it
 // stays put on a run that was capped out or hit unreadable emails, so the next
@@ -97,29 +95,6 @@ function writeReceiptSweepSeen(seen) {
   } catch (_) { /* private mode */ }
 }
 
-// Every message the sweep has drafted at least one row from that is not yet
-// imported or dismissed. This is what receiptSweepWindowStart reads to make
-// sure the search window never closes past a receipt still waiting for
-// review — the drafts themselves live only in memory, so this persisted list
-// is the one thing standing between a reload and losing one for good.
-function readReceiptSweepPending() {
-  try { return JSON.parse(localStorage.getItem(RECEIPT_SWEEP_PENDING_KEY) || '[]'); } catch (_) { return []; }
-}
-function writeReceiptSweepPending(list) {
-  try { localStorage.setItem(RECEIPT_SWEEP_PENDING_KEY, JSON.stringify(list || [])); } catch (_) { /* private mode */ }
-}
-
-// Drop every resolved draft's msgId from the pending list, once anything has
-// happened to it that the sweep no longer needs to remember — imported,
-// relinked, skipped as a settled duplicate, or dismissed outright.
-function _clearResolvedSweepPending(resolvedDrafts) {
-  const resolvedMsgIds = new Set((resolvedDrafts || []).map(d => d.msgId).filter(Boolean));
-  if (!resolvedMsgIds.size) return;
-  const stillWaiting = new Set(mail.drafts.map(d => d.msgId).filter(Boolean));
-  const remaining = readReceiptSweepPending().filter(p => !resolvedMsgIds.has(p.msgId) || stillWaiting.has(p.msgId));
-  writeReceiptSweepPending(remaining);
-}
-
 // The "Past 30 Days" preset, dated to the sweep's own window instead of a
 // fixed 30 days. Kept as a mechanical swap of the one clause that changes —
 // same senders, same subject terms, same -from:me — rather than a new query,
@@ -132,7 +107,7 @@ function _receiptSweepQuery(sinceMs) {
 }
 
 /** Take the owner straight to the review inbox, on the receipts, from the card. */
-function openReceiptSweepReviewFromAlert(event) {
+export function openReceiptSweepReviewFromAlert(event) {
   if (event) {
     if (typeof event.stopPropagation === 'function') event.stopPropagation();
     if (typeof event.preventDefault === 'function') event.preventDefault();
@@ -149,7 +124,7 @@ function openReceiptSweepReviewFromAlert(event) {
  * something irrelevant to show up. One click and it's gone for good, not
  * back on the next run.
  */
-async function dismissEmailReceiptDraft(i) {
+export async function dismissEmailReceiptDraft(i) {
   const draft = mail.drafts[i];
   if (!draft) return;
   if (!rememberDismissedReceipt(draft)) {
@@ -164,8 +139,8 @@ async function dismissEmailReceiptDraft(i) {
   }
   _clearResolvedSweepPending([draft]);
   writePersistedEmailReceiptDrafts(mail.drafts);
-  renderEmailReceiptDrafts(mail.drafts);
-  updateEmailInboxBadge();
+  screens.renderEmailReceiptDrafts(mail.drafts);
+  screens.updateEmailInboxBadge();
   showToast('Receipt discarded. It will stay out of this inbox.', 'ok');
 }
 
@@ -201,7 +176,7 @@ function _showReceiptSweepAlert(foundDrafts) {
  * more than it did. It now opens the review inbox, where filing is an explicit
  * press on a receipt the owner can see.
  */
-function fileReadyReceiptsFromAlert(event) {
+export function fileReadyReceiptsFromAlert(event) {
   openReceiptSweepReviewFromAlert(event);
 }
 
@@ -213,7 +188,7 @@ function fileReadyReceiptsFromAlert(event) {
  * Returns a count of what happened, so the caller (or a test) can see it
  * without re-deriving it from module state.
  */
-async function sweepReceiptEmails({ force = false } = {}) {
+export async function sweepReceiptEmails({ force = false } = {}) {
   const apiKey = TAX_CENTER.settings?.geminiKey;
   const configured = !!(hasBackend('gmail', sheetsUrl) && anyAiReady(TAX_CENTER.settings));
   const { online, visible } = browserWatchState();
@@ -319,9 +294,9 @@ async function sweepReceiptEmails({ force = false } = {}) {
       const autoSet = new Set(autoRes?.attachedRefs || []);
       const remainingFound = foundDrafts.filter(d => !autoSet.has(d.ref || d.msgId));
       if (_emailImportTabVisible() && !_emailDraftsHaveManualReview()) {
-        renderEmailReceiptDrafts(mail.drafts);
+        screens.renderEmailReceiptDrafts(mail.drafts);
       }
-      updateEmailInboxBadge();
+      screens.updateEmailInboxBadge();
       if (remainingFound.length) _showReceiptSweepAlert(remainingFound);
       void checkSubscriptionsLive({ force: true, syncBanks: false });
     }
@@ -348,14 +323,14 @@ async function sweepReceiptEmails({ force = false } = {}) {
   }
 }
 
-function startReceiptEmailSweep() {
+export function startReceiptEmailSweep() {
   if (_receiptSweepStarted || typeof window === 'undefined') return;
   _receiptSweepStarted = true;
-  updateEmailInboxBadge(); // paint the persisted pending count before the first tick
+  screens.updateEmailInboxBadge(); // paint the persisted pending count before the first tick
   startWatch(() => { sweepReceiptEmails(); }, { intervalMs: RECEIPT_SWEEP_INTERVAL_MS });
   // The bank link runs through the same Sheet script: ask, twice a day,
   // whether a linked bank wants the publisher to log in again.
-  startBankWatch(receiptFinderDependencies());
+  startBankWatch(screens.receiptFinderDependencies());
   // Keep subscriptions active and verified from connected bank feeds and receipts.
   startSubscriptionMonitorWatch({
     service: () => sheetsUrl,
@@ -372,8 +347,3 @@ function startReceiptEmailSweep() {
   // surface mid-scan. Test them quietly once a week instead.
   startAiKeyWatch(() => TAX_CENTER?.settings);
 }
-
-export {
-  _clearResolvedSweepPending, dismissEmailReceiptDraft, fileReadyReceiptsFromAlert, openReceiptSweepReviewFromAlert,
-  readReceiptSweepPending, startReceiptEmailSweep, sweepReceiptEmails,
-};

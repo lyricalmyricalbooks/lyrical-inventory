@@ -1,14 +1,10 @@
 // Getting prices for a parcel: what the form still needs before it can quote, the
 // carrier tiles, the Shippo quote itself, and what to charge the customer.
-import { chitChatsAccount } from './chitchats.js';
 import { calculateZonosDutiesHandler, isInternationalShipment } from './customs.js';
 import { rateCoverageNoteHtml, rateCoverageTagHtml, selectedOrderShippingPaid } from './shipping-followups.js';
-import { persistShippingOriginFromForm, renderShippingWalkthroughSteps } from './shipping-form.js';
 import {
-  buildShippoCustomsDeclaration, checkPendingShippoPurchase, readShippoLabelOptions,
-  renderShippoDiagnostics, shippoQuoteFingerprint, setShippoRatesQuote,
+  buildShippoCustomsDeclaration, readShippoLabelOptions, renderShippoDiagnostics, shippoQuoteFingerprint, setShippoRatesQuote,
 } from './shippo-labels.js';
-import { resolveCanadaPostCredentials } from '../lib/carriers/canadapost.js';
 import { carrierQuoteDisclosure } from '../lib/carriers/quote-disclosure.js';
 import { describePendingShippoTx, findPendingShippoBlock } from '../lib/carriers/shippo-recovery.js';
 import { shippoLabelExtras, toShippoParcel } from '../lib/carriers/shippo-rules.js';
@@ -20,23 +16,26 @@ import { on } from '../lib/actions.js';
 import { TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
 import { showToast } from '../lib/toast.js';
+import { _carrierTilePrices, persistShippingOriginFromForm, shippingFormFingerprint } from './ship-form-values.js';
+import { carrierConnections } from './carrier-accounts.js';
+import { screens } from '../core/screens.js';
 
-function isCanadaPostRate(rate) {
+export function isCanadaPostRate(rate) {
   const provider = String(rate?.provider || '').toLowerCase();
   return provider.includes('canada post') || provider.includes('canadapost') || provider.includes('postes canada');
 }
 
-function moneyAmount(rate) {
+export function moneyAmount(rate) {
   const amount = parseFloat(rate?.amount);
   return Number.isFinite(amount) ? amount : Infinity;
 }
 
-function roundShippingCharge(amount) {
+export function roundShippingCharge(amount) {
   if (!Number.isFinite(amount) || amount <= 0) return 0;
   return Math.ceil(amount) - 0.01;
 }
 
-function buildShippingChargePrediction(rates) {
+export function buildShippingChargePrediction(rates) {
   const usableRates = (rates || []).filter(r => Number.isFinite(moneyAmount(r))).sort((a, b) => moneyAmount(a) - moneyAmount(b));
   if (!usableRates.length) return null;
 
@@ -87,7 +86,7 @@ function buildShippingChargePrediction(rates) {
   };
 }
 
-function renderShippingChargePrediction(rates) {
+export function renderShippingChargePrediction(rates) {
   const card = $('ship-prediction-card');
   if (!card) return;
   const prediction = buildShippingChargePrediction(rates);
@@ -195,7 +194,7 @@ function shippoRateRules(opts) {
 }
 
 /** The live state of the rate form: every rule, plus the ones failing now. */
-function shippoRateFormState() {
+export function shippoRateFormState() {
   const originCode = normalizeCountryCode($('sf-country')?.value || '');
   const destCode = normalizeCountryCode($('st-country')?.value || '');
   const international = !!(originCode && destCode) && isInternationalShipment(originCode, destCode);
@@ -209,35 +208,12 @@ function shippoRateFormState() {
   return { rules, missing, international };
 }
 
-// The carrier tiles under "Get rates": whether each carrier is connected, the
-// cheapest price its last quote found, and the duties group only for parcels
-// leaving the sender's country. A price is kept with a snapshot of the form it
-// was quoted for, so it disappears as soon as the address or parcel changes.
-const _carrierTilePrices = {};
-
-function shippingFormFingerprint() {
-  const fields = document.querySelectorAll('#tab-shipping :is(input, select, textarea)[id]');
-  return JSON.stringify([...fields]
-    .filter(el => /^(sf|st|sp|cc)-/.test(el.id))
-    .map(el => [el.id, el.type === 'checkbox' ? el.checked : el.value]));
-}
-
-function setCarrierTilePrice(carrier, amounts, { currency = 'CAD', estimate = false, fingerprint } = {}) {
+export function setCarrierTilePrice(carrier, amounts, { currency = 'CAD', estimate = false, fingerprint } = {}) {
   const valid = (amounts || []).map(Number).filter(n => Number.isFinite(n) && n > 0);
   _carrierTilePrices[carrier] = valid.length
     ? { amount: Math.min(...valid), currency, estimate, fingerprint: fingerprint ?? shippingFormFingerprint() }
     : null;
   renderCarrierTiles();
-}
-
-function carrierConnections(settings = TAX_CENTER.settings || {}) {
-  const cp = resolveCanadaPostCredentials(settings);
-  const cc = chitChatsAccount();
-  return {
-    shippo: !!String(settings.shippoKey || '').trim(),
-    canadapost: !!(cp.apiKey && cp.apiSecret) && settings.cpEnabled !== false,
-    chitchats: !!(cc.clientId && cc.token) && settings.ccEnabled !== false,
-  };
 }
 
 // The carriers whose current price is lowest, once at least two have been
@@ -258,7 +234,7 @@ function cheapestCarriers(fingerprint = shippingFormFingerprint()) {
   return cheapest;
 }
 
-function renderCarrierTiles() {
+export function renderCarrierTiles() {
   const tiles = document.querySelectorAll('#tab-shipping .ship-carrier[data-carrier]');
   if (!tiles.length) return;
   const connected = carrierConnections();
@@ -292,11 +268,11 @@ function renderCarrierTiles() {
  * The line above the Calculate button: what the form still needs, updated as it
  * is typed, so nothing is discovered only after pressing the button.
  */
-function renderShippoRateReadiness() {
+export function renderShippoRateReadiness() {
   const host = $('ship-rate-readiness');
   if (!host) return;
   renderCarrierTiles();
-  renderShippingWalkthroughSteps();
+  screens.renderShippingWalkthroughSteps();
   const { missing } = shippoRateFormState();
   if (!missing.length) {
     host.innerHTML = '<span class="pill green">✓ Ready to quote</span>'
@@ -315,7 +291,7 @@ function renderShippoRateReadiness() {
  * itself and bound once, the same shape as bindDestinationVerificationWatchers —
  * initShippingTab runs on every visit to the tab.
  */
-function bindRateReadinessWatchers() {
+export function bindRateReadinessWatchers() {
   const scope = $('tab-shipping');
   if (!scope || scope.dataset.rateReadyWatch === 'true') return;
   scope.dataset.rateReadyWatch = 'true';
@@ -323,7 +299,7 @@ function bindRateReadinessWatchers() {
   scope.addEventListener('change', renderShippoRateReadiness);
 }
 
-async function calculateShippoRates() {
+export async function calculateShippoRates() {
   const shippoKey = TAX_CENTER.settings?.shippoKey || '';
   if (!shippoKey) {
     showToast('⚠️ Please configure your Shippo API Key first', 'warn');
@@ -607,7 +583,7 @@ async function calculateShippoRates() {
         const button = ev.currentTarget;
         button.disabled = true;
         try {
-          const outcome = await checkPendingShippoPurchase(quotedOrder);
+          const outcome = await screens.checkPendingShippoPurchase(quotedOrder);
           // Another unfinished purchase can still be in the way: ask about that one next.
           const next = findPendingShippoBlock(TAX_CENTER.settings, quotedOrder);
           if (next) {
@@ -642,20 +618,3 @@ async function calculateShippoRates() {
     }
   }
 }
-
-export {
-  _carrierTilePrices,
-  bindRateReadinessWatchers,
-  buildShippingChargePrediction,
-  calculateShippoRates,
-  carrierConnections,
-  isCanadaPostRate,
-  moneyAmount,
-  renderCarrierTiles,
-  renderShippingChargePrediction,
-  renderShippoRateReadiness,
-  roundShippingCharge,
-  setCarrierTilePrice,
-  shippingFormFingerprint,
-  shippoRateFormState,
-};

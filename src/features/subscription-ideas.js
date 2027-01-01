@@ -17,9 +17,6 @@ import { fmt } from '../lib/money.js';
 import { bankSnapshot } from './money-links.js';
 import { localYmd, normalizeRecurring } from '../lib/recurring.js';
 import { _tcEnsureRecurringIds, _tcFindRecurring, addSubscriptionFromBank, processRecurringExpenses } from './tax-records.js';
-import { openRecurringEditor, updateRecurringPreview, toggleRecurringPause } from './subscription-editor.js';
-import { _tcRenderRecurringSubscriptions } from './subscriptions.js';
-import { switchTaxCenterSubTab, renderTaxCenter } from './taxcentre.js';
 import { today } from '../lib/calendar-day.js';
 import { _fxRateCache } from '../core/exchange-rates.js';
 import { loadTaxCenter, saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
@@ -27,13 +24,15 @@ import { $ } from '../lib/dom.js';
 import { isAuthor } from '../core/session.js';
 import { showToast } from '../lib/toast.js';
 import { calculateFinancials } from '../core/financials.js';
+import { screens } from '../core/screens.js';
+import { renderTaxCenter } from './taxcentre-door.js';
 
 /** Open one subscription in the Tax Centre, in its editor. */
 function openSubscriptionFromElsewhere(id) {
   if (!_tcFindRecurring(id)) return false;
   if (typeof window.switchTab === 'function') window.switchTab('taxcenter');
-  switchTaxCenterSubTab('ledger');
-  openRecurringEditor(id);
+  screens.switchTaxCenterSubTab('ledger');
+  screens.openRecurringEditor(id);
   return true;
 }
 
@@ -76,7 +75,7 @@ function _tcGetBankCheckData() {
           _tcBankCheckCache = snap ? cleanBankData(snap) : null;
         }
         _tcBankCheckUid = uid;
-        if ($('tc-recurring-suggestions')) _tcRenderRecurringSubscriptions();
+        if ($('tc-recurring-suggestions')) screens._tcRenderRecurringSubscriptions();
       })
       .catch(() => { /* offline: device copy stays active */ })
       .finally(() => { _tcBankCheckFetching = false; });
@@ -237,7 +236,7 @@ function tcOpenSubscriptionsFromAlert(event) {
   if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
   dismissAppAlert('subscription-auto-adjust');
   if (typeof window.switchTab === 'function') window.switchTab('taxcenter');
-  switchTaxCenterSubTab('ledger');
+  screens.switchTaxCenterSubTab('ledger');
   const logEl = $('tc-recurring-log');
   const target = (logEl && !logEl.hidden) ? logEl : $('tc-recurring-monitor-bar');
   target?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
@@ -442,7 +441,7 @@ async function applySubscriptionIdea(id) {
         return true;
       }
     }
-    await toggleRecurringPause(sub.id);
+    await screens.toggleRecurringPause(sub.id);
     return true;
   }
 
@@ -458,14 +457,14 @@ async function applySubscriptionIdea(id) {
       renderTaxCenter();
       showToast(`✓ ${sub.desc} now charges on ${ordinalDay(sug.payload.day)}, from ${sug.payload.nextDate}`);
     } else {
-      openRecurringEditor(sub.id);
+      screens.openRecurringEditor(sub.id);
       return false;
     }
     return true;
   }
 
   if (sug.kind === 'cadence') {
-    openRecurringEditor(sub.id);
+    screens.openRecurringEditor(sub.id);
     showToast(`Check the cadence and amount for ${sub.desc}`);
   }
   return false;
@@ -554,7 +553,7 @@ async function forgetSubscriptionLinks(subId) {
     return false;
   }
   _tcRenderRecurringSignals(sub);
-  _tcRenderRecurringSubscriptions();
+  screens._tcRenderRecurringSubscriptions();
   showToast('Cleared learned bank & email links');
   return true;
 }
@@ -564,14 +563,14 @@ function _tcWireRecurringSuggestionActions() {
   registerActions({
     'tc.rec.toggleMore': () => {
       _tcRecSugExpanded = !_tcRecSugExpanded;
-      _tcRenderRecurringSubscriptions();
+      screens._tcRenderRecurringSubscriptions();
     },
     'tc.rec.apply': (el) => applySubscriptionIdea(el.dataset.sugId),
     'tc.rec.secondary': (el) => {
       const sug = _tcFindSuggestion(el.dataset.sugId);
       if (!sug) return;
       if (sug.kind === 'price-change' || sug.kind === 'price-drift') {
-        openRecurringEditor(sug.subId, 'rates', {
+        screens.openRecurringEditor(sug.subId, 'rates', {
           date: sug.payload?.effectiveFrom || '',
           amount: sug.payload?.newAmount || '',
           note: sug.payload?.note || '',
@@ -596,11 +595,11 @@ function _tcWireRecurringSuggestionActions() {
       }
     },
     'tc.rec.dismiss': (el) => dismissSubscriptionIdea(el.dataset.sugId),
-    'tc.rec.preview': () => updateRecurringPreview(),
+    'tc.rec.preview': () => screens.updateRecurringPreview(),
     'tc.rec.checkNow': async () => {
       if (_tcMonitorBusy) return;
       _tcMonitorBusy = true;
-      _tcRenderRecurringSubscriptions();
+      screens._tcRenderRecurringSubscriptions();
       let res = null;
       let rec = null;
       try {
@@ -621,7 +620,7 @@ function _tcWireRecurringSuggestionActions() {
         }
       } finally {
         _tcMonitorBusy = false;
-        _tcRenderRecurringSubscriptions();
+        screens._tcRenderRecurringSubscriptions();
       }
       const count = rec?.newLogs?.length || 0;
       const linked = rec?.linkedBankCount || 0;
@@ -653,11 +652,11 @@ function _tcWireRecurringSuggestionActions() {
         showToast('⚠ Could not save confirmation', 'err');
         return;
       }
-      _tcRenderRecurringSubscriptions();
+      screens._tcRenderRecurringSubscriptions();
     },
     'tc.rec.toggleLogHistory': () => {
       _tcLogHistoryExpanded = !_tcLogHistoryExpanded;
-      _tcRenderRecurringSubscriptions();
+      screens._tcRenderRecurringSubscriptions();
     },
     'tc.rec.clearSignals': (el) => forgetSubscriptionLinks(el.dataset.subId),
   });

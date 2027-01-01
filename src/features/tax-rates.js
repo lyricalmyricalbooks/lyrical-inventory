@@ -1,9 +1,9 @@
 // The Tax Centre's exchange rates on screen: the note while today's arrive, and filling in the ones sales still wait on.
 import { healExpenseRates, warmSaleFxHistory } from '../core/missing-rates.js';
 import { isAuthor } from '../core/session.js';
-import { renderTaxCenter } from './taxcentre-door.js';
 import { $ } from '../lib/dom.js';
 import { showToast } from '../lib/toast.js';
+import { renderTaxCenter } from './taxcentre-door.js';
 
 // "Updating today's exchange rates…" beside the Tax Centre's "Values in CAD",
 // while the day's rates are still downloading after the screen has shown.

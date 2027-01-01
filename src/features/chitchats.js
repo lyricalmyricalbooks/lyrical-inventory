@@ -2,11 +2,8 @@
 // and asking for a refund.
 import { states } from '../core/store.js';
 import { markLabelRefundArrived, notRefunded, requestLabelRefund } from './label-refunds.js';
-import { renderShippingAnalysisHub } from './shipping-costs.js';
-import { persistShippingOriginFromForm, renderShippingWalkthroughSteps } from './shipping-form.js';
-import { findOrderAcrossBooks, renderUnifiedPostPurchasePanel } from './shippo-labels.js';
-import { setCarrierTilePrice, shippingFormFingerprint } from './shippo-rates.js';
-import { renderTaxCenter } from './taxcentre-door.js';
+import { renderUnifiedPostPurchasePanel } from './shippo-labels.js';
+import { setCarrierTilePrice } from './shippo-rates.js';
 import { localDay, localDayPlus, today } from '../lib/calendar-day.js';
 import { normalizeStateOrProvince } from '../lib/carriers/canadapost.js';
 import { readChitChatsState, safeChitChatsRecord, saveChitChatsState } from '../lib/carriers/chitchats-state.js';
@@ -30,6 +27,10 @@ import { isAuthor } from '../core/session.js';
 import { saveState } from '../core/book-saves.js';
 import { showToast } from '../lib/toast.js';
 import { screens } from '../core/screens.js';
+import { persistShippingOriginFromForm, shippingFormFingerprint } from './ship-form-values.js';
+import { chitChatsAccount } from './carrier-accounts.js';
+import { findOrderAcrossBooks } from '../core/order-lookup.js';
+import { renderTaxCenter } from './taxcentre-door.js';
 
 /**
  * Calculate Direct Canada Post Rates for the current shipment form
@@ -38,7 +39,7 @@ import { screens } from '../core/screens.js';
  * Calculate Direct Canada Post Rates for the current shipment form
  */
 
-async function calculateChitChatsRatesHandler() {
+export async function calculateChitChatsRatesHandler() {
   const card = $('chitchats-rates-card');
   if (!card || isAuthor() || _ccBusy) return;
   persistShippingOriginFromForm();
@@ -81,7 +82,7 @@ async function calculateChitChatsRatesHandler() {
     saveChitChatsState(account, state);
     setCarrierTilePrice('chitchats', result.rates.map(rate => rate.totalPrice), { fingerprint: quotedFor });
     renderChitChatsPortal(result.rates.length ? '' : 'Chit Chats offered no services for this parcel. Check its address, size, weight, and customs details.');
-    renderShippingWalkthroughSteps();
+    screens.renderShippingWalkthroughSteps();
     if (replaced && replaced !== result.shipment.id && !state.purchases?.[replaced]) {
       deleteChitChatsDraft({ ...account, shipmentId: replaced }).catch(() => {});
     }
@@ -92,11 +93,6 @@ async function calculateChitChatsRatesHandler() {
 let _ccBusy = false;
 let _ccImportBusy = false;
 const CHITCHATS_QUOTE_TTL_MS = 60 * 60 * 1000;
-
-function chitChatsAccount() {
-  const settings = TAX_CENTER.settings || {};
-  return { clientId: String(settings.ccClientId || '').trim(), token: String(settings.ccToken || '').trim(), isTest: !!settings.ccTestMode };
-}
 
 // Chit Chats takes today or a date up to a week ahead, on the owner's own
 // calendar (the app's today() is UTC, a day ahead on Canadian evenings).
@@ -274,7 +270,7 @@ async function finishChitChatsPurchase(shipment, account) {
   const charged = chitChatsCharge(shipment); const quoted = Number(intent?.quotedTotal);
   const priceNote = charged && quoted > 0 && Math.abs(charged - quoted) >= 0.01
     ? ` Chit Chats charged ${charged.toFixed(2)} CAD (quoted ${quoted.toFixed(2)}); your books use the charged amount.` : '';
-  screens.renderHist(); renderTaxCenter(); renderShippingAnalysisHub(); renderChitChatsPortal(`✓ Label purchased. Open / print PDF below and take the parcel to Chit Chats.${priceNote}`);
+  screens.renderHist(); renderTaxCenter(); screens.renderShippingAnalysisHub(); renderChitChatsPortal(`✓ Label purchased. Open / print PDF below and take the parcel to Chit Chats.${priceNote}`);
   renderUnifiedPostPurchasePanel({
     carrier: 'chitchats',
     trackingNumber: shipment.tracking_code || shipment.id,
@@ -288,7 +284,7 @@ async function finishChitChatsPurchase(shipment, account) {
   fetchChitChatsLabelArtifact({ ...account, shipmentId: shipment.id }).catch(() => {});
 }
 
-async function buyChitChatsLabelHandler(index) {
+export async function buyChitChatsLabelHandler(index) {
   if (_ccBusy || isAuthor()) return;
   _ccBusy = true;
   const account = chitChatsAccount();
@@ -322,7 +318,7 @@ async function buyChitChatsLabelHandler(index) {
   finally { _ccBusy = false; }
 }
 
-async function checkChitChatsPurchaseHandler(shipmentId) {
+export async function checkChitChatsPurchaseHandler(shipmentId) {
   if (_ccBusy || isAuthor()) return;
   _ccBusy = true; const account = chitChatsAccount();
   try { await finishChitChatsPurchase(await buyChitChatsLabel({ ...account, shipmentId, resume: true }), account); }
@@ -333,7 +329,7 @@ async function checkChitChatsPurchaseHandler(shipmentId) {
   finally { _ccBusy = false; }
 }
 
-async function openChitChatsLabelHandler(shipmentId) {
+export async function openChitChatsLabelHandler(shipmentId) {
   if (isAuthor()) return;
   try {
     const blob = await fetchChitChatsLabelArtifact({ ...chitChatsAccount(), shipmentId });
@@ -361,7 +357,7 @@ function clearFailedChitChatsPurchase(account, shipmentId = '') {
 // Import paid shipments in Tax Centre always reads the whole account.
 const CHITCHATS_REFRESH_DAYS = 120;
 
-async function importChitChatsShippingHandler({ full = false } = {}) {
+export async function importChitChatsShippingHandler({ full = false } = {}) {
   if (_ccImportBusy || isAuthor()) return;
   _ccImportBusy = true; const account = chitChatsAccount(); const status = $('tc-cc-status');
   const button = $('tc-cc-import-btn'); if (button) button.disabled = true;
@@ -382,7 +378,7 @@ async function importChitChatsShippingHandler({ full = false } = {}) {
     for (const shipment of Object.values(state.shipments || {})) await applyChitChatsShipment(shipment, account);
     if (!account.isTest) await saveTaxCenter();
     const summary = `✓ ${count} paid ${account.isTest ? 'staging shipments saved for practice; no expenses filed' : 'shipments checked; existing expenses kept without duplicates'}${recentOnly ? ` (last ${CHITCHATS_REFRESH_DAYS} days — use Import paid shipments in Tax Centre for older ones)` : ''}.`;
-    screens.renderHist(); renderTaxCenter(); renderShippingAnalysisHub(); renderChitChatsPortal(summary);
+    screens.renderHist(); renderTaxCenter(); screens.renderShippingAnalysisHub(); renderChitChatsPortal(summary);
     if (status) status.textContent = summary;
     return { count, practice: !!account.isTest };
   } catch (error) {
@@ -393,7 +389,7 @@ async function importChitChatsShippingHandler({ full = false } = {}) {
   finally { _ccImportBusy = false; if (button) button.disabled = false; }
 }
 
-async function recoverChitChatsRecords() {
+export async function recoverChitChatsRecords() {
   if (isAuthor()) return;
   const account = chitChatsAccount(); if (!account.clientId) return;
   const state = readChitChatsState(account);
@@ -402,7 +398,7 @@ async function recoverChitChatsRecords() {
   renderChitChatsPortal();
 }
 
-async function requestChitChatsRefundHandler(expense, { asked = false } = {}) {
+export async function requestChitChatsRefundHandler(expense, { asked = false } = {}) {
   if (isAuthor() || _ccBusy) return notRefunded('Chit Chats is busy. Try again in a moment.');
   const account = chitChatsAccount();
   if (account.clientId !== expense.ccClientId || account.isTest !== expense.ccTestMode) {
@@ -425,7 +421,7 @@ async function requestChitChatsRefundHandler(expense, { asked = false } = {}) {
     await deleteCachedLabelPdf(`chitchats:${account.isTest ? 'test:' : ''}${account.clientId}:${expense.ccShipmentId}`).catch(() => {});
     const found = findOrderAcrossBooks(expense.shippingOrderNumber);
     if (found && unshipOrderForRefund(found.entry, expense.trackingNumber || expense.ccShipmentId)) await saveState(found.bookId);
-    await saveTaxCenter(); screens.renderHist(); renderTaxCenter(); renderShippingAnalysisHub();
+    await saveTaxCenter(); screens.renderHist(); renderTaxCenter(); screens.renderShippingAnalysisHub();
     renderChitChatsPortal('✓ Refund requested. Confirm Refund arrived only after the credit appears in Chit Chats.');
     return { ok: true };
   } catch (error) {
@@ -441,14 +437,3 @@ async function requestChitChatsRefundHandler(expense, { asked = false } = {}) {
     return { ok: false, error: error.message, unsure: expense.refundRequest?.status === 'CHECK_REQUIRED' };
   } finally { _ccBusy = false; }
 }
-
-export {
-  buyChitChatsLabelHandler,
-  calculateChitChatsRatesHandler,
-  checkChitChatsPurchaseHandler,
-  chitChatsAccount,
-  importChitChatsShippingHandler,
-  openChitChatsLabelHandler,
-  recoverChitChatsRecords,
-  requestChitChatsRefundHandler,
-};

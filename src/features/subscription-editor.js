@@ -13,12 +13,12 @@ import {
 import { _tcEnsureRecurringIds, _tcFindRecurring, processRecurringExpenses } from './tax-records.js';
 import { _tcRenderRecurringSignals, _tcWireRecurringSuggestionActions } from './subscription-ideas.js';
 import { _tcRecurringChargeCount } from './subscriptions.js';
-import { renderTaxCenter } from './taxcentre.js';
 import { today } from '../lib/calendar-day.js';
 import { _fxRateCache } from '../core/exchange-rates.js';
 import { loadTaxCenter, saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
 import { showToast } from '../lib/toast.js';
+import { renderTaxCenter } from './taxcentre-door.js';
 
 // ── Recurring subscription editor ───────────────────────────────────────────
 // One modal serves both "add" and "edit"; _tcEditingRecurring holds the id of
