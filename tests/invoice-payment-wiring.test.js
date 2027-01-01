@@ -155,7 +155,7 @@ describe('one writer marks an invoice paid', () => {
 describe('the modal delegates instead of writing its own copy', () => {
   const modal = appSource.slice(
     appSource.indexOf('async function markInvoicePaidFromView'),
-    appSource.indexOf('function printInvoice'),
+    appSource.indexOf('function copyInvoicePayLink'),
   );
 
   // The button opens the payment form (amount, currency, date, rate actually

@@ -14,7 +14,6 @@ const SLACK = 100;
 
 const BIG_FILES = {
   'lib/carriers/canadapost.js': 3250,
-  'features/invoices.js': 2450,
   'features/receipt-finder.js': 2350,
   'agent/month-end-review.js': 2050,
   'features/dashboard.js': 1750,

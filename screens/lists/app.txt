@@ -58,10 +58,10 @@ ask:src/features/fair-setup.js#settle/ask[Put * right?]
 ask:src/features/intel.js#applyIntelProposal/ask[Make this change?]
 ask:src/features/intel.js#clearIntelThread/ask[Clear conversation]
 ask:src/features/intel.js#undoAppliedEdits/ask[Undo this change?]
-ask:src/features/invoices.js#deleteInvoice/ask[Delete invoice *? This cannot be undone.]
-ask:src/features/invoices.js#regenerateStripeLinkFromView/ask[No Stripe key configured yet. Open Invoice Settings to add o]
-ask:src/features/invoices.js#saveInvoiceSettings/ask[Automatic reminders]
-ask:src/features/invoices.js#sendInvoiceFromView/ask[Send this invoice]
+ask:src/features/invoices-save.js#deleteInvoice/ask[Delete invoice *? This cannot be undone.]
+ask:src/features/invoices-save.js#regenerateStripeLinkFromView/ask[No Stripe key configured yet. Open Invoice Settings to add o]
+ask:src/features/invoices-send.js#sendInvoiceFromView/ask[Send this invoice]
+ask:src/features/invoices-settings.js#saveInvoiceSettings/ask[Automatic reminders]
 ask:src/features/kept-all.js#recordKeptAllAsReceived/ask[Record * as fully forwarded? This sale was settled as "artis]
 ask:src/features/label-refunds.js#markLabelRefundArrived/ask[Refund arrived?]
 ask:src/features/label-refunds.js#requestLabelRefund/ask[Refund this shipping label?]
@@ -153,7 +153,7 @@ email:apps-script/Code.gs[* * awaiting approval — *]
 email:apps-script/Code.gs[Open Call:]
 email:functions/src/index.js[* *${payload.bookTitle ?]
 email:functions/src/scheduler.js[Open Call: * update(s) to review]
-email:src/features/invoices.js[Invoice * — *]
+email:src/features/invoices-send.js[Invoice * — *]
 email:src/features/opencall-bulk.js[[TEST]]
 email:src/features/opencall-import.js[open call submission]
 email:src/features/opencall-send.js[Regarding Open Call - *]
@@ -483,7 +483,8 @@ print:src/features/batch-shipping.js
 print:src/features/canadapost-labels.js
 print:src/features/fair-kit.js
 print:src/features/inventory-valuation.js
-print:src/features/invoices.js
+print:src/features/invoices-paper.js
+print:src/features/invoices-pdf.js
 print:src/features/letterhead.js
 print:src/features/pos.js
 print:src/features/receipt-reclaim.js

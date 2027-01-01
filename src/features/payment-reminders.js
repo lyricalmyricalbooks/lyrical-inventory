@@ -2,7 +2,8 @@
 // the review list, the test email, and the by-hand buttons on an invoice.
 import { BOOKS, states } from '../core/store.js';
 import { personHtml } from './bento.js';
-import { buildInvoicePdfAttachment, currentViewInvoiceId, invoiceShownPayLink } from './invoices.js';
+import { buildInvoicePdfAttachment, invoiceShownPayLink } from './invoices.js';
+import { openInvoice } from './invoices-state.js';
 import { pushAppAlert } from '../lib/app-alert.js';
 import { localDayPlus, today } from '../lib/calendar-day.js';
 import { hasBackend } from '../lib/cloud-api.js';
@@ -480,12 +481,12 @@ async function chaseInvoiceNow(id, { asked = false, message = '' } = {}) {
 
 /** Chase the invoice that is open on screen. */
 async function remindInvoiceFromView() {
-  if (!currentViewInvoiceId) return;
-  const id = currentViewInvoiceId;
+  if (!openInvoice.viewId) return;
+  const id = openInvoice.viewId;
   await chaseInvoiceNow(id);
   // Repaint the invoice only if it is still the one on screen — the send is
   // slow enough for the publisher to have moved on to another bill.
-  if (currentViewInvoiceId === id) screens.viewInvoice(id);
+  if (openInvoice.viewId === id) screens.viewInvoice(id);
 }
 
 /**
@@ -522,8 +523,8 @@ function holdInvoiceReminders(inv, bookId, day) {
   return saved;
 }
 async function snoozeInvoiceFromView() {
-  if (!currentViewInvoiceId) return;
-  const { inv, bookId } = invoiceHome(currentViewInvoiceId);
+  if (!openInvoice.viewId) return;
+  const { inv, bookId } = invoiceHome(openInvoice.viewId);
   if (!inv) return;
   const suggested = inv.remindAfter || (() => {
     return localDayPlus(14);
@@ -537,7 +538,7 @@ async function snoozeInvoiceFromView() {
   const value = String(picked).trim();
   if (value && !/^\d{4}-\d{2}-\d{2}$/.test(value)) { showToast('That is not a date I can read', 'warn'); return; }
   holdInvoiceReminders(inv, bookId, value);
-  screens.viewInvoice(currentViewInvoiceId);
+  screens.viewInvoice(openInvoice.viewId);
   showToast(value ? `✓ Holding off on ${inv.num} until ${fmtD(value)}` : `✓ ${inv.num} is back in the chasing list`);
 }
 
