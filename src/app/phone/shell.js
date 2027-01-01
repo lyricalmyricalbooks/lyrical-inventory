@@ -32,11 +32,11 @@ export function mount(given) {
   parts = given;
   root = document.createElement('div');
   root.id = 'ph-app'; root.className = 'ph';
-  root.innerHTML = `<div class="stage"><main class="view" id="ph-main"></main>
+  draw(root, `<div class="stage"><main class="view" id="ph-main"></main>
     <div class="dock"><nav aria-label="Main"><i class="ind"></i>${TABS.map(([id, name, icon]) => `<button type="button" data-tab="${id}" ${on.click('openPhoneTab', id)}>${ic(icon)}${name}</button>`).join('')}</nav><button type="button" class="go" ${on.click('openPhoneScreen', 'sell', '')}>${ic('tag')}Sell</button></div>
     <div class="told" role="status"><span></span><button type="button" ${on.click('phoneUndo')}>Undo</button></div>
     <div class="scrim" ${on.click('closePhoneSheet')}></div>
-    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ph-sheet-t"><div class="gr"><div><h2 id="ph-sheet-t" tabindex="-1"></h2><button type="button" class="rb" ${on.click('closePhoneSheet')} aria-label="Close">${ic('x')}</button></div></div><div class="in"></div><div class="ft"></div></div></div>`;
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ph-sheet-t"><div class="gr"><div><h2 id="ph-sheet-t" tabindex="-1"></h2><button type="button" class="rb" ${on.click('closePhoneSheet')} aria-label="Close">${ic('x')}</button></div></div><div class="in"></div><div class="ft"></div></div></div>`);
   document.body.append(root);
   root.addEventListener('scroll', onScroll, true);
   root.addEventListener('keydown', (e) => { if (e.key === 'Escape' && sheetIsOpen()) { e.stopPropagation(); closeSheet(); } });
@@ -117,7 +117,7 @@ function fill() {
   /** @type {Sheet} */
   let s;
   try { s = parts.sheet(sheetNow.name, sheetNow.args); } catch (e) { console.error(`The phone sheet "${sheetNow.name}" failed`, e); s = { t: 'Something went wrong', b: '<p class="under1">Nothing was changed. Close this and try again.</p>' }; }
-  part('#ph-sheet-t').innerHTML = s.t;
+  draw(part('#ph-sheet-t'), s.t);
   draw(part('.sheet .in'), s.b); draw(part('.sheet .ft'), s.f || '');
   part('.sheet .ft').hidden = !s.f;
 }

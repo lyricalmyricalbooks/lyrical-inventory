@@ -197,17 +197,15 @@ export async function voidCanadaPostLabelAction(pin, { asked = false } = {}) {
   const shipmentId = context.shipmentId || targetPin;
   const isSim = !!(context.isSimulated || String(shipmentId).startsWith('CP-SHIP-'));
 
-  const userConfirmed = asked || (typeof confirmDialog === 'function'
-    ? await confirmDialog({
-        title: 'Void & Refund Canada Post Label?',
-        message: isSim
-          ? `Mark practice label ${escapeHtml(targetPin)} as voided on this device? (No live Canada Post request will be sent.)`
-          : `Are you sure you want to request a refund for Canada Post label ${escapeHtml(targetPin)}? This will send a cancellation/refund request to Canada Post and remove the cached label from this device.`,
-        confirmText: isSim ? 'Void Practice Label' : 'Request Refund',
-        cancelText: 'Keep Label',
-        danger: true
-      })
-    : window.confirm(`Request refund for Canada Post label ${targetPin}?`));
+  const userConfirmed = asked || await confirmDialog({
+    title: 'Void & Refund Canada Post Label?',
+    message: isSim
+      ? `Mark practice label ${escapeHtml(targetPin)} as voided on this device? (No live Canada Post request will be sent.)`
+      : `Are you sure you want to request a refund for Canada Post label ${escapeHtml(targetPin)}? This will send a cancellation/refund request to Canada Post and remove the cached label from this device.`,
+    confirmText: isSim ? 'Void Practice Label' : 'Request Refund',
+    cancelText: 'Keep Label',
+    danger: true
+  });
 
   if (!userConfirmed) return notRefunded('');
 

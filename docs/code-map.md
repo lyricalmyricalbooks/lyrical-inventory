@@ -173,8 +173,19 @@ One file per screen or job.
 - `consignment-table.js` What every bookshop holds and owes, over every book: the table on All books
 - `cost-drop.js` Dropping a receipt file on a cost, or on the Log a business expense form
 - `cost-gaps.js` Costs with no record, costs that look misfiled, and the categories panel
+- `customers-buyers.js` Customers: everyone who has bought, once each, put together from the books, waiting website orders and Stripe
+- `customers-filters.js` Customers: which buyers are being looked at: the five filters, and the strip that says who they leave
+- `customers-mailing-clicks.js` Customers: joining, leaving and unsubscribing, and the typing help beside the newsletter list's email box
+- `customers-mailing.js` Customers: the newsletter list itself: who is on it, keeping it, and drawing it
+- `customers-newsletter-send.js` Customers: sending a newsletter: who gets it, a test copy, the paced sending, and trying one again
+- `customers-newsletter-write.js` Customers: writing a newsletter: the form, its preview, and keeping it as a draft
+- `customers-newsletters.js` Customers: the newsletters kept here, drafts and sent, and the two lists that show them
+- `customers-page.js` Customers: the page: its three tabs, the table of buyers, and the filters as they are pressed
+- `customers-share.js` Customers: taking people out of the app: copying addresses, a Gmail draft to them, and the spreadsheets
 - `customers-stat.js` How many people have bought, and how many came back: the line on All books
-- `customers.js` Customers — the Customers tab: the de-duplicated buyer list and its filters, the opt-out (suppression) list, the curated mailing list, and in-app email campaigns (drafts, test sends, the paced send loop and its retry list)
+- `customers-stripe.js` Customers: bringing in the people who paid by card, from Stripe
+- `customers-unsubscribed.js` Customers: who has unsubscribed, and reading the customer lists from the cloud without losing this device's changes
+- `customers.js` Customers — what the rest of the app asks of the Customers tab: the de-duplicated buyer list and its filters, the opt-out (suppression) list, the curated mailing list, and in-app email campaigns (drafts, test sends, the paced send loop and…
 - `customs.js` Parcels leaving the country: who pays the duty, the customs form's figures, the Zonos declaration and what the shop still needs before a real label
 - `dashboard-costs.js` What a book cost to make, and how far its sales have paid that back
 - `dashboard-payout-form.js` The form that records a payment to an author
@@ -254,6 +265,15 @@ One file per screen or job.
 - `pending-expenses.js` Costs still to confirm: adding, snoozing and confirming them
 - `phone-forms.js` Forms on a phone: a choice of a few becomes a row of buttons, and long parts fold away
 - `pos-books.js` Register-only books: books that exist only at the Point of Sale (a zine, a friend's title on the table) with their own price, accent and Stripe payment link
+- `pos-cart.js` The register: what is in the cart, what each line costs, and what is left on the table
+- `pos-codes.js` The register: payment codes a customer scans, for the whole sale or one line
+- `pos-fair-day.js` The register at a book fair: opening today's sales, the fair's name, and the summary to share
+- `pos-fair.js` The register at a book fair: the tiles, the amount to take, and the day so far
+- `pos-money.js` The register: its currencies, its exchange rates, and how an amount is written
+- `pos-page.js` The register: drawing the page: the books, the cart and the total
+- `pos-price.js` The register: changing the price of one line, and the exchange rates
+- `pos-sale.js` The register: a sale written into the books, and its receipt
+- `pos-state.js` The register: what it is holding right now, and the books it can sell
 - `pos.js` The register: the Point of Sale tab and Fair Mode on a phone
 - `postage-import.js` Bringing in postage bought through Shippo: labels, receipts, refunds and what each one really cost, by hand or by the check that runs while the app is open
 - `postage-links.js` Which order each postage cost belongs to: linking, setting aside, clearing copies of the same label, and recording a website order the books are missing
@@ -361,6 +381,14 @@ One file per screen or job.
 - `trip-report.js` The printable report of one trip, with its receipts
 - `trips.js` Trips: the list, choosing one for a cost, and creating or changing one
 - `web-analytics.js` The Web Analytics page: the shop's visitor figures, shown from the analytics service's own shared page (Umami or Plausible), with five figures on top when the service answers
+- `website-link-cards.js` Website orders: drawing what needs the owner, what came in, and how the link is doing
+- `website-link-details.js` Website orders: where a book reads differently in the two apps, and which one to keep
+- `website-link-import.js` Website orders: turning each paid order from the website into ordinary sale rows
+- `website-link-photos.js` The photos of the books that the website sends with its list, for the phone app's covers
+- `website-link-publish.js` Website orders: telling the website the stock numbers it follows, and which orders are done
+- `website-link-shop.js` Website orders: the books only the website has, and adding or linking them
+- `website-link-state.js` Website orders: what is known about the link right now, and the small questions every part of it asks
+- `website-link-storage.js` Website orders: the Storage check: what the old database still holds, and copying it over
 - `website-link.js` Website orders — the shop's website and this app, kept in step
 - `website-orders.js` Website orders: the Gmail scan and the queue it fills
 - `website-shipment.js` What the website has been told about an order's parcel

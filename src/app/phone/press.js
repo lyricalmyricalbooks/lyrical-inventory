@@ -15,7 +15,7 @@ import { markPaid, openRet, openSale } from '../../features/bookshop-sales.js';
 import { openEditStore } from '../../features/bookshops.js';
 import { showHistoryOrder } from '../../features/history-page.js';
 import { openNotificationsPanel } from '../../features/notifications-panel.js';
-import { fairSetName, fairShareSummary, fairTileNoneLeft, posAddByCode, posCart, posOnHandFor, posUpdateQty } from '../../features/pos.js';
+import { fairSetName, fairShareSummary, fairTileNoneLeft, posAddByCode, posOnHandFor, posUpdateQty, till } from '../../features/pos.js';
 import { receipts } from '../../features/receipts-door.js';
 import { openReviewInbox } from '../../features/review-inbox.js';
 import { openStockTransferModal } from '../../features/stock-transfer.js';
@@ -169,11 +169,11 @@ export function showPhoneKey(key, k, max, was) { S.typed[key] = typeKey(S.typed[
 export function showPhoneStep(tray, id, by, max) { const t = S.tray[tray] ||= {}; t[id] = Math.max(0, Math.min(max, (t[id] || 0) + by)); redraw(); }
 /** @param {string} id @param {number} by */
 export function showPhoneCart(id, by) {
-  const have = posOnHandFor(id), n = posCart[id] || 0;
+  const have = posOnHandFor(id), n = till.cart[id] || 0;
   if (by > 0 && have === 0 && !n) { void fairTileNoneLeft(id).then(redraw); return; }
   posUpdateQty(id, by);
   if (by > 0) { delete S.typed.sell; navigator.vibrate?.(8); if (have !== null && n + 1 === have + 1) say('That’s one more than the app says you have.', { bad: true }); }
-  if (here() === 'charge' && !Object.values(posCart).some((q) => q > 0)) { back(); return; }
+  if (here() === 'charge' && !Object.values(till.cart).some((q) => q > 0)) { back(); return; }
   redraw();
 }
 /** @param {string} id */

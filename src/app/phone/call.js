@@ -3,12 +3,13 @@
 import { now as value, on } from '../../lib/actions.js';
 import { openCallScreen } from '../../core/lazy-screens.js';
 import { OC_STAGES, ocFilterCounts, ocMatchesFilter, ocMatchesSearch, ocNextEmailKey, ocSortContributors, ocStageStates } from '../../lib/opencall.js';
-import { ocActiveProject_ } from '../../features/opencall-state.js';
 import { OC_INBOX_LABELS, ocRowStatus_ } from '../../features/opencall-words.js';
 import { _isCustomerSuppressed } from '../../features/customers.js';
 import { S, app, big, btn, chips, choose, dots, esc, ic, initials, item, list, loading, many, note, pageTop, row, sec, sheet, to, tool } from './kit.js';
 
 const room = () => { const m = openCallScreen.module(); if (!m) void openCallScreen.get().then(() => dispatchEvent(new Event('open-call-changed')), () => {}); return m; };
+/** The call that is open now. @param {any} m */
+const openOne = (m) => { const all = m?.ocNow_(); return all?.projects?.[all.activeProjectId] || null; };
 const by = { isSuppressed: _isCustomerSuppressed };
 /** The app's own sentence about where somebody is, in this phone's way of writing. @param {string} s */
 const plain = (s) => s.replace(/^Your move: (.)/, (_, c) => c.toUpperCase()).replaceAll(' — ', ', ').replaceAll(' · ', ', ');
@@ -31,7 +32,7 @@ export function callList() {
 export function callScreen() {
   const m = room();
   if (!m) return { hd: pageTop('Open call'), bd: loading('Opening the open call') };
-  const proj = ocActiveProject_(), all = m.ocList(), n = ocFilterCounts(all, by), ids = new Set(all.map((/** @type {any} */ c) => c.id));
+  const proj = openOne(m), all = m.ocList(), n = ocFilterCounts(all, by), ids = new Set(all.map((/** @type {any} */ c) => c.id));
   const answers = (proj?.inbox || []).filter((/** @type {any} */ p) => ids.has(p.contributorId)).length, mails = (proj?.outbox || []).filter((/** @type {any} */ p) => ids.has(p.contributorId)).length;
   return {
     hd: pageTop('Open call', dots(sheet('call'))),
@@ -46,7 +47,7 @@ export function callScreen() {
 }
 /** @returns {import('./kit.js').Sheet} */
 export function callSheet() {
-  const m = openCallScreen.module(), calls = Object.values(m?.ocNow_().projects || {}), now = ocActiveProject_()?.id;
+  const m = openCallScreen.module(), calls = Object.values(m?.ocNow_().projects || {}), now = openOne(m)?.id;
   return {
     t: 'Open calls',
     b: `${list(calls.map((/** @type {any} */ p) => row({ t: p.title || 'Open call', d: many((p.contributors || []).length, 'artist'), end: p.id === now ? ic('check') : '', act: tool('call-switch', p.id) })))}
@@ -58,7 +59,7 @@ export function callSheet() {
 export function callMailScreen() {
   const m = room();
   if (!m) return { hd: pageTop('Mail to look at'), bd: loading('Opening the open call') };
-  const proj = ocActiveProject_(), who = new Map(m.ocList().map((/** @type {any} */ c) => [c.id, c])), into = (proj?.inbox || []).filter((/** @type {any} */ p) => who.has(p.contributorId)), out = (proj?.outbox || []).filter((/** @type {any} */ p) => who.has(p.contributorId));
+  const proj = openOne(m), who = new Map(m.ocList().map((/** @type {any} */ c) => [c.id, c])), into = (proj?.inbox || []).filter((/** @type {any} */ p) => who.has(p.contributorId)), out = (proj?.outbox || []).filter((/** @type {any} */ p) => who.has(p.contributorId));
   const what = { cmykSent: 'Asks for the files', preorderSent: 'The pre-order email' };
   return {
     hd: pageTop('Mail to look at'),
@@ -74,7 +75,7 @@ export function callerScreen(id) {
   if (!m) return { hd: pageTop('Artist'), bd: loading('Opening the open call') };
   const c = m.ocList().find((/** @type {any} */ x) => x.id === id);
   if (!c) return { hd: pageTop('Artist'), bd: note('They aren’t in this open call any more.') };
-  const at = ocRowStatus_(c), states = ocStageStates(c), next = ocNextEmailKey(c, by), photos = Array.isArray(c.photos) ? c.photos : [], picked = c.selectedPhotos || [], answers = (ocActiveProject_()?.inbox || []).filter((/** @type {any} */ p) => p.contributorId === id).length;
+  const at = ocRowStatus_(c), states = ocStageStates(c), next = ocNextEmailKey(c, by), photos = Array.isArray(c.photos) ? c.photos : [], picked = c.selectedPhotos || [], answers = (openOne(m)?.inbox || []).filter((/** @type {any} */ p) => p.contributorId === id).length;
   const WORD = { selectionSent: 'Send “You’re in”', cmykSent: 'Ask for the files', preorderSent: 'Send the pre-order email', nudgeCredit: 'Send a reminder', nudgeFiles: 'Send a reminder' };
   return {
     hd: pageTop('Artist', dots(sheet('caller', id))),

@@ -7,15 +7,15 @@ import { qrToSvg } from '../../lib/qrcode.js';
 import { registerSyncView } from '../../features/sync-status.js';
 import {
   buildPOSCartRows, convertCurrency, currencyToCode, fairCharge, fairHere, fairSummaryData, fairTodaySales, fairUndoLastSale, fairVoidSale, getPOSCurrencies,
-  isPosOnlyBook, posBaseUnit, posBooksMap, posCart, posFormat, posOnHandFor, posResolveBook, posSaleLink, posSetCurrency, posSetLinePrice, posStockLines,
-  posTransactionCurrency, posUpdateQty,
+  isPosOnlyBook, posBaseUnit, posBooksMap, posFormat, posOnHandFor, posResolveBook, posSaleLink, posSetCurrency, posSetLinePrice, posStockLines,
+  posUpdateQty, till,
 } from '../../features/pos.js';
 import { S, big, btn, cover, coverOf, esc, ic, keys, list, many, mark, note, pageTop, row, sec, tool, to, sheet, opts } from './kit.js';
 
 const online = () => navigator.onLine !== false;
 /** The register drops cents it doesn't need to say: CA$70, not CA$70.00. @param {number} n @param {string} [code] */
-const price = (n, code = posTransactionCurrency) => posFormat(n, code).replace(/\.00$/, '');
-const inBasket = () => Object.values(posCart).reduce((n, q) => n + q, 0);
+const price = (n, code = till.currency) => posFormat(n, code).replace(/\.00$/, '');
+const inBasket = () => Object.values(till.cart).reduce((n, q) => n + q, 0);
 /** What is in the basket, and its total in the currency being charged. */
 export function basket() {
   const rows = buildPOSCartRows(), missing = rows.some((r) => r.convertedLine === null);
@@ -23,7 +23,7 @@ export function basket() {
   return { rows, n: rows.reduce((n, r) => n + r.qty, 0), sum, text: missing ? 'No rate yet' : price(sum), missing };
 }
 /** @param {any} book */
-const priceOn = (book) => { const base = posBaseUnit(book); return base.exact ?? convertCurrency(base.unit, currencyToCode(book.currency), posTransactionCurrency); };
+const priceOn = (book) => { const base = posBaseUnit(book); return base.exact ?? convertCurrency(base.unit, currencyToCode(book.currency), till.currency); };
 const tablePile = (/** @type {any[]} */ rows, cls = '') => `<span class="pile ${cls}">${rows.slice(0, 4).map((r) => cover(r.book, 'cv')).join('')}</span>`;
 
 /** The books to tap. Redrawn on its own while somebody types in the search. */
@@ -33,7 +33,7 @@ function grid() {
   const left = (/** @type {any} */ b) => posOnHandFor(b.id);
   books.sort((a, b) => Number(left(b) !== 0) - Number(left(a) !== 0));
   return `<div class="grid">${books.map((b) => {
-    const id = String(b.id), n = posCart[id] || 0, have = left(b), at = priceOn(b);
+    const id = String(b.id), n = till.cart[id] || 0, have = left(b), at = priceOn(b);
     const stock = have === null ? (isPosOnlyBook(id) ? 'Guest' : '') : have - n > 0 ? `${have - n} left` : have > 0 ? 'All in here' : 'None left';
     return `<div class="tile${n ? ' on' : ''}${have === 0 ? ' no' : ''}"><button type="button" class="hit" ${on.click('showPhoneCart', id, 1)} aria-label="Add ${esc(b.title)}, ${at === null ? 'no rate yet' : price(at)}">${cover(b, 'pho')}<span class="x"><span class="d"><span class="num">${at === null ? 'No rate' : price(at)}</span><span>${stock}</span></span></span></button>${n ? `<span class="q2"><button type="button" ${on.click('showPhoneCart', id, -1)} aria-label="One fewer ${esc(b.title)}">${ic('minus')}</button><b>${n}</b></span>` : ''}</div>`;
   }).join('') || note('No book has that name. Try a shorter word.')}</div>`;
@@ -60,7 +60,7 @@ export function charge(failed = '') {
     hd: pageTop(online() ? '' : `<span class="b6">${ic('cloudoff', 'in')} No signal</span>`, '', 'x'),
     bd: `<div class="chg">${tablePile(rows, 'xl')}<div class="sum" aria-live="polite">${esc(text)}</div>${failed ? `<p class="failed" role="alert">${esc(failed)}</p>` : ''}</div>
       ${rows.map((r) => `<div class="row lo"><button type="button" class="m tall" ${sheet('price', String(r.book.id))}><span class="t">${esc(r.book.title)}</span><span class="d line">${r.convertedUnit === null ? 'No rate yet' : price(r.convertedUnit)} each</span></button><span class="ct"><button type="button" ${on.click('showPhoneCart', String(r.book.id), -1)} aria-label="One fewer">${ic('minus')}</button><b>${r.qty}</b><button type="button" ${on.click('showPhoneCart', String(r.book.id), 1)} aria-label="One more">${ic('plus')}</button></span></div>`).join('')}
-      ${over ? note(esc(over.message), 'hot') : ''}${missing ? note(`There is no exchange rate to ${posTransactionCurrency} yet. Pick another currency on the sell screen, or go online for a moment.`, 'hot') : ''}`,
+      ${over ? note(esc(over.message), 'hot') : ''}${missing ? note(`There is no exchange rate to ${till.currency} yet. Pick another currency on the sell screen, or go online for a moment.`, 'hot') : ''}`,
     ft: `<div class="ways">${way('Card', 'Card reader', 'card', 'k')}${way('Cash', 'Cash', 'cash')}${way('Stripe QR', 'QR code', 'qr')}${way('Bank Transfer', 'E-transfer', '', 's')}${way('Comp/Gift', 'Gift', '', 's')}</div>`,
   };
 }
@@ -81,7 +81,7 @@ export function cashSheet() {
 let code = null;
 /** @param {() => void} redraw @returns {import('./kit.js').Sheet} */
 export function qrSheet(redraw) {
-  const { rows, text } = basket(), sign = JSON.stringify(rows.map((r) => [r.book.id, r.qty, r.convertedLine])) + posTransactionCurrency;
+  const { rows, text } = basket(), sign = JSON.stringify(rows.map((r) => [r.book.id, r.qty, r.convertedLine])) + till.currency;
   const printed = `<p class="sm mid">If you printed the pay codes, they can scan the one on the table. Check that their phone says it’s paid.</p>`;
   if (!online()) return { t: `They pay ${esc(text)}`, b: note('No signal, so a new code can’t be made.', 'hot') + printed, f: btn('They paid with the printed code', on.click('phoneCharge', 'Stripe QR', true), 'k full') };
   if (code?.sign !== sign) {
@@ -170,7 +170,7 @@ export function registerSheet() {
   ])}`,
   };
 }
-const currencyPicker = () => { S.pick.currency = posTransactionCurrency; return opts('currency', getPOSCurrencies().slice(0, 5).map((c) => [c, c]), posTransactionCurrency); };
+const currencyPicker = () => { S.pick.currency = till.currency; return opts('currency', getPOSCurrencies().slice(0, 5).map((c) => [c, c]), till.currency); };
 /** @param {string} c */
 export const chargeIn = (c) => posSetCurrency(c);
 
