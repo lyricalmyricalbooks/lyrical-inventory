@@ -4,7 +4,7 @@ Read this before any change someone will see, in `src/styles/` or on a screen. T
 
 ## One set of styles
 
-The owner asked on 2026-12-31 for one Colophon bento style in place of the stacked layers the app had grown (about 30 sheets, each overriding the last). There is now one rule for each thing. **Change that rule where it is. Never add a sheet, a block or an `!important` that overrides another rule**: that is how the stack grew.
+The owner asked for one Colophon bento style in place of about 30 stacked sheets. There is now one rule for each thing. **Change that rule where it is. Never add a sheet, a block or an `!important` that overrides another rule**: that is how the stack grew.
 
 `one-style.css` is the shared part. The website admin has the same file, byte for byte, so the two apps look like one. Change it only in both repositories at once.
 
@@ -39,4 +39,5 @@ The rings, bars, covers and figure tiles are drawn by `src/features/bento.js`. A
 
 ## Keep it fast
 
-- **Never ask `:has()` about "anything" or "not".** `:has(*)`, `:has(> :not([hidden]))` and `:has(#x:not([hidden]))` make Chrome recheck the whole page every time anything is added to it, which made every screen slow (December 2026). Ask for the positive case (`:has(#x):not(:has(#x[hidden]))`) or have the code put a class on. `tests/slow-has-selectors.test.js` fails on new ones. `node scripts/e2e/speed.mjs` (half a minute, part of `npm run e2e`, so it runs on every PR that touches the app) fails when one small addition restyles a whole page or a heavy screen freezes: fix the rule, never raise its limits. `npm run perf` gives exact times with a busy shop's records.
+- **Never ask `:has()` about "anything" or "not"** (`:has(*)`, `:has(> :not([hidden]))`, `:has(#x:not([hidden]))`): Chrome then rechecks the whole page whenever anything is added, and every screen slows down. Ask for the positive case (`:has(#x):not(:has(#x[hidden]))`) or have the code put a class on (`tests/slow-has-selectors.test.js`).
+- `node scripts/e2e/speed.mjs` (half a minute) fails when one small addition restyles a whole page or a heavy screen freezes. Fix the rule, never raise its limits. `npm run perf` gives exact times with a busy shop's records.
