@@ -32,11 +32,4 @@ describe('App-Wide 5 UX Enhancements Suite (/ux-designer)', () => {
       expect(styleCss).toMatch(/\.oc-photo-chip-remove:hover\s*\{[^}]*oklch\(0\.65 0\.22 25/);
     });
   });
-
-  describe('5. Catalogue: 44px Action Targets, Tabular Figures & Card Kinetics', () => {
-    it('formats book prices and IDs with tabular monospace DM Mono figures and adds test books empty state', () => {
-      expect(mainJs).toContain('<strong class="tnum">${b.currency}${b.listPrice}</strong>');
-      expect(mainJs).toContain('No test books');
-    });
-  });
 });

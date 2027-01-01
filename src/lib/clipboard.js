@@ -13,3 +13,10 @@ export function legacyCopy(text) {
   try { document.execCommand('copy'); } catch (_) { /* nothing more to try */ }
   ta.remove();
 }
+
+// Copy text, the modern way first and the old one when that is refused. Resolves once either has run; the copy-link buttons
+// toast on that.
+/** @param {string} text */
+export function copyTextWithFallback(text) {
+  return navigator.clipboard.writeText(text).catch(() => legacyCopy(text));
+}

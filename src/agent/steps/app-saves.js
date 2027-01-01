@@ -1,9 +1,10 @@
 // The steps with copies and this device (app.js), through the same functions as the buttons on their own pages. Whatever
 // replaces records makes a fresh copy first, and stops when that copy could not be saved.
 import {
-  _ccFetchRates, emptyBookRecords, keepSyncConflict, openSyncClashes, rebuildBookFromSheet, restateBook, restoreSyncConflict, saveSafetyCopy,
+  emptyBookRecords, keepSyncConflict, openSyncClashes, rebuildBookFromSheet, restoreSyncConflict, saveSafetyCopy,
   sheetRowsOf, sheetsUrl, showToast,
 } from '../../main.js';
+import { _ccFetchRates, restateBook } from '../../features/book-currency.js';
 import {
   _restoreBookStats, onlineCopies, openOnlineCopy, putBackEverything, putBackOneBook, readOnlineCopies,
 } from '../../features/backups.js';

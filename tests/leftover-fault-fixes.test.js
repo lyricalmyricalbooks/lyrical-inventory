@@ -38,7 +38,7 @@ describe('leftover fault fixes', () => {
   });
 
   it("the author's Copy link copies the link the QR encodes", () => {
-    const fn = mainJs.slice(mainJs.indexOf('window.copyAuthorQR'));
+    const fn = mainJs.slice(mainJs.indexOf('function copyAuthorQR('));
     expect(fn.slice(0, 300)).toMatch(/getEffectiveBookPaymentLink\(book\)/);
   });
 

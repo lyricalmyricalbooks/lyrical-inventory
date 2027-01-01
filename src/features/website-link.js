@@ -57,8 +57,6 @@ import {
 import {
   $,
   TAX_CENTER,
-  applyBookDetailFromWebsite,
-  openAddBookFromWebsite,
   _fxRateCache,
   fetchHistoricalRate,
   isTestBook,
@@ -68,6 +66,8 @@ import {
   showToast,
   syncHistRowToSheets,
 } from '../main.js';
+import { applyBookDetailFromWebsite } from './book-catalogue.js';
+import { openAddBookFromWebsite } from './book-form.js';
 import { BOOKS, BOOK_LIST, states, onBookEvent } from '../core/store.js';
 import {
   DETAIL_FIELD_WORDS,

@@ -18,13 +18,13 @@
 // throwing at click time.
 import {
   $,
-  copyTextWithFallback,
   posExtraBooks,
   saveCatalogWithDeletions,
   showToast,
   syncCatalog,
   updateModalAccentPreview,
 } from '../main.js';
+import { copyTextWithFallback } from '../lib/clipboard.js';
 import { BOOKS } from '../core/store.js';
 import { posCart, renderPOS } from './pos.js';
 import { createStripePaymentLinkForBook } from './stripe-links.js';

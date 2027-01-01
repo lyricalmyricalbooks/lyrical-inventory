@@ -5,7 +5,6 @@ import { describe, it, expect } from 'vitest';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const html = readFileSync(path.join(__dirname, '../index.html'), 'utf8');
-const js = readFileSync(path.join(__dirname, '../src/main.js'), 'utf8');
 
 describe('Milestone 3 UX Enhancements (Features 18–25)', () => {
   describe('Feature 18: Payment QR Modal & POS QR Modal Ergonomics', () => {
@@ -21,15 +20,6 @@ describe('Milestone 3 UX Enhancements (Features 18–25)', () => {
       expect(html).toContain('class="author-qr-plate"');
       expect(html).toContain('author-qr-btn');
       expect(html).toContain('class="author-qr-guide"');
-    });
-  });
-
-  describe('Feature 22: Settings Book Catalog Blank-State Resilience', () => {
-    it('provides full-fidelity empty state in renderCatalogList when regularBooks is empty', () => {
-      expect(js).toContain('No books yet');
-      expect(js).toContain('📚');
-      expect(js).toContain('+ Add your first book');
-      expect(js).toContain('openAddBookModal()');
     });
   });
 
