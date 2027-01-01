@@ -52,7 +52,8 @@ function show() {
   bubble.showPopover();
   const at = held.el.getBoundingClientRect(), w = bubble.offsetWidth, h = bubble.offsetHeight;
   const over = at.top - h - 8 >= 8;
-  bubble.style.left = `${Math.max(8, Math.min(at.left + at.width / 2 - w / 2, window.innerWidth - w - 8))}px`;
+  const menu = document.getElementById('pub-sidebar')?.getBoundingClientRect().right || 0; // dark on dark: a tip on the page keeps clear of it
+  bubble.style.left = `${Math.max(at.left >= menu ? menu + 8 : 8, Math.min(at.left + at.width / 2 - w / 2, window.innerWidth - w - 8))}px`;
   bubble.style.top = `${over ? at.top - h - 8 : Math.min(at.bottom + 8, window.innerHeight - h - 8)}px`;
 }
 
