@@ -12,7 +12,7 @@ import { collectUniqueConsignmentStores, storeBalanceComparison, storeBalanceSlu
 import { storeSaleCurrency } from '../lib/consignment-fx.js';
 import { escapeHtml } from '../lib/html.js';
 import { clearFieldErrors, closeM, confirmDialog, openM, validateFields } from '../lib/modal.js';
-import { fillConsignCurrencySelect, fmt, getBookCurrencyCode, PICKER_CURRENCIES } from '../lib/money.js';
+import { fmt, getBookCurrencyCode, PICKER_CURRENCIES } from '../lib/money.js';
 import { moneyTotalText, storesOwedTotals } from '../lib/money-totals.js';
 import { foldFooterActions } from '../lib/phone-layout.js';
 import { now, on } from '../lib/actions.js';
@@ -23,6 +23,7 @@ import { showToast } from '../lib/toast.js';
 import { shopBoxes } from '../core/lazy-screens.js';
 import { storeById } from '../core/store-ledger.js';
 import { screens } from '../core/screens.js';
+import { fillConsignCurrencySelect } from '../lib/currency-menu.js';
 
 // The shop whose Edit or Send books pop-up is open.
 let activeId = null;

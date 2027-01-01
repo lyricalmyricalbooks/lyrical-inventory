@@ -11,7 +11,7 @@ import {
   consignmentPaymentRecord, consignmentSaleAmounts, expectedConsignmentPayment, splitConsignmentPayment, storeSaleCurrency,
 } from '../lib/consignment-fx.js';
 import { closeM, modalFieldsChanged, openM, rebaselineModal, refreshUnsavedMarkers, validateFields } from '../lib/modal.js';
-import { fillConsignCurrencySelect, fmt, getBookCurrencyCode, normalizeCurrencyCode, PICKER_CURRENCIES, roundCents } from '../lib/money.js';
+import { fmt, getBookCurrencyCode, normalizeCurrencyCode, PICKER_CURRENCIES, roundCents } from '../lib/money.js';
 import { plural } from '../lib/plural.js';
 import { today } from '../lib/calendar-day.js';
 import { fetchHistoricalRate, fetchLiveRate } from '../core/exchange-rates.js';
@@ -23,6 +23,7 @@ import { invoiceHome, invoicesVisibleHere } from '../core/invoice-records.js';
 import { ledgerById, settleLedgerSalePaid, storeById } from '../core/store-ledger.js';
 import { applyInvoicePaid, deactivateStripePaymentLink } from './invoice-paid.js';
 import { screens } from '../core/screens.js';
+import { fillConsignCurrencySelect } from '../lib/currency-menu.js';
 
 // The shop whose Record sale or Return pop-up is open.
 let activeId = null;
